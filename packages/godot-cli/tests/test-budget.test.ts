@@ -1,7 +1,7 @@
 // The wall-time cap of one GUT test function: test stops a run whose test function runs past the
 // profile's tests.testBudget and fails it, naming the function; quicker ones may take longer together.
 import '../src/operations/index.ts'
-import { expect, test } from 'vitest'
+import { expect, it } from 'vitest'
 
 import { execute } from '../src/core/operations.ts'
 import { runningTest } from '../src/operations/test-cap.ts'
@@ -10,7 +10,7 @@ import { isolation, useFixtures } from './fixtures.ts'
 
 const setup = useFixtures()
 
-test('GUT runs the test function it last started, or a script before its first, until a summary', () => {
+it('GUT runs the test function it last started, or a script before its first, until a summary', () => {
   const heading = '\n\nres://tests/net/a_test.gd\n'
   expect(runningTest('Godot Engine v4.7\n')).toBeUndefined()
   expect(runningTest(heading)).toMatchObject({
@@ -30,7 +30,7 @@ test('GUT runs the test function it last started, or a script before its first, 
   })
 })
 
-test.skipIf(!isolation)(
+it.skipIf(!isolation)(
   'a test function past the profile tests.testBudget fails the run, named; quicker ones may sum past it',
   async () => {
     const f = setup({

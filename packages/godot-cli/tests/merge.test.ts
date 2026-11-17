@@ -2,7 +2,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'n
 import { join, relative } from 'node:path'
 
 // A merge's landing, run in this process: evidence, the PR, the pull, the refresh and the clean-up.
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it, test } from 'vitest'
 
 import { git, workspace } from '../src/core/context.ts'
 import { Job } from '../src/core/jobs.ts'
@@ -41,7 +41,7 @@ afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
 })
 
-test.skipIf(!isolation)(
+it.skipIf(!isolation)(
   'a finished branch lands as a PR: opened with the template, merged by a merge commit, pulled',
   async () => {
     const r = repos()
@@ -91,7 +91,7 @@ test.skipIf(!isolation)(
   30_000,
 )
 
-test.skipIf(!isolation)(
+it.skipIf(!isolation)(
   'a merge that changes the profile refreshes with the merged toolkit, in a fresh process',
   async () => {
     const r = repos()
@@ -106,7 +106,7 @@ test.skipIf(!isolation)(
   60_000,
 )
 
-test('master moved on: merge brings it into the branch through the gate before the push', async () => {
+it('master moved on: merge brings it into the branch through the gate before the push', async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   land(r, 'game/c.gd', 'extends Node\n')
@@ -130,7 +130,7 @@ test('master moved on: merge brings it into the branch through the gate before t
   expect(job).not.toHaveProperty('sourceWarning')
 }, 30_000)
 
-test("the worktree's jobs outlive it: merge copies them to the main checkout by id", async () => {
+it("the worktree's jobs outlive it: merge copies them to the main checkout by id", async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   land(r, 'game/c.gd', 'extends Node\n')
@@ -160,7 +160,7 @@ test("the worktree's jobs outlive it: merge copies them to the main checkout by 
   expect(cli(later, ['job', 'inspect', id], r.env()).error).toBeNull()
 }, 30_000)
 
-test('every unusable evidence item is named at once, and nothing is merged', async () => {
+it('every unusable evidence item is named at once, and nothing is merged', async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   const failed = new Job(workspace(r.wt), 'scenario run', {})
@@ -176,7 +176,7 @@ test('every unusable evidence item is named at once, and nothing is merged', asy
   expect(r.gh.calls()).toEqual([])
 }, 30_000)
 
-test("evidence in the main checkout's .tmp is found by relative or absolute path", async () => {
+it("evidence in the main checkout's .tmp is found by relative or absolute path", async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   mkdirSync(join(r.root, '.tmp/research'), { recursive: true })
@@ -209,7 +209,7 @@ test("evidence in the main checkout's .tmp is found by relative or absolute path
   )
 }, 30_000)
 
-test('evidence already at its destination (an earlier run pinned it) stays and is listed', async () => {
+it('evidence already at its destination (an earlier run pinned it) stays and is listed', async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   mkdirSync(join(r.root, '.tmp/evidence/112'), { recursive: true })
@@ -222,7 +222,7 @@ test('evidence already at its destination (an earlier run pinned it) stays and i
   )
 }, 30_000)
 
-test('uncommitted changes in the worktree stop the merge before it starts', async () => {
+it('uncommitted changes in the worktree stop the merge before it starts', async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   writeFileSync(join(r.wt, 'game/b.gd'), 'extends Node2D\n')
@@ -233,7 +233,7 @@ test('uncommitted changes in the worktree stop the merge before it starts', asyn
   expect(r.gh.calls()).toEqual([])
 }, 30_000)
 
-test('an untracked file keeps the worktree and branch after the merge, and says which', async () => {
+it('an untracked file keeps the worktree and branch after the merge, and says which', async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   writeFileSync(join(r.wt, 'notes.txt'), 'never added')
@@ -245,7 +245,7 @@ test('an untracked file keeps the worktree and branch after the merge, and says 
   expect(branchExists(r)).toBe(true)
 }, 30_000)
 
-test("a running gate delays the pull rather than failing it; the CLI takes the PR's fields", async () => {
+it("a running gate delays the pull rather than failing it; the CLI takes the PR's fields", async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   const release = await lease(join(workspace(r.root).state, 'locks/workspace'), 'verify')
@@ -282,7 +282,7 @@ test("a running gate delays the pull rather than failing it; the CLI takes the P
   expect(r.gh.prs()[0]!.body).toContain('**Blast Radius:** x')
 }, 30_000)
 
-test('with an editor open, merge refreshes it on the changed files instead of importing', async () => {
+it('with an editor open, merge refreshes it on the changed files instead of importing', async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'class_name Beta\nextends Node\n')
   await humanEditor(r.f, r.root)

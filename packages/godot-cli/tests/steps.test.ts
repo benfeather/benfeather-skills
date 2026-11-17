@@ -1,11 +1,11 @@
-import { expect, test } from 'vitest'
+import { expect, it } from 'vitest'
 
 import { ToolError } from '../src/core/context.ts'
 import { stepRunner, stepsTally } from '../src/operations/steps.ts'
 
 const ctx = { ws: undefined as never, env: {}, signal: new AbortController().signal }
 
-test('a step runner keeps every step, so one failure stops none of the rest, and names the failed', async () => {
+it('a step runner keeps every step, so one failure stops none of the rest, and names the failed', async () => {
   const { results, step, failed } = stepRunner(ctx)
   expect(await step('format', () => 'formatted')).toBe(true)
   expect(
@@ -39,7 +39,7 @@ test('a step runner keeps every step, so one failure stops none of the rest, and
   }).toThrow('Failed: lint, links')
 })
 
-test('a passing runner throws nothing, and the tally reads steps from a pass or a failure', async () => {
+it('a passing runner throws nothing, and the tally reads steps from a pass or a failure', async () => {
   const { results, step, failed } = stepRunner(ctx)
   await step('format', () => null)
   expect(() => {
@@ -54,7 +54,7 @@ test('a passing runner throws nothing, and the tally reads steps from a pass or 
   expect(stepsTally({ ok: true, data: [], error: null })).toBeNull()
 })
 
-test("branches run together, each step timed, and keep their results in the branches' order", async () => {
+it("branches run together, each step timed, and keep their results in the branches' order", async () => {
   const { results, step, together, failed } = stepRunner(ctx)
   await step('format', () => null)
   const order: string[] = []

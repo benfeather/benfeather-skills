@@ -1,7 +1,7 @@
 import '../src/operations/index.ts'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { atomicJson } from '../src/core/context.ts'
 import { Job } from '../src/core/jobs.ts'
@@ -50,7 +50,7 @@ const passedStep = (name: string, iteration = 1) => ({
   iteration,
 })
 
-test('a scenario job’s tally lists each run with its iteration, failures first', async () => {
+it('a scenario job’s tally lists each run with its iteration, failures first', async () => {
   const failure = {
     code: 'SCENARIOS_FAILED',
     message: '1 of 3 scenario runs failed: grey_box #2.',
@@ -91,7 +91,7 @@ test('a scenario job’s tally lists each run with its iteration, failures first
   expect(await tallyOf('scenario run', { data: [{ name: 'grey_box' }] })).toBeUndefined()
 })
 
-test('verify and test jobs tally their steps and tests', async () => {
+it('verify and test jobs tally their steps and tests', async () => {
   const steps = [
     { step: 'format', ok: true },
     { step: 'types', ok: false, error: 'x' },
@@ -115,7 +115,7 @@ test('verify and test jobs tally their steps and tests', async () => {
   expect(await tallyOf('test', { data: { passed: 96 } })).toBe('96 of 96 tests passed')
 })
 
-test('job wait returns a passed job as its tally alone, and its runs with details', async () => {
+it('job wait returns a passed job as its tally alone, and its runs with details', async () => {
   const runs = Array.from({ length: 20 }, (_, i) => ({
     name: 'torch_run',
     iteration: i + 1,
@@ -146,7 +146,7 @@ test('job wait returns a passed job as its tally alone, and its runs with detail
   expect(sheet.data).toMatchObject({ state: 'passed', result: { data: { sheet: 'a.png' } } })
 })
 
-test('job wait returns a failed verify job with its steps’ tally, leaving its processes to job inspect', async () => {
+it('job wait returns a failed verify job with its steps’ tally, leaving its processes to job inspect', async () => {
   const steps = [
     { step: 'format', ok: true },
     { step: 'docs', ok: false, error: 'over budget' },

@@ -2,7 +2,7 @@ import '../src/operations/index.ts'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 
-import { expect, test } from 'vitest'
+import { expect, it } from 'vitest'
 import { z } from 'zod'
 
 import { git } from '../src/core/context.ts'
@@ -14,7 +14,7 @@ import { useFixtures } from './fixtures.ts'
 
 const setup = useFixtures()
 
-test('successful mutations create durable results and release the lease', async () => {
+it('successful mutations create durable results and release the lease', async () => {
   define({
     name: 'fixture mutation',
     description: 'Mutation fixture.',
@@ -32,7 +32,7 @@ test('successful mutations create durable results and release the lease', async 
   expect(existsSync(join(f.ws.state, 'locks/workspace'))).toBe(false)
   expect(git(f.ws.root, ['log', '--oneline']).split('\n')).toHaveLength(1)
 })
-test('interrupted owners are recovered and failed artifacts cannot be pinned', () => {
+it('interrupted owners are recovered and failed artifacts cannot be pinned', () => {
   const f = setup()
   const job = new Job(f.ws, 'verify', {})
   job.record.pid = 2147483647
@@ -41,7 +41,7 @@ test('interrupted owners are recovered and failed artifacts cannot be pinned', (
   expect(inspectJob(f.ws, job.record.id).state).toBe('interrupted')
   expect(() => pinEvidence(f.ws, [job.record.id])).toThrow('interrupted')
 })
-test('pinning requires sealed artifacts and preserves their bytes after later overwrites', () => {
+it('pinning requires sealed artifacts and preserves their bytes after later overwrites', () => {
   const f = setup(),
     job = new Job(f.ws, 'verify', {})
   const artifact = join(f.ws.root, '.tmp/result.log')
@@ -56,7 +56,7 @@ test('pinning requires sealed artifacts and preserves their bytes after later ov
   expect(readFileSync(manifest.artifacts[0]!.preserved, 'utf8')).toBe('passed')
   expect(() => pinEvidence(f.ws, [job.record.id])).toThrow('changed after')
 })
-test('evidence pin keeps every passed job and names the ones it left out', async () => {
+it('evidence pin keeps every passed job and names the ones it left out', async () => {
   const f = setup()
   const passed = (name: string) => {
     const job = new Job(f.ws, 'verify', {})
@@ -104,7 +104,7 @@ test('evidence pin keeps every passed job and names the ones it left out', async
   expect(all.ok).toBe(true)
   expect((all.data as PinReport).pinned).toEqual([first, last])
 })
-test('job failures keep diagnostics and release ownership', async () => {
+it('job failures keep diagnostics and release ownership', async () => {
   define({
     name: 'fixture failure',
     description: 'Failure fixture.',

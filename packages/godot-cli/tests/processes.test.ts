@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { atomicJson, ToolError } from '../src/core/context.ts'
 import { alive, lease } from '../src/core/locks.ts'
@@ -18,7 +18,7 @@ function setup() {
   return f
 }
 
-test('leases reject concurrent ownership and release cleanly', async () => {
+it('leases reject concurrent ownership and release cleanly', async () => {
   const f = setup()
   const directory = join(f.ws.state, 'locks/editor')
   const release = await lease(directory, 'first')
@@ -28,7 +28,7 @@ test('leases reject concurrent ownership and release cleanly', async () => {
   next()
   expect(existsSync(directory)).toBe(false)
 })
-test('stale leases are recovered using owner process identity', async () => {
+it('stale leases are recovered using owner process identity', async () => {
   const f = setup()
   const directory = join(f.ws.state, 'locks/editor')
   mkdirSync(directory, { recursive: true })
@@ -45,7 +45,7 @@ test('stale leases are recovered using owner process identity', async () => {
   ).toBe('new')
   release()
 })
-test('waiting leases respect cancellation', async () => {
+it('waiting leases respect cancellation', async () => {
   const f = setup()
   const directory = join(f.ws.state, 'locks/editor')
   const release = await lease(directory, 'first')
@@ -57,7 +57,7 @@ test('waiting leases respect cancellation', async () => {
   await expect(waiting).rejects.toThrow()
   release()
 })
-test('subprocess arguments remain literal without shell interpolation', async () => {
+it('subprocess arguments remain literal without shell interpolation', async () => {
   const f = setup(),
     value = '$(touch forbidden) `echo hidden` spaces'
   const result = await run([process.execPath, '-e', 'console.log(process.argv[1])', value], {
@@ -67,7 +67,7 @@ test('subprocess arguments remain literal without shell interpolation', async ()
   expect(result.output.trim()).toBe(value)
   expect(existsSync(join(f.ws.root, 'forbidden'))).toBe(false)
 })
-test('timeouts terminate subprocesses and report a distinct condition', async () => {
+it('timeouts terminate subprocesses and report a distinct condition', async () => {
   const f = setup()
   const result = await run([process.execPath, '-e', 'setInterval(()=>{},1000)'], {
     cwd: f.ws.root,
@@ -76,7 +76,7 @@ test('timeouts terminate subprocesses and report a distinct condition', async ()
   expect(result.timedOut).toBe(true)
   expect(result.exitCode).not.toBe(0)
 })
-test('a timeout runs its hook on the still-running process before signalling it', async () => {
+it('a timeout runs its hook on the still-running process before signalling it', async () => {
   const f = setup()
   let seen: { pid: number; alive: boolean } | undefined
   const result = await run([process.execPath, '-e', 'setInterval(()=>{},1000)'], {
@@ -90,7 +90,7 @@ test('a timeout runs its hook on the still-running process before signalling it'
   expect(result.timedOut).toBe(true)
   expect(seen?.alive).toBe(true)
 })
-test('cancellation stops owned grandchildren', async () => {
+it('cancellation stops owned grandchildren', async () => {
   const f = setup(),
     file = join(f.ws.root, 'child.pid')
   const controller = new AbortController()
@@ -117,7 +117,7 @@ test('cancellation stops owned grandchildren', async () => {
   }
   expect(!alive(pid) || zombie).toBe(true)
 })
-test('compile failures stop a process before its normal timeout', async () => {
+it('compile failures stop a process before its normal timeout', async () => {
   const f = setup(),
     started = Date.now()
   const result = await run(
@@ -137,7 +137,7 @@ test('compile failures stop a process before its normal timeout', async () => {
   expect(result.timedOut).toBe(false)
   expect(result.exitCode).not.toBe(0)
 })
-test('log waits account for replacement/truncation and process exit', async () => {
+it('log waits account for replacement/truncation and process exit', async () => {
   const f = setup(),
     log = join(f.ws.root, 'run.log')
   writeFileSync(log, 'old\nold\nold\n')
@@ -149,13 +149,13 @@ test('log waits account for replacement/truncation and process exit', async () =
   await expect(waitForLog(log, /missing/u, { ended: () => true })).rejects.toThrow('ended')
 })
 
-test('static stdin preserves literal bytes without a shell or shared file', async () => {
+it('static stdin preserves literal bytes without a shell or shared file', async () => {
   const result = await run(['cat'], { cwd: process.cwd(), input: '`literal` $(data)\nsecond line' })
   expect(result.exitCode).toBe(0)
   expect(result.output).toBe('`literal` $(data)\nsecond line')
 })
 
-test('bounded worker pools preserve order and settle active workers before failure returns', async () => {
+it('bounded worker pools preserve order and settle active workers before failure returns', async () => {
   const { concurrentMap } = await import('../src/core/process.ts')
   let active = 0,
     maximum = 0
@@ -180,7 +180,7 @@ test('bounded worker pools preserve order and settle active workers before failu
   expect(active).toBe(0)
 })
 
-test('a failed command is reported with its arguments cut short, not every file it was given', () => {
+it('a failed command is reported with its arguments cut short, not every file it was given', () => {
   const files = Array.from({ length: 2000 }, (_, i) => `docs/page_${i}.md`)
   const command = ['oxfmt', '--check', ...files]
   let error: unknown

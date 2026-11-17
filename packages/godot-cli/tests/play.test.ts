@@ -1,5 +1,5 @@
 // play on a checkout that landed branches without an import.
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../src/core/operations.ts'
 import '../src/operations/index.ts'
@@ -11,7 +11,7 @@ afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
 })
 
-test.skipIf(!isolation)(
+it.skipIf(!isolation)(
   'play imports a class cache that landed branches left stale before it starts the game',
   async () => {
     // Without the import, every script naming HivePlanner fails to compile: a blank screen.

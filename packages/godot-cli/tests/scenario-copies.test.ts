@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import {
   copyCommand,
@@ -16,7 +16,7 @@ afterEach(() => {
   removeWork()
 })
 
-test('an alone run passes no peers count, so its host does not wait for a client', async () => {
+it('an alone run passes no peers count, so its host does not wait for a client', async () => {
   const w = work('echo "Scenario: 1 checks, 0 failures"', { alone: true })
   const result = (await scenarioWorker(w, process.env, new AbortController().signal)) as {
     copies: { role: string; ok: boolean }[]
@@ -26,7 +26,7 @@ test('an alone run passes no peers count, so its host does not wait for a client
   expect(readFileSync(join(w.directory, 'host.log'), 'utf8')).not.toContain('--peers')
 })
 
-test('each copy reports the seed it logged it played', async () => {
+it('each copy reports the seed it logged it played', async () => {
   const w = work(
     'echo "Pit Stop: spawning hotel.tscn from seed 3845876234"; echo "Scenario: 1 checks, 0 failures"',
     { alone: true },
@@ -40,7 +40,7 @@ test('each copy reports the seed it logged it played', async () => {
   expect(seedPinned(['--dev', '--empty-pens'], '--seed')).toBe(false)
 })
 
-test('a failed copy leaves the others time to report their own tallies', async () => {
+it('a failed copy leaves the others time to report their own tallies', async () => {
   // The host fails at once; the client still finishes and its tally is reported.
   const w = work(
     'echo Hosting\nif [ "$ROLE" = host ]; then exit 3; fi\nsleep 1\necho "Scenario: 2 checks, 0 failures"',
@@ -54,7 +54,7 @@ test('a failed copy leaves the others time to report their own tallies', async (
   expect(readFileSync(join(w.directory, 'client.log'), 'utf8')).toContain('--peers 1')
 })
 
-test('a late marker the host never logs says the host may be waiting for its Crew', async () => {
+it('a late marker the host never logs says the host may be waiting for its Crew', async () => {
   // The host waits for a peer, as --auto-start with the runner's --peers 1 does, and never marks.
   const w = work('echo Hosting\nsleep 30', { late: 'Scenario: ready', lateWait: 1 }, [
     '--auto-start',
@@ -66,7 +66,7 @@ test('a late marker the host never logs says the host may be waiting for its Cre
   expect(result.error).toContain('add --peers 0')
 }, 30_000)
 
-test('copies stopped because another failed say so, not that they were aborted', async () => {
+it('copies stopped because another failed say so, not that they were aborted', async () => {
   // The host fails to compile once it is up; the client would run on for a minute.
   const w = work(
     'echo Hosting\nif [ "$ROLE" = host ]; then sleep 0.5; echo "SCRIPT ERROR: Parse Error: x"; exit 1; fi\nsleep 60',
@@ -83,7 +83,7 @@ test('copies stopped because another failed say so, not that they were aborted',
   expect(JSON.stringify(result)).not.toContain('AbortError')
 })
 
-test('the worker plays a work record and writes its result beside it', async () => {
+it('the worker plays a work record and writes its result beside it', async () => {
   const { atomicJson } = await import('../src/core/context.ts')
   const { playWork } = await import('../src/workers/scenario.ts')
   const w = work('echo "Scenario: 1 checks, 0 failures"', { alone: true })
@@ -96,7 +96,7 @@ test('the worker plays a work record and writes its result beside it', async () 
   })
 })
 
-test('a copy draws headless only when its run does, and waits for a peer only with one coming', () => {
+it('a copy draws headless only when its run does, and waits for a peer only with one coming', () => {
   const alone = work('', { alone: true }, ['--seed', '1'])
   expect(copyCommand(alone, 'godot')).toEqual([
     'godot',
@@ -121,7 +121,7 @@ test('a copy draws headless only when its run does, and waits for a peer only wi
   expect(copyCommand(drawn, 'godot').slice(-2)).toEqual(['--peers', '1'])
 })
 
-test("a recipe's fixedFps steps its copies", () => {
+it("a recipe's fixedFps steps its copies", () => {
   const plain = work('', { alone: true })
   expect(copyCommand(plain, 'godot')).not.toContain('--fixed-fps')
   const stepped = { ...plain, recipe: { ...plain.recipe, fixedFps: 60 } }
@@ -132,7 +132,7 @@ test("a recipe's fixedFps steps its copies", () => {
   expect(command.indexOf('--fixed-fps')).toBeLessThan(command.indexOf('-s'))
 })
 
-test("an unregistered driver's copies but the host shoot into their role's folder under --out", () => {
+it("an unregistered driver's copies but the host shoot into their role's folder under --out", () => {
   const registered = work('', {}, ['--out', '/shots'])
   expect(copyCommand(registered, 'godot', 'client').slice(-2)).toEqual(['--out', '/shots'])
   const shots = { ...registered, ownShots: true as const }
@@ -140,19 +140,19 @@ test("an unregistered driver's copies but the host shoot into their role's folde
   expect(copyCommand(shots, 'godot', 'client').slice(-2)).toEqual(['--out', '/shots/client'])
 })
 
-test('with headlessClients only the host draws', () => {
+it('with headlessClients only the host draws', () => {
   const drawn = { ...work('', {}), render: 'gpu' as const, headlessClients: true as const }
   expect(copyCommand(drawn, 'godot')).not.toContain('--headless')
   expect(copyCommand(drawn, 'godot', 'client')).toContain('--headless')
 })
 
-test("a copy writes Godot's log file beside its captured output, never to the shared user://logs", () => {
+it("a copy writes Godot's log file beside its captured output, never to the shared user://logs", () => {
   const client = work('', {})
   const command = copyCommand(client, 'godot', 'client')
   expect(command.slice(1, 3)).toEqual(['--log-file', join(client.directory, 'client.godot.log')])
 })
 
-test('each drawing copy plays on a virtual display of its own; a headless client starts none', async () => {
+it('each drawing copy plays on a virtual display of its own; a headless client starts none', async () => {
   // A stand-in Xvfb gives its own process id as its display, and notes that it started.
   const bin = join(mkdtempSync(join(tmpdir(), 'displays-')), 'bin')
   mkdirSync(bin)

@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../src/core/operations.ts'
 import '../src/operations/index.ts'
@@ -26,7 +26,7 @@ function withEngine() {
   return f
 }
 
-test.skipIf(!isolation)(
+it.skipIf(!isolation)(
   'check types compiles the scripts and their subclasses, then fails unknown members',
   async () => {
     const f = withEngine()
@@ -43,14 +43,14 @@ test.skipIf(!isolation)(
   60_000,
 )
 
-test.skipIf(!isolation)('check types fails a script that does not compile', async () => {
+it.skipIf(!isolation)('check types fails a script that does not compile', async () => {
   const f = withEngine()
   f.write('compile_fail', '')
   const failed = await execute('check types', { files: ['game/child.gd'] }, f.ws.root)
   expect(failed.error?.code).toBe('TYPES_FAILED')
 })
 
-test.skipIf(!isolation)(
+it.skipIf(!isolation)(
   'check types compiles a draft in a folder the private project leaves out, by its own path',
   async () => {
     const f = withEngine()

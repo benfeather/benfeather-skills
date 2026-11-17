@@ -1,7 +1,7 @@
 import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { runRender } from '../src/operations/scenario-plan.ts'
 import { runSlots } from '../src/workers/scenario.ts'
@@ -16,7 +16,7 @@ afterEach(() => {
   removeWork()
 })
 
-test('a run draws as it says, else as its recipe pins, else headless or software with --out', () => {
+it('a run draws as it says, else as its recipe pins, else headless or software with --out', () => {
   const recipe = work('', {}).recipe
   const plan = (args: readonly string[], render?: 'gpu') => ({
     recipe: render ? { ...recipe, render } : recipe,
@@ -28,7 +28,7 @@ test('a run draws as it says, else as its recipe pins, else headless or software
   expect(runRender({ render: 'software' }, plan([], 'gpu'))).toBe('software')
 })
 
-test('a scenario that exists to take shots draws on the GPU unless the run says otherwise', () => {
+it('a scenario that exists to take shots draws on the GPU unless the run says otherwise', () => {
   const recipe = { ...work('', {}).recipe, shots: true }
   expect(runRender({}, { recipe, args: [] })).toBe('gpu')
   expect(runRender({}, { recipe, args: ['--out', '/x'] })).toBe('gpu')
@@ -51,7 +51,7 @@ async function shotsCheckout(): Promise<string> {
   return f.ws.root
 }
 
-test('a headless run of a scenario that exists to take shots is refused up front', async () => {
+it('a headless run of a scenario that exists to take shots is refused up front', async () => {
   const { execute } = await import('../src/core/operations.ts')
   const root = await shotsCheckout()
   const shots = { names: ['look'], plan: true, out: '.tmp/shots' }
@@ -63,7 +63,7 @@ test('a headless run of a scenario that exists to take shots is refused up front
   expect(drawn.error).toBeNull()
 })
 
-test('a run of a scenario that exists to take shots, with nowhere to save them, is refused up front', async () => {
+it('a run of a scenario that exists to take shots, with nowhere to save them, is refused up front', async () => {
   const { execute } = await import('../src/core/operations.ts')
   const root = await shotsCheckout()
   const nowhere = await execute('scenario run', { names: ['look'], plan: true }, root)
@@ -78,7 +78,7 @@ test('a run of a scenario that exists to take shots, with nowhere to save them, 
   expect(recorded.error).toBeNull()
 })
 
-test('--out after -- saves the shots as --out before it does', async () => {
+it('--out after -- saves the shots as --out before it does', async () => {
   const { execute } = await import('../src/core/operations.ts')
   const root = await shotsCheckout()
   const forwarded = await execute(
@@ -90,7 +90,7 @@ test('--out after -- saves the shots as --out before it does', async () => {
   expect(JSON.stringify(forwarded.data)).toContain(join(root, '.tmp/shots'))
 })
 
-test('--alone over scenarios that play with other copies is refused, naming each of them', async () => {
+it('--alone over scenarios that play with other copies is refused, naming each of them', async () => {
   const { execute } = await import('../src/core/operations.ts')
   const { fixture } = await import('./fixtures.ts')
   const recipe = { args: [], early: 0, late: null, lateWait: 1, script: 'tests/scenarios/a.gd' }
@@ -119,7 +119,7 @@ test('--alone over scenarios that play with other copies is refused, naming each
   expect(fine.error).toBeNull()
 })
 
-test("a recipe can pin its clients headless, and a run's own headlessClients overrides it", async () => {
+it("a recipe can pin its clients headless, and a run's own headlessClients overrides it", async () => {
   const { execute } = await import('../src/core/operations.ts')
   const { fixture } = await import('./fixtures.ts')
   const recipe = { args: [], alone: false, early: 2, late: null, lateWait: 1 }
@@ -142,14 +142,14 @@ test("a recipe can pin its clients headless, and a run's own headlessClients ove
   expect(drawn.data).toMatchObject([{ recipe: { headlessClients: false } }])
 })
 
-test('a run takes a slot a copy, and two a copy drawn in software', () => {
+it('a run takes a slot a copy, and two a copy drawn in software', () => {
   expect(runSlots({ alone: true, early: 0 }, 'headless')).toBe(1)
   expect(runSlots({ alone: false, early: 1 }, 'gpu')).toBe(3)
   expect(runSlots({ alone: false, early: 0 }, 'software')).toBe(4)
   expect(runSlots({ alone: false, early: 0 }, 'software', true)).toBe(3)
 })
 
-test('an unregistered driver path plays with default options, or the ones given', async () => {
+it('an unregistered driver path plays with default options, or the ones given', async () => {
   const { execute } = await import('../src/core/operations.ts')
   const { fixture } = await import('./fixtures.ts')
   const f = fixture({
@@ -176,7 +176,7 @@ test('an unregistered driver path plays with default options, or the ones given'
   expect(helper.error?.code).toBe('SCENARIO_NOT_FOUND')
 })
 
-test.skipIf(!isolation)(
+it.skipIf(!isolation)(
   'a draft driver outside the private project is linked into it for the copies',
   async () => {
     const { execute } = await import('../src/core/operations.ts')
@@ -217,7 +217,7 @@ test.skipIf(!isolation)(
   30_000,
 )
 
-test.skipIf(!isolation)(
+it.skipIf(!isolation)(
   "a run takes a slot of the machine's pool a copy, capped at the pool's size with a note",
   async () => {
     const { execute } = await import('../src/core/operations.ts')

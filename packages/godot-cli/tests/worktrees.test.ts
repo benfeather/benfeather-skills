@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 // Scratch worktrees of older commits, and the operations that build in one: compare-builds and
 // export. Each runs in this process; the engine is the fake one, under the private namespace.
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { git } from '../src/core/context.ts'
 import { exportPresets, selectPresets } from '../src/operations/builds.ts'
@@ -24,7 +24,7 @@ function project(files: Readonly<Record<string, string>> = {}) {
 }
 
 // Without git-lfs there is no LFS checkout to test.
-test.skipIf(!isolation || Bun.which('git-lfs') === null)(
+it.skipIf(!isolation || Bun.which('git-lfs') === null)(
   'worktree add checks out without smudging LFS files one by one, then fills them in one pull',
   async () => {
     const { f, root } = project()
@@ -59,7 +59,7 @@ test.skipIf(!isolation || Bun.which('git-lfs') === null)(
   30_000,
 )
 
-test.skipIf(!isolation)(
+it.skipIf(!isolation)(
   'a clean scratch worktree is reused, a dirty one refused, and remove keeps its jobs',
   async () => {
     const { f, root } = project()
@@ -85,7 +85,7 @@ test.skipIf(!isolation)(
   30_000,
 )
 
-test('worktree remove prunes registered worktrees whose folder is empty; doctor lists them', async () => {
+it('worktree remove prunes registered worktrees whose folder is empty; doctor lists them', async () => {
   const { f, root } = project()
   const path = join(root, '.claude/worktrees/emptied')
   git(root, ['worktree', 'add', '--quiet', '--lock', '-b', 'emptied', path])
@@ -103,7 +103,7 @@ test('worktree remove prunes registered worktrees whose folder is empty; doctor 
   expect(git(root, ['branch', '--list', 'emptied'])).toContain('emptied')
 })
 
-test.skipIf(!isolation)(
+it.skipIf(!isolation)(
   'compare-builds puts back the files it copied and removes its tree, even when it fails',
   async () => {
     const { f, root } = project({ 'game/a.gd': 'extends Node\n' })
@@ -127,7 +127,7 @@ test.skipIf(!isolation)(
   30_000,
 )
 
-test.skipIf(!isolation)(
+it.skipIf(!isolation)(
   "compare-builds hands its checkout lease to the capture, so a godot-dev child doesn't wait on it",
   async () => {
     const { f, root } = project()
@@ -148,7 +148,7 @@ test.skipIf(!isolation)(
   30_000,
 )
 
-test.skipIf(!isolation)(
+it.skipIf(!isolation)(
   'export builds each preset of the committed HEAD into build/ from a scratch worktree',
   async () => {
     const { f, root } = project({
@@ -173,7 +173,7 @@ test.skipIf(!isolation)(
   30_000,
 )
 
-test('the export presets named are chosen in order, and a missing one is named', () => {
+it('the export presets named are chosen in order, and a missing one is named', () => {
   const presets = exportPresets(
     '[preset.0]\nname="Web"\nplatform="Web"\n[preset.1]\nname="Win"\nplatform="Windows Desktop"\n',
   )

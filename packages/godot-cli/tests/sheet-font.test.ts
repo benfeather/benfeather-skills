@@ -2,7 +2,7 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { sheetFont } from '../src/operations/sheet-font.ts'
 
@@ -25,13 +25,13 @@ function context(env: Readonly<Record<string, string>>) {
   return { env, ws: { root: tmpdir() }, signal: new AbortController().signal }
 }
 
-test("a sheet captions in the dev shell's pinned font, else fontconfig's monospace face", async () => {
+it("a sheet captions in the dev shell's pinned font, else fontconfig's monospace face", async () => {
   const PATH = fontconfig('/fonts/Mono.ttf')
   expect(await sheetFont(context({ PATH }))).toBe('/fonts/Mono.ttf')
   expect(await sheetFont(context({ PATH, CONTACT_SHEET_FONT: '/pinned.ttf' }))).toBe('/pinned.ttf')
 })
 
-test('no font resolves without fontconfig, or when it names none', async () => {
+it('no font resolves without fontconfig, or when it names none', async () => {
   expect(await sheetFont(context({ PATH: '' }))).toBeNull()
   expect(await sheetFont(context({ PATH: fontconfig('') }))).toBeNull()
 })

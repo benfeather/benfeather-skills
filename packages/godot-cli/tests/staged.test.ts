@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { git } from '../src/core/context.ts'
 import {
@@ -23,26 +23,26 @@ function staged(paths: Readonly<Record<string, string>>): boolean {
   return stagedSkipsEngine(f.ws)
 }
 
-test('a commit of only toolkit, docs and repository files skips the Godot steps', () => {
+it('a commit of only toolkit, docs and repository files skips the Godot steps', () => {
   expect(staged({ 'tools/a.ts': '1', 'docs/a.md': '#', 'package.json': '{}' })).toBe(true)
 })
 
-test('a commit of only hidden directories, as the issue tracker, skips the Godot steps', () => {
+it('a commit of only hidden directories, as the issue tracker, skips the Godot steps', () => {
   expect(staged({ '.scratch/map/map.md': '#', '.claude/a.md': '#' })).toBe(true)
 })
 
-test('a commit touching what Godot reads runs them', () => {
+it('a commit touching what Godot reads runs them', () => {
   expect(staged({ 'tools/a.ts': '1', 'game/main.gd': 'extends Node' })).toBe(false)
   expect(staged({ 'tests/a_test.gd': 'extends Node' })).toBe(false)
   expect(staged({ 'project.godot': '' })).toBe(false)
   expect(staged({ 'godot-dev.json': '{}' })).toBe(false)
 })
 
-test('nothing staged runs them', () => {
+it('nothing staged runs them', () => {
   expect(staged({})).toBe(false)
 })
 
-test('the gate skips Godot when told to, or when staged and the staged change leaves it alone', () => {
+it('the gate skips Godot when told to, or when staged and the staged change leaves it alone', () => {
   const f = fixture({ 'tools/.gdignore': '' })
   fixtures.push(f)
   expect(skipsEngine(f.ws, { noGodot: true, staged: false })).toBe(true)
@@ -61,7 +61,7 @@ function stagedFixture(paths: Readonly<Record<string, string>>): ReturnType<type
   return f
 }
 
-test("a commit leaving the project's TypeScript and its configs alone skips the tool checks", () => {
+it("a commit leaving the project's TypeScript and its configs alone skips the tool checks", () => {
   const staged = { staged: true, files: [] }
   const typescript = JSON.stringify({
     version: 1,
@@ -79,7 +79,7 @@ test("a commit leaving the project's TypeScript and its configs alone skips the 
   expect(skipsToolkit(stagedFixture({}).ws, staged)).toBe(false)
 })
 
-test('the kept staged paths leave out deletions', () => {
+it('the kept staged paths leave out deletions', () => {
   const f = stagedFixture({ 'a.md': '#', 'b.md': '#' })
   git(f.ws.root, ['commit', '-qm', 'two'])
   f.write('a.md', '# changed')
@@ -89,7 +89,7 @@ test('the kept staged paths leave out deletions', () => {
   expect(stagedPaths(f.ws, true)).toEqual(['a.md'])
 })
 
-test('the commit hook checks only the staged files still present; otherwise the selection', () => {
+it('the commit hook checks only the staged files still present; otherwise the selection', () => {
   const f = stagedFixture({ 'a.md': '#', 'b.md': '#' })
   git(f.ws.root, ['commit', '-qm', 'two'])
   f.write('a.md', '# changed')

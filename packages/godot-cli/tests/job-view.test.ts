@@ -1,7 +1,7 @@
 import '../src/operations/index.ts'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { atomicJson } from '../src/core/context.ts'
 import { Job } from '../src/core/jobs.ts'
@@ -47,7 +47,7 @@ function busyJob() {
 
 const size = (value: unknown) => JSON.stringify(value).length
 
-test('job inspect summarises a busy job’s children and artifacts within a bounded size', async () => {
+it('job inspect summarises a busy job’s children and artifacts within a bounded size', async () => {
   const { f, id } = busyJob()
   const result = await execute('job inspect', { id }, f.ws.root)
   expect(result.ok).toBe(true)
@@ -75,7 +75,7 @@ test('job inspect summarises a busy job’s children and artifacts within a boun
   expect(data.artifactHashes).toBeUndefined()
 }, 30_000)
 
-test('job inspect --logs tails the newest logs only, and --full returns the whole record', async () => {
+it('job inspect --logs tails the newest logs only, and --full returns the whole record', async () => {
   const { f, id } = busyJob()
   const logs = await execute('job inspect', { id, logs: true }, f.ws.root)
   expect(size(logs)).toBeLessThan(25_000)
@@ -90,7 +90,7 @@ test('job inspect --logs tails the newest logs only, and --full returns the whol
   expect(record.artifacts).toHaveLength(ARTIFACTS)
 }, 30_000)
 
-test('job list returns one short row a job, without its lists', async () => {
+it('job list returns one short row a job, without its lists', async () => {
   const { f, id } = busyJob()
   const result = await execute('job list', {}, f.ws.root)
   expect(size(result)).toBeLessThan(1000)
@@ -108,7 +108,7 @@ test('job list returns one short row a job, without its lists', async () => {
   expect(rows[0]).toMatchObject({ id, operation: 'verify', state: 'running', error: null })
 }, 30_000)
 
-test('job list bounds each job’s input: long lists to a count and their first entries', async () => {
+it('job list bounds each job’s input: long lists to a count and their first entries', async () => {
   const f = fixture()
   cleanup.push(f.close)
   const files = Array.from({ length: 400 }, (_, i) => `game/some/folder/script_${i}.gd`)
@@ -124,7 +124,7 @@ test('job list bounds each job’s input: long lists to a count and their first 
   expect((inspected.data as { input: { files: string[] } }).input.files).toHaveLength(400)
 })
 
-test('job wait returns a job once it finishes, summarised with its tally', async () => {
+it('job wait returns a job once it finishes, summarised with its tally', async () => {
   const f = fixture()
   cleanup.push(f.close)
   const job = new Job(f.ws, 'verify', {})
@@ -155,7 +155,7 @@ test('job wait returns a job once it finishes, summarised with its tally', async
   })
 })
 
-test('job wait fails at its timeout naming the job and its state, and returns an orphan at once', async () => {
+it('job wait fails at its timeout naming the job and its state, and returns an orphan at once', async () => {
   const f = fixture()
   cleanup.push(f.close)
   const job = new Job(f.ws, 'scenario run', {})
@@ -176,7 +176,7 @@ test('job wait fails at its timeout naming the job and its state, and returns an
   expect(settled.data).toMatchObject({ state: 'interrupted' })
 })
 
-test('a job whose sources changed while it ran says what that means for its verdict', async () => {
+it('a job whose sources changed while it ran says what that means for its verdict', async () => {
   const f = fixture({ 'game/a.gd': 'extends Node\n' })
   cleanup.push(f.close)
   const steady = new Job(f.ws, 'scenario run', {})

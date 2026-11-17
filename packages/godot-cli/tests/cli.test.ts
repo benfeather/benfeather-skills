@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
 import { globals, main, printResult, reportFailure, runHook, runOperation } from '../src/cli.ts'
 import { ToolError } from '../src/core/context.ts'
@@ -38,7 +38,7 @@ const result = (ok: boolean, details: unknown = null): Result => ({
   error: ok ? null : { code: 'VERIFY_FAILED', message: 'Failed', details, retryable: false },
 })
 
-test('global flags come out of the arguments before --, and --project changes into its path', () => {
+it('global flags come out of the arguments before --, and --project changes into its path', () => {
   expect(globals(['--json', 'check', '--quiet', 'links', '--', '--json'])).toEqual({
     args: ['check', 'links', '--', '--json'],
     json: true,
@@ -54,7 +54,7 @@ test('global flags come out of the arguments before --, and --project changes in
   expect(() => globals(['--project'])).toThrow('--project requires a path.')
 })
 
-test('a result prints as JSON, as one quiet word or the failed steps, or as text', () => {
+it('a result prints as JSON, as one quiet word or the failed steps, or as text', () => {
   const out = output()
   printResult(result(true), true, false)
   printResult(result(true), false, true)
@@ -72,7 +72,7 @@ test('a result prints as JSON, as one quiet word or the failed steps, or as text
   expect(out.error()).toBe('VERIFY_FAILED: Failed')
 })
 
-test('an operation prints its schema or its usage, or runs and sets the exit code', async () => {
+it('an operation prints its schema or its usage, or runs and sets the exit code', async () => {
   const op = operations.get('config schema')!
   const usage = () => Promise.resolve('USAGE')
   const out = output()
@@ -87,7 +87,7 @@ test('an operation prints its schema or its usage, or runs and sets the exit cod
   expect(out.log()).toContain('"operation":"config schema"')
 })
 
-test('the CLI lists its operations, prints usage and dispatches an operation', async () => {
+it('the CLI lists its operations, prints usage and dispatches an operation', async () => {
   process.chdir(setup().ws.root)
   const out = output()
   await main(['help', '--json'])
@@ -98,7 +98,7 @@ test('the CLI lists its operations, prints usage and dispatches an operation', a
   expect(out.log()).toContain('"operation":"config schema","jobId":null')
 })
 
-test('a call that fails before its operation reports as JSON only when asked for JSON', () => {
+it('a call that fails before its operation reports as JSON only when asked for JSON', () => {
   const out = output()
   reportFailure(new ToolError('INVALID_ARGUMENT', 'Bad flag', { flag: '--x' }), ['--json'])
   expect(JSON.parse(out.log())).toMatchObject({
@@ -111,7 +111,7 @@ test('a call that fails before its operation reports as JSON only when asked for
   expect(process.exitCode).toBe(2)
 })
 
-test("a project outside the toolkit's checkout keeps its own working directory", async () => {
+it("a project outside the toolkit's checkout keeps its own working directory", async () => {
   const project = mkdtempSync(join(tmpdir(), 'godot-dev-cli-'))
   writeFileSync(join(project, 'project.godot'), '')
   try {
@@ -126,7 +126,7 @@ test("a project outside the toolkit's checkout keeps its own working directory",
   }
 })
 
-test('a hook prints its verdict and never fails its tool call', async () => {
+it('a hook prints its verdict and never fails its tool call', async () => {
   const out = output()
   await runHook('guard', () => '')
   await runHook('guard', () => 'not JSON')

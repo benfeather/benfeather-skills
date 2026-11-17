@@ -1,7 +1,7 @@
 import { realpathSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { expect, test } from 'vitest'
+import { expect, it } from 'vitest'
 
 import { git } from '../src/core/context.ts'
 import {
@@ -21,7 +21,7 @@ const checkout = (version?: string) => passCheckout(fixture, version)
 
 const gate = { files: [], changed: false, noGodot: true, staged: false, scenarios: [] }
 
-test('a pass key holds the tree, the engine binary, the toolkit outside it and the options', () => {
+it('a pass key holds the tree, the engine binary, the toolkit outside it and the options', () => {
   const { f, ctx, engine } = checkout()
   const key = passKey(ctx, 'verify', gate)!
   expect(key.operation).toBe('verify')
@@ -36,7 +36,7 @@ test('a pass key holds the tree, the engine binary, the toolkit outside it and t
   ).toBe('unavailable')
 })
 
-test('the same tree finds its pass; a tracked, untracked, option or engine change misses', () => {
+it('the same tree finds its pass; a tracked, untracked, option or engine change misses', () => {
   const { f, ctx, id } = checkout()
   const key = passKey(ctx, 'verify', gate)!
   expect(earlierPass(f.ws, [key])).toBeUndefined()
@@ -59,7 +59,7 @@ test('the same tree finds its pass; a tracked, untracked, option or engine chang
   expect(earlierPass(f.ws, [passKey(ctx, 'verify', gate)!])).toBeUndefined()
 })
 
-test('the staged tree is the index, which a commit of the whole checkout shares', () => {
+it('the staged tree is the index, which a commit of the whole checkout shares', () => {
   const { f } = checkout()
   f.write('README.md', '# Staged\n')
   git(f.ws.root, ['add', 'README.md'])
@@ -70,7 +70,7 @@ test('the staged tree is the index, which a commit of the whole checkout shares'
   expect(checkoutTree(f.ws, false)).toBe(staged)
 })
 
-test('a pass is not kept when the tree changed while it ran, nor found once its job is gone', () => {
+it('a pass is not kept when the tree changed while it ran, nor found once its job is gone', () => {
   const { f, ctx } = checkout()
   const key = passKey(ctx, 'verify', gate)!
   f.write('README.md', '# Changed mid-run\n')
@@ -81,7 +81,7 @@ test('a pass is not kept when the tree changed while it ran, nor found once its 
   expect(earlierPass(f.ws, [key])).toBeUndefined()
 })
 
-test("a full gate's pass covers a narrower gate on the same tree, unless fresh", () => {
+it("a full gate's pass covers a narrower gate on the same tree, unless fresh", () => {
   const { ctx, id } = checkout()
   gateReuse(ctx, { ...gate, noGodot: false }).keep()
   expect(gateReuse(ctx, { ...gate, staged: true }).earlier?.job).toBe(id)
@@ -91,7 +91,7 @@ test("a full gate's pass covers a narrower gate on the same tree, unless fresh",
   expect(gateReuse(ctx, { ...gate, scenarios: ['smoke'] }).earlier).toBeUndefined()
 })
 
-test('verify on a tree it passed returns that pass, naming its job; --fresh runs it again', async () => {
+it('verify on a tree it passed returns that pass, naming its job; --fresh runs it again', async () => {
   const { f, env } = checkout()
   const input = { files: ['README.md'], noGodot: true }
   const first = await inProcess(f.ws.root, 'verify', input, env)

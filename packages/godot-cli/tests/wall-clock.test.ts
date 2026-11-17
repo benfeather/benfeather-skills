@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { assertGameClock, inFolders, unmarkedReads } from '../src/operations/wall-clock.ts'
 import { fixture } from './fixtures.ts'
@@ -8,7 +8,7 @@ afterEach(() => {
   for (const close of cleanup.splice(0)) close()
 })
 
-test('the folders hold their paths, a ! entry leaving its own out', () => {
+it('the folders hold their paths, a ! entry leaving its own out', () => {
   const folders = ['entities', 'tests', '!tests/scenarios']
   expect(inFolders('entities/player/player.gd', folders)).toBe(true)
   expect(inFolders('tests/aim_checks.gd', folders)).toBe(true)
@@ -17,7 +17,7 @@ test('the folders hold their paths, a ! entry leaving its own out', () => {
   expect(inFolders('tools/a.gd', folders)).toBe(false)
 })
 
-test('a wall-clock read needs a Real time mark on its line or earlier in its function', () => {
+it('a wall-clock read needs a Real time mark on its line or earlier in its function', () => {
   // Lines 4 and 5 read unmarked, and so does 28: the mark above it was build()'s.
   const source = [
     'var _shot_msec: int = 0',
@@ -52,7 +52,7 @@ test('a wall-clock read needs a Real time mark on its line or earlier in its fun
   expect(unmarkedReads(source)).toEqual([4, 5, 28])
 })
 
-test("the lint fails the profile's folders' unmarked reads, and only theirs", () => {
+it("the lint fails the profile's folders' unmarked reads, and only theirs", () => {
   const read = 'func f() -> void:\n\tvar t := Time.get_ticks_msec()\n'
   const f = fixture({
     'project.godot': '[application]\n',

@@ -6,7 +6,7 @@ import { join } from 'node:path'
 // the main checkout's .tmp, where a coordinator or another agent keeps its shots, or in the
 // project's user:// folder, where scenarios save them by default. It writes only in its own
 // checkout.
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
 import { runOperation } from '../src/cli.ts'
 import { git } from '../src/core/context.ts'
@@ -27,7 +27,7 @@ function shot(path: string, colour: string): void {
   Bun.spawnSync(['magick', '-size', '8x8', `xc:${colour}`, path])
 }
 
-test.skipIf(!magick)(
+it.skipIf(!magick)(
   "a worktree's image sheet reads shots from the main checkout's .tmp and writes there or its own",
   async () => {
     const repo = fixture({ 'project.godot': 'config_version=5\n' })
@@ -75,7 +75,7 @@ test.skipIf(!magick)(
   30_000,
 )
 
-test('an image argument is a file, or a file and the label after its =', () => {
+it('an image argument is a file, or a file and the label after its =', () => {
   const repo = fixture({ 'shots/a=b.png': '', 'shots/c.png': '' })
   cleanup.push(repo.close)
   const ctx = { ws: repo.ws, env: {}, signal: new AbortController().signal }
@@ -91,7 +91,7 @@ test('an image argument is a file, or a file and the label after its =', () => {
   expect(() => imageArgument(ctx, 'shots/none.png=x')).toThrow()
 })
 
-test("an image may be in the project's user:// folder, by user:// path or the resolved one", () => {
+it("an image may be in the project's user:// folder, by user:// path or the resolved one", () => {
   const repo = fixture({
     'project.godot': 'config_version=5\n\n[application]\n\nconfig/name="Fixture Game"\n',
   })
@@ -119,7 +119,7 @@ test("an image may be in the project's user:// folder, by user:// path or the re
   expect(() => imageArgument(ctx, 'user://scenario/none.png')).toThrow(/No file/u)
 })
 
-test('the CLI waits for a failed sheet and ends its output with that failure', async () => {
+it('the CLI waits for a failed sheet and ends its output with that failure', async () => {
   const repo = fixture({ 'project.godot': 'config_version=5\n' })
   cleanup.push(repo.close)
   repo.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none' }))
@@ -145,7 +145,7 @@ test('the CLI waits for a failed sheet and ends its output with that failure', a
   }
 })
 
-test('a tile shrinks unless native, pads among several, and takes a caption in the given font', () => {
+it('a tile shrinks unless native, pads among several, and takes a caption in the given font', () => {
   expect(tileArguments(true, 1, '', null)).toEqual([])
   expect(tileArguments(false, 1, '', null)).toEqual(['-resize', '960x>'])
   expect(tileArguments(false, 2, '', null)).toEqual([
@@ -163,12 +163,12 @@ test('a tile shrinks unless native, pads among several, and takes a caption in t
   expect(captioned.at(-1)).toBe(' Dusk ')
 })
 
-test('a caption with no font is refused, since magick has no default font on every machine', () => {
+it('a caption with no font is refused, since magick has no default font on every machine', () => {
   expect(() => tileArguments(true, 1, 'Dusk', null)).toThrow(/font/u)
   expect(tileArguments(true, 1, '', null)).toEqual([])
 })
 
-test('one tile is the sheet as it is; several make a montage at most `columns` wide', () => {
+it('one tile is the sheet as it is; several make a montage at most `columns` wide', () => {
   expect(sheetCommand(['a.png'], 3, 'out.png')).toEqual(['magick', 'a.png', 'PNG24:out.png'])
   const montage = sheetCommand(['a.png', 'b.png'], 3, 'out.png')
   expect(montage.slice(0, 4)).toEqual(['magick', 'montage', 'a.png', 'b.png'])

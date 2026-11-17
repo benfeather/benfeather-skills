@@ -1,7 +1,7 @@
 import { chmodSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { ToolError } from '../src/core/context.ts'
 import { Job } from '../src/core/jobs.ts'
@@ -31,7 +31,7 @@ const broken = [
   '2 scripts loaded bare.',
 ].join('\n')
 
-test('bare-load output names each failing script and each first-party root error once', () => {
+it('bare-load output names each failing script and each first-party root error once', () => {
   expect(parseBareLoad(broken)).toEqual({
     failing: ['tests/a_test.gd', 'tests/b_test.gd'],
     errors: ['game/run/run.gd:12: Compile Error: Identifier not found: Lobby'],
@@ -70,7 +70,7 @@ function engineFixture(output: string, exitCode = 0) {
   return { f, ctx, args: () => readFileSync(join(f.ws.root, 'args.txt'), 'utf8') }
 }
 
-test.skipIf(!isolation)(
+it.skipIf(!isolation)(
   'bare-load loads the named scripts and passes on a clean tally, and with none skips',
   async () => {
     const { ctx, args } = engineFixture('2 scripts loaded bare.\n')
@@ -84,7 +84,7 @@ test.skipIf(!isolation)(
     expect(await bareLoad(ctx, [])).toMatchObject({ skipped: true })
   },
 )
-test.skipIf(!isolation)('bare-load fails naming the root error and the fix', async () => {
+it.skipIf(!isolation)('bare-load fails naming the root error and the fix', async () => {
   const { ctx } = engineFixture(broken)
   const error = (await bareLoad(ctx, ['tests/a_test.gd']).catch((e: unknown) => e)) as ToolError
   expect(error).toBeInstanceOf(ToolError)
@@ -94,7 +94,7 @@ test.skipIf(!isolation)('bare-load fails naming the root error and the fix', asy
     errors: ['game/run/run.gd:12: Compile Error: Identifier not found: Lobby'],
   })
 })
-test.skipIf(!isolation)('bare-load fails when the engine exits early with no tally', async () => {
+it.skipIf(!isolation)('bare-load fails when the engine exits early with no tally', async () => {
   const { ctx } = engineFixture('Segmentation fault\n', 139)
   const error = (await bareLoad(ctx, ['tests/a_test.gd']).catch((e: unknown) => e)) as ToolError
   expect(error.code).toBe('BARE_LOAD_FAILED')

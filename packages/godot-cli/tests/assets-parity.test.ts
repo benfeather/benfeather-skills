@@ -3,7 +3,7 @@ import '../src/operations/index.ts'
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { expect, test } from 'vitest'
+import { expect, it } from 'vitest'
 
 import { auditAssets } from '../src/operations/asset-audit.ts'
 import { useFixtures } from './fixtures.ts'
@@ -34,7 +34,7 @@ const kit = {
   'entities/monsters/skitter/growl.ogg': 'fixture',
   'common/kits/some_kit/crate.glb': 'fixture',
 }
-test('generated lists each generated asset with its tool, or nothing', () => {
+it('generated lists each generated asset with its tool, or nothing', () => {
   const f = setup(kit)
   expect(auditAssets(f.ws, true).generated).toEqual([
     { path: 'entities/monsters/skitter/growl.ogg', tool: 'ElevenLabs Sound Effects v2' },
@@ -42,13 +42,13 @@ test('generated lists each generated asset with its tool, or nothing', () => {
   rmSync(join(f.ws.root, 'entities/monsters/skitter/growl.ogg'))
   expect(auditAssets(f.ws, true).generated).toEqual([])
 })
-test('a missing or unreadable credits file fails the audit', () => {
+it('a missing or unreadable credits file fails the audit', () => {
   const f = setup({ 'common/kits/some_kit/crate.glb': 'fixture' })
   expect(() => auditAssets(f.ws)).toThrow('assets/credits/credits.json: missing')
   f.write('assets/credits/credits.json', '{"Someone": \n')
   expect(() => auditAssets(f.ws)).toThrow('assets/credits/credits.json: not valid JSON')
 })
-test('an item covering every asset passes; scripts, scenes and resources are no assets', () => {
+it('an item covering every asset passes; scripts, scenes and resources are no assets', () => {
   const f = setup({
     ...kit,
     'common/kits/some_kit/Textures/colormap.png': 'fixture',
@@ -58,7 +58,7 @@ test('an item covering every asset passes; scripts, scenes and resources are no 
   })
   expect(auditAssets(f.ws)).toMatchObject({ problems: [], assets: 3, items: 2 })
 })
-test('each asset no entry covers is named, whatever its case or double extension', () => {
+it('each asset no entry covers is named, whatever its case or double extension', () => {
   const f = setup({
     ...kit,
     'entities/monsters/skitter/skitter.png': 'fixture',
@@ -74,7 +74,7 @@ test('each asset no entry covers is named, whatever its case or double extension
     `ui/hud/beep.WAV: ${covers}`,
   ])
 })
-test('add-ons, hidden and .gdignore folders, ignored and deleted files are skipped', () => {
+it('add-ons, hidden and .gdignore folders, ignored and deleted files are skipped', () => {
   const f = setup({ ...kit, 'characters/old/old.png': 'fixture' })
   rmSync(join(f.ws.root, 'characters/old/old.png'))
   f.write('addons/godotsteam/editor/ui/steam.svg', 'fixture')
@@ -90,7 +90,7 @@ test('add-ons, hidden and .gdignore folders, ignored and deleted files are skipp
   f.write('assets/library/models/lib_kit/SOURCE.txt', 'Lib Kit\n')
   expect(auditAssets(f.ws)).toMatchObject({ problems: [], assets: 2, items: 2 })
 })
-test('each item without an origin, a licence, files or a field its origin needs is named', () => {
+it('each item without an origin, a licence, files or a field its origin needs is named', () => {
   const f = setup({
     'assets/credits/credits.json': JSON.stringify({
       Someone: {
@@ -138,7 +138,7 @@ test('each item without an origin, a licence, files or a field its origin needs 
     ].toSorted(),
   )
 })
-test('each files entry that names no file or folder is named', () => {
+it('each files entry that names no file or folder is named', () => {
   const f = setup({
     'assets/credits/credits.json': JSON.stringify({
       Someone: {
@@ -170,7 +170,7 @@ test('each files entry that names no file or folder is named', () => {
     `${kitName}: invalid res:// files entry`,
   ])
 })
-test('a SOURCE.txt in git is named, at the root too', () => {
+it('a SOURCE.txt in git is named, at the root too', () => {
   const f = setup({
     ...kit,
     'common/kits/some_kit/SOURCE.txt': 'Lib Kit\n',
@@ -183,7 +183,7 @@ test('a SOURCE.txt in git is named, at the root too', () => {
     `common/kits/some_kit/SOURCE.txt: ${keep}`,
   ])
 })
-test('each file git holds from the library is named', () => {
+it('each file git holds from the library is named', () => {
   const f = setup({
     ...kit,
     'assets/library/.gdignore': '',

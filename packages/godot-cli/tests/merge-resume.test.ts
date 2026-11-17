@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 // A merge that stops part way (a conflict, a refused gate, a run cut short) and a rerun that
 // finishes it.
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { git } from '../src/core/context.ts'
 import {
@@ -26,7 +26,7 @@ const mergeHead = (r: ReturnType<typeof repos>) =>
   existsSync(join(r.root, '.git/worktrees/agent/MERGE_HEAD'))
 const pushed = (r: ReturnType<typeof repos>) => git(r.origin, ['branch', '--list', 'agent']) !== ''
 
-test('a conflict merging master in stops in the worktree; a rerun once added lands it', async () => {
+it('a conflict merging master in stops in the worktree; a rerun once added lands it', async () => {
   const r = repos()
   commit(r.wt, 'game/a.gd', 'extends Node2D\n')
   land(r, 'game/a.gd', 'extends Node3D\n')
@@ -58,7 +58,7 @@ test('a conflict merging master in stops in the worktree; a rerun once added lan
   expect(existsSync(r.wt)).toBe(false)
 }, 30_000)
 
-test("a rerun after a conflict needs nothing more: it opens the PR from the first run's fields and evidence", async () => {
+it("a rerun after a conflict needs nothing more: it opens the PR from the first run's fields and evidence", async () => {
   const r = repos()
   commit(r.wt, 'game/a.gd', 'extends Node2D\n')
   land(r, 'game/a.gd', 'extends Node3D\n')
@@ -79,7 +79,7 @@ test("a rerun after a conflict needs nothing more: it opens the PR from the firs
   expect(opened!.body).toContain('`.tmp/shot.png` pinned at `.tmp/evidence/193/shot.png`')
 }, 30_000)
 
-test('a run whose evidence is refused keeps its PR fields: the rerun with the good evidence alone opens the PR', async () => {
+it('a run whose evidence is refused keeps its PR fields: the rerun with the good evidence alone opens the PR', async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   mkdirSync(join(r.root, '.tmp'), { recursive: true })
@@ -95,7 +95,7 @@ test('a run whose evidence is refused keeps its PR fields: the rerun with the go
   expect(opened!.body).toContain('`.tmp/shot.png` pinned at `.tmp/evidence/193/shot.png`')
 }, 30_000)
 
-test('a first run without the PR fields names them before the gate, the smoke and the push', async () => {
+it('a first run without the PR fields names them before the gate, the smoke and the push', async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   const result = await merge(r, { title: 'Land agent' })
@@ -112,7 +112,7 @@ test('a first run without the PR fields names them before the gate, the smoke an
   expect(r.gh.prs()[0]).toMatchObject({ title: 'Land agent', state: 'MERGED' })
 }, 30_000)
 
-test('a conflict resolved and committed by hand: the rerun finds master in the branch', async () => {
+it('a conflict resolved and committed by hand: the rerun finds master in the branch', async () => {
   const r = repos()
   commit(r.wt, 'game/a.gd', 'extends Node2D\n')
   land(r, 'game/a.gd', 'extends Node3D\n')
@@ -126,7 +126,7 @@ test('a conflict resolved and committed by hand: the rerun finds master in the b
   expect((done.data as MergeData).state).toBe('merged')
 }, 30_000)
 
-test('a merge commit its gate refuses stays staged in the worktree, and nothing is pushed', async () => {
+it('a merge commit its gate refuses stays staged in the worktree, and nothing is pushed', async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   land(r, 'game/c.gd', 'extends Node\n')
@@ -142,7 +142,7 @@ test('a merge commit its gate refuses stays staged in the worktree, and nothing 
   expect(existsSync(r.wt)).toBe(true)
 }, 30_000)
 
-test('a branch holding master already passes the gate before its first push', async () => {
+it('a branch holding master already passes the gate before its first push', async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   const refused = await merge(r, pr, { FAKE_GATE_EXIT: '1' })
@@ -159,7 +159,7 @@ test('a branch holding master already passes the gate before its first push', as
   expect(gateRuns(r)).toHaveLength(3)
 }, 30_000)
 
-test('a branch whose PR already merged (a run cut short) is pulled and cleaned up', async () => {
+it('a branch whose PR already merged (a run cut short) is pulled and cleaned up', async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   // GitHub merged it, but the main checkout never pulled.
@@ -177,7 +177,7 @@ test('a branch whose PR already merged (a run cut short) is pulled and cleaned u
   expect(existsSync(r.wt)).toBe(false)
 }, 30_000)
 
-test('the pull lands when something else moves the checked-out branch during its fetch', async () => {
+it('the pull lands when something else moves the checked-out branch during its fetch', async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   // As the editor or another git did: once the fetch moves origin's ref, master and its files follow.
@@ -198,7 +198,7 @@ test('the pull lands when something else moves the checked-out branch during its
   expect(git(r.root, ['status', '--porcelain'])).toBe('')
 }, 30_000)
 
-test('--no-refresh leaves the editor alone and names the refresh calls still to make', async () => {
+it('--no-refresh leaves the editor alone and names the refresh calls still to make', async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   const result = await merge(r, { ...pr, noRefresh: true, keep: true })
@@ -210,7 +210,7 @@ test('--no-refresh leaves the editor alone and names the refresh calls still to 
   expect(existsSync(r.wt)).toBe(true)
 }, 30_000)
 
-test('a branch whose profile has a smoke suite plays it after the gate, before the first push', async () => {
+it('a branch whose profile has a smoke suite plays it after the gate, before the first push', async () => {
   const r = repos()
   const scenarios = { manifest: 'recipes.json', runner: 'drive.gd', suites: { smoke: ['a'] } }
   commit(r.wt, 'godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', scenarios }))

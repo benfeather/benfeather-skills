@@ -2,7 +2,7 @@ import '../src/operations/index.ts'
 import { chmodSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, it } from 'vitest'
 
 import { engine } from '../src/core/environment.ts'
 import { Job } from '../src/core/jobs.ts'
@@ -27,7 +27,7 @@ async function until(ready: () => boolean): Promise<void> {
   expect(ready()).toBe(true)
 }
 
-test('slots are taken and given back, one holder a grant with its checkout and command', async () => {
+it('slots are taken and given back, one holder a grant with its checkout and command', async () => {
   const one = await takeSlots(project.ws, 2, { operation: 'scenario run' })
   const two = await takeSlots(project.ws, 1, { operation: 'test' })
   const pool = poolStatus(project.ws)
@@ -48,7 +48,7 @@ test('slots are taken and given back, one holder a grant with its checkout and c
   expect(poolStatus(project.ws).held).toBe(0)
 })
 
-test('a run needing more slots than the pool holds is capped to it, with a note', async () => {
+it('a run needing more slots than the pool holds is capped to it, with a note', async () => {
   delete process.env['GODOT_DEV_SLOTS']
   project.write(
     'godot-dev.json',
@@ -60,7 +60,7 @@ test('a run needing more slots than the pool holds is capped to it, with a note'
   grant.release()
 })
 
-test('a waiting job says so in job list, job wait and doctor, and gets the slots once freed', async () => {
+it('a waiting job says so in job list, job wait and doctor, and gets the slots once freed', async () => {
   const holder = await takeSlots(project.ws, 3, { operation: 'verify' })
   const job = new Job(project.ws, 'test', {})
   const queued = takeSlots(project.ws, 2, { env: { GODOT_DEV_JOB_DIR: job.directory } })
@@ -96,7 +96,7 @@ test('a waiting job says so in job list, job wait and doctor, and gets the slots
   job.finish('passed', null)
 })
 
-test('the queue is first come, first served: a later single slot waits behind three', async () => {
+it('the queue is first come, first served: a later single slot waits behind three', async () => {
   const holder = await takeSlots(project.ws, 1)
   const big = takeSlots(project.ws, 3, { operation: 'scenario run' })
   await until(() => poolStatus(project.ws).waiting.length === 1)
@@ -115,7 +115,7 @@ test('the queue is first come, first served: a later single slot waits behind th
   ;(await later).release()
 })
 
-test('cancelling a waiting job ends its wait and leaves the queue', async () => {
+it('cancelling a waiting job ends its wait and leaves the queue', async () => {
   const holder = await takeSlots(project.ws, 3)
   const job = new Job(project.ws, 'scenario run', {})
   const queued = takeSlots(project.ws, 1, { env: { GODOT_DEV_JOB_DIR: job.directory } })
@@ -128,7 +128,7 @@ test('cancelling a waiting job ends its wait and leaves the queue', async () => 
   job.finish('cancelled', null)
 })
 
-test("a launch inside another's processes takes only the slots its parent's grant lacks", async () => {
+it("a launch inside another's processes takes only the slots its parent's grant lacks", async () => {
   const parent = await takeSlots(project.ws, 1, { operation: 'render run' })
   const nested = await takeSlots(project.ws, 1, { env: parent.env })
   expect(poolStatus(project.ws).held).toBe(1)
@@ -140,7 +140,7 @@ test("a launch inside another's processes takes only the slots its parent's gran
   expect(poolStatus(project.ws).held).toBe(0)
 })
 
-test('two nested chains that fill a small pool fail the later one SLOTS_DEADLOCK, not hang', async () => {
+it('two nested chains that fill a small pool fail the later one SLOTS_DEADLOCK, not hang', async () => {
   process.env['GODOT_DEV_SLOTS'] = '2'
   // Two render runs hold a slot each; each starts a scenario run wanting two.
   const renderA = await takeSlots(project.ws, 1, { operation: 'render run' })
@@ -163,7 +163,7 @@ test('two nested chains that fill a small pool fail the later one SLOTS_DEADLOCK
   renderA.release()
 })
 
-test('a nested launch waiting on an unrelated holder is not a deadlock', async () => {
+it('a nested launch waiting on an unrelated holder is not a deadlock', async () => {
   process.env['GODOT_DEV_SLOTS'] = '2'
   const render = await takeSlots(project.ws, 1, { operation: 'render run' })
   const other = await takeSlots(project.ws, 1, { operation: 'test' })
@@ -179,7 +179,7 @@ test('a nested launch waiting on an unrelated holder is not a deadlock', async (
   render.release()
 })
 
-test('withSlots gives its slots back when the launch fails, and passes on its grant', async () => {
+it('withSlots gives its slots back when the launch fails, and passes on its grant', async () => {
   const failing = withSlots(project.ws, 2, {}, (env) => {
     expect(env[heldVariable]).toBeTruthy()
     expect(poolStatus(project.ws).held).toBe(2)
@@ -189,7 +189,7 @@ test('withSlots gives its slots back when the launch fails, and passes on its gr
   expect(poolStatus(project.ws).held).toBe(0)
 })
 
-test('an engine run queues for a slot, and its timeout starts once it has one', async () => {
+it('an engine run queues for a slot, and its timeout starts once it has one', async () => {
   const godot = join(project.ws.root, '.tmp/godot')
   project.write(
     '.tmp/godot',

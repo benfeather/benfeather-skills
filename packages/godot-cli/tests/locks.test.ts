@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { atomicJson } from '../src/core/context.ts'
 import { Job } from '../src/core/jobs.ts'
@@ -18,7 +18,7 @@ function setup() {
   return f
 }
 
-test('a busy lease fails plainly, naming its owner, and its holder can be named while it waits', async () => {
+it('a busy lease fails plainly, naming its owner, and its holder can be named while it waits', async () => {
   const f = setup()
   const directory = join(f.ws.state, 'locks/workspace')
   expect(leaseHolder(directory)).toBeNull()
@@ -32,7 +32,7 @@ test('a busy lease fails plainly, naming its owner, and its holder can be named 
   expect(leaseHolder(directory)).toStartWith(`verify (pid ${process.pid}`)
 })
 
-test('a lease held by a running job names the job, and the advice waits on it', async () => {
+it('a lease held by a running job names the job, and the advice waits on it', async () => {
   const f = setup()
   const directory = join(f.ws.state, 'locks/workspace')
   const job = new Job(f.ws, 'verify', {})
@@ -53,7 +53,7 @@ test('a lease held by a running job names the job, and the advice waits on it', 
   expect((error as Error).message).toContain(`Wait for it with godot-dev job wait ${job.record.id}`)
 })
 
-test("a child handed its parent's lease takes it at once, and leaves it held", async () => {
+it("a child handed its parent's lease takes it at once, and leaves it held", async () => {
   const f = fixture()
   cleanup.push(f.close)
   const directory = join(f.ws.state, 'locks/workspace')
@@ -74,7 +74,7 @@ test("a child handed its parent's lease takes it at once, and leaves it held", a
   expect(leaseHandover(directory)).toEqual({})
 })
 
-test('a lock its holder released as another looked is gone, not stale, and churn never fails', async () => {
+it('a lock its holder released as another looked is gone, not stale, and churn never fails', async () => {
   const f = setup()
   const directory = join(f.ws.state, 'slots/lock')
   // The holder removed it between the looker's reading no owner and its age.
@@ -97,7 +97,7 @@ test('a lock its holder released as another looked is gone, not stale, and churn
   expect(existsSync(directory)).toBe(false)
 })
 
-test('waiters take a lease in the order they asked, past a waiter that died in line', async () => {
+it('waiters take a lease in the order they asked, past a waiter that died in line', async () => {
   const f = setup()
   const directory = join(f.ws.state, 'locks/workspace')
   const dead = Bun.spawnSync(['true']).pid
@@ -133,7 +133,7 @@ test('waiters take a lease in the order they asked, past a waiter that died in l
   expect(existsSync(directory)).toBe(false)
 })
 
-test('a waiter with no time limit waits its turn', async () => {
+it('a waiter with no time limit waits its turn', async () => {
   const f = setup()
   const directory = join(f.ws.state, 'locks/workspace')
   const release = await lease(directory, 'verify')

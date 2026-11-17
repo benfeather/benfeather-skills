@@ -1,7 +1,7 @@
 import { mkdirSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { localPath, readablePath, writablePath } from '../src/core/context.ts'
 import { fixture } from './fixtures.ts'
@@ -20,7 +20,7 @@ function checkouts() {
   return { here, main, ws: { ...here.ws, isWorktree: true, mainRoot: main.ws.root } }
 }
 
-test("a path reads from the checkout first, then from the main checkout's .tmp", () => {
+it("a path reads from the checkout first, then from the main checkout's .tmp", () => {
   const { here, main, ws } = checkouts()
   expect(readablePath(ws, 'notes.md')).toBe(join(here.ws.root, 'notes.md'))
   expect(readablePath(ws, 'res://notes.md')).toBe(join(here.ws.root, 'notes.md'))
@@ -29,12 +29,12 @@ test("a path reads from the checkout first, then from the main checkout's .tmp",
   expect(readablePath(ws, absolute)).toBe(absolute)
 })
 
-test('a main checkout reads only its own files', () => {
+it('a main checkout reads only its own files', () => {
   const { here } = checkouts()
   expect(() => readablePath(here.ws, 'missing.md')).toThrow('No file missing.md')
 })
 
-test('a path outside both, missing, or linking out of the main .tmp is refused', () => {
+it('a path outside both, missing, or linking out of the main .tmp is refused', () => {
   const { main, ws } = checkouts()
   expect(() => readablePath(ws, 'docs/missing.md')).toThrow('outside this checkout and the main')
   expect(() => readablePath(ws, '.tmp/next/missing.md')).toThrow(
@@ -47,13 +47,13 @@ test('a path outside both, missing, or linking out of the main .tmp is refused',
   expect(() => readablePath(ws, '.tmp/linked/out/README.md')).toThrow('symlink outside')
 })
 
-test('a relative path outside the checkout says it is taken from the root', () => {
+it('a relative path outside the checkout says it is taken from the root', () => {
   const f = fixture()
   fixtures.push(f)
   expect(() => localPath(f.ws, '../elsewhere.png')).toThrow("taken from the checkout's root")
 })
 
-test("a worktree writes in itself, or by absolute path under the main checkout's .tmp", () => {
+it("a worktree writes in itself, or by absolute path under the main checkout's .tmp", () => {
   const { here, main, ws } = checkouts()
   expect(writablePath(ws, '.tmp/sheet.png')).toBe(join(here.ws.root, '.tmp/sheet.png'))
   const shared = join(main.ws.root, '.tmp/next/sheet.png')

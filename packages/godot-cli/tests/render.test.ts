@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import '../src/operations/index.ts'
 import type { ToolError } from '../src/core/context.ts'
@@ -27,13 +27,13 @@ const failure = (details: unknown): Result => ({
   error: { code: 'VERIFY_FAILED', message: 'Failed: lint', details, retryable: false },
 })
 
-test('plain text keeps nesting, multi-line strings and short lists readable', () => {
+it('plain text keeps nesting, multi-line strings and short lists readable', () => {
   expect(
     renderValue({ path: 'a.md', args: ['--seed', '1'], nested: { ok: true, text: 'one\ntwo' } }),
   ).toBe('path: a.md\nargs: --seed 1\nnested:\n  ok: true\n  text:\n    one\n    two')
 })
 
-test('a failed gate shows each step, the failing output and its log, relative to the checkout', () => {
+it('a failed gate shows each step, the failing output and its log, relative to the checkout', () => {
   const text = renderResult(
     failure([
       { step: 'format', ok: true, seconds: 0.5 },
@@ -57,7 +57,7 @@ test('a failed gate shows each step, the failing output and its log, relative to
   expect(text.endsWith('job: job-1 failed: VERIFY_FAILED')).toBe(true)
 })
 
-test('a failed command over thousands of files renders with one cut, not two', () => {
+it('a failed command over thousands of files renders with one cut, not two', () => {
   const files = Array.from({ length: 2000 }, (_, i) => `docs/page_${i}.md`)
   let error: unknown
   try {
@@ -79,7 +79,7 @@ test('a failed command over thousands of files renders with one cut, not two', (
   expect(text.match(/…/gu)).toHaveLength(1)
 })
 
-test('a list of records nests under dashes, and a long list stops at 200 items', () => {
+it('a list of records nests under dashes, and a long list stops at 200 items', () => {
   expect(renderValue({ runs: [{ name: 'smoke', ok: true }, 'note'] })).toBe(
     'runs:\n  - name: smoke\n    ok: true\n  - note',
   )
@@ -88,13 +88,13 @@ test('a list of records nests under dashes, and a long list stops at 200 items',
   expect(text.endsWith('… 5 more')).toBe(true)
 })
 
-test('long output keeps its end, where verdicts are printed', () => {
+it('long output keeps its end, where verdicts are printed', () => {
   const text = renderValue({ output: `${'x\n'.repeat(5000)}VERDICT\n` })
   expect(text).toContain('earlier characters elided')
   expect(text.trimEnd().endsWith('VERDICT')).toBe(true)
 })
 
-test('outline lists a script declarations but not its comments, and rejects unknown kinds', async () => {
+it('outline lists a script declarations but not its comments, and rejects unknown kinds', async () => {
   const f = fixture({
     'a.gd':
       'class_name A\nextends Node\n# not a heading\n@export var speed := 1.0\nvar x := 0\nfunc f() -> void:\n\tpass\n',
@@ -109,7 +109,7 @@ test('outline lists a script declarations but not its comments, and rejects unkn
   expect(unknown.error?.code).toBe('UNSUPPORTED_FILE')
 })
 
-test("a step's note follows its time, and the notes alone are what the hook adds to PASS", () => {
+it("a step's note follows its time, and the notes alone are what the hook adds to PASS", () => {
   const steps = [
     { step: 'format', ok: true, seconds: 0.5 },
     { step: 'tests', ok: true, seconds: 12, data: { passed: 3, note: 'ran 3 of 99 tests: why' } },

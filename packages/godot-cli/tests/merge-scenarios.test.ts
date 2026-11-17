@@ -1,6 +1,6 @@
 // merge's choice of the scenarios a branch plays before it lands: those its diff affects, the
 // whole smoke suite where discovery is blind, or none.
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { git } from '../src/core/context.ts'
 import { chooseScenarios } from '../src/extensions/merge/merge-scenarios.ts'
@@ -28,42 +28,42 @@ function affected(paths: readonly string[]): Affected {
 const choose = (paths: readonly string[], forced = false) =>
   chooseScenarios({ paths, smoke, smokeWhen, forced, affected })
 
-test('a diff of docs alone plays no scenario, and says why', () => {
+it('a diff of docs alone plays no scenario, and says why', () => {
   const choice = choose(['docs/agents/orchestrator.md', 'README.md'])
   expect(choice).toMatchObject({ suite: null, scenarios: [] })
   expect(choice.reason).toContain('No scenario')
 })
 
-test('a feature script plays the scenarios scenario affected names for it, not the suite', () => {
+it('a feature script plays the scenarios scenario affected names for it, not the suite', () => {
   const choice = choose(['game/hive/queen.gd', 'docs/hive.md'])
   expect(choice).toMatchObject({ suite: null, scenarios: ['hive'] })
   expect(choice.reason).toContain('hive')
 })
 
-test('a path matching smokeWhen plays the whole smoke suite, naming the path and its glob', () => {
+it('a path matching smokeWhen plays the whole smoke suite, naming the path and its glob', () => {
   const choice = choose(['tools/operations/merge.ts'])
   expect(choice).toMatchObject({ suite: 'smoke', scenarios: smoke })
   expect(choice.reason).toContain('tools/operations/merge.ts')
   expect(choice.reason).toContain('tools/**')
 })
 
-test('a diff mixing docs, a feature script and a smokeWhen path plays the whole smoke suite', () => {
+it('a diff mixing docs, a feature script and a smokeWhen path plays the whole smoke suite', () => {
   const choice = choose(['docs/hive.md', 'game/hive/queen.gd', 'game/main/main.gd'])
   expect(choice).toMatchObject({ suite: 'smoke', scenarios: smoke })
   expect(choice.reason).toContain('game/main/main.gd')
 })
 
-test('a file every scenario loads plays the whole smoke suite, as discovery names none', () => {
+it('a file every scenario loads plays the whole smoke suite, as discovery names none', () => {
   expect(choose(['game/lobby.gd', 'game/hive/queen.gd'])).toMatchObject({ suite: 'smoke' })
 })
 
-test('forced, any diff plays the whole smoke suite', () => {
+it('forced, any diff plays the whole smoke suite', () => {
   const choice = choose(['docs/hive.md'], true)
   expect(choice).toMatchObject({ suite: 'smoke', scenarios: smoke })
   expect(choice.reason).toContain('--smoke')
 })
 
-test('without smokeWhen in the profile, every change plays the whole smoke suite', () => {
+it('without smokeWhen in the profile, every change plays the whole smoke suite', () => {
   const choice = chooseScenarios({
     paths: ['docs/a.md'],
     smoke,
@@ -99,7 +99,7 @@ function profiled() {
   return r
 }
 
-test("merge plays the branch's affected scenarios, never a sweep, and says which and why", async () => {
+it("merge plays the branch's affected scenarios, never a sweep, and says which and why", async () => {
   const r = profiled()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   const result = await merge(r, { ...pr, keep: true })
@@ -108,7 +108,7 @@ test("merge plays the branch's affected scenarios, never a sweep, and says which
   expect(result.data).toMatchObject({ scenarios: { suite: null, scenarios: ['a'] } })
 }, 30_000)
 
-test('merge plays no scenario for a docs-only branch; --smoke plays the suite anyway', async () => {
+it('merge plays no scenario for a docs-only branch; --smoke plays the suite anyway', async () => {
   const r = profiled()
   commit(r.wt, 'docs/a.md', '# A\n')
   const result = await merge(r, { ...pr, humanCheck: true })
@@ -122,7 +122,7 @@ test('merge plays no scenario for a docs-only branch; --smoke plays the suite an
   expect(gateRuns(other)).toContain('scenario run smoke --quiet')
 }, 30_000)
 
-test('a branch holding master that its agent pushed itself still passes the gate and plays its scenarios', async () => {
+it('a branch holding master that its agent pushed itself still passes the gate and plays its scenarios', async () => {
   const r = profiled()
   git(r.wt, ['merge', '-q', '--no-edit', r.into])
   commit(r.wt, 'game/b.gd', 'extends Node\n')

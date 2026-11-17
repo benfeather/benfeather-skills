@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { git } from '../src/core/context.ts'
 import { engineSteps } from '../src/operations/verify-engine.ts'
@@ -14,7 +14,7 @@ afterEach(() => {
   for (const f of fixtures.splice(0)) f.close()
 })
 
-test("the gate's policy steps follow the profile", async () => {
+it("the gate's policy steps follow the profile", async () => {
   const f = fixture()
   fixtures.push(f)
   const ctx = { ws: f.ws, env: process.env, signal: new AbortController().signal }
@@ -25,7 +25,7 @@ test("the gate's policy steps follow the profile", async () => {
   await expect(lintScripts(ctx, [])).resolves.toBeUndefined()
 })
 
-test('a profile without the name, asset and scenario policies runs the profile and links steps alone', () => {
+it('a profile without the name, asset and scenario policies runs the profile and links steps alone', () => {
   const f = fixture()
   fixtures.push(f)
   f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none' }))
@@ -50,14 +50,14 @@ function budgetedCheckout() {
   return { f, ctx: { ws: f.ws, env: process.env, signal: new AbortController().signal } }
 }
 
-test('a profile with doc budgets adds the docs step, which fails a doc over its budget', () => {
+it('a profile with doc budgets adds the docs step, which fails a doc over its budget', () => {
   const { ctx } = budgetedCheckout()
   const steps = policySteps(ctx)
   expect(steps.map((s) => s.name)).toEqual(['profile', 'links', 'docs'])
   expect(() => steps[2]!.action()).toThrow(expect.objectContaining({ code: 'DOCS_OVER_BUDGET' }))
 })
 
-test("a commit's gate checks the docs only when it stages a budgeted doc or the budgets", () => {
+it("a commit's gate checks the docs only when it stages a budgeted doc or the budgets", () => {
   const { f, ctx } = budgetedCheckout()
   f.write('docs/other.md', '# Changed\n')
   git(f.ws.root, ['add', 'docs/other.md'])
@@ -71,7 +71,7 @@ test("a commit's gate checks the docs only when it stages a budgeted doc or the 
   expect(policySteps(ctx, true).map((s) => s.name)).toEqual(['profile', 'links', 'docs'])
 })
 
-test("the gate's engine steps play no Godot test or scenario: those run on demand", async () => {
+it("the gate's engine steps play no Godot test or scenario: those run on demand", async () => {
   const f = fixture()
   fixtures.push(f)
   const ctx = { ws: f.ws, env: process.env, signal: new AbortController().signal }
@@ -80,7 +80,7 @@ test("the gate's engine steps play no Godot test or scenario: those run on deman
   expect(names).toEqual(['import_cache', 'import', 'types', 'bare_load'])
 })
 
-test("verify FILES skips the project's TypeScript checks unless one of the files is its", () => {
+it("verify FILES skips the project's TypeScript checks unless one of the files is its", () => {
   const f = fixture({ 'tsconfig.json': '{}', 'tools/cli.ts': '' })
   fixtures.push(f)
   f.write(

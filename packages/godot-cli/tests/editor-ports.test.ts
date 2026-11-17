@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { editorLspPort } from '../src/core/editors.ts'
 import { processIdentity } from '../src/core/locks.ts'
@@ -28,7 +28,7 @@ interface Started {
   started: { ports: { debug: number; dap: number; lsp: number } }
 }
 
-test("a worktree's editor skips a port set another editor has reserved before binding it, and a dead editor's reservation lapses", async () => {
+it("a worktree's editor skips a port set another editor has reserved before binding it, and a dead editor's reservation lapses", async () => {
   const { root, f } = editorProject(onClose)
   const wt = editorWorktree(root, 'side', onClose)
   const directory = join(process.env['GODOT_DEV_SLOTS_DIR']!, 'editor-ports')
@@ -64,7 +64,7 @@ test("a worktree's editor skips a port set another editor has reserved before bi
   expect((again.data as Started).started.ports.debug === first).toBe(after !== null)
 }, 60_000)
 
-test("the language server port is read from the checkout's open editor's --lsp-port", async () => {
+it("the language server port is read from the checkout's open editor's --lsp-port", async () => {
   const { root } = editorProject(onClose)
   expect(editorLspPort(root)).toBeNull()
   const editor = spawn(

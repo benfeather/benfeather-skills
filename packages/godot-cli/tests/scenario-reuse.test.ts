@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, it } from 'vitest'
 
 import type { Plan, ScenarioInput } from '../src/operations/scenario-plan.ts'
 import { scenarioReuse } from '../src/operations/scenario-reuse.ts'
@@ -26,7 +26,7 @@ const run: ScenarioInput = {
   fresh: false,
 }
 
-test('a scenario passed on this tree with the same options is reused; stress runs and drafts never', () => {
+it('a scenario passed on this tree with the same options is reused; stress runs and drafts never', () => {
   const { f, ctx, id } = passCheckout(fixture)
   const plans = [plan('a'), plan('draft', '.tmp/draft.gd')]
   expect(scenarioReuse(ctx, run, plans).play).toHaveLength(2)
@@ -44,7 +44,7 @@ test('a scenario passed on this tree with the same options is reused; stress run
   expect(scenarioReuse(ctx, run, plans).play).toHaveLength(2)
 })
 
-test('scenario run returns the earlier passes of the scenarios it would play, starting no Godot', async () => {
+it('scenario run returns the earlier passes of the scenarios it would play, starting no Godot', async () => {
   const { f, ctx, env, id } = passCheckout(fixture)
   const scenarios = { manifest: 'tests/scenarios/recipes.json', runner: 'tests/scenarios/drive.gd' }
   f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', scenarios }))

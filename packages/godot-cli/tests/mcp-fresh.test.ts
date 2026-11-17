@@ -3,7 +3,7 @@ import '../src/operations/index.ts'
 import { realpathSync, utimesSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { codeStamp, freshNote, freshResult } from '../src/operations/mcp-fresh.ts'
 import { callOperation, callTool, routedCheckout } from '../src/operations/mcp-repo-server.ts'
@@ -20,7 +20,7 @@ function setup() {
   return f
 }
 
-test('a changed profile moves the stamp a server started with', () => {
+it('a changed profile moves the stamp a server started with', () => {
   const f = setup()
   const before = codeStamp(f.ws)
   const later = new Date(Date.now() + 60_000)
@@ -28,7 +28,7 @@ test('a changed profile moves the stamp a server started with', () => {
   expect(codeStamp(f.ws)).toBeGreaterThan(before)
 })
 
-test('a call runs in this process while current, and afresh with a note once stale', async () => {
+it('a call runs in this process while current, and afresh with a note once stale', async () => {
   const f = setup()
   const signal = new AbortController().signal
   const current = await callOperation(f.ws, 'job list', {}, signal)
@@ -41,7 +41,7 @@ test('a call runs in this process while current, and afresh with a note once sta
   expect(stale.content[0]!.text).toContain(freshNote)
 }, 30_000)
 
-test("a fresh process's error is the call's, and one stopped before its result is named", async () => {
+it("a fresh process's error is the call's, and one stopped before its result is named", async () => {
   const f = setup()
   const unknown = await freshResult(f.ws, 'no such', {}, new AbortController().signal)
   expect(unknown.error?.code).toBe('INVALID_ARGUMENT')
@@ -51,7 +51,7 @@ test("a fresh process's error is the call's, and one stopped before its result i
   expect((await stopped).error?.code).toBe('FRESH_PROCESS_FAILED')
 }, 30_000)
 
-test('a call that names a worktree of this repository runs there, and names it', async () => {
+it('a call that names a worktree of this repository runs there, and names it', async () => {
   const f = setup()
   const worktree = join(f.ws.root, '.tmp/wt')
   Bun.spawnSync(['git', 'worktree', 'add', '-q', '-b', 'side', worktree], { cwd: f.ws.root })
@@ -65,7 +65,7 @@ test('a call that names a worktree of this repository runs there, and names it',
   expect(routedCheckout(f.ws, worktree)?.root).toBe(realpathSync(worktree))
 }, 30_000)
 
-test('a call that names a checkout of another repository, or no checkout, is refused', async () => {
+it('a call that names a checkout of another repository, or no checkout, is refused', async () => {
   const f = setup()
   const other = setup()
   const signal = new AbortController().signal

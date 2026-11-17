@@ -4,7 +4,7 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { expect, test } from 'vitest'
+import { expect, it } from 'vitest'
 
 import { auditAssets } from '../src/operations/asset-audit.ts'
 import { useFixtures } from './fixtures.ts'
@@ -56,7 +56,7 @@ const fix =
 const problem = (path: string, user: string) =>
   `${path}.import: ${user} uses it in 3D, but it says detect_3d/compress_to=1, so the first editor to show it rewrites it: ${fix}`
 
-test('a texture a model import extracted fails while it waits on 3D detection', () => {
+it('a texture a model import extracted fails while it waits on 3D detection', () => {
   const f = setup({
     'assets/credits/credits.json': credits,
     'kit/chair_worn.glb': 'fixture',
@@ -74,7 +74,7 @@ test('a texture a model import extracted fails while it waits on 3D detection', 
   )
   expect(auditAssets(f.ws).problems).toEqual([])
 })
-test('a texture a .gltf or .glb names by uri fails; a pointer or broken model is skipped', () => {
+it('a texture a .gltf or .glb names by uri fails; a pointer or broken model is skipped', () => {
   const f = setup({
     'assets/credits/credits.json': credits,
     'kit/textures/bark tree.png': 'fixture',
@@ -93,7 +93,7 @@ test('a texture a .gltf or .glb names by uri fails; a pointer or broken model is
     problem('kit/textures/bark tree.png', 'kit/models/tree.gltf'),
   ])
 })
-test('a texture a 3D material uses fails; one a resource or a 2D shader uses passes', () => {
+it('a texture a 3D material uses fails; one a resource or a 2D shader uses passes', () => {
   const f = setup({
     'assets/credits/credits.json': credits,
     ...Object.fromEntries(
@@ -142,7 +142,7 @@ test('a texture a 3D material uses fails; one a resource or a 2D shader uses pas
     problem('kit/mask.png', 'kit/crate.tscn'),
   ])
 })
-test('a material resource and a shader of its own scene count as 3D materials', () => {
+it('a material resource and a shader of its own scene count as 3D materials', () => {
   const f = setup({
     'assets/credits/credits.json': credits,
     'kit/rust.png': 'fixture',

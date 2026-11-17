@@ -1,5 +1,5 @@
 import '../src/operations/index.ts'
-import { expect, test } from 'vitest'
+import { expect, it } from 'vitest'
 
 import { git } from '../src/core/context.ts'
 import { execute } from '../src/core/operations.ts'
@@ -10,7 +10,7 @@ const setup = useFixtures()
 const recipe = { args: [], alone: false, early: 0, late: null, lateWait: 1 }
 const none = { unitTest: () => false, edited: () => [] }
 
-test('a path maps to each scenario whose script or covered folder holds it, before what loads it', () => {
+it('a path maps to each scenario whose script or covered folder holds it, before what loads it', () => {
   const recipes = {
     hive: { ...recipe, script: 'tests/scenarios/hive.gd', covers: ['game/hive/'] },
     nest: { ...recipe, script: 'tests/scenarios/nest.gd', covers: ['game/hive', 'game/nest.gd'] },
@@ -40,7 +40,7 @@ test('a path maps to each scenario whose script or covered folder holds it, befo
   })
 })
 
-test('a sweep is never named, by its covers or by what it loads: it is listed apart by covers', () => {
+it('a sweep is never named, by its covers or by what it loads: it is listed apart by covers', () => {
   const recipes = {
     hive: { ...recipe, script: 'tests/scenarios/hive.gd', covers: ['game/hive/'] },
     nest: { ...recipe, script: 'tests/scenarios/nest.gd', covers: [] },
@@ -71,7 +71,7 @@ test('a sweep is never named, by its covers or by what it loads: it is listed ap
   expect(asked).toEqual(['hive', 'nest'])
 })
 
-test('a shared script names the scenarios whose scenes load it; one none loads says so', async () => {
+it('a shared script names the scenarios whose scenes load it; one none loads says so', async () => {
   const f = setup({
     'project.godot': '[autoload]\nLobby="*res://game/lobby.gd"\n',
     'game/lobby.gd': 'extends Node\n',
@@ -105,7 +105,7 @@ test('a shared script names the scenarios whose scenes load it; one none loads s
   })
 })
 
-test('a run reaches the folder a script scans, not the whole project, nor a res://<path> in a message', async () => {
+it('a run reaches the folder a script scans, not the whole project, nor a res://<path> in a message', async () => {
   const f = setup({
     'project.godot': '[autoload]\nLobby="*res://game/lobby.gd"\n',
     'game/lobby.gd': 'extends Node\n',
@@ -149,7 +149,7 @@ const reachingAll = {
   }),
 }
 
-test("a GUT test is no scenario's, though a run reaches it or a check covers its folder", async () => {
+it("a GUT test is no scenario's, though a run reaches it or a check covers its folder", async () => {
   const f = setup(reachingAll)
   const files = ['tests/game/lobby_test.gd', 'game/lobby.gd']
   const result = await execute('scenario affected', { files }, f.ws.root)
@@ -160,7 +160,7 @@ test("a GUT test is no scenario's, though a run reaches it or a check covers its
   })
 })
 
-test('a manifest change names the recipes whose entries it added or changed, since the base', async () => {
+it('a manifest change names the recipes whose entries it added or changed, since the base', async () => {
   const f = setup(reachingAll)
   const manifest = 'tests/scenarios/recipes.json'
   const base = git(f.ws.root, ['rev-parse', 'HEAD'])

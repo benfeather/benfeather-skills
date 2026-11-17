@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../src/core/operations.ts'
 import { stacksHeading } from '../src/operations/test-run.ts'
@@ -30,8 +30,8 @@ const gateTests = {
   'tests/net/broken_test.gd': 'extends GutTest\n',
 }
 
-test.skipIf(!isolation)(
-  'test stress reports each copy, its stacks and backtrace taken when it hangs',
+it.skipIf(!isolation)(
+  'stress reports each copy, its stacks and backtrace taken when it hangs',
   async () => {
     const f = withEngine(gateTests)
     const stress = await execute(
@@ -53,8 +53,8 @@ test.skipIf(!isolation)(
   60_000,
 )
 
-test.skipIf(!isolation)(
-  'test runs the GUT tests under tests/, nested ones too, with a line and seconds each',
+it.skipIf(!isolation)(
+  'runs the GUT tests under tests/, nested ones too, with a line and seconds each',
   async () => {
     const f = withEngine(gateTests)
     const named = await execute('test', { names: ['fine'] }, f.ws.root)
@@ -79,8 +79,8 @@ test.skipIf(!isolation)(
   60_000,
 )
 
-test.skipIf(!isolation)(
-  'test runs every test under a folder named under tests/, and refuses a name no test matches',
+it.skipIf(!isolation)(
+  'runs every test under a folder named under tests/, and refuses a name no test matches',
   async () => {
     const f = withEngine({
       'addons/gut/gut_cmdln.gd': 'extends SceneTree\n',
@@ -103,7 +103,7 @@ test.skipIf(!isolation)(
   60_000,
 )
 
-test.skipIf(!isolation)(
+it.skipIf(!isolation)(
   "a configured tests.command gets the names as given, which GUT's selection doesn't check",
   async () => {
     const f = withEngine({})
@@ -117,7 +117,7 @@ test.skipIf(!isolation)(
   60_000,
 )
 
-test.skipIf(!isolation)(
+it.skipIf(!isolation)(
   "a failed assertion fails test with the test's name and assertion, as does a test GUT can't load",
   async () => {
     const f = withEngine(gateTests)
@@ -139,7 +139,7 @@ test.skipIf(!isolation)(
   60_000,
 )
 
-test.skipIf(!isolation)(
+it.skipIf(!isolation)(
   'a leak at exit fails test, and a test needs GUT in addons/gut',
   async () => {
     const f = withEngine({ ...gateTests, 'tests/leak_test.gd': 'extends GutTest\n' })
@@ -153,7 +153,7 @@ test.skipIf(!isolation)(
   60_000,
 )
 
-test.skipIf(!isolation)(
+it.skipIf(!isolation)(
   'a hung test run keeps its log, stacks and all, beyond the job',
   async () => {
     const f = withEngine(gateTests)

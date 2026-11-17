@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, readdirSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { atomicJson, type Workspace } from '../src/core/context.ts'
 import { adoptJobs, pruneJobs } from '../src/core/job-retention.ts'
@@ -21,7 +21,7 @@ function setup() {
   return f
 }
 
-test('retention keeps the newest jobs of each operation, running ones and pinned ones', () => {
+it('retention keeps the newest jobs of each operation, running ones and pinned ones', () => {
   const f = setup()
   f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', jobs: { keep: 2 } }))
   const finished = (operation: string) => {
@@ -55,7 +55,7 @@ test('retention keeps the newest jobs of each operation, running ones and pinned
   expect(pruneJobs(f.ws, 'scenario run')).toEqual([])
 })
 
-test("adopted jobs don't count towards keep, and go once jobs.adoptedDays old", () => {
+it("adopted jobs don't count towards keep, and go once jobs.adoptedDays old", () => {
   const f = setup()
   f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', jobs: { keep: 1 } }))
   const adopted = (finishedAt: string) => {
@@ -76,7 +76,7 @@ test("adopted jobs don't count towards keep, and go once jobs.adoptedDays old", 
   expect(left).not.toContain(old)
 })
 
-test('a removed checkout’s jobs are adopted by id, their paths moved and a running one interrupted', () => {
+it('a removed checkout’s jobs are adopted by id, their paths moved and a running one interrupted', () => {
   const from = setup()
   const into = setup()
   const running = new Job(from.ws, 'verify', {})
@@ -127,7 +127,7 @@ function aged(
   return job.record.id
 }
 
-test('the store past jobs.maxGB loses its oldest finished jobs, never running, pinned or the newest own of an operation', async () => {
+it('the store past jobs.maxGB loses its oldest finished jobs, never running, pinned or the newest own of an operation', async () => {
   const f = setup()
   f.write(
     'godot-dev.json',
@@ -158,7 +158,7 @@ test('the store past jobs.maxGB loses its oldest finished jobs, never running, p
   running.finish('passed', null)
 })
 
-test('evidence copies under .tmp/evidence/ go once jobs.evidenceDays old; job prune --dry-run only lists them', async () => {
+it('evidence copies under .tmp/evidence/ go once jobs.evidenceDays old; job prune --dry-run only lists them', async () => {
   const f = setup()
   const old = new Date(Date.now() - 20 * 86_400_000)
   for (const name of ['old-sheet', 'fresh-sheet']) f.write(`.tmp/evidence/${name}/sheet.png`, 'png')

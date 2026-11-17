@@ -1,7 +1,7 @@
 import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { runToolCheck, runToolFix, toolChecks, toolFixes } from '../src/core/analysis.ts'
 import { ToolError } from '../src/core/context.ts'
@@ -22,7 +22,7 @@ function context(f: Readonly<ReturnType<typeof fixture>>) {
   return { ws: f.ws, env: process.env, signal: new AbortController().signal }
 }
 
-test("the tool checks run on the project's own TypeScript with its own tools, and only with a typescript block", () => {
+it("the tool checks run on the project's own TypeScript with its own tools, and only with a typescript block", () => {
   expect(toolChecks(context(setup({})))).toEqual([])
   expect(toolFixes(context(setup({})))).toEqual([])
   const f = setup({ 'tsconfig.json': '{}', 'src/a.ts': '', 'lint/.fallowrc.json': '{}' })
@@ -68,7 +68,7 @@ test("the tool checks run on the project's own TypeScript with its own tools, an
   expect(checks[0]!.command).toContain(`--outputFile.json=${checks[3]!.testResults}`)
 })
 
-test("a tool check fails on its command's exit, leaving out Fallow's health metrics", async () => {
+it("a tool check fails on its command's exit, leaving out Fallow's health metrics", async () => {
   const ctx = context(setup({}))
   const command = ['sh', '-c', 'echo "vital-signs: 1"; echo "unused-file: a.ts"; exit 1']
   const error = await runToolCheck(ctx, { step: 'tool_health', cwd: ctx.ws.root, command }).catch(
@@ -82,7 +82,7 @@ test("a tool check fails on its command's exit, leaving out Fallow's health metr
   expect(await runToolCheck(ctx, passed)).toMatchObject({ exitCode: 0 })
 })
 
-test('Fallow scores CRAP only from tool tests that all ran, and says when it does not', async () => {
+it('Fallow scores CRAP only from tool tests that all ran, and says when it does not', async () => {
   const f = setup({ '.fallowrc.json': '{ "rules": { "complexity-crap": "error" } }\n' })
   const ctx = context(f)
   const results = join(f.ws.root, '.tmp/checks/vitest.results.json')
@@ -114,13 +114,13 @@ test('Fallow scores CRAP only from tool tests that all ran, and says when it doe
   expect(crap(((await runToolCheck(ctx, bare)) as { output: string }).output)).toBe('off')
 })
 
-test('a tool fix passes whatever its exit, reporting it', async () => {
+it('a tool fix passes whatever its exit, reporting it', async () => {
   const ctx = context(setup({}))
   const fix = { step: 'fix_lint', cwd: ctx.ws.root, command: ['sh', '-c', 'exit 3'] }
   expect(await runToolFix(ctx, fix)).toEqual({ command: fix.command, exitCode: 3, changed: [] })
 })
 
-test('a tool fix names the sources it rewrote', async () => {
+it('a tool fix names the sources it rewrote', async () => {
   const f = setup({
     'src/a.ts': 'export const a = 1\n',
     'src/b.ts': 'export const b = 1\n',

@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
 import { withGpu } from '../src/core/gpu-lease.ts'
 import { Job } from '../src/core/jobs.ts'
@@ -18,7 +18,7 @@ async function until(ready: () => boolean): Promise<void> {
   expect(ready()).toBe(true)
 }
 
-test('a GPU run waits while another repository’s job draws on the card, says which, then goes', async () => {
+it('a GPU run waits while another repository’s job draws on the card, says which, then goes', async () => {
   const timing = setup()
   const other = setup()
   const job = new Job(other.ws, 'scenario run', {})
@@ -58,7 +58,7 @@ test('a GPU run waits while another repository’s job draws on the card, says w
   job.finish('passed', null)
 })
 
-test('each test takes the GPU lease in a pool of its own, so a holder in another test’s never makes it wait', async () => {
+it('each test takes the GPU lease in a pool of its own, so a holder in another test’s never makes it wait', async () => {
   const timing = setup()
   const other = setup()
   const said = vi.spyOn(console, 'error').mockImplementation(() => {})

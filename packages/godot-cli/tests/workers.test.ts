@@ -1,7 +1,7 @@
 import { chmodSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { atomicJson, readJson } from '../src/core/context.ts'
 import { playCopies } from '../src/workers/play.ts'
@@ -27,14 +27,14 @@ async function supervisedState(root: string, command: readonly string[]): Promis
   return readJson<{ state: string }>(record).state
 }
 
-test('the process worker records whether its command passed, failed or never started', async () => {
+it('the process worker records whether its command passed, failed or never started', async () => {
   const root = checkout()
   expect(await supervisedState(root, [process.execPath, '-e', 'process.exit(0)'])).toBe('passed')
   expect(await supervisedState(root, [process.execPath, '-e', 'process.exit(3)'])).toBe('failed')
   expect(await supervisedState(root, [])).toBe('failed')
 })
 
-test('the play worker starts the host, then the other copies on its port with the game options', async () => {
+it('the play worker starts the host, then the other copies on its port with the game options', async () => {
   const root = checkout()
   const engine = join(root, 'engine')
   writeFileSync(engine, '#!/bin/sh\necho "Hosting a local Lobby" "$@"\n')

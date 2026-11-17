@@ -1,6 +1,6 @@
 import '../src/operations/index.ts'
 import '../src/extensions/merge/index.ts'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
 import {
   commandTree,
@@ -25,13 +25,13 @@ async function route(argv: readonly string[]) {
   return { calls, printed: log.mock.calls.map((call) => call.join(' ')).join('\n') }
 }
 
-test('an operation runs with its own arguments and can render its usage', async () => {
+it('an operation runs with its own arguments and can render its usage', async () => {
   const { calls } = await route(['scenario', 'run', 'smoke', '--plan'])
   expect(calls).toMatchObject([{ name: 'scenario run', args: ['smoke', '--plan'] }])
   expect(calls[0]!.usage).toContain('--plan')
 })
 
-test('a command that owns a subcommand keeps its file arguments unless one is named', async () => {
+it('a command that owns a subcommand keeps its file arguments unless one is named', async () => {
   expect((await route(['format', 'notes.md'])).calls).toMatchObject([
     { name: 'format', args: ['notes.md'] },
   ])
@@ -40,7 +40,7 @@ test('a command that owns a subcommand keeps its file arguments unless one is na
   ])
 })
 
-test('a group prints its usage, and its help line names its subcommands', async () => {
+it('a group prints its usage, and its help line names its subcommands', async () => {
   const { calls, printed } = await route(['check'])
   expect(calls).toEqual([])
   expect(printed).toContain('links')
@@ -49,7 +49,7 @@ test('a group prints its usage, and its help line names its subcommands', async 
   expect(groups['check']!.meta.description).toContain('links, names')
 })
 
-test("an operation's flags describe its fields; job start's input flag describes its file", () => {
+it("an operation's flags describe its fields; job start's input flag describes its file", () => {
   const tree = commandTree()
   const job = (tree.subCommands as Record<string, { subCommands: Record<string, unknown> }>)['job']!
   const start = job.subCommands['start'] as { args: Record<string, { description: string }> }
@@ -57,7 +57,7 @@ test("an operation's flags describe its fields; job start's input flag describes
   expect(start.args['operation']!.description).not.toBe('')
 })
 
-test("merge's PR fields reach the operation whole, a value of Markdown starting with a dash too", async () => {
+it("merge's PR fields reach the operation whole, a value of Markdown starting with a dash too", async () => {
   // The CLI form of #287's landing: an --after list item held an underscore, citty's own parse
   // read the dash as short flags, and the call failed `true is not iterable`.
   const after = '- Gate PASS.\n- GUT `hotel_dressing_plan_test` PASS.'
@@ -84,7 +84,7 @@ test("merge's PR fields reach the operation whole, a value of Markdown starting 
   })
 })
 
-test("merge's help says --closes and --refs take issue numbers", async () => {
+it("merge's help says --closes and --refs take issue numbers", async () => {
   const { usage } = (await route(['merge', '--help'])).calls[0]!
   expect(usage).toMatch(/--closes.*Issue numbers/u)
   expect(usage).toMatch(/--refs.*Issue numbers/u)

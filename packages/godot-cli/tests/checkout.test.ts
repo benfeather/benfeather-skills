@@ -2,7 +2,7 @@ import '../src/operations/index.ts'
 import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { atomicJson } from '../src/core/context.ts'
 import { processIdentity } from '../src/core/locks.ts'
@@ -27,7 +27,7 @@ function project(): ReturnType<typeof fixture> {
 
 const generated = ['.godot', '.fallow', 'node_modules', 'build', '.direnv', 'android']
 
-test('clean lists the generated folders, with .tmp when asked', async () => {
+it('clean lists the generated folders, with .tmp when asked', async () => {
   const f = project()
   expect((await execute('clean', { evidence: true }, f.ws.root)).data).toEqual({
     applied: false,
@@ -37,7 +37,7 @@ test('clean lists the generated folders, with .tmp when asked', async () => {
   expect(existsSync(join(f.ws.root, '.godot'))).toBe(true)
 })
 
-test('clean --apply deletes the generated folders and keeps the evidence', async () => {
+it('clean --apply deletes the generated folders and keeps the evidence', async () => {
   const f = project()
   const result = await execute('clean', { apply: true }, f.ws.root)
   expect(result.data).toMatchObject({ applied: true, evidencePreserved: true })
@@ -45,7 +45,7 @@ test('clean --apply deletes the generated folders and keeps the evidence', async
   expect(existsSync(f.ws.state)).toBe(true)
 })
 
-test('clean refuses while a process it owns is running', async () => {
+it('clean refuses while a process it owns is running', async () => {
   const f = project()
   mkdirSync(join(f.ws.state, 'processes'), { recursive: true })
   atomicJson(join(f.ws.state, 'processes/game.json'), {

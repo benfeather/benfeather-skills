@@ -1,7 +1,7 @@
 import { chmodSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { execute, operations } from '../src/core/operations.ts'
 import { jsonSort } from '../src/operations/format.ts'
@@ -19,7 +19,7 @@ function setup(files: Readonly<Record<string, string>> = {}) {
   return f
 }
 
-test('JSON sorting recurses without reordering arrays and has a read-only check', () => {
+it('JSON sorting recurses without reordering arrays and has a read-only check', () => {
   const f = setup({ 'data.json': '{"z":{"b":1,"a":2},"a":[{"z":1,"b":2},3,1]}\n' })
   expect(jsonSort(f.ws, ['data.json'], true)).toHaveLength(1)
   expect(readFileSync(join(f.ws.root, 'data.json'), 'utf8')).toContain('"z":{"b"')
@@ -29,19 +29,19 @@ test('JSON sorting recurses without reordering arrays and has a read-only check'
   ).toBe(3)
   expect(jsonSort(f.ws, ['data.json'], true)).toEqual([])
 })
-test('JSON sorting excludes package metadata and commented editor configuration', () => {
+it('JSON sorting excludes package metadata and commented editor configuration', () => {
   const f = setup({
     'package.json': '{"z":1,"a":2}',
     '.vscode/settings.json': '{//comment\n"z":1}',
   })
   expect(jsonSort(f.ws, ['package.json', '.vscode/settings.json'], true)).toEqual([])
 })
-test('invalid JSON is reported without overwriting the file', () => {
+it('invalid JSON is reported without overwriting the file', () => {
   const f = setup({ 'bad.json': '{bad' })
   expect(jsonSort(f.ws, ['bad.json'], false)).toEqual(['bad.json: not plain JSON'])
   expect(readFileSync(join(f.ws.root, 'bad.json'), 'utf8')).toBe('{bad')
 })
-test('long comments rewrap without modifying runner directives or code examples', () => {
+it('long comments rewrap without modifying runner directives or code examples', () => {
   const prose = '## ' + 'words '.repeat(30).trim()
   const directive = '## two_copies.sh: TWO_COPIES_LATE=' + 'x'.repeat(120)
   const code = '## [codeblock]\n## ' + 'code '.repeat(35) + '\n## [/codeblock]'
@@ -51,7 +51,7 @@ test('long comments rewrap without modifying runner directives or code examples'
   expect(result.split('\n')[0]!.length).toBeLessThanOrEqual(100)
   expect(rewrapComments(result)).toBe(result)
 })
-test('a long list item rewraps whole, its continuation lines included', () => {
+it('a long list item rewraps whole, its continuation lines included', () => {
   for (const [marker, next] of [
     ['-', '-'],
     ['1.', '2.'],
@@ -86,7 +86,7 @@ test('a long list item rewraps whole, its continuation lines included', () => {
   }
 })
 
-test('format runs the GDScript formatter again until a line it splits has settled', async () => {
+it('format runs the GDScript formatter again until a line it splits has settled', async () => {
   // A formatter that needs two passes: the first leaves the file half done, the second settles it.
   const f = setup({
     'game/a.gd': 'extends Node\n',
@@ -111,7 +111,7 @@ test('format runs the GDScript formatter again until a line it splits has settle
   expect(readFileSync(join(f.ws.root, 'game/a.gd'), 'utf8')).toBe('extends Node # settled\n')
 })
 
-test('format fails naming the file whose formatter output never settles', async () => {
+it('format fails naming the file whose formatter output never settles', async () => {
   // A formatter that changes the file on every pass and never passes its own check.
   const f = setup({
     'game/a.gd': 'extends Node\n',
@@ -142,7 +142,7 @@ test('format fails naming the file whose formatter output never settles', async 
   )
 })
 
-test('format refuses a file holding conflict markers, leaving every file as it was', async () => {
+it('format refuses a file holding conflict markers, leaving every file as it was', async () => {
   const marked = '# A\n\n<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> topic\n'
   const f = setup({ 'a.md': marked, 'b.md': '# B\n\ntext   *x*\n' })
   const result = await execute('format', { files: ['a.md', 'b.md'] }, f.ws.root)

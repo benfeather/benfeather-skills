@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, it } from 'vitest'
 
 import {
   failureSteps,
@@ -7,7 +7,7 @@ import {
   scenarioText,
 } from '../src/operations/scenario-report.ts'
 
-test('a run that played a random seed names it, and its failure says how to replay it', () => {
+it('a run that played a random seed names it, and its failure says how to replay it', () => {
   const steps = failureSteps([
     { name: 'hive', iteration: 1, seed: 7, ok: true, copies: [] },
     {
@@ -23,7 +23,7 @@ test('a run that played a random seed names it, and its failure says how to repl
   expect(steps[1]!['error']).toContain('replay: godot-dev scenario run hive -- --seed 3845876234')
 })
 
-test("a failed batch's details give the failed runs in full and each pass as a short line", () => {
+it("a failed batch's details give the failed runs in full and each pass as a short line", () => {
   const copy = (role: string, ok: boolean) => ({
     role,
     ok,
@@ -59,7 +59,7 @@ test("a failed batch's details give the failed runs in full and each pass as a s
   expect(JSON.stringify(steps).length).toBeLessThan(3000)
 })
 
-test("a passed run keeps only its copies' roles, check counts and logs", () => {
+it("a passed run keeps only its copies' roles, check counts and logs", () => {
   const errors = Array.from({ length: 12 }, (_, i) => `drive.gd: a long line ${i} `.repeat(20))
   const run = {
     name: 'smoke',
@@ -100,7 +100,7 @@ test("a passed run keeps only its copies' roles, check counts and logs", () => {
   expect(JSON.stringify(passedRun(run)).length).toBeLessThan(200)
 })
 
-test('a pass prints each run and its copies, and the tally counts runs from a pass or a failure', () => {
+it('a pass prints each run and its copies, and the tally counts runs from a pass or a failure', () => {
   const run = {
     name: 'smoke',
     iteration: 2,
@@ -123,7 +123,7 @@ test('a pass prints each run and its copies, and the tally counts runs from a pa
   expect(scenarioTally({ ...failure, error: { ...failure.error, code: 'OTHER' } })).toBeNull()
 })
 
-test("a failed copy's summary says why: failures, a timeout, an exit code or no tally", () => {
+it("a failed copy's summary says why: failures, a timeout, an exit code or no tally", () => {
   const steps = failureSteps([
     {
       name: 'hive',

@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { addonVersion, serverVersion } from '../src/operations/mcp-addon.ts'
 import { editorProject } from './editor-project.ts'
@@ -74,7 +74,7 @@ function addon_(root: string, f: Readonly<Fakes>) {
 
 const read = (root: string, path: string) => readFileSync(join(root, path), 'utf8')
 
-test.skipIf(Bun.which('python3') === null)(
+it.skipIf(Bun.which('python3') === null)(
   "mcp addon replaces the add-on with the release's, keeping the imports of what it still has",
   async () => {
     const { root, f } = project()
@@ -98,7 +98,7 @@ test.skipIf(Bun.which('python3') === null)(
   },
 )
 
-test.skipIf(Bun.which('python3') === null)(
+it.skipIf(Bun.which('python3') === null)(
   "mcp addon without a version installs the release of godot-dev's own server",
   async () => {
     const { root, f } = project()
@@ -110,14 +110,14 @@ test.skipIf(Bun.which('python3') === null)(
   },
 )
 
-test('mcp addon of a version with no release changes nothing', async () => {
+it('mcp addon of a version with no release changes nothing', async () => {
   const { root, f } = project()
   const result = await addon_(root, f)('9.9.9')
   expect(result.error?.code).toBe('MCP_RELEASE_NOT_FOUND')
   expect(read(root, `${addon}/plugin.cfg`)).toBe('version="1.1.0"\n')
 })
 
-test('mcp addon is refused while an editor has the main checkout open, even from a worktree', async () => {
+it('mcp addon is refused while an editor has the main checkout open, even from a worktree', async () => {
   const { root, f } = project()
   release(f, '1.2.0', { [`${addon}/plugin.cfg`]: 'version="1.2.0"\n' })
   await humanEditor(f, root)
@@ -128,7 +128,7 @@ test('mcp addon is refused while an editor has the main checkout open, even from
   expect(read(root, `${addon}/plugin.cfg`)).toBe('version="1.1.0"\n')
 }, 30_000)
 
-test("the toolset's lockfile installs one copy of zod, as the Godot MCP server needs", () => {
+it("the toolset's lockfile installs one copy of zod, as the Godot MCP server needs", () => {
   const lock = Bun.JSONC.parse(read(packageRoot, '../bun.lock')) as {
     packages: Record<string, [string]>
   }

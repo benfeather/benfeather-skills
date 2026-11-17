@@ -2,7 +2,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 // Free disk space: doctor's warning, with what uses it, and the floor runs refuse to start under.
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../src/core/operations.ts'
 import { fixture } from './fixtures.ts'
@@ -19,7 +19,7 @@ function setup(disk?: object) {
   return f
 }
 
-test('doctor reports free disk space, and no warning above disk.warnGB', async () => {
+it('doctor reports free disk space, and no warning above disk.warnGB', async () => {
   const f = setup()
   const result = await execute('doctor', {}, f.ws.root)
   const disk = (result.data as { disk: Record<string, unknown> }).disk
@@ -28,7 +28,7 @@ test('doctor reports free disk space, and no warning above disk.warnGB', async (
   expect(disk).not.toHaveProperty('warning')
 })
 
-test('under disk.warnGB doctor warns, naming the jobs store, evidence and worktrees with sizes', async () => {
+it('under disk.warnGB doctor warns, naming the jobs store, evidence and worktrees with sizes', async () => {
   const f = setup({ warnGB: 1_000_000 })
   f.write('.tmp/godot-dev/jobs/a/job.json', 'x'.repeat(5000))
   f.write('.tmp/evidence/b/sheet.png', 'x'.repeat(3000))
@@ -41,7 +41,7 @@ test('under disk.warnGB doctor warns, naming the jobs store, evidence and worktr
   expect(disk['warning']).toContain('job prune')
 })
 
-test('scenario run, test and verify fail LOW_DISK under disk.floorGB, before starting a job', async () => {
+it('scenario run, test and verify fail LOW_DISK under disk.floorGB, before starting a job', async () => {
   const f = setup({ floorGB: 1_000_000 })
   for (const [name, input] of [
     ['scenario run', { names: ['x'] }],

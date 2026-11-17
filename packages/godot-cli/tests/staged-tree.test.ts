@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { expect, test } from 'vitest'
+import { expect, it } from 'vitest'
 
 import { git } from '../src/core/context.ts'
 import { onStagedTree } from '../src/operations/staged.ts'
@@ -26,20 +26,20 @@ async function gate(staged: string, unstaged: string) {
   return { result, after: readFileSync(join(f.ws.root, 'README.md'), 'utf8') }
 }
 
-test('the commit hook judges the staged text, not an unstaged edit, and keeps the edit', async () => {
+it('the commit hook judges the staged text, not an unstaged edit, and keeps the edit', async () => {
   const { result, after } = await gate(good, bad)
   expect(result.ok).toBe(true)
   expect(after).toBe(bad)
 })
 
-test('an unstaged fix does not pass a bad staged change, and stays in the working tree', async () => {
+it('an unstaged fix does not pass a bad staged change, and stays in the working tree', async () => {
   const { result, after } = await gate(bad, good)
   expect(result.ok).toBe(false)
   expect(JSON.stringify(result)).toContain('missing.md')
   expect(after).toBe(good)
 })
 
-test('the unstaged changes come back when a step fails or writes over them, deletions too', async () => {
+it('the unstaged changes come back when a step fails or writes over them, deletions too', async () => {
   const f = fixture({ 'a.md': '# A\n', 'b.md': '# B\n' })
   f.write('a.md', '# A staged\n')
   git(f.ws.root, ['add', 'a.md'])
@@ -58,7 +58,7 @@ test('the unstaged changes come back when a step fails or writes over them, dele
   expect(git(f.ws.root, ['diff', '--cached', '--name-only'])).toBe('a.md')
 })
 
-test("a partial commit's gate reads the hook's index", async () => {
+it("a partial commit's gate reads the hook's index", async () => {
   const f = fixture({ 'a.md': '# A\n', 'b.md': '# B\n' })
   f.write('a.md', '# A committed\n')
   f.write('b.md', '# B left out\n')
@@ -80,7 +80,7 @@ test("a partial commit's gate reads the hook's index", async () => {
   expect(readFileSync(join(f.ws.root, 'b.md'), 'utf8')).toBe('# B left out\n')
 })
 
-test('a patch a killed gate left stops the next gate, naming how to put it back', async () => {
+it('a patch a killed gate left stops the next gate, naming how to put it back', async () => {
   const f = fixture()
   f.write('README.md', '# Edited\n')
   mkdirSync(join(f.ws.state, 'unstaged'), { recursive: true })
@@ -89,7 +89,7 @@ test('a patch a killed gate left stops the next gate, naming how to put it back'
   expect(readFileSync(join(f.ws.root, 'README.md'), 'utf8')).toBe('# Edited\n')
 })
 
-test('untracked files are set aside for the run and come back, even when a step fails', async () => {
+it('untracked files are set aside for the run and come back, even when a step fails', async () => {
   const f = fixture()
   f.write('staged.gd', 'extends Node\n')
   git(f.ws.root, ['add', 'staged.gd'])
@@ -107,7 +107,7 @@ test('untracked files are set aside for the run and come back, even when a step 
   expect(existsSync(join(f.ws.state, 'untracked'))).toBe(false)
 })
 
-test('untracked files a killed gate set aside stop the next gate, naming how to put them back', async () => {
+it('untracked files a killed gate set aside stop the next gate, naming how to put them back', async () => {
   const f = fixture()
   f.write('.tmp/godot-dev/untracked/rungs.gd', 'extends Node\n')
   await expect(onStagedTree(f.ws, () => Promise.resolve(null))).rejects.toThrow(

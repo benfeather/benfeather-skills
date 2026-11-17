@@ -2,7 +2,7 @@
 import '../src/operations/index.ts'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { listJobs } from '../src/core/job-store.ts'
 import { Job } from '../src/core/jobs.ts'
@@ -22,7 +22,7 @@ function setup() {
   return f
 }
 
-test('a job waiting for the checkout lease is queued, and job wait and job cancel take its ID', async () => {
+it('a job waiting for the checkout lease is queued, and job wait and job cancel take its ID', async () => {
   const f = setup()
   const release = await lease(join(f.ws.state, 'locks/workspace'), 'verify')
   cleanup.push(release)
@@ -48,7 +48,7 @@ test('a job waiting for the checkout lease is queued, and job wait and job cance
   expect((await running).error?.code).toBe('CANCELLED')
 }, 30_000)
 
-test('the same operation and input, settled or not, is a duplicate only while unsettled', () => {
+it('the same operation and input, settled or not, is a duplicate only while unsettled', () => {
   const f = setup()
   const request = { operation: 'scenario run', input: { names: ['a'] } }
   expect(sameJob(f.ws, request)).toBeNull()
@@ -68,7 +68,7 @@ test('the same operation and input, settled or not, is a duplicate only while un
   expect(sameJob(f.ws, request)).toBeNull()
 })
 
-test('evidence pin with no IDs takes the latest passed verify and the scenario runs since', async () => {
+it('evidence pin with no IDs takes the latest passed verify and the scenario runs since', async () => {
   const f = setup()
   expect(() => latestEvidence(f.ws)).toThrow('pass the IDs job list shows')
   const early = new Job(f.ws, 'scenario run', {})

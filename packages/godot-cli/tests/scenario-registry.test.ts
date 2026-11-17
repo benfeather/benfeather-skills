@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { HELPER_MARK, unregisteredScenarios } from '../src/operations/scenario-registry.ts'
 import { fixture } from './fixtures.ts'
@@ -11,7 +11,7 @@ afterEach(() => {
 const recipe = { args: [], alone: true, early: 0, late: null, lateWait: 120 }
 const driver = 'extends "res://tests/scenarios/scenario.gd"\n## Plays something.\n'
 
-test('a scenario script with neither a recipe nor the helper mark is reported', () => {
+it('a scenario script with neither a recipe nor the helper mark is reported', () => {
   const f = fixture({
     'tests/scenarios/recipes.json': JSON.stringify({
       named: { ...recipe, script: 'tests/scenarios/named.gd' },
@@ -28,7 +28,7 @@ test('a scenario script with neither a recipe nor the helper mark is reported', 
   expect(problems[0]).toContain('tests/scenarios/stray.gd')
 })
 
-test('the helper mark counts only on a line of its own', () => {
+it('the helper mark counts only on a line of its own', () => {
   const f = fixture({
     'tests/scenarios/recipes.json': '{}',
     'tests/scenarios/mentions.gd': `${driver}## Not ${HELPER_MARK}, just mentions it.\n`,

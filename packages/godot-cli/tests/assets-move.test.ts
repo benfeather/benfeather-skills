@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 // Asset moves, run in this process on a fixture repository.
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { git } from '../src/core/context.ts'
 import { fixture } from './fixtures.ts'
@@ -19,7 +19,7 @@ function setup(files: Readonly<Record<string, string>>) {
   return f.ws.root
 }
 
-test('assets move takes the sidecars along and points the .import at the new path', async () => {
+it('assets move takes the sidecars along and points the .import at the new path', async () => {
   const root = setup({
     'art/a.png': 'png',
     'art/a.png.import': '[deps]\n\nsource_file="res://art/a.png"\n',

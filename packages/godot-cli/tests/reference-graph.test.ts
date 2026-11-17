@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, it } from 'vitest'
 
 import { loadable, reached, referenceGraph } from '../src/operations/reference-graph.ts'
 import { useFixtures } from './fixtures.ts'
@@ -7,7 +7,7 @@ const fixture = useFixtures()
 
 const sorted = (paths: Iterable<string>) => [...paths].toSorted((a, b) => (a < b ? -1 : 1))
 
-test('a file loads what it names by res:// path, uid:// and class_name, and through them more', () => {
+it('a file loads what it names by res:// path, uid:// and class_name, and through them more', () => {
   const f = fixture({
     'game/run.gd': 'class_name Run\nextends Node\nconst Torch := preload("res://items/torch.gd")\n',
     'items/torch.gd': 'class_name Torch\nextends Node\nvar kind := load("uid://abc")\n',
@@ -32,7 +32,7 @@ test('a file loads what it names by res:// path, uid:// and class_name, and thro
   expect(graph.has('items/beam.gdshader.uid')).toBe(false)
 })
 
-test('a path a script builds stands for every file under the part it spells out', () => {
+it('a path a script builds stands for every file under the part it spells out', () => {
   const f = fixture({
     'wear/masks/a.png': 'png',
     'wear/masks/b.png': 'png',
@@ -46,7 +46,7 @@ test('a path a script builds stands for every file under the part it spells out'
   expect(graph.get('levels/pick.gd')).toEqual(['levels/hotel/hotel.tscn'])
 })
 
-test('a class named in a string or a comment, or by a file of no script, is no load', () => {
+it('a class named in a string or a comment, or by a file of no script, is no load', () => {
   const f = fixture({
     'game/run.gd': 'class_name Run\nextends Node\n',
     'game/talk.gd':
@@ -58,7 +58,7 @@ test('a class named in a string or a comment, or by a file of no script, is no l
   expect(graph.get('game/run.tscn')).toEqual([])
 })
 
-test("a bare res:// in the game names every file, in an add-on none, and an add-on loads none of the game's", () => {
+it("a bare res:// in the game names every file, in an add-on none, and an add-on loads none of the game's", () => {
   const f = fixture({
     'kinds/find.gd': 'static func find(folder := "res://") -> void:\n\tpass\n',
     'addons/kit/paths.gd':
@@ -73,7 +73,7 @@ test("a bare res:// in the game names every file, in an add-on none, and an add-
   expect(graph.get('addons/kit/server.gd')).toEqual(['addons/kit/paths.gd'])
 })
 
-test('project.godot loads its autoloads and settings, not its main scene or editor plug-ins', () => {
+it('project.godot loads its autoloads and settings, not its main scene or editor plug-ins', () => {
   const f = fixture({
     'project.godot': [
       '[application]',
@@ -98,7 +98,7 @@ test('project.godot loads its autoloads and settings, not its main scene or edit
   ])
 })
 
-test("a scan from res:// passes docs and tools' files, which no run can load", () => {
+it("a scan from res:// passes docs and tools' files, which no run can load", () => {
   const f = fixture({
     'kinds/find.gd': 'static func find(folder := "res://") -> void:\n\tpass\n',
     'kinds/torch.png': 'png',

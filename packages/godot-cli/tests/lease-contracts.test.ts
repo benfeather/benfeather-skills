@@ -2,7 +2,7 @@ import '../src/operations/index.ts'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { expect, test } from 'vitest'
+import { expect, it } from 'vitest'
 import { z } from 'zod'
 
 import { listJobs } from '../src/core/job-store.ts'
@@ -13,7 +13,7 @@ import { cliPath, useFixtures } from './fixtures.ts'
 
 const setup = useFixtures()
 
-test('an exclusive operation waits for a held lease as long as it says, naming the holder', async () => {
+it('an exclusive operation waits for a held lease as long as it says, naming the holder', async () => {
   define({
     name: 'fixture waiter',
     description: 'Lease fixture.',
@@ -47,7 +47,7 @@ test('an exclusive operation waits for a held lease as long as it says, naming t
     release()
   }
 })
-test("a commit's gate that can't get the lease names the holder's job and says no commit happened", async () => {
+it("a commit's gate that can't get the lease names the holder's job and says no commit happened", async () => {
   const f = setup()
   // A scenario job running in this process holds the lease, as a detached job worker does. The
   // wait passes 5 s, the least that is announced.
@@ -75,7 +75,7 @@ test("a commit's gate that can't get the lease names the holder's job and says n
     job.finish('passed', {})
   }
 }, 30_000)
-test('scenario run, format and the gate wait long for the lease, other exclusive operations 90 s', () => {
+it('scenario run, format and the gate wait long for the lease, other exclusive operations 90 s', () => {
   expect(operations.get('scenario run')!.leaseWaitMs({ names: ['x'] })).toBe(1_800_000)
   expect(operations.get('scenario run')!.leaseWaitMs({ names: ['x'], wait: 5 })).toBe(5000)
   expect(operations.get('verify')!.leaseWaitMs({})).toBe(600_000)
@@ -86,7 +86,7 @@ test('scenario run, format and the gate wait long for the lease, other exclusive
   expect(operations.get('format')!.description).toMatch(/RESOURCE_BUSY/u)
   expect(operations.get('assets move')!.leaseWaitMs({ from: 'a', to: 'b' })).toBe(90_000)
 })
-test("a commit's gate stops, cancelling its job, when the commit that ran it dies", async () => {
+it("a commit's gate stops, cancelling its job, when the commit that ran it dies", async () => {
   const f = setup()
   const release = await lease(join(f.ws.state, 'locks/workspace'), 'scenario run')
   const pidFile = join(f.ws.root, 'gate.pid')

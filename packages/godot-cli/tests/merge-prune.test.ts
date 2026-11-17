@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, utimesSync } from 'node:fs'
 import { join } from 'node:path'
 
 // A merge's landing prunes the main checkout's job store and evidence copies.
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { cleanup, commit, merge, pr, repos, type MergeData } from './merge-repos.ts'
 
@@ -10,7 +10,7 @@ afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
 })
 
-test('merge prunes the main checkout’s store once it lands: evidence past jobs.evidenceDays goes', async () => {
+it('merge prunes the main checkout’s store once it lands: evidence past jobs.evidenceDays goes', async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   const old = join(r.root, '.tmp/evidence/old-sheet')

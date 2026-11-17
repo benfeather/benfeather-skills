@@ -2,7 +2,7 @@ import '../src/operations/index.ts'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { expect, test } from 'vitest'
+import { expect, it } from 'vitest'
 
 import { git } from '../src/core/context.ts'
 import { execute } from '../src/core/operations.ts'
@@ -23,14 +23,14 @@ function budgeted(
   return f
 }
 
-test('a doc over its budget fails, naming it and how far over it is', async () => {
+it('a doc over its budget fails, naming it and how far over it is', async () => {
   const f = budgeted({ files: { 'AGENTS.md': 10 } }, { 'AGENTS.md': 'x'.repeat(48) })
   const result = await execute('check docs', {}, f.ws.root)
   expect(result.error?.code).toBe('DOCS_OVER_BUDGET')
   expect(result.error?.details).toEqual(['AGENTS.md: 12 tokens, 2 over its budget of 10'])
 })
 
-test('docs at and under their budget pass, a byte over fails', async () => {
+it('docs at and under their budget pass, a byte over fails', async () => {
   const f = budgeted(
     { files: { 'at.md': 10, 'under.md': 10, 'over.md': 10 } },
     { 'at.md': 'x'.repeat(40), 'under.md': 'x'.repeat(39), 'over.md': 'x'.repeat(41) },
@@ -41,7 +41,7 @@ test('docs at and under their budget pass, a byte over fails', async () => {
   expect((await execute('check docs', {}, f.ws.root)).error).toBeNull()
 })
 
-test('a glob budgets each file it matches, and every file over is listed', async () => {
+it('a glob budgets each file it matches, and every file over is listed', async () => {
   const f = budgeted(
     { files: { '.claude/agents/*.md': 5 } },
     {
@@ -57,7 +57,7 @@ test('a glob budgets each file it matches, and every file over is listed', async
   ])
 })
 
-test('the budgeted docs together over the total fail, each file counted once', async () => {
+it('the budgeted docs together over the total fail, each file counted once', async () => {
   const f = budgeted(
     { files: { 'docs/*.md': 10, 'docs/a.md': 10 }, total: 15 },
     {
@@ -72,7 +72,7 @@ test('the budgeted docs together over the total fail, each file counted once', a
   expect((await execute('check docs', {}, f.ws.root)).error).toBeNull()
 })
 
-test('a budget that matches no file fails, so a moved or misspelt doc keeps its budget', async () => {
+it('a budget that matches no file fails, so a moved or misspelt doc keeps its budget', async () => {
   const f = budgeted({ files: { 'docs/gone.md': 10 } }, {})
   const result = await execute('check docs', {}, f.ws.root)
   expect(result.error?.details).toEqual([
@@ -80,12 +80,12 @@ test('a budget that matches no file fails, so a moved or misspelt doc keeps its 
   ])
 })
 
-test('a profile without doc budgets passes', async () => {
+it('a profile without doc budgets passes', async () => {
   const f = setup({ 'AGENTS.md': 'x'.repeat(4000) })
   expect((await execute('check docs', {}, f.ws.root)).error).toBeNull()
 })
 
-test('two branches that each fit the total can merge: a merge commit warns of the total', async () => {
+it('two branches that each fit the total can merge: a merge commit warns of the total', async () => {
   const f = budgeted({ files: { 'docs/*.md': 10 }, total: 15 }, { 'docs/a.md': 'x'.repeat(24) })
   git(f.ws.root, ['add', '.'])
   git(f.ws.root, ['commit', '-qm', 'budgets'])
@@ -107,7 +107,7 @@ test('two branches that each fit the total can merge: a merge commit warns of th
   expect(after.error?.details).toEqual(['total: 18 tokens, 3 over its budget of 15'])
 })
 
-test('a merge commit still fails a doc over its own budget', async () => {
+it('a merge commit still fails a doc over its own budget', async () => {
   const f = budgeted({ files: { 'docs/a.md': 5 } }, { 'docs/a.md': 'x'.repeat(24) })
   writeFileSync(join(f.ws.root, '.git/MERGE_HEAD'), `${git(f.ws.root, ['rev-parse', 'HEAD'])}\n`)
   const result = await execute('check docs', {}, f.ws.root)

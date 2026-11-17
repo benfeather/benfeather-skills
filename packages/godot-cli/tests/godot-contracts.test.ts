@@ -2,7 +2,7 @@ import '../src/operations/index.ts'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { expect, test } from 'vitest'
+import { expect, it, test } from 'vitest'
 
 import { Job } from '../src/core/jobs.ts'
 import { isolatedSettings, engineProject } from '../src/operations/godot.ts'
@@ -11,7 +11,7 @@ import { useFixtures } from './fixtures.ts'
 
 const setup = useFixtures()
 
-test('private settings remove plugin/runtime entries without changing source settings', () => {
+it('private settings remove plugin/runtime entries without changing source settings', () => {
   const text =
     '[autoload]\nMCPRuntimeServer="*res://runtime.gd"\nOther="*res://other.gd"\n\n[editor_plugins]\nenabled=PackedStringArray("res://plugin.cfg")\n\n[rendering]\nsetting=1\n'
   const isolated = isolatedSettings(text)
@@ -31,7 +31,7 @@ test('private settings remove plugin/runtime entries without changing source set
   expect(readFileSync(join(path, 'project.godot'), 'utf8')).toBe(isolated)
   expect(existsSync(join(f.ws.root, 'override.cfg'))).toBe(false)
 })
-test("a job's engine project keeps settings and cache private, but source saves reach the checkout", () => {
+it("a job's engine project keeps settings and cache private, but source saves reach the checkout", () => {
   const f = setup({
     'project.godot': '[application]\n',
     '.godot/cache.cfg': 'cache\n',
@@ -56,7 +56,7 @@ test("a job's engine project keeps settings and cache private, but source saves 
     writeFileSync(join(project, path), 'saved\n')
   expect(f.changes()).toEqual([' M data/item.tres', ' M root.tres', '?? data/new.tres'])
 })
-test('subclass checking follows named and path-based inheritance', () => {
+it('subclass checking follows named and path-based inheritance', () => {
   const f = setup({
     'base.gd': 'class_name Base\nextends Node\n',
     'child.gd': 'class_name Child\nextends Base\n',
@@ -67,7 +67,7 @@ test('subclass checking follows named and path-based inheritance', () => {
     subclasses({ ws: f.ws, env: process.env, signal: new AbortController().signal }, ['base.gd']),
   ).toEqual(['base.gd', 'child.gd', 'grandchild.gd'])
 })
-test('worktree editor calls are rejected without starting a server', async () => {
+it('worktree editor calls are rejected without starting a server', async () => {
   // Simulate the durable workspace identity directly at the shared handler seam.
   const f = setup()
   const ctx = {
@@ -78,7 +78,7 @@ test('worktree editor calls are rejected without starting a server', async () =>
   const { godotCall } = await import('../src/operations/mcp.ts')
   await expect(godotCall(ctx, [])).rejects.toThrow('main checkout')
 })
-test('catalog schemas can be produced without a live editor', async () => {
+it('catalog schemas can be produced without a live editor', async () => {
   const { godotCatalog } = await import('../src/operations/mcp.ts')
   const catalog = await godotCatalog()
   expect(catalog.tools.some((t) => t.name === 'script_write')).toBe(true)
@@ -86,7 +86,7 @@ test('catalog schemas can be produced without a live editor', async () => {
   expect(refreshGroup).toBeDefined()
 })
 
-test('unit tests may deliberately exercise engine errors but cannot hide script errors or leaks', async () => {
+it('unit tests may deliberately exercise engine errors but cannot hide script errors or leaks', async () => {
   const { testErrors } = await import('../src/operations/godot.ts')
   expect(testErrors.test('ERROR: ConfigFile parse error: Expected value')).toBe(false)
   expect(testErrors.test('SCRIPT ERROR: Invalid call')).toBe(true)

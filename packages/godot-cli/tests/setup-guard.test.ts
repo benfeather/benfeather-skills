@@ -5,7 +5,7 @@
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { Job } from '../src/core/jobs.ts'
 import { execute, type Result } from '../src/core/operations.ts'
@@ -57,7 +57,7 @@ function checkoutWith(icon: string, setUp = true) {
 const refuses = (error: Result['error']) =>
   error?.code === 'SETUP_REQUIRED' && error.message.includes('godot-dev setup')
 
-test('the operations that start Godot refuse a checkout whose LFS files are still pointers', async () => {
+it('the operations that start Godot refuse a checkout whose LFS files are still pointers', async () => {
   const f = checkoutWith(pointer)
   for (const [name, input] of [
     ['verify', {}],
@@ -75,7 +75,7 @@ test('the operations that start Godot refuse a checkout whose LFS files are stil
   expect(f.changes()).toEqual([''])
 })
 
-test('the operations that start Godot refuse a checkout setup never imported, unless the gate runs no Godot step', async () => {
+it('the operations that start Godot refuse a checkout setup never imported, unless the gate runs no Godot step', async () => {
   const f = checkoutWith('PNG', false)
   for (const [name, input] of [
     ['verify', {}],
@@ -89,7 +89,7 @@ test('the operations that start Godot refuse a checkout setup never imported, un
   expect(staged.error?.code).not.toBe('SETUP_REQUIRED')
 })
 
-test('merge refuses a worktree setup never imported before it runs the gate or merges', async () => {
+it('merge refuses a worktree setup never imported before it runs the gate or merges', async () => {
   const r = repos()
   rmSync(join(r.wt, '.godot'), { recursive: true })
   commit(r.wt, 'game/b.gd', 'extends Node\n')
@@ -141,7 +141,7 @@ function importContext(extra: Readonly<Record<string, string>> = {}) {
   }
 }
 
-test.skipIf(!isolation)(
+it.skipIf(!isolation)(
   'an import puts back the .import files an earlier failed import invalidated',
   async () => {
     const { f, ctx } = importContext()
@@ -152,7 +152,7 @@ test.skipIf(!isolation)(
   60_000,
 )
 
-test.skipIf(!isolation)(
+it.skipIf(!isolation)(
   'a failed import leaves no .import file it invalidated behind',
   async () => {
     const { f, ctx } = importContext({ FAKE_INVALIDATE: '1' })

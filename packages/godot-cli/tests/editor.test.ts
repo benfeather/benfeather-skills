@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { alive } from '../src/core/locks.ts'
 import { editorProject, editorWorktree } from './editor-project.ts'
@@ -22,7 +22,7 @@ function godotLog(f: Readonly<Fakes>): string[] {
   return existsSync(f.godotLog) ? readFileSync(f.godotLog, 'utf8').trim().split('\n') : []
 }
 
-test('restart closes an editor the human started, reopens it on its display and waits for its registration', async () => {
+it('restart closes an editor the human started, reopens it on its display and waits for its registration', async () => {
   const { root, f } = project()
   const human = await humanEditor(f, root, { DISPLAY: ':human', FAKE_TERM_DELAY: '1' })
   const result = cli(root, ['editor', 'restart', '--grace', '5', '--timeout', '20'], f.env())
@@ -38,7 +38,7 @@ test('restart closes an editor the human started, reopens it on its display and 
   expect(godotLog(f)).toContain(`editor ${data.registry.pid} :human`)
 }, 30_000)
 
-test('start returns once the editor has registered and answered a call; a second start leaves it be', () => {
+it('start returns once the editor has registered and answered a call; a second start leaves it be', () => {
   const { root, f } = project()
   const result = cli(root, ['editor', 'start', '--timeout', '20'], f.env())
   expect(result.error).toBeNull()
@@ -50,7 +50,7 @@ test('start returns once the editor has registered and answered a call; a second
   expect(again.data).toMatchObject({ running: true, pids: [data.registry.pid] })
 }, 30_000)
 
-test('start says the editor never answered, and that it still runs, rather than returning early', () => {
+it('start says the editor never answered, and that it still runs, rather than returning early', () => {
   const { root, f } = project()
   const result = cli(
     root,
@@ -62,7 +62,7 @@ test('start says the editor never answered, and that it still runs, rather than 
   expect((result.error!.details as { tries: number }).tries).toBeGreaterThan(0)
 }, 30_000)
 
-test('restart kills an editor that ignores the request to quit once its grace runs out', async () => {
+it('restart kills an editor that ignores the request to quit once its grace runs out', async () => {
   const { root, f } = project()
   const human = await humanEditor(f, root, { FAKE_IGNORE_TERM: '1' })
   const result = cli(root, ['editor', 'restart', '--grace', '1', '--timeout', '20'], f.env())
@@ -70,7 +70,7 @@ test('restart kills an editor that ignores the request to quit once its grace ru
   expect((result.data as { closed: unknown[] }).closed).toEqual([{ pid: human, forced: true }])
 }, 30_000)
 
-test('a profile that keeps the editor to the main checkout refuses a worktree its editor', () => {
+it('a profile that keeps the editor to the main checkout refuses a worktree its editor', () => {
   const { root, f } = project()
   const wt = join(root, '.tmp/wt')
   Bun.spawnSync(['git', 'worktree', 'add', '-q', '-b', 'side', wt], { cwd: root })
@@ -88,7 +88,7 @@ interface Started {
   registry: { pid: number }
 }
 
-test("a worktree's editor opens on a private display with ports of its own, and stop closes both", async () => {
+it("a worktree's editor opens on a private display with ports of its own, and stop closes both", async () => {
   const { root, f } = project()
   const wt = worktree(root, 'side')
   // The main checkout's script doc cache, which the worktree's first editor starts from.
@@ -128,7 +128,7 @@ test("a worktree's editor opens on a private display with ports of its own, and 
   expect(cli(wt, ['editor', 'status'], f.env()).data).toMatchObject({ pids: [], registry: [] })
 }, 60_000)
 
-test("a worktree's editor without Xvfb on PATH fails saying where Xvfb comes from", async () => {
+it("a worktree's editor without Xvfb on PATH fails saying where Xvfb comes from", async () => {
   const { root, f } = project()
   const wt = worktree(root, 'side')
   const path = (process.env['PATH'] ?? '')
@@ -141,7 +141,7 @@ test("a worktree's editor without Xvfb on PATH fails saying where Xvfb comes fro
   expect(godotLog(f)).toEqual([])
 })
 
-test("two worktrees' editors run at once, and each worktree's calls reach only its own", () => {
+it("two worktrees' editors run at once, and each worktree's calls reach only its own", () => {
   const { root, f } = project()
   const [a, b] = [worktree(root, 'a'), worktree(root, 'b')]
   const startA = cli(a, ['editor', 'start', '--timeout', '20'], f.env()).data as Started
@@ -169,7 +169,7 @@ test("two worktrees' editors run at once, and each worktree's calls reach only i
   ])
 }, 60_000)
 
-test("editor stop leaves the main checkout's editor to its owner unless told", async () => {
+it("editor stop leaves the main checkout's editor to its owner unless told", async () => {
   const { root, f } = project()
   const human = await humanEditor(f, root)
   expect(cli(root, ['editor', 'stop'], f.env()).error?.code).toBe('EDITOR_MAIN_CHECKOUT')
@@ -178,7 +178,7 @@ test("editor stop leaves the main checkout's editor to its owner unless told", a
   expect(stopped.data).toMatchObject({ closed: [{ pid: human, forced: false }] })
 }, 30_000)
 
-test('editor refresh rescans the changed paths, then waits for every imported class_name', async () => {
+it('editor refresh rescans the changed paths, then waits for every imported class_name', async () => {
   const { root, f } = project({
     'game/a.gd': 'class_name Alpha\nextends Node\n',
     'tests/.gdignore': '',
@@ -204,7 +204,7 @@ test('editor refresh rescans the changed paths, then waits for every imported cl
     expect(log).toContain(step)
 }, 30_000)
 
-test('editor refresh names each class the cache still lacks after its wait', async () => {
+it('editor refresh names each class the cache still lacks after its wait', async () => {
   const { root, f } = project({ 'game/a.gd': 'class_name Alpha\nextends Node\n' })
   await humanEditor(f, root)
   const result = cli(root, ['editor', 'refresh', '--class-wait', '1'], f.env({ FAKE_CLASSES: '' }))
@@ -213,12 +213,12 @@ test('editor refresh names each class the cache still lacks after its wait', asy
   expect(recordedCalls(f).find((c) => c.name === 'editor_refresh')?.args).toEqual({})
 }, 30_000)
 
-test('editor refresh without an open editor says to import instead', () => {
+it('editor refresh without an open editor says to import instead', () => {
   const { root, f } = project()
   expect(cli(root, ['editor', 'refresh'], f.env()).error?.code).toBe('EDITOR_NOT_RUNNING')
 })
 
-test('script-write pushes several scripts one at a time, a new class_name first', async () => {
+it('script-write pushes several scripts one at a time, a new class_name first', async () => {
   const { root, f } = project({
     'game/old.gd': 'extends Node\n',
     '.tmp/stage/old.gd': 'extends Node2D\n',
@@ -243,7 +243,7 @@ test('script-write pushes several scripts one at a time, a new class_name first'
   expect(calls).toEqual([...each('res://game/new.gd'), ...each('res://game/old.gd')])
 }, 30_000)
 
-test('script-write stops at the first call that fails, before writing the next script', async () => {
+it('script-write stops at the first call that fails, before writing the next script', async () => {
   const { root, f } = project({ '.tmp/a.gd': 'extends Node\n', '.tmp/b.gd': 'extends Node\n' })
   await humanEditor(f, root)
   const result = cli(
@@ -258,7 +258,7 @@ test('script-write stops at the first call that fails, before writing the next s
   )
 }, 30_000)
 
-test('the Godot server gives up on an offline dev shell after its cap and enters it online', async () => {
+it('the Godot server gives up on an offline dev shell after its cap and enters it online', async () => {
   const { root, f } = project()
   // The profile asks for Nix; the fake one hangs offline and answers online.
   writeFileSync(

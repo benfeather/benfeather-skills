@@ -1,6 +1,6 @@
 // Engine memory: the watchdog that stops a run past its limit, the systemd scope that backs it and
 // the floor of available memory under which engine runs refuse to start.
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { memoryVerdict, runMemory, type ProcessMemory } from '../src/core/memory-watch.ts'
 import { memoryScope, scopeVerdict } from '../src/core/memory.ts'
@@ -32,7 +32,7 @@ function withEngine(memoryGB: string, profile: object = {}) {
 
 const forward = (script: string) => ['--headless', '--path', '.', '-s', `res://${script}`]
 
-test.skipIf(!isolation)(
+it.skipIf(!isolation)(
   'an engine run that grows past engine.memoryGB is stopped and fails MEMORY_LIMIT naming it',
   async () => {
     const f = withEngine('1')
@@ -47,7 +47,7 @@ test.skipIf(!isolation)(
   60_000,
 )
 
-test.skipIf(!isolation)(
+it.skipIf(!isolation)(
   'an engine run that stays under engine.memoryGB passes',
   async () => {
     const f = withEngine('0.25')
@@ -58,7 +58,7 @@ test.skipIf(!isolation)(
   60_000,
 )
 
-test('under engine.memoryFloorGB available an engine run fails LOW_MEMORY before it starts', async () => {
+it('under engine.memoryFloorGB available an engine run fails LOW_MEMORY before it starts', async () => {
   const f = withEngine('6', { engine: { memoryFloorGB: 1_000_000 } })
   const result = await execute('engine run', { forward: forward('steady.gd') }, f.ws.root)
   expect(result.error).toMatchObject({ code: 'LOW_MEMORY', retryable: true })
@@ -66,7 +66,7 @@ test('under engine.memoryFloorGB available an engine run fails LOW_MEMORY before
   expect(result.jobId).toBeNull()
 })
 
-test('doctor reports the memory available, its floor and the limit with its source', async () => {
+it('doctor reports the memory available, its floor and the limit with its source', async () => {
   const f = withEngine('3.5')
   const result = await execute('doctor', {}, f.ws.root)
   const { memory } = (result.data as { safeguards: { memory: Record<string, unknown> } }).safeguards
@@ -82,7 +82,7 @@ const entry = (pid: number, rssMB: number): ProcessMemory => ({
   command: ['godot', '--log-file', `/jobs/x/role${pid}.godot.log`, '--headless'],
 })
 
-test('the verdict names the biggest process, past its own limit or the run’s total', () => {
+it('the verdict names the biggest process, past its own limit or the run’s total', () => {
   const limit = { processBytes: 500 * mb, totalBytes: 1000 * mb }
   expect(memoryVerdict([entry(1, 400), entry(2, 450)], limit)).toBeUndefined()
   const one = memoryVerdict([entry(1, 400), entry(2, 600)], limit)
@@ -100,7 +100,7 @@ function parentOfHolders(children: number, each: number): string[] {
   return [process.execPath, '-e', spawn]
 }
 
-test('the watchdog sums descendants in groups of their own and stops them all', async () => {
+it('the watchdog sums descendants in groups of their own and stops them all', async () => {
   const f = fixture()
   cleanup.push(f.close)
   const seen: number[] = []
@@ -132,11 +132,11 @@ test('the watchdog sums descendants in groups of their own and stops them all', 
 
 const scoped = memoryScope(['true'], { processBytes: mb, totalBytes: mb })[0] === 'systemd-run'
 
-test('without a limit a command goes in no scope', () => {
+it('without a limit a command goes in no scope', () => {
   expect(memoryScope(['godot', '--headless'])).toEqual(['godot', '--headless'])
 })
 
-test.skipIf(!scoped)(
+it.skipIf(!scoped)(
   "a run that outgrows its scope's MemoryMax faster than the watchdog looks fails MEMORY_LIMIT",
   async () => {
     const f = fixture()

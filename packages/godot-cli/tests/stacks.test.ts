@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { gdbCommand } from '../src/core/stacks.ts'
 
@@ -31,7 +31,7 @@ function flake(withNix: boolean): string {
   return dir
 }
 
-test('gdb comes from PATH first, then from the flake through nix, else none', () => {
+it('gdb comes from PATH first, then from the flake through nix, else none', () => {
   const gdb = bin('gdb', 'nix')
   expect(gdbCommand({ PATH: gdb })).toEqual([join(gdb, 'gdb')])
   const nix = bin('nix')

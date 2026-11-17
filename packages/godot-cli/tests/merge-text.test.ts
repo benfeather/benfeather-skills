@@ -1,5 +1,5 @@
 // What merge prints for a person: one line a step, from the report it returns.
-import { expect, test } from 'vitest'
+import { expect, it } from 'vitest'
 
 import { operations } from '../src/core/operations.ts'
 import '../src/operations/index.ts'
@@ -33,7 +33,7 @@ const pr = {
   rewritten: false,
 }
 
-test('a full landing names the evidence, the update, the PR, the pull and the clean-up', () => {
+it('a full landing names the evidence, the update, the PR, the pull and the clean-up', () => {
   const lines = text({
     state: 'merged',
     evidence: [{ item: '.tmp/shot.png', kind: 'path', copiedTo: '/r/.tmp/evidence/x/shot.png' }],
@@ -60,7 +60,7 @@ test('a full landing names the evidence, the update, the PR, the pull and the cl
   ])
 })
 
-test('a PR held for the human, a landed branch and a failed refresh each say so', () => {
+it('a PR held for the human, a landed branch and a failed refresh each say so', () => {
   expect(
     text({
       state: 'awaiting-human',

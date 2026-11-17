@@ -1,7 +1,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import type { Context } from '../src/core/operations.ts'
 import { copyCommand } from '../src/operations/scenario-copies.ts'
@@ -19,7 +19,7 @@ afterEach(() => {
 
 const tools = ['ffmpeg', 'ffprobe', 'magick', 'Xvfb'].every((tool) => Bun.which(tool) !== null)
 
-test('only the recorded copy writes a movie, at the video fps, whatever the recipe steps', () => {
+it('only the recorded copy writes a movie, at the video fps, whatever the recipe steps', () => {
   const plain = { ...work('', {}), render: 'gpu' as const }
   const video = { role: 'host', fps: 30, file: '/run/host.avi' }
   const recorded = { ...plain, recipe: { ...plain.recipe, fixedFps: 60 }, video }
@@ -37,7 +37,7 @@ test('only the recorded copy writes a movie, at the video fps, whatever the reci
   expect(copyCommand(theirs, 'godot', 'client')).toContain('/run/client.avi')
 })
 
-test('a recording draws on the GPU unless the run or its recipe says otherwise', () => {
+it('a recording draws on the GPU unless the run or its recipe says otherwise', () => {
   const recipe = work('', {}).recipe
   expect(runRender({ video: '.tmp/a.mp4' }, { recipe, args: [] })).toBe('gpu')
   expect(runRender({ video: '.tmp/a.mp4', render: 'software' }, { recipe, args: [] })).toBe(
@@ -45,7 +45,7 @@ test('a recording draws on the GPU unless the run or its recipe says otherwise',
   )
 })
 
-test('a recording that could not be played as asked is refused before anything runs', async () => {
+it('a recording that could not be played as asked is refused before anything runs', async () => {
   const { execute } = await import('../src/core/operations.ts')
   const { fixture } = await import('./fixtures.ts')
   const recipe = { args: [], early: 0, late: null, lateWait: 1, script: 'tests/scenarios/a.gd' }
@@ -79,7 +79,7 @@ test('a recording that could not be played as asked is refused before anything r
   expect((fine.data as { budget?: true }[])[0]?.budget).toBeUndefined()
 })
 
-test("a driver's marks are read from the recorded copy's log as times in the video", () => {
+it("a driver's marks are read from the recorded copy's log as times in the video", () => {
   const log =
     'args: x\nScenario: mark at frame 45: reload start\nScenario: PASS x\nScenario: mark at frame 90: fire\n'
   expect(videoMarks(log, 30)).toEqual([
@@ -88,7 +88,7 @@ test("a driver's marks are read from the recorded copy's log as times in the vid
   ])
 })
 
-test('a sheet shows a frame each 1/rate s, labelled with its time, and one at each mark', () => {
+it('a sheet shows a frame each 1/rate s, labelled with its time, and one at each mark', () => {
   expect(sheetMoments(1.6, 2, [{ at: 0.75, label: 'fire' }])).toEqual([
     { at: 0, label: '0.0 s' },
     { at: 0.5, label: '0.5 s' },
@@ -98,7 +98,7 @@ test('a sheet shows a frame each 1/rate s, labelled with its time, and one at ea
   ])
 })
 
-test("without ffmpeg Godot's AVI is kept at the video's path, and the report says so", async () => {
+it("without ffmpeg Godot's AVI is kept at the video's path, and the report says so", async () => {
   const root = join(scratch, `no-ffmpeg-${process.pid}`)
   cleanup.push(root)
   mkdirSync(join(root, 'run'), { recursive: true })
@@ -173,7 +173,7 @@ function codec(path: string): string {
     .trim()
 }
 
-test.skipIf(!isolation || !tools)(
+it.skipIf(!isolation || !tools)(
   "a two-copy run records the host's video as an H.264 mp4 and its sheet, as evidence of the job",
   async () => {
     const { execute } = await import('../src/core/operations.ts')

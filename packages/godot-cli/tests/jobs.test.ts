@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { atomicJson, readJson } from '../src/core/context.ts'
 import { inspectJob, listJobs, type JobRecord } from '../src/core/job-store.ts'
@@ -90,7 +90,7 @@ function startWorker(
   return { child, marker }
 }
 
-test.skipIf(!isolation)(
+it.skipIf(!isolation)(
   'a SIGKILLed job worker leaves its Godot copies, which the next job reaps',
   async () => {
     const { f, engine, started } = scenarioFixture()
@@ -144,7 +144,7 @@ function mcpClient(child: ChildProcess) {
   }
 }
 
-test.skipIf(!isolation)(
+it.skipIf(!isolation)(
   'job cancel from the CLI stops an MCP-started job without killing the MCP server',
   async () => {
     const f = setup()
@@ -188,7 +188,7 @@ test.skipIf(!isolation)(
   30_000,
 )
 
-test.skipIf(!isolation)(
+it.skipIf(!isolation)(
   'job cancel stops a detached worker’s job and its children',
   async () => {
     const f = setup()
@@ -208,7 +208,7 @@ test.skipIf(!isolation)(
   30_000,
 )
 
-test('a spec or script edited while a job runs changes its sources', () => {
+it('a spec or script edited while a job runs changes its sources', () => {
   const f = setup({
     '.scratch/map/spec.md': '# Spec\n',
     'game/a.gd': 'extends Node\n',
@@ -224,7 +224,7 @@ test('a spec or script edited while a job runs changes its sources', () => {
   expect(script.record.sourceChanged).toBe(true)
 })
 
-test('a job whose profile turns invalid mid-run still records its end, its sources changed', () => {
+it('a job whose profile turns invalid mid-run still records its end, its sources changed', () => {
   const f = setup()
   const job = new Job(f.ws, 'scenario run', {})
   f.write('godot-dev.json', '{ "scenarios": { "unknownKey": 1 } }\n')

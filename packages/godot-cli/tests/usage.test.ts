@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { sessionUsage } from '../src/extensions/usage/usage.ts'
 
@@ -22,7 +22,7 @@ function logs(): string {
 const turn = (id: string, usage: Readonly<Record<string, number>>) =>
   JSON.stringify({ type: 'assistant', message: { id, usage } })
 
-test("usage sums each agent's turns, once per message, and counts the images users sent", () => {
+it("usage sums each agent's turns, once per message, and counts the images users sent", () => {
   const directory = logs()
   writeFileSync(
     join(directory, 'main.jsonl'),
@@ -48,7 +48,7 @@ test("usage sums each agent's turns, once per message, and counts the images use
   ])
 })
 
-test('usage reads the most recently changed session when none is named', () => {
+it('usage reads the most recently changed session when none is named', () => {
   const directory = logs()
   writeFileSync(join(directory, 'old.jsonl'), turn('a', { input_tokens: 1 }))
   writeFileSync(join(directory, 'new.jsonl'), '')
@@ -58,7 +58,7 @@ test('usage reads the most recently changed session when none is named', () => {
   ])
 })
 
-test("usage given an operation's name says what it takes, and where an operation's help is", () => {
+it("usage given an operation's name says what it takes, and where an operation's help is", () => {
   const directory = logs()
   writeFileSync(join(directory, 'main.jsonl'), '')
   let error: unknown
@@ -74,7 +74,7 @@ test("usage given an operation's name says what it takes, and where an operation
   expect(String(error)).toContain('No Claude Code session scenario')
 })
 
-test('usage fails without logs, without a session, or on a session name that is not one', () => {
+it('usage fails without logs, without a session, or on a session name that is not one', () => {
   const directory = logs()
   expect(() => sessionUsage(join(directory, 'missing'))).toThrow('No Claude session logs')
   expect(() => sessionUsage(directory)).toThrow('No matching session')

@@ -4,7 +4,7 @@ import '../src/operations/index.ts'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { expect, test } from 'vitest'
+import { expect, it } from 'vitest'
 
 import { execute } from '../src/core/operations.ts'
 import { selectFiles } from '../src/operations/checks.ts'
@@ -16,7 +16,7 @@ import { useFixtures } from './fixtures.ts'
 const setup = useFixtures()
 const lines = (...text: readonly string[]) => `${text.join('\n')}\n`
 
-test('a script that preloads from the library fails at its line', () => {
+it('a script that preloads from the library fails at its line', () => {
   const f = setup({
     'entities/gun.gd': lines(
       'extends Node',
@@ -27,7 +27,7 @@ test('a script that preloads from the library fails at its line', () => {
     'entities/gun.gd:2: const S := preload("res://assets/library/audio/a.ogg")',
   ])
 })
-test('scenes, resources, import files, project settings and credits fail too', () => {
+it('scenes, resources, import files, project settings and credits fail too', () => {
   const f = setup({
     'levels/a.tscn': '[ext_resource path="res://assets/library/models/k/a.glb" id="1"]\n',
     'levels/b.tres': '[ext_resource path="res://assets/library/models/k/b.glb" id="1"]\n',
@@ -43,14 +43,14 @@ test('scenes, resources, import files, project settings and credits fail too', (
     'project.godot',
   ])
 })
-test('a new file git does not track yet fails', () => {
+it('a new file git does not track yet fails', () => {
   const f = setup()
   f.write('entities/new.gd', 'const S := preload("res://assets/library/a.ogg")\n')
   expect(checkLibrary(f.ws)).toEqual([
     'entities/new.gd:1: const S := preload("res://assets/library/a.ogg")',
   ])
 })
-test('the library itself, prose, tools, export filters and ignored files pass', () => {
+it('the library itself, prose, tools, export filters and ignored files pass', () => {
   const f = setup({
     'assets/library/audio/kenney_x/a.ogg.import':
       'source_file="res://assets/library/audio/kenney_x/a.ogg"\n',
@@ -62,7 +62,7 @@ test('the library itself, prose, tools, export filters and ignored files pass', 
   f.write('.tmp/scratch.gd', 'res://assets/library/x\n')
   expect(checkLibrary(f.ws)).toEqual([])
 })
-test('the operation names the fix', async () => {
+it('the operation names the fix', async () => {
   const f = setup({ 'a.gd': 'const S := preload("res://assets/library/a.ogg")\n' })
   const result = await execute('check library', {}, f.ws.root)
   expect(result.error?.code).toBe('LIBRARY_DEPENDENCY')
@@ -79,7 +79,7 @@ function repo() {
     Object.keys(JSON.parse(readFileSync(join(f.ws.root, path), 'utf8')) as object).join(' ')
   return { f, keys }
 }
-test('a given file is sorted, relative to the root or absolute, and the others are left alone', () => {
+it('a given file is sorted, relative to the root or absolute, and the others are left alone', () => {
   const { f, keys } = repo()
   expect(
     jsonSort(f.ws, selectFiles(f.ws, { files: ['assets/credits/credits.json'] }), false),
@@ -91,27 +91,27 @@ test('a given file is sorted, relative to the root or absolute, and the others a
   expect(jsonSort(f.ws, selectFiles(f.ws, { files: [absolute] }), false)).toEqual([])
   expect(keys('assets/credits/credits.json')).toBe('a b')
 })
-test('a given new file is sorted', () => {
+it('a given new file is sorted', () => {
   const { f, keys } = repo()
   f.write('assets/credits/new.json', '{"z": 1, "y": 2}\n')
   jsonSort(f.ws, selectFiles(f.ws, { files: ['assets/credits/new.json'] }), false)
   expect(keys('assets/credits/new.json')).toBe('y z')
 })
-test('a check names a given file out of order and changes nothing', () => {
+it('a check names a given file out of order and changes nothing', () => {
   const { f, keys } = repo()
   expect(jsonSort(f.ws, ['assets/credits/credits.json'], true)).toEqual([
     'assets/credits/credits.json: keys out of order',
   ])
   expect(keys('assets/credits/credits.json')).toBe('b a')
 })
-test('a given file that is not there, or outside the checkout, fails', () => {
+it('a given file that is not there, or outside the checkout, fails', () => {
   const { f } = repo()
   expect(() => selectFiles(f.ws, { files: ['assets/credits.json'] })).toThrow(
     'No file assets/credits.json',
   )
   expect(() => selectFiles(f.ws, { files: ['/elsewhere/x.json'] })).toThrow('outside this checkout')
 })
-test('given files it does not take are refused, and left alone', () => {
+it('given files it does not take are refused, and left alone', () => {
   const { f, keys } = repo()
   expect(() => selectFiles(f.ws, { files: ['addons/kit/kit.json'] })).toThrow(
     'None of the given files',
@@ -119,7 +119,7 @@ test('given files it does not take are refused, and left alone', () => {
   expect(jsonSort(f.ws, selectFiles(f.ws, { files: ['package.json'] }), false)).toEqual([])
   expect(keys('package.json')).toBe('b a')
 })
-test('with no file given, every first-party file is sorted and add-ons are left alone', () => {
+it('with no file given, every first-party file is sorted and add-ons are left alone', () => {
   const { f, keys } = repo()
   jsonSort(f.ws, selectFiles(f.ws, {}), false)
   expect(keys('assets/credits/credits.json')).toBe('a b')
@@ -131,15 +131,15 @@ const long =
   '## A paragraph long enough that the helper has to rewrap it, as it runs on past the 100-column limit.'
 const wrapped =
   '## A paragraph long enough that the helper has to rewrap it, as it runs on past the 100-column\n## limit.'
-test('a long paragraph wraps at 100 columns', () => {
+it('a long paragraph wraps at 100 columns', () => {
   expect(rewrapComments(long)).toBe(wrapped)
 })
-test("a scenario header's two_copies.sh lines stay lines of their own after a paragraph", () => {
+it("a scenario header's two_copies.sh lines stay lines of their own after a paragraph", () => {
   const directives =
     '## two_copies.sh: TWO_COPIES_EARLY=1\n## two_copies.sh: TWO_COPIES_LATE=Scenario: the host is ready'
   expect(rewrapComments(`${long}\n${directives}`)).toBe(`${wrapped}\n${directives}`)
 })
-test('the operation rewraps the given scripts in place', async () => {
+it('the operation rewraps the given scripts in place', async () => {
   const f = setup()
   mkdirSync(join(f.ws.root, 'game'), { recursive: true })
   writeFileSync(join(f.ws.root, 'game/a.gd'), `${long}\n`)

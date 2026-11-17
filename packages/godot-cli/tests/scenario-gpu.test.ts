@@ -1,7 +1,7 @@
 import { chmodSync, existsSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import '../src/operations/runs.ts'
 import '../src/operations/scenarios.ts'
@@ -50,7 +50,7 @@ async function behindGpu(launch: () => Promise<unknown>, started: string): Promi
   }
 }
 
-test.skipIf(!isolation || Bun.which('Xvfb') === null)(
+it.skipIf(!isolation || Bun.which('Xvfb') === null)(
   "a scenario or render run drawn on the GPU waits for the machine's GPU lease another job holds",
   async () => {
     const { execute } = await import('../src/core/operations.ts')

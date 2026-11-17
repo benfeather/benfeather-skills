@@ -2,7 +2,7 @@ import '../src/operations/index.ts'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../src/core/operations.ts'
 import { fixture } from './fixtures.ts'
@@ -28,14 +28,14 @@ function repo(hook?: string): string {
   return f.ws.root
 }
 
-test("hooks install keeps another installer's hook, warning when only a comment names the gate", async () => {
+it("hooks install keeps another installer's hook, warning when only a comment names the gate", async () => {
   const root = repo('#!/bin/sh\n# godot-dev verify\nexec lefthook run pre-commit\n')
   const data = (await execute('hooks install', {}, root)).data as Record<string, unknown>
   expect(data['installed']).toBe(false)
   expect(data['warning']).toContain('commits here skip the gate')
 })
 
-test("hooks install keeps another installer's hook that runs the gate, without a warning", async () => {
+it("hooks install keeps another installer's hook that runs the gate, without a warning", async () => {
   const root = repo('#!/bin/sh\nexec godot-dev verify --quiet --staged\n')
   expect((await execute('hooks install', {}, root)).data).toEqual({
     installed: false,
@@ -44,7 +44,7 @@ test("hooks install keeps another installer's hook that runs the gate, without a
   })
 })
 
-test('hooks install leaves a cloud session alone: the gate runs where its branch lands', async () => {
+it('hooks install leaves a cloud session alone: the gate runs where its branch lands', async () => {
   const root = repo()
   process.env['CLAUDE_CODE_REMOTE'] = 'true'
   expect((await execute('hooks install', {}, root)).data).toEqual({

@@ -11,7 +11,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
 import { config, projectConfigSchema, toolRoot } from '../src/core/config.ts'
 import { atomicJson, provenance, workspace } from '../src/core/context.ts'
@@ -54,7 +54,7 @@ async function serveMcp(
   const stderr = await new Response(child.stderr).text()
   return { exitCode: await child.exited, stderr, output }
 }
-test('a game without Git, a package, Nix or a profile uses portable defaults', async () => {
+it('a game without Git, a package, Nix or a profile uses portable defaults', async () => {
   const root = game(),
     ws = workspace(root)
   expect(ws.hasGit).toBe(false)
@@ -69,7 +69,7 @@ test('a game without Git, a package, Nix or a profile uses portable defaults', a
   writeFileSync(join(root, 'new.gd'), 'extends Node\n')
   expect(provenance(ws)).not.toEqual(before)
 })
-test('profiles reject typos and expose the same schema used by config loading', () => {
+it('profiles reject typos and expose the same schema used by config loading', () => {
   const root = game()
   atomicJson(join(root, 'godot-dev.json'), { scenes: 'wrong-field' })
   expect(() => config(workspace(root), true)).toThrow('schema')
@@ -77,7 +77,7 @@ test('profiles reject typos and expose the same schema used by config loading', 
   expect(() => config(workspace(root))).toThrow('schema')
   expect(projectConfigSchema.safeParse({ version: 2 }).success).toBe(false)
 })
-test("a key this toolkit doesn't know is ignored with a warning, and fails a strict load", () => {
+it("a key this toolkit doesn't know is ignored with a warning, and fails a strict load", () => {
   const root = game()
   atomicJson(join(root, 'godot-dev.json'), {
     tests: { suffix: '_spec.gd', laterKey: 1 },
@@ -97,12 +97,12 @@ test("a key this toolkit doesn't know is ignored with a warning, and fails a str
   expect(warnings[0]).toContain('ignoring tests.laterKey, newer')
   expect(() => config(workspace(root), true)).toThrow('schema')
 })
-test('initialization is explicit and refuses to overwrite project configuration', async () => {
+it('initialization is explicit and refuses to overwrite project configuration', async () => {
   const root = game()
   expect((await execute('init', {}, root)).ok).toBe(true)
   expect((await execute('init', {}, root)).error?.code).toBe('DESTINATION_EXISTS')
 })
-test('literal arguments after -- retain CLI-global names', async () => {
+it('literal arguments after -- retain CLI-global names', async () => {
   const root = game()
   const child = Bun.spawn(
     [
@@ -130,7 +130,7 @@ test('literal arguments after -- retain CLI-global names', async () => {
   expect(response.data.command.slice(-2)).toEqual(['--json', '--quiet'])
   await execute('process stop', { name: 'literal' }, root)
 })
-test('repo MCP publishes schemas and executes the same JSON result contracts', async () => {
+it('repo MCP publishes schemas and executes the same JSON result contracts', async () => {
   const root = game()
   writeFileSync(
     join(root, 'extension.ts'),
@@ -177,7 +177,7 @@ test('repo MCP publishes schemas and executes the same JSON result contracts', a
   for (const tool of response.tools.tools) expect(tool.inputSchema.additionalProperties).toBe(false)
 })
 
-test('export names and outputs come from the Godot preset file', () => {
+it('export names and outputs come from the Godot preset file', () => {
   expect(
     exportPresets(
       '[preset.0]\nname="Windows Desktop"\nplatform="Windows Desktop"\nexport_path="../build/my_game.exe"\n[preset.0.options]\nname="not a preset"\n[preset.1]\nname="Browser"\nplatform="Web"\n',
@@ -187,7 +187,7 @@ test('export names and outputs come from the Godot preset file', () => {
     { name: 'Browser', file: 'game.html' },
   ])
 })
-test('scenario supervision preserves per-copy diagnostics on compile failure', async () => {
+it('scenario supervision preserves per-copy diagnostics on compile failure', async () => {
   const root = game()
   const executable = join(root, 'fake-engine')
   writeFileSync(
@@ -229,7 +229,7 @@ test('scenario supervision preserves per-copy diagnostics on compile failure', a
   expect(readFileSync(join(directory, 'host.log'), 'utf8')).toContain('fixture')
 })
 
-test('MCP rejects unknown input properties before running a handler', async () => {
+it('MCP rejects unknown input properties before running a handler', async () => {
   const root = game()
   const { exitCode, output } = await serveMcp(root, 'repo', {
     calls: [{ name: 'godot_dev_scenario_list', arguments: { typo: true } }],
@@ -244,7 +244,7 @@ test('MCP rejects unknown input properties before running a handler', async () =
   expect(existsSync(join(root, '.tmp/godot-dev/jobs'))).toBe(false)
 })
 
-test('MCP registration merges host settings, binds the project, and is idempotent', async () => {
+it('MCP registration merges host settings, binds the project, and is idempotent', async () => {
   const root = game()
   for (const name of ['.claude', '.vscode', '.cursor', '.codex']) mkdirSync(join(root, name))
   atomicJson(join(root, '.mcp.json'), {

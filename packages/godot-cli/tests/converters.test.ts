@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../src/core/operations.ts'
 import '../src/operations/converters.ts'
@@ -22,7 +22,7 @@ function converters(configured: boolean) {
     execute('assets run', { script, forward }, f.ws.root)
 }
 
-test('assets run takes only a Python or GDScript converter inside the configured folder', async () => {
+it('assets run takes only a Python or GDScript converter inside the configured folder', async () => {
   const unconfigured = converters(false)
   expect((await unconfigured('asset_tools/converters/echo.py')).error?.code).toBe(
     'FEATURE_NOT_CONFIGURED',
@@ -32,7 +32,7 @@ test('assets run takes only a Python or GDScript converter inside the configured
   expect((await run('asset_tools/converters/notes.txt')).error?.code).toBe('INVALID_ARGUMENT')
 })
 
-test.skipIf(Bun.which('python3') === null)(
+it.skipIf(Bun.which('python3') === null)(
   'assets run runs a Python converter with its own arguments',
   async () => {
     const result = await converters(true)('asset_tools/converters/echo.py', ['a', 'b'])

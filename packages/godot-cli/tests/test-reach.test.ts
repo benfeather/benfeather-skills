@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { expect, test } from 'vitest'
+import { expect, it } from 'vitest'
 
 import { git } from '../src/core/context.ts'
 import { reachNote, runTests } from '../src/operations/gate-tests.ts'
@@ -35,7 +35,7 @@ function reach(changes: readonly Change[], edit: Readonly<Record<string, string>
   return testReach(f.ws, referenceGraph(f.ws), tests, changes)
 }
 
-test('a change runs the tests that load it and says why the rest are skipped', () => {
+it('a change runs the tests that load it and says why the rest are skipped', () => {
   const torch = reach([{ path: 'items/torch.gd', status: 'M' }])
   expect(torch).toEqual({
     tests: ['tests/run_test.gd'],
@@ -55,7 +55,7 @@ test('a change runs the tests that load it and says why the rest are skipped', (
   expect(reachNote(none, 2)).toMatch(/^ran 0 of 2 tests: .*; no test loads levels\/unused\.gd$/u)
 })
 
-test('every test runs when the reach cannot be settled from the files', () => {
+it('every test runs when the reach cannot be settled from the files', () => {
   const cases: [Change, RegExp][] = [
     [{ path: 'project.godot', status: 'M' }, /project file/u],
     [{ path: 'items/old.gd', status: 'D' }, /deleted/u],
@@ -77,7 +77,7 @@ test('every test runs when the reach cannot be settled from the files', () => {
   expect(reach([{ path: 'docs/old.md', status: 'D' }]).tests).toEqual([])
 })
 
-test("the staged change, the checkout's change and a merge narrow the tests", () => {
+it("the staged change, the checkout's change and a merge narrow the tests", () => {
   const f = fixture(project)
   f.write('items/torch.gd', 'class_name Torch\nextends Node3D\n')
   git(f.ws.root, ['add', 'items/torch.gd'])
@@ -90,7 +90,7 @@ test("the staged change, the checkout's change and a merge narrow the tests", ()
   expect(changeSelection(f.ws, true)(tests)).toEqual({ reason: 'a merge is being committed' })
 })
 
-test('no test reached starts no Godot', async () => {
+it('no test reached starts no Godot', async () => {
   const f = fixture(project)
   const ctx = { ws: f.ws, signal: new AbortController().signal, env: {} }
   expect(await runTests(ctx, [], () => ({ tests: [], reason: 'none load it' }))).toEqual({

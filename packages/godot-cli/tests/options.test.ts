@@ -1,5 +1,5 @@
 import '../src/operations/index.ts'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../src/core/operations.ts'
 import { checkOptions } from '../src/operations/options.ts'
@@ -40,7 +40,7 @@ function game(files: Readonly<Record<string, string>> = {}) {
 }
 const lines = (...text: readonly string[]) => `${text.join('\n')}\n`
 
-test('known options in headers, recipes, fences and spans pass', () => {
+it('known options in headers, recipes, fences and spans pass', () => {
   const f = game({
     'tests/scenarios/a.gd': lines(
       '## Plays a.',
@@ -64,7 +64,7 @@ test('known options in headers, recipes, fences and spans pass', () => {
   })
   expect(checkOptions(f.ws)).toEqual([])
 })
-test('a dropped option in a continued header line fails with its file and line', () => {
+it('a dropped option in a continued header line fails with its file and line', () => {
   const f = game({
     'tests/scenarios/a.gd': lines(
       '## Plays a.',
@@ -77,13 +77,13 @@ test('a dropped option in a continued header line fails with its file and line',
     'tests/scenarios/a.gd:2: --stop is parsed by no script: tools/helpers/two_copies.sh tests/scenarios/a.gd --seed 1        --stop 4',
   ])
 })
-test('a dropped option in a run_scenarios.sh header line fails', () => {
+it('a dropped option in a run_scenarios.sh header line fails', () => {
   const f = game({
     'tests/scenarios/a.gd': lines('## run_scenarios.sh: --seed 1 --stop 2', 'extends Node'),
   })
   expect(checkOptions(f.ws)[0]).toContain('tests/scenarios/a.gd:1: --stop is parsed by no script')
 })
-test('a dropped option in a scenario recipe fails at the recipe', () => {
+it('a dropped option in a scenario recipe fails at the recipe', () => {
   const f = game({
     'tests/scenarios/recipes.json': JSON.stringify(
       { a: { script: 'tests/scenarios/a.gd', args: ['--seed', '1', '--stop', '2'] } },
@@ -96,7 +96,7 @@ test('a dropped option in a scenario recipe fails at the recipe', () => {
     'tests/scenarios/recipes.json:2: --stop is parsed by no script: a: --seed 1 --stop 2',
   ])
 })
-test('a dropped option in a doc span fails, old and new command forms alike', () => {
+it('a dropped option in a doc span fails, old and new command forms alike', () => {
   const f = game({
     'docs/testing/a.md': lines(
       '# A',
@@ -114,7 +114,7 @@ test('a dropped option in a doc span fails, old and new command forms alike', ()
     'docs/testing/a.md:6',
   ])
 })
-test('the innermost command of nested wrappers gives the game options', () => {
+it('the innermost command of nested wrappers gives the game options', () => {
   const f = game({
     'docs/testing/a.md': lines(
       '```sh',
@@ -129,7 +129,7 @@ test('the innermost command of nested wrappers gives the game options', () => {
     'docs/testing/a.md:4',
   ])
 })
-test('options of the toolkit, the helpers and the engine pass', () => {
+it('options of the toolkit, the helpers and the engine pass', () => {
   const f = game({
     'docs/testing/a.md': lines(
       '```sh',
@@ -143,7 +143,7 @@ test('options of the toolkit, the helpers and the engine pass', () => {
   })
   expect(checkOptions(f.ws)).toEqual([])
 })
-test('a game option placed before the toolkit command separator is still checked', () => {
+it('a game option placed before the toolkit command separator is still checked', () => {
   const f = game({
     'tests/scenarios/a.gd': lines(
       '##   godot-dev scenario run tests/scenarios/a.gd --port 25650 \\',
@@ -153,7 +153,7 @@ test('a game option placed before the toolkit command separator is still checked
   })
   expect(checkOptions(f.ws)[0]).toContain('tests/scenarios/a.gd:1: --stop is parsed by no script')
 })
-test('an allowed scenario passes wherever its command is written', () => {
+it('an allowed scenario passes wherever its command is written', () => {
   const f = game({
     'tests/scenarios/recipes.json': JSON.stringify({
       upload: { script: 'tests/scenarios/upload.gd', args: ['--stop', '4'] },
@@ -166,7 +166,7 @@ test('an allowed scenario passes wherever its command is written', () => {
   })
   expect(checkOptions(f.ws)).toEqual([])
 })
-test('a comment after the code and documents outside the globs are not read', () => {
+it('a comment after the code and documents outside the globs are not read', () => {
   const f = game({
     'tests/scenarios/a.gd': lines('extends Node', 'var a := 1', '## run_scenarios.sh: --stop 2'),
     'notes.md': '`godot-dev play -- --stop 2`\n',
@@ -185,7 +185,7 @@ test('a comment after the code and documents outside the globs are not read', ()
     'notes.md:1: --stop is parsed by no script: godot-dev play -- --stop 2',
   ])
 })
-test('the operation fails naming each offending command and the fix', async () => {
+it('the operation fails naming each offending command and the fix', async () => {
   const f = game({ 'docs/a.md': '`godot-dev play -- --stop 2`\n' })
   const result = await execute('check options', {}, f.ws.root)
   expect(result.ok).toBe(false)
@@ -196,7 +196,7 @@ test('the operation fails naming each offending command and the fix', async () =
   ])
 })
 
-test('a scenario run command that repeats its recipe after -- fails; an override passes', () => {
+it('a scenario run command that repeats its recipe after -- fails; an override passes', () => {
   const f = game({
     'tests/scenarios/b.gd': lines('## Plays b.', 'extends Node'),
     'tests/scenarios/recipes.json': JSON.stringify({

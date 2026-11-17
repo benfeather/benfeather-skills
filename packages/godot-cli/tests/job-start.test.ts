@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { atomicJson, cleanEnv, readJson } from '../src/core/context.ts'
 import { lease } from '../src/core/locks.ts'
@@ -22,7 +22,7 @@ function setup() {
   return f
 }
 
-test('a job worker runs its request in its checkout and answers in its marker', async () => {
+it('a job worker runs its request in its checkout and answers in its marker', async () => {
   const f = setup()
   const request = join(f.ws.state, 'requests/one.json')
   const marker = join(f.ws.state, 'requests/one.started.json')
@@ -38,7 +38,7 @@ test('a job worker runs its request in its checkout and answers in its marker', 
   }
 })
 
-test('job start returns the error of a job that failed to start, and refuses one with no job', async () => {
+it('job start returns the error of a job that failed to start, and refuses one with no job', async () => {
   const f = setup()
   const result = await execute(
     'job start',
@@ -66,7 +66,7 @@ test('job start returns the error of a job that failed to start, and refuses one
   expect(invalid.error).toMatchObject({ code: 'INVALID_OPERATION' })
 }, 120_000)
 
-test("a job's children, a nested job start or job among them, leave its worker's marker alone", () => {
+it("a job's children, a nested job start or job among them, leave its worker's marker alone", () => {
   const f = setup()
   const marker = join(f.ws.state, 'requests/parent.started.json')
   atomicJson(marker, { version: 1, jobId: 'parent-job', state: 'running' })
@@ -86,7 +86,7 @@ test("a job's children, a nested job start or job among them, leave its worker's
   }
 }, 30_000)
 
-test("a worker's marker is a job's ID, or the error its job failed to start with", () => {
+it("a worker's marker is a job's ID, or the error its job failed to start with", () => {
   const f = setup()
   const marker = join(f.ws.state, 'marker.json')
   atomicJson(marker, { jobId: 'running-job' })
@@ -98,7 +98,7 @@ test("a worker's marker is a job's ID, or the error its job failed to start with
   )
 })
 
-test('a job that has not started names the lease it waits behind, while its worker runs', async () => {
+it('a job that has not started names the lease it waits behind, while its worker runs', async () => {
   const f = setup()
   const child = spawn('sleep', ['30'])
   const release = await lease(join(f.ws.state, 'locks/workspace'), 'verify')

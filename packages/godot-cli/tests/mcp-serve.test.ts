@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { usesNix } from '../src/core/environment.ts'
 import { shellOutcome } from '../src/operations/dev-shell.ts'
@@ -46,7 +46,7 @@ function godotCheckout(devShell: string) {
   return { ws: f.ws, log: () => readFileSync(join(f.ws.root, '.tmp/logs/mcp.log'), 'utf8') }
 }
 
-test('serve names the servers it knows, and the Godot bridge stays out of worktrees', async () => {
+it('serve names the servers it knows, and the Godot bridge stays out of worktrees', async () => {
   const f = fixture()
   cleanup.push(f.close)
   await expect(serve('nope', f.ws)).rejects.toThrow('MCP server is repo or godot')
@@ -54,7 +54,7 @@ test('serve names the servers it knows, and the Godot bridge stays out of worktr
   await expect(serve('godot', { ...f.ws, isWorktree: true })).rejects.toThrow('main checkout')
 })
 
-test('the Godot server starts without a dev shell where none is wanted, and logs its exit', async () => {
+it('the Godot server starts without a dev shell where none is wanted, and logs its exit', async () => {
   const { ws, log } = godotCheckout('none')
   await serve('godot', ws)
   expect(process.exitCode).toBe(0)
@@ -63,7 +63,7 @@ test('the Godot server starts without a dev shell where none is wanted, and logs
   expect(log()).toContain('server exited (code 0)')
 })
 
-test('the Godot server enters the dev shell online when the offline try fails', async () => {
+it('the Godot server enters the dev shell online when the offline try fails', async () => {
   const fake = fakes()
   cleanup.push(fake.close)
   const { ws, log } = godotCheckout('nix')
@@ -74,14 +74,14 @@ test('the Godot server enters the dev shell online when the offline try fails', 
   expect(log()).toContain('server exited (code 0)')
 })
 
-test('a missing Godot server entry fails, and the start log says why', async () => {
+it('a missing Godot server entry fails, and the start log says why', async () => {
   const { ws, log } = godotCheckout('none')
   environment({ GODOT_DEV_GODOT_MCP_SERVER: join(ws.root, 'missing.mjs') })
   await expect(serve('godot', ws)).rejects.toThrow('rebuild it')
   expect(log()).toContain(`failed: No ${join(ws.root, 'missing.mjs')}`)
 })
 
-test('the dev shell is skipped inside it, when turned off or set to none, and otherwise used, inside another Nix shell too', () => {
+it('the dev shell is skipped inside it, when turned off or set to none, and otherwise used, inside another Nix shell too', () => {
   const f = fixture()
   cleanup.push(f.close)
   const shell = (devShell: string) => {
@@ -105,7 +105,7 @@ test('the dev shell is skipped inside it, when turned off or set to none, and ot
   expect(shell('nix')).toBe(false)
 })
 
-test("the dev shell's env -0 output becomes its environment, and a failure its last stderr lines", () => {
+it("the dev shell's env -0 output becomes its environment, and a failure its last stderr lines", () => {
   expect(shellOutcome(0, 'A=1\0B=x=y\0=skipped\0\0', '')).toEqual({ env: { A: '1', B: 'x=y' } })
   expect(shellOutcome(1, '', 'one\ntwo\nthree\n')).toEqual({ error: 'two / three' })
   expect(shellOutcome(2, '', '  \n')).toEqual({ error: 'exit 2' })

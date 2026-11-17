@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { auditAssets } from '../src/operations/asset-audit.ts'
 import { checkLinks } from '../src/operations/checks.ts'
@@ -15,20 +15,20 @@ function setup(files: Readonly<Record<string, string>> = {}) {
   return f
 }
 
-test('Markdown links resolve relative to their document, including reference definitions', () => {
+it('Markdown links resolve relative to their document, including reference definitions', () => {
   const f = setup({ 'docs/notes.md': '[Good](../README.md) [Gone][g]\n\n[g]: missing.md\n' })
   expect(checkLinks(f.ws, ['docs/notes.md'])).toEqual([
     'docs/notes.md:3: missing.md: no such file or folder',
   ])
 })
-test('Markdown code spans, fenced examples and HTML comments do not create links', () => {
+it('Markdown code spans, fenced examples and HTML comments do not create links', () => {
   const f = setup({
     'notes.md': '`[a](a.md)`\n\n```md\n[b](b.md)\n```\n\n<!-- [c](c.md) --> [real](gone.md)\n',
   })
   expect(checkLinks(f.ws, ['notes.md'])).toHaveLength(1)
   expect(checkLinks(f.ws, ['notes.md'])[0]).toContain('gone.md')
 })
-test('links with spaces, URL schemes and fragments are handled correctly', () => {
+it('links with spaces, URL schemes and fragments are handled correctly', () => {
   const f = setup({
     'notes.md':
       '[With space](<with space.md>) [URL](https://example.test/x) [Thread](t3-thread://v1/id) [Here](#here)\n',
@@ -36,12 +36,12 @@ test('links with spaces, URL schemes and fragments are handled correctly', () =>
   })
   expect(checkLinks(f.ws, ['notes.md'])).toEqual([])
 })
-test('docs links outside the repository are rejected', () => {
+it('docs links outside the repository are rejected', () => {
   const f = setup({ 'docs/a.md': '[Outside](../../elsewhere)' })
   expect(checkLinks(f.ws, ['docs/a.md'])).toHaveLength(1)
 })
 
-test('asset audit requires coverage and origin-specific provenance', () => {
+it('asset audit requires coverage and origin-specific provenance', () => {
   const f = setup({
     'assets/credits/credits.json': JSON.stringify({
       Author: {
@@ -58,7 +58,7 @@ test('asset audit requires coverage and origin-specific provenance', () => {
   expect(problems.some((p) => p.includes('generated needs a generated'))).toBe(true)
   expect(problems.some((p) => p.includes('other.wav: no files entry'))).toBe(true)
 })
-test('asset folder claims cover contents and preserve third-party shipped names', () => {
+it('asset folder claims cover contents and preserve third-party shipped names', () => {
   const f = setup({
     'assets/credits/credits.json': JSON.stringify({
       Author: {
@@ -77,7 +77,7 @@ test('asset folder claims cover contents and preserve third-party shipped names'
   expect(auditAssets(f.ws).problems).toEqual([])
   expect(checkNames(f.ws)).toEqual([])
 })
-test('ignored tool/docs assets do not require credits', () => {
+it('ignored tool/docs assets do not require credits', () => {
   const f = setup({
     'assets/credits/credits.json': '{}',
     'docs/.gdignore': '',
@@ -87,7 +87,7 @@ test('ignored tool/docs assets do not require credits', () => {
   })
   expect(auditAssets(f.ws).assets).toBe(0)
 })
-test('library files and shipped SOURCE.txt files fail the audit', () => {
+it('library files and shipped SOURCE.txt files fail the audit', () => {
   const f = setup({
     'assets/credits/credits.json': '{}',
     'assets/library/copied.png': 'fixture',
@@ -96,7 +96,7 @@ test('library files and shipped SOURCE.txt files fail the audit', () => {
   expect(auditAssets(f.ws).problems.some((p) => p.includes('library stays out of git'))).toBe(true)
   expect(auditAssets(f.ws).problems.some((p) => p.includes('only library packs'))).toBe(true)
 })
-test('generated asset listing uses the most specific credit claim', () => {
+it('generated asset listing uses the most specific credit claim', () => {
   const f = setup({
     'assets/credits/credits.json': JSON.stringify({
       Author: {
@@ -118,14 +118,14 @@ test('generated asset listing uses the most specific credit claim', () => {
     { path: 'assets/pack/icon.png', tool: 'Fixture' },
   ])
 })
-test('library references fail in code and resources but remain usable in docs', () => {
+it('library references fail in code and resources but remain usable in docs', () => {
   const f = setup({
     'code.gd': 'const PATH = "res://assets/library/tree.glb"\n',
     'notes.md': '`res://assets/library/tree.glb`',
   })
   expect(checkLibrary(f.ws)).toEqual(['code.gd:1: const PATH = "res://assets/library/tree.glb"'])
 })
-test('file name rules distinguish docs, tools and Blender projects', () => {
+it('file name rules distinguish docs, tools and Blender projects', () => {
   const f = setup({
     'docs/bad_name.md': '# Bad',
     'tools/BadName.ts': '',
@@ -136,7 +136,7 @@ test('file name rules distinguish docs, tools and Blender projects', () => {
   expect(checkNames(f.ws)).toContain('tools/BadName.ts')
   expect(checkNames(f.ws).some((p) => p.includes('Blender projects belong'))).toBe(true)
 })
-test('names GitHub requires (issue and PR templates) pass the naming rule', () => {
+it('names GitHub requires (issue and PR templates) pass the naming rule', () => {
   const f = setup({
     '.github/ISSUE_TEMPLATE/ticket.md': '',
     '.github/pull_request_template.md': '',
@@ -144,7 +144,7 @@ test('names GitHub requires (issue and PR templates) pass the naming rule', () =
   })
   expect(checkNames(f.ws)).toEqual(['.github/Other_Name.md'])
 })
-test('Blender projects sit in the projects folder at any depth', () => {
+it('Blender projects sit in the projects folder at any depth', () => {
   const f = setup({
     'asset_tools/blender/projects/entities/earwig/earwig.blend': 'fixture',
     'asset_tools/blender/projects/top.blend1': 'fixture',
@@ -165,7 +165,7 @@ test('Blender projects sit in the projects folder at any depth', () => {
     'entities/earwig/earwig.blend: Blender projects belong in asset_tools/blender/projects/; move it there',
   ])
 })
-test('a code span naming a missing repository path fails, naming its file, line and span', () => {
+it('a code span naming a missing repository path fails, naming its file, line and span', () => {
   const f = setup({
     'tools/kept.ts': '',
     'docs/notes.md': [
@@ -181,7 +181,7 @@ test('a code span naming a missing repository path fails, naming its file, line 
     'docs/notes.md:2: `tools/gone`: no such file or folder',
   ])
 })
-test('a code span outside a tracked, visible top-level folder, or naming no path, is skipped', () => {
+it('a code span outside a tracked, visible top-level folder, or naming no path, is skipped', () => {
   const f = setup({
     '.gitignore': '.tmp/\nbuild/\nassets/library/\n',
     '.vscode/settings.json': '{}',
@@ -200,7 +200,7 @@ test('a code span outside a tracked, visible top-level folder, or naming no path
   })
   expect(checkLinks(f.ws, ['tools/README.md'])).toEqual([])
 })
-test("a scratch page's code spans are a record of past paths, not checked", () => {
+it("a scratch page's code spans are a record of past paths, not checked", () => {
   const f = setup({ '.scratch/log.md': '`tools/gone.ts` [gone](gone.md)\n' })
   expect(checkLinks(f.ws, ['.scratch/log.md'])).toEqual([
     '.scratch/log.md:1: gone.md: no such file or folder',

@@ -2,7 +2,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { workspace } from '../src/core/context.ts'
 import { Job } from '../src/core/jobs.ts'
@@ -22,7 +22,7 @@ const project = (files: Readonly<Record<string, string>> = {}) =>
     cleanup.push(close)
   }, files)
 
-test('the gate has an open editor rescan a class cache git left stale, as after a merge conflict', async () => {
+it('the gate has an open editor rescan a class cache git left stale, as after a merge conflict', async () => {
   const { root, f } = project({ 'game/a.gd': 'class_name LootNumbers\nextends Resource\n' })
   await humanEditor(f, root)
   const ws = workspace(root)
@@ -51,7 +51,7 @@ test('the gate has an open editor rescan a class cache git left stale, as after 
   expect(String(error)).toContain('godot-dev editor refresh')
 }, 30_000)
 
-test('the gate restarts an open editor whose rescan keeps deleted classes, as a real one does', async () => {
+it('the gate restarts an open editor whose rescan keeps deleted classes, as a real one does', async () => {
   const { root, f } = project({ 'game/a.gd': 'class_name LootNumbers\nextends Resource\n' })
   await humanEditor(f, root)
   const ws = workspace(root)
@@ -84,7 +84,7 @@ test('the gate restarts an open editor whose rescan keeps deleted classes, as a 
   expect(await refreshStaleImports(ctx, 3000)).toBeNull()
 }, 60_000)
 
-test('a refresh that leaves a deleted class says the cache still lists it, and to restart', async () => {
+it('a refresh that leaves a deleted class says the cache still lists it, and to restart', async () => {
   const { root, f } = project({ 'game/a.gd': 'class_name LootNumbers\nextends Resource\n' })
   await humanEditor(f, root)
   const ws = workspace(root)
@@ -104,13 +104,13 @@ test('a refresh that leaves a deleted class says the cache still lists it, and t
   expect(String(error)).toContain('godot-dev editor restart')
 }, 30_000)
 
-test('without an open editor the gate leaves the class cache to its import step', async () => {
+it('without an open editor the gate leaves the class cache to its import step', async () => {
   const { root, f } = project({ 'game/a.gd': 'class_name LootNumbers\nextends Resource\n' })
   const ctx = { ws: workspace(root), env: f.env(), signal: new AbortController().signal }
   expect(await refreshStaleImports(ctx)).toBeNull()
 })
 
-test('play has an open editor rescan a stale class cache rather than import over it', async () => {
+it('play has an open editor rescan a stale class cache rather than import over it', async () => {
   const { root, f } = project({ 'game/a.gd': 'class_name LootNumbers\nextends Resource\n' })
   await humanEditor(f, root)
   const ws = workspace(root)
@@ -129,7 +129,7 @@ test('play has an open editor rescan a stale class cache rather than import over
   expect(await currentImportCache(ctx)).toBeNull()
 }, 30_000)
 
-test('the gate has an open editor rescan assets a merge changed, and fails on those it leaves', async () => {
+it('the gate has an open editor rescan assets a merge changed, and fails on those it leaves', async () => {
   const hornet = { source: 'hornet.glb', ext: 'scn', bytes: 'hornet v1', cached: 'hornet v1' }
   const { root, f } = project(importedAssets([hornet]))
   ageSources(root, [hornet])

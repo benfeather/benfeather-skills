@@ -2,7 +2,7 @@ import '../src/operations/index.ts'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { expect, test } from 'vitest'
+import { expect, it } from 'vitest'
 
 import { git } from '../src/core/context.ts'
 import { execute } from '../src/core/operations.ts'
@@ -12,7 +12,7 @@ import { useFixtures } from './fixtures.ts'
 
 const setup = useFixtures()
 
-test('scenarios are registered data, and helpers cannot be run accidentally', () => {
+it('scenarios are registered data, and helpers cannot be run accidentally', () => {
   const f = setup({
     'tests/scenarios/recipes.json': '{}',
     'tests/scenarios/helper.gd': 'extends RefCounted\n',
@@ -21,7 +21,7 @@ test('scenarios are registered data, and helpers cannot be run accidentally', ()
     resolveRecipe({ ws: f.ws, env: process.env, signal: new AbortController().signal }, 'helper'),
   ).toThrow('not a registered scenario')
 })
-test('passing assertions followed by a shutdown error fail the scenario', () => {
+it('passing assertions followed by a shutdown error fail the scenario', () => {
   const base = { command: ['godot'], exitCode: 0, timedOut: false, log: null }
   expect(
     (
@@ -39,7 +39,7 @@ test('passing assertions followed by a shutdown error fail the scenario', () => 
   ).toBe(false)
   expect((analyzeCopy({ ...base, output: 'No tally\n' }) as { ok: boolean }).ok).toBe(false)
 })
-test("X11's NO GRAB on a private display fails no scenario", () => {
+it("X11's NO GRAB on a private display fails no scenario", () => {
   const base = { command: ['godot'], exitCode: 0, timedOut: false, log: null }
   const output =
     'Scenario: 3 checks, 0 failures\nERROR: NO GRAB\n   at: mouse_set_mode (platform/linuxbsd/x11/display_server_x11.cpp:588)\n'
@@ -48,7 +48,7 @@ test("X11's NO GRAB on a private display fails no scenario", () => {
     (analyzeCopy({ ...base, output: `${output}ERROR: NO GRAB here\n` }) as { ok: boolean }).ok,
   ).toBe(false)
 })
-test('scenario planning needs no dev shell, lease or job artifacts', async () => {
+it('scenario planning needs no dev shell, lease or job artifacts', async () => {
   const f = setup({
     'tests/scenarios/drive.gd': 'extends SceneTree\n',
     'tests/scenarios/example.gd': 'extends Node\n',
@@ -69,7 +69,7 @@ test('scenario planning needs no dev shell, lease or job artifacts', async () =>
   expect(existsSync(f.ws.state)).toBe(false)
 })
 
-test('scenario affected --since takes the files changed since a commit, committed or not', async () => {
+it('scenario affected --since takes the files changed since a commit, committed or not', async () => {
   const f = setup({
     'tests/scenarios/drive.gd': 'extends SceneTree\n',
     'tests/scenarios/example.gd': 'extends Node\n',
@@ -106,7 +106,7 @@ test('scenario affected --since takes the files changed since a commit, committe
   expect(both.error).toMatchObject({ code: 'INVALID_ARGUMENT' })
 })
 
-test('scenario affected --since a branch that moved on adds none of its own commits', async () => {
+it('scenario affected --since a branch that moved on adds none of its own commits', async () => {
   const f = setup({
     'tests/scenarios/drive.gd': 'extends SceneTree\n',
     'game/a.gd': 'extends Node\n',
@@ -128,7 +128,7 @@ test('scenario affected --since a branch that moved on adds none of its own comm
   expect(since.data).toMatchObject({ scenarios: [], noScenario: ['game/a.gd'] })
 })
 
-test('scenario register writes a manifest the format check accepts', async () => {
+it('scenario register writes a manifest the format check accepts', async () => {
   const f = setup({
     'tests/scenarios/drive.gd': 'extends SceneTree\n',
     'tests/scenarios/example.gd': 'extends Node\n',

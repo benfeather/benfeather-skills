@@ -3,7 +3,7 @@ import { existsSync, readdirSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
 
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, it } from 'vitest'
 
 import { atomicJson, git, workspace } from '../src/core/context.ts'
 import { processIdentity } from '../src/core/locks.ts'
@@ -27,7 +27,7 @@ async function until(ready: () => boolean): Promise<void> {
   expect(ready()).toBe(true)
 }
 
-test('a dead holder is shown stale, then reaped by the next launch', async () => {
+it('a dead holder is shown stale, then reaped by the next launch', async () => {
   const sleeper = spawn('sleep', ['30'])
   const pid = sleeper.pid!
   await until(() => processIdentity(pid) !== String(pid))
@@ -55,7 +55,7 @@ test('a dead holder is shown stale, then reaped by the next launch', async () =>
   grant.release()
 })
 
-test('the main checkout and its worktrees share one pool', async () => {
+it('the main checkout and its worktrees share one pool', async () => {
   const path = join(project.ws.root, '.tmp/linked')
   git(project.ws.root, ['worktree', 'add', '--quiet', '-b', 'linked', path])
   const linked = workspace(path)
@@ -78,7 +78,7 @@ test('the main checkout and its worktrees share one pool', async () => {
   expect(existsSync(join(poolDirectory(linked), 'holders'))).toBe(true)
 })
 
-test("each checkout admits by its own profile's engine.slots", async () => {
+it("each checkout admits by its own profile's engine.slots", async () => {
   delete process.env['GODOT_DEV_SLOTS']
   const profile = (root: string, slots: number) => {
     writeFileSync(
@@ -100,7 +100,7 @@ test("each checkout admits by its own profile's engine.slots", async () => {
   main.release()
 })
 
-test('the pool defaults to half the cores, at least 2', () => {
+it('the pool defaults to half the cores, at least 2', () => {
   delete process.env['GODOT_DEV_SLOTS']
   expect(poolSize(project.ws).size).toBe(Math.max(2, Math.floor(availableParallelism() / 2)))
   process.env['GODOT_DEV_SLOTS'] = '5'

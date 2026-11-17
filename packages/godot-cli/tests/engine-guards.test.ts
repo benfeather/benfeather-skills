@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { classCacheDrift, describeDrift, onlyRemoved } from '../src/core/class-cache.ts'
 import { Job } from '../src/core/jobs.ts'
@@ -17,7 +17,7 @@ function setup(initial: Readonly<Record<string, string>> = {}) {
   cleanup.push(f.close)
   return f
 }
-test('the class cache scan finds new, moved and removed classes, and skips hidden folders', () => {
+it('the class cache scan finds new, moved and removed classes, and skips hidden folders', () => {
   const f = setup({
     'a.gd': 'class_name Alpha\nextends Node\n',
     'b.gd': '@tool\nclass_name Beta extends Node\n',
@@ -58,7 +58,7 @@ test('the class cache scan finds new, moved and removed classes, and skips hidde
   expect(onlyRemoved(drift)).toBe(false)
 })
 
-test('a cache left with only deleted classes is what a rescan keeps and a restart drops', () => {
+it('a cache left with only deleted classes is what a rescan keeps and a restart drops', () => {
   const f = setup({
     'a.gd': 'class_name Alpha\nextends Node\n',
     'b.gd': '@tool\nclass_name Beta extends Node\n',
@@ -82,7 +82,7 @@ test('a cache left with only deleted classes is what a rescan keeps and a restar
   ).toBe('lacks New')
 })
 
-test('a stale class cache fails fast while an editor has the checkout open', async () => {
+it('a stale class cache fails fast while an editor has the checkout open', async () => {
   const f = setup({ 'a.gd': 'class_name HivePlanner\n' })
   // Any process whose command line reads as an editor on this checkout counts as one.
   cleanup.push(await fakeEditor(f.ws.root))
@@ -93,7 +93,7 @@ test('a stale class cache fails fast while an editor has the checkout open', asy
   expect(String(error)).toContain('godot-dev editor refresh')
 })
 
-test('import with an editor open only checks that the editor imported every asset', async () => {
+it('import with an editor open only checks that the editor imported every asset', async () => {
   const f = setup({ 'icon.png.import': 'dest_files=["res://.godot/imported/icon.ctex"]\n' })
   cleanup.push(await fakeEditor(f.ws.root))
   const ctx = { ws: f.ws, env: process.env, signal: new AbortController().signal }
@@ -103,7 +103,7 @@ test('import with an editor open only checks that the editor imported every asse
   expect(await importProject(ctx)).toMatchObject({ skipped: true })
 })
 
-test.skipIf(!isolation)('a stale class cache is imported before the run and reported', async () => {
+it.skipIf(!isolation)('a stale class cache is imported before the run and reported', async () => {
   const f = setup({ 'a.gd': 'class_name HivePlanner\n' })
   f.write('fresh_cache.cfg', cache([['HivePlanner', 'a.gd']]))
   const godot = fakeEngine(f.ws.root)
@@ -132,7 +132,7 @@ function withEngine(initial: Readonly<Record<string, string>>) {
   return f
 }
 
-test.skipIf(!isolation)(
+it.skipIf(!isolation)(
   'engine run fails on a script error Godot exits 0 after, unless errors are allowed',
   async () => {
     const f = withEngine({ 'script_error.gd': 'extends SceneTree\n' })
@@ -147,7 +147,7 @@ test.skipIf(!isolation)(
   60_000,
 )
 
-test.skipIf(!isolation)(
+it.skipIf(!isolation)(
   'engine run loads a -s script once the autoloads are up, so a class naming one compiles',
   async () => {
     const f = withEngine({ 'reads_autoload.gd': 'extends SceneTree\n' })
@@ -161,7 +161,7 @@ test.skipIf(!isolation)(
   60_000,
 )
 
-test.skipIf(!isolation)(
+it.skipIf(!isolation)(
   'engine run runs Godot on the checkout itself, so its saves change the checkout',
   async () => {
     const f = withEngine({

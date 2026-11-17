@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it, test } from 'vitest'
 
 import { git } from '../src/core/context.ts'
 import {
@@ -29,7 +29,7 @@ function runHook(kind: string, input: unknown, cwd: string) {
   return { exitCode: proc.exitCode, stdout: proc.stdout.toString() }
 }
 
-test('hooks fail open outside any checkout, so they never block the tool call', () => {
+it('hooks fail open outside any checkout, so they never block the tool call', () => {
   const outside = mkdtempSync(join(tmpdir(), 'hook-outside-'))
   cleanup.push(() => {
     rmSync(outside, { recursive: true, force: true })
@@ -48,7 +48,7 @@ test('hooks fail open outside any checkout, so they never block the tool call', 
   }
 })
 
-test('hooks fail open when a project extension cannot load', () => {
+it('hooks fail open when a project extension cannot load', () => {
   const f = fixture({ 'extension.ts': 'this is not TypeScript (' })
   cleanup.push(f.close)
   f.write(
@@ -63,7 +63,7 @@ test('hooks fail open when a project extension cannot load', () => {
   expect(result.exitCode).toBe(0)
 })
 
-test('editor-bridge and refresh commands are recognised with global flags and either entry', () => {
+it('editor-bridge and refresh commands are recognised with global flags and either entry', () => {
   expect(bridgeCommand.test('godot-dev mcp call --input .tmp/calls.json')).toBe(true)
   expect(bridgeCommand.test('godot-dev --json mcp script-write a.gd res://a.gd')).toBe(true)
   expect(bridgeCommand.test('"$CLAUDE_PROJECT_DIR/godot-dev" merge --as 7 agent')).toBe(true)
@@ -125,45 +125,45 @@ async function around(root: string, command: string, between = () => {}) {
   return bashHook(root, 'bash-after', command)
 }
 
-test('a plain write beside the editor says to undo it', async () => {
+it('a plain write beside the editor says to undo it', async () => {
   const answer = await around(editorRepo(), 'python3 .tmp/edit.py')
   expect(answer?.decision).toBe('block')
   expect(answer?.reason).toContain('game/a.gd')
   expect(answer?.reason).toContain('undo the change')
 })
 
-test('a git merge says only to refresh, through editor refresh', async () => {
+it('a git merge says only to refresh, through editor refresh', async () => {
   const answer = await around(editorRepo(), 'git merge --ff-only worktree-agent-x')
   expect(answer?.reason).toContain('Git wrote them, so keep them')
   expect(answer?.reason).toContain('godot-dev editor refresh game/a.gd')
   expect(answer?.reason).not.toContain('undo')
 })
 
-test('a git pull after cd says only to refresh', async () => {
+it('a git pull after cd says only to refresh', async () => {
   expect((await around(editorRepo(), 'cd /x && git pull --rebase'))?.reason).toContain(
     'Git wrote them',
   )
 })
 
-test('a formatter says only to refresh', async () => {
+it('a formatter says only to refresh', async () => {
   const answer = await around(editorRepo(), 'godot-dev check scripts game/a.gd')
   expect(answer?.reason).toContain('A formatter wrote them')
   expect(answer?.reason).toContain('godot-dev editor refresh')
 })
 
-test('a git log is not a git write', async () => {
+it('a git log is not a git write', async () => {
   expect((await around(editorRepo(), 'git log -1 && python3 x.py'))?.reason).toContain(
     'undo the change',
   )
 })
 
-test('a bridge call passes', async () => {
+it('a bridge call passes', async () => {
   expect(
     await around(editorRepo(), 'godot-dev mcp script-write .tmp/a.gd res://game/a.gd'),
   ).toBeNull()
 })
 
-test('a script that called the bridge itself passes, by the bridge stamp', async () => {
+it('a script that called the bridge itself passes, by the bridge stamp', async () => {
   const root = editorRepo()
   const stamp = join(root, '.tmp/godot-dev/hooks/editor-write')
   const answer = await around(root, 'bash .tmp/push.sh', () => {
@@ -174,7 +174,7 @@ test('a script that called the bridge itself passes, by the bridge stamp', async
   expect(answer).toBeNull()
 })
 
-test('a bridge stamp older than the command does not pass', async () => {
+it('a bridge stamp older than the command does not pass', async () => {
   const root = editorRepo()
   const stamp = join(root, '.tmp/godot-dev/hooks/editor-write')
   mkdirSync(join(root, '.tmp/godot-dev/hooks'), { recursive: true })
@@ -184,24 +184,24 @@ test('a bridge stamp older than the command does not pass', async () => {
   expect((await around(root, 'bash .tmp/edit.sh'))?.reason).toContain('undo the change')
 })
 
-test('merge and editor refresh pass, since they refresh the editor themselves', async () => {
+it('merge and editor refresh pass, since they refresh the editor themselves', async () => {
   expect(await around(editorRepo(), 'godot-dev merge worktree-agent-x')).toBeNull()
   expect(await around(editorRepo(), 'godot-dev editor refresh --since HEAD~1')).toBeNull()
 })
 
-test('an unchanged tree passes', async () => {
+it('an unchanged tree passes', async () => {
   const root = editorRepo()
   await bashHook(root, 'bash-before', 'ls')
   expect(await bashHook(root, 'bash-after', 'ls')).toBeNull()
 })
 
-test('a shell command without a tool use id, or with no before half, passes', async () => {
+it('a shell command without a tool use id, or with no before half, passes', async () => {
   const root = editorRepo()
   expect(await hook('bash-before', { cwd: root, tool_use_id: '', tool_input: {} })).toBeNull()
   expect(await bashHook(root, 'bash-after', 'python3 .tmp/edit.py')).toBeNull()
 })
 
-test('a command run in another checkout, by a leading cd or git -C, is not blamed for this one', async () => {
+it('a command run in another checkout, by a leading cd or git -C, is not blamed for this one', async () => {
   const root = editorRepo()
   const other = fixture({ 'game/b.gd': 'extends Node\n' })
   cleanup.push(other.close)
@@ -219,7 +219,7 @@ test('a command run in another checkout, by a leading cd or git -C, is not blame
   expect((await around(root, `ls ${worktree} && python3 .tmp/edit.py`))?.decision).toBe('block')
 })
 
-test('the command directory falls back to the session for what is not a plain cd or git -C', () => {
+it('the command directory falls back to the session for what is not a plain cd or git -C', () => {
   const here = packageRoot
   expect(commandDirectory('cd /no/such/folder && make', here)).toBe(here)
   expect(commandDirectory('cd $ROOT && make', here)).toBe(here)
@@ -230,13 +230,13 @@ test('the command directory falls back to the session for what is not a plain cd
   expect(commandDirectory('git -C src add a && git -C docs commit', here)).toBe(here)
 })
 
-test('without an open editor nothing is flagged', async () => {
+it('without an open editor nothing is flagged', async () => {
   const f = fixture({ 'game/a.gd': 'extends Node\n' })
   cleanup.push(f.close)
   expect(await around(f.ws.root, 'python3 .tmp/edit.py')).toBeNull()
 })
 
-test('the write guard refuses an editor-owned script beside an open editor, and only that', async () => {
+it('the write guard refuses an editor-owned script beside an open editor, and only that', async () => {
   const root = editorRepo()
   const guard = async (path: string) =>
     JSON.stringify(await hook('guard', { cwd: root, tool_input: { file_path: join(root, path) } }))
@@ -246,7 +246,7 @@ test('the write guard refuses an editor-owned script beside an open editor, and 
   expect(await hook('guard', { cwd: root, tool_input: { file_path: '' } })).toBeNull()
 })
 
-test("a worktree's open editor owns that worktree's sources, and only that worktree's", async () => {
+it("a worktree's open editor owns that worktree's sources, and only that worktree's", async () => {
   const { main, worktree } = editorRepo(true)
   const guard = async (root: string, path: string) =>
     JSON.stringify(await hook('guard', { cwd: root, tool_input: { file_path: join(root, path) } }))
@@ -260,7 +260,7 @@ test("a worktree's open editor owns that worktree's sources, and only that workt
   expect(await around(worktree, 'godot-dev mcp call --input .tmp/calls.json')).toBeNull()
 })
 
-test('the format hook sorts and formats a written JSON file, and skips what it does not format', async () => {
+it('the format hook sorts and formats a written JSON file, and skips what it does not format', async () => {
   const f = fixture({ 'a.json': '{"b": 1,   "a": 2}', 'game/a.gd': 'extends Node\n' })
   cleanup.push(f.close)
   const format = (path: string) =>
@@ -272,7 +272,7 @@ test('the format hook sorts and formats a written JSON file, and skips what it d
   expect(readFileSync(join(f.ws.root, 'game/a.gd'), 'utf8')).toBe('extends Node\n')
 })
 
-test('the format hook leaves a file holding conflict markers or unmerged in git, and says so', async () => {
+it('the format hook leaves a file holding conflict markers or unmerged in git, and says so', async () => {
   const marked = '# A\n\n<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> topic\n'
   const f = fixture({ 'a.md': marked, 'b.md': '# B\n' })
   cleanup.push(f.close)

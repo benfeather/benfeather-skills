@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { lateJoinerRisk, recipeLine } from '../src/operations/scenario-recipes.ts'
 import { removeWork, work } from './scenario-work.ts'
@@ -7,7 +7,7 @@ afterEach(() => {
   removeWork()
 })
 
-test('a late-joiner recipe risks a deadlock only when fewer join early than the host awaits', () => {
+it('a late-joiner recipe risks a deadlock only when fewer join early than the host awaits', () => {
   const recipe = work('', {}).recipe
   const late = { ...recipe, late: 'Scenario: ready', args: ['--auto-start'] }
   expect(lateJoinerRisk(late, '--peers')).toContain("--peers 1, the runner's default")
@@ -20,7 +20,7 @@ test('a late-joiner recipe risks a deadlock only when fewer join early than the 
   expect(lateJoinerRisk({ ...late, alone: true }, '--peers')).toBeNull()
 })
 
-test('scenario list gives each recipe its players, drawing, timeout and options on one line', () => {
+it('scenario list gives each recipe its players, drawing, timeout and options on one line', () => {
   const recipe = work('', {}).recipe
   expect(recipeLine('plain', { ...recipe, args: ['--seed', '1'] })).toBe(
     'plain  (host+client)  --seed 1',

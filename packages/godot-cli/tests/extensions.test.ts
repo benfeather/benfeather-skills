@@ -1,7 +1,7 @@
 import { readlinkSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { toolRoot } from '../src/core/config.ts'
 import { loadExtensions } from '../src/core/extensions.ts'
@@ -13,7 +13,7 @@ afterEach(() => {
   for (const f of fixtures.splice(0)) f.close()
 })
 
-test("a project's extension defines operations with the toolkit's zod, loaded once", async () => {
+it("a project's extension defines operations with the toolkit's zod, loaded once", async () => {
   const f = fixture()
   fixtures.push(f)
   f.write(
@@ -39,7 +39,7 @@ define({
   expect(readlinkSync(join(f.ws.root, 'node_modules/godot-dev'))).toBe(toolRoot)
 })
 
-test('a bundled extension loads by its godot-dev/ name; an unknown one is refused', async () => {
+it('a bundled extension loads by its godot-dev/ name; an unknown one is refused', async () => {
   const f = fixture()
   fixtures.push(f)
   f.write('godot-dev.json', JSON.stringify({ devShell: 'none', extensions: ['godot-dev/usage'] }))

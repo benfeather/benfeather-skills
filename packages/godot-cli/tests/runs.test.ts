@@ -1,5 +1,5 @@
 import '../src/operations/index.ts'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../src/core/operations.ts'
 import { fixture } from './fixtures.ts'
@@ -9,7 +9,7 @@ afterEach(() => {
   for (const f of fixtures.splice(0)) f.close()
 })
 
-test('sweep needs a script, given or configured, and one that exists', async () => {
+it('sweep needs a script, given or configured, and one that exists', async () => {
   const f = fixture()
   fixtures.push(f)
   expect((await execute('sweep', { first: 0, count: 2 }, f.ws.root)).error?.code).toBe(

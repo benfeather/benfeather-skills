@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 // The PR merge opens and merges, and a PR held for the human's sign-off.
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { git } from '../src/core/context.ts'
 import {
@@ -23,7 +23,7 @@ afterEach(() => {
 
 const verbs = (r: ReturnType<typeof repos>) => r.gh.calls().map((c) => c.slice(0, 2).join(' '))
 
-test('merge opens the PR and merges it, waiting on no check', async () => {
+it('merge opens the PR and merges it, waiting on no check', async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   const result = await merge(r, { ...pr, noRefresh: true })
@@ -32,7 +32,7 @@ test('merge opens the PR and merges it, waiting on no check', async () => {
   expect(verbs(r)).toEqual(['pr list', 'issue view', 'pr create', 'pr merge'])
 }, 30_000)
 
-test('a human check labels the PR ready-for-human; merge stops in awaiting-human', async () => {
+it('a human check labels the PR ready-for-human; merge stops in awaiting-human', async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   const head = git(r.root, ['rev-parse', 'HEAD'])
@@ -58,7 +58,7 @@ test('a human check labels the PR ready-for-human; merge stops in awaiting-human
   expect(existsSync(r.wt)).toBe(false)
 }, 30_000)
 
-test("a rerun giving new fields or evidence rewrites the open PR's body, the rest from the run before", async () => {
+it("a rerun giving new fields or evidence rewrites the open PR's body, the rest from the run before", async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   mkdirSync(join(r.root, '.tmp'), { recursive: true })
@@ -89,7 +89,7 @@ test("a rerun giving new fields or evidence rewrites the open PR's body, the res
   expect(existsSync(join(r.root, '.git/worktrees/agent/godot-dev-merge.json'))).toBe(false)
 }, 30_000)
 
-test('rewriting an open PR whose fields were not kept needs them all, before the push', async () => {
+it('rewriting an open PR whose fields were not kept needs them all, before the push', async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   await merge(r, { ...pr, humanCheck: true })
@@ -102,7 +102,7 @@ test('rewriting an open PR whose fields were not kept needs them all, before the
   expect(verbs(r)).not.toContain('pr edit')
 }, 30_000)
 
-test("without branch protection, another's approving review is the sign-off, not the author's", async () => {
+it("without branch protection, another's approving review is the sign-off, not the author's", async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   expect(((await merge(r, { ...pr, humanCheck: true })).data as MergeData).state).toBe(
@@ -119,7 +119,7 @@ test("without branch protection, another's approving review is the sign-off, not
   expect(r.gh.prs()[0]!.state).toBe('MERGED')
 }, 30_000)
 
-test('a one-way door needs the sign-off too; a rerun merges once the label is removed', async () => {
+it('a one-way door needs the sign-off too; a rerun merges once the label is removed', async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   const first = await merge(r, { ...pr, door: 'one-way' })
@@ -131,7 +131,7 @@ test('a one-way door needs the sign-off too; a rerun merges once the label is re
   expect((second.data as MergeData).state).toBe('merged')
 }, 30_000)
 
-test('an environment issue is fixed, any other closed: Fixes #n or Closes #n', async () => {
+it('an environment issue is fixed, any other closed: Fixes #n or Closes #n', async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   const result = await merge(r, { ...pr, closes: [35, 34] }, { FAKE_GH_ENVIRONMENT: '35' })
@@ -139,7 +139,7 @@ test('an environment issue is fixed, any other closed: Fixes #n or Closes #n', a
   expect(r.gh.prs()[0]!.body).toStartWith('Fixes #35\nCloses #34\n\n## Summary')
 }, 30_000)
 
-test('a chunk of a ticket refs it without closing it: Part of #n after the closing lines', async () => {
+it('a chunk of a ticket refs it without closing it: Part of #n after the closing lines', async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   const chunk = await merge(r, { ...pr, closes: [], refs: [149] })
@@ -151,7 +151,7 @@ test('a chunk of a ticket refs it without closing it: Part of #n after the closi
   expect(r2.gh.prs()[0]!.body).toStartWith('Closes #34\nPart of #149\nPart of #150\n\n## Summary')
 }, 30_000)
 
-test("the PR body fills the main checkout's template as it is, naming a field merge lacks", async () => {
+it("the PR body fills the main checkout's template as it is, naming a field merge lacks", async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   land(r, prTemplate, 'Closes #\n\n## Risk\n\n**Rollback:** <!-- how -->\n')

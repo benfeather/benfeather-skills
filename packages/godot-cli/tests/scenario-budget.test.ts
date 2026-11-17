@@ -4,7 +4,7 @@ import '../src/operations/index.ts'
 import { chmodSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { expect, test } from 'vitest'
+import { expect, it } from 'vitest'
 
 import { execute } from '../src/core/operations.ts'
 import { isolation, useFixtures } from './fixtures.ts'
@@ -40,7 +40,7 @@ function budgeted(profile: Readonly<Record<string, unknown>> = {}) {
 const unbudgeted = (count: number) =>
   Array.from({ length: count }, () => expect.not.objectContaining({ budget: true }) as unknown)
 
-test('a check is held to the 30 s budget; a sweep, --timeout and --out are not', async () => {
+it('a check is held to the 30 s budget; a sweep, --timeout and --out are not', async () => {
   const f = budgeted()
   const names = ['check', 'quick', 'long', 'sweep']
   const plans = await execute('scenario run', { names, plan: true }, f.ws.root)
@@ -59,14 +59,14 @@ test('a check is held to the 30 s budget; a sweep, --timeout and --out are not',
   expect(shot.data).toEqual(unbudgeted(names.length))
 })
 
-test("the profile's scenarios.checkBudget sets the budget", async () => {
+it("the profile's scenarios.checkBudget sets the budget", async () => {
   const f = budgeted({ checkBudget: 90 })
   const plans = await execute('scenario run', { names: ['check', 'quick'], plan: true }, f.ws.root)
   expect(plans.data).toMatchObject([{ name: 'check', timeout: 90, budget: true }, { timeout: 60 }])
   expect((plans.data as { budget?: true }[])[1]?.budget).toBeUndefined()
 })
 
-test.skipIf(!isolation)(
+it.skipIf(!isolation)(
   'a check stopped at its budget fails, saying to play it faster or mark it a sweep',
   async () => {
     const f = budgeted({ checkBudget: 1 })

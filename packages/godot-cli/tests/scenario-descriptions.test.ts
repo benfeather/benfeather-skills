@@ -1,13 +1,13 @@
 import '../src/operations/index.ts'
 import { readFileSync } from 'node:fs'
 
-import { expect, test } from 'vitest'
+import { expect, it } from 'vitest'
 import { z } from 'zod'
 
 import { projectConfigSchema } from '../src/core/config.ts'
 import { operations } from '../src/core/operations.ts'
 
-test('the profile schema file is the source schema, and says what the role variable is for', () => {
+it('the profile schema file is the source schema, and says what the role variable is for', () => {
   const file = JSON.parse(
     readFileSync(new URL('../project.schema.json', import.meta.url), 'utf8'),
   ) as unknown
@@ -18,7 +18,7 @@ test('the profile schema file is the source schema, and says what the role varia
   expect(source.properties.scenarios.properties['roleEnvironment']?.description).toContain('role')
 })
 
-test("scenario run's description gives every part of a copy's verdict", () => {
+it("scenario run's description gives every part of a copy's verdict", () => {
   const description = operations.get('scenario run')!.description
   for (const part of ['startup', 'compile error', 'exit status', 'tally', 'through shutdown'])
     expect({ part, said: description.includes(part) }).toEqual({ part, said: true })
