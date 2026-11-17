@@ -86,7 +86,7 @@ function guard(input: HookInput, cwd: string): unknown {
     hookSpecificOutput: {
       hookEventName: 'PreToolUse',
       permissionDecision: 'deny',
-      permissionDecisionReason: `${target.file} belongs to the open editor. Use its script/scene tools; see docs/agents/mcp-tools.md.`,
+      permissionDecisionReason: `${target.file} belongs to the open editor. Use its script and scene tools through the editor MCP bridge.`,
     },
   }
 }

@@ -67,7 +67,7 @@ it("godot-dev help and catalog state what holds for every operation's call", asy
 
 it('says what gets a GUT test and how a failure names it', () => {
   const description = defined(operations.get('test')).description
-  expect(description).toContain('A change to a core system gets a GUT test')
+  expect(description).toContain("A change to a system's logic gets a GUT test")
   expect(description).toContain('<file>.<function> with its assertion and line')
 })
 
