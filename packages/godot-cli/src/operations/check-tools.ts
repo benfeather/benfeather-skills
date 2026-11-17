@@ -1,0 +1,25 @@
+import { z } from 'zod'
+
+import { runToolCheck, runToolFix, toolChecks, toolFixes } from '../core/analysis.ts'
+import { define } from '../core/operations.ts'
+import { isSteps, renderSteps } from '../core/render.ts'
+import { stepRunner, stepsTally } from './steps.ts'
+
+define({
+  name: 'check tools',
+  description:
+    "Fix, then check the toolkit and configured extensions, printing one line a step: formats (oxfmt), applies Oxlint's and Fallow's fixes (it rewrites files, so read them again before the next edit; Fallow's fix removes unused exports: restore one you still mean to use), then runs the tool tests with coverage (Vitest), lints (Oxlint), type-checks (TypeScript) and health-checks (Fallow, CRAP from that coverage, off with a note on its line when a tool test skipped for a capability the machine lacks, such as user namespaces; and the project's minimum health score). Run it after changing tools/ or an extension; verify runs the same checks without the fixes.",
+  schema: z.object({}).strict(),
+  job: true,
+  // In the dev shell, as the gate runs them: outside it the gdlint tests skip, turning CRAP off.
+  dev: true,
+  handler: async (ctx) => {
+    const { results, step, failed } = stepRunner(ctx)
+    for (const fix of toolFixes(ctx)) await step(fix.step, () => runToolFix(ctx, fix))
+    for (const check of toolChecks(ctx)) await step(check.step, () => runToolCheck(ctx, check))
+    failed('TOOL_CHECKS_FAILED')
+    return results
+  },
+  tally: stepsTally,
+  text: (data) => (isSteps(data) ? renderSteps(data) : ''),
+})

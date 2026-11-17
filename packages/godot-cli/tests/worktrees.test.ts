@@ -1,0 +1,188 @@
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+// Scratch worktrees of older commits, and the operations that build in one: compare-builds and
+// export. Each runs in this process; the engine is the fake one, under the private namespace.
+import { afterEach, expect, test } from 'vitest'
+
+import { git } from '../src/core/context.ts'
+import { exportPresets, selectPresets } from '../src/operations/builds.ts'
+import { fakes } from './fakes.ts'
+import { fixture, isolation } from './fixtures.ts'
+import { inProcess } from './in-process.ts'
+
+const cleanup: (() => void)[] = []
+afterEach(() => {
+  for (const close of cleanup.splice(0).toReversed()) close()
+})
+
+function project(files: Readonly<Record<string, string>> = {}) {
+  const f = fakes()
+  const repo = fixture({ 'project.godot': 'config_version=5\n', ...files })
+  cleanup.push(f.close, repo.close)
+  return { f, root: repo.ws.root }
+}
+
+// Without git-lfs there is no LFS checkout to test.
+test.skipIf(!isolation || Bun.which('git-lfs') === null)(
+  'worktree add checks out without smudging LFS files one by one, then fills them in one pull',
+  async () => {
+    const { f, root } = project()
+    // git-lfs's filters, as setup installs them, but with a smudge filter that notes whether it was
+    // told to skip. Git reads no global or system config here: a filter.lfs.process there, as a
+    // system-wide git-lfs install writes, would take precedence over the smudge filter.
+    const env = f.env({ GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' })
+    const log = join(f.dir, 'smudge.log')
+    git(root, ['config', 'filter.lfs.clean', 'git-lfs clean -- %f'])
+    git(root, ['config', 'filter.lfs.required', 'true'])
+    git(root, [
+      'config',
+      'filter.lfs.smudge',
+      `sh -c 'echo "skip=\${GIT_LFS_SKIP_SMUDGE:-}" >>${log}; exec git-lfs smudge -- "$1"' _ %f`,
+    ])
+    writeFileSync(join(root, '.gitattributes'), '*.png filter=lfs diff=lfs merge=lfs -text\n')
+    writeFileSync(join(root, 'a.png'), 'png')
+    const commit = (...args: readonly string[]) =>
+      Bun.spawnSync(['git', ...args], { cwd: root, env })
+    expect(commit('add', '.').exitCode).toBe(0)
+    expect(commit('commit', '-qm', 'Add an LFS file').exitCode).toBe(0)
+    // The clean filter stored a.png as an LFS pointer.
+    expect(commit('show', 'HEAD:a.png').stdout.toString()).toContain('git-lfs')
+    const result = await inProcess(root, 'worktree add', { ref: 'HEAD' }, env)
+    expect(result.error).toBeNull()
+    const path = (result.data as { path: string }).path
+    expect(readFileSync(log, 'utf8').trim().split('\n')).toEqual(['skip=1'])
+    expect(readFileSync(join(path, 'a.png'), 'utf8')).toBe('png')
+    expect(git(path, ['status', '--porcelain'])).toBe('')
+    git(root, ['worktree', 'remove', '--force', path])
+  },
+  30_000,
+)
+
+test.skipIf(!isolation)(
+  'a clean scratch worktree is reused, a dirty one refused, and remove keeps its jobs',
+  async () => {
+    const { f, root } = project()
+    const add = () => inProcess(root, 'worktree add', { ref: 'HEAD' }, f.env())
+    const first = await add()
+    expect(first.data).toMatchObject({ reused: false })
+    const path = (first.data as { path: string }).path
+    expect((await add()).data).toEqual({ ...(first.data as object), reused: true })
+    writeFileSync(join(path, 'notes.txt'), 'pending')
+    expect((await add()).error?.code).toBe('WORKTREE_DIRTY')
+    const remove = (at: string) => inProcess(root, 'worktree remove', { path: at }, f.env())
+    expect((await remove(path)).error?.code).toBe('WORKTREE_DIRTY')
+    expect((await remove(root)).error?.code).toBe('WORKTREE_NOT_OWNED')
+    writeFileSync(join(path, 'notes.txt'), '')
+    git(path, ['clean', '-qf'])
+    const removed = await remove(path)
+    expect(removed.error).toBeNull()
+    const data = removed.data as { removed: string; evidence: string }
+    expect(data.removed).toBe(path)
+    expect(existsSync(join(data.evidence, 'manifest.json'))).toBe(true)
+    expect(existsSync(path)).toBe(false)
+  },
+  30_000,
+)
+
+test('worktree remove prunes registered worktrees whose folder is empty; doctor lists them', async () => {
+  const { f, root } = project()
+  const path = join(root, '.claude/worktrees/emptied')
+  git(root, ['worktree', 'add', '--quiet', '--lock', '-b', 'emptied', path])
+  // A host's cleanup empties the folder but leaves the worktree registered and locked.
+  rmSync(path, { recursive: true })
+  mkdirSync(path)
+  expect(() => git(root, ['worktree', 'remove', '--force', '--force', path])).toThrow(/\.git/u)
+  const doctor = await inProcess(root, 'doctor', {}, f.env())
+  expect(doctor.data).toMatchObject({ emptyWorktrees: [path] })
+  const removed = await inProcess(root, 'worktree remove', {}, f.env())
+  expect(removed.data).toEqual({ pruned: [path] })
+  expect(git(root, ['worktree', 'list', '--porcelain'])).not.toContain(path)
+  expect(existsSync(path)).toBe(false)
+  // Its branch may hold work, so it stays.
+  expect(git(root, ['branch', '--list', 'emptied'])).toContain('emptied')
+})
+
+test.skipIf(!isolation)(
+  'compare-builds puts back the files it copied and removes its tree, even when it fails',
+  async () => {
+    const { f, root } = project({ 'game/a.gd': 'extends Node\n' })
+    writeFileSync(join(root, 'game/a.gd'), 'extends Node2D\n')
+    mkdirSync(join(root, 'notes'))
+    writeFileSync(join(root, 'notes/new.txt'), 'new')
+    // Each build names its shot after its own folder, so no names match.
+    const shot = ['sh', '-c', 'touch "$0/$(basename "$PWD").png"', '@OUT@']
+    const compare = (input: Readonly<Record<string, unknown>>) =>
+      inProcess(root, 'image compare-builds', { ref: 'HEAD', forward: shot, ...input }, f.env())
+    const result = await compare({ output: '.tmp/compare', copy: ['game/a.gd', 'notes/new.txt'] })
+    expect(result.error?.code).toBe('NO_MATCHING_IMAGES')
+    expect(existsSync(join(root, '.tmp/compare/current'))).toBe(true)
+    expect(existsSync(join(root, '.tmp/godot-dev/scratch'))).toBe(true)
+    expect(git(root, ['worktree', 'list', '--porcelain'])).not.toContain('scratch')
+    expect((await compare({ output: '.tmp/compare' })).error?.code).toBe('DESTINATION_EXISTS')
+    expect((await compare({ output: '.tmp/again', copy: ['notes'] })).error?.code).toBe(
+      'INVALID_ARGUMENT',
+    )
+  },
+  30_000,
+)
+
+test.skipIf(!isolation)(
+  "compare-builds hands its checkout lease to the capture, so a tools/dev child doesn't wait on it",
+  async () => {
+    const { f, root } = project()
+    // A capture that claims its checkout's lease without waiting, as scenario run does, then shoots.
+    const locks = join(import.meta.dirname, '../src/core/locks.ts')
+    const claim = `const { lease } = await import(${JSON.stringify(locks)}); (await lease('.tmp/godot-dev/locks/workspace', 'scenario run'))(); await Bun.write(process.argv[1] + '/shot.png', '')`
+    await inProcess(
+      root,
+      'image compare-builds',
+      { ref: 'HEAD', output: '.tmp/compare', forward: ['bun', '-e', claim, '@OUT@'] },
+      f.env(),
+    )
+    // Both captures shot; the sheet of them is image sheet's to test.
+    const before = git(root, ['rev-parse', '--short=10', 'HEAD'])
+    for (const build of ['current', before])
+      expect(existsSync(join(root, '.tmp/compare', build, 'shot.png'))).toBe(true)
+  },
+  30_000,
+)
+
+test.skipIf(!isolation)(
+  'export builds each preset of the committed HEAD into build/ from a scratch worktree',
+  async () => {
+    const { f, root } = project({
+      'export_presets.cfg':
+        '[preset.0]\n\nname="Linux"\nplatform="Linux"\nexport_path=""\n\n[preset.0.options]\n\nx=1\n',
+    })
+    // The fake engine, with an export that writes its output file.
+    const engine = join(f.bin, 'exporting-godot')
+    writeFileSync(
+      engine,
+      `#!/usr/bin/env bash\nfor a; do last=$a; done\ncase " $* " in *" --export-"*) printf build >"$last"; exit 0 ;; esac\nexec ${f.godot} "$@"\n`,
+    )
+    chmodSync(engine, 0o755)
+    const result = await inProcess(root, 'export', {}, f.env({ GODOT: engine }))
+    expect(result.error).toBeNull()
+    const data = result.data as { revision: string; outputs: string[] }
+    expect(data.revision).toBe(git(root, ['rev-parse', 'HEAD']))
+    expect(data.outputs).toEqual([join(root, 'build/linux/game.x86_64')])
+    expect(readFileSync(data.outputs[0]!, 'utf8')).toBe('build')
+    expect(git(root, ['worktree', 'list', '--porcelain'])).not.toContain('scratch')
+  },
+  30_000,
+)
+
+test('the export presets named are chosen in order, and a missing one is named', () => {
+  const presets = exportPresets(
+    '[preset.0]\nname="Web"\nplatform="Web"\n[preset.1]\nname="Win"\nplatform="Windows Desktop"\n',
+  )
+  expect(presets).toEqual([
+    { name: 'Web', file: 'game.html' },
+    { name: 'Win', file: 'game.exe' },
+  ])
+  expect(selectPresets(presets, [])).toEqual(presets)
+  expect(selectPresets(presets, ['Win', 'Web']).map((p) => p.name)).toEqual(['Win', 'Web'])
+  expect(() => selectPresets(presets, ['Mac'])).toThrow('Mac')
+  expect(() => selectPresets([], [])).toThrow('No export presets are configured.')
+})

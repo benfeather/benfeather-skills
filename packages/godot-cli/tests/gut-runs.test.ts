@@ -1,0 +1,177 @@
+// The test and test stress operations on the stand-in engine's GUT runs (fake-engine.ts).
+import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { afterEach, expect, test } from 'vitest'
+
+import { execute } from '../src/core/operations.ts'
+import { stacksHeading } from '../src/operations/test-run.ts'
+import '../src/operations/index.ts'
+import { fakeEngine } from './fake-engine.ts'
+import { isolation, useFixtures } from './fixtures.ts'
+
+const setup = useFixtures()
+afterEach(() => {
+  delete process.env['GODOT']
+  delete process.env['CHECK_TEST_LIMIT']
+})
+/** A fixture with the stand-in engine as GODOT. */
+function withEngine(initial: Readonly<Record<string, string>>) {
+  const f = setup({ 'project.godot': '[application]\n', ...initial })
+  process.env['GODOT'] = fakeEngine(f.ws.root)
+  return f
+}
+
+const gateTests = {
+  'addons/gut/gut_cmdln.gd': 'extends SceneTree\n',
+  'tests/hang_test.gd': 'extends GutTest\n',
+  'tests/net/fine_test.gd': 'extends GutTest\n',
+  'tests/clock/fail_test.gd': 'extends GutTest\n',
+  'tests/net/broken_test.gd': 'extends GutTest\n',
+}
+
+test.skipIf(!isolation)(
+  'test stress reports each copy, its stacks and backtrace taken when it hangs',
+  async () => {
+    const f = withEngine(gateTests)
+    const stress = await execute(
+      'test stress',
+      { name: 'hang', copies: 2, load: true, limit: 1 },
+      f.ws.root,
+    )
+    expect(stress.error?.code).toBe('STRESS_FAILED')
+    const copies = (
+      stress.error!.details as {
+        data: { timedOut: boolean; backtrace: boolean; stacks: boolean }
+      }[]
+    ).map((step) => step.data)
+    expect(copies).toHaveLength(2)
+    expect(copies.every((c) => c.timedOut && c.backtrace && c.stacks)).toBe(true)
+    const passing = await execute('test stress', { name: 'fine', copies: 3 }, f.ws.root)
+    expect(passing.data).toMatchObject({ passed: 3 })
+  },
+  60_000,
+)
+
+test.skipIf(!isolation)(
+  'test runs the GUT tests under tests/, nested ones too, with a line and seconds each',
+  async () => {
+    const f = withEngine(gateTests)
+    const named = await execute('test', { names: ['fine'] }, f.ws.root)
+    expect(named.data).toMatchObject({
+      passed: 1,
+      tests: ['fine_test: 2 of 2 passed (0.5 s)'],
+    })
+    expect(readFileSync((named.data as { junit: string }).junit, 'utf8')).toContain('test_one')
+    // With no names, every *_test.gd under tests/, in the order of their paths.
+    const g = withEngine({
+      'addons/gut/gut_cmdln.gd': 'extends SceneTree\n',
+      'tests/net/fine_test.gd': 'extends GutTest\n',
+      'tests/clock/tick_test.gd': 'extends GutTest\n',
+      'tests/scenarios/drive.gd': 'extends SceneTree\n',
+    })
+    const every = await execute('test', {}, g.ws.root)
+    expect((every.data as { tests: string[] }).tests).toEqual([
+      'tick_test: 2 of 2 passed (0.5 s)',
+      'fine_test: 2 of 2 passed (0.5 s)',
+    ])
+  },
+  60_000,
+)
+
+test.skipIf(!isolation)(
+  'test runs every test under a folder named under tests/, and refuses a name no test matches',
+  async () => {
+    const f = withEngine({
+      'addons/gut/gut_cmdln.gd': 'extends SceneTree\n',
+      'tests/net/fine_test.gd': 'extends GutTest\n',
+      'tests/net/lobby/host_test.gd': 'extends GutTest\n',
+      'tests/clock/tick_test.gd': 'extends GutTest\n',
+      'tests/scenarios/drive.gd': 'extends SceneTree\n',
+    })
+    const folder = await execute('test', { names: ['tests/net/', 'fine'] }, f.ws.root)
+    expect((folder.data as { tests: string[] }).tests).toEqual([
+      'fine_test: 2 of 2 passed (0.5 s)',
+      'host_test: 2 of 2 passed (0.5 s)',
+    ])
+    for (const name of ['tests/scenarios', 'tests/entities/player/rig', 'rig']) {
+      const none = await execute('test', { names: ['fine', name] }, f.ws.root)
+      expect(none.error?.code).toBe('NO_TESTS')
+      expect(none.error?.message).toContain(`${name} matches no *_test.gd under tests/`)
+    }
+  },
+  60_000,
+)
+
+test.skipIf(!isolation)(
+  "a configured tests.command gets the names as given, which GUT's selection doesn't check",
+  async () => {
+    const f = withEngine({})
+    const tests = { command: ['echo', 'names:', '{names}'] }
+    f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', tests }))
+    const run = await execute('test', { names: ['tests/net', 'rig'] }, f.ws.root)
+    expect(readFileSync((run.data as { log: string }).log, 'utf8')).toContain(
+      'names: tests/net rig',
+    )
+  },
+  60_000,
+)
+
+test.skipIf(!isolation)(
+  "a failed assertion fails test with the test's name and assertion, as does a test GUT can't load",
+  async () => {
+    const f = withEngine(gateTests)
+    const result = await execute('test', { names: ['fail', 'broken', 'fine'] }, f.ws.root)
+    expect(result.error?.code).toBe('TESTS_FAILED')
+    expect(result.error?.message).toContain(
+      'fail_test.test_breaks: [2] expected to equal [3]: on purpose at line 9',
+    )
+    expect(result.error?.message).toContain(
+      'broken_test: GUT ran none of its tests: SCRIPT ERROR: Parse Error: broken',
+    )
+    const details = result.error!.details as { failed: { test: string }[]; passed: number }
+    expect(details.failed.map((r) => r.test)).toEqual([
+      'tests/clock/fail_test.gd',
+      'tests/net/broken_test.gd',
+    ])
+    expect(details.passed).toBe(1)
+  },
+  60_000,
+)
+
+test.skipIf(!isolation)(
+  'a leak at exit fails test, and a test needs GUT in addons/gut',
+  async () => {
+    const f = withEngine({ ...gateTests, 'tests/leak_test.gd': 'extends GutTest\n' })
+    const leak = await execute('test', { names: ['leak'] }, f.ws.root)
+    expect(leak.error?.code).toBe('TESTS_FAILED')
+    expect(leak.error?.message).toContain('ERROR: 1 resources still in use at exit.')
+    rmSync(join(f.ws.root, 'addons/gut'), { recursive: true })
+    const missing = await execute('test', { names: ['fine'] }, f.ws.root)
+    expect(missing.error?.code).toBe('GUT_MISSING')
+  },
+  60_000,
+)
+
+test.skipIf(!isolation)(
+  'a hung test run keeps its log, stacks and all, beyond the job',
+  async () => {
+    const f = withEngine(gateTests)
+    process.env['CHECK_TEST_LIMIT'] = '1'
+    const tests = await execute('test', { names: ['hang', 'fine'] }, f.ws.root)
+    expect(tests.error?.code).toBe('TESTS_FAILED')
+    expect(tests.error?.message).toContain('timed out after 1 s')
+    const kept = readdirSync(join(f.ws.state, 'timeouts'))
+    expect(kept).toHaveLength(1)
+    expect(tests.error?.message).toContain(join(f.ws.state, 'timeouts', kept[0]!))
+    const log = readFileSync(join(f.ws.state, 'timeouts', kept[0]!), 'utf8')
+    expect(log).toContain('Dumping the backtrace')
+    // The stacks were taken while it hung: its threads from /proc, and gdb's stacks when the dev
+    // shell has it. The hung script waits on its sleep.
+    expect(log).toContain(stacksHeading)
+    expect(log).toMatch(/Threads:\n {2}\d+ \S+ state=S/u)
+    if (Bun.which('gdb') !== null) expect(log).toMatch(/^Thread 1 .*\n#0 /mu)
+    expect(existsSync(join(f.ws.state, 'jobs', tests.jobId!))).toBe(true)
+  },
+  60_000,
+)

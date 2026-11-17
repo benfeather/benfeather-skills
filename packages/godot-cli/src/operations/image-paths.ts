@@ -1,0 +1,81 @@
+// Where image sheet finds the images it tiles.
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { isAbsolute, join, resolve, sep } from 'node:path'
+
+import { readablePath, ToolError } from '../core/context.ts'
+import type { Context } from '../core/operations.ts'
+
+/**
+ * The project's user:// folder, where its runs save user data (a scenario's shots, given no --out):
+ * Godot's app_userdata folder for the project's config/name.
+ */
+function userFolder(ctx: Context): string {
+  const settings = join(ctx.ws.root, 'project.godot')
+  const name = existsSync(settings)
+    ? (/^config\/name="(.*)"$/mu.exec(readFileSync(settings, 'utf8'))?.[1] ?? '')
+    : ''
+  const home = ctx.env['HOME'] ?? homedir()
+  const data =
+    process.platform === 'darwin'
+      ? join(home, 'Library/Application Support/Godot')
+      : join(ctx.env['XDG_DATA_HOME'] ?? join(home, '.local/share'), 'godot')
+  return join(data, 'app_userdata', name.replaceAll(/[\\/:*?"<>|]/gu, '_'))
+}
+
+const within = (folder: string, path: string) => path.startsWith(folder + sep)
+
+/** An existing image by user:// path or absolute path in the project's user:// folder, else null. */
+function userImage(ctx: Context, path: string): string | null {
+  const folder = userFolder(ctx)
+  const user = path.startsWith('user://')
+  const full = user ? resolve(folder, path.slice('user://'.length)) : resolve(path)
+  if (!user && !(isAbsolute(path) && within(folder, full))) return null
+  if (!within(folder, full))
+    throw new ToolError('PATH_OUTSIDE_WORKSPACE', `Path is outside the user:// folder: ${path}`)
+  if (!existsSync(full)) throw new ToolError('FILE_NOT_FOUND', `No file ${path} (${full})`)
+  if (!within(realpathSync(folder), realpathSync(full)))
+    throw new ToolError(
+      'PATH_OUTSIDE_WORKSPACE',
+      `Path follows a symlink outside the user:// folder: ${path}`,
+    )
+  return full
+}
+
+/** An image's file: in the project's user:// folder, the checkout or the main checkout's .tmp. */
+function imageSource(ctx: Context, path: string): string {
+  const user = userImage(ctx, path)
+  if (user !== null) return user
+  try {
+    return readablePath(ctx.ws, path)
+  } catch (error) {
+    if (!(error instanceof ToolError) || error.code !== 'PATH_OUTSIDE_WORKSPACE') throw error
+    throw new ToolError(
+      error.code,
+      `${error.message}, and not in the project's user:// folder (${userFolder(ctx)})`,
+    )
+  }
+}
+
+/**
+ * An image argument's file and its tile label (after the =, when the whole isn't a file). An image
+ * may lie in the checkout, in the project's user:// folder or, from a worktree, under the main
+ * checkout's .tmp.
+ */
+export function imageArgument(ctx: Context, argument: string): { source: string; label: string } {
+  const find = (path: string) => {
+    try {
+      return imageSource(ctx, path)
+    } catch {
+      return null
+    }
+  }
+  const whole = find(argument)
+  if (whole !== null) return { source: whole, label: '' }
+  for (let at = argument.indexOf('='); at !== -1; at = argument.indexOf('=', at + 1)) {
+    const source = find(argument.slice(0, at))
+    if (source !== null) return { source, label: argument.slice(at + 1) }
+  }
+  // Neither: name what is wrong with the whole argument.
+  return { source: imageSource(ctx, argument), label: '' }
+}

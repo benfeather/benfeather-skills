@@ -1,0 +1,58 @@
+import { existsSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+
+// Free disk space: doctor's warning, with what uses it, and the floor runs refuse to start under.
+import { afterEach, expect, test } from 'vitest'
+
+import { execute } from '../src/core/operations.ts'
+import { fixture } from './fixtures.ts'
+import '../src/operations/index.ts'
+
+const cleanup: (() => void)[] = []
+afterEach(() => {
+  for (const close of cleanup.splice(0).toReversed()) close()
+})
+function setup(disk?: object) {
+  const f = fixture()
+  cleanup.push(f.close)
+  if (disk) f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', disk }))
+  return f
+}
+
+test('doctor reports free disk space, and no warning above disk.warnGB', async () => {
+  const f = setup()
+  const result = await execute('doctor', {}, f.ws.root)
+  const disk = (result.data as { disk: Record<string, unknown> }).disk
+  expect(disk).toMatchObject({ warnGB: 20, floorGB: 3, low: false })
+  expect(disk['freeGB']).toBeGreaterThan(0)
+  expect(disk).not.toHaveProperty('warning')
+})
+
+test('under disk.warnGB doctor warns, naming the jobs store, evidence and worktrees with sizes', async () => {
+  const f = setup({ warnGB: 1_000_000 })
+  f.write('.tmp/godot-dev/jobs/a/job.json', 'x'.repeat(5000))
+  f.write('.tmp/evidence/b/sheet.png', 'x'.repeat(3000))
+  const result = await execute('doctor', {}, f.ws.root)
+  const disk = (result.data as { disk: Record<string, unknown> }).disk
+  expect(disk).toMatchObject({
+    low: true,
+    usage: { jobs: { bytes: 5000 }, evidence: { bytes: 3000 }, worktrees: { bytes: 0 } },
+  })
+  expect(disk['warning']).toContain('job prune')
+})
+
+test('scenario run, test and verify fail LOW_DISK under disk.floorGB, before starting a job', async () => {
+  const f = setup({ floorGB: 1_000_000 })
+  for (const [name, input] of [
+    ['scenario run', { names: ['x'] }],
+    ['test', {}],
+    ['verify', {}],
+  ] as const) {
+    const result = await execute(name, input, f.ws.root)
+    expect(result.error?.code, name).toBe('LOW_DISK')
+    expect(result.error?.message).toContain('job prune')
+    expect(result.jobId).toBeNull()
+  }
+  const jobs = join(f.ws.state, 'jobs')
+  expect(existsSync(jobs) ? readdirSync(jobs) : []).toEqual([])
+})

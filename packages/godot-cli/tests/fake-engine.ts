@@ -1,0 +1,143 @@
+import { spawn } from 'node:child_process'
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+/** A global class cache listing each [class, path]. */
+export function cache(classes: readonly (readonly [string, string])[]): string {
+  return `list=[${classes
+    .map(
+      ([name, path]) =>
+        `{\n"base": &"Node",\n"class": &"${name}",\n"icon": "",\n"is_abstract": false,\n"is_tool": false,\n"language": &"GDScript",\n"path": "res://${path}"\n}`,
+    )
+    .join(', ')}]\n`
+}
+
+// The stand-in for GUT's CLI (addons/gut/gut_cmdln.gd): each test in -gtest as a JUnit suite in
+// -gjunit_xml_file, its behaviour picked by its name, under GUT's heading of its path and a line
+// as each test function starts. hang_test.gd ignores everything but SIGSEGV as its script loads,
+// slow_test.gd in its test_slow, broken_test.gd doesn't parse (GUT leaves it out), fail_test.gd
+// fails an assertion, leak_test.gd leaks at exit, paced_test.gd takes 0.7 s in each of its two
+// tests and 0.7 s after its summary; any other passes two tests.
+const gutBranch = `  *gut_cmdln.gd)
+    code=0; leaked=; suites=
+    IFS=','
+    for test in $gut_tests; do
+      name=\${test#res://}
+      printf '\\n\\n%s\\n' "$test"
+      case "$test" in
+        *slow_test.gd) echo '* test_slow'; trap 'echo "Dumping the backtrace."; exit 139' SEGV; sleep 30 & wait; exit 0 ;;
+        *paced_test.gd) echo '* test_one'; sleep 0.7; echo '* test_two'; sleep 0.7; echo '2/2 passed.'; sleep 0.7 ;;
+      esac
+      case "$test" in
+        *hang_test.gd) trap 'echo "Dumping the backtrace."; exit 139' SEGV; sleep 30 & wait; exit 0 ;;
+        *broken_test.gd) echo "SCRIPT ERROR: Parse Error: broken"; echo "          at: GDScript::reload ($test:5)"; code=1 ;;
+        *fail_test.gd) code=1; suites="$suites<testsuite name=\\"$name\\" tests=\\"2\\" failures=\\"1\\" skipped=\\"0\\" time=\\"0.25\\" >
+<testcase name=\\"test_holds\\" assertions=\\"1\\" status=\\"pass\\" classname=\\"$name\\" time=\\"0.05\\" >
+</testcase>
+<testcase name=\\"test_breaks\\" assertions=\\"1\\" status=\\"fail\\" classname=\\"$name\\" time=\\"0.2\\" >
+<failure message=\\"failed\\"><![CDATA[[2] expected to equal [3]:  on purpose
+      at line 9]]></failure></testcase>
+</testsuite>
+" ;;
+        *)
+          case "$test" in *leak_test.gd) leaked=1 ;; *paced_test.gd) ;; *) echo '* test_one'; echo '* test_two'; echo '2/2 passed.' ;; esac
+          suites="$suites<testsuite name=\\"$name\\" tests=\\"2\\" failures=\\"0\\" skipped=\\"0\\" time=\\"0.5\\" >
+<testcase name=\\"test_one\\" assertions=\\"1\\" status=\\"pass\\" classname=\\"$name\\" time=\\"0.25\\" >
+</testcase>
+<testcase name=\\"test_two\\" assertions=\\"1\\" status=\\"pass\\" classname=\\"$name\\" time=\\"0.25\\" >
+</testcase>
+</testsuite>
+" ;;
+      esac
+    done
+    printf '<?xml version="1.0" encoding="UTF-8"?>\\n<testsuites name="GutTests" >\\n%s</testsuites>' "$suites" > "$gut_xml"
+    if [ -n "$leaked" ]; then echo "ERROR: 1 resources still in use at exit."; fi
+    exit $code ;;
+`
+
+/** A Bun script taking `mb` MB resident 32 MB at a time, `everyMs` apart, then holding it for 1 s. */
+const holdMemory = (mb: number, everyMs: number) =>
+  `const held = []; for (let i = 0; i < ${mb / 32}; i++) { held.push(Buffer.alloc(32 * 2 ** 20, 1)); await Bun.sleep(${everyMs}) } await Bun.sleep(1000); console.log('held', held.length * 32, 'MB')`
+
+// steady.gd holds 64 MB, grows.gd grows towards 2 GB at a quarter of the watchdog's poll a step.
+const memoryBranch = `  *steady.gd) exec "${process.execPath}" -e "${holdMemory(64, 20)}" ;;
+  *grows.gd) exec "${process.execPath}" -e "${holdMemory(2048, 100)}" ;;
+`
+
+/**
+ * Writes a stand-in engine to .tmp/godot under root and returns its path: a version, an import that
+ * writes the class cache, warning settings, a type check (failing to compile when the project holds
+ * compile_fail, a named script is missing from it, as Godot fails to load it, or a named script
+ * holds type_error, naming its line; naming an unknown member under the unsafe-access settings when
+ * it holds members_fail), GUT's CLI on the tests in -gtest (see gutBranch) and save_resources.gd,
+ * which saves in place, as Godot does headless, the settings, a cache file and resources at the
+ * project's root and in data/, and reads_autoload.gd, which reaches a class naming an autoload:
+ * Godot loading it as the -s script, before the autoloads, logs the compile error that leaves, and
+ * engine run's runner (GODOT_DEV_SCRIPT) doesn't; steady.gd holds 64 MB resident for a second and
+ * grows.gd grows to 2 GB, 32 MB each 100 ms: a quarter of the watchdog's poll, so the watchdog, not
+ * a systemd scope, stops it past 1 GB.
+ */
+export function fakeEngine(root: string): string {
+  const path = join(root, '.tmp/godot')
+  mkdirSync(join(root, '.tmp'), { recursive: true })
+  writeFileSync(
+    path,
+    `#!/bin/sh
+case "$*" in
+  *--version*) echo 4.7.0.stable; exit 0 ;;
+esac
+project=; script=; last=; gut_tests=; gut_xml=; scripts=
+while [ $# -gt 0 ]; do
+  case "$1" in --path) project=$2; shift ;; -s|--script) script=$2; shift ;; -gtest=*) gut_tests=\${1#-gtest=} ;; -gjunit_xml_file=*) gut_xml=\${1#-gjunit_xml_file=} ;; res://*.gd) scripts="$scripts \${1#res://}" ;; esac
+  last=$1
+  shift
+done
+# engine run's runner loads the script it names once the autoloads are up.
+runner=
+case "$script" in *script_runner.gd) runner=1; script=$GODOT_DEV_SCRIPT ;; esac
+case "$script" in
+  "")
+    mkdir -p "$project/.godot/imported"; cp "$project/fresh_cache.cfg" "$project/.godot/global_script_class_cache.cfg"
+    if [ -d "$project/fresh_imports" ]; then cp -r "$project/fresh_imports/." "$project/.godot/imported/"; fi
+    exit 0 ;;
+  *warnings_as_errors.gd) echo '[debug]' > "$last"; exit 0 ;;
+  *type_check.gd)
+    if [ -e "$project/compile_fail" ]; then echo 'SCRIPT ERROR: Parse Error: broken'; exit 1; fi
+    for name in $scripts; do
+      if [ ! -e "$project/$name" ]; then echo "ERROR: Error loading resource: 'res://$name'."; echo "Failed to compile: res://$name"; exit 1; fi
+      if grep -q type_error "$project/$name"; then echo 'SCRIPT ERROR: Parse Error: Cannot assign a value of type String to variable "n" with specified type int.'; echo "   at: GDScript::reload (res://$name:5)"; exit 1; fi
+    done
+    if [ -e "$project/members_fail" ] && grep -q unsafe_method_access "$project/override.cfg"; then
+      echo 'The method "x()" is not present on the inferred type "Node".'
+    fi
+    exit 0 ;;
+  *script_error.gd) echo 'SCRIPT ERROR: Invalid call. Nonexistent function "x".'; exit 0 ;;
+  *reads_autoload.gd)
+    if [ -z "$runner" ]; then echo 'SCRIPT ERROR: Compile Error: Identifier not found: Lobby'; echo "   at: GDScript::reload (res://lobby_reader.gd:3)"; fi
+    echo "ran $script with $last"; exit 0 ;;
+  *save_resources.gd)
+    for path in project.godot .godot/cache.cfg root.tres root_new.tres data/item.tres data/new.tres; do
+      echo saved > "$project/$path"
+    done
+    exit 0 ;;
+${memoryBranch}${gutBranch}  *) exit 0 ;;
+esac
+`,
+  )
+  chmodSync(path, 0o755)
+  return path
+}
+
+/** A process whose command line reads as an editor open on root; returns its stop. */
+export async function fakeEditor(root: string): Promise<() => void> {
+  const editor = spawn('sh', ['-c', 'sleep 30; true', 'godot', '--editor', '--path', root], {
+    argv0: 'godot',
+    stdio: 'ignore',
+  })
+  // Until the shell execs, the child's command line is still this process's own.
+  const cmdline = `/proc/${String(editor.pid)}/cmdline`
+  while (!readFileSync(cmdline, 'utf8').includes('--editor')) await Bun.sleep(1)
+  return () => {
+    editor.kill('SIGKILL')
+  }
+}

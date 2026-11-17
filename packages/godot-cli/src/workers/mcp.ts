@@ -1,0 +1,144 @@
+// The SDK's stdio client is Node-native. Keep this adapter limited to the wire session;
+// validated operation policy and project ownership remain in the Bun application.
+import { readFileSync, writeFileSync } from 'node:fs'
+import { setTimeout as sleep } from 'node:timers/promises'
+
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
+
+interface Call {
+  readonly name: string
+  readonly arguments: Readonly<Record<string, unknown>>
+}
+interface Request {
+  command: string
+  args: string[]
+  cwd: string
+  groups: string[]
+  list?: boolean
+  calls: Call[]
+}
+/** A tool call's result as the SDK validates it: isError a boolean, content an array of blocks. */
+export interface ToolResult {
+  readonly [key: string]: unknown
+  readonly isError?: unknown
+  readonly content?: unknown
+}
+interface Block {
+  readonly type: string
+  readonly text?: string
+}
+type CallTool = (call: Call, timeout: number) => Promise<ToolResult>
+
+/** Whether the editor dropped the session during its auth handshake, before the call reached it. */
+export function authFailed(result: ToolResult): boolean {
+  return (
+    (result.content as readonly Block[] | undefined)?.some(
+      (block) => block.type === 'text' && block.text?.includes('"code":"AUTH_FAILED"') === true,
+    ) ?? false
+  )
+}
+
+/** Whether a text block holds a JSON object that reports success: false. */
+function reportsFailure(block: Block): boolean {
+  if (block.type !== 'text' || block.text?.trim().startsWith('{') !== true) return false
+  try {
+    return (JSON.parse(block.text) as { success?: boolean }).success === false
+  } catch {
+    return false
+  }
+}
+
+/** Whether a call failed: an error result, or a text block whose JSON reports a failure. */
+export function callFailed(result: ToolResult): boolean {
+  return (
+    result.isError === true ||
+    (result.content as readonly Block[]).some((block) => reportsFailure(block))
+  )
+}
+
+function adapterPaths(argv: readonly string[]): readonly [string, string] {
+  const paths = argv.slice(2, 4).filter((path) => path !== '')
+  if (paths.length < 2) throw new Error('MCP adapter requires request and result paths.')
+  return [paths[0]!, paths[1]!]
+}
+
+async function discover(callTool: CallTool, groups: readonly string[]): Promise<void> {
+  if (groups.length === 0) return
+  const discovered = await callTool(
+    { name: 'discover_tools', arguments: { request: groups } },
+    30_000,
+  )
+  if (discovered.isError === true)
+    throw new Error(`Discovery failed: ${JSON.stringify(discovered)}`)
+}
+
+// The editor drops some sessions during its auth handshake ("auth timeout"); such a call never
+// reached the editor, so sending it again is safe.
+async function callWithRetry(callTool: CallTool, call: Call): Promise<ToolResult> {
+  let result = await callTool(call, 60_000)
+  for (let retry = 0; retry < 4 && authFailed(result); retry++) {
+    await sleep(3_000)
+    result = await callTool(call, 60_000)
+  }
+  return result
+}
+
+/** Makes the calls in order, recording each, and stops at the first that fails. */
+async function callAll(
+  callTool: CallTool,
+  calls: readonly Call[],
+  record: (name: string, result: ToolResult) => void,
+): Promise<void> {
+  for (const call of calls) {
+    const result = await callWithRetry(callTool, call)
+    record(call.name, result)
+    // Stop the sequence before any later editor mutation follows a failed operation.
+    if (callFailed(result)) throw new Error(`${call.name} failed`)
+  }
+}
+
+/** An abort signal for the session's calls, which SIGINT and SIGTERM fire before closing it. */
+function stopOnSignals(close: () => Promise<void>): AbortSignal {
+  const controller = new AbortController()
+  for (const signal of ['SIGINT', 'SIGTERM'] as const)
+    process.once(signal, () => {
+      controller.abort()
+      void close()
+    })
+  return controller.signal
+}
+
+/** Runs the request a file holds against its server and writes the outcome to the result file. */
+export async function relay(argv: readonly string[]): Promise<void> {
+  const [requestPath, resultPath] = adapterPaths(argv)
+  const request = JSON.parse(readFileSync(requestPath, 'utf8')) as Request
+  const client = new Client({ name: 'godot-dev', version: '1.0.0' })
+  const transport = new StdioClientTransport({
+    command: request.command,
+    args: request.args,
+    cwd: request.cwd,
+    env: process.env as Record<string, string>,
+    stderr: 'inherit',
+  })
+  const signal = stopOnSignals(() => client.close())
+  const callTool: CallTool = (call, timeout) =>
+    client.callTool(call, undefined, { timeout, signal })
+  const results: { name: string; result: unknown }[] = []
+  try {
+    await client.connect(transport)
+    const tools = request.list === true ? await client.listTools() : undefined
+    await discover(callTool, request.groups)
+    await callAll(callTool, request.calls, (name, result) => {
+      results.push({ name, result })
+    })
+    writeFileSync(resultPath, JSON.stringify({ ok: true, tools, results }))
+  } catch (error) {
+    writeFileSync(resultPath, JSON.stringify({ ok: false, error: String(error), results }))
+    process.exitCode = 1
+  } finally {
+    await client.close()
+  }
+}
+
+if (import.meta.main) await relay(process.argv)

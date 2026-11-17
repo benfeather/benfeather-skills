@@ -1,0 +1,139 @@
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { basename, join } from 'node:path'
+
+import { classCacheDrift, driftNames, hiddenFromImport, type ClassDrift } from './class-cache.ts'
+import { files, type Workspace } from './context.ts'
+import { lfsPointers } from './setup-state.ts'
+
+/** A .import file's imported files, its dest_files list without the res:// prefix. */
+function destinations(importText: string): string[] {
+  const list = /^dest_files=\[(.*)\]/mu.exec(importText)?.[1] ?? ''
+  return [...list.matchAll(/"res:\/\/([^"]+)"/gu)].map((match) => match[1]!)
+}
+
+const md5 = (data: string | Buffer): string => createHash('md5').update(data).digest('hex')
+
+/**
+ * The .md5 file Godot writes beside a source's imports, holding the source's md5 at its last
+ * import: the import base path (`<file name>-<md5 of its res:// path>`) plus `.md5`.
+ */
+const cacheEntry = (source: string): string =>
+  `.godot/imported/${basename(source)}-${md5(`res://${source}`)}.md5`
+
+// Godot's file index; the 10 is its format's version, which a Godot upgrade may bump.
+const fileIndexPath = '.godot/editor/filesystem_cache10'
+
+/**
+ * Each imported source's .import file md5 at its last import, from Godot's file index: a
+ * `::res://<dir>/::` line opens each folder, and a file's line holds the md5 in its eighth field.
+ */
+function importedSettings(root: string): Map<string, string> {
+  const md5s = new Map<string, string>()
+  if (!existsSync(join(root, fileIndexPath))) return md5s
+  let dir = ''
+  for (const line of readFileSync(join(root, fileIndexPath), 'utf8').split('\n')) {
+    const fields = line.split('::')
+    if (fields[0] === '' && fields[1]?.startsWith('res://') === true)
+      dir = fields[1].slice('res://'.length)
+    const settings = fields[7]?.split('<>')[5]
+    if (settings !== undefined && settings !== '') md5s.set(`${dir}${fields[0]!}`, settings)
+  }
+  return md5s
+}
+
+/** One scan's checkout, with Godot's file index read once, and only if a .import file needs it. */
+interface Scan {
+  readonly root: string
+  readonly settings: () => Map<string, string>
+}
+
+/**
+ * Whether the source's import is missing, from other bytes, or from other import settings. A file
+ * is hashed only when it is not older than the source's .md5 entry, as after a merge or rebuild
+ * (mtimes are compared inclusively, since one clock tick can date both), so a file git rewrote with
+ * the same bytes is not stale.
+ */
+function isStale(scan: Scan, source: string, importText: string): boolean {
+  const dests = destinations(importText)
+  if (dests.length === 0) return false
+  if (dests.some((dest) => !existsSync(join(scan.root, dest)))) return true
+  const entry = join(scan.root, cacheEntry(source))
+  const imported = statSync(entry, { throwIfNoEntry: false })?.mtimeMs
+  if (imported === undefined) return true
+  const since = (path: string) => statSync(join(scan.root, path)).mtimeMs >= imported
+  if (since(`${source}.import`) && scan.settings().get(source) !== md5(importText)) return true
+  if (!since(source)) return false
+  const cached = /^source_md5="([0-9a-f]+)"/mu.exec(readFileSync(entry, 'utf8'))?.[1]
+  return cached !== md5(readFileSync(join(scan.root, source)))
+}
+
+/**
+ * The assets Godot would load from a stale import cache (.godot/imported/): each source whose
+ * .import file names imported files the cache lacks, or whose bytes or import settings differ from
+ * those it imported, as a merge, a pull or an asset rebuilt in place leaves them until the next
+ * import. A text scan and a stat of each asset, with no engine start.
+ */
+export function staleImports(ws: Workspace): string[] {
+  const memo = new Map<string, boolean>()
+  let settings: Map<string, string> | undefined
+  const scan = { root: ws.root, settings: () => (settings ??= importedSettings(ws.root)) }
+  return files(ws)
+    .filter((path) => path.endsWith('.import') && !hiddenFromImport(ws, path, memo))
+    .map((path) => ({ source: path.slice(0, -'.import'.length), path }))
+    .filter(({ source, path }) => {
+      if (!existsSync(join(ws.root, source))) return false
+      const text = readFileSync(join(ws.root, path), 'utf8')
+      return !/^valid=false$/mu.test(text) && isStale(scan, source, text)
+    })
+    .map(({ source }) => source)
+}
+
+/** What the import cache is out of step with: its class cache drift, by class, and stale assets. */
+export interface ImportDrift {
+  readonly classDrift: ClassDrift | null
+  readonly classes: readonly string[]
+  readonly assets: readonly string[]
+}
+
+/** The class cache's drift (classCacheDrift) and the stale assets (staleImports) in one scan. */
+export function importCacheDrift(ws: Workspace): ImportDrift {
+  const classDrift = classCacheDrift(ws)
+  return { classDrift, classes: classDrift ? driftNames(classDrift) : [], assets: staleImports(ws) }
+}
+
+// How many paths doctor lists of each kind.
+const pathsInReport = 20
+
+/** Whether Godot can load the checkout as it stands, and if not, what it lacks and the fix. */
+export type ImportReadiness =
+  | { readonly ready: true }
+  | {
+      readonly ready: false
+      readonly lfsPointers?: readonly string[]
+      readonly staleAssets?: readonly string[]
+      readonly next: string
+    }
+
+/**
+ * What doctor reports of the import cache: the LFS files still pointers, no cache at all, or the
+ * assets changed since their import (staleImports), each with the command that readies it.
+ */
+export function importReadiness(ws: Workspace): ImportReadiness {
+  const pointers = lfsPointers(ws)
+  if (pointers.length > 0)
+    return {
+      ready: false,
+      lfsPointers: pointers.slice(0, pathsInReport),
+      next: 'Run tools/dev setup: it pulls the LFS files, then imports them.',
+    }
+  if (!existsSync(join(ws.root, '.godot')))
+    return { ready: false, next: 'Run tools/dev setup: the checkout has no import cache.' }
+  const stale = staleImports(ws)
+  if (stale.length === 0) return { ready: true }
+  return {
+    ready: false,
+    staleAssets: stale.slice(0, pathsInReport),
+    next: 'Run tools/dev import (tools/dev editor refresh with an editor open); scenario run, test and engine run import them first.',
+  }
+}

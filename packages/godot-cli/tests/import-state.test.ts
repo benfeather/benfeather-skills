@@ -1,0 +1,147 @@
+// A merge or a rebuild that changes an asset leaves Godot's import cache behind it (#598): the run
+// then fails with a bare "Cannot open file res://.godot/imported/...". The runners find such assets
+// by a scan of the cache, and import them before Godot plays the checkout.
+import { rmSync } from 'node:fs'
+import { basename, join } from 'node:path'
+
+import { afterEach, expect, test } from 'vitest'
+
+import type { Workspace } from '../src/core/context.ts'
+import { importReadiness, staleImports } from '../src/core/import-state.ts'
+import { Job } from '../src/core/jobs.ts'
+import { ensureImportCache } from '../src/operations/godot.ts'
+import '../src/operations/index.ts'
+import { cache, fakeEditor, fakeEngine } from './fake-engine.ts'
+import { fixture, isolation } from './fixtures.ts'
+import {
+  ageSources,
+  importBase,
+  importedAssets,
+  importFile,
+  md5Entry,
+  type Asset,
+} from './import-fixture.ts'
+
+const cleanup: (() => void)[] = []
+afterEach(() => {
+  for (const close of cleanup.splice(0).toReversed()) close()
+})
+
+const hornet = { source: 'hornet.glb', ext: 'scn', bytes: 'hornet v1', cached: 'hornet v1' }
+// A VRAM-compressed texture's imported file carries two extensions.
+const colormap = { source: 'art/colormap.png', ext: 's3tc.ctex', bytes: 'red', cached: 'red' }
+
+/** A checkout holding the assets, each with its import cached, and sources older than it. */
+function checkoutImporting(...assets: readonly Asset[]) {
+  const f = fixture({ 'project.godot': '[application]\n', ...importedAssets(assets) })
+  cleanup.push(f.close)
+  ageSources(f.ws.root, assets)
+  return f
+}
+
+/** A checkout whose asset a merge changed to `bytes`, and whose fake engine's import catches up. */
+function checkoutReimporting(asset: Asset, bytes: string) {
+  const f = checkoutImporting(asset)
+  const name = basename(importBase(asset.source))
+  f.write('fresh_cache.cfg', cache([]))
+  f.write(`fresh_imports/${name}.${asset.ext}`, 'imported')
+  f.write(`fresh_imports/${name}.md5`, md5Entry(bytes))
+  f.write(asset.source, bytes)
+  return f
+}
+
+test('an asset whose import is current, or which is only touched, is not stale', () => {
+  const f = checkoutImporting(hornet, colormap)
+  expect(staleImports(f.ws)).toEqual([])
+  // A checkout that rewrites a file with its old bytes makes it newer, but Godot keeps its import.
+  f.write('hornet.glb', 'hornet v1')
+  f.write('hornet.glb.import', importFile('hornet.glb', 'scn'))
+  expect(staleImports(f.ws)).toEqual([])
+})
+
+test('an asset changed since its import, or missing from the cache, is stale', () => {
+  const f = checkoutImporting(hornet, colormap)
+  f.write('hornet.glb', 'hornet v2')
+  f.write('art/colormap.png', 'blue')
+  expect(staleImports(f.ws).toSorted()).toEqual(['art/colormap.png', 'hornet.glb'])
+  f.write('hornet.glb', 'hornet v1')
+  f.write('art/colormap.png', 'red')
+  rmSync(join(f.ws.root, `${importBase('hornet.glb')}.scn`))
+  rmSync(join(f.ws.root, `${importBase('art/colormap.png')}.md5`))
+  expect(staleImports(f.ws).toSorted()).toEqual(['art/colormap.png', 'hornet.glb'])
+})
+
+test('an asset whose import settings a merge changed is stale, though its bytes are not', () => {
+  const f = checkoutImporting(hornet)
+  f.write('hornet.glb.import', `${importFile('hornet.glb', 'scn')}\n[params]\n\nscale=2.0\n`)
+  expect(staleImports(f.ws)).toEqual(['hornet.glb'])
+})
+
+test('an asset Godot skips, failed or under a .gdignore, is never stale', () => {
+  const importText = importFile('hornet.glb', 'scn').replace('\npath=', '\nvalid=false\npath=')
+  const hidden = { ...hornet, source: 'raw/hornet.glb' }
+  const f = checkoutImporting({ ...hornet, importText }, hidden)
+  f.write('raw/.gdignore', '')
+  for (const source of ['hornet.glb', 'raw/hornet.glb'])
+    rmSync(join(f.ws.root, `${importBase(source)}.scn`))
+  f.write('hornet.glb', 'hornet v2')
+  expect(staleImports(f.ws)).toEqual([])
+})
+
+test('doctor names what readies a checkout: setup for LFS pointers, import for stale assets', () => {
+  const f = checkoutImporting(hornet)
+  expect(importReadiness(f.ws)).toEqual({ ready: true })
+  f.write('hornet.glb', 'hornet v2')
+  const stale = importReadiness(f.ws)
+  expect(stale).toMatchObject({ ready: false, staleAssets: ['hornet.glb'] })
+  expect(stale.ready ? '' : stale.next).toContain('tools/dev import')
+  f.write('.gitattributes', '*.glb filter=lfs diff=lfs merge=lfs -text\n')
+  f.write('hornet.glb', 'version https://git-lfs.github.com/spec/v1\noid sha256:4d7a\nsize 15491\n')
+  const pointers = importReadiness(f.ws)
+  expect(pointers).toMatchObject({ ready: false, lfsPointers: ['hornet.glb'] })
+  expect(pointers.ready ? '' : pointers.next).toContain('tools/dev setup')
+})
+
+test('stale assets fail fast, naming them, while an editor owns the cache', async () => {
+  const f = checkoutImporting(hornet)
+  f.write('hornet.glb', 'hornet v2')
+  cleanup.push(await fakeEditor(f.ws.root))
+  const ctx = { ws: f.ws, env: process.env, signal: new AbortController().signal }
+  const error = await ensureImportCache(ctx).catch((e: unknown) => e)
+  expect(error).toMatchObject({ code: 'STALE_IMPORTS' })
+  expect(String(error)).toContain('hornet.glb')
+  expect(String(error)).toContain('tools/dev editor refresh')
+})
+
+/** An engine run's context on the checkout, with the fake engine and a job of its own. */
+function runContext(ws: Workspace) {
+  const job = new Job(ws, 'fixture', {})
+  cleanup.push(() => {
+    job.finish('passed', null)
+  })
+  return {
+    ws,
+    env: { ...process.env, GODOT: fakeEngine(ws.root), GODOT_DEV_JOB_DIR: job.directory },
+    signal: new AbortController().signal,
+    job,
+  }
+}
+
+test.skipIf(!isolation)('stale assets are imported before the run and reported', async () => {
+  const f = checkoutReimporting(hornet, 'hornet v2')
+  const ctx = runContext(f.ws)
+  expect(await ensureImportCache(ctx)).toEqual({ imported: true, assets: ['hornet.glb'] })
+  expect(staleImports(f.ws)).toEqual([])
+  expect(await ensureImportCache(ctx)).toBeNull()
+})
+
+test.skipIf(!isolation)('an asset the import leaves stale is reported unresolved', async () => {
+  const f = checkoutImporting(hornet)
+  f.write('hornet.glb', 'hornet v2')
+  f.write('fresh_cache.cfg', cache([]))
+  expect(await ensureImportCache(runContext(f.ws))).toEqual({
+    imported: true,
+    assets: ['hornet.glb'],
+    unresolved: ['hornet.glb'],
+  })
+})

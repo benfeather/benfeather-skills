@@ -1,0 +1,293 @@
+import { spawn, type ChildProcess } from 'node:child_process'
+import {
+  mkdirSync,
+  openSync,
+  closeSync,
+  readFileSync,
+  mkdtempSync,
+  writeFileSync,
+  rmSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+
+import { atomicJson, cleanEnv, ToolError } from './context.ts'
+import { jobSignal } from './jobs.ts'
+import { processIdentity } from './locks.ts'
+import type { MemoryLimit } from './memory.ts'
+import { captureOutput, outputEnd } from './process-output.ts'
+import { controlProcess, stopGroup } from './process-stop.ts'
+
+export interface ProcessResult {
+  readonly command: readonly string[]
+  readonly exitCode: number
+  readonly output: string
+  readonly timedOut: boolean
+  readonly log: string | null
+  /** Milliseconds it queued for a Godot slot before it started, when it had to (engine()). */
+  readonly slotWaitMs?: number
+}
+export interface ProcessOptions {
+  readonly cwd: string
+  readonly env?: Readonly<Record<string, string | undefined>>
+  readonly log?: string
+  readonly timeoutMs?: number
+  readonly signal?: AbortSignal
+  readonly input?: string
+  readonly failPattern?: RegExp
+  readonly maxOutput?: number
+  readonly timeoutSignal?: NodeJS.Signals
+  /** How long a stopped group has before SIGKILL; engines need time to write a backtrace. */
+  readonly killGraceMs?: number
+  /** Return the result of a process stopped by the signal instead of throwing. */
+  readonly resultOnAbort?: boolean
+  /**
+   * Runs at the timeout before the process group is signalled, given its leader's pid: a hung
+   * process's stacks are taken here, while it still hangs. A failure is ignored.
+   */
+  readonly beforeTimeout?: (pid: number) => Promise<void>
+  /**
+   * When the process times out, as a time in ms since the epoch, read every 250 ms; undefined sets
+   * none yet. It moves as the process works, as a test batch's does with each test it starts;
+   * `timeoutMs` still bounds the whole run.
+   */
+  readonly deadline?: () => number | undefined
+  /** What the run's group and descendants may hold resident (engineMemory), else MEMORY_LIMIT. */
+  readonly memory?: MemoryLimit
+}
+
+/**
+ * Records a detached child's process group in its job (`GODOT_DEV_JOB_DIR` in `env`), so the group
+ * is reaped if the job's supervisor dies without stopping it. Returns the release to call once the
+ * group is stopped. Use it for every detached child a job spawns without `run()`.
+ */
+function ownProcess(
+  child: ChildProcess,
+  env: Readonly<Record<string, string | undefined>> | undefined,
+  command: readonly string[] = [],
+): () => void {
+  const jobDir = env?.['GODOT_DEV_JOB_DIR']
+  const pid = child.pid ?? 0
+  const ownership =
+    jobDir !== undefined && jobDir !== '' && pid !== 0
+      ? join(jobDir, 'children', `${pid}.json`)
+      : undefined
+  const childRecord = {
+    pid: child.pid,
+    // Detached children lead their own group, which holds every descendant that stays in it.
+    pgid: child.pid,
+    identity: pid === 0 ? '' : processIdentity(pid),
+    active: true,
+    command,
+  }
+  if (ownership !== undefined) atomicJson(ownership, childRecord)
+  return () => {
+    if (ownership !== undefined) atomicJson(ownership, { ...childRecord, active: false })
+  }
+}
+
+// A job run in this process is cancelled through its own signal, not its caller's.
+function stopSignal(options: ProcessOptions): AbortSignal | undefined {
+  const cancelled = jobSignal(options.env?.['GODOT_DEV_JOB_DIR'])
+  if (!cancelled) return options.signal
+  return options.signal ? AbortSignal.any([options.signal, cancelled]) : cancelled
+}
+
+function openLog(log: string | undefined): number | undefined {
+  if (log === undefined || log === '') return undefined
+  mkdirSync(dirname(log), { recursive: true })
+  return openSync(log, 'w', 0o600)
+}
+
+interface StaticInput {
+  inputDir: string
+  inputFd: number
+}
+
+function readInput(input: string): StaticInput {
+  // Static stdin uses a file descriptor: Bun's pipe writer can return EPERM in restricted
+  // Linux environments. No shell quoting or transient global input file is involved.
+  const inputDir = mkdtempSync(join(tmpdir(), 'godot-dev-input-'))
+  const path = join(inputDir, 'stdin')
+  writeFileSync(path, input, { mode: 0o600 })
+  return { inputDir, inputFd: openSync(path, 'r') }
+}
+
+function start(
+  program: string,
+  command: readonly string[],
+  options: ProcessOptions,
+  stdio: readonly [number | undefined, number | undefined],
+): ChildProcess {
+  const [input, log] = stdio
+  return spawn(program, command.slice(1), {
+    cwd: options.cwd,
+    env: cleanEnv(options.env),
+    detached: process.platform !== 'win32',
+    stdio: [input ?? 'ignore', log ?? 'pipe', log ?? 'pipe'],
+  })
+}
+
+function closeFiles(fd: number | undefined, input: Readonly<StaticInput> | undefined): void {
+  if (fd !== undefined) closeSync(fd)
+  if (!input) return
+  closeSync(input.inputFd)
+  rmSync(input.inputDir, { recursive: true, force: true })
+}
+
+function exitCode(child: ChildProcess, program: string): Promise<number> {
+  return new Promise<number>((resolve, reject) => {
+    child.once('error', (error) => {
+      reject(new ToolError('PROCESS_START_FAILED', `Cannot start ${program}`, String(error)))
+    })
+    child.once('exit', (code) => {
+      resolve(code ?? 1)
+    })
+  })
+}
+
+export async function run(
+  command: readonly string[],
+  options: ProcessOptions,
+): Promise<ProcessResult> {
+  const program = command[0]
+  if (program === undefined || program === '')
+    throw new ToolError('INVALID_ARGUMENT', 'A command is required.')
+  const signal = stopSignal(options)
+  signal?.throwIfAborted()
+  const fd = openLog(options.log)
+  const input = options.input === undefined ? undefined : readInput(options.input)
+  const child = start(program, command, options, [input?.inputFd, fd])
+  const releaseOwnership = ownProcess(child, options.env, command)
+  const limit = options.maxOutput ?? 16000
+  const captured = captureOutput(child, limit)
+  const drain = outputEnd(child)
+  const control = controlProcess(child, options, signal)
+  try {
+    const code = await exitCode(child, program)
+    // The group may contain descendants even after its leader exits.
+    stopGroup(child)
+    await drain()
+    const output = fd === undefined ? captured() : readFileSync(options.log!, 'utf8').slice(-limit)
+    const overMemory = control.memoryError(code)
+    if (overMemory) throw overMemory
+    if (options.resultOnAbort !== true) signal?.throwIfAborted()
+    const timedOut = control.timedOut()
+    return { command, exitCode: code, output, timedOut, log: options.log ?? null }
+  } finally {
+    control.dispose()
+    stopGroup(child, 'SIGKILL')
+    releaseOwnership()
+    closeFiles(fd, input)
+  }
+}
+
+/** The whole of a process's output: its log when it had one, which `output` only tails. */
+export function fullOutput(result: Readonly<ProcessResult>): string {
+  // oxlint-disable-next-line no-control-regex -- Strip ANSI colour escapes from engine output.
+  const strip = (text: string) => text.replaceAll(/\u001B\[[0-9;]*m/gu, '')
+  try {
+    if (result.log !== null && result.log !== '') return strip(readFileSync(result.log, 'utf8'))
+  } catch {
+    /* The log was removed with its job project. */
+  }
+  return strip(result.output)
+}
+
+const SHOWN_ARGUMENTS = 8
+
+/** A command's first and last arguments: the program and wrappers, then what it ran on. */
+export function shortCommand(command: readonly string[]): string[] {
+  if (command.length <= SHOWN_ARGUMENTS + 1) return [...command]
+  const half = SHOWN_ARGUMENTS / 2
+  const rest = command.length - SHOWN_ARGUMENTS
+  return [...command.slice(0, half), `… ${rest} more arguments`, ...command.slice(-half)]
+}
+
+export function requireSuccess(result: Readonly<ProcessResult>): ProcessResult {
+  // The command is cut short: a formatter given every file in the checkout passes thousands.
+  if (result.exitCode !== 0 || result.timedOut)
+    throw new ToolError(
+      result.timedOut ? 'PROCESS_TIMEOUT' : 'PROCESS_FAILED',
+      `${result.command[0]} ${result.timedOut ? 'timed out' : `exited ${result.exitCode}`}`,
+      { ...result, command: shortCommand(result.command) },
+    )
+  return result
+}
+
+/**
+ * Reads a log as it grows: each call returns its text and the lines from `after` on, or from the
+ * start once the log is rewritten or shorter than that.
+ */
+function logReader(path: string, start: number): () => { text: string; lines: string[] } {
+  let after = start
+  let previous = ''
+  return () => {
+    let text = ''
+    try {
+      text = readFileSync(path, 'utf8')
+    } catch {
+      /* The process has not created its log yet. */
+    }
+    const lines = text.split('\n')
+    if (lines.length - 1 < after || (previous !== '' && !text.startsWith(previous))) after = 0
+    previous = text
+    return { text, lines: lines.slice(after) }
+  }
+}
+
+export async function waitForLog(
+  path: string,
+  pattern: RegExp,
+  options: Readonly<{
+    signal?: AbortSignal
+    timeoutMs?: number
+    after?: number
+    ended?: () => boolean
+  }> = {},
+): Promise<string> {
+  const deadline = Date.now() + (options.timeoutMs ?? 300000)
+  const read = logReader(path, options.after ?? 0)
+  while (true) {
+    options.signal?.throwIfAborted()
+    const { text, lines } = read()
+    const match = lines.find((line) => pattern.test(line))
+    if (match !== undefined) return match
+    if (options.ended?.() === true)
+      throw new ToolError(
+        'PROCESS_ENDED',
+        `Process ended before ${pattern} appeared in ${path}`,
+        text.slice(-2000),
+      )
+    if (Date.now() >= deadline)
+      throw new ToolError(
+        'WAIT_TIMEOUT',
+        `No line matched ${pattern} in ${path}`,
+        text.slice(-2000),
+        true,
+      )
+    await Bun.sleep(100)
+  }
+}
+
+// Wait for every worker to settle before callers remove a shared project snapshot.
+export async function concurrentMap<T, R>(
+  values: readonly T[],
+  concurrency: number,
+  action: (value: T) => Promise<R>,
+): Promise<R[]> {
+  const results: R[] = []
+  let next = 0
+  const workers = await Promise.allSettled(
+    Array.from({ length: Math.min(values.length, concurrency) }, async () => {
+      for (;;) {
+        const index = next++
+        if (index >= values.length) return
+        results[index] = await action(values[index]!)
+      }
+    }),
+  )
+  const failure = workers.find((worker) => worker.status === 'rejected')
+  if (failure?.status === 'rejected') throw failure.reason
+  return results
+}

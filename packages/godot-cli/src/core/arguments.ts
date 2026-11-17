@@ -1,0 +1,229 @@
+// The command line an operation is given, parsed into its input: Node's strict parser, as
+// citty's argument model has no repeatable arrays, literal --no-godot or structured --input.
+import { readFileSync } from 'node:fs'
+import { parseArgs } from 'node:util'
+
+import { z } from 'zod'
+
+import { ToolError } from './context.ts'
+import type { Operation } from './operations.ts'
+
+export interface Field {
+  readonly type?: string
+  readonly anyOf?: readonly Field[]
+  readonly description?: string
+}
+export type Fields = Readonly<Record<string, Field>>
+type Input = Readonly<Record<string, unknown>>
+type ParserOptions = Readonly<
+  Record<string, Readonly<{ type: 'string' | 'boolean'; multiple?: boolean }>>
+>
+
+export function fields(op: Operation): Fields {
+  return (z.toJSONSchema(op.schema, { io: 'input' }) as { properties: Fields }).properties
+}
+export function fieldType(field: Field): string | undefined {
+  return field.type ?? field.anyOf?.find((item) => item.type !== 'null')?.type
+}
+export function flag(name: string): string {
+  return name.replaceAll(/[A-Z]/gu, (char) => `-${char.toLowerCase()}`)
+}
+function arrayInput(value: unknown): unknown[] {
+  return Array.isArray(value) ? (value as unknown[]) : []
+}
+function convert(field: Field, value: string): unknown {
+  switch (fieldType(field)) {
+    case 'number':
+    case 'integer':
+      return Number(value)
+    case 'object':
+      return JSON.parse(value) as unknown
+    case undefined:
+      return value
+    default:
+      return value
+  }
+}
+
+function normalizeBooleans(args: readonly string[], options: ParserOptions): string[] {
+  return args.map((arg) => {
+    const match = /^--([^=]+)=(.*)$/u.exec(arg)
+    if (!match || options[match[1]!]?.type !== 'boolean') return arg
+    if (!['true', 'false'].includes(match[2]!))
+      throw new ToolError('INVALID_ARGUMENT', `${arg} must be true or false.`)
+    return `--${match[1]}`
+  })
+}
+
+const optionName = (arg: string) => /^--([^=]+)/u.exec(arg)?.[1]
+
+/**
+ * Joins a flag to a value starting with a dash, such as a Markdown list given to merge --after,
+ * which Node's strict parser refuses as ambiguous: any word after a flag that takes a value is that
+ * value, unless it is one of the operation's own flags.
+ */
+function joinDashValues(args: readonly string[], options: ParserOptions): string[] {
+  const joined: string[] = []
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]!
+    const value = args[i + 1]
+    const takesValue = !arg.includes('=') && options[optionName(arg) ?? '']?.type === 'string'
+    const isOption = value !== undefined && options[optionName(value) ?? ''] !== undefined
+    if (takesValue && value?.startsWith('-') === true && !isOption) {
+      joined.push(`${arg}=${value}`)
+      i++
+    } else joined.push(arg)
+  }
+  return joined
+}
+
+// An unknown flag before job start's -- is most often the operation's own, given too early.
+function unknownOption(op: Operation, message: string): string {
+  const option = /^Unknown option '([^']+)'/u.exec(message)?.[1]
+  return op.name === 'job start' && option !== undefined
+    ? `Unknown option '${option}' for job start: the operation's own flags go after --, as in job start "scenario run" -- look_shots --repeat 2.`
+    : message
+}
+
+function strictParse(op: Operation, args: readonly string[], options: ParserOptions) {
+  try {
+    return parseArgs({
+      args: normalizeBooleans(args, options),
+      options,
+      strict: true,
+      allowPositionals: true,
+      tokens: true,
+    })
+  } catch (error) {
+    throw new ToolError(
+      'INVALID_ARGUMENT',
+      unknownOption(op, error instanceof Error ? error.message : String(error)),
+    )
+  }
+}
+type Token = Readonly<ReturnType<typeof strictParse>['tokens'][number]>
+
+export const INPUT_HELP = 'Read structured input from JSON file or stdin (-)'
+
+function structuredInput(op: Operation, source: unknown): Record<string, unknown> {
+  if (typeof source !== 'string') return {}
+  let text: string
+  try {
+    text = readFileSync(source === '-' ? 0 : source, 'utf8')
+  } catch (error) {
+    throw new ToolError(
+      'INVALID_ARGUMENT',
+      `--input takes the path of a JSON file (or - for stdin), not the JSON itself: ${error instanceof Error ? error.message : String(error)}`,
+    )
+  }
+  const data: unknown = JSON.parse(text)
+  if (data === null || typeof data !== 'object' || Array.isArray(data))
+    throw new ToolError('INVALID_ARGUMENT', '--input must contain an object.')
+  // An operation with an input field of its own (job start) takes the file as its whole input,
+  // {operation, input, forward}; a file holding other keys is the inner operation's own input.
+  const properties = fields(op)
+  if ('input' in properties && Object.keys(data).some((key) => !(key in properties)))
+    return { input: data }
+  return data as Record<string, unknown>
+}
+
+// Arguments meant for after -- (network run's command, a game's options), most often through job
+// start; or an unquoted `job start scenario run x`, as job start's operation is one positional.
+function strayArguments(op: Operation, stray: readonly string[]): ToolError {
+  const hint =
+    op.name === 'job start'
+      ? ' Quote the operation\'s name and give its own command line after --, as in job start "scenario run" -- look_shots.'
+      : ` Its own arguments go after --; under job start, after a second --: job start "${op.name}" -- -- ARGS.`
+  return new ToolError(
+    'INVALID_ARGUMENT',
+    `Unexpected positional arguments for ${op.name}: ${stray.join(' ')}.${fields(op)['forward'] ? hint : ''}`,
+  )
+}
+
+function withPositionals(
+  op: Operation,
+  positionals: readonly string[],
+  input: Input,
+): Record<string, unknown> {
+  const properties = fields(op)
+  const result = { ...input }
+  // A positional field given by its flag (image sheet --output x a.png) takes no positional, so
+  // the positionals fill the fields after it rather than overwriting it.
+  const open = op.positional.filter(
+    (name) => fieldType(properties[name]!) === 'array' || result[name] === undefined,
+  )
+  for (const [index, name] of open.entries()) {
+    const field = properties[name]!
+    const value = positionals[index]
+    if (fieldType(field) === 'array') {
+      if (value !== undefined)
+        result[name] = [...arrayInput(result[name]), ...positionals.slice(index)]
+      return result
+    }
+    if (value !== undefined) result[name] = convert(field, value)
+  }
+  if (positionals.length > open.length) throw strayArguments(op, positionals.slice(open.length))
+  return result
+}
+
+function parserOptions(properties: Fields): {
+  options: ParserOptions
+  names: Map<string, string>
+} {
+  const options: Record<string, { type: 'string' | 'boolean'; multiple?: boolean }> = {
+    input: { type: 'string' },
+  }
+  const names = new Map<string, string>()
+  for (const [name, field] of Object.entries(properties)) {
+    // --input always names the structured input file; a field called input (job start's) is set
+    // inside that file, not by the flag.
+    if (name === 'input') continue
+    for (const alias of new Set([name, flag(name)])) {
+      names.set(alias, name)
+      options[alias] = {
+        type: fieldType(field) === 'boolean' ? 'boolean' : 'string',
+        multiple: fieldType(field) === 'array',
+      }
+    }
+  }
+  return { options, names }
+}
+
+function withOptions(
+  input: Input,
+  properties: Fields,
+  names: ReadonlyMap<string, string>,
+  tokens: readonly Token[],
+  args: readonly string[],
+): Record<string, unknown> {
+  const result = { ...input }
+  for (const token of tokens) {
+    if (token.kind !== 'option') continue
+    const name = names.get(token.name)
+    if (name === undefined || name === '') continue
+    const field = properties[name]!
+    if (fieldType(field) === 'array') result[name] = [...arrayInput(result[name]), token.value]
+    else
+      result[name] =
+        token.value === undefined
+          ? !args[token.index]!.endsWith('=false')
+          : convert(field, token.value)
+  }
+  return result
+}
+
+export function parseArguments(op: Operation, args: readonly string[]): Record<string, unknown> {
+  const properties = fields(op)
+  const { options, names } = parserOptions(properties)
+  const separator = args.indexOf('--')
+  const before = joinDashValues(separator < 0 ? args : args.slice(0, separator), options)
+  const parsed = strictParse(op, before, options)
+  const structured = structuredInput(op, parsed.values['input'])
+  const input = withPositionals(
+    op,
+    parsed.positionals,
+    withOptions(structured, properties, names, parsed.tokens, before),
+  )
+  if (separator >= 0) input['forward'] = args.slice(separator + 1)
+  return input
+}

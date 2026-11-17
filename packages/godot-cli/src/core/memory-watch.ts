@@ -1,0 +1,172 @@
+// The memory watchdog: measures what a run's processes hold resident and stops a run past its limit.
+// Resident memory is what is measured, never address space: Godot and Vulkan map far more than they
+// touch, so an address-space limit (ulimit -v) would fail a healthy engine.
+
+import { readdirSync, readFileSync } from 'node:fs'
+import { basename } from 'node:path'
+
+import { ToolError } from './context.ts'
+import { gigabytes, type MemoryLimit } from './memory.ts'
+
+/** One process of a run, with what it holds resident. */
+export interface ProcessMemory {
+  readonly pid: number
+  readonly pgid: number
+  readonly rssBytes: number
+  readonly command: readonly string[]
+}
+
+interface ProcessEntry {
+  readonly pid: number
+  readonly ppid: number
+  readonly pgid: number
+}
+
+/** Every process on Linux, from /proc/<pid>/stat: its parent and process group. */
+function linuxProcesses(): ProcessEntry[] {
+  const entries: ProcessEntry[] = []
+  for (const name of readdirSync('/proc')) {
+    const pid = Number(name)
+    if (!Number.isInteger(pid)) continue
+    try {
+      const stat = readFileSync(`/proc/${name}/stat`, 'utf8')
+      // The command name, in parentheses, may itself hold spaces and parentheses.
+      const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ')
+      entries.push({ pid, ppid: Number(fields[1]), pgid: Number(fields[2]) })
+    } catch {
+      /* It exited while the folder was read. */
+    }
+  }
+  return entries
+}
+
+/** A Linux process's resident memory (VmRSS) and command line; undefined once it has exited. */
+function linuxMemory(entry: Readonly<ProcessEntry>): ProcessMemory | undefined {
+  try {
+    const status = readFileSync(`/proc/${entry.pid}/status`, 'utf8')
+    const kb = Number(/^VmRSS:\s+(\d+)/mu.exec(status)?.[1] ?? 0)
+    const command = readFileSync(`/proc/${entry.pid}/cmdline`, 'utf8').split('\0').slice(0, -1)
+    return { ...entry, rssBytes: kb * 1024, command }
+  } catch {
+    return undefined
+  }
+}
+
+/** Every process elsewhere, from ps: its parent, group, resident memory and command. */
+function psProcesses(): (ProcessEntry & ProcessMemory)[] {
+  const ps = Bun.spawnSync(['ps', '-A', '-o', 'pid=,ppid=,pgid=,rss=,command='], {
+    stdout: 'pipe',
+    stderr: 'ignore',
+  })
+  return ps.stdout
+    .toString()
+    .split('\n')
+    .flatMap((line) => {
+      const match = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/u.exec(line)
+      if (!match) return []
+      const [pid, ppid, pgid, rss] = match.slice(1, 5).map(Number)
+      const command = (match[5] ?? '').split(' ')
+      return [{ pid: pid!, ppid: ppid!, pgid: pgid!, rssBytes: rss! * 1024, command }]
+    })
+}
+
+/** The entries in `leader`'s process group or descended from `leader`. */
+function runMembers<T extends ProcessEntry>(entries: readonly T[], leader: number): T[] {
+  const children = new Map<number, T[]>()
+  for (const entry of entries)
+    children.set(entry.ppid, [...(children.get(entry.ppid) ?? []), entry])
+  const members = new Map<number, T>()
+  const queue = entries.filter((entry) => entry.pid === leader || entry.pgid === leader)
+  while (queue.length > 0) {
+    const entry = queue.pop()!
+    if (members.has(entry.pid)) continue
+    members.set(entry.pid, entry)
+    queue.push(...(children.get(entry.pid) ?? []))
+  }
+  return [...members.values()]
+}
+
+/**
+ * The processes of the run whose leader is `leader`: its process group and every descendant, as a
+ * scenario's copies lead groups of their own, each with its resident memory.
+ */
+export function runMemory(leader: number): ProcessMemory[] {
+  if (process.platform === 'linux')
+    return runMembers(linuxProcesses(), leader).flatMap((entry) => linuxMemory(entry) ?? [])
+  return runMembers(psProcesses(), leader)
+}
+
+/** A program's name, and the log file a Godot copy writes, which names its role. */
+function describe(entry: Readonly<ProcessMemory>): string {
+  const program = basename(entry.command[0] ?? '?')
+  const flag = entry.command.indexOf('--log-file')
+  const log = flag < 0 ? undefined : entry.command[flag + 1]
+  return `${program} (pid ${entry.pid}${log === undefined ? '' : `, ${basename(log)}`})`
+}
+
+/** The MEMORY_LIMIT error of a run whose processes hold more than `limit`, or undefined. */
+export function memoryVerdict(
+  processes: readonly ProcessMemory[],
+  limit: Readonly<MemoryLimit>,
+): ToolError | undefined {
+  const biggest = processes.toSorted((a, b) => b.rssBytes - a.rssBytes)[0]
+  if (biggest === undefined) return undefined
+  const total = processes.reduce((sum, entry) => sum + entry.rssBytes, 0)
+  const overProcess = biggest.rssBytes > limit.processBytes
+  if (!overProcess && total <= limit.totalBytes) return undefined
+  const what = overProcess
+    ? `over its limit of ${gigabytes(limit.processBytes)} GB a process`
+    : `while the run's ${processes.length} processes held ${gigabytes(total)} GB, over their limit of ${gigabytes(limit.totalBytes)} GB together`
+  return new ToolError(
+    'MEMORY_LIMIT',
+    `Stopped the run: ${describe(biggest)} held ${gigabytes(biggest.rssBytes)} GB resident, ${what} (engine.memoryGB, GODOT_DEV_MEMORY_GB for one run). A run that needs more raises the limit; one that grew without end leaks.`,
+    {
+      pid: biggest.pid,
+      command: biggest.command.slice(0, 6),
+      rssGB: gigabytes(biggest.rssBytes),
+      processLimitGB: gigabytes(limit.processBytes),
+      totalGB: gigabytes(total),
+      totalLimitGB: gigabytes(limit.totalBytes),
+    },
+  )
+}
+
+/** A running watchdog: its verdict once the run went past its limit, and its stop. */
+export interface MemoryWatch {
+  readonly error: () => ToolError | undefined
+  readonly stop: () => void
+}
+
+/** How often the watchdog measures a run: a scan of /proc takes about a millisecond. */
+const memoryPollMs = 250
+
+/**
+ * Measures the run led by `leader` every 250 ms and, the first time it holds more than `limit`,
+ * kills its biggest process at once, as each moment it grows on costs the machine, and gives the
+ * run's processes to `exceeded` to stop the rest.
+ */
+export function watchMemory(
+  leader: number,
+  limit: Readonly<MemoryLimit>,
+  exceeded: (processes: readonly ProcessMemory[]) => void,
+): MemoryWatch {
+  let error: ToolError | undefined
+  const timer = setInterval(() => {
+    const processes = runMemory(leader)
+    error = memoryVerdict(processes, limit)
+    if (!error) return
+    clearInterval(timer)
+    try {
+      process.kill((error.details as { pid: number }).pid, 'SIGKILL')
+    } catch {
+      /* Already gone. */
+    }
+    exceeded(processes)
+  }, memoryPollMs)
+  return {
+    error: () => error,
+    stop: () => {
+      clearInterval(timer)
+    },
+  }
+}

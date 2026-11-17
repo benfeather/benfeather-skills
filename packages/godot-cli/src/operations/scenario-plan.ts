@@ -1,0 +1,269 @@
+import { existsSync, mkdirSync, symlinkSync } from 'node:fs'
+import { basename, join } from 'node:path'
+
+import { z } from 'zod'
+
+import { ToolError, writablePath } from '../core/context.ts'
+import type { Context } from '../core/operations.ts'
+import type { NetworkView } from './scenario-copies.ts'
+import { resolveRecipe, type Recipe, type RecipeView } from './scenario-recipes.ts'
+import type { Render } from './visuals.ts'
+
+export const scenarioInput = z
+  .object({
+    names: z
+      .array(z.string())
+      .min(1)
+      .describe(
+        'Registered scenarios or suites (smoke) by name, or paths to driver .gd files, registered or not (a draft in .tmp/ included).',
+      ),
+    forward: z
+      .array(z.string())
+      .default([])
+      .describe(
+        "Game options, one argument each, added to each recipe's own; an unregistered driver gets these instead of its default --seed 1 --auto-start. On the CLI pass them after -- (scenario run x.gd -- --seed 1 --skip-to night): a --forward value is a single argument, never split.",
+      ),
+    repeat: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(1000)
+      .default(1)
+      .describe('Play every scenario this many times in turn. Default 1.'),
+    render: z
+      .enum(['headless', 'software', 'gpu'])
+      .optional()
+      .describe(
+        "How copies draw: headless, or each on a private virtual display of its own with software Vulkan or the GPU; gpu waits for the machine's GPU lease, one such run at a time. Default: the recipe's render if it pins one (aa_lod_shots pins gpu), else gpu for a recipe that takes shots or a run given --video, else headless, or software with --out. A recipe that takes shots, or a --video, refuses headless.",
+      ),
+    headlessClients: z
+      .boolean()
+      .optional()
+      .describe(
+        "With --render software or gpu, only the host draws: every other copy runs headless, so a host timed on the card (tests/sweeps/frame_sampler.gd, docs/testing/frame-times.md) has it to itself. Default: the recipe's headlessClients, else false: every copy draws.",
+      ),
+    out: z
+      .string()
+      .optional()
+      .describe(
+        "A folder for the copies' screenshots, in this checkout or (from a worktree, as an absolute path) under the main checkout's .tmp; passes --out to the game. Registered drivers name their shots by role; an unregistered driver's host shoots into it and each other copy into a folder of its role's name inside it (client/), so no copy overwrites another's. Given after -- instead, it is the same. A recipe that takes shots needs it, or --video: without either the run fails OUT_REQUIRED before any copy starts.",
+      ),
+    video: z
+      .string()
+      .regex(/\.mp4$/u, 'a path ending .mp4')
+      .optional()
+      .describe(
+        "Record one copy of the run (--video-copy, the host unless given; no other copy is touched) to this .mp4, in this checkout or (from a worktree, as an absolute path) under the main checkout's .tmp: Godot's --write-movie at its window's size, stepped at --video-fps so game time is video time; ffmpeg then encodes it as H.264 (CRF 23) and deletes Godot's AVI, and draws a frame sheet beside it, <name>.sheet.png (<name>.sheet-N.png, 24 frames a page), of --sheet-rate frames a second labelled with their time and a frame at each moment the driver marks by logging Scenario: mark at frame N: LABEL (this game's _mark() and screenshot() do), for an agent, who can't watch video. The run's video gives the path, duration, size, sheets and marks, and the job lists the mp4 and sheets as artifacts (merge evidence by path or job). Without ffmpeg it keeps the AVI at <name>.avi and says so. One run only (no --repeat or second scenario); the copy must draw (default --render gpu); it lifts the check budget and is never a reused pass.",
+      ),
+    videoCopy: z
+      .string()
+      .optional()
+      .describe('The copy --video records: host, client or earlyN. Default host.'),
+    videoFps: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(120)
+      .optional()
+      .describe(
+        "Frames a second the recorded copy is stepped and recorded at (its --fixed-fps). Default the recipe's fixedFps, else 30.",
+      ),
+    sheetRate: z.coerce
+      .number()
+      .positive()
+      .max(10)
+      .optional()
+      .describe("Frames a second of the video's sheet, beside its marks. Default 2."),
+    port: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(65535)
+      .default(0)
+      .describe(
+        'The game port; each run has its own network namespace, so any port is safe. Default 0: a random one.',
+      ),
+    timeout: z.coerce
+      .number()
+      .positive()
+      .optional()
+      .describe(
+        "Seconds before every copy of a run is stopped, and the check budget lifted for this run. Default: the recipe's timeout, else 480, held to the profile's check budget (scenarios.checkBudget, 30 s by default) for a check run without --out or --video.",
+      ),
+    plan: z
+      .boolean()
+      .default(false)
+      .describe('Print the resolved recipes and options without playing anything. Default false.'),
+    fresh: z
+      .boolean()
+      .default(false)
+      .describe(
+        'Play every scenario even if it already passed on this tree with these options. Default false: such a scenario returns its earlier pass.',
+      ),
+    alone: z
+      .boolean()
+      .optional()
+      .describe(
+        "Override the recipe: play the host by itself. Only for a recipe already alone or a driver path: a registered scenario that plays with other copies is refused. Default: the recipe's own.",
+      ),
+    early: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(15)
+      .optional()
+      .describe(
+        "Override the recipe's count of extra clients that join first. Default: the recipe's own.",
+      ),
+    late: z
+      .string()
+      .optional()
+      .describe(
+        "Override the recipe's late-joiner pattern: the client starts once the host's log matches it; an empty string starts it at once. Default: the recipe's own.",
+      ),
+    lateWait: z.coerce
+      .number()
+      .positive()
+      .optional()
+      .describe("Override the seconds to wait for the late pattern. Default: the recipe's own."),
+    godotArgs: z
+      .array(z.string())
+      .default([])
+      .describe('Engine options for every copy, before the script (--verbose...). Default [].'),
+    wait: z.coerce
+      .number()
+      .nonnegative()
+      .default(1800)
+      .describe(
+        'Seconds to wait for the checkout lease while another job (a gate, a scenario) holds it, naming that holder, before failing with RESOURCE_BUSY. Default 1800. Under job start it waits its turn in line however long, in the background.',
+      ),
+  })
+  .strict()
+/** A scenario run's options, as the run reads them. */
+export type ScenarioInput = Readonly<
+  Omit<z.output<typeof scenarioInput>, 'names' | 'forward' | 'godotArgs'>
+> & {
+  readonly names: readonly string[]
+  readonly forward: readonly string[]
+  readonly godotArgs: readonly string[]
+}
+
+/** One scenario as it will play: its recipe with the run's overrides, and every copy's options. */
+export interface Plan {
+  readonly name: string
+  readonly recipe: RecipeView
+  readonly args: readonly string[]
+  /** Seconds before its copies are stopped. */
+  readonly timeout: number
+  /** The timeout is the profile's check budget: a run stopped there fails, saying so. */
+  readonly budget?: true
+  readonly unregistered?: true
+}
+
+/** The recipe with the run's overrides; an unregistered driver's options after -- replace its own. */
+function overridden(ctx: Context, input: ScenarioInput, name: string): Recipe & { adHoc?: true } {
+  const recipe = resolveRecipe(ctx, name)
+  return {
+    ...recipe,
+    ...(recipe.adHoc && input.forward.length > 0 ? { args: [] } : {}),
+    ...(input.alone === undefined ? {} : { alone: input.alone }),
+    ...(input.early === undefined ? {} : { early: input.early }),
+    ...(input.late === undefined ? {} : { late: input.late === '' ? null : input.late }),
+    ...(input.lateWait === undefined ? {} : { lateWait: input.lateWait }),
+    ...(input.headlessClients === undefined ? {} : { headlessClients: input.headlessClients }),
+  }
+}
+
+export function scenarioPlan(
+  ctx: Context,
+  input: ScenarioInput,
+  network: NetworkView,
+  name: string,
+): Plan {
+  const { adHoc, ...recipe } = overridden(ctx, input, name)
+  // Copies run in the job's private project, which is deleted afterwards: keep --out in the checkout.
+  const forward = input.forward.map((arg, i) =>
+    input.forward[i - 1] === '--out' ? writablePath(ctx.ws, arg) : arg,
+  )
+  const out = input.out ?? ''
+  const args = [
+    ...recipe.args,
+    ...forward,
+    ...(out === '' ? [] : ['--out', writablePath(ctx.ws, out)]),
+  ]
+  const peersFlag = network.peersFlag ?? ''
+  const at = peersFlag === '' ? -1 : args.lastIndexOf(peersFlag)
+  if (at !== -1 && Number(args[at + 1]) > recipe.early + 1 && !recipe.alone)
+    throw new ToolError(
+      'SCENARIO_PEERS_MISMATCH',
+      `${name} waits for more peers than its recipe starts.`,
+    )
+  return {
+    name,
+    recipe,
+    args,
+    ...runLimit(input, recipe, args, network.checkBudget),
+    ...(adHoc ? { unregistered: true as const } : {}),
+  }
+}
+
+/** The roles of a recipe's copies: the host, and its early peers and client unless alone. */
+export function copyRoles(recipe: Pick<RecipeView, 'alone' | 'early'>): string[] {
+  return [
+    'host',
+    ...(recipe.alone
+      ? []
+      : [...Array.from({ length: recipe.early }, (_, i) => `early${i + 1}`), 'client']),
+  ]
+}
+
+// The private project links every top-level entry but dot-folders, so a draft in .tmp/ is
+// missing from it: link such a driver into a reserved folder and point the copies there.
+export function visibleDriver(root: string, project: string, plan: Plan, index: number): Plan {
+  if (existsSync(join(project, plan.recipe.script))) return plan
+  const script = `godot_dev_drafts/${index}_${basename(plan.recipe.script)}`
+  mkdirSync(join(project, 'godot_dev_drafts'), { recursive: true })
+  symlinkSync(join(root, plan.recipe.script), join(project, script))
+  return { ...plan, recipe: { ...plan.recipe, script } }
+}
+
+/**
+ * The run's own render, else the recipe's, else gpu for a recipe that takes shots or a recording,
+ * else headless, or software when it shoots --out.
+ */
+export function runRender(
+  input: { readonly render?: Render | undefined; readonly video?: string | undefined },
+  plan: { readonly recipe: RecipeView; readonly args: readonly string[] },
+): Render {
+  const pinned = input.render ?? plan.recipe.render
+  if (pinned !== undefined) return pinned
+  if (plan.recipe.shots === true || input.video !== undefined) return 'gpu'
+  return plan.args.includes('--out') ? 'software' : 'headless'
+}
+
+/**
+ * How long a run's copies have: the run's --timeout, else the recipe's timeout or 480 s, held to
+ * the check budget for a check; not for a sweep, or a run with --out or --video, whose copies draw
+ * and shoot for a human. budget is set when the budget is what stops it.
+ */
+function runLimit(
+  input: { readonly timeout?: number | undefined; readonly video?: string | undefined },
+  recipe: RecipeView,
+  args: readonly string[],
+  checkBudget: number,
+): { timeout: number; budget?: true } {
+  if (input.timeout !== undefined) return { timeout: input.timeout }
+  const timeout = recipe.timeout ?? 480
+  const forHuman = args.includes('--out') || input.video !== undefined
+  if (recipe.sweep === true || forHuman || timeout < checkBudget) return { timeout }
+  return { timeout: checkBudget, budget: true }
+}
+
+/** Why a check stopped at its budget failed, and how to bring it under. */
+export const overBudget = (name: string, seconds: number) =>
+  `${name}'s copies were stopped at the ${seconds} s budget of a check scenario (scenarios.checkBudget), as a check must not take minutes: play it faster (--speed 8 in its recipe's args, or a timer shortened through the game's debug commands), or, if it is a tuning sweep, shot set or performance measurement judged by a human rather than a check, mark its recipe sweep: true. --timeout lifts the budget for one run.`
+
+/** Whether game options pin the seed (`--seed N` or `--seed=N`), so a run is replayed as it is. */
+export function seedPinned(args: readonly string[], flag: string): boolean {
+  return args.some((arg) => arg === flag || arg.startsWith(`${flag}=`))
+}

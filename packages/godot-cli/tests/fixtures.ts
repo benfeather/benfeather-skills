@@ -1,0 +1,82 @@
+import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+
+import { afterEach } from 'vitest'
+
+import { git, workspace, type Workspace } from '../src/core/context.ts'
+
+export const checkout = resolve(import.meta.dirname, '../..')
+// Engine runs start in a private network namespace; some runners (Ubuntu 24.04's AppArmor) forbid
+// unprivileged ones, so the tests that start an engine, even a fake one, skip there.
+export const isolation =
+  process.platform === 'linux' &&
+  Bun.spawnSync(['unshare', '-rn', 'sh', '-c', 'ip link set lo up']).exitCode === 0
+/**
+ * A committed Git checkout holding the initial files, as setup leaves one: with an import cache (an
+ * empty .godot/) unless `setUp` is false, since the operations that start Godot refuse a checkout
+ * without one.
+ */
+export function fixture(
+  initial: Readonly<Record<string, string>> = {},
+  { setUp = true } = {},
+): {
+  ws: Workspace
+  write: (path: string, text: string) => void
+  /** The fixture's changed and new files, as `git status --porcelain` lists them. */
+  changes: () => string[]
+  close: () => void
+} {
+  mkdirSync(join(checkout, '.tmp/tool_tests'), { recursive: true })
+  const root = mkdtempSync(join(checkout, '.tmp/tool_tests/fixture-'))
+  const write = (path: string, text: string) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true })
+    writeFileSync(join(root, path), text)
+  }
+  Bun.spawnSync(['git', 'init', '--quiet', root])
+  git(root, ['config', 'user.name', 'Tool tests'])
+  git(root, ['config', 'user.email', 'tools@example.test'])
+  write('.gitignore', '.tmp/\n')
+  write(
+    'godot-dev.json',
+    JSON.stringify({
+      version: 1,
+      devShell: 'none',
+      policies: {
+        names: true,
+        creditsFile: 'assets/credits/credits.json',
+        libraryPath: 'assets/library',
+      },
+      assets: { blenderProjects: 'asset_tools/blender/projects' },
+      editor: { mainCheckoutOnly: true },
+      scenarios: { manifest: 'tests/scenarios/recipes.json', runner: 'tests/scenarios/drive.gd' },
+    }),
+  )
+  write('README.md', '# Fixture\n')
+  for (const [path, text] of Object.entries(initial)) write(path, text)
+  git(root, ['add', '.'])
+  git(root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'Fixture'])
+  if (setUp) mkdirSync(join(root, '.godot'), { recursive: true })
+  return {
+    ws: workspace(root),
+    write,
+    changes: () => git(root, ['status', '--porcelain']).split('\n'),
+    close: () => {
+      rmSync(root, { recursive: true, force: true })
+    },
+  }
+}
+
+/** Sets up fixtures for a test file's tests; each is removed after the test that made it. */
+export function useFixtures(): (
+  files?: Readonly<Record<string, string>>,
+) => ReturnType<typeof fixture> {
+  const made: ReturnType<typeof fixture>[] = []
+  afterEach(() => {
+    for (const f of made.splice(0)) f.close()
+  })
+  return (files = {}) => {
+    const f = fixture(files)
+    made.push(f)
+    return f
+  }
+}

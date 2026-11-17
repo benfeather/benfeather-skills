@@ -1,0 +1,94 @@
+import { afterEach, expect, test } from 'vitest'
+
+import { git } from '../src/core/context.ts'
+import {
+  checkedFiles,
+  skipsEngine,
+  stagedPaths,
+  stagedSkipsEngine,
+  skipsToolkit,
+} from '../src/operations/staged.ts'
+import { fixture } from './fixtures.ts'
+
+const fixtures: ReturnType<typeof fixture>[] = []
+afterEach(() => {
+  for (const f of fixtures.splice(0)) f.close()
+})
+
+function staged(paths: Readonly<Record<string, string>>): boolean {
+  const f = fixture({ 'tools/.gdignore': '', 'docs/.gdignore': '', 'tests/.gdignore': '' })
+  fixtures.push(f)
+  for (const [path, text] of Object.entries(paths)) f.write(path, text)
+  if (Object.keys(paths).length > 0) git(f.ws.root, ['add', ...Object.keys(paths)])
+  return stagedSkipsEngine(f.ws)
+}
+
+test('a commit of only toolkit, docs and repository files skips the Godot steps', () => {
+  expect(staged({ 'tools/a.ts': '1', 'docs/a.md': '#', 'package.json': '{}' })).toBe(true)
+})
+
+test('a commit of only hidden directories, as the issue tracker, skips the Godot steps', () => {
+  expect(staged({ '.scratch/map/map.md': '#', '.claude/a.md': '#' })).toBe(true)
+})
+
+test('a commit touching what Godot reads runs them', () => {
+  expect(staged({ 'tools/a.ts': '1', 'game/main.gd': 'extends Node' })).toBe(false)
+  expect(staged({ 'tests/a_test.gd': 'extends Node' })).toBe(false)
+  expect(staged({ 'project.godot': '' })).toBe(false)
+  expect(staged({ 'godot-dev.json': '{}' })).toBe(false)
+})
+
+test('nothing staged runs them', () => {
+  expect(staged({})).toBe(false)
+})
+
+test('the gate skips Godot when told to, or when staged and the staged change leaves it alone', () => {
+  const f = fixture({ 'tools/.gdignore': '' })
+  fixtures.push(f)
+  expect(skipsEngine(f.ws, { noGodot: true, staged: false })).toBe(true)
+  expect(skipsEngine(f.ws, { noGodot: false, staged: false })).toBe(false)
+  expect(skipsEngine(f.ws, { noGodot: false, staged: true })).toBe(false)
+  f.write('tools/a.ts', '1')
+  git(f.ws.root, ['add', 'tools/a.ts'])
+  expect(skipsEngine(f.ws, { noGodot: false, staged: true })).toBe(true)
+})
+
+function stagedFixture(paths: Readonly<Record<string, string>>): ReturnType<typeof fixture> {
+  const f = fixture({ 'tools/.gdignore': '' })
+  fixtures.push(f)
+  for (const [path, text] of Object.entries(paths)) f.write(path, text)
+  if (Object.keys(paths).length > 0) git(f.ws.root, ['add', ...Object.keys(paths)])
+  return f
+}
+
+test('a commit leaving tools/ and its configs alone skips the toolkit checks', () => {
+  const staged = { staged: true, files: [] }
+  expect(skipsToolkit(stagedFixture({ '.scratch/m/map.md': '#' }).ws, staged)).toBe(true)
+  expect(skipsToolkit(stagedFixture({ 'game/main.gd': 'extends Node' }).ws, staged)).toBe(true)
+  expect(skipsToolkit(stagedFixture({ 'tools/a.ts': '1' }).ws, staged)).toBe(false)
+  expect(skipsToolkit(stagedFixture({ 'package.json': '{}' }).ws, staged)).toBe(false)
+  expect(skipsToolkit(stagedFixture({ '.oxlintrc.json': '{}' }).ws, staged)).toBe(false)
+  expect(skipsToolkit(stagedFixture({}).ws, staged)).toBe(false)
+})
+
+test('the kept staged paths leave out deletions', () => {
+  const f = stagedFixture({ 'a.md': '#', 'b.md': '#' })
+  git(f.ws.root, ['commit', '-qm', 'two'])
+  f.write('a.md', '# changed')
+  git(f.ws.root, ['add', 'a.md'])
+  git(f.ws.root, ['rm', '-q', 'b.md'])
+  expect(stagedPaths(f.ws)?.toSorted()).toEqual(['a.md', 'b.md'])
+  expect(stagedPaths(f.ws, true)).toEqual(['a.md'])
+})
+
+test('the commit hook checks only the staged files still present; otherwise the selection', () => {
+  const f = stagedFixture({ 'a.md': '#', 'b.md': '#' })
+  git(f.ws.root, ['commit', '-qm', 'two'])
+  f.write('a.md', '# changed')
+  f.write('c.md', '#')
+  git(f.ws.root, ['add', 'a.md'])
+  git(f.ws.root, ['rm', '-q', 'b.md'])
+  expect(checkedFiles(f.ws, { files: [], changed: false, staged: true })).toEqual(['a.md'])
+  expect(checkedFiles(f.ws, { files: [], changed: true, staged: false })).toContain('c.md')
+  expect(checkedFiles(f.ws, { files: ['c.md'], changed: false, staged: true })).toEqual(['c.md'])
+})

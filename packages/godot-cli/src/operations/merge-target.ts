@@ -1,0 +1,195 @@
+import { resolve } from 'node:path'
+
+import { git, ToolError, type Workspace } from '../core/context.ts'
+import type { StorePrune } from '../core/job-retention.ts'
+import type { ScenarioChoice } from './merge-scenarios.ts'
+
+// ---- merge: a coordinator's landing of a finished branch as a pull request ----
+
+/** The fields a PR's body is written from, besides closes and refs; a rerun needs none it kept. */
+export interface PrFields {
+  readonly title?: string | undefined
+  readonly summary?: string | undefined
+  readonly before?: string | undefined
+  readonly after?: string | undefined
+  readonly playtest?: string | undefined
+  readonly door?: 'one-way' | 'two-way' | undefined
+  readonly blastRadius?: string | undefined
+}
+
+/** PrFields' names, in the order a missing one is named. */
+export const prFields = [
+  'title',
+  'summary',
+  'before',
+  'after',
+  'playtest',
+  'door',
+  'blastRadius',
+] as const satisfies readonly (keyof PrFields)[]
+
+export interface MergeInput extends PrFields {
+  readonly branch: string
+  readonly evidence: readonly string[]
+  readonly as?: string | undefined
+  readonly closes: readonly number[]
+  /** The issues the PR is part of without closing them, such as a chunk's ticket. */
+  readonly refs: readonly number[]
+  readonly humanCheck: boolean
+  readonly noRefresh: boolean
+  readonly keep: boolean
+  /** Play the whole smoke suite whatever the branch changed. */
+  readonly smoke: boolean
+  readonly wait: number
+  readonly classWait: number
+}
+
+/** How the editor reread the merged files: refreshed, imported, or the failure the gate is left. */
+export type MergeRefresh =
+  | { readonly editor: unknown }
+  | { readonly import: unknown }
+  | { readonly failed: string | { readonly code: string; readonly message: string } }
+
+/** How the main checkout's branch came into the branch before its push. */
+export interface BranchUpdate {
+  /** Already landed: the branch is in the main checkout's branch on the remote already. */
+  readonly state: 'up to date' | 'merge commit' | 'already landed'
+  readonly from: string
+  readonly to: string
+}
+
+export interface PullRequest {
+  readonly number: number
+  readonly url: string
+  /** Opened by this run, rather than found open from an earlier one. */
+  readonly created: boolean
+  /** Found open, its title and body written again from this run's fields and evidence. */
+  readonly rewritten: boolean
+  readonly labels: readonly string[]
+  /** Approved by a review from someone other than its author (or GitHub's review decision). */
+  readonly approved: boolean
+}
+
+export interface MergeReport {
+  /** Null until the run ends: merged, or awaiting-human on a PR held for the human's approval. */
+  readonly state: 'merged' | 'awaiting-human' | null
+  readonly branch: string
+  readonly into: string
+  readonly remote: string
+  readonly worktree: string | null
+  readonly evidence: readonly {
+    readonly item: string
+    readonly kind: 'job' | 'path'
+    readonly copiedTo: string
+  }[]
+  readonly update: BranchUpdate | null
+  /** The scenarios played before the push and why, or null when none were due (no smoke suite). */
+  readonly scenarios: ScenarioChoice | null
+  readonly pushed: {
+    readonly remote: string
+    readonly branch: string
+    readonly commit: string
+  } | null
+  readonly pr: PullRequest | null
+  readonly pulled: { readonly from: string; readonly to: string } | null
+  readonly refresh: MergeRefresh | null
+  readonly removed: { readonly worktree: string | null; readonly branch: string } | null
+  /** The worktree's jobs copied into the main checkout's jobs as it went, by id. */
+  readonly adoptedJobs: readonly string[]
+  /** The old jobs and evidence copies the main checkout's store dropped once the branch landed. */
+  readonly pruned?: StorePrune
+  readonly next: string | null
+}
+
+export function succeeds(root: string, args: readonly string[]): boolean {
+  try {
+    git(root, [...args])
+    return true
+  } catch {
+    return false
+  }
+}
+
+export const gitPath = (root: string, name: string): string =>
+  resolve(root, git(root, ['rev-parse', '--git-path', name]))
+
+function branchWorktree(ws: Workspace, branch: string): string | null {
+  let path: string | null = null
+  for (const line of git(ws.root, ['worktree', 'list', '--porcelain']).split('\n')) {
+    if (line.startsWith('worktree ')) path = line.slice('worktree '.length)
+    else if (line === `branch refs/heads/${branch}`) return path
+  }
+  return null
+}
+
+export interface MergeTarget {
+  readonly into: string
+  readonly remote: string
+  readonly worktree: string | null
+}
+
+/** The current branch, refusing a worktree, a detached HEAD, or a missing or current branch. */
+function currentBranch(ws: Workspace, branch: string): string {
+  if (!ws.hasGit) throw new ToolError('GIT_REQUIRED', 'merge needs a Git repository.')
+  if (ws.isWorktree)
+    throw new ToolError('MERGE_MAIN_CHECKOUT_ONLY', 'Run merge in the main checkout.', {
+      mainRoot: ws.mainRoot,
+    })
+  const into = git(ws.root, ['branch', '--show-current'])
+  if (!into) throw new ToolError('DETACHED_HEAD', 'The main checkout is not on a branch.')
+  if (!succeeds(ws.root, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`]))
+    throw new ToolError('BRANCH_NOT_FOUND', `No branch ${branch}.`)
+  if (branch === into) throw new ToolError('INVALID_ARGUMENT', `${branch} is the current branch.`)
+  return into
+}
+
+export function mergeTarget(ws: Workspace, branch: string): MergeTarget {
+  const into = currentBranch(ws, branch)
+  let remote = 'origin'
+  try {
+    remote = git(ws.root, ['config', `branch.${into}.remote`])
+  } catch {
+    /* No upstream: origin. */
+  }
+  return { into, remote, worktree: branchWorktree(ws, branch) }
+}
+
+/** The files a merge in progress still needs: unresolved, or resolved but not added. */
+export interface UnfinishedFiles {
+  readonly conflicts: readonly string[]
+  readonly unstaged: readonly string[]
+}
+
+export function unfinishedFiles(root: string): UnfinishedFiles {
+  const list = (args: readonly string[]) =>
+    git(root, [...args])
+      .split('\n')
+      .filter(Boolean)
+  const conflicts = list(['diff', '--name-only', '--diff-filter=U'])
+  const unstaged = list(['diff', '--name-only']).filter((file) => !conflicts.includes(file))
+  return { conflicts, unstaged }
+}
+
+/** Master's merge into the branch, left in progress: state conflicted, the files, what to do. */
+export function conflictError(
+  report: MergeReport,
+  worktree: string,
+  files: UnfinishedFiles,
+): ToolError {
+  const all = [...files.conflicts, ...files.unstaged]
+  const next = `Resolve ${all.join(', ')} in ${worktree} and git add them there, then run merge ${report.branch} again, no other argument needed (this run's PR fields and evidence are kept): it commits the merge through the gate and goes on to the PR. (git merge --abort in the worktree gives up on it.)`
+  return new ToolError(
+    'MERGE_CONFLICT',
+    `Merging ${report.remote}/${report.into} into ${report.branch} conflicts; the merge is left in progress in ${worktree}, nothing pushed. ${files.conflicts.length > 0 ? `Conflicted: ${files.conflicts.join(', ')}.` : ''}${files.unstaged.length > 0 ? ` Changed but not added: ${files.unstaged.join(', ')}.` : ''} Next: ${next}`,
+    {
+      state: 'conflicted',
+      branch: report.branch,
+      into: report.into,
+      worktree,
+      conflicts: files.conflicts,
+      unstaged: files.unstaged,
+      evidence: report.evidence.map((e) => e.copiedTo),
+      next,
+    },
+  )
+}

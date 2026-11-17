@@ -1,0 +1,131 @@
+import { resolve } from 'node:path'
+
+import { z } from 'zod'
+
+import { config } from '../core/config.ts'
+import { ToolError } from '../core/context.ts'
+import { desktopEnvironment, privateCommand } from '../core/environment.ts'
+import { engineMemory } from '../core/memory.ts'
+import { define, type Context } from '../core/operations.ts'
+import { currentImportCache } from './import-cache-refresh.ts'
+import { startProcess, type ManagedProcess } from './processes.ts'
+
+/** The environment the game plays in: the desktop's, under the checkout's and the engine's. */
+function playEnvironment(ctx: Context): Record<string, string | undefined> {
+  const env: Record<string, string | undefined> = {
+    ...desktopEnvironment(),
+    ...ctx.env,
+    ...config(ctx.ws).engine.environment,
+    GODOT_MCP_RUNTIME: '0',
+  }
+  // The copies outlive play's job, so they are none of its children.
+  delete env['GODOT_DEV_JOB_DIR']
+  // On a Wayland desktop, Godot would take XWayland's DISPLAY first, where Vulkan can't present on
+  // the NVIDIA card (no DRI3): the window never shows. Without DISPLAY it plays on Wayland.
+  if ((env['WAYLAND_DISPLAY'] ?? '') !== '') delete env['DISPLAY']
+  return env
+}
+
+/** Godot's arguments that start a scene other than the main one: a SceneTree script runs with -s. */
+function sceneArguments(scene: string | undefined): string[] {
+  if (scene === undefined) return []
+  return scene.endsWith('.gd') ? ['-s', scene] : [scene]
+}
+
+/** One copy of the game, playing on its own. */
+function soloCommand(
+  ctx: Context,
+  env: Readonly<Record<string, string | undefined>>,
+  forward: readonly string[],
+  scene?: string,
+): string[] {
+  return privateCommand(
+    [env['GODOT'] ?? 'godot', '--path', ctx.ws.root, ...sceneArguments(scene), '--', ...forward],
+    engineMemory(ctx.ws),
+    env,
+  )
+}
+
+type PlayInput = Readonly<{
+  copies: number
+  port: number
+  forward: readonly string[]
+  scene?: string | undefined
+}>
+
+/** Several copies of the main scene on one private network, through the play worker. */
+function copiesCommand(
+  ctx: Context,
+  env: Readonly<Record<string, string | undefined>>,
+  input: PlayInput,
+): string[] {
+  if (input.scene !== undefined)
+    throw new ToolError('INVALID_ARGUMENT', 'scene plays one copy; drop --copies or --scene.')
+  if (!config(ctx.ws).scenarios)
+    throw new ToolError(
+      'FEATURE_NOT_CONFIGURED',
+      'Configure the project multiplayer flags in scenarios before launching multiple copies.',
+    )
+  return privateCommand(
+    [
+      process.execPath,
+      resolve(import.meta.dirname, '../workers/play.ts'),
+      ctx.ws.root,
+      String(input.copies),
+      String(input.port),
+      ...input.forward,
+    ],
+    engineMemory(ctx.ws, input.copies),
+    env,
+  )
+}
+
+async function play(ctx: Context, input: PlayInput): Promise<ManagedProcess> {
+  const env = playEnvironment(ctx)
+  const command =
+    input.copies === 1
+      ? soloCommand(ctx, env, input.forward, input.scene)
+      : copiesCommand(ctx, env, input)
+  // A class_name script or an asset that landed without an import fails to load: a blank screen.
+  const importCache = await currentImportCache(ctx)
+  return { ...startProcess(ctx, 'play', command, env), ...(importCache ? { importCache } : {}) }
+}
+
+define({
+  name: 'play',
+  description:
+    "Play the game windowed in the background, one copy or several sharing a private local network; game options follow --. For a human to play; agents check visuals offscreen instead. A class_name script or an asset the import cache lacks (branches landed without an import) would leave a blank screen, so it first brings the cache up to date as the gate does: an open editor rescans, otherwise a headless import runs, in a slot of the machine's Godot pool. Its copies take no slot of the machine's Godot pool, and run with GODOT_MCP_RUNTIME=0, out of the MCP registry: the MCP runtime tools don't reach them.",
+  schema: z
+    .object({
+      copies: z.coerce
+        .number()
+        .int()
+        .min(1)
+        .max(16)
+        .default(1)
+        .describe('How many copies to start; default 1.'),
+      port: z.coerce
+        .number()
+        .int()
+        .min(1024)
+        .max(65535)
+        .default(24480)
+        .describe('The local port several copies meet on; default 24480.'),
+      forward: z
+        .array(z.string())
+        .default([])
+        .describe("The game's own options, given after --; default none."),
+      scene: z
+        .string()
+        .regex(/^res:\/\/.+\.(tscn|scn|gd)$/u)
+        .optional()
+        .describe(
+          'A scene to play instead of the main one, as res://...tscn, or a SceneTree script as res://...gd (run with -s), such as a prototype; one copy only. Default the main scene.',
+        ),
+    })
+    .strict(),
+  job: true,
+  exclusive: true,
+  dev: true,
+  handler: play,
+})

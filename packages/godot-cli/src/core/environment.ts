@@ -1,0 +1,246 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+
+import { config } from './config.ts'
+import { cleanEnv, git, ToolError, type Workspace } from './context.ts'
+import { checkoutEditors } from './editors.ts'
+import { flakeDir, flakeRef } from './flake.ts'
+import { engineMemory, memoryScope, type MemoryLimit } from './memory.ts'
+import { run, type ProcessOptions, type ProcessResult } from './process.ts'
+import { withSlots } from './slots.ts'
+
+export function versionAtLeast(actual: string, minimum: string): boolean {
+  const a = actual.replace(/^v/u, '').split('.').map(Number)
+  const b = minimum.split('.').map(Number)
+  for (let i = 0; i < 3; i++) {
+    if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0)
+  }
+  return true
+}
+
+export function assertBun(): void {
+  if (!versionAtLeast(Bun.version, '1.4.0'))
+    throw new ToolError('RUNTIME_TOO_OLD', `Bun >=1.4 is required; running ${Bun.version}.`)
+}
+
+/**
+ * Whether operations enter the checkout's Nix dev shell: the profile asks for it (nix, or auto with
+ * a flake), GODOT_DEV_NO_NIX doesn't turn it off, and they are not in it already. The dev shell
+ * marks itself with GODOT_DEV_SHELL; IN_NIX_SHELL alone may be another project's shell, nix shell
+ * or direnv's, without this flake's tools.
+ */
+export function usesNix(ws: Workspace): boolean {
+  const { devShell } = config(ws)
+  if ((process.env['GODOT_DEV_SHELL'] ?? '') !== '' || process.env['GODOT_DEV_NO_NIX'] === '1')
+    return false
+  if (devShell === 'none') return false
+  return devShell === 'nix' || existsSync(join(flakeDir(ws.root), 'flake.nix'))
+}
+
+function envEntry(entry: string): [string, string] {
+  const equal = entry.indexOf('=')
+  return [entry.slice(0, equal), entry.slice(equal + 1)]
+}
+
+async function nixEnvironment(ws: Workspace): Promise<Record<string, string | undefined>> {
+  if (Bun.which('nix') === null)
+    throw new ToolError(
+      'DEVSHELL_UNAVAILABLE',
+      'The project profile requires Nix, but nix is not installed.',
+    )
+  const proc = Bun.spawn(
+    [
+      'nix',
+      'develop',
+      flakeRef(flakeDir(ws.root)),
+      '--option',
+      'warn-dirty',
+      'false',
+      '--command',
+      'env',
+      '-0',
+    ],
+    { cwd: ws.root, env: cleanEnv(), stdout: 'pipe', stderr: 'pipe' },
+  )
+  const [output, error, code] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ])
+  if (code !== 0)
+    throw new ToolError(
+      'DEVSHELL_UNAVAILABLE',
+      'Cannot enter the pinned development shell.',
+      error,
+      true,
+    )
+  return Object.fromEntries(
+    output
+      .split('\0')
+      .filter((entry) => entry !== '')
+      .map((entry) => envEntry(entry)),
+  )
+}
+
+// Enter Nix once per invocation, only for operations that need external development tools.
+// Discovery/help, Markdown operations, job inspection and tests work with Bun alone.
+export function devEnvironment(ws: Workspace): Promise<Record<string, string | undefined>> {
+  return usesNix(ws) ? nixEnvironment(ws) : Promise.resolve(cleanEnv())
+}
+
+export function editorPids(ws: Workspace, windowed = false): number[] {
+  if (process.platform !== 'linux') {
+    // Registry is the portable source; Linux additionally detects an editor with a lost registry.
+    return registryEditors(ws).map((entry) => entry.pid)
+  }
+  return checkoutEditors(ws.root, windowed)
+}
+
+export function registryEditors(ws: Workspace): { pid: number; port: number }[] {
+  const data =
+    process.platform === 'darwin'
+      ? join(homedir(), 'Library/Application Support')
+      : (process.env['XDG_DATA_HOME'] ?? join(homedir(), '.local/share'))
+  const dir = join(data, 'godot-mcp-toolkit/entries')
+  if (!existsSync(dir)) return []
+  return readdirSync(dir).flatMap((name) => {
+    try {
+      const entry = JSON.parse(readFileSync(join(dir, name), 'utf8')) as {
+        _key: string
+        pid: number
+        port: number
+      }
+      if (entry._key !== ws.root || entry.port <= 0) return []
+      process.kill(entry.pid, 0)
+      return [{ pid: entry.pid, port: entry.port }]
+    } catch {
+      return []
+    }
+  })
+}
+
+/**
+ * Registered worktrees whose folder is empty, as a host's cleanup can leave them: `git worktree
+ * remove` fails on one, having no `.git` to validate. One `git worktree add` is still filling is
+ * left out.
+ */
+export function emptyWorktrees(ws: Workspace): string[] {
+  if (!ws.hasGit) return []
+  return git(ws.root, ['worktree', 'list', '--porcelain'])
+    .split('\n\n')
+    .flatMap((entry) => {
+      const path = entry.split('\n')[0]!.replace(/^worktree /u, '')
+      const empty = existsSync(path) && readdirSync(path).length === 0
+      return empty && !entry.includes('\nlocked initializing') ? [path] : []
+    })
+}
+
+/**
+ * Godot's `--log-file` for an agent's run: its own log file beside `log`, the run's captured
+ * output, or else the checkout's state folder. Without it every run writes and rotates user://logs,
+ * the one folder a human's game shares, which keeps only debug/file_logging/max_log_files files; a
+ * busy machine rotated a human's log away in seconds.
+ */
+export function engineLogArgs(ws: Workspace, log?: string): string[] {
+  const file =
+    log === undefined
+      ? join(ws.state, 'engine.godot.log')
+      : log.replace(/(?:\.log)?$/u, '.godot.log')
+  return ['--log-file', file]
+}
+
+/**
+ * `command` on a private network of its own. Given a run's memory limit, it goes in a systemd scope
+ * that backs the limit (memoryScope), outermost, as `unshare -r` cannot reach the user bus; `env`
+ * is the run's, which must reach it.
+ */
+export function privateCommand(
+  command: readonly string[],
+  memory?: MemoryLimit,
+  env?: Readonly<Record<string, string | undefined>>,
+): string[] {
+  if (process.platform === 'linux')
+    return memoryScope(
+      [
+        'unshare',
+        '-rn',
+        'sh',
+        '-c',
+        'ip link set lo up && exec "$@"',
+        'godot-dev-private',
+        ...command,
+      ],
+      memory,
+      env,
+    )
+  throw new ToolError(
+    'ISOLATION_UNAVAILABLE',
+    'Network-isolated engine runs require Linux unshare; use a supported Linux runner.',
+  )
+}
+
+const checkedEngines = new Set<string>()
+
+/** Checks once per executable, minimum and PATH that the engine is new enough. */
+async function checkEngine(
+  ws: Workspace,
+  executable: string,
+  options: Omit<ProcessOptions, 'cwd'>,
+): Promise<void> {
+  const { minimumVersion } = config(ws).engine
+  const versionKey = [executable, minimumVersion, options.env?.['PATH']].join('\0')
+  if (checkedEngines.has(versionKey)) return
+  const result = await run([executable, '--version'], {
+    cwd: ws.root,
+    env: options.env ?? process.env,
+    ...(options.signal ? { signal: options.signal } : {}),
+    timeoutMs: 10_000,
+  })
+  const version = /\d+\.\d+\.\d+/u.exec(result.output)?.[0]
+  if (result.exitCode !== 0 || version === undefined || !versionAtLeast(version, minimumVersion))
+    throw new ToolError('ENGINE_VERSION_UNSUPPORTED', `Godot >=${minimumVersion} is required.`, {
+      executable,
+      version,
+    })
+  checkedEngines.add(versionKey)
+}
+
+export async function engine(
+  ws: Workspace,
+  args: readonly string[],
+  options: Omit<ProcessOptions, 'cwd'> = {},
+  isolate = true,
+): Promise<ProcessResult> {
+  const profile = config(ws)
+  const executable = options.env?.['GODOT'] ?? process.env['GODOT'] ?? profile.engine.executable
+  await checkEngine(ws, executable, options)
+  const command = [executable, ...engineLogArgs(ws, options.log), ...args]
+  const memory = engineMemory(ws)
+  // One slot of the machine's pool; its timeout starts once the slot is taken.
+  return withSlots(ws, 1, options, async (env, grant) => {
+    const runEnv = { ...env, ...profile.engine.environment, GODOT_MCP_RUNTIME: '0' }
+    const result = await run(isolate ? privateCommand(command, memory, runEnv) : command, {
+      killGraceMs: 10_000,
+      ...(memory ? { memory } : {}),
+      ...options,
+      cwd: ws.root,
+      env: runEnv,
+    })
+    return grant.waitedMs ? { ...result, slotWaitMs: grant.waitedMs } : result
+  })
+}
+
+export function desktopEnvironment(): Record<string, string | undefined> {
+  const env = cleanEnv()
+  const runtime = env['XDG_RUNTIME_DIR'] ?? `/run/user/${process.getuid?.() ?? 1000}`
+  if (
+    (env['DISPLAY'] ?? '') === '' &&
+    (env['WAYLAND_DISPLAY'] ?? '') === '' &&
+    existsSync(join(runtime, 'wayland-0'))
+  ) {
+    env['XDG_RUNTIME_DIR'] = runtime
+    env['WAYLAND_DISPLAY'] = 'wayland-0'
+  }
+  return env
+}

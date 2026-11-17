@@ -1,0 +1,80 @@
+import { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { afterEach, expect, test } from 'vitest'
+
+import { editorLspPort } from '../src/core/editors.ts'
+import { processIdentity } from '../src/core/locks.ts'
+import { editorProject, editorWorktree } from './editor-project.ts'
+import { inProcess } from './in-process.ts'
+
+const cleanup: (() => void)[] = []
+afterEach(() => {
+  for (const close of cleanup.splice(0).toReversed()) close()
+})
+
+const onClose = (close: () => void) => {
+  cleanup.push(close)
+}
+
+/** The first port of the set a worktree's editor tries first, as editor-ports.ts seeds it. */
+function seededSet(wt: string): number {
+  return 6600 + (createHash('sha256').update(wt).digest().readUInt32BE(0) % 100) * 3
+}
+
+interface Started {
+  started: { ports: { debug: number; dap: number; lsp: number } }
+}
+
+test("a worktree's editor skips a port set another editor has reserved before binding it, and a dead editor's reservation lapses", async () => {
+  const { root, f } = editorProject(onClose)
+  const wt = editorWorktree(root, 'side', onClose)
+  const directory = join(process.env['GODOT_DEV_SLOTS_DIR']!, 'editor-ports')
+  mkdirSync(directory, { recursive: true })
+  const first = seededSet(wt)
+  // A live editor elsewhere that has reserved the set this worktree would try first, unbound yet.
+  const other = join(directory, `${first}.json`)
+  const live = { pid: process.pid, identity: processIdentity(process.pid), root: '/elsewhere' }
+  writeFileSync(other, JSON.stringify(live))
+  cleanup.push(() => {
+    rmSync(other, { force: true })
+  })
+  const result = await inProcess(wt, 'editor start', { timeout: 20 }, f.env())
+  expect(result.error).toBeNull()
+  const { started } = result.data as Started
+  expect(started.ports.debug).not.toBe(first)
+  const mine = join(directory, `${started.ports.debug}.json`)
+  expect(JSON.parse(readFileSync(mine, 'utf8'))).toMatchObject({ root: wt })
+  expect((await inProcess(wt, 'editor stop', { grace: 5 }, f.env())).error).toBeNull()
+  expect(existsSync(mine)).toBe(false)
+  expect(existsSync(other)).toBe(true)
+  // Once the reserving process has gone, its set is free to take again.
+  const gone = Bun.spawnSync(['true']).pid
+  writeFileSync(other, JSON.stringify({ ...live, pid: gone, identity: 'gone' }))
+  const again = await inProcess(wt, 'editor start', { timeout: 20 }, f.env())
+  expect(again.error).toBeNull()
+  // The dead editor's reservation is dropped: the set is this worktree's now, or, when something
+  // else on the machine listens on it, nobody's.
+  const after = existsSync(other)
+    ? (JSON.parse(readFileSync(other, 'utf8')) as { root: string })
+    : null
+  expect(after === null || after.root === wt).toBe(true)
+  expect((again.data as Started).started.ports.debug === first).toBe(after !== null)
+}, 60_000)
+
+test("the language server port is read from the checkout's open editor's --lsp-port", async () => {
+  const { root } = editorProject(onClose)
+  expect(editorLspPort(root)).toBeNull()
+  const editor = spawn(
+    'sh',
+    ['-c', 'sleep 30; true', 'godot', '--editor', '--path', root, '--lsp-port', '6123'],
+    { argv0: 'godot', stdio: 'ignore' },
+  )
+  cleanup.push(() => {
+    editor.kill('SIGKILL')
+  })
+  for (let i = 0; i < 100 && editorLspPort(root) === null; i++) await Bun.sleep(20)
+  expect(editorLspPort(root)).toBe(6123)
+})

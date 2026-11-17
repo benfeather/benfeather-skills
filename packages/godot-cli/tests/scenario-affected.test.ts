@@ -1,0 +1,212 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import '../src/operations/index.ts'
+import { expect, test } from 'vitest'
+
+import { git } from '../src/core/context.ts'
+import { execute } from '../src/core/operations.ts'
+import { affectedScenarios } from '../src/operations/scenario-affected.ts'
+import { useFixtures } from './fixtures.ts'
+
+const setup = useFixtures()
+const recipe = { args: [], alone: false, early: 0, late: null, lateWait: 1 }
+const none = { unitTest: () => false, edited: () => [] }
+
+test('a path maps to each scenario whose script or covered folder holds it, before what loads it', () => {
+  const recipes = {
+    hive: { ...recipe, script: 'tests/scenarios/hive.gd', covers: ['game/hive/'] },
+    nest: { ...recipe, script: 'tests/scenarios/nest.gd', covers: ['game/hive', 'game/nest.gd'] },
+  }
+  const loads = new Map([
+    ['hive', new Set(['game/hive/queen.gd', 'game/hivemind.gd'])],
+    ['nest', new Set(['game/hive/queen.gd'])],
+  ])
+  expect(
+    affectedScenarios(
+      ['game/hive/queen.gd', 'tests/scenarios/hive.gd', 'game/nest.gd', 'game/hivemind.gd'],
+      recipes,
+      () => loads,
+      none,
+    ),
+  ).toEqual({
+    scenarios: [
+      {
+        name: 'hive',
+        files: ['game/hive/queen.gd', 'tests/scenarios/hive.gd', 'game/hivemind.gd'],
+      },
+      { name: 'nest', files: ['game/hive/queen.gd', 'game/nest.gd'] },
+    ],
+    everyScenario: [],
+    noScenario: [],
+    sweeps: [],
+  })
+})
+
+test('a sweep is never named, by its covers or by what it loads: it is listed apart by covers', () => {
+  const recipes = {
+    hive: { ...recipe, script: 'tests/scenarios/hive.gd', covers: ['game/hive/'] },
+    nest: { ...recipe, script: 'tests/scenarios/nest.gd', covers: [] },
+    shots: { ...recipe, script: 'tests/scenarios/shots.gd', covers: ['game/look/'], sweep: true },
+  }
+  let asked: string[] = []
+  const loading = (checks: Readonly<Record<string, unknown>>) => {
+    asked = Object.keys(checks)
+    return new Map([
+      ['hive', new Set(['game/lobby.gd', 'game/look/sky.gd', 'game/net.gd'])],
+      ['nest', new Set(['game/lobby.gd', 'game/net.gd'])],
+    ])
+  }
+  // A file both checks load is every scenario's, though the sweep never loads it.
+  expect(
+    affectedScenarios(
+      ['game/look/sky.gd', 'game/lobby.gd', 'tests/scenarios/shots.gd', 'game/hive/a.gd'],
+      recipes,
+      loading,
+      none,
+    ),
+  ).toEqual({
+    scenarios: [{ name: 'hive', files: ['game/look/sky.gd', 'game/hive/a.gd'] }],
+    everyScenario: ['game/lobby.gd'],
+    noScenario: ['tests/scenarios/shots.gd'],
+    sweeps: [{ name: 'shots', files: ['game/look/sky.gd', 'tests/scenarios/shots.gd'] }],
+  })
+  expect(asked).toEqual(['hive', 'nest'])
+})
+
+test("the repository's Surface shots are offered for a change to the Look or the Hotel", () => {
+  const manifest = join(import.meta.dirname, '../../tests/scenarios/recipes.json')
+  const recipes = JSON.parse(readFileSync(manifest, 'utf8')) as Parameters<
+    typeof affectedScenarios
+  >[1]
+  for (const changed of ['common/look/look_sky.gdshader', 'levels/hotel/hotel_sea.gd']) {
+    const { sweeps } = affectedScenarios([changed], recipes, () => new Map(), none)
+    expect(sweeps.map(({ name }) => name)).toEqual(
+      expect.arrayContaining(['vista_shots', 'vista_night_shots']),
+    )
+  }
+})
+
+test('a shared script names the scenarios whose scenes load it; one none loads says so', async () => {
+  const f = setup({
+    'project.godot': '[autoload]\nLobby="*res://game/lobby.gd"\n',
+    'game/lobby.gd': 'extends Node\n',
+    'game/areas/area_layers.gd': 'class_name AreaLayers\nextends RefCounted\n',
+    'game/unused.gd': 'extends Node\n',
+    'levels/grey_box.tscn':
+      '[gd_scene format=3]\n\n[ext_resource type="Script" path="res://game/areas/area_layers.gd" id="1"]\n',
+    'docs/.gdignore': '',
+    'docs/page.md': '# Page\n',
+    'tests/scenarios/drive.gd': 'extends SceneTree\n',
+    'tests/scenarios/areas.gd':
+      'extends Node\nconst Box := preload("res://levels/grey_box.tscn")\n',
+    'tests/scenarios/hotel.gd': 'extends Node\nvar layers: AreaLayers\n',
+    'tests/scenarios/sentry.gd': 'extends Node\n',
+    'tests/scenarios/recipes.json': JSON.stringify({
+      areas: { ...recipe, script: 'tests/scenarios/areas.gd' },
+      hotel: { ...recipe, script: 'tests/scenarios/hotel.gd' },
+      sentry: { ...recipe, script: 'tests/scenarios/sentry.gd' },
+    }),
+  })
+  const files = ['game/areas/area_layers.gd', 'game/lobby.gd', 'game/unused.gd', 'docs/page.md']
+  const result = await execute('scenario affected', { files }, f.ws.root)
+  expect(result.data).toMatchObject({
+    names: 'areas hotel',
+    scenarios: [
+      { name: 'areas', files: ['game/areas/area_layers.gd'] },
+      { name: 'hotel', files: ['game/areas/area_layers.gd'] },
+    ],
+    everyScenario: ['game/lobby.gd'],
+    noScenario: ['game/unused.gd', 'docs/page.md'],
+  })
+})
+
+test('a run reaches the folder a script scans, not the whole project, nor a res://<path> in a message', async () => {
+  const f = setup({
+    'project.godot': '[autoload]\nLobby="*res://game/lobby.gd"\n',
+    'game/lobby.gd': 'extends Node\n',
+    'game/kinds.gd': 'class_name Kinds\nconst FOLDERS: PackedStringArray = ["res://items/"]\n',
+    'items/torch.tscn': '[gd_scene format=3]\n',
+    'levels/hotel.tscn': '[gd_scene format=3]\n',
+    'tests/scenarios/drive.gd':
+      'extends SceneTree\nfunc _init() -> void:\n\tprinterr("pass -- --driver res://<path>.gd")\n',
+    'tests/scenarios/hud.gd': 'extends Node\nvar kinds: Kinds\n',
+    'tests/scenarios/hotel.gd': 'extends Node\nconst Hotel := preload("res://levels/hotel.tscn")\n',
+    'tests/scenarios/recipes.json': JSON.stringify({
+      hud: { ...recipe, script: 'tests/scenarios/hud.gd' },
+      hotel: { ...recipe, script: 'tests/scenarios/hotel.gd' },
+    }),
+  })
+  const files = ['items/torch.tscn', 'levels/hotel.tscn', 'game/lobby.gd']
+  const result = await execute('scenario affected', { files }, f.ws.root)
+  expect(result.data).toMatchObject({
+    names: 'hud hotel',
+    scenarios: [
+      { name: 'hud', files: ['items/torch.tscn'] },
+      { name: 'hotel', files: ['levels/hotel.tscn'] },
+    ],
+    everyScenario: ['game/lobby.gd'],
+    noScenario: [],
+  })
+})
+
+/** A checkout whose runner names a path it builds, so every check's run reaches every file. */
+const reachingAll = {
+  'project.godot': '[autoload]\nLobby="*res://game/lobby.gd"\n',
+  'game/lobby.gd': 'extends Node\n',
+  'tests/scenarios/drive.gd':
+    'extends SceneTree\nconst ANY := "res://" + OS.get_environment("ANY")\n',
+  'tests/scenarios/hive.gd': 'extends Node\n',
+  'tests/scenarios/nest.gd': 'extends Node\n',
+  'tests/game/lobby_test.gd': 'extends GutTest\nconst Lobby := preload("res://game/lobby.gd")\n',
+  'tests/scenarios/recipes.json': JSON.stringify({
+    hive: { ...recipe, script: 'tests/scenarios/hive.gd', covers: ['tests/'] },
+    nest: { ...recipe, script: 'tests/scenarios/nest.gd' },
+  }),
+}
+
+test("a GUT test is no scenario's, though a run reaches it or a check covers its folder", async () => {
+  const f = setup(reachingAll)
+  const files = ['tests/game/lobby_test.gd', 'game/lobby.gd']
+  const result = await execute('scenario affected', { files }, f.ws.root)
+  expect(result.data).toMatchObject({
+    names: '',
+    everyScenario: ['game/lobby.gd'],
+    noScenario: ['tests/game/lobby_test.gd'],
+  })
+})
+
+test('a manifest change names the recipes whose entries it added or changed, since the base', async () => {
+  const f = setup(reachingAll)
+  const manifest = 'tests/scenarios/recipes.json'
+  const base = git(f.ws.root, ['rev-parse', 'HEAD'])
+  const { hive, nest } = JSON.parse(reachingAll[manifest]) as Record<string, object>
+  f.write(
+    manifest,
+    JSON.stringify(
+      {
+        shots: { ...recipe, script: 'tests/scenarios/hive.gd', sweep: true },
+        nest: { ...nest, args: ['--seed', '2'] },
+        hive,
+      },
+      null,
+      2,
+    ),
+  )
+  const changed = await execute('scenario affected', { changed: true }, f.ws.root)
+  const edited = {
+    names: 'nest',
+    scenarios: [{ name: 'nest', files: [manifest] }],
+    everyScenario: [],
+    noScenario: [],
+    sweeps: [{ name: 'shots', files: [manifest] }],
+  }
+  expect(changed.data).toMatchObject(edited)
+  git(f.ws.root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qam', 'Edit nest'])
+  const since = await execute('scenario affected', { since: base }, f.ws.root)
+  expect(since.data).toMatchObject(edited)
+  // Removing a recipe leaves none to play.
+  f.write(manifest, JSON.stringify({ nest: { ...nest, args: ['--seed', '2'] } }))
+  const removed = await execute('scenario affected', { files: [manifest] }, f.ws.root)
+  expect(removed.data).toMatchObject({ names: '', noScenario: [manifest], sweeps: [] })
+})

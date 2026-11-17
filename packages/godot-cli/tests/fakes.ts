@@ -1,0 +1,262 @@
+// Stand-ins for the Godot editor, its MCP server and Nix, for tests of the editor paths that must
+// never reach the human's editor: each lives in a folder of its own under .tmp/tool_tests/, and
+// every registry entry goes under a private XDG_DATA_HOME.
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { join } from 'node:path'
+
+import { cleanEnv } from '../src/core/context.ts'
+import { checkoutEditors } from '../src/core/editors.ts'
+import type { Result } from '../src/core/operations.ts'
+import { checkout } from './fixtures.ts'
+
+const fakeGodot = `#!/usr/bin/env bash
+# A stand-in Godot: --version, a headless import (--quit), and an editor that registers in
+# $XDG_DATA_HOME's MCP registry and runs until it is stopped.
+if [ "\${1:-}" = --version ]; then echo 4.7.0.stable.fake; exit 0; fi
+# Rerun under the name godot, so the editor scan recognises the command line.
+if [ -z "\${FAKE_GODOT_INNER:-}" ]; then FAKE_GODOT_INNER=1 exec -a godot bash "$0" "$@"; fi
+log=\${FAKE_GODOT_LOG:-/dev/null}
+path=.
+args=("$@")
+for ((i = 0; i < \${#args[@]}; i++)); do [ "\${args[i]}" = --path ] && path=\${args[i + 1]}; done
+case " $* " in *" --quit "*) mkdir -p "$path/.godot"; echo import >>"$log"; exit 0 ;; esac
+root=$(cd "$path" && pwd -P)
+entries=$XDG_DATA_HOME/godot-mcp-toolkit/entries
+mkdir -p "$entries"
+entry=$entries/fake-$$.json
+printf '{"_key": "%s", "pid": %s, "port": 16550, "started_at": %s}\\n' "$root" $$ "$(date +%s)" >"$entry"
+echo "editor $$ \${DISPLAY:-none}" >>"$log"
+echo "args $$ $*" >>"$log"
+# FAKE_START_CLASSES (Class=path pairs, comma-separated) is the class cache an editor writes as it
+# opens, as a real one rebuilds its cache from the scripts on disk.
+if [ -n "\${FAKE_START_CLASSES:-}" ]; then
+  list=""
+  IFS=, read -ra pairs <<<"$FAKE_START_CLASSES"
+  for pair in "\${pairs[@]}"; do list+='{ "class": &"'"\${pair%%=*}"'", "path": "res://'"\${pair#*=}"'" }, '; done
+  mkdir -p "$root/.godot"
+  echo "list=[\${list}]" >"$root/.godot/global_script_class_cache.cfg"
+fi
+# A real editor rewrites filesystem_update4 as its first filesystem scan ends.
+mkdir -p "$root/.godot/editor" && : >"$root/.godot/editor/filesystem_update4"
+if [ -n "\${FAKE_IGNORE_TERM:-}" ]; then trap '' TERM; else
+  trap 'sleep "\${FAKE_TERM_DELAY:-0}"; rm -f "$entry"; exit 0' TERM
+fi
+while :; do sleep 0.1; done
+`
+
+// Records each call as a JSON line; editor_wait_for_idle writes the class cache FAKE_CLASSES names,
+// as comma-separated Class=path pairs, and copies FAKE_IMPORTS's files into the import cache; an execute_code quit sends the project's editors SIGTERM.
+const fakeServer = `import { appendFileSync, cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
+import { z } from 'zod'
+
+const project = process.env.GODOT_MCP_PROJECT_PATH
+const server = new McpServer({ name: 'fake-godot', version: '1.0.0' })
+const shape = {
+  request: z.array(z.string()).optional(),
+  file_paths: z.array(z.string()).optional(),
+  file_path: z.string().optional(),
+  content: z.string().optional(),
+  timeout_ms: z.number().optional(),
+  limit: z.number().optional(),
+  code: z.string().optional(),
+  channel: z.string().optional(),
+}
+const tools = ['discover_tools', 'extensions_refresh', 'editor_refresh', 'editor_wait_for_idle',
+  'script_write', 'script_check', 'editor_get_console', 'execute_code']
+const entries = process.env.XDG_DATA_HOME + '/godot-mcp-toolkit/entries'
+function quitEditors() {
+  for (const name of readdirSync(entries)) {
+    const entry = JSON.parse(readFileSync(entries + '/' + name, 'utf8'))
+    if (entry._key === project) process.kill(entry.pid, 'SIGTERM')
+  }
+}
+for (const name of tools)
+  server.registerTool(name, { description: name, inputSchema: shape }, async (args) => {
+    appendFileSync(process.env.FAKE_MCP_LOG, JSON.stringify({ name, args, project, lsp: process.env.GODOT_MCP_LSP_PORT ?? null }) + '\\n')
+    if (name === 'execute_code' && args.code === 'get_tree().quit()') quitEditors()
+    if (name === 'editor_wait_for_idle' && process.env.FAKE_IMPORTS !== undefined)
+      cpSync(process.env.FAKE_IMPORTS, project + '/.godot/imported', { recursive: true })
+    if (name === 'editor_wait_for_idle' && process.env.FAKE_CLASSES !== undefined) {
+      mkdirSync(project + '/.godot', { recursive: true })
+      const classes = process.env.FAKE_CLASSES.split(',').filter(Boolean)
+      writeFileSync(project + '/.godot/global_script_class_cache.cfg',
+        'list=[' + classes.map((c) => c.split('=')).map(([c, p]) => '{ "class": &"' + c + '", "path": "res://' + p + '" }').join(', ') + ']\\n')
+    }
+    return { content: [{ type: 'text', text: JSON.stringify({ success: name !== process.env.FAKE_FAIL }) }] }
+  })
+console.error('fake server ready')
+await server.connect(new StdioServerTransport())
+`
+
+// A stand-in Xvfb: prints a display number to the -displayfd it is given (1), then runs until it is
+// stopped or the process that started it ends, so a test's killed launcher takes it along.
+const fakeXvfb = `#!/usr/bin/env bash
+echo $(($$ % 1000 + 100))
+trap 'exit 0' TERM
+while kill -0 "$PPID" 2>/dev/null; do sleep 0.1; done
+`
+
+// Hangs offline, so the cap is what ends that try; online it prints the environment it runs with.
+const fakeNix = `#!/usr/bin/env bash
+case " $* " in *" --offline "*) sleep "\${FAKE_NIX_OFFLINE_SLEEP:-60}"; exit 1 ;; esac
+while [ "$#" -gt 0 ] && [ "$1" != --command ]; do shift; done
+shift
+exec "$@"
+`
+
+export interface Fakes {
+  readonly dir: string
+  readonly godot: string
+  readonly server: string
+  readonly bin: string
+  readonly registry: string
+  readonly godotLog: string
+  readonly mcpLog: string
+  readonly env: (extra?: Readonly<Record<string, string>>) => Record<string, string | undefined>
+  readonly close: () => void
+}
+
+/** A folder holding a fake godot, nix and MCP server, and the environment that selects them. */
+export function fakes(): Fakes {
+  mkdirSync(join(checkout, '.tmp/tool_tests'), { recursive: true })
+  const dir = mkdtempSync(join(checkout, '.tmp/tool_tests/fakes-'))
+  const bin = join(dir, 'bin')
+  mkdirSync(bin)
+  const write = (path: string, text: string, mode = 0o644) => {
+    writeFileSync(path, text)
+    chmodSync(path, mode)
+  }
+  write(join(bin, 'godot'), fakeGodot, 0o755)
+  write(join(bin, 'nix'), fakeNix, 0o755)
+  // Xvfb has a folder of its own, on every fake environment's PATH; nix is only on a test's own.
+  mkdirSync(join(dir, 'xbin'))
+  write(join(dir, 'xbin/Xvfb'), fakeXvfb, 0o755)
+  write(join(dir, 'lvp_icd.json'), '{}')
+  write(join(dir, 'server.mjs'), fakeServer)
+  const f: Fakes = {
+    dir,
+    bin,
+    godot: join(bin, 'godot'),
+    server: join(dir, 'server.mjs'),
+    registry: join(dir, 'data/godot-mcp-toolkit/entries'),
+    godotLog: join(dir, 'godot.log'),
+    mcpLog: join(dir, 'mcp.log'),
+    env: (extra = {}) => {
+      const env = cleanEnv({
+        GODOT: f.godot,
+        XDG_DATA_HOME: join(dir, 'data'),
+        GODOT_DEV_GODOT_MCP_SERVER: f.server,
+        FAKE_GODOT_LOG: f.godotLog,
+        FAKE_MCP_LOG: f.mcpLog,
+        GODOT_DEV_VULKAN_SOFTWARE: join(dir, 'lvp_icd.json'),
+        PATH: `${join(dir, 'xbin')}:${process.env['PATH'] ?? ''}`,
+        ...extra,
+      })
+      delete env['IN_NIX_SHELL']
+      delete env['GODOT_DEV_SHELL']
+      delete env['GODOT_DEV_NO_NIX']
+      delete env['GODOT_DEV_JOB_DIR']
+      delete env['GODOT_DEV_SLOTS_HELD']
+      return env
+    },
+    close: () => {
+      rmSync(dir, { recursive: true, force: true })
+    },
+  }
+  return f
+}
+
+/** Runs the CLI in a checkout with --json and returns its result. */
+export function cli(
+  cwd: string,
+  args: readonly string[],
+  env: Readonly<Record<string, string | undefined>>,
+): Result {
+  const proc = Bun.spawnSync(['bun', join(checkout, 'tools/cli.ts'), '--json', ...args], {
+    cwd,
+    env,
+    stdout: 'pipe',
+    stderr: 'pipe',
+  })
+  const text = proc.stdout.toString().trim().split('\n').at(-1) ?? ''
+  try {
+    return JSON.parse(text) as Result
+  } catch {
+    throw new Error(
+      `No JSON result from ${args.join(' ')}:\n${proc.stdout.toString()}\n${proc.stderr.toString()}`,
+    )
+  }
+}
+
+/** Starts the fake editor on a checkout as a human would, from a shell in its folder. */
+export async function humanEditor(
+  f: Fakes,
+  root: string,
+  extra: Readonly<Record<string, string>> = {},
+): Promise<number> {
+  const before = new Set(checkoutEditors(root))
+  Bun.spawn([f.godot, '--editor', '--path', '.'], {
+    cwd: root,
+    env: f.env(extra),
+    stdio: ['ignore', 'ignore', 'ignore'],
+  })
+  for (let i = 0; i < 100; i++) {
+    const pid = checkoutEditors(root).find((p) => !before.has(p))
+    if (pid !== undefined && existsSync(join(f.registry, `fake-${pid}.json`))) return pid
+    await Bun.sleep(50)
+  }
+  throw new Error('The fake editor did not start.')
+}
+
+/** Kills every editor on the checkout and the toolkit's own editor launcher and display there. */
+export function stopEditors(root: string): void {
+  for (const pid of checkoutEditors(root)) process.kill(pid, 'SIGKILL')
+  for (const name of ['editor', 'editor-display']) {
+    const record = join(root, `.tmp/godot-dev/processes/${name}.json`)
+    if (!existsSync(record)) continue
+    const { pid } = JSON.parse(readFileSync(record, 'utf8')) as { pid: number }
+    try {
+      process.kill(-pid, 'SIGKILL')
+    } catch {
+      /* Already gone. */
+    }
+  }
+}
+
+/** The MCP calls the fake server recorded, in order. */
+export function recordedCalls(f: Fakes): { name: string; args: Record<string, unknown> }[] {
+  return recordedServers(f).map(({ name, args }) => ({ name, args }))
+}
+
+/**
+ * The MCP calls the fake server recorded, each with the project its server was started for and the
+ * language server port it was pinned to (GODOT_MCP_LSP_PORT), if any.
+ */
+export function recordedServers(
+  f: Fakes,
+): { name: string; args: Record<string, unknown>; project: string; lsp: string | null }[] {
+  if (!existsSync(f.mcpLog)) return []
+  return readFileSync(f.mcpLog, 'utf8')
+    .trim()
+    .split('\n')
+    .filter(Boolean)
+    .map(
+      (line) =>
+        JSON.parse(line) as {
+          name: string
+          args: Record<string, unknown>
+          project: string
+          lsp: string | null
+        },
+    )
+}

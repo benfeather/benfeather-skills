@@ -1,0 +1,140 @@
+// The command line's words routed to an operation, and the command tree citty renders usage from.
+import { defineCommand, renderUsage, type ArgsDef, type CommandDef } from 'citty'
+import { z } from 'zod'
+
+import { fields, fieldType, flag, INPUT_HELP } from './arguments.ts'
+import { ToolError } from './context.ts'
+import { callContract, operations, type Operation } from './operations.ts'
+
+export { parseArguments } from './arguments.ts'
+
+function commandArgs(op: Operation): ArgsDef {
+  const args: ArgsDef = {
+    input: { type: 'string', description: INPUT_HELP },
+    help: { type: 'boolean' },
+    schema: { type: 'boolean' },
+  }
+  const properties = fields(op)
+  // A field called input (job start's) lives inside the --input file; its flag keeps the file's
+  // meaning, with the field's own description after it.
+  if (properties['input'])
+    args['input'] = {
+      type: 'string',
+      description: `${INPUT_HELP}. The file holds this operation's whole input, its input field inside it: ${properties['input'].description ?? ''}`,
+    }
+  for (const [name, field] of Object.entries(properties)) {
+    if (name === 'input') continue
+    args[flag(name)] = {
+      type: op.positional.includes(name)
+        ? 'positional'
+        : fieldType(field) === 'boolean'
+          ? 'boolean'
+          : 'string',
+      required: false,
+      description: field.description ?? fieldType(field) ?? 'JSON',
+    }
+  }
+  return args
+}
+
+/** Runs an operation with its raw arguments; `usage` renders its command's help. */
+export type RunOperation = (
+  op: Operation,
+  args: readonly string[],
+  usage: () => Promise<string>,
+) => Promise<void>
+
+interface CommandNode {
+  op?: Operation
+  readonly children: Map<string, CommandNode>
+}
+
+function operationTree(): CommandNode {
+  const root: CommandNode = { children: new Map() }
+  for (const op of operations.values()) {
+    let parent = root
+    for (const word of op.name.split(' ')) {
+      const child = parent.children.get(word) ?? { children: new Map<string, CommandNode>() }
+      parent.children.set(word, child)
+      parent = child
+    }
+    parent.op = op
+  }
+  return root
+}
+
+// A group such as `check` has no operation of its own; its help line names its subcommands.
+function description(node: Readonly<CommandNode>): string | undefined {
+  const own = node.op?.description
+  if ((own !== undefined && own !== '') || node.children.size === 0) return own
+  return [...node.children.keys()].join(', ')
+}
+
+function command(
+  meta: Readonly<{ name: string; description?: string }>,
+  node: Readonly<CommandNode>,
+): CommandDef {
+  const subCommands: Record<string, CommandDef> = Object.fromEntries(
+    [...node.children].map(([word, child]): [string, CommandDef] => {
+      const about = description(child)
+      const childMeta = {
+        name: child.op?.name ?? word,
+        ...(about === undefined ? {} : { description: about }),
+      }
+      return [word, command(childMeta, child)]
+    }),
+  )
+  return defineCommand({
+    meta,
+    ...(node.op ? { args: commandArgs(node.op) } : {}),
+    ...(node.children.size > 0 ? { subCommands } : {}),
+  })
+}
+
+/** The commands and their flags, for their usage: citty renders it, and routes nothing. */
+export function commandTree(): CommandDef {
+  const meta = { name: 'godot-dev', description: `Godot repository operations. ${callContract}` }
+  return command(meta, operationTree())
+}
+
+/**
+ * Runs the operation argv's leading words name with the words after them, or prints the usage of
+ * the group they name. A command may also own a subcommand: `format file.md` runs format, `format
+ * comments file.gd` format comments. Citty's own parser never sees the arguments: it reads a value
+ * starting with a dash, such as a Markdown list given to merge --after, as short flags, and throws
+ * on some (`true is not iterable` for one holding an underscore).
+ */
+export async function runCommandLine(argv: readonly string[], run: RunOperation): Promise<void> {
+  let node = operationTree()
+  let cmd = commandTree()
+  let depth = 0
+  for (const word of argv) {
+    const child = node.children.get(word)
+    if (child === undefined) break
+    node = child
+    cmd = (cmd.subCommands as Record<string, CommandDef>)[word]!
+    depth++
+  }
+  const [next] = argv.slice(depth)
+  if (node.op) await run(node.op, argv.slice(depth), () => renderUsage(cmd))
+  else if (next !== undefined && !next.startsWith('-'))
+    throw new ToolError(
+      'INVALID_ARGUMENT',
+      `Unknown command ${[...argv.slice(0, depth), next].join(' ')}. Use godot-dev help.`,
+    )
+  else console.log(await renderUsage(cmd))
+}
+
+/** An operation's contract as `--schema` prints it: its input's JSON Schema and how it runs. */
+export function schemaText(op: Operation): string {
+  const schema = {
+    name: op.name,
+    description: op.description,
+    positional: op.positional,
+    inputSchema: z.toJSONSchema(op.schema, { io: 'input' }),
+    job: op.job,
+    exclusive: op.exclusive,
+    developmentShell: op.dev,
+  }
+  return JSON.stringify(schema, null, 2)
+}

@@ -1,0 +1,157 @@
+import { z } from 'zod'
+
+import { git, ToolError, type Workspace } from '../core/context.ts'
+import { registryEditors } from '../core/environment.ts'
+import { define, type Context } from '../core/operations.ts'
+import { displayProcess } from './editor-display.ts'
+import { releaseEditorPorts } from './editor-ports.ts'
+import { quitEditors } from './editor-wait.ts'
+import { editorRestart, openEditor, openEditors, refreshEditor } from './editor.ts'
+import { stopProcess } from './processes.ts'
+
+/** The files that differ from a Git revision; none without one. */
+function changedSince(ws: Workspace, ref: string | undefined): string[] {
+  return ref === undefined || ref === ''
+    ? []
+    : git(ws.root, ['diff', '--name-only', ref]).split('\n').filter(Boolean)
+}
+
+/**
+ * Closes a worktree's editor and stops its private display. The main checkout's editor belongs to
+ * whoever works there, so closing it takes `main`.
+ */
+export async function editorStop(
+  ctx: Context,
+  input: Readonly<{ grace: number; main: boolean }>,
+): Promise<unknown> {
+  if (!ctx.ws.isWorktree && !input.main)
+    throw new ToolError(
+      'EDITOR_MAIN_CHECKOUT',
+      "This is the main checkout, whose editor its owner uses; pass main to close it anyway, or give the worktree's checkout.",
+    )
+  const closed = await quitEditors(ctx, openEditors(ctx.ws, true), input.grace * 1000)
+  const editor = await stopProcess(ctx, 'editor')
+  const display = await stopProcess(ctx, displayProcess)
+  releaseEditorPorts(ctx.ws)
+  return { closed, editor, display }
+}
+
+define({
+  name: 'editor status',
+  description:
+    "Report this checkout's open editors (however they were started) and their entries in the MCP registry, ~/.local/share/godot-mcp-toolkit/entries/ (under $XDG_DATA_HOME when set), where every Godot copy that loads the add-on registers; read-only. Of two entries on one port the newer wins: a Godot copy started outside tools/dev (a headless editor in a private network finds the editor's port free) evicts the open editor, whose calls fail AUTH_FAILED until editor restart.",
+  schema: z
+    .object({
+      windowed: z
+        .boolean()
+        .default(false)
+        .describe('Leave out headless editors, such as an import; default lists every editor.'),
+    })
+    .strict(),
+  handler: (ctx, input) => ({
+    pids: openEditors(ctx.ws, input.windowed),
+    registry: registryEditors(ctx.ws),
+  }),
+})
+define({
+  name: 'editor start',
+  description:
+    "Open this checkout's editor in the background with its MCP bridge enabled, and return once it has registered and answered a call (a call made while it loads fails AUTH_FAILED); does nothing when one is already open. It refuses, with SETUP_REQUIRED, a checkout whose LFS files are still pointers (run setup), which the editor's import would mark broken. The main checkout's opens on the desktop; a worktree's opens on a private Xvfb display with debugger, debug adapter and language server ports of its own, so several worktrees' editors run at once beside the main one, and mcp call from each reaches only its own. Close a worktree's with editor stop.",
+  schema: z
+    .object({
+      timeout: z.coerce
+        .number()
+        .positive()
+        .default(180)
+        .describe('Seconds to wait for the editor to register and answer; default 180.'),
+    })
+    .strict(),
+  job: true,
+  exclusive: true,
+  dev: true,
+  handler: async (ctx, input) => {
+    const started = Date.now()
+    const opened = await openEditor(ctx, [], {}, started + input.timeout * 1000)
+    return 'running' in opened
+      ? opened
+      : { ...opened, seconds: Math.round((Date.now() - started) / 100) / 10 }
+  },
+})
+define({
+  name: 'editor restart',
+  description:
+    "Close this checkout's windowed editor however it was started, reopen it on the same display (a worktree's on its private one) and wait for its new MCP registry entry and its first answered call. Use it when the editor hangs, holds stale classes or answers AUTH_FAILED; its unsaved changes are lost.",
+  schema: z
+    .object({
+      timeout: z.coerce
+        .number()
+        .positive()
+        .default(180)
+        .describe('Seconds to wait for the new editor to register; default 180.'),
+      grace: z.coerce
+        .number()
+        .nonnegative()
+        .default(10)
+        .describe('Seconds each closing editor has to quit before it is killed; default 10.'),
+    })
+    .strict(),
+  job: true,
+  exclusive: true,
+  dev: true,
+  handler: editorRestart,
+})
+define({
+  name: 'editor stop',
+  description:
+    "Close a worktree's editor and stop its private display; run it when the worktree's scene work is done, before the worktree is removed. Unsaved changes are lost. The main checkout's editor belongs to its owner and closes only with main.",
+  schema: z
+    .object({
+      grace: z.coerce
+        .number()
+        .nonnegative()
+        .default(10)
+        .describe('Seconds each editor has to quit before it is killed; default 10.'),
+      main: z
+        .boolean()
+        .default(false)
+        .describe("Close the main checkout's editor too; default refuses there."),
+    })
+    .strict(),
+  job: true,
+  exclusive: true,
+  handler: editorStop,
+})
+define({
+  name: 'editor refresh',
+  description:
+    'Have the open editor rescan files changed on disk (extensions_refresh, editor_refresh, editor_wait_for_idle through the bridge), then wait until its class cache names every first-party class_name. Use it after git or a formatter changes scripts beside an open editor; a checkout with no editor open runs import instead.',
+  schema: z
+    .object({
+      paths: z
+        .array(z.string())
+        .default([])
+        .describe(
+          'Changed files, relative or res:// paths; default: those changed since --since, or a full rescan.',
+        ),
+      since: z
+        .string()
+        .optional()
+        .describe('Refresh every file that differs from this Git revision; default unused.'),
+      classWait: z.coerce
+        .number()
+        .nonnegative()
+        .default(120)
+        .describe('Seconds to wait for the class cache to name every class_name; default 120.'),
+    })
+    .strict(),
+  positional: ['paths'],
+  job: true,
+  exclusive: true,
+  dev: true,
+  handler: (ctx, input) =>
+    refreshEditor(
+      ctx,
+      input.paths.length > 0 ? input.paths : changedSince(ctx.ws, input.since),
+      input.classWait * 1000,
+    ),
+})

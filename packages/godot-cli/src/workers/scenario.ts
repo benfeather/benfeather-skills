@@ -1,0 +1,98 @@
+import { join } from 'node:path'
+
+import { config } from '../core/config.ts'
+import { atomicJson, readJson } from '../core/context.ts'
+import { privateCommand } from '../core/environment.ts'
+import { withGpu } from '../core/gpu-lease.ts'
+import { engineMemory } from '../core/memory.ts'
+import type { Context } from '../core/operations.ts'
+import { run } from '../core/process.ts'
+import { withSlots } from '../core/slots.ts'
+import { scenarioWorker, type ScenarioWork } from '../operations/scenario-copies.ts'
+
+/**
+ * How many slots of a copy drawn in software takes: llvmpipe spreads each frame over several cores,
+ * so two such copies counted as one slot each starve under other checkouts' load.
+ */
+const softwareCopySlots = 2
+
+/** How many Godot copies a run plays: the host, and its early peers and client unless alone. */
+const copyCount = (recipe: Readonly<Pick<ScenarioWork['recipe'], 'alone' | 'early'>>) =>
+  recipe.alone ? 1 : recipe.early + 2
+
+/**
+ * How many slots of the machine's Godot pool a run takes: one a copy (the host, and its early peers
+ * and client unless alone), two a copy drawn in software (the host alone with headlessClients).
+ */
+export function runSlots(
+  recipe: Readonly<Pick<ScenarioWork['recipe'], 'alone' | 'early'>>,
+  render: ScenarioWork['render'],
+  headlessClients = false,
+): number {
+  const copies = copyCount(recipe)
+  if (render !== 'software') return copies
+  return copies + (headlessClients ? 1 : copies) * (softwareCopySlots - 1)
+}
+
+/**
+ * Starts this worker on the work record at `file`, in a namespace of its own and on a slot of the
+ * machine's pool for each copy (runSlots), after the machine's GPU lease for a run drawn on the
+ * card: the job's side of a run.
+ */
+export async function launchWork(ctx: Context, work: ScenarioWork, file: string, label: string) {
+  let note: string | undefined
+  // Each copy is held to the per-process limit, and the run to that times its copies.
+  const memory = engineMemory(ctx.ws, copyCount(work.recipe))
+  // The lease and the slots are taken before the run's timeout starts.
+  const result = await withGpu(ctx.ws, work.render, ctx, (gpuEnv) =>
+    withSlots(
+      ctx.ws,
+      runSlots(work.recipe, work.render, work.headlessClients),
+      { ...ctx, env: gpuEnv },
+      (env, grant) => {
+        note = grant.note
+        const runEnv = { ...env, ...config(ctx.ws).engine.environment }
+        return run(privateCommand([process.execPath, import.meta.filename, file], memory, runEnv), {
+          cwd: ctx.ws.root,
+          env: runEnv,
+          signal: ctx.signal,
+          ...(memory ? { memory } : {}),
+          log: ctx.job!.log(label),
+          timeoutMs: (work.timeout + 70) * 1000,
+          maxOutput: 1000000,
+        })
+      },
+    ),
+  )
+  return { result, note }
+}
+
+/**
+ * Plays the work record at `file` and writes result.json beside it: the worker's side of a run.
+ * Returns whether every copy passed.
+ */
+export async function playWork(file: string, signal: AbortSignal): Promise<boolean> {
+  const work = readJson<ScenarioWork>(file)
+  try {
+    const data = (await scenarioWorker(work, process.env, signal)) as {
+      copies: { ok: boolean }[]
+    }
+    const ok = data.copies.length > 0 && !('error' in data) && data.copies.every((copy) => copy.ok)
+    atomicJson(join(work.directory, 'result.json'), { ok, ...data })
+    return ok
+  } catch (error) {
+    atomicJson(join(work.directory, 'result.json'), { ok: false, error: String(error) })
+    return false
+  }
+}
+
+if (import.meta.main) {
+  const file = process.argv[2]
+  if (file === undefined || file === '') throw new Error('Scenario worker requires a work record.')
+  const controller = new AbortController()
+  for (const signal of ['SIGTERM', 'SIGINT'] as const)
+    process.on(signal, () => {
+      controller.abort()
+    })
+  process.exitCode = (await playWork(file, controller.signal)) ? 0 : 1
+}
