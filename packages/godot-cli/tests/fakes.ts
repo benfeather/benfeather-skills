@@ -17,7 +17,10 @@ import { checkoutEditors } from '../src/core/editors.ts'
 import type { Result } from '../src/core/operations.ts'
 import { cliPath, scratch } from './fixtures.ts'
 
-const fakeGodot = `#!/usr/bin/env bash
+// Nix's build sandbox has no /usr/bin/env, so the fakes name bash by its path.
+const shell = Bun.which('bash') ?? '/bin/bash'
+
+const fakeGodot = `#!${shell}
 # A stand-in Godot: --version, a headless import (--quit), and an editor that registers in
 # $XDG_DATA_HOME's MCP registry and runs until it is stopped.
 if [ "\${1:-}" = --version ]; then echo 4.7.0.stable.fake; exit 0; fi
@@ -100,14 +103,14 @@ await server.connect(new StdioServerTransport())
 
 // A stand-in Xvfb: prints a display number to the -displayfd it is given (1), then runs until it is
 // stopped or the process that started it ends, so a test's killed launcher takes it along.
-const fakeXvfb = `#!/usr/bin/env bash
+const fakeXvfb = `#!${shell}
 echo $(($$ % 1000 + 100))
 trap 'exit 0' TERM
 while kill -0 "$PPID" 2>/dev/null; do sleep 0.1; done
 `
 
 // Hangs offline, so the cap is what ends that try; online it prints the environment it runs with.
-const fakeNix = `#!/usr/bin/env bash
+const fakeNix = `#!${shell}
 case " $* " in *" --offline "*) sleep "\${FAKE_NIX_OFFLINE_SLEEP:-60}"; exit 1 ;; esac
 while [ "$#" -gt 0 ] && [ "$1" != --command ]; do shift; done
 shift

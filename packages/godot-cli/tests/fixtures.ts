@@ -29,9 +29,12 @@ export const cliPath = join(packageRoot, 'src/cli.ts')
 /** Where tests make their fixtures, fakes and pools. */
 export const scratch = join(tmpdir(), 'godot-dev-tests')
 // Engine runs start in a private network namespace; some runners (Ubuntu 24.04's AppArmor) forbid
-// unprivileged ones, so the tests that start an engine, even a fake one, skip there.
+// unprivileged ones, and Nix's build sandbox has neither unshare nor ip, so the tests that start an
+// engine, even a fake one, skip there.
 export const isolation =
   process.platform === 'linux' &&
+  Bun.which('unshare') !== null &&
+  Bun.which('ip') !== null &&
   Bun.spawnSync(['unshare', '-rn', 'sh', '-c', 'ip link set lo up']).exitCode === 0
 /**
  * A committed Git checkout holding the initial files, as setup leaves one: with an import cache (an

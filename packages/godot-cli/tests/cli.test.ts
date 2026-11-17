@@ -55,6 +55,7 @@ it('global flags come out of the arguments before --, and --project changes into
 })
 
 it('a result prints as JSON, as one quiet word or the failed steps, or as text', () => {
+  process.chdir(setup().ws.root)
   const out = output()
   printResult(result(true), true, false)
   printResult(result(true), false, true)
@@ -73,6 +74,7 @@ it('a result prints as JSON, as one quiet word or the failed steps, or as text',
 })
 
 it('an operation prints its schema or its usage, or runs and sets the exit code', async () => {
+  process.chdir(setup().ws.root)
   const op = defined(operations.get('config schema'))
   const usage = () => Promise.resolve('USAGE')
   const out = output()
