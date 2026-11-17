@@ -1,5 +1,6 @@
 import { readJson, atomicJson } from '../core/context.ts'
 import { processIdentity } from '../core/locks.ts'
+import { present } from '../core/narrow.ts'
 import { run } from '../core/process.ts'
 
 /** Runs the command a process start request names, then records how it ended. */
@@ -43,5 +44,5 @@ if (import.meta.main) {
     process.on(signal, () => {
       controller.abort()
     })
-  await superviseProcess(process.argv[2]!, controller.signal)
+  await superviseProcess(present(process.argv[2], 'the process spec path'), controller.signal)
 }

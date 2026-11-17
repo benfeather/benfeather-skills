@@ -10,7 +10,7 @@ import { git, ToolError, type Workspace } from './context.ts'
 const gib = 2 ** 30
 
 /** Gigabytes, to one decimal place. */
-export const inGB = (bytes: number) => Math.round((bytes / gib) * 10) / 10
+export const inGB = (bytes: number): number => Math.round((bytes / gib) * 10) / 10
 
 /** Bytes free to this user on the disk holding `path`. */
 function freeBytes(path: string): number {
@@ -49,11 +49,20 @@ function usage(ws: Workspace) {
   }
 }
 
+export interface DiskReport {
+  readonly freeGB: number
+  readonly warnGB: number
+  readonly floorGB: number
+  readonly low: boolean
+  readonly warning?: string
+  readonly usage?: ReturnType<typeof usage>
+}
+
 /**
  * Doctor's disk section: the space free and the thresholds; under disk.warnGB, a warning and what
  * uses the space (measured only then, as walking an 11 GB store takes seconds).
  */
-export function diskReport(ws: Workspace) {
+export function diskReport(ws: Workspace): DiskReport {
   const { warnGB, floorGB } = config(ws).disk
   const free = freeBytes(ws.root)
   const low = free < warnGB * gib

@@ -6,7 +6,7 @@ import { afterEach, expect, it } from 'vitest'
 import { atomicJson, readJson } from '../src/core/context.ts'
 import { playCopies } from '../src/workers/play.ts'
 import { superviseProcess } from '../src/workers/process.ts'
-import { fixture } from './fixtures.ts'
+import { fixture, defined } from './fixtures.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
 afterEach(() => {
@@ -47,5 +47,5 @@ it('the play worker starts the host, then the other copies on its port with the 
   const plays = join(root, '.tmp/godot-dev/play')
   const [run] = readdirSync(plays)
   for (const copy of ['copy_1.log', 'copy_2.log'])
-    expect(readFileSync(join(plays, run!, copy), 'utf8')).toContain('--port 25001 --seed 1')
+    expect(readFileSync(join(plays, defined(run), copy), 'utf8')).toContain('--port 25001 --seed 1')
 })

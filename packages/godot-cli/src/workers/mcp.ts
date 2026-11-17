@@ -6,6 +6,8 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 
+import { present } from '../core/narrow.ts'
+
 interface Call {
   readonly name: string
   readonly arguments: Readonly<Record<string, unknown>>
@@ -60,7 +62,7 @@ export function callFailed(result: ToolResult): boolean {
 function adapterPaths(argv: readonly string[]): readonly [string, string] {
   const paths = argv.slice(2, 4).filter((path) => path !== '')
   if (paths.length < 2) throw new Error('MCP adapter requires request and result paths.')
-  return [paths[0]!, paths[1]!]
+  return [present(paths[0], 'the source path'), present(paths[1], 'the target path')]
 }
 
 async function discover(callTool: CallTool, groups: readonly string[]): Promise<void> {

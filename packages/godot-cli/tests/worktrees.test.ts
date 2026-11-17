@@ -8,7 +8,7 @@ import { afterEach, expect, it } from 'vitest'
 import { git } from '../src/core/context.ts'
 import { exportPresets, selectPresets } from '../src/operations/builds.ts'
 import { fakes } from './fakes.ts'
-import { fixture, isolation } from './fixtures.ts'
+import { fixture, isolation, defined } from './fixtures.ts'
 import { inProcess } from './in-process.ts'
 
 const cleanup: (() => void)[] = []
@@ -24,7 +24,8 @@ function project(files: Readonly<Record<string, string>> = {}) {
 }
 
 // Without git-lfs there is no LFS checkout to test.
-it.skipIf(!isolation || Bun.which('git-lfs') === null)(
+const hasLfs = isolation && Bun.which('git-lfs') !== null
+it.skipIf(!hasLfs)(
   'worktree add checks out without smudging LFS files one by one, then fills them in one pull',
   async () => {
     const { f, root } = project()
@@ -167,7 +168,7 @@ it.skipIf(!isolation)(
     const data = result.data as { revision: string; outputs: string[] }
     expect(data.revision).toBe(git(root, ['rev-parse', 'HEAD']))
     expect(data.outputs).toEqual([join(root, 'build/linux/game.x86_64')])
-    expect(readFileSync(data.outputs[0]!, 'utf8')).toBe('build')
+    expect(readFileSync(defined(data.outputs[0]), 'utf8')).toBe('build')
     expect(git(root, ['worktree', 'list', '--porcelain'])).not.toContain('scratch')
   },
   30_000,

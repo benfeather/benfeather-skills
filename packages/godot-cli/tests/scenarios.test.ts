@@ -7,7 +7,7 @@ import { runRender } from '../src/operations/scenario-plan.ts'
 import { runSlots } from '../src/workers/scenario.ts'
 import '../src/operations/runs.ts'
 import '../src/operations/scenarios.ts'
-import { isolation } from './fixtures.ts'
+import { isolation, defined, poll } from './fixtures.ts'
 import { removeWork, work } from './scenario-work.ts'
 
 const cleanup: string[] = []
@@ -18,14 +18,14 @@ afterEach(() => {
 
 it('a run draws as it says, else as its recipe pins, else headless or software with --out', () => {
   const recipe = work('', {}).recipe
-  const plan = (args: readonly string[], render?: 'gpu') => ({
-    recipe: render ? { ...recipe, render } : recipe,
+  const plan = (args: readonly string[], pinned: Readonly<{ render?: 'gpu' }> = {}) => ({
+    recipe: { ...recipe, ...pinned },
     args,
   })
   expect(runRender({}, plan([]))).toBe('headless')
   expect(runRender({}, plan(['--out', '/x']))).toBe('software')
-  expect(runRender({}, plan(['--out', '/x'], 'gpu'))).toBe('gpu')
-  expect(runRender({ render: 'software' }, plan([], 'gpu'))).toBe('software')
+  expect(runRender({}, plan(['--out', '/x'], { render: 'gpu' }))).toBe('gpu')
+  expect(runRender({ render: 'software' }, plan([], { render: 'gpu' }))).toBe('software')
 })
 
 it('a scenario that exists to take shots draws on the GPU unless the run says otherwise', () => {
@@ -207,7 +207,7 @@ it.skipIf(!isolation)(
       expect(result.error).toBeNull()
       expect(result.data).toMatchObject({ runs: [{ name: '.tmp/draft.gd', ok: true }] })
       const job = JSON.parse(
-        readFileSync(join(f.ws.state, 'jobs', result.jobId!, 'job.json'), 'utf8'),
+        readFileSync(join(f.ws.state, 'jobs', defined(result.jobId), 'job.json'), 'utf8'),
       ) as { artifacts: string[] }
       expect(job.artifacts).toContain(join(f.ws.root, '.tmp/shots/a.png'))
     } finally {
@@ -241,11 +241,9 @@ it.skipIf(!isolation)(
     try {
       // A host, an early peer and a client: three copies on a pool of two.
       const running = execute('scenario run', { names: ['.tmp/draft.gd'], early: 1 }, f.ws.root)
-      let held = 0
-      for (let i = 0; i < 100 && !held; i++) {
-        await Bun.sleep(20)
-        held = poolStatus(f.ws).holders.reduce((total, h) => total + h.slots, 0)
-      }
+      const heldSlots = () => poolStatus(f.ws).holders.reduce((total, h) => total + h.slots, 0)
+      await poll(() => heldSlots() > 0, 100, 20)
+      const held = heldSlots()
       const result = await running
       expect(held).toBe(2)
       expect(result.error).toBeNull()

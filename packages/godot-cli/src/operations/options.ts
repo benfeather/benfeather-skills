@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 import { config } from '../core/config.ts'
 import { files, firstParty, ToolError, type Workspace } from '../core/context.ts'
+import { present } from '../core/narrow.ts'
 import { define } from '../core/operations.ts'
 import { gameOptions, joined, OPTION, words, type Found, type Recipes } from './options-parse.ts'
 
@@ -21,7 +22,7 @@ function knownOptions(ws: Workspace): Set<string> {
     for (const match of readFileSync(join(ws.root, path), 'utf8').matchAll(
       /"(--[a-z][a-z0-9-]*)"/gu,
     ))
-      known.add(match[1]!)
+      known.add(present(match[1], 'an option'))
   return known
 }
 
@@ -53,7 +54,7 @@ function documentCommands(path: string, text: string): Command[] {
     } else if (block) block.push({ line: index + 1, text: line })
     else
       for (const span of line.matchAll(/`([^`]+)`/gu))
-        commands.push({ path, line: index + 1, text: span[1]! })
+        commands.push({ path, line: index + 1, text: present(span[1], 'an option') })
   }
   return commands
 }

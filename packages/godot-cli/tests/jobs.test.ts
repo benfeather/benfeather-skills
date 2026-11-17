@@ -8,7 +8,7 @@ import { atomicJson, readJson } from '../src/core/context.ts'
 import { inspectJob, listJobs, type JobRecord } from '../src/core/job-store.ts'
 import { Job } from '../src/core/jobs.ts'
 import { alive } from '../src/core/locks.ts'
-import { fixture, isolation } from './fixtures.ts'
+import { fixture, isolation, defined } from './fixtures.ts'
 
 const tools = resolve(import.meta.dirname, '../src')
 const cleanup: (() => void)[] = []
@@ -23,7 +23,7 @@ function setup(initial: Readonly<Record<string, string>> = {}) {
 function owned(child: ChildProcess): ChildProcess {
   cleanup.push(() => {
     try {
-      process.kill(-child.pid!, 'SIGKILL')
+      process.kill(-defined(child.pid), 'SIGKILL')
     } catch {
       /* Already gone. */
     }
@@ -41,6 +41,16 @@ async function until<T>(probe: () => T | undefined | false, ms = 15_000): Promis
 }
 const pids = (path: string) =>
   existsSync(path) ? readFileSync(path, 'utf8').split('\n').filter(Boolean).map(Number) : []
+/** The PIDs a fixture has written so far, or false before it has written any. */
+function startedPids(path: string): number[] | false {
+  const found = pids(path)
+  return found.length > 0 && found
+}
+/** The ID of the job a worker has marked, once it has. */
+async function markedJobId(marker: string): Promise<string> {
+  const job = await until(() => existsSync(marker) && readJson<{ jobId: string }>(marker))
+  return job.jobId
+}
 // A zombie awaiting its parent's reap has exited and runs nothing.
 const gone = (pid: number) => !alive(pid)
 
@@ -100,18 +110,18 @@ it.skipIf(!isolation)(
       { names: ['a'], timeout: 60 },
       { GODOT: engine },
     )
-    const [copy] = await until(() => pids(started).length > 0 && pids(started))
-    const id = (await until(() => existsSync(marker) && readJson<{ jobId: string }>(marker))).jobId
+    const [copy] = await until(() => startedPids(started))
+    const id = await markedJobId(marker)
     const worker = inspectJob(f.ws, id).pid
     process.kill(worker, 'SIGKILL')
     await until(() => gone(worker))
     // Nothing stops the copy when its supervisor dies: it runs on in its own process group.
     await Bun.sleep(300)
-    expect(alive(copy!)).toBe(true)
+    expect(alive(defined(copy))).toBe(true)
     // Starting another job finds the first interrupted and reaps the groups it recorded.
     const next = new Job(f.ws, 'fixture', {})
     next.finish('passed', null)
-    await until(() => gone(copy!), 5000)
+    await until(() => gone(defined(copy)), 5000)
     expect(inspectJob(f.ws, id).state).toBe('interrupted')
   },
   30_000,
@@ -121,7 +131,7 @@ it.skipIf(!isolation)(
 function mcpClient(child: ChildProcess) {
   let buffer = ''
   const waiting = new Map<number, (message: unknown) => void>()
-  child.stdout!.on('data', (chunk: Buffer) => {
+  defined(child.stdout).on('data', (chunk: Buffer) => {
     buffer += chunk.toString()
     for (let at = buffer.indexOf('\n'); at >= 0; at = buffer.indexOf('\n')) {
       const message = JSON.parse(buffer.slice(0, at)) as { id?: number }
@@ -133,13 +143,13 @@ function mcpClient(child: ChildProcess) {
   return {
     request(method: string, params: unknown): Promise<unknown> {
       const id = next++
-      child.stdin!.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n')
+      defined(child.stdin).write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n')
       return new Promise((resolve) => {
         waiting.set(id, resolve)
       })
     },
     notify(method: string): void {
-      child.stdin!.write(JSON.stringify({ jsonrpc: '2.0', method }) + '\n')
+      defined(child.stdin).write(JSON.stringify({ jsonrpc: '2.0', method }) + '\n')
     },
   }
 }
@@ -167,11 +177,11 @@ it.skipIf(!isolation)(
       name: 'godot_dev_network_run',
       arguments: { forward: ['sh', '-c', `echo $$ > '${started}'; exec sleep 60`], timeout: 60 },
     }) as Promise<{ result: { structuredContent: { ok: boolean; error: { code: string } } } }>
-    const [sleeper] = await until(() => pids(started).length > 0 && pids(started))
+    const [sleeper] = await until(() => startedPids(started))
     const [job] = listJobs(f.ws)
-    expect(job!.pid).toBe(server.pid!)
+    expect(defined(job).pid).toBe(defined(server.pid))
     const cancel = Bun.spawnSync(
-      [process.execPath, join(tools, 'cli.ts'), '--json', 'job', 'cancel', job!.id],
+      [process.execPath, join(tools, 'cli.ts'), '--json', 'job', 'cancel', defined(job).id],
       { cwd: f.ws.root },
     )
     const result = JSON.parse(cancel.stdout.toString()) as { ok: boolean; data: JobRecord }
@@ -180,9 +190,9 @@ it.skipIf(!isolation)(
     const answer = await call
     expect(answer.result.structuredContent.ok).toBe(false)
     expect(answer.result.structuredContent.error.code).toBe('CANCELLED')
-    await until(() => gone(sleeper!), 5000)
+    await until(() => gone(defined(sleeper)), 5000)
     // The server outlives the cancel and still answers.
-    expect(alive(server.pid!)).toBe(true)
+    expect(alive(defined(server.pid))).toBe(true)
     expect(await client.request('tools/list', {})).toHaveProperty('result.tools')
   },
   30_000,
@@ -197,13 +207,13 @@ it.skipIf(!isolation)(
       forward: ['sh', '-c', `echo $$ > '${started}'; exec sleep 60`],
       timeout: 60,
     })
-    const [sleeper] = await until(() => pids(started).length > 0 && pids(started))
-    const id = (await until(() => existsSync(marker) && readJson<{ jobId: string }>(marker))).jobId
+    const [sleeper] = await until(() => startedPids(started))
+    const id = await markedJobId(marker)
     expect(inspectJob(f.ws, id).dedicated).toBe(true)
     const { cancelJob } = await import('../src/core/jobs.ts')
     expect((await cancelJob(f.ws, id)).state).toBe('cancelled')
-    await until(() => gone(sleeper!), 5000)
-    await until(() => gone(child.pid!), 5000)
+    await until(() => gone(defined(sleeper)), 5000)
+    await until(() => gone(defined(child.pid)), 5000)
   },
   30_000,
 )

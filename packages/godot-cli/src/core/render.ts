@@ -1,6 +1,7 @@
 // Plain-text rendering of operation results for agents and people. JSON stays the machine
 // contract (`--json`, MCP structuredContent); this is what a reader's context window receives.
 
+import { present } from './narrow.ts'
 import { operations, type Result } from './operations.ts'
 
 const MAX_STRING = 3000
@@ -184,7 +185,7 @@ export function tallyLine(
 /** The plain-text form of a result, for the CLI's default output and MCP text content. */
 export function renderResult(result: Result, root: string): string {
   // The job line comes last; a failure's says so, so read through tail it is no started job.
-  const failed = result.ok ? '' : ` failed: ${result.error!.code}`
+  const failed = result.ok ? '' : ` failed: ${present(result.error, 'an error').code}`
   const job = result.jobId === null || result.jobId === '' ? '' : `\njob: ${result.jobId}${failed}`
   if (result.ok) {
     const op =
@@ -194,7 +195,7 @@ export function renderResult(result: Result, root: string): string {
     const body = op?.text ? op.text(result.data) : renderValue(result.data)
     return relativize(`${body || `${result.operation ?? 'operation'}: ok`}${job}`, root)
   }
-  const error = result.error!
+  const error = present(result.error, 'an error')
   const text = isSteps(error.details)
     ? `${error.code}: ${error.message}\n${renderSteps(error.details)}`
     : renderError(error)

@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 
 import { git } from '../src/core/context.ts'
+import { defined } from './fixtures.ts'
 import {
   cleanup,
   commit,
@@ -74,9 +75,9 @@ it("a rerun after a conflict needs nothing more: it opens the PR from the first 
   expect((done.data as MergeData).state).toBe('awaiting-human')
   const [opened] = r.gh.prs()
   expect(opened).toMatchObject({ title: 'Land agent again', labels: ['ready-for-human'] })
-  expect(opened!.body).toStartWith('Closes #34\n')
-  expect(opened!.body).toContain('run --dev and shoot')
-  expect(opened!.body).toContain('`.tmp/shot.png` pinned at `.tmp/evidence/193/shot.png`')
+  expect(defined(opened).body).toStartWith('Closes #34\n')
+  expect(defined(opened).body).toContain('run --dev and shoot')
+  expect(defined(opened).body).toContain('`.tmp/shot.png` pinned at `.tmp/evidence/193/shot.png`')
 }, 30_000)
 
 it('a run whose evidence is refused keeps its PR fields: the rerun with the good evidence alone opens the PR', async () => {
@@ -91,8 +92,8 @@ it('a run whose evidence is refused keeps its PR fields: the rerun with the good
   expect(done.error).toBeNull()
   const [opened] = r.gh.prs()
   expect(opened).toMatchObject({ title: 'Land agent', state: 'MERGED' })
-  expect(opened!.body).toContain('run --dev and shoot')
-  expect(opened!.body).toContain('`.tmp/shot.png` pinned at `.tmp/evidence/193/shot.png`')
+  expect(defined(opened).body).toContain('run --dev and shoot')
+  expect(defined(opened).body).toContain('`.tmp/shot.png` pinned at `.tmp/evidence/193/shot.png`')
 }, 30_000)
 
 it('a first run without the PR fields names them before the gate, the smoke and the push', async () => {

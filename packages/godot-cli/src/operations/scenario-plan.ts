@@ -260,7 +260,7 @@ function runLimit(
 }
 
 /** Why a check stopped at its budget failed, and how to bring it under. */
-export const overBudget = (name: string, seconds: number) =>
+export const overBudget = (name: string, seconds: number): string =>
   `${name}'s copies were stopped at the ${seconds} s budget of a check scenario (scenarios.checkBudget), as a check must not take minutes: play it faster (--speed 8 in its recipe's args, or a timer shortened through the game's debug commands), or, if it is a tuning sweep, shot set or performance measurement judged by a human rather than a check, mark its recipe sweep: true. --timeout lifts the budget for one run.`
 
 /** Whether game options pin the seed (`--seed N` or `--seed=N`), so a run is replayed as it is. */

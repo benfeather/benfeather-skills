@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { workspace } from '../../core/context.ts'
+import { ToolError, workspace } from '../../core/context.ts'
 import { define, type Context } from '../../core/operations.ts'
 import { editorStop } from '../../operations/editor-operations.ts'
 import { forget, gatherEvidence, givesNew, keep, recallInput } from './merge-fields.ts'
@@ -86,7 +86,8 @@ function updateLine(r: MergeReport): string {
 }
 
 function mergedLine(r: MergeReport): string {
-  const u = r.update!
+  const u = r.update
+  if (u === null) throw new ToolError('INTERNAL_ERROR', 'The merge has no update to report.')
   if (u.state === 'already landed')
     return `${r.branch} (${short(u.to)}) is already in ${r.remote}/${r.into}; pulling and cleaning up.`
   if (u.state === 'up to date')
@@ -130,7 +131,8 @@ function scenariosLine(choice: NonNullable<MergeReport['scenarios']>): string {
 }
 
 function prLine(r: MergeReport): string {
-  const pr = r.pr!
+  const pr = r.pr
+  if (pr === null) throw new ToolError('INTERNAL_ERROR', 'The merge has no pull request to report.')
   const rewrote = pr.rewritten
     ? "; rewrote its title and body from this run's fields and evidence, with those kept from the runs before"
     : ''

@@ -11,7 +11,7 @@ import { assertDiskRoom } from './disk.ts'
 const gib = 2 ** 30
 
 /** Gigabytes, to two decimal places: a limit in tests is a fraction of one. */
-export const gigabytes = (bytes: number) => Math.round((bytes / gib) * 100) / 100
+export const gigabytes = (bytes: number): number => Math.round((bytes / gib) * 100) / 100
 
 /** What a run's processes may hold resident: each one, and all of them together. */
 export interface MemoryLimit {
@@ -174,11 +174,22 @@ export function assertRoom(ws: Workspace, needs: Readonly<RoomNeeds>): void {
   if (needs.memory === true) assertMemoryRoom(ws)
 }
 
+export interface MemoryReport {
+  readonly availableGB: number
+  readonly floorGB: number
+  readonly processLimitGB: number
+  readonly source: string
+  readonly scope: string
+}
+
 /**
  * Doctor's memory section: the memory available and its floor, the limit of a Godot process and
  * where it came from, and whether systemd backs it with a scope here.
  */
-export function memoryReport(ws: Workspace, env: Readonly<Record<string, string | undefined>>) {
+export function memoryReport(
+  ws: Workspace,
+  env: Readonly<Record<string, string | undefined>>,
+): MemoryReport {
   const { gb, source } = memorySetting(ws)
   return {
     availableGB: gigabytes(availableBytes()),

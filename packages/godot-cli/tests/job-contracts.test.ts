@@ -10,7 +10,7 @@ import { pinEvidence, type PinReport } from '../src/core/job-evidence.ts'
 import { inspectJob } from '../src/core/job-store.ts'
 import { Job } from '../src/core/jobs.ts'
 import { define, execute } from '../src/core/operations.ts'
-import { useFixtures } from './fixtures.ts'
+import { useFixtures, defined } from './fixtures.ts'
 
 const setup = useFixtures()
 
@@ -53,7 +53,7 @@ it('pinning requires sealed artifacts and preserves their bytes after later over
     artifacts: { preserved: string }[]
   }
   f.write('.tmp/result.log', 'overwritten')
-  expect(readFileSync(manifest.artifacts[0]!.preserved, 'utf8')).toBe('passed')
+  expect(readFileSync(defined(manifest.artifacts[0]).preserved, 'utf8')).toBe('passed')
   expect(() => pinEvidence(f.ws, [job.record.id])).toThrow('changed after')
 })
 it('evidence pin keeps every passed job and names the ones it left out', async () => {
@@ -74,17 +74,17 @@ it('evidence pin keeps every passed job and names the ones it left out', async (
   const ids = [first, failed.record.id, changed, 'no-such-job', last]
   const result = await execute('evidence pin', { ids }, f.ws.root)
   expect(result.ok).toBe(false)
-  expect(result.error!.code).toBe('EVIDENCE_PARTIAL')
+  expect(defined(result.error).code).toBe('EVIDENCE_PARTIAL')
   for (const id of [failed.record.id, changed, 'no-such-job'])
-    expect(result.error!.message).toContain(id)
-  const report = result.error!.details as PinReport
+    expect(defined(result.error).message).toContain(id)
+  const report = defined(result.error).details as PinReport
   expect(report.pinned).toEqual([first, last])
   expect(report.failed.map((item) => [item.id, item.code])).toEqual([
     [failed.record.id, 'EVIDENCE_FAILED'],
     [changed, 'EVIDENCE_CHANGED'],
-    ['no-such-job', report.failed[2]!.code],
+    ['no-such-job', defined(report.failed[2]).code],
   ])
-  const manifest = JSON.parse(readFileSync(report.manifest!, 'utf8')) as {
+  const manifest = JSON.parse(readFileSync(defined(report.manifest), 'utf8')) as {
     jobs: { id: string }[]
     artifacts: { preserved: string }[]
   }
@@ -94,12 +94,12 @@ it('evidence pin keeps every passed job and names the ones it left out', async (
     'first',
     'last',
   ])
-  expect(readdirSync(dirname(report.manifest!)).toSorted()).toEqual(
+  expect(readdirSync(dirname(defined(report.manifest))).toSorted()).toEqual(
     [...manifest.artifacts.map((a) => basename(a.preserved)), 'manifest.json'].toSorted(),
   )
   const none = await execute('evidence pin', { ids: [failed.record.id] }, f.ws.root)
-  expect(none.error!.code).toBe('EVIDENCE_FAILED')
-  expect((none.error!.details as PinReport).manifest).toBeNull()
+  expect(defined(none.error).code).toBe('EVIDENCE_FAILED')
+  expect((defined(none.error).details as PinReport).manifest).toBeNull()
   const all = await execute('evidence pin', { ids: [first, last] }, f.ws.root)
   expect(all.ok).toBe(true)
   expect((all.data as PinReport).pinned).toEqual([first, last])
@@ -119,6 +119,6 @@ it('job failures keep diagnostics and release ownership', async () => {
     result = await execute('fixture failure', {}, f.ws.root)
   expect(result.ok).toBe(false)
   expect(result.jobId).not.toBeNull()
-  expect(inspectJob(f.ws, result.jobId!).state).toBe('failed')
+  expect(inspectJob(f.ws, defined(result.jobId)).state).toBe('failed')
   expect(existsSync(join(f.ws.state, 'locks/workspace'))).toBe(false)
 })

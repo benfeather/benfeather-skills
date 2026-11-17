@@ -45,15 +45,14 @@ function toolResult(result: Result, ws: Workspace, note = '') {
  */
 export async function callOperation(
   ws: Workspace,
-  name: string,
-  input: unknown,
-  signal: AbortSignal,
+  call: Readonly<{ name: string; input: unknown; signal: AbortSignal }>,
   started = codeStamp(ws),
-) {
+): Promise<ReturnType<typeof toolResult>> {
+  const { name, input, signal } = call
   const stale = codeStamp(ws) > started
   const result = stale
-    ? await freshResult(ws, name, input, signal)
-    : await execute(name, input, ws.root, signal)
+    ? await freshResult(ws, name, input, { signal })
+    : await execute(name, input, ws.root, { signal })
   return toolResult(result, ws, stale ? freshNote : '')
 }
 
@@ -78,17 +77,16 @@ export function routedCheckout(ws: Workspace, checkout?: string): Workspace | nu
  * its branch may carry another profile and other extensions than this server loaded.
  */
 async function routedCall(target: Workspace, name: string, input: unknown, signal: AbortSignal) {
-  return toolResult(await freshResult(target, name, input, signal), target)
+  return toolResult(await freshResult(target, name, input, { signal }), target)
 }
 
 /** A tool call: on the checkout it names, or on this server's. */
 export function callTool(
   ws: Workspace,
-  name: string,
-  input: Readonly<Record<string, unknown>>,
-  signal: AbortSignal,
+  call: Readonly<{ name: string; input: Readonly<Record<string, unknown>>; signal: AbortSignal }>,
   started: number,
 ): Promise<ReturnType<typeof toolResult>> {
+  const { name, input, signal } = call
   const { checkout, ...rest } = input as { checkout?: string }
   let target: Workspace | null
   try {
@@ -98,7 +96,7 @@ export function callTool(
     return Promise.resolve(toolResult(failure(name, error), ws))
   }
   return target === null
-    ? callOperation(ws, name, rest, signal, started)
+    ? callOperation(ws, { name, input: rest, signal }, started)
     : routedCall(target, name, rest, signal)
 }
 
@@ -146,7 +144,7 @@ function repoServer(ws: Workspace): McpServer {
         outputSchema: resultSchema,
         annotations: { readOnlyHint: false, openWorldHint: false },
       },
-      (input, extra) => callTool(ws, name, input, extra.signal, started),
+      (input, extra) => callTool(ws, { name, input, signal: extra.signal }, started),
     )
   }
   return server

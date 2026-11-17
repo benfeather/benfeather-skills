@@ -38,7 +38,7 @@ export function exportPresets(text: string): ExportPreset[] {
   ) ?? []) {
     const header =
       section.split(/^\[/mu)[0] === ''
-        ? section.slice(section.indexOf(']') + 1).split(/^\[/mu)[0]!
+        ? (section.slice(section.indexOf(']') + 1).split(/^\[/mu)[0] ?? '')
         : section
     const get = (key: string) => presetValue(header, key)
     const name = get('name')

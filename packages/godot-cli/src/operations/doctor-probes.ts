@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { config } from '../core/config.ts'
 import { versionAtLeast } from '../core/environment.ts'
 import { memoryReport } from '../core/memory.ts'
+import { present } from '../core/narrow.ts'
 import type { Context } from '../core/operations.ts'
 import { run } from '../core/process.ts'
 import { sheetFont } from './sheet-font.ts'
@@ -46,8 +47,8 @@ export async function capabilities(ctx: Context): Promise<Record<string, unknown
   ]
   for (const [name, command, floor] of checks) found[name] = await probeVersion(ctx, command, floor)
   for (const name of [
-    config(ctx.ws).format.gdscript[0]!,
-    config(ctx.ws).format.lint[0]!,
+    present(config(ctx.ws).format.gdscript[0], 'a gdscript format command'),
+    present(config(ctx.ws).format.lint[0], 'a lint command'),
     'unshare',
     'ip',
     'Xvfb',

@@ -6,7 +6,7 @@ import { privateCommand } from '../core/environment.ts'
 import { withGpu } from '../core/gpu-lease.ts'
 import { engineMemory } from '../core/memory.ts'
 import { type Context, jobOf } from '../core/operations.ts'
-import { run } from '../core/process.ts'
+import { run, type ProcessResult } from '../core/process.ts'
 import { withSlots } from '../core/slots.ts'
 import { scenarioWorker, type ScenarioWork } from '../operations/scenario-copies.ts'
 
@@ -39,7 +39,12 @@ export function runSlots(
  * machine's pool for each copy (runSlots), after the machine's GPU lease for a run drawn on the
  * card: the job's side of a run.
  */
-export async function launchWork(ctx: Context, work: ScenarioWork, file: string, label: string) {
+export async function launchWork(
+  ctx: Context,
+  work: ScenarioWork,
+  file: string,
+  label: string,
+): Promise<{ result: ProcessResult; note: string | undefined }> {
   let note: string | undefined
   // Each copy is held to the per-process limit, and the run to that times its copies.
   const memory = engineMemory(ctx.ws, copyCount(work.recipe))

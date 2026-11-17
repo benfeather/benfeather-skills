@@ -6,7 +6,7 @@ import { execute } from '../src/core/operations.ts'
 import { importProject, ensureImportCache } from '../src/operations/godot.ts'
 import '../src/operations/index.ts'
 import { cache, fakeEngine, fakeEditor } from './fake-engine.ts'
-import { fixture, isolation } from './fixtures.ts'
+import { fixture, isolation, defined } from './fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -51,7 +51,7 @@ it('the class cache scan finds new, moved and removed classes, and skips hidden 
     ],
     removed: [{ name: 'Gone', path: 'gone.gd' }],
   })
-  const drift = classCacheDrift(f.ws)!
+  const drift = defined(classCacheDrift(f.ws))
   expect(describeDrift(drift)).toBe(
     'still lists deleted Gone and lists Alpha at its old path and lacks HivePlanner',
   )
@@ -74,7 +74,7 @@ it('a cache left with only deleted classes is what a rescan keeps and a restart 
       ['Lost', 'lost.gd'],
     ]),
   )
-  const deleted = classCacheDrift(f.ws)!
+  const deleted = defined(classCacheDrift(f.ws))
   expect(onlyRemoved(deleted)).toBe(true)
   expect(describeDrift(deleted)).toBe('still lists deleted Gone, Lost')
   expect(
@@ -140,7 +140,7 @@ it.skipIf(!isolation)(
     const failed = await execute('engine run', { forward }, f.ws.root)
     expect(failed.error?.code).toBe('ENGINE_ERROR')
     expect(failed.error?.message).toContain('SCRIPT ERROR: Invalid call')
-    expect((failed.error!.details as { errors: string[] }).errors).toHaveLength(1)
+    expect((defined(failed.error).details as { errors: string[] }).errors).toHaveLength(1)
     const allowed = await execute('engine run', { forward, allowErrors: true }, f.ws.root)
     expect(allowed.ok).toBe(true)
   },

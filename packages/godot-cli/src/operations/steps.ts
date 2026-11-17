@@ -1,4 +1,5 @@
 import { ToolError } from '../core/context.ts'
+import { present } from '../core/narrow.ts'
 import type { Context, Result } from '../core/operations.ts'
 import { isSteps, tallyLine } from '../core/render.ts'
 
@@ -64,7 +65,7 @@ export function stepRunner(ctx: Pick<Context, 'signal'>): {
       branches.map((branch, i) =>
         branch(
           stepInto(ctx, (result) => {
-            kept[i]!.push(result)
+            present(kept[i], 'a step list').push(result)
           }),
         ),
       ),

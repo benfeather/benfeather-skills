@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { classDeclaration } from '../core/class-cache.ts'
 import { cleanEnv, git, gitPath, type Workspace } from '../core/context.ts'
+import { present } from '../core/narrow.ts'
 import {
   loadable,
   reached,
@@ -96,10 +97,14 @@ export function testReach(
   const shared = changed.find((path) => everyTest.has(path))
   if (shared !== undefined) return { reason: `${shared} loads with the autoloads` }
   const reaches = new Map(tests.map((test) => [test, reached(graph, [test])]))
-  const selected = tests.filter((test) => changed.some((path) => reaches.get(test)!.has(path)))
+  const selected = tests.filter((test) =>
+    changed.some((path) => present(reaches.get(test), 'a reach set').has(path)),
+  )
   const memo = new Map<string, boolean>()
   const unreached = changed.filter(
-    (path) => loadable(ws, path, memo) && tests.every((test) => !reaches.get(test)!.has(path)),
+    (path) =>
+      loadable(ws, path, memo) &&
+      tests.every((test) => !present(reaches.get(test), 'a reach set').has(path)),
   )
   const named = changed.slice(0, showUnreached).join(', ')
   const more = changed.length > showUnreached ? ` and ${changed.length - showUnreached} more` : ''
@@ -115,7 +120,11 @@ function parseStatus(text: string): Change[] {
   const fields = text.split('\0')
   const changes: Change[] = []
   for (let i = 0; i + 1 < fields.length; i += 2)
-    if (fields[i] !== '') changes.push({ status: fields[i]!.charAt(0), path: fields[i + 1]! })
+    if (fields[i] !== '')
+      changes.push({
+        status: present(fields[i], 'a status').charAt(0),
+        path: present(fields[i + 1], 'a path'),
+      })
   return changes
 }
 

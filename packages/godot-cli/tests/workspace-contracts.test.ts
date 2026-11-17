@@ -7,7 +7,7 @@ import { expect, it } from 'vitest'
 
 import { changedFiles, cleanEnv, git, localPath, provenance } from '../src/core/context.ts'
 import { execute } from '../src/core/operations.ts'
-import { useFixtures } from './fixtures.ts'
+import { useFixtures, defined } from './fixtures.ts'
 
 const setup = useFixtures()
 
@@ -34,7 +34,7 @@ it('wait reads an absolute path outside the checkout, but a relative one stays i
       { file: '../elsewhere.log', pattern: 'x', timeout: 1 },
       f.ws.root,
     )
-    expect(relative.error!.code).toBe('PATH_OUTSIDE_WORKSPACE')
+    expect(defined(relative.error).code).toBe('PATH_OUTSIDE_WORKSPACE')
   } finally {
     rmSync(outside, { recursive: true, force: true })
   }

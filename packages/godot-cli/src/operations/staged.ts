@@ -3,6 +3,7 @@ import { dirname, join, relative } from 'node:path'
 
 import { config } from '../core/config.ts'
 import { cleanEnv, localPath, ToolError, type Workspace } from '../core/context.ts'
+import { present } from '../core/narrow.ts'
 import { selectFiles } from './checks.ts'
 
 // Root files Godot reads; any other root file (package.json, a Markdown page) leaves the game as it is.
@@ -71,7 +72,7 @@ export function skipsToolkit(
   const read = (path: string) =>
     toolConfigFile.test(path) ||
     sources.some((source) => path === source || path.startsWith(`${source}/`))
-  return !paths.some(read)
+  return !paths.some((path) => read(path))
 }
 
 /**
@@ -151,7 +152,7 @@ export async function onStagedTree<T>(ws: Workspace, action: () => Promise<T>): 
   if (left.length > 0)
     throw new ToolError(
       'UNSTAGED_LEFT',
-      `A gate stopped before putting back the unstaged changes it set aside: run \`git apply ${join(dir, left[0]!)}\`, delete the patch, and commit again.`,
+      `A gate stopped before putting back the unstaged changes it set aside: run \`git apply ${join(dir, present(left[0], 'a patch file'))}\`, delete the patch, and commit again.`,
     )
   const aside = join(ws.state, 'untracked')
   if (existsSync(aside))

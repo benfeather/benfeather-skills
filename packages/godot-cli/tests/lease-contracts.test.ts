@@ -9,7 +9,7 @@ import { listJobs } from '../src/core/job-store.ts'
 import { Job } from '../src/core/jobs.ts'
 import { alive, lease } from '../src/core/locks.ts'
 import { define, execute, operations } from '../src/core/operations.ts'
-import { cliPath, useFixtures } from './fixtures.ts'
+import { cliPath, useFixtures, defined } from './fixtures.ts'
 
 const setup = useFixtures()
 
@@ -27,7 +27,7 @@ it('an exclusive operation waits for a held lease as long as it says, naming the
   try {
     const busy = await execute('fixture waiter', {}, f.ws.root)
     expect(busy.error).toMatchObject({ code: 'RESOURCE_BUSY' })
-    expect(busy.error!.message).toContain('scenario run (pid ')
+    expect(defined(busy.error).message).toContain('scenario run (pid ')
     const said: string[] = []
     const error = console.error
     console.error = (line: string) => {
@@ -76,15 +76,15 @@ it("a commit's gate that can't get the lease names the holder's job and says no 
   }
 }, 30_000)
 it('scenario run, format and the gate wait long for the lease, other exclusive operations 90 s', () => {
-  expect(operations.get('scenario run')!.leaseWaitMs({ names: ['x'] })).toBe(1_800_000)
-  expect(operations.get('scenario run')!.leaseWaitMs({ names: ['x'], wait: 5 })).toBe(5000)
-  expect(operations.get('verify')!.leaseWaitMs({})).toBe(600_000)
+  expect(defined(operations.get('scenario run')).leaseWaitMs({ names: ['x'] })).toBe(1_800_000)
+  expect(defined(operations.get('scenario run')).leaseWaitMs({ names: ['x'], wait: 5 })).toBe(5000)
+  expect(defined(operations.get('verify')).leaseWaitMs({})).toBe(600_000)
   // format waits out a scenario run holding the checkout, as merge's wait does.
-  expect(operations.get('format')!.leaseWaitMs({})).toBe(1_800_000)
-  expect(operations.get('format')!.leaseWaitMs({ wait: 5 })).toBe(5000)
-  expect(operations.get('format')!.description).toContain('1800 s by default')
-  expect(operations.get('format')!.description).toMatch(/RESOURCE_BUSY/u)
-  expect(operations.get('assets move')!.leaseWaitMs({ from: 'a', to: 'b' })).toBe(90_000)
+  expect(defined(operations.get('format')).leaseWaitMs({})).toBe(1_800_000)
+  expect(defined(operations.get('format')).leaseWaitMs({ wait: 5 })).toBe(5000)
+  expect(defined(operations.get('format')).description).toContain('1800 s by default')
+  expect(defined(operations.get('format')).description).toMatch(/RESOURCE_BUSY/u)
+  expect(defined(operations.get('assets move')).leaseWaitMs({ from: 'a', to: 'b' })).toBe(90_000)
 })
 it("a commit's gate stops, cancelling its job, when the commit that ran it dies", async () => {
   const f = setup()
@@ -110,10 +110,15 @@ it("a commit's gate stops, cancelling its job, when the commit that ran it dies"
     await until(() => !alive(gate), 5000)
     expect(gateJob()?.state).toBe('cancelled')
   } finally {
-    if (gate > 0 && alive(gate)) process.kill(gate, 'SIGKILL')
+    killIfAlive(gate)
     release()
   }
 }, 30_000)
+
+/** Kills the process unless it is unset or gone. */
+function killIfAlive(pid: number): void {
+  if (pid > 0 && alive(pid)) process.kill(pid, 'SIGKILL')
+}
 
 /** Resolves once `done` holds, polling; rejects after `timeoutMs`. */
 async function until(done: () => boolean, timeoutMs = 15_000): Promise<void> {

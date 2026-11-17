@@ -61,10 +61,13 @@ export async function freshResult(
   ws: Workspace,
   name: string,
   input: unknown,
-  signal: AbortSignal,
-  env: Readonly<Record<string, string | undefined>> = process.env,
-  cli = join(toolRoot, 'src/cli.ts'),
+  options: Readonly<{
+    signal: AbortSignal
+    env?: Readonly<Record<string, string | undefined>>
+    cli?: string
+  }>,
 ): Promise<Result> {
+  const { signal, env = process.env, cli = join(toolRoot, 'src/cli.ts') } = options
   const child = spawn(process.execPath, [cli, ...name.split(' '), '--input', '-', '--json'], {
     cwd: ws.root,
     env,

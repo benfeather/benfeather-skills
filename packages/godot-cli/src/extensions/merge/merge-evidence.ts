@@ -3,6 +3,7 @@ import { basename, dirname, join, resolve, sep } from 'node:path'
 
 import { readablePath, ToolError, workspace, type Workspace } from '../../core/context.ts'
 import { pinEvidence } from '../../core/job-evidence.ts'
+import { present } from '../../core/narrow.ts'
 import type { MergeReport } from './merge-target.ts'
 
 function jobOwner(candidates: readonly (Workspace | null)[], item: string): Workspace | null {
@@ -70,7 +71,7 @@ function gatherEvidence(
   if (failed.length === 0) return found
   for (const f of found) if (f.kind === 'job') rmSync(f.from, { recursive: true, force: true })
   throw new ToolError(
-    failed.length === 1 ? failed[0]!.code : 'EVIDENCE_REJECTED',
+    failed.length === 1 ? present(failed[0], 'a failed evidence check').code : 'EVIDENCE_REJECTED',
     `Nothing merged: ${failed.length} of ${items.length} evidence items can't be used. ${failed.map((f) => `${f.item}: ${f.code} ${f.message}`).join('; ')}. Rerun the jobs on the final tree, or leave these out.`,
     { failed },
   )

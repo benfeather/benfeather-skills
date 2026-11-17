@@ -7,6 +7,23 @@ import { afterEach } from 'vitest'
 import { git, workspace, type Workspace } from '../src/core/context.ts'
 
 /** The godot-dev package, and its command line. */
+/** The value, or a thrown error when it is missing: a test's narrowing for what must be there. */
+export function defined<T>(value: T, what = 'value'): NonNullable<T> {
+  if (value === undefined || value === null) throw new Error(`expected ${what} to be defined`)
+  return value
+}
+
+/** Sets an environment variable, or deletes it when `value` is undefined: a test's restore. */
+export function restoreEnv(name: string, value: string | undefined): void {
+  if (value === undefined) delete process.env[name]
+  else process.env[name] = value
+}
+
+/** Waits, up to `tries` checks `ms` apart, until `done` holds; it does not fail when it never does. */
+export async function poll(done: () => boolean, tries = 100, ms = 10): Promise<void> {
+  for (let i = 0; i < tries && !done(); i++) await Bun.sleep(ms)
+}
+
 export const packageRoot = resolve(import.meta.dirname, '..')
 export const cliPath = join(packageRoot, 'src/cli.ts')
 /** Where tests make their fixtures, fakes and pools. */

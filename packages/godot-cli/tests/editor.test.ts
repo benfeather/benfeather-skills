@@ -6,6 +6,7 @@ import { afterEach, expect, it } from 'vitest'
 import { alive } from '../src/core/locks.ts'
 import { editorProject, editorWorktree } from './editor-project.ts'
 import { cli, humanEditor, recordedCalls, recordedServers, type Fakes } from './fakes.ts'
+import { defined } from './fixtures.ts'
 import { inProcess } from './in-process.ts'
 
 const cleanup: (() => void)[] = []
@@ -20,6 +21,12 @@ const project = (files: Readonly<Record<string, string>> = {}) =>
 
 function godotLog(f: Readonly<Fakes>): string[] {
   return existsSync(f.godotLog) ? readFileSync(f.godotLog, 'utf8').trim().split('\n') : []
+}
+
+/** The file or files a recorded call was for. */
+function callTarget(args: Readonly<Record<string, unknown>>): string {
+  const target = (args['file_path'] ?? args['file_paths'] ?? '') as string | string[]
+  return String(target)
 }
 
 it('restart closes an editor the human started, reopens it on its display and waits for its registration', async () => {
@@ -59,7 +66,7 @@ it('start says the editor never answered, and that it still runs, rather than re
   )
   expect(result.error?.code).toBe('EDITOR_NOT_READY')
   expect(result.error?.message).toContain('still running')
-  expect((result.error!.details as { tries: number }).tries).toBeGreaterThan(0)
+  expect((defined(result.error).details as { tries: number }).tries).toBeGreaterThan(0)
 }, 30_000)
 
 it('restart kills an editor that ignores the request to quit once its grace runs out', async () => {
@@ -103,7 +110,7 @@ it("a worktree's editor opens on a private display with ports of its own, and st
   expect(started.display).toMatch(/^:\d+$/u)
   expect(started.display).not.toBe(':human')
   expect(godotLog(f)).toContain(`editor ${registry.pid} ${started.display}`)
-  const args = godotLog(f).find((line) => line.startsWith(`args ${registry.pid} `)) ?? ''
+  const args = defined(godotLog(f).find((line) => line.startsWith(`args ${registry.pid} `)))
   expect(args).toContain('--display-driver x11')
   expect(args).toContain(`--debug-server tcp://127.0.0.1:${started.ports.debug}`)
   expect(args).toContain(`--dap-port ${started.ports.dap} --lsp-port ${started.ports.lsp}`)
@@ -131,7 +138,7 @@ it("a worktree's editor opens on a private display with ports of its own, and st
 it("a worktree's editor without Xvfb on PATH fails saying where Xvfb comes from", async () => {
   const { root, f } = project()
   const wt = worktree(root, 'side')
-  const path = (process.env['PATH'] ?? '')
+  const path = defined(process.env['PATH'])
     .split(':')
     .filter((dir) => !existsSync(join(dir, 'Xvfb')))
     .join(':')
@@ -230,10 +237,7 @@ it('script-write pushes several scripts one at a time, a new class_name first', 
   expect(result.error).toBeNull()
   const calls = recordedCalls(f)
     .filter((c) => c.name !== 'discover_tools')
-    .map(
-      (c) =>
-        `${c.name} ${String((c.args['file_path'] ?? c.args['file_paths'] ?? '') as string | string[])}`,
-    )
+    .map((c) => `${c.name} ${callTarget(c.args)}`)
   const each = (path: string) => [
     `script_write ${path}`,
     `editor_refresh ${path}`,

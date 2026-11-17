@@ -1,3 +1,4 @@
+import { present } from '../core/narrow.ts'
 import { operations } from '../core/operations.ts'
 
 // A game option, as a scenario recipe or a documented command passes it. A command-line option that
@@ -52,7 +53,7 @@ type Kind = 'scenario' | 'play' | 'engine' | 'legacy'
 function lastCommand(list: readonly string[]): { at: number; kind: Kind; skip: number } | null {
   let found: { at: number; kind: Kind; skip: number } | null = null
   for (let i = 0; i < list.length; i++) {
-    const word = list[i]!
+    const word = present(list[i], 'a word')
     if (LEGACY.test(word)) found = { at: i, kind: 'legacy', skip: 1 }
     else if (TOOLKIT.test(word)) {
       const [a, b] = [list[i + 1], list[i + 2]]
@@ -138,7 +139,9 @@ function scenarioRun(rest: readonly string[], recipes: Recipes): Parsed {
 function legacy(name: string, rest: readonly string[]): Parsed {
   if (name === 'two_copies.sh' || name === 'repeat_scenario.sh') {
     const at = rest.findIndex((word) => word.endsWith('.gd'))
-    return at < 0 ? { game: [] } : { game: rest.slice(at + 1), scenario: scriptPath(rest[at]!) }
+    return at < 0
+      ? { game: [] }
+      : { game: rest.slice(at + 1), scenario: scriptPath(present(rest[at], 'the scenario path')) }
   }
   if (name === 'play.sh')
     return { game: rest.filter((word, i) => word !== '--copies' && rest[i - 1] !== '--copies') }
@@ -152,7 +155,7 @@ function parse(list: readonly string[], recipes: Recipes): Parsed {
   if (command.kind === 'scenario') return scenarioRun(rest, recipes)
   if (command.kind === 'play') return { game: toolkitArgs('play', rest) }
   if (command.kind === 'engine') return { game: afterSeparator(rest, 2) }
-  return legacy(list[command.at]!.replace(/^.*\//u, ''), rest)
+  return legacy(present(list[command.at], 'the command word').replace(/^.*\//u, ''), rest)
 }
 
 // The game's options among a command line's words, and the scenario the command plays: the one

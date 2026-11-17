@@ -64,9 +64,16 @@ function psProcesses(): (ProcessEntry & ProcessMemory)[] {
     .flatMap((line) => {
       const match = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/u.exec(line)
       if (!match) return []
-      const [pid, ppid, pgid, rss] = match.slice(1, 5).map(Number)
       const command = (match[5] ?? '').split(' ')
-      return [{ pid: pid!, ppid: ppid!, pgid: pgid!, rssBytes: rss! * 1024, command }]
+      return [
+        {
+          pid: Number(match[1]),
+          ppid: Number(match[2]),
+          pgid: Number(match[3]),
+          rssBytes: Number(match[4]) * 1024,
+          command,
+        },
+      ]
     })
 }
 
@@ -78,7 +85,8 @@ function runMembers<T extends ProcessEntry>(entries: readonly T[], leader: numbe
   const members = new Map<number, T>()
   const queue = entries.filter((entry) => entry.pid === leader || entry.pgid === leader)
   while (queue.length > 0) {
-    const entry = queue.pop()!
+    const entry = queue.pop()
+    if (entry === undefined) break
     if (members.has(entry.pid)) continue
     members.set(entry.pid, entry)
     queue.push(...(children.get(entry.pid) ?? []))

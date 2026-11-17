@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 import { files, firstParty, type Workspace } from './context.ts'
+import { present } from './narrow.ts'
 
 /** Where Godot keeps the global `class_name` registry it builds on import. */
 const classCachePath = '.godot/global_script_class_cache.cfg'
@@ -50,7 +51,8 @@ function cachedClasses(ws: Workspace): Map<string, string> | null {
   const path = join(ws.root, classCachePath)
   if (!existsSync(path)) return null
   const cached = new Map<string, string>()
-  for (const match of readFileSync(path, 'utf8').matchAll(entry)) cached.set(match[1]!, match[2]!)
+  for (const match of readFileSync(path, 'utf8').matchAll(entry))
+    cached.set(present(match[1], 'a class'), present(match[2], 'its parent'))
   return cached
 }
 

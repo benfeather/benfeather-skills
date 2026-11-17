@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { classDeclaration, hiddenFromImport } from '../core/class-cache.ts'
 import { files, type Workspace } from '../core/context.ts'
+import { present } from '../core/narrow.ts'
 
 // What each file Godot imports can load, from a scan of its text without the engine: the files it
 // names by res:// path, by uid:// or by class_name. A res:// path that names no file (one a script
@@ -66,7 +67,8 @@ export function loadable(ws: Workspace, path: string, memo: Map<string, boolean>
 }
 
 /** Whether the path is outside every hidden folder, as all Godot can load is. */
-export const visible = (path: string) => !path.split('/').some((part) => part.startsWith('.'))
+export const visible = (path: string): boolean =>
+  !path.split('/').some((part) => part.startsWith('.'))
 // An add-on knows the game only by the paths its caller gives it at run time.
 const intoGame = (from: string, to: string) =>
   from.startsWith('addons/') && !to.startsWith('addons/')
@@ -77,7 +79,9 @@ function namesIn(path: string, text: string): Names {
   // A bare res:// in an add-on is a path check or a root its caller's paths start from, not a load.
   const bare = !path.startsWith('addons/')
   return {
-    paths: [...settings.matchAll(resPath)].map((m) => m[1]!).filter((p) => bare || p !== ''),
+    paths: [...settings.matchAll(resPath)]
+      .map((m) => present(m[1], 'a path'))
+      .filter((p) => bare || p !== ''),
     uids: settings.match(uidPath) ?? [],
     words: path.endsWith('.gd')
       ? [...new Set(text.replaceAll(stringOrComment, '').match(identifier))]

@@ -49,6 +49,15 @@ function editorStart(
   return startEditor(ctx, display)
 }
 
+/** What `openEditor` found: an editor already open, or the one it started and how it answered. */
+export type OpenedEditor =
+  | { running: true; pids: number[] }
+  | {
+      started: { pid: number; log: string; ports?: EditorPorts; display?: string }
+      registry: { pid: number; port: number }
+      answered: number
+    }
+
 /**
  * Opens the editor and returns once it has registered and answered a call, as start and restart
  * both do; an editor already open is returned as it is.
@@ -58,7 +67,7 @@ export async function openEditor(
   closed: readonly number[],
   display: Readonly<Record<string, string>>,
   deadline: number,
-) {
+): Promise<OpenedEditor> {
   const scan = scanMark(ctx.ws)
   const launched = await editorStart(ctx, display)
   if (!('identity' in launched)) return launched
@@ -81,7 +90,7 @@ export async function editorRestart(
   const started = Date.now()
   const old = openEditors(ctx.ws, true)
   // Reopen on the display the closed editor used, which an agent's shell may lack.
-  const display = old.length > 0 ? displayOf(old[0]!) : {}
+  const display = old[0] === undefined ? {} : displayOf(old[0])
   const closed = await quitEditors(ctx, old, input.grace * 1000)
   await stopProcess(ctx, 'editor')
   const opened = await openEditor(ctx, old, display, started + input.timeout * 1000)

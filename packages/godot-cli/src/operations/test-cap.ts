@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 
+import { present } from '../core/narrow.ts'
 import type { GateTestResult } from './test-junit.ts'
 
 // GUT has no limit on a test's time, so a run's log is watched for the test function GUT is in: one
@@ -32,12 +33,16 @@ export function runningTest(text: string): RunningTest | undefined {
     const heading = scriptHeading.exec(line)
     const test = testStart.exec(line)
     if (heading !== null) {
-      const file = heading[1]!
+      const file = present(heading[1], 'a file')
       const prefix = basename(file, '.gd') + (heading[2] === undefined ? '' : `.${heading[2]}`)
       script = { file, prefix }
       running = { file, name: `${prefix}'s before_all`, marker }
     } else if (test !== null && script !== undefined)
-      running = { file: script.file, name: `${script.prefix}.${test[1]!}`, marker }
+      running = {
+        file: script.file,
+        name: `${script.prefix}.${present(test[1], 'a test name')}`,
+        marker,
+      }
     else if (summary.test(line)) running = undefined
   }
   return running

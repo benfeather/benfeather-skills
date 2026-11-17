@@ -88,7 +88,7 @@ export function displayOf(pid: number): Record<string, string> {
     return Object.fromEntries(
       entries
         .map((entry) => [entry.slice(0, entry.indexOf('=')), entry.slice(entry.indexOf('=') + 1)])
-        .filter(([key]) => displayKeys.includes(key!)),
+        .filter(([key]) => key !== undefined && displayKeys.includes(key)),
     ) as Record<string, string>
   } catch {
     return {}

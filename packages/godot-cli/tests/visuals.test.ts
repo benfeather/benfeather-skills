@@ -13,7 +13,7 @@ import { git } from '../src/core/context.ts'
 import { execute, operations } from '../src/core/operations.ts'
 import { imageArgument } from '../src/operations/image-paths.ts'
 import { sheetCommand, tileArguments } from '../src/operations/visuals.ts'
-import { fixture } from './fixtures.ts'
+import { fixture, defined } from './fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -88,7 +88,7 @@ it('an image argument is a file, or a file and the label after its =', () => {
     source: join(root, 'shots/c.png'),
     label: 'Dusk = late',
   })
-  expect(() => imageArgument(ctx, 'shots/none.png=x')).toThrow()
+  expect(() => imageArgument(ctx, 'shots/none.png=x')).toThrow('No file shots/none.png=x')
 })
 
 it("an image may be in the project's user:// folder, by user:// path or the resolved one", () => {
@@ -128,7 +128,7 @@ it('the CLI waits for a failed sheet and ends its output with that failure', asy
   const error = vi.spyOn(console, 'error').mockImplementation(() => {})
   try {
     await runOperation(
-      operations.get('image sheet')!,
+      defined(operations.get('image sheet')),
       ['.tmp/x.png', '/etc/hostname'],
       () => Promise.resolve(''),
       { json: false, quiet: false },

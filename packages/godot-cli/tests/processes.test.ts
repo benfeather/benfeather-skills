@@ -6,7 +6,7 @@ import { afterEach, expect, it } from 'vitest'
 import { atomicJson, ToolError } from '../src/core/context.ts'
 import { alive, lease } from '../src/core/locks.ts'
 import { requireSuccess, run, waitForLog } from '../src/core/process.ts'
-import { fixture } from './fixtures.ts'
+import { fixture, poll } from './fixtures.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
 afterEach(() => {
@@ -16,6 +16,20 @@ function setup() {
   const f = fixture()
   fixtures.push(f)
   return f
+}
+
+/** Whether the process has exited: gone, or a briefly unreaped zombie, which cannot execute code. */
+function exited(pid: number): boolean {
+  if (!alive(pid)) return true
+  try {
+    return readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1]?.startsWith('Z') === true
+  } catch {
+    return true
+  }
+}
+
+function failFirst(value: number): void {
+  if (value === 1) throw new Error('fixture')
 }
 
 it('leases reject concurrent ownership and release cleanly', async () => {
@@ -54,7 +68,7 @@ it('waiting leases respect cancellation', async () => {
   setTimeout(() => {
     controller.abort()
   }, 60)
-  await expect(waiting).rejects.toThrow()
+  await expect(waiting).rejects.toThrow('The operation was aborted')
   release()
 })
 it('subprocess arguments remain literal without shell interpolation', async () => {
@@ -103,19 +117,12 @@ it('cancellation stops owned grandchildren', async () => {
     ],
     { cwd: f.ws.root, signal: controller.signal },
   )
-  for (let i = 0; i < 100 && !existsSync(file); i++) await Bun.sleep(10)
+  await poll(() => existsSync(file))
   const pid = Number(readFileSync(file, 'utf8'))
   controller.abort()
-  await expect(task).rejects.toThrow()
-  for (let i = 0; i < 100 && alive(pid); i++) await Bun.sleep(10)
-  // A briefly unreaped zombie has exited and cannot execute code.
-  let zombie = false
-  try {
-    zombie = readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1]?.startsWith('Z') ?? false
-  } catch {
-    /* Reaped. */
-  }
-  expect(!alive(pid) || zombie).toBe(true)
+  await expect(task).rejects.toThrow('The operation was aborted')
+  await poll(() => !alive(pid))
+  expect(exited(pid)).toBe(true)
 })
 it('compile failures stop a process before its normal timeout', async () => {
   const f = setup(),
@@ -170,7 +177,7 @@ it('bounded worker pools preserve order and settle active workers before failure
   expect(maximum).toBe(2)
   await expect(
     concurrentMap([1, 2], 2, async (value) => {
-      if (value === 1) throw new Error('fixture')
+      failFirst(value)
       active++
       await Bun.sleep(20)
       active--

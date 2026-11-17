@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { config } from '../core/config.ts'
 import { files, firstParty, type Workspace } from '../core/context.ts'
+import { present } from '../core/narrow.ts'
 import { creditRows } from './asset-audit.ts'
 
 const allowedNames = new Set([
@@ -22,11 +23,11 @@ function misnamed(path: string, packs: readonly string[]): string | null {
   const parts = path.split('/')
   if (parts.length < 2) return null
   const pattern =
-    parts[0] === 'docs' || parts[0]!.startsWith('.')
+    parts[0] === 'docs' || present(parts[0], 'a path part').startsWith('.')
       ? /^[a-z0-9-]+(?:\.[a-z0-9-]+)*$/u
       : /^[a-z0-9_]+(?:\.[a-z0-9_]+)*$/u
   for (let i = 0; i < parts.length; i++) {
-    const segment = parts[i]!
+    const segment = present(parts[i], 'a path part')
     const subpath = parts.slice(0, i + 1).join('/')
     const exempt = (i === 0 && segment.startsWith('.')) || allowedNames.has(segment)
     if (!exempt && !pattern.test(segment)) return subpath

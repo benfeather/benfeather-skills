@@ -6,7 +6,7 @@ import { afterEach, expect, it } from 'vitest'
 import { atomicJson } from '../src/core/context.ts'
 import { Job } from '../src/core/jobs.ts'
 import { isAbandoned, lease, leaseHandover, leaseHolder, mutex } from '../src/core/locks.ts'
-import { fixture } from './fixtures.ts'
+import { fixture, restoreEnv } from './fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -67,8 +67,7 @@ it("a child handed its parent's lease takes it at once, and leaves it held", asy
     inner()
     expect(existsSync(directory)).toBe(true)
   } finally {
-    if (saved === undefined) delete process.env['GODOT_DEV_LEASE_HELD']
-    else process.env['GODOT_DEV_LEASE_HELD'] = saved
+    restoreEnv('GODOT_DEV_LEASE_HELD', saved)
     release()
   }
   expect(leaseHandover(directory)).toEqual({})

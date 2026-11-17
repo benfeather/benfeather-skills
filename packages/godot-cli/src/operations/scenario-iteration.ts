@@ -34,15 +34,17 @@ export interface ScenarioRun {
   readonly video?: VideoReport
 }
 
+/** One run of a scenario: the network and project it plays in, its plan, and its repeat's index. */
+export interface ScenarioTurn {
+  readonly network: NetworkView
+  readonly project: string
+  readonly plan: Plan
+  readonly i: number
+}
+
 /** The work record of a run's worker, in the run's own folder of the job. */
-function scenarioWork(
-  ctx: Context,
-  input: ScenarioInput,
-  network: NetworkView,
-  project: string,
-  plan: Plan,
-  i: number,
-): ScenarioWork {
+function scenarioWork(ctx: Context, input: ScenarioInput, turn: ScenarioTurn): ScenarioWork {
+  const { network, project, plan, i } = turn
   const directory = join(
     jobOf(ctx).directory,
     'scenarios',
@@ -82,13 +84,11 @@ function shotArtifacts(ctx: Context, args: readonly string[]): void {
 export async function scenarioIteration(
   ctx: Context,
   input: ScenarioInput,
-  network: NetworkView,
-  project: string,
-  plan: Plan,
-  i: number,
+  turn: ScenarioTurn,
 ): Promise<ScenarioRun> {
+  const { network, plan, i } = turn
   ctx.signal.throwIfAborted()
-  const work = scenarioWork(ctx, input, network, project, plan, i)
+  const work = scenarioWork(ctx, input, turn)
   const file = join(work.directory, 'input.json')
   atomicJson(file, work)
   for (const role of copyRoles(plan.recipe))

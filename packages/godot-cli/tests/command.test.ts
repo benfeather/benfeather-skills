@@ -9,6 +9,7 @@ import {
   type RunOperation,
 } from '../src/core/command.ts'
 import type { Operation } from '../src/core/operations.ts'
+import { defined } from './fixtures.ts'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -28,7 +29,7 @@ async function route(argv: readonly string[]) {
 it('an operation runs with its own arguments and can render its usage', async () => {
   const { calls } = await route(['scenario', 'run', 'smoke', '--plan'])
   expect(calls).toMatchObject([{ name: 'scenario run', args: ['smoke', '--plan'] }])
-  expect(calls[0]!.usage).toContain('--plan')
+  expect(defined(calls[0]).usage).toContain('--plan')
 })
 
 it('a command that owns a subcommand keeps its file arguments unless one is named', async () => {
@@ -46,15 +47,19 @@ it('a group prints its usage, and its help line names its subcommands', async ()
   expect(printed).toContain('links')
   const tree = commandTree()
   const groups = tree.subCommands as Record<string, { meta: { description: string } }>
-  expect(groups['check']!.meta.description).toContain('links, names')
+  expect(defined(groups['check']).meta.description).toContain('links, names')
 })
 
 it("an operation's flags describe its fields; job start's input flag describes its file", () => {
   const tree = commandTree()
-  const job = (tree.subCommands as Record<string, { subCommands: Record<string, unknown> }>)['job']!
+  const job = defined(
+    (tree.subCommands as Record<string, { subCommands: Record<string, unknown> }>)['job'],
+  )
   const start = job.subCommands['start'] as { args: Record<string, { description: string }> }
-  expect(start.args['input']!.description).toContain('whole input, its input field inside it')
-  expect(start.args['operation']!.description).not.toBe('')
+  expect(defined(start.args['input']).description).toContain(
+    'whole input, its input field inside it',
+  )
+  expect(defined(start.args['operation']).description).not.toBe('')
 })
 
 it("merge's PR fields reach the operation whole, a value of Markdown starting with a dash too", async () => {
@@ -74,7 +79,7 @@ it("merge's PR fields reach the operation whole, a value of Markdown starting wi
   ]
   const { calls } = await route(argv)
   expect(calls).toMatchObject([{ name: 'merge', args: argv.slice(1) }])
-  expect(parseArguments(calls[0]!.op, calls[0]!.args)).toEqual({
+  expect(parseArguments(defined(calls[0]).op, defined(calls[0]).args)).toEqual({
     branch: 'twin-268-woods',
     evidence: ['.tmp/twin-268'],
     closes: ['268'],
@@ -85,7 +90,7 @@ it("merge's PR fields reach the operation whole, a value of Markdown starting wi
 })
 
 it("merge's help says --closes and --refs take issue numbers", async () => {
-  const { usage } = (await route(['merge', '--help'])).calls[0]!
+  const { usage } = defined((await route(['merge', '--help'])).calls[0])
   expect(usage).toMatch(/--closes.*Issue numbers/u)
   expect(usage).toMatch(/--refs.*Issue numbers/u)
 })

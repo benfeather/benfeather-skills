@@ -7,7 +7,7 @@ import { execute, operations } from '../src/core/operations.ts'
 import { jsonSort } from '../src/operations/format.ts'
 import '../src/operations/index.ts'
 import { rewrapComments } from '../src/operations/rewrap.ts'
-import { fixture } from './fixtures.ts'
+import { fixture, defined } from './fixtures.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
 afterEach(() => {
@@ -17,6 +17,11 @@ function setup(files: Readonly<Record<string, string>> = {}) {
   const f = fixture(files)
   fixtures.push(f)
   return f
+}
+
+/** Whether a comment line hangs under the marker's text, with no extra space after it. */
+function hangsUnder(line: string, hang: string): boolean {
+  return line.startsWith(`## ${hang}`) && line[3 + hang.length] !== ' '
 }
 
 it('JSON sorting recurses without reordering arrays and has a read-only check', () => {
@@ -48,7 +53,7 @@ it('long comments rewrap without modifying runner directives or code examples', 
   const result = rewrapComments(`${prose}\n${directive}\n${code}\n`)
   expect(result).toContain(directive)
   expect(result).toContain(code)
-  expect(result.split('\n')[0]!.length).toBeLessThanOrEqual(100)
+  expect(defined(result.split('\n')[0]).length).toBeLessThanOrEqual(100)
   expect(rewrapComments(result)).toBe(result)
 })
 it('a long list item rewraps whole, its continuation lines included', () => {
@@ -77,9 +82,7 @@ it('a long list item rewraps whole, its continuation lines included', () => {
       `${marker} ${'word '.repeat(22).trim()} tail of the item.`,
     )
     expect(item.every((l) => l.length <= 100)).toBe(true)
-    expect(
-      item.slice(1).every((l) => l.startsWith(`## ${hang}`) && l[3 + hang.length] !== ' '),
-    ).toBe(true)
+    expect(item.slice(1).every((l) => hangsUnder(l, hang))).toBe(true)
     expect(item).toHaveLength(2)
     expect(lines.slice(end)).toEqual([`## ${next} short item`, '##', example, ''])
     expect(rewrapComments(result)).toBe(result)
@@ -137,7 +140,7 @@ it('format fails naming the file whose formatter output never settles', async ()
   expect(result.error?.message).toContain('game/a.gd')
   expect(result.error?.message).not.toContain('game/b.gd')
   expect(result.error?.message).toMatch(/kept changing/u)
-  expect(operations.get('format')!.description).toContain(
+  expect(defined(operations.get('format')).description).toContain(
     'formats again until the output settles, and fails naming the file when the formatter keeps changing it',
   )
 })
@@ -151,5 +154,5 @@ it('format refuses a file holding conflict markers, leaving every file as it was
   expect(result.error?.message).not.toContain('b.md')
   expect(readFileSync(join(f.ws.root, 'a.md'), 'utf8')).toBe(marked)
   expect(readFileSync(join(f.ws.root, 'b.md'), 'utf8')).toBe('# B\n\ntext   *x*\n')
-  expect(operations.get('format')!.description).toContain('FORMAT_CONFLICTED')
+  expect(defined(operations.get('format')).description).toContain('FORMAT_CONFLICTED')
 })

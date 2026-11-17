@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 
 import { localPath, ToolError } from '../core/context.ts'
+import { present } from '../core/narrow.ts'
 import { define, z, type Context } from '../core/operations.ts'
 import { godotCall, type Call } from './mcp.ts'
 
@@ -40,7 +41,9 @@ function scriptWriteCalls(ctx: Context, scripts: readonly ScriptPair[]): Call[] 
 function pairsOf(paths: readonly string[]): ScriptPair[] {
   if (paths.length % 2)
     throw new ToolError('INVALID_ARGUMENT', 'Give each script as a source and a target.')
-  return paths.flatMap((source, i) => (i % 2 ? [] : [{ source, target: paths[i + 1]! }]))
+  return paths.flatMap((source, i) =>
+    i % 2 ? [] : [{ source, target: present(paths[i + 1], 'a target path') }],
+  )
 }
 
 function scriptPairs(

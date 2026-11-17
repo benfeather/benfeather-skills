@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { toolRoot } from '../../core/config.ts'
 import { git, gitPath, ToolError, workspace } from '../../core/context.ts'
 import { type Context, jobOf } from '../../core/operations.ts'
-import { run } from '../../core/process.ts'
+import { run, type ProcessResult } from '../../core/process.ts'
 import { requireSetup } from '../../core/setup-state.ts'
 import { mergeScenarios, type ScenarioChoice } from './merge-scenarios.ts'
 import {
@@ -20,7 +20,7 @@ import {
 const upstream = (report: MergeReport) => `${report.remote}/${report.into}`
 
 /** The end of a failed step's output, for its error's details. */
-export const tail = (output: string) => output.slice(-4000)
+export const tail = (output: string): string => output.slice(-4000)
 
 export function assertCommitted(root: string, what: string): void {
   const left = git(root, ['status', '--porcelain', '--untracked-files=no'])
@@ -31,13 +31,14 @@ export function assertCommitted(root: string, what: string): void {
     })
 }
 
+/** Runs git with args in cwd, logged as `step` (its log name, or that with its own timeout). */
 export function gitStep(
   ctx: Context,
   cwd: string,
   args: readonly string[],
-  name: string,
-  timeoutMs = 300_000,
-) {
+  step: string | Readonly<{ name: string; timeoutMs: number }>,
+): Promise<ProcessResult> {
+  const { name, timeoutMs } = typeof step === 'string' ? { name: step, timeoutMs: 300_000 } : step
   return run(['git', ...args], {
     cwd,
     env: ctx.env,
@@ -53,7 +54,10 @@ async function commitThroughGate(ctx: Context, report: MergeReport, worktree: st
   const files = unfinishedFiles(worktree)
   if (files.conflicts.length > 0 || files.unstaged.length > 0)
     throw conflictError(report, worktree, files)
-  const result = await gitStep(ctx, worktree, ['commit', '--no-edit'], 'git_commit', 1_800_000)
+  const result = await gitStep(ctx, worktree, ['commit', '--no-edit'], {
+    name: 'git_commit',
+    timeoutMs: 1_800_000,
+  })
   if (result.exitCode !== 0)
     throw new ToolError(
       'MERGE_COMMIT_FAILED',
@@ -75,10 +79,15 @@ async function worktreeRun(
   ctx: Context,
   report: MergeReport,
   worktree: string,
-  args: readonly string[],
-  failure: Readonly<{ code: string; state: string; what: string; log: string }>,
-) {
-  const result = await run([...self(ctx), ...args, '--quiet'], {
+  failure: Readonly<{
+    args: readonly string[]
+    code: string
+    state: string
+    what: string
+    log: string
+  }>,
+): Promise<void> {
+  const result = await run([...self(ctx), ...failure.args, '--quiet'], {
     cwd: worktree,
     env: ctx.env,
     signal: ctx.signal,
@@ -96,7 +105,8 @@ async function worktreeRun(
 
 /** Runs the gate (godot-dev verify) in the worktree, on a branch that needs no merge commit. */
 const runGate = (ctx: Context, report: MergeReport, worktree: string) =>
-  worktreeRun(ctx, report, worktree, ['verify'], {
+  worktreeRun(ctx, report, worktree, {
+    args: ['verify'],
     code: 'GATE_FAILED',
     state: 'gate-failed',
     what: 'The gate',
@@ -115,18 +125,13 @@ async function runScenarios(
 ): Promise<ScenarioChoice | null> {
   const choice = mergeScenarios(ctx, worktree, upstream(report), input.smoke)
   if (choice === null || choice.scenarios.length === 0) return choice
-  await worktreeRun(
-    ctx,
-    report,
-    worktree,
-    ['scenario', 'run', ...(choice.suite === null ? choice.scenarios : [choice.suite])],
-    {
-      code: 'SMOKE_FAILED',
-      state: 'smoke-failed',
-      what: `Its scenarios (${choice.scenarios.join(', ')}; ${choice.reason})`,
-      log: 'smoke',
-    },
-  )
+  await worktreeRun(ctx, report, worktree, {
+    args: ['scenario', 'run', ...(choice.suite === null ? choice.scenarios : [choice.suite])],
+    code: 'SMOKE_FAILED',
+    state: 'smoke-failed',
+    what: `Its scenarios (${choice.scenarios.join(', ')}; ${choice.reason})`,
+    log: 'smoke',
+  })
   return choice
 }
 

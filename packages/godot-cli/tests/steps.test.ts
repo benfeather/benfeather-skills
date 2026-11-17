@@ -1,7 +1,13 @@
 import { expect, it } from 'vitest'
 
 import { ToolError } from '../src/core/context.ts'
-import { stepRunner, stepsTally } from '../src/operations/steps.ts'
+import { stepRunner, stepsTally, type StepResult } from '../src/operations/steps.ts'
+import { defined } from './fixtures.ts'
+
+/** A step's data or its error, whichever it has. */
+function outcome(result: Readonly<StepResult>) {
+  return 'data' in result ? { data: result.data } : { error: result.error }
+}
 
 const ctx = { ws: undefined as never, env: {}, signal: new AbortController().signal }
 
@@ -23,7 +29,7 @@ it('a step runner keeps every step, so one failure stops none of the rest, and n
     results.map((r) => ({
       step: r.step,
       ok: r.ok,
-      ...('data' in r ? { data: r.data } : { error: r.error }),
+      ...outcome(r),
     })),
   ).toEqual([
     { step: 'format', ok: true, data: 'formatted' },
@@ -79,7 +85,7 @@ it("branches run together, each step timed, and keep their results in the branch
   expect(order).toEqual(['import', 'tests', 'lint'])
   expect(performance.now() - started).toBeLessThan(300)
   expect(results.map((r) => r.step)).toEqual(['format', 'lint', 'tool_tests', 'import', 'tests'])
-  expect(results[1]!.seconds).toBeGreaterThanOrEqual(0.1)
+  expect(defined(results[1]).seconds).toBeGreaterThanOrEqual(0.1)
   expect(() => {
     failed('VERIFY_FAILED')
   }).toThrow('Failed: tool_tests')

@@ -130,7 +130,7 @@ export function emptyWorktrees(ws: Workspace): string[] {
   return git(ws.root, ['worktree', 'list', '--porcelain'])
     .split('\n\n')
     .flatMap((entry) => {
-      const path = entry.split('\n')[0]!.replace(/^worktree /u, '')
+      const path = (entry.split('\n')[0] ?? '').replace(/^worktree /u, '')
       const empty = existsSync(path) && readdirSync(path).length === 0
       return empty && !entry.includes('\nlocked initializing') ? [path] : []
     })

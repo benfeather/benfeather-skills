@@ -8,7 +8,7 @@ import { git, workspace } from '../src/core/context.ts'
 import { Job } from '../src/core/jobs.ts'
 import { lease } from '../src/core/locks.ts'
 import { cli, humanEditor, recordedCalls } from './fakes.ts'
-import { cliPath, isolation } from './fixtures.ts'
+import { cliPath, isolation, defined } from './fixtures.ts'
 import {
   branchExists,
   cleanup,
@@ -67,8 +67,8 @@ it.skipIf(!isolation)(
     // The branch is pushed and opened as a PR into the main checkout's branch, from the template.
     const [opened] = r.gh.prs()
     expect(opened).toMatchObject({ head: 'agent', base: r.into, title: 'Land agent', labels: [] })
-    expectTemplate(opened!.body, job.record.id)
-    expect(data.pr).toMatchObject({ number: 1, url: opened!.url, created: true })
+    expectTemplate(defined(opened).body, job.record.id)
+    expect(data.pr).toMatchObject({ number: 1, url: defined(opened).url, created: true })
     // Merged by a merge commit, matching the pushed head.
     expect(r.gh.calls().map((c) => c.slice(0, 2).join(' '))).toEqual([
       'pr list',
@@ -106,6 +106,11 @@ it.skipIf(!isolation)(
   60_000,
 )
 
+/** Whether a log file exists and mentions the text. */
+function logMentions(path: string, text: string): boolean {
+  return existsSync(path) && readFileSync(path, 'utf8').includes(text)
+}
+
 it('master moved on: merge brings it into the branch through the gate before the push', async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
@@ -120,12 +125,12 @@ it('master moved on: merge brings it into the branch through the gate before the
   expect(data.update).toMatchObject({ state: 'merge commit' })
   expect(readFileSync(join(r.f.dir, 'gate.log'), 'utf8')).toBe('gated\n')
   // The PR's head is that merge: the branch and master, so GitHub merges the tree that passed.
-  const head = r.gh.calls().at(-1)!.at(-1)!
+  const head = defined(defined(r.gh.calls().at(-1)).at(-1))
   expect(git(r.root, ['rev-list', '--parents', '-n', '1', head]).split(' ')).toHaveLength(3)
   expect(git(r.root, ['show', `${head}:game/c.gd`])).toBe('extends Node')
   expect(data.removed).toMatchObject({ branch: 'agent' })
   // Its own pull changed the main checkout's sources: that is no change behind the job's back.
-  const job = cli(r.root, ['job', 'inspect', result.jobId!], r.env()).data
+  const job = cli(r.root, ['job', 'inspect', defined(result.jobId)], r.env()).data
   expect(job).toMatchObject({ state: 'passed', sourceChanged: false })
   expect(job).not.toHaveProperty('sourceWarning')
 }, 30_000)
@@ -217,7 +222,7 @@ it('evidence already at its destination (an earlier run pinned it) stays and is 
   const result = await merge(r, { ...pr, evidence: ['.tmp/evidence/112/sheet2.png'], as: '112' })
   expect(result.error).toBeNull()
   expect(readFileSync(join(r.root, '.tmp/evidence/112/sheet2.png'), 'utf8')).toBe('png')
-  expect(r.gh.prs()[0]!.body).toContain(
+  expect(defined(r.gh.prs()[0]).body).toContain(
     '`.tmp/evidence/112/sheet2.png` pinned at `.tmp/evidence/112/sheet2.png`',
   )
 }, 30_000)
@@ -275,11 +280,11 @@ it("a running gate delays the pull rather than failing it; the CLI takes the PR'
   expect(git(r.root, ['rev-parse', 'HEAD'])).toBe(head)
   release()
   await proc.exited
-  const out = (await new Response(proc.stdout).text()).trim().split('\n').at(-1)!
+  const out = defined((await new Response(proc.stdout).text()).trim().split('\n').at(-1))
   expect((JSON.parse(out) as { ok: boolean }).ok).toBe(true)
   expect(Date.now() - started).toBeGreaterThanOrEqual(1500)
   expect(git(r.root, ['log', '-1', '--format=%s'])).toBe('Merge pull request #1 from agent')
-  expect(r.gh.prs()[0]!.body).toContain('**Blast Radius:** x')
+  expect(defined(r.gh.prs()[0]).body).toContain('**Blast Radius:** x')
 }, 30_000)
 
 it('with an editor open, merge refreshes it on the changed files instead of importing', async () => {
@@ -295,8 +300,6 @@ it('with an editor open, merge refreshes it on the changed files instead of impo
     'editor_refresh',
     'editor_wait_for_idle',
   ])
-  expect(calls[1]!.args).toEqual({ file_paths: ['res://game/b.gd'] })
-  expect(existsSync(r.f.godotLog) && readFileSync(r.f.godotLog, 'utf8').includes('import')).toBe(
-    false,
-  )
+  expect(defined(calls[1]).args).toEqual({ file_paths: ['res://game/b.gd'] })
+  expect(logMentions(r.f.godotLog, 'import')).toBe(false)
 }, 30_000)

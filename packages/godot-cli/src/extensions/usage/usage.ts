@@ -3,6 +3,7 @@ import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 
 import { ToolError } from '../../core/context.ts'
+import { present } from '../../core/narrow.ts'
 import { define, z } from '../../core/operations.ts'
 
 interface Entry {
@@ -64,7 +65,7 @@ function readLine(line: string, usages: Map<string, number>): number {
   const usage = entry.message?.usage
   if (entry.type === 'assistant' && usage)
     usages.set(
-      entry.message!.id,
+      present(entry.message, 'a message').id,
       (usage.input_tokens ?? 0) +
         (usage.cache_read_input_tokens ?? 0) +
         (usage.cache_creation_input_tokens ?? 0),

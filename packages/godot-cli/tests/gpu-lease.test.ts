@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { withGpu } from '../src/core/gpu-lease.ts'
 import { Job } from '../src/core/jobs.ts'
 import { withSlots } from '../src/core/slots.ts'
-import { scratch, useFixtures } from './fixtures.ts'
+import { scratch, useFixtures, defined } from './fixtures.ts'
 
 const setup = useFixtures()
 afterEach(() => {
@@ -39,7 +39,7 @@ it('a GPU run waits while another repository’s job draws on the card, says whi
     return Promise.resolve()
   })
   await until(() => said.mock.calls.length > 0)
-  expect(String(said.mock.calls[0]![0])).toMatch(
+  expect(String(defined(said.mock.calls[0])[0])).toMatch(
     new RegExp(
       `^frame timing: waiting for the GPU, which scenario run \\(job ${job.record.id}\\)`,
       'u',

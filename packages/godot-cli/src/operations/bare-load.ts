@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { ToolError } from '../core/context.ts'
 import { engine } from '../core/environment.ts'
+import { present } from '../core/narrow.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
 import { fullOutput } from '../core/process.ts'
 import { selectFiles } from './checks.ts'
@@ -55,7 +56,7 @@ export function parseBareLoad(output: string): BareLoadReport {
 function rootError(line: string, next: string): string | null {
   if (!line.startsWith('SCRIPT ERROR:') || line.includes('Failed to compile depended')) return null
   const at = /\(res:\/\/([^)]+?):(\d+)\)/u.exec(next)
-  if (!at || at[1]!.startsWith('addons/')) return null
+  if (!at || present(at[1], 'a path').startsWith('addons/')) return null
   return `${at[1]}:${at[2]}: ${line.replace(/^SCRIPT ERROR:\s*/u, '')}`
 }
 

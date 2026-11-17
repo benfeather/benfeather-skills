@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 
 import { execute } from '../src/core/operations.ts'
-import { isolation, useFixtures } from './fixtures.ts'
+import { isolation, useFixtures, defined } from './fixtures.ts'
 
 const setup = useFixtures()
 
@@ -77,7 +77,7 @@ it.skipIf(!isolation)(
     try {
       const result = await execute('scenario run', { names: ['check'] }, f.ws.root)
       expect(result.error?.code).toBe('SCENARIOS_FAILED')
-      const [run] = (result.error?.details ?? []) as { error: string }[]
+      const [run] = defined(result.error).details as { error: string }[]
       expect(run?.error).toContain('the 1 s budget of a check scenario')
       expect(run?.error).toContain('--speed 8')
       expect(run?.error).toContain('sweep')

@@ -8,6 +8,7 @@ import { afterEach, expect, it } from 'vitest'
 import { editorLspPort } from '../src/core/editors.ts'
 import { processIdentity } from '../src/core/locks.ts'
 import { editorProject, editorWorktree } from './editor-project.ts'
+import { defined, poll } from './fixtures.ts'
 import { inProcess } from './in-process.ts'
 
 const cleanup: (() => void)[] = []
@@ -28,10 +29,15 @@ interface Started {
   started: { ports: { debug: number; dap: number; lsp: number } }
 }
 
+/** The root a port reservation file names, or null when there is no such file. */
+function reservationRoot(path: string): string | null {
+  return existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as { root: string }).root : null
+}
+
 it("a worktree's editor skips a port set another editor has reserved before binding it, and a dead editor's reservation lapses", async () => {
   const { root, f } = editorProject(onClose)
   const wt = editorWorktree(root, 'side', onClose)
-  const directory = join(process.env['GODOT_DEV_SLOTS_DIR']!, 'editor-ports')
+  const directory = join(defined(process.env['GODOT_DEV_SLOTS_DIR']), 'editor-ports')
   mkdirSync(directory, { recursive: true })
   const first = seededSet(wt)
   // A live editor elsewhere that has reserved the set this worktree would try first, unbound yet.
@@ -57,10 +63,8 @@ it("a worktree's editor skips a port set another editor has reserved before bind
   expect(again.error).toBeNull()
   // The dead editor's reservation is dropped: the set is this worktree's now, or, when something
   // else on the machine listens on it, nobody's.
-  const after = existsSync(other)
-    ? (JSON.parse(readFileSync(other, 'utf8')) as { root: string })
-    : null
-  expect(after === null || after.root === wt).toBe(true)
+  const after = reservationRoot(other)
+  expect([null, wt]).toContain(after)
   expect((again.data as Started).started.ports.debug === first).toBe(after !== null)
 }, 60_000)
 
@@ -75,6 +79,6 @@ it("the language server port is read from the checkout's open editor's --lsp-por
   cleanup.push(() => {
     editor.kill('SIGKILL')
   })
-  for (let i = 0; i < 100 && editorLspPort(root) === null; i++) await Bun.sleep(20)
+  await poll(() => editorLspPort(root) !== null, 100, 20)
   expect(editorLspPort(root)).toBe(6123)
 })

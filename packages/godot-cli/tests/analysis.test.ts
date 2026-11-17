@@ -6,7 +6,7 @@ import { afterEach, expect, it } from 'vitest'
 import { runToolCheck, runToolFix, toolChecks, toolFixes } from '../src/core/analysis.ts'
 import { ToolError } from '../src/core/context.ts'
 import { renderSteps } from '../src/core/render.ts'
-import { fixture } from './fixtures.ts'
+import { fixture, defined } from './fixtures.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
 afterEach(() => {
@@ -49,23 +49,30 @@ it("the tool checks run on the project's own TypeScript with its own tools, and 
     'tool_score',
   ])
   // The gate runs the extension tests beside Godot's, on the cores its slot pool leaves.
-  expect(checks[0]!.command.at(-1)).toMatch(/^--maxWorkers=\d+$/u)
+  expect(defined(checks[0]).command.at(-1)).toMatch(/^--maxWorkers=\d+$/u)
   // A gate that runs no Godot (--no-godot) gives them every core.
-  expect(toolChecks(context(f), 'alone')[0]!.command.at(-1)).toBe(
+  expect(defined(toolChecks(context(f), 'alone')[0]).command.at(-1)).toBe(
     `--maxWorkers=${availableParallelism()}`,
   )
   // The project's own oxlint, where it installed one; otherwise whatever PATH finds.
-  expect(checks[1]!.command[0]).toBe(join(f.ws.root, 'node_modules/.bin/oxlint'))
-  expect(checks[1]!.command.at(-1)).toBe(join(f.ws.root, 'src'))
-  expect(checks[2]!.command).toEqual(['tsc', '--noEmit', '-p', join(f.ws.root, 'tsconfig.json')])
-  const score = checks.at(-1)!
+  expect(defined(checks[1]).command[0]).toBe(join(f.ws.root, 'node_modules/.bin/oxlint'))
+  expect(defined(checks[1]).command.at(-1)).toBe(join(f.ws.root, 'src'))
+  expect(defined(checks[2]).command).toEqual([
+    'tsc',
+    '--noEmit',
+    '-p',
+    join(f.ws.root, 'tsconfig.json'),
+  ])
+  const score = defined(checks.at(-1))
   expect(score.cwd).toBe(join(f.ws.root, 'lint'))
   expect(score.command.slice(-2)).toEqual(['--min-score', '90'])
   const fixes = toolFixes(context(f))
   expect(fixes.map((fix) => fix.step)).toEqual(['fix_format', 'fix_lint', 'fix_health'])
-  expect(fixes[2]!.command).toContain(join(f.ws.root, 'lint/.fallowrc.json'))
+  expect(defined(fixes[2]).command).toContain(join(f.ws.root, 'lint/.fallowrc.json'))
   // Its tests write the report its health check reads.
-  expect(checks[0]!.command).toContain(`--outputFile.json=${checks[3]!.testResults}`)
+  expect(defined(checks[0]).command).toContain(
+    `--outputFile.json=${defined(checks[3]).testResults}`,
+  )
 })
 
 it("a tool check fails on its command's exit, leaving out Fallow's health metrics", async () => {

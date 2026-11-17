@@ -52,7 +52,7 @@ export const sceneFields = {
 }
 
 /** A timeout field, in seconds, defaulting to `seconds`. */
-export const timeoutField = (seconds: number) =>
+export const timeoutField = (seconds: number): z.ZodDefault<z.ZodCoercedNumber> =>
   z.coerce
     .number()
     .positive()

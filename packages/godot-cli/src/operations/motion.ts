@@ -83,7 +83,7 @@ export function readTrace(
   const [header, ...body] = rows
   if (header === undefined) return { frames: [], channels: [] }
   return {
-    frames: body.map((row) => Number.parseInt(row[0] ?? '', 10)),
+    frames: body.map((row) => Math.trunc(Number(row[0] ?? ''))),
     channels: header.slice(2).map((name, index) => ({
       name,
       values: body.map((row) => number(row[index + 2])),

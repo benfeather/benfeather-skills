@@ -7,7 +7,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { globals, main, printResult, reportFailure, runHook, runOperation } from '../src/cli.ts'
 import { ToolError } from '../src/core/context.ts'
 import { operations, type Result } from '../src/core/operations.ts'
-import { fixture } from './fixtures.ts'
+import { fixture, defined } from './fixtures.ts'
 
 const home = process.cwd()
 const fixtures: ReturnType<typeof fixture>[] = []
@@ -65,7 +65,7 @@ it('a result prints as JSON, as one quiet word or the failed steps, or as text',
   printResult(result(false, steps), false, true)
   printResult(result(true), false, false)
   printResult(result(false), false, false)
-  expect(JSON.parse(out.log().split('\n')[0]!)).toMatchObject({ ok: true })
+  expect(JSON.parse(defined(out.log().split('\n')[0]))).toMatchObject({ ok: true })
   expect(out.log()).toContain('PASS\nFAIL\nVERIFY_FAILED: Failed\nFAIL  lint  two warnings')
   expect(out.log()).not.toContain('format')
   expect(out.log()).toContain('passed: true')
@@ -73,13 +73,13 @@ it('a result prints as JSON, as one quiet word or the failed steps, or as text',
 })
 
 it('an operation prints its schema or its usage, or runs and sets the exit code', async () => {
-  const op = operations.get('config schema')!
+  const op = defined(operations.get('config schema'))
   const usage = () => Promise.resolve('USAGE')
   const out = output()
   await runOperation(op, ['--schema'], usage, { json: false, quiet: false })
   await runOperation(op, ['--help'], usage, { json: true, quiet: false })
   await runOperation(op, ['--help'], usage, { json: false, quiet: false })
-  const schemas = out.log().split('\nUSAGE')[0]!
+  const schemas = defined(out.log().split('\nUSAGE')[0])
   expect(schemas).toContain('"name": "config schema"')
   expect(out.log()).toMatch(/USAGE$/u)
   await runOperation(op, [], usage, { json: true, quiet: false })

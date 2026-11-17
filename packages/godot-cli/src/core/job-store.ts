@@ -68,6 +68,13 @@ export function jobDirectory(ws: Workspace, id: string): string {
   return existsSync(join(main, 'job.json')) ? main : own
 }
 
+/** A job record's artifact hashes; a record written before they were sealed has none. */
+export function sealedHashes(
+  record: Readonly<{ artifactHashes?: Readonly<Record<string, string>> }>,
+): Readonly<Record<string, string>> {
+  return record.artifactHashes ?? {}
+}
+
 /** The process groups a job started, active or not. */
 export function jobChildren(ws: Workspace, id: string): ChildRecord[] {
   const directory = join(jobDirectory(ws, id), 'children')
@@ -76,7 +83,7 @@ export function jobChildren(ws: Workspace, id: string): ChildRecord[] {
     .filter((name) => name.endsWith('.json'))
     .flatMap((name) => {
       try {
-        const child = readJson<ChildRecord>(join(directory, name))
+        const child = readJson<Omit<ChildRecord, 'pgid'> & { pgid?: number }>(join(directory, name))
         return [{ ...child, pgid: child.pgid ?? child.pid }]
       } catch {
         // A record mid-write is skipped; its writer still owns the child.

@@ -7,7 +7,7 @@ import { git } from '../src/core/context.ts'
 import { engineSteps } from '../src/operations/verify-engine.ts'
 import { policySteps } from '../src/operations/verify-policies.ts'
 import { gateToolChecks, lintScripts } from '../src/operations/verify-source.ts'
-import { fixture } from './fixtures.ts'
+import { fixture, defined } from './fixtures.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
 afterEach(() => {
@@ -20,8 +20,8 @@ it("the gate's policy steps follow the profile", async () => {
   const ctx = { ws: f.ws, env: process.env, signal: new AbortController().signal }
   const steps = policySteps(ctx)
   expect(steps.map((s) => s.name)).toEqual(['names', 'profile', 'links', 'scenarios', 'assets'])
-  expect(steps[1]!.action()).toBeNull()
-  expect(steps[2]!.action()).toEqual({ checked: true })
+  expect(defined(steps[1]).action()).toBeNull()
+  expect(defined(steps[2]).action()).toEqual({ checked: true })
   await expect(lintScripts(ctx, [])).resolves.toBeUndefined()
 })
 
@@ -54,7 +54,9 @@ it('a profile with doc budgets adds the docs step, which fails a doc over its bu
   const { ctx } = budgetedCheckout()
   const steps = policySteps(ctx)
   expect(steps.map((s) => s.name)).toEqual(['profile', 'links', 'docs'])
-  expect(() => steps[2]!.action()).toThrow(expect.objectContaining({ code: 'DOCS_OVER_BUDGET' }))
+  expect(() => defined(steps[2]).action()).toThrow(
+    expect.objectContaining({ code: 'DOCS_OVER_BUDGET' }),
+  )
 })
 
 it("a commit's gate checks the docs only when it stages a budgeted doc or the budgets", () => {

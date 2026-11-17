@@ -6,7 +6,7 @@ import { afterEach, expect, it } from 'vitest'
 import { atomicJson } from '../src/core/context.ts'
 import { Job } from '../src/core/jobs.ts'
 import { execute } from '../src/core/operations.ts'
-import { fixture } from './fixtures.ts'
+import { fixture, defined } from './fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -65,7 +65,7 @@ it('job inspect summarises a busy job’s children and artifacts within a bounde
   expect(data.children).toMatchObject({ count: CHILDREN, active: 2, omitted: CHILDREN - 8 })
   // Running groups come first, and each command keeps its program and its last arguments.
   expect(data.children.shown.slice(0, 2).every((child) => child.active)).toBe(true)
-  const command = data.children.shown[0]!.command
+  const command = defined(data.children.shown[0]).command
   expect(command).toHaveLength(9)
   expect(command.slice(0, 2)).toEqual(['gdscript-formatter', '--check'])
   expect(command[4]).toBe(`… ${ARGUMENTS + 2 - 8} more arguments`)
@@ -86,7 +86,7 @@ it('job inspect --logs tails the newest logs only, and --full returns the whole 
   const full = await execute('job inspect', { id, full: true }, f.ws.root)
   const record = full.data as { children: { command: string[] }[]; artifacts: string[] }
   expect(record.children).toHaveLength(CHILDREN)
-  expect(record.children[0]!.command).toHaveLength(ARGUMENTS + 2)
+  expect(defined(record.children[0]).command).toHaveLength(ARGUMENTS + 2)
   expect(record.artifacts).toHaveLength(ARTIFACTS)
 }, 30_000)
 
@@ -96,7 +96,7 @@ it('job list returns one short row a job, without its lists', async () => {
   expect(size(result)).toBeLessThan(1000)
   const rows = result.data as Record<string, unknown>[]
   expect(rows).toHaveLength(1)
-  expect(Object.keys(rows[0]!)).toEqual([
+  expect(Object.keys(defined(rows[0]))).toEqual([
     'id',
     'operation',
     'state',
@@ -116,7 +116,7 @@ it('job list bounds each job’s input: long lists to a count and their first en
   job.finish('passed', null)
   const result = await execute('job list', {}, f.ws.root)
   expect(size(result)).toBeLessThan(1500)
-  const input = (result.data as { input: Record<string, unknown> }[])[0]!.input
+  const input = defined((result.data as { input: Record<string, unknown> }[])[0]).input
   expect(input['files']).toEqual({ count: 400, shown: files.slice(0, 8), omitted: 392 })
   expect(input['note']).toBe(`${'x'.repeat(200)}… (4800 more characters)`)
   expect(input['changed']).toBe(false)
@@ -165,8 +165,10 @@ it('job wait fails at its timeout naming the job and its state, and returns an o
   const result = await execute('job wait', { id: job.record.id, timeout: 0.3 }, f.ws.root)
   expect(result.ok).toBe(false)
   expect(result.error).toMatchObject({ code: 'JOB_WAIT_TIMEOUT', retryable: true })
-  expect(result.error!.message).toContain(`Job ${job.record.id} (scenario run) is still running`)
-  expect(result.error!.details).toMatchObject({ id: job.record.id, state: 'running' })
+  expect(defined(result.error).message).toContain(
+    `Job ${job.record.id} (scenario run) is still running`,
+  )
+  expect(defined(result.error).details).toMatchObject({ id: job.record.id, state: 'running' })
 
   // A job whose owner died is interrupted, not waited on.
   const orphan = new Job(f.ws, 'scenario run', {})

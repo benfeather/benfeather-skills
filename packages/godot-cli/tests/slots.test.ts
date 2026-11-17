@@ -102,10 +102,11 @@ it('the queue is first come, first served: a later single slot waits behind thre
   await until(() => poolStatus(project.ws).waiting.length === 1)
   // Two slots are free, but the earlier waiter needs three.
   let small = false
-  const later = takeSlots(project.ws, 1, { operation: 'test' }).then((grant) => {
+  const later = (async () => {
+    const grant = await takeSlots(project.ws, 1, { operation: 'test' })
     small = true
     return grant
-  })
+  })()
   await until(() => poolStatus(project.ws).waiting.length === 2)
   expect(small).toBe(false)
   holder.release()
@@ -121,7 +122,7 @@ it('cancelling a waiting job ends its wait and leaves the queue', async () => {
   const queued = takeSlots(project.ws, 1, { env: { GODOT_DEV_JOB_DIR: job.directory } })
   await until(() => job.record.waiting !== undefined)
   job.cancel()
-  await expect(queued).rejects.toThrow()
+  await expect(queued).rejects.toThrow('was cancelled')
   await until(() => poolStatus(project.ws).waiting.length === 0)
   expect(job.record.waiting).toBeUndefined()
   holder.release()
@@ -168,9 +169,13 @@ it('a nested launch waiting on an unrelated holder is not a deadlock', async () 
   const render = await takeSlots(project.ws, 1, { operation: 'render run' })
   const other = await takeSlots(project.ws, 1, { operation: 'test' })
   let done = false
-  const nested = takeSlots(project.ws, 2, { env: render.env }).finally(() => {
-    done = true
-  })
+  const nested = (async () => {
+    try {
+      return await takeSlots(project.ws, 2, { env: render.env })
+    } finally {
+      done = true
+    }
+  })()
   await until(() => poolStatus(project.ws).waiting.length === 1)
   await Bun.sleep(800)
   expect(done).toBe(false)

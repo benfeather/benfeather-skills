@@ -162,34 +162,37 @@ class CopyGroup {
       copy.endedAt = Date.now()
     }
     const { signal } = this.controller
-    copy.task = withDisplay(copyRender(work, role), this.env, signal, (displayEnv) =>
-      run(copyCommand(work, this.env['GODOT'] ?? work.executable, role), {
-        cwd: work.project,
-        env: {
-          ...displayEnv,
-          GODOT_MCP_RUNTIME: '0',
-          [work.network.roleEnvironment]: role.startsWith('early') ? 'early' : role,
-        },
-        signal,
-        log: join(work.directory, `${role}.log`),
-        // Every copy ends by one deadline, so a late joiner cannot outlive the job's own cap.
-        timeoutMs: Math.max(1000, this.deadline - Date.now()),
-        failPattern: compileErrors,
-        resultOnAbort: true,
-      }),
-    ).then(
-      (result) => {
-        ended()
-        this.ended(role, result)
-        return result
-      },
-      (error: unknown) => {
+    const launch = () =>
+      withDisplay(copyRender(work, role), this.env, signal, (displayEnv) =>
+        run(copyCommand(work, this.env['GODOT'] ?? work.executable, role), {
+          cwd: work.project,
+          env: {
+            ...displayEnv,
+            GODOT_MCP_RUNTIME: '0',
+            [work.network.roleEnvironment]: role.startsWith('early') ? 'early' : role,
+          },
+          signal,
+          log: join(work.directory, `${role}.log`),
+          // Every copy ends by one deadline, so a late joiner cannot outlive the job's own cap.
+          timeoutMs: Math.max(1000, this.deadline - Date.now()),
+          failPattern: compileErrors,
+          resultOnAbort: true,
+        }),
+      )
+    copy.task = (async () => {
+      let result: ProcessResult
+      try {
+        result = await launch()
+      } catch (error) {
         ended()
         throw error
-      },
-    )
+      }
+      ended()
+      this.ended(role, result)
+      return result
+    })()
     // Keep rejection observed while startup waits; all results are collected in settle.
-    void copy.task.catch(() => {})
+    void Promise.allSettled([copy.task])
     this.copies.push(copy)
     return copy
   }

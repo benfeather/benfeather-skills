@@ -4,6 +4,7 @@ import { delimiter, dirname, join, relative, resolve } from 'node:path'
 
 import { config } from './config.ts'
 import { atomicJson, localPath, readJson } from './context.ts'
+import { present } from './narrow.ts'
 import type { Context } from './operations.ts'
 import { requireSuccess, run } from './process.ts'
 import { poolSize } from './slot-pool.ts'
@@ -177,7 +178,9 @@ function withoutCrap(check: Readonly<ToolCheck>, report: string): ToolCheck {
   const at = check.command.indexOf('--config')
   const derived = join(dirname(report), 'fallow.without-crap.json')
   const base =
-    at === -1 ? [] : [relative(dirname(derived), resolve(check.cwd, check.command[at + 1]!))]
+    at === -1
+      ? []
+      : [relative(dirname(derived), resolve(check.cwd, present(check.command[at + 1], 'a path')))]
   atomicJson(derived, { extends: base, rules: { 'complexity-crap': 'off' } })
   const command =
     at === -1 ? [...check.command, '--config', derived] : check.command.with(at + 1, derived)
@@ -186,7 +189,7 @@ function withoutCrap(check: Readonly<ToolCheck>, report: string): ToolCheck {
 
 export async function runToolCheck(ctx: Context, check: ToolCheck): Promise<unknown> {
   const skipped = skippedTests(check.testResults)
-  const ran = skipped > 0 ? withoutCrap(check, check.testResults!) : check
+  const ran = skipped > 0 ? withoutCrap(check, present(check.testResults, 'test results')) : check
   const result = await runTool(ctx, ran)
   if (check.step !== 'tool_health') return requireSuccess(result)
   const output = result.output

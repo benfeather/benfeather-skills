@@ -41,6 +41,11 @@ it('under disk.warnGB doctor warns, naming the jobs store, evidence and worktree
   expect(disk['warning']).toContain('job prune')
 })
 
+/** A directory's entries, none when it does not exist. */
+function listed(directory: string): string[] {
+  return existsSync(directory) ? readdirSync(directory) : []
+}
+
 it('scenario run, test and verify fail LOW_DISK under disk.floorGB, before starting a job', async () => {
   const f = setup({ floorGB: 1_000_000 })
   for (const [name, input] of [
@@ -49,10 +54,10 @@ it('scenario run, test and verify fail LOW_DISK under disk.floorGB, before start
     ['verify', {}],
   ] as const) {
     const result = await execute(name, input, f.ws.root)
-    expect(result.error?.code, name).toBe('LOW_DISK')
+    expect([name, result.error?.code]).toEqual([name, 'LOW_DISK'])
     expect(result.error?.message).toContain('job prune')
     expect(result.jobId).toBeNull()
   }
   const jobs = join(f.ws.state, 'jobs')
-  expect(existsSync(jobs) ? readdirSync(jobs) : []).toEqual([])
+  expect(listed(jobs)).toEqual([])
 })

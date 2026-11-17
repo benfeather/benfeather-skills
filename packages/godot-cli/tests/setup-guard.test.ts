@@ -68,8 +68,8 @@ it('the operations that start Godot refuse a checkout whose LFS files are still 
   ] as const) {
     // A Godot that does nothing, so an operation that failed to refuse starts no real editor.
     const result = await inProcess(f.ws.root, name, input, { ...process.env, GODOT: 'false' })
-    expect(refuses(result.error), name).toBe(true)
-    expect(result.error?.message, name).toContain('icon.png')
+    expect([name, refuses(result.error)]).toEqual([name, true])
+    expect([name, result.error?.message]).toEqual([name, expect.stringContaining('icon.png')])
   }
   // Nothing ran, so nothing rewrote the .import file.
   expect(f.changes()).toEqual([''])
@@ -81,7 +81,7 @@ it('the operations that start Godot refuse a checkout setup never imported, unle
     ['verify', {}],
     ['test', {}],
   ] as const)
-    expect(refuses((await execute(name, input, f.ws.root)).error), name).toBe(true)
+    expect([name, refuses((await execute(name, input, f.ws.root)).error)]).toEqual([name, true])
   // A staged commit of files Godot never reads runs no engine step, so it needs no setup.
   f.write('NOTES.md', '# Notes\n')
   Bun.spawnSync(['git', 'add', 'NOTES.md'], { cwd: f.ws.root })

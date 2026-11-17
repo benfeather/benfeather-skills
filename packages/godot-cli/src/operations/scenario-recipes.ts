@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 import { config } from '../core/config.ts'
 import { localPath, readJson, ToolError } from '../core/context.ts'
+import { present } from '../core/narrow.ts'
 import { define, type Context } from '../core/operations.ts'
 
 const recipeSchema = z
@@ -187,7 +188,7 @@ define({
     localPath(ctx.ws, input.recipe.script, true)
     const recipes = scenarioRecipes(ctx)
     recipes[input.name] = input.recipe
-    const manifest = config(ctx.ws).scenarios!.manifest
+    const manifest = present(config(ctx.ws).scenarios, 'the scenarios config').manifest
     writeFileSync(
       localPath(ctx.ws, manifest),
       JSON.stringify(
@@ -199,7 +200,10 @@ define({
     // Through the formatter the gate's format step checks, so the commit that adds it passes.
     const { formatFiles } = await import('./format.ts')
     await formatFiles(ctx, { files: [manifest], changed: false, check: false })
-    const risk = lateJoinerRisk(input.recipe, config(ctx.ws).scenarios!.peersFlag)
+    const risk = lateJoinerRisk(
+      input.recipe,
+      present(config(ctx.ws).scenarios, 'the scenarios config').peersFlag,
+    )
     return {
       registered: input.name,
       formatted: manifest,

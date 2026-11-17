@@ -8,7 +8,7 @@ import { copyCommand } from '../src/operations/scenario-copies.ts'
 import { runRender } from '../src/operations/scenario-plan.ts'
 import { recordVideo, sheetMoments, videoMarks } from '../src/operations/scenario-video.ts'
 import '../src/operations/scenarios.ts'
-import { fixture, isolation, scratch } from './fixtures.ts'
+import { fixture, isolation, scratch, defined } from './fixtures.ts'
 import { removeWork, work } from './scenario-work.ts'
 
 const cleanup: string[] = []
@@ -114,7 +114,11 @@ it("without ffmpeg Godot's AVI is kept at the video's path, and the report says 
     job: { directory: root, artifact: (path: string) => artifacts.push(path) },
   } as unknown as Context
   const video = { role: 'host', fps: 30, file: join(root, 'run/host.avi') }
-  const report = await recordVideo(ctx, video, join(root, 'run'), join(root, 'clip.mp4'), 2)
+  const report = await recordVideo(ctx, video, {
+    directory: join(root, 'run'),
+    output: join(root, 'clip.mp4'),
+    rate: 2,
+  })
   expect(report).toMatchObject({
     copy: 'host',
     path: join(root, 'clip.avi'),
@@ -173,7 +177,9 @@ function codec(path: string): string {
     .trim()
 }
 
-it.skipIf(!isolation || !tools)(
+const canRecord = isolation && tools
+
+it.skipIf(!canRecord)(
   "a two-copy run records the host's video as an H.264 mp4 and its sheet, as evidence of the job",
   async () => {
     const { execute } = await import('../src/core/operations.ts')
@@ -196,7 +202,7 @@ it.skipIf(!isolation || !tools)(
       expect(run?.video?.['size']).toBeGreaterThan(0)
       expect(codec(mp4)).toBe('h264')
       expect(existsSync(sheet)).toBe(true)
-      const job = join(f.ws.state, 'jobs', result.jobId!)
+      const job = join(f.ws.state, 'jobs', defined(result.jobId))
       const folder = join(job, 'scenarios', 'draft_gd_1')
       expect(readFileSync(join(folder, 'host.log'), 'utf8')).toContain('--write-movie')
       expect(readFileSync(join(folder, 'client.log'), 'utf8')).not.toContain('--write-movie')

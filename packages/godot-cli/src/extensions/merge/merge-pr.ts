@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 import { cleanEnv, ToolError } from '../../core/context.ts'
+import { present } from '../../core/narrow.ts'
 import type { Context } from '../../core/operations.ts'
 import { prFields, type MergeInput, type MergeReport, type PullRequest } from './merge-target.ts'
 
@@ -137,7 +138,7 @@ function prBody(ctx: Context, input: MergeInput, report: MergeReport): string {
         ]
       if (line.startsWith('## ')) heading = line.slice(3)
       const labelled = /^(.*\*\*(.+):\*\* )<!--.*-->$/u.exec(line)
-      if (labelled !== null) return [labelled[1] + fill(labelled[2]!)]
+      if (labelled !== null) return [labelled[1] + fill(present(labelled[2], 'a label'))]
       return /^<!--.*-->$/u.test(line) ? [fill(heading)] : [line]
     })
     .join('\n')
@@ -192,13 +193,14 @@ export function ensurePr(
   const found = openPr(ctx, report)
   if (found !== null && !revise) return { ...report, pr: found }
   requireFields(report, missingFields(input), found)
+  const title = present(input.title, 'a title')
   if (found !== null) {
     const body = prBody(ctx, input, report)
-    ghOk(ctx, ['pr', 'edit', String(found.number), '--title', input.title!, '--body', body])
+    ghOk(ctx, ['pr', 'edit', String(found.number), '--title', title, '--body', body])
     return { ...report, pr: { ...found, rewritten: true } }
   }
   const signOff = input.humanCheck || input.door === 'one-way'
-  const url = ghOk(ctx, [
+  const created = ghOk(ctx, [
     'pr',
     'create',
     '--base',
@@ -206,13 +208,12 @@ export function ensurePr(
     '--head',
     report.branch,
     '--title',
-    input.title!,
+    title,
     '--body',
     prBody(ctx, input, report),
     ...(signOff ? ['--label', signOffLabel] : []),
   ])
-    .split('\n')
-    .at(-1)!
+  const url = present(created.split('\n').at(-1), 'the created pull request url')
   const number = Number(/\/pull\/(\d+)\s*$/u.exec(url)?.[1])
   return {
     ...report,
@@ -237,9 +238,9 @@ export function mergePr(ctx: Context, report: MergeReport): void {
   ghOk(ctx, [
     'pr',
     'merge',
-    String(report.pr!.number),
+    String(present(report.pr, 'the pull request').number),
     '--merge',
     '--match-head-commit',
-    report.pushed!.commit,
+    present(report.pushed, 'the pushed commit').commit,
   ])
 }

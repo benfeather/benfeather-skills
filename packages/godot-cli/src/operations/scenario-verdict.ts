@@ -22,7 +22,7 @@ export interface CopyReport {
 }
 
 /** FullOutput of a readonly result. */
-export const outputOf = (result: ProcessView) =>
+export const outputOf = (result: ProcessView): string =>
   fullOutput({ ...result, command: [...result.command] })
 
 /**

@@ -4,6 +4,7 @@ import { z } from 'zod'
 
 import { fields, fieldType, flag, INPUT_HELP } from './arguments.ts'
 import { ToolError } from './context.ts'
+import { present } from './narrow.ts'
 import { callContract, operations, type Operation } from './operations.ts'
 
 export { parseArguments } from './arguments.ts'
@@ -112,7 +113,7 @@ export async function runCommandLine(argv: readonly string[], run: RunOperation)
     const child = node.children.get(word)
     if (child === undefined) break
     node = child
-    cmd = (cmd.subCommands as Record<string, CommandDef>)[word]!
+    cmd = present((cmd.subCommands as Record<string, CommandDef>)[word], 'a subcommand')
     depth++
   }
   const [next] = argv.slice(depth)

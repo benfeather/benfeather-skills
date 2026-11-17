@@ -6,6 +6,7 @@ import {
   scenarioTally,
   scenarioText,
 } from '../src/operations/scenario-report.ts'
+import { defined } from './fixtures.ts'
 
 it('a run that played a random seed names it, and its failure says how to replay it', () => {
   const steps = failureSteps([
@@ -20,11 +21,13 @@ it('a run that played a random seed names it, and its failure says how to replay
   ]) as Record<string, unknown>[]
   expect(steps[0]).toMatchObject({ step: 'hive (seed 7)  ', ok: true, seed: 7 })
   expect(steps[1]).toMatchObject({ step: 'hive #2 (seed 3845876234)', ok: false })
-  expect(steps[1]!['error']).toContain('replay: godot-dev scenario run hive -- --seed 3845876234')
+  expect(defined(steps[1])['error']).toContain(
+    'replay: godot-dev scenario run hive -- --seed 3845876234',
+  )
 })
 
-it("a failed batch's details give the failed runs in full and each pass as a short line", () => {
-  const copy = (role: string, ok: boolean) => ({
+function copy(role: string, ok: boolean) {
+  return {
     role,
     ok,
     exitCode: ok ? 0 : 1,
@@ -33,7 +36,10 @@ it("a failed batch's details give the failed runs in full and each pass as a sho
     failures: ok ? 0 : 1,
     log: `/somewhere/long/.tmp/godot-dev/jobs/job-id/scenarios/${role}.log`,
     errors: ok ? [] : ['Scenario: FAIL the thing happens'],
-  })
+  }
+}
+
+it("a failed batch's details give the failed runs in full and each pass as a short line", () => {
   const passed = Array.from({ length: 22 }, (_, i) => ({
     name: `scenario_${i}`,
     iteration: 1,
@@ -54,8 +60,8 @@ it("a failed batch's details give the failed runs in full and each pass as a sho
     iteration: 1,
   })
   expect(steps.at(-1)).toMatchObject({ step: 'broken', ok: false, data: broken })
-  expect(steps.at(-1)!['error']).toContain('Scenario: FAIL the thing happens')
-  expect(steps.at(-1)!['error']).toContain('host.log')
+  expect(defined(steps.at(-1))['error']).toContain('Scenario: FAIL the thing happens')
+  expect(defined(steps.at(-1))['error']).toContain('host.log')
   expect(JSON.stringify(steps).length).toBeLessThan(3000)
 })
 
@@ -137,9 +143,9 @@ it("a failed copy's summary says why: failures, a timeout, an exit code or no ta
       ],
     },
   ]) as { error: string }[]
-  expect(steps[0]!.error).toContain('host 4 checks (2 failures, exit 1)')
-  expect(steps[0]!.error).toContain('early1 ? checks (timed out)')
-  expect(steps[0]!.error).toContain('client ? checks (no tally)')
-  expect(steps[0]!.error).toContain('early2 stopped after host failed')
-  expect(steps[0]!.error).toContain('early1: gone')
+  expect(defined(steps[0]).error).toContain('host 4 checks (2 failures, exit 1)')
+  expect(defined(steps[0]).error).toContain('early1 ? checks (timed out)')
+  expect(defined(steps[0]).error).toContain('client ? checks (no tally)')
+  expect(defined(steps[0]).error).toContain('early2 stopped after host failed')
+  expect(defined(steps[0]).error).toContain('early1: gone')
 })

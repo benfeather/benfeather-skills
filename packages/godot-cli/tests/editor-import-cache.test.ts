@@ -22,6 +22,12 @@ const project = (files: Readonly<Record<string, string>> = {}) =>
     cleanup.push(close)
   }, files)
 
+/** Puts the registry's data directory variable back as it was, deleted when it was unset. */
+function restoreDataHome(value: string | undefined): void {
+  if (value === undefined) delete process.env['XDG_DATA_HOME']
+  else process.env['XDG_DATA_HOME'] = value
+}
+
 it('the gate has an open editor rescan a class cache git left stale, as after a merge conflict', async () => {
   const { root, f } = project({ 'game/a.gd': 'class_name LootNumbers\nextends Resource\n' })
   await humanEditor(f, root)
@@ -63,8 +69,7 @@ it('the gate restarts an open editor whose rescan keeps deleted classes, as a re
   const data = process.env['XDG_DATA_HOME']
   process.env['XDG_DATA_HOME'] = f.env()['XDG_DATA_HOME']
   cleanup.push(() => {
-    if (data === undefined) delete process.env['XDG_DATA_HOME']
-    else process.env['XDG_DATA_HOME'] = data
+    restoreDataHome(data)
   })
   // The rescan keeps Gone, whose script is deleted; the reopened editor builds its cache afresh.
   const ctx = {

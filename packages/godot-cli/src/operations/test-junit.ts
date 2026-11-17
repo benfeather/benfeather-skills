@@ -26,17 +26,18 @@ export interface JunitCase {
 export function parseJunit(xml: string): Map<string, JunitCase[]> {
   const suites = new Map<string, JunitCase[]>()
   for (const suite of xml.matchAll(/<testsuite name="([^"]*)"[^>]*>([\s\S]*?)<\/testsuite>/gu)) {
-    const cases = [...suite[2]!.matchAll(/<testcase ([^>]*)>([\s\S]*?)<\/testcase>/gu)].map(
+    const cases = [...(suite[2] ?? '').matchAll(/<testcase ([^>]*)>([\s\S]*?)<\/testcase>/gu)].map(
       ([, attributes, body]) => {
-        const failure = /<failure[^>]*><!\[CDATA\[([\s\S]*?)\]\]><\/failure>/u.exec(body!)?.[1]
+        const failure = /<failure[^>]*><!\[CDATA\[([\s\S]*?)\]\]><\/failure>/u.exec(body ?? '')?.[1]
         return {
-          name: /name="([^"]*)"/u.exec(attributes!)?.[1] ?? '?',
+          name: /name="([^"]*)"/u.exec(attributes ?? '')?.[1] ?? '?',
           failure: failure?.replaceAll(/\s+/gu, ' ').trim(),
-          seconds: Number(/time="([^"]*)"/u.exec(attributes!)?.[1] ?? 0),
+          seconds: Number(/time="([^"]*)"/u.exec(attributes ?? '')?.[1] ?? 0),
         }
       },
     )
-    suites.set(suite[1]!, [...(suites.get(suite[1]!) ?? []), ...cases])
+    const name = suite[1] ?? ''
+    suites.set(name, [...(suites.get(name) ?? []), ...cases])
   }
   return suites
 }
@@ -45,7 +46,7 @@ export function parseJunit(xml: string): Map<string, JunitCase[]> {
 function loadError(text: string, test: string): string | undefined {
   const lines = text.split('\n')
   const at = lines.findIndex((line, i) => i > 0 && line.includes(`res://${test}:`))
-  const error = at > 0 ? lines[at - 1]!.trim() : ''
+  const error = at > 0 ? (lines[at - 1] ?? '').trim() : ''
   return error.startsWith('SCRIPT ERROR') ? error : undefined
 }
 

@@ -208,7 +208,7 @@ export async function mutex(
     command,
     startedAt: new Date().toISOString(),
   }
-  while (true) {
+  for (;;) {
     signal?.throwIfAborted()
     if (take(directory, owner))
       return () => {
@@ -251,7 +251,7 @@ export async function lease(
   }
   const ticket = joinLine(directory, owner)
   try {
-    return await waitInLine(directory, owner, ticket, waitMs, signal)
+    return await waitInLine(directory, owner, ticket, { waitMs, signal })
   } finally {
     rmSync(ticket, { force: true })
   }
@@ -265,13 +265,12 @@ async function waitInLine(
   directory: string,
   owner: Owner,
   ticket: string,
-  waitMs: number,
-  signal?: AbortSignal,
+  { waitMs, signal }: Readonly<{ waitMs: number; signal?: AbortSignal | undefined }>,
 ): Promise<() => void> {
   const { command } = owner
   const deadline = Date.now() + waitMs
   let announced: string | undefined
-  while (true) {
+  for (;;) {
     signal?.throwIfAborted()
     if (isFirstInLine(ticket) && take(directory, owner))
       return () => {

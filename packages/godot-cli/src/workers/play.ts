@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { config } from '../core/config.ts'
 import { workspace } from '../core/context.ts'
+import { present } from '../core/narrow.ts'
 import { run, waitForLog } from '../core/process.ts'
 
 /** How play starts several copies: the checkout, how many, the port they meet on, game options. */
@@ -24,7 +25,7 @@ export async function playCopies(
 ): Promise<void> {
   const { root, copies, port, args } = request
   const profile = config(workspace(root))
-  const network = profile.scenarios!
+  const network = present(profile.scenarios, 'the scenarios config')
   const dir = join(root, '.tmp/godot-dev/play', String(Date.now()))
   mkdirSync(dir, { recursive: true })
   const controller = new AbortController()

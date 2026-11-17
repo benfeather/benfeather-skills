@@ -37,7 +37,8 @@ function refuseVideo(ctx: Context, input: ScenarioInput, plans: readonly Plan[])
       'VIDEO_ONE_RUN',
       '--video records one run: give one scenario, without --repeat, or record each in turn.',
     )
-  const plan = plans[0]!
+  const [plan] = plans
+  if (plan === undefined) throw new ToolError('INTERNAL_ERROR', 'There is no scenario to record.')
   const copy = input.videoCopy ?? 'host'
   const roles = copyRoles(plan.recipe)
   if (!roles.includes(copy))
@@ -70,7 +71,8 @@ export async function runScenarios(ctx: Context, input: ScenarioInput): Promise<
   refuseVideo(ctx, input, plans)
   if (input.plan) return plans
   const reuse = scenarioReuse(ctx, input, plans)
-  if (reuse.play.length === 0) return { runs: plans.map((plan) => reuse.reused.get(plan.name)!) }
+  if (reuse.play.length === 0)
+    return { runs: plans.flatMap((plan) => reuse.reused.get(plan.name) ?? []) }
   const importCache = await ensureImportCache(ctx)
   const project = engineProject(ctx, 'scenario_project')
   const runs: ScenarioRun[] = []
@@ -78,7 +80,7 @@ export async function runScenarios(ctx: Context, input: ScenarioInput): Promise<
     const visible = reuse.play.map((plan, i) => visibleDriver(ctx.ws.root, project, plan, i))
     for (let i = 0; i < input.repeat; i++)
       for (const plan of visible)
-        runs.push(await scenarioIteration(ctx, input, network, project, plan, i))
+        runs.push(await scenarioIteration(ctx, input, { network, project, plan, i }))
   } finally {
     rmSync(project, { recursive: true, force: true })
   }

@@ -29,8 +29,10 @@ async function freshRefresh(
     ctx.ws,
     editor ? 'editor refresh' : 'import',
     editor ? { paths: changed, classWait: classWaitMs / 1000 } : {},
-    ctx.signal,
-    { ...ctx.env, ...leaseHandover(join(ctx.ws.state, 'locks/workspace')) },
+    {
+      signal: ctx.signal,
+      env: { ...ctx.env, ...leaseHandover(join(ctx.ws.state, 'locks/workspace')) },
+    },
   )
   if (result.error !== null)
     return { failed: { code: result.error.code, message: result.error.message } }

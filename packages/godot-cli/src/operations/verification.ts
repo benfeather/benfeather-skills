@@ -69,13 +69,11 @@ define({
       // while Godot imports, type-checks and loads; the report lists their steps first all the same.
       await together([
         (branch) =>
-          sourceSteps(
-            ctx,
-            branch,
-            projectScripts(checked),
-            gateToolChecks(ctx, input, noGodot),
-            input.staged,
-          ),
+          sourceSteps(ctx, branch, {
+            gd: projectScripts(checked),
+            checks: gateToolChecks(ctx, input, noGodot),
+            staged: input.staged,
+          }),
         ...(noGodot ? [] : [(branch: StepRunner) => engineSteps(ctx, branch, gd)]),
       ])
       if (input.scenarios.length > 0)

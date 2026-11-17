@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 
 import { loadable, reached, referenceGraph } from '../src/operations/reference-graph.ts'
-import { useFixtures } from './fixtures.ts'
+import { useFixtures, defined } from './fixtures.ts'
 
 const fixture = useFixtures()
 
@@ -92,7 +92,7 @@ it('project.godot loads its autoloads and settings, not its main scene or editor
     'addons/kit/plugin.cfg': '[plugin]\n',
     'audio/buses.tres': '[gd_resource format=3]\n',
   })
-  expect(sorted(referenceGraph(f.ws).get('project.godot')!)).toEqual([
+  expect(sorted(defined(referenceGraph(f.ws).get('project.godot')))).toEqual([
     'audio/buses.tres',
     'game/lobby.gd',
   ])

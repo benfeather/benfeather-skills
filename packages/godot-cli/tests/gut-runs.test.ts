@@ -8,7 +8,7 @@ import { execute } from '../src/core/operations.ts'
 import { stacksHeading } from '../src/operations/test-run.ts'
 import '../src/operations/index.ts'
 import { fakeEngine } from './fake-engine.ts'
-import { isolation, useFixtures } from './fixtures.ts'
+import { isolation, useFixtures, defined } from './fixtures.ts'
 
 const setup = useFixtures()
 afterEach(() => {
@@ -41,12 +41,14 @@ it.skipIf(!isolation)(
     )
     expect(stress.error?.code).toBe('STRESS_FAILED')
     const copies = (
-      stress.error!.details as {
+      defined(stress.error).details as {
         data: { timedOut: boolean; backtrace: boolean; stacks: boolean }
       }[]
     ).map((step) => step.data)
     expect(copies).toHaveLength(2)
-    expect(copies.every((c) => c.timedOut && c.backtrace && c.stacks)).toBe(true)
+    expect(copies).toMatchObject(
+      Array.from({ length: 2 }, () => ({ timedOut: true, backtrace: true, stacks: true })),
+    )
     const passing = await execute('test stress', { name: 'fine', copies: 3 }, f.ws.root)
     expect(passing.data).toMatchObject({ passed: 3 })
   },
@@ -129,7 +131,7 @@ it.skipIf(!isolation)(
     expect(result.error?.message).toContain(
       'broken_test: GUT ran none of its tests: SCRIPT ERROR: Parse Error: broken',
     )
-    const details = result.error!.details as { failed: { test: string }[]; passed: number }
+    const details = defined(result.error).details as { failed: { test: string }[]; passed: number }
     expect(details.failed.map((r) => r.test)).toEqual([
       'tests/clock/fail_test.gd',
       'tests/net/broken_test.gd',
@@ -153,6 +155,9 @@ it.skipIf(!isolation)(
   60_000,
 )
 
+// gdb's stacks are there only when the dev shell has gdb.
+const gdbStacks = Bun.which('gdb') === null ? /^/u : /^Thread 1 .*\n#0 /mu
+
 it.skipIf(!isolation)(
   'a hung test run keeps its log, stacks and all, beyond the job',
   async () => {
@@ -163,15 +168,15 @@ it.skipIf(!isolation)(
     expect(tests.error?.message).toContain('timed out after 1 s')
     const kept = readdirSync(join(f.ws.state, 'timeouts'))
     expect(kept).toHaveLength(1)
-    expect(tests.error?.message).toContain(join(f.ws.state, 'timeouts', kept[0]!))
-    const log = readFileSync(join(f.ws.state, 'timeouts', kept[0]!), 'utf8')
+    expect(tests.error?.message).toContain(join(f.ws.state, 'timeouts', defined(kept[0])))
+    const log = readFileSync(join(f.ws.state, 'timeouts', defined(kept[0])), 'utf8')
     expect(log).toContain('Dumping the backtrace')
     // The stacks were taken while it hung: its threads from /proc, and gdb's stacks when the dev
     // shell has it. The hung script waits on its sleep.
     expect(log).toContain(stacksHeading)
     expect(log).toMatch(/Threads:\n {2}\d+ \S+ state=S/u)
-    if (Bun.which('gdb') !== null) expect(log).toMatch(/^Thread 1 .*\n#0 /mu)
-    expect(existsSync(join(f.ws.state, 'jobs', tests.jobId!))).toBe(true)
+    expect(log).toMatch(gdbStacks)
+    expect(existsSync(join(f.ws.state, 'jobs', defined(tests.jobId)))).toBe(true)
   },
   60_000,
 )

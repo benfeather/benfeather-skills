@@ -6,6 +6,7 @@ import { z } from 'zod'
 
 import { projectConfigSchema } from '../src/core/config.ts'
 import { operations } from '../src/core/operations.ts'
+import { defined } from './fixtures.ts'
 
 it('the profile schema file is the source schema, and says what the role variable is for', () => {
   const file = JSON.parse(
@@ -19,7 +20,7 @@ it('the profile schema file is the source schema, and says what the role variabl
 })
 
 it("scenario run's description gives every part of a copy's verdict", () => {
-  const description = operations.get('scenario run')!.description
+  const description = defined(operations.get('scenario run')).description
   for (const part of ['startup', 'compile error', 'exit status', 'tally', 'through shutdown'])
     expect({ part, said: description.includes(part) }).toEqual({ part, said: true })
 })

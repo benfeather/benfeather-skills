@@ -156,7 +156,8 @@ function caption(label: string, source: string, names: boolean): string {
 
 /** The magick command that writes the sheet: one tile as it is, or several in a montage. */
 export function sheetCommand(paths: readonly string[], columns: number, output: string): string[] {
-  if (paths.length === 1) return ['magick', paths[0]!, `PNG24:${output}`]
+  const [only] = paths
+  if (paths.length === 1 && only !== undefined) return ['magick', only, `PNG24:${output}`]
   return [
     'magick',
     'montage',

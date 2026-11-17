@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { ToolError, type Workspace } from '../core/context.ts'
 import { pinPassed } from '../core/job-evidence.ts'
 import { listJobs } from '../core/job-store.ts'
+import { present } from '../core/narrow.ts'
 import { define } from '../core/operations.ts'
 
 /** This checkout's latest passed verify, and the scenario runs that passed since it began. */
@@ -43,7 +44,9 @@ define({
     if (report.failed.length === 0) return report
     const left = report.failed.map((f) => `${f.id} (${f.code}: ${f.message})`).join('; ')
     throw new ToolError(
-      report.manifest === null ? report.failed[0]!.code : 'EVIDENCE_PARTIAL',
+      report.manifest === null
+        ? present(report.failed[0], 'a failed check').code
+        : 'EVIDENCE_PARTIAL',
       report.manifest === null
         ? `Pinned none of ${ids.length} jobs: ${left}.`
         : `Pinned ${report.pinned.length} of ${ids.length} jobs in ${report.manifest}; not pinned: ${left}.`,

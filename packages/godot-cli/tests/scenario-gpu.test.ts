@@ -50,7 +50,9 @@ async function behindGpu(launch: () => Promise<unknown>, started: string): Promi
   }
 }
 
-it.skipIf(!isolation || Bun.which('Xvfb') === null)(
+const hasXvfb = isolation && Bun.which('Xvfb') !== null
+
+it.skipIf(!hasXvfb)(
   "a scenario or render run drawn on the GPU waits for the machine's GPU lease another job holds",
   async () => {
     const { execute } = await import('../src/core/operations.ts')

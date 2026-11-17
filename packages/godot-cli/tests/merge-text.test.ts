@@ -2,11 +2,12 @@
 import { expect, it } from 'vitest'
 
 import { operations } from '../src/core/operations.ts'
+import { defined } from './fixtures.ts'
 import '../src/operations/index.ts'
 import '../src/extensions/merge/index.ts'
 
 const text = (report: Readonly<Record<string, unknown>>) =>
-  operations.get('merge')!.text!({
+  defined(defined(operations.get('merge')).text)({
     state: null,
     branch: 'agent',
     into: 'master',

@@ -3,6 +3,7 @@ import { basename } from 'node:path'
 import { z } from 'zod'
 
 import { localPath, ToolError } from '../core/context.ts'
+import { present } from '../core/narrow.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
 import { selectTests } from './gate-tests.ts'
 import { inEngineProject, importCacheNote, ensureImportCache } from './godot.ts'
@@ -58,12 +59,10 @@ function stressLine(name: string, c: StressCopy): string {
 async function stressCopy(
   ctx: Context,
   project: string,
-  test: string,
-  index: number,
-  limit: number,
+  { test, index, limit }: Readonly<{ test: string; index: number; limit: number }>,
 ): Promise<StressCopy> {
   const log = jobOf(ctx).log(`stress_${basename(test, '.gd')}_${index + 1}`)
-  const r = await runGut(ctx, project, [test], log, limit)
+  const r = await runGut(ctx, project, [test], { log, limit })
   return {
     copy: index + 1,
     ok: r.problem === undefined && r.results.every((result) => result.ok),
@@ -84,24 +83,27 @@ async function background(
   limit: number,
 ): Promise<readonly GateTestResult[]> {
   if (others.length === 0) return []
-  return (await runGut(ctx, project, others, jobOf(ctx).log('stress_others'), limit)).results
+  return (await runGut(ctx, project, others, { log: jobOf(ctx).log('stress_others'), limit }))
+    .results
 }
 
 async function stressTest(
   ctx: Context,
   input: Readonly<z.output<typeof stressInput>>,
 ): Promise<unknown> {
-  const [test] = selectTests(ctx, [input.name])
-  localPath(ctx.ws, test!, true)
+  const test = present(selectTests(ctx, [input.name])[0], 'the selected test')
+  localPath(ctx.ws, test, true)
   const limit = input.limit ?? testLimit()
   const others = input.load ? selectTests(ctx, []).filter((t) => t !== test) : []
   const importCache = await ensureImportCache(ctx)
-  const name = basename(test!, '.gd')
+  const name = basename(test, '.gd')
   return inEngineProject(ctx, 'stress_project', async (project) => {
     // Every copy and every other test start together: the load is the point.
     const [copies, loaded] = await Promise.all([
       Promise.all(
-        Array.from({ length: input.copies }, (_, i) => stressCopy(ctx, project, test!, i, limit)),
+        Array.from({ length: input.copies }, (_, i) =>
+          stressCopy(ctx, project, { test, index: i, limit }),
+        ),
       ),
       background(ctx, project, others, limit),
     ])

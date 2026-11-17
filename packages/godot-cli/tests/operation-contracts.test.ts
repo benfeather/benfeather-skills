@@ -9,7 +9,7 @@ import { git } from '../src/core/context.ts'
 import { versionAtLeast } from '../src/core/environment.ts'
 import { execute, operations } from '../src/core/operations.ts'
 import { jobRequest } from '../src/operations/job-start.ts'
-import { cliPath, useFixtures } from './fixtures.ts'
+import { cliPath, useFixtures, defined } from './fixtures.ts'
 
 const setup = useFixtures()
 
@@ -23,16 +23,16 @@ it('every operation has a strict JSON input schema and unique name', () => {
 })
 it('check tools runs in the dev shell, as verify does, so its tool tests skip none for a missing tool', () => {
   // A skipped tool test turns CRAP off, so a check outside the shell (no gdlint) would check less.
-  expect(operations.get('verify')!.dev).toBe(true)
-  expect(operations.get('check tools')!.dev).toBe(true)
+  expect(defined(operations.get('verify')).dev).toBe(true)
+  expect(defined(operations.get('check tools')).dev).toBe(true)
 })
 it('schema validation rejects unknown flags and invalid numbers', () => {
-  const op = operations.get('scenario run')!
+  const op = defined(operations.get('scenario run'))
   expect(() => parseArguments(op, ['earwig_death', '--wat'])).toThrow('Unknown option')
   expect(op.schema.safeParse({ names: ['x'], repeat: 0 }).success).toBe(false)
 })
 it('CLI handles arrays, booleans and literal passthrough arguments', () => {
-  const input = parseArguments(operations.get('scenario run')!, [
+  const input = parseArguments(defined(operations.get('scenario run')), [
     'earwig_death',
     'mantis_cloak',
     '--repeat',
@@ -51,20 +51,26 @@ it('CLI handles arrays, booleans and literal passthrough arguments', () => {
 })
 it('a command given without its -- names the stray arguments and where they go', () => {
   expect(() =>
-    parseArguments(operations.get('network run')!, ['godot-dev', 'engine', 'run', '--', '-s']),
+    parseArguments(defined(operations.get('network run')), [
+      'godot-dev',
+      'engine',
+      'run',
+      '--',
+      '-s',
+    ]),
   ).toThrow(
     'Unexpected positional arguments for network run: godot-dev engine run. Its own arguments go after --; under job start, after a second --: job start "network run" -- -- ARGS.',
   )
 })
 it('job start given an unquoted operation says to quote it', () => {
   expect(() =>
-    parseArguments(operations.get('job start')!, ['scenario', 'run', 'areas', 'entrances']),
+    parseArguments(defined(operations.get('job start')), ['scenario', 'run', 'areas', 'entrances']),
   ).toThrow(
     'Unexpected positional arguments for job start: run areas entrances. Quote the operation\'s name and give its own command line after --, as in job start "scenario run" -- look_shots.',
   )
 })
 it('a positional field given by its flag leaves the positionals to the fields after it', () => {
-  const sheet = operations.get('image sheet')!
+  const sheet = defined(operations.get('image sheet'))
   expect(parseArguments(sheet, ['--output', 'sheet.png', 'a.png', 'b.png'])).toEqual({
     output: 'sheet.png',
     images: ['a.png', 'b.png'],
@@ -79,12 +85,12 @@ it('--input reads the file even for an operation with a field called input', () 
     'job.json': '{"operation": "scenario run", "input": {"names": ["one"]}}',
   })
   expect(
-    parseArguments(operations.get('job start')!, ['--input', `${f.ws.root}/job.json`]),
+    parseArguments(defined(operations.get('job start')), ['--input', `${f.ws.root}/job.json`]),
   ).toEqual({ operation: 'scenario run', input: { names: ['one'] } })
 })
 it("job start's --input file may hold the named operation's own input, checked by its schema", () => {
   const f = setup({ 'own.json': '{"names": ["one"], "repeat": 2}', 'bad.json': '{"nmes": 1}' })
-  const start = operations.get('job start')!
+  const start = defined(operations.get('job start'))
   expect(parseArguments(start, ['scenario run', '--input', `${f.ws.root}/own.json`])).toEqual({
     operation: 'scenario run',
     input: { names: ['one'], repeat: 2 },
@@ -99,7 +105,7 @@ it("job start's --input file may hold the named operation's own input, checked b
   )
 })
 it("job start forwards the operation's own command line after --", () => {
-  const start = operations.get('job start')!
+  const start = defined(operations.get('job start'))
   const cli = parseArguments(start, [
     'scenario run',
     '--',
@@ -149,7 +155,11 @@ it("job start forwards the operation's own command line after --", () => {
 })
 it("an operation's flag given to job start before -- says it goes after --", () => {
   expect(() =>
-    parseArguments(operations.get('job start')!, ['scenario run', '--headless-clients', '2']),
+    parseArguments(defined(operations.get('job start')), [
+      'scenario run',
+      '--headless-clients',
+      '2',
+    ]),
   ).toThrow(
     "Unknown option '--headless-clients' for job start: the operation's own flags go after --, as in job start \"scenario run\" -- look_shots --repeat 2.",
   )
@@ -171,22 +181,22 @@ it('scenario run plays each name of one argument holding several, split at the s
 })
 it('CLI preserves repeated arrays, literal negative flags, explicit false and schema help', () => {
   expect(
-    parseArguments(operations.get('verify')!, [
+    parseArguments(defined(operations.get('verify')), [
       '--no-godot',
       '--scenarios',
       'one',
       '--scenarios=two',
     ]),
   ).toEqual({ noGodot: true, scenarios: ['one', 'two'] })
-  expect(parseArguments(operations.get('scenario run')!, ['one', '--plan=false'])).toEqual({
+  expect(parseArguments(defined(operations.get('scenario run')), ['one', '--plan=false'])).toEqual({
     names: ['one'],
     plan: false,
   })
   expect(
-    parseArguments(operations.get('scenario run')!, ['one', '--plan=false', '--plan']),
+    parseArguments(defined(operations.get('scenario run')), ['one', '--plan=false', '--plan']),
   ).toEqual({ names: ['one'], plan: true })
   expect(
-    parseArguments(operations.get('scenario run')!, [
+    parseArguments(defined(operations.get('scenario run')), [
       'one',
       '--godot-args',
       'first',
@@ -196,32 +206,42 @@ it('CLI preserves repeated arrays, literal negative flags, explicit false and sc
       'third',
     ]),
   ).toMatchObject({ godotArgs: ['first', 'second', 'third'] })
-  expect(() => parseArguments(operations.get('scenario run')!, ['one', '--plan=maybe'])).toThrow(
-    'true or false',
-  )
+  expect(() =>
+    parseArguments(defined(operations.get('scenario run')), ['one', '--plan=maybe']),
+  ).toThrow('true or false')
   expect(
-    parseArguments(operations.get('scenario run')!, ['one', '--', '--help', '--json']),
+    parseArguments(defined(operations.get('scenario run')), ['one', '--', '--help', '--json']),
   ).toEqual({ names: ['one'], forward: ['--help', '--json'] })
 })
-it('citty routes nested and parent operations and renders schema-derived help', async () => {
+/** What the CLI prints for the arguments, which it must exit 0 for. */
+async function cliOutput(cwd: string, args: readonly string[]): Promise<string> {
+  const child = Bun.spawn([process.execPath, cliPath, ...args], {
+    cwd,
+    stdout: 'pipe',
+    stderr: 'pipe',
+  })
+  const output = await new Response(child.stdout).text()
+  expect(await child.exited).toBe(0)
+  expect(output.length).toBeGreaterThan(20)
+  return output
+}
+it.each([
+  ['format', '--help'],
+  ['format', 'comments', '--help'],
+])(
+  'citty routes nested and parent operations and renders schema-derived help: %s',
+  async (...args) => {
+    const f = setup({ 'note.md': '# Example\n' })
+    expect(await cliOutput(f.ws.root, args)).toContain('USAGE')
+  },
+)
+it('citty prints an operation input schema for --schema', async () => {
   const f = setup({ 'note.md': '# Example\n' })
-  for (const args of [
-    ['format', '--help'],
-    ['format', 'comments', '--help'],
-    ['check', 'tools', '--schema'],
-  ]) {
-    const child = Bun.spawn([process.execPath, cliPath, ...args], {
-      cwd: f.ws.root,
-      stdout: 'pipe',
-      stderr: 'pipe',
-    })
-    const output = await new Response(child.stdout).text()
-    expect(await child.exited).toBe(0)
-    expect(output.length).toBeGreaterThan(20)
-    if (args.includes('--schema'))
-      expect((JSON.parse(output) as { inputSchema: unknown }).inputSchema).toBeDefined()
-    else expect(output).toContain('USAGE')
-  }
+  const output = await cliOutput(f.ws.root, ['check', 'tools', '--schema'])
+  expect((JSON.parse(output) as { inputSchema: unknown }).inputSchema).toBeDefined()
+})
+it('citty runs an operation with --json', async () => {
+  const f = setup({ 'note.md': '# Example\n' })
   const child = Bun.spawn([process.execPath, cliPath, 'format', 'note.md', '--check', '--json'], {
     cwd: f.ws.root,
     stdout: 'pipe',
@@ -239,7 +259,9 @@ it('CLI accepts JSON input without shell escaping', () => {
     'input.json': JSON.stringify({ file: 'a.log', pattern: '`literal` $(unchanged)' }),
   })
   expect(
-    parseArguments(operations.get('wait')!, ['--input', join(f.ws.root, 'input.json')])['pattern'],
+    parseArguments(defined(operations.get('wait')), ['--input', join(f.ws.root, 'input.json')])[
+      'pattern'
+    ],
   ).toBe('`literal` $(unchanged)')
 })
 it('invalid operations and arguments return stable error results', async () => {

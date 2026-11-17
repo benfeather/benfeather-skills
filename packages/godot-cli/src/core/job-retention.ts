@@ -7,7 +7,7 @@ import { join, relative } from 'node:path'
 import { config } from './config.ts'
 import { atomicJson, readJson, type Workspace } from './context.ts'
 import { inGB, treeBytes } from './disk.ts'
-import { listJobs, unsettled, type JobRecord } from './job-store.ts'
+import { listJobs, sealedHashes, unsettled, type JobRecord } from './job-store.ts'
 
 /** Rewrites an adopted record's paths under its old folder to the copy's, marking it interrupted. */
 function adoptRecord(from: Workspace, old: string, copy: string): void {
@@ -16,7 +16,7 @@ function adoptRecord(from: Workspace, old: string, copy: string): void {
     path === old || path.startsWith(`${old}/`) ? copy + path.slice(old.length) : path
   record.artifacts = record.artifacts.map(moved)
   record.artifactHashes = Object.fromEntries(
-    Object.entries(record.artifactHashes ?? {}).map(([path, hash]) => [moved(path), hash]),
+    Object.entries(sealedHashes(record)).map(([path, hash]) => [moved(path), hash]),
   )
   if (unsettled(record)) {
     record.state = 'interrupted'
@@ -148,11 +148,14 @@ function retiredJobs(ws: Workspace, now: number) {
   const seen = new Map<string, number>()
   const rank = new Map<string, number>()
   for (const { id, operation } of jobs.filter((j) => !adopted(j)).toReversed()) {
-    seen.set(operation, (seen.get(operation) ?? 0) + 1)
-    rank.set(id, seen.get(operation)!)
+    const nth = (seen.get(operation) ?? 0) + 1
+    seen.set(operation, nth)
+    rank.set(id, nth)
   }
   const aged = (job: Readonly<JobRecord>) =>
-    adopted(job) ? time(job) < now - policy.adoptedDays * day : rank.get(job.id)! > policy.keep
+    adopted(job)
+      ? time(job) < now - policy.adoptedDays * day
+      : (rank.get(job.id) ?? 0) > policy.keep
   const retired = new Set(settled.filter(({ job }) => aged(job)).map(({ job }) => job.id))
   const keep = newestOwn(jobs)
   let total = sized.reduce((sum, { job, bytes }) => (retired.has(job.id) ? sum : sum + bytes), 0)

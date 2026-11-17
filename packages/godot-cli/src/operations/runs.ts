@@ -31,9 +31,7 @@ function shardRanges(first: number, count: number, shards: number): [number, num
 function sweepShard(
   ctx: Context,
   script: string,
-  start: number,
-  n: number,
-  forward: readonly string[],
+  { start, n, forward }: Readonly<{ start: number; n: number; forward: readonly string[] }>,
 ): Promise<ProcessResult> {
   const log = jobOf(ctx).log(`shard_${start}`)
   const memory = engineMemory(ctx.ws)
@@ -106,7 +104,7 @@ define({
     localPath(ctx.ws, script, true)
     await ensureImportCache(ctx)
     const tasks = shardRanges(input.first, input.count, input.shards).map(([start, n]) =>
-      sweepShard(ctx, script, start, n, input.forward),
+      sweepShard(ctx, script, { start, n, forward: input.forward }),
     )
     const results = await Promise.all(tasks)
     for (const result of results) {

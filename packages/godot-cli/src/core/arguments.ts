@@ -6,6 +6,7 @@ import { parseArgs } from 'node:util'
 import { z } from 'zod'
 
 import { ToolError } from './context.ts'
+import { present } from './narrow.ts'
 import type { Operation } from './operations.ts'
 
 export interface Field {
@@ -48,10 +49,11 @@ function convert(field: Field, value: string): unknown {
 function normalizeBooleans(args: readonly string[], options: ParserOptions): string[] {
   return args.map((arg) => {
     const match = /^--([^=]+)=(.*)$/u.exec(arg)
-    if (!match || options[match[1]!]?.type !== 'boolean') return arg
-    if (!['true', 'false'].includes(match[2]!))
+    const [, name, value] = match ?? []
+    if (name === undefined || value === undefined || options[name]?.type !== 'boolean') return arg
+    if (!['true', 'false'].includes(value))
       throw new ToolError('INVALID_ARGUMENT', `${arg} must be true or false.`)
-    return `--${match[1]}`
+    return `--${name}`
   })
 }
 
@@ -65,7 +67,7 @@ const optionName = (arg: string) => /^--([^=]+)/u.exec(arg)?.[1]
 function joinDashValues(args: readonly string[], options: ParserOptions): string[] {
   const joined: string[] = []
   for (let i = 0; i < args.length; i++) {
-    const arg = args[i]!
+    const arg = present(args[i], 'an argument')
     const value = args[i + 1]
     const takesValue = !arg.includes('=') && options[optionName(arg) ?? '']?.type === 'string'
     const isOption = value !== undefined && options[optionName(value) ?? ''] !== undefined
@@ -150,10 +152,11 @@ function withPositionals(
   // A positional field given by its flag (image sheet --output x a.png) takes no positional, so
   // the positionals fill the fields after it rather than overwriting it.
   const open = op.positional.filter(
-    (name) => fieldType(properties[name]!) === 'array' || result[name] === undefined,
+    (name) =>
+      fieldType(present(properties[name], 'a field')) === 'array' || result[name] === undefined,
   )
   for (const [index, name] of open.entries()) {
-    const field = properties[name]!
+    const field = present(properties[name], 'a field')
     const value = positionals[index]
     if (fieldType(field) === 'array') {
       if (value !== undefined)
@@ -192,21 +195,23 @@ function parserOptions(properties: Fields): {
 function withOptions(
   input: Input,
   properties: Fields,
-  names: ReadonlyMap<string, string>,
-  tokens: readonly Token[],
-  args: readonly string[],
+  scan: Readonly<{
+    names: ReadonlyMap<string, string>
+    tokens: readonly Token[]
+    args: readonly string[]
+  }>,
 ): Record<string, unknown> {
   const result = { ...input }
-  for (const token of tokens) {
+  for (const token of scan.tokens) {
     if (token.kind !== 'option') continue
-    const name = names.get(token.name)
+    const name = scan.names.get(token.name)
     if (name === undefined || name === '') continue
-    const field = properties[name]!
+    const field = present(properties[name], 'a field')
     if (fieldType(field) === 'array') result[name] = [...arrayInput(result[name]), token.value]
     else
       result[name] =
         token.value === undefined
-          ? !args[token.index]!.endsWith('=false')
+          ? !present(scan.args[token.index], 'an argument').endsWith('=false')
           : convert(field, token.value)
   }
   return result
@@ -222,7 +227,7 @@ export function parseArguments(op: Operation, args: readonly string[]): Record<s
   const input = withPositionals(
     op,
     parsed.positionals,
-    withOptions(structured, properties, names, parsed.tokens, before),
+    withOptions(structured, properties, { names, tokens: parsed.tokens, args: before }),
   )
   if (separator >= 0) input['forward'] = args.slice(separator + 1)
   return input

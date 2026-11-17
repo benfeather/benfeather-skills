@@ -168,7 +168,8 @@ export async function run(
     // The group may contain descendants even after its leader exits.
     stopGroup(child)
     await drain()
-    const output = fd === undefined ? captured() : readFileSync(options.log!, 'utf8').slice(-limit)
+    const output =
+      fd === undefined ? captured() : readFileSync(options.log ?? '', 'utf8').slice(-limit)
     const overMemory = control.memoryError(code)
     if (overMemory) throw overMemory
     if (options.resultOnAbort !== true) signal?.throwIfAborted()
@@ -248,7 +249,7 @@ export async function waitForLog(
 ): Promise<string> {
   const deadline = Date.now() + (options.timeoutMs ?? 300000)
   const read = logReader(path, options.after ?? 0)
-  while (true) {
+  for (;;) {
     options.signal?.throwIfAborted()
     const { text, lines } = read()
     const match = lines.find((line) => pattern.test(line))
@@ -283,7 +284,7 @@ export async function concurrentMap<T, R>(
       for (;;) {
         const index = next++
         if (index >= values.length) return
-        results[index] = await action(values[index]!)
+        results[index] = await action(values[index] as T)
       }
     }),
   )

@@ -50,6 +50,11 @@ function checkoutReimporting(asset: Asset, bytes: string) {
   return f
 }
 
+/** What doctor says to do next, empty when the checkout is ready. */
+function nextStep(readiness: ReturnType<typeof importReadiness>): string {
+  return readiness.ready ? '' : readiness.next
+}
+
 it('an asset whose import is current, or which is only touched, is not stale', () => {
   const f = checkoutImporting(hornet, colormap)
   expect(staleImports(f.ws)).toEqual([])
@@ -94,12 +99,12 @@ it('doctor names what readies a checkout: setup for LFS pointers, import for sta
   f.write('hornet.glb', 'hornet v2')
   const stale = importReadiness(f.ws)
   expect(stale).toMatchObject({ ready: false, staleAssets: ['hornet.glb'] })
-  expect(stale.ready ? '' : stale.next).toContain('godot-dev import')
+  expect(nextStep(stale)).toContain('godot-dev import')
   f.write('.gitattributes', '*.glb filter=lfs diff=lfs merge=lfs -text\n')
   f.write('hornet.glb', 'version https://git-lfs.github.com/spec/v1\noid sha256:4d7a\nsize 15491\n')
   const pointers = importReadiness(f.ws)
   expect(pointers).toMatchObject({ ready: false, lfsPointers: ['hornet.glb'] })
-  expect(pointers.ready ? '' : pointers.next).toContain('godot-dev setup')
+  expect(nextStep(pointers)).toContain('godot-dev setup')
 })
 
 it('stale assets fail fast, naming them, while an editor owns the cache', async () => {

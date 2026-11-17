@@ -131,8 +131,9 @@ export function reap(directory: string): SlotHolder[] {
   return live
 }
 
-export const sum = (list: readonly SlotHolder[]) => list.reduce((total, r) => total + r.slots, 0)
-export const before = (a: SlotHolder, b: SlotHolder) =>
+export const sum = (list: readonly SlotHolder[]): number =>
+  list.reduce((total, r) => total + r.slots, 0)
+export const before = (a: SlotHolder, b: SlotHolder): boolean =>
   a.since < b.since || (a.since === b.since && a.token < b.token)
 
 export interface PoolStatus {

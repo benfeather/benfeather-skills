@@ -6,7 +6,7 @@ import { afterEach, expect, it } from 'vitest'
 import { toolRoot } from '../src/core/config.ts'
 import { loadExtensions } from '../src/core/extensions.ts'
 import { execute, operations, z } from '../src/core/operations.ts'
-import { fixture } from './fixtures.ts'
+import { fixture, defined } from './fixtures.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
 afterEach(() => {
@@ -30,7 +30,7 @@ define({
   f.write('godot-dev.json', JSON.stringify({ devShell: 'none', extensions: ['extension.ts'] }))
   await loadExtensions(f.ws)
   await loadExtensions(f.ws)
-  const op = operations.get('fixture shout')!
+  const op = defined(operations.get('fixture shout'))
   expect(z.toJSONSchema(op.schema)).toMatchObject({ required: ['text'] })
   expect(await execute('fixture shout', { text: 'earwig' }, f.ws.root)).toMatchObject({
     ok: true,

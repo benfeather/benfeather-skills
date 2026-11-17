@@ -15,7 +15,8 @@ import {
 import { basename, dirname, join } from 'node:path'
 
 import { atomicJson, ToolError, type Workspace } from './context.ts'
-import { inspectJob, type JobRecord } from './job-store.ts'
+import { inspectJob, sealedHashes, type JobRecord } from './job-store.ts'
+import { present } from './narrow.ts'
 
 /** A file's SHA-256, read a megabyte at a time. */
 export function fileHash(path: string): string {
@@ -71,7 +72,7 @@ function pinArtifact(
   original: string,
   preserved: string,
 ): PinnedArtifact {
-  const expected = job.artifactHashes?.[original]
+  const expected = sealedHashes(job)[original]
   if (expected === undefined || expected === '')
     throw new ToolError(
       'EVIDENCE_UNSEALED',
@@ -156,5 +157,5 @@ export function pinEvidence(ws: Workspace, jobIds: readonly string[]): string {
     if (report.manifest !== null) rmSync(dirname(report.manifest), { recursive: true, force: true })
     throw new ToolError(first.code, first.message)
   }
-  return report.manifest!
+  return present(report.manifest, 'the manifest')
 }

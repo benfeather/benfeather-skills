@@ -8,7 +8,7 @@ import { execute } from '../src/core/operations.ts'
 import { run } from '../src/core/process.ts'
 import '../src/operations/index.ts'
 import { fakeEngine } from './fake-engine.ts'
-import { fixture, isolation } from './fixtures.ts'
+import { fixture, isolation, defined } from './fixtures.ts'
 
 const mb = 2 ** 20
 const cleanup: (() => void)[] = []
@@ -40,7 +40,7 @@ it.skipIf(!isolation)(
     expect(result.error?.code).toBe('MEMORY_LIMIT')
     expect(result.error?.message).toMatch(/held 1\.\d+ GB resident, over its limit of 1 GB/u)
     expect(result.error?.details).toMatchObject({ processLimitGB: 1 })
-    const { rssGB } = result.error!.details as { rssGB: number }
+    const { rssGB } = defined(result.error).details as { rssGB: number }
     // Stopped within a poll or two of the limit, short of the 2 GB it would have taken.
     expect(rssGB).toBeLessThan(1.25)
   },

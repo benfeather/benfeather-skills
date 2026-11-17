@@ -12,7 +12,7 @@ import {
   toolkitRevision,
 } from '../src/operations/passes.ts'
 import { gateReuse, gateText } from '../src/operations/verify-reuse.ts'
-import { useFixtures } from './fixtures.ts'
+import { useFixtures, defined } from './fixtures.ts'
 import { inProcess } from './in-process.ts'
 import { passCheckout } from './pass-fixture.ts'
 
@@ -23,7 +23,7 @@ const gate = { files: [], changed: false, noGodot: true, staged: false, scenario
 
 it('a pass key holds the tree, the engine binary, the toolkit outside it and the options', () => {
   const { f, ctx, engine } = checkout()
-  const key = passKey(ctx, 'verify', gate)!
+  const key = defined(passKey(ctx, 'verify', gate))
   expect(key.operation).toBe('verify')
   expect(key.tree).toBe(git(f.ws.root, ['rev-parse', 'HEAD^{tree}']))
   expect(key.engine.startsWith(`${realpathSync(engine)} `)).toBe(true)
@@ -32,31 +32,34 @@ it('a pass key holds the tree, the engine binary, the toolkit outside it and the
   expect(key.options).toEqual(gate)
   expect(toolkitRevision(f.ws.root, join(f.ws.root, 'tools'))).toBeNull()
   expect(
-    passKey({ ...ctx, env: { ...ctx.env, GODOT: 'no-such-godot' } }, 'verify', gate)!.engine,
+    defined(passKey({ ...ctx, env: { ...ctx.env, GODOT: 'no-such-godot' } }, 'verify', gate))
+      .engine,
   ).toBe('unavailable')
 })
 
 it('the same tree finds its pass; a tracked, untracked, option or engine change misses', () => {
   const { f, ctx, id } = checkout()
-  const key = passKey(ctx, 'verify', gate)!
+  const key = defined(passKey(ctx, 'verify', gate))
   expect(earlierPass(f.ws, [key])).toBeUndefined()
   expect(keepPass(ctx, key)).toBe(true)
-  expect(earlierPass(f.ws, [passKey(ctx, 'verify', gate)!])?.job).toBe(id)
-  expect(earlierPass(f.ws, [passKey(ctx, 'verify', { ...gate, noGodot: false })!])).toBeUndefined()
+  expect(earlierPass(f.ws, [defined(passKey(ctx, 'verify', gate))])?.job).toBe(id)
+  expect(
+    earlierPass(f.ws, [defined(passKey(ctx, 'verify', { ...gate, noGodot: false }))]),
+  ).toBeUndefined()
 
   f.write('README.md', '# Edited\n')
-  expect(earlierPass(f.ws, [passKey(ctx, 'verify', gate)!])).toBeUndefined()
+  expect(earlierPass(f.ws, [defined(passKey(ctx, 'verify', gate))])).toBeUndefined()
   git(f.ws.root, ['checkout', '--', 'README.md'])
-  expect(earlierPass(f.ws, [passKey(ctx, 'verify', gate)!])).toBeDefined()
+  expect(earlierPass(f.ws, [defined(passKey(ctx, 'verify', gate))])).toBeDefined()
 
   f.write('notes.md', '# New\n')
-  expect(earlierPass(f.ws, [passKey(ctx, 'verify', gate)!])).toBeUndefined()
+  expect(earlierPass(f.ws, [defined(passKey(ctx, 'verify', gate))])).toBeUndefined()
   rmSync(join(f.ws.root, 'notes.md'))
 
   // A new Godot in the same place: another binary, so another key.
   f.write('.tmp/godot', '#!/bin/sh\necho 4.8.0.beta1.mono\n')
-  expect(passKey(ctx, 'verify', gate)!.engine).not.toBe(key.engine)
-  expect(earlierPass(f.ws, [passKey(ctx, 'verify', gate)!])).toBeUndefined()
+  expect(defined(passKey(ctx, 'verify', gate)).engine).not.toBe(key.engine)
+  expect(earlierPass(f.ws, [defined(passKey(ctx, 'verify', gate))])).toBeUndefined()
 })
 
 it('the staged tree is the index, which a commit of the whole checkout shares', () => {
@@ -72,12 +75,12 @@ it('the staged tree is the index, which a commit of the whole checkout shares', 
 
 it('a pass is not kept when the tree changed while it ran, nor found once its job is gone', () => {
   const { f, ctx } = checkout()
-  const key = passKey(ctx, 'verify', gate)!
+  const key = defined(passKey(ctx, 'verify', gate))
   f.write('README.md', '# Changed mid-run\n')
   expect(keepPass(ctx, key)).toBe(false)
   git(f.ws.root, ['checkout', '--', 'README.md'])
   keepPass(ctx, key)
-  rmSync(ctx.job!.directory, { recursive: true, force: true })
+  rmSync(defined(ctx.job).directory, { recursive: true, force: true })
   expect(earlierPass(f.ws, [key])).toBeUndefined()
 })
 

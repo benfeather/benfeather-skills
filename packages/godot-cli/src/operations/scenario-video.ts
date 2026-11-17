@@ -5,6 +5,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } f
 import { dirname, join } from 'node:path'
 
 import { writablePath } from '../core/context.ts'
+import { present } from '../core/narrow.ts'
 import { type Context, jobOf } from '../core/operations.ts'
 import { run } from '../core/process.ts'
 import { contactSheet } from './visuals.ts'
@@ -54,7 +55,11 @@ const sheetColumns = 4
 const videoCopy = (input: VideoInput) => input.videoCopy ?? 'host'
 
 /** The run's recording: its copy, at the run's fps, else the recipe's, else 30. */
-export function videoWork(input: VideoInput, fixedFps: number | undefined, directory: string) {
+export function videoWork(
+  input: VideoInput,
+  fixedFps: number | undefined,
+  directory: string,
+): VideoWork {
   const role = videoCopy(input)
   return { role, fps: input.videoFps ?? fixedFps ?? 30, file: join(directory, `${role}.avi`) }
 }
@@ -76,7 +81,7 @@ export function copyFrames(
 export function videoMarks(log: string, fps: number): Mark[] {
   return [...log.matchAll(markLine)].map((match) => ({
     at: Math.round((Number(match[1]) / fps) * 1000) / 1000,
-    label: match[2]!.trim(),
+    label: present(match[2], 'a label').trim(),
   }))
 }
 
@@ -165,9 +170,7 @@ async function frameSheets(
 export async function recordVideo(
   ctx: Context,
   video: VideoWork,
-  directory: string,
-  output: string,
-  rate: number,
+  { directory, output, rate }: Readonly<{ directory: string; output: string; rate: number }>,
 ): Promise<VideoReport> {
   const log = join(directory, `${video.role}.log`)
   const marks = existsSync(log) ? videoMarks(readFileSync(log, 'utf8'), video.fps) : []
@@ -204,6 +207,10 @@ export async function runVideo(
 ): Promise<{ video?: VideoReport; ok?: false }> {
   if (work.video === undefined || input.video === undefined) return {}
   const output = writablePath(ctx.ws, input.video)
-  const video = await recordVideo(ctx, work.video, work.directory, output, input.sheetRate ?? 2)
+  const video = await recordVideo(ctx, work.video, {
+    directory: work.directory,
+    output,
+    rate: input.sheetRate ?? 2,
+  })
   return video.error === undefined ? { video } : { video, ok: false }
 }

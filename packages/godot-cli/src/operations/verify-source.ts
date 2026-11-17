@@ -47,9 +47,11 @@ export function gateToolChecks(
 export async function sourceSteps(
   ctx: Context,
   step: StepRunner,
-  gd: readonly string[],
-  checks: readonly ToolCheck[],
-  staged: boolean,
+  {
+    gd,
+    checks,
+    staged,
+  }: Readonly<{ gd: readonly string[]; checks: readonly ToolCheck[]; staged: boolean }>,
 ): Promise<void> {
   await step('lint', () => lintScripts(ctx, gd))
   for (const check of checks) await step(check.step, () => runToolCheck(ctx, check))

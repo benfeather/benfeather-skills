@@ -149,7 +149,7 @@ function linkProblem(
     return null
   const url = node['url']
   if (/^(?:[a-z][\w+.-]*:|\/\/|#)/iu.test(url)) return null
-  const target = decodeURIComponent(url.split('#')[0]!.split('?')[0]!)
+  const target = decodeURIComponent((url.split('#')[0] ?? '').split('?')[0] ?? '')
   if (target === '') return null
   const error = targetError(ws, path, target)
   if (error === null) return null

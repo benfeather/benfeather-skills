@@ -9,6 +9,7 @@ import { commandTree, parseArguments, runCommandLine, schemaText } from './core/
 import { inCommitHook, ToolError, workspace } from './core/context.ts'
 import { assertBun } from './core/environment.ts'
 import { loadExtensions } from './core/extensions.ts'
+import { present } from './core/narrow.ts'
 import { execute, operations, type Operation, type Result } from './core/operations.ts'
 import { isSteps, renderResult, stepNotes } from './core/render.ts'
 
@@ -28,7 +29,7 @@ export function globals(argv: readonly string[]): Globals {
   const args: string[] = []
   let project = false
   for (let i = 0; i < flags.length; i++) {
-    const arg = flags[i]!
+    const arg = present(flags[i], 'a flag')
     if (arg === '--project') {
       process.chdir(projectPath(flags[++i]))
       project = true
@@ -53,7 +54,7 @@ function quietText(result: Result, root: string): string {
     const notes = isSteps(steps) ? stepNotes(steps) : ''
     return notes === '' ? 'PASS' : `PASS\n${notes}`
   }
-  const error = result.error!
+  const error = present(result.error, 'an error')
   const details = isSteps(error.details) ? error.details.filter((s) => !s.ok) : error.details
   // Piped through tail, a refused commit can look like a pass: say so in words.
   const commit = inCommitHook() ? '\nThe commit did not happen.' : ''
@@ -86,9 +87,9 @@ export async function runOperation(
   }
   const input = parseArguments(op, rest)
   const cancellation = runCancellation()
-  const result = await execute(op.name, input, process.cwd(), cancellation.signal).finally(
-    cancellation.stop,
-  )
+  const result = await execute(op.name, input, process.cwd(), {
+    signal: cancellation.signal,
+  }).finally(cancellation.stop)
   printResult(result, json, quiet)
   process.exitCode = result.ok ? 0 : 1
 }

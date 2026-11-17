@@ -9,7 +9,7 @@ import { atomicJson, git, workspace } from '../src/core/context.ts'
 import { processIdentity } from '../src/core/locks.ts'
 import { poolDirectory, poolReport, poolSize, poolStatus } from '../src/core/slot-pool.ts'
 import { takeSlots } from '../src/core/slots.ts'
-import { fixture } from './fixtures.ts'
+import { fixture, defined } from './fixtures.ts'
 
 let project: ReturnType<typeof fixture>
 beforeEach(() => {
@@ -29,7 +29,7 @@ async function until(ready: () => boolean): Promise<void> {
 
 it('a dead holder is shown stale, then reaped by the next launch', async () => {
   const sleeper = spawn('sleep', ['30'])
-  const pid = sleeper.pid!
+  const pid = defined(sleeper.pid)
   await until(() => processIdentity(pid) !== String(pid))
   const holders = join(poolDirectory(project.ws), 'holders')
   atomicJson(join(holders, 'dead.json'), {
@@ -63,10 +63,11 @@ it('the main checkout and its worktrees share one pool', async () => {
   expect(poolDirectory(linked)).toBe(poolDirectory(project.ws))
   const main = await takeSlots(project.ws, 3, { operation: 'verify' })
   let granted = false
-  const other = takeSlots(linked, 1, { operation: 'test' }).then((grant) => {
+  const other = (async () => {
+    const grant = await takeSlots(linked, 1, { operation: 'test' })
     granted = true
     return grant
-  })
+  })()
   await until(() => poolStatus(linked).waiting.length === 1)
   expect(granted).toBe(false)
   const report = poolReport(linked) as { holders: { checkout: string }[] }

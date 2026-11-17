@@ -209,10 +209,14 @@ async function queueFor(entry: Entry, signal: AbortSignal | undefined): Promise<
 function holderRecord(
   ws: Workspace,
   operation: string,
-  slots: Readonly<{ extra: number; need: number }>,
-  job: Job | undefined,
-  parent: SlotHolder | undefined,
+  slots: Readonly<{
+    extra: number
+    need: number
+    job: Job | undefined
+    parent: SlotHolder | undefined
+  }>,
 ): SlotHolder {
+  const { job, parent } = slots
   return {
     token: randomUUID(),
     pid: process.pid,
@@ -256,7 +260,7 @@ export async function takeSlots(
   const extra = need - (parent?.covers ?? 0)
   if (parent && extra <= 0)
     return { release: () => {}, env: { [pool.variable]: parent.token }, waitedMs: 0, ...capped }
-  const me = holderRecord(ws, operation, { extra, need }, job, parent)
+  const me = holderRecord(ws, operation, { extra, need, job, parent })
   const waitedMs = await queueFor(
     { ws, directory, size, me, job: options.pool ? undefined : job, wanted: pool.wanted },
     stopSignal(options, jobDirectory),

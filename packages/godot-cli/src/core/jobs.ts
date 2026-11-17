@@ -110,18 +110,15 @@ export class Job {
    */
   waitForSlots(slots: number): () => void {
     this.queuedSlots += slots
-    this.record.waiting = {
-      slots: this.queuedSlots,
-      since: this.record.waiting?.since ?? new Date().toISOString(),
-    }
+    const since = this.record.waiting?.since ?? new Date().toISOString()
+    this.record.waiting = { slots: this.queuedSlots, since }
     this.save()
     let done = false
     return () => {
       if (done) return
       done = true
       this.queuedSlots -= slots
-      if (this.queuedSlots > 0)
-        this.record.waiting = { ...this.record.waiting!, slots: this.queuedSlots }
+      if (this.queuedSlots > 0) this.record.waiting = { since, slots: this.queuedSlots }
       else delete this.record.waiting
       this.save()
     }

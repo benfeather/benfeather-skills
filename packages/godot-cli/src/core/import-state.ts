@@ -4,12 +4,13 @@ import { basename, join } from 'node:path'
 
 import { classCacheDrift, driftNames, hiddenFromImport, type ClassDrift } from './class-cache.ts'
 import { files, type Workspace } from './context.ts'
+import { present } from './narrow.ts'
 import { lfsPointers } from './setup-state.ts'
 
 /** A .import file's imported files, its dest_files list without the res:// prefix. */
 function destinations(importText: string): string[] {
   const list = /^dest_files=\[(.*)\]/mu.exec(importText)?.[1] ?? ''
-  return [...list.matchAll(/"res:\/\/([^"]+)"/gu)].map((match) => match[1]!)
+  return [...list.matchAll(/"res:\/\/([^"]+)"/gu)].map((match) => present(match[1], 'a path'))
 }
 
 const md5 = (data: string | Buffer): string => createHash('md5').update(data).digest('hex')
@@ -37,7 +38,8 @@ function importedSettings(root: string): Map<string, string> {
     if (fields[0] === '' && fields[1]?.startsWith('res://') === true)
       dir = fields[1].slice('res://'.length)
     const settings = fields[7]?.split('<>')[5]
-    if (settings !== undefined && settings !== '') md5s.set(`${dir}${fields[0]!}`, settings)
+    if (settings !== undefined && settings !== '')
+      md5s.set(`${dir}${present(fields[0], 'a path')}`, settings)
   }
   return md5s
 }

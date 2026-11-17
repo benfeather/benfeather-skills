@@ -18,6 +18,7 @@ import { atomicJson, provenance, workspace } from '../src/core/context.ts'
 import { execute, operations } from '../src/core/operations.ts'
 import { exportPresets } from '../src/operations/builds.ts'
 import { scenarioWorker, type ScenarioWork } from '../src/operations/scenario-copies.ts'
+import { defined } from './fixtures.ts'
 
 const directories: string[] = []
 afterEach(() => {
@@ -54,6 +55,11 @@ async function serveMcp(
   const stderr = await new Response(child.stderr).text()
   return { exitCode: await child.exited, stderr, output }
 }
+/** Whether an operation is one the MCP server publishes: not the hook, nor a fixture's. */
+function isPublished(name: string): boolean {
+  return name !== 'hook' && !name.startsWith('fixture ')
+}
+
 it('a game without Git, a package, Nix or a profile uses portable defaults', async () => {
   const root = game(),
     ws = workspace(root)
@@ -144,7 +150,7 @@ it('repo MCP publishes schemas and executes the same JSON result contracts', asy
       { name: 'godot_dev_fixture_echo', arguments: { text: 'shared contract' } },
     ],
   })
-  expect(exitCode, stderr).toBe(0)
+  expect({ exitCode, stderr }).toMatchObject({ exitCode: 0 })
   const response = JSON.parse(readFileSync(output, 'utf8')) as {
     tools: {
       tools: {
@@ -158,22 +164,22 @@ it('repo MCP publishes schemas and executes the same JSON result contracts', asy
   expect(
     response.tools.tools.find((tool) => tool.name === 'godot_dev_doctor')?.outputSchema,
   ).toBeDefined()
-  expect(response.results[0]!.result.structuredContent).toMatchObject({
+  expect(defined(response.results[0]).result.structuredContent).toMatchObject({
     version: 1,
     ok: true,
     operation: 'scenario list',
     data: {},
   })
-  expect(response.results[0]!.result.isError).toBe(false)
-  expect(response.results[1]!.result.structuredContent).toMatchObject({
+  expect(defined(response.results[0]).result.isError).toBe(false)
+  expect(defined(response.results[1]).result.structuredContent).toMatchObject({
     ok: true,
     data: 'shared contract',
   })
   const published = new Set(response.tools.tools.map((tool) => tool.name))
-  for (const name of operations.keys()) {
-    if (name === 'hook' || name.startsWith('fixture ')) continue
-    expect(published.has(`godot_dev_${name.replaceAll(' ', '_')}`), name).toBe(true)
-  }
+  const unpublished = [...operations.keys()]
+    .filter((name) => isPublished(name))
+    .filter((name) => !published.has(`godot_dev_${name.replaceAll(' ', '_')}`))
+  expect(unpublished).toEqual([])
   for (const tool of response.tools.tools) expect(tool.inputSchema.additionalProperties).toBe(false)
 })
 
@@ -201,9 +207,11 @@ it('scenario supervision preserves per-copy diagnostics on compile failure', asy
     executable,
     godotArgs: [],
     project: root,
-    network: projectConfigSchema.parse({
-      scenarios: { manifest: 'recipes.json', runner: 'driver.gd' },
-    }).scenarios!,
+    network: defined(
+      projectConfigSchema.parse({
+        scenarios: { manifest: 'recipes.json', runner: 'driver.gd' },
+      }).scenarios,
+    ),
     recipe: {
       script: 'case.gd',
       args: [],
@@ -240,7 +248,7 @@ it('MCP rejects unknown input properties before running a handler', async () => 
     results: { result: { isError: boolean } }[]
   }
   expect(response.ok).toBe(false)
-  expect(response.results[0]!.result.isError).toBe(true)
+  expect(defined(response.results[0]).result.isError).toBe(true)
   expect(existsSync(join(root, '.tmp/godot-dev/jobs'))).toBe(false)
 })
 
@@ -263,8 +271,14 @@ it('MCP registration merges host settings, binds the project, and is idempotent'
     mcpServers: Record<string, { command: string; args: string[] }>
   }
   expect(config.customSetting).toBe(true)
-  expect(config.mcpServers['custom']!.command).toBe('existing')
-  expect(config.mcpServers['godot-dev']!.args).toEqual(['--project', root, 'mcp', 'serve', 'repo'])
+  expect(defined(config.mcpServers['custom']).command).toBe('existing')
+  expect(defined(config.mcpServers['godot-dev']).args).toEqual([
+    '--project',
+    root,
+    'mcp',
+    'serve',
+    'repo',
+  ])
   // Project servers are enabled by the host's settings, so registration leaves them alone.
   expect(JSON.parse(readFileSync(join(root, '.claude/settings.json'), 'utf8'))).toEqual(
     claudeSettings,
@@ -274,7 +288,13 @@ it('MCP registration merges host settings, binds the project, and is idempotent'
     mcp_servers: Record<string, { args: string[] }>
   }
   expect(codex.model).toBe('existing')
-  expect(codex.mcp_servers['godot-dev']!.args).toEqual(['--project', root, 'mcp', 'serve', 'repo'])
+  expect(defined(codex.mcp_servers['godot-dev']).args).toEqual([
+    '--project',
+    root,
+    'mcp',
+    'serve',
+    'repo',
+  ])
   expect(readFileSync(join(root, '.cursor/mcp.json'), 'utf8')).toContain('godot-dev')
   expect(existsSync(join(root, '.vscode/mcp.json'))).toBe(false)
 })

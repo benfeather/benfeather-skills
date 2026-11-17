@@ -189,8 +189,7 @@ export async function runGut(
   ctx: Context,
   project: string,
   tests: readonly string[],
-  log: string,
-  limit: number,
+  { log, limit }: Readonly<{ log: string; limit: number }>,
 ): Promise<GutRun> {
   const started = Date.now()
   const junit = log.replace(/(?:\.log)?$/u, '.junit.xml')

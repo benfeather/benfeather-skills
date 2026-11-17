@@ -7,7 +7,7 @@ import { afterEach, expect, it } from 'vitest'
 
 import { codeStamp, freshNote, freshResult } from '../src/operations/mcp-fresh.ts'
 import { callOperation, callTool, routedCheckout } from '../src/operations/mcp-repo-server.ts'
-import { fixture } from './fixtures.ts'
+import { fixture, defined } from './fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -31,22 +31,22 @@ it('a changed profile moves the stamp a server started with', () => {
 it('a call runs in this process while current, and afresh with a note once stale', async () => {
   const f = setup()
   const signal = new AbortController().signal
-  const current = await callOperation(f.ws, 'job list', {}, signal)
+  const current = await callOperation(f.ws, { name: 'job list', input: {}, signal })
   expect(current.isError).toBe(false)
-  expect(current.content[0]!.text).not.toContain(freshNote)
-  expect(current.content[0]!.text).toContain(`checkout: ${f.ws.root} (the main checkout)`)
-  const stale = await callOperation(f.ws, 'job list', {}, signal, 0)
+  expect(defined(current.content[0]).text).not.toContain(freshNote)
+  expect(defined(current.content[0]).text).toContain(`checkout: ${f.ws.root} (the main checkout)`)
+  const stale = await callOperation(f.ws, { name: 'job list', input: {}, signal }, 0)
   expect(stale.isError).toBe(false)
   expect(stale.structuredContent).toMatchObject({ ok: true, operation: 'job list', data: [] })
-  expect(stale.content[0]!.text).toContain(freshNote)
+  expect(defined(stale.content[0]).text).toContain(freshNote)
 }, 30_000)
 
 it("a fresh process's error is the call's, and one stopped before its result is named", async () => {
   const f = setup()
-  const unknown = await freshResult(f.ws, 'no such', {}, new AbortController().signal)
+  const unknown = await freshResult(f.ws, 'no such', {}, { signal: new AbortController().signal })
   expect(unknown.error?.code).toBe('INVALID_ARGUMENT')
   const controller = new AbortController()
-  const stopped = freshResult(f.ws, 'job list', {}, controller.signal)
+  const stopped = freshResult(f.ws, 'job list', {}, { signal: controller.signal })
   controller.abort()
   expect((await stopped).error?.code).toBe('FRESH_PROCESS_FAILED')
 }, 30_000)
@@ -56,9 +56,15 @@ it('a call that names a worktree of this repository runs there, and names it', a
   const worktree = join(f.ws.root, '.tmp/wt')
   Bun.spawnSync(['git', 'worktree', 'add', '-q', '-b', 'side', worktree], { cwd: f.ws.root })
   const signal = new AbortController().signal
-  const routed = await callTool(f.ws, 'job list', { checkout: worktree }, signal, codeStamp(f.ws))
+  const routed = await callTool(
+    f.ws,
+    { name: 'job list', input: { checkout: worktree }, signal },
+    codeStamp(f.ws),
+  )
   expect(routed.isError).toBe(false)
-  expect(routed.content[0]!.text).toContain(`checkout: ${realpathSync(worktree)} (a worktree)`)
+  expect(defined(routed.content[0]).text).toContain(
+    `checkout: ${realpathSync(worktree)} (a worktree)`,
+  )
   // Its own checkout, by root or by any folder inside it, is no other checkout.
   expect(routedCheckout(f.ws, f.ws.root)).toBeNull()
   expect(routedCheckout(f.ws)).toBeNull()
@@ -70,7 +76,11 @@ it('a call that names a checkout of another repository, or no checkout, is refus
   const other = setup()
   const signal = new AbortController().signal
   for (const checkout of [other.ws.root, join(f.ws.root, 'missing')]) {
-    const refused = await callTool(f.ws, 'job list', { checkout }, signal, codeStamp(f.ws))
+    const refused = await callTool(
+      f.ws,
+      { name: 'job list', input: { checkout }, signal },
+      codeStamp(f.ws),
+    )
     expect(refused.isError).toBe(true)
     expect(refused.structuredContent).toMatchObject({ error: { code: 'CHECKOUT_NOT_FOUND' } })
   }

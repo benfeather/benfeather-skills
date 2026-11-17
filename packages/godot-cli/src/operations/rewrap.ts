@@ -1,4 +1,5 @@
 /** A comment line: the line itself, its marker with the space after it, and the text after that. */
+import { present } from '../core/narrow.ts'
 interface CommentLine {
   readonly line: string
   readonly prefix: string
@@ -22,14 +23,14 @@ function continuesItem(paragraph: readonly CommentLine[], prefix: string, body: 
   const head = paragraph[0]
   if (head === undefined || head.prefix !== prefix) return false
   const hanging = listMarker.exec(head.body)?.[0].length
-  const indent = /^ */u.exec(body)![0].length
+  const indent = (/^ */u.exec(body)?.[0] ?? '').length
   return hanging !== undefined && indent === hanging && /^\S/u.test(body.slice(indent))
 }
 
 /** The paragraph as it is when it fits, else its words refilled under its first line's marker. */
 function reflow(paragraph: readonly CommentLine[]): string[] {
   if (paragraph.every((p) => width(p.line) <= COLUMNS)) return paragraph.map((p) => p.line)
-  const { prefix, body } = paragraph[0]!
+  const { prefix, body } = present(paragraph[0], 'a line')
   const hanging = listMarker.exec(body)?.[0].length ?? 0
   const words = paragraph
     .map((p) => p.body.trim())

@@ -38,6 +38,29 @@ it('a job worker runs its request in its checkout and answers in its marker', as
   }
 })
 
+/**
+ * How a job start that failed settled: the error code, and whether it did so as a job start must,
+ * by returning the error with its job's ID or by the job's ID with the error in its row.
+ */
+async function startFailure(result: Result, root: string) {
+  if (result.ok) {
+    const { jobId } = result.data as { jobId: string }
+    const waited = await execute('job wait', { id: jobId, timeout: 100 }, root)
+    const rows = (await execute('job list', {}, root)).data as {
+      id: string
+      state: string
+      error?: string
+    }[]
+    const row = rows.find((r) => r.id === jobId)
+    return { code: row?.error, settled: waited.error === null && row?.state === 'failed' }
+  }
+  const details = result.error?.details as { details: unknown; jobId: string } | undefined
+  return {
+    code: result.error?.code,
+    settled: details?.details === null && /^\d{4}-/u.test(details.jobId),
+  }
+}
+
 it('job start returns the error of a job that failed to start, and refuses one with no job', async () => {
   const f = setup()
   const result = await execute(
@@ -49,19 +72,7 @@ it('job start returns the error of a job that failed to start, and refuses one w
   // load, job start can read the marker while the job still runs and return its ID instead; the
   // job's list row then carries the same error once it settles. A loaded machine can take tens of
   // seconds to settle it, so wait until it has, not for a fixed time.
-  if (result.ok) {
-    const { jobId } = result.data as { jobId: string }
-    expect((await execute('job wait', { id: jobId, timeout: 100 }, f.ws.root)).error).toBeNull()
-    const rows = (await execute('job list', {}, f.ws.root)).data as { id: string }[]
-    expect(rows.find((row) => row.id === jobId)).toMatchObject({
-      state: 'failed',
-      error: 'FILE_NOT_FOUND',
-    })
-  } else {
-    expect(result.error?.code).toBe('FILE_NOT_FOUND')
-    expect(result.error!.details).toMatchObject({ details: null })
-    expect((result.error!.details as { jobId: string }).jobId).toMatch(/^\d{4}-/u)
-  }
+  expect(await startFailure(result, f.ws.root)).toEqual({ code: 'FILE_NOT_FOUND', settled: true })
   const invalid = await execute('job start', { operation: 'job list' }, f.ws.root)
   expect(invalid.error).toMatchObject({ code: 'INVALID_OPERATION' })
 }, 120_000)

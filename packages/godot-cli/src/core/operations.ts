@@ -186,9 +186,17 @@ async function claimFor(
   ws: Workspace,
   name: string,
   operation: Operation,
-  { data, inLine }: Readonly<{ data: unknown; inLine: boolean }>,
-  signal: AbortSignal,
-  job: Job | undefined,
+  {
+    data,
+    inLine,
+    signal,
+    job,
+  }: Readonly<{
+    data: unknown
+    inLine: boolean
+    signal: AbortSignal
+    job: Job | undefined
+  }>,
 ): Promise<(() => void) | undefined> {
   if (!operation.exclusive) return undefined
   const waiting = job ? AbortSignal.any([signal, job.signal]) : signal
@@ -235,9 +243,10 @@ export async function execute(
   name: string,
   input: unknown,
   cwd = process.cwd(),
-  signal = new AbortController().signal,
-  inLine = false,
+  options: Readonly<{ signal?: AbortSignal; inLine?: boolean }> = {},
 ): Promise<Result> {
+  const signal = options.signal ?? new AbortController().signal
+  const inLine = options.inLine ?? false
   let job: Job | undefined
   let release: (() => void) | undefined
   try {
@@ -247,7 +256,7 @@ export async function execute(
     const { operation, data, inspectOnly } = resolveOperation(name, input)
     if (!inspectOnly) assertRoom(ws, operation.needs)
     if (operation.job && !inspectOnly) job = startJob(ws, name, data, operation.exclusive)
-    if (!inspectOnly) release = await claimFor(ws, name, operation, { data, inLine }, signal, job)
+    if (!inspectOnly) release = await claimFor(ws, name, operation, { data, inLine, signal, job })
     const context = await operationContext(ws, signal, job, operation.dev && !inspectOnly)
     const output = await operation.handler(context, data)
     return settle(name, job, { data: output, error: null }, 'passed')

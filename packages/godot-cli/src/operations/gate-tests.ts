@@ -124,7 +124,10 @@ export async function runTests(
   const importCache = await ensureImportCache(ctx)
   const cache = importCache ? { importCache } : {}
   return inEngineProject(ctx, 'tests_project', async (project) => {
-    const gut = await runGut(ctx, project, tests, jobOf(ctx).log('gut'), testLimit())
+    const gut = await runGut(ctx, project, tests, {
+      log: jobOf(ctx).log('gut'),
+      limit: testLimit(),
+    })
     if (gut.problem !== undefined || gut.results.some((r) => !r.ok))
       throw testsFailed(gut, importCache, note)
     return {
@@ -158,7 +161,10 @@ function testTally(
   const verdicts = (result.ok ? result.data : result.error?.details) as TestVerdicts | null
   if (typeof verdicts?.passed !== 'number') return null
   const failed = (verdicts.failed ?? []).map((r) => ({ label: basename(r.test, '.gd'), ok: false }))
-  const passed = (verdicts.tests ?? []).map((line) => ({ label: line.split(':')[0]!, ok: true }))
+  const passed = (verdicts.tests ?? []).map((line) => ({
+    label: line.split(':')[0] ?? '',
+    ok: true,
+  }))
   return tallyLine('tests', [...failed, ...passed], verdicts.passed + failed.length)
 }
 

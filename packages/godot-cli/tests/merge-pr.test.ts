@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 
 import { git } from '../src/core/context.ts'
+import { defined } from './fixtures.ts'
 import {
   cleanup,
   commit,
@@ -53,7 +54,7 @@ it('a human check labels the PR ready-for-human; merge stops in awaiting-human',
   const approved = await merge(r)
   expect(approved.error).toBeNull()
   expect((approved.data as MergeData).state).toBe('merged')
-  expect(r.gh.prs()[0]!.state).toBe('MERGED')
+  expect(defined(r.gh.prs()[0]).state).toBe('MERGED')
   expect(git(r.root, ['rev-parse', 'HEAD'])).toBe(originTip(r))
   expect(existsSync(r.wt)).toBe(false)
 }, 30_000)
@@ -65,24 +66,28 @@ it("a rerun giving new fields or evidence rewrites the open PR's body, the rest 
   writeFileSync(join(r.root, '.tmp/round1.png'), 'png')
   writeFileSync(join(r.root, '.tmp/round2.png'), 'png')
   await merge(r, { ...pr, humanCheck: true, evidence: ['.tmp/round1.png'], as: '206' })
-  const first = r.gh.prs()[0]!.body
+  const first = defined(r.gh.prs()[0]).body
   // Nothing new given: the PR stays as it is.
   const same = await merge(r)
   expect((same.data as MergeData).pr).toMatchObject({ created: false, rewritten: false })
   expect(verbs(r)).not.toContain('pr edit')
-  expect(r.gh.prs()[0]!.body).toBe(first)
+  expect(defined(r.gh.prs()[0]).body).toBe(first)
   // A second sign-off round: its fields and evidence replace or join the first's, the rest stay.
   const round2 = await merge(r, { after: 'round 2 passes', evidence: ['.tmp/round2.png'] })
   expect(round2.error).toBeNull()
   expect((round2.data as MergeData).pr).toMatchObject({ created: false, rewritten: true })
   const [rewritten] = r.gh.prs()
   expect(rewritten).toMatchObject({ number: 1, title: 'Land agent', labels: ['ready-for-human'] })
-  expect(rewritten!.body).toStartWith('Closes #34\n')
-  expect(rewritten!.body).toContain('round 2 passes')
-  expect(rewritten!.body).not.toContain('the test passes')
-  expect(rewritten!.body).toContain('run --dev and shoot')
-  expect(rewritten!.body).toContain('`.tmp/round1.png` pinned at `.tmp/evidence/206/round1.png`')
-  expect(rewritten!.body).toContain('`.tmp/round2.png` pinned at `.tmp/evidence/206/round2.png`')
+  expect(defined(rewritten).body).toStartWith('Closes #34\n')
+  expect(defined(rewritten).body).toContain('round 2 passes')
+  expect(defined(rewritten).body).not.toContain('the test passes')
+  expect(defined(rewritten).body).toContain('run --dev and shoot')
+  expect(defined(rewritten).body).toContain(
+    '`.tmp/round1.png` pinned at `.tmp/evidence/206/round1.png`',
+  )
+  expect(defined(rewritten).body).toContain(
+    '`.tmp/round2.png` pinned at `.tmp/evidence/206/round2.png`',
+  )
   // Once it lands, the fields kept for a rerun go.
   r.gh.edit(1, { reviewDecision: 'APPROVED' })
   expect(((await merge(r, { keep: true })).data as MergeData).state).toBe('merged')
@@ -116,7 +121,7 @@ it("without branch protection, another's approving review is the sign-off, not t
   const approved = await merge(r)
   expect(approved.error).toBeNull()
   expect((approved.data as MergeData).state).toBe('merged')
-  expect(r.gh.prs()[0]!.state).toBe('MERGED')
+  expect(defined(r.gh.prs()[0]).state).toBe('MERGED')
 }, 30_000)
 
 it('a one-way door needs the sign-off too; a rerun merges once the label is removed', async () => {
@@ -124,7 +129,7 @@ it('a one-way door needs the sign-off too; a rerun merges once the label is remo
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   const first = await merge(r, { ...pr, door: 'one-way' })
   expect((first.data as MergeData).state).toBe('awaiting-human')
-  expect(r.gh.prs()[0]!.labels).toEqual(['ready-for-human'])
+  expect(defined(r.gh.prs()[0]).labels).toEqual(['ready-for-human'])
   r.gh.edit(1, { labels: [] })
   const second = await merge(r)
   expect(second.error).toBeNull()
@@ -136,7 +141,7 @@ it('an environment issue is fixed, any other closed: Fixes #n or Closes #n', asy
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   const result = await merge(r, { ...pr, closes: [35, 34] }, { FAKE_GH_ENVIRONMENT: '35' })
   expect(result.error).toBeNull()
-  expect(r.gh.prs()[0]!.body).toStartWith('Fixes #35\nCloses #34\n\n## Summary')
+  expect(defined(r.gh.prs()[0]).body).toStartWith('Fixes #35\nCloses #34\n\n## Summary')
 }, 30_000)
 
 it('a chunk of a ticket refs it without closing it: Part of #n after the closing lines', async () => {
@@ -144,11 +149,13 @@ it('a chunk of a ticket refs it without closing it: Part of #n after the closing
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   const chunk = await merge(r, { ...pr, closes: [], refs: [149] })
   expect(chunk.error).toBeNull()
-  expect(r.gh.prs()[0]!.body).toStartWith('Part of #149\n\n## Summary')
+  expect(defined(r.gh.prs()[0]).body).toStartWith('Part of #149\n\n## Summary')
   const r2 = repos()
   commit(r2.wt, 'game/b.gd', 'extends Node\n')
   expect((await merge(r2, { ...pr, closes: [34], refs: [149, 150] })).error).toBeNull()
-  expect(r2.gh.prs()[0]!.body).toStartWith('Closes #34\nPart of #149\nPart of #150\n\n## Summary')
+  expect(defined(r2.gh.prs()[0]).body).toStartWith(
+    'Closes #34\nPart of #149\nPart of #150\n\n## Summary',
+  )
 }, 30_000)
 
 it("the PR body fills the main checkout's template as it is, naming a field merge lacks", async () => {
@@ -174,7 +181,7 @@ it("the PR body fills the main checkout's template as it is, naming a field merg
   ].join('\n')
   land(r, prTemplate, template)
   expect((await merge(r, pr)).error).toBeNull()
-  expect(r.gh.prs()[0]!.body).toBe(
+  expect(defined(r.gh.prs()[0]).body).toBe(
     'Closes #34\n\n## Merge Danger\n\nRead this first.\n\n**Blast Radius:** tools\n\n## Summary\n\nagent\n  lands\n',
   )
 }, 30_000)

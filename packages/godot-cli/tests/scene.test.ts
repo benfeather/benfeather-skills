@@ -1,15 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import { describeSpike, readTrace, spikes, steps, summary } from '../src/operations/motion.ts'
-import {
-  describeConnection,
-  nodeDepth,
-  sceneTree,
-  shotCameras,
-  stripFilter,
-  stripWindow,
-  traceChannels,
-} from '../src/operations/scene.ts'
+import { stripFilter, stripWindow } from '../src/operations/scene-movie.ts'
+import { traceChannels } from '../src/operations/scene-trace.ts'
+import { describeConnection, nodeDepth, sceneTree, shotCameras } from '../src/operations/scene.ts'
+import { defined } from './fixtures.ts'
 
 const node = {
   path: '.',
@@ -21,6 +16,12 @@ const node = {
   unique: false,
   placeholder: false,
   props: [],
+}
+
+/** A trace row: x runs smoothly but for a jump at frame 5, and `still` blips at frame 7. */
+function traceRow(frame: number): string {
+  const x = frame * 0.1 + (frame >= 5 ? 1 : 0)
+  return `${frame},${frame / 60},${x},${frame === 7 ? 1 : 0}`
 }
 
 describe('scene inspect', () => {
@@ -114,10 +115,7 @@ describe('scene trace', () => {
   it('finds the one jump in smooth motion, and any step in a still channel', () => {
     const csv = [
       'frame,time,x,still',
-      ...Array.from({ length: 10 }, (_, frame) => {
-        const x = frame * 0.1 + (frame >= 5 ? 1 : 0)
-        return `${frame},${frame / 60},${x},${frame === 7 ? 1 : 0}`
-      }),
+      ...Array.from({ length: 10 }, (_, frame) => traceRow(frame)),
     ].join('\n')
     const { frames, channels } = readTrace(csv, {})
     const found = spikes(frames, channels, 6)
@@ -126,8 +124,8 @@ describe('scene trace', () => {
       [7, 'still'],
       [8, 'still'],
     ])
-    expect(describeSpike(found[0]!)).toBe('frame 5  x  step +1.1 (11x median |step| 0.1)')
-    expect(describeSpike(found[1]!)).toContain('from still')
-    expect(summary(channels[0]!)).toBe('x  min 0  max 1.9  mean 0.95  median |step| 0.1')
+    expect(describeSpike(defined(found[0]))).toBe('frame 5  x  step +1.1 (11x median |step| 0.1)')
+    expect(describeSpike(defined(found[1]))).toContain('from still')
+    expect(summary(defined(channels[0]))).toBe('x  min 0  max 1.9  mean 0.95  median |step| 0.1')
   })
 })
