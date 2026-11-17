@@ -12,7 +12,7 @@ import { engineErrors, importCacheNote, ensureImportCache } from './godot.ts'
 const SHOWN_ERRORS = 12
 
 /** The first lines of Godot's output that engineErrors fails: errors and leaks at exit. */
-function engineErrorLines(text: string): string[] {
+export function engineErrorLines(text: string): string[] {
   const line = new RegExp(engineErrors.source, 'u')
   return text
     .split('\n')

@@ -139,6 +139,11 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     await runHook(flags.args[1] ?? '')
     return
   }
+  if (first === 'selftest') {
+    const { selftest } = await import('./selftest.ts')
+    process.exitCode = selftest(flags.args.slice(1), flags.json)
+    return
+  }
   await loadExtensions(workspace())
   if (first === undefined || first === 'help' || first === '--help') await printHelp(flags.json)
   else await dispatch(flags)
