@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import { ToolError } from '../core/context.ts'
 import { engine } from '../core/environment.ts'
-import { define, type Context } from '../core/operations.ts'
+import { define, type Context, jobOf } from '../core/operations.ts'
 import { fullOutput } from '../core/process.ts'
 import { selectFiles } from './checks.ts'
 import { inEngineProject, importCacheNote, ensureImportCache } from './godot.ts'
@@ -75,7 +75,7 @@ function loadBare(ctx: Context, project: string, scripts: readonly string[]) {
     {
       env: { ...ctx.env, GODOT_MCP_RUNTIME: '0' },
       signal: ctx.signal,
-      log: ctx.job!.log('bare_load'),
+      log: jobOf(ctx).log('bare_load'),
       maxOutput: 2000000,
     },
   )

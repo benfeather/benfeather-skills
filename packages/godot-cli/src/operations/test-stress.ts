@@ -3,7 +3,7 @@ import { basename } from 'node:path'
 import { z } from 'zod'
 
 import { localPath, ToolError } from '../core/context.ts'
-import { define, type Context } from '../core/operations.ts'
+import { define, type Context, jobOf } from '../core/operations.ts'
 import { selectTests } from './gate-tests.ts'
 import { inEngineProject, importCacheNote, ensureImportCache } from './godot.ts'
 import type { GateTestResult } from './test-junit.ts'
@@ -62,7 +62,7 @@ async function stressCopy(
   index: number,
   limit: number,
 ): Promise<StressCopy> {
-  const log = ctx.job!.log(`stress_${basename(test, '.gd')}_${index + 1}`)
+  const log = jobOf(ctx).log(`stress_${basename(test, '.gd')}_${index + 1}`)
   const r = await runGut(ctx, project, [test], log, limit)
   return {
     copy: index + 1,
@@ -84,7 +84,7 @@ async function background(
   limit: number,
 ): Promise<readonly GateTestResult[]> {
   if (others.length === 0) return []
-  return (await runGut(ctx, project, others, ctx.job!.log('stress_others'), limit)).results
+  return (await runGut(ctx, project, others, jobOf(ctx).log('stress_others'), limit)).results
 }
 
 async function stressTest(

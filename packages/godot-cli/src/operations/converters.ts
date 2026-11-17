@@ -1,6 +1,6 @@
 import { config } from '../core/config.ts'
 import { localPath, ToolError } from '../core/context.ts'
-import { define, z, type Context } from '../core/operations.ts'
+import { define, z, type Context, jobOf } from '../core/operations.ts'
 import { requireSuccess, run } from '../core/process.ts'
 import { withSlots } from '../core/slots.ts'
 
@@ -33,7 +33,7 @@ async function converterCommand(
   const { engineLogArgs, privateCommand } = await import('../core/environment.ts')
   return privateCommand([
     godotExecutable(ctx),
-    ...engineLogArgs(ctx.ws, ctx.job!.log('asset_converter')),
+    ...engineLogArgs(ctx.ws, jobOf(ctx).log('asset_converter')),
     '--headless',
     '--path',
     ctx.ws.root,
@@ -75,7 +75,7 @@ define({
         cwd: ctx.ws.root,
         env: { ...env, ...config(ctx.ws).engine.environment, GODOT_MCP_RUNTIME: '0' },
         signal: ctx.signal,
-        log: ctx.job!.log('asset_converter'),
+        log: jobOf(ctx).log('asset_converter'),
         timeoutMs: 600000,
       })
     // A GDScript converter is a Godot process, so it takes a slot of the machine's pool.

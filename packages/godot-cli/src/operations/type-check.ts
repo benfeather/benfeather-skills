@@ -5,7 +5,7 @@ import { z } from 'zod'
 
 import { files, firstParty, ToolError } from '../core/context.ts'
 import { engine } from '../core/environment.ts'
-import { define, type Context } from '../core/operations.ts'
+import { define, type Context, jobOf } from '../core/operations.ts'
 import { requireSuccess } from '../core/process.ts'
 import { selectFiles } from './checks.ts'
 import { inEngineProject, importCacheNote, ensureImportCache } from './godot.ts'
@@ -50,7 +50,7 @@ async function warningSettings(ctx: Context, project: string): Promise<string> {
         '--',
         override,
       ],
-      { env: ctx.env, signal: ctx.signal, log: ctx.job!.log('warning_settings') },
+      { env: ctx.env, signal: ctx.signal, log: jobOf(ctx).log('warning_settings') },
     ),
   )
   if (!existsSync(override))
@@ -98,7 +98,7 @@ async function checkMembers(
     readFileSync(override, 'utf8') +
       '\ngdscript/warnings/unsafe_method_access=2\ngdscript/warnings/unsafe_property_access=2\n',
   )
-  const unsafe = await compile(ctx, project, scripts, ctx.job!.log('types_members'))
+  const unsafe = await compile(ctx, project, scripts, jobOf(ctx).log('types_members'))
   const unknown = unsafe.output
     .split('\n')
     .filter(
@@ -124,7 +124,7 @@ export async function typeCheck(
   return inEngineProject(ctx, 'types_project', async (project) => {
     const scripts = subclasses(ctx, paths)
     for (const path of scripts) linkLeftOut(ctx, project, path)
-    const log = ctx.job!.log('types')
+    const log = jobOf(ctx).log('types')
     const override = await warningSettings(ctx, project)
     const base = await compile(ctx, project, scripts, log)
     if (base.exitCode !== 0)

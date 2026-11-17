@@ -5,7 +5,7 @@ import { z } from 'zod'
 
 import { config } from '../core/config.ts'
 import { ToolError } from '../core/context.ts'
-import { define, type Context } from '../core/operations.ts'
+import { define, type Context, jobOf } from '../core/operations.ts'
 import { requireSuccess, run } from '../core/process.ts'
 import { withSlots } from '../core/slots.ts'
 import { scratchAdd, scratchRemove } from './worktrees.ts'
@@ -98,7 +98,7 @@ async function exportPreset(ctx: Context, how: ExportRun, preset: ExportPreset):
   const directory = join(how.output, preset.name.toLowerCase().replaceAll(/[^\w]/gu, '_'))
   mkdirSync(directory, { recursive: true })
   const file = join(directory, preset.file)
-  const log = ctx.job!.log(`export_${preset.name}`)
+  const log = jobOf(ctx).log(`export_${preset.name}`)
   requireSuccess(
     await withSlots(ctx.ws, 1, { env: how.env, signal: ctx.signal }, (slotEnv) =>
       run(
@@ -122,7 +122,7 @@ async function exportPreset(ctx: Context, how: ExportRun, preset: ExportPreset):
       ),
     ),
   )
-  ctx.job!.artifact(file)
+  jobOf(ctx).artifact(file)
   return file
 }
 
@@ -147,7 +147,7 @@ define({
     const project = join(tree.path, 'project.godot')
     const original = readFileSync(project, 'utf8')
     const { isolatedSettings } = await import('./godot.ts')
-    const env = exportEnv(ctx, join(ctx.job!.directory, 'export_data'))
+    const env = exportEnv(ctx, join(jobOf(ctx).directory, 'export_data'))
     const selected = selectPresets(
       exportPresets(readFileSync(join(tree.path, 'export_presets.cfg'), 'utf8')),
       input.presets,

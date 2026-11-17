@@ -3,7 +3,7 @@ import { basename, join } from 'node:path'
 
 import { config } from '../core/config.ts'
 import { atomicJson, readJson } from '../core/context.ts'
-import type { Context } from '../core/operations.ts'
+import { type Context, jobOf } from '../core/operations.ts'
 import { launchWork } from '../workers/scenario.ts'
 import type { NetworkView, ScenarioWork } from './scenario-copies.ts'
 import {
@@ -44,7 +44,7 @@ function scenarioWork(
   i: number,
 ): ScenarioWork {
   const directory = join(
-    ctx.job!.directory,
+    jobOf(ctx).directory,
     'scenarios',
     `${basename(plan.name).replaceAll(/[^\w-]/gu, '_')}_${i + 1}`,
   )
@@ -76,7 +76,7 @@ function shotArtifacts(ctx: Context, args: readonly string[]): void {
   for (const path of readdirSync(out, { recursive: true, withFileTypes: true }).filter((item) =>
     item.isFile(),
   ))
-    ctx.job!.artifact(join(path.parentPath, path.name))
+    jobOf(ctx).artifact(join(path.parentPath, path.name))
 }
 
 export async function scenarioIteration(
@@ -91,14 +91,15 @@ export async function scenarioIteration(
   const work = scenarioWork(ctx, input, network, project, plan, i)
   const file = join(work.directory, 'input.json')
   atomicJson(file, work)
-  for (const role of copyRoles(plan.recipe)) ctx.job!.artifact(join(work.directory, `${role}.log`))
+  for (const role of copyRoles(plan.recipe))
+    jobOf(ctx).artifact(join(work.directory, `${role}.log`))
   const label = `scenario_${basename(plan.name)}_${i + 1}`
   const { result, note } = await launchWork(ctx, work, file, label)
   const output = join(work.directory, 'result.json')
   const data = existsSync(output)
     ? readJson<{ ok: boolean; copies?: CopyReport[]; error?: string }>(output)
     : { ok: false, error: result.output }
-  if (existsSync(output)) ctx.job!.artifact(output)
+  if (existsSync(output)) jobOf(ctx).artifact(output)
   shotArtifacts(ctx, plan.args)
   // A random seed is the one thing a failure needs to be replayed; a pinned one is in the recipe.
   const seed = seedPinned(plan.args, network.seedFlag)

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { config, dependencyFile, toolRoot } from '../core/config.ts'
 import { atomicJson, editorWriteStamp, readJson, ToolError } from '../core/context.ts'
 import { configureMcpHosts } from '../core/mcp-config.ts'
-import { define, z, type Context } from '../core/operations.ts'
+import { define, z, type Context, jobOf } from '../core/operations.ts'
 import { requireSuccess, run } from '../core/process.ts'
 import { formatFiles } from './format.ts'
 
@@ -70,7 +70,7 @@ function bridgeResults(ctx: Context, output: string, log: string, check: () => u
     throw new ToolError('MCP_TRANSPORT_FAILED', 'MCP transport returned no result.', { log })
   }
   const response = readJson<BridgeResponse>(output)
-  ctx.job!.artifact(output)
+  jobOf(ctx).artifact(output)
   if (!response.ok) throw toolFailed(response)
   check()
   return response.results
@@ -86,8 +86,8 @@ export async function godotCall(ctx: Context, calls: readonly Call[]): Promise<u
   atomicJson(editorWriteStamp(ctx.ws), { at: Date.now(), calls: calls.map((c) => c.name) })
   const catalog = await godotCatalog(ctx.ws.root)
   const log = bridgeLog(ctx)
-  const request = join(ctx.job!.directory, 'mcp_request.json')
-  const output = join(ctx.job!.directory, 'mcp_result.json')
+  const request = join(jobOf(ctx).directory, 'mcp_request.json')
+  const output = join(jobOf(ctx).directory, 'mcp_result.json')
   atomicJson(request, {
     command: process.execPath,
     // --project binds the server to this checkout: without it, a toolkit run from another checkout

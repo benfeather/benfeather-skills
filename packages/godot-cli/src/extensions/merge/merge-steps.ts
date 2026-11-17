@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { toolRoot } from '../../core/config.ts'
 import { git, gitPath, ToolError, workspace } from '../../core/context.ts'
-import type { Context } from '../../core/operations.ts'
+import { type Context, jobOf } from '../../core/operations.ts'
 import { run } from '../../core/process.ts'
 import { requireSetup } from '../../core/setup-state.ts'
 import { mergeScenarios, type ScenarioChoice } from './merge-scenarios.ts'
@@ -43,7 +43,7 @@ export function gitStep(
     env: ctx.env,
     signal: ctx.signal,
     timeoutMs,
-    log: ctx.job!.log(name),
+    log: jobOf(ctx).log(name),
     maxOutput: 200_000,
   })
 }
@@ -83,7 +83,7 @@ async function worktreeRun(
     env: ctx.env,
     signal: ctx.signal,
     timeoutMs: 1_800_000,
-    log: ctx.job!.log(failure.log),
+    log: jobOf(ctx).log(failure.log),
     maxOutput: 200_000,
   })
   if (result.exitCode !== 0)

@@ -19,6 +19,12 @@ export interface Context {
   readonly env: Readonly<Record<string, string | undefined>>
   readonly job?: Job
 }
+/** The context's job, for an operation defined with `job: true`; fails when it runs without one. */
+export function jobOf(ctx: Readonly<Pick<Context, 'job'>>): Job {
+  if (ctx.job === undefined) throw new ToolError('INTERNAL_ERROR', 'This operation requires a job.')
+  return ctx.job
+}
+
 export interface Result {
   readonly version: 1
   readonly ok: boolean

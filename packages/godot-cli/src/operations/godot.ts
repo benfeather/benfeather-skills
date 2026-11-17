@@ -17,7 +17,7 @@ import { config, helperRoot } from '../core/config.ts'
 import { files, git, ToolError, type Workspace } from '../core/context.ts'
 import { editorPids, engine } from '../core/environment.ts'
 import { importCacheDrift } from '../core/import-state.ts'
-import { define, type Context } from '../core/operations.ts'
+import { define, type Context, jobOf } from '../core/operations.ts'
 import { fullOutput, requireSuccess, type ProcessResult } from '../core/process.ts'
 import { requireSetup } from '../core/setup-state.ts'
 
@@ -171,7 +171,7 @@ export async function importProject(ctx: Context): Promise<unknown> {
       last = await engine(ctx.ws, ['--headless', '--editor', '--path', project, '--quit'], {
         env: ctx.env,
         signal: ctx.signal,
-        log: ctx.job!.log(`import_${attempt}`),
+        log: jobOf(ctx).log(`import_${attempt}`),
         timeoutMs: 180000,
         maxOutput: 1000000,
       })

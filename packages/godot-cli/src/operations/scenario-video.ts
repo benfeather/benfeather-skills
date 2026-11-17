@@ -5,7 +5,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } f
 import { dirname, join } from 'node:path'
 
 import { writablePath } from '../core/context.ts'
-import type { Context } from '../core/operations.ts'
+import { type Context, jobOf } from '../core/operations.ts'
 import { run } from '../core/process.ts'
 import { contactSheet } from './visuals.ts'
 
@@ -179,7 +179,7 @@ export async function recordVideo(
     const kept = output.replace(/\.mp4$/u, '.avi')
     copyFileSync(video.file, kept)
     rmSync(video.file)
-    ctx.job!.artifact(kept)
+    jobOf(ctx).artifact(kept)
     const note = "ffmpeg is not on the PATH: Godot's MJPEG AVI is kept as it is, with no sheet"
     return { copy, path: kept, size: statSync(kept).size, marks, note }
   }
@@ -187,7 +187,7 @@ export async function recordVideo(
   if (failed !== '')
     return { copy, marks, error: `ffmpeg could not encode ${video.file}, kept: ${failed}` }
   rmSync(video.file)
-  ctx.job!.artifact(output)
+  jobOf(ctx).artifact(output)
   const seconds = await duration(ctx, output)
   const sheets = await frameSheets(ctx, output, directory, sheetMoments(seconds, rate, marks))
   return { copy, path: output, duration: seconds, size: statSync(output).size, sheets, marks }

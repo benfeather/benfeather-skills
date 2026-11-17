@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path'
 import { z } from 'zod'
 
 import { ToolError, writablePath } from '../core/context.ts'
-import { define, type Context } from '../core/operations.ts'
+import { define, type Context, jobOf } from '../core/operations.ts'
 import { run } from '../core/process.ts'
 import { describeSpike, readTrace, spikes, summary } from './motion.ts'
 import { recordVideo, type VideoReport } from './scenario-video.ts'
@@ -52,7 +52,8 @@ const coordinates = (text: string) => text.split(',').map(Number)
 
 /** The output folder: the one given, else a folder in the job's own. */
 function outputFolder(ctx: Context, given: string | undefined, name: string): string {
-  const folder = given === undefined ? join(ctx.job!.directory, name) : writablePath(ctx.ws, given)
+  const folder =
+    given === undefined ? join(jobOf(ctx).directory, name) : writablePath(ctx.ws, given)
   mkdirSync(folder, { recursive: true })
   return folder
 }
@@ -283,7 +284,7 @@ define({
       extra: resolutionArgs(input.resolution),
     })
     const shots = (staged.outcome['shots'] ?? []) as Shot[]
-    for (const shot of shots) if (shot.path !== undefined) ctx.job!.artifact(shot.path)
+    for (const shot of shots) if (shot.path !== undefined) jobOf(ctx).artifact(shot.path)
     requireStage(staged, 'SCENE_SHOT_FAILED', 'scene shot', input.allowErrors)
     if (shots.length === 0) throw new ToolError('SCENE_SHOT_FAILED', 'The runner saved no shots.')
     const blank = shots.filter((shot) => (shot.std ?? blankSpread) < blankSpread).length
@@ -368,7 +369,7 @@ async function drawStrip(
     { cwd: ctx.ws.root, env: ctx.env, signal: ctx.signal },
   )
   if (result.exitCode !== 0) return `ffmpeg could not draw the strip: ${result.output.slice(-300)}`
-  ctx.job!.artifact(png)
+  jobOf(ctx).artifact(png)
   return null
 }
 
@@ -411,7 +412,7 @@ define({
   handler: async (ctx, input): Promise<MovieData> => {
     const window = input.strip === undefined ? undefined : stripWindow(input.strip, input.seconds)
     const out = outputFolder(ctx, input.out, 'movie')
-    const avi = join(ctx.job!.directory, 'movie.avi')
+    const avi = join(jobOf(ctx).directory, 'movie.avi')
     const frames = Math.max(1, Math.round(input.seconds * input.fps))
     const extra = [
       ...resolutionArgs(input.resolution),
@@ -438,7 +439,7 @@ define({
     const video = await recordVideo(
       ctx,
       { role: 'movie', fps: input.fps, file: avi },
-      ctx.job!.directory,
+      jobOf(ctx).directory,
       join(out, 'movie.mp4'),
       2,
     )
@@ -549,7 +550,7 @@ define({
     const channels = traceChannels(input.channel)
     const csv =
       input.out === undefined
-        ? join(ctx.job!.directory, 'trace.csv')
+        ? join(jobOf(ctx).directory, 'trace.csv')
         : writablePath(ctx.ws, input.out)
     mkdirSync(dirname(csv), { recursive: true })
     const job = { mode: 'trace', channels, frames: input.frames, physics: input.physics, csv }
@@ -560,7 +561,7 @@ define({
       extra: [...resolutionArgs(input.resolution), ...fixed],
     })
     requireStage(staged, 'SCENE_TRACE_FAILED', 'scene trace', input.allowErrors)
-    ctx.job!.artifact(csv)
+    jobOf(ctx).artifact(csv)
     return traceReport(staged, csv, input)
   },
   text: (data) => {

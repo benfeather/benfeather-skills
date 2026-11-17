@@ -1,7 +1,7 @@
 import { config, helperRoot } from '../core/config.ts'
 import { privateCommand } from '../core/environment.ts'
 import { engineMemory } from '../core/memory.ts'
-import type { Context } from '../core/operations.ts'
+import { type Context, jobOf } from '../core/operations.ts'
 import { run } from '../core/process.ts'
 import { withSlots } from '../core/slots.ts'
 import { assertEngine } from './godot.ts'
@@ -26,7 +26,7 @@ export async function runConfiguredTests(
       env: runEnv,
       signal: ctx.signal,
       ...(memory ? { memory } : {}),
-      log: ctx.job!.log('test_runner'),
+      log: jobOf(ctx).log('test_runner'),
       timeoutMs: 120000,
     })
   })

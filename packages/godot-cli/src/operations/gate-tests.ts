@@ -4,7 +4,7 @@ import { z } from 'zod'
 
 import { config } from '../core/config.ts'
 import { files, localPath, ToolError } from '../core/context.ts'
-import { define, type Context } from '../core/operations.ts'
+import { define, type Context, jobOf } from '../core/operations.ts'
 import { tallyLine } from '../core/render.ts'
 import {
   inEngineProject,
@@ -124,7 +124,7 @@ export async function runTests(
   const importCache = await ensureImportCache(ctx)
   const cache = importCache ? { importCache } : {}
   return inEngineProject(ctx, 'tests_project', async (project) => {
-    const gut = await runGut(ctx, project, tests, ctx.job!.log('gut'), testLimit())
+    const gut = await runGut(ctx, project, tests, jobOf(ctx).log('gut'), testLimit())
     if (gut.problem !== undefined || gut.results.some((r) => !r.ok))
       throw testsFailed(gut, importCache, note)
     return {

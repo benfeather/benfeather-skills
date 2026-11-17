@@ -14,7 +14,7 @@ import { z } from 'zod'
 
 import { localPath, ToolError, workspace } from '../core/context.ts'
 import { leaseHandover } from '../core/locks.ts'
-import { define, type Context } from '../core/operations.ts'
+import { define, type Context, jobOf } from '../core/operations.ts'
 import { requireSuccess, run } from '../core/process.ts'
 import { contactSheet } from './visuals.ts'
 import { scratchAdd, scratchRemove, type ScratchTree } from './worktrees.ts'
@@ -101,7 +101,7 @@ async function captureAndCompare(ctx: Context, input: Comparison, tree: ScratchT
           env,
           signal: ctx.signal,
           timeoutMs: 600000,
-          log: ctx.job!.log(`capture_${cwd === ctx.ws.root ? 'current' : 'before'}`),
+          log: jobOf(ctx).log(`capture_${cwd === ctx.ws.root ? 'current' : 'before'}`),
         },
       ),
     )

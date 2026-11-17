@@ -5,7 +5,7 @@ import { atomicJson, readJson } from '../core/context.ts'
 import { privateCommand } from '../core/environment.ts'
 import { withGpu } from '../core/gpu-lease.ts'
 import { engineMemory } from '../core/memory.ts'
-import type { Context } from '../core/operations.ts'
+import { type Context, jobOf } from '../core/operations.ts'
 import { run } from '../core/process.ts'
 import { withSlots } from '../core/slots.ts'
 import { scenarioWorker, type ScenarioWork } from '../operations/scenario-copies.ts'
@@ -57,7 +57,7 @@ export async function launchWork(ctx: Context, work: ScenarioWork, file: string,
           env: runEnv,
           signal: ctx.signal,
           ...(memory ? { memory } : {}),
-          log: ctx.job!.log(label),
+          log: jobOf(ctx).log(label),
           timeoutMs: (work.timeout + 70) * 1000,
           maxOutput: 1000000,
         })

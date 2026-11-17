@@ -2,7 +2,7 @@ import '../src/operations/index.ts'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { expect, it, test } from 'vitest'
+import { expect, it } from 'vitest'
 
 import { Job } from '../src/core/jobs.ts'
 import { isolatedSettings, engineProject } from '../src/operations/godot.ts'

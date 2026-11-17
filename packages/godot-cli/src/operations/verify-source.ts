@@ -1,6 +1,6 @@
 import { runToolCheck, type ToolCheck, toolChecks } from '../core/analysis.ts'
 import { config } from '../core/config.ts'
-import type { Context } from '../core/operations.ts'
+import { type Context, jobOf } from '../core/operations.ts'
 import { requireSuccess, run } from '../core/process.ts'
 import { assertOptions } from './options.ts'
 import { skipsToolkit } from './staged.ts'
@@ -20,7 +20,7 @@ export async function lintScripts(ctx: Context, gd: readonly string[]): Promise<
         cwd: ctx.ws.root,
         env: ctx.env,
         signal: ctx.signal,
-        log: ctx.job!.log('gdscript_lint'),
+        log: jobOf(ctx).log('gdscript_lint'),
       }),
     )
   assertGameClock(ctx.ws, gd)

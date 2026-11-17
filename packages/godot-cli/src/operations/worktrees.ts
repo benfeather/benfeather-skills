@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { atomicJson, git, localPath, ToolError, workspace } from '../core/context.ts'
 import { emptyWorktrees } from '../core/environment.ts'
 import { adoptJobs } from '../core/job-retention.ts'
-import { define, type Context } from '../core/operations.ts'
+import { define, type Context, jobOf } from '../core/operations.ts'
 import { requireSuccess, run } from '../core/process.ts'
 import { importProject } from './godot.ts'
 
@@ -40,7 +40,7 @@ async function checkoutScratch(ctx: Context, path: string, sha: string): Promise
       env: { ...ctx.env, GIT_LFS_SKIP_SMUDGE: '1' },
       signal: ctx.signal,
       timeoutMs: 300000,
-      log: ctx.job!.log('scratch_checkout'),
+      log: jobOf(ctx).log('scratch_checkout'),
     }),
   )
   if (
@@ -53,7 +53,7 @@ async function checkoutScratch(ctx: Context, path: string, sha: string): Promise
         env: ctx.env,
         signal: ctx.signal,
         timeoutMs: 300000,
-        log: ctx.job!.log('scratch_lfs'),
+        log: jobOf(ctx).log('scratch_lfs'),
       }),
     )
 }

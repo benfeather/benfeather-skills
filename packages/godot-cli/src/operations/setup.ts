@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { z } from 'zod'
 
 import type { Workspace } from '../core/context.ts'
-import { define, type Context } from '../core/operations.ts'
+import { define, type Context, jobOf } from '../core/operations.ts'
 import { run, requireSuccess } from '../core/process.ts'
 import { usesLfs } from '../core/setup-state.ts'
 import { importProject, ignoreGenerated } from './godot.ts'
@@ -80,7 +80,7 @@ async function pullLfs(ctx: Context): Promise<void> {
       env: ctx.env,
       signal: ctx.signal,
       timeoutMs: 300000,
-      log: ctx.job!.log('lfs'),
+      log: jobOf(ctx).log('lfs'),
     }),
   )
 }
@@ -93,7 +93,7 @@ async function installPackages(ctx: Context): Promise<void> {
       cwd: ctx.ws.root,
       env: ctx.env,
       signal: ctx.signal,
-      log: ctx.job!.log('packages'),
+      log: jobOf(ctx).log('packages'),
     }),
   )
 }

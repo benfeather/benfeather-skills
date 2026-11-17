@@ -5,7 +5,7 @@ import { localPath, ToolError } from '../core/context.ts'
 import { engineLogArgs, privateCommand } from '../core/environment.ts'
 import { withGpu } from '../core/gpu-lease.ts'
 import { engineMemory } from '../core/memory.ts'
-import { define, type Context } from '../core/operations.ts'
+import { define, type Context, jobOf } from '../core/operations.ts'
 import { run, requireSuccess, type ProcessResult } from '../core/process.ts'
 import { withSlots } from '../core/slots.ts'
 import { ensureImportCache } from './godot.ts'
@@ -35,7 +35,7 @@ function sweepShard(
   n: number,
   forward: readonly string[],
 ): Promise<ProcessResult> {
-  const log = ctx.job!.log(`shard_${start}`)
+  const log = jobOf(ctx).log(`shard_${start}`)
   const memory = engineMemory(ctx.ws)
   return withSlots(ctx.ws, 1, ctx, (env) => {
     const runEnv = { ...env, ...config(ctx.ws).engine.environment, GODOT_MCP_RUNTIME: '0' }
@@ -145,7 +145,7 @@ define({
           env: { ...env, ...config(ctx.ws).engine.environment, GODOT_MCP_RUNTIME: '0' },
           signal: ctx.signal,
           timeoutMs: input.timeout * 1000,
-          log: ctx.job!.log('network_command'),
+          log: jobOf(ctx).log('network_command'),
         }),
       ),
     ),
@@ -186,7 +186,7 @@ define({
               env,
               signal: ctx.signal,
               timeoutMs: input.timeout * 1000,
-              log: ctx.job!.log('capture'),
+              log: jobOf(ctx).log('capture'),
             }),
           ),
         ),

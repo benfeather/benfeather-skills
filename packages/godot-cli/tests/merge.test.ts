@@ -2,7 +2,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'n
 import { join, relative } from 'node:path'
 
 // A merge's landing, run in this process: evidence, the PR, the pull, the refresh and the clean-up.
-import { afterEach, expect, it, test } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { git, workspace } from '../src/core/context.ts'
 import { Job } from '../src/core/jobs.ts'

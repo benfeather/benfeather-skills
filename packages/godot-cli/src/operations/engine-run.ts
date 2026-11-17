@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { helperRoot } from '../core/config.ts'
 import { ToolError } from '../core/context.ts'
 import { engine } from '../core/environment.ts'
-import { define, type Context } from '../core/operations.ts'
+import { define, type Context, jobOf } from '../core/operations.ts'
 import { fullOutput } from '../core/process.ts'
 import { engineErrors, importCacheNote, ensureImportCache } from './godot.ts'
 
@@ -78,7 +78,7 @@ define({
     const result = await engine(ctx.ws, forward, {
       env,
       signal: ctx.signal,
-      log: ctx.job!.log('engine'),
+      log: jobOf(ctx).log('engine'),
       timeoutMs: input.timeout * 1000,
     })
     if (result.exitCode !== 0 || result.timedOut)
