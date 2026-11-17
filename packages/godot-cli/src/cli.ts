@@ -1,38 +1,16 @@
 #!/usr/bin/env bun
 import './operations/index.ts'
 import { readFileSync } from 'node:fs'
-import { relative } from 'node:path'
 
 import { renderUsage } from 'citty'
 
 import { runCancellation } from './core/cancellation.ts'
 import { commandTree, parseArguments, runCommandLine, schemaText } from './core/command.ts'
-import { packageRoot } from './core/config.ts'
 import { inCommitHook, ToolError, workspace } from './core/context.ts'
 import { assertBun } from './core/environment.ts'
-import {
-  execute,
-  loadExtensions,
-  operations,
-  type Operation,
-  type Result,
-} from './core/operations.ts'
+import { loadExtensions } from './core/extensions.ts'
+import { execute, operations, type Operation, type Result } from './core/operations.ts'
 import { isSteps, renderResult, stepNotes } from './core/render.ts'
-
-// A worktree's tools/dev run by absolute path from the main checkout (an agent's shell starts
-// there) works on that worktree, as --project would: otherwise its setup rewrites the shared
-// pre-commit hook to the worktree's path and its edits land in the main checkout.
-function selectOwnCheckout(): void {
-  if (!relative(packageRoot, process.cwd()).startsWith('..')) return
-  try {
-    const here = workspace()
-    const own = workspace(packageRoot)
-    if (own.hasGit && own.root !== here.root && own.commonDir === here.commonDir)
-      process.chdir(own.root)
-  } catch {
-    /* Outside any checkout, or a toolkit shared between projects: keep the working directory. */
-  }
-}
 
 /** The command line's global flags, and the arguments left once they are taken out. */
 export interface Globals {
@@ -161,7 +139,6 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     await runHook(flags.args[1] ?? '')
     return
   }
-  if (!flags.project) selectOwnCheckout()
   await loadExtensions(workspace())
   if (first === undefined || first === 'help' || first === '--help') await printHelp(flags.json)
   else await dispatch(flags)

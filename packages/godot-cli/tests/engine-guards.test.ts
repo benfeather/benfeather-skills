@@ -90,7 +90,7 @@ test('a stale class cache fails fast while an editor has the checkout open', asy
   const error = await ensureImportCache(ctx).catch((e: unknown) => e)
   expect(error).toMatchObject({ code: 'STALE_CLASS_CACHE' })
   expect(String(error)).toContain('HivePlanner')
-  expect(String(error)).toContain('tools/dev editor refresh')
+  expect(String(error)).toContain('godot-dev editor refresh')
 })
 
 test('import with an editor open only checks that the editor imported every asset', async () => {

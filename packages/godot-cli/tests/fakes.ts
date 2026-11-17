@@ -15,7 +15,7 @@ import { join } from 'node:path'
 import { cleanEnv } from '../src/core/context.ts'
 import { checkoutEditors } from '../src/core/editors.ts'
 import type { Result } from '../src/core/operations.ts'
-import { checkout } from './fixtures.ts'
+import { cliPath, scratch } from './fixtures.ts'
 
 const fakeGodot = `#!/usr/bin/env bash
 # A stand-in Godot: --version, a headless import (--quit), and an editor that registers in
@@ -55,9 +55,9 @@ while :; do sleep 0.1; done
 // Records each call as a JSON line; editor_wait_for_idle writes the class cache FAKE_CLASSES names,
 // as comma-separated Class=path pairs, and copies FAKE_IMPORTS's files into the import cache; an execute_code quit sends the project's editors SIGTERM.
 const fakeServer = `import { appendFileSync, cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
-import { z } from 'zod'
+import { McpServer } from '${import.meta.resolve('@modelcontextprotocol/sdk/server/mcp.js')}'
+import { StdioServerTransport } from '${import.meta.resolve('@modelcontextprotocol/sdk/server/stdio.js')}'
+import { z } from '${import.meta.resolve('zod')}'
 
 const project = process.env.GODOT_MCP_PROJECT_PATH
 const server = new McpServer({ name: 'fake-godot', version: '1.0.0' })
@@ -128,8 +128,8 @@ export interface Fakes {
 
 /** A folder holding a fake godot, nix and MCP server, and the environment that selects them. */
 export function fakes(): Fakes {
-  mkdirSync(join(checkout, '.tmp/tool_tests'), { recursive: true })
-  const dir = mkdtempSync(join(checkout, '.tmp/tool_tests/fakes-'))
+  mkdirSync(scratch, { recursive: true })
+  const dir = mkdtempSync(join(scratch, 'fakes-'))
   const bin = join(dir, 'bin')
   mkdirSync(bin)
   const write = (path: string, text: string, mode = 0o644) => {
@@ -182,7 +182,7 @@ export function cli(
   args: readonly string[],
   env: Readonly<Record<string, string | undefined>>,
 ): Result {
-  const proc = Bun.spawnSync(['bun', join(checkout, 'tools/cli.ts'), '--json', ...args], {
+  const proc = Bun.spawnSync(['bun', cliPath, '--json', ...args], {
     cwd,
     env,
     stdout: 'pipe',

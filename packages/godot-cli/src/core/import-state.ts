@@ -125,15 +125,15 @@ export function importReadiness(ws: Workspace): ImportReadiness {
     return {
       ready: false,
       lfsPointers: pointers.slice(0, pathsInReport),
-      next: 'Run tools/dev setup: it pulls the LFS files, then imports them.',
+      next: 'Run godot-dev setup: it pulls the LFS files, then imports them.',
     }
   if (!existsSync(join(ws.root, '.godot')))
-    return { ready: false, next: 'Run tools/dev setup: the checkout has no import cache.' }
+    return { ready: false, next: 'Run godot-dev setup: the checkout has no import cache.' }
   const stale = staleImports(ws)
   if (stale.length === 0) return { ready: true }
   return {
     ready: false,
     staleAssets: stale.slice(0, pathsInReport),
-    next: 'Run tools/dev import (tools/dev editor refresh with an editor open); scenario run, test and engine run import them first.',
+    next: 'Run godot-dev import (godot-dev editor refresh with an editor open); scenario run, test and engine run import them first.',
   }
 }

@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { config, dependencyFile, toolRoot } from '../core/config.ts'
-import { atomicJson, editorWriteStamp, readJson, localPath, ToolError } from '../core/context.ts'
+import { atomicJson, editorWriteStamp, readJson, ToolError } from '../core/context.ts'
 import { configureMcpHosts } from '../core/mcp-config.ts'
 import { define, z, type Context } from '../core/operations.ts'
 import { requireSuccess, run } from '../core/process.ts'
@@ -92,12 +92,12 @@ export async function godotCall(ctx: Context, calls: readonly Call[]): Promise<u
     command: process.execPath,
     // --project binds the server to this checkout: without it, a toolkit run from another checkout
     // of the repository would serve the toolkit's own checkout, and reach that checkout's editor.
-    args: [join(toolRoot, 'cli.ts'), '--project', ctx.ws.root, 'mcp', 'serve', 'godot'],
+    args: [join(toolRoot, 'src/cli.ts'), '--project', ctx.ws.root, 'mcp', 'serve', 'godot'],
     cwd: ctx.ws.root,
     groups: callGroups(catalog.groups, calls),
     calls,
   })
-  const processResult = await run(['node', join(toolRoot, 'workers/mcp.ts'), request, output], {
+  const processResult = await run(['node', join(toolRoot, 'src/workers/mcp.ts'), request, output], {
     cwd: ctx.ws.root,
     env: ctx.env,
     signal: ctx.signal,
@@ -105,51 +105,6 @@ export async function godotCall(ctx: Context, calls: readonly Call[]): Promise<u
     timeoutMs: 90_000 + calls.length * 60_000,
   })
   return bridgeResults(ctx, output, log, () => requireSuccess(processResult))
-}
-
-export async function blenderCheck(ctx: Context): Promise<unknown> {
-  const assets = config(ctx.ws).assets
-  const project = assets?.blenderProject
-  const probe = assets?.blenderProbe
-  if (!configured(project) || !configured(probe))
-    throw new ToolError(
-      'FEATURE_NOT_CONFIGURED',
-      'Configure assets.blenderProject and assets.blenderProbe first.',
-    )
-  localPath(ctx.ws, project, true)
-  localPath(ctx.ws, probe, true)
-  requireSuccess(
-    await run(['uv', 'sync', '--project', project, '--frozen', '--no-dev', '--quiet'], {
-      cwd: ctx.ws.root,
-      env: ctx.env,
-      signal: ctx.signal,
-      timeoutMs: 300000,
-    }),
-  )
-  const { privateCommand } = await import('../core/environment.ts')
-  return requireSuccess(
-    await run(
-      privateCommand([
-        'uv',
-        'run',
-        '--project',
-        project,
-        '--frozen',
-        '--no-dev',
-        '--offline',
-        'python',
-        '-I',
-        probe,
-      ]),
-      {
-        cwd: ctx.ws.root,
-        env: ctx.env,
-        signal: ctx.signal,
-        log: ctx.job!.log('blender_mcp'),
-        timeoutMs: 180000,
-      },
-    ),
-  )
 }
 
 define({
@@ -206,16 +161,6 @@ define({
   handler: (ctx, input) => godotCall(ctx, input.calls),
 })
 
-define({
-  name: 'blender check',
-  description:
-    'Install the pinned Blender MCP server and check it end to end against a headless Blender; use it after changing the Blender project.',
-  schema: z.object({}).strict(),
-  job: true,
-  dev: true,
-  handler: blenderCheck,
-})
-
 export async function installMcp(ctx: Context): Promise<unknown> {
   const installed = configureMcpHosts(ctx.ws)
   await formatFiles(ctx, { files: installed.files, changed: false, check: false })
@@ -225,7 +170,7 @@ export async function installMcp(ctx: Context): Promise<unknown> {
 define({
   name: 'mcp install',
   description:
-    'Register the repo and Fallow MCP servers in shared .mcp.json (also read by current VS Code), Cursor and Codex project configs, keeping existing servers and settings. Does not create duplicate .vscode/mcp.json entries; use it when a host lacks the servers.',
+    'Register the repo MCP server (godot-dev mcp serve repo) in shared .mcp.json (also read by current VS Code), Cursor and Codex project configs, keeping existing servers and settings. Does not create duplicate .vscode/mcp.json entries; use it when a host lacks the servers.',
   schema: z.object({}).strict(),
   exclusive: true,
   handler: installMcp,

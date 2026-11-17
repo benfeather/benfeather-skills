@@ -3,6 +3,7 @@ import { expect, test } from 'vitest'
 
 import { operations } from '../src/core/operations.ts'
 import '../src/operations/index.ts'
+import '../src/extensions/merge/index.ts'
 
 const text = (report: Readonly<Record<string, unknown>>) =>
   operations.get('merge')!.text!({
@@ -80,7 +81,7 @@ test('a PR held for the human, a landed branch and a failed refresh each say so'
     'agent (abc) is already in origin/master; pulling and cleaning up.\nRemoved branch agent.\nState: merged.',
   )
   const failed = (failure: unknown) => text({ refresh: { failed: failure } })
-  expect(failed('Error: gone')).toStartWith('Refresh FAILED: Error: gone. Run tools/dev editor')
+  expect(failed('Error: gone')).toStartWith('Refresh FAILED: Error: gone. Run godot-dev editor')
   expect(failed({ code: 'EDITOR_BUSY', message: 'Busy.' })).toStartWith(
     'Refresh FAILED: EDITOR_BUSY: Busy.',
   )

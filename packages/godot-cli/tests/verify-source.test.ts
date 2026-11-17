@@ -80,9 +80,17 @@ test("the gate's engine steps play no Godot test or scenario: those run on deman
   expect(names).toEqual(['import_cache', 'import', 'types', 'bare_load'])
 })
 
-test('verify FILES skips the toolkit checks unless one of the files is the toolkit', () => {
-  const f = fixture()
+test("verify FILES skips the project's TypeScript checks unless one of the files is its", () => {
+  const f = fixture({ 'tsconfig.json': '{}', 'tools/cli.ts': '' })
   fixtures.push(f)
+  f.write(
+    'godot-dev.json',
+    JSON.stringify({
+      version: 1,
+      devShell: 'none',
+      typescript: { project: 'tsconfig.json', sources: ['tools'] },
+    }),
+  )
   const ctx = { ws: f.ws, env: process.env, signal: new AbortController().signal }
   expect(gateToolChecks(ctx, { staged: false, files: ['README.md'] })).toEqual([])
   expect(gateToolChecks(ctx, { staged: false, files: ['tools/cli.ts'] }).length).toBeGreaterThan(0)

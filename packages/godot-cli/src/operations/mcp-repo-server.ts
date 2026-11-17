@@ -1,10 +1,10 @@
 import { existsSync } from 'node:fs'
-import { isAbsolute, join, relative, resolve } from 'node:path'
+import { resolve } from 'node:path'
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 
-import { config, toolRoot } from '../core/config.ts'
+import { config } from '../core/config.ts'
 import { ToolError, workspace, type Workspace } from '../core/context.ts'
 import { serverInstructions } from '../core/instructions.ts'
 import { execute, operations, resultSchema, z, type Result } from '../core/operations.ts'
@@ -74,23 +74,11 @@ export function routedCheckout(ws: Workspace, checkout?: string): Workspace | nu
 }
 
 /**
- * Runs a call that names another checkout with that checkout's own toolkit, as tools/dev there
- * would: its branch may carry other operations and other code than this server loaded.
+ * Runs a call that names another checkout in a fresh process there, as `godot-dev` run there would:
+ * its branch may carry another profile and other extensions than this server loaded.
  */
-async function routedCall(
-  ws: Workspace,
-  target: Workspace,
-  name: string,
-  input: unknown,
-  signal: AbortSignal,
-) {
-  // The toolkit inside the checkout has its counterpart in the target; one outside it is shared.
-  const inside = relative(ws.root, toolRoot)
-  const cli =
-    inside.startsWith('..') || isAbsolute(inside)
-      ? join(toolRoot, 'cli.ts')
-      : join(target.root, inside, 'cli.ts')
-  return toolResult(await freshResult(target, name, input, signal, process.env, cli), target)
+async function routedCall(target: Workspace, name: string, input: unknown, signal: AbortSignal) {
+  return toolResult(await freshResult(target, name, input, signal), target)
 }
 
 /** A tool call: on the checkout it names, or on this server's. */
@@ -111,7 +99,7 @@ export function callTool(
   }
   return target === null
     ? callOperation(ws, name, rest, signal, started)
-    : routedCall(ws, target, name, rest, signal)
+    : routedCall(target, name, rest, signal)
 }
 
 function failure(name: string, error: Readonly<{ code: string; message: string }>): Result {
@@ -129,7 +117,7 @@ const checkoutField = z
   .string()
   .optional()
   .describe(
-    "The root of another checkout of this repository to act on, such as the worktree you work in; the call runs there with that checkout's own tools/dev. Default this server's checkout.",
+    "The root of another checkout of this repository to act on, such as the worktree you work in; the call runs there with that checkout's own profile and extensions. Default this server's checkout.",
   )
 
 /** The repo server: every operation but the host's hook as a tool, and the workspace resource. */

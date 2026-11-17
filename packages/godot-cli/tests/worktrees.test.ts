@@ -128,7 +128,7 @@ test.skipIf(!isolation)(
 )
 
 test.skipIf(!isolation)(
-  "compare-builds hands its checkout lease to the capture, so a tools/dev child doesn't wait on it",
+  "compare-builds hands its checkout lease to the capture, so a godot-dev child doesn't wait on it",
   async () => {
     const { f, root } = project()
     // A capture that claims its checkout's lease without waiting, as scenario run does, then shoots.

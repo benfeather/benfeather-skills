@@ -10,7 +10,7 @@ import { Job } from '../src/core/jobs.ts'
 import { alive } from '../src/core/locks.ts'
 import { fixture, isolation } from './fixtures.ts'
 
-const tools = resolve(import.meta.dirname, '..')
+const tools = resolve(import.meta.dirname, '../src')
 const cleanup: (() => void)[] = []
 afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()

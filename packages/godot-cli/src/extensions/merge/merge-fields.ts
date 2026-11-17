@@ -4,9 +4,9 @@
 // own git directory holds them, and goes with it.
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 
-import type { Workspace } from '../core/context.ts'
+import { gitPath, type Workspace } from '../../core/context.ts'
 import { copyEvidence } from './merge-evidence.ts'
-import { gitPath, prFields, type MergeInput, type MergeReport } from './merge-target.ts'
+import { prFields, type MergeInput, type MergeReport } from './merge-target.ts'
 
 /** The input a PR opens with, and the evidence copied for it. */
 type Kept = Pick<

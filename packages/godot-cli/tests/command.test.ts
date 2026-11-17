@@ -1,4 +1,5 @@
 import '../src/operations/index.ts'
+import '../src/extensions/merge/index.ts'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import {

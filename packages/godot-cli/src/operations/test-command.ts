@@ -1,4 +1,4 @@
-import { config, toolRoot } from '../core/config.ts'
+import { config, helperRoot } from '../core/config.ts'
 import { privateCommand } from '../core/environment.ts'
 import { engineMemory } from '../core/memory.ts'
 import type { Context } from '../core/operations.ts'
@@ -16,7 +16,7 @@ export async function runConfiguredTests(
   const argv = command.flatMap((part) =>
     part === '{names}'
       ? names
-      : [part.replaceAll('{project}', project).replaceAll('{toolkit}', toolRoot)],
+      : [part.replaceAll('{project}', project).replaceAll('{toolkit}', helperRoot)],
   )
   const memory = engineMemory(ctx.ws)
   const result = await withSlots(ctx.ws, 1, ctx, (env) => {

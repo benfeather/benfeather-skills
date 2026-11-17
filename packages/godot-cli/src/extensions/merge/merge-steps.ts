@@ -1,14 +1,14 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git, ToolError, workspace } from '../core/context.ts'
-import type { Context } from '../core/operations.ts'
-import { run } from '../core/process.ts'
-import { requireSetup } from '../core/setup-state.ts'
+import { toolRoot } from '../../core/config.ts'
+import { git, gitPath, ToolError, workspace } from '../../core/context.ts'
+import type { Context } from '../../core/operations.ts'
+import { run } from '../../core/process.ts'
+import { requireSetup } from '../../core/setup-state.ts'
 import { mergeScenarios, type ScenarioChoice } from './merge-scenarios.ts'
 import {
   conflictError,
-  gitPath,
   succeeds,
   unfinishedFiles,
   type BranchUpdate,
@@ -62,7 +62,15 @@ async function commitThroughGate(ctx: Context, report: MergeReport, worktree: st
     )
 }
 
-/** Runs tools/dev with args in the worktree, failing with code and state, nothing pushed. */
+/** This godot-dev's command line; GODOT_DEV_SELF replaces it, as tests do with a fake gate. */
+const self = (ctx: Context): string[] => {
+  const replaced = ctx.env['GODOT_DEV_SELF']
+  return replaced === undefined || replaced === ''
+    ? [process.execPath, join(toolRoot, 'src/cli.ts')]
+    : [replaced]
+}
+
+/** Runs godot-dev with args in the worktree, failing with code and state, nothing pushed. */
 async function worktreeRun(
   ctx: Context,
   report: MergeReport,
@@ -70,7 +78,7 @@ async function worktreeRun(
   args: readonly string[],
   failure: Readonly<{ code: string; state: string; what: string; log: string }>,
 ) {
-  const result = await run([join(worktree, 'tools/dev'), ...args, '--quiet'], {
+  const result = await run([...self(ctx), ...args, '--quiet'], {
     cwd: worktree,
     env: ctx.env,
     signal: ctx.signal,
@@ -86,7 +94,7 @@ async function worktreeRun(
     )
 }
 
-/** Runs the gate (tools/dev verify) in the worktree, on a branch that needs no merge commit. */
+/** Runs the gate (godot-dev verify) in the worktree, on a branch that needs no merge commit. */
 const runGate = (ctx: Context, report: MergeReport, worktree: string) =>
   worktreeRun(ctx, report, worktree, ['verify'], {
     code: 'GATE_FAILED',

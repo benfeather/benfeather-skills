@@ -90,7 +90,7 @@ function runFailure(run: ScenarioRun): string {
     ...videoLines(run).map((line) => line.trim()),
     ...(run.seed === undefined
       ? []
-      : [`replay: tools/dev scenario run ${run.name} -- --seed ${run.seed}`]),
+      : [`replay: godot-dev scenario run ${run.name} -- --seed ${run.seed}`]),
   ].join('\n')
 }
 

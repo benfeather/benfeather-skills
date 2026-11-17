@@ -7,7 +7,7 @@ import { expect, test } from 'vitest'
 import { Job } from '../src/core/jobs.ts'
 import { isolatedSettings, engineProject } from '../src/operations/godot.ts'
 import { subclasses } from '../src/operations/type-check.ts'
-import { checkout, useFixtures } from './fixtures.ts'
+import { useFixtures } from './fixtures.ts'
 
 const setup = useFixtures()
 
@@ -80,7 +80,7 @@ test('worktree editor calls are rejected without starting a server', async () =>
 })
 test('catalog schemas can be produced without a live editor', async () => {
   const { godotCatalog } = await import('../src/operations/mcp.ts')
-  const catalog = await godotCatalog(checkout)
+  const catalog = await godotCatalog()
   expect(catalog.tools.some((t) => t.name === 'script_write')).toBe(true)
   const refreshGroup = catalog.groups.find((g) => g.tools.includes('editor_refresh'))
   expect(refreshGroup).toBeDefined()

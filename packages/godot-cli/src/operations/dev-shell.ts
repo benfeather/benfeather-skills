@@ -44,7 +44,7 @@ async function enterShell(ws: Workspace, offline: boolean, capMs: number): Promi
     [
       'nix',
       'develop',
-      flakeRef(flakeDir(ws.root)),
+      flakeRef(flakeDir(ws)),
       '--option',
       'warn-dirty',
       'false',

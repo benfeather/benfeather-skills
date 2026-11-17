@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-
 import '../src/operations/index.ts'
 import { expect, test } from 'vitest'
 
@@ -72,19 +69,6 @@ test('a sweep is never named, by its covers or by what it loads: it is listed ap
     sweeps: [{ name: 'shots', files: ['game/look/sky.gd', 'tests/scenarios/shots.gd'] }],
   })
   expect(asked).toEqual(['hive', 'nest'])
-})
-
-test("the repository's Surface shots are offered for a change to the Look or the Hotel", () => {
-  const manifest = join(import.meta.dirname, '../../tests/scenarios/recipes.json')
-  const recipes = JSON.parse(readFileSync(manifest, 'utf8')) as Parameters<
-    typeof affectedScenarios
-  >[1]
-  for (const changed of ['common/look/look_sky.gdshader', 'levels/hotel/hotel_sea.gd']) {
-    const { sweeps } = affectedScenarios([changed], recipes, () => new Map(), none)
-    expect(sweeps.map(({ name }) => name)).toEqual(
-      expect.arrayContaining(['vista_shots', 'vista_night_shots']),
-    )
-  }
 })
 
 test('a shared script names the scenarios whose scenes load it; one none loads says so', async () => {

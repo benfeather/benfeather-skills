@@ -3,12 +3,12 @@
 
 import { join } from 'node:path'
 
-import { git, ToolError } from '../core/context.ts'
-import { lease, leaseHandover } from '../core/locks.ts'
-import type { Context } from '../core/operations.ts'
-import { openEditors, refreshOrRestartEditor } from './editor.ts'
-import { importProject } from './godot.ts'
-import { freshResult } from './mcp-fresh.ts'
+import { git, ToolError } from '../../core/context.ts'
+import { lease, leaseHandover } from '../../core/locks.ts'
+import type { Context } from '../../core/operations.ts'
+import { openEditors, refreshOrRestartEditor } from '../../operations/editor.ts'
+import { importProject } from '../../operations/godot.ts'
+import { freshResult } from '../../operations/mcp-fresh.ts'
 import { gitStep, tail } from './merge-steps.ts'
 import type { MergeInput, MergeRefresh, MergeReport } from './merge-target.ts'
 

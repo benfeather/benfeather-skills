@@ -35,7 +35,7 @@ export function usesNix(ws: Workspace): boolean {
   if ((process.env['GODOT_DEV_SHELL'] ?? '') !== '' || process.env['GODOT_DEV_NO_NIX'] === '1')
     return false
   if (devShell === 'none') return false
-  return devShell === 'nix' || existsSync(join(flakeDir(ws.root), 'flake.nix'))
+  return devShell === 'nix' || existsSync(join(flakeDir(ws), 'flake.nix'))
 }
 
 function envEntry(entry: string): [string, string] {
@@ -53,7 +53,7 @@ async function nixEnvironment(ws: Workspace): Promise<Record<string, string | un
     [
       'nix',
       'develop',
-      flakeRef(flakeDir(ws.root)),
+      flakeRef(flakeDir(ws)),
       '--option',
       'warn-dirty',
       'false',

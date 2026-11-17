@@ -9,7 +9,7 @@ import { listJobs } from '../src/core/job-store.ts'
 import { Job } from '../src/core/jobs.ts'
 import { alive, lease } from '../src/core/locks.ts'
 import { define, execute, operations } from '../src/core/operations.ts'
-import { checkout, useFixtures } from './fixtures.ts'
+import { cliPath, useFixtures } from './fixtures.ts'
 
 const setup = useFixtures()
 
@@ -54,15 +54,12 @@ test("a commit's gate that can't get the lease names the holder's job and says n
   const job = new Job(f.ws, 'scenario run', {})
   const release = await lease(join(f.ws.state, 'locks/workspace'), 'scenario run')
   try {
-    const proc = Bun.spawn(
-      ['bun', join(checkout, 'tools/cli.ts'), '--quiet', 'verify', '--no-godot', '--wait', '6'],
-      {
-        cwd: f.ws.root,
-        env: { ...process.env, GIT_INDEX_FILE: join(f.ws.root, '.git/index.lock') },
-        stdout: 'pipe',
-        stderr: 'pipe',
-      },
-    )
+    const proc = Bun.spawn(['bun', cliPath, '--quiet', 'verify', '--no-godot', '--wait', '6'], {
+      cwd: f.ws.root,
+      env: { ...process.env, GIT_INDEX_FILE: join(f.ws.root, '.git/index.lock') },
+      stdout: 'pipe',
+      stderr: 'pipe',
+    })
     const [out, err] = await Promise.all([
       new Response(proc.stdout).text(),
       new Response(proc.stderr).text(),
@@ -71,7 +68,7 @@ test("a commit's gate that can't get the lease names the holder's job and says n
     expect(err).toContain(`git commit's gate (verify): waiting up to 6 s more`)
     expect(err).toContain(`job ${job.record.id}`)
     expect(out).toContain('RESOURCE_BUSY')
-    expect(out).toContain(`tools/dev job wait ${job.record.id}`)
+    expect(out).toContain(`godot-dev job wait ${job.record.id}`)
     expect(out.trim().split('\n').at(-1)).toBe('The commit did not happen.')
   } finally {
     release()
@@ -96,11 +93,7 @@ test("a commit's gate stops, cancelling its job, when the commit that ran it die
   // The shell stands in for git: the hook's exec chain leaves the gate its child. The gate queues
   // behind the held lease, so it is still running when its commit dies.
   const commit = Bun.spawn(
-    [
-      'sh',
-      '-c',
-      `bun '${join(checkout, 'tools/cli.ts')}' --quiet verify --no-godot --wait 60 & echo $! > gate.pid; wait`,
-    ],
+    ['sh', '-c', `bun '${cliPath}' --quiet verify --no-godot --wait 60 & echo $! > gate.pid; wait`],
     {
       cwd: f.ws.root,
       env: { ...process.env, GIT_INDEX_FILE: join(f.ws.root, '.git/index') },

@@ -2,8 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { classDeclaration } from '../core/class-cache.ts'
-import { cleanEnv, git, type Workspace } from '../core/context.ts'
-import { gitPath } from './merge-target.ts'
+import { cleanEnv, git, gitPath, type Workspace } from '../core/context.ts'
 import {
   loadable,
   reached,
@@ -69,7 +68,6 @@ function modifiedReason(ws: Workspace, path: string): string | undefined {
 /** Why one change makes every test run, if it does. */
 function runsAll(ws: Workspace, graph: ReferenceGraph, change: Change): string | undefined {
   const { path, status } = change
-  if (path.startsWith('tools/')) return `${path} is the toolkit's, which runs the tests`
   if (!path.includes('/') && engineRootFile.test(path))
     return `${path} is a project file every test reads`
   if (!['A', 'M'].includes(status)) return goneReason(change)
@@ -78,8 +76,8 @@ function runsAll(ws: Workspace, graph: ReferenceGraph, change: Change): string |
 
 /**
  * The tests among `tests` the changes can reach: each test whose loads include a changed file.
- * Every test runs for a change to the toolkit or a project file, a deletion or rename, a new uid or
- * class_name, or a change to what the autoloads and project settings load.
+ * Every test runs for a change to a project file, a deletion or rename, a new uid or class_name, or
+ * a change to what the autoloads and project settings load.
  */
 export function testReach(
   ws: Workspace,

@@ -24,8 +24,8 @@ export interface BareLoadReport {
 }
 
 /**
- * Reads tools/bare_load.gd's output: each script that failed, and the compile errors at their root
- * in first-party files, each once (the scripts a test reaches compile again for each test).
+ * Reads gd/bare_load.gd's output: each script that failed, and the compile errors at their root in
+ * first-party files, each once (the scripts a test reaches compile again for each test).
  */
 export function parseBareLoad(output: string): BareLoadReport {
   const lines = Bun.stripANSI(output).split('\n')
@@ -59,7 +59,7 @@ function rootError(line: string, next: string): string | null {
   return `${at[1]}:${at[2]}: ${line.replace(/^SCRIPT ERROR:\s*/u, '')}`
 }
 
-/** Godot loading each script bare, through tools/bare_load.gd, in the private project. */
+/** Godot loading each script bare, through gd/bare_load.gd, in the private project. */
 function loadBare(ctx: Context, project: string, scripts: readonly string[]) {
   return engine(
     ctx.ws,

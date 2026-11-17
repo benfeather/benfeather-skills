@@ -8,12 +8,13 @@ import { git, workspace } from '../src/core/context.ts'
 import { Job } from '../src/core/jobs.ts'
 import { lease } from '../src/core/locks.ts'
 import { cli, humanEditor, recordedCalls } from './fakes.ts'
-import { checkout, isolation } from './fixtures.ts'
+import { cliPath, isolation } from './fixtures.ts'
 import {
   branchExists,
   cleanup,
   commit,
   land,
+  mergeTemplate,
   merge,
   originTip,
   pr,
@@ -23,7 +24,7 @@ import {
 
 /** A body in the PR template's shape, holding merge's fields and the evidence it pinned. */
 function expectTemplate(body: string, jobId: string): void {
-  const template = readFileSync(join(checkout, '.github/pull_request_template.md'), 'utf8')
+  const template = readFileSync(mergeTemplate, 'utf8')
   const marks = (text: string) => text.split('\n').filter((l) => /^(?:Closes #|## |\*\*)/u.test(l))
   expect(marks(body).map((l) => l.replace(/#\d+$/u, '#').replace(/\*\* .*$/u, '**'))).toEqual(
     marks(template).map((l) => l.replace(/\*\* .*$/u, '**')),
@@ -264,10 +265,12 @@ test("a running gate delays the pull rather than failing it; the CLI takes the P
     '--blast-radius',
     'x',
   ]
-  const proc = Bun.spawn(
-    ['bun', join(checkout, 'tools/cli.ts'), '--json', 'merge', 'agent', ...fields, ...danger],
-    { cwd: r.root, env: r.env(), stdout: 'pipe', stderr: 'pipe' },
-  )
+  const proc = Bun.spawn(['bun', cliPath, '--json', 'merge', 'agent', ...fields, ...danger], {
+    cwd: r.root,
+    env: r.env(),
+    stdout: 'pipe',
+    stderr: 'pipe',
+  })
   await Bun.sleep(1500)
   expect(git(r.root, ['rev-parse', 'HEAD'])).toBe(head)
   release()

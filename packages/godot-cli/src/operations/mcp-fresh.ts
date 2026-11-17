@@ -1,12 +1,12 @@
 // A long-running repo MCP server outlives the code and profile it loaded: a merge can bring a new
 // godot-dev.json key or a changed operation. Once either changes, each call runs in a fresh
-// `tools/cli.ts` process, which loads them as they are now.
+// `godot-dev` process, which loads them as they are now.
 
 import { spawn } from 'node:child_process'
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { config, packageRoot, toolRoot } from '../core/config.ts'
+import { config, toolRoot } from '../core/config.ts'
 import { localPath, type Workspace } from '../core/context.ts'
 import type { Result } from '../core/operations.ts'
 
@@ -42,8 +42,8 @@ function extensionFiles(ws: Workspace): string[] {
  */
 export function codeStamp(ws: Workspace): number {
   return Math.max(
-    newest(toolRoot, ['.ts', '.json']),
-    mtime(join(packageRoot, 'package.json')),
+    newest(join(toolRoot, 'src'), ['.ts', '.json']),
+    mtime(join(toolRoot, 'package.json')),
     mtime(join(ws.root, 'godot-dev.json')),
     ...extensionFiles(ws).map((file) => newest(join(file, '..'), ['.ts'])),
   )
@@ -54,8 +54,8 @@ export const freshNote =
   'godot-dev: the toolkit or godot-dev.json changed since this MCP server started, so this call ran in a fresh process; reconnect the server (/mcp) to see new or changed tools.'
 
 /**
- * Runs an operation in a fresh `tools/cli.ts` process in the workspace, as the CLI would, and
- * returns its result; the signal stops it. `cli` is the toolkit's entry, by default this one's.
+ * Runs an operation in a fresh `godot-dev` process in the workspace, as the CLI would, and returns
+ * its result; the signal stops it. `cli` is the toolkit's entry, by default this one's.
  */
 export async function freshResult(
   ws: Workspace,
@@ -63,7 +63,7 @@ export async function freshResult(
   input: unknown,
   signal: AbortSignal,
   env: Readonly<Record<string, string | undefined>> = process.env,
-  cli = join(toolRoot, 'cli.ts'),
+  cli = join(toolRoot, 'src/cli.ts'),
 ): Promise<Result> {
   const child = spawn(process.execPath, [cli, ...name.split(' '), '--input', '-', '--json'], {
     cwd: ws.root,
@@ -106,7 +106,7 @@ function parsedResult(name: string, output: string, code: number | null, errors:
       data: null,
       error: {
         code: 'FRESH_PROCESS_FAILED',
-        message: `tools/cli.ts ${name} exited ${code} without a result: ${errors.trim().slice(-2000)}`,
+        message: `godot-dev ${name} exited ${code} without a result: ${errors.trim().slice(-2000)}`,
         details: null,
         retryable: false,
       },

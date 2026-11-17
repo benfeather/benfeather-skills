@@ -107,7 +107,7 @@ function keptWriter(command: string): string | null {
 }
 
 function staleReason(changed: readonly string[], command: string): string {
-  const refresh = `tools/dev editor refresh ${changed.join(' ')}`
+  const refresh = `godot-dev editor refresh ${changed.join(' ')}`
   const writer = keptWriter(command)
   const advice =
     writer === null
@@ -121,7 +121,7 @@ function reconcile(ws: Workspace, input: HookInput, stamp: string): unknown {
   rmSync(stamp, { force: true })
   const command = input.tool_input?.command ?? ''
   const bridge = editorWriteStamp(ws)
-  // A script that ran `tools/dev mcp call` itself leaves the stamp newer than this command.
+  // A script that ran `godot-dev mcp call` itself leaves the stamp newer than this command.
   const editorWrote = existsSync(bridge) && statSync(bridge).mtimeMs >= old.at
   if (bridgeCommand.test(command) || editorWrote) return null
   const changed = changedSince(ws, old)
@@ -138,7 +138,7 @@ async function format(input: HookInput, cwd: string, signal: AbortSignal): Promi
     return {
       hookSpecificOutput: {
         hookEventName: 'PostToolUse',
-        additionalContext: `Left ${target.file} unformatted: it holds git conflict markers or is unmerged, and formatting would rewrite the markers. Resolve it, then run \`tools/dev format ${target.file}\`.`,
+        additionalContext: `Left ${target.file} unformatted: it holds git conflict markers or is unmerged, and formatting would rewrite the markers. Resolve it, then run \`godot-dev format ${target.file}\`.`,
       },
     }
   if (target.file.endsWith('.json')) jsonSort(target.ws, [target.file], false)

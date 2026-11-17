@@ -103,7 +103,7 @@ export async function refreshEditor(
   if (openEditors(ctx.ws).length === 0)
     throw new ToolError(
       'EDITOR_NOT_RUNNING',
-      'No editor has this checkout open; run tools/dev import instead.',
+      'No editor has this checkout open; run godot-dev import instead.',
     )
   const calls = [
     { name: 'extensions_refresh', arguments: {} },
@@ -145,7 +145,7 @@ async function waitForClassCache(ctx: Context, classWaitMs: number, next: string
   if (drift)
     throw new ToolError(
       'CLASS_CACHE_INCOMPLETE',
-      `The editor's class cache ${describeDrift(drift)}; the gate's types step fails until it is current. ${onlyRemoved(drift) ? 'A rescan never drops a deleted class: run tools/dev editor restart.' : next}`,
+      `The editor's class cache ${describeDrift(drift)}; the gate's types step fails until it is current. ${onlyRemoved(drift) ? 'A rescan never drops a deleted class: run godot-dev editor restart.' : next}`,
       {
         stale: driftNames(drift),
         drift,

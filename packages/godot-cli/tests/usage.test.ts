@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { afterEach, expect, test } from 'vitest'
 
-import { sessionUsage } from '../src/operations/usage.ts'
+import { sessionUsage } from '../src/extensions/usage/usage.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -69,7 +69,7 @@ test("usage given an operation's name says what it takes, and where an operation
   }
   expect(error).toMatchObject({
     code: 'INVALID_ARGUMENT',
-    message: expect.stringContaining('tools/dev <operation> --help') as unknown,
+    message: expect.stringContaining('godot-dev <operation> --help') as unknown,
   })
   expect(String(error)).toContain('No Claude Code session scenario')
 })

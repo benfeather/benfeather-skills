@@ -6,7 +6,6 @@ import { afterEach, expect, test } from 'vitest'
 import { usesNix } from '../src/core/environment.ts'
 import { shellOutcome } from '../src/operations/dev-shell.ts'
 import { serve } from '../src/operations/mcp-serve.ts'
-import { blenderCheck } from '../src/operations/mcp.ts'
 import { fakes } from './fakes.ts'
 import { fixture } from './fixtures.ts'
 
@@ -50,7 +49,7 @@ function godotCheckout(devShell: string) {
 test('serve names the servers it knows, and the Godot bridge stays out of worktrees', async () => {
   const f = fixture()
   cleanup.push(f.close)
-  await expect(serve('nope', f.ws)).rejects.toThrow('MCP server is repo, godot, blender or fallow')
+  await expect(serve('nope', f.ws)).rejects.toThrow('MCP server is repo or godot')
   await expect(serve('toString', f.ws)).rejects.toThrow('MCP server is repo')
   await expect(serve('godot', { ...f.ws, isWorktree: true })).rejects.toThrow('main checkout')
 })
@@ -78,8 +77,8 @@ test('the Godot server enters the dev shell online when the offline try fails', 
 test('a missing Godot server entry fails, and the start log says why', async () => {
   const { ws, log } = godotCheckout('none')
   environment({ GODOT_DEV_GODOT_MCP_SERVER: join(ws.root, 'missing.mjs') })
-  await expect(serve('godot', ws)).rejects.toThrow('run tools/dev setup')
-  expect(log()).toContain(`failed: No ${join(ws.root, 'missing.mjs')}: run tools/dev setup.`)
+  await expect(serve('godot', ws)).rejects.toThrow('rebuild it')
+  expect(log()).toContain(`failed: No ${join(ws.root, 'missing.mjs')}`)
 })
 
 test('the dev shell is skipped inside it, when turned off or set to none, and otherwise used, inside another Nix shell too', () => {
@@ -110,11 +109,4 @@ test("the dev shell's env -0 output becomes its environment, and a failure its l
   expect(shellOutcome(0, 'A=1\0B=x=y\0=skipped\0\0', '')).toEqual({ env: { A: '1', B: 'x=y' } })
   expect(shellOutcome(1, '', 'one\ntwo\nthree\n')).toEqual({ error: 'two / three' })
   expect(shellOutcome(2, '', '  \n')).toEqual({ error: 'exit 2' })
-})
-
-test('blender check needs the Blender project and probe configured', async () => {
-  const f = fixture()
-  cleanup.push(f.close)
-  const ctx = { ws: f.ws, env: process.env, signal: new AbortController().signal }
-  await expect(blenderCheck(ctx)).rejects.toThrow('Configure assets.blenderProject')
 })

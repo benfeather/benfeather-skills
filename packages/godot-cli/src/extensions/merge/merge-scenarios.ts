@@ -1,8 +1,13 @@
-import { config } from '../core/config.ts'
-import { git, workspace } from '../core/context.ts'
-import type { Context } from '../core/operations.ts'
-import { affectedScenarios, apartIn, scenarioLoads, type Affected } from './scenario-affected.ts'
-import { scenarioRecipes } from './scenario-recipes.ts'
+import { config } from '../../core/config.ts'
+import { git, workspace } from '../../core/context.ts'
+import type { Context } from '../../core/operations.ts'
+import {
+  affectedScenarios,
+  apartIn,
+  scenarioLoads,
+  type Affected,
+} from '../../operations/scenario-affected.ts'
+import { scenarioRecipes } from '../../operations/scenario-recipes.ts'
 
 /** The scenarios merge plays on a branch before it lands, and why. */
 export interface ScenarioChoice {

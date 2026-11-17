@@ -27,8 +27,8 @@ function leadingOperation(words: readonly string[]): { name: string; rest: strin
 
 /**
  * The operation and input a detached request runs. The arguments after `--` are the operation's own
- * command line, parsed as `tools/dev <operation>` parses it and merged over `input`; with no
- * operation named, its leading words name it (a leading `tools/dev` is dropped), longest first.
+ * command line, parsed as `godot-dev <operation>` parses it and merged over `input`; with no
+ * operation named, its leading words name it (a leading `godot-dev` is dropped), longest first.
  */
 export function jobRequest(
   given: string | undefined,
@@ -37,7 +37,7 @@ export function jobRequest(
 ): { operation: string; input: Record<string, unknown> } {
   const { name, rest } =
     given === undefined
-      ? leadingOperation(forward[0] === 'tools/dev' ? forward.slice(1) : forward)
+      ? leadingOperation(forward[0] === 'godot-dev' ? forward.slice(1) : forward)
       : { name: given, rest: [...forward] }
   const operation = operations.get(name)
   if (operation?.job !== true)
@@ -50,7 +50,7 @@ export function jobRequest(
   if (!parsed.success)
     throw new ToolError(
       'INVALID_ARGUMENT',
-      `The input does not match ${name}'s schema (tools/dev ${name} --schema): ${parsed.error.issues
+      `The input does not match ${name}'s schema (godot-dev ${name} --schema): ${parsed.error.issues
         .map((issue) => `${issue.path.join('.') || 'input'}: ${issue.message}`)
         .join('; ')}. ${startShape}`,
       parsed.error.issues,
@@ -146,7 +146,7 @@ function spawnWorker(ctx: Context, request: string, marker: string): ChildProces
 define({
   name: 'job start',
   description:
-    'Start a job-backed operation in a detached worker and return its job ID at once, its state queued while it waits for the checkout lease (job wait and job cancel take it then too). When this checkout already has a queued or running job of the same operation and input, it returns that job (alreadyStarted: true) instead of starting another, unless again is set. Use it for long runs (scenarios, verify), then job wait for the result (or job inspect to look in on it) instead of blocking on the run. Name the operation, quoted, and give its own command line after --, as you would to tools/dev: job start "scenario run" -- look_shots --out .tmp/shots -- --skip-to night (its first -- ends job start\'s arguments, a second is the operation\'s own). `job start -- tools/dev scenario run look_shots` works too. Or pass the operation\'s input as a JSON object: over MCP as input; on the CLI in an --input file, either job start\'s whole input, {"operation": "scenario run", "input": {"names": ["look_shots"]}}, or, with the operation named, its own input alone: job start "scenario run" --input FILE, FILE holding {"names": ["look_shots"]}. The input is checked against the operation\'s schema before the job starts.',
+    'Start a job-backed operation in a detached worker and return its job ID at once, its state queued while it waits for the checkout lease (job wait and job cancel take it then too). When this checkout already has a queued or running job of the same operation and input, it returns that job (alreadyStarted: true) instead of starting another, unless again is set. Use it for long runs (scenarios, verify), then job wait for the result (or job inspect to look in on it) instead of blocking on the run. Name the operation, quoted, and give its own command line after --, as you would to tools/dev: job start "scenario run" -- look_shots --out .tmp/shots -- --skip-to night (its first -- ends job start\'s arguments, a second is the operation\'s own). `job start -- godot-dev scenario run look_shots` works too. Or pass the operation\'s input as a JSON object: over MCP as input; on the CLI in an --input file, either job start\'s whole input, {"operation": "scenario run", "input": {"names": ["look_shots"]}}, or, with the operation named, its own input alone: job start "scenario run" --input FILE, FILE holding {"names": ["look_shots"]}. The input is checked against the operation\'s schema before the job starts.',
   schema: z
     .object({
       operation: z
@@ -165,7 +165,7 @@ define({
         .array(z.string())
         .default([])
         .describe(
-          "The operation's own command-line arguments, given after --: positionals, flags and its own -- with game arguments, parsed as tools/dev <operation> parses them and merged over input. Without operation, they start with its name. Default none.",
+          "The operation's own command-line arguments, given after --: positionals, flags and its own -- with game arguments, parsed as godot-dev <operation> parses them and merged over input. Without operation, they start with its name. Default none.",
         ),
       again: z
         .boolean()

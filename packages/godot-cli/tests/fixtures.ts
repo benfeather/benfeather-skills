@@ -1,11 +1,16 @@
 import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
 import { afterEach } from 'vitest'
 
 import { git, workspace, type Workspace } from '../src/core/context.ts'
 
-export const checkout = resolve(import.meta.dirname, '../..')
+/** The godot-dev package, and its command line. */
+export const packageRoot = resolve(import.meta.dirname, '..')
+export const cliPath = join(packageRoot, 'src/cli.ts')
+/** Where tests make their fixtures, fakes and pools. */
+export const scratch = join(tmpdir(), 'godot-dev-tests')
 // Engine runs start in a private network namespace; some runners (Ubuntu 24.04's AppArmor) forbid
 // unprivileged ones, so the tests that start an engine, even a fake one, skip there.
 export const isolation =
@@ -26,8 +31,8 @@ export function fixture(
   changes: () => string[]
   close: () => void
 } {
-  mkdirSync(join(checkout, '.tmp/tool_tests'), { recursive: true })
-  const root = mkdtempSync(join(checkout, '.tmp/tool_tests/fixture-'))
+  mkdirSync(scratch, { recursive: true })
+  const root = mkdtempSync(join(scratch, 'fixture-'))
   const write = (path: string, text: string) => {
     mkdirSync(dirname(join(root, path)), { recursive: true })
     writeFileSync(join(root, path), text)

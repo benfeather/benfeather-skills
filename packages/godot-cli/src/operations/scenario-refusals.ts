@@ -16,7 +16,7 @@ export function refuseLostShots(
   if (!plan.args.includes('--out') && input.video === undefined)
     throw new ToolError(
       'OUT_REQUIRED',
-      `${name} exists to take shots, and without --out (or --video) it saves nothing: give its shots a folder, as tools/dev scenario run ${name} --out .tmp/shots/${name}`,
+      `${name} exists to take shots, and without --out (or --video) it saves nothing: give its shots a folder, as godot-dev scenario run ${name} --out .tmp/shots/${name}`,
     )
   if (runRender(input, plan) === 'headless')
     throw new ToolError(

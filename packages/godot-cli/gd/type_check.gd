@@ -1,6 +1,6 @@
 extends SceneTree
 ## Compiles every script named after `--` and exits non-zero if any fails.
-## tools/dev check types runs it with an override.cfg that turns warnings into errors.
+## godot-dev check types runs it with an override.cfg that turns warnings into errors.
 ##
 ## `godot --check-only` can't do this job: it compiles before the project's autoloads are
 ## registered, so it rejects every script that names one.

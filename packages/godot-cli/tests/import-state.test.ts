@@ -94,12 +94,12 @@ test('doctor names what readies a checkout: setup for LFS pointers, import for s
   f.write('hornet.glb', 'hornet v2')
   const stale = importReadiness(f.ws)
   expect(stale).toMatchObject({ ready: false, staleAssets: ['hornet.glb'] })
-  expect(stale.ready ? '' : stale.next).toContain('tools/dev import')
+  expect(stale.ready ? '' : stale.next).toContain('godot-dev import')
   f.write('.gitattributes', '*.glb filter=lfs diff=lfs merge=lfs -text\n')
   f.write('hornet.glb', 'version https://git-lfs.github.com/spec/v1\noid sha256:4d7a\nsize 15491\n')
   const pointers = importReadiness(f.ws)
   expect(pointers).toMatchObject({ ready: false, lfsPointers: ['hornet.glb'] })
-  expect(pointers.ready ? '' : pointers.next).toContain('tools/dev setup')
+  expect(pointers.ready ? '' : pointers.next).toContain('godot-dev setup')
 })
 
 test('stale assets fail fast, naming them, while an editor owns the cache', async () => {
@@ -110,7 +110,7 @@ test('stale assets fail fast, naming them, while an editor owns the cache', asyn
   const error = await ensureImportCache(ctx).catch((e: unknown) => e)
   expect(error).toMatchObject({ code: 'STALE_IMPORTS' })
   expect(String(error)).toContain('hornet.glb')
-  expect(String(error)).toContain('tools/dev editor refresh')
+  expect(String(error)).toContain('godot-dev editor refresh')
 })
 
 /** An engine run's context on the checkout, with the fake engine and a job of its own. */

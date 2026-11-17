@@ -1,7 +1,7 @@
 extends SceneTree
 ## engine run's `-s` runner. Godot loads a `-s` script before it registers the autoloads' names for
 ## scripts to compile against (Main::start loads it, then the autoloads), so a script reaching a
-## class that names one, as FigureGripHook reaches Lobby, logs `Identifier not found: Lobby` and
+## class that names one logs `Identifier not found: <Autoload>` and
 ## `Compilation failed`. engine run gives Godot this script, which names nothing, and the one asked
 ## for in GODOT_DEV_SCRIPT: once the autoloads are up, it loads that script and becomes it, then
 ## calls its _initialize(), a frame after Godot would have.

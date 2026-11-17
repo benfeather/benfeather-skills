@@ -39,7 +39,7 @@ export async function editorStop(
 define({
   name: 'editor status',
   description:
-    "Report this checkout's open editors (however they were started) and their entries in the MCP registry, ~/.local/share/godot-mcp-toolkit/entries/ (under $XDG_DATA_HOME when set), where every Godot copy that loads the add-on registers; read-only. Of two entries on one port the newer wins: a Godot copy started outside tools/dev (a headless editor in a private network finds the editor's port free) evicts the open editor, whose calls fail AUTH_FAILED until editor restart.",
+    "Report this checkout's open editors (however they were started) and their entries in the MCP registry, ~/.local/share/godot-mcp-toolkit/entries/ (under $XDG_DATA_HOME when set), where every Godot copy that loads the add-on registers; read-only. Of two entries on one port the newer wins: a Godot copy started outside godot-dev (a headless editor in a private network finds the editor's port free) evicts the open editor, whose calls fail AUTH_FAILED until editor restart.",
   schema: z
     .object({
       windowed: z

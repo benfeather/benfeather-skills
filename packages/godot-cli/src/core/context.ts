@@ -65,6 +65,10 @@ export function git(root: string, args: readonly string[]): string {
   return proc.stdout.toString().trimEnd()
 }
 
+/** The path git gives `name` in the checkout's git directory (a worktree's own, or the shared one). */
+export const gitPath = (root: string, name: string): string =>
+  resolve(root, git(root, ['rev-parse', '--git-path', name]))
+
 export function atomicJson(path: string, value: unknown): void {
   mkdirSync(dirname(path), { recursive: true })
   const temp = `${path}.${randomUUID()}.tmp`

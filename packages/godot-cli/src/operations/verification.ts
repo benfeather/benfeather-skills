@@ -13,7 +13,7 @@ import { gateToolChecks, sourceSteps } from './verify-source.ts'
 define({
   name: 'verify',
   description:
-    "Run the gate, the fast static checks: format, then two branches at once: lint and options, the toolkit checks (check tools without its fixes; its Vitest tests keep to the cores the Godot slot pool leaves, --maxWorkers, or take every core under noGodot), names, profile (a godot-dev.json key unknown to this toolkit fails here, where other operations only warn on stderr and ignore it, so a typo stops a commit), links, assets and the doc budgets (check docs); beside them the class cache (with an editor open, a rescan when its cache lacks a class_name or lists a moved one, as after a resolved merge conflict, and a restart when it still lists only deleted ones, which a rescan never drops; the engine steps are skipped if it stays stale), import, types and bare load. It plays no Godot test or scenario: run those on demand (test, scenario run) for the feature you change, and merge plays the smoke suite before a branch lands. The report lists the steps in that order, each with its seconds, and a failure in either branch fails the gate, naming its step. The pre-commit hook runs it; run it yourself before handing work off. A pass is kept against the git tree it judged (the index under staged, else every tracked and untracked file git does not ignore), the Godot binary (its real path, size and time), the toolkit when the tree lacks it, and the options that pick its steps (files, changed with HEAD, noGodot, staged, scenarios): a verify on a key that passed, while that job is kept, returns PASS at once naming the job (data.reused), and a pass of every step (no files, changed, noGodot or staged) also covers any narrower verify that plays no scenarios, such as the commit hook's on the same tree; fresh runs every step. Explicit files skip the toolkit checks unless one is the toolkit's. A failed subprocess gives its command cut to its first and last arguments. Unless it runs no Godot step, it refuses with SETUP_REQUIRED a checkout whose LFS files are still pointers or that has no import cache (.godot/), as a new worktree has before tools/dev setup.",
+    "Run the gate, the fast static checks: format, then two branches at once: lint and options, the toolkit checks (check tools without its fixes; its Vitest tests keep to the cores the Godot slot pool leaves, --maxWorkers, or take every core under noGodot), names, profile (a godot-dev.json key unknown to this toolkit fails here, where other operations only warn on stderr and ignore it, so a typo stops a commit), links, assets and the doc budgets (check docs); beside them the class cache (with an editor open, a rescan when its cache lacks a class_name or lists a moved one, as after a resolved merge conflict, and a restart when it still lists only deleted ones, which a rescan never drops; the engine steps are skipped if it stays stale), import, types and bare load. It plays no Godot test or scenario: run those on demand (test, scenario run) for the feature you change, and merge plays the smoke suite before a branch lands. The report lists the steps in that order, each with its seconds, and a failure in either branch fails the gate, naming its step. The pre-commit hook runs it; run it yourself before handing work off. A pass is kept against the git tree it judged (the index under staged, else every tracked and untracked file git does not ignore), the Godot binary (its real path, size and time), the toolkit when the tree lacks it, and the options that pick its steps (files, changed with HEAD, noGodot, staged, scenarios): a verify on a key that passed, while that job is kept, returns PASS at once naming the job (data.reused), and a pass of every step (no files, changed, noGodot or staged) also covers any narrower verify that plays no scenarios, such as the commit hook's on the same tree; fresh runs every step. Explicit files skip the toolkit checks unless one is the toolkit's. A failed subprocess gives its command cut to its first and last arguments. Unless it runs no Godot step, it refuses with SETUP_REQUIRED a checkout whose LFS files are still pointers or that has no import cache (.godot/), as a new worktree has before godot-dev setup.",
   schema: z
     .object({
       ...describedFiles,
@@ -62,7 +62,7 @@ define({
     const { results, step, together, failed } = stepRunner(ctx)
     const steps = async () => {
       const noGodot = skipsEngine(ctx.ws, input)
-      const gd = projectScripts(ctx.ws.root, selectFiles(ctx.ws, input))
+      const gd = projectScripts(selectFiles(ctx.ws, input))
       const checked = checkedFiles(ctx.ws, input)
       await step('format', () => formatPaths(ctx, checked, true))
       // Lint, the toolkit's checks and the policies read files Godot never writes, so they run
@@ -72,7 +72,7 @@ define({
           sourceSteps(
             ctx,
             branch,
-            projectScripts(ctx.ws.root, checked),
+            projectScripts(checked),
             gateToolChecks(ctx, input, noGodot),
             input.staged,
           ),

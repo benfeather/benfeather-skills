@@ -50,7 +50,7 @@ export function lfsPointers(ws: Workspace): string[] {
 const shownPointers = 3
 
 /**
- * Refuses, with SETUP_REQUIRED naming tools/dev setup, a Godot run on a checkout setup hasn't
+ * Refuses, with SETUP_REQUIRED naming godot-dev setup, a Godot run on a checkout setup hasn't
  * readied: LFS files still pointers (importing one rewrites its tracked .import file to
  * valid=false, and Godot then skips that asset on every later import), or no import cache (.godot/)
  * unless this run is the import that makes one.
@@ -60,12 +60,12 @@ export function requireSetup(ws: Workspace, { importing = false } = {}): void {
   if (pointers.length > 0)
     throw new ToolError(
       'SETUP_REQUIRED',
-      `${pointers.length} LFS files are still pointers (${pointers.slice(0, shownPointers).join(', ')}${pointers.length > shownPointers ? ', ...' : ''}), so Godot would import them as broken assets: run tools/dev setup, which pulls them, then retry.`,
+      `${pointers.length} LFS files are still pointers (${pointers.slice(0, shownPointers).join(', ')}${pointers.length > shownPointers ? ', ...' : ''}), so Godot would import them as broken assets: run godot-dev setup, which pulls them, then retry.`,
       { count: pointers.length, pointers: pointers.slice(0, 20) },
     )
   if (!importing && !existsSync(join(ws.root, '.godot')))
     throw new ToolError(
       'SETUP_REQUIRED',
-      'The checkout has no import cache (.godot/), so setup never ran here: run tools/dev setup, then retry.',
+      'The checkout has no import cache (.godot/), so setup never ran here: run godot-dev setup, then retry.',
     )
 }

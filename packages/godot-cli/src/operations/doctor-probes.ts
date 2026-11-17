@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { config, toolBin } from '../core/config.ts'
+import { config } from '../core/config.ts'
 import { versionAtLeast } from '../core/environment.ts'
 import { memoryReport } from '../core/memory.ts'
 import type { Context } from '../core/operations.ts'
@@ -36,9 +36,8 @@ async function probeVersion(
 export async function capabilities(ctx: Context): Promise<Record<string, unknown>> {
   const found: Record<string, unknown> = {}
   const checks: [string, string[], string][] = [
-    ['bun', ['bun', '--version'], '1.4.0'],
+    ['bun', [process.execPath, '--version'], '1.4.0'],
     ['node', ['node', '--version'], '24.0.0'],
-    ['typescript', [toolBin('tsc'), '--version'], '7.0.0'],
     [
       'godot',
       [ctx.env['GODOT'] ?? config(ctx.ws).engine.executable, '--version'],
@@ -53,8 +52,7 @@ export async function capabilities(ctx: Context): Promise<Record<string, unknown
     'ip',
     'Xvfb',
     'magick',
-    'blender',
-    'uv',
+    'ffmpeg',
   ])
     found[name] = { available: Bun.which(name, { PATH: ctx.env['PATH'] ?? '' }) !== null }
   const font = await sheetFont(ctx)

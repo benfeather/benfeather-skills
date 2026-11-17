@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 
 import { z } from 'zod'
@@ -6,8 +6,10 @@ import { z } from 'zod'
 import { diskSchema, jobsSchema } from './config-retention.ts'
 import { ToolError, readJson, type Workspace } from './context.ts'
 
-export const toolRoot = resolve(import.meta.dirname, '..')
-export const packageRoot = resolve(toolRoot, '..')
+/** The godot-dev package: its src/, its Godot helpers in gd/ and its schema, wherever installed. */
+export const toolRoot = resolve(import.meta.dirname, '../..')
+/** The folder of the GDScript helpers engine runs load, as res://godot_dev_tools/ (engineProject). */
+export const helperRoot = join(toolRoot, 'gd')
 /** Engine.memoryGB's default: see its description for the measurements behind it. */
 export const defaultMemoryGB = 6
 export const defaultMemoryFloorGB = 4
@@ -15,7 +17,18 @@ export const projectConfigSchema = z
   .object({
     $schema: z.string().optional(),
     version: z.literal(1).default(1),
-    devShell: z.enum(['auto', 'nix', 'none']).default('auto'),
+    devShell: z
+      .enum(['auto', 'nix', 'none'])
+      .default('auto')
+      .describe(
+        "Whether operations that run the project's tools (Godot, the formatter, the linter) enter its Nix dev shell: nix always, none never, auto when devShellFlake holds a flake.nix. Default auto.",
+      ),
+    devShellFlake: z
+      .string()
+      .optional()
+      .describe(
+        "The folder holding the project's flake.nix, relative to the root. A flake in its own folder keeps Nix from copying every tracked file (LFS assets included) to the store on each entry. Default nix when nix/flake.nix exists, else the root.",
+      ),
     engine: z
       .object({
         executable: z.string().default('godot'),
@@ -178,7 +191,7 @@ export const projectConfigSchema = z
       })
       .strict()
       .optional(),
-    // Settings of `check options` (tools/operations/options.ts).
+    // Settings of `check options` (src/operations/options.ts).
     options: z
       .object({
         documents: z
@@ -210,9 +223,12 @@ export const projectConfigSchema = z
     assets: z
       .object({
         converters: z.string().optional(),
-        blenderProject: z.string().optional(),
-        blenderProbe: z.string().optional(),
-        blenderProjects: z.string().optional(),
+        blenderProjects: z
+          .string()
+          .optional()
+          .describe(
+            'The folder every .blend lives under, at any depth; check names fails one outside it. Default: none, no rule.',
+          ),
       })
       .strict()
       .optional(),
@@ -272,19 +288,34 @@ export function config(ws: Workspace, strict = false): ProjectConfig {
   if (!warned.has(`${path} ${names}`)) {
     warned.add(`${path} ${names}`)
     console.error(
-      `godot-dev.json: ignoring ${names}, which this toolkit doesn't know: a newer toolkit's key (run tools/dev afresh, or reconnect a long-running MCP server) or a typo.`,
+      `godot-dev.json: ignoring ${names}, which this toolkit doesn't know: a newer toolkit's key (rebuild godot-dev, or reconnect a long-running MCP server) or a typo.`,
     )
   }
   return again.data
 }
 
-export function toolBin(name: string): string {
-  const path = join(packageRoot, 'node_modules/.bin', name)
-  return existsSync(path) ? path : name
+/**
+ * The executable a dependency of godot-dev ships as `bin`, from godot-dev's own packages, never the
+ * project's.
+ */
+export function toolBin(packageName: string, bin = packageName): string {
+  const manifest = Bun.resolveSync(`${packageName}/package.json`, toolRoot)
+  const field = (
+    JSON.parse(readFileSync(manifest, 'utf8')) as { bin?: string | Record<string, string> }
+  ).bin
+  const path = typeof field === 'string' ? field : field?.[bin]
+  if (path === undefined)
+    throw new ToolError('INTERNAL_ERROR', `${packageName} has no ${bin} executable.`)
+  return join(dirname(manifest), path)
 }
 
+/** A file of one of godot-dev's dependencies, resolved from its own packages, never the project's. */
 export function dependencyFile(packageName: string, path: string): string {
-  // Resolve dependencies from the toolkit, never from the target game's package layout.
-  const entry = Bun.resolveSync(packageName, packageRoot)
-  return join(dirname(entry), path)
+  return join(dirname(Bun.resolveSync(packageName, toolRoot)), path)
+}
+
+/** The version of one of godot-dev's dependencies, from its own packages. */
+export function dependencyVersion(packageName: string): string {
+  const manifest = Bun.resolveSync(`${packageName}/package.json`, toolRoot)
+  return (JSON.parse(readFileSync(manifest, 'utf8')) as { version?: string }).version ?? ''
 }

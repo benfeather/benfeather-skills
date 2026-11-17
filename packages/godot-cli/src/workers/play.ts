@@ -56,7 +56,7 @@ export async function playCopies(
         ),
       )
       if (i === 1)
-        await waitForLog(join(dir, 'copy_1.log'), /Hosting a local Lobby/u, {
+        await waitForLog(join(dir, 'copy_1.log'), new RegExp(network.hostReadyPattern, 'u'), {
           signal: controller.signal,
           timeoutMs: 60000,
         })

@@ -1,6 +1,5 @@
 import {
   chmodSync,
-  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -14,16 +13,12 @@ import { join } from 'node:path'
 
 import { afterAll, expect, test } from 'vitest'
 
-import { checkout, fixture } from './fixtures.ts'
+import { cliPath, fixture } from './fixtures.ts'
 
-// hooks install (master's install_hooks_test.sh).
-
-// The hook's launcher must sit inside the checkout, so these run a copy of the toolkit in one.
 let installer: { root: string; hook: string; close: () => void } | undefined
 function hooksRepo() {
   if (!installer) {
     const f = fixture()
-    cpSync(join(checkout, 'tools'), join(f.ws.root, 'tools'), { recursive: true })
     installer = { root: f.ws.root, hook: join(f.ws.root, '.git/hooks/pre-commit'), close: f.close }
   }
   rmSync(installer.hook, { force: true })
@@ -32,7 +27,7 @@ function hooksRepo() {
 afterAll(() => installer?.close())
 
 function install(root: string, env: Readonly<Record<string, string | undefined>> = {}) {
-  const proc = Bun.spawnSync(['bun', join(root, 'tools/cli.ts'), '--json', 'hooks', 'install'], {
+  const proc = Bun.spawnSync(['bun', cliPath, '--json', 'hooks', 'install'], {
     cwd: root,
     env: { ...process.env, CLAUDE_CODE_REMOTE: undefined, ...env },
     stdout: 'pipe',
@@ -54,42 +49,41 @@ test('with no hook, install writes ours, executable and marked', () => {
   expect(statSync(hook).mode & 0o111).toBeTruthy()
 })
 
-test('our hook runs verify without --staged on a branch whose toolkit predates it', () => {
+test('our hook runs the staged gate of the godot-dev on PATH, and fails the commit without one', () => {
   const { root, hook } = hooksRepo()
   install(root)
   const text = readFileSync(hook, 'utf8')
-  for (const staged of [false, true]) {
-    const dir = mkdtempSync(join(tmpdir(), 'hook-'))
-    mkdirSync(join(dir, 'tools'))
-    const help = staged ? '--staged' : '--quiet'
-    const dev = `#!/bin/sh\n[ "$2" = --help ] && { echo ${help}; exit 0; }\necho "$*"\n`
-    writeFileSync(join(dir, 'tools/dev'), dev)
-    chmodSync(join(dir, 'tools/dev'), 0o755)
-    // The hook launches 'tools/dev' from the checkout it runs in.
-    writeFileSync(join(dir, 'hook'), text)
-    const proc = Bun.spawnSync(['sh', 'hook'], { cwd: dir, stdout: 'pipe' })
-    expect(proc.stdout.toString().trim()).toBe(
-      staged ? 'verify --quiet --staged' : 'verify --quiet',
-    )
-    rmSync(dir, { recursive: true, force: true })
-  }
+  const dir = mkdtempSync(join(tmpdir(), 'hook-'))
+  mkdirSync(join(dir, 'bin'))
+  writeFileSync(join(dir, 'bin/godot-dev'), '#!/bin/sh\necho "$*"\n')
+  chmodSync(join(dir, 'bin/godot-dev'), 0o755)
+  writeFileSync(join(dir, 'hook'), text)
+  const ran = Bun.spawnSync(['/bin/sh', 'hook'], {
+    cwd: dir,
+    env: { PATH: `${join(dir, 'bin')}:/usr/bin:/bin` },
+    stdout: 'pipe',
+  })
+  expect(ran.stdout.toString().trim()).toBe('verify --quiet --staged')
+  const missing = Bun.spawnSync(['/bin/sh', 'hook'], {
+    cwd: dir,
+    env: { PATH: '/nonexistent' },
+    stderr: 'pipe',
+  })
+  expect(missing.exitCode).toBe(1)
+  expect(missing.stderr.toString()).toContain('godot-dev is not on PATH')
+  rmSync(dir, { recursive: true, force: true })
 })
 
-test('our older hooks are replaced', () => {
-  for (const marker of [
-    '# Installed by tools/install_hooks.sh.',
-    '# Installed by pests hooks install.',
-  ]) {
-    const { root, hook } = hooksRepo()
-    writeFileSync(hook, `#!/bin/sh\n${marker}\nexec old\n`)
-    expect(install(root).data).toMatchObject({ installed: true })
-    expect(readFileSync(hook, 'utf8')).not.toContain('exec old')
-  }
+test('our older hook, as one that ran a checkout-local tools/dev, is replaced', () => {
+  const { root, hook } = hooksRepo()
+  writeFileSync(hook, '#!/bin/sh\n# Installed by godot-dev hooks install.\nexec old/dev verify\n')
+  expect(install(root).data).toMatchObject({ installed: true })
+  expect(readFileSync(hook, 'utf8')).not.toContain('old/dev')
 })
 
 test("another installer's hook that runs the gate is kept, without a warning", () => {
   const { root, hook } = hooksRepo()
-  const text = foreign(hook, "if [ -x 'tools/dev' ]; then exec 'tools/dev' verify --quiet; fi")
+  const text = foreign(hook, 'exec godot-dev verify --quiet')
   const result = install(root)
   expect(result.ok).toBe(true)
   expect(result.data).toMatchObject({ installed: false, kept: hook })
@@ -100,7 +94,7 @@ test("another installer's hook that runs the gate is kept, without a warning", (
 
 test('a hook naming the gate only in a comment is kept with a warning', () => {
   const { root, hook } = hooksRepo()
-  const text = foreign(hook, '# Unlike tools/dev verify, this lints only.\nexec lint')
+  const text = foreign(hook, '# Unlike godot-dev verify, this lints only.\nexec lint')
   const result = install(root)
   expect(result.ok).toBe(true)
   expect(String(result.data['warning'])).toContain('skip the gate')

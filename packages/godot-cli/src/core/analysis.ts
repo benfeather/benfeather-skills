@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { delimiter, dirname, join, relative, resolve } from 'node:path'
 
-import { config, packageRoot, toolBin, toolRoot } from './config.ts'
+import { config } from './config.ts'
 import { atomicJson, localPath, readJson } from './context.ts'
 import type { Context } from './operations.ts'
 import { requireSuccess, run } from './process.ts'
@@ -14,108 +14,138 @@ export interface ToolCheck {
   readonly cwd: string
   readonly timeoutMs?: number
   /**
-   * Vitest's JSON report of the tool tests. When it counts a skipped test (one whose capability,
-   * such as user namespaces, the machine lacks), Fallow runs with CRAP off: the code only that test
-   * covers would score 0% coverage and fail maxCrap.
+   * Vitest's JSON report of the extension tests. When it counts a skipped test (one whose
+   * capability, such as user namespaces, the machine lacks), Fallow runs with CRAP off: the code
+   * only that test covers would score 0% coverage and fail maxCrap.
    */
   readonly testResults?: string
 }
 
-const testResults = join(packageRoot, '.tmp/checks/vitest.results.json')
+/** One of the project's own development tools, from its node_modules: never godot-dev's. */
+function projectBin(ctx: Context, name: string): string {
+  const path = join(ctx.ws.root, 'node_modules/.bin', name)
+  return existsSync(path) ? path : name
+}
 
+/**
+ * The project's TypeScript policy (its extensions), with paths resolved; null when the profile has
+ * no `typescript` block, and the project has no TypeScript of its own to check.
+ */
 function toolPaths(ctx: Context) {
   const policy = config(ctx.ws).typescript
+  if (policy === undefined) return null
   return {
     policy,
-    project: policy ? localPath(ctx.ws, policy.project, true) : join(packageRoot, 'tsconfig.json'),
+    project: localPath(ctx.ws, policy.project, true),
     fallowConfig:
-      policy?.fallowConfig !== undefined && policy.fallowConfig !== ''
+      policy.fallowConfig !== undefined && policy.fallowConfig !== ''
         ? localPath(ctx.ws, policy.fallowConfig, true)
-        : join(packageRoot, '.fallowrc.json'),
-    sources: [toolRoot, ...(policy?.sources ?? []).map((path) => localPath(ctx.ws, path, true))],
+        : null,
+    sources: (policy.sources ?? []).map((path) => localPath(ctx.ws, path, true)),
+    testResults: join(ctx.ws.root, '.tmp/checks/vitest.results.json'),
   }
 }
 
 function oxlint(ctx: Context, ...flags: readonly string[]): string[] {
-  const { project, sources } = toolPaths(ctx)
-  const rc = join(packageRoot, '.oxlintrc.json')
-  return [toolBin('oxlint'), '--config', rc, '--tsconfig', project, ...flags, ...sources]
+  const { project, sources } = toolPaths(ctx) ?? { project: '', sources: [] }
+  return [projectBin(ctx, 'oxlint'), '--tsconfig', project, ...flags, ...sources]
+}
+
+function fallowCommand(ctx: Context, fallowConfig: string): string[] {
+  return [projectBin(ctx, 'fallow'), '--root', dirname(fallowConfig), '--config', fallowConfig]
+}
+
+/** Fallow's findings and, when the profile sets one, its minimum health score. */
+function healthChecks(
+  ctx: Context,
+  fallowConfig: string,
+  minHealthScore: number | undefined,
+  testResults: string,
+): ToolCheck[] {
+  const fallow = fallowCommand(ctx, fallowConfig)
+  const cwd = dirname(fallowConfig)
+  const health = {
+    step: 'tool_health',
+    cwd,
+    command: [...fallow, '--ci', '--format', 'compact'],
+    testResults,
+  }
+  if (minHealthScore === undefined) return [health]
+  const score = [
+    ...fallow.slice(0, 1),
+    'health',
+    ...fallow.slice(1),
+    '--min-score',
+    String(minHealthScore),
+  ]
+  return [health, { step: 'tool_score', cwd, command: score }]
 }
 
 /**
- * The tool tests (with coverage, so Fallow scores CRAP from it), then lint, types and Fallow's
- * findings and health score. The tests run first: Fallow reads their coverage from the file its
- * config names (health.coverage), as editors running Fallow do.
+ * The project's TypeScript checks, with its own tools: the extension tests (with coverage, so
+ * Fallow scores CRAP from it), then lint, types and, with a Fallow config, Fallow's findings and
+ * health score. None without a `typescript` block. The tests keep to the cores the Godot slot pool
+ * leaves beside a gate that runs Godot.
  */
 export function toolChecks(ctx: Context, beside: 'godot' | 'alone' = 'godot'): ToolCheck[] {
-  const { policy, project, fallowConfig } = toolPaths(ctx)
-  const fallow = [toolBin('fallow'), '--root', dirname(fallowConfig), '--config', fallowConfig]
+  const paths = toolPaths(ctx)
+  if (paths === null) return []
+  const { policy, project, fallowConfig, testResults } = paths
+  const workers =
+    beside === 'alone'
+      ? availableParallelism()
+      : Math.max(2, availableParallelism() - poolSize(ctx.ws).size)
+  const root = ctx.ws.root
   return [
     {
       step: 'tool_tests',
-      cwd: packageRoot,
-      // Through Bun, not the Node shebang: the toolkit calls Bun's APIs. The gate runs them while
-      // Godot imports and loads the project, so they keep to the cores the Godot slot pool leaves;
-      // a gate that runs no Godot (--no-godot) gives them every core.
+      cwd: root,
+      // Through Bun, not the Node shebang: extensions call Bun's APIs.
       command: [
         'bun',
         '--bun',
-        toolBin('vitest'),
+        projectBin(ctx, 'vitest'),
         'run',
         '--coverage',
         '--reporter=default',
         '--reporter=json',
         `--outputFile.json=${testResults}`,
-        `--maxWorkers=${beside === 'alone' ? availableParallelism() : Math.max(2, availableParallelism() - poolSize(ctx.ws).size)}`,
+        `--maxWorkers=${workers}`,
       ],
       timeoutMs: 300000,
     },
-    { step: 'tool_lint', cwd: packageRoot, command: oxlint(ctx, '--deny-warnings') },
-    { step: 'tool_types', cwd: packageRoot, command: [toolBin('tsc'), '--noEmit', '-p', project] },
-    {
-      step: 'tool_health',
-      cwd: dirname(fallowConfig),
-      command: [...fallow, '--ci', '--format', 'compact'],
-      testResults,
-    },
-    ...(policy?.minHealthScore === undefined
+    { step: 'tool_lint', cwd: root, command: oxlint(ctx, '--deny-warnings') },
+    { step: 'tool_types', cwd: root, command: [projectBin(ctx, 'tsc'), '--noEmit', '-p', project] },
+    ...(fallowConfig === null
       ? []
-      : [
-          {
-            step: 'tool_score',
-            cwd: dirname(fallowConfig),
-            command: [
-              ...fallow.slice(0, 1),
-              'health',
-              ...fallow.slice(1),
-              '--min-score',
-              String(policy.minHealthScore),
-            ],
-          },
-        ]),
+      : healthChecks(ctx, fallowConfig, policy.minHealthScore, testResults)),
   ]
 }
 
 /** What `check tools` fixes before it checks: formatting, Oxlint's fixes and Fallow's. */
 export function toolFixes(ctx: Context): ToolCheck[] {
-  const { fallowConfig, sources } = toolPaths(ctx)
+  const paths = toolPaths(ctx)
+  if (paths === null) return []
+  const { fallowConfig, sources } = paths
+  const root = ctx.ws.root
   return [
-    { step: 'fix_format', cwd: packageRoot, command: [toolBin('oxfmt'), ...sources] },
-    { step: 'fix_lint', cwd: packageRoot, command: oxlint(ctx, '--fix') },
-    {
-      step: 'fix_health',
-      cwd: dirname(fallowConfig),
-      command: [
-        toolBin('fallow'),
-        'fix',
-        '--root',
-        dirname(fallowConfig),
-        '--config',
-        fallowConfig,
-        '--yes',
-        '--no-create-config',
-      ],
-    },
+    { step: 'fix_format', cwd: root, command: [projectBin(ctx, 'oxfmt'), ...sources] },
+    { step: 'fix_lint', cwd: root, command: oxlint(ctx, '--fix') },
+    ...(fallowConfig === null
+      ? []
+      : [
+          {
+            step: 'fix_health',
+            cwd: dirname(fallowConfig),
+            command: [
+              ...fallowCommand(ctx, fallowConfig).slice(0, 1),
+              'fix',
+              ...fallowCommand(ctx, fallowConfig).slice(1),
+              '--yes',
+              '--no-create-config',
+            ],
+          },
+        ]),
   ]
 }
 
@@ -128,7 +158,7 @@ function runTool(ctx: Context, check: ToolCheck) {
     cwd: check.cwd,
     env: {
       ...ctx.env,
-      PATH: `${join(packageRoot, 'node_modules/.bin')}${delimiter}${ctx.env['PATH'] ?? ''}`,
+      PATH: `${join(ctx.ws.root, 'node_modules/.bin')}${delimiter}${ctx.env['PATH'] ?? ''}`,
     },
     signal: ctx.signal,
     ...(ctx.job ? { log: ctx.job.log(check.step) } : {}),
@@ -170,7 +200,7 @@ export async function runToolCheck(ctx: Context, check: ToolCheck): Promise<unkn
 /** Each TypeScript source's content hash, keyed by its path relative to the checkout. */
 function sourceHashes(ctx: Context): Map<string, bigint | number> {
   const hashes = new Map<string, bigint | number>()
-  for (const root of toolPaths(ctx).sources) {
+  for (const root of toolPaths(ctx)?.sources ?? []) {
     if (!existsSync(root)) continue
     for (const path of new Bun.Glob('**/*.ts').scanSync({ cwd: root, absolute: true }))
       hashes.set(relative(ctx.ws.root, path), Bun.hash(readFileSync(path)))

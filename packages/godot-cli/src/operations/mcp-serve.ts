@@ -3,15 +3,11 @@ import { appendFileSync, existsSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 
-import { config, dependencyFile, packageRoot, toolBin } from '../core/config.ts'
-import { localPath, ToolError, workspace, type Workspace } from '../core/context.ts'
-import { devEnvironment } from '../core/environment.ts'
+import { config, dependencyFile } from '../core/config.ts'
+import { ToolError, workspace, type Workspace } from '../core/context.ts'
 import { stopGroup } from '../core/process-stop.ts'
 import { godotServerEnvironment } from './dev-shell.ts'
 import { serveRepo } from './mcp-repo-server.ts'
-
-const configured = (value: string | undefined): value is string =>
-  value !== undefined && value !== ''
 
 /** Forwards termination to a server's process group and resolves with its exit code. */
 async function supervise(child: ChildProcess): Promise<number> {
@@ -53,7 +49,10 @@ async function runGodotServer(ws: Workspace, note: (line: string) => void): Prom
     process.env['GODOT_DEV_GODOT_MCP_SERVER'] ??
     dependencyFile('@npgamedev/godot-mcp-server', 'index.js')
   if (!existsSync(server))
-    throw new ToolError('MCP_SERVER_MISSING', `No ${server}: run tools/dev setup.`)
+    throw new ToolError(
+      'MCP_SERVER_MISSING',
+      `No ${server}: the godot-dev install is incomplete; rebuild it.`,
+    )
   // Only the server writes to stdout, which carries the MCP stream; its stderr goes to the log.
   const child = spawn('node', [server], {
     cwd: ws.root,
@@ -87,50 +86,14 @@ async function serveGodot(ws: Workspace): Promise<void> {
   }
 }
 
-/** Runs a server with the terminal's stdio, and exits with its code. */
-async function serveCommand(
-  command: readonly string[],
-  cwd: string,
-  env: Readonly<Record<string, string | undefined>>,
-): Promise<void> {
-  const child = spawn(command[0]!, command.slice(1), {
-    cwd,
-    env: { ...env, FALLOW_BIN: toolBin('fallow') },
-    stdio: 'inherit',
-    detached: true,
-  })
-  process.exitCode = await supervise(child)
-}
-
-async function serveBlender(ws: Workspace): Promise<void> {
-  const env = await devEnvironment(ws)
-  const project = config(ws).assets?.blenderProject
-  if (!configured(project))
-    throw new ToolError('FEATURE_NOT_CONFIGURED', 'Configure assets.blenderProject first.')
-  const command = ['uv', 'run', '--project', localPath(ws, project, true), '--frozen', '--no-dev']
-  await serveCommand([...command, 'blender-mcp'], ws.root, env)
-}
-
-/** Fallow's server runs beside the Fallow configuration the project names, or the toolkit's. */
-function serveFallow(ws: Workspace): Promise<void> {
-  const fallowConfig = config(ws).typescript?.fallowConfig
-  const path = configured(fallowConfig)
-    ? localPath(ws, fallowConfig, true)
-    : join(packageRoot, '.fallowrc.json')
-  return serveCommand([toolBin('fallow-mcp')], dirname(path), process.env)
-}
-
 const servers = new Map<string, (ws: Workspace) => Promise<void>>([
   ['repo', serveRepo],
   ['godot', serveGodot],
-  ['blender', serveBlender],
-  ['fallow', serveFallow],
 ])
 
-/** Serves one of the MCP servers: the repo's operations, the Godot bridge, Blender or Fallow. */
+/** Serves one of the MCP servers: the repo's operations or the Godot editor bridge. */
 export async function serve(kind: string, ws: Workspace = workspace()): Promise<void> {
   const start = servers.get(kind)
-  if (start === undefined)
-    throw new ToolError('INVALID_ARGUMENT', 'MCP server is repo, godot, blender or fallow.')
+  if (start === undefined) throw new ToolError('INVALID_ARGUMENT', 'MCP server is repo or godot.')
   await start(ws)
 }

@@ -20,7 +20,7 @@ test('a run that played a random seed names it, and its failure says how to repl
   ]) as Record<string, unknown>[]
   expect(steps[0]).toMatchObject({ step: 'hive (seed 7)  ', ok: true, seed: 7 })
   expect(steps[1]).toMatchObject({ step: 'hive #2 (seed 3845876234)', ok: false })
-  expect(steps[1]!['error']).toContain('replay: tools/dev scenario run hive -- --seed 3845876234')
+  expect(steps[1]!['error']).toContain('replay: godot-dev scenario run hive -- --seed 3845876234')
 })
 
 test("a failed batch's details give the failed runs in full and each pass as a short line", () => {

@@ -29,14 +29,14 @@ function repo(hook?: string): string {
 }
 
 test("hooks install keeps another installer's hook, warning when only a comment names the gate", async () => {
-  const root = repo('#!/bin/sh\n# tools/dev verify\nexec lefthook run pre-commit\n')
+  const root = repo('#!/bin/sh\n# godot-dev verify\nexec lefthook run pre-commit\n')
   const data = (await execute('hooks install', {}, root)).data as Record<string, unknown>
   expect(data['installed']).toBe(false)
   expect(data['warning']).toContain('commits here skip the gate')
 })
 
 test("hooks install keeps another installer's hook that runs the gate, without a warning", async () => {
-  const root = repo('#!/bin/sh\nexec tools/dev verify --quiet --staged\n')
+  const root = repo('#!/bin/sh\nexec godot-dev verify --quiet --staged\n')
   expect((await execute('hooks install', {}, root)).data).toEqual({
     installed: false,
     kept: join(root, '.git/hooks/pre-commit'),
@@ -44,14 +44,11 @@ test("hooks install keeps another installer's hook that runs the gate, without a
   })
 })
 
-test("hooks install refuses a toolkit outside the project, and leaves a cloud session to merge's gate", async () => {
+test('hooks install leaves a cloud session alone: the gate runs where its branch lands', async () => {
   const root = repo()
-  expect((await execute('hooks install', {}, root)).error?.code).toBe(
-    'HOOK_TOOLKIT_OUTSIDE_PROJECT',
-  )
   process.env['CLAUDE_CODE_REMOTE'] = 'true'
   expect((await execute('hooks install', {}, root)).data).toEqual({
     installed: false,
-    reason: 'Cloud session: merge runs the gate when its branch lands.',
+    reason: 'Cloud session: the gate runs where its branch lands.',
   })
 })

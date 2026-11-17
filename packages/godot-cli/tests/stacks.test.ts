@@ -26,6 +26,7 @@ function flake(withNix: boolean): string {
   const dir = mkdtempSync(join(tmpdir(), 'stacks-flake-'))
   cleanup.push(dir)
   mkdirSync(join(dir, 'nix'))
+  writeFileSync(join(dir, 'project.godot'), '')
   if (withNix) writeFileSync(join(dir, 'nix/flake.nix'), '{}\n')
   return dir
 }

@@ -1,7 +1,6 @@
 import { accessSync, constants, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { toolRoot } from './config.ts'
 import { atomicJson, localPath, readJson, ToolError, type Workspace } from './context.ts'
 
 function record(value: unknown): Record<string, unknown> {
@@ -51,10 +50,9 @@ export function configureMcpHosts(ws: Workspace): {
   hosts: Record<string, string>
   files: string[]
 } {
-  // Absolute commands also work for hosts that do not launch in the project's cwd.
-  // The CLI --project binding prevents an editor/server from targeting a sibling checkout.
-  const command = join(toolRoot, 'dev')
-  // Fallow and Blender are left out: the agents that use them start them inline.
+  // godot-dev is on PATH, wherever it is installed. The --project binding keeps a host that starts
+  // servers elsewhere, or a sibling checkout's session, on this checkout.
+  const command = 'godot-dev'
   const servers = {
     'godot-dev': { command, args: ['--project', ws.root, 'mcp', 'serve', 'repo'] },
   }

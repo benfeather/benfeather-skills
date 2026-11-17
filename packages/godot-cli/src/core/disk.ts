@@ -61,7 +61,7 @@ export function diskReport(ws: Workspace) {
   if (!low) return report
   return {
     ...report,
-    warning: `${inGB(free)} GB free, under ${warnGB} GB; under ${floorGB} GB scenario runs, tests and verify refuse to start. Free space: tools/dev job prune (--dry-run lists first) clears old jobs and evidence copies; tools/dev worktree remove clears a landed branch's worktree.`,
+    warning: `${inGB(free)} GB free, under ${warnGB} GB; under ${floorGB} GB scenario runs, tests and verify refuse to start. Free space: godot-dev job prune (--dry-run lists first) clears old jobs and evidence copies; godot-dev worktree remove clears a landed branch's worktree.`,
     usage: usage(ws),
   }
 }
@@ -73,7 +73,7 @@ export function assertDiskRoom(ws: Workspace): void {
   if (free >= floorGB * 2 ** 30) return
   throw new ToolError(
     'LOW_DISK',
-    `${inGB(free)} GB free on the disk holding ${ws.root}, under the ${floorGB} GB a run needs (disk.floorGB). Free space first: tools/dev job prune (--dry-run lists first) clears old jobs and evidence copies; tools/dev doctor names what uses the space.`,
+    `${inGB(free)} GB free on the disk holding ${ws.root}, under the ${floorGB} GB a run needs (disk.floorGB). Free space first: godot-dev job prune (--dry-run lists first) clears old jobs and evidence copies; godot-dev doctor names what uses the space.`,
     { freeGB: inGB(free), floorGB },
   )
 }

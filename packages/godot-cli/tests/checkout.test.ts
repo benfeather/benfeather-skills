@@ -27,11 +27,11 @@ function project(): ReturnType<typeof fixture> {
 
 const generated = ['.godot', '.fallow', 'node_modules', 'build', '.direnv', 'android']
 
-test('clean lists the generated folders, with .tmp and the Blender venv when asked', async () => {
+test('clean lists the generated folders, with .tmp when asked', async () => {
   const f = project()
   expect((await execute('clean', { evidence: true }, f.ws.root)).data).toEqual({
     applied: false,
-    paths: [...generated, 'blender/.venv', '.tmp'],
+    paths: [...generated, '.tmp'],
     evidencePreserved: false,
   })
   expect(existsSync(join(f.ws.root, '.godot'))).toBe(true)

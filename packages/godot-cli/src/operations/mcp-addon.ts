@@ -9,6 +9,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 
+import { dependencyVersion } from '../core/config.ts'
 import { ToolError } from '../core/context.ts'
 import { define, z, type Context } from '../core/operations.ts'
 import { requireSuccess, run } from '../core/process.ts'
@@ -20,14 +21,6 @@ const addon = 'addons/godot_mcp_toolkit'
 const releases = () =>
   process.env['GODOT_DEV_MCP_RELEASES'] ??
   'https://github.com/NPGameDev/godot-mcp-toolkit/releases/download'
-
-/** Each zod package bun.lock installs, as name@version: the Godot MCP server needs exactly one. */
-export function zodCopies(lock: string): string[] {
-  const packages = (Bun.JSONC.parse(lock) as { packages: Record<string, [string]> }).packages
-  return Object.values(packages)
-    .map(([spec]) => spec)
-    .filter((spec) => spec.slice(0, spec.lastIndexOf('@')) === 'zod')
-}
 
 /** The release's zip, extracted into folder; fails before anything in the checkout changes. */
 async function extractRelease(ctx: Context, version: string, folder: string): Promise<string> {
@@ -70,36 +63,21 @@ function replaceAddon(root: string, copy: string): void {
       writeFileSync(join(target, kept.path), kept.text)
 }
 
-/** Sets the checkout's zod, and the override every package's zod takes, to the server's. */
-function pinServerZod(root: string): string {
-  const pinned = JSON.parse(
-    readFileSync(join(root, 'node_modules', server, 'package.json'), 'utf8'),
-  ) as { dependencies?: Record<string, string> }
-  const zod = pinned.dependencies?.['zod']
-  if (zod === undefined) throw new ToolError('MCP_SERVER_INVALID', `${server} pins no zod.`)
-  const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
-    dependencies?: Record<string, string>
-    overrides?: Record<string, string>
-  }
-  if (manifest.dependencies?.['zod'] !== undefined) manifest.dependencies['zod'] = zod
-  manifest.overrides = { ...manifest.overrides, zod }
-  writeFileSync(join(root, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`)
-  return zod
+/** The version of the Godot MCP server godot-dev runs, whose add-on release a project needs. */
+export function serverVersion(): string {
+  const version = dependencyVersion(server)
+  if (version === '') throw new ToolError('MCP_SERVER_INVALID', `${server} names no version.`)
+  return version
 }
 
-async function bun(ctx: Context, args: readonly string[]): Promise<void> {
-  requireSuccess(
-    await run(['bun', ...args], {
-      cwd: ctx.ws.root,
-      env: ctx.env,
-      signal: ctx.signal,
-      ...(ctx.job ? { log: ctx.job.log('bun') } : {}),
-      timeoutMs: 300_000,
-    }),
-  )
+/** The add-on version the project holds, from its plugin.cfg, or null without one. */
+export function addonVersion(root: string): string | null {
+  const cfg = join(root, addon, 'plugin.cfg')
+  if (!existsSync(cfg)) return null
+  return /^version\s*=\s*"([^"]*)"/mu.exec(readFileSync(cfg, 'utf8'))?.[1] ?? null
 }
 
-async function upgrade(ctx: Context, version: string): Promise<unknown> {
+async function install(ctx: Context, version: string): Promise<unknown> {
   const editors = [...new Set([ctx.ws.root, ctx.ws.mainRoot])].flatMap((root) =>
     openEditors({ ...ctx.ws, root }),
   )
@@ -109,44 +87,34 @@ async function upgrade(ctx: Context, version: string): Promise<unknown> {
       `Close the editor on ${ctx.ws.mainRoot} first: it runs the add-on this replaces.`,
       { pids: editors },
     )
+  const previous = addonVersion(ctx.ws.root)
   mkdirSync(join(ctx.ws.root, '.tmp'), { recursive: true })
-  const folder = mkdtempSync(join(ctx.ws.root, '.tmp/mcp-upgrade-'))
+  const folder = mkdtempSync(join(ctx.ws.root, '.tmp/mcp-addon-'))
   try {
-    const copy = await extractRelease(ctx, version, folder)
-    await bun(ctx, ['add', '--exact', `${server}@${version}`])
-    replaceAddon(ctx.ws.root, copy)
-    const zod = pinServerZod(ctx.ws.root)
-    await bun(ctx, ['install'])
-    const copies = zodCopies(readFileSync(join(ctx.ws.root, 'bun.lock'), 'utf8'))
-    if (copies.length !== 1)
-      throw new ToolError(
-        'DEPENDENCY_DUPLICATED',
-        `bun.lock installs ${copies.join(', ')}: the Godot MCP server's tools/list fails unless every package shares one zod. Make each pin of zod in package.json ${zod}, then bun install.`,
-        { copies },
-      )
-    return { version, zod, addon }
+    replaceAddon(ctx.ws.root, await extractRelease(ctx, version, folder))
+    return { version, previous, addon }
   } finally {
     rmSync(folder, { recursive: true, force: true })
   }
 }
 
 define({
-  name: 'mcp upgrade',
+  name: 'mcp addon',
   description:
-    "Upgrade the Godot MCP server and its add-on to one release: pin @npgamedev/godot-mcp-server at the version (bun add --exact), replace addons/godot_mcp_toolkit/ with the release zip's copy keeping its .import files, set package.json's zod and overrides.zod to the zod the server pins, and bun install; it fails when bun.lock then holds two copies of zod. Refused while an editor has the main checkout open. Afterwards run mcp catalog, commit, and reconnect the MCP server (/mcp).",
+    "Install the Godot MCP add-on, addons/godot_mcp_toolkit/, from the release matching the MCP server godot-dev runs (or the version given), replacing any copy there but keeping its .import files. The editor's add-on and the server must be one release: run it after godot-dev's server is upgraded, which happens by rebuilding godot-dev. Refused while an editor has the main checkout open. Afterwards commit the add-on and reconnect the MCP server (/mcp).",
   schema: z
     .object({
       version: z
         .string()
         .regex(/^\d+\.\d+\.\d+$/u)
+        .optional()
         .describe(
-          'The release, such as 1.1.2, as listed at github.com/NPGameDev/godot-mcp-toolkit/releases.',
+          "The release, such as 1.1.2, as listed at github.com/NPGameDev/godot-mcp-toolkit/releases; by default the server's.",
         ),
     })
     .strict(),
   positional: ['version'],
   job: true,
   exclusive: true,
-  dev: true,
-  handler: (ctx, input) => upgrade(ctx, input.version),
+  handler: (ctx, input) => install(ctx, input.version ?? serverVersion()),
 })

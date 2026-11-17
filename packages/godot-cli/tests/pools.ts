@@ -2,11 +2,12 @@
 // the machine's nor another test's: a fake engine never queues behind a real run or a sibling test
 // file's, nor a real run behind a test.
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { afterEach, beforeEach } from 'vitest'
 
-const scratch = resolve(import.meta.dirname, '../../.tmp/tool_tests')
+const scratch = join(tmpdir(), 'godot-dev-tests')
 delete process.env['GODOT_DEV_SLOTS_HELD']
 delete process.env['GODOT_DEV_GPU_HELD']
 

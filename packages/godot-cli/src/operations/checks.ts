@@ -3,7 +3,6 @@ import { basename, dirname, relative, resolve } from 'node:path'
 
 import { z } from 'zod'
 
-import { toolRoot } from '../core/config.ts'
 import {
   files,
   firstParty,
@@ -43,11 +42,9 @@ export function selectFiles(
   return kept
 }
 
-// Bundled probes are package implementation, independent of each game's formatter choice.
-export function projectScripts(root: string, paths: readonly string[]): string[] {
-  return paths.filter(
-    (path) => path.endsWith('.gd') && !resolve(root, path).startsWith(toolRoot + '/'),
-  )
+/** The GDScript files among the paths. */
+export function projectScripts(paths: readonly string[]): string[] {
+  return paths.filter((path) => path.endsWith('.gd'))
 }
 
 /** The text with each HTML comment's characters dropped but its line breaks kept. */
@@ -186,7 +183,7 @@ export const advice = {
   links:
     'Fix or remove each broken link and path; an example link goes in a code span or fence, an example path in a fence or with a <placeholder>.',
   names:
-    'Rename each to the rule for its place (snake_case where Godot imports and in tools/, kebab-case in docs/ and the dot-folders), or move it where its line says, with assets move or the editor so its sidecars follow.',
+    'Rename each to the rule for its place (snake_case where Godot imports, kebab-case in docs/ and the dot-folders), or move it where its line says, with assets move or the editor so its sidecars follow.',
   library:
     'Copy each file out of the asset library to where it is used, and point the reference at the copy.',
   scenarios:

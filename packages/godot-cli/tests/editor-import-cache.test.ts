@@ -48,7 +48,7 @@ test('the gate has an open editor rescan a class cache git left stale, as after 
   )
   expect(error).toMatchObject({ code: 'STALE_CLASS_CACHE' })
   expect(String(error)).toContain('LostGear')
-  expect(String(error)).toContain('tools/dev editor refresh')
+  expect(String(error)).toContain('godot-dev editor refresh')
 }, 30_000)
 
 test('the gate restarts an open editor whose rescan keeps deleted classes, as a real one does', async () => {
@@ -101,7 +101,7 @@ test('a refresh that leaves a deleted class says the cache still lists it, and t
   const error = await refreshEditor(ctx, [], 500).catch((e: unknown) => e)
   expect(error).toMatchObject({ code: 'CLASS_CACHE_INCOMPLETE' })
   expect(String(error)).toContain('still lists deleted Gone')
-  expect(String(error)).toContain('tools/dev editor restart')
+  expect(String(error)).toContain('godot-dev editor restart')
 }, 30_000)
 
 test('without an open editor the gate leaves the class cache to its import step', async () => {

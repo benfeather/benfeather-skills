@@ -1,6 +1,6 @@
-import { git, ToolError, workspace } from '../core/context.ts'
-import { adoptJobs, pruneStore } from '../core/job-retention.ts'
-import type { Context } from '../core/operations.ts'
+import { git, ToolError, workspace } from '../../core/context.ts'
+import { adoptJobs, pruneStore } from '../../core/job-retention.ts'
+import type { Context } from '../../core/operations.ts'
 import { succeeds, type MergeReport } from './merge-target.ts'
 
 /** Removes the merged worktree, keeping one with uncommitted work, after adopting its jobs. */

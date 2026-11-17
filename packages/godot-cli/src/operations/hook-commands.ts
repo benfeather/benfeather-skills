@@ -9,12 +9,12 @@ import { resolve } from 'node:path'
 // editor refresh), so the files they change need no reminder. The operation is the first word after
 // the launcher and its global flags, so a file named merge.gd in other arguments doesn't count.
 export const bridgeCommand =
-  /\btools\/(?:dev|cli\.ts)["']?(?:\s+(?:--json|--quiet|--project\s+\S+))*\s+(?:mcp\s+(?:call|script-write)|merge|editor\s+refresh)(?=\s|$|["';&|)])/u
+  /(?:\bgodot-dev|\bsrc\/cli\.ts)["']?(?:\s+(?:--json|--quiet|--project\s+\S+))*\s+(?:mcp\s+(?:call|script-write)|merge|editor\s+refresh)(?=\s|$|["';&|)])/u
 // Git and the formatters write changes to keep, which the editor only needs to reread.
 export const gitCommand =
   /\bgit\s+(?:merge|rebase|checkout|switch|restore|pull|reset|stash|cherry-pick|revert|am)\b/u
 export const formatterCommand =
-  /\btools\/(?:dev|cli\.ts)\b[^|;&\n]*\b(?:format|check\s+scripts)\b|\b(?:gdscript-formatter|gdformat|oxfmt)\b/u
+  /(?:\bgodot-dev|\bsrc\/cli\.ts)(?![\w.-])[^|;&\n]*\b(?:format|check\s+scripts)\b|\b(?:gdscript-formatter|gdformat|oxfmt)\b/u
 
 const shellWord = /("[^"]*"|'[^']*'|[^\s;&|]+)/u.source
 const leadingCd = new RegExp(`^cd\\s+${shellWord}$`, 'u')

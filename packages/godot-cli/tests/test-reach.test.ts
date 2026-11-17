@@ -57,7 +57,6 @@ test('a change runs the tests that load it and says why the rest are skipped', (
 
 test('every test runs when the reach cannot be settled from the files', () => {
   const cases: [Change, RegExp][] = [
-    [{ path: 'tools/test_batch.gd', status: 'M' }, /toolkit/u],
     [{ path: 'project.godot', status: 'M' }, /project file/u],
     [{ path: 'items/old.gd', status: 'D' }, /deleted/u],
     [{ path: 'items/torch.gd', status: 'T' }, /git status T/u],

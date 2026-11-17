@@ -1,7 +1,12 @@
+import { readlinkSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { afterEach, expect, test } from 'vitest'
 
-import { execute, loadExtensions, operations, z } from '../src/core/operations.ts'
-import { fixture, checkout } from './fixtures.ts'
+import { toolRoot } from '../src/core/config.ts'
+import { loadExtensions } from '../src/core/extensions.ts'
+import { execute, operations, z } from '../src/core/operations.ts'
+import { fixture } from './fixtures.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
 afterEach(() => {
@@ -11,10 +16,9 @@ afterEach(() => {
 test("a project's extension defines operations with the toolkit's zod, loaded once", async () => {
   const f = fixture()
   fixtures.push(f)
-  const toolkit = JSON.stringify(`${checkout}/tools/core/operations.ts`)
   f.write(
     'extension.ts',
-    `import { define, z } from ${toolkit}
+    `import { define, z } from 'godot-dev'
 define({
   name: 'fixture shout',
   description: 'Extension fixture',
@@ -32,4 +36,15 @@ define({
     ok: true,
     data: 'EARWIG',
   })
+  expect(readlinkSync(join(f.ws.root, 'node_modules/godot-dev'))).toBe(toolRoot)
+})
+
+test('a bundled extension loads by its godot-dev/ name; an unknown one is refused', async () => {
+  const f = fixture()
+  fixtures.push(f)
+  f.write('godot-dev.json', JSON.stringify({ devShell: 'none', extensions: ['godot-dev/usage'] }))
+  await loadExtensions(f.ws)
+  expect(operations.has('usage')).toBe(true)
+  f.write('godot-dev.json', JSON.stringify({ devShell: 'none', extensions: ['godot-dev/nope'] }))
+  await expect(loadExtensions(f.ws)).rejects.toMatchObject({ code: 'UNKNOWN_EXTENSION' })
 })

@@ -144,14 +144,10 @@ test('names GitHub requires (issue and PR templates) pass the naming rule', () =
   })
   expect(checkNames(f.ws)).toEqual(['.github/Other_Name.md'])
 })
-test('Blender projects sit in the projects folder at any depth, beside only the server files', () => {
+test('Blender projects sit in the projects folder at any depth', () => {
   const f = setup({
-    'asset_tools/blender/README.md': '# Blender\n',
-    'asset_tools/blender/pyproject.toml': '',
-    'asset_tools/blender/uv.lock': '',
     'asset_tools/blender/projects/entities/earwig/earwig.blend': 'fixture',
     'asset_tools/blender/projects/top.blend1': 'fixture',
-    'asset_tools/blender/stray.py': '',
     'asset_tools/blender/loose.blend': 'fixture',
     'entities/earwig/earwig.blend': 'fixture',
   })
@@ -161,15 +157,11 @@ test('Blender projects sit in the projects folder at any depth, beside only the 
       version: 1,
       devShell: 'none',
       policies: { names: true },
-      assets: {
-        blenderProject: 'asset_tools/blender',
-        blenderProjects: 'asset_tools/blender/projects',
-      },
+      assets: { blenderProjects: 'asset_tools/blender/projects' },
     }),
   )
   expect(checkNames(f.ws).toSorted()).toEqual([
     'asset_tools/blender/loose.blend: Blender projects belong in asset_tools/blender/projects/; move it there',
-    'asset_tools/blender/stray.py: asset_tools/blender/ holds only README.md, pyproject.toml, uv.lock and asset_tools/blender/projects/; move it into asset_tools/blender/projects/ or out of asset_tools/blender/',
     'entities/earwig/earwig.blend: Blender projects belong in asset_tools/blender/projects/; move it there',
   ])
 })
@@ -194,11 +186,11 @@ test('a code span outside a tracked, visible top-level folder, or naming no path
     '.gitignore': '.tmp/\nbuild/\nassets/library/\n',
     '.vscode/settings.json': '{}',
     'assets/concepts/hive_01_crater.jpg': '',
-    'tools/operations/kept.ts': '',
+    'src/operations/kept.ts': '',
     'tools/tools/nested.ts': '',
     'tools/README.md': [
       'Under its page: `tools/nested.ts`.',
-      'Feature-relative: `operations/kept.ts`, `art/deck.glb`. Words: `tools/dev verify`, `x.md`.',
+      'Feature-relative: `operations/kept.ts`, `art/deck.glb`. Words: `godot-dev verify`, `x.md`.',
       'Scratch and saves: `.tmp/gone.md`, `user://save.json`, `https://example.test/tools/a.md`.',
       'Patterns: `tools/*.md`, `tools/<n>.md`, `res://tools/%s.png`, `tools/{a,b}.ts`.',
       'Ignored or hidden: `build/notes.md`, `res://assets/library`, `.vscode/mcp.json`.',

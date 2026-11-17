@@ -154,7 +154,7 @@ function assertMemoryRoom(ws: Workspace): void {
   if (available >= floorGB * gib) return
   throw new ToolError(
     'LOW_MEMORY',
-    `${gigabytes(available)} GB of memory available, under the ${floorGB} GB an engine run needs to start (engine.memoryFloorGB). Wait for other runs to finish, or stop what holds the memory: tools/dev doctor names the machine's Godot slots and their holders.`,
+    `${gigabytes(available)} GB of memory available, under the ${floorGB} GB an engine run needs to start (engine.memoryFloorGB). Wait for other runs to finish, or stop what holds the memory: godot-dev doctor names the machine's Godot slots and their holders.`,
     { availableGB: gigabytes(available), floorGB },
     true,
   )

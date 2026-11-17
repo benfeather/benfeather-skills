@@ -137,7 +137,7 @@ function assertRetryable(
   if (Date.now() >= deadline)
     throw new ToolError(
       'EDITOR_NOT_READY',
-      `The editor (pid ${launcher.pid}) registered but answered no call before the timeout; it is still running, so read its log, then try a call or tools/dev editor restart. Last failure: ${failure}`,
+      `The editor (pid ${launcher.pid}) registered but answered no call before the timeout; it is still running, so read its log, then try a call or godot-dev editor restart. Last failure: ${failure}`,
       { log: launcher.log, tries },
     )
 }

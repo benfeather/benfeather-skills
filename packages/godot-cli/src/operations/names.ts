@@ -35,21 +35,13 @@ function misnamed(path: string, packs: readonly string[]): string | null {
   return null
 }
 
-// Every .blend sits in assets.blenderProjects, at any depth, and the Blender project's own folder
-// holds only the MCP server's files (pyproject.toml, uv.lock) and its README.md besides.
-const blenderServerFiles = ['README.md', 'pyproject.toml', 'uv.lock']
+// Every .blend sits in assets.blenderProjects, at any depth.
 function blenderPlace(ws: Workspace, path: string): string | null {
-  const { blenderProjects = '', blenderProject = '' } = config(ws).assets ?? {}
+  const { blenderProjects = '' } = config(ws).assets ?? {}
   if (blenderProjects === '' || path.startsWith(blenderProjects + '/')) return null
-  if (/\.blend\d*$/u.test(path))
-    return `${path}: Blender projects belong in ${blenderProjects}/; move it there`
-  if (
-    blenderProject !== '' &&
-    path.startsWith(blenderProject + '/') &&
-    !blenderServerFiles.includes(path.slice(blenderProject.length + 1))
-  )
-    return `${path}: ${blenderProject}/ holds only ${blenderServerFiles.join(', ')} and ${blenderProjects}/; move it into ${blenderProjects}/ or out of ${blenderProject}/`
-  return null
+  return /\.blend\d*$/u.test(path)
+    ? `${path}: Blender projects belong in ${blenderProjects}/; move it there`
+    : null
 }
 
 /** The folders third-party credits claim whole, whose shipped names stay as they are. */

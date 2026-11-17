@@ -69,7 +69,7 @@ function linkLeftOut(ctx: Context, project: string, path: string): void {
   symlinkSync(join(ctx.ws.root, path), target)
 }
 
-/** Godot compiling the scripts through tools/type_check.gd under the project's settings. */
+/** Godot compiling the scripts through gd/type_check.gd under the project's settings. */
 function compile(ctx: Context, project: string, scripts: readonly string[], log: string) {
   return engine(
     ctx.ws,

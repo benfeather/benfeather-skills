@@ -1,18 +1,10 @@
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
 
 import { z } from 'zod'
 
-import { config } from './config.ts'
-import {
-  inCommitHook,
-  localPath,
-  atomicJson,
-  ToolError,
-  workspace,
-  type Workspace,
-} from './context.ts'
+import { inCommitHook, atomicJson, ToolError, workspace, type Workspace } from './context.ts'
 import { assertBun, devEnvironment } from './environment.ts'
+import { loadExtensions } from './extensions.ts'
 import { listJobs } from './job-store.ts'
 import { Job } from './jobs.ts'
 import { lease } from './locks.ts'
@@ -75,7 +67,7 @@ export const operations = new Map<string, Operation>()
  */
 const defaultLeaseWaitMs = 90_000
 
-/** What holds for every operation's call, which tools/dev help's header and catalog state. */
+/** What holds for every operation's call, which godot-dev help's header and catalog state. */
 export const callContract = `Exit status: 0 when the operation succeeded, 1 when it failed, 2 when the command line was invalid (an unknown flag fails before anything runs). --json prints one result, {version, ok, operation, jobId, data, error}, its error null or {code, message, details, retryable}. An exclusive operation (one at a time per checkout) waits ${defaultLeaseWaitMs / 1000} s for the checkout lease, or as long as its wait input says, then fails RESOURCE_BUSY naming the holder; waiters take the lease in the order they asked (a file each in .tmp/godot-dev/locks/workspace.queue/), and a job started with job start waits its turn however long. The repo MCP server's godot-dev://workspace resource gives the bound workspace, its profile and its doctor report.`
 
 export function define<S extends z.ZodRawShape>(
@@ -125,19 +117,6 @@ export function define<S extends z.ZodRawShape>(
     ...(options.text ? { text: options.text } : {}),
     ...(options.tally ? { tally: options.tally } : {}),
   })
-}
-
-const loadedExtensions = new Map<string, Promise<unknown>>()
-export async function loadExtensions(ws: Workspace): Promise<void> {
-  for (const file of config(ws).extensions) {
-    const path = localPath(ws, file, true)
-    let pending = loadedExtensions.get(path)
-    if (!pending) {
-      pending = import(pathToFileURL(path).href)
-      loadedExtensions.set(path, pending)
-    }
-    await pending
-  }
 }
 
 /** An operation's name in lease messages: under the commit hook, they hold up the commit. */

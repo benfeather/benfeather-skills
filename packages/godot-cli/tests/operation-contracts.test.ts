@@ -9,7 +9,7 @@ import { git } from '../src/core/context.ts'
 import { versionAtLeast } from '../src/core/environment.ts'
 import { execute, operations } from '../src/core/operations.ts'
 import { jobRequest } from '../src/operations/job-start.ts'
-import { checkout, useFixtures } from './fixtures.ts'
+import { cliPath, useFixtures } from './fixtures.ts'
 
 const setup = useFixtures()
 
@@ -51,9 +51,9 @@ test('CLI handles arrays, booleans and literal passthrough arguments', () => {
 })
 test('a command given without its -- names the stray arguments and where they go', () => {
   expect(() =>
-    parseArguments(operations.get('network run')!, ['tools/dev', 'engine', 'run', '--', '-s']),
+    parseArguments(operations.get('network run')!, ['godot-dev', 'engine', 'run', '--', '-s']),
   ).toThrow(
-    'Unexpected positional arguments for network run: tools/dev engine run. Its own arguments go after --; under job start, after a second --: job start "network run" -- -- ARGS.',
+    'Unexpected positional arguments for network run: godot-dev engine run. Its own arguments go after --; under job start, after a second --: job start "network run" -- -- ARGS.',
   )
 })
 test('job start given an unquoted operation says to quote it', () => {
@@ -124,10 +124,10 @@ test("job start forwards the operation's own command line after --", () => {
     input: { names: ['burrowing'], repeat: 2, forward: ['--skip-to', 'night'] },
   }
   expect(jobRequest(parsed.operation, parsed.input, parsed.forward)).toEqual(expected)
-  // Named by its leading words, as an agent pastes a whole tools/dev command.
+  // Named by its leading words, as an agent pastes a whole godot-dev command.
   expect(
     jobRequest(undefined, {}, [
-      'tools/dev',
+      'godot-dev',
       'scenario',
       'run',
       'burrowing',
@@ -210,7 +210,7 @@ test('citty routes nested and parent operations and renders schema-derived help'
     ['format', 'comments', '--help'],
     ['check', 'tools', '--schema'],
   ]) {
-    const child = Bun.spawn([process.execPath, join(checkout, 'tools/cli.ts'), ...args], {
+    const child = Bun.spawn([process.execPath, cliPath, ...args], {
       cwd: f.ws.root,
       stdout: 'pipe',
       stderr: 'pipe',
@@ -222,10 +222,11 @@ test('citty routes nested and parent operations and renders schema-derived help'
       expect((JSON.parse(output) as { inputSchema: unknown }).inputSchema).toBeDefined()
     else expect(output).toContain('USAGE')
   }
-  const child = Bun.spawn(
-    [process.execPath, join(checkout, 'tools/cli.ts'), 'format', 'note.md', '--check', '--json'],
-    { cwd: f.ws.root, stdout: 'pipe', stderr: 'pipe' },
-  )
+  const child = Bun.spawn([process.execPath, cliPath, 'format', 'note.md', '--check', '--json'], {
+    cwd: f.ws.root,
+    stdout: 'pipe',
+    stderr: 'pipe',
+  })
   const result = JSON.parse(await new Response(child.stdout).text()) as {
     operation: string
     ok: boolean
@@ -255,10 +256,11 @@ test('invalid operations and arguments return stable error results', async () =>
 })
 test('CLI JSON errors remain valid JSON with a nonzero exit status', async () => {
   const f = setup()
-  const child = Bun.spawn(
-    [process.execPath, join(checkout, 'tools/cli.ts'), 'scenario', 'run', 'x', '--typo', '--json'],
-    { cwd: f.ws.root, stdout: 'pipe', stderr: 'pipe' },
-  )
+  const child = Bun.spawn([process.execPath, cliPath, 'scenario', 'run', 'x', '--typo', '--json'], {
+    cwd: f.ws.root,
+    stdout: 'pipe',
+    stderr: 'pipe',
+  })
   const result = JSON.parse(await new Response(child.stdout).text()) as {
     ok: boolean
     error: { code: string }

@@ -2,7 +2,7 @@ import { join } from 'node:path'
 
 import { z } from 'zod'
 
-import { toolRoot } from '../core/config.ts'
+import { helperRoot } from '../core/config.ts'
 import { ToolError } from '../core/context.ts'
 import { engine } from '../core/environment.ts'
 import { define, type Context } from '../core/operations.ts'
@@ -21,7 +21,7 @@ function engineErrorLines(text: string): string[] {
 }
 
 /**
- * Godot's arguments and environment with their -s script run through tools/script_runner.gd, which
+ * Godot's arguments and environment with their -s script run through gd/script_runner.gd, which
  * loads it, named in GODOT_DEV_SCRIPT, once the autoloads are up; unchanged without one, or with
  * --check-only.
  */
@@ -30,14 +30,14 @@ function throughRunner(forward: readonly string[], env: Context['env']) {
   const at = own.findIndex((arg) => arg === '-s' || arg === '--script')
   const script = at === -1 ? undefined : own[at + 1]
   if (script === undefined || own.includes('--check-only')) return { forward, env }
-  const runner = join(toolRoot, 'script_runner.gd')
+  const runner = join(helperRoot, 'script_runner.gd')
   return { forward: forward.with(at + 1, runner), env: { ...env, GODOT_DEV_SCRIPT: script } }
 }
 
 define({
   name: 'engine run',
   description:
-    "Run Godot on the checkout with process ownership and network isolation; its arguments follow --. Use it for a one-off engine command no other operation covers; editors, imports and exports have their own. It fails, as the gate's run step does, when Godot exits nonzero or logs an error (a SCRIPT ERROR from a -s script, any ERROR: line, or a leak at exit), naming the first error lines; allowErrors keeps the exit status as the only verdict. It takes a slot of the machine's Godot pool, waiting while none is free; one run under network run or render run uses theirs. Godot runs on the checkout itself, not a copy (only its network is private): a ResourceSaver.save or other write to res:// changes the checkout's files, though a scene or resource saved headless loses its UIDs, so scene work goes through an editor. A -s script under .tmp/ loads by res://.tmp/ or its absolute path. Godot itself loads a -s script before the autoloads, so a class it reaches that names one (FigureGripHook reaches Lobby) fails to compile with Identifier not found; engine run instead has tools/script_runner.gd load the script once they are up and become it, calling its _initialize() a frame later (a MainLoop script so runs on a SceneTree, with the autoloads); with --check-only Godot loads it itself. Its Godot runs with GODOT_MCP_RUNTIME=0, out of the MCP registry, so it can't evict the open editor.",
+    "Run Godot on the checkout with process ownership and network isolation; its arguments follow --. Use it for a one-off engine command no other operation covers; editors, imports and exports have their own. It fails, as the gate's run step does, when Godot exits nonzero or logs an error (a SCRIPT ERROR from a -s script, any ERROR: line, or a leak at exit), naming the first error lines; allowErrors keeps the exit status as the only verdict. It takes a slot of the machine's Godot pool, waiting while none is free; one run under network run or render run uses theirs. Godot runs on the checkout itself, not a copy (only its network is private): a ResourceSaver.save or other write to res:// changes the checkout's files, though a scene or resource saved headless loses its UIDs, so scene work goes through an editor. A -s script under .tmp/ loads by res://.tmp/ or its absolute path. Godot itself loads a -s script before the autoloads, so a class it reaches that names one (FigureGripHook reaches Lobby) fails to compile with Identifier not found; engine run instead has gd/script_runner.gd load the script once they are up and become it, calling its _initialize() a frame later (a MainLoop script so runs on a SceneTree, with the autoloads); with --check-only Godot loads it itself. Its Godot runs with GODOT_MCP_RUNTIME=0, out of the MCP registry, so it can't evict the open editor.",
   schema: z
     .object({
       forward: z

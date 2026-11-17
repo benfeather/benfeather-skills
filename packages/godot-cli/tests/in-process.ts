@@ -1,6 +1,7 @@
 // Runs an operation in the test's own process, as the CLI would under a given environment, so
 // coverage sees the operation's code; a CLI child process hides it.
 import '../src/operations/index.ts'
+import '../src/extensions/merge/index.ts'
 import { execute, type Result } from '../src/core/operations.ts'
 
 /** An environment an operation runs under, in place of the test's own. */

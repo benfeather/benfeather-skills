@@ -7,11 +7,13 @@ import { git } from '../src/core/context.ts'
 import type { Result } from '../src/core/operations.ts'
 import { fakeGh, type FakeGh } from './fake-gh.ts'
 import { fakes, stopEditors, type Fakes } from './fakes.ts'
-import { checkout, fixture } from './fixtures.ts'
+import { fixture } from './fixtures.ts'
 import { inProcess } from './in-process.ts'
 
 /** The PR template merge fills, copied from this checkout into each main checkout. */
 export const prTemplate = '.github/pull_request_template.md'
+/** A project's PR template in the shape merge fills. */
+export const mergeTemplate = join(import.meta.dirname, 'merge-template.md')
 
 /** Undoes each repos() on the test's end, newest first. */
 export const cleanup: (() => void)[] = []
@@ -46,7 +48,7 @@ export function repos(): Repos {
   const repo = fixture({
     'project.godot': 'config_version=5\n',
     'game/a.gd': 'extends Node\n',
-    [prTemplate]: readFileSync(join(checkout, prTemplate), 'utf8'),
+    [prTemplate]: readFileSync(mergeTemplate, 'utf8'),
   })
   const root = repo.ws.root
   cleanup.push(f.close, repo.close, () => {
@@ -55,11 +57,14 @@ export function repos(): Repos {
   // The gate merge runs in a worktree whose branch holds master already, and the smoke suite after
   // it: logs its arguments.
   repo.write(
-    'tools/dev',
+    'godot-dev',
     '#!/bin/sh\necho "$*" >> "$FAKE_GATE_LOG"\n[ "$1" = scenario ] && exit "${FAKE_SMOKE_EXIT:-0}"\nexit "${FAKE_GATE_EXIT:-0}"\n',
   )
-  chmodSync(join(root, 'tools/dev'), 0o755)
-  git(root, ['add', 'tools/dev'])
+  chmodSync(join(root, 'godot-dev'), 0o755)
+  // Merge is an extension the profile turns on, so a CLI run in the checkout has it too.
+  const profile = JSON.parse(readFileSync(join(root, 'godot-dev.json'), 'utf8')) as object
+  repo.write('godot-dev.json', JSON.stringify({ ...profile, extensions: ['godot-dev/merge'] }))
+  git(root, ['add', 'godot-dev', 'godot-dev.json'])
   git(root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'Fake gate'])
   const origin = join(f.dir, 'origin.git')
   git(f.dir, ['init', '-q', '--bare', origin])
@@ -72,7 +77,7 @@ export function repos(): Repos {
   // Set up, as merge requires: no LFS pointers, and an import cache.
   mkdirSync(join(wt, '.godot'))
   const gh = fakeGh(f.dir, origin)
-  const gate = { FAKE_GATE_LOG: join(f.dir, 'verify.log') }
+  const gate = { FAKE_GATE_LOG: join(f.dir, 'verify.log'), GODOT_DEV_SELF: join(wt, 'godot-dev') }
   return { root, wt, origin, into, f, gh, env: (extra) => f.env({ ...gh.env, ...gate, ...extra }) }
 }
 
@@ -107,7 +112,7 @@ export const merge = (
   input: Readonly<Record<string, unknown>> = {},
   extra: Readonly<Record<string, string>> = {},
 ): Promise<Result> => inProcess(r.root, 'merge', { branch: 'agent', ...input }, r.env(extra))
-/** Each run of the worktree's tools/dev, as its arguments. */
+/** Each run of the worktree's godot-dev, as its arguments. */
 export const gateRuns = (r: Repos): string[] => {
   const log = join(r.f.dir, 'verify.log')
   return existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []

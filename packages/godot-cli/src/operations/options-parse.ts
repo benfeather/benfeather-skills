@@ -1,7 +1,7 @@
 import { operations } from '../core/operations.ts'
 
 // A game option, as a scenario recipe or a documented command passes it. A command-line option that
-// no script parses any more (as `--stop` was, once the Run became one Pit Stop) makes a recipe play
+// no script parses any more (one a refactor dropped) makes a recipe play
 // on without it and fail, or pass, for the wrong reason.
 export const OPTION = /^--[a-z][a-z0-9-]*$/u
 const LEGACY = /(^|\/)(two_copies|repeat_scenario|run_scenarios|play|godot)\.sh$|^godot$/u

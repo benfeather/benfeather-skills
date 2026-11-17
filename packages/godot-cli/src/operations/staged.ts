@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 
+import { config } from '../core/config.ts'
 import { cleanEnv, localPath, ToolError, type Workspace } from '../core/context.ts'
 import { selectFiles } from './checks.ts'
 
@@ -8,9 +9,9 @@ import { selectFiles } from './checks.ts'
 export const engineRootFile =
   /\.(?:godot|cfg|gd|tscn|tres|res|import|gdshader|gdextension)$|^godot-dev\.json$/u
 
-// What the toolkit's checks and tests read: tools/ and the root files that configure them.
-const toolkitPath =
-  /^(?:tools\/|\.fallow\/|(?:package\.json|bun\.lock|tsconfig\.json|vitest\.config\.ts|\.fallowrc\.json|\.oxlintrc\.json)$)/u
+// The root files that configure the project's TypeScript checks (check tools).
+const toolConfigFile =
+  /^(?:\.fallow\/|(?:package\.json|bun\.lock|tsconfig\.json|vitest\.config\.ts|\.fallowrc\.json|\.oxlintrc\.json|\.oxfmtrc\.json)$)/u
 
 /** Git in the checkout, on the hook's index (GIT_INDEX_FILE) when it has one. */
 function indexGit(ws: Workspace, args: readonly string[]) {
@@ -53,8 +54,9 @@ export function stagedSkipsEngine(ws: Workspace): boolean {
 }
 
 /**
- * Whether the gate leaves the toolkit alone: the files named, else under staged the files staged,
- * hold no path its checks read.
+ * Whether the gate leaves the project's TypeScript alone: the files named, else under staged the
+ * files staged, hold no path its checks read (typescript.sources and the root files that configure
+ * them).
  */
 export function skipsToolkit(
   ws: Workspace,
@@ -63,7 +65,13 @@ export function skipsToolkit(
   const named = input.files.map((path) => relative(ws.root, localPath(ws, path)))
   const paths = named.length > 0 ? named : input.staged ? stagedPaths(ws) : undefined
   if (paths === undefined || paths.length === 0) return false
-  return !paths.some((path) => toolkitPath.test(path))
+  const sources = (config(ws).typescript?.sources ?? []).map((source) =>
+    relative(ws.root, localPath(ws, source)),
+  )
+  const read = (path: string) =>
+    toolConfigFile.test(path) ||
+    sources.some((source) => path === source || path.startsWith(`${source}/`))
+  return !paths.some(read)
 }
 
 /**

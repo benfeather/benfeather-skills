@@ -12,7 +12,7 @@ import {
   gitCommand,
 } from '../src/operations/hook-commands.ts'
 import { hook } from '../src/operations/hooks.ts'
-import { checkout, fixture } from './fixtures.ts'
+import { cliPath, fixture, packageRoot } from './fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -20,7 +20,7 @@ afterEach(() => {
 })
 
 function runHook(kind: string, input: unknown, cwd: string) {
-  const proc = Bun.spawnSync(['bun', join(checkout, 'tools/cli.ts'), 'hook', kind], {
+  const proc = Bun.spawnSync(['bun', cliPath, 'hook', kind], {
     cwd,
     stdin: Buffer.from(JSON.stringify(input)),
     stdout: 'pipe',
@@ -64,16 +64,16 @@ test('hooks fail open when a project extension cannot load', () => {
 })
 
 test('editor-bridge and refresh commands are recognised with global flags and either entry', () => {
-  expect(bridgeCommand.test('tools/dev mcp call --input .tmp/calls.json')).toBe(true)
-  expect(bridgeCommand.test('tools/dev --json mcp script-write a.gd res://a.gd')).toBe(true)
-  expect(bridgeCommand.test('"$CLAUDE_PROJECT_DIR/tools/dev" merge --as 7 agent')).toBe(true)
-  expect(bridgeCommand.test('tools/dev --project /x editor refresh game/a.gd')).toBe(true)
-  expect(bridgeCommand.test('bun tools/cli.ts merge agent')).toBe(true)
-  expect(bridgeCommand.test('tools/dev check scripts merge.gd')).toBe(false)
-  expect(bridgeCommand.test('tools/dev editor restart')).toBe(false)
+  expect(bridgeCommand.test('godot-dev mcp call --input .tmp/calls.json')).toBe(true)
+  expect(bridgeCommand.test('godot-dev --json mcp script-write a.gd res://a.gd')).toBe(true)
+  expect(bridgeCommand.test('"$CLAUDE_PROJECT_DIR/godot-dev" merge --as 7 agent')).toBe(true)
+  expect(bridgeCommand.test('godot-dev --project /x editor refresh game/a.gd')).toBe(true)
+  expect(bridgeCommand.test('bun godot-dev merge agent')).toBe(true)
+  expect(bridgeCommand.test('godot-dev check scripts merge.gd')).toBe(false)
+  expect(bridgeCommand.test('godot-dev editor restart')).toBe(false)
   expect(bridgeCommand.test('echo tools/dev; mcp call')).toBe(false)
   expect(gitCommand.test('git stash pop')).toBe(true)
-  expect(formatterCommand.test('tools/dev check scripts --changed')).toBe(true)
+  expect(formatterCommand.test('godot-dev check scripts --changed')).toBe(true)
   expect(formatterCommand.test('gdscript-formatter game/a.gd')).toBe(true)
   expect(gitCommand.test('sed -i s/a/b/ game/a.gd')).toBe(false)
   expect(formatterCommand.test('sed -i s/a/b/ game/a.gd')).toBe(false)
@@ -135,7 +135,7 @@ test('a plain write beside the editor says to undo it', async () => {
 test('a git merge says only to refresh, through editor refresh', async () => {
   const answer = await around(editorRepo(), 'git merge --ff-only worktree-agent-x')
   expect(answer?.reason).toContain('Git wrote them, so keep them')
-  expect(answer?.reason).toContain('tools/dev editor refresh game/a.gd')
+  expect(answer?.reason).toContain('godot-dev editor refresh game/a.gd')
   expect(answer?.reason).not.toContain('undo')
 })
 
@@ -146,9 +146,9 @@ test('a git pull after cd says only to refresh', async () => {
 })
 
 test('a formatter says only to refresh', async () => {
-  const answer = await around(editorRepo(), 'tools/dev check scripts game/a.gd')
+  const answer = await around(editorRepo(), 'godot-dev check scripts game/a.gd')
   expect(answer?.reason).toContain('A formatter wrote them')
-  expect(answer?.reason).toContain('tools/dev editor refresh')
+  expect(answer?.reason).toContain('godot-dev editor refresh')
 })
 
 test('a git log is not a git write', async () => {
@@ -159,7 +159,7 @@ test('a git log is not a git write', async () => {
 
 test('a bridge call passes', async () => {
   expect(
-    await around(editorRepo(), 'tools/dev mcp script-write .tmp/a.gd res://game/a.gd'),
+    await around(editorRepo(), 'godot-dev mcp script-write .tmp/a.gd res://game/a.gd'),
   ).toBeNull()
 })
 
@@ -185,8 +185,8 @@ test('a bridge stamp older than the command does not pass', async () => {
 })
 
 test('merge and editor refresh pass, since they refresh the editor themselves', async () => {
-  expect(await around(editorRepo(), 'tools/dev merge worktree-agent-x')).toBeNull()
-  expect(await around(editorRepo(), 'tools/dev editor refresh --since HEAD~1')).toBeNull()
+  expect(await around(editorRepo(), 'godot-dev merge worktree-agent-x')).toBeNull()
+  expect(await around(editorRepo(), 'godot-dev editor refresh --since HEAD~1')).toBeNull()
 })
 
 test('an unchanged tree passes', async () => {
@@ -220,14 +220,14 @@ test('a command run in another checkout, by a leading cd or git -C, is not blame
 })
 
 test('the command directory falls back to the session for what is not a plain cd or git -C', () => {
-  const here = checkout
+  const here = packageRoot
   expect(commandDirectory('cd /no/such/folder && make', here)).toBe(here)
   expect(commandDirectory('cd $ROOT && make', here)).toBe(here)
   expect(commandDirectory('make && cd /', here)).toBe(here)
-  expect(commandDirectory('cd tools && ls', here)).toBe(join(here, 'tools'))
-  expect(commandDirectory('cd "tools" ; ls', here)).toBe(join(here, 'tools'))
-  expect(commandDirectory('git -C tools status', here)).toBe(join(here, 'tools'))
-  expect(commandDirectory('git -C tools add a && git -C docs commit', here)).toBe(here)
+  expect(commandDirectory('cd src && ls', here)).toBe(join(here, 'src'))
+  expect(commandDirectory('cd "src" ; ls', here)).toBe(join(here, 'src'))
+  expect(commandDirectory('git -C src status', here)).toBe(join(here, 'src'))
+  expect(commandDirectory('git -C src add a && git -C docs commit', here)).toBe(here)
 })
 
 test('without an open editor nothing is flagged', async () => {
@@ -257,7 +257,7 @@ test("a worktree's open editor owns that worktree's sources, and only that workt
   const answer = await around(worktree, 'python3 .tmp/edit.py')
   expect(answer?.decision).toBe('block')
   expect(answer?.reason).toContain('game/a.gd')
-  expect(await around(worktree, 'tools/dev mcp call --input .tmp/calls.json')).toBeNull()
+  expect(await around(worktree, 'godot-dev mcp call --input .tmp/calls.json')).toBeNull()
 })
 
 test('the format hook sorts and formats a written JSON file, and skips what it does not format', async () => {

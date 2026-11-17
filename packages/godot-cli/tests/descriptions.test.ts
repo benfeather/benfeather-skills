@@ -1,13 +1,17 @@
 import '../src/operations/index.ts'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { renderUsage } from 'citty'
 import { expect, test } from 'vitest'
 import { z } from 'zod'
 
 import { commandTree } from '../src/core/command.ts'
-import { workspace } from '../src/core/context.ts'
 import { type Context, operations } from '../src/core/operations.ts'
 import { policySteps } from '../src/operations/verify-policies.ts'
-import { checkout } from './fixtures.ts'
+import { useFixtures } from './fixtures.ts'
+
+const fixture = useFixtures()
 
 // The checks' operations, whose every field MCP clients discover by its description.
 const described = [
@@ -41,7 +45,7 @@ test('each check operation says when to use it and describes every field', () =>
   }
 })
 
-test("tools/dev help and catalog state what holds for every operation's call", async () => {
+test("godot-dev help and catalog state what holds for every operation's call", async () => {
   const help = await renderUsage(commandTree())
   for (const text of [help, operations.get('catalog')!.description])
     for (const fact of [
@@ -86,7 +90,14 @@ test('a passing check tools prints one line a step', () => {
 })
 
 test("verify's description names every policy step the profile turns on", () => {
-  const ctx = { ws: workspace(checkout) } as unknown as Context
+  // Every policy on: the fixture's names, assets and scenarios, and doc budgets.
+  const f = fixture()
+  const profile = JSON.parse(readFileSync(join(f.ws.root, 'godot-dev.json'), 'utf8')) as {
+    policies: Record<string, unknown>
+  }
+  profile.policies['docBudgets'] = { files: { 'README.md': 100 } }
+  f.write('godot-dev.json', JSON.stringify(profile))
+  const ctx = { ws: f.ws } as unknown as Context
   const description = operations.get('verify')!.description
   for (const { name } of policySteps(ctx))
     expect({ name, named: description.includes(name) }).toEqual({ name, named: true })

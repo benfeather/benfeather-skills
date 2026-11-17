@@ -1,6 +1,6 @@
 // The machine-wide Godot slot pool as it stands: where it lives, its size, the records of who holds
 // slots and who waits, and those records described for messages and `doctor`. Taking and giving
-// back slots is tools/core/slots.ts.
+// back slots is src/core/slots.ts.
 
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
@@ -63,7 +63,7 @@ export function poolSize(ws: Workspace): { size: number; source: string } {
   return { size: Math.max(2, Math.floor(cores / 2)), source: `half of ${cores} cores` }
 }
 
-/** A launch's processes inherit its grant through this variable: a nested tools/dev takes none. */
+/** A launch's processes inherit its grant through this variable: a nested godot-dev takes none. */
 export const heldVariable = 'GODOT_DEV_SLOTS_HELD'
 
 /**

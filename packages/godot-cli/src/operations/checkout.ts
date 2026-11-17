@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { z } from 'zod'
 
-import { config, projectConfigSchema } from '../core/config.ts'
+import { projectConfigSchema } from '../core/config.ts'
 import { atomicJson, files, localPath, ToolError, type Workspace } from '../core/context.ts'
 import { listJobs, unsettled } from '../core/job-store.ts'
 import { alive } from '../core/locks.ts'
@@ -23,17 +23,15 @@ function assertIdle(ws: Workspace): void {
 }
 
 /** The generated folders clean removes, and .tmp with its evidence when asked. */
-function cleanPaths(ws: Workspace, evidence: boolean): string[] {
+function cleanPaths(evidence: boolean): string[] {
   const paths = ['.godot', '.fallow', 'node_modules', 'build', '.direnv', 'android']
-  const blender = config(ws).assets?.blenderProject
-  if (blender !== undefined && blender !== '') paths.push(`${blender}/.venv`)
   if (evidence) paths.push('.tmp')
   return paths
 }
 
 function clean(ctx: Context, input: Readonly<{ apply: boolean; evidence: boolean }>): unknown {
   assertIdle(ctx.ws)
-  const paths = cleanPaths(ctx.ws, input.evidence)
+  const paths = cleanPaths(input.evidence)
   if (input.apply)
     for (const path of paths) rmSync(localPath(ctx.ws, path), { recursive: true, force: true })
   return { applied: input.apply, paths, evidencePreserved: !input.evidence }
@@ -89,10 +87,10 @@ define({
         'godot-dev.json already exists; edit it using the published schema.',
       )
     const profile = projectConfigSchema.parse({})
-    atomicJson(path, { $schema: './tools/project.schema.json', ...profile })
+    atomicJson(path, profile)
     return {
       profile: path,
-      next: 'Run tools/dev doctor. Configure optional scenarios, and asset pipelines when needed.',
+      next: 'Run godot-dev doctor. Configure optional scenarios, and asset pipelines when needed.',
     }
   },
 })

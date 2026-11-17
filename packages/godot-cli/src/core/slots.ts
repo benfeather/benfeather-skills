@@ -4,7 +4,7 @@
 // starts and gives them back when they exit; one that finds too few free waits its turn, first come
 // first served, so a scenario's three copies are not starved by single tests. A holder that died is
 // reaped by pid and process identity, as a checkout lease is. The editor and `play` stay outside.
-// The pool's records and status are tools/core/slot-pool.ts.
+// The pool's records and status are src/core/slot-pool.ts.
 
 import { randomUUID } from 'node:crypto'
 import { rmSync } from 'node:fs'

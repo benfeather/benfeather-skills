@@ -1,379 +1,165 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "additionalProperties": false,
+  "type": "object",
   "properties": {
     "$schema": {
       "type": "string"
     },
-    "assets": {
-      "additionalProperties": false,
-      "properties": {
-        "blenderProbe": {
-          "type": "string"
-        },
-        "blenderProject": {
-          "type": "string"
-        },
-        "blenderProjects": {
-          "type": "string"
-        },
-        "converters": {
-          "type": "string"
-        }
-      },
-      "type": "object"
+    "version": {
+      "default": 1,
+      "type": "number",
+      "const": 1
     },
     "devShell": {
       "default": "auto",
-      "enum": ["auto", "nix", "none"],
+      "description": "Whether operations that run the project's tools (Godot, the formatter, the linter) enter its Nix dev shell: nix always, none never, auto when devShellFlake holds a flake.nix. Default auto.",
+      "type": "string",
+      "enum": ["auto", "nix", "none"]
+    },
+    "devShellFlake": {
+      "description": "The folder holding the project's flake.nix, relative to the root. A flake in its own folder keeps Nix from copying every tracked file (LFS assets included) to the store on each entry. Default nix when nix/flake.nix exists, else the root.",
       "type": "string"
     },
-    "disk": {
-      "additionalProperties": false,
-      "default": {
-        "floorGB": 3,
-        "warnGB": 20
-      },
-      "description": "Free disk space thresholds.",
-      "properties": {
-        "floorGB": {
-          "default": 3,
-          "description": "Free disk space in GB under which scenario run, test and verify fail LOW_DISK before starting, rather than failing half-written. Default 3: the largest run seen wrote 1.9 GB.",
-          "exclusiveMinimum": 0,
-          "type": "number"
-        },
-        "warnGB": {
-          "default": 20,
-          "description": "Free disk space in GB under which doctor warns and names what uses it. Default 20: a worktree takes 2 to 6 GB and a run up to 2 GB, so several agents fill it within a session.",
-          "exclusiveMinimum": 0,
-          "type": "number"
-        }
-      },
-      "type": "object"
-    },
-    "editor": {
-      "additionalProperties": false,
-      "default": {
-        "mainCheckoutOnly": false
-      },
-      "properties": {
-        "mainCheckoutOnly": {
-          "default": false,
-          "type": "boolean"
-        }
-      },
-      "type": "object"
-    },
     "engine": {
-      "additionalProperties": false,
       "default": {
-        "environment": {},
         "executable": "godot",
-        "memoryFloorGB": 4,
+        "minimumVersion": "4.5.0",
+        "environment": {},
         "memoryGB": 6,
-        "minimumVersion": "4.5.0"
+        "memoryFloorGB": 4
       },
+      "type": "object",
       "properties": {
-        "environment": {
-          "additionalProperties": {
-            "type": "string"
-          },
-          "default": {},
-          "propertyNames": {
-            "type": "string"
-          },
-          "type": "object"
-        },
         "executable": {
           "default": "godot",
           "type": "string"
-        },
-        "memoryFloorGB": {
-          "default": 4,
-          "description": "The memory available (MemAvailable) in GB under which scenario run, test, verify and the other engine operations fail LOW_MEMORY before starting, rather than start a run the machine can only feed by swapping. 0 turns it off. Default 4.",
-          "minimum": 0,
-          "type": "number"
-        },
-        "memoryGB": {
-          "default": 6,
-          "description": "The resident memory in GB one Godot process of an agent's run may hold: tests, scenario copies, sweeps, engine runs and play. A watchdog measures each run's processes every 250 ms and stops a run with one over it, or all over it times the copies, failing MEMORY_LIMIT; on Linux with a systemd user manager the run also goes in a scope whose MemoryMax, a quarter higher, the kernel enforces without swap. The editor is not limited. GODOT_DEV_MEMORY_GB overrides it for one run; 0 turns it off. Default 6: a GUT run of every test peaked at 2.4 GB, a headless scenario copy at 1 GB, and a runaway copy reached 9 GB in 45 s.",
-          "minimum": 0,
-          "type": "number"
         },
         "minimumVersion": {
           "default": "4.5.0",
           "type": "string"
         },
+        "environment": {
+          "default": {},
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
         "slots": {
           "description": "How many headless Godot processes every checkout of this repository on the machine may run at once, together: tests, scenario copies, renders, imports and engine runs each take a slot a process and wait for one when none is free; the editor and play take none. Waiters are served first come, first served, so a launch needing several slots is not starved by single ones; a launch inside another's processes (GODOT_DEV_SLOTS_HELD) takes only the slots its parent's grant lacks. Each checkout admits by its own profile's size, so checkouts whose profiles differ share the pool unevenly. GODOT_DEV_SLOTS overrides it for one run. Default: half the machine's cores, at least 2.",
-          "maximum": 256,
+          "type": "integer",
           "minimum": 1,
-          "type": "integer"
+          "maximum": 256
+        },
+        "memoryGB": {
+          "default": 6,
+          "description": "The resident memory in GB one Godot process of an agent's run may hold: tests, scenario copies, sweeps, engine runs and play. A watchdog measures each run's processes every 250 ms and stops a run with one over it, or all over it times the copies, failing MEMORY_LIMIT; on Linux with a systemd user manager the run also goes in a scope whose MemoryMax, a quarter higher, the kernel enforces without swap. The editor is not limited. GODOT_DEV_MEMORY_GB overrides it for one run; 0 turns it off. Default 6: a GUT run of every test peaked at 2.4 GB, a headless scenario copy at 1 GB, and a runaway copy reached 9 GB in 45 s.",
+          "type": "number",
+          "minimum": 0
+        },
+        "memoryFloorGB": {
+          "default": 4,
+          "description": "The memory available (MemAvailable) in GB under which scenario run, test, verify and the other engine operations fail LOW_MEMORY before starting, rather than start a run the machine can only feed by swapping. 0 turns it off. Default 4.",
+          "type": "number",
+          "minimum": 0
         }
       },
-      "type": "object"
-    },
-    "extensions": {
-      "default": [],
-      "items": {
-        "type": "string"
-      },
-      "type": "array"
+      "additionalProperties": false
     },
     "format": {
-      "additionalProperties": false,
       "default": {
         "gdscript": ["gdformat"],
         "lint": ["gdlint"],
         "sortJson": false
       },
+      "type": "object",
       "properties": {
         "gdscript": {
           "default": ["gdformat"],
+          "minItems": 1,
+          "type": "array",
           "items": {
             "type": "string"
-          },
-          "minItems": 1,
-          "type": "array"
+          }
         },
         "lint": {
           "default": ["gdlint"],
+          "minItems": 1,
+          "type": "array",
           "items": {
             "type": "string"
-          },
-          "minItems": 1,
-          "type": "array"
+          }
         },
         "sortJson": {
           "default": false,
           "type": "boolean"
         }
       },
-      "type": "object"
-    },
-    "jobs": {
-      "additionalProperties": false,
-      "default": {
-        "adoptedDays": 14,
-        "evidenceDays": 14,
-        "keep": 20,
-        "maxGB": 8,
-        "prune": true
-      },
-      "description": "Retention of job folders under .tmp/godot-dev/jobs/ and evidence under .tmp/evidence/.",
-      "properties": {
-        "adoptedDays": {
-          "default": 14,
-          "description": "How many days to keep the jobs merge and worktree remove copy from a removed worktree, which keep does not count. Default 14.",
-          "exclusiveMinimum": 0,
-          "type": "number"
-        },
-        "evidenceDays": {
-          "default": 14,
-          "description": "How many days merge and job prune keep a copy under .tmp/evidence/ (merge's --evidence), counted from its newest change. Default 14, as adoptedDays: ticket comments and PRs cite these paths while their work is live.",
-          "exclusiveMinimum": 0,
-          "type": "number"
-        },
-        "keep": {
-          "default": 20,
-          "description": "How many of the newest jobs of each operation to keep; older finished jobs that no evidence pins are removed when a job starts. Default 20.",
-          "maximum": 9007199254740991,
-          "minimum": 1,
-          "type": "integer"
-        },
-        "maxGB": {
-          "default": 8,
-          "description": "The job store's size cap in GB (apparent size), which merge and job prune enforce by removing the oldest finished jobs first, never a running or evidence-pinned one or this checkout's newest of an operation. Default 8: about 4 days of the main checkout's adopted jobs at November 2026's rate, well inside disk.warnGB.",
-          "exclusiveMinimum": 0,
-          "type": "number"
-        },
-        "prune": {
-          "default": true,
-          "description": "Whether to remove old jobs and evidence copies at all; false keeps every one, as GODOT_DEV_KEEP_JOBS=1 does for one run. Default true.",
-          "type": "boolean"
-        }
-      },
-      "type": "object"
-    },
-    "options": {
-      "additionalProperties": false,
-      "description": "Enables `check options`, which fails a game option that a scenario recipe, a scenario header or a documented command passes and no GDScript names as a \"--option\" literal.",
-      "properties": {
-        "allowed": {
-          "additionalProperties": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "default": {},
-          "description": "Options no script parses that may still be passed, keyed by the scenario script (tests/scenarios/x.gd) or the document that passes them, until each is rebuilt.",
-          "propertyNames": {
-            "type": "string"
-          },
-          "type": "object"
-        },
-        "documents": {
-          "default": ["docs/**/*.md"],
-          "description": "Globs of the Markdown files whose fenced blocks and code spans hold commands to check; a glob starting with ! leaves its matches out. The default is every Markdown file under docs/.",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        }
-      },
-      "type": "object"
+      "additionalProperties": false
     },
     "policies": {
-      "additionalProperties": false,
       "default": {
         "names": false
       },
+      "type": "object",
       "properties": {
-        "creditsFile": {
-          "type": "string"
-        },
-        "docBudgets": {
-          "additionalProperties": false,
-          "description": "Size budgets for the agent docs: check docs, and the gate, fail each file over its budget and a total over its own. Default: none, no budgets.",
-          "properties": {
-            "files": {
-              "additionalProperties": {
-                "exclusiveMinimum": 0,
-                "maximum": 9007199254740991,
-                "type": "integer"
-              },
-              "description": "Each budgeted file or glob, relative to the root, with its budget in tokens (a token is 4 bytes); a glob budgets each file it matches.",
-              "propertyNames": {
-                "type": "string"
-              },
-              "type": "object"
-            },
-            "total": {
-              "description": "The budget in tokens of all the budgeted files together. Default: none.",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991,
-              "type": "integer"
-            }
-          },
-          "required": ["files"],
-          "type": "object"
-        },
-        "libraryPath": {
-          "type": "string"
-        },
         "names": {
           "default": false,
           "type": "boolean"
         },
+        "creditsFile": {
+          "type": "string"
+        },
+        "libraryPath": {
+          "type": "string"
+        },
         "wallClock": {
           "description": "Folders whose GDScript times itself by the game's own clock: the lint fails each read of the wall clock there (Time.get_ticks_msec(), Time.get_ticks_usec(), Time.get_unix_time_from_system(), OS.delay_msec()) with no comment holding 'Real time:' on its line or earlier in its function. An entry starting with ! leaves its folder out.",
+          "type": "array",
           "items": {
             "type": "string"
-          },
-          "type": "array"
-        }
-      },
-      "type": "object"
-    },
-    "scenarios": {
-      "additionalProperties": false,
-      "properties": {
-        "checkBudget": {
-          "default": 30,
-          "description": "The seconds of wall time a check scenario's run may take, as a check must not take minutes: its copies are stopped there and the run fails, saying to play it faster (--speed 8, a timer shortened through the game's debug commands) or mark its recipe a sweep. A sweep, or a run given --timeout or --out, isn't held to it. Default 30.",
-          "exclusiveMinimum": 0,
-          "type": "number"
+          }
         },
-        "commonArgs": {
-          "default": [],
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "hostReadyPattern": {
-          "default": "Hosting",
-          "type": "string"
-        },
-        "manifest": {
-          "type": "string"
-        },
-        "peersFlag": {
-          "type": "string"
-        },
-        "portFlag": {
-          "default": "--port",
-          "type": "string"
-        },
-        "roleEnvironment": {
-          "default": "GODOT_DEV_ROLE",
-          "description": "The environment variable that gives each copy of a scenario run its role: host, client, or early for each extra client that joins first. A driver reads it to play its copy's part. Default GODOT_DEV_ROLE.",
-          "type": "string"
-        },
-        "runner": {
-          "type": "string"
-        },
-        "seedFlag": {
-          "default": "--seed",
-          "description": "The game option that pins the seed; a run given it shows no seed. Default --seed.",
-          "type": "string"
-        },
-        "seedPattern": {
-          "description": "A regular expression a copy logs with the seed it played, the number its first group, so a run whose options pin no seed shows it in its tally and a failure says how to replay it. Default: none, no seed shown.",
-          "type": "string"
-        },
-        "smokeWhen": {
-          "default": ["**"],
-          "description": "Globs of the paths whose change makes merge play the whole smoke suite, as affected-scenario discovery can't see what they reach: the main scene, the autoloads, networking and spawning, the scenarios and the tools. A branch changing none of them plays the scenarios scenario affected names for its diff, or none when it names none (a docs-only branch). Default ['**']: every branch plays the suite.",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "suites": {
-          "additionalProperties": {
-            "items": {
-              "type": "string"
+        "docBudgets": {
+          "description": "Size budgets for the agent docs: check docs, and the gate, fail each file over its budget and a total over its own. Default: none, no budgets.",
+          "type": "object",
+          "properties": {
+            "files": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "description": "Each budgeted file or glob, relative to the root, with its budget in tokens (a token is 4 bytes); a glob budgets each file it matches."
             },
-            "type": "array"
+            "total": {
+              "description": "The budget in tokens of all the budgeted files together. Default: none.",
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
           },
-          "default": {},
-          "propertyNames": {
-            "type": "string"
-          },
-          "type": "object"
+          "required": ["files"],
+          "additionalProperties": false
         }
       },
-      "required": ["manifest", "runner"],
-      "type": "object"
-    },
-    "sweep": {
-      "additionalProperties": false,
-      "properties": {
-        "script": {
-          "type": "string"
-        }
-      },
-      "required": ["script"],
-      "type": "object"
+      "additionalProperties": false
     },
     "tests": {
-      "additionalProperties": false,
       "default": {
         "directory": "tests",
         "suffix": "_test.gd",
         "testBudget": 30
       },
+      "type": "object",
       "properties": {
-        "command": {
-          "description": "A test runner to run in place of GUT: {project} is the job-private project's path, {toolkit} this toolkit's and the element {names} the tests named.",
-          "items": {
-            "type": "string"
-          },
-          "minItems": 1,
-          "type": "array"
-        },
         "directory": {
           "default": "tests",
           "description": "The folder whose GUT tests, at any depth, `test` runs. Default tests.",
@@ -387,42 +173,256 @@
         "testBudget": {
           "default": 30,
           "description": "The seconds of wall time one GUT test function may take, from GUT starting it to its next (its before_each and after_each, and its script's after_all after the last; a script's before_all is its own): a test function past it stops the run, which fails naming it. Default 30.",
-          "exclusiveMinimum": 0,
-          "type": "number"
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "command": {
+          "description": "A test runner to run in place of GUT: {project} is the job-private project's path, {toolkit} this toolkit's and the element {names} the tests named.",
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
-      "type": "object"
+      "additionalProperties": false
+    },
+    "scenarios": {
+      "type": "object",
+      "properties": {
+        "manifest": {
+          "type": "string"
+        },
+        "runner": {
+          "type": "string"
+        },
+        "hostReadyPattern": {
+          "default": "Hosting",
+          "type": "string"
+        },
+        "commonArgs": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "portFlag": {
+          "default": "--port",
+          "type": "string"
+        },
+        "peersFlag": {
+          "type": "string"
+        },
+        "roleEnvironment": {
+          "default": "GODOT_DEV_ROLE",
+          "description": "The environment variable that gives each copy of a scenario run its role: host, client, or early for each extra client that joins first. A driver reads it to play its copy's part. Default GODOT_DEV_ROLE.",
+          "type": "string"
+        },
+        "suites": {
+          "default": {},
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "smokeWhen": {
+          "default": ["**"],
+          "description": "Globs of the paths whose change makes merge play the whole smoke suite, as affected-scenario discovery can't see what they reach: the main scene, the autoloads, networking and spawning, the scenarios and the tools. A branch changing none of them plays the scenarios scenario affected names for its diff, or none when it names none (a docs-only branch). Default ['**']: every branch plays the suite.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "checkBudget": {
+          "default": 30,
+          "description": "The seconds of wall time a check scenario's run may take, as a check must not take minutes: its copies are stopped there and the run fails, saying to play it faster (--speed 8, a timer shortened through the game's debug commands) or mark its recipe a sweep. A sweep, or a run given --timeout or --out, isn't held to it. Default 30.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "seedPattern": {
+          "description": "A regular expression a copy logs with the seed it played, the number its first group, so a run whose options pin no seed shows it in its tally and a failure says how to replay it. Default: none, no seed shown.",
+          "type": "string"
+        },
+        "seedFlag": {
+          "default": "--seed",
+          "description": "The game option that pins the seed; a run given it shows no seed. Default --seed.",
+          "type": "string"
+        }
+      },
+      "required": ["manifest", "runner"],
+      "additionalProperties": false
     },
     "typescript": {
-      "additionalProperties": false,
+      "type": "object",
       "properties": {
+        "project": {
+          "type": "string"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "fallowConfig": {
           "type": "string"
         },
         "minHealthScore": {
           "description": "The lowest Fallow health score (0-100) check tools and verify accept.",
-          "maximum": 100,
+          "type": "number",
           "minimum": 0,
-          "type": "number"
-        },
-        "project": {
-          "type": "string"
-        },
-        "sources": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
+          "maximum": 100
         }
       },
       "required": ["project"],
-      "type": "object"
+      "additionalProperties": false
     },
-    "version": {
-      "const": 1,
-      "default": 1,
-      "type": "number"
+    "options": {
+      "description": "Enables `check options`, which fails a game option that a scenario recipe, a scenario header or a documented command passes and no GDScript names as a \"--option\" literal.",
+      "type": "object",
+      "properties": {
+        "documents": {
+          "default": ["docs/**/*.md"],
+          "description": "Globs of the Markdown files whose fenced blocks and code spans hold commands to check; a glob starting with ! leaves its matches out. The default is every Markdown file under docs/.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "allowed": {
+          "default": {},
+          "description": "Options no script parses that may still be passed, keyed by the scenario script (tests/scenarios/x.gd) or the document that passes them, until each is rebuilt.",
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "extensions": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "jobs": {
+      "default": {
+        "keep": 20,
+        "prune": true,
+        "adoptedDays": 14,
+        "maxGB": 8,
+        "evidenceDays": 14
+      },
+      "description": "Retention of job folders under .tmp/godot-dev/jobs/ and evidence under .tmp/evidence/.",
+      "type": "object",
+      "properties": {
+        "keep": {
+          "default": 20,
+          "description": "How many of the newest jobs of each operation to keep; older finished jobs that no evidence pins are removed when a job starts. Default 20.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "prune": {
+          "default": true,
+          "description": "Whether to remove old jobs and evidence copies at all; false keeps every one, as GODOT_DEV_KEEP_JOBS=1 does for one run. Default true.",
+          "type": "boolean"
+        },
+        "adoptedDays": {
+          "default": 14,
+          "description": "How many days to keep the jobs merge and worktree remove copy from a removed worktree, which keep does not count. Default 14.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "maxGB": {
+          "default": 8,
+          "description": "The job store's size cap in GB (apparent size), which merge and job prune enforce by removing the oldest finished jobs first, never a running or evidence-pinned one or this checkout's newest of an operation. Default 8: about 4 days of the main checkout's adopted jobs at November 2026's rate, well inside disk.warnGB.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "evidenceDays": {
+          "default": 14,
+          "description": "How many days merge and job prune keep a copy under .tmp/evidence/ (merge's --evidence), counted from its newest change. Default 14, as adoptedDays: ticket comments and PRs cite these paths while their work is live.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "disk": {
+      "default": {
+        "warnGB": 20,
+        "floorGB": 3
+      },
+      "description": "Free disk space thresholds.",
+      "type": "object",
+      "properties": {
+        "warnGB": {
+          "default": 20,
+          "description": "Free disk space in GB under which doctor warns and names what uses it. Default 20: a worktree takes 2 to 6 GB and a run up to 2 GB, so several agents fill it within a session.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "floorGB": {
+          "default": 3,
+          "description": "Free disk space in GB under which scenario run, test and verify fail LOW_DISK before starting, rather than failing half-written. Default 3: the largest run seen wrote 1.9 GB.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "sweep": {
+      "type": "object",
+      "properties": {
+        "script": {
+          "type": "string"
+        }
+      },
+      "required": ["script"],
+      "additionalProperties": false
+    },
+    "editor": {
+      "default": {
+        "mainCheckoutOnly": false
+      },
+      "type": "object",
+      "properties": {
+        "mainCheckoutOnly": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "assets": {
+      "type": "object",
+      "properties": {
+        "converters": {
+          "type": "string"
+        },
+        "blenderProjects": {
+          "description": "The folder every .blend lives under, at any depth; check names fails one outside it. Default: none, no rule.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
     }
   },
-  "type": "object"
+  "additionalProperties": false
 }

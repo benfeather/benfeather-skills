@@ -97,7 +97,7 @@ export function assertGameClock(ws: Workspace, paths: readonly string[]): void {
   if (problems.length > 0)
     throw new ToolError(
       'WALL_CLOCK_READS',
-      `${problems.length} wall-clock reads. Time gameplay, and a test's waits, by the game's clock (GameClock.get_ticks_msec(), and TestClock.wait() in a test), which a stepped test plays faster than real time; where real time is the point (a network round trip, voice latency, a measured cost), say why with a "# Real time: <why>" comment on the line or earlier in its function.`,
+      `${problems.length} wall-clock reads. Time gameplay, and a test's waits, by the game's own clock, which a stepped test plays faster than real time; where real time is the point (a network round trip, voice latency, a measured cost), say why with a "# Real time: <why>" comment on the line or earlier in its function.`,
       problems,
     )
 }

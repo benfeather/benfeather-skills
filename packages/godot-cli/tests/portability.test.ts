@@ -42,12 +42,12 @@ async function serveMcp(
   const output = join(root, 'result.json')
   atomicJson(requestPath, {
     command: process.execPath,
-    args: [join(toolRoot, 'cli.ts'), '--project', root, 'mcp', 'serve', server],
+    args: [join(toolRoot, 'src/cli.ts'), '--project', root, 'mcp', 'serve', server],
     cwd: root,
     groups: [],
     ...request,
   })
-  const child = Bun.spawn(['node', join(toolRoot, 'workers/mcp.ts'), requestPath, output], {
+  const child = Bun.spawn(['node', join(toolRoot, 'src/workers/mcp.ts'), requestPath, output], {
     stdout: 'pipe',
     stderr: 'pipe',
   })
@@ -107,7 +107,7 @@ test('literal arguments after -- retain CLI-global names', async () => {
   const child = Bun.spawn(
     [
       process.execPath,
-      join(toolRoot, 'cli.ts'),
+      join(toolRoot, 'src/cli.ts'),
       '--project',
       root,
       'process',
@@ -134,7 +134,7 @@ test('repo MCP publishes schemas and executes the same JSON result contracts', a
   const root = game()
   writeFileSync(
     join(root, 'extension.ts'),
-    `import { define, z } from ${JSON.stringify(join(toolRoot, 'core/operations.ts'))}; define({ name: 'fixture echo', description: 'Project extension fixture', schema: z.object({ text: z.string() }).strict(), handler: (_ctx, input) => input.text })`,
+    `import { define, z } from 'godot-dev'; define({ name: 'fixture echo', description: 'Project extension fixture', schema: z.object({ text: z.string() }).strict(), handler: (_ctx, input) => input.text })`,
   )
   atomicJson(join(root, 'godot-dev.json'), { extensions: ['extension.ts'] })
   const { exitCode, stderr, output } = await serveMcp(root, 'repo', {
@@ -242,18 +242,6 @@ test('MCP rejects unknown input properties before running a handler', async () =
   expect(response.ok).toBe(false)
   expect(response.results[0]!.result.isError).toBe(true)
   expect(existsSync(join(root, '.tmp/godot-dev/jobs'))).toBe(false)
-})
-
-test('Fallow MCP is available through the portable launcher without a Godot editor', async () => {
-  const root = game()
-  const { exitCode, stderr, output } = await serveMcp(root, 'fallow', { list: true, calls: [] })
-  expect(exitCode, stderr).toBe(0)
-  const response = JSON.parse(readFileSync(output, 'utf8')) as {
-    ok: boolean
-    tools: { tools: unknown[] }
-  }
-  expect(response.ok).toBe(true)
-  expect(response.tools.tools.length).toBeGreaterThan(5)
 })
 
 test('MCP registration merges host settings, binds the project, and is idempotent', async () => {

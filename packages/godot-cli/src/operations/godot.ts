@@ -13,7 +13,7 @@ import { join, sep } from 'node:path'
 
 import { z } from 'zod'
 
-import { config, toolRoot } from '../core/config.ts'
+import { config, helperRoot } from '../core/config.ts'
 import { files, git, ToolError, type Workspace } from '../core/context.ts'
 import { editorPids, engine } from '../core/environment.ts'
 import { importCacheDrift } from '../core/import-state.ts'
@@ -77,7 +77,7 @@ export function engineProject(ctx: Context, name = 'project'): string {
     const target = join(root, entry)
     if (!existsSync(target)) symlinkSync(join(ctx.ws.root, entry), target)
   }
-  symlinkSync(toolRoot, join(root, 'godot_dev_tools'))
+  symlinkSync(helperRoot, join(root, 'godot_dev_tools'))
   writeFileSync(
     join(root, 'project.godot'),
     isolatedSettings(readFileSync(join(ctx.ws.root, 'project.godot'), 'utf8')),
@@ -233,13 +233,13 @@ export async function ensureImportCache(ctx: Context): Promise<ImportCacheReport
     if (classes.length > 0)
       throw new ToolError(
         'STALE_CLASS_CACHE',
-        `The class cache is stale for ${classes.join(', ')}, and the open editor owns it. Run tools/dev editor refresh, then retry.`,
+        `The class cache is stale for ${classes.join(', ')}, and the open editor owns it. Run godot-dev editor refresh, then retry.`,
         drift,
         true,
       )
     throw new ToolError(
       'STALE_IMPORTS',
-      `${assets.length} assets changed since their import (${firstNames(assets)}), and the open editor owns the import cache. Run tools/dev editor refresh, then retry.`,
+      `${assets.length} assets changed since their import (${firstNames(assets)}), and the open editor owns the import cache. Run godot-dev editor refresh, then retry.`,
       { assets },
       true,
     )

@@ -2,8 +2,8 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 
-import { ToolError } from '../core/context.ts'
-import { define, z } from '../core/operations.ts'
+import { ToolError } from '../../core/context.ts'
+import { define, z } from '../../core/operations.ts'
 
 interface Entry {
   type: string
@@ -33,7 +33,7 @@ function sessionName(directory: string, session: string | undefined): string {
     if (/^[\w-]+$/u.test(session) && existsSync(join(directory, `${session}.jsonl`))) return session
     throw new ToolError(
       'INVALID_ARGUMENT',
-      `No Claude Code session ${session} in ${directory}: usage takes a session id, its JSONL log's name without .jsonl, or none for the latest. An operation's help is tools/dev <operation> --help.`,
+      `No Claude Code session ${session} in ${directory}: usage takes a session id, its JSONL log's name without .jsonl, or none for the latest. An operation's help is godot-dev <operation> --help.`,
     )
   }
   const name = readdirSync(directory)
@@ -116,7 +116,7 @@ define({
         .string()
         .optional()
         .describe(
-          "Session id, its JSONL log's name without .jsonl; omitted, the project's most recently changed session. Not an operation: an operation's help is tools/dev <operation> --help.",
+          "Session id, its JSONL log's name without .jsonl; omitted, the project's most recently changed session. Not an operation: an operation's help is godot-dev <operation> --help.",
         ),
     })
     .strict(),

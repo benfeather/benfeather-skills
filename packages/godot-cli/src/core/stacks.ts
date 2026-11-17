@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, readlinkSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { workspace } from './context.ts'
 import { flakeDir, flakeRef } from './flake.ts'
 import { run } from './process.ts'
 
@@ -103,7 +104,7 @@ export function gdbCommand(
   const onPath = Bun.which('gdb', path)
   if (onPath !== null) return [onPath]
   if (root === undefined || root === '') return null
-  const flake = flakeDir(root)
+  const flake = flakeDir(workspace(root))
   if (!existsSync(join(flake, 'flake.nix'))) return null
   const nix = Bun.which('nix', path)
   return nix === null ? null : [nix, 'develop', flakeRef(flake), '--command', 'gdb']

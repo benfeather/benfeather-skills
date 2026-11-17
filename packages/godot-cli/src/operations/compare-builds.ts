@@ -80,7 +80,7 @@ function restoreCopies(copied: readonly CopiedFile[]): void {
 
 /**
  * Runs the capture command in this tree and in the older one, then pairs their shots in a sheet.
- * The capture holds this operation's checkout lease, so a tools/dev capture doesn't wait on it.
+ * The capture holds this operation's checkout lease, so a godot-dev capture doesn't wait on it.
  */
 async function captureAndCompare(ctx: Context, input: Comparison, tree: ScratchTree) {
   const { output } = input
@@ -125,7 +125,7 @@ async function captureAndCompare(ctx: Context, input: Comparison, tree: ScratchT
 define({
   name: 'image compare-builds',
   description:
-    "Run one capture command in this tree and in a scratch worktree of an older commit, then pair the screenshots of the same name in a labelled contact sheet; for before-and-after looks. The capture runs under this checkout's lease, so a tools/dev command works, e.g. `tools/dev image compare-builds <ref> .tmp/compare --copy .tmp/shots.gd -- tools/dev scenario run .tmp/shots.gd --alone --out @OUT@ -- --dev --seed 1`.",
+    "Run one capture command in this tree and in a scratch worktree of an older commit, then pair the screenshots of the same name in a labelled contact sheet; for before-and-after looks. The capture runs under this checkout's lease, so a godot-dev command works, e.g. `godot-dev image compare-builds <ref> .tmp/compare --copy .tmp/shots.gd -- godot-dev scenario run .tmp/shots.gd --alone --out @OUT@ -- --dev --seed 1`.",
   schema: z
     .object({
       ref: z.string().describe('The older commit to compare with.'),

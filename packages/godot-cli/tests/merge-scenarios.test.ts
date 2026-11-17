@@ -3,7 +3,7 @@
 import { afterEach, expect, test } from 'vitest'
 
 import { git } from '../src/core/context.ts'
-import { chooseScenarios } from '../src/operations/merge-scenarios.ts'
+import { chooseScenarios } from '../src/extensions/merge/merge-scenarios.ts'
 import type { Affected } from '../src/operations/scenario-affected.ts'
 import { cleanup, commit, gateRuns, land, merge, pr, repos } from './merge-repos.ts'
 

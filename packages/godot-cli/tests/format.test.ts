@@ -57,7 +57,7 @@ test('a long list item rewraps whole, its continuation lines included', () => {
     ['1.', '2.'],
   ] as const) {
     const hang = ' '.repeat(marker.length + 1)
-    const example = '##   tools/dev example --stays ' + 'x'.repeat(80)
+    const example = '##   godot-dev example --stays ' + 'x'.repeat(80)
     const text = [
       '## Intro.',
       `## ${marker} ${'word '.repeat(22).trim()}`,

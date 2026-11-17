@@ -3,13 +3,12 @@ import { join } from 'node:path'
 
 import { afterEach, expect, test } from 'vitest'
 
-import { workspace } from '../src/core/context.ts'
 import type { Context } from '../src/core/operations.ts'
 import { copyCommand } from '../src/operations/scenario-copies.ts'
 import { runRender } from '../src/operations/scenario-plan.ts'
 import { recordVideo, sheetMoments, videoMarks } from '../src/operations/scenario-video.ts'
 import '../src/operations/scenarios.ts'
-import { checkout, isolation } from './fixtures.ts'
+import { fixture, isolation, scratch } from './fixtures.ts'
 import { removeWork, work } from './scenario-work.ts'
 
 const cleanup: string[] = []
@@ -100,14 +99,16 @@ test('a sheet shows a frame each 1/rate s, labelled with its time, and one at ea
 })
 
 test("without ffmpeg Godot's AVI is kept at the video's path, and the report says so", async () => {
-  const root = join(checkout, '.tmp/tool_tests', `no-ffmpeg-${process.pid}`)
+  const root = join(scratch, `no-ffmpeg-${process.pid}`)
   cleanup.push(root)
   mkdirSync(join(root, 'run'), { recursive: true })
   writeFileSync(join(root, 'run/host.avi'), 'RIFF')
   writeFileSync(join(root, 'run/host.log'), 'Scenario: mark at frame 30: fire\n')
   const artifacts: string[] = []
+  const f = fixture()
+  cleanup.push(f.ws.root)
   const ctx = {
-    ws: workspace(checkout),
+    ws: f.ws,
     signal: new AbortController().signal,
     env: { PATH: join(root, 'run') },
     job: { directory: root, artifact: (path: string) => artifacts.push(path) },
@@ -176,7 +177,7 @@ test.skipIf(!isolation || !tools)(
   "a two-copy run records the host's video as an H.264 mp4 and its sheet, as evidence of the job",
   async () => {
     const { execute } = await import('../src/core/operations.ts')
-    const { copyEvidence } = await import('../src/operations/merge-evidence.ts')
+    const { copyEvidence } = await import('../src/extensions/merge/merge-evidence.ts')
     const { scenarioText } = await import('../src/operations/scenario-report.ts')
     const { f, restore } = await recordingFixture()
     try {

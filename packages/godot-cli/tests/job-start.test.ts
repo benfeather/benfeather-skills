@@ -10,7 +10,7 @@ import { lease } from '../src/core/locks.ts'
 import { execute, type Result } from '../src/core/operations.ts'
 import { pendingError, startedJob } from '../src/operations/job-start.ts'
 import { runWorker } from '../src/workers/job.ts'
-import { checkout, fixture } from './fixtures.ts'
+import { cliPath, fixture } from './fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -72,7 +72,7 @@ test("a job's children, a nested job start or job among them, leave its worker's
   atomicJson(marker, { version: 1, jobId: 'parent-job', state: 'running' })
   // A job worker sets its marker in its environment, from which run() makes its children's.
   const env = cleanEnv({ GODOT_DEV_JOB_MARKER: marker })
-  const cli = join(checkout, 'tools/cli.ts')
+  const cli = cliPath
   for (const args of [
     ['job', 'start', 'scenario run', '--', 'nope'],
     ['scenario', 'run', 'nope'],

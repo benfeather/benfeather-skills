@@ -1,7 +1,5 @@
-import { resolve } from 'node:path'
-
-import { git, ToolError, type Workspace } from '../core/context.ts'
-import type { StorePrune } from '../core/job-retention.ts'
+import { git, ToolError, type Workspace } from '../../core/context.ts'
+import type { StorePrune } from '../../core/job-retention.ts'
 import type { ScenarioChoice } from './merge-scenarios.ts'
 
 // ---- merge: a coordinator's landing of a finished branch as a pull request ----
@@ -109,9 +107,6 @@ export function succeeds(root: string, args: readonly string[]): boolean {
     return false
   }
 }
-
-export const gitPath = (root: string, name: string): string =>
-  resolve(root, git(root, ['rev-parse', '--git-path', name]))
 
 function branchWorktree(ws: Workspace, branch: string): string | null {
   let path: string | null = null

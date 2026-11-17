@@ -36,7 +36,7 @@ export interface JobRecord {
   result: unknown
   /** The checkout the job ran in, when a merge or worktree remove copied it here as that went. */
   adoptedFrom?: string
-  /** While it waits for Godot slots (tools/core/slots.ts): how many, and since when. */
+  /** While it waits for Godot slots (src/core/slots.ts): how many, and since when. */
   waiting?: { readonly slots: number; readonly since: string }
 }
 

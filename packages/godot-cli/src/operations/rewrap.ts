@@ -60,7 +60,7 @@ function lineKind(
   if (inCode || body.startsWith('[codeblock]')) return 'code'
   if (marker === undefined) return 'kept'
   if (continuesItem(paragraph, marker + ' ', body)) return 'continuation'
-  if (body.trim() === '' || /^\s|^[\w.-]+\.sh: |^pests:/u.test(body)) return 'kept'
+  if (body.trim() === '' || /^\s|^[\w.-]+(?:\.sh)?: /u.test(body)) return 'kept'
   return 'prose'
 }
 

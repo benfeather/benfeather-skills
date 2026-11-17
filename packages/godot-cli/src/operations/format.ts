@@ -116,7 +116,7 @@ export async function formatPaths(
   paths: readonly string[],
   check: boolean,
 ): Promise<unknown> {
-  const gd = projectScripts(ctx.ws.root, paths)
+  const gd = projectScripts(paths)
   const text = paths.filter(
     (p) => /\.(md|json|ya?ml|toml|css|ts|js|nix)$/u.test(p) && !p.endsWith('.nix'),
   )

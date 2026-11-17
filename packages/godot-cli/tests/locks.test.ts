@@ -50,7 +50,7 @@ test('a lease held by a running job names the job, and the advice waits on it', 
   )
   expect(leaseHolder(directory)).toContain(`, job ${job.record.id}) holds the lease`)
   const error = await lease(directory, 'scenario run').catch((e: unknown) => e)
-  expect((error as Error).message).toContain(`Wait for it with tools/dev job wait ${job.record.id}`)
+  expect((error as Error).message).toContain(`Wait for it with godot-dev job wait ${job.record.id}`)
 })
 
 test("a child handed its parent's lease takes it at once, and leaves it held", async () => {
