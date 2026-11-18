@@ -1,0 +1,110 @@
+// Jobs: a long bake or render started in a detached worker, its ID returned at once, then waited
+// for, read or cancelled by that ID. They live in the checkout's .tmp/blender-dev/jobs/.
+
+import { rmSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+import {
+  cancelJob,
+  describeWait,
+  inspectJob,
+  jobDirectory,
+  launchWorker,
+  listJobs,
+  settledJob,
+  ToolError,
+  unsettled,
+  type JobRecord,
+  type Workspace,
+} from 'dev-runtime'
+
+import { parseCommand } from './args.ts'
+import type { Session } from './execute.ts'
+import { blenderPool } from './limits.ts'
+
+/** How many settled jobs a checkout keeps; older ones go as a new one starts. */
+const keptJobs = 30
+
+/** Removes the settled jobs past the newest `keptJobs` of `previous` (newest first). */
+export function pruneJobs(ws: Workspace, previous: readonly Readonly<JobRecord>[]): void {
+  for (const job of previous.filter((record) => !unsettled(record)).slice(keptJobs))
+    rmSync(jobDirectory(ws, job.id), { recursive: true, force: true })
+}
+
+/** What a job worker is asked to run: blender-dev's command line, from the caller's folder. */
+export interface JobRequest {
+  readonly argv: readonly string[]
+  readonly cwd: string
+  readonly timeoutS?: number | undefined
+}
+
+/**
+ * Starts the run or check `argv` names as a job in a detached worker and returns its ID once the
+ * job exists, so a bake outlives the call that started it.
+ */
+export async function startJob(
+  session: Readonly<Session>,
+  ws: Workspace,
+  request: Readonly<JobRequest>,
+): Promise<unknown> {
+  const command = parseCommand(request.argv[0], request.argv.slice(1))
+  if (command.kind !== 'run' && command.kind !== 'check')
+    throw new ToolError('INVALID_ARGUMENT', 'job start runs run or a check, as sheet or selftest.')
+  const launched = await launchWorker({
+    ws,
+    script: resolve(import.meta.dirname, 'worker.ts'),
+    request,
+    env: session.env,
+  })
+  const id = launched.started?.jobId
+  if (id === undefined || id === null)
+    throw new ToolError(
+      'JOB_NOT_STARTED',
+      `The job worker made no job within 10 s${launched.child.exitCode === null ? '' : `, and exited ${launched.child.exitCode}`}; its request is ${launched.request}.`,
+    )
+  return { jobId: id, next: `blender-dev job wait ${id}` }
+}
+
+/** The job's row: its ID, command, state, times, and what it waits for. */
+function jobRow(ws: Workspace, job: Readonly<JobRecord>): unknown {
+  return {
+    id: job.id,
+    operation: job.operation,
+    state: job.state,
+    startedAt: job.startedAt,
+    finishedAt: job.finishedAt,
+    ...(job.waiting ? { waiting: describeWait(ws, blenderPool(ws), job.waiting) } : {}),
+  }
+}
+
+/** The job once it settles, with its result; JOB_WAIT_TIMEOUT after `timeoutS` while it runs. */
+export async function waitJob(
+  session: Readonly<Session>,
+  ws: Workspace,
+  id: string,
+  timeoutS: number,
+): Promise<unknown> {
+  const job = await settledJob(ws, id, timeoutS * 1000, session.signal)
+  if (unsettled(job))
+    throw new ToolError(
+      'JOB_WAIT_TIMEOUT',
+      `Job ${job.id} (${job.operation}) is still ${job.state} after ${timeoutS} s${job.waiting ? `, ${describeWait(ws, blenderPool(ws), job.waiting)}` : ''}; wait again, or job cancel it.`,
+      jobRow(ws, job),
+      true,
+    )
+  return { ...(jobRow(ws, job) as object), result: job.result }
+}
+
+/** One job's row and result, or every job's row, newest first. */
+export function jobStatus(ws: Workspace, id?: string): unknown {
+  if (id !== undefined) {
+    const job = inspectJob(ws, id)
+    return { ...(jobRow(ws, job) as object), result: job.result }
+  }
+  return listJobs(ws).map((job) => jobRow(ws, job))
+}
+
+/** Cancels the job, stopping its Blender, and returns its row once it settles. */
+export async function stopJob(ws: Workspace, id: string): Promise<unknown> {
+  return jobRow(ws, await cancelJob(ws, id))
+}

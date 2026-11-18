@@ -1,0 +1,108 @@
+#!/usr/bin/env bun
+// blender-dev: headless Blender under the machine's engine controls. Every run takes a slot of the
+// repository's engine pool (the one godot-dev's runs take) and a memory limit; one that draws on the
+// GPU takes the machine's GPU lease first. --json prints godot-dev's result shape.
+
+import { runCancellation, type Result, type Workspace } from 'dev-runtime'
+
+import { parseArguments, type Invocation } from './args.ts'
+import { checkout } from './checkout.ts'
+import { checkLines } from './checks.ts'
+import { doctor } from './doctor.ts'
+import { asResult, blenderRun, failureResult, runLog, runRequest, type Session } from './execute.ts'
+import { launchGui } from './gui.ts'
+import { jobStatus, startJob, stopJob, waitJob } from './jobs.ts'
+import { renderResult } from './output.ts'
+
+const help = `usage: blender-dev [--json] [--timeout SECONDS] COMMAND
+
+Runs Blender headless, one process a slot of the repository's engine pool (shared with godot-dev),
+held to a memory limit (BLENDER_DEV_MEMORY_GB, default 8; 0 turns it off) in a systemd scope. A run
+that draws on the GPU first takes the machine's GPU lease, one run at a time across every tool.
+Every run has blendkit on its sys.path.
+
+commands:
+  run [--gpu] [--blend FILE] SCRIPT [-- ARGS]
+                any Python script; --gpu when it renders or bakes on the GPU, --blend to open FILE
+${checkLines().join('\n')}
+                (a check's arguments all go to its script: blender-dev audit --help)
+  job start COMMAND   run COMMAND (run or a check) as a job; prints its ID
+  job wait ID [--timeout S]   wait for the job (default 100 s), then print its result
+  job status [ID]     a job's state and result, or every job's state
+  job cancel ID       stop a job's Blender
+  doctor              Blender, the memory limits, the slot pool and GPU lease and who holds them
+  gui [FILE]          GUI Blender (for the MCP add-on) in a memory-capped scope, holding a slot
+
+options:
+  --json              print the result as JSON: {version, ok, operation, jobId, data, error}
+  --timeout SECONDS   a run's limit (run: 3600; checks: 600 to 900)`
+
+/** The command's data, run in `ws`. */
+function dispatch(
+  inv: Readonly<Invocation>,
+  session: Readonly<Session>,
+  ws: Workspace,
+): Promise<unknown> {
+  const command = inv.command
+  switch (command.kind) {
+    case 'help':
+      return Promise.resolve(help)
+    case 'run':
+    case 'check': {
+      const request = runRequest(command, session.cwd, inv.timeoutS)
+      return blenderRun(session, ws, request, runLog(ws, request.operation))
+    }
+    case 'job start':
+      return startJob(session, ws, { argv: command.argv, cwd: session.cwd, timeoutS: inv.timeoutS })
+    case 'job wait':
+      return waitJob(session, ws, command.id, command.timeoutS)
+    case 'job status':
+      return Promise.resolve(jobStatus(ws, command.id))
+    case 'job cancel':
+      return stopJob(ws, command.id)
+    case 'doctor':
+      return Promise.resolve(doctor(session, ws))
+    case 'gui':
+      return launchGui(session, ws, command.file)
+    default:
+      return Promise.reject(new Error(`Unhandled command ${String(command satisfies never)}.`))
+  }
+}
+
+/** Runs the command line `argv` and prints its result; returns the exit code. */
+export async function main(argv: readonly string[], session: Readonly<Session>): Promise<number> {
+  // A command line that doesn't parse still answers in JSON when --json comes first.
+  let json = argv[0] === '--json'
+  let result: Result
+  try {
+    const inv = parseArguments(argv)
+    json = inv.json
+    const name = inv.command.kind === 'check' ? inv.command.name : inv.command.kind
+    result = await asResult(
+      name,
+      null,
+      () => dispatch(inv, session, checkout(session.cwd)),
+      session.signal,
+    )
+  } catch (error) {
+    result = failureResult('blender-dev', null, error, false)
+  }
+  if (json) process.stdout.write(`${JSON.stringify(result)}\n`)
+  else {
+    const text = renderResult(result)
+    if (text.stdout !== '')
+      process.stdout.write(text.stdout.endsWith('\n') ? text.stdout : `${text.stdout}\n`)
+    if (text.stderr !== '') process.stderr.write(`${text.stderr}\n`)
+  }
+  return result.ok ? 0 : 1
+}
+
+if (import.meta.main) {
+  const cancellation = runCancellation()
+  process.exitCode = await main(process.argv.slice(2), {
+    cwd: process.cwd(),
+    env: process.env,
+    signal: cancellation.signal,
+  })
+  cancellation.stop()
+}

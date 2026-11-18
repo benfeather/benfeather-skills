@@ -1,0 +1,20 @@
+{
+  "name": "blender-dev",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Runs headless Blender under the machine's engine controls: a slot of the repository's pool, a memory limit, and the GPU lease for runs that draw.",
+  "bin": {
+    "blender-dev": "src/cli.ts"
+  },
+  "type": "module",
+  "scripts": {
+    "test": "bun --bun ../../node_modules/vitest/vitest.mjs run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "dev-runtime": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/bun": "catalog:"
+  }
+}

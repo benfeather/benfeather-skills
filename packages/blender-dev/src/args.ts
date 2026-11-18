@@ -1,0 +1,113 @@
+// blender-dev's command line: its own options before the command, then the command. A check's
+// arguments all go to its script; run's options sit before `--`, the script's after it.
+
+import { ToolError } from 'dev-runtime'
+
+import { isCheck, type CheckName } from './checks.ts'
+
+/** A command blender-dev runs. */
+export type Command =
+  | {
+      readonly kind: 'run'
+      readonly script: string
+      readonly args: readonly string[]
+      readonly gpu: boolean
+      readonly blend?: string
+    }
+  | { readonly kind: 'check'; readonly name: CheckName; readonly args: readonly string[] }
+  | { readonly kind: 'job start'; readonly argv: readonly string[] }
+  | { readonly kind: 'job wait'; readonly id: string; readonly timeoutS: number }
+  | { readonly kind: 'job status'; readonly id?: string }
+  | { readonly kind: 'job cancel'; readonly id: string }
+  | { readonly kind: 'doctor' }
+  | { readonly kind: 'gui'; readonly file?: string }
+  | { readonly kind: 'help' }
+
+/** The command line: --json, the runs' timeout, and the command. */
+export interface Invocation {
+  readonly json: boolean
+  readonly timeoutS: number | undefined
+  readonly command: Command
+}
+
+const usage = (message: string) =>
+  new ToolError('INVALID_ARGUMENT', `${message} See blender-dev --help.`)
+
+/** A number of seconds an option gives, or INVALID_ARGUMENT. */
+function seconds(option: string, value: string | undefined): number {
+  const parsed = Number(value)
+  if (value === undefined || !Number.isFinite(parsed) || parsed <= 0)
+    throw usage(`${option} takes a number of seconds.`)
+  return parsed
+}
+
+/** `run`'s options and script, before `--`, and the script's arguments after it. */
+function parseRun(rest: readonly string[]): Command {
+  const end = rest.indexOf('--')
+  const own = end === -1 ? rest : rest.slice(0, end)
+  const args = end === -1 ? [] : rest.slice(end + 1)
+  let gpu = false
+  let blend: string | undefined
+  const positional: string[] = []
+  for (let i = 0; i < own.length; i++) {
+    const arg = own[i] ?? ''
+    if (arg === '--gpu') gpu = true
+    else if (arg === '--blend') blend = own[++i] ?? ''
+    else if (arg.startsWith('-')) throw usage(`run has no option ${arg}; the script's go after --.`)
+    else positional.push(arg)
+  }
+  const [script, ...extra] = positional
+  if (script === undefined) throw usage('run needs a script.')
+  if (blend === '') throw usage('--blend needs a file.')
+  return {
+    kind: 'run',
+    script,
+    args: [...extra, ...args],
+    gpu,
+    ...(blend === undefined ? {} : { blend }),
+  }
+}
+
+/** `job start`, `job wait`, `job status` and `job cancel`. */
+function parseJob(rest: readonly string[]): Command {
+  const [action, ...args] = rest
+  const id = args[0]
+  if (action === 'start') {
+    if (args.length === 0) throw usage('job start needs a command, as run or sheet.')
+    return { kind: 'job start', argv: args }
+  }
+  if (action === 'status')
+    return id === undefined ? { kind: 'job status' } : { kind: 'job status', id }
+  if (id === undefined) throw usage(`job ${action ?? ''} needs a job ID.`)
+  if (action === 'cancel') return { kind: 'job cancel', id }
+  if (action !== 'wait') throw usage('job takes start, wait, status or cancel.')
+  const at = args.indexOf('--timeout')
+  return { kind: 'job wait', id, timeoutS: at === -1 ? 100 : seconds('--timeout', args[at + 1]) }
+}
+
+/** The command `name` with the arguments after it. */
+export function parseCommand(name: string | undefined, rest: readonly string[]): Command {
+  if (name === undefined || name === 'help' || name === '--help' || name === '-h')
+    return { kind: 'help' }
+  if (name === 'run') return parseRun(rest)
+  if (isCheck(name)) return { kind: 'check', name, args: rest }
+  if (name === 'job') return parseJob(rest)
+  if (name === 'doctor') return { kind: 'doctor' }
+  if (name === 'gui')
+    return rest[0] === undefined ? { kind: 'gui' } : { kind: 'gui', file: rest[0] }
+  throw usage(`blender-dev has no command ${name}.`)
+}
+
+/** The command line `argv` (without the program): blender-dev's options, then the command. */
+export function parseArguments(argv: readonly string[]): Invocation {
+  let json = false
+  let timeoutS: number | undefined
+  let i = 0
+  for (; i < argv.length; i++) {
+    const arg = argv[i]
+    if (arg === '--json') json = true
+    else if (arg === '--timeout') timeoutS = seconds('--timeout', argv[++i])
+    else break
+  }
+  return { json, timeoutS, command: parseCommand(argv[i], argv.slice(i + 1)) }
+}

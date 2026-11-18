@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest'
+
+import { renderResult } from '../src/output.ts'
+
+const run = {
+  operation: 'sheet',
+  script: '/sheet.py',
+  args: [],
+  exitCode: 0,
+  seconds: 12.5,
+  timedOut: false,
+  peakMemoryGB: 0.9,
+  gpu: { lease: true, used: true },
+  slotWaitMs: 0,
+  log: '/l.log',
+  output: 'PASS\n',
+}
+const ok = (data: unknown) => ({
+  version: 1 as const,
+  ok: true,
+  operation: 'x',
+  jobId: null,
+  data,
+  error: null,
+})
+
+describe('text output', () => {
+  it('a run prints its output, then what it took on stderr', () => {
+    expect(renderResult(ok(run))).toEqual({
+      stdout: 'PASS\n',
+      stderr: 'blender-dev sheet: exit 0 in 12.5 s, peak 0.9 GB, held the GPU lease; log /l.log',
+    })
+  })
+
+  it('a failed run prints its output, the line, and the error', () => {
+    const failed = {
+      ...ok(null),
+      ok: false,
+      error: {
+        code: 'CHECK_FAILED',
+        message: 'Blender exited 1.',
+        details: { ...run, exitCode: 1 },
+        retryable: false,
+      },
+    }
+    expect(renderResult(failed).stderr).toBe(
+      'blender-dev sheet: exit 1 in 12.5 s, peak 0.9 GB, held the GPU lease; log /l.log\nerror CHECK_FAILED: Blender exited 1.',
+    )
+  })
+
+  it('a settled job reads as its run, then its state', () => {
+    const job = { id: 'J', operation: 'blender-dev sheet', state: 'passed', result: ok(run) }
+    expect(renderResult(ok(job)).stderr).toMatch(
+      /held the GPU lease; log \/l\.log\njob J \(blender-dev sheet\): passed$/u,
+    )
+  })
+})

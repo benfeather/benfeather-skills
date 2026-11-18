@@ -1,0 +1,130 @@
+// One headless Blender run under the machine's controls: the memory floor checked, the GPU lease
+// taken first when it draws on the card, then a slot of the repository's engine pool, then Blender
+// in a memory-capped systemd scope with the watchdog measuring it.
+
+import { mkdirSync } from 'node:fs'
+import { dirname } from 'node:path'
+
+import {
+  assertMemoryRoom,
+  gigabytes,
+  memoryScope,
+  run,
+  ToolError,
+  withGpu,
+  withSlots,
+  type ProcessResult,
+  type Workspace,
+} from 'dev-runtime'
+
+import { blenderCommand, findBlender, type ScriptRun } from './blender.ts'
+import { blenderFloor, blenderMemory, blenderPool } from './limits.ts'
+
+/** A run to make: what it is for messages, its script, and whether it draws on the GPU. */
+export interface RunRequest extends ScriptRun {
+  /** Blender-dev's subcommand: `run`, or a check such as `audit`. */
+  readonly operation: string
+  /** Whether it renders or bakes on the GPU, so takes the GPU lease. */
+  readonly gpu: boolean
+  readonly timeoutMs: number
+  /** The error code of a run that exits non-zero: BLENDER_FAILED, or CHECK_FAILED for a check. */
+  readonly failure: string
+}
+
+/** Where a run happens: its checkout, folder, environment, cancellation and log. */
+export interface RunContext {
+  readonly ws: Workspace
+  readonly cwd: string
+  readonly env: Readonly<Record<string, string | undefined>>
+  readonly signal: AbortSignal
+  readonly log: string
+}
+
+/** What a run did: its exit, time, output and log, peak memory, and its use of the GPU. */
+export interface RunReport {
+  readonly operation: string
+  readonly script: string
+  readonly args: readonly string[]
+  readonly exitCode: number
+  readonly seconds: number
+  readonly timedOut: boolean
+  readonly peakMemoryGB: number | null
+  /** Whether it held the GPU lease, and whether it was seen with a GPU device open. */
+  readonly gpu: { readonly lease: boolean; readonly used: boolean }
+  readonly slotWaitMs: number
+  readonly log: string
+  readonly output: string
+  readonly note?: string
+}
+
+/** The report of a finished run, with a note when it drew on the GPU without the lease. */
+function report(
+  request: Readonly<RunRequest>,
+  result: Readonly<ProcessResult>,
+  seconds: number,
+): RunReport {
+  const used = result.usage?.gpuSeen ?? false
+  const peak = result.usage?.peakMemoryBytes
+  return {
+    operation: request.operation,
+    script: request.script,
+    args: request.args,
+    exitCode: result.exitCode,
+    seconds,
+    timedOut: result.timedOut,
+    peakMemoryGB: peak === undefined ? null : gigabytes(peak),
+    gpu: { lease: request.gpu, used },
+    slotWaitMs: result.slotWaitMs ?? 0,
+    log: result.log ?? '',
+    output: result.output,
+    ...(used && !request.gpu
+      ? {
+          note: 'It opened the GPU without the GPU lease: give run --gpu so it waits its turn for the card.',
+        }
+      : {}),
+  }
+}
+
+/**
+ * Runs `request` in headless Blender, holding the GPU lease when it draws on the card and a slot of
+ * the repository's pool, its memory capped. A run that exits non-zero or times out fails with its
+ * report as details.
+ */
+export async function runBlender(
+  ctx: Readonly<RunContext>,
+  request: Readonly<RunRequest>,
+): Promise<RunReport> {
+  const blender = findBlender(ctx.env)
+  assertMemoryRoom(blenderFloor(ctx.env))
+  const memory = blenderMemory(ctx.env)
+  const command = memoryScope(blenderCommand(blender, request), memory, ctx.env)
+  mkdirSync(dirname(ctx.log), { recursive: true })
+  const options = { operation: `blender-dev ${request.operation}`, signal: ctx.signal }
+  // Its time counts from Blender's start, not from its turn in the queues.
+  let started = Date.now()
+  const result = await withGpu(
+    ctx.ws,
+    request.gpu ? 'gpu' : 'none',
+    { ...options, env: ctx.env },
+    (gpuEnv) =>
+      withSlots(ctx.ws, 1, { ...options, env: gpuEnv, pool: blenderPool(ctx.ws) }, (env) => {
+        started = Date.now()
+        return run(command, {
+          cwd: ctx.cwd,
+          env,
+          signal: ctx.signal,
+          log: ctx.log,
+          timeoutMs: request.timeoutMs,
+          maxOutput: 200_000,
+          usage: true,
+          ...(memory ? { memory } : {}),
+        })
+      }),
+  )
+  const done = report(request, result, Math.round((Date.now() - started) / 100) / 10)
+  if (result.timedOut)
+    throw new ToolError('PROCESS_TIMEOUT', `Blender ran past ${request.timeoutMs / 1000} s.`, done)
+  if (result.exitCode !== 0)
+    throw new ToolError(request.failure, `Blender exited ${result.exitCode}.`, done)
+  return done
+}

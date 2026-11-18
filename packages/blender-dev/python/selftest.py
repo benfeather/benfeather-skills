@@ -1,0 +1,683 @@
+"""blender-dev selftest: prove blendkit works on this machine's Blender. See --help."""
+
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from blendkit import cli
+
+HELP = """\
+Builds known meshes, breaks them in known ways and asserts the audit flags exactly those breaks;
+repairs each and asserts the audit is clean. Breaks the audit can only find (a folded face, a
+surface through itself, a black or a transparent texture patch, a lopsided box under
+--symmetric) must fail exactly their gate and report a location near the break. Then bakes a high
+sphere onto a low one and checks the images aren't black, exports and re-imports a GLB (and a
+rig crouched by its action, which must measure at rest), normalizes an import, checks an
+unmeasured coplanar_overlaps reads SKIP, reduces a mesh both ways, remeshes past QuadriFlow's
+short-edge refusal, renders a small sheet and a close-up (--focus) sheet. Prints PASS/FAIL per check; exits 1 if any fail.
+
+examples:
+  blender-dev selftest
+  blender-dev selftest --keep /tmp/blendkit-selftest   # keep the GLB, bakes and sheet
+"""
+
+
+def base():
+    """A clean bevelled box: Principled material with culling, UVs, origin at its foot."""
+    from blendkit import materials, scene, shapes, uv
+
+    scene.reset()
+    mat = materials.principled("selftest_paint", "#6a8f8a", 0.0, 0.5)
+    part = shapes.Part("crate", [mat])
+    part.take(shapes.box((1.0, 0.8, 0.6), (0.0, 0.0, 0.3), bevel=0.03), mat)
+    obj = part.build()
+    uv.unwrap(obj, 512)
+    return obj
+
+
+def _edit(obj, change):
+    import bmesh
+
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.faces.ensure_lookup_table()
+    change(bm)
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+
+
+def breaks():
+    """(name, break, expected failing gates, repair) for each known defect."""
+    import bmesh
+    import bpy
+    from blendkit import materials, repair, scene
+    from mathutils import Matrix
+
+    made = {}
+
+    def rough_srgb(obj):
+        """Feeds Roughness from an sRGB image."""
+        mat = obj.data.materials[0]
+        tex = mat.node_tree.nodes.new("ShaderNodeTexImage")
+        tex.image = made["image"] = bpy.data.images.new("selftest_rough", 16, 16)
+        bsdf = materials.require(mat.node_tree, "BSDF_PRINCIPLED")
+        mat.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Roughness"])
+
+    def fix_rough(obj):
+        """Sets that image Non-Color."""
+        made["image"].colorspace_settings.name = materials.DATA
+
+    def fix_mesh(obj):
+        """Runs the mesh repair."""
+        repair.repair(obj)
+
+    return [
+        (
+            "doubled verts",
+            lambda o: _edit(o, lambda bm: bmesh.ops.split(bm, geom=[bm.faces[0]])),
+            {"doubled_verts"},
+            fix_mesh,
+        ),
+        (
+            "flipped face",
+            lambda o: _edit(o, lambda bm: bm.faces[0].normal_flip()),
+            {"inconsistent_normals"},
+            fix_mesh,
+        ),
+        (
+            "loose vert",
+            lambda o: _edit(o, lambda bm: bm.verts.new((0.0, 0.0, 0.3))),
+            {"loose"},
+            fix_mesh,
+        ),
+        (
+            "crumb",
+            lambda o: _edit(
+                o,
+                lambda bm: bmesh.ops.create_cube(
+                    bm, size=0.01, matrix=Matrix.Translation((0.0, 0.0, 0.3))
+                ),
+            ),
+            {"crumbs"},
+            fix_mesh,
+        ),
+        (
+            "unapplied scale",
+            lambda o: setattr(o, "scale", (1.5, 1.5, 1.5)),
+            {"transforms"},
+            scene.apply_transforms,
+        ),
+        ("sRGB roughness map", rough_srgb, {"colour_spaces"}, fix_rough),
+        (
+            "empty slot",
+            lambda o: o.data.materials.append(None),
+            {"empty_slots"},
+            materials.remove_empty_slots,
+        ),
+    ]
+
+
+def failing(obj, **options):
+    """The names of the audit gates obj fails (audit options passed on)."""
+    from blendkit import audit
+
+    return {g["gate"] for g in audit.audit([obj], **options)["gates"] if not g["ok"]}
+
+
+def test_audit():
+    """The clean box passes every gate, with a clean texture and --symmetric too."""
+    from blendkit import audit
+
+    found = failing(base())
+    assert not found, "the clean box fails %s" % sorted(found)
+    obj = base()
+    texture(obj)
+    report = audit.audit([obj], symmetric=True)
+    found = {g["gate"] for g in report["gates"] if not g["ok"]}
+    assert not found, "the clean textured box fails %s" % sorted(found)
+    gates = {g["gate"]: g for g in report["gates"]}
+    for name in ("folds", "self_intersections", "texture_coverage", "symmetry"):
+        assert name in gates, "no %s gate" % name
+    assert gates["texture_coverage"]["value"] == 0.0, (
+        "texture: %s" % gates["texture_coverage"]
+    )
+    return (
+        "clean box passes every gate; textured and --symmetric too (symmetry max %s m)"
+        % (gates["symmetry"]["value"])
+    )
+
+
+def texture(obj, patch=None):
+    """Feeds obj's material's Base Color from a 64 px grey image, its lower-left quarter
+    black or transparent when patch is "black" or "blank"."""
+    import bpy
+    import numpy as np
+    from blendkit import materials
+
+    image = bpy.data.images.new("selftest_base", 64, 64, alpha=True)
+    mat = obj.data.materials[0]
+    tex = materials.image_node(
+        mat, image, True
+    )  # first: setting the colour space wipes pixels
+    px = np.full((64, 64, 4), 0.5, np.float32)
+    px[..., 3] = 1.0
+    if patch == "black":
+        px[:32, :32, :3] = 0.0
+    elif patch == "blank":
+        px[:32, :32, 3] = 0.0
+    image.pixels.foreach_set(px.ravel())
+    bsdf = materials.require(mat.node_tree, "BSDF_PRINCIPLED")
+    mat.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+
+
+def _poke_top(obj, to):
+    """Pokes the box's top face and moves the new centre vertex to world point to."""
+    import bmesh
+
+    def change(bm):
+        top = max(bm.faces, key=lambda f: (f.normal.z > 0.99, f.calc_area()))
+        centre = bmesh.ops.poke(bm, faces=[top])["verts"][0]
+        centre.co = to
+
+    _edit(obj, change)
+
+
+def defect_breaks():
+    """(name, break, the one gate it must fail, audit options, where the break is) for each
+    defect only the audit finds."""
+
+    def lopsided(obj):
+        """Pushes the +x half of the box 2 cm further out."""
+
+        def change(bm):
+            for v in bm.verts:
+                if v.co.x > 0:
+                    v.co.x += 0.02
+
+        _edit(obj, change)
+
+    return [
+        (
+            "fold",
+            lambda o: _poke_top(o, (0.0, 0.45, 0.61)),
+            "folds",
+            {},
+            (0.0, 0.4, 0.6, 0.35),
+        ),
+        (
+            "self-intersection",
+            lambda o: _poke_top(o, (0.0, 0.5, 0.3)),
+            "self_intersections",
+            {},
+            (0.0, 0.4, 0.4, 0.35),
+        ),
+        (
+            "black texture patch",
+            lambda o: texture(o, "black"),
+            "texture_coverage",
+            {},
+            None,
+        ),
+        (
+            "blank texture patch",
+            lambda o: texture(o, "blank"),
+            "texture_coverage",
+            {},
+            None,
+        ),
+        ("asymmetry", lopsided, "symmetry", {"symmetric": True}, (0.5, 0.0, 0.3, 0.55)),
+    ]
+
+
+def make_defect(name, broken, gate, options, near):
+    """A test that breaks the box one way and checks the audit fails exactly gate, with a
+    location within near's last number (m) of near's x, y, z when near is given."""
+
+    def test():
+        """Breaks and audits."""
+        from blendkit import audit
+
+        obj = base()
+        broken(obj)
+        report = audit.audit([obj], **options)
+        found = {g["gate"] for g in report["gates"] if not g["ok"]}
+        assert found == {gate}, "flagged %s, expected %s" % (sorted(found), gate)
+        hit = next(g for g in report["gates"] if g["gate"] == gate)
+        assert hit["locations"], "%s gave no locations" % gate
+        if near:
+            gap = min(
+                sum((a - b) ** 2 for a, b in zip(at, near[:3], strict=True)) ** 0.5
+                for at in hit["locations"]
+            )
+            assert gap < near[3], "%s locations %s are %.2f m from the break" % (
+                gate,
+                hit["locations"],
+                gap,
+            )
+        return "flagged %s = %s %s at %s" % (
+            gate,
+            hit["value"],
+            hit["unit"],
+            hit["locations"][0],
+        )
+
+    test.__name__ = name
+    return test
+
+
+def make_break(name, broken, expected, fix):
+    """A test that breaks the box one way and checks the audit flags exactly that."""
+
+    def test():
+        """Breaks, audits, repairs and audits again."""
+        obj = base()
+        broken(obj)
+        found = failing(obj)
+        assert found == expected, "flagged %s, expected %s" % (
+            sorted(found),
+            sorted(expected),
+        )
+        fix(obj)
+        left = failing(obj)
+        assert not left, "after repair still fails %s" % sorted(left)
+        return "flagged %s; clean after repair" % ", ".join(sorted(expected))
+
+    test.__name__ = name
+    return test
+
+
+def sphere(name, segments, rings, mat):
+    """A smooth sphere of radius 0.5 standing on z 0, with mat."""
+    import bpy
+    from blendkit import scene, shapes
+
+    me = bpy.data.meshes.new(name)
+    bm = shapes.ball(0.5, 0.5, segments, rings)
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(mat)
+    for poly in me.polygons:
+        poly.use_smooth = True
+    return scene.link(bpy.data.objects.new(name, me))
+
+
+STATE = {}  # objects one test hands to the next
+
+
+def test_bake(out):
+    """Bakes a red-metal high sphere from SRC onto a low one; the images must hold its colour."""
+    from blendkit import audit, bake, materials, scene, uv
+
+    scene.reset()
+    high = scene.stash(
+        sphere("high", 64, 32, materials.principled("red_metal", "#c0392b", 1.0, 0.3)),
+        "high",
+    )
+    low = STATE["ball"] = sphere("ball", 12, 6, materials.principled("tmp", "#ffffff"))
+    uv.unwrap(low, 128)
+    # A 2% cage leaves black holes at this coarse ball's face centres (texture_coverage says so).
+    report = bake.bake(
+        high, low, out, "ball", size=128, samples=2, ao_samples=8, cage=0.05
+    )
+    for key in ("base_color", "normal", "orm"):
+        assert os.path.isfile(report["images"][key]), "no %s image" % key
+    r, g, b = report["stats"]["base_color"]["mean"]
+    assert r > 0.3 and r > 2 * g, (
+        "base colour isn't the source's red metal: mean %s" % [r, g, b]
+    )
+    assert scene.source("high") == high and len(high.data.materials) == 1, (
+        "the source was touched"
+    )
+    result = audit.audit([low])
+    bad = [g["gate"] for g in result["gates"] if not g["ok"]]
+    assert not bad, "the baked ball fails %s" % bad
+    return "base colour mean %s, normal max %s, cage %s m" % (
+        [round(v, 2) for v in (r, g, b)],
+        report["stats"]["normal"]["max"],
+        report["cage_extrusion_m"],
+    )
+
+
+def test_export(out):
+    """Exports the baked ball and re-imports it; the check must pass and leave the scene alone."""
+    import bpy
+    from blendkit import export
+
+    low = STATE["ball"]
+    path = export.export_glb([low], os.path.join(out, "ball.glb"))
+    before = sorted(o.name for o in bpy.data.objects)
+    result = export.check_glb(path, [low], budget=1000, height=1.0)
+    assert result["ok"], "re-import problems: %s" % result["problems"]
+    after = sorted(o.name for o in bpy.data.objects)
+    assert before == after, "the re-import check left %s" % after
+    report = export.audit_glb(path)
+    assert sorted(o.name for o in bpy.data.objects) == before, (
+        "the GLB audit left objects behind"
+    )
+    assert {g["gate"] for g in report["gates"]} >= {
+        "folds",
+        "self_intersections",
+        "texture_coverage",
+    }
+    assert report["objects"], "the GLB audit saw no objects"
+    return "%d triangles, size %s m; GLB audit %s" % (
+        result["found"]["triangles"],
+        result["found"]["dimensions"],
+        "passes"
+        if report["ok"]
+        else "fails " + ", ".join(g["gate"] for g in report["gates"] if not g["ok"]),
+    )
+
+
+def crouching(name="crouch"):
+    """The box skinned to a one-bone rig whose action squashes it to 80% height from frame 1;
+    the scene stands at frame 5. Returns (mesh, armature)."""
+    import bpy
+    from blendkit import scene
+
+    obj = base()
+    rig = scene.link(bpy.data.objects.new("rig", bpy.data.armatures.new("rig")))
+    scene.select([rig])
+    scene.operator(bpy.ops.object.mode_set, [rig], mode="EDIT")
+    bone = rig.data.edit_bones.new("body")
+    bone.head, bone.tail = (0.0, 0.0, 0.0), (0.0, 0.0, 0.6)
+    scene.operator(bpy.ops.object.mode_set, [rig], mode="OBJECT")
+    group = obj.vertex_groups.new(name="body")
+    group.add(range(len(obj.data.vertices)), 1.0, "REPLACE")
+    obj.parent = rig
+    obj.modifiers.new("rig", "ARMATURE").object = rig
+    pose = rig.pose.bones["body"]
+    rig.animation_data_create().action = bpy.data.actions.new(name)
+    for frame in (1, 10):
+        pose.scale = (1.0, 0.8, 1.0)  # the bone's y runs up z
+        pose.keyframe_insert("scale", frame=frame)
+    bpy.context.scene.frame_set(5)
+    return obj, rig
+
+
+def test_export_rest(out):
+    """A skinned box crouched by its action at every frame re-imports to its rest bounds."""
+    import bpy
+    from blendkit import export, scene
+
+    obj, rig = crouching()
+    posed = scene.bounds([obj])
+    assert abs(posed[1].z - posed[0].z - 0.48) < 0.01, (
+        "the rig doesn't crouch the box: %s" % (posed,)
+    )
+    path = export.export_glb([obj], os.path.join(out, "crouch.glb"))
+    result = export.check_glb(path, [obj], height=0.6)
+    assert result["ok"], "re-import problems: %s" % result["problems"]
+    assert rig.data.pose_position == "POSE" and bpy.context.scene.frame_current == 5, (
+        "pose state changed"
+    )
+    report = export.audit_glb(path)
+    assert abs(report["dimensions_m"][2] - 0.6) < 0.006, (
+        "the GLB audit measured %s" % report["dimensions_m"]
+    )
+    return "rest %s m both sides, posed height %.2f m" % (
+        result["found"]["dimensions"],
+        posed[1].z - posed[0].z,
+    )
+
+
+def test_normalize(out):
+    """Imports the GLB, turns, scales and grounds it."""
+    from blendkit import normalize, scene
+
+    scene.reset()
+    obj = normalize.import_source(os.path.join(out, "ball.glb"), "imported")
+    obj.location = (3.0, 1.0, 2.0)
+    report = normalize.normalize(obj, forward="+X", height=2.0)
+    lo, hi = scene.bounds([obj])
+    assert abs(hi.z - lo.z - 2.0) < 1e-3 and abs(lo.z) < 1e-6, "size %s, ground %s" % (
+        hi - lo,
+        lo.z,
+    )
+    assert abs(lo.x + hi.x) < 1e-4 and abs(lo.y + hi.y) < 1e-4, "not centred: %s %s" % (
+        lo,
+        hi,
+    )
+    return "dimensions %s m" % report["dimensions_m"]
+
+
+def test_coplanar_skip():
+    """Over the face limit, coplanar_overlaps reads skipped, never PASS."""
+    from blendkit import audit, scene
+
+    obj = base()
+    report = audit.audit([obj])
+    gate = next(g for g in report["gates"] if g["gate"] == "coplanar_overlaps")
+    assert gate["value"] == 0 and not gate["skipped"], "the clean box: %s" % gate
+    limit = audit.COPLANAR_FACES
+    try:
+        audit.COPLANAR_FACES = len(obj.data.polygons) - 1
+        report = audit.audit([obj])
+        both = audit.audit([obj, scene.link(obj.copy())])
+    finally:
+        audit.COPLANAR_FACES = limit
+    gate = next(g for g in report["gates"] if g["gate"] == "coplanar_overlaps")
+    assert gate["skipped"] and str(gate["value"]).startswith("skipped"), (
+        "one object: %s" % gate
+    )
+    text = audit.format_report(report)
+    row = next(
+        line for line in text.splitlines() if line.startswith("coplanar_overlaps")
+    )
+    assert "SKIP" in row and "PASS" not in row, "the table says %r" % row
+    assert "not measured: coplanar_overlaps" in text.splitlines()[-1], (
+        text.splitlines()[-1]
+    )
+    gate = next(g for g in both["gates"] if g["gate"] == "coplanar_overlaps")
+    assert gate["skipped"], "several objects: %s" % gate
+    return "%r; several objects too" % " ".join(row.split())
+
+
+def test_reduce():
+    """Decimates to a budget, and remeshes with QuadriFlow."""
+    import bpy
+    from blendkit import reduce, repair, scene
+
+    scene.reset()
+    mat = bpy.data.materials.new("tmp")
+    dense = sphere("dense", 64, 32, mat)
+    report = reduce.decimate_to(dense, 500)
+    assert report["triangles"] <= 500, "decimation stopped at %d" % report["triangles"]
+    quads = sphere("quads", 64, 32, mat)
+    repair.repair(quads)
+    remesh = reduce.reduce(quads, 600, prefer="remesh")
+    assert remesh["method"] == "remesh", "QuadriFlow failed: %s" % remesh["failed"]
+    return "decimate steps %s; remesh %d faces" % (report["steps"], remesh["faces"])
+
+
+def test_quadriflow_short_edges():
+    """A manifold sphere with one 0.05 mm edge: QuadriFlow itself rejects it, quadriflow_problems
+    says why, and remesh_quads gets through it; so does a 1 cm sphere."""
+    import bmesh
+    import bpy
+    from blendkit import reduce, repair, scene
+    from mathutils import Matrix
+
+    scene.reset()
+    mat = bpy.data.materials.new("tmp")
+    obj = sphere("short", 32, 16, mat)
+    repair.repair(obj)
+
+    def shorten(bm):
+        bm.edges.ensure_lookup_table()
+        edge = bm.edges[len(bm.edges) // 2]
+        a = edge.verts[0].co.copy()
+        cut = bmesh.ops.subdivide_edges(bm, edges=[edge], cuts=1)["geom_inner"][0]
+        cut.co = a + (cut.co - a).normalized() * 5e-5
+
+    _edit(obj, shorten)
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bad = sum(1 for e in bm.edges if not (e.is_manifold and e.is_contiguous))
+    bm.free()
+    assert not bad, "the sphere has %d non-manifold edges" % bad
+    found = reduce.quadriflow_problems(obj.data)
+    assert found == {"short edges": 1}, "quadriflow_problems found %s" % found
+    try:
+        scene.operator(
+            bpy.ops.object.quadriflow_remesh, [obj], mode="FACES", target_faces=300
+        )
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError(
+            "QuadriFlow accepted the short edge: the preflight is out of date"
+        )
+    report = reduce.remesh_quads(obj, 300)
+    tiny = sphere("tiny", 32, 16, mat)
+    tiny.data.transform(Matrix.Scale(0.02, 4))
+    small = reduce.remesh_quads(tiny, 300)
+    return "QuadriFlow rejects %s; remesh_quads %d faces, 1 cm sphere %d faces" % (
+        found,
+        report["faces"],
+        small["faces"],
+    )
+
+
+def test_sheet(out):
+    """Renders a small sheet; it must not be blank and the silhouette row black on white."""
+    from blendkit import render, scene
+
+    obj = base()
+    path = os.path.join(out, "sheet.png")
+    result = render.sheet(
+        [obj],
+        path,
+        views=["front", "3q_front"],
+        modes=["clay", "silhouette"],
+        width=256,
+    )
+    assert os.path.isfile(path), "no sheet written"
+    px = render.load_pixels(path)
+    assert px.std() > 0.05, "sheet is blank (std %.4f)" % px.std()
+    silhouette = px[px.shape[0] // 2 + 2 :]
+    assert silhouette.min() < 0.05 and silhouette.max() > 0.95, (
+        "silhouette row isn't black on white"
+    )
+    assert not result["blank_tiles"], "blank tiles %s" % result["blank_tiles"]
+    assert not scene.asset_objects()[1:], "the sheet left objects behind"
+    return "%s, %dx%d px, rows %s" % (
+        result["engine"],
+        px.shape[1],
+        px.shape[0],
+        result["order"],
+    )
+
+
+def test_focus(out):
+    """Renders close-ups of a corner of the box, given directly and from an audit report."""
+    from blendkit import render, scene
+
+    obj = base()
+    report = {
+        "dimensions_m": [1.0, 0.8, 0.6],
+        "gates": [
+            {
+                "gate": "folds",
+                "ok": False,
+                "locations": [[0.5, 0.4, 0.6], [-0.5, 0.4, 0.6]],
+            },
+            {"gate": "symmetry", "ok": True, "locations": [[0.0, 0.0, 0.0]]},
+        ],
+    }
+    focuses = render.focuses_from_audit(report)
+    assert [f["centre"] for f in focuses] == [[0.5, 0.4, 0.6], [-0.5, 0.4, 0.6]], (
+        focuses
+    )
+    results = render.focus_sheets(
+        [obj],
+        os.path.join(out, "sheet.png"),
+        focuses[:1],
+        modes=["clay", "wireframe"],
+        width=7 * 48,
+    )
+    path = results[0]["path"]
+    assert path.endswith("sheet_focus1.png") and os.path.isfile(path), (
+        "no focus sheet: %s" % path
+    )
+    px = render.load_pixels(path)
+    assert px.std() > 0.05, "focus sheet is blank (std %.4f)" % px.std()
+    assert not results[0]["blank_tiles"], "blank tiles %s" % results[0]["blank_tiles"]
+    assert not scene.asset_objects()[1:], "the focus sheet left objects behind"
+    return "%dx%d px, rows %s" % (px.shape[1], px.shape[0], results[0]["order"])
+
+
+def test_ownership():
+    """clear_owned removes exactly what own tagged."""
+    import bpy
+    from blendkit import scene
+
+    obj = base()
+    scene.own("selftest", obj, obj.data)
+    gone = scene.clear_owned("selftest")
+    assert gone == 2 and bpy.context.scene.objects.get("crate") is None, (
+        "cleared %d" % gone
+    )
+    return "cleared the owned object and mesh"
+
+
+def main():
+    """Runs every test and exits 1 if any failed."""
+    p = cli.parser("blender-dev selftest", "Self-test blendkit in this Blender.", HELP)
+    p.add_argument("--keep", metavar="DIR", help="write outputs to DIR and keep them")
+    args = cli.parse(p)
+    cli.need_blender(__file__)
+    import shutil
+    import tempfile
+    import traceback
+
+    import bpy
+
+    out = (
+        os.path.abspath(args.keep)
+        if args.keep
+        else tempfile.mkdtemp(prefix="blendkit_selftest_")
+    )
+    os.makedirs(out, exist_ok=True)
+    print(
+        "blendkit selftest on Blender %s, outputs in %s" % (bpy.app.version_string, out)
+    )
+    tests = [("clean audit", test_audit)]
+    tests += [("break: " + b[0], make_break(*b)) for b in breaks()]
+    tests += [("defect: " + d[0], make_defect(*d)) for d in defect_breaks()]
+    tests += [
+        ("bake", lambda: test_bake(out)),
+        ("export + re-import", lambda: test_export(out)),
+        ("export + re-import at rest", lambda: test_export_rest(out)),
+        ("import + normalize", lambda: test_normalize(out)),
+        ("coplanar_overlaps skipped", test_coplanar_skip),
+        ("reduce", test_reduce),
+        ("QuadriFlow short edges", test_quadriflow_short_edges),
+        ("sheet", lambda: test_sheet(out)),
+        ("focus sheet", lambda: test_focus(out)),
+        ("ownership", test_ownership),
+    ]
+    failed = []
+    for name, test in tests:
+        try:
+            print("PASS %s: %s" % (name, test()), flush=True)
+        except Exception as error:
+            failed.append(name)
+            print("FAIL %s: %s" % (name, error), flush=True)
+            traceback.print_exc()
+    if not args.keep:
+        shutil.rmtree(out, ignore_errors=True)
+    print(
+        "selftest: %d/%d passed%s"
+        % (
+            len(tests) - len(failed),
+            len(tests),
+            "; failed: " + ", ".join(failed) if failed else "",
+        )
+    )
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()
