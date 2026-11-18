@@ -4,6 +4,7 @@ import { git } from 'dev-runtime'
 
 import { write } from './selftest-fixture.ts'
 import type { Checker } from './selftest-tally.ts'
+import { figureRig, hipsWalk, walkDiff } from './selftest-verdicts.ts'
 
 const rigFiles: Readonly<Record<string, string>> = {
   'rig/figure.tscn': `[gd_scene format=3]
@@ -84,45 +85,6 @@ _data = {
 &"walk": SubResource("walk")
 }
 `,
-}
-
-type Rig = {
-  skeletons?: { bones: { name: string; parent: string; global: number[] }[] }[]
-  attachments?: { bone: string }[]
-}
-type Diff = { diff?: { onlyOurs?: string[]; largest?: { track: string; max: number }[] }[] }
-
-/** The figure's hand, under its hips 0.5 m out and 1.25 m up, and the grip on it. */
-function figureRig(data: unknown): string | null {
-  const rig = data as Rig
-  const hand = rig.skeletons?.[0]?.bones.find((bone) => bone.name === 'Hand')
-  if (hand?.parent !== 'Hips') return `Hand's parent is ${hand?.parent ?? 'missing'}, wanted Hips`
-  if (hand.global.join(',') !== '0.5,1.25,0')
-    return `Hand at ${hand.global.join(',')}, wanted 0.5,1.25,0`
-  return rig.attachments?.[0]?.bone === 'Hand' ? null : 'no attachment on Hand'
-}
-
-/** The walks' comparison: the hips' rotation only here, and their position 1 m apart at most. */
-function walkDiff(data: unknown): string | null {
-  const [pair] = (data as Diff).diff ?? []
-  if (pair?.onlyOurs?.join() !== 'Skeleton3D:Hips (rotation)')
-    return `only here: ${pair?.onlyOurs?.join() ?? 'none'}, wanted the hips' rotation`
-  const [largest] = pair.largest ?? []
-  return largest?.track === 'Skeleton3D:Hips (position)' && Math.abs(largest.max - 1) < 0.01
-    ? null
-    : `largest difference ${JSON.stringify(largest)}, wanted the hips' position by 1 m`
-}
-
-/** The clips' first root travel, when it is the hips' 2 m walk turning 90 degrees. */
-function hipsWalk(data: unknown): string | null {
-  const [clip] =
-    (data as { clips?: { root: { bone: string; ground: number; turn: number } | null }[] }).clips ??
-    []
-  const root = clip?.root
-  if (root?.bone !== 'Hips') return `root bone ${root?.bone ?? 'none'}, wanted Hips`
-  return Math.abs(root.ground - 2) < 0.01 && Math.abs(Math.abs(root.turn) - 90) < 0.5
-    ? null
-    : `hips moved ${root.ground} m and turned ${root.turn} deg, wanted 2 m and 90`
 }
 
 export function rigChecks(tally: Checker): void {

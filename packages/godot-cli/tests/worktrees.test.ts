@@ -160,7 +160,7 @@ it.skipIf(!isolation)(
     const engine = join(f.bin, 'exporting-godot')
     writeFileSync(
       engine,
-      `#!/usr/bin/env bash\nfor a; do last=$a; done\ncase " $* " in *" --export-"*) printf build >"$last"; exit 0 ;; esac\nexec ${f.godot} "$@"\n`,
+      `#!/bin/sh\nfor a; do last=$a; done\ncase " $* " in *" --export-"*) printf build >"$last"; exit 0 ;; esac\nexec ${f.godot} "$@"\n`,
     )
     chmodSync(engine, 0o755)
     const result = await inProcess(root, 'export', {}, f.env({ GODOT: engine }))

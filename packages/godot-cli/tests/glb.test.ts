@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import '../src/operations/assets-glb.ts'
 import { execute } from '../src/core/operations.ts'
 import { readGltf, writeGltf } from '../src/operations/glb-file.ts'
+import { infoText } from '../src/operations/glb-info-text.ts'
 import { gltfInfo } from '../src/operations/glb-info.ts'
 import { applyPatch } from '../src/operations/json-patch.ts'
 import { defined, fixture } from './fixtures.ts'
@@ -101,6 +102,50 @@ describe('glTF info', () => {
     expect(info.nodes.map((node) => node.parent)).toEqual([null, 0, 0])
     expect(info.skins[0]?.root).toBe('Hips')
     expect(info.animations[0]).toMatchObject({ seconds: 1, paths: { rotation: 1 } })
+  })
+})
+
+describe('glTF info text', () => {
+  const text = (json: unknown) => infoText({ ...gltfInfo(json), file: 'tri.glb', kind: 'glb' })
+
+  it('heads each section with its count and indents each node under its parent', () => {
+    const shown = text(triangle)
+    expect(shown).toMatch(/^tri\.glb: glb, from test\n/u)
+    expect(shown).toContain('\nmeshes (1):\n')
+    expect(shown).toMatch(/\n {2}0 Root\n {4}1 Body mesh 0 skin 0\n {4}2 Hips$/u)
+  })
+
+  it("names a material's colour, blending, extensions and missing texture, and each image's data", () => {
+    const shown = text({
+      ...triangle,
+      extensionsUsed: ['KHR_materials_unlit'],
+      materials: [
+        {
+          name: 'Glass',
+          pbrMetallicRoughness: { baseColorFactor: [1, 0.5, 0.25, 1] },
+          normalTexture: { index: 9 },
+          alphaMode: 'BLEND',
+          doubleSided: true,
+          extensions: { KHR_materials_unlit: {} },
+        },
+        { name: 'Plain' },
+      ],
+      images: [{ name: 'packed', bufferView: 0, mimeType: 'image/png' }, { name: 'empty' }],
+    })
+    expect(shown).toContain('extensions: KHR_materials_unlit')
+    expect(shown).toMatch(/0 Glass: base 1,0.5,0.25,1, .*normal=image \?, BLEND, double-sided/u)
+    expect(shown).toMatch(/1 Plain: no base colour, metallic 1, roughness 1$/mu)
+    expect(shown).toContain('0 packed: embedded image/png 5 bytes')
+    expect(shown).toContain('1 empty: no data')
+  })
+
+  it('leaves out what the asset lacks and cuts a long node tree, saying how to list it all', () => {
+    const nodes = Array.from({ length: 400 }, (_, at) => ({ name: `n${at}` }))
+    const shown = text({ asset: { version: '2.0' }, nodes })
+    expect(shown).toMatch(/^tri\.glb: glb\nnodes \(400\):\n/u)
+    expect(shown).not.toContain('meshes')
+    expect(shown).not.toContain('n399')
+    expect(shown).toMatch(/more nodes \(--json lists all\)$/u)
   })
 })
 

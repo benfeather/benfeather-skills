@@ -15,7 +15,7 @@ import { assertGameClock } from './wall-clock.ts'
  * Requires the lint to pass. Its failure names each over-long `func` line: gdscript-formatter
  * 0.27.0 measures a signature without its return type, so it joins a wrapped one past the limit.
  */
-export function requireLint(result: Readonly<ProcessResult>, root: string): void {
+function requireLint(result: Readonly<ProcessResult>, root: string): void {
   try {
     requireSuccess(result)
   } catch (error) {

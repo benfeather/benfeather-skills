@@ -57,36 +57,54 @@ function histogramMedian(counts: Readonly<Uint32Array>, total: number): number {
   return 255
 }
 
-/** A region's mean and median colour, luma spread, hot pixels and brightest point. */
-export function regionStats(raster: Raster, box: Box, hot: number): RegionStats {
-  const histograms = [0, 1, 2, 3].map(() => new Uint32Array(256))
+/** The pixel at a data offset as its r, g, b and luma. */
+function levels(raster: Raster, at: number): readonly number[] {
+  const [r = 0, g = 0, b = 0] = raster.data.subarray(at, at + 3)
+  return [r, g, b, luma(r, g, b)]
+}
+
+/**
+ * Running totals over a region's pixels, per channel in r, g, b, luma order: `add` folds in a
+ * pixel's levels, `stats` reads the region's stats out; `hot` is the hot luma threshold.
+ */
+function regionTally(box: Box, hot: number) {
   const sums = [0, 0, 0, 0]
+  const histograms = [0, 1, 2, 3].map(() => new Uint32Array(256))
   let squares = 0
   let hotCount = 0
   let peak = { x: box.x0, y: box.y0, luma: -1 }
-  for (const [at, x, y] of offsets(raster, box)) {
-    const rgb = [raster.data[at] ?? 0, raster.data[at + 1] ?? 0, raster.data[at + 2] ?? 0]
-    const value = luma(rgb[0] ?? 0, rgb[1] ?? 0, rgb[2] ?? 0)
-    for (const [channel, level] of [...rgb, value].entries()) {
+  const add = (x: number, y: number, pixel: readonly number[]) => {
+    for (const [channel, level] of pixel.entries()) {
       sums[channel] = (sums[channel] ?? 0) + level
       const bins = histograms[channel] ?? new Uint32Array(256)
       bins[Math.round(level)] = (bins[Math.round(level)] ?? 0) + 1
     }
+    const value = pixel[3] ?? 0
     squares += value * value
     if (value >= hot) hotCount++
     if (value > peak.luma) peak = { x, y, luma: value }
   }
-  const pixels = (box.x1 - box.x0) * (box.y1 - box.y0)
-  const [r, g, b, l] = sums.map((sum) => sum / pixels)
-  const [mr, mg, mb, ml] = histograms.map((bins) => histogramMedian(bins, pixels))
-  return {
-    pixels,
-    mean: colour(r ?? 0, g ?? 0, b ?? 0),
-    median: { r: mr ?? 0, g: mg ?? 0, b: mb ?? 0, luma: ml ?? 0 },
-    spread: round(Math.sqrt(Math.max(0, squares / pixels - (l ?? 0) ** 2))),
-    hot: hotCount,
-    peak: { ...peak, luma: round(peak.luma) },
+  const stats = (): RegionStats => {
+    const pixels = (box.x1 - box.x0) * (box.y1 - box.y0)
+    const [r = 0, g = 0, b = 0, l = 0] = sums.map((sum) => sum / pixels)
+    const [mr = 0, mg = 0, mb = 0, ml = 0] = histograms.map((bins) => histogramMedian(bins, pixels))
+    return {
+      pixels,
+      mean: colour(r, g, b),
+      median: { r: mr, g: mg, b: mb, luma: ml },
+      spread: round(Math.sqrt(Math.max(0, squares / pixels - l ** 2))),
+      hot: hotCount,
+      peak: { ...peak, luma: round(peak.luma) },
+    }
   }
+  return { add, stats }
+}
+
+/** A region's mean and median colour, luma spread, hot pixels and brightest point. */
+export function regionStats(raster: Raster, box: Box, hot: number): RegionStats {
+  const tally = regionTally(box, hot)
+  for (const [at, x, y] of offsets(raster, box)) tally.add(x, y, levels(raster, at))
+  return tally.stats()
 }
 
 /** The largest absolute change of a pixel's three channels between A and B. */

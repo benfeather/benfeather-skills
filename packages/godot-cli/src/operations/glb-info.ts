@@ -177,31 +177,37 @@ function meshes(gltf: Gltf): GltfInfo['meshes'] {
   }))
 }
 
+type Material = Gltf['materials'][number]
+type Pbr = NonNullable<Material['pbrMetallicRoughness']>
+
+/** The image each of a material's texture slots shows, by slot; null where its texture has none. */
+function materialTextures(gltf: Gltf, material: Material, pbr: Pbr): Record<string, number | null> {
+  const slots = {
+    baseColor: pbr.baseColorTexture,
+    metallicRoughness: pbr.metallicRoughnessTexture,
+    normal: material.normalTexture,
+    occlusion: material.occlusionTexture,
+    emissive: material.emissiveTexture,
+  }
+  const textures: Record<string, number | null> = {}
+  for (const [slot, texture] of Object.entries(slots))
+    if (texture !== undefined) textures[slot] = gltf.textures[texture.index]?.source ?? null
+  return textures
+}
+
 function materials(gltf: Gltf): GltfInfo['materials'] {
-  const image = (slot: Readonly<{ index: number }> | undefined) =>
-    slot === undefined ? undefined : (gltf.textures[slot.index]?.source ?? null)
   return gltf.materials.map((material, at) => {
-    const pbr = material.pbrMetallicRoughness
-    const slots = {
-      baseColor: image(pbr?.baseColorTexture),
-      metallicRoughness: image(pbr?.metallicRoughnessTexture),
-      normal: image(material.normalTexture),
-      occlusion: image(material.occlusionTexture),
-      emissive: image(material.emissiveTexture),
-    }
-    const textures: Record<string, number | null> = {}
-    for (const [slot, found] of Object.entries(slots))
-      if (found !== undefined) textures[slot] = found
+    const pbr: Pbr = material.pbrMetallicRoughness ?? {}
     return {
       index: at,
       name: orName(material.name, 'material', at),
-      baseColor: pbr?.baseColorFactor ?? null,
+      baseColor: pbr.baseColorFactor ?? null,
       // The glTF defaults: a material with no factor is fully metallic and rough.
-      metallic: pbr?.metallicFactor ?? 1,
-      roughness: pbr?.roughnessFactor ?? 1,
+      metallic: pbr.metallicFactor ?? 1,
+      roughness: pbr.roughnessFactor ?? 1,
       alphaMode: material.alphaMode ?? 'OPAQUE',
       doubleSided: material.doubleSided ?? false,
-      textures,
+      textures: materialTextures(gltf, material, pbr),
       extensions: Object.keys(material.extensions ?? {}),
     }
   })

@@ -8,7 +8,14 @@ import { z } from 'zod'
 import { define, type Context, jobOf } from '../core/operations.ts'
 import { recordVideo, type VideoReport } from './scenario-video.ts'
 import { drawnRender, outputFolder, resolution, resolutionArgs } from './scene-options.ts'
-import { rendererFact, requireStage, runStage, sceneFields, timeoutField } from './scene-stage.ts'
+import {
+  rendererFact,
+  requireStage,
+  runStage,
+  sceneFields,
+  timeoutField,
+  type Staged,
+} from './scene-stage.ts'
 
 const stripColumns = 8
 const stripTileWidth = 320
@@ -76,7 +83,8 @@ async function drawStrip(
   return null
 }
 
-interface MovieData {
+/** What scene movie reports. */
+export interface MovieData {
   readonly renderer: string
   readonly frames: string
   readonly video: VideoReport
@@ -113,19 +121,9 @@ define({
   needs: { disk: true, memory: true },
   dev: true,
   handler: async (ctx, input): Promise<MovieData> => {
-    const window = input.strip === undefined ? undefined : stripWindow(input.strip, input.seconds)
-    const out = outputFolder(ctx, input.out, 'movie')
     const avi = join(jobOf(ctx).directory, 'movie.avi')
-    const frames = Math.max(1, Math.round(input.seconds * input.fps))
-    const extra = [
-      ...resolutionArgs(input.resolution),
-      '--write-movie',
-      avi,
-      '--fixed-fps',
-      String(input.fps),
-      '--quit-after',
-      String(frames),
-    ]
+    const { window, frames, extra } = movieRecording(input, avi)
+    const out = outputFolder(ctx, input.out, 'movie')
     const staged = await runStage(
       ctx,
       input,
@@ -133,11 +131,7 @@ define({
       { render: input.render, timeout: input.timeout, extra },
     )
     requireStage(staged, 'SCENE_MOVIE_FAILED', 'scene movie', input.allowErrors)
-    if (!existsSync(avi) || statSync(avi).size === 0)
-      throw new ToolError(
-        'SCENE_MOVIE_FAILED',
-        `The movie writer wrote no AVI. Its log: ${staged.result.log ?? 'none'}.`,
-      )
+    requireAvi(avi, staged)
     const strip = await movieStrip(ctx, {
       avi,
       png: join(out, 'strip.png'),
@@ -153,18 +147,63 @@ define({
         rate: 2,
       },
     )
-    if (video.error !== undefined) throw new ToolError('SCENE_MOVIE_FAILED', video.error, video)
-    return {
-      renderer: rendererFact(staged),
-      frames: `${frames} at ${input.fps} fps`,
-      video,
-      ...(strip === undefined ? {} : { strip }),
-    }
+    return movieData(staged, { frames, fps: input.fps, video, strip })
   },
 })
 
+/**
+ * What a recording takes: the strip window (checked before Godot starts), the frames to record and
+ * the engine arguments that record them into avi.
+ */
+export function movieRecording(
+  input: Readonly<{
+    seconds: number
+    fps: number
+    strip?: string | undefined
+    resolution?: string | undefined
+  }>,
+  avi: string,
+): { window: readonly [number, number] | undefined; frames: number; extra: string[] } {
+  const window = input.strip === undefined ? undefined : stripWindow(input.strip, input.seconds)
+  const frames = Math.max(1, Math.round(input.seconds * input.fps))
+  const extra = [
+    ...resolutionArgs(input.resolution),
+    '--write-movie',
+    avi,
+    '--fixed-fps',
+    String(input.fps),
+    '--quit-after',
+    String(frames),
+  ]
+  return { window, frames, extra }
+}
+
+/** Fails with SCENE_MOVIE_FAILED, naming the run's log, when the movie writer left no AVI. */
+export function requireAvi(avi: string, staged: Staged): void {
+  if (existsSync(avi) && statSync(avi).size > 0) return
+  throw new ToolError(
+    'SCENE_MOVIE_FAILED',
+    `The movie writer wrote no AVI. Its log: ${staged.result.log ?? 'none'}.`,
+  )
+}
+
+/** The movie report; fails with SCENE_MOVIE_FAILED when the video could not be made. */
+export function movieData(
+  staged: Staged,
+  made: Readonly<{ frames: number; fps: number; video: VideoReport; strip: string | undefined }>,
+): MovieData {
+  const { video, strip } = made
+  if (video.error !== undefined) throw new ToolError('SCENE_MOVIE_FAILED', video.error, video)
+  return {
+    renderer: rendererFact(staged),
+    frames: `${made.frames} at ${made.fps} fps`,
+    video,
+    ...(strip === undefined ? {} : { strip }),
+  }
+}
+
 /** The strip's line: its PNG and what it holds, or why there is none; undefined when not asked. */
-async function movieStrip(
+export async function movieStrip(
   ctx: Context,
   {
     avi,

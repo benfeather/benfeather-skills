@@ -7,6 +7,44 @@ import { define } from '../core/operations.ts'
 import { clipsText, rigText, type ClipsOutcome, type RigOutcome } from './scene-rig-text.ts'
 import { requireStage, runJob, sceneFields, scenePath, timeoutField } from './scene-stage.ts'
 
+/** What gd/inspect_clips.gd reads from its job file. */
+export type ClipsJob = Readonly<{
+  mode: 'clips'
+  scene: string
+  clip: string
+  bone: string
+  detail: boolean
+  rootBone: string
+  other: string
+  top: number
+}>
+
+/**
+ * The job for gd/inspect_clips.gd: the clips of scene, compared with other unless it is '',
+ * filtered as asked; a clip or bone filter also asks for each clip's tracks.
+ */
+export function clipsJob(
+  scene: string,
+  other: string,
+  input: Readonly<{
+    clip?: string | undefined
+    bone?: string | undefined
+    rootBone?: string | undefined
+    top: number
+  }>,
+): ClipsJob {
+  return {
+    mode: 'clips',
+    scene,
+    clip: input.clip ?? '',
+    bone: input.bone ?? '',
+    detail: input.clip !== undefined || input.bone !== undefined,
+    rootBone: input.rootBone ?? '',
+    other,
+    top: input.top,
+  }
+}
+
 const loadNote =
   'Godot instances a scene without adding it to the tree, so no _ready runs, though loading compiles its scripts (running their static initialisers).'
 
@@ -79,16 +117,8 @@ define({
   dev: true,
   handler: async (ctx, input) => {
     const scene = scenePath(ctx, input.scene)
-    const job = {
-      mode: 'clips',
-      scene,
-      clip: input.clip ?? '',
-      bone: input.bone ?? '',
-      detail: input.clip !== undefined || input.bone !== undefined,
-      rootBone: input.rootBone ?? '',
-      other: input.diff === undefined ? '' : scenePath(ctx, input.diff),
-      top: input.top,
-    }
+    const other = input.diff === undefined ? '' : scenePath(ctx, input.diff)
+    const job = clipsJob(scene, other, input)
     const staged = await runJob(ctx, 'inspect_clips.gd', job, {
       render: 'headless',
       timeout: input.timeout,

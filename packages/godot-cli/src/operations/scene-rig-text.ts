@@ -1,6 +1,6 @@
 // What scene rig's and scene clips' runners report, and its plain-text view.
 
-type Vector = readonly [number, number, number]
+export type Vector = readonly [number, number, number]
 
 /** A bone as gd/inspect_rig.gd reports it. */
 export type Bone = Readonly<{
@@ -37,7 +37,7 @@ export type RigOutcome = Readonly<{
 }>
 
 /** A clip's root bone travel, as gd/inspect_clips.gd reports it. */
-type Travel = Readonly<{
+export type Travel = Readonly<{
   bone: string
   start: Vector
   end: Vector
@@ -48,7 +48,7 @@ type Travel = Readonly<{
 }>
 
 /** A track, listed when scene clips is narrowed by clip or bone. */
-type Track = Readonly<{
+export type Track = Readonly<{
   path: string
   type: string
   keys: number
@@ -60,7 +60,7 @@ type Track = Readonly<{
 }>
 
 /** One pair of clips scene clips --diff compared, or a clip only one side has. */
-type ClipPair = Readonly<{
+export type ClipPair = Readonly<{
   clip: string
   other: string
   missing: boolean
@@ -116,34 +116,53 @@ function cut(lines: readonly string[]): string[] {
     : [...lines]
 }
 
+type Skeleton = NonNullable<RigOutcome['skeletons']>[number]
+type Mesh = NonNullable<RigOutcome['meshes']>[number]
+type Player = NonNullable<RigOutcome['players']>[number]
+
+/** A bone's line, indented by its depth, its scale shown only when it is not 1. */
+function boneLine(bone: Bone): string {
+  const scale = bone.scale.every((axis) => axis === 1) ? '' : ` scale (${list(bone.scale)})`
+  return `${'  '.repeat(bone.depth + 1)}[${bone.index}] ${bone.name}  rest (${list(bone.origin)}) rot (${list(bone.rotation)}) deg${scale}  at (${list(bone.global)})`
+}
+
+/** A skeleton's heading, then a line for each bone `glob` matches, or every bone with no glob. */
+function skeletonLines(skeleton: Skeleton, glob: string): string[] {
+  const bones = skeleton.bones.filter((bone) => glob === '' || globMatches(bone.name, glob))
+  const matching = glob === '' ? '' : `, ${bones.length} matching ${glob}`
+  return [
+    `skeleton ${skeleton.path}: ${skeleton.bones.length} bones${matching}`,
+    ...bones.map((bone) => boneLine(bone)),
+  ]
+}
+
+function meshLine(mesh: Mesh): string {
+  const skin = mesh.skinned ? `skinned to ${mesh.skeleton || '?'}` : 'not skinned'
+  const shapes = mesh.blendShapes > 0 ? `, ${mesh.blendShapes} blend shapes` : ''
+  return `mesh ${mesh.path}: ${skin}, ${mesh.surfaces} surfaces [${mesh.materials.join(', ')}]${shapes}`
+}
+
+/** Each of a player's libraries, its clips listed under it. */
+function playerLines(player: Player): string[] {
+  return player.libraries.flatMap((library) => [
+    `player ${player.path} library "${library.name}": ${library.clips.length} clips`,
+    ...library.clips.map(
+      (clip) => `  ${clip.name}  ${clip.length} s, loop ${clip.loop}, ${clip.tracks} tracks`,
+    ),
+  ])
+}
+
 /** The rig as lines: each skeleton's bone tree, then meshes, attachments and players. */
 export function rigText(rig: RigOutcome & Readonly<{ scene: string; bone: string }>): string {
-  const lines = [`${rig.scene}:`]
-  for (const skeleton of rig.skeletons ?? []) {
-    const bones = skeleton.bones.filter(
-      (bone) => rig.bone === '' || globMatches(bone.name, rig.bone),
-    )
-    lines.push(
-      `skeleton ${skeleton.path}: ${skeleton.bones.length} bones${rig.bone === '' ? '' : `, ${bones.length} matching ${rig.bone}`}`,
-    )
-    for (const bone of bones)
-      lines.push(
-        `${'  '.repeat(bone.depth + 1)}[${bone.index}] ${bone.name}  rest (${list(bone.origin)}) rot (${list(bone.rotation)}) deg${bone.scale.every((axis) => axis === 1) ? '' : ` scale (${list(bone.scale)})`}  at (${list(bone.global)})`,
-      )
-  }
-  for (const mesh of rig.meshes ?? [])
-    lines.push(
-      `mesh ${mesh.path}: ${mesh.skinned ? `skinned to ${mesh.skeleton || '?'}` : 'not skinned'}, ${mesh.surfaces} surfaces [${mesh.materials.join(', ')}]${mesh.blendShapes > 0 ? `, ${mesh.blendShapes} blend shapes` : ''}`,
-    )
-  for (const attachment of rig.attachments ?? [])
-    lines.push(`attachment ${attachment.path} on ${attachment.bone}`)
-  for (const player of rig.players ?? [])
-    for (const library of player.libraries) {
-      lines.push(`player ${player.path} library "${library.name}": ${library.clips.length} clips`)
-      for (const clip of library.clips)
-        lines.push(`  ${clip.name}  ${clip.length} s, loop ${clip.loop}, ${clip.tracks} tracks`)
-    }
-  return cut(lines).join('\n')
+  return cut([
+    `${rig.scene}:`,
+    ...(rig.skeletons ?? []).flatMap((skeleton) => skeletonLines(skeleton, rig.bone)),
+    ...(rig.meshes ?? []).map((mesh) => meshLine(mesh)),
+    ...(rig.attachments ?? []).map(
+      (attachment) => `attachment ${attachment.path} on ${attachment.bone}`,
+    ),
+    ...(rig.players ?? []).flatMap((player) => playerLines(player)),
+  ]).join('\n')
 }
 
 function travelText(root: Travel | null): string {
@@ -166,30 +185,34 @@ function pairText(pair: ClipPair): string[] {
   ]
 }
 
+type Clip = NonNullable<ClipsOutcome['clips']>[number]
+
+function trackLine(track: Track): string {
+  const compressed = track.compressed ? ' compressed' : ''
+  return `  ${track.path} ${track.type}${compressed}: ${track.keys} keys ${track.times[0]}..${track.times[1]} s, ${track.first} -> ${track.last}`
+}
+
+/** A clip's line and root travel, then its tracks when they are listed. */
+function clipLines(clip: Clip): string[] {
+  const types = Object.entries(clip.types).map(([type, count]) => `${type} ${count}`)
+  return [
+    `${clip.name}  ${clip.length} s, loop ${clip.loop}, ${clip.tracks} tracks (${types.join(', ')}); ${travelText(clip.root)}`,
+    ...(clip.trackList ?? []).map((track) => trackLine(track)),
+  ]
+}
+
 /** Each clip's line and travel, its tracks when listed, then any comparison. */
 export function clipsText(
   found: ClipsOutcome & Readonly<{ scene: string; other: string }>,
 ): string {
-  const count = found.clips?.length ?? 0
-  const lines = [
-    count === 0
+  const clips = found.clips ?? []
+  const heading =
+    clips.length === 0
       ? `${found.scene}: no clip matches; its clips: ${(found.names ?? []).join(', ')}`
-      : `${found.scene}: ${count} clips`,
-  ]
-  for (const clip of found.clips ?? []) {
-    const types = Object.entries(clip.types).map(([type, count]) => `${type} ${count}`)
-    lines.push(
-      `${clip.name}  ${clip.length} s, loop ${clip.loop}, ${clip.tracks} tracks (${types.join(', ')}); ${travelText(clip.root)}`,
-    )
-    for (const track of clip.trackList ?? [])
-      lines.push(
-        `  ${track.path} ${track.type}${track.compressed ? ' compressed' : ''}: ${track.keys} keys ${track.times[0]}..${track.times[1]} s, ${track.first} -> ${track.last}`,
-      )
-  }
-  if (found.other !== '')
-    lines.push(
-      `compared with ${found.other}:`,
-      ...(found.diff ?? []).flatMap((pair) => pairText(pair)),
-    )
-  return cut(lines).join('\n')
+      : `${found.scene}: ${clips.length} clips`
+  const comparison =
+    found.other === ''
+      ? []
+      : [`compared with ${found.other}:`, ...(found.diff ?? []).flatMap((pair) => pairText(pair))]
+  return cut([heading, ...clips.flatMap((clip) => clipLines(clip)), ...comparison]).join('\n')
 }

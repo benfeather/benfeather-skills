@@ -16,6 +16,7 @@ import {
   sceneFields,
   scenePath,
   timeoutField,
+  type Staged,
 } from './scene-stage.ts'
 import { contactSheet } from './visuals.ts'
 
@@ -30,7 +31,7 @@ const point = z.string().regex(/^-?[\d.]+,-?[\d.]+,-?[\d.]+$/u, 'x,y,z, such as 
 /** X,y,z as three numbers. */
 const coordinates = (text: string) => text.split(',').map(Number)
 
-interface InspectedNode {
+export interface InspectedNode {
   readonly path: string
   readonly name: string
   readonly type: string
@@ -42,7 +43,7 @@ interface InspectedNode {
   readonly props: readonly (readonly [string, string])[]
 }
 
-interface InspectedConnection {
+export interface InspectedConnection {
   readonly source: string
   readonly signal: string
   readonly target: string
@@ -58,28 +59,41 @@ export function nodeDepth(path: string): number {
   return bare === '.' || bare === '' ? 0 : bare.split('/').length
 }
 
+/** `<- scene` for an instanced scene, marked when it is a placeholder; nothing for any other node. */
+function instancePart(node: InspectedNode): string[] {
+  if (node.instance === '') return []
+  return [`<- ${node.instance}${node.placeholder ? ' (placeholder)' : ''}`]
+}
+
+/** A node's line: % for a unique name, its name, (type), its script, instanced scene and groups. */
+function nodeLine(node: InspectedNode): string {
+  return [
+    `${node.unique ? '%' : ''}${node.name}`,
+    `(${node.type === '' ? 'override' : node.type})`,
+    ...(node.script === '' ? [] : [node.script]),
+    ...instancePart(node),
+    ...(node.groups.length === 0 ? [] : [`[${node.groups.join(', ')}]`]),
+  ].join(' ')
+}
+
+/** A node's line indented by its depth, then its stored props when asked. */
+function nodeLines(node: InspectedNode, depth: number, props: boolean): string[] {
+  const indent = '  '.repeat(depth)
+  const own = indent + nodeLine(node)
+  if (!props) return [own]
+  return [own, ...node.props.map(([name, value]) => `${indent}    ${name} = ${value}`)]
+}
+
 /** One line per node down to maxDepth, indented by depth, with its stored props when asked. */
 export function sceneTree(
   nodes: readonly InspectedNode[],
   maxDepth: number | undefined,
   props: boolean,
 ): string[] {
-  const lines: string[] = []
-  for (const node of nodes) {
+  const lines = nodes.flatMap((node) => {
     const depth = nodeDepth(node.path)
-    if (maxDepth !== undefined && depth > maxDepth) continue
-    const indent = '  '.repeat(depth)
-    const parts = [
-      `${node.unique ? '%' : ''}${node.name}`,
-      `(${node.type === '' ? 'override' : node.type})`,
-    ]
-    if (node.script !== '') parts.push(node.script)
-    if (node.instance !== '')
-      parts.push(`<- ${node.instance}${node.placeholder ? ' (placeholder)' : ''}`)
-    if (node.groups.length > 0) parts.push(`[${node.groups.join(', ')}]`)
-    lines.push(indent + parts.join(' '))
-    if (props) for (const [name, value] of node.props) lines.push(`${indent}    ${name} = ${value}`)
-  }
+    return maxDepth !== undefined && depth > maxDepth ? [] : nodeLines(node, depth, props)
+  })
   return lines.length > shownLines
     ? [...lines.slice(0, shownLines), `... ${lines.length - shownLines} more lines: use --depth`]
     : lines
@@ -158,7 +172,8 @@ define({
   },
 })
 
-interface Shot {
+/** One shot the runner took: its label and saved PNG with size and luminance, or its error. */
+export interface Shot {
   readonly label: string
   readonly path?: string
   readonly size?: readonly [number, number]
@@ -186,18 +201,55 @@ export function shotCameras(
 }
 
 /** A shot's line: its PNG, size and luminance, or its error. */
-export function describeShot(shot: Shot): string {
+function describeShot(shot: Shot): string {
   if (shot.error !== undefined) return `${shot.label}: ERROR ${shot.error}`
   const [width, height] = shot.size ?? [0, 0]
   return `${shot.path}  ${width}x${height}  luma mean ${(shot.mean ?? 0).toFixed(1)} std ${(shot.std ?? 0).toFixed(1)}  (${shot.label})`
 }
 
-interface ShotData {
+/** A shot the runner saved a PNG for. */
+type SavedShot = Shot & { readonly path: string }
+
+/** What scene shot reports. */
+export interface ShotData {
   readonly renderer: string
   readonly out: string
   readonly shots: readonly string[]
   readonly sheet?: string
   readonly warning?: string
+}
+
+/** The shots the runner reports, saved or not. */
+const shotsOf = (staged: Staged): readonly Shot[] => (staged.outcome['shots'] ?? []) as Shot[]
+
+/** The shots that saved a PNG. */
+const savedShots = (shots: readonly Shot[]): SavedShot[] =>
+  shots.flatMap((shot) => (shot.path === undefined ? [] : [{ ...shot, path: shot.path }]))
+
+/** Fails with SCENE_SHOT_FAILED when the run failed, or logged errors not allowed, or shot nothing. */
+function requireShots(staged: Staged, shots: readonly Shot[], allowErrors: boolean): void {
+  requireStage(staged, 'SCENE_SHOT_FAILED', 'scene shot', allowErrors)
+  if (shots.length === 0) throw new ToolError('SCENE_SHOT_FAILED', 'The runner saved no shots.')
+}
+
+/**
+ * The shot report: the renderer, the output folder, each shot's line and the sheet when one was
+ * made, with a warning when any shot looks blank.
+ */
+export function shotData(
+  staged: Staged,
+  found: Readonly<{ out: string; shots: readonly Shot[]; sheet: string | undefined }>,
+): ShotData {
+  const blank = found.shots.filter((shot) => (shot.std ?? blankSpread) < blankSpread).length
+  return {
+    renderer: rendererFact(staged),
+    out: found.out,
+    shots: found.shots.map((shot) => describeShot(shot)),
+    ...(found.sheet === undefined ? {} : { sheet: found.sheet }),
+    ...(blank > 0
+      ? { warning: `${blank} shots look blank (luminance spread under ${blankSpread})` }
+      : {}),
+  }
 }
 
 define({
@@ -252,29 +304,23 @@ define({
       timeout: input.timeout,
       extra: resolutionArgs(input.resolution),
     })
-    const shots = (staged.outcome['shots'] ?? []) as Shot[]
-    for (const shot of shots) if (shot.path !== undefined) jobOf(ctx).artifact(shot.path)
-    requireStage(staged, 'SCENE_SHOT_FAILED', 'scene shot', input.allowErrors)
-    if (shots.length === 0) throw new ToolError('SCENE_SHOT_FAILED', 'The runner saved no shots.')
-    const blank = shots.filter((shot) => (shot.std ?? blankSpread) < blankSpread).length
-    const saved = shots.filter((shot) => shot.path !== undefined)
-    const sheet =
-      input.sheet && saved.length > 0
-        ? await shotSheet(ctx, saved, join(out, 'sheet.png'))
-        : undefined
-    return {
-      renderer: rendererFact(staged),
-      out,
-      shots: shots.map((shot) => describeShot(shot)),
-      ...(sheet === undefined ? {} : { sheet }),
-      ...(blank > 0
-        ? { warning: `${blank} shots look blank (luminance spread under ${blankSpread})` }
-        : {}),
-    }
+    const shots = shotsOf(staged)
+    const saved = savedShots(shots)
+    // Each saved PNG is the job's, even when the run then fails.
+    for (const shot of saved) jobOf(ctx).artifact(shot.path)
+    requireShots(staged, shots, input.allowErrors)
+    const sheet = input.sheet ? await shotSheet(ctx, saved, join(out, 'sheet.png')) : undefined
+    return shotData(staged, { out, shots, sheet })
   },
 })
 
-async function shotSheet(ctx: Context, shots: readonly Shot[], output: string): Promise<string> {
+/** Tiles the saved shots, labelled, into one PNG at output; undefined when none was saved. */
+async function shotSheet(
+  ctx: Context,
+  shots: readonly SavedShot[],
+  output: string,
+): Promise<string | undefined> {
+  if (shots.length === 0) return undefined
   await contactSheet(ctx, {
     output,
     images: shots.map((shot) => `${shot.path}=${shot.label}`),

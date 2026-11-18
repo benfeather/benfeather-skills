@@ -25,14 +25,36 @@ export interface Expectation {
   readonly data?: (data: unknown) => string | null
 }
 
+/** A godot-dev command's output, as run in the fixture. */
+export interface Output {
+  readonly stdout: string
+  readonly stderr: string
+}
+
+/** Runs godot-dev ARGS in the fixture at `root`. */
+export type Run = (root: string, args: readonly string[]) => Output
+
+function runCli(root: string, args: readonly string[]): Output {
+  const child = Bun.spawnSync([process.execPath, cli, ...args], {
+    cwd: root,
+    env: { ...process.env, GODOT_DEV_SELF: undefined },
+    stdin: 'ignore',
+    timeout: childTimeoutMs,
+  })
+  return { stdout: child.stdout.toString(), stderr: child.stderr.toString() }
+}
+
+/** The checks' verdicts so far, as counts and one line each, with a failure's command and output. */
 export class Tally implements Checker {
   readonly lines: string[] = []
   readonly counts: Record<Status, number> = { PASS: 0, FAIL: 0, SKIP: 0 }
 
   readonly root: string
+  readonly #run: Run
 
-  constructor(root: string) {
+  constructor(root: string, run: Run = runCli) {
     this.root = root
+    this.#run = run
   }
 
   record(status: Status, name: string, detail = ''): void {
@@ -42,41 +64,71 @@ export class Tally implements Checker {
 
   /** Runs godot-dev ARGS --json in the fixture and checks its result against `want`. */
   expect(name: string, args: readonly string[], want: Expectation): Result | null {
-    const child = Bun.spawnSync([process.execPath, cli, '--json', ...args], {
-      cwd: this.root,
-      env: { ...process.env, GODOT_DEV_SELF: undefined },
-      stdin: 'ignore',
-      timeout: childTimeoutMs,
-    })
-    const output = child.stdout.toString()
-    let result: Result | null = null
-    try {
-      result = JSON.parse(output.trim().split('\n').at(-1) ?? '') as Result
-    } catch {
-      result = null
-    }
+    const output = this.#run(this.root, ['--json', ...args])
+    const result = lastJson(output.stdout)
     const wrong = problems(result, want)
     this.record(wrong.length > 0 ? 'FAIL' : 'PASS', name, wrong.join('; '))
-    if (wrong.length > 0) {
-      this.lines.push(`  $ godot-dev ${args.join(' ')}`)
-      const shown = result?.error ? `${result.error.code}: ${result.error.message}` : output
-      for (const line of `${shown}\n${child.stderr.toString()}`.trim().split('\n').slice(0, 14))
-        this.lines.push(`  | ${line}`)
-    }
+    if (wrong.length > 0) this.lines.push(...failure(args, result, output))
     return result
   }
+
+  /** The verdict and each check, as one JSON line. */
+  json(): string {
+    const { PASS: passed, FAIL: failed, SKIP: skipped } = this.counts
+    return JSON.stringify({
+      version: 1,
+      ok: failed === 0,
+      passed,
+      failed,
+      skipped,
+      checks: this.lines,
+    })
+  }
+
+  /** The verdict first, then the fixture's note, then each check, as text. */
+  text(fixture: string): string {
+    const { PASS: passed, FAIL: failed, SKIP: skipped } = this.counts
+    return [
+      `${failed > 0 ? 'FAIL' : 'PASS'} selftest: ${passed} passed, ${failed} failed, ${skipped} skipped`,
+      `fixture: ${fixture}`,
+      ...this.lines,
+    ].join('\n')
+  }
+}
+
+/** The output's last line as a result, or null when it is no JSON. */
+function lastJson(stdout: string): Result | null {
+  try {
+    return JSON.parse(stdout.trim().split('\n').at(-1) ?? '') as Result
+  } catch {
+    return null
+  }
+}
+
+/** A failed check's command, and its error or output, indented under its verdict. */
+function failure(args: readonly string[], result: Result | null, output: Output): string[] {
+  const shown = result?.error ? `${result.error.code}: ${result.error.message}` : output.stdout
+  const lines = `${shown}\n${output.stderr}`.trim().split('\n').slice(0, 14)
+  return [`  $ godot-dev ${args.join(' ')}`, ...lines.map((line) => `  | ${line}`)]
 }
 
 function problems(result: Result | null, want: Expectation): string[] {
   if (result === null) return ['no JSON result']
-  const wrong: string[] = []
-  if (result.ok !== want.ok) wrong.push(`ok ${result.ok}, wanted ${want.ok}`)
-  if (want.code !== undefined && result.error?.code !== want.code)
-    wrong.push(`error ${result.error?.code ?? 'none'}, wanted ${want.code}`)
   const text = JSON.stringify(result)
-  for (const part of want.has ?? [])
-    if (!text.includes(part)) wrong.push(`no ${JSON.stringify(part)}`)
-  const more = result.ok && want.data ? want.data(result.data) : null
-  if (more !== null) wrong.push(more)
-  return wrong
+  const missing = (want.has ?? []).filter((part) => !text.includes(part))
+  return [
+    okProblem(result, want),
+    codeProblem(result, want),
+    ...missing.map((part) => `no ${JSON.stringify(part)}`),
+    result.ok && want.data ? want.data(result.data) : null,
+  ].filter((problem) => problem !== null)
+}
+
+function okProblem(result: Result, want: Expectation): string | null {
+  return result.ok === want.ok ? null : `ok ${result.ok}, wanted ${want.ok}`
+}
+
+function codeProblem(result: Result, want: Expectation): string | null {
+  if (want.code === undefined || result.error?.code === want.code) return null
+  return `error ${result.error?.code ?? 'none'}, wanted ${want.code}`
 }

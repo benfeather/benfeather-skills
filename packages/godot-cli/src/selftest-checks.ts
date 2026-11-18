@@ -6,19 +6,7 @@ import { git } from 'dev-runtime'
 
 import { negatives, write } from './selftest-fixture.ts'
 import type { Checker } from './selftest-tally.ts'
-
-/** Shots each with a size and a luminance spread showing it is no blank image. */
-function drawnShots(count: number) {
-  return (data: unknown): string | null => {
-    const shots = (data as { shots?: string[] }).shots ?? []
-    if (shots.length !== count) return `${shots.length} shots, wanted ${count}`
-    const blank = shots.filter((shot) => {
-      const spread = /std ([\d.]+)/u.exec(shot)?.[1]
-      return spread === undefined || Number(spread) < 1
-    })
-    return blank.length > 0 ? `blank: ${blank.join(' | ')}` : null
-  }
-}
+import { drawnOnGpu, drawnShots, oneJump } from './selftest-verdicts.ts'
 
 const hasGpu = () =>
   ['/run/opengl-driver/share/vulkan/icd.d', '/usr/share/vulkan/icd.d', '/etc/vulkan/icd.d'].some(
@@ -119,13 +107,7 @@ function gpuShotCheck(tally: Checker): void {
     tally.expect(
       'scene shot draws on the GPU',
       ['scene', 'shot', 'world.tscn', '--render', 'gpu', '--resolution', '640x360'],
-      {
-        ok: true,
-        data: (data) =>
-          String((data as { renderer?: string }).renderer).includes('llvmpipe')
-            ? 'drew on llvmpipe, not the GPU'
-            : drawnShots(1)(data),
-      },
+      { ok: true, data: drawnOnGpu },
     )
   else
     tally.record(
@@ -217,15 +199,6 @@ export function sceneChecks(tally: Checker): void {
     ],
     { ok: true, has: ['Spinner.position.x', 'Spinner.rotation.y'], data: oneJump },
   )
-}
-
-/** The trace's spikes: exactly one, position.x's, at the box's jump. */
-function oneJump(data: unknown): string | null {
-  const { spikes, shown } = data as { spikes: number; shown: string[] }
-  const jump = shown.find((line) => line.includes('Spinner.position.x'))
-  if (jump === undefined || !/^frame 4[45] /u.test(jump))
-    return `no jump at frame 44 or 45: ${shown.join(' | ')}`
-  return spikes === 1 ? null : `${spikes} spikes, wanted 1: ${shown.join(' | ')}`
 }
 
 /** No command changed a tracked file or left an untracked one outside the ignored .godot and .tmp. */

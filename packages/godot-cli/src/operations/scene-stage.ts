@@ -67,7 +67,7 @@ export function scenePath(ctx: Context, given: string): string {
 }
 
 /** Why the run failed as a whole: the process, the runner's own error, or no result. */
-export function stageProblem(staged: Staged): string | null {
+function stageProblem(staged: Staged): string | null {
   const { result, outcome } = staged
   if (result.timedOut) return 'Godot timed out'
   const error = typeof outcome['error'] === 'string' ? outcome['error'] : ''

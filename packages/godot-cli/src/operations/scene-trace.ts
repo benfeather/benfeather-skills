@@ -32,7 +32,8 @@ export function traceChannels(given: readonly string[]): { node: string; prop: s
   })
 }
 
-interface TraceData {
+/** What scene trace reports. */
+export interface TraceData {
   readonly csv: string
   readonly run: string
   readonly channels: readonly string[]
@@ -105,7 +106,7 @@ define({
     })
     requireStage(staged, 'SCENE_TRACE_FAILED', 'scene trace', input.allowErrors)
     jobOf(ctx).artifact(csv)
-    return traceReport(staged, csv, input)
+    return traceReport(staged, { path: csv, text: readFileSync(csv, 'utf8') }, input)
   },
   text: (data) => {
     const found = data as TraceData
@@ -120,9 +121,13 @@ define({
   },
 })
 
-function traceReport(
+/**
+ * The trace report from the CSV the runner wrote: how it ran, each channel's summary and its
+ * spikes, the first few described.
+ */
+export function traceReport(
   staged: Staged,
-  csv: string,
+  csv: Readonly<{ path: string; text: string }>,
   input: Readonly<{
     frames: number
     physics: boolean
@@ -132,12 +137,12 @@ function traceReport(
 ): TraceData {
   const columns = (staged.outcome['columns'] ?? []) as { name: string; wrap: number | string }[]
   const wraps = Object.fromEntries(columns.map((column) => [column.name, Number(column.wrap)]))
-  const { frames, channels } = readTrace(readFileSync(csv, 'utf8'), wraps)
+  const { frames, channels } = readTrace(csv.text, wraps)
   const found = spikes(frames, channels, input.spike)
   const kind = input.physics ? 'physics ticks' : 'frames'
   const fixed = input.fixedFps === undefined ? '' : `, fixed fps ${input.fixedFps}`
   return {
-    csv,
+    csv: csv.path,
     run: `${input.frames} ${kind}, ${staged.render}${fixed}; spike over ${input.spike}x the median step`,
     channels: channels.map((channel) => summary(channel)),
     spikes: found.length,

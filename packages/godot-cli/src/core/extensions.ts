@@ -11,7 +11,7 @@ import { localPath } from './context.ts'
 const bundledPrefix = 'godot-dev/'
 
 /** The file an extension entry names: a bundled extension, or a module in the project. */
-export function extensionPath(ws: Workspace, entry: string): string {
+function extensionPath(ws: Workspace, entry: string): string {
   if (!entry.startsWith(bundledPrefix)) return localPath(ws, entry, true)
   const name = entry.slice(bundledPrefix.length)
   const path = join(toolRoot, 'src', 'extensions', name, 'index.ts')
@@ -28,7 +28,7 @@ export function extensionPath(ws: Workspace, entry: string): string {
  * define } from 'godot-dev'` reaches the running tool, and its type-check finds the types. Leaves a
  * real package there alone.
  */
-export function linkTool(ws: Workspace): void {
+function linkTool(ws: Workspace): void {
   const link = join(ws.root, 'node_modules', 'godot-dev')
   try {
     const stat = lstatSync(link)

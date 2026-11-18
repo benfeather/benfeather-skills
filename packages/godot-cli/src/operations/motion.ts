@@ -66,7 +66,7 @@ export function describeSpike(spike: Spike): string {
 }
 
 /** A number to `digits` significant digits, without trailing zeros (as %g). */
-export function precision(value: number, digits: number): string {
+function precision(value: number, digits: number): string {
   if (!Number.isFinite(value)) return String(value)
   return String(Number(value.toPrecision(digits)))
 }
