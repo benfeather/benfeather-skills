@@ -1,0 +1,101 @@
+// The scene rig and scene clips commands: a character's skeletons, meshes and players, and its
+// animation clips' tracks and root travel, read headless by gd/inspect_rig.gd and
+// gd/inspect_clips.gd without adding the scene to the tree.
+import { z } from 'zod'
+
+import { define } from '../core/operations.ts'
+import { clipsText, rigText, type ClipsOutcome, type RigOutcome } from './scene-rig-text.ts'
+import { requireStage, runJob, sceneFields, scenePath, timeoutField } from './scene-stage.ts'
+
+const loadNote =
+  'Godot instances a scene without adding it to the tree, so no _ready runs, though loading compiles its scripts (running their static initialisers).'
+
+define({
+  name: 'scene rig',
+  description: `List a character scene's rig: each Skeleton3D's bones (index, parent, depth, rest origin, rest rotation in Euler degrees, rest scale, and the origin in skeleton space), each MeshInstance3D (skinned or not, its skeleton path, surfaces, materials, blend shapes), BoneAttachment3Ds and their bones, and each AnimationPlayer's libraries and clips (length, loop mode, tracks). Works on an imported model (.glb, .fbx, .blend) or a .tscn. bone keeps the bones the text lists to those whose name matches a glob such as *Hand* (--json gives all). Use it instead of a script that walks the skeleton. ${loadNote}`,
+  schema: z
+    .object({
+      scene: sceneFields.scene,
+      bone: z.string().optional().describe('Show only bones whose name matches this glob.'),
+      allowErrors: sceneFields.allowErrors,
+      timeout: timeoutField(120),
+    })
+    .strict(),
+  positional: ['scene'],
+  job: true,
+  exclusive: true,
+  needs: { memory: true },
+  dev: true,
+  handler: async (ctx, input) => {
+    const scene = scenePath(ctx, input.scene)
+    const staged = await runJob(
+      ctx,
+      'inspect_rig.gd',
+      { mode: 'rig', scene },
+      { render: 'headless', timeout: input.timeout },
+    )
+    requireStage(staged, 'SCENE_RIG_FAILED', `scene rig ${scene}`, input.allowErrors)
+    const { ok: _ok, error: _error, ...rig } = staged.outcome
+    return { scene, bone: input.bone ?? '', ...(rig as RigOutcome) }
+  },
+  text: (data) => rigText(data as RigOutcome & { scene: string; bone: string }),
+})
+
+define({
+  name: 'scene clips',
+  description: `List the animation clips of a scene (each AnimationPlayer's libraries), an AnimationLibrary or an Animation: per clip its length, loop mode, step, tracks by type, and its root bone's travel (start, end, ground distance, farthest from start, turn about Y), the root bone being rootBone, else the first of root, hips, pelvis or the skeleton's parentless bone with a position track. clip keeps the clips whose name (library/clip) matches a glob; with clip or bone, it also lists each track (path, type, keys, interpolation, first and last key time and value, rotations in Euler degrees), bone keeping the tracks on matching bones. diff compares with another scene or library: clips paired by name (or the only clip of each), the tracks only one side has, and the top transform tracks that differ most (metres, or degrees for rotation) and when. Use it instead of a script that reads tracks or compares clips. ${loadNote}`,
+  schema: z
+    .object({
+      scene: z
+        .string()
+        .describe('The scene, AnimationLibrary or Animation: res://player/rig.glb, or its path.'),
+      clip: z
+        .string()
+        .optional()
+        .describe('Only clips whose name matches this glob; lists their tracks.'),
+      bone: z
+        .string()
+        .optional()
+        .describe('Only tracks on bones (or nodes) matching this glob; lists them.'),
+      rootBone: z
+        .string()
+        .optional()
+        .describe('The bone whose travel to report; root, hips or pelvis unless given.'),
+      diff: z.string().optional().describe('Another scene or library to compare the clips with.'),
+      top: z.coerce
+        .number()
+        .int()
+        .positive()
+        .default(10)
+        .describe('Differing tracks listed per clip pair; default 10.'),
+      allowErrors: sceneFields.allowErrors,
+      timeout: timeoutField(180),
+    })
+    .strict(),
+  positional: ['scene'],
+  job: true,
+  exclusive: true,
+  needs: { memory: true },
+  dev: true,
+  handler: async (ctx, input) => {
+    const scene = scenePath(ctx, input.scene)
+    const job = {
+      mode: 'clips',
+      scene,
+      clip: input.clip ?? '',
+      bone: input.bone ?? '',
+      detail: input.clip !== undefined || input.bone !== undefined,
+      rootBone: input.rootBone ?? '',
+      other: input.diff === undefined ? '' : scenePath(ctx, input.diff),
+      top: input.top,
+    }
+    const staged = await runJob(ctx, 'inspect_clips.gd', job, {
+      render: 'headless',
+      timeout: input.timeout,
+    })
+    requireStage(staged, 'SCENE_CLIPS_FAILED', `scene clips ${scene}`, input.allowErrors)
+    const { ok: _ok, error: _error, ...clips } = staged.outcome
+    return { scene, other: job.other, ...(clips as ClipsOutcome) }
+  },
+  text: (data) => clipsText(data as ClipsOutcome & { scene: string; other: string }),
+})

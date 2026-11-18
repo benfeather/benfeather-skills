@@ -13,6 +13,7 @@ import {
   sceneChecks,
 } from './selftest-checks.ts'
 import { build, engineVersion } from './selftest-fixture.ts'
+import { rigChecks } from './selftest-rig.ts'
 import { Tally } from './selftest-tally.ts'
 
 function gutSource(given: string | undefined): string | null {
@@ -31,7 +32,8 @@ the Godot on PATH (or $GODOT), one Godot at a time: import and doctor run; engin
 error despite exit 0, a nonzero exit and a hung run, and loads a -s script after the autoloads;
 check types fails a broken and a warning-only script and passes clean ones; scene inspect reads the
 tree; scene shot draws non-blank PNGs (software, 2D, a setup script, the GPU when there is one);
-scene movie writes an mp4 and a strip; scene trace catches the fixture's one-frame jump; and no
+scene movie writes an mp4 and a strip; scene trace catches the fixture's one-frame jump; scene rig reads a two-bone rig and scene clips
+its walk's root travel and its difference from another library; and no
 command leaves files outside .godot/ and .tmp/. The test checks need GUT, copied from --gut or
 $GODOT_DEV_GUT (an addons/gut folder); without it they SKIP. Prints the verdict first, then each
 check; exits 1 on any FAIL. --keep builds the fixture in DIR (new or empty) and keeps it.`
@@ -62,6 +64,7 @@ export function selftest(args: readonly string[], json: boolean): number {
     checkChecks(tally)
     gutChecks(tally, gut !== null)
     sceneChecks(tally)
+    rigChecks(tally)
     leftNothing(tally)
   } finally {
     if (keep === undefined) rmSync(root, { recursive: true, force: true })
