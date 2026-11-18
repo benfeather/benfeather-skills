@@ -69,6 +69,18 @@ function dispatch(
   }
 }
 
+/** Prints `result`: one line of JSON with --json, else as text, each part ending in a newline. */
+function print(result: Readonly<Result>, json: boolean): void {
+  if (json) {
+    process.stdout.write(`${JSON.stringify(result)}\n`)
+    return
+  }
+  const text = renderResult(result)
+  if (text.stdout !== '')
+    process.stdout.write(text.stdout.endsWith('\n') ? text.stdout : `${text.stdout}\n`)
+  if (text.stderr !== '') process.stderr.write(`${text.stderr}\n`)
+}
+
 /** Runs the command line `argv` and prints its result; returns the exit code. */
 export async function main(argv: readonly string[], session: Readonly<Session>): Promise<number> {
   // A command line that doesn't parse still answers in JSON when --json comes first.
@@ -87,13 +99,7 @@ export async function main(argv: readonly string[], session: Readonly<Session>):
   } catch (error) {
     result = failureResult('blender-dev', null, error, false)
   }
-  if (json) process.stdout.write(`${JSON.stringify(result)}\n`)
-  else {
-    const text = renderResult(result)
-    if (text.stdout !== '')
-      process.stdout.write(text.stdout.endsWith('\n') ? text.stdout : `${text.stdout}\n`)
-    if (text.stderr !== '') process.stderr.write(`${text.stderr}\n`)
-  }
+  print(result, json)
   return result.ok ? 0 : 1
 }
 

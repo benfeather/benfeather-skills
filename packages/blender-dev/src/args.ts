@@ -41,11 +41,15 @@ function seconds(option: string, value: string | undefined): number {
   return parsed
 }
 
-/** `run`'s options and script, before `--`, and the script's arguments after it. */
-function parseRun(rest: readonly string[]): Command {
-  const end = rest.indexOf('--')
-  const own = end === -1 ? rest : rest.slice(0, end)
-  const args = end === -1 ? [] : rest.slice(end + 1)
+/** `run`'s own options and the words between them, as its part before `--` gives them. */
+interface RunOptions {
+  readonly gpu: boolean
+  readonly blend: string | undefined
+  readonly positional: readonly string[]
+}
+
+/** `run`'s part before `--`: --gpu, --blend FILE, and the script with its first arguments. */
+function runOptions(own: readonly string[]): RunOptions {
   let gpu = false
   let blend: string | undefined
   const positional: string[] = []
@@ -56,6 +60,15 @@ function parseRun(rest: readonly string[]): Command {
     else if (arg.startsWith('-')) throw usage(`run has no option ${arg}; the script's go after --.`)
     else positional.push(arg)
   }
+  return { gpu, blend, positional }
+}
+
+/** `run`'s options and script, before `--`, and the script's arguments after it. */
+function parseRun(rest: readonly string[]): Command {
+  const end = rest.indexOf('--')
+  const own = end === -1 ? rest : rest.slice(0, end)
+  const args = end === -1 ? [] : rest.slice(end + 1)
+  const { gpu, blend, positional } = runOptions(own)
   const [script, ...extra] = positional
   if (script === undefined) throw usage('run needs a script.')
   if (blend === '') throw usage('--blend needs a file.')

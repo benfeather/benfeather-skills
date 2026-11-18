@@ -11,7 +11,7 @@ import { findBlender } from './blender.ts'
 import type { Session } from './execute.ts'
 
 /** GUI Blender's resident limit, in GB, when BLENDER_DEV_GUI_MEMORY_GB doesn't set one. */
-export const defaultGuiMemoryGB = 12
+const defaultGuiMemoryGB = 12
 
 /** GUI Blender's limit: BLENDER_DEV_GUI_MEMORY_GB, else defaultGuiMemoryGB; 0 is none. */
 export function guiMemory(

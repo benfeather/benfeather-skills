@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { pythonDir } from './blender.ts'
 
 /** A check: its script, whether it draws on the GPU, and its run's timeout in seconds. */
-interface Check {
+export interface Check {
   readonly script: string
   readonly gpu: boolean
   readonly timeoutS: number

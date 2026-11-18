@@ -29,31 +29,42 @@ function versionOf(path: string): string | undefined {
   return /^Blender (\d+\.\d+(?:\.\d+)?)/mu.exec(probe.stdout.toString())?.[1]
 }
 
+/** Where Blender should be: $BLENDER, else `blender` on PATH, else the macOS app, else null. */
+function blenderPath(env: Readonly<Record<string, string | undefined>>): string | null {
+  const given = env['BLENDER']
+  if (given !== undefined && given !== '') return Bun.which(given) ?? given
+  return Bun.which('blender', { PATH: env['PATH'] ?? '' }) ?? (existsSync(macApp) ? macApp : null)
+}
+
+/** Whether `version` is 5.1 or newer, which blendkit needs; an unknown version is not. */
+function supported(version: string | undefined): boolean {
+  const [major = 0, minor = 0] = (version ?? '0.0').split('.').map(Number)
+  return major > 5 || (major === 5 && minor >= 1)
+}
+
+/** The Blender at `path`, probed for its version; BLENDER_TOO_OLD under 5.1. */
+function probeBlender(path: string): Blender {
+  const version = versionOf(path)
+  if (!supported(version))
+    throw new ToolError(
+      'BLENDER_TOO_OLD',
+      `Blender ${version ?? 'of unknown version'} at ${path} is too old: this work needs 5.1 or newer.`,
+    )
+  return { path, version: version ?? '' }
+}
+
 /**
  * Blender: $BLENDER, else `blender` on PATH, else the macOS app; BLENDER_NOT_FOUND without one, and
  * BLENDER_TOO_OLD under 5.1, which blendkit needs.
  */
 export function findBlender(env: Readonly<Record<string, string | undefined>>): Blender {
-  const given = env['BLENDER']
-  const path =
-    given !== undefined && given !== ''
-      ? (Bun.which(given) ?? given)
-      : (Bun.which('blender', { PATH: env['PATH'] ?? '' }) ?? (existsSync(macApp) ? macApp : null))
+  const path = blenderPath(env)
   if (path === null || !existsSync(path))
     throw new ToolError(
       'BLENDER_NOT_FOUND',
       'Blender was not found: this work needs Blender 5.1 or newer on PATH, or BLENDER set to it.',
     )
-  const known = found.get(path)
-  if (known) return known
-  const version = versionOf(path)
-  const [major = 0, minor = 0] = (version ?? '0.0').split('.').map(Number)
-  if (major < 5 || (major === 5 && minor < 1))
-    throw new ToolError(
-      'BLENDER_TOO_OLD',
-      `Blender ${version ?? 'of unknown version'} at ${path} is too old: this work needs 5.1 or newer.`,
-    )
-  const blender = { path, version: version ?? '' }
+  const blender = found.get(path) ?? probeBlender(path)
   found.set(path, blender)
   return blender
 }

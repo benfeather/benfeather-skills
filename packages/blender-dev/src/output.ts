@@ -35,6 +35,37 @@ const isSettledJob = (data: unknown): data is SettledJob =>
   typeof data.result === 'object' &&
   data.result !== null
 
+/** A result as text: what goes to stdout, and what goes to stderr. */
+interface Rendered {
+  stdout: string
+  stderr: string
+}
+
+/** A failure: its run's output and line when it has one, its code and message, else its details. */
+function renderError(error: NonNullable<Result['error']>): Rendered {
+  const details = error.details
+  const run = isRun(details) ? details : undefined
+  return {
+    stdout: run?.output ?? '',
+    stderr: [
+      ...(run ? [runLine(run)] : []),
+      `error ${error.code}: ${error.message}`,
+      ...(run || details === null ? [] : [JSON.stringify(details, null, 2)]),
+    ].join('\n'),
+  }
+}
+
+/** A success's data: a run's output and line, a string as is, anything else as JSON. */
+function renderData(data: unknown): Rendered {
+  if (isRun(data))
+    return {
+      stdout: data.output,
+      stderr: [runLine(data), ...(data.note === undefined ? [] : [data.note])].join('\n'),
+    }
+  if (typeof data === 'string') return { stdout: data, stderr: '' }
+  return { stdout: JSON.stringify(data, null, 2), stderr: '' }
+}
+
 /** The result as text: stdout's part and stderr's. A settled job reads as its run, then its state. */
 export function renderResult(result: Readonly<Result>): { stdout: string; stderr: string } {
   if (isSettledJob(result.data)) {
@@ -45,26 +76,5 @@ export function renderResult(result: Readonly<Result>): { stdout: string; stderr
       stderr: `${inner.stderr}\njob ${job.id} (${job.operation}): ${job.state}`,
     }
   }
-  if (result.error) {
-    const details = result.error.details
-    const run = isRun(details) ? details : undefined
-    return {
-      stdout: run?.output ?? '',
-      stderr: [
-        ...(run ? [runLine(run)] : []),
-        `error ${result.error.code}: ${result.error.message}`,
-        ...(run || details === null ? [] : [JSON.stringify(details, null, 2)]),
-      ].join('\n'),
-    }
-  }
-  if (isRun(result.data))
-    return {
-      stdout: result.data.output,
-      stderr: [
-        runLine(result.data),
-        ...(result.data.note === undefined ? [] : [result.data.note]),
-      ].join('\n'),
-    }
-  if (typeof result.data === 'string') return { stdout: result.data, stderr: '' }
-  return { stdout: JSON.stringify(result.data, null, 2), stderr: '' }
+  return result.error ? renderError(result.error) : renderData(result.data)
 }

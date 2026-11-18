@@ -22,12 +22,12 @@ import {
  * Cycles on the CPU) 2.76 GB; a Cycles CPU render of four 2048 px views 4.27 GB. 8 GB is nearly
  * twice the heaviest.
  */
-export const defaultMemoryGB = 8
+const defaultMemoryGB = 8
 
 /** The GB the machine must have available for a run to start, unless BLENDER_DEV_MEMORY_FLOOR_GB. */
-export const defaultFloorGB = 4
+const defaultFloorGB = 4
 
-type Env = Readonly<Record<string, string | undefined>>
+export type Env = Readonly<Record<string, string | undefined>>
 
 /** A number of GB a variable sets, or the default; INVALID_ARGUMENT for one that isn't. */
 function gbSetting(env: Env, name: string, fallback: number): number {

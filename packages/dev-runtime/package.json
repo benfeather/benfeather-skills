@@ -5,7 +5,8 @@
   "description": "The machine's shared controls for engine runs: the slot pool, the GPU lease, memory limits, processes and jobs, which godot-dev and blender-dev both run under.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
   },
   "scripts": {
     "test": "bun --bun ../../node_modules/vitest/vitest.mjs run",
