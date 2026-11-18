@@ -1,13 +1,13 @@
 // What a project extension imports from 'godot-dev': its operations' definition, the checkout's
-// paths and the process runner. godot-dev links node_modules/godot-dev in the project to itself.
+// paths and the process runner (dev-runtime's). godot-dev links node_modules/godot-dev in the project to itself.
 export { define, z, type Context } from './core/operations.ts'
+export { localPath, readablePath, writablePath } from './core/context.ts'
 export {
   atomicJson,
-  localPath,
-  readablePath,
+  requireSuccess,
+  run,
   ToolError,
-  writablePath,
+  type ProcessResult,
   type Workspace,
-} from './core/context.ts'
-export { requireSuccess, run, type ProcessResult } from './core/process.ts'
+} from 'dev-runtime'
 export { contactSheet } from './operations/visuals.ts'

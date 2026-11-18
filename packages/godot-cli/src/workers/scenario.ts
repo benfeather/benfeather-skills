@@ -1,13 +1,11 @@
 import { join } from 'node:path'
 
+import { atomicJson, readJson, withGpu, run, type ProcessResult, withSlots } from 'dev-runtime'
+
 import { config } from '../core/config.ts'
-import { atomicJson, readJson } from '../core/context.ts'
+import { engineMemory, godotPool } from '../core/engine-limits.ts'
 import { privateCommand } from '../core/environment.ts'
-import { withGpu } from '../core/gpu-lease.ts'
-import { engineMemory } from '../core/memory.ts'
 import { type Context, jobOf } from '../core/operations.ts'
-import { run, type ProcessResult } from '../core/process.ts'
-import { withSlots } from '../core/slots.ts'
 import { scenarioWorker, type ScenarioWork } from '../operations/scenario-copies.ts'
 
 /**
@@ -53,7 +51,7 @@ export async function launchWork(
     withSlots(
       ctx.ws,
       runSlots(work.recipe, work.render, work.headlessClients),
-      { ...ctx, env: gpuEnv },
+      { ...ctx, env: gpuEnv, pool: godotPool(ctx.ws) },
       (env, grant) => {
         note = grant.note
         const runEnv = { ...env, ...config(ctx.ws).engine.environment }

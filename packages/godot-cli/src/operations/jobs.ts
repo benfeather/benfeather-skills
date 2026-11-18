@@ -1,12 +1,18 @@
+import {
+  ToolError,
+  inspectJob,
+  listJobs,
+  settledJob,
+  unsettled,
+  cancelJob,
+  describeWait,
+} from 'dev-runtime'
 import { z } from 'zod'
 
-import { ToolError } from '../core/context.ts'
+import { godotPool } from '../core/engine-limits.ts'
 import { pruneStore } from '../core/job-retention.ts'
-import { inspectJob, listJobs, settledJob, unsettled } from '../core/job-store.ts'
 import { fullJob, jobLogs, jobRow, passedBrief, summarizeJob } from '../core/job-view.ts'
-import { cancelJob } from '../core/jobs.ts'
 import { define } from '../core/operations.ts'
-import { describeWait } from '../core/slot-pool.ts'
 
 const jobId = z
   .string()
@@ -84,7 +90,7 @@ define({
     if (unsettled(record))
       throw new ToolError(
         'JOB_WAIT_TIMEOUT',
-        `Job ${record.id} (${record.operation}) is still ${record.state} after ${input.timeout} s${record.waiting ? `, ${describeWait(ctx.ws, record.waiting)}` : ''}; wait again, or job cancel it.`,
+        `Job ${record.id} (${record.operation}) is still ${record.state} after ${input.timeout} s${record.waiting ? `, ${describeWait(ctx.ws, godotPool(ctx.ws), record.waiting)}` : ''}; wait again, or job cancel it.`,
         jobRow(record),
         true,
       )

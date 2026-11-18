@@ -1,7 +1,7 @@
 import { closeSync, existsSync, openSync, readFileSync, readSync } from 'node:fs'
 import { join, posix } from 'node:path'
 
-import type { Workspace } from '../core/context.ts'
+import type { Workspace } from 'dev-runtime'
 
 // A headless import can't tell a texture is used in 3D, so it leaves a new one lossless and
 // waiting on 3D detection (detect_3d/compress_to=1); the first editor to show it in 3D rewrites

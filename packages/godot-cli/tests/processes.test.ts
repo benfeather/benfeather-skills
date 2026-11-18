@@ -1,11 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { atomicJson, ToolError, alive, requireSuccess, run, waitForLog } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
-import { atomicJson, ToolError } from '../src/core/context.ts'
-import { alive, lease } from '../src/core/locks.ts'
-import { requireSuccess, run, waitForLog } from '../src/core/process.ts'
+import { lease } from '../src/core/locks.ts'
 import { fixture, poll } from './fixtures.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
@@ -163,7 +162,7 @@ it('static stdin preserves literal bytes without a shell or shared file', async 
 })
 
 it('bounded worker pools preserve order and settle active workers before failure returns', async () => {
-  const { concurrentMap } = await import('../src/core/process.ts')
+  const { concurrentMap } = await import('dev-runtime')
   let active = 0,
     maximum = 0
   const values = await concurrentMap([1, 2, 3, 4], 2, async (value) => {

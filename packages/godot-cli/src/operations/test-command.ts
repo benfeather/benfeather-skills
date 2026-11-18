@@ -1,9 +1,9 @@
+import { run, withSlots } from 'dev-runtime'
+
 import { config, helperRoot } from '../core/config.ts'
+import { engineMemory, godotPool } from '../core/engine-limits.ts'
 import { privateCommand } from '../core/environment.ts'
-import { engineMemory } from '../core/memory.ts'
 import { type Context, jobOf } from '../core/operations.ts'
-import { run } from '../core/process.ts'
-import { withSlots } from '../core/slots.ts'
 import { assertEngine } from './godot.ts'
 
 /** Runs the configured tests.command on the private project in place of GUT. */
@@ -19,7 +19,7 @@ export async function runConfiguredTests(
       : [part.replaceAll('{project}', project).replaceAll('{toolkit}', helperRoot)],
   )
   const memory = engineMemory(ctx.ws)
-  const result = await withSlots(ctx.ws, 1, ctx, (env) => {
+  const result = await withSlots(ctx.ws, 1, { ...ctx, pool: godotPool(ctx.ws) }, (env) => {
     const runEnv = { ...env, ...config(ctx.ws).engine.environment, GODOT_MCP_RUNTIME: '0' }
     return run(privateCommand(argv, memory, runEnv), {
       cwd: project,

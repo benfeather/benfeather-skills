@@ -2,18 +2,12 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 
+import { atomicJson, files, readJson, type Workspace, run } from 'dev-runtime'
+
 import { toolBin } from '../core/config.ts'
-import {
-  atomicJson,
-  editorWriteStamp,
-  files,
-  readJson,
-  workspace,
-  type Workspace,
-} from '../core/context.ts'
+import { editorWriteStamp, workspace } from '../core/context.ts'
 import { checkoutEditors } from '../core/editors.ts'
 import { define, z } from '../core/operations.ts'
-import { run } from '../core/process.ts'
 import { conflicted, jsonSort } from './format.ts'
 import { bridgeCommand, commandDirectory, formatterCommand, gitCommand } from './hook-commands.ts'
 

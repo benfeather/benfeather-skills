@@ -4,7 +4,9 @@
 // own git directory holds them, and goes with it.
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 
-import { gitPath, type Workspace } from '../../core/context.ts'
+import type { Workspace } from 'dev-runtime'
+
+import { gitPath } from '../../core/context.ts'
 import { copyEvidence } from './merge-evidence.ts'
 import { prFields, type MergeInput, type MergeReport } from './merge-target.ts'
 

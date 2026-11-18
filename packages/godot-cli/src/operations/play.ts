@@ -1,11 +1,11 @@
 import { resolve } from 'node:path'
 
+import { ToolError } from 'dev-runtime'
 import { z } from 'zod'
 
 import { config } from '../core/config.ts'
-import { ToolError } from '../core/context.ts'
+import { engineMemory } from '../core/engine-limits.ts'
 import { desktopEnvironment, privateCommand } from '../core/environment.ts'
-import { engineMemory } from '../core/memory.ts'
 import { define, type Context } from '../core/operations.ts'
 import { currentImportCache } from './import-cache-refresh.ts'
 import { startProcess, type ManagedProcess } from './processes.ts'

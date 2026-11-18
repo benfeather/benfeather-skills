@@ -1,5 +1,7 @@
+import { files } from 'dev-runtime'
+
 import { config } from '../core/config.ts'
-import { files, firstParty } from '../core/context.ts'
+import { firstParty } from '../core/context.ts'
 import type { Context } from '../core/operations.ts'
 import { auditAssets } from './asset-audit.ts'
 import { advice, checkLinks, failOn } from './checks.ts'

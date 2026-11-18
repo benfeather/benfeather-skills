@@ -1,11 +1,11 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 
+import { git, ToolError, type Workspace, requireSuccess, run } from 'dev-runtime'
 import { z } from 'zod'
 
 import { config, toolBin } from '../core/config.ts'
-import { git, localPath, ToolError, type Workspace } from '../core/context.ts'
+import { localPath } from '../core/context.ts'
 import { define, type Context } from '../core/operations.ts'
-import { requireSuccess, run } from '../core/process.ts'
 import { describedFiles, projectScripts, selectFiles } from './checks.ts'
 import { rewrapComments } from './rewrap.ts'
 

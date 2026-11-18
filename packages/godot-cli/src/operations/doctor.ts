@@ -1,12 +1,12 @@
+import { listJobs, unsettled, poolReport } from 'dev-runtime'
 import { z } from 'zod'
 
 import { config } from '../core/config.ts'
 import { diskReport } from '../core/disk.ts'
+import { godotPool } from '../core/engine-limits.ts'
 import { devEnvironment, emptyWorktrees, registryEditors } from '../core/environment.ts'
 import { importReadiness } from '../core/import-state.ts'
-import { listJobs, unsettled } from '../core/job-store.ts'
 import { callContract, define, operations, type Context } from '../core/operations.ts'
-import { poolReport } from '../core/slot-pool.ts'
 import { capabilities, safeguards } from './doctor-probes.ts'
 import { openEditors } from './editor.ts'
 
@@ -31,7 +31,7 @@ async function doctor(ctx: Context): Promise<unknown> {
         operation: job.operation,
         ...(job.waiting ? { waiting: job.waiting } : {}),
       })),
-    slots: poolReport(ctx.ws),
+    slots: poolReport(ctx.ws, godotPool(ctx.ws)),
     emptyWorktrees: emptyWorktrees(ctx.ws),
     disk: diskReport(ctx.ws),
   }

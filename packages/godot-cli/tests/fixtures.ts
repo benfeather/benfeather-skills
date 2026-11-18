@@ -2,9 +2,10 @@ import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
+import { git, type Workspace } from 'dev-runtime'
 import { afterEach } from 'vitest'
 
-import { git, workspace, type Workspace } from '../src/core/context.ts'
+import { workspace } from '../src/core/context.ts'
 
 /** The godot-dev package, and its command line. */
 /** The value, or a thrown error when it is missing: a test's narrowing for what must be there. */

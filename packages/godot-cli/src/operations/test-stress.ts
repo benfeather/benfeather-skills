@@ -1,14 +1,15 @@
 import { basename } from 'node:path'
 
+import { ToolError } from 'dev-runtime'
 import { z } from 'zod'
 
-import { localPath, ToolError } from '../core/context.ts'
+import { localPath } from '../core/context.ts'
 import { present } from '../core/narrow.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
-import { selectTests } from './gate-tests.ts'
 import { inEngineProject, importCacheNote, ensureImportCache } from './godot.ts'
 import type { GateTestResult } from './test-junit.ts'
 import { runGut, testLimit } from './test-run.ts'
+import { selectTests } from './test-select.ts'
 
 const stressInput = z
   .object({

@@ -1,4 +1,4 @@
-import { ToolError } from './context.ts'
+import { ToolError } from 'dev-runtime'
 
 /**
  * The value, or an `INTERNAL_ERROR` naming what was missing when an invariant the types cannot show

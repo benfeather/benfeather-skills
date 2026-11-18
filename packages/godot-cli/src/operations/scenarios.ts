@@ -1,20 +1,12 @@
 import { rmSync } from 'node:fs'
 
-import { config } from '../core/config.ts'
-import { localPath, ToolError, writablePath } from '../core/context.ts'
+import { ToolError } from 'dev-runtime'
+
 import { define, type Context } from '../core/operations.ts'
 import { engineProject, importCacheNote, ensureImportCache } from './godot.ts'
 import { scenarioIteration, type ScenarioRun } from './scenario-iteration.ts'
-import {
-  copyRoles,
-  runRender,
-  scenarioInput,
-  scenarioPlan,
-  visibleDriver,
-  type Plan,
-  type ScenarioInput,
-} from './scenario-plan.ts'
-import { refuseAlone, refuseLostShots } from './scenario-refusals.ts'
+import { scenarioInput, scenarioPlan, visibleDriver, type ScenarioInput } from './scenario-plan.ts'
+import { refuseAlone, refuseLostShots, refuseVideo, scenarioNetwork } from './scenario-refusals.ts'
 import {
   failureSteps,
   passedRun,
@@ -25,43 +17,8 @@ import {
 } from './scenario-report.ts'
 import { scenarioReuse } from './scenario-reuse.ts'
 
-/**
- * Refuses a recording that can't be played as asked: to a path it can't write, of more than one run
- * (each would write one file), of a copy the run doesn't start, or of a copy that draws nothing.
- */
-function refuseVideo(ctx: Context, input: ScenarioInput, plans: readonly Plan[]): void {
-  if (input.video === undefined) return
-  writablePath(ctx.ws, input.video)
-  if (plans.length * input.repeat > 1)
-    throw new ToolError(
-      'VIDEO_ONE_RUN',
-      '--video records one run: give one scenario, without --repeat, or record each in turn.',
-    )
-  const [plan] = plans
-  if (plan === undefined) throw new ToolError('INTERNAL_ERROR', 'There is no scenario to record.')
-  const copy = input.videoCopy ?? 'host'
-  const roles = copyRoles(plan.recipe)
-  if (!roles.includes(copy))
-    throw new ToolError(
-      'VIDEO_NO_COPY',
-      `${plan.name} starts no ${copy} copy to record: its copies are ${roles.join(', ')}.`,
-    )
-  const headlessClient = plan.recipe.headlessClients === true && copy !== 'host'
-  if (runRender(input, plan) === 'headless' || headlessClient)
-    throw new ToolError(
-      'VIDEO_NEEDS_RENDER',
-      `A headless copy draws nothing to record: give ${plan.name}'s ${copy} --render gpu (or software)${copy === 'host' ? '' : ', without headlessClients'}.`,
-    )
-}
-
 export async function runScenarios(ctx: Context, input: ScenarioInput): Promise<unknown> {
-  const network = config(ctx.ws).scenarios
-  if (!network)
-    throw new ToolError(
-      'FEATURE_NOT_CONFIGURED',
-      'Configure scenarios.manifest and scenarios.runner for this project.',
-    )
-  localPath(ctx.ws, network.runner, true)
+  const network = scenarioNetwork(ctx)
   // Names given as one argument (job start "scenario run" -- "a b") are each a name.
   const given = input.names.flatMap((name) => name.split(/\s+/u).filter(Boolean))
   const names = [...new Set(given.flatMap((name) => network.suites[name] ?? [name]))]

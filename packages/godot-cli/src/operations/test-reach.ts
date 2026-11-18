@@ -1,8 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { cleanEnv, git, type Workspace } from 'dev-runtime'
+
 import { classDeclaration } from '../core/class-cache.ts'
-import { cleanEnv, git, gitPath, type Workspace } from '../core/context.ts'
+import { gitPath } from '../core/context.ts'
 import { present } from '../core/narrow.ts'
 import {
   loadable,

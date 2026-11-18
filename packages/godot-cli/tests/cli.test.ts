@@ -2,11 +2,11 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { type Result, ToolError } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { globals, main, printResult, reportFailure, runHook, runOperation } from '../src/cli.ts'
-import { ToolError } from '../src/core/context.ts'
-import { operations, type Result } from '../src/core/operations.ts'
+import { operations } from '../src/core/operations.ts'
 import { fixture, defined } from './fixtures.ts'
 
 const home = process.cwd()

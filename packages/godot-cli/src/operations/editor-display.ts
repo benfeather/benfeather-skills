@@ -7,9 +7,9 @@
 // under the checkout's own path, which is how the server finds it.
 import { readFileSync } from 'node:fs'
 
-import { alive } from '../core/locks.ts'
+import { alive, waitForLog } from 'dev-runtime'
+
 import type { Context } from '../core/operations.ts'
-import { waitForLog } from '../core/process.ts'
 import { managedProcesses, startProcess, stopProcess } from './processes.ts'
 import { requireXvfb, vulkanDriver } from './visuals.ts'
 

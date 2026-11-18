@@ -2,9 +2,9 @@ import '../src/operations/index.ts'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { git } from 'dev-runtime'
 import { expect, it } from 'vitest'
 
-import { git } from '../src/core/context.ts'
 import { execute } from '../src/core/operations.ts'
 import { resolveRecipe } from '../src/operations/scenario-recipes.ts'
 import { analyzeCopy } from '../src/operations/scenario-verdict.ts'

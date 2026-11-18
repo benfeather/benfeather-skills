@@ -3,9 +3,9 @@
 import { readFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 
+import { ToolError } from 'dev-runtime'
 import { z } from 'zod'
 
-import { ToolError } from './context.ts'
 import { present } from './narrow.ts'
 import type { Operation } from './operations.ts'
 

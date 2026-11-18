@@ -1,8 +1,8 @@
 import '../operations/index.ts'
-import { atomicJson, readJson } from '../core/context.ts'
-import { dedicateToJob } from '../core/jobs.ts'
+import { type Result, atomicJson, readJson, dedicateToJob } from 'dev-runtime'
+
 import { present } from '../core/narrow.ts'
-import { execute, type Result } from '../core/operations.ts'
+import { execute } from '../core/operations.ts'
 
 /** Runs the request at `request` in this checkout and answers with its result in `marker`. */
 export async function runWorker(

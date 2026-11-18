@@ -2,12 +2,9 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
+import { atomicJson, readJson, inspectJob, listJobs, type JobRecord, Job, alive } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
-import { atomicJson, readJson } from '../src/core/context.ts'
-import { inspectJob, listJobs, type JobRecord } from '../src/core/job-store.ts'
-import { Job } from '../src/core/jobs.ts'
-import { alive } from '../src/core/locks.ts'
 import { fixture, isolation, defined } from './fixtures.ts'
 
 const tools = resolve(import.meta.dirname, '../src')
@@ -210,7 +207,7 @@ it.skipIf(!isolation)(
     const [sleeper] = await until(() => startedPids(started))
     const id = await markedJobId(marker)
     expect(inspectJob(f.ws, id).dedicated).toBe(true)
-    const { cancelJob } = await import('../src/core/jobs.ts')
+    const { cancelJob } = await import('dev-runtime')
     expect((await cancelJob(f.ws, id)).state).toBe('cancelled')
     await until(() => gone(defined(sleeper)), 5000)
     await until(() => gone(defined(child.pid)), 5000)

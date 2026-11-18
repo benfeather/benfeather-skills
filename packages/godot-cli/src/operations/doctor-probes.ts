@@ -1,12 +1,13 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { run } from 'dev-runtime'
+
 import { config } from '../core/config.ts'
+import { memoryReport } from '../core/engine-limits.ts'
 import { versionAtLeast } from '../core/environment.ts'
-import { memoryReport } from '../core/memory.ts'
 import { present } from '../core/narrow.ts'
 import type { Context } from '../core/operations.ts'
-import { run } from '../core/process.ts'
 import { sheetFont } from './sheet-font.ts'
 
 /** Whether a runtime answers with a version at least the floor. */

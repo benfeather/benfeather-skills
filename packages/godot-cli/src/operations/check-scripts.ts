@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
+import { fullOutput, type ProcessResult, requireSuccess, run } from 'dev-runtime'
+
 import { config } from '../core/config.ts'
 import { define } from '../core/operations.ts'
-import { fullOutput, type ProcessResult, requireSuccess, run } from '../core/process.ts'
 import { bareLoad } from './bare-load.ts'
 import { selectFiles } from './checks.ts'
 import { formatFiles } from './format.ts'

@@ -3,12 +3,12 @@ import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { type Result, atomicJson, cleanEnv, readJson, startedJob } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
-import { atomicJson, cleanEnv, readJson } from '../src/core/context.ts'
 import { lease } from '../src/core/locks.ts'
-import { execute, type Result } from '../src/core/operations.ts'
-import { pendingError, startedJob } from '../src/operations/job-start.ts'
+import { execute } from '../src/core/operations.ts'
+import { pendingError } from '../src/operations/job-start.ts'
 import { runWorker } from '../src/workers/job.ts'
 import { cliPath, fixture } from './fixtures.ts'
 

@@ -1,8 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
+import { files, ToolError, type Workspace } from 'dev-runtime'
+
 import { config } from '../core/config.ts'
-import { files, localPath, ToolError, type Workspace } from '../core/context.ts'
+import { localPath } from '../core/context.ts'
 import { texture3dProblems } from './texture-imports.ts'
 
 const assetPattern =

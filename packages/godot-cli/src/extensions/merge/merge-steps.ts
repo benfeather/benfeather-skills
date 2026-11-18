@@ -1,10 +1,11 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { git, ToolError, run, type ProcessResult } from 'dev-runtime'
+
 import { toolRoot } from '../../core/config.ts'
-import { git, gitPath, ToolError, workspace } from '../../core/context.ts'
+import { gitPath, workspace } from '../../core/context.ts'
 import { type Context, jobOf } from '../../core/operations.ts'
-import { run, type ProcessResult } from '../../core/process.ts'
 import { requireSetup } from '../../core/setup-state.ts'
 import { mergeScenarios, type ScenarioChoice } from './merge-scenarios.ts'
 import {

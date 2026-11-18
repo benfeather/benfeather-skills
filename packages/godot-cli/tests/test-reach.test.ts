@@ -1,9 +1,9 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { git } from 'dev-runtime'
 import { expect, it } from 'vitest'
 
-import { git } from '../src/core/context.ts'
 import { reachNote, runTests } from '../src/operations/gate-tests.ts'
 import { referenceGraph } from '../src/operations/reference-graph.ts'
 import { changeSelection, type Change, testReach } from '../src/operations/test-reach.ts'

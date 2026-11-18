@@ -1,7 +1,8 @@
 import { chmodSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { Job } from '../src/core/jobs.ts'
+import { Job } from 'dev-runtime'
+
 import type { Context } from '../src/core/operations.ts'
 import type { fixture as makeFixture } from './fixtures.ts'
 

@@ -1,3 +1,5 @@
+import { ToolError, type Workspace } from 'dev-runtime'
+
 import {
   classCacheDrift,
   declaredClasses,
@@ -6,7 +8,6 @@ import {
   onlyRemoved,
 } from '../core/class-cache.ts'
 import { config } from '../core/config.ts'
-import { ToolError, type Workspace } from '../core/context.ts'
 import { checkoutEditors, displayOf } from '../core/editors.ts'
 import { editorPids } from '../core/environment.ts'
 import type { Context } from '../core/operations.ts'

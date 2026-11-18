@@ -1,5 +1,6 @@
+import { ToolError } from 'dev-runtime'
+
 import { describeDrift, driftNames } from '../core/class-cache.ts'
-import { ToolError } from '../core/context.ts'
 import { importCacheDrift, staleImports, type ImportDrift } from '../core/import-state.ts'
 import type { Context } from '../core/operations.ts'
 import { openEditors, refreshOrRestartEditor } from './editor.ts'

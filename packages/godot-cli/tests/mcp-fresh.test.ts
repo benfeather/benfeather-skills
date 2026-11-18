@@ -5,8 +5,9 @@ import { join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
+import { routedCheckout } from '../src/core/context.ts'
 import { codeStamp, freshNote, freshResult } from '../src/operations/mcp-fresh.ts'
-import { callOperation, callTool, routedCheckout } from '../src/operations/mcp-repo-server.ts'
+import { callOperation, callTool } from '../src/operations/mcp-repo-server.ts'
 import { fixture, defined } from './fixtures.ts'
 
 const cleanup: (() => void)[] = []

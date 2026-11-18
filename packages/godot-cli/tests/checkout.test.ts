@@ -2,10 +2,9 @@ import '../src/operations/index.ts'
 import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { atomicJson, processIdentity } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
-import { atomicJson } from '../src/core/context.ts'
-import { processIdentity } from '../src/core/locks.ts'
 import { execute } from '../src/core/operations.ts'
 import { fixture } from './fixtures.ts'
 

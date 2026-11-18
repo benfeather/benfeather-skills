@@ -3,7 +3,8 @@
 
 import { join } from 'node:path'
 
-import { git, ToolError } from '../../core/context.ts'
+import { git, ToolError } from 'dev-runtime'
+
 import { lease, leaseHandover } from '../../core/locks.ts'
 import type { Context } from '../../core/operations.ts'
 import { openEditors, refreshOrRestartEditor } from '../../operations/editor.ts'

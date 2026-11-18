@@ -10,11 +10,11 @@ import {
 } from 'node:fs'
 import { basename, join } from 'node:path'
 
+import { ToolError, fullOutput, type ProcessResult } from 'dev-runtime'
+
 import { config } from '../core/config.ts'
-import { ToolError } from '../core/context.ts'
 import { engine } from '../core/environment.ts'
 import type { Context } from '../core/operations.ts'
-import { fullOutput, type ProcessResult } from '../core/process.ts'
 import { captureStacks } from '../core/stacks.ts'
 import { capProblem, capWatch, overCap, type RunningTest } from './test-cap.ts'
 import { fileVerdict, parseJunit, type GateTestResult } from './test-junit.ts'

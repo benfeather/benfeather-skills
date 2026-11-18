@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { git } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
-import { git } from '../src/core/context.ts'
 import { engineSteps } from '../src/operations/verify-engine.ts'
 import { policySteps } from '../src/operations/verify-policies.ts'
 import { gateToolChecks, lintScripts } from '../src/operations/verify-source.ts'

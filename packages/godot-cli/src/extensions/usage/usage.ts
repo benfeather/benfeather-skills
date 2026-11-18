@@ -2,7 +2,8 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 
-import { ToolError } from '../../core/context.ts'
+import { ToolError } from 'dev-runtime'
+
 import { present } from '../../core/narrow.ts'
 import { define, z } from '../../core/operations.ts'
 

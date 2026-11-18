@@ -3,10 +3,10 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { processIdentity } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { editorLspPort } from '../src/core/editors.ts'
-import { processIdentity } from '../src/core/locks.ts'
 import { editorProject, editorWorktree } from './editor-project.ts'
 import { defined, poll } from './fixtures.ts'
 import { inProcess } from './in-process.ts'

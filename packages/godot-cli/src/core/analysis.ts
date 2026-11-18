@@ -2,12 +2,13 @@ import { existsSync, readFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { delimiter, dirname, join, relative, resolve } from 'node:path'
 
+import { atomicJson, readJson, requireSuccess, run } from 'dev-runtime'
+
 import { config } from './config.ts'
-import { atomicJson, localPath, readJson } from './context.ts'
+import { localPath } from './context.ts'
+import { godotPool } from './engine-limits.ts'
 import { present } from './narrow.ts'
 import type { Context } from './operations.ts'
-import { requireSuccess, run } from './process.ts'
-import { poolSize } from './slot-pool.ts'
 
 export interface ToolCheck {
   readonly step: string
@@ -95,7 +96,7 @@ export function toolChecks(ctx: Context, beside: 'godot' | 'alone' = 'godot'): T
   const workers =
     beside === 'alone'
       ? availableParallelism()
-      : Math.max(2, availableParallelism() - poolSize(ctx.ws).size)
+      : Math.max(2, availableParallelism() - godotPool(ctx.ws).size)
   const root = ctx.ws.root
   return [
     {

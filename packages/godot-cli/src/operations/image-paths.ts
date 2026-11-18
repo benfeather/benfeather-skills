@@ -3,7 +3,9 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve, sep } from 'node:path'
 
-import { readablePath, ToolError } from '../core/context.ts'
+import { ToolError } from 'dev-runtime'
+
+import { readablePath } from '../core/context.ts'
 import type { Context } from '../core/operations.ts'
 
 /**

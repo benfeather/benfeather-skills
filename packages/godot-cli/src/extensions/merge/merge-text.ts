@@ -1,0 +1,86 @@
+// merge's text report: how the branch was updated, merged and cleaned up, line by line.
+
+import { ToolError } from 'dev-runtime'
+
+import type { MergeRefresh, MergeReport } from './merge-target.ts'
+
+const short = (sha: string | undefined) => sha?.slice(0, 9) ?? '?'
+
+/** How master came into the branch, then the scenarios it played and why. */
+function updateLine(r: MergeReport): string {
+  return r.scenarios === null ? mergedLine(r) : `${mergedLine(r)}\n${scenariosLine(r.scenarios)}`
+}
+
+function mergedLine(r: MergeReport): string {
+  const u = r.update
+  if (u === null) throw new ToolError('INTERNAL_ERROR', 'The merge has no update to report.')
+  if (u.state === 'already landed')
+    return `${r.branch} (${short(u.to)}) is already in ${r.remote}/${r.into}; pulling and cleaning up.`
+  if (u.state === 'up to date')
+    return `${r.branch} (${short(u.to)}) already holds ${r.remote}/${r.into}.`
+  return `Merged ${r.remote}/${r.into} into ${r.branch} through the gate: ${short(u.from)}..${short(u.to)}.`
+}
+
+function refreshLine(refresh: MergeRefresh): string {
+  if (!('failed' in refresh) || refresh.failed === '') return `Refresh: ${JSON.stringify(refresh)}`
+  const failure =
+    typeof refresh.failed === 'string'
+      ? refresh.failed
+      : `${refresh.failed.code}: ${refresh.failed.message}`
+  return `Refresh FAILED: ${failure}. Run godot-dev editor refresh (or import) before trusting the editor's copy.`
+}
+
+function removedLine(r: MergeReport, removed: NonNullable<MergeReport['removed']>): string {
+  const worktree =
+    removed.worktree !== null && removed.worktree !== '' ? `${removed.worktree} and ` : ''
+  const jobs =
+    r.adoptedJobs.length > 0
+      ? `, keeping its ${r.adoptedJobs.length} jobs in .tmp/godot-dev/jobs/`
+      : ''
+  return `Removed ${worktree}branch ${removed.branch}${jobs}.`
+}
+
+function prunedLines({ pruned }: MergeReport): string[] {
+  if (!pruned) return []
+  const { jobs, evidence } = pruned
+  return [
+    `Pruned ${jobs.removed.length} old jobs (${jobs.freedGB} GB) and ${evidence.removed.length} evidence copies (${evidence.freedGB} GB); the job store keeps ${jobs.kept} (${jobs.keptGB} GB).`,
+  ]
+}
+
+function scenariosLine(choice: NonNullable<MergeReport['scenarios']>): string {
+  const played =
+    choice.scenarios.length === 0
+      ? 'Played no scenarios'
+      : `Played ${choice.suite ?? 'scenarios'} (${choice.scenarios.join(', ')})`
+  return `${played}: ${choice.reason}`
+}
+
+function prLine(r: MergeReport): string {
+  const pr = r.pr
+  if (pr === null) throw new ToolError('INTERNAL_ERROR', 'The merge has no pull request to report.')
+  const rewrote = pr.rewritten
+    ? "; rewrote its title and body from this run's fields and evidence, with those kept from the runs before"
+    : ''
+  return `${pr.created ? 'Opened' : 'Found'} PR #${pr.number} ${pr.url}${rewrote}.`
+}
+
+/** The text form of merge's result. */
+export function mergeText(data: unknown): string {
+  const r = data as MergeReport
+  const lines = r.evidence.map((e) => `Copied ${e.item} to ${e.copiedTo}.`)
+  if (r.update !== null) lines.push(updateLine(r))
+  if (r.pushed !== null)
+    lines.push(`Pushed ${r.pushed.branch} (${short(r.pushed.commit)}) to ${r.pushed.remote}.`)
+  if (r.pr !== null) lines.push(prLine(r))
+  if (r.state === 'merged' && r.pr !== null)
+    lines.push(`Merged PR #${r.pr.number} with a merge commit.`)
+  if (r.pulled !== null)
+    lines.push(`Pulled ${r.into}: ${short(r.pulled.from)}..${short(r.pulled.to)}.`)
+  if (r.refresh !== null) lines.push(refreshLine(r.refresh))
+  if (r.removed !== null) lines.push(removedLine(r, r.removed))
+  lines.push(...prunedLines(r))
+  if (r.state !== null) lines.push(`State: ${r.state}.`)
+  if (r.next !== null && r.next !== '') lines.push(`Next: ${r.next}`)
+  return lines.join('\n')
+}

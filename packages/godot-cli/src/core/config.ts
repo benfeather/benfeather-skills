@@ -1,10 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 
+import { ToolError, readJson, type Workspace } from 'dev-runtime'
 import { z } from 'zod'
 
 import { diskSchema, jobsSchema } from './config-retention.ts'
-import { ToolError, readJson, type Workspace } from './context.ts'
 
 /** The godot-dev package: its src/, its Godot helpers in gd/ and its schema, wherever installed. */
 export const toolRoot = resolve(import.meta.dirname, '../..')

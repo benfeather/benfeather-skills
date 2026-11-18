@@ -1,11 +1,11 @@
 import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { git } from 'dev-runtime'
 // A merge that stops part way (a conflict, a refused gate, a run cut short) and a rerun that
 // finishes it.
 import { afterEach, expect, it } from 'vitest'
 
-import { git } from '../src/core/context.ts'
 import { defined } from './fixtures.ts'
 import {
   cleanup,

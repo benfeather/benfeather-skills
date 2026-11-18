@@ -3,7 +3,8 @@
 import { readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
-import { cleanEnv, ToolError } from '../../core/context.ts'
+import { cleanEnv, ToolError } from 'dev-runtime'
+
 import { present } from '../../core/narrow.ts'
 import type { Context } from '../../core/operations.ts'
 import { prFields, type MergeInput, type MergeReport, type PullRequest } from './merge-target.ts'

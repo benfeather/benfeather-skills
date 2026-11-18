@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { alive } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
-import { alive } from '../src/core/locks.ts'
 import { editorProject, editorWorktree } from './editor-project.ts'
 import { cli, humanEditor, recordedCalls, recordedServers, type Fakes } from './fakes.ts'
 import { defined } from './fixtures.ts'

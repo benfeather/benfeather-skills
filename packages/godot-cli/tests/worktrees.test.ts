@@ -1,11 +1,11 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { git } from 'dev-runtime'
 // Scratch worktrees of older commits, and the operations that build in one: compare-builds and
 // export. Each runs in this process; the engine is the fake one, under the private namespace.
 import { afterEach, expect, it } from 'vitest'
 
-import { git } from '../src/core/context.ts'
 import { exportPresets, selectPresets } from '../src/operations/builds.ts'
 import { fakes } from './fakes.ts'
 import { fixture, isolation, defined } from './fixtures.ts'

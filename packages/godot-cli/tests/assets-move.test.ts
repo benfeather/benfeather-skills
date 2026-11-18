@@ -1,10 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { git } from 'dev-runtime'
 // Asset moves, run in this process on a fixture repository.
 import { afterEach, expect, it } from 'vitest'
 
-import { git } from '../src/core/context.ts'
 import { fixture } from './fixtures.ts'
 import { inProcess } from './in-process.ts'
 

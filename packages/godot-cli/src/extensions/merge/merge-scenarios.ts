@@ -1,5 +1,7 @@
+import { git } from 'dev-runtime'
+
 import { config } from '../../core/config.ts'
-import { git, workspace } from '../../core/context.ts'
+import { workspace } from '../../core/context.ts'
 import type { Context } from '../../core/operations.ts'
 import {
   affectedScenarios,

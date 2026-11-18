@@ -1,10 +1,10 @@
 import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
 
+import { ToolError } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { runToolCheck, runToolFix, toolChecks, toolFixes } from '../src/core/analysis.ts'
-import { ToolError } from '../src/core/context.ts'
 import { renderSteps } from '../src/core/render.ts'
 import { fixture, defined } from './fixtures.ts'
 

@@ -1,6 +1,7 @@
-import { ToolError } from '../core/context.ts'
+import { type Result, ToolError } from 'dev-runtime'
+
 import { present } from '../core/narrow.ts'
-import type { Context, Result } from '../core/operations.ts'
+import type { Context } from '../core/operations.ts'
 import { isSteps, tallyLine } from '../core/render.ts'
 
 export interface StepResult {

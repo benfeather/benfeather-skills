@@ -1,9 +1,9 @@
 import { chmodSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { atomicJson, readJson } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
-import { atomicJson, readJson } from '../src/core/context.ts'
 import { playCopies } from '../src/workers/play.ts'
 import { superviseProcess } from '../src/workers/process.ts'
 import { fixture, defined } from './fixtures.ts'

@@ -1,16 +1,14 @@
 // job start: a job-backed operation run in a detached worker, its job ID returned at once.
 
-import { spawn, type ChildProcess } from 'node:child_process'
-import { existsSync, mkdirSync } from 'node:fs'
+import type { ChildProcess } from 'node:child_process'
 import { join, resolve } from 'node:path'
 
+import { launchWorker, listJobs, ToolError, unsettled, type Workspace } from 'dev-runtime'
 import { z } from 'zod'
 
 import { parseArguments } from '../core/command.ts'
-import { atomicJson, readJson, ToolError, type Workspace } from '../core/context.ts'
-import { listJobs, unsettled } from '../core/job-store.ts'
 import { leaseHolder } from '../core/locks.ts'
-import { define, operations, type Context, type Result } from '../core/operations.ts'
+import { define, operations } from '../core/operations.ts'
 
 const startShape =
   'Give the operation\'s name, quoted, and its own command line after --: job start "scenario run" -- look_shots -- --skip-to night.'
@@ -73,44 +71,6 @@ export function sameJob(
   return job ? { jobId: job.id, state: job.state } : null
 }
 
-/** Writes the request a worker runs, and names the marker it answers in. */
-function writeRequest(
-  ws: Workspace,
-  request: Readonly<{ operation: string; input: Readonly<Record<string, unknown>> }>,
-): { path: string; marker: string } {
-  const id = crypto.randomUUID()
-  const directory = join(ws.state, 'requests')
-  mkdirSync(directory, { recursive: true })
-  const path = join(directory, `${id}.json`)
-  atomicJson(path, request)
-  return { path, marker: join(directory, `${id}.started.json`) }
-}
-
-/** What a worker's marker says: a running job's ID, or the result of a job that failed to start. */
-export function startedJob(marker: string): { ok?: boolean; jobId?: string | null } {
-  const started = readJson<{ ok?: boolean; jobId?: string | null; error?: Result['error'] }>(marker)
-  const error = started.ok === false ? started.error : undefined
-  if (error !== undefined && error !== null)
-    throw new ToolError(error.code, error.message, {
-      jobId: started.jobId,
-      details: error.details,
-    })
-  return started
-}
-
-/** The worker's marker once it appears, or null when the worker exits or ten seconds pass. */
-async function markerOf(
-  marker: string,
-  child: ChildProcess,
-): Promise<{ ok?: boolean; jobId?: string | null } | null> {
-  for (let i = 0; i < 100; i++) {
-    if (existsSync(marker)) return startedJob(marker)
-    if (child.exitCode !== null) return null
-    await Bun.sleep(100)
-  }
-  return null
-}
-
 /**
  * Why a job has not started. An exclusive operation waits for the checkout lease before its job
  * exists (verify up to 10 minutes), so job list shows nothing yet: name what it waits behind.
@@ -130,17 +90,6 @@ export function pendingError(ws: Workspace, request: string, child: ChildProcess
         { request, pid: child.pid, waitingBehind: holder },
         true,
       )
-}
-
-/** Starts the detached worker that runs the request. */
-function spawnWorker(ctx: Context, request: string, marker: string): ChildProcess {
-  const child = spawn(
-    process.execPath,
-    [resolve(import.meta.dirname, '../workers/job.ts'), request, marker],
-    { cwd: ctx.ws.root, env: ctx.env, detached: true, stdio: 'ignore' },
-  )
-  child.unref()
-  return child
 }
 
 define({
@@ -180,10 +129,13 @@ define({
     const job = jobRequest(given.operation, given.input, given.forward)
     const same = given.again ? null : sameJob(ctx.ws, job)
     if (same !== null) return { version: 1, ...same, alreadyStarted: true }
-    const request = writeRequest(ctx.ws, job)
-    const child = spawnWorker(ctx, request.path, request.marker)
-    const started = await markerOf(request.marker, child)
-    if (started === null) throw pendingError(ctx.ws, request.path, child)
+    const { child, request, started } = await launchWorker({
+      ws: ctx.ws,
+      script: resolve(import.meta.dirname, '../workers/job.ts'),
+      request: job,
+      env: ctx.env,
+    })
+    if (started === null) throw pendingError(ctx.ws, request, child)
     return started
   },
 })

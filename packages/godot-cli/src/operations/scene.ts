@@ -3,9 +3,9 @@
 // Godot on one scene in a private engine project, through gd/stage.gd or gd/inspect_scene.gd.
 import { join } from 'node:path'
 
+import { ToolError } from 'dev-runtime'
 import { z } from 'zod'
 
-import { ToolError } from '../core/context.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
 import { drawnRender, outputFolder, resolution, resolutionArgs } from './scene-options.ts'
 import {

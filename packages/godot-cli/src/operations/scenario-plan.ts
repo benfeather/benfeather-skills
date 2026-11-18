@@ -1,9 +1,10 @@
 import { existsSync, mkdirSync, symlinkSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
+import { ToolError } from 'dev-runtime'
 import { z } from 'zod'
 
-import { ToolError, writablePath } from '../core/context.ts'
+import { writablePath } from '../core/context.ts'
 import type { Context } from '../core/operations.ts'
 import type { NetworkView } from './scenario-copies.ts'
 import { resolveRecipe, type Recipe, type RecipeView } from './scenario-recipes.ts'

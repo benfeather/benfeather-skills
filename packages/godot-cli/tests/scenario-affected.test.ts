@@ -1,7 +1,7 @@
 import '../src/operations/index.ts'
+import { git } from 'dev-runtime'
 import { expect, it } from 'vitest'
 
-import { git } from '../src/core/context.ts'
 import { execute } from '../src/core/operations.ts'
 import { affectedScenarios } from '../src/operations/scenario-affected.ts'
 import { useFixtures } from './fixtures.ts'

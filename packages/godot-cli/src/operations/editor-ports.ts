@@ -7,10 +7,17 @@ import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { dirname, join } from 'node:path'
 
-import { atomicJson, readJson, ToolError, type Workspace } from '../core/context.ts'
-import { alive, mutex } from '../core/locks.ts'
+import {
+  atomicJson,
+  readJson,
+  ToolError,
+  type Workspace,
+  alive,
+  mutex,
+  poolDirectory,
+} from 'dev-runtime'
+
 import type { Context } from '../core/operations.ts'
-import { poolDirectory } from '../core/slot-pool.ts'
 
 /** The ports Godot's editor binds besides the MCP bridge's, which default to 6005–6007. */
 export interface EditorPorts {

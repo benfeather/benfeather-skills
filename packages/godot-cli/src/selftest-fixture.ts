@@ -2,7 +2,7 @@
 import { cpSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { git } from './core/context.ts'
+import { git } from 'dev-runtime'
 
 /** The fixture project: an autoload, a class reaching it, scenes, and -s scripts that misbehave. */
 const projectFiles: Readonly<Record<string, string>> = {

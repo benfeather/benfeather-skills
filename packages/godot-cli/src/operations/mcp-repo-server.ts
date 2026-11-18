@@ -1,13 +1,11 @@
-import { existsSync } from 'node:fs'
-import { resolve } from 'node:path'
-
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
+import { type Result, ToolError, type Workspace } from 'dev-runtime'
 
 import { config } from '../core/config.ts'
-import { ToolError, workspace, type Workspace } from '../core/context.ts'
+import { routedCheckout } from '../core/context.ts'
 import { serverInstructions } from '../core/instructions.ts'
-import { execute, operations, resultSchema, z, type Result } from '../core/operations.ts'
+import { execute, operations, resultSchema, z } from '../core/operations.ts'
 import { renderResult } from '../core/render.ts'
 import { codeStamp, freshNote, freshResult } from './mcp-fresh.ts'
 
@@ -54,22 +52,6 @@ export async function callOperation(
     ? await freshResult(ws, name, input, { signal })
     : await execute(name, input, ws.root, { signal })
   return toolResult(result, ws, stale ? freshNote : '')
-}
-
-/**
- * The checkout a call names, when it is another checkout of this repository (a worktree a session
- * started in the main checkout works in), or null for this server's own.
- */
-export function routedCheckout(ws: Workspace, checkout?: string): Workspace | null {
-  if (checkout === undefined || checkout === '') return null
-  const path = resolve(ws.root, checkout)
-  const target = existsSync(path) ? workspace(path) : null
-  if (target === null || !target.hasGit || target.commonDir !== ws.commonDir)
-    throw new ToolError(
-      'CHECKOUT_NOT_FOUND',
-      `${checkout} is not a checkout of this repository; give the root of one of its worktrees (git worktree list).`,
-    )
-  return target.root === ws.root ? null : target
 }
 
 /**

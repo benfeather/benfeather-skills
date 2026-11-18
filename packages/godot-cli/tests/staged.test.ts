@@ -1,6 +1,6 @@
+import { git } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
-import { git } from '../src/core/context.ts'
 import {
   checkedFiles,
   skipsEngine,

@@ -1,14 +1,23 @@
 import { join } from 'node:path'
 
+import {
+  announceJob,
+  asToolError,
+  inCommitHook,
+  ToolError,
+  type Workspace,
+  listJobs,
+  type Job,
+  type Result,
+} from 'dev-runtime'
 import { z } from 'zod'
 
-import { inCommitHook, atomicJson, ToolError, workspace, type Workspace } from './context.ts'
+import { workspace } from './context.ts'
+import { assertRoom, withMemoryNote, type RoomNeeds } from './engine-limits.ts'
 import { assertBun, devEnvironment } from './environment.ts'
 import { loadExtensions } from './extensions.ts'
-import { listJobs } from './job-store.ts'
-import { Job } from './jobs.ts'
+import { startJob } from './jobs.ts'
 import { lease } from './locks.ts'
-import { assertRoom, withMemoryNote, type RoomNeeds } from './memory.ts'
 
 // Project extensions define operations with the toolkit's own zod, whatever they install.
 export { z } from 'zod'
@@ -25,19 +34,6 @@ export function jobOf(ctx: Readonly<Pick<Context, 'job'>>): Job {
   return ctx.job
 }
 
-export interface Result {
-  readonly version: 1
-  readonly ok: boolean
-  readonly operation: string | null
-  readonly jobId: string | null
-  readonly data: unknown
-  readonly error: Readonly<{
-    code: string
-    message: string
-    details: unknown
-    retryable: boolean
-  }> | null
-}
 export const resultSchema = z.object({
   version: z.literal(1),
   ok: z.boolean(),
@@ -128,15 +124,6 @@ export function define<S extends z.ZodRawShape>(
 /** An operation's name in lease messages: under the commit hook, they hold up the commit. */
 const leaseHolderName = (name: string) => (inCommitHook() ? `git commit's gate (${name})` : name)
 
-function operationError(error: unknown, signal: AbortSignal): ToolError {
-  return error instanceof ToolError
-    ? error
-    : new ToolError(
-        signal.aborted ? 'CANCELLED' : 'INTERNAL_ERROR',
-        error instanceof Error ? error.message : String(error),
-      )
-}
-
 /** The operation `name` and its parsed input, or why there is none. */
 function resolveOperation(
   name: string,
@@ -170,11 +157,9 @@ function claimCheckout(
  * The job's record, written before it waits for the checkout lease, so job start returns its ID at
  * once and job list, job wait and job cancel find it while it is queued.
  */
-function startJob(ws: Workspace, name: string, data: unknown, queued: boolean): Job {
-  const job = new Job(ws, name, data, queued)
-  const marker = process.env['GODOT_DEV_JOB_MARKER']
-  if (marker !== undefined && marker !== '')
-    atomicJson(marker, { version: 1, jobId: job.record.id, state: job.record.state })
+function recordJob(ws: Workspace, name: string, data: unknown, queued: boolean): Job {
+  const job = startJob(ws, name, data, queued)
+  announceJob(job)
   return job
 }
 
@@ -255,13 +240,13 @@ export async function execute(
     await loadExtensions(ws)
     const { operation, data, inspectOnly } = resolveOperation(name, input)
     if (!inspectOnly) assertRoom(ws, operation.needs)
-    if (operation.job && !inspectOnly) job = startJob(ws, name, data, operation.exclusive)
+    if (operation.job && !inspectOnly) job = recordJob(ws, name, data, operation.exclusive)
     if (!inspectOnly) release = await claimFor(ws, name, operation, { data, inLine, signal, job })
     const context = await operationContext(ws, signal, job, operation.dev && !inspectOnly)
     const output = await operation.handler(context, data)
     return settle(name, job, { data: output, error: null }, 'passed')
   } catch (error) {
-    const { code, message, details, retryable } = operationError(error, signal)
+    const { code, message, details, retryable } = asToolError(error, signal.aborted)
     const state = signal.aborted ? 'cancelled' : 'failed'
     return settle(name, job, { data: null, error: { code, message, details, retryable } }, state)
   } finally {

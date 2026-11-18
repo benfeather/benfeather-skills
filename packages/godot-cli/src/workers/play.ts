@@ -1,10 +1,11 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { run, waitForLog } from 'dev-runtime'
+
 import { config } from '../core/config.ts'
 import { workspace } from '../core/context.ts'
 import { present } from '../core/narrow.ts'
-import { run, waitForLog } from '../core/process.ts'
 
 /** How play starts several copies: the checkout, how many, the port they meet on, game options. */
 export interface PlayRequest {

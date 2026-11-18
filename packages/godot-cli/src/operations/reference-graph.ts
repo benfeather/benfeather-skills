@@ -1,8 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { files, type Workspace } from 'dev-runtime'
+
 import { classDeclaration, hiddenFromImport } from '../core/class-cache.ts'
-import { files, type Workspace } from '../core/context.ts'
 import { present } from '../core/narrow.ts'
 
 // What each file Godot imports can load, from a scan of its text without the engine: the files it

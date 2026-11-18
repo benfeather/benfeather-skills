@@ -2,7 +2,8 @@
 import { existsSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git } from './core/context.ts'
+import { git } from 'dev-runtime'
+
 import { negatives, write } from './selftest-fixture.ts'
 import type { Checker } from './selftest-tally.ts'
 

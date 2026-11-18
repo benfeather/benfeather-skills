@@ -6,9 +6,10 @@ import { spawn } from 'node:child_process'
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { type Result, type Workspace } from 'dev-runtime'
+
 import { config, toolRoot } from '../core/config.ts'
-import { localPath, type Workspace } from '../core/context.ts'
-import type { Result } from '../core/operations.ts'
+import { localPath } from '../core/context.ts'
 
 /** The newest modification time of the files under `directory` with these extensions. */
 function newest(directory: string, extensions: readonly string[]): number {

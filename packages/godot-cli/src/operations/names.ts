@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { files, type Workspace } from 'dev-runtime'
+
 import { config } from '../core/config.ts'
-import { files, firstParty, type Workspace } from '../core/context.ts'
+import { firstParty } from '../core/context.ts'
 import { present } from '../core/narrow.ts'
 import { creditRows } from './asset-audit.ts'
 

@@ -1,104 +1,24 @@
-import { randomUUID } from 'node:crypto'
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  statSync,
-} from 'node:fs'
+// The checkout lease: one exclusive operation at a time per checkout, its waiters served in the
+// order they asked, and messages naming the holder and its job. Built on dev-runtime's lock
+// directories.
+
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { atomicJson, ToolError } from './context.ts'
+import {
+  alive,
+  atomicJson,
+  isStale,
+  newOwner,
+  readOwner,
+  recoverLock,
+  releaseLock,
+  takeLock,
+  ToolError,
+  type LockOwner,
+} from 'dev-runtime'
 
-interface Owner {
-  readonly pid: number
-  readonly identity: string
-  readonly token: string
-  readonly command: string
-  readonly startedAt: string
-}
-
-export function processIdentity(pid: number): string {
-  try {
-    return readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1]?.split(' ')[19] ?? String(pid)
-  } catch {
-    return String(pid)
-  }
-}
-
-export function alive(pid: number, identity?: string): boolean {
-  try {
-    process.kill(pid, 0)
-    if (
-      process.platform === 'linux' &&
-      readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1]?.startsWith('Z ') === true
-    )
-      return false
-    return identity === undefined || identity === '' || identity === processIdentity(pid)
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM'
-  }
-}
-
-function releaseLease(directory: string, token: string): void {
-  try {
-    const current = JSON.parse(readFileSync(join(directory, 'owner.json'), 'utf8')) as Owner
-    if (current.token === token) rmSync(directory, { recursive: true, force: true })
-  } catch {
-    /* Already recovered or released. */
-  }
-}
-
-function recoverLease(directory: string): void {
-  // Atomic rename elects one recovering caller; never remove a successor's live lease.
-  const tombstone = `${directory}.stale-${randomUUID()}`
-  try {
-    renameSync(directory, tombstone)
-    rmSync(tombstone, { recursive: true, force: true })
-  } catch {
-    /* Another caller recovered it. */
-  }
-}
-
-/**
- * Whether a lock has had no owner.json for 5 s, so its taker died writing it. A lock its holder
- * releases while this looks (as the slot pool's is, many times a second) is gone, not abandoned:
- * the next take() has it.
- */
-export function isAbandoned(directory: string): boolean {
-  try {
-    return Date.now() - statSync(directory).mtimeMs > 5000
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
-    throw error
-  }
-}
-
-function isStale(directory: string, current: Owner | undefined): boolean {
-  return current === undefined ? isAbandoned(directory) : !alive(current.pid, current.identity)
-}
-
-function take(directory: string, owner: Owner): boolean {
-  try {
-    mkdirSync(directory)
-    atomicJson(join(directory, 'owner.json'), owner)
-    return true
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
-    return false
-  }
-}
-
-function readOwner(directory: string, file = 'owner.json'): Owner | undefined {
-  try {
-    return JSON.parse(readFileSync(join(directory, file), 'utf8')) as Owner
-  } catch {
-    // The writer may still be creating owner.json.
-    return undefined
-  }
-}
+type Owner = LockOwner
 
 /**
  * The running job a lease's holder runs (its process and operation), newest first, so a message can
@@ -192,34 +112,6 @@ function announce(command: string, deadline: number, owner: Owner, directory: st
 }
 
 /**
- * A lock held for moments, such as the slot pool's admission: waits silently and without limit,
- * taking it over from a holder that died, as a lease does. Returns its release.
- */
-export async function mutex(
-  directory: string,
-  command: string,
-  signal?: AbortSignal,
-): Promise<() => void> {
-  mkdirSync(join(directory, '..'), { recursive: true })
-  const owner: Owner = {
-    pid: process.pid,
-    identity: processIdentity(process.pid),
-    token: randomUUID(),
-    command,
-    startedAt: new Date().toISOString(),
-  }
-  for (;;) {
-    signal?.throwIfAborted()
-    if (take(directory, owner))
-      return () => {
-        releaseLease(directory, owner.token)
-      }
-    if (isStale(directory, readOwner(directory))) recoverLease(directory)
-    else await Bun.sleep(10)
-  }
-}
-
-/**
  * The environment that hands this process's lease on `directory` to a child it runs, so the child's
  * own claim of it (a merge's fresh `editor refresh`) passes rather than waits on its parent.
  */
@@ -234,6 +126,10 @@ function handedOver(directory: string): boolean {
   return held !== undefined && held !== '' && readOwner(directory)?.token === held
 }
 
+/**
+ * Takes the checkout lease at `directory` for `command`, waiting in line up to `waitMs` (Infinity
+ * for a queued job), else RESOURCE_BUSY naming the holder. Returns its release.
+ */
 export async function lease(
   directory: string,
   command: string,
@@ -242,13 +138,7 @@ export async function lease(
 ): Promise<() => void> {
   mkdirSync(join(directory, '..'), { recursive: true })
   if (handedOver(directory)) return () => {}
-  const owner: Owner = {
-    pid: process.pid,
-    identity: processIdentity(process.pid),
-    token: randomUUID(),
-    command,
-    startedAt: new Date().toISOString(),
-  }
+  const owner = newOwner(command)
   const ticket = joinLine(directory, owner)
   try {
     return await waitInLine(directory, owner, ticket, { waitMs, signal })
@@ -272,13 +162,13 @@ async function waitInLine(
   let announced: string | undefined
   for (;;) {
     signal?.throwIfAborted()
-    if (isFirstInLine(ticket) && take(directory, owner))
+    if (isFirstInLine(ticket) && takeLock(directory, owner))
       return () => {
-        releaseLease(directory, owner.token)
+        releaseLock(directory, owner.token)
       }
     const current = readOwner(directory)
     if (isStale(directory, current)) {
-      recoverLease(directory)
+      recoverLock(directory)
       continue
     }
     if (Date.now() >= deadline)

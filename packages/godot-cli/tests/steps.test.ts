@@ -1,6 +1,6 @@
+import { ToolError } from 'dev-runtime'
 import { expect, it } from 'vitest'
 
-import { ToolError } from '../src/core/context.ts'
 import { stepRunner, stepsTally, type StepResult } from '../src/operations/steps.ts'
 import { defined } from './fixtures.ts'
 

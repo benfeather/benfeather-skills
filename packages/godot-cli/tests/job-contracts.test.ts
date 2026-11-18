@@ -2,13 +2,11 @@ import '../src/operations/index.ts'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 
+import { git, inspectJob, Job } from 'dev-runtime'
 import { expect, it } from 'vitest'
 import { z } from 'zod'
 
-import { git } from '../src/core/context.ts'
 import { pinEvidence, type PinReport } from '../src/core/job-evidence.ts'
-import { inspectJob } from '../src/core/job-store.ts'
-import { Job } from '../src/core/jobs.ts'
 import { define, execute } from '../src/core/operations.ts'
 import { useFixtures, defined } from './fixtures.ts'
 

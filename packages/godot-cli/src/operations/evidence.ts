@@ -1,10 +1,9 @@
 // evidence pin: the artifacts of passed jobs kept past job retention.
 
+import { ToolError, type Workspace, listJobs } from 'dev-runtime'
 import { z } from 'zod'
 
-import { ToolError, type Workspace } from '../core/context.ts'
 import { pinPassed } from '../core/job-evidence.ts'
-import { listJobs } from '../core/job-store.ts'
 import { present } from '../core/narrow.ts'
 import { define } from '../core/operations.ts'
 

@@ -18,6 +18,7 @@
     "@modelcontextprotocol/sdk": "catalog:",
     "@npgamedev/godot-mcp-server": "catalog:",
     "citty": "catalog:",
+    "dev-runtime": "workspace:*",
     "oxfmt": "catalog:",
     "remark-gfm": "catalog:",
     "remark-parse": "catalog:",

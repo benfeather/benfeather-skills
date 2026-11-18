@@ -2,10 +2,10 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
+import { Job } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { workspace } from '../src/core/context.ts'
-import { Job } from '../src/core/jobs.ts'
 import { refreshEditor } from '../src/operations/editor.ts'
 import { currentImportCache, refreshStaleImports } from '../src/operations/import-cache-refresh.ts'
 import { editorProject } from './editor-project.ts'

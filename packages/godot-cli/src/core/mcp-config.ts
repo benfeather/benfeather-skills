@@ -1,7 +1,9 @@
 import { accessSync, constants, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { atomicJson, localPath, readJson, ToolError, type Workspace } from './context.ts'
+import { atomicJson, readJson, ToolError, type Workspace } from 'dev-runtime'
+
+import { localPath } from './context.ts'
 
 function record(value: unknown): Record<string, unknown> {
   if (value === undefined) return {}

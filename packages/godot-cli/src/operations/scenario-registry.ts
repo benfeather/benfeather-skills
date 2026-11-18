@@ -1,8 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
+import type { Workspace } from 'dev-runtime'
+
 import { config } from '../core/config.ts'
-import { localPath, type Workspace } from '../core/context.ts'
+import { localPath } from '../core/context.ts'
 import { scenarioRecipes } from './scenario-recipes.ts'
 
 /**

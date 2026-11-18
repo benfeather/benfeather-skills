@@ -2,12 +2,19 @@ import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { isAbsolute, join, resolve } from 'node:path'
 
+import {
+  atomicJson,
+  readJson,
+  ToolError,
+  type Workspace,
+  alive,
+  processIdentity,
+  waitForLog,
+} from 'dev-runtime'
 import { z } from 'zod'
 
-import { atomicJson, localPath, readJson, ToolError, type Workspace } from '../core/context.ts'
-import { alive, processIdentity } from '../core/locks.ts'
+import { localPath } from '../core/context.ts'
 import { define, type Context } from '../core/operations.ts'
-import { waitForLog } from '../core/process.ts'
 
 export interface ManagedProcess {
   readonly name: string

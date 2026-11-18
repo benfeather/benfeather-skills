@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 
-import { localPath, ToolError } from '../core/context.ts'
+import { ToolError } from 'dev-runtime'
+
+import { localPath } from '../core/context.ts'
 import { present } from '../core/narrow.ts'
 import { define, z, type Context } from '../core/operations.ts'
 import { godotCall, type Call } from './mcp.ts'

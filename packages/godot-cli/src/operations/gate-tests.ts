@@ -1,86 +1,14 @@
-import { basename } from 'node:path'
-
 import { z } from 'zod'
 
 import { config } from '../core/config.ts'
-import { files, localPath, ToolError } from '../core/context.ts'
+import { localPath } from '../core/context.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
-import { tallyLine } from '../core/render.ts'
-import {
-  inEngineProject,
-  importCacheNote,
-  ensureImportCache,
-  type ImportCacheReport,
-} from './godot.ts'
+import { inEngineProject, ensureImportCache } from './godot.ts'
 import { runConfiguredTests } from './test-command.ts'
 import { changeSelection, type TestReach } from './test-reach.ts'
-import { requireGut, runGut, testLimit, type GutRun } from './test-run.ts'
-
-/** Every test: each file under the tests directory, at any depth, ending in the suffix. */
-function everyTest(ctx: Context): string[] {
-  const policy = config(ctx.ws).tests
-  return files(ctx.ws)
-    .filter((p) => p.startsWith(policy.directory + '/') && p.endsWith(policy.suffix))
-    .toSorted()
-}
-
-/**
- * The tests' paths: the named ones, once each, or every one. A name is a test's file name, with or
- * without its suffix (snapshot_buffer, snapshot_buffer_test.gd), its path, or a folder's path under
- * the tests directory for every test under it; one matching no test stops with NO_TESTS.
- */
-export function selectTests(ctx: Context, names: readonly string[]): string[] {
-  const policy = config(ctx.ws).tests
-  const every = everyTest(ctx)
-  if (names.length === 0) return every
-  const named = names.flatMap((name) => {
-    const path = name.replace(/\/+$/u, '')
-    const file = path.endsWith(policy.suffix)
-      ? path
-      : path.replace(/(?:_test)?\.gd$/u, '').replace(/_test$/u, '') + policy.suffix
-    const matched = every.filter((p) =>
-      path === policy.directory || path.startsWith(policy.directory + '/')
-        ? p === path || p.startsWith(path + '/')
-        : basename(p) === file,
-    )
-    if (matched.length === 0)
-      throw new ToolError(
-        'NO_TESTS',
-        `${name} matches no *${policy.suffix} under ${policy.directory}/: name a test by its file name or path, or a folder under ${policy.directory}/, or use --changed.`,
-      )
-    return matched
-  })
-  return [...new Set(named)]
-}
-
-/**
- * Names each failed test function with its assertion in the message, which the operation prints;
- * the details hold the failing files' verdicts in full and only a count of the passing ones.
- */
-function testsFailed(
-  gut: Readonly<GutRun>,
-  importCache: ImportCacheReport | null,
-  note: string | undefined,
-): ToolError {
-  const failed = gut.results.filter((r) => !r.ok)
-  const problem = gut.problem === undefined ? '' : ` The run failed: ${gut.problem}.`
-  const kept =
-    gut.kept === undefined
-      ? ''
-      : ` The hung run's log, with every thread's stack, is kept in ${gut.kept}.`
-  return new ToolError(
-    'TESTS_FAILED',
-    `${failed.length} of ${gut.results.length} tests failed${failed.length === 0 ? '' : `: ${failed.flatMap((r) => r.failures).join('; ')}`}.${problem}${kept}${importCacheNote(importCache)}${note === undefined ? '' : ` It ${note}.`}`,
-    {
-      failed,
-      passed: gut.results.length - failed.length,
-      ...(gut.problem === undefined ? {} : { problem: gut.problem }),
-      ...(gut.backtrace === undefined ? {} : { backtrace: gut.backtrace }),
-      log: gut.log,
-      junit: gut.junit,
-    },
-  )
-}
+import { passLines, testsFailed, testTally } from './test-report.ts'
+import { requireGut, runGut, testLimit } from './test-run.ts'
+import { selectTests } from './test-select.ts'
 
 /** How many of the tests a reach ran and why the rest didn't, with the changes no test loads. */
 export function reachNote(reach: TestReach, every: number): string {
@@ -133,39 +61,13 @@ export async function runTests(
     return {
       passed: gut.results.length,
       ...(note === undefined ? {} : { note }),
-      tests: gut.results.map(
-        (r) => `${basename(r.test, '.gd')}: ${r.passed} of ${r.ran} passed (${r.seconds} s)`,
-      ),
+      tests: passLines(gut),
       seconds: gut.seconds,
       log: gut.log,
       junit: gut.junit,
       ...cache,
     }
   })
-}
-
-/** The fields of a test run's result testTally reads. */
-interface TestVerdicts {
-  readonly passed?: number | boolean
-  readonly tests?: readonly string[]
-  readonly failed?: readonly { readonly test: string }[]
-}
-
-/**
- * Each test with its verdict, failures first, and how many passed: a pass names its tests only when
- * they were named, and a failure counts its passes without naming them.
- */
-function testTally(
-  result: Readonly<{ ok: boolean; data: unknown; error: Readonly<{ details: unknown }> | null }>,
-): string | null {
-  const verdicts = (result.ok ? result.data : result.error?.details) as TestVerdicts | null
-  if (typeof verdicts?.passed !== 'number') return null
-  const failed = (verdicts.failed ?? []).map((r) => ({ label: basename(r.test, '.gd'), ok: false }))
-  const passed = (verdicts.tests ?? []).map((line) => ({
-    label: line.split(':')[0] ?? '',
-    ok: true,
-  }))
-  return tallyLine('tests', [...failed, ...passed], verdicts.passed + failed.length)
 }
 
 define({

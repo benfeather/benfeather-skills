@@ -1,14 +1,13 @@
 import { mkdirSync, readFileSync, readdirSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { atomicJson, type Workspace, inspectJob, type JobRecord } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
-import { atomicJson, type Workspace } from '../src/core/context.ts'
 import { adoptJobs, pruneJobs } from '../src/core/job-retention.ts'
-import { inspectJob, type JobRecord } from '../src/core/job-store.ts'
-import { Job } from '../src/core/jobs.ts'
-import { execute } from '../src/core/operations.ts'
 import '../src/operations/index.ts'
+import { startJob } from '../src/core/jobs.ts'
+import { execute } from '../src/core/operations.ts'
 import { fixture } from './fixtures.ts'
 
 const cleanup: (() => void)[] = []
@@ -25,13 +24,13 @@ it('retention keeps the newest jobs of each operation, running ones and pinned o
   const f = setup()
   f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', jobs: { keep: 2 } }))
   const finished = (operation: string) => {
-    const job = new Job(f.ws, operation, {})
+    const job = startJob(f.ws, operation, {})
     job.finish('passed', null)
     return job.record.id
   }
   const pinned = finished('scenario run')
   atomicJson(join(f.ws.state, 'evidence/fixture/manifest.json'), { jobs: [{ id: pinned }] })
-  const runningJob = new Job(f.ws, 'scenario run', {})
+  const runningJob = startJob(f.ws, 'scenario run', {})
   const old = finished('scenario run')
   const other = finished('verify')
   const newer = finished('scenario run')
@@ -59,7 +58,7 @@ it("adopted jobs don't count towards keep, and go once jobs.adoptedDays old", ()
   const f = setup()
   f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', jobs: { keep: 1 } }))
   const adopted = (finishedAt: string) => {
-    const job = new Job(f.ws, 'verify', {})
+    const job = startJob(f.ws, 'verify', {})
     job.finish('failed', null)
     job.record.adoptedFrom = '/gone/worktree'
     job.record.finishedAt = finishedAt
@@ -68,7 +67,7 @@ it("adopted jobs don't count towards keep, and go once jobs.adoptedDays old", ()
   }
   const recent = adopted(new Date().toISOString())
   const old = adopted(new Date(Date.now() - 15 * 86_400_000).toISOString())
-  const own = new Job(f.ws, 'verify', {})
+  const own = startJob(f.ws, 'verify', {})
   own.finish('passed', null)
   const left = readdirSync(join(f.ws.state, 'jobs'))
   expect(left).toContain(recent)
@@ -79,12 +78,12 @@ it("adopted jobs don't count towards keep, and go once jobs.adoptedDays old", ()
 it('a removed checkout’s jobs are adopted by id, their paths moved and a running one interrupted', () => {
   const from = setup()
   const into = setup()
-  const running = new Job(from.ws, 'verify', {})
+  const running = startJob(from.ws, 'verify', {})
   const log = running.log('step')
   from.write(log.slice(from.ws.root.length + 1), 'ran\n')
   const shot = join(from.ws.root, '.tmp/shot.png')
   running.artifact(shot)
-  const finished = new Job(from.ws, 'test', {})
+  const finished = startJob(from.ws, 'test', {})
   finished.finish('passed', null)
   running.finish('passed', null)
   // A job left running when its checkout goes, as its record says.
@@ -117,7 +116,7 @@ function aged(
   days: number,
   { bytes = 0, adoptedFrom = '' } = {},
 ): string {
-  const job = new Job(ws, operation, {})
+  const job = startJob(ws, operation, {})
   job.finish('passed', null)
   job.record.startedAt = new Date(Date.now() - days * 86_400_000).toISOString()
   job.record.finishedAt = job.record.startedAt
@@ -140,7 +139,7 @@ it('the store past jobs.maxGB loses its oldest finished jobs, never running, pin
   const older = aged(f.ws, 'verify', 7, from)
   const lastOwn = aged(f.ws, 'merge', 6, { bytes: 100_000 })
   const newer = aged(f.ws, 'verify', 1, from)
-  const running = new Job(f.ws, 'scenario run', {})
+  const running = startJob(f.ws, 'scenario run', {})
   writeFileSync(join(running.directory, 'host.log'), 'x'.repeat(100_000))
 
   const dry = await execute('job prune', { dryRun: true }, f.ws.root)

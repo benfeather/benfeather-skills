@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { ToolError, type Workspace } from 'dev-runtime'
+
 import { config } from '../core/config.ts'
-import { ToolError, type Workspace } from '../core/context.ts'
 
 // A game that times its gameplay by its own clock, advanced by each frame's delta, plays the same
 // at any pace: a scenario can step its copies with --fixed-fps (its recipe's fixedFps). A script that reads

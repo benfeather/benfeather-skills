@@ -1,8 +1,9 @@
+import { ToolError, requireSuccess, run, withSlots } from 'dev-runtime'
+
 import { config } from '../core/config.ts'
-import { localPath, ToolError } from '../core/context.ts'
+import { localPath } from '../core/context.ts'
+import { godotPool } from '../core/engine-limits.ts'
 import { define, z, type Context, jobOf } from '../core/operations.ts'
-import { requireSuccess, run } from '../core/process.ts'
-import { withSlots } from '../core/slots.ts'
 
 const configured = (value: string | undefined): value is string =>
   value !== undefined && value !== ''
@@ -80,7 +81,9 @@ define({
       })
     // A GDScript converter is a Godot process, so it takes a slot of the machine's pool.
     return requireSuccess(
-      await (path.endsWith('.gd') ? withSlots(ctx.ws, 1, ctx, convert) : convert(ctx.env)),
+      await (path.endsWith('.gd')
+        ? withSlots(ctx.ws, 1, { ...ctx, pool: godotPool(ctx.ws) }, convert)
+        : convert(ctx.env)),
     )
   },
 })

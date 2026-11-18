@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { git } from 'dev-runtime'
 // image sheet reads screenshots where agents leave them: in its checkout, or, from a worktree, in
 // the main checkout's .tmp, where a coordinator or another agent keeps its shots, or in the
 // project's user:// folder, where scenarios save them by default. It writes only in its own
@@ -9,7 +10,6 @@ import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { runOperation } from '../src/cli.ts'
-import { git } from '../src/core/context.ts'
 import { execute, operations } from '../src/core/operations.ts'
 import { imageArgument } from '../src/operations/image-paths.ts'
 import { sheetCommand, tileArguments } from '../src/operations/visuals.ts'

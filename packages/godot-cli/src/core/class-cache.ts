@@ -1,7 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { files, firstParty, type Workspace } from './context.ts'
+import { files, type Workspace } from 'dev-runtime'
+
+import { firstParty } from './context.ts'
 import { present } from './narrow.ts'
 
 /** Where Godot keeps the global `class_name` registry it builds on import. */

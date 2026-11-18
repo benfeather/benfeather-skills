@@ -1,11 +1,11 @@
 import '../src/operations/index.ts'
 import { join } from 'node:path'
 
+import { git } from 'dev-runtime'
 import { expect, it } from 'vitest'
 import { z } from 'zod'
 
 import { parseArguments } from '../src/core/command.ts'
-import { git } from '../src/core/context.ts'
 import { versionAtLeast } from '../src/core/environment.ts'
 import { execute, operations } from '../src/core/operations.ts'
 import { jobRequest } from '../src/operations/job-start.ts'

@@ -2,8 +2,10 @@ import { existsSync, lstatSync, mkdirSync, readlinkSync, rmSync, symlinkSync } f
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+import { ToolError, type Workspace } from 'dev-runtime'
+
 import { config, toolRoot } from './config.ts'
-import { localPath, ToolError, type Workspace } from './context.ts'
+import { localPath } from './context.ts'
 
 // An extension godot-dev ships: `godot-dev/<name>` loads src/extensions/<name>/index.ts.
 const bundledPrefix = 'godot-dev/'

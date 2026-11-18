@@ -1,4 +1,5 @@
-import { fullOutput, type ProcessResult } from '../core/process.ts'
+import { fullOutput, type ProcessResult } from 'dev-runtime'
+
 import { engineErrors } from './godot.ts'
 
 /** A process's result, as a report reads it. */

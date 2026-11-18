@@ -1,4 +1,5 @@
-import { git, ToolError, type Workspace } from '../../core/context.ts'
+import { git, ToolError, type Workspace } from 'dev-runtime'
+
 import type { StorePrune } from '../../core/job-retention.ts'
 import type { ScenarioChoice } from './merge-scenarios.ts'
 

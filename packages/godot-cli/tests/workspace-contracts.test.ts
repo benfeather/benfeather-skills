@@ -3,9 +3,10 @@ import { appendFileSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { changedFiles, cleanEnv, git, provenance } from 'dev-runtime'
 import { expect, it } from 'vitest'
 
-import { changedFiles, cleanEnv, git, localPath, provenance } from '../src/core/context.ts'
+import { localPath } from '../src/core/context.ts'
 import { execute } from '../src/core/operations.ts'
 import { useFixtures, defined } from './fixtures.ts'
 

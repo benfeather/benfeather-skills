@@ -1,6 +1,6 @@
+import { git, ToolError, type Workspace } from 'dev-runtime'
 import { z } from 'zod'
 
-import { git, ToolError, type Workspace } from '../core/context.ts'
 import { registryEditors } from '../core/environment.ts'
 import { define, type Context } from '../core/operations.ts'
 import { displayProcess } from './editor-display.ts'

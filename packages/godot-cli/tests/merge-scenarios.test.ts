@@ -1,8 +1,8 @@
+import { git } from 'dev-runtime'
 // merge's choice of the scenarios a branch plays before it lands: those its diff affects, the
 // whole smoke suite where discovery is blind, or none.
 import { afterEach, expect, it } from 'vitest'
 
-import { git } from '../src/core/context.ts'
 import { chooseScenarios } from '../src/extensions/merge/merge-scenarios.ts'
 import type { Affected } from '../src/operations/scenario-affected.ts'
 import { cleanup, commit, gateRuns, land, merge, pr, repos } from './merge-repos.ts'

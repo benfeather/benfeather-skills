@@ -2,13 +2,23 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
+import {
+  cleanEnv,
+  git,
+  ToolError,
+  type Workspace,
+  memoryScope,
+  type MemoryLimit,
+  run,
+  type ProcessOptions,
+  type ProcessResult,
+  withSlots,
+} from 'dev-runtime'
+
 import { config } from './config.ts'
-import { cleanEnv, git, ToolError, type Workspace } from './context.ts'
 import { checkoutEditors } from './editors.ts'
+import { engineMemory, godotPool } from './engine-limits.ts'
 import { flakeDir, flakeRef } from './flake.ts'
-import { engineMemory, memoryScope, type MemoryLimit } from './memory.ts'
-import { run, type ProcessOptions, type ProcessResult } from './process.ts'
-import { withSlots } from './slots.ts'
 
 export function versionAtLeast(actual: string, minimum: string): boolean {
   const a = actual.replace(/^v/u, '').split('.').map(Number)
@@ -218,7 +228,7 @@ export async function engine(
   const command = [executable, ...engineLogArgs(ws, options.log), ...args]
   const memory = engineMemory(ws)
   // One slot of the machine's pool; its timeout starts once the slot is taken.
-  return withSlots(ws, 1, options, async (env, grant) => {
+  return withSlots(ws, 1, { ...options, pool: godotPool(ws) }, async (env, grant) => {
     const runEnv = { ...env, ...profile.engine.environment, GODOT_MCP_RUNTIME: '0' }
     const result = await run(isolate ? privateCommand(command, memory, runEnv) : command, {
       killGraceMs: 10_000,

@@ -4,13 +4,12 @@
 import { rmSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
+import { type Workspace, Job } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
-import type { Workspace } from '../src/core/context.ts'
 import { importReadiness, staleImports } from '../src/core/import-state.ts'
-import { Job } from '../src/core/jobs.ts'
-import { ensureImportCache } from '../src/operations/godot.ts'
 import '../src/operations/index.ts'
+import { ensureImportCache } from '../src/operations/godot.ts'
 import { cache, fakeEditor, fakeEngine } from './fake-engine.ts'
 import { fixture, isolation } from './fixtures.ts'
 import {

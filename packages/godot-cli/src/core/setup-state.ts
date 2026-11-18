@@ -1,7 +1,7 @@
 import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git, ToolError, type Workspace } from './context.ts'
+import { git, ToolError, type Workspace } from 'dev-runtime'
 
 /** Whether the project keeps files in Git LFS: its .gitattributes names the lfs filter. */
 export function usesLfs(ws: Workspace): boolean {

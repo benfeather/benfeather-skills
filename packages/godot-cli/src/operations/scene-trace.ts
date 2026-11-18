@@ -2,9 +2,10 @@
 import { mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
+import { ToolError } from 'dev-runtime'
 import { z } from 'zod'
 
-import { ToolError, writablePath } from '../core/context.ts'
+import { writablePath } from '../core/context.ts'
 import { define, jobOf } from '../core/operations.ts'
 import { describeSpike, readTrace, spikes, summary } from './motion.ts'
 import { resolution, resolutionArgs } from './scene-options.ts'

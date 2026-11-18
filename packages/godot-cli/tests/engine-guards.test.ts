@@ -1,10 +1,10 @@
+import { Job } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { classCacheDrift, describeDrift, onlyRemoved } from '../src/core/class-cache.ts'
-import { Job } from '../src/core/jobs.ts'
 import { execute } from '../src/core/operations.ts'
-import { importProject, ensureImportCache } from '../src/operations/godot.ts'
 import '../src/operations/index.ts'
+import { importProject, ensureImportCache } from '../src/operations/godot.ts'
 import { cache, fakeEngine, fakeEditor } from './fake-engine.ts'
 import { fixture, isolation, defined } from './fixtures.ts'
 

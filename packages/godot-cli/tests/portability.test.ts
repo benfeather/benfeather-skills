@@ -8,24 +8,31 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
+import { provenance } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { config, projectConfigSchema, toolRoot } from '../src/core/config.ts'
-import { atomicJson, provenance, workspace } from '../src/core/context.ts'
+import { workspace } from '../src/core/context.ts'
 import { execute, operations } from '../src/core/operations.ts'
 import { exportPresets } from '../src/operations/builds.ts'
 import { scenarioWorker, type ScenarioWork } from '../src/operations/scenario-copies.ts'
-import { defined } from './fixtures.ts'
+import { defined, scratch } from './fixtures.ts'
+
+/** Writes `value` to `path` as JSON, making its folder. */
+function writeJson(path: string, value: unknown): void {
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, JSON.stringify(value))
+}
 
 const directories: string[] = []
 afterEach(() => {
   for (const dir of directories.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 function game() {
-  const root = mkdtempSync(join(tmpdir(), 'godot-dev-test-'))
+  mkdirSync(scratch, { recursive: true })
+  const root = mkdtempSync(join(scratch, 'portable-'))
   directories.push(root)
   writeFileSync(join(root, 'project.godot'), 'config_version=5\n')
   return root
@@ -41,7 +48,7 @@ async function serveMcp(
 ): Promise<{ exitCode: number; stderr: string; output: string }> {
   const requestPath = join(root, 'request.json')
   const output = join(root, 'result.json')
-  atomicJson(requestPath, {
+  writeJson(requestPath, {
     command: process.execPath,
     args: [join(toolRoot, 'src/cli.ts'), '--project', root, 'mcp', 'serve', server],
     cwd: root,
@@ -77,15 +84,15 @@ it('a game without Git, a package, Nix or a profile uses portable defaults', asy
 })
 it('profiles reject typos and expose the same schema used by config loading', () => {
   const root = game()
-  atomicJson(join(root, 'godot-dev.json'), { scenes: 'wrong-field' })
+  writeJson(join(root, 'godot-dev.json'), { scenes: 'wrong-field' })
   expect(() => config(workspace(root), true)).toThrow('schema')
-  atomicJson(join(root, 'godot-dev.json'), { tests: { suffix: 4 } })
+  writeJson(join(root, 'godot-dev.json'), { tests: { suffix: 4 } })
   expect(() => config(workspace(root))).toThrow('schema')
   expect(projectConfigSchema.safeParse({ version: 2 }).success).toBe(false)
 })
 it("a key this toolkit doesn't know is ignored with a warning, and fails a strict load", () => {
   const root = game()
-  atomicJson(join(root, 'godot-dev.json'), {
+  writeJson(join(root, 'godot-dev.json'), {
     tests: { suffix: '_spec.gd', laterKey: 1 },
     newer: true,
   })
@@ -142,7 +149,7 @@ it('repo MCP publishes schemas and executes the same JSON result contracts', asy
     join(root, 'extension.ts'),
     `import { define, z } from 'godot-dev'; define({ name: 'fixture echo', description: 'Project extension fixture', schema: z.object({ text: z.string() }).strict(), handler: (_ctx, input) => input.text })`,
   )
-  atomicJson(join(root, 'godot-dev.json'), { extensions: ['extension.ts'] })
+  writeJson(join(root, 'godot-dev.json'), { extensions: ['extension.ts'] })
   const { exitCode, stderr, output } = await serveMcp(root, 'repo', {
     list: true,
     calls: [
@@ -255,12 +262,12 @@ it('MCP rejects unknown input properties before running a handler', async () => 
 it('MCP registration merges host settings, binds the project, and is idempotent', async () => {
   const root = game()
   for (const name of ['.claude', '.vscode', '.cursor', '.codex']) mkdirSync(join(root, name))
-  atomicJson(join(root, '.mcp.json'), {
+  writeJson(join(root, '.mcp.json'), {
     mcpServers: { custom: { command: 'existing' } },
     customSetting: true,
   })
   const claudeSettings = { enableAllProjectMcpServers: true, customSetting: 'retained' }
-  atomicJson(join(root, '.claude/settings.json'), claudeSettings)
+  writeJson(join(root, '.claude/settings.json'), claudeSettings)
   writeFileSync(join(root, '.codex/config.toml'), 'model = "existing"\n')
   expect((await execute('mcp install', {}, root)).ok).toBe(true)
   const before = readFileSync(join(root, '.mcp.json'), 'utf8')

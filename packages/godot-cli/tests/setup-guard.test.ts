@@ -5,12 +5,12 @@
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { type Result, Job } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
-import { Job } from '../src/core/jobs.ts'
-import { execute, type Result } from '../src/core/operations.ts'
-import { importProject } from '../src/operations/godot.ts'
+import { execute } from '../src/core/operations.ts'
 import '../src/operations/index.ts'
+import { importProject } from '../src/operations/godot.ts'
 import { fixture, isolation } from './fixtures.ts'
 import { inProcess } from './in-process.ts'
 import {

@@ -1,10 +1,11 @@
 import { writeFileSync } from 'node:fs'
 import { relative } from 'node:path'
 
+import { readJson, ToolError } from 'dev-runtime'
 import { z } from 'zod'
 
 import { config } from '../core/config.ts'
-import { localPath, readJson, ToolError } from '../core/context.ts'
+import { localPath } from '../core/context.ts'
 import { present } from '../core/narrow.ts'
 import { define, type Context } from '../core/operations.ts'
 

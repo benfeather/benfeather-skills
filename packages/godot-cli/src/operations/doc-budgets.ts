@@ -1,10 +1,10 @@
 import { existsSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
+import { files, git, type Workspace } from 'dev-runtime'
 import { z } from 'zod'
 
 import { config } from '../core/config.ts'
-import { files, git, type Workspace } from '../core/context.ts'
 import { define } from '../core/operations.ts'
 import { failOn } from './checks.ts'
 import { stagedPaths } from './staged.ts'

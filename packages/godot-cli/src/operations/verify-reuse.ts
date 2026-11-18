@@ -3,7 +3,9 @@
 
 import { relative } from 'node:path'
 
-import { localPath, type Workspace } from '../core/context.ts'
+import type { Workspace } from 'dev-runtime'
+
+import { localPath } from '../core/context.ts'
 import type { Context } from '../core/operations.ts'
 import { isSteps, renderSteps } from '../core/render.ts'
 import { earlierPass, gitTree, keepPass, passKey, type EarlierPass } from './passes.ts'

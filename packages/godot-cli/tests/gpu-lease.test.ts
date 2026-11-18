@@ -1,10 +1,8 @@
 import { join } from 'node:path'
 
+import { withGpu, Job, withSlots } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { withGpu } from '../src/core/gpu-lease.ts'
-import { Job } from '../src/core/jobs.ts'
-import { withSlots } from '../src/core/slots.ts'
 import { scratch, useFixtures, defined } from './fixtures.ts'
 
 const setup = useFixtures()
@@ -64,7 +62,13 @@ it('each test takes the GPU lease in a pool of its own, so a holder in another t
   const said = vi.spyOn(console, 'error').mockImplementation(() => {})
   // The suite-wide pool every test file once shared, as a test in another file would hold it.
   const elsewhere = { directory: join(scratch, 'slots/gpu'), size: 1 }
-  const pool = { ...elsewhere, variable: 'GODOT_DEV_GPU_HELD', wanted: () => 'the GPU' }
+  const pool = {
+    ...elsewhere,
+    variable: 'GODOT_DEV_GPU_HELD',
+    wanted: () => 'the GPU',
+    source: 'the one graphics card',
+    marksJob: false,
+  }
   let release = () => {}
   let held = false
   const holding = withSlots(other.ws, 1, { operation: 'render run', pool }, () => {

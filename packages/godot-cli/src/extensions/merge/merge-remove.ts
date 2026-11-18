@@ -1,6 +1,9 @@
-import { git, ToolError, workspace } from '../../core/context.ts'
+import { git, ToolError } from 'dev-runtime'
+
+import { workspace } from '../../core/context.ts'
 import { adoptJobs, pruneStore } from '../../core/job-retention.ts'
 import type { Context } from '../../core/operations.ts'
+import { editorStop } from '../../operations/editor-operations.ts'
 import { succeeds, type MergeReport } from './merge-target.ts'
 
 /** Removes the merged worktree, keeping one with uncommitted work, after adopting its jobs. */
@@ -20,8 +23,14 @@ function removeWorktree(ctx: Context, report: MergeReport, worktree: string): re
   return adoptedJobs
 }
 
-/** Removes the merged branch: its worktree, the local branch and the remote's copy. */
-export function removeMerged(ctx: Context, report: MergeReport): MergeReport {
+/**
+ * Removes the merged branch: its worktree, after stopping the worktree's own editor, the local
+ * branch and the remote's copy.
+ */
+export async function removeMerged(ctx: Context, report: MergeReport): Promise<MergeReport> {
+  // A worktree's own editor and its display would outlive the checkout they have open.
+  if (report.worktree !== null && report.worktree !== '')
+    await editorStop({ ...ctx, ws: workspace(report.worktree) }, { grace: 10, main: false })
   // A branch that moved on since the merge holds work the current branch lacks.
   if (!succeeds(ctx.ws.root, ['merge-base', '--is-ancestor', report.branch, 'HEAD']))
     throw new ToolError(

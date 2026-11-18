@@ -2,9 +2,9 @@ import '../src/operations/index.ts'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { Job } from 'dev-runtime'
 import { expect, it } from 'vitest'
 
-import { Job } from '../src/core/jobs.ts'
 import { isolatedSettings, engineProject } from '../src/operations/godot.ts'
 import { subclasses } from '../src/operations/type-check.ts'
 import { useFixtures } from './fixtures.ts'

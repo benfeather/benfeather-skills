@@ -1,7 +1,7 @@
 // The selftest's tally: each check's verdict, and the command a check runs in the fixture.
 import { join } from 'node:path'
 
-import type { Result } from './core/operations.ts'
+import type { Result } from 'dev-runtime'
 
 const cli = join(import.meta.dirname, 'cli.ts')
 const childTimeoutMs = 900_000

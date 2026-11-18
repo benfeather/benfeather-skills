@@ -1,8 +1,10 @@
 // Plain-text rendering of operation results for agents and people. JSON stays the machine
 // contract (`--json`, MCP structuredContent); this is what a reader's context window receives.
 
+import type { Result } from 'dev-runtime'
+
 import { present } from './narrow.ts'
-import { operations, type Result } from './operations.ts'
+import { operations } from './operations.ts'
 
 const MAX_STRING = 3000
 const MAX_ITEMS = 200

@@ -1,11 +1,10 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { type Workspace, run, requireSuccess } from 'dev-runtime'
 import { z } from 'zod'
 
-import type { Workspace } from '../core/context.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
-import { run, requireSuccess } from '../core/process.ts'
 import { usesLfs } from '../core/setup-state.ts'
 import { importProject, ignoreGenerated } from './godot.ts'
 import { installMcp } from './mcp.ts'

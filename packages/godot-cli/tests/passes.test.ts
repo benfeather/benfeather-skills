@@ -1,9 +1,9 @@
 import { realpathSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { git } from 'dev-runtime'
 import { expect, it } from 'vitest'
 
-import { git } from '../src/core/context.ts'
 import {
   checkoutTree,
   earlierPass,

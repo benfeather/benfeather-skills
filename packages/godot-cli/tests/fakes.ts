@@ -12,9 +12,9 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 
-import { cleanEnv } from '../src/core/context.ts'
+import { cleanEnv, type Result } from 'dev-runtime'
+
 import { checkoutEditors } from '../src/core/editors.ts'
-import type { Result } from '../src/core/operations.ts'
 import { cliPath, scratch } from './fixtures.ts'
 
 // Nix's build sandbox has no /usr/bin/env, so the fakes name bash by its path.

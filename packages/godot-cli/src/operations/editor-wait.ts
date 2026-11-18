@@ -1,9 +1,9 @@
 import { statSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { ToolError, type Workspace } from '../core/context.ts'
+import { ToolError, type Workspace, alive, processIdentity } from 'dev-runtime'
+
 import { registryEditors } from '../core/environment.ts'
-import { alive, processIdentity } from '../core/locks.ts'
 import type { Context } from '../core/operations.ts'
 import { godotCall } from './mcp.ts'
 import type { ManagedProcess } from './processes.ts'

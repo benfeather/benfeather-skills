@@ -2,11 +2,10 @@
 import { existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { ToolError, run } from 'dev-runtime'
 import { z } from 'zod'
 
-import { ToolError } from '../core/context.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
-import { run } from '../core/process.ts'
 import { recordVideo, type VideoReport } from './scenario-video.ts'
 import { drawnRender, outputFolder, resolution, resolutionArgs } from './scene-options.ts'
 import { rendererFact, requireStage, runStage, sceneFields, timeoutField } from './scene-stage.ts'

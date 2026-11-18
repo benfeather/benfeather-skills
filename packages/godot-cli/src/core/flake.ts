@@ -1,8 +1,9 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
+import type { Workspace } from 'dev-runtime'
+
 import { config } from './config.ts'
-import type { Workspace } from './context.ts'
 
 /**
  * The folder holding the project's flake: devShellFlake, else `nix/` when it holds one, else the

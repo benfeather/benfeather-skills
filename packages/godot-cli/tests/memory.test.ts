@@ -1,12 +1,17 @@
+import {
+  memoryVerdict,
+  runMemory,
+  type ProcessMemory,
+  memoryScope,
+  scopeVerdict,
+  run,
+} from 'dev-runtime'
 // Engine memory: the watchdog that stops a run past its limit, the systemd scope that backs it and
 // the floor of available memory under which engine runs refuse to start.
 import { afterEach, expect, it } from 'vitest'
 
-import { memoryVerdict, runMemory, type ProcessMemory } from '../src/core/memory-watch.ts'
-import { memoryScope, scopeVerdict } from '../src/core/memory.ts'
-import { execute } from '../src/core/operations.ts'
-import { run } from '../src/core/process.ts'
 import '../src/operations/index.ts'
+import { execute } from '../src/core/operations.ts'
 import { fakeEngine } from './fake-engine.ts'
 import { fixture, isolation, defined } from './fixtures.ts'
 
@@ -83,7 +88,12 @@ const entry = (pid: number, rssMB: number): ProcessMemory => ({
 })
 
 it('the verdict names the biggest process, past its own limit or the run’s total', () => {
-  const limit = { processBytes: 500 * mb, totalBytes: 1000 * mb }
+  const limit = {
+    processBytes: 500 * mb,
+    totalBytes: 1000 * mb,
+    setting: 'engine.memoryGB',
+    owner: 'godot-dev',
+  }
   expect(memoryVerdict([entry(1, 400), entry(2, 450)], limit)).toBeUndefined()
   const one = memoryVerdict([entry(1, 400), entry(2, 600)], limit)
   expect(one?.message).toContain('godot (pid 2, role2.godot.log) held 0.59 GB resident')
@@ -108,7 +118,12 @@ it('the watchdog sums descendants in groups of their own and stops them all', as
   const running = run(command, {
     cwd: f.ws.root,
     timeoutMs: 20_000,
-    memory: { processBytes: 1000 * mb, totalBytes: 150 * mb },
+    memory: {
+      processBytes: 1000 * mb,
+      totalBytes: 150 * mb,
+      setting: 'engine.memoryGB',
+      owner: 'godot-dev',
+    },
   })
   // Note the children while they live, to check they're gone after.
   const watch = setInterval(() => {
@@ -130,7 +145,13 @@ it('the watchdog sums descendants in groups of their own and stops them all', as
   expect(alive).toEqual([])
 }, 30_000)
 
-const scoped = memoryScope(['true'], { processBytes: mb, totalBytes: mb })[0] === 'systemd-run'
+const scoped =
+  memoryScope(['true'], {
+    processBytes: mb,
+    totalBytes: mb,
+    setting: 'engine.memoryGB',
+    owner: 'godot-dev',
+  })[0] === 'systemd-run'
 
 it('without a limit a command goes in no scope', () => {
   expect(memoryScope(['godot', '--headless'])).toEqual(['godot', '--headless'])
@@ -141,7 +162,12 @@ it.skipIf(!scoped)(
   async () => {
     const f = fixture()
     cleanup.push(f.close)
-    const limit = { processBytes: 64 * mb, totalBytes: 64 * mb }
+    const limit = {
+      processBytes: 64 * mb,
+      totalBytes: 64 * mb,
+      setting: 'engine.memoryGB',
+      owner: 'godot-dev',
+    }
     const command = memoryScope(
       [process.execPath, '-e', 'Buffer.alloc(1024 * 2 ** 20, 1); await Bun.sleep(5000)'],
       limit,
@@ -150,11 +176,11 @@ it.skipIf(!scoped)(
     expect(command).toContain(`MemoryMax=${80 * mb}`)
     const result = await run(command, { cwd: f.ws.root, timeoutMs: 20_000 })
     expect(result.exitCode).not.toBe(0)
-    const error = scopeVerdict(command)
+    const error = scopeVerdict(command, limit)
     expect(error?.code).toBe('MEMORY_LIMIT')
     expect(error?.message).toContain("systemd scope's MemoryMax of 0.08 GB")
     // The failed scope is cleared, not left behind in the user manager.
-    expect(scopeVerdict(command)).toBeUndefined()
+    expect(scopeVerdict(command, limit)).toBeUndefined()
   },
   30_000,
 )

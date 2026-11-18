@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { extname } from 'node:path'
 
+import { ToolError } from 'dev-runtime'
 import { z } from 'zod'
 
-import { localPath, ToolError } from '../core/context.ts'
+import { localPath } from '../core/context.ts'
 import { define } from '../core/operations.ts'
 
 // Each kind of file keeps the lines a reader navigates by; unknown kinds have no outline.

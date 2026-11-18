@@ -1,10 +1,9 @@
 import '../src/operations/index.ts'
 import { join } from 'node:path'
 
+import { atomicJson, Job } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
-import { atomicJson } from '../src/core/context.ts'
-import { Job } from '../src/core/jobs.ts'
 import { execute } from '../src/core/operations.ts'
 import { fixture, defined } from './fixtures.ts'
 

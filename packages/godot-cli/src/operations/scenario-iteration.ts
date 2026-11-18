@@ -1,8 +1,9 @@
 import { existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
+import { atomicJson, readJson } from 'dev-runtime'
+
 import { config } from '../core/config.ts'
-import { atomicJson, readJson } from '../core/context.ts'
 import { type Context, jobOf } from '../core/operations.ts'
 import { launchWork } from '../workers/scenario.ts'
 import type { NetworkView, ScenarioWork } from './scenario-copies.ts'

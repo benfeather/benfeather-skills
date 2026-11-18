@@ -1,7 +1,6 @@
-import { readJson, atomicJson } from '../core/context.ts'
-import { processIdentity } from '../core/locks.ts'
+import { readJson, atomicJson, processIdentity, run } from 'dev-runtime'
+
 import { present } from '../core/narrow.ts'
-import { run } from '../core/process.ts'
 
 /** Runs the command a process start request names, then records how it ended. */
 export async function superviseProcess(requestPath: string, signal: AbortSignal): Promise<void> {

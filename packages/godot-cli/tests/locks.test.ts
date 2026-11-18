@@ -1,11 +1,10 @@
 import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { atomicJson, Job, isAbandoned, mutex } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
-import { atomicJson } from '../src/core/context.ts'
-import { Job } from '../src/core/jobs.ts'
-import { isAbandoned, lease, leaseHandover, leaseHolder, mutex } from '../src/core/locks.ts'
+import { lease, leaseHandover, leaseHolder } from '../src/core/locks.ts'
 import { fixture, restoreEnv } from './fixtures.ts'
 
 const cleanup: (() => void)[] = []

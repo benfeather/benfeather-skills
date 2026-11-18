@@ -2,8 +2,9 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
+import { files, type Workspace } from 'dev-runtime'
+
 import { classCacheDrift, driftNames, hiddenFromImport, type ClassDrift } from './class-cache.ts'
-import { files, type Workspace } from './context.ts'
 import { present } from './narrow.ts'
 import { lfsPointers } from './setup-state.ts'
 

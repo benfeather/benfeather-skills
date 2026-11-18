@@ -1,13 +1,11 @@
+import { ToolError, withGpu, run, requireSuccess, type ProcessResult, withSlots } from 'dev-runtime'
 import { z } from 'zod'
 
 import { config } from '../core/config.ts'
-import { localPath, ToolError } from '../core/context.ts'
+import { localPath } from '../core/context.ts'
+import { engineMemory, godotPool } from '../core/engine-limits.ts'
 import { engineLogArgs, privateCommand } from '../core/environment.ts'
-import { withGpu } from '../core/gpu-lease.ts'
-import { engineMemory } from '../core/memory.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
-import { run, requireSuccess, type ProcessResult } from '../core/process.ts'
-import { withSlots } from '../core/slots.ts'
 import { ensureImportCache } from './godot.ts'
 
 /** The sweep script: the one given, or the profile's. */
@@ -35,7 +33,7 @@ function sweepShard(
 ): Promise<ProcessResult> {
   const log = jobOf(ctx).log(`shard_${start}`)
   const memory = engineMemory(ctx.ws)
-  return withSlots(ctx.ws, 1, ctx, (env) => {
+  return withSlots(ctx.ws, 1, { ...ctx, pool: godotPool(ctx.ws) }, (env) => {
     const runEnv = { ...env, ...config(ctx.ws).engine.environment, GODOT_MCP_RUNTIME: '0' }
     return run(
       privateCommand(
@@ -137,7 +135,7 @@ define({
   dev: true,
   handler: async (ctx, input) =>
     requireSuccess(
-      await withSlots(ctx.ws, 1, ctx, (env) =>
+      await withSlots(ctx.ws, 1, { ...ctx, pool: godotPool(ctx.ws) }, (env) =>
         run(privateCommand(input.forward), {
           cwd: ctx.ws.root,
           env: { ...env, ...config(ctx.ws).engine.environment, GODOT_MCP_RUNTIME: '0' },
@@ -176,18 +174,22 @@ define({
   handler: async (ctx, input) => {
     const { withDisplay } = await import('./visuals.ts')
     return withGpu(ctx.ws, input.mode, ctx, (gpuEnv) =>
-      withSlots(ctx.ws, 1, { env: gpuEnv, signal: ctx.signal }, (slotEnv) =>
-        withDisplay(input.mode, slotEnv, ctx.signal, async (env) =>
-          requireSuccess(
-            await run(input.forward, {
-              cwd: ctx.ws.root,
-              env,
-              signal: ctx.signal,
-              timeoutMs: input.timeout * 1000,
-              log: jobOf(ctx).log('capture'),
-            }),
+      withSlots(
+        ctx.ws,
+        1,
+        { env: gpuEnv, signal: ctx.signal, pool: godotPool(ctx.ws) },
+        (slotEnv) =>
+          withDisplay(input.mode, slotEnv, ctx.signal, async (env) =>
+            requireSuccess(
+              await run(input.forward, {
+                cwd: ctx.ws.root,
+                env,
+                signal: ctx.signal,
+                timeoutMs: input.timeout * 1000,
+                log: jobOf(ctx).log('capture'),
+              }),
+            ),
           ),
-        ),
       ),
     )
   },

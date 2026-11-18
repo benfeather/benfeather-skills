@@ -1,39 +1,21 @@
 // Evidence: the artifacts of passed jobs copied out of job retention's reach, each checked against
 // the digest its job sealed when it finished.
 
-import { createHash, randomUUID } from 'node:crypto'
-import {
-  closeSync,
-  constants,
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  openSync,
-  readSync,
-  rmSync,
-} from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { constants, copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 
-import { atomicJson, ToolError, type Workspace } from './context.ts'
-import { inspectJob, sealedHashes, type JobRecord } from './job-store.ts'
-import { present } from './narrow.ts'
+import {
+  atomicJson,
+  fileHash,
+  ToolError,
+  type Workspace,
+  inspectJob,
+  sealedHashes,
+  type JobRecord,
+} from 'dev-runtime'
 
-/** A file's SHA-256, read a megabyte at a time. */
-export function fileHash(path: string): string {
-  const hash = createHash('sha256')
-  const fd = openSync(path, 'r')
-  const buffer = Buffer.allocUnsafe(1024 * 1024)
-  try {
-    for (;;) {
-      const count = readSync(fd, buffer)
-      if (count === 0) break
-      hash.update(buffer.subarray(0, count))
-    }
-  } finally {
-    closeSync(fd)
-  }
-  return hash.digest('hex')
-}
+import { present } from './narrow.ts'
 
 function validateEvidence(job: Readonly<JobRecord>): void {
   if (job.state !== 'passed')

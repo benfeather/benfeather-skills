@@ -1,13 +1,12 @@
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
+import { ToolError, requireSuccess, run, withSlots } from 'dev-runtime'
 import { z } from 'zod'
 
 import { config } from '../core/config.ts'
-import { ToolError } from '../core/context.ts'
+import { godotPool } from '../core/engine-limits.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
-import { requireSuccess, run } from '../core/process.ts'
-import { withSlots } from '../core/slots.ts'
 import { scratchAdd, scratchRemove } from './worktrees.ts'
 
 /** An export preset's name and the file its export writes. */
@@ -100,26 +99,30 @@ async function exportPreset(ctx: Context, how: ExportRun, preset: ExportPreset):
   const file = join(directory, preset.file)
   const log = jobOf(ctx).log(`export_${preset.name}`)
   requireSuccess(
-    await withSlots(ctx.ws, 1, { env: how.env, signal: ctx.signal }, (slotEnv) =>
-      run(
-        privateCommand([
-          ctx.env['GODOT'] ?? config(ctx.ws).engine.executable,
-          ...engineLogArgs(ctx.ws, log),
-          '--headless',
-          '--path',
-          how.tree,
-          how.release ? '--export-release' : '--export-debug',
-          preset.name,
-          file,
-        ]),
-        {
-          cwd: how.tree,
-          env: slotEnv,
-          signal: ctx.signal,
-          log,
-          timeoutMs: 600000,
-        },
-      ),
+    await withSlots(
+      ctx.ws,
+      1,
+      { env: how.env, signal: ctx.signal, pool: godotPool(ctx.ws) },
+      (slotEnv) =>
+        run(
+          privateCommand([
+            ctx.env['GODOT'] ?? config(ctx.ws).engine.executable,
+            ...engineLogArgs(ctx.ws, log),
+            '--headless',
+            '--path',
+            how.tree,
+            how.release ? '--export-release' : '--export-debug',
+            preset.name,
+            file,
+          ]),
+          {
+            cwd: how.tree,
+            env: slotEnv,
+            signal: ctx.signal,
+            log,
+            timeoutMs: 600000,
+          },
+        ),
     ),
   )
   jobOf(ctx).artifact(file)

@@ -2,9 +2,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { git } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
-import { git } from '../src/core/context.ts'
 import {
   bridgeCommand,
   commandDirectory,

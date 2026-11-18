@@ -1,9 +1,10 @@
 import { existsSync, readdirSync, readFileSync, readlinkSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { run } from 'dev-runtime'
+
 import { workspace } from './context.ts'
 import { flakeDir, flakeRef } from './flake.ts'
-import { run } from './process.ts'
 
 /** How long gdb has to attach to one process and print its threads' stacks. */
 const gdbLimitMs = 60_000

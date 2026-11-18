@@ -2,10 +2,9 @@
 import '../src/operations/index.ts'
 import { join } from 'node:path'
 
+import { listJobs, Job } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
-import { listJobs } from '../src/core/job-store.ts'
-import { Job } from '../src/core/jobs.ts'
 import { lease } from '../src/core/locks.ts'
 import { execute, operations } from '../src/core/operations.ts'
 import { latestEvidence } from '../src/operations/evidence.ts'
@@ -52,13 +51,13 @@ it('the same operation and input, settled or not, is a duplicate only while unse
   const f = setup()
   const request = { operation: 'scenario run', input: { names: ['a'] } }
   expect(sameJob(f.ws, request)).toBeNull()
-  const job = new Job(f.ws, 'scenario run', { ...request.input, names: ['b'] }, true)
+  const job = new Job(f.ws, 'scenario run', { ...request.input, names: ['b'] }, { queued: true })
   expect(sameJob(f.ws, request)).toBeNull()
   const parsed = new Job(
     f.ws,
     'scenario run',
     defined(operations.get('scenario run')).schema.parse(request.input),
-    true,
+    { queued: true },
   )
   expect(sameJob(f.ws, request)).toEqual({ jobId: parsed.record.id, state: 'queued' })
   parsed.begin()

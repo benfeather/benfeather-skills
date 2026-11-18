@@ -15,7 +15,7 @@ afterEach(() => {
 /** Holds the machine's GPU lease from another repository's job until `release` is called. */
 async function holdGpu(): Promise<{ release: () => void; held: Promise<void> }> {
   const { fixture } = await import('./fixtures.ts')
-  const { withGpu } = await import('../src/core/gpu-lease.ts')
+  const { withGpu } = await import('dev-runtime')
   const other = fixture()
   cleanup.push(other.ws.root)
   const granted = Promise.withResolvers<void>()

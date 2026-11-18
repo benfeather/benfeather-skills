@@ -9,10 +9,10 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 
+import { ToolError, requireSuccess, run } from 'dev-runtime'
+
 import { dependencyVersion } from '../core/config.ts'
-import { ToolError } from '../core/context.ts'
 import { define, z, type Context } from '../core/operations.ts'
-import { requireSuccess, run } from '../core/process.ts'
 import { openEditors } from './editor.ts'
 
 const server = '@npgamedev/godot-mcp-server'

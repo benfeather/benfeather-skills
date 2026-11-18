@@ -1,7 +1,8 @@
+import { run } from 'dev-runtime'
+
 // ImageMagick's -annotate has no default font on some machines ("unable to read font `(null)'"),
 // so every captioned sheet names one: the dev shell's pin, else fontconfig's monospace face.
 import type { Context } from '../core/operations.ts'
-import { run } from '../core/process.ts'
 
 /**
  * The font file sheets caption in: CONTACT_SHEET_FONT, else fontconfig's monospace match, else

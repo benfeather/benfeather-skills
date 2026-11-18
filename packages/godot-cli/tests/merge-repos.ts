@@ -3,8 +3,8 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git } from '../src/core/context.ts'
-import type { Result } from '../src/core/operations.ts'
+import { type Result, git } from 'dev-runtime'
+
 import { fakeGh, type FakeGh } from './fake-gh.ts'
 import { fakes, stopEditors, type Fakes } from './fakes.ts'
 import { fixture } from './fixtures.ts'
