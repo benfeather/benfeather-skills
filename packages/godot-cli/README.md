@@ -12,6 +12,9 @@ godot-dev setup           # LFS, hooks, MCP registration, then a headless import
 godot-dev verify          # the gate
 godot-dev check scripts player.gd
 godot-dev scene shot levels/arena.tscn --camera Camera --sheet
+godot-dev scene clips player/rig.glb --clip walk --bone Hips   # a clip's tracks and root travel
+godot-dev image stats shot.png --region lamp=400,300,500,360    # a region's colour, by numbers
+godot-dev assets glb info props/crate.glb                       # a GLB's contents, no engine
 godot-dev help            # every command; `<command> --help` is its documentation
 godot-dev selftest        # godot-dev's own commands against this machine's Godot
 ```
