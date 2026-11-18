@@ -1,0 +1,169 @@
+// Engine memory: what an engine run may hold, the systemd scope that backs the watchdog
+// (memory-watch.ts) with the kernel, and the floor of available memory under which engine runs
+// refuse to start. Each tool sets the numbers (godot-dev's engine.memoryGB, blender-dev's
+// BLENDER_DEV_MEMORY_GB); the machine's memory is one, so the floor is checked against it all.
+
+import { readFileSync } from 'node:fs'
+import { freemem } from 'node:os'
+
+import { ToolError } from './tool-error.ts'
+
+const gib = 2 ** 30
+
+/** Gigabytes, to two decimal places: a limit in tests is a fraction of one. */
+export const gigabytes = (bytes: number): number => Math.round((bytes / gib) * 100) / 100
+
+/**
+ * What a run's processes may hold resident, each one and all of them together; the setting that
+ * raises it, for messages; and the tool whose run it is, which names its systemd scope.
+ */
+export interface MemoryLimit {
+  readonly processBytes: number
+  readonly totalBytes: number
+  readonly setting: string
+  readonly owner: string
+}
+
+/**
+ * The limit of a run of `copies` processes, each held to `gb` resident, the run to their sum;
+ * undefined when `gb` is 0, which turns the limit off.
+ */
+export function memoryLimit(
+  gb: number,
+  copies: number,
+  names: Readonly<Pick<MemoryLimit, 'setting' | 'owner'>>,
+): MemoryLimit | undefined {
+  if (gb <= 0) return undefined
+  const processBytes = Math.round(gb * gib)
+  return { processBytes, totalBytes: processBytes * copies, ...names }
+}
+
+/** The systemd-run flags that place a scope beside the caller's, whichever this systemd takes. */
+let scopeFlags: readonly string[] | null | undefined
+
+/**
+ * The systemd-run flags that work here, probed once a process: a scope in the caller's own slice
+ * (systemd 254+), else in the user manager's default one; null without systemd-run, a reachable
+ * user manager or cgroup memory control. The run's environment must reach the user bus
+ * (XDG_RUNTIME_DIR or DBUS_SESSION_BUS_ADDRESS), as `unshare -r` cannot: the scope goes outermost.
+ */
+function systemdScope(env: Readonly<Record<string, string | undefined>>): readonly string[] | null {
+  if (scopeFlags !== undefined) return scopeFlags
+  scopeFlags = null
+  if (
+    process.platform !== 'linux' ||
+    Bun.which('systemd-run', { PATH: env['PATH'] ?? '' }) === null
+  )
+    return scopeFlags
+  for (const flags of [['--slice-inherit'], []]) {
+    const probe = Bun.spawnSync(
+      ['systemd-run', '--user', '--scope', '--quiet', ...flags, '-p', 'MemoryMax=256M', 'true'],
+      { env: { ...env }, stdout: 'ignore', stderr: 'ignore' },
+    )
+    if (probe.exitCode === 0) {
+      scopeFlags = flags
+      break
+    }
+  }
+  return scopeFlags
+}
+
+/** Whether systemd backs a memory limit with a scope here, for doctor: `systemd` or `watchdog only`. */
+export function scopeSupport(env: Readonly<Record<string, string | undefined>>): string {
+  return systemdScope(env) === null ? 'watchdog only' : 'systemd'
+}
+
+let scopes = 0
+
+/**
+ * `command` in a transient systemd scope of its own whose MemoryMax is a quarter above the run's
+ * total limit and which may not swap, so a run that outgrows its limit faster than the watchdog
+ * looks is killed by the kernel, not left to thrash the machine. The command alone where systemd
+ * cannot give one: the watchdog still stands.
+ */
+export function memoryScope(
+  command: readonly string[],
+  limit?: Readonly<MemoryLimit>,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): string[] {
+  const flags = limit ? systemdScope(env) : null
+  if (!limit || flags === null) return [...command]
+  scopes += 1
+  return [
+    'systemd-run',
+    '--user',
+    '--scope',
+    '--quiet',
+    ...flags,
+    `--unit=${limit.owner}-${process.pid}-${scopes}`,
+    '-p',
+    `MemoryMax=${Math.round(limit.totalBytes * 1.25)}`,
+    '-p',
+    'MemorySwapMax=0',
+    '--',
+    ...command,
+  ]
+}
+
+/**
+ * The MEMORY_LIMIT error of a run `command` (from memoryScope) that the kernel stopped at its
+ * scope's MemoryMax, read from and then cleared off the failed scope; undefined for any other run.
+ */
+export function scopeVerdict(
+  command: readonly string[],
+  limit: Readonly<MemoryLimit>,
+): ToolError | undefined {
+  const unit = command.find((arg) => arg.startsWith('--unit='))?.slice('--unit='.length)
+  if (command[0] !== 'systemd-run' || unit === undefined) return undefined
+  const scope = `${unit}.scope`
+  const result = Bun.spawnSync(['systemctl', '--user', 'show', '-p', 'Result', '--value', scope], {
+    stdout: 'pipe',
+    stderr: 'ignore',
+  })
+  Bun.spawnSync(['systemctl', '--user', 'reset-failed', scope], {
+    stdout: 'ignore',
+    stderr: 'ignore',
+  })
+  if (result.stdout.toString().trim() !== 'oom-kill') return undefined
+  const max = command.find((arg) => arg.startsWith('MemoryMax='))?.slice('MemoryMax='.length)
+  return new ToolError(
+    'MEMORY_LIMIT',
+    `The kernel killed the run at its systemd scope's MemoryMax of ${gigabytes(Number(max))} GB: it outgrew its limit (${limit.setting}) faster than the watchdog measures.`,
+    { scope, memoryMaxGB: gigabytes(Number(max)) },
+  )
+}
+
+/** Bytes of memory the machine can give a new run without swapping: MemAvailable on Linux. */
+export function availableBytes(): number {
+  if (process.platform === 'linux') {
+    try {
+      const kb = /^MemAvailable:\s+(\d+)/mu.exec(readFileSync('/proc/meminfo', 'utf8'))?.[1]
+      if (kb !== undefined) return Number(kb) * 1024
+    } catch {
+      /* No /proc: fall back on the runtime's figure. */
+    }
+  }
+  return freemem()
+}
+
+/** The machine's memory floor as a tool sets it: its GB, its setting's name, and what to run then. */
+export interface MemoryFloor {
+  readonly floorGB: number
+  readonly setting: string
+  readonly advice: string
+}
+
+/**
+ * Fails LOW_MEMORY when the machine has under the floor available, before an engine run starts on
+ * memory it can only take by swapping. A floor of 0 turns it off.
+ */
+export function assertMemoryRoom(floor: Readonly<MemoryFloor>): void {
+  const available = availableBytes()
+  if (available >= floor.floorGB * gib) return
+  throw new ToolError(
+    'LOW_MEMORY',
+    `${gigabytes(available)} GB of memory available, under the ${floor.floorGB} GB an engine run needs to start (${floor.setting}). Wait for other runs to finish, or stop what holds the memory: ${floor.advice}`,
+    { availableGB: gigabytes(available), floorGB: floor.floorGB },
+    true,
+  )
+}

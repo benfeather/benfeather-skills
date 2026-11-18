@@ -1,0 +1,86 @@
+// dev-runtime: the machine's shared controls for engine runs, which godot-dev and blender-dev both
+// run under. One slot pool per repository and one GPU lease for the machine, shared by every tool;
+// memory limits backed by a watchdog and a systemd scope; processes and the jobs that own them.
+
+export { cancelJob, dedicateToJob, Job, jobSignal, jobVariable, runningJob } from './jobs.ts'
+export type { JobOptions } from './jobs.ts'
+export {
+  inspectJob,
+  jobChildren,
+  jobDirectory,
+  listJobs,
+  sealedHashes,
+  settledJob,
+  signalChildren,
+  unsettled,
+} from './job-store.ts'
+export type { ChildRecord, JobRecord } from './job-store.ts'
+export { announceJob, launchWorker, markerVariable, startedJob } from './job-worker.ts'
+export type { Started, WorkerLaunch } from './job-worker.ts'
+export { fileHash } from './file-hash.ts'
+export type { Result } from './result.ts'
+
+export {
+  before,
+  describeHolders,
+  describeWait,
+  heldVariable,
+  poolDirectory,
+  poolReport,
+  poolsRoot,
+  poolSize,
+  poolStatus,
+  readRecord,
+  reap,
+  repositoryPool,
+  sum,
+} from './slot-pool.ts'
+export type { Pool, PoolRecord, PoolStatus, SizeSetting, SlotHolder } from './slot-pool.ts'
+export { takeSlots, withSlots } from './slots.ts'
+export type { SlotGrant, SlotOptions } from './slots.ts'
+export { gpuPool, withGpu } from './gpu-lease.ts'
+export { holdsGpu } from './gpu-use.ts'
+
+export {
+  assertMemoryRoom,
+  availableBytes,
+  gigabytes,
+  memoryLimit,
+  memoryScope,
+  scopeSupport,
+  scopeVerdict,
+} from './memory.ts'
+export type { MemoryFloor, MemoryLimit } from './memory.ts'
+export { memoryVerdict, runMemory, watchMemory } from './memory-watch.ts'
+export type { MemoryWatch, ProcessMemory } from './memory-watch.ts'
+
+export {
+  concurrentMap,
+  fullOutput,
+  requireSuccess,
+  run,
+  shortCommand,
+  waitForLog,
+} from './process.ts'
+export type { ProcessOptions, ProcessResult, RunUsage } from './process.ts'
+export { controlProcess, stopGroup } from './process-stop.ts'
+export { captureOutput, outputEnd } from './process-output.ts'
+export { runCancellation } from './cancellation.ts'
+
+export { asToolError, ToolError } from './tool-error.ts'
+export { atomicJson, readJson } from './json-file.ts'
+export { cleanEnv, git, inCommitHook } from './git.ts'
+export { changedFiles, files, provenance } from './workspace.ts'
+export type { Workspace } from './workspace.ts'
+export { alive, processIdentity } from './process-identity.ts'
+export {
+  isAbandoned,
+  isStale,
+  mutex,
+  newOwner,
+  readOwner,
+  recoverLock,
+  releaseLock,
+  takeLock,
+} from './lock-dir.ts'
+export type { LockOwner } from './lock-dir.ts'

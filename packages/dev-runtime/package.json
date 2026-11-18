@@ -1,0 +1,17 @@
+{
+  "name": "dev-runtime",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The machine's shared controls for engine runs: the slot pool, the GPU lease, memory limits, processes and jobs, which godot-dev and blender-dev both run under.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "bun --bun ../../node_modules/vitest/vitest.mjs run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/bun": "catalog:"
+  }
+}
