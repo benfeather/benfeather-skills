@@ -50,11 +50,11 @@ The Nix package puts gdtoolkit, ffmpeg, ImageMagick, fontconfig, Git, Node (for 
 
 ## Develop
 
-From `tools/`, after `bun install --frozen-lockfile`:
+From the Dotfiles root, after `bun install --frozen-lockfile`:
 
 ```sh
 bun run check                                   # format, lint, typecheck, tests
-cd godot-dev && bun --bun ../node_modules/.bin/vitest run tests/scene.test.ts
+cd tools/godot-dev && bun --bun ../../node_modules/.bin/vitest run tests/scene.test.ts
 ```
 
 The unit tests use a fake engine; `godot-dev selftest` is the check against a real Godot (`--gut DIR` adds the GUT checks). `nix flake check ./nix` runs the same gate.

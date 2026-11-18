@@ -129,7 +129,7 @@ it('mcp addon is refused while an editor has the main checkout open, even from a
 }, 30_000)
 
 it("the toolset's lockfile installs one copy of zod, as the Godot MCP server needs", () => {
-  const lock = Bun.JSONC.parse(read(packageRoot, '../bun.lock')) as {
+  const lock = Bun.JSONC.parse(read(packageRoot, '../../bun.lock')) as {
     packages: Record<string, [string]>
   }
   const zods = Object.values(lock.packages)
