@@ -44,7 +44,7 @@ define({
 
 ## Runtime
 
-Engine runs take a slot of the machine's Godot pool, run in a private network namespace (Linux), on a private copy of the project's settings and cache, under a memory cap (`engine.memoryGB`, default 6). Drawn runs (`scene shot`, `scene movie`, drawn scenarios) start a private Xvfb display, so nothing opens on the desktop; `GODOT_DEV_VULKAN_SOFTWARE` and `GODOT_DEV_VULKAN_GPU` override the Vulkan driver paths. State, jobs and logs live in the project's `.tmp/godot-dev/`.
+Engine runs take a slot of the repository's engine pool (shared with blender-dev's Blender runs; GPU runs also take the machine's GPU lease), run in a private network namespace (Linux), on a private copy of the project's settings and cache, under a memory cap (`engine.memoryGB`, default 6). Drawn runs (`scene shot`, `scene movie`, drawn scenarios) start a private Xvfb display, so nothing opens on the desktop; `GODOT_DEV_VULKAN_SOFTWARE` and `GODOT_DEV_VULKAN_GPU` override the Vulkan driver paths. State, jobs and logs live in the project's `.tmp/godot-dev/`.
 
 The Nix package puts gdtoolkit, ffmpeg, ImageMagick, fontconfig, Git, Node (for the MCP bridge) and, on Linux, Xvfb after the user's own PATH, so a project's dev shell wins. The Godot MCP server is pinned in the workspace's catalog; `mcp addon` installs the matching editor add-on into a project.
 
@@ -59,4 +59,4 @@ cd tools/godot-dev && bun --bun ../../node_modules/.bin/vitest run tests/scene.t
 
 The unit tests use a fake engine; `godot-dev selftest` is the check against a real Godot (`--gut DIR` adds the GUT checks). `nix flake check ./nix` runs the same gate.
 
-Operations live in `src/operations/`, one module a concern, registered by `src/operations/index.ts`; shared execution lives in `src/core/`; `gd/` holds the GDScript runners the engine loads as `res://godot_dev_tools/`.
+Operations live in `src/operations/`, one module a concern, registered by `src/operations/index.ts`; shared execution lives in `src/core/`, and the engine controls (slots, GPU lease, memory, jobs) in `tools/dev-runtime`; `gd/` holds the GDScript runners the engine loads as `res://godot_dev_tools/`.
