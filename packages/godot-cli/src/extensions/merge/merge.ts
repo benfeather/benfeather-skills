@@ -6,7 +6,14 @@ import { awaitsHuman, checkPrFields, ensurePr, mergePr, signOffLabel } from './m
 import { pullMerged } from './merge-refresh.ts'
 import { pruneLanded, removeMerged } from './merge-remove.ts'
 import { assertCommitted, fetchLanded, pushBranch, updateBranch } from './merge-steps.ts'
-import { mergeTarget, type MergeInput, type MergeTarget, type MergeReport } from './merge-target.ts'
+import {
+  branchWorktree,
+  landingCheckout,
+  mergeTarget,
+  type MergeInput,
+  type MergeTarget,
+  type MergeReport,
+} from './merge-target.ts'
 import { mergeText } from './merge-text.ts'
 
 /** The report a run starts with: its evidence copied, all of it before the merge. */
@@ -31,10 +38,26 @@ function firstReport(ctx: Context, target: MergeTarget, input: MergeInput): Merg
   }
 }
 
-async function mergeBranch(ctx: Context, given: MergeInput): Promise<MergeReport> {
+/**
+ * Lands the branch in the checkout that holds the branch it lands on (landingCheckout): --into's,
+ * given or kept by the run before, else the main checkout.
+ */
+function mergeBranch(ctx: Context, given: MergeInput): Promise<MergeReport> {
+  const { into } = recallInput(branchWorktree(ctx.ws, given.branch), given)
+  const landing = landingCheckout(ctx.ws, into)
+  return landBranch(landing.root === ctx.ws.root ? ctx : { ...ctx, ws: landing }, {
+    ...given,
+    into,
+  })
+}
+
+async function landBranch(ctx: Context, given: MergeInput): Promise<MergeReport> {
   const target = mergeTarget(ctx.ws, given.branch)
-  // The pull at the end fast-forwards the main checkout, so it must hold no work of its own.
-  assertCommitted(ctx.ws.root, 'The main checkout')
+  // The pull at the end fast-forwards the landing checkout, so it must hold no work of its own.
+  assertCommitted(
+    ctx.ws.root,
+    ctx.ws.isWorktree ? `The worktree holding ${target.into}` : 'The main checkout',
+  )
   // A run that stopped before the PR opened (a conflict, a failed check) kept its fields for this.
   const input = recallInput(target.worktree, given)
   // Kept before the evidence is checked, so a rerun without an item it refuses needs no field again.
@@ -72,13 +95,20 @@ const text = (description: string) => z.string().min(1).optional().describe(desc
 
 define({
   name: 'merge',
-  description: `Land a finished branch on the main checkout's current branch as a GitHub pull request, from the main checkout: the coordinator's way to land a sub-agent's work. In order: copy its evidence; merge the remote's copy of the current branch into the branch in its worktree, committing through the gate there, or, on a branch that holds it already, run the gate there (godot-dev verify), pushed or not; after either, when its profile has a smoke suite, play there the scenarios its diff against the branch it lands on calls for, the only Godot test or scenario a branch must pass to land: the whole smoke suite when a changed path matches the profile's scenarios.smokeWhen globs (what affected-scenario discovery can't see through: the main scene, autoloads, networking and spawning, the scenarios, the tools) or every check scenario loads one, or --smoke is given; else the checks scenario affected names for the diff, never a sweep (a recipe marked sweep plays only by name); none when it names none (a docs-only branch) (the gate and each scenario return the pass an earlier run gave on that exact tree, so a branch behind master, whose merge makes a new tree, checks again); the result's scenarios field, and its text, name the choice and its reason; push the branch; open a PR whose body fills the main checkout's .github/pull_request_template.md (its closing line with the issues' (closes, then refs as Part of #n: a ticket's chunk lands with refs: [<ticket>] and its last chunk closes it), each placeholder comment with the field its **Label:** or section heading names, Blast Radius being blastRadius, PR_TEMPLATE_FIELD naming one merge lacks; the evidence pinned is listed under After by path, never as images); merge it with a merge commit (gh pr merge --merge), only if its head is the commit pushed; pull, refresh the open editor (restarting it when the rescan leaves classes the branch deleted) or import; and remove the worktree, the branch and its remote copy, copying the worktree's jobs into this checkout's by id first, so job inspect and job wait still find the job IDs its issue cites. A PR needing the human's sign-off (humanCheck, or door one-way) is labelled ${signOffLabel} and stops in state awaiting-human, not an error; a rerun merges it once someone other than the PR's author approves it (an APPROVED review; reviewDecision stays empty without branch protection) or removes the label. Until the branch lands, its worktree keeps each run's PR fields, closes, refs, humanCheck, as and evidence, so a rerun, after a stop (a refused evidence item, a conflict, a failed gate or smoke) or on an open PR, needs none of them again, and one given again replaces the kept one (evidence adds to it). A rerun that finds the PR open leaves it as it is when it gives no PR field, closes, refs or evidence; given any, as for a second sign-off round, it rewrites the PR's title and body from the template with them and the kept rest, and pr.rewritten and its text say so (labels stay as they are). A run lacking a PR field fails PR_FIELDS_REQUIRED (details.missing names them) before the gate, the smoke and the push, when no PR is open or it would rewrite the open one. Returns state merged or awaiting-human. A worktree setup hasn't readied (LFS files still pointers, or no import cache) fails SETUP_REQUIRED before anything merges: run godot-dev setup there. Other errors carry details.state: conflicted (MERGE_CONFLICT: resolve and git add the named files in the worktree, run it again), gate-failed (MERGE_COMMIT_FAILED, or GATE_FAILED on a branch holding master already: fix and commit in the worktree, run it again), smoke-failed (SMOKE_FAILED, its message naming the scenarios and why: fix and commit in the worktree, run it again; a flaky scenario is a bug: fix its cause, or raise it as an issue when the fix isn't trivial). Every evidence item is checked before anything merges (EVIDENCE_REJECTED names each). Uses gh as the session's account.`,
+  description: `Land a finished branch on the main checkout's current branch as a GitHub pull request, from the main checkout, or with --into on a branch another checkout holds: the coordinator's way to land a sub-agent's work. In order: copy its evidence; merge the remote's copy of the current branch into the branch in its worktree, committing through the gate there, or, on a branch that holds it already, run the gate there (godot-dev verify), pushed or not; after either, when its profile has a smoke suite, play there the scenarios its diff against the branch it lands on calls for, the only Godot test or scenario a branch must pass to land: the whole smoke suite when a changed path matches the profile's scenarios.smokeWhen globs (what affected-scenario discovery can't see through: the main scene, autoloads, networking and spawning, the scenarios, the tools) or every check scenario loads one, or --smoke is given; else the checks scenario affected names for the diff, never a sweep (a recipe marked sweep plays only by name); none when it names none (a docs-only branch) (the gate and each scenario return the pass an earlier run gave on that exact tree, so a branch behind master, whose merge makes a new tree, checks again); the result's scenarios field, and its text, name the choice and its reason; push the branch; open a PR whose body fills the main checkout's .github/pull_request_template.md (its closing line with the issues' (closes, then refs as Part of #n: a ticket's chunk lands with refs: [<ticket>] and its last chunk closes it), each placeholder comment with the field its **Label:** or section heading names, Blast Radius being blastRadius, PR_TEMPLATE_FIELD naming one merge lacks; the evidence pinned is listed under After by path, never as images); merge it with a merge commit (gh pr merge --merge), only if its head is the commit pushed; pull, refresh the open editor (restarting it when the rescan leaves classes the branch deleted) or import; and remove the worktree, the branch and its remote copy, copying the worktree's jobs into this checkout's by id first, so job inspect and job wait still find the job IDs its issue cites. A PR needing the human's sign-off (humanCheck, or door one-way) is labelled ${signOffLabel} and stops in state awaiting-human, not an error; a rerun merges it once someone other than the PR's author approves it (an APPROVED review; reviewDecision stays empty without branch protection) or removes the label. Until the branch lands, its worktree keeps each run's PR fields, closes, refs, humanCheck, as and evidence, so a rerun, after a stop (a refused evidence item, a conflict, a failed gate or smoke) or on an open PR, needs none of them again, and one given again replaces the kept one (evidence adds to it). A rerun that finds the PR open leaves it as it is when it gives no PR field, closes, refs or evidence; given any, as for a second sign-off round, it rewrites the PR's title and body from the template with them and the kept rest, and pr.rewritten and its text say so (labels stay as they are). A run lacking a PR field fails PR_FIELDS_REQUIRED (details.missing names them) before the gate, the smoke and the push, when no PR is open or it would rewrite the open one. Returns state merged or awaiting-human. A worktree setup hasn't readied (LFS files still pointers, or no import cache) fails SETUP_REQUIRED before anything merges: run godot-dev setup there. Other errors carry details.state: conflicted (MERGE_CONFLICT: resolve and git add the named files in the worktree, run it again), gate-failed (MERGE_COMMIT_FAILED, or GATE_FAILED on a branch holding master already: fix and commit in the worktree, run it again), smoke-failed (SMOKE_FAILED, its message naming the scenarios and why: fix and commit in the worktree, run it again; a flaky scenario is a bug: fix its cause, or raise it as an issue when the fix isn't trivial). Every evidence item is checked before anything merges (EVIDENCE_REJECTED names each). Uses gh as the session's account.`,
   schema: z
     .object({
       branch: z
         .string()
         .min(1)
         .describe("The branch to land, usually a sub-agent's worktree branch."),
+      into: z
+        .string()
+        .min(1)
+        .optional()
+        .describe(
+          "The branch to land on, such as a second integration branch, from any checkout: merge acts on the checkout that has it checked out (a worktree's, or the main one's) as on the main checkout otherwise: its PR's base, the pull and the refresh, and the store its evidence and the branch's jobs go to. Kept for a rerun until the branch lands. Default: the main checkout's current branch, run from the main checkout.",
+        ),
       evidence: z
         .array(z.string())
         .default([])

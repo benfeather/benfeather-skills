@@ -7,6 +7,7 @@ import { helperRoot } from '../core/config.ts'
 import { engine } from '../core/environment.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
 import { engineErrors, importCacheNote, ensureImportCache } from './godot.ts'
+import { vulkanPinning, withDisplay } from './visuals.ts'
 
 const SHOWN_ERRORS = 12
 
@@ -33,10 +34,39 @@ function throughRunner(forward: readonly string[], env: Context['env']) {
   return { forward: forward.with(at + 1, runner), env: { ...env, GODOT_DEV_SCRIPT: script } }
 }
 
+/**
+ * Whether Godot's own arguments (those before its script's --) draw, and the environment has no
+ * display to draw on, as an agent's shell has none: such a run gets a private one.
+ */
+export function needsDisplay(forward: readonly string[], env: Context['env']): boolean {
+  const own = forward.includes('--') ? forward.slice(0, forward.indexOf('--')) : forward
+  const shown = (env['DISPLAY'] ?? '') !== '' || (env['WAYLAND_DISPLAY'] ?? '') !== ''
+  return !own.includes('--headless') && !shown
+}
+
+/**
+ * Godot on the arguments, through the script runner, on a private display when it draws
+ * (needsDisplay).
+ */
+function runEngine(ctx: Context, given: readonly string[], timeout: number) {
+  const { forward, env } = throughRunner(given, ctx.env)
+  return withDisplay(
+    needsDisplay(forward, env) ? 'software' : 'headless',
+    env,
+    ctx.signal,
+    (drawn) =>
+      engine(ctx.ws, forward, {
+        env: { ...drawn },
+        signal: ctx.signal,
+        log: jobOf(ctx).log('engine'),
+        timeoutMs: timeout * 1000,
+      }),
+  )
+}
+
 define({
   name: 'engine run',
-  description:
-    "Run Godot on the checkout with process ownership and network isolation; its arguments follow --. Use it for a one-off engine command no other operation covers; editors, imports and exports have their own. It fails, as the gate's run step does, when Godot exits nonzero or logs an error (a SCRIPT ERROR from a -s script, any ERROR: line, or a leak at exit), naming the first error lines; allowErrors keeps the exit status as the only verdict. It takes a slot of the machine's Godot pool, waiting while none is free; one run under network run or render run uses theirs. Godot runs on the checkout itself, not a copy (only its network is private): a ResourceSaver.save or other write to res:// changes the checkout's files, though a scene or resource saved headless loses its UIDs, so scene work goes through an editor. A -s script under .tmp/ loads by res://.tmp/ or its absolute path. Godot itself loads a -s script before the autoloads, so a class it reaches that names one fails to compile with Identifier not found; engine run instead has gd/script_runner.gd load the script once they are up and become it, calling its _initialize() a frame later (a MainLoop script so runs on a SceneTree, with the autoloads); with --check-only Godot loads it itself. Its Godot runs with GODOT_MCP_RUNTIME=0, out of the MCP registry, so it can't evict the open editor.",
+  description: `Run Godot on the checkout with process ownership and network isolation; its arguments follow --. Use it for a one-off engine command no other operation covers; editors, imports and exports have their own. It fails, as the gate's run step does, when Godot exits nonzero or logs an error (a SCRIPT ERROR from a -s script, any ERROR: line, or a leak at exit), naming the first error lines; allowErrors keeps the exit status as the only verdict. It takes a slot of the machine's Godot pool, waiting while none is free; one run under network run or render run uses theirs. Godot runs on the checkout itself, not a copy (only its network is private): a ResourceSaver.save or other write to res:// changes the checkout's files, though a scene or resource saved headless loses its UIDs, so scene work goes through an editor. A -s script under .tmp/ loads by res://.tmp/ or its absolute path. Godot itself loads a -s script before the autoloads, so a class it reaches that names one fails to compile with Identifier not found; engine run instead has gd/script_runner.gd load the script once they are up and become it, calling its _initialize() a frame later (a MainLoop script so runs on a SceneTree, with the autoloads); with --check-only Godot loads it itself. Its Godot runs with GODOT_MCP_RUNTIME=0, out of the MCP registry, so it can't evict the open editor. A run without --headless draws: on the display its environment has, as inside render run, else on a private Xvfb display with software Vulkan (lavapipe); for the graphics card, run it inside render run --mode gpu. ${vulkanPinning}`,
   schema: z
     .object({
       forward: z
@@ -73,13 +103,7 @@ define({
         'Use import, editor start or export for editor processes.',
       )
     const importCache = await ensureImportCache(ctx)
-    const { forward, env } = throughRunner(input.forward, ctx.env)
-    const result = await engine(ctx.ws, forward, {
-      env,
-      signal: ctx.signal,
-      log: jobOf(ctx).log('engine'),
-      timeoutMs: input.timeout * 1000,
-    })
+    const result = await runEngine(ctx, input.forward, input.timeout)
     if (result.exitCode !== 0 || result.timedOut)
       throw new ToolError(
         result.timedOut ? 'PROCESS_TIMEOUT' : 'PROCESS_FAILED',

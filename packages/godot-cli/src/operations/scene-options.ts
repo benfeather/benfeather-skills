@@ -6,12 +6,13 @@ import { z } from 'zod'
 
 import { writablePath } from '../core/context.ts'
 import { jobOf, type Context } from '../core/operations.ts'
+import { vulkanPinning } from './visuals.ts'
 
 export const drawnRender = z
   .enum(['software', 'gpu'])
   .default('software')
   .describe(
-    "How it draws, on a private Xvfb display: software (lavapipe, Vulkan on the CPU, present wherever Mesa is) or gpu (the graphics card's Vulkan). Default software. Never headless, which draws nothing.",
+    `How it draws, on a private Xvfb display: software (lavapipe, Vulkan on the CPU, present wherever Mesa is) or gpu (the graphics card's Vulkan). Default software. Never headless, which draws nothing. ${vulkanPinning}`,
   )
 export const resolution = z
   .string()

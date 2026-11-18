@@ -1,12 +1,13 @@
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { files, ToolError, requireSuccess } from 'dev-runtime'
+import { files, fullOutput, ToolError, requireSuccess, type ProcessResult } from 'dev-runtime'
 import { z } from 'zod'
 
 import { firstParty } from '../core/context.ts'
 import { engine } from '../core/environment.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
+import { scriptErrors } from './bare-load.ts'
 import { selectFiles } from './checks.ts'
 import { inEngineProject, importCacheNote, ensureImportCache } from './godot.ts'
 
@@ -115,6 +116,37 @@ async function checkMembers(
   if (unsafe.timedOut) throw new ToolError('PROCESS_TIMEOUT', 'Member checking timed out.', unsafe)
 }
 
+/** The engine's lines at exit: leaks and allocators it reports whatever the run did. */
+const exitNoise =
+  /leaked at exit|still in use at exit|PagedAllocator|Orphan StringName|^\s*at: (?:cleanup|clear|~)/u
+
+/**
+ * TYPES_FAILED for a failed compile: each compile error at its file and line first, as the log has
+ * them near its top; with none to name, the output without the engine's exit noise.
+ */
+function typesFailed(result: Readonly<ProcessResult>, note: string): ToolError {
+  const output = fullOutput(result)
+  const errors = scriptErrors(output)
+  const detail =
+    errors.length > 0
+      ? { errors }
+      : {
+          output: output
+            .split('\n')
+            .filter((line) => !exitNoise.test(line))
+            .join('\n'),
+        }
+  const summary =
+    errors.length === 0
+      ? 'Scripts failed compilation'
+      : `${errors.length} script error${errors.length === 1 ? '' : 's'}: ${errors.join('; ')}`
+  return new ToolError('TYPES_FAILED', summary.replace(/\.?$/u, '.') + note, {
+    ...detail,
+    exitCode: result.exitCode,
+    log: result.log,
+  })
+}
+
 export async function typeCheck(
   ctx: Context,
   paths: readonly string[],
@@ -127,12 +159,7 @@ export async function typeCheck(
     const log = jobOf(ctx).log('types')
     const override = await warningSettings(ctx, project)
     const base = await compile(ctx, project, scripts, log)
-    if (base.exitCode !== 0)
-      throw new ToolError(
-        'TYPES_FAILED',
-        `Scripts failed compilation.${importCacheNote(importCache)}`,
-        base,
-      )
+    if (base.exitCode !== 0) throw typesFailed(base, importCacheNote(importCache))
     await checkMembers(ctx, project, override, scripts)
     return { scripts: scripts.length, log, ...(importCache ? { importCache } : {}) }
   })

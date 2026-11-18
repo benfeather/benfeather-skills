@@ -20,6 +20,31 @@ export interface RunningTest {
 const scriptHeading = /^res:\/\/(\S+?\.gd)(?:\.(\w+))?$/u
 const testStart = /^\* (\w+)/u
 const summary = /^(?:\d+\/\d+ passed\.|= Run Summary)/u
+const scriptSummary = /^(\d+)\/(\d+) passed\./u
+
+/**
+ * Each test file GUT printed a summary for, with its tests run and passed (an inner class's adding
+ * to its file's): what a run stopped before its report still tells.
+ */
+export function printedVerdicts(
+  text: string,
+): ReadonlyMap<string, { readonly ran: number; readonly passed: number }> {
+  const printed = new Map<string, { ran: number; passed: number }>()
+  let file: string | undefined
+  for (const line of text.split('\n')) {
+    const heading = scriptHeading.exec(line)
+    const counts = scriptSummary.exec(line)
+    if (heading !== null) file = heading[1]
+    else if (counts !== null && file !== undefined) {
+      const sum = printed.get(file) ?? { ran: 0, passed: 0 }
+      printed.set(file, {
+        ran: sum.ran + Number(counts[2]),
+        passed: sum.passed + Number(counts[1]),
+      })
+    }
+  }
+  return printed
+}
 
 /**
  * What GUT is running, from its output: the test function it last started (its `* test_x` line), or

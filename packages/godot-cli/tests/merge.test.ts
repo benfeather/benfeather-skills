@@ -9,6 +9,7 @@ import { workspace } from '../src/core/context.ts'
 import { lease } from '../src/core/locks.ts'
 import { cli, humanEditor, recordedCalls } from './fakes.ts'
 import { cliPath, isolation, defined } from './fixtures.ts'
+import { inProcess } from './in-process.ts'
 import {
   branchExists,
   cleanup,
@@ -302,4 +303,30 @@ it('with an editor open, merge refreshes it on the changed files instead of impo
   ])
   expect(defined(calls[1]).args).toEqual({ file_paths: ['res://game/b.gd'] })
   expect(logMentions(r.f.godotLog, 'import')).toBe(false)
+}, 30_000)
+
+it('--into lands on a branch a worktree holds, from any checkout, and its rerun keeps it', async () => {
+  const r = repos()
+  git(r.root, ['branch', 'spec'])
+  git(r.root, ['push', '-q', '-u', 'origin', 'spec'])
+  const integration = join(r.f.dir, 'worktrees/spec')
+  git(r.root, ['worktree', 'add', '-q', integration, 'spec'])
+  commit(r.wt, 'game/b.gd', 'extends Node\n')
+  // Without --into a worktree is refused, so a worker's merge never lands on its own branch.
+  const unasked = await inProcess(integration, 'merge', { branch: 'agent', ...pr }, r.env())
+  expect(unasked.error?.code).toBe('MERGE_MAIN_CHECKOUT_ONLY')
+  const nowhere = await merge(r, { ...pr, into: 'no-such-branch' })
+  expect(nowhere.error?.code).toBe('MERGE_TARGET_NOT_CHECKED_OUT')
+  // A run the gate stops keeps --into with the PR fields, so the rerun lands on spec too.
+  const stopped = await merge(r, { ...pr, into: 'spec' }, { FAKE_GATE_EXIT: '1' })
+  expect(stopped.error?.code).toBe('GATE_FAILED')
+  const result = await merge(r)
+  expect(result.error).toBeNull()
+  expect(result.data).toMatchObject({ state: 'merged', into: 'spec' })
+  // The PR's base, the remote's branch and the pull are the integration branch's, not master's.
+  expect(r.gh.prs()[0]).toMatchObject({ base: 'spec' })
+  expect(git(r.origin, ['show', 'spec:game/b.gd'])).toBe('extends Node')
+  expect(existsSync(join(integration, 'game/b.gd'))).toBe(true)
+  expect(existsSync(join(r.root, 'game/b.gd'))).toBe(false)
+  expect(originTip(r)).toBe(git(r.root, ['rev-parse', 'HEAD']))
 }, 30_000)

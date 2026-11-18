@@ -33,8 +33,15 @@ function copySummary(copy: CopyReport): string {
 const seedNote = (run: { readonly seed?: number | undefined }) =>
   run.seed === undefined ? '' : ` (seed ${run.seed})`
 
+/**
+ * A run's name, its repeat, and in brackets how it drew and its seed: two runs drawn differently
+ * aren't like for like, so the label says so.
+ */
 export function runLabel(run: ScenarioRun): string {
-  return `${run.name}${run.iteration > 1 ? ` #${run.iteration}` : ''}${seedNote(run)}`
+  const notes = [run.render, run.seed === undefined ? undefined : `seed ${run.seed}`].filter(
+    (note) => note !== undefined,
+  )
+  return `${run.name}${run.iteration > 1 ? ` #${run.iteration}` : ''}${notes.length === 0 ? '' : ` (${notes.join(', ')})`}`
 }
 
 /** `host N checks, client M checks`, or why each copy failed or stopped. */
@@ -108,6 +115,7 @@ export function failureSteps(runs: readonly ScenarioRun[]): unknown[] {
           name: r.name,
           iteration: r.iteration,
           ...(r.seed === undefined ? {} : { seed: r.seed }),
+          ...(r.render === undefined ? {} : { render: r.render }),
         }
       : {
           step: runLabel(r),
@@ -129,6 +137,7 @@ export function passedRun(run: ScenarioRun): ScenarioRun {
     iteration: run.iteration,
     ...(run.seed === undefined ? {} : { seed: run.seed }),
     ok: run.ok,
+    ...(run.render === undefined ? {} : { render: run.render }),
     ...(run.note === undefined || run.note === '' ? {} : { note: run.note }),
     ...(run.video === undefined ? {} : { video: run.video }),
     copies: (run.copies ?? []).map((copy) => ({
@@ -162,15 +171,22 @@ interface RunVerdict {
   readonly name?: string
   readonly iteration?: number
   readonly seed?: number
+  readonly render?: string
   readonly ok: boolean
   readonly step?: string
-  readonly data?: { readonly name?: string; readonly iteration?: number; readonly seed?: number }
+  readonly data?: {
+    readonly name?: string
+    readonly iteration?: number
+    readonly seed?: number
+    readonly render?: string
+  }
 }
 
 /** A run's tally label; a failure step of an older record has its name only in its step line. */
 function verdictLabel(run: RunVerdict): string {
   const name = run.name ?? run.data?.name ?? run.step?.split('  ')[0]?.replace(/ #\d+$/u, '')
-  return `${name} #${run.iteration ?? run.data?.iteration ?? 1}${seedNote({ seed: run.seed ?? run.data?.seed })}`
+  const render = run.render ?? run.data?.render
+  return `${name} #${run.iteration ?? run.data?.iteration ?? 1}${seedNote({ seed: run.seed ?? run.data?.seed })}${render === undefined ? '' : ` (${render})`}`
 }
 
 /**

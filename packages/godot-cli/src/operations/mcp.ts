@@ -98,13 +98,16 @@ export async function godotCall(ctx: Context, calls: readonly Call[]): Promise<u
     groups: callGroups(catalog.groups, calls),
     calls,
   })
-  const processResult = await run(['node', join(toolRoot, 'src/workers/mcp.ts'), request, output], {
-    cwd: ctx.ws.root,
-    env: ctx.env,
-    signal: ctx.signal,
-    log,
-    timeoutMs: 90_000 + calls.length * 60_000,
-  })
+  const processResult = await run(
+    [process.execPath, join(toolRoot, 'src/workers/mcp.ts'), request, output],
+    {
+      cwd: ctx.ws.root,
+      env: ctx.env,
+      signal: ctx.signal,
+      log,
+      timeoutMs: 90_000 + calls.length * 60_000,
+    },
+  )
   return bridgeResults(ctx, output, log, () => requireSuccess(processResult))
 }
 

@@ -7,6 +7,7 @@ import { engineMemory, godotPool } from '../core/engine-limits.ts'
 import { engineLogArgs, privateCommand } from '../core/environment.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
 import { ensureImportCache } from './godot.ts'
+import { vulkanPinning } from './visuals.ts'
 
 /** The sweep script: the one given, or the profile's. */
 function sweepScript(ctx: Context, given: string | undefined): string {
@@ -160,7 +161,7 @@ define({
         .enum(['software', 'gpu'])
         .default('software')
         .describe(
-          'software: Vulkan on the CPU; gpu: the graphics card, for heavy scenes and timings, holding the GPU lease. Default software.',
+          `software: Vulkan on the CPU; gpu: the graphics card, for heavy scenes and timings, holding the GPU lease. Default software. ${vulkanPinning}`,
         ),
       timeout: z.coerce
         .number()

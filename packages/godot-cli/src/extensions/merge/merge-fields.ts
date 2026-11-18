@@ -1,4 +1,5 @@
-// What a merge run keeps for its rerun until the branch lands: its PR fields and evidence, beside
+// What a merge run keeps for its rerun until the branch lands: its PR fields, the branch it lands
+// on (--into) and evidence, beside
 // the half-done merge in the branch's worktree, so a rerun after a conflict or a failed check needs
 // no argument again, and one rewriting the open PR's body gives only what changed. The worktree's
 // own git directory holds them, and goes with it.
@@ -13,7 +14,7 @@ import { prFields, type MergeInput, type MergeReport } from './merge-target.ts'
 /** The input a PR opens with, and the evidence copied for it. */
 type Kept = Pick<
   MergeInput,
-  (typeof prFields)[number] | 'as' | 'closes' | 'refs' | 'humanCheck'
+  (typeof prFields)[number] | 'as' | 'into' | 'closes' | 'refs' | 'humanCheck'
 > & {
   readonly evidence: MergeReport['evidence']
 }
@@ -35,6 +36,7 @@ export function recallInput(worktree: string | null, input: MergeInput): MergeIn
     ...input,
     ...fields,
     as: input.as ?? kept.as,
+    into: input.into ?? kept.into,
     closes: input.closes.length > 0 ? input.closes : kept.closes,
     refs: input.refs.length > 0 ? input.refs : kept.refs,
     humanCheck: input.humanCheck || kept.humanCheck,
@@ -72,9 +74,9 @@ export function keep(
 ): void {
   const path = keptPath(worktree)
   if (path === null) return
-  const { as, closes, refs, humanCheck } = input
+  const { as, into, closes, refs, humanCheck } = input
   const fields = Object.fromEntries(prFields.map((f) => [f, input[f]]))
-  writeFileSync(path, JSON.stringify({ ...fields, as, closes, refs, humanCheck, evidence }))
+  writeFileSync(path, JSON.stringify({ ...fields, as, into, closes, refs, humanCheck, evidence }))
 }
 
 /** Forgets them once the branch has landed. */

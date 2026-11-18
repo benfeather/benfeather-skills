@@ -4,6 +4,7 @@ import { afterEach, expect, it } from 'vitest'
 import { classCacheDrift, describeDrift, onlyRemoved } from '../src/core/class-cache.ts'
 import { execute } from '../src/core/operations.ts'
 import '../src/operations/index.ts'
+import { needsDisplay } from '../src/operations/engine-run.ts'
 import { importProject, ensureImportCache } from '../src/operations/godot.ts'
 import { cache, fakeEngine, fakeEditor } from './fake-engine.ts'
 import { fixture, isolation, defined } from './fixtures.ts'
@@ -182,3 +183,12 @@ it.skipIf(!isolation)(
   },
   60_000,
 )
+
+it('engine run gives a private display to a drawn run only when it has none', () => {
+  expect(needsDisplay(['--path', '.'], {})).toBe(true)
+  // --headless after the script's -- is the script's own argument, not Godot's.
+  expect(needsDisplay(['-s', 'x.gd', '--', '--headless'], {})).toBe(true)
+  expect(needsDisplay(['--headless', '-s', 'x.gd'], {})).toBe(false)
+  expect(needsDisplay(['--path', '.'], { DISPLAY: ':5' })).toBe(false)
+  expect(needsDisplay(['--path', '.'], { WAYLAND_DISPLAY: 'wayland-0' })).toBe(false)
+})

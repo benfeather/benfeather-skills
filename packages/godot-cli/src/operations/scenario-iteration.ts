@@ -10,6 +10,7 @@ import type { NetworkView, ScenarioWork } from './scenario-copies.ts'
 import {
   copyRoles,
   overBudget,
+  renderLabel,
   runRender,
   seedPinned,
   type Plan,
@@ -33,6 +34,8 @@ export interface ScenarioRun {
   readonly reused?: string
   /** What --video recorded of one copy. */
   readonly video?: VideoReport
+  /** How its copies drew, and the option that picked it when not the run or the recipe did. */
+  readonly render?: string
 }
 
 /** One run of a scenario: the network and project it plays in, its plan, and its repeat's index. */
@@ -110,6 +113,7 @@ export async function scenarioIteration(
   return {
     name: plan.name,
     iteration: i + 1,
+    render: renderLabel(input, plan),
     ...(seed === undefined ? {} : { seed }),
     ...data,
     ...(stopped === true ? { error: overBudget(plan.name, plan.timeout) } : {}),

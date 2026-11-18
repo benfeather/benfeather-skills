@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
-import { runRender } from '../src/operations/scenario-plan.ts'
+import { renderChoice, runRender } from '../src/operations/scenario-plan.ts'
 import { runSlots } from '../src/workers/scenario.ts'
 import '../src/operations/runs.ts'
 import '../src/operations/scenarios.ts'
@@ -26,6 +26,10 @@ it('a run draws as it says, else as its recipe pins, else headless or software w
   expect(runRender({}, plan(['--out', '/x']))).toBe('software')
   expect(runRender({}, plan(['--out', '/x'], { render: 'gpu' }))).toBe('gpu')
   expect(runRender({ render: 'software' }, plan([], { render: 'gpu' }))).toBe('software')
+  // The option that switched a headless recipe is named, so its runs aren't taken as like for like.
+  expect(renderChoice({}, plan(['--out', '/x']))).toEqual({ render: 'software', why: '--out' })
+  expect(renderChoice({ video: 'host' }, plan([]))).toEqual({ render: 'gpu', why: '--video' })
+  expect(renderChoice({}, plan([]))).toEqual({ render: 'headless' })
 })
 
 it('a scenario that exists to take shots draws on the GPU unless the run says otherwise', () => {

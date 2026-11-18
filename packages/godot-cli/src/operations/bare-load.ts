@@ -51,6 +51,16 @@ export function parseBareLoad(output: string): BareLoadReport {
   }
 }
 
+/**
+ * Each compile error in first-party files a Godot run logs, as `path:line: error`, once: the root
+ * errors, not those of the scripts that depend on them.
+ */
+export function scriptErrors(output: string): string[] {
+  const lines = Bun.stripANSI(output).split('\n')
+  const errors = lines.map((line, i) => rootError(line, lines[i + 1] ?? ''))
+  return [...new Set(errors.filter((error) => error !== null))]
+}
+
 // A compile error with the first-party file and line its next line names, as `path:line: error`.
 function rootError(line: string, next: string): string | null {
   if (!line.startsWith('SCRIPT ERROR:') || line.includes('Failed to compile depended')) return null

@@ -1,5 +1,6 @@
 import { git, ToolError, type Workspace } from 'dev-runtime'
 
+import { workspace } from '../../core/context.ts'
 import type { StorePrune } from '../../core/job-retention.ts'
 import type { ScenarioChoice } from './merge-scenarios.ts'
 
@@ -29,6 +30,8 @@ export const prFields = [
 
 export interface MergeInput extends PrFields {
   readonly branch: string
+  /** The branch to land on, in whichever checkout holds it; else the main checkout's current one. */
+  readonly into?: string | undefined
   readonly evidence: readonly string[]
   readonly as?: string | undefined
   readonly closes: readonly number[]
@@ -109,7 +112,8 @@ export function succeeds(root: string, args: readonly string[]): boolean {
   }
 }
 
-function branchWorktree(ws: Workspace, branch: string): string | null {
+/** The root of the checkout that has `branch` checked out, the main one included; null for none. */
+export function branchWorktree(ws: Workspace, branch: string): string | null {
   let path: string | null = null
   for (const line of git(ws.root, ['worktree', 'list', '--porcelain']).split('\n')) {
     if (line.startsWith('worktree ')) path = line.slice('worktree '.length)
@@ -124,15 +128,35 @@ export interface MergeTarget {
   readonly worktree: string | null
 }
 
-/** The current branch, refusing a worktree, a detached HEAD, or a missing or current branch. */
-function currentBranch(ws: Workspace, branch: string): string {
+/**
+ * The checkout a merge lands in: given `into`, the one that has it checked out, wherever merge
+ * runs; else the main checkout, refusing a worktree, so a worker's merge never lands on its own
+ * branch unasked.
+ */
+export function landingCheckout(ws: Workspace, into: string | undefined): Workspace {
   if (!ws.hasGit) throw new ToolError('GIT_REQUIRED', 'merge needs a Git repository.')
-  if (ws.isWorktree)
-    throw new ToolError('MERGE_MAIN_CHECKOUT_ONLY', 'Run merge in the main checkout.', {
-      mainRoot: ws.mainRoot,
-    })
+  if (into === undefined || into === '') {
+    if (ws.isWorktree)
+      throw new ToolError(
+        'MERGE_MAIN_CHECKOUT_ONLY',
+        "Run merge in the main checkout, or give --into <branch> to land on a branch a worktree holds (this worktree's own included).",
+        { mainRoot: ws.mainRoot },
+      )
+    return ws
+  }
+  const root = branchWorktree(ws, into)
+  if (root === null)
+    throw new ToolError(
+      'MERGE_TARGET_NOT_CHECKED_OUT',
+      `No checkout has ${into} checked out, and merge pulls the landed PR into the one that does: check it out in a worktree (git worktree add <path> ${into}), then run merge again.`,
+    )
+  return root === ws.root ? ws : workspace(root)
+}
+
+/** The landing checkout's branch, refusing a detached HEAD, or a missing or current branch. */
+function currentBranch(ws: Workspace, branch: string): string {
   const into = git(ws.root, ['branch', '--show-current'])
-  if (!into) throw new ToolError('DETACHED_HEAD', 'The main checkout is not on a branch.')
+  if (!into) throw new ToolError('DETACHED_HEAD', `${ws.root} is not on a branch.`)
   if (!succeeds(ws.root, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`]))
     throw new ToolError('BRANCH_NOT_FOUND', `No branch ${branch}.`)
   if (branch === into) throw new ToolError('INVALID_ARGUMENT', `${branch} is the current branch.`)

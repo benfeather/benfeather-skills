@@ -55,10 +55,13 @@ async function serveMcp(
     groups: [],
     ...request,
   })
-  const child = Bun.spawn(['node', join(toolRoot, 'src/workers/mcp.ts'), requestPath, output], {
-    stdout: 'pipe',
-    stderr: 'pipe',
-  })
+  const child = Bun.spawn(
+    [process.execPath, join(toolRoot, 'src/workers/mcp.ts'), requestPath, output],
+    {
+      stdout: 'pipe',
+      stderr: 'pipe',
+    },
+  )
   const stderr = await new Response(child.stderr).text()
   return { exitCode: await child.exited, stderr, output }
 }

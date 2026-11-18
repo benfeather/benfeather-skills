@@ -8,7 +8,7 @@ import { writablePath } from '../core/context.ts'
 import type { Context } from '../core/operations.ts'
 import type { NetworkView } from './scenario-copies.ts'
 import { resolveRecipe, type Recipe, type RecipeView } from './scenario-recipes.ts'
-import type { Render } from './visuals.ts'
+import { type Render, vulkanPinning } from './visuals.ts'
 
 export const scenarioInput = z
   .object({
@@ -35,13 +35,13 @@ export const scenarioInput = z
       .enum(['headless', 'software', 'gpu'])
       .optional()
       .describe(
-        "How copies draw: headless, or each on a private virtual display of its own with software Vulkan or the GPU; gpu waits for the machine's GPU lease, one such run at a time. Default: the recipe's render if it pins one (aa_lod_shots pins gpu), else gpu for a recipe that takes shots or a run given --video, else headless, or software with --out. A recipe that takes shots, or a --video, refuses headless.",
+        `How copies draw: headless, or each on a private virtual display of its own with software Vulkan or the GPU; gpu waits for the machine's GPU lease, one such run at a time. Default: the recipe's render if it pins one (aa_lod_shots pins gpu), else gpu for a recipe that takes shots or a run given --video, else headless, or software with --out. A recipe that takes shots, or a --video, refuses headless. ${vulkanPinning}`,
       ),
     headlessClients: z
       .boolean()
       .optional()
       .describe(
-        "With --render software or gpu, only the host draws: every other copy runs headless, so a host timed on the card (tests/sweeps/frame_sampler.gd, docs/testing/frame-times.md) has it to itself. Default: the recipe's headlessClients, else false: every copy draws.",
+        "With --render software or gpu, only the host draws: every other copy runs headless, so a host timed on the card (tests/sweeps/frame_sampler.gd, docs/testing/frame-times.md) has it to itself. A client that fails then fails the run but leaves the host playing to its end, so its later shots and frames are kept. Default: the recipe's headlessClients, else false: every copy draws.",
       ),
     out: z
       .string()
@@ -236,10 +236,31 @@ export function runRender(
   input: { readonly render?: Render | undefined; readonly video?: string | undefined },
   plan: { readonly recipe: RecipeView; readonly args: readonly string[] },
 ): Render {
+  return renderChoice(input, plan).render
+}
+
+/** How a run draws, as its result names it: `software for --out`, or `gpu` when pinned. */
+export function renderLabel(
+  input: Parameters<typeof renderChoice>[0],
+  plan: Parameters<typeof renderChoice>[1],
+): string {
+  const { render, why } = renderChoice(input, plan)
+  return why === undefined ? render : `${render} for ${why}`
+}
+
+/**
+ * The run's render as runRender picks it, with what picked it when the run's options rather than
+ * the run or the recipe did: a recording, or --out drawing a recipe that is otherwise headless.
+ */
+export function renderChoice(
+  input: { readonly render?: Render | undefined; readonly video?: string | undefined },
+  plan: { readonly recipe: RecipeView; readonly args: readonly string[] },
+): { render: Render; why?: string } {
   const pinned = input.render ?? plan.recipe.render
-  if (pinned !== undefined) return pinned
-  if (plan.recipe.shots === true || input.video !== undefined) return 'gpu'
-  return plan.args.includes('--out') ? 'software' : 'headless'
+  if (pinned !== undefined) return { render: pinned }
+  if (plan.recipe.shots === true) return { render: 'gpu' }
+  if (input.video !== undefined) return { render: 'gpu', why: '--video' }
+  return plan.args.includes('--out') ? { render: 'software', why: '--out' } : { render: 'headless' }
 }
 
 /**

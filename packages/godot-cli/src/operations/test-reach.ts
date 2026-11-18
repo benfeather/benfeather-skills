@@ -1,10 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { cleanEnv, git, type Workspace } from 'dev-runtime'
+import { cleanEnv, git, ToolError, type Workspace } from 'dev-runtime'
 
 import { classDeclaration } from '../core/class-cache.ts'
-import { gitPath } from '../core/context.ts'
+import { baseOf, gitPath } from '../core/context.ts'
 import { present } from '../core/narrow.ts'
 import {
   loadable,
@@ -40,17 +40,17 @@ const showUnreached = 5
 const declared = (text: string | undefined) =>
   text === undefined ? undefined : classDeclaration.exec(text)?.[1]
 
-function headText(ws: Workspace, path: string): string | undefined {
+function baseText(ws: Workspace, base: string, path: string): string | undefined {
   try {
-    return git(ws.root, ['show', `HEAD:${path}`])
+    return git(ws.root, ['show', `${base}:${path}`])
   } catch {
     return undefined
   }
 }
 
-/** Whether a modified script declares another class_name than it did at HEAD. */
-function classChanged(ws: Workspace, path: string): boolean {
-  return declared(readFileSync(join(ws.root, path), 'utf8')) !== declared(headText(ws, path))
+/** Whether a modified script declares another class_name than it did at the change's base. */
+function classChanged(ws: Workspace, base: string, path: string): boolean {
+  return declared(readFileSync(join(ws.root, path), 'utf8')) !== declared(baseText(ws, base, path))
 }
 
 /** Why a file gone or changed in kind makes every test run: it can't be read for what it named. */
@@ -61,35 +61,46 @@ function goneReason({ path, status }: Change): string | undefined {
 }
 
 /** Why a modified file the graph holds makes every test run: a new uid or class_name. */
-function modifiedReason(ws: Workspace, path: string): string | undefined {
+function modifiedReason(ws: Workspace, base: string, path: string): string | undefined {
   if (path.endsWith('.uid')) return `${path} gives a new uid`
-  return path.endsWith('.gd') && classChanged(ws, path)
+  return path.endsWith('.gd') && classChanged(ws, base, path)
     ? `${path} changes its class_name`
     : undefined
 }
 
 /** Why one change makes every test run, if it does. */
-function runsAll(ws: Workspace, graph: ReferenceGraph, change: Change): string | undefined {
+function runsAll(
+  ws: Workspace,
+  graph: ReferenceGraph,
+  change: Change,
+  base: string,
+): string | undefined {
   const { path, status } = change
   if (!path.includes('/') && engineRootFile.test(path))
     return `${path} is a project file every test reads`
   if (!['A', 'M'].includes(status)) return goneReason(change)
-  return status === 'M' && graph.has(sourceOf(path)) ? modifiedReason(ws, path) : undefined
+  return status === 'M' && graph.has(sourceOf(path)) ? modifiedReason(ws, base, path) : undefined
+}
+
+/** A change: its files, and the commit they changed from (HEAD unless given). */
+export interface ChangeSet {
+  readonly changes: readonly Change[]
+  readonly base?: string
 }
 
 /**
- * The tests among `tests` the changes can reach: each test whose loads include a changed file.
- * Every test runs for a change to a project file, a deletion or rename, a new uid or class_name, or
- * a change to what the autoloads and project settings load.
+ * The tests among `tests` the change can reach: each test whose loads include a changed file. Every
+ * test runs for a change to a project file, a deletion or rename, a new uid or class_name, or a
+ * change to what the autoloads and project settings load.
  */
 export function testReach(
   ws: Workspace,
   graph: ReferenceGraph,
   tests: readonly string[],
-  changes: readonly Change[],
+  { changes, base = 'HEAD' }: ChangeSet,
 ): TestReach {
   for (const change of changes) {
-    const reason = runsAll(ws, graph, change)
+    const reason = runsAll(ws, graph, change, base)
     if (reason !== undefined) return { reason }
   }
   const changed = [
@@ -135,10 +146,10 @@ function parseStatus(text: string): Change[] {
  * changes against HEAD and its untracked files), renames as a deletion and an addition; undefined
  * when git can't say.
  */
-function gateChanges(ws: Workspace, staged: boolean): Change[] | undefined {
+function gateChanges(ws: Workspace, staged: boolean, base: string): Change[] | undefined {
   const index = process.env['GIT_INDEX_FILE']
   const proc = Bun.spawnSync(
-    ['git', 'diff', '--name-status', '--no-renames', '-z', ...(staged ? ['--cached'] : ['HEAD'])],
+    ['git', 'diff', '--name-status', '--no-renames', '-z', ...(staged ? ['--cached'] : [base])],
     {
       cwd: ws.root,
       env: { ...cleanEnv(), ...(staged && index !== undefined ? { GIT_INDEX_FILE: index } : {}) },
@@ -168,17 +179,35 @@ function mergeInProgress(ws: Workspace): boolean {
 }
 
 /**
- * Narrows the tests to those the staged or the checkout's change reaches; a merge, or a change git
- * can't list, runs them all.
+ * Narrows the tests to those the staged or the checkout's change reaches: the checkout's from
+ * `base` (a commit; HEAD unless given), its commits since and its uncommitted and new files. A
+ * merge, or a change git can't list, runs them all.
  */
 export function changeSelection(
   ws: Workspace,
   staged: boolean,
+  base = 'HEAD',
 ): (tests: readonly string[]) => TestReach {
   return (tests) => {
     if (mergeInProgress(ws)) return { reason: 'a merge is being committed' }
-    const changes = gateChanges(ws, staged)
+    const changes = gateChanges(ws, staged, base)
     if (changes === undefined) return { reason: 'git could not list the change' }
-    return testReach(ws, referenceGraph(ws), tests, changes)
+    return testReach(ws, referenceGraph(ws), tests, { changes, base })
   }
+}
+
+/**
+ * How test narrows the tests it found: to those the checkout's change reaches (--changed), or the
+ * change since a commit (--since); undefined runs them all. Names, --changed and --since exclude
+ * each other, though --changed with names, which it never narrows, stays allowed.
+ */
+export function testSelection(
+  ws: Workspace,
+  input: Readonly<{ names: readonly string[]; changed: boolean; since?: string | undefined }>,
+): ((tests: readonly string[]) => TestReach) | undefined {
+  const since = input.since === undefined || input.since === '' ? undefined : input.since
+  if (since !== undefined && (input.changed || input.names.length > 0))
+    throw new ToolError('INVALID_ARGUMENT', 'Give names, --changed or --since, not two of them.')
+  if (since !== undefined) return changeSelection(ws, false, baseOf(ws, since))
+  return input.changed && input.names.length === 0 ? changeSelection(ws, false) : undefined
 }

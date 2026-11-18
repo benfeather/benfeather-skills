@@ -16,7 +16,14 @@ import { config } from '../core/config.ts'
 import { engine } from '../core/environment.ts'
 import type { Context } from '../core/operations.ts'
 import { captureStacks } from '../core/stacks.ts'
-import { capProblem, capWatch, overCap, type RunningTest } from './test-cap.ts'
+import {
+  capProblem,
+  capWatch,
+  overCap,
+  printedVerdicts,
+  runningTest,
+  type RunningTest,
+} from './test-cap.ts'
 import { fileVerdict, parseJunit, type GateTestResult } from './test-junit.ts'
 
 // The tests run through GUT's CLI (addons/gut/gut_cmdln.gd), all of a run's in one Godot process.
@@ -26,12 +33,14 @@ import { fileVerdict, parseJunit, type GateTestResult } from './test-junit.ts'
 // past the profile's tests.testBudget stops the run as a hang does (test-cap.ts).
 
 /**
- * The seconds a test run may take before its stacks are taken and it gets SIGSEGV: twice a test
- * function's 30 s cap, for a suite whose tests take milliseconds, and inside the Bash tool's 120 s
- * default with the class cache's import before it.
+ * The seconds a run of `files` test files may take before its stacks are taken and it gets SIGSEGV:
+ * CHECK_TEST_LIMIT, or 60 s for one file and 10 s for each other. A hung test function is caught
+ * sooner by tests.testBudget, so this cap is for a hang outside one, and grows with the run rather
+ * than stopping a wide one that is only slow.
  */
-export function testLimit(): number {
-  return Number(process.env['CHECK_TEST_LIMIT'] ?? 60)
+export function testLimit(files: number): number {
+  const set = process.env['CHECK_TEST_LIMIT']
+  return set === undefined ? 60 + 10 * Math.max(0, files - 1) : Number(set)
 }
 
 /** GUT's command-line runner, vendored in the project. */
@@ -96,7 +105,7 @@ interface GutEnd {
 /** What fails the run as a whole, from how its process ended. */
 function runProblem(end: Readonly<GutEnd>, hasReport: boolean): string | undefined {
   if (end.over !== undefined) return capProblem(end.over, end.cap)
-  if (end.result.timedOut) return `timed out after ${end.limit} s`
+  if (end.result.timedOut) return limitProblem(end)
   const leak = end.text
     .split('\n')
     .find((line) => /leaked at exit|still in use at exit/u.test(line))
@@ -105,17 +114,77 @@ function runProblem(end: Readonly<GutEnd>, hasReport: boolean): string | undefin
   return undefined
 }
 
+/**
+ * What fails a run its whole-run cap stopped: the cap, where GUT was, and that the SIGSEGV and its
+ * backtrace are godot-dev's kill rather than an engine crash.
+ */
+function limitProblem(end: Readonly<GutEnd>): string {
+  const running = runningTest(end.text)
+  const where = running === undefined ? 'between test files' : `in ${running.name}`
+  return `it reached the run's cap of ${end.limit} s (CHECK_TEST_LIMIT; by default 60 s and 10 s for each test file past the first) ${where}, so godot-dev took its stacks and killed it with SIGSEGV: the backtrace is that kill's, not an engine crash`
+}
+
+/** A test file's verdict from the summary GUT printed for it: `passed` of its `ran` tests. */
+function printedVerdict(
+  test: string,
+  { ran, passed }: Readonly<{ ran: number; passed: number }>,
+  stop: string,
+): GateTestResult {
+  const failures =
+    passed === ran
+      ? []
+      : [
+          `${basename(test, '.gd')}: ${ran - passed} of its ${ran} tests failed ${stop}; see the log`,
+        ]
+  return { test, ok: passed === ran, ran, passed, seconds: 0, failures }
+}
+
+/**
+ * The verdicts of a run godot-dev stopped, which wrote no report: at a test function past the cap
+ * (`over`) or at the run's cap. Each file GUT printed a summary for keeps it; the one it was in and
+ * those it never reached fail as such.
+ */
+function stoppedVerdicts(tests: readonly string[], end: Readonly<GutEnd>): GateTestResult[] {
+  const printed = printedVerdicts(end.text)
+  const running = end.over ?? runningTest(end.text)
+  const stop =
+    end.over === undefined
+      ? "before the run's cap"
+      : `before the run was stopped at ${end.over.name}`
+  return tests.map((test) => {
+    if (end.over?.file === test) return overCap(end.over, end.cap)
+    const name = basename(test, '.gd')
+    if (running?.file === test)
+      return verdictFailure(test, `${name}: stopped by the run's cap in ${running.name}`)
+    const counts = printed.get(test)
+    if (counts !== undefined) return printedVerdict(test, counts, stop)
+    return verdictFailure(test, `${name}: not reached ${stop}`)
+  })
+}
+
+/** A test file's failure with no test run. */
+function verdictFailure(test: string, failure: string): GateTestResult {
+  return { test, ok: false, ran: 0, passed: 0, seconds: 0, failures: [failure] }
+}
+
+/** Each test file's verdict: from the report, or from GUT's output when godot-dev stopped the run. */
+function verdicts(
+  tests: readonly string[],
+  end: Readonly<GutEnd>,
+  suites: ReturnType<typeof parseJunit> | null,
+  problem: string | undefined,
+): GateTestResult[] {
+  if (suites === null && (end.over !== undefined || end.result.timedOut))
+    return stoppedVerdicts(tests, end)
+  return tests.map((test) => fileVerdict(test, suites, end.text, problem))
+}
+
 /** The run's verdicts from its report and how its process ended. */
 function gutRun(ctx: Context, tests: readonly string[], end: Readonly<GutEnd>): GutRun {
   const { result, text, stacks, junit } = end
   const suites = existsSync(junit) ? parseJunit(readFileSync(junit, 'utf8')) : null
   const problem = runProblem(end, suites !== null)
-  // A run stopped at a test function past the cap wrote no report: the other files have no verdict.
-  const reason =
-    end.over === undefined ? problem : `no verdict, as the run was stopped at ${end.over.name}`
-  const results = tests.map((test) =>
-    test === end.over?.file ? overCap(end.over, end.cap) : fileVerdict(test, suites, text, reason),
-  )
+  const results = verdicts(tests, end, suites, problem)
   const unexplained =
     problem === undefined && result.exitCode !== 0 && results.every((r) => r.ok)
       ? `Godot exited ${result.exitCode} though every test passed`

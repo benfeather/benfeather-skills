@@ -4,28 +4,10 @@ import { changedFiles, git, readJson, ToolError, type Workspace } from 'dev-runt
 import { z } from 'zod'
 
 import { config } from '../core/config.ts'
-import { firstParty, localPath } from '../core/context.ts'
+import { baseOf, firstParty, localPath } from '../core/context.ts'
 import { define } from '../core/operations.ts'
 import { loadable, reached, referenceGraph, sourceOf } from './reference-graph.ts'
 import { scenarioRecipes, type RecipeView, type RecipeViews } from './scenario-recipes.ts'
-
-/**
- * Where HEAD left `ref`: their merge base, so a branch moved on since, such as master, adds none of
- * its own commits' files; a bad ref fails.
- */
-function baseOf(ws: Workspace, ref: string): string {
-  try {
-    git(ws.root, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`])
-  } catch {
-    throw new ToolError('INVALID_ARGUMENT', `${ref} names no commit.`)
-  }
-  try {
-    return git(ws.root, ['merge-base', ref, 'HEAD'])
-  } catch {
-    // Unrelated histories: diff from ref itself.
-    return ref
-  }
-}
 
 /** Whether a recipe's script or declared coverage includes a path. */
 const covers = (recipe: RecipeView, path: string) =>

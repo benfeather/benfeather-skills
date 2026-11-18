@@ -6,6 +6,7 @@ import { afterEach, expect, it } from 'vitest'
 
 import {
   copyCommand,
+  endStops,
   scenarioWorker,
   type ScenarioWork,
 } from '../src/operations/scenario-copies.ts'
@@ -181,3 +182,16 @@ it('each drawing copy plays on a virtual display of its own; a headless client s
     rmSync(dirname(bin), { recursive: true, force: true })
   }
 }, 30_000)
+
+it('a failed headless client leaves a drawing host playing; any other failure stops the others', () => {
+  const drawn = { render: 'gpu' as const, headlessClients: true as const }
+  const failed = { command: [], exitCode: 1, output: '', timedOut: false, log: null }
+  expect(endStops(drawn, 'client', failed)).toBe('kept')
+  expect(endStops(drawn, 'host', failed)).toBe('grace')
+  expect(endStops({ render: 'gpu' }, 'client', failed)).toBe('grace')
+  expect(endStops({ ...drawn, render: 'headless' }, 'client', failed)).toBe('grace')
+  expect(endStops(drawn, 'client', { ...failed, output: 'SCRIPT ERROR: Parse Error: x' })).toBe(
+    'now',
+  )
+  expect(endStops(drawn, 'client', { ...failed, exitCode: 0 })).toBe('none')
+})

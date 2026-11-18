@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -66,3 +66,28 @@ it('a driver override that names no file fails with RENDERER_UNAVAILABLE', () =>
     'No matching Vulkan ICD',
   )
 })
+
+it('an abort once the display is up leaves it to the action, and stops it after', async () => {
+  const env = standIn('echo $$ > "$GODOT_DEV_VULKAN_SOFTWARE.pid"\necho 99\nexec sleep 30')
+  const pidFile = `${env['GODOT_DEV_VULKAN_SOFTWARE']}.pid`
+  const controller = new AbortController()
+  let pid = 0
+  await withDisplay('software', env, controller.signal, async () => {
+    pid = Number(readFileSync(pidFile, 'utf8'))
+    controller.abort()
+    await Bun.sleep(200)
+    // The copy, stopped by its own run, still has its display while it ends.
+    expect(alive(pid)).toBe(true)
+  })
+  await Bun.sleep(200)
+  expect(alive(pid)).toBe(false)
+})
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}

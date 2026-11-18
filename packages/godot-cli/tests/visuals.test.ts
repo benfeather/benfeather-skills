@@ -51,6 +51,13 @@ it.skipIf(!magick)(
       expect(result.error).toBeNull()
     }
     expect(existsSync(join(wt, '.tmp/sheet.png'))).toBe(true)
+    // It writes over its own sheet, as above, but not an image it didn't write: a glob's first.
+    const glob = await execute(
+      'image sheet',
+      { output: '.tmp/own.png', images: ['.tmp/research/a.png'] },
+      wt,
+    )
+    expect(glob.error?.code).toBe('OUTPUT_EXISTS')
     // The output may go to the main checkout's .tmp, by absolute path, but not elsewhere in it.
     const shared = await execute(
       'image sheet',
@@ -169,7 +176,14 @@ it('a caption with no font is refused, since magick has no default font on every
 })
 
 it('one tile is the sheet as it is; several make a montage at most `columns` wide', () => {
-  expect(sheetCommand(['a.png'], 3, 'out.png')).toEqual(['magick', 'a.png', 'PNG24:out.png'])
+  expect(sheetCommand(['a.png'], 3, 'out.png')).toEqual([
+    'magick',
+    'a.png',
+    '-set',
+    'comment',
+    'godot-dev image sheet',
+    'PNG24:out.png',
+  ])
   const montage = sheetCommand(['a.png', 'b.png'], 3, 'out.png')
   expect(montage.slice(0, 4)).toEqual(['magick', 'montage', 'a.png', 'b.png'])
   expect(montage).toContain('2x')

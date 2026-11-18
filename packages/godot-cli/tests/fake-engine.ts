@@ -102,7 +102,7 @@ case "$script" in
     exit 0 ;;
   *warnings_as_errors.gd) echo '[debug]' > "$last"; exit 0 ;;
   *type_check.gd)
-    if [ -e "$project/compile_fail" ]; then echo 'SCRIPT ERROR: Parse Error: broken'; exit 1; fi
+    if [ -e "$project/compile_fail" ]; then echo 'SCRIPT ERROR: Parse Error: broken'; echo 'WARNING: ObjectDB instances leaked at exit (run with --verbose for details).'; exit 1; fi
     for name in $scripts; do
       if [ ! -e "$project/$name" ]; then echo "ERROR: Error loading resource: 'res://$name'."; echo "Failed to compile: res://$name"; exit 1; fi
       if grep -q type_error "$project/$name"; then echo 'SCRIPT ERROR: Parse Error: Cannot assign a value of type String to variable "n" with specified type int.'; echo "   at: GDScript::reload (res://$name:5)"; exit 1; fi

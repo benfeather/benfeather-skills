@@ -79,12 +79,19 @@ function joinDashValues(args: readonly string[], options: ParserOptions): string
   return joined
 }
 
-// An unknown flag before job start's -- is most often the operation's own, given too early.
-function unknownOption(op: Operation, message: string): string {
+// An unknown flag before job start's -- is most often the operation's own, given too early; any
+// other that begins a known one (--out for --output) is most often it, shortened.
+function unknownOption(op: Operation, message: string, options: ParserOptions): string {
   const option = /^Unknown option '([^']+)'/u.exec(message)?.[1]
-  return op.name === 'job start' && option !== undefined
-    ? `Unknown option '${option}' for job start: the operation's own flags go after --, as in job start "scenario run" -- look_shots --repeat 2.`
-    : message
+  if (option === undefined) return message
+  if (op.name === 'job start')
+    return `Unknown option '${option}' for job start: the operation's own flags go after --, as in job start "scenario run" -- look_shots --repeat 2.`
+  const longer = Object.keys(options)
+    .map((name) => `--${name}`)
+    .filter((flag) => option.startsWith('--') && flag.startsWith(option))
+  return longer.length === 0
+    ? message
+    : `Unknown option '${option}': did you mean ${longer.join(' or ')}? Options aren't shortened.`
 }
 
 function strictParse(op: Operation, args: readonly string[], options: ParserOptions) {
@@ -99,7 +106,7 @@ function strictParse(op: Operation, args: readonly string[], options: ParserOpti
   } catch (error) {
     throw new ToolError(
       'INVALID_ARGUMENT',
-      unknownOption(op, error instanceof Error ? error.message : String(error)),
+      unknownOption(op, error instanceof Error ? error.message : String(error), options),
     )
   }
 }

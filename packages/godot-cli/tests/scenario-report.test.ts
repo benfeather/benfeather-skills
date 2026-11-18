@@ -149,3 +149,22 @@ it("a failed copy's summary says why: failures, a timeout, an exit code or no ta
   expect(defined(steps[0]).error).toContain('early2 stopped after host failed')
   expect(defined(steps[0]).error).toContain('early1: gone')
 })
+
+it('a run names how it drew, and the option that picked it, in its line and the tally', () => {
+  const run = {
+    name: 'rig',
+    iteration: 1,
+    seed: 4,
+    render: 'software for --out',
+    ok: true,
+    copies: [{ role: 'host', ok: true, checks: 1 }],
+  }
+  expect(scenarioText({ runs: [run] })).toBe(
+    'PASS  rig (software for --out, seed 4)  host 1 checks',
+  )
+  expect(scenarioTally({ ok: true, data: { runs: [run] }, error: null })).toContain(
+    'rig #1 (seed 4) (software for --out)',
+  )
+  const steps = failureSteps([{ ...run, ok: false, render: 'headless' }])
+  expect(steps[0]).toMatchObject({ step: 'rig (headless, seed 4)' })
+})

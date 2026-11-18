@@ -36,7 +36,7 @@ const stressInput = z
       .positive()
       .optional()
       .describe(
-        "Seconds before a copy's stacks are logged and it gets SIGSEGV. Default: CHECK_TEST_LIMIT, or 60 (test's limit); a test function past its 30 s cap (tests.testBudget) stops the copy sooner.",
+        "Seconds before a copy's stacks are logged and it gets SIGSEGV. Default: CHECK_TEST_LIMIT, or 60 (test's limit for one file; the other tests beside the copies get 10 s more for each); a test function past its 30 s cap (tests.testBudget) stops the copy sooner.",
       ),
   })
   .strict()
@@ -94,7 +94,7 @@ async function stressTest(
 ): Promise<unknown> {
   const test = present(selectTests(ctx, [input.name])[0], 'the selected test')
   localPath(ctx.ws, test, true)
-  const limit = input.limit ?? testLimit()
+  const limit = input.limit ?? testLimit(1)
   const others = input.load ? selectTests(ctx, []).filter((t) => t !== test) : []
   const importCache = await ensureImportCache(ctx)
   const name = basename(test, '.gd')
@@ -106,7 +106,7 @@ async function stressTest(
           stressCopy(ctx, project, { test, index: i, limit }),
         ),
       ),
-      background(ctx, project, others, limit),
+      background(ctx, project, others, input.limit ?? testLimit(others.length)),
     ])
     const data = {
       test,

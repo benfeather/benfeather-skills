@@ -4,7 +4,8 @@ import '../src/operations/index.ts'
 import { expect, it } from 'vitest'
 
 import { execute } from '../src/core/operations.ts'
-import { runningTest } from '../src/operations/test-cap.ts'
+import { printedVerdicts, runningTest } from '../src/operations/test-cap.ts'
+import { testLimit } from '../src/operations/test-run.ts'
 import { fakeEngine } from './fake-engine.ts'
 import { isolation, useFixtures } from './fixtures.ts'
 
@@ -30,6 +31,23 @@ it('GUT runs the test function it last started, or a script before its first, un
   })
 })
 
+it("GUT's printed summaries give each file's tests run and passed, an inner class's added", () => {
+  const text =
+    '\n\nres://tests/a_test.gd\n* test_one\n2/2 passed.\n\nres://tests/a_test.gd.Inner\n* test_x\n0/1 passed.\n\nres://tests/b_test.gd\n* test_y\n'
+  expect(printedVerdicts(text)).toEqual(new Map([['tests/a_test.gd', { ran: 3, passed: 2 }]]))
+})
+
+it('the whole run cap grows with its test files, unless CHECK_TEST_LIMIT sets it', () => {
+  expect(testLimit(1)).toBe(60)
+  expect(testLimit(91)).toBe(960)
+  process.env['CHECK_TEST_LIMIT'] = '5'
+  try {
+    expect(testLimit(91)).toBe(5)
+  } finally {
+    delete process.env['CHECK_TEST_LIMIT']
+  }
+})
+
 it.skipIf(!isolation)(
   'a test function past the profile tests.testBudget fails the run, named; quicker ones may sum past it',
   async () => {
@@ -52,9 +70,8 @@ it.skipIf(!isolation)(
       expect(slow.error?.message).toContain(
         'slow_test.test_slow: ran past the 1 s cap of a test function',
       )
-      expect(slow.error?.message).toContain(
-        'fine_test: no verdict, as the run was stopped at slow_test.test_slow',
-      )
+      // fine ran before it, and keeps the passes GUT printed though the run wrote no report.
+      expect(slow.error?.message).toContain('1 of 2 tests failed')
       expect(slow.error?.details).toMatchObject({
         problem: 'slow_test.test_slow ran past the 1 s cap of a test function (tests.testBudget)',
       })

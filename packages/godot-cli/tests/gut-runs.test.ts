@@ -161,11 +161,17 @@ const gdbStacks = Bun.which('gdb') === null ? /^/u : /^Thread 1 .*\n#0 /mu
 it.skipIf(!isolation)(
   'a hung test run keeps its log, stacks and all, beyond the job',
   async () => {
-    const f = withEngine(gateTests)
+    const f = withEngine({ ...gateTests, 'tests/clock/early_test.gd': 'extends GutTest\n' })
     process.env['CHECK_TEST_LIMIT'] = '1'
-    const tests = await execute('test', { names: ['hang', 'fine'] }, f.ws.root)
+    const tests = await execute('test', { names: ['early', 'hang', 'fine'] }, f.ws.root)
     expect(tests.error?.code).toBe('TESTS_FAILED')
-    expect(tests.error?.message).toContain('timed out after 1 s')
+    // The cap names itself and where GUT was, and the file GUT finished keeps its passes.
+    expect(tests.error?.message).toContain("reached the run's cap of 1 s")
+    expect(tests.error?.message).toContain("in hang_test's before_all")
+    expect(tests.error?.message).toContain('not an engine crash')
+    expect(tests.error?.message).toContain("hang_test: stopped by the run's cap")
+    expect(tests.error?.message).toContain("fine_test: not reached before the run's cap")
+    expect(tests.error?.details).toMatchObject({ passed: 1 })
     const kept = readdirSync(join(f.ws.state, 'timeouts'))
     expect(kept).toHaveLength(1)
     expect(tests.error?.message).toContain(join(f.ws.state, 'timeouts', defined(kept[0])))

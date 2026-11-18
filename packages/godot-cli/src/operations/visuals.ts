@@ -21,6 +21,10 @@ const icdDirectories = [
   '/etc/vulkan/icd.d',
 ]
 
+/** What a drawn run's options say of its Vulkan driver, which withDisplay pins. */
+export const vulkanPinning =
+  "A drawn run pins its Vulkan driver itself (VK_ICD_FILENAMES and VK_DRIVER_FILES), so setting either has no effect, and Godot's --gpu-index chooses only among that driver's devices: GODOT_DEV_VULKAN_GPU (gpu) or GODOT_DEV_VULKAN_SOFTWARE (software) names the ICD JSON to draw with instead."
+
 /** The Vulkan driver (its ICD JSON) a mode draws with: the override's, else the first installed. */
 export function vulkanDriver(mode: Exclude<Render, 'headless'>, env: Environment): string {
   const override = mode === 'gpu' ? env['GODOT_DEV_VULKAN_GPU'] : env['GODOT_DEV_VULKAN_SOFTWARE']
@@ -89,12 +93,15 @@ export async function withDisplay<T>(
     ['-displayfd', '1', '-screen', '0', '1920x1080x24', '-nolisten', 'tcp'],
     { env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] },
   )
+  // An abort while Xvfb starts stops it; once the display is up, the action's own run stops its
+  // process, and the display outlives it, so a copy stopped never first loses its display.
   const stop = () => {
     stopGroup(child)
   }
   signal.addEventListener('abort', stop, { once: true })
   try {
     const number = await displayNumber(child)
+    signal.removeEventListener('abort', stop)
     return await action({
       ...env,
       DISPLAY: `:${number}`,
@@ -156,7 +163,8 @@ function caption(label: string, source: string, names: boolean): string {
 /** The magick command that writes the sheet: one tile as it is, or several in a montage. */
 export function sheetCommand(paths: readonly string[], columns: number, output: string): string[] {
   const [only] = paths
-  if (paths.length === 1 && only !== undefined) return ['magick', only, `PNG24:${output}`]
+  if (paths.length === 1 && only !== undefined)
+    return ['magick', only, '-set', 'comment', sheetComment, `PNG24:${output}`]
   return [
     'magick',
     'montage',
@@ -169,8 +177,33 @@ export function sheetCommand(paths: readonly string[], columns: number, output: 
     '#202020',
     '-depth',
     '8',
+    '-set',
+    'comment',
+    sheetComment,
     `PNG24:${output}`,
   ]
+}
+
+/** The comment each sheet carries, which tells one image sheet may write over from any image. */
+const sheetComment = 'godot-dev image sheet'
+
+/**
+ * Stops with OUTPUT_EXISTS when the output is an image image sheet didn't write: most often a
+ * glob's first image, taken as the output, which writing would lose.
+ */
+async function requireNewOutput(ctx: Context, given: string): Promise<void> {
+  const output = writablePath(ctx.ws, given)
+  if (!existsSync(output)) return
+  const comment = await run(['magick', 'identify', '-format', '%c', `${output}[0]`], {
+    cwd: ctx.ws.root,
+    env: ctx.env,
+    signal: ctx.signal,
+  })
+  if (comment.exitCode === 0 && comment.output.includes(sheetComment)) return
+  throw new ToolError(
+    'OUTPUT_EXISTS',
+    `${given} exists and isn't a sheet image sheet wrote, so it won't write over it. The first path is the sheet to write (image sheet OUTPUT IMAGE...), so a glob given alone loses its first image: name a new path before the images, or delete ${given} to replace it.`,
+  )
 }
 
 /** What image sheet writes, from which images, and how it lays them out. */
@@ -249,7 +282,7 @@ define({
       output: z
         .string()
         .describe(
-          "Path of the PNG to write, in this checkout or (from a worktree, as an absolute path) under the main checkout's .tmp; its folder is created.",
+          "Path of the PNG to write, the first positional, in this checkout or (from a worktree, as an absolute path) under the main checkout's .tmp; its folder is created. An image already there is written over only when it is a sheet image sheet wrote.",
         ),
       images: z
         .array(z.string())
@@ -278,5 +311,8 @@ define({
   positional: ['output', 'images'],
   job: true,
   dev: true,
-  handler: contactSheet,
+  handler: async (ctx, input) => {
+    await requireNewOutput(ctx, input.output)
+    return contactSheet(ctx, input)
+  },
 })

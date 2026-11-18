@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { git } from 'dev-runtime'
 import { expect, it } from 'vitest'
 
+import { execute } from '../src/core/operations.ts'
 import { reachNote, runTests } from '../src/operations/gate-tests.ts'
 import { referenceGraph } from '../src/operations/reference-graph.ts'
 import { changeSelection, type Change, testReach } from '../src/operations/test-reach.ts'
@@ -32,7 +33,7 @@ const tests = ['tests/clock_test.gd', 'tests/run_test.gd']
 function reach(changes: readonly Change[], edit: Readonly<Record<string, string>> = {}) {
   const f = fixture(project)
   for (const [path, text] of Object.entries(edit)) f.write(path, text)
-  return testReach(f.ws, referenceGraph(f.ws), tests, changes)
+  return testReach(f.ws, referenceGraph(f.ws), tests, { changes })
 }
 
 it('a change runs the tests that load it and says why the rest are skipped', () => {
@@ -97,4 +98,23 @@ it('no test reached starts no Godot', async () => {
     passed: 0,
     note: 'ran 0 of 2 tests: none load it',
   })
+})
+
+it("--since narrows the tests to a committed branch's change, which --changed misses", async () => {
+  const f = fixture(project)
+  const base = git(f.ws.root, ['rev-parse', 'HEAD'])
+  f.write('items/torch.gd', 'class_name Torch\nextends Node3D\n')
+  git(f.ws.root, ['commit', '-qam', 'torch'])
+  expect(changeSelection(f.ws, false)(tests).tests).toEqual([])
+  expect(changeSelection(f.ws, false, base)(tests).tests).toEqual(['tests/run_test.gd'])
+  // A class_name is judged against the base, not HEAD.
+  f.write('items/torch.gd', 'class_name Lamp\nextends Node3D\n')
+  git(f.ws.root, ['commit', '-qam', 'lamp'])
+  expect(changeSelection(f.ws, false, base)(tests)).toEqual({
+    reason: 'items/torch.gd changes its class_name',
+  })
+  const both = await execute('test', { names: ['run'], since: base }, f.ws.root)
+  expect(both.error?.code).toBe('INVALID_ARGUMENT')
+  const unknown = await execute('test', { since: 'no-such-ref' }, f.ws.root)
+  expect(unknown.error?.message).toBe('no-such-ref names no commit.')
 })

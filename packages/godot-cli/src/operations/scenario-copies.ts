@@ -89,6 +89,24 @@ export function copyCommand(work: ScenarioWork, executable: string, role = 'host
   ]
 }
 
+/**
+ * How a copy's end stops the others: a copy that fails to load a script at once; any other failure
+ * after a grace that lets them print their own tallies and errors. A failed headless client of a
+ * drawing host stops none, so the host plays on to its end and keeps its later shots and frames,
+ * though the run still fails; a pass stops none.
+ */
+export function endStops(
+  work: Pick<ScenarioWork, 'headlessClients' | 'render'>,
+  role: string,
+  result: ProcessView,
+): 'now' | 'grace' | 'kept' | 'none' {
+  if (compileErrors.test(outputOf(result))) return 'now'
+  if (result.exitCode === 0 && !result.timedOut) return 'none'
+  return role !== 'host' && work.headlessClients === true && work.render !== 'headless'
+    ? 'kept'
+    : 'grace'
+}
+
 /** The copies of one run: each starts on its cue, and the first to fail stops the others. */
 class CopyGroup {
   readonly controller = new AbortController()
@@ -197,21 +215,16 @@ class CopyGroup {
     return copy
   }
 
-  /**
-   * A copy that fails to load a script stops the run at once; any other failure gives the other
-   * copies time to print their own tallies and errors before they are stopped.
-   */
+  /** Stops the others as the copy's end calls for (endStops). */
   private ended(role: string, result: ProcessView): void {
     if (this.stoppedAt !== undefined) return
-    if (compileErrors.test(outputOf(result))) {
-      this.failed ??= role
-      this.stopOthers()
-    } else if (result.exitCode !== 0 || result.timedOut) {
-      this.failed ??= role
+    const stop = endStops(this.work, role, result)
+    if (stop !== 'none') this.failed ??= role
+    if (stop === 'now') this.stopOthers()
+    else if (stop === 'grace')
       this.grace ??= setTimeout(() => {
         this.stopOthers()
       }, 30_000)
-    }
   }
 
   private stopOthers(): void {

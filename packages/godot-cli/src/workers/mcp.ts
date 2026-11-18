@@ -1,5 +1,6 @@
-// The SDK's stdio client is Node-native. Keep this adapter limited to the wire session;
-// validated operation policy and project ownership remain in the Bun application.
+// The MCP SDK's stdio client, run under Bun like the rest of godot-dev: Node refuses to strip the
+// types of dev-runtime's .ts sources under the store's node_modules. Keep this adapter limited to the
+// wire session; validated operation policy and project ownership remain in the application.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
 

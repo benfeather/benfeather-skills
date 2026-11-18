@@ -1,5 +1,11 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
 import { afterEach, expect, it } from 'vitest'
 
+import { execute } from '../src/core/operations.ts'
+import '../src/operations/index.ts'
 import { lateJoinerRisk, recipeLine } from '../src/operations/scenario-recipes.ts'
 import { removeWork, work } from './scenario-work.ts'
 
@@ -39,4 +45,22 @@ it('scenario list gives each recipe its players, drawing, timeout and options on
   expect(recipeLine('solo', { ...recipe, alone: true, late: '' })).toBe('solo  (alone)')
   expect(recipeLine('look', { ...recipe, alone: true, shots: true })).toBe('look  (alone, shots)')
   expect(recipeLine('aa', { ...recipe, alone: true, sweep: true })).toBe('aa  (alone, sweep)')
+})
+
+it('a recipe that misses a field fails SCENARIO_INVALID naming its entry and field', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'recipes-'))
+  try {
+    writeFileSync(join(root, 'project.godot'), 'config_version=5\n')
+    writeFileSync(
+      join(root, 'godot-dev.json'),
+      JSON.stringify({ scenarios: { manifest: 'recipes.json', runner: 'driver.gd' } }),
+    )
+    writeFileSync(join(root, 'recipes.json'), JSON.stringify({ broken: { args: [] } }))
+    const listed = await execute('scenario list', {}, root)
+    expect(listed.error?.code).toBe('SCENARIO_INVALID')
+    expect(listed.error?.message).toContain('recipes.json has entries')
+    expect(listed.error?.message).toContain('broken.script: missing (a string)')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })

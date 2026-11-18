@@ -103,11 +103,29 @@ export function lateJoinerRisk(recipe: RecipeView, peersFlag: string | undefined
   return `the host is told to wait for ${peers} peer${peers === 1 ? '' : 's'} (${told}) but only ${recipe.early} join${recipe.early === 1 ? 's' : ''} before the late marker, so a host that waits for its Crew before logging "${late}" never logs it; unless the driver starts the tour itself, add ${peersFlag} ${recipe.early} to the recipe's args`
 }
 
-/** The manifest's recipes by name, parsed; none when the profile keeps no scenarios. */
+/**
+ * The manifest's recipes by name, parsed; none when the profile keeps no scenarios. An entry that
+ * doesn't match the recipe schema fails SCENARIO_INVALID, naming each entry and its fields.
+ */
 export function scenarioRecipes({ ws }: Pick<Context, 'ws'>): Record<string, Recipe> {
   const profile = config(ws).scenarios
   if (!profile) return {}
-  return z.record(z.string(), recipeSchema).parse(readJson(localPath(ws, profile.manifest, true)))
+  const parsed = z
+    .record(z.string(), recipeSchema)
+    .safeParse(readJson(localPath(ws, profile.manifest, true)))
+  if (parsed.success) return parsed.data
+  const problems = parsed.error.issues.map((issue) => {
+    const message = issue.message.replace(
+      /^Invalid input: expected (\w+), received undefined$/u,
+      'missing (a $1)',
+    )
+    return issue.path.length === 0 ? message : `${issue.path.map(String).join('.')}: ${message}`
+  })
+  throw new ToolError(
+    'SCENARIO_INVALID',
+    `${profile.manifest} has entries that don't match the recipe schema (scenario register --help lists its fields): ${problems.join('; ')}.`,
+    { manifest: profile.manifest, problems },
+  )
 }
 
 /** The options an unregistered driver gets when none follow --, as master's run_scenarios.sh. */
