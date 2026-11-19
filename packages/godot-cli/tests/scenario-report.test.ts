@@ -168,3 +168,9 @@ it('a run names how it drew, and the option that picked it, in its line and the 
   const steps = failureSteps([{ ...run, ok: false, render: 'headless' }])
   expect(steps[0]).toMatchObject({ step: 'rig (headless, seed 4)' })
 })
+
+it('a pass names the folder its shots were saved in', () => {
+  const shots = '/repo/.tmp/scenarios/look/2026-11-19T10-00-00-000Z'
+  const run = { name: 'look', iteration: 1, ok: true, shots, copies: [] }
+  expect(scenarioText({ runs: [passedRun(run)] })).toContain(shots)
+})

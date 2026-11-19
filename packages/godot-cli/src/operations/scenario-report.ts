@@ -140,6 +140,7 @@ export function passedRun(run: ScenarioRun): ScenarioRun {
     ...(run.render === undefined ? {} : { render: run.render }),
     ...(run.note === undefined || run.note === '' ? {} : { note: run.note }),
     ...(run.video === undefined ? {} : { video: run.video }),
+    ...(run.shots === undefined ? {} : { shots: run.shots }),
     copies: (run.copies ?? []).map((copy) => ({
       role: copy.role,
       ok: copy.ok,
@@ -162,6 +163,7 @@ export function scenarioText(data: unknown): string {
       : []),
     ...runs.flatMap((r) => [
       `PASS  ${runLabel(r)}  ${runCopies(r)}${r.reused === undefined ? '' : `  (job ${r.reused}'s pass on this tree; --fresh plays it)`}`,
+      ...(r.shots === undefined ? [] : [`  shots: ${r.shots}`]),
       ...videoLines(r),
     ]),
   ].join('\n')

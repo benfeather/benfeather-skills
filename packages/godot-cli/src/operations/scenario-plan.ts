@@ -8,6 +8,7 @@ import { writablePath } from '../core/context.ts'
 import type { Context } from '../core/operations.ts'
 import type { NetworkView } from './scenario-copies.ts'
 import { resolveRecipe, type Recipe, type RecipeView } from './scenario-recipes.ts'
+import { shotFolder, type ScenarioTarget } from './scenario-shot-folder.ts'
 import { renders, type Render, vulkanPinning } from './visuals.ts'
 
 export const scenarioInput = z
@@ -47,7 +48,7 @@ export const scenarioInput = z
       .string()
       .optional()
       .describe(
-        "A folder for the copies' screenshots, in this checkout or (from a worktree, as an absolute path) under the main checkout's .tmp; passes --out to the game. Registered drivers name their shots by role; an unregistered driver's host shoots into it and each other copy into a folder of its role's name inside it (client/), so no copy overwrites another's. Given after -- instead, it is the same. A recipe that takes shots needs it, or --video: without either the run fails OUT_REQUIRED before any copy starts.",
+        "A folder for the copies' screenshots, in this checkout or (from a worktree, as an absolute path) under the main checkout's .tmp; passes --out to the game. Registered drivers name their shots by role; an unregistered driver's host shoots into it and each other copy into a folder of its role's name inside it (client/), so no copy overwrites another's. Given after -- instead, it is the same. Default: for a recipe that takes shots, run without --video, .tmp/scenarios/NAME/STAMP/ (the run prints it as its shots); else none. A check scenario (a registered recipe marked neither shots nor sweep) refuses it, before or after -- (OUT_ON_CHECK): a check saves no shots, and drawing one for --out renders in software, which runs out of memory (MEMORY_LIMIT).",
       ),
     video: z
       .string()
@@ -159,6 +160,8 @@ export interface Plan {
   /** The timeout is the profile's check budget: a run stopped there fails, saying so. */
   readonly budget?: true
   readonly unregistered?: true
+  /** The folder its copies save shots in, when it passes the game --out. */
+  readonly shots?: string
 }
 
 /** The recipe with the run's overrides; an unregistered driver's options after -- replace its own. */
@@ -175,23 +178,30 @@ function overridden(ctx: Context, input: ScenarioInput, name: string): Recipe & 
   }
 }
 
+/**
+ * One scenario as it will play: its recipe with the run's overrides, its options, and its time
+ * limit. A recipe that takes shots, run with nowhere to save them, saves them under
+ * .tmp/scenarios/.
+ */
 export function scenarioPlan(
   ctx: Context,
   input: ScenarioInput,
   network: NetworkView,
-  name: string,
+  target: ScenarioTarget,
 ): Plan {
+  const { name } = target
   const { adHoc, ...recipe } = overridden(ctx, input, name)
   // Copies run in the job's private project, which is deleted afterwards: keep --out in the checkout.
   const forward = input.forward.map((arg, i) =>
     input.forward[i - 1] === '--out' ? writablePath(ctx.ws, arg) : arg,
   )
-  const out = input.out ?? ''
+  const out = shotFolder(input, recipe, target) ?? ''
   const args = [
     ...recipe.args,
     ...forward,
     ...(out === '' ? [] : ['--out', writablePath(ctx.ws, out)]),
   ]
+  const shots = args.includes('--out') ? args[args.lastIndexOf('--out') + 1] : undefined
   const peersFlag = network.peersFlag ?? ''
   const at = peersFlag === '' ? -1 : args.lastIndexOf(peersFlag)
   if (at !== -1 && Number(args[at + 1]) > recipe.early + 1 && !recipe.alone)
@@ -205,6 +215,7 @@ export function scenarioPlan(
     args,
     ...runLimit(input, recipe, args, network.checkBudget),
     ...(adHoc ? { unregistered: true as const } : {}),
+    ...(shots === undefined || shots === '' ? {} : { shots }),
   }
 }
 

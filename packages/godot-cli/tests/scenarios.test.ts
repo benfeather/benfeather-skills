@@ -67,19 +67,55 @@ it('a headless run of a scenario that exists to take shots is refused up front',
   expect(drawn.error).toBeNull()
 })
 
-it('a run of a scenario that exists to take shots, with nowhere to save them, is refused up front', async () => {
+it('a run of a scenario that exists to take shots, with nowhere to save them, saves them under .tmp/scenarios/', async () => {
   const { execute } = await import('../src/core/operations.ts')
   const root = await shotsCheckout()
-  const nowhere = await execute('scenario run', { names: ['look'], plan: true }, root)
-  expect(nowhere.error?.code).toBe('OUT_REQUIRED')
-  expect(nowhere.error?.message).toContain('look')
-  expect(nowhere.error?.message).toContain('scenario run look --out ')
-  const recorded = await execute(
+  const planned = async (input: Readonly<Record<string, unknown>>) => {
+    const result = await execute('scenario run', { names: ['look'], plan: true, ...input }, root)
+    expect(result.error).toBeNull()
+    const [plan] = result.data as { shots?: string; args: string[] }[]
+    return defined(plan)
+  }
+  const defaulted = await planned({})
+  expect(defaulted.shots).toMatch(new RegExp(`^${join(root, '.tmp/scenarios/look/')}[^/]+$`, 'u'))
+  expect(defaulted.args.slice(-2)).toEqual(['--out', defaulted.shots])
+  const given = await planned({ out: '.tmp/mine' })
+  expect(given.shots).toBe(join(root, '.tmp/mine'))
+  expect(given.args.filter((arg) => arg === '--out')).toHaveLength(1)
+  expect((await planned({ video: '.tmp/look.mp4' })).shots).toBeUndefined()
+  const headless = await execute(
     'scenario run',
-    { names: ['look'], plan: true, video: '.tmp/look.mp4' },
+    { names: ['look'], plan: true, render: 'headless' },
     root,
   )
-  expect(recorded.error).toBeNull()
+  expect(headless.error?.code).toBe('SCENARIO_NEEDS_RENDER')
+})
+
+it('a check scenario refuses --out, before or after --, saying why; a sweep or a draft takes it', async () => {
+  const { execute } = await import('../src/core/operations.ts')
+  const { fixture } = await import('./fixtures.ts')
+  const recipe = { args: [], alone: true, early: 0, late: null, lateWait: 1, script: 'tests/a.gd' }
+  const f = fixture({
+    'project.godot': '[application]\n',
+    'tests/scenarios/drive.gd': 'extends SceneTree\n',
+    'tests/a.gd': 'extends Node\n',
+    'tests/scenarios/recipes.json': JSON.stringify({
+      check: recipe,
+      sweep: { ...recipe, sweep: true },
+    }),
+  })
+  cleanup.push(f.ws.root)
+  f.write('.tmp/draft.gd', 'extends Node\n')
+  const run = (names: readonly string[], input: Readonly<Record<string, unknown>>) =>
+    execute('scenario run', { names, plan: true, ...input }, f.ws.root)
+  for (const out of [{ out: '.tmp/x' }, { forward: ['--out', '.tmp/x'] }]) {
+    const refused = await run(['check'], out)
+    expect(refused.error?.code).toBe('OUT_ON_CHECK')
+    expect(refused.error?.message).toContain('check')
+    expect(refused.error?.message).toContain('MEMORY_LIMIT')
+  }
+  expect((await run(['check'], {})).error).toBeNull()
+  expect((await run(['sweep', '.tmp/draft.gd'], { out: '.tmp/x' })).error).toBeNull()
 })
 
 it('--out after -- saves the shots as --out before it does', async () => {

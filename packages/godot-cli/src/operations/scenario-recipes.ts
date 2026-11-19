@@ -54,7 +54,7 @@ const recipeSchema = z
       .boolean()
       .optional()
       .describe(
-        "The scenario exists to take screenshots, which a headless copy can't: it draws on the GPU when neither the run nor render says otherwise, and a run with --render headless, or with neither --out (before or after --) nor --video to save to, is refused up front (OUT_REQUIRED). Default false.",
+        "The scenario exists to take screenshots, which a headless copy can't: it draws on the GPU when neither the run nor render says otherwise, and a run with --render headless is refused up front (SCENARIO_NEEDS_RENDER). A run with neither --out (before or after --) nor --video saves its shots in .tmp/scenarios/NAME/STAMP/. Default false: a recipe marked neither shots nor sweep is a check, which refuses --out (OUT_ON_CHECK).",
       ),
     sweep: z
       .boolean()

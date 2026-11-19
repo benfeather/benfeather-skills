@@ -36,6 +36,8 @@ export interface ScenarioRun {
   readonly video?: VideoReport
   /** How its copies drew, and the option that picked it when not the run or the recipe did. */
   readonly render?: string
+  /** The folder its copies saved shots in. */
+  readonly shots?: string
 }
 
 /** One run of a scenario: the network and project it plays in, its plan, and its repeat's index. */
@@ -76,13 +78,35 @@ function scenarioWork(ctx: Context, input: ScenarioInput, turn: ScenarioTurn): S
 }
 
 /** Each screenshot the copies wrote under --out, as an artifact of the job. */
-function shotArtifacts(ctx: Context, args: readonly string[]): void {
-  const out = args[args.lastIndexOf('--out') + 1] ?? ''
-  if (!args.includes('--out') || out === '' || !existsSync(out)) return
-  for (const path of readdirSync(out, { recursive: true, withFileTypes: true }).filter((item) =>
+function shotArtifacts(ctx: Context, shots: string | undefined): void {
+  if (shots === undefined || !existsSync(shots)) return
+  for (const path of readdirSync(shots, { recursive: true, withFileTypes: true }).filter((item) =>
     item.isFile(),
   ))
     jobOf(ctx).artifact(join(path.parentPath, path.name))
+}
+
+/**
+ * What a run played, as its result names it: the scenario and repeat, how it drew, where it saved
+ * its shots, and the seed it played when its options left it random.
+ */
+function playedAs(
+  input: ScenarioInput,
+  turn: ScenarioTurn,
+  copies: readonly CopyReport[] | undefined,
+): Pick<ScenarioRun, 'name' | 'iteration' | 'render' | 'shots' | 'seed'> {
+  const { network, plan, i } = turn
+  // A random seed is the one thing a failure needs to be replayed; a pinned one is in the recipe.
+  const seed = seedPinned(plan.args, network.seedFlag)
+    ? undefined
+    : copies?.find((copy) => copy.seed !== undefined)?.seed
+  return {
+    name: plan.name,
+    iteration: i + 1,
+    render: renderLabel(input, plan),
+    ...(plan.shots === undefined ? {} : { shots: plan.shots }),
+    ...(seed === undefined ? {} : { seed }),
+  }
 }
 
 export async function scenarioIteration(
@@ -90,7 +114,7 @@ export async function scenarioIteration(
   input: ScenarioInput,
   turn: ScenarioTurn,
 ): Promise<ScenarioRun> {
-  const { network, plan, i } = turn
+  const { plan, i } = turn
   ctx.signal.throwIfAborted()
   const work = scenarioWork(ctx, input, turn)
   const file = join(work.directory, 'input.json')
@@ -104,17 +128,10 @@ export async function scenarioIteration(
     ? readJson<{ ok: boolean; copies?: CopyReport[]; error?: string }>(output)
     : { ok: false, error: result.output }
   if (existsSync(output)) jobOf(ctx).artifact(output)
-  shotArtifacts(ctx, plan.args)
-  // A random seed is the one thing a failure needs to be replayed; a pinned one is in the recipe.
-  const seed = seedPinned(plan.args, network.seedFlag)
-    ? undefined
-    : data.copies?.find((copy) => copy.seed !== undefined)?.seed
+  shotArtifacts(ctx, plan.shots)
   const stopped = plan.budget === true && data.copies?.some((copy) => copy.timedOut === true)
   return {
-    name: plan.name,
-    iteration: i + 1,
-    render: renderLabel(input, plan),
-    ...(seed === undefined ? {} : { seed }),
+    ...playedAs(input, turn, data.copies),
     ...data,
     ...(stopped === true ? { error: overBudget(plan.name, plan.timeout) } : {}),
     ok: result.exitCode === 0 && data.ok,

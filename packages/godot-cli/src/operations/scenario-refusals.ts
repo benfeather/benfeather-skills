@@ -7,24 +7,34 @@ import { copyRoles, runRender, type Plan, type ScenarioInput } from './scenario-
 import { resolveRecipe } from './scenario-recipes.ts'
 
 /**
- * Refuses a run of a scenario that exists to take shots when its shots would be lost: saved nowhere
- * (no --out, before or after --, nor --video), or never drawn (headless). A shot sweep can take
- * many minutes on the GPU, so it fails before any copy starts.
+ * Refuses a headless run of a scenario that exists to take shots: it would draw none. A shot sweep
+ * can take many minutes on the GPU, so it fails before any copy starts.
  */
 export function refuseLostShots(
   input: ScenarioInput,
   plan: Pick<Plan, 'name' | 'recipe' | 'args'>,
 ): void {
-  const { name } = plan
-  if (!plan.args.includes('--out') && input.video === undefined)
-    throw new ToolError(
-      'OUT_REQUIRED',
-      `${name} exists to take shots, and without --out (or --video) it saves nothing: give its shots a folder, as godot-dev scenario run ${name} --out .tmp/shots/${name}`,
-    )
   if (runRender(input, plan) === 'headless')
     throw new ToolError(
       'SCENARIO_NEEDS_RENDER',
-      `${name} exists to take shots, and a headless copy draws none: it needs --render gpu (or software).`,
+      `${plan.name} exists to take shots, and a headless copy draws none: it needs --render gpu (or software).`,
+    )
+}
+
+/**
+ * Refuses --out, before or after --, for a check scenario (a registered recipe marked neither shots
+ * nor sweep): it saves no shots, and drawing it for --out renders in software, which runs out of
+ * memory.
+ */
+export function refuseCheckOut(
+  plan: Pick<Plan, 'name' | 'recipe' | 'args' | 'unregistered'>,
+): void {
+  const { name, recipe } = plan
+  const check = plan.unregistered !== true && recipe.shots !== true && recipe.sweep !== true
+  if (check && plan.args.includes('--out'))
+    throw new ToolError(
+      'OUT_ON_CHECK',
+      `${name} is a check scenario, which takes no shots: --out would draw it in software (llvmpipe), which runs out of memory (MEMORY_LIMIT). Run it headless without --out; to keep its frames, record it with --video, or mark its recipe shots: true or sweep: true.`,
     )
 }
 

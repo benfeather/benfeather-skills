@@ -11,7 +11,10 @@ import { isolation, useFixtures, defined } from './fixtures.ts'
 
 const setup = useFixtures()
 
-/** A fixture with a check and a sweep, each with and without its own timeout, and a profile. */
+/**
+ * A fixture with a check and a sweep, each with and without its own timeout, a shot scenario, and a
+ * profile.
+ */
 function budgeted(profile: Readonly<Record<string, unknown>> = {}) {
   const recipe = { args: [], alone: true, early: 0, late: null, lateWait: 1 }
   const script = 'tests/scenarios/a.gd'
@@ -24,6 +27,7 @@ function budgeted(profile: Readonly<Record<string, unknown>> = {}) {
       quick: { ...recipe, script, timeout: 60 },
       long: { ...recipe, script, timeout: 900 },
       sweep: { ...recipe, script, timeout: 1800, sweep: true },
+      shot: { ...recipe, script, shots: true },
     }),
     'godot-dev.json': JSON.stringify({
       version: 1,
@@ -40,7 +44,7 @@ function budgeted(profile: Readonly<Record<string, unknown>> = {}) {
 const unbudgeted = (count: number) =>
   Array.from({ length: count }, () => expect.not.objectContaining({ budget: true }) as unknown)
 
-it('a check is held to the 30 s budget; a sweep, --timeout and --out are not', async () => {
+it('a check is held to the 30 s budget; a sweep, --timeout and a shot scenario are not', async () => {
   const f = budgeted()
   const names = ['check', 'quick', 'long', 'sweep']
   const plans = await execute('scenario run', { names, plan: true }, f.ws.root)
@@ -54,9 +58,10 @@ it('a check is held to the 30 s budget; a sweep, --timeout and --out are not', a
   const timed = await execute('scenario run', { names, plan: true, timeout: 300 }, f.ws.root)
   expect(timed.data).toEqual(unbudgeted(names.length))
   expect(timed.data).toMatchObject(names.map(() => ({ timeout: 300 })))
-  const shot = await execute('scenario run', { names, plan: true, out: '.tmp/shots' }, f.ws.root)
-  expect(shot.data).toMatchObject([{ timeout: 480 }, { timeout: 60 }, { timeout: 900 }, {}])
-  expect(shot.data).toEqual(unbudgeted(names.length))
+  // It saves its shots in a folder of its own, for a human to judge: never a check's budget.
+  const shot = await execute('scenario run', { names: ['shot'], plan: true }, f.ws.root)
+  expect(shot.data).toMatchObject([{ timeout: 480 }])
+  expect(shot.data).toEqual(unbudgeted(1))
 })
 
 it("the profile's scenarios.checkBudget sets the budget", async () => {
