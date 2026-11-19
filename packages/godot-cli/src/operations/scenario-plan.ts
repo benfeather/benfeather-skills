@@ -8,7 +8,7 @@ import { writablePath } from '../core/context.ts'
 import type { Context } from '../core/operations.ts'
 import type { NetworkView } from './scenario-copies.ts'
 import { resolveRecipe, type Recipe, type RecipeView } from './scenario-recipes.ts'
-import { type Render, vulkanPinning } from './visuals.ts'
+import { renders, type Render, vulkanPinning } from './visuals.ts'
 
 export const scenarioInput = z
   .object({
@@ -32,7 +32,7 @@ export const scenarioInput = z
       .default(1)
       .describe('Play every scenario this many times in turn. Default 1.'),
     render: z
-      .enum(['headless', 'software', 'gpu'])
+      .enum(renders)
       .optional()
       .describe(
         `How copies draw: headless, or each on a private virtual display of its own with software Vulkan or the GPU; gpu waits for the machine's GPU lease, one such run at a time. Default: the recipe's render if it pins one (aa_lod_shots pins gpu), else gpu for a recipe that takes shots or a run given --video, else headless, or software with --out. A recipe that takes shots, or a --video, refuses headless. ${vulkanPinning}`,
