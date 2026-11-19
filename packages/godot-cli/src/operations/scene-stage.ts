@@ -10,7 +10,7 @@ import { z } from 'zod'
 import { localPath } from '../core/context.ts'
 import { engine } from '../core/environment.ts'
 import type { Context } from '../core/operations.ts'
-import { engineErrorLines } from './engine-run.ts'
+import { engineErrorLines } from './engine-run-verdict.ts'
 import {
   ensureImportCache,
   importCacheNote,

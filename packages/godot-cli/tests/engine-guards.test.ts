@@ -149,6 +149,36 @@ it.skipIf(!isolation)(
 )
 
 it.skipIf(!isolation)(
+  'engine run stops at a script error rather than wait out its timeout',
+  async () => {
+    const f = withEngine({ 'error_then_hang.gd': 'extends SceneTree\n' })
+    const forward = ['--headless', '--path', '.', '-s', 'res://error_then_hang.gd']
+    const failed = await execute('engine run', { forward, timeout: 20 }, f.ws.root)
+    expect(failed.error?.code).toBe('ENGINE_ERROR')
+    expect(failed.error?.message).toContain('SCRIPT ERROR: Invalid access')
+  },
+  60_000,
+)
+
+it.skipIf(!isolation)(
+  'engine run stops a run that finds no display, naming --headless as the way out',
+  async () => {
+    // The fake logs the failed display whatever its arguments; --headless keeps the test off Xvfb.
+    const f = withEngine({ 'no_display.gd': 'extends SceneTree\n' })
+    const forward = ['--headless', '--path', '.', '-s', 'res://no_display.gd']
+    const failed = await execute(
+      'engine run',
+      { forward, timeout: 20, allowErrors: true },
+      f.ws.root,
+    )
+    expect(failed.error?.code).toBe('DISPLAY_UNAVAILABLE')
+    expect(failed.error?.message).toContain('--headless')
+    expect((defined(failed.error).details as { timedOut: boolean }).timedOut).toBe(false)
+  },
+  60_000,
+)
+
+it.skipIf(!isolation)(
   'engine run loads a -s script once the autoloads are up, so a class naming one compiles',
   async () => {
     const f = withEngine({ 'reads_autoload.gd': 'extends SceneTree\n' })
