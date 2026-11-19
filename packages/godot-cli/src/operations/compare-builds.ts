@@ -109,7 +109,7 @@ async function captureAndCompare(ctx: Context, input: Comparison, tree: ScratchT
   if (images.length === 0)
     throw new ToolError('NO_MATCHING_IMAGES', 'The captures produced no matching PNG names.')
   await contactSheet(ctx, {
-    output: join(output, 'sheet.png'),
+    out: join(output, 'sheet.png'),
     images,
     columns: 2,
     names: false,
@@ -129,7 +129,7 @@ define({
   schema: z
     .object({
       ref: z.string().describe('The older commit to compare with.'),
-      output: z.string().describe('A new folder for both sets of shots and sheet.png.'),
+      out: z.string().describe('A new folder for both sets of shots and sheet.png.'),
       forward: z
         .array(z.string())
         .min(1)
@@ -150,12 +150,12 @@ define({
         .describe('Tile the shots at full size; default shrinks them.'),
     })
     .strict(),
-  positional: ['ref', 'output'],
+  positional: ['ref', 'out'],
   job: true,
   exclusive: true,
   dev: true,
   handler: async (ctx, input) => {
-    const output = localPath(ctx.ws, input.output)
+    const output = localPath(ctx.ws, input.out)
     if (existsSync(output))
       throw new ToolError(
         'DESTINATION_EXISTS',

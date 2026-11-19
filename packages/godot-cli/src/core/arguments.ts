@@ -80,18 +80,21 @@ function joinDashValues(args: readonly string[], options: ParserOptions): string
 }
 
 // An unknown flag before job start's -- is most often the operation's own, given too early; any
-// other that begins a known one (--out for --output) is most often it, shortened.
+// other that begins a known one (--col for --columns) is most often it shortened, and one a known
+// one begins (--output for --out) most often it lengthened.
 function unknownOption(op: Operation, message: string, options: ParserOptions): string {
   const option = /^Unknown option '([^']+)'/u.exec(message)?.[1]
   if (option === undefined) return message
   if (op.name === 'job start')
     return `Unknown option '${option}' for job start: the operation's own flags go after --, as in job start "scenario run" -- look_shots --repeat 2.`
-  const longer = Object.keys(options)
+  const near = Object.keys(options)
     .map((name) => `--${name}`)
-    .filter((flag) => option.startsWith('--') && flag.startsWith(option))
-  return longer.length === 0
+    .filter(
+      (flag) => option.startsWith('--') && (flag.startsWith(option) || option.startsWith(flag)),
+    )
+  return near.length === 0
     ? message
-    : `Unknown option '${option}': did you mean ${longer.join(' or ')}? Options aren't shortened.`
+    : `Unknown option '${option}': did you mean ${near.join(' or ')}?`
 }
 
 function strictParse(op: Operation, args: readonly string[], options: ParserOptions) {
@@ -156,7 +159,7 @@ function withPositionals(
 ): Record<string, unknown> {
   const properties = fields(op)
   const result = { ...input }
-  // A positional field given by its flag (image sheet --output x a.png) takes no positional, so
+  // A positional field given by its flag (image sheet --out x a.png) takes no positional, so
   // the positionals fill the fields after it rather than overwriting it.
   const open = op.positional.filter(
     (name) =>

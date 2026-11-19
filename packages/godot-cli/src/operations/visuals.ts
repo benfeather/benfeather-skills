@@ -210,7 +210,7 @@ async function requireNewOutput(ctx: Context, given: string): Promise<void> {
 
 /** What image sheet writes, from which images, and how it lays them out. */
 export type SheetInput = Readonly<{
-  output: string
+  out: string
   images: readonly string[]
   names: boolean
   native: boolean
@@ -252,7 +252,7 @@ async function writeTile(
 }
 
 export async function contactSheet(ctx: Context, input: SheetInput): Promise<unknown> {
-  const output = writablePath(ctx.ws, input.output)
+  const output = writablePath(ctx.ws, input.out)
   mkdirSync(dirname(output), { recursive: true })
   if (!ctx.job) throw new ToolError('INTERNAL_ERROR', 'Contact sheets require a job.')
   const tiles = join(ctx.job.directory, 'tiles')
@@ -281,7 +281,7 @@ define({
     "Shrink one screenshot to 960 px wide, or tile several into one labelled contact sheet. View the sheet instead of each full-size shot, to save context. Relative paths are taken from the checkout's root, not the shell's directory; user:// paths from the project's user data folder, where scenarios save shots given no --out. It returns once the sheet is written or has failed; a failure ends with job: ID failed: CODE.",
   schema: z
     .object({
-      output: z
+      out: z
         .string()
         .describe(
           "Path of the PNG to write, the first positional, in this checkout or (from a worktree, as an absolute path) under the main checkout's .tmp; its folder is created. An image already there is written over only when it is a sheet image sheet wrote.",
@@ -310,11 +310,11 @@ define({
         .describe('Tiles in a row; 3 unless given.'),
     })
     .strict(),
-  positional: ['output', 'images'],
+  positional: ['out', 'images'],
   job: true,
   dev: true,
   handler: async (ctx, input) => {
-    await requireNewOutput(ctx, input.output)
+    await requireNewOutput(ctx, input.out)
     return contactSheet(ctx, input)
   },
 })

@@ -322,7 +322,7 @@ async function shotSheet(
 ): Promise<string | undefined> {
   if (shots.length === 0) return undefined
   await contactSheet(ctx, {
-    output,
+    out: output,
     images: shots.map((shot) => `${shot.path}=${shot.label}`),
     names: false,
     native: false,
