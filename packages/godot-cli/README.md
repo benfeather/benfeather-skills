@@ -21,6 +21,19 @@ godot-dev selftest        # godot-dev's own commands against this machine's Godo
 
 `--json` prints one result, `{version, ok, operation, jobId, data, error}`. Arguments for Godot or the game follow `--`. Long work runs as a job: `job start`, then `job wait`.
 
+## The editor
+
+An open editor owns its checkout's `.tscn` and `.tres` files, so change them through it. In a worktree, `editor start` opens the worktree's own editor on a private display, `mcp call` drives it, and `editor stop` closes it. `mcp catalog TOOL` lists a tool's arguments. A resource's exported properties are set and saved with `resource_write`, which loads the `.tres` through the editor, sets the properties and saves it with `ResourceSaver`, so its UID and the editor's cache stay right; `execute_code` reaches only a running game.
+
+```sh
+godot-dev editor start
+echo '{"calls":[{"name":"resource_write","arguments":{"file_path":"res://tuning.tres","properties":{"speed":4.0}}}]}' > calls.json
+godot-dev mcp call --input calls.json
+godot-dev editor stop
+```
+
+The editor saves `project.godot` as it opens and quits, in its own form (comments dropped, `4096` written as `4096.0`). When that save changed no setting, `editor start`, `restart` and `stop` put back the file in the Git index and report `projectGodotRestored`.
+
 `godot-dev setup` installs the `pre-commit` and `pre-merge-commit` hooks shared by all worktrees. Both run `godot-dev verify --quiet --staged` before Git creates the commit. Git runs `pre-merge-commit` before it writes `MERGE_HEAD`, so that hook sets `GODOT_DEV_CONCLUDING_MERGE=1` to give the gate its merge treatment: the docs' total budget only warns, and `test --changed` runs every test. Run `godot-dev hooks install` to upgrade the hooks in an existing checkout.
 
 `--setup` on `scene shot` and `scene trace` runs a script before capturing. Give its path inside the project as `res://`, a project-relative path, or an absolute path. Keep scratch scripts and their scratch preloads together under one `.tmp/<dir>/`, for example `--setup=res://.tmp/shot/setup.gd`. The private project links that directory at the same resource path.

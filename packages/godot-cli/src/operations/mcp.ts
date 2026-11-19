@@ -140,7 +140,7 @@ define({
 define({
   name: 'mcp call',
   description:
-    "Call Godot editor tools in order through a bridge server of the toolkit's own, switching on each tool's group, on this checkout's editor only (a worktree's own, never the main checkout's); use it when the session has no native Godot MCP tools, or from a worktree, whose editor native tools don't reach. It stops at the first call that fails.",
+    "Call Godot editor tools in order through a bridge server of the toolkit's own, switching on each tool's group, on this checkout's editor only (a worktree's own, never the main checkout's); use it when the session has no native Godot MCP tools, or from a worktree, whose editor native tools don't reach. It stops at the first call that fails. A .tres resource's properties are set and saved with resource_write (execute_code reaches only a running game).",
   schema: z
     .object({
       calls: z
