@@ -36,7 +36,7 @@ export function engineChecks(tally: Checker): void {
   )
   tally.expect(
     'engine run loads a -s script once the autoloads are up',
-    ['engine', 'run', '--', '--headless', '-s', 'res://tools/reach.gd'],
+    ['engine', 'run', '--', '-s', 'res://tools/reach.gd'],
     { ok: true, has: ['value=7'] },
   )
 }

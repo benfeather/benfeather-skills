@@ -1,16 +1,23 @@
 // Running a JSON-job runner on a scene: gd/stage.gd behind scene shot, scene movie and scene
 // trace, gd/inspect_scene.gd behind scene inspect. A job file in, Godot run on it in the job's
 // private engine project, a result file out.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { dirname, join, relative, sep } from 'node:path'
 
-import { ToolError, fullOutput, type ProcessResult } from 'dev-runtime'
+import { ToolError, fullOutput, type ProcessResult, type Workspace } from 'dev-runtime'
 import { z } from 'zod'
 
 import { localPath } from '../core/context.ts'
 import { engine } from '../core/environment.ts'
 import type { Context } from '../core/operations.ts'
-import { engineErrorLines } from './engine-run.ts'
+import { engineErrorLines } from './engine-run-verdict.ts'
 import {
   ensureImportCache,
   importCacheNote,
@@ -32,6 +39,8 @@ export interface StageRun {
   readonly render: Render
   readonly timeout: number
   readonly extra?: readonly string[]
+  /** Stages extra inputs inside the private project before Godot starts. */
+  readonly prepareProject?: ((project: string) => void) | undefined
 }
 
 /** The input fields every scene command shares: the scene, a setup script and whether errors pass. */
@@ -41,7 +50,7 @@ export const sceneFields = {
     .string()
     .optional()
     .describe(
-      "A script with func setup(root: Node) -> void (it may await), run once the scene is ready and before anything is captured; root is the scene's root. Added to the tree first when it extends Node.",
+      "A script with func setup(root: Node) -> void (it may await), run once the scene is ready and before anything is captured; root is the scene's root. Added to the tree first when it extends Node. Give its path inside the project (res://, project-relative or absolute); scratch scripts and their helpers can live together under .tmp/<dir>/.",
     ),
   allowErrors: z
     .boolean()
@@ -103,8 +112,9 @@ export async function runJob(
   writeFileSync(jobFile, JSON.stringify({ ...job, result: resultFile }))
   const log = ctx.job.log(job.mode)
   const headless = run.render === 'headless' ? ['--headless'] : []
-  const result = await inEngineProject(ctx, `${job.mode}_project`, (project) =>
-    withDisplay(run.render, ctx.env, ctx.signal, (env) =>
+  const result = await inEngineProject(ctx, `${job.mode}_project`, (project) => {
+    run.prepareProject?.(project)
+    return withDisplay(run.render, ctx.env, ctx.signal, (env) =>
       engine(
         ctx.ws,
         [
@@ -123,8 +133,8 @@ export async function runJob(
           maxOutput: 2_000_000,
         },
       ),
-    ),
-  )
+    )
+  })
   return { result, outcome: readOutcome(resultFile), render: run.render, importCache }
 }
 
@@ -135,8 +145,13 @@ export function runStage(
   job: Readonly<Record<string, unknown> & { mode: string }>,
   run: StageRun,
 ): Promise<Staged> {
-  const setup = input.setup === undefined ? '' : scenePath(ctx, input.setup)
-  return runJob(ctx, 'stage.gd', { ...job, scene: scenePath(ctx, input.scene), setup }, run)
+  const setup = stageSetup(ctx.ws, input.setup)
+  return runJob(
+    ctx,
+    'stage.gd',
+    { ...job, scene: scenePath(ctx, input.scene), setup: setup.path },
+    { ...run, prepareProject: setup.prepareProject },
+  )
 }
 
 /** `vulkan forward_plus on <adapter>`, from what the engine said, and how it was asked to draw. */
@@ -169,4 +184,54 @@ export function requireStage(
     `${what} failed: ${why}. Its log: ${staged.result.log ?? 'none'}.${importCacheNote(staged.importCache)}`,
     { errors, log: staged.result.log, outcome: staged.outcome },
   )
+}
+
+/**
+ * Resolves the setup script in the checkout and makes its scratch resources visible to Godot.
+ *
+ * @param ws - The project checkout.
+ * @param given - The optional setup script path.
+ * @returns The resource path and any preparation the private project needs.
+ * @throws FILE_NOT_FOUND or PATH_OUTSIDE_WORKSPACE when the script cannot be read in the checkout.
+ */
+function stageSetup(
+  ws: Workspace,
+  given: string | undefined,
+): Readonly<{ path: string; prepareProject?: (project: string) => void }> {
+  if (given === undefined) return { path: '' }
+
+  const script = relative(ws.root, setupFile(ws, given))
+  const path = `res://${script}`
+  if (!script.startsWith(`.tmp${sep}`)) return { path }
+
+  return {
+    path,
+    prepareProject: (project) => {
+      linkScratchSetup(ws.root, project, script)
+    },
+  }
+}
+
+function setupFile(ws: Workspace, given: string): string {
+  try {
+    return localPath(ws, given, true)
+  } catch (error) {
+    if (!(error instanceof ToolError) || error.code !== 'PATH_OUTSIDE_WORKSPACE') throw error
+    throw new ToolError(
+      error.code,
+      `${error.message}. Copy the setup script and its helpers into this project's .tmp/<dir>/ and pass --setup=res://.tmp/<dir>/<script>.gd.`,
+    )
+  }
+}
+
+function linkScratchSetup(root: string, project: string, script: string): void {
+  // Link the scratch folder at its res:// path so preloads resolve. For a setup directly in
+  // .tmp/ or in the job store, link the file to avoid linking the private project into itself.
+  const scratch = script.split(sep).slice(0, 2).join(sep)
+  const source = realpathSync(join(root, scratch))
+  const privateProject = realpathSync(project)
+  const entry = privateProject.startsWith(`${source}${sep}`) ? script : scratch
+  const target = join(project, entry)
+  mkdirSync(dirname(target), { recursive: true })
+  symlinkSync(join(root, entry), target)
 }

@@ -10,6 +10,7 @@ import { define, jobOf } from '../core/operations.ts'
 import { describeSpike, readTrace, spikes, summary } from './motion.ts'
 import { resolution, resolutionArgs } from './scene-options.ts'
 import { requireStage, runStage, sceneFields, timeoutField, type Staged } from './scene-stage.ts'
+import { renders } from './visuals.ts'
 
 const shownSpikes = 20
 
@@ -74,7 +75,7 @@ define({
         .optional()
         .describe('Give every frame a delta of 1/fixedFps.'),
       render: z
-        .enum(['headless', 'software', 'gpu'])
+        .enum(renders)
         .default('headless')
         .describe('headless (the default), or drawn on a private Xvfb display: software or gpu.'),
       resolution,

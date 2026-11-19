@@ -8,6 +8,7 @@ import { config } from '../core/config.ts'
 import { localPath } from '../core/context.ts'
 import { present } from '../core/narrow.ts'
 import { define, type Context } from '../core/operations.ts'
+import { renders } from './visuals.ts'
 
 const recipeSchema = z
   .object({
@@ -38,7 +39,7 @@ const recipeSchema = z
       .default([])
       .describe('Source paths or folders the scenario covers, for scenario affected. Default [].'),
     render: z
-      .enum(['headless', 'software', 'gpu'])
+      .enum(renders)
       .optional()
       .describe(
         "How its copies draw when the run doesn't say: gpu for a scenario that times the GPU or needs its speed. Default: headless, or software with --out.",

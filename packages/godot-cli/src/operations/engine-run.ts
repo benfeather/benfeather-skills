@@ -1,23 +1,19 @@
 import { join } from 'node:path'
 
-import { ToolError, fullOutput } from 'dev-runtime'
+import { ToolError, withGpu } from 'dev-runtime'
 import { z } from 'zod'
 
 import { helperRoot } from '../core/config.ts'
 import { engine } from '../core/environment.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
-import { engineErrors, importCacheNote, ensureImportCache } from './godot.ts'
-import { vulkanPinning, withDisplay } from './visuals.ts'
+import { engineRunStop, requireEngineRun } from './engine-run-verdict.ts'
+import { importCacheNote, ensureImportCache } from './godot.ts'
+import { onProvidedDisplay } from './provided-display.ts'
+import { renders, type Render, vulkanPinning, withDisplay } from './visuals.ts'
 
-const SHOWN_ERRORS = 12
-
-/** The first lines of Godot's output that engineErrors fails: errors and leaks at exit. */
-export function engineErrorLines(text: string): string[] {
-  const line = new RegExp(engineErrors.source, 'u')
-  return text
-    .split('\n')
-    .filter((l) => line.test(l))
-    .slice(0, SHOWN_ERRORS)
+/** Godot's own arguments: those before its script's --. */
+function ownArguments(forward: readonly string[]): readonly string[] {
+  return forward.includes('--') ? forward.slice(0, forward.indexOf('--')) : forward
 }
 
 /**
@@ -26,7 +22,7 @@ export function engineErrorLines(text: string): string[] {
  * --check-only.
  */
 function throughRunner(forward: readonly string[], env: Context['env']) {
-  const own = forward.includes('--') ? forward.slice(0, forward.indexOf('--')) : forward
+  const own = ownArguments(forward)
   const at = own.findIndex((arg) => arg === '-s' || arg === '--script')
   const script = at === -1 ? undefined : own[at + 1]
   if (script === undefined || own.includes('--check-only')) return { forward, env }
@@ -34,52 +30,80 @@ function throughRunner(forward: readonly string[], env: Context['env']) {
   return { forward: forward.with(at + 1, runner), env: { ...env, GODOT_DEV_SCRIPT: script } }
 }
 
-/**
- * Whether Godot's own arguments (those before its script's --) draw, and the environment has no
- * display to draw on, as an agent's shell has none: such a run gets a private one.
- */
-export function needsDisplay(forward: readonly string[], env: Context['env']): boolean {
-  const own = forward.includes('--') ? forward.slice(0, forward.indexOf('--')) : forward
-  const shown = (env['DISPLAY'] ?? '') !== '' || (env['WAYLAND_DISPLAY'] ?? '') !== ''
-  return !own.includes('--headless') && !shown
-}
+/** Where an engine run draws: Godot's arguments, and the render withDisplay gives it. */
+export type DisplayPlan = Readonly<{
+  forward: readonly string[]
+  /** Headless leaves the environment's display as it is: unused under --headless, else render run's. */
+  render: Render
+}>
 
 /**
- * Godot on the arguments, through the script runner, on a private display when it draws
- * (needsDisplay).
+ * Where a run draws: on a private Xvfb display when render asks for software or gpu; on render
+ * run's display when render is unset inside one; otherwise nowhere, with --headless added to
+ * Godot's own arguments unless they hold it. A desktop's display in the environment is never drawn
+ * on.
  */
-function runEngine(ctx: Context, given: readonly string[], timeout: number) {
-  const { forward, env } = throughRunner(given, ctx.env)
-  return withDisplay(
-    needsDisplay(forward, env) ? 'software' : 'headless',
-    env,
-    ctx.signal,
-    (drawn) =>
+export function displayPlan(
+  forward: readonly string[],
+  env: Context['env'],
+  render?: Render,
+): DisplayPlan {
+  if (ownArguments(forward).includes('--headless')) return { forward, render: 'headless' }
+  if (render !== undefined && render !== 'headless') return { forward, render }
+  if (render === undefined && onProvidedDisplay(env)) return { forward, render: 'headless' }
+  return { forward: ['--headless', ...forward], render: 'headless' }
+}
+
+/** An engine run's input, as runEngine needs it. */
+type EngineRunInput = Readonly<{
+  forward: readonly string[]
+  timeout: number
+  allowErrors: boolean
+  render?: Render | undefined
+}>
+
+/**
+ * Godot on the arguments, through the script runner, where displayPlan says (holding the GPU lease
+ * for gpu), stopped at the first line engineRunStop names.
+ */
+function runEngine(ctx: Context, input: EngineRunInput) {
+  const plan = displayPlan(input.forward, ctx.env, input.render)
+  const { forward, env } = throughRunner(plan.forward, ctx.env)
+  return withGpu(ctx.ws, plan.render, { env, signal: ctx.signal }, (leased) =>
+    withDisplay(plan.render, leased, ctx.signal, (drawn) =>
       engine(ctx.ws, forward, {
         env: { ...drawn },
         signal: ctx.signal,
         log: jobOf(ctx).log('engine'),
-        timeoutMs: timeout * 1000,
+        timeoutMs: input.timeout * 1000,
+        failPattern: engineRunStop(input.allowErrors),
       }),
+    ),
   )
 }
 
 define({
   name: 'engine run',
-  description: `Run Godot on the checkout with process ownership and network isolation; its arguments follow --. Use it for a one-off engine command no other operation covers; editors, imports and exports have their own. It fails, as the gate's run step does, when Godot exits nonzero or logs an error (a SCRIPT ERROR from a -s script, any ERROR: line, or a leak at exit), naming the first error lines; allowErrors keeps the exit status as the only verdict. It takes a slot of the machine's Godot pool, waiting while none is free; one run under network run or render run uses theirs. Godot runs on the checkout itself, not a copy (only its network is private): a ResourceSaver.save or other write to res:// changes the checkout's files, though a scene or resource saved headless loses its UIDs, so scene work goes through an editor. A -s script under .tmp/ loads by res://.tmp/ or its absolute path. Godot itself loads a -s script before the autoloads, so a class it reaches that names one fails to compile with Identifier not found; engine run instead has gd/script_runner.gd load the script once they are up and become it, calling its _initialize() a frame later (a MainLoop script so runs on a SceneTree, with the autoloads); with --check-only Godot loads it itself. Its Godot runs with GODOT_MCP_RUNTIME=0, out of the MCP registry, so it can't evict the open editor. A run without --headless draws: on the display its environment has, as inside render run, else on a private Xvfb display with software Vulkan (lavapipe); for the graphics card, run it inside render run --mode gpu. ${vulkanPinning}`,
+  description: `Run Godot on the checkout with process ownership and network isolation; its arguments follow --. Use it for a one-off engine command no other operation covers; editors, imports and exports have their own. It fails, as the gate's run step does, when Godot exits nonzero or logs an error (a SCRIPT ERROR from a -s script, any ERROR: line, or a leak at exit), naming the first error lines and the log; allowErrors keeps the exit status as the only verdict. Without allowErrors it stops Godot at the first SCRIPT ERROR rather than wait out the timeout, as a -s script that errors before its quit() never exits. It takes a slot of the machine's Godot pool, waiting while none is free; one run under network run or render run uses theirs. Godot runs on the checkout itself, not a copy (only its network is private): a ResourceSaver.save or other write to res:// changes the checkout's files, though a scene or resource saved headless loses its UIDs, so scene work goes through an editor. A -s script under .tmp/ loads by res://.tmp/ or its absolute path. Godot itself loads a -s script before the autoloads, so a class it reaches that names one fails to compile with Identifier not found; engine run instead has gd/script_runner.gd load the script once they are up and become it, calling its _initialize() a frame later (a MainLoop script so runs on a SceneTree, with the autoloads); with --check-only Godot loads it itself. Its Godot runs with GODOT_MCP_RUNTIME=0, out of the MCP registry, so it can't evict the open editor. It runs headless by default: Godot gets --headless and draws nothing, so a run never touches the desktop's display. render software or gpu draws on a private Xvfb display with software Vulkan (lavapipe) or the graphics card, holding the machine's GPU lease; inside render run, a run with render unset draws on render run's display. A run that finds no display stops at once with DISPLAY_UNAVAILABLE. ${vulkanPinning}`,
   schema: z
     .object({
       forward: z
         .array(z.string())
         .min(1)
         .describe(
-          'Godot\'s arguments, one word each. On the CLI give them after -- (engine run -- --headless -s /abs/x.gd): --forward="--headless -s x" is a single word Godot doesn\'t split, so it runs drawn and never sees --headless.',
+          'Godot\'s arguments, one word each; a --headless among them keeps the run headless whatever render says. On the CLI give them after -- (engine run -- -s /abs/x.gd): --forward="-s x" is a single word Godot doesn\'t split, so it never sees -s.',
         ),
       timeout: z.coerce
         .number()
         .positive()
         .default(300)
         .describe('Seconds before the engine is stopped. Default 300.'),
+      render: z
+        .enum(renders)
+        .optional()
+        .describe(
+          "headless (the default): Godot gets --headless. software or gpu: it draws on a private Xvfb display, never the desktop's. Unset inside render run: it draws on render run's display.",
+        ),
       allowErrors: z
         .boolean()
         .default(false)
@@ -103,20 +127,8 @@ define({
         'Use import, editor start or export for editor processes.',
       )
     const importCache = await ensureImportCache(ctx)
-    const result = await runEngine(ctx, input.forward, input.timeout)
-    if (result.exitCode !== 0 || result.timedOut)
-      throw new ToolError(
-        result.timedOut ? 'PROCESS_TIMEOUT' : 'PROCESS_FAILED',
-        `Godot ${result.timedOut ? 'timed out' : `exited ${result.exitCode}`}.${importCacheNote(importCache)}`,
-        result,
-      )
-    const errors = input.allowErrors ? [] : engineErrorLines(fullOutput(result))
-    if (errors.length > 0)
-      throw new ToolError(
-        'ENGINE_ERROR',
-        `Godot exited 0 but logged ${errors.length === SHOWN_ERRORS ? 'at least ' : ''}${errors.length} errors, first: ${errors[0]} (pass allowErrors if they are expected).${importCacheNote(importCache)}`,
-        { ...result, errors },
-      )
+    const result = await runEngine(ctx, input)
+    requireEngineRun({ result, allowErrors: input.allowErrors, note: importCacheNote(importCache) })
     return { ...result, ...(importCache ? { importCache } : {}) }
   },
 })
