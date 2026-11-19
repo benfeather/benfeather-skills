@@ -48,9 +48,8 @@ function blindSpot(paths: readonly string[], globs: readonly string[]) {
 
 /**
  * The scenarios a diff plays: the whole smoke suite when forced, when a path matches smokeWhen
- * (what affected-scenario discovery can't see through) or when every check loads a path; else the
- * checks scenario affected names for it, never a sweep, or none when it names none (docs, tools,
- * nothing Godot reads).
+ * (what affected-scenario discovery can't see through). Otherwise, play the checks scenario
+ * affected names, including the fallback and declared matches for files every check loads.
  */
 export function chooseScenarios(input: ChoiceInput): ScenarioChoice {
   const suite = (reason: string): ScenarioChoice => ({
@@ -65,9 +64,19 @@ export function chooseScenarios(input: ChoiceInput): ScenarioChoice {
     input.paths.length > 0
       ? input.affected(input.paths)
       : { scenarios: [], everyScenario: [], noScenario: [], sweeps: [] }
-  if (found.everyScenario.length > 0)
-    return suite(`Every scenario loads ${listed(found.everyScenario)}`)
   const names = found.scenarios.map((scenario) => scenario.name)
+  if (found.everyScenario.length > 0) {
+    const reason = `Every scenario loads ${listed(found.everyScenario)}`
+    const onlySmoke =
+      names.every((name) => input.smoke.includes(name)) &&
+      input.smoke.every((name) => names.includes(name))
+    if (found.everyScenarioFallback === undefined || onlySmoke) return suite(reason)
+    const selection =
+      found.everyScenarioFallback === 'smoke'
+        ? 'the smoke suite and additional affected checks'
+        : 'all check scenarios'
+    return { suite: null, scenarios: names, reason: `${reason}: ${selection}.` }
+  }
   if (names.length === 0)
     return {
       suite: null,

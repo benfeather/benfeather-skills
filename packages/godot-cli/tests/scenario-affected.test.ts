@@ -3,6 +3,8 @@ import { git } from 'dev-runtime'
 import { expect, it } from 'vitest'
 
 import { execute } from '../src/core/operations.ts'
+import { renderResult } from '../src/core/render.ts'
+import { chooseScenarios } from '../src/extensions/merge/merge-scenarios.ts'
 import { affectedScenarios } from '../src/operations/scenario-affected.ts'
 import { useFixtures } from './fixtures.ts'
 
@@ -17,7 +19,7 @@ it('a path maps to each scenario whose script or covered folder holds it, before
   }
   const loads = new Map([
     ['hive', new Set(['game/hive/queen.gd', 'game/hivemind.gd'])],
-    ['nest', new Set(['game/hive/queen.gd'])],
+    ['nest', new Set<string>()],
   ])
   expect(
     affectedScenarios(
@@ -63,12 +65,82 @@ it('a sweep is never named, by its covers or by what it loads: it is listed apar
       none,
     ),
   ).toEqual({
-    scenarios: [{ name: 'hive', files: ['game/look/sky.gd', 'game/hive/a.gd'] }],
+    scenarios: [
+      { name: 'hive', files: ['game/look/sky.gd', 'game/lobby.gd', 'game/hive/a.gd'] },
+      { name: 'nest', files: ['game/lobby.gd'] },
+    ],
     everyScenario: ['game/lobby.gd'],
+    everyScenarioFallback: 'all',
     noScenario: ['tests/scenarios/shots.gd'],
     sweeps: [{ name: 'shots', files: ['game/look/sky.gd', 'tests/scenarios/shots.gd'] }],
   })
   expect(asked).toEqual(['hive', 'nest'])
+})
+
+it('a file every scenario loads selects smoke and the recipes covering that file', async () => {
+  const f = setup({
+    'godot-dev.json': JSON.stringify({
+      version: 1,
+      devShell: 'none',
+      scenarios: {
+        manifest: 'tests/scenarios/recipes.json',
+        runner: 'tests/scenarios/drive.gd',
+        suites: { smoke: ['nest', 'hive', 'shots'] },
+      },
+    }),
+    'project.godot': '[autoload]\nLobby="*res://game/lobby.gd"\n',
+    'game/lobby.gd': 'extends Node\n',
+    'tests/scenarios/drive.gd': 'extends SceneTree\n',
+    'tests/scenarios/hive.gd': 'extends Node\n',
+    'tests/scenarios/nest.gd': 'extends Node\n',
+    'tests/scenarios/sentry.gd': 'extends Node\n',
+    'tests/scenarios/idle.gd': 'extends Node\n',
+    'tests/scenarios/recipes.json': JSON.stringify({
+      hive: { ...recipe, script: 'tests/scenarios/hive.gd', covers: ['game/lobby.gd'] },
+      nest: { ...recipe, script: 'tests/scenarios/nest.gd' },
+      sentry: { ...recipe, script: 'tests/scenarios/sentry.gd', covers: ['game/'] },
+      idle: { ...recipe, script: 'tests/scenarios/idle.gd' },
+      shots: { ...recipe, script: 'tests/scenarios/sentry.gd', covers: ['game/'], sweep: true },
+    }),
+  })
+  const files = ['game/lobby.gd']
+  const result = await execute('scenario affected', { files }, f.ws.root)
+  expect(result.data).toMatchObject({
+    names: 'nest hive sentry',
+    scenarios: [
+      { name: 'nest', files },
+      { name: 'hive', files },
+      { name: 'sentry', files },
+    ],
+    everyScenario: files,
+    everyScenarioFallback: 'smoke',
+    noScenario: [],
+    sweeps: [{ name: 'shots', files }],
+  })
+  const output = renderResult(result, f.ws.root)
+  expect(output.split('\n')[0]).toMatch(
+    /1 changed file .*loaded by every scenario.*added the smoke suite/iu,
+  )
+  expect(output).toContain('game/lobby.gd')
+})
+
+it('merge keeps the checks selected by shared-file discovery outside the smoke suite', () => {
+  const lobby = 'game/lobby.gd'
+  const smoke = ['nest']
+  const recipes = {
+    hive: { ...recipe, script: 'tests/scenarios/hive.gd', covers: ['game/'] },
+    nest: { ...recipe, script: 'tests/scenarios/nest.gd', covers: [] },
+  }
+  const loads = new Map(Object.keys(recipes).map((name) => [name, new Set([lobby])]))
+  const choice = chooseScenarios({
+    paths: [lobby],
+    smoke,
+    smokeWhen: [],
+    forced: false,
+    affected: (paths) => affectedScenarios(paths, recipes, () => loads, { ...none, smoke }),
+  })
+  expect(choice).toMatchObject({ suite: null, scenarios: ['nest', 'hive'] })
+  expect(choice.reason).toContain(lobby)
 })
 
 it('a shared script names the scenarios whose scenes load it; one none loads says so', async () => {
@@ -92,7 +164,7 @@ it('a shared script names the scenarios whose scenes load it; one none loads say
       sentry: { ...recipe, script: 'tests/scenarios/sentry.gd' },
     }),
   })
-  const files = ['game/areas/area_layers.gd', 'game/lobby.gd', 'game/unused.gd', 'docs/page.md']
+  const files = ['game/areas/area_layers.gd', 'game/unused.gd', 'docs/page.md']
   const result = await execute('scenario affected', { files }, f.ws.root)
   expect(result.data).toMatchObject({
     names: 'areas hotel',
@@ -100,7 +172,7 @@ it('a shared script names the scenarios whose scenes load it; one none loads say
       { name: 'areas', files: ['game/areas/area_layers.gd'] },
       { name: 'hotel', files: ['game/areas/area_layers.gd'] },
     ],
-    everyScenario: ['game/lobby.gd'],
+    everyScenario: [],
     noScenario: ['game/unused.gd', 'docs/page.md'],
   })
 })
@@ -126,8 +198,8 @@ it('a run reaches the folder a script scans, not the whole project, nor a res://
   expect(result.data).toMatchObject({
     names: 'hud hotel',
     scenarios: [
-      { name: 'hud', files: ['items/torch.tscn'] },
-      { name: 'hotel', files: ['levels/hotel.tscn'] },
+      { name: 'hud', files: ['items/torch.tscn', 'game/lobby.gd'] },
+      { name: 'hotel', files: ['levels/hotel.tscn', 'game/lobby.gd'] },
     ],
     everyScenario: ['game/lobby.gd'],
     noScenario: [],
@@ -154,10 +226,14 @@ it("a GUT test is no scenario's, though a run reaches it or a check covers its f
   const files = ['tests/game/lobby_test.gd', 'game/lobby.gd']
   const result = await execute('scenario affected', { files }, f.ws.root)
   expect(result.data).toMatchObject({
-    names: '',
+    names: 'hive nest',
     everyScenario: ['game/lobby.gd'],
+    everyScenarioFallback: 'all',
     noScenario: ['tests/game/lobby_test.gd'],
   })
+  expect(renderResult(result, f.ws.root).split('\n')[0]).toMatch(
+    /loaded by every scenario.*no smoke suite.*added all check scenarios/u,
+  )
 })
 
 it('a manifest change names the recipes whose entries it added or changed, since the base', async () => {
