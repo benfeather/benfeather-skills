@@ -32,6 +32,8 @@ export interface StageRun {
   readonly render: Render
   readonly timeout: number
   readonly extra?: readonly string[]
+  /** Stages extra inputs inside the private project before Godot starts. */
+  readonly prepareProject?: ((project: string) => void) | undefined
 }
 
 /** The input fields every scene command shares: the scene, a setup script and whether errors pass. */
@@ -103,8 +105,9 @@ export async function runJob(
   writeFileSync(jobFile, JSON.stringify({ ...job, result: resultFile }))
   const log = ctx.job.log(job.mode)
   const headless = run.render === 'headless' ? ['--headless'] : []
-  const result = await inEngineProject(ctx, `${job.mode}_project`, (project) =>
-    withDisplay(run.render, ctx.env, ctx.signal, (env) =>
+  const result = await inEngineProject(ctx, `${job.mode}_project`, (project) => {
+    run.prepareProject?.(project)
+    return withDisplay(run.render, ctx.env, ctx.signal, (env) =>
       engine(
         ctx.ws,
         [
@@ -123,8 +126,8 @@ export async function runJob(
           maxOutput: 2_000_000,
         },
       ),
-    ),
-  )
+    )
+  })
   return { result, outcome: readOutcome(resultFile), render: run.render, importCache }
 }
 
