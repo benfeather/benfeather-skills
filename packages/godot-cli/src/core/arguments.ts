@@ -236,6 +236,16 @@ export function parseArguments(op: Operation, args: readonly string[]): Record<s
     parsed.positionals,
     withOptions(structured, properties, { names, tokens: parsed.tokens, args: before }),
   )
-  if (separator >= 0) input['forward'] = args.slice(separator + 1)
+  if (separator >= 0) input['forward'] = forwarded(op, properties, args.slice(separator + 1))
   return input
+}
+
+// Only an operation with a forward field reads the words after --; any other names them, rather
+// than its schema refusing a forward key the caller never typed.
+function forwarded(op: Operation, properties: Fields, after: readonly string[]): readonly string[] {
+  if ('forward' in properties) return after
+  throw new ToolError(
+    'INVALID_ARGUMENT',
+    `${op.name} reads nothing after --, so these went unread: ${after.join(' ') || '(none)'}. Give them before the --, or drop it.`,
+  )
 }
