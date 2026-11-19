@@ -16,7 +16,7 @@ export function fakeBlender(version = '5.1.1'): string {
     `#!/bin/sh
 case "$*" in *--version*) echo "Blender ${version}"; echo "build: test"; exit 0;; esac
 case "$1" in
-  -b) echo "ARGS: $*"; case "$*" in *fail*) exit 3;; esac; exit 0;;
+  -b) echo "ARGS: $*"; case "$*" in *fail.py*) exit 3;; esac; exit 0;;
 esac
 touch "$FAKE_GUI_STARTED"
 while [ ! -e "$FAKE_GUI_STOP" ]; do sleep 0.05; done
