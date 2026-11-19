@@ -11,7 +11,9 @@ import { imageArgument } from './image-paths.ts'
 import { sheetFont } from './sheet-font.ts'
 
 /** How copies of the engine draw: headless, or on a private display with software Vulkan or the GPU. */
-export type Render = 'headless' | 'software' | 'gpu'
+export const renders = ['headless', 'software', 'gpu'] as const
+/** One of renders. */
+export type Render = (typeof renders)[number]
 /** Environment variables, as a run or a copy reads them. */
 export type Environment = Readonly<Record<string, string | undefined>>
 
