@@ -75,6 +75,10 @@ export function mergeText(data: unknown): string {
   if (r.pr !== null) lines.push(prLine(r))
   if (r.state === 'merged' && r.pr !== null)
     lines.push(`Merged PR #${r.pr.number} with a merge commit.`)
+  if (r.closed.length > 0)
+    lines.push(
+      `Closed ${r.closed.map((n) => `#${n}`).join(', ')}: GitHub closes issues only from PRs into the default branch, not ${r.into}.`,
+    )
   if (r.pulled !== null)
     lines.push(`Pulled ${r.into}: ${short(r.pulled.from)}..${short(r.pulled.to)}.`)
   if (r.refresh !== null) lines.push(refreshLine(r.refresh))

@@ -36,7 +36,8 @@ function gh(ctx: Context, args: readonly string[]): GhOutput {
   }
 }
 
-function ghOk(ctx: Context, args: readonly string[]): string {
+/** Runs gh in the checkout, returning its output, or failing GH_FAILED with its stderr. */
+export function ghOk(ctx: Context, args: readonly string[]): string {
   const out = gh(ctx, args)
   if (out.exitCode !== 0)
     throw new ToolError('GH_FAILED', `gh ${args.slice(0, 2).join(' ')} failed: ${out.stderr}`, {
@@ -113,7 +114,7 @@ const fieldOf = (label: string) =>
  */
 function prBody(ctx: Context, input: MergeInput, report: MergeReport): string {
   const pinned = report.evidence.map(
-    (e) => `  - \`${e.item}\` pinned at \`${relative(ctx.ws.root, e.copiedTo)}\``,
+    (e) => `  - \`${e.item}\` pinned at \`${relative(ctx.ws.mainRoot, e.copiedTo)}\``,
   )
   const fields = new Map<string, string | undefined>(prFields.map((f) => [f, input[f]]))
   if (pinned.length > 0)

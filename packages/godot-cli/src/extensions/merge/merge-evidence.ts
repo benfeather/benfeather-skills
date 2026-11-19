@@ -80,8 +80,9 @@ function gatherEvidence(
 }
 
 /**
- * Copies each evidence path, or pins each job's artifacts, into .tmp/evidence/<name>/; a path
- * already there (an earlier run's copy) stays as it is.
+ * Copies each evidence path, or pins each job's artifacts, into the main checkout's
+ * .tmp/evidence/<name>/, which outlives an integration branch's worktree; a path already there (an
+ * earlier run's copy) stays as it is.
  */
 export function copyEvidence(
   ws: Workspace,
@@ -93,7 +94,7 @@ export function copyEvidence(
   if (!/^[\w.-]+$/u.test(name))
     throw new ToolError('INVALID_ARGUMENT', '--as takes letters, digits, ., _ and - only.')
   const found = gatherEvidence(ws, worktree, items)
-  const target = join(ws.root, '.tmp/evidence', name)
+  const target = join(ws.mainRoot, '.tmp/evidence', name)
   mkdirSync(target, { recursive: true })
   return found.map(({ item, kind, from }) => {
     const copiedTo = join(target, kind === 'job' ? item : basename(from))

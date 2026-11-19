@@ -36,6 +36,7 @@ export interface MergeData {
   refresh: { import?: unknown; editor?: unknown } | null
   pushed: unknown
   removed: unknown
+  closed: readonly number[]
   next: string | null
 }
 
@@ -76,7 +77,7 @@ export function repos(): Repos {
   git(root, ['worktree', 'lock', wt])
   // Set up, as merge requires: no LFS pointers, and an import cache.
   mkdirSync(join(wt, '.godot'))
-  const gh = fakeGh(f.dir, origin)
+  const gh = fakeGh(f.dir, origin, into)
   const gate = { FAKE_GATE_LOG: join(f.dir, 'verify.log'), GODOT_DEV_SELF: join(wt, 'godot-dev') }
   return { root, wt, origin, into, f, gh, env: (extra) => f.env({ ...gh.env, ...gate, ...extra }) }
 }
@@ -117,6 +118,15 @@ export const gateRuns = (r: Repos): string[] => {
   const log = join(r.f.dir, 'verify.log')
   return existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []
 }
+/** Gives the main checkout's branch a second integration branch, spec, held by its own worktree. */
+export function integration(r: Repos): string {
+  git(r.root, ['branch', 'spec'])
+  git(r.root, ['push', '-q', '-u', 'origin', 'spec'])
+  const path = join(r.f.dir, 'worktrees/spec')
+  git(r.root, ['worktree', 'add', '-q', path, 'spec'])
+  return path
+}
+
 export const originTip = (r: Repos): string => git(r.origin, ['rev-parse', r.into])
 export const branchExists = (r: Repos): boolean =>
   Bun.spawnSync(['git', 'rev-parse', '--verify', '--quiet', 'refs/heads/agent'], { cwd: r.root })

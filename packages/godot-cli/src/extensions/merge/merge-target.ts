@@ -96,6 +96,8 @@ export interface MergeReport {
   readonly pulled: { readonly from: string; readonly to: string } | null
   readonly refresh: MergeRefresh | null
   readonly removed: { readonly worktree: string | null; readonly branch: string } | null
+  /** The issues this run closed itself, as the PR's base isn't the default branch; else empty. */
+  readonly closed: readonly number[]
   /** The worktree's jobs copied into the main checkout's jobs as it went, by id. */
   readonly adoptedJobs: readonly string[]
   /** The old jobs and evidence copies the main checkout's store dropped once the branch landed. */

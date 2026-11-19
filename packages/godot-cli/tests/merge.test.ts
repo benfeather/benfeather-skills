@@ -76,8 +76,12 @@ it.skipIf(!isolation)(
       'issue view',
       'pr create',
       'pr merge',
+      'repo view',
     ])
-    expect(r.gh.calls().at(-1)).toEqual(['pr', 'merge', '1', '--merge', '--match-head-commit', tip])
+    expect(r.gh.calls().at(-2)).toEqual(['pr', 'merge', '1', '--merge', '--match-head-commit', tip])
+    // Into the default branch, GitHub closes the issues from the body: merge leaves them be.
+    expect(data.closed).toEqual([])
+    expect(r.gh.closed()).toEqual([])
     // The main checkout pulled GitHub's merge commit, imported it, and cleaned up.
     expect(git(r.root, ['rev-parse', 'HEAD'])).toBe(originTip(r))
     expect(git(r.root, ['rev-list', '--parents', '-n', '1', 'HEAD']).split(' ')).toHaveLength(3)
@@ -126,7 +130,8 @@ it('master moved on: merge brings it into the branch through the gate before the
   expect(data.update).toMatchObject({ state: 'merge commit' })
   expect(readFileSync(join(r.f.dir, 'gate.log'), 'utf8')).toBe('gated\n')
   // The PR's head is that merge: the branch and master, so GitHub merges the tree that passed.
-  const head = defined(defined(r.gh.calls().at(-1)).at(-1))
+  const merged = r.gh.calls().find((call) => call[0] === 'pr' && call[1] === 'merge')
+  const head = defined(defined(merged).at(-1))
   expect(git(r.root, ['rev-list', '--parents', '-n', '1', head]).split(' ')).toHaveLength(3)
   expect(git(r.root, ['show', `${head}:game/c.gd`])).toBe('extends Node')
   expect(data.removed).toMatchObject({ branch: 'agent' })

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { define, type Context } from '../../core/operations.ts'
+import { closeIssues } from './merge-close.ts'
 import { forget, gatherEvidence, givesNew, keep, recallInput } from './merge-fields.ts'
 import { awaitsHuman, checkPrFields, ensurePr, mergePr, signOffLabel } from './merge-pr.ts'
 import { pullMerged } from './merge-refresh.ts'
@@ -33,6 +34,7 @@ function firstReport(ctx: Context, target: MergeTarget, input: MergeInput): Merg
     pulled: null,
     refresh: null,
     removed: null,
+    closed: [],
     adoptedJobs: [],
     next: null,
   }
@@ -82,6 +84,8 @@ async function landBranch(ctx: Context, given: MergeInput): Promise<MergeReport>
       }
     mergePr(ctx, report)
   }
+  // Before forget: a run stopped after the merge recalls closes, and closes only those still open.
+  report = closeIssues(ctx, input, report)
   // The branch has landed: a later run starts afresh.
   forget(report.worktree)
   report = await pullMerged(ctx, input, report)
@@ -107,13 +111,13 @@ define({
         .min(1)
         .optional()
         .describe(
-          "The branch to land on, such as a second integration branch, from any checkout: merge acts on the checkout that has it checked out (a worktree's, or the main one's) as on the main checkout otherwise: its PR's base, the pull and the refresh, and the store its evidence and the branch's jobs go to. Kept for a rerun until the branch lands. Default: the main checkout's current branch, run from the main checkout.",
+          "The branch to land on, such as a second integration branch, from any checkout: merge acts on the checkout that has it checked out (a worktree's, or the main one's) as on the main checkout otherwise: its PR's base, the pull and the refresh, and the store the branch's jobs go to (its evidence goes to the main checkout's .tmp/evidence either way, so it outlives that checkout). Off the repository's default branch, where GitHub ignores a PR's Closes lines, merge closes each closes issue still open itself once the PR merges, with a comment naming the PR and the branch (the result's closed lists them). Kept for a rerun until the branch lands. Default: the main checkout's current branch, run from the main checkout.",
         ),
       evidence: z
         .array(z.string())
         .default([])
         .describe(
-          "Paths in the branch's worktree (such as .tmp/shots, or .agents/worktrees/x/.tmp/godot-dev/evidence/ID from the main checkout) or under the main checkout's .tmp (relative or absolute), or job ids from its jobs, copied or pinned into .tmp/evidence/<as>/ before anything else (one already there, as an earlier run left it, stays) and listed in the PR's Evidence; on the command line, the words after the branch, or --evidence once an item; default none.",
+          "Paths in the branch's worktree (such as .tmp/shots, or .agents/worktrees/x/.tmp/godot-dev/evidence/ID from the main checkout) or under the main checkout's .tmp (relative or absolute), or job ids from its jobs, copied or pinned into the main checkout's .tmp/evidence/<as>/ before anything else (one already there, as an earlier run left it, stays) and listed in the PR's Evidence; on the command line, the words after the branch, or --evidence once an item; default none.",
         ),
       as: z
         .string()
@@ -125,7 +129,7 @@ define({
         .array(z.coerce.number().int().positive())
         .default([])
         .describe(
-          'Issue numbers the PR closes, such as 261 (on the command line, --closes 261, the flag once a number); the PR body gets a line each: Fixes #n for an issue labelled environment, else Closes #n. Opening the PR needs closes or refs, at least one.',
+          'Issue numbers the PR closes, such as 261 (on the command line, --closes 261, the flag once a number); the PR body gets a line each: Fixes #n for an issue labelled environment, else Closes #n; on a PR into a branch other than the default one, merge closes them itself once it merges. Opening the PR needs closes or refs, at least one.',
         ),
       refs: z
         .array(z.coerce.number().int().positive())

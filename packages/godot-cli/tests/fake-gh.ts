@@ -22,10 +22,23 @@ const git = (cwd, ...rest) => {
   return proc.stdout.toString().trim()
 }
 const view = (p) => ({ number: p.number, url: p.url, labels: p.labels.map((name) => ({ name })), reviewDecision: p.reviewDecision, author: { login: p.author }, latestReviews: p.latestReviews })
+// FAKE_GH_CLOSED lists the issues closed before the test, by number; closed.json, those it closes.
+const closedFile = join(dir, 'closed.json')
+const closed = existsSync(closedFile) ? JSON.parse(readFileSync(closedFile, 'utf8')) : []
+const isClosed = (n) => (process.env.FAKE_GH_CLOSED ?? '').split(',').includes(n) || closed.some((c) => c.number === Number(n))
+if (args[0] === 'repo' && args[1] === 'view') {
+  console.log(JSON.stringify({ defaultBranchRef: { name: process.env.FAKE_GH_DEFAULT } }))
+  process.exit(0)
+}
 if (args[0] === 'issue' && args[1] === 'view') {
   // FAKE_GH_ENVIRONMENT lists the issues labelled environment, by number.
   const environment = (process.env.FAKE_GH_ENVIRONMENT ?? '').split(',').includes(args[2])
-  console.log(JSON.stringify({ labels: environment ? [{ name: 'environment' }] : [] }))
+  console.log(JSON.stringify({ labels: environment ? [{ name: 'environment' }] : [], state: isClosed(args[2]) ? 'CLOSED' : 'OPEN' }))
+  process.exit(0)
+}
+if (args[0] === 'issue' && args[1] === 'close') {
+  closed.push({ number: Number(args[2]), comment: flag('--comment') })
+  writeFileSync(closedFile, JSON.stringify(closed))
   process.exit(0)
 }
 if (args[0] !== 'pr') { console.error('fake gh: no ' + args.join(' ')); process.exit(1) }
@@ -90,12 +103,17 @@ export interface FakeGh {
   /** Every gh command line run, in order. */
   readonly calls: () => string[][]
   readonly prs: () => FakePr[]
+  /** The issues gh issue close closed, in order, with the comment it left. */
+  readonly closed: () => { readonly number: number; readonly comment: string }[]
   /** Changes a pull request as a person on GitHub would: a review, a label removed. */
   readonly edit: (number: number, change: Partial<FakePr>) => void
 }
 
-/** Installs a fake gh in dir/gh, whose merges land in the bare repository origin. */
-export function fakeGh(dir: string, origin: string): FakeGh {
+/**
+ * Installs a fake gh in dir/gh, whose merges land in the bare repository origin, and whose
+ * repository's default branch is defaultBranch.
+ */
+export function fakeGh(dir: string, origin: string, defaultBranch: string): FakeGh {
   const home = join(dir, 'gh')
   mkdirSync(join(home, 'bin'), { recursive: true })
   writeFileSync(join(home, 'bin/gh'), script)
@@ -108,6 +126,7 @@ export function fakeGh(dir: string, origin: string): FakeGh {
       PATH: `${join(home, 'bin')}:${process.env['PATH'] ?? ''}`,
       FAKE_GH_DIR: home,
       FAKE_GH_ORIGIN: origin,
+      FAKE_GH_DEFAULT: defaultBranch,
     },
     calls: () =>
       existsSync(join(home, 'calls.jsonl'))
@@ -117,6 +136,13 @@ export function fakeGh(dir: string, origin: string): FakeGh {
             .map((line) => JSON.parse(line) as string[])
         : [],
     prs,
+    closed: () =>
+      existsSync(join(home, 'closed.json'))
+        ? (JSON.parse(readFileSync(join(home, 'closed.json'), 'utf8')) as {
+            number: number
+            comment: string
+          }[])
+        : [],
     edit: (number, change) => {
       writeFileSync(
         file,
