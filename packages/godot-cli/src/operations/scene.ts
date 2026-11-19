@@ -12,12 +12,12 @@ import {
   rendererFact,
   requireStage,
   runJob,
+  runStage,
   sceneFields,
   scenePath,
   timeoutField,
   type Staged,
 } from './scene-stage.ts'
-import { shotSetup } from './shot-setup.ts'
 import { contactSheet } from './visuals.ts'
 
 /** Lines of a tree shown before the rest is cut. */
@@ -255,7 +255,7 @@ export function shotData(
 define({
   name: 'scene shot',
   description:
-    "Draw a scene and save a PNG per camera: each camera names an existing Camera3D or Camera2D (its path from the scene root), each at/look pair places a temporary Camera3D at a point looking at another (x,y,z each); with neither, the scene's current camera. Each waits settleFrames, then saves the frame after it is drawn. It draws on a private Xvfb display started for the run (Linux), so nothing opens on the desktop. Gives each PNG with its size and luminance mean and spread (a spread near 0 means a blank image), and the renderer the engine reports; sheet also tiles the shots, labelled, into one PNG, to view instead of each. For --setup, give a res://, project-relative or absolute path inside the project. Scratch scripts and their helpers can live together under .tmp/<dir>/.",
+    "Draw a scene and save a PNG per camera: each camera names an existing Camera3D or Camera2D (its path from the scene root), each at/look pair places a temporary Camera3D at a point looking at another (x,y,z each); with neither, the scene's current camera. Each waits settleFrames, then saves the frame after it is drawn. It draws on a private Xvfb display started for the run (Linux), so nothing opens on the desktop. Gives each PNG with its size and luminance mean and spread (a spread near 0 means a blank image), and the renderer the engine reports; sheet also tiles the shots, labelled, into one PNG, to view instead of each.",
   schema: z
     .object({
       ...sceneFields,
@@ -292,22 +292,17 @@ define({
   needs: { memory: true },
   dev: true,
   handler: async (ctx, input): Promise<ShotData> => {
-    const scene = scenePath(ctx, input.scene)
-    const setup = shotSetup(ctx.ws, input.setup)
     const out = outputFolder(ctx, input.out, 'shots')
     const job = {
       mode: 'shot',
-      scene,
-      setup: setup.path,
       cameras: shotCameras(input.camera, input.at, input.look),
       settle: input.settleFrames,
       dir: out,
     }
-    const staged = await runJob(ctx, 'stage.gd', job, {
+    const staged = await runStage(ctx, input, job, {
       render: input.render,
       timeout: input.timeout,
       extra: resolutionArgs(input.resolution),
-      prepareProject: setup.prepareProject,
     })
     const shots = shotsOf(staged)
     const saved = savedShots(shots)
