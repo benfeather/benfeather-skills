@@ -46,34 +46,34 @@ it.skipIf(!magick)(
       join(root, '.tmp/research/b.png'),
       '.tmp/own.png',
     ]) {
-      const result = await execute('image sheet', { output: '.tmp/sheet.png', images: [image] }, wt)
+      const result = await execute('image sheet', { out: '.tmp/sheet.png', images: [image] }, wt)
       expect(result.error).toBeNull()
     }
     expect(existsSync(join(wt, '.tmp/sheet.png'))).toBe(true)
     // It writes over its own sheet, as above, but not an image it didn't write: a glob's first.
     const glob = await execute(
       'image sheet',
-      { output: '.tmp/own.png', images: ['.tmp/research/a.png'] },
+      { out: '.tmp/own.png', images: ['.tmp/research/a.png'] },
       wt,
     )
     expect(glob.error?.code).toBe('OUTPUT_EXISTS')
     // The output may go to the main checkout's .tmp, by absolute path, but not elsewhere in it.
     const shared = await execute(
       'image sheet',
-      { output: join(root, '.tmp/research/sheet.png'), images: ['.tmp/own.png'] },
+      { out: join(root, '.tmp/research/sheet.png'), images: ['.tmp/own.png'] },
       wt,
     )
     expect(shared.error).toBeNull()
     expect(existsSync(join(root, '.tmp/research/sheet.png'))).toBe(true)
     const outside = await execute(
       'image sheet',
-      { output: join(root, 'sheet.png'), images: ['.tmp/own.png'] },
+      { out: join(root, 'sheet.png'), images: ['.tmp/own.png'] },
       wt,
     )
     expect(outside.error?.code).toBe('PATH_OUTSIDE_WORKSPACE')
     const elsewhere = await execute(
       'image sheet',
-      { output: '.tmp/x.png', images: [join(root, 'project.godot')] },
+      { out: '.tmp/x.png', images: [join(root, 'project.godot')] },
       wt,
     )
     expect(elsewhere.error?.code).toBe('PATH_OUTSIDE_WORKSPACE')

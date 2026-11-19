@@ -115,13 +115,13 @@ it.skipIf(!isolation)(
     const shot = ['sh', '-c', 'touch "$0/$(basename "$PWD").png"', '@OUT@']
     const compare = (input: Readonly<Record<string, unknown>>) =>
       inProcess(root, 'image compare-builds', { ref: 'HEAD', forward: shot, ...input }, f.env())
-    const result = await compare({ output: '.tmp/compare', copy: ['game/a.gd', 'notes/new.txt'] })
+    const result = await compare({ out: '.tmp/compare', copy: ['game/a.gd', 'notes/new.txt'] })
     expect(result.error?.code).toBe('NO_MATCHING_IMAGES')
     expect(existsSync(join(root, '.tmp/compare/current'))).toBe(true)
     expect(existsSync(join(root, '.tmp/godot-dev/scratch'))).toBe(true)
     expect(git(root, ['worktree', 'list', '--porcelain'])).not.toContain('scratch')
-    expect((await compare({ output: '.tmp/compare' })).error?.code).toBe('DESTINATION_EXISTS')
-    expect((await compare({ output: '.tmp/again', copy: ['notes'] })).error?.code).toBe(
+    expect((await compare({ out: '.tmp/compare' })).error?.code).toBe('DESTINATION_EXISTS')
+    expect((await compare({ out: '.tmp/again', copy: ['notes'] })).error?.code).toBe(
       'INVALID_ARGUMENT',
     )
   },
@@ -138,7 +138,7 @@ it.skipIf(!isolation)(
     await inProcess(
       root,
       'image compare-builds',
-      { ref: 'HEAD', output: '.tmp/compare', forward: ['bun', '-e', claim, '@OUT@'] },
+      { ref: 'HEAD', out: '.tmp/compare', forward: ['bun', '-e', claim, '@OUT@'] },
       f.env(),
     )
     // Both captures shot; the sheet of them is image sheet's to test.

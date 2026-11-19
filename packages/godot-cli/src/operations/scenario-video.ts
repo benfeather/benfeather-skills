@@ -152,7 +152,7 @@ async function frameSheets(
     const output = video.replace(/\.mp4$/u, pages === 1 ? '.sheet.png' : `.sheet-${page + 1}.png`)
     const tiles = images.slice(page * sheetTiles, (page + 1) * sheetTiles)
     await contactSheet(ctx, {
-      output,
+      out: output,
       images: tiles,
       names: false,
       native: false,
