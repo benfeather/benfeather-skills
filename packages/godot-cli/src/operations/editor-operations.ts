@@ -8,12 +8,21 @@ import { releaseEditorPorts } from './editor-ports.ts'
 import { quitEditors } from './editor-wait.ts'
 import { editorRestart, openEditor, openEditors, refreshEditor } from './editor.ts'
 import { stopProcess } from './processes.ts'
+import { restoreSettingsForm } from './settings-form.ts'
 
 /** The files that differ from a Git revision; none without one. */
 function changedSince(ws: Workspace, ref: string | undefined): string[] {
   return ref === undefined || ref === ''
     ? []
     : git(ws.root, ['diff', '--name-only', ref]).split('\n').filter(Boolean)
+}
+
+/**
+ * An editor run's result, after putting back project.godot when the editor's save changed only its
+ * form (it saves the file as it opens and quits), so a run that changed no setting leaves no diff.
+ */
+function keepSettingsForm<T extends object>(ctx: Context, result: T): T {
+  return restoreSettingsForm(ctx.ws.root) ? { ...result, projectGodotRestored: true } : result
 }
 
 /**
@@ -33,7 +42,7 @@ export async function editorStop(
   const editor = await stopProcess(ctx, 'editor')
   const display = await stopProcess(ctx, displayProcess)
   releaseEditorPorts(ctx.ws)
-  return { closed, editor, display }
+  return keepSettingsForm(ctx, { closed, editor, display })
 }
 
 define({
@@ -56,7 +65,7 @@ define({
 define({
   name: 'editor start',
   description:
-    "Open this checkout's editor in the background with its MCP bridge enabled, and return once it has registered and answered a call (a call made while it loads fails AUTH_FAILED); does nothing when one is already open. It refuses, with SETUP_REQUIRED, a checkout whose LFS files are still pointers (run setup), which the editor's import would mark broken. The main checkout's opens on the desktop; a worktree's opens on a private Xvfb display with debugger, debug adapter and language server ports of its own, so several worktrees' editors run at once beside the main one, and mcp call from each reaches only its own. Close a worktree's with editor stop.",
+    "Open this checkout's editor in the background with its MCP bridge enabled, and return once it has registered and answered a call (a call made while it loads fails AUTH_FAILED); does nothing when one is already open. It refuses, with SETUP_REQUIRED, a checkout whose LFS files are still pointers (run setup), which the editor's import would mark broken. The main checkout's opens on the desktop; a worktree's opens on a private Xvfb display with debugger, debug adapter and language server ports of its own, so several worktrees' editors run at once beside the main one, and mcp call from each reaches only its own. Close a worktree's with editor stop. The editor saves project.godot as it opens and quits; when that save changed only the file's form (comments, spacing, 4096 as 4096.0) and no setting, start, restart and stop put back the indexed file and report projectGodotRestored.",
   schema: z
     .object({
       timeout: z.coerce
@@ -74,7 +83,10 @@ define({
     const opened = await openEditor(ctx, [], {}, started + input.timeout * 1000)
     return 'running' in opened
       ? opened
-      : { ...opened, seconds: Math.round((Date.now() - started) / 100) / 10 }
+      : keepSettingsForm(ctx, {
+          ...opened,
+          seconds: Math.round((Date.now() - started) / 100) / 10,
+        })
   },
 })
 define({
@@ -98,7 +110,7 @@ define({
   job: true,
   exclusive: true,
   dev: true,
-  handler: editorRestart,
+  handler: async (ctx, input) => keepSettingsForm(ctx, await editorRestart(ctx, input)),
 })
 define({
   name: 'editor stop',

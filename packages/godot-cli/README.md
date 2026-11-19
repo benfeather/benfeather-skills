@@ -21,6 +21,19 @@ godot-dev selftest        # godot-dev's own commands against this machine's Godo
 
 `--json` prints one result, `{version, ok, operation, jobId, data, error}`. Arguments for Godot or the game follow `--`. Long work runs as a job: `job start`, then `job wait`.
 
+## The editor
+
+An open editor owns its checkout's `.tscn` and `.tres` files, so change them through it. In a worktree, `editor start` opens the worktree's own editor on a private display, `mcp call` drives it, and `editor stop` closes it. `mcp catalog TOOL` lists a tool's arguments. A resource's exported properties are set and saved with `resource_write`, which loads the `.tres` through the editor, sets the properties and saves it with `ResourceSaver`, so its UID and the editor's cache stay right; `execute_code` reaches only a running game.
+
+```sh
+godot-dev editor start
+echo '{"calls":[{"name":"resource_write","arguments":{"file_path":"res://tuning.tres","properties":{"speed":4.0}}}]}' > calls.json
+godot-dev mcp call --input calls.json
+godot-dev editor stop
+```
+
+The editor saves `project.godot` as it opens and quits, in its own form (comments dropped, `4096` written as `4096.0`). When that save changed no setting, `editor start`, `restart` and `stop` put back the file in the Git index and report `projectGodotRestored`.
+
 ## Project profile
 
 A `godot-dev.json` beside `project.godot` is optional; `godot-dev init` writes one with the defaults. [project.schema.json](project.schema.json) describes every field, and unknown fields fail. Without one, godot-dev formats and lints GDScript with gdtoolkit, compiles scripts with warnings as errors, and runs every `*_test.gd` under `tests/` through the vendored GUT (`addons/gut/`).
