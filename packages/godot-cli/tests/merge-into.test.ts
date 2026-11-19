@@ -9,7 +9,7 @@ import { defined } from './fixtures.ts'
 import { cleanup, commit, integration, merge, pr, repos, type MergeData } from './merge-repos.ts'
 
 afterEach(() => {
-  for (const close of cleanup.splice(0).reverse()) close()
+  for (const close of cleanup.splice(0).toReversed()) close()
 })
 
 it('--into closes the issues still open, naming the PR and branch, and pins evidence in main', async () => {

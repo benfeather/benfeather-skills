@@ -130,7 +130,7 @@ it('master moved on: merge brings it into the branch through the gate before the
   expect(data.update).toMatchObject({ state: 'merge commit' })
   expect(readFileSync(join(r.f.dir, 'gate.log'), 'utf8')).toBe('gated\n')
   // The PR's head is that merge: the branch and master, so GitHub merges the tree that passed.
-  const merged = r.gh.calls().find((call) => call[0] === 'pr' && call[1] === 'merge')
+  const merged = r.gh.calls().find((call) => call.slice(0, 2).join(' ') === 'pr merge')
   const head = defined(defined(merged).at(-1))
   expect(git(r.root, ['rev-list', '--parents', '-n', '1', head]).split(' ')).toHaveLength(3)
   expect(git(r.root, ['show', `${head}:game/c.gd`])).toBe('extends Node')

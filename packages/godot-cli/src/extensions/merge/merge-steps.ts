@@ -124,10 +124,16 @@ async function runScenarios(
   report: MergeReport,
   worktree: string,
 ): Promise<ScenarioChoice | null> {
-  const choice = mergeScenarios(ctx, worktree, upstream(report), input.smoke)
+  const choice = mergeScenarios(ctx, worktree, upstream(report), {
+    forced: input.smoke,
+    suite: input.suite,
+  })
   if (choice === null || choice.scenarios.length === 0) return choice
+  // scenario run picks each one's render: checks headless, a recipe that takes shots on the GPU.
+  const names =
+    choice.suite !== null && choice.addedSuite === undefined ? [choice.suite] : choice.scenarios
   await worktreeRun(ctx, report, worktree, {
-    args: ['scenario', 'run', ...(choice.suite === null ? choice.scenarios : [choice.suite])],
+    args: ['scenario', 'run', ...names],
     code: 'SMOKE_FAILED',
     state: 'smoke-failed',
     what: `Its scenarios (${choice.scenarios.join(', ')}; ${choice.reason})`,

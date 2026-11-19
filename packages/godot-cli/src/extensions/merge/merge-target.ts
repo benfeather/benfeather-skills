@@ -42,6 +42,8 @@ export interface MergeInput extends PrFields {
   readonly keep: boolean
   /** Play the whole smoke suite whatever the branch changed. */
   readonly smoke: boolean
+  /** A profile suite to play beside the scenarios the diff calls for, such as the always-run set. */
+  readonly suite?: string | undefined
   readonly wait: number
   readonly classWait: number
 }

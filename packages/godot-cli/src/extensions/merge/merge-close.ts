@@ -16,6 +16,7 @@ const isOpen = (ctx: Context, issue: number): boolean =>
 /**
  * Closes each issue the landed branch closes that is still open, with a comment naming its PR and
  * the branch it landed on, when that branch isn't the default one; GitHub closes them otherwise.
+ *
  * @returns The report, its closed field naming the issues this run closed.
  * @throws ToolError GH_FAILED when gh can't read the repository or an issue, or close one.
  */

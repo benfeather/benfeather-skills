@@ -1,4 +1,4 @@
-import { git } from 'dev-runtime'
+import { git, ToolError } from 'dev-runtime'
 
 import { config } from '../../core/config.ts'
 import { workspace } from '../../core/context.ts'
@@ -19,6 +19,8 @@ export interface ScenarioChoice {
   readonly scenarios: readonly string[]
   /** Why, in one line. */
   readonly reason: string
+  /** The profile suite --suite played beside the diff's choice, when given. */
+  readonly addedSuite?: string
 }
 
 export interface ChoiceInput {
@@ -90,29 +92,58 @@ export function chooseScenarios(input: ChoiceInput): ScenarioChoice {
   }
 }
 
+/** The choice with a profile suite played beside it, its shot scenarios included. */
+export function addSuite(
+  choice: ScenarioChoice,
+  name: string,
+  scenarios: readonly string[],
+): ScenarioChoice {
+  return {
+    ...choice,
+    scenarios: [...new Set([...choice.scenarios, ...scenarios])],
+    reason: `${choice.reason} Suite ${name} too (--suite).`,
+    addedSuite: name,
+  }
+}
+
+/** What the run asks for: --smoke, and the profile suite --suite plays beside the diff's choice. */
+export interface ScenarioAsk {
+  readonly forced: boolean
+  readonly suite: string | undefined
+}
+
 /**
  * The scenarios merge plays in the worktree, for the files its HEAD changed since it left
  * `upstream` (their merge base), by the worktree's own profile; null when that has no smoke suite.
+ *
+ * @throws ToolError UNKNOWN_SUITE when the profile has no suite by --suite's name.
  */
 export function mergeScenarios(
   ctx: Context,
   worktree: string,
   upstream: string,
-  forced: boolean,
+  ask: ScenarioAsk,
 ): ScenarioChoice | null {
   const ws = workspace(worktree)
   const profile = config(ws).scenarios
   const smoke = profile?.suites['smoke']
   if (profile === undefined || smoke === undefined) return null
+  const added = ask.suite === undefined ? undefined : profile.suites[ask.suite]
+  if (ask.suite !== undefined && added === undefined)
+    throw new ToolError(
+      'UNKNOWN_SUITE',
+      `${worktree}'s profile has no scenario suite ${ask.suite} (it has ${Object.keys(profile.suites).join(', ')}); nothing was pushed. Run merge again with one of those.`,
+      { state: 'smoke-failed', worktree },
+    )
   const base = git(worktree, ['merge-base', upstream, 'HEAD'])
   const paths = git(worktree, ['diff', '--name-only', '-z', base, 'HEAD'])
     .split('\0')
     .filter(Boolean)
-  return chooseScenarios({
+  const choice = chooseScenarios({
     paths,
     smoke,
     smokeWhen: profile.smokeWhen,
-    forced,
+    forced: ask.forced,
     affected: (changed) => {
       const recipes = scenarioRecipes({ ...ctx, ws })
       return affectedScenarios(
@@ -123,4 +154,7 @@ export function mergeScenarios(
       )
     },
   })
+  return ask.suite === undefined || added === undefined
+    ? choice
+    : addSuite(choice, ask.suite, added)
 }
