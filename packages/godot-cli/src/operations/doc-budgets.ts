@@ -1,12 +1,13 @@
-import { existsSync, statSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { statSync } from 'node:fs'
+import { join } from 'node:path'
 
-import { files, git, type Workspace } from 'dev-runtime'
+import { files, type Workspace } from 'dev-runtime'
 import { z } from 'zod'
 
 import { config } from '../core/config.ts'
 import { define } from '../core/operations.ts'
 import { failOn } from './checks.ts'
+import { concludingMerge } from './concluding-merge.ts'
 import { stagedPaths } from './staged.ts'
 
 /** A file's size in tokens, estimated as 4 bytes a token. */
@@ -50,14 +51,6 @@ function checkDocBudgets(ws: Workspace): { docs: string[]; total: string | null 
   }
 }
 
-/** Whether the checkout is concluding a merge: git keeps MERGE_HEAD until its commit. */
-function merging(ws: Workspace): boolean {
-  return (
-    ws.hasGit &&
-    existsSync(resolve(ws.root, git(ws.root, ['rev-parse', '--git-path', 'MERGE_HEAD'])))
-  )
-}
-
 /**
  * Whether a commit's gate checks the doc budgets: when it stages a budgeted doc or the profile, or
  * git can't say what it stages.
@@ -80,7 +73,7 @@ const docsAdvice =
  */
 export function failOverBudget(ws: Workspace): unknown {
   const { docs, total } = checkDocBudgets(ws)
-  if (total === null || !merging(ws))
+  if (total === null || !concludingMerge(ws))
     return failOn(total === null ? docs : [...docs, total], 'DOCS_OVER_BUDGET', docsAdvice)
   failOn(docs, 'DOCS_OVER_BUDGET', docsAdvice)
   return {
@@ -92,7 +85,7 @@ export function failOverBudget(ws: Workspace): unknown {
 define({
   name: 'check docs',
   description:
-    "Fail each agent doc over its size budget in tokens (a token is 4 bytes), naming it and how far over it is, and the budgeted docs' total over its own budget, which a merge commit (MERGE_HEAD present) only warns of in a note, so two branches that each fit can merge; the budgets are policies.docBudgets in godot-dev.json. Run it after editing a budgeted doc.",
+    "Fail each agent doc over its size budget in tokens (a token is 4 bytes), naming it and how far over it is, and the budgeted docs' total over its own budget, which a merge commit (MERGE_HEAD present, or the pre-merge-commit hook running) only warns of in a note, so two branches that each fit can merge; the budgets are policies.docBudgets in godot-dev.json. Run it after editing a budgeted doc.",
   schema: z.object({}).strict(),
   handler: (ctx) => failOverBudget(ctx.ws),
 })
