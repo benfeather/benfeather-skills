@@ -1,7 +1,7 @@
 // A merge or a rebuild that changes an asset leaves Godot's import cache behind it (#598): the run
 // then fails with a bare "Cannot open file res://.godot/imported/...". The runners find such assets
 // by a scan of the cache, and import them before Godot plays the checkout.
-import { rmSync } from 'node:fs'
+import { rmSync, statSync, utimesSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
 import { type Workspace, Job } from 'dev-runtime'
@@ -81,11 +81,34 @@ it('an asset whose import settings a merge changed is stale, though its bytes ar
   expect(staleImports(f.ws)).toEqual(['hornet.glb'])
 })
 
-it('an asset Godot skips, failed or under a .gdignore, is never stale', () => {
+it('a regenerated clip sidecar containing only import settings is stale', () => {
+  const f = checkoutImporting(hornet)
+  rmSync(join(f.ws.root, 'hornet.glb.import'))
+  f.write(
+    'hornet.glb.import',
+    '[remap]\nimporter="animation_library"\n\n[params]\nanimation/fps=60\n',
+  )
+  expect(staleImports(f.ws)).toEqual(['hornet.glb'])
+})
+
+it('a rewritten .import file is stale even when its timestamp is preserved', () => {
+  const f = checkoutImporting(hornet)
+  const sidecar = join(f.ws.root, 'hornet.glb.import')
+  const { atime, mtime } = statSync(sidecar)
+  f.write('hornet.glb.import', `${importFile('hornet.glb', 'scn')}\n[params]\nscale=2.0\n`)
+  utimesSync(sidecar, atime, mtime)
+  expect(staleImports(f.ws)).toEqual(['hornet.glb'])
+})
+
+it('assets Godot skips or keeps, failed imports, and .gdignore assets are never stale', () => {
   const importText = importFile('hornet.glb', 'scn').replace('\npath=', '\nvalid=false\npath=')
   const hidden = { ...hornet, source: 'raw/hornet.glb' }
   const f = checkoutImporting({ ...hornet, importText }, hidden)
   f.write('raw/.gdignore', '')
+  for (const importer of ['keep', 'skip']) {
+    f.write(`${importer}.glb`, 'source')
+    f.write(`${importer}.glb.import`, `[remap]\nimporter="${importer}"\n`)
+  }
   for (const source of ['hornet.glb', 'raw/hornet.glb'])
     rmSync(join(f.ws.root, `${importBase(source)}.scn`))
   f.write('hornet.glb', 'hornet v2')

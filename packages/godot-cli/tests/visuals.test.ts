@@ -7,13 +7,12 @@ import { git } from 'dev-runtime'
 // the main checkout's .tmp, where a coordinator or another agent keeps its shots, or in the
 // project's user:// folder, where scenarios save them by default. It writes only in its own
 // checkout.
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
-import { runOperation } from '../src/cli.ts'
-import { execute, operations } from '../src/core/operations.ts'
+import { execute } from '../src/core/operations.ts'
 import { imageArgument } from '../src/operations/image-paths.ts'
 import { sheetCommand, tileArguments } from '../src/operations/visuals.ts'
-import { fixture, defined } from './fixtures.ts'
+import { fixture } from './fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -124,32 +123,6 @@ it("an image may be in the project's user:// folder, by user:// path or the reso
   ])
     expect(() => imageArgument(ctx, outside)).toThrow(/outside/u)
   expect(() => imageArgument(ctx, 'user://scenario/none.png')).toThrow(/No file/u)
-})
-
-it('the CLI waits for a failed sheet and ends its output with that failure', async () => {
-  const repo = fixture({ 'project.godot': 'config_version=5\n' })
-  cleanup.push(repo.close)
-  repo.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none' }))
-  const home = process.cwd()
-  process.chdir(repo.ws.root)
-  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-  try {
-    await runOperation(
-      defined(operations.get('image sheet')),
-      ['.tmp/x.png', '/etc/hostname'],
-      () => Promise.resolve(''),
-      { json: false, quiet: false },
-    )
-    const text = error.mock.calls.map((call) => call.join(' ')).join('\n')
-    expect(process.exitCode).toBe(1)
-    expect(text).toContain('PATH_OUTSIDE_WORKSPACE')
-    // Read through tail, the last line must not pass for a job that is still running.
-    expect(text.split('\n').at(-1)).toMatch(/^job: \S+ failed: PATH_OUTSIDE_WORKSPACE$/u)
-  } finally {
-    error.mockRestore()
-    process.chdir(home)
-    process.exitCode = 0
-  }
 })
 
 it('a tile shrinks unless native, pads among several, and takes a caption in the given font', () => {

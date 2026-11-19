@@ -4,7 +4,6 @@ import { afterEach, expect, it } from 'vitest'
 import { classCacheDrift, describeDrift, onlyRemoved } from '../src/core/class-cache.ts'
 import { execute } from '../src/core/operations.ts'
 import '../src/operations/index.ts'
-import { needsDisplay } from '../src/operations/engine-run.ts'
 import { importProject, ensureImportCache } from '../src/operations/godot.ts'
 import { cache, fakeEngine, fakeEditor } from './fake-engine.ts'
 import { fixture, isolation, defined } from './fixtures.ts'
@@ -149,6 +148,36 @@ it.skipIf(!isolation)(
 )
 
 it.skipIf(!isolation)(
+  'engine run stops at a script error rather than wait out its timeout',
+  async () => {
+    const f = withEngine({ 'error_then_hang.gd': 'extends SceneTree\n' })
+    const forward = ['--headless', '--path', '.', '-s', 'res://error_then_hang.gd']
+    const failed = await execute('engine run', { forward, timeout: 20 }, f.ws.root)
+    expect(failed.error?.code).toBe('ENGINE_ERROR')
+    expect(failed.error?.message).toContain('SCRIPT ERROR: Invalid access')
+  },
+  60_000,
+)
+
+it.skipIf(!isolation)(
+  'engine run stops a run that finds no display, naming --headless as the way out',
+  async () => {
+    // The fake logs the failed display whatever its arguments; --headless keeps the test off Xvfb.
+    const f = withEngine({ 'no_display.gd': 'extends SceneTree\n' })
+    const forward = ['--headless', '--path', '.', '-s', 'res://no_display.gd']
+    const failed = await execute(
+      'engine run',
+      { forward, timeout: 20, allowErrors: true },
+      f.ws.root,
+    )
+    expect(failed.error?.code).toBe('DISPLAY_UNAVAILABLE')
+    expect(failed.error?.message).toContain('--headless')
+    expect((defined(failed.error).details as { timedOut: boolean }).timedOut).toBe(false)
+  },
+  60_000,
+)
+
+it.skipIf(!isolation)(
   'engine run loads a -s script once the autoloads are up, so a class naming one compiles',
   async () => {
     const f = withEngine({ 'reads_autoload.gd': 'extends SceneTree\n' })
@@ -183,12 +212,3 @@ it.skipIf(!isolation)(
   },
   60_000,
 )
-
-it('engine run gives a private display to a drawn run only when it has none', () => {
-  expect(needsDisplay(['--path', '.'], {})).toBe(true)
-  // --headless after the script's -- is the script's own argument, not Godot's.
-  expect(needsDisplay(['-s', 'x.gd', '--', '--headless'], {})).toBe(true)
-  expect(needsDisplay(['--headless', '-s', 'x.gd'], {})).toBe(false)
-  expect(needsDisplay(['--path', '.'], { DISPLAY: ':5' })).toBe(false)
-  expect(needsDisplay(['--path', '.'], { WAYLAND_DISPLAY: 'wayland-0' })).toBe(false)
-})

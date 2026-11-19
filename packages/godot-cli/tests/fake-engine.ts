@@ -73,9 +73,11 @@ const memoryBranch = `  *steady.gd) exec "${process.execPath}" -e "${holdMemory(
  * which saves in place, as Godot does headless, the settings, a cache file and resources at the
  * project's root and in data/, and reads_autoload.gd, which reaches a class naming an autoload:
  * Godot loading it as the -s script, before the autoloads, logs the compile error that leaves, and
- * engine run's runner (GODOT_DEV_SCRIPT) doesn't; steady.gd holds 64 MB resident for a second and
- * grows.gd grows to 2 GB, 32 MB each 100 ms: a quarter of the watchdog's poll, so the watchdog, not
- * a systemd scope, stops it past 1 GB.
+ * engine run's runner (GODOT_DEV_SCRIPT) doesn't; error_then_hang.gd logs a SCRIPT ERROR and
+ * no_display.gd Godot's failed display, each then never exiting, as Godot doesn't; shows_display.gd
+ * prints its arguments and display; steady.gd holds 64 MB resident for a second and grows.gd grows
+ * to 2 GB, 32 MB each 100 ms: a quarter of the watchdog's poll, so the watchdog, not a systemd
+ * scope, stops it past 1 GB.
  */
 export function fakeEngine(root: string): string {
   const path = join(root, '.tmp/godot')
@@ -86,6 +88,7 @@ export function fakeEngine(root: string): string {
 case "$*" in
   *--version*) echo 4.7.0.stable; exit 0 ;;
 esac
+all="$*"
 project=; script=; last=; gut_tests=; gut_xml=; scripts=
 while [ $# -gt 0 ]; do
   case "$1" in --path) project=$2; shift ;; -s|--script) script=$2; shift ;; -gtest=*) gut_tests=\${1#-gtest=} ;; -gjunit_xml_file=*) gut_xml=\${1#-gjunit_xml_file=} ;; res://*.gd) scripts="$scripts \${1#res://}" ;; esac
@@ -112,6 +115,9 @@ case "$script" in
     fi
     exit 0 ;;
   *script_error.gd) echo 'SCRIPT ERROR: Invalid call. Nonexistent function "x".'; exit 0 ;;
+  *error_then_hang.gd) echo 'SCRIPT ERROR: Invalid access to property or key "name" on a base object of type "Nil".'; sleep 30 & wait; exit 0 ;;
+  *shows_display.gd) echo "args: $all"; echo "display: \${DISPLAY:-none} \${WAYLAND_DISPLAY:-none}"; exit 0 ;;
+  *no_display.gd) echo 'ERROR: X11 Display is not available'; echo 'ERROR: Could not create window 0: timeout.'; sleep 30 & wait; exit 0 ;;
   *reads_autoload.gd)
     if [ -z "$runner" ]; then echo 'SCRIPT ERROR: Compile Error: Identifier not found: Lobby'; echo "   at: GDScript::reload (res://lobby_reader.gd:3)"; fi
     echo "ran $script with $last"; exit 0 ;;

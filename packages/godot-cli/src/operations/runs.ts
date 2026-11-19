@@ -150,7 +150,7 @@ define({
 define({
   name: 'render run',
   description:
-    "Run a command on a private virtual display, so a Godot copy can draw and save screenshots without the human's screen; the command follows --. It takes one slot of the machine's Godot pool and, with --mode gpu, first the machine's GPU lease, which one run holds at a time across every checkout and repository, so frame times are never taken while another job draws: it waits its turn and says which job holds it. A godot-dev launch inside it inherits both rather than taking them again.",
+    "Run a command on a private virtual display, so a Godot copy can draw and save screenshots without the human's screen; the command follows --. An engine run inside it draws on its display unless given render. It takes one slot of the machine's Godot pool and, with --mode gpu, first the machine's GPU lease, which one run holds at a time across every checkout and repository, so frame times are never taken while another job draws: it waits its turn and says which job holds it. A godot-dev launch inside it inherits both rather than taking them again.",
   schema: z
     .object({
       forward: z
@@ -174,6 +174,7 @@ define({
   dev: true,
   handler: async (ctx, input) => {
     const { withDisplay } = await import('./visuals.ts')
+    const { markProvidedDisplay } = await import('./provided-display.ts')
     return withGpu(ctx.ws, input.mode, ctx, (gpuEnv) =>
       withSlots(
         ctx.ws,
@@ -184,7 +185,7 @@ define({
             requireSuccess(
               await run(input.forward, {
                 cwd: ctx.ws.root,
-                env,
+                env: markProvidedDisplay(env),
                 signal: ctx.signal,
                 timeoutMs: input.timeout * 1000,
                 log: jobOf(ctx).log('capture'),
