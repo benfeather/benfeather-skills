@@ -1,6 +1,6 @@
 // One headless Blender run under the machine's controls: the memory floor checked, the GPU lease
 // taken first when it draws on the card, then a slot of the repository's engine pool, then Blender
-// in a memory-capped systemd scope with the watchdog measuring it.
+// in a memory-capped systemd scope with the watchdog measuring it, its math libraries on one thread.
 
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -18,7 +18,7 @@ import {
 } from 'dev-runtime'
 
 import { blenderCommand, findBlender, type ScriptRun } from './blender.ts'
-import { blenderFloor, blenderMemory, blenderPool } from './limits.ts'
+import { blenderFloor, blenderMemory, blenderPool, threadEnv } from './limits.ts'
 
 /** A run to make: what it is for messages, its script, and whether it draws on the GPU. */
 export interface RunRequest extends ScriptRun {
@@ -105,7 +105,7 @@ export async function runBlender(
   const result = await withGpu(
     ctx.ws,
     request.gpu ? 'gpu' : 'none',
-    { ...options, env: ctx.env },
+    { ...options, env: threadEnv(ctx.env) },
     (gpuEnv) =>
       withSlots(ctx.ws, 1, { ...options, env: gpuEnv, pool: blenderPool(ctx.ws) }, (env) => {
         started = Date.now()

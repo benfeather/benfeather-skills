@@ -44,6 +44,20 @@ describe('a run', () => {
     expect(request).toMatchObject({ gpu: true, failure: 'CHECK_FAILED', timeoutMs: 900_000 })
   })
 
+  it("runs the math libraries on one thread unless the caller's environment sets them", async () => {
+    const s = session(fakeBlender())
+    const ws = checkout(s.cwd)
+    const request = runRequest({ kind: 'run', script: 'threads.py', args: [], gpu: false }, s.cwd)
+    const env = {
+      ...s.env,
+      OMP_NUM_THREADS: '4',
+      OPENBLAS_NUM_THREADS: undefined,
+      MKL_NUM_THREADS: '',
+    }
+    const report = await blenderRun({ ...s, env }, ws, request, runLog(ws, 'run'))
+    expect(report.output).toContain('THREADS: 4 1 1')
+  })
+
   it('a GPU run holds the GPU lease while it runs, and gives it back', async () => {
     const s = session(fakeBlender())
     const ws = checkout(s.cwd)

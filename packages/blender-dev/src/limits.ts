@@ -74,3 +74,18 @@ export function blenderFloor(env: Env): MemoryFloor {
     advice: "blender-dev doctor names the machine's engine slots and their holders.",
   }
 }
+
+/**
+ * The math libraries' thread-pool variables. Numpy's OpenMP and BLAS pools size themselves to every
+ * core, so a script's numpy fights Blender's own threads and the other engine runs sharing the
+ * machine: a least-squares refit took 90 s that way and 26 s on one thread.
+ */
+const threadVariables = ['OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS'] as const
+
+/** `env` with each thread-pool variable it leaves unset at 1, so the caller's value overrides. */
+export function threadEnv(env: Env): Env {
+  const defaults = Object.fromEntries(
+    threadVariables.filter((name) => (env[name] ?? '') === '').map((name) => [name, '1']),
+  )
+  return { ...env, ...defaults }
+}
