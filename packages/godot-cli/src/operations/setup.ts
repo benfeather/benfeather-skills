@@ -6,6 +6,7 @@ import { z } from 'zod'
 
 import { define, type Context, jobOf } from '../core/operations.ts'
 import { usesLfs } from '../core/setup-state.ts'
+import { concludingMergeVariable } from './concluding-merge.ts'
 import { importProject, ignoreGenerated } from './godot.ts'
 import { installMcp } from './mcp.ts'
 
@@ -35,9 +36,14 @@ function keptHook(path: string, existing: string) {
       }
 }
 
-/** The hook script: the gate through godot-dev on PATH, which every worktree shares. */
+/**
+ * The hook script, for both hooks: the gate through godot-dev on PATH, which every worktree shares.
+ * Git runs pre-merge-commit before it writes MERGE_HEAD, so that hook tells the gate it concludes a
+ * merge.
+ */
 const hookScript = `#!/bin/sh
 ${hookMarker}
+if [ "\${0##*/}" = pre-merge-commit ]; then export ${concludingMergeVariable}=1; fi
 if command -v godot-dev >/dev/null 2>&1; then exec godot-dev verify --quiet --staged; fi
 echo 'godot-dev is not on PATH, so the gate cannot run. Install it, or commit with --no-verify.' >&2
 exit 1
@@ -59,7 +65,7 @@ function installHooks(ws: Workspace): unknown {
   const hooks = join(ws.commonDir, 'hooks')
   mkdirSync(hooks, { recursive: true })
   return {
-    ...installHook(join(hooks, 'pre-commit')),
+    preCommit: installHook(join(hooks, 'pre-commit')),
     preMergeCommit: installHook(join(hooks, 'pre-merge-commit')),
   }
 }
@@ -117,7 +123,7 @@ async function setup(ctx: Context): Promise<unknown> {
 define({
   name: 'hooks install',
   description:
-    'Install the pre-commit and pre-merge-commit hooks, shared by every worktree. Both run the staged gate (godot-dev verify --quiet --staged), which skips the Godot steps for a commit of only tools, docs and repository files. Each hook from another installer is kept, with a warning unless it runs the gate too. Setup runs it.',
+    'Install the pre-commit and pre-merge-commit hooks, shared by every worktree. Both run the staged gate (godot-dev verify --quiet --staged), pre-merge-commit telling it that it concludes a merge (git writes MERGE_HEAD only after that hook), which skips the Godot steps for a commit of only tools, docs and repository files. Each hook from another installer is kept, with a warning unless it runs the gate too. Setup runs it.',
   schema: z.object({}).strict(),
   handler: (ctx) => installHooks(ctx.ws),
 })

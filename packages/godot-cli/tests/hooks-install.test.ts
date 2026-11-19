@@ -53,7 +53,7 @@ function foreign(hook: string, body: string): string {
 
 it('with no hook, install writes ours, executable and marked', () => {
   const { root, hook } = hooksRepo()
-  expect(install(root)).toMatchObject({ ok: true, data: { installed: true } })
+  expect(install(root)).toMatchObject({ ok: true, data: { preCommit: { installed: true } } })
   expect(readFileSync(hook, 'utf8')).toContain('# Installed by godot-dev hooks install.')
   expect(statSync(hook).mode & 0o111).toBeTruthy()
 })
@@ -64,15 +64,23 @@ it('our hook runs the staged gate of the godot-dev on PATH, and fails the commit
   const text = readFileSync(hook, 'utf8')
   const dir = mkdtempSync(join(tmpdir(), 'hook-'))
   mkdirSync(join(dir, 'bin'))
-  writeFileSync(join(dir, 'bin/godot-dev'), '#!/bin/sh\necho "$*"\n')
+  writeFileSync(
+    join(dir, 'bin/godot-dev'),
+    '#!/bin/sh\necho "merge=$GODOT_DEV_CONCLUDING_MERGE $*"\n',
+  )
   chmodSync(join(dir, 'bin/godot-dev'), 0o755)
   writeFileSync(join(dir, 'hook'), text)
-  const ran = Bun.spawnSync(['/bin/sh', 'hook'], {
-    cwd: dir,
-    env: { PATH: `${join(dir, 'bin')}:/usr/bin:/bin` },
-    stdout: 'pipe',
-  })
-  expect(ran.stdout.toString().trim()).toBe('verify --quiet --staged')
+  writeFileSync(join(dir, 'pre-merge-commit'), text)
+  const ran = (name: string) =>
+    Bun.spawnSync(['/bin/sh', name], {
+      cwd: dir,
+      env: { PATH: `${join(dir, 'bin')}:/usr/bin:/bin` },
+      stdout: 'pipe',
+    })
+      .stdout.toString()
+      .trim()
+  expect(ran('hook')).toBe('merge= verify --quiet --staged')
+  expect(ran('pre-merge-commit')).toBe('merge=1 verify --quiet --staged')
   const missing = Bun.spawnSync(['/bin/sh', 'hook'], {
     cwd: dir,
     env: { PATH: '/nonexistent' },
@@ -87,7 +95,10 @@ it('upgrades a checkout with only an older pre-commit hook and can be run again'
   const { root, hook, mergeHook } = hooksRepo()
   writeFileSync(hook, '#!/bin/sh\n# Installed by godot-dev hooks install.\nexec old/dev verify\n')
   const result = install(root)
-  expect(result.data).toMatchObject({ installed: true, preMergeCommit: { installed: true } })
+  expect(result.data).toMatchObject({
+    preCommit: { installed: true },
+    preMergeCommit: { installed: true },
+  })
   const script = readFileSync(hook, 'utf8')
   expect(script).not.toContain('old/dev')
   expect(readFileSync(mergeHook, 'utf8')).toBe(script)
@@ -103,9 +114,9 @@ it("another installer's hook that runs the gate is kept, without a warning", () 
   const text = foreign(hook, 'exec godot-dev verify --quiet')
   const result = install(root)
   expect(result.ok).toBe(true)
-  expect(result.data).toMatchObject({ installed: false, kept: hook })
-  expect(String(result.data['reason'])).toContain('runs the gate too')
-  expect(result.data['warning']).toBeUndefined()
+  expect(result.data).toMatchObject({ preCommit: { installed: false, kept: hook } })
+  expect(result.data).toHaveProperty('preCommit.reason', expect.stringContaining('gate too'))
+  expect(result.data).not.toHaveProperty('preCommit.warning')
   expect(readFileSync(hook, 'utf8')).toBe(text)
 })
 
@@ -114,7 +125,7 @@ it('a hook naming the gate only in a comment is kept with a warning', () => {
   const text = foreign(hook, '# Unlike godot-dev verify, this lints only.\nexec lint')
   const result = install(root)
   expect(result.ok).toBe(true)
-  expect(String(result.data['warning'])).toContain('skip the gate')
+  expect(result.data).toHaveProperty('preCommit.warning', expect.stringContaining('skip the gate'))
   expect(readFileSync(hook, 'utf8')).toBe(text)
 })
 
@@ -123,8 +134,8 @@ it('an unrelated hook is kept with a warning, and install still succeeds', () =>
   const text = foreign(hook, 'exec other-tool')
   const result = install(root)
   expect(result.ok).toBe(true)
-  expect(result.data).toMatchObject({ installed: false, kept: hook })
-  expect(String(result.data['warning'])).toContain('Merge the two by hand')
+  expect(result.data).toMatchObject({ preCommit: { installed: false, kept: hook } })
+  expect(result.data).toHaveProperty('preCommit.warning', expect.stringContaining('by hand'))
   expect(readFileSync(hook, 'utf8')).toBe(text)
 })
 
@@ -134,8 +145,7 @@ it('keeps a foreign merge hook while installing the commit hook', () => {
   const result = install(root)
   expect(result.ok).toBe(true)
   expect(result.data).toMatchObject({
-    installed: true,
-    path: hook,
+    preCommit: { installed: true, path: hook },
     preMergeCommit: { installed: false, kept: mergeHook },
   })
   expect(result.data).toHaveProperty('preMergeCommit.warning')
@@ -149,12 +159,12 @@ it('a cloud session installs nothing', () => {
   expect(existsSync(mergeHook)).toBe(false)
 })
 
-function mergeIncoming(doc: string) {
+function mergeIncoming(doc: string, total?: number) {
   const f = mergeFixtures({
     'godot-dev.json': JSON.stringify({
       version: 1,
       devShell: 'none',
-      policies: { docBudgets: { files: { 'incoming.md': 10, 'current.md': 10 } } },
+      policies: { docBudgets: { files: { 'incoming.md': 10, 'current.md': 10 }, total } },
     }),
   })
   const root = f.ws.root
@@ -212,4 +222,12 @@ it('blocks a clean merge when the staged gate fails', () => {
   expect(output).toContain('incoming.md:')
   expect(exitCode).not.toBe(0)
   expect(git(root, ['rev-parse', 'HEAD'])).toBe(before)
+})
+
+it('a clean merge through the hook gets the merge treatment: the total over budget only warns', () => {
+  // Each side's docs fit the total of 14 tokens (10 incoming, 5 current); the merged 15 are over it.
+  const { root, incoming, exitCode, output } = mergeIncoming(`${'x'.repeat(39)}\n`, 14)
+  expect(output).not.toContain('DOCS_OVER_BUDGET')
+  expect(exitCode).toBe(0)
+  expect(git(root, ['rev-parse', 'HEAD^2'])).toBe(incoming)
 })

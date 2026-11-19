@@ -21,7 +21,7 @@ godot-dev selftest        # godot-dev's own commands against this machine's Godo
 
 `--json` prints one result, `{version, ok, operation, jobId, data, error}`. Arguments for Godot or the game follow `--`. Long work runs as a job: `job start`, then `job wait`.
 
-`godot-dev setup` installs the `pre-commit` and `pre-merge-commit` hooks shared by all worktrees. Both run `godot-dev verify --quiet --staged` before Git creates the commit. Run `godot-dev hooks install` to upgrade the hooks in an existing checkout.
+`godot-dev setup` installs the `pre-commit` and `pre-merge-commit` hooks shared by all worktrees. Both run `godot-dev verify --quiet --staged` before Git creates the commit. Git runs `pre-merge-commit` before it writes `MERGE_HEAD`, so that hook sets `GODOT_DEV_CONCLUDING_MERGE=1` to give the gate its merge treatment: the docs' total budget only warns, and `test --changed` runs every test. Run `godot-dev hooks install` to upgrade the hooks in an existing checkout.
 
 ## Project profile
 
