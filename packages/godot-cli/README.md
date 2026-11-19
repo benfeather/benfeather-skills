@@ -21,6 +21,8 @@ godot-dev selftest        # godot-dev's own commands against this machine's Godo
 
 `--json` prints one result, `{version, ok, operation, jobId, data, error}`. Arguments for Godot or the game follow `--`. Long work runs as a job: `job start`, then `job wait`.
 
+`scene shot --setup` runs a script before capturing. Give its path inside the project as `res://`, a project-relative path, or an absolute path. Keep scratch scripts and their scratch preloads together under one `.tmp/<dir>/`, for example `--setup=res://.tmp/shot/setup.gd`. The private project links that directory at the same resource path.
+
 ## Project profile
 
 A `godot-dev.json` beside `project.godot` is optional; `godot-dev init` writes one with the defaults. [project.schema.json](project.schema.json) describes every field, and unknown fields fail. Without one, godot-dev formats and lints GDScript with gdtoolkit, compiles scripts with warnings as errors, and runs every `*_test.gd` under `tests/` through the vendored GUT (`addons/gut/`).
