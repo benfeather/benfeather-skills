@@ -3,9 +3,10 @@ import { git } from 'dev-runtime'
 // whole smoke suite where discovery is blind, or none.
 import { afterEach, expect, it } from 'vitest'
 
-import { chooseScenarios } from '../src/extensions/merge/merge-scenarios.ts'
+import { addSuite, chooseScenarios } from '../src/extensions/merge/merge-scenarios.ts'
 import type { Affected } from '../src/operations/scenario-affected.ts'
-import { cleanup, commit, gateRuns, land, merge, pr, repos } from './merge-repos.ts'
+import { defined } from './fixtures.ts'
+import { cleanup, commit, gateRuns, land, merge, originTip, pr, repos } from './merge-repos.ts'
 
 afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
@@ -74,6 +75,16 @@ it('without smokeWhen in the profile, every change plays the whole smoke suite',
   expect(choice).toMatchObject({ suite: 'smoke' })
 })
 
+it('--suite adds its scenarios to the choice once each, naming the suite and keeping the reason', () => {
+  const choice = choose(['game/hive/queen.gd'])
+  const added = addSuite(choice, 'always', ['hive', 'shots'])
+  expect(added.scenarios).toEqual(expect.arrayContaining(['hive', 'shots']))
+  expect(new Set(added.scenarios).size).toBe(added.scenarios.length)
+  expect(added).toMatchObject({ suite: null, addedSuite: 'always' })
+  expect(added.reason).toContain(choice.reason)
+  expect(added.reason).toContain('always')
+})
+
 /**
  * A profile with a smoke suite and smokeWhen, recipe a covering game/ and the sweep s covering it
  * too, on master.
@@ -83,7 +94,7 @@ function profiled() {
   const scenarios = {
     manifest: 'recipes.json',
     runner: 'drive.gd',
-    suites: { smoke: ['a', 'b'] },
+    suites: { smoke: ['a', 'b'], always: ['shot', 'a'] },
     smokeWhen: ['tools/**'],
   }
   const recipe = { args: [], alone: false, early: 0, late: null, lateWait: 1 }
@@ -93,6 +104,7 @@ function profiled() {
     JSON.stringify({
       a: { ...recipe, script: 'a.gd', covers: ['game/'] },
       s: { ...recipe, script: 's.gd', covers: ['game/'], sweep: true },
+      shot: { ...recipe, script: 'shot.gd', shots: true },
     }),
   )
   land(r, 'godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', scenarios }))
@@ -131,4 +143,26 @@ it('a branch holding master that its agent pushed itself still passes the gate a
   expect(result.error).toBeNull()
   expect(gateRuns(r)).toEqual(['verify --quiet', 'scenario run a --quiet'])
   expect(result.data).toMatchObject({ scenarios: { suite: null, scenarios: ['a'] } })
+}, 30_000)
+
+it('--suite plays that profile suite, shot scenarios included, even when the diff calls for none', async () => {
+  const r = profiled()
+  commit(r.wt, 'docs/a.md', '# A\n')
+  const result = await merge(r, { ...pr, suite: 'always', keep: true })
+  expect(result.error).toBeNull()
+  const played = gateRuns(r).filter((run) => run.startsWith('scenario run'))
+  expect(played).toHaveLength(1)
+  expect(defined(played[0]).split(' ')).toEqual(expect.arrayContaining(['shot', 'a']))
+  expect(result.data).toMatchObject({ scenarios: { addedSuite: 'always' } })
+}, 30_000)
+
+it('an unknown --suite stops before the push, naming the suites the profile has', async () => {
+  const r = profiled()
+  commit(r.wt, 'game/b.gd', 'extends Node\n')
+  const tip = originTip(r)
+  const result = await merge(r, { ...pr, suite: 'nightly' })
+  expect(result.error?.code).toBe('UNKNOWN_SUITE')
+  expect(result.error?.message).toContain('always')
+  expect(r.gh.prs()).toEqual([])
+  expect(originTip(r)).toBe(tip)
 }, 30_000)

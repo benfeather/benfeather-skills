@@ -21,6 +21,7 @@ const text = (report: Readonly<Record<string, unknown>>) =>
     pulled: null,
     refresh: null,
     removed: null,
+    closed: [],
     adoptedJobs: [],
     next: null,
     ...report,
