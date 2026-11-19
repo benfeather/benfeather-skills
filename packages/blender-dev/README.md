@@ -39,4 +39,4 @@ bun run check                                   # format, lint, typecheck, tests
 cd tools/blender-dev && bun run test
 ```
 
-The unit tests use a fake Blender; `blender-dev selftest` is the check against a real one. `python/` holds blendkit and the check scripts, which `nix flake check ./nix` lints with ruff and types with basedpyright (`pyrightconfig.json`). The engine controls (slots, GPU lease, memory, jobs) live in `tools/dev-runtime`, shared with godot-dev.
+The unit tests use a fake Blender; `blender-dev selftest` is the check against a real one. `python/` holds blendkit and the check scripts, which `nix flake check` lints with ruff and types with basedpyright (`pyrightconfig.json`). The engine controls (slots, GPU lease, memory, jobs) live in `tools/dev-runtime`, shared with godot-dev.
