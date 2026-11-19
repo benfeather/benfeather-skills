@@ -4,6 +4,7 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
+import { readJobLink, type ChildJobLink } from './job-link.ts'
 import { atomicJson, readJson } from './json-file.ts'
 import { alive } from './process-identity.ts'
 import { ToolError } from './tool-error.ts'
@@ -48,7 +49,7 @@ export const unsettled = (job: Readonly<Pick<JobRecord, 'state'>>): boolean =>
   job.state === 'queued' || job.state === 'running'
 
 /** One process group a job started, written by whichever process started it. */
-export interface ChildRecord {
+export type ChildRecord = Partial<ChildJobLink> & {
   readonly pid: number
   /** The group the child leads; signalling it reaches every descendant that stayed in it. */
   readonly pgid: number
@@ -56,6 +57,8 @@ export interface ChildRecord {
   readonly active: boolean
   readonly command?: readonly string[]
 }
+
+type StoredChild = ChildRecord & { readonly marker?: string }
 
 /** The main checkout's jobs folder, which keeps the jobs of worktrees since removed. */
 const mainJobs = (ws: Workspace) => join(ws.mainRoot, relative(ws.root, ws.state), 'jobs')
@@ -78,21 +81,28 @@ export function sealedHashes(
   return record.artifactHashes ?? {}
 }
 
-/** The process groups a job started, active or not. */
-export function jobChildren(ws: Workspace, id: string): ChildRecord[] {
-  const directory = join(jobDirectory(ws, id), 'children')
+function storedChildren(directory: string): StoredChild[] {
   if (!existsSync(directory)) return []
   return readdirSync(directory)
     .filter((name) => name.endsWith('.json'))
     .flatMap((name) => {
       try {
-        const child = readJson<Omit<ChildRecord, 'pgid'> & { pgid?: number }>(join(directory, name))
+        const child = readJson<Omit<StoredChild, 'pgid'> & { pgid?: number }>(join(directory, name))
         return [{ ...child, pgid: child.pgid ?? child.pid }]
       } catch {
         // A record mid-write is skipped; its writer still owns the child.
         return []
       }
     })
+}
+
+/** The process groups a job started, with any nested jobs they registered. */
+export function jobChildren(ws: Workspace, id: string): ChildRecord[] {
+  const directory = join(jobDirectory(ws, id), 'children')
+  return storedChildren(directory).map(({ marker, ...child }) => ({
+    ...child,
+    ...readJobLink(directory, marker),
+  }))
 }
 
 /** Signals a live child's process group; false when it had already exited. */
@@ -110,11 +120,13 @@ function signalGroup(child: ChildRecord, signal: NodeJS.Signals): boolean {
 /** Signals each live process group the job still owns; SIGKILL also retires their records. */
 export function signalChildren(ws: Workspace, id: string, signal: NodeJS.Signals): number {
   let signalled = 0
-  for (const child of jobChildren(ws, id).filter((c) => c.active)) {
+  const directory = join(jobDirectory(ws, id), 'children')
+  for (const child of storedChildren(directory).filter((c) => c.active)) {
     if (signalGroup(child, signal)) signalled++
     if (signal === 'SIGKILL')
-      atomicJson(join(jobDirectory(ws, id), 'children', `${child.pid}.json`), {
+      atomicJson(join(directory, `${child.pid}.json`), {
         ...child,
+        ...readJobLink(directory, child.marker),
         active: false,
       })
   }

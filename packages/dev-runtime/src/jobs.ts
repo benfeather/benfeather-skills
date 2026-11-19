@@ -6,6 +6,7 @@ import { existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { fileHash } from './file-hash.ts'
+import { publishJobLink } from './job-link.ts'
 import {
   inspectJob,
   jobDirectory,
@@ -156,6 +157,7 @@ export class Job {
   }
   save(): void {
     atomicJson(join(this.directory, 'job.json'), this.record)
+    publishJobLink(this.record.id, this.record.artifacts)
   }
   finish(state: JobRecord['state'], result: unknown): void {
     clearInterval(this.poll)

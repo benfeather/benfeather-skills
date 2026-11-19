@@ -11,10 +11,9 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-import { cleanEnv } from './git.ts'
 import type { MemoryLimit } from './memory.ts'
 import { captureOutput, outputEnd } from './process-output.ts'
-import { ownProcess, stopSignal } from './process-owner.ts'
+import { childEnvironment, ownProcess, stopSignal } from './process-owner.ts'
 import { controlProcess, stopGroup } from './process-stop.ts'
 import { ToolError } from './tool-error.ts'
 
@@ -92,13 +91,13 @@ function readInput(input: string): StaticInput {
 function start(
   program: string,
   command: readonly string[],
-  options: ProcessOptions,
+  options: Readonly<Pick<ProcessOptions, 'cwd' | 'env'>>,
   stdio: readonly [number | undefined, number | undefined],
 ): ChildProcess {
   const [input, log] = stdio
   return spawn(program, command.slice(1), {
     cwd: options.cwd,
-    env: cleanEnv(options.env),
+    env: options.env,
     detached: process.platform !== 'win32',
     stdio: [input ?? 'ignore', log ?? 'pipe', log ?? 'pipe'],
   })
@@ -137,8 +136,9 @@ export async function run(
   signal?.throwIfAborted()
   const fd = openLog(options.log)
   const input = options.input === undefined ? undefined : readInput(options.input)
-  const child = start(program, command, options, [input?.inputFd, fd])
-  const releaseOwnership = ownProcess(child, options.env, command)
+  const env = childEnvironment(options.env)
+  const child = start(program, command, { cwd: options.cwd, env }, [input?.inputFd, fd])
+  const releaseOwnership = ownProcess(child, command, env)
   const limit = options.maxOutput ?? 16000
   const captured = captureOutput(child, limit)
   const drain = outputEnd(child)

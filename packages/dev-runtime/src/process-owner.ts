@@ -1,40 +1,52 @@
 // A run's ties to its job: the record of its process group and the job's cancellation.
 
 import type { ChildProcess } from 'node:child_process'
-import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { basename, dirname, join } from 'node:path'
 
+import { cleanEnv } from './git.ts'
+import { childJobMarkerVariable, readJobLink } from './job-link.ts'
 import { jobSignal, jobVariable } from './jobs.ts'
 import { atomicJson } from './json-file.ts'
 import { processIdentity } from './process-identity.ts'
 import type { ProcessOptions } from './process.ts'
 
+/** Gives each tracked launch its own registration marker, including before its PID is known. */
+export function childEnvironment(extra: ProcessOptions['env']): NodeJS.ProcessEnv {
+  const env = cleanEnv(extra)
+  const jobDir = extra?.[jobVariable]
+  if (jobDir !== undefined && jobDir !== '')
+    env[childJobMarkerVariable] = join(jobDir, 'children', `${randomUUID()}.job-link`)
+  return env
+}
+
 /**
- * Records a detached child's process group in its job (`GODOT_DEV_JOB_DIR` in `env`), so the group
- * is reaped if the job's supervisor dies without stopping it. Returns the release to call once the
- * group is stopped. Use it for every detached child a job spawns without `run()`.
+ * Records a detached child's process group so it can be reaped if the job's supervisor dies. The
+ * release retires the group and saves its nested job's link in the ownership record.
  */
 export function ownProcess(
   child: ChildProcess,
-  env: Readonly<Record<string, string | undefined>> | undefined,
-  command: readonly string[] = [],
+  command: readonly string[],
+  env: Readonly<NodeJS.ProcessEnv>,
 ): () => void {
-  const jobDir = env?.[jobVariable]
-  const pid = child.pid ?? 0
-  const ownership =
-    jobDir !== undefined && jobDir !== '' && pid !== 0
-      ? join(jobDir, 'children', `${pid}.json`)
-      : undefined
+  const pid = child.pid
+  const registration = env[childJobMarkerVariable]
+  if (registration === undefined || pid === undefined) return () => {}
+  const directory = dirname(registration)
+  const marker = basename(registration)
+  const ownership = join(directory, `${pid}.json`)
   const childRecord = {
-    pid: child.pid,
+    pid,
     // Detached children lead their own group, which holds every descendant that stays in it.
-    pgid: child.pid,
-    identity: pid === 0 ? '' : processIdentity(pid),
+    pgid: pid,
+    identity: processIdentity(pid),
     active: true,
     command,
+    marker,
   }
-  if (ownership !== undefined) atomicJson(ownership, childRecord)
+  atomicJson(ownership, childRecord)
   return () => {
-    if (ownership !== undefined) atomicJson(ownership, { ...childRecord, active: false })
+    atomicJson(ownership, { ...childRecord, ...readJobLink(directory, marker), active: false })
   }
 }
 
