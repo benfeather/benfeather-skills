@@ -1,11 +1,12 @@
 import '../src/operations/index.ts'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { atomicJson, Job } from 'dev-runtime'
+import { atomicJson, Job, readJson, run, type Result } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../src/core/operations.ts'
-import { fixture, defined } from './fixtures.ts'
+import { cliPath, fixture, defined } from './fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -73,6 +74,66 @@ it('job inspect summarises a busy job’s children and artifacts within a bounde
   expect(data.artifacts.shown.at(-1)).toEndWith(`tests_case_${ARTIFACTS - 1}.log`)
   expect(data.artifactHashes).toBeUndefined()
 }, 30_000)
+
+it('job inspect links a failed nested CLI job to the log it wrote', async () => {
+  const f = fixture({
+    'godot-dev.json': JSON.stringify({ devShell: 'none', extensions: ['nested.ts'] }),
+    'nested.ts': `import { mkdirSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
+import { define, run, z } from 'godot-dev'
+
+define({
+  name: 'fixture parent',
+  description: 'Run a job that writes a log and fails',
+  schema: z.object({}).strict(),
+  job: true,
+  handler: async ({ env, ws }) => {
+    const child = await run([process.execPath, ${JSON.stringify(cliPath)}, 'fixture', 'child', '--json'], {
+      cwd: ws.root,
+      env,
+    })
+    return JSON.parse(child.output)
+  },
+})
+
+define({
+  name: 'fixture child',
+  description: 'Write a log and fail',
+  schema: z.object({}).strict(),
+  job: true,
+  handler: ({ job }) => {
+    const log = job.log('nested')
+    mkdirSync(dirname(log), { recursive: true })
+    writeFileSync(log, 'output from the nested job')
+    throw new Error('fixture failure')
+  },
+})
+`,
+  })
+  cleanup.push(f.close)
+
+  const parent = await execute('fixture parent', {}, f.ws.root)
+  expect(parent.ok).toBe(true)
+  const child = parent.data as Result
+  expect(child.ok).toBe(false)
+  const childId = defined(child.jobId)
+  const parentId = defined(parent.jobId)
+  const log = join(f.ws.state, 'jobs', childId, 'logs', 'nested.log')
+  expect(readFileSync(log, 'utf8')).toBe('output from the nested job')
+
+  const children = join(f.ws.state, 'jobs', parentId, 'children')
+  const record = defined(readdirSync(children).find((name) => name.endsWith('.json')))
+  expect(readJson(join(children, record))).toMatchObject({ jobId: childId, logPaths: [log] })
+
+  const inspected = await run([process.execPath, cliPath, 'job', 'inspect', parentId, '--json'], {
+    cwd: f.ws.root,
+  })
+  expect(inspected.exitCode).toBe(0)
+  expect(JSON.parse(inspected.output)).toMatchObject({
+    ok: true,
+    data: { children: { shown: [{ active: false, jobId: childId, logPaths: [log] }] } },
+  })
+})
 
 it('job inspect --logs tails the newest logs only, and --full returns the whole record', async () => {
   const { f, id } = busyJob()
