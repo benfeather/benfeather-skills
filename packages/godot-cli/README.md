@@ -34,6 +34,8 @@ godot-dev editor stop
 
 The editor saves `project.godot` as it opens and quits, in its own form (comments dropped, `4096` written as `4096.0`). When that save changed no setting, `editor start`, `restart` and `stop` put back the file in the Git index and report `projectGodotRestored`.
 
+`godot-dev setup` installs the `pre-commit` and `pre-merge-commit` hooks shared by all worktrees. Both run `godot-dev verify --quiet --staged` before Git creates the commit. Git runs `pre-merge-commit` before it writes `MERGE_HEAD`, so that hook sets `GODOT_DEV_CONCLUDING_MERGE=1` to give the gate its merge treatment: the docs' total budget only warns, and `test --changed` runs every test. Run `godot-dev hooks install` to upgrade the hooks in an existing checkout.
+
 `--setup` on `scene shot` and `scene trace` runs a script before capturing. Give its path inside the project as `res://`, a project-relative path, or an absolute path. Keep scratch scripts and their scratch preloads together under one `.tmp/<dir>/`, for example `--setup=res://.tmp/shot/setup.gd`. The private project links that directory at the same resource path.
 
 ## Project profile

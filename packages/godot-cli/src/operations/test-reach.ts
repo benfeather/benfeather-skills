@@ -1,11 +1,12 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { cleanEnv, git, ToolError, type Workspace } from 'dev-runtime'
 
 import { classDeclaration } from '../core/class-cache.ts'
-import { baseOf, gitPath } from '../core/context.ts'
+import { baseOf } from '../core/context.ts'
 import { present } from '../core/narrow.ts'
+import { concludingMerge } from './concluding-merge.ts'
 import {
   loadable,
   reached,
@@ -169,15 +170,6 @@ function gateChanges(ws: Workspace, staged: boolean, base: string): Change[] | u
   ]
 }
 
-/** Whether a merge is being committed, which runs every test. */
-function mergeInProgress(ws: Workspace): boolean {
-  try {
-    return existsSync(gitPath(ws.root, 'MERGE_HEAD'))
-  } catch {
-    return false
-  }
-}
-
 /**
  * Narrows the tests to those the staged or the checkout's change reaches: the checkout's from
  * `base` (a commit; HEAD unless given), its commits since and its uncommitted and new files. A
@@ -189,7 +181,7 @@ export function changeSelection(
   base = 'HEAD',
 ): (tests: readonly string[]) => TestReach {
   return (tests) => {
-    if (mergeInProgress(ws)) return { reason: 'a merge is being committed' }
+    if (concludingMerge(ws)) return { reason: 'a merge is being committed' }
     const changes = gateChanges(ws, staged, base)
     if (changes === undefined) return { reason: 'git could not list the change' }
     return testReach(ws, referenceGraph(ws), tests, { changes, base })

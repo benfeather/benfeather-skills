@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { git } from 'dev-runtime'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 
 import { execute } from '../src/core/operations.ts'
 import { reachNote, runTests } from '../src/operations/gate-tests.ts'
@@ -87,6 +87,10 @@ it("the staged change, the checkout's change and a merge narrow the tests", () =
   expect(changeSelection(f.ws, false)(tests).tests).toEqual(tests)
   f.write('levels/new.gd', 'extends Node\n')
   expect(changeSelection(f.ws, false)(tests).unreached).toEqual(['levels/new.gd'])
+  // The pre-merge-commit hook runs before git writes MERGE_HEAD, so it signals the merge itself.
+  vi.stubEnv('GODOT_DEV_CONCLUDING_MERGE', '1')
+  expect(changeSelection(f.ws, true)(tests)).toEqual({ reason: 'a merge is being committed' })
+  vi.unstubAllEnvs()
   writeFileSync(join(f.ws.root, '.git/MERGE_HEAD'), `${git(f.ws.root, ['rev-parse', 'HEAD'])}\n`)
   expect(changeSelection(f.ws, true)(tests)).toEqual({ reason: 'a merge is being committed' })
 })

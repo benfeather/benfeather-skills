@@ -74,6 +74,7 @@ export function safeguards(ctx: Context): Record<string, unknown> {
       ? 'Claude hooks configured; attachment depends on host'
       : 'none',
     preCommit: existsSync(join(ctx.ws.commonDir, 'hooks/pre-commit')),
+    preMergeCommit: existsSync(join(ctx.ws.commonDir, 'hooks/pre-merge-commit')),
     memory: memoryReport(ctx.ws, ctx.env),
   }
 }
