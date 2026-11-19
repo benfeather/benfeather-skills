@@ -105,8 +105,11 @@ describe('restoreSettingsForm', () => {
   })
 
   it("editor stop leaves a worktree's project.godot as it was when only its form changed", async () => {
-    const { root, f } = editorProject((close) => cleanup.push(close), { 'project.godot': written })
-    const wt = editorWorktree(root, 'side', (close) => cleanup.push(close))
+    const onClose = (close: () => void) => {
+      cleanup.push(close)
+    }
+    const { root, f } = editorProject(onClose, { 'project.godot': written })
+    const wt = editorWorktree(root, 'side', onClose)
     writeFileSync(join(wt, 'project.godot'), saved)
     const stopped = await inProcess(wt, 'editor stop', { grace: 5 }, f.env())
     expect(stopped.error).toBeNull()

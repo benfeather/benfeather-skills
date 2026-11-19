@@ -86,7 +86,7 @@ export async function openEditor(
 export async function editorRestart(
   ctx: Context,
   input: Readonly<{ timeout: number; grace: number }>,
-): Promise<unknown> {
+): Promise<object> {
   assertEditorLane(ctx)
   const started = Date.now()
   const old = openEditors(ctx.ws, true)
