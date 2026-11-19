@@ -65,6 +65,17 @@ function prLine(r: MergeReport): string {
   return `${pr.created ? 'Opened' : 'Found'} PR #${pr.number} ${pr.url}${rewrote}.`
 }
 
+/** The PR's merge, and the issues merge closed itself as GitHub didn't. */
+function landedLines(r: MergeReport): string[] {
+  const lines =
+    r.state === 'merged' && r.pr !== null ? [`Merged PR #${r.pr.number} with a merge commit.`] : []
+  if (r.closed.length > 0)
+    lines.push(
+      `Closed ${r.closed.map((n) => `#${n}`).join(', ')}: GitHub closes issues only from PRs into the default branch, not ${r.into}.`,
+    )
+  return lines
+}
+
 /** The text form of merge's result. */
 export function mergeText(data: unknown): string {
   const r = data as MergeReport
@@ -73,12 +84,7 @@ export function mergeText(data: unknown): string {
   if (r.pushed !== null)
     lines.push(`Pushed ${r.pushed.branch} (${short(r.pushed.commit)}) to ${r.pushed.remote}.`)
   if (r.pr !== null) lines.push(prLine(r))
-  if (r.state === 'merged' && r.pr !== null)
-    lines.push(`Merged PR #${r.pr.number} with a merge commit.`)
-  if (r.closed.length > 0)
-    lines.push(
-      `Closed ${r.closed.map((n) => `#${n}`).join(', ')}: GitHub closes issues only from PRs into the default branch, not ${r.into}.`,
-    )
+  lines.push(...landedLines(r))
   if (r.pulled !== null)
     lines.push(`Pulled ${r.into}: ${short(r.pulled.from)}..${short(r.pulled.to)}.`)
   if (r.refresh !== null) lines.push(refreshLine(r.refresh))
