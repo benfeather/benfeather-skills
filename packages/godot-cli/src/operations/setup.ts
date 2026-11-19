@@ -123,7 +123,7 @@ async function setup(ctx: Context): Promise<unknown> {
 define({
   name: 'hooks install',
   description:
-    'Install the pre-commit and pre-merge-commit hooks, shared by every worktree. Both run the staged gate (godot-dev verify --quiet --staged), pre-merge-commit telling it that it concludes a merge (git writes MERGE_HEAD only after that hook), which skips the Godot steps for a commit of only tools, docs and repository files. Each hook from another installer is kept, with a warning unless it runs the gate too. Setup runs it.',
+    'Install the pre-commit and pre-merge-commit hooks, shared by every worktree. Both run the staged gate (godot-dev verify --quiet --staged), which skips the Godot steps for a commit of only tools, docs and repository files; pre-merge-commit also tells it that it concludes a merge, as git writes MERGE_HEAD only after that hook. Each hook from another installer is kept, with a warning unless it runs the gate too. Setup runs it.',
   schema: z.object({}).strict(),
   handler: (ctx) => installHooks(ctx.ws),
 })
