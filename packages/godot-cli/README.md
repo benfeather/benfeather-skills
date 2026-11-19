@@ -49,6 +49,8 @@ define({
 
 Engine runs take a slot of the repository's engine pool (shared with blender-dev's Blender runs; GPU runs also take the machine's GPU lease), run in a private network namespace (Linux), on a private copy of the project's settings and cache, under a memory cap (`engine.memoryGB`, default 6). Drawn runs (`scene shot`, `scene movie`, drawn scenarios, and an `engine run` without `--headless` given no display) start a private Xvfb display, so nothing opens on the desktop. They pin the Vulkan driver themselves, so `VK_ICD_FILENAMES` and `--gpu-index` don't pick it: `GODOT_DEV_VULKAN_SOFTWARE` and `GODOT_DEV_VULKAN_GPU` name the driver's ICD JSON instead. State, jobs and logs live in the project's `.tmp/godot-dev/`.
 
+Before `test` and other cache-aware engine operations start, godot-dev checks for missing imports and changes to sources or `.import` settings. It refreshes stale imports headlessly. If the editor owns the cache, follow the error’s instructions to run `godot-dev editor refresh`.
+
 The Nix package puts gdtoolkit, ffmpeg, ImageMagick, fontconfig, Git, Node (for the MCP bridge) and, on Linux, Xvfb after the user's own PATH, so a project's dev shell wins. The Godot MCP server is pinned in the workspace's catalog; `mcp addon` installs the matching editor add-on into a project.
 
 ## Develop

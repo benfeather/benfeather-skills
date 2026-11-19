@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
 import { files, type Workspace } from 'dev-runtime'
@@ -46,36 +46,48 @@ function importedSettings(root: string): Map<string, string> {
 }
 
 /** One scan's checkout, with Godot's file index read once, and only if a .import file needs it. */
-interface Scan {
+type Scan = {
   readonly root: string
   readonly settings: () => Map<string, string>
 }
 
-/**
- * Whether the source's import is missing, from other bytes, or from other import settings. A file
- * is hashed only when it is not older than the source's .md5 entry, as after a merge or rebuild
- * (mtimes are compared inclusively, since one clock tick can date both), so a file git rewrote with
- * the same bytes is not stale.
- */
+/** Whether the cache has the outputs for the current sidecar and source bytes. */
 function isStale(scan: Scan, source: string, importText: string): boolean {
-  const dests = destinations(importText)
-  if (dests.length === 0) return false
-  if (dests.some((dest) => !existsSync(join(scan.root, dest)))) return true
+  if (destinations(importText).some((dest) => !existsSync(join(scan.root, dest)))) return true
   const entry = join(scan.root, cacheEntry(source))
   const imported = statSync(entry, { throwIfNoEntry: false })?.mtimeMs
   if (imported === undefined) return true
+
+  // A staging tool can regenerate the settings without a dest_files list, or preserve their mtime.
+  const settings = scan.settings().get(source)
   const since = (path: string) => statSync(join(scan.root, path)).mtimeMs >= imported
-  if (since(`${source}.import`) && scan.settings().get(source) !== md5(importText)) return true
+  if (settings === undefined ? since(`${source}.import`) : settings !== md5(importText)) return true
   if (!since(source)) return false
   const cached = /^source_md5="([0-9a-f]+)"/mu.exec(readFileSync(entry, 'utf8'))?.[1]
   return cached !== md5(readFileSync(join(scan.root, source)))
 }
 
 /**
+ * Marks only the stale assets for reimport in the private project. Godot can skip its hash check
+ * when a rewrite preserves the whole-second mtime. The update list drops those index entries and
+ * the missing .md5 files make Godot rebuild the artifacts when it rescans them.
+ */
+export function invalidatePrivateImports(project: string, assets: readonly string[]): void {
+  if (assets.length === 0 || !existsSync(join(project, '.godot'))) return
+  const editor = join(project, '.godot/editor')
+  mkdirSync(editor, { recursive: true })
+  appendFileSync(
+    join(editor, 'filesystem_update4'),
+    assets.map((source) => `res://${source}\n`).join(''),
+  )
+  for (const source of assets) rmSync(join(project, cacheEntry(source)), { force: true })
+}
+
+/**
  * The assets Godot would load from a stale import cache (.godot/imported/): each source whose
  * .import file names imported files the cache lacks, or whose bytes or import settings differ from
  * those it imported, as a merge, a pull or an asset rebuilt in place leaves them until the next
- * import. A text scan and a stat of each asset, with no engine start.
+ * import. Reads every sidecar and hashes source bytes only when their timestamp could be newer.
  */
 export function staleImports(ws: Workspace): string[] {
   const memo = new Map<string, boolean>()
@@ -87,7 +99,9 @@ export function staleImports(ws: Workspace): string[] {
     .filter(({ source, path }) => {
       if (!existsSync(join(ws.root, source))) return false
       const text = readFileSync(join(ws.root, path), 'utf8')
-      return !/^valid=false$/mu.test(text) && isStale(scan, source, text)
+      return (
+        !/^(?:valid=false|importer="(?:keep|skip)")$/mu.test(text) && isStale(scan, source, text)
+      )
     })
     .map(({ source }) => source)
 }

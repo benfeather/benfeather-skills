@@ -24,7 +24,7 @@ import { z } from 'zod'
 
 import { config, helperRoot } from '../core/config.ts'
 import { editorPids, engine } from '../core/environment.ts'
-import { importCacheDrift } from '../core/import-state.ts'
+import { importCacheDrift, invalidatePrivateImports, staleImports } from '../core/import-state.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
 import { requireSetup } from '../core/setup-state.ts'
 
@@ -160,7 +160,11 @@ function restoreInvalidImports(ws: Workspace): string[] {
   return invalid
 }
 
-export async function importProject(ctx: Context): Promise<unknown> {
+/** Refreshes the checkout's import cache from a private headless project. */
+export async function importProject(
+  ctx: Context,
+  staleAssets?: readonly string[],
+): Promise<unknown> {
   requireSetup(ctx.ws, { importing: true })
   ignoreGenerated(ctx)
   if (editorPids(ctx.ws).length > 0) {
@@ -172,9 +176,11 @@ export async function importProject(ctx: Context): Promise<unknown> {
   // starts, and a failed import ends, with those an import invalidated put back.
   const restored = restoreInvalidImports(ctx.ws).length
   try {
+    const assets = staleAssets ?? staleImports(ctx.ws)
     let last: ProcessResult | undefined
     for (let attempt = 1; attempt <= 3; attempt++) {
       if (attempt > 1) restoreInvalidImports(ctx.ws)
+      invalidatePrivateImports(project, assets)
       last = await engine(ctx.ws, ['--headless', '--editor', '--path', project, '--quit'], {
         env: ctx.env,
         signal: ctx.signal,
@@ -227,10 +233,9 @@ export function firstNames(names: readonly string[]): string {
  * Makes sure Godot's import cache matches the checkout before an engine run loads it, by a text
  * scan with no engine start: the global class cache must hold every first-party `class_name` (a new
  * class a merge brought otherwise fails each script naming it with `Identifier "X" not declared`),
- * and each asset's import must be of its current bytes (a merged or rebuilt asset otherwise fails
- * with `Cannot open file res://.godot/imported/...`). A stale cache is imported under the caller's
- * lease; with an editor open on the checkout, the editor owns the cache, so this fails with
- * STALE_CLASS_CACHE or STALE_IMPORTS instead. Returns null when the cache was current.
+ * and each asset's import must match its current source bytes and settings. A stale cache is
+ * imported under the caller's lease. With an editor open on the checkout, the editor owns the cache
+ * and this fails with STALE_CLASS_CACHE or STALE_IMPORTS. Returns null for a current cache.
  */
 export async function ensureImportCache(ctx: Context): Promise<ImportCacheReport | null> {
   requireSetup(ctx.ws)
@@ -251,7 +256,7 @@ export async function ensureImportCache(ctx: Context): Promise<ImportCacheReport
       true,
     )
   }
-  await importProject(ctx)
+  await importProject(ctx, assets)
   const after = importCacheDrift(ctx.ws)
   const left = [...after.classes, ...after.assets]
   return {
@@ -285,5 +290,5 @@ define({
   job: true,
   exclusive: true,
   dev: true,
-  handler: importProject,
+  handler: (ctx) => importProject(ctx),
 })
