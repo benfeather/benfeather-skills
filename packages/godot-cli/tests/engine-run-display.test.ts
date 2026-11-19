@@ -33,7 +33,10 @@ function setEnv(vars: Readonly<Record<string, string>>): void {
  * Vulkan driver to pin.
  */
 function project() {
-  const f = fixture({ 'project.godot': '[application]\n', 'shows_display.gd': 'extends SceneTree\n' })
+  const f = fixture({
+    'project.godot': '[application]\n',
+    'shows_display.gd': 'extends SceneTree\n',
+  })
   cleanup.push(f.close)
   const bin = join(f.ws.root, '.tmp/xbin')
   mkdirSync(bin, { recursive: true })
@@ -63,21 +66,19 @@ async function shown(root: string, input: Readonly<Record<string, unknown>> = {}
 it('engine run is headless unless render or render run gives it a display', () => {
   const plain = ['--path', '.']
   const marked = markProvidedDisplay({ DISPLAY: ':7' })
-  expect(displayPlan(plain, desktop, undefined).forward).toContain('--headless')
+  expect(displayPlan(plain, desktop).forward).toContain('--headless')
   expect(displayPlan(plain, marked, 'headless').forward).toContain('--headless')
   // --headless after the script's -- is the script's own argument, not Godot's.
-  expect(displayPlan(['-s', 'x.gd', '--', '--headless'], {}, undefined).forward[0]).toBe(
-    '--headless',
-  )
+  expect(displayPlan(['-s', 'x.gd', '--', '--headless'], {}).forward[0]).toBe('--headless')
   expect(displayPlan(['--headless', ...plain], {}, 'software')).toEqual({
     forward: ['--headless', ...plain],
     render: 'headless',
   })
   expect(displayPlan(plain, desktop, 'software')).toEqual({ forward: plain, render: 'software' })
   expect(displayPlan(plain, desktop, 'gpu')).toEqual({ forward: plain, render: 'gpu' })
-  expect(displayPlan(plain, marked, undefined)).toEqual({ forward: plain, render: 'headless' })
+  expect(displayPlan(plain, marked)).toEqual({ forward: plain, render: 'headless' })
   // A marker left behind by a render run whose DISPLAY was since replaced marks nothing.
-  expect(displayPlan(plain, { ...marked, DISPLAY: ':0' }, undefined).forward).toContain('--headless')
+  expect(displayPlan(plain, { ...marked, DISPLAY: ':0' }).forward).toContain('--headless')
 })
 
 it.skipIf(!isolation)(

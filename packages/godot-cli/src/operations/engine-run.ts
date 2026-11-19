@@ -33,19 +33,20 @@ function throughRunner(forward: readonly string[], env: Context['env']) {
 /** Where an engine run draws: Godot's arguments, and the render withDisplay gives it. */
 export type DisplayPlan = Readonly<{
   forward: readonly string[]
-  /** headless leaves the environment's display as it is: unused under --headless, else render run's. */
+  /** Headless leaves the environment's display as it is: unused under --headless, else render run's. */
   render: Render
 }>
 
 /**
- * Where a run draws: on a private Xvfb display when render asks for software or gpu; on render run's
- * display when render is unset inside one; otherwise nowhere, with --headless added to Godot's own
- * arguments unless they hold it. A desktop's display in the environment is never drawn on.
+ * Where a run draws: on a private Xvfb display when render asks for software or gpu; on render
+ * run's display when render is unset inside one; otherwise nowhere, with --headless added to
+ * Godot's own arguments unless they hold it. A desktop's display in the environment is never drawn
+ * on.
  */
 export function displayPlan(
   forward: readonly string[],
   env: Context['env'],
-  render: Render | undefined,
+  render?: Render,
 ): DisplayPlan {
   if (ownArguments(forward).includes('--headless')) return { forward, render: 'headless' }
   if (render !== undefined && render !== 'headless') return { forward, render }

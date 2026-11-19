@@ -75,9 +75,9 @@ const memoryBranch = `  *steady.gd) exec "${process.execPath}" -e "${holdMemory(
  * Godot loading it as the -s script, before the autoloads, logs the compile error that leaves, and
  * engine run's runner (GODOT_DEV_SCRIPT) doesn't; error_then_hang.gd logs a SCRIPT ERROR and
  * no_display.gd Godot's failed display, each then never exiting, as Godot doesn't; shows_display.gd
- * prints its arguments and display; steady.gd holds
- * 64 MB resident for a second and grows.gd grows to 2 GB, 32 MB each 100 ms: a quarter of the
- * watchdog's poll, so the watchdog, not a systemd scope, stops it past 1 GB.
+ * prints its arguments and display; steady.gd holds 64 MB resident for a second and grows.gd grows
+ * to 2 GB, 32 MB each 100 ms: a quarter of the watchdog's poll, so the watchdog, not a systemd
+ * scope, stops it past 1 GB.
  */
 export function fakeEngine(root: string): string {
   const path = join(root, '.tmp/godot')
