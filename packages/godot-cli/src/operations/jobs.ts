@@ -30,7 +30,7 @@ define({
 define({
   name: 'job inspect',
   description:
-    'Show one job’s record: state (a running job queued for Godot slots has waiting: how many and since when), then for a finished scenario run, verify, test or check tools job a one-line tally (each run, step or test with its verdict and a scenario’s iteration, failures first, and how many passed), input, provenance and result, with its lists summarised: artifacts (count, the 10 newest) and children, the process groups it started (count, how many run, the 8 running or newest, each command cut to its first and last 4 arguments); digests left out. Poll it to follow a running job or diagnose a failed one; --logs adds the tails of its 20 newest logs, --full returns the whole record.',
+    'Show one job’s record: state (a running job queued for Godot slots has waiting: how many and since when), then for a finished scenario run, verify, test or check tools job a one-line tally (each run, step or test with its verdict and a scenario’s iteration, failures first, and how many passed), input, provenance and result, with its lists summarised: artifacts (count, the 10 newest) and children, the process groups it started (count, how many run, the 8 running or newest, each command cut to its first and last 4 arguments). Each shown child job includes its ID and log paths. Digests are left out. Poll it to follow a running job or diagnose a failed one; --logs adds the tails of its 20 newest logs, --full returns the whole record.',
   schema: z
     .object({
       id: jobId,
