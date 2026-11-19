@@ -32,12 +32,12 @@ it("hooks install keeps another installer's hook, warning when only a comment na
   const root = repo('#!/bin/sh\n# godot-dev verify\nexec lefthook run pre-commit\n')
   const data = (await execute('hooks install', {}, root)).data as Record<string, unknown>
   expect(data['installed']).toBe(false)
-  expect(data['warning']).toContain('commits here skip the gate')
+  expect(data['warning']).toContain('commits through this hook skip the gate')
 })
 
 it("hooks install keeps another installer's hook that runs the gate, without a warning", async () => {
   const root = repo('#!/bin/sh\nexec godot-dev verify --quiet --staged\n')
-  expect((await execute('hooks install', {}, root)).data).toEqual({
+  expect((await execute('hooks install', {}, root)).data).toMatchObject({
     installed: false,
     kept: join(root, '.git/hooks/pre-commit'),
     reason: 'Another installer wrote it, and it runs the gate too.',

@@ -20,7 +20,7 @@ function runsGate(hook: string): boolean {
 }
 
 /** Another installer's hook, which is kept: with a warning unless it runs the gate too. */
-function keptHook(path: string, existing: string): unknown {
+function keptHook(path: string, existing: string) {
   return runsGate(existing)
     ? {
         installed: false,
@@ -31,7 +31,7 @@ function keptHook(path: string, existing: string): unknown {
         installed: false,
         kept: path,
         warning:
-          'Another installer wrote it, and it does not run godot-dev verify, so commits here skip the gate. Merge the two by hand.',
+          'Another installer wrote it, and it does not run godot-dev verify, so commits through this hook skip the gate. Merge the two by hand.',
       }
 }
 
@@ -43,18 +43,25 @@ echo 'godot-dev is not on PATH, so the gate cannot run. Install it, or commit wi
 exit 1
 `
 
+function installHook(path: string) {
+  const existing = existsSync(path) ? readFileSync(path, 'utf8') : ''
+  // Another installer's hook is never overwritten, so setup goes on beside it.
+  if (existing !== '' && !existing.includes(hookMarker)) return keptHook(path, existing)
+  if (existing !== hookScript) writeFileSync(path, hookScript)
+  chmodSync(path, 0o755)
+  return { installed: true, path }
+}
+
 function installHooks(ws: Workspace): unknown {
   if (!ws.hasGit) return { installed: false, reason: 'Project has no Git repository.' }
   if (process.env['CLAUDE_CODE_REMOTE'] === 'true')
     return { installed: false, reason: 'Cloud session: the gate runs where its branch lands.' }
-  const path = join(ws.commonDir, 'hooks/pre-commit')
-  const existing = existsSync(path) ? readFileSync(path, 'utf8') : ''
-  // Another installer's hook is never overwritten, so setup goes on beside it.
-  if (existing !== '' && !existing.includes(hookMarker)) return keptHook(path, existing)
-  mkdirSync(join(ws.commonDir, 'hooks'), { recursive: true })
-  writeFileSync(path, hookScript)
-  chmodSync(path, 0o755)
-  return { installed: true, path }
+  const hooks = join(ws.commonDir, 'hooks')
+  mkdirSync(hooks, { recursive: true })
+  return {
+    ...installHook(join(hooks, 'pre-commit')),
+    preMergeCommit: installHook(join(hooks, 'pre-merge-commit')),
+  }
 }
 
 async function allowDirenv(ctx: Context): Promise<void> {
@@ -110,14 +117,14 @@ async function setup(ctx: Context): Promise<unknown> {
 define({
   name: 'hooks install',
   description:
-    "Install the pre-commit hook that runs the gate (godot-dev verify --quiet --staged, which skips the Godot steps for a commit of only tools, docs and repository files), shared by every worktree; another installer's hook is kept, with a warning unless it runs the gate too. Setup runs it.",
+    'Install the pre-commit and pre-merge-commit hooks, shared by every worktree. Both run the staged gate (godot-dev verify --quiet --staged), which skips the Godot steps for a commit of only tools, docs and repository files. Each hook from another installer is kept, with a warning unless it runs the gate too. Setup runs it.',
   schema: z.object({}).strict(),
   handler: (ctx) => installHooks(ctx.ws),
 })
 define({
   name: 'setup',
   description:
-    "Ready a clone or worktree: the project's own Bun packages (when it has a bun.lock), LFS, the pre-commit hook, MCP host registration, ignored folders and the import cache. Run it once in each new checkout, first: until it has, the operations that start Godot (verify, test, scenario run, engine run, play, merge) refuse it with SETUP_REQUIRED. It also recovers a checkout a run before it imported with LFS pointers (see import).",
+    "Ready a clone or worktree: the project's own Bun packages (when it has a bun.lock), LFS, the commit and merge hooks, MCP host registration, ignored folders and the import cache. Run it once in each new checkout, first: until it has, the operations that start Godot (verify, test, scenario run, engine run, play, merge) refuse it with SETUP_REQUIRED. It also recovers a checkout a run before it imported with LFS pointers (see import).",
   schema: z.object({}).strict(),
   job: true,
   exclusive: true,

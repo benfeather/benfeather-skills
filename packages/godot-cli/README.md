@@ -21,6 +21,8 @@ godot-dev selftest        # godot-dev's own commands against this machine's Godo
 
 `--json` prints one result, `{version, ok, operation, jobId, data, error}`. Arguments for Godot or the game follow `--`. Long work runs as a job: `job start`, then `job wait`.
 
+`godot-dev setup` installs the `pre-commit` and `pre-merge-commit` hooks shared by all worktrees. Both run `godot-dev verify --quiet --staged` before Git creates the commit. Run `godot-dev hooks install` to upgrade the hooks in an existing checkout.
+
 ## Project profile
 
 A `godot-dev.json` beside `project.godot` is optional; `godot-dev init` writes one with the defaults. [project.schema.json](project.schema.json) describes every field, and unknown fields fail. Without one, godot-dev formats and lints GDScript with gdtoolkit, compiles scripts with warnings as errors, and runs every `*_test.gd` under `tests/` through the vendored GUT (`addons/gut/`).
