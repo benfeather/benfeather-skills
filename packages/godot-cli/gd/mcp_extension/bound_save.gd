@@ -5,7 +5,7 @@ extends RefCounted
 ## it.
 
 const ScenePaths := preload("scene_paths.gd")
-const SceneState := preload("scene_state.gd")
+const SceneStates := preload("scene_state.gd")
 
 
 ## Saves the edited scene once the filesystem is idle and the dispatch frame is left, refusing
@@ -15,14 +15,14 @@ static func save_scene(params: Dictionary) -> Dictionary:
 	var scene := str(params.get("scene", ""))
 	var refusal := _guard(params)
 	if not refusal.is_empty():
-		return SceneState.failed(refusal, SceneState.UNKNOWN)
+		return SceneStates.failed(refusal, SceneStates.UNKNOWN)
 	var before := FileAccess.get_md5(scene)
 	if not await MCPToolkitSafeSceneOps.wait_for_scan_idle():
 		return _unsaved(params, before, "the filesystem is still scanning")
 	await (Engine.get_main_loop() as SceneTree).process_frame
 	refusal = _guard(params)
 	if not refusal.is_empty():
-		return SceneState.failed(refusal, SceneState.UNKNOWN)
+		return SceneStates.failed(refusal, SceneStates.UNKNOWN)
 	# The toolkit's save guards the save's re-entrant main-loop pump. It yields one more frame
 	# first, a gap the check of the written file below covers.
 	var saved := await MCPToolkitSafeSceneOps.save_scene()
@@ -99,6 +99,6 @@ static func _unsaved(params: Dictionary, before: String, problem: String) -> Dic
 	var scene := str(params.get("scene", ""))
 	var error := MCPToolkitError.fail("SAVE_FAILED", "Saving %s failed: %s." % [scene, problem])
 	var is_confirmed := _guard(params).is_empty() and FileAccess.get_md5(scene) == before
-	return SceneState.failed(
-		error, SceneState.REPLACED_UNSAVED if is_confirmed else SceneState.UNKNOWN
+	return SceneStates.failed(
+		error, SceneStates.REPLACED_UNSAVED if is_confirmed else SceneStates.UNKNOWN
 	)

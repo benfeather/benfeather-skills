@@ -21,7 +21,7 @@ const BoundSave := preload("bound_save.gd")
 const Plan := preload("plan.gd")
 const ReplacePlan := preload("replace_plan.gd")
 const ReplaceSteps := preload("replace_steps.gd")
-const SceneState := preload("scene_state.gd")
+const SceneStates := preload("scene_state.gd")
 const Transaction := preload("transaction.gd")
 
 ## The bundle's version: godot-dev overwrites a project's bundle only when its copy of this script
@@ -74,7 +74,7 @@ func _replace_instance(params: Dictionary) -> Dictionary:
 	if not refusal.is_empty():
 		if plan.fresh != null:
 			plan.fresh.free()
-		return SceneState.failed(refusal, SceneState.UNCHANGED)
+		return SceneStates.failed(refusal, SceneStates.UNCHANGED)
 	return _execute(plan, ReplaceSteps.transaction_of(plan))
 
 
@@ -105,13 +105,13 @@ func _execute(plan: Plan, transaction: Transaction) -> Dictionary:
 		var error := MCPToolkitError.fail(
 			"INVALID_STATE", unknown % [said, plan.root.scene_file_path]
 		)
-		return SceneState.failed(error, SceneState.UNKNOWN)
+		return SceneStates.failed(error, SceneStates.UNKNOWN)
 	plan.fresh.free()
 	var undone := (
 		"The replacement didn't take (%s), so its steps were undone and the scene is "
 		+ "unchanged."
 	)
-	return SceneState.failed(MCPToolkitError.fail("FAILED", undone % said), SceneState.UNCHANGED)
+	return SceneStates.failed(MCPToolkitError.fail("FAILED", undone % said), SceneStates.UNCHANGED)
 
 
 ## Saves the edited scene, bound to the replacement replace_instance made (bound_save.gd).

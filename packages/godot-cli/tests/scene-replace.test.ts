@@ -157,7 +157,7 @@ it('with the editor open, installs the extension in its own session, then replac
   expect(result.error).toBeNull()
   expect(result.data).toMatchObject({
     route: 'editor',
-    extensionInstalled: [...helperPaths, extensionPath],
+    extensionInstalled: expect.arrayContaining([...helperPaths, extensionPath]),
   })
   const [install, replace, save] = calls.map((batch) => batch.map((call) => call.name))
   expect(install).toContain('script_write')

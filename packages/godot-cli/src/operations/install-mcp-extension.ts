@@ -1,9 +1,10 @@
 import { lstatSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 import { ToolError } from 'dev-runtime'
 
 import { helperRoot } from '../core/config.ts'
+import { installOrder } from './extension-order.ts'
 import { extensionProtocolMatches, type ProbeCall } from './extension-protocol-matches.ts'
 import { extensionSource, type ExtensionMatch } from './extension-source.ts'
 import { extensionPath } from './mcp-extension.ts'
@@ -183,14 +184,15 @@ function report(
 /**
  * Installs every script of the bundle folder over a recognised older bundle or at vacant paths, as
  * one unit: while any copy is newer or edited, it writes none of them, and a skipped script's note
- * names the copy that held it. The helpers are written before the main script. The main script's
- * VERSION dates the bundle, and the editor's registered protocol is checked before a newer bundle
- * is reused.
+ * names the copy that held it. Each script is written after the scripts it preloads. The main
+ * script's VERSION dates the bundle, and the editor's registered protocol is checked before a newer
+ * bundle is reused.
  *
  * @param root - Project checkout holding the extension.
  * @param mode - Editor callbacks or the offline add-on install's overwrite preference.
  * @param bundle - Directory containing godot-dev's shipped extension scripts.
- * @returns Each script's previous state, whether it was installed, and any skip note, main last.
+ * @returns Each script's previous state, whether it was installed, and any skip note, in install
+ *   order.
  * @throws EXTENSION_PATH_BLOCKED when a non-directory or non-regular entry occupies the install
  *   path, in either mode. In editor mode, EXTENSION_UNRECOGNISED for an edited or unknown copy and
  *   EXTENSION_INCOMPATIBLE when a newer bundle's registered commands don't accept mode.tools.
@@ -204,14 +206,11 @@ export async function installMcpExtension(
   bundle = join(helperRoot, 'mcp_extension'),
 ): Promise<readonly ExtensionOutcome[]> {
   const missingDirs = missingDirectories(root)
-  const main = basename(extensionPath)
-  // The main script goes last, so the editor never loads it before the helpers it preloads.
-  const inspected = readdirSync(bundle, { withFileTypes: true })
+  const names = readdirSync(bundle, { withFileTypes: true })
     .filter((entry) => entry.isFile() && entry.name.endsWith('.gd'))
     .map(({ name }) => name)
-    .toSorted()
-    .toSorted((a, b) => Number(a === main) - Number(b === main))
-    .map((name) => inspect(root, bundle, name))
+  const sources = new Map(names.map((name) => [name, readFileSync(join(bundle, name), 'utf8')]))
+  const inspected = installOrder(sources).map((name) => inspect(root, bundle, name))
   const relation = relationOf(inspected)
   const scripts = inspected.map((script) => ({ ...script, found: stateOf(script.match, relation) }))
   const writes = writesFor(scripts, mode)
