@@ -1,7 +1,7 @@
 import '../../src/registry.ts'
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdirSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import {
@@ -9,6 +9,7 @@ import {
   inspectJob,
   Job,
   jobChildren,
+  pidNamespace,
   processIdentity,
   type Workspace,
 } from 'dev-runtime'
@@ -29,11 +30,12 @@ afterEach(() => {
 })
 
 /** A pid namespace other than this process's, as an escalated sandbox's run records. */
-const elsewhere = 'pid:[1]'
+const elsewhere = '0:1'
 
-/** Whether `pid` still runs, or waits to be reaped. */
-function running(pid: number): boolean {
-  return processIdentity(pid) !== String(pid)
+/** Whether `child` exits within a moment, as a signal it got would make it. */
+async function exitsSoon(child: ChildProcess): Promise<boolean> {
+  const exited = once(child, 'exit').then(() => true)
+  return Promise.race([exited, Bun.sleep(300).then(() => false)])
 }
 
 /** A running engine-run job, recorded by `record`. */
@@ -75,14 +77,13 @@ it("a cancel that can't observe a job's child says so, and keeps its records for
   expect(blind.data).toMatchObject({ state: 'running', unverified: { children: [pid] } })
   expect(inspectJob(f.ws, id).state).toBe('running')
   expect(jobChildren(f.ws, id)).toMatchObject([{ pid, active: true }])
-  expect(running(pid)).toBe(true)
+  expect(await exitsSoon(godot)).toBe(false)
 
   // The retry runs where the records were written: they name its own namespace.
-  record(join(f.ws.state, 'jobs', id), readlinkSync('/proc/self/ns/pid'), pid)
+  record(join(f.ws.state, 'jobs', id), pidNamespace(), pid)
   const retried = await cancelJob(f.ws, id, 0)
   expect(retried.unverified).toBeUndefined()
   expect(retried.state).toBe('interrupted')
   expect(jobChildren(f.ws, id)).toMatchObject([{ pid, active: false }])
-  await once(godot, 'exit')
-  expect(running(pid)).toBe(false)
+  expect(await exitsSoon(godot)).toBe(true)
 })
