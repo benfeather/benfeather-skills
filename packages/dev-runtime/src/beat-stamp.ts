@@ -25,3 +25,28 @@ export function beatStamp(): BeatStamp | null {
   const monotonicMs = clockMs('monotonic')
   return boot === null || monotonicMs === null ? null : { boot, monotonicMs }
 }
+
+/**
+ * A beat's text: its stamp, which one-look readers age it by (staleOnSight), or nothing where the
+ * clocks are unknown, leaving them its mtime.
+ */
+export function stampText(): string {
+  const stamp = beatStamp()
+  return stamp === null ? '' : JSON.stringify(stamp)
+}
+
+/** The stamp a heartbeat's text records, or undefined for a bare touch or a torn write. */
+export function parseStamp(text: string): BeatStamp | undefined {
+  try {
+    const value: unknown = JSON.parse(text)
+    if (typeof value !== 'object' || value === null) return undefined
+    const { boot, monotonicMs } = value as Partial<Record<keyof BeatStamp, unknown>>
+    return typeof boot === 'string' &&
+      typeof monotonicMs === 'number' &&
+      Number.isFinite(monotonicMs)
+      ? { boot, monotonicMs }
+      : undefined
+  } catch {
+    return undefined
+  }
+}

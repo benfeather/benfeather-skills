@@ -19,10 +19,10 @@ function guardPath(): string {
 
 it('only one recovery holds the guard at a time', () => {
   const guard = guardPath()
-  const leave = enterRecovery(guard)
-  expect(leave).toBeDefined()
+  const recovery = enterRecovery(guard)
+  expect(recovery?.owns()).toBe(true)
   expect(enterRecovery(guard)).toBeUndefined()
-  leave?.()
+  recovery?.leave()
   expect(enterRecovery(guard)).toBeDefined()
 })
 
@@ -34,9 +34,10 @@ it('a recovery that stalled past its guard leaves the guard another recovery too
   // The next waiter clears the abandoned guard, and a third takes it afresh.
   expect(enterRecovery(guard)).toBeUndefined()
   const fresh = enterRecovery(guard)
-  expect(fresh).toBeDefined()
-  stalled?.()
+  expect(fresh?.owns()).toBe(true)
+  expect(stalled?.owns()).toBe(false)
+  stalled?.leave()
   expect(existsSync(guard)).toBe(true)
-  fresh?.()
+  fresh?.leave()
   expect(existsSync(guard)).toBe(false)
 })

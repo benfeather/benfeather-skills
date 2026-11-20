@@ -5,10 +5,18 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-/** Whether the guard has stood for 5 s, so the recovery holding it died or stalled. */
+import { errorCode } from './error-code.ts'
+
+/** How long a guard, or a lock with no owner yet, stands before it reads abandoned. */
+export const abandonedMs = 5000
+
+/** A recovery holding its guard: whether it still does, and its release. */
+export type Recovery = Readonly<{ owns: () => boolean; leave: () => void }>
+
+/** Whether the guard has stood abandonedMs, so the recovery holding it died or stalled. */
 function abandoned(guard: string): boolean {
   try {
-    return Date.now() - statSync(guard).mtimeMs > 5000
+    return Date.now() - statSync(guard).mtimeMs > abandonedMs
   } catch {
     return false
   }
@@ -23,26 +31,34 @@ function tokenOf(guard: string): string | undefined {
 }
 
 /**
- * Takes the recovery guard `guard`, held for moments, returning its release; undefined when another
- * recovery holds it. One abandoned by a recovery that died or stalled is cleared for the next look,
- * and the release of a recovery whose guard was cleared leaves the guard another took since.
+ * Takes the recovery guard `guard`, held for moments; undefined when another recovery holds it. One
+ * abandoned by a recovery that died or stalled is cleared for the next look, and the release of a
+ * recovery whose guard was cleared leaves the guard another took since.
  */
-export function enterRecovery(guard: string): (() => void) | undefined {
+export function enterRecovery(guard: string): Recovery | undefined {
   try {
     mkdirSync(guard)
   } catch (error) {
-    if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) throw error
+    if (errorCode(error) !== 'EEXIST') throw error
     if (abandoned(guard)) rmSync(guard, { recursive: true, force: true })
     return undefined
   }
   const token = randomUUID()
   try {
-    writeFileSync(join(guard, 'token'), token)
+    // Exclusive: a recovery that stalled after its mkdir, while its guard was cleared and taken
+    // again, finds the new holder's token and backs off rather than overwrite it.
+    writeFileSync(join(guard, 'token'), token, { flag: 'wx' })
   } catch {
-    // Cleared already by a waiter that judged it abandoned, or unwritable: no recovery runs under it.
+    // Cleared or taken again already, or unwritable: no recovery runs under it.
     return undefined
   }
-  return () => {
-    if (tokenOf(guard) === token) rmSync(guard, { recursive: true, force: true })
+  const owns = () => tokenOf(guard) === token
+  return {
+    owns,
+    // Not atomic: a guard cleared and taken again between the check and the removal is removed
+    // too. That window is microseconds, where the token closes the seconds-long one.
+    leave: () => {
+      if (owns()) rmSync(guard, { recursive: true, force: true })
+    },
   }
 }

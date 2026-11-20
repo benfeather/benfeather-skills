@@ -3,7 +3,7 @@
 
 import { readFileSync, statSync } from 'node:fs'
 
-import { beatStamp, type BeatStamp } from './beat-stamp.ts'
+import { beatStamp, parseStamp, type BeatStamp } from './beat-stamp.ts'
 import { heartbeatTiming } from './heartbeat.ts'
 import { sleptMs } from './slept-ms.ts'
 
@@ -17,30 +17,14 @@ function readBeat(path: string): { mtimeMs: number; text: string } | undefined {
   }
 }
 
-/** The stamp a heartbeat's text records, or undefined for a bare touch or a torn write. */
-function parseStamp(text: string): BeatStamp | undefined {
-  try {
-    const value: unknown = JSON.parse(text)
-    if (typeof value !== 'object' || value === null) return undefined
-    const { boot, monotonicMs } = value as Partial<Record<keyof BeatStamp, unknown>>
-    return typeof boot === 'string' &&
-      typeof monotonicMs === 'number' &&
-      Number.isFinite(monotonicMs)
-      ? { boot, monotonicMs }
-      : undefined
-  } catch {
-    return undefined
-  }
-}
-
 /**
- * Whether the heartbeat at `path` reads stale at one look. A beat stamped with its boot and
- * monotonic time (beatStamp) is stale from another boot, or once staleMs old on CLOCK_MONOTONIC,
- * which stops while the machine sleeps as the beat does. An unstamped one is stale once its
- * wall-clock age, less all the time the machine has slept since boot, is over staleMs, so no
- * suspend makes a live holder look dead. A missing file, or a sleep that can't be read, proves
- * nothing, so it is never stale. The clocks default to the machine's: `slept`, the time it has
- * slept since boot (sleptMs), and `now`, this moment as a beat's stamp (beatStamp).
+ * Whether the heartbeat at `path` reads stale at one look: a stamped beat from another boot or
+ * staleMs old on CLOCK_MONOTONIC, or an unstamped one whose wall-clock age, less all the time the
+ * machine has slept since boot, is over staleMs. A missing file or unreadable clocks prove
+ * nothing.
+ *
+ * @param clocks - `slept`, the time the machine has slept since boot (default sleptMs), and `now`,
+ *   this moment as a beat's stamp (default beatStamp).
  */
 export function staleOnSight(
   path: string,

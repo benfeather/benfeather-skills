@@ -3,20 +3,11 @@
 
 import { existsSync, writeFileSync } from 'node:fs'
 
-import { beatStamp } from './beat-stamp.ts'
+import { stampText } from './beat-stamp.ts'
 import { cancelRequest } from './cancel-request.ts'
 import { heartbeatTiming } from './heartbeat.ts'
 import { jobHeartbeat } from './job-heartbeat.ts'
 import { wrapperEnded } from './wrapper-ended.ts'
-
-/**
- * A beat's text: its stamp, which one-look readers age it by (staleOnSight), or nothing where the
- * clocks are unknown, leaving them its mtime.
- */
-function stampText(): string {
-  const stamp = beatStamp()
-  return stamp === null ? '' : JSON.stringify(stamp)
-}
 
 /**
  * Starts the job in `directory`'s heartbeat, and returns the check its owner polls: true once a

@@ -90,7 +90,12 @@ it('a foreign slot record its owner removed is watched no more once the folder i
   writeFileSync(file, JSON.stringify(holder))
   reap(holders)
   expect(heartbeatWatches.has(file)).toBe(true)
+  // A watch in another folder, which this listing says nothing about, stays.
+  const other = join(holders, '..', 'queue', 'ticket.json')
+  heartbeatWatches.set(other, { mtimeMs: 0, since: Date.now() })
   rmSync(file)
   reap(holders)
   expect(heartbeatWatches.has(file)).toBe(false)
+  expect(heartbeatWatches.has(other)).toBe(true)
+  heartbeatWatches.delete(other)
 })

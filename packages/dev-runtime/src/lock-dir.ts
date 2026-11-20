@@ -15,10 +15,11 @@ import {
 import { join } from 'node:path'
 
 import { beatRecord } from './beat-record.ts'
+import { errorCode } from './error-code.ts'
 import { heartbeatWatches } from './heartbeat-watches.ts'
 import { holderGone } from './holder-gone.ts'
 import { processRecord } from './process-record.ts'
-import { enterRecovery } from './recovery-guard.ts'
+import { abandonedMs, enterRecovery } from './recovery-guard.ts'
 import { ToolError } from './tool-error.ts'
 
 /** Who holds a lock: its process, a token for this take, its command and when it took it. */
@@ -66,15 +67,16 @@ export function releaseLock(directory: string, token: string): void {
  * that take and taken the lock afresh since this one judged it, and a fresh take is never moved.
  */
 export function recoverLock(directory: string, stale: LockOwner | undefined): void {
-  const leave = enterRecovery(`${directory}.recovering`)
-  if (leave === undefined) return
+  const recovery = enterRecovery(`${directory}.recovering`)
+  if (recovery === undefined) return
   let tombstone: string | undefined
   try {
     // A take judged abandoned (no owner yet) must still be ownerless and abandoned: a fresh taker
     // may be between its mkdir and its owner write.
     const taken =
       stale === undefined ? !isAbandoned(directory) : readOwner(directory)?.token !== stale.token
-    if (taken) return
+    // A recovery that stalled past its guard's 5 s may have lost the guard to the next one.
+    if (taken || !recovery.owns()) return
     tombstone = `${directory}.stale-${randomUUID()}`
     renameSync(directory, tombstone)
     heartbeatWatches.delete(join(directory, 'owner.json'))
@@ -82,7 +84,7 @@ export function recoverLock(directory: string, stale: LockOwner | undefined): vo
     // Its holder, judged dead wrongly, released it meanwhile.
     if (errorCode(error) !== 'ENOENT') throw error
   } finally {
-    leave()
+    recovery.leave()
   }
   // Outside the guard, which the rename alone needs, so it is held for moments.
   if (tombstone !== undefined) rmSync(tombstone, { recursive: true, force: true })
@@ -95,7 +97,7 @@ export function recoverLock(directory: string, stale: LockOwner | undefined): vo
  */
 export function isAbandoned(directory: string): boolean {
   try {
-    return Date.now() - statSync(directory).mtimeMs > 5000
+    return Date.now() - statSync(directory).mtimeMs > abandonedMs
   } catch (error) {
     if (errorCode(error) === 'ENOENT') return false
     throw error
@@ -146,12 +148,6 @@ function claimLock(directory: string, owner: LockOwner, lost: (() => void) | und
     // Only the temporary file is surely this take's: the directory may now be another's.
     rmSync(temp, { force: true })
   }
-}
-
-function errorCode(error: unknown): string | undefined {
-  return error instanceof Error && 'code' in error && typeof error.code === 'string'
-    ? error.code
-    : undefined
 }
 
 /** The owner recorded in `file` of a lock directory, or undefined while it is being written. */
