@@ -151,7 +151,8 @@ def _settings_group_aside():
     """Within it, the open file's glTF Material Output group, if any, goes by another name; its
     name is put back after, even on error. The glTF importer reuses any group by that name and
     assumes it has its own Blender's sockets (io_scene_gltf2 5.2 reads "Iridescence Factor"), so
-    an older group, or the Occlusion-only one materials.occlusion_output builds, breaks it."""
+    an older group, or the Occlusion-only one materials.occlusion_output builds, breaks it.
+    Upstream: KhronosGroup/glTF-Blender-IO#2746 (closed unresolved); drop this once fixed."""
     group = bpy.data.node_groups.get(materials.GLTF_OUTPUT)
     if group is None:
         yield
