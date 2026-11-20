@@ -1,23 +1,43 @@
-import { mkdtempSync, rmSync, type WriteFileOptions, type writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  rmSync,
+  utimesSync,
+  type renameSync,
+  type WriteFileOptions,
+  type writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { afterEach, expect, it, vi } from 'vitest'
 
+import { heartbeatWatches } from '../src/heartbeat-watches.ts'
 import { newOwner, readOwner, recoverLock, takeLock } from '../src/index.ts'
+import { staleHeartbeat } from '../src/stale-heartbeat.ts'
 
 // The file system is the seam: a waiter's recovery runs once, just before or just after the taker
 // writes its owner record, as a slow or full disk lets it.
 const race = vi.hoisted(() => ({
   beforeWrite: undefined as (() => void) | undefined,
   afterWrite: undefined as (() => void) | undefined,
+  afterRename: undefined as (() => void) | undefined,
 }))
 vi.mock('node:fs', async (importOriginal) => {
   const fs = await importOriginal<
-    Readonly<Record<string, unknown>> & { writeFileSync: typeof writeFileSync }
+    Readonly<Record<string, unknown>> & {
+      writeFileSync: typeof writeFileSync
+      renameSync: typeof renameSync
+    }
   >()
   return {
     ...fs,
+    renameSync: (from: string, to: string) => {
+      fs.renameSync(from, to)
+      const after = race.afterRename
+      race.afterRename = undefined
+      after?.()
+    },
     writeFileSync: (path: string, data: string, options?: Readonly<WriteFileOptions>) => {
       const before = race.beforeWrite
       race.beforeWrite = undefined
@@ -34,6 +54,7 @@ const roots: string[] = []
 afterEach(() => {
   race.beforeWrite = undefined
   race.afterWrite = undefined
+  race.afterRename = undefined
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
 
@@ -75,4 +96,31 @@ it("a second waiter's recovery of a stale lock leaves the first waiter's fresh t
   expect(takeLock(lock, first)).toBe(true)
   recoverLock(lock, stale)
   expect(readOwner(lock)?.token).toBe(first.token)
+})
+
+it("a recovery that finds another's fresh take leaves it whole, though a third waiter tries the lock meanwhile", () => {
+  const lock = lockDirectory()
+  const stale = { ...newOwner('dead holder'), pid: 2147483647 }
+  const first = newOwner('first waiter')
+  expect(takeLock(lock, first)).toBe(true)
+  let thirdTook = false
+  race.afterRename = () => {
+    thirdTook = takeLock(lock, newOwner('third waiter'))
+  }
+  recoverLock(lock, stale)
+  expect(thirdTook).toBe(false)
+  expect(readOwner(lock)?.token).toBe(first.token)
+})
+
+it('a stale take recovered here is watched no more', () => {
+  const lock = lockDirectory()
+  const stale = { ...newOwner('dead holder'), pid: 2147483647, namespace: '0:1' }
+  expect(takeLock(lock, stale)).toBe(true)
+  const file = `${lock}/owner.json`
+  const long = new Date(Date.now() - 10 * 60_000)
+  utimesSync(file, long, long)
+  staleHeartbeat(file)
+  recoverLock(lock, stale)
+  expect(existsSync(lock)).toBe(false)
+  expect(heartbeatWatches.has(file)).toBe(false)
 })

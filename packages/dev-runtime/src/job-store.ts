@@ -146,15 +146,15 @@ export function signalChildren(ws: Workspace, id: string, signal: NodeJS.Signals
 }
 
 /**
- * The job `id`'s record; one whose owner died unsettled (ownerGone) reads interrupted, and its
- * copies are reaped.
+ * The job `id`'s record; one whose owner died unsettled (ownerGone, at a glance) reads interrupted,
+ * and its copies are reaped.
  */
 export function inspectJob(ws: Workspace, id: string): JobRecord {
   if (!/^[a-zA-Z0-9_.-]+$/u.test(id)) throw new ToolError('INVALID_JOB_ID', 'Invalid job ID.')
   const path = join(jobDirectory(ws, id), 'job.json')
   if (!existsSync(path)) throw new ToolError('JOB_NOT_FOUND', `No job ${id}`)
   const job = readJson<JobRecord>(path)
-  if (unsettled(job) && ownerGone(jobDirectory(ws, id), job)) {
+  if (unsettled(job) && ownerGone(jobDirectory(ws, id), job, { glance: true })) {
     job.state = 'interrupted'
     job.finishedAt = new Date().toISOString()
     atomicJson(path, job)

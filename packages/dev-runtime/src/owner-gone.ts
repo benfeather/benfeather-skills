@@ -6,13 +6,13 @@ import { jobHeartbeat } from './job-heartbeat.ts'
 
 /**
  * Whether the owner of the job in `directory` has died (holderGone), its heartbeat the job's. A
- * reader that has only just looked, such as a fresh `job status`, can't yet call a foreign owner
- * dead: that takes a watch of staleMs.
+ * reader that looks once (`glance`), such as `job status`, also judges a foreign owner at that one
+ * look.
  */
 export function ownerGone(
   directory: string,
   owner: Readonly<{ pid: number; identity: string; namespace?: string }>,
-  now = performance.now(),
+  look: Readonly<{ glance?: boolean }> = {},
 ): boolean {
-  return holderGone(jobHeartbeat(directory), owner, now)
+  return holderGone(jobHeartbeat(directory), owner, look)
 }

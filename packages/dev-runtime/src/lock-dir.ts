@@ -14,8 +14,9 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 
+import { beatRecord } from './beat-record.ts'
+import { heartbeatWatches } from './heartbeat-watches.ts'
 import { holderGone } from './holder-gone.ts'
-import { beatRecord } from './lock-heartbeat.ts'
 import { processRecord } from './process-record.ts'
 import { ToolError } from './tool-error.ts'
 
@@ -50,33 +51,49 @@ export function releaseLock(directory: string, token: string): void {
   beats.delete(`${directory}\0${token}`)
   try {
     const current = JSON.parse(readFileSync(join(directory, 'owner.json'), 'utf8')) as LockOwner
-    if (current.token === token) rmSync(directory, { recursive: true, force: true })
+    if (current.token !== token) return
+    rmSync(directory, { recursive: true, force: true })
+    heartbeatWatches.delete(join(directory, 'owner.json'))
   } catch {
     /* Already recovered or released. */
   }
 }
 
 /**
- * Removes the lock taken as `stale` (or, undefined, one with no owner yet), judged dead; an atomic
- * rename elects one recovering caller. Another waiter may have recovered that take and taken the
- * lock afresh since this one judged it, so a lock that turns out to be another take is put back.
+ * Removes the lock taken as `stale` (or, undefined, one with no owner yet), judged dead. Recovery
+ * runs under a short mutex of its own, which re-reads the owner: another waiter may have recovered
+ * that take and taken the lock afresh since this one judged it, and a fresh take is never moved.
  */
 export function recoverLock(directory: string, stale: LockOwner | undefined): void {
-  const tombstone = `${directory}.stale-${randomUUID()}`
+  const guard = `${directory}.recovering`
+  if (!enterRecovery(guard)) return
   try {
+    if (readOwner(directory)?.token !== stale?.token) return
+    const tombstone = `${directory}.stale-${randomUUID()}`
     renameSync(directory, tombstone)
-  } catch {
-    // Another caller recovered it.
-    return
+    rmSync(tombstone, { recursive: true, force: true })
+    heartbeatWatches.delete(join(directory, 'owner.json'))
+  } catch (error) {
+    // Its holder, judged dead wrongly, released it meanwhile.
+    if (errorCode(error) !== 'ENOENT') throw error
+  } finally {
+    rmSync(guard, { recursive: true, force: true })
   }
-  if (readOwner(tombstone)?.token !== stale?.token)
-    try {
-      renameSync(tombstone, directory)
-      return
-    } catch {
-      // A third take holds it now; the one set aside is lost, and its beat tells its holder.
-    }
-  rmSync(tombstone, { recursive: true, force: true })
+}
+
+/**
+ * Takes the recovery mutex `guard`, held for moments; false when another recovery holds it. One
+ * left by a recovery that died midway is cleared for the next look.
+ */
+function enterRecovery(guard: string): boolean {
+  try {
+    mkdirSync(guard)
+    return true
+  } catch (error) {
+    if (errorCode(error) !== 'EEXIST') throw error
+    if (isAbandoned(guard)) rmSync(guard, { recursive: true, force: true })
+    return false
+  }
 }
 
 /**

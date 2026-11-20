@@ -1,10 +1,12 @@
-import { mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
+import { heartbeatWatches } from '../src/heartbeat-watches.ts'
 import { heartbeatTiming } from '../src/heartbeat.ts'
+import { reapRecord } from '../src/reap-record.ts'
 import { staleHeartbeat } from '../src/stale-heartbeat.ts'
 
 const made: string[] = []
@@ -45,4 +47,13 @@ it('a beat while it is watched starts the watch again', () => {
   expect(staleHeartbeat(file, longAgo())).toBe(false)
   touch(file, 9 * 60_000)
   expect(staleHeartbeat(file)).toBe(false)
+})
+
+it('a heartbeat whose record is reaped here is watched no more', () => {
+  const file = beatFile(0)
+  staleHeartbeat(file)
+  expect(heartbeatWatches.has(file)).toBe(true)
+  reapRecord(file)
+  expect(existsSync(file)).toBe(false)
+  expect(heartbeatWatches.has(file)).toBe(false)
 })

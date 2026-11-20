@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { heartbeatWatches } from '../src/heartbeat-watches.ts'
 import { heartbeatTiming } from '../src/heartbeat.ts'
 import { repositoryPool, takeSlots, type SlotHolder } from '../src/index.ts'
 import { processIdentity } from '../src/process-identity.ts'
@@ -44,6 +45,7 @@ it('a slot holder in a pid namespace that died is reaped once its record goes un
   expect(reap(holders)).toHaveLength(1)
   expect(staleLater(() => reap(holders))).toHaveLength(0)
   expect(existsSync(file)).toBe(false)
+  expect(heartbeatWatches.has(file)).toBe(false)
 })
 
 // One fake clock for every beat: the beat's interval outlives a test, so it must keep its clock.

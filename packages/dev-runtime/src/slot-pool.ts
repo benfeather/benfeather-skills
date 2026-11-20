@@ -4,11 +4,12 @@
 // tool. Taking and giving back slots is slots.ts.
 
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { availableParallelism, homedir } from 'node:os'
 import { basename, join, relative } from 'node:path'
 
 import { holderGone } from './holder-gone.ts'
+import { reapRecord } from './reap-record.ts'
 import type { Workspace } from './workspace.ts'
 
 /** One grant of slots: who took them, and how many. */
@@ -153,7 +154,7 @@ export function reap(directory: string): SlotHolder[] {
     const path = join(directory, name)
     const record = readRecord(path)
     if (record !== undefined && !holderGone(path, record)) live.push(record)
-    else if (record !== undefined || isOld(path)) rmSync(path, { force: true })
+    else if (record !== undefined || isOld(path)) reapRecord(path)
   }
   return live
 }

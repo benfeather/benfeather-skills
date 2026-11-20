@@ -100,6 +100,19 @@ describe('beating', () => {
     return directory
   }
 
+  it('a holder whose beat keeps failing for staleMs is told its lock is lost', () => {
+    const directory = lockHere()
+    const lost = vi.fn<() => void>()
+    expect(takeLock(directory, newOwner('engine run'), lost)).toBe(true)
+    const file = join(directory, 'owner.json')
+    chmodSync(file, 0o000)
+    vi.advanceTimersByTime(heartbeatTiming.staleMs - heartbeatTiming.beatMs)
+    expect(lost).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(2 * heartbeatTiming.beatMs)
+    chmodSync(file, 0o644)
+    expect(lost).toHaveBeenCalledOnce()
+  })
+
   it('a beat that fails for a reason other than a missing lock keeps beating at the next one', () => {
     const { file, ageMs } = heldHere()
     chmodSync(file, 0o000)

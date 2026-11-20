@@ -9,7 +9,7 @@
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { holdRecord } from './held-record.ts'
+import { holdRecord } from './hold-record.ts'
 import { jobSignal, jobVariable, runningJob, type Job } from './jobs.ts'
 import { mutex } from './lock-dir.ts'
 import { checkDeadlock } from './slot-deadlock.ts'

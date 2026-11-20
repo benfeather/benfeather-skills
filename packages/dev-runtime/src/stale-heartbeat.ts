@@ -4,13 +4,8 @@
 
 import { statSync } from 'node:fs'
 
+import { heartbeatWatches as watched } from './heartbeat-watches.ts'
 import { heartbeatTiming } from './heartbeat.ts'
-
-/**
- * Each heartbeat file being watched: its mtime when last seen to change, and when
- * (performance.now).
- */
-const watched = new Map<string, Readonly<{ mtimeMs: number; since: number }>>()
 
 /** The mtime of `path`, or undefined when it is missing or unreadable. */
 function mtimeOf(path: string): number | undefined {

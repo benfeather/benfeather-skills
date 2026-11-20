@@ -10,13 +10,25 @@ import { heartbeatTiming } from './heartbeat.ts'
 type Beat = Readonly<{ token: string; lost: (() => void) | undefined }>
 
 const held = new Map<string, Beat>()
+/** How many beats in a row have failed for each held file. */
+const failures = new Map<string, number>()
 let timer: ReturnType<typeof setInterval> | undefined
+
+/**
+ * Whether the file's beat, failing again, has now failed for about staleMs, as long as a waiter
+ * takes to judge it dead: its holder must then count it lost.
+ */
+function failedTooLong(file: string): boolean {
+  const failed = (failures.get(file) ?? 0) + 1
+  failures.set(file, failed)
+  return failed * heartbeatTiming.beatMs >= heartbeatTiming.staleMs
+}
 
 /**
  * Touches each held file, and forgets those removed or replaced since, telling their holder: one
  * stops its beat as it gives the file up, so a beat that finds it gone or another's lost it. Any
  * other failure (EMFILE, EACCES) keeps the file for the next beat, so one bad beat doesn't let it
- * go stale.
+ * go stale; beats that fail for staleMs have let it go stale, so it is lost too.
  */
 function beat(): void {
   const now = new Date()
@@ -25,18 +37,24 @@ function beat(): void {
       // Only this take's file: a successor's must show its own life.
       if (readFileSync(file, 'utf8').includes(token)) {
         utimesSync(file, now, now)
+        failures.delete(file)
         continue
       }
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') continue
+      if (errorCode(error) !== 'ENOENT' && !failedTooLong(file)) continue
     }
     held.delete(file)
+    failures.delete(file)
     lost?.()
   }
   if (held.size === 0) {
     clearInterval(timer)
     timer = undefined
   }
+}
+
+function errorCode(error: unknown): unknown {
+  return error instanceof Error && 'code' in error ? error.code : undefined
 }
 
 /**
@@ -46,11 +64,14 @@ function beat(): void {
 export function beatRecord(file: string, token: string, lost?: () => void): () => void {
   const entry: Beat = { token, lost }
   held.set(file, entry)
+  failures.delete(file)
   if (timer === undefined) {
     timer = setInterval(beat, heartbeatTiming.beatMs)
     timer.unref()
   }
   return () => {
-    if (held.get(file) === entry) held.delete(file)
+    if (held.get(file) !== entry) return
+    held.delete(file)
+    failures.delete(file)
   }
 }
