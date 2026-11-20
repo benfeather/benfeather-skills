@@ -1,12 +1,14 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { gpuPool, readOwner, withGpu } from 'dev-runtime'
+import { gpuPool, readOwner, withGpu, withSlots } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
+import { claim } from '../../src/core/claim.ts'
+import { godotPool } from '../../src/core/engine-limits.ts'
 import { withGpuTurn } from '../../src/core/gpu-turn.ts'
-import { claim, leaseHandover, leaseHolder, type HeldLease } from '../../src/core/locks.ts'
-import { fixture, restoreEnv } from '../support/fixtures.ts'
+import { leaseHandover, leaseHolder } from '../../src/core/locks.ts'
+import { fixture } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -55,33 +57,87 @@ async function holdGpu() {
   }
 }
 
-/** Runs `inner` as a child handed the lease at `directory`, which a parent process holds. */
-async function asChild<T>(directory: string, inner: (lease: HeldLease) => Promise<T>): Promise<T> {
-  const saved = process.env['GODOT_DEV_LEASE_HELD']
-  process.env['GODOT_DEV_LEASE_HELD'] = leaseHandover(directory)['GODOT_DEV_LEASE_HELD']
-  try {
-    const lease = await claim(directory, 'engine run')
-    return await inner(lease)
-  } finally {
-    restoreEnv('GODOT_DEV_LEASE_HELD', saved)
-  }
+/**
+ * Draws on the GPU inside withGpuTurn, refusing to wait more than 300 ms for it: a run that waited
+ * rather than fail fast is stopped, so its test fails on the abort, not on its own timeout.
+ */
+function drawBriefly(
+  ctx: Parameters<typeof withGpuTurn>[0],
+  env: Readonly<Record<string, string | undefined>>,
+  action: () => Promise<unknown>,
+) {
+  const stop = new AbortController()
+  const timer = setTimeout(() => {
+    stop.abort()
+  }, 300)
+  return withGpuTurn(
+    ctx,
+    'gpu',
+    { env, signal: stop.signal, operation: 'engine run' },
+    action,
+  ).finally(() => {
+    clearTimeout(timer)
+  })
 }
 
-it("a child under its parent's GPU grant draws at once and never sets its parent's lease down", async () => {
+it('an own-lease run under a parent holding the GPU (render run --mode gpu, then engine run --render gpu) draws at once, holding its lease', async () => {
   const { f, directory } = setup()
-  const parent = await claim(directory, 'render run')
+  const gpu = await holdGpu()
+  try {
+    const checkout = await claim(directory, 'engine run')
+    const token = readOwner(directory)?.token
+    const setDown = vi.spyOn(checkout, 'setDown')
+    const drawn = await drawBriefly({ ws: f.ws, checkout }, gpu.env, () =>
+      Promise.resolve(readOwner(directory)?.token),
+    )
+    expect(setDown).not.toHaveBeenCalled()
+    expect(drawn).toBe(token)
+    checkout.release()
+  } finally {
+    await gpu.release()
+  }
+})
+
+it('an own-lease run under a parent holding a Godot slot but no GPU (render run in software) fails at once, setting nothing down', async () => {
+  const { f, directory } = setup()
+  const gpu = await holdGpu()
+  try {
+    await withSlots(f.ws, 1, { pool: godotPool(f.ws) }, async (slotEnv) => {
+      const checkout = await claim(directory, 'engine run')
+      const token = readOwner(directory)?.token
+      const setDown = vi.spyOn(checkout, 'setDown')
+      const action = vi.fn<() => Promise<void>>(() => Promise.resolve())
+      await expect(drawBriefly({ ws: f.ws, checkout }, slotEnv, action)).rejects.toMatchObject({
+        code: 'GPU_NOT_INHERITED',
+        message: expect.stringMatching(
+          /Godot slots.*render run --mode gpu or network run --mode gpu/u,
+        ) as unknown,
+      })
+      expect(setDown).not.toHaveBeenCalled()
+      expect(action).not.toHaveBeenCalled()
+      expect(readOwner(directory)?.token).toBe(token)
+      checkout.release()
+    })
+  } finally {
+    await gpu.release()
+  }
+})
+
+it('a run without a lease of its own under an operation that handed the checkout lease down (render run --mode gpu under compare builds) fails at once', async () => {
+  const { f, directory } = setup()
+  const parent = await claim(directory, 'compare builds')
   const token = readOwner(directory)?.token
   const gpu = await holdGpu()
   try {
-    const drawn = await asChild(directory, async (lease) => {
-      const setDown = vi.spyOn(lease, 'setDown')
-      const result = await withGpuTurn({ ws: f.ws, checkout: lease }, 'gpu', { env: gpu.env }, () =>
-        Promise.resolve(readOwner(directory)?.token),
-      )
-      expect(setDown).not.toHaveBeenCalled()
-      return result
+    const action = vi.fn<() => Promise<void>>(() => Promise.resolve())
+    const env = { ...process.env, ...leaseHandover(directory) }
+    await expect(drawBriefly({ ws: f.ws }, env, action)).rejects.toMatchObject({
+      code: 'GPU_NOT_INHERITED',
+      message: expect.stringMatching(
+        /handed it the checkout lease.*Run this outside that operation/u,
+      ) as unknown,
     })
-    expect(drawn).toBe(token)
+    expect(action).not.toHaveBeenCalled()
     expect(readOwner(directory)?.token).toBe(token)
   } finally {
     await gpu.release()
@@ -89,27 +145,19 @@ it("a child under its parent's GPU grant draws at once and never sets its parent
   }
 })
 
-it("a child handed its parent's lease without the GPU fails at once, leaving the parent's lease held", async () => {
+it('a run without a lease of its own and no live handover waits for the GPU as before', async () => {
   const { f, directory } = setup()
-  const parent = await claim(directory, 'network run')
-  const token = readOwner(directory)?.token
   const gpu = await holdGpu()
   try {
-    const stop = new AbortController()
-    const action = vi.fn<() => Promise<void>>(() => Promise.resolve())
-    const drawing = asChild(directory, (lease) =>
-      withGpuTurn({ ws: f.ws, checkout: lease }, 'gpu', { signal: stop.signal }, action),
-    )
-    // Were it to wait for the GPU instead, its cancel must still leave the parent's lease held.
-    setTimeout(() => {
-      stop.abort()
-    }, 200)
-    await expect(drawing).rejects.toMatchObject({ code: 'GPU_NOT_INHERITED' })
-    expect(action).not.toHaveBeenCalled()
-    expect(readOwner(directory)?.token).toBe(token)
+    // A stale handover from a lease long gone names no live holder.
+    const env = { ...process.env, GODOT_DEV_LEASE_HELD: 'gone' }
+    const drawing = withGpuTurn({ ws: f.ws }, 'gpu', { env }, () => Promise.resolve('drawn'))
+    await until(gpuQueued)
+    expect(leaseHolder(directory)).toBeNull()
+    await gpu.release()
+    await expect(drawing).resolves.toBe('drawn')
   } finally {
     await gpu.release()
-    parent.release()
   }
 })
 

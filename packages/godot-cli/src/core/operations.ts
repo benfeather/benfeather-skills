@@ -1,12 +1,8 @@
-import { join } from 'node:path'
-
 import {
   announceJob,
   asToolError,
-  inCommitHook,
   ToolError,
   type Workspace,
-  listJobs,
   parseSlotWait,
   slotWaitVariable,
   type Job,
@@ -14,12 +10,13 @@ import {
 } from 'dev-runtime'
 import { z } from 'zod'
 
+import { claimFor } from './checkout-lease.ts'
 import { workspace } from './context.ts'
 import { assertRoom, withMemoryNote, type RoomNeeds } from './engine-limits.ts'
 import { assertBun, devEnvironment } from './environment.ts'
 import { loadExtensions } from './extensions.ts'
+import type { HeldLease } from './held-lease.ts'
 import { startJob } from './jobs.ts'
-import { claim, leaseHandover, type HeldLease } from './locks.ts'
 import { aliases, defineAlias, deprecationNotice, withNameHint } from './operation-names.ts'
 
 // Project extensions define operations with the toolkit's own zod, whatever they install.
@@ -78,7 +75,7 @@ export const operations = new Map<string, Operation>()
 const defaultLeaseWaitMs = 90_000
 
 /** What holds for every operation's call, which godot-dev help's header and catalog state. */
-export const callContract = `Exit status: 0 when the operation succeeded, 1 when it failed, 2 when the command line was invalid (an unknown flag fails before anything runs). --json prints one result, {version, ok, operation, jobId, data, error}, its error null or {code, message, details, retryable}. An exclusive operation (one at a time per checkout) waits ${defaultLeaseWaitMs / 1000} s for the checkout lease, or as long as its wait input says, then fails RESOURCE_BUSY naming the holder; waiters take the lease in the order they asked (a file each in .tmp/godot-dev/locks/workspace.queue/), and a job started with job start waits its turn however long. Each acquisition gets that wait afresh: the checkout lease, then the machine's GPU lease for a run drawn on the card (which sets the checkout lease down while it waits for the GPU, so the checkout's commits, formatting and gate run meanwhile, and takes it back ahead of the checkout's queue once the GPU is its own; a launch handed its parent's checkout lease never sets it down: it inherits the parent's GPU lease, or fails GPU_NOT_INHERITED), then each engine launch's slots of the repository's engine pool, each saying who holds it each minute and when they change, then failing RESOURCE_BUSY naming them. GODOT_DEV_SLOT_WAIT (seconds, or Infinity) sets the GPU and engine slot waits for a command and those it starts, never the checkout lease's; a blank or invalid value is ignored. The repo MCP server's godot-dev://workspace resource gives the bound workspace, its profile and its doctor report.`
+export const callContract = `Exit status: 0 when the operation succeeded, 1 when it failed, 2 when the command line was invalid (an unknown flag fails before anything runs). --json prints one result, {version, ok, operation, jobId, data, error}, its error null or {code, message, details, retryable}. An exclusive operation (one at a time per checkout) waits ${defaultLeaseWaitMs / 1000} s for the checkout lease, or as long as its wait input says, then fails RESOURCE_BUSY naming the holder; waiters take the lease in the order they asked (a file each in .tmp/godot-dev/locks/workspace.queue/), and a job started with job start waits its turn however long. Each acquisition gets that wait afresh: the checkout lease, then the machine's GPU lease for a run drawn on the card (which sets the checkout lease down while it waits for the GPU, so the checkout's commits, formatting and gate run meanwhile, and takes it back ahead of the checkout's queue once the GPU is its own, failing RESOURCE_BUSY naming the holder should that take 30 minutes; a launch inside a command holding the GPU lease inherits it, and one that would wait for the GPU inside a command holding a Godot slot or a handed-down checkout lease fails GPU_NOT_INHERITED at once, as the GPU's holder may be waiting on that), then each engine launch's slots of the repository's engine pool, each saying who holds it each minute and when they change, then failing RESOURCE_BUSY naming them. GODOT_DEV_SLOT_WAIT (seconds, or Infinity) sets the GPU and engine slot waits for a command and those it starts, never the checkout lease's; a blank or invalid value is ignored. The repo MCP server's godot-dev://workspace resource gives the bound workspace, its profile and its doctor report.`
 
 /** An operation's definition, as `define` takes it. */
 export type Definition<S extends z.ZodRawShape> = Readonly<{
@@ -145,9 +142,6 @@ export function defineProjectOperation<S extends z.ZodRawShape>(options: Definit
   define({ ...options, exclusive: options.exclusive ?? options.job === true })
 }
 
-/** An operation's name in lease messages: under the commit hook, they hold up the commit. */
-const leaseHolderName = (name: string) => (inCommitHook() ? `git commit's gate (${name})` : name)
-
 /** The operation `name` is a deprecated alias of, saying so on stderr; none when it is no alias. */
 function aliased(name: string): Operation | undefined {
   const target = aliases.get(name)
@@ -184,17 +178,6 @@ function resolveOperation(
   return { operation, data: parsed.data, inspectOnly: operation.inspectOnly(parsed.data) }
 }
 
-function claimCheckout(
-  ws: Workspace,
-  name: string,
-  signal: AbortSignal,
-  waitMs: number,
-): Promise<HeldLease> {
-  // Recover interrupted owners and their child groups before reusing resources.
-  listJobs(ws)
-  return claim(join(ws.state, 'locks/workspace'), leaseHolderName(name), signal, waitMs)
-}
-
 /**
  * The job's record, written before it waits for the checkout lease, so job start returns its ID at
  * once and job list, job wait and job cancel find it while it is queued.
@@ -203,31 +186,6 @@ function recordJob(ws: Workspace, name: string, data: unknown, queued: boolean):
   const job = startJob(ws, name, data, queued)
   announceJob(job)
   return job
-}
-
-/**
- * Waits up to `waitMs` for the checkout lease when the operation needs it; a queued job's cancel
- * stops the wait.
- */
-async function claimFor(
-  ws: Workspace,
-  name: string,
-  operation: Operation,
-  {
-    waitMs,
-    signal,
-    job,
-  }: Readonly<{
-    waitMs: number
-    signal: AbortSignal
-    job: Job | undefined
-  }>,
-): Promise<HeldLease | undefined> {
-  if (!operation.exclusive) return undefined
-  const waiting = job ? AbortSignal.any([signal, job.signal]) : signal
-  const held = await claimCheckout(ws, name, waiting, waitMs)
-  job?.begin()
-  return held
 }
 
 /**
@@ -257,7 +215,7 @@ async function operationContext(
       ...env,
       [slotWaitVariable]: slotWait,
       ...(job ? { GODOT_DEV_JOB_DIR: job.directory } : {}),
-      ...(checkout ? leaseHandover(join(ws.state, 'locks/workspace')) : {}),
+      ...checkout?.handover,
     },
     ...(job ? { job } : {}),
     ...(checkout ? { checkout } : {}),
@@ -304,7 +262,8 @@ export async function execute(
     if (operation.job && !inspectOnly) job = recordJob(ws, own, data, operation.exclusive)
     // A job that job start queued waits its turn however long that takes.
     const waitMs = inLine ? Number.POSITIVE_INFINITY : operation.leaseWaitMs(data)
-    if (!inspectOnly) checkout = await claimFor(ws, own, operation, { waitMs, signal, job })
+    if (!inspectOnly)
+      checkout = await claimFor(ws, own, { exclusive: operation.exclusive, waitMs, signal, job })
     const context = await operationContext(ws, signal, job, {
       dev: operation.dev && !inspectOnly,
       checkout,

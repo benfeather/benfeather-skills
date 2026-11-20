@@ -11,13 +11,19 @@ import { vulkanPinning } from './visuals.ts'
 define({
   name: 'network run',
   description:
-    "Run a command in a private network namespace with loopback up, so a Godot run in it binds none of the editor's or other agents' ports; the command follows --. It takes one slot of the machine's Godot pool and, with --mode gpu, first the machine's GPU lease, which one run holds at a time across every checkout and repository, so frame times are never taken while another job draws: it waits its turn and says which job holds it. That wait can outlast a shell's foreground timeout, which kills the run and loses its place: start a --mode gpu run with job start, which waits its turn however long, and follow it with job wait. A godot-dev launch inside it inherits both rather than taking them again.",
+    "Run a command in a private network namespace with loopback up, so a Godot run in it binds none of the editor's or other agents' ports; the command follows --. It takes one slot of the machine's Godot pool and, with --mode gpu, first the machine's GPU lease, which one run holds at a time across every checkout and repository, so frame times are never taken while another job draws: it waits its turn and says which job holds it. That wait can outlast a shell's foreground timeout, which kills the run and loses its place: start a --mode gpu run with job start, which waits its turn however long, and follow it with job wait. A godot-dev launch inside it inherits both rather than taking them again; one drawing on the GPU inside a run without --mode gpu fails GPU_NOT_INHERITED rather than wait for the GPU holding the slot.",
   schema: z
     .object({
       forward: z
         .array(z.string())
         .min(1)
         .describe('The command and its arguments, given after --.'),
+      mode: z
+        .enum(['none', 'gpu'])
+        .default('none')
+        .describe(
+          "none: no GPU lease; gpu: take the machine's GPU lease before the Godot slot and hold it for the command, so a godot-dev launch inside it drawing on the card (engine run --render gpu) inherits it. Default none.",
+        ),
       timeout: z.coerce
         .number()
         .positive()
@@ -27,23 +33,29 @@ define({
     .strict(),
   job: true,
   dev: true,
-  handler: async (ctx, input) =>
-    requireSuccess(
-      await withSlots(ctx.ws, 1, { ...ctx, pool: godotPool(ctx.ws) }, (env) =>
-        run(privateCommand(input.forward), {
-          cwd: ctx.ws.root,
-          env: { ...env, ...config(ctx.ws).engine.environment, GODOT_MCP_RUNTIME: '0' },
-          signal: ctx.signal,
-          timeoutMs: input.timeout * 1000,
-          log: jobOf(ctx).log('network_command'),
-        }),
+  handler: (ctx, input) =>
+    withGpuTurn(ctx, input.mode, ctx, (gpuEnv) =>
+      withSlots(
+        ctx.ws,
+        1,
+        { env: gpuEnv, signal: ctx.signal, pool: godotPool(ctx.ws) },
+        async (env) =>
+          requireSuccess(
+            await run(privateCommand(input.forward), {
+              cwd: ctx.ws.root,
+              env: { ...env, ...config(ctx.ws).engine.environment, GODOT_MCP_RUNTIME: '0' },
+              signal: ctx.signal,
+              timeoutMs: input.timeout * 1000,
+              log: jobOf(ctx).log('network_command'),
+            }),
+          ),
       ),
     ),
 })
 define({
   name: 'render run',
   description:
-    "Run a command on a private virtual display, so a Godot copy can draw and save screenshots without the human's screen; the command follows --. An engine run inside it draws on its display unless given render. It takes one slot of the machine's Godot pool and, with --mode gpu, first the machine's GPU lease, which one run holds at a time across every checkout and repository, so frame times are never taken while another job draws: it waits its turn and says which job holds it. That wait can outlast a shell's foreground timeout, which kills the run and loses its place: start a --mode gpu run with job start, which waits its turn however long, and follow it with job wait. A godot-dev launch inside it inherits both rather than taking them again.",
+    "Run a command on a private virtual display, so a Godot copy can draw and save screenshots without the human's screen; the command follows --. An engine run inside it draws on its display unless given render. It takes one slot of the machine's Godot pool and, with --mode gpu, first the machine's GPU lease, which one run holds at a time across every checkout and repository, so frame times are never taken while another job draws: it waits its turn and says which job holds it. That wait can outlast a shell's foreground timeout, which kills the run and loses its place: start a --mode gpu run with job start, which waits its turn however long, and follow it with job wait. A godot-dev launch inside it inherits both rather than taking them again; one drawing on the GPU inside a software run fails GPU_NOT_INHERITED rather than wait for the GPU holding the slot.",
   schema: z
     .object({
       forward: z
