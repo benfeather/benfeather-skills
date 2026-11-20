@@ -7,21 +7,9 @@ import { join } from 'node:path'
 
 import { fileHash } from './file-hash.ts'
 import { publishJobLink } from './job-link.ts'
-import {
-  cancelRequest,
-  inspectJob,
-  jobChildren,
-  jobDirectory,
-  listJobs,
-  observable,
-  signalChildren,
-  unsettled,
-  type JobRecord,
-} from './job-store.ts'
-import { wrapperEnded } from './job-wrapper.ts'
+import { cancelRequest, listJobs, wrapperEnded, type JobRecord } from './job-store.ts'
 import { atomicJson } from './json-file.ts'
-import { pidNamespace } from './pid-namespace.ts'
-import { alive, processIdentity } from './process-identity.ts'
+import { pidNamespace, processIdentity } from './process-identity.ts'
 import { ToolError } from './tool-error.ts'
 import { provenance, type Workspace } from './workspace.ts'
 
@@ -210,67 +198,4 @@ export class Job {
     this.record.finishedAt = new Date().toISOString()
     this.save()
   }
-}
-
-/**
- * What a cancel could not confirm: the job's owner, or process groups it still records, run in a pid
- * namespace the cancelling process can't see (a sandbox, or a run escalated out of one).
- */
-export interface UnverifiedCancel {
-  readonly reason: string
-  /** Whether the job's owner is among them, unsettled. */
-  readonly owner: boolean
-  /** The pids of the unseen process groups the job still records as active. */
-  readonly children: readonly number[]
-}
-
-/** A cancelled job's record, and what the cancel could not confirm, when it could not. */
-export type CancelledJob = JobRecord & { readonly unverified?: UnverifiedCancel }
-
-/** What a cancel of `job` could not confirm, if anything. */
-function unverified(ws: Workspace, job: Readonly<JobRecord>): UnverifiedCancel | undefined {
-  const owner = unsettled(job) && !observable(job)
-  const children = jobChildren(ws, job.id)
-    .filter((child) => child.active && !observable(child))
-    .map((child) => child.pid)
-  if (!owner && children.length === 0) return undefined
-  return {
-    reason: `job ${job.id} runs processes in another pid namespace (a sandbox, or a run escalated out of one) that this one can't see, so they were neither confirmed stopped nor signalled; its records are kept. Run job cancel again from the context that started it`,
-    owner,
-    children,
-  }
-}
-
-/**
- * Cancels a running job. A dedicated job worker gets SIGTERM; any other owner (the CLI, the MCP
- * server) gets a cancel request it polls, so the host itself is never signalled. When the owner has
- * not settled the job within `waitMs`, its process groups get SIGTERM directly. A job whose owner
- * or groups this process can't observe is left as it is, saying so (unverified), for a retry.
- */
-export async function cancelJob(ws: Workspace, id: string, waitMs = 10_000): Promise<CancelledJob> {
-  const job = inspectJob(ws, id)
-  if (!unsettled(job)) return withGaps(ws, job)
-  const directory = jobDirectory(ws, id)
-  const local = running.get(directory)
-  if (local === undefined) {
-    atomicJson(cancelRequest(directory), {
-      requestedAt: new Date().toISOString(),
-      pid: process.pid,
-    })
-    if (job.dedicated === true && observable(job) && alive(job.pid, job.identity))
-      process.kill(job.pid, 'SIGTERM')
-  } else local.cancel()
-  const deadline = Date.now() + waitMs
-  let current = inspectJob(ws, id)
-  while (unsettled(current) && Date.now() < deadline) {
-    await Bun.sleep(100)
-    current = inspectJob(ws, id)
-  }
-  if (unsettled(current)) signalChildren(ws, id, 'SIGTERM')
-  return withGaps(ws, current)
-}
-
-function withGaps(ws: Workspace, job: JobRecord): CancelledJob {
-  const gaps = unverified(ws, job)
-  return gaps === undefined ? job : { ...job, unverified: gaps }
 }

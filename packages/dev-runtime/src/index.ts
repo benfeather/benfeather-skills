@@ -2,8 +2,10 @@
 // run under. One slot pool per repository and one GPU lease for the machine, shared by every tool;
 // memory limits backed by a watchdog and a systemd scope; processes and the jobs that own them.
 
-export { cancelJob, dedicateToJob, Job, jobSignal, jobVariable, runningJob } from './jobs.ts'
-export type { CancelledJob, JobOptions, UnverifiedCancel } from './jobs.ts'
+export { cancelJob } from './job-cancel.ts'
+export type { CancelledJob, UnverifiedCancel } from './job-cancel.ts'
+export { dedicateToJob, Job, jobSignal, jobVariable, runningJob } from './jobs.ts'
+export type { JobOptions } from './jobs.ts'
 export {
   inspectJob,
   JOB_POLL_MS,

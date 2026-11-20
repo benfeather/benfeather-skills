@@ -1,13 +1,12 @@
 // Jobs as their folders hold them: the record each job.json keeps, the process groups it started,
 // and reading them back, which marks a job whose owner died interrupted and reaps its copies.
 
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 import { readJobLink, type ChildJobLink } from './job-link.ts'
 import { atomicJson, readJson } from './json-file.ts'
-import { pidNamespace } from './pid-namespace.ts'
-import { alive } from './process-identity.ts'
+import { alive, pidNamespace } from './process-identity.ts'
 import { ToolError } from './tool-error.ts'
 import type { Workspace } from './workspace.ts'
 
@@ -76,7 +75,12 @@ export const cancelRequest = (directory: string): string => join(directory, 'can
  */
 export function observable(record: Readonly<{ namespace?: string }>): boolean {
   const here = pidNamespace()
-  return record.namespace === undefined || record.namespace === '' || here === '' || record.namespace === here
+  return (
+    record.namespace === undefined ||
+    record.namespace === '' ||
+    here === '' ||
+    record.namespace === here
+  )
 }
 
 type StoredChild = ChildRecord & { readonly marker?: string }
@@ -218,4 +222,38 @@ export function listJobs(ws: Workspace): JobRecord[] {
         return []
       }
     })
+}
+
+type Owner = Pick<JobRecord, 'pid' | 'identity' | 'namespace' | 'state'>
+
+function readOwner(path: string): Owner | undefined {
+  try {
+    const { pid, identity, namespace, state } = readJson<JobRecord>(path)
+    return { pid, identity, state, ...(namespace === undefined ? {} : { namespace }) }
+  } catch {
+    // A record mid-write is read again at the next look.
+    return undefined
+  }
+}
+
+/**
+ * A check of whether the wrapper job in `directory` has ended: settled, asked to cancel, or its
+ * owner gone. Its record, which can run to hundreds of kilobytes, is read again only when it
+ * changes; a wrapper whose owner this process can't observe ends only by its record.
+ */
+export function wrapperEnded(directory: string): () => boolean {
+  const path = join(directory, 'job.json')
+  let seen = -1
+  let owner: Owner | undefined
+  return () => {
+    if (existsSync(cancelRequest(directory))) return true
+    if (!existsSync(path)) return false
+    const changed = statSync(path).mtimeMs
+    if (changed !== seen) {
+      seen = changed
+      owner = readOwner(path) ?? owner
+    }
+    if (owner === undefined) return false
+    return !unsettled(owner) || (observable(owner) && !alive(owner.pid, owner.identity))
+  }
 }
