@@ -6,11 +6,10 @@ import { dirname, join } from 'node:path'
 import { ToolError } from 'dev-runtime'
 import { z } from 'zod'
 
-import { writablePath } from '../core/context.ts'
 import { define, jobOf, type Context } from '../core/operations.ts'
 import { boxHelp, parseRegions, resolveBox, wholeImage, type Region } from './image-box.ts'
 import { heatmap, regionDiff, regionStats, type Colour } from './image-measure.ts'
-import { imageArgument } from './image-paths.ts'
+import { imageArgument, imageOutput } from './image-paths.ts'
 import { decodeImage, encodeImage, type Raster } from './image-raster.ts'
 
 const imageHelp =
@@ -131,7 +130,7 @@ define({
     const output =
       input.heatmap === undefined
         ? join(jobOf(ctx).directory, 'heatmap.png')
-        : writablePath(ctx.ws, input.heatmap)
+        : imageOutput(ctx, input.heatmap)
     mkdirSync(dirname(output), { recursive: true })
     const named = input.region.length > 0 ? regions.map((region) => region.box) : []
     await encodeImage(ctx, heatmap({ a, b }, named), output)

@@ -10,7 +10,7 @@ import { git } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../src/core/operations.ts'
-import { imageArgument } from '../src/operations/image-paths.ts'
+import { imageArgument, imageOutput } from '../src/operations/image-paths.ts'
 import { sheetCommand, tileArguments } from '../src/operations/visuals.ts'
 import { fixture } from './fixtures.ts'
 
@@ -95,6 +95,46 @@ it('an image argument is a file, or a file and the label after its =', () => {
     label: 'Dusk = late',
   })
   expect(() => imageArgument(ctx, 'shots/none.png=x')).toThrow('No file shots/none.png=x')
+})
+
+/** Runs `body` with the process in `directory`, as the CLI runs in the shell's. */
+function inDirectory<T>(directory: string, body: () => T): T {
+  const home = process.cwd()
+  process.chdir(directory)
+  try {
+    return body()
+  } finally {
+    process.chdir(home)
+  }
+}
+
+it("a relative image path is taken from the shell's directory, as its glob would be", () => {
+  const repo = fixture({ '.tmp/evidence/532/port/idle.png': '' })
+  cleanup.push(repo.close)
+  const ctx = { ws: repo.ws, env: {}, signal: new AbortController().signal }
+  const evidence = join(repo.ws.root, '.tmp/evidence/532')
+  inDirectory(evidence, () => {
+    expect(imageArgument(ctx, 'port/idle.png=Idle')).toEqual({
+      source: join(evidence, 'port/idle.png'),
+      label: 'Idle',
+    })
+    expect(imageOutput(ctx, 'sheet.png')).toBe(join(evidence, 'sheet.png'))
+  })
+})
+
+it('a refused image path names where it resolved and the checkout it was checked against', () => {
+  const repo = fixture({ 'shots/a.png': '' })
+  cleanup.push(repo.close)
+  const ctx = { ws: repo.ws, env: {}, signal: new AbortController().signal }
+  const root = repo.ws.root
+  inDirectory(join(root, 'shots'), () => {
+    for (const refuse of [
+      () => imageArgument(ctx, '../../a.png'),
+      () => imageOutput(ctx, '../../sheet.png'),
+    ])
+      expect(refuse).toThrow(`(${root})`)
+    expect(() => imageArgument(ctx, '../../a.png')).toThrow(join(root, '../a.png'))
+  })
 })
 
 it("an image may be in the project's user:// folder, by user:// path or the resolved one", () => {

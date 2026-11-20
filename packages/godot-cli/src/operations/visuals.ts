@@ -5,9 +5,8 @@ import { basename, dirname, join } from 'node:path'
 import { ToolError, stopGroup, run, requireSuccess } from 'dev-runtime'
 import { z } from 'zod'
 
-import { writablePath } from '../core/context.ts'
 import { define, type Context } from '../core/operations.ts'
-import { imageArgument } from './image-paths.ts'
+import { imageArgument, imageOutput } from './image-paths.ts'
 import { sheetFont } from './sheet-font.ts'
 
 /** How copies of the engine draw: headless, or on a private display with software Vulkan or the GPU. */
@@ -194,7 +193,7 @@ const sheetComment = 'godot-dev image sheet'
  * glob's first image, taken as the output, which writing would lose.
  */
 async function requireNewOutput(ctx: Context, given: string): Promise<void> {
-  const output = writablePath(ctx.ws, given)
+  const output = imageOutput(ctx, given)
   if (!existsSync(output)) return
   const comment = await run(['magick', 'identify', '-format', '%c', `${output}[0]`], {
     cwd: ctx.ws.root,
@@ -252,7 +251,7 @@ async function writeTile(
 }
 
 export async function contactSheet(ctx: Context, input: SheetInput): Promise<unknown> {
-  const output = writablePath(ctx.ws, input.out)
+  const output = imageOutput(ctx, input.out)
   mkdirSync(dirname(output), { recursive: true })
   if (!ctx.job) throw new ToolError('INTERNAL_ERROR', 'Contact sheets require a job.')
   const tiles = join(ctx.job.directory, 'tiles')
@@ -278,7 +277,7 @@ export async function contactSheet(ctx: Context, input: SheetInput): Promise<unk
 define({
   name: 'image sheet',
   description:
-    "Shrink one screenshot to 960 px wide, or tile several into one labelled contact sheet. View the sheet instead of each full-size shot, to save context. Relative paths are taken from the checkout's root, not the shell's directory; user:// paths from the project's user data folder, where scenarios save shots given no --out. It returns once the sheet is written or has failed; a failure ends with job: ID failed: CODE.",
+    "Shrink one screenshot to 960 px wide, or tile several into one labelled contact sheet. View the sheet instead of each full-size shot, to save context. Relative paths are taken from the shell's directory, as its globs are; user:// paths from the project's user data folder, where scenarios save shots given no --out. It returns once the sheet is written or has failed; a failure ends with job: ID failed: CODE.",
   schema: z
     .object({
       out: z
