@@ -133,15 +133,6 @@ export function define<S extends z.ZodRawShape>(options: Definition<S>): void {
   })
 }
 
-/**
- * `define` as a project's extension imports it from 'godot-dev': its job-backed operation is
- * exclusive unless it says `exclusive: false`, so job start queues it for the checkout lease as it
- * does the built-in ones, and the engine runs it starts take the lease it holds.
- */
-export function defineProjectOperation<S extends z.ZodRawShape>(options: Definition<S>): void {
-  define({ ...options, exclusive: options.exclusive ?? options.job === true })
-}
-
 /** The operation `name` is a deprecated alias of, saying so on stderr; none when it is no alias. */
 function aliased(name: string): Operation | undefined {
   const target = aliases.get(name)

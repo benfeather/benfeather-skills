@@ -181,6 +181,33 @@ it.skipIf(!isolation)(
 )
 
 it.skipIf(!isolation)(
+  'compare-builds --mode gpu takes the GPU before its checkout and hands it down, so a GPU capture draws',
+  async () => {
+    const { f, root } = project()
+    // A capture drawing on the GPU, as engine run --render gpu does: without a GPU lease handed
+    // down, the current build's capture, given this checkout's lease, fails GPU_NOT_INHERITED.
+    const gpuTurn = join(import.meta.dirname, '../../src/core/gpu-turn.ts')
+    const context = join(import.meta.dirname, '../../src/core/context.ts')
+    const draw = `const { withGpuTurn } = await import(${JSON.stringify(gpuTurn)}); const { workspace } = await import(${JSON.stringify(context)}); await withGpuTurn({ ws: workspace(process.cwd()) }, 'gpu', { signal: AbortSignal.timeout(5000) }, () => Bun.write(process.argv[1] + '/shot.png', ''))`
+    const compare = (input: Readonly<Record<string, unknown>>) =>
+      inProcess(
+        root,
+        'image compare-builds',
+        { ref: 'HEAD', forward: ['bun', '-e', draw, '@OUT@'], ...input },
+        f.env(),
+      )
+    expect(JSON.stringify((await compare({ out: '.tmp/software' })).error)).toContain(
+      'GPU_NOT_INHERITED',
+    )
+    await compare({ out: '.tmp/gpu', mode: 'gpu' })
+    // Both captures drew; the sheet of them is image sheet's to test.
+    const before = git(root, ['rev-parse', '--short=10', 'HEAD'])
+    for (const build of ['current', before])
+      expect(existsSync(join(root, '.tmp/gpu', build, 'shot.png'))).toBe(true)
+  },
+)
+
+it.skipIf(!isolation)(
   'export builds each preset of the committed HEAD into build/ from a scratch worktree',
   async () => {
     const { f, root } = project({

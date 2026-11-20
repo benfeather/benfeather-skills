@@ -1,4 +1,4 @@
-import { resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 
 import { ToolError } from 'dev-runtime'
 import { z } from 'zod'
@@ -9,6 +9,7 @@ import { desktopEnvironment, privateCommand } from '../core/environment.ts'
 import { define, type Context } from '../core/operations.ts'
 import { startProcess, type ManagedProcess } from '../editor/processes.ts'
 import { currentImportCache } from '../import/cache-refresh.ts'
+import { copiesStarted } from './play-copies.ts'
 import { playStarted } from './play-start.ts'
 
 /** The environment the game plays in: the desktop's, under the checkout's and the engine's. */
@@ -54,11 +55,15 @@ type PlayInput = Readonly<{
   scene?: string | undefined
 }>
 
-/** Several copies of the main scene on one private network, through the play worker. */
+/**
+ * Several copies of the main scene on one private network, through the play worker, logging each in
+ * `dir`.
+ */
 function copiesCommand(
   ctx: Context,
   env: Readonly<Record<string, string | undefined>>,
   input: PlayInput,
+  dir: string,
 ): string[] {
   if (input.scene !== undefined)
     throw new ToolError('INVALID_ARGUMENT', 'scene plays one copy; drop --copies or --scene.')
@@ -72,6 +77,7 @@ function copiesCommand(
       process.execPath,
       resolve(import.meta.dirname, '../workers/play.ts'),
       ctx.ws.root,
+      dir,
       String(input.copies),
       String(input.port),
       ...input.forward,
@@ -83,21 +89,23 @@ function copiesCommand(
 
 async function play(ctx: Context, input: PlayInput): Promise<ManagedProcess> {
   const env = await playEnvironment(ctx)
+  const dir = join(ctx.ws.root, '.tmp/godot-dev/play', String(Date.now()))
   const command =
     input.copies === 1
       ? soloCommand(ctx, env, input.forward, input.scene)
-      : copiesCommand(ctx, env, input)
+      : copiesCommand(ctx, env, input, dir)
   // A class_name script or an asset that landed without an import fails to load: a blank screen.
   const importCache = await currentImportCache(ctx)
   const started = startProcess(ctx, 'play', command, env)
   if (input.copies === 1) await playStarted(ctx, started, env)
+  else await copiesStarted(ctx, { worker: started, dir, copies: input.copies }, env)
   return { ...started, ...(importCache ? { importCache } : {}) }
 }
 
 define({
   name: 'play',
   description:
-    "Play the game windowed in the background, one copy or several sharing a private local network; game options follow --. For a human to play; agents check visuals offscreen instead. A class_name script or an asset the import cache lacks (branches landed without an import) would leave a blank screen, so it first brings the cache up to date as the gate does: an open editor rescans, otherwise a headless import runs, in a slot of the machine's Godot pool. With no DISPLAY or WAYLAND_DISPLAY in its environment, it plays on the desktop session's own display, found from its sockets: the newest wayland-* in XDG_RUNTIME_DIR that accepts a connection, else the lowest X socket in /tmp/.X11-unix that accepts and no Xvfb holds (with the default ~/.Xauthority). One copy is watched as it starts, until Godot names its renderer or 15 s pass: a copy whose display drivers all fail is stopped and fails play with DISPLAY_UNAVAILABLE, and one that exits as it starts with PLAY_EXITED, each naming its log. Its copies take no slot of the machine's Godot pool, and run with GODOT_MCP_RUNTIME=0, out of the MCP registry: the MCP runtime tools don't reach them.",
+    "Play the game windowed in the background, one copy or several sharing a private local network; game options follow --. For a human to play; agents check visuals offscreen instead. A class_name script or an asset the import cache lacks (branches landed without an import) would leave a blank screen, so it first brings the cache up to date as the gate does: an open editor rescans, otherwise a headless import runs, in a slot of the machine's Godot pool. With no DISPLAY or WAYLAND_DISPLAY in its environment, it plays on the desktop session's own display, found from its sockets: the newest wayland-* in XDG_RUNTIME_DIR that accepts a connection, else the lowest X socket in /tmp/.X11-unix that accepts and no Xvfb holds (with the default ~/.Xauthority). Each copy is watched as it starts, until Godot names its renderer or 15 s pass: a copy whose display drivers all fail fails play with DISPLAY_UNAVAILABLE, and one that exits as it starts with PLAY_EXITED, each naming its log. With several copies, one that fails so stops them all, and play fails naming each failed copy (copy 1 hosts and the others start once it is ready, so a host that fails leaves them never started). Its copies take no slot of the machine's Godot pool, and run with GODOT_MCP_RUNTIME=0, out of the MCP registry: the MCP runtime tools don't reach them.",
   schema: z
     .object({
       copies: z.coerce

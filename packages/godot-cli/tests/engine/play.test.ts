@@ -103,3 +103,24 @@ it.skipIf(!isolation)(
   },
   60_000,
 )
+
+it.skipIf(!isolation)(
+  'play --copies fails the group DISPLAY_UNAVAILABLE when a copy opens no window, stopping the rest',
+  async () => {
+    const f = fixture({ 'project.godot': '[application]\n' })
+    cleanup.push(f.close)
+    // The first copy hosts and draws; each later one finds no display.
+    const host = join(f.ws.root, '.tmp/hosted')
+    const body = `if mkdir "${host}" 2>/dev/null; then echo Hosting; ${running}; fi\necho 'ERROR: Unable to create DisplayServer, all display drivers failed.'\nexit 255`
+    process.env['GODOT'] = playingEngine(f.ws.root, body)
+    cleanup.push(() => {
+      delete process.env['GODOT']
+    })
+    const played = await execute('play', { copies: 2 }, f.ws.root)
+    expect(played.error).toMatchObject({ code: 'DISPLAY_UNAVAILABLE' })
+    expect(played.error?.message).toMatch(/1 of 2 copies.*Copy 2: Godot opened no window/u)
+    const stopped = await execute('process stop', { name: 'play' }, f.ws.root)
+    expect(stopped.data).toMatchObject({ stopped: false })
+  },
+  60_000,
+)

@@ -136,7 +136,7 @@ it('a run without a lease of its own under an operation that handed the checkout
     await expect(drawBriefly({ ws: f.ws }, env, action)).rejects.toMatchObject({
       code: 'GPU_NOT_INHERITED',
       message: expect.stringMatching(
-        /handed it the checkout lease.*run it on its own, outside the operation/u,
+        /handed it the checkout lease.*Start that operation with --mode gpu \(image compare-builds --mode gpu, or an extension operation's --mode gpu\)/u,
       ) as unknown,
     })
     expect(action).not.toHaveBeenCalled()

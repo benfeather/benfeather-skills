@@ -6,7 +6,8 @@ import { ToolError } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { commandTree, parseArguments, runCommandLine } from '../../src/core/command.ts'
-import { defineProjectOperation, execute, operations, z } from '../../src/core/operations.ts'
+import { execute, operations, z } from '../../src/core/operations.ts'
+import { defineProjectOperation } from '../../src/core/project-operation.ts'
 import { defined, fixture } from '../support/fixtures.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
