@@ -30,6 +30,14 @@ function memorySetting(ws: Workspace): { gb: number; source: string } {
   return { gb: config(ws).engine.memoryGB, source: 'engine.memoryGB' }
 }
 
+/** The memory floor in GB and where it came from: GODOT_DEV_MEMORY_FLOOR_GB or engine.memoryFloorGB. */
+function memoryFloorSetting(ws: Workspace): { gb: number; source: string } {
+  const forced = process.env['GODOT_DEV_MEMORY_FLOOR_GB'] ?? ''
+  if (forced !== '' && Number.isFinite(Number(forced)) && Number(forced) >= 0)
+    return { gb: Number(forced), source: 'GODOT_DEV_MEMORY_FLOOR_GB' }
+  return { gb: config(ws).engine.memoryFloorGB, source: 'engine.memoryFloorGB' }
+}
+
 /**
  * The limit of an engine run of `copies` Godot processes: each holds at most the per-process
  * setting, and the run that sum. Undefined when the setting is 0, which turns the limit off.
@@ -44,7 +52,7 @@ export function engineMemory(ws: Workspace, copies = 1): MemoryLimit | undefined
 /** An operation's description, with what holds of its memory when it runs Godot (needs.memory). */
 export function withMemoryNote(description: string, needs?: Readonly<RoomNeeds>): string {
   if (needs?.memory !== true) return description
-  return `${description} Each Godot process may hold engine.memoryGB resident (default ${defaultMemoryGB}; GODOT_DEV_MEMORY_GB for one run), a scenario run that times its copies: past it the run is stopped and fails MEMORY_LIMIT, naming the process and its memory. Under engine.memoryFloorGB of memory available (default ${defaultMemoryFloorGB}) it fails LOW_MEMORY before starting.`
+  return `${description} Each Godot process may hold engine.memoryGB resident (default ${defaultMemoryGB}; GODOT_DEV_MEMORY_GB for one run), a scenario run that times its copies: past it the run is stopped and fails MEMORY_LIMIT, naming the process and its memory. Under engine.memoryFloorGB of memory available (default ${defaultMemoryFloorGB}; GODOT_DEV_MEMORY_FLOOR_GB for one run) it fails LOW_MEMORY before starting.`
 }
 
 /** What an operation's job needs free before it starts. */
@@ -58,12 +66,13 @@ export interface RoomNeeds {
 /** Fails LOW_DISK or LOW_MEMORY when the machine lacks the room an operation needs. */
 export function assertRoom(ws: Workspace, needs: Readonly<RoomNeeds>): void {
   if (needs.disk === true) assertDiskRoom(ws)
-  if (needs.memory === true)
-    assertMemoryRoom({
-      floorGB: config(ws).engine.memoryFloorGB,
-      setting: 'engine.memoryFloorGB',
-      advice: "godot-dev doctor names the machine's engine slots and their holders.",
-    })
+  if (needs.memory !== true) return
+  const floor = memoryFloorSetting(ws)
+  assertMemoryRoom({
+    floorGB: floor.gb,
+    setting: floor.source,
+    advice: "godot-dev doctor names the machine's engine slots and their holders.",
+  })
 }
 
 /** Doctor's memory safeguard: the GB free, the floor, one Godot process's limit and its scope. */
@@ -86,7 +95,7 @@ export function memoryReport(
   const { gb, source } = memorySetting(ws)
   return {
     availableGB: gigabytes(availableBytes()),
-    floorGB: config(ws).engine.memoryFloorGB,
+    floorGB: memoryFloorSetting(ws).gb,
     processLimitGB: gb,
     source,
     scope: gb > 0 ? scopeSupport(env) : 'watchdog only',
