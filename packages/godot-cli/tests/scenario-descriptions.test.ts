@@ -24,3 +24,15 @@ it("scenario run's description gives every part of a copy's verdict", () => {
   for (const part of ['startup', 'compile error', 'exit status', 'tally', 'through shutdown'])
     expect({ part, said: description.includes(part) }).toEqual({ part, said: true })
 })
+
+it("scenario run's --help says a recipe marked alone: false refuses --alone, and why", () => {
+  const { schema } = defined(operations.get('scenario run'))
+  const alone = z.toJSONSchema(schema, { io: 'input' }) as unknown as {
+    properties: { alone: { description: string } }
+  }
+  for (const part of ['alone: false', 'SCENARIO_NEEDS_COPIES', 'wait for peers'])
+    expect({ part, said: alone.properties.alone.description.includes(part) }).toEqual({
+      part,
+      said: true,
+    })
+})

@@ -17,7 +17,7 @@ export function refuseLostShots(
   if (runRender(input, plan) === 'headless')
     throw new ToolError(
       'SCENARIO_NEEDS_RENDER',
-      `${plan.name} exists to take shots, and a headless copy draws none: it needs --render gpu (or software).`,
+      `${plan.name} exists to take shots (its recipe sets shots: true), and a headless copy draws none: it needs --render gpu (or software).`,
     )
 }
 
@@ -34,7 +34,7 @@ export function refuseCheckOut(
   if (check && plan.args.includes('--out'))
     throw new ToolError(
       'OUT_ON_CHECK',
-      `${name} is a check scenario, which takes no shots: --out would draw it in software (llvmpipe), which runs out of memory (MEMORY_LIMIT). Run it headless without --out; to keep its frames, record it with --video, or mark its recipe shots: true or sweep: true.`,
+      `${name} is a check scenario (its recipe sets neither shots: true nor sweep: true), which takes no shots: --out would draw it in software (llvmpipe), which runs out of memory (MEMORY_LIMIT). Run it headless without --out; to keep its frames, record it with --video, or mark its recipe shots: true or sweep: true.`,
     )
 }
 
@@ -51,7 +51,7 @@ export function refuseAlone(ctx: Context, input: ScenarioInput, names: readonly 
   if (crowded.length > 0)
     throw new ToolError(
       'SCENARIO_NEEDS_COPIES',
-      `--alone starts only the host, but ${crowded.join(', ')} play${crowded.length === 1 ? 's' : ''} with other copies: run ${crowded.length === 1 ? 'it' : 'them'} without --alone.`,
+      `--alone starts only the host, but ${crowded.join(', ')} play${crowded.length === 1 ? 's' : ''} with other copies (${crowded.length === 1 ? 'its recipe sets' : 'their recipes set'} alone: false), so the host would wait for peers that never start: run ${crowded.length === 1 ? 'it' : 'them'} without --alone.`,
     )
 }
 
