@@ -1,6 +1,6 @@
 import { fullOutput, type ProcessResult } from 'dev-runtime'
 
-import { engineErrors } from './godot.ts'
+import { engineErrors } from '../core/engine-errors.ts'
 
 /** A process's result, as a report reads it. */
 export type ProcessView = Readonly<Omit<ProcessResult, 'command'>> & {

@@ -1,7 +1,7 @@
 import { ToolError, fullOutput, type ProcessResult } from 'dev-runtime'
 
+import { engineErrors } from '../core/engine-errors.ts'
 import { type RunLines, runLinesText } from './engine-run-output.ts'
-import { engineErrors } from './godot.ts'
 
 const SHOWN_ERRORS = 12
 

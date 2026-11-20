@@ -11,28 +11,16 @@ import {
 } from 'node:fs'
 import { join, sep } from 'node:path'
 
-import {
-  files,
-  git,
-  ToolError,
-  type Workspace,
-  fullOutput,
-  requireSuccess,
-  type ProcessResult,
-} from 'dev-runtime'
+import { files, ToolError } from 'dev-runtime'
 import { z } from 'zod'
 
 import { config, helperRoot } from '../core/config.ts'
-import { editorPids, engine } from '../core/environment.ts'
-import { importCacheDrift, invalidatePrivateImports, staleImports } from '../core/import-state.ts'
-import { define, type Context, jobOf } from '../core/operations.ts'
-import { emptyImportCache, seedImportCache } from '../core/seed-import-cache.ts'
+import { editorPids } from '../core/environment.ts'
+import { planImport, restoreInvalidImports, runImport } from '../core/import-run.ts'
+import { importCacheDrift } from '../core/import-state.ts'
+import { define, type Context } from '../core/operations.ts'
 import { requireSetup } from '../core/setup-state.ts'
 
-// X11's "NO GRAB" (a window taking the mouse with no window manager to focus it, as on a private
-// display) is no error of the game's, so it fails nothing.
-export const engineErrors =
-  /^(?:(?:USER )?(?:SCRIPT |SHADER )?ERROR:(?! NO GRAB\s*$)|.*(?:leaked at exit|still in use at exit))/mu
 export const testErrors = /SCRIPT ERROR|leaked at exit|still in use at exit/u
 export const compileErrors =
   /SCRIPT ERROR: (?:Parse|Compile) Error|Failed to load script|(?:Parse|Compile) Error:/u
@@ -121,12 +109,6 @@ function notEditorLayout(source: string): boolean {
   return !source.endsWith(`${sep}editor${sep}editor_layout.cfg`)
 }
 
-export function assertEngine(result: ProcessResult, name: string): void {
-  requireSuccess(result)
-  if (engineErrors.test(fullOutput(result)))
-    throw new ToolError('ENGINE_ERROR', `${name} logged an engine error or leak.`, result)
-}
-
 function assertEditorImports(ctx: Context): void {
   const missing: string[] = []
   for (const path of files(ctx.ws).filter((p) => p.endsWith('.import'))) {
@@ -144,50 +126,6 @@ function assertEditorImports(ctx: Context): void {
     )
 }
 
-/**
- * Puts back, from the index, each tracked .import file an import rewrote to valid=false, as Godot
- * does for a source it fails to import (an LFS pointer, say): Godot skips a source its .import file
- * calls invalid on every later import, so its loads fail until the file is restored. Returns them.
- */
-function restoreInvalidImports(ws: Workspace): string[] {
-  if (!ws.hasGit) return []
-  const invalid = git(ws.root, ['diff', '--name-only', '-z', '--', '*.import'])
-    .split('\0')
-    .filter((path) => {
-      const full = join(ws.root, path)
-      return path !== '' && existsSync(full) && /^valid=false$/mu.test(readFileSync(full, 'utf8'))
-    })
-  if (invalid.length > 0) git(ws.root, ['checkout', '--', ...invalid])
-  return invalid
-}
-
-const importTimeoutMs = 180_000
-const coldImportTimeoutMs = 600_000
-
-/** Retries a private import, putting back sidecars invalidated by unsuccessful attempts. */
-async function runImport(
-  ctx: Context,
-  project: string,
-  assets: readonly string[],
-  timeoutMs: number,
-): Promise<number> {
-  let last: ProcessResult | undefined
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    if (attempt > 1) restoreInvalidImports(ctx.ws)
-    invalidatePrivateImports(project, assets)
-    last = await engine(ctx.ws, ['--headless', '--editor', '--path', project, '--quit'], {
-      env: ctx.env,
-      signal: ctx.signal,
-      log: jobOf(ctx).log(`import_${attempt}`),
-      timeoutMs,
-      maxOutput: 1000000,
-    })
-    if (last.exitCode === 0 && !last.timedOut && !engineErrors.test(last.output)) return attempt
-  }
-  restoreInvalidImports(ctx.ws)
-  throw new ToolError('IMPORT_FAILED', 'Import failed after three attempts.', last)
-}
-
 /** Refreshes the checkout's import cache from a private headless project. */
 export async function importProject(
   ctx: Context,
@@ -203,14 +141,8 @@ export async function importProject(
   try {
     // Godot writes .import files through the private project's links.
     const restored = restoreInvalidImports(ctx.ws).length
-    const cold = emptyImportCache(ctx.ws.root)
-    const seededFrom = cold ? seedImportCache(ctx.ws, project) : undefined
-    const timeoutMs = cold && seededFrom === undefined ? coldImportTimeoutMs : importTimeoutMs
-    const assets =
-      seededFrom === undefined
-        ? (staleAssets ?? staleImports(ctx.ws))
-        : staleImports(ctx.ws, project)
-    const attempts = await runImport(ctx, project, assets, timeoutMs)
+    const plan = planImport(ctx, project, staleAssets)
+    const { attempts, warnings, warningCount } = await runImport(ctx, project, plan)
     cpSync(join(project, '.godot'), join(ctx.ws.root, '.godot'), {
       recursive: true,
       mode: constants.COPYFILE_FICLONE,
@@ -221,8 +153,9 @@ export async function importProject(
       imported: true,
       attempts,
       recovered: attempts > 1,
-      ...(seededFrom === undefined ? {} : { seededFrom }),
+      ...(plan.seededFrom === undefined ? {} : { seededFrom: plan.seededFrom }),
       ...(restored > 0 ? { restoredImports: restored } : {}),
+      ...(warnings.length > 0 ? { warnings, warningCount } : {}),
     }
   } finally {
     rmSync(project, { recursive: true, force: true })
@@ -304,7 +237,7 @@ export function importCacheNote(report: ImportCacheReport | null): string {
 define({
   name: 'import',
   description:
-    "Import the project headless into a private copy and bring back its .godot cache; never rewrites project.godot. Use it after adding assets or scripts; with an editor open it only checks that editor imported everything. The headless import takes a slot of the machine's Godot pool, waiting while none is free. It refuses, with SETUP_REQUIRED, a checkout whose LFS files are still pointers (run setup). Godot rewrites the .import file of a source it fails to import to valid=false and skips that source on every later import, so each attempt starts, and a failed import ends, with every tracked .import file so rewritten put back from the index.",
+    "Import the project headless into a private copy and bring back its .godot cache; never rewrites project.godot. Use it after adding assets or scripts; with an editor open it only checks that editor imported everything. The headless import takes a slot of the machine's Godot pool, waiting while none is free. It refuses, with SETUP_REQUIRED, a checkout whose LFS files are still pointers (run setup). Godot rewrites the .import file of a source it fails to import to valid=false and skips that source on every later import, so each attempt starts, and a failed import ends, with every tracked .import file so rewritten put back from the index. An attempt fails on a nonzero exit, a timeout or an engine error in its output, and IMPORT_FAILED names the last attempt's reason, with each attempt's errors and log in its details; the errors Godot logs reimporting a model whose textures are missing, or whose meshes are empty, only warn, listed under warnings.",
   schema: z.object({}).strict(),
   job: true,
   exclusive: true,
