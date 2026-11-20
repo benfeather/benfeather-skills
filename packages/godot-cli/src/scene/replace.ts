@@ -5,11 +5,9 @@ import { ToolError } from 'dev-runtime'
 
 import { define, z, type Context } from '../core/operations.ts'
 import { editorOpen } from '../editor/open.ts'
-import {
-  installMcpExtension,
-  type ExtensionScripts,
-} from '../mcp-extension/install-mcp-extension.ts'
+import { installInEditor } from '../mcp-extension/install-in-editor.ts'
 import { extensionPath } from '../mcp-extension/mcp-extension.ts'
+import { callResults } from '../mcp/call-results.ts'
 import { godotCall, type Call } from '../mcp/mcp.ts'
 import { textRoute } from '../text-route/text-route.ts'
 import type { SceneFile } from './file.ts'
@@ -26,57 +24,6 @@ type Input = {
   readonly scene: string
   readonly node: string
   readonly newScene: string
-}
-
-/** The calls that write and compile the extension in the editor. */
-function extensionCalls(scripts: ExtensionScripts): Call[] {
-  return [
-    ...scripts.map(({ path, source }) => ({
-      name: 'script_write',
-      arguments: { file_path: `res://${path}`, content: source },
-    })),
-    {
-      name: 'editor_refresh',
-      arguments: { file_paths: scripts.map(({ path }) => `res://${path}`) },
-    },
-    { name: 'editor_wait_for_idle', arguments: { timeout_ms: 30_000 } },
-    ...scripts.map(({ path }) => ({
-      name: 'script_check',
-      arguments: { file_path: `res://${path}` },
-    })),
-  ]
-}
-
-/** The results of a batch of bridge calls, each by its tool's name. */
-const callResults = z.array(
-  z.looseObject({
-    name: z.string(),
-    result: z.looseObject({ content: z.array(z.looseObject({ text: z.string() })) }).optional(),
-  }),
-)
-
-/** Throws when a script_check reports a script of the install doesn't compile in this editor. */
-function assertCompiles(results: unknown, scripts: ExtensionScripts): void {
-  const checks = (callResults.safeParse(results).data ?? []).filter(
-    (entry) => entry.name === 'script_check',
-  )
-  // The batch checks the scripts in order, so the nth script_check result is the nth script's.
-  if (checks.length !== scripts.length)
-    throw new ToolError(
-      'EXTENSION_INVALID',
-      `The editor returned ${checks.length} script_check results for the extension's ${scripts.length} scripts, so which compile is unknown.`,
-    )
-  const failed = checks
-    .map((entry, index) => ({
-      path: scripts[index]?.path,
-      text: entry.result?.content[0]?.text ?? '{}',
-    }))
-    .find(({ text }) => /"valid":\s*false/u.test(text))
-  if (failed !== undefined)
-    throw new ToolError(
-      'EXTENSION_INVALID',
-      `${failed.path} doesn't compile in this editor; its script_check said: ${failed.text}`,
-    )
 }
 
 /** A failed godotCall's report: the calls with a result, and the call sent without one, if any. */
@@ -205,35 +152,13 @@ function replacementOf(results: unknown, scene: SceneFile): string {
   return id
 }
 
-/** Installs the extension when needed, checking a newer copy against both of the route's calls. */
-async function ensureExtension(ctx: Context, bound: Readonly<Record<string, string>>) {
-  const extension = await installMcpExtension(ctx.ws.root, {
-    kind: 'editor',
-    tools: [
-      { name: replaceTool, arguments: bound },
-      // The replacement id is known only once the replace has run; a string stands in for its type.
-      { name: saveTool, arguments: { ...bound, replacement: '' } },
-    ],
-    // A new extension registers its tool when the toolkit next lists extensions, which a fresh
-    // bridge session does as it connects: the install and the replacement are two sessions.
-    installAndCompile: async (scripts) => {
-      assertCompiles(await godotCall(ctx, extensionCalls(scripts)), scripts)
-    },
-    refreshExtensions: () => godotCall(ctx, [{ name: 'extensions_refresh', arguments: {} }]),
-  })
-  const newer = extension.filter(({ found }) => found === 'newer')
-  return {
-    extensionInstalled: extension.filter(({ installed }) => installed).map(({ path }) => path),
-    extensionNote:
-      newer.length === 0
-        ? null
-        : newer.map(({ path }) => `${path} has a compatible newer copy.`).join(' '),
-  }
-}
-
 async function inEditor(ctx: Context, scene: SceneFile, node: string, target: SceneFile) {
   const bound = { scene: scene.res, node_path: node, new_scene: target.res }
-  const extension = await ensureExtension(ctx, bound)
+  const extension = await installInEditor(ctx, [
+    { name: replaceTool, arguments: bound },
+    // The replacement id is known only once the replace has run; a string stands in for its type.
+    { name: saveTool, arguments: { ...bound, replacement: '' } },
+  ])
   const replaced = await editorCalls(ctx, scene, 'replace', [
     { name: 'scene_open', arguments: { file_path: scene.res } },
     { name: 'editor_wait_for_idle', arguments: { timeout_ms: 30_000 } },

@@ -1,0 +1,54 @@
+// mcp call: the toolkit's editor tools, called in order on this checkout's editor.
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { define, z } from '../core/operations.ts'
+import { installInEditor } from '../mcp-extension/install-in-editor.ts'
+import { extensionPath } from '../mcp-extension/mcp-extension.ts'
+import { checkCalls } from './check-calls.ts'
+import { godotCall, godotCatalog } from './mcp.ts'
+import { resourceWriteRoute } from './resource-write-route.ts'
+
+define({
+  name: 'mcp call',
+  description: `Call Godot editor tools in order through a bridge server of the toolkit's own, switching on each tool's group, on this checkout's editor only (a worktree's own, never the main checkout's); use it when the session has no native Godot MCP tools, or from a worktree, whose editor native tools don't reach. It checks each call's tool and argument keys against mcp catalog first, and stops at the first call that fails. A .tres resource's properties are set and saved with resource_write (execute_code reaches only a running game), as in --calls '{"name":"resource_write","arguments":{"file_path":"res://tuning.tres","properties":{"speed":4.0}}}'. godot-dev routes a resource_write that sets properties through its toolkit extension's godot_dev_editor_resource_write (first installing ${extensionPath} and the helper scripts beside it, which the project commits, when absent or a recognised older copy): it refuses with INVALID_STATE, before any change, a resource the editor holds whose saved properties differ from the file on disk, a ShaderMaterial's unsaved uniform defaults aside (close and reopen what holds it so it reloads; editor_refresh doesn't, and saving the editor's copy loses the file's change), and with INVALID_VALUE a value that doesn't fit the type, resource class or enum values its property or shader uniform declares (a typed wrapper, a Godot literal such as "Color(1, 0, 0, 1)", an untagged {r, g, b, a}, or an array, fitted element by element for a packed or typed array; an inline new resource's properties are fitted to its class the same way) or a Resource path that doesn't load; a uniform set to null un-pins it. A property typed by a script with no class_name is checked only against its engine base class (a typed array of one, against the script itself). A shader set in the same call declares the uniforms. In a .tres, it keeps a ShaderMaterial's saved shader_parameter/ lines to those it held, those set and those that aren't the shader's default (Godot writes every uniform's default on save); a binary .res keeps the pinned defaults. It fails with SAVE_FAILED naming each property the saved file doesn't hold as asked, and answers { extensionInstalled, extensionNote, results }, each success keeping the toolkit's warnings (an ignored type for an existing file among them) and indexed. A missing file is created by the toolkit's resource_write from its type first.`,
+  schema: z
+    .object({
+      calls: z
+        .array(
+          z
+            .object({
+              name: z.string().describe('The Godot MCP tool to call, such as editor_refresh.'),
+              arguments: z
+                .record(z.string(), z.unknown())
+                .default({})
+                .describe("The tool's arguments, as mcp catalog lists them; default none."),
+            })
+            .strict(),
+        )
+        .min(1)
+        .describe(
+          'The calls to make, in order, in one bridge session; each --calls takes one call or an array of them as JSON.',
+        ),
+    })
+    .strict(),
+  job: true,
+  exclusive: true,
+  dev: true,
+  handler: async (ctx, input) => {
+    const catalog = await godotCatalog(ctx.ws.root)
+    checkCalls(
+      catalog.tools.map((tool) => ({
+        ...z.toJSONSchema(z.object(tool.inputSchema), { io: 'input' }),
+        name: tool.name,
+      })),
+      input.calls,
+    )
+    const routed = resourceWriteRoute(input.calls, (path) =>
+      existsSync(join(ctx.ws.root, path.replace(/^res:\/\//u, ''))),
+    )
+    if (routed.probes.length === 0) return godotCall(ctx, routed.calls)
+    const extension = await installInEditor(ctx, routed.probes)
+    return { ...extension, results: await godotCall(ctx, routed.calls) }
+  },
+})
