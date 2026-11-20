@@ -13,14 +13,16 @@ import { alive } from './process-identity.ts'
  */
 const STALE_MS = 30_000
 
-type Owner = Readonly<{ pid: number; identity: string; namespace?: string }>
-
 /**
- * Whether the owner of the job in `directory` has died. A pid namespace this process can't see
- * (a sandbox that died with its command) is judged by the job's heartbeat; a record that has none,
+ * Whether the owner of the job in `directory` has died. A pid namespace this process can't see (a
+ * sandbox that died with its command) is judged by the job's heartbeat; a record that has none,
  * written before heartbeats were, never reads dead from there.
  */
-export function ownerGone(directory: string, owner: Owner, now = Date.now()): boolean {
+export function ownerGone(
+  directory: string,
+  owner: Readonly<{ pid: number; identity: string; namespace?: string }>,
+  now = Date.now(),
+): boolean {
   if (observable(owner)) return !alive(owner.pid, owner.identity)
   try {
     const beat = statSync(jobHeartbeat(directory), { throwIfNoEntry: false })

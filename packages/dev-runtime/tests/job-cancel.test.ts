@@ -3,8 +3,8 @@ import { join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
-import { atomicJson, cancelJob, Job, jobVariable, run } from '../src/index.ts'
 import { cancelRequest } from '../src/cancel-request.ts'
+import { atomicJson, cancelJob, Job, jobVariable, run } from '../src/index.ts'
 import { checkout } from './fixtures.ts'
 import { foreignJob } from './foreign-job.ts'
 
@@ -13,7 +13,7 @@ afterEach(() => {
   for (const close of closing.splice(0)) close()
 })
 
-it("a run in a job whose cancel request is already written never starts", async () => {
+it('a run in a job whose cancel request is already written never starts', async () => {
   const { ws, close } = checkout()
   closing.push(close)
   const job = new Job(ws, 'render', {})

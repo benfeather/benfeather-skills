@@ -3,8 +3,8 @@ import { join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
-import { atomicJson, Job, readJson, type JobRecord } from '../src/index.ts'
 import { cancelRequest } from '../src/cancel-request.ts'
+import { atomicJson, Job, readJson, type JobRecord } from '../src/index.ts'
 import { wrapperEnded } from '../src/wrapper-ended.ts'
 import { checkout } from './fixtures.ts'
 import { beatAgo, foreignJob } from './foreign-job.ts'
