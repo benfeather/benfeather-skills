@@ -22,7 +22,7 @@ const tools = ['ffmpeg', 'ffprobe', 'magick', 'Xvfb'].every((tool) => Bun.which(
 it('only the recorded copy writes a movie, at the video fps, whatever the recipe steps', () => {
   const plain = { ...work('', {}), render: 'gpu' as const }
   const video = { role: 'host', fps: 30, file: '/run/host.avi' }
-  const recorded = { ...plain, recipe: { ...plain.recipe, fixedFps: 60 }, video }
+  const recorded = { ...plain, stepFps: 60, video }
   const host = copyCommand(recorded, 'godot', 'host')
   const at = host.indexOf('--write-movie')
   expect(host.slice(at, at + 2)).toEqual(['--write-movie', '/run/host.avi'])

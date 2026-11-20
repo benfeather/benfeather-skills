@@ -73,6 +73,7 @@ function scenarioWork(ctx: Context, input: ScenarioInput, turn: ScenarioTurn): S
     render: runRender(input, plan),
     ...(plan.unregistered ? { ownShots: true as const } : {}),
     ...(plan.recipe.headlessClients === true ? { headlessClients: true as const } : {}),
+    ...(plan.stepFps === undefined ? {} : { stepFps: plan.stepFps }),
     ...(input.video === undefined
       ? {}
       : { video: videoWork(input, plan.recipe.fixedFps, directory) }),

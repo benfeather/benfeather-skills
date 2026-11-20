@@ -9,6 +9,7 @@ import { localPath } from '../core/context.ts'
 import { present } from '../core/narrow.ts'
 import { define, type Context } from '../core/operations.ts'
 import { renders } from '../engine/visuals.ts'
+import { unpaced } from './pacing.ts'
 
 const recipeSchema = z
   .object({
@@ -77,6 +78,12 @@ const recipeSchema = z
       .describe(
         "Seconds before its copies are stopped when the run doesn't say, for a sweep longer than the default. A check's run stops at the profile's check budget (scenarios.checkBudget, 30 s by default), and a shot recipe's at its shot budget (scenarios.shotBudget, 90 s by default), if that is sooner. Default 480.",
       ),
+    realTime: z
+      .boolean()
+      .optional()
+      .describe(
+        "The scenario must play at real time: its driver or the game reads the wall clock (say why in the driver), or it measures real time. Under the profile's scenarios.pacing it is never stepped, and needs no speed flag. A timed recipe plays at real time already. Default false.",
+      ),
     fixedFps: z
       .number()
       .int()
@@ -84,7 +91,7 @@ const recipeSchema = z
       .max(1000)
       .optional()
       .describe(
-        "Step its copies with Godot's --fixed-fps at this many frames per second: each frame plays 1/fixedFps s of game time as fast as the machine can, so a minute of night takes what its frames cost. For a scenario played alone whose game and driver time themselves by the game's clock (GameClock), not Time.get_ticks_msec(); copies stepped apart over a network drift from one another. Default: real time.",
+        "Step its copies with Godot's --fixed-fps at this many frames per second: each frame plays 1/fixedFps s of game time as fast as the machine can, so a minute of night takes what its frames cost. For a scenario played alone whose game and driver time themselves by the game's clock (GameClock), not Time.get_ticks_msec(); copies stepped apart over a network drift from one another. A drawn copy stepped above the frame rate the card draws it at plays slower than real time. Default: the profile's scenarios.pacing step for a recipe played alone, neither timed nor realTime (drawnFps when it draws, headlessFps headless), else real time.",
       ),
   })
   .strict()
@@ -122,7 +129,15 @@ export function scenarioRecipes({ ws }: Pick<Context, 'ws'>): Record<string, Rec
   const parsed = z
     .record(z.string(), recipeSchema)
     .safeParse(readJson(localPath(ws, profile.manifest, true)))
-  if (parsed.success) return parsed.data
+  if (parsed.success) {
+    const problems = unpaced(parsed.data, profile.pacing)
+    if (problems.length === 0) return parsed.data
+    throw new ToolError(
+      'SCENARIO_INVALID',
+      `${profile.manifest} has recipes the profile's scenarios.pacing refuses: ${problems.join('; ')}.`,
+      { manifest: profile.manifest, problems },
+    )
+  }
   const problems = parsed.error.issues.map((issue) => {
     const message = issue.message.replace(
       /^Invalid input: expected (\w+), received undefined$/u,
@@ -187,6 +202,8 @@ define({
   handler: async (ctx, input) => {
     localPath(ctx.ws, input.recipe.script, true)
     const recipes = scenarioRecipes(ctx)
+    const refused = unpaced({ [input.name]: input.recipe }, config(ctx.ws).scenarios?.pacing)
+    if (refused.length > 0) throw new ToolError('SCENARIO_INVALID', `${refused.join('; ')}.`)
     recipes[input.name] = input.recipe
     const manifest = present(config(ctx.ws).scenarios, 'the scenarios config').manifest
     writeFileSync(

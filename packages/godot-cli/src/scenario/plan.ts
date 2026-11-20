@@ -90,7 +90,7 @@ export const scenarioInput = z
       .positive()
       .optional()
       .describe(
-        "Seconds before every copy of a run is stopped, and the check or shot budget lifted for this run. Default: the recipe's timeout, else 480, held to the profile's check budget (scenarios.checkBudget, 30 s by default) for a check run without --out or --video.",
+        "Seconds before every copy of a run is stopped, and the check or shot budget lifted for this run. Default: the recipe's timeout, else 480, held to the profile's check budget (scenarios.checkBudget, 30 s by default) for a check, or its shot budget (scenarios.shotBudget, 90 s by default) for a shot recipe that isn't a sweep, unless the run records a --video.",
       ),
     plan: z
       .boolean()
@@ -168,6 +168,8 @@ export interface Plan {
   readonly unregistered?: true
   /** The folder its copies save shots in, when it passes the game --out. */
   readonly shots?: string
+  /** The --fixed-fps its copies step at (pacing.ts); none for real time. */
+  readonly stepFps?: number
 }
 
 /** The recipe with the run's overrides; an unregistered driver's options after -- replace its own. */

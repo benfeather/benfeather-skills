@@ -1,7 +1,8 @@
 import { withGpuTurn } from '../core/gpu-turn.ts'
 import { define, type Context } from '../core/operations.ts'
 import { ensureImportCache } from '../engine/godot.ts'
-import { scenarioInput, scenarioPlan, runRender, type ScenarioInput } from './plan.ts'
+import { stepFps, type Pacing } from './pacing.ts'
+import { scenarioInput, scenarioPlan, runRender, type Plan, type ScenarioInput } from './plan.ts'
 import { playScenarios, type IterationTurn } from './play.ts'
 import {
   refuseAlone,
@@ -14,6 +15,12 @@ import { scenarioTally, scenarioText } from './report.ts'
 import { scenarioReuse } from './reuse.ts'
 import { scopeShotFolder, shotFolderStems } from './shot-folder.ts'
 
+/** The plan with the step its copies take under `pacing` (pacing.ts), if they step. */
+function pacedPlan(plan: Plan, input: ScenarioInput, pacing: Pacing | undefined): Plan {
+  const fps = stepFps(pacing, plan.recipe, runRender(input, plan), input.godotArgs)
+  return fps === undefined ? plan : { ...plan, stepFps: fps }
+}
+
 /**
  * The scenarios `input` names (a suite's each), planned on the checkout's tree as it is now, with
  * the network they share and their shot folder stems; a plan the run can't keep is refused.
@@ -24,7 +31,9 @@ function planScenarios(ctx: Context, input: ScenarioInput, started: number) {
   const given = input.names.flatMap((name) => name.split(/\s+/u).filter(Boolean))
   const names = [...new Set(given.flatMap((name) => network.suites[name] ?? [name]))]
   refuseAlone(ctx, input, names)
-  const plans = names.map((name) => scenarioPlan(ctx, input, network, { name, started }))
+  const plans = names.map((name) =>
+    pacedPlan(scenarioPlan(ctx, input, network, { name, started }), input, network.pacing),
+  )
   for (const plan of plans)
     if (plan.recipe.shots === true) refuseLostShots(input, plan)
     else refuseCheckOut(plan)

@@ -122,10 +122,10 @@ it('a copy draws headless only when its run does, and waits for a peer only with
   expect(copyCommand(drawn, 'godot').slice(-2)).toEqual(['--peers', '1'])
 })
 
-it("a recipe's fixedFps steps its copies", () => {
+it("a run's step steps its copies", () => {
   const plain = work('', { alone: true })
   expect(copyCommand(plain, 'godot')).not.toContain('--fixed-fps')
-  const stepped = { ...plain, recipe: { ...plain.recipe, fixedFps: 60 } }
+  const stepped = { ...plain, stepFps: 60 }
   const command = copyCommand(stepped, 'godot')
   expect(command.slice(command.indexOf('--fixed-fps'), command.indexOf('--fixed-fps') + 2)).toEqual(
     ['--fixed-fps', '60'],

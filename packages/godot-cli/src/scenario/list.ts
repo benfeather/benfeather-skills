@@ -24,6 +24,7 @@ function playing(name: string, recipe: RecipeView): string[] {
       : '',
     recipe.sweep === true ? 'sweep' : '',
     recipe.timed === true ? 'timed' : '',
+    recipe.realTime === true ? 'real time' : '',
     recipe.render === undefined ? '' : `render ${recipe.render}`,
     (recipe.timeout ?? 0) === 0 ? '' : `timeout ${recipe.timeout} s`,
     recipe.fixedFps === undefined ? '' : `stepped at ${recipe.fixedFps} fps`,

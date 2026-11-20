@@ -5,6 +5,7 @@ import { ToolError, readJson, type Workspace } from 'dev-runtime'
 import { z } from 'zod'
 
 import { diskSchema, jobsSchema } from './config-retention.ts'
+import { scenariosSchema } from './config-scenarios.ts'
 
 /** The godot-dev package: its src/, its Godot helpers in gd/ and its schema, wherever installed. */
 export const toolRoot = resolve(import.meta.dirname, '../..')
@@ -134,56 +135,7 @@ export const projectConfigSchema = z
       })
       .strict()
       .default({ directory: 'tests', suffix: '_test.gd', testBudget: 30 }),
-    scenarios: z
-      .object({
-        manifest: z.string(),
-        runner: z.string(),
-        hostReadyPattern: z.string().default('Hosting'),
-        commonArgs: z.array(z.string()).default([]),
-        portFlag: z.string().default('--port'),
-        peersFlag: z.string().optional(),
-        roleEnvironment: z
-          .string()
-          .default('GODOT_DEV_ROLE')
-          .describe(
-            "The environment variable that gives each copy of a scenario run its role: host, client, or early for each extra client that joins first. A driver reads it to play its copy's part. Default GODOT_DEV_ROLE.",
-          ),
-        suites: z.record(z.string(), z.array(z.string())).default({}),
-        smokeWhen: z
-          .array(z.string())
-          .default(['**'])
-          .describe(
-            "Globs of the paths whose change makes merge play the whole smoke suite, as affected-scenario discovery can't see what they reach: the main scene, the autoloads, networking and spawning, the scenarios and the tools. A branch changing none of them plays the scenarios scenario affected names for its diff, or none when it names none (a docs-only branch). Default ['**']: every branch plays the suite.",
-          ),
-        checkBudget: z
-          .number()
-          .positive()
-          .default(30)
-          .describe(
-            "The seconds of wall time a check scenario's run may take, as a check must not take minutes: its copies are stopped there and the run fails, saying to play it faster (--speed 8, a timer shortened through the game's debug commands) or mark its recipe a sweep. A sweep, or a run given --timeout or --out, isn't held to it. Default 30.",
-          ),
-        shotBudget: z
-          .number()
-          .positive()
-          .default(90)
-          .describe(
-            "The seconds of wall time a run of a shot scenario (a recipe marked shots, not sweep) may take, as a drawn run holds the machine's GPU while it plays and every other drawn run waits: its copies are stopped there and the run fails, saying to split it or play it faster. A sweep, a recording (--video) or a run given --timeout isn't held to it. Default 90.",
-          ),
-        seedPattern: z
-          .string()
-          .optional()
-          .describe(
-            'A regular expression a copy logs with the seed it played, the number its first group, so a run whose options pin no seed shows it in its tally and a failure says how to replay it. Default: none, no seed shown.',
-          ),
-        seedFlag: z
-          .string()
-          .default('--seed')
-          .describe(
-            'The game option that pins the seed; a run given it shows no seed. Default --seed.',
-          ),
-      })
-      .strict()
-      .optional(),
+    scenarios: scenariosSchema,
     typescript: z
       .object({
         project: z.string(),

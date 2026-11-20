@@ -36,6 +36,8 @@ export interface ScenarioWork {
   readonly ownShots?: true
   /** Only the host draws; every other copy runs headless. */
   readonly headlessClients?: true
+  /** The --fixed-fps every copy but a recorded one steps at; none for real time. */
+  readonly stepFps?: number
   /** The one copy Godot's movie writer records, stepped at the video's fps. */
   readonly video?: VideoWork
 }
@@ -73,7 +75,7 @@ export function copyCommand(work: ScenarioWork, executable: string, role = 'host
     '--log-file',
     join(work.directory, `${role}.godot.log`),
     ...work.godotArgs,
-    ...copyFrames(work.video, role, recipe.fixedFps),
+    ...copyFrames(work.video, role, work.stepFps),
     ...(copyRender(work, role) === 'headless' ? ['--headless'] : []),
     '--path',
     work.project,

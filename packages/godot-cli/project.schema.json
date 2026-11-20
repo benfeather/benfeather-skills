@@ -252,6 +252,31 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
+        "pacing": {
+          "description": "Play scenarios faster than real time. A recipe played alone, neither timed nor realTime, with no fixedFps of its own, steps its copy with Godot's --fixed-fps: drawnFps when it draws, headlessFps headless. Each frame then plays 1/fps s of game time however long it takes, so the game and its driver must keep time by the game's clock, not the wall clock (policies.wallClock). Default: none, every recipe at real time unless its own fixedFps steps it.",
+          "type": "object",
+          "properties": {
+            "drawnFps": {
+              "default": 20,
+              "description": "The --fixed-fps a drawn run of a recipe played alone steps at. Keep it under the frame rate the card draws the game at: stepped above it, game time runs slower than real time. Default 20.",
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 1000
+            },
+            "headlessFps": {
+              "default": 60,
+              "description": "The --fixed-fps a headless run of a recipe played alone steps at, its physics rate as a rule. Default 60.",
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 1000
+            },
+            "speedFlag": {
+              "description": "The game option that plays every copy K times faster than real time (--speed K), its time scale and physics rate raised together. Given, a recipe the pipeline plays (not a sweep) with copies over a network must pass it in its args, or say realTime: true, else the manifest fails SCENARIO_INVALID. Default: none, and no such rule.",
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
         "seedPattern": {
           "description": "A regular expression a copy logs with the seed it played, the number its first group, so a run whose options pin no seed shows it in its tally and a failure says how to replay it. Default: none, no seed shown.",
           "type": "string"
