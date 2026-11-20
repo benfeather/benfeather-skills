@@ -8,7 +8,7 @@ import { releaseEditorPorts } from './editor-ports.ts'
 import { quitEditors } from './editor-wait.ts'
 import { editorRestart, openEditor, openEditors, refreshEditor } from './editor.ts'
 import { stopProcess } from './processes.ts'
-import { restoreSettingsForm } from './settings-form.ts'
+import { recordSettingsForm, restoreSettingsForm } from './settings-form.ts'
 
 /** The files that differ from a Git revision; none without one. */
 function changedSince(ws: Workspace, ref: string | undefined): string[] {
@@ -18,11 +18,12 @@ function changedSince(ws: Workspace, ref: string | undefined): string[] {
 }
 
 /**
- * An editor run's result, after putting back project.godot when the editor's save changed only its
- * form (it saves the file as it opens and quits), so a run that changed no setting leaves no diff.
+ * An editor run's result, after putting back project.godot as the session's editor found it when
+ * its saves changed only its form (it saves the file as it opens and quits), so a run that changed
+ * no setting leaves no diff; `end` closes the session.
  */
-function keepSettingsForm<T extends object>(ctx: Context, result: T): T {
-  return restoreSettingsForm(ctx.ws.root) ? { ...result, projectGodotRestored: true } : result
+function keepSettingsForm<T extends object>(ctx: Context, result: T, end = false): T {
+  return restoreSettingsForm(ctx.ws, end) ? { ...result, projectGodotRestored: true } : result
 }
 
 /**
@@ -42,7 +43,7 @@ export async function editorStop(
   const editor = await stopProcess(ctx, 'editor')
   const display = await stopProcess(ctx, displayProcess)
   releaseEditorPorts(ctx.ws)
-  return keepSettingsForm(ctx, { closed, editor, display })
+  return keepSettingsForm(ctx, { closed, editor, display }, true)
 }
 
 define({
@@ -65,7 +66,7 @@ define({
 define({
   name: 'editor start',
   description:
-    "Open this checkout's editor in the background with its MCP bridge enabled, and return once it has registered and answered a call (a call made while it loads fails AUTH_FAILED); does nothing when one is already open. It refuses, with SETUP_REQUIRED, a checkout whose LFS files are still pointers (run setup), which the editor's import would mark broken. The main checkout's opens on the desktop; a worktree's opens on a private Xvfb display with debugger, debug adapter and language server ports of its own, so several worktrees' editors run at once beside the main one, and mcp call from each reaches only its own. Close a worktree's with editor stop. The editor saves project.godot as it opens and quits; when that save changed only the file's form (comments, spacing, 4096 as 4096.0) and no setting, start, restart and stop put back the indexed file and report projectGodotRestored.",
+    "Open this checkout's editor in the background with its MCP bridge enabled, and return once it has registered and answered a call (a call made while it loads fails AUTH_FAILED); does nothing when one is already open. It refuses, with SETUP_REQUIRED, a checkout whose LFS files are still pointers (run setup), which the editor's import would mark broken. The main checkout's opens on the desktop; a worktree's opens on a private Xvfb display with debugger, debug adapter and language server ports of its own, so several worktrees' editors run at once beside the main one, and mcp call from each reaches only its own. Close a worktree's with editor stop. The editor saves project.godot as it opens and quits; when that save changed only the file's form (comments, spacing, 4096 as 4096.0) and no setting, start, restart and stop put back the file as start found it, recorded under .tmp/godot-dev/, and report projectGodotRestored; an edit made before start, staged or not, stays.",
   schema: z
     .object({
       timeout: z.coerce
@@ -80,6 +81,8 @@ define({
   dev: true,
   handler: async (ctx, input) => {
     const started = Date.now()
+    // A start with no editor open begins a session; one already open keeps its session's record.
+    recordSettingsForm(ctx.ws, openEditors(ctx.ws).length === 0)
     const opened = await openEditor(ctx, [], {}, started + input.timeout * 1000)
     return 'running' in opened
       ? opened
@@ -110,12 +113,15 @@ define({
   job: true,
   exclusive: true,
   dev: true,
-  handler: async (ctx, input) => keepSettingsForm(ctx, await editorRestart(ctx, input)),
+  handler: async (ctx, input) => {
+    recordSettingsForm(ctx.ws, false)
+    return keepSettingsForm(ctx, await editorRestart(ctx, input))
+  },
 })
 define({
   name: 'editor stop',
   description:
-    "Close a worktree's editor and stop its private display; run it when the worktree's scene work is done, before the worktree is removed. Unsaved changes are lost. The main checkout's editor belongs to its owner and closes only with main.",
+    "Close a worktree's editor and stop its private display; run it when the worktree's scene work is done, before the worktree is removed. Unsaved changes are lost. When the editor's saves changed only project.godot's form, it puts back the file as editor start found it (projectGodotRestored), keeping any edit made before. The main checkout's editor belongs to its owner and closes only with main.",
   schema: z
     .object({
       grace: z.coerce

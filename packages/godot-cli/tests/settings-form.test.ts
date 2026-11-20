@@ -1,9 +1,15 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import type { Workspace } from 'dev-runtime'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { restoreSettingsForm, sameSettings } from '../src/operations/settings-form.ts'
+import { workspace } from '../src/core/context.ts'
+import {
+  recordSettingsForm,
+  restoreSettingsForm,
+  sameSettings,
+} from '../src/operations/settings-form.ts'
 import { editorProject, editorWorktree } from './editor-project.ts'
 import { fixture } from './fixtures.ts'
 import { inProcess } from './in-process.ts'
@@ -77,43 +83,77 @@ describe('restoreSettingsForm', () => {
   const repo = () => {
     const made = fixture({ 'project.godot': written })
     cleanup.push(made.close)
-    return made.ws.root
+    return made.ws
   }
-  const settings = (root: string) => readFileSync(join(root, 'project.godot'), 'utf8')
+  const settings = (ws: Workspace) => readFileSync(join(ws.root, 'project.godot'), 'utf8')
+  const save = (ws: Workspace, text: string) => {
+    writeFileSync(join(ws.root, 'project.godot'), text)
+  }
 
-  it("puts back the indexed file when the editor's save changed only its form", () => {
-    const root = repo()
-    writeFileSync(join(root, 'project.godot'), saved)
-    expect(restoreSettingsForm(root)).toBe(true)
-    expect(settings(root)).toBe(written)
+  it("puts back the file as the editor found it when the editor's save changed only its form", () => {
+    const ws = repo()
+    recordSettingsForm(ws, true)
+    save(ws, saved)
+    expect(restoreSettingsForm(ws, true)).toBe(true)
+    expect(settings(ws)).toBe(written)
   })
 
-  it('keeps a real settings change, and leaves an unchanged file alone', () => {
-    const root = repo()
-    expect(restoreSettingsForm(root)).toBe(false)
+  it('keeps a form-only edit made before the editor opened, staged or not', () => {
+    const ws = repo()
+    save(ws, saved)
+    recordSettingsForm(ws, true)
+    expect(restoreSettingsForm(ws, true)).toBe(false)
+    expect(settings(ws)).toBe(saved)
+  })
+
+  it('keeps a real settings change, and leaves a file no recorded session saw alone', () => {
+    const ws = repo()
+    recordSettingsForm(ws, true)
     const changed = saved.replace('4096.0', '512.0')
-    writeFileSync(join(root, 'project.godot'), changed)
-    expect(restoreSettingsForm(root)).toBe(false)
-    expect(settings(root)).toBe(changed)
+    save(ws, changed)
+    expect(restoreSettingsForm(ws, true)).toBe(false)
+    expect(settings(ws)).toBe(changed)
+    save(ws, saved)
+    expect(restoreSettingsForm(ws, true)).toBe(false)
+    expect(settings(ws)).toBe(saved)
   })
 
-  it('leaves a project.godot git does not track alone', () => {
-    const made = fixture()
-    cleanup.push(made.close)
-    made.write('project.godot', saved)
-    expect(restoreSettingsForm(made.ws.root)).toBe(false)
+  it("a restart keeps the session's record, so the quit's rewrite is undone too", () => {
+    const ws = repo()
+    recordSettingsForm(ws, true)
+    save(ws, saved)
+    recordSettingsForm(ws, false)
+    expect(restoreSettingsForm(ws, false)).toBe(true)
+    save(ws, saved)
+    expect(restoreSettingsForm(ws, true)).toBe(true)
+    expect(settings(ws)).toBe(written)
   })
+})
 
-  it("editor stop leaves a worktree's project.godot as it was when only its form changed", async () => {
-    const onClose = (close: () => void) => {
-      cleanup.push(close)
-    }
-    const { root, f } = editorProject(onClose, { 'project.godot': written })
-    const wt = editorWorktree(root, 'side', onClose)
-    writeFileSync(join(wt, 'project.godot'), saved)
-    const stopped = await inProcess(wt, 'editor stop', { grace: 5 }, f.env())
-    expect(stopped.error).toBeNull()
-    expect(stopped.data).toMatchObject({ projectGodotRestored: true })
-    expect(settings(wt)).toBe(written)
-  })
+/** A worktree of an editor project whose project.godot holds the text, closed after the test. */
+function editorWorktreeOf(text: string) {
+  const onClose = (close: () => void) => {
+    cleanup.push(close)
+  }
+  const { root, f } = editorProject(onClose, { 'project.godot': text })
+  return { wt: editorWorktree(root, 'side', onClose), f }
+}
+
+it("editor stop leaves a worktree's project.godot as it was when only its form changed", async () => {
+  const { wt, f } = editorWorktreeOf(written)
+  recordSettingsForm(workspace(wt), true)
+  writeFileSync(join(wt, 'project.godot'), saved)
+  const stopped = await inProcess(wt, 'editor stop', { grace: 5 }, f.env())
+  expect(stopped.error).toBeNull()
+  expect(stopped.data).toMatchObject({ projectGodotRestored: true })
+  expect(readFileSync(join(wt, 'project.godot'), 'utf8')).toBe(written)
+})
+
+it("editor stop keeps a deliberate unstaged edit that only reorders project.godot's keys", async () => {
+  const { wt, f } = editorWorktreeOf(written)
+  writeFileSync(join(wt, 'project.godot'), saved)
+  const stopped = await inProcess(wt, 'editor stop', { grace: 5 }, f.env())
+  expect(stopped.error).toBeNull()
+  expect(stopped.data).not.toHaveProperty('projectGodotRestored')
+  expect(readFileSync(join(wt, 'project.godot'), 'utf8')).toBe(saved)
 })
