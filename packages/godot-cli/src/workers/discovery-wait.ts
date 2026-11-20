@@ -7,15 +7,6 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 import type { CallTool, ToolResult } from './mcp.ts'
 
-/** Lists the names of the tools the server has registered. */
-type ListNames = () => Promise<readonly string[]>
-
-/** How long to wait for a missing tool, and how often to list the server's tools meanwhile. */
-type Timing = {
-  readonly waitMs?: number
-  readonly pollMs?: number
-}
-
 const upstream = 'NPGameDev/godot-mcp-server#81'
 
 function textOf(block: unknown): string | undefined {
@@ -39,11 +30,14 @@ function notFound(result: ToolResult, name: string): string | undefined {
  * Wraps callTool so a call answered "not found" waits, listing the server's tools, until its tool
  * appears, then is sent once more; one whose tool doesn't appear within waitMs throws the original
  * answer. That retry is safe: a call the server answered "not found" never reached the editor.
+ *
+ * @param listNames - Lists the names of the tools the server has registered.
+ * @param timing - How long to wait for a missing tool, and how often to list the tools meanwhile.
  */
 export function waitForDiscovery(
   callTool: CallTool,
-  listNames: ListNames,
-  { waitMs = 12_000, pollMs = 250 }: Timing = {},
+  listNames: () => Promise<readonly string[]>,
+  { waitMs = 12_000, pollMs = 250 }: { readonly waitMs?: number; readonly pollMs?: number } = {},
 ): CallTool {
   return async (call) => {
     const result = await callTool(call)
