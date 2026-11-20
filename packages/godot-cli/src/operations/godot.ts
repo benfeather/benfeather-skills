@@ -26,6 +26,7 @@ import { config, helperRoot } from '../core/config.ts'
 import { editorPids, engine } from '../core/environment.ts'
 import { importCacheDrift, invalidatePrivateImports, staleImports } from '../core/import-state.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
+import { emptyImportCache, seedImportCache } from '../core/seed-import-cache.ts'
 import { requireSetup } from '../core/setup-state.ts'
 
 // X11's "NO GRAB" (a window taking the mouse with no window manager to focus it, as on a private
@@ -160,6 +161,33 @@ function restoreInvalidImports(ws: Workspace): string[] {
   return invalid
 }
 
+const importTimeoutMs = 180_000
+const coldImportTimeoutMs = 600_000
+
+/** Retries a private import, putting back sidecars invalidated by unsuccessful attempts. */
+async function runImport(
+  ctx: Context,
+  project: string,
+  assets: readonly string[],
+  timeoutMs: number,
+): Promise<number> {
+  let last: ProcessResult | undefined
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    if (attempt > 1) restoreInvalidImports(ctx.ws)
+    invalidatePrivateImports(project, assets)
+    last = await engine(ctx.ws, ['--headless', '--editor', '--path', project, '--quit'], {
+      env: ctx.env,
+      signal: ctx.signal,
+      log: jobOf(ctx).log(`import_${attempt}`),
+      timeoutMs,
+      maxOutput: 1000000,
+    })
+    if (last.exitCode === 0 && !last.timedOut && !engineErrors.test(last.output)) return attempt
+  }
+  restoreInvalidImports(ctx.ws)
+  throw new ToolError('IMPORT_FAILED', 'Import failed after three attempts.', last)
+}
+
 /** Refreshes the checkout's import cache from a private headless project. */
 export async function importProject(
   ctx: Context,
@@ -172,39 +200,30 @@ export async function importProject(
     return { skipped: true, reason: 'The open editor owns the import cache.' }
   }
   const project = engineProject(ctx, 'import_project')
-  // The import writes the checkout's .import files through the project's links, so each attempt
-  // starts, and a failed import ends, with those an import invalidated put back.
-  const restored = restoreInvalidImports(ctx.ws).length
   try {
-    const assets = staleAssets ?? staleImports(ctx.ws)
-    let last: ProcessResult | undefined
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      if (attempt > 1) restoreInvalidImports(ctx.ws)
-      invalidatePrivateImports(project, assets)
-      last = await engine(ctx.ws, ['--headless', '--editor', '--path', project, '--quit'], {
-        env: ctx.env,
-        signal: ctx.signal,
-        log: jobOf(ctx).log(`import_${attempt}`),
-        timeoutMs: 180000,
-        maxOutput: 1000000,
-      })
-      if (last.exitCode === 0 && !engineErrors.test(last.output)) {
-        cpSync(join(project, '.godot'), join(ctx.ws.root, '.godot'), {
-          recursive: true,
-          mode: constants.COPYFILE_FICLONE,
-          preserveTimestamps: true,
-          filter: notEditorLayout,
-        })
-        return {
-          imported: true,
-          attempts: attempt,
-          recovered: attempt > 1,
-          ...(restored > 0 ? { restoredImports: restored } : {}),
-        }
-      }
+    // Godot writes .import files through the private project's links.
+    const restored = restoreInvalidImports(ctx.ws).length
+    const cold = emptyImportCache(ctx.ws.root)
+    const seededFrom = cold ? seedImportCache(ctx.ws, project) : undefined
+    const timeoutMs = cold && seededFrom === undefined ? coldImportTimeoutMs : importTimeoutMs
+    const assets =
+      seededFrom === undefined
+        ? (staleAssets ?? staleImports(ctx.ws))
+        : staleImports(ctx.ws, project)
+    const attempts = await runImport(ctx, project, assets, timeoutMs)
+    cpSync(join(project, '.godot'), join(ctx.ws.root, '.godot'), {
+      recursive: true,
+      mode: constants.COPYFILE_FICLONE,
+      preserveTimestamps: true,
+      filter: notEditorLayout,
+    })
+    return {
+      imported: true,
+      attempts,
+      recovered: attempts > 1,
+      ...(seededFrom === undefined ? {} : { seededFrom }),
+      ...(restored > 0 ? { restoredImports: restored } : {}),
     }
-    restoreInvalidImports(ctx.ws)
-    throw new ToolError('IMPORT_FAILED', 'Import failed after three attempts.', last)
   } finally {
     rmSync(project, { recursive: true, force: true })
   }
