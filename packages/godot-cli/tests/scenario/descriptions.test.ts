@@ -6,6 +6,7 @@ import { z } from 'zod'
 
 import { projectConfigSchema } from '../../src/core/config.ts'
 import { operations } from '../../src/core/operations.ts'
+import { softwareStallLimits } from '../../src/scenario/software-stall-limits.ts'
 import { defined } from '../support/fixtures.ts'
 
 it('the profile schema file is the source schema, and says what the role variable is for', () => {
@@ -25,6 +26,18 @@ it("scenario run's description gives every part of a copy's verdict", () => {
     expect({ part, said: description.includes(part) }).toEqual({ part, said: true })
 })
 
+it("scenario run's description gives the driver's log lines a stall check and a step rest on", () => {
+  const description = defined(operations.get('scenario run')).description
+  const lines = [
+    'Scenario: a hitch of <N> ms, at <T> s',
+    'Scenario: PASS <check>',
+    'Scenario: FAIL <check>',
+    'Scenario: <what>, at <T> s',
+  ]
+  for (const part of lines)
+    expect({ part, said: description.includes(part) }).toEqual({ part, said: true })
+})
+
 it("scenario run's --help says a recipe marked alone: false refuses --alone, and why", () => {
   const { schema } = defined(operations.get('scenario run'))
   const alone = z.toJSONSchema(schema, { io: 'input' }) as unknown as {
@@ -35,4 +48,29 @@ it("scenario run's --help says a recipe marked alone: false refuses --alone, and
       part,
       said: true,
     })
+})
+
+it('scenario run and render run say a drawn run may queue past a shell timeout, so start it with job start', () => {
+  for (const name of ['scenario run', 'render run']) {
+    const { description } = defined(operations.get(name))
+    for (const part of ['foreground', 'job start', 'job wait'])
+      expect({ name, part, said: description.includes(part) }).toEqual({ name, part, said: true })
+  }
+})
+
+it("scenario run's --render help says software suits small scenes only, and large levels need gpu", () => {
+  const { schema } = defined(operations.get('scenario run'))
+  const { render } = (
+    z.toJSONSchema(schema, { io: 'input' }) as unknown as {
+      properties: { render: { description: string } }
+    }
+  ).properties
+  for (const part of [
+    'small scenes only',
+    '--render gpu',
+    `${softwareStallLimits.hitchMs / 1000} s`,
+    `hitches of ${softwareStallLimits.countsMs / 1000} s or more`,
+    `${softwareStallLimits.totalMs / 1000} s`,
+  ])
+    expect({ part, said: render.description.includes(part) }).toEqual({ part, said: true })
 })

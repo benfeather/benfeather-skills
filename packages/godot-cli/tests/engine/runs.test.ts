@@ -47,3 +47,22 @@ it.skipIf(!isolation)(
   },
   60_000,
 )
+
+it.skipIf(!isolation)(
+  'network run --mode gpu holds the GPU lease and its Godot slot for its command, which inherits both',
+  async () => {
+    const f = fixture()
+    fixtures.push(f)
+    const forward = [
+      'sh',
+      '-c',
+      'echo "gpu=${GODOT_DEV_GPU_HELD:-} slot=${GODOT_DEV_SLOTS_HELD:-}"',
+    ]
+    const drawn = await execute('network run', { forward, mode: 'gpu' }, f.ws.root)
+    // The command's own output, not data.command, which echoes the script text whatever ran.
+    expect((drawn.data as { output: string }).output).toMatch(/^gpu=\S+ slot=\S+/u)
+    const plain = await execute('network run', { forward }, f.ws.root)
+    expect((plain.data as { output: string }).output).toMatch(/^gpu= slot=\S+/u)
+  },
+  60_000,
+)

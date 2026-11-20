@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 
-import { atomicJson, readJson, withGpu, run, type ProcessResult, withSlots } from 'dev-runtime'
+import { atomicJson, readJson, run, type ProcessResult, withGpu, withSlots } from 'dev-runtime'
 
 import { config } from '../core/config.ts'
 import { engineMemory, godotPool } from '../core/engine-limits.ts'
@@ -46,7 +46,8 @@ export async function launchWork(
   let note: string | undefined
   // Each copy is held to the per-process limit, and the run to that times its copies.
   const memory = engineMemory(ctx.ws, copyCount(work.recipe))
-  // The lease and the slots are taken before the run's timeout starts.
+  // The lease and the slots are taken before the run's timeout starts; scenario run took its GPU
+  // turn for the whole run (withGpuTurn), so a drawn copy inherits the lease through ctx.env.
   const result = await withGpu(ctx.ws, work.render, ctx, (gpuEnv) =>
     withSlots(
       ctx.ws,

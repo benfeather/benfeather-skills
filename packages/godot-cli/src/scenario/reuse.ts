@@ -46,6 +46,13 @@ const scenarioOptions = (input: ScenarioInput, plan: Plan) => ({
   godotArgs: input.godotArgs,
 })
 
+/** The run's scenarios split by scenarioReuse, its result. */
+export interface ScenarioReuse {
+  readonly reused: ReadonlyMap<string, ScenarioRun>
+  readonly play: readonly Plan[]
+  readonly keep: (runs: readonly ScenarioRun[]) => void
+}
+
 /**
  * The run's scenarios split into those an earlier pass on this tree covers (their runs, marked with
  * its job) and those still to play, with `keep` to record the passes of the played ones.
@@ -54,11 +61,7 @@ export function scenarioReuse(
   ctx: Context,
   input: ScenarioInput,
   plans: readonly Plan[],
-): {
-  reused: Map<string, ScenarioRun>
-  play: Plan[]
-  keep: (runs: readonly ScenarioRun[]) => void
-} {
+): ScenarioReuse {
   const keys = new Map<string, PassKey>()
   const reused = new Map<string, ScenarioRun>()
   const kept = plans.filter((plan) => reusable(ctx, input, plan))
