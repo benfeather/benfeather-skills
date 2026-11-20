@@ -7,7 +7,7 @@ const gpuMode = z
   .enum(['none', 'gpu'])
   .default('none')
   .describe(
-    "none: no GPU lease; gpu: take the machine's GPU lease before this operation's checkout lease and hold it throughout, so a GPU capture it starts (engine run --render gpu, a scenario that takes shots) inherits it. Default none.",
+    "none: no GPU lease; gpu: take the machine's GPU lease before this operation's checkout lease and hold it throughout, so a GPU capture it starts (engine run --render gpu, scene shot, scene movie or scene trace --render gpu, a scenario that takes shots) inherits it. Default none.",
   )
 
 const gpuModeNote =

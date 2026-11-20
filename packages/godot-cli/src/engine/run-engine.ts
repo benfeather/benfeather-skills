@@ -1,11 +1,10 @@
 import type { ProcessResult } from 'dev-runtime'
 
-import { engine } from '../core/environment.ts'
-import { withGpuTurn } from '../core/gpu-turn.ts'
 import { type Context, jobOf } from '../core/operations.ts'
+import { withEngineTurn } from './engine-turn.ts'
 import { displayPlan, throughRunner } from './run-plan.ts'
 import { engineRunStop } from './run-verdict.ts'
-import { type Render, withDisplay } from './visuals.ts'
+import type { Render } from './visuals.ts'
 
 /** An engine run's input, as runEngine needs it. */
 export type EngineRunInput = Readonly<{
@@ -21,16 +20,13 @@ export type EngineRunInput = Readonly<{
  */
 export function runEngine(ctx: Context, input: EngineRunInput): Promise<ProcessResult> {
   const plan = displayPlan(input.forward, ctx.env, input.render)
-  const { forward, env } = throughRunner(plan.forward, ctx.env)
-  return withGpuTurn(ctx, plan.render, { env, signal: ctx.signal }, (leased) =>
-    withDisplay(plan.render, leased, ctx.signal, (drawn) =>
-      engine(ctx.ws, forward, {
-        env: { ...drawn },
-        signal: ctx.signal,
-        log: jobOf(ctx).log('engine'),
-        timeoutMs: input.timeout * 1000,
-        failPattern: engineRunStop(input.allowErrors),
-      }),
-    ),
-  )
+  return withEngineTurn(ctx, plan.render, (turn, draw) => {
+    const { forward, env } = throughRunner(plan.forward, turn.env)
+    return draw(forward, {
+      env,
+      log: jobOf(ctx).log('engine'),
+      timeoutMs: input.timeout * 1000,
+      failPattern: engineRunStop(input.allowErrors),
+    })
+  })
 }
