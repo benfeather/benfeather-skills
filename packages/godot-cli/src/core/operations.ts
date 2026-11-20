@@ -73,7 +73,7 @@ const defaultLeaseWaitMs = 90_000
 export const callContract = `Exit status: 0 when the operation succeeded, 1 when it failed, 2 when the command line was invalid (an unknown flag fails before anything runs). --json prints one result, {version, ok, operation, jobId, data, error}, its error null or {code, message, details, retryable}. An exclusive operation (one at a time per checkout) waits ${defaultLeaseWaitMs / 1000} s for the checkout lease, or as long as its wait input says, then fails RESOURCE_BUSY naming the holder; waiters take the lease in the order they asked (a file each in .tmp/godot-dev/locks/workspace.queue/), and a job started with job start waits its turn however long. The repo MCP server's godot-dev://workspace resource gives the bound workspace, its profile and its doctor report.`
 
 /** An operation's definition, as `define` takes it. */
-type Definition<S extends z.ZodRawShape> = Readonly<{
+export type Definition<S extends z.ZodRawShape> = Readonly<{
   name: string
   description: string
   schema: z.ZodObject<S>
