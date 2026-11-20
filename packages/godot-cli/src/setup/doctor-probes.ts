@@ -7,9 +7,9 @@ import { installPackagesNext, missingProjectBins } from '../checks/analysis.ts'
 import { config } from '../core/config.ts'
 import { memoryReport } from '../core/engine-limits.ts'
 import { versionAtLeast } from '../core/environment.ts'
-import { present } from '../core/narrow.ts'
 import type { Context } from '../core/operations.ts'
 import { sheetFont } from '../image/sheet-font.ts'
+import { gateTools } from './gate-tools.ts'
 
 /** Whether a runtime answers with a version at least the floor. */
 async function probeVersion(
@@ -56,15 +56,8 @@ export async function capabilities(ctx: Context): Promise<Record<string, unknown
     ],
   ]
   for (const [name, command, floor] of checks) found[name] = await probeVersion(ctx, command, floor)
-  for (const name of [
-    present(config(ctx.ws).format.gdscript[0], 'a gdscript format command'),
-    present(config(ctx.ws).format.lint[0], 'a lint command'),
-    'unshare',
-    'ip',
-    'Xvfb',
-    'magick',
-    'ffmpeg',
-  ])
+  Object.assign(found, await gateTools(ctx))
+  for (const name of ['unshare', 'ip', 'Xvfb', 'magick', 'ffmpeg'])
     found[name] = { available: Bun.which(name, { PATH: ctx.env['PATH'] ?? '' }) !== null }
   if (config(ctx.ws).typescript !== undefined) found['projectPackages'] = projectPackages(ctx)
   const font = await sheetFont(ctx)

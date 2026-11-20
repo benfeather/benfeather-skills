@@ -1,0 +1,66 @@
+// doctor reports the format and lint commands the gate can use, resolved where the gate runs them.
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { afterEach, expect, it } from 'vitest'
+
+import { cli, fakes } from '../support/fakes.ts'
+import { fixture } from '../support/fixtures.ts'
+
+const cleanup: (() => void)[] = []
+afterEach(() => {
+  for (const close of cleanup.splice(0).toReversed()) close()
+})
+
+/** An executable script at `path` that does nothing. */
+function stub(path: string, body = 'exit 0'): void {
+  writeFileSync(path, `#!/bin/sh\n${body}\n`)
+  chmodSync(path, 0o755)
+}
+
+/** A checkout whose profile enters Nix, and a nix whose shell alone has gdformat and gdlint. */
+function devShellTools() {
+  const f = fixture({
+    'project.godot': '[application]\n',
+    'godot-dev.json': JSON.stringify({ version: 1, devShell: 'nix' }),
+  })
+  cleanup.push(f.close)
+  const fake = fakes()
+  cleanup.push(fake.close)
+  const shellBin = join(fake.dir, 'shell-bin')
+  const nixBin = join(fake.dir, 'nix-bin')
+  mkdirSync(shellBin)
+  mkdirSync(nixBin)
+  stub(join(shellBin, 'gdformat'))
+  stub(join(shellBin, 'gdlint'))
+  stub(
+    join(nixBin, 'nix'),
+    `while [ "$#" -gt 0 ] && [ "$1" != --command ]; do shift; done\nshift\nPATH="${shellBin}:$PATH" GODOT_DEV_SHELL=1 exec "$@"`,
+  )
+  const env = fake.env({ PATH: `${nixBin}:${process.env['PATH'] ?? ''}` })
+  return { f, env, shellBin }
+}
+
+it('doctor finds the format and lint commands in the dev shell, as the gate does', () => {
+  const { f, env, shellBin } = devShellTools()
+  const result = cli(f.ws.root, ['doctor'], env)
+  expect(result.data).toMatchObject({
+    capabilities: {
+      gdformat: { available: true, from: 'dev shell', path: join(shellBin, 'gdformat') },
+      gdlint: { available: true, from: 'dev shell', path: join(shellBin, 'gdlint') },
+    },
+  })
+})
+
+it('doctor finds them on PATH when the checkout has no dev shell', () => {
+  const { f, env, shellBin } = devShellTools()
+  f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none' }))
+  const onPath = cli(f.ws.root, ['doctor'], { ...env, PATH: `${shellBin}:${env['PATH'] ?? ''}` })
+  expect(onPath.data).toMatchObject({
+    capabilities: { gdlint: { available: true, from: 'PATH', path: join(shellBin, 'gdlint') } },
+  })
+  const missing = cli(f.ws.root, ['doctor'], env)
+  expect(missing.data).toMatchObject({
+    capabilities: { gdlint: { available: false, from: 'PATH' } },
+  })
+})
