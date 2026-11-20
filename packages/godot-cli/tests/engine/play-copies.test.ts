@@ -73,6 +73,21 @@ it('fails PLAY_EXITED for a host that exits as it starts, naming the copies it k
   expect(String(failed)).toMatch(/2 of 2 copies.*Copy 1: .*exit 3.*Copy 2: .*never started/u)
 })
 
+it('fails PLAY_EXITED at once for a later copy that exits as it starts, while the others play on', async () => {
+  const made = group([
+    `echo '${renderer}' >"$DIR/copy_1.log"`,
+    'echo boom >"$DIR/copy_2.log"',
+    'echo 3 >"$DIR/copy_2.exit"',
+    'exec sleep 30',
+  ])
+  const started = Date.now()
+  const failed = await watched(made, 2)
+  expect(failed).toMatchObject({ code: 'PLAY_EXITED' })
+  expect(String(failed)).toMatch(/1 of 2 copies.*Copy 2: The game exited as it started.*exit 3/u)
+  expect(Date.now() - started).toBeLessThan(3000)
+  expect(alive(made.worker.pid, made.worker.identity)).toBe(false)
+})
+
 it('takes a copy still alive when its wait runs out as running', async () => {
   const made = group(['touch "$DIR/copy_1.log"', 'exec sleep 30'])
   expect(await watched(made, 1, 300)).toBeNull()
