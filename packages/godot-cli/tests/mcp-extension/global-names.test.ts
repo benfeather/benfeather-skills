@@ -163,7 +163,7 @@ it.skipIf(!canRun)(
 )
 
 it('every type name the bundle and helpers declare carries the GodotDev prefix', () => {
-  const declaration = /^\s*(?:class|const) ([A-Z][a-z]\w*)\b/gmu
+  const declaration = /^\s*(?:class|const|enum)\s+([A-Z]\w*[a-z]\w*)\b/gmu
   const names = [scripts(extension), scripts(gd)]
     .flatMap((files) => Object.values(files))
     .flatMap((text) => [...text.matchAll(declaration)].map((match) => match[1]))
