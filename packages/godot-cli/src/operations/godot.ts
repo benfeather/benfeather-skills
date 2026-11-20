@@ -142,7 +142,7 @@ export async function importProject(
     // Godot writes .import files through the private project's links.
     const restored = restoreInvalidImports(ctx.ws).length
     const plan = planImport(ctx, project, staleAssets)
-    const { attempts, warnings } = await runImport(ctx, project, plan)
+    const { attempts, warnings, warningCount } = await runImport(ctx, project, plan)
     cpSync(join(project, '.godot'), join(ctx.ws.root, '.godot'), {
       recursive: true,
       mode: constants.COPYFILE_FICLONE,
@@ -155,7 +155,7 @@ export async function importProject(
       recovered: attempts > 1,
       ...(plan.seededFrom === undefined ? {} : { seededFrom: plan.seededFrom }),
       ...(restored > 0 ? { restoredImports: restored } : {}),
-      ...(warnings.length > 0 ? { warnings } : {}),
+      ...(warnings.length > 0 ? { warnings, warningCount } : {}),
     }
   } finally {
     rmSync(project, { recursive: true, force: true })

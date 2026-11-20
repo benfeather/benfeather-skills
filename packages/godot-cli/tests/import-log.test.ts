@@ -29,12 +29,19 @@ it('a texture a model names that is not an image file still fails the import', (
   expect([errors.length, warnings.length]).toEqual([1, 0])
 })
 
+it("a model's dependency error printed outside a model's reimport fails the import", () => {
+  const line = 'ERROR: Resource file not found: res:// (expected type: Texture2D)'
+  const outside = readImportLog(`${line}\n[  50% ] reimport | b.png\n${line}\n[ DONE ] reimport\n`)
+  const inside = readImportLog(`[  50% ] reimport | a.glb\n${line}\n[ DONE ] reimport\n`)
+  expect([outside.errors.length, outside.warnings.length]).toEqual([1, 0])
+  expect([inside.errors.length, inside.warnings.length]).toEqual([0, 1])
+})
+
 it('a description spells out the first messages and counts the rest', () => {
-  const { errors } = readImportLog(
-    ['ERROR: one', 'ERROR: two', 'ERROR: three', 'ERROR: four', 'ERROR: five'].join('\n'),
-  )
-  const text = describeImportMessages(errors)
-  expect(text).toContain('ERROR: one')
-  expect(text).not.toContain('ERROR: five')
-  expect(text).toMatch(/; and \d+ more$/u)
+  const lines = Array.from({ length: 50 }, (_, index) => `ERROR: message ${index}.`)
+  const text = describeImportMessages(readImportLog(lines.join('\n')).errors)
+  const shown = lines.filter((line) => text.includes(line)).length
+  expect(text).toContain(lines[0])
+  expect(text).not.toContain(lines.at(-1))
+  expect(text).toMatch(new RegExp(`; and ${lines.length - shown} more$`, 'u'))
 })

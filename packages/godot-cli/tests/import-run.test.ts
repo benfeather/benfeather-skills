@@ -15,13 +15,18 @@ afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
 })
 
-// Lines Godot 4.7 printed reimporting a pack FBX whose material textures are absent.
+// Lines Godot 4.7 printed reimporting a pack FBX whose material textures are absent, and with a
+// mesh node that has no surfaces.
 const missingTextures = `[  16% ] reimport | sm_9mm_casing.fbx
 ERROR: Resource file not found: res:// (expected type: Texture2D)
    at: _load (core/io/resource_loader.cpp:325)
 ERROR: Can't open file from path 'res://art/Sidearm_Magazine_BaseColor.png'.
    at: get_file_as_bytes (core/io/file_access.cpp:907)
 WARNING: FBX: Image index '0' couldn't be loaded from path: res://art/Sidearm_Magazine_BaseColor.png because there was no data to load. Skipping it.
+ERROR: Condition "surfaces.is_empty()" is true. Returning: Ref<ArrayMesh>()
+   at: get_mesh (scene/resources/3d/importer_mesh.cpp:860)
+ERROR: Condition "mesh->get_mesh()->get_mesh().is_null()" is true. Continuing.
+   at: _parse_meshes (modules/fbx/fbx_document.cpp:1003)
 [ DONE ] reimport
 `
 const parseError = `SCRIPT ERROR: Parse Error: Cannot infer the type of "angle" variable because the value doesn't have a set type.
@@ -30,9 +35,9 @@ const parseError = `SCRIPT ERROR: Parse Error: Cannot infer the type of "angle" 
 
 /**
  * A checkout setup has yet to import, and a context importing it with a Godot that prints `log` and
- * exits 0.
+ * exits with `exitCode`.
  */
-function importing(log: string) {
+function importing(log: string, exitCode = 0) {
   const f = fixture({ 'project.godot': '[application]\n' }, { setUp: false })
   cleanup.push(f.close)
   mkdirSync(join(f.ws.root, '.tmp'), { recursive: true })
@@ -46,7 +51,7 @@ case "$*" in *--version*) echo 4.7.0.stable; exit 0 ;; esac
 while [ $# -gt 0 ]; do [ "$1" = --path ] && project=$2; shift; done
 cat '${output}'
 mkdir -p "$project/.godot"
-exit 0
+exit ${exitCode}
 `,
   )
   chmodSync(godot, 0o755)
@@ -91,6 +96,38 @@ it.skipIf(!isolation)(
       ['res://art/Sidearm_Magazine_BaseColor.png'],
       ['sm_9mm_casing.fbx'],
     ])
+  },
+  60_000,
+)
+
+it.skipIf(!isolation)(
+  'an import whose Godot exits non-zero fails naming the exit, with the end of its output',
+  async () => {
+    const error = await importProject(importing('Godot crashed here.\n', 3)).then(
+      () => null,
+      (thrown: unknown) => thrown,
+    )
+    expect(error).toBeInstanceOf(ToolError)
+    const { code, message, details } = error as ToolError
+    expect(code).toBe('IMPORT_FAILED')
+    expect(message).toContain('exited 3')
+    const { attempts } = details as { readonly attempts: readonly { readonly output?: string }[] }
+    expect(attempts.at(-1)?.output).toContain('Godot crashed here.')
+  },
+  60_000,
+)
+
+it.skipIf(!isolation)(
+  "an import passes when a model's only engine errors are its missing textures and empty meshes",
+  async () => {
+    const result = (await importProject(importing(missingTextures))) as {
+      readonly warnings: readonly ImportMessage[]
+      readonly warningCount: number
+    }
+    const lines = result.warnings.map((warning) => warning.line)
+    expect(lines.some((line) => line.startsWith('ERROR: Condition "surfaces'))).toBe(true)
+    expect(lines.some((line) => line.startsWith('ERROR: Condition "mesh->'))).toBe(true)
+    expect(result.warningCount).toBe(result.warnings.length)
   },
   60_000,
 )

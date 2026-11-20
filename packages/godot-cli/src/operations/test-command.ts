@@ -1,10 +1,10 @@
 import { run, withSlots } from 'dev-runtime'
 
 import { config, helperRoot } from '../core/config.ts'
+import { assertEngine } from '../core/engine-errors.ts'
 import { engineMemory, godotPool } from '../core/engine-limits.ts'
 import { privateCommand } from '../core/environment.ts'
 import { type Context, jobOf } from '../core/operations.ts'
-import { assertEngine } from '../core/engine-errors.ts'
 
 /** Runs the configured tests.command on the private project in place of GUT. */
 export async function runConfiguredTests(

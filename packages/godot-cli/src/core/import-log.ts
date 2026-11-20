@@ -19,19 +19,33 @@ export type ImportMessage = {
 export type ImportLog = {
   /** Lines that fail the import: script and shader errors, failed loads and imports, leaks at exit. */
   readonly errors: readonly ImportMessage[]
-  /** Errors about a model's own dependencies, which Godot imports the model without. */
+  /**
+   * Errors about a model's own dependencies, printed while the model reimports, which Godot imports
+   * the model without.
+   */
   readonly warnings: readonly ImportMessage[]
 }
 
 // The engine errors Godot 4 logs while importing a model (FBX, glTF) whose own dependencies are
-// absent: a material texture missing beside a pack model, and a mesh node with no surfaces. The
-// importer carries on and writes the scene, so these warn; every other engine error fails.
+// absent: a material texture missing beside a pack model (its path left empty), and a mesh node with
+// no surfaces. The importer carries on and writes the scene, so these warn while a model reimports;
+// anywhere else, and every other engine error, fails.
 const dependencyErrors: readonly RegExp[] = [
-  /^ERROR: Resource file not found: \S* \(expected type: Texture2D\)$/u,
+  /^ERROR: Resource file not found: res:\/\/ \(expected type: Texture2D\)$/u,
   /^ERROR: Can't open file from path '.+\.(?:png|jpe?g|tga|bmp|webp|exr|hdr|dds|ktx2?|svg)'\.$/iu,
   /^ERROR: Condition "surfaces\.is_empty\(\)" is true\. Returning: Ref<ArrayMesh>\(\)$/u,
   /^ERROR: Condition "mesh->get_mesh\(\)->get_mesh\(\)\.is_null\(\)" is true\. Continuing\.$/u,
 ]
+const model = /\.(?:fbx|gltf|glb|blend|obj|dae)$/iu
+
+/** Whether a line only warns: a model-dependency error printed while a model source reimports. */
+function onlyWarns(line: string, importing: string | undefined): boolean {
+  return (
+    importing !== undefined &&
+    model.test(importing) &&
+    dependencyErrors.some((pattern) => pattern.test(line))
+  )
+}
 
 const colour = new RegExp(`${String.fromCodePoint(27)}\\[[\\d;]*m`, 'gu')
 const reimporting = /^\[\s*\d+% \] reimport \| (.+)$/u
@@ -89,7 +103,7 @@ export function readImportLog(output: string): ImportLog {
     if (!engineErrors.test(line)) continue
     const next = lines[index + 1] ?? ''
     const files = [...namedFiles(line), ...(location.test(next) ? namedFiles(next) : [])]
-    const into = dependencyErrors.some((pattern) => pattern.test(line)) ? warnings : errors
+    const into = onlyWarns(line, importing) ? warnings : errors
     record(into, line, files, importing)
   }
   return { errors: messages(errors), warnings: messages(warnings) }
