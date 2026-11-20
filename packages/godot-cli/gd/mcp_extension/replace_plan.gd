@@ -42,7 +42,7 @@ static func validate(params: Dictionary, plan: Plan) -> Dictionary:
 			+ "scene."
 		)
 		return MCPToolkitError.fail("INVALID_PARAMS", message % wanted)
-	return _instantiate(scene, wanted, plan)
+	return instantiate(scene, wanted, plan)
 
 
 ## Plans everything the swap keeps, or returns the error that refuses it with the scene unchanged.
@@ -84,7 +84,7 @@ static func plan_swap(plan: Plan) -> Dictionary:
 
 ## Checks the new scene against the edited one and the old node, then fills the plan's place and
 ## fresh instance, or returns the error that stops the call.
-static func _instantiate(scene: String, wanted: String, plan: Plan) -> Dictionary:
+static func instantiate(scene: String, wanted: String, plan: Plan) -> Dictionary:
 	var target := ScenePaths.canonical(plan.new_scene)
 	if target == ScenePaths.canonical(plan.old.scene_file_path):
 		return MCPToolkitError.fail(
@@ -144,6 +144,9 @@ static func _plan_moves(plan: Plan, added: Array[Node]) -> Array[String]:
 			plan.lost.append(
 				"%s's parent %s (moved to the instance root)" % [child.name, parent_path]
 			)
+		move.path = str(plan.root.get_path_to(child))
+		var under := "" if move.to == plan.fresh else "/%s" % plan.fresh.get_path_to(move.to)
+		move.path_after = "%s%s/%s" % [plan.path, under, child.name]
 		var key := "%d/%s" % [move.to.get_instance_id(), child.name]
 		if move.to.get_node_or_null(NodePath(String(child.name))) != null or taken.has(key):
 			collisions.append("%s under %s" % [child.name, plan.fresh.get_path_to(move.to)])

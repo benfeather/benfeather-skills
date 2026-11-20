@@ -74,7 +74,11 @@ func _op(target: Object, method: StringName, args: Array) -> Op:
 
 ## One call a step makes, forward or back.
 class Op:
+	## The object called.
 	var target: Object
+	## The method called on it.
 	var method: StringName
+	## The call's arguments.
 	var args: Array
+	## The index of the step the call belongs to.
 	var step: int

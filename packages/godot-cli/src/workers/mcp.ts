@@ -33,18 +33,19 @@ export type Request = {
 export type Report = {
   readonly ok: boolean
   readonly results: readonly { readonly name: string; readonly result: unknown }[]
-  readonly error?: string
+  readonly error?: string | undefined
   readonly attempted?: string | undefined
   /** The server's tools, for a request that lists them. */
   readonly tools?: unknown
 }
 /** A tool call's result as the SDK validates it: isError a boolean, content an array of blocks. */
-export interface ToolResult {
+export type ToolResult = {
   readonly [key: string]: unknown
   readonly isError?: unknown
   readonly content?: unknown
 }
-interface Block {
+/** A content block of a tool's result, as authFailed reads it. */
+type Block = {
   readonly type: string
   readonly text?: string
 }

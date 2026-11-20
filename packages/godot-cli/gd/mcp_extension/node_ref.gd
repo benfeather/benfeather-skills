@@ -1,7 +1,7 @@
 @tool
 extends RefCounted
-## A node reference the edited scene stores, resolved in the final tree: a Node, or a typed array of
-## them with its null slots kept.
+## A property the replacement sets on a node that stays: a node reference resolved in the final tree
+## (a Node, or a typed array of them with its null slots kept), or NodePaths rewritten for it.
 
 ## The node holding the reference.
 var target: Node

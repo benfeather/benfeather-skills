@@ -10,7 +10,8 @@ extends MCPToolkitExtension
 ## scene, as the editor's Replace with Branch Scene does. It keeps what the edited scene authored
 ## that the new scene can take: name, index, owner, groups, the instance root's effective transform,
 ## property overrides and editable children at paths the new scene also has, children added under
-## the instance, node references into the instance from the nodes that stay, and connections. It
+## the instance, node references into the instance from the nodes that stay, NodePaths to, from and
+## within the children it moves, rewritten for their new place, and connections. It
 ## plans and checks everything before changing anything, applies the swap step by step, checking
 ## each, and only then records it as one undoable action; when a step didn't take it undoes the
 ## steps that ran and checks the scene is as it was. It returns the replacement's instance id, which
@@ -27,7 +28,7 @@ const Transaction := preload("transaction.gd")
 ## The bundle's version: godot-dev overwrites a project's bundle only when its copy of this script
 ## has a lower one. Bump it with every change to any script of the bundle: an installed copy with
 ## another body at the same version reads as newer.
-const VERSION := 7
+const VERSION := 8
 
 
 ## Registers the extension's commands with the toolkit: replace_instance and save_scene.
