@@ -124,7 +124,7 @@ export async function claim(
         const current = readOwner(directory)
         throw new ToolError(
           'RESOURCE_BUSY',
-          `${command} took its turn on the GPU but could not take its checkout lease back within ${Math.round(backstop / 60_000)} min: ${ownerNotice(current, directory).holds}. That holder may itself be waiting on this run, a lock cycle; cancel one of the two (job cancel), then run ${command} again.`,
+          `${command} took its turn on the GPU but could not take its checkout lease back within ${backstop >= 60_000 ? `${Math.round(backstop / 60_000)} min` : `${backstop / 1000} s`}: ${ownerNotice(current, directory).holds}. Most likely that holder is a long run (a gate, a long job): run ${command} again once it ends. Should it instead be waiting on this run, a lock cycle, cancel one of the two (job cancel).`,
           current ?? null,
           { retryable: true },
         )

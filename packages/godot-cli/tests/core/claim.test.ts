@@ -93,7 +93,7 @@ it('a take-back that outwaits its backstop fails naming the holder, rather than 
     await expect(back).rejects.toMatchObject({
       code: 'RESOURCE_BUSY',
       message: expect.stringMatching(
-        /^scenario run took its turn on the GPU but could not take its checkout lease back within 0 min: verify \(pid \d+, since .*\) holds the lease .*cancel one of the two/u,
+        /^scenario run took its turn on the GPU but could not take its checkout lease back within 0.3 s: verify \(pid \d+, since .*\) holds the lease .*run scenario run again once it ends.*cancel one of the two/u,
       ) as unknown,
     })
     expect(readOwner(directory)?.command).toBe('verify')

@@ -14,6 +14,7 @@ const cleanup: (() => void)[] = []
 afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
   vi.restoreAllMocks()
+  vi.unstubAllEnvs()
 })
 
 function setup() {
@@ -134,8 +135,33 @@ it('a run without a lease of its own under an operation that handed the checkout
     await expect(drawBriefly({ ws: f.ws }, env, action)).rejects.toMatchObject({
       code: 'GPU_NOT_INHERITED',
       message: expect.stringMatching(
-        /handed it the checkout lease.*Run this outside that operation/u,
+        /handed it the checkout lease.*run it on its own, outside the operation/u,
       ) as unknown,
+    })
+    expect(action).not.toHaveBeenCalled()
+    expect(readOwner(directory)?.token).toBe(token)
+  } finally {
+    await gpu.release()
+    parent.release()
+  }
+})
+
+it('an exclusive child given the checkout lease by its parent (engine run under compare builds) fails at once', async () => {
+  const { f, directory } = setup()
+  const parent = await claim(directory, 'compare builds')
+  const token = readOwner(directory)?.token
+  vi.stubEnv('GODOT_DEV_LEASE_HELD', leaseHandover(directory)['GODOT_DEV_LEASE_HELD'])
+  const child = await claim(directory, 'engine run')
+  vi.unstubAllEnvs()
+  const gpu = await holdGpu()
+  try {
+    expect(child.handedOver).toBe(true)
+    const action = vi.fn<() => Promise<void>>(() => Promise.resolve())
+    // The env no longer names the handover: only the child's own lease can tell it was handed down.
+    await expect(
+      drawBriefly({ ws: f.ws, checkout: child }, process.env, action),
+    ).rejects.toMatchObject({
+      code: 'GPU_NOT_INHERITED',
     })
     expect(action).not.toHaveBeenCalled()
     expect(readOwner(directory)?.token).toBe(token)

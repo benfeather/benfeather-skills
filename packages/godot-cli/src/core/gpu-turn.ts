@@ -21,7 +21,7 @@ function gpuWaitRefusal(ctx: Pick<Context, 'ws' | 'checkout'>, env: Env): string
       ? handedOver(join(ctx.ws.state, 'locks/workspace'), env)
       : ctx.checkout.handedOver
   if (handed)
-    return "inside an operation that handed it the checkout lease (an extension operation, compare builds, merge's refresh), which holds no GPU lease and has none to hand down, so its wait for the GPU would hold that checkout lease, which the GPU's holder may be waiting on. Run this outside that operation: on its own, or under render run --mode gpu"
+    return "inside an operation that handed it the checkout lease (an extension operation, compare builds, merge's refresh), which holds no GPU lease and has none to hand down, so its wait for the GPU would hold that checkout lease, which the GPU's holder may be waiting on. That operation can't run a GPU capture: run it on its own, outside the operation (a render run --mode gpu wrapping it must start outside the operation too)"
   return null
 }
 

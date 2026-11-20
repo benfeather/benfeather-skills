@@ -125,7 +125,7 @@ async function captureAndCompare(ctx: Context, input: Comparison, tree: ScratchT
 define({
   name: 'image compare-builds',
   description:
-    "Run one capture command in this tree and in a scratch worktree of an older commit, then pair the screenshots of the same name in a labelled contact sheet; for before-and-after looks. The capture runs under this checkout's lease, so a godot-dev command works, e.g. `godot-dev image compare-builds <ref> .tmp/compare --copy .tmp/shots.gd -- godot-dev scenario run .tmp/shots.gd --alone --out @OUT@ -- --dev --seed 1`.",
+    "Run one capture command in this tree and in a scratch worktree of an older commit, then pair the screenshots of the same name in a labelled contact sheet; for before-and-after looks. The capture runs under this checkout's lease, so a godot-dev command works, but not one drawing on the GPU, which fails GPU_NOT_INHERITED (it would wait for the GPU holding this checkout); capture with --render software, or run the two builds' GPU captures on their own. E.g. `godot-dev image compare-builds <ref> .tmp/compare --copy .tmp/shots.gd -- godot-dev scenario run .tmp/shots.gd --alone --out @OUT@ -- --dev --seed 1`.",
   schema: z
     .object({
       ref: z.string().describe('The older commit to compare with.'),

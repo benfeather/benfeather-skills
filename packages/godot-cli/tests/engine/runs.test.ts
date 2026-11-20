@@ -59,9 +59,10 @@ it.skipIf(!isolation)(
       'echo "gpu=${GODOT_DEV_GPU_HELD:-} slot=${GODOT_DEV_SLOTS_HELD:-}"',
     ]
     const drawn = await execute('network run', { forward, mode: 'gpu' }, f.ws.root)
-    expect(JSON.stringify(drawn.data)).toMatch(/gpu=[^ ]+ slot=[^ "\\]+/u)
+    // The command's own output, not data.command, which echoes the script text whatever ran.
+    expect((drawn.data as { output: string }).output).toMatch(/^gpu=\S+ slot=\S+/u)
     const plain = await execute('network run', { forward }, f.ws.root)
-    expect(JSON.stringify(plain.data)).toMatch(/gpu= slot=[^ "\\]+/u)
+    expect((plain.data as { output: string }).output).toMatch(/^gpu= slot=\S+/u)
   },
   60_000,
 )
