@@ -15,11 +15,14 @@ godot-dev scene shot levels/arena.tscn --camera Camera --sheet
 godot-dev scene clips player/rig.glb --clip walk --bone Hips   # a clip's tracks and root travel
 godot-dev image stats shot.png --region lamp=400,300,500,360    # a region's colour, by numbers
 godot-dev assets glb info props/crate.glb                       # a GLB's contents, no engine
+godot-dev assets run tools/converters/bones.py -- --out a.glb   # a converter from assets.converters
 godot-dev help            # every command; `<command> --help` is its documentation
 godot-dev selftest        # godot-dev's own commands against this machine's Godot
 ```
 
 `--json` prints one result, `{version, ok, operation, jobId, data, error}`. Arguments for Godot or the game follow `--`. For long work, use `godot-dev job start` and keep waiting in the foreground with `godot-dev job wait ID` until the job reaches a terminal state. Read the returned job state for its verdict.
+
+`assets run` runs a converter from the folder `assets.converters` names: a GDScript one in a headless Godot, a Python one as `python3 -I`. A Python converter that imports one of Blender's modules (`bpy`, `bpy_extras`, `bmesh`, `mathutils`) or blender-dev's `blendkit`, on a line of its own (`import bmesh`, `from bpy import data`), runs through `blender-dev run` instead, so it takes blender-dev's engine slot, memory cap and GPU rules; a run that fails fails with blender-dev's error code. Without blender-dev on the PATH it fails `BLENDER_DEV_NOT_FOUND`, naming the `blender-dev run` command to use.
 
 Each wait defaults to 540 seconds, leaving time to print the result within a 10-minute shell call. Set the shell tool’s timeout to 600 seconds or pass a shorter `--timeout SECONDS` to fit the shell tool’s limit. If the wait expires while the job is queued or running, it exits with status 1 and `JOB_WAIT_TIMEOUT`, the job’s current state and the command to resume waiting on the same ID.
 
