@@ -39,7 +39,7 @@ it('a GPU run waits while another repository’s job draws on the card, says whi
   await until(() => said.mock.calls.length > 0)
   expect(String(defined(said.mock.calls[0])[0])).toMatch(
     new RegExp(
-      `^frame timing: waiting for the GPU, which scenario run \\(job ${job.record.id}\\)`,
+      `^frame timing: waiting .* for the GPU, which scenario run \\(job ${job.record.id}, pid \\d+`,
       'u',
     ),
   )
@@ -67,7 +67,7 @@ it('each test takes the GPU lease in a pool of its own, so a holder in another t
     variable: 'GODOT_DEV_GPU_HELD',
     wanted: () => 'the GPU',
     source: 'the one graphics card',
-    marksJob: false,
+    kind: 'gpu' as const,
   }
   let release = () => {}
   let held = false
