@@ -55,11 +55,15 @@ function foreignJob(ws: Readonly<Workspace>, child: number): string {
 async function cancelWhileOwnerBeats<T>(directory: string, cancel: () => Promise<T>): Promise<T> {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] })
   try {
-    let settled = false
-    const cancelling = cancel().finally(() => {
-      settled = true
-    })
-    while (!settled) {
+    const state = { settled: false }
+    const cancelling = (async () => {
+      try {
+        return await cancel()
+      } finally {
+        state.settled = true
+      }
+    })()
+    while (!state.settled) {
       const now = new Date()
       utimesSync(join(directory, 'heartbeat'), now, now)
       await vi.advanceTimersByTimeAsync(1000)
