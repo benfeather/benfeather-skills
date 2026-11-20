@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { atomicJson, Job, readJson, run, type Result } from 'dev-runtime'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
 import { execute } from '../src/core/operations.ts'
 import { cliPath, fixture, defined } from './fixtures.ts'
@@ -215,20 +215,71 @@ it('job wait returns a job once it finishes, summarised with its tally', async (
   })
 })
 
+it('job wait without a timeout flag stays with a several-minute scenario until it passes', async () => {
+  const f = fixture()
+  cleanup.push(f.close)
+  const job = new Job(f.ws, 'scenario run', { names: ['sightseer_third'], render: 'gpu' })
+  vi.useFakeTimers()
+  const sleep = vi.spyOn(Bun, 'sleep').mockImplementation(
+    (milliseconds) =>
+      new Promise((resolve) => {
+        setTimeout(resolve, Number(milliseconds))
+      }),
+  )
+  cleanup.push(() => {
+    sleep.mockRestore()
+    vi.useRealTimers()
+  })
+  setTimeout(() => {
+    job.finish('passed', null)
+  }, 180_000)
+
+  const waiting = execute('job wait', { id: job.record.id }, f.ws.root)
+  await vi.runAllTimersAsync()
+  expect(await waiting).toMatchObject({
+    ok: true,
+    data: { id: job.record.id, state: 'passed' },
+  })
+})
+
 it('job wait fails at its timeout naming the job and its state, and returns an orphan at once', async () => {
   const f = fixture()
   cleanup.push(f.close)
   const job = new Job(f.ws, 'scenario run', {})
-  cleanup.push(() => {
-    job.finish('cancelled', null)
-  })
-  const result = await execute('job wait', { id: job.record.id, timeout: 0.3 }, f.ws.root)
-  expect(result.ok).toBe(false)
-  expect(result.error).toMatchObject({ code: 'JOB_WAIT_TIMEOUT', retryable: true })
-  expect(defined(result.error).message).toContain(
-    `Job ${job.record.id} (scenario run) is still running`,
+  const timeout = 0.03
+  const wait = await run(
+    [
+      process.execPath,
+      cliPath,
+      'job',
+      'wait',
+      job.record.id,
+      '--timeout',
+      String(timeout),
+      '--json',
+    ],
+    { cwd: f.ws.root },
   )
-  expect(defined(result.error).details).toMatchObject({ id: job.record.id, state: 'running' })
+  expect(wait.exitCode).toBe(1)
+  const result = JSON.parse(wait.output) as Result
+  expect(result.ok).toBe(false)
+  const error = defined(result.error)
+  expect(error).toMatchObject({ code: 'JOB_WAIT_TIMEOUT', retryable: true })
+  const retryCommand = `godot-dev job wait ${job.record.id}`
+  expect(error.message).toMatch(/timed out/iu)
+  expect(error.message).toContain(`Job ${job.record.id} (scenario run) is still running`)
+  expect(error.message).toContain(retryCommand)
+  expect(error.details).toMatchObject({
+    id: job.record.id,
+    state: 'running',
+    finishedAt: null,
+    timeoutSeconds: timeout,
+    retryCommand,
+  })
+  job.finish('passed', null)
+  const retried = await execute('job wait', { id: job.record.id }, f.ws.root)
+  expect(retried.ok).toBe(true)
+  expect(retried.data).toMatchObject({ id: job.record.id, state: 'passed' })
 
   // A job whose owner died is interrupted, not waited on.
   const orphan = new Job(f.ws, 'scenario run', {})

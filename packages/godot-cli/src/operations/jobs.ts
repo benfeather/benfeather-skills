@@ -14,6 +14,9 @@ import { pruneStore } from '../core/job-retention.ts'
 import { fullJob, jobLogs, jobRow, passedBrief, summarizeJob } from '../core/job-view.ts'
 import { define } from '../core/operations.ts'
 
+// Leave the shell time to start the CLI and print the result within a 10-minute foreground call.
+const DEFAULT_WAIT_SECONDS = 540
+
 const jobId = z
   .string()
   .describe(
@@ -57,17 +60,16 @@ define({
 })
 define({
   name: 'job wait',
-  description:
-    'Block until a job settles, leaving queued (waiting for the checkout lease) and running (passed, failed, cancelled, or interrupted when its owner died) and return it. A job that passed with a tally (scenario runs, verify) comes back as its state, tally and timing alone; any other job, or details: true, comes back summarised as job inspect shows it, with the tally of its runs or steps (2 of 3 steps passed; FAIL docs; ok format, tests) after its state and its result in full, but not the process groups it started, which job inspect lists. Use it instead of polling job inspect in a sleep loop; godot-dev wait matches log lines instead. A failed job still returns ok: read its state and tally. At the timeout it fails with JOB_WAIT_TIMEOUT, naming the job and its state, and, when it is queued for Godot slots, how many, since when and who holds them; its details are the job’s list row; call it again to keep waiting. The default timeout, 100 s, ends inside the Bash tool’s 120 s default; through the Bash tool, give a longer --timeout a longer Bash timeout (600 s at most), or run it in the background.',
+  description: `Block until the requested job reaches a terminal state: passed, failed, cancelled, or interrupted when its owner dies. A pass with a tally (scenario runs, verify) returns its state, tally and timing. Other jobs, or details: true, return their state, full result and any tally, with process groups available in job inspect. A terminal job is a successful wait even if the job failed. Read its state for the verdict. If the wait times out, it fails with JOB_WAIT_TIMEOUT and reports the job’s current state, slot wait if present, and the command to resume waiting. The default is ${DEFAULT_WAIT_SECONDS} s. In a shell tool, set the tool’s timeout above the wait timeout, or pass a shorter --timeout.`,
   schema: z
     .object({
       id: jobId,
       timeout: z.coerce
         .number()
         .positive()
-        .default(100)
+        .default(DEFAULT_WAIT_SECONDS)
         .describe(
-          'Seconds to wait for the job to settle before failing with JOB_WAIT_TIMEOUT. Default 100, inside the Bash tool’s 120 s default.',
+          `Seconds to wait for the job to settle before failing with JOB_WAIT_TIMEOUT. Default ${DEFAULT_WAIT_SECONDS}.`,
         ),
       logs: z
         .boolean()
@@ -86,14 +88,18 @@ define({
   positional: ['id'],
   handler: async (ctx, input) => {
     const record = await settledJob(ctx.ws, input.id, input.timeout * 1000, ctx.signal)
-    // A timeout's details are the job's list row: job inspect shows the rest.
-    if (unsettled(record))
+    if (unsettled(record)) {
+      const retryCommand = `godot-dev job wait ${record.id}`
+      const slotWait = record.waiting
+        ? `, ${describeWait(ctx.ws, godotPool(ctx.ws), record.waiting)}`
+        : ''
       throw new ToolError(
         'JOB_WAIT_TIMEOUT',
-        `Job ${record.id} (${record.operation}) is still ${record.state} after ${input.timeout} s${record.waiting ? `, ${describeWait(ctx.ws, godotPool(ctx.ws), record.waiting)}` : ''}; wait again, or job cancel it.`,
-        jobRow(record),
+        `Timed out after ${input.timeout} s. Job ${record.id} (${record.operation}) is still ${record.state}${slotWait}. Run ${retryCommand} to keep waiting.`,
+        { ...jobRow(record), timeoutSeconds: input.timeout, retryCommand },
         true,
       )
+    }
     // Its process groups, a verify job's over a hundred, are job inspect's to list.
     const { children: _children, ...summary } = summarizeJob(ctx.ws, record)
     const job = (input.details ? null : passedBrief(summary)) ?? summary
