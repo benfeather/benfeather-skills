@@ -48,7 +48,7 @@ export function recipeLine(name: string, recipe: RecipeView, cost?: PlayCost): s
 define({
   name: 'scenario list',
   description:
-    'List the registered scenario recipes: who plays (alone: true for the host by itself, or host and client with alone: false, which scenario run --alone refuses; early and late joiners), where a shots recipe saves its shots when the run gives neither --out nor --video, how long it plays (playTime: the median wall time of its last 20 plays in any checkout drawn as the recipe draws by default), and their game options. Use it to find a scenario to run, check how one is set up, or find the slow ones.',
+    'List the registered scenario recipes: who plays (alone: true for the host by itself, or host and client with alone: false, which scenario run --alone refuses; early and late joiners), where a shots recipe saves its shots when the run gives neither --out nor --video, how long it plays and how much memory it takes (playTime: the median wall time of its last 20 plays in any checkout drawn as the recipe draws by default, with peakGB, the most one of its processes held resident over them, beside limitGB, the per-process limit the latest ran under: a peak near its limit wants memoryGB raised in the recipe before it fails MEMORY_LIMIT), and their game options. Use it to find a scenario to run, check how one is set up, or find the slow ones.',
   schema: z.object({}).strict(),
   handler: (ctx) => {
     const costs = playCosts(ctx.ws)

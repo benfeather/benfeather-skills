@@ -5,7 +5,7 @@ import { atomicJson, readJson } from 'dev-runtime'
 
 import { config } from '../core/config.ts'
 import { type Context, jobOf } from '../core/operations.ts'
-import { launchWork } from '../workers/scenario.ts'
+import { launchWork, type RunMemory } from '../workers/scenario.ts'
 import type { NetworkView, ScenarioWork } from './copies.ts'
 import {
   copyRoles,
@@ -40,6 +40,8 @@ export interface ScenarioRun {
   readonly shots?: string
   /** Its play's wall time, after its waits for the GPU and engine slots. */
   readonly seconds?: number
+  /** The most one of its processes held resident, and the per-process limit it ran under. */
+  readonly memory?: RunMemory
 }
 
 /** One run of a scenario: the network and project it plays in, its plan, and its repeat's index. */
@@ -137,7 +139,7 @@ export async function scenarioIteration(
   for (const role of copyRoles(plan.recipe))
     jobOf(ctx).artifact(join(work.directory, `${role}.log`))
   const label = `scenario_${runStem(plan.name)}_${i + 1}`
-  const { result, note, seconds } = await launchWork(ctx, work, file, label)
+  const { result, note, seconds, memory } = await launchWork(ctx, work, file, label)
   const output = join(work.directory, 'result.json')
   const data = existsSync(output)
     ? readJson<{ ok: boolean; copies?: CopyReport[]; error?: string }>(output)
@@ -153,6 +155,7 @@ export async function scenarioIteration(
     ...(stoppedAt === undefined ? {} : { error: overBudget(plan.name, plan.timeout, stoppedAt) }),
     ok: result.exitCode === 0 && data.ok,
     seconds: Math.round(seconds),
+    ...(memory === undefined ? {} : { memory }),
     ...(note === undefined || note === '' ? {} : { note }),
   }
   return { run, work }

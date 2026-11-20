@@ -40,13 +40,17 @@ export interface IterationTurns {
   readonly playedOn: () => PlayedOn
 }
 
-/** `run`, its play time recorded in the history when its scenario is registered (play-times.ts). */
+/**
+ * `run`, its play time and memory recorded in the history when its scenario is registered
+ * (play-times.ts).
+ */
 function recorded(ctx: Context, input: ScenarioInput, plan: Plan, run: ScenarioRun): ScenarioRun {
   if (plan.unregistered !== true && run.seconds !== undefined)
     recordPlayTime(ctx.ws, {
       name: plan.name,
       render: runRender(input, plan),
       seconds: run.seconds,
+      ...run.memory,
       ok: run.ok,
       at: new Date().toISOString(),
     })

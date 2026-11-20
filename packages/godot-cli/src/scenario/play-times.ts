@@ -20,20 +20,30 @@ import { median } from '../scene/motion.ts'
 import { runRender } from './plan.ts'
 import type { RecipeView } from './recipes.ts'
 
-/** One play: the scenario, how it drew, its wall time after its waits, and whether it passed. */
+/**
+ * One play: the scenario, how it drew, its wall time after its waits, the most one of its processes
+ * held resident and the limit it ran under (when the limit was on), and whether it passed.
+ */
 export interface PlayTime {
   readonly name: string
   readonly render: string
   readonly seconds: number
+  readonly peakGB?: number
+  readonly limitGB?: number
   readonly ok: boolean
   readonly at: string
 }
 
-/** A scenario's recent cost as it draws one way: the median of its last plays, how many, and how. */
+/**
+ * A scenario's recent cost as it draws one way: the median of its last plays, how many, and how;
+ * the most one process held over those that measured it, and the limit the latest ran under.
+ */
 export interface PlayCost {
   readonly seconds: number
   readonly plays: number
   readonly render: string
+  readonly peakGB?: number
+  readonly limitGB?: number
 }
 
 /** The plays a median is taken over: recent enough to follow a recipe as it changes. */
@@ -71,6 +81,20 @@ function isPlay(value: unknown): value is PlayTime {
   )
 }
 
+/**
+ * The most one process held over the plays that measured it, a limit's worth being the number
+ * memoryGB is set by, and the limit the latest of them ran under.
+ */
+function peakOf(plays: readonly PlayTime[]): Pick<PlayCost, 'peakGB' | 'limitGB'> {
+  const measured = plays.filter((play) => typeof play.peakGB === 'number')
+  const latest = measured.at(-1)
+  if (latest === undefined) return {}
+  return {
+    peakGB: Math.max(...measured.map((play) => play.peakGB ?? 0)),
+    ...(latest.limitGB === undefined ? {} : { limitGB: latest.limitGB }),
+  }
+}
+
 /** Each scenario's recent costs, one for each way it drew (gpu, software, headless). */
 export type PlayCosts = ReadonlyMap<string, ReadonlyMap<string, PlayCost>>
 
@@ -105,6 +129,7 @@ export function playCosts(ws: Pick<Workspace, 'mainRoot'>): PlayCosts {
       seconds: Math.round(median(recent.map((play) => play.seconds))),
       plays: recent.length,
       render,
+      ...peakOf(recent),
     })
     costs.set(name, byRender)
   }
@@ -120,6 +145,13 @@ export function recipeCost(
   return costs.get(name)?.get(runRender({}, { recipe, args: recipe.args }))
 }
 
-/** A cost as scenario list and affected show it: `~63 s gpu (median of 16)`. */
-export const costText = (cost: PlayCost): string =>
-  `~${String(cost.seconds)} s ${cost.render} (median of ${String(cost.plays)})`
+/**
+ * A cost as scenario list and affected show it: `~63 s gpu (median of 16), peak 5.9 GB of 6`, its
+ * peak the most one process held.
+ */
+export function costText(cost: PlayCost): string {
+  const time = `~${String(cost.seconds)} s ${cost.render} (median of ${String(cost.plays)})`
+  if (cost.peakGB === undefined) return time
+  const limit = cost.limitGB === undefined ? '' : ` of ${String(cost.limitGB)}`
+  return `${time}, peak ${String(cost.peakGB)} GB${limit}`
+}

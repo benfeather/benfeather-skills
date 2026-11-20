@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 
-import { atomicJson, readJson, run, type ProcessResult, withGpu } from 'dev-runtime'
+import { atomicJson, gigabytes, readJson, run, type ProcessResult, withGpu } from 'dev-runtime'
 
 import { config } from '../core/config.ts'
 import { engineMemory, withEngineSlots } from '../core/engine-limits.ts'
@@ -33,6 +33,15 @@ export function runSlots(
 }
 
 /**
+ * What a run's memory came to: the most one of its processes held resident (its biggest copy's, as
+ * a copy is the most any of them holds), and the per-process limit it ran under.
+ */
+export interface RunMemory {
+  readonly peakGB: number
+  readonly limitGB: number
+}
+
+/**
  * Starts this worker on the work record at `file`, in a namespace of its own and on a slot of the
  * machine's pool for each copy (runSlots), after the machine's GPU lease for a run drawn on the
  * card: the job's side of a run. Its seconds are the play's wall time, after those waits.
@@ -42,7 +51,12 @@ export async function launchWork(
   work: ScenarioWork,
   file: string,
   label: string,
-): Promise<{ result: ProcessResult; note: string | undefined; seconds: number }> {
+): Promise<{
+  result: ProcessResult
+  note: string | undefined
+  seconds: number
+  memory: RunMemory | undefined
+}> {
   let note: string | undefined
   let began = performance.now()
   // Each copy is held to the per-process limit (its recipe's memoryGB, when it says), and the run to
@@ -63,7 +77,7 @@ export async function launchWork(
           cwd: ctx.ws.root,
           env: runEnv,
           signal: ctx.signal,
-          ...(memory ? { memory } : {}),
+          ...(memory ? { memory, usage: true } : {}),
           log: jobOf(ctx).log(label),
           timeoutMs: (work.timeout + 70) * 1000,
           maxOutput: 1000000,
@@ -71,7 +85,16 @@ export async function launchWork(
       },
     ),
   )
-  return { result, note, seconds: (performance.now() - began) / 1000 }
+  const peak = result.usage?.peakProcessBytes
+  return {
+    result,
+    note,
+    seconds: (performance.now() - began) / 1000,
+    memory:
+      memory === undefined || peak === undefined
+        ? undefined
+        : { peakGB: gigabytes(peak), limitGB: gigabytes(memory.processBytes) },
+  }
 }
 
 /**

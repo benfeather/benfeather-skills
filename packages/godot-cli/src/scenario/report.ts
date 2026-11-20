@@ -144,6 +144,7 @@ export function passedRun(run: ScenarioRun): ScenarioRun {
     ...(run.seed === undefined ? {} : { seed: run.seed }),
     ok: run.ok,
     ...(run.seconds === undefined ? {} : { seconds: run.seconds }),
+    ...(run.memory === undefined ? {} : { memory: run.memory }),
     ...(run.render === undefined ? {} : { render: run.render }),
     ...(run.note === undefined || run.note === '' ? {} : { note: run.note }),
     ...(run.video === undefined ? {} : { video: run.video }),

@@ -1,6 +1,7 @@
-import { appendFileSync, readFileSync, statSync } from 'node:fs'
+import { appendFileSync, chmodSync, readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
 
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 
 import '../../src/registry.ts'
 import { execute } from '../../src/core/operations.ts'
@@ -11,7 +12,7 @@ import {
   recordPlayTime,
   type PlayTime,
 } from '../../src/scenario/play-times.ts'
-import { useFixtures } from '../support/fixtures.ts'
+import { defined, isolation, useFixtures } from '../support/fixtures.ts'
 
 const setup = useFixtures()
 
@@ -38,6 +39,19 @@ it('a scenario costs the median of its last 20 plays as it drew, failed ones too
   expect(costs.get('quick')?.get('headless')).toEqual({ seconds: 6, plays: 2, render: 'headless' })
   expect(costs.has('torn')).toBe(false)
   expect(costText({ seconds: 63, plays: 16, render: 'gpu' })).toBe('~63 s gpu (median of 16)')
+})
+
+it('a scenario shows the most one process held over its recent plays, and the latest limit', () => {
+  const f = setup({})
+  recordPlayTime(f.ws, play('vista', 30))
+  recordPlayTime(f.ws, { ...play('vista', 31), peakGB: 5.94, limitGB: 6 })
+  recordPlayTime(f.ws, { ...play('vista', 29), peakGB: 5.2, limitGB: 8 })
+  const cost = playCosts(f.ws).get('vista')?.get('gpu')
+  expect(cost).toEqual({ seconds: 30, plays: 3, render: 'gpu', peakGB: 5.94, limitGB: 8 })
+  expect(costText(defined(cost))).toBe('~30 s gpu (median of 3), peak 5.94 GB of 8')
+  expect(costText({ seconds: 5, plays: 1, render: 'headless', peakGB: 1.1 })).toBe(
+    '~5 s headless (median of 1), peak 1.1 GB',
+  )
 })
 
 it('the history lives in the main checkout and keeps its newest lines once it grows past 1 MB', () => {
@@ -82,3 +96,38 @@ it('scenario list and scenario affected say what the scenarios cost to play', as
   expect(affected.error).toBeNull()
   expect(affected.data).toMatchObject({ playSeconds: 40, unplayed: ['fresh'] })
 })
+
+it.skipIf(!isolation)(
+  'a scenario run gives the most one of its processes held and its limit, and the history keeps them',
+  async () => {
+    const recipe = { args: [], alone: true, early: 0, late: null, lateWait: 1, memoryGB: 7 }
+    const f = setup({
+      'project.godot': '[application]\n',
+      'tests/scenarios/drive.gd': 'extends SceneTree\n',
+      'tests/scenarios/a.gd': 'extends Node\n',
+      'tests/scenarios/recipes.json': JSON.stringify({
+        roomy: { ...recipe, script: 'tests/scenarios/a.gd' },
+      }),
+    })
+    // Long enough for the watchdog, which measures every 250 ms, to see it.
+    const engine = join(f.ws.root, '.tmp/godot')
+    f.write('.tmp/godot', '#!/bin/sh\nsleep 0.8\necho "Scenario: 1 checks, 0 failures"\n')
+    chmodSync(engine, 0o755)
+    vi.stubEnv('GODOT', engine)
+    vi.stubEnv('GODOT_DEV_MEMORY_GB', '')
+    try {
+      const result = await execute('scenario run', { names: ['roomy'] }, f.ws.root)
+      expect(result.error).toBeNull()
+      const [run] = (result.data as { runs: { memory?: { peakGB: number; limitGB: number } }[] })
+        .runs
+      expect(run?.memory?.limitGB).toBe(7)
+      expect(run?.memory?.peakGB).toBeGreaterThan(0)
+      expect(playCosts(f.ws).get('roomy')?.get('headless')).toMatchObject({
+        limitGB: 7,
+        peakGB: run?.memory?.peakGB,
+      })
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  },
+)
