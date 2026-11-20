@@ -47,6 +47,24 @@ ${oneLine}
 	pass
 `
 
+const fittingFunction = `func route(${parameters.join(', ')}):`
+const fittingFile = `extends RefCounted
+
+
+func _init() -> void:
+	pass
+
+
+${fittingFunction}
+	pass
+`
+const narrowedFile = fittingFile.replace(
+  fittingFunction,
+  `func route(
+${parameters.map((parameter) => `	${parameter},`).join('\n')}
+):`,
+)
+
 // Use the packaged tools when present. The stand-ins model the constructor width bug on
 // runners that lack those commands, so the toolset's test gate still exercises the contract.
 function formatCommands(root: string) {
@@ -60,17 +78,28 @@ function formatCommands(root: string) {
     '#!/bin/sh',
     'width=100',
     'check=false',
+    'stdout=false',
     'while [ "$#" -gt 1 ]; do',
     '  case "$1" in',
     '    --max-line-length) width="$2"; shift ;;',
     '    --check) check=true ;;',
+    '    --stdout) stdout=true ;;',
+    '    *) break ;;',
     '  esac',
     '  shift',
     'done',
-    `if [ "$width" -ge ${oneLine.length - ' -> void:'.length} ] && grep -q "^func _init($" "$1"; then`,
-    '  if "$check"; then exit 1; fi',
-    '  cp joined.txt "$1"',
-    'fi',
+    'for file in "$@"; do',
+    '  expected="$file"',
+    `  if [ "$width" -ge ${oneLine.length - ' -> void:'.length} ] && grep -q "^func _init($" "$file"; then`,
+    '    expected=joined.txt',
+    `  elif [ "$width" -lt ${oneLine.length - ' -> void:'.length} ] && grep -q "^func _init([^)]" "$file"; then`,
+    '    expected=split.txt',
+    `  elif [ "$width" -lt ${fittingFunction.length} ] && grep -q "^func route(." "$file"; then`,
+    '    expected=narrowed.txt',
+    '  fi',
+    '  if "$stdout"; then cat "$expected"; elif "$check"; then cmp -s "$expected" "$file" || exit 1;',
+    '  elif [ "$expected" != "$file" ]; then cp "$expected" "$file"; fi',
+    'done',
     '',
   ].join('\n')
   writeFileSync(gdscript, script, { mode: 0o755 })
@@ -107,3 +136,29 @@ it.skipIf(!isolation).each([
     expect(check.error).toBeNull()
   },
 )
+
+it('leaves a fitting constructor file with near-limit lines byte-for-byte unchanged', async () => {
+  const f = fixture({
+    'a.gd': fittingFile,
+    'b.gd': joinedConstructor,
+    'joined.txt': joinedConstructor,
+    'gdlintrc': 'max-line-length: 100\n',
+    'narrowed.txt': narrowedFile,
+    'split.txt': splitConstructor,
+  })
+  f.write(
+    'godot-dev.json',
+    JSON.stringify({ version: 1, devShell: 'none', format: formatCommands(f.ws.root) }),
+  )
+  const check = { files: ['a.gd'], check: true }
+  expect((await execute('format', check, f.ws.root)).error).toBeNull()
+  const input = { files: ['a.gd', 'b.gd'] }
+  expect((await execute('format', { ...input, check: true }, f.ws.root)).error?.code).toBe(
+    'PROCESS_FAILED',
+  )
+  expect(readFileSync(join(f.ws.root, 'b.gd'), 'utf8')).toBe(joinedConstructor)
+  expect((await execute('format', input, f.ws.root)).error).toBeNull()
+  expect(readFileSync(join(f.ws.root, 'a.gd'), 'utf8')).toBe(fittingFile)
+  expect(readFileSync(join(f.ws.root, 'b.gd'), 'utf8')).toBe(splitConstructor)
+  expect((await execute('format', { ...input, check: true }, f.ws.root)).error).toBeNull()
+})
