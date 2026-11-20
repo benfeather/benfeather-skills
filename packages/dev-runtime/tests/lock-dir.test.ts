@@ -162,6 +162,6 @@ it('a recovery of a lock judged ownerless leaves a fresh take still writing its 
   const lock = lockDirectory()
   // A taker between its mkdir and its owner write.
   mkdirSync(lock)
-  recoverLock(lock, undefined)
+  recoverLock(lock, readOwner(lock))
   expect(existsSync(lock)).toBe(true)
 })
