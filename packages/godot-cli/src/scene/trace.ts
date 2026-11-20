@@ -77,7 +77,9 @@ define({
       render: z
         .enum(renders)
         .default('headless')
-        .describe('headless (the default), or drawn on a private Xvfb display: software or gpu.'),
+        .describe(
+          "headless (the default), or drawn on a private Xvfb display: software or gpu. gpu takes the machine's GPU lease, waiting its turn for it; run under image compare-builds or an extension operation, it needs that parent started with --mode gpu, or it fails GPU_NOT_INHERITED.",
+        ),
       resolution,
       out: z
         .string()

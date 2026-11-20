@@ -15,8 +15,8 @@ import { ToolError, fullOutput, type ProcessResult, type Workspace } from 'dev-r
 import { z } from 'zod'
 
 import { localPath } from '../core/context.ts'
-import { engine } from '../core/environment.ts'
 import type { Context } from '../core/operations.ts'
+import { engineOnDisplay } from '../engine/engine-on-display.ts'
 import {
   ensureImportCache,
   importCacheNote,
@@ -24,7 +24,7 @@ import {
   type ImportCacheReport,
 } from '../engine/godot.ts'
 import { engineErrorLines } from '../engine/run-verdict.ts'
-import { withDisplay, type Render } from '../engine/visuals.ts'
+import type { Render } from '../engine/visuals.ts'
 
 /** A stage run: Godot's result, the runner's JSON outcome ({} when it wrote none) and how it drew. */
 export interface Staged {
@@ -97,7 +97,8 @@ function readOutcome(path: string): Record<string, unknown> {
 
 /**
  * Writes the job (with a result path added) into the job's folder, then runs the runner on it in a
- * private engine project, on a private display unless headless, and reads the result.
+ * private engine project, on a private display unless headless (holding the GPU lease for gpu, as
+ * withGpuTurn does), and reads the result.
  */
 export async function runJob(
   ctx: Context,
@@ -114,25 +115,23 @@ export async function runJob(
   const headless = run.render === 'headless' ? ['--headless'] : []
   const result = await inEngineProject(ctx, `${job.mode}_project`, (project) => {
     run.prepareProject?.(project)
-    return withDisplay(run.render, ctx.env, ctx.signal, (env) =>
-      engine(
-        ctx.ws,
-        [
-          ...headless,
-          ...(run.extra ?? []),
-          '--path',
-          project,
-          '-s',
-          `res://godot_dev_tools/${runner}`,
-        ],
-        {
-          env: { ...env, GODOT_DEV_JOB: jobFile },
-          signal: ctx.signal,
-          log,
-          timeoutMs: run.timeout * 1000,
-          maxOutput: 2_000_000,
-        },
-      ),
+    return engineOnDisplay(
+      ctx,
+      run.render,
+      [
+        ...headless,
+        ...(run.extra ?? []),
+        '--path',
+        project,
+        '-s',
+        `res://godot_dev_tools/${runner}`,
+      ],
+      {
+        env: { ...ctx.env, GODOT_DEV_JOB: jobFile },
+        log,
+        timeoutMs: run.timeout * 1000,
+        maxOutput: 2_000_000,
+      },
     )
   })
   return { result, outcome: readOutcome(resultFile), render: run.render, importCache }

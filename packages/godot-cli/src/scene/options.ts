@@ -12,7 +12,7 @@ export const drawnRender = z
   .enum(['software', 'gpu'])
   .default('software')
   .describe(
-    `How it draws, on a private Xvfb display: software (lavapipe, Vulkan on the CPU, present wherever Mesa is) or gpu (the graphics card's Vulkan). Default software. Never headless, which draws nothing. ${vulkanPinning}`,
+    `How it draws, on a private Xvfb display: software (lavapipe, Vulkan on the CPU, present wherever Mesa is) or gpu (the graphics card's Vulkan). Default software. Never headless, which draws nothing. gpu takes the machine's GPU lease, waiting its turn for it; run under image compare-builds or an extension operation, it needs that parent started with --mode gpu, or it fails GPU_NOT_INHERITED. ${vulkanPinning}`,
   )
 export const resolution = z
   .string()
