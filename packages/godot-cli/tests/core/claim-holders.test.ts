@@ -3,6 +3,7 @@ import { mkdirSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } f
 import { join } from 'node:path'
 
 import { inspectJob, newOwner, processIdentity, readOwner } from 'dev-runtime'
+import { heartbeatWatches } from 'dev-runtime/testing'
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
@@ -48,6 +49,23 @@ it('a ticket ahead in line from a pid namespace that died is dropped once it goe
   await vi.advanceTimersByTimeAsync(100)
   const held = await taken
   expect(readOwner(directory)?.command).toBe('format')
+  held.release()
+})
+
+it('a ticket ahead in line that its waiter withdrew is watched no more once the line moves on', async () => {
+  const directory = lease()
+  mkdirSync(`${directory}.queue`, { recursive: true })
+  const waiter = { ...newOwner('verify'), pid: 1, identity: processIdentity(1), namespace: '0:1' }
+  const ticket = join(`${directory}.queue`, `000000000000001-${waiter.token}.json`)
+  writeFileSync(ticket, JSON.stringify(waiter))
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const taken = claim(directory, 'format', undefined, 3000)
+  await vi.advanceTimersByTimeAsync(100)
+  expect(heartbeatWatches.has(ticket)).toBe(true)
+  rmSync(ticket)
+  await vi.advanceTimersByTimeAsync(100)
+  const held = await taken
+  expect(heartbeatWatches.has(ticket)).toBe(false)
   held.release()
 })
 
