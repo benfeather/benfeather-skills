@@ -46,4 +46,6 @@ it.skipIf(!canRun)("the extension bundle's GDScript tests pass on the real engin
   const { lines } = result.data as { lines: string[] }
   expect(lines.filter((line) => line.startsWith('TEST FAIL'))).toEqual([])
   expect(lines).toContain('TEST PASS')
+  // The runner finds its tests by name: a discovery that ran none would still print TEST PASS.
+  expect(lines.filter((line) => line.startsWith('TEST ok')).length).toBeGreaterThanOrEqual(16)
 })
