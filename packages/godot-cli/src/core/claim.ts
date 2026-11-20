@@ -6,8 +6,8 @@ import { mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 import {
-  alive,
-  atomicJson,
+  holderGone,
+  holdRecord,
   isStale,
   newOwner,
   readOwner,
@@ -32,7 +32,10 @@ function ticketFor(directory: string, owner: Owner): string {
   return join(`${directory}.queue`, `${String(Date.now()).padStart(15, '0')}-${owner.token}.json`)
 }
 
-/** Whether a ticket is first in line, dropping the tickets of waiters that died waiting. */
+/**
+ * Whether a ticket is first in line, dropping the tickets of waiters that died waiting (holderGone,
+ * by the ticket's own heartbeat).
+ */
 function isFirstInLine(ticket: string): boolean {
   const line = join(ticket, '..')
   for (const name of readdirSync(line).toSorted()) {
@@ -40,7 +43,7 @@ function isFirstInLine(ticket: string): boolean {
     if (path === ticket) return true
     if (!name.endsWith('.json')) continue
     const waiter = readOwner(path, '')
-    if (waiter !== undefined && alive(waiter.pid, waiter.identity)) return false
+    if (waiter !== undefined && !holderGone(path, waiter)) return false
     rmSync(path, { force: true })
   }
   return true
@@ -94,7 +97,7 @@ export async function claim(
   const owner = newOwner(command)
   const ticket = ticketFor(directory, owner)
   const wait = async (place: string, options: WaitOptions) => {
-    atomicJson(place, owner)
+    holdRecord(place, owner)
     try {
       await waitInLine(directory, owner, place, options)
     } finally {
@@ -134,6 +137,20 @@ export async function claim(
   }
 }
 
+/**
+ * What a holder does when a waiter that judged it dead takes its lease (its owner.json went
+ * unbeaten, as a stalled holder's can): it ends its run as SIGTERM would (runCancellation), so two
+ * runs never share the checkout.
+ */
+function lost(command: string): () => void {
+  return () => {
+    console.error(
+      `${command} lost the checkout lease: another run judged it dead and took it, so ${command} stops; run it again.`,
+    )
+    process.kill(process.pid, 'SIGTERM')
+  }
+}
+
 type WaitOptions = Readonly<{
   waitMs: number
   signal?: AbortSignal | undefined
@@ -155,10 +172,10 @@ async function waitInLine(
   let announced: string | undefined
   for (;;) {
     signal?.throwIfAborted()
-    if (isFirstInLine(ticket) && takeLock(directory, owner)) return
+    if (isFirstInLine(ticket) && takeLock(directory, owner, lost(command))) return
     const current = readOwner(directory)
     if (isStale(directory, current)) {
-      recoverLock(directory)
+      recoverLock(directory, current)
       continue
     }
     if (Date.now() >= deadline) {
