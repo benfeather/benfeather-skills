@@ -67,7 +67,7 @@ it('each test takes the GPU lease in a pool of its own, so a holder in another t
     variable: 'GODOT_DEV_GPU_HELD',
     wanted: () => 'the GPU',
     source: 'the one graphics card',
-    marksJob: false,
+    kind: 'gpu' as const,
   }
   let release = () => {}
   let held = false
