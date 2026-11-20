@@ -112,6 +112,21 @@ it.skipIf(Bun.which('python3') === null)(
   },
 )
 
+it.skipIf(Bun.which('python3') === null)(
+  'mcp addon keeps an edited extension and names it with the way to replace it',
+  async () => {
+    const { root, f } = project()
+    const edited = 'extends Node\n'
+    mkdirSync(dirname(join(root, extensionPath)), { recursive: true })
+    writeFileSync(join(root, extensionPath), edited)
+    release(f, '1.2.0', { [`${addon}/plugin.cfg`]: 'version="1.2.0"\n' })
+    const result = await addon_(root, f)('1.2.0')
+    expect(result.data).toMatchObject({ note: expect.stringContaining(extensionPath) })
+    expect(result.data).toMatchObject({ note: expect.stringContaining('--replace-extension') })
+    expect(read(root, extensionPath)).toBe(edited)
+  },
+)
+
 it('mcp addon of a version with no release changes nothing', async () => {
   const { root, f } = project()
   const result = await addon_(root, f)('9.9.9')

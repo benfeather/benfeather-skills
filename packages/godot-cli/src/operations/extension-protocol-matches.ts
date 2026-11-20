@@ -2,6 +2,8 @@ import { z } from 'zod'
 
 import type { Call } from './mcp.ts'
 
+// The bridge's report of the extensions_refresh call, whose text is the toolkit's JSON reply:
+// { success, refreshed, commands } (toolkit 1.1.2, extension_watcher.gd).
 const refreshReply = z.array(
   z.object({
     name: z.string(),
@@ -12,9 +14,10 @@ const refreshReply = z.array(
   }),
 )
 
-const command = z.object({
+const registeredCommand = z.object({
   method: z.string(),
-  // Grouped commands need discover_tools before they can be called.
+  // Toolkit 1.1.2 (extension_meta_commands.gd build_command_entry) sends group only when it is
+  // non-empty, and a grouped command needs discover_tools before it can be called.
   group: z.undefined().optional(),
   input_schema: z
     .object({
@@ -38,7 +41,7 @@ const jsonTypes = {
 const jsonType = z.enum(['array', 'boolean', 'integer', 'null', 'number', 'object', 'string'])
 const property = z.object({ type: z.union([jsonType, z.array(jsonType)]) })
 
-function matches(command: z.infer<typeof command>, call: Call): boolean {
+function matches(command: z.infer<typeof registeredCommand>, call: Call): boolean {
   if (command.method.replaceAll('.', '_') !== call.name) return false
   const schema = command.input_schema
   const sent = Object.entries(call.arguments)
@@ -72,7 +75,7 @@ export function extensionProtocolMatches(reply: unknown, calls: readonly Call[])
   const commands = registry.safeParse(payload).data?.commands
   if (commands === undefined) return false
   const registered = commands.flatMap((raw) => {
-    const entry = command.safeParse(raw).data
+    const entry = registeredCommand.safeParse(raw).data
     return entry === undefined ? [] : [entry]
   })
   return calls.every((call) => registered.some((entry) => matches(entry, call)))

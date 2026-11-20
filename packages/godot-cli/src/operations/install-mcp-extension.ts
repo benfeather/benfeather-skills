@@ -5,7 +5,7 @@ import { ToolError } from 'dev-runtime'
 
 import { helperRoot } from '../core/config.ts'
 import { extensionProtocolMatches } from './extension-protocol-matches.ts'
-import { extensionSource } from './extension-source.ts'
+import { extensionSource, type ExtensionState } from './extension-source.ts'
 import { extensionPath } from './mcp-extension.ts'
 import type { Call } from './mcp.ts'
 import { readExtensionCopy } from './read-extension-copy.ts'
@@ -28,7 +28,7 @@ type Mode =
 
 type Outcome = {
   readonly path: string
-  readonly found: ReturnType<typeof extensionSource>['found']
+  readonly found: ExtensionState
   readonly installed: boolean
   readonly note: string | null
 }
@@ -40,7 +40,7 @@ function missingDirectories(root: string): string[] {
     if (entry === undefined) return [dir]
     if (!entry.isDirectory())
       throw new ToolError(
-        'EXTENSION_UNRECOGNISED',
+        'EXTENSION_PATH_BLOCKED',
         `Move the non-directory entry at ${dir} out of the install path first.`,
       )
     return []
@@ -107,9 +107,11 @@ function report(script: Script, installed: boolean, mode: Mode): Outcome {
  * @param mode - Editor callbacks or the offline add-on install's overwrite preference.
  * @param bundle - Directory containing godot-dev's shipped extension scripts.
  * @returns Each script's previous state, whether it was installed, and any skip note.
- * @throws EXTENSION_UNRECOGNISED for a non-regular install path or an edited copy in editor mode,
- *   EXTENSION_INCOMPATIBLE when a newer copy's registered protocol does not support the calls. File
- *   and bridge failures propagate, including compile failures from installAndCompile.
+ * @throws EXTENSION_PATH_BLOCKED when a non-directory or non-regular entry occupies the install
+ *   path, in either mode. In editor mode, EXTENSION_UNRECOGNISED for an edited or unknown copy and
+ *   EXTENSION_INCOMPATIBLE when a newer copy's registered commands don't accept mode.tools. Errors
+ *   from installAndCompile and refreshExtensions, and file system errors, propagate; after a write,
+ *   a rollback failure is attached as the propagated error's cause.
  */
 export async function installMcpExtension(
   root: string,

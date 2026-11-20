@@ -8,7 +8,7 @@ export function readExtensionCopy(file: string): Buffer | null {
   if (entry === undefined) return null
   if (!entry.isFile())
     throw new ToolError(
-      'EXTENSION_UNRECOGNISED',
+      'EXTENSION_PATH_BLOCKED',
       `Move the non-regular entry at ${file} out of the install path first.`,
     )
   return readFileSync(file)

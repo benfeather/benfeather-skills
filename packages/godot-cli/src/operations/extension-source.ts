@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto'
 import { legacyExtensionHashes } from './legacy-extension-hashes.ts'
 import { normaliseExtension } from './normalise-extension.ts'
 
-type ExtensionState = 'absent' | 'older' | 'current' | 'newer' | 'edited'
+/** How a project's copy of a shipped script relates to the bundled one. */
+export type ExtensionState = 'absent' | 'older' | 'current' | 'newer' | 'edited'
 
 const trailer = '# godot-dev-sha256: '
 const hash = (body: Buffer) => createHash('sha256').update(body).digest('hex')

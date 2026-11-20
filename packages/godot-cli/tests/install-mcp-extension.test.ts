@@ -27,7 +27,10 @@ const replaceCall = {
   name: 'godot_dev_editor_replace_instance',
   arguments: { scene, node_path: 'node', new_scene: 'res://target.tscn' },
 }
-const saveCall = { name: 'godot_dev_editor_save_scene', arguments: { scene, backup: false } }
+const saveCall = {
+  name: 'godot_dev_editor_save_scene',
+  arguments: { ...replaceCall.arguments, replacement: 'id' },
+}
 const inspectCall = { name: 'godot_dev_editor_inspect_scene', arguments: {} }
 const addon = { kind: 'addon', replace: false } as const
 const readCopy = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8') : null)
@@ -111,14 +114,23 @@ it.each([
   expect(readCopy(file)).toBe(copy)
 })
 
-it('rejects a non-regular entry even with explicit opt-in and tells the caller to move it', async () => {
-  const { root, file } = project(null)
-  mkdirSync(file, { recursive: true })
-  const install = installMcpExtension(root, { ...addon, replace: true })
-  await expect(install).rejects.toMatchObject({ code: 'EXTENSION_UNRECOGNISED' })
-  await expect(install).rejects.toThrow(`Move the non-regular entry at ${file}`)
-  await expect(install).rejects.not.toThrow('--replace-extension')
-})
+it.each([
+  ['script path', (file: string) => file],
+  ['folder path', (file: string) => dirname(file)],
+])(
+  'rejects a blocked %s even with explicit opt-in and tells the caller to move it',
+  async (_case, at) => {
+    const { root, file } = project(null)
+    const blocked = at(file)
+    mkdirSync(dirname(blocked), { recursive: true })
+    if (blocked === file) mkdirSync(blocked)
+    else writeFileSync(blocked, '')
+    const install = installMcpExtension(root, { ...addon, replace: true })
+    await expect(install).rejects.toMatchObject({ code: 'EXTENSION_PATH_BLOCKED' })
+    await expect(install).rejects.toThrow(`entry at ${blocked}`)
+    await expect(install).rejects.not.toThrow('--replace-extension')
+  },
+)
 
 it('upgrades a legacy copy with CRLF and no final newline', async () => {
   const { root, file, editor } = project(unversioned.trimEnd().replaceAll('\n', '\r\n'))
@@ -225,7 +237,11 @@ const replace = {
 }
 const save = {
   method: 'godot_dev_editor.save_scene',
-  input_schema: { type: 'object', properties: { scene: string, backup: { type: 'boolean' } } },
+  input_schema: {
+    type: 'object',
+    properties: { scene: string, node_path: string, new_scene: string, replacement: string },
+    required: ['scene', 'node_path', 'new_scene', 'replacement'],
+  },
 }
 const inspect = { method: 'godot_dev_editor.inspect_scene' }
 const newer = stamp(shipped.replace(/^const VERSION := \d+$/mu, 'const VERSION := 999'))
@@ -256,7 +272,7 @@ it.each([
         ...save,
         input_schema: {
           ...save.input_schema,
-          properties: { ...save.input_schema.properties, backup: string },
+          properties: { ...save.input_schema.properties, replacement: { type: 'integer' } },
         },
       },
     ],
