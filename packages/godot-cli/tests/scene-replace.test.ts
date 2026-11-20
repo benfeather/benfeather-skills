@@ -19,7 +19,7 @@ vi.mock(import('../src/operations/mcp.ts'), async (original) => ({
   ...(await original()),
   godotCall: vi.fn<(ctx: unknown, batch: readonly Call[]) => Promise<unknown>>((_ctx, batch) => {
     calls.push([...batch])
-    const text = JSON.stringify({ valid: !invalid })
+    const text = JSON.stringify({ valid: !invalid, replacement: '1' })
     return Promise.resolve(
       batch.map((call) => ({ name: call.name, result: { content: [{ text }] } })),
     )
@@ -146,11 +146,11 @@ it('with the editor open, installs the extension in its own session, then replac
   const result = await inProcess(root, 'scene replace-instance', input, f.env())
   expect(result.error).toBeNull()
   expect(result.data).toMatchObject({ route: 'editor', extensionInstalled: extensionPath })
-  const [install, replace] = calls.map((batch) => batch.map((call) => call.name))
+  const [install, replace, save] = calls.map((batch) => batch.map((call) => call.name))
   expect(install).toContain('script_write')
-  // The replacement leaves the scene unsaved, so the save must follow it in the same session.
-  const ordered = new Set([replaceTool, 'godot_dev_editor_save_scene'])
-  expect(replace?.filter((name) => ordered.has(name))).toEqual([...ordered])
+  // The replacement leaves the scene unsaved; the save follows, bound to the replacement it made.
+  expect(replace).toContain(replaceTool)
+  expect(save).toEqual(['godot_dev_editor_save_scene'])
   expect(calls[1]?.find((call) => call.name === replaceTool)?.arguments).toEqual({
     scene: 'res://level.tscn',
     node_path: 'Gun',
@@ -171,8 +171,8 @@ it('with the extension already current, makes only the replacement session', asy
   const input = { scene: 'level.tscn', node: 'Gun', newScene: 'rifle.tscn' }
   const result = await inProcess(root, 'scene replace-instance', input, f.env())
   expect(result.data).toMatchObject({ route: 'editor', extensionInstalled: null })
-  expect(calls).toHaveLength(1)
-  expect(calls[0]?.map((call) => call.name)).toContain(replaceTool)
+  expect(calls.flat().map((call) => call.name)).toContain(replaceTool)
+  expect(calls.flat().map((call) => call.name)).not.toContain('script_write')
 })
 
 it.each([

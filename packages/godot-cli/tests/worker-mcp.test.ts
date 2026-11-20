@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import { authFailed, callFailed, relay } from '../src/workers/mcp.ts'
+import { authFailed, callAll, callFailed, relay, Unanswered } from '../src/workers/mcp.ts'
 
 const text = (value: string) => ({ type: 'text', text: value })
 
@@ -26,4 +26,22 @@ it('the MCP adapter needs a request and a result path', async () => {
   await expect(relay(['node', 'mcp.ts', '', 'result.json'])).rejects.toThrow(
     'requires request and result paths',
   )
+})
+
+it('the MCP adapter names a call it sent that returned no result, apart from those that did', async () => {
+  const recorded: string[] = []
+  const calls = [
+    { name: 'scene_open', arguments: {} },
+    { name: 'replace', arguments: {} },
+  ]
+  const callTool = (call: { readonly name: string }) =>
+    call.name === 'replace'
+      ? Promise.reject(new Error('Request timed out'))
+      : Promise.resolve({ content: [text('{"success":true}')] })
+  const run = callAll(callTool, calls, (name) => {
+    recorded.push(name)
+  })
+  await expect(run).rejects.toThrow(Unanswered)
+  await expect(run).rejects.toMatchObject({ call: 'replace' })
+  expect(recorded).toEqual(['scene_open'])
 })

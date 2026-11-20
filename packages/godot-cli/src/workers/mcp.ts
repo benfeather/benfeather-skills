@@ -87,14 +87,32 @@ async function callWithRetry(callTool: CallTool, call: Call): Promise<ToolResult
   return result
 }
 
-/** Makes the calls in order, recording each, and stops at the first that fails. */
-async function callAll(
+/**
+ * A call the server was sent that returned no result (timed out, aborted or dropped), so what it did
+ * is unknown.
+ */
+export class Unanswered extends Error {
+  readonly call: string
+
+  constructor(call: string, cause: unknown) {
+    super(`${call} returned no result: ${String(cause)}`, { cause })
+    this.call = call
+  }
+}
+
+/**
+ * Makes the calls in order, recording each, and stops at the first that fails; one that returns no
+ * result throws Unanswered.
+ */
+export async function callAll(
   callTool: CallTool,
   calls: readonly Call[],
   record: (name: string, result: ToolResult) => void,
 ): Promise<void> {
   for (const call of calls) {
-    const result = await callWithRetry(callTool, call)
+    const result = await callWithRetry(callTool, call).catch((error: unknown) => {
+      throw new Unanswered(call.name, error)
+    })
     record(call.name, result)
     // Stop the sequence before any later editor mutation follows a failed operation.
     if (callFailed(result)) throw new Error(`${call.name} failed`)
@@ -137,7 +155,9 @@ export async function relay(argv: readonly string[]): Promise<void> {
     })
     writeFileSync(resultPath, JSON.stringify({ ok: true, tools, results }))
   } catch (error) {
-    writeFileSync(resultPath, JSON.stringify({ ok: false, error: String(error), results }))
+    // attempted names a call that was sent and may have run, apart from those with a result.
+    const attempted = error instanceof Unanswered ? error.call : undefined
+    writeFileSync(resultPath, JSON.stringify({ ok: false, error: String(error), results, attempted }))
     process.exitCode = 1
   } finally {
     await client.close()

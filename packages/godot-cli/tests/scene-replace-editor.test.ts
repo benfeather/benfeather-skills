@@ -16,12 +16,14 @@ const replaceTool = 'godot_dev_editor_replace_instance'
 const saveTool = 'godot_dev_editor_save_scene'
 
 const calls: Call[][] = []
-/**
- * The call the fake bridge fails, as the real one does: recording the calls up to it, then
- * stopping.
- */
-let failing: string | null = null
+/** How the fake bridge ends a call: its result's JSON, or no result at all. */
+type Ending = { readonly text: string } | 'unanswered'
+/** The calls the fake bridge ends other than with success; it stops at the first, as the real one does. */
+const endings = new Map<string, Ending>()
 let transportFails = false
+const success = (name: string) =>
+  name === replaceTool ? '{"success":true,"replacement":"42"}' : '{"success":true,"valid":true}'
+
 vi.mock(import('../src/operations/mcp.ts'), async (original) => ({
   ...(await original()),
   godotCall: vi.fn<(ctx: unknown, batch: readonly Call[]) => Promise<unknown>>((_ctx, batch) => {
@@ -31,9 +33,13 @@ vi.mock(import('../src/operations/mcp.ts'), async (original) => ({
       return Promise.reject(new ToolError('MCP_TRANSPORT_FAILED', 'no result', { log: 'x' }))
     const results = []
     for (const call of batch) {
-      const text = call.name === failing ? `{"error":"${call.name} broke."}` : '{"valid":true}'
-      results.push({ name: call.name, result: { content: [{ text }] } })
-      if (call.name === failing) {
+      const ending = endings.get(call.name)
+      if (ending === 'unanswered') {
+        const details = { ok: false, error: 'timed out', results, attempted: call.name }
+        return Promise.reject(new ToolError('MCP_TOOL_FAILED', details.error, details))
+      }
+      results.push({ name: call.name, result: { content: [{ text: ending?.text ?? success(call.name) }] } })
+      if (ending !== undefined) {
         const details = { ok: false, error: `Error: ${call.name} failed`, results }
         return Promise.reject(new ToolError('MCP_TOOL_FAILED', details.error, details))
       }
@@ -42,10 +48,15 @@ vi.mock(import('../src/operations/mcp.ts'), async (original) => ({
   }),
 }))
 
+/** An extension failure as the extension reports it. */
+const failure = (code: string, sceneState?: string) => ({
+  text: JSON.stringify({ success: false, code, error: `${code} broke.`, scene_state: sceneState }),
+})
+
 const cleanup: (() => void)[] = []
 afterEach(() => {
   calls.length = 0
-  failing = null
+  endings.clear()
   transportFails = false
   for (const close of cleanup.splice(0).toReversed()) close()
 })
@@ -80,32 +91,50 @@ async function editorOpen() {
   return () => inProcess(root, 'scene replace-instance', input, f.env())
 }
 
-it('saves through the extension, bound to the scene and the replacement it made', async () => {
+it('saves through the extension, bound to the scene and the exact replacement it made', async () => {
   const replace = await editorOpen()
   const result = await replace()
   expect(result.error).toBeNull()
   const batch = calls.flat()
   const bound = { scene: 'res://level.tscn', node_path: 'Gun', new_scene: 'res://rifle.tscn' }
   expect(batch.map((call) => call.name).slice(-2)).toEqual([replaceTool, saveTool])
-  expect(batch.find((call) => call.name === saveTool)?.arguments).toEqual(bound)
+  expect(batch.find((call) => call.name === saveTool)?.arguments).toEqual({
+    ...bound,
+    replacement: '42',
+  })
   expect(batch.map((call) => call.name)).not.toContain('editor_save_scene')
 })
 
-it('says the scene is unchanged when the replacement fails', async () => {
+it('says the scene is unchanged only when the extension confirms it', async () => {
   const replace = await editorOpen()
-  failing = replaceTool
+  endings.set(replaceTool, failure('FAILED', 'unchanged'))
   const result = await replace()
   expect(result.error?.code).toBe('REPLACE_FAILED')
   expect(result.error?.message).toContain('res://level.tscn is unchanged')
-  expect(result.error?.message).toContain(`${replaceTool} broke.`)
+  expect(result.error?.message).toContain('FAILED broke.')
+  expect(calls.flat().map((call) => call.name)).not.toContain(saveTool)
 })
 
-it('says the replacement is made but unsaved when the save fails', async () => {
+it('says the replacement is made but unsaved only when the extension confirms it', async () => {
   const replace = await editorOpen()
-  failing = saveTool
+  endings.set(saveTool, failure('SAVE_FAILED', 'replaced_unsaved'))
   const result = await replace()
   expect(result.error?.code).toBe('SAVE_FAILED')
   expect(result.error?.message).toMatch(/made in the editor but res:\/\/level\.tscn is not saved/u)
+})
+
+it.each([
+  ['a replacement whose undo failed', replaceTool, failure('INVALID_STATE', 'unknown')],
+  ['a save refused after the replacement was undone', saveTool, failure('INVALID_STATE', 'unknown')],
+  ['a replacement the toolkit failed without a state', replaceTool, failure('TIMEOUT')],
+  ['a replacement with no result', replaceTool, 'unanswered' as const],
+  ['a save with no result', saveTool, 'unanswered' as const],
+  ['a replacement that returned no id', replaceTool, { text: '{"success":true}' }],
+])("says the scene's state is unknown after %s", async (_case, tool, ending) => {
+  const replace = await editorOpen()
+  endings.set(tool, ending)
+  const result = await replace()
+  expect(result.error?.code).toBe('EDITOR_STATE_UNKNOWN')
 })
 
 it("says the scene's state is unknown when the bridge returns nothing", async () => {
@@ -115,9 +144,10 @@ it("says the scene's state is unknown when the bridge returns nothing", async ()
   expect(result.error?.code).toBe('EDITOR_STATE_UNKNOWN')
 })
 
-it('passes on a failure before the replacement as it is', async () => {
+it('passes on a failure before the replacement was sent as it is', async () => {
   const replace = await editorOpen()
-  failing = 'scene_open'
-  const result = await replace()
-  expect(result.error?.code).toBe('MCP_TOOL_FAILED')
+  endings.set('scene_open', 'unanswered')
+  expect((await replace()).error?.code).toBe('MCP_TOOL_FAILED')
+  endings.set('scene_open', failure('NO_SCENE'))
+  expect((await replace()).error?.code).toBe('MCP_TOOL_FAILED')
 })

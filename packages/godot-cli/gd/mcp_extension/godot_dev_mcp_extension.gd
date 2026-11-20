@@ -6,24 +6,27 @@ extends MCPToolkitExtension
 ## toolkit discovers it by its base class.
 ##
 ## godot_dev_editor.replace_instance makes an instanced node in the edited scene instance another scene, as
-## the editor's Replace with Branch Scene does, in one undoable action. It keeps what the edited scene
-## authored that the new scene can take: name, index, owner, groups, the instance root's effective
-## transform, property overrides (node references resolved in the final tree) and editable children at
-## paths the new scene also has, children added under the instance, and connections, moving each
-## connection off the old nodes. It checks every end and name before changing anything, checks the result
-## after, and undoes the action when it didn't take. It refuses a scene with unsaved changes (Godot 4.7
-## and later) and a new scene that is, or depends on, the edited one.
-##
-## It leaves the scene unsaved: godot_dev_editor.save_scene saves it next, refusing unless the edited
-## scene is still that scene and the node instances the new scene. The save is its own call because an
-## await in the replacement would be cancelled when the toolkit's extension watcher reloads this script
-## after a save; save_scene doesn't await, and the watcher's rescan is debounced past its return.
+## the editor's Replace with Branch Scene does. It keeps what the edited scene authored that the new scene
+## can take: name, index, owner, groups, the instance root's effective transform, property overrides and
+## editable children at paths the new scene also has, children added under the instance, node references
+## into the instance from the nodes that stay, and connections. It plans and checks everything before
+## changing anything, applies the swap step by step, checking each, and only then records it as one
+## undoable action; when a step didn't take it undoes the steps that ran and checks the scene is as it was.
+## It returns the replacement's instance id, which godot_dev_editor.save_scene takes to save that exact
+## replacement. A failure carries scene_state: unchanged, replaced_unsaved, or unknown.
 
 ## This file's version: godot-dev overwrites a project's copy only when that copy's is lower.
-const VERSION := 3
+const VERSION := 4
+
+## The scene_state of a failure that left the scene as it was.
+const UNCHANGED := "unchanged"
+## The scene_state of a failed save that left the replacement in the editor and the file as it was.
+const REPLACED_UNSAVED := "replaced_unsaved"
+## The scene_state of a failure whose effect on the scene the extension couldn't confirm.
+const UNKNOWN := "unknown"
 
 ## The properties that place a node, by the class that has them, in the order they're set.
-const _PLACE := {
+const _PLACE: Dictionary[StringName, Array] = {
 	&"Node3D": [&"transform"],
 	&"Node2D": [&"position", &"rotation", &"scale", &"skew"],
 	&"Control": [
@@ -55,7 +58,8 @@ class Plan:
 	var lost: Array[String] = []
 
 
-## One added child: where it moves, and the owner of each node in its subtree before and after.
+## One added child: where it moves, and the owner of each node in its subtree before and after; an
+## owner after is null where the new scene has no node to take that owner's place.
 class Move:
 	var node: Node
 	var name: StringName
@@ -65,10 +69,12 @@ class Move:
 	var owned: Array[Node] = []
 	var owners_before: Array[Node] = []
 	var owners_after: Array[Node] = []
+	## The subtree's nodes the scene opens as editable children.
+	var editable: Array[Node] = []
 
 
-## A node reference the edited scene stores for one of the instance's own nodes, resolved in the final
-## tree: a Node, or a typed array of them.
+## A node reference the edited scene stores, resolved in the final tree: a Node, or a typed array of
+## them with its null slots kept.
 class Ref:
 	var target: Node
 	var property: StringName
@@ -79,33 +85,123 @@ class Ref:
 ## One connection the edited scene authored with an end among the instance's own nodes: the one made
 ## between the old nodes, if any, and the one to make between the nodes it joins after, if it can.
 class Link:
-	var source_before: Node
-	var callable_before: Callable
-	var source: Node
 	var signal_name: StringName
-	var callable: Callable
+	var method: StringName
+	var binds: Array
+	var unbinds: int
 	var flags: int
+	var label: String
+	var source_before: Node
+	var before: Callable
+	var source: Node
+	var target: Node
+	var callable: Callable
+
+
+## A property as the node's property list describes it.
+class PropertyInfo:
+	var name: StringName
+	var type: int
+	var hint: int
+	var hint_string: String
+
+	static func of(info: Dictionary) -> PropertyInfo:
+		var property := PropertyInfo.new()
+		property.name = StringName(str(info.get("name", "")))
+		property.type = int(info.get("type", TYPE_NIL))
+		property.hint = int(info.get("hint", PROPERTY_HINT_NONE))
+		property.hint_string = str(info.get("hint_string", ""))
+		return property
+
+
+## One call a step makes, forward or back.
+class Op:
+	var target: Object
+	var method: StringName
+	var args: Array
+	var step: int
+
+
+## The replacement as ordered steps, each with the calls that make it, the calls that undo it, and a
+## check of what didn't take. It applies the steps itself, so the editor's history records only a
+## replacement that took, and a failed one undoes only the steps that ran. Undo calls run in the order
+## they're added, so a step's undo can rely on the undo of the steps before it.
+class Transaction:
+	var _do: Array[Op] = []
+	var _undo: Array[Op] = []
+	var _checks: Array[Callable] = []
+	var _ran := 0
+
+	## Starts a step, whose check returns what of it didn't take.
+	func step(check: Callable) -> void:
+		_checks.append(check)
+
+	func forward(target: Object, method: StringName, args: Array = []) -> void:
+		_do.append(_op(target, method, args))
+
+	func back(target: Object, method: StringName, args: Array = []) -> void:
+		_undo.append(_op(target, method, args))
+
+	## Runs the steps in order and returns the problems of the first that didn't take, after which it stops.
+	func apply() -> Array[String]:
+		for index: int in _checks.size():
+			for op: Op in _do:
+				if op.step == index:
+					op.target.callv(op.method, op.args)
+			_ran = index + 1
+			var problems: Array[String] = _checks[index].call()
+			if not problems.is_empty():
+				return problems
+		return []
+
+	## Undoes the steps that ran.
+	func compensate() -> void:
+		for op: Op in _undo:
+			if op.step < _ran:
+				op.target.callv(op.method, op.args)
+		_ran = 0
+
+	## Records the applied steps in the context's history as one action, without running them again; the
+	## made and replaced objects live as long as the action can bring them back.
+	func register(context: Object, made: Object, replaced: Object) -> void:
+		var history := EditorInterface.get_editor_undo_redo()
+		history.create_action("Replace Instance", UndoRedo.MERGE_DISABLE, context)
+		for op: Op in _do:
+			history.callv(&"add_do_method", [op.target, op.method] + op.args)
+		for op: Op in _undo:
+			history.callv(&"add_undo_method", [op.target, op.method] + op.args)
+		history.add_do_reference(made)
+		history.add_undo_reference(replaced)
+		history.commit_action(false)
+
+	func _op(target: Object, method: StringName, args: Array) -> Op:
+		var op := Op.new()
+		op.target = target
+		op.method = method
+		op.args = args
+		op.step = _checks.size() - 1
+		return op
 
 
 func register(registry: MCPToolkitCommandRegistry, _server: Node) -> void:
-	var scene_schema := {
-		"type": "object",
-		"properties": {
-			"scene": {"type": "string", "description": "The edited scene's res:// path."},
-			"node_path": {"type": "string", "description": "The instanced node, relative to the scene root."},
-			"new_scene": {"type": "string", "description": "The res:// scene the node instances instead."},
-		},
-		"required": ["scene", "node_path", "new_scene"],
+	var properties := {
+		"scene": {"type": "string", "description": "The edited scene's res:// path."},
+		"node_path": {"type": "string", "description": "The instanced node, relative to the scene root."},
+		"new_scene": {"type": "string", "description": "The res:// scene the node instances instead."},
 	}
 	var replace := MCPToolkitExtensionOptions.new(
-		"Replace the scene an instanced node of the edited scene instances, in place and undoably; save it with godot_dev_editor.save_scene after.",
+		"Replace the scene an instanced node of the edited scene instances, in place and undoably; save it with godot_dev_editor.save_scene and the replacement id it returns.",
 	)
-	replace.with_input_schema(scene_schema).mark_destructive().with_timeout_ms(120_000)
+	replace.with_input_schema({"type": "object", "properties": properties, "required": properties.keys()})
+	replace.mark_destructive().with_timeout_ms(120_000)
 	registry.add("godot_dev_editor.replace_instance", _replace_instance, replace)
+	var bound := properties.duplicate()
+	bound["replacement"] = {"type": "string", "description": "The replacement id godot_dev_editor.replace_instance returned."}
 	var save := MCPToolkitExtensionOptions.new(
-		"Save the edited scene after godot_dev_editor.replace_instance, only while it is that scene and its node instances the new scene.",
+		"Save the edited scene after godot_dev_editor.replace_instance, only while it is that scene and holds that replacement.",
 	)
-	save.with_input_schema(scene_schema).with_timeout_ms(120_000)
+	save.with_input_schema({"type": "object", "properties": bound, "required": bound.keys()})
+	save.with_timeout_ms(120_000)
 	registry.add("godot_dev_editor.save_scene", _save_scene, save)
 
 
@@ -113,46 +209,114 @@ func register(registry: MCPToolkitCommandRegistry, _server: Node) -> void:
 # returns no error at all.
 func _replace_instance(params: Dictionary) -> Dictionary:
 	var plan := Plan.new()
-	var error := _validate(params, plan)
-	if error.is_empty():
-		error = _plan(plan)
-	if not error.is_empty():
+	var refusal := _validate(params, plan)
+	if refusal.is_empty():
+		refusal = _plan(plan)
+	if not refusal.is_empty():
 		if plan.fresh != null:
 			plan.fresh.free()
-		return error
+		return _failed(refusal, UNCHANGED)
+	return _execute(plan, _transaction(plan))
+
+
+## Applies the planned transaction and records it, or undoes the steps that ran and says whether that
+## restored the scene.
+func _execute(plan: Plan, transaction: Transaction) -> Dictionary:
+	var before := _snapshot(plan)
 	var previous := plan.old.scene_file_path
-	_commit(plan)
-	var problems := _check(plan)
-	if not problems.is_empty():
-		var history := EditorInterface.get_editor_undo_redo()
-		history.get_history_undo_redo(history.get_object_history_id(plan.root)).undo()
-		return MCPToolkitError.fail("FAILED", "The replacement didn't take, so it was undone and the scene is unchanged: %s." % "; ".join(PackedStringArray(problems)))
-	return MCPToolkitSuccess.ok({
-		"node": plan.path,
-		"previous": previous,
-		"instance": plan.new_scene,
-		"lost": plan.lost,
-		"undoable": true,
-	})
+	var problems := transaction.apply()
+	if problems.is_empty():
+		transaction.register(plan.root, plan.fresh, plan.old)
+		return MCPToolkitSuccess.ok({
+			"node": plan.path,
+			"previous": previous,
+			"instance": plan.new_scene,
+			"replacement": str(plan.fresh.get_instance_id()),
+			"lost": plan.lost,
+			"undoable": true,
+		})
+	transaction.compensate()
+	var said := "; ".join(PackedStringArray(problems))
+	if _snapshot(plan) != before:
+		return _failed(MCPToolkitError.fail("INVALID_STATE", "The replacement didn't take (%s), and undoing its steps didn't restore %s; check it in the editor before saving." % [said, plan.root.scene_file_path]), UNKNOWN)
+	plan.fresh.free()
+	return _failed(MCPToolkitError.fail("FAILED", "The replacement didn't take (%s), so its steps were undone and the scene is unchanged." % said), UNCHANGED)
 
 
-## Saves the edited scene, refusing unless it is the scene named and its node instances the new scene,
-## so a save never lands on another scene or one the replacement didn't change.
+## Saves the edited scene once the filesystem is idle and the dispatch frame is left, refusing unless it
+## is still the scene named and holds the exact replacement, then checks the file on disk took it.
 func _save_scene(params: Dictionary) -> Dictionary:
+	var scene := str(params.get("scene", ""))
+	var refusal := _save_guard(params)
+	if not refusal.is_empty():
+		return _failed(refusal, UNKNOWN)
+	var before := FileAccess.get_md5(scene)
+	if not await MCPToolkitSafeSceneOps.wait_for_scan_idle():
+		return _unsaved(params, before, "the filesystem is still scanning")
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	refusal = _save_guard(params)
+	if not refusal.is_empty():
+		return _failed(refusal, UNKNOWN)
+	var started := int(Time.get_unix_time_from_system())
+	# The toolkit's save guards the save's re-entrant main-loop pump. It yields one more frame first, a
+	# gap the check of the written file below covers.
+	var saved := await MCPToolkitSafeSceneOps.save_scene()
+	var problem := _save_problem(params, started) if bool(saved.get("success", false)) else str(saved.get("error", "the save failed"))
+	if not problem.is_empty():
+		return _unsaved(params, before, problem)
+	return MCPToolkitSuccess.ok({"saved": scene})
+
+
+## The refusal of a save whose scene isn't the edited one or doesn't hold the replacement, or {}.
+func _save_guard(params: Dictionary) -> Dictionary:
 	var scene := str(params.get("scene", ""))
 	var root := EditorInterface.get_edited_scene_root()
 	if root == null or root.scene_file_path != scene:
 		return MCPToolkitError.fail("NO_SCENE", "%s is no longer the edited scene; not saved." % scene)
-	var node := root.get_node_or_null(NodePath(str(params.get("node_path", ""))))
-	var instance := str(params.get("new_scene", ""))
-	if node == null or node.scene_file_path != instance:
-		return MCPToolkitError.fail("INVALID_STATE", "%s has no node %s instancing %s; not saved." % [scene, params.get("node_path"), instance])
-	var error := EditorInterface.save_scene()
-	if error != OK:
-		return MCPToolkitError.fail("FAILED", "Saving %s failed: %s." % [scene, error_string(error)])
+	var node_path := str(params.get("node_path", ""))
+	var node := root.get_node_or_null(NodePath(node_path))
+	var replacement := str(params.get("replacement", "")).to_int()
+	if node == null or node.get_instance_id() != replacement or node.scene_file_path != str(params.get("new_scene", "")):
+		return MCPToolkitError.fail("INVALID_STATE", "%s's %s is no longer the replacement replace_instance made; it was undone or changed. Not saved." % [scene, node_path])
+	return {}
+
+
+## What the written file lacks: written since the save started, still holding the replacement in the
+## editor, and instancing the new scene at the node's path; "" when it has all of it. Godot 4.6's
+## save_scene can return OK after a failed write.
+func _save_problem(params: Dictionary, started: int) -> String:
+	var scene := str(params.get("scene", ""))
+	if FileAccess.get_modified_time(scene) < started:
+		return "the file wasn't written"
+	if not _save_guard(params).is_empty():
+		return "the replacement left the scene during the save"
 	if _is_unsaved(scene):
-		return MCPToolkitError.fail("FAILED", "%s still has unsaved changes after the save." % scene)
-	return MCPToolkitSuccess.ok({"saved": scene})
+		return "the scene still has unsaved changes"
+	var packed := ResourceLoader.load(scene, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+	if packed == null:
+		return "the written file doesn't load"
+	var state := packed.get_state()
+	var node_path := str(params.get("node_path", ""))
+	for index: int in state.get_node_count():
+		if _from_root(state.get_node_path(index)) == node_path:
+			var instance := state.get_node_instance(index)
+			if instance != null and _canonical(instance.resource_path) == _canonical(str(params.get("new_scene", ""))):
+				return ""
+	return "the written file doesn't instance the new scene at %s" % node_path
+
+
+## A failed save's error, its scene_state replaced_unsaved only when the editor still holds the
+## replacement and the file is as it was.
+func _unsaved(params: Dictionary, before: String, problem: String) -> Dictionary:
+	var scene := str(params.get("scene", ""))
+	var error := MCPToolkitError.fail("SAVE_FAILED", "Saving %s failed: %s." % [scene, problem])
+	var is_confirmed := _save_guard(params).is_empty() and FileAccess.get_md5(scene) == before
+	return _failed(error, REPLACED_UNSAVED if is_confirmed else UNKNOWN)
+
+
+func _failed(error: Dictionary, scene_state: String) -> Dictionary:
+	error["scene_state"] = scene_state
+	return error
 
 
 ## Fills the plan's root, old node and fresh instance, or returns the error that stops the call before
@@ -173,7 +337,10 @@ func _validate(params: Dictionary, plan: Plan) -> Dictionary:
 		return MCPToolkitError.fail("INVALID_PARAMS", "%s is not an instanced node below the root." % wanted)
 	if plan.old.owner != plan.root:
 		return MCPToolkitError.fail("INVALID_PARAMS", "%s belongs to another instance, not the edited scene; replace it in its own scene." % wanted)
-	if plan.new_scene == scene or _depends_on(plan.new_scene, scene, {}):
+	var target := _canonical(plan.new_scene)
+	if target == _canonical(plan.old.scene_file_path):
+		return MCPToolkitError.fail("INVALID_PARAMS", "%s already instances %s." % [wanted, plan.new_scene])
+	if target == _canonical(scene) or _depends_on(target, _canonical(scene), {}):
 		return MCPToolkitError.fail("INVALID_PARAMS", "%s is or depends on %s, so instancing it there would make a cycle." % [plan.new_scene, scene])
 	plan.path = str(plan.root.get_path_to(plan.old))
 	plan.parent = plan.old.get_parent()
@@ -189,13 +356,10 @@ func _validate(params: Dictionary, plan: Plan) -> Dictionary:
 	return {}
 
 
-## Whether a resource depends on the scene, directly or through its dependencies'.
-func _depends_on(path: String, scene: String, seen: Dictionary) -> bool:
+## Whether a resource, by canonical path, depends on the scene, directly or through its dependencies'.
+func _depends_on(path: String, scene: String, seen: Dictionary[String, bool]) -> bool:
 	for entry: String in ResourceLoader.get_dependencies(path):
-		# An entry is "uid::type::path", or a bare path.
-		var dependency := entry.get_slice("::", entry.get_slice_count("::") - 1)
-		if dependency.begins_with("uid://") and ResourceUID.has_id(ResourceUID.text_to_id(dependency)):
-			dependency = ResourceUID.get_id_path(ResourceUID.text_to_id(dependency))
+		var dependency := _dependency_path(entry)
 		if dependency == scene:
 			return true
 		if not seen.has(dependency):
@@ -203,6 +367,31 @@ func _depends_on(path: String, scene: String, seen: Dictionary) -> bool:
 			if _depends_on(dependency, scene, seen):
 				return true
 	return false
+
+
+## The canonical path Godot loads a dependency entry from: "uid::type::path" loads by its UID when the
+## UID is known, and falls back to the path; a bare entry is a path.
+func _dependency_path(entry: String) -> String:
+	var parts: Array[String] = []
+	parts.assign(entry.split("::"))
+	var uid_path := _uid_path(parts[0])
+	return uid_path if not uid_path.is_empty() else _canonical(parts[parts.size() - 1])
+
+
+## A path as res:// with no "." or ".." segments, a known uid:// as the path it names.
+func _canonical(path: String) -> String:
+	var uid_path := _uid_path(path)
+	return uid_path if not uid_path.is_empty() else ProjectSettings.localize_path(path).simplify_path()
+
+
+## The canonical path a uid:// names, or "" for anything else and an unknown UID.
+func _uid_path(text: String) -> String:
+	if not text.begins_with("uid://"):
+		return ""
+	var id := ResourceUID.text_to_id(text)
+	if id == ResourceUID.INVALID_ID or not ResourceUID.has_id(id):
+		return ""
+	return ProjectSettings.localize_path(ResourceUID.get_id_path(id)).simplify_path()
 
 
 ## Whether the scene has unsaved changes. Godot below 4.7 binds no query, so there it reads as saved.
@@ -233,15 +422,10 @@ func _plan(plan: Plan) -> Dictionary:
 		return MCPToolkitError.fail("INVALID_STATE", "Added children would be renamed, breaking the paths that name them: %s; rename them first. The scene is unchanged." % "; ".join(PackedStringArray(collisions)))
 	_keep_place(plan)
 	_keep_overrides(plan, state)
-	for node: Node in _subtree(plan.old):
-		var inner := plan.old.get_path_to(node)
-		var is_own := node == plan.old or node.owner != plan.root
-		if not (is_own and plan.root.is_editable_instance(node)):
-			continue
-		plan.editable.append(inner)
-		if plan.fresh.get_node_or_null(inner) == null:
-			plan.lost.append("editable children of %s" % inner)
-	_plan_links(plan, state)
+	_keep_editable(plan)
+	var conflicts := _plan_links(plan, state)
+	if not conflicts.is_empty():
+		return MCPToolkitError.fail("INVALID_STATE", "The new scene already makes these connections differently: %s. The scene is unchanged." % "; ".join(PackedStringArray(conflicts)))
 	return {}
 
 
@@ -249,7 +433,7 @@ func _plan(plan: Plan) -> Dictionary:
 ## when the new scene lacks that path. Returns the children whose name a node there already has.
 func _plan_moves(plan: Plan, added: Array[Node]) -> Array[String]:
 	var collisions: Array[String] = []
-	var taken := {}
+	var taken: Dictionary[String, bool] = {}
 	for child: Node in added:
 		var move := Move.new()
 		move.node = child
@@ -265,20 +449,38 @@ func _plan_moves(plan: Plan, added: Array[Node]) -> Array[String]:
 		if move.to.get_node_or_null(NodePath(String(child.name))) != null or taken.has(key):
 			collisions.append("%s under %s" % [child.name, plan.fresh.get_path_to(move.to)])
 		taken[key] = true
-		# Taking a node out of the tree clears an owner that is no longer its ancestor, so the move sets
-		# each node's owner again, mapped to the node that stands in its place after.
-		for node: Node in _subtree(child):
-			if node.owner == null:
-				continue
-			var owner_after := _after(plan, str(plan.root.get_path_to(node.owner)))
-			if owner_after == null:
-				plan.lost.append("owner of %s" % plan.root.get_path_to(node))
-				continue
-			move.owned.append(node)
-			move.owners_before.append(node.owner)
-			move.owners_after.append(owner_after)
+		_plan_owners(plan, move)
 		plan.moves.append(move)
 	return collisions
+
+
+## Records every owner in the moved subtree, for undo to restore, and the node that takes each owner's
+## place after; taking a node out of the tree clears an owner that is no longer its ancestor, so the
+## move sets them again. An owner with no stand-in, or one that wouldn't be an ancestor, goes in lost.
+func _plan_owners(plan: Plan, move: Move) -> void:
+	for node: Node in _subtree(move.node):
+		if plan.root.is_editable_instance(node):
+			move.editable.append(node)
+		if node.owner == null:
+			continue
+		var owner_after := _node_after(plan, str(plan.root.get_path_to(node.owner)))
+		if owner_after != null and not _will_own(plan, move, node, owner_after):
+			owner_after = null
+		if owner_after == null:
+			plan.lost.append("owner of %s" % plan.root.get_path_to(node))
+		move.owned.append(node)
+		move.owners_before.append(node.owner)
+		move.owners_after.append(owner_after)
+
+
+## Whether a node will be an ancestor of a moved node after the move: inside the moved subtree above
+## it, the node it moves under or above that in the fresh instance, or above the instance.
+func _will_own(plan: Plan, move: Move, node: Node, owner_after: Node) -> bool:
+	if owner_after == move.node or move.node.is_ancestor_of(owner_after):
+		return owner_after.is_ancestor_of(node)
+	if owner_after == move.to or owner_after.is_ancestor_of(move.to):
+		return true
+	return owner_after == plan.parent or owner_after.is_ancestor_of(plan.parent)
 
 
 ## Gives the fresh instance the old one's effective local transform: what the old scene's root stores,
@@ -295,7 +497,7 @@ func _keep_place(plan: Plan) -> void:
 		plan.fresh.set(name, stored.get(name, ClassDB.class_get_property_default_value(plan.old.get_class(), name)))
 
 
-## The class among _PLACE's that the node is, or "" for a node with no place.
+## The class among _PLACE's that the node is, or &"" for a node with no place.
 func _kind(node: Node) -> StringName:
 	for kind: StringName in _PLACE:
 		if node.is_class(kind):
@@ -304,8 +506,8 @@ func _kind(node: Node) -> StringName:
 
 
 ## The property values a scene's root stores, its base scenes' included, by name.
-func _root_values(scene: String) -> Dictionary:
-	var values := {}
+func _root_values(scene: String) -> Dictionary[StringName, Variant]:
+	var values: Dictionary[StringName, Variant] = {}
 	var packed := ResourceLoader.load(scene) as PackedScene
 	var state := packed.get_state() if packed != null else null
 	while state != null and state.get_node_count() > 0:
@@ -317,72 +519,93 @@ func _root_values(scene: String) -> Dictionary:
 	return values
 
 
-## Copies the properties and groups the edited scene stores for the instance's own nodes to the same
-## paths in the fresh instance; a value the property can't hold goes in lost, and a node reference is
-## planned as a Ref.
+## Copies what the edited scene stores for the instance's own nodes to the same paths in the fresh
+## instance, and plans the node references the nodes that stay hold into the instance.
 func _keep_overrides(plan: Plan, state: SceneState) -> void:
 	for index: int in state.get_node_count():
 		var path := _from_root(state.get_node_path(index))
-		if not _is_internal(plan, path):
-			continue
-		var inner := _inner(plan, path)
-		var target := plan.fresh.get_node_or_null(inner)
-		for property: int in state.get_node_property_count(index):
-			var name := state.get_node_property_name(index, property)
-			var value: Variant = state.get_node_property_value(index, property)
-			var info := _property(target, name)
-			if info.is_empty():
-				plan.lost.append("%s:%s" % [inner, name])
-			elif _holds_nodes(info, value):
-				_plan_ref(plan, target, path, info, value)
-			elif _fits(info, value):
-				target.set(name, value)
-			else:
-				plan.lost.append("%s:%s (a %s can't hold %s)" % [inner, name, type_string(info.type), type_string(typeof(value))])
-		for group: String in state.get_node_groups(index):
-			if target == null:
-				plan.lost.append("%s group %s" % [inner, group])
-			else:
-				target.add_to_group(group, true)
+		if _is_internal(plan, path):
+			_keep_node(plan, state, index, path)
+		else:
+			_retarget(plan, state, index, path)
 
 
-## The property's info on the node, {} when the node or the property is missing; a property only `in`
-## the node, such as metadata, reads as a Variant.
-func _property(node: Node, name: StringName) -> Dictionary:
+## Copies one internal node's properties and groups to its counterpart; a value the property can't hold
+## goes in lost, and a node reference is planned as a Ref.
+func _keep_node(plan: Plan, state: SceneState, index: int, path: String) -> void:
+	var inner := _inner(plan, path)
+	var target := plan.fresh.get_node_or_null(inner)
+	for property: int in state.get_node_property_count(index):
+		var name := state.get_node_property_name(index, property)
+		var value: Variant = state.get_node_property_value(index, property)
+		var info := _property(target, name)
+		if info == null:
+			plan.lost.append("%s:%s" % [path, name])
+		elif _holds_nodes(info, value):
+			_plan_ref(plan, target, path, info, value)
+		elif _fits(info, value):
+			target.set(name, value)
+		else:
+			plan.lost.append("%s:%s (a %s can't hold %s)" % [path, name, type_string(info.type), type_string(typeof(value))])
+	for group: String in state.get_node_groups(index):
+		if target == null:
+			plan.lost.append("%s group %s" % [path, group])
+		else:
+			target.add_to_group(group, true)
+
+
+## Plans the node references a node that stays stores into the instance: left alone, they would still
+## hold the old nodes once those leave the scene.
+func _retarget(plan: Plan, state: SceneState, index: int, path: String) -> void:
+	var node := plan.root.get_node_or_null(NodePath(path))
 	if node == null:
-		return {}
+		return
+	for property: int in state.get_node_property_count(index):
+		var value: Variant = state.get_node_property_value(index, property)
+		var info := _property(node, state.get_node_property_name(index, property))
+		if info != null and _holds_nodes(info, value) and _names_instance(plan, path, value):
+			_plan_ref(plan, node, path, info, value)
+
+
+## Whether a stored reference, or an item of one, names the instance or one of its own nodes.
+func _names_instance(plan: Plan, from: String, value: Variant) -> bool:
+	for item: Variant in (value as Array if value is Array else [value]):
+		if item is NodePath and _is_internal(plan, _resolve_path(from, item)):
+			return true
+	return false
+
+
+## The node's property, null when the node or the property is missing; a property only `in` the node,
+## such as metadata, reads as a Variant.
+func _property(node: Node, name: StringName) -> PropertyInfo:
+	if node == null:
+		return null
 	for info: Dictionary in node.get_property_list():
-		if info.name == name:
-			return info
-	return {"name": name, "type": TYPE_NIL, "hint": PROPERTY_HINT_NONE, "hint_string": ""} if name in node else {}
+		if StringName(str(info.get("name", ""))) == name:
+			return PropertyInfo.of(info)
+	return PropertyInfo.of({"name": name}) if name in node else null
 
 
 ## Whether a stored value is a node reference a scene keeps as a path: a NodePath for an object
-## property, or an array of them for an array of objects.
-func _holds_nodes(info: Dictionary, value: Variant) -> bool:
+## property, or an array of them, with null slots, for an array of objects.
+func _holds_nodes(info: PropertyInfo, value: Variant) -> bool:
 	if info.type == TYPE_OBJECT:
 		return value is NodePath
-	if info.type != TYPE_ARRAY or not value is Array or not str(info.hint_string).begins_with("%d/" % TYPE_OBJECT):
+	if info.type != TYPE_ARRAY or not value is Array or not info.hint_string.begins_with("%d/" % TYPE_OBJECT):
 		return false
-	return (value as Array).all(func(item: Variant) -> bool: return item is NodePath)
+	return (value as Array).all(func(item: Variant) -> bool: return item == null or item is NodePath)
 
 
-## Plans a node reference: resolves each path from the target's place in the final tree, and checks the
-## node it names has the property's class; one it can't resolve or that doesn't fit goes in lost.
-func _plan_ref(plan: Plan, target: Node, path: String, info: Dictionary, value: Variant) -> void:
-	var label := "%s:%s" % [_inner(plan, path), info.name]
-	var is_array: bool = info.type == TYPE_ARRAY
-	var classes := str(info.hint_string).get_slice(":", 1) if is_array else str(info.hint_string)
+## Plans a node reference: resolves each path from the node's place before the replacement to the node
+## standing there after, keeping null slots; one it can't resolve or that isn't of the property's
+## class becomes null and goes in lost.
+func _plan_ref(plan: Plan, target: Node, path: String, info: PropertyInfo, value: Variant) -> void:
+	var label := "%s:%s" % [path, info.name]
+	var is_array := info.type == TYPE_ARRAY
+	var classes := info.hint_string.get_slice(":", 1) if is_array else info.hint_string
 	var resolved: Array[Node] = []
-	for reference: NodePath in (value as Array if is_array else [value]):
-		var node := _resolve(plan, path, reference)
-		if node == null:
-			plan.lost.append("%s (%s names no node after the replacement)" % [label, reference])
-			return
-		if not _is_a(node, classes):
-			plan.lost.append("%s (%s is not a %s)" % [label, reference, classes])
-			return
-		resolved.append(node)
+	for item: Variant in (value as Array if is_array else [value]):
+		resolved.append(_resolve_ref(plan, path, item, classes, label))
 	var ref := Ref.new()
 	ref.target = target
 	ref.property = info.name
@@ -398,34 +621,48 @@ func _plan_ref(plan: Plan, target: Node, path: String, info: Dictionary, value: 
 	plan.refs.append(ref)
 
 
-## The node a relative path from a node, at a path from the scene root, names once the replacement is
-## made; null for an absolute path or one that leaves the scene.
-func _resolve(plan: Plan, from: String, reference: NodePath) -> Node:
-	if reference.is_absolute():
+func _resolve_ref(plan: Plan, from: String, item: Variant, classes: String, label: String) -> Node:
+	var reference: NodePath = item if item is NodePath else NodePath()
+	if reference.is_empty():
 		return null
-	var parts := Array(from.split("/")) if from != "." else []
+	var node := _node_after(plan, _resolve_path(from, reference))
+	if node == null:
+		plan.lost.append("%s (%s names no node after the replacement)" % [label, item])
+	elif not _is_a(node, classes):
+		plan.lost.append("%s (%s is not a %s)" % [label, item, classes])
+		node = null
+	return node
+
+
+## The path from the scene root that a relative reference from a node, at a path from the root, names;
+## "" for an absolute reference or one that leaves the scene.
+func _resolve_path(from: String, reference: NodePath) -> String:
+	if reference.is_absolute():
+		return ""
+	var parts: Array[String] = []
+	if from != ".":
+		parts.assign(from.split("/"))
 	for part: String in str(reference).split("/"):
 		if part == "..":
 			if parts.is_empty():
-				return null
+				return ""
 			parts.pop_back()
 		elif part != "." and not part.is_empty():
 			parts.append(part)
-	return plan.root if parts.is_empty() else _after(plan, "/".join(PackedStringArray(parts)))
+	return "." if parts.is_empty() else "/".join(PackedStringArray(parts))
 
 
 ## Whether a value fits a property of its type: same type, int and float, the string types, or an
 ## object of the property's class.
-func _fits(info: Dictionary, value: Variant) -> bool:
-	var type: int = info.type
+func _fits(info: PropertyInfo, value: Variant) -> bool:
 	var kind := typeof(value)
-	if type == TYPE_NIL or kind == type:
-		return type != TYPE_OBJECT or value == null or _is_a(value, str(info.hint_string) if info.hint == PROPERTY_HINT_RESOURCE_TYPE else "")
-	if type == TYPE_OBJECT:
+	if info.type == TYPE_NIL or kind == info.type:
+		return info.type != TYPE_OBJECT or value == null or _is_a(value, info.hint_string if info.hint == PROPERTY_HINT_RESOURCE_TYPE else "")
+	if info.type == TYPE_OBJECT:
 		return value == null
-	var numbers := [TYPE_INT, TYPE_FLOAT]
-	var strings := [TYPE_STRING, TYPE_STRING_NAME]
-	return (type in numbers and kind in numbers) or (type in strings and kind in strings)
+	var numbers: Array[int] = [TYPE_INT, TYPE_FLOAT]
+	var strings: Array[int] = [TYPE_STRING, TYPE_STRING_NAME]
+	return (info.type in numbers and kind in numbers) or (info.type in strings and kind in strings)
 
 
 ## Whether an object is one of the comma-separated classes, engine or script, or any when there are none.
@@ -444,10 +681,23 @@ func _is_a(object: Object, classes: String) -> bool:
 	return false
 
 
+## Plans the editable-children marks the instance's own nodes carry, at the same paths in the fresh one.
+func _keep_editable(plan: Plan) -> void:
+	for node: Node in _subtree(plan.old):
+		var is_own := node == plan.old or node.owner != plan.root
+		if not (is_own and plan.root.is_editable_instance(node)):
+			continue
+		var inner := plan.old.get_path_to(node)
+		plan.editable.append(inner)
+		if plan.fresh.get_node_or_null(inner) == null:
+			plan.lost.append("editable children of %s" % inner)
+
+
 ## Plans each connection the edited scene authored with an end among the instance's own nodes: the old
-## one to undo, if it's made, and the new one, if both ends after the replacement have the signal and
-## method; one that can't be made goes in lost.
-func _plan_links(plan: Plan, state: SceneState) -> void:
+## one to undo, if it's made, and the new one, if both ends after have the signal and method; one that
+## can't be made goes in lost. Returns the connections the new scene already makes differently.
+func _plan_links(plan: Plan, state: SceneState) -> Array[String]:
+	var conflicts: Array[String] = []
 	for index: int in state.get_connection_count():
 		var source_path := _from_root(state.get_connection_source(index))
 		var target_path := _from_root(state.get_connection_target(index))
@@ -455,32 +705,69 @@ func _plan_links(plan: Plan, state: SceneState) -> void:
 			continue
 		var link := Link.new()
 		link.signal_name = state.get_connection_signal(index)
+		link.method = state.get_connection_method(index)
+		link.binds = state.get_connection_binds(index)
+		link.unbinds = state.get_connection_unbinds(index)
 		link.flags = state.get_connection_flags(index)
-		var method := state.get_connection_method(index)
-		var unbinds := state.get_connection_unbinds(index)
-		var binds := state.get_connection_binds(index)
+		link.label = "connection %s from %s to %s on %s" % [link.signal_name, source_path, link.method, target_path]
 		var source_before := plan.root.get_node_or_null(NodePath(source_path))
 		var target_before := plan.root.get_node_or_null(NodePath(target_path))
 		if source_before != null and target_before != null:
-			var before := _bound(Callable(target_before, method), unbinds, binds)
-			if source_before.is_connected(link.signal_name, before):
-				link.source_before = source_before
-				link.callable_before = before
-		var source := _after(plan, source_path)
-		var target := _after(plan, target_path)
-		var missing := _missing_end(source, link.signal_name, target, method)
-		if not missing.is_empty():
-			plan.lost.append("connection %s from %s to %s on %s (%s)" % [link.signal_name, source_path, method, target_path, missing])
-		else:
-			link.callable = _bound(Callable(target, method), unbinds, binds)
-			if not source.is_connected(link.signal_name, link.callable):
-				link.source = source
+			link.before = _connection(source_before, link, target_before)
+			link.source_before = source_before if link.before.is_valid() else null
+		var conflict := _plan_link_after(plan, link, source_path, target_path)
+		if not conflict.is_empty():
+			conflicts.append(conflict)
 		if link.source != null or link.source_before != null:
 			plan.links.append(link)
+	return conflicts
 
 
-func _bound(callable: Callable, unbinds: int, binds: Array) -> Callable:
-	return callable.unbind(unbinds) if unbinds > 0 else callable.bindv(binds)
+## Plans the connection between the nodes a link joins after the replacement; returns why the new scene
+## conflicts with it, or "".
+func _plan_link_after(plan: Plan, link: Link, source_path: String, target_path: String) -> String:
+	var source := _node_after(plan, source_path)
+	link.target = _node_after(plan, target_path)
+	var missing := _missing_end(source, link.signal_name, link.target, link.method)
+	if not missing.is_empty():
+		plan.lost.append("%s (%s)" % [link.label, missing])
+		return ""
+	link.callable = _bound(Callable(link.target, link.method), link)
+	if _connection(source, link, link.target).is_valid():
+		return ""
+	if _is_taken(source, link):
+		return "%s (with other binds or flags)" % link.label
+	link.source = source
+	return ""
+
+
+## Whether the source already connects the signal to the link's target and method, however bound: Godot
+## refuses a second such connection.
+func _is_taken(source: Node, link: Link) -> bool:
+	for connection: Dictionary in source.get_signal_connection_list(link.signal_name):
+		var callable: Callable = connection.get("callable")
+		if callable.get_object() == link.target and callable.get_method() == link.method:
+			return true
+	return false
+
+
+## The callable a scene makes for a connection: the binds added, then the unbinds, as SceneState does.
+func _bound(callable: Callable, link: Link) -> Callable:
+	var bound := callable.bindv(link.binds) if not link.binds.is_empty() else callable
+	return bound.unbind(link.unbinds) if link.unbinds > 0 else bound
+
+
+## The source's connection that is exactly the link's to the target: method, binds, unbinds and flags;
+## an invalid Callable when there is none.
+func _connection(source: Node, link: Link, target: Node) -> Callable:
+	for connection: Dictionary in source.get_signal_connection_list(link.signal_name):
+		var callable: Callable = connection.get("callable")
+		var flags := int(connection.get("flags", 0)) & ~Object.CONNECT_INHERITED
+		var is_end := callable.get_object() == target and callable.get_method() == link.method
+		var is_binding := callable.get_bound_arguments() == link.binds and callable.get_unbound_arguments_count() == link.unbinds
+		if is_end and is_binding and flags == link.flags:
+			return callable
+	return Callable()
 
 
 ## What a connection lacks after the replacement, or "" when both ends have the signal and method. A
@@ -504,79 +791,132 @@ func _has(node: Node, name: StringName, is_signal: bool) -> bool:
 	while script != null:
 		if is_signal and script.has_script_signal(name):
 			return true
-		if not is_signal and script.get_script_method_list().any(func(info: Dictionary) -> bool: return info.name == name):
+		if not is_signal and script.get_script_method_list().any(func(info: Dictionary) -> bool: return info.get("name") == name):
 			return true
 		script = script.get_base_script()
 	return false
 
 
-## Swaps the fresh instance in as one undoable action: moves the added children, sets the node
-## references, and moves the connections from the old nodes to the new.
-func _commit(plan: Plan) -> void:
-	var history := EditorInterface.get_editor_undo_redo()
-	history.create_action("Replace Instance", UndoRedo.MERGE_DISABLE, plan.root)
-	history.add_do_method(plan.parent, &"remove_child", plan.old)
-	history.add_do_method(plan.parent, &"add_child", plan.fresh)
-	history.add_do_method(plan.parent, &"move_child", plan.fresh, plan.index)
-	history.add_do_method(plan.fresh, &"set_owner", plan.owner)
-	# Undo steps run in the order they're added: the old node returns before its children do.
-	history.add_undo_method(plan.parent, &"remove_child", plan.fresh)
-	history.add_undo_method(plan.parent, &"add_child", plan.old)
-	history.add_undo_method(plan.parent, &"move_child", plan.old, plan.index)
-	history.add_undo_method(plan.old, &"set_owner", plan.owner)
+## The swap as a transaction: the instance, each added child with its owners, the editable marks, the
+## node references, and the connections, each a step checked as it's applied.
+func _transaction(plan: Plan) -> Transaction:
+	var transaction := Transaction.new()
+	transaction.step(func() -> Array[String]: return _check_swap(plan))
+	transaction.forward(plan.parent, &"remove_child", [plan.old])
+	transaction.forward(plan.parent, &"add_child", [plan.fresh])
+	transaction.forward(plan.parent, &"move_child", [plan.fresh, plan.index])
+	transaction.forward(plan.fresh, &"set_owner", [plan.owner])
+	# The old node returns before its children do, so their owners are its ancestors again.
+	transaction.back(plan.parent, &"remove_child", [plan.fresh])
+	transaction.back(plan.parent, &"add_child", [plan.old])
+	transaction.back(plan.parent, &"move_child", [plan.old, plan.index])
+	transaction.back(plan.old, &"set_owner", [plan.owner])
 	for move: Move in plan.moves:
-		history.add_do_method(move.from, &"remove_child", move.node)
-		history.add_do_method(move.to, &"add_child", move.node)
-		history.add_undo_method(move.to, &"remove_child", move.node)
-		history.add_undo_method(move.from, &"add_child", move.node)
-		history.add_undo_method(move.from, &"move_child", move.node, move.index)
-		for i: int in move.owned.size():
-			history.add_do_method(move.owned[i], &"set_owner", move.owners_after[i])
-			history.add_undo_method(move.owned[i], &"set_owner", move.owners_before[i])
+		_move_step(transaction, move, plan.root)
+	transaction.step(func() -> Array[String]: return _check_editable(plan))
 	# Taking a node out of the tree drops the scene's editable mark on it, so both ways set it again.
 	for path: NodePath in plan.editable:
 		var node := plan.fresh.get_node_or_null(path)
 		if node != null:
-			history.add_do_method(plan.root, &"set_editable_instance", node, true)
-		history.add_undo_method(plan.root, &"set_editable_instance", plan.old.get_node(path), true)
+			transaction.forward(plan.root, &"set_editable_instance", [node, true])
+		transaction.back(plan.root, &"set_editable_instance", [plan.old.get_node(path), true])
+	transaction.step(func() -> Array[String]: return _check_refs(plan))
 	for ref: Ref in plan.refs:
-		history.add_do_property(ref.target, ref.property, ref.value)
-		history.add_undo_property(ref.target, ref.property, ref.previous)
+		transaction.forward(ref.target, &"set", [ref.property, ref.value])
+		transaction.back(ref.target, &"set", [ref.property, ref.previous])
+	transaction.step(func() -> Array[String]: return _check_links(plan))
 	for link: Link in plan.links:
-		if link.source_before != null:
-			history.add_do_method(link.source_before, &"disconnect", link.signal_name, link.callable_before)
-		if link.source != null:
-			history.add_do_method(link.source, &"connect", link.signal_name, link.callable, link.flags)
-			history.add_undo_method(link.source, &"disconnect", link.signal_name, link.callable)
-		if link.source_before != null:
-			history.add_undo_method(link.source_before, &"connect", link.signal_name, link.callable_before, link.flags)
-	history.add_do_reference(plan.fresh)
-	history.add_undo_reference(plan.old)
-	history.commit_action()
+		_link_step(transaction, link)
+	return transaction
 
 
-## What of the committed swap didn't take: undo-redo discards each step's result, so the tree is read back.
-func _check(plan: Plan) -> Array[String]:
+func _move_step(transaction: Transaction, move: Move, root: Node) -> void:
+	transaction.step(func() -> Array[String]: return _check_move(move))
+	transaction.forward(move.from, &"remove_child", [move.node])
+	transaction.forward(move.to, &"add_child", [move.node])
+	transaction.back(move.to, &"remove_child", [move.node])
+	transaction.back(move.from, &"add_child", [move.node])
+	transaction.back(move.from, &"move_child", [move.node, move.index])
+	for i: int in move.owned.size():
+		if move.owners_after[i] != null:
+			transaction.forward(move.owned[i], &"set_owner", [move.owners_after[i]])
+		transaction.back(move.owned[i], &"set_owner", [move.owners_before[i]])
+	# The scene marks editable children by path, which a move can change.
+	for node: Node in move.editable:
+		transaction.forward(root, &"set_editable_instance", [node, true])
+		transaction.back(root, &"set_editable_instance", [node, true])
+
+
+func _link_step(transaction: Transaction, link: Link) -> void:
+	if link.source_before != null:
+		transaction.forward(link.source_before, &"disconnect", [link.signal_name, link.before])
+	if link.source != null:
+		transaction.forward(link.source, &"connect", [link.signal_name, link.callable, link.flags])
+		transaction.back(link.source, &"disconnect", [link.signal_name, link.callable])
+	if link.source_before != null:
+		transaction.back(link.source_before, &"connect", [link.signal_name, link.before, link.flags])
+
+
+func _check_swap(plan: Plan) -> Array[String]:
 	var problems: Array[String] = []
 	if plan.fresh.get_parent() != plan.parent or plan.fresh.get_index() != plan.index or plan.fresh.owner != plan.owner:
 		problems.append("the new instance isn't in the old one's place")
 	if plan.old.is_inside_tree():
 		problems.append("the old instance is still in the scene")
-	for move: Move in plan.moves:
-		if move.node.get_parent() != move.to or move.node.name != move.name:
-			problems.append("%s didn't move to %s" % [move.name, plan.root.get_path_to(move.to)])
-		for i: int in move.owned.size():
-			if move.owned[i].owner != move.owners_after[i]:
-				problems.append("%s lost its owner" % plan.root.get_path_to(move.owned[i]))
+	return problems
+
+
+func _check_move(move: Move) -> Array[String]:
+	var problems: Array[String] = []
+	if move.node.get_parent() != move.to or move.node.name != move.name:
+		problems.append("%s didn't move" % move.name)
+	for i: int in move.owned.size():
+		if move.owners_after[i] != null and move.owned[i].owner != move.owners_after[i]:
+			problems.append("%s didn't keep its owner" % move.owned[i].name)
+	return problems
+
+
+func _check_editable(plan: Plan) -> Array[String]:
+	var problems: Array[String] = []
+	for path: NodePath in plan.editable:
+		var node := plan.fresh.get_node_or_null(path)
+		if node != null and not plan.root.is_editable_instance(node):
+			problems.append("%s isn't editable" % path)
+	return problems
+
+
+func _check_refs(plan: Plan) -> Array[String]:
+	var problems: Array[String] = []
 	for ref: Ref in plan.refs:
 		if ref.target.get(ref.property) != ref.value:
 			problems.append("%s:%s wasn't set" % [plan.root.get_path_to(ref.target), ref.property])
-	for link: Link in plan.links:
-		if link.source != null and not link.source.is_connected(link.signal_name, link.callable):
-			problems.append("%s.%s wasn't connected" % [plan.root.get_path_to(link.source), link.signal_name])
-		if link.source_before != null and link.source_before.is_connected(link.signal_name, link.callable_before):
-			problems.append("the old %s connection wasn't removed" % link.signal_name)
 	return problems
+
+
+func _check_links(plan: Plan) -> Array[String]:
+	var problems: Array[String] = []
+	for link: Link in plan.links:
+		if link.source != null and not _connection(link.source, link, link.target).is_valid():
+			problems.append("%s wasn't made" % link.label)
+		if link.source_before != null and link.source_before.is_connected(link.signal_name, link.before):
+			problems.append("the old %s wasn't removed" % link.label)
+	return problems
+
+
+## The scene as lines to compare before and after: each node's identity, place, owner, instance and
+## editable mark, each connection into it, and the node references the plan sets on nodes that stay.
+func _snapshot(plan: Plan) -> PackedStringArray:
+	var lines := PackedStringArray()
+	for node: Node in _subtree(plan.root):
+		var owner_id := node.owner.get_instance_id() if node.owner != null else 0
+		lines.append("%d %s %d %d %s %s" % [node.get_instance_id(), plan.root.get_path_to(node), owner_id, node.get_index(), node.scene_file_path, plan.root.is_editable_instance(node)])
+		for connection: Dictionary in node.get_incoming_connections():
+			var callable: Callable = connection.get("callable")
+			lines.append("  %s %s %s %s %d" % [connection.get("signal"), callable.get_method(), callable.get_bound_arguments(), connection.get("flags"), callable.get_unbound_arguments_count()])
+	for ref: Ref in plan.refs:
+		if ref.target.is_inside_tree():
+			lines.append("%d:%s=%s" % [ref.target.get_instance_id(), ref.property, ref.target.get(ref.property)])
+	return lines
 
 
 ## A SceneState path ("." or "./A/B") as a path from the scene root ("." or "A/B").
@@ -599,8 +939,10 @@ func _inner(plan: Plan, path: String) -> NodePath:
 	return NodePath("." + path.trim_prefix(plan.path))
 
 
-## The node a path from the scene root names once the replacement is made.
-func _after(plan: Plan, path: String) -> Node:
+## The node a path from the scene root names once the replacement is made; null for "".
+func _node_after(plan: Plan, path: String) -> Node:
+	if path.is_empty():
+		return null
 	if _is_internal(plan, path):
 		return plan.fresh.get_node_or_null(_inner(plan, path))
 	return plan.root.get_node_or_null(NodePath(path))
