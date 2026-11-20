@@ -112,19 +112,23 @@ export function memoryScope(
 /**
  * The MEMORY_LIMIT error of a run `command` (from memoryScope) that the kernel stopped at its
  * scope's MemoryMax, read from and then cleared off the failed scope; undefined for any other run.
+ * `env` is where systemctl is found.
  */
 export function scopeVerdict(
   command: readonly string[],
   limit: Readonly<MemoryLimit>,
+  env: Readonly<Record<string, string | undefined>> = process.env,
 ): ToolError | undefined {
   const unit = command.find((arg) => arg.startsWith('--unit='))?.slice('--unit='.length)
   if (command[0] !== 'systemd-run' || unit === undefined) return undefined
   const scope = `${unit}.scope`
   const result = Bun.spawnSync(['systemctl', '--user', 'show', '-p', 'Result', '--value', scope], {
+    env: { ...env },
     stdout: 'pipe',
     stderr: 'ignore',
   })
   Bun.spawnSync(['systemctl', '--user', 'reset-failed', scope], {
+    env: { ...env },
     stdout: 'ignore',
     stderr: 'ignore',
   })
