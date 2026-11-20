@@ -102,7 +102,9 @@ define({
         .number()
         .positive()
         .default(180)
-        .describe('Seconds to wait for the new editor to register; default 180.'),
+        .describe(
+          'Seconds to wait, once the old editor has closed, for the new one to register and answer; default 180.',
+        ),
       grace: z.coerce
         .number()
         .nonnegative()

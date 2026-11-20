@@ -59,9 +59,11 @@ it('start returns once the editor has registered and answered a call; a second s
 
 it('start says the editor never answered, and that it still runs, rather than returning early', () => {
   const { root, f } = project()
+  // The whole timeout runs out, since no call is ever answered; it outlasts the editor's
+  // registration, which takes about 5 s on a starved CPU, so the error is the answer's.
   const result = cli(
     root,
-    ['editor', 'start', '--timeout', '3'],
+    ['editor', 'start', '--timeout', '8'],
     f.env({ FAKE_FAIL: 'editor_get_console' }),
   )
   expect(result.error?.code).toBe('EDITOR_NOT_READY')
@@ -69,10 +71,12 @@ it('start says the editor never answered, and that it still runs, rather than re
   expect((defined(result.error).details as { tries: number }).tries).toBeGreaterThan(0)
 })
 
-it('restart kills an editor that ignores the request to quit once its grace runs out', async () => {
+it('restart kills an editor that ignores the request to quit once its grace runs out, then gives the new one its whole timeout', async () => {
   const { root, f } = project()
   const human = await humanEditor(f, root, { FAKE_IGNORE_TERM: '1' })
-  const result = cli(root, ['editor', 'restart', '--grace', '1', '--timeout', '20'], f.env())
+  // Closing takes the grace and SIGTERM's 2 s, more than the whole timeout, which is the new
+  // editor's own and outlasts its registration (about 5 s on a starved CPU).
+  const result = cli(root, ['editor', 'restart', '--grace', '7', '--timeout', '8'], f.env())
   expect(result.error).toBeNull()
   expect((result.data as { closed: unknown[] }).closed).toEqual([{ pid: human, forced: true }])
 })

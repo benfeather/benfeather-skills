@@ -94,7 +94,8 @@ export async function editorRestart(
   const display = old[0] === undefined ? {} : displayOf(old[0])
   const closed = await quitEditors(ctx, old, input.grace * 1000)
   await stopProcess(ctx, 'editor')
-  const opened = await openEditor(ctx, old, display, started + input.timeout * 1000)
+  // The timeout is the new editor's: closing the old one, however slow, spends none of it.
+  const opened = await openEditor(ctx, old, display, Date.now() + input.timeout * 1000)
   if ('running' in opened)
     throw new ToolError(
       'EDITOR_STILL_RUNNING',
