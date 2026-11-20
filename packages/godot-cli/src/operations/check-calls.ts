@@ -3,7 +3,7 @@ import { ToolError } from 'dev-runtime'
 import type { Call } from '../workers/mcp.ts'
 
 /** A tool's name and its input's JSON Schema, as mcp catalog shows it. */
-type ToolInput = Readonly<{
+export type ToolInput = Readonly<{
   name: string
   properties?: Readonly<Record<string, unknown>>
   required?: readonly string[]
