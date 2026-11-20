@@ -54,7 +54,14 @@ function envEntry(entry: string): [string, string] {
   return [entry.slice(0, equal), entry.slice(equal + 1)]
 }
 
-async function nixEnvironment(ws: Workspace): Promise<Record<string, string | undefined>> {
+// Nix options that keep `nix develop` from building or downloading anything: an unbuilt shell
+// fails at once rather than build.
+const noBuild = ['--offline', '--option', 'max-jobs', '0']
+
+async function nixEnvironment(
+  ws: Workspace,
+  readOnly: boolean,
+): Promise<Record<string, string | undefined>> {
   if (Bun.which('nix') === null)
     throw new ToolError(
       'DEVSHELL_UNAVAILABLE',
@@ -65,6 +72,7 @@ async function nixEnvironment(ws: Workspace): Promise<Record<string, string | un
       'nix',
       'develop',
       flakeRef(flakeDir(ws)),
+      ...(readOnly ? noBuild : []),
       '--option',
       'warn-dirty',
       'false',
@@ -82,7 +90,9 @@ async function nixEnvironment(ws: Workspace): Promise<Record<string, string | un
   if (code !== 0)
     throw new ToolError(
       'DEVSHELL_UNAVAILABLE',
-      'Cannot enter the pinned development shell.',
+      readOnly
+        ? 'The pinned development shell is not built, and this check never builds or downloads it: run a dev-shell operation (format, check) or `nix develop` in the checkout first.'
+        : 'Cannot enter the pinned development shell.',
       error,
       { retryable: true },
     )
@@ -95,9 +105,13 @@ async function nixEnvironment(ws: Workspace): Promise<Record<string, string | un
 }
 
 // Enter Nix once per invocation, only for operations that need external development tools.
-// Discovery/help, Markdown operations, job inspection and tests work with Bun alone.
-export function devEnvironment(ws: Workspace): Promise<Record<string, string | undefined>> {
-  return usesNix(ws) ? nixEnvironment(ws) : Promise.resolve(cleanEnv())
+// Discovery/help, Markdown operations, job inspection and tests work with Bun alone. A read-only
+// caller (doctor) takes the shell only when it is built already, never building or downloading it.
+export function devEnvironment(
+  ws: Workspace,
+  { readOnly = false } = {},
+): Promise<Record<string, string | undefined>> {
+  return usesNix(ws) ? nixEnvironment(ws, readOnly) : Promise.resolve(cleanEnv())
 }
 
 export function editorPids(ws: Workspace, windowed = false): number[] {

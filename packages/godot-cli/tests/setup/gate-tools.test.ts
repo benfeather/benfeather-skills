@@ -18,8 +18,14 @@ function stub(path: string, body = 'exit 0'): void {
   chmodSync(path, 0o755)
 }
 
-/** A checkout whose profile enters Nix, and a nix whose shell alone has gdformat and gdlint. */
-function devShellTools() {
+// What `nix develop` does with an unbuilt shell when told it may not build: it fails.
+const refuseBuild = `case " $* " in *" --offline "*) echo "error: cannot build nix-shell-env (max-jobs = 0)" >&2; exit 1 ;; esac\n`
+
+/**
+ * A checkout whose profile enters Nix, and a nix whose shell alone has gdformat and gdlint; an
+ * unbuilt shell enters only where nix may build it.
+ */
+function devShellTools({ built = true } = {}) {
   const f = fixture({
     'project.godot': '[application]\n',
     'godot-dev.json': JSON.stringify({ version: 1, devShell: 'nix' }),
@@ -35,7 +41,7 @@ function devShellTools() {
   stub(join(shellBin, 'gdlint'))
   stub(
     join(nixBin, 'nix'),
-    `while [ "$#" -gt 0 ] && [ "$1" != --command ]; do shift; done\nshift\nPATH="${shellBin}:$PATH" GODOT_DEV_SHELL=1 exec "$@"`,
+    `${built ? '' : refuseBuild}while [ "$#" -gt 0 ] && [ "$1" != --command ]; do shift; done\nshift\nPATH="${shellBin}:$PATH" GODOT_DEV_SHELL=1 exec "$@"`,
   )
   const env = fake.env({ PATH: `${nixBin}:${process.env['PATH'] ?? ''}` })
   return { f, env, shellBin, path: `${nixBin}:${process.env['PATH'] ?? ''}` }
@@ -63,4 +69,16 @@ it('doctor finds them on PATH when the checkout has no dev shell', () => {
   expect(missing.data).toMatchObject({
     capabilities: { gdlint: { available: false, from: 'PATH' } },
   })
+})
+
+it('doctor never builds the dev shell: an unbuilt one reports the tools unavailable, with why', () => {
+  const { f, env } = devShellTools({ built: false })
+  const result = cli(f.ws.root, ['doctor'], env)
+  expect(result.data).toMatchObject({
+    capabilities: {
+      gdlint: { available: false, from: 'dev shell', error: expect.stringMatching(/not built/u) },
+    },
+  })
+  const dev = cli(f.ws.root, ['doctor', '--dev'], env)
+  expect(dev.error).toMatchObject({ code: 'DEVSHELL_UNAVAILABLE' })
 })
