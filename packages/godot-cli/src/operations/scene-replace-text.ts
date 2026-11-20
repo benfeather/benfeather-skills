@@ -14,11 +14,15 @@ export interface TextReplacement {
   readonly text: string
   /** The scene the node instanced before. */
   readonly previous: string
-  /** Paths under the node, from it, that the scene overrides or opens as editable children. */
-  readonly overrides: readonly string[]
+  /**
+   * The paths under the node, from it, that the scene's entries name: nodes it overrides or opens
+   * as editable, parents of nodes it adds, and connection ends.
+   */
+  readonly paths: readonly string[]
 }
 
-const headerPattern = /^\[(?:node|ext_resource|sub_resource|editable|gd_scene)\b[^\n]*\]$/gmu
+const headerPattern =
+  /^\[(?:node|ext_resource|sub_resource|editable|connection|gd_scene)\b[^\n]*\]$/gmu
 
 function attribute(header: string, name: string): string | undefined {
   return new RegExp(`\\b${name}="((?:[^"\\\\]|\\\\.)*)"`, 'u').exec(header)?.[1]
@@ -42,27 +46,45 @@ function nodePath(header: string): string {
 
 const relative = (path: string) => path.replace(/^\.\//u, '').replace(/\/$/u, '')
 const instanceId = (header: string) => /\binstance=ExtResource\("([^"]+)"\)/u.exec(header)?.[1]
+const isNode = (header: Header) => header.text.startsWith('[node ')
+/** Whether a node header adds a node, rather than overriding one its parent's instance has. */
+const addsNode = (header: string) => /\b(?:type|instance)=/u.test(header)
+const under = (path: string, base: string) => path === base || path.startsWith(`${base}/`)
 
-/** The paths, from a .tscn's root, that it has none of. */
+/**
+ * The paths, from a .tscn's root, that it has no node at. A path below one of its instanced nodes
+ * counts as present, as that scene's own nodes aren't in the text.
+ */
 export function missingFrom(text: string, paths: readonly string[]): string[] {
-  const own = new Set(
-    headers(text)
-      .filter((header) => header.text.startsWith('[node '))
-      .map((header) => nodePath(header.text)),
+  const nodes = headers(text).filter(isNode)
+  const own = new Set(nodes.map((header) => nodePath(header.text)))
+  const instances = nodes.filter((header) => instanceId(header.text) !== undefined)
+  const instanced = instances.map((header) => nodePath(header.text)).filter((path) => path !== '.')
+  return paths.filter(
+    (path) => !own.has(path) && !instanced.some((base) => path.startsWith(`${base}/`)),
   )
-  return paths.filter((path) => !own.has(path))
 }
 
-/** The paths, from the instance, that the scene's override entries and [editable] marks name. */
-function overridesUnder(all: readonly Header[], path: string): string[] {
-  const below = (full: string) => (full.startsWith(`${path}/`) ? full.slice(path.length + 1) : null)
-  return all.flatMap((header) => {
-    if (header.text.startsWith('[editable '))
-      return below(attribute(header.text, 'path') ?? '') ?? []
-    const isOverride =
-      header.text.startsWith('[node ') && !/\b(?:type|instance)=/u.test(header.text)
-    return isOverride ? (below(nodePath(header.text)) ?? []) : []
+/** The paths, from the instance at path, that the scene's entries below it name. */
+function pathsUnder(all: readonly Header[], path: string): string[] {
+  const added = all
+    .filter((header) => isNode(header) && addsNode(header.text))
+    .map((header) => nodePath(header.text))
+    .filter((full) => full.startsWith(`${path}/`))
+  const inner = (full: string | undefined) =>
+    full === undefined || !full.startsWith(`${path}/`) || added.some((base) => under(full, base))
+      ? []
+      : [full.slice(path.length + 1)]
+  const named = all.flatMap((header) => {
+    if (header.text.startsWith('[editable ')) return inner(attribute(header.text, 'path'))
+    if (header.text.startsWith('[connection '))
+      return [attribute(header.text, 'from'), attribute(header.text, 'to')].flatMap(inner)
+    if (!isNode(header)) return []
+    return addsNode(header.text)
+      ? inner(attribute(header.text, 'parent'))
+      : inner(nodePath(header.text))
   })
+  return [...new Set(named)]
 }
 
 /** A fresh ext_resource id, in Godot's `<n>_<suffix>` form, stable for a scene and path. */
@@ -94,13 +116,6 @@ function instanceNode(all: readonly Header[], wanted: string): { node: Header; o
   return { node, oldId }
 }
 
-/** The text with a PackedScene ext_resource for target added after the last one, or the header. */
-function addResource(text: string, after: Header | undefined, line: string): string {
-  return after === undefined
-    ? text.replace(/^(\[gd_scene\b[^\n]*\]\n)/u, `$1\n${line}\n`)
-    : `${text.slice(0, after.end)}\n${line}${text.slice(after.end)}`
-}
-
 /** The text without the ext_resource id, when nothing names it any more. */
 function dropUnused(text: string, id: string): string {
   const stale = headers(text).find(
@@ -113,8 +128,11 @@ function dropUnused(text: string, id: string): string {
 
 /**
  * The scene's text with the node at path instancing target (a res:// path, uid its uid:// or null)
- * instead, reusing target's ext_resource or adding one, and dropping the old one when nothing else
- * names it.
+ * instead, reusing target's ext_resource or adding one after the old, and dropping the old one when
+ * nothing else names it.
+ *
+ * @throws {ToolError} NOT_FOUND when the scene has no node at path or no ext_resource it instances,
+ *   NOT_INSTANCE when the node is the root or not an instance.
  */
 export function replaceInstanceText(
   text: string,
@@ -127,25 +145,28 @@ export function replaceInstanceText(
   const { node, oldId } = instanceNode(all, wanted)
   const resources = all.filter((header) => header.text.startsWith('[ext_resource '))
   const old = resources.find((header) => attribute(header.text, 'id') === oldId)
+  if (old === undefined)
+    throw new ToolError(
+      'NOT_FOUND',
+      `The scene has no ext_resource ${oldId}, which ${wanted} instances.`,
+    )
   const existing = resources.find((header) => attribute(header.text, 'path') === target)
   const id = existing === undefined ? freshId(all, target) : (attribute(existing.text, 'id') ?? '')
   const pointed = node.text.replace(
     /\binstance=ExtResource\("[^"]+"\)/u,
-    `instance=ExtResource("${id}")`,
+    () => `instance=ExtResource("${id}")`,
   )
   let next = splice(text, node, pointed)
   if (existing === undefined) {
     const uidPart = uid === null ? '' : ` uid="${uid}"`
-    next = addResource(
-      next,
-      resources.at(-1),
-      `[ext_resource type="PackedScene"${uidPart} path="${target}" id="${id}"]`,
-    )
+    const line = `[ext_resource type="PackedScene"${uidPart} path="${target}" id="${id}"]`
+    // The old ext_resource precedes the node, so inserting after it leaves the node's offsets as they are.
+    next = `${next.slice(0, old.end)}\n${line}${next.slice(old.end)}`
   }
   return {
     text: recountSteps(dropUnused(next, oldId)),
-    previous: old === undefined ? '' : (attribute(old.text, 'path') ?? ''),
-    overrides: overridesUnder(all, wanted),
+    previous: attribute(old.text, 'path') ?? '',
+    paths: pathsUnder(all, wanted),
   }
 }
 

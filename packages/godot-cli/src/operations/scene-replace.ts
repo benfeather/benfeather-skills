@@ -1,23 +1,25 @@
 // scene replace-instance: make an instanced node instance another scene in place. With the
-// checkout's editor open it goes through godot-dev's toolkit extension
-// (gd/mcp_extension/godot_dev_mcp_extension.gd), which it installs in the project first if needed;
-// with none open it edits the .tscn's instance reference.
+// checkout's editor open it goes through godot-dev's toolkit extension (mcp-extension.ts), which it
+// installs in the project first if needed; with none open it edits the .tscn's instance reference.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { relative } from 'node:path'
 
 import { ToolError } from 'dev-runtime'
 import { z } from 'zod'
 
-import { helperRoot } from '../core/config.ts'
 import { localPath } from '../core/context.ts'
 import { define, type Context } from '../core/operations.ts'
 import { openEditors } from './editor.ts'
+import {
+  extensionPath,
+  extensionSource,
+  extensionState,
+  replacesCopy,
+  type ExtensionState,
+} from './mcp-extension.ts'
 import { godotCall, type Call } from './mcp.ts'
 import { missingFrom, replaceInstanceText, sceneUid } from './scene-replace-text.ts'
 
-/** Where the extension lives in a project, and its source in godot-dev. */
-export const extensionPath = 'addons/godot_dev_mcp/godot_dev_mcp_extension.gd'
-const extensionSource = join(helperRoot, 'mcp_extension/godot_dev_mcp_extension.gd')
 /** The extension's tool: its command godot_dev_editor.replace_instance, dots made underscores. */
 export const replaceTool = 'godot_dev_editor_replace_instance'
 
@@ -27,13 +29,39 @@ interface Input {
   readonly newScene: string
 }
 
-const resPath = (path: string) => (path.startsWith('res://') ? path : `res://${path}`)
+/** A scene file, by its path on disk and its res:// path. */
+interface SceneFile {
+  readonly file: string
+  readonly res: string
+}
+
 const readIfPresent = (path: string) => (existsSync(path) ? readFileSync(path, 'utf8') : null)
 
-/** The calls that write the extension into the project, or none when its copy is current. */
-function extensionCalls(ctx: Context): Call[] {
-  const source = readFileSync(extensionSource, 'utf8')
-  if (readIfPresent(localPath(ctx.ws, extensionPath)) === source) return []
+function sceneFile(ctx: Context, path: string): SceneFile {
+  const file = localPath(ctx.ws, path, true)
+  return { file, res: `res://${relative(ctx.ws.root, file)}` }
+}
+
+/** The new scene, refused unless it is a scene: .tscn, .scn, or a file Godot imports as one. */
+function targetScene(ctx: Context, path: string): SceneFile {
+  const target = sceneFile(ctx, path)
+  const importer = /^importer="([^"]*)"/mu.exec(readIfPresent(`${target.file}.import`) ?? '')?.[1]
+  if (!/\.(?:tscn|scn)$/u.test(target.file) && importer !== 'scene')
+    throw new ToolError(
+      'NOT_SCENE',
+      `${path} is not a scene (.tscn, .scn, or imported as a scene).`,
+    )
+  return target
+}
+
+const extensionNotes: Partial<Record<ExtensionState, string>> = {
+  newer: `${extensionPath} is newer than this godot-dev's; left alone.`,
+  edited: `${extensionPath} differs from this godot-dev's at the same version; left alone.`,
+}
+
+/** The calls that write the extension into the project, when its copy is absent or older. */
+function extensionCalls(state: ExtensionState, source: string): Call[] {
+  if (!replacesCopy(state)) return []
   const file = `res://${extensionPath}`
   return [
     { name: 'script_write', arguments: { file_path: file, content: source } },
@@ -43,61 +71,57 @@ function extensionCalls(ctx: Context): Call[] {
   ]
 }
 
-async function inEditor(ctx: Context, input: Input): Promise<unknown> {
-  const install = extensionCalls(ctx)
+async function inEditor(ctx: Context, scene: SceneFile, node: string, target: SceneFile) {
+  const source = extensionSource()
+  const state = extensionState(ctx.ws.root, source)
+  const install = extensionCalls(state, source)
   // A new extension registers its tool when the toolkit next lists extensions, which a fresh bridge
   // session does as it connects: the install and the replacement are two sessions.
   if (install.length > 0) await godotCall(ctx, install)
-  const scene = resPath(input.scene)
   const results = await godotCall(ctx, [
-    { name: 'scene_open', arguments: { file_path: scene } },
+    { name: 'scene_open', arguments: { file_path: scene.res } },
     { name: 'editor_wait_for_idle', arguments: { timeout_ms: 30_000 } },
-    {
-      name: replaceTool,
-      arguments: { scene, node_path: input.node, new_scene: resPath(input.newScene) },
-    },
+    { name: replaceTool, arguments: { scene: scene.res, node_path: node, new_scene: target.res } },
     // The extension leaves the scene unsaved; see the note in its header.
     { name: 'editor_save_scene', arguments: {} },
   ])
   return {
     route: 'editor',
     extensionInstalled: install.length > 0 ? extensionPath : null,
+    extensionNote: extensionNotes[state] ?? null,
     results,
   }
 }
 
-function inText(ctx: Context, input: Input): unknown {
-  const file = localPath(ctx.ws, input.scene, true)
-  if (!file.endsWith('.tscn'))
-    throw new ToolError('INVALID_ARGUMENT', `${input.scene} is not a text scene (.tscn).`)
-  const target = localPath(ctx.ws, input.newScene, true)
-  const targetText = target.endsWith('.tscn') ? readFileSync(target, 'utf8') : null
-  const uid = sceneUid(targetText, readIfPresent(`${target}.import`))
-  const edit = replaceInstanceText(
-    readFileSync(file, 'utf8'),
-    input.node,
-    resPath(input.newScene),
-    uid,
-  )
-  writeFileSync(file, edit.text)
+function inText(scene: SceneFile, node: string, target: SceneFile) {
+  if (!scene.file.endsWith('.tscn'))
+    throw new ToolError('INVALID_ARGUMENT', `${scene.res} is not a text scene (.tscn).`)
+  const targetText = target.file.endsWith('.tscn') ? readFileSync(target.file, 'utf8') : null
+  const uid = sceneUid(targetText, readIfPresent(`${target.file}.import`))
+  const edit = replaceInstanceText(readFileSync(scene.file, 'utf8'), node, target.res, uid)
+  writeFileSync(scene.file, edit.text)
   return {
     route: 'text',
     previous: edit.previous,
-    instance: resPath(input.newScene),
-    overrides: edit.overrides,
-    // Godot drops an override whose node the new scene lacks when it next loads the scene.
-    lost: targetText === null ? null : missingFrom(targetText, edit.overrides),
+    instance: target.res,
+    paths: edit.paths,
+    // Godot drops an entry whose node the new scene lacks when it next loads the scene.
+    lost: targetText === null ? 'unknown' : missingFrom(targetText, edit.paths),
   }
 }
 
 /** Replaces the node's instanced scene through the open editor, or in the .tscn without one. */
 function replaceInstance(ctx: Context, input: Input): unknown {
-  return openEditors(ctx.ws).length > 0 ? inEditor(ctx, input) : inText(ctx, input)
+  const scene = sceneFile(ctx, input.scene)
+  const target = targetScene(ctx, input.newScene)
+  return openEditors(ctx.ws).length > 0
+    ? inEditor(ctx, scene, input.node, target)
+    : inText(scene, input.node, target)
 }
 
 define({
   name: 'scene replace-instance',
-  description: `Make an instanced node instance another scene in place, as the editor's Replace with Branch Scene does, keeping its name, index in the parent, owner and groups. With this checkout's editor open, godot-dev's toolkit extension does it there (first installing ${extensionPath}, which the project commits, when absent or stale): it keeps the instance root's transform, property overrides and editable children at paths the new scene also has, children added under the instance and persistent signal connections, saves the scene, clears its undo history, and lists in lost what it couldn't keep. With no editor open it edits the .tscn's instance reference (route text), leaving the scene's override entries, which Godot drops on load where the new scene lacks the node (lost lists them when the new scene is a .tscn).`,
+  description: `Make an instanced node instance another scene in place, as the editor's Replace with Branch Scene does, keeping its name, index in the parent, owner and groups. With this checkout's editor open, godot-dev's toolkit extension does it there (first installing ${extensionPath}, which the project commits, when absent or older; a newer or edited copy is left alone): as one undoable action it keeps the instance root's transform and what the scene authored at paths the new scene also has (property overrides, groups, editable children, added children, connections), saves the scene, and lists in lost what it couldn't keep; it refuses a scene with unsaved changes (Godot 4.7+). With no editor open it edits the .tscn's instance reference (route text), leaving the scene's entries under the node, which Godot drops on load where the new scene lacks their path: lost lists those when the new scene is a .tscn, and is 'unknown' for a .scn or imported scene. Off Linux only editors godot-dev started are seen, so close an editor opened by hand before the text route runs.`,
   schema: z
     .object({
       scene: z.string().describe('The scene holding the node, as a relative or res:// path.'),

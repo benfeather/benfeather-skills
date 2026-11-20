@@ -5,9 +5,10 @@ import { dirname, join } from 'node:path'
 
 import { afterEach, expect, it, vi } from 'vitest'
 
+import { extensionPath } from '../src/operations/mcp-extension.ts'
 import type { Call } from '../src/operations/mcp.ts'
-import { replaceInstanceText, sceneUid } from '../src/operations/scene-replace-text.ts'
-import { extensionPath, replaceTool } from '../src/operations/scene-replace.ts'
+import { missingFrom, replaceInstanceText, sceneUid } from '../src/operations/scene-replace-text.ts'
+import { replaceTool } from '../src/operations/scene-replace.ts'
 import { editorProject } from './editor-project.ts'
 import { humanEditor } from './fakes.ts'
 import { inProcess } from './in-process.ts'
@@ -70,7 +71,7 @@ function project(files: Readonly<Record<string, string>> = {}) {
 it('points the node at a new ext_resource and drops the one nothing else names', () => {
   const edit = replaceInstanceText(level, 'Gun', 'res://rifle.tscn', 'uid://rifle')
   expect(edit.previous).toBe('res://gun.tscn')
-  expect(edit.overrides).toEqual(['Barrel', 'Muzzle/Flash'])
+  expect(edit.paths).toEqual(['Barrel', 'Muzzle/Flash'])
   expect(edit.text).toContain('[gd_scene load_steps=3 format=3 uid="uid://level"]')
   expect(edit.text).not.toContain('res://gun.tscn')
   const line =
@@ -140,11 +141,12 @@ it('with the editor open, installs the extension in its own session, then replac
   const result = await inProcess(root, 'scene replace-instance', input, f.env())
   expect(result.error).toBeNull()
   expect(result.data).toMatchObject({ route: 'editor', extensionInstalled: extensionPath })
-  expect(calls.map((batch) => batch.map((call) => call.name))).toEqual([
-    ['script_write', 'editor_refresh', 'editor_wait_for_idle', 'script_check'],
-    ['scene_open', 'editor_wait_for_idle', replaceTool, 'editor_save_scene'],
-  ])
-  expect(calls[1]?.[2]?.arguments).toEqual({
+  const [install, replace] = calls.map((batch) => batch.map((call) => call.name))
+  expect(install).toContain('script_write')
+  // The replacement leaves the scene unsaved, so the save must follow it in the same session.
+  expect(replace?.indexOf('editor_save_scene')).toBeGreaterThan(replace?.indexOf(replaceTool) ?? -1)
+  expect(replace?.indexOf(replaceTool)).toBeGreaterThan(-1)
+  expect(calls[1]?.find((call) => call.name === replaceTool)?.arguments).toEqual({
     scene: 'res://level.tscn',
     node_path: 'Gun',
     new_scene: 'res://rifle.tscn',
@@ -152,17 +154,105 @@ it('with the editor open, installs the extension in its own session, then replac
   expect(readFileSync(join(root, 'level.tscn'), 'utf8')).toBe(level)
 })
 
+const shipped = () =>
+  readFileSync(join(import.meta.dirname, '../gd/mcp_extension/godot_dev_mcp_extension.gd'), 'utf8')
+const shippedVersion = () => /^const VERSION := \d+$/mu.exec(shipped())?.[0] ?? ''
+
 it('with the extension already current, makes only the replacement session', async () => {
-  const shipped = readFileSync(
-    join(import.meta.dirname, '../gd/mcp_extension/godot_dev_mcp_extension.gd'),
-    'utf8',
-  )
   const { root, f } = project()
   mkdirSync(dirname(join(root, extensionPath)), { recursive: true })
-  writeFileSync(join(root, extensionPath), shipped)
+  writeFileSync(join(root, extensionPath), shipped())
   await humanEditor(f, root)
   const input = { scene: 'level.tscn', node: 'Gun', newScene: 'rifle.tscn' }
   const result = await inProcess(root, 'scene replace-instance', input, f.env())
   expect(result.data).toMatchObject({ route: 'editor', extensionInstalled: null })
-  expect(calls.map((batch) => batch[2]?.name)).toEqual([replaceTool])
+  expect(calls).toHaveLength(1)
+  expect(calls[0]?.map((call) => call.name)).toContain(replaceTool)
+})
+
+it.each([
+  ['newer', 'const VERSION := 999'],
+  ['edited', `${shippedVersion()}\n# edited`],
+])('leaves a %s copy of the extension alone and says so', async (_state, copy) => {
+  const { root, f } = project()
+  mkdirSync(dirname(join(root, extensionPath)), { recursive: true })
+  writeFileSync(join(root, extensionPath), `${copy}\n`)
+  await humanEditor(f, root)
+  const input = { scene: 'level.tscn', node: 'Gun', newScene: 'rifle.tscn' }
+  const result = await inProcess(root, 'scene replace-instance', input, f.env())
+  expect(result.data).toMatchObject({ extensionInstalled: null, extensionNote: expect.any(String) })
+  expect(readFileSync(join(root, extensionPath), 'utf8')).toBe(`${copy}\n`)
+})
+
+it('replaces a copy of the extension from before it had a version', async () => {
+  const { root, f } = project()
+  mkdirSync(dirname(join(root, extensionPath)), { recursive: true })
+  writeFileSync(join(root, extensionPath), 'extends MCPToolkitExtension\n')
+  await humanEditor(f, root)
+  const input = { scene: 'level.tscn', node: 'Gun', newScene: 'rifle.tscn' }
+  const result = await inProcess(root, 'scene replace-instance', input, f.env())
+  expect(result.data).toMatchObject({ extensionInstalled: extensionPath })
+})
+
+it('collects the inner paths that added children, editable marks and connections name', () => {
+  const inner = `${level}
+[node name="Scope" parent="Gun/Muzzle" instance=ExtResource("1_gun")]
+
+[node name="Lens" parent="Gun/Muzzle/Scope"]
+visible = false
+
+[node name="Light" type="OmniLight3D" parent="Gun/Grip"]
+
+[editable path="Gun/Stock"]
+
+[connection signal="ready" from="Gun/Trigger" to="Gun/Muzzle/Scope/Lens" method="hide"]
+`
+  const { paths } = replaceInstanceText(inner, 'Gun', 'res://rifle.tscn', null)
+  expect(paths).toEqual(expect.arrayContaining(['Muzzle', 'Grip', 'Stock', 'Trigger']))
+  // What lies under a node the scene added moves with it, so the new scene needn't have it.
+  expect(paths.filter((path) => path.startsWith('Muzzle/Scope'))).toEqual([])
+})
+
+it("counts paths below the new scene's own instances as present", () => {
+  const nested = `${rifle}\n[node name="Grip" parent="." instance=ExtResource("1_g")]\n`
+  expect(missingFrom(nested, ['Barrel', 'Grip/Wrap', 'Stock'])).toEqual(['Stock'])
+})
+
+it('keeps a header without load_steps without one, and refuses a node whose ext_resource is gone', () => {
+  const bare = level.replace('load_steps=3 ', '')
+  expect(replaceInstanceText(bare, 'Gun', 'res://rifle.tscn', null).text).not.toContain(
+    'load_steps',
+  )
+  const orphan = level.replace(/^\[ext_resource [^\n]*id="1_gun"\]\n/mu, '')
+  expect(() => replaceInstanceText(orphan, 'Gun', 'res://rifle.tscn', null)).toThrow('1_gun')
+})
+
+it.each([['absolute'], ['./']])(
+  'takes a %s new scene path as the same res:// path',
+  async (form) => {
+    const { root, f } = project()
+    const newScene = form === 'absolute' ? join(root, 'rifle.tscn') : './rifle.tscn'
+    const input = { scene: 'level.tscn', node: 'Gun', newScene }
+    const result = await inProcess(root, 'scene replace-instance', input, f.env())
+    expect(result.data).toMatchObject({ instance: 'res://rifle.tscn' })
+    expect(readFileSync(join(root, 'level.tscn'), 'utf8')).toContain('path="res://rifle.tscn"')
+  },
+)
+
+it('refuses a new scene that is not a scene, leaving the scene as it was', async () => {
+  const { root, f } = project({ 'gun.gd': 'extends Node3D\n' })
+  const input = { scene: 'level.tscn', node: 'Gun', newScene: 'gun.gd' }
+  const result = await inProcess(root, 'scene replace-instance', input, f.env())
+  expect(result.error?.code).toBe('NOT_SCENE')
+  expect(readFileSync(join(root, 'level.tscn'), 'utf8')).toBe(level)
+})
+
+it('points at a binary scene with no uid, and reports what it loses as unknown', async () => {
+  const { root, f } = project({ 'rifle.scn': 'RSCC' })
+  const input = { scene: 'level.tscn', node: 'Gun', newScene: 'rifle.scn' }
+  const result = await inProcess(root, 'scene replace-instance', input, f.env())
+  expect(result.data).toMatchObject({ instance: 'res://rifle.scn', lost: 'unknown' })
+  expect(readFileSync(join(root, 'level.tscn'), 'utf8')).toMatch(
+    /\[ext_resource type="PackedScene" path="res:\/\/rifle\.scn" id="[^"]+"\]/u,
+  )
 })

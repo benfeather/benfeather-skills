@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 
 import { addonVersion, serverVersion } from '../src/operations/mcp-addon.ts'
+import { extensionPath } from '../src/operations/mcp-extension.ts'
 import { editorProject } from './editor-project.ts'
 import { humanEditor, type Fakes } from './fakes.ts'
 import { packageRoot } from './fixtures.ts'
@@ -87,6 +88,7 @@ it.skipIf(Bun.which('python3') === null)(
     expect(result.error).toBeNull()
     expect(result.data).toMatchObject({ version: '1.2.0', previous: '1.1.0' })
     expect(addonVersion(root)).toBe('1.2.0')
+    expect(existsSync(join(root, extensionPath))).toBe(true)
     expect(read(root, `${addon}/icon.svg`)).toBe('<svg>new</svg>\n')
     expect(read(root, `${addon}/icon.svg.import`)).toBe('[remap]\nimporter="texture"\n')
     expect(existsSync(join(root, `${addon}/new.gd`))).toBe(true)
