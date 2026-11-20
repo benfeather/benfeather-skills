@@ -8,6 +8,7 @@ import { editorWriteStamp } from '../core/context.ts'
 import { configureMcpHosts } from '../core/mcp-config.ts'
 import { define, z, type Context, jobOf } from '../core/operations.ts'
 import type { Call, Report, Request } from '../workers/mcp.ts'
+import { checkCalls } from './check-calls.ts'
 import { formatFiles } from './format.ts'
 
 export type { Call } from '../workers/mcp.ts'
@@ -128,8 +129,9 @@ function bridgeResults(report: Report | undefined, cut: unknown, log: string): u
 }
 
 /**
- * Makes the calls in order in one bridge session. Once the relay starts, a failure is
- * MCP_TOOL_FAILED or MCP_TRANSPORT_FAILED, a cancel and the memory limit included.
+ * Makes the calls in order in one bridge session, after checking each against the catalogue
+ * (INVALID_ARGUMENT). Once the relay starts, a failure is MCP_TOOL_FAILED or MCP_TRANSPORT_FAILED,
+ * a cancel and the memory limit included.
  */
 export async function godotCall(ctx: Context, calls: readonly Call[]): Promise<unknown> {
   if (config(ctx.ws).editor.mainCheckoutOnly && ctx.ws.isWorktree)
@@ -138,8 +140,9 @@ export async function godotCall(ctx: Context, calls: readonly Call[]): Promise<u
       'Godot MCP calls belong to the main checkout; worktree calls must not reach its editor.',
       { mainRoot: ctx.ws.mainRoot },
     )
-  atomicJson(editorWriteStamp(ctx.ws), { at: Date.now(), calls: calls.map((c) => c.name) })
   const catalog = await godotCatalog(ctx.ws.root)
+  checkCalls(catalog.tools, calls)
+  atomicJson(editorWriteStamp(ctx.ws), { at: Date.now(), calls: calls.map((c) => c.name) })
   const log = bridgeLog(ctx)
   // Each session has its own files, so a session that writes no report can't read an earlier one's.
   const { request, output } = sessionFiles(jobOf(ctx).directory)
@@ -198,7 +201,7 @@ define({
 define({
   name: 'mcp call',
   description:
-    "Call Godot editor tools in order through a bridge server of the toolkit's own, switching on each tool's group, on this checkout's editor only (a worktree's own, never the main checkout's); use it when the session has no native Godot MCP tools, or from a worktree, whose editor native tools don't reach. It stops at the first call that fails. A .tres resource's properties are set and saved with resource_write (execute_code reaches only a running game).",
+    'Call Godot editor tools in order through a bridge server of the toolkit\'s own, switching on each tool\'s group, on this checkout\'s editor only (a worktree\'s own, never the main checkout\'s); use it when the session has no native Godot MCP tools, or from a worktree, whose editor native tools don\'t reach. It checks each call\'s tool and argument keys against mcp catalog first, and stops at the first call that fails. A .tres resource\'s properties are set and saved with resource_write (execute_code reaches only a running game), as in --calls \'{"name":"resource_write","arguments":{"file_path":"res://tuning.tres","properties":{"speed":4.0}}}\'.',
   schema: z
     .object({
       calls: z
@@ -214,7 +217,9 @@ define({
             .strict(),
         )
         .min(1)
-        .describe('The calls to make, in order, in one bridge session.'),
+        .describe(
+          'The calls to make, in order, in one bridge session; each --calls takes one call or an array of them as JSON.',
+        ),
     })
     .strict(),
   job: true,

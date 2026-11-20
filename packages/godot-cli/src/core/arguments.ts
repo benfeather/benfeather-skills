@@ -12,6 +12,7 @@ import type { Operation } from './operations.ts'
 export interface Field {
   readonly type?: string
   readonly anyOf?: readonly Field[]
+  readonly items?: Field
   readonly description?: string
 }
 export type Fields = Readonly<Record<string, Field>>
@@ -32,18 +33,37 @@ export function flag(name: string): string {
 function arrayInput(value: unknown): unknown[] {
   return Array.isArray(value) ? (value as unknown[]) : []
 }
-function convert(field: Field, value: string): unknown {
+// A flag's value parsed as JSON, or INVALID_ARGUMENT naming the flag, what it takes and the value.
+function json(name: string, value: string, takes: string): unknown {
+  try {
+    return JSON.parse(value) as unknown
+  } catch (error) {
+    throw new ToolError(
+      'INVALID_ARGUMENT',
+      `--${flag(name)} takes JSON, ${takes}, not ${value}: ${error instanceof Error ? error.message : String(error)}`,
+    )
+  }
+}
+function convert(name: string, field: Field, value: string): unknown {
   switch (fieldType(field)) {
     case 'number':
     case 'integer':
       return Number(value)
     case 'object':
-      return JSON.parse(value) as unknown
+      return json(name, value, 'an object')
     case undefined:
       return value
     default:
       return value
   }
+}
+
+// The items one value of an array field adds: itself, or for an array of objects (mcp call's
+// --calls), the JSON object it holds or each one of the JSON array it holds.
+function arrayItems(name: string, field: Field, value: string): unknown[] {
+  if (field.items === undefined || fieldType(field.items) !== 'object') return [value]
+  const parsed = json(name, value, 'an object or an array of objects')
+  return Array.isArray(parsed) ? (parsed as unknown[]) : [parsed]
 }
 
 function normalizeBooleans(args: readonly string[], options: ParserOptions): string[] {
@@ -170,10 +190,13 @@ function withPositionals(
     const value = positionals[index]
     if (fieldType(field) === 'array') {
       if (value !== undefined)
-        result[name] = [...arrayInput(result[name]), ...positionals.slice(index)]
+        result[name] = [
+          ...arrayInput(result[name]),
+          ...positionals.slice(index).flatMap((item) => arrayItems(name, field, item)),
+        ]
       return result
     }
-    if (value !== undefined) result[name] = convert(field, value)
+    if (value !== undefined) result[name] = convert(name, field, value)
   }
   if (positionals.length > open.length) throw strayArguments(op, positionals.slice(open.length))
   return result
@@ -217,12 +240,16 @@ function withOptions(
     const name = scan.names.get(token.name)
     if (name === undefined || name === '') continue
     const field = present(properties[name], 'a field')
-    if (fieldType(field) === 'array') result[name] = [...arrayInput(result[name]), token.value]
+    if (fieldType(field) === 'array')
+      result[name] = [
+        ...arrayInput(result[name]),
+        ...arrayItems(name, field, present(token.value, 'an array value')),
+      ]
     else
       result[name] =
         token.value === undefined
           ? !present(scan.args[token.index], 'an argument').endsWith('=false')
-          : convert(field, token.value)
+          : convert(name, field, token.value)
   }
   return result
 }
