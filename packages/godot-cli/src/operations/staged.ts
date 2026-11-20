@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join, relative } from 'node:path'
+import { basename, dirname, join, relative } from 'node:path'
 
 import { cleanEnv, ToolError, type Workspace } from 'dev-runtime'
 
@@ -144,8 +144,9 @@ async function withoutUnstaged<T>(ws: Workspace, dir: string, action: () => Prom
 /**
  * Runs the action on the staged tree: sets aside the working tree's unstaged changes to tracked
  * files in a patch, and the untracked files git doesn't ignore in a directory, both under the
- * checkout's state, so the checks read what the commit holds, and puts them back after. What a
- * killed gate left behind stops the next until it is put back.
+ * checkout's state, so the checks read what the commit holds, and puts them back after. An
+ * untracked .gitignore stays, so what it ignores stays ignored. What a killed gate left behind
+ * stops the next until it is put back.
  */
 export async function onStagedTree<T>(ws: Workspace, action: () => Promise<T>): Promise<T> {
   if (!ws.hasGit) return action()
@@ -165,7 +166,11 @@ export async function onStagedTree<T>(ws: Workspace, action: () => Promise<T>): 
   const others = indexGit(ws, ['ls-files', '--others', '--exclude-standard', '-z'])
   if (others.exitCode !== 0)
     throw new ToolError('GIT_FAILED', others.stderr.toString().trim(), { args: ['ls-files'] })
-  const untracked = others.stdout.toString().split('\0').filter(Boolean)
+  // An untracked .gitignore stays: moved aside, the files it ignores would show to the checks.
+  const untracked = others.stdout
+    .toString()
+    .split('\0')
+    .filter((path) => path !== '' && basename(path) !== '.gitignore')
   if (untracked.length === 0) return withoutUnstaged(ws, dir, action)
   try {
     moveFiles(ws.root, aside, untracked)
