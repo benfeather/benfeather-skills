@@ -64,6 +64,15 @@ const memoryBranch = `  *steady.gd) exec "${process.execPath}" -e "${holdMemory(
   *grows.gd) exec "${process.execPath}" -e "${holdMemory(2048, 100)}" ;;
 `
 
+// sweep_error.gd, as a seed sweep's script, logs a SCRIPT ERROR and its location in the shard from
+// seed 0, then never exits, as Godot doesn't; any other shard passes its seeds.
+const sweepBranch = `  *sweep_error.gd)
+    case "$all" in
+      *" -- 0 "*) echo 'Seed 0: ok'; echo 'SCRIPT ERROR: Invalid call. Nonexistent function "spawn" in base "Nil".'; echo '          at: run_seed (res://sweep_error.gd:12)'; sleep 30 & wait; exit 0 ;;
+      *) echo 'Sweep: 2 seeds, 0 failed'; exit 0 ;;
+    esac ;;
+`
+
 /**
  * Writes a stand-in engine to .tmp/godot under root and returns its path: a version, an import that
  * writes the class cache, warning settings, a type check (failing to compile when the project holds
@@ -76,11 +85,11 @@ const memoryBranch = `  *steady.gd) exec "${process.execPath}" -e "${holdMemory(
  * engine run's runner (GODOT_DEV_SCRIPT) doesn't; compile_error.gd logs a compile error and idles,
  * as Godot does on a -s script that doesn't compile; floods.gd and a child it starts, whose pid it
  * writes to flood.pid, print without end; error_then_hang.gd logs a SCRIPT ERROR and no_display.gd
- * Godot's failed display, each then never exiting, as Godot doesn't; shows_display.gd prints its
- * arguments and display; prints_log.gd prints the project's printed.log, exiting 1 when the project
- * holds fail; steady.gd holds 64 MB resident for a second and grows.gd grows to 2 GB, 32 MB each
- * 100 ms: a quarter of the watchdog's poll, so the watchdog, not a systemd scope, stops it past 1
- * GB.
+ * Godot's failed display, each then never exiting, as Godot doesn't; sweep_error.gd is a seed
+ * sweep's script (see sweepBranch); shows_display.gd prints its arguments and display;
+ * prints_log.gd prints the project's printed.log, exiting 1 when the project holds fail; steady.gd
+ * holds 64 MB resident for a second and grows.gd grows to 2 GB, 32 MB each 100 ms: a quarter of the
+ * watchdog's poll, so the watchdog, not a systemd scope, stops it past 1 GB.
  */
 export function fakeEngine(root: string): string {
   const path = join(root, '.tmp/godot')
@@ -132,7 +141,7 @@ case "$script" in
       echo saved > "$project/$path"
     done
     exit 0 ;;
-${memoryBranch}${gutBranch}  *) exit 0 ;;
+${memoryBranch}${sweepBranch}${gutBranch}  *) exit 0 ;;
 esac
 `,
   )

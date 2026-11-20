@@ -2,7 +2,8 @@ import '../src/operations/index.ts'
 import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../src/core/operations.ts'
-import { fixture } from './fixtures.ts'
+import { fakeEngine } from './fake-engine.ts'
+import { fixture, isolation, restoreEnv } from './fixtures.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
 afterEach(() => {
@@ -20,3 +21,29 @@ it('seed sweep needs a script, given or configured, and one that exists', async 
       ?.code,
   ).toBe('FILE_NOT_FOUND')
 })
+
+it.skipIf(!isolation)(
+  "seed sweep stops a shard at its script's error and fails, naming the error and its line",
+  async () => {
+    const f = fixture({
+      'project.godot': '[application]\n',
+      'sweep_error.gd': 'extends SceneTree\n',
+    })
+    fixtures.push(f)
+    const before = process.env['GODOT']
+    process.env['GODOT'] = fakeEngine(f.ws.root)
+    try {
+      const started = Date.now()
+      const input = { first: 0, count: 4, shards: 2, script: 'sweep_error.gd' }
+      const { error } = await execute('seed sweep', input, f.ws.root)
+      // The fake idles 30 s after its error, as Godot does on a -s script that never reaches quit().
+      expect((Date.now() - started) / 1000).toBeLessThan(15)
+      expect(error?.code).toBe('SWEEP_FAILED')
+      expect(error?.message).toContain('SCRIPT ERROR: Invalid call.')
+      expect(error?.message).toContain('at: run_seed (res://sweep_error.gd:12)')
+    } finally {
+      restoreEnv('GODOT', before)
+    }
+  },
+  60_000,
+)
