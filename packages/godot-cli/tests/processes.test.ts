@@ -155,6 +155,17 @@ it('log waits account for replacement/truncation and process exit', async () => 
   await expect(waitForLog(log, /missing/u, { ended: () => true })).rejects.toThrow('ended')
 })
 
+it('a log wait still matches a line its process wrote just before it ended', async () => {
+  const f = setup(),
+    log = join(f.ws.root, 'run.log')
+  writeFileSync(log, 'starting\n')
+  const lastWords = () => {
+    writeFileSync(log, 'starting\nready\n')
+    return true
+  }
+  expect(await waitForLog(log, /ready/u, { ended: lastWords })).toBe('ready')
+})
+
 it('static stdin preserves literal bytes without a shell or shared file', async () => {
   const result = await run(['cat'], { cwd: process.cwd(), input: '`literal` $(data)\nsecond line' })
   expect(result.exitCode).toBe(0)
