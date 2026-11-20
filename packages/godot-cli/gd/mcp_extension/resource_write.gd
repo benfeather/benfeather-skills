@@ -16,8 +16,9 @@ const ValueFit := preload("value_fit.gd")
 const UNIFORM := "shader_parameter/"
 ## The usage of an inspector header, which names no property.
 const HEADERS := PROPERTY_USAGE_CATEGORY | PROPERTY_USAGE_GROUP | PROPERTY_USAGE_SUBGROUP
-## What to do when the editor's copy and the file disagree.
-const REFRESH := "Run editor_refresh on the file to reload the editor's copy, or save it; retry."
+## What to do when the editor's copy and the file disagree; editor_refresh doesn't reload a held
+## resource.
+const REFRESH := "Reopen what holds the file in the editor to reload it, or save its copy; retry."
 
 
 ## {"ok": true, "data": the success's fields}, or {"ok": false, "code", "message", "hint"}.

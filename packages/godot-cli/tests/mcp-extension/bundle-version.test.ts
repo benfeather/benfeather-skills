@@ -16,7 +16,7 @@ const bundleDir = join(import.meta.dirname, '../../gd/mcp_extension')
 const released: Readonly<Record<string, string>> = {
   '7': 'bd5a13fd8d4a1d83b19ff54777869233ea88ffc83feec6aced1d56587c4f25e9',
   '8': 'd9a4d25be6e5730bb796d69ef4cd0b6b7dfb804d97c0471f342edefc74144421',
-  '9': '9e6baa64522085e2259344989d769c4ccb99d3b274d13cf4f357d357234e3073',
+  '9': '43e2e3ae5798af3636c4fef41dd42f0500a6cca05ab9b25b58703df7345ab3d9',
 }
 
 it('records the bundle digest of the shipped VERSION', () => {
