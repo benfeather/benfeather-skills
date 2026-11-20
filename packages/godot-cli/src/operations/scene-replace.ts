@@ -54,9 +54,16 @@ const callResults = z.array(
 
 /** Throws when a script_check reports a script of the install doesn't compile in this editor. */
 function assertCompiles(results: unknown, scripts: ExtensionScripts): void {
+  const checks = (callResults.safeParse(results).data ?? []).filter(
+    (entry) => entry.name === 'script_check',
+  )
   // The batch checks the scripts in order, so the nth script_check result is the nth script's.
-  const failed = (callResults.safeParse(results).data ?? [])
-    .filter((entry) => entry.name === 'script_check')
+  if (checks.length !== scripts.length)
+    throw new ToolError(
+      'EXTENSION_INVALID',
+      `The editor returned ${checks.length} script_check results for the extension's ${scripts.length} scripts, so which compile is unknown.`,
+    )
+  const failed = checks
     .map((entry, index) => ({
       path: scripts[index]?.path,
       text: entry.result?.content[0]?.text ?? '{}',
@@ -65,7 +72,7 @@ function assertCompiles(results: unknown, scripts: ExtensionScripts): void {
   if (failed !== undefined)
     throw new ToolError(
       'EXTENSION_INVALID',
-      `${failed.path ?? extensionPath} doesn't compile in this editor; its script_check said: ${failed.text}`,
+      `${failed.path} doesn't compile in this editor; its script_check said: ${failed.text}`,
     )
 }
 

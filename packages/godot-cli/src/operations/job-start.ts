@@ -82,13 +82,13 @@ export function pendingError(ws: Workspace, request: string, child: ChildProcess
         'JOB_START_PENDING',
         'Job startup did not return within 10 seconds; inspect jobs (job list) before retrying.',
         { request, pid: child.pid },
-        true,
+        { retryable: true },
       )
     : new ToolError(
         'JOB_START_PENDING',
         `The job has not started within 10 seconds: it is waiting for the checkout lease, which ${holder}. It starts once that finishes, and job list shows it then; don't start a duplicate.`,
         { request, pid: child.pid, waitingBehind: holder },
-        true,
+        { retryable: true },
       )
 }
 

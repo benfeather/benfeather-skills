@@ -31,7 +31,7 @@ async function rescan(
       'STALE_CLASS_CACHE',
       `The open editor's class cache ${describeDrift(drift)}, and its rescan failed (${error instanceof Error ? error.message : String(error)}), so the engine steps were skipped: each would fail on those classes. Run godot-dev editor refresh (godot-dev editor restart when the cache still lists deleted classes), then rerun the gate (or commit again).`,
       { classes: driftNames(drift), drift },
-      true,
+      { retryable: true },
     )
   }
 }
@@ -44,7 +44,7 @@ function requireImported(ctx: Context): void {
       'STALE_IMPORTS',
       `${left.length} assets are still stale after the open editor's rescan (${firstNames(left)}), so the engine steps were skipped: each would fail to load them. Read the editor's import errors, fix them, then run godot-dev editor refresh and rerun the gate (or commit again).`,
       { assets: left },
-      true,
+      { retryable: true },
     )
 }
 

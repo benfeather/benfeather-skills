@@ -161,7 +161,7 @@ async function waitForClassCache(ctx: Context, classWaitMs: number, next: string
         drift,
         cache: '.godot/global_script_class_cache.cfg',
       },
-      true,
+      { retryable: true },
     )
 }
 

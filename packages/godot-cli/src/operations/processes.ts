@@ -87,7 +87,7 @@ export async function stopProcess(ctx: Context, name: string): Promise<unknown> 
       'PROCESS_STOP_PENDING',
       `${name} has not stopped; inspect its log before retrying.`,
       record,
-      true,
+      { retryable: true },
     )
   return { stopped: true, name, log: record.log }
 }

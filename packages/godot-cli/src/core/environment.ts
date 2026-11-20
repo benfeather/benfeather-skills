@@ -83,7 +83,7 @@ async function nixEnvironment(ws: Workspace): Promise<Record<string, string | un
       'DEVSHELL_UNAVAILABLE',
       'Cannot enter the pinned development shell.',
       error,
-      true,
+      { retryable: true },
     )
   return Object.fromEntries(
     output
@@ -259,7 +259,7 @@ async function probeVersion(
     'ENGINE_VERSION_UNKNOWN',
     `\`${executable} --version\` ${probeOutcome(attempts.at(-1))} (${attempts.length} tries); its version is unknown. Retry: a loaded machine can stall it.`,
     { executable, attempts },
-    true,
+    { retryable: true },
   )
 }
 

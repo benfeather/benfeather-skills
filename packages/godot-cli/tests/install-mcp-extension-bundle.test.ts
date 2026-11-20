@@ -19,6 +19,7 @@ import { installMcpExtension } from '../src/operations/install-mcp-extension.ts'
 import { extensionPath } from '../src/operations/mcp-extension.ts'
 import {
   addon,
+  mainOutcome,
   bundleWithHelper,
   cleanProjects,
   project,
@@ -49,9 +50,8 @@ it.each([
     { ...editor, installAndCompile: () => Promise.reject(new Error('wrote')) },
     addon,
   ])
-    await expect(installMcpExtension(root, mode)).resolves.toEqual([
-      { path: extensionPath, found: 'current', installed: false, note: null },
-    ])
+    for (const outcome of await installMcpExtension(root, mode))
+      expect(outcome).toMatchObject({ found: 'current', installed: false, note: null })
   expect(readCopy(file)).toBe(copy)
   expect(statSync(file).mtimeMs).toBe(0)
 })
@@ -73,18 +73,18 @@ it('treats a stamped copy at the shipped VERSION with another body as newer', as
   await expect(
     installMcpExtension(root, { ...editor, refreshExtensions: compatible }),
   ).resolves.toContainEqual(expect.objectContaining({ found: 'newer', installed: false }))
-  const [offline] = await installMcpExtension(root, addon)
+  const offline = mainOutcome(await installMcpExtension(root, addon))
   expect(offline).toMatchObject({ found: 'newer', installed: false })
   expect(offline?.note).toContain('--replace-extension')
   expect(readCopy(file)).toBe(copy)
 })
 
 it.each([
-  ['absent', null],
-  ['an unversioned newer', stamp("extends RefCounted\n# a newer godot-dev's helper\n")],
+  ['absent', null, `held by ${extensionPath} (newer)`],
+  ['an unversioned newer', stamp("extends RefCounted\n# a newer godot-dev's helper\n"), '(newer)'],
 ])(
   'writes no script of a bundle whose main script is newer, with the helper %s',
-  async (_case, helperCopy) => {
+  async (_case, helperCopy, helperNote) => {
     const { root, file, editor } = project(stamp(withVersion(999)))
     const { bundle, helperPath } = bundleWithHelper()
     const helperFile = join(root, helperPath)
@@ -105,6 +105,7 @@ it.each([
     const offline = await installMcpExtension(root, addon, bundle)
     for (const outcome of [...outcomes, ...offline]) expect(outcome.installed).toBe(false)
     expect(offline.find(({ path }) => path === helperPath)?.note).toContain(helperPath)
+    expect(offline.find(({ path }) => path === helperPath)?.note).toContain(helperNote)
     expect(readCopy(file)).toBe(stamp(withVersion(999)))
     expect(readCopy(helperFile)).toBe(helperCopy)
   },
@@ -115,6 +116,9 @@ it.skipIf(process.getuid?.() === 0)(
   async () => {
     const { root, file } = project(unversioned)
     const { bundle, helperPath } = bundleWithHelper()
+    // The helpers are written in name order, so the first is in place when the second fails.
+    const firstHelper = join(dirname(helperPath), 'a_helper.gd')
+    writeFileSync(join(bundle, 'a_helper.gd'), 'extends RefCounted\n')
     const helperFile = join(root, helperPath)
     const helperCopy = stamp('extends Node\n')
     writeFileSync(helperFile, helperCopy)
@@ -122,6 +126,7 @@ it.skipIf(process.getuid?.() === 0)(
     await expect(installMcpExtension(root, addon, bundle)).rejects.toMatchObject({
       code: 'EACCES',
     })
+    expect(readCopy(join(root, firstHelper))).toBeNull()
     expect(readCopy(file)).toBe(unversioned)
     expect(readCopy(helperFile)).toBe(helperCopy)
   },
