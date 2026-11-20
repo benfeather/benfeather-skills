@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync } from 'node:fs'
-import { isAbsolute, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 
 import {
   atomicJson,
@@ -9,11 +9,9 @@ import {
   type Workspace,
   alive,
   processIdentity,
-  waitForLog,
 } from 'dev-runtime'
 import { z } from 'zod'
 
-import { localPath } from '../core/context.ts'
 import { define, type Context } from '../core/operations.ts'
 
 export interface ManagedProcess {
@@ -129,56 +127,4 @@ define({
     managedProcesses(ctx.ws)
       .filter((p) => !p.name.endsWith('.request'))
       .map((p) => ({ ...p, alive: alive(p.pid, p.identity) })),
-})
-/** The log `wait` reads: an absolute path as given, anywhere; a relative one inside the checkout. */
-function watchedPath(ctx: Context, file: string): string {
-  return isAbsolute(file) ? file : localPath(ctx.ws, file)
-}
-
-/** Ends a wait once the given process does; without one the wait runs out its timeout. */
-function endedWith(pid: number | undefined): { ended?: () => boolean } {
-  return pid === undefined ? {} : { ended: () => !alive(pid) }
-}
-
-define({
-  name: 'wait',
-  description:
-    "Wait for a line matching a pattern in a log, surviving truncation and replacement, and return it; fails at the timeout or once a given process ends. Use it instead of sleeping. It only reads, so an absolute path may lie outside the checkout, such as a host's background-task output file.",
-  schema: z
-    .object({
-      file: z
-        .string()
-        .describe(
-          'The log to watch: relative to the checkout, or an absolute path anywhere (it is only read).',
-        ),
-      pattern: z.string().describe('A JavaScript regular expression a line must match.'),
-      timeout: z.coerce
-        .number()
-        .positive()
-        .default(300)
-        .describe('Seconds to wait before failing; default 300.'),
-      after: z.coerce
-        .number()
-        .int()
-        .nonnegative()
-        .default(0)
-        .describe('Ignore the first N lines; default 0 reads the log from its start.'),
-      pid: z.coerce
-        .number()
-        .int()
-        .positive()
-        .optional()
-        .describe('Fail as soon as this process ends; default waits out the timeout.'),
-    })
-    .strict(),
-  positional: ['file', 'pattern'],
-  handler: async (ctx, input) => ({
-    // Read-only, so an absolute path outside the checkout is allowed; a relative one stays inside.
-    line: await waitForLog(watchedPath(ctx, input.file), new RegExp(input.pattern, 'u'), {
-      signal: ctx.signal,
-      timeoutMs: input.timeout * 1000,
-      after: input.after,
-      ...endedWith(input.pid),
-    }),
-  }),
 })
