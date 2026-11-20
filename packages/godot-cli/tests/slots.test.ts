@@ -7,8 +7,8 @@ import { afterEach, beforeEach, expect, it } from 'vitest'
 
 import { godotPool } from '../src/core/engine-limits.ts'
 import { engine } from '../src/core/environment.ts'
-import { execute } from '../src/core/operations.ts'
-import { fixture } from './fixtures.ts'
+import { execute, operations } from '../src/core/operations.ts'
+import { defined, fixture } from './fixtures.ts'
 
 let project: ReturnType<typeof fixture>
 beforeEach(() => {
@@ -17,6 +17,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   delete process.env['GODOT_DEV_SLOTS']
+  delete process.env['GODOT_DEV_SLOT_WAIT']
   project.close()
 })
 
@@ -259,3 +260,35 @@ it('an engine run queues for a slot, and its timeout starts once it has one', as
   expect(result.slotWaitMs).toBeGreaterThan(1000)
   expect(poolStatus(godotPool(project.ws)).held).toBe(0)
 })
+
+it.each(['', 'soon'])(
+  'a foreground scenario run, which records a job, waits only its wait when GODOT_DEV_SLOT_WAIT is %j',
+  async (setting) => {
+    const scenario = defined(operations.get('scenario run'))
+    // The real operation's job, lease and wait, with a handler that only takes its slot.
+    operations.set('scenario run', {
+      ...scenario,
+      handler: async (ctx) => {
+        const grant = await takeSlots(ctx.ws, 1, { pool: godotPool(ctx.ws), env: ctx.env })
+        grant.release()
+        return null
+      },
+    })
+    process.env['GODOT_DEV_SLOT_WAIT'] = setting
+    const holder = await takeSlots(project.ws, 3, {
+      pool: godotPool(project.ws),
+      operation: 'verify',
+    })
+    try {
+      const outcome = await Promise.race([
+        execute('scenario run', { names: ['nope'], wait: 1 }, project.ws.root),
+        Bun.sleep(5000).then(() => null),
+      ])
+      expect(outcome?.jobId).toBeTruthy()
+      expect(outcome?.error).toMatchObject({ code: 'RESOURCE_BUSY', retryable: true })
+    } finally {
+      holder.release()
+      operations.set('scenario run', scenario)
+    }
+  },
+)

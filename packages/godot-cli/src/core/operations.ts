@@ -7,6 +7,7 @@ import {
   ToolError,
   type Workspace,
   listJobs,
+  parseSlotWait,
   slotWaitVariable,
   type Job,
   type Result,
@@ -203,7 +204,8 @@ async function claimFor(
  * The context an operation's handler runs in. Holding the checkout lease, it hands it to the
  * godot-dev commands it starts (an extension's inner engine run), which would otherwise wait on it.
  * Its engine launches, and those of the commands it starts, wait `waitMs` for their slots; a finite
- * wait yields to one an outer command already set.
+ * wait yields to a valid one an outer command already set, and a blank or invalid one is replaced,
+ * as a launch inside the job this records would otherwise read it as waiting however long.
  */
 async function operationContext(
   ws: Workspace,
@@ -212,9 +214,8 @@ async function operationContext(
   { dev, leased, waitMs }: Readonly<{ dev: boolean; leased: boolean; waitMs: number }>,
 ): Promise<Context> {
   const env = dev ? await devEnvironment(ws) : process.env
-  const slotWait = Number.isFinite(waitMs)
-    ? (env[slotWaitVariable] ?? String(waitMs / 1000))
-    : String(waitMs)
+  const outer = parseSlotWait(env[slotWaitVariable])
+  const slotWait = String((Number.isFinite(waitMs) ? (outer ?? waitMs) : waitMs) / 1000)
   return {
     ws,
     signal,
