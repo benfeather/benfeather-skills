@@ -210,7 +210,8 @@ async function operationContext(
   const slotWait = String((Number.isFinite(waitMs) ? (outer ?? waitMs) : waitMs) / 1000)
   return {
     ws,
-    signal,
+    // A job's cancel, or its wrapper's end, stops every wait its handler makes (Job.refresh).
+    signal: job ? AbortSignal.any([signal, job.signal]) : signal,
     env: {
       ...env,
       [slotWaitVariable]: slotWait,

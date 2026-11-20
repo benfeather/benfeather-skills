@@ -134,6 +134,8 @@ define({
       script: resolve(import.meta.dirname, '../workers/job.ts'),
       request: job,
       env: ctx.env,
+      // A job started on purpose takes its own checkout lease, not its wrapper's (claim.ts).
+      handovers: ['GODOT_DEV_LEASE_HELD'],
     })
     if (started === null) throw pendingError(ctx.ws, request, child)
     return started
