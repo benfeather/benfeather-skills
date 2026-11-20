@@ -38,6 +38,8 @@ function project() {
     'project.godot': '[application]\n',
     'tiny.tscn': '[gd_scene format=3]\n',
     '.tmp/shot-engine': shotEngine,
+    // A stand-in GPU driver, so the run picks one where no card's is installed (Nix's sandbox).
+    '.tmp/nvidia.json': '{}',
   })
   const engine = join(f.ws.root, '.tmp/shot-engine')
   chmodSync(engine, 0o755)
@@ -48,7 +50,12 @@ function project() {
       f.ws.root,
       'scene shot',
       { scene: 'tiny.tscn', render: 'gpu' },
-      display.env({ GODOT: engine, SHOT_MARK: mark, ...extra }),
+      display.env({
+        GODOT: engine,
+        GODOT_DEV_VULKAN_GPU: join(f.ws.root, '.tmp/nvidia.json'),
+        SHOT_MARK: mark,
+        ...extra,
+      }),
     )
   return { f, mark, display, shoot }
 }
