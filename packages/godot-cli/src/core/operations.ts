@@ -81,9 +81,8 @@ type Definition<S extends z.ZodRawShape> = Readonly<{
   job?: boolean
   exclusive?: boolean
   /**
-   * How long to wait for another operation's checkout lease before failing with its owner: a
-   * fixed time, or one the input gives (its `wait` field). Default 90 s, inside the Bash tool's
-   * 120 s.
+   * How long to wait for another operation's checkout lease before failing with its owner: a fixed
+   * time, or one the input gives (its `wait` field). Default 90 s, inside the Bash tool's 120 s.
    */
   leaseWaitMs?: number | ((input: z.output<z.ZodObject<S>>) => number)
   dev?: boolean
@@ -94,8 +93,8 @@ type Definition<S extends z.ZodRawShape> = Readonly<{
   /** Renders a successful result as plain text; the generic renderer applies otherwise. */
   text?: (data: unknown) => string
   /**
-   * A finished job's verdicts on one line (each run or step, failures first, and how many
-   * passed), which job inspect and job wait show; null when the result holds none.
+   * A finished job's verdicts on one line (each run or step, failures first, and how many passed),
+   * which job inspect and job wait show; null when the result holds none.
    */
   tally?: (result: Result) => string | null
 }>
