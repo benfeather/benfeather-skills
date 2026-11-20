@@ -39,12 +39,13 @@ export type Report = {
   readonly tools?: unknown
 }
 /** A tool call's result as the SDK validates it: isError a boolean, content an array of blocks. */
-export interface ToolResult {
+export type ToolResult = {
   readonly [key: string]: unknown
   readonly isError?: unknown
   readonly content?: unknown
 }
-interface Block {
+/** A content block of a tool's result, as authFailed reads it. */
+type Block = {
   readonly type: string
   readonly text?: string
 }

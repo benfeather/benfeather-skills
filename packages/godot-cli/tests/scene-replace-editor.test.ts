@@ -30,9 +30,10 @@ type Ending = { readonly text: string } | 'unanswered' | 'rpc-error'
 const endings = new Map<string, Ending>()
 /**
  * How a session's relay process ends, by the first tool its batch calls: by itself, killed before
- * it reports, cancelled, timed out or over its memory limit. Unset, it ends by itself.
+ * it reports, cancelled, timed out, over its memory limit, or by itself with a file that isn't a
+ * report. Unset, it ends by itself.
  */
-type ProcessEnd = 'killed' | 'aborted' | 'timed-out' | 'over-memory' | 'no-connection'
+type ProcessEnd = 'killed' | 'aborted' | 'timed-out' | 'over-memory' | 'no-connection' | 'garbled'
 const processEnds = new Map<string, ProcessEnd>()
 const success = (name: string) =>
   name === replaceTool ? '{"success":true,"replacement":"42"}' : '{"success":true,"valid":true}'
@@ -62,6 +63,10 @@ function fakeRelay(command: readonly string[]): ProcessResult {
   const end = processEnds.get(batch[0]?.name ?? '')
   const report =
     end === 'no-connection' ? { ok: false, error: 'connect', results: [] } : relayReport(batch)
+  if (end === 'garbled') {
+    writeFileSync(output, JSON.stringify({ ok: true }))
+    return { command, output: '', log: null, timedOut: false, exitCode: 0 }
+  }
   const result = { command, output: '', log: null, timedOut: end === 'timed-out' }
   if (end === 'killed') return { ...result, exitCode: 137 }
   if (end === 'over-memory') throw new ToolError('MEMORY_LIMIT', 'The relay used too much memory.')
@@ -239,6 +244,7 @@ it.each([
   ['cancelled', 'aborted'],
   ['over its memory limit', 'over-memory'],
   ['unable to reach the editor', 'no-connection'],
+  ['ended with a file that is not a report', 'garbled'],
 ] as const)(
   "says the scene's state is unknown when the save session's relay is %s",
   async (_case, end) => {

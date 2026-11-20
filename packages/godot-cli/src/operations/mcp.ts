@@ -69,11 +69,23 @@ function sessionFiles(directory: string): { request: string; output: string } {
   }
 }
 
-/** The relay's report, or undefined when it wrote none or was cut off while writing it. */
+/** The relay's report as its result file holds it (workers/mcp.ts's Report). */
+const reportFile = z.object({
+  ok: z.boolean(),
+  results: z.array(z.object({ name: z.string(), result: z.unknown() })),
+  error: z.string().optional(),
+  attempted: z.string().optional(),
+  tools: z.unknown().optional(),
+})
+
+/**
+ * The relay's report, or undefined when it wrote none, was cut off while writing it or wrote
+ * something else.
+ */
 function readReport(output: string): Report | undefined {
   if (!existsSync(output)) return undefined
   try {
-    return JSON.parse(readFileSync(output, 'utf8')) as Report
+    return reportFile.safeParse(JSON.parse(readFileSync(output, 'utf8'))).data
   } catch {
     return undefined
   }
