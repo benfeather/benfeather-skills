@@ -78,8 +78,17 @@ it('assets run runs a converter that imports bpy or bmesh through blender-dev ru
   expect(result.data).toMatchObject({ exitCode: 0, output: 'blended --out a.glb\n' })
   expect((await run('asset_tools/converters/scene.py')).ok).toBe(true)
   expect(fake.calls()).toEqual([
-    ['--json', 'run', join(root, 'asset_tools/converters/bones.py'), '--', '--out', 'a.glb'],
-    ['--json', 'run', join(root, 'asset_tools/converters/scene.py'), '--'],
+    [
+      '--json',
+      '--timeout',
+      '600',
+      'run',
+      join(root, 'asset_tools/converters/bones.py'),
+      '--',
+      '--out',
+      'a.glb',
+    ],
+    ['--json', '--timeout', '600', 'run', join(root, 'asset_tools/converters/scene.py'), '--'],
   ])
 })
 

@@ -9,6 +9,9 @@ const blenderResult = z.object({
   error: z.object({ code: z.string(), message: z.string(), details: z.unknown() }).nullable(),
 })
 
+/** A converter's limit, as GDScript's: blender-dev stops it itself, a grace before run() would. */
+const timeoutS = 600
+
 const quote = (word: string) =>
   /^[\w@%+=:,./-]+$/u.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`
 
@@ -46,12 +49,13 @@ export async function runBlenderConverter(
       `This converter imports Blender's modules, so it runs through blender-dev, which is not on the PATH. Install it, or run: ${command.join(' ')}`,
     )
   }
-  const result = await run(['blender-dev', '--json', 'run', path, '--', ...input.forward], {
+  const argv = ['blender-dev', '--json', '--timeout', String(timeoutS), 'run', path, '--']
+  const result = await run([...argv, ...input.forward], {
     cwd: ctx.ws.root,
     env: ctx.env,
     signal: ctx.signal,
     log: jobOf(ctx).log('asset_converter'),
-    timeoutMs: 600000,
+    timeoutMs: (timeoutS + 30) * 1000,
   })
   const answer = lastResult(result.output)
   if (answer === undefined) return requireSuccess(result)
