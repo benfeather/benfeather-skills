@@ -82,6 +82,12 @@ function parseRun(rest: readonly string[]): Command {
 }
 
 /** `job start`, `job wait`, `job status` and `job cancel`. */
+/**
+ * How long `job wait` waits by default: minutes, so one call settles a long bake, yet short of a
+ * 10-minute shell call so the result still prints.
+ */
+export const DEFAULT_WAIT_SECONDS = 540
+
 function parseJob(rest: readonly string[]): Command {
   const [action, ...args] = rest
   const id = args[0]
@@ -95,7 +101,11 @@ function parseJob(rest: readonly string[]): Command {
   if (action === 'cancel') return { kind: 'job cancel', id }
   if (action !== 'wait') throw usage('job takes start, wait, status or cancel.')
   const at = args.indexOf('--timeout')
-  return { kind: 'job wait', id, timeoutS: at === -1 ? 100 : seconds('--timeout', args[at + 1]) }
+  return {
+    kind: 'job wait',
+    id,
+    timeoutS: at === -1 ? DEFAULT_WAIT_SECONDS : seconds('--timeout', args[at + 1]),
+  }
 }
 
 /** The command `name` with the arguments after it. */

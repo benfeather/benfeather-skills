@@ -226,7 +226,10 @@ function logReader(path: string, start: number): () => { text: string; lines: st
   }
 }
 
-/** Waits for a line of the log at `path` to match `pattern`, and returns that line. */
+/**
+ * Waits for a line of the log at `path` to match `pattern`, and returns that line; fails with
+ * PROCESS_ENDED once `ended` says its writer has ended, or WAIT_TIMEOUT at the deadline.
+ */
 export async function waitForLog(
   path: string,
   pattern: RegExp,
@@ -241,10 +244,12 @@ export async function waitForLog(
   const read = logReader(path, options.after ?? 0)
   for (;;) {
     options.signal?.throwIfAborted()
+    // Asked before the read, so a line written just before the process ended still matches.
+    const ended = options.ended?.() === true
     const { text, lines } = read()
     const match = lines.find((line) => pattern.test(line))
     if (match !== undefined) return match
-    if (options.ended?.() === true)
+    if (ended)
       throw new ToolError(
         'PROCESS_ENDED',
         `Process ended before ${pattern} appeared in ${path}`,

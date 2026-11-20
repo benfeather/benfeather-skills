@@ -6,6 +6,7 @@ export { cancelJob, dedicateToJob, Job, jobSignal, jobVariable, runningJob } fro
 export type { JobOptions } from './jobs.ts'
 export {
   inspectJob,
+  JOB_POLL_MS,
   jobChildren,
   jobDirectory,
   listJobs,

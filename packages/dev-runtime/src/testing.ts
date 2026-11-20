@@ -2,3 +2,4 @@
 
 export { isolateTests } from './test-isolation.ts'
 export type { TestIsolation } from './test-isolation.ts'
+export { steppedClock } from './stepped-clock.ts'
