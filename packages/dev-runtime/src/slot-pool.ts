@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node
 import { availableParallelism, homedir } from 'node:os'
 import { basename, join, relative } from 'node:path'
 
+import { forgetVanishedWatches } from './forget-vanished-watches.ts'
 import { holderGone } from './holder-gone.ts'
 import { reapRecord } from './reap-record.ts'
 import type { Workspace } from './workspace.ts'
@@ -146,11 +147,16 @@ function isOld(path: string): boolean {
   }
 }
 
-/** The live records of a folder, removing those of dead processes and unreadable leftovers. */
+/**
+ * The live records of a folder, removing those of dead processes and unreadable leftovers, and
+ * forgetting the watches of records gone from it.
+ */
 export function reap(directory: string): SlotHolder[] {
   mkdirSync(directory, { recursive: true })
   const live: SlotHolder[] = []
-  for (const name of readdirSync(directory)) {
+  const names = readdirSync(directory)
+  forgetVanishedWatches(directory, names)
+  for (const name of names) {
     const path = join(directory, name)
     const record = readRecord(path)
     if (record !== undefined && !holderGone(path, record)) live.push(record)

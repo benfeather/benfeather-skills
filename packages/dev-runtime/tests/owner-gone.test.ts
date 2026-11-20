@@ -2,10 +2,13 @@ import { rmSync, statSync } from 'node:fs'
 
 import { afterEach, expect, it } from 'vitest'
 
+import { beatStamp } from '../src/beat-stamp.ts'
+import { heartbeatTiming } from '../src/heartbeat.ts'
 import { inspectJob } from '../src/index.ts'
 import { jobHeartbeat } from '../src/job-heartbeat.ts'
 import { jobPoll } from '../src/job-poll.ts'
 import { sleptMs } from '../src/slept-ms.ts'
+import { staleOnSight } from '../src/stale-on-sight.ts'
 import { checkout } from './fixtures.ts'
 import { beatAgo, foreignJob } from './foreign-job.ts'
 
@@ -53,3 +56,16 @@ it("a job's poll keeps its heartbeat fresh as time passes", () => {
   due()
   expect(statSync(jobHeartbeat(directory)).mtimeMs).toBeGreaterThan(Date.now() - 60_000)
 })
+
+it.skipIf(process.platform !== 'linux')(
+  "a job's poll stamps its beat with this boot's monotonic time, which a reader past staleMs reads stale",
+  () => {
+    const { directory } = foreignJob(scratch())
+    const later = () => {
+      const now = beatStamp()
+      return now && { ...now, monotonicMs: now.monotonicMs + heartbeatTiming.staleMs + 1 }
+    }
+    expect(staleOnSight(jobHeartbeat(directory), { now: beatStamp })).toBe(false)
+    expect(staleOnSight(jobHeartbeat(directory), { now: later })).toBe(true)
+  },
+)

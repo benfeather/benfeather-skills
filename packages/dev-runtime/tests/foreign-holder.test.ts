@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -69,4 +69,28 @@ describe('beating', () => {
       grant.release()
     }
   })
+})
+
+it('a foreign slot record its owner removed is watched no more once the folder is reaped again', () => {
+  const holders = join(pool().pool.directory, 'holders')
+  mkdirSync(holders, { recursive: true })
+  const holder: SlotHolder & { namespace: string } = {
+    token: 'foreign',
+    pid: 1,
+    identity: processIdentity(1),
+    namespace: elsewhere,
+    slots: 1,
+    covers: 1,
+    operation: 'engine run',
+    checkout: '/elsewhere',
+    job: null,
+    since: new Date().toISOString(),
+  }
+  const file = join(holders, 'foreign.json')
+  writeFileSync(file, JSON.stringify(holder))
+  reap(holders)
+  expect(heartbeatWatches.has(file)).toBe(true)
+  rmSync(file)
+  reap(holders)
+  expect(heartbeatWatches.has(file)).toBe(false)
 })
