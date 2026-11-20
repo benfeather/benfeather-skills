@@ -64,6 +64,8 @@ define({
 })
 ```
 
+A project's operation defined with `job: true` is exclusive unless it says `exclusive: false`: like the built-in ones, it holds the checkout lease while it runs, so `job start` queues it (state `queued`) behind the checkout's other jobs, and the `godot-dev` commands it starts with `ctx.env` (an `engine run`) take the lease it holds rather than wait on it.
+
 ## Runtime
 
 Engine runs take a slot of the repository's engine pool (shared with blender-dev's Blender runs; GPU runs also take the machine's GPU lease), run in a private network namespace (Linux), on a private copy of the project's settings and cache, under a memory cap (`engine.memoryGB`, default 6). Drawn runs (`scene shot`, `scene movie`, drawn scenarios, and an `engine run` given `render` software or gpu) start a private Xvfb display, so nothing opens on the desktop and a locked desktop doesn't matter. An `engine run` is headless by default (Godot gets `--headless`); inside `render run` it draws on that run's display, which `render run` marks in `GODOT_DEV_DISPLAY`. One that still finds no display stops with `DISPLAY_UNAVAILABLE`. Unless given `allowErrors`, an `engine run` also stops at its first `SCRIPT ERROR` rather than wait out its timeout. They pin the Vulkan driver themselves, so `VK_ICD_FILENAMES` and `--gpu-index` don't pick it: `GODOT_DEV_VULKAN_SOFTWARE` and `GODOT_DEV_VULKAN_GPU` name the driver's ICD JSON instead. State, jobs and logs live in the project's `.tmp/godot-dev/`.
