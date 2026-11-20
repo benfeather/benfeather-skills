@@ -52,13 +52,9 @@ function virtual(x11: string, number: number): boolean {
   }
 }
 
-/** The newest Wayland socket in `runtime` that accepts a connection, if any. */
-async function liveWayland(runtime: string): Promise<string | undefined> {
-  const newestFirst = socketsIn(runtime, /^wayland-\d+$/u).toSorted(
-    (a, b) => b.stat.mtimeMs - a.stat.mtimeMs,
-  )
-  for (const socket of newestFirst)
-    if (await accepts(join(runtime, socket.name))) return socket.name
+/** The first of `names` in `folder` whose socket accepts a connection, if any. */
+async function firstLive(folder: string, names: readonly string[]): Promise<string | undefined> {
+  for (const name of names) if (await accepts(join(folder, name))) return name
   return undefined
 }
 
@@ -66,9 +62,9 @@ async function liveWayland(runtime: string): Promise<string | undefined> {
  * The desktop session's display, found from its sockets, for a caller whose environment names none
  * (an agent's shell or an MCP server started outside the session): the newest Wayland socket in the
  * runtime folder that accepts a connection, as a compositor started later replaces an older
- * session's, else the lowest X display that no Xvfb holds (godot-dev's private displays are
- * Xvfb's). The X fallback sets no XAUTHORITY: a plain X session's default `~/.Xauthority` applies,
- * and an Xwayland desktop is reached through its Wayland socket first.
+ * session's, else the lowest X display that accepts and no Xvfb holds (godot-dev's private displays
+ * are Xvfb's). The X fallback sets no XAUTHORITY: a plain X session's default `~/.Xauthority`
+ * applies, and an Xwayland desktop is reached through its Wayland socket first.
  *
  * @param runtime - The session's XDG_RUNTIME_DIR
  * @param x11 - The folder holding X's sockets; X's lock files sit in its parent
@@ -78,11 +74,18 @@ export async function desktopDisplay(
   runtime: string,
   x11 = '/tmp/.X11-unix',
 ): Promise<Readonly<Record<string, string>>> {
-  const wayland = await liveWayland(runtime)
+  const newestFirst = socketsIn(runtime, /^wayland-\d+$/u)
+    .toSorted((a, b) => b.stat.mtimeMs - a.stat.mtimeMs)
+    .map((socket) => socket.name)
+  const wayland = await firstLive(runtime, newestFirst)
   if (wayland !== undefined) return { XDG_RUNTIME_DIR: runtime, WAYLAND_DISPLAY: wayland }
-  const x = socketsIn(x11, /^X\d+$/u)
-    .map((entry) => Number(entry.name.slice(1)))
+  const lowestFirst = socketsIn(x11, /^X\d+$/u)
+    .map((socket) => Number(socket.name.slice(1)))
     .filter((number) => !virtual(x11, number))
-    .toSorted((a, b) => a - b)[0]
-  return x === undefined ? {} : { DISPLAY: `:${x}` }
+    .toSorted((a, b) => a - b)
+  const x = await firstLive(
+    x11,
+    lowestFirst.map((number) => `X${number}`),
+  )
+  return x === undefined ? {} : { DISPLAY: `:${x.slice(1)}` }
 }

@@ -98,6 +98,12 @@ it('skips a newer Wayland socket nothing listens on: a compositor that died leav
   expect(await desktopDisplay(runtime, xDir)).toMatchObject({ WAYLAND_DISPLAY: 'wayland-0' })
 })
 
+it('skips an X socket nothing listens on, as a killed Xvfb leaves', async () => {
+  const { runtime, xDir } = sockets([], ['X4'])
+  await deadSocket(join(xDir, 'X2'))
+  expect(await desktopDisplay(runtime, xDir)).toEqual({ DISPLAY: ':4' })
+})
+
 it("skips an X display an Xvfb holds: godot-dev's private displays are never the desktop", async () => {
   const { root, runtime, xDir } = sockets([], ['X1', 'X5'])
   const xvfb = join(root, 'Xvfb')
