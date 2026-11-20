@@ -33,7 +33,7 @@ export type Request = {
 export type Report = {
   readonly ok: boolean
   readonly results: readonly { readonly name: string; readonly result: unknown }[]
-  readonly error?: string
+  readonly error?: string | undefined
   readonly attempted?: string | undefined
   /** The server's tools, for a request that lists them. */
   readonly tools?: unknown

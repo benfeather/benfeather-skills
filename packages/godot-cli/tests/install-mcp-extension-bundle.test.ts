@@ -145,3 +145,61 @@ it.each(['addons', dirname(extensionPath)])(
     expect(lstatSync(join(root, folder)).isSymbolicLink()).toBe(true)
   },
 )
+
+/** A project at the VERSION before the shipped one, holding a dropped stamped helper with a .uid. */
+function olderWithStale() {
+  const target = project(stamp(withVersion(shippedVersion - 1)))
+  const folder = dirname(target.file)
+  const files = {
+    dropped: join(folder, 'dropped.gd'),
+    unstamped: join(folder, 'mine.gd'),
+    edited: join(folder, 'tweaked.gd'),
+  }
+  writeFileSync(files.dropped, stamp('extends RefCounted\n'))
+  writeFileSync(`${files.dropped}.uid`, 'uid://dropped\n')
+  writeFileSync(files.unstamped, 'extends RefCounted\n')
+  writeFileSync(files.edited, `${stamp('extends RefCounted\n')}# edited by hand\n`)
+  const kept = [files.unstamped, files.edited].map((file) => [file, readCopy(file)] as const)
+  return { target, files, kept }
+}
+
+it.each(['editor', 'addon'] as const)(
+  'removes the stamped scripts an older bundle had and the shipped one lacks in %s mode',
+  async (mode) => {
+    const { target, files, kept } = olderWithStale()
+    const { bundle } = bundleWithHelper()
+    const outcomes = await installMcpExtension(
+      target.root,
+      { editor: target.editor, addon }[mode],
+      bundle,
+    )
+    expect(outcomes).toContainEqual(expect.objectContaining({ found: 'removed', installed: false }))
+    expect(readCopy(files.dropped)).toBeNull()
+    expect(readCopy(`${files.dropped}.uid`)).toBeNull()
+    for (const [file, copy] of kept) expect(readCopy(file)).toBe(copy)
+  },
+)
+
+it('puts back the removed scripts when the editor install fails', async () => {
+  const { target, files } = olderWithStale()
+  const { bundle } = bundleWithHelper()
+  const dropped = readCopy(files.dropped)
+  const failing = {
+    ...target.editor,
+    installAndCompile: () => Promise.reject(new Error('compile failed')),
+    refreshExtensions: compatible,
+  }
+  await expect(installMcpExtension(target.root, failing, bundle)).rejects.toThrow('compile failed')
+  expect(readCopy(files.dropped)).toBe(dropped)
+  expect(readCopy(`${files.dropped}.uid`)).toBe('uid://dropped\n')
+})
+
+it('removes no script while the bundle is at the shipped VERSION', async () => {
+  const { root, file } = project(stamp(shipped))
+  const extra = join(dirname(file), 'extra.gd')
+  writeFileSync(extra, stamp('extends RefCounted\n'))
+  const { bundle } = bundleWithHelper()
+  const outcomes = await installMcpExtension(root, addon, bundle)
+  expect(outcomes.map(({ found }) => found)).not.toContain('removed')
+  expect(readCopy(extra)).not.toBeNull()
+})

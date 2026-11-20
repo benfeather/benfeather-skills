@@ -17,6 +17,31 @@ export type ExtensionWrite = {
   readonly partial?: boolean
 }
 
+/** A stale script the install removes: its path, and its bytes and its .uid's (null for none). */
+export type ExtensionRemoval = {
+  readonly file: string
+  readonly copy: Buffer
+  readonly uid: Buffer | null
+}
+
+/** What an install changes: the scripts it writes and removes, and the folders it creates. */
+export type ExtensionChanges<Write extends ExtensionWrite = ExtensionWrite> = {
+  readonly writes: readonly Write[]
+  readonly removals: readonly ExtensionRemoval[]
+  /** The folders that didn't exist before the install, outermost first. */
+  readonly missingDirs: readonly string[]
+}
+
+/**
+ * Puts back a removed script and its .uid where nothing stands at their paths: one the install
+ * hadn't reached yet is still there, and one written since is left alone.
+ */
+function restoreRemoval({ file, copy, uid }: ExtensionRemoval): void {
+  if (readExtensionCopy(file) === null) writeFileSync(file, copy)
+  const uidFile = `${file}.uid`
+  if (uid !== null && readExtensionCopy(uidFile) === null) writeFileSync(uidFile, uid)
+}
+
 /** Puts back the script's prior bytes, or removes the script when it had none. */
 function putBack(file: string, copy: Buffer | null): void {
   if (copy === null) rmSync(file, { force: true })
@@ -80,11 +105,11 @@ function failureWith(failure: unknown, errors: readonly unknown[]): Error {
 }
 
 /**
- * Restores each attempted write, removes the folders the install created when they are empty, and
- * then refreshes the editor when given a refresh.
+ * Restores each attempted write, puts back each removed script, removes the folders the install
+ * created when they are empty, and then refreshes the editor when given a refresh.
  *
- * @param writes - The scripts the install attempted, with their prior bytes and UID state.
- * @param missingDirs - The folders that didn't exist before the install, outermost first.
+ * @param changes - The scripts the install attempted to write, with their prior bytes and UID
+ *   state, the stale scripts it planned to remove, and the folders it created.
  * @param failure - What stopped the install.
  * @param refresh - Reloads the editor's extensions once the files are back; none offline.
  * @throws The failure itself when the rollback succeeds. When a step of the rollback fails, a
@@ -92,14 +117,16 @@ function failureWith(failure: unknown, errors: readonly unknown[]): Error {
  *   errors) holds the failure and every rollback error.
  */
 export async function restoreExtensionInstall(
-  writes: readonly ExtensionWrite[],
-  missingDirs: readonly string[],
+  { writes, removals, missingDirs }: ExtensionChanges,
   failure: unknown,
   refresh?: () => Promise<unknown>,
 ): Promise<never> {
   const errors = await attemptEach([
     ...writes.map((write) => () => {
       restoreFile(write)
+    }),
+    ...removals.map((removal) => () => {
+      restoreRemoval(removal)
     }),
     ...missingDirs.toReversed().map((dir) => () => {
       removeEmptyDirectory(dir)
