@@ -154,7 +154,11 @@ export function controlProcess(
     timedOut: () => timedOut,
     usage: () =>
       memory && options.usage === true
-        ? { peakMemoryBytes: memory.peakBytes(), gpuSeen: memory.gpuSeen() }
+        ? {
+            peakMemoryBytes: memory.peakBytes(),
+            peakProcessBytes: memory.peakProcessBytes(),
+            gpuSeen: memory.gpuSeen(),
+          }
         : undefined,
     memoryError: (code) => overMemory(child, options, memory, code),
     dispose: () => {

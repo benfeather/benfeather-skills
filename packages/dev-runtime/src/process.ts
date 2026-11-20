@@ -18,9 +18,13 @@ import { childEnvironment, ownProcess, stopSignal } from './process-owner.ts'
 import { controlProcess, stopGroup } from './process-stop.ts'
 import { ToolError } from './tool-error.ts'
 
-/** What the watchdog saw of a run: the most its processes held together, and the GPU's use. */
+/**
+ * What the watchdog saw of a run: the most its processes held together and the most one of them
+ * held (what a per-process limit is held to), and the GPU's use.
+ */
 export interface RunUsage {
   readonly peakMemoryBytes: number
+  readonly peakProcessBytes: number
   /** Whether one of its processes was seen holding a GPU device open (Linux). */
   readonly gpuSeen: boolean
 }

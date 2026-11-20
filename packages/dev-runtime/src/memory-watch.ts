@@ -142,11 +142,13 @@ export function memoryVerdict(
 
 /**
  * A running watchdog: its verdict once the run went past its limit, the most the run held at one
- * measure, whether it was seen drawing on the GPU (when asked to look), and its stop.
+ * measure and the most one of its processes did, whether it was seen drawing on the GPU (when asked
+ * to look), and its stop.
  */
 export interface MemoryWatch {
   readonly error: () => ToolError | undefined
   readonly peakBytes: () => number
+  readonly peakProcessBytes: () => number
   readonly gpuSeen: () => boolean
   readonly stop: () => void
 }
@@ -179,6 +181,7 @@ export function watchMemory(
 ): MemoryWatch {
   let error: ToolError | undefined
   let peak = 0
+  let peakProcess = 0
   let gpu = false
   let ticks = 0
   const timer = setInterval(() => {
@@ -187,6 +190,7 @@ export function watchMemory(
       peak,
       processes.reduce((total, entry) => total + entry.rssBytes, 0),
     )
+    for (const entry of processes) peakProcess = Math.max(peakProcess, entry.rssBytes)
     ticks += 1
     if (lookForGpu && !gpu && ticks % gpuEvery === 1) gpu = holdsGpu(processes.map((p) => p.pid))
     error = memoryVerdict(processes, limit)
@@ -198,6 +202,7 @@ export function watchMemory(
   return {
     error: () => error,
     peakBytes: () => peak,
+    peakProcessBytes: () => peakProcess,
     gpuSeen: () => gpu,
     stop: () => {
       clearInterval(timer)

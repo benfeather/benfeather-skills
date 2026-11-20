@@ -32,7 +32,7 @@ it('a runaway past its limit is stopped MEMORY_LIMIT, naming the setting that ra
   }
 }, 40_000)
 
-it('a run asked for its usage gives its peak memory and that it drew on no GPU', async () => {
+it("a run asked for its usage gives its peak memory, its biggest process's, and that it drew on no GPU", async () => {
   const { ws, close } = checkout()
   try {
     const memory = { processBytes: 2 ** 31, totalBytes: 2 ** 31, ...names }
@@ -45,6 +45,12 @@ it('a run asked for its usage gives its peak memory and that it drew on no GPU',
     })
     expect(result.exitCode).toBe(0)
     expect(result.usage?.peakMemoryBytes).toBeGreaterThan(200 * 2 ** 20)
+    expect(result.usage?.peakProcessBytes).toBeGreaterThan(200 * 2 ** 20)
+    expect(result.usage).toMatchObject({
+      peakProcessBytes: expect.any(Number) as number,
+    })
+    const usage = result.usage as { peakProcessBytes: number; peakMemoryBytes: number }
+    expect(usage.peakProcessBytes).toBeLessThanOrEqual(usage.peakMemoryBytes)
     expect(result.usage?.gpuSeen).toBe(false)
   } finally {
     close()
