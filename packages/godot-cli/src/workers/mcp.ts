@@ -9,6 +9,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
 
 import { present } from '../core/narrow.ts'
+import { waitForDiscovery } from './discovery-wait.ts'
 
 /** A tool call the relay makes: the tool's name and its arguments. */
 export type Call = {
@@ -175,8 +176,12 @@ export async function relay(argv: readonly string[]): Promise<void> {
     stderr: 'inherit',
   })
   const signal = stopOnSignals(() => client.close())
-  const callTool: CallTool = (call) =>
+  const send: CallTool = (call) =>
     client.callTool(call, undefined, { timeout: request.callTimeoutMs, signal })
+  const listNames = async () =>
+    (await client.listTools(undefined, { signal })).tools.map((tool) => tool.name)
+  // Until the server pin has NPGameDev/godot-mcp-server#82; discovery-wait.ts says why.
+  const callTool = waitForDiscovery(send, listNames)
   const results: { name: string; result: unknown }[] = []
   try {
     await client.connect(transport)
