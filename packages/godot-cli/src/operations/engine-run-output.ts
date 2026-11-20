@@ -102,7 +102,9 @@ function logEnds(log: string): string | undefined {
     const start = readAt(fd, 0, END_BYTES)
     const end = readAt(fd, size - END_BYTES, END_BYTES)
     const cut = `… ${Math.round((size - 2 * END_BYTES) / 2 ** 20)} MB of output left out here; the log holds it all`
-    return [start.slice(0, start.lastIndexOf('\n')), cut, end.slice(end.indexOf('\n') + 1)].join('\n')
+    return [start.slice(0, start.lastIndexOf('\n')), cut, end.slice(end.indexOf('\n') + 1)].join(
+      '\n',
+    )
   } finally {
     closeSync(fd)
   }
