@@ -96,6 +96,7 @@ function imageSource(ctx: Context, path: string): string {
 /**
  * Where an image command writes: a path in this checkout or, from a worktree, under the main
  * checkout's .tmp, with a relative one taken from the shell's directory.
+ *
  * @throws PATH_OUTSIDE_WORKSPACE naming the path and the checkout, when it lies in neither.
  */
 export function imageOutput(ctx: Context, path: string): string {
