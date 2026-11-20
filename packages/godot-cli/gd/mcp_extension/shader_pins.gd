@@ -5,10 +5,10 @@ extends RefCounted
 ## every save does (ShaderMaterial::_get_property_list), so a resave writes every default and the
 ## material stops following later changes to its shader's defaults.
 
-const SavedValues := preload("saved_values.gd")
+const GodotDevSavedValues := preload("saved_values.gd")
 
 ## The prefix of a ShaderMaterial's parameter lines in a .tres.
-const PARAMETER := SavedValues.PARAMETER
+const PARAMETER := GodotDevSavedValues.PARAMETER
 ## The section id this script gives a .tres's own resource, whose header is [resource].
 const MAIN := "[resource]"
 
@@ -71,7 +71,8 @@ static func sections(
 	var found := {}
 	for index in materials_saved.size():
 		found[now[index]] = {
-			"was": was[index], "defaults": SavedValues.shader_defaults(materials_saved[index])
+			"was": was[index],
+			"defaults": GodotDevSavedValues.shader_defaults(materials_saved[index])
 		}
 	return found
 
@@ -84,7 +85,7 @@ static func _pinned(
 		return asked[key] == null
 	if key in held or not defaults.has(key):
 		return false
-	return SavedValues.same(defaults[key], str_to_var(text))
+	return GodotDevSavedValues.same(defaults[key], str_to_var(text))
 
 
 static func _collect(

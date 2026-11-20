@@ -3,7 +3,7 @@ extends RefCounted
 ## (or the only clip of each), and per pair the tracks only one side has and the transform tracks
 ## that differ most, sampled across the shorter clip.
 
-const Common := preload("res://godot_dev_tools/rig_common.gd")
+const GodotDevCommon := preload("res://godot_dev_tools/rig_common.gd")
 const SAMPLES := 30
 
 
@@ -66,7 +66,10 @@ static func _pair(mine: String, other: String, a: Animation, b: Animation, top: 
 static func _label(animation: Animation, track: int) -> String:
 	return (
 		"%s (%s)"
-		% [animation.track_get_path(track), Common.TRACK_TYPES[animation.track_get_type(track)]]
+		% [
+			animation.track_get_path(track),
+			GodotDevCommon.TRACK_TYPES[animation.track_get_type(track)]
+		]
 	)
 
 

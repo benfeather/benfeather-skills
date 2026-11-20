@@ -4,13 +4,13 @@ extends RefCounted
 ## place after the swap, as an added child's subtree moves under the fresh instance. Lost names what
 ## can't be.
 
-const Plan := preload("plan.gd")
-const ScenePaths := preload("scene_paths.gd")
+const GodotDevPlan := preload("plan.gd")
+const GodotDevScenePaths := preload("scene_paths.gd")
 
 
 ## Whether a stored value's NodePaths may need rewriting: it holds some, and one names the
 ## instance, one of its own nodes or a node the replacement moves, or the node holding them moves.
-static func moves(plan: Plan, from: String, value: Variant) -> bool:
+static func moves(plan: GodotDevPlan, from: String, value: Variant) -> bool:
 	var paths := _node_paths(value)
 	if not paths.is_empty() and plan.is_added(from):
 		return true
@@ -19,8 +19,8 @@ static func moves(plan: Plan, from: String, value: Variant) -> bool:
 
 ## Whether a path from a node, at a path from the root, names a node the replacement replaces or
 ## moves.
-static func _names_moved(plan: Plan, from: String, item: NodePath) -> bool:
-	var at := ScenePaths.resolve(from, item)
+static func _names_moved(plan: GodotDevPlan, from: String, item: NodePath) -> bool:
+	var at := GodotDevScenePaths.resolve(from, item)
 	return plan.is_internal(at) or plan.is_added(at)
 
 
@@ -44,7 +44,7 @@ static func _node_paths(value: Variant) -> Array[NodePath]:
 ## A stored value as it must read once the replacement is made: each NodePath in it, alone or in
 ## an array or a dictionary's values however deep, rewritten (_remap_path), in copies that keep the
 ## containers' types.
-static func rewrite(plan: Plan, at: String, label: String, value: Variant) -> Variant:
+static func rewrite(plan: GodotDevPlan, at: String, label: String, value: Variant) -> Variant:
 	if value is NodePath:
 		return _remap_path(plan, at, label, value)
 	if value is Array:
@@ -59,7 +59,9 @@ static func rewrite(plan: Plan, at: String, label: String, value: Variant) -> Va
 
 ## A dictionary with its values rewritten (rewrite). A key stays as stored, so one that names a
 ## node the replacement replaces or moves goes in lost.
-static func _remap_table(plan: Plan, at: String, label: String, value: Dictionary) -> Dictionary:
+static func _remap_table(
+	plan: GodotDevPlan, at: String, label: String, value: Dictionary
+) -> Dictionary:
 	var table := value.duplicate()
 	for key: Variant in value:
 		if key is NodePath and _names_moved(plan, at, key):
@@ -71,8 +73,10 @@ static func _remap_table(plan: Plan, at: String, label: String, value: Dictionar
 ## One stored path rewritten so it names the same node from its holder's place after the
 ## replacement, the holder at the path from the root given. One that names no node after goes in
 ## lost, labelled, and stays as stored, as do an absolute path and one that leaves the scene.
-static func _remap_path(plan: Plan, at: String, label: String, reference: NodePath) -> NodePath:
-	var resolved := "" if reference.is_empty() else ScenePaths.resolve(at, reference)
+static func _remap_path(
+	plan: GodotDevPlan, at: String, label: String, reference: NodePath
+) -> NodePath:
+	var resolved := "" if reference.is_empty() else GodotDevScenePaths.resolve(at, reference)
 	if resolved.is_empty():
 		return reference
 	var to := plan.path_after(resolved)
@@ -80,6 +84,6 @@ static func _remap_path(plan: Plan, at: String, label: String, reference: NodePa
 		plan.lost.append("%s (%s names no node after the replacement)" % [label, reference])
 		return reference
 	var from := plan.path_after(at)
-	if ScenePaths.resolve(from, reference) == to:
+	if GodotDevScenePaths.resolve(from, reference) == to:
 		return reference
-	return ScenePaths.relative(from, to, reference)
+	return GodotDevScenePaths.relative(from, to, reference)

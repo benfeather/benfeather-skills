@@ -7,10 +7,10 @@ extends RefCounted
 ## to those it held, those set and those that aren't the shader's default (shader_pins.gd); then
 ## reloads the saved file past the cache and fails naming each property it doesn't hold as asked.
 
-const SavedValues := preload("saved_values.gd")
-const ShaderPins := preload("shader_pins.gd")
-const ToolkitReaders := preload("toolkit_readers.gd")
-const ValueFit := preload("value_fit.gd")
+const GodotDevSavedValues := preload("saved_values.gd")
+const GodotDevShaderPins := preload("shader_pins.gd")
+const GodotDevToolkitReaders := preload("toolkit_readers.gd")
+const GodotDevValueFit := preload("value_fit.gd")
 
 ## What to do when the editor's copy and the file disagree; editor_refresh doesn't reload a held
 ## resource, and saving the editor's copy would lose the file's change and, on a ShaderMaterial,
@@ -23,7 +23,7 @@ const REFRESH := (
 
 ## {"ok": true, "data": the success's fields}, or {"ok": false, "code", "message", "hint"}.
 ## [param params] holds file_path, properties and, optionally, the type a new file would take.
-static func write(params: Dictionary, readers: ToolkitReaders) -> Dictionary:
+static func write(params: Dictionary, readers: GodotDevToolkitReaders) -> Dictionary:
 	var path := str(params.get("file_path", ""))
 	var refusal := _path_problem(path)
 	if not refusal.is_empty():
@@ -60,7 +60,7 @@ static func _stale(path: String) -> String:
 	var on_disk := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
 	if on_disk == null:
 		return ""
-	var differs := SavedValues.first_difference(ResourceLoader.load(path), on_disk)
+	var differs := GodotDevSavedValues.first_difference(ResourceLoader.load(path), on_disk)
 	if differs.is_empty():
 		return ""
 	return (
@@ -70,7 +70,9 @@ static func _stale(path: String) -> String:
 
 
 ## {"values": each fitted value, the shader first; "problems"; "warnings"}.
-static func _fit_all(resource: Resource, given: Dictionary, readers: ToolkitReaders) -> Dictionary:
+static func _fit_all(
+	resource: Resource, given: Dictionary, readers: GodotDevToolkitReaders
+) -> Dictionary:
 	var keys: Array = given.keys()
 	# A uniform is looked up on the shader the call sets, so the shader is fitted first.
 	if keys.has("shader"):
@@ -81,11 +83,13 @@ static func _fit_all(resource: Resource, given: Dictionary, readers: ToolkitRead
 	var warnings: Array[String] = []
 	for key: String in keys:
 		var fit: Dictionary
-		if resource is ShaderMaterial and key.begins_with(SavedValues.PARAMETER):
+		if resource is ShaderMaterial and key.begins_with(GodotDevSavedValues.PARAMETER):
 			var shader: Variant = values.get("shader", (resource as ShaderMaterial).shader)
-			fit = _fit_uniform(shader, key.trim_prefix(SavedValues.PARAMETER), given[key], readers)
+			fit = _fit_uniform(
+				shader, key.trim_prefix(GodotDevSavedValues.PARAMETER), given[key], readers
+			)
 		else:
-			fit = ValueFit.fit_property(resource, key, given[key], readers)
+			fit = GodotDevValueFit.fit_property(resource, key, given[key], readers)
 		if not str(fit["error"]).is_empty():
 			problems.append("%s: %s" % [key, fit["error"]])
 			continue
@@ -97,15 +101,15 @@ static func _fit_all(resource: Resource, given: Dictionary, readers: ToolkitRead
 
 ## {"value", "error"}: the value fitted to the uniform's type; null un-pins the parameter.
 static func _fit_uniform(
-	shader: Variant, uniform: String, raw: Variant, readers: ToolkitReaders
+	shader: Variant, uniform: String, raw: Variant, readers: GodotDevToolkitReaders
 ) -> Dictionary:
 	var list: Array = (shader as Shader).get_shader_uniform_list() if shader is Shader else []
-	var declared := ValueFit.declared(list, uniform)
+	var declared := GodotDevValueFit.declared(list, uniform)
 	if declared.is_empty():
 		return {"value": null, "error": "the material's shader has no uniform %s" % uniform}
 	if raw == null:
 		return {"value": null, "error": ""}
-	return ValueFit.fit_entry(raw, declared, readers)
+	return GodotDevValueFit.fit_entry(raw, declared, readers)
 
 
 ## Sets the fitted values, saves, unpins and checks what the saved file holds.
@@ -114,17 +118,17 @@ static func _save(resource: Resource, path: String, values: Dictionary) -> Dicti
 	var before := FileAccess.get_file_as_string(path) if text else ""
 	for key: String in values:
 		resource.set(key, values[key])
-	var materials := ShaderPins.materials(resource)
-	var was := ShaderPins.ids(materials, resource)
+	var materials := GodotDevShaderPins.materials(resource)
+	var was := GodotDevShaderPins.ids(materials, resource)
 	var saved := ResourceSaver.save(resource, path)
 	if saved != OK:
 		var said := "ResourceSaver.save returned %s" % error_string(saved)
 		return _failure("SAVE_FAILED", "%s: %s." % [path, said], said)
 	var dropped := PackedStringArray()
 	if text:
-		var sections := ShaderPins.sections(materials, was, resource)
+		var sections := GodotDevShaderPins.sections(materials, was, resource)
 		var after := FileAccess.get_file_as_string(path)
-		var unpinned := ShaderPins.strip(before, after, sections, values)
+		var unpinned := GodotDevShaderPins.strip(before, after, sections, values)
 		dropped = unpinned["dropped"]
 		if not dropped.is_empty():
 			var file := FileAccess.open(path, FileAccess.WRITE)
@@ -151,15 +155,15 @@ static func _unsaved(path: String, values: Dictionary) -> PackedStringArray:
 	fresh.get_property_list()
 	var defaults: Dictionary = {}
 	if fresh is ShaderMaterial:
-		defaults = SavedValues.shader_defaults(fresh)
+		defaults = GodotDevSavedValues.shader_defaults(fresh)
 	var problems := PackedStringArray()
 	for key: String in values:
 		var asked: Variant = values[key]
 		if asked == null and defaults.has(key):
 			asked = defaults[key]
 		var saved: Variant = fresh.get(key)
-		if not SavedValues.same(asked, saved):
-			var shown := [key, SavedValues.shown(asked), SavedValues.shown(saved)]
+		if not GodotDevSavedValues.same(asked, saved):
+			var shown := [key, GodotDevSavedValues.shown(asked), GodotDevSavedValues.shown(saved)]
 			problems.append("%s asked %s, saved %s" % shown)
 	return problems
 

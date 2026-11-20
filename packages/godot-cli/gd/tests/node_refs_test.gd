@@ -4,16 +4,16 @@ extends "case.gd"
 ## level.tscn instances gun_a.tscn, whose Inner holds the added child; gun_b.tscn has no Inner, so
 ## the child moves to the instance root, and gun_c.tscn has one, so it stays where it was.
 
-const Plan := preload("res://addons/godot_dev_mcp/plan.gd")
-const ReplacePlan := preload("res://addons/godot_dev_mcp/replace_plan.gd")
-const ReplaceSteps := preload("res://addons/godot_dev_mcp/replace_steps.gd")
-const Transaction := preload("res://addons/godot_dev_mcp/transaction.gd")
+const GodotDevPlan := preload("res://addons/godot_dev_mcp/plan.gd")
+const GodotDevReplacePlan := preload("res://addons/godot_dev_mcp/replace_plan.gd")
+const GodotDevReplaceSteps := preload("res://addons/godot_dev_mcp/replace_steps.gd")
+const GodotDevTransaction := preload("res://addons/godot_dev_mcp/transaction.gd")
 const FIXTURES := "res://tests/fixtures/"
 const LEVEL := FIXTURES + "level.tscn"
 
 var _root: Node
-var _plan: Plan
-var _transaction: Transaction
+var _plan: GodotDevPlan
+var _transaction: GodotDevTransaction
 
 
 func finish() -> void:
@@ -107,16 +107,16 @@ func _replace(new_scene: String) -> void:
 	_root = (load(LEVEL) as PackedScene).instantiate(PackedScene.GEN_EDIT_STATE_MAIN)
 	_root.scene_file_path = LEVEL
 	tree.root.add_child(_root)
-	_plan = Plan.new()
+	_plan = GodotDevPlan.new()
 	_plan.root = _root
 	_plan.new_scene = FIXTURES + new_scene
 	_plan.old = _root.get_node("Gun")
-	var refusal := ReplacePlan.instantiate(LEVEL, "Gun", _plan)
+	var refusal := GodotDevReplacePlan.instantiate(LEVEL, "Gun", _plan)
 	if refusal.is_empty():
-		refusal = ReplacePlan.plan_swap(_plan)
+		refusal = GodotDevReplacePlan.plan_swap(_plan)
 	check(refusal.is_empty(), "the replacement isn't refused: %s" % [refusal])
 	if refusal.is_empty():
-		_transaction = ReplaceSteps.transaction_of(_plan)
+		_transaction = GodotDevReplaceSteps.transaction_of(_plan)
 		var problems := _transaction.apply()
 		check(problems.is_empty(), "each step applies: %s" % [problems])
 

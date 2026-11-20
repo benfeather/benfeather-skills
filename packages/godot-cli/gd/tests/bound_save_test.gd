@@ -3,8 +3,8 @@ extends "case.gd"
 ## edited scene no longer holds. saved.tscn instances gun_b.tscn at Gun, as a written replacement
 ## of gun_a.tscn leaves it.
 
-const BoundSave := preload("res://addons/godot_dev_mcp/bound_save.gd")
-const SaveProof := preload("res://addons/godot_dev_mcp/save_proof.gd")
+const GodotDevBoundSave := preload("res://addons/godot_dev_mcp/bound_save.gd")
+const GodotDevSaveProof := preload("res://addons/godot_dev_mcp/save_proof.gd")
 const FIXTURES := "res://tests/fixtures/"
 const SAVED := FIXTURES + "saved.tscn"
 const GUN_A := FIXTURES + "gun_a.tscn"
@@ -49,7 +49,7 @@ func test_a_written_file_without_the_new_scene_is_not_saved() -> void:
 	var gun := _edited(FIXTURES + "level.tscn", GUN_B)
 	var params := _params(gun)
 	params["scene"] = FIXTURES + "level.tscn"
-	var problem := BoundSave.written_problem(gun.get_parent(), params, _proof(true, true))
+	var problem := GodotDevBoundSave.written_problem(gun.get_parent(), params, _proof(true, true))
 	check(not problem.is_empty(), "not saved")
 
 
@@ -58,7 +58,9 @@ func test_a_save_after_an_undo_is_refused() -> void:
 	var undone := _instance(GUN_B)
 	var params := _params(undone)
 	check(_refusal(restored.get_parent(), params) == "INVALID_STATE", "refused as INVALID_STATE")
-	var problem := BoundSave.written_problem(restored.get_parent(), params, _proof(true, true))
+	var problem := GodotDevBoundSave.written_problem(
+		restored.get_parent(), params, _proof(true, true)
+	)
 	check(not problem.is_empty(), "not saved")
 
 
@@ -99,8 +101,8 @@ func _params(replacement: Node) -> Dictionary:
 
 ## What a save left: the file's bytes changed or not, its modified time moved or not, on an editor
 ## that can't tell unsaved scenes until the test says it can.
-func _proof(is_rewritten: bool, is_touched: bool) -> SaveProof:
-	var proof := SaveProof.new()
+func _proof(is_rewritten: bool, is_touched: bool) -> GodotDevSaveProof:
+	var proof := GodotDevSaveProof.new()
 	proof.md5_before = "before"
 	proof.md5_after = "after" if is_rewritten else "before"
 	proof.time_before = 100
@@ -109,10 +111,10 @@ func _proof(is_rewritten: bool, is_touched: bool) -> SaveProof:
 
 
 ## What keeps the save bound to the Gun given from counting as saved.
-func _problem(gun: Node, proof: SaveProof) -> String:
-	return BoundSave.written_problem(gun.get_parent(), _params(gun), proof)
+func _problem(gun: Node, proof: GodotDevSaveProof) -> String:
+	return GodotDevBoundSave.written_problem(gun.get_parent(), _params(gun), proof)
 
 
 ## The code of the guard's refusal, or "" when it lets the save run.
 func _refusal(root: Node, params: Dictionary) -> String:
-	return str(BoundSave.guard(root, params).get("code", ""))
+	return str(GodotDevBoundSave.guard(root, params).get("code", ""))
