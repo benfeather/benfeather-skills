@@ -53,25 +53,24 @@ interface CommandNode {
   readonly children: Map<string, CommandNode>
 }
 
-/** The node `name`'s words lead to from `root`, made on the way where missing. */
-function nodeAt(root: CommandNode, name: string): CommandNode {
-  let parent = root
-  for (const word of name.split(' ')) {
-    const child = parent.children.get(word) ?? { children: new Map<string, CommandNode>() }
-    parent.children.set(word, child)
-    parent = child
-  }
-  return parent
-}
-
 function operationTree(): CommandNode {
   const root: CommandNode = { children: new Map() }
-  for (const op of operations.values()) nodeAt(root, op.name).op = op
+  // The node a name's words lead to, made on the way where missing.
+  const nodeAt = (name: string): CommandNode => {
+    let parent = root
+    for (const word of name.split(' ')) {
+      const child = parent.children.get(word) ?? { children: new Map<string, CommandNode>() }
+      parent.children.set(word, child)
+      parent = child
+    }
+    return parent
+  }
+  for (const op of operations.values()) nodeAt(op.name).op = op
   // An operation of the alias's own name, a project's, keeps its words.
   for (const [alias, target] of aliases) {
     const op = operations.get(target)
     if (op === undefined || operations.has(alias)) continue
-    Object.assign(nodeAt(root, alias), { op, alias })
+    Object.assign(nodeAt(alias), { op, alias })
   }
   return root
 }

@@ -2,6 +2,7 @@
 // operation of that name; an argument error names the operations ending in the same word.
 import '../src/operations/index.ts'
 import type { CommandDef } from 'citty'
+import { ToolError } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { commandTree, parseArguments, runCommandLine } from '../src/core/command.ts'
@@ -45,6 +46,15 @@ async function routed(argv: readonly string[]): Promise<string[]> {
   return ran
 }
 
+/** The argument error routing `argv` fails with, as its code and message. */
+async function refusal(argv: readonly string[]): Promise<string> {
+  const error: unknown = await routed(argv).then(
+    () => null,
+    (caught: unknown) => caught,
+  )
+  return error instanceof ToolError ? `${error.code}: ${error.message}` : String(error)
+}
+
 it('the old name sweep runs seed sweep, saying it is deprecated, and is left out of the list', async () => {
   const f = fixture()
   fixtures.push(f)
@@ -66,9 +76,10 @@ it('the old name sweep runs seed sweep, saying it is deprecated, and is left out
   expect(ran).toEqual(['seed sweep'])
   expect(operations.has('sweep')).toBe(false)
   const help = defined((commandTree().subCommands as Record<string, CommandDef>)['sweep'])
-  expect(help.meta).toMatchObject({
-    description: expect.stringMatching(/^Deprecated.*seed sweep/u),
-  })
+  expect(help.meta).toHaveProperty('description')
+  expect(String((help.meta as { description: unknown }).description)).toMatch(
+    /^Deprecated.*seed sweep/u,
+  )
 })
 
 it("a project's own sweep wins over the alias, without a notice", async () => {
@@ -89,22 +100,18 @@ it('an argument error names the operations whose last word is the same', async (
   fixtures.push(f)
   projectOperation('animation sweep')
   const failed = await stderrOf(async () => {
-    const result = await execute('sweep', {}, f.ws.root)
-    expect(result.error).toMatchObject({
-      code: 'INVALID_ARGUMENT',
-      message: expect.stringMatching(/did you mean: animation sweep\?/iu),
-    })
+    const { error } = await execute('sweep', {}, f.ws.root)
+    expect(`${error?.code}: ${error?.message}`).toMatch(
+      /^INVALID_ARGUMENT: .*did you mean: animation sweep\?/iu,
+    )
   })
   expect(failed).toContain('deprecated')
-  await expect(routed(['seed', 'sweep', '--nope'])).rejects.toMatchObject({
-    code: 'INVALID_ARGUMENT',
-    message: expect.stringMatching(/did you mean: animation sweep\?/iu),
-  })
-  await expect(routed(['animation', 'sweep', '--nope'])).rejects.toMatchObject({
-    message: expect.stringMatching(/did you mean: seed sweep\?/iu),
-  })
+  expect(await refusal(['seed', 'sweep', '--nope'])).toMatch(
+    /^INVALID_ARGUMENT: .*did you mean: animation sweep\?/iu,
+  )
+  expect(await refusal(['animation', 'sweep', '--nope'])).toMatch(/did you mean: seed sweep\?/iu)
   // An operation no other name shares a last word with gets no hint.
-  await expect(routed(['scenario', 'affected', '--nope'])).rejects.toMatchObject({
-    message: expect.not.stringMatching(/did you mean/iu),
-  })
+  const plain = await refusal(['scenario', 'affected', '--nope'])
+  expect(plain).toMatch(/^INVALID_ARGUMENT: /u)
+  expect(plain).not.toMatch(/did you mean/iu)
 })
