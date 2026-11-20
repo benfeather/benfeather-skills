@@ -6,6 +6,7 @@ import { mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 import {
+  forgetVanishedWatches,
   holderGone,
   holdRecord,
   isStale,
@@ -35,11 +36,13 @@ function ticketFor(directory: string, owner: Owner): string {
 
 /**
  * Whether a ticket is first in line, dropping the tickets of waiters that died waiting (holderGone,
- * by the ticket's own heartbeat).
+ * by the ticket's own heartbeat), and the watches of tickets gone from the line.
  */
 function isFirstInLine(ticket: string): boolean {
   const line = join(ticket, '..')
-  for (const name of readdirSync(line).toSorted()) {
+  const names = readdirSync(line).toSorted()
+  forgetVanishedWatches(line, names)
+  for (const name of names) {
     const path = join(line, name)
     if (path === ticket) return true
     if (!name.endsWith('.json')) continue
