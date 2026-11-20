@@ -103,8 +103,8 @@ static func _fit(resource: Resource, key: String, raw: Variant, coerce: Callable
 
 
 ## The list's entry for the name that isn't an inspector header, or {}.
-static func _declared(list: Array[Dictionary], name: String) -> Dictionary:
-	for entry in list:
+static func _declared(list: Array, name: String) -> Dictionary:
+	for entry: Dictionary in list:
 		if entry["name"] == name and (int(entry.get("usage", 0)) & HEADERS) == 0:
 			return entry
 	return {}
