@@ -1,11 +1,13 @@
 import { join } from 'node:path'
 
-import { ToolError, withGpu } from 'dev-runtime'
+import { fullOutput, ToolError, withGpu } from 'dev-runtime'
 import { z } from 'zod'
 
 import { helperRoot } from '../core/config.ts'
 import { engine } from '../core/environment.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
+import { isRegex, runLines } from './engine-run-output.ts'
+import { engineRunText } from './engine-run-text.ts'
 import { engineRunStop, requireEngineRun } from './engine-run-verdict.ts'
 import { importCacheNote, ensureImportCache } from './godot.ts'
 import { onProvidedDisplay } from './provided-display.ts'
@@ -110,8 +112,17 @@ define({
         .describe(
           'Pass even though Godot logs errors (SCRIPT ERROR, ERROR: lines, leaks), for a command expected to log them; the exit status still counts. Default false: a logged error fails the run.',
         ),
+      grep: z
+        .string()
+        .min(1)
+        .refine(isRegex, 'not a valid JavaScript regular expression')
+        .optional()
+        .describe(
+          "A JavaScript regular expression (one alternation for several: 'FK-grip|measure'): the result's lines are the log's lines it matches, in order, up to 80 with a count of the rest, whether the run passes or fails. Without it, a passing run's lines are its output without the engine's boilerplate (banner, driver lines, editor and import progress, leaks at exit).",
+        ),
     })
     .strict(),
+  text: engineRunText,
   job: true,
   needs: { memory: true },
   exclusive: true,
@@ -128,7 +139,14 @@ define({
       )
     const importCache = await ensureImportCache(ctx)
     const result = await runEngine(ctx, input)
-    requireEngineRun({ result, allowErrors: input.allowErrors, note: importCacheNote(importCache) })
-    return { ...result, ...(importCache ? { importCache } : {}) }
+    const grep = input.grep === undefined ? undefined : new RegExp(input.grep, 'u')
+    const shown = runLines(fullOutput(result), grep)
+    requireEngineRun({
+      result,
+      allowErrors: input.allowErrors,
+      note: importCacheNote(importCache),
+      grep: input.grep === undefined ? undefined : { pattern: input.grep, shown },
+    })
+    return { ...result, ...shown, ...(importCache ? { importCache } : {}), ...(input.grep === undefined ? {} : { grep: input.grep }) }
   },
 })

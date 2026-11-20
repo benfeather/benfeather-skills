@@ -1,5 +1,6 @@
 import { ToolError, fullOutput, type ProcessResult } from 'dev-runtime'
 
+import { type RunLines, runLinesText } from './engine-run-output.ts'
 import { engineErrors } from './godot.ts'
 
 const SHOWN_ERRORS = 12
@@ -40,17 +41,29 @@ export type EngineRun = {
   readonly allowErrors: boolean
   /** Appended to a failure's message: what the import cache's refresh did, if anything. */
   readonly note: string
+  /** The run's grep, if given: its pattern and the lines it matched, which a failure shows too. */
+  readonly grep?: Readonly<{ pattern: string; shown: RunLines }> | undefined
+}
+
+/** A failure's message and details with the grep's lines added, when the run had a grep. */
+function withGrep(grep: EngineRun['grep']) {
+  if (grep === undefined) return { message: '', fields: {} }
+  const text = runLinesText(grep.shown, grep.pattern).replaceAll(/^/gmu, '  ')
+  return { message: `\nLines matching /${grep.pattern}/:\n${text}`, fields: grep.shown }
 }
 
 /**
  * Fails an engine run that found no display, timed out, logged an error (unless allowed) or exited
- * nonzero, naming the first error line and the log.
+ * nonzero, naming the first error line, the log and the lines its grep matched.
  *
  * @throws DISPLAY_UNAVAILABLE, PROCESS_TIMEOUT, ENGINE_ERROR or PROCESS_FAILED, with the result
  */
-export function requireEngineRun({ result, allowErrors, note }: EngineRun): void {
+export function requireEngineRun({ result, allowErrors, note, grep }: EngineRun): void {
   const text = fullOutput(result)
+  const matched = withGrep(grep)
   const log = result.log === null ? '' : ` Log: ${result.log}.`
+  const tail = `${note}${matched.message}`
+  const details = { ...result, ...matched.fields }
   const [display] = matchingLines(text, noDisplay)
   if (display !== undefined)
     throw new ToolError(
@@ -61,13 +74,13 @@ export function requireEngineRun({ result, allowErrors, note }: EngineRun): void
   const errors = allowErrors ? [] : engineErrorLines(text)
   const first = errors.length > 0 ? `, first: ${errors[0]}` : ''
   if (result.timedOut)
-    throw new ToolError('PROCESS_TIMEOUT', `Godot timed out${first}.${log}${note}`, result)
+    throw new ToolError('PROCESS_TIMEOUT', `Godot timed out${first}.${log}${tail}`, details)
   if (errors.length > 0)
     throw new ToolError(
       'ENGINE_ERROR',
-      `Godot exited ${result.exitCode} and logged ${errors.length === SHOWN_ERRORS ? 'at least ' : ''}${errors.length} errors${first} (pass allowErrors if they are expected).${log}${note}`,
-      { ...result, errors },
+      `Godot exited ${result.exitCode} and logged ${errors.length === SHOWN_ERRORS ? 'at least ' : ''}${errors.length} errors${first} (pass allowErrors if they are expected).${log}${tail}`,
+      { ...details, errors },
     )
   if (result.exitCode !== 0)
-    throw new ToolError('PROCESS_FAILED', `Godot exited ${result.exitCode}.${log}${note}`, result)
+    throw new ToolError('PROCESS_FAILED', `Godot exited ${result.exitCode}.${log}${tail}`, details)
 }
