@@ -40,8 +40,11 @@ export interface JobRecord {
   result: unknown
   /** The checkout the job ran in, when a merge or worktree remove copied it here as that went. */
   adoptedFrom?: string
-  /** While it waits for engine slots (slots.ts): how many, and since when. */
-  waiting?: { readonly slots: number; readonly since: string }
+  /**
+   * While it waits for engine slots or the GPU lease (slots.ts): how many engine slots, whether a
+   * launch waits for the GPU, and since when.
+   */
+  waiting?: { readonly slots: number; readonly since: string; readonly gpu?: boolean }
 }
 
 /** Whether a job has yet to finish: queued for the checkout lease, or running. */
