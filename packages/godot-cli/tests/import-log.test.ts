@@ -37,6 +37,13 @@ it("a model's dependency error printed outside a model's reimport fails the impo
   expect([inside.errors.length, inside.warnings.length]).toEqual([0, 1])
 })
 
+it("a model's missing texture warns whether or not Godot names its path", () => {
+  const named =
+    'ERROR: Resource file not found: res://pack/Textures/wood.png (expected type: Texture2D)'
+  const { errors, warnings } = readImportLog(`[  50% ] reimport | crate.fbx\n${named}\n`)
+  expect([errors.length, warnings.length]).toEqual([0, 1])
+})
+
 it('a description spells out the first messages and counts the rest', () => {
   const lines = Array.from({ length: 50 }, (_, index) => `ERROR: message ${index}.`)
   const text = describeImportMessages(readImportLog(lines.join('\n')).errors)

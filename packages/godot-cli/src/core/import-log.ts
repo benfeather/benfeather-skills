@@ -27,11 +27,11 @@ export type ImportLog = {
 }
 
 // The engine errors Godot 4 logs while importing a model (FBX, glTF) whose own dependencies are
-// absent: a material texture missing beside a pack model (its path left empty), and a mesh node with
+// absent: a material texture missing beside a pack model (its path often left empty), and a mesh node with
 // no surfaces. The importer carries on and writes the scene, so these warn while a model reimports;
 // anywhere else, and every other engine error, fails.
 const dependencyErrors: readonly RegExp[] = [
-  /^ERROR: Resource file not found: res:\/\/ \(expected type: Texture2D\)$/u,
+  /^ERROR: Resource file not found: res:\/\/.* \(expected type: Texture2D\)$/u,
   /^ERROR: Can't open file from path '.+\.(?:png|jpe?g|tga|bmp|webp|exr|hdr|dds|ktx2?|svg)'\.$/iu,
   /^ERROR: Condition "surfaces\.is_empty\(\)" is true\. Returning: Ref<ArrayMesh>\(\)$/u,
   /^ERROR: Condition "mesh->get_mesh\(\)->get_mesh\(\)\.is_null\(\)" is true\. Continuing\.$/u,
