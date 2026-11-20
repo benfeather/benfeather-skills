@@ -9,7 +9,7 @@ import { alive, readJson, scopeSupport, ToolError, type Workspace } from 'dev-ru
 
 import type { Session } from './execute.ts'
 import { disown, ownedOn, type OwnedGui } from './gui-owned.ts'
-import type { GuiRequest } from './gui.ts'
+import type { GuiRequest } from './gui-request.ts'
 
 /** The supervisor `startSupervisor` started: its pid, and its systemd scope where it has one. */
 export interface Supervisor {

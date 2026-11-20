@@ -19,6 +19,8 @@ function record(port: number, pid: number): OwnedGui {
     pid: null,
     identity: null,
     unit: null,
+    caller: pid,
+    callerIdentity: processIdentity(pid),
     checkout: '/',
     file: null,
     request: '/nonexistent/request.json',

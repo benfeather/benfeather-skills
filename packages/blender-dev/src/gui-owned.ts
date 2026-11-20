@@ -19,6 +19,9 @@ export interface OwnedGui {
   readonly identity: string | null
   /** The supervisor's systemd scope, which holds it and its Xvfb, where systemd runs. */
   readonly unit: string | null
+  /** The `gui` call waiting on this start, which closes it at its deadline should it not answer. */
+  readonly caller: number
+  readonly callerIdentity: string
   readonly checkout: string
   readonly file: string | null
   /** The supervisor's request, which names its marker, status file and log. */
@@ -51,7 +54,8 @@ export function ownedOn(
   if (!existsSync(path)) return null
   const record = readJson<OwnedGui>(path)
   if (running(record)) return record
-  rmSync(path, { force: true })
+  // Unlocked: a gui call may have just recorded a start of its own here, which stays.
+  if (existsSync(path) && sameStart(readJson<OwnedGui>(path), record)) rmSync(path, { force: true })
   return null
 }
 

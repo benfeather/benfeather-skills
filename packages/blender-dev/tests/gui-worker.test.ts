@@ -3,8 +3,8 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import type { GuiRequest } from '../src/gui-request.ts'
 import { guiCommand, superviseGui } from '../src/gui-worker.ts'
-import type { GuiRequest } from '../src/gui.ts'
 import { fakeBlender, freePort, scratch, withFakes } from './fake.ts'
 
 /** A supervisor request for the fake Blender `blender` on a free port, its files in `dir`. */

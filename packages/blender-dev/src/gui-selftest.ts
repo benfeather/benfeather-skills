@@ -4,7 +4,8 @@
 import { ToolError, type Workspace } from 'dev-runtime'
 
 import type { Session } from './execute.ts'
-import { launchGui, stopGui } from './gui.ts'
+import { stopGui } from './gui-process.ts'
+import { launchGui } from './gui.ts'
 import { execute, isRecord, probe } from './mcp.ts'
 
 /** The ports the selftest tries, after the add-on's default so it never meets a person's session. */

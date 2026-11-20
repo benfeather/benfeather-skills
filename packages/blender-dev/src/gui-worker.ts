@@ -9,7 +9,8 @@ import { atomicJson, cleanEnv, memoryScope, readJson, run, ToolError, withSlots 
 import { pythonDir } from './blender.ts'
 import { checkout } from './checkout.ts'
 import { startDisplay, type PrivateDisplay } from './gui-display.ts'
-import { guiMemory, type GuiRequest } from './gui.ts'
+import type { GuiRequest } from './gui-request.ts'
+import { guiMemory } from './gui.ts'
 import { blenderPool } from './limits.ts'
 
 /** How long GUI Blender may stay open: a week. */
@@ -62,7 +63,10 @@ export async function superviseGui(request: Readonly<GuiRequest>): Promise<numbe
         if (display === null) return { exitCode: 1 }
       }
       // Stopped while its display started: don't start Blender.
-      if (stop.signal.aborted) return { exitCode: 143 }
+      if (stop.signal.aborted) {
+        display?.stop()
+        return { exitCode: 143 }
+      }
       atomicJson(request.marker, { version: 1, state: 'running', command })
       try {
         return await run(command, {

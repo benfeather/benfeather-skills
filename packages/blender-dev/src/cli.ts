@@ -10,8 +10,8 @@ import { checkout } from './checkout.ts'
 import { checkLines } from './checks.ts'
 import { doctor } from './doctor.ts'
 import { asResult, blenderRun, failureResult, runLog, runRequest, type Session } from './execute.ts'
-import { guiSelftest } from './gui-selftest.ts'
-import { defaultGuiTimeoutS, launchGui, stopGui } from './gui.ts'
+import { dispatchGui, type GuiCommand } from './gui-command.ts'
+import { defaultGuiTimeoutS } from './gui.ts'
 import { jobStatus, startJob, stopJob, waitJob } from './jobs.ts'
 import { renderResult } from './output.ts'
 
@@ -47,24 +47,10 @@ options:
   --timeout SECONDS   a run's limit (run: 3600; checks: 600 to 900)`
 
 type JobCommand = Extract<Command, { kind: `job ${string}` }>
-type GuiCommand = Extract<Command, { kind: 'gui' | `gui ${string}` }>
 
 const isJob = (command: Command): command is JobCommand => command.kind.startsWith('job ')
 const isGui = (command: Command): command is GuiCommand =>
   command.kind === 'gui' || command.kind.startsWith('gui ')
-
-/** A `gui` command's data, run in `ws`, waiting `timeoutS` for the add-on. */
-function dispatchGui(
-  command: GuiCommand,
-  timeoutS: number,
-  session: Readonly<Session>,
-  ws: Workspace,
-): Promise<unknown> {
-  if (command.kind === 'gui stop') return stopGui(session, command.port)
-  if (command.kind === 'gui selftest') return guiSelftest(session, ws, command.port, timeoutS)
-  const file = command.file === undefined ? {} : { file: command.file }
-  return launchGui(session, ws, { port: command.port, desktop: command.desktop, timeoutS, ...file })
-}
 
 /** A `job` command's data, run in `ws`. */
 function dispatchJob(

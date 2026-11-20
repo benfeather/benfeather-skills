@@ -26,7 +26,7 @@ import { runLog, type Session } from './execute.ts'
 import { requireXvfb } from './gui-display.ts'
 import { lockPort, own, ownedOn, sameStart, type OwnedGui } from './gui-owned.ts'
 import { startSupervisor, stopOwned } from './gui-process.ts'
-export { stopGui } from './gui-process.ts'
+import type { GuiRequest } from './gui-request.ts'
 import { probe, type BlenderSession } from './mcp.ts'
 
 /** GUI Blender's resident limit, in GB, when BLENDER_DEV_GUI_MEMORY_GB doesn't set one. */
@@ -44,21 +44,6 @@ export function guiMemory(
   if (!Number.isFinite(gb) || gb < 0)
     throw new ToolError('INVALID_ARGUMENT', 'BLENDER_DEV_GUI_MEMORY_GB must be a number of GB.')
   return memoryLimit(gb, 1, { setting: 'BLENDER_DEV_GUI_MEMORY_GB', owner: 'blender-dev-gui' })
-}
-
-/** What the GUI supervisor is asked to start, and where it answers. */
-export interface GuiRequest {
-  readonly cwd: string
-  readonly blender: string
-  readonly file?: string
-  readonly port: number
-  /** Open on the desktop's display, not a private Xvfb one. */
-  readonly desktop?: boolean
-  /** Gui_start.py's answer: the add-on listening, or why not. */
-  readonly status: string
-  /** The supervisor's answer once it holds a slot and Blender starts. */
-  readonly marker: string
-  readonly log: string
 }
 
 /**
@@ -147,7 +132,7 @@ function timeoutError(
 ) {
   const fate = closed
     ? 'so it was closed'
-    : `and the blender-dev gui call that started it closes it at its own deadline (\`blender-dev gui stop --port ${record.port}\` closes it now)`
+    : `and the blender-dev gui call that started it closes it at its own deadline, or the next gui call on port ${record.port} should that call be gone (\`blender-dev gui stop --port ${record.port}\` closes it now)`
   if (!existsSync(request.marker))
     return new ToolError(
       'GUI_TIMEOUT',
@@ -201,10 +186,9 @@ async function answered(
 async function awaitReady(
   env: Session['env'],
   start: Readonly<Start>,
-  timeoutS: number,
+  { timeoutS, deadline }: Readonly<Timing>,
 ): Promise<Ready> {
   const { record, request, started } = start
-  const deadline = Date.now() + timeoutS * 1000
   for (;;) {
     const done = await answered(env, record, request, !started)
     if (done !== null) return done
@@ -255,6 +239,12 @@ function reuse(
   })
 }
 
+/** How long a `gui` call waits in all, and the Date.now it gives up at, its lock wait included. */
+interface Timing {
+  readonly timeoutS: number
+  readonly deadline: number
+}
+
 /** A GUI Blender starting on a port: its record and request, and whether this call started it. */
 interface Start {
   readonly record: OwnedGui
@@ -273,6 +263,7 @@ export async function launchGui(
   ws: Workspace,
   options: Readonly<GuiOptions>,
 ): Promise<Ready> {
+  const deadline = Date.now() + options.timeoutS * 1000
   const unlock = await lockPort(
     session.env,
     options.port,
@@ -285,9 +276,10 @@ export async function launchGui(
     unlock()
   }
   if (!('record' in start)) return start
+  const timing = { timeoutS: options.timeoutS, deadline }
   return start.started
-    ? readyOrStop(session.env, start, options.timeoutS)
-    : awaitReady(session.env, start, options.timeoutS)
+    ? readyOrStop(session.env, start, timing)
+    : awaitReady(session.env, start, timing)
 }
 
 /**
@@ -313,10 +305,18 @@ async function claim(
       'ADDON_NOT_CONNECTING',
       `The GUI Blender blender-dev started on port ${port} (pid ${owned.pid}) no longer answers there. \`blender-dev gui stop --port ${port}\` closes it; then start again.`,
     )
-  if (owned !== null)
-    return { record: owned, request: readJson<GuiRequest>(owned.request), started: false }
-  return startOn(session, ws, options)
+  if (owned === null) return startOn(session, ws, options)
+  const request = readJson<GuiRequest>(owned.request)
+  if (alive(owned.caller, owned.callerIdentity)) return { record: owned, request, started: false }
+  // Its caller is gone (killed by its shell's timeout), so nothing would close a start that never
+  // answers: this call takes it over, closing it at its own deadline.
+  const record = { ...owned, ...thisCaller() }
+  own(session.env, record)
+  return { record, request, started: true }
 }
+
+/** This process, as the `gui` call a start's record names to close it. */
+const thisCaller = () => ({ caller: process.pid, callerIdentity: processIdentity(process.pid) })
 
 /** Starts GUI Blender's supervisor on `options`, and records it. */
 function startOn(session: Readonly<Session>, ws: Workspace, options: Readonly<GuiOptions>): Start {
@@ -351,6 +351,7 @@ function startOn(session: Readonly<Session>, ws: Workspace, options: Readonly<Gu
     pid: null,
     identity: null,
     unit: supervisor.unit,
+    ...thisCaller(),
     checkout: ws.root,
     file: request.file ?? null,
     request: path,
@@ -362,9 +363,9 @@ function startOn(session: Readonly<Session>, ws: Workspace, options: Readonly<Gu
 }
 
 /** Waits for the Blender this call started to answer, closing it when it doesn't. */
-async function readyOrStop(env: Session['env'], start: Readonly<Start>, timeoutS: number) {
+async function readyOrStop(env: Session['env'], start: Readonly<Start>, timing: Readonly<Timing>) {
   try {
-    return await awaitReady(env, start, timeoutS)
+    return await awaitReady(env, start, timing)
   } catch (error) {
     // Its record as it stands, Blender's pid included once known, unless another start's.
     const current = ownedOn(env, start.record.port)

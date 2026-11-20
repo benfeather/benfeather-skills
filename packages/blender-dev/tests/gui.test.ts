@@ -1,10 +1,10 @@
-import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import {
   alive,
   poolReport,
   processIdentity,
+  readJson,
   scopeSupport,
   takeSlots,
   type Workspace,
@@ -13,7 +13,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { checkout } from '../src/checkout.ts'
 import { disown, own, ownedOn, type OwnedGui } from '../src/gui-owned.ts'
-import { launchGui, stopGui } from '../src/gui.ts'
+import { stopGui } from '../src/gui-process.ts'
+import { launchGui } from '../src/gui.ts'
 import { blenderPool } from '../src/limits.ts'
 import { execute, probe } from '../src/mcp.ts'
 import { freePort, guiSession as gui, replyOn } from './fake.ts'
@@ -144,7 +145,7 @@ describe("GUI Blender's display", () => {
 })
 
 describe('GUI Blender that fails after it starts', () => {
-  it('closes a Blender whose startup failed, by the pid in its status file', async () => {
+  it('a Blender whose startup failed has ended once the call reports it', async () => {
     const s = gui('missing')
     const ws = checkout(s.cwd)
     const port = await freePort()
@@ -152,8 +153,8 @@ describe('GUI Blender that fails after it starts', () => {
       code: 'ADDON_MISSING',
     })
     const dir = join(ws.state, 'gui')
-    const status = readdirSync(dir).find((name) => name.endsWith('.status.json'))
-    const { pid } = JSON.parse(readFileSync(join(dir, String(status)), 'utf8')) as { pid: number }
+    const [status] = [...new Bun.Glob('*.status.json').scanSync(dir)]
+    const { pid } = readJson<{ pid: number }>(join(dir, String(status)))
     expect(alive(pid)).toBe(false)
   })
 
@@ -201,6 +202,8 @@ function ownedRecord(port: number, pid: number, unit: string | null = null): Own
     pid: unit === null ? pid : null,
     identity: unit === null ? identity : null,
     unit,
+    caller: process.pid,
+    callerIdentity: processIdentity(process.pid),
     checkout: '/',
     file: null,
     request: '/nonexistent/request.json',
@@ -259,6 +262,28 @@ describe('two gui calls on one port', () => {
       owned: true,
     })
     expect(ownedOn(s.env, port)?.pid).toBe(first.pid)
+  })
+})
+
+describe('a start whose calling gui was killed', () => {
+  it('take over a start whose calling gui was killed, closing it at their own deadline', async () => {
+    const s = gui('hang')
+    const ws = checkout(s.cwd)
+    const port = await freePort()
+    const first = launchGui(s, ws, { port, timeoutS: 30 })
+    while (ownedOn(s.env, port) === null) await Bun.sleep(20)
+    // The call that started it is gone, as when its shell's timeout kills it.
+    const gone = Bun.spawnSync(['true']).pid
+    const record = ownedOn(s.env, port) as OwnedGui
+    own(s.env, { ...record, caller: gone, callerIdentity: processIdentity(gone) })
+    await expect(launchGui(s, ws, { port, timeoutS: 1 })).rejects.toMatchObject({
+      code: 'GUI_TIMEOUT',
+      message: expect.stringMatching(/so it was closed/u) as unknown,
+    })
+    expect(alive(record.supervisor, record.supervisorIdentity)).toBe(false)
+    expect(ownedOn(s.env, port)).toBeNull()
+    await expect(first).rejects.toBeInstanceOf(Error)
+    expect(pool(ws).held).toBe(0)
   })
 })
 

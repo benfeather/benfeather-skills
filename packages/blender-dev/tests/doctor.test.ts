@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { checkout } from '../src/checkout.ts'
 import { doctor } from '../src/doctor.ts'
 import { own, ownedOn } from '../src/gui-owned.ts'
-import { launchGui, stopGui } from '../src/gui.ts'
+import { stopGui } from '../src/gui-process.ts'
+import { launchGui } from '../src/gui.ts'
 import { freePort, guiSession } from './fake.ts'
 
 /** Doctor's gui section for `port`. */
@@ -41,6 +42,8 @@ describe('doctor and GUI Blender', () => {
       pid: null,
       identity: null,
       unit: null,
+      caller: gone,
+      callerIdentity: processIdentity(gone),
       checkout: '/',
       file: null,
       request: '/nonexistent/request.json',
