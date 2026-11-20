@@ -11,11 +11,11 @@ import {
 } from 'node:fs'
 import { join, sep } from 'node:path'
 
-import { files, ToolError, fullOutput, requireSuccess, type ProcessResult } from 'dev-runtime'
+import { files, ToolError } from 'dev-runtime'
 import { z } from 'zod'
 
 import { config, helperRoot } from '../core/config.ts'
-import { editorPids, engineErrors } from '../core/environment.ts'
+import { editorPids } from '../core/environment.ts'
 import { planImport, restoreInvalidImports, runImport } from '../core/import-run.ts'
 import { importCacheDrift } from '../core/import-state.ts'
 import { define, type Context } from '../core/operations.ts'
@@ -107,12 +107,6 @@ export async function inEngineProject<T>(
 // logging their engine errors as its own, and copying it back would overwrite the human's layout.
 function notEditorLayout(source: string): boolean {
   return !source.endsWith(`${sep}editor${sep}editor_layout.cfg`)
-}
-
-export function assertEngine(result: ProcessResult, name: string): void {
-  requireSuccess(result)
-  if (engineErrors.test(fullOutput(result)))
-    throw new ToolError('ENGINE_ERROR', `${name} logged an engine error or leak.`, result)
 }
 
 function assertEditorImports(ctx: Context): void {

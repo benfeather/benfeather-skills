@@ -1,4 +1,4 @@
-import { engineErrors } from './environment.ts'
+import { engineErrors } from './engine-errors.ts'
 
 /** One distinct engine error line an import logged, with what it names. */
 export type ImportMessage = {

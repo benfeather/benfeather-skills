@@ -1,6 +1,6 @@
 import { ToolError, fullOutput, type ProcessResult } from 'dev-runtime'
 
-import { engineErrors } from '../core/environment.ts'
+import { engineErrors } from '../core/engine-errors.ts'
 import { type RunLines, runLinesText } from './engine-run-output.ts'
 
 const SHOWN_ERRORS = 12
