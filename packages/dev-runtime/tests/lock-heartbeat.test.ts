@@ -40,7 +40,8 @@ it('a lock held here keeps beating, so a process in another pid namespace sees i
   const directory = join(mkdtempSync(join(tmpdir(), 'lock-heartbeat-')), 'lease')
   made.push(join(directory, '..'))
   expect(takeLock(directory, newOwner('engine run'))).toBe(true)
-  const owner = readOwner(directory)
+  // The holder as a process in another pid namespace reads it.
+  const there = { ...newOwner(''), ...readOwner(directory), namespace: elsewhere }
   vi.advanceTimersByTime(10 * 60_000)
-  expect(isStale(directory, owner && { ...owner, namespace: elsewhere })).toBe(false)
+  expect(isStale(directory, there)).toBe(false)
 })
