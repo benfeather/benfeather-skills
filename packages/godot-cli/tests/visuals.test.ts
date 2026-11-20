@@ -4,9 +4,9 @@ import { join } from 'node:path'
 
 import { git } from 'dev-runtime'
 // image sheet reads screenshots where agents leave them: in its checkout, or, from a worktree, in
-// the main checkout's .tmp, where a coordinator or another agent keeps its shots, or in the
-// project's user:// folder, where scenarios save them by default. It writes only in its own
-// checkout.
+// the main checkout, where a coordinator or another agent keeps its shots, or in the project's
+// user:// folder, where scenarios save them by default. It writes in its own checkout or the main
+// checkout's .tmp.
 import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../src/core/operations.ts'
@@ -73,7 +73,7 @@ it.skipIf(!magick)(
     expect(outside.error?.code).toBe('PATH_OUTSIDE_WORKSPACE')
     const elsewhere = await execute(
       'image sheet',
-      { out: '.tmp/x.png', images: [join(root, 'project.godot')] },
+      { out: '.tmp/x.png', images: [join(root, '../elsewhere.png')] },
       wt,
     )
     expect(elsewhere.error?.code).toBe('PATH_OUTSIDE_WORKSPACE')

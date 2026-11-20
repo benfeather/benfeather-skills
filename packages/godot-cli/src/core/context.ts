@@ -2,13 +2,21 @@
 // paths in it an operation may read and write.
 
 import { existsSync, realpathSync } from 'node:fs'
-import { dirname, isAbsolute, join, resolve, sep } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 import { git, ToolError, type Workspace } from 'dev-runtime'
 
 /** The path git gives `name` in the checkout's git directory (a worktree's own, or the shared one). */
 export const gitPath = (root: string, name: string): string =>
   resolve(root, git(root, ['rev-parse', '--git-path', name]))
+
+/** The roots of the repository's checkouts, as git lists them from `root`: the main checkout first. */
+export function checkoutPaths(root: string): string[] {
+  return git(root, ['worktree', 'list', '--porcelain'])
+    .split('\n')
+    .filter((line) => line.startsWith('worktree '))
+    .map((line) => line.slice('worktree '.length))
+}
 
 export function workspace(cwd = process.cwd()): Workspace {
   let project = resolve(cwd)
@@ -34,9 +42,7 @@ export function workspace(cwd = process.cwd()): Workspace {
   const commonDir = hasGit
     ? realpathSync(resolve(root, git(root, ['rev-parse', '--git-common-dir'])))
     : join(root, '.git')
-  const mainRoot = hasGit
-    ? git(root, ['worktree', 'list', '--porcelain']).split('\n')[0]?.slice('worktree '.length)
-    : root
+  const mainRoot = hasGit ? checkoutPaths(root)[0] : root
   if (mainRoot === undefined || mainRoot === '')
     throw new ToolError('WORKSPACE_NOT_FOUND', 'Git did not identify the main checkout.')
   return {
@@ -71,57 +77,92 @@ export function localPath(ws: Workspace, path: string, mustExist = false): strin
   return full
 }
 
-/**
- * An existing path to read: one in the checkout, or, from a worktree, one under the main checkout's
- * .tmp, where a coordinator or another agent leaves its scratch. A relative path is looked for in
- * the checkout first, then in the main checkout; an absolute one must lie in either. Write with
- * localPath, which keeps to the checkout.
- */
-export function readablePath(ws: Workspace, path: string): string {
-  const scratch = join(ws.mainRoot, '.tmp')
-  const name = path.replace(/^res:\/\//u, '')
-  const full = resolve(ws.root, name)
-  const inside = full === ws.root || full.startsWith(ws.root + sep)
-  // A relative path missing from a worktree may be the coordinator's, in the main checkout.
-  if (inside && (existsSync(full) || isAbsolute(name) || !ws.isWorktree))
-    return localPath(ws, path, true)
-  const shared = isAbsolute(name) ? full : resolve(ws.mainRoot, name)
-  if (!shared.startsWith(scratch + sep))
-    throw new ToolError(
-      'PATH_OUTSIDE_WORKSPACE',
-      `Path is outside this checkout and the main checkout's .tmp: ${path}`,
-    )
-  if (!existsSync(shared))
-    throw new ToolError(
-      'FILE_NOT_FOUND',
-      `No file ${path}${isAbsolute(name) ? '' : ", here or in the main checkout's .tmp"}`,
-    )
-  if (!realpathSync(shared).startsWith(realpathSync(scratch) + sep))
-    throw new ToolError(
-      'PATH_OUTSIDE_WORKSPACE',
-      `Path follows a symlink outside the main checkout's .tmp: ${path}`,
-    )
-  return shared
+/** A folder a path may lie under, as the refusal names it. */
+type Root = Readonly<{ path: string; name: string }>
+
+const under = (folder: string, path: string) => path === folder || path.startsWith(folder + sep)
+
+/** The path with its nearest existing ancestor's symlinks resolved, for a file not yet written. */
+function realTarget(full: string): string {
+  let ancestor = full
+  while (!existsSync(ancestor) && ancestor !== dirname(ancestor)) ancestor = dirname(ancestor)
+  return join(realpathSync(ancestor), relative(ancestor, full))
 }
 
 /**
- * A path to write: one in the checkout, or, from a worktree, an absolute one under the main
- * checkout's .tmp, where a coordinator's brief asks for sheets and shots. A relative path is the
- * checkout's.
+ * The other checkouts a worktree's paths may lie in: git's main checkout and each checkout of the
+ * repository holding this one, as a coordinator's worktree holds the worktrees of its workers.
  */
-export function writablePath(ws: Workspace, path: string): string {
-  const scratch = join(ws.mainRoot, '.tmp')
-  const full = resolve(path)
-  if (!ws.isWorktree || !isAbsolute(path) || !full.startsWith(scratch + sep))
-    return localPath(ws, path)
-  let ancestor = full
-  while (!existsSync(ancestor) && ancestor !== dirname(ancestor)) ancestor = dirname(ancestor)
-  if (!`${realpathSync(ancestor)}${sep}`.startsWith(realpathSync(ws.mainRoot) + sep))
+function otherCheckouts(ws: Workspace): readonly Root[] {
+  if (!ws.isWorktree) return []
+  const listed = ws.hasGit
+    ? checkoutPaths(ws.root)
+        .filter((path) => existsSync(path))
+        .map((path) => realpathSync(path))
+    : []
+  const holding = listed.filter((path) => path !== ws.root && under(path, ws.root))
+  return [
+    { path: ws.mainRoot, name: 'the main checkout' },
+    ...holding
+      .filter((path) => path !== ws.mainRoot)
+      .map((path) => ({ path, name: 'the checkout holding this one' })),
+  ]
+}
+
+/** The folders a path may lie in to be read (`.tmp` false) or written (`.tmp` true). */
+function checkoutRoots(ws: Workspace, tmp: boolean): readonly Root[] {
+  const others = otherCheckouts(ws).map((root) =>
+    tmp ? { path: join(root.path, '.tmp'), name: `${root.name}'s .tmp` } : root,
+  )
+  return [{ path: ws.root, name: 'this checkout' }, ...others]
+}
+
+const named = (roots: readonly Root[]) =>
+  roots.map((root) => `${root.name} (${root.path})`).join(', ')
+
+/** The full path if it lies, symlinks resolved, under one of the roots; else a refusal naming them. */
+function rooted(path: string, full: string, roots: readonly Root[]): string {
+  const real = realTarget(full)
+  if (roots.some((root) => under(realTarget(root.path), real))) return full
+  const link = real === full ? '' : ` (through a symlink, it is ${real})`
+  throw new ToolError('PATH_OUTSIDE_WORKSPACE', `Path is outside ${named(roots)}: ${path}${link}`)
+}
+
+/**
+ * An existing path to read: one anywhere in this checkout or, from a worktree, in the main checkout
+ * or a checkout holding this one, where a coordinator keeps its assets and scratch. A relative path
+ * is this checkout's; a .tmp one missing here is looked for in the others' .tmp, where a
+ * coordinator or another agent leaves its scratch.
+ *
+ * @throws PATH_OUTSIDE_WORKSPACE naming the allowed roots, or FILE_NOT_FOUND.
+ */
+export function readablePath(ws: Workspace, path: string): string {
+  const name = path.replace(/^res:\/\//u, '')
+  const roots = checkoutRoots(ws, false)
+  const here = resolve(ws.root, name)
+  const shared = isAbsolute(name) ? [] : roots.slice(1).map((root) => resolve(root.path, name))
+  const scratch = under(join(ws.root, '.tmp'), here)
+  const full = existsSync(here) || !scratch ? here : (shared.find((s) => existsSync(s)) ?? here)
+  rooted(path, full, roots)
+  if (!existsSync(full))
     throw new ToolError(
-      'PATH_OUTSIDE_WORKSPACE',
-      `Path follows a symlink outside the main checkout: ${path}`,
+      'FILE_NOT_FOUND',
+      `No file ${path}${scratch && shared.length > 0 ? ", here or in another checkout's .tmp" : ''}`,
     )
   return full
+}
+
+/**
+ * A path to write: one in this checkout or, from a worktree, under the .tmp of the main checkout or
+ * a checkout holding this one, where a coordinator's brief asks for sheets and shots. Elsewhere in
+ * those checkouts is theirs to change, so it is readable but not writable. A relative path is this
+ * checkout's.
+ *
+ * @throws PATH_OUTSIDE_WORKSPACE naming the allowed roots.
+ */
+export function writablePath(ws: Workspace, path: string): string {
+  const name = path.replace(/^res:\/\//u, '')
+  return rooted(path, resolve(ws.root, name), checkoutRoots(ws, true))
 }
 
 /**
