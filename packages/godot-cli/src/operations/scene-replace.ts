@@ -101,7 +101,7 @@ const failedCalls = z.object({ results: callResults })
  * The editor route's failure, saying what state the scene is in: unchanged when the replacement
  * failed, replaced but unsaved when the save did, unknown when the bridge returned nothing.
  */
-function editorFailure(error: ToolError, scene: SceneFile): ToolError {
+function editorFailure(error: Readonly<ToolError>, scene: SceneFile): ToolError {
   if (error.code === 'MCP_TRANSPORT_FAILED')
     return new ToolError(
       'EDITOR_STATE_UNKNOWN',

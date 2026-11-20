@@ -470,7 +470,7 @@ func _plan_links(plan: Plan, state: SceneState) -> void:
 		var target := _after(plan, target_path)
 		var missing := _missing_end(source, link.signal_name, target, method)
 		if not missing.is_empty():
-			plan.lost.append("connection %s.%s -> %s.%s (%s)" % [source_path, link.signal_name, target_path, method, missing])
+			plan.lost.append("connection %s from %s to %s on %s (%s)" % [link.signal_name, source_path, method, target_path, missing])
 		else:
 			link.callable = _bound(Callable(target, method), unbinds, binds)
 			if not source.is_connected(link.signal_name, link.callable):

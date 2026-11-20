@@ -84,7 +84,7 @@ it('saves through the extension, bound to the scene and the replacement it made'
   const replace = await editorOpen()
   const result = await replace()
   expect(result.error).toBeNull()
-  const batch = calls[0] ?? []
+  const batch = calls.flat()
   const bound = { scene: 'res://level.tscn', node_path: 'Gun', new_scene: 'res://rifle.tscn' }
   expect(batch.map((call) => call.name).slice(-2)).toEqual([replaceTool, saveTool])
   expect(batch.find((call) => call.name === saveTool)?.arguments).toEqual(bound)
