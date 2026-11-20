@@ -201,7 +201,7 @@ it.each([
 
 const string = { type: 'string' }
 const bound = { scene: string, node_path: string, new_scene: string }
-const command = (method: string, properties: Record<string, unknown>) => ({
+const command = (method: string, properties: Readonly<Record<string, unknown>>) => ({
   method,
   input_schema: { type: 'object', properties, required: Object.keys(properties) },
 })
@@ -213,7 +213,7 @@ it.each([
   ['lacks the save', [replaceCommand], 'EXTENSION_INCOMPATIBLE'],
 ])('with a newer extension that %s, checks it before replacing', async (_case, commands, code) => {
   const { root, f } = project()
-  const copy = `${shipped().replace(shippedVersion(), 'const VERSION := 999')}`
+  const copy = shipped().replace(shippedVersion(), 'const VERSION := 999')
   mkdirSync(dirname(join(root, extensionPath)), { recursive: true })
   writeFileSync(join(root, extensionPath), copy)
   registered = commands

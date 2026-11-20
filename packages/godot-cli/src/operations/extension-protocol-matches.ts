@@ -1,6 +1,10 @@
 import { z } from 'zod'
 
-import type { Call } from './mcp.ts'
+/** A call a caller will send, by tool name, checked against the registered command's schema. */
+export type ProbeCall = {
+  readonly name: string
+  readonly arguments: Readonly<Record<string, unknown>>
+}
 
 // The bridge's report of the extensions_refresh call, whose text is the toolkit's JSON reply:
 // { success, refreshed, commands } (toolkit 1.1.2, extension_watcher.gd).
@@ -41,7 +45,17 @@ const jsonTypes = {
 const jsonType = z.enum(['array', 'boolean', 'integer', 'null', 'number', 'object', 'string'])
 const property = z.object({ type: z.union([jsonType, z.array(jsonType)]) })
 
-function matches(command: z.infer<typeof registeredCommand>, call: Call): boolean {
+type RegisteredCommand = {
+  readonly method: string
+  readonly input_schema?:
+    | {
+        readonly properties: Readonly<Record<string, unknown>>
+        readonly required: readonly string[]
+      }
+    | undefined
+}
+
+function matches(command: RegisteredCommand, call: ProbeCall): boolean {
   if (command.method.replaceAll('.', '_') !== call.name) return false
   const schema = command.input_schema
   const sent = Object.entries(call.arguments)
@@ -59,7 +73,7 @@ function matches(command: z.infer<typeof registeredCommand>, call: Call): boolea
 }
 
 /** Checks whether each call can use a directly available command in the toolkit refresh reply. */
-export function extensionProtocolMatches(reply: unknown, calls: readonly Call[]): boolean {
+export function extensionProtocolMatches(reply: unknown, calls: readonly ProbeCall[]): boolean {
   const result = refreshReply
     .safeParse(reply)
     .data?.find((entry) => entry.name === 'extensions_refresh')?.result

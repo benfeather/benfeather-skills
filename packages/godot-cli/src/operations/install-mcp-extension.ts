@@ -4,10 +4,9 @@ import { dirname, join } from 'node:path'
 import { ToolError } from 'dev-runtime'
 
 import { helperRoot } from '../core/config.ts'
-import { extensionProtocolMatches } from './extension-protocol-matches.ts'
+import { extensionProtocolMatches, type ProbeCall } from './extension-protocol-matches.ts'
 import { extensionSource, type ExtensionState } from './extension-source.ts'
 import { extensionPath } from './mcp-extension.ts'
-import type { Call } from './mcp.ts'
 import { readExtensionCopy } from './read-extension-copy.ts'
 import { restoreExtensionInstall } from './restore-extension-install.ts'
 
@@ -19,7 +18,7 @@ type Mode =
   | { readonly kind: 'addon'; readonly replace: boolean }
   | {
       readonly kind: 'editor'
-      readonly tools: readonly Call[]
+      readonly tools: readonly ProbeCall[]
       readonly installAndCompile: (
         scripts: readonly { readonly path: string; readonly source: string }[],
       ) => Promise<void>
@@ -47,7 +46,16 @@ function missingDirectories(root: string): string[] {
   })
 }
 
-function inspect(root: string, bundle: string, name: string) {
+type Script = {
+  readonly path: string
+  readonly file: string
+  readonly copy: Buffer | null
+  readonly found: ExtensionState
+  readonly stamped: Buffer
+  readonly hadUid: boolean
+}
+
+function inspect(root: string, bundle: string, name: string): Script {
   const path = join(destination, name)
   const file = join(root, path)
   const copy = readExtensionCopy(file)
@@ -55,8 +63,6 @@ function inspect(root: string, bundle: string, name: string) {
   const hadUid = lstatSync(`${file}.uid`, { throwIfNoEntry: false }) !== undefined
   return { path, file, copy, found, stamped, hadUid }
 }
-
-type Script = ReturnType<typeof inspect>
 
 function shouldInstall({ found }: Script, mode: Mode): boolean {
   if (found === 'absent' || found === 'older') return true

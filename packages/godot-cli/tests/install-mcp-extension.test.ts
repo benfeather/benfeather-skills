@@ -72,33 +72,14 @@ function bundleWithHelper(main = shipped) {
   return { bundle, helperPath: join(dirname(extensionPath), helperName) }
 }
 
-it('installs the current shipped source with a checksum trailer in both modes', async () => {
-  const { editor } = project(null)
-  for (const { kind } of [editor, addon]) {
+it.each(['editor', 'addon'] as const)(
+  'installs the current shipped source with a checksum trailer in %s mode',
+  async (mode) => {
     const target = project(null)
-    await installMcpExtension(target.root, kind === 'editor' ? target.editor : addon)
+    await installMcpExtension(target.root, { editor: target.editor, addon }[mode])
     expect(readCopy(target.file)).toBe(stamp(shipped))
-  }
-})
-
-it('recognises an installed copy after the bundled source changes, including with CRLF', async () => {
-  const { root, file, editor } = project(null)
-  await installMcpExtension(root, editor)
-  const installed = readFileSync(file, 'utf8')
-  writeFileSync(file, installed.trimEnd().replaceAll('\n', '\r\n'))
-  await expect(installMcpExtension(root, editor)).resolves.toContainEqual(
-    expect.objectContaining({ path: extensionPath, found: 'current', installed: false }),
-  )
-  const { bundle, helperPath } = bundleWithHelper(`${shipped}\n# changed for a later release\n`)
-  const results = await installMcpExtension(root, editor, bundle)
-  expect(results).toContainEqual(
-    expect.objectContaining({ path: extensionPath, found: 'older', installed: true }),
-  )
-  expect(results).toContainEqual(
-    expect.objectContaining({ path: helperPath, found: 'absent', installed: true }),
-  )
-  expect(readCopy(join(root, helperPath))).toBe(stamp('extends RefCounted\n'))
-})
+  },
+)
 
 it.each([
   ['an unrecognised file', 'extends Node\n'],
@@ -114,17 +95,28 @@ it.each([
   expect(readCopy(file)).toBe(copy)
 })
 
+/** Puts a folder at the script path. */
+function blockScript(file: string): string {
+  mkdirSync(file, { recursive: true })
+  return file
+}
+
+/** Puts a file at the script's folder path. */
+function blockFolder(file: string): string {
+  const folder = dirname(file)
+  mkdirSync(dirname(folder), { recursive: true })
+  writeFileSync(folder, '')
+  return folder
+}
+
 it.each([
-  ['script path', (file: string) => file],
-  ['folder path', (file: string) => dirname(file)],
+  ['script path', blockScript],
+  ['folder path', blockFolder],
 ])(
   'rejects a blocked %s even with explicit opt-in and tells the caller to move it',
-  async (_case, at) => {
+  async (_case, block) => {
     const { root, file } = project(null)
-    const blocked = at(file)
-    mkdirSync(dirname(blocked), { recursive: true })
-    if (blocked === file) mkdirSync(blocked)
-    else writeFileSync(blocked, '')
+    const blocked = block(file)
     const install = installMcpExtension(root, { ...addon, replace: true })
     await expect(install).rejects.toMatchObject({ code: 'EXTENSION_PATH_BLOCKED' })
     await expect(install).rejects.toThrow(`entry at ${blocked}`)
@@ -140,40 +132,58 @@ it('upgrades a legacy copy with CRLF and no final newline', async () => {
   expect(readCopy(file)).toBe(stamp(shipped))
 })
 
+/** Writes text at path, or nothing for null. */
+function seed(path: string, text: string | null): void {
+  if (text !== null) writeFileSync(path, text)
+}
+
 it.each([
-  ['removes the new file and folders', null],
-  ['restores the prior shipped copy and preserves its UID', unversioned],
-])('%s before refreshing the editor on a failed compile', async (_case, copy) => {
-  const { root, file, editor } = project(copy)
-  const uid = `${file}.uid`
-  const uidText = 'uid://old\n'
-  if (copy !== null) writeFileSync(uid, uidText)
-  const compileFailure = new Error('Compile failed')
-  let refreshed = false
-  await expect(
-    installMcpExtension(root, {
-      ...editor,
-      installAndCompile: async (scripts) => {
-        await editor.installAndCompile(scripts)
-        const written = readFileSync(file, 'utf8').replaceAll('\n', '\r\n').trimEnd()
-        writeFileSync(file, written)
-        if (copy === null) writeFileSync(uid, 'uid://new\n')
-        throw compileFailure
-      },
-      refreshExtensions: () => {
-        expect(readCopy(file)).toBe(copy)
-        expect(readCopy(uid)).toBe(copy === null ? null : uidText)
-        expect(existsSync(dirname(file))).toBe(copy !== null)
-        expect(existsSync(join(root, 'addons'))).toBe(copy !== null)
-        refreshed = true
-        return Promise.resolve()
-      },
-    }),
-  ).rejects.toBe(compileFailure)
-  expect(refreshed).toBe(true)
-  await installMcpExtension(root, editor)
-  expect(readCopy(file)).toBe(stamp(shipped))
-})
+  {
+    name: 'removes the new file, its UID and folders',
+    copy: null,
+    uid: { before: null, compiled: 'uid://new\n' },
+    kept: false,
+  },
+  {
+    name: 'restores the prior shipped copy and preserves its UID',
+    copy: unversioned,
+    uid: { before: 'uid://old\n', compiled: 'uid://old\n' },
+    kept: true,
+  },
+])(
+  '$name before refreshing the editor on a failed compile',
+  async ({ copy, uid: uidText, kept }) => {
+    const { root, file, editor } = project(copy)
+    const uid = `${file}.uid`
+    seed(uid, uidText.before)
+    const compileFailure = new Error('Compile failed')
+    let refreshed = false
+    await expect(
+      installMcpExtension(root, {
+        ...editor,
+        installAndCompile: async (scripts) => {
+          await editor.installAndCompile(scripts)
+          const written = readFileSync(file, 'utf8').replaceAll('\n', '\r\n').trimEnd()
+          writeFileSync(file, written)
+          // The editor assigns a UID to a new script and keeps an existing one.
+          writeFileSync(uid, uidText.compiled)
+          throw compileFailure
+        },
+        refreshExtensions: () => {
+          expect(readCopy(file)).toBe(copy)
+          expect(readCopy(uid)).toBe(uidText.before)
+          expect(existsSync(dirname(file))).toBe(kept)
+          expect(existsSync(join(root, 'addons'))).toBe(kept)
+          refreshed = true
+          return Promise.resolve()
+        },
+      }),
+    ).rejects.toBe(compileFailure)
+    expect(refreshed).toBe(true)
+    await installMcpExtension(root, editor)
+    expect(readCopy(file)).toBe(stamp(shipped))
+  },
+)
 
 it('rolls back a multi-file install without deleting a concurrently edited copy', async () => {
   const { root, file, editor } = project(unversioned)

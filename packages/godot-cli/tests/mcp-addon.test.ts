@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { dirname, join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { addonVersion, serverVersion } from '../src/operations/mcp-addon.ts'
 import { extensionPath } from '../src/operations/mcp-extension.ts'
@@ -121,8 +122,9 @@ it.skipIf(Bun.which('python3') === null)(
     writeFileSync(join(root, extensionPath), edited)
     release(f, '1.2.0', { [`${addon}/plugin.cfg`]: 'version="1.2.0"\n' })
     const result = await addon_(root, f)('1.2.0')
-    expect(result.data).toMatchObject({ note: expect.stringContaining(extensionPath) })
-    expect(result.data).toMatchObject({ note: expect.stringContaining('--replace-extension') })
+    const { note } = z.object({ note: z.string() }).parse(result.data)
+    expect(note).toContain(extensionPath)
+    expect(note).toContain('--replace-extension')
     expect(read(root, extensionPath)).toBe(edited)
   },
 )
