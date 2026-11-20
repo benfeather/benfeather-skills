@@ -60,7 +60,7 @@ define({
 })
 define({
   name: 'job wait',
-  description: `Block until the requested job reaches a terminal state: passed, failed, cancelled, or interrupted when its owner dies. A pass with a tally (scenario runs, verify) returns its state, tally and timing. Other jobs, or details: true, return their state, full result and any tally, with process groups available in job inspect. A terminal job is a successful wait even if the job failed. Read its state for the verdict. If the wait times out, it fails with JOB_WAIT_TIMEOUT and reports the job’s current state, slot wait if present, and the command to resume waiting. The default is ${DEFAULT_WAIT_SECONDS} s. In a shell tool, set the tool’s timeout above the wait timeout, or pass a shorter --timeout.`,
+  description: `Block until the requested job reaches a terminal state: passed, failed, cancelled, or interrupted when its owner dies. A pass with a tally (scenario runs, verify) returns its state, tally and timing. Other jobs, or details: true, return their state, full result and any tally, with process groups available in job inspect. Use it instead of polling job inspect in a sleep loop; godot-dev wait matches log lines instead. A terminal job is a successful wait even if the job failed. Read its state for the verdict. If the wait times out, it fails with JOB_WAIT_TIMEOUT and reports the job’s current state, slot wait if present, and the command to resume waiting. The default is ${DEFAULT_WAIT_SECONDS} s. In a shell tool, set the tool’s timeout above the wait timeout, or pass a shorter --timeout.`,
   schema: z
     .object({
       id: jobId,
