@@ -3,7 +3,7 @@ extends RefCounted
 ## The instance root's place: the properties that position a node, which the fresh instance takes
 ## from the old one.
 
-const Plan := preload("plan.gd")
+const GodotDevPlan := preload("plan.gd")
 
 ## The properties that place a node, by the class that has them, in the order they're set.
 const _PLACE: Dictionary[StringName, Array] = {
@@ -28,7 +28,7 @@ const _PLACE: Dictionary[StringName, Array] = {
 
 ## Gives the fresh instance the old one's effective local transform: what the old scene's root
 ## stores, or its class's default. The edited scene's overrides are set over it afterwards.
-static func keep_place(plan: Plan) -> void:
+static func keep_place(plan: GodotDevPlan) -> void:
 	var kind := _kind(plan.old)
 	if kind.is_empty():
 		return

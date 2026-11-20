@@ -3,9 +3,9 @@ extends RefCounted
 ## One replacement as it is planned: the nodes it swaps, what moves, and what it couldn't keep. It
 ## answers which node a path from the scene root names once the swap is made, and at what path.
 
-const Link := preload("link.gd")
-const Move := preload("move.gd")
-const NodeRef := preload("node_ref.gd")
+const GodotDevLink := preload("link.gd")
+const GodotDevMove := preload("move.gd")
+const GodotDevNodeRef := preload("node_ref.gd")
 
 ## The edited scene's root.
 var root: Node
@@ -26,13 +26,13 @@ var new_scene: String
 ## The topmost nodes the edited scene added under the instance, and their paths from the root.
 var added_paths: Array[String] = []
 ## The added children, each moved under the fresh instance.
-var moves: Array[Move] = []
+var moves: Array[GodotDevMove] = []
 ## The instance's own nodes the scene opens as editable children, by path from the instance.
 var editable: Array[NodePath] = []
 ## The node references to set once the swap is made.
-var refs: Array[NodeRef] = []
+var refs: Array[GodotDevNodeRef] = []
 ## The connections to move from the old nodes to the new.
-var links: Array[Link] = []
+var links: Array[GodotDevLink] = []
 ## What the replacement can't keep, one readable line each.
 var lost: Array[String] = []
 
@@ -68,7 +68,7 @@ func node_after(at: String) -> Node:
 ## The path from the scene root of the node a path names once the replacement is made: an added
 ## child's subtree at its new place, any other node at the same path; "" when none stands there.
 func path_after(at: String) -> String:
-	for move: Move in moves:
+	for move: GodotDevMove in moves:
 		if at == move.path or at.begins_with(move.path + "/"):
 			return move.path_after + at.trim_prefix(move.path)
 	return at if node_after(at) != null else ""

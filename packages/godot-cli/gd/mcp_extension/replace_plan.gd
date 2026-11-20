@@ -3,28 +3,31 @@ extends RefCounted
 ## Plans a replacement before anything in the scene changes: checks the call, instantiates the new
 ## scene, and fills the plan with what the swap keeps, or returns the error that refuses it.
 
-const Connections := preload("connections.gd")
-const Move := preload("move.gd")
-const NodeRefs := preload("node_refs.gd")
-const Placement := preload("placement.gd")
-const Plan := preload("plan.gd")
-const ScenePaths := preload("scene_paths.gd")
+const GodotDevConnections := preload("connections.gd")
+const GodotDevMove := preload("move.gd")
+const GodotDevNodeRefs := preload("node_refs.gd")
+const GodotDevPlacement := preload("placement.gd")
+const GodotDevPlan := preload("plan.gd")
+const GodotDevScenePaths := preload("scene_paths.gd")
 
 
 ## Fills the plan's root, old node and fresh instance, or returns the error that stops the call
 ## before anything in the scene changes.
-static func validate(params: Dictionary, plan: Plan) -> Dictionary:
+static func validate(params: Dictionary, plan: GodotDevPlan) -> Dictionary:
 	var scene := str(params.get("scene", ""))
 	plan.new_scene = str(params.get("new_scene", ""))
 	plan.root = EditorInterface.get_edited_scene_root()
 	if (
 		plan.root == null
-		or ScenePaths.canonical(plan.root.scene_file_path) != ScenePaths.canonical(scene)
+		or (
+			GodotDevScenePaths.canonical(plan.root.scene_file_path)
+			!= GodotDevScenePaths.canonical(scene)
+		)
 	):
 		return MCPToolkitError.fail(
 			"NO_SCENE", "%s is not the edited scene; open it first." % scene
 		)
-	if ScenePaths.is_unsaved(scene):
+	if GodotDevScenePaths.is_unsaved(scene):
 		return MCPToolkitError.fail(
 			"INVALID_STATE", "%s has unsaved changes; save or revert them first." % scene
 		)
@@ -46,7 +49,7 @@ static func validate(params: Dictionary, plan: Plan) -> Dictionary:
 
 
 ## Plans everything the swap keeps, or returns the error that refuses it with the scene unchanged.
-static func plan_swap(plan: Plan) -> Dictionary:
+static func plan_swap(plan: GodotDevPlan) -> Dictionary:
 	# The scene as saved holds only what it authored; packing the edited root instead would take in
 	# runtime state, such as what a @tool script's _ready sets. The scene has no unsaved changes, so
 	# the file is current.
@@ -67,10 +70,10 @@ static func plan_swap(plan: Plan) -> Dictionary:
 		return MCPToolkitError.fail(
 			"INVALID_STATE", message % "; ".join(PackedStringArray(collisions))
 		)
-	Placement.keep_place(plan)
-	NodeRefs.keep_overrides(plan, state)
+	GodotDevPlacement.keep_place(plan)
+	GodotDevNodeRefs.keep_overrides(plan, state)
 	_keep_editable(plan)
-	var conflicts := Connections.plan_links(plan, state)
+	var conflicts := GodotDevConnections.plan_links(plan, state)
 	if not conflicts.is_empty():
 		var message := (
 			"The new scene already makes these connections differently: %s. The scene is "
@@ -84,14 +87,14 @@ static func plan_swap(plan: Plan) -> Dictionary:
 
 ## Checks the new scene against the edited one and the old node, then fills the plan's place and
 ## fresh instance, or returns the error that stops the call.
-static func instantiate(scene: String, wanted: String, plan: Plan) -> Dictionary:
-	var target := ScenePaths.canonical(plan.new_scene)
-	if target == ScenePaths.canonical(plan.old.scene_file_path):
+static func instantiate(scene: String, wanted: String, plan: GodotDevPlan) -> Dictionary:
+	var target := GodotDevScenePaths.canonical(plan.new_scene)
+	if target == GodotDevScenePaths.canonical(plan.old.scene_file_path):
 		return MCPToolkitError.fail(
 			"INVALID_PARAMS", "%s already instances %s." % [wanted, plan.new_scene]
 		)
-	var home := ScenePaths.canonical(scene)
-	if target == home or ScenePaths.depends_on(target, home, {}):
+	var home := GodotDevScenePaths.canonical(scene)
+	if target == home or GodotDevScenePaths.depends_on(target, home, {}):
 		var message := "%s is or depends on %s, so instancing it there would make a cycle."
 		return MCPToolkitError.fail("INVALID_PARAMS", message % [plan.new_scene, scene])
 	plan.path = str(plan.root.get_path_to(plan.old))
@@ -111,9 +114,9 @@ static func instantiate(scene: String, wanted: String, plan: Plan) -> Dictionary
 
 
 ## The topmost nodes the edited scene added under the instance, their paths recorded in the plan.
-static func _added(plan: Plan) -> Array[Node]:
+static func _added(plan: GodotDevPlan) -> Array[Node]:
 	var added: Array[Node] = []
-	for node: Node in ScenePaths.subtree(plan.old):
+	for node: Node in GodotDevScenePaths.subtree(plan.old):
 		var parent := node.get_parent()
 		if (
 			node != plan.old
@@ -128,11 +131,11 @@ static func _added(plan: Plan) -> Array[Node]:
 ## Plans where each added child moves: the node at its parent's path in the fresh instance, or its
 ## root when the new scene lacks that path. Returns the children whose name a node there already
 ## has.
-static func _plan_moves(plan: Plan, added: Array[Node]) -> Array[String]:
+static func _plan_moves(plan: GodotDevPlan, added: Array[Node]) -> Array[String]:
 	var collisions: Array[String] = []
 	var taken: Dictionary[String, bool] = {}
 	for child: Node in added:
-		var move := Move.new()
+		var move := GodotDevMove.new()
 		move.node = child
 		move.name = child.name
 		move.from = child.get_parent()
@@ -160,8 +163,8 @@ static func _plan_moves(plan: Plan, added: Array[Node]) -> Array[String]:
 ## owner's place after; taking a node out of the tree clears an owner that is no longer its
 ## ancestor, so the move sets them again. An owner with no stand-in, or one that wouldn't be an
 ## ancestor, goes in lost.
-static func _plan_owners(plan: Plan, move: Move) -> void:
-	for node: Node in ScenePaths.subtree(move.node):
+static func _plan_owners(plan: GodotDevPlan, move: GodotDevMove) -> void:
+	for node: Node in GodotDevScenePaths.subtree(move.node):
 		if plan.root.is_editable_instance(node):
 			move.editable.append(node)
 		if node.owner == null:
@@ -178,7 +181,9 @@ static func _plan_owners(plan: Plan, move: Move) -> void:
 
 ## Whether a node will be an ancestor of a moved node after the move: inside the moved subtree above
 ## it, the node it moves under or above that in the fresh instance, or above the instance.
-static func _will_own(plan: Plan, move: Move, node: Node, owner_after: Node) -> bool:
+static func _will_own(
+	plan: GodotDevPlan, move: GodotDevMove, node: Node, owner_after: Node
+) -> bool:
 	if owner_after == move.node or move.node.is_ancestor_of(owner_after):
 		return owner_after.is_ancestor_of(node)
 	if owner_after == move.to or owner_after.is_ancestor_of(move.to):
@@ -188,8 +193,8 @@ static func _will_own(plan: Plan, move: Move, node: Node, owner_after: Node) -> 
 
 ## Plans the editable-children marks the instance's own nodes carry, at the same paths in the fresh
 ## one.
-static func _keep_editable(plan: Plan) -> void:
-	for node: Node in ScenePaths.subtree(plan.old):
+static func _keep_editable(plan: GodotDevPlan) -> void:
+	for node: Node in GodotDevScenePaths.subtree(plan.old):
 		var is_own := plan.is_internal(str(plan.root.get_path_to(node)))
 		if not (is_own and plan.root.is_editable_instance(node)):
 			continue

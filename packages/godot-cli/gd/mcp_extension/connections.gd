@@ -3,9 +3,9 @@ extends RefCounted
 ## The connections a replacement moves: planning each from the edited scene's SceneState, and
 ## matching a node's live connections against them.
 
-const Link := preload("link.gd")
-const Plan := preload("plan.gd")
-const ScenePaths := preload("scene_paths.gd")
+const GodotDevLink := preload("link.gd")
+const GodotDevPlan := preload("plan.gd")
+const GodotDevScenePaths := preload("scene_paths.gd")
 
 ## Object's CONNECT_INHERITED (Godot 4.6: object.h), which the editor sets on a connection an
 ## instance brings and scripts can't name; SceneState stores the flags without it.
@@ -16,14 +16,14 @@ const _CONNECT_INHERITED := 32
 ## old one to undo, if it's made, and the new one, if both ends after have the signal and method;
 ## one that can't be made goes in lost. Returns the connections the new scene already makes
 ## differently.
-static func plan_links(plan: Plan, state: SceneState) -> Array[String]:
+static func plan_links(plan: GodotDevPlan, state: SceneState) -> Array[String]:
 	var conflicts: Array[String] = []
 	for index: int in state.get_connection_count():
-		var source_path := ScenePaths.from_root(state.get_connection_source(index))
-		var target_path := ScenePaths.from_root(state.get_connection_target(index))
+		var source_path := GodotDevScenePaths.from_root(state.get_connection_source(index))
+		var target_path := GodotDevScenePaths.from_root(state.get_connection_target(index))
 		if not (plan.is_internal(source_path) or plan.is_internal(target_path)):
 			continue
-		var link := Link.new()
+		var link := GodotDevLink.new()
 		link.signal_name = state.get_connection_signal(index)
 		link.method = state.get_connection_method(index)
 		link.binds = state.get_connection_binds(index)
@@ -48,7 +48,7 @@ static func plan_links(plan: Plan, state: SceneState) -> Array[String]:
 
 ## The source's connection that is exactly the link's to the target: method, binds, unbinds and
 ## flags; an invalid Callable when there is none.
-static func made(source: Node, link: Link, target: Node) -> Callable:
+static func made(source: Node, link: GodotDevLink, target: Node) -> Callable:
 	for connection: Dictionary in source.get_signal_connection_list(link.signal_name):
 		var callable: Callable = connection.get("callable")
 		var flags := int(connection.get("flags", 0)) & ~_CONNECT_INHERITED
@@ -84,7 +84,9 @@ static func line(connection: Dictionary) -> String:
 
 ## Plans the connection between the nodes a link joins after the replacement; returns why the new
 ## scene conflicts with it, or "".
-static func _plan_after(plan: Plan, link: Link, source_path: String, target_path: String) -> String:
+static func _plan_after(
+	plan: GodotDevPlan, link: GodotDevLink, source_path: String, target_path: String
+) -> String:
 	var source := plan.node_after(source_path)
 	link.target = plan.node_after(target_path)
 	var missing := _missing_end(source, link)
@@ -102,7 +104,7 @@ static func _plan_after(plan: Plan, link: Link, source_path: String, target_path
 
 ## Whether the source already connects the signal to the link's target and method, however bound:
 ## Godot refuses a second such connection.
-static func _is_taken(source: Node, link: Link) -> bool:
+static func _is_taken(source: Node, link: GodotDevLink) -> bool:
 	for connection: Dictionary in source.get_signal_connection_list(link.signal_name):
 		var callable: Callable = connection.get("callable")
 		if callable.get_object() == link.target and callable.get_method() == link.method:
@@ -112,7 +114,7 @@ static func _is_taken(source: Node, link: Link) -> bool:
 
 ## The callable a scene makes for a connection: the binds added, then the unbinds, as SceneState
 ## does.
-static func _bound(callable: Callable, link: Link) -> Callable:
+static func _bound(callable: Callable, link: GodotDevLink) -> Callable:
 	var bound := callable.bindv(link.binds) if not link.binds.is_empty() else callable
 	return bound.unbind(link.unbinds) if link.unbinds > 0 else bound
 
@@ -120,7 +122,7 @@ static func _bound(callable: Callable, link: Link) -> Callable:
 ## What a connection lacks after the replacement, from the source to the link's target, or "" when
 ## both ends have the signal and method. A script that isn't a tool script runs as a placeholder in
 ## the editor, so its own lists are read too.
-static func _missing_end(source: Node, link: Link) -> String:
+static func _missing_end(source: Node, link: GodotDevLink) -> String:
 	if source == null:
 		return "no source node"
 	if not _has_signal(source, link.signal_name):

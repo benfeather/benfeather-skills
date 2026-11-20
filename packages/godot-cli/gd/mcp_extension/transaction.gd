@@ -5,8 +5,8 @@ extends RefCounted
 ## replacement that took, and a failed one undoes only the steps that ran. Undo calls run in the
 ## order they're added, so a step's undo can rely on the undo of the steps before it.
 
-var _do: Array[Op] = []
-var _undo: Array[Op] = []
+var _do: Array[GodotDevOp] = []
+var _undo: Array[GodotDevOp] = []
 var _checks: Array[Callable] = []
 var _ran := 0
 
@@ -30,7 +30,7 @@ func back(target: Object, method: StringName, args: Array = []) -> void:
 ## stops.
 func apply() -> Array[String]:
 	for index: int in _checks.size():
-		for op: Op in _do:
+		for op: GodotDevOp in _do:
 			if op.step == index:
 				op.target.callv(op.method, op.args)
 		_ran = index + 1
@@ -42,7 +42,7 @@ func apply() -> Array[String]:
 
 ## Undoes the steps that ran.
 func compensate() -> void:
-	for op: Op in _undo:
+	for op: GodotDevOp in _undo:
 		if op.step < _ran:
 			op.target.callv(op.method, op.args)
 	_ran = 0
@@ -53,18 +53,18 @@ func compensate() -> void:
 func register(context: Object, made: Object, replaced: Object) -> void:
 	var history := EditorInterface.get_editor_undo_redo()
 	history.create_action("Replace Instance", UndoRedo.MERGE_DISABLE, context)
-	for op: Op in _do:
+	for op: GodotDevOp in _do:
 		history.callv(&"add_do_method", [op.target, op.method] + op.args)
-	for op: Op in _undo:
+	for op: GodotDevOp in _undo:
 		history.callv(&"add_undo_method", [op.target, op.method] + op.args)
 	history.add_do_reference(made)
 	history.add_undo_reference(replaced)
 	history.commit_action(false)
 
 
-func _op(target: Object, method: StringName, args: Array) -> Op:
+func _op(target: Object, method: StringName, args: Array) -> GodotDevOp:
 	assert(not _checks.is_empty(), "A call belongs to a step: call step() first.")
-	var op := Op.new()
+	var op := GodotDevOp.new()
 	op.target = target
 	op.method = method
 	op.args = args
@@ -73,7 +73,7 @@ func _op(target: Object, method: StringName, args: Array) -> Op:
 
 
 ## One call a step makes, forward or back.
-class Op:
+class GodotDevOp:
 	## The object called.
 	var target: Object
 	## The method called on it.

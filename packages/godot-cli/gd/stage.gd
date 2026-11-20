@@ -162,7 +162,7 @@ func _trace() -> void:
 		_fail("can't write %s" % job.csv)
 		return
 	_frames = int(job.frames)
-	var sampler := Sampler.new()
+	var sampler := GodotDevSampler.new()
 	sampler.physics = bool(job.physics)
 	sampler.process_priority = SAMPLER_PRIORITY
 	sampler.process_physics_priority = SAMPLER_PRIORITY
@@ -285,7 +285,7 @@ func _write_result() -> void:
 
 ## Calls on_tick each process frame, or each physics tick when `physics` is set, after every
 ## other node (its priority is set high by the stage).
-class Sampler:
+class GodotDevSampler:
 	extends Node
 	var physics := false
 	var on_tick: Callable

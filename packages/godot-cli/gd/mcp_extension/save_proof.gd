@@ -4,7 +4,7 @@ extends RefCounted
 ## after it, and whether the editor still holds unsaved changes for the scene, which Godot below 4.7
 ## can't tell.
 
-const ScenePaths := preload("scene_paths.gd")
+const GodotDevScenePaths := preload("scene_paths.gd")
 
 ## The file's md5 before the save.
 var md5_before: String
@@ -31,7 +31,7 @@ func read_after(scene: String) -> void:
 	md5_after = FileAccess.get_md5(scene)
 	time_after = FileAccess.get_modified_time(scene)
 	can_tell_unsaved = EditorInterface.has_method(&"get_unsaved_scenes")
-	is_unsaved = ScenePaths.is_unsaved(scene)
+	is_unsaved = GodotDevScenePaths.is_unsaved(scene)
 
 
 ## Why the save can't count as written, or "" when it can: the file's bytes or modified time
