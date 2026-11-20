@@ -153,7 +153,7 @@ static func _unsaved(path: String, values: Dictionary) -> PackedStringArray:
 	fresh.get_property_list()
 	var defaults: Dictionary = {}
 	if fresh is ShaderMaterial:
-		defaults = ShaderPins.defaults(fresh)
+		defaults = SavedValues.shader_defaults(fresh)
 	var problems := PackedStringArray()
 	for key: String in values:
 		var asked: Variant = values[key]

@@ -8,7 +8,7 @@ extends RefCounted
 const SavedValues := preload("saved_values.gd")
 
 ## The prefix of a ShaderMaterial's parameter lines in a .tres.
-const PARAMETER := "shader_parameter/"
+const PARAMETER := SavedValues.PARAMETER
 ## The section id this script gives a .tres's own resource, whose header is [resource].
 const MAIN := "[resource]"
 
@@ -70,20 +70,9 @@ static func sections(
 	var now := ids(materials_saved, root)
 	var found := {}
 	for index in materials_saved.size():
-		found[now[index]] = {"was": was[index], "defaults": defaults(materials_saved[index])}
-	return found
-
-
-## Each parameter key of the material's shader, with the value the material pins for it.
-static func defaults(material: ShaderMaterial) -> Dictionary[String, Variant]:
-	var found: Dictionary[String, Variant] = {}
-	if material.shader == null:
-		return found
-	var rid := material.shader.get_rid()
-	for uniform: Dictionary in material.shader.get_shader_uniform_list():
-		var name := str(uniform["name"])
-		# The material pins exactly what the rendering server answers, null included.
-		found[PARAMETER + name] = RenderingServer.shader_get_parameter_default(rid, name)
+		found[now[index]] = {
+			"was": was[index], "defaults": SavedValues.shader_defaults(materials_saved[index])
+		}
 	return found
 
 
