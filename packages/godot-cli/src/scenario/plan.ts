@@ -108,6 +108,12 @@ export const scenarioInput = z
       .describe(
         "Override the recipe: play the host by itself. Only for a recipe marked alone: true or a driver path: a registered recipe marked alone: false is refused (SCENARIO_NEEDS_COPIES), as its host would wait for peers that --alone never starts and fail as if the game were broken. scenario list shows each recipe's alone. Default: the recipe's own.",
       ),
+    timed: z
+      .boolean()
+      .optional()
+      .describe(
+        "Override the recipe: a run drawn on the GPU takes the whole GPU lease and draws alone, for a driver path that times frames. Default: the recipe's own timed, false for a driver path.",
+      ),
     early: z.coerce
       .number()
       .int()
@@ -171,6 +177,7 @@ function overridden(ctx: Context, input: ScenarioInput, name: string): Recipe & 
     ...recipe,
     ...(recipe.adHoc && input.forward.length > 0 ? { args: [] } : {}),
     ...(input.alone === undefined ? {} : { alone: input.alone }),
+    ...(input.timed === undefined ? {} : { timed: input.timed }),
     ...(input.early === undefined ? {} : { early: input.early }),
     ...(input.late === undefined ? {} : { late: input.late === '' ? null : input.late }),
     ...(input.lateWait === undefined ? {} : { lateWait: input.lateWait }),

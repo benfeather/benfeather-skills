@@ -11,7 +11,7 @@ import { vulkanPinning } from './visuals.ts'
 define({
   name: 'network run',
   description:
-    "Run a command in a private network namespace with loopback up, so a Godot run in it binds none of the editor's or other agents' ports; the command follows --. It takes one slot of the machine's Godot pool and, with --mode gpu, first the machine's GPU lease, which one run holds at a time across every checkout and repository, so frame times are never taken while another job draws: it waits its turn and says which job holds it. That wait can outlast a shell's foreground timeout, which kills the run and loses its place: start a --mode gpu run with job start, which waits its turn however long, and follow it with job wait. A godot-dev launch inside it inherits both rather than taking them again; one drawing on the GPU inside a run without --mode gpu fails GPU_NOT_INHERITED rather than wait for the GPU holding the slot.",
+    "Run a command in a private network namespace with loopback up, so a Godot run in it binds none of the editor's or other agents' ports; the command follows --. It takes one slot of the machine's Godot pool and, with --mode gpu, first the whole of the machine's GPU lease, across every checkout and repository, as the command may time frames, which another job's drawing would spoil: it waits its turn and says which job holds it. That wait can outlast a shell's foreground timeout, which kills the run and loses its place: start a --mode gpu run with job start, which waits its turn however long, and follow it with job wait. A godot-dev launch inside it inherits both rather than taking them again; one drawing on the GPU inside a run without --mode gpu fails GPU_NOT_INHERITED rather than wait for the GPU holding the slot.",
   schema: z
     .object({
       forward: z
@@ -34,7 +34,7 @@ define({
   job: true,
   dev: true,
   handler: (ctx, input) =>
-    withGpuTurn(ctx, input.mode, ctx, (gpuEnv) =>
+    withGpuTurn(ctx, input.mode, { ...ctx, timed: true }, (gpuEnv) =>
       withSlots(
         ctx.ws,
         1,
@@ -55,7 +55,7 @@ define({
 define({
   name: 'render run',
   description:
-    "Run a command on a private virtual display, so a Godot copy can draw and save screenshots without the human's screen; the command follows --. An engine run inside it draws on its display unless given render. It takes one slot of the machine's Godot pool and, with --mode gpu, first the machine's GPU lease, which one run holds at a time across every checkout and repository, so frame times are never taken while another job draws: it waits its turn and says which job holds it. That wait can outlast a shell's foreground timeout, which kills the run and loses its place: start a --mode gpu run with job start, which waits its turn however long, and follow it with job wait. A godot-dev launch inside it inherits both rather than taking them again; one drawing on the GPU inside a software run fails GPU_NOT_INHERITED rather than wait for the GPU holding the slot.",
+    "Run a command on a private virtual display, so a Godot copy can draw and save screenshots without the human's screen; the command follows --. An engine run inside it draws on its display unless given render. It takes one slot of the machine's Godot pool and, with --mode gpu, first the whole of the machine's GPU lease, across every checkout and repository, as the command may time frames, which another job's drawing would spoil: it waits its turn and says which job holds it. That wait can outlast a shell's foreground timeout, which kills the run and loses its place: start a --mode gpu run with job start, which waits its turn however long, and follow it with job wait. A godot-dev launch inside it inherits both rather than taking them again; one drawing on the GPU inside a software run fails GPU_NOT_INHERITED rather than wait for the GPU holding the slot.",
   schema: z
     .object({
       forward: z
@@ -80,7 +80,7 @@ define({
   handler: async (ctx, input) => {
     const { withDisplay } = await import('./visuals.ts')
     const { markProvidedDisplay } = await import('./provided-display.ts')
-    return withGpuTurn(ctx, input.mode, ctx, (gpuEnv) =>
+    return withGpuTurn(ctx, input.mode, { ...ctx, timed: true }, (gpuEnv) =>
       withSlots(
         ctx.ws,
         1,

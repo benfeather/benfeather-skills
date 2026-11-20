@@ -20,7 +20,7 @@ async function holdGpu(): Promise<{ release: () => void; held: Promise<void> }> 
   cleanup.push(other.ws.root)
   const granted = Promise.withResolvers<void>()
   const done = Promise.withResolvers<void>()
-  const held = withGpu(other.ws, 'gpu', { operation: 'render run' }, () => {
+  const held = withGpu(other.ws, 'gpu', { operation: 'render run', timed: true }, () => {
     granted.resolve()
     return done.promise
   })
@@ -239,6 +239,30 @@ it.skipIf(!hasXvfb)(
       expect(readFileSync(argv, 'utf8')).toContain('--fresh-arg')
     } finally {
       gpu.release()
+      delete process.env['GODOT']
+      delete process.env['GODOT_DEV_VULKAN_GPU']
+    }
+  },
+)
+
+it.skipIf(!hasXvfb)(
+  'a drawn run takes one slot of the GPU lease, and a timed one takes both',
+  async () => {
+    const { execute } = await import('../../src/core/operations.ts')
+    const { gpuPool } = await import('dev-runtime')
+    let seen = ''
+    const f = await soloCheckout((checkout) => {
+      seen = join(checkout, '../../slots')
+      const holders = join(gpuPool().directory, 'holders')
+      return `grep -o '"slots": [0-9]*' ${holders}/$GODOT_DEV_GPU_HELD.json >> ${seen}`
+    })
+    try {
+      for (const timed of [false, true]) {
+        const run = { names: ['solo'], render: 'gpu', fresh: true, timed }
+        expect(await execute('scenario run', run, f.ws.root)).toMatchObject({ error: null })
+      }
+      expect(readFileSync(seen, 'utf8').trim().split('\n')).toEqual(['"slots": 1', '"slots": 2'])
+    } finally {
       delete process.env['GODOT']
       delete process.env['GODOT_DEV_VULKAN_GPU']
     }

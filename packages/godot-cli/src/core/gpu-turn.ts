@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 
-import { gpuPool, inheritsGrant, ToolError, withGpu, type SlotOptions } from 'dev-runtime'
+import { gpuPool, inheritsGrant, ToolError, withGpu, type GpuOptions } from 'dev-runtime'
 
 import { godotPool } from './engine-limits.ts'
 import { handedOver } from './handed-over.ts'
@@ -27,10 +27,10 @@ function gpuWaitRefusal(ctx: Pick<Context, 'ws' | 'checkout'>, env: Env): string
 
 /**
  * Runs `action` holding the machine's GPU lease when `render` draws on the card (gpu), as withGpu
- * does, but waits its turn for the GPU with its own checkout lease set down, then takes it back at
- * the front of the checkout's line before `action`: a drawn run queued behind other checkouts' runs
- * for many minutes would otherwise hold its checkout all that time, failing its commits, formatting
- * and gate RESOURCE_BUSY.
+ * does (both of its slots when `options.timed`), but waits its turn for the GPU with its own
+ * checkout lease set down, then takes it back at the front of the checkout's line before `action`:
+ * a drawn run queued behind other checkouts' runs for many minutes would otherwise hold its
+ * checkout all that time, failing its commits, formatting and gate RESOURCE_BUSY.
  *
  * Lock order is the GPU, then the checkout lease, then engine slots; a run that can't keep it fails
  * at once (GPU_NOT_INHERITED) rather than wait. A run waiting for the GPU so holds nothing: its own
@@ -45,7 +45,7 @@ function gpuWaitRefusal(ctx: Pick<Context, 'ws' | 'checkout'>, env: Env): string
 export function withGpuTurn<T>(
   ctx: Pick<Context, 'ws' | 'checkout'>,
   render: string,
-  options: Omit<SlotOptions, 'pool'>,
+  options: GpuOptions,
   action: (env: Readonly<Record<string, string | undefined>>) => Promise<T>,
 ): Promise<T> {
   const env = options.env ?? process.env

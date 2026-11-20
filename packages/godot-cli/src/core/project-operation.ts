@@ -32,7 +32,7 @@ function withGpuMode(operation: Operation): Operation {
       return withGpuTurn(
         ctx,
         mode,
-        { env: ctx.env, signal: ctx.signal, operation: operation.name },
+        { env: ctx.env, signal: ctx.signal, operation: operation.name, timed: true },
         (gpuEnv) => operation.handler({ ...ctx, env: { ...ctx.env, ...gpuEnv } }, rest),
       )
     },

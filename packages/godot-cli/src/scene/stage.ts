@@ -110,7 +110,9 @@ export function runJob(
 ): Promise<Staged> {
   const owner = ctx.job
   if (!owner) throw new ToolError('INTERNAL_ERROR', 'Scene commands require a job.')
-  return withEngineTurn(ctx, run.render, async (turn, draw) => {
+  // A trace records every frame, so contention would change what it records; a shot or a movie
+  // settles or steps its frames, and shares the card.
+  return withEngineTurn(ctx, run.render, job.mode === 'trace', async (turn, draw) => {
     const importCache = await ensureImportCache(turn)
     const jobFile = join(owner.directory, `${job.mode}.job.json`)
     const resultFile = join(owner.directory, `${job.mode}.result.json`)
