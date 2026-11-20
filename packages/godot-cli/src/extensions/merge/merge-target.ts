@@ -1,7 +1,7 @@
 import { git, ToolError, type Workspace } from 'dev-runtime'
 
 import { workspace } from '../../core/context.ts'
-import type { StorePrune } from '../../core/job-retention.ts'
+import type { StorePrune } from '../../jobs/retention.ts'
 import type { ScenarioChoice } from './merge-scenarios.ts'
 
 // ---- merge: a coordinator's landing of a finished branch as a pull request ----

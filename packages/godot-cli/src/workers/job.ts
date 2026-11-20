@@ -1,4 +1,4 @@
-import '../operations/index.ts'
+import '../registry.ts'
 import { type Result, atomicJson, readJson, dedicateToJob } from 'dev-runtime'
 
 import { present } from '../core/narrow.ts'

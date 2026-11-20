@@ -1,0 +1,108 @@
+import { chmodSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { ToolError } from 'dev-runtime'
+import { expect, it } from 'vitest'
+
+import { checkEngine } from '../../src/core/environment.ts'
+import { useFixtures } from '../support/fixtures.ts'
+
+const project = useFixtures()
+
+/** Checks the stand-in engine, one `--version` try per timeout. */
+type CheckEngine = (timeoutsMs: readonly number[]) => Promise<void>
+
+/** The ToolError a check rejects with. */
+async function failure(check: Promise<void>): Promise<ToolError> {
+  const error: unknown = await check.then(
+    () => null,
+    (reason: unknown) => reason,
+  )
+  expect(error).toBeInstanceOf(ToolError)
+  return error as ToolError
+}
+
+/**
+ * A stand-in Godot whose `--version` runs `body` with $n set to its call count, and a reader of
+ * that count.
+ */
+function fakeGodot(body: string): { path: string; calls: () => number; check: CheckEngine } {
+  const f = project()
+  const path = join(f.ws.root, 'godot')
+  const count = `${path}.count`
+  writeFileSync(
+    path,
+    `#!/bin/sh\nn=$(( $(cat "${count}" 2>/dev/null || echo 0) + 1 ))\necho "$n" > "${count}"\n${body}\n`,
+  )
+  chmodSync(path, 0o755)
+  return {
+    path,
+    calls: () => Number(readFileSync(count, 'utf8')),
+    check: (timeoutsMs) => checkEngine(f.ws, path, {}, timeoutsMs),
+  }
+}
+
+it('a probe that times out is retried with the next timeout and passes', async () => {
+  const godot = fakeGodot('[ "$n" = 1 ] && exec sleep 5\necho 4.7.2.stable')
+  await godot.check([200, 5000])
+  expect(godot.calls()).toBe(2)
+})
+
+it('a probe that keeps timing out is a retryable ENGINE_VERSION_UNKNOWN, not UNSUPPORTED', async () => {
+  const godot = fakeGodot('exec sleep 5')
+  const error = await failure(godot.check([100, 200]))
+  expect(error).toMatchObject({
+    code: 'ENGINE_VERSION_UNKNOWN',
+    retryable: true,
+    details: {
+      executable: godot.path,
+      attempts: [
+        { timeoutMs: 100, timedOut: true },
+        { timeoutMs: 200, timedOut: true },
+      ],
+    },
+  })
+  expect(error.message).toContain('timed out after 200 ms (2 tries)')
+  expect(godot.calls()).toBe(2)
+})
+
+it('a probe that prints no version is ENGINE_VERSION_UNKNOWN', async () => {
+  const godot = fakeGodot('exit 0')
+  const error = await failure(godot.check([5000, 5000]))
+  expect(error).toMatchObject({ code: 'ENGINE_VERSION_UNKNOWN', retryable: true })
+  expect(error.message).toContain('printed no version')
+})
+
+it('a probe that fails names its exit code and output', async () => {
+  const godot = fakeGodot('echo "cannot open display"\nexit 3')
+  const error = await failure(godot.check([5000]))
+  expect(error).toMatchObject({
+    code: 'ENGINE_VERSION_UNKNOWN',
+    details: { attempts: [{ exitCode: 3, output: 'cannot open display\n' }] },
+  })
+  expect(error.message).toContain('exited 3')
+})
+
+it('only a version read below the minimum is ENGINE_VERSION_UNSUPPORTED, probed once', async () => {
+  const godot = fakeGodot('echo 4.4.1.stable')
+  await expect(godot.check([5000, 5000])).rejects.toMatchObject({
+    code: 'ENGINE_VERSION_UNSUPPORTED',
+    retryable: false,
+    details: { version: '4.4.1' },
+  })
+  expect(godot.calls()).toBe(1)
+})
+
+it('concurrent and later checks of one engine share a single probe', async () => {
+  const godot = fakeGodot('sleep 0.2\necho 4.7.2.stable')
+  await Promise.all([godot.check([5000]), godot.check([5000])])
+  await godot.check([5000])
+  expect(godot.calls()).toBe(1)
+})
+
+it('a failed check is forgotten, so the next one probes again', async () => {
+  const godot = fakeGodot('[ "$n" = 1 ] && exit 0\necho 4.7.2.stable')
+  await expect(godot.check([5000])).rejects.toMatchObject({ code: 'ENGINE_VERSION_UNKNOWN' })
+  await godot.check([5000])
+  expect(godot.calls()).toBe(2)
+})

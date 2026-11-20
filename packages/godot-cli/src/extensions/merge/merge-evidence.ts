@@ -4,8 +4,8 @@ import { basename, dirname, join, resolve, sep } from 'node:path'
 import { ToolError, type Workspace } from 'dev-runtime'
 
 import { readablePath, workspace } from '../../core/context.ts'
-import { pinEvidence } from '../../core/job-evidence.ts'
 import { present } from '../../core/narrow.ts'
+import { pinEvidence } from '../../jobs/job-evidence.ts'
 import type { MergeReport } from './merge-target.ts'
 
 function jobOwner(candidates: readonly (Workspace | null)[], item: string): Workspace | null {

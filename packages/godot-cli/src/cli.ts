@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import './operations/index.ts'
+import './registry.ts'
 import { readFileSync } from 'node:fs'
 
 import { renderUsage } from 'citty'
@@ -101,7 +101,7 @@ export async function runHook(
   read = (): string => readFileSync(0, 'utf8'),
 ): Promise<void> {
   try {
-    const { hook } = await import('./operations/hooks.ts')
+    const { hook } = await import('./setup/hooks.ts')
     const input = JSON.parse(read() || '{}') as Record<string, unknown>
     const result = await hook(kind, input)
     if (result !== null && result !== undefined) console.log(JSON.stringify(result))
@@ -123,7 +123,7 @@ async function printHelp(json: boolean): Promise<void> {
 
 async function dispatch({ args, json, quiet }: Globals): Promise<void> {
   if (args[0] === 'mcp' && args[1] === 'serve') {
-    const { serve } = await import('./operations/mcp-serve.ts')
+    const { serve } = await import('./mcp/serve.ts')
     await serve(args[2] ?? 'repo')
     return
   }
@@ -141,7 +141,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     return
   }
   if (first === 'selftest') {
-    const { selftest } = await import('./selftest.ts')
+    const { selftest } = await import('./selftest/selftest.ts')
     process.exitCode = selftest(flags.args.slice(1), flags.json)
     return
   }

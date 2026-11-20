@@ -1,0 +1,130 @@
+import '../../src/registry.ts'
+import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { type Result, atomicJson, cleanEnv, readJson, startedJob } from 'dev-runtime'
+import { afterEach, expect, it } from 'vitest'
+
+import { lease } from '../../src/core/locks.ts'
+import { execute } from '../../src/core/operations.ts'
+import { pendingError } from '../../src/jobs/start.ts'
+import { runWorker } from '../../src/workers/job.ts'
+import { cliPath, fixture } from '../support/fixtures.ts'
+
+const cleanup: (() => void)[] = []
+afterEach(() => {
+  for (const close of cleanup.splice(0).toReversed()) close()
+})
+function setup() {
+  const f = fixture()
+  cleanup.push(f.close)
+  return f
+}
+
+it('a job worker runs its request in its checkout and answers in its marker', async () => {
+  const f = setup()
+  const request = join(f.ws.state, 'requests/one.json')
+  const marker = join(f.ws.state, 'requests/one.started.json')
+  atomicJson(request, { operation: 'job list', input: {} })
+  const cwd = process.cwd()
+  process.chdir(f.ws.root)
+  try {
+    const result = await runWorker(request, marker, new AbortController().signal)
+    expect(result).toMatchObject({ ok: true, operation: 'job list', data: [] })
+    expect(readJson<Result>(marker)).toEqual(result)
+  } finally {
+    process.chdir(cwd)
+  }
+})
+
+/**
+ * How a job start that failed settled: the error code, and whether it did so as a job start must,
+ * by returning the error with its job's ID or by the job's ID with the error in its row.
+ */
+async function startFailure(result: Result, root: string) {
+  if (result.ok) {
+    const { jobId } = result.data as { jobId: string }
+    const waited = await execute('job wait', { id: jobId, timeout: 100 }, root)
+    const rows = (await execute('job list', {}, root)).data as {
+      id: string
+      state: string
+      error?: string
+    }[]
+    const row = rows.find((r) => r.id === jobId)
+    return { code: row?.error, settled: waited.error === null && row?.state === 'failed' }
+  }
+  const details = result.error?.details as { details: unknown; jobId: string } | undefined
+  return {
+    code: result.error?.code,
+    settled: details?.details === null && /^\d{4}-/u.test(details.jobId),
+  }
+}
+
+it('job start returns the error of a job that failed to start, and refuses one with no job', async () => {
+  const f = setup()
+  const result = await execute(
+    'job start',
+    { operation: 'scenario run', input: { names: ['nope'] } },
+    f.ws.root,
+  )
+  // The worker started the job, which failed at once: the fixture has no scenario runner. Under
+  // load, job start can read the marker while the job still runs and return its ID instead; the
+  // job's list row then carries the same error once it settles. A loaded machine can take tens of
+  // seconds to settle it, so wait until it has, not for a fixed time.
+  expect(await startFailure(result, f.ws.root)).toEqual({ code: 'FILE_NOT_FOUND', settled: true })
+  const invalid = await execute('job start', { operation: 'job list' }, f.ws.root)
+  expect(invalid.error).toMatchObject({ code: 'INVALID_OPERATION' })
+}, 120_000)
+
+it("a job's children, a nested job start or job among them, leave its worker's marker alone", () => {
+  const f = setup()
+  const marker = join(f.ws.state, 'requests/parent.started.json')
+  atomicJson(marker, { version: 1, jobId: 'parent-job', state: 'running' })
+  // A job worker sets its marker in its environment, from which run() makes its children's.
+  const env = cleanEnv({ GODOT_DEV_JOB_MARKER: marker })
+  const cli = cliPath
+  for (const args of [
+    ['job', 'start', 'scenario run', '--', 'nope'],
+    ['scenario', 'run', 'nope'],
+  ]) {
+    const nested = Bun.spawnSync([process.execPath, cli, '--json', ...args], {
+      cwd: f.ws.root,
+      env,
+    })
+    expect(nested.stdout.toString()).toContain('"ok":')
+    expect(readJson(marker)).toEqual({ version: 1, jobId: 'parent-job', state: 'running' })
+  }
+})
+
+it("a worker's marker is a job's ID, or the error its job failed to start with", () => {
+  const f = setup()
+  const marker = join(f.ws.state, 'marker.json')
+  atomicJson(marker, { jobId: 'running-job' })
+  expect(startedJob(marker)).toEqual({ jobId: 'running-job' })
+  const error = { code: 'RESOURCE_BUSY', message: 'Busy.', details: 1, retryable: true }
+  atomicJson(marker, { ok: false, jobId: null, error })
+  expect(() => startedJob(marker)).toThrow(
+    expect.objectContaining({ code: 'RESOURCE_BUSY', details: { jobId: null, details: 1 } }),
+  )
+})
+
+it('a job that has not started names the lease it waits behind, while its worker runs', async () => {
+  const f = setup()
+  const child = spawn('sleep', ['30'])
+  const release = await lease(join(f.ws.state, 'locks/workspace'), 'verify')
+  cleanup.push(() => {
+    child.kill('SIGKILL')
+  }, release)
+  const waiting = pendingError(f.ws, 'request.json', child)
+  expect(waiting.message).toContain('waiting for the checkout lease, which verify (pid ')
+  expect((waiting.details as { waitingBehind: string }).waitingBehind).toStartWith('verify (pid ')
+  // A worker that exited (not one killed by a signal, whose exit code stays null) waits on nothing.
+  const done = spawn('true')
+  await new Promise((resolve) => {
+    done.once('exit', resolve)
+  })
+  const exited = pendingError(f.ws, 'request.json', done)
+  expect(exited.message).toContain('inspect jobs (job list) before retrying')
+  expect(existsSync(join(f.ws.state, 'locks/workspace'))).toBe(true)
+})

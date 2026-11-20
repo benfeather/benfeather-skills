@@ -2,7 +2,7 @@
 
 import { Job, type Workspace } from 'dev-runtime'
 
-import { pruneJobs } from './job-retention.ts'
+import { pruneJobs } from '../jobs/retention.ts'
 
 /**
  * Starts a job of `operation` in the checkout's store, queued for the checkout lease when `queued`,

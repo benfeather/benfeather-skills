@@ -6,7 +6,7 @@ import { config } from '../core/config.ts'
 import { engineMemory, godotPool } from '../core/engine-limits.ts'
 import { privateCommand } from '../core/environment.ts'
 import { type Context, jobOf } from '../core/operations.ts'
-import { scenarioWorker, type ScenarioWork } from '../operations/scenario-copies.ts'
+import { scenarioWorker, type ScenarioWork } from '../scenario/copies.ts'
 
 /**
  * How many slots of a copy drawn in software takes: llvmpipe spreads each frame over several cores,
