@@ -14,6 +14,7 @@ import { ToolError, requireSuccess, run } from 'dev-runtime'
 import { z } from 'zod'
 
 import { localPath, workspace } from '../core/context.ts'
+import { withGpuTurn } from '../core/gpu-turn.ts'
 import { leaseHandover } from '../core/locks.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
 import { contactSheet } from '../engine/visuals.ts'
@@ -125,7 +126,7 @@ async function captureAndCompare(ctx: Context, input: Comparison, tree: ScratchT
 define({
   name: 'image compare-builds',
   description:
-    "Run one capture command in this tree and in a scratch worktree of an older commit, then pair the screenshots of the same name in a labelled contact sheet; for before-and-after looks. The capture runs under this checkout's lease, so a godot-dev command works, but not one drawing on the GPU, which fails GPU_NOT_INHERITED (it would wait for the GPU holding this checkout); capture with --render software, or run the two builds' GPU captures on their own. E.g. `godot-dev image compare-builds <ref> .tmp/compare --copy .tmp/shots.gd -- godot-dev scenario run .tmp/shots.gd --alone --out @OUT@ -- --dev --seed 1`.",
+    "Run one capture command in this tree and in a scratch worktree of an older commit, then pair the screenshots of the same name in a labelled contact sheet; for before-and-after looks. The capture runs under this checkout's lease, so a godot-dev command works; one drawing on the GPU (engine run --render gpu, a scenario that takes shots) needs --mode gpu, which takes the machine's GPU lease ahead of the checkout lease and hands it down, and fails GPU_NOT_INHERITED without it (it would wait for the GPU holding this checkout). That GPU wait can outlast a shell's foreground timeout: start a --mode gpu comparison with job start and follow it with job wait. E.g. `godot-dev image compare-builds <ref> .tmp/compare --copy .tmp/shots.gd -- godot-dev scenario run .tmp/shots.gd --alone --out @OUT@ -- --dev --seed 1`.",
   schema: z
     .object({
       ref: z.string().describe('The older commit to compare with.'),
@@ -148,31 +149,47 @@ define({
         .boolean()
         .default(false)
         .describe('Tile the shots at full size; default shrinks them.'),
+      mode: z
+        .enum(['none', 'gpu'])
+        .default('none')
+        .describe(
+          "none: no GPU lease; gpu: take the machine's GPU lease before this checkout's lease and hold it for both captures, so a capture drawing on the card inherits it. Default none.",
+        ),
     })
     .strict(),
   positional: ['ref', 'out'],
   job: true,
   exclusive: true,
   dev: true,
-  handler: async (ctx, input) => {
+  handler: (ctx, input) => {
     const output = localPath(ctx.ws, input.out)
     if (existsSync(output))
       throw new ToolError(
         'DESTINATION_EXISTS',
         'Use a unique output folder for comparison evidence.',
       )
-    const tree = await scratchAdd(ctx, input.ref)
-    const copied: CopiedFile[] = []
-    try {
-      copyComparisonInputs(ctx, tree.path, input.copy, (file) => {
-        copied.push(file)
-      })
-      return await captureAndCompare(ctx, { ...input, output }, tree)
-    } finally {
-      if (!input.keep) {
-        restoreCopies(copied)
-        if (!tree.reused) await scratchRemove(ctx, tree.path)
-      }
-    }
+    // The GPU comes before the checkout lease, which waiting for it sets down; both captures then
+    // inherit it through the context's environment.
+    return withGpuTurn(
+      ctx,
+      input.mode,
+      { env: ctx.env, signal: ctx.signal, operation: 'image compare-builds' },
+      async (gpuEnv) => {
+        const drawn = { ...ctx, env: { ...ctx.env, ...gpuEnv } }
+        const tree = await scratchAdd(drawn, input.ref)
+        const copied: CopiedFile[] = []
+        try {
+          copyComparisonInputs(drawn, tree.path, input.copy, (file) => {
+            copied.push(file)
+          })
+          return await captureAndCompare(drawn, { ...input, output }, tree)
+        } finally {
+          if (!input.keep) {
+            restoreCopies(copied)
+            if (!tree.reused) await scratchRemove(drawn, tree.path)
+          }
+        }
+      },
+    )
   },
 })
