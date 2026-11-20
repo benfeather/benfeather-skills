@@ -7,7 +7,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { globals, main, printResult, reportFailure, runHook, runOperation } from '../src/cli.ts'
 import { operations } from '../src/core/operations.ts'
-import { fixture, defined } from './fixtures.ts'
+import { fixture, defined } from './support/fixtures.ts'
 
 const home = process.cwd()
 const fixtures: ReturnType<typeof fixture>[] = []

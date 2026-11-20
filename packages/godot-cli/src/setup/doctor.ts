@@ -1,0 +1,71 @@
+import { listJobs, unsettled, poolReport } from 'dev-runtime'
+import { z } from 'zod'
+
+import { config } from '../core/config.ts'
+import { diskReport } from '../core/disk.ts'
+import { godotPool } from '../core/engine-limits.ts'
+import { devEnvironment, emptyWorktrees, registryEditors } from '../core/environment.ts'
+import { callContract, define, operations, type Context } from '../core/operations.ts'
+import { openEditors } from '../editor/editor.ts'
+import { importReadiness } from '../import/state.ts'
+import { capabilities, safeguards } from './doctor-probes.ts'
+
+async function doctor(ctx: Context): Promise<unknown> {
+  const found = await capabilities(ctx)
+  const editor = openEditors(ctx.ws)
+  return {
+    workspace: ctx.ws,
+    capabilities: found,
+    editor: {
+      pids: editor,
+      registry: registryEditors(ctx.ws),
+      accessible:
+        (!config(ctx.ws).editor.mainCheckoutOnly || !ctx.ws.isWorktree) && editor.length > 0,
+    },
+    safeguards: safeguards(ctx),
+    imports: importReadiness(ctx.ws),
+    jobs: listJobs(ctx.ws)
+      .filter((job) => unsettled(job))
+      .map((job) => ({
+        id: job.id,
+        operation: job.operation,
+        ...(job.waiting ? { waiting: job.waiting } : {}),
+      })),
+    slots: poolReport(ctx.ws, godotPool(ctx.ws)),
+    emptyWorktrees: emptyWorktrees(ctx.ws),
+    disk: diskReport(ctx.ws),
+  }
+}
+
+define({
+  name: 'doctor',
+  description:
+    "Report the checkout (main or worktree), runtime versions, capabilities, this checkout's editor and active safeguards (memory among them: the GB available, the floor under which engine runs fail LOW_MEMORY, the limit of one Godot process and whether a systemd scope backs it or the watchdog stands alone), its import cache's readiness and fix (imports), its running jobs (each waiting for Godot slots says so), and the machine's Godot slot pool every checkout shares: its size, free slots, and who holds or waits for them by checkout, command and job, a holder whose process died shown stale until the next launch reclaims its slots. Each grant is a file holding its process's pid and identity, in ~/.cache/godot-dev/slots/<main checkout>-<hash>/ (under $XDG_CACHE_HOME when set; GODOT_DEV_SLOTS_DIR replaces the slots folder); emptyWorktrees, the registered worktrees whose folder is empty, which `worktree remove` prunes; and disk: the GB free, and under disk.warnGB (default 20) a warning with what uses the space (the main checkout's job store, its .tmp/evidence/ and the other worktrees, each with its size); read-only. Start a session with it.",
+  schema: z
+    .object({
+      dev: z
+        .boolean()
+        .default(false)
+        .describe(
+          'Probe the tools inside the dev shell (enters Nix); default checks the current environment.',
+        ),
+    })
+    .strict(),
+  handler: async (ctx, input) =>
+    doctor(input.dev ? { ...ctx, env: await devEnvironment(ctx.ws) } : ctx),
+})
+
+define({
+  name: 'catalog',
+  description: `List every operation with its description, input schema and whether it runs as a job, takes the checkout lease or enters the dev shell. ${callContract}`,
+  schema: z.object({}).strict(),
+  handler: () =>
+    [...operations.values()].map((op) => ({
+      name: op.name,
+      description: op.description,
+      inputSchema: z.toJSONSchema(op.schema, { io: 'input' }),
+      job: op.job,
+      exclusive: op.exclusive,
+      dev: op.dev,
+    })),
+})

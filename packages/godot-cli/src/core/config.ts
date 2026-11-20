@@ -191,7 +191,7 @@ export const projectConfigSchema = z
       })
       .strict()
       .optional(),
-    // Settings of `check options` (src/operations/options.ts).
+    // Settings of `check options` (src/checks/options.ts).
     options: z
       .object({
         documents: z

@@ -10,8 +10,8 @@ export default defineConfig({
   test: {
     fsModuleCachePath: join(tmpdir(), 'godot-dev-vitest-cache', 'modules'),
     include: ['tests/**/*.test.ts'],
-    // pools.ts gives each test pools of its own, away from the machine's.
-    setupFiles: ['tests/matchers.ts', 'tests/pools.ts'],
+    // support/pools.ts gives each test pools of its own, away from the machine's.
+    setupFiles: ['tests/support/matchers.ts', 'tests/support/pools.ts'],
     pool: 'forks',
     environment: 'node',
     slowTestThreshold: 100,

@@ -7,9 +7,9 @@ import { git, ToolError } from 'dev-runtime'
 
 import { lease, leaseHandover } from '../../core/locks.ts'
 import type { Context } from '../../core/operations.ts'
-import { openEditors, refreshOrRestartEditor } from '../../operations/editor.ts'
-import { importProject } from '../../operations/godot.ts'
-import { freshResult } from '../../operations/mcp-fresh.ts'
+import { openEditors, refreshOrRestartEditor } from '../../editor/editor.ts'
+import { importProject } from '../../engine/godot.ts'
+import { freshResult } from '../../mcp/fresh.ts'
 import { gitStep, tail } from './merge-steps.ts'
 import type { MergeInput, MergeRefresh, MergeReport } from './merge-target.ts'
 
