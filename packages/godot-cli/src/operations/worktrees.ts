@@ -9,6 +9,7 @@ import { emptyWorktrees } from '../core/environment.ts'
 import { adoptJobs } from '../core/job-retention.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
 import { importProject } from './godot.ts'
+import { installPackages } from './setup.ts'
 
 /** A scratch worktree of one commit, and whether an earlier run left it. */
 export interface ScratchTree {
@@ -74,6 +75,7 @@ export async function scratchAdd(ctx: Context, ref: string): Promise<ScratchTree
       mode: constants.COPYFILE_FICLONE,
     })
   const nested = { ...ctx, ws: workspace(path) }
+  await installPackages(nested)
   await importProject(nested)
   return { path, reused: false, sha }
 }
@@ -148,7 +150,7 @@ export async function scratchRemove(ctx: Context, path?: string): Promise<unknow
 define({
   name: 'worktree add',
   description:
-    'Make a detached, imported scratch worktree of a commit under .tmp/godot-dev/scratch/, to run older code beside the tree; reuses a clean one of the same commit.',
+    "Make a detached, imported scratch worktree of a commit under .tmp/godot-dev/scratch/, with the project's own Bun packages installed as setup installs them (when it has a bun.lock), to run older code and its gate beside the tree; reuses a clean one of the same commit.",
   schema: z
     .object({ ref: z.string().describe('The commit, branch or tag to check out.') })
     .strict(),
