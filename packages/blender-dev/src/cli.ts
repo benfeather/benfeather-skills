@@ -5,7 +5,7 @@
 
 import { runCancellation, type Result, type Workspace } from 'dev-runtime'
 
-import { parseArguments, type Invocation } from './args.ts'
+import { DEFAULT_WAIT_SECONDS, parseArguments, type Invocation } from './args.ts'
 import { checkout } from './checkout.ts'
 import { checkLines } from './checks.ts'
 import { doctor } from './doctor.ts'
@@ -27,7 +27,8 @@ commands:
 ${checkLines().join('\n')}
                 (a check's arguments all go to its script: blender-dev audit --help)
   job start COMMAND   run COMMAND (run or a check) as a job; prints its ID
-  job wait ID [--timeout S]   wait for the job (default 100 s), then print its result
+  job wait ID [--timeout S]   wait for the job to settle (default ${DEFAULT_WAIT_SECONDS} s, inside a
+                10-minute shell call), then print its result
   job status [ID]     a job's state and result, or every job's state
   job cancel ID       stop a job's Blender
   doctor              Blender, the memory limits, the slot pool and GPU lease and who holds them

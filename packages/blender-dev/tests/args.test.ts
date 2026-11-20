@@ -50,6 +50,14 @@ describe('the command line', () => {
     expect(parseArguments(['job', 'status']).command).toEqual({ kind: 'job status' })
   })
 
+  it('job wait without --timeout waits minutes, yet ends inside a 10-minute shell call', () => {
+    const { command } = parseArguments(['job', 'wait', 'J'])
+    expect(command).toMatchObject({ kind: 'job wait', id: 'J' })
+    const { timeoutS } = command as { timeoutS: number }
+    expect(timeoutS).toBeGreaterThan(5 * 60)
+    expect(timeoutS).toBeLessThan(10 * 60)
+  })
+
   it('an unknown command or option fails INVALID_ARGUMENT', () => {
     expect(() => parseArguments(['bake'])).toThrow(/no command bake/u)
     expect(() => parseArguments(['run', '--size', '2', 'x.py'])).toThrow(/no option --size/u)
