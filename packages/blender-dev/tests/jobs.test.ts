@@ -44,7 +44,16 @@ describe('a job', () => {
     })
   })
 
-  it('job wait returns a job whose owner dies within a poll, not at its timeout', async () => {
+  it('only a run or a check starts', async () => {
+    const s = session(fakeBlender())
+    await expect(startJob(s, checkout(s.cwd), { argv: ['doctor'], cwd: s.cwd })).rejects.toThrow(
+      /run or a check/u,
+    )
+  })
+})
+
+describe('job wait', () => {
+  it('returns a job whose owner dies within a poll, not at its timeout', async () => {
     const s = session(fakeBlender())
     const ws = checkout(s.cwd)
     const job = new Job(ws, 'blender-dev run', {})
@@ -64,12 +73,5 @@ describe('a job', () => {
       restore()
       job.finish('passed', null)
     }
-  })
-
-  it('only a run or a check starts', async () => {
-    const s = session(fakeBlender())
-    await expect(startJob(s, checkout(s.cwd), { argv: ['doctor'], cwd: s.cwd })).rejects.toThrow(
-      /run or a check/u,
-    )
   })
 })

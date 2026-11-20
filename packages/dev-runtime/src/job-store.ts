@@ -150,6 +150,12 @@ export function inspectJob(ws: Workspace, id: string): JobRecord {
 }
 
 /**
+ * How often a wait reads a job's record: a job.json can run to hundreds of kilobytes, and several
+ * agents wait at once, so it is read seldom.
+ */
+export const JOB_POLL_MS = 2_000
+
+/**
  * The job once it settles: finished, or interrupted when its owner died. At the deadline it returns
  * the job as it stands, still queued or running.
  */
@@ -163,8 +169,7 @@ export async function settledJob(
   let job = inspectJob(ws, id)
   while (unsettled(job) && Date.now() < deadline) {
     signal?.throwIfAborted()
-    // A job.json can run to hundreds of kilobytes, and several agents wait at once: read it seldom.
-    await Bun.sleep(Math.min(2_000, deadline - Date.now()))
+    await Bun.sleep(Math.min(JOB_POLL_MS, deadline - Date.now()))
     job = inspectJob(ws, id)
   }
   return job
