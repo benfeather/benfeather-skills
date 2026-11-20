@@ -1,4 +1,4 @@
-import { ToolError, fullOutput, type ProcessResult } from 'dev-runtime'
+import { ToolError, type ProcessResult } from 'dev-runtime'
 
 import { engineErrors } from '../core/engine-errors.ts'
 import { type RunLines, runLinesText } from './engine-run-output.ts'
@@ -38,6 +38,8 @@ export function engineRunStop(allowErrors: boolean): RegExp {
 /** A finished engine run, with what its verdict needs. */
 export type EngineRun = {
   readonly result: ProcessResult
+  /** Its output, as engineRunLog reads it. */
+  readonly text: string
   readonly allowErrors: boolean
   /** Appended to a failure's message: what the import cache's refresh did, if anything. */
   readonly note: string
@@ -58,8 +60,7 @@ function withGrep(grep: EngineRun['grep']) {
  *
  * @throws DISPLAY_UNAVAILABLE, PROCESS_TIMEOUT, ENGINE_ERROR or PROCESS_FAILED, with the result
  */
-export function requireEngineRun({ result, allowErrors, note, grep }: EngineRun): void {
-  const text = fullOutput(result)
+export function requireEngineRun({ result, text, allowErrors, note, grep }: EngineRun): void {
   const matched = withGrep(grep)
   const log = result.log === null ? '' : ` Log: ${result.log}.`
   const tail = `${note}${matched.message}`

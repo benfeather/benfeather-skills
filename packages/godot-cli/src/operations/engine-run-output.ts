@@ -1,6 +1,10 @@
 // What an engine run printed of its own: the lines a grep matches, or the log without the engine's
 // boilerplate, so a probe's print output comes back in the run's result.
 
+import { closeSync, fstatSync, openSync, readSync } from 'node:fs'
+
+import { fullOutput, type ProcessResult } from 'dev-runtime'
+
 /** The most lines of its own output an engine run's result shows; the rest stay in its log. */
 const SHOWN_LINES = 80
 
@@ -75,4 +79,48 @@ export function grepPattern(pattern: string): RegExp | undefined {
   } catch {
     return undefined
   }
+}
+
+/**
+ * The most of a log's start, and of its end, an engine run reads back: a script that floods its
+ * output leaves gigabytes, which the start's first errors and the end's exit leaks outweigh.
+ */
+const END_BYTES = 4 * 2 ** 20
+
+/** `length` bytes of the file open as `fd` from `position`, as text. */
+function readAt(fd: number, position: number, length: number): string {
+  const buffer = Buffer.alloc(length)
+  return buffer.toString('utf8', 0, readSync(fd, buffer, 0, length, position))
+}
+
+/** A log's start and end, cut at whole lines, around a line saying what was left out. */
+function logEnds(log: string): string | undefined {
+  const fd = openSync(log, 'r')
+  try {
+    const { size } = fstatSync(fd)
+    if (size <= 2 * END_BYTES) return undefined
+    const start = readAt(fd, 0, END_BYTES)
+    const end = readAt(fd, size - END_BYTES, END_BYTES)
+    const cut = `… ${Math.round((size - 2 * END_BYTES) / 2 ** 20)} MB of output left out here; the log holds it all`
+    return [start.slice(0, start.lastIndexOf('\n')), cut, end.slice(end.indexOf('\n') + 1)].join('\n')
+  } finally {
+    closeSync(fd)
+  }
+}
+
+/**
+ * An engine run's output, as runLines and its verdict read it: the whole log, or only its start and
+ * end when it is too big to read back whole.
+ *
+ * @param result - The finished run
+ */
+export function engineRunLog(result: ProcessResult): string {
+  let ends: string | undefined
+  try {
+    ends = result.log === null ? undefined : logEnds(result.log)
+  } catch {
+    /* The log was removed with its job project; fullOutput falls back to the output's tail. */
+  }
+  // fullOutput strips the colour escapes from the output given in place of the log.
+  return fullOutput(ends === undefined ? result : { ...result, log: null, output: ends })
 }
