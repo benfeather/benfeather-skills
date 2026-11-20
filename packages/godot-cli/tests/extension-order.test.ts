@@ -7,7 +7,9 @@ import { expect, it } from 'vitest'
 import { installOrder } from '../src/operations/extension-order.ts'
 
 const preloads = (source: string) =>
-  [...source.matchAll(/preload\("([^"]+)"\)/gu)].map(([, name]) => name)
+  [...source.matchAll(/preload\("(?<name>[^"]+)"\)/gu)].flatMap(
+    ({ groups }) => groups?.['name'] ?? [],
+  )
 
 it('puts a preloaded script first whatever the names, and a cycle does not loop', () => {
   const scripts = new Map([
@@ -29,5 +31,5 @@ it('orders the shipped bundle so each script follows every script it preloads', 
   const order = installOrder(scripts)
   for (const [name, source] of scripts)
     for (const dependency of preloads(source))
-      expect(order.indexOf(dependency ?? '')).toBeLessThan(order.indexOf(name))
+      expect(order.indexOf(dependency)).toBeLessThan(order.indexOf(name))
 })

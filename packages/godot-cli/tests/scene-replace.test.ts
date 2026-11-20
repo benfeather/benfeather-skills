@@ -155,10 +155,9 @@ it('with the editor open, installs the extension in its own session, then replac
   const input = { scene: 'level.tscn', node: 'Gun', newScene: 'res://rifle.tscn' }
   const result = await inProcess(root, 'scene replace-instance', input, f.env())
   expect(result.error).toBeNull()
-  expect(result.data).toMatchObject({
-    route: 'editor',
-    extensionInstalled: expect.arrayContaining([...helperPaths, extensionPath]),
-  })
+  expect(result.data).toMatchObject({ route: 'editor' })
+  const { extensionInstalled } = result.data as { extensionInstalled: readonly string[] }
+  expect(extensionInstalled.toSorted()).toEqual([...helperPaths, extensionPath].toSorted())
   const [install, replace, save] = calls.map((batch) => batch.map((call) => call.name))
   expect(install).toContain('script_write')
   // The replacement leaves the scene unsaved; the save follows, bound to the replacement it made.
