@@ -45,7 +45,7 @@ func test_numbers_fit_only_without_loss() -> void:
 
 func test_what_reads_as_another_type_fails() -> void:
 	var fit := ValueFit.fit("Vector2(1, 2)", TYPE_COLOR, _untouched)
-	check(fit["error"] == "\"Vector2(1, 2)\" isn't a Color", "error: %s" % fit)
+	check(fit["error"] == '"Vector2(1, 2)" isn\'t a Color', "error: %s" % fit)
 
 
 func test_a_tagged_wrapper_goes_to_the_toolkit() -> void:
@@ -55,15 +55,15 @@ func test_a_tagged_wrapper_goes_to_the_toolkit() -> void:
 
 
 func test_a_resave_keeps_only_the_parameters_held_and_set() -> void:
-	var before := "[sub_resource type=\"ShaderMaterial\" id=\"a\"]\n\n[resource]\n"
+	var before := '[sub_resource type="ShaderMaterial" id="a"]\n\n[resource]\n'
 	before += "shader_parameter/tint = Color(1, 0, 0, 1)\n"
-	var after := "[sub_resource type=\"ShaderMaterial\" id=\"a\"]\nshader_parameter/x = 0.0\n\n"
-	after += "[sub_resource type=\"ShaderMaterial\" id=\"b\"]\nshader_parameter/y = 0.0\n\n"
+	var after := '[sub_resource type="ShaderMaterial" id="a"]\nshader_parameter/x = 0.0\n\n'
+	after += '[sub_resource type="ShaderMaterial" id="b"]\nshader_parameter/y = 0.0\n\n'
 	after += "[resource]\nrender_priority = 0\nshader_parameter/tint = Color(1, 0, 0, 1)\n"
 	after += "shader_parameter/puddles = 0.6\nshader_parameter/offset = Vector3(0, 0, 0)\n"
 	var stripped := ShaderPins.strip(before, after, PackedStringArray(["shader_parameter/puddles"]))
-	var expected := "[sub_resource type=\"ShaderMaterial\" id=\"a\"]\n\n"
-	expected += "[sub_resource type=\"ShaderMaterial\" id=\"b\"]\nshader_parameter/y = 0.0\n\n"
+	var expected := '[sub_resource type="ShaderMaterial" id="a"]\n\n'
+	expected += '[sub_resource type="ShaderMaterial" id="b"]\nshader_parameter/y = 0.0\n\n'
 	expected += "[resource]\nrender_priority = 0\nshader_parameter/tint = Color(1, 0, 0, 1)\n"
 	expected += "shader_parameter/puddles = 0.6\n"
 	check(stripped["text"] == expected, "text:\n%s" % stripped["text"])

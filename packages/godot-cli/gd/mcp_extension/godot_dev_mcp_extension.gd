@@ -73,8 +73,9 @@ func register(registry: MCPToolkitCommandRegistry, _server: Node) -> void:
 	registry.add("godot_dev_editor.save_scene", _save_scene, save)
 	var write_about := (
 		"Set and save an existing .tres or .res resource's properties, each fitted to the type its "
-		+ "property or shader uniform declares, keeping a ShaderMaterial's saved parameters to those "
-		+ "it held and those set; fails naming each property the saved file doesn't hold as asked."
+		+ "property or shader uniform declares, keeping a ShaderMaterial's saved parameters to "
+		+ "those it held and those set; fails naming each property the saved file doesn't hold "
+		+ "as asked."
 	)
 	var write := MCPToolkitExtensionOptions.new(write_about)
 	var write_properties := {
