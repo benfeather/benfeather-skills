@@ -1,7 +1,9 @@
 // GUI Blender's private display: an Xvfb of its own, so Blender opens whatever state the desktop is
 // in. A locked desktop whose monitors sleep offers a new window no output: GUI Blender then stalls
 // before it makes its window (Wayland) or fails to make a 0x0 one (X11), and never runs its startup
-// script. On Xvfb, Blender draws with its Vulkan backend on the GPU; Xvfb's own GL is software.
+// script. The Wayland stall is by design on both sides: with no monitors, mutter sends a new
+// xdg-shell surface no first configure, and Blender waits for that configure before it draws.
+// On Xvfb, Blender draws with its Vulkan backend on the GPU; Xvfb's own GL is software.
 
 import { closeSync, openSync } from 'node:fs'
 
