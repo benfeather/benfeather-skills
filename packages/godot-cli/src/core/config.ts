@@ -55,7 +55,7 @@ export const projectConfigSchema = z
           .min(0)
           .default(defaultMemoryFloorGB)
           .describe(
-            `The memory available (MemAvailable) in GB under which scenario run, test, verify and the other engine operations fail LOW_MEMORY before starting, rather than start a run the machine can only feed by swapping. 0 turns it off. Default ${defaultMemoryFloorGB}.`,
+            `The memory available (MemAvailable) in GB under which scenario run, test, verify and the other engine operations fail LOW_MEMORY before starting, rather than start a run the machine can only feed by swapping. 0 turns it off; GODOT_DEV_MEMORY_FLOOR_GB sets it for one run. Default ${defaultMemoryFloorGB}.`,
           ),
       })
       .strict()

@@ -62,7 +62,7 @@
         },
         "memoryFloorGB": {
           "default": 4,
-          "description": "The memory available (MemAvailable) in GB under which scenario run, test, verify and the other engine operations fail LOW_MEMORY before starting, rather than start a run the machine can only feed by swapping. 0 turns it off. Default 4.",
+          "description": "The memory available (MemAvailable) in GB under which scenario run, test, verify and the other engine operations fail LOW_MEMORY before starting, rather than start a run the machine can only feed by swapping. 0 turns it off; GODOT_DEV_MEMORY_FLOOR_GB sets it for one run. Default 4.",
           "type": "number",
           "minimum": 0
         }

@@ -6,6 +6,9 @@ import { afterEach, beforeEach } from 'vitest'
 
 delete process.env['GODOT_DEV_SLOTS_HELD']
 delete process.env['GODOT_DEV_GPU_HELD']
+// Fake engines need no room: a busy machine under the floor would fail them LOW_MEMORY (#92). The
+// tests of the floor itself unset it.
+process.env['GODOT_DEV_MEMORY_FLOOR_GB'] = '0'
 
 const isolation = isolateTests('godot-dev', ['GODOT_DEV_SLOTS_DIR'])
 beforeEach(isolation.fresh)

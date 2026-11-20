@@ -35,6 +35,15 @@ function withEngine(memoryGB: string, profile: object = {}) {
   return f
 }
 
+/** The machine's real memory floor, which the test setup turns off, for the tests of the floor. */
+function realFloor(): void {
+  const off = process.env['GODOT_DEV_MEMORY_FLOOR_GB']
+  delete process.env['GODOT_DEV_MEMORY_FLOOR_GB']
+  cleanup.push(() => {
+    if (off !== undefined) process.env['GODOT_DEV_MEMORY_FLOOR_GB'] = off
+  })
+}
+
 const forward = (script: string) => ['--headless', '--path', '.', '-s', `res://${script}`]
 
 it.skipIf(!isolation)(
@@ -64,6 +73,7 @@ it.skipIf(!isolation)(
 )
 
 it('under engine.memoryFloorGB available an engine run fails LOW_MEMORY before it starts', async () => {
+  realFloor()
   const f = withEngine('6', { engine: { memoryFloorGB: 1_000_000 } })
   const result = await execute('engine run', { forward: forward('steady.gd') }, f.ws.root)
   expect(result.error).toMatchObject({ code: 'LOW_MEMORY', retryable: true })
@@ -71,7 +81,19 @@ it('under engine.memoryFloorGB available an engine run fails LOW_MEMORY before i
   expect(result.jobId).toBeNull()
 })
 
+it('GODOT_DEV_MEMORY_FLOOR_GB sets the floor for one run over engine.memoryFloorGB', async () => {
+  const f = withEngine('6', { engine: { memoryFloorGB: 0 } })
+  process.env['GODOT_DEV_MEMORY_FLOOR_GB'] = '1000000'
+  cleanup.push(() => {
+    process.env['GODOT_DEV_MEMORY_FLOOR_GB'] = '0'
+  })
+  const result = await execute('engine run', { forward: forward('steady.gd') }, f.ws.root)
+  expect(result.error).toMatchObject({ code: 'LOW_MEMORY', retryable: true })
+  expect(result.error?.message).toContain('GODOT_DEV_MEMORY_FLOOR_GB')
+})
+
 it('doctor reports the memory available, its floor and the limit with its source', async () => {
+  realFloor()
   const f = withEngine('3.5')
   const result = await execute('doctor', {}, f.ws.root)
   const { memory } = (result.data as { safeguards: { memory: Record<string, unknown> } }).safeguards
