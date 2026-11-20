@@ -75,9 +75,10 @@ const memoryBranch = `  *steady.gd) exec "${process.execPath}" -e "${holdMemory(
  * Godot loading it as the -s script, before the autoloads, logs the compile error that leaves, and
  * engine run's runner (GODOT_DEV_SCRIPT) doesn't; error_then_hang.gd logs a SCRIPT ERROR and
  * no_display.gd Godot's failed display, each then never exiting, as Godot doesn't; shows_display.gd
- * prints its arguments and display; steady.gd holds 64 MB resident for a second and grows.gd grows
- * to 2 GB, 32 MB each 100 ms: a quarter of the watchdog's poll, so the watchdog, not a systemd
- * scope, stops it past 1 GB.
+ * prints its arguments and display; prints_log.gd prints the project's printed.log, exiting 1 when
+ * the project holds fail; steady.gd holds 64 MB resident for a second and grows.gd grows to 2 GB,
+ * 32 MB each 100 ms: a quarter of the watchdog's poll, so the watchdog, not a systemd scope, stops
+ * it past 1 GB.
  */
 export function fakeEngine(root: string): string {
   const path = join(root, '.tmp/godot')
@@ -117,6 +118,7 @@ case "$script" in
   *script_error.gd) echo 'SCRIPT ERROR: Invalid call. Nonexistent function "x".'; exit 0 ;;
   *error_then_hang.gd) echo 'SCRIPT ERROR: Invalid access to property or key "name" on a base object of type "Nil".'; sleep 30 & wait; exit 0 ;;
   *shows_display.gd) echo "args: $all"; echo "display: \${DISPLAY:-none} \${WAYLAND_DISPLAY:-none}"; exit 0 ;;
+  *prints_log.gd) cat "$project/printed.log"; if [ -e "$project/fail" ]; then exit 1; fi; exit 0 ;;
   *no_display.gd) echo 'ERROR: X11 Display is not available'; echo 'ERROR: Could not create window 0: timeout.'; sleep 30 & wait; exit 0 ;;
   *reads_autoload.gd)
     if [ -z "$runner" ]; then echo 'SCRIPT ERROR: Compile Error: Identifier not found: Lobby'; echo "   at: GDScript::reload (res://lobby_reader.gd:3)"; fi
