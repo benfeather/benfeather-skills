@@ -1,9 +1,12 @@
+import { readFileSync } from 'node:fs'
+
 import { ToolError, requireSuccess, run, withSlots } from 'dev-runtime'
 
 import { config } from '../core/config.ts'
 import { localPath } from '../core/context.ts'
 import { godotPool } from '../core/engine-limits.ts'
 import { define, z, type Context, jobOf } from '../core/operations.ts'
+import { runBlenderConverter } from './blender-converter.ts'
 
 const configured = (value: string | undefined): value is string =>
   value !== undefined && value !== ''
@@ -19,6 +22,16 @@ function converterPath(ctx: Context, script: string): string {
     )
   return path
 }
+
+/**
+ * A Python converter that imports one of Blender's modules, or blender-dev's blendkit, on a line of
+ * its own (`import bmesh`, `from bpy import data`, `import sys, bpy`): it runs inside Blender.
+ */
+const blenderImport =
+  /^[ \t]*(?:from[ \t]+|import[ \t]+(?:[\w.]+(?:[ \t]+as[ \t]+\w+)?[ \t]*,[ \t]*)*)(?:bpy|bpy_extras|bmesh|mathutils|blendkit)\b/mu
+
+const isBlenderConverter = (path: string) =>
+  path.endsWith('.py') && blenderImport.test(readFileSync(path, 'utf8'))
 
 const godotExecutable = (ctx: Context) => ctx.env['GODOT'] ?? config(ctx.ws).engine.executable
 
@@ -48,7 +61,7 @@ async function converterCommand(
 define({
   name: 'assets run',
   description:
-    'Run a Python or GDScript asset converter from the configured converters folder, in a private network with no editor open; its arguments follow --. Its Godot runs with GODOT_MCP_RUNTIME=0, out of the MCP registry: a converter run outside it once evicted the open editor.',
+    "Run a Python or GDScript asset converter from the configured converters folder, with no editor open; its arguments follow --. A Python converter runs as python3 -I, unless it imports bpy, bpy_extras, bmesh, mathutils or blendkit, when it runs through blender-dev run (on the PATH) and fails with blender-dev's error. A GDScript converter runs in a headless Godot in a private network, with GODOT_MCP_RUNTIME=0, out of the MCP registry: a converter run outside it once evicted the open editor.",
   schema: z
     .object({
       script: z.string().describe('The converter, a .py or .gd file inside assets.converters.'),
@@ -70,6 +83,7 @@ define({
         'EDITOR_BUSY',
         'Asset converters require a checkout without an open editor.',
       )
+    if (isBlenderConverter(path)) return runBlenderConverter(ctx, path, input)
     const command = await converterCommand(ctx, path, input)
     const convert = (env: Readonly<Record<string, string | undefined>>) =>
       run(command, {
