@@ -203,7 +203,9 @@ func test_an_inline_resource_inside_an_untyped_array_or_dictionary_fits_its_prop
 		var written := _write(properties)
 		check(written.get("code") == "INVALID_VALUE", "%s refused: %s" % [properties, written])
 		check(FileAccess.get_file_as_string(HOLD) == HOLD_TEXT, "%s: unchanged" % properties)
-	var fits := {"type": "Resource", "class": "StyleBoxFlat", "properties": {"border_width_left": 2}}
+	var fits := {
+		"type": "Resource", "class": "StyleBoxFlat", "properties": {"border_width_left": 2}
+	}
 	var written := _write({"bag": [1, fits, null], "table": {"k": fits, "n": 2}})
 	check(written["ok"], "fitting ones land: %s" % written)
 
