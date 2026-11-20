@@ -102,7 +102,7 @@ function readOutcome(path: string): Record<string, unknown> {
  * project on the tree it took back: the checkout lease is set down while it waits, so the tree may
  * have changed.
  */
-export async function runJob(
+export function runJob(
   ctx: Context,
   runner: string,
   job: Readonly<Record<string, unknown> & { mode: string }>,
