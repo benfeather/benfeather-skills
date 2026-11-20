@@ -1,0 +1,130 @@
+import { lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+
+import { ToolError } from 'dev-runtime'
+
+import { helperRoot } from '../core/config.ts'
+import { extensionProtocolMatches } from './extension-protocol-matches.ts'
+import { extensionSource } from './extension-source.ts'
+import { extensionPath } from './mcp-extension.ts'
+import type { Call } from './mcp.ts'
+import { readExtensionCopy } from './read-extension-copy.ts'
+import { restoreExtensionInstall } from './restore-extension-install.ts'
+
+const recovery =
+  'Run godot-dev mcp addon --replace-extension with the editor closed to reinstall it.'
+const destination = dirname(extensionPath)
+
+type Mode =
+  | { readonly kind: 'addon'; readonly replace: boolean }
+  | {
+      readonly kind: 'editor'
+      readonly tools: readonly Call[]
+      readonly installAndCompile: (
+        scripts: readonly { readonly path: string; readonly source: string }[],
+      ) => Promise<void>
+      readonly refreshExtensions: () => Promise<unknown>
+    }
+
+type Outcome = {
+  readonly path: string
+  readonly found: ReturnType<typeof extensionSource>['found']
+  readonly installed: boolean
+  readonly note: string | null
+}
+
+function missingDirectories(root: string): string[] {
+  return [dirname(destination), destination].flatMap((path) => {
+    const dir = join(root, path)
+    const entry = lstatSync(dir, { throwIfNoEntry: false })
+    if (entry === undefined) return [dir]
+    if (!entry.isDirectory())
+      throw new ToolError(
+        'EXTENSION_UNRECOGNISED',
+        `Move the non-directory entry at ${dir} out of the install path first.`,
+      )
+    return []
+  })
+}
+
+function inspect(root: string, bundle: string, name: string) {
+  const path = join(destination, name)
+  const file = join(root, path)
+  const copy = readExtensionCopy(file)
+  const { found, stamped } = extensionSource(readFileSync(join(bundle, name)), copy)
+  const hadUid = lstatSync(`${file}.uid`, { throwIfNoEntry: false }) !== undefined
+  return { path, file, copy, found, stamped, hadUid }
+}
+
+type Script = ReturnType<typeof inspect>
+
+function shouldInstall({ found }: Script, mode: Mode): boolean {
+  if (found === 'absent' || found === 'older') return true
+  return mode.kind === 'addon' && mode.replace && found !== 'current'
+}
+
+async function installInEditor(
+  scripts: readonly Script[],
+  writes: readonly Script[],
+  missingDirs: readonly string[],
+  mode: Extract<Mode, { kind: 'editor' }>,
+): Promise<void> {
+  const edited = scripts.find((script) => script.found === 'edited')
+  if (edited !== undefined)
+    throw new ToolError(
+      'EXTENSION_UNRECOGNISED',
+      `${edited.file} differs from the shipped extension. ${recovery}`,
+    )
+  const newer = scripts.filter((script) => script.found === 'newer')
+  try {
+    if (writes.length > 0)
+      await mode.installAndCompile(
+        writes.map(({ path, stamped }) => ({ path, source: stamped.toString('utf8') })),
+      )
+    if (newer.length > 0 && !extensionProtocolMatches(await mode.refreshExtensions(), mode.tools))
+      throw new ToolError(
+        'EXTENSION_INCOMPATIBLE',
+        `${newer.map(({ file }) => file).join(', ')} require compatible editor commands for ${mode.tools.map(({ name }) => name).join(', ')}. ${recovery}`,
+      )
+  } catch (error) {
+    if (writes.length === 0) throw error
+    await restoreExtensionInstall(writes, missingDirs, mode.refreshExtensions, error)
+  }
+}
+
+function report(script: Script, installed: boolean, mode: Mode): Outcome {
+  const { path, found } = script
+  const skipped = mode.kind === 'addon' && !installed && (found === 'edited' || found === 'newer')
+  const note = skipped ? `Skipped ${path} (${found}). ${recovery}` : null
+  return { path, found, installed, note }
+}
+
+/**
+ * Installs the bundled extension scripts over recognised older copies or at vacant paths. Checks
+ * the editor's registered protocol before reusing newer copies.
+ *
+ * @param root - Project checkout holding the extension.
+ * @param mode - Editor callbacks or the offline add-on install's overwrite preference.
+ * @param bundle - Directory containing godot-dev's shipped extension scripts.
+ * @returns Each script's previous state, whether it was installed, and any skip note.
+ * @throws EXTENSION_UNRECOGNISED for a non-regular install path or an edited copy in editor mode,
+ *   EXTENSION_INCOMPATIBLE when a newer copy's registered protocol does not support the calls. File
+ *   and bridge failures propagate, including compile failures from installAndCompile.
+ */
+export async function installMcpExtension(
+  root: string,
+  mode: Mode,
+  bundle = join(helperRoot, 'mcp_extension'),
+): Promise<readonly Outcome[]> {
+  const missingDirs = missingDirectories(root)
+  const scripts = readdirSync(bundle, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.gd'))
+    .map(({ name }) => inspect(root, bundle, name))
+  const writes = scripts.filter((script) => shouldInstall(script, mode))
+  if (mode.kind === 'editor') await installInEditor(scripts, writes, missingDirs, mode)
+  else if (writes.length > 0) {
+    mkdirSync(join(root, destination), { recursive: true })
+    for (const { file, stamped } of writes) writeFileSync(file, stamped)
+  }
+  return scripts.map((script) => report(script, writes.includes(script), mode))
+}

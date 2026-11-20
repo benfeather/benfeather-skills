@@ -14,7 +14,8 @@ import { ToolError, requireSuccess, run } from 'dev-runtime'
 import { dependencyVersion } from '../core/config.ts'
 import { define, z, type Context } from '../core/operations.ts'
 import { openEditors } from './editor.ts'
-import { extensionPath, installExtension } from './mcp-extension.ts'
+import { installMcpExtension } from './install-mcp-extension.ts'
+import { extensionPath } from './mcp-extension.ts'
 
 const server = '@npgamedev/godot-mcp-server'
 const addon = 'addons/godot_mcp_toolkit'
@@ -78,7 +79,7 @@ export function addonVersion(root: string): string | null {
   return /^version\s*=\s*"([^"]*)"/mu.exec(readFileSync(cfg, 'utf8'))?.[1] ?? null
 }
 
-async function install(ctx: Context, version: string): Promise<unknown> {
+async function install(ctx: Context, version: string, replaceExtension: boolean): Promise<unknown> {
   const editors = [...new Set([ctx.ws.root, ctx.ws.mainRoot])].flatMap((root) =>
     openEditors({ ...ctx.ws, root }),
   )
@@ -93,11 +94,17 @@ async function install(ctx: Context, version: string): Promise<unknown> {
   const folder = mkdtempSync(join(ctx.ws.root, '.tmp/mcp-addon-'))
   try {
     replaceAddon(ctx.ws.root, await extractRelease(ctx, version, folder))
+    const extension = await installMcpExtension(ctx.ws.root, {
+      kind: 'addon',
+      replace: replaceExtension,
+    })
+    const note = extension.flatMap((entry) => (entry.note === null ? [] : [entry.note])).join(' ')
     return {
       version,
       previous,
       addon,
-      extension: { path: extensionPath, found: installExtension(ctx.ws.root) },
+      extension: extension.find(({ path }) => path === extensionPath),
+      ...(note === '' ? {} : { note }),
     }
   } finally {
     rmSync(folder, { recursive: true, force: true })
@@ -106,7 +113,7 @@ async function install(ctx: Context, version: string): Promise<unknown> {
 
 define({
   name: 'mcp addon',
-  description: `Install the Godot MCP add-on, addons/godot_mcp_toolkit/, from the release matching the MCP server godot-dev runs (or the version given), replacing any copy there but keeping its .import files, and godot-dev's toolkit extension, ${extensionPath}, unless a newer or edited copy is there. The editor's add-on and the server must be one release: run it after godot-dev's server is upgraded, which happens by rebuilding godot-dev. Refused while an editor has the main checkout open. Afterwards commit both add-on folders and reconnect the MCP server (/mcp).`,
+  description: `Install the Godot MCP add-on, addons/godot_mcp_toolkit/, from the release matching the MCP server godot-dev runs (or the version given), replacing any copy there but keeping its .import files, and godot-dev's toolkit extension, ${extensionPath}, if absent or a recognised older copy. Pass --replace-extension to overwrite a newer or edited copy. The editor's add-on and the server must be one release: run it after godot-dev's server is upgraded, which happens by rebuilding godot-dev. Refused while an editor has the main checkout open. Afterwards commit both add-on folders and reconnect the MCP server (/mcp).`,
   schema: z
     .object({
       version: z
@@ -116,10 +123,14 @@ define({
         .describe(
           "The release, such as 1.1.2, as listed at github.com/NPGameDev/godot-mcp-toolkit/releases; by default the server's.",
         ),
+      replaceExtension: z
+        .boolean()
+        .default(false)
+        .describe('Overwrite a newer or edited copy of the godot-dev extension.'),
     })
     .strict(),
   positional: ['version'],
   job: true,
   exclusive: true,
-  handler: (ctx, input) => install(ctx, input.version ?? serverVersion()),
+  handler: (ctx, input) => install(ctx, input.version ?? serverVersion(), input.replaceExtension),
 })

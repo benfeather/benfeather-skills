@@ -176,17 +176,17 @@ it('with the extension already current, makes only the replacement session', asy
 })
 
 it.each([
-  ['newer', 'const VERSION := 999'],
-  ['edited', `${shippedVersion()}\n# edited`],
-])('leaves a %s copy of the extension alone and says so', async (_state, copy) => {
+  ['newer', 'const VERSION := 999', 'EXTENSION_INCOMPATIBLE'],
+  ['edited', `${shippedVersion()}\n# edited`, 'EXTENSION_UNRECOGNISED'],
+])('refuses the %s copy of the extension it cannot use', async (_state, copy, code) => {
   const { root, f } = project()
   mkdirSync(dirname(join(root, extensionPath)), { recursive: true })
   writeFileSync(join(root, extensionPath), `${copy}\n`)
   await humanEditor(f, root)
   const input = { scene: 'level.tscn', node: 'Gun', newScene: 'rifle.tscn' }
   const result = await inProcess(root, 'scene replace-instance', input, f.env())
-  expect(result.data).toMatchObject({ extensionInstalled: null })
-  expect(result.data).not.toHaveProperty('extensionNote', null)
+  expect(result.error?.code).toBe(code)
+  expect(calls.flat().map((call) => call.name)).not.toContain(replaceTool)
   expect(readFileSync(join(root, extensionPath), 'utf8')).toBe(`${copy}\n`)
 })
 
@@ -209,14 +209,15 @@ it('refuses an uninstanced node before calling the editor, as the text route doe
   expect(calls).toEqual([])
 })
 
-it('replaces a copy of the extension from before it had a version', async () => {
+it('refuses an unrecognised copy without a version', async () => {
   const { root, f } = project()
   mkdirSync(dirname(join(root, extensionPath)), { recursive: true })
   writeFileSync(join(root, extensionPath), 'extends MCPToolkitExtension\n')
   await humanEditor(f, root)
   const input = { scene: 'level.tscn', node: 'Gun', newScene: 'rifle.tscn' }
   const result = await inProcess(root, 'scene replace-instance', input, f.env())
-  expect(result.data).toMatchObject({ extensionInstalled: extensionPath })
+  expect(result.error?.code).toBe('EXTENSION_UNRECOGNISED')
+  expect(calls).toEqual([])
 })
 
 it('collects the inner paths that added children, editable marks and connections name', () => {
