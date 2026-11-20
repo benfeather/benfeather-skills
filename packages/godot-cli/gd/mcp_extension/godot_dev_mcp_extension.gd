@@ -28,14 +28,17 @@ const ReplacePlan := preload("replace_plan.gd")
 const ReplaceSteps := preload("replace_steps.gd")
 const ResourceWrite := preload("resource_write.gd")
 const SceneStates := preload("scene_state.gd")
+const ToolkitReaders := preload("toolkit_readers.gd")
 const Transaction := preload("transaction.gd")
 
 ## The bundle's version: godot-dev overwrites a project's bundle only when its copy of this script
 ## has a lower one. Bump it with every change to any script of the bundle: an installed copy with
 ## another body at the same version reads as newer.
 const VERSION := 9
-## The toolkit's reader of its tagged value wrappers, which resource_write takes.
+## The toolkit's scripts resource_write reads values, fits them and indexes the file through.
 const COERCE := "res://addons/godot_mcp_toolkit/contract/coerce.gd"
+const FITTER := "res://addons/godot_mcp_toolkit/contract/declared_type_fitter.gd"
+const HELPERS := "res://addons/godot_mcp_toolkit/commands/editor_helpers.gd"
 
 
 ## Registers the extension's commands with the toolkit: replace_instance, save_scene and
@@ -82,9 +85,11 @@ func register(registry: MCPToolkitCommandRegistry, _server: Node) -> void:
 		"file_path": {"type": "string", "description": "The res:// .tres or .res file."},
 		"properties":
 		{"type": "object", "description": "Each property's value, keyed by property name."},
+		"type":
+		{"type": "string", "description": "The type resource_write was given; an existing file keeps its own."},
 	}
 	write.with_input_schema(
-		{"type": "object", "properties": write_properties, "required": write_properties.keys()}
+		{"type": "object", "properties": write_properties, "required": ["file_path", "properties"]}
 	)
 	write.mark_destructive().with_timeout_ms(120_000)
 	registry.add("godot_dev_editor.resource_write", _resource_write, write)
@@ -147,12 +152,19 @@ func _save_scene(params: Dictionary) -> Dictionary:
 
 ## Writes a resource's properties (resource_write.gd) and has the editor's file index pick it up.
 func _resource_write(params: Dictionary) -> Dictionary:
-	var coerce := Callable(load(COERCE), &"coerce_value")
-	var written := ResourceWrite.write(params, coerce)
+	var coerce := load(COERCE)
+	var readers := ToolkitReaders.new(
+		Callable(coerce, &"coerce_value"),
+		Callable(coerce, &"check_resource_paths"),
+		Callable(load(FITTER), &"fit"),
+	)
+	var written := ResourceWrite.write(params, readers)
 	if not written["ok"]:
 		return _failed(written["code"], written["message"], written["hint"])
-	EditorInterface.get_resource_filesystem().update_file(written["data"]["path"])
-	return MCPToolkitSuccess.ok(written["data"])
+	var data: Dictionary = written["data"]
+	var indexed: Dictionary = await load(HELPERS).ensure_file_indexed(data["path"])
+	data["indexed"] = indexed["indexed"]
+	return MCPToolkitSuccess.ok(data)
 
 
 # The server forwards only a failure's success, error, code and hint, so a failure's details go in
