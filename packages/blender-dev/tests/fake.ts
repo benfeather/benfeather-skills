@@ -11,8 +11,9 @@ import type { Session } from '../src/execute.ts'
 // fakeAddon: a stand-in for GUI Blender with the MCP add-on, which the fake Blender runs as the GUI: FILE?
 // --python gui_start.py -- PORT STATUS. FAKE_GUI_MODE picks what it does: `listen` answers the
 // add-on's protocol on PORT (a request whose code makes a mesh adds an object), `missing` reports
-// the add-on missing, `exit` fails to open a display, and `hang` never runs its startup script. As
-// the session answers, `display` is the DISPLAY and WAYLAND_DISPLAY it was given: `:99|`.
+// the add-on missing, `exit` fails to open a display, `hang` never runs its startup script, and
+// `deaf` says it listens but doesn't. FAKE_GUI_DELAY_MS delays `listen`. As the session answers,
+// `display` is the DISPLAY and WAYLAND_DISPLAY it was given: `:99|`.
 const fakeAddon = `import { writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 
@@ -30,6 +31,8 @@ if (mode === 'exit') {
   process.exit(1)
 }
 if (mode === 'missing') answer({ state: 'failed', error: 'ADDON_MISSING', message: 'no add-on' })
+if (mode === 'deaf') answer({ state: 'listening', port: Number(port) })
+if (mode === 'listen') await Bun.sleep(Number(process.env['FAKE_GUI_DELAY_MS'] ?? '0'))
 if (mode === 'listen') {
   createServer((socket) => {
     socket.on('data', (data) => {
@@ -117,3 +120,25 @@ export async function replyOn(port: number, reply: string): Promise<Server> {
   })
   return server
 }
+
+/** A session whose fake GUI Blender acts as `mode` says, without a memory scope. */
+export function guiSession(
+  mode: string,
+  extra: Readonly<Record<string, string | undefined>> = {},
+): Session {
+  const base = session(fakeBlender())
+  return {
+    ...base,
+    env: { ...base.env, FAKE_GUI_MODE: mode, BLENDER_DEV_GUI_MEMORY_GB: '0', ...extra },
+  }
+}
+
+/** A scratch folder for one test's files. */
+export const scratch = () => mkdtempSync(join(tmpdir(), 'blender-dev-tests', 'scratch-'))
+
+/** An environment with the stand-in Xvfb beside `blender` first on PATH. */
+export const withFakes = (blender: string, extra: Readonly<Record<string, string>> = {}) => ({
+  ...process.env,
+  PATH: `${dirname(blender)}:${process.env['PATH'] ?? ''}`,
+  ...extra,
+})
