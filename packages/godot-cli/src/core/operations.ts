@@ -17,7 +17,7 @@ import { assertRoom, withMemoryNote, type RoomNeeds } from './engine-limits.ts'
 import { assertBun, devEnvironment } from './environment.ts'
 import { loadExtensions } from './extensions.ts'
 import { startJob } from './jobs.ts'
-import { lease } from './locks.ts'
+import { lease, leaseHandover } from './locks.ts'
 
 // Project extensions define operations with the toolkit's own zod, whatever they install.
 export { z } from 'zod'
@@ -72,34 +72,34 @@ const defaultLeaseWaitMs = 90_000
 /** What holds for every operation's call, which godot-dev help's header and catalog state. */
 export const callContract = `Exit status: 0 when the operation succeeded, 1 when it failed, 2 when the command line was invalid (an unknown flag fails before anything runs). --json prints one result, {version, ok, operation, jobId, data, error}, its error null or {code, message, details, retryable}. An exclusive operation (one at a time per checkout) waits ${defaultLeaseWaitMs / 1000} s for the checkout lease, or as long as its wait input says, then fails RESOURCE_BUSY naming the holder; waiters take the lease in the order they asked (a file each in .tmp/godot-dev/locks/workspace.queue/), and a job started with job start waits its turn however long. The repo MCP server's godot-dev://workspace resource gives the bound workspace, its profile and its doctor report.`
 
-export function define<S extends z.ZodRawShape>(
-  options: Readonly<{
-    name: string
-    description: string
-    schema: z.ZodObject<S>
-    positional?: readonly string[]
-    job?: boolean
-    exclusive?: boolean
-    /**
-     * How long to wait for another operation's checkout lease before failing with its owner: a
-     * fixed time, or one the input gives (its `wait` field). Default 90 s, inside the Bash tool's
-     * 120 s.
-     */
-    leaseWaitMs?: number | ((input: z.output<z.ZodObject<S>>) => number)
-    dev?: boolean
-    /** What its job needs free before it starts: room on the disk, memory for Godot. */
-    needs?: RoomNeeds
-    inspectOnly?: (input: z.output<z.ZodObject<S>>) => boolean
-    handler: (context: Context, input: z.output<z.ZodObject<S>>) => unknown
-    /** Renders a successful result as plain text; the generic renderer applies otherwise. */
-    text?: (data: unknown) => string
-    /**
-     * A finished job's verdicts on one line (each run or step, failures first, and how many
-     * passed), which job inspect and job wait show; null when the result holds none.
-     */
-    tally?: (result: Result) => string | null
-  }>,
-): void {
+/** An operation's definition, as `define` takes it. */
+export type Definition<S extends z.ZodRawShape> = Readonly<{
+  name: string
+  description: string
+  schema: z.ZodObject<S>
+  positional?: readonly string[]
+  job?: boolean
+  exclusive?: boolean
+  /**
+   * How long to wait for another operation's checkout lease before failing with its owner: a fixed
+   * time, or one the input gives (its `wait` field). Default 90 s, inside the Bash tool's 120 s.
+   */
+  leaseWaitMs?: number | ((input: z.output<z.ZodObject<S>>) => number)
+  dev?: boolean
+  /** What its job needs free before it starts: room on the disk, memory for Godot. */
+  needs?: RoomNeeds
+  inspectOnly?: (input: z.output<z.ZodObject<S>>) => boolean
+  handler: (context: Context, input: z.output<z.ZodObject<S>>) => unknown
+  /** Renders a successful result as plain text; the generic renderer applies otherwise. */
+  text?: (data: unknown) => string
+  /**
+   * A finished job's verdicts on one line (each run or step, failures first, and how many passed),
+   * which job inspect and job wait show; null when the result holds none.
+   */
+  tally?: (result: Result) => string | null
+}>
+
+export function define<S extends z.ZodRawShape>(options: Definition<S>): void {
   if (operations.has(options.name)) throw new Error(`Duplicate operation ${options.name}`)
   operations.set(options.name, {
     name: options.name,
@@ -119,6 +119,15 @@ export function define<S extends z.ZodRawShape>(
     ...(options.text ? { text: options.text } : {}),
     ...(options.tally ? { tally: options.tally } : {}),
   })
+}
+
+/**
+ * `define` as a project's extension imports it from 'godot-dev': its job-backed operation is
+ * exclusive unless it says `exclusive: false`, so job start queues it for the checkout lease as it
+ * does the built-in ones, and the engine runs it starts take the lease it holds.
+ */
+export function defineProjectOperation<S extends z.ZodRawShape>(options: Definition<S>): void {
+  define({ ...options, exclusive: options.exclusive ?? options.job === true })
 }
 
 /** An operation's name in lease messages: under the commit hook, they hold up the commit. */
@@ -191,17 +200,26 @@ async function claimFor(
   return release
 }
 
+/**
+ * The context an operation's handler runs in. Holding the checkout lease, it hands it to the
+ * godot-dev commands it starts (an extension's inner engine run), which would otherwise wait on
+ * it.
+ */
 async function operationContext(
   ws: Workspace,
   signal: AbortSignal,
   job: Job | undefined,
-  dev: boolean,
+  { dev, leased }: Readonly<{ dev: boolean; leased: boolean }>,
 ): Promise<Context> {
   const env = dev ? await devEnvironment(ws) : process.env
   return {
     ws,
     signal,
-    env: { ...env, ...(job ? { GODOT_DEV_JOB_DIR: job.directory } : {}) },
+    env: {
+      ...env,
+      ...(job ? { GODOT_DEV_JOB_DIR: job.directory } : {}),
+      ...(leased ? leaseHandover(join(ws.state, 'locks/workspace')) : {}),
+    },
     ...(job ? { job } : {}),
   }
 }
@@ -242,7 +260,10 @@ export async function execute(
     if (!inspectOnly) assertRoom(ws, operation.needs)
     if (operation.job && !inspectOnly) job = recordJob(ws, name, data, operation.exclusive)
     if (!inspectOnly) release = await claimFor(ws, name, operation, { data, inLine, signal, job })
-    const context = await operationContext(ws, signal, job, operation.dev && !inspectOnly)
+    const context = await operationContext(ws, signal, job, {
+      dev: operation.dev && !inspectOnly,
+      leased: release !== undefined,
+    })
     const output = await operation.handler(context, data)
     return settle(name, job, { data: output, error: null }, 'passed')
   } catch (error) {
