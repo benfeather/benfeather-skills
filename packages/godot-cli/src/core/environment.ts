@@ -21,8 +21,8 @@ import { engineMemory, godotPool } from './engine-limits.ts'
 import { flakeDir, flakeRef } from './flake.ts'
 
 /**
- * The lines of Godot's output that fail an engine run: engine, script and shader errors, and leaks at
- * exit. X11's "NO GRAB" (a window taking the mouse with no window manager to focus it, as on a
+ * The lines of Godot's output that fail an engine run: engine, script and shader errors, and leaks
+ * at exit. X11's "NO GRAB" (a window taking the mouse with no window manager to focus it, as on a
  * private display) is no error of the game's, so it fails nothing.
  */
 export const engineErrors =

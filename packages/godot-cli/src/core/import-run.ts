@@ -18,6 +18,7 @@ import { emptyImportCache, seedImportCache } from './seed-import-cache.ts'
  * Puts back, from the index, each tracked .import file an import rewrote to valid=false, as Godot
  * does for a source it fails to import (an LFS pointer, say): Godot skips a source its .import file
  * calls invalid on every later import, so its loads fail until the file is restored.
+ *
  * @returns The .import files it put back.
  */
 export function restoreInvalidImports(ws: Workspace): string[] {
@@ -46,6 +47,7 @@ const coldImportTimeoutMs = 600_000
 /**
  * Plans a private import: a checkout with no cache is seeded from a same-commit checkout when it
  * can, and otherwise imports everything under the longer cold timeout.
+ *
  * @param staleAssets - The assets known stale, when the caller has already scanned for them.
  */
 export function planImport(
@@ -55,7 +57,8 @@ export function planImport(
 ): ImportPlan {
   const cold = emptyImportCache(ctx.ws.root)
   const seededFrom = cold ? seedImportCache(ctx.ws, project) : undefined
-  if (seededFrom !== undefined) return { assets: staleImports(ctx.ws, project), timeoutMs: importTimeoutMs, seededFrom }
+  if (seededFrom !== undefined)
+    return { assets: staleImports(ctx.ws, project), timeoutMs: importTimeoutMs, seededFrom }
   return {
     assets: staleAssets ?? staleImports(ctx.ws),
     timeoutMs: cold ? coldImportTimeoutMs : importTimeoutMs,
@@ -85,16 +88,19 @@ function attemptFailure(result: ProcessResult, found: ImportLog, timeoutMs: numb
   const logged = found.errors.length === 0 ? '' : `: ${describeImportMessages(found.errors)}`
   if (result.timedOut) return `timed out after ${timeoutMs / 1000} s${logged}`
   if (result.exitCode !== 0) return `exited ${result.exitCode}${logged}`
-  if (found.errors.length > 0) return `logged ${found.errors.length} distinct engine errors${logged}`
+  if (found.errors.length > 0)
+    return `logged ${found.errors.length} distinct engine errors${logged}`
   return null
 }
 
 /**
- * Imports the private project headless, retrying a failed attempt, since a cold import's first
- * pass can log script errors for classes its class cache has yet to list. Each attempt starts with
- * the planned assets invalidated, and after a failed one with invalidated .import files put back.
+ * Imports the private project headless, retrying a failed attempt, since a cold import's first pass
+ * can log script errors for classes its class cache has yet to list. Each attempt starts with the
+ * planned assets invalidated, and after a failed one with invalidated .import files put back.
+ *
  * @returns The passing attempt, and the model-dependency errors it logged, as warnings.
- * @throws ToolError IMPORT_FAILED, naming the last attempt's reason, with each attempt's in details.
+ * @throws ToolError IMPORT_FAILED, naming the last attempt's reason, with each attempt's in
+ *   details.
  */
 export async function runImport(
   ctx: Context,

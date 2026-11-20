@@ -1,0 +1,94 @@
+// An import attempt fails on its exit, its timeout or an engine error it logged (#82), and a
+// failed import names which; a pack model's missing textures warn rather than fail it.
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { Job } from 'dev-runtime'
+import { afterEach, expect, it } from 'vitest'
+
+import { importProject } from '../src/operations/godot.ts'
+import { fixture, isolation } from './fixtures.ts'
+
+const cleanup: (() => void)[] = []
+afterEach(() => {
+  for (const close of cleanup.splice(0).toReversed()) close()
+})
+
+// Lines Godot 4.7 printed reimporting a pack FBX whose material textures are absent.
+const missingTextures = `[  16% ] reimport | sm_9mm_casing.fbx
+ERROR: Resource file not found: res:// (expected type: Texture2D)
+   at: _load (core/io/resource_loader.cpp:325)
+ERROR: Can't open file from path 'res://art/Sidearm_Magazine_BaseColor.png'.
+   at: get_file_as_bytes (core/io/file_access.cpp:907)
+WARNING: FBX: Image index '0' couldn't be loaded from path: res://art/Sidearm_Magazine_BaseColor.png because there was no data to load. Skipping it.
+[ DONE ] reimport
+`
+const parseError = `SCRIPT ERROR: Parse Error: Cannot infer the type of "angle" variable because the value doesn't have a set type.
+   at: GDScript::reload (res://vehicle.gd:243)
+`
+
+/**
+ * A checkout setup has yet to import, and a context importing it with a Godot that prints `log` and
+ * exits 0.
+ */
+function importing(log: string) {
+  const f = fixture({ 'project.godot': '[application]\n' }, { setUp: false })
+  cleanup.push(f.close)
+  mkdirSync(join(f.ws.root, '.tmp'), { recursive: true })
+  const output = join(f.ws.root, '.tmp/output.log')
+  writeFileSync(output, log)
+  const godot = join(f.ws.root, '.tmp/godot')
+  writeFileSync(
+    godot,
+    `#!/bin/sh
+case "$*" in *--version*) echo 4.7.0.stable; exit 0 ;; esac
+while [ $# -gt 0 ]; do [ "$1" = --path ] && project=$2; shift; done
+cat '${output}'
+mkdir -p "$project/.godot"
+exit 0
+`,
+  )
+  chmodSync(godot, 0o755)
+  const job = new Job(f.ws, 'fixture', {})
+  cleanup.push(() => {
+    job.finish('passed', null)
+  })
+  return {
+    ws: f.ws,
+    env: { ...process.env, GODOT: godot, GODOT_DEV_JOB_DIR: job.directory },
+    signal: new AbortController().signal,
+    job,
+  }
+}
+
+it.skipIf(!isolation)(
+  'an import whose Godot exits 0 but logs a script error fails naming the line and its file',
+  async () => {
+    const error = await importProject(importing(missingTextures + parseError)).catch(
+      (error: unknown) => error,
+    )
+    expect(error).toMatchObject({
+      code: 'IMPORT_FAILED',
+      message: expect.stringContaining('Cannot infer the type of "angle"'),
+    })
+    expect(error).toMatchObject({ message: expect.stringContaining('res://vehicle.gd:243') })
+    expect(error).toMatchObject({ message: expect.not.stringContaining('Sidearm') })
+  },
+  60_000,
+)
+
+it.skipIf(!isolation)(
+  "an import that logs only a model's missing textures passes, warning of them and the model",
+  async () => {
+    expect(await importProject(importing(missingTextures))).toMatchObject({
+      imported: true,
+      warnings: expect.arrayContaining([
+        expect.objectContaining({
+          files: ['res://art/Sidearm_Magazine_BaseColor.png'],
+          importing: ['sm_9mm_casing.fbx'],
+        }),
+      ]),
+    })
+  },
+  60_000,
+)

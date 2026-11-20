@@ -8,7 +8,10 @@ export type ImportMessage = {
   readonly count: number
   /** The res:// files the line and its `at:` line name. */
   readonly files: readonly string[]
-  /** The sources Godot was reimporting when it printed the line, by file name as its progress shows them. */
+  /**
+   * The sources Godot was reimporting when it printed the line, by file name as its progress shows
+   * them.
+   */
   readonly importing: readonly string[]
 }
 
@@ -34,16 +37,22 @@ const colour = new RegExp(`${String.fromCodePoint(27)}\\[[\\d;]*m`, 'gu')
 const reimporting = /^\[\s*\d+% \] reimport \| (.+)$/u
 const reimported = /^\[ DONE \] reimport\b/u
 const location = /^\s+at: /u
-const resPath = /'(res:\/\/[^']+)'|"(res:\/\/[^"]+)"|\((res:\/\/[^)]+)\)|(res:\/\/[^\s'"()]+)/gu
+const resPath =
+  /'(res:\/\/[^']+)'|"(res:\/\/[^"]+)"|\((res:\/\/[^)]+)\)|(res:\/\/[^\s'"()]*[^\s'"().,])/gu
 
 type Draft = { line: string; count: number; files: Set<string>; importing: Set<string> }
 
 /** The res:// paths a line names, quoted, in parentheses or bare. */
 function namedFiles(line: string): string[] {
-  return [...line.matchAll(resPath)].flatMap((match) => match.slice(1).filter((path) => path !== undefined))
+  return [...line.matchAll(resPath)].flatMap((match) => match.slice(1).filter(Boolean))
 }
 
-function record(drafts: Map<string, Draft>, line: string, files: readonly string[], importing?: string): void {
+function record(
+  drafts: Map<string, Draft>,
+  line: string,
+  files: readonly string[],
+  importing?: string,
+): void {
   const draft = drafts.get(line) ?? { line, count: 0, files: new Set(), importing: new Set() }
   draft.count += 1
   for (const file of files) draft.files.add(file)
@@ -63,11 +72,15 @@ function messages(drafts: ReadonlyMap<string, Draft>): ImportMessage[] {
 /**
  * Reads a headless import's output for engine errors (engineErrors), each deduplicated with its
  * count, the files it and its `at:` line name and the source being reimported when it printed.
+ *
  * @param output - Godot's output, colour codes and all.
  * @returns The errors that fail the import, and the model-dependency errors that only warn.
  */
 export function readImportLog(output: string): ImportLog {
-  const lines = output.replaceAll(colour, '').split('\n').map((line) => line.trimEnd())
+  const lines = output
+    .replaceAll(colour, '')
+    .split('\n')
+    .map((line) => line.trimEnd())
   const errors = new Map<string, Draft>()
   const warnings = new Map<string, Draft>()
   let importing: string | undefined
@@ -87,6 +100,7 @@ const messagesInSentence = 3
 
 /**
  * The first few messages as one fragment of a sentence: each line, with the files it names.
+ *
  * @param list - The messages, most telling first.
  * @returns Text such as `SCRIPT ERROR: Parse Error: x (res://a.gd:5); and 2 more`.
  */

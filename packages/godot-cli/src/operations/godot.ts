@@ -11,13 +11,7 @@ import {
 } from 'node:fs'
 import { join, sep } from 'node:path'
 
-import {
-  files,
-  ToolError,
-  fullOutput,
-  requireSuccess,
-  type ProcessResult,
-} from 'dev-runtime'
+import { files, ToolError, fullOutput, requireSuccess, type ProcessResult } from 'dev-runtime'
 import { z } from 'zod'
 
 import { config, helperRoot } from '../core/config.ts'
@@ -249,7 +243,7 @@ export function importCacheNote(report: ImportCacheReport | null): string {
 define({
   name: 'import',
   description:
-    "Import the project headless into a private copy and bring back its .godot cache; never rewrites project.godot. Use it after adding assets or scripts; with an editor open it only checks that editor imported everything. The headless import takes a slot of the machine's Godot pool, waiting while none is free. It refuses, with SETUP_REQUIRED, a checkout whose LFS files are still pointers (run setup). Godot rewrites the .import file of a source it fails to import to valid=false and skips that source on every later import, so each attempt starts, and a failed import ends, with every tracked .import file so rewritten put back from the index.",
+    "Import the project headless into a private copy and bring back its .godot cache; never rewrites project.godot. Use it after adding assets or scripts; with an editor open it only checks that editor imported everything. The headless import takes a slot of the machine's Godot pool, waiting while none is free. It refuses, with SETUP_REQUIRED, a checkout whose LFS files are still pointers (run setup). Godot rewrites the .import file of a source it fails to import to valid=false and skips that source on every later import, so each attempt starts, and a failed import ends, with every tracked .import file so rewritten put back from the index. An attempt fails on a nonzero exit, a timeout or an engine error in its output, and IMPORT_FAILED names the last attempt's reason, with each attempt's errors and log in its details; the errors Godot logs reimporting a model whose textures are missing, or whose meshes are empty, only warn, listed under warnings.",
   schema: z.object({}).strict(),
   job: true,
   exclusive: true,
