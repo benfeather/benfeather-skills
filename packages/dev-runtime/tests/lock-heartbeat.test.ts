@@ -78,18 +78,27 @@ describe('beating', () => {
   })
 
   it('a holder is told when its lock is taken from it, and not once it has given it up', () => {
-    const directory = join(mkdtempSync(join(tmpdir(), 'lock-heartbeat-')), 'lease')
-    made.push(join(directory, '..'))
+    const [given, taken] = [lockHere(), lockHere()]
     const [first, second] = [newOwner('engine run'), newOwner('engine run')]
     const [firstLost, secondLost] = [vi.fn<() => void>(), vi.fn<() => void>()]
-    expect(takeLock(directory, first, firstLost)).toBe(true)
-    releaseLock(directory, first.token)
-    expect(takeLock(directory, second, secondLost)).toBe(true)
-    writeFileSync(join(directory, 'owner.json'), JSON.stringify(newOwner('engine run')))
+    expect(takeLock(given, first, firstLost)).toBe(true)
+    releaseLock(given, first.token)
+    expect(takeLock(taken, second, secondLost)).toBe(true)
+    // Another process takes each lock: the one given up, and the one held.
+    mkdirSync(given)
+    for (const directory of [given, taken])
+      writeFileSync(join(directory, 'owner.json'), JSON.stringify(newOwner('engine run')))
     vi.advanceTimersByTime(heartbeatTiming.beatMs)
     expect(firstLost).not.toHaveBeenCalled()
     expect(secondLost).toHaveBeenCalledOnce()
   })
+
+  /** A lock directory not yet taken. */
+  function lockHere(): string {
+    const directory = join(mkdtempSync(join(tmpdir(), 'lock-heartbeat-')), 'lease')
+    made.push(join(directory, '..'))
+    return directory
+  }
 
   it('a beat that fails for a reason other than a missing lock keeps beating at the next one', () => {
     const { file, ageMs } = heldHere()
