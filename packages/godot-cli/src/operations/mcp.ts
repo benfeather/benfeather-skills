@@ -1,13 +1,16 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { atomicJson, readJson, ToolError, requireSuccess, run } from 'dev-runtime'
+import { atomicJson, ToolError, requireSuccess, run, type ProcessOptions } from 'dev-runtime'
 
 import { config, dependencyFile, toolRoot } from '../core/config.ts'
 import { editorWriteStamp } from '../core/context.ts'
 import { configureMcpHosts } from '../core/mcp-config.ts'
 import { define, z, type Context, jobOf } from '../core/operations.ts'
+import type { Call, Report, Request } from '../workers/mcp.ts'
 import { formatFiles } from './format.ts'
+
+export type { Call } from '../workers/mcp.ts'
 
 /** A tool the pinned Godot MCP server defines, as its catalogue lists it. */
 export interface UpstreamDefinition {
@@ -20,15 +23,11 @@ export interface Group {
   readonly name: string
   readonly tools: readonly string[]
 }
-export interface Call {
-  readonly name: string
-  readonly arguments: Readonly<Record<string, unknown>>
-}
-interface BridgeResponse {
-  ok: boolean
-  results: unknown
-  error?: string
-}
+/**
+ * How long the relay waits for one call's result: past the extension's tool timeout (120 s), so the
+ * editor ends a slow call before the relay gives up on it.
+ */
+const callTimeoutMs = 130_000
 
 const configured = (value: string | undefined): value is string =>
   value !== undefined && value !== ''
@@ -58,25 +57,68 @@ function callGroups(groups: readonly Group[], calls: readonly Call[]): string[] 
 }
 
 const bridgeLog = (ctx: Context) => ctx.job?.log('godot_mcp') ?? join(ctx.ws.state, 'mcp.log')
-const toolFailed = (response: Readonly<BridgeResponse>) =>
-  new ToolError('MCP_TOOL_FAILED', response.error ?? 'MCP call failed.', response)
+const toolFailed = (report: Readonly<Report>) =>
+  new ToolError('MCP_TOOL_FAILED', report.error ?? 'MCP call failed.', report)
 
-/**
- * The calls' results from the adapter's result file, or the failure it reports; check fails on the
- * adapter's exit, after a result's own failure.
- */
-function bridgeResults(ctx: Context, output: string, log: string, check: () => unknown): unknown {
-  if (!existsSync(output)) {
-    check()
-    throw new ToolError('MCP_TRANSPORT_FAILED', 'MCP transport returned no result.', { log })
+/** A session's request and result files, the first pair in the job not yet used. */
+function sessionFiles(directory: string): { request: string; output: string } {
+  for (let session = 1; ; session++) {
+    const request = join(directory, `mcp_request_${session}.json`)
+    if (!existsSync(request))
+      return { request, output: join(directory, `mcp_result_${session}.json`) }
   }
-  const response = readJson<BridgeResponse>(output)
-  jobOf(ctx).artifact(output)
-  if (!response.ok) throw toolFailed(response)
-  check()
-  return response.results
 }
 
+/** The relay's report, or undefined when it wrote none or was cut off while writing it. */
+function readReport(output: string): Report | undefined {
+  if (!existsSync(output)) return undefined
+  try {
+    return JSON.parse(readFileSync(output, 'utf8')) as Report
+  } catch {
+    return undefined
+  }
+}
+
+/** What cut the relay short (what run threw, as an abort or MEMORY_LIMIT, or its timeout), if any. */
+async function relayRun(command: readonly string[], options: ProcessOptions): Promise<unknown> {
+  try {
+    const result = await run(command, options)
+    if (result.timedOut) requireSuccess(result)
+    return undefined
+  } catch (error) {
+    return error
+  }
+}
+
+/** A cause's code and message, as a failure's details carry it. */
+function causeOf(cut: unknown): { code: string; message: string } {
+  if (cut === undefined) return { code: 'NO_REPORT', message: 'The relay wrote no report.' }
+  if (cut instanceof ToolError) return { code: cut.code, message: cut.message }
+  return cut instanceof Error
+    ? { code: cut.name, message: cut.message }
+    : { code: 'ABORTED', message: typeof cut === 'string' ? cut : 'The run was stopped.' }
+}
+
+/**
+ * The session's results when every call answered. Otherwise MCP_TOOL_FAILED when the relay reported
+ * a failure and ended by itself, else MCP_TRANSPORT_FAILED; both carry the report's results and
+ * attempted call when it wrote one.
+ */
+function bridgeResults(report: Report | undefined, cut: unknown, log: string): unknown {
+  if (report?.ok === true) return report.results
+  if (report !== undefined && cut === undefined) throw toolFailed(report)
+  const cause = causeOf(cut)
+  throw new ToolError('MCP_TRANSPORT_FAILED', `The MCP bridge was cut short: ${cause.message}`, {
+    ...report,
+    log,
+    cause,
+  })
+}
+
+/**
+ * Makes the calls in order in one bridge session. Once the relay starts, a failure is
+ * MCP_TOOL_FAILED or MCP_TRANSPORT_FAILED, a cancel and the memory limit included.
+ */
 export async function godotCall(ctx: Context, calls: readonly Call[]): Promise<unknown> {
   if (config(ctx.ws).editor.mainCheckoutOnly && ctx.ws.isWorktree)
     throw new ToolError(
@@ -87,8 +129,8 @@ export async function godotCall(ctx: Context, calls: readonly Call[]): Promise<u
   atomicJson(editorWriteStamp(ctx.ws), { at: Date.now(), calls: calls.map((c) => c.name) })
   const catalog = await godotCatalog(ctx.ws.root)
   const log = bridgeLog(ctx)
-  const request = join(jobOf(ctx).directory, 'mcp_request.json')
-  const output = join(jobOf(ctx).directory, 'mcp_result.json')
+  // Each session has its own files, so a session that writes no report can't read an earlier one's.
+  const { request, output } = sessionFiles(jobOf(ctx).directory)
   atomicJson(request, {
     command: process.execPath,
     // --project binds the server to this checkout: without it, a toolkit run from another checkout
@@ -96,19 +138,23 @@ export async function godotCall(ctx: Context, calls: readonly Call[]): Promise<u
     args: [join(toolRoot, 'src/cli.ts'), '--project', ctx.ws.root, 'mcp', 'serve', 'godot'],
     cwd: ctx.ws.root,
     groups: callGroups(catalog.groups, calls),
-    calls,
-  })
-  const processResult = await run(
+    calls: [...calls],
+    callTimeoutMs,
+  } satisfies Request)
+  const cut = await relayRun(
     [process.execPath, join(toolRoot, 'src/workers/mcp.ts'), request, output],
     {
       cwd: ctx.ws.root,
       env: ctx.env,
       signal: ctx.signal,
       log,
-      timeoutMs: 90_000 + calls.length * 60_000,
+      // Discovery and each call may take the whole call timeout.
+      timeoutMs: 90_000 + (calls.length + 1) * callTimeoutMs,
     },
   )
-  return bridgeResults(ctx, output, log, () => requireSuccess(processResult))
+  const report = readReport(output)
+  if (report !== undefined) jobOf(ctx).artifact(output)
+  return bridgeResults(report, cut, log)
 }
 
 define({

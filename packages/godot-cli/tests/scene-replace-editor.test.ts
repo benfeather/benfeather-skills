@@ -1,13 +1,15 @@
 // scene replace-instance's editor route: the bridge calls it makes, and the scene's state each failure
-// names, with godotCall replaced, as a fake editor can't host the toolkit.
+// names. The relay's process is faked at run, as a fake editor can't host the toolkit: it writes the
+// report the relay writes and ends as the real process does, so godotCall's own error codes reach the
+// route.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { ToolError } from 'dev-runtime'
+import { ToolError, type ProcessResult } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { extensionPath } from '../src/operations/mcp-extension.ts'
-import type { Call } from '../src/operations/mcp.ts'
+import type { Call, Report, Request } from '../src/workers/mcp.ts'
 import { editorProject } from './editor-project.ts'
 import { humanEditor } from './fakes.ts'
 import { inProcess } from './in-process.ts'
@@ -16,43 +18,71 @@ const replaceTool = 'godot_dev_editor_replace_instance'
 const saveTool = 'godot_dev_editor_save_scene'
 
 const calls: Call[][] = []
-/** How the fake bridge ends a call: its result's JSON, or no result at all. */
-type Ending = { readonly text: string } | 'unanswered'
 /**
- * The calls the fake bridge ends other than with success; it stops at the first, as the real one
+ * How the fake relay ends a call other than with success: its result's JSON, no result (a timeout,
+ * a closed connection or an abort), or a JSON-RPC error answer.
+ */
+type Ending = { readonly text: string } | 'unanswered' | 'rpc-error'
+/**
+ * The calls the fake relay ends other than with success; it stops at the first, as the real one
  * does.
  */
 const endings = new Map<string, Ending>()
-let transportFails = false
+/**
+ * How a session's relay process ends, by the first tool its batch calls: by itself, killed before
+ * it reports, cancelled, timed out or over its memory limit. Unset, it ends by itself.
+ */
+type ProcessEnd = 'killed' | 'aborted' | 'timed-out' | 'over-memory' | 'no-connection'
+const processEnds = new Map<string, ProcessEnd>()
 const success = (name: string) =>
   name === replaceTool ? '{"success":true,"replacement":"42"}' : '{"success":true,"valid":true}'
 
-vi.mock(import('../src/operations/mcp.ts'), async (original) => ({
-  ...(await original()),
-  godotCall: vi.fn<(ctx: unknown, batch: readonly Call[]) => Promise<unknown>>((_ctx, batch) => {
-    calls.push([...batch])
-    // godotCall is async, so it fails by rejecting.
-    if (transportFails)
-      return Promise.reject(new ToolError('MCP_TRANSPORT_FAILED', 'no result', { log: 'x' }))
-    const results = []
-    for (const call of batch) {
-      const ending = endings.get(call.name)
-      if (ending === 'unanswered') {
-        const details = { ok: false, error: 'timed out', results, attempted: call.name }
-        return Promise.reject(new ToolError('MCP_TOOL_FAILED', details.error, details))
-      }
-      results.push({
-        name: call.name,
-        result: { content: [{ text: ending?.text ?? success(call.name) }] },
-      })
-      if (ending !== undefined) {
-        const details = { ok: false, error: `Error: ${call.name} failed`, results }
-        return Promise.reject(new ToolError('MCP_TOOL_FAILED', details.error, details))
-      }
-    }
-    return Promise.resolve(results)
-  }),
-}))
+/** The report the relay writes for a batch, as it ends each call. */
+function relayReport(batch: readonly Call[]): Report {
+  const results: Report['results'][number][] = []
+  for (const call of batch) {
+    const ending = endings.get(call.name)
+    if (ending === 'unanswered')
+      return { ok: false, error: 'Error: aborted', results, attempted: call.name }
+    if (ending === 'rpc-error') return { ok: false, error: 'McpError: -32602', results }
+    results.push({
+      name: call.name,
+      result: { content: [{ type: 'text', text: ending?.text ?? success(call.name) }] },
+    })
+    if (ending !== undefined) return { ok: false, error: `Error: ${call.name} failed`, results }
+  }
+  return { ok: true, results }
+}
+
+/** The relay's process for one session: writes its report, unless killed first, and ends as told. */
+function fakeRelay(command: readonly string[]): ProcessResult {
+  const [, , requestPath = '', output = ''] = command
+  const batch = (JSON.parse(readFileSync(requestPath, 'utf8')) as Request).calls
+  calls.push([...batch])
+  const end = processEnds.get(batch[0]?.name ?? '')
+  const report =
+    end === 'no-connection' ? { ok: false, error: 'connect', results: [] } : relayReport(batch)
+  const result = { command, output: '', log: null, timedOut: end === 'timed-out' }
+  if (end === 'killed') return { ...result, exitCode: 137 }
+  if (end === 'over-memory') throw new ToolError('MEMORY_LIMIT', 'The relay used too much memory.')
+  writeFileSync(output, JSON.stringify(report))
+  if (end === 'aborted') throw new DOMException('This operation was aborted', 'AbortError')
+  return { ...result, exitCode: report.ok ? 0 : 1 }
+}
+
+vi.mock(import('dev-runtime'), async (original) => {
+  const actual = await original()
+  return {
+    ...actual,
+    run: vi.fn<typeof actual.run>((command, options) =>
+      command[1]?.endsWith('src/workers/mcp.ts') === true
+        ? new Promise((resolve) => {
+            resolve(fakeRelay(command))
+          })
+        : actual.run(command, options),
+    ),
+  }
+})
 
 /** An extension failure as the toolkit passes it on, its scene state leading its hint. */
 const failure = (code: string, sceneState?: string) => ({
@@ -68,7 +98,7 @@ const cleanup: (() => void)[] = []
 afterEach(() => {
   calls.length = 0
   endings.clear()
-  transportFails = false
+  processEnds.clear()
   for (const close of cleanup.splice(0).toReversed()) close()
 })
 
@@ -152,17 +182,70 @@ it.each([
   expect(result.error?.code).toBe('EDITOR_STATE_UNKNOWN')
 })
 
-it("says the scene's state is unknown when the bridge returns nothing", async () => {
+/**
+ * Ends the session whose batch starts with the first tool as told, the call in flight unanswered
+ * when the relay lives to report it.
+ */
+function relayEnds(first: string, end: ProcessEnd, inFlight: string): void {
+  processEnds.set(first, end)
+  if (end === 'aborted' || end === 'timed-out') endings.set(inFlight, 'unanswered')
+}
+
+it.each([
+  ['killed before it reports', 'killed'],
+  ['cancelled while the replacement runs', 'aborted'],
+  ['timed out while the replacement runs', 'timed-out'],
+  ['over its memory limit', 'over-memory'],
+] as const)(
+  "says the scene's state is unknown when the replace session's relay is %s",
+  async (_case, end) => {
+    const replace = await editorOpen()
+    relayEnds('scene_open', end, replaceTool)
+    const result = await replace()
+    expect(result.error?.code).toBe('EDITOR_STATE_UNKNOWN')
+    expect(calls.flat().map((call) => call.name)).not.toContain(saveTool)
+  },
+)
+
+it.each([
+  [
+    'cancelled while the scene opens',
+    () => {
+      relayEnds('scene_open', 'aborted', 'scene_open')
+    },
+  ],
+  [
+    "didn't open the scene",
+    () => {
+      endings.set('scene_open', { text: '{"success":false,"error":"No such scene."}' })
+    },
+  ],
+  [
+    'had its replacement refused as a JSON-RPC error',
+    () => {
+      endings.set(replaceTool, 'rpc-error')
+    },
+  ],
+])('says the scene is unchanged when the replace session %s', async (_case, arrange) => {
   const replace = await editorOpen()
-  transportFails = true
+  arrange()
   const result = await replace()
-  expect(result.error?.code).toBe('EDITOR_STATE_UNKNOWN')
+  expect(result.error?.code).toBe('REPLACE_FAILED')
+  expect(result.error?.message).toContain('res://level.tscn is unchanged')
 })
 
-it('passes on a failure before the replacement was sent as it is', async () => {
-  const replace = await editorOpen()
-  endings.set('scene_open', 'unanswered')
-  expect((await replace()).error?.code).toBe('MCP_TOOL_FAILED')
-  endings.set('scene_open', failure('NO_SCENE'))
-  expect((await replace()).error?.code).toBe('MCP_TOOL_FAILED')
-})
+it.each([
+  ['killed before it reports', 'killed'],
+  ['cancelled', 'aborted'],
+  ['over its memory limit', 'over-memory'],
+  ['unable to reach the editor', 'no-connection'],
+] as const)(
+  "says the scene's state is unknown when the save session's relay is %s",
+  async (_case, end) => {
+    // The replace session's report says ok; a save session that writes none mustn't read it.
+    const replace = await editorOpen()
+    relayEnds(saveTool, end, saveTool)
+    const result = await replace()
+    expect(result.error?.code).toBe('EDITOR_STATE_UNKNOWN')
+  },
+)

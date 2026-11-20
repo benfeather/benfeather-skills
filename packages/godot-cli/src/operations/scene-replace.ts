@@ -94,7 +94,7 @@ function assertCompiles(results: unknown): void {
     )
 }
 
-/** A failed godotCall's details: the calls with a result, and the call sent without one, if any. */
+/** A failed godotCall's report: the calls with a result, and the call sent without one, if any. */
 const failedCalls = z.object({ results: callResults, attempted: z.string().optional() })
 
 /** The fields of the extension's JSON result that say how a call ended. */
@@ -104,8 +104,10 @@ const outcome = z.looseObject({
   replacement: z.string().optional(),
 })
 
+type Outcome = Readonly<z.infer<typeof outcome>>
+
 /** The extension's JSON result of a call, or {} when its text isn't one. */
-function outcomeOf(text: string | undefined): z.infer<typeof outcome> {
+function outcomeOf(text: string | undefined): Outcome {
   try {
     return outcome.safeParse(JSON.parse(text ?? '')).data ?? {}
   } catch {
@@ -113,11 +115,38 @@ function outcomeOf(text: string | undefined): z.infer<typeof outcome> {
   }
 }
 
+/** A failed batch's report: the call sent without a result, if any, and each result by its tool. */
+type BatchReport = {
+  readonly attempted: string | undefined
+  readonly outcomes: ReadonlyMap<string, Outcome>
+}
+
+/** A failed bridge session's report, or undefined when the error carries none. */
+function reportOf(error: unknown): BatchReport | undefined {
+  const report = error instanceof ToolError ? failedCalls.safeParse(error.details).data : undefined
+  if (report === undefined) return undefined
+  const outcomes = report.results.map(
+    (entry) => [entry.name, outcomeOf(entry.result?.content[0]?.text)] as const,
+  )
+  return { attempted: report.attempted, outcomes: new Map(outcomes) }
+}
+
 /**
  * The scene state a failure's hint leads with ("scene_state: unchanged. ..."): the toolkit passes
  * on only a failure's success, error, code and hint.
  */
 const sceneState = (hint: string | undefined) => /^scene_state: (\w+)\./u.exec(hint ?? '')?.[1]
+
+/** A scene state an extension call's failure can confirm. */
+type ConfirmedState = 'unchanged' | 'replaced_unsaved'
+
+/** What a tool's failed result said, when it confirms the state; else undefined. */
+function confirmedBy(report: BatchReport, tool: string, state: ConfirmedState): string | undefined {
+  const ended = report.outcomes.get(tool) ?? {}
+  return report.attempted === undefined && sceneState(ended.hint) === state
+    ? (ended.error ?? `${tool} failed.`)
+    : undefined
+}
 
 const unknownState = (scene: SceneFile, said: string, details: unknown) =>
   new ToolError(
@@ -127,51 +156,59 @@ const unknownState = (scene: SceneFile, said: string, details: unknown) =>
   )
 
 /**
- * Each extension call's failure that confirms a scene state: the state its hint must name, and the
- * code and message it then gives.
+ * The replace batch's failure: REPLACE_FAILED when the batch stopped before the extension's replace
+ * ran or it confirmed the scene unchanged, else EDITOR_STATE_UNKNOWN. An error from before the
+ * bridge ran passes as it is.
  */
-const confirmedFailures: Partial<
-  Record<string, { readonly state: string; readonly fail: (res: string, said: string) => string[] }>
-> = {
-  [replaceTool]: {
-    state: 'unchanged',
-    fail: (res, said) => ['REPLACE_FAILED', `${res} is unchanged: ${said}`],
-  },
-  [saveTool]: {
-    state: 'replaced_unsaved',
-    fail: (res, said) => [
-      'SAVE_FAILED',
-      `The replacement is made in the editor but ${res} is not saved: ${said} Save it there, or undo the replacement.`,
-    ],
-  },
+function replaceFailure(error: unknown, scene: SceneFile): unknown {
+  const bridged = error instanceof ToolError && error.code.startsWith('MCP_')
+  if (!bridged) return error
+  const report = reportOf(error)
+  const unchanged = (said: string) =>
+    new ToolError('REPLACE_FAILED', `${scene.res} is unchanged: ${said}`, error.details)
+  if (report === undefined) return unknownState(scene, error.message, error.details)
+  if (report.attempted === replaceTool)
+    return unknownState(scene, `${replaceTool} returned no result.`, error.details)
+  const replaced = report.outcomes.get(replaceTool)
+  if (replaced === undefined) return unchanged(error.message)
+  const said = confirmedBy(report, replaceTool, 'unchanged')
+  return said === undefined
+    ? unknownState(scene, replaced.error ?? error.message, error.details)
+    : unchanged(said)
 }
 
 /**
- * The editor route's failure, naming the scene's state only where the extension confirmed it:
- * unchanged after a failed replacement, replaced but unsaved after a failed save, and unknown
- * otherwise. A failure before the replacement was sent passes as it is.
+ * The save batch's failure: SAVE_FAILED only when the extension's save confirmed the replacement
+ * made but unsaved, else EDITOR_STATE_UNKNOWN.
  */
-function editorFailure(error: Readonly<ToolError>, scene: SceneFile): ToolError {
-  if (error.code === 'MCP_TRANSPORT_FAILED')
-    return unknownState(scene, 'the editor bridge returned no result.', error.details)
-  const { results = [], attempted } = failedCalls.safeParse(error.details).data ?? {}
-  const last = results.at(-1)
-  const confirmed = confirmedFailures[attempted ?? last?.name ?? '']
-  if (confirmed === undefined) return error
-  if (attempted !== undefined)
-    return unknownState(scene, `${attempted} returned no result.`, error.details)
-  const ended = outcomeOf(last?.result?.content[0]?.text)
-  const said = ended.error ?? error.message
-  if (sceneState(ended.hint) !== confirmed.state) return unknownState(scene, said, error.details)
-  const [code = 'EDITOR_STATE_UNKNOWN', message = said] = confirmed.fail(scene.res, said)
-  return new ToolError(code, message, error.details)
+function saveFailure(error: unknown, scene: SceneFile): ToolError {
+  const details = error instanceof ToolError ? error.details : String(error)
+  const report = reportOf(error)
+  const said = report === undefined ? undefined : confirmedBy(report, saveTool, 'replaced_unsaved')
+  return said === undefined
+    ? unknownState(scene, error instanceof Error ? error.message : String(error), details)
+    : new ToolError(
+        'SAVE_FAILED',
+        `The replacement is made in the editor but ${scene.res} is not saved: ${said} Save it there, or undo the replacement.`,
+        details,
+      )
 }
 
+/** The batches of the editor route, each mapping its failure to the scene's state. */
+const batchFailures = { replace: replaceFailure, save: saveFailure } as const
+
 /** Makes a batch of bridge calls, its failure mapped to the scene's state. */
-function editorCalls(ctx: Context, scene: SceneFile, calls: readonly Call[]): Promise<unknown> {
-  return godotCall(ctx, calls).catch((error: unknown) => {
-    throw error instanceof ToolError ? editorFailure(error, scene) : error
-  })
+async function editorCalls(
+  ctx: Context,
+  scene: SceneFile,
+  batch: keyof typeof batchFailures,
+  calls: readonly Call[],
+): Promise<unknown> {
+  try {
+    return await godotCall(ctx, calls)
+  } catch (error) {
+    throw batchFailures[batch](error, scene)
+  }
 }
 
 /** The replacement id the extension's replace_instance returned, last in its batch. */
@@ -191,14 +228,14 @@ async function inEditor(ctx: Context, scene: SceneFile, node: string, target: Sc
   // session does as it connects: the install and the replacement are two sessions.
   if (install.length > 0) assertCompiles(await godotCall(ctx, install))
   const bound = { scene: scene.res, node_path: node, new_scene: target.res }
-  const replaced = await editorCalls(ctx, scene, [
+  const replaced = await editorCalls(ctx, scene, 'replace', [
     { name: 'scene_open', arguments: { file_path: scene.res } },
     { name: 'editor_wait_for_idle', arguments: { timeout_ms: 30_000 } },
     { name: replaceTool, arguments: bound },
   ])
   // The save is bound to the exact replacement made, and refuses once it is undone or changed.
   const replacement = replacementOf(replaced, scene)
-  const saved = await editorCalls(ctx, scene, [
+  const saved = await editorCalls(ctx, scene, 'save', [
     { name: saveTool, arguments: { ...bound, replacement } },
   ])
   return {

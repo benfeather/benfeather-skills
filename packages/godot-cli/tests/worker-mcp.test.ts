@@ -1,6 +1,7 @@
+import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
 import { expect, it, vi } from 'vitest'
 
-import { authFailed, callAll, callFailed, relay, Unanswered } from '../src/workers/mcp.ts'
+import { authFailed, callAll, callFailed, relay } from '../src/workers/mcp.ts'
 
 const text = (value: string) => ({ type: 'text', text: value })
 
@@ -28,20 +29,43 @@ it('the MCP adapter needs a request and a result path', async () => {
   )
 })
 
-it('the MCP adapter names a call it sent that returned no result, apart from those that did', async () => {
+const sent = [
+  { name: 'scene_open', arguments: {} },
+  { name: 'replace', arguments: {} },
+]
+
+/** CallAll over the sent calls, the second ending with the error. */
+async function secondFails(error: unknown): Promise<{ thrown: unknown; recorded: string[] }> {
   const recorded: string[] = []
-  const calls = [
-    { name: 'scene_open', arguments: {} },
-    { name: 'replace', arguments: {} },
-  ]
   const callTool = vi
     .fn<() => Promise<{ content: unknown[] }>>()
     .mockResolvedValueOnce({ content: [text('{"success":true}')] })
-    .mockRejectedValueOnce(new Error('Request timed out'))
-  const run = callAll(callTool, calls, (name) => {
-    recorded.push(name)
-  })
-  await expect(run).rejects.toThrow(Unanswered)
-  await expect(run).rejects.toMatchObject({ call: 'replace' })
-  expect(recorded).toEqual(['scene_open'])
+    .mockRejectedValueOnce(error)
+  try {
+    await callAll(callTool, sent, (name) => {
+      recorded.push(name)
+    })
+    return { thrown: undefined, recorded }
+  } catch (error_) {
+    return { thrown: error_, recorded }
+  }
+}
+
+it.each([
+  ['timed out', new McpError(ErrorCode.RequestTimeout, 'Request timed out')],
+  ['lost its connection', new McpError(ErrorCode.ConnectionClosed, 'Connection closed')],
+  ['was aborted', new DOMException('This operation was aborted', 'AbortError')],
+])(
+  'the MCP adapter names a call it sent that %s, apart from those with a result',
+  async (_case, error) => {
+    const { thrown, recorded } = await secondFails(error)
+    expect(thrown).toMatchObject({ call: 'replace' })
+    expect(recorded).toEqual(['scene_open'])
+  },
+)
+
+it("the MCP adapter doesn't name a call the server answered with a JSON-RPC error", async () => {
+  const { thrown } = await secondFails(new McpError(ErrorCode.InvalidParams, 'Bad arguments'))
+  expect(thrown).toBeInstanceOf(McpError)
+  expect(thrown).not.toHaveProperty('call')
 })
