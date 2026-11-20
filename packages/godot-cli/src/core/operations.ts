@@ -20,6 +20,7 @@ import { assertBun, devEnvironment } from './environment.ts'
 import { loadExtensions } from './extensions.ts'
 import { startJob } from './jobs.ts'
 import { lease, leaseHandover } from './locks.ts'
+import { aliases, defineAlias, deprecationNotice, withNameHint } from './operation-names.ts'
 
 // Project extensions define operations with the toolkit's own zod, whatever they install.
 export { z } from 'zod'
@@ -77,6 +78,11 @@ export const callContract = `Exit status: 0 when the operation succeeded, 1 when
 /** An operation's definition, as `define` takes it. */
 export type Definition<S extends z.ZodRawShape> = Readonly<{
   name: string
+  /**
+   * Its old names, each still routed to it with a deprecation notice on stderr and hidden from the
+   * operation list; an operation defined under one of them (a project's) wins over the alias.
+   */
+  aliases?: readonly string[]
   description: string
   schema: z.ZodObject<S>
   positional?: readonly string[]
@@ -104,6 +110,7 @@ export type Definition<S extends z.ZodRawShape> = Readonly<{
 
 export function define<S extends z.ZodRawShape>(options: Definition<S>): void {
   if (operations.has(options.name)) throw new Error(`Duplicate operation ${options.name}`)
+  for (const alias of options.aliases ?? []) defineAlias(alias, options.name)
   operations.set(options.name, {
     name: options.name,
     description: withMemoryNote(options.description, options.needs),
@@ -136,20 +143,38 @@ export function defineProjectOperation<S extends z.ZodRawShape>(options: Definit
 /** An operation's name in lease messages: under the commit hook, they hold up the commit. */
 const leaseHolderName = (name: string) => (inCommitHook() ? `git commit's gate (${name})` : name)
 
-/** The operation `name` and its parsed input, or why there is none. */
+/** The operation `name` is a deprecated alias of, saying so on stderr; none when it is no alias. */
+function aliased(name: string): Operation | undefined {
+  const target = aliases.get(name)
+  const operation = target === undefined ? undefined : operations.get(target)
+  if (operation) console.error(deprecationNotice(name, operation.name))
+  return operation
+}
+
+/**
+ * `error` with a hint naming the other operations whose names end in the same word as `name`, when
+ * it is an argument error: `godot-dev sweep` meant for a project's `animation sweep`.
+ */
+export const withOperationHint = (error: unknown, name: string): unknown =>
+  withNameHint(error, name, operations.keys())
+
+/** The operation `name` (or its deprecated alias) names and its parsed input, or why there is none. */
 function resolveOperation(
   name: string,
   input: unknown,
 ): { operation: Operation; data: unknown; inspectOnly: boolean } {
-  const operation = operations.get(name)
+  const operation = operations.get(name) ?? aliased(name)
   if (!operation)
     throw new ToolError('UNKNOWN_OPERATION', `No operation ${name}. Use godot-dev help.`)
   const parsed = operation.schema.safeParse(input)
   if (!parsed.success)
-    throw new ToolError(
-      'INVALID_ARGUMENT',
-      'Arguments do not match the operation schema.',
-      parsed.error.issues,
+    throw withOperationHint(
+      new ToolError(
+        'INVALID_ARGUMENT',
+        'Arguments do not match the operation schema.',
+        parsed.error.issues,
+      ),
+      operation.name,
     )
   return { operation, data: parsed.data, inspectOnly: operation.inspectOnly(parsed.data) }
 }
@@ -257,27 +282,30 @@ export async function execute(
   const inLine = options.inLine ?? false
   let job: Job | undefined
   let release: (() => void) | undefined
+  // The operation's own name once resolved, for a call by a deprecated alias.
+  let own = name
   try {
     assertBun()
     const ws = workspace(cwd)
     await loadExtensions(ws)
     const { operation, data, inspectOnly } = resolveOperation(name, input)
+    own = operation.name
     if (!inspectOnly) assertRoom(ws, operation.needs)
-    if (operation.job && !inspectOnly) job = recordJob(ws, name, data, operation.exclusive)
+    if (operation.job && !inspectOnly) job = recordJob(ws, own, data, operation.exclusive)
     // A job that job start queued waits its turn however long that takes.
     const waitMs = inLine ? Number.POSITIVE_INFINITY : operation.leaseWaitMs(data)
-    if (!inspectOnly) release = await claimFor(ws, name, operation, { waitMs, signal, job })
+    if (!inspectOnly) release = await claimFor(ws, own, operation, { waitMs, signal, job })
     const context = await operationContext(ws, signal, job, {
       dev: operation.dev && !inspectOnly,
       leased: release !== undefined,
       waitMs,
     })
     const output = await operation.handler(context, data)
-    return settle(name, job, { data: output, error: null }, 'passed')
+    return settle(own, job, { data: output, error: null }, 'passed')
   } catch (error) {
     const { code, message, details, retryable } = asToolError(error, signal.aborted)
     const state = signal.aborted ? 'cancelled' : 'failed'
-    return settle(name, job, { data: null, error: { code, message, details, retryable } }, state)
+    return settle(own, job, { data: null, error: { code, message, details, retryable } }, state)
   } finally {
     release?.()
   }
