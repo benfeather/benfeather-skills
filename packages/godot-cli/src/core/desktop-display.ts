@@ -42,7 +42,10 @@ function accepts(path: string): Promise<boolean> {
   })
 }
 
-/** Whether X display `number` is an Xvfb's, as its lock file names the server's pid. */
+/**
+ * Whether X display `number` is an Xvfb's, as its lock file names the server's pid. Under a /proc
+ * mounted hidepid, another user's Xvfb can't be read, so it counts as a desktop.
+ */
 function virtual(x11: string, number: number): boolean {
   try {
     const pid = readFileSync(join(dirname(x11), `.X${number}-lock`), 'utf8').trim()

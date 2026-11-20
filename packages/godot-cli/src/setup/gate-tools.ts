@@ -32,7 +32,8 @@ async function gateEnvironment(ctx: Context): Promise<GateEnvironment> {
 /**
  * The profile's GDScript format and lint commands, each resolved as the gate resolves it, so doctor
  * reports what the gate can use rather than what the caller's PATH holds. The dev shell is never
- * built or downloaded here: an unbuilt one reports each tool unavailable, with the reason.
+ * built, nor its flake.lock updated, here: an unbuilt one reports each tool unavailable, with the
+ * reason.
  *
  * @param ctx - The checkout whose profile names the commands, and the caller's environment
  * @returns Each command's name mapped to its availability, source and resolved path
