@@ -11,6 +11,7 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
+import { logTail } from './log-tail.ts'
 import type { MemoryLimit } from './memory.ts'
 import { captureOutput, outputEnd } from './process-output.ts'
 import { childEnvironment, ownProcess, stopSignal } from './process-owner.ts'
@@ -149,7 +150,7 @@ export async function run(
     stopGroup(child)
     await drain()
     const output =
-      fd === undefined ? captured() : readFileSync(options.log ?? '', 'utf8').slice(-limit)
+      fd === undefined ? captured() : logTail(options.log ?? '', limit)
     const overMemory = control.memoryError(code)
     if (overMemory) throw overMemory
     if (options.resultOnAbort !== true) signal?.throwIfAborted()
