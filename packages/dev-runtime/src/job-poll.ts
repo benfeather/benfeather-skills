@@ -4,7 +4,7 @@
 import { existsSync, utimesSync, writeFileSync } from 'node:fs'
 
 import { cancelRequest } from './cancel-request.ts'
-import { heartbeat as rhythm } from './heartbeat.ts'
+import { heartbeatTiming } from './heartbeat.ts'
 import { jobHeartbeat } from './job-heartbeat.ts'
 import { wrapperEnded } from './wrapper-ended.ts'
 
@@ -26,7 +26,7 @@ export function jobPoll(
   writeFileSync(heartbeat, '')
   let beat = now()
   return () => {
-    if (now() - beat >= rhythm.beatMs) {
+    if (now() - beat >= heartbeatTiming.beatMs) {
       beat = now()
       try {
         utimesSync(heartbeat, new Date(beat), new Date(beat))

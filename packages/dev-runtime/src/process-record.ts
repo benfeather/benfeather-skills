@@ -4,11 +4,11 @@ import { pidNamespace } from './pid-namespace.ts'
 import { processIdentity } from './process-identity.ts'
 
 /** A process as a record names it: its pid, its start time and the pid namespace it was seen in. */
-export interface RecordedProcess {
-  readonly pid: number
-  readonly identity: string
-  readonly namespace: string
-}
+export type RecordedProcess = Readonly<{
+  pid: number
+  identity: string
+  namespace: string
+}>
 
 /** Process `pid` as this process sees it, for a job or child record. */
 export function processRecord(pid: number): RecordedProcess {

@@ -27,6 +27,7 @@ export {
   before,
   describeHolders,
   describeWait,
+  gpuHeldVariable,
   gpuPool,
   heldVariable,
   poolDirectory,
