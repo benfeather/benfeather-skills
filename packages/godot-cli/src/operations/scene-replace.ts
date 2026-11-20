@@ -5,18 +5,12 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { relative } from 'node:path'
 
 import { ToolError } from 'dev-runtime'
-import { z } from 'zod'
 
 import { localPath } from '../core/context.ts'
-import { define, type Context } from '../core/operations.ts'
+import { define, z, type Context } from '../core/operations.ts'
 import { openEditors } from './editor.ts'
-import {
-  extensionPath,
-  extensionSource,
-  extensionState,
-  replacesCopy,
-  type ExtensionState,
-} from './mcp-extension.ts'
+import { installMcpExtension, type ExtensionScripts } from './install-mcp-extension.ts'
+import { extensionPath } from './mcp-extension.ts'
 import { godotCall, type Call } from './mcp.ts'
 import { assertInstance, missingFrom, replaceInstanceText, sceneUid } from './scene-replace-text.ts'
 
@@ -58,20 +52,22 @@ function targetScene(ctx: Context, path: string): SceneFile {
   return target
 }
 
-const extensionNotes: Partial<Record<ExtensionState, string>> = {
-  newer: `${extensionPath} is newer than this godot-dev's; left alone.`,
-  edited: `${extensionPath} differs from this godot-dev's at the same version; left alone.`,
-}
-
-/** The calls that write the extension into the project, when its copy is absent or older. */
-function extensionCalls(state: ExtensionState, source: string): Call[] {
-  if (!replacesCopy(state)) return []
-  const file = `res://${extensionPath}`
+/** The calls that write and compile the extension in the editor. */
+function extensionCalls(scripts: ExtensionScripts): Call[] {
   return [
-    { name: 'script_write', arguments: { file_path: file, content: source } },
-    { name: 'editor_refresh', arguments: { file_paths: [file] } },
+    ...scripts.map(({ path, source }) => ({
+      name: 'script_write',
+      arguments: { file_path: `res://${path}`, content: source },
+    })),
+    {
+      name: 'editor_refresh',
+      arguments: { file_paths: scripts.map(({ path }) => `res://${path}`) },
+    },
     { name: 'editor_wait_for_idle', arguments: { timeout_ms: 30_000 } },
-    { name: 'script_check', arguments: { file_path: file } },
+    ...scripts.map(({ path }) => ({
+      name: 'script_check',
+      arguments: { file_path: `res://${path}` },
+    })),
   ]
 }
 
@@ -83,14 +79,20 @@ const callResults = z.array(
   }),
 )
 
-/** Throws when the install's script_check reports the extension doesn't compile in this editor. */
-function assertCompiles(results: unknown): void {
-  const check = callResults.safeParse(results).data?.find((entry) => entry.name === 'script_check')
-  const text = check?.result?.content[0]?.text ?? '{}'
-  if (/"valid":\s*false/u.test(text))
+/** Throws when a script_check reports a script of the install doesn't compile in this editor. */
+function assertCompiles(results: unknown, scripts: ExtensionScripts): void {
+  // The batch checks the scripts in order, so the nth script_check result is the nth script's.
+  const failed = (callResults.safeParse(results).data ?? [])
+    .filter((entry) => entry.name === 'script_check')
+    .map((entry, index) => ({
+      path: scripts[index]?.path,
+      text: entry.result?.content[0]?.text ?? '{}',
+    }))
+    .find(({ text }) => /"valid":\s*false/u.test(text))
+  if (failed !== undefined)
     throw new ToolError(
       'EXTENSION_INVALID',
-      `${extensionPath} doesn't compile in this editor; its script_check said: ${text}`,
+      `${failed.path ?? extensionPath} doesn't compile in this editor; its script_check said: ${failed.text}`,
     )
 }
 
@@ -220,14 +222,35 @@ function replacementOf(results: unknown, scene: SceneFile): string {
   return id
 }
 
+/** Installs the extension when needed, checking a newer copy against both of the route's calls. */
+async function ensureExtension(ctx: Context, bound: Readonly<Record<string, string>>) {
+  const extension = await installMcpExtension(ctx.ws.root, {
+    kind: 'editor',
+    tools: [
+      { name: replaceTool, arguments: bound },
+      // The replacement id is known only once the replace has run; a string stands in for its type.
+      { name: saveTool, arguments: { ...bound, replacement: '' } },
+    ],
+    // A new extension registers its tool when the toolkit next lists extensions, which a fresh
+    // bridge session does as it connects: the install and the replacement are two sessions.
+    installAndCompile: async (scripts) => {
+      assertCompiles(await godotCall(ctx, extensionCalls(scripts)), scripts)
+    },
+    refreshExtensions: () => godotCall(ctx, [{ name: 'extensions_refresh', arguments: {} }]),
+  })
+  const newer = extension.filter(({ found }) => found === 'newer')
+  return {
+    extensionInstalled: extension.filter(({ installed }) => installed).map(({ path }) => path),
+    extensionNote:
+      newer.length === 0
+        ? null
+        : newer.map(({ path }) => `${path} has a compatible newer copy.`).join(' '),
+  }
+}
+
 async function inEditor(ctx: Context, scene: SceneFile, node: string, target: SceneFile) {
-  const source = extensionSource()
-  const state = extensionState(ctx.ws.root, source)
-  const install = extensionCalls(state, source)
-  // A new extension registers its tool when the toolkit next lists extensions, which a fresh bridge
-  // session does as it connects: the install and the replacement are two sessions.
-  if (install.length > 0) assertCompiles(await godotCall(ctx, install))
   const bound = { scene: scene.res, node_path: node, new_scene: target.res }
+  const extension = await ensureExtension(ctx, bound)
   const replaced = await editorCalls(ctx, scene, 'replace', [
     { name: 'scene_open', arguments: { file_path: scene.res } },
     { name: 'editor_wait_for_idle', arguments: { timeout_ms: 30_000 } },
@@ -238,12 +261,7 @@ async function inEditor(ctx: Context, scene: SceneFile, node: string, target: Sc
   const saved = await editorCalls(ctx, scene, 'save', [
     { name: saveTool, arguments: { ...bound, replacement } },
   ])
-  return {
-    route: 'editor',
-    extensionInstalled: install.length > 0 ? extensionPath : null,
-    extensionNote: extensionNotes[state] ?? null,
-    results: [replaced, saved].flat(),
-  }
+  return { route: 'editor', ...extension, results: [replaced, saved].flat() }
 }
 
 function inText(scene: SceneFile, node: string, target: SceneFile) {
@@ -277,7 +295,7 @@ function replaceInstance(ctx: Context, input: Input): unknown {
 
 define({
   name: 'scene replace-instance',
-  description: `Make an instanced node instance another scene in place, as the editor's Replace with Branch Scene does, keeping its name, index in the parent, owner and groups. With this checkout's editor open, godot-dev's toolkit extension does it there (first installing ${extensionPath}, which the project commits, when absent or older; a newer or edited copy is left alone): as one undoable action, recorded only once every step took (otherwise undone), it keeps the instance root's effective transform and what the scene authored at paths the new scene also has (property overrides, node references, groups, editable children, added children, connections with their binds and flags), points the scene's other node references into the instance at the new nodes, then saves that exact replacement and checks the written file, and lists in lost what it couldn't keep; it refuses a scene with unsaved changes (Godot 4.7+), a new scene that is the old one or is or depends on the scene, an added child whose name the new scene already has there, and a connection the new scene already makes with other binds or flags. A failure names the scene's state where the editor confirms it: REPLACE_FAILED leaves it unchanged, SAVE_FAILED leaves the replacement made but unsaved in the editor, and EDITOR_STATE_UNKNOWN means it couldn't be confirmed (a call with no result, or an undo between the replacement and its save); check the scene in the editor then. With no editor open it edits the .tscn's instance reference (route text), leaving the scene's entries under the node, which Godot drops on load where the new scene lacks their path: lost lists those when the new scene is a .tscn, and is 'unknown' for a .scn or imported scene. Off Linux only editors godot-dev started are seen, so close an editor opened by hand before the text route runs.`,
+  description: `Make an instanced node instance another scene in place, as the editor's Replace with Branch Scene does, keeping its name, index in the parent, owner and groups. With this checkout's editor open, godot-dev's toolkit extension does it there (first installing ${extensionPath}, which the project commits, when absent or a recognised older copy; an edited copy is refused, and a newer one must register commands compatible with both calls): as one undoable action, recorded only once every step took (otherwise undone), it keeps the instance root's effective transform and what the scene authored at paths the new scene also has (property overrides, node references, groups, editable children, added children, connections with their binds and flags), points the scene's other node references into the instance at the new nodes, then saves that exact replacement and checks the written file, and lists in lost what it couldn't keep; it refuses a scene with unsaved changes (Godot 4.7+), a new scene that is the old one or is or depends on the scene, an added child whose name the new scene already has there, and a connection the new scene already makes with other binds or flags. A failure names the scene's state where the editor confirms it: REPLACE_FAILED leaves it unchanged, SAVE_FAILED leaves the replacement made but unsaved in the editor, and EDITOR_STATE_UNKNOWN means it couldn't be confirmed (a call with no result, or an undo between the replacement and its save); check the scene in the editor then. With no editor open it edits the .tscn's instance reference (route text), leaving the scene's entries under the node, which Godot drops on load where the new scene lacks their path: lost lists those when the new scene is a .tscn, and is 'unknown' for a .scn or imported scene. Off Linux only editors godot-dev started are seen, so close an editor opened by hand before the text route runs.`,
   schema: z
     .object({
       scene: z.string().describe('The scene holding the node, as a relative or res:// path.'),

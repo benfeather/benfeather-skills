@@ -1,5 +1,6 @@
 // scene replace-instance: the .tscn text route on fixture scenes, and the editor route's bridge calls
 // with godotCall replaced, as a fake editor can't host the toolkit.
+import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
@@ -15,13 +16,21 @@ import { inProcess } from './in-process.ts'
 const replaceTool = 'godot_dev_editor_replace_instance'
 const calls: Call[][] = []
 let invalid = false
+/** The commands the fake editor's extensions_refresh lists; none when null. */
+let registered: readonly unknown[] | null = null
 vi.mock(import('../src/operations/mcp.ts'), async (original) => ({
   ...(await original()),
   godotCall: vi.fn<(ctx: unknown, batch: readonly Call[]) => Promise<unknown>>((_ctx, batch) => {
     calls.push([...batch])
-    const text = JSON.stringify({ valid: !invalid, replacement: '1' })
+    const reply = (name: string) =>
+      name === 'extensions_refresh' && registered !== null
+        ? { success: true, refreshed: true, commands: registered }
+        : { valid: !invalid, replacement: '1' }
     return Promise.resolve(
-      batch.map((call) => ({ name: call.name, result: { content: [{ text }] } })),
+      batch.map(({ name }) => ({
+        name,
+        result: { content: [{ text: JSON.stringify(reply(name)) }] },
+      })),
     )
   }),
 }))
@@ -30,6 +39,7 @@ const cleanup: (() => void)[] = []
 afterEach(() => {
   calls.length = 0
   invalid = false
+  registered = null
   for (const close of cleanup.splice(0).toReversed()) close()
 })
 
@@ -145,7 +155,7 @@ it('with the editor open, installs the extension in its own session, then replac
   const input = { scene: 'level.tscn', node: 'Gun', newScene: 'res://rifle.tscn' }
   const result = await inProcess(root, 'scene replace-instance', input, f.env())
   expect(result.error).toBeNull()
-  expect(result.data).toMatchObject({ route: 'editor', extensionInstalled: extensionPath })
+  expect(result.data).toMatchObject({ route: 'editor', extensionInstalled: [extensionPath] })
   const [install, replace, save] = calls.map((batch) => batch.map((call) => call.name))
   expect(install).toContain('script_write')
   // The replacement leaves the scene unsaved; the save follows, bound to the replacement it made.
@@ -163,31 +173,61 @@ const shipped = () =>
   readFileSync(join(import.meta.dirname, '../gd/mcp_extension/godot_dev_mcp_extension.gd'), 'utf8')
 const shippedVersion = () => /^const VERSION := \d+$/mu.exec(shipped())?.[0] ?? ''
 
+/** A script as godot-dev installs it, ending in its checksum trailer. */
+const stamp = (text: string) =>
+  `${text}# godot-dev-sha256: ${createHash('sha256').update(text).digest('hex')}\n`
+
 it('with the extension already current, makes only the replacement session', async () => {
   const { root, f } = project()
   mkdirSync(dirname(join(root, extensionPath)), { recursive: true })
-  writeFileSync(join(root, extensionPath), shipped())
+  writeFileSync(join(root, extensionPath), stamp(shipped()))
   await humanEditor(f, root)
   const input = { scene: 'level.tscn', node: 'Gun', newScene: 'rifle.tscn' }
   const result = await inProcess(root, 'scene replace-instance', input, f.env())
-  expect(result.data).toMatchObject({ route: 'editor', extensionInstalled: null })
+  expect(result.data).toMatchObject({ route: 'editor', extensionInstalled: [] })
   expect(calls.flat().map((call) => call.name)).toContain(replaceTool)
   expect(calls.flat().map((call) => call.name)).not.toContain('script_write')
 })
 
 it.each([
-  ['newer', 'const VERSION := 999'],
-  ['edited', `${shippedVersion()}\n# edited`],
-])('leaves a %s copy of the extension alone and says so', async (_state, copy) => {
+  ['newer', stamp('const VERSION := 999\n'), 'EXTENSION_INCOMPATIBLE'],
+  ['edited', `${shippedVersion()}\n# edited\n`, 'EXTENSION_UNRECOGNISED'],
+])('refuses the %s copy of the extension it cannot use', async (_state, copy, code) => {
   const { root, f } = project()
   mkdirSync(dirname(join(root, extensionPath)), { recursive: true })
-  writeFileSync(join(root, extensionPath), `${copy}\n`)
+  writeFileSync(join(root, extensionPath), copy)
   await humanEditor(f, root)
   const input = { scene: 'level.tscn', node: 'Gun', newScene: 'rifle.tscn' }
   const result = await inProcess(root, 'scene replace-instance', input, f.env())
-  expect(result.data).toMatchObject({ extensionInstalled: null })
-  expect(result.data).not.toHaveProperty('extensionNote', null)
-  expect(readFileSync(join(root, extensionPath), 'utf8')).toBe(`${copy}\n`)
+  expect(result.error?.code).toBe(code)
+  expect(calls.flat().map((call) => call.name)).not.toContain(replaceTool)
+  expect(readFileSync(join(root, extensionPath), 'utf8')).toBe(copy)
+})
+
+const string = { type: 'string' }
+const bound = { scene: string, node_path: string, new_scene: string }
+const command = (method: string, properties: Readonly<Record<string, unknown>>) => ({
+  method,
+  input_schema: { type: 'object', properties, required: Object.keys(properties) },
+})
+const replaceCommand = command('godot_dev_editor.replace_instance', bound)
+const saveCommand = command('godot_dev_editor.save_scene', { ...bound, replacement: string })
+
+it.each([
+  ['registers both of its calls', [replaceCommand, saveCommand], undefined],
+  ['lacks the save', [replaceCommand], 'EXTENSION_INCOMPATIBLE'],
+])('with a newer extension that %s, checks it before replacing', async (_case, commands, code) => {
+  const { root, f } = project()
+  const copy = stamp(shipped().replace(shippedVersion(), 'const VERSION := 999'))
+  mkdirSync(dirname(join(root, extensionPath)), { recursive: true })
+  writeFileSync(join(root, extensionPath), copy)
+  registered = commands
+  await humanEditor(f, root)
+  const input = { scene: 'level.tscn', node: 'Gun', newScene: 'rifle.tscn' }
+  const result = await inProcess(root, 'scene replace-instance', input, f.env())
+  expect(result.error?.code).toBe(code)
+  expect(calls.flat().some(({ name }) => name === replaceTool)).toBe(code === undefined)
+  expect(readFileSync(join(root, extensionPath), 'utf8')).toBe(copy)
 })
 
 it('fails before replacing when the installed extension does not compile', async () => {
@@ -197,6 +237,7 @@ it('fails before replacing when the installed extension does not compile', async
   const input = { scene: 'level.tscn', node: 'Gun', newScene: 'rifle.tscn' }
   const result = await inProcess(root, 'scene replace-instance', input, f.env())
   expect(result.error?.code).toBe('EXTENSION_INVALID')
+  expect(result.error?.message).toContain(extensionPath)
   expect(calls.flat().map((call) => call.name)).not.toContain(replaceTool)
 })
 
@@ -209,14 +250,15 @@ it('refuses an uninstanced node before calling the editor, as the text route doe
   expect(calls).toEqual([])
 })
 
-it('replaces a copy of the extension from before it had a version', async () => {
+it('refuses an unrecognised copy without a version', async () => {
   const { root, f } = project()
   mkdirSync(dirname(join(root, extensionPath)), { recursive: true })
   writeFileSync(join(root, extensionPath), 'extends MCPToolkitExtension\n')
   await humanEditor(f, root)
   const input = { scene: 'level.tscn', node: 'Gun', newScene: 'rifle.tscn' }
   const result = await inProcess(root, 'scene replace-instance', input, f.env())
-  expect(result.data).toMatchObject({ extensionInstalled: extensionPath })
+  expect(result.error?.code).toBe('EXTENSION_UNRECOGNISED')
+  expect(calls).toEqual([])
 })
 
 it('collects the inner paths that added children, editable marks and connections name', () => {

@@ -1,0 +1,95 @@
+import { lstatSync, readdirSync, rmSync, rmdirSync, writeFileSync } from 'node:fs'
+
+import { ToolError } from 'dev-runtime'
+
+import { normaliseExtension } from './normalise-extension.ts'
+import { readExtensionCopy } from './read-extension-copy.ts'
+
+/** A script the install wrote: its path, its prior bytes, what was written and its prior UID. */
+export type ExtensionWrite = {
+  readonly file: string
+  readonly copy: Buffer | null
+  readonly stamped: Buffer
+  readonly hadUid: boolean
+}
+
+/** Puts back the script's prior bytes, or removes the script when it had none. */
+function putBack(file: string, copy: Buffer | null): void {
+  if (copy === null) rmSync(file, { force: true })
+  else writeFileSync(file, copy)
+}
+
+function restoreFile({ file, copy, stamped, hadUid }: ExtensionWrite): void {
+  const written = readExtensionCopy(file)
+  // Only roll back our own write: the editor or another tool may have changed it since.
+  if (written !== null && !normaliseExtension(written).equals(stamped)) return
+  putBack(file, copy)
+  if (!hadUid) rmSync(`${file}.uid`, { force: true })
+}
+
+function removeEmptyDirectory(dir: string): void {
+  const entry = lstatSync(dir, { throwIfNoEntry: false })
+  if (entry?.isDirectory() === true && readdirSync(dir).length === 0) rmdirSync(dir)
+}
+
+/** Runs each step, collecting what it throws rather than stopping at the first failure. */
+async function attemptEach(steps: readonly (() => unknown)[]): Promise<unknown[]> {
+  const errors: unknown[] = []
+  for (const step of steps) {
+    try {
+      // Steps run in order: a refresh must see the files already put back.
+      await step()
+    } catch (error) {
+      errors.push(error)
+    }
+  }
+  return errors
+}
+
+/**
+ * The install's failure alone, or one error holding it and every rollback failure, keeping its
+ * code.
+ */
+function failureWith(failure: unknown, errors: readonly unknown[]): Error {
+  const original = failure instanceof Error ? failure : new Error(String(failure))
+  if (errors.length === 0) return original
+  // The report shows only the message, so it carries the install's failure and each rollback's.
+  const rollback = errors.map((error) => (error instanceof Error ? error.message : String(error)))
+  const message = `${original.message} Rolling the install back also failed: ${rollback.join('; ')}`
+  const all = new AggregateError([original, ...errors], message)
+  if (!(failure instanceof ToolError)) return all
+  const wrapped = new ToolError(failure.code, message, failure.details, failure.retryable)
+  // ToolError's constructor takes no options, so the new error gets its cause after construction.
+  Object.defineProperty(wrapped, 'cause', { value: all, writable: true, configurable: true })
+  return wrapped
+}
+
+/**
+ * Restores each attempted write, removes the folders the install created when they are empty, and
+ * then refreshes the editor when given a refresh.
+ *
+ * @param writes - The scripts the install attempted, with their prior bytes and UID state.
+ * @param missingDirs - The folders that didn't exist before the install, outermost first.
+ * @param failure - What stopped the install.
+ * @param refresh - Reloads the editor's extensions once the files are back; none offline.
+ * @throws The failure itself when the rollback succeeds. When a step of the rollback fails, a
+ *   ToolError with the failure's code, or an AggregateError for any other failure, whose cause (or
+ *   errors) holds the failure and every rollback error.
+ */
+export async function restoreExtensionInstall(
+  writes: readonly ExtensionWrite[],
+  missingDirs: readonly string[],
+  failure: unknown,
+  refresh?: () => Promise<unknown>,
+): Promise<never> {
+  const errors = await attemptEach([
+    ...writes.map((write) => () => {
+      restoreFile(write)
+    }),
+    ...missingDirs.toReversed().map((dir) => () => {
+      removeEmptyDirectory(dir)
+    }),
+    ...(refresh === undefined ? [] : [refresh]),
+  ])
+  throw failureWith(failure, errors)
+}
