@@ -1,18 +1,16 @@
 // scene replace-instance: make an instanced node instance another scene in place. With the
 // checkout's editor open it goes through godot-dev's toolkit extension (mcp-extension.ts), which it
 // installs in the project first if needed; with none open it edits the .tscn's instance reference.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { relative } from 'node:path'
-
 import { ToolError } from 'dev-runtime'
 
-import { localPath } from '../core/context.ts'
 import { define, z, type Context } from '../core/operations.ts'
-import { openEditors } from './editor.ts'
+import { editorOpen } from './editor-open.ts'
 import { installMcpExtension, type ExtensionScripts } from './install-mcp-extension.ts'
 import { extensionPath } from './mcp-extension.ts'
 import { godotCall, type Call } from './mcp.ts'
-import { assertInstance, missingFrom, replaceInstanceText, sceneUid } from './scene-replace-text.ts'
+import type { SceneFile } from './scene-file.ts'
+import { scenePreflight } from './scene-preflight.ts'
+import { textRoute } from './text-route.ts'
 
 /**
  * The extension's tools: its commands godot_dev_editor.replace_instance and .save_scene, dots made
@@ -25,31 +23,6 @@ type Input = {
   readonly scene: string
   readonly node: string
   readonly newScene: string
-}
-
-/** A scene file, by its path on disk and its res:// path. */
-type SceneFile = {
-  readonly file: string
-  readonly res: string
-}
-
-const readIfPresent = (path: string) => (existsSync(path) ? readFileSync(path, 'utf8') : null)
-
-function sceneFile(ctx: Context, path: string): SceneFile {
-  const file = localPath(ctx.ws, path, true)
-  return { file, res: `res://${relative(ctx.ws.root, file)}` }
-}
-
-/** The new scene, refused unless it is a scene: .tscn, .scn, or a file Godot imports as one. */
-function targetScene(ctx: Context, path: string): SceneFile {
-  const target = sceneFile(ctx, path)
-  const importer = /^importer="([^"]*)"/mu.exec(readIfPresent(`${target.file}.import`) ?? '')?.[1]
-  if (!/\.(?:tscn|scn)$/u.test(target.file) && importer !== 'scene')
-    throw new ToolError(
-      'NOT_SCENE',
-      `${path} is not a scene (.tscn, .scn, or imported as a scene).`,
-    )
-  return target
 }
 
 /** The calls that write and compile the extension in the editor. */
@@ -264,38 +237,17 @@ async function inEditor(ctx: Context, scene: SceneFile, node: string, target: Sc
   return { route: 'editor', ...extension, results: [replaced, saved].flat() }
 }
 
-function inText(scene: SceneFile, node: string, target: SceneFile) {
-  if (!scene.file.endsWith('.tscn'))
-    throw new ToolError('INVALID_ARGUMENT', `${scene.res} is not a text scene (.tscn).`)
-  const targetText = target.file.endsWith('.tscn') ? readFileSync(target.file, 'utf8') : null
-  const uid = sceneUid(targetText, readIfPresent(`${target.file}.import`))
-  const edit = replaceInstanceText(readFileSync(scene.file, 'utf8'), node, target.res, uid)
-  writeFileSync(scene.file, edit.text)
-  return {
-    route: 'text',
-    previous: edit.previous,
-    instance: target.res,
-    paths: edit.paths,
-    // Godot drops an entry whose node the new scene lacks when it next loads the scene.
-    lost: targetText === null ? 'unknown' : missingFrom(targetText, edit.paths),
-  }
-}
-
 /** Replaces the node's instanced scene through the open editor, or in the .tscn without one. */
-function replaceInstance(ctx: Context, input: Input): unknown {
-  const scene = sceneFile(ctx, input.scene)
-  const target = targetScene(ctx, input.newScene)
-  // Checked here for a text scene so both routes refuse a missing or uninstanced node alike; the
-  // extension's own check covers a .scn.
-  if (scene.file.endsWith('.tscn')) assertInstance(readFileSync(scene.file, 'utf8'), input.node)
-  return openEditors(ctx.ws).length > 0
-    ? inEditor(ctx, scene, input.node, target)
-    : inText(scene, input.node, target)
+function replaceInstance(ctx: Context, input: Input): Promise<unknown> {
+  const checked = scenePreflight(ctx, input)
+  return editorOpen(ctx.ws)
+    ? inEditor(ctx, checked.scene, input.node, checked.target)
+    : Promise.resolve(textRoute(ctx, { ...checked, node: input.node }))
 }
 
 define({
   name: 'scene replace-instance',
-  description: `Make an instanced node instance another scene in place, as the editor's Replace with Branch Scene does, keeping its name, index in the parent, owner and groups. With this checkout's editor open, godot-dev's toolkit extension does it there (first installing ${extensionPath}, which the project commits, when absent or a recognised older copy; an edited copy is refused, and a newer one must register commands compatible with both calls): as one undoable action, recorded only once every step took (otherwise undone), it keeps the instance root's effective transform and what the scene authored at paths the new scene also has (property overrides, node references, groups, editable children, added children, connections with their binds and flags), points the scene's other node references into the instance at the new nodes, then saves that exact replacement and checks the written file, and lists in lost what it couldn't keep; it refuses a scene with unsaved changes (Godot 4.7+), a new scene that is the old one or is or depends on the scene, an added child whose name the new scene already has there, and a connection the new scene already makes with other binds or flags. A failure names the scene's state where the editor confirms it: REPLACE_FAILED leaves it unchanged, SAVE_FAILED leaves the replacement made but unsaved in the editor, and EDITOR_STATE_UNKNOWN means it couldn't be confirmed (a call with no result, or an undo between the replacement and its save); check the scene in the editor then. With no editor open it edits the .tscn's instance reference (route text), leaving the scene's entries under the node, which Godot drops on load where the new scene lacks their path: lost lists those when the new scene is a .tscn, and is 'unknown' for a .scn or imported scene. Off Linux only editors godot-dev started are seen, so close an editor opened by hand before the text route runs.`,
+  description: `Make an instanced node instance another scene in place, as the editor's Replace with Branch Scene does, keeping its name, index in the parent, owner and groups. With this checkout's editor open, godot-dev's toolkit extension does it there (first installing ${extensionPath}, which the project commits, when absent or a recognised older copy; an edited copy is refused, and a newer one must register commands compatible with both calls): as one undoable action, recorded only once every step took (otherwise undone), it keeps the instance root's effective transform and what the scene authored at paths the new scene also has (property overrides, node references, groups, editable children, added children, connections with their binds and flags), points the scene's other node references into the instance at the new nodes, then saves that exact replacement and checks the written file, and lists in lost what it couldn't keep; it refuses a scene with unsaved changes (Godot 4.7+), a new scene that is the old one or is or depends on the scene, an added child whose name the new scene already has there, and a connection the new scene already makes with other binds or flags. A failure names the scene's state where the editor confirms it: REPLACE_FAILED leaves it unchanged, SAVE_FAILED leaves the replacement made but unsaved in the editor, and EDITOR_STATE_UNKNOWN means it couldn't be confirmed (a call with no result, or an undo between the replacement and its save); check the scene in the editor then. With no editor open it edits the .tscn's instance reference (route text) and writes the file whole, leaving the scene's entries under the node, which Godot drops on load where the new scene lacks their path: lost lists those (or is 'unknown' for an imported scene), unknownPaths lists the paths behind a scene it can't read, and transform says whether the instance root's effective transform was kept ('preserved') or couldn't be ('unknown'). It refuses with SCENE_CYCLE_UNVERIFIED when it can't read every resource the new scene depends on (a .scn or .res, or a missing file), and with SCENE_CHANGED when the scene changed or an editor opened before the write. Off Linux only editors godot-dev started are seen, so close an editor opened by hand before the text route runs.`,
   schema: z
     .object({
       scene: z.string().describe('The scene holding the node, as a relative or res:// path.'),

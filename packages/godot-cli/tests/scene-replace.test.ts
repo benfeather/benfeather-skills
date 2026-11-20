@@ -8,7 +8,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { extensionPath } from '../src/operations/mcp-extension.ts'
 import type { Call } from '../src/operations/mcp.ts'
-import { missingFrom, replaceInstanceText, sceneUid } from '../src/operations/scene-replace-text.ts'
+import { replaceInstanceText } from '../src/operations/replace-instance-text.ts'
 import { editorProject } from './editor-project.ts'
 import { humanEditor } from './fakes.ts'
 import { inProcess } from './in-process.ts'
@@ -120,12 +120,6 @@ it('refuses a node that is missing, the root, or not an instance', () => {
   expect(() => replaceInstanceText(level, 'Gun/Sight', 'res://rifle.tscn', null)).toThrow(
     'not an instanced',
   )
-})
-
-it("reads a scene's uid from its header or its .import file", () => {
-  expect(sceneUid(rifle, null)).toBe('uid://rifle')
-  expect(sceneUid(null, '[remap]\n\nimporter="scene"\nuid="uid://model"\n')).toBe('uid://model')
-  expect(sceneUid(null, null)).toBeNull()
 })
 
 it('edits the .tscn with no editor open and lists the overrides the new scene lacks', async () => {
@@ -280,11 +274,6 @@ visible = false
   expect(paths.filter((path) => path.startsWith('Muzzle/Scope'))).toEqual([])
 })
 
-it("counts paths below the new scene's own instances as present", () => {
-  const nested = `${rifle}\n[node name="Grip" parent="." instance=ExtResource("1_g")]\n`
-  expect(missingFrom(nested, ['Barrel', 'Grip/Wrap', 'Stock'])).toEqual(['Stock'])
-})
-
 it('keeps a header without load_steps without one, and refuses a node whose ext_resource is gone', () => {
   const bare = level.replace('load_steps=3 ', '')
   expect(replaceInstanceText(bare, 'Gun', 'res://rifle.tscn', null).text).not.toContain(
@@ -314,12 +303,15 @@ it('refuses a new scene that is not a scene, leaving the scene as it was', async
   expect(readFileSync(join(root, 'level.tscn'), 'utf8')).toBe(level)
 })
 
-it('points at a binary scene with no uid, and reports what it loses as unknown', async () => {
-  const { root, f } = project({ 'rifle.scn': 'RSCC' })
-  const input = { scene: 'level.tscn', node: 'Gun', newScene: 'rifle.scn' }
+it('points at an imported scene with no uid, and reports what it loses as unknown', async () => {
+  const { root, f } = project({
+    'rifle.glb': 'glTF',
+    'rifle.glb.import': '[remap]\n\nimporter="scene"\n',
+  })
+  const input = { scene: 'level.tscn', node: 'Gun', newScene: 'rifle.glb' }
   const result = await inProcess(root, 'scene replace-instance', input, f.env())
-  expect(result.data).toMatchObject({ instance: 'res://rifle.scn', lost: 'unknown' })
+  expect(result.data).toMatchObject({ instance: 'res://rifle.glb', lost: 'unknown' })
   expect(readFileSync(join(root, 'level.tscn'), 'utf8')).toMatch(
-    /\[ext_resource type="PackedScene" path="res:\/\/rifle\.scn" id="[^"]+"\]/u,
+    /\[ext_resource type="PackedScene" path="res:\/\/rifle\.glb" id="[^"]+"\]/u,
   )
 })
