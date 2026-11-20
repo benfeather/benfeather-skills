@@ -1,6 +1,15 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { basename, dirname, join } from 'node:path'
 
-import { git, ToolError, type Workspace, requireSuccess, run } from 'dev-runtime'
+import {
+  git,
+  ToolError,
+  type ProcessResult,
+  type Workspace,
+  requireSuccess,
+  run,
+} from 'dev-runtime'
 import { z } from 'zod'
 
 import { config, toolBin } from '../core/config.ts'
@@ -75,26 +84,156 @@ function rewrapFiles(ws: Workspace, paths: readonly string[]): void {
 // it reformats: format until the check passes, a few passes at most.
 const FORMAT_PASSES = 3
 
-async function formatGdscript(ctx: Context, gd: readonly string[], check: boolean): Promise<void> {
-  const formatter = config(ctx.ws).format.gdscript
-  const options = { cwd: ctx.ws.root, env: ctx.env, signal: ctx.signal }
-  const log = (name: string) => (ctx.job ? { log: ctx.job.log(name) } : {})
-  if (check) {
-    requireSuccess(
-      await run([...formatter, '--check', ...gd], { ...options, ...log('gdscript_format') }),
+const lintConfig = z.object({
+  'max-line-length': z.number().int().positive().default(100),
+  'tab-characters': z.number().int().nonnegative().default(1),
+  'disable': z.array(z.string()).readonly().default([]),
+})
+
+type LintConfig = Readonly<z.infer<typeof lintConfig>>
+
+function lintSettings(root: string): LintConfig {
+  // gdlint searches upward from its working directory, preferring gdlintrc at each level.
+  for (let dir = root; dir !== dirname(dir); dir = dirname(dir)) {
+    const path = ['gdlintrc', '.gdlintrc']
+      .map((name) => join(dir, name))
+      .find((candidate) => statSync(candidate, { throwIfNoEntry: false })?.isFile() === true)
+    if (path === undefined) continue
+    return lintConfig.parse(Bun.YAML.parse(readFileSync(path, 'utf8')))
+  }
+  return lintConfig.parse({})
+}
+
+const constructorDeclaration = /^[\t ]*func[\t ]+_init[\t ]*\(/mu
+
+type WidthBatch = readonly [width: number | undefined, paths: readonly string[]]
+type WidthBatches = (
+  paths: readonly string[],
+) => readonly WidthBatch[] | Promise<readonly WidthBatch[]>
+
+function widthArgs(width: number | undefined): readonly string[] {
+  return width === undefined ? [] : ['--max-line-length', String(width)]
+}
+
+async function overflowingConstructor(
+  ctx: Context,
+  path: string,
+  command: readonly string[],
+  { output, lint }: Readonly<{ output: string; lint: LintConfig }>,
+): Promise<boolean> {
+  const source = readFileSync(localPath(ctx.ws, path, true), 'utf8')
+  if (!constructorDeclaration.test(source)) return false
+
+  // Keep the real path for EditorConfig and keep the preview's stdout apart from diagnostics.
+  const redirect = 'output=$1; shift; exec "$@" > "$output"'
+  const args = [...command, '--stdout', path]
+  const preview = await run(['sh', '-c', redirect, 'format-preview', output, ...args], {
+    cwd: ctx.ws.root,
+    env: ctx.env,
+    signal: ctx.signal,
+  })
+  // The normal batch handles formatter failures and exclusions.
+  if (preview.exitCode !== 0 || preview.timedOut) return false
+
+  const tab = ' '.repeat(lint['tab-characters'])
+  return readFileSync(output, 'utf8')
+    .split(/\r?\n/u)
+    .some(
+      (line) =>
+        constructorDeclaration.test(line) &&
+        Array.from(line.replaceAll('\t', tab)).length > lint['max-line-length'],
     )
+}
+
+async function formatGdscript(
+  ctx: Context,
+  paths: readonly string[],
+  check: boolean,
+): Promise<void> {
+  const { gdscript: command, lint: linter } = config(ctx.ws).format
+  const lint =
+    basename(command[0] ?? '') === 'gdscript-formatter' && basename(linter[0] ?? '') === 'gdlint'
+      ? lintSettings(ctx.ws.root)
+      : undefined
+  if (lint === undefined || lint.disable.includes('max-line-length'))
+    return formatBatch(ctx, paths, check, { command })
+  const width = lint['max-line-length']
+  const widthFlag = command.findLastIndex(
+    (arg) => arg === '--max-line-length' || arg.startsWith('--max-line-length='),
+  )
+  const inlineWidth = command[widthFlag]?.split('=')[1]
+  const configured = widthFlag > 0 ? Number(inlineWidth ?? command[widthFlag + 1]) : Infinity
+  const fullWidth = Math.min(configured, width)
+  // gdscript-formatter 0.27 measures _init's parameters without counting the return suffix.
+  const narrowWidth = Math.max(1, width - ' -> void:'.length)
+  if (narrowWidth >= fullWidth)
+    return formatBatch(ctx, paths, check, { command, batchesFor: (files) => [[fullWidth, files]] })
+
+  const full = [...command, ...widthArgs(fullWidth)]
+  const directory = mkdtempSync(join(tmpdir(), 'godot-dev-format-'))
+  const output = join(directory, 'preview.gd')
+  try {
+    const batchesFor: WidthBatches = async (files) => {
+      const normal: string[] = []
+      const overflow: string[] = []
+      for (const path of files) {
+        if (await overflowingConstructor(ctx, path, full, { output, lint })) overflow.push(path)
+        else normal.push(path)
+      }
+      return [
+        [fullWidth, normal],
+        [narrowWidth, overflow],
+      ]
+    }
+    await formatBatch(ctx, paths, check, { command, batchesFor })
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+}
+
+async function formatBatch(
+  ctx: Context,
+  gd: readonly string[],
+  check: boolean,
+  {
+    command,
+    batchesFor = (files) => [[undefined, files]],
+  }: Readonly<{
+    command: readonly string[]
+    batchesFor?: WidthBatches
+  }>,
+): Promise<void> {
+  const options = { cwd: ctx.ws.root, env: ctx.env, signal: ctx.signal }
+  const failure = async (
+    files: readonly string[],
+    flags: readonly string[],
+    logSuffix?: string,
+  ): Promise<ProcessResult | undefined> => {
+    for (const [width, paths] of await batchesFor(files)) {
+      if (paths.length === 0) continue
+      const name = width === undefined ? 'gdscript_format' : `gdscript_format_${width}`
+      const log = ctx.job && logSuffix !== undefined ? { log: ctx.job.log(name + logSuffix) } : {}
+      const result = await run([...command, ...widthArgs(width), ...flags, ...paths], {
+        ...options,
+        ...log,
+      })
+      if (result.exitCode !== 0 || result.timedOut) return result
+    }
+    return undefined
+  }
+  if (check) {
+    const failed = await failure(gd, ['--check'], '')
+    if (failed) requireSuccess(failed)
     return
   }
   for (let pass = 1; pass <= FORMAT_PASSES; pass++) {
-    requireSuccess(
-      await run([...formatter, ...gd], { ...options, ...log(`gdscript_format_${pass}`) }),
-    )
+    const failed = await failure(gd, [], `_${pass}`)
+    if (failed) requireSuccess(failed)
     rewrapFiles(ctx.ws, gd)
-    if ((await run([...formatter, '--check', ...gd], options)).exitCode === 0) return
+    if (!(await failure(gd, ['--check']))) return
   }
   const unsettled: string[] = []
-  for (const file of gd)
-    if ((await run([...formatter, '--check', file], options)).exitCode !== 0) unsettled.push(file)
+  for (const file of gd) if (await failure([file], ['--check'])) unsettled.push(file)
   const files = unsettled.length > 0 ? unsettled : gd
   throw new ToolError(
     'FORMAT_UNSETTLED',

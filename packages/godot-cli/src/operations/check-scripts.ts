@@ -1,7 +1,4 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-
-import { fullOutput, type ProcessResult, requireSuccess, run } from 'dev-runtime'
+import { requireSuccess, run } from 'dev-runtime'
 
 import { config } from '../core/config.ts'
 import { define } from '../core/operations.ts'
@@ -10,27 +7,6 @@ import { selectFiles } from './checks.ts'
 import { formatFiles } from './format.ts'
 import { scriptInput, typeCheck } from './type-check.ts'
 import { assertGameClock } from './wall-clock.ts'
-
-/**
- * Requires the lint to pass. Its failure names each over-long `func` line: gdscript-formatter
- * 0.27.0 measures a signature without its return type, so it joins a wrapped one past the limit.
- */
-function requireLint(result: Readonly<ProcessResult>, root: string): void {
-  try {
-    requireSuccess(result)
-  } catch (error) {
-    const joined = [...fullOutput(result).matchAll(/^(.+?):(\d+): .*\(max-line-length\)$/gmu)]
-      .filter(([, path = '', line = '']) =>
-        /^\s*(static\s+)?func\s/u.test(
-          readFileSync(resolve(root, path), 'utf8').split('\n')[Number(line) - 1] ?? '',
-        ),
-      )
-      .map(([, path, line]) => `${path}:${line}`)
-    if (error instanceof Error && joined.length > 0)
-      error.message += `; the formatter joined the signature at ${joined.join(', ')} past the line limit, as it measures one without its return type: shorten it, or move a parameter into a method of its own`
-    throw error
-  }
-}
 
 define({
   name: 'check scripts',
@@ -45,13 +21,12 @@ define({
     const paths = selectFiles(ctx.ws, input, (p) => p.endsWith('.gd'))
     if (paths.length === 0) return { result: 'PASS: no GDScript to check', scripts: 0 }
     await formatFiles(ctx, { files: paths, changed: false, check: false })
-    requireLint(
+    requireSuccess(
       await run([...config(ctx.ws).format.lint, ...paths], {
         cwd: ctx.ws.root,
         env: ctx.env,
         signal: ctx.signal,
       }),
-      ctx.ws.root,
     )
     assertGameClock(ctx.ws, paths)
     const types = await typeCheck(ctx, paths)
