@@ -5,12 +5,13 @@
 
 import { runCancellation, type Result, type Workspace } from 'dev-runtime'
 
-import { DEFAULT_WAIT_SECONDS, parseArguments, type Invocation } from './args.ts'
+import { DEFAULT_WAIT_SECONDS, parseArguments, type Command, type Invocation } from './args.ts'
 import { checkout } from './checkout.ts'
 import { checkLines } from './checks.ts'
 import { doctor } from './doctor.ts'
 import { asResult, blenderRun, failureResult, runLog, runRequest, type Session } from './execute.ts'
-import { launchGui } from './gui.ts'
+import { guiSelftest } from './gui-selftest.ts'
+import { defaultGuiTimeoutS, launchGui, stopGui } from './gui.ts'
 import { jobStatus, startJob, stopJob, waitJob } from './jobs.ts'
 import { renderResult } from './output.ts'
 
@@ -31,12 +32,53 @@ ${checkLines().join('\n')}
                 10-minute shell call), then print its result
   job status [ID]     a job's state and result, or every job's state
   job cancel ID       stop a job's Blender
-  doctor              Blender, the memory limits, the slot pool and GPU lease and who holds them
-  gui [FILE]          GUI Blender (for the MCP add-on) in a memory-capped scope, holding a slot
+  doctor [--port N]   Blender, the memory limits, the slot pool and GPU lease and who holds them,
+                and whether a GUI session's MCP add-on answers on port N (default 9876)
+  gui [--port N] [--desktop] [FILE]   GUI Blender for the MCP add-on, ready once the add-on
+                answers on port N (default 9876): reuses the session already answering there, else
+                starts one on FILE in a memory-capped scope holding a slot, on a private Xvfb
+                display drawn by the GPU through Vulkan, or with --desktop on the desktop's own
+                (--timeout: ${defaultGuiTimeoutS} s)
+  gui stop [--port N]     close the GUI Blender blender-dev started on port N, never another
+  gui selftest [--port N] start, reuse and stop a GUI Blender on a free port (or N)
 
 options:
   --json              print the result as JSON: {version, ok, operation, jobId, data, error}
   --timeout SECONDS   a run's limit (run: 3600; checks: 600 to 900)`
+
+type JobCommand = Extract<Command, { kind: `job ${string}` }>
+type GuiCommand = Extract<Command, { kind: 'gui' | `gui ${string}` }>
+
+const isJob = (command: Command): command is JobCommand => command.kind.startsWith('job ')
+const isGui = (command: Command): command is GuiCommand =>
+  command.kind === 'gui' || command.kind.startsWith('gui ')
+
+/** A `gui` command's data, run in `ws`, waiting `timeoutS` for the add-on. */
+function dispatchGui(
+  command: GuiCommand,
+  timeoutS: number,
+  session: Readonly<Session>,
+  ws: Workspace,
+): Promise<unknown> {
+  if (command.kind === 'gui stop') return stopGui(session, command.port)
+  if (command.kind === 'gui selftest') return guiSelftest(session, ws, command.port, timeoutS)
+  const file = command.file === undefined ? {} : { file: command.file }
+  return launchGui(session, ws, { port: command.port, desktop: command.desktop, timeoutS, ...file })
+}
+
+/** A `job` command's data, run in `ws`. */
+function dispatchJob(
+  inv: Readonly<Invocation>,
+  command: JobCommand,
+  session: Readonly<Session>,
+  ws: Workspace,
+): Promise<unknown> {
+  if (command.kind === 'job start')
+    return startJob(session, ws, { argv: command.argv, cwd: session.cwd, timeoutS: inv.timeoutS })
+  if (command.kind === 'job wait') return waitJob(session, ws, command.id, command.timeoutS)
+  if (command.kind === 'job status') return Promise.resolve(jobStatus(ws, command.id))
+  return stopJob(ws, command.id)
+}
 
 /** The command's data, run in `ws`. */
 function dispatch(
@@ -45,6 +87,8 @@ function dispatch(
   ws: Workspace,
 ): Promise<unknown> {
   const command = inv.command
+  if (isJob(command)) return dispatchJob(inv, command, session, ws)
+  if (isGui(command)) return dispatchGui(command, inv.timeoutS ?? defaultGuiTimeoutS, session, ws)
   switch (command.kind) {
     case 'help':
       return Promise.resolve(help)
@@ -53,18 +97,8 @@ function dispatch(
       const request = runRequest(command, session.cwd, inv.timeoutS)
       return blenderRun(session, ws, request, runLog(ws, request.operation))
     }
-    case 'job start':
-      return startJob(session, ws, { argv: command.argv, cwd: session.cwd, timeoutS: inv.timeoutS })
-    case 'job wait':
-      return waitJob(session, ws, command.id, command.timeoutS)
-    case 'job status':
-      return Promise.resolve(jobStatus(ws, command.id))
-    case 'job cancel':
-      return stopJob(ws, command.id)
     case 'doctor':
-      return Promise.resolve(doctor(session, ws))
-    case 'gui':
-      return launchGui(session, ws, command.file)
+      return doctor(session, ws, command.port)
     default:
       return Promise.reject(new Error(`Unhandled command ${String(command satisfies never)}.`))
   }

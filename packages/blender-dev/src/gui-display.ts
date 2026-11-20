@@ -1,0 +1,77 @@
+// GUI Blender's private display: an Xvfb of its own, so Blender opens whatever state the desktop is
+// in. A locked desktop whose monitors sleep offers a new window no output: GUI Blender then stalls
+// before it makes its window (Wayland) or fails to make a 0x0 one (X11), and never runs its startup
+// script. On Xvfb, Blender draws with its Vulkan backend on the GPU; Xvfb's own GL is software.
+
+import { openSync } from 'node:fs'
+
+import { ToolError } from 'dev-runtime'
+
+/** How long Xvfb has to name its display. */
+const startMs = 10_000
+
+/** DISPLAY_UNAVAILABLE unless Xvfb is on `env`'s PATH. */
+export function requireXvfb(env: Readonly<Record<string, string | undefined>>): void {
+  if (Bun.which('Xvfb', { PATH: env['PATH'] ?? '' }) === null)
+    throw new ToolError(
+      'DISPLAY_UNAVAILABLE',
+      "Xvfb is not on PATH, and GUI Blender opens on a private Xvfb display. blender-dev's Nix package puts it on its PATH on Linux; otherwise install xorg-server (Xvfb), or pass --desktop to open on the desktop's own display.",
+    )
+}
+
+/** A private display that runs until `stop`, and the environment that opens a window on it. */
+export interface PrivateDisplay {
+  readonly env: Record<string, string | undefined>
+  readonly stop: () => void
+}
+
+/** The first line `stream` gives, or '' when it ends or `ms` pass first. */
+async function firstLine(stream: ReadableStream<Uint8Array>, ms: number): Promise<string> {
+  const reader = stream.getReader()
+  const decoder = new TextDecoder()
+  let text = ''
+  const timer = setTimeout(() => void reader.cancel(), ms)
+  try {
+    while (!text.includes('\n')) {
+      const { done, value } = await reader.read()
+      if (done) break
+      text += decoder.decode(value, { stream: true })
+    }
+  } finally {
+    clearTimeout(timer)
+    reader.releaseLock()
+  }
+  return text.split('\n')[0]?.trim() ?? ''
+}
+
+/**
+ * Starts Xvfb on a free display, its errors in `log`, and returns `env` set to draw there: X11 with
+ * no Wayland, so nothing reaches the desktop. Xvfb quits once its last client (Blender) leaves, and
+ * on `stop`. Fails DISPLAY_UNAVAILABLE when Xvfb names no display within ten seconds.
+ */
+export async function startDisplay(
+  env: Readonly<Record<string, string | undefined>>,
+  log: string,
+): Promise<PrivateDisplay> {
+  requireXvfb(env)
+  const xvfb = Bun.spawn(
+    ['Xvfb', '-displayfd', '1', '-screen', '0', '1920x1080x24', '-nolisten', 'tcp', '-terminate'],
+    { env: { ...env }, stdin: 'ignore', stdout: 'pipe', stderr: openSync(log, 'a', 0o600) },
+  )
+  const stop = () => {
+    xvfb.kill('SIGTERM')
+  }
+  const number = await firstLine(xvfb.stdout, startMs)
+  if (!/^\d+$/u.test(number)) {
+    stop()
+    throw new ToolError(
+      'DISPLAY_UNAVAILABLE',
+      `Xvfb named no display within ${startMs / 1000} s; its errors are in ${log}. Pass --desktop to open on the desktop's own display.`,
+    )
+  }
+  // Empty, not unset: libwayland takes an unset WAYLAND_DISPLAY as wayland-0, the desktop's.
+  return {
+    env: { ...env, DISPLAY: `:${number}`, WAYLAND_DISPLAY: '', XDG_SESSION_TYPE: 'x11' },
+    stop,
+  }
+}

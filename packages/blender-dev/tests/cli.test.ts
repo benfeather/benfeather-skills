@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { main } from '../src/cli.ts'
 import type { Session } from '../src/execute.ts'
-import { fakeBlender, session } from './fake.ts'
+import { fakeBlender, freePort, session } from './fake.ts'
 
 /** What a blender-dev command line returned and printed. */
 interface Printed {
@@ -39,6 +39,12 @@ const json = (printed: Printed): unknown => {
 }
 
 describe('blender-dev', () => {
+  it('gui stop on a port with no session it started closes nothing', async () => {
+    const port = await freePort()
+    const printed = await cli(['--json', 'gui', 'stop', '--port', String(port)])
+    expect(json(printed)).toMatchObject({ operation: 'gui stop', data: { stopped: false, port } })
+  })
+
   it('help prints the usage and exits 0', async () => {
     const printed = await cli(['help'])
     expect(printed.code).toBe(0)
