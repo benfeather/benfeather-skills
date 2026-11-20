@@ -14,11 +14,13 @@ const ValueFit := preload("value_fit.gd")
 
 ## The prefix of a ShaderMaterial uniform's property.
 const UNIFORM := "shader_parameter/"
-## The usage of an inspector header, which names no property.
-const HEADERS := PROPERTY_USAGE_CATEGORY | PROPERTY_USAGE_GROUP | PROPERTY_USAGE_SUBGROUP
 ## What to do when the editor's copy and the file disagree; editor_refresh doesn't reload a held
-## resource.
-const REFRESH := "Reopen what holds the file in the editor to reload it, or save its copy; retry."
+## resource, and saving the editor's copy would lose the file's change and, on a ShaderMaterial,
+## pin every shader default (#139).
+const REFRESH := (
+	"Close and reopen what holds the file in the editor, such as its scene, so it reloads from"
+	+ " disk; then retry. Don't save the editor's copy over it: that loses the file's change."
+)
 
 
 ## {"ok": true, "data": the success's fields}, or {"ok": false, "code", "message", "hint"}.
@@ -85,7 +87,7 @@ static func _fit_all(resource: Resource, given: Dictionary, readers: ToolkitRead
 			var shader: Variant = values.get("shader", (resource as ShaderMaterial).shader)
 			fit = _fit_uniform(shader, key.trim_prefix(UNIFORM), given[key], readers)
 		else:
-			fit = _fit_property(resource, key, given[key], readers)
+			fit = ValueFit.fit_property(resource, key, given[key], readers)
 		if not str(fit["error"]).is_empty():
 			problems.append("%s: %s" % [key, fit["error"]])
 			continue
@@ -99,31 +101,13 @@ static func _fit_all(resource: Resource, given: Dictionary, readers: ToolkitRead
 static func _fit_uniform(
 	shader: Variant, uniform: String, raw: Variant, readers: ToolkitReaders
 ) -> Dictionary:
-	var declared := (
-		_declared((shader as Shader).get_shader_uniform_list(), uniform) if shader is Shader else {}
-	)
+	var list: Array = (shader as Shader).get_shader_uniform_list() if shader is Shader else []
+	var declared := ValueFit.declared(list, uniform)
 	if declared.is_empty():
 		return {"value": null, "error": "the material's shader has no uniform %s" % uniform}
 	if raw == null:
 		return {"value": null, "error": ""}
-	return ValueFit.fit(raw, int(declared["type"]), readers)
-
-
-## {"value", "error", "warning"}: the value fitted to the property's declared type, then by the
-## toolkit's fitter, which types an array the property declares typed.
-static func _fit_property(
-	resource: Resource, key: String, raw: Variant, readers: ToolkitReaders
-) -> Dictionary:
-	var entry := _declared(resource.get_property_list(), key)
-	if entry.is_empty():
-		# A compound key ("sources/0") reaches a slot set() handles but the property list may omit.
-		if "/" in key:
-			return ValueFit.fit(raw, TYPE_NIL, readers)
-		return {"value": null, "error": "%s has no property %s" % [resource.get_class(), key]}
-	var fit := ValueFit.fit(raw, int(entry["type"]), readers)
-	if not str(fit["error"]).is_empty():
-		return fit
-	return readers.fit_declared.call(resource, key, fit["value"])
+	return ValueFit.fit_entry(raw, declared, readers)
 
 
 ## Sets the fitted values, saves, unpins and checks what the saved file holds.
@@ -180,14 +164,6 @@ static func _unsaved(path: String, values: Dictionary) -> PackedStringArray:
 			var shown := [key, SavedValues.shown(asked), SavedValues.shown(saved)]
 			problems.append("%s asked %s, saved %s" % shown)
 	return problems
-
-
-## The list's entry for the name that isn't an inspector header, or {}.
-static func _declared(list: Array, name: String) -> Dictionary:
-	for entry: Dictionary in list:
-		if entry["name"] == name and (int(entry.get("usage", 0)) & HEADERS) == 0:
-			return entry
-	return {}
 
 
 ## Why the path can't be written, or "".

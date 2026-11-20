@@ -3,6 +3,8 @@ extends RefCounted
 ## Compares values as a resource file saves them: an external resource by its file, an embedded one
 ## by its class and saved properties, and a null Object as null.
 
+const ShaderPins := preload("shader_pins.gd")
+
 
 ## Whether [param saved] is the value [param asked] as a file saves it.
 static func same(asked: Variant, saved: Variant) -> bool:
@@ -17,14 +19,21 @@ static func same(asked: Variant, saved: Variant) -> bool:
 	return asked == saved or var_to_str(asked) == var_to_str(saved)
 
 
-## The first saved property whose value differs between [param one] and [param other], or "".
+## The first saved property whose value differs between [param one] and [param other], or "". A
+## ShaderMaterial parameter one side lacks counts as the shader's default, which listing a
+## material's properties pins in memory without any edit.
 static func first_difference(one: Object, other: Object) -> String:
+	var defaults: Dictionary = ShaderPins.defaults(one) if one is ShaderMaterial else {}
 	for entry: Dictionary in one.get_property_list():
 		var name := str(entry["name"])
-		if (
-			int(entry["usage"]) & PROPERTY_USAGE_STORAGE
-			and not same(one.get(name), other.get(name))
-		):
+		if not int(entry["usage"]) & PROPERTY_USAGE_STORAGE:
+			continue
+		var mine: Variant = one.get(name)
+		var theirs: Variant = other.get(name)
+		if defaults.has(name):
+			mine = defaults[name] if mine == null else mine
+			theirs = defaults[name] if theirs == null else theirs
+		if not same(mine, theirs):
 			return name
 	return ""
 

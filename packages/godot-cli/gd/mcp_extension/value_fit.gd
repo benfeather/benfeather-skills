@@ -7,6 +7,11 @@ extends RefCounted
 
 const ToolkitReaders := preload("toolkit_readers.gd")
 
+## The usage of an inspector header, which names no property.
+const HEADERS := PROPERTY_USAGE_CATEGORY | PROPERTY_USAGE_GROUP | PROPERTY_USAGE_SUBGROUP
+## The toolkit's wrapper types that make a new resource of a class when they name no path.
+const NEW_RESOURCE: Array[String] = ["Resource", "ResourceRef", "NewResource"]
+
 ## The components an untagged dictionary gives for each type, in constructor order.
 const COMPONENTS: Dictionary[int, Array] = {
 	TYPE_VECTOR2: ["x", "y"],
@@ -44,6 +49,54 @@ const INT_RANGES: Dictionary[int, Vector2i] = {
 const NO_COLOUR := Color(-1, -1, -1, -1)
 
 
+## {"value", "error", "warning"}: [param raw] fitted to [param target]'s property [param key]: to
+## the type, class and enum values it declares, a typed array element by element, then by the
+## toolkit's fitter, which types the array.
+static func fit_property(
+	target: Object, key: String, raw: Variant, readers: ToolkitReaders
+) -> Dictionary:
+	var entry := declared(target.get_property_list(), key)
+	if entry.is_empty():
+		# A compound key ("sources/0") reaches a slot set() handles but the property list may omit.
+		if "/" in key:
+			return fit(raw, TYPE_NIL, readers)
+		return _refused("%s has no property %s" % [target.get_class(), key])
+	var current: Variant = target.get(key)
+	var fitted: Dictionary
+	if raw is Array and current is Array and (current as Array).is_typed():
+		fitted = _typed(raw, current, readers)
+	else:
+		fitted = fit_entry(raw, entry, readers)
+	if not str(fitted["error"]).is_empty():
+		return fitted
+	return readers.fit_declared.call(target, key, fitted["value"])
+
+
+## {"value", "error"}: [param raw] fitted to a property list entry's type, then held to the
+## classes a resource hint names and the values an enum hint lists.
+static func fit_entry(raw: Variant, entry: Dictionary, readers: ToolkitReaders) -> Dictionary:
+	var fitted := fit(raw, int(entry["type"]), readers)
+	if not str(fitted["error"]).is_empty():
+		return fitted
+	var hint := int(entry.get("hint", PROPERTY_HINT_NONE))
+	var listed := str(entry.get("hint_string", ""))
+	var value: Variant = fitted["value"]
+	var problem := ""
+	if hint == PROPERTY_HINT_RESOURCE_TYPE and value is Object:
+		problem = _kind_problem(value, listed)
+	elif hint == PROPERTY_HINT_ENUM and value is int:
+		problem = _enum_problem(value, listed)
+	return fitted if problem.is_empty() else _refused(problem)
+
+
+## The list's entry for the name that isn't an inspector header, or {}.
+static func declared(list: Array, name: String) -> Dictionary:
+	for entry: Dictionary in list:
+		if entry["name"] == name and (int(entry.get("usage", 0)) & HEADERS) == 0:
+			return entry
+	return {}
+
+
 ## {"value": the value as [param type], "error": ""}, or an error saying why it can't be one.
 ## TYPE_NIL takes any value. [param readers] turn the toolkit's tagged wrappers and arrays into
 ## values, refusing a Resource path that doesn't load; a packed array fits element by element.
@@ -56,7 +109,58 @@ static func fit(raw: Variant, type: int, readers: ToolkitReaders) -> Dictionary:
 	var fitted := _as_type(read["value"], type)
 	if fitted.size() == 1:
 		return {"value": fitted[0], "error": ""}
-	return {"value": null, "error": "%s isn't a %s" % [JSON.stringify(raw), type_string(type)]}
+	return _refused("%s isn't %s" % [JSON.stringify(raw), _with_article(type_string(type))])
+
+
+## {"value", "error"}: each element fitted to the typed array's element type and class.
+static func _typed(raw: Array, current: Array, readers: ToolkitReaders) -> Dictionary:
+	var element := {"type": current.get_typed_builtin(), "hint": PROPERTY_HINT_NONE}
+	if current.get_typed_builtin() == TYPE_OBJECT:
+		var script: Script = current.get_typed_script()
+		element["hint"] = PROPERTY_HINT_RESOURCE_TYPE
+		element["hint_string"] = (
+			current.get_typed_class_name() if script == null else script.get_global_name()
+		)
+	var elements: Array = []
+	for index in raw.size():
+		var fitted := fit_entry(raw[index], element, readers)
+		if not str(fitted["error"]).is_empty():
+			return _refused("element %d: %s" % [index, fitted["error"]])
+		elements.append(fitted["value"])
+	return {"value": elements, "error": ""}
+
+
+## Why the object is none of the classes a resource hint lists, comma-separated, or "".
+static func _kind_problem(value: Object, listed: String) -> String:
+	for name in listed.split(",", false):
+		if value.is_class(name) or _scripted_as(value, name):
+			return ""
+	var path := str(value.get("resource_path")) if value is Resource else ""
+	var shown := "%s(%s)" % [value.get_class(), path]
+	return "%s isn't %s" % [shown, _with_article(listed.replace(",", " or "))]
+
+
+## Whether the object's script, or one it extends, is the global class named.
+static func _scripted_as(value: Object, name: String) -> bool:
+	var script: Script = value.get_script()
+	while script != null:
+		if script.get_global_name() == name:
+			return true
+		script = script.get_base_script()
+	return false
+
+
+## Why the integer isn't one of the values an enum hint ("CALM:0,WILD:4" or "A,B") lists, or "".
+static func _enum_problem(value: int, listed: String) -> String:
+	var allowed: Array[int] = []
+	var next := 0
+	for option in listed.split(",", false):
+		var named := option.split(":")
+		if named.size() > 1:
+			next = int(named[1])
+		allowed.append(next)
+		next += 1
+	return "" if value in allowed else "%d isn't one of the enum's values %s" % [value, allowed]
 
 
 ## {"value", "error"}: the value a dictionary, array or text reads as before it is fitted.
@@ -74,13 +178,44 @@ static func _read(raw: Variant, type: int, readers: ToolkitReaders) -> Dictionar
 static func _coerced(raw: Variant, readers: ToolkitReaders) -> Dictionary:
 	var missing := str(readers.missing_resource.call(raw))
 	if not missing.is_empty():
-		return {"value": null, "error": "the resource at %s doesn't load" % missing}
-	var value: Variant = readers.coerce.call(raw)
+		return _refused("the resource at %s doesn't load" % missing)
+	var inline := _inline_properties(raw)
+	var bare: Variant = raw
+	if not inline.is_empty():
+		# The toolkit would set() each property as it came, which logs an error for a misfit; each
+		# is fitted and set below instead.
+		bare = (raw as Dictionary).duplicate()
+		bare.erase("properties")
+	var value: Variant = readers.coerce.call(bare)
 	if value is Dictionary and (value as Dictionary).has("_coerce_error"):
-		return {"value": null, "error": str(value["_coerce_error"])}
+		return _refused(str(value["_coerce_error"]))
 	if value == null:
-		return {"value": null, "error": "%s reads as nothing" % JSON.stringify(raw)}
+		return _refused("%s reads as nothing" % JSON.stringify(raw))
+	if not inline.is_empty() and value is Object:
+		return _filled(value, inline, readers)
 	return {"value": value, "error": ""}
+
+
+## The properties a wrapper that makes a new resource gives it, or {}.
+static func _inline_properties(raw: Variant) -> Dictionary:
+	if not raw is Dictionary or not str(raw.get("type", "")) in NEW_RESOURCE:
+		return {}
+	var properties: Variant = raw.get("properties")
+	if str(raw.get("path", "")).is_empty() and properties is Dictionary:
+		return properties
+	return {}
+
+
+## {"value", "error"}: the new resource with each property fitted to its own declared type and set.
+static func _filled(
+	resource: Object, properties: Dictionary, readers: ToolkitReaders
+) -> Dictionary:
+	for key: Variant in properties:
+		var fitted := fit_property(resource, str(key), properties[key], readers)
+		if not str(fitted["error"]).is_empty():
+			return _refused("%s.%s: %s" % [resource.get_class(), key, fitted["error"]])
+		resource.set(str(key), fitted["value"])
+	return {"value": resource, "error": ""}
 
 
 ## {"value", "error"}: the array as the packed type, each element fitted to its element type.
@@ -92,7 +227,7 @@ static func _packed(raw: Array, type: int, readers: ToolkitReaders) -> Dictionar
 		if problem.is_empty():
 			problem = _out_of_range(element["value"], type)
 		if not problem.is_empty():
-			var whole := "%s isn't a %s" % [JSON.stringify(raw), type_string(type)]
+			var whole := "%s isn't %s" % [JSON.stringify(raw), _with_article(type_string(type))]
 			return {"value": null, "error": "%s: element %d: %s" % [whole, index, problem]}
 		elements.append(element["value"])
 	# Each element is already the element type, so the conversion loses nothing.
@@ -150,3 +285,12 @@ static func _as_type(value: Variant, type: int) -> Array:
 	if text and type in [TYPE_STRING, TYPE_STRING_NAME, TYPE_NODE_PATH]:
 		return [type_convert(value, type)]
 	return []
+
+
+## The noun after "a" or "an", as its first letter takes.
+static func _with_article(noun: String) -> String:
+	return ("an %s" if noun.left(1).to_lower() in ["a", "e", "i", "o", "u"] else "a %s") % noun
+
+
+static func _refused(problem: String) -> Dictionary:
+	return {"value": null, "error": problem}
