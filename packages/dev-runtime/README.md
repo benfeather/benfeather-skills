@@ -4,7 +4,7 @@ The machine's engine controls, shared by godot-dev and blender-dev so their runs
 
 | Module | What it gives |
 | --- | --- |
-| `slot-pool.ts`, `slots.ts`, `slot-wait.ts`, `slot-deadlock.ts` | `repositoryPool`, `withSlots`, `poolReport`: a pool keyed by the main checkout in `~/.cache/godot-dev/slots/` (`GODOT_DEV_SLOTS_DIR`); a waiter names the holders (pid, operation, job, checkout, since) as it joins the queue, each minute and when they change, and fails `RESOURCE_BUSY` naming them after `GODOT_DEV_SLOT_WAIT` seconds (90 by default, however long inside a job) |
+| `slot-pool.ts`, `slots.ts`, `slot-wait.ts`, `slot-deadlock.ts` | `repositoryPool`, `withSlots`, `poolReport`: a pool keyed by the main checkout in `~/.cache/godot-dev/slots/` (`GODOT_DEV_SLOTS_DIR`); a waiter names the holders (pid, operation, job, checkout, since) as it joins the queue, each minute and when they change, and fails `RESOURCE_BUSY` naming them after `GODOT_DEV_SLOT_WAIT` seconds (90 by default, however long inside a job; blank or invalid counts as unset); each pool, the GPU lease's and the engine slots', gets that wait afresh, and a job's launches also write the notices to its `slot-wait` log and mark it waiting (`waiting.slots`, `waiting.gpu`) |
 | `gpu-lease.ts`, `gpu-use.ts` | `gpuPool`, `withGpu`, `holdsGpu`: one lease for the card across every tool and repository |
 | `memory.ts` | `memoryLimit`, `memoryScope`, `assertMemoryRoom`: per-process limits, the systemd scope that backs them, and the floor under which runs don't start |
 | `process.ts` | `run`: a process group with a timeout, a log, cancellation, the memory watchdog and peak-usage reporting |
