@@ -14,7 +14,7 @@ const extensionPrefix = 'godot_dev_'
 
 const listed = (names: readonly string[]) => (names.length === 0 ? 'none' : names.join(', '))
 
-// What is wrong with one call's argument keys, or undefined when the tool takes them.
+// What is wrong with one call's argument keys, or null when the tool takes them.
 function keyProblem(tool: ToolInput, given: readonly string[]): string | null {
   const takes = Object.keys(tool.properties ?? {})
   const unknown = given.filter((key) => !takes.includes(key))

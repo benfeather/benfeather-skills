@@ -63,7 +63,7 @@ function convert(name: string, field: Field, value: string): unknown {
 function arrayItems(name: string, field: Field, value: string): unknown[] {
   if (field.items === undefined || fieldType(field.items) !== 'object') return [value]
   const parsed = json(name, value, 'an object or an array of objects')
-  return Array.isArray(parsed) ? (parsed as unknown[]) : [parsed]
+  return Array.isArray(parsed) ? parsed : [parsed]
 }
 
 function normalizeBooleans(args: readonly string[], options: ParserOptions): string[] {
