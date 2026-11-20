@@ -60,7 +60,7 @@ function waitAdvice(owner: Owner | undefined, directory: string): string {
  * do about it (waitAdvice).
  */
 export function ownerNotice(
-  owner: Owner | undefined,
+  owner: LockOwner | undefined,
   directory: string,
 ): Readonly<{ holds: string; advice: string }> {
   return { holds: describeOwner(owner, directory), advice: waitAdvice(owner, directory) }

@@ -46,7 +46,7 @@ export function withGpuTurn<T>(
   ctx: Pick<Context, 'ws' | 'checkout'>,
   render: string,
   options: Omit<SlotOptions, 'pool'>,
-  action: (env: Env) => Promise<T>,
+  action: (env: Readonly<Record<string, string | undefined>>) => Promise<T>,
 ): Promise<T> {
   const env = options.env ?? process.env
   if (render !== 'gpu' || inheritsGrant(gpuPool(), env))

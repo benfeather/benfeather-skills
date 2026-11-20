@@ -73,7 +73,7 @@ const keepHeld = () => {}
  * the holder waits for no GPU, so it ends, unless a lock cycle the GPU turn missed holds it; this
  * backstop turns that hang into an error. Long, as the holder may be a full gate.
  */
-export const takeBackWaitMs = 30 * 60_000
+const takeBackWaitMs = 30 * 60_000
 
 /** Takes the checkout lease as `lease` does, returning it whole (HeldLease). */
 export async function claim(

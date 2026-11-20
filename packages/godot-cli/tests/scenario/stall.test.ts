@@ -41,7 +41,7 @@ it('one long frame, such as a shader compile, is no stall; a second over the cap
   expect(softwareStall(lines(45_000, 31_000))).toBe('Scenario: a hitch of 31000 ms, at 2.0 s')
   // Only hitches of 5 s or more count toward the sum, however short a frame the driver logs.
   expect(
-    softwareStall(lines(20_000, 25_000, 25_000, ...Array<number>(60).fill(4999))),
+    softwareStall(lines(20_000, 25_000, 25_000, ...Array.from({ length: 60 }, () => 4999))),
   ).toBeUndefined()
   expect(softwareStall(lines(20_000, 25_000, 25_000, 25_000))).toBe(
     'Scenario: a hitch of 25000 ms, at 4.0 s',

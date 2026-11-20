@@ -46,13 +46,14 @@ export async function runScenarios(ctx: Context, input: ScenarioInput): Promise<
   if (reuse.play.length === 0)
     return { runs: plans.flatMap((plan) => reuse.reused.get(plan.name) ?? []) }
   const render = reuse.play.some((plan) => runRender(input, plan) === 'gpu') ? 'gpu' : 'none'
-  return withGpuTurn(ctx, render, ctx, (gpuEnv) => {
+  const played = await withGpuTurn(ctx, render, ctx, (gpuEnv) => {
     const drawn = { ...ctx, env: { ...ctx.env, ...gpuEnv } }
     // The tree may have changed while the lease was set down: plan and key on it as it is now.
     if (render !== 'gpu') return playScenarios(drawn, input, { ...before, reuse })
     const now = planScenarios(drawn, input, started)
     return playScenarios(drawn, input, { ...now, reuse: scenarioReuse(drawn, input, now.plans) })
   })
+  return played
 }
 
 define({
