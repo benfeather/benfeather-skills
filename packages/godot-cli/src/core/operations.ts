@@ -237,6 +237,11 @@ function settle(
   return result
 }
 
+/** What a run failed with: the loss of its lease (LEASE_LOST) when it lost it, else `error`. */
+function failureOf(error: unknown, checkout: HeldLease | undefined): unknown {
+  return checkout?.lost.aborted === true ? checkout.lost.reason : error
+}
+
 export async function execute(
   name: string,
   input: unknown,
@@ -270,8 +275,10 @@ export async function execute(
     checkout?.lost.throwIfAborted()
     return settle(own, job, { data: output, error: null }, 'passed')
   } catch (error) {
-    const failure: unknown = checkout?.lost.aborted === true ? checkout.lost.reason : error
-    const { code, message, details, retryable } = asToolError(failure, signal.aborted)
+    const { code, message, details, retryable } = asToolError(
+      failureOf(error, checkout),
+      signal.aborted,
+    )
     const state = signal.aborted ? 'cancelled' : 'failed'
     return settle(own, job, { data: null, error: { code, message, details, retryable } }, state)
   } finally {
