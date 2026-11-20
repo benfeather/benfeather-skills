@@ -104,7 +104,7 @@ it('a tool check or fix whose tool the checkout has not installed fails, naming 
   expect(fix).toMatchObject({ code: 'PROJECT_PACKAGES_MISSING' })
   expect(missingProjectBins(ctx)).toContain('oxlint')
   // Once installed, the tool runs and is no longer missing.
-  f.write('node_modules/.bin/oxlint', `#!${Bun.which('sh') ?? '/bin/sh'}\n`)
+  f.write('node_modules/.bin/oxlint', `#!${defined(Bun.which('sh'), 'sh')}\n`)
   chmodSync(join(f.ws.root, 'node_modules/.bin/oxlint'), 0o755)
   expect(await runToolCheck(ctx, lint)).toMatchObject({ exitCode: 0 })
   expect(missingProjectBins(ctx)).not.toContain('oxlint')

@@ -101,18 +101,16 @@ it.skipIf(!isolation)(
     })
     // A fake bun noting where it ran and with what.
     const log = join(f.dir, 'bun.log')
-    writeFileSync(
-      join(f.bin, 'bun'),
-      `#!${Bun.which('sh') ?? '/bin/sh'}\necho "$PWD $*" >>${log}\n`,
-    )
+    const sh = defined(Bun.which('sh'), 'sh')
+    writeFileSync(join(f.bin, 'bun'), `#!${sh}\necho "$PWD $*" >>${log}\n`)
     chmodSync(join(f.bin, 'bun'), 0o755)
-    const env = f.env({ PATH: `${f.bin}:${f.env()['PATH'] ?? ''}` })
+    const env = f.env({ PATH: `${f.bin}:${defined(f.env()['PATH'], 'PATH')}` })
     const doctor = await inProcess(root, 'doctor', {}, env)
-    expect(doctor.data).toMatchObject({
-      capabilities: {
-        projectPackages: { available: false, missing: expect.arrayContaining(['oxlint']) },
-      },
-    })
+    const packages = (doctor.data as { capabilities: { projectPackages: unknown } }).capabilities
+      .projectPackages as { available: boolean; missing: string[]; next: string }
+    expect(packages.available).toBe(false)
+    expect(packages.missing).toContain('oxlint')
+    expect(packages.next).toContain('godot-dev setup')
     const result = await inProcess(root, 'worktree add', { ref: 'HEAD' }, env)
     expect(result.error).toBeNull()
     const path = (result.data as { path: string }).path
