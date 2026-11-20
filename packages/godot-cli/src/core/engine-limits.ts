@@ -25,11 +25,15 @@ export function godotPool(ws: Workspace): Pool {
   return repositoryPool(ws, { slots: config(ws).engine.slots, source: 'engine.slots' })
 }
 
-/** The per-process limit in GB and where it came from: GODOT_DEV_MEMORY_GB or engine.memoryGB. */
-function memorySetting(ws: Workspace): { gb: number; source: string } {
+/**
+ * The per-process limit in GB and where it came from: GODOT_DEV_MEMORY_GB, else the run's own need
+ * (a scenario recipe's memoryGB), else engine.memoryGB.
+ */
+function memorySetting(ws: Workspace, own?: number): { gb: number; source: string } {
   const forced = process.env['GODOT_DEV_MEMORY_GB'] ?? ''
   if (forced !== '' && Number.isFinite(Number(forced)) && Number(forced) >= 0)
     return { gb: Number(forced), source: 'GODOT_DEV_MEMORY_GB' }
+  if (own !== undefined) return { gb: own, source: "the recipe's memoryGB" }
   return { gb: config(ws).engine.memoryGB, source: 'engine.memoryGB' }
 }
 
@@ -43,11 +47,19 @@ function memoryFloorSetting(ws: Workspace): { gb: number; source: string } {
 
 /**
  * The limit of an engine run of `copies` Godot processes: each holds at most the per-process
- * setting, and the run that sum. Undefined when the setting is 0, which turns the limit off.
+ * setting, and the run that sum. A scenario run passes its `recipe`, whose memoryGB takes
+ * engine.memoryGB's place, and whose failure names it as the way to raise the limit. Undefined when
+ * the setting is 0, which turns the limit off.
  */
-export function engineMemory(ws: Workspace, copies = 1): MemoryLimit | undefined {
-  return memoryLimit(memorySetting(ws).gb, copies, {
-    setting: 'engine.memoryGB, GODOT_DEV_MEMORY_GB for one run',
+export function engineMemory(
+  ws: Workspace,
+  copies = 1,
+  recipe?: Readonly<{ memoryGB?: number | undefined }>,
+): MemoryLimit | undefined {
+  const where =
+    recipe === undefined ? 'engine.memoryGB' : "the recipe's memoryGB, else engine.memoryGB"
+  return memoryLimit(memorySetting(ws, recipe?.memoryGB).gb, copies, {
+    setting: `${where}, GODOT_DEV_MEMORY_GB for one run`,
     owner: 'godot-dev',
   })
 }
@@ -55,7 +67,7 @@ export function engineMemory(ws: Workspace, copies = 1): MemoryLimit | undefined
 /** An operation's description, with what holds of its memory when it runs Godot (needs.memory). */
 export function withMemoryNote(description: string, needs?: Readonly<RoomNeeds>): string {
   if (needs?.memory !== true) return description
-  return `${description} Each Godot process may hold engine.memoryGB resident (default ${defaultMemoryGB}; GODOT_DEV_MEMORY_GB for one run), a scenario run that times its copies: past it the run is stopped and fails MEMORY_LIMIT, naming the process and its memory. Under engine.memoryFloorGB of memory available (default ${defaultMemoryFloorGB}; GODOT_DEV_MEMORY_FLOOR_GB for one run) it fails LOW_MEMORY before starting.`
+  return `${description} Each Godot process may hold engine.memoryGB resident (default ${defaultMemoryGB}; a scenario recipe's memoryGB for its copies; GODOT_DEV_MEMORY_GB for one run), a scenario run that times its copies: past it the run is stopped and fails MEMORY_LIMIT, naming the process and its memory. Under engine.memoryFloorGB of memory available (default ${defaultMemoryFloorGB}; GODOT_DEV_MEMORY_FLOOR_GB for one run) it fails LOW_MEMORY before starting.`
 }
 
 /** What an operation's job needs free before it starts. */

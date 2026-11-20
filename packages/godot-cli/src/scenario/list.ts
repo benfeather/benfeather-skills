@@ -28,6 +28,7 @@ function playing(name: string, recipe: RecipeView): string[] {
     recipe.render === undefined ? '' : `render ${recipe.render}`,
     (recipe.timeout ?? 0) === 0 ? '' : `timeout ${recipe.timeout} s`,
     recipe.fixedFps === undefined ? '' : `stepped at ${recipe.fixedFps} fps`,
+    recipe.memoryGB === undefined ? '' : `memory ${recipe.memoryGB} GB`,
   ]
 }
 

@@ -39,9 +39,10 @@ it('scenario list gives each recipe its players, drawing, timeout and options on
       late: 'Scenario: ready',
       render: 'gpu',
       timeout: 900,
+      memoryGB: 8,
     }),
   ).toBe(
-    'busy  (host+client, alone: false, +2 early, late joiner on "Scenario: ready", render gpu, timeout 900 s)',
+    'busy  (host+client, alone: false, +2 early, late joiner on "Scenario: ready", render gpu, timeout 900 s, memory 8 GB)',
   )
   expect(recipeLine('solo', { ...recipe, alone: true, late: '' })).toBe('solo  (alone: true)')
   expect(recipeLine('aa', { ...recipe, alone: true, sweep: true })).toBe('aa  (alone: true, sweep)')

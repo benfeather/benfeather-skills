@@ -11,7 +11,7 @@ import {
   scopeVerdict,
   run,
 } from 'dev-runtime'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
 import '../../src/registry.ts'
 import { execute } from '../../src/core/operations.ts'
@@ -242,3 +242,24 @@ it.skipIf(!kernelOom)(
     expect(scopeVerdict(command, limit)).toBeUndefined()
   },
 )
+
+it("a scenario recipe's memoryGB takes engine.memoryGB's place for its copies, under GODOT_DEV_MEMORY_GB", async () => {
+  const { engineMemory } = await import('../../src/core/engine-limits.ts')
+  const f = fixture({ 'godot-dev.json': JSON.stringify({ version: 1, engine: { memoryGB: 6 } }) })
+  const gib = 2 ** 30
+  vi.stubEnv('GODOT_DEV_MEMORY_GB', '')
+  try {
+    expect(engineMemory(f.ws, 2, {})).toMatchObject({
+      processBytes: 6 * gib,
+      setting: "the recipe's memoryGB, else engine.memoryGB, GODOT_DEV_MEMORY_GB for one run",
+    })
+    expect(engineMemory(f.ws, 2, { memoryGB: 8 })).toMatchObject({
+      processBytes: 8 * gib,
+      totalBytes: 16 * gib,
+    })
+    vi.stubEnv('GODOT_DEV_MEMORY_GB', '3')
+    expect(engineMemory(f.ws, 1, { memoryGB: 8 })?.processBytes).toBe(3 * gib)
+  } finally {
+    vi.unstubAllEnvs()
+  }
+})

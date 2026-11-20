@@ -84,6 +84,13 @@ const recipeSchema = z
       .describe(
         "Seconds before its copies are stopped when the run doesn't say, for a sweep longer than the default. A check's run stops at the profile's check budget (scenarios.checkBudget, 30 s by default), and a shot recipe's at its shot budget (scenarios.shotBudget, 90 s by default), if that is sooner. Default 480.",
       ),
+    memoryGB: z
+      .number()
+      .positive()
+      .optional()
+      .describe(
+        "The resident memory in GB each of its copies may hold, in place of the profile's engine.memoryGB, for a scenario that needs more: a drawn whole level holds Vulkan's shader cache in host RAM. Past it the run fails MEMORY_LIMIT; GODOT_DEV_MEMORY_GB still overrides it for one run. Default: engine.memoryGB.",
+      ),
     realTime: z
       .boolean()
       .optional()

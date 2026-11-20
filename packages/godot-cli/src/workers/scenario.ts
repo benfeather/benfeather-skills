@@ -45,8 +45,9 @@ export async function launchWork(
 ): Promise<{ result: ProcessResult; note: string | undefined; seconds: number }> {
   let note: string | undefined
   let began = performance.now()
-  // Each copy is held to the per-process limit, and the run to that times its copies.
-  const memory = engineMemory(ctx.ws, copyCount(work.recipe))
+  // Each copy is held to the per-process limit (its recipe's memoryGB, when it says), and the run to
+  // that times its copies.
+  const memory = engineMemory(ctx.ws, copyCount(work.recipe), work.recipe)
   // The lease and the slots are taken before the run's timeout starts; scenario run took its GPU
   // turn for the play (withGpuTurn), so a drawn copy inherits the lease through ctx.env.
   const result = await withGpu(ctx.ws, work.render, ctx, (gpuEnv) =>
