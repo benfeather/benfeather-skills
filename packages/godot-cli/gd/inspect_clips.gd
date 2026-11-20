@@ -28,7 +28,14 @@ func _run() -> void:
 	elif clips.is_empty():
 		result.error = "%s holds no animation clips" % file
 	else:
-		result.merge({"ok": true, "clips": _report(clips, job, Common.root_bones(target)), "names": clips.keys()}, true)
+		result.merge(
+			{
+				"ok": true,
+				"clips": _report(clips, job, Common.root_bones(target)),
+				"names": clips.keys()
+			},
+			true
+		)
 		if not String(job.get("other", "")).is_empty():
 			_compare(result, clips, job)
 	if not String(result.error).is_empty():
@@ -69,7 +76,10 @@ func _report(clips: Dictionary, job: Dictionary, skeleton_roots: Array[String]) 
 		for track: int in animation.get_track_count():
 			var type := Common.TRACK_TYPES[animation.track_get_type(track)]
 			types[type] = int(types.get(type, 0)) + 1
-			if bool(job.get("detail", false)) and _bone_matches(animation, track, String(job.get("bone", ""))):
+			if (
+				bool(job.get("detail", false))
+				and _bone_matches(animation, track, String(job.get("bone", "")))
+			):
 				tracks.append(_track(animation, track))
 		var clip := {
 			"name": key,
@@ -78,7 +88,10 @@ func _report(clips: Dictionary, job: Dictionary, skeleton_roots: Array[String]) 
 			"step": snappedf(animation.step, 0.0001),
 			"tracks": animation.get_track_count(),
 			"types": types,
-			"root": _travel(animation, _root_bone(animation, String(job.get("rootBone", "")), skeleton_roots)),
+			"root":
+			_travel(
+				animation, _root_bone(animation, String(job.get("rootBone", "")), skeleton_roots)
+			),
 		}
 		if bool(job.get("detail", false)):
 			clip.trackList = tracks
@@ -89,7 +102,9 @@ func _report(clips: Dictionary, job: Dictionary, skeleton_roots: Array[String]) 
 ## Whether the track animates a bone (or node) the filter names; a filter matches the subname.
 func _bone_matches(animation: Animation, track: int, filter: String) -> bool:
 	var path := animation.track_get_path(track)
-	var subject: String = path.get_concatenated_subnames() if path.get_subname_count() > 0 else String(path)
+	var subject: String = (
+		path.get_concatenated_subnames() if path.get_subname_count() > 0 else String(path)
+	)
 	return Common.matches(subject, filter)
 
 
@@ -111,27 +126,36 @@ func _track(animation: Animation, track: int) -> Dictionary:
 
 ## A track's value at a time: interpolated for the transform tracks, so compressed tracks read too.
 func _value(animation: Animation, track: int, time: float) -> String:
+	var value: Variant
 	match animation.track_get_type(track):
 		Animation.TYPE_POSITION_3D:
-			return Common.show(animation.position_track_interpolate(track, time))
+			value = animation.position_track_interpolate(track, time)
 		Animation.TYPE_ROTATION_3D:
-			return Common.show(animation.rotation_track_interpolate(track, time))
+			value = animation.rotation_track_interpolate(track, time)
 		Animation.TYPE_SCALE_3D:
-			return Common.show(animation.scale_track_interpolate(track, time))
+			value = animation.scale_track_interpolate(track, time)
 		Animation.TYPE_BLEND_SHAPE:
-			return Common.show(animation.blend_shape_track_interpolate(track, time))
+			value = animation.blend_shape_track_interpolate(track, time)
 		Animation.TYPE_VALUE:
-			return Common.show(animation.value_track_interpolate(track, time))
+			value = animation.value_track_interpolate(track, time)
 		Animation.TYPE_METHOD:
-			return String(animation.method_track_get_name(track, animation.track_find_key(track, time)))
-	return ""
+			return String(
+				animation.method_track_get_name(track, animation.track_find_key(track, time))
+			)
+		_:
+			return ""
+	return Common.show(value)
 
 
 ## The track of a type on the named bone, else -1.
 func _bone_track(animation: Animation, bone: String, type: int) -> int:
 	for track: int in animation.get_track_count():
 		var path := animation.track_get_path(track)
-		if animation.track_get_type(track) == type and path.get_subname_count() > 0 and path.get_concatenated_subnames().nocasecmp_to(bone) == 0:
+		if (
+			animation.track_get_type(track) == type
+			and path.get_subname_count() > 0
+			and path.get_concatenated_subnames().nocasecmp_to(bone) == 0
+		):
 			return track
 	return -1
 
@@ -163,7 +187,9 @@ func _travel(animation: Animation, bone: String) -> Variant:
 	var rotation := _bone_track(animation, bone, Animation.TYPE_ROTATION_3D)
 	if rotation >= 0:
 		var before := Basis(animation.rotation_track_interpolate(rotation, 0.0)) * Vector3.BACK
-		var after := Basis(animation.rotation_track_interpolate(rotation, animation.length)) * Vector3.BACK
+		var after := (
+			Basis(animation.rotation_track_interpolate(rotation, animation.length)) * Vector3.BACK
+		)
 		turn = rad_to_deg(angle_difference(atan2(before.x, before.z), atan2(after.x, after.z)))
 	var moved := end - start
 	return {

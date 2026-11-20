@@ -26,14 +26,12 @@ func _initialize() -> void:
 			failed.append(path)
 			continue
 		var mistyped := _mistyped_constants(script, "")
+		var advice := (
+			"Mistyped const: %s: %s holds elements that aren't its element type; name each as a "
+			+ "const of its own, or build it in a function"
+		)
 		for name in mistyped:
-			printerr(
-				(
-					"Mistyped const: %s: %s holds elements that aren't its element type; name each "
-					+ "as a const of its own, or build it in a function"
-				)
-				% [path, name]
-			)
+			printerr(advice % [path, name])
 		if not mistyped.is_empty():
 			failed.append(path)
 	for path in failed:

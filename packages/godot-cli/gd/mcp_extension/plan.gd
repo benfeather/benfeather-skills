@@ -1,0 +1,59 @@
+@tool
+extends RefCounted
+## One replacement as it is planned: the nodes it swaps, what moves, and what it couldn't keep. It
+## answers where a path from the scene root lands once the swap is made.
+
+const Link := preload("link.gd")
+const Move := preload("move.gd")
+const NodeRef := preload("node_ref.gd")
+
+## The edited scene's root.
+var root: Node
+## The instanced node being replaced.
+var old: Node
+## The new scene's instance, which takes the old node's place.
+var fresh: Node
+## The old node's parent, index and owner, which the fresh instance takes.
+var parent: Node
+var index: int
+var owner: Node
+## The instance's path from the scene root.
+var path: String
+## The new scene's path, as the call named it.
+var new_scene: String
+## The topmost nodes the edited scene added under the instance, and their paths from the root.
+var added_paths: Array[String] = []
+## The added children, each moved under the fresh instance.
+var moves: Array[Move] = []
+## The instance's own nodes the scene opens as editable children, by path from the instance.
+var editable: Array[NodePath] = []
+## The node references to set once the swap is made.
+var refs: Array[NodeRef] = []
+## The connections to move from the old nodes to the new.
+var links: Array[Link] = []
+## What the replacement can't keep, one readable line each.
+var lost: Array[String] = []
+
+
+## Whether a path from the scene root names the instance or one of its own nodes, not an added one.
+func is_internal(at: String) -> bool:
+	if at != path and not at.begins_with(path + "/"):
+		return false
+	for added: String in added_paths:
+		if at == added or at.begins_with(added + "/"):
+			return false
+	return true
+
+
+## A path from the scene root, within the instance, as a path from the instance.
+func inner(at: String) -> NodePath:
+	return NodePath("." + at.trim_prefix(path))
+
+
+## The node a path from the scene root names once the replacement is made; null for "".
+func node_after(at: String) -> Node:
+	if at.is_empty():
+		return null
+	if is_internal(at):
+		return fresh.get_node_or_null(inner(at))
+	return root.get_node_or_null(NodePath(at))

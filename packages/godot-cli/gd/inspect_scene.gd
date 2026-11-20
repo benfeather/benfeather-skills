@@ -13,7 +13,9 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var job: Variant = JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("GODOT_DEV_JOB")))
+	var job: Variant = JSON.parse_string(
+		FileAccess.get_file_as_string(OS.get_environment("GODOT_DEV_JOB"))
+	)
 	if not job is Dictionary:
 		printerr("ERROR: godot-dev can't read the job in $GODOT_DEV_JOB.")
 		quit(2)
@@ -79,7 +81,7 @@ func _root_type(scene: PackedScene) -> String:
 func _connections(state: SceneState) -> Array:
 	var found: Array = []
 	for index in state.get_connection_count():
-		found.append({
+		var entry := {
 			"source": String(state.get_connection_source(index)),
 			"signal": String(state.get_connection_signal(index)),
 			"target": String(state.get_connection_target(index)),
@@ -87,7 +89,8 @@ func _connections(state: SceneState) -> Array:
 			"flags": state.get_connection_flags(index),
 			"binds": state.get_connection_binds(index).size(),
 			"unbinds": state.get_connection_unbinds(index),
-		})
+		}
+		found.append(entry)
 	return found
 
 

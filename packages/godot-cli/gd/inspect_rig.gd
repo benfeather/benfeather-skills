@@ -20,13 +20,14 @@ func _run() -> void:
 		printerr("ERROR: godot-dev: " + result.error)
 	else:
 		var root := target as Node
-		result.merge({
+		var fields := {
 			"ok": true,
 			"skeletons": _skeletons(root),
 			"meshes": _meshes(root),
 			"attachments": _attachments(root),
 			"players": _players(root),
-		}, true)
+		}
+		result.merge(fields, true)
 	Common.release(target)
 	Common.write_result(job, result)
 	quit(0 if result.ok else 1)
@@ -43,7 +44,7 @@ func _skeletons(root: Node) -> Array:
 			var rest := skeleton.get_bone_rest(bone)
 			# Parents come before their children, so each global rest builds on its parent's.
 			globals.append(rest if parent < 0 else globals[parent] * rest)
-			bones.append({
+			var bone_info := {
 				"index": bone,
 				"name": skeleton.get_bone_name(bone),
 				"parent": skeleton.get_bone_name(parent) if parent >= 0 else "",
@@ -52,12 +53,14 @@ func _skeletons(root: Node) -> Array:
 				"rotation": Common.degrees(rest.basis.get_rotation_quaternion()),
 				"scale": Common.vector(rest.basis.get_scale()),
 				"global": Common.vector(globals[bone].origin),
-			})
-		found.append({
+			}
+			bones.append(bone_info)
+		var entry := {
 			"path": String(root.get_path_to(skeleton)),
 			"motionScale": skeleton.motion_scale,
 			"bones": bones,
-		})
+		}
+		found.append(entry)
 	return found
 
 
@@ -79,14 +82,24 @@ func _meshes(root: Node) -> Array:
 		for surface: int in surfaces:
 			var material := instance.get_active_material(surface)
 			materials.append(material.resource_name if material != null else "")
-		found.append({
+		var entry := {
 			"path": String(root.get_path_to(instance)),
-			"skinned": instance.skin != null or (instance.mesh is ArrayMesh and _has_bones(instance.mesh as ArrayMesh)),
+			"skinned":
+			(
+				instance.skin != null
+				or (instance.mesh is ArrayMesh and _has_bones(instance.mesh as ArrayMesh))
+			),
 			"skeleton": String(instance.skeleton),
 			"surfaces": surfaces,
 			"materials": materials,
-			"blendShapes": (instance.mesh as ArrayMesh).get_blend_shape_count() if instance.mesh is ArrayMesh else 0,
-		})
+			"blendShapes":
+			(
+				(instance.mesh as ArrayMesh).get_blend_shape_count()
+				if instance.mesh is ArrayMesh
+				else 0
+			),
+		}
+		found.append(entry)
 	return found
 
 
@@ -115,16 +128,18 @@ func _players(root: Node) -> Array:
 			var clips: Array = []
 			for clip: StringName in library.get_animation_list():
 				var animation := library.get_animation(clip)
-				clips.append({
+				var clip_entry := {
 					"name": String(clip),
 					"length": snappedf(animation.length, 0.001),
 					"loop": Common.LOOP_MODES[animation.loop_mode],
 					"tracks": animation.get_track_count(),
-				})
+				}
+				clips.append(clip_entry)
 			libraries.append({"name": String(library_name), "clips": clips})
-		found.append({
+		var entry := {
 			"path": String(root.get_path_to(player)),
 			"root": String(player.root_node),
 			"libraries": libraries,
-		})
+		}
+		found.append(entry)
 	return found
