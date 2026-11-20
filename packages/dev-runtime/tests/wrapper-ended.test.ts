@@ -1,4 +1,4 @@
-import { statSync, utimesSync } from 'node:fs'
+import { utimesSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
@@ -38,12 +38,14 @@ it('a wrapper asked to cancel has ended', () => {
 
 it('a wrapper rewritten as settled within the same mtime has ended', () => {
   const job = wrapper()
+  const path = join(job.directory, 'job.json')
+  // A whole second, which utimes sets exactly, so both writes share one mtime.
+  const at = new Date(Math.floor(Date.now() / 1000) * 1000)
+  utimesSync(path, at, at)
   const ended = wrapperEnded(job.directory)
   expect(ended()).toBe(false)
-  const path = join(job.directory, 'job.json')
-  const { mtime } = statSync(path)
   atomicJson(path, { ...readJson<JobRecord>(path), state: 'cancelled' })
-  utimesSync(path, mtime, mtime)
+  utimesSync(path, at, at)
   expect(ended()).toBe(true)
 })
 
