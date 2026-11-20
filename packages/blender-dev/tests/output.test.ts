@@ -32,6 +32,18 @@ describe('text output', () => {
     })
   })
 
+  it('an inspect run preserves the animation section from Python', () => {
+    const output = `animation 'Rig': active action 'Pose' (frames 1..24)
+  NLA track 'Base' (mute=no, solo=no)
+    strip 'Loop': action 'Walk', REPLACE, frames 1..24, mute=no
+  NLA track 'Correction' (mute=no, solo=yes)
+    strip 'Offset': action 'Lean', COMBINE, frames 1..24, mute=no, influence=0.5 (animated)
+`
+    const rendered = renderResult(ok({ ...run, operation: 'inspect', output }))
+    expect(rendered.stdout).toBe(output)
+    expect(rendered.stderr).toMatch(/^blender-dev inspect: exit 0 /u)
+  })
+
   it('a failed run prints its output, the line, and the error', () => {
     const failed = {
       ...ok(null),

@@ -422,6 +422,63 @@ def test_export_rest(out):
     )
 
 
+def test_inspect_animation():
+    """Inspect reports active actions and ordered NLA layers with their strip settings."""
+    from inspect_scene import animation_details
+
+    mesh, rig = crouching()
+    anim = rig.animation_data
+    active = anim.action
+    assert animation_details(mesh.animation_data) is None
+
+    base_track = anim.nla_tracks.new()
+    base_track.name = "Base"
+    base_strip = base_track.strips.new("Loop", 1, active.copy())
+    base_strip.influence = 1.0
+    layer = anim.nla_tracks.new(prev=base_track)
+    layer.name = "Correction"
+    layer.mute = True
+    base_track.is_solo = True
+    weighted = layer.strips.new("Offset", 1, active.copy())
+    weighted.blend_type = "COMBINE"
+    weighted.influence = 0.375
+    weighted.mute = True
+    animated = layer.strips.new("Fade", 20, active.copy())
+    animated.blend_type = "COMBINE"
+    animated.use_animated_influence = True
+    animated.influence = 1.0
+
+    details = animation_details(anim)
+    assert details is not None
+    assert details["active_action"] == {"name": active.name, "frame_range": [1, 10]}
+    base_report, layer_report = details["nla_tracks"]
+    assert base_report["name"] == base_track.name and base_report["solo"]
+    assert not base_report["mute"]
+    assert layer_report["name"] == layer.name and layer_report["mute"]
+    assert not layer_report["solo"]
+    assert base_report["strips"] == [
+        {
+            "name": base_strip.name,
+            "action": base_strip.action.name,
+            "blend_type": "REPLACE",
+            "frame_start": 1,
+            "frame_end": 10,
+            "mute": False,
+        }
+    ]
+    offset, fade = layer_report["strips"]
+    assert offset["blend_type"] == "COMBINE" and offset["mute"]
+    assert offset["influence"] == 0.375 and not offset["animated_influence"]
+    assert fade["name"] == animated.name and fade["action"] == animated.action.name
+    assert fade["frame_start"] == 20 and fade["frame_end"] == 29
+    assert fade["influence"] == 1.0 and fade["animated_influence"]
+
+    anim.action = None
+    nla_only = animation_details(anim)
+    assert nla_only is not None and nla_only["active_action"] is None
+    return "active action, ordered NLA tracks and strip influence"
+
+
 def test_normalize(out):
     """Imports the GLB, turns, scales and grounds it."""
     from blendkit import normalize, scene
@@ -650,6 +707,7 @@ def main():
         ("bake", lambda: test_bake(out)),
         ("export + re-import", lambda: test_export(out)),
         ("export + re-import at rest", lambda: test_export_rest(out)),
+        ("inspect animation", test_inspect_animation),
         ("import + normalize", lambda: test_normalize(out)),
         ("coplanar_overlaps skipped", test_coplanar_skip),
         ("reduce", test_reduce),

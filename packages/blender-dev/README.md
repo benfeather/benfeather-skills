@@ -17,6 +17,8 @@ blender-dev --help
 
 `--json` prints one result, `{version, ok, operation, jobId, data, error}`, as godot-dev does. A check's arguments all go to its script (`blender-dev sheet --help`); `run`'s own options come before the script and the script's after `--`. The text form prints Blender's output, then a line with the exit, time, peak memory, GPU and log.
 
+`blender-dev inspect scene.blend` lists each animated object's active action and frame range, then its NLA tracks in order. It shows track mute and solo state, plus each strip's action, blend type, frame range, mute state, and influence when animated or different from 1. Use `blender-dev inspect scene.blend --json report.json` to write the same details under each animated object's `animation` key.
+
 ## Runtime
 
 - **Slots.** Every run takes a slot of the repository's engine pool, the one godot-dev's runs take (`~/.cache/godot-dev/slots/<repo>-<hash>/`, keyed by the main checkout, so worktrees share it). Its size is `engine.slots` in the repository's `godot-dev.json`, else half the cores; `GODOT_DEV_SLOTS` overrides it. A run that waits names who holds the slots (pid, operation, job, checkout, start time) as it starts waiting, each minute and when they change. In the foreground it waits 90 s, then fails `RESOURCE_BUSY` naming them; `GODOT_DEV_SLOT_WAIT=<seconds>` waits longer, and a `job start` job waits its turn however long, logging what it waits behind in its `slot-wait` log. The GPU lease waits the same way, with a wait of its own: a GPU run may wait that long for the GPU lease and then that long again for its engine slot.

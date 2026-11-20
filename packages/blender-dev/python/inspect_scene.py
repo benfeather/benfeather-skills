@@ -8,13 +8,90 @@ from blendkit import cli
 
 HELP = """\
 Prints what a file holds, one line per object: type, collection, dimensions (m), triangle count
-(after modifiers), modifiers and materials; then the scene's units, SRC originals and image
-list. Hidden objects and the SRC collection are marked. Read-only: nothing is saved.
+(after modifiers), modifiers and materials. It lists each animated object's active action
+and NLA tracks and strips, then the scene's units and images. Hidden objects and the SRC
+collection are marked. Read-only: nothing is saved except the optional JSON report.
 
 examples:
   blender-dev inspect crate.blend
   blender-dev inspect tripo_raw.glb --json crate.json
 """
+
+
+def _strip_details(strip):
+    details = {
+        "name": strip.name,
+        "action": strip.action.name if strip.action is not None else None,
+        "blend_type": strip.blend_type,
+        "frame_start": strip.frame_start,
+        "frame_end": strip.frame_end,
+        "mute": strip.mute,
+    }
+    if strip.use_animated_influence or strip.influence != 1.0:
+        details["influence"] = strip.influence
+        details["animated_influence"] = strip.use_animated_influence
+    if strip.strips:
+        details["strips"] = [_strip_details(child) for child in strip.strips]
+    return details
+
+
+def animation_details(animation):
+    """Summarize the active action and NLA stack in Blender's track and strip order."""
+    if animation is None:
+        return None
+    action = animation.action
+    return {
+        "active_action": (
+            {"name": action.name, "frame_range": list(action.frame_range)}
+            if action is not None
+            else None
+        ),
+        "nla_tracks": [
+            {
+                "name": track.name,
+                "mute": track.mute,
+                "solo": track.is_solo,
+                "strips": [_strip_details(strip) for strip in track.strips],
+            }
+            for track in animation.nla_tracks
+        ],
+    }
+
+
+def _yes_no(value):
+    return "yes" if value else "no"
+
+
+def _strip_lines(strip, indent):
+    action = repr(strip["action"]) if strip["action"] is not None else "none"
+    line = (
+        f"{indent}strip {strip['name']!r}: action {action}, {strip['blend_type']}, "
+        f"frames {strip['frame_start']:g}..{strip['frame_end']:g}, "
+        f"mute={_yes_no(strip['mute'])}"
+    )
+    if "influence" in strip:
+        line += f", influence={strip['influence']:g}"
+        if strip["animated_influence"]:
+            line += " (animated)"
+    yield line
+    for child in strip.get("strips", ()):
+        yield from _strip_lines(child, indent + "  ")
+
+
+def _animation_lines(name, details):
+    action = details["active_action"]
+    label = "none"
+    if action is not None:
+        start, end = action["frame_range"]
+        label = f"{action['name']!r} (frames {start:g}..{end:g})"
+    yield f"animation {name!r}: active action {label}"
+    for track in details["nla_tracks"]:
+        yield (
+            f"  NLA track {track['name']!r} "
+            f"(mute={_yes_no(track['mute'])}, solo={_yes_no(track['solo'])})"
+        )
+        for strip in track["strips"]:
+            yield from _strip_lines(strip, "    ")
 
 
 def main():
@@ -62,24 +139,26 @@ def main():
         rows.append(
             (obj.name, obj.type, colls, dims, tris, mods, mats, flags.strip() or "-")
         )
-        objects.append(
-            dict(
-                zip(
-                    (
-                        "name",
-                        "type",
-                        "collections",
-                        "dimensions",
-                        "triangles",
-                        "modifiers",
-                        "materials",
-                        "flags",
-                    ),
-                    rows[-1],
-                    strict=True,
-                )
+        summary: dict[str, object] = dict(
+            zip(
+                (
+                    "name",
+                    "type",
+                    "collections",
+                    "dimensions",
+                    "triangles",
+                    "modifiers",
+                    "materials",
+                    "flags",
+                ),
+                rows[-1],
+                strict=True,
             )
         )
+        details = animation_details(obj.animation_data)
+        if details is not None:
+            summary["animation"] = details
+        objects.append(summary)
     print(
         cli.table(
             rows,
@@ -95,6 +174,12 @@ def main():
             ),
         )
     )
+    for summary in objects:
+        if "animation" in summary:
+            print(
+                "\n"
+                + "\n".join(_animation_lines(summary["name"], summary["animation"]))
+            )
     units = bpy.context.scene.unit_settings
     images = [
         "%s %dx%d %s" % (i.name, i.size[0], i.size[1], i.colorspace_settings.name)
