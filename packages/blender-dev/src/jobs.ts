@@ -90,7 +90,7 @@ export async function waitJob(
       'JOB_WAIT_TIMEOUT',
       `Job ${job.id} (${job.operation}) is still ${job.state} after ${timeoutS} s${job.waiting ? `, ${describeWait(ws, blenderPool(ws), job.waiting)}` : ''}; wait again, or job cancel it.`,
       jobRow(ws, job),
-      true,
+      { retryable: true },
     )
   return { ...(jobRow(ws, job) as object), result: job.result }
 }

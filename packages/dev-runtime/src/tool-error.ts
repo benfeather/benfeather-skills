@@ -1,15 +1,23 @@
+/** How a ToolError may be retried, and the error that caused it. */
+export type ToolErrorOptions = Readonly<ErrorOptions & { retryable?: boolean }>
+
 /** A failure an operation reports: its `code` names what the caller does next. */
 export class ToolError extends Error {
   readonly code: string
   readonly details: unknown
   readonly retryable: boolean
 
-  constructor(code: string, message: string, details: unknown = null, retryable = false) {
-    super(message)
+  constructor(
+    code: string,
+    message: string,
+    details: unknown = null,
+    options: ToolErrorOptions = {},
+  ) {
+    super(message, options.cause === undefined ? undefined : { cause: options.cause })
     this.name = 'ToolError'
     this.code = code
     this.details = details
-    this.retryable = retryable
+    this.retryable = options.retryable ?? false
   }
 }
 
