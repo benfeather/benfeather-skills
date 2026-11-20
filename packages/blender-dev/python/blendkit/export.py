@@ -11,7 +11,7 @@ import re
 
 import bpy
 
-from . import scene
+from . import materials, scene
 
 SETTINGS = dict(
     export_format="GLB",
@@ -146,10 +146,34 @@ def _still(objects):
                 anim.action = None
 
 
+@contextlib.contextmanager
+def _settings_group_aside():
+    """Within it, the open file's glTF Material Output group, if any, goes by another name; its
+    name is put back after, even on error. The glTF importer reuses any group by that name and
+    assumes it has its own Blender's sockets (io_scene_gltf2 5.2 reads "Iridescence Factor"), so
+    an older group, or the Occlusion-only one materials.occlusion_output builds, breaks it."""
+    group = bpy.data.node_groups.get(materials.GLTF_OUTPUT)
+    if group is None:
+        yield
+        return
+    group.name = materials.GLTF_OUTPUT + " (blendkit: set aside)"
+    try:
+        yield
+    finally:
+        group.name = materials.GLTF_OUTPUT
+
+
 def reimport(path, inspect=None):
     """Imports the GLB into a new empty scene, stills its animation (armatures in rest, no
     active action), runs inspect on its objects (measure by default) and deletes everything it
     brought; the current scene is left as it was. Returns inspect's result."""
+    # Set aside before the import so it builds its own group, which the cleanup removes before
+    # the name goes back.
+    with _settings_group_aside():
+        return _reimport(path, inspect)
+
+
+def _reimport(path, inspect):
     before = {kind: set(getattr(bpy.data, kind)[:]) for kind in scene.OWNED_DATA}
     tmp = bpy.data.scenes.new("blendkit_reimport")
     window = bpy.context.window
