@@ -20,17 +20,21 @@ import {
 import { godotCall, type Call } from './mcp.ts'
 import { assertInstance, missingFrom, replaceInstanceText, sceneUid } from './scene-replace-text.ts'
 
-/** The extension's tool: its command godot_dev_editor.replace_instance, dots made underscores. */
-export const replaceTool = 'godot_dev_editor_replace_instance'
+/**
+ * The extension's tools: its commands godot_dev_editor.replace_instance and .save_scene, dots made
+ * underscores.
+ */
+const replaceTool = 'godot_dev_editor_replace_instance'
+const saveTool = 'godot_dev_editor_save_scene'
 
-interface Input {
+type Input = {
   readonly scene: string
   readonly node: string
   readonly newScene: string
 }
 
 /** A scene file, by its path on disk and its res:// path. */
-interface SceneFile {
+type SceneFile = {
   readonly file: string
   readonly res: string
 }
@@ -71,7 +75,8 @@ function extensionCalls(state: ExtensionState, source: string): Call[] {
   ]
 }
 
-const checkResults = z.array(
+/** The results of a batch of bridge calls, each by its tool's name. */
+const callResults = z.array(
   z.looseObject({
     name: z.string(),
     result: z.looseObject({ content: z.array(z.looseObject({ text: z.string() })) }).optional(),
@@ -80,13 +85,41 @@ const checkResults = z.array(
 
 /** Throws when the install's script_check reports the extension doesn't compile in this editor. */
 function assertCompiles(results: unknown): void {
-  const check = checkResults.safeParse(results).data?.find((entry) => entry.name === 'script_check')
+  const check = callResults.safeParse(results).data?.find((entry) => entry.name === 'script_check')
   const text = check?.result?.content[0]?.text ?? '{}'
   if (/"valid":\s*false/u.test(text))
     throw new ToolError(
       'EXTENSION_INVALID',
       `${extensionPath} doesn't compile in this editor; its script_check said: ${text}`,
     )
+}
+
+/** A failed godotCall's details: the calls the bridge made before it stopped, the failed one last. */
+const failedCalls = z.object({ results: callResults })
+
+/**
+ * The editor route's failure, saying what state the scene is in: unchanged when the replacement
+ * failed, replaced but unsaved when the save did, unknown when the bridge returned nothing.
+ */
+function editorFailure(error: ToolError, scene: SceneFile): ToolError {
+  if (error.code === 'MCP_TRANSPORT_FAILED')
+    return new ToolError(
+      'EDITOR_STATE_UNKNOWN',
+      `The editor bridge returned no result, so ${scene.res} may be replaced but unsaved in the editor; check it there.`,
+      error.details,
+    )
+  const results = failedCalls.safeParse(error.details).data?.results ?? []
+  const failed = results.at(-1)
+  const said = failed?.result?.content[0]?.text ?? error.message
+  if (failed?.name === saveTool)
+    return new ToolError(
+      'SAVE_FAILED',
+      `The replacement is made in the editor but ${scene.res} is not saved: ${said} Save it there, or undo the replacement.`,
+      error.details,
+    )
+  if (failed?.name === replaceTool)
+    return new ToolError('REPLACE_FAILED', `${scene.res} is unchanged: ${said}`, error.details)
+  return error
 }
 
 async function inEditor(ctx: Context, scene: SceneFile, node: string, target: SceneFile) {
@@ -96,13 +129,17 @@ async function inEditor(ctx: Context, scene: SceneFile, node: string, target: Sc
   // A new extension registers its tool when the toolkit next lists extensions, which a fresh bridge
   // session does as it connects: the install and the replacement are two sessions.
   if (install.length > 0) assertCompiles(await godotCall(ctx, install))
+  const bound = { scene: scene.res, node_path: node, new_scene: target.res }
+  // The bridge stops at the first call that fails, so the save runs only after a replacement that took,
+  // and the extension's save refuses unless the edited scene is still this one, replaced.
   const results = await godotCall(ctx, [
     { name: 'scene_open', arguments: { file_path: scene.res } },
     { name: 'editor_wait_for_idle', arguments: { timeout_ms: 30_000 } },
-    { name: replaceTool, arguments: { scene: scene.res, node_path: node, new_scene: target.res } },
-    // The extension leaves the scene unsaved; see the note in its header.
-    { name: 'editor_save_scene', arguments: {} },
-  ])
+    { name: replaceTool, arguments: bound },
+    { name: saveTool, arguments: bound },
+  ]).catch((error: unknown) => {
+    throw error instanceof ToolError ? editorFailure(error, scene) : error
+  })
   return {
     route: 'editor',
     extensionInstalled: install.length > 0 ? extensionPath : null,
@@ -142,7 +179,7 @@ function replaceInstance(ctx: Context, input: Input): unknown {
 
 define({
   name: 'scene replace-instance',
-  description: `Make an instanced node instance another scene in place, as the editor's Replace with Branch Scene does, keeping its name, index in the parent, owner and groups. With this checkout's editor open, godot-dev's toolkit extension does it there (first installing ${extensionPath}, which the project commits, when absent or older; a newer or edited copy is left alone): as one undoable action it keeps the instance root's transform and what the scene authored at paths the new scene also has (property overrides, groups, editable children, added children, connections), saves the scene, and lists in lost what it couldn't keep; it refuses a scene with unsaved changes (Godot 4.7+). With no editor open it edits the .tscn's instance reference (route text), leaving the scene's entries under the node, which Godot drops on load where the new scene lacks their path: lost lists those when the new scene is a .tscn, and is 'unknown' for a .scn or imported scene. Off Linux only editors godot-dev started are seen, so close an editor opened by hand before the text route runs.`,
+  description: `Make an instanced node instance another scene in place, as the editor's Replace with Branch Scene does, keeping its name, index in the parent, owner and groups. With this checkout's editor open, godot-dev's toolkit extension does it there (first installing ${extensionPath}, which the project commits, when absent or older; a newer or edited copy is left alone): as one undoable action it keeps the instance root's effective transform and what the scene authored at paths the new scene also has (property overrides, node references, groups, editable children, added children, connections), then saves that scene, and lists in lost what it couldn't keep; it refuses a scene with unsaved changes (Godot 4.7+), a new scene that is or depends on the scene, and an added child whose name the new scene already has there. A failure names the scene's state: REPLACE_FAILED leaves it unchanged, SAVE_FAILED leaves the replacement made but unsaved in the editor. With no editor open it edits the .tscn's instance reference (route text), leaving the scene's entries under the node, which Godot drops on load where the new scene lacks their path: lost lists those when the new scene is a .tscn, and is 'unknown' for a .scn or imported scene. Off Linux only editors godot-dev started are seen, so close an editor opened by hand before the text route runs.`,
   schema: z
     .object({
       scene: z.string().describe('The scene holding the node, as a relative or res:// path.'),

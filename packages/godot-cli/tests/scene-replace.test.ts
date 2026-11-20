@@ -8,11 +8,11 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { extensionPath } from '../src/operations/mcp-extension.ts'
 import type { Call } from '../src/operations/mcp.ts'
 import { missingFrom, replaceInstanceText, sceneUid } from '../src/operations/scene-replace-text.ts'
-import { replaceTool } from '../src/operations/scene-replace.ts'
 import { editorProject } from './editor-project.ts'
 import { humanEditor } from './fakes.ts'
 import { inProcess } from './in-process.ts'
 
+const replaceTool = 'godot_dev_editor_replace_instance'
 const calls: Call[][] = []
 let invalid = false
 vi.mock(import('../src/operations/mcp.ts'), async (original) => ({
@@ -149,7 +149,7 @@ it('with the editor open, installs the extension in its own session, then replac
   const [install, replace] = calls.map((batch) => batch.map((call) => call.name))
   expect(install).toContain('script_write')
   // The replacement leaves the scene unsaved, so the save must follow it in the same session.
-  const ordered = new Set([replaceTool, 'editor_save_scene'])
+  const ordered = new Set([replaceTool, 'godot_dev_editor_save_scene'])
   expect(replace?.filter((name) => ordered.has(name))).toEqual([...ordered])
   expect(calls[1]?.find((call) => call.name === replaceTool)?.arguments).toEqual({
     scene: 'res://level.tscn',
