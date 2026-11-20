@@ -25,7 +25,8 @@ export async function superviseGui(request: Readonly<GuiRequest>, marker: string
   const result = await withSlots(
     ws,
     1,
-    { operation: 'blender-dev gui', env, pool: blenderPool(ws) },
+    // Detached, it reports itself waiting through its marker, so it waits however long.
+    { operation: 'blender-dev gui', env, pool: blenderPool(ws), waitMs: Number.POSITIVE_INFINITY },
     (slotEnv) => {
       atomicJson(marker, { version: 1, jobId: null, state: 'running', command })
       return run(command, {

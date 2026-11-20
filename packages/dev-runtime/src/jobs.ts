@@ -124,25 +124,34 @@ export class Job {
     if (!this.signal.aborted)
       this.controller.abort(new ToolError('CANCELLED', `Job ${this.record.id} was cancelled.`))
   }
-  private queuedSlots = 0
+  private queued = { slots: 0, gpu: 0 }
   /**
-   * Marks the job as waiting for `slots` more engine slots, beside any its other launches wait for,
-   * until the returned function is called.
+   * Marks the job as waiting for `slots` more engine slots, or for the GPU lease, beside whatever
+   * its other launches wait for, until the returned function is called.
    */
-  waitForSlots(slots: number): () => void {
-    this.queuedSlots += slots
+  waitFor(slots: number, gpu = false): () => void {
+    const add = (sign: 1 | -1) => {
+      this.queued = gpu
+        ? { ...this.queued, gpu: this.queued.gpu + sign }
+        : { ...this.queued, slots: this.queued.slots + sign * slots }
+    }
+    add(1)
     const since = this.record.waiting?.since ?? new Date().toISOString()
-    this.record.waiting = { slots: this.queuedSlots, since }
-    this.save()
+    this.markWaiting(since)
     let done = false
     return () => {
       if (done) return
       done = true
-      this.queuedSlots -= slots
-      if (this.queuedSlots > 0) this.record.waiting = { since, slots: this.queuedSlots }
-      else delete this.record.waiting
-      this.save()
+      add(-1)
+      this.markWaiting(since)
     }
+  }
+  private markWaiting(since: string): void {
+    const { slots, gpu } = this.queued
+    if (slots > 0 || gpu > 0)
+      this.record.waiting = { slots, since, ...(gpu > 0 ? { gpu: true } : {}) }
+    else delete this.record.waiting
+    this.save()
   }
   log(name: string): string {
     const path = join(this.directory, 'logs', name.replaceAll(/[^a-zA-Z0-9_.-]/gu, '_') + '.log')

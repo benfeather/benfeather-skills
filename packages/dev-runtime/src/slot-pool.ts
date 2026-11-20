@@ -85,8 +85,8 @@ export interface Pool {
   readonly source: string
   readonly variable: string
   readonly wanted: (slots: number) => string
-  /** Whether a job waiting for it is marked waiting for slots (engine slots, not the GPU lease). */
-  readonly marksJob: boolean
+  /** What a job waiting for it is marked waiting for: engine slots, or the GPU lease. */
+  readonly kind: 'engine' | 'gpu'
 }
 
 /**
@@ -102,7 +102,7 @@ export function repositoryPool(ws: Workspace, configured?: Readonly<SizeSetting>
     source,
     variable: heldVariable,
     wanted: (slots) => `${slots} of the ${size} engine slots`,
-    marksJob: true,
+    kind: 'engine',
   }
 }
 
@@ -183,31 +183,71 @@ export function poolStatus(pool: Pool): PoolStatus {
   }
 }
 
-/** Who holds the pool, one entry a job: `verify (job ID) in the main checkout: 4`. */
+/**
+ * Who holds the pool, one entry a process and job, since its first grant: `verify (job ID, pid 42,
+ * since T) in the main checkout: 4`.
+ */
 export function describeHolders(ws: Workspace, holders: readonly SlotHolder[]): string {
-  const groups = new Map<string, number>()
+  const groups = new Map<
+    string,
+    { slots: number; since: string; label: (since: string) => string }
+  >()
   for (const holder of holders) {
     const place = relative(ws.mainRoot, holder.checkout) || 'the main checkout'
-    const job = holder.job !== null && holder.job !== '' ? ` (job ${holder.job})` : ''
-    const label = `${holder.operation}${job} in ${place}`
-    groups.set(label, (groups.get(label) ?? 0) + holder.slots)
+    const job = holder.job !== null && holder.job !== '' ? `job ${holder.job}, ` : ''
+    const key = `${holder.operation}|${job}|${String(holder.pid)}|${place}`
+    const group = groups.get(key)
+    groups.set(key, {
+      slots: (group?.slots ?? 0) + holder.slots,
+      since: group !== undefined && group.since < holder.since ? group.since : holder.since,
+      label: (since) =>
+        `${holder.operation} (${job}pid ${String(holder.pid)}, since ${since}) in ${place}`,
+    })
   }
   return groups.size > 0
-    ? [...groups].map(([label, slots]) => `${label}: ${slots}`).join('; ')
+    ? [...groups.values()].map((g) => `${g.label(g.since)}: ${g.slots}`).join('; ')
     : 'nothing'
 }
 
-/** Why a job waits, for a message: `waiting since T for 3 engine slots, which X hold (pool of 8)`. */
-export function describeWait(
-  ws: Workspace,
-  given: Pool,
-  waiting: Readonly<{ slots: number; since: string }>,
-): string {
+/** The machine's one-slot GPU pool, which every repository and tool shares (gpu-lease.ts). */
+export function gpuPool(): Pool {
+  return {
+    directory: join(poolsRoot(), 'gpu'),
+    size: 1,
+    source: 'the one graphics card',
+    variable: 'GODOT_DEV_GPU_HELD',
+    wanted: () => 'the GPU',
+    kind: 'gpu',
+  }
+}
+
+/** What a pool's live holders and waiters are, for a message: `X hold (3 of 8 held, ...)`. */
+function describeHeld(ws: Workspace, given: Pool): string {
   const pool = poolStatus(given)
-  return `waiting since ${waiting.since} for ${waiting.slots} engine slot${waiting.slots === 1 ? '' : 's'}, which ${describeHolders(
+  return `${describeHolders(
     ws,
     pool.holders.filter((h) => h.stale !== true),
   )} hold (${pool.held} of ${pool.size} held, ${pool.waiting.length} launches queued)`
+}
+
+/**
+ * Why a job waits, for a message: `waiting since T for 3 engine slots, which X hold (pool of 8)`,
+ * and for the GPU lease, which Y hold, while a launch of it waits for that.
+ */
+export function describeWait(
+  ws: Workspace,
+  given: Pool,
+  waiting: Readonly<{ slots: number; since: string; gpu?: boolean | undefined }>,
+): string {
+  const parts = [
+    ...(waiting.slots > 0
+      ? [
+          `${waiting.slots} engine slot${waiting.slots === 1 ? '' : 's'}, which ${describeHeld(ws, given)}`,
+        ]
+      : []),
+    ...(waiting.gpu === true ? [`the GPU lease, which ${describeHeld(ws, gpuPool())}`] : []),
+  ]
+  return `waiting since ${waiting.since} for ${parts.join(', and for ')}`
 }
 
 /** The pool for `doctor`: its size, who holds it and who waits, by checkout, command and job. */

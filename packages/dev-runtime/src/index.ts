@@ -25,6 +25,7 @@ export {
   before,
   describeHolders,
   describeWait,
+  gpuPool,
   heldVariable,
   poolDirectory,
   poolReport,
@@ -39,7 +40,8 @@ export {
 export type { Pool, PoolRecord, PoolStatus, SizeSetting, SlotHolder } from './slot-pool.ts'
 export { takeSlots, withSlots } from './slots.ts'
 export type { SlotGrant, SlotOptions } from './slots.ts'
-export { gpuPool, withGpu } from './gpu-lease.ts'
+export { parseSlotWait, slotWaitVariable } from './slot-wait.ts'
+export { withGpu } from './gpu-lease.ts'
 export { holdsGpu } from './gpu-use.ts'
 
 export {

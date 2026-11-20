@@ -8,6 +8,7 @@ import { join } from 'node:path'
 
 import { atomicJson } from './json-file.ts'
 import { alive, processIdentity } from './process-identity.ts'
+import { ToolError } from './tool-error.ts'
 
 /** Who holds a lock: its process, a token for this take, its command and when it took it. */
 export interface LockOwner {
@@ -93,13 +94,16 @@ export function readOwner(directory: string, file = 'owner.json'): LockOwner | u
 }
 
 /**
- * A lock held for moments, such as the slot pool's admission: waits silently and without limit,
- * taking it over from a holder that died. Returns its release.
+ * A lock held for moments, such as the slot pool's admission: waits silently, taking it over from a
+ * holder that died. Returns its release. Past `deadline` (performance.now; by default never) it
+ * fails RESOURCE_BUSY naming the holder, after one try, so a deadline already passed still takes a
+ * free lock.
  */
 export async function mutex(
   directory: string,
   command: string,
   signal?: AbortSignal,
+  deadline = Number.POSITIVE_INFINITY,
 ): Promise<() => void> {
   mkdirSync(join(directory, '..'), { recursive: true })
   const owner = newOwner(command)
@@ -109,7 +113,20 @@ export async function mutex(
       return () => {
         releaseLock(directory, owner.token)
       }
-    if (isStale(directory, readOwner(directory))) recoverLock(directory)
+    const holder = readOwner(directory)
+    if (isStale(directory, holder)) recoverLock(directory)
+    else if (performance.now() >= deadline) throw busyLock(directory, command, holder)
     else await Bun.sleep(10)
   }
+}
+
+/** The RESOURCE_BUSY of a mutex its holder kept past the waiter's deadline. */
+function busyLock(directory: string, command: string, holder: LockOwner | undefined): ToolError {
+  const by = holder ? `${holder.command} (pid ${String(holder.pid)})` : 'a process starting'
+  return new ToolError(
+    'RESOURCE_BUSY',
+    `${command} gave up at its deadline waiting for ${directory}, which ${by} holds; run it again.`,
+    { lock: directory, holder: holder ?? null },
+    true,
+  )
 }
