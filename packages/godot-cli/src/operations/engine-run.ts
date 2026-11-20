@@ -1,60 +1,14 @@
-import { join } from 'node:path'
-
 import { fullOutput, ToolError, withGpu } from 'dev-runtime'
 import { z } from 'zod'
 
-import { helperRoot } from '../core/config.ts'
 import { engine } from '../core/environment.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
-import { isRegex, runLines } from './engine-run-output.ts'
+import { grepPattern, runLines } from './engine-run-output.ts'
+import { displayPlan, throughRunner } from './engine-run-plan.ts'
 import { engineRunText } from './engine-run-text.ts'
 import { engineRunStop, requireEngineRun } from './engine-run-verdict.ts'
 import { importCacheNote, ensureImportCache } from './godot.ts'
-import { onProvidedDisplay } from './provided-display.ts'
 import { renders, type Render, vulkanPinning, withDisplay } from './visuals.ts'
-
-/** Godot's own arguments: those before its script's --. */
-function ownArguments(forward: readonly string[]): readonly string[] {
-  return forward.includes('--') ? forward.slice(0, forward.indexOf('--')) : forward
-}
-
-/**
- * Godot's arguments and environment with their -s script run through gd/script_runner.gd, which
- * loads it, named in GODOT_DEV_SCRIPT, once the autoloads are up; unchanged without one, or with
- * --check-only.
- */
-function throughRunner(forward: readonly string[], env: Context['env']) {
-  const own = ownArguments(forward)
-  const at = own.findIndex((arg) => arg === '-s' || arg === '--script')
-  const script = at === -1 ? undefined : own[at + 1]
-  if (script === undefined || own.includes('--check-only')) return { forward, env }
-  const runner = join(helperRoot, 'script_runner.gd')
-  return { forward: forward.with(at + 1, runner), env: { ...env, GODOT_DEV_SCRIPT: script } }
-}
-
-/** Where an engine run draws: Godot's arguments, and the render withDisplay gives it. */
-export type DisplayPlan = Readonly<{
-  forward: readonly string[]
-  /** Headless leaves the environment's display as it is: unused under --headless, else render run's. */
-  render: Render
-}>
-
-/**
- * Where a run draws: on a private Xvfb display when render asks for software or gpu; on render
- * run's display when render is unset inside one; otherwise nowhere, with --headless added to
- * Godot's own arguments unless they hold it. A desktop's display in the environment is never drawn
- * on.
- */
-export function displayPlan(
-  forward: readonly string[],
-  env: Context['env'],
-  render?: Render,
-): DisplayPlan {
-  if (ownArguments(forward).includes('--headless')) return { forward, render: 'headless' }
-  if (render !== undefined && render !== 'headless') return { forward, render }
-  if (render === undefined && onProvidedDisplay(env)) return { forward, render: 'headless' }
-  return { forward: ['--headless', ...forward], render: 'headless' }
-}
 
 /** An engine run's input, as runEngine needs it. */
 type EngineRunInput = Readonly<{
@@ -115,7 +69,10 @@ define({
       grep: z
         .string()
         .min(1)
-        .refine(isRegex, 'not a valid JavaScript regular expression')
+        .refine(
+          (pattern) => grepPattern(pattern) !== undefined,
+          'not a valid JavaScript regular expression',
+        )
         .optional()
         .describe(
           "A JavaScript regular expression (one alternation for several: 'FK-grip|measure'): the result's lines are the log's lines it matches, in order, up to 80 with a count of the rest, whether the run passes or fails. Without it, a passing run's lines are its output without the engine's boilerplate (banner, driver lines, editor and import progress, leaks at exit).",
@@ -139,7 +96,7 @@ define({
       )
     const importCache = await ensureImportCache(ctx)
     const result = await runEngine(ctx, input)
-    const grep = input.grep === undefined ? undefined : new RegExp(input.grep, 'u')
+    const grep = input.grep === undefined ? undefined : grepPattern(input.grep)
     const shown = runLines(fullOutput(result), grep)
     requireEngineRun({
       result,
@@ -147,6 +104,11 @@ define({
       note: importCacheNote(importCache),
       grep: input.grep === undefined ? undefined : { pattern: input.grep, shown },
     })
-    return { ...result, ...shown, ...(importCache ? { importCache } : {}), ...(input.grep === undefined ? {} : { grep: input.grep }) }
+    return {
+      ...result,
+      ...shown,
+      ...(importCache ? { importCache } : {}),
+      ...(input.grep === undefined ? {} : { grep: input.grep }),
+    }
   },
 })

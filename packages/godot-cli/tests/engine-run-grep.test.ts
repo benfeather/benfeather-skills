@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from 'vitest'
 
-import { renderResult } from '../src/core/render.ts'
 import { execute } from '../src/core/operations.ts'
+import { renderResult } from '../src/core/render.ts'
 import '../src/operations/index.ts'
 import { fakeEngine } from './fake-engine.ts'
 import { fixture, isolation, restoreEnv } from './fixtures.ts'

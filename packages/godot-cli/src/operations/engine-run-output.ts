@@ -29,13 +29,14 @@ export type RunLines = Readonly<{
 
 /** Whether each line is the engine's boilerplate; a continuation goes with the line it extends. */
 function boilerplateFlags(all: readonly string[]): boolean[] {
-  return all.reduce<boolean[]>((flags, line) => {
-    const previous = flags.at(-1) ?? false
-    const dropped = continuation.test(line)
-      ? previous
-      : boilerplate.some((pattern) => pattern.test(line))
-    return [...flags, dropped]
-  }, [])
+  const flags: boolean[] = []
+  for (const line of all)
+    flags.push(
+      continuation.test(line)
+        ? (flags.at(-1) ?? false)
+        : boilerplate.some((pattern) => pattern.test(line)),
+    )
+  return flags
 }
 
 /**
@@ -67,12 +68,11 @@ export function runLinesText(shown: RunLines, grep?: string): string {
   return [...shown.lines, ...cut].join('\n')
 }
 
-/** Whether `pattern` compiles as a JavaScript regular expression with the u flag, as grep's does. */
-export function isRegex(pattern: string): boolean {
+/** `pattern` as the regular expression a grep matches lines with, or undefined if it isn't one. */
+export function grepPattern(pattern: string): RegExp | undefined {
   try {
-    new RegExp(pattern, 'u')
-    return true
+    return new RegExp(pattern, 'u')
   } catch {
-    return false
+    return undefined
   }
 }
