@@ -89,6 +89,30 @@ it('a long list item rewraps whole, its continuation lines included', () => {
   }
 })
 
+it('format --check fails naming the script whose long comment format would rewrap', async () => {
+  const long = `## ${'words '.repeat(30).trim()}\nextends Node\n`
+  const f = setup({
+    'game/a.gd': long,
+    'game/b.gd': '## Short.\nextends Node\n',
+    'fmt.sh': '#!/bin/sh\nexit 0\n',
+  })
+  chmodSync(join(f.ws.root, 'fmt.sh'), 0o755)
+  f.write(
+    'godot-dev.json',
+    JSON.stringify({
+      version: 1,
+      devShell: 'none',
+      format: { gdscript: [join(f.ws.root, 'fmt.sh')] },
+    }),
+  )
+  const files = ['game/a.gd', 'game/b.gd']
+  const result = await execute('format', { files, check: true }, f.ws.root)
+  expect(result.error?.code).toBe('FORMAT_FAILED')
+  expect(result.error?.message).toContain('game/a.gd')
+  expect(result.error?.message).not.toContain('game/b.gd')
+  expect(readFileSync(join(f.ws.root, 'game/a.gd'), 'utf8')).toBe(long)
+})
+
 it('format runs the GDScript formatter again until a line it splits has settled', async () => {
   // A formatter that needs two passes: the first leaves the file half done, the second settles it.
   const f = setup({

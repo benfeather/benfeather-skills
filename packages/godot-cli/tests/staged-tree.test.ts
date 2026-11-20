@@ -115,3 +115,15 @@ it('untracked files a killed gate set aside stop the next gate, naming how to pu
   )
   expect(existsSync(join(f.ws.state, 'untracked/rungs.gd'))).toBe(true)
 })
+
+it('an untracked .gitignore stays for the run, so the files it ignores stay out of sight', async () => {
+  const f = fixture()
+  f.write('fixtures/.gitignore', '*\n!.gitignore\n')
+  f.write('fixtures/licensed.png', 'png')
+  f.write('fixtures/notes.gd', 'extends Node\n')
+  const ignored = () => git(f.ws.root, ['ls-files', '--others', '--exclude-standard', 'fixtures'])
+  const before = ignored()
+  const seen = await onStagedTree(f.ws, () => Promise.resolve(ignored()))
+  expect(seen).toBe(before)
+  expect(readFileSync(join(f.ws.root, 'fixtures/.gitignore'), 'utf8')).toBe('*\n!.gitignore\n')
+})

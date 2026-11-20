@@ -1,10 +1,10 @@
 // The editor saves project.godot as it opens and quits, rewriting the whole file in its own form:
 // comments and blank lines dropped, spacing redone, a whole float written as `4096.0`. These helpers
 // tell that rewrite from a real settings change, so an editor run leaves an unchanged file as it was.
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 
-import { git } from 'dev-runtime'
+import type { Workspace } from 'dev-runtime'
 
 const settingsFile = 'project.godot'
 // Godot writes strings with escapes inside double quotes; nothing inside one is normalised.
@@ -78,15 +78,39 @@ export function sameSettings(a: string, b: string): boolean {
   return left.size === right.size && [...left].every(([key, value]) => right.get(key) === value)
 }
 
+/** Where a checkout keeps project.godot's bytes as they were when godot-dev opened its editor. */
+const recordPath = (ws: Workspace) => join(ws.state, 'editor-project.godot')
+
 /**
- * Puts back the checkout's indexed project.godot when the editor's save changed only its form, and
- * says whether it did; a real settings change, or a file git doesn't track, is left alone.
+ * Records project.godot's bytes as the editor about to open finds them, so the restore undoes only
+ * that editor session's rewrite. `fresh` starts a session; without it, a session's record stays (a
+ * restart keeps the bytes its first start found).
  */
-export function restoreSettingsForm(root: string): boolean {
-  if (git(root, ['ls-files', '--', settingsFile]) === '') return false
-  if (git(root, ['diff', '--name-only', '--', settingsFile]) === '') return false
-  const indexed = git(root, ['show', `:${settingsFile}`])
-  if (!sameSettings(readFileSync(join(root, settingsFile), 'utf8'), indexed)) return false
-  git(root, ['checkout-index', '--force', '--', settingsFile])
-  return true
+export function recordSettingsForm(ws: Workspace, fresh: boolean): void {
+  const record = recordPath(ws)
+  if (!fresh && existsSync(record)) return
+  const file = join(ws.root, settingsFile)
+  if (!existsSync(file)) {
+    rmSync(record, { force: true })
+    return
+  }
+  mkdirSync(dirname(record), { recursive: true })
+  copyFileSync(file, record)
+}
+
+/**
+ * Puts back project.godot as the editor session found it when the editor's saves changed only its
+ * form, and says whether it did; a real settings change, or a file no recorded session saw, is left
+ * alone. `end` closes the session, dropping its record.
+ */
+export function restoreSettingsForm(ws: Workspace, end: boolean): boolean {
+  const record = recordPath(ws)
+  if (!existsSync(record)) return false
+  const file = join(ws.root, settingsFile)
+  const found = readFileSync(record, 'utf8')
+  const now = existsSync(file) ? readFileSync(file, 'utf8') : found
+  const restore = now !== found && sameSettings(now, found)
+  if (restore) writeFileSync(file, found)
+  if (end) rmSync(record)
+  return restore
 }
