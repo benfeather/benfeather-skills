@@ -1,9 +1,17 @@
 import '../../src/registry.ts'
 import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { mkdirSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { cancelJob, inspectJob, Job, jobChildren, processIdentity } from 'dev-runtime'
+import {
+  cancelJob,
+  inspectJob,
+  Job,
+  jobChildren,
+  processIdentity,
+  type Workspace,
+} from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
@@ -29,8 +37,8 @@ function running(pid: number): boolean {
 }
 
 /** A running engine-run job, recorded by `record`. */
-function foreignJob(f: ReturnType<typeof setup>, child: number): string {
-  const job = new Job(f.ws, 'engine run', {})
+function foreignJob(ws: Readonly<Workspace>, child: number): string {
+  const job = new Job(ws, 'engine run', {})
   job.finish('passed', null)
   record(job.directory, elsewhere, child)
   return job.record.id
@@ -60,7 +68,7 @@ it("a cancel that can't observe a job's child says so, and keeps its records for
   const godot = spawn('sleep', ['30'], { detached: true, stdio: 'ignore' })
   const pid = defined(godot.pid)
   stray.push(pid)
-  const id = foreignJob(f, pid)
+  const id = foreignJob(f.ws, pid)
 
   const blind = await execute('job cancel', { id, wait: 0 }, f.ws.root)
   expect(blind.ok).toBe(true)
@@ -75,6 +83,6 @@ it("a cancel that can't observe a job's child says so, and keeps its records for
   expect(retried.unverified).toBeUndefined()
   expect(retried.state).toBe('interrupted')
   expect(jobChildren(f.ws, id)).toMatchObject([{ pid, active: false }])
-  await new Promise((resolve) => godot.once('exit', resolve))
+  await once(godot, 'exit')
   expect(running(pid)).toBe(false)
 })
