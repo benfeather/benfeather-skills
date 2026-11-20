@@ -58,10 +58,10 @@ it('a holder whose lease another takes is told so by its lost signal, LEASE_LOST
   writeFileSync(join(directory, 'owner.json'), JSON.stringify(newOwner('format')))
   vi.advanceTimersByTime(5_000)
   expect(held.lost.aborted).toBe(true)
-  expect(held.lost.reason).toMatchObject({
-    code: 'LEASE_LOST',
-    message: expect.stringMatching(/^verify lost the checkout lease.*format \(pid /u),
-  })
+  expect(held.lost.reason).toMatchObject({ code: 'LEASE_LOST' })
+  expect((held.lost.reason as Error).message).toMatch(
+    /^verify lost the checkout lease.*format \(pid /u,
+  )
   expect(kill).not.toHaveBeenCalled()
   held.release()
 })

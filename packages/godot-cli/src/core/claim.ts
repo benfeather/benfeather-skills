@@ -206,6 +206,8 @@ async function waitInLine(
     }
     if (waitMs > 5000 && current && announced !== current.token)
       announced = announce(command, deadline, { owner: current, directory, meanwhile })
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 50)
+    })
   }
 }
