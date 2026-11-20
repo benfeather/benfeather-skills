@@ -6,10 +6,9 @@ import { basename, dirname, join } from 'node:path'
 import { ToolError, requireSuccess, run } from 'dev-runtime'
 import { z } from 'zod'
 
-import { writablePath } from '../core/context.ts'
 import { define, jobOf, type Context } from '../core/operations.ts'
 import { boxHelp, resolveBox, type Box } from './image-box.ts'
-import { imageArgument } from './image-paths.ts'
+import { imageArgument, imageOutput } from './image-paths.ts'
 import { sheetFont } from './sheet-font.ts'
 import { sheetCommand } from './visuals.ts'
 
@@ -192,7 +191,7 @@ define({
       output:
         input.out === undefined
           ? join(jobOf(ctx).directory, 'crop.png')
-          : writablePath(ctx.ws, input.out),
+          : imageOutput(ctx, input.out),
       scale: {
         ...(input.zoom === undefined ? {} : { zoom: input.zoom }),
         ...(input.width === undefined ? {} : { width: input.width }),

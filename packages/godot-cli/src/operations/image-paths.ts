@@ -1,11 +1,11 @@
-// Where image sheet finds the images it tiles.
+// Where the image commands find the images they read, and put the image they write.
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { isAbsolute, join, resolve, sep } from 'node:path'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 import { ToolError } from 'dev-runtime'
 
-import { readablePath } from '../core/context.ts'
+import { readablePath, writablePath } from '../core/context.ts'
 import type { Context } from '../core/operations.ts'
 
 /**
@@ -44,25 +44,73 @@ function userImage(ctx: Context, path: string): string | null {
   return full
 }
 
+const shellRelative = (path: string) => !isAbsolute(path) && !/^(?:user|res):\/\//u.test(path)
+
+/**
+ * Where a relative path is taken from: the shell's directory, as its globs are, when it lies in the
+ * checkout, as it does for the CLI, which finds the checkout from it; else (job start, the MCP
+ * server, a caller naming another checkout) the checkout's root.
+ */
+function shellDirectory(ctx: Context): string {
+  const here = process.cwd()
+  return here === ctx.ws.root || within(ctx.ws.root, here) ? here : ctx.ws.root
+}
+
+/**
+ * A path as the shell names it, given back relative to the checkout when it lies in it, so a
+ * worktree still finds one only the main checkout's .tmp holds; else absolute.
+ */
+function fromShell(ctx: Context, path: string): string {
+  if (!shellRelative(path)) return path
+  const full = resolve(shellDirectory(ctx), path)
+  return within(ctx.ws.root, full) ? relative(ctx.ws.root, full) : full
+}
+
+/** What a refusal names: the path as given, as resolved, and the places it was checked against. */
+type Refusal = Readonly<{ path: string; given: string; places: string }>
+
+/** Rethrows a PATH_OUTSIDE_WORKSPACE refusal naming the path as given and where it was checked. */
+function refused(ctx: Context, error: unknown, refusal: Refusal): never {
+  if (!(error instanceof ToolError) || error.code !== 'PATH_OUTSIDE_WORKSPACE') throw error
+  const { path, given, places } = refusal
+  const shell = given === path ? '' : ` (given as ${path} in ${shellDirectory(ctx)})`
+  throw new ToolError(error.code, `${error.message}${shell}; checked against ${places}`)
+}
+
 /** An image's file: in the project's user:// folder, the checkout or the main checkout's .tmp. */
 function imageSource(ctx: Context, path: string): string {
-  const user = userImage(ctx, path)
+  const given = fromShell(ctx, path)
+  const user = userImage(ctx, given)
   if (user !== null) return user
   try {
-    return readablePath(ctx.ws, path)
+    return readablePath(ctx.ws, given)
   } catch (error) {
-    if (!(error instanceof ToolError) || error.code !== 'PATH_OUTSIDE_WORKSPACE') throw error
-    throw new ToolError(
-      error.code,
-      `${error.message}, and not in the project's user:// folder (${userFolder(ctx)})`,
-    )
+    return refused(ctx, error, {
+      path,
+      given,
+      places: `this checkout (${ctx.ws.root}), the main checkout's .tmp (${join(ctx.ws.mainRoot, '.tmp')}) and the project's user:// folder (${userFolder(ctx)})`,
+    })
+  }
+}
+
+/**
+ * Where an image command writes: a path in this checkout or, from a worktree, under the main
+ * checkout's .tmp, with a relative one taken from the shell's directory.
+ * @throws PATH_OUTSIDE_WORKSPACE naming the path and the checkout, when it lies in neither.
+ */
+export function imageOutput(ctx: Context, path: string): string {
+  const given = fromShell(ctx, path)
+  try {
+    return writablePath(ctx.ws, given)
+  } catch (error) {
+    return refused(ctx, error, { path, given, places: `this checkout (${ctx.ws.root})` })
   }
 }
 
 /**
  * An image argument's file and its tile label (after the =, when the whole isn't a file). An image
  * may lie in the checkout, in the project's user:// folder or, from a worktree, under the main
- * checkout's .tmp.
+ * checkout's .tmp; a relative path is taken from the shell's directory.
  */
 export function imageArgument(ctx: Context, argument: string): { source: string; label: string } {
   const find = (path: string) => {
