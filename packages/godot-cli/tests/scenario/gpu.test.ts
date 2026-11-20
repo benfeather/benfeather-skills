@@ -213,3 +213,34 @@ it.skipIf(!hasXvfb)(
     }
   },
 )
+
+it.skipIf(!hasXvfb)(
+  'a drawn run plays the recipe as it is once it has the GPU, not as it was when it queued',
+  async () => {
+    const { execute } = await import('../../src/core/operations.ts')
+    let argv = ''
+    const f = await soloCheckout((checkout) => {
+      argv = join(checkout, '../../argv')
+      return `echo "$*" >> ${argv}`
+    })
+    const gpu = await holdGpu()
+    try {
+      const running = execute('scenario run', { names: ['solo'], render: 'gpu' }, f.ws.root)
+      await until(await gpuQueued())
+      // The recipe changes while the run waits for the GPU.
+      const recipe = { script: 'tests/a.gd', args: ['--fresh-arg'], alone: true, early: 0 }
+      f.write(
+        'tests/scenarios/recipes.json',
+        JSON.stringify({ solo: { ...recipe, late: null, lateWait: 1 } }),
+      )
+      gpu.release()
+      await gpu.held
+      expect(await running).toMatchObject({ error: null })
+      expect(readFileSync(argv, 'utf8')).toContain('--fresh-arg')
+    } finally {
+      gpu.release()
+      delete process.env['GODOT']
+      delete process.env['GODOT_DEV_VULKAN_GPU']
+    }
+  },
+)

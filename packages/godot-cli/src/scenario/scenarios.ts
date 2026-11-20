@@ -1,6 +1,6 @@
 import { withGpuTurn } from '../core/gpu-turn.ts'
 import { define, type Context } from '../core/operations.ts'
-import { scenarioInput, scenarioPlan, runRender, type Plan, type ScenarioInput } from './plan.ts'
+import { scenarioInput, scenarioPlan, runRender, type ScenarioInput } from './plan.ts'
 import { playScenarios } from './play.ts'
 import {
   refuseAlone,
@@ -13,35 +13,46 @@ import { scenarioTally, scenarioText } from './report.ts'
 import { scenarioReuse } from './reuse.ts'
 import { scopeShotFolder, shotFolderStems } from './shot-folder.ts'
 
-export async function runScenarios(ctx: Context, input: ScenarioInput): Promise<unknown> {
+/**
+ * The scenarios `input` names (a suite's each), planned on the checkout's tree as it is now, with
+ * the network they share and their shot folder stems; a plan the run can't keep is refused.
+ */
+function planScenarios(ctx: Context, input: ScenarioInput, started: number) {
   const network = scenarioNetwork(ctx)
   // Names given as one argument (job start "scenario run" -- "a b") are each a name.
   const given = input.names.flatMap((name) => name.split(/\s+/u).filter(Boolean))
   const names = [...new Set(given.flatMap((name) => network.suites[name] ?? [name]))]
   refuseAlone(ctx, input, names)
-  const started = Date.now()
   const plans = names.map((name) => scenarioPlan(ctx, input, network, { name, started }))
   for (const plan of plans)
     if (plan.recipe.shots === true) refuseLostShots(input, plan)
     else refuseCheckOut(plan)
   refuseVideo(ctx, input, plans)
-  const stems = shotFolderStems(input, names)
-  const scoped = (plan: Plan, i: number) => scopeShotFolder(ctx.ws, plan, stems.get(plan.name), i)
-  if (input.plan) return plans.map((plan) => scoped(plan, 0))
+  return { network, plans, stems: shotFolderStems(input, names) }
+}
+
+/**
+ * Plays the scenarios `input` names, or returns each one's pass when this tree already passed it
+ * (scenarioReuse), or only their plans for --plan. A run drawn on the GPU waits for it in one GPU
+ * turn (withGpuTurn), its checkout lease set down meanwhile, then plans, keys its passes and plays
+ * on the tree it took back, through the import and every iteration.
+ */
+export async function runScenarios(ctx: Context, input: ScenarioInput): Promise<unknown> {
+  const started = Date.now()
+  const before = planScenarios(ctx, input, started)
+  const { plans, stems } = before
+  if (input.plan) return plans.map((plan) => scopeShotFolder(ctx.ws, plan, stems.get(plan.name), 0))
   const reuse = scenarioReuse(ctx, input, plans)
   if (reuse.play.length === 0)
     return { runs: plans.flatMap((plan) => reuse.reused.get(plan.name) ?? []) }
   const render = reuse.play.some((plan) => runRender(input, plan) === 'gpu') ? 'gpu' : 'none'
-  // One GPU turn for the whole run: the checkout lease, set down while it waits for the GPU, is
-  // held again from the import on, through every iteration, so the tree it plays and keys its
-  // passes on is the one it took back.
-  const played = await withGpuTurn(ctx, render, ctx, (gpuEnv) => {
+  return withGpuTurn(ctx, render, ctx, (gpuEnv) => {
     const drawn = { ...ctx, env: { ...ctx.env, ...gpuEnv } }
-    // Keyed again on the tree as it is now the run holds its checkout again.
-    const now = render === 'gpu' ? scenarioReuse(drawn, input, plans) : reuse
-    return playScenarios(drawn, input, { plans, reuse: now, network, stems })
+    // The tree may have changed while the lease was set down: plan and key on it as it is now.
+    if (render !== 'gpu') return playScenarios(drawn, input, { ...before, reuse })
+    const now = planScenarios(drawn, input, started)
+    return playScenarios(drawn, input, { ...now, reuse: scenarioReuse(drawn, input, now.plans) })
   })
-  return played
 }
 
 define({
