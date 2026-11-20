@@ -149,8 +149,7 @@ export async function run(
     // The group may contain descendants even after its leader exits.
     stopGroup(child)
     await drain()
-    const output =
-      fd === undefined ? captured() : logTail(options.log ?? '', limit)
+    const output = fd === undefined ? captured() : logTail(options.log ?? '', limit)
     const overMemory = control.memoryError(code)
     if (overMemory) throw overMemory
     if (options.resultOnAbort !== true) signal?.throwIfAborted()

@@ -4,8 +4,8 @@ import { closeSync, fstatSync, openSync, readSync } from 'node:fs'
 const MAX_CHAR_BYTES = 4
 
 /**
- * The last `chars` characters of the file at `path`, read from its end alone, so a log of
- * gigabytes costs no more than a short one.
+ * The last `chars` characters of the file at `path`, read from its end alone, so a log of gigabytes
+ * costs no more than a short one.
  *
  * @param path - The file
  * @param chars - How many characters to keep
