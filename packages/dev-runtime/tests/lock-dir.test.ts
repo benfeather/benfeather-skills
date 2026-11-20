@@ -18,7 +18,7 @@ vi.mock('node:fs', async (importOriginal) => {
   >()
   return {
     ...fs,
-    writeFileSync: (path: string, data: string, options?: WriteFileOptions) => {
+    writeFileSync: (path: string, data: string, options?: Readonly<WriteFileOptions>) => {
       const before = race.beforeWrite
       race.beforeWrite = undefined
       before?.()
