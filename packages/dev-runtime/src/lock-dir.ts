@@ -68,7 +68,11 @@ export function recoverLock(directory: string, stale: LockOwner | undefined): vo
   const guard = `${directory}.recovering`
   if (!enterRecovery(guard)) return
   try {
-    if (readOwner(directory)?.token !== stale?.token) return
+    // A take judged abandoned (no owner yet) must still be ownerless and abandoned: a fresh taker
+    // may be between its mkdir and its owner write.
+    const taken =
+      stale === undefined ? !isAbandoned(directory) : readOwner(directory)?.token !== stale.token
+    if (taken) return
     const tombstone = `${directory}.stale-${randomUUID()}`
     renameSync(directory, tombstone)
     rmSync(tombstone, { recursive: true, force: true })

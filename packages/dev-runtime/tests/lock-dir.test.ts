@@ -1,5 +1,6 @@
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   rmSync,
   utimesSync,
@@ -58,6 +59,12 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
 
+/** Back-dates `lock` past the 5 s a take may go without its owner. */
+function abandon(lock: string): void {
+  const long = new Date(Date.now() - 60_000)
+  utimesSync(lock, long, long)
+}
+
 function lockDirectory(): string {
   const root = mkdtempSync(join(tmpdir(), 'lock-dir-'))
   roots.push(root)
@@ -68,6 +75,8 @@ it('a take whose lock a waiter recovers while it writes its owner is not taken, 
   const lock = lockDirectory()
   const owner = newOwner('slow taker')
   race.afterWrite = () => {
+    // The taker stalled past the abandoned mark before linking its owner.
+    abandon(lock)
     recoverLock(lock, readOwner(lock))
   }
   expect(takeLock(lock, owner)).toBe(false)
@@ -80,6 +89,7 @@ it('a take whose lock is recovered and taken by another before it writes its own
   const slow = newOwner('slow taker')
   const next = newOwner('next taker')
   race.beforeWrite = () => {
+    abandon(lock)
     recoverLock(lock, readOwner(lock))
     expect(takeLock(lock, next)).toBe(true)
   }
@@ -123,4 +133,35 @@ it('a stale take recovered here is watched no more', () => {
   recoverLock(lock, stale)
   expect(existsSync(lock)).toBe(false)
   expect(heartbeatWatches.has(file)).toBe(false)
+})
+
+it('a recovery leaves the lock while another recovery holds the guard', () => {
+  const lock = lockDirectory()
+  const stale = { ...newOwner('dead holder'), pid: 2147483647 }
+  expect(takeLock(lock, stale)).toBe(true)
+  mkdirSync(`${lock}.recovering`)
+  recoverLock(lock, stale)
+  expect(readOwner(lock)?.token).toBe(stale.token)
+})
+
+it('a guard its recovery left behind 5 s ago is cleared, and the next look recovers', () => {
+  const lock = lockDirectory()
+  const stale = { ...newOwner('dead holder'), pid: 2147483647 }
+  expect(takeLock(lock, stale)).toBe(true)
+  const guard = `${lock}.recovering`
+  mkdirSync(guard)
+  const long = new Date(Date.now() - 60_000)
+  utimesSync(guard, long, long)
+  recoverLock(lock, stale)
+  expect(existsSync(guard)).toBe(false)
+  recoverLock(lock, stale)
+  expect(existsSync(lock)).toBe(false)
+})
+
+it('a recovery of a lock judged ownerless leaves a fresh take still writing its owner', () => {
+  const lock = lockDirectory()
+  // A taker between its mkdir and its owner write.
+  mkdirSync(lock)
+  recoverLock(lock, undefined)
+  expect(existsSync(lock)).toBe(true)
 })

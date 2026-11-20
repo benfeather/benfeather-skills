@@ -34,7 +34,8 @@ function libcClock(): Clock | null {
  * clocks can't be read.
  */
 export function sleptMs(): number | null {
-  clock ??= libcClock()
+  // Loaded once: a libc that can't give the clocks (null) isn't asked again.
+  if (clock === undefined) clock = libcClock()
   if (clock === null) return null
   try {
     const monotonic = clock(CLOCK_MONOTONIC)

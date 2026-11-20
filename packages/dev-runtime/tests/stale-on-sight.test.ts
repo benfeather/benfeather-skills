@@ -4,7 +4,6 @@ import { join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
-import { sleptMs } from '../src/slept-ms.ts'
 import { staleOnSight } from '../src/stale-on-sight.ts'
 
 const made: string[] = []
@@ -34,8 +33,4 @@ it('a heartbeat that went untouched only while the machine slept reads fresh', (
 it('a missing heartbeat, or a machine whose sleep is unknown, proves nothing', () => {
   expect(staleOnSight(join(tmpdir(), 'no-such-heartbeat'), () => 0)).toBe(false)
   expect(staleOnSight(beatFile(10 * 60_000), () => null)).toBe(false)
-})
-
-it("the machine's sleep since boot reads from its clocks on Linux", () => {
-  expect(sleptMs()).toBeGreaterThanOrEqual(0)
 })

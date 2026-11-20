@@ -45,7 +45,12 @@ function beat(): void {
     }
     held.delete(file)
     failures.delete(file)
-    lost?.()
+    try {
+      lost?.()
+    } catch (error) {
+      // A notice that throws must not end the process, nor stop the other records' beats.
+      console.error(`A lost record's notice failed: ${String(error)}`)
+    }
   }
   if (held.size === 0) {
     clearInterval(timer)

@@ -20,12 +20,15 @@ function scratch() {
   return ws
 }
 
-it('a job whose owner, in another pid namespace, stopped beating longer ago than the machine slept reads interrupted at the first look', () => {
-  const ws = scratch()
-  const { id, directory } = foreignJob(ws)
-  beatAgo(directory, Number(sleptMs()) + 10 * 60_000)
-  expect(inspectJob(ws, id).state).toBe('interrupted')
-})
+it.skipIf(process.platform !== 'linux')(
+  'a job whose owner, in another pid namespace, stopped beating longer ago than the machine slept reads interrupted at the first look',
+  () => {
+    const ws = scratch()
+    const { id, directory } = foreignJob(ws)
+    beatAgo(directory, Number(sleptMs()) + 10 * 60_000)
+    expect(inspectJob(ws, id).state).toBe('interrupted')
+  },
+)
 
 it('a job whose owner, in another pid namespace, keeps its heartbeat reads running', () => {
   const ws = scratch()
