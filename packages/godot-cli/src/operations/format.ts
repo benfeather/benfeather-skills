@@ -16,7 +16,7 @@ import { config, toolBin } from '../core/config.ts'
 import { localPath } from '../core/context.ts'
 import { define, type Context } from '../core/operations.ts'
 import { describedFiles, projectScripts, selectFiles } from './checks.ts'
-import { rewrapComments } from './rewrap.ts'
+import { rewrapFiles } from './rewrap-files.ts'
 
 function sortedJson(value: unknown): unknown {
   if (Array.isArray(value)) return value.map((item) => sortedJson(item))
@@ -70,13 +70,6 @@ export function conflicted(ws: Workspace, paths: readonly string[]): string[] {
     const full = localPath(ws, path, true)
     return existsSync(full) && conflictMarker.test(readFileSync(full, 'utf8'))
   })
-}
-
-function rewrapFiles(ws: Workspace, paths: readonly string[]): void {
-  for (const path of paths) {
-    const full = localPath(ws, path, true)
-    writeFileSync(full, rewrapComments(readFileSync(full, 'utf8')))
-  }
 }
 
 // gdscript-formatter can take more than one pass to settle a line (a long ternary split with a
@@ -233,7 +226,7 @@ async function formatBatch(
   for (let pass = 1; pass <= FORMAT_PASSES; pass++) {
     const failed = await failure(gd, [], `_${pass}`)
     if (failed) requireSuccess(failed)
-    rewrapFiles(ctx.ws, gd)
+    rewrapFiles(ctx.ws, gd, false)
     if (!(await failure(gd, ['--check']))) return
   }
   const unsettled: string[] = []
@@ -273,6 +266,14 @@ export async function formatPaths(
   const profile = config(ctx.ws)
   const errors = profile.format.sortJson ? jsonSort(ctx.ws, paths, check) : []
   if (errors.length > 0) throw new ToolError('FORMAT_FAILED', 'JSON keys are not sorted.', errors)
+  // format rewraps long comments, which the GDScript formatter's own check never measures.
+  const unwrapped = check ? rewrapFiles(ctx.ws, gd, true) : []
+  if (unwrapped.length > 0)
+    throw new ToolError(
+      'FORMAT_FAILED',
+      `${unwrapped.join(', ')} hold long comment lines that format rewraps: run format on them.`,
+      { files: unwrapped },
+    )
   if (gd.length > 0) await formatGdscript(ctx, gd, check)
   if (text.length > 0)
     requireSuccess(
@@ -289,7 +290,7 @@ export async function formatPaths(
 define({
   name: 'format',
   description:
-    'Format GDScript (rewrapping long comments), Markdown, JSON, YAML, TOML, CSS and TypeScript, and sort JSON keys. Run it on the files you changed before committing; check:true only reports, as the gate does. It waits its turn while another job holds the checkout (1800 s by default, the length of a scenario run; wait sets it), then fails with RESOURCE_BUSY naming that job. After writing GDScript it formats again until the output settles, and fails naming the file when the formatter keeps changing it (FORMAT_UNSETTLED). It refuses, changing nothing, while a file holds git conflict markers or is unmerged (FORMAT_CONFLICTED).',
+    'Format GDScript (rewrapping long comments), Markdown, JSON, YAML, TOML, CSS and TypeScript, and sort JSON keys. Run it on the files you changed before committing; check:true only reports, as the gate does, failing FORMAT_FAILED naming each script whose comments format would rewrap. It waits its turn while another job holds the checkout (1800 s by default, the length of a scenario run; wait sets it), then fails with RESOURCE_BUSY naming that job. After writing GDScript it formats again until the output settles, and fails naming the file when the formatter keeps changing it (FORMAT_UNSETTLED). It refuses, changing nothing, while a file holds git conflict markers or is unmerged (FORMAT_CONFLICTED).',
   schema: z
     .object({
       ...describedFiles,
@@ -328,7 +329,7 @@ define({
   positional: ['files'],
   exclusive: true,
   handler: (ctx, input) => {
-    rewrapFiles(ctx.ws, input.files)
+    rewrapFiles(ctx.ws, input.files, false)
     return { files: input.files }
   },
 })
