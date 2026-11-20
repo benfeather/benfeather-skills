@@ -25,10 +25,33 @@ function scripts(dir: string): Record<string, string> {
 
 // The names the bundle and helpers used before #164, each of which a project could declare.
 const oldNames = [
-  ...['Holder', 'Op', 'PropertyInfo', 'Sampler', 'Common', 'ClipDiff', 'BoundSave', 'Connections'],
-  ...['Link', 'Move', 'NodeRef', 'NodeRefs', 'PathRewrite', 'Placement', 'Plan', 'ReplacePlan'],
-  ...['ReplaceSteps', 'ResourceWrite', 'SavedValues', 'SaveProof', 'ScenePaths', 'SceneStates'],
-  ...['ShaderPins', 'ToolkitReaders', 'Transaction', 'ValueChecks', 'ValueFit'],
+  'Holder',
+  'Op',
+  'PropertyInfo',
+  'Sampler',
+  'Common',
+  'ClipDiff',
+  'BoundSave',
+  'Connections',
+  'Link',
+  'Move',
+  'NodeRef',
+  'NodeRefs',
+  'PathRewrite',
+  'Placement',
+  'Plan',
+  'ReplacePlan',
+  'ReplaceSteps',
+  'ResourceWrite',
+  'SavedValues',
+  'SaveProof',
+  'ScenePaths',
+  'SceneStates',
+  'ShaderPins',
+  'ToolkitReaders',
+  'Transaction',
+  'ValueChecks',
+  'ValueFit',
 ]
 
 // The toolkit's autoloads, as gd/tests/stubs stands them in for the GDScript tests.
@@ -106,18 +129,19 @@ func _initialize() -> void:
 it.skipIf(!canRun)(
   "the bundle and helpers load in a project declaring their scripts' old names",
   async () => {
-    const declared = oldNames.map((name) => [
+    const declared = oldNames.map((name): [string, string] => [
       `clash/${name}.gd`,
       `class_name ${name}\nextends RefCounted\n`,
     ])
-    const toolkitFiles = ['contract/coerce.gd', 'contract/declared_type_fitter.gd'].map((path) => [
-      `addons/godot_mcp_toolkit/${path}`,
-      readFileSync(join(toolkit, path), 'utf8'),
-    ])
-    const stubs = Object.entries(scripts(join(gd, 'tests', 'stubs'))).map(([name, text]) => [
-      `stubs/${name}`,
-      text,
-    ])
+    const toolkitFiles = ['contract/coerce.gd', 'contract/declared_type_fitter.gd'].map(
+      (path): [string, string] => [
+        `addons/godot_mcp_toolkit/${path}`,
+        readFileSync(join(toolkit, path), 'utf8'),
+      ],
+    )
+    const stubs = Object.entries(scripts(join(gd, 'tests', 'stubs'))).map(
+      ([name, text]): [string, string] => [`stubs/${name}`, text],
+    )
     const f = fixtures({
       'project.godot': project,
       'probe.gd': probe,
@@ -144,5 +168,5 @@ it('every type name the bundle and helpers declare carries the GodotDev prefix',
     .flatMap((files) => Object.values(files))
     .flatMap((text) => [...text.matchAll(declaration)].map((match) => match[1]))
   expect(names.length).toBeGreaterThan(0)
-  expect(names.filter((name) => !name?.startsWith('GodotDev'))).toEqual([])
+  expect(names.filter((name) => name?.startsWith('GodotDev') !== true)).toEqual([])
 })
