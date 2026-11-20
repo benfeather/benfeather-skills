@@ -40,6 +40,7 @@ it.each([
   ['an edited older shipped copy', `${unversioned}\n# local change\n`],
   ['an edited current copy', `# local change\n${stamp(shipped)}`],
   ['an edited stamped copy claiming a higher version', `const VERSION := 999\n${stamp(shipped)}`],
+  ['an unmarked copy claiming a higher version', `const VERSION := 999\n${shipped}`],
 ])('refuses to install over %s', async (_case, copy) => {
   const { root, file, editor } = project(copy)
   const install = installMcpExtension(root, editor)
@@ -192,6 +193,10 @@ it('keeps the compile error, its cause and a restore failure together, and still
   const { error, refreshed } = await failRollback(() => compileFailure)
   expect(error).toMatchObject({ code: 'EXTENSION_INVALID' })
   expect(error).toHaveProperty('message', expect.stringContaining('Compile failed'))
+  expect(error).toHaveProperty(
+    'message',
+    expect.stringMatching(/Rolling the install back also failed: .*EISDIR/u),
+  )
   expect(error).toHaveProperty('cause.errors', [
     compileFailure,
     expect.objectContaining({ code: 'ERR_FS_EISDIR' }),

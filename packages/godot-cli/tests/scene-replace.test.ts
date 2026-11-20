@@ -173,14 +173,14 @@ const shipped = () =>
   readFileSync(join(import.meta.dirname, '../gd/mcp_extension/godot_dev_mcp_extension.gd'), 'utf8')
 const shippedVersion = () => /^const VERSION := \d+$/mu.exec(shipped())?.[0] ?? ''
 
-/** The shipped source as godot-dev installs it, ending in its checksum trailer. */
-const stamped = () =>
-  `${shipped()}# godot-dev-sha256: ${createHash('sha256').update(shipped()).digest('hex')}\n`
+/** A script as godot-dev installs it, ending in its checksum trailer. */
+const stamp = (text: string) =>
+  `${text}# godot-dev-sha256: ${createHash('sha256').update(text).digest('hex')}\n`
 
 it('with the extension already current, makes only the replacement session', async () => {
   const { root, f } = project()
   mkdirSync(dirname(join(root, extensionPath)), { recursive: true })
-  writeFileSync(join(root, extensionPath), stamped())
+  writeFileSync(join(root, extensionPath), stamp(shipped()))
   await humanEditor(f, root)
   const input = { scene: 'level.tscn', node: 'Gun', newScene: 'rifle.tscn' }
   const result = await inProcess(root, 'scene replace-instance', input, f.env())
@@ -190,18 +190,18 @@ it('with the extension already current, makes only the replacement session', asy
 })
 
 it.each([
-  ['newer', 'const VERSION := 999', 'EXTENSION_INCOMPATIBLE'],
-  ['edited', `${shippedVersion()}\n# edited`, 'EXTENSION_UNRECOGNISED'],
+  ['newer', stamp('const VERSION := 999\n'), 'EXTENSION_INCOMPATIBLE'],
+  ['edited', `${shippedVersion()}\n# edited\n`, 'EXTENSION_UNRECOGNISED'],
 ])('refuses the %s copy of the extension it cannot use', async (_state, copy, code) => {
   const { root, f } = project()
   mkdirSync(dirname(join(root, extensionPath)), { recursive: true })
-  writeFileSync(join(root, extensionPath), `${copy}\n`)
+  writeFileSync(join(root, extensionPath), copy)
   await humanEditor(f, root)
   const input = { scene: 'level.tscn', node: 'Gun', newScene: 'rifle.tscn' }
   const result = await inProcess(root, 'scene replace-instance', input, f.env())
   expect(result.error?.code).toBe(code)
   expect(calls.flat().map((call) => call.name)).not.toContain(replaceTool)
-  expect(readFileSync(join(root, extensionPath), 'utf8')).toBe(`${copy}\n`)
+  expect(readFileSync(join(root, extensionPath), 'utf8')).toBe(copy)
 })
 
 const string = { type: 'string' }
@@ -218,7 +218,7 @@ it.each([
   ['lacks the save', [replaceCommand], 'EXTENSION_INCOMPATIBLE'],
 ])('with a newer extension that %s, checks it before replacing', async (_case, commands, code) => {
   const { root, f } = project()
-  const copy = shipped().replace(shippedVersion(), 'const VERSION := 999')
+  const copy = stamp(shipped().replace(shippedVersion(), 'const VERSION := 999'))
   mkdirSync(dirname(join(root, extensionPath)), { recursive: true })
   writeFileSync(join(root, extensionPath), copy)
   registered = commands

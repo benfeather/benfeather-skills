@@ -82,7 +82,6 @@ it('treats a stamped copy at the shipped VERSION with another body as newer', as
 it.each([
   ['absent', null],
   ['an unversioned newer', stamp("extends RefCounted\n# a newer godot-dev's helper\n")],
-  ['an unmarked newer', "extends RefCounted\n# a newer godot-dev's helper\n"],
 ])(
   'writes no script of a bundle whose main script is newer, with the helper %s',
   async (_case, helperCopy) => {

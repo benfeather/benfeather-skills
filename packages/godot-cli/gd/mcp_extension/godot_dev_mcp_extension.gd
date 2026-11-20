@@ -17,8 +17,9 @@ extends MCPToolkitExtension
 ## "scene_state: <state>.", the state unchanged, replaced_unsaved or unknown: the toolkit passes on
 ## only a failure's success, error, code and hint.
 
-## This file's version: godot-dev overwrites a project's copy only when that copy's is lower.
-const VERSION := 5
+## This file's version: godot-dev overwrites a project's copy only when that copy's is lower. Bump
+## it with every change: an installed copy with another body at the same version reads as newer.
+const VERSION := 6
 
 ## The scene state of a failure that left the scene as it was.
 const UNCHANGED := "unchanged"

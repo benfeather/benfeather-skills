@@ -93,11 +93,12 @@ function stateOf(match: ExtensionMatch, relation: Relation): ExtensionState {
     case 'current':
     case 'edited':
       return match
-    // Older installers wrote no trailer, so an unmarked copy in a newer bundle needs a live check.
-    case 'unmarked':
-      return relation === 'ahead' ? 'newer' : 'edited'
-    // A godot-dev copy with another body at the shipped version came from a newer godot-dev.
-    case 'recognised':
+    // Every pre-trailer release is in the frozen list, below every stamped one.
+    case 'legacy':
+      return 'older'
+    // A stamped copy with another body at the shipped version came from a newer godot-dev: the
+    // extension's VERSION is bumped with every change to it.
+    case 'stamped':
       return relation === 'behind' ? 'older' : 'newer'
     default:
       return match satisfies never

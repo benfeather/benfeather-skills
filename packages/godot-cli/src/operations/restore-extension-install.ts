@@ -53,17 +53,12 @@ async function attemptEach(steps: readonly (() => unknown)[]): Promise<unknown[]
 function failureWith(failure: unknown, errors: readonly unknown[]): Error {
   const original = failure instanceof Error ? failure : new Error(String(failure))
   if (errors.length === 0) return original
-  const all = new AggregateError(
-    [original, ...errors],
-    'The extension install and its rollback failed',
-  )
+  // The report shows only the message, so it carries the install's failure and each rollback's.
+  const rollback = errors.map((error) => (error instanceof Error ? error.message : String(error)))
+  const message = `${original.message} Rolling the install back also failed: ${rollback.join('; ')}`
+  const all = new AggregateError([original, ...errors], message)
   if (!(failure instanceof ToolError)) return all
-  const wrapped = new ToolError(
-    failure.code,
-    `${failure.message} Rolling the install back also failed.`,
-    failure.details,
-    failure.retryable,
-  )
+  const wrapped = new ToolError(failure.code, message, failure.details, failure.retryable)
   // ToolError's constructor takes no options, so the new error gets its cause after construction.
   Object.defineProperty(wrapped, 'cause', { value: all, writable: true, configurable: true })
   return wrapped

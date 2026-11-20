@@ -5,10 +5,11 @@ import { normaliseExtension } from './normalise-extension.ts'
 
 /**
  * How a project's copy of one shipped script matches it, before the bundle's version is weighed: a
- * recognised copy is one godot-dev wrote (a valid trailer, or a frozen legacy hash) with another
- * body, an unmarked copy has no trailer and no known hash, and an edited one has a broken trailer.
+ * stamped copy is one godot-dev wrote with a valid trailer and another body, a legacy copy is a
+ * frozen pre-trailer release (always older), and an edited one has a broken trailer or neither a
+ * trailer nor a known hash: only a hand can have made it.
  */
-export type ExtensionMatch = 'absent' | 'current' | 'recognised' | 'unmarked' | 'edited'
+export type ExtensionMatch = 'absent' | 'current' | 'stamped' | 'legacy' | 'edited'
 
 const trailer = '# godot-dev-sha256: '
 const hash = (body: Buffer) => createHash('sha256').update(body).digest('hex')
@@ -34,9 +35,9 @@ function matchOf(copy: Buffer | null, body: Buffer): ExtensionMatch {
   const bytes = normaliseExtension(copy)
   if (bytes.equals(body)) return 'current'
   const stampIndex = bytes.lastIndexOf(`\n${trailer}`)
-  if (stampIndex === -1) return legacyExtensionHashes.has(hash(bytes)) ? 'recognised' : 'unmarked'
+  if (stampIndex === -1) return legacyExtensionHashes.has(hash(bytes)) ? 'legacy' : 'edited'
   const signed = bytes.subarray(0, stampIndex + 1)
   const claimed = bytes.toString('latin1', stampIndex + 1 + trailer.length, bytes.length - 1)
   if (hash(signed) !== claimed) return 'edited'
-  return signed.equals(body) ? 'current' : 'recognised'
+  return signed.equals(body) ? 'current' : 'stamped'
 }
