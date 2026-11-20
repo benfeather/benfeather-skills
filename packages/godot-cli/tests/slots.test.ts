@@ -89,14 +89,15 @@ it('a waiting job says so in job list, job wait and doctor, and gets the slots o
   const wait = await execute('job wait', { id: job.record.id, timeout: 0.2 }, project.ws.root)
   expect(wait.error?.code).toBe('JOB_WAIT_TIMEOUT')
   expect(wait.error?.message).toContain(
-    'for 2 engine slots, which verify in the main checkout: 3 hold',
+    `for 2 engine slots, which verify (pid ${String(process.pid)}, since`,
   )
+  expect(wait.error?.message).toContain('in the main checkout: 3 hold')
   const report = poolReport(project.ws, godotPool(project.ws)) as {
     summary: string
     waiting: { operation: string }[]
   }
-  expect(report.summary).toBe(
-    '3 of 3 slots held by verify in the main checkout: 3; 1 launches waiting',
+  expect(report.summary).toMatch(
+    /^3 of 3 slots held by verify \(pid \d+, since .+\) in the main checkout: 3; 1 launches waiting$/u,
   )
   expect(report.waiting.map((w) => w.operation)).toEqual(['test'])
   const doctor = await execute('doctor', {}, project.ws.root)
