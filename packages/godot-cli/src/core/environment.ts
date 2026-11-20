@@ -16,6 +16,7 @@ import {
 } from 'dev-runtime'
 
 import { config } from './config.ts'
+import { desktopDisplay } from './desktop-display.ts'
 import { checkoutEditors } from './editors.ts'
 import { engineMemory, godotPool } from './engine-limits.ts'
 import { flakeDir, flakeRef } from './flake.ts'
@@ -303,16 +304,13 @@ export async function engine(
   })
 }
 
+/**
+ * The caller's environment, with the desktop session's display filled in from its sockets when it
+ * names none, so a window opens on the live session (see desktopDisplay).
+ */
 export function desktopEnvironment(): Record<string, string | undefined> {
   const env = cleanEnv()
+  if ((env['DISPLAY'] ?? '') !== '' || (env['WAYLAND_DISPLAY'] ?? '') !== '') return env
   const runtime = env['XDG_RUNTIME_DIR'] ?? `/run/user/${process.getuid?.() ?? 1000}`
-  if (
-    (env['DISPLAY'] ?? '') === '' &&
-    (env['WAYLAND_DISPLAY'] ?? '') === '' &&
-    existsSync(join(runtime, 'wayland-0'))
-  ) {
-    env['XDG_RUNTIME_DIR'] = runtime
-    env['WAYLAND_DISPLAY'] = 'wayland-0'
-  }
-  return env
+  return { ...env, ...desktopDisplay(runtime) }
 }
