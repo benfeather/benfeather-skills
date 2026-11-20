@@ -15,12 +15,12 @@ export type EngineRunInput = Readonly<{
 }>
 
 /**
- * Godot on the arguments, through the script runner, where displayPlan says (holding the GPU lease
- * for gpu), stopped at the first line engineRunStop names.
+ * Godot on the arguments, through the script runner, where displayPlan says (holding the whole GPU
+ * lease for gpu, as it may time frames), stopped at the first line engineRunStop names.
  */
 export function runEngine(ctx: Context, input: EngineRunInput): Promise<ProcessResult> {
   const plan = displayPlan(input.forward, ctx.env, input.render)
-  return withEngineTurn(ctx, plan.render, (turn, draw) => {
+  return withEngineTurn(ctx, plan.render, true, (turn, draw) => {
     const { forward, env } = throughRunner(plan.forward, turn.env)
     return draw(forward, {
       env,

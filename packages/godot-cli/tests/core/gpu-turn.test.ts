@@ -42,7 +42,7 @@ async function holdGpu() {
   cleanup.push(other.close)
   const granted = Promise.withResolvers<Readonly<Record<string, string | undefined>>>()
   const done = Promise.withResolvers<void>()
-  const held = withGpu(other.ws, 'gpu', { operation: 'render run' }, (env) => {
+  const held = withGpu(other.ws, 'gpu', { operation: 'render run', timed: true }, (env) => {
     granted.resolve(env)
     return done.promise
   })

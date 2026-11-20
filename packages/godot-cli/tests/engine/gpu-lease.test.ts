@@ -23,12 +23,17 @@ it('a GPU run waits while another repository’s job draws on the card, says whi
   const said = vi.spyOn(console, 'error').mockImplementation(() => {})
   let release = () => {}
   let holderEnv: Readonly<Record<string, string | undefined>> = {}
-  const holding = withGpu(other.ws, 'gpu', { env: { GODOT_DEV_JOB_DIR: job.directory } }, (env) => {
-    holderEnv = env
-    return new Promise<void>((resolve) => {
-      release = resolve
-    })
-  })
+  const holding = withGpu(
+    other.ws,
+    'gpu',
+    { env: { GODOT_DEV_JOB_DIR: job.directory }, timed: true },
+    (env) => {
+      holderEnv = env
+      return new Promise<void>((resolve) => {
+        release = resolve
+      })
+    },
+  )
   await until(() => Object.keys(holderEnv).length > 0)
 
   let timed = false

@@ -16,17 +16,18 @@ export type DrawEngine = (
 /**
  * Runs `action` in a turn for `render`: holding the machine's GPU lease for gpu (withGpuTurn, which
  * sets the checkout lease down while it waits and fails GPU_NOT_INHERITED where waiting would break
- * the lock order). The action gets the context as the turn left it, whose env holds the grant, and
- * `draw`, which runs Godot headless or on a private display started for it. Whatever the action
- * reads from the tree (the import cache, a project snapshot), it reads after the wait, on the tree
- * it took back.
+ * the lock order), all of it when `timed`. The action gets the context as the turn left it, whose
+ * env holds the grant, and `draw`, which runs Godot headless or on a private display started for
+ * it. Whatever the action reads from the tree (the import cache, a project snapshot), it reads
+ * after the wait, on the tree it took back.
  */
 export function withEngineTurn<T>(
   ctx: Context,
   render: Render,
+  timed: boolean,
   action: (turn: Context, draw: DrawEngine) => Promise<T>,
 ): Promise<T> {
-  return withGpuTurn(ctx, render, { env: ctx.env, signal: ctx.signal }, (leased) =>
+  return withGpuTurn(ctx, render, { env: ctx.env, signal: ctx.signal, timed }, (leased) =>
     action({ ...ctx, env: { ...leased } }, (args, options) =>
       withDisplay(render, options.env, ctx.signal, (drawn) =>
         engine(ctx.ws, args, { ...options, env: { ...drawn }, signal: ctx.signal }),

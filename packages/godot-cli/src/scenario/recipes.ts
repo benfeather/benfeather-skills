@@ -65,6 +65,12 @@ const recipeSchema = z
       .describe(
         "The scenario is a sweep, not a check: a human-judged tuning sweep, shot set or performance measurement, whose verdict is read by eye or from its numbers, not from its tally. scenario affected and merge never pick one, by its covers or by what it loads; it plays only by name, and the check budget (scenarios.checkBudget) doesn't hold it. Its covers name what it shoots or measures, which scenario affected lists apart under sweeps. Default false: a check. (Not godot-dev seed sweep's seed sweeps.)",
       ),
+    timed: z
+      .boolean()
+      .optional()
+      .describe(
+        "The scenario times frames on the card (frame times, hitches, a host's cost), so a run drawn on the GPU takes both slots of the machine's GPU lease and draws alone: another job's drawing would get into its times. Default false: a drawn run takes one slot and shares the card with one other run that makes pictures, as a settled shot is the same however busy the card is.",
+      ),
     timeout: z
       .number()
       .positive()
@@ -179,6 +185,7 @@ export function recipeLine(name: string, recipe: RecipeView): string {
       ? `shots to ${defaultShotFolder(name, 'STAMP')} unless --out or --video`
       : '',
     recipe.sweep === true ? 'sweep' : '',
+    recipe.timed === true ? 'timed' : '',
     recipe.render === undefined ? '' : `render ${recipe.render}`,
     (recipe.timeout ?? 0) === 0 ? '' : `timeout ${recipe.timeout} s`,
     recipe.fixedFps === undefined ? '' : `stepped at ${recipe.fixedFps} fps`,
