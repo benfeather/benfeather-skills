@@ -3,10 +3,17 @@
 // checkout lease is built on the same primitives.
 
 import { randomUUID } from 'node:crypto'
-import { mkdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs'
+import {
+  linkSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 
-import { atomicJson } from './json-file.ts'
 import { alive, processIdentity } from './process-identity.ts'
 import { ToolError } from './tool-error.ts'
 
@@ -61,7 +68,7 @@ export function isAbandoned(directory: string): boolean {
   try {
     return Date.now() - statSync(directory).mtimeMs > 5000
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
+    if (errorCode(error) === 'ENOENT') return false
     throw error
   }
 }
@@ -75,12 +82,39 @@ export function isStale(directory: string, current: LockOwner | undefined): bool
 export function takeLock(directory: string, owner: LockOwner): boolean {
   try {
     mkdirSync(directory)
-    atomicJson(join(directory, 'owner.json'), owner)
+  } catch (error) {
+    if (errorCode(error) === 'EEXIST') return false
+    throw error
+  }
+  return claimLock(directory, owner)
+}
+
+/**
+ * Writes `owner` into the lock directory just made, unless the take was lost: a slow taker's
+ * directory can pass for abandoned, so a waiter may recover it (ENOENT) and another take it before
+ * this write lands (EEXIST). The hard link never replaces an owner.json, so one take holds.
+ */
+function claimLock(directory: string, owner: LockOwner): boolean {
+  const file = join(directory, 'owner.json')
+  const temp = `${file}.${randomUUID()}.tmp`
+  try {
+    writeFileSync(temp, `${JSON.stringify(owner, null, 2)}\n`, { mode: 0o600 })
+    linkSync(temp, file)
     return true
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
-    return false
+    const code = errorCode(error)
+    if (code === 'ENOENT' || code === 'EEXIST') return false
+    throw error
+  } finally {
+    // Only the temporary file is surely this take's: the directory may now be another's.
+    rmSync(temp, { force: true })
   }
+}
+
+function errorCode(error: unknown): string | undefined {
+  return error instanceof Error && 'code' in error && typeof error.code === 'string'
+    ? error.code
+    : undefined
 }
 
 /** The owner recorded in `file` of a lock directory, or undefined while it is being written. */
