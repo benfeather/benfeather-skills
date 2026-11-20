@@ -127,6 +127,6 @@ export function giveUpIfLate(
       })),
       queued: ahead.length,
     },
-    true,
+    { retryable: true },
   )
 }

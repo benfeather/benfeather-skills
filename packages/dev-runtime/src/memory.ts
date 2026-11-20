@@ -172,6 +172,6 @@ export function assertMemoryRoom(floor: Readonly<MemoryFloor>): void {
     'LOW_MEMORY',
     `${gigabytes(available)} GB of memory available, under the ${floor.floorGB} GB an engine run needs to start (${floor.setting}). Wait for other runs to finish, or stop what holds the memory: ${floor.advice}`,
     { availableGB: gigabytes(available), floorGB: floor.floorGB },
-    true,
+    { retryable: true },
   )
 }

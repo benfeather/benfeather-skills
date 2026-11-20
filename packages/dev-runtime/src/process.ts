@@ -260,7 +260,7 @@ export async function waitForLog(
         'WAIT_TIMEOUT',
         `No line matched ${pattern} in ${path}`,
         text.slice(-2000),
-        true,
+        { retryable: true },
       )
     await Bun.sleep(100)
   }

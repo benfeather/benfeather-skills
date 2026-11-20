@@ -127,6 +127,6 @@ function busyLock(directory: string, command: string, holder: LockOwner | undefi
     'RESOURCE_BUSY',
     `${command} gave up at its deadline waiting for ${directory}, which ${by} holds; run it again.`,
     { lock: directory, holder: holder ?? null },
-    true,
+    { retryable: true },
   )
 }
