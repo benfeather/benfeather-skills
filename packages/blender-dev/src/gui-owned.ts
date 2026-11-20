@@ -85,7 +85,7 @@ export function lockPort(
 }
 
 /** Whether `a` and `b` record one start: the same supervisor process. */
-export const sameStart = (a: Readonly<OwnedGui>, b: Readonly<OwnedGui>) =>
+export const sameStart = (a: Readonly<OwnedGui>, b: Readonly<OwnedGui>): boolean =>
   a.supervisor === b.supervisor && a.supervisorIdentity === b.supervisorIdentity
 
 /** Forgets `record`'s GUI Blender, unless its port's record is already another start's. */

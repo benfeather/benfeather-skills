@@ -36,7 +36,7 @@ describe('the records of GUI Blenders blender-dev started', () => {
   it('forget a start whose supervisor has exited when read', async () => {
     const port = await freePort()
     own(env, record(port, exited()))
-    const path = join(env['XDG_CACHE_HOME'] ?? '', 'blender-dev', 'gui', `port-${port}.json`)
+    const path = join(String(env['XDG_CACHE_HOME']), 'blender-dev', 'gui', `port-${port}.json`)
     expect(existsSync(path)).toBe(true)
     expect(ownedAll(env)).toEqual([])
     expect(existsSync(path)).toBe(false)

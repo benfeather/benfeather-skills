@@ -1,4 +1,3 @@
-import { spawn } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -153,8 +152,8 @@ describe('GUI Blender that fails after it starts', () => {
       code: 'ADDON_MISSING',
     })
     const dir = join(ws.state, 'gui')
-    const status = readdirSync(dir).find((name) => name.endsWith('.status.json')) ?? ''
-    const { pid } = JSON.parse(readFileSync(join(dir, status), 'utf8')) as { pid: number }
+    const status = readdirSync(dir).find((name) => name.endsWith('.status.json'))
+    const { pid } = JSON.parse(readFileSync(join(dir, String(status)), 'utf8')) as { pid: number }
     expect(alive(pid)).toBe(false)
   })
 
@@ -216,18 +215,17 @@ describe('two gui calls on one port', () => {
     const ws = checkout(s.cwd)
     const port = await freePort()
     started.push({ s, port })
-    const both = await Promise.all([
+    const [a, b] = await Promise.all([
       launchGui(s, ws, { port, timeoutS: 20 }),
       launchGui(s, ws, { port, timeoutS: 20 }),
     ])
-    const [pid] = both.map((ready) => ready.pid)
-    expect(both.map((ready) => ready.pid)).toEqual([pid, pid])
-    expect(both.map((ready) => ready.reused).sort()).toEqual([false, true])
-    expect(both.every((ready) => ready.owned)).toBe(true)
+    expect(b.pid).toBe(a.pid)
+    expect([a, b].filter((ready) => ready.reused)).toHaveLength(1)
+    expect([a.owned, b.owned]).toEqual([true, true])
     expect(pool(ws).held).toBe(1)
-    expect(ownedOn(s.env, port)?.pid).toBe(pid)
+    expect(ownedOn(s.env, port)?.pid).toBe(a.pid)
     await stopGui(s, port)
-    expect(alive(pid ?? 0)).toBe(false)
+    expect(alive(a.pid)).toBe(false)
     expect(pool(ws).held).toBe(0)
   })
 
@@ -255,9 +253,7 @@ describe('two gui calls on one port', () => {
     const port = await freePort()
     started.push({ s, port })
     const first = await launchGui(s, ws, { port, timeoutS: 20 })
-    const record = ownedOn(s.env, port)
-    if (record === null) throw new Error('no record')
-    own(s.env, { ...record, pid: null, identity: null })
+    own(s.env, { ...(ownedOn(s.env, port) as OwnedGui), pid: null, identity: null })
     expect(await launchGui(s, ws, { port, timeoutS: 5 })).toMatchObject({
       reused: true,
       owned: true,
@@ -271,18 +267,20 @@ describe.skipIf(scopeSupport(process.env) !== 'systemd')('gui stop and systemd s
     const s = gui('listen')
     const port = await freePort()
     const unit = `blender-dev-test-${process.pid}-${port}.scope`
-    const held = spawn(
+    const held = Bun.spawn([
       'systemd-run',
-      ['--user', '--scope', '--quiet', `--unit=${unit}`, 'sleep', '300'],
-      {
-        stdio: 'ignore',
-      },
-    )
+      '--user',
+      '--scope',
+      '--quiet',
+      `--unit=${unit}`,
+      'sleep',
+      '300',
+    ])
     await Bun.sleep(500)
-    const supervisor = spawn('sleep', ['300'], { stdio: 'ignore' })
-    own(s.env, ownedRecord(port, supervisor.pid ?? 0, unit))
+    const supervisor = Bun.spawn(['sleep', '300'])
+    own(s.env, ownedRecord(port, supervisor.pid, unit))
     expect(await stopGui(s, port)).toMatchObject({ stopped: true })
-    await Bun.sleep(300)
-    expect(held.exitCode ?? held.signalCode).not.toBeNull()
+    await Promise.race([held.exited, Bun.sleep(3000)])
+    expect(held.signalCode).toBe('SIGTERM')
   })
 })

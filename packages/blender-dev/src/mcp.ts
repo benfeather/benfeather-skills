@@ -60,7 +60,8 @@ function parsed(bytes: Buffer): Answer {
   } catch {
     answer = null
   }
-  if (isRecord(answer) && answer['status'] === 'ok') return { kind: 'mcp', result: answer['result'] }
+  if (isRecord(answer) && answer['status'] === 'ok')
+    return { kind: 'mcp', result: answer['result'] }
   if (isRecord(answer) && answer['status'] === 'error')
     return { kind: 'error', message: String(answer['message']) }
   return { kind: 'other', reason: 'the answer is not the MCP add-on’s' }
@@ -109,7 +110,8 @@ export async function probe(
 > {
   const answer = await execute(port, sessionCode, timeoutMs)
   if (answer.kind === 'none' || answer.kind === 'other') return answer
-  if (answer.kind === 'error') return { kind: 'other', reason: `an error answer: ${answer.message}` }
+  if (answer.kind === 'error')
+    return { kind: 'other', reason: `an error answer: ${answer.message}` }
   const session = asSession(answer.result)
   return session === null
     ? { kind: 'other', reason: 'an answer not shaped as a Blender session' }

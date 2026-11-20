@@ -32,7 +32,7 @@ describe('the GUI supervisor', () => {
 
   it('answers in the status file when the display fails, and runs Blender until it exits', async () => {
     const blender = fakeBlender()
-    vi.stubEnv('PATH', withFakes(blender).PATH)
+    vi.stubEnv('PATH', withFakes(blender)['PATH'])
     vi.stubEnv('BLENDER_DEV_GUI_MEMORY_GB', '0')
     vi.stubEnv('FAKE_XVFB', 'fail')
     const failed = await request(blender, scratch())

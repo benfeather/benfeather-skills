@@ -134,10 +134,13 @@ export function guiSession(
 }
 
 /** A scratch folder for one test's files. */
-export const scratch = () => mkdtempSync(join(tmpdir(), 'blender-dev-tests', 'scratch-'))
+export const scratch = (): string => mkdtempSync(join(tmpdir(), 'blender-dev-tests', 'scratch-'))
 
 /** An environment with the stand-in Xvfb beside `blender` first on PATH. */
-export const withFakes = (blender: string, extra: Readonly<Record<string, string>> = {}) => ({
+export const withFakes = (
+  blender: string,
+  extra: Readonly<Record<string, string>> = {},
+): Record<string, string | undefined> => ({
   ...process.env,
   PATH: `${dirname(blender)}:${process.env['PATH'] ?? ''}`,
   ...extra,

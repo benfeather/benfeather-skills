@@ -7,9 +7,8 @@
 // `gui` returns once the add-on answers on the port, reusing a session already answering there,
 // and records what it starts so `gui stop` closes only those.
 
-import { spawn, type SpawnOptions } from 'node:child_process'
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 
 import {
   alive,
@@ -17,7 +16,6 @@ import {
   memoryLimit,
   processIdentity,
   readJson,
-  scopeSupport,
   ToolError,
   type MemoryLimit,
   type Workspace,
@@ -26,7 +24,9 @@ import {
 import { findBlender } from './blender.ts'
 import { runLog, type Session } from './execute.ts'
 import { requireXvfb } from './gui-display.ts'
-import { disown, lockPort, own, ownedOn, sameStart, type OwnedGui } from './gui-owned.ts'
+import { lockPort, own, ownedOn, sameStart, type OwnedGui } from './gui-owned.ts'
+import { startSupervisor, stopOwned } from './gui-process.ts'
+export { stopGui } from './gui-process.ts'
 import { probe, type BlenderSession } from './mcp.ts'
 
 /** GUI Blender's resident limit, in GB, when BLENDER_DEV_GUI_MEMORY_GB doesn't set one. */
@@ -118,57 +118,9 @@ function requireDisplay(env: Readonly<Record<string, string | undefined>>): void
 }
 
 /** The last lines of `log`, or a note that it is empty. */
-function tail(log: string): string {
+export function tail(log: string): string {
   const text = existsSync(log) ? readFileSync(log, 'utf8').trim() : ''
   return text === '' ? '(the log is empty)' : text.split('\n').slice(-15).join('\n')
-}
-
-/** The supervisor `startSupervisor` started: its pid, and its systemd scope where it has one. */
-interface Supervisor {
-  readonly pid: number
-  readonly unit: string | null
-}
-
-/**
- * Starts the supervisor on `request` in its own session and, where systemd runs, its own scope, so
- * it and Blender outlive the call (and the cgroup) that started them, and stopping the scope stops
- * it and its Xvfb. Its own errors go to `log`, Blender's log, so a supervisor that fails leaves its
- * reason there.
- */
-function startSupervisor(ws: Workspace, path: string, log: string, env: Session['env']): Supervisor {
-  const worker = [resolve(import.meta.dirname, 'gui-worker.ts'), path]
-  mkdirSync(dirname(log), { recursive: true })
-  const out = openSync(log, 'a', 0o600)
-  const options: SpawnOptions = {
-    cwd: ws.root,
-    env: { ...env },
-    detached: true,
-    stdio: ['ignore', out, out],
-  }
-  const unit =
-    scopeSupport(env) === 'systemd'
-      ? `blender-dev-gui-supervisor-${process.pid}-${Date.now()}.scope`
-      : null
-  const argv =
-    unit === null
-      ? [process.execPath, ...worker]
-      : [
-          'systemd-run',
-          '--user',
-          '--scope',
-          '--quiet',
-          '--collect',
-          `--unit=${unit}`,
-          '--',
-          process.execPath,
-          ...worker,
-        ]
-  const child = spawn(argv[0] ?? process.execPath, argv.slice(1), options)
-  closeSync(out)
-  child.unref()
-  if (child.pid === undefined)
-    throw new ToolError('GUI_NOT_STARTED', 'The GUI supervisor could not be started.')
-  return { pid: child.pid, unit }
 }
 
 /** What gui_start.py wrote, once it has. */
@@ -267,8 +219,8 @@ async function awaitReady(
 }
 
 /**
- * Whether `owned` is the Blender `found` answers as, recording its pid when its start hadn't yet:
- * a session another call started, reused before that call saw it answer.
+ * Whether `owned` is the Blender `found` answers as, recording its pid when its start hadn't yet: a
+ * session another call started, reused before that call saw it answer.
  */
 function ownedSession(
   env: Session['env'],
@@ -367,11 +319,7 @@ async function claim(
 }
 
 /** Starts GUI Blender's supervisor on `options`, and records it. */
-function startOn(
-  session: Readonly<Session>,
-  ws: Workspace,
-  options: Readonly<GuiOptions>,
-): Start {
+function startOn(session: Readonly<Session>, ws: Workspace, options: Readonly<GuiOptions>): Start {
   const { port } = options
   const blender = findBlender(session.env)
   // Xvfb is Linux's: elsewhere Blender opens on the desktop.
@@ -420,71 +368,10 @@ async function readyOrStop(env: Session['env'], start: Readonly<Start>, timeoutS
   } catch (error) {
     // Its record as it stands, Blender's pid included once known, unless another start's.
     const current = ownedOn(env, start.record.port)
-    await stopOwned(env, current !== null && sameStart(current, start.record) ? current : start.record)
+    await stopOwned(
+      env,
+      current !== null && sameStart(current, start.record) ? current : start.record,
+    )
     throw error
   }
-}
-
-/** The systemd scope Blender runs in, from its supervisor's marker, once it has started. */
-function blenderUnit(record: Readonly<OwnedGui>): string | null {
-  const { marker } = readJson<GuiRequest>(record.request)
-  if (!existsSync(marker)) return null
-  const { command } = readJson<{ command?: readonly string[] }>(marker)
-  const flag = command?.find((arg) => arg.startsWith('--unit='))
-  return flag === undefined ? null : `${flag.slice('--unit='.length)}.scope`
-}
-
-/**
- * Stops the systemd scopes of `record`'s supervisor and Blender, which it named: whatever the
- * signals left, such as a Blender whose pid was never recorded or an Xvfb whose supervisor was
- * killed. Scopes that are gone are skipped.
- */
-function stopScopes(env: Session['env'], record: Readonly<OwnedGui>): void {
-  const units = [record.unit, existsSync(record.request) ? blenderUnit(record) : null].filter(
-    (unit) => unit !== null,
-  )
-  if (units.length === 0 || scopeSupport(env) !== 'systemd') return
-  Bun.spawnSync(['systemctl', '--user', 'stop', '--quiet', ...units], {
-    env: { ...env },
-    stdout: 'ignore',
-    stderr: 'ignore',
-  })
-}
-
-/**
- * Stops the GUI Blender `record` names, and forgets it: SIGTERM to its supervisor, which stops
- * Blender with it (or gives up its slot wait), then SIGKILL to what still runs ten seconds on, then
- * the scopes they ran in.
- */
-async function stopOwned(env: Session['env'], record: Readonly<OwnedGui>): Promise<void> {
-  const blender = () =>
-    record.pid !== null && record.identity !== null && alive(record.pid, record.identity)
-  const supervisor = () => alive(record.supervisor, record.supervisorIdentity)
-  const signal = (pid: number, name: NodeJS.Signals) => {
-    try {
-      process.kill(pid, name)
-    } catch {
-      // Gone already.
-    }
-  }
-  if (supervisor()) signal(record.supervisor, 'SIGTERM')
-  else if (blender() && record.pid !== null) signal(record.pid, 'SIGTERM')
-  for (let i = 0; i < 100 && (supervisor() || blender()); i++) await Bun.sleep(100)
-  if (blender() && record.pid !== null) signal(record.pid, 'SIGKILL')
-  if (supervisor()) signal(record.supervisor, 'SIGKILL')
-  stopScopes(env, record)
-  await disown(env, record)
-}
-
-/** Closes the GUI Blender blender-dev started on `port`; never one it didn't start. */
-export async function stopGui(session: Readonly<Session>, port: number): Promise<unknown> {
-  const record = ownedOn(session.env, port)
-  if (record === null)
-    return {
-      stopped: false,
-      port,
-      note: `No GUI Blender blender-dev started runs on port ${port}, so nothing was closed: a session it didn't start is never closed.`,
-    }
-  await stopOwned(session.env, record)
-  return { stopped: true, port, pid: record.pid ?? record.supervisor }
 }
