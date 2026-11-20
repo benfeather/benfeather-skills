@@ -2,6 +2,9 @@
 import { readFileSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { vi } from 'vitest'
+
+import { heartbeatTiming } from '../src/heartbeat.ts'
 import { Job, type Workspace } from '../src/index.ts'
 import { jobHeartbeat } from '../src/job-heartbeat.ts'
 
@@ -26,4 +29,15 @@ export function foreignJob(ws: Readonly<Workspace>): { id: string; directory: st
 export function beatAgo(directory: string, ageMs: number): void {
   const at = new Date(Date.now() - ageMs)
   utimesSync(jobHeartbeat(directory), at, at)
+}
+
+/** What `look` sees once this process has watched the heartbeats it saw go untouched for staleMs. */
+export function staleLater<T>(look: () => T): T {
+  const now = performance.now()
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(now + heartbeatTiming.staleMs + 1)
+  try {
+    return look()
+  } finally {
+    clock.mockRestore()
+  }
 }

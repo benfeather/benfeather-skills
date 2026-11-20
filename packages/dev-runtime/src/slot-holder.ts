@@ -4,8 +4,9 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
+import { holderGone } from './holder-gone.ts'
 import type { Job } from './jobs.ts'
-import { alive, processIdentity } from './process-identity.ts'
+import { processRecord } from './process-record.ts'
 import { readRecord, type Pool, type SlotHolder } from './slot-pool.ts'
 import type { Workspace } from './workspace.ts'
 
@@ -16,8 +17,9 @@ export function inherited(
 ): SlotHolder | undefined {
   const token = env?.[pool.variable] ?? process.env[pool.variable]
   if (token === undefined || !/^[\w-]+$/u.test(token)) return undefined
-  const holder = readRecord(join(pool.directory, 'holders', `${token}.json`))
-  return holder !== undefined && alive(holder.pid, holder.identity) ? holder : undefined
+  const path = join(pool.directory, 'holders', `${token}.json`)
+  const holder = readRecord(path)
+  return holder !== undefined && !holderGone(path, holder) ? holder : undefined
 }
 
 /** A launch's grant record, before it is granted. */
@@ -34,8 +36,7 @@ export function holderRecord(
   const { job, parent } = slots
   return {
     token: randomUUID(),
-    pid: process.pid,
-    identity: processIdentity(process.pid),
+    ...processRecord(process.pid),
     slots: slots.extra,
     covers: slots.need,
     operation,

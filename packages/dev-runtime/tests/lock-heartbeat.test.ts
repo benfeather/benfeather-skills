@@ -12,8 +12,9 @@ import { join } from 'node:path'
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { isStale, newOwner, readOwner, takeLock } from '../src/index.ts'
-import { elsewhere } from './foreign-job.ts'
+import { heartbeatTiming } from '../src/heartbeat.ts'
+import { isStale, newOwner, readOwner, releaseLock, takeLock } from '../src/index.ts'
+import { elsewhere, staleLater } from './foreign-job.ts'
 
 const made: string[] = []
 afterEach(() => {
@@ -32,9 +33,10 @@ function foreignLock(ageMs: number): string {
   return directory
 }
 
-it('a lock whose holder, in another pid namespace, stopped beating is stale', () => {
+it('a lock whose holder, in another pid namespace, stopped beating is stale once watched for staleMs', () => {
   const directory = foreignLock(10 * 60_000)
-  expect(isStale(directory, readOwner(directory))).toBe(true)
+  expect(isStale(directory, readOwner(directory))).toBe(false)
+  expect(staleLater(() => isStale(directory, readOwner(directory)))).toBe(true)
 })
 
 it('a lock whose holder, in another pid namespace, still beats is held', () => {
@@ -73,6 +75,20 @@ describe('beating', () => {
     utimesSync(file, long, long)
     vi.advanceTimersByTime(60_000)
     expect(ageMs()).toBeGreaterThan(10 * 60_000)
+  })
+
+  it('a holder is told when its lock is taken from it, and not once it has given it up', () => {
+    const directory = join(mkdtempSync(join(tmpdir(), 'lock-heartbeat-')), 'lease')
+    made.push(join(directory, '..'))
+    const [first, second] = [newOwner('engine run'), newOwner('engine run')]
+    const [firstLost, secondLost] = [vi.fn<() => void>(), vi.fn<() => void>()]
+    expect(takeLock(directory, first, firstLost)).toBe(true)
+    releaseLock(directory, first.token)
+    expect(takeLock(directory, second, secondLost)).toBe(true)
+    writeFileSync(join(directory, 'owner.json'), JSON.stringify(newOwner('engine run')))
+    vi.advanceTimersByTime(heartbeatTiming.beatMs)
+    expect(firstLost).not.toHaveBeenCalled()
+    expect(secondLost).toHaveBeenCalledOnce()
   })
 
   it('a beat that fails for a reason other than a missing lock keeps beating at the next one', () => {

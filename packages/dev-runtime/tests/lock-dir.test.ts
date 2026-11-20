@@ -47,7 +47,7 @@ it('a take whose lock a waiter recovers while it writes its owner is not taken, 
   const lock = lockDirectory()
   const owner = newOwner('slow taker')
   race.afterWrite = () => {
-    recoverLock(lock)
+    recoverLock(lock, readOwner(lock))
   }
   expect(takeLock(lock, owner)).toBe(false)
   expect(takeLock(lock, owner)).toBe(true)
@@ -59,9 +59,20 @@ it('a take whose lock is recovered and taken by another before it writes its own
   const slow = newOwner('slow taker')
   const next = newOwner('next taker')
   race.beforeWrite = () => {
-    recoverLock(lock)
+    recoverLock(lock, readOwner(lock))
     expect(takeLock(lock, next)).toBe(true)
   }
   expect(takeLock(lock, slow)).toBe(false)
   expect(readOwner(lock)?.token).toBe(next.token)
+})
+
+it("a second waiter's recovery of a stale lock leaves the first waiter's fresh take", () => {
+  const lock = lockDirectory()
+  const stale = { ...newOwner('dead holder'), pid: 2147483647 }
+  const first = newOwner('first waiter')
+  // The first waiter has recovered the stale take and taken the lock; the second judged it stale
+  // just before.
+  expect(takeLock(lock, first)).toBe(true)
+  recoverLock(lock, stale)
+  expect(readOwner(lock)?.token).toBe(first.token)
 })

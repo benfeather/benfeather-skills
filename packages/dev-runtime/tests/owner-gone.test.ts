@@ -6,7 +6,7 @@ import { inspectJob } from '../src/index.ts'
 import { jobHeartbeat } from '../src/job-heartbeat.ts'
 import { jobPoll } from '../src/job-poll.ts'
 import { checkout } from './fixtures.ts'
-import { beatAgo, foreignJob } from './foreign-job.ts'
+import { beatAgo, foreignJob, staleLater } from './foreign-job.ts'
 
 const closing: (() => void)[] = []
 afterEach(() => {
@@ -19,11 +19,12 @@ function scratch() {
   return ws
 }
 
-it('a job whose owner, in another pid namespace, stopped its heartbeat reads interrupted', () => {
+it('a job whose owner, in another pid namespace, stopped its heartbeat reads interrupted once watched for staleMs', () => {
   const ws = scratch()
   const { id, directory } = foreignJob(ws)
   beatAgo(directory, 10 * 60_000)
-  expect(inspectJob(ws, id).state).toBe('interrupted')
+  expect(inspectJob(ws, id).state).toBe('running')
+  expect(staleLater(() => inspectJob(ws, id).state)).toBe('interrupted')
 })
 
 it('a job whose owner, in another pid namespace, keeps its heartbeat reads running', () => {
