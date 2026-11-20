@@ -9,13 +9,14 @@ afterEach(() => {
   for (const f of fixtures.splice(0)) f.close()
 })
 
-it('sweep needs a script, given or configured, and one that exists', async () => {
+it('seed sweep needs a script, given or configured, and one that exists', async () => {
   const f = fixture()
   fixtures.push(f)
-  expect((await execute('sweep', { first: 0, count: 2 }, f.ws.root)).error?.code).toBe(
+  expect((await execute('seed sweep', { first: 0, count: 2 }, f.ws.root)).error?.code).toBe(
     'FEATURE_NOT_CONFIGURED',
   )
   expect(
-    (await execute('sweep', { first: 0, count: 2, script: 'missing.gd' }, f.ws.root)).error?.code,
+    (await execute('seed sweep', { first: 0, count: 2, script: 'missing.gd' }, f.ws.root)).error
+      ?.code,
   ).toBe('FILE_NOT_FOUND')
 })

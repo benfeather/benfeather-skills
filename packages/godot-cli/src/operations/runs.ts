@@ -68,7 +68,8 @@ function sweepShard(
 }
 
 define({
-  name: 'sweep',
+  name: 'seed sweep',
+  aliases: ['sweep'],
   description:
     "Run a seed sweep script over a range of seeds in parallel, network-isolated shards, and fail on any failed seed or engine error. Each shard takes a slot of the machine's Godot pool, so shards past the free slots wait.",
   schema: z

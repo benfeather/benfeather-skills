@@ -5,7 +5,8 @@ import { z } from 'zod'
 
 import { fields, fieldType, flag, INPUT_HELP } from './arguments.ts'
 import { present } from './narrow.ts'
-import { callContract, operations, type Operation } from './operations.ts'
+import { aliases, deprecationNotice } from './operation-names.ts'
+import { callContract, operations, withOperationHint, type Operation } from './operations.ts'
 
 export { parseArguments } from './arguments.ts'
 
@@ -47,25 +48,38 @@ export type RunOperation = (
 
 interface CommandNode {
   op?: Operation
+  /** The deprecated alias this node's words are, routed to `op`. */
+  alias?: string
   readonly children: Map<string, CommandNode>
+}
+
+/** The node `name`'s words lead to from `root`, made on the way where missing. */
+function nodeAt(root: CommandNode, name: string): CommandNode {
+  let parent = root
+  for (const word of name.split(' ')) {
+    const child = parent.children.get(word) ?? { children: new Map<string, CommandNode>() }
+    parent.children.set(word, child)
+    parent = child
+  }
+  return parent
 }
 
 function operationTree(): CommandNode {
   const root: CommandNode = { children: new Map() }
-  for (const op of operations.values()) {
-    let parent = root
-    for (const word of op.name.split(' ')) {
-      const child = parent.children.get(word) ?? { children: new Map<string, CommandNode>() }
-      parent.children.set(word, child)
-      parent = child
-    }
-    parent.op = op
+  for (const op of operations.values()) nodeAt(root, op.name).op = op
+  // An operation of the alias's own name, a project's, keeps its words.
+  for (const [alias, target] of aliases) {
+    const op = operations.get(target)
+    if (op === undefined || operations.has(alias)) continue
+    Object.assign(nodeAt(root, alias), { op, alias })
   }
   return root
 }
 
 // A group such as `check` has no operation of its own; its help line names its subcommands.
 function description(node: Readonly<CommandNode>): string | undefined {
+  if (node.alias !== undefined && node.op)
+    return `Deprecated: the old name of ${node.op.name}; call ${node.op.name}.`
   const own = node.op?.description
   if ((own !== undefined && own !== '') || node.children.size === 0) return own
   return [...node.children.keys()].join(', ')
@@ -79,7 +93,7 @@ function command(
     [...node.children].map(([word, child]): [string, CommandDef] => {
       const about = description(child)
       const childMeta = {
-        name: child.op?.name ?? word,
+        name: child.alias ?? child.op?.name ?? word,
         ...(about === undefined ? {} : { description: about }),
       }
       return [word, command(childMeta, child)]
@@ -117,8 +131,14 @@ export async function runCommandLine(argv: readonly string[], run: RunOperation)
     depth++
   }
   const [next] = argv.slice(depth)
-  if (node.op) await run(node.op, argv.slice(depth), () => renderUsage(cmd))
-  else if (next !== undefined && !next.startsWith('-'))
+  const { op, alias } = node
+  if (op) {
+    if (alias !== undefined) console.error(deprecationNotice(alias, op.name))
+    // Its arguments failed to parse: perhaps the caller meant another operation ending in its word.
+    await run(op, argv.slice(depth), () => renderUsage(cmd)).catch((error: unknown) => {
+      throw withOperationHint(error, op.name)
+    })
+  } else if (next !== undefined && !next.startsWith('-'))
     throw new ToolError(
       'INVALID_ARGUMENT',
       `Unknown command ${[...argv.slice(0, depth), next].join(' ')}. Use godot-dev help.`,
