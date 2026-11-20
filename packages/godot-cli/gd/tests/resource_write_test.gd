@@ -63,7 +63,9 @@ func test_what_reads_as_another_type_fails() -> void:
 
 
 func test_a_tagged_wrapper_goes_to_the_toolkit() -> void:
-	var readers := ToolkitReaders.new(func(_raw: Variant) -> Variant: return Color.BLUE, _none, _fit)
+	var readers := ToolkitReaders.new(
+		func(_raw: Variant) -> Variant: return Color.BLUE, _none, _fit
+	)
 	var fit := ValueFit.fit({"type": "Color", "r": 1}, TYPE_COLOR, readers)
 	check(fit["value"] == Color.BLUE, "coerced: %s" % fit)
 
@@ -73,7 +75,13 @@ func test_a_packed_array_fits_element_by_element_or_fails() -> void:
 	var fit := ValueFit.fit(points, TYPE_PACKED_VECTOR3_ARRAY, _readers())
 	var expected := PackedVector3Array([Vector3(1, 2, 3), Vector3(4, 5, 6)])
 	check(fit["value"] == expected, "vectors: %s" % fit)
-	check(ValueFit.fit([1.0, 2], TYPE_PACKED_INT32_ARRAY, _readers())["value"] == PackedInt32Array([1, 2]), "ints")
+	check(
+		(
+			ValueFit.fit([1.0, 2], TYPE_PACKED_INT32_ARRAY, _readers())["value"]
+			== PackedInt32Array([1, 2])
+		),
+		"ints"
+	)
 	var misfits := [
 		[[[1, 2, 3]], TYPE_PACKED_VECTOR3_ARRAY],
 		[[1.5, 2], TYPE_PACKED_INT32_ARRAY],
@@ -118,7 +126,8 @@ func test_a_resave_drops_only_the_defaults_godot_pinned() -> void:
 	var stripped := ShaderPins.strip(before, after, sections, asked)
 	var expected := '[sub_resource type="ShaderMaterial" id="ShaderMaterial_ab12c"]\n'
 	expected += "shader_parameter/x = 0.0\nshader_parameter/z = 2.0\n\n"
-	expected += "[resource]\nshader_parameter/held = 0.0\nshader_parameter/tint = Color(1, 0, 0, 1)\n"
+	expected += "[resource]\nshader_parameter/held = 0.0\n"
+	expected += "shader_parameter/tint = Color(1, 0, 0, 1)\n"
 	check(stripped["text"] == expected, "text:\n%s" % stripped["text"])
 
 
@@ -169,7 +178,9 @@ func test_a_held_copy_the_file_has_moved_past_is_refused() -> void:
 	var held := ResourceLoader.load(HOLD)
 	var edited := HOLD_TEXT + "speed = 7.0\n"
 	_reset(HOLD, edited)
-	var written := ResourceWrite.write({"file_path": HOLD, "properties": {"hip": TRANSFORM}}, _readers())
+	var written := ResourceWrite.write(
+		{"file_path": HOLD, "properties": {"hip": TRANSFORM}}, _readers()
+	)
 	check(written.get("code") == "INVALID_STATE", "code: %s (holding %s)" % [written, held])
 	check(FileAccess.get_file_as_string(HOLD) == edited, "the disk's edit is kept")
 
@@ -178,7 +189,9 @@ func test_a_held_copy_that_differs_only_in_what_is_not_saved_is_written() -> voi
 	_reset(HOLD, HOLD_TEXT)
 	var held := ResourceLoader.load(HOLD)
 	held.set("scratch", 3)
-	var written := ResourceWrite.write({"file_path": HOLD, "properties": {"speed": 2.0}}, _readers())
+	var written := ResourceWrite.write(
+		{"file_path": HOLD, "properties": {"speed": 2.0}}, _readers()
+	)
 	check(written["ok"], "written: %s" % written)
 
 

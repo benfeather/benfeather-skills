@@ -17,7 +17,7 @@ const UNIFORM := "shader_parameter/"
 ## The usage of an inspector header, which names no property.
 const HEADERS := PROPERTY_USAGE_CATEGORY | PROPERTY_USAGE_GROUP | PROPERTY_USAGE_SUBGROUP
 ## What to do when the editor's copy and the file disagree.
-const REFRESH := "Run editor_refresh on the file to reload the editor's copy, or save it, then retry."
+const REFRESH := "Run editor_refresh on the file to reload the editor's copy, or save it; retry."
 
 
 ## {"ok": true, "data": the success's fields}, or {"ok": false, "code", "message", "hint"}.
@@ -45,7 +45,7 @@ static func write(params: Dictionary, readers: ToolkitReaders) -> Dictionary:
 	if written["ok"]:
 		var warnings: Array[String] = fitted["warnings"]
 		if params.has("type"):
-			var ignored := "ignored type '%s': the resource exists, and type only applies when creating"
+			var ignored := "ignored type '%s': the file exists, and type only applies when creating"
 			warnings.append(ignored % str(params["type"]))
 		written["data"]["warnings"] = warnings
 	return written
@@ -62,9 +62,10 @@ static func _stale(path: String) -> String:
 	var differs := SavedValues.first_difference(ResourceLoader.load(path), on_disk)
 	if differs.is_empty():
 		return ""
-	return "%s: the editor's copy and the file on disk differ at %s; nothing was written." % [
-		path, differs
-	]
+	return (
+		"%s: the editor's copy and the file on disk differ at %s; nothing was written."
+		% [path, differs]
+	)
 
 
 ## {"values": each fitted value, the shader first; "problems"; "warnings"}.
@@ -97,7 +98,9 @@ static func _fit_all(resource: Resource, given: Dictionary, readers: ToolkitRead
 static func _fit_uniform(
 	shader: Variant, uniform: String, raw: Variant, readers: ToolkitReaders
 ) -> Dictionary:
-	var declared := _declared((shader as Shader).get_shader_uniform_list(), uniform) if shader is Shader else {}
+	var declared := (
+		_declared((shader as Shader).get_shader_uniform_list(), uniform) if shader is Shader else {}
+	)
 	if declared.is_empty():
 		return {"value": null, "error": "the material's shader has no uniform %s" % uniform}
 	if raw == null:
@@ -112,7 +115,7 @@ static func _fit_property(
 ) -> Dictionary:
 	var entry := _declared(resource.get_property_list(), key)
 	if entry.is_empty():
-		# A compound key ("sources/0") reaches a slot set() handles but the property list may not show.
+		# A compound key ("sources/0") reaches a slot set() handles but the property list may omit.
 		if "/" in key:
 			return ValueFit.fit(raw, TYPE_NIL, readers)
 		return {"value": null, "error": "%s has no property %s" % [resource.get_class(), key]}

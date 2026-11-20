@@ -18,7 +18,9 @@ const MAIN := "[resource]"
 ## parameter's default}), when the section didn't hold it in [param before], [param asked] (the
 ## call's values for the file's own resource) didn't set it, and it holds the shader's default. A
 ## parameter asked as null is dropped, un-pinning it. {"text", "dropped": the keys dropped}.
-static func strip(before: String, after: String, sections: Dictionary, asked: Dictionary) -> Dictionary:
+static func strip(
+	before: String, after: String, sections: Dictionary, asked: Dictionary
+) -> Dictionary:
 	var held := _held(before)
 	var lines := PackedStringArray()
 	var dropped := PackedStringArray()
@@ -30,7 +32,13 @@ static func strip(before: String, after: String, sections: Dictionary, asked: Di
 			var key := line.get_slice(" = ", 0)
 			var plan: Dictionary = sections[section]
 			var was: PackedStringArray = held.get(plan["was"], PackedStringArray())
-			if _pinned(key, line.trim_prefix(key + " = "), plan["defaults"], was, asked if section == MAIN else {}):
+			if _pinned(
+				key,
+				line.trim_prefix(key + " = "),
+				plan["defaults"],
+				was,
+				asked if section == MAIN else {}
+			):
 				dropped.append(key)
 				continue
 		lines.append(line)

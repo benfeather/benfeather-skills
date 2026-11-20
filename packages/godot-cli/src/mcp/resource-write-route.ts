@@ -21,7 +21,10 @@ function routeOne(call: Call, exists: (path: string) => boolean): Call[] {
   if (typeof path !== 'string' || !sets || Object.keys(properties).length === 0) return [call]
   const write = { name: writeTool, arguments: { file_path: path, properties } }
   // The toolkit creates a missing file from its type; the extension then sets its properties.
-  return exists(path) ? [write] : [{ name: call.name, arguments: rest }, write]
+  if (!exists(path)) return [{ name: call.name, arguments: rest }, write]
+  // The extension warns that an existing file keeps its own type, as the toolkit does.
+  const type = call.arguments['type']
+  return [type === undefined ? write : { ...write, arguments: { ...write.arguments, type } }]
 }
 
 /**

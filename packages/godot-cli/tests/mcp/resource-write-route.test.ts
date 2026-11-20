@@ -33,3 +33,9 @@ it('a call that sets no property, and every other call, go on unchanged and need
   ]
   expect(resourceWriteRoute(calls, existing)).toEqual({ calls, probes: [] })
 })
+
+it('a type given for an existing file goes to the extension, which warns that the file keeps its own', () => {
+  const args = { file_path: 'res://mat.tres', type: 'Resource', properties }
+  const { calls } = resourceWriteRoute([{ name: 'resource_write', arguments: args }], existing)
+  expect(calls).toEqual([{ name: writeTool, arguments: args }])
+})

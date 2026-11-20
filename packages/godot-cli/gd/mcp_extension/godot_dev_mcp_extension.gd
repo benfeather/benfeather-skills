@@ -86,7 +86,10 @@ func register(registry: MCPToolkitCommandRegistry, _server: Node) -> void:
 		"properties":
 		{"type": "object", "description": "Each property's value, keyed by property name."},
 		"type":
-		{"type": "string", "description": "The type resource_write was given; an existing file keeps its own."},
+		{
+			"type": "string",
+			"description": "The type resource_write was given; an existing file keeps its own."
+		},
 	}
 	write.with_input_schema(
 		{"type": "object", "properties": write_properties, "required": ["file_path", "properties"]}
@@ -153,10 +156,13 @@ func _save_scene(params: Dictionary) -> Dictionary:
 ## Writes a resource's properties (resource_write.gd) and has the editor's file index pick it up.
 func _resource_write(params: Dictionary) -> Dictionary:
 	var coerce := load(COERCE)
-	var readers := ToolkitReaders.new(
-		Callable(coerce, &"coerce_value"),
-		Callable(coerce, &"check_resource_paths"),
-		Callable(load(FITTER), &"fit"),
+	var readers := (
+		ToolkitReaders
+		. new(
+			Callable(coerce, &"coerce_value"),
+			Callable(coerce, &"check_resource_paths"),
+			Callable(load(FITTER), &"fit"),
+		)
 	)
 	var written := ResourceWrite.write(params, readers)
 	if not written["ok"]:

@@ -21,7 +21,10 @@ static func same(asked: Variant, saved: Variant) -> bool:
 static func first_difference(one: Object, other: Object) -> String:
 	for entry: Dictionary in one.get_property_list():
 		var name := str(entry["name"])
-		if int(entry["usage"]) & PROPERTY_USAGE_STORAGE and not same(one.get(name), other.get(name)):
+		if (
+			int(entry["usage"]) & PROPERTY_USAGE_STORAGE
+			and not same(one.get(name), other.get(name))
+		):
 			return name
 	return ""
 
