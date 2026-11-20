@@ -137,7 +137,7 @@ export const scenarioInput = z
       .nonnegative()
       .default(1800)
       .describe(
-        'Seconds to wait for the checkout lease while another job (a gate, a scenario) holds it, naming that holder, before failing with RESOURCE_BUSY. Default 1800. Under job start it waits its turn in line however long, in the background.',
+        'Seconds to wait for the checkout lease while another job (a gate, a scenario) holds it, and then for the engine slots and the GPU lease, naming their holders, before failing with RESOURCE_BUSY. Default 1800. Under job start it waits its turn in line however long, in the background.',
       ),
   })
   .strict()

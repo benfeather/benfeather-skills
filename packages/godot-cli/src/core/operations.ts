@@ -7,6 +7,7 @@ import {
   ToolError,
   type Workspace,
   listJobs,
+  slotWaitVariable,
   type Job,
   type Result,
 } from 'dev-runtime'
@@ -70,7 +71,7 @@ export const operations = new Map<string, Operation>()
 const defaultLeaseWaitMs = 90_000
 
 /** What holds for every operation's call, which godot-dev help's header and catalog state. */
-export const callContract = `Exit status: 0 when the operation succeeded, 1 when it failed, 2 when the command line was invalid (an unknown flag fails before anything runs). --json prints one result, {version, ok, operation, jobId, data, error}, its error null or {code, message, details, retryable}. An exclusive operation (one at a time per checkout) waits ${defaultLeaseWaitMs / 1000} s for the checkout lease, or as long as its wait input says, then fails RESOURCE_BUSY naming the holder; waiters take the lease in the order they asked (a file each in .tmp/godot-dev/locks/workspace.queue/), and a job started with job start waits its turn however long. The repo MCP server's godot-dev://workspace resource gives the bound workspace, its profile and its doctor report.`
+export const callContract = `Exit status: 0 when the operation succeeded, 1 when it failed, 2 when the command line was invalid (an unknown flag fails before anything runs). --json prints one result, {version, ok, operation, jobId, data, error}, its error null or {code, message, details, retryable}. An exclusive operation (one at a time per checkout) waits ${defaultLeaseWaitMs / 1000} s for the checkout lease, or as long as its wait input says, then fails RESOURCE_BUSY naming the holder; waiters take the lease in the order they asked (a file each in .tmp/godot-dev/locks/workspace.queue/), and a job started with job start waits its turn however long. Each engine launch waits for a slot of the repository's engine pool as long, saying who holds the slots each minute and when they change, then fails RESOURCE_BUSY naming them; GODOT_DEV_SLOT_WAIT (seconds) sets that wait for a command and those it starts. The repo MCP server's godot-dev://workspace resource gives the bound workspace, its profile and its doctor report.`
 
 /** An operation's definition, as `define` takes it. */
 export type Definition<S extends z.ZodRawShape> = Readonly<{
@@ -81,8 +82,9 @@ export type Definition<S extends z.ZodRawShape> = Readonly<{
   job?: boolean
   exclusive?: boolean
   /**
-   * How long to wait for another operation's checkout lease before failing with its owner: a fixed
-   * time, or one the input gives (its `wait` field). Default 90 s, inside the Bash tool's 120 s.
+   * How long to wait for another operation's checkout lease, and each engine launch for its slots,
+   * before failing with their holders: a fixed time, or one the input gives (its `wait` field).
+   * Default 90 s, inside the Bash tool's 120 s.
    */
   leaseWaitMs?: number | ((input: z.output<z.ZodObject<S>>) => number)
   dev?: boolean
@@ -173,28 +175,25 @@ function recordJob(ws: Workspace, name: string, data: unknown, queued: boolean):
 }
 
 /**
- * Waits for the checkout lease when the operation needs it; a queued job's cancel stops the wait. A
- * job that job start queued waits its turn however long that takes.
+ * Waits up to `waitMs` for the checkout lease when the operation needs it; a queued job's cancel
+ * stops the wait.
  */
 async function claimFor(
   ws: Workspace,
   name: string,
   operation: Operation,
   {
-    data,
-    inLine,
+    waitMs,
     signal,
     job,
   }: Readonly<{
-    data: unknown
-    inLine: boolean
+    waitMs: number
     signal: AbortSignal
     job: Job | undefined
   }>,
 ): Promise<(() => void) | undefined> {
   if (!operation.exclusive) return undefined
   const waiting = job ? AbortSignal.any([signal, job.signal]) : signal
-  const waitMs = inLine ? Number.POSITIVE_INFINITY : operation.leaseWaitMs(data)
   const release = await claimCheckout(ws, name, waiting, waitMs)
   job?.begin()
   return release
@@ -202,21 +201,26 @@ async function claimFor(
 
 /**
  * The context an operation's handler runs in. Holding the checkout lease, it hands it to the
- * godot-dev commands it starts (an extension's inner engine run), which would otherwise wait on
- * it.
+ * godot-dev commands it starts (an extension's inner engine run), which would otherwise wait on it.
+ * Its engine launches, and those of the commands it starts, wait `waitMs` for their slots; a finite
+ * wait yields to one an outer command already set.
  */
 async function operationContext(
   ws: Workspace,
   signal: AbortSignal,
   job: Job | undefined,
-  { dev, leased }: Readonly<{ dev: boolean; leased: boolean }>,
+  { dev, leased, waitMs }: Readonly<{ dev: boolean; leased: boolean; waitMs: number }>,
 ): Promise<Context> {
   const env = dev ? await devEnvironment(ws) : process.env
+  const slotWait = Number.isFinite(waitMs)
+    ? (env[slotWaitVariable] ?? String(waitMs / 1000))
+    : String(waitMs)
   return {
     ws,
     signal,
     env: {
       ...env,
+      [slotWaitVariable]: slotWait,
       ...(job ? { GODOT_DEV_JOB_DIR: job.directory } : {}),
       ...(leased ? leaseHandover(join(ws.state, 'locks/workspace')) : {}),
     },
@@ -259,10 +263,13 @@ export async function execute(
     const { operation, data, inspectOnly } = resolveOperation(name, input)
     if (!inspectOnly) assertRoom(ws, operation.needs)
     if (operation.job && !inspectOnly) job = recordJob(ws, name, data, operation.exclusive)
-    if (!inspectOnly) release = await claimFor(ws, name, operation, { data, inLine, signal, job })
+    // A job that job start queued waits its turn however long that takes.
+    const waitMs = inLine ? Number.POSITIVE_INFINITY : operation.leaseWaitMs(data)
+    if (!inspectOnly) release = await claimFor(ws, name, operation, { waitMs, signal, job })
     const context = await operationContext(ws, signal, job, {
       dev: operation.dev && !inspectOnly,
       leased: release !== undefined,
+      waitMs,
     })
     const output = await operation.handler(context, data)
     return settle(name, job, { data: output, error: null }, 'passed')

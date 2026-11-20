@@ -44,7 +44,7 @@ define({
         .nonnegative()
         .default(600)
         .describe(
-          'Seconds to wait for the checkout lease while another job (a scenario, another gate) holds it, naming that holder, before failing with RESOURCE_BUSY; the commit hook waits so. Default 600. Under job start it waits its turn in line however long.',
+          'Seconds to wait for the checkout lease while another job (a scenario, another gate) holds it, and each engine launch for its slots, naming their holders, before failing with RESOURCE_BUSY; the commit hook waits so. Default 600. Under job start it waits its turn in line however long.',
         ),
     })
     .strict(),
