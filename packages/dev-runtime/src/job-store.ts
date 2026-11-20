@@ -6,6 +6,7 @@ import { join, relative } from 'node:path'
 
 import { readJobLink, type ChildJobLink } from './job-link.ts'
 import { atomicJson, readJson } from './json-file.ts'
+import { pidNamespace } from './pid-namespace.ts'
 import { alive } from './process-identity.ts'
 import { ToolError } from './tool-error.ts'
 import type { Workspace } from './workspace.ts'
@@ -22,6 +23,8 @@ export interface JobRecord {
   /** The process that runs the job: a job worker, the CLI, or a host such as the MCP server. */
   pid: number
   identity: string
+  /** The pid namespace `pid` was recorded in (pidNamespace); absent in records written before it. */
+  namespace?: string
   /**
    * Whether `pid` runs this job alone (a detached job worker), so `job cancel` may SIGTERM it. A
    * host that runs jobs in-process, like the MCP server, is never signalled.
@@ -59,6 +62,21 @@ export type ChildRecord = Partial<ChildJobLink> & {
   readonly identity: string
   readonly active: boolean
   readonly command?: readonly string[]
+  /** The pid namespace `pid` was recorded in; absent in records written before it. */
+  readonly namespace?: string
+}
+
+/** A job's cancel request, which its owner polls for (Job). */
+export const cancelRequest = (directory: string): string => join(directory, 'cancel.json')
+
+/**
+ * Whether this process can observe a recorded process: it was recorded in this pid namespace, or
+ * the record (written before namespaces were) or this process can't say. Another namespace's pid
+ * names nothing here, or another process, so it is neither judged dead nor signalled.
+ */
+export function observable(record: Readonly<{ namespace?: string }>): boolean {
+  const here = pidNamespace()
+  return record.namespace === undefined || record.namespace === '' || here === '' || record.namespace === here
 }
 
 type StoredChild = ChildRecord & { readonly marker?: string }
@@ -120,11 +138,14 @@ function signalGroup(child: ChildRecord, signal: NodeJS.Signals): boolean {
   }
 }
 
-/** Signals each live process group the job still owns; SIGKILL also retires their records. */
+/**
+ * Signals each live process group the job still owns; SIGKILL also retires their records. Groups
+ * this process can't observe are left, records and all, for a cancel from where they run.
+ */
 export function signalChildren(ws: Workspace, id: string, signal: NodeJS.Signals): number {
   let signalled = 0
   const directory = join(jobDirectory(ws, id), 'children')
-  for (const child of storedChildren(directory).filter((c) => c.active)) {
+  for (const child of storedChildren(directory).filter((c) => c.active && observable(c))) {
     if (signalGroup(child, signal)) signalled++
     if (signal === 'SIGKILL')
       atomicJson(join(directory, `${child.pid}.json`), {
@@ -136,13 +157,16 @@ export function signalChildren(ws: Workspace, id: string, signal: NodeJS.Signals
   return signalled
 }
 
-/** The job `id`'s record; one whose process died unsettled reads interrupted. */
+/**
+ * The job `id`'s record; one whose process died unsettled reads interrupted. One whose process this
+ * one can't observe keeps its state.
+ */
 export function inspectJob(ws: Workspace, id: string): JobRecord {
   if (!/^[a-zA-Z0-9_.-]+$/u.test(id)) throw new ToolError('INVALID_JOB_ID', 'Invalid job ID.')
   const path = join(jobDirectory(ws, id), 'job.json')
   if (!existsSync(path)) throw new ToolError('JOB_NOT_FOUND', `No job ${id}`)
   const job = readJson<JobRecord>(path)
-  if (unsettled(job) && !alive(job.pid, job.identity)) {
+  if (unsettled(job) && observable(job) && !alive(job.pid, job.identity)) {
     job.state = 'interrupted'
     job.finishedAt = new Date().toISOString()
     atomicJson(path, job)

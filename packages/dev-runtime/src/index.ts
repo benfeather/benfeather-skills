@@ -3,7 +3,7 @@
 // memory limits backed by a watchdog and a systemd scope; processes and the jobs that own them.
 
 export { cancelJob, dedicateToJob, Job, jobSignal, jobVariable, runningJob } from './jobs.ts'
-export type { JobOptions } from './jobs.ts'
+export type { CancelledJob, JobOptions, UnverifiedCancel } from './jobs.ts'
 export {
   inspectJob,
   JOB_POLL_MS,

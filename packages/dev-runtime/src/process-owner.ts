@@ -6,8 +6,9 @@ import { basename, dirname, join } from 'node:path'
 
 import { cleanEnv } from './git.ts'
 import { childJobMarkerVariable, readJobLink } from './job-link.ts'
-import { jobSignal, jobVariable } from './jobs.ts'
+import { jobSignal, jobVariable, runningJob } from './jobs.ts'
 import { atomicJson } from './json-file.ts'
+import { pidNamespace } from './pid-namespace.ts'
 import { processIdentity } from './process-identity.ts'
 import type { ProcessOptions } from './process.ts'
 
@@ -43,6 +44,7 @@ export function ownProcess(
     active: true,
     command,
     marker,
+    namespace: pidNamespace(),
   }
   atomicJson(ownership, childRecord)
   return () => {
@@ -50,10 +52,14 @@ export function ownProcess(
   }
 }
 
-/** The signal that stops a run: its caller's, and its job's own when the run is in a job. */
+/**
+ * The signal that stops a run: its caller's, and its job's own when the run is in a job, which is
+ * first brought up to date (Job.refresh), so a run never starts in a job already cancelled.
+ */
 export function stopSignal(
   options: Readonly<Pick<ProcessOptions, 'env' | 'signal'>>,
 ): AbortSignal | undefined {
+  runningJob(options.env?.[jobVariable])?.refresh()
   const cancelled = jobSignal(options.env?.[jobVariable])
   if (!cancelled) return options.signal
   return options.signal ? AbortSignal.any([options.signal, cancelled]) : cancelled
