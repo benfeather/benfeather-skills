@@ -1,9 +1,9 @@
-import { fullOutput, ToolError, withGpu } from 'dev-runtime'
+import { ToolError, withGpu } from 'dev-runtime'
 import { z } from 'zod'
 
 import { engine } from '../core/environment.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
-import { grepPattern, runLines } from './engine-run-output.ts'
+import { engineRunLog, grepPattern, runLines } from './engine-run-output.ts'
 import { displayPlan, throughRunner } from './engine-run-plan.ts'
 import { engineRunText } from './engine-run-text.ts'
 import { engineRunStop, requireEngineRun } from './engine-run-verdict.ts'
@@ -97,9 +97,11 @@ define({
     const importCache = await ensureImportCache(ctx)
     const result = await runEngine(ctx, input)
     const grep = input.grep === undefined ? undefined : grepPattern(input.grep)
-    const shown = runLines(fullOutput(result), grep)
+    const text = engineRunLog(result)
+    const shown = runLines(text, grep)
     requireEngineRun({
       result,
+      text,
       allowErrors: input.allowErrors,
       note: importCacheNote(importCache),
       grep: input.grep === undefined ? undefined : { pattern: input.grep, shown },
