@@ -144,6 +144,9 @@ static func _plan_moves(plan: Plan, added: Array[Node]) -> Array[String]:
 			plan.lost.append(
 				"%s's parent %s (moved to the instance root)" % [child.name, parent_path]
 			)
+		move.path = str(plan.root.get_path_to(child))
+		var under := "" if move.to == plan.fresh else "/%s" % plan.fresh.get_path_to(move.to)
+		move.path_after = "%s%s/%s" % [plan.path, under, child.name]
 		var key := "%d/%s" % [move.to.get_instance_id(), child.name]
 		if move.to.get_node_or_null(NodePath(String(child.name))) != null or taken.has(key):
 			collisions.append("%s under %s" % [child.name, plan.fresh.get_path_to(move.to)])

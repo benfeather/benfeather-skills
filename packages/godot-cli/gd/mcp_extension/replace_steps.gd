@@ -53,13 +53,15 @@ static func snapshot(plan: Plan) -> PackedStringArray:
 	var lines := PackedStringArray()
 	for node: Node in ScenePaths.subtree(plan.root):
 		var owner_id := node.owner.get_instance_id() if node.owner != null else 0
+		# The root asked about itself logs an engine error, as it is no ancestor of itself.
+		var is_editable := node != plan.root and plan.root.is_editable_instance(node)
 		var fields := [
 			node.get_instance_id(),
 			plan.root.get_path_to(node),
 			owner_id,
 			node.get_index(),
 			node.scene_file_path,
-			plan.root.is_editable_instance(node),
+			is_editable,
 		]
 		lines.append("%d %s %d %d %s %s" % fields)
 		for connection: Dictionary in node.get_incoming_connections():

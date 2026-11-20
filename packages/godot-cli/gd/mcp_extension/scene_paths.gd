@@ -45,9 +45,7 @@ static func from_root(path: NodePath) -> String:
 static func resolve(from: String, reference: NodePath) -> String:
 	if reference.is_absolute():
 		return ""
-	var parts: Array[String] = []
-	if from != ".":
-		parts.assign(from.split("/"))
+	var parts := _names(from)
 	# Subnames (":property") name no node, so only the names count.
 	for part: String in str(reference.get_concatenated_names()).split("/"):
 		if part == "..":
@@ -59,12 +57,37 @@ static func resolve(from: String, reference: NodePath) -> String:
 	return "." if parts.is_empty() else "/".join(PackedStringArray(parts))
 
 
+## The path from one node to another, both as paths from the scene root, carrying a reference's
+## subnames (":property").
+static func relative(from: String, to: String, reference: NodePath) -> NodePath:
+	var source := _names(from)
+	var target := _names(to)
+	var shared := 0
+	while shared < mini(source.size(), target.size()) and source[shared] == target[shared]:
+		shared += 1
+	var parts: Array[String] = []
+	for _step: int in source.size() - shared:
+		parts.append("..")
+	parts.append_array(target.slice(shared))
+	var names := "." if parts.is_empty() else "/".join(PackedStringArray(parts))
+	var subnames := str(reference.get_concatenated_subnames())
+	return NodePath(names if subnames.is_empty() else "%s:%s" % [names, subnames])
+
+
 ## The node and every descendant, internal ones included.
 static func subtree(node: Node) -> Array[Node]:
 	var nodes: Array[Node] = [node]
 	for child: Node in node.get_children(true):
 		nodes.append_array(subtree(child))
 	return nodes
+
+
+## A path from the scene root as its node names; none for the root.
+static func _names(at: String) -> Array[String]:
+	var names: Array[String] = []
+	if at != ".":
+		names.assign(at.split("/"))
+	return names
 
 
 ## The canonical path Godot loads a dependency entry from: "uid::type::path" loads by its UID when

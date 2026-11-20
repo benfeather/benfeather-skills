@@ -7,6 +7,9 @@ extends RefCounted
 var node: Node
 ## Its name, which it keeps.
 var name: StringName
+## Its path from the scene root before the move, and after it.
+var path: String
+var path_after: String
 ## Its parent before the move, and the node it moves under.
 var from: Node
 var to: Node

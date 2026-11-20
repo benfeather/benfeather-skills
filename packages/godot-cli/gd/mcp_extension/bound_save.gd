@@ -27,7 +27,7 @@ static func save_scene(params: Dictionary) -> Dictionary:
 	# first, a gap the check of the written file below covers.
 	var saved := await MCPToolkitSafeSceneOps.save_scene()
 	var problem := (
-		_problem(params, before)
+		_problem(params)
 		if bool(saved.get("success", false))
 		else str(saved.get("error", "the save failed"))
 	)
@@ -61,13 +61,13 @@ static func _guard(params: Dictionary) -> Dictionary:
 	return {}
 
 
-## What the written file lacks: changed from the md5 it had before the save, still holding the
-## replacement in the editor, and instancing the new scene at the node's path; "" when it has all of
-## it. Godot 4.6's save_scene can return OK after a failed write.
-static func _problem(params: Dictionary, before: String) -> String:
+## What keeps the replacement from being saved: the editor no longer holding it or still holding
+## unsaved changes, or the file on disk not instancing the new scene at the node's path; "" when
+## none does. The file's bytes needn't change, as a save from outside after the replacement may have
+## written them already; and Godot 4.6's save_scene can return OK after a failed write, so the file
+## is read back.
+static func _problem(params: Dictionary) -> String:
 	var scene := str(params.get("scene", ""))
-	if FileAccess.get_md5(scene) == before:
-		return "the file wasn't written"
 	if not _guard(params).is_empty():
 		return "the replacement left the scene during the save"
 	if ScenePaths.is_unsaved(scene):

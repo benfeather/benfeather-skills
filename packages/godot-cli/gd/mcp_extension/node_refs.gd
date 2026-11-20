@@ -2,7 +2,7 @@
 extends RefCounted
 ## What the edited scene stores on the instance's nodes and on the nodes that point into it: values
 ## copied to the fresh instance, node references planned against the final tree, and NodePaths
-## checked against it.
+## rewritten for it where the node they name, or the node holding them, moves.
 
 const NodeRef := preload("node_ref.gd")
 const Plan := preload("plan.gd")
@@ -33,9 +33,9 @@ static func _keep_node(plan: Plan, state: SceneState, index: int, path: String) 
 		elif _holds_nodes(info, value):
 			_plan_ref(plan, Holder.of(target, path, info), value)
 		elif _fits(info, value):
-			target.set(name, value)
 			if _holds_paths(info, value):
-				_check_paths(plan, Holder.of(target, path, info), value)
+				value = _remap_paths(plan, Holder.of(target, path, info), value)
+			target.set(name, value)
 		else:
 			plan.lost.append(
 				(
@@ -50,8 +50,8 @@ static func _keep_node(plan: Plan, state: SceneState, index: int, path: String) 
 			target.add_to_group(group, true)
 
 
-## Plans the node references a node that stays stores into the instance: left alone, they would
-## still hold the old nodes once those leave the scene.
+## Plans the node references a node that stays stores into the instance, which would still hold the
+## old nodes once those leave the scene, and its NodePaths whose node or holder moves.
 static func _retarget(plan: Plan, state: SceneState, index: int, path: String) -> void:
 	var node := plan.root.get_node_or_null(NodePath(path))
 	if node == null:
@@ -59,18 +59,30 @@ static func _retarget(plan: Plan, state: SceneState, index: int, path: String) -
 	for property: int in state.get_node_property_count(index):
 		var value: Variant = state.get_node_property_value(index, property)
 		var info := _property(node, state.get_node_property_name(index, property))
-		if info == null or not _names_instance(plan, path, value):
+		if info == null:
 			continue
-		if _holds_nodes(info, value):
+		if _holds_nodes(info, value) and _names_instance(plan, path, value):
 			_plan_ref(plan, Holder.of(node, path, info), value)
-		elif _holds_paths(info, value):
-			_check_paths(plan, Holder.of(node, path, info), value)
+		elif _holds_paths(info, value) and _paths_move(plan, path, value):
+			_plan_paths(plan, Holder.of(node, path, info))
 
 
 ## Whether a stored reference, or an item of one, names the instance or one of its own nodes.
 static func _names_instance(plan: Plan, from: String, value: Variant) -> bool:
 	for item: Variant in value as Array if value is Array else [value]:
 		if item is NodePath and plan.is_internal(ScenePaths.resolve(from, item)):
+			return true
+	return false
+
+
+## Whether a NodePath property's paths may need rewriting: one names the instance, one of its own
+## nodes or a node the replacement moves, or the node holding them moves.
+static func _paths_move(plan: Plan, from: String, value: Variant) -> bool:
+	if plan.is_added(from):
+		return true
+	for item: Variant in value as Array if value is Array else [value]:
+		var at := ScenePaths.resolve(from, item) if item is NodePath else ""
+		if plan.is_internal(at) or plan.is_added(at):
 			return true
 	return false
 
@@ -115,14 +127,47 @@ static func _holds_paths(info: PropertyInfo, value: Variant) -> bool:
 	return info.type == TYPE_ARRAY and value is Array and is_typed
 
 
-## Lists in lost each path a NodePath property stores that names no node once the replacement is
-## made; the paths stay as stored. An absolute path, or one that leaves the scene, isn't checked.
-static func _check_paths(plan: Plan, holder: Holder, value: Variant) -> void:
-	for item: Variant in value as Array if value is Array else [value]:
-		var reference: NodePath = item if item is NodePath else NodePath()
-		var resolved := "" if reference.is_empty() else ScenePaths.resolve(holder.path, reference)
-		if not resolved.is_empty() and plan.node_after(resolved) == null:
-			plan.lost.append("%s (%s names no node after the replacement)" % [holder.label(), item])
+## Plans a node that stays setting its NodePaths as rewritten for the replacement, when any changes.
+static func _plan_paths(plan: Plan, holder: Holder) -> void:
+	var current: Variant = holder.node.get(holder.info.name)
+	var remapped: Variant = _remap_paths(plan, holder, current)
+	if remapped == current:
+		return
+	var ref := NodeRef.new()
+	ref.target = holder.node
+	ref.property = holder.info.name
+	ref.previous = current
+	ref.value = remapped
+	plan.refs.append(ref)
+
+
+## A NodePath property's paths as they must read once the replacement is made, the array a copy that
+## keeps its type: each rewritten from the holder's place after to its node's (_remap_path).
+static func _remap_paths(plan: Plan, holder: Holder, value: Variant) -> Variant:
+	if not value is Array:
+		return _remap_path(plan, holder, value)
+	var remapped: Array = (value as Array).duplicate()
+	for index: int in remapped.size():
+		remapped[index] = _remap_path(plan, holder, remapped[index])
+	return remapped
+
+
+## One stored path rewritten so it names the same node from the holder's place after the
+## replacement. One that names no node after goes in lost and stays as stored, as do an absolute
+## path and one that leaves the scene.
+static func _remap_path(plan: Plan, holder: Holder, item: Variant) -> Variant:
+	var reference: NodePath = item if item is NodePath else NodePath()
+	var resolved := "" if reference.is_empty() else ScenePaths.resolve(holder.path, reference)
+	if resolved.is_empty():
+		return item
+	var to := plan.path_after(resolved)
+	if to.is_empty():
+		plan.lost.append("%s (%s names no node after the replacement)" % [holder.label(), item])
+		return item
+	var from := plan.path_after(holder.path)
+	if ScenePaths.resolve(from, reference) == to:
+		return item
+	return ScenePaths.relative(from, to, reference)
 
 
 ## Plans a node reference: resolves each path from the node's place before the replacement to the
@@ -202,10 +247,14 @@ static func _is_a(object: Object, classes: String) -> bool:
 ## A property of a node that stores references to nodes, at the node's path from the root before the
 ## replacement.
 class Holder:
+	## The node holding the property.
 	var node: Node
+	## The node's path from the scene root before the replacement, which its stored paths start from.
 	var path: String
+	## The property.
 	var info: PropertyInfo
 
+	## A holder of the node's property, at the path given.
 	static func of(holder_node: Node, holder_path: String, property: PropertyInfo) -> Holder:
 		var holder := Holder.new()
 		holder.node = holder_node
@@ -220,11 +269,15 @@ class Holder:
 
 ## A property as the node's property list describes it.
 class PropertyInfo:
+	## The property's name.
 	var name: StringName
+	## Its Variant type, TYPE_NIL for one only `in` the node.
 	var type: int
+	## Its PropertyHint and the hint's string.
 	var hint: int
 	var hint_string: String
 
+	## The property a property-list entry describes.
 	static func of(info: Dictionary) -> PropertyInfo:
 		var property := PropertyInfo.new()
 		property.name = StringName(str(info.get("name", "")))
