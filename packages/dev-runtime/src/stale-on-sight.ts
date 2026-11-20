@@ -7,14 +7,6 @@ import { beatStamp, type BeatStamp } from './beat-stamp.ts'
 import { heartbeatTiming } from './heartbeat.ts'
 import { sleptMs } from './slept-ms.ts'
 
-/** The clocks a one-look reader ages a heartbeat by. */
-type Clocks = Readonly<{
-  /** The time the machine has slept since boot (sleptMs). */
-  slept: () => number | null
-  /** This moment as a beat's stamp (beatStamp). */
-  now: () => BeatStamp | null
-}>
-
 /** The heartbeat at `path`: its mtime and its text, or undefined when it is missing or unreadable. */
 function readBeat(path: string): { mtimeMs: number; text: string } | undefined {
   try {
@@ -47,11 +39,15 @@ function parseStamp(text: string): BeatStamp | undefined {
  * which stops while the machine sleeps as the beat does. An unstamped one is stale once its
  * wall-clock age, less all the time the machine has slept since boot, is over staleMs, so no
  * suspend makes a live holder look dead. A missing file, or a sleep that can't be read, proves
- * nothing, so it is never stale.
+ * nothing, so it is never stale. The clocks default to the machine's: `slept`, the time it has
+ * slept since boot (sleptMs), and `now`, this moment as a beat's stamp (beatStamp).
  */
 export function staleOnSight(
   path: string,
-  { slept = sleptMs, now = beatStamp }: Partial<Clocks> = {},
+  {
+    slept = sleptMs,
+    now = beatStamp,
+  }: Readonly<{ slept?: () => number | null; now?: () => BeatStamp | null }> = {},
 ): boolean {
   const beat = readBeat(path)
   if (beat === undefined) return false
