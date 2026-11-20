@@ -22,6 +22,15 @@ import { extensionPath } from '../src/operations/mcp-extension.ts'
 
 const bundleDir = join(import.meta.dirname, '../gd/mcp_extension')
 
+/** The script names a bundle script's source preloads. */
+export const preloads = (source: string): readonly string[] =>
+  [...source.matchAll(/preload\("(?<name>[^"]+)"\)/gu)].flatMap(
+    ({ groups }) => groups?.['name'] ?? [],
+  )
+
+/** The shipped bundle script `name`'s text. */
+export const bundled = (name: string): string => readFileSync(join(bundleDir, name), 'utf8')
+
 /** The shipped main script's text. */
 export const shipped = readFileSync(join(bundleDir, basename(extensionPath)), 'utf8')
 /** The project path of every shipped script other than the main one. */

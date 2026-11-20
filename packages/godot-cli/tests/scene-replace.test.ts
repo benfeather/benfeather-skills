@@ -9,7 +9,7 @@ import { extensionPath } from '../src/operations/mcp-extension.ts'
 import type { Call } from '../src/operations/mcp.ts'
 import { replaceInstanceText } from '../src/operations/replace-instance-text.ts'
 import { editorProject } from './editor-project.ts'
-import { helperPaths, shipped, stamp } from './extension-project.ts'
+import { bundled, helperPaths, preloads, shipped, stamp } from './extension-project.ts'
 import { humanEditor } from './fakes.ts'
 import { inProcess } from './in-process.ts'
 
@@ -158,8 +158,23 @@ it('with the editor open, installs the extension in its own session, then replac
   expect(result.data).toMatchObject({ route: 'editor' })
   const { extensionInstalled } = result.data as { extensionInstalled: readonly string[] }
   expect(extensionInstalled.toSorted()).toEqual([...helperPaths, extensionPath].toSorted())
-  const [install, replace, save] = calls.map((batch) => batch.map((call) => call.name))
-  expect(install).toContain('script_write')
+  const [, replace, save] = calls.map((batch) => batch.map((call) => call.name))
+  // Godot 4.7 can crash parsing a script whose preload isn't written yet: each script follows the
+  // scripts it preloads, and the main script, which registers the commands, comes last.
+  const [installCalls = []] = calls
+  const written = installCalls
+    .filter((call) => call.name === 'script_write')
+    .map((call) => basename(String(call.arguments['file_path'])))
+  expect(written.toSorted()).toEqual(
+    [...helperPaths, extensionPath].map((path) => basename(path)).toSorted(),
+  )
+  expect(written.at(-1)).toBe(basename(extensionPath))
+  for (const [index, name] of written.entries()) {
+    for (const dependency of preloads(bundled(name))) {
+      expect(written).toContain(dependency)
+      expect(written.indexOf(dependency)).toBeLessThan(index)
+    }
+  }
   // The replacement leaves the scene unsaved; the save follows, bound to the replacement it made.
   expect(replace).toContain(replaceTool)
   expect(save).toEqual(['godot_dev_editor_save_scene'])

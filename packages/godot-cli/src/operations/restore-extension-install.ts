@@ -29,7 +29,9 @@ const holds = (written: Buffer | null, copy: Buffer | null) =>
 function restoreFile({ file, copy, stamped, hadUid, partial }: ExtensionWrite): void {
   const written = readExtensionCopy(file)
   // A write that failed partway (a full disk, an I/O error) leaves bytes that are neither the
-  // prior copy nor ours, so it is put back unless it never began.
+  // prior copy nor ours, so it is put back unless it never began. Only the offline install knows
+  // which write failed: the editor's script_write batch doesn't say, so a script it left half
+  // written is kept like any other changed copy.
   if (partial === true) {
     if (!holds(written, copy)) putBack(file, copy)
     return

@@ -5,11 +5,7 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 
 import { installOrder } from '../src/operations/extension-order.ts'
-
-const preloads = (source: string) =>
-  [...source.matchAll(/preload\("(?<name>[^"]+)"\)/gu)].flatMap(
-    ({ groups }) => groups?.['name'] ?? [],
-  )
+import { preloads } from './extension-project.ts'
 
 it('puts a preloaded script first whatever the names, and a cycle does not loop', () => {
   const scripts = new Map([
@@ -29,7 +25,10 @@ it('orders the shipped bundle so each script follows every script it preloads', 
   const names = readdirSync(folder).filter((name) => name.endsWith('.gd'))
   const scripts = new Map(names.map((name) => [name, readFileSync(join(folder, name), 'utf8')]))
   const order = installOrder(scripts)
-  for (const [name, source] of scripts)
-    for (const dependency of preloads(source))
+  for (const [name, source] of scripts) {
+    for (const dependency of preloads(source)) {
+      expect(order).toContain(dependency)
       expect(order.indexOf(dependency)).toBeLessThan(order.indexOf(name))
+    }
+  }
 })

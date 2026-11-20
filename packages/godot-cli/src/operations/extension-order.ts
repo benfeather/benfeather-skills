@@ -8,7 +8,7 @@ const preloadPattern = /\bpreload\("([^"/]+\.gd)"\)/gu
  * @param scripts - Each script's file name in the bundle folder, and its source.
  * @returns The file names in install order.
  */
-export function installOrder(scripts: ReadonlyMap<string, string>): string[] {
+export function installOrder(scripts: ReadonlyMap<string, string>): readonly string[] {
   const ordered: string[] = []
   const visit = (name: string, path: readonly string[]) => {
     const source = scripts.get(name)
