@@ -13,7 +13,7 @@ import { localPath } from '../core/context.ts'
 import { define, type Context } from '../core/operations.ts'
 import { openEditors } from './editor.ts'
 import { godotCall, type Call } from './mcp.ts'
-import { replaceInstanceText, sceneUid, scenePaths } from './scene-replace-text.ts'
+import { missingFrom, replaceInstanceText, sceneUid } from './scene-replace-text.ts'
 
 /** Where the extension lives in a project, and its source in godot-dev. */
 export const extensionPath = 'addons/godot_dev_mcp/godot_dev_mcp_extension.gd'
@@ -28,7 +28,7 @@ interface Input {
 }
 
 const resPath = (path: string) => (path.startsWith('res://') ? path : `res://${path}`)
-const readIfPresent = (path: string) => (existsSync(path) ? readFileSync(path, 'utf8') : undefined)
+const readIfPresent = (path: string) => (existsSync(path) ? readFileSync(path, 'utf8') : null)
 
 /** The calls that write the extension into the project, or none when its copy is current. */
 export function extensionCalls(ctx: Context): Call[] {
@@ -69,7 +69,7 @@ function inText(ctx: Context, input: Input): unknown {
   if (!file.endsWith('.tscn'))
     throw new ToolError('INVALID_ARGUMENT', `${input.scene} is not a text scene (.tscn).`)
   const target = localPath(ctx.ws, input.newScene, true)
-  const targetText = target.endsWith('.tscn') ? readFileSync(target, 'utf8') : undefined
+  const targetText = target.endsWith('.tscn') ? readFileSync(target, 'utf8') : null
   const uid = sceneUid(targetText, readIfPresent(`${target}.import`))
   const edit = replaceInstanceText(
     readFileSync(file, 'utf8'),
@@ -78,19 +78,18 @@ function inText(ctx: Context, input: Input): unknown {
     uid,
   )
   writeFileSync(file, edit.text)
-  const paths = targetText === undefined ? undefined : scenePaths(targetText)
   return {
     route: 'text',
     previous: edit.previous,
     instance: resPath(input.newScene),
     overrides: edit.overrides,
     // Godot drops an override whose node the new scene lacks when it next loads the scene.
-    lost: paths === undefined ? null : edit.overrides.filter((path) => !paths.has(path)),
+    lost: targetText === null ? null : missingFrom(targetText, edit.overrides),
   }
 }
 
 /** Replaces the node's instanced scene through the open editor, or in the .tscn without one. */
-export async function replaceInstance(ctx: Context, input: Input): Promise<unknown> {
+export function replaceInstance(ctx: Context, input: Input): unknown {
   return openEditors(ctx.ws).length > 0 ? inEditor(ctx, input) : inText(ctx, input)
 }
 

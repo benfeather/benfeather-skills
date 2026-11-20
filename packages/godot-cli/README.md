@@ -34,6 +34,8 @@ godot-dev mcp call --input calls.json
 godot-dev editor stop
 ```
 
+`scene replace-instance SCENE NODE NEW_SCENE` makes an instanced node instance another scene in place, as the editor's Replace with Branch Scene does. With the checkout's editor open it runs in the editor through godot-dev's toolkit extension, which it first writes to `addons/godot_dev_mcp/` (commit it): it keeps the node's name, index, owner, groups and root transform, its overrides, editable children and added children at paths the new scene also has, and its signal connections, saves the scene, clears the scene's undo history, and lists in `lost` what it couldn't keep. With no editor open it edits the `.tscn`'s `instance=ExtResource(...)` reference instead (`route: text`).
+
 The editor saves `project.godot` as it opens and quits, in its own form (comments dropped, `4096` written as `4096.0`). When that save changed no setting, `editor start`, `restart` and `stop` put back the file in the Git index and report `projectGodotRestored`.
 
 `godot-dev setup` installs the `pre-commit` and `pre-merge-commit` hooks shared by all worktrees. Both run `godot-dev verify --quiet --staged` before Git creates the commit. Git runs `pre-merge-commit` before it writes `MERGE_HEAD`, so that hook sets `GODOT_DEV_CONCLUDING_MERGE=1` to give the gate its merge treatment: the docs' total budget only warns, and `test --changed` runs every test. Run `godot-dev hooks install` to upgrade the hooks in an existing checkout.

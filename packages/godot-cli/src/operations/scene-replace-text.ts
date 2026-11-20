@@ -43,20 +43,22 @@ function nodePath(header: string): string {
 const relative = (path: string) => path.replace(/^\.\//u, '').replace(/\/$/u, '')
 const instanceId = (header: string) => /\binstance=ExtResource\("([^"]+)"\)/u.exec(header)?.[1]
 
-/** The node paths a .tscn's own nodes have, from its root. */
-export function scenePaths(text: string): Set<string> {
-  return new Set(
+/** The paths, from a .tscn's root, that it has none of. */
+export function missingFrom(text: string, paths: readonly string[]): string[] {
+  const own = new Set(
     headers(text)
       .filter((header) => header.text.startsWith('[node '))
       .map((header) => nodePath(header.text)),
   )
+  return paths.filter((path) => !own.has(path))
 }
 
 /** The paths, from the instance, that the scene's override entries and [editable] marks name. */
 function overridesUnder(all: readonly Header[], path: string): string[] {
   const below = (full: string) => (full.startsWith(`${path}/`) ? full.slice(path.length + 1) : null)
   return all.flatMap((header) => {
-    if (header.text.startsWith('[editable ')) return below(attribute(header.text, 'path') ?? '') ?? []
+    if (header.text.startsWith('[editable '))
+      return below(attribute(header.text, 'path') ?? '') ?? []
     const isOverride =
       header.text.startsWith('[node ') && !/\b(?:type|instance)=/u.test(header.text)
     return isOverride ? (below(nodePath(header.text)) ?? []) : []
@@ -66,7 +68,7 @@ function overridesUnder(all: readonly Header[], path: string): string[] {
 /** A fresh ext_resource id, in Godot's `<n>_<suffix>` form, stable for a scene and path. */
 function freshId(all: readonly Header[], path: string): string {
   const used = all.flatMap((header) => attribute(header.text, 'id') ?? [])
-  const next = Math.max(0, ...used.map((id) => Number.parseInt(id, 10) || 0)) + 1
+  const next = Math.max(0, ...used.map((id) => Math.trunc(Number(/^\d+/u.exec(id)?.[0] ?? 0)))) + 1
   return `${next}_${createHash('sha1').update(path).digest('hex').slice(0, 5)}`
 }
 
@@ -83,15 +85,15 @@ function splice(text: string, header: Header, replacement: string): string {
 }
 
 /**
- * The scene's text with the node at path instancing target (a res:// path, uid its uid:// or
- * undefined) instead, reusing target's ext_resource or adding one, and dropping the old one when
- * nothing else names it.
+ * The scene's text with the node at path instancing target (a res:// path, uid its uid:// or null)
+ * instead, reusing target's ext_resource or adding one, and dropping the old one when nothing else
+ * names it.
  */
 export function replaceInstanceText(
   text: string,
   path: string,
   target: string,
-  uid: string | undefined,
+  uid: string | null,
 ): TextReplacement {
   const wanted = relative(path)
   const all = headers(text)
@@ -112,7 +114,7 @@ export function replaceInstanceText(
     node.text.replace(/\binstance=ExtResource\("[^"]+"\)/u, `instance=ExtResource("${id}")`),
   )
   if (existing === undefined) {
-    const uidPart = uid === undefined ? '' : ` uid="${uid}"`
+    const uidPart = uid === null ? '' : ` uid="${uid}"`
     const line = `[ext_resource type="PackedScene"${uidPart} path="${target}" id="${id}"]`
     const after = resources.at(-1)
     next =
@@ -129,7 +131,8 @@ export function replaceInstanceText(
 }
 
 /** A scene file's uid: from a text scene's header, or the .import file beside an imported one. */
-export function sceneUid(text: string | undefined, importText: string | undefined): string | undefined {
-  const fromScene = text === undefined ? undefined : /^\[gd_scene\b[^\n]*\buid="([^"]+)"/mu.exec(text)?.[1]
-  return fromScene ?? (importText === undefined ? undefined : /^uid="([^"]+)"/mu.exec(importText)?.[1])
+export function sceneUid(text: string | null, importText: string | null): string | null {
+  const fromScene = text === null ? null : /^\[gd_scene\b[^\n]*\buid="([^"]+)"/mu.exec(text)?.[1]
+  const fromImport = importText === null ? null : /^uid="([^"]+)"/mu.exec(importText)?.[1]
+  return fromScene ?? fromImport ?? null
 }
