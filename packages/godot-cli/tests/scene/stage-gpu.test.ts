@@ -76,7 +76,7 @@ it.skipIf(!isolation)(
     const said = vi.spyOn(console, 'error').mockImplementation(() => {})
     const granted = Promise.withResolvers<void>()
     const done = Promise.withResolvers<void>()
-    const held = withGpu(other.ws, 'gpu', { operation: 'render run' }, () => {
+    const held = withGpu(other.ws, 'gpu', { operation: 'render run', timed: true }, () => {
       granted.resolve()
       return done.promise
     })
