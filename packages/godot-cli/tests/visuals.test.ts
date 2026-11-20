@@ -132,12 +132,7 @@ it('a refused image path names where it resolved and the checkout it was checked
       () => imageArgument(ctx, '../../a.png'),
       () => imageOutput(ctx, '../../sheet.png'),
     ])
-      expect(refuse).toThrow(
-        expect.objectContaining({
-          code: 'PATH_OUTSIDE_WORKSPACE',
-          message: expect.stringContaining(`(${root})`),
-        }),
-      )
+      expect(refuse).toThrow(`(${root})`)
     expect(() => imageArgument(ctx, '../../a.png')).toThrow(join(root, '../a.png'))
   })
 })

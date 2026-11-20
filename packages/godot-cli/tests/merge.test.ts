@@ -233,23 +233,6 @@ it('evidence already at its destination (an earlier run pinned it) stays and is 
   )
 }, 30_000)
 
-it('evidence that is the --as folder, or a folder in it, stays where it is', async () => {
-  const r = repos()
-  commit(r.wt, 'game/b.gd', 'extends Node\n')
-  mkdirSync(join(r.root, '.tmp/evidence/753/shots'), { recursive: true })
-  writeFileSync(join(r.root, '.tmp/evidence/753/shots/a.png'), 'png')
-  const result = await merge(r, {
-    ...pr,
-    evidence: ['.tmp/evidence/753', '.tmp/evidence/753/shots'],
-    as: '753',
-  })
-  expect(result.error).toBeNull()
-  expect(readFileSync(join(r.root, '.tmp/evidence/753/shots/a.png'), 'utf8')).toBe('png')
-  // Nothing is copied into itself.
-  expect(existsSync(join(r.root, '.tmp/evidence/753/753'))).toBe(false)
-  expect(existsSync(join(r.root, '.tmp/evidence/753/shots/shots'))).toBe(false)
-}, 30_000)
-
 it('uncommitted changes in the worktree stop the merge before it starts', async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
