@@ -76,7 +76,7 @@ define({
   name: 'seed sweep',
   aliases: ['sweep'],
   description:
-    "Run a seed sweep script over a range of seeds in parallel, network-isolated shards, and fail on any failed seed or engine error. Each shard takes a slot of the machine's Godot pool, so shards past the free slots wait.",
+    "Run a seed sweep script over a range of seeds in parallel, network-isolated shards, and fail on any failed seed or engine error, naming the first and the script line under it. A shard stops at its first SCRIPT ERROR, as a script that errors before its quit() never exits; the other shards run on. Each shard takes a slot of the machine's Godot pool, so shards past the free slots wait.",
   schema: z
     .object({
       first: z.coerce.number().int().nonnegative().describe('The first seed.'),
