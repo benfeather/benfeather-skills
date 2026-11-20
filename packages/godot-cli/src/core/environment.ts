@@ -54,13 +54,22 @@ function envEntry(entry: string): [string, string] {
   return [entry.slice(0, equal), entry.slice(equal + 1)]
 }
 
-// Nix options that keep `nix develop` from building or downloading anything: an unbuilt shell
-// fails at once rather than build.
-const noBuild = ['--offline', '--option', 'max-jobs', '0']
+/** How `nix develop` enters the dev shell: its extra options, and what its failure says. */
+type NixEntry = Readonly<{ options: readonly string[]; failure: string }>
+
+const building: NixEntry = { options: [], failure: 'Cannot enter the pinned development shell.' }
+
+// Options that keep `nix develop` from building or downloading anything: an unbuilt shell fails at
+// once rather than build.
+const builtOnly: NixEntry = {
+  options: ['--offline', '--option', 'max-jobs', '0'],
+  failure:
+    'The pinned development shell is not built, and this check never builds or downloads it: run a dev-shell operation (format, check) or `nix develop` in the checkout first.',
+}
 
 async function nixEnvironment(
   ws: Workspace,
-  readOnly: boolean,
+  entry: NixEntry,
 ): Promise<Record<string, string | undefined>> {
   if (Bun.which('nix') === null)
     throw new ToolError(
@@ -72,7 +81,7 @@ async function nixEnvironment(
       'nix',
       'develop',
       flakeRef(flakeDir(ws)),
-      ...(readOnly ? noBuild : []),
+      ...entry.options,
       '--option',
       'warn-dirty',
       'false',
@@ -88,14 +97,7 @@ async function nixEnvironment(
     proc.exited,
   ])
   if (code !== 0)
-    throw new ToolError(
-      'DEVSHELL_UNAVAILABLE',
-      readOnly
-        ? 'The pinned development shell is not built, and this check never builds or downloads it: run a dev-shell operation (format, check) or `nix develop` in the checkout first.'
-        : 'Cannot enter the pinned development shell.',
-      error,
-      { retryable: true },
-    )
+    throw new ToolError('DEVSHELL_UNAVAILABLE', entry.failure, error, { retryable: true })
   return Object.fromEntries(
     output
       .split('\0')
@@ -111,7 +113,8 @@ export function devEnvironment(
   ws: Workspace,
   { readOnly = false } = {},
 ): Promise<Record<string, string | undefined>> {
-  return usesNix(ws) ? nixEnvironment(ws, readOnly) : Promise.resolve(cleanEnv())
+  if (!usesNix(ws)) return Promise.resolve(cleanEnv())
+  return nixEnvironment(ws, readOnly ? builtOnly : building)
 }
 
 export function editorPids(ws: Workspace, windowed = false): number[] {

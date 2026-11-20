@@ -40,6 +40,23 @@ function displayUnavailable(
   )
 }
 
+/** Why a copy that ended before showing its window failed, from the log tail the wait kept. */
+function endedFailure(
+  ctx: Context,
+  started: ManagedProcess,
+  display: Readonly<Record<string, string>>,
+  ended: Readonly<ToolError>,
+): ToolError {
+  const tail = typeof ended.details === 'string' ? ended.details : ''
+  if (noDisplay.test(tail)) return displayUnavailable(started, display, tail)
+  const record = managedProcesses(ctx.ws).find((p) => p.name === started.name)
+  return new ToolError(
+    'PLAY_EXITED',
+    `The game exited as it started, before opening a window (state ${record?.state ?? 'unknown'}). Log: ${started.log}.`,
+    { log: started.log, display, ended: record, tail },
+  )
+}
+
 /** Why a copy that showed no window failed, or null when it is still starting. */
 async function startFailure(
   ctx: Context,
@@ -55,14 +72,7 @@ async function startFailure(
   } catch (error) {
     if (error instanceof ToolError && error.code === 'WAIT_TIMEOUT') return null
     if (!(error instanceof ToolError) || error.code !== 'PROCESS_ENDED') throw error
-    const tail = typeof error.details === 'string' ? error.details : ''
-    if (noDisplay.test(tail)) return displayUnavailable(started, display, tail)
-    const ended = managedProcesses(ctx.ws).find((p) => p.name === started.name)
-    return new ToolError(
-      'PLAY_EXITED',
-      `The game exited as it started, before opening a window (state ${ended?.state ?? 'unknown'}). Log: ${started.log}.`,
-      { log: started.log, display, ended, tail },
-    )
+    return endedFailure(ctx, started, display, error)
   }
 }
 

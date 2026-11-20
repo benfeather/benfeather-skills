@@ -5,14 +5,19 @@ import { devEnvironment, usesNix } from '../core/environment.ts'
 import { present } from '../core/narrow.ts'
 import type { Context } from '../core/operations.ts'
 
-/** Where a gate tool was looked for: the checkout's dev shell, or the caller's own PATH. */
-type Source = 'dev shell' | 'PATH'
+/**
+ * One gate tool: whether the gate can run it, where it was looked for (the checkout's dev shell, or
+ * the caller's own PATH) and the file found.
+ */
+export type GateTool = Readonly<{
+  available: boolean
+  from: 'dev shell' | 'PATH'
+  path?: string
+  error?: string
+}>
 
 /** The environment the gate runs its commands in, and where it came from. */
-type GateEnvironment = Readonly<{ env: Context['env']; from: Source }>
-
-/** One gate tool: whether the gate can run it, where it was looked for and the file found. */
-type GateTool = Readonly<{ available: boolean; from: Source; path?: string; error?: string }>
+type GateEnvironment = Readonly<{ env: Context['env']; from: GateTool['from'] }>
 
 /**
  * The environment format and check scripts run their commands in: the dev shell when the checkout
