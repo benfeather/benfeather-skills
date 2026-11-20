@@ -142,9 +142,9 @@ it('with the editor open, installs the extension in its own session, then replac
   expect(result.data).toMatchObject({ route: 'editor', extensionInstalled: extensionPath })
   expect(calls.map((batch) => batch.map((call) => call.name))).toEqual([
     ['script_write', 'editor_refresh', 'editor_wait_for_idle', 'script_check'],
-    ['scene_open', 'editor_wait_for_idle', replaceTool],
+    ['scene_open', 'editor_wait_for_idle', replaceTool, 'editor_save_scene'],
   ])
-  expect(calls[1]?.at(-1)?.arguments).toEqual({
+  expect(calls[1]?.[2]?.arguments).toEqual({
     scene: 'res://level.tscn',
     node_path: 'Gun',
     new_scene: 'res://rifle.tscn',
@@ -164,5 +164,5 @@ it('with the extension already current, makes only the replacement session', asy
   const input = { scene: 'level.tscn', node: 'Gun', newScene: 'rifle.tscn' }
   const result = await inProcess(root, 'scene replace-instance', input, f.env())
   expect(result.data).toMatchObject({ route: 'editor', extensionInstalled: null })
-  expect(calls.map((batch) => batch.at(-1)?.name)).toEqual([replaceTool])
+  expect(calls.map((batch) => batch[2]?.name)).toEqual([replaceTool])
 })

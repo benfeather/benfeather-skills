@@ -8,6 +8,8 @@ extends MCPToolkitExtension
 ## the editor's Replace with Branch Scene does, keeping what the new scene can take: name, index,
 ## owner, groups, the instance root's transform, property overrides and editable children at paths
 ## the new scene also has, children added under the instance, and persistent signal connections.
+## It leaves the scene unsaved: an await here would be cancelled when the toolkit's extension watcher
+## reloads this script during a save, so godot-dev saves with editor_save_scene next.
 
 const _TRANSFORM_PROPERTIES: Array[StringName] = [
 	&"transform", &"position", &"rotation", &"scale", &"skew", &"size",
@@ -16,7 +18,7 @@ const _TRANSFORM_PROPERTIES: Array[StringName] = [
 
 func register(registry: MCPToolkitCommandRegistry, _server: Node) -> void:
 	var options := MCPToolkitExtensionOptions.new(
-		"Replace the scene an instanced node of the edited scene instances, in place, then save the scene.",
+		"Replace the scene an instanced node of the edited scene instances, in place; save it with editor_save_scene after.",
 	)
 	options.with_input_schema({
 		"type": "object",
@@ -51,6 +53,8 @@ func _replace_instance(params: Dictionary) -> Dictionary:
 	var lost: Array[String] = []
 	var connections := _scene_connections(root, old, fresh_old)
 	var added := _added_children(old, fresh_old)
+	# Taking the instance out of the tree clears the owner of each node the scene added under it.
+	var adopted := _owned(root, added)
 	var editable := _editable_paths(root, old)
 
 	var parent := old.get_parent()
@@ -68,16 +72,15 @@ func _replace_instance(params: Dictionary) -> Dictionary:
 			lost.append("editable children of %s" % path)
 		else:
 			root.set_editable_instance(node, true)
-	_move_added(root, old, added, replacement, lost)
+	_move_added(old, added, replacement, lost)
+	for node: Node in adopted:
+		node.owner = root
 	_reconnect(replacement, connections, lost)
 	# Earlier undo steps may name the freed node, so the scene's history goes with it.
 	var history := EditorInterface.get_editor_undo_redo()
 	history.clear_history(history.get_object_history_id(root))
 	old.free()
 	fresh_old.free()
-	var saved := await MCPToolkitSafeSceneOps.save_scene(scene)
-	if not saved.get("success", false):
-		return saved
 	return MCPToolkitSuccess.ok({
 		"node": str(root.get_path_to(replacement)),
 		"previous": old_scene,
@@ -150,18 +153,24 @@ func _added_children(old: Node, fresh_old: Node) -> Array[Node]:
 
 
 ## Moves each added child to the node at its parent's path in the replacement, or its root if none.
-func _move_added(root: Node, old: Node, added: Array[Node], replacement: Node, lost: Array[String]) -> void:
+func _owned(root: Node, added: Array[Node]) -> Array[Node]:
+	var owned: Array[Node] = []
+	for child: Node in added:
+		for node: Node in _subtree(child):
+			if node.owner == root:
+				owned.append(node)
+	return owned
+
+
+func _move_added(old: Node, added: Array[Node], replacement: Node, lost: Array[String]) -> void:
 	for child: Node in added:
 		var parent_path := old.get_path_to(child.get_parent())
 		var target := replacement.get_node_or_null(parent_path)
 		if target == null:
 			target = replacement
 			lost.append("%s's parent %s (moved to the instance root)" % [child.name, parent_path])
-		var owned := _subtree(child).filter(func(node: Node) -> bool: return node.owner == root)
 		child.get_parent().remove_child(child)
 		target.add_child(child)
-		for node: Node in owned:
-			node.owner = root
 
 
 ## The persistent connections to or from the instance's nodes that its own scene doesn't make, each

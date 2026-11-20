@@ -31,7 +31,7 @@ const resPath = (path: string) => (path.startsWith('res://') ? path : `res://${p
 const readIfPresent = (path: string) => (existsSync(path) ? readFileSync(path, 'utf8') : null)
 
 /** The calls that write the extension into the project, or none when its copy is current. */
-export function extensionCalls(ctx: Context): Call[] {
+function extensionCalls(ctx: Context): Call[] {
   const source = readFileSync(extensionSource, 'utf8')
   if (readIfPresent(localPath(ctx.ws, extensionPath)) === source) return []
   const file = `res://${extensionPath}`
@@ -56,6 +56,8 @@ async function inEditor(ctx: Context, input: Input): Promise<unknown> {
       name: replaceTool,
       arguments: { scene, node_path: input.node, new_scene: resPath(input.newScene) },
     },
+    // The extension leaves the scene unsaved; see the note in its header.
+    { name: 'editor_save_scene', arguments: {} },
   ])
   return {
     route: 'editor',
@@ -89,7 +91,7 @@ function inText(ctx: Context, input: Input): unknown {
 }
 
 /** Replaces the node's instanced scene through the open editor, or in the .tscn without one. */
-export function replaceInstance(ctx: Context, input: Input): unknown {
+function replaceInstance(ctx: Context, input: Input): unknown {
   return openEditors(ctx.ws).length > 0 ? inEditor(ctx, input) : inText(ctx, input)
 }
 
