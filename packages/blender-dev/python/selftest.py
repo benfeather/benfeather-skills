@@ -339,18 +339,48 @@ def test_bake(out):
     )
 
 
+def _gltf_groups():
+    """The open file's node groups by name, and the glTF Material Output group's socket names."""
+    import bpy
+    from blendkit import materials
+
+    group = bpy.data.node_groups.get(materials.GLTF_OUTPUT)
+    sockets = [s.name for s in group.interface.items_tree] if group else None
+    return {g.name: g for g in bpy.data.node_groups}, sockets
+
+
 def test_export(out):
-    """Exports the baked ball and re-imports it; the check must pass and leave the scene alone."""
+    """Exports the baked ball and re-imports it; the check must pass and leave the scene alone,
+    the ball's Occlusion-only glTF Material Output group (which the importer would reuse) too."""
     import bpy
     from blendkit import export
 
     low = STATE["ball"]
+    groups, sockets = _gltf_groups()
+    assert sockets is not None and "Iridescence Factor" not in sockets, (
+        "the baked ball's glTF Material Output group has sockets %s" % sockets
+    )
     path = export.export_glb([low], os.path.join(out, "ball.glb"))
     before = sorted(o.name for o in bpy.data.objects)
     result = export.check_glb(path, [low], budget=1000, height=1.0)
     assert result["ok"], "re-import problems: %s" % result["problems"]
     after = sorted(o.name for o in bpy.data.objects)
     assert before == after, "the re-import check left %s" % after
+    assert _gltf_groups() == (groups, sockets), (
+        "the re-import check changed the node groups to %s" % sorted(_gltf_groups()[0])
+    )
+    broken = os.path.join(out, "broken.glb")
+    with open(broken, "wb") as f:
+        f.write(b"not a GLB")
+    try:
+        export.reimport(broken)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("re-importing a broken GLB didn't fail")
+    assert _gltf_groups() == (groups, sockets), (
+        "a failed re-import changed the node groups to %s" % sorted(_gltf_groups()[0])
+    )
     report = export.audit_glb(path)
     assert sorted(o.name for o in bpy.data.objects) == before, (
         "the GLB audit left objects behind"
