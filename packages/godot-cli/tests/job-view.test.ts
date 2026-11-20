@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { atomicJson, Job, readJson, run, type Result } from 'dev-runtime'
+import { steppedClock } from 'dev-runtime/testing'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { execute } from '../src/core/operations.ts'
@@ -219,17 +220,7 @@ it('job wait without a timeout flag stays with a several-minute scenario until i
   const f = fixture()
   cleanup.push(f.close)
   const job = new Job(f.ws, 'scenario run', { names: ['sightseer_third'], render: 'gpu' })
-  vi.useFakeTimers()
-  const sleep = vi.spyOn(Bun, 'sleep').mockImplementation(
-    (milliseconds) =>
-      new Promise((resolve) => {
-        setTimeout(resolve, Number(milliseconds))
-      }),
-  )
-  cleanup.push(() => {
-    sleep.mockRestore()
-    vi.useRealTimers()
-  })
+  cleanup.push(steppedClock())
   setTimeout(() => {
     job.finish('passed', null)
   }, 180_000)
@@ -288,6 +279,56 @@ it('job wait fails at its timeout naming the job and its state, and returns an o
   const settled = await execute('job wait', { id: orphan.record.id, timeout: 10 }, f.ws.root)
   expect(settled.data).toMatchObject({ state: 'interrupted' })
 })
+
+/**
+ * Waits on `id` with the default timeout on a stepped clock while `end` settles it a minute in, and
+ * returns the wait's result and how long it outlived the end.
+ */
+async function waitThroughEnd(root: string, id: string, end: () => void) {
+  cleanup.push(steppedClock())
+  let endedAt = Number.POSITIVE_INFINITY
+  setTimeout(() => {
+    end()
+    endedAt = Date.now()
+  }, 60_000)
+  const waiting = execute('job wait', { id }, root)
+  await vi.runAllTimersAsync()
+  const result = await waiting
+  return { result, lag: Date.now() - endedAt }
+}
+
+// A poll, not the minutes left of the default timeout.
+const ONE_POLL_MS = 5_000
+
+it.each([
+  ['failed', (job: Job) => job.finish('failed', null)],
+  ['cancelled', (job: Job) => job.finish('cancelled', null)],
+  [
+    'interrupted',
+    (job: Job) => {
+      atomicJson(join(job.directory, 'job.json'), {
+        ...job.record,
+        pid: 2 ** 22 + 12345,
+        identity: 'gone',
+      })
+    },
+  ],
+] as const)(
+  'job wait returns a job that ends %s within a poll, not at its timeout',
+  async (state, end) => {
+    const f = fixture()
+    cleanup.push(f.close)
+    const job = new Job(f.ws, 'scenario run', {})
+    cleanup.push(() => {
+      job.finish('passed', null)
+    })
+    const { result, lag } = await waitThroughEnd(f.ws.root, job.record.id, () => {
+      end(job)
+    })
+    expect(result).toMatchObject({ ok: true, data: { id: job.record.id, state } })
+    expect(lag).toBeLessThan(ONE_POLL_MS)
+  },
+)
 
 it('a job whose sources changed while it ran says what that means for its verdict', async () => {
   const f = fixture({ 'game/a.gd': 'extends Node\n' })
