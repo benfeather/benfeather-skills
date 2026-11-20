@@ -112,7 +112,9 @@ function claimLock(directory: string, owner: LockOwner): boolean {
 }
 
 function errorCode(error: unknown): string | undefined {
-  return (error as NodeJS.ErrnoException).code
+  return error instanceof Error && 'code' in error && typeof error.code === 'string'
+    ? error.code
+    : undefined
 }
 
 /** The owner recorded in `file` of a lock directory, or undefined while it is being written. */
