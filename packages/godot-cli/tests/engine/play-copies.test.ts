@@ -92,3 +92,28 @@ it('takes a copy still alive when its wait runs out as running', async () => {
   const made = group(['touch "$DIR/copy_1.log"', 'exec sleep 30'])
   expect(await watched(made, 1, 300)).toBeNull()
 })
+
+it('names how the host ended when it dies after its watch, before the next copy starts', async () => {
+  const made = group([
+    `echo '${renderer}' >"$DIR/copy_1.log"`,
+    'sleep 0.5',
+    'echo 1 >"$DIR/copy_1.exit"',
+    'exit 1',
+  ])
+  const failed = await watched(made, 2)
+  expect(String(failed)).toMatch(
+    /Copy 2: It never started.*after the host, copy 1, ended \(exit 1\)/u,
+  )
+})
+
+it('says a copy the worker stopped was stopped, not an exit status', async () => {
+  const made = group([
+    `echo '${renderer}' >"$DIR/copy_1.log"`,
+    'echo boom >"$DIR/copy_2.log"',
+    'echo stopped >"$DIR/copy_2.exit"',
+    'exec sleep 30',
+  ])
+  const failed = await watched(made, 2)
+  expect(String(failed)).toMatch(/Copy 2: .*stopped with the play worker/u)
+  expect(String(failed)).not.toContain('exit stopped')
+})

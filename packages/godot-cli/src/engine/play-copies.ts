@@ -25,11 +25,21 @@ async function appeared(path: string, ended: () => boolean, signal: AbortSignal)
   }
 }
 
-/** How a copy ended, from the exit status the worker marked it with. */
+/** How a copy ended, from the exit status (or `stopped`) the worker marked it with. */
 function outcomeOf(marker: string): string {
-  return existsSync(marker)
-    ? `exit ${readFileSync(marker, 'utf8').trim()}`
-    : 'stopped with the play worker'
+  const mark = existsSync(marker) ? readFileSync(marker, 'utf8').trim() : 'stopped'
+  return mark === 'stopped' ? 'stopped with the play worker' : `exit ${mark}`
+}
+
+/** Why a copy never started: the worker ended first, and how the host had ended, when it had. */
+function neverStarted(dir: string, log: string): ToolError {
+  const host = join(dir, 'copy_1.exit')
+  const why = existsSync(host) ? ` after the host, copy 1, ended (${outcomeOf(host)})` : ''
+  return new ToolError(
+    'PLAY_EXITED',
+    `It never started: the play worker ended first${why}. Log: ${log}.`,
+    { log },
+  )
 }
 
 /** Why copy `copy` of the group showed no window, or null when it is running or still starting. */
@@ -45,12 +55,7 @@ async function copyFailure(
   const workerEnded = () => !alive(worker.pid, worker.identity)
   // A later copy starts once the host is ready, which the worker waits up to a minute for, so each
   // copy's watch starts with its log.
-  if (!(await appeared(log, workerEnded, ctx.signal)))
-    return new ToolError(
-      'PLAY_EXITED',
-      `It never started: the play worker ended first. Log: ${worker.log}.`,
-      { log: worker.log },
-    )
+  if (!(await appeared(log, workerEnded, ctx.signal))) return neverStarted(dir, worker.log)
   return startFailure(
     {
       log,
