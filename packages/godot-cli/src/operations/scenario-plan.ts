@@ -106,7 +106,7 @@ export const scenarioInput = z
       .boolean()
       .optional()
       .describe(
-        "Override the recipe: play the host by itself. Only for a recipe already alone or a driver path: a registered scenario that plays with other copies is refused. Default: the recipe's own.",
+        "Override the recipe: play the host by itself. Only for a recipe marked alone: true or a driver path: a registered recipe marked alone: false is refused (SCENARIO_NEEDS_COPIES), as its host would wait for peers that --alone never starts and fail as if the game were broken. scenario list shows each recipe's alone. Default: the recipe's own.",
       ),
     early: z.coerce
       .number()

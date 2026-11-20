@@ -8,6 +8,7 @@ import { config } from '../core/config.ts'
 import { localPath } from '../core/context.ts'
 import { present } from '../core/narrow.ts'
 import { define, type Context } from '../core/operations.ts'
+import { defaultShotFolder } from './scenario-shot-folder.ts'
 import { renders } from './visuals.ts'
 
 const recipeSchema = z
@@ -18,7 +19,9 @@ const recipeSchema = z
       .describe('Game options every copy gets, before any given after -- (often --seed 1).'),
     alone: z
       .boolean()
-      .describe('Play the host by itself: no client joins, and the host waits for no peer.'),
+      .describe(
+        'Play the host by itself: no client joins, and the host waits for no peer. false (host and client) refuses scenario run --alone (SCENARIO_NEEDS_COPIES), as the host would wait for peers that never start.',
+      ),
     early: z
       .number()
       .int()
@@ -162,14 +165,19 @@ export function resolveRecipe(ctx: Context, name: string): Recipe & { adHoc?: tr
   )
 }
 
-/** A recipe's line in scenario list: who plays, how it draws, and its game options. */
+/**
+ * A recipe's line in scenario list: who plays (and so whether --alone applies), where its shots go
+ * by default, how it draws, and its game options.
+ */
 export function recipeLine(name: string, recipe: RecipeView): string {
   const late = recipe.late ?? ''
   const peers = [
-    recipe.alone ? 'alone' : 'host+client',
+    recipe.alone ? 'alone: true' : 'host+client, alone: false',
     recipe.early ? `+${recipe.early} early` : '',
     late === '' ? '' : `late joiner on "${late}"`,
-    recipe.shots === true ? 'shots' : '',
+    recipe.shots === true
+      ? `shots to ${defaultShotFolder(name, 'STAMP')} unless --out or --video`
+      : '',
     recipe.sweep === true ? 'sweep' : '',
     recipe.render === undefined ? '' : `render ${recipe.render}`,
     (recipe.timeout ?? 0) === 0 ? '' : `timeout ${recipe.timeout} s`,
@@ -181,7 +189,7 @@ export function recipeLine(name: string, recipe: RecipeView): string {
 define({
   name: 'scenario list',
   description:
-    'List the registered scenario recipes: who plays (alone, host and client, early and late joiners) and their game options. Use it to find a scenario to run or check how one is set up.',
+    'List the registered scenario recipes: who plays (alone: true for the host by itself, or host and client with alone: false, which scenario run --alone refuses; early and late joiners), where a shots recipe saves its shots when the run gives neither --out nor --video, and their game options. Use it to find a scenario to run or check how one is set up.',
   schema: z.object({}).strict(),
   handler: (ctx) => scenarioRecipes(ctx),
   text: (data) =>

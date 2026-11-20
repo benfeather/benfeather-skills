@@ -29,7 +29,7 @@ it('a late-joiner recipe risks a deadlock only when fewer join early than the ho
 it('scenario list gives each recipe its players, drawing, timeout and options on one line', () => {
   const recipe = work('', {}).recipe
   expect(recipeLine('plain', { ...recipe, args: ['--seed', '1'] })).toBe(
-    'plain  (host+client)  --seed 1',
+    'plain  (host+client, alone: false)  --seed 1',
   )
   expect(
     recipeLine('busy', {
@@ -40,11 +40,18 @@ it('scenario list gives each recipe its players, drawing, timeout and options on
       timeout: 900,
     }),
   ).toBe(
-    'busy  (host+client, +2 early, late joiner on "Scenario: ready", render gpu, timeout 900 s)',
+    'busy  (host+client, alone: false, +2 early, late joiner on "Scenario: ready", render gpu, timeout 900 s)',
   )
-  expect(recipeLine('solo', { ...recipe, alone: true, late: '' })).toBe('solo  (alone)')
-  expect(recipeLine('look', { ...recipe, alone: true, shots: true })).toBe('look  (alone, shots)')
-  expect(recipeLine('aa', { ...recipe, alone: true, sweep: true })).toBe('aa  (alone, sweep)')
+  expect(recipeLine('solo', { ...recipe, alone: true, late: '' })).toBe('solo  (alone: true)')
+  expect(recipeLine('aa', { ...recipe, alone: true, sweep: true })).toBe('aa  (alone: true, sweep)')
+})
+
+it("scenario list names where a shots recipe's shots go by default, and only for a shots recipe", () => {
+  const recipe = work('', {}).recipe
+  const shots = recipeLine('look', { ...recipe, alone: true, shots: true })
+  expect(shots).toContain('.tmp/scenarios/look/')
+  expect(shots).toContain('--out')
+  expect(recipeLine('check', recipe)).not.toContain('.tmp/scenarios/')
 })
 
 it('a recipe that misses a field fails SCENARIO_INVALID naming its entry and field', async () => {

@@ -6,8 +6,16 @@ import { writablePath } from '../core/context.ts'
 import type { Plan, ScenarioInput } from './scenario-plan.ts'
 import type { RecipeView } from './scenario-recipes.ts'
 
-/** Where a shot scenario's shots go when the run names no folder: one per scenario and run. */
-const shotRoot = '.tmp/scenarios'
+/**
+ * Where a shot scenario's shots go when the run names no folder: one per scenario and run.
+ *
+ * @param name - The scenario's name.
+ * @param stamp - When the run started, as a folder name (scenario list shows STAMP).
+ * @returns The folder, relative to the checkout.
+ */
+export function defaultShotFolder(name: string, stamp: string): string {
+  return `.tmp/scenarios/${name}/${stamp}`
+}
 
 /**
  * The folder a run passes the game as --out: the run's own --out, else, for a recipe that takes
@@ -32,7 +40,7 @@ export function shotFolder(
   if (recipe.shots !== true || input.forward.includes('--out') || input.video !== undefined)
     return undefined
   const stamp = new Date(target.started).toISOString().replaceAll(/[:.]/gu, '-')
-  return `${shotRoot}/${target.name}/${stamp}`
+  return defaultShotFolder(target.name, stamp)
 }
 
 /** A scenario to plan: its name, and when the run that plays it started. */

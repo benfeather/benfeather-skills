@@ -63,6 +63,7 @@ it('a headless run of a scenario that exists to take shots is refused up front',
   expect(headless.error?.code).toBe('SCENARIO_NEEDS_RENDER')
   expect(headless.error?.message).toContain('look')
   expect(headless.error?.message).toContain('needs --render gpu')
+  expect(headless.error?.message).toContain('shots: true')
   const drawn = await execute('scenario run', shots, root)
   expect(drawn.error).toBeNull()
 })
@@ -151,6 +152,7 @@ it('--alone over scenarios that play with other copies is refused, naming each o
   expect(alone.error?.code).toBe('SCENARIO_NEEDS_COPIES')
   expect(alone.error?.message).toContain('pair, crew')
   expect(alone.error?.message).not.toContain('solo')
+  expect(alone.error?.message).toContain('alone: false')
   const fine = await execute(
     'scenario run',
     { names: ['solo', '.tmp/draft.gd'], plan: true, alone: true },
