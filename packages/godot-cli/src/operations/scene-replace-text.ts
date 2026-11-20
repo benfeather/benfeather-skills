@@ -56,7 +56,7 @@ const under = (path: string, base: string) => path === base || path.startsWith(`
  * counts as present, as that scene's own nodes aren't in the text.
  */
 export function missingFrom(text: string, paths: readonly string[]): string[] {
-  const nodes = headers(text).filter(isNode)
+  const nodes = headers(text).filter((header) => isNode(header))
   const own = new Set(nodes.map((header) => nodePath(header.text)))
   const instances = nodes.filter((header) => instanceId(header.text) !== undefined)
   const instanced = instances.map((header) => nodePath(header.text)).filter((path) => path !== '.')
@@ -78,7 +78,9 @@ function pathsUnder(all: readonly Header[], path: string): string[] {
   const named = all.flatMap((header) => {
     if (header.text.startsWith('[editable ')) return inner(attribute(header.text, 'path'))
     if (header.text.startsWith('[connection '))
-      return [attribute(header.text, 'from'), attribute(header.text, 'to')].flatMap(inner)
+      return [attribute(header.text, 'from'), attribute(header.text, 'to')].flatMap((full) =>
+        inner(full),
+      )
     if (!isNode(header)) return []
     return addsNode(header.text)
       ? inner(attribute(header.text, 'parent'))

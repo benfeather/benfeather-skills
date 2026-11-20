@@ -34,7 +34,8 @@ export function extensionState(root: string, source: string): ExtensionState {
 }
 
 /** Whether a copy in this state is replaced by godot-dev's. */
-export const replacesCopy = (state: ExtensionState) => state === 'absent' || state === 'older'
+export const replacesCopy = (state: ExtensionState): boolean =>
+  state === 'absent' || state === 'older'
 
 /**
  * Writes the extension into the project at root when its copy is absent or older; returns the state

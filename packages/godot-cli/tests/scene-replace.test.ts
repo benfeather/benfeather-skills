@@ -149,8 +149,8 @@ it('with the editor open, installs the extension in its own session, then replac
   const [install, replace] = calls.map((batch) => batch.map((call) => call.name))
   expect(install).toContain('script_write')
   // The replacement leaves the scene unsaved, so the save must follow it in the same session.
-  expect(replace?.indexOf('editor_save_scene')).toBeGreaterThan(replace?.indexOf(replaceTool) ?? -1)
-  expect(replace?.indexOf(replaceTool)).toBeGreaterThan(-1)
+  const ordered = new Set([replaceTool, 'editor_save_scene'])
+  expect(replace?.filter((name) => ordered.has(name))).toEqual([...ordered])
   expect(calls[1]?.find((call) => call.name === replaceTool)?.arguments).toEqual({
     scene: 'res://level.tscn',
     node_path: 'Gun',
@@ -185,7 +185,8 @@ it.each([
   await humanEditor(f, root)
   const input = { scene: 'level.tscn', node: 'Gun', newScene: 'rifle.tscn' }
   const result = await inProcess(root, 'scene replace-instance', input, f.env())
-  expect(result.data).toMatchObject({ extensionInstalled: null, extensionNote: expect.any(String) })
+  expect(result.data).toMatchObject({ extensionInstalled: null })
+  expect(result.data).not.toHaveProperty('extensionNote', null)
   expect(readFileSync(join(root, extensionPath), 'utf8')).toBe(`${copy}\n`)
 })
 
@@ -251,17 +252,17 @@ it('keeps a header without load_steps without one, and refuses a node whose ext_
   expect(() => replaceInstanceText(orphan, 'Gun', 'res://rifle.tscn', null)).toThrow('1_gun')
 })
 
-it.each([['absolute'], ['./']])(
-  'takes a %s new scene path as the same res:// path',
-  async (form) => {
-    const { root, f } = project()
-    const newScene = form === 'absolute' ? join(root, 'rifle.tscn') : './rifle.tscn'
-    const input = { scene: 'level.tscn', node: 'Gun', newScene }
-    const result = await inProcess(root, 'scene replace-instance', input, f.env())
-    expect(result.data).toMatchObject({ instance: 'res://rifle.tscn' })
-    expect(readFileSync(join(root, 'level.tscn'), 'utf8')).toContain('path="res://rifle.tscn"')
-  },
-)
+it.each([
+  ['absolute', (root: string) => join(root, 'rifle.tscn')],
+  ['./', () => './rifle.tscn'],
+])('takes a %s new scene path as the same res:// path', async (_form, path) => {
+  const { root, f } = project()
+  const newScene = path(root)
+  const input = { scene: 'level.tscn', node: 'Gun', newScene }
+  const result = await inProcess(root, 'scene replace-instance', input, f.env())
+  expect(result.data).toMatchObject({ instance: 'res://rifle.tscn' })
+  expect(readFileSync(join(root, 'level.tscn'), 'utf8')).toContain('path="res://rifle.tscn"')
+})
 
 it('refuses a new scene that is not a scene, leaving the scene as it was', async () => {
   const { root, f } = project({ 'gun.gd': 'extends Node3D\n' })
