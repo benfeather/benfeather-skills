@@ -161,7 +161,7 @@ define({
   job: true,
   exclusive: true,
   dev: true,
-  handler: async (ctx, input) => {
+  handler: (ctx, input) => {
     const output = localPath(ctx.ws, input.out)
     if (existsSync(output))
       throw new ToolError(

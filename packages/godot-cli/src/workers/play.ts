@@ -20,9 +20,30 @@ export interface PlayRequest {
 }
 
 /**
+ * Plays one copy until it ends, then marks how it ended in `marker` (its exit status, or stopped)
+ * and calls `ended`.
+ */
+async function playCopy(
+  command: readonly string[],
+  options: Parameters<typeof run>[1],
+  { marker, ended }: Readonly<{ marker: string; ended: () => void }>,
+): Promise<void> {
+  try {
+    const { exitCode } = await run(command, options)
+    writeFileSync(marker, String(exitCode))
+  } catch (error) {
+    writeFileSync(marker, 'stopped')
+    throw error
+  } finally {
+    ended()
+  }
+}
+
+/**
  * Plays copies of the game sharing a local network until they all end or the signal aborts; the
- * first hosts, and the others start once it does. Each copy logs to copy_N.log in the request's
- * folder and, once it ends, writes its exit status to copy_N.exit, for play to watch it start.
+ * first hosts, and the others start once it does, while a host that ends before it is ready ends
+ * the group at once. Each copy logs to copy_N.log in the request's folder and, once it ends, writes
+ * its exit status to copy_N.exit, for play to watch it start.
  */
 export async function playCopies(
   request: PlayRequest,
@@ -37,52 +58,41 @@ export async function playCopies(
   signal.addEventListener('abort', () => {
     controller.abort()
   })
-  const tasks: Promise<unknown>[] = []
-  let hostEnded = false
-  /** Marks copy i's end with how it ended, for play's watch and the host's ready wait. */
-  const ended = (i: number, outcome: string) => {
-    writeFileSync(join(dir, `copy_${i}.exit`), outcome)
-    if (i === 1) hostEnded = true
+  const command = [
+    env['GODOT'] ?? profile.engine.executable,
+    '--path',
+    root,
+    '--',
+    ...network.commonArgs,
+    network.portFlag,
+    port,
+    ...args,
+  ]
+  const options = {
+    cwd: root,
+    env: { ...env, ...profile.engine.environment, GODOT_MCP_RUNTIME: '0' },
+    signal: controller.signal,
+    timeoutMs: 2147483647,
   }
+  const host = { ended: false }
+  const copy = (i: number, ended = () => {}) =>
+    playCopy(
+      command,
+      { ...options, log: join(dir, `copy_${i}.log`) },
+      { marker: join(dir, `copy_${i}.exit`), ended },
+    )
+  const tasks = [
+    copy(1, () => {
+      host.ended = true
+    }),
+  ]
   try {
-    for (let i = 1; i <= copies; i++) {
-      tasks.push(
-        run(
-          [
-            env['GODOT'] ?? profile.engine.executable,
-            '--path',
-            root,
-            '--',
-            ...network.commonArgs,
-            network.portFlag,
-            port,
-            ...args,
-          ],
-          {
-            cwd: root,
-            env: { ...env, ...profile.engine.environment, GODOT_MCP_RUNTIME: '0' },
-            signal: controller.signal,
-            timeoutMs: 2147483647,
-            log: join(dir, `copy_${i}.log`),
-          },
-        ).then(
-          ({ exitCode }) => {
-            ended(i, String(exitCode))
-          },
-          (error: unknown) => {
-            ended(i, 'stopped')
-            throw error
-          },
-        ),
-      )
-      if (i === 1)
-        // A host that ends before it is ready ends the group at once, starting no other copy.
-        await waitForLog(join(dir, 'copy_1.log'), new RegExp(network.hostReadyPattern, 'u'), {
-          signal: controller.signal,
-          timeoutMs: 60000,
-          ended: () => hostEnded,
-        })
-    }
+    await waitForLog(join(dir, 'copy_1.log'), new RegExp(network.hostReadyPattern, 'u'), {
+      signal: controller.signal,
+      timeoutMs: 60000,
+      ended: () => host.ended,
+    })
+    for (let i = 2; i <= copies; i++) tasks.push(copy(i))
     await Promise.all(tasks)
   } finally {
     controller.abort()

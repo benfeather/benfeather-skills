@@ -10,17 +10,6 @@ const rendering = /^(?:Vulkan|OpenGL API|D3D12|Metal) .* - Using Device/u
 // that timed out) is followed by the next driver's attempt, which may open the window.
 const allDriversFailed = /^ERROR: Unable to create DisplayServer/u
 
-/** A played copy as play watches it start: its log, whether it ended, and how. */
-type StartingCopy = Readonly<{
-  log: string
-  /** Whether the copy has ended. */
-  ended: () => boolean
-  /** How the copy ended, for a failure to name: its process state or exit status. */
-  outcome: () => string
-  /** The environment the copy was started with. */
-  env: Context['env']
-}>
-
 /** The display variables a copy was given, for a failure to name. */
 function displayOf(env: Context['env']): Record<string, string> {
   const names = ['WAYLAND_DISPLAY', 'DISPLAY', 'XDG_RUNTIME_DIR']
@@ -33,7 +22,7 @@ function displayOf(env: Context['env']): Record<string, string> {
 }
 
 /** The failure for a copy whose display drivers all failed, naming each driver's own error. */
-function displayUnavailable(copy: StartingCopy, tail: string): ToolError {
+function displayUnavailable(copy: Parameters<typeof startFailure>[0], tail: string): ToolError {
   const display = displayOf(copy.env)
   const errors = tail.split('\n').filter((line) => noDisplay.test(line))
   const shown = Object.entries(display).map(([name, value]) => `${name}=${value}`)
@@ -45,7 +34,10 @@ function displayUnavailable(copy: StartingCopy, tail: string): ToolError {
 }
 
 /** Why a copy that ended before showing its window failed, from the log tail the wait kept. */
-function endedFailure(copy: StartingCopy, ended: Readonly<ToolError>): ToolError {
+function endedFailure(
+  copy: Parameters<typeof startFailure>[0],
+  ended: Readonly<ToolError>,
+): ToolError {
   const tail = typeof ended.details === 'string' ? ended.details : ''
   if (noDisplay.test(tail)) return displayUnavailable(copy, tail)
   const outcome = copy.outcome()
@@ -61,10 +53,22 @@ function endedFailure(copy: StartingCopy, ended: Readonly<ToolError>): ToolError
  * it ended as it started (PLAY_EXITED). Null once Godot names its renderer, or when the wait runs
  * out with the copy still alive, as a copy then still starting is taken as running.
  *
- * @param copy - The copy, as play started it
+ * @param copy - The copy, as play started it: its log, whether it ended and how, and its
+ *   environment
  * @param waitMs - How long to watch before taking a still-live copy as running
  */
-export async function startFailure(copy: StartingCopy, waitMs: number): Promise<ToolError | null> {
+export async function startFailure(
+  copy: Readonly<{
+    log: string
+    /** Whether the copy has ended. */
+    ended: () => boolean
+    /** How the copy ended, for a failure to name: its process state or exit status. */
+    outcome: () => string
+    /** The environment the copy was started with. */
+    env: Context['env']
+  }>,
+  waitMs: number,
+): Promise<ToolError | null> {
   try {
     const line = await waitForLog(
       copy.log,

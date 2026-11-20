@@ -1,6 +1,3 @@
-import { join, resolve } from 'node:path'
-
-import { ToolError } from 'dev-runtime'
 import { z } from 'zod'
 
 import { config } from '../core/config.ts'
@@ -9,6 +6,7 @@ import { desktopEnvironment, privateCommand } from '../core/environment.ts'
 import { define, type Context } from '../core/operations.ts'
 import { startProcess, type ManagedProcess } from '../editor/processes.ts'
 import { currentImportCache } from '../import/cache-refresh.ts'
+import { copiesCommand } from './copies-command.ts'
 import { copiesStarted } from './play-copies.ts'
 import { playStarted } from './play-start.ts'
 
@@ -48,57 +46,20 @@ function soloCommand(
   )
 }
 
-type PlayInput = Readonly<{
-  copies: number
-  port: number
-  forward: readonly string[]
-  scene?: string | undefined
-}>
-
-/**
- * Several copies of the main scene on one private network, through the play worker, logging each in
- * `dir`.
- */
-function copiesCommand(
+async function play(
   ctx: Context,
-  env: Readonly<Record<string, string | undefined>>,
-  input: PlayInput,
-  dir: string,
-): string[] {
-  if (input.scene !== undefined)
-    throw new ToolError('INVALID_ARGUMENT', 'scene plays one copy; drop --copies or --scene.')
-  if (!config(ctx.ws).scenarios)
-    throw new ToolError(
-      'FEATURE_NOT_CONFIGURED',
-      'Configure the project multiplayer flags in scenarios before launching multiple copies.',
-    )
-  return privateCommand(
-    [
-      process.execPath,
-      resolve(import.meta.dirname, '../workers/play.ts'),
-      ctx.ws.root,
-      dir,
-      String(input.copies),
-      String(input.port),
-      ...input.forward,
-    ],
-    engineMemory(ctx.ws, input.copies),
-    env,
-  )
-}
-
-async function play(ctx: Context, input: PlayInput): Promise<ManagedProcess> {
+  input: Parameters<typeof copiesCommand>[2],
+): Promise<ManagedProcess> {
   const env = await playEnvironment(ctx)
-  const dir = join(ctx.ws.root, '.tmp/godot-dev/play', String(Date.now()))
-  const command =
+  const launch =
     input.copies === 1
-      ? soloCommand(ctx, env, input.forward, input.scene)
-      : copiesCommand(ctx, env, input, dir)
+      ? { command: soloCommand(ctx, env, input.forward, input.scene), dir: undefined }
+      : copiesCommand(ctx, env, input)
   // A class_name script or an asset that landed without an import fails to load: a blank screen.
   const importCache = await currentImportCache(ctx)
-  const started = startProcess(ctx, 'play', command, env)
-  if (input.copies === 1) await playStarted(ctx, started, env)
-  else await copiesStarted(ctx, { worker: started, dir, copies: input.copies }, env)
+  const started = startProcess(ctx, 'play', launch.command, env)
+  if (launch.dir === undefined) await playStarted(ctx, started, env)
+  else await copiesStarted(ctx, { worker: started, dir: launch.dir, copies: input.copies }, env)
   return { ...started, ...(importCache ? { importCache } : {}) }
 }
 

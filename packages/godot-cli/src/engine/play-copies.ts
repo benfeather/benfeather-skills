@@ -10,11 +10,8 @@ import { startFailure } from './start-failure.ts'
 // How long play watches each copy start, from its log's first appearing.
 const START_WAIT_MS = 15_000
 
-/** The copies the play worker starts: the worker, the folder of their logs, and how many. */
-type CopyGroup = Readonly<{ worker: ManagedProcess; dir: string; copies: number }>
-
 /** A copy that showed no window, and why. */
-type CopyFailure = Readonly<{ copy: number; error: ToolError }>
+type CopyFailure = Readonly<{ copy: number; error: Readonly<ToolError> }>
 
 /** Whether `path` appears before `ended` holds, polling. */
 async function appeared(path: string, ended: () => boolean, signal: AbortSignal): Promise<boolean> {
@@ -38,7 +35,7 @@ function outcomeOf(marker: string): string {
 /** Why copy `copy` of the group showed no window, or null when it is running or still starting. */
 async function copyFailure(
   ctx: Context,
-  group: CopyGroup,
+  group: Parameters<typeof copiesStarted>[1],
   env: Context['env'],
   { copy, waitMs }: Readonly<{ copy: number; waitMs: number }>,
 ): Promise<ToolError | null> {
@@ -96,7 +93,7 @@ function groupFailure(first: CopyFailure, failures: readonly CopyFailure[], copi
  */
 export async function copiesStarted(
   ctx: Context,
-  group: CopyGroup,
+  group: Readonly<{ worker: ManagedProcess; dir: string; copies: number }>,
   env: Context['env'],
   waitMs = START_WAIT_MS,
 ): Promise<void> {

@@ -34,7 +34,7 @@ function group(lines: readonly string[]) {
 }
 
 /** The error copiesStarted fails with, or null when it took the group as running. */
-function watched(made: ReturnType<typeof group>, copies: number, waitMs?: number) {
+function watched(made: Readonly<ReturnType<typeof group>>, copies: number, waitMs?: number) {
   return copiesStarted(made.ctx, { ...made, copies }, { DISPLAY: ':0' }, waitMs).then(
     () => null,
     (error: unknown) => error,
