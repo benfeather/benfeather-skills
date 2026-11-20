@@ -1,6 +1,6 @@
 import type { ChildProcess } from 'node:child_process'
-import { readFileSync } from 'node:fs'
 
+import { followLog } from './log-follow.ts'
 import { watchMemory, type MemoryWatch, type ProcessMemory } from './memory-watch.ts'
 import { scopeVerdict } from './memory.ts'
 import type { ProcessOptions, RunUsage } from './process.ts'
@@ -73,10 +73,13 @@ function overMemory(
 function monitorFailure(options: ProcessOptions, stop: Stop): Timer | undefined {
   const { failPattern, log } = options
   return failPattern && log !== undefined && log !== ''
-    ? setInterval(() => {
-        const text = readFileSync(log, 'utf8')
-        if (failPattern.test(text)) stop()
-      }, 150)
+    ? setInterval(
+        (next: () => string) => {
+          if (failPattern.test(next())) stop()
+        },
+        150,
+        followLog(log),
+      )
     : undefined
 }
 
