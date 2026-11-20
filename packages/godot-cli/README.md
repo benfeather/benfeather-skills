@@ -50,7 +50,7 @@ Use `godot-dev scenario run <name> --out <dir>` to save one run’s screenshots 
 
 ## Extensions
 
-The profile's `extensions` lists modules that add operations:
+The profile's `extensions` lists modules that add operations and gate steps:
 
 - `godot-dev/<name>` loads one bundled with the tool: `merge` (land a branch through a PR, with its evidence) and `usage` (agent session usage).
 - A path loads one of the project's own TypeScript modules. It imports `define`, `z` and the helpers it needs from `'godot-dev'`, which godot-dev links into the project's `node_modules/` on first load.
@@ -67,6 +67,25 @@ define({
 ```
 
 A project's operation defined with `job: true` is exclusive unless it says `exclusive: false`: like the built-in ones, it holds the checkout lease while it runs, so `job start` queues it (state `queued`) behind the checkout's other jobs, and the `godot-dev` commands it starts with `ctx.env` (an `engine run`) take the lease it holds rather than wait on it.
+
+An extension adds a step to the gate (`verify`, and so the commit hook) with `defineVerifyStep`:
+
+```ts
+import { defineVerifyStep, run } from 'godot-dev'
+
+defineVerifyStep({
+  name: 'python tests',
+  when: ['asset_tools/**/*.py'],
+  run: (ctx) =>
+    run(['python3', '-I', '-m', 'unittest', 'discover', '-s', 'asset_tools', '-p', '*_test.py'], {
+      cwd: ctx.ws.root,
+      env: ctx.env,
+      signal: ctx.signal,
+    }),
+})
+```
+
+The step runs beside the static steps, without Godot, and is reported and timed like them. It fails when `run` throws or returns a process result that didn't succeed. A full `verify` always runs it; under `--staged`, or with files named, it runs only when one of those paths matches a `when` glob. Its name and globs are part of the key verify keeps a pass under, and the tree in that key holds the files it checks, so a cached pass never hides a changed file. A name that is a built-in step's (`lint`, `format`, `links`…) or another project step's fails the extension's load with `DUPLICATE_STEP`.
 
 ## Runtime
 
