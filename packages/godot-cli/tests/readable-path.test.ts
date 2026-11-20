@@ -34,17 +34,19 @@ it('a main checkout reads only its own files', () => {
   expect(() => readablePath(here.ws, 'missing.md')).toThrow('No file missing.md')
 })
 
-it('a path outside both, missing, or linking out of the main .tmp is refused', () => {
+it('a path missing from both, or linking out of both, is refused', () => {
   const { main, ws } = checkouts()
-  expect(() => readablePath(ws, 'docs/missing.md')).toThrow('outside this checkout and the main')
+  const elsewhere = fixture()
+  fixtures.push(elsewhere)
+  expect(() => readablePath(ws, 'docs/missing.md')).toThrow('No file docs/missing.md')
   expect(() => readablePath(ws, '.tmp/next/missing.md')).toThrow(
-    "No file .tmp/next/missing.md, here or in the main checkout's .tmp",
+    "No file .tmp/next/missing.md, here or in another checkout's .tmp",
   )
   const absolute = join(main.ws.root, '.tmp/next/gone.md')
   expect(() => readablePath(ws, absolute)).toThrow(`No file ${absolute}`)
   mkdirSync(join(main.ws.root, '.tmp/linked'), { recursive: true })
-  symlinkSync(main.ws.root, join(main.ws.root, '.tmp/linked/out'))
-  expect(() => readablePath(ws, '.tmp/linked/out/README.md')).toThrow('symlink outside')
+  symlinkSync(elsewhere.ws.root, join(main.ws.root, '.tmp/linked/out'))
+  expect(() => readablePath(ws, '.tmp/linked/out/README.md')).toThrow('through a symlink')
 })
 
 it('a relative path outside the checkout says it is taken from the root', () => {
@@ -62,6 +64,6 @@ it("a worktree writes in itself, or by absolute path under the main checkout's .
     'outside this checkout',
   )
   expect(() => writablePath(here.ws, shared)).toThrow('outside this checkout')
-  symlinkSync(here.ws.root, join(main.ws.root, '.tmp/out'))
-  expect(() => writablePath(ws, join(main.ws.root, '.tmp/out/x.png'))).toThrow('symlink outside')
+  symlinkSync(main.ws.root, join(main.ws.root, '.tmp/out'))
+  expect(() => writablePath(ws, join(main.ws.root, '.tmp/out/x.png'))).toThrow('through a symlink')
 })

@@ -58,7 +58,7 @@ function shellDirectory(ctx: Context): string {
 
 /**
  * A path as the shell names it, given back relative to the checkout when it lies in it, so a
- * worktree still finds one only the main checkout's .tmp holds; else absolute.
+ * worktree still finds one only another checkout's .tmp holds; else absolute.
  */
 function fromShell(ctx: Context, path: string): string {
   if (!shellRelative(path)) return path
@@ -66,18 +66,18 @@ function fromShell(ctx: Context, path: string): string {
   return within(ctx.ws.root, full) ? relative(ctx.ws.root, full) : full
 }
 
-/** What a refusal names: the path as given, as resolved, and the places it was checked against. */
-type Refusal = Readonly<{ path: string; given: string; places: string }>
-
-/** Rethrows a PATH_OUTSIDE_WORKSPACE refusal naming the path as given and where it was checked. */
-function refused(ctx: Context, error: unknown, refusal: Refusal): never {
+/**
+ * Rethrows a PATH_OUTSIDE_WORKSPACE refusal, which names the roots it was checked against, with the
+ * path as the shell gave it and anywhere else it was looked for.
+ */
+function refused(ctx: Context, error: unknown, path: string, also = ''): never {
   if (!(error instanceof ToolError) || error.code !== 'PATH_OUTSIDE_WORKSPACE') throw error
-  const { path, given, places } = refusal
+  const given = fromShell(ctx, path)
   const shell = given === path ? '' : ` (given as ${path} in ${shellDirectory(ctx)})`
-  throw new ToolError(error.code, `${error.message}${shell}; checked against ${places}`)
+  throw new ToolError(error.code, `${error.message}${shell}${also}`)
 }
 
-/** An image's file: in the project's user:// folder, the checkout or the main checkout's .tmp. */
+/** An image's file: in the project's user:// folder, or where readablePath reads. */
 function imageSource(ctx: Context, path: string): string {
   const given = fromShell(ctx, path)
   const user = userImage(ctx, given)
@@ -85,33 +85,29 @@ function imageSource(ctx: Context, path: string): string {
   try {
     return readablePath(ctx.ws, given)
   } catch (error) {
-    return refused(ctx, error, {
-      path,
-      given,
-      places: `this checkout (${ctx.ws.root}), the main checkout's .tmp (${join(ctx.ws.mainRoot, '.tmp')}) and the project's user:// folder (${userFolder(ctx)})`,
-    })
+    return refused(ctx, error, path, `; nor in the project's user:// folder (${userFolder(ctx)})`)
   }
 }
 
 /**
- * Where an image command writes: a path in this checkout or, from a worktree, under the main
- * checkout's .tmp, with a relative one taken from the shell's directory.
+ * Where an image command writes: where writablePath writes, with a relative path taken from the
+ * shell's directory.
  *
- * @throws PATH_OUTSIDE_WORKSPACE naming the path and the checkout, when it lies in neither.
+ * @throws PATH_OUTSIDE_WORKSPACE naming the path and the roots it may lie under.
  */
 export function imageOutput(ctx: Context, path: string): string {
-  const given = fromShell(ctx, path)
   try {
-    return writablePath(ctx.ws, given)
+    return writablePath(ctx.ws, fromShell(ctx, path))
   } catch (error) {
-    return refused(ctx, error, { path, given, places: `this checkout (${ctx.ws.root})` })
+    return refused(ctx, error, path)
   }
 }
 
 /**
  * An image argument's file and its tile label (after the =, when the whole isn't a file). An image
- * may lie in the checkout, in the project's user:// folder or, from a worktree, under the main
- * checkout's .tmp; a relative path is taken from the shell's directory.
+ * may lie in the project's user:// folder or where readablePath reads: this checkout or, from a
+ * worktree, the main checkout or one holding it. A relative path is taken from the shell's
+ * directory.
  */
 export function imageArgument(ctx: Context, argument: string): { source: string; label: string } {
   const find = (path: string) => {

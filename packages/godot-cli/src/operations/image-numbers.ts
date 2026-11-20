@@ -13,7 +13,7 @@ import { imageArgument, imageOutput } from './image-paths.ts'
 import { decodeImage, encodeImage, type Raster } from './image-raster.ts'
 
 const imageHelp =
-  "in this checkout, in the project's user:// folder (a user:// path or its resolved one) or (from a worktree) under the main checkout's .tmp"
+  "in this checkout, in the project's user:// folder (a user:// path or its resolved one) or (from a worktree) anywhere in the main checkout or a checkout holding this one"
 const regionField = z
   .array(z.string())
   .default([])

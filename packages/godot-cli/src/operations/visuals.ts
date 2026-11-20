@@ -283,13 +283,13 @@ define({
       out: z
         .string()
         .describe(
-          "Path of the PNG to write, the first positional, in this checkout or (from a worktree, as an absolute path) under the main checkout's .tmp; its folder is created. An image already there is written over only when it is a sheet image sheet wrote.",
+          'Path of the PNG to write, the first positional, in this checkout or (from a worktree) under the .tmp of the main checkout or a checkout holding this one; its folder is created. An image already there is written over only when it is a sheet image sheet wrote.',
         ),
       images: z
         .array(z.string())
         .min(1)
         .describe(
-          "Images to tile, in order, in this checkout, in the project's user:// folder (a user:// path or its resolved one, such as a scenario's shots given no --out) or (from a worktree) under the main checkout's .tmp; append =LABEL to a path to caption its tile.",
+          "Images to tile, in order, in this checkout, in the project's user:// folder (a user:// path or its resolved one, such as a scenario's shots given no --out) or (from a worktree) anywhere in the main checkout or a checkout holding this one; append =LABEL to a path to caption its tile.",
         ),
       names: z
         .boolean()
