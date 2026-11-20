@@ -87,8 +87,13 @@ it('under staged the project step runs only when a path its globs match is stage
 
 it('a pass is not reused once a file the project step checks changes', async () => {
   f.write('checks/unit/case.py', '# passes, kept\n')
-  expect((await verify({})).result.ok).toBe(true)
-  expect((await verify({})).reused).toBeDefined()
+  // Whole results, so a miss shows whether the rerun failed (its error) or judged anew (its steps).
+  const kept = await verify({})
+  expect(kept.result).toMatchObject({ ok: true })
+  expect((await verify({})).result).toMatchObject({
+    ok: true,
+    data: { reused: { job: kept.result.jobId } },
+  })
   f.write('checks/unit/case.py', '# passes, edited\n')
   const edited = await verify({})
   expect(edited.reused).toBeUndefined()
