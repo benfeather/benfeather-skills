@@ -9,6 +9,7 @@ import {
   jobVariable,
   markerVariable,
   readJson,
+  slotWaitVariable,
   ToolError,
   type Result,
   type Workspace,
@@ -56,7 +57,9 @@ export async function runJob(request: Readonly<JobRequest>, marker: string): Pro
   const { job, run } = made
   current = job
   announceJob(job)
-  const env = { ...process.env, [jobVariable]: job.directory }
+  // Detached, the job waits its turn for the GPU lease and engine slots however long, whatever
+  // GODOT_DEV_SLOT_WAIT its caller had.
+  const env = { ...process.env, [jobVariable]: job.directory, [slotWaitVariable]: 'Infinity' }
   const session = { cwd: request.cwd, env, signal: job.signal }
   const result = await asResult(
     run.operation,

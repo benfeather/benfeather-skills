@@ -1,10 +1,13 @@
 import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
-import { poolReport, gpuPool } from 'dev-runtime'
+import { gpuPool, poolReport, slotWaitVariable, takeSlots } from 'dev-runtime'
 import { describe, expect, it } from 'vitest'
 
 import { checkout } from '../src/checkout.ts'
 import { asResult, blenderRun, runLog, runRequest } from '../src/execute.ts'
+import { blenderPool } from '../src/limits.ts'
+import { runJob } from '../src/worker.ts'
 import { fakeBlender, session } from './fake.ts'
 
 describe('a run', () => {
@@ -65,5 +68,30 @@ describe('a run', () => {
     const report = await blenderRun(s, ws, request, runLog(ws, 'run'))
     expect(report).toMatchObject({ gpu: { lease: true } })
     expect((poolReport(ws, gpuPool()) as { held: number }).held).toBe(0)
+  })
+})
+
+describe('a detached job', () => {
+  it('waits its turn for engine slots, whatever GODOT_DEV_SLOT_WAIT its caller had', async () => {
+    const s = session(fakeBlender())
+    const ws = checkout(s.cwd)
+    const saved = { ...process.env }
+    Object.assign(process.env, {
+      BLENDER: s.env['BLENDER'],
+      BLENDER_DEV_MEMORY_FLOOR_GB: '0',
+      [slotWaitVariable]: '0',
+    })
+    const pool = blenderPool(ws)
+    const holder = await takeSlots(ws, pool.size, { pool, operation: 'bake' })
+    setTimeout(() => {
+      holder.release()
+    }, 500)
+    try {
+      const result = await runJob({ argv: ['run', 'make.py'], cwd: s.cwd }, join(s.cwd, 'marker'))
+      expect(result.error).toBeNull()
+    } finally {
+      holder.release()
+      process.env = saved
+    }
   })
 })
