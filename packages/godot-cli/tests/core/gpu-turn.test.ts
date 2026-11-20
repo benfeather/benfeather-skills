@@ -1,13 +1,15 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { gpuPool, readOwner, withGpu, withSlots } from 'dev-runtime'
+import { gpuPool, Job, readOwner, run, withGpu, withSlots } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 
 import { claim } from '../../src/core/claim.ts'
 import { godotPool } from '../../src/core/engine-limits.ts'
 import { withGpuTurn } from '../../src/core/gpu-turn.ts'
 import { leaseHandover, leaseHolder } from '../../src/core/locks.ts'
+import { define, execute } from '../../src/core/operations.ts'
 import { fixture } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
@@ -203,6 +205,74 @@ it('a run cancelled while it waits for the GPU ends holding neither lease', asyn
     checkout.release()
     expect(leaseHolder(directory)).toBeNull()
     expect(gpuQueued()).toBe(false)
+  } finally {
+    await gpu.release()
+  }
+})
+
+define({
+  name: 'fixture drawn run',
+  description: 'A drawn run that starts one process once it has the GPU and its checkout.',
+  schema: z.object({}).strict(),
+  job: true,
+  exclusive: true,
+  handler: (ctx) =>
+    withGpuTurn(ctx, 'gpu', ctx, async (env) => {
+      await run(['touch', 'started'], { cwd: ctx.ws.root, env, signal: ctx.signal })
+      return null
+    }),
+})
+
+/**
+ * A drawn run inside a wrapper job (network run), as a godot-dev command the wrapper started: its
+ * process environment names the wrapper's job.
+ */
+function innerRun(f: ReturnType<typeof setup>['f']) {
+  const wrapper = new Job(f.ws, 'network run', {})
+  vi.stubEnv('GODOT_DEV_JOB_DIR', wrapper.directory)
+  const inner = execute('fixture drawn run', {}, f.ws.root)
+  return { wrapper, inner }
+}
+
+/** Takes the GPU at once, failing if anyone still holds it. */
+function free(f: ReturnType<typeof setup>['f']) {
+  return withGpu(f.ws, 'gpu', { signal: AbortSignal.timeout(2000) }, () => Promise.resolve('free'))
+}
+
+it("a run whose wrapper is cancelled while it waits for the GPU never starts, and holds nothing", async () => {
+  const { f, directory } = setup()
+  const gpu = await holdGpu()
+  try {
+    const { wrapper, inner } = innerRun(f)
+    await until(gpuQueued)
+    wrapper.finish('cancelled', null)
+    await gpu.release()
+    const result = await inner
+    expect(result.error?.code).toBe('CANCELLED')
+    expect(existsSync(join(f.ws.root, 'started'))).toBe(false)
+    expect(leaseHolder(directory)).toBeNull()
+    await expect(free(f)).resolves.toBe('free')
+  } finally {
+    await gpu.release()
+  }
+})
+
+it('a run whose wrapper is cancelled while it takes its checkout back never starts, and holds nothing', async () => {
+  const { f, directory } = setup()
+  const gpu = await holdGpu()
+  try {
+    const { wrapper, inner } = innerRun(f)
+    await until(gpuQueued)
+    const merge = await claim(directory, 'merge')
+    await gpu.release()
+    await until(() => !gpuQueued())
+    wrapper.finish('cancelled', null)
+    const result = await inner
+    expect(result.error?.code).toBe('CANCELLED')
+    expect(existsSync(join(f.ws.root, 'started'))).toBe(false)
+    merge.release()
+    expect(leaseHolder(directory)).toBeNull()
+    await expect(free(f)).resolves.toBe('free')
   } finally {
     await gpu.release()
   }

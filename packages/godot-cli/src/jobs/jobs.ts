@@ -116,7 +116,7 @@ define({
 define({
   name: 'job cancel',
   description:
-    'Cancel a queued or running job and stop the processes it started, without signalling a host that runs it in-process, such as the MCP server. Returns the job, summarised as job inspect shows it, once it settles, or still running after the wait.',
+    'Cancel a queued or running job and stop the processes it started, without signalling a host that runs it in-process, such as the MCP server. Returns the job, summarised as job inspect shows it, once it settles, or still running after the wait. A job whose processes run in a pid namespace this cancel cannot see (a sandbox, or a run escalated out of one) is neither marked stopped nor signalled: its result says unverified, and job cancel run again from that context stops it.',
   schema: z
     .object({
       id: jobId,
@@ -130,8 +130,11 @@ define({
     })
     .strict(),
   positional: ['id'],
-  handler: async (ctx, input) =>
-    summarizeJob(ctx.ws, await cancelJob(ctx.ws, input.id, input.wait * 1000)),
+  handler: async (ctx, input) => {
+    const job = await cancelJob(ctx.ws, input.id, input.wait * 1000)
+    const summary = summarizeJob(ctx.ws, job)
+    return job.unverified === undefined ? summary : { ...summary, unverified: job.unverified }
+  },
 })
 define({
   name: 'job prune',
