@@ -9,7 +9,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
 
 import { present } from '../core/narrow.ts'
-import { waitForDiscovery } from './discovery-wait.ts'
+import { waitForDiscovery } from './wait-for-discovery.ts'
 
 /** A tool call the relay makes: the tool's name and its arguments. */
 export type Call = {
@@ -121,6 +121,9 @@ class Unanswered extends Error {
 /** The JSON-RPC error codes the SDK gives a call that got no answer. */
 const unansweredCodes: readonly number[] = [ErrorCode.RequestTimeout, ErrorCode.ConnectionClosed]
 
+/** How long a listing of the server's tools, made while waiting out its discovery, may take. */
+const listTimeoutMs = 5000
+
 /**
  * Whether a call's error leaves it unanswered: a timeout, a closed connection or an abort. Any
  * other error is the server's answer that the call didn't run.
@@ -179,8 +182,10 @@ export async function relay(argv: readonly string[]): Promise<void> {
   const send: CallTool = (call) =>
     client.callTool(call, undefined, { timeout: request.callTimeoutMs, signal })
   const listNames = async () =>
-    (await client.listTools(undefined, { signal })).tools.map((tool) => tool.name)
-  // Until the server pin has NPGameDev/godot-mcp-server#82; discovery-wait.ts says why.
+    (await client.listTools(undefined, { signal, timeout: listTimeoutMs })).tools.map(
+      (tool) => tool.name,
+    )
+  // Until the server pin has NPGameDev/godot-mcp-server#82; wait-for-discovery.ts says why.
   const callTool = waitForDiscovery(send, listNames)
   const results: { name: string; result: unknown }[] = []
   try {

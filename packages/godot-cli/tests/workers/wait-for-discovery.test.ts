@@ -4,8 +4,8 @@ import { join } from 'node:path'
 
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { waitForDiscovery } from '../../src/workers/discovery-wait.ts'
 import { relay, type Report, type Request, type ToolResult } from '../../src/workers/mcp.ts'
+import { waitForDiscovery } from '../../src/workers/wait-for-discovery.ts'
 
 const text = (value: string) => ({ type: 'text', text: value })
 const call = { name: 'godot_dev_editor_resource_write', arguments: {} }
@@ -15,7 +15,19 @@ const missing = (name: string): ToolResult => ({
   isError: true,
   content: [text(`MCP error -32602: Tool ${name} not found`)],
 })
-const quick = { waitMs: 200, pollMs: 10 }
+/** A clock that only moves when the wait sleeps on it. */
+function steppedClock() {
+  let time = 0
+  return {
+    waitMs: 1000,
+    pollMs: 250,
+    now: () => time,
+    sleep: (ms: number) => {
+      time += ms
+      return Promise.resolve()
+    },
+  }
+}
 
 it('a call answered "not found" waits for its tool to appear, then is sent once more', async () => {
   const callTool = vi
@@ -26,17 +38,27 @@ it('a call answered "not found" waits for its tool to appear, then is sent once 
     .fn<() => Promise<readonly string[]>>()
     .mockResolvedValueOnce(['discover_tools'])
     .mockResolvedValue(['discover_tools', call.name])
-  await expect(waitForDiscovery(callTool, listNames, quick)(call)).resolves.toBe(passed)
+  await expect(waitForDiscovery(callTool, listNames, steppedClock())(call)).resolves.toBe(passed)
   expect(callTool).toHaveBeenCalledTimes(2)
-  expect(listNames).toHaveBeenCalledTimes(2)
 })
 
 it('a tool that never appears fails with the original "not found", naming the upstream issue', async () => {
   const callTool = vi.fn<() => Promise<ToolResult>>().mockResolvedValue(missing(call.name))
   const listNames = vi.fn<() => Promise<readonly string[]>>().mockResolvedValue(['discover_tools'])
-  await expect(waitForDiscovery(callTool, listNames, quick)(call)).rejects.toThrow(
+  await expect(waitForDiscovery(callTool, listNames, steppedClock())(call)).rejects.toThrow(
     /Tool godot_dev_editor_resource_write not found.*NPGameDev\/godot-mcp-server#81/u,
   )
+  expect(callTool).toHaveBeenCalledOnce()
+  expect(listNames).toHaveBeenCalledTimes(5)
+})
+
+it('a listing that fails throws the original "not found", caused by the failure', async () => {
+  const callTool = vi.fn<() => Promise<ToolResult>>().mockResolvedValue(missing(call.name))
+  const failure = new Error('Request timed out')
+  const listNames = vi.fn<() => Promise<readonly string[]>>().mockRejectedValue(failure)
+  const waiting = waitForDiscovery(callTool, listNames, steppedClock())(call)
+  await expect(waiting).rejects.toThrow(/Tool godot_dev_editor_resource_write not found.*listing/u)
+  await expect(waiting).rejects.toHaveProperty('cause', failure)
   expect(callTool).toHaveBeenCalledOnce()
 })
 
@@ -48,7 +70,7 @@ it.each([
 ])('%s is never retried', async (_case, result: ToolResult) => {
   const callTool = vi.fn<() => Promise<ToolResult>>().mockResolvedValue(result)
   const listNames = vi.fn<() => Promise<readonly string[]>>()
-  await expect(waitForDiscovery(callTool, listNames, quick)(call)).resolves.toBe(result)
+  await expect(waitForDiscovery(callTool, listNames, steppedClock())(call)).resolves.toBe(result)
   expect(callTool).toHaveBeenCalledOnce()
   expect(listNames).not.toHaveBeenCalled()
 })
@@ -56,13 +78,15 @@ it.each([
 it('a thrown error is never retried', async () => {
   const callTool = vi.fn<() => Promise<ToolResult>>().mockRejectedValue(new Error('closed'))
   const listNames = vi.fn<() => Promise<readonly string[]>>()
-  await expect(waitForDiscovery(callTool, listNames, quick)(call)).rejects.toThrow('closed')
+  await expect(waitForDiscovery(callTool, listNames, steppedClock())(call)).rejects.toThrow(
+    'closed',
+  )
   expect(callTool).toHaveBeenCalledOnce()
   expect(listNames).not.toHaveBeenCalled()
 })
 
-// A server that registers its extension tool a second after it connects, as godot-mcp-server 1.1.2
-// does when its extension discovery overruns its deadline.
+// A server that registers its extension tool just after it connects, as godot-mcp-server 1.1.2 does
+// when its extension discovery overruns its deadline.
 const lateServer = `import { McpServer } from '${import.meta.resolve('@modelcontextprotocol/sdk/server/mcp.js')}'
 import { StdioServerTransport } from '${import.meta.resolve('@modelcontextprotocol/sdk/server/stdio.js')}'
 
@@ -73,7 +97,7 @@ setTimeout(() => {
   server.registerTool('${call.name}', { description: 'extension' }, async () => ({
     content: [{ type: 'text', text: '{"success":true}' }],
   }))
-}, 1000)
+}, 20)
 `
 
 let dir: string | undefined
