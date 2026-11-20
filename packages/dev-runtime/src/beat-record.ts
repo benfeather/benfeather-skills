@@ -4,6 +4,7 @@
 
 import { readFileSync, utimesSync } from 'node:fs'
 
+import { errorCode } from './error-code.ts'
 import { heartbeatTiming } from './heartbeat.ts'
 
 /** A file beaten for a take: the token it names, and who to tell if another take replaces it. */
@@ -56,10 +57,6 @@ function beat(): void {
     clearInterval(timer)
     timer = undefined
   }
-}
-
-function errorCode(error: unknown): unknown {
-  return error instanceof Error && 'code' in error ? error.code : undefined
 }
 
 /**

@@ -3,5 +3,8 @@
 
 import { join } from 'node:path'
 
-/** A job's heartbeat, in its folder `directory`: its mtime is when the owner last showed life. */
+/**
+ * A job's heartbeat, in its folder `directory`: when the owner last showed life, by its stamp or
+ * its mtime.
+ */
 export const jobHeartbeat = (directory: string): string => join(directory, 'heartbeat')

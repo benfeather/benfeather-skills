@@ -15,9 +15,11 @@ import {
 import { join } from 'node:path'
 
 import { beatRecord } from './beat-record.ts'
+import { errorCode } from './error-code.ts'
 import { heartbeatWatches } from './heartbeat-watches.ts'
 import { holderGone } from './holder-gone.ts'
 import { processRecord } from './process-record.ts'
+import { abandonedMs, enterRecovery } from './recovery-guard.ts'
 import { ToolError } from './tool-error.ts'
 
 /** Who holds a lock: its process, a token for this take, its command and when it took it. */
@@ -65,39 +67,27 @@ export function releaseLock(directory: string, token: string): void {
  * that take and taken the lock afresh since this one judged it, and a fresh take is never moved.
  */
 export function recoverLock(directory: string, stale: LockOwner | undefined): void {
-  const guard = `${directory}.recovering`
-  if (!enterRecovery(guard)) return
+  const recovery = enterRecovery(`${directory}.recovering`)
+  if (recovery === undefined) return
+  let tombstone: string | undefined
   try {
     // A take judged abandoned (no owner yet) must still be ownerless and abandoned: a fresh taker
     // may be between its mkdir and its owner write.
     const taken =
       stale === undefined ? !isAbandoned(directory) : readOwner(directory)?.token !== stale.token
-    if (taken) return
-    const tombstone = `${directory}.stale-${randomUUID()}`
+    // A recovery that stalled past its guard's 5 s may have lost the guard to the next one.
+    if (taken || !recovery.owns()) return
+    tombstone = `${directory}.stale-${randomUUID()}`
     renameSync(directory, tombstone)
-    rmSync(tombstone, { recursive: true, force: true })
     heartbeatWatches.delete(join(directory, 'owner.json'))
   } catch (error) {
     // Its holder, judged dead wrongly, released it meanwhile.
     if (errorCode(error) !== 'ENOENT') throw error
   } finally {
-    rmSync(guard, { recursive: true, force: true })
+    recovery.leave()
   }
-}
-
-/**
- * Takes the recovery mutex `guard`, held for moments; false when another recovery holds it. One
- * left by a recovery that died midway is cleared for the next look.
- */
-function enterRecovery(guard: string): boolean {
-  try {
-    mkdirSync(guard)
-    return true
-  } catch (error) {
-    if (errorCode(error) !== 'EEXIST') throw error
-    if (isAbandoned(guard)) rmSync(guard, { recursive: true, force: true })
-    return false
-  }
+  // Outside the guard, which the rename alone needs, so it is held for moments.
+  if (tombstone !== undefined) rmSync(tombstone, { recursive: true, force: true })
 }
 
 /**
@@ -107,7 +97,7 @@ function enterRecovery(guard: string): boolean {
  */
 export function isAbandoned(directory: string): boolean {
   try {
-    return Date.now() - statSync(directory).mtimeMs > 5000
+    return Date.now() - statSync(directory).mtimeMs > abandonedMs
   } catch (error) {
     if (errorCode(error) === 'ENOENT') return false
     throw error
@@ -158,12 +148,6 @@ function claimLock(directory: string, owner: LockOwner, lost: (() => void) | und
     // Only the temporary file is surely this take's: the directory may now be another's.
     rmSync(temp, { force: true })
   }
-}
-
-function errorCode(error: unknown): string | undefined {
-  return error instanceof Error && 'code' in error && typeof error.code === 'string'
-    ? error.code
-    : undefined
 }
 
 /** The owner recorded in `file` of a lock directory, or undefined while it is being written. */

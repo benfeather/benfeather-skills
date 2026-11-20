@@ -1,0 +1,52 @@
+// When a heartbeat beat, in time that a reader on another process can age exactly: the boot it
+// beat in and CLOCK_MONOTONIC then, which stops while the machine sleeps, as the beat does.
+
+import { readFileSync } from 'node:fs'
+
+import { clockMs } from './libc-clock.ts'
+
+/** A beat's moment: the kernel's boot id, and CLOCK_MONOTONIC in milliseconds. */
+export type BeatStamp = Readonly<{ boot: string; monotonicMs: number }>
+
+let boot: string | null | undefined
+
+function bootId(): string | null {
+  try {
+    return readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim() || null
+  } catch {
+    return null
+  }
+}
+
+/** This moment as a beat's stamp, or null where the boot id or the monotonic clock is unknown. */
+export function beatStamp(): BeatStamp | null {
+  // The boot id is the same for the life of the process.
+  if (boot === undefined) boot = bootId()
+  const monotonicMs = clockMs('monotonic')
+  return boot === null || monotonicMs === null ? null : { boot, monotonicMs }
+}
+
+/**
+ * A beat's text: its stamp, which one-look readers age it by (staleOnSight), or nothing where the
+ * clocks are unknown, leaving them its mtime.
+ */
+export function stampText(): string {
+  const stamp = beatStamp()
+  return stamp === null ? '' : JSON.stringify(stamp)
+}
+
+/** The stamp a heartbeat's text records, or undefined for a bare touch or a torn write. */
+export function parseStamp(text: string): BeatStamp | undefined {
+  try {
+    const value: unknown = JSON.parse(text)
+    if (typeof value !== 'object' || value === null) return undefined
+    const { boot, monotonicMs } = value as Partial<Record<keyof BeatStamp, unknown>>
+    return typeof boot === 'string' &&
+      typeof monotonicMs === 'number' &&
+      Number.isFinite(monotonicMs)
+      ? { boot, monotonicMs }
+      : undefined
+  } catch {
+    return undefined
+  }
+}

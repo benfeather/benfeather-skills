@@ -4,6 +4,7 @@ import { join } from 'node:path'
 
 import { vi } from 'vitest'
 
+import { beatStamp } from '../src/beat-stamp.ts'
 import { heartbeatTiming } from '../src/heartbeat.ts'
 import { Job, type Workspace } from '../src/index.ts'
 import { jobHeartbeat } from '../src/job-heartbeat.ts'
@@ -25,8 +26,11 @@ export function foreignJob(ws: Readonly<Workspace>): { id: string; directory: st
   return { id: job.record.id, directory: job.directory }
 }
 
-/** Sets the heartbeat of the job in `directory` as last touched `ageMs` ago. */
+/** Sets the heartbeat of the job in `directory` as last beaten `ageMs` ago, stamp and mtime. */
 export function beatAgo(directory: string, ageMs: number): void {
+  const now = beatStamp()
+  const stamp = now === null ? '' : JSON.stringify({ ...now, monotonicMs: now.monotonicMs - ageMs })
+  writeFileSync(jobHeartbeat(directory), stamp)
   const at = new Date(Date.now() - ageMs)
   utimesSync(jobHeartbeat(directory), at, at)
 }
