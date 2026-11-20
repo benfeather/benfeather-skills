@@ -12,7 +12,7 @@ import { disown, ownedOn, type OwnedGui } from './gui-owned.ts'
 import type { GuiRequest } from './gui.ts'
 
 /** The supervisor `startSupervisor` started: its pid, and its systemd scope where it has one. */
-interface Supervisor {
+export interface Supervisor {
   readonly pid: number
   readonly unit: string | null
 }

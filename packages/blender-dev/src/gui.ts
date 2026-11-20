@@ -118,7 +118,7 @@ function requireDisplay(env: Readonly<Record<string, string | undefined>>): void
 }
 
 /** The last lines of `log`, or a note that it is empty. */
-export function tail(log: string): string {
+function tail(log: string): string {
   const text = existsSync(log) ? readFileSync(log, 'utf8').trim() : ''
   return text === '' ? '(the log is empty)' : text.split('\n').slice(-15).join('\n')
 }
