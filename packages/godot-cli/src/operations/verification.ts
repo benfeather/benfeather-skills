@@ -5,7 +5,7 @@ import { describedFiles, projectScripts, selectFiles } from './checks.ts'
 import { formatPaths } from './format.ts'
 import { runScenarios } from './scenarios.ts'
 import { checkedFiles, onStagedTree, skipsEngine } from './staged.ts'
-import { stepRunner, type StepRunner, stepsTally } from './steps.ts'
+import { stepRunner, type StepRunner, stepsTally, throwIfOnlyBusy } from './steps.ts'
 import { engineSteps, requireEngineSetup } from './verify-engine.ts'
 import { gateReuse, gateText } from './verify-reuse.ts'
 import { gateToolChecks, sourceSteps } from './verify-source.ts'
@@ -92,6 +92,7 @@ define({
     }
     // The commit hook judges the commit: what is staged, not the unstaged edits or untracked files beside it.
     await (input.staged ? onStagedTree(ctx.ws, steps) : steps())
+    throwIfOnlyBusy(results)
     failed('VERIFY_FAILED')
     reuse.keep()
     return { verdict: 'PASS', steps: results }
