@@ -109,7 +109,9 @@ it('a run that ignores its signal and returns after its lease is taken still fai
     schema: z.object({}).strict(),
     exclusive: true,
     handler: async () => {
-      await new Promise((resolve) => setTimeout(resolve, 8_000))
+      await new Promise((resolve) => {
+        setTimeout(resolve, 8_000)
+      })
       return 'done'
     },
   })
