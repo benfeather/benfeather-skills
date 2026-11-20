@@ -1,38 +1,311 @@
-import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { poolReport, type Workspace } from 'dev-runtime'
-import { describe, expect, it } from 'vitest'
+import {
+  alive,
+  poolReport,
+  processIdentity,
+  readJson,
+  scopeSupport,
+  takeSlots,
+  type Workspace,
+} from 'dev-runtime'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import { checkout } from '../src/checkout.ts'
+import { disown, own, ownedOn, type OwnedGui } from '../src/gui-owned.ts'
+import { stopGui } from '../src/gui-process.ts'
 import { launchGui } from '../src/gui.ts'
 import { blenderPool } from '../src/limits.ts'
-import { fakeBlender, session } from './fake.ts'
+import { execute, probe } from '../src/mcp.ts'
+import { freePort, guiSession as gui, replyOn } from './fake.ts'
+
+type Session = ReturnType<typeof gui>
 
 /** The pool's holders and how many slots they hold, as doctor reports them. */
 const pool = (ws: Workspace) =>
   poolReport(ws, blenderPool(ws)) as { held: number; holders: readonly object[] }
 
-/** Resolves once `ready` holds, polling, or fails after ten seconds. */
-async function until(ready: () => boolean): Promise<void> {
-  for (let i = 0; i < 1000 && !ready(); i++) await Bun.sleep(10)
-  expect(ready()).toBe(true)
-}
+const servers: Awaited<ReturnType<typeof replyOn>>[] = []
+
+/** What a person's own Blender session answers. */
+const userSession = `${JSON.stringify({ status: 'ok', result: { pid: 1, file: '', objects: 3, version: '5.1.1' } })}\0`
+const started: { s: Session; port: number }[] = []
+
+afterEach(async () => {
+  for (const { s, port } of started.splice(0)) await stopGui(s, port)
+  for (const server of servers.splice(0)) server.close()
+})
 
 describe('GUI Blender', () => {
-  it('holds a slot of the pool while it is open, and gives it back when it quits', async () => {
-    const base = session(fakeBlender())
-    const started = join(base.cwd, 'started')
-    const stop = join(base.cwd, 'stop')
-    const s = { ...base, env: { ...base.env, FAKE_GUI_STARTED: started, FAKE_GUI_STOP: stop } }
+  it('starts once the add-on answers, reuses it with its scene, and stops only it', async () => {
+    const s = gui('listen')
     const ws = checkout(s.cwd)
-    expect((await launchGui(s, ws, 'scene.blend')) as object).toMatchObject({
-      state: 'running',
-      file: join(s.cwd, 'scene.blend'),
-    })
-    await until(() => existsSync(started))
+    const port = await freePort()
+    started.push({ s, port })
+    const first = await launchGui(s, ws, { port, file: 'scene.blend', timeoutS: 20 })
+    expect(first).toMatchObject({ state: 'ready', reused: false, owned: true, port })
+    expect(first.file).toBe(join(s.cwd, 'scene.blend'))
     expect(pool(ws).holders).toMatchObject([{ operation: 'blender-dev gui' }])
-    writeFileSync(stop, '')
-    await until(() => pool(ws).held === 0)
+    expect(ownedOn(s.env, port)?.pid).toBe(first.pid)
+
+    // On its private Xvfb display, never the desktop's.
+    expect(await execute(port, 'bpy.data.meshes.new("x")')).toMatchObject({
+      result: { display: ':99|' },
+    })
+    const second = await launchGui(s, ws, { port, file: 'other.blend', timeoutS: 20 })
+    expect(second).toMatchObject({ reused: true, owned: true, pid: first.pid, objects: 4 })
+    expect(second.note).toMatch(/other\.blend was not opened/u)
+
+    expect(await stopGui(s, port)).toMatchObject({ stopped: true, port })
+    expect((await probe(port)).kind).toBe('none')
+    expect(pool(ws).held).toBe(0)
+    expect(ownedOn(s.env, port)).toBeNull()
+  })
+})
+
+describe('GUI Blender beside other sessions, and failing', () => {
+  it("reuses a session it didn't start, and never closes it", async () => {
+    const s = gui('listen')
+    const port = await freePort()
+    servers.push(await replyOn(port, userSession))
+    expect(await launchGui(s, checkout(s.cwd), { port, timeoutS: 5 })).toMatchObject({
+      reused: true,
+      owned: false,
+      pid: 1,
+    })
+    expect(await stopGui(s, port)).toMatchObject({ stopped: false })
+    expect((await probe(port)).kind).toBe('session')
+  })
+
+  it('fails PORT_BUSY when something else holds the port, naming a busy Blender', async () => {
+    const s = gui('listen')
+    const port = await freePort()
+    servers.push(await replyOn(port, `${JSON.stringify({ status: 'error', message: 'busy' })}\0`))
+    await expect(launchGui(s, checkout(s.cwd), { port, timeoutS: 5 })).rejects.toMatchObject({
+      code: 'PORT_BUSY',
+      message: expect.stringMatching(/an error answer: busy.*a busy Blender/u) as unknown,
+    })
+  })
+
+  it.each([
+    ['missing', 'ADDON_MISSING', /no add-on/u],
+    ['exit', 'GUI_EXITED', /Unable to open a display/u],
+    ['hang', 'GUI_TIMEOUT', /hadn't opened its window.*so it was closed/u],
+    ['deaf', 'ADDON_NOT_CONNECTING', /said it listens.*so it was closed/u],
+  ])('fails %s as %s, closing what it started', async (mode, code, message) => {
+    const s = gui(mode)
+    const ws = checkout(s.cwd)
+    const port = await freePort()
+    await expect(launchGui(s, ws, { port, timeoutS: 2 })).rejects.toMatchObject({
+      code,
+      message: expect.stringMatching(message) as unknown,
+    })
+    expect(ownedOn(s.env, port)).toBeNull()
+    expect(pool(ws).held).toBe(0)
+  })
+
+  it('fails NO_DISPLAY on the desktop without one, and BLENDER_NOT_FOUND without Blender', async () => {
+    const s = gui('listen', { DISPLAY: undefined, WAYLAND_DISPLAY: undefined })
+    const port = await freePort()
+    const options = { port, desktop: true, timeoutS: 2 }
+    await expect(launchGui(s, checkout(s.cwd), options)).rejects.toMatchObject({
+      code: 'NO_DISPLAY',
+    })
+    const none = { ...s, env: { ...s.env, BLENDER: join(s.cwd, 'no-blender'), PATH: '' } }
+    await expect(launchGui(none, checkout(s.cwd), { port, timeoutS: 2 })).rejects.toMatchObject({
+      code: 'BLENDER_NOT_FOUND',
+    })
+  })
+})
+
+describe("GUI Blender's display", () => {
+  it('opens on the desktop with --desktop, and on a private display without one', async () => {
+    const s = gui('listen', { DISPLAY: ':7', WAYLAND_DISPLAY: undefined })
+    const ws = checkout(s.cwd)
+    const [desktop, own] = [await freePort(), await freePort()]
+    started.push({ s, port: desktop }, { s, port: own })
+    await launchGui(s, ws, { port: desktop, desktop: true, timeoutS: 20 })
+    expect(await execute(desktop, 'x')).toMatchObject({ result: { display: ':7|unset' } })
+    const bare = { ...s, env: { ...s.env, DISPLAY: undefined } }
+    await launchGui(bare, ws, { port: own, timeoutS: 20 })
+    expect(await execute(own, 'x')).toMatchObject({ result: { display: ':99|' } })
+  })
+
+  it('fails DISPLAY_UNAVAILABLE when Xvfb names no display, closing what it started', async () => {
+    const s = gui('listen', { FAKE_XVFB: 'fail' })
+    const ws = checkout(s.cwd)
+    const port = await freePort()
+    await expect(launchGui(s, ws, { port, timeoutS: 20 })).rejects.toMatchObject({
+      code: 'DISPLAY_UNAVAILABLE',
+      message: expect.stringMatching(/Xvfb named no display/u) as unknown,
+    })
+    expect(ownedOn(s.env, port)).toBeNull()
+    expect(pool(ws).held).toBe(0)
+  })
+})
+
+describe('GUI Blender that fails after it starts', () => {
+  it('a Blender whose startup failed has ended once the call reports it', async () => {
+    const s = gui('missing')
+    const ws = checkout(s.cwd)
+    const port = await freePort()
+    await expect(launchGui(s, ws, { port, timeoutS: 5 })).rejects.toMatchObject({
+      code: 'ADDON_MISSING',
+    })
+    const dir = join(ws.state, 'gui')
+    const [status] = [...new Bun.Glob('*.status.json').scanSync(dir)]
+    const { pid } = readJson<{ pid: number }>(join(dir, String(status)))
+    expect(alive(pid)).toBe(false)
+  })
+
+  it('fails GUI_TIMEOUT while it waits for a slot, giving the wait up', async () => {
+    const s = gui('listen')
+    const ws = checkout(s.cwd)
+    const port = await freePort()
+    const blenders = blenderPool(ws)
+    const holder = await takeSlots(ws, blenders.size, { pool: blenders, operation: 'hold' })
+    try {
+      await expect(launchGui(s, ws, { port, timeoutS: 1 })).rejects.toMatchObject({
+        code: 'GUI_TIMEOUT',
+        message: expect.stringMatching(/waited 1 s for a slot/u) as unknown,
+      })
+    } finally {
+      holder.release()
+    }
+    expect(ownedOn(s.env, port)).toBeNull()
+  })
+
+  it('fails ADDON_NOT_CONNECTING when the Blender it started stops answering', async () => {
+    const s = gui('listen')
+    const port = await freePort()
+    const record = ownedRecord(port, process.pid)
+    own(s.env, record)
+    try {
+      await expect(launchGui(s, checkout(s.cwd), { port, timeoutS: 2 })).rejects.toMatchObject({
+        code: 'ADDON_NOT_CONNECTING',
+        message: expect.stringMatching(/no longer answers there/u) as unknown,
+      })
+    } finally {
+      await disown(s.env, record)
+    }
+  })
+})
+
+/** A record of a start on `port` whose supervisor and Blender are `pid`. */
+function ownedRecord(port: number, pid: number, unit: string | null = null): OwnedGui {
+  const identity = processIdentity(pid)
+  return {
+    version: 1,
+    port,
+    supervisor: pid,
+    supervisorIdentity: identity,
+    pid: unit === null ? pid : null,
+    identity: unit === null ? identity : null,
+    unit,
+    caller: process.pid,
+    callerIdentity: processIdentity(process.pid),
+    checkout: '/',
+    file: null,
+    request: '/nonexistent/request.json',
+    log: '/dev/null',
+    startedAt: new Date().toISOString(),
+  }
+}
+
+describe('two gui calls on one port', () => {
+  it('start one Blender, both ready with it, the second joining the first', async () => {
+    const s = gui('listen', { FAKE_GUI_DELAY_MS: '500' })
+    const ws = checkout(s.cwd)
+    const port = await freePort()
+    started.push({ s, port })
+    const [a, b] = await Promise.all([
+      launchGui(s, ws, { port, timeoutS: 20 }),
+      launchGui(s, ws, { port, timeoutS: 20 }),
+    ])
+    expect(b.pid).toBe(a.pid)
+    expect([a, b].filter((ready) => ready.reused)).toHaveLength(1)
+    expect([a.owned, b.owned]).toEqual([true, true])
+    expect(pool(ws).held).toBe(1)
+    expect(ownedOn(s.env, port)?.pid).toBe(a.pid)
+    await stopGui(s, port)
+    expect(alive(a.pid)).toBe(false)
+    expect(pool(ws).held).toBe(0)
+  })
+
+  it('leave a start that the joining call gives up on to the call that started it', async () => {
+    const s = gui('hang')
+    const ws = checkout(s.cwd)
+    const port = await freePort()
+    const first = launchGui(s, ws, { port, timeoutS: 4 })
+    await Bun.sleep(300)
+    await expect(launchGui(s, ws, { port, timeoutS: 1 })).rejects.toMatchObject({
+      code: 'GUI_TIMEOUT',
+      message: expect.stringMatching(
+        /the blender-dev gui call that started it closes it/u,
+      ) as unknown,
+    })
+    expect(ownedOn(s.env, port)).not.toBeNull()
+    await expect(first).rejects.toMatchObject({ code: 'GUI_TIMEOUT' })
+    expect(ownedOn(s.env, port)).toBeNull()
+    expect(pool(ws).held).toBe(0)
+  })
+
+  it('records the pid of a session it started when a reuse finds it first', async () => {
+    const s = gui('listen')
+    const ws = checkout(s.cwd)
+    const port = await freePort()
+    started.push({ s, port })
+    const first = await launchGui(s, ws, { port, timeoutS: 20 })
+    own(s.env, { ...(ownedOn(s.env, port) as OwnedGui), pid: null, identity: null })
+    expect(await launchGui(s, ws, { port, timeoutS: 5 })).toMatchObject({
+      reused: true,
+      owned: true,
+    })
+    expect(ownedOn(s.env, port)?.pid).toBe(first.pid)
+  })
+})
+
+describe('a start whose calling gui was killed', () => {
+  it('take over a start whose calling gui was killed, closing it at their own deadline', async () => {
+    const s = gui('hang')
+    const ws = checkout(s.cwd)
+    const port = await freePort()
+    const first = launchGui(s, ws, { port, timeoutS: 30 })
+    while (ownedOn(s.env, port) === null) await Bun.sleep(20)
+    // The call that started it is gone, as when its shell's timeout kills it.
+    const gone = Bun.spawnSync(['true']).pid
+    const record = ownedOn(s.env, port) as OwnedGui
+    own(s.env, { ...record, caller: gone, callerIdentity: processIdentity(gone) })
+    await expect(launchGui(s, ws, { port, timeoutS: 1 })).rejects.toMatchObject({
+      code: 'GUI_TIMEOUT',
+      message: expect.stringMatching(/so it was closed/u) as unknown,
+    })
+    expect(alive(record.supervisor, record.supervisorIdentity)).toBe(false)
+    expect(ownedOn(s.env, port)).toBeNull()
+    await expect(first).rejects.toBeInstanceOf(Error)
+    expect(pool(ws).held).toBe(0)
+  })
+})
+
+describe.skipIf(scopeSupport(process.env) !== 'systemd')('gui stop and systemd scopes', () => {
+  it("stops its supervisor's scope, and what it holds, when Blender's pid is unknown", async () => {
+    const s = gui('listen')
+    const port = await freePort()
+    const unit = `blender-dev-test-${process.pid}-${port}.scope`
+    const held = Bun.spawn([
+      'systemd-run',
+      '--user',
+      '--scope',
+      '--quiet',
+      `--unit=${unit}`,
+      'sleep',
+      '300',
+    ])
+    await Bun.sleep(500)
+    const supervisor = Bun.spawn(['sleep', '300'])
+    own(s.env, ownedRecord(port, supervisor.pid, unit))
+    expect(await stopGui(s, port)).toMatchObject({ stopped: true })
+    await Promise.race([held.exited, Bun.sleep(3000)])
+    expect(held.signalCode).toBe('SIGTERM')
   })
 })

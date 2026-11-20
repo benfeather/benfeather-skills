@@ -4,6 +4,7 @@
 import { ToolError } from 'dev-runtime'
 
 import { isCheck, type CheckName } from './checks.ts'
+import { defaultPort } from './mcp.ts'
 
 /** A command blender-dev runs. */
 export type Command =
@@ -19,8 +20,15 @@ export type Command =
   | { readonly kind: 'job wait'; readonly id: string; readonly timeoutS: number }
   | { readonly kind: 'job status'; readonly id?: string }
   | { readonly kind: 'job cancel'; readonly id: string }
-  | { readonly kind: 'doctor' }
-  | { readonly kind: 'gui'; readonly file?: string }
+  | { readonly kind: 'doctor'; readonly port: number }
+  | {
+      readonly kind: 'gui'
+      readonly port: number
+      readonly file?: string
+      readonly desktop: boolean
+    }
+  | { readonly kind: 'gui stop'; readonly port: number }
+  | { readonly kind: 'gui selftest'; readonly port?: number }
   | { readonly kind: 'help' }
 
 /** The command line: --json, the runs' timeout, and the command. */
@@ -108,6 +116,45 @@ function parseJob(rest: readonly string[]): Command {
   }
 }
 
+/** `--port N` among `args` and the words around it; the add-on's default port without one. */
+function portOption(args: readonly string[]): { port: number | undefined; rest: string[] } {
+  const at = args.indexOf('--port')
+  if (at === -1) return { port: undefined, rest: [...args] }
+  const port = Number(args[at + 1])
+  if (!Number.isInteger(port) || port < 1024 || port > 65535)
+    throw usage('--port takes a port number from 1024 to 65535.')
+  return { port, rest: [...args.slice(0, at), ...args.slice(at + 2)] }
+}
+
+/** `gui [--port N] [--desktop] [FILE]`, `gui stop [--port N]` and `gui selftest [--port N]`. */
+function parseGui(args: readonly string[]): Command {
+  const { port, rest: words } = portOption(args)
+  const [first, ...more] = words
+  if (first === 'stop' || first === 'selftest') return guiAction(first, more, port)
+  const desktop = words.includes('--desktop')
+  const rest = words.filter((word) => word !== '--desktop')
+  if (rest.length > 1 || rest[0]?.startsWith('-') === true)
+    throw usage('gui takes --port N, --desktop and one file.')
+  const file = rest[0]
+  return {
+    kind: 'gui',
+    port: port ?? defaultPort,
+    desktop,
+    ...(file === undefined ? {} : { file }),
+  }
+}
+
+/** `gui stop` or `gui selftest`, which take only --port. */
+function guiAction(
+  action: 'stop' | 'selftest',
+  more: readonly string[],
+  port: number | undefined,
+): Command {
+  if (more.length > 0) throw usage(`gui ${action} takes only --port.`)
+  if (action === 'stop') return { kind: 'gui stop', port: port ?? defaultPort }
+  return port === undefined ? { kind: 'gui selftest' } : { kind: 'gui selftest', port }
+}
+
 /** The command `name` with the arguments after it. */
 export function parseCommand(name: string | undefined, rest: readonly string[]): Command {
   if (name === undefined || name === 'help' || name === '--help' || name === '-h')
@@ -115,9 +162,12 @@ export function parseCommand(name: string | undefined, rest: readonly string[]):
   if (name === 'run') return parseRun(rest)
   if (isCheck(name)) return { kind: 'check', name, args: rest }
   if (name === 'job') return parseJob(rest)
-  if (name === 'doctor') return { kind: 'doctor' }
-  if (name === 'gui')
-    return rest[0] === undefined ? { kind: 'gui' } : { kind: 'gui', file: rest[0] }
+  if (name === 'doctor') {
+    const { port, rest: extra } = portOption(rest)
+    if (extra.length > 0) throw usage('doctor takes only --port.')
+    return { kind: 'doctor', port: port ?? defaultPort }
+  }
+  if (name === 'gui') return parseGui(rest)
   throw usage(`blender-dev has no command ${name}.`)
 }
 

@@ -14,8 +14,10 @@ import {
 
 import { findBlender, pythonDir } from './blender.ts'
 import type { Session } from './execute.ts'
+import { ownedAll, ownedOn } from './gui-owned.ts'
 import { guiMemory } from './gui.ts'
 import { blenderFloor, blenderMemory, blenderPool } from './limits.ts'
+import { probe } from './mcp.ts'
 
 /** Blender's path and version, or why there is none. */
 function blenderFound(session: Readonly<Session>): unknown {
@@ -27,12 +29,46 @@ function blenderFound(session: Readonly<Session>): unknown {
   }
 }
 
+/** Whether a GUI Blender's MCP add-on answers on `port`, whose it is, and the ones blender-dev runs. */
+async function guiReport(session: Readonly<Session>, port: number): Promise<unknown> {
+  const answer = await probe(port)
+  const owned = ownedOn(session.env, port)
+  const started = ownedAll(session.env).map((gui) => ({
+    port: gui.port,
+    pid: gui.pid ?? null,
+    checkout: gui.checkout,
+  }))
+  if (answer.kind === 'session')
+    return {
+      port,
+      reachable: true,
+      ...answer.session,
+      owned: owned?.pid === answer.session.pid,
+      started,
+    }
+  return {
+    port,
+    reachable: false,
+    reason:
+      answer.kind === 'none'
+        ? `nothing listens on port ${port}: blender-dev gui --port ${port} starts a session`
+        : `port ${port} doesn't answer as the MCP add-on: ${answer.reason}`,
+    started,
+  }
+}
+
 /**
  * The checkout; Blender; the memory a run may hold, the floor under which runs fail LOW_MEMORY and
  * whether a systemd scope backs the limit; the repository's engine slot pool and the GPU lease with
- * their holders and waiters; and this checkout's running jobs. Read-only.
+ * their holders and waiters; this checkout's running jobs; and whether a GUI session answers on
+ * `port`. It changes nothing but the records of GUI Blenders blender-dev started that have since
+ * exited, which it forgets.
  */
-export function doctor(session: Readonly<Session>, ws: Workspace): unknown {
+export async function doctor(
+  session: Readonly<Session>,
+  ws: Workspace,
+  port: number,
+): Promise<unknown> {
   const limit = blenderMemory(session.env)
   const gui = guiMemory(session.env)
   return {
@@ -51,5 +87,6 @@ export function doctor(session: Readonly<Session>, ws: Workspace): unknown {
     jobs: listJobs(ws)
       .filter((job) => unsettled(job))
       .map((job) => ({ id: job.id, operation: job.operation, state: job.state })),
+    gui: await guiReport(session, port),
   }
 }

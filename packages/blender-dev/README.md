@@ -11,7 +11,9 @@ blender-dev run --blend scene.blend fix.py     # open a .blend first
 blender-dev audit model.glb --json             # the skill's checks: audit, sheet, export-check, inspect
 blender-dev selftest                           # blendkit against this machine's Blender
 blender-dev job start sheet model.glb          # a long run as a job, then job wait ID
-blender-dev doctor                             # Blender, the limits, and who holds the slots and GPU
+blender-dev doctor                             # Blender, the limits, who holds the slots and GPU, and the GUI session on 9876
+blender-dev gui --port 9877 scene.blend        # GUI Blender, ready once its MCP add-on answers
+blender-dev gui stop --port 9877               # close it: only one blender-dev started
 blender-dev --help
 ```
 
@@ -29,7 +31,16 @@ blender-dev --help
 
 ## GUI Blender
 
-The MCP add-on (`blender-mcp`, `blender-mcp-call`) talks to a GUI Blender. `blender-dev gui [FILE]` starts one under the same controls: a detached supervisor waits for a slot however long, then runs Blender in a systemd scope whose `MemoryHigh` is `BLENDER_DEV_GUI_MEMORY_GB` (default 12) and `MemoryMax` a quarter above, and holds the slot until Blender quits. Past `MemoryHigh` the kernel slows Blender rather than killing it; only `MemoryMax` kills it, which loses unsaved work. It takes no GPU lease, since it would hold it for hours and the desktop draws on the card anyway.
+The MCP add-on (`blender-mcp`, `blender-mcp-call`) talks to a GUI Blender on a port (9876 by default). `blender-dev gui [--port N] [--desktop] [FILE]` gives an agent one that answers there:
+
+- **Reuse.** When the add-on already answers on the port, `gui` reports that session as it is (`reused: true`; `owned` says whether blender-dev started it) and opens nothing: FILE is not opened over the session's own work, and a note says so.
+- **Start.** Otherwise a supervisor waits for a slot of the repository's pool, then runs Blender in a systemd scope whose `MemoryHigh` is `BLENDER_DEV_GUI_MEMORY_GB` (default 12) and `MemoryMax` a quarter above, and holds the slot until Blender quits. Past `MemoryHigh` the kernel slows Blender rather than killing it; only `MemoryMax` kills it, which loses unsaved work. It takes no GPU lease, since it would hold it for hours. The supervisor runs in a session and a systemd scope of its own, so Blender outlives the call that started it, and a sandbox that kills that call's process group or cgroup.
+- **Display.** Blender opens on a private Xvfb display of its own (`gui-display.ts`), drawing with its Vulkan backend on the GPU (Xvfb's own GL is software), so nothing reaches the desktop and the desktop's state can't stop it. On a locked desktop whose monitors sleep, the compositor offers no output: GUI Blender on Wayland stalls before its window, and on X11 fails to make a 0×0 one, so it never runs its startup script. `--desktop` opens on the desktop's display instead, for a person to watch, as it always does off Linux. Xvfb quits with Blender.
+- **Readiness.** Blender runs `python/gui_start.py`, which starts the add-on's server on the port (not the one in the add-on's preferences) and answers in a status file. `gui` returns `state: ready` with Blender's pid once the add-on answers on the port as that Blender, and otherwise fails, closing what it started: `BLENDER_NOT_FOUND`, `DISPLAY_UNAVAILABLE` (Xvfb missing or naming no display), `NO_DISPLAY` (with `--desktop`, neither `WAYLAND_DISPLAY` nor `DISPLAY` set), `ADDON_MISSING`, `ADDON_OFFLINE` (Blender's online access is off), `ADDON_NOT_LISTENING` or `ADDON_NOT_CONNECTING`, `GUI_EXITED` with the end of the log (Blender's at `--log-level info`, which names its window system and GPU, and the supervisor's own errors), `PORT_BUSY` (something else holds the port) and `GUI_TIMEOUT` after `--timeout` (default 120 s, slot wait included). With `--desktop`, a locked screen keeps the window from opening; the timeout says so.
+- **Ownership.** What `gui` starts is recorded per port in `~/.cache/blender-dev/gui/` (pid and start time, the supervisor's, the checkout, the log). `gui stop [--port N]` closes only a Blender recorded there, never a session someone else opened. `doctor [--port N]` says whether a session answers on the port, whose it is, and which ones blender-dev runs.
+- **Selftest.** `blender-dev gui selftest` starts a GUI Blender on a free port from 9877, adds an object through the add-on, calls `gui` again and checks the same session answers with the object kept, then stops it.
+
+`blender-mcp-call --port N` (or `BLENDER_MCP_PORT`) reaches a session on another port.
 
 The desktop's Blender launcher stays unconstrained: a kill there loses a person's work, so capping it is the user's choice.
 
@@ -42,4 +53,6 @@ bun run check                                   # format, lint, typecheck, tests
 cd tools/blender-dev && bun run test
 ```
 
-The unit tests use a fake Blender; `blender-dev selftest` is the check against a real one. `python/` holds blendkit and the check scripts, which `nix flake check` lints with ruff and types with basedpyright (`pyrightconfig.json`). The engine controls (slots, GPU lease, memory, jobs) live in `tools/dev-runtime`, shared with godot-dev.
+The `blender-dev` on PATH is the installed build, not this checkout's. To try a change before it is installed, run the checkout's CLI: `bun tools/blender-dev/src/cli.ts gui selftest`.
+
+The unit tests use a fake Blender (and, for `gui`, a fake MCP add-on); `blender-dev selftest` is the check against a real one. `python/` holds blendkit and the check scripts, which `nix flake check` lints with ruff and types with basedpyright (`pyrightconfig.json`). The engine controls (slots, GPU lease, memory, jobs) live in `tools/dev-runtime`, shared with godot-dev.
