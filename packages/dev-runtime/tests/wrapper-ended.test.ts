@@ -7,7 +7,7 @@ import { cancelRequest } from '../src/cancel-request.ts'
 import { atomicJson, Job, readJson, type JobRecord } from '../src/index.ts'
 import { wrapperEnded } from '../src/wrapper-ended.ts'
 import { checkout } from './fixtures.ts'
-import { beatAgo, foreignJob } from './foreign-job.ts'
+import { beatAgo, foreignJob, staleLater } from './foreign-job.ts'
 
 const closing: (() => void)[] = []
 afterEach(() => {
@@ -56,5 +56,6 @@ it('a wrapper whose owner, in another pid namespace, stopped its heartbeat has e
   const ended = wrapperEnded(directory)
   expect(ended()).toBe(false)
   beatAgo(directory, 10 * 60_000)
-  expect(ended()).toBe(true)
+  expect(ended()).toBe(false)
+  expect(staleLater(ended)).toBe(true)
 })

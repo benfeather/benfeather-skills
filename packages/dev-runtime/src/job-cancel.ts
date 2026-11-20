@@ -2,6 +2,7 @@
 // where the owner doesn't settle it, and saying so where it can see neither (another pid namespace).
 
 import { cancelRequest } from './cancel-request.ts'
+import { heartbeatTiming } from './heartbeat.ts'
 import {
   inspectJob,
   jobChildren,
@@ -48,8 +49,10 @@ function unverified(ws: Workspace, job: Readonly<JobRecord>): UnverifiedCancel |
 /**
  * Cancels a running job. A dedicated job worker gets SIGTERM; any other owner (the CLI, the MCP
  * server) gets a cancel request it polls, so the host itself is never signalled. When the owner has
- * not settled the job within `waitMs`, its process groups get SIGTERM directly. A job whose owner
- * or groups this process can't observe is left as it is, saying so (unverified), for a retry.
+ * not settled the job within `waitMs`, its process groups get SIGTERM directly. An owner this
+ * process can't observe is waited for at least until its heartbeat, should it have died, reads
+ * stale (staleMs and a beat). A job whose owner or groups this process can't observe is left as it
+ * is, saying so (unverified), for a retry.
  */
 export async function cancelJob(ws: Workspace, id: string, waitMs = 10_000): Promise<CancelledJob> {
   const job = inspectJob(ws, id)
@@ -64,10 +67,13 @@ export async function cancelJob(ws: Workspace, id: string, waitMs = 10_000): Pro
     if (job.dedicated === true && observable(job) && alive(job.pid, job.identity))
       process.kill(job.pid, 'SIGTERM')
   } else local.cancel()
-  const deadline = Date.now() + waitMs
+  const { staleMs, beatMs } = heartbeatTiming
+  const deadline = Date.now() + (observable(job) ? waitMs : Math.max(waitMs, staleMs + beatMs))
   let current = inspectJob(ws, id)
   while (unsettled(current) && Date.now() < deadline) {
-    await Bun.sleep(100)
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 100)
+    })
     current = inspectJob(ws, id)
   }
   if (unsettled(current)) signalChildren(ws, id, 'SIGTERM')

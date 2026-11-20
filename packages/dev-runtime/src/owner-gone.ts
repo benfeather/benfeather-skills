@@ -1,21 +1,18 @@
 // Whether a job's owner has died, judged by its pid where this process can see it and otherwise by
 // its heartbeat.
 
+import { holderGone } from './holder-gone.ts'
 import { jobHeartbeat } from './job-heartbeat.ts'
-import { observable } from './observable.ts'
-import { alive } from './process-identity.ts'
-import { staleHeartbeat } from './stale-heartbeat.ts'
 
 /**
- * Whether the owner of the job in `directory` has died. A pid namespace this process can't see (a
- * sandbox that died with its command) is judged by the job's heartbeat; a record that has none,
- * written before heartbeats were, never reads dead from there.
+ * Whether the owner of the job in `directory` has died (holderGone), its heartbeat the job's. A
+ * reader that looks once (`glance`), such as `job status`, also judges a foreign owner at that one
+ * look.
  */
 export function ownerGone(
   directory: string,
   owner: Readonly<{ pid: number; identity: string; namespace?: string }>,
-  now = Date.now(),
+  look: Readonly<{ glance?: boolean }> = {},
 ): boolean {
-  if (observable(owner)) return !alive(owner.pid, owner.identity)
-  return staleHeartbeat(jobHeartbeat(directory), now)
+  return holderGone(jobHeartbeat(directory), owner, look)
 }

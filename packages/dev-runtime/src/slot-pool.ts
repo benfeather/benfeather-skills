@@ -4,11 +4,12 @@
 // tool. Taking and giving back slots is slots.ts.
 
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { availableParallelism, homedir } from 'node:os'
 import { basename, join, relative } from 'node:path'
 
-import { alive } from './process-identity.ts'
+import { holderGone } from './holder-gone.ts'
+import { reapRecord } from './reap-record.ts'
 import type { Workspace } from './workspace.ts'
 
 /** One grant of slots: who took them, and how many. */
@@ -16,6 +17,8 @@ export interface SlotHolder {
   readonly token: string
   readonly pid: number
   readonly identity: string
+  /** The pid namespace `pid` was recorded in; absent in records written before it. */
+  readonly namespace?: string
   /** Slots taken from the pool. */
   readonly slots: number
   /** These and the slots of the holder that started this one, which its processes may use. */
@@ -29,7 +32,10 @@ export interface SlotHolder {
   readonly parent?: string
 }
 
-/** A holder or waiter as the pool's status shows it: stale when its process is gone. */
+/**
+ * A holder or waiter as the pool's status shows it: stale when its process is gone (holderGone, by
+ * the record's own heartbeat).
+ */
 export type PoolRecord = SlotHolder & { readonly stale?: true }
 
 /** An environment variable's value, when it is set to something. */
@@ -125,9 +131,10 @@ function records(directory: string): PoolRecord[] {
   return readdirSync(directory)
     .filter((name) => name.endsWith('.json'))
     .flatMap((name) => {
-      const record = readRecord(join(directory, name))
+      const path = join(directory, name)
+      const record = readRecord(path)
       if (record === undefined) return []
-      return [alive(record.pid, record.identity) ? record : { ...record, stale: true as const }]
+      return [holderGone(path, record) ? { ...record, stale: true as const } : record]
     })
 }
 
@@ -146,8 +153,8 @@ export function reap(directory: string): SlotHolder[] {
   for (const name of readdirSync(directory)) {
     const path = join(directory, name)
     const record = readRecord(path)
-    if (record !== undefined && alive(record.pid, record.identity)) live.push(record)
-    else if (record !== undefined || isOld(path)) rmSync(path, { force: true })
+    if (record !== undefined && !holderGone(path, record)) live.push(record)
+    else if (record !== undefined || isOld(path)) reapRecord(path)
   }
   return live
 }

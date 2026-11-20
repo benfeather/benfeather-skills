@@ -14,11 +14,10 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 
-import { beatLock } from './lock-heartbeat.ts'
-import { observable } from './observable.ts'
-import { alive } from './process-identity.ts'
+import { beatRecord } from './beat-record.ts'
+import { heartbeatWatches } from './heartbeat-watches.ts'
+import { holderGone } from './holder-gone.ts'
 import { processRecord } from './process-record.ts'
-import { staleHeartbeat } from './stale-heartbeat.ts'
 import { ToolError } from './tool-error.ts'
 
 /** Who holds a lock: its process, a token for this take, its command and when it took it. */
@@ -42,25 +41,62 @@ export function newOwner(command: string): LockOwner {
   }
 }
 
+/** The beats of the locks this process has taken, by directory and token, each with its stop. */
+const beats = new Map<string, () => void>()
+
 /** Gives the lock up, only while the take `token` still holds it. */
 export function releaseLock(directory: string, token: string): void {
+  // Its beat first: once it is gone, another's take is no loss of this one.
+  beats.get(`${directory}\0${token}`)?.()
+  beats.delete(`${directory}\0${token}`)
   try {
     const current = JSON.parse(readFileSync(join(directory, 'owner.json'), 'utf8')) as LockOwner
-    if (current.token === token) rmSync(directory, { recursive: true, force: true })
+    if (current.token !== token) return
+    rmSync(directory, { recursive: true, force: true })
+    heartbeatWatches.delete(join(directory, 'owner.json'))
   } catch {
     /* Already recovered or released. */
   }
 }
 
-/** Removes a dead holder's lock; an atomic rename elects one recovering caller. */
-export function recoverLock(directory: string): void {
-  // Never remove a successor's live lock.
-  const tombstone = `${directory}.stale-${randomUUID()}`
+/**
+ * Removes the lock taken as `stale` (or, undefined, one with no owner yet), judged dead. Recovery
+ * runs under a short mutex of its own, which re-reads the owner: another waiter may have recovered
+ * that take and taken the lock afresh since this one judged it, and a fresh take is never moved.
+ */
+export function recoverLock(directory: string, stale: LockOwner | undefined): void {
+  const guard = `${directory}.recovering`
+  if (!enterRecovery(guard)) return
   try {
+    // A take judged abandoned (no owner yet) must still be ownerless and abandoned: a fresh taker
+    // may be between its mkdir and its owner write.
+    const taken =
+      stale === undefined ? !isAbandoned(directory) : readOwner(directory)?.token !== stale.token
+    if (taken) return
+    const tombstone = `${directory}.stale-${randomUUID()}`
     renameSync(directory, tombstone)
     rmSync(tombstone, { recursive: true, force: true })
-  } catch {
-    /* Another caller recovered it. */
+    heartbeatWatches.delete(join(directory, 'owner.json'))
+  } catch (error) {
+    // Its holder, judged dead wrongly, released it meanwhile.
+    if (errorCode(error) !== 'ENOENT') throw error
+  } finally {
+    rmSync(guard, { recursive: true, force: true })
+  }
+}
+
+/**
+ * Takes the recovery mutex `guard`, held for moments; false when another recovery holds it. One
+ * left by a recovery that died midway is cleared for the next look.
+ */
+function enterRecovery(guard: string): boolean {
+  try {
+    mkdirSync(guard)
+    return true
+  } catch (error) {
+    if (errorCode(error) !== 'EEXIST') throw error
+    if (isAbandoned(guard)) rmSync(guard, { recursive: true, force: true })
+    return false
   }
 }
 
@@ -84,19 +120,21 @@ export function isAbandoned(directory: string): boolean {
  */
 export function isStale(directory: string, current: LockOwner | undefined): boolean {
   if (current === undefined) return isAbandoned(directory)
-  if (observable(current)) return !alive(current.pid, current.identity)
-  return staleHeartbeat(join(directory, 'owner.json'))
+  return holderGone(join(directory, 'owner.json'), current)
 }
 
-/** Takes the lock for `owner` when it is free; false when another holds it. */
-export function takeLock(directory: string, owner: LockOwner): boolean {
+/**
+ * Takes the lock for `owner` when it is free; false when another holds it. Should another take it
+ * from this holder before it is released (a waiter that judged it dead), `lost` is called.
+ */
+export function takeLock(directory: string, owner: LockOwner, lost?: () => void): boolean {
   try {
     mkdirSync(directory)
   } catch (error) {
     if (errorCode(error) === 'EEXIST') return false
     throw error
   }
-  return claimLock(directory, owner)
+  return claimLock(directory, owner, lost)
 }
 
 /**
@@ -104,13 +142,13 @@ export function takeLock(directory: string, owner: LockOwner): boolean {
  * directory can pass for abandoned, so a waiter may recover it (ENOENT) and another take it before
  * this write lands (EEXIST). The hard link never replaces an owner.json, so one take holds.
  */
-function claimLock(directory: string, owner: LockOwner): boolean {
+function claimLock(directory: string, owner: LockOwner, lost: (() => void) | undefined): boolean {
   const file = join(directory, 'owner.json')
   const temp = `${file}.${randomUUID()}.tmp`
   try {
     writeFileSync(temp, `${JSON.stringify(owner, null, 2)}\n`, { mode: 0o600 })
     linkSync(temp, file)
-    beatLock(directory, owner.token)
+    beats.set(`${directory}\0${owner.token}`, beatRecord(file, owner.token, lost))
     return true
   } catch (error) {
     const code = errorCode(error)
@@ -159,7 +197,7 @@ export async function mutex(
         releaseLock(directory, owner.token)
       }
     const holder = readOwner(directory)
-    if (isStale(directory, holder)) recoverLock(directory)
+    if (isStale(directory, holder)) recoverLock(directory, holder)
     else if (performance.now() >= deadline) throw busyLock(directory, command, holder)
     else await Bun.sleep(10)
   }

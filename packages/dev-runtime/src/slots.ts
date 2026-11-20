@@ -9,8 +9,8 @@
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { holdRecord } from './hold-record.ts'
 import { jobSignal, jobVariable, runningJob, type Job } from './jobs.ts'
-import { atomicJson } from './json-file.ts'
 import { mutex } from './lock-dir.ts'
 import { checkDeadlock } from './slot-deadlock.ts'
 import { holderRecord, inherited } from './slot-holder.ts'
@@ -115,7 +115,7 @@ function startWaiting(
   ahead: readonly SlotHolder[],
 ): QueueState {
   const { directory, me } = entry
-  atomicJson(join(directory, 'waiting', `${me.token}.json`), me)
+  holdRecord(join(directory, 'waiting', `${me.token}.json`), me)
   const doneWaiting = entry.job?.waitFor(me.slots, entry.kind === 'gpu')
   entry.say(waiter(entry, state.deadline), holders, ahead, performance.now())
   return { ...state, waiting: true, doneWaiting, stalls: 0 }
@@ -156,7 +156,7 @@ async function admit(
     const now = performance.now()
     const fits = entry.size - sum(holders) - sum(ahead) >= me.slots
     if (fits && (!state.waiting || now < state.deadline)) {
-      atomicJson(join(directory, 'holders', `${me.token}.json`), {
+      holdRecord(join(directory, 'holders', `${me.token}.json`), {
         ...me,
         since: new Date().toISOString(),
       })
