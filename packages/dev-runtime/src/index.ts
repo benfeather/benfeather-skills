@@ -38,7 +38,7 @@ export {
   sum,
 } from './slot-pool.ts'
 export type { Pool, PoolRecord, PoolStatus, SizeSetting, SlotHolder } from './slot-pool.ts'
-export { takeSlots, withSlots } from './slots.ts'
+export { inheritsGrant, takeSlots, withSlots } from './slots.ts'
 export type { SlotGrant, SlotOptions } from './slots.ts'
 export { parseSlotWait, slotWaitVariable } from './slot-wait.ts'
 export { withGpu } from './gpu-lease.ts'
@@ -88,3 +88,4 @@ export {
   takeLock,
 } from './lock-dir.ts'
 export type { LockOwner } from './lock-dir.ts'
+export { followLog } from './log-follow.ts'
