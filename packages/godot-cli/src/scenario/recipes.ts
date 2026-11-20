@@ -11,6 +11,9 @@ import { define, type Context } from '../core/operations.ts'
 import { renders } from '../engine/visuals.ts'
 import { unpaced } from './pacing.ts'
 
+/** The most early clients a run starts: each is a Godot process beside the host and client. */
+export const maxEarly = 15
+
 const recipeSchema = z
   .object({
     script: z.string().describe('The driver script, as a path in the checkout.'),
@@ -26,7 +29,10 @@ const recipeSchema = z
       .number()
       .int()
       .nonnegative()
-      .describe('Extra clients that join as soon as the host is up, before the client.'),
+      .max(maxEarly)
+      .describe(
+        `Extra clients that join as soon as the host is up, before the client: at most ${String(maxEarly)}, as each is a Godot process.`,
+      ),
     late: z
       .string()
       .nullable()

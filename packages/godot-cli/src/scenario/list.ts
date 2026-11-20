@@ -2,7 +2,7 @@
 import { z } from 'zod'
 
 import { define } from '../core/operations.ts'
-import { costText, playCosts, type PlayCost } from './play-times.ts'
+import { costText, playCosts, recipeCost, type PlayCost } from './play-times.ts'
 import { scenarioRecipes, type Recipe, type RecipeView } from './recipes.ts'
 import { defaultShotFolder } from './shot-folder.ts'
 
@@ -47,13 +47,13 @@ export function recipeLine(name: string, recipe: RecipeView, cost?: PlayCost): s
 define({
   name: 'scenario list',
   description:
-    'List the registered scenario recipes: who plays (alone: true for the host by itself, or host and client with alone: false, which scenario run --alone refuses; early and late joiners), where a shots recipe saves its shots when the run gives neither --out nor --video, how long it plays (playTime: the median wall time of its last 20 plays in any checkout, and how the last drew), and their game options. Use it to find a scenario to run, check how one is set up, or find the slow ones.',
+    'List the registered scenario recipes: who plays (alone: true for the host by itself, or host and client with alone: false, which scenario run --alone refuses; early and late joiners), where a shots recipe saves its shots when the run gives neither --out nor --video, how long it plays (playTime: the median wall time of its last 20 plays in any checkout drawn as the recipe draws by default), and their game options. Use it to find a scenario to run, check how one is set up, or find the slow ones.',
   schema: z.object({}).strict(),
   handler: (ctx) => {
     const costs = playCosts(ctx.ws)
     return Object.fromEntries(
       Object.entries(scenarioRecipes(ctx)).map(([name, recipe]) => {
-        const cost = costs.get(name)
+        const cost = recipeCost(costs, name, recipe)
         return [name, cost === undefined ? recipe : { ...recipe, playTime: cost }]
       }),
     )

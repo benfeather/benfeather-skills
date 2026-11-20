@@ -17,6 +17,8 @@ import { dirname, join } from 'node:path'
 import type { Workspace } from 'dev-runtime'
 
 import { median } from '../scene/motion.ts'
+import { runRender } from './plan.ts'
+import type { RecipeView } from './recipes.ts'
 
 /** One play: the scenario, how it drew, its wall time after its waits, and whether it passed. */
 export interface PlayTime {
@@ -27,7 +29,7 @@ export interface PlayTime {
   readonly at: string
 }
 
-/** A scenario's recent cost: the median of its last plays, how many, and how the last one drew. */
+/** A scenario's recent cost as it draws one way: the median of its last plays, how many, and how. */
 export interface PlayCost {
   readonly seconds: number
   readonly plays: number
@@ -69,10 +71,16 @@ function isPlay(value: unknown): value is PlayTime {
   )
 }
 
-/** Each scenario's cost over its recent plays, passed or not, from the history. */
-export function playCosts(ws: Pick<Workspace, 'mainRoot'>): ReadonlyMap<string, PlayCost> {
+/** Each scenario's recent costs, one for each way it drew (gpu, software, headless). */
+export type PlayCosts = ReadonlyMap<string, ReadonlyMap<string, PlayCost>>
+
+/**
+ * Each scenario's cost over its recent plays, passed or not, from the history, apart for each way
+ * it drew: a headless play costs a fraction of a drawn one.
+ */
+export function playCosts(ws: Pick<Workspace, 'mainRoot'>): PlayCosts {
   const file = playTimesFile(ws)
-  const costs = new Map<string, PlayCost>()
+  const costs = new Map<string, Map<string, PlayCost>>()
   if (!existsSync(file)) return costs
   const plays = new Map<string, PlayTime[]>()
   for (const line of readFileSync(file, 'utf8').split('\n')) {
@@ -84,19 +92,32 @@ export function playCosts(ws: Pick<Workspace, 'mainRoot'>): ReadonlyMap<string, 
       continue
     }
     if (!isPlay(parsed)) continue
-    const seen = plays.get(parsed.name) ?? []
+    const key = JSON.stringify([parsed.name, parsed.render])
+    const seen = plays.get(key) ?? []
     seen.push(parsed)
-    plays.set(parsed.name, seen)
+    plays.set(key, seen)
   }
-  for (const [name, all] of plays) {
+  for (const all of plays.values()) {
     const recent = all.slice(-recentPlays)
-    costs.set(name, {
+    const { name, render } = all[0] ?? { name: '', render: '' }
+    const byRender = costs.get(name) ?? new Map<string, PlayCost>()
+    byRender.set(render, {
       seconds: Math.round(median(recent.map((play) => play.seconds))),
       plays: recent.length,
-      render: recent.at(-1)?.render ?? 'headless',
+      render,
     })
+    costs.set(name, byRender)
   }
   return costs
+}
+
+/** What a registered recipe costs to play as it draws when the run doesn't say otherwise. */
+export function recipeCost(
+  costs: PlayCosts,
+  name: string,
+  recipe: RecipeView,
+): PlayCost | undefined {
+  return costs.get(name)?.get(runRender({}, { recipe, args: recipe.args }))
 }
 
 /** A cost as scenario list and affected show it: `~63 s gpu (median of 16)`. */

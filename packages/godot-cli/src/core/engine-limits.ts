@@ -11,7 +11,10 @@ import {
   scopeSupport,
   type MemoryLimit,
   type Pool,
+  type SlotGrant,
+  type SlotOptions,
   type Workspace,
+  withSlots,
 } from 'dev-runtime'
 
 import { config, defaultMemoryFloorGB, defaultMemoryGB } from './config.ts'
@@ -72,6 +75,23 @@ export function assertRoom(ws: Workspace, needs: Readonly<RoomNeeds>): void {
     floorGB: floor.gb,
     setting: floor.source,
     advice: "godot-dev doctor names the machine's engine slots and their holders.",
+  })
+}
+
+/**
+ * Runs `action` on `count` of the engine pool's slots (godotPool). The memory floor (assertRoom)
+ * was checked before the queue, which may have taken minutes, so it is checked again once they are
+ * granted, just before the launch: other jobs may have taken that memory meanwhile.
+ */
+export function withEngineSlots<T>(
+  ws: Workspace,
+  count: number,
+  options: Omit<SlotOptions, 'pool'>,
+  action: (env: Readonly<Record<string, string | undefined>>, grant: SlotGrant) => Promise<T>,
+): Promise<T> {
+  return withSlots(ws, count, { ...options, pool: godotPool(ws) }, (env, grant) => {
+    assertRoom(ws, { memory: true })
+    return action(env, grant)
   })
 }
 

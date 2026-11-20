@@ -46,12 +46,25 @@ const scenarioOptions = (input: ScenarioInput, plan: Plan) => ({
   godotArgs: input.godotArgs,
 })
 
+/**
+ * What a run whose checkout lease was set down between its plays played on (turns.ts): the one tree
+ * every play saw, while it is still the checkout's (else undefined), and each scenario's plan as
+ * planned on it.
+ */
+export interface PlayedOn {
+  readonly tree: string | undefined
+  readonly plans: ReadonlyMap<string, Plan>
+}
+
 /** The run's scenarios split by scenarioReuse, its result. */
 export interface ScenarioReuse {
   readonly reused: ReadonlyMap<string, ScenarioRun>
   readonly play: readonly Plan[]
-  /** Keeps the played runs' passes; when the tree may have changed meanwhile, only if it didn't. */
-  readonly keep: (runs: readonly ScenarioRun[], treeMayHaveChanged?: boolean) => void
+  /**
+   * Keeps the played runs' passes: on the tree they were keyed on, or given `playedOn`, on the one
+   * tree they played, and none when they played more than one.
+   */
+  readonly keep: (runs: readonly ScenarioRun[], playedOn?: PlayedOn) => void
 }
 
 /**
@@ -76,15 +89,25 @@ export function scenarioReuse(
     if (earlier?.data !== undefined)
       reused.set(plan.name, { ...(earlier.data as ScenarioRun), reused: earlier.job })
   }
+  /** The plan a played run's pass is kept under, if it passed and its pass may be kept. */
+  const keptPlan = (run: ScenarioRun, playedOn: PlayedOn | undefined): Plan | undefined => {
+    if (!run.ok || !keys.has(run.name) || reused.has(run.name)) return undefined
+    const plan = playedOn?.plans.get(run.name) ?? plans.find((p) => p.name === run.name)
+    // A plan made again on a moved tree may no longer be one whose pass is kept.
+    if (plan === undefined || (playedOn !== undefined && !reusable(ctx, input, plan)))
+      return undefined
+    return plan
+  }
   return {
     reused,
     play: plans.filter((plan) => !reused.has(plan.name)),
-    keep: (runs, treeMayHaveChanged = false) => {
-      const moved = () => passKey(ctx, 'scenario run', null)?.tree !== base?.tree
-      if (treeMayHaveChanged && base !== undefined && moved()) return
+    keep: (runs, playedOn) => {
+      const tree = playedOn === undefined ? base?.tree : playedOn.tree
+      if (base === undefined || tree === undefined) return
       for (const run of runs) {
-        const key = keys.get(run.name)
-        if (key !== undefined && run.ok && !reused.has(run.name)) keepPass(ctx, key, passedRun(run))
+        const plan = keptPlan(run, playedOn)
+        if (plan !== undefined)
+          keepPass(ctx, { ...base, tree, options: scenarioOptions(input, plan) }, passedRun(run))
       }
     },
   }

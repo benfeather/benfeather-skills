@@ -8,7 +8,7 @@ import { writablePath } from '../core/context.ts'
 import type { Context } from '../core/operations.ts'
 import { renders, type Render, vulkanPinning } from '../engine/visuals.ts'
 import type { NetworkView } from './copies.ts'
-import { resolveRecipe, type Recipe, type RecipeView } from './recipes.ts'
+import { maxEarly, resolveRecipe, type Recipe, type RecipeView } from './recipes.ts'
 import { shotFolder, type ScenarioTarget } from './shot-folder.ts'
 
 export const scenarioInput = z
@@ -118,7 +118,7 @@ export const scenarioInput = z
       .number()
       .int()
       .min(0)
-      .max(15)
+      .max(maxEarly)
       .optional()
       .describe(
         "Override the recipe's count of extra clients that join first. Default: the recipe's own.",
@@ -244,7 +244,9 @@ export function visibleDriver(root: string, project: string, plan: Plan, index: 
   if (existsSync(join(project, plan.recipe.script))) return plan
   const script = `godot_dev_drafts/${index}_${basename(plan.recipe.script)}`
   mkdirSync(join(project, 'godot_dev_drafts'), { recursive: true })
-  symlinkSync(join(root, plan.recipe.script), join(project, script))
+  // Each repeat plays the same draft: its link is made once.
+  if (!existsSync(join(project, script)))
+    symlinkSync(join(root, plan.recipe.script), join(project, script))
   return { ...plan, recipe: { ...plan.recipe, script } }
 }
 

@@ -1,9 +1,9 @@
 import { join } from 'node:path'
 
-import { atomicJson, readJson, run, type ProcessResult, withGpu, withSlots } from 'dev-runtime'
+import { atomicJson, readJson, run, type ProcessResult, withGpu } from 'dev-runtime'
 
 import { config } from '../core/config.ts'
-import { engineMemory, godotPool } from '../core/engine-limits.ts'
+import { engineMemory, withEngineSlots } from '../core/engine-limits.ts'
 import { privateCommand } from '../core/environment.ts'
 import { type Context, jobOf } from '../core/operations.ts'
 import { scenarioWorker, type ScenarioWork } from '../scenario/copies.ts'
@@ -50,10 +50,10 @@ export async function launchWork(
   // The lease and the slots are taken before the run's timeout starts; scenario run took its GPU
   // turn for the play (withGpuTurn), so a drawn copy inherits the lease through ctx.env.
   const result = await withGpu(ctx.ws, work.render, ctx, (gpuEnv) =>
-    withSlots(
+    withEngineSlots(
       ctx.ws,
       runSlots(work.recipe, work.render, work.headlessClients),
-      { ...ctx, env: gpuEnv, pool: godotPool(ctx.ws) },
+      { ...ctx, env: gpuEnv },
       (env, grant) => {
         note = grant.note
         began = performance.now()

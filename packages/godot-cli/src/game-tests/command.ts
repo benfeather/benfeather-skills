@@ -1,8 +1,8 @@
-import { run, withSlots } from 'dev-runtime'
+import { run } from 'dev-runtime'
 
 import { config, helperRoot } from '../core/config.ts'
 import { assertEngine } from '../core/engine-errors.ts'
-import { engineMemory, godotPool } from '../core/engine-limits.ts'
+import { engineMemory, withEngineSlots } from '../core/engine-limits.ts'
 import { privateCommand } from '../core/environment.ts'
 import { type Context, jobOf } from '../core/operations.ts'
 
@@ -19,7 +19,7 @@ export async function runConfiguredTests(
       : [part.replaceAll('{project}', project).replaceAll('{toolkit}', helperRoot)],
   )
   const memory = engineMemory(ctx.ws)
-  const result = await withSlots(ctx.ws, 1, { ...ctx, pool: godotPool(ctx.ws) }, (env) => {
+  const result = await withEngineSlots(ctx.ws, 1, ctx, (env) => {
     const runEnv = { ...env, ...config(ctx.ws).engine.environment, GODOT_MCP_RUNTIME: '0' }
     return run(privateCommand(argv, memory, runEnv), {
       cwd: project,

@@ -7,7 +7,7 @@ import { config } from '../core/config.ts'
 import { baseOf, firstParty, localPath } from '../core/context.ts'
 import { define, type Context } from '../core/operations.ts'
 import { loadable, reached, referenceGraph, sourceOf } from '../game-tests/reference-graph.ts'
-import { playCosts } from './play-times.ts'
+import { playCosts, recipeCost } from './play-times.ts'
 import { scenarioRecipes, type RecipeView, type RecipeViews } from './recipes.ts'
 
 /** Whether a recipe's script or declared coverage includes a path. */
@@ -175,15 +175,18 @@ function everyNote(
  * What playing `names` costs by their recent plays: the seconds of those with a history, summed,
  * and the names that have none yet.
  */
-function playEstimate(ctx: Context, names: readonly string[]) {
+function playEstimate(ctx: Context, recipes: RecipeViews, names: readonly string[]) {
   const costs = playCosts(ctx.ws)
-  const known = names.flatMap((name) => {
-    const cost = costs.get(name)
-    return cost === undefined ? [] : [cost.seconds]
-  })
-  const unplayed = names.filter((name) => !costs.has(name))
+  const known = new Map(
+    names.flatMap((name) => {
+      const recipe = recipes[name]
+      const cost = recipe === undefined ? undefined : recipeCost(costs, name, recipe)
+      return cost === undefined ? [] : [[name, cost.seconds] as const]
+    }),
+  )
+  const unplayed = names.filter((name) => !known.has(name))
   return {
-    playSeconds: known.reduce((sum, seconds) => sum + seconds, 0),
+    playSeconds: [...known.values()].reduce((sum, seconds) => sum + seconds, 0),
     ...(unplayed.length > 0 ? { unplayed } : {}),
   }
 }
@@ -191,7 +194,7 @@ function playEstimate(ctx: Context, names: readonly string[]) {
 define({
   name: 'scenario affected',
   description:
-    "Suggest the check scenarios a change can break: for each given or changed file, the checks whose declared coverage includes it or, for a file none covers, those whose run loads it (the autoloads, the runner and the driver, and what they load, by the dependency graph test --changed uses, where a res:// folder a script names, as a scan's root, reaches every file under it, and a bare res:// the whole project: give a scan the narrowest root). A file every check loads goes in everyScenario and selects the smoke suite plus the checks that cover it. With no smoke suite containing check scenarios, it selects all checks. The note and everyScenarioFallback say which happened. A file no check covers or loads goes in noScenario (a doc, a tool's script, a file in a .gdignore'd folder, a GUT test, which test --changed runs). A change to the scenario manifest names the checks whose entries it added or changed (against HEAD, or the merge base with --since) and lists such sweeps apart, or goes in noScenario when it changed none. A sweep (a recipe marked sweep: a tuning sweep, shot set or performance measurement, judged by a human) is listed separately under sweeps when its coverage includes a changed file. Use it to pick what to run after a change (--changed), or after commits (--since master, or HEAD~1). Its names field holds the checks' names on one line, to pass to scenario run. playSeconds is what they cost to play, from each one's median over its recent plays in any checkout (scenario list shows each), and unplayed names those with no play yet.",
+    "Suggest the check scenarios a change can break: for each given or changed file, the checks whose declared coverage includes it or, for a file none covers, those whose run loads it (the autoloads, the runner and the driver, and what they load, by the dependency graph test --changed uses, where a res:// folder a script names, as a scan's root, reaches every file under it, and a bare res:// the whole project: give a scan the narrowest root). A file every check loads goes in everyScenario and selects the smoke suite plus the checks that cover it. With no smoke suite containing check scenarios, it selects all checks. The note and everyScenarioFallback say which happened. A file no check covers or loads goes in noScenario (a doc, a tool's script, a file in a .gdignore'd folder, a GUT test, which test --changed runs). A change to the scenario manifest names the checks whose entries it added or changed (against HEAD, or the merge base with --since) and lists such sweeps apart, or goes in noScenario when it changed none. A sweep (a recipe marked sweep: a tuning sweep, shot set or performance measurement, judged by a human) is listed separately under sweeps when its coverage includes a changed file. Use it to pick what to run after a change (--changed), or after commits (--since master, or HEAD~1). Its names field holds the checks' names on one line, to pass to scenario run. playSeconds is what they cost to play, from each one's median over its recent plays in any checkout, drawn as its recipe draws (scenario list shows each), and unplayed names those with no play yet.",
   schema: z
     .object({
       files: z
@@ -243,6 +246,7 @@ define({
       names: affected.scenarios.map((scenario) => scenario.name).join(' '),
       ...playEstimate(
         ctx,
+        recipes,
         affected.scenarios.map((scenario) => scenario.name),
       ),
       ...affected,

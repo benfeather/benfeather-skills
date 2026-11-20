@@ -34,6 +34,13 @@ export function stepFps(
   return render === 'headless' ? pacing.headlessFps : pacing.drawnFps
 }
 
+/** The K the last `flag K` in `args` gives, or NaN when it gives none or no number. */
+function speedOf(args: readonly string[], flag: string): number {
+  const at = args.lastIndexOf(flag)
+  const value = at === -1 ? undefined : args[at + 1]
+  return value === undefined ? Number.NaN : Number(value)
+}
+
 /**
  * Each recipe the pipeline plays (not a sweep) whose copies would play at real time with nothing
  * saying they must: one with copies, neither timed nor real time, whose args lack the profile's
@@ -49,10 +56,10 @@ export function unpaced(recipes: RecipeViews, pacing: Pacing | undefined): strin
         !recipe.alone &&
         recipe.timed !== true &&
         recipe.realTime !== true &&
-        !recipe.args.includes(flag),
+        !(speedOf(recipe.args, flag) > 1),
     )
     .map(
       ([name]) =>
-        `${name} plays its copies at real time: add ${flag} K to its args so the game plays K times faster (8 suits most), or mark it realTime: true and say why in its driver`,
+        `${name} plays its copies at real time: give it ${flag} K in its args, K above 1, so the game plays K times faster (8 suits most), or mark it realTime: true and say why in its driver`,
     )
 }

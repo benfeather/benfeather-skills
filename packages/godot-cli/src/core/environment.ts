@@ -12,13 +12,12 @@ import {
   run,
   type ProcessOptions,
   type ProcessResult,
-  withSlots,
 } from 'dev-runtime'
 
 import { config } from './config.ts'
 import { desktopDisplay } from './desktop-display.ts'
 import { checkoutEditors } from './editors.ts'
-import { engineMemory, godotPool } from './engine-limits.ts'
+import { engineMemory, withEngineSlots } from './engine-limits.ts'
 import { flakeDir, flakeRef } from './flake.ts'
 
 export function versionAtLeast(actual: string, minimum: string): boolean {
@@ -324,7 +323,7 @@ export async function engine(
   const command = [executable, ...engineLogArgs(ws, options.log), ...args]
   const memory = engineMemory(ws)
   // One slot of the machine's pool; its timeout starts once the slot is taken.
-  return withSlots(ws, 1, { ...options, pool: godotPool(ws) }, async (env, grant) => {
+  return withEngineSlots(ws, 1, options, async (env, grant) => {
     const runEnv = { ...env, ...profile.engine.environment, GODOT_MCP_RUNTIME: '0' }
     const result = await run(isolate ? privateCommand(command, memory, runEnv) : command, {
       killGraceMs: 10_000,

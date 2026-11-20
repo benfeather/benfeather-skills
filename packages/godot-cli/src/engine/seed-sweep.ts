@@ -1,9 +1,9 @@
-import { ToolError, run, type ProcessResult, withSlots } from 'dev-runtime'
+import { ToolError, run, type ProcessResult } from 'dev-runtime'
 import { z } from 'zod'
 
 import { config } from '../core/config.ts'
 import { localPath } from '../core/context.ts'
-import { engineMemory, godotPool } from '../core/engine-limits.ts'
+import { engineMemory, withEngineSlots } from '../core/engine-limits.ts'
 import { engineLogArgs, privateCommand } from '../core/environment.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
 import { ensureImportCache } from './godot.ts'
@@ -38,7 +38,7 @@ function sweepShard(
 ): Promise<ProcessResult> {
   const log = jobOf(ctx).log(`shard_${start}`)
   const memory = engineMemory(ctx.ws)
-  return withSlots(ctx.ws, 1, { ...ctx, pool: godotPool(ctx.ws) }, (env) => {
+  return withEngineSlots(ctx.ws, 1, ctx, (env) => {
     const runEnv = { ...env, ...config(ctx.ws).engine.environment, GODOT_MCP_RUNTIME: '0' }
     return run(
       privateCommand(

@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 
 import type { Plan, ScenarioInput } from '../../src/scenario/plan.ts'
 import { scenarioReuse } from '../../src/scenario/reuse.ts'
+import { checkoutTree } from '../../src/verify/passes.ts'
 import { useFixtures } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 import { passCheckout } from '../support/pass-fixture.ts'
@@ -63,14 +64,16 @@ it('scenario run returns the earlier passes of the scenarios it would play, star
   })
 })
 
-it('a run that gave the checkout lease back between its plays keeps no pass once the tree moved', () => {
+it('a run that gave the checkout lease back between its plays keeps its passes on the one tree they played, and none on two', () => {
   const { f, ctx } = passCheckout(fixture)
   const plans = [plan('a')]
   const passed = [{ name: 'a', iteration: 1, ok: true, copies: [] }]
-  const moved = scenarioReuse(ctx, run, plans)
+  const queued = scenarioReuse(ctx, run, plans)
   f.write('tests/b.gd', 'extends Node\n')
-  moved.keep(passed, true)
+  const tree = checkoutTree(ctx.ws, false)
+  queued.keep(passed, { tree: undefined, plans: new Map() })
   expect(scenarioReuse(ctx, run, plans).play).toHaveLength(1)
-  scenarioReuse(ctx, run, plans).keep(passed, true)
+  // Keyed before the wait, kept on the tree it played after it.
+  queued.keep(passed, { tree, plans: new Map([['a', plan('a')]]) })
   expect(scenarioReuse(ctx, run, plans).play).toHaveLength(0)
 })

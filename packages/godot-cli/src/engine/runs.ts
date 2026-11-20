@@ -1,8 +1,8 @@
-import { run, requireSuccess, withSlots } from 'dev-runtime'
+import { run, requireSuccess } from 'dev-runtime'
 import { z } from 'zod'
 
 import { config } from '../core/config.ts'
-import { godotPool } from '../core/engine-limits.ts'
+import { withEngineSlots } from '../core/engine-limits.ts'
 import { privateCommand } from '../core/environment.ts'
 import { withGpuTurn } from '../core/gpu-turn.ts'
 import { define, jobOf } from '../core/operations.ts'
@@ -35,20 +35,16 @@ define({
   dev: true,
   handler: (ctx, input) =>
     withGpuTurn(ctx, input.mode, { ...ctx, timed: true }, (gpuEnv) =>
-      withSlots(
-        ctx.ws,
-        1,
-        { env: gpuEnv, signal: ctx.signal, pool: godotPool(ctx.ws) },
-        async (env) =>
-          requireSuccess(
-            await run(privateCommand(input.forward), {
-              cwd: ctx.ws.root,
-              env: { ...env, ...config(ctx.ws).engine.environment, GODOT_MCP_RUNTIME: '0' },
-              signal: ctx.signal,
-              timeoutMs: input.timeout * 1000,
-              log: jobOf(ctx).log('network_command'),
-            }),
-          ),
+      withEngineSlots(ctx.ws, 1, { env: gpuEnv, signal: ctx.signal }, async (env) =>
+        requireSuccess(
+          await run(privateCommand(input.forward), {
+            cwd: ctx.ws.root,
+            env: { ...env, ...config(ctx.ws).engine.environment, GODOT_MCP_RUNTIME: '0' },
+            signal: ctx.signal,
+            timeoutMs: input.timeout * 1000,
+            log: jobOf(ctx).log('network_command'),
+          }),
+        ),
       ),
     ),
 })
@@ -81,22 +77,18 @@ define({
     const { withDisplay } = await import('./visuals.ts')
     const { markProvidedDisplay } = await import('./provided-display.ts')
     return withGpuTurn(ctx, input.mode, { ...ctx, timed: true }, (gpuEnv) =>
-      withSlots(
-        ctx.ws,
-        1,
-        { env: gpuEnv, signal: ctx.signal, pool: godotPool(ctx.ws) },
-        (slotEnv) =>
-          withDisplay(input.mode, slotEnv, ctx.signal, async (env) =>
-            requireSuccess(
-              await run(input.forward, {
-                cwd: ctx.ws.root,
-                env: markProvidedDisplay(env),
-                signal: ctx.signal,
-                timeoutMs: input.timeout * 1000,
-                log: jobOf(ctx).log('capture'),
-              }),
-            ),
+      withEngineSlots(ctx.ws, 1, { env: gpuEnv, signal: ctx.signal }, (slotEnv) =>
+        withDisplay(input.mode, slotEnv, ctx.signal, async (env) =>
+          requireSuccess(
+            await run(input.forward, {
+              cwd: ctx.ws.root,
+              env: markProvidedDisplay(env),
+              signal: ctx.signal,
+              timeoutMs: input.timeout * 1000,
+              log: jobOf(ctx).log('capture'),
+            }),
           ),
+        ),
       ),
     )
   },

@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs'
 
-import { ToolError, requireSuccess, run, withSlots } from 'dev-runtime'
+import { ToolError, requireSuccess, run } from 'dev-runtime'
 
 import { config } from '../core/config.ts'
 import { localPath } from '../core/context.ts'
-import { godotPool } from '../core/engine-limits.ts'
+import { withEngineSlots } from '../core/engine-limits.ts'
 import { define, z, type Context, jobOf } from '../core/operations.ts'
 import { runBlenderConverter } from './blender-converter.ts'
 
@@ -95,9 +95,7 @@ define({
       })
     // A GDScript converter is a Godot process, so it takes a slot of the machine's pool.
     return requireSuccess(
-      await (path.endsWith('.gd')
-        ? withSlots(ctx.ws, 1, { ...ctx, pool: godotPool(ctx.ws) }, convert)
-        : convert(ctx.env)),
+      await (path.endsWith('.gd') ? withEngineSlots(ctx.ws, 1, ctx, convert) : convert(ctx.env)),
     )
   },
 })

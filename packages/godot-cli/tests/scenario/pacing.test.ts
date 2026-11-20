@@ -81,6 +81,10 @@ it('with a speed flag, a check or shot recipe with copies must pass it or say re
     {
       slow: copies,
       fast: { ...copies, args: ['--seed', '1', '--speed', '8'] },
+      // A flag that doesn't speed the copies up passes no more than none.
+      one: { ...copies, args: ['--speed', '1'] },
+      tenth: { ...copies, args: ['--speed', '0.1'] },
+      bare: { ...copies, args: ['--seed', '1', '--speed'] },
       clock: { ...copies, realTime: true },
       timed: { ...copies, timed: true },
       sweep: { ...copies, sweep: true },
@@ -90,7 +94,9 @@ it('with a speed flag, a check or shot recipe with copies must pass it or say re
   )
   const listed = await execute('scenario list', {}, f.ws.root)
   expect(listed.error?.code).toBe('SCENARIO_INVALID')
-  expect(listed.error?.message).toContain('slow plays its copies at real time: add --speed K')
+  expect(listed.error?.message).toContain('slow plays its copies at real time: give it --speed K')
+  for (const name of ['one', 'tenth', 'bare'])
+    expect(listed.error?.message).toContain(`${name} plays`)
   expect(listed.error?.message).not.toMatch(/\b(fast|clock|timed|sweep|solo) plays/u)
   // Without a speed flag there is no such rule.
   expect(

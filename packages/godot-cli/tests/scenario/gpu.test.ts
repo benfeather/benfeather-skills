@@ -1,50 +1,12 @@
-import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, it } from 'vitest'
+import { expect, it } from 'vitest'
 
 import '../../src/engine/runs.ts'
 import '../../src/scenario/scenarios.ts'
 import { isolation } from '../support/fixtures.ts'
-
-const cleanup: string[] = []
-afterEach(() => {
-  for (const dir of cleanup.splice(0)) rmSync(dir, { recursive: true, force: true })
-})
-
-/** Holds the machine's GPU lease from another repository's job until `release` is called. */
-async function holdGpu(): Promise<{ release: () => void; held: Promise<void> }> {
-  const { fixture } = await import('../support/fixtures.ts')
-  const { withGpu } = await import('dev-runtime')
-  const other = fixture()
-  cleanup.push(other.ws.root)
-  const granted = Promise.withResolvers<void>()
-  const done = Promise.withResolvers<void>()
-  const held = withGpu(other.ws, 'gpu', { operation: 'render run', timed: true }, () => {
-    granted.resolve()
-    return done.promise
-  })
-  await granted.promise
-  return {
-    release: () => {
-      done.resolve()
-    },
-    held,
-  }
-}
-
-/** Resolves once `ready` holds, polling, or fails after ten seconds. */
-async function until(ready: () => boolean): Promise<void> {
-  for (let i = 0; i < 1000 && !ready(); i++) await Bun.sleep(10)
-  expect(ready()).toBe(true)
-}
-
-/** Whether anyone waits in the machine's GPU queue. */
-async function gpuQueued(): Promise<() => boolean> {
-  const { gpuPool } = await import('dev-runtime')
-  const waiting = join(gpuPool().directory, 'waiting')
-  return () => existsSync(waiting) && readdirSync(waiting).length > 0
-}
+import { cleanLater, gpuQueued, holdGpu, soloCheckout, until } from '../support/gpu-runs.ts'
 
 /** Starts `launch` while another job holds the GPU, checks it starts only once that job ends. */
 async function behindGpu(launch: () => Promise<unknown>, started: string): Promise<unknown> {
@@ -75,7 +37,7 @@ it.skipIf(!hasXvfb)(
       'tests/scenarios/drive.gd': 'extends SceneTree\n',
       'tests/scenarios/recipes.json': '{}',
     })
-    cleanup.push(f.ws.root)
+    cleanLater(f.ws.root)
     f.write('.tmp/draft.gd', 'extends Node\n')
     f.write('.tmp/nvidia.json', '{}')
     const started = join(f.ws.root, '.tmp/started')
@@ -111,7 +73,7 @@ it.skipIf(!hasXvfb)(
       'tests/scenarios/drive.gd': 'extends SceneTree\n',
       'tests/scenarios/recipes.json': '{}',
     })
-    cleanup.push(f.ws.root)
+    cleanLater(f.ws.root)
     f.write('.tmp/draft.gd', 'extends Node\n')
     f.write('.tmp/nvidia.json', '{}')
     const checkout = join(f.ws.state, 'locks/workspace')
@@ -143,35 +105,12 @@ it.skipIf(!hasXvfb)(
   },
 )
 
-/** A checkout with the registered scenario solo and a stand-in engine running `script`. */
-async function soloCheckout(script: (checkout: string) => string) {
-  const { fixture } = await import('../support/fixtures.ts')
-  const recipe = { script: 'tests/a.gd', args: [], alone: true, early: 0, late: null, lateWait: 1 }
-  const f = fixture({
-    'project.godot': '[application]\n',
-    'tests/a.gd': 'extends Node\n',
-    'tests/scenarios/drive.gd': 'extends SceneTree\n',
-    'tests/scenarios/recipes.json': JSON.stringify({ solo: recipe }),
-  })
-  cleanup.push(f.ws.root)
-  f.write('.tmp/nvidia.json', '{}')
-  const engine = join(f.ws.root, '.tmp/godot')
-  writeFileSync(
-    engine,
-    `#!/bin/sh\n${script(join(f.ws.state, 'locks/workspace'))}\necho "Scenario: 1 checks, 0 failures"\n`,
-  )
-  chmodSync(engine, 0o755)
-  process.env['GODOT'] = engine
-  process.env['GODOT_DEV_VULKAN_GPU'] = join(f.ws.root, '.tmp/nvidia.json')
-  return f
-}
-
 it.skipIf(!hasXvfb)(
   'a drawn run takes the GPU for each repeat in turn, holding the checkout lease through each play',
   async () => {
     const { execute } = await import('../../src/core/operations.ts')
     let tokens = ''
-    const f = await soloCheckout((checkout) => {
+    const f = soloCheckout((checkout) => {
       tokens = join(checkout, '../../tokens')
       return `[ -d ${checkout} ] && echo "$GODOT_DEV_GPU_HELD" >> ${tokens}`
     })
@@ -193,7 +132,7 @@ it.skipIf(!hasXvfb)(
   'a drawn run keys its pass on the tree it plays once it has the GPU, not the one it queued on',
   async () => {
     const { execute } = await import('../../src/core/operations.ts')
-    const f = await soloCheckout(() => 'true')
+    const f = soloCheckout(() => 'true')
     const gpu = await holdGpu()
     try {
       const run = { names: ['solo'], render: 'gpu' }
@@ -220,7 +159,7 @@ it.skipIf(!hasXvfb)(
   async () => {
     const { execute } = await import('../../src/core/operations.ts')
     let argv = ''
-    const f = await soloCheckout((checkout) => {
+    const f = soloCheckout((checkout) => {
       argv = join(checkout, '../../argv')
       return `echo "$*" >> ${argv}`
     })
@@ -252,7 +191,7 @@ it.skipIf(!hasXvfb)(
     const { execute } = await import('../../src/core/operations.ts')
     const { gpuPool } = await import('dev-runtime')
     let seen = ''
-    const f = await soloCheckout((checkout) => {
+    const f = soloCheckout((checkout) => {
       seen = join(checkout, '../../slots')
       const holders = join(gpuPool().directory, 'holders')
       return `grep -o '"slots": [0-9]*' ${holders}/$GODOT_DEV_GPU_HELD.json >> ${seen}`

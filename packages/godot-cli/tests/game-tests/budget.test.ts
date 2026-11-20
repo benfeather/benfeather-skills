@@ -1,10 +1,14 @@
 // The wall-time cap of one GUT test function: test stops a run whose test function runs past the
 // profile's tests.testBudget and fails it, naming the function; quicker ones may take longer together.
 import '../../src/registry.ts'
+import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
 import { expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
-import { printedVerdicts, runningTest } from '../../src/game-tests/cap.ts'
+import { capWatch, printedVerdicts, runningTest } from '../../src/game-tests/cap.ts'
 import { testLimit } from '../../src/game-tests/run.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
 import { isolation, useFixtures } from '../support/fixtures.ts'
@@ -83,3 +87,25 @@ it.skipIf(!isolation)(
   },
   60_000,
 )
+
+it("the cap's watch reads a growing log a whole line at a time, and starts over when it shrinks", () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cap-'))
+  try {
+    const log = join(dir, 'gut.log')
+    const watch = capWatch(log, 30, 600)
+    expect(watch.deadline()).toBe(Infinity)
+    writeFileSync(log, 'res://tests/a_test.gd\n* test_one\n')
+    const first = watch.deadline()
+    expect(first).toBeLessThan(Infinity)
+    // A line still being written isn't a test start until its newline comes.
+    appendFileSync(log, '* test_t')
+    expect(watch.deadline()).toBe(first)
+    appendFileSync(log, 'wo\n1/2 passed.\n')
+    expect(watch.deadline()).toBe(Infinity)
+    writeFileSync(log, 'res://tests/b_test.gd\n* test_b\n')
+    expect(watch.deadline()).toBeLessThan(Infinity)
+    expect(watch.over()).toBeUndefined()
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

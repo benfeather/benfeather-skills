@@ -4,11 +4,16 @@ import { ToolError } from 'dev-runtime'
 
 import type { Context } from '../core/operations.ts'
 import { engineProject, importCacheNote, ensureImportCache } from '../engine/godot.ts'
-import { scenarioIteration, type ScenarioRun, type ScenarioTurn } from './iteration.ts'
+import {
+  finishIteration,
+  scenarioIteration,
+  type ScenarioRun,
+  type ScenarioTurn,
+} from './iteration.ts'
 import { runRender, visibleDriver, type Plan, type ScenarioInput } from './plan.ts'
 import { recordPlayTime } from './play-times.ts'
 import { failureSteps, passedRun, runLabel, type ScenarioResults } from './report.ts'
-import type { ScenarioReuse } from './reuse.ts'
+import type { PlayedOn, ScenarioReuse } from './reuse.ts'
 import { scopeShotFolder } from './shot-folder.ts'
 
 /** What scenario run plays: its plans, which an earlier pass covers, its network and shot stems. */
@@ -19,11 +24,21 @@ export interface ScenarioPlay {
   readonly stems: ReadonlyMap<string, string>
 }
 
+/** A play's plan as its turn found the tree, and whether the tree moved since the project was built. */
+export interface TurnPlan {
+  readonly plan: Plan
+  readonly moved: boolean
+}
+
 /**
- * Plays one iteration of `plan` in the context `play` is given: in a turn of its own (a drawn one
- * takes the GPU for itself alone), or in the run's, when one turn holds the GPU for all of them.
+ * The turns a run's plays take (turns.ts: a drawn one takes the GPU for itself): `turn` plays one
+ * iteration in the context it gives, with its plan as it found the tree, and `playedOn` says what
+ * they all played on, for the passes to keep.
  */
-export type IterationTurn = <T>(plan: Plan, play: (ctx: Context) => Promise<T>) => Promise<T>
+export interface IterationTurns {
+  readonly turn: <T>(plan: Plan, play: (ctx: Context, now: TurnPlan) => Promise<T>) => Promise<T>
+  readonly playedOn: () => PlayedOn
+}
 
 /** `run`, its play time recorded in the history when its scenario is registered (play-times.ts). */
 function recorded(ctx: Context, input: ScenarioInput, plan: Plan, run: ScenarioRun): ScenarioRun {
@@ -41,41 +56,47 @@ function recorded(ctx: Context, input: ScenarioInput, plan: Plan, run: ScenarioR
 /**
  * Plays the scenarios `reuse` leaves to play, `input.repeat` times, each iteration in a turn of its
  * own when given `turns` (else all in the run's), and keeps their passes: with turns, only on the
- * tree they began on, as the checkout lease is set down between them.
+ * one tree they all played, as the checkout lease is set down between them. A turn that finds the
+ * tree moved rebuilds the private project before its play.
  */
 export async function playScenarios(
   ctx: Context,
   input: ScenarioInput,
   { plans, reuse, network, stems }: ScenarioPlay,
-  turns?: IterationTurn,
+  turns?: IterationTurns,
 ): Promise<ScenarioResults | { runs: ScenarioRun[] }> {
   if (reuse.play.length === 0)
     return { runs: plans.flatMap((plan) => reuse.reused.get(plan.name) ?? []) }
   const importCache = await ensureImportCache(ctx)
-  const project = engineProject(ctx, 'scenario_project')
+  const turn = turns?.turn ?? ((plan, play) => play(ctx, { plan, moved: false }))
+  // The run's private project: a turn that finds the tree moved builds it again.
+  const site = { project: engineProject(ctx, 'scenario_project') }
   const runs: ScenarioRun[] = []
   try {
-    const visible = reuse.play.map((plan, i) => visibleDriver(ctx.ws.root, project, plan, i))
     for (let i = 0; i < input.repeat; i++)
-      for (const plan of visible)
-        runs.push(
-          recorded(
-            ctx,
-            input,
-            plan,
-            await (turns ?? ((_plan, play) => play(ctx)))(plan, (turnCtx) =>
-              scenarioIteration(turnCtx, input, {
-                network,
-                project,
-                plan: scopeShotFolder(ctx.ws, plan, stems.get(plan.name), i),
-                i,
-              }),
-            ),
-          ),
-        )
+      for (const [index, plan] of reuse.play.entries()) {
+        const played = await turn(plan, (turnCtx, now) => {
+          // The tree changed while the play waited for its turn: copy its imports and settings again.
+          if (now.moved) {
+            rmSync(site.project, { recursive: true, force: true })
+            site.project = engineProject(turnCtx, 'scenario_project')
+          }
+          const visible = visibleDriver(ctx.ws.root, site.project, now.plan, index)
+          return scenarioIteration(turnCtx, input, {
+            network,
+            project: site.project,
+            plan: scopeShotFolder(ctx.ws, visible, stems.get(visible.name), i),
+            i,
+          })
+        })
+        // A recording is encoded after the play's turn, so the GPU goes to the next run meanwhile.
+        runs.push(recorded(ctx, input, plan, await finishIteration(ctx, input, played)))
+      }
   } finally {
-    rmSync(project, { recursive: true, force: true })
+    rmSync(site.project, { recursive: true, force: true })
   }
+  // A retry on this tree plays only what failed: keep's passes are the runs that passed.
+  reuse.keep(runs, turns?.playedOn())
   const failed = runs.filter((r) => !r.ok)
   if (failed.length > 0)
     throw new ToolError(
@@ -83,7 +104,6 @@ export async function playScenarios(
       `${failed.length} of ${runs.length} scenario runs failed: ${failed.map((r) => runLabel(r)).join(', ')}.${importCacheNote(importCache)}`,
       failureSteps(runs),
     )
-  reuse.keep(runs, turns !== undefined)
   return {
     runs: [...reuse.reused.values(), ...runs.map((r) => passedRun(r))],
     ...(importCache ? { importCache } : {}),

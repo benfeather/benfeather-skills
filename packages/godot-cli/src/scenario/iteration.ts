@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readdirSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { join } from 'node:path'
 
 import { atomicJson, readJson } from 'dev-runtime'
 
@@ -50,14 +50,16 @@ export interface ScenarioTurn {
   readonly i: number
 }
 
+/**
+ * A run's folder and log stem: its name with res:// dropped and each other character a path can't
+ * hold as one segment an underscore, so tests/a/check.gd and tests/b/check.gd never share one.
+ */
+const runStem = (name: string) => name.replace(/^res:\/\//u, '').replaceAll(/[^\w-]/gu, '_')
+
 /** The work record of a run's worker, in the run's own folder of the job. */
 function scenarioWork(ctx: Context, input: ScenarioInput, turn: ScenarioTurn): ScenarioWork {
   const { network, project, plan, i } = turn
-  const directory = join(
-    jobOf(ctx).directory,
-    'scenarios',
-    `${basename(plan.name).replaceAll(/[^\w-]/gu, '_')}_${i + 1}`,
-  )
+  const directory = join(jobOf(ctx).directory, 'scenarios', `${runStem(plan.name)}_${i + 1}`)
   mkdirSync(directory, { recursive: true })
   // A private namespace makes this deterministic port safe across jobs; honor explicit ports.
   return {
@@ -112,11 +114,21 @@ function playedAs(
   }
 }
 
+/** A play's run before its recording is encoded, and the work record it played. */
+export interface PlayedIteration {
+  readonly run: ScenarioRun
+  readonly work: ScenarioWork
+}
+
+/**
+ * Plays one iteration and reads its verdict. A recording stays as Godot wrote it: finishIteration
+ * encodes it, after the play's GPU turn.
+ */
 export async function scenarioIteration(
   ctx: Context,
   input: ScenarioInput,
   turn: ScenarioTurn,
-): Promise<ScenarioRun> {
+): Promise<PlayedIteration> {
   const { plan, i } = turn
   ctx.signal.throwIfAborted()
   const work = scenarioWork(ctx, input, turn)
@@ -124,7 +136,7 @@ export async function scenarioIteration(
   atomicJson(file, work)
   for (const role of copyRoles(plan.recipe))
     jobOf(ctx).artifact(join(work.directory, `${role}.log`))
-  const label = `scenario_${basename(plan.name)}_${i + 1}`
+  const label = `scenario_${runStem(plan.name)}_${i + 1}`
   const { result, note, seconds } = await launchWork(ctx, work, file, label)
   const output = join(work.directory, 'result.json')
   const data = existsSync(output)
@@ -135,14 +147,25 @@ export async function scenarioIteration(
   // The budget that stopped it, when a copy timed out at one.
   const timedOut = data.copies?.some((copy) => copy.timedOut === true) === true
   const stoppedAt = timedOut ? plan.budget : undefined
-  return {
+  const run = {
     ...playedAs(input, turn, data.copies),
     ...data,
     ...(stoppedAt === undefined ? {} : { error: overBudget(plan.name, plan.timeout, stoppedAt) }),
     ok: result.exitCode === 0 && data.ok,
     seconds: Math.round(seconds),
     ...(note === undefined || note === '' ? {} : { note }),
-    // A recording that left no video fails the run.
-    ...(await runVideo(ctx, input, work)),
   }
+  return { run, work }
+}
+
+/**
+ * The played run with its recording encoded, if it made one: a recording that left no video fails
+ * it.
+ */
+export async function finishIteration(
+  ctx: Context,
+  input: ScenarioInput,
+  { run, work }: PlayedIteration,
+): Promise<ScenarioRun> {
+  return { ...run, ...(await runVideo(ctx, input, work)) }
 }

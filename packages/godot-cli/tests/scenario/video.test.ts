@@ -203,7 +203,7 @@ it.skipIf(!canRecord)(
       expect(codec(mp4)).toBe('h264')
       expect(existsSync(sheet)).toBe(true)
       const job = join(f.ws.state, 'jobs', defined(result.jobId))
-      const folder = join(job, 'scenarios', 'draft_gd_1')
+      const folder = join(job, 'scenarios', '_tmp_draft_gd_1')
       expect(readFileSync(join(folder, 'host.log'), 'utf8')).toContain('--write-movie')
       expect(readFileSync(join(folder, 'client.log'), 'utf8')).not.toContain('--write-movie')
       expect(existsSync(join(folder, 'host.avi'))).toBe(false)
