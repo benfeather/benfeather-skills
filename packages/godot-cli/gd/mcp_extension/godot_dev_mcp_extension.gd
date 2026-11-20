@@ -17,21 +17,29 @@ extends MCPToolkitExtension
 ## steps that ran and checks the scene is as it was. It returns the replacement's instance id, which
 ## godot_dev_editor.save_scene takes to save that exact replacement. A failure's hint starts
 ## "scene_state: <state>." (scene_state.gd).
+##
+## godot_dev_editor.resource_write sets and saves a resource's properties as the toolkit's
+## resource_write does, but answers success only for a write that landed (resource_write.gd);
+## godot-dev's mcp call routes resource_write to it.
 
 const BoundSave := preload("bound_save.gd")
 const Plan := preload("plan.gd")
 const ReplacePlan := preload("replace_plan.gd")
 const ReplaceSteps := preload("replace_steps.gd")
+const ResourceWrite := preload("resource_write.gd")
 const SceneStates := preload("scene_state.gd")
 const Transaction := preload("transaction.gd")
 
 ## The bundle's version: godot-dev overwrites a project's bundle only when its copy of this script
 ## has a lower one. Bump it with every change to any script of the bundle: an installed copy with
 ## another body at the same version reads as newer.
-const VERSION := 8
+const VERSION := 9
+## The toolkit's reader of its tagged value wrappers, which resource_write takes.
+const COERCE := "res://addons/godot_mcp_toolkit/contract/coerce.gd"
 
 
-## Registers the extension's commands with the toolkit: replace_instance and save_scene.
+## Registers the extension's commands with the toolkit: replace_instance, save_scene and
+## resource_write.
 func register(registry: MCPToolkitCommandRegistry, _server: Node) -> void:
 	var properties: Dictionary[String, Dictionary] = {
 		"scene": {"type": "string", "description": "The edited scene's res:// path."},
@@ -63,6 +71,22 @@ func register(registry: MCPToolkitCommandRegistry, _server: Node) -> void:
 	save.with_input_schema({"type": "object", "properties": bound, "required": bound.keys()})
 	save.with_timeout_ms(120_000)
 	registry.add("godot_dev_editor.save_scene", _save_scene, save)
+	var write_about := (
+		"Set and save an existing .tres or .res resource's properties, each fitted to the type its "
+		+ "property or shader uniform declares, keeping a ShaderMaterial's saved parameters to those "
+		+ "it held and those set; fails naming each property the saved file doesn't hold as asked."
+	)
+	var write := MCPToolkitExtensionOptions.new(write_about)
+	var write_properties := {
+		"file_path": {"type": "string", "description": "The res:// .tres or .res file."},
+		"properties":
+		{"type": "object", "description": "Each property's value, keyed by property name."},
+	}
+	write.with_input_schema(
+		{"type": "object", "properties": write_properties, "required": write_properties.keys()}
+	)
+	write.mark_destructive().with_timeout_ms(120_000)
+	registry.add("godot_dev_editor.resource_write", _resource_write, write)
 
 
 # Error codes come from MCPToolkitError.CODES: fail() asserts it, and a failed assert in the editor
@@ -118,3 +142,20 @@ func _execute(plan: Plan, transaction: Transaction) -> Dictionary:
 ## Saves the edited scene, bound to the replacement replace_instance made (bound_save.gd).
 func _save_scene(params: Dictionary) -> Dictionary:
 	return await BoundSave.save_scene(params)
+
+
+## Writes a resource's properties (resource_write.gd) and has the editor's file index pick it up.
+func _resource_write(params: Dictionary) -> Dictionary:
+	var coerce := Callable(load(COERCE), &"coerce_value")
+	var written := ResourceWrite.write(params, coerce)
+	if not written["ok"]:
+		return _failed(written["code"], written["message"], written["hint"])
+	EditorInterface.get_resource_filesystem().update_file(written["data"]["path"])
+	return MCPToolkitSuccess.ok(written["data"])
+
+
+# The server forwards only a failure's success, error, code and hint, so a failure's details go in
+# its hint: https://github.com/NPGameDev/godot-mcp-server/issues/79, whose fix is
+# https://github.com/NPGameDev/godot-mcp-server/pull/80.
+func _failed(code: String, message: String, hint: String) -> Dictionary:
+	return MCPToolkitError.fail(code, message, hint)
