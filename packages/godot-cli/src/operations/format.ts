@@ -1,4 +1,5 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 
 import { git, ToolError, type Workspace, requireSuccess, run } from 'dev-runtime'
 import { z } from 'zod'
@@ -75,26 +76,81 @@ function rewrapFiles(ws: Workspace, paths: readonly string[]): void {
 // it reformats: format until the check passes, a few passes at most.
 const FORMAT_PASSES = 3
 
-async function formatGdscript(ctx: Context, gd: readonly string[], check: boolean): Promise<void> {
-  const formatter = config(ctx.ws).format.gdscript
+const lintConfig = z.object({
+  'max-line-length': z.number().int().positive().default(100),
+  'disable': z.array(z.string()).default([]),
+})
+
+function lintWidth(root: string): number | undefined {
+  // gdlint searches upward from its working directory, preferring gdlintrc at each level.
+  for (let dir = root; dir !== dirname(dir); dir = dirname(dir)) {
+    const path = ['gdlintrc', '.gdlintrc']
+      .map((name) => join(dir, name))
+      .find((candidate) => statSync(candidate, { throwIfNoEntry: false })?.isFile() === true)
+    if (path === undefined) continue
+    const settings = lintConfig.parse(Bun.YAML.parse(readFileSync(path, 'utf8')))
+    return settings.disable.includes('max-line-length') ? undefined : settings['max-line-length']
+  }
+  return lintConfig.parse({})['max-line-length']
+}
+
+function constructorWidth(ws: Workspace, path: string, width: number): number {
+  // gdscript-formatter 0.27 measures _init's parameters without the suffix on the same
+  // line. Leave room for the longest constructor suffix, even when the signature is split.
+  const source = readFileSync(localPath(ws, path, true), 'utf8')
+  return /^[\t ]*func[\t ]+_init[\t ]*\(/mu.test(source)
+    ? Math.max(1, width - ' -> void:'.length)
+    : width
+}
+
+async function formatGdscript(
+  ctx: Context,
+  paths: readonly string[],
+  check: boolean,
+): Promise<void> {
+  const { gdscript, lint } = config(ctx.ws).format
+  const width =
+    basename(gdscript[0] ?? '') === 'gdscript-formatter' && basename(lint[0] ?? '') === 'gdlint'
+      ? lintWidth(ctx.ws.root)
+      : undefined
+  if (width === undefined) {
+    await formatBatch(ctx, paths, check, { command: gdscript, logName: 'gdscript_format' })
+    return
+  }
+
+  const widthFlag = gdscript.lastIndexOf('--max-line-length')
+  const configured = widthFlag > 0 ? Number(gdscript[widthFlag + 1]) : Infinity
+  const batches = Map.groupBy(paths, (path) =>
+    Math.min(configured, constructorWidth(ctx.ws, path, width)),
+  )
+  for (const [limit, files] of batches) {
+    await formatBatch(ctx, files, check, {
+      command: [...gdscript, '--max-line-length', String(limit)],
+      logName: `gdscript_format_${limit}`,
+    })
+  }
+}
+
+async function formatBatch(
+  ctx: Context,
+  gd: readonly string[],
+  check: boolean,
+  { command, logName }: Readonly<{ command: readonly string[]; logName: string }>,
+): Promise<void> {
   const options = { cwd: ctx.ws.root, env: ctx.env, signal: ctx.signal }
   const log = (name: string) => (ctx.job ? { log: ctx.job.log(name) } : {})
   if (check) {
-    requireSuccess(
-      await run([...formatter, '--check', ...gd], { ...options, ...log('gdscript_format') }),
-    )
+    requireSuccess(await run([...command, '--check', ...gd], { ...options, ...log(logName) }))
     return
   }
   for (let pass = 1; pass <= FORMAT_PASSES; pass++) {
-    requireSuccess(
-      await run([...formatter, ...gd], { ...options, ...log(`gdscript_format_${pass}`) }),
-    )
+    requireSuccess(await run([...command, ...gd], { ...options, ...log(`${logName}_${pass}`) }))
     rewrapFiles(ctx.ws, gd)
-    if ((await run([...formatter, '--check', ...gd], options)).exitCode === 0) return
+    if ((await run([...command, '--check', ...gd], options)).exitCode === 0) return
   }
   const unsettled: string[] = []
   for (const file of gd)
-    if ((await run([...formatter, '--check', file], options)).exitCode !== 0) unsettled.push(file)
+    if ((await run([...command, '--check', file], options)).exitCode !== 0) unsettled.push(file)
   const files = unsettled.length > 0 ? unsettled : gd
   throw new ToolError(
     'FORMAT_UNSETTLED',
