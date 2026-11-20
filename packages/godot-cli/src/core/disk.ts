@@ -4,9 +4,10 @@
 import { existsSync, lstatSync, readdirSync, statfsSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git, ToolError, type Workspace } from 'dev-runtime'
+import { ToolError, type Workspace } from 'dev-runtime'
 
 import { config } from './config.ts'
+import { checkoutPaths } from './context.ts'
 
 const gib = 2 ** 30
 
@@ -31,12 +32,7 @@ export function treeBytes(path: string): number {
 
 /** The main checkout's job store, evidence copies and other worktrees, with their sizes. */
 function usage(ws: Workspace) {
-  const listed = git(ws.mainRoot, ['worktree', 'list', '--porcelain'])
-  const worktrees = listed
-    .split('\n')
-    .filter((line) => line.startsWith('worktree '))
-    .map((line) => line.slice('worktree '.length))
-    .filter((path) => path !== ws.mainRoot)
+  const worktrees = checkoutPaths(ws.mainRoot).filter((path) => path !== ws.mainRoot)
   const measured = (path: string) => {
     const bytes = treeBytes(path)
     return { path, bytes, gb: inGB(bytes) }

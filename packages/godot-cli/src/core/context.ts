@@ -10,6 +10,14 @@ import { git, ToolError, type Workspace } from 'dev-runtime'
 export const gitPath = (root: string, name: string): string =>
   resolve(root, git(root, ['rev-parse', '--git-path', name]))
 
+/** The roots of the repository's checkouts, as git lists them from `root`: the main checkout first. */
+export function checkoutPaths(root: string): string[] {
+  return git(root, ['worktree', 'list', '--porcelain'])
+    .split('\n')
+    .filter((line) => line.startsWith('worktree '))
+    .map((line) => line.slice('worktree '.length))
+}
+
 export function workspace(cwd = process.cwd()): Workspace {
   let project = resolve(cwd)
   while (
@@ -34,9 +42,7 @@ export function workspace(cwd = process.cwd()): Workspace {
   const commonDir = hasGit
     ? realpathSync(resolve(root, git(root, ['rev-parse', '--git-common-dir'])))
     : join(root, '.git')
-  const mainRoot = hasGit
-    ? git(root, ['worktree', 'list', '--porcelain']).split('\n')[0]?.slice('worktree '.length)
-    : root
+  const mainRoot = hasGit ? checkoutPaths(root)[0] : root
   if (mainRoot === undefined || mainRoot === '')
     throw new ToolError('WORKSPACE_NOT_FOUND', 'Git did not identify the main checkout.')
   return {
@@ -90,10 +96,7 @@ function realTarget(full: string): string {
 function otherCheckouts(ws: Workspace): readonly Root[] {
   if (!ws.isWorktree) return []
   const listed = ws.hasGit
-    ? git(ws.root, ['worktree', 'list', '--porcelain'])
-        .split('\n')
-        .filter((line) => line.startsWith('worktree '))
-        .map((line) => line.slice('worktree '.length))
+    ? checkoutPaths(ws.root)
         .filter((path) => existsSync(path))
         .map((path) => realpathSync(path))
     : []
