@@ -58,7 +58,8 @@ it('a full verify runs the project step beside the built-in ones, timed, and fai
   f.write('checks/unit/case.py', '# passes\n')
   const pass = await verify({})
   expect(pass.result.ok).toBe(true)
-  expect(pass.step).toMatchObject({ ok: true, seconds: expect.any(Number) })
+  expect(pass.step?.ok).toBe(true)
+  expect(pass.step?.seconds).toBeGreaterThanOrEqual(0)
   // Every other step a full static gate reports is one a project step may not be named after.
   const others = pass.steps.filter((s) => s !== pass.step).map((s) => s.step)
   expect(others.every((name) => builtInStepNames.has(name))).toBe(true)
@@ -95,12 +96,12 @@ it('a pass is not reused once a file the project step checks changes', async () 
 })
 
 it("a project step can't take a built-in step's name or another project step's", () => {
-  const run = () => undefined
-  expect(() => defineVerifyStep({ name: 'lint', when: [], run })).toThrow(
-    expect.objectContaining({ code: 'DUPLICATE_STEP' }),
-  )
+  const run = (): undefined => {}
+  expect(() => {
+    defineVerifyStep({ name: 'lint', when: [], run })
+  }).toThrow(expect.objectContaining({ code: 'DUPLICATE_STEP' }))
   defineVerifyStep({ name: 'fixture twice', when: [], run })
-  expect(() => defineVerifyStep({ name: 'fixture twice', when: [], run })).toThrow(
-    /already has a step named fixture twice/u,
-  )
+  expect(() => {
+    defineVerifyStep({ name: 'fixture twice', when: [], run })
+  }).toThrow(/already has a step named fixture twice/u)
 })

@@ -1,6 +1,4 @@
-import { z } from 'zod'
-
-import { define } from '../core/operations.ts'
+import { define, z } from '../core/operations.ts'
 import { describedFiles, projectScripts, selectFiles } from './checks.ts'
 import { formatPaths } from './format.ts'
 import { pickedSteps, projectSteps } from './project-steps.ts'
