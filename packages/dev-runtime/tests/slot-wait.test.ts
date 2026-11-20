@@ -178,7 +178,7 @@ it('each launch behind the same holder says it waits, however many the operation
 it("a job's wait notices go to its slot-wait log, and a GPU wait marks the job waiting for it", async () => {
   const { ws } = setup(1)
   const gpu = gpuPool()
-  const held = await takeSlots(ws, 1, { pool: gpu, operation: 'render run' })
+  const held = await takeSlots(ws, gpu.size, { pool: gpu, operation: 'render run' })
   const job = new Job(ws, 'drawn', {})
   const waiting = takeSlots(ws, 1, { pool: gpu, env: { GODOT_DEV_JOB_DIR: job.directory } })
   const log = join(job.directory, 'logs', 'slot-wait.log')
