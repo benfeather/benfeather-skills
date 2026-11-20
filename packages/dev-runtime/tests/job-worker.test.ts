@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
-import { launchWorker } from '../src/index.ts'
+import { jobVariable, launchWorker } from '../src/index.ts'
 import { checkout } from './fixtures.ts'
 
 const closing: (() => void)[] = []
@@ -38,4 +38,18 @@ it('a worker whose job failed to start answers with its error', async () => {
     `await Bun.write(marker, JSON.stringify({ ok: false, jobId: null, error: { code: 'LOW_MEMORY', message: 'Too little memory.', details: null } }))`,
   )
   await expect(launching).rejects.toMatchObject({ code: 'LOW_MEMORY' })
+})
+
+it('a worker started inside a job runs apart from it, so it outlives that job', async () => {
+  const { ws, close } = checkout()
+  closing.push(close)
+  const script = join(ws.root, 'worker.ts')
+  writeFileSync(
+    script,
+    `const [, marker] = process.argv.slice(2)
+await Bun.write(marker, JSON.stringify({ version: 1, jobId: process.env.${jobVariable} ?? 'apart', state: 'running' }))\n`,
+  )
+  const env = { ...process.env, [jobVariable]: join(ws.state, 'jobs', 'wrapper') }
+  const launched = await launchWorker({ ws, script, request: {}, env })
+  expect(launched.started?.jobId).toBe('apart')
 })

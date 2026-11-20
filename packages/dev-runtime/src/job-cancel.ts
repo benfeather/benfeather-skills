@@ -1,18 +1,18 @@
 // Cancelling a job from any process: through its owner where it can, its process groups directly
 // where the owner doesn't settle it, and saying so where it can see neither (another pid namespace).
 
+import { cancelRequest } from './cancel-request.ts'
 import {
-  cancelRequest,
   inspectJob,
   jobChildren,
   jobDirectory,
-  observable,
   signalChildren,
   unsettled,
   type JobRecord,
 } from './job-store.ts'
 import { runningJob } from './jobs.ts'
 import { atomicJson } from './json-file.ts'
+import { observable } from './observable.ts'
 import { alive } from './process-identity.ts'
 import type { Workspace } from './workspace.ts'
 

@@ -8,7 +8,7 @@ import { cleanEnv } from './git.ts'
 import { childJobMarkerVariable, readJobLink } from './job-link.ts'
 import { jobSignal, jobVariable, runningJob } from './jobs.ts'
 import { atomicJson } from './json-file.ts'
-import { pidNamespace, processIdentity } from './process-identity.ts'
+import { processRecord } from './process-record.ts'
 import type { ProcessOptions } from './process.ts'
 
 /** Gives each tracked launch its own registration marker, including before its PID is known. */
@@ -36,14 +36,12 @@ export function ownProcess(
   const marker = basename(registration)
   const ownership = join(directory, `${pid}.json`)
   const childRecord = {
-    pid,
+    ...processRecord(pid),
     // Detached children lead their own group, which holds every descendant that stays in it.
     pgid: pid,
-    identity: processIdentity(pid),
     active: true,
     command,
     marker,
-    namespace: pidNamespace(),
   }
   atomicJson(ownership, childRecord)
   return () => {

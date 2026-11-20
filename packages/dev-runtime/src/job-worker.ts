@@ -6,7 +6,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-import type { Job } from './jobs.ts'
+import { jobVariable, type Job } from './jobs.ts'
 import { atomicJson, readJson } from './json-file.ts'
 import type { Result } from './result.ts'
 import { ToolError } from './tool-error.ts'
@@ -60,8 +60,9 @@ export interface WorkerLaunch {
 
 /**
  * Writes the request under the checkout's state and starts `script` on it in a detached process
- * (`bun script REQUEST MARKER`), in the checkout's root. Returns the worker, the request's path and
- * what its marker said within ten seconds, or null when it said nothing yet.
+ * (`bun script REQUEST MARKER`), in the checkout's root, outside any job `env` names. Returns the
+ * worker, the request's path and what its marker said within ten seconds, or null when it said
+ * nothing yet.
  */
 export async function launchWorker(
   launch: Readonly<WorkerLaunch>,
@@ -72,9 +73,12 @@ export async function launchWorker(
   const request = join(directory, `${id}.json`)
   const marker = join(directory, `${id}.started.json`)
   atomicJson(request, launch.request)
+  // A job started on purpose outlives the job it was started inside, so it is none of its runs.
+  const env = { ...launch.env }
+  delete env[jobVariable]
   const child = spawn(process.execPath, [launch.script, request, marker], {
     cwd: launch.ws.root,
-    env: { ...launch.env },
+    env,
     detached: true,
     stdio: 'ignore',
   })

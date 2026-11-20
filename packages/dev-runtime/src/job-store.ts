@@ -1,12 +1,14 @@
 // Jobs as their folders hold them: the record each job.json keeps, the process groups it started,
 // and reading them back, which marks a job whose owner died interrupted and reaps its copies.
 
-import { existsSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 import { readJobLink, type ChildJobLink } from './job-link.ts'
 import { atomicJson, readJson } from './json-file.ts'
-import { alive, pidNamespace } from './process-identity.ts'
+import { observable } from './observable.ts'
+import { ownerGone } from './owner-gone.ts'
+import { alive } from './process-identity.ts'
 import { ToolError } from './tool-error.ts'
 import type { Workspace } from './workspace.ts'
 
@@ -63,24 +65,6 @@ export type ChildRecord = Partial<ChildJobLink> & {
   readonly command?: readonly string[]
   /** The pid namespace `pid` was recorded in; absent in records written before it. */
   readonly namespace?: string
-}
-
-/** A job's cancel request, which its owner polls for (Job). */
-export const cancelRequest = (directory: string): string => join(directory, 'cancel.json')
-
-/**
- * Whether this process can observe a recorded process: it was recorded in this pid namespace, or
- * the record (written before namespaces were) or this process can't say. Another namespace's pid
- * names nothing here, or another process, so it is neither judged dead nor signalled.
- */
-export function observable(record: Readonly<{ namespace?: string }>): boolean {
-  const here = pidNamespace()
-  return (
-    record.namespace === undefined ||
-    record.namespace === '' ||
-    here === '' ||
-    record.namespace === here
-  )
 }
 
 type StoredChild = ChildRecord & { readonly marker?: string }
@@ -162,15 +146,15 @@ export function signalChildren(ws: Workspace, id: string, signal: NodeJS.Signals
 }
 
 /**
- * The job `id`'s record; one whose process died unsettled reads interrupted. One whose process this
- * one can't observe keeps its state.
+ * The job `id`'s record; one whose owner died unsettled (ownerGone) reads interrupted, and its
+ * copies are reaped.
  */
 export function inspectJob(ws: Workspace, id: string): JobRecord {
   if (!/^[a-zA-Z0-9_.-]+$/u.test(id)) throw new ToolError('INVALID_JOB_ID', 'Invalid job ID.')
   const path = join(jobDirectory(ws, id), 'job.json')
   if (!existsSync(path)) throw new ToolError('JOB_NOT_FOUND', `No job ${id}`)
   const job = readJson<JobRecord>(path)
-  if (unsettled(job) && observable(job) && !alive(job.pid, job.identity)) {
+  if (unsettled(job) && ownerGone(jobDirectory(ws, id), job)) {
     job.state = 'interrupted'
     job.finishedAt = new Date().toISOString()
     atomicJson(path, job)
@@ -222,38 +206,4 @@ export function listJobs(ws: Workspace): JobRecord[] {
         return []
       }
     })
-}
-
-type Owner = Pick<JobRecord, 'pid' | 'identity' | 'namespace' | 'state'>
-
-function readOwner(path: string): Owner | undefined {
-  try {
-    const { pid, identity, namespace, state } = readJson<JobRecord>(path)
-    return { pid, identity, state, ...(namespace === undefined ? {} : { namespace }) }
-  } catch {
-    // A record mid-write is read again at the next look.
-    return undefined
-  }
-}
-
-/**
- * A check of whether the wrapper job in `directory` has ended: settled, asked to cancel, or its
- * owner gone. Its record, which can run to hundreds of kilobytes, is read again only when it
- * changes; a wrapper whose owner this process can't observe ends only by its record.
- */
-export function wrapperEnded(directory: string): () => boolean {
-  const path = join(directory, 'job.json')
-  let seen = -1
-  let owner: Owner | undefined
-  return () => {
-    if (existsSync(cancelRequest(directory))) return true
-    if (!existsSync(path)) return false
-    const changed = statSync(path).mtimeMs
-    if (changed !== seen) {
-      seen = changed
-      owner = readOwner(path) ?? owner
-    }
-    if (owner === undefined) return false
-    return !unsettled(owner) || (observable(owner) && !alive(owner.pid, owner.identity))
-  }
 }

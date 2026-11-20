@@ -79,6 +79,7 @@ export { cleanEnv, git, inCommitHook } from './git.ts'
 export { changedFiles, files, provenance } from './workspace.ts'
 export type { Workspace } from './workspace.ts'
 export { alive, processIdentity } from './process-identity.ts'
+export { pidNamespace } from './pid-namespace.ts'
 export {
   isAbandoned,
   isStale,
