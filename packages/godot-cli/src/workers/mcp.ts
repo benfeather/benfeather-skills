@@ -6,20 +6,37 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
+import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
 
 import { present } from '../core/narrow.ts'
 
-interface Call {
+/** A tool call the relay makes: the tool's name and its arguments. */
+export type Call = {
   readonly name: string
   readonly arguments: Readonly<Record<string, unknown>>
 }
-interface Request {
-  command: string
-  args: string[]
-  cwd: string
-  groups: string[]
-  list?: boolean
-  calls: Call[]
+/** The session the relay runs, as its request file holds it. */
+export type Request = {
+  readonly command: string
+  readonly args: string[]
+  readonly cwd: string
+  readonly groups: string[]
+  readonly list?: boolean
+  readonly calls: Call[]
+  /** How long each call may take before the relay stops waiting for its result. */
+  readonly callTimeoutMs: number
+}
+/**
+ * The relay's report of a session, as its result file holds it. attempted names a call that was
+ * sent and may have run but returned no result.
+ */
+export type Report = {
+  readonly ok: boolean
+  readonly results: readonly { readonly name: string; readonly result: unknown }[]
+  readonly error?: string
+  readonly attempted?: string | undefined
+  /** The server's tools, for a request that lists them. */
+  readonly tools?: unknown
 }
 /** A tool call's result as the SDK validates it: isError a boolean, content an array of blocks. */
 export interface ToolResult {
@@ -31,7 +48,7 @@ interface Block {
   readonly type: string
   readonly text?: string
 }
-type CallTool = (call: Call, timeout: number) => Promise<ToolResult>
+export type CallTool = (call: Call) => Promise<ToolResult>
 
 /** Whether the editor dropped the session during its auth handshake, before the call reached it. */
 export function authFailed(result: ToolResult): boolean {
@@ -68,10 +85,7 @@ function adapterPaths(argv: readonly string[]): readonly [string, string] {
 
 async function discover(callTool: CallTool, groups: readonly string[]): Promise<void> {
   if (groups.length === 0) return
-  const discovered = await callTool(
-    { name: 'discover_tools', arguments: { request: groups } },
-    30_000,
-  )
+  const discovered = await callTool({ name: 'discover_tools', arguments: { request: groups } })
   if (discovered.isError === true)
     throw new Error(`Discovery failed: ${JSON.stringify(discovered)}`)
 }
@@ -79,22 +93,57 @@ async function discover(callTool: CallTool, groups: readonly string[]): Promise<
 // The editor drops some sessions during its auth handshake ("auth timeout"); such a call never
 // reached the editor, so sending it again is safe.
 async function callWithRetry(callTool: CallTool, call: Call): Promise<ToolResult> {
-  let result = await callTool(call, 60_000)
+  let result = await callTool(call)
   for (let retry = 0; retry < 4 && authFailed(result); retry++) {
     await sleep(3_000)
-    result = await callTool(call, 60_000)
+    result = await callTool(call)
   }
   return result
 }
 
-/** Makes the calls in order, recording each, and stops at the first that fails. */
-async function callAll(
+/**
+ * A call the server was sent that returned no result (timed out, aborted or dropped), so what it
+ * did is unknown.
+ */
+class Unanswered extends Error {
+  readonly call: string
+  readonly reason: unknown
+
+  constructor(call: string, reason: unknown) {
+    super(`${call} returned no result: ${String(reason)}`, { cause: reason })
+    this.call = call
+    this.reason = reason
+  }
+}
+
+/** The JSON-RPC error codes the SDK gives a call that got no answer. */
+const unansweredCodes: readonly number[] = [ErrorCode.RequestTimeout, ErrorCode.ConnectionClosed]
+
+/**
+ * Whether a call's error leaves it unanswered: a timeout, a closed connection or an abort. Any
+ * other error is the server's answer that the call didn't run.
+ */
+function unanswered(error: unknown): boolean {
+  if (error instanceof McpError) return unansweredCodes.includes(error.code)
+  return error instanceof Error && error.name === 'AbortError'
+}
+
+/**
+ * Makes the calls in order, recording each, and stops at the first that fails; one that returns no
+ * result throws an error whose call names it.
+ */
+export async function callAll(
   callTool: CallTool,
   calls: readonly Call[],
   record: (name: string, result: ToolResult) => void,
 ): Promise<void> {
   for (const call of calls) {
-    const result = await callWithRetry(callTool, call)
+    let result: ToolResult
+    try {
+      result = await callWithRetry(callTool, call)
+    } catch (error) {
+      throw unanswered(error) ? new Unanswered(call.name, error) : error
+    }
     record(call.name, result)
     // Stop the sequence before any later editor mutation follows a failed operation.
     if (callFailed(result)) throw new Error(`${call.name} failed`)
@@ -125,8 +174,8 @@ export async function relay(argv: readonly string[]): Promise<void> {
     stderr: 'inherit',
   })
   const signal = stopOnSignals(() => client.close())
-  const callTool: CallTool = (call, timeout) =>
-    client.callTool(call, undefined, { timeout, signal })
+  const callTool: CallTool = (call) =>
+    client.callTool(call, undefined, { timeout: request.callTimeoutMs, signal })
   const results: { name: string; result: unknown }[] = []
   try {
     await client.connect(transport)
@@ -135,9 +184,12 @@ export async function relay(argv: readonly string[]): Promise<void> {
     await callAll(callTool, request.calls, (name, result) => {
       results.push({ name, result })
     })
-    writeFileSync(resultPath, JSON.stringify({ ok: true, tools, results }))
+    writeFileSync(resultPath, JSON.stringify({ ok: true, tools, results } satisfies Report))
   } catch (error) {
-    writeFileSync(resultPath, JSON.stringify({ ok: false, error: String(error), results }))
+    // attempted names a call that was sent and may have run, apart from those with a result.
+    const attempted = error instanceof Unanswered ? error.call : undefined
+    const report: Report = { ok: false, error: String(error), results, attempted }
+    writeFileSync(resultPath, JSON.stringify(report))
     process.exitCode = 1
   } finally {
     await client.close()
