@@ -84,6 +84,33 @@ function splice(text: string, header: Header, replacement: string): string {
   return text.slice(0, header.start) + replacement + text.slice(header.end)
 }
 
+/** The instanced node's header at path, with its ext_resource id, or the reason there is none. */
+function instanceNode(all: readonly Header[], wanted: string): { node: Header; oldId: string } {
+  const node = all.find((h) => h.text.startsWith('[node ') && nodePath(h.text) === wanted)
+  if (node === undefined) throw new ToolError('NOT_FOUND', `The scene has no node ${wanted}.`)
+  const oldId = instanceId(node.text)
+  if (oldId === undefined || wanted === '.')
+    throw new ToolError('NOT_INSTANCE', `${wanted} is not an instanced node below the root.`)
+  return { node, oldId }
+}
+
+/** The text with a PackedScene ext_resource for target added after the last one, or the header. */
+function addResource(text: string, after: Header | undefined, line: string): string {
+  return after === undefined
+    ? text.replace(/^(\[gd_scene\b[^\n]*\]\n)/u, `$1\n${line}\n`)
+    : `${text.slice(0, after.end)}\n${line}${text.slice(after.end)}`
+}
+
+/** The text without the ext_resource id, when nothing names it any more. */
+function dropUnused(text: string, id: string): string {
+  const stale = headers(text).find(
+    (header) => header.text.startsWith('[ext_resource ') && attribute(header.text, 'id') === id,
+  )
+  return stale === undefined || text.includes(`ExtResource("${id}")`)
+    ? text
+    : text.slice(0, stale.start) + text.slice(stale.end + 1)
+}
+
 /**
  * The scene's text with the node at path instancing target (a res:// path, uid its uid:// or null)
  * instead, reusing target's ext_resource or adding one, and dropping the old one when nothing else
@@ -97,37 +124,29 @@ export function replaceInstanceText(
 ): TextReplacement {
   const wanted = relative(path)
   const all = headers(text)
-  const node = all.find((h) => h.text.startsWith('[node ') && nodePath(h.text) === wanted)
-  if (node === undefined) throw new ToolError('NOT_FOUND', `The scene has no node ${wanted}.`)
-  const oldId = instanceId(node.text)
-  if (oldId === undefined || wanted === '.')
-    throw new ToolError('NOT_INSTANCE', `${wanted} is not an instanced node below the root.`)
+  const { node, oldId } = instanceNode(all, wanted)
   const resources = all.filter((header) => header.text.startsWith('[ext_resource '))
   const old = resources.find((header) => attribute(header.text, 'id') === oldId)
-  const previous = old === undefined ? '' : (attribute(old.text, 'path') ?? '')
   const existing = resources.find((header) => attribute(header.text, 'path') === target)
   const id = existing === undefined ? freshId(all, target) : (attribute(existing.text, 'id') ?? '')
-  const overrides = overridesUnder(all, wanted)
-  let next = splice(
-    text,
-    node,
-    node.text.replace(/\binstance=ExtResource\("[^"]+"\)/u, `instance=ExtResource("${id}")`),
+  const pointed = node.text.replace(
+    /\binstance=ExtResource\("[^"]+"\)/u,
+    `instance=ExtResource("${id}")`,
   )
+  let next = splice(text, node, pointed)
   if (existing === undefined) {
     const uidPart = uid === null ? '' : ` uid="${uid}"`
-    const line = `[ext_resource type="PackedScene"${uidPart} path="${target}" id="${id}"]`
-    const after = resources.at(-1)
-    next =
-      after === undefined
-        ? next.replace(/^(\[gd_scene\b[^\n]*\]\n)/u, `$1\n${line}\n`)
-        : `${next.slice(0, after.end)}\n${line}${next.slice(after.end)}`
+    next = addResource(
+      next,
+      resources.at(-1),
+      `[ext_resource type="PackedScene"${uidPart} path="${target}" id="${id}"]`,
+    )
   }
-  const stale = headers(next).find(
-    (header) => header.text.startsWith('[ext_resource ') && attribute(header.text, 'id') === oldId,
-  )
-  if (stale !== undefined && !next.includes(`ExtResource("${oldId}")`))
-    next = next.slice(0, stale.start) + next.slice(stale.end + 1)
-  return { text: recountSteps(next), previous, overrides }
+  return {
+    text: recountSteps(dropUnused(next, oldId)),
+    previous: old === undefined ? '' : (attribute(old.text, 'path') ?? ''),
+    overrides: overridesUnder(all, wanted),
+  }
 }
 
 /** A scene file's uid: from a text scene's header, or the .import file beside an imported one. */
