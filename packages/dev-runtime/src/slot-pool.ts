@@ -183,17 +183,26 @@ export function poolStatus(pool: Pool): PoolStatus {
   }
 }
 
-/** Who holds the pool, one entry a job: `verify (job ID) in the main checkout: 4`. */
+/**
+ * Who holds the pool, one entry a process and job, since its first grant: `verify (job ID, pid 42,
+ * since T) in the main checkout: 4`.
+ */
 export function describeHolders(ws: Workspace, holders: readonly SlotHolder[]): string {
-  const groups = new Map<string, number>()
+  const groups = new Map<string, { slots: number; since: string; label: (since: string) => string }>()
   for (const holder of holders) {
     const place = relative(ws.mainRoot, holder.checkout) || 'the main checkout'
-    const job = holder.job !== null && holder.job !== '' ? ` (job ${holder.job})` : ''
-    const label = `${holder.operation}${job} in ${place}`
-    groups.set(label, (groups.get(label) ?? 0) + holder.slots)
+    const job = holder.job !== null && holder.job !== '' ? `job ${holder.job}, ` : ''
+    const key = `${holder.operation}|${job}|${String(holder.pid)}|${place}`
+    const group = groups.get(key)
+    groups.set(key, {
+      slots: (group?.slots ?? 0) + holder.slots,
+      since: group !== undefined && group.since < holder.since ? group.since : holder.since,
+      label: (since) =>
+        `${holder.operation} (${job}pid ${String(holder.pid)}, since ${since}) in ${place}`,
+    })
   }
   return groups.size > 0
-    ? [...groups].map(([label, slots]) => `${label}: ${slots}`).join('; ')
+    ? [...groups.values()].map((g) => `${g.label(g.since)}: ${g.slots}`).join('; ')
     : 'nothing'
 }
 

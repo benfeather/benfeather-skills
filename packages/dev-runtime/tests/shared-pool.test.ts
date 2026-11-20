@@ -33,9 +33,10 @@ it("two tools' pools of one repository are one pool: a Blender run waits behind 
   })()
   await until(() => poolStatus(godot).waiting.length === 1)
   expect(granted).toBe(false)
-  expect(String(said.mock.calls[0]?.[0])).toContain(
-    'blender-dev run: waiting for 1 of the 2 engine slots, which test in the main checkout: 2 hold',
-  )
+  const notice = String(said.mock.calls[0]?.[0])
+  expect(notice).toContain('blender-dev run: waiting up to')
+  expect(notice).toContain(`for 1 of the 2 engine slots, which test (pid ${String(process.pid)}, since`)
+  expect(notice).toContain('in the main checkout: 2 hold')
   held.release()
   ;(await waiting).release()
   expect(poolStatus(blender).held).toBe(0)

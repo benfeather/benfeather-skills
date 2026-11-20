@@ -39,6 +39,7 @@ export {
 export type { Pool, PoolRecord, PoolStatus, SizeSetting, SlotHolder } from './slot-pool.ts'
 export { takeSlots, withSlots } from './slots.ts'
 export type { SlotGrant, SlotOptions } from './slots.ts'
+export { slotWaitVariable } from './slot-wait.ts'
 export { gpuPool, withGpu } from './gpu-lease.ts'
 export { holdsGpu } from './gpu-use.ts'
 
