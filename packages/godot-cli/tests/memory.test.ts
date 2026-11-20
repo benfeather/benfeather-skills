@@ -1,3 +1,8 @@
+// Engine memory: the watchdog that stops a run past its limit, the systemd scope that backs it and
+// the floor of available memory under which engine runs refuse to start.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import {
   memoryVerdict,
   runMemory,
@@ -6,8 +11,6 @@ import {
   scopeVerdict,
   run,
 } from 'dev-runtime'
-// Engine memory: the watchdog that stops a run past its limit, the systemd scope that backs it and
-// the floor of available memory under which engine runs refuse to start.
 import { afterEach, expect, it } from 'vitest'
 
 import '../src/operations/index.ts'
@@ -179,17 +182,51 @@ it('without a limit a command goes in no scope', () => {
   expect(memoryScope(['godot', '--headless'])).toEqual(['godot', '--headless'])
 })
 
-it.skipIf(!scoped)(
+const scopeLimit = {
+  processBytes: 64 * mb,
+  totalBytes: 64 * mb,
+  setting: 'engine.memoryGB',
+  owner: 'godot-dev',
+}
+
+it('reads a scope that ended in oom-kill as MEMORY_LIMIT at its MemoryMax, and clears it', () => {
+  const f = fixture()
+  cleanup.push(f.close)
+  // A stand-in systemctl: the scope's Result is oom-kill, and each call is logged.
+  const bin = join(f.ws.root, 'bin')
+  const calls = join(bin, 'calls')
+  mkdirSync(bin)
+  writeFileSync(
+    join(bin, 'systemctl'),
+    `#!/bin/sh\necho "$*" >> '${calls}'\nif [ "$2" = show ]; then echo oom-kill; fi\n`,
+    { mode: 0o755 },
+  )
+  const env = { ...process.env, PATH: `${bin}:${defined(process.env['PATH'])}` }
+  const unit = 'godot-dev-test-1'
+  const command = [
+    'systemd-run',
+    '--user',
+    '--scope',
+    `--unit=${unit}`,
+    '-p',
+    `MemoryMax=${80 * mb}`,
+  ]
+  const error = scopeVerdict([...command, '--', 'true'], scopeLimit, env)
+  expect(error?.code).toBe('MEMORY_LIMIT')
+  expect(error?.message).toContain("systemd scope's MemoryMax of 0.08 GB")
+  expect(readFileSync(calls, 'utf8')).toContain(`--user reset-failed ${unit}.scope`)
+})
+
+// The real kernel kill, opt-in: every scope that ends in oom-kill makes GNOME's
+// gnome-settings-daemon show an "Application Stopped" warning on the desktop (#114).
+const kernelOom = scoped && process.env['GODOT_DEV_KERNEL_OOM_TEST'] === '1'
+
+it.skipIf(!kernelOom)(
   "a run that outgrows its scope's MemoryMax faster than the watchdog looks fails MEMORY_LIMIT",
   async () => {
     const f = fixture()
     cleanup.push(f.close)
-    const limit = {
-      processBytes: 64 * mb,
-      totalBytes: 64 * mb,
-      setting: 'engine.memoryGB',
-      owner: 'godot-dev',
-    }
+    const limit = scopeLimit
     const command = memoryScope(
       [process.execPath, '-e', 'Buffer.alloc(1024 * 2 ** 20, 1); await Bun.sleep(5000)'],
       limit,
