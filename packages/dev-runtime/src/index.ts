@@ -72,6 +72,7 @@ export { runCancellation } from './cancellation.ts'
 
 export { asToolError, ToolError } from './tool-error.ts'
 export { atomicJson, readJson } from './json-file.ts'
+export { atomicText } from './atomic-text.ts'
 export { cleanEnv, git, inCommitHook } from './git.ts'
 export { changedFiles, files, provenance } from './workspace.ts'
 export type { Workspace } from './workspace.ts'
