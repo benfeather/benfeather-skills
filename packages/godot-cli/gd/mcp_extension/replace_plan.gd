@@ -42,7 +42,7 @@ static func validate(params: Dictionary, plan: Plan) -> Dictionary:
 			+ "scene."
 		)
 		return MCPToolkitError.fail("INVALID_PARAMS", message % wanted)
-	return _instantiate(scene, wanted, plan)
+	return instantiate(scene, wanted, plan)
 
 
 ## Plans everything the swap keeps, or returns the error that refuses it with the scene unchanged.
@@ -84,7 +84,7 @@ static func plan_swap(plan: Plan) -> Dictionary:
 
 ## Checks the new scene against the edited one and the old node, then fills the plan's place and
 ## fresh instance, or returns the error that stops the call.
-static func _instantiate(scene: String, wanted: String, plan: Plan) -> Dictionary:
+static func instantiate(scene: String, wanted: String, plan: Plan) -> Dictionary:
 	var target := ScenePaths.canonical(plan.new_scene)
 	if target == ScenePaths.canonical(plan.old.scene_file_path):
 		return MCPToolkitError.fail(

@@ -4,6 +4,7 @@ extends RefCounted
 ## the exact replacement godot_dev_editor.replace_instance made, then checks the file on disk took
 ## it.
 
+const SaveProof := preload("save_proof.gd")
 const ScenePaths := preload("scene_paths.gd")
 const SceneStates := preload("scene_state.gd")
 
@@ -13,33 +14,35 @@ const SceneStates := preload("scene_state.gd")
 ## took it.
 static func save_scene(params: Dictionary) -> Dictionary:
 	var scene := str(params.get("scene", ""))
-	var refusal := _guard(params)
+	var refusal := guard(EditorInterface.get_edited_scene_root(), params)
 	if not refusal.is_empty():
 		return SceneStates.failed(refusal, SceneStates.UNKNOWN)
-	var before := FileAccess.get_md5(scene)
+	var proof := SaveProof.new()
+	proof.read_before(scene)
 	if not await MCPToolkitSafeSceneOps.wait_for_scan_idle():
-		return _unsaved(params, before, "the filesystem is still scanning")
+		return _unsaved(params, proof, "the filesystem is still scanning")
 	await (Engine.get_main_loop() as SceneTree).process_frame
-	refusal = _guard(params)
+	refusal = guard(EditorInterface.get_edited_scene_root(), params)
 	if not refusal.is_empty():
 		return SceneStates.failed(refusal, SceneStates.UNKNOWN)
 	# The toolkit's save guards the save's re-entrant main-loop pump. It yields one more frame
 	# first, a gap the check of the written file below covers.
 	var saved := await MCPToolkitSafeSceneOps.save_scene()
+	proof.read_after(scene)
 	var problem := (
-		_problem(params)
+		written_problem(EditorInterface.get_edited_scene_root(), params, proof)
 		if bool(saved.get("success", false))
 		else str(saved.get("error", "the save failed"))
 	)
 	if not problem.is_empty():
-		return _unsaved(params, before, problem)
+		return _unsaved(params, proof, problem)
 	return MCPToolkitSuccess.ok({"saved": scene})
 
 
-## The refusal of a save whose scene isn't the edited one or doesn't hold the replacement, or {}.
-static func _guard(params: Dictionary) -> Dictionary:
+## The refusal of a save whose scene, under the edited root given, isn't the edited one or doesn't
+## hold the replacement, or {}.
+static func guard(root: Node, params: Dictionary) -> Dictionary:
 	var scene := str(params.get("scene", ""))
-	var root := EditorInterface.get_edited_scene_root()
 	if root == null or ScenePaths.canonical(root.scene_file_path) != ScenePaths.canonical(scene):
 		return MCPToolkitError.fail(
 			"NO_SCENE", "%s is no longer the edited scene; not saved." % scene
@@ -61,17 +64,17 @@ static func _guard(params: Dictionary) -> Dictionary:
 	return {}
 
 
-## What keeps the replacement from being saved: the editor no longer holding it or still holding
-## unsaved changes, or the file on disk not instancing the new scene at the node's path; "" when
-## none does. The file's bytes needn't change, as a save from outside after the replacement may have
-## written them already; and Godot 4.6's save_scene can return OK after a failed write, so the file
-## is read back.
-static func _problem(params: Dictionary) -> String:
+## What keeps the replacement from counting as saved, under the edited root given: the root no
+## longer holding it, no proof the file was written (SaveProof), or the file on disk not instancing
+## the new scene at the node's path; "" when none does. Godot 4.6's save_scene can return OK after a
+## failed write, so the file is read back.
+static func written_problem(root: Node, params: Dictionary, proof: SaveProof) -> String:
 	var scene := str(params.get("scene", ""))
-	if not _guard(params).is_empty():
+	if not guard(root, params).is_empty():
 		return "the replacement left the scene during the save"
-	if ScenePaths.is_unsaved(scene):
-		return "the scene still has unsaved changes"
+	var unproven := proof.problem()
+	if not unproven.is_empty():
+		return unproven
 	var packed := (
 		ResourceLoader.load(scene, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
 	)
@@ -79,7 +82,6 @@ static func _problem(params: Dictionary) -> String:
 		return "the written file doesn't load"
 	# The guard held, so the node is there; its canonical path matches the file's however it was
 	# named.
-	var root := EditorInterface.get_edited_scene_root()
 	var node_path := str(
 		root.get_path_to(root.get_node(NodePath(str(params.get("node_path", "")))))
 	)
@@ -95,10 +97,13 @@ static func _problem(params: Dictionary) -> String:
 
 ## A failed save's error, its scene_state replaced_unsaved only when the editor still holds the
 ## replacement and the file is as it was.
-static func _unsaved(params: Dictionary, before: String, problem: String) -> Dictionary:
+static func _unsaved(params: Dictionary, proof: SaveProof, problem: String) -> Dictionary:
 	var scene := str(params.get("scene", ""))
 	var error := MCPToolkitError.fail("SAVE_FAILED", "Saving %s failed: %s." % [scene, problem])
-	var is_confirmed := _guard(params).is_empty() and FileAccess.get_md5(scene) == before
+	var is_confirmed := (
+		guard(EditorInterface.get_edited_scene_root(), params).is_empty()
+		and FileAccess.get_md5(scene) == proof.md5_before
+	)
 	return SceneStates.failed(
 		error, SceneStates.REPLACED_UNSAVED if is_confirmed else SceneStates.UNKNOWN
 	)

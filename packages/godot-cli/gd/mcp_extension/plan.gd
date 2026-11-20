@@ -13,9 +13,11 @@ var root: Node
 var old: Node
 ## The new scene's instance, which takes the old node's place.
 var fresh: Node
-## The old node's parent, index and owner, which the fresh instance takes.
+## The old node's parent, which the fresh instance takes.
 var parent: Node
+## The old node's index under its parent, which the fresh instance takes.
 var index: int
+## The old node's owner, which the fresh instance takes.
 var owner: Node
 ## The instance's path from the scene root.
 var path: String
