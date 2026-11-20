@@ -14,7 +14,8 @@ const recovery =
   'Run godot-dev mcp addon --replace-extension with the editor closed to reinstall it.'
 const destination = dirname(extensionPath)
 
-type Mode =
+/** The offline add-on install's overwrite choice, or the editor callbacks that install and check. */
+export type Mode =
   | { readonly kind: 'addon'; readonly replace: boolean }
   | {
       readonly kind: 'editor'
@@ -25,7 +26,8 @@ type Mode =
       readonly refreshExtensions: () => Promise<unknown>
     }
 
-type Outcome = {
+/** One script's previous state, whether it was installed, and any skip note. */
+export type Outcome = {
   readonly path: string
   readonly found: ExtensionState
   readonly installed: boolean

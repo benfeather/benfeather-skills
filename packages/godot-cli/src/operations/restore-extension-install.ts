@@ -3,19 +3,25 @@ import { lstatSync, readdirSync, rmSync, rmdirSync, writeFileSync } from 'node:f
 import { normaliseExtension } from './normalise-extension.ts'
 import { readExtensionCopy } from './read-extension-copy.ts'
 
-type Write = {
+/** A script the install wrote: its path, its prior bytes, what was written and its prior UID. */
+export type Write = {
   readonly file: string
   readonly copy: Buffer | null
   readonly stamped: Buffer
   readonly hadUid: boolean
 }
 
+/** Puts back the script's prior bytes, or removes the script when it had none. */
+function putBack(file: string, copy: Buffer | null): void {
+  if (copy === null) rmSync(file, { force: true })
+  else writeFileSync(file, copy)
+}
+
 function restoreFile({ file, copy, stamped, hadUid }: Write): void {
   const written = readExtensionCopy(file)
-  // Only roll back our own write. The editor or another tool may have changed it since.
+  // Only roll back our own write: the editor or another tool may have changed it since.
   if (written !== null && !normaliseExtension(written).equals(stamped)) return
-  if (written !== null && copy === null) rmSync(file)
-  if (written !== null && copy !== null) writeFileSync(file, copy)
+  putBack(file, copy)
   if (!hadUid) rmSync(`${file}.uid`, { force: true })
 }
 
