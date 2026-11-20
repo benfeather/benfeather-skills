@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
-import { delimiter, dirname, join, relative, resolve } from 'node:path'
+import { basename, delimiter, dirname, join, relative, resolve, sep } from 'node:path'
 
-import { atomicJson, readJson, requireSuccess, run } from 'dev-runtime'
+import { atomicJson, readJson, requireSuccess, run, ToolError } from 'dev-runtime'
 
 import { config } from './config.ts'
 import { localPath } from './context.ts'
@@ -23,10 +23,38 @@ export interface ToolCheck {
   readonly testResults?: string
 }
 
-/** One of the project's own development tools, from its node_modules: never godot-dev's. */
+function binDir(ctx: Context): string {
+  return join(ctx.ws.root, 'node_modules/.bin')
+}
+
+/**
+ * One of the project's own development tools, from its node_modules: never godot-dev's, nor one on
+ * PATH, whose version the project's lockfile doesn't pin.
+ */
 function projectBin(ctx: Context, name: string): string {
-  const path = join(ctx.ws.root, 'node_modules/.bin', name)
-  return existsSync(path) ? path : name
+  return join(binDir(ctx), name)
+}
+
+/** The project tools a command runs that the project's node_modules lacks, by name. */
+function missingBins(ctx: Context, command: readonly string[]): string[] {
+  const dir = binDir(ctx) + sep
+  return command
+    .filter((arg) => arg.startsWith(dir) && !existsSync(arg))
+    .map((arg) => basename(arg))
+}
+
+/** The fix for a checkout whose project packages aren't installed, as a fresh worktree's aren't. */
+export const installPackagesNext = 'Run godot-dev setup (or bun install --frozen-lockfile) here.'
+
+/** Fails a check whose project tools aren't installed, naming them and the fix. */
+function requireProjectBins(ctx: Context, check: Readonly<ToolCheck>): void {
+  const missing = missingBins(ctx, check.command)
+  if (missing.length > 0)
+    throw new ToolError(
+      'PROJECT_PACKAGES_MISSING',
+      `${check.step} needs ${missing.join(', ')} from the project's node_modules, which lacks it. ${installPackagesNext}`,
+      { missing, next: installPackagesNext },
+    )
 }
 
 /**
@@ -155,13 +183,20 @@ export function toolFixes(ctx: Context): ToolCheck[] {
 const fallowMetrics =
   /^(?:vital-signs|cyclomatic-population|file-score|hotspot|refactoring-target|change-coupling):/u
 
+/**
+ * The project's own tools its TypeScript checks and fixes run that its node_modules lacks, by name;
+ * none without a typescript block.
+ */
+export function missingProjectBins(ctx: Context): string[] {
+  const commands = [...toolFixes(ctx), ...toolChecks(ctx)].map((check) => check.command)
+  return [...new Set(commands.flatMap((command) => missingBins(ctx, command)))]
+}
+
 function runTool(ctx: Context, check: ToolCheck) {
+  requireProjectBins(ctx, check)
   return run([...check.command], {
     cwd: check.cwd,
-    env: {
-      ...ctx.env,
-      PATH: `${join(ctx.ws.root, 'node_modules/.bin')}${delimiter}${ctx.env['PATH'] ?? ''}`,
-    },
+    env: { ...ctx.env, PATH: `${binDir(ctx)}${delimiter}${ctx.env['PATH'] ?? ''}` },
     signal: ctx.signal,
     ...(ctx.job ? { log: ctx.job.log(check.step) } : {}),
     timeoutMs: check.timeoutMs ?? 120000,

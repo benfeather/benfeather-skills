@@ -98,7 +98,11 @@ async function pullLfs(ctx: Context): Promise<void> {
 }
 
 /** The project's own packages (its extensions' dependencies), when it locks some with Bun. */
-async function installPackages(ctx: Context): Promise<void> {
+/**
+ * Installs the project's own Bun packages, as its bun.lock pins them, so its tool checks find their
+ * tools; nothing without a bun.lock.
+ */
+export async function installPackages(ctx: Context): Promise<void> {
   if (!existsSync(join(ctx.ws.root, 'bun.lock'))) return
   requireSuccess(
     await run(['bun', 'install', '--frozen-lockfile', '--ignore-scripts'], {

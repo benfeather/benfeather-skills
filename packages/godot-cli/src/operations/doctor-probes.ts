@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { run } from 'dev-runtime'
 
+import { installPackagesNext, missingProjectBins } from '../core/analysis.ts'
 import { config } from '../core/config.ts'
 import { memoryReport } from '../core/engine-limits.ts'
 import { versionAtLeast } from '../core/environment.ts'
@@ -34,6 +35,14 @@ async function probeVersion(
   }
 }
 
+/** Whether the project's node_modules holds the tools its TypeScript checks run. */
+function projectPackages(ctx: Context): Record<string, unknown> {
+  const missing = missingProjectBins(ctx)
+  return missing.length === 0
+    ? { available: true }
+    : { available: false, missing, next: installPackagesNext }
+}
+
 /** Each runtime doctor needs, with its version against the floor, and each tool's presence. */
 export async function capabilities(ctx: Context): Promise<Record<string, unknown>> {
   const found: Record<string, unknown> = {}
@@ -57,6 +66,7 @@ export async function capabilities(ctx: Context): Promise<Record<string, unknown
     'ffmpeg',
   ])
     found[name] = { available: Bun.which(name, { PATH: ctx.env['PATH'] ?? '' }) !== null }
+  if (config(ctx.ws).typescript !== undefined) found['projectPackages'] = projectPackages(ctx)
   const font = await sheetFont(ctx)
   found['sheetFont'] =
     font === null

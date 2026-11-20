@@ -8,7 +8,7 @@ Run it from anywhere inside a Godot project: it finds the project from the curre
 
 ```sh
 godot-dev doctor          # the engine, tools, import cache, editor and machine pools
-godot-dev setup           # LFS, hooks, MCP registration, then a headless import
+godot-dev setup           # Bun packages, LFS, hooks, MCP registration, then a headless import
 godot-dev verify          # the gate
 godot-dev check scripts player.gd
 godot-dev scene shot levels/arena.tscn --camera Camera --sheet

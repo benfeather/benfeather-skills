@@ -1,10 +1,17 @@
+import { chmodSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
 
 import { ToolError } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
-import { runToolCheck, runToolFix, toolChecks, toolFixes } from '../src/core/analysis.ts'
+import {
+  missingProjectBins,
+  runToolCheck,
+  runToolFix,
+  toolChecks,
+  toolFixes,
+} from '../src/core/analysis.ts'
 import { renderSteps } from '../src/core/render.ts'
 import { fixture, defined } from './fixtures.ts'
 
@@ -54,11 +61,11 @@ it("the tool checks run on the project's own TypeScript with its own tools, and 
   expect(defined(toolChecks(context(f), 'alone')[0]).command.at(-1)).toBe(
     `--maxWorkers=${availableParallelism()}`,
   )
-  // The project's own oxlint, where it installed one; otherwise whatever PATH finds.
+  // The project's own tools, never whatever PATH finds.
   expect(defined(checks[1]).command[0]).toBe(join(f.ws.root, 'node_modules/.bin/oxlint'))
   expect(defined(checks[1]).command.at(-1)).toBe(join(f.ws.root, 'src'))
   expect(defined(checks[2]).command).toEqual([
-    'tsc',
+    join(f.ws.root, 'node_modules/.bin/tsc'),
     '--noEmit',
     '-p',
     join(f.ws.root, 'tsconfig.json'),
@@ -73,6 +80,34 @@ it("the tool checks run on the project's own TypeScript with its own tools, and 
   expect(defined(checks[0]).command).toContain(
     `--outputFile.json=${defined(checks[3]).testResults}`,
   )
+})
+
+it('a tool check or fix whose tool the checkout has not installed fails, naming it and the fix', async () => {
+  // A fresh worktree: the project locks its packages, but nothing installed them.
+  const f = setup({ 'bun.lock': '{}', 'tsconfig.json': '{}', 'src/a.ts': '' })
+  f.write(
+    'godot-dev.json',
+    JSON.stringify({
+      version: 1,
+      devShell: 'none',
+      typescript: { project: 'tsconfig.json', sources: ['src'] },
+    }),
+  )
+  const ctx = context(f)
+  const lint = defined(toolChecks(ctx).find((check) => check.step === 'tool_lint'))
+  const error = await runToolCheck(ctx, lint).catch((e: unknown) => e)
+  expect(error).toBeInstanceOf(ToolError)
+  expect(error).toMatchObject({ code: 'PROJECT_PACKAGES_MISSING' })
+  expect((error as ToolError).message).toContain('oxlint')
+  expect((error as ToolError).message).toContain('godot-dev setup')
+  const fix = await runToolFix(ctx, defined(toolFixes(ctx)[0])).catch((e: unknown) => e)
+  expect(fix).toMatchObject({ code: 'PROJECT_PACKAGES_MISSING' })
+  expect(missingProjectBins(ctx)).toContain('oxlint')
+  // Once installed, the tool runs and is no longer missing.
+  f.write('node_modules/.bin/oxlint', `#!${Bun.which('sh') ?? '/bin/sh'}\n`)
+  chmodSync(join(f.ws.root, 'node_modules/.bin/oxlint'), 0o755)
+  expect(await runToolCheck(ctx, lint)).toMatchObject({ exitCode: 0 })
+  expect(missingProjectBins(ctx)).not.toContain('oxlint')
 })
 
 it("a tool check fails on its command's exit, leaving out Fallow's health metrics", async () => {
