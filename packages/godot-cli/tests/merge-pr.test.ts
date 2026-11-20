@@ -31,7 +31,7 @@ it('merge opens the PR and merges it, waiting on no check', async () => {
   expect(result.error).toBeNull()
   expect((result.data as MergeData).state).toBe('merged')
   expect(verbs(r)).toEqual(['pr list', 'issue view', 'pr create', 'pr merge', 'repo view'])
-}, 30_000)
+})
 
 it('a human check labels the PR ready-for-human; merge stops in awaiting-human', async () => {
   const r = repos()
@@ -57,7 +57,7 @@ it('a human check labels the PR ready-for-human; merge stops in awaiting-human',
   expect(defined(r.gh.prs()[0]).state).toBe('MERGED')
   expect(git(r.root, ['rev-parse', 'HEAD'])).toBe(originTip(r))
   expect(existsSync(r.wt)).toBe(false)
-}, 30_000)
+})
 
 it("a rerun giving new fields or evidence rewrites the open PR's body, the rest from the run before", async () => {
   const r = repos()
@@ -92,7 +92,7 @@ it("a rerun giving new fields or evidence rewrites the open PR's body, the rest 
   r.gh.edit(1, { reviewDecision: 'APPROVED' })
   expect(((await merge(r, { keep: true })).data as MergeData).state).toBe('merged')
   expect(existsSync(join(r.root, '.git/worktrees/agent/godot-dev-merge.json'))).toBe(false)
-}, 30_000)
+})
 
 it('rewriting an open PR whose fields were not kept needs them all, before the push', async () => {
   const r = repos()
@@ -105,7 +105,7 @@ it('rewriting an open PR whose fields were not kept needs them all, before the p
   expect(result.error?.message).toContain('rewriting its body needs title, summary, before')
   expect(git(r.origin, ['rev-parse', 'agent'])).not.toBe(git(r.wt, ['rev-parse', 'HEAD']))
   expect(verbs(r)).not.toContain('pr edit')
-}, 30_000)
+})
 
 it("without branch protection, another's approving review is the sign-off, not the author's", async () => {
   const r = repos()
@@ -122,7 +122,7 @@ it("without branch protection, another's approving review is the sign-off, not t
   expect(approved.error).toBeNull()
   expect((approved.data as MergeData).state).toBe('merged')
   expect(defined(r.gh.prs()[0]).state).toBe('MERGED')
-}, 30_000)
+})
 
 it('a one-way door needs the sign-off too; a rerun merges once the label is removed', async () => {
   const r = repos()
@@ -134,7 +134,7 @@ it('a one-way door needs the sign-off too; a rerun merges once the label is remo
   const second = await merge(r)
   expect(second.error).toBeNull()
   expect((second.data as MergeData).state).toBe('merged')
-}, 30_000)
+})
 
 it('an environment issue is fixed, any other closed: Fixes #n or Closes #n', async () => {
   const r = repos()
@@ -142,7 +142,7 @@ it('an environment issue is fixed, any other closed: Fixes #n or Closes #n', asy
   const result = await merge(r, { ...pr, closes: [35, 34] }, { FAKE_GH_ENVIRONMENT: '35' })
   expect(result.error).toBeNull()
   expect(defined(r.gh.prs()[0]).body).toStartWith('Fixes #35\nCloses #34\n\n## Summary')
-}, 30_000)
+})
 
 it('a chunk of a ticket refs it without closing it: Part of #n after the closing lines', async () => {
   const r = repos()
@@ -156,7 +156,7 @@ it('a chunk of a ticket refs it without closing it: Part of #n after the closing
   expect(defined(r2.gh.prs()[0]).body).toStartWith(
     'Closes #34\nPart of #149\nPart of #150\n\n## Summary',
   )
-}, 30_000)
+})
 
 it("the PR body fills the main checkout's template as it is, naming a field merge lacks", async () => {
   const r = repos()
@@ -184,4 +184,4 @@ it("the PR body fills the main checkout's template as it is, naming a field merg
   expect(defined(r.gh.prs()[0]).body).toBe(
     'Closes #34\n\n## Merge Danger\n\nRead this first.\n\n**Blast Radius:** tools\n\n## Summary\n\nagent\n  lands\n',
   )
-}, 30_000)
+})

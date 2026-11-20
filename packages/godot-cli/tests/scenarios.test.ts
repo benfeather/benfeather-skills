@@ -286,7 +286,7 @@ it.skipIf(!isolation)(
       const running = execute('scenario run', { names: ['.tmp/draft.gd'], early: 1 }, f.ws.root)
       const heldSlots = () =>
         poolStatus(godotPool(f.ws)).holders.reduce((total, h) => total + h.slots, 0)
-      await poll(() => heldSlots() > 0, 100, 20)
+      await poll(() => heldSlots() > 0)
       const held = heldSlots()
       const result = await running
       expect(held).toBe(2)

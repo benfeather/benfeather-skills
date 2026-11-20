@@ -20,9 +20,16 @@ export function restoreEnv(name: string, value: string | undefined): void {
   else process.env[name] = value
 }
 
-/** Waits, up to `tries` checks `ms` apart, until `done` holds; it does not fail when it never does. */
-export async function poll(done: () => boolean, tries = 100, ms = 10): Promise<void> {
-  for (let i = 0; i < tries && !done(); i++) await Bun.sleep(ms)
+/**
+ * Waits until `done` holds, checking every few milliseconds, and fails once `timeoutMs` passes
+ * without it. The cap is generous, so a loaded host only slows the wait (#100).
+ */
+export async function poll(done: () => boolean, timeoutMs = 60_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  while (!done()) {
+    if (Date.now() > deadline) throw new Error(`poll: the condition never held in ${timeoutMs} ms`)
+    await Bun.sleep(10)
+  }
 }
 
 export const packageRoot = resolve(import.meta.dirname, '..')
