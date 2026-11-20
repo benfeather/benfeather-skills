@@ -73,6 +73,10 @@ function videoLines({ video }: ScenarioRun): string[] {
   ]
 }
 
+function shotLines(run: ScenarioRun): string[] {
+  return run.shots === undefined ? [] : [`  shots: ${run.shots}`]
+}
+
 /** A failing copy's lines below its run: its FAIL lines, first errors and log. */
 function copyFailure(copy: CopyReport): string[] {
   const error = copy.error ?? ''
@@ -94,6 +98,7 @@ function runFailure(run: ScenarioRun): string {
   return [
     ...failing.flatMap((copy) => copyFailure(copy)),
     ...(error === '' ? [] : [`run: ${error}`]),
+    ...shotLines(run),
     ...videoLines(run).map((line) => line.trim()),
     ...(run.seed === undefined
       ? []
@@ -103,19 +108,20 @@ function runFailure(run: ScenarioRun): string {
 
 /**
  * A failed batch's details, step-shaped so they render one line a run: each failed run in full, its
- * copies' essentials below it, and each passed run as its name and its copies' check counts alone,
- * since a long batch's passes, each copy's log path included, would bury the failures.
+ * copies' essentials below it, and each passed run as its name, check counts and shot folder, since
+ * a long batch's passes, each copy's log path included, would bury the failures.
  */
 export function failureSteps(runs: readonly ScenarioRun[]): unknown[] {
   return runs.map((r) =>
     r.ok
       ? {
-          step: `${runLabel(r)}  ${runCopies(r)}`,
+          step: [`${runLabel(r)}  ${runCopies(r)}`, ...shotLines(r)].join('\n'),
           ok: true,
           name: r.name,
           iteration: r.iteration,
           ...(r.seed === undefined ? {} : { seed: r.seed }),
           ...(r.render === undefined ? {} : { render: r.render }),
+          ...(r.shots === undefined ? {} : { shots: r.shots }),
         }
       : {
           step: runLabel(r),
@@ -163,7 +169,7 @@ export function scenarioText(data: unknown): string {
       : []),
     ...runs.flatMap((r) => [
       `PASS  ${runLabel(r)}  ${runCopies(r)}${r.reused === undefined ? '' : `  (job ${r.reused}'s pass on this tree; --fresh plays it)`}`,
-      ...(r.shots === undefined ? [] : [`  shots: ${r.shots}`]),
+      ...shotLines(r),
       ...videoLines(r),
     ]),
   ].join('\n')

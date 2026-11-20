@@ -46,6 +46,8 @@ A `godot-dev.json` beside `project.godot` is optional; `godot-dev init` writes o
 
 Scenarios (multi-copy runs of the game), naming and asset policies, doc budgets, the project's own TypeScript checks and the editor ownership rules are opt-in fields of the profile.
 
+Use `godot-dev scenario run <name> --out <dir>` to save one run’s screenshots directly in `<dir>`. With several scenarios or `--repeat` above 1, each run writes into `<dir>/<scenario>_<iteration>/`, starting at 1 as in the job logs. The result lists each run’s shot folder.
+
 ## Extensions
 
 The profile's `extensions` lists modules that add operations:
