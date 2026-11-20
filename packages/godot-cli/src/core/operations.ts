@@ -201,8 +201,13 @@ async function operationContext(
   const slotWait = String((Number.isFinite(waitMs) ? (outer ?? waitMs) : waitMs) / 1000)
   return {
     ws,
-    // A job's cancel, or its wrapper's end, stops every wait its handler makes (Job.refresh).
-    signal: job ? AbortSignal.any([signal, job.signal]) : signal,
+    // A job's cancel, or its wrapper's end, stops every wait its handler makes (Job.refresh), as
+    // does the checkout lease's loss.
+    signal: AbortSignal.any([
+      signal,
+      ...(job ? [job.signal] : []),
+      ...(checkout ? [checkout.lost] : []),
+    ]),
     env: {
       ...env,
       [slotWaitVariable]: slotWait,
@@ -262,9 +267,11 @@ export async function execute(
       waitMs,
     })
     const output = await operation.handler(context, data)
+    checkout?.lost.throwIfAborted()
     return settle(own, job, { data: output, error: null }, 'passed')
   } catch (error) {
-    const { code, message, details, retryable } = asToolError(error, signal.aborted)
+    const failure: unknown = checkout?.lost.aborted === true ? checkout.lost.reason : error
+    const { code, message, details, retryable } = asToolError(failure, signal.aborted)
     const state = signal.aborted ? 'cancelled' : 'failed'
     return settle(own, job, { data: null, error: { code, message, details, retryable } }, state)
   } finally {

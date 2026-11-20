@@ -1,16 +1,21 @@
-import { mkdirSync, readdirSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+import '../../src/registry.ts'
+import { mkdirSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { newOwner, processIdentity, readOwner } from 'dev-runtime'
+import { inspectJob, newOwner, processIdentity, readOwner } from 'dev-runtime'
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 
 import { claim } from '../../src/core/claim.ts'
 import { handedOver } from '../../src/core/handed-over.ts'
+import { define, execute } from '../../src/core/operations.ts'
 import { fixture } from '../support/fixtures.ts'
 
 // One fake clock for every beat, the ticket's and the lease's: the beat's interval outlives a test,
 // so it must keep its clock.
-beforeAll(() => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }))
+beforeAll(() =>
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] }),
+)
 afterAll(() => vi.useRealTimers())
 
 const cleanup: (() => void)[] = []
@@ -38,23 +43,63 @@ it('a ticket ahead in line from a pid namespace that died is dropped once it goe
   let skew = 0
   vi.spyOn(performance, 'now').mockImplementation(() => now() + skew)
   const taken = claim(directory, 'format', undefined, 3000)
-  await Bun.sleep(200)
+  await vi.advanceTimersByTimeAsync(200)
   skew = 31_000
+  await vi.advanceTimersByTimeAsync(100)
   const held = await taken
   expect(readOwner(directory)?.command).toBe('format')
   held.release()
 })
 
-it('a holder whose lease another takes ends its run as SIGTERM would, saying why', async () => {
+it('a holder whose lease another takes is told so by its lost signal, LEASE_LOST naming the taker, and no signal is sent', async () => {
   const directory = lease()
   const held = await claim(directory, 'verify')
-  const kill = vi.spyOn(process, 'kill').mockImplementation(() => true)
-  const said = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const kill = vi.spyOn(process, 'kill')
   writeFileSync(join(directory, 'owner.json'), JSON.stringify(newOwner('format')))
   vi.advanceTimersByTime(5_000)
-  expect(kill).toHaveBeenCalledWith(process.pid, 'SIGTERM')
-  expect(said).toHaveBeenCalledWith(expect.stringMatching(/^verify lost the checkout lease/u))
+  expect(held.lost.aborted).toBe(true)
+  expect(held.lost.reason).toMatchObject({
+    code: 'LEASE_LOST',
+    message: expect.stringMatching(/^verify lost the checkout lease.*format \(pid /u),
+  })
+  expect(kill).not.toHaveBeenCalled()
   held.release()
+})
+
+it('a run whose lease another takes fails LEASE_LOST, its job failed, while this process serves the next run', async () => {
+  define({
+    name: 'fixture holder',
+    description: 'Lease fixture.',
+    schema: z.object({}).strict(),
+    exclusive: true,
+    job: true,
+    handler: ({ signal }) =>
+      new Promise((_, reject) => {
+        signal.addEventListener('abort', () => {
+          reject(new Error('stopped'))
+        })
+      }),
+  })
+  define({
+    name: 'fixture next',
+    description: 'Lease fixture.',
+    schema: z.object({}).strict(),
+    exclusive: true,
+    handler: () => 'done',
+  })
+  const f = fixture()
+  cleanup.push(f.close)
+  const directory = join(f.ws.state, 'locks/workspace')
+  const running = execute('fixture holder', {}, f.ws.root)
+  await vi.advanceTimersByTimeAsync(100)
+  writeFileSync(join(directory, 'owner.json'), JSON.stringify(newOwner('format')))
+  await vi.advanceTimersByTimeAsync(5_000)
+  const result = await running
+  expect(result.error).toMatchObject({ code: 'LEASE_LOST' })
+  expect(inspectJob(f.ws, String(result.jobId)).state).toBe('failed')
+  // The run that took it ends.
+  rmSync(directory, { recursive: true, force: true })
+  expect((await execute('fixture next', {}, f.ws.root)).data).toBe('done')
 })
 
 it('a waiter beats its ticket while it waits, so a waiter in another pid namespace sees it alive', async () => {
@@ -62,7 +107,7 @@ it('a waiter beats its ticket while it waits, so a waiter in another pid namespa
   const holder = await claim(directory, 'verify')
   vi.spyOn(console, 'error').mockImplementation(() => {})
   const waiting = claim(directory, 'format', undefined, 3000)
-  await Bun.sleep(100)
+  await vi.advanceTimersByTimeAsync(100)
   const [name] = readdirSync(`${directory}.queue`)
   const ticket = join(`${directory}.queue`, String(name))
   const long = new Date(Date.now() - 10 * 60_000)
@@ -70,10 +115,11 @@ it('a waiter beats its ticket while it waits, so a waiter in another pid namespa
   vi.advanceTimersByTime(5_000)
   expect(statSync(ticket).mtimeMs).toBeGreaterThan(Date.now() - 60_000)
   holder.release()
+  await vi.advanceTimersByTimeAsync(100)
   ;(await waiting).release()
 })
 
-it('a lease handed over from a parent in another pid namespace is held while its heartbeat is fresh', () => {
+it('a lease handed over by a parent in another pid namespace reads handed over while its heartbeat is fresh', () => {
   const directory = lease()
   mkdirSync(directory, { recursive: true })
   const parent = { ...newOwner('scenario run'), pid: 2147483647, namespace: '0:1' }

@@ -11,6 +11,7 @@ import {
   isStale,
   newOwner,
   readOwner,
+  reapRecord,
   recoverLock,
   releaseLock,
   takeLock,
@@ -44,7 +45,7 @@ function isFirstInLine(ticket: string): boolean {
     if (!name.endsWith('.json')) continue
     const waiter = readOwner(path, '')
     if (waiter !== undefined && !holderGone(path, waiter)) return false
-    rmSync(path, { force: true })
+    reapRecord(path)
   }
   return true
 }
@@ -90,16 +91,19 @@ export async function claim(
     return {
       handedOver: true,
       handover: {},
+      lost: new AbortController().signal,
       release: keepHeld,
       setDown: keepHeld,
       takeBack: () => Promise.resolve(),
     }
   const owner = newOwner(command)
   const ticket = ticketFor(directory, owner)
-  const wait = async (place: string, options: WaitOptions) => {
+  const lease = new AbortController()
+  const onLost = lost(directory, owner, lease)
+  const wait = async (place: string, options: Omit<WaitOptions, 'onLost'>) => {
     holdRecord(place, owner)
     try {
-      await waitInLine(directory, owner, place, options)
+      await waitInLine(directory, owner, place, { ...options, onLost })
     } finally {
       rmSync(place, { force: true })
     }
@@ -113,6 +117,7 @@ export async function claim(
   return {
     handedOver: false,
     handover: { GODOT_DEV_LEASE_HELD: owner.token },
+    lost: lease.signal,
     release: setDown,
     setDown,
     takeBack: async ({ signal: stop, meanwhile, waitMs: backstop = takeBackWaitMs } = {}) => {
@@ -139,20 +144,32 @@ export async function claim(
 
 /**
  * What a holder does when a waiter that judged it dead takes its lease (its owner.json went
- * unbeaten, as a stalled holder's can): it ends its run as SIGTERM would (runCancellation), so two
- * runs never share the checkout.
+ * unbeaten, as a stalled holder's can), or its beat fails for as long: aborts the lease's `lost`
+ * signal with LEASE_LOST, naming the taker, so its run stops and two runs never share the
+ * checkout.
  */
-function lost(command: string): () => void {
+function lost(directory: string, owner: Owner, lease: AbortController): () => void {
   return () => {
-    console.error(
-      `${command} lost the checkout lease: another run judged it dead and took it, so ${command} stops; run it again.`,
+    const { command } = owner
+    const taker = readOwner(directory)
+    const why =
+      taker?.token === owner.token
+        ? 'its heartbeat could not be kept, so waiters may judge it dead and take it'
+        : `another run judged it dead and took it: ${ownerNotice(taker, directory).holds}`
+    lease.abort(
+      new ToolError(
+        'LEASE_LOST',
+        `${command} lost the checkout lease and stopped: ${why}. Run ${command} again.`,
+        taker ?? null,
+        { retryable: true },
+      ),
     )
-    process.kill(process.pid, 'SIGTERM')
   }
 }
 
 type WaitOptions = Readonly<{
   waitMs: number
+  onLost: () => void
   signal?: AbortSignal | undefined
   meanwhile?: string | undefined
 }>
@@ -165,14 +182,14 @@ async function waitInLine(
   directory: string,
   owner: Owner,
   ticket: string,
-  { waitMs, signal, meanwhile }: WaitOptions,
+  { waitMs, signal, meanwhile, onLost }: WaitOptions,
 ): Promise<void> {
   const { command } = owner
   const deadline = Date.now() + waitMs
   let announced: string | undefined
   for (;;) {
     signal?.throwIfAborted()
-    if (isFirstInLine(ticket) && takeLock(directory, owner, lost(command))) return
+    if (isFirstInLine(ticket) && takeLock(directory, owner, onLost)) return
     const current = readOwner(directory)
     if (isStale(directory, current)) {
       recoverLock(directory, current)
@@ -189,6 +206,6 @@ async function waitInLine(
     }
     if (waitMs > 5000 && current && announced !== current.token)
       announced = announce(command, deadline, { owner: current, directory, meanwhile })
-    await Bun.sleep(50)
+    await new Promise((resolve) => setTimeout(resolve, 50))
   }
 }
