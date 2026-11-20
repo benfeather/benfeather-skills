@@ -5,7 +5,7 @@ import { ToolError, type Workspace } from 'dev-runtime'
 
 import type { Session } from './execute.ts'
 import { launchGui, stopGui } from './gui.ts'
-import { execute, probe } from './mcp.ts'
+import { execute, isRecord, probe } from './mcp.ts'
 
 /** The ports the selftest tries, after the add-on's default so it never meets a person's session. */
 const selftestPorts = Array.from({ length: 23 }, (_, i) => 9877 + i)
@@ -69,7 +69,7 @@ export async function guiSelftest(
     const kept = await execute(chosen, hasMarker)
     check(
       'scene kept',
-      kept.kind === 'mcp' && (kept.result as { found?: unknown }).found === true,
+      kept.kind === 'mcp' && isRecord(kept.result) && kept.result['found'] === true,
       JSON.stringify(kept),
     )
   } catch (error) {

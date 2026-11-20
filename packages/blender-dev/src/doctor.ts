@@ -61,7 +61,8 @@ async function guiReport(session: Readonly<Session>, port: number): Promise<unkn
  * The checkout; Blender; the memory a run may hold, the floor under which runs fail LOW_MEMORY and
  * whether a systemd scope backs the limit; the repository's engine slot pool and the GPU lease with
  * their holders and waiters; this checkout's running jobs; and whether a GUI session answers on
- * `port`. Read-only.
+ * `port`. It changes nothing but the records of GUI Blenders blender-dev started that have since
+ * exited, which it forgets.
  */
 export async function doctor(
   session: Readonly<Session>,

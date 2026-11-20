@@ -3,7 +3,8 @@
 GUI Blender runs it with `--python gui_start.py -- PORT STATUS`. It starts the add-on's bridge
 server on PORT (the add-on's own autostart would use the port in its preferences) and writes
 STATUS, a JSON file blender-dev gui waits on: {"state": "listening", "pid", "port"}, or
-{"state": "failed", "error", "message"} when the add-on is missing, offline or can't bind.
+{"state": "failed", "error", "message"} when the add-on is missing, offline or can't bind, or the
+script itself fails. A Blender that failed quits, so none is left open with no add-on.
 """
 
 import importlib
@@ -70,12 +71,29 @@ def start_server(port: int) -> dict[str, object]:
     return {"state": "listening", "port": port}
 
 
+def quit_blender() -> None:
+    """Quits Blender, from a timer once its event loop runs."""
+    bpy.ops.wm.quit_blender()
+
+
 def main() -> None:
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     if len(argv) != 2:
         sys.exit("usage: blender --python gui_start.py -- PORT STATUS")
-    port, status = int(argv[0]), argv[1]
-    write_status(status, start_server(port))
+    status = argv[1]
+    # Any failure must still answer, or blender-dev gui waits to its deadline.
+    answer: dict[str, object]
+    try:
+        answer = start_server(int(argv[0]))
+    except Exception as error:
+        answer = {
+            "state": "failed",
+            "error": "GUI_STARTUP_FAILED",
+            "message": f"blender-dev's GUI startup script failed: {error!r}",
+        }
+    write_status(status, answer)
+    if answer["state"] == "failed":
+        bpy.app.timers.register(quit_blender)
 
 
 main()

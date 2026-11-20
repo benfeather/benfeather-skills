@@ -47,20 +47,22 @@ export function execute(port: number, code: string, timeoutMs = 3000): Promise<A
   })
 }
 
+/** Whether `value` is a JSON object, whose fields can be read. */
+export const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
 /** The answer in `bytes`, up to the first NUL. */
 function parsed(bytes: Buffer): Answer {
   const end = bytes.indexOf(0)
+  let answer: unknown
   try {
-    const answer = JSON.parse(bytes.subarray(0, end === -1 ? undefined : end).toString('utf8')) as {
-      status?: unknown
-      result?: unknown
-      message?: unknown
-    }
-    if (answer.status === 'ok') return { kind: 'mcp', result: answer.result }
-    if (answer.status === 'error') return { kind: 'error', message: String(answer.message) }
+    answer = JSON.parse(bytes.subarray(0, end === -1 ? undefined : end).toString('utf8'))
   } catch {
-    // Not the add-on's JSON: reported below.
+    answer = null
   }
+  if (isRecord(answer) && answer['status'] === 'ok') return { kind: 'mcp', result: answer['result'] }
+  if (isRecord(answer) && answer['status'] === 'error')
+    return { kind: 'error', message: String(answer['message']) }
   return { kind: 'other', reason: 'the answer is not the MCP add-on’s' }
 }
 
@@ -77,7 +79,23 @@ const sessionCode = [
   'result = {"pid": os.getpid(), "file": bpy.data.filepath, "objects": len(bpy.data.objects), "version": bpy.app.version_string}',
 ].join('\n')
 
-/** What answers on `port`: nothing, a Blender session, or something that isn't the add-on. */
+/** `result` as a BlenderSession, or null when it isn't shaped as sessionCode's. */
+function asSession(result: unknown): BlenderSession | null {
+  if (!isRecord(result)) return null
+  const { pid, file, objects, version } = result
+  return typeof pid === 'number' &&
+    Number.isInteger(pid) &&
+    typeof file === 'string' &&
+    typeof objects === 'number' &&
+    typeof version === 'string'
+    ? { pid, file, objects, version }
+    : null
+}
+
+/**
+ * What answers on `port`: nothing, a Blender session, or something else: another program, or a
+ * Blender too busy to answer in time, or answering with an error.
+ */
 export async function probe(
   port: number,
   timeoutMs?: number,
@@ -91,6 +109,9 @@ export async function probe(
 > {
   const answer = await execute(port, sessionCode, timeoutMs)
   if (answer.kind === 'none' || answer.kind === 'other') return answer
-  if (answer.kind === 'error') return { kind: 'other', reason: answer.message }
-  return { kind: 'session', session: answer.result as BlenderSession }
+  if (answer.kind === 'error') return { kind: 'other', reason: `an error answer: ${answer.message}` }
+  const session = asSession(answer.result)
+  return session === null
+    ? { kind: 'other', reason: 'an answer not shaped as a Blender session' }
+    : { kind: 'session', session }
 }

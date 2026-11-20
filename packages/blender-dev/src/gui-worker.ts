@@ -40,10 +40,13 @@ export async function superviseGui(request: Readonly<GuiRequest>): Promise<numbe
   const ws = checkout(request.cwd)
   const env = cleanEnv()
   const command = memoryScope(guiCommand(request), guiMemory(env), env, true)
-  // `gui stop` and a failed `gui` stop the supervisor: it stops Blender with it, or before it starts.
+  // `gui stop` and a failed `gui` stop the supervisor: it stops Blender and its display with it, or
+  // gives up its slot wait. One killed outright leaves them to its scope, which `gui stop` stops.
   const stop = new AbortController()
   let started = false
+  let display: PrivateDisplay | null = null
   process.on('SIGTERM', () => {
+    display?.stop()
     if (started) stop.abort()
     else process.exit(143)
   })
@@ -54,8 +57,12 @@ export async function superviseGui(request: Readonly<GuiRequest>): Promise<numbe
     { operation: 'blender-dev gui', env, pool: blenderPool(ws), waitMs: Number.POSITIVE_INFINITY },
     async (slotEnv) => {
       started = true
-      const display = request.desktop === true ? null : await openDisplay(request, slotEnv)
-      if (display === undefined) return { exitCode: 1 }
+      if (request.desktop !== true) {
+        display = (await openDisplay(request, slotEnv)) ?? null
+        if (display === null) return { exitCode: 1 }
+      }
+      // Stopped while its display started: don't start Blender.
+      if (stop.signal.aborted) return { exitCode: 143 }
       atomicJson(request.marker, { version: 1, state: 'running', command })
       try {
         return await run(command, {

@@ -3,7 +3,7 @@
 // before it makes its window (Wayland) or fails to make a 0x0 one (X11), and never runs its startup
 // script. On Xvfb, Blender draws with its Vulkan backend on the GPU; Xvfb's own GL is software.
 
-import { openSync } from 'node:fs'
+import { closeSync, openSync } from 'node:fs'
 
 import { ToolError } from 'dev-runtime'
 
@@ -54,10 +54,12 @@ export async function startDisplay(
   log: string,
 ): Promise<PrivateDisplay> {
   requireXvfb(env)
+  const errors = openSync(log, 'a', 0o600)
   const xvfb = Bun.spawn(
     ['Xvfb', '-displayfd', '1', '-screen', '0', '1920x1080x24', '-nolisten', 'tcp', '-terminate'],
-    { env: { ...env }, stdin: 'ignore', stdout: 'pipe', stderr: openSync(log, 'a', 0o600) },
+    { env: { ...env }, stdin: 'ignore', stdout: 'pipe', stderr: errors },
   )
+  closeSync(errors)
   const stop = () => {
     xvfb.kill('SIGTERM')
   }
