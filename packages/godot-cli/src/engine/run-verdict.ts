@@ -1,14 +1,10 @@
 import { ToolError, type ProcessResult } from 'dev-runtime'
 
 import { engineErrors } from '../core/engine-errors.ts'
+import { noDisplay } from './no-display.ts'
 import { type RunLines, runLinesText } from './run-output.ts'
 
 const SHOWN_ERRORS = 12
-
-// Godot opened no window: every display driver failed. X11's own failure is left out, as Godot
-// falls back to Wayland after it.
-const noDisplay =
-  /^ERROR: (?:Can't connect to a Wayland display|Could not create window|Unable to create DisplayServer)/mu
 
 /** The first lines of `text` that `pattern` matches line by line. */
 function matchingLines(text: string, pattern: RegExp): string[] {
