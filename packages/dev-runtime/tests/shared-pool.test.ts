@@ -44,7 +44,7 @@ it("two tools' pools of one repository are one pool: a Blender run waits behind 
   expect(poolStatus(blender).held).toBe(0)
 })
 
-it('the GPU lease is one across repositories and tools, and a waiter names its holder', async () => {
+it('the GPU lease is one across repositories and tools: a timed run waits behind a picture and names its holder', async () => {
   const pests = repo('pests')
   const other = repo('other')
   const said = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -58,7 +58,7 @@ it('the GPU lease is one across repositories and tools, and a waiter names its h
   })
   await until(() => holding)
   let drew = false
-  const scenario = withGpu(other, 'gpu', { operation: 'scenario run' }, () => {
+  const scenario = withGpu(other, 'gpu', { operation: 'scenario run', timed: true }, () => {
     drew = true
     return Promise.resolve()
   })
@@ -71,6 +71,36 @@ it('the GPU lease is one across repositories and tools, and a waiter names its h
   await sheet
   await scenario
   expect(drew).toBe(true)
+})
+
+it('two runs that make pictures draw on the card at once', async () => {
+  const pests = repo('pests')
+  const other = repo('other')
+  let release = () => {}
+  let holding = false
+  const sheet = withGpu(pests, 'gpu', { operation: 'blender-dev sheet' }, () => {
+    holding = true
+    return new Promise<void>((resolve) => {
+      release = resolve
+    })
+  })
+  await until(() => holding)
+  const shot = await withGpu(other, 'gpu', { operation: 'scene shot', waitMs: 0 }, () =>
+    Promise.resolve(poolStatus(gpuPool()).held),
+  )
+  expect(shot).toBe(2)
+  release()
+  await sheet
+})
+
+it('a timed run inside a holder shares its grant rather than take a second slot', async () => {
+  const ws = repo()
+  const nested = await withGpu(ws, 'gpu', { operation: 'scenario run' }, (env) =>
+    withGpu(ws, 'gpu', { env, timed: true, waitMs: 0 }, () =>
+      Promise.resolve(poolStatus(gpuPool()).held),
+    ),
+  )
+  expect(nested).toBe(1)
 })
 
 it('a run that does not draw on the card takes no lease', async () => {

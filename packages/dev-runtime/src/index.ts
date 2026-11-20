@@ -1,5 +1,5 @@
 // dev-runtime: the machine's shared controls for engine runs, which godot-dev and blender-dev both
-// run under. One slot pool per repository and one GPU lease for the machine, shared by every tool;
+// run under. One slot pool per repository and one two-slot GPU lease for the machine, shared by every tool;
 // memory limits backed by a watchdog and a systemd scope; processes and the jobs that own them.
 
 export { cancelJob } from './job-cancel.ts'
@@ -45,6 +45,7 @@ export { inheritsGrant, takeSlots, withSlots } from './slots.ts'
 export type { SlotGrant, SlotOptions } from './slots.ts'
 export { parseSlotWait, slotWaitVariable } from './slot-wait.ts'
 export { withGpu } from './gpu-lease.ts'
+export type { GpuOptions } from './gpu-lease.ts'
 export { holdsGpu } from './gpu-use.ts'
 
 export {
