@@ -34,8 +34,9 @@ const elsewhere = '0:1'
 
 /** Whether `child` exits within a moment, as a signal it got would make it. */
 async function exitsSoon(child: ChildProcess): Promise<boolean> {
-  const exited = once(child, 'exit').then(() => true)
-  return Promise.race([exited, Bun.sleep(300).then(() => false)])
+  const exited = once(child, 'exit')
+  const moment = Bun.sleep(300)
+  return (await Promise.race([exited, moment])) !== undefined
 }
 
 /** A running engine-run job, recorded by `record`. */
