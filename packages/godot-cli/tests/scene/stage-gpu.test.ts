@@ -1,6 +1,6 @@
 // A scene shot drawn on the card (--render gpu) holds the machine's GPU lease, as engine run does:
 // it waits for another run's lease, and refuses to wait where it would break the lock order.
-import { chmodSync, existsSync } from 'node:fs'
+import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { withGpu } from 'dev-runtime'
@@ -17,7 +17,8 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-// An engine that marks $SHOT_MARK once started, then writes one shot and its result.
+// An engine that marks $SHOT_MARK once started with the project.godot it was given, then writes one
+// shot and its result.
 const shotEngine = `#!${process.execPath}
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -25,7 +26,8 @@ if (process.argv.includes('--version')) {
   console.log('4.7.0.stable')
   process.exit(0)
 }
-writeFileSync(process.env.SHOT_MARK, '')
+const project = process.argv[process.argv.indexOf('--path') + 1]
+writeFileSync(process.env.SHOT_MARK, readFileSync(join(project, 'project.godot')))
 const job = JSON.parse(readFileSync(process.env.GODOT_DEV_JOB, 'utf8'))
 const path = join(dirname(job.result), 'current.png')
 writeFileSync(path, 'fake png')
@@ -67,9 +69,9 @@ async function until(ready: () => boolean): Promise<void> {
 }
 
 it.skipIf(!isolation)(
-  'scene shot --render gpu waits for the GPU while another run holds it, then shoots',
+  'scene shot --render gpu waits for the GPU while another run holds it, then shoots the project as it is after the wait',
   async () => {
-    const { mark, display, shoot } = project()
+    const { f, mark, display, shoot } = project()
     const other = fixture()
     const said = vi.spyOn(console, 'error').mockImplementation(() => {})
     const granted = Promise.withResolvers<void>()
@@ -83,11 +85,13 @@ it.skipIf(!isolation)(
       const shot = shoot()
       await until(() => said.mock.calls.some(([line]) => /for the GPU/u.test(String(line))))
       expect(existsSync(mark)).toBe(false)
+      // The checkout lease is set down while it waits, so the checkout's work goes on meanwhile.
+      writeFileSync(join(f.ws.root, 'project.godot'), '[application]\nconfig/name="changed"\n')
       done.resolve()
       await held
       const result = await shot
       expect(result.error).toBeNull()
-      expect(existsSync(mark)).toBe(true)
+      expect(readFileSync(mark, 'utf8')).toContain('changed')
     } finally {
       done.resolve()
       await held

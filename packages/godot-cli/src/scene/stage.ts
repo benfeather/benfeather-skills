@@ -16,7 +16,7 @@ import { z } from 'zod'
 
 import { localPath } from '../core/context.ts'
 import type { Context } from '../core/operations.ts'
-import { engineOnDisplay } from '../engine/engine-on-display.ts'
+import { withEngineTurn } from '../engine/engine-turn.ts'
 import {
   ensureImportCache,
   importCacheNote,
@@ -97,8 +97,10 @@ function readOutcome(path: string): Record<string, unknown> {
 
 /**
  * Writes the job (with a result path added) into the job's folder, then runs the runner on it in a
- * private engine project, on a private display unless headless (holding the GPU lease for gpu, as
- * withGpuTurn does), and reads the result.
+ * private engine project, on a private display unless headless, and reads the result. For gpu it
+ * first takes its GPU turn (withEngineTurn), then refreshes the import cache and snapshots the
+ * project on the tree it took back: the checkout lease is set down while it waits, so the tree may
+ * have changed.
  */
 export async function runJob(
   ctx: Context,
@@ -106,35 +108,35 @@ export async function runJob(
   job: Readonly<Record<string, unknown> & { mode: string }>,
   run: StageRun,
 ): Promise<Staged> {
-  if (!ctx.job) throw new ToolError('INTERNAL_ERROR', 'Scene commands require a job.')
-  const importCache = await ensureImportCache(ctx)
-  const jobFile = join(ctx.job.directory, `${job.mode}.job.json`)
-  const resultFile = join(ctx.job.directory, `${job.mode}.result.json`)
-  writeFileSync(jobFile, JSON.stringify({ ...job, result: resultFile }))
-  const log = ctx.job.log(job.mode)
-  const headless = run.render === 'headless' ? ['--headless'] : []
-  const result = await inEngineProject(ctx, `${job.mode}_project`, (project) => {
-    run.prepareProject?.(project)
-    return engineOnDisplay(
-      ctx,
-      run.render,
-      [
-        ...headless,
-        ...(run.extra ?? []),
-        '--path',
-        project,
-        '-s',
-        `res://godot_dev_tools/${runner}`,
-      ],
-      {
-        env: { ...ctx.env, GODOT_DEV_JOB: jobFile },
-        log,
-        timeoutMs: run.timeout * 1000,
-        maxOutput: 2_000_000,
-      },
-    )
+  const owner = ctx.job
+  if (!owner) throw new ToolError('INTERNAL_ERROR', 'Scene commands require a job.')
+  return withEngineTurn(ctx, run.render, async (turn, draw) => {
+    const importCache = await ensureImportCache(turn)
+    const jobFile = join(owner.directory, `${job.mode}.job.json`)
+    const resultFile = join(owner.directory, `${job.mode}.result.json`)
+    writeFileSync(jobFile, JSON.stringify({ ...job, result: resultFile }))
+    const headless = run.render === 'headless' ? ['--headless'] : []
+    const result = await inEngineProject(turn, `${job.mode}_project`, (project) => {
+      run.prepareProject?.(project)
+      return draw(
+        [
+          ...headless,
+          ...(run.extra ?? []),
+          '--path',
+          project,
+          '-s',
+          `res://godot_dev_tools/${runner}`,
+        ],
+        {
+          env: { ...turn.env, GODOT_DEV_JOB: jobFile },
+          log: owner.log(job.mode),
+          timeoutMs: run.timeout * 1000,
+          maxOutput: 2_000_000,
+        },
+      )
+    })
+    return { result, outcome: readOutcome(resultFile), render: run.render, importCache }
   })
-  return { result, outcome: readOutcome(resultFile), render: run.render, importCache }
 }
 
 /** Runs gd/stage.gd on the scene, with the setup script, as the job's mode says. */
