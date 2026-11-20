@@ -19,7 +19,9 @@ godot-dev help            # every command; `<command> --help` is its documentati
 godot-dev selftest        # godot-dev's own commands against this machine's Godot
 ```
 
-`--json` prints one result, `{version, ok, operation, jobId, data, error}`. Arguments for Godot or the game follow `--`. Long work runs as a job: `job start`, then `job wait`.
+`--json` prints one result, `{version, ok, operation, jobId, data, error}`. Arguments for Godot or the game follow `--`. For long work, use `godot-dev job start` and keep waiting in the foreground with `godot-dev job wait ID` until the job reaches a terminal state. Read the returned job state for its verdict.
+
+Each wait defaults to 540 seconds, leaving time to print the result within a 10-minute shell call. Set the shell tool’s timeout to 600 seconds or pass a shorter `--timeout SECONDS` to fit the shell tool’s limit. If the wait expires while the job is queued or running, it exits with status 1 and `JOB_WAIT_TIMEOUT`, the job’s current state and the command to resume waiting on the same ID.
 
 ## The editor
 
