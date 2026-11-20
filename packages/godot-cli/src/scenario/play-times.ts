@@ -1,0 +1,104 @@
+// How long each registered scenario plays, kept across every checkout of a repository in its main
+// checkout's state, so scenario list and scenario affected can say what a run costs and a slow
+// recipe is seen before it holds up everyone's runs. One JSON line a play; a line is short enough
+// that concurrent appends from several checkouts never interleave.
+
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
+import { dirname, join } from 'node:path'
+
+import type { Workspace } from 'dev-runtime'
+
+import { median } from '../scene/motion.ts'
+
+/** One play: the scenario, how it drew, its wall time after its waits, and whether it passed. */
+export interface PlayTime {
+  readonly name: string
+  readonly render: string
+  readonly seconds: number
+  readonly ok: boolean
+  readonly at: string
+}
+
+/** A scenario's recent cost: the median of its last plays, how many, and how the last one drew. */
+export interface PlayCost {
+  readonly seconds: number
+  readonly plays: number
+  readonly render: string
+}
+
+/** The plays a median is taken over: recent enough to follow a recipe as it changes. */
+const recentPlays = 20
+/** Past this size, the history keeps only its newest lines. */
+const trimBytes = 1_000_000
+const keptLines = 4000
+
+/** The history's file, in the main checkout's state, shared by its worktrees. */
+export const playTimesFile = (ws: Pick<Workspace, 'mainRoot'>): string =>
+  join(ws.mainRoot, '.tmp/godot-dev/scenario-times.jsonl')
+
+/** Appends one play to the history, trimming it once it grows past its size. */
+export function recordPlayTime(ws: Pick<Workspace, 'mainRoot'>, play: PlayTime): void {
+  const file = playTimesFile(ws)
+  mkdirSync(dirname(file), { recursive: true })
+  appendFileSync(file, `${JSON.stringify(play)}\n`)
+  if (statSync(file).size <= trimBytes) return
+  const kept = readFileSync(file, 'utf8').trimEnd().split('\n').slice(-keptLines)
+  // A play appended between the read and the rename is lost: the history is advisory.
+  const scratch = `${file}.${String(process.pid)}`
+  writeFileSync(scratch, `${kept.join('\n')}\n`)
+  renameSync(scratch, file)
+}
+
+/** Whether a parsed line is a play, so a torn or foreign line is skipped. */
+function isPlay(value: unknown): value is PlayTime {
+  if (typeof value !== 'object' || value === null) return false
+  const play = value as Partial<Record<keyof PlayTime, unknown>>
+  return (
+    typeof play.name === 'string' &&
+    typeof play.render === 'string' &&
+    typeof play.seconds === 'number' &&
+    typeof play.ok === 'boolean'
+  )
+}
+
+/** Each scenario's cost over its recent plays, passed or not, from the history. */
+export function playCosts(ws: Pick<Workspace, 'mainRoot'>): ReadonlyMap<string, PlayCost> {
+  const file = playTimesFile(ws)
+  const costs = new Map<string, PlayCost>()
+  if (!existsSync(file)) return costs
+  const plays = new Map<string, PlayTime[]>()
+  for (const line of readFileSync(file, 'utf8').split('\n')) {
+    if (line === '') continue
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(line)
+    } catch {
+      continue
+    }
+    if (!isPlay(parsed)) continue
+    const seen = plays.get(parsed.name) ?? []
+    seen.push(parsed)
+    plays.set(parsed.name, seen)
+  }
+  for (const [name, all] of plays) {
+    const recent = all.slice(-recentPlays)
+    costs.set(name, {
+      seconds: Math.round(median(recent.map((play) => play.seconds))),
+      plays: recent.length,
+      render: recent.at(-1)?.render ?? 'headless',
+    })
+  }
+  return costs
+}
+
+/** A cost as scenario list and affected show it: `~63 s gpu (median of 16)`. */
+export const costText = (cost: PlayCost): string =>
+  `~${String(cost.seconds)} s ${cost.render} (median of ${String(cost.plays)})`

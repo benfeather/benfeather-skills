@@ -35,7 +35,8 @@ function wrapped(step: number, wrap: number): number {
   return shifted - Math.floor(shifted / wrap) * wrap - wrap / 2
 }
 
-function median(values: readonly number[]): number {
+/** The median of `values`, or 0 when there are none. */
+export function median(values: readonly number[]): number {
   if (values.length === 0) return 0
   const sorted = values.toSorted((a, b) => a - b)
   const middle = Math.floor(sorted.length / 2)

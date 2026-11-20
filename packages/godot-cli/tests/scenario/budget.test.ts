@@ -1,5 +1,6 @@
-// The wall-time budget of a check scenario: scenario run stops a check's copies at the profile's
-// scenarios.checkBudget and fails it, saying how to bring it under; a sweep has none.
+// The wall-time budgets: scenario run stops a check's copies at the profile's scenarios.checkBudget,
+// and a shot scenario's at its scenarios.shotBudget, and fails it, saying how to bring it under; a
+// sweep has none.
 import '../../src/registry.ts'
 import { chmodSync } from 'node:fs'
 import { join } from 'node:path'
@@ -28,6 +29,7 @@ function budgeted(profile: Readonly<Record<string, unknown>> = {}) {
       long: { ...recipe, script, timeout: 900 },
       sweep: { ...recipe, script, timeout: 1800, sweep: true },
       shot: { ...recipe, script, shots: true },
+      shotSet: { ...recipe, script, shots: true, sweep: true },
     }),
     'godot-dev.json': JSON.stringify({
       version: 1,
@@ -42,32 +44,43 @@ function budgeted(profile: Readonly<Record<string, unknown>> = {}) {
 }
 
 const unbudgeted = (count: number) =>
-  Array.from({ length: count }, () => expect.not.objectContaining({ budget: true }) as unknown)
+  Array.from(
+    { length: count },
+    () => expect.not.objectContaining({ budget: expect.anything() as unknown }) as unknown,
+  )
 
-it('a check is held to the 30 s budget; a sweep, --timeout and a shot scenario are not', async () => {
+it('a check is held to the 30 s budget, a shot scenario to the 90 s one; a sweep and --timeout to neither', async () => {
   const f = budgeted()
   const names = ['check', 'quick', 'long', 'sweep']
   const plans = await execute('scenario run', { names, plan: true }, f.ws.root)
   expect(plans.data).toMatchObject([
-    { name: 'check', timeout: 30, budget: true },
-    { name: 'quick', timeout: 30, budget: true },
-    { name: 'long', timeout: 30, budget: true },
+    { name: 'check', timeout: 30, budget: 'check' },
+    { name: 'quick', timeout: 30, budget: 'check' },
+    { name: 'long', timeout: 30, budget: 'check' },
     { name: 'sweep', timeout: 1800 },
   ])
   expect((plans.data as { budget?: true }[])[3]?.budget).toBeUndefined()
   const timed = await execute('scenario run', { names, plan: true, timeout: 300 }, f.ws.root)
   expect(timed.data).toEqual(unbudgeted(names.length))
   expect(timed.data).toMatchObject(names.map(() => ({ timeout: 300 })))
-  // It saves its shots in a folder of its own, for a human to judge: never a check's budget.
+  // A drawn run holds the GPU while it plays: a shot scenario has a budget of its own.
   const shot = await execute('scenario run', { names: ['shot'], plan: true }, f.ws.root)
-  expect(shot.data).toMatchObject([{ timeout: 480 }])
-  expect(shot.data).toEqual(unbudgeted(1))
+  expect(shot.data).toMatchObject([{ timeout: 90, budget: 'shots' }])
+  // A shot set a human judges is a sweep, which merge and affected never pick: no budget.
+  const shotSet = await execute('scenario run', { names: ['shotSet'], plan: true }, f.ws.root)
+  expect(shotSet.data).toMatchObject([{ timeout: 480 }])
+  expect(shotSet.data).toEqual(unbudgeted(1))
 })
 
-it("the profile's scenarios.checkBudget sets the budget", async () => {
-  const f = budgeted({ checkBudget: 90 })
+it("the profile's scenarios.checkBudget and shotBudget set the budgets", async () => {
+  const f = budgeted({ checkBudget: 90, shotBudget: 120 })
+  const shot = await execute('scenario run', { names: ['shot'], plan: true }, f.ws.root)
+  expect(shot.data).toMatchObject([{ timeout: 120, budget: 'shots' }])
   const plans = await execute('scenario run', { names: ['check', 'quick'], plan: true }, f.ws.root)
-  expect(plans.data).toMatchObject([{ name: 'check', timeout: 90, budget: true }, { timeout: 60 }])
+  expect(plans.data).toMatchObject([
+    { name: 'check', timeout: 90, budget: 'check' },
+    { timeout: 60 },
+  ])
   expect((plans.data as { budget?: true }[])[1]?.budget).toBeUndefined()
 })
 
@@ -91,3 +104,12 @@ it.skipIf(!isolation)(
     }
   },
 )
+
+it('a shot scenario stopped at its budget is told to split, play faster, or become a sweep', async () => {
+  const { overBudget } = await import('../../src/scenario/plan.ts')
+  const message = overBudget('casing', 90, 'shots')
+  expect(message).toContain('the 90 s budget of a shot scenario (scenarios.shotBudget)')
+  expect(message).toContain('split it')
+  expect(message).toContain('sweep: true')
+  expect(overBudget('check', 30, 'check')).toContain('scenarios.checkBudget')
+})

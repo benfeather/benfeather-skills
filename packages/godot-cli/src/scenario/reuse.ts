@@ -50,7 +50,8 @@ const scenarioOptions = (input: ScenarioInput, plan: Plan) => ({
 export interface ScenarioReuse {
   readonly reused: ReadonlyMap<string, ScenarioRun>
   readonly play: readonly Plan[]
-  readonly keep: (runs: readonly ScenarioRun[]) => void
+  /** Keeps the played runs' passes; when the tree may have changed meanwhile, only if it didn't. */
+  readonly keep: (runs: readonly ScenarioRun[], treeMayHaveChanged?: boolean) => void
 }
 
 /**
@@ -78,7 +79,9 @@ export function scenarioReuse(
   return {
     reused,
     play: plans.filter((plan) => !reused.has(plan.name)),
-    keep: (runs) => {
+    keep: (runs, treeMayHaveChanged = false) => {
+      const moved = () => passKey(ctx, 'scenario run', null)?.tree !== base?.tree
+      if (treeMayHaveChanged && base !== undefined && moved()) return
       for (const run of runs) {
         const key = keys.get(run.name)
         if (key !== undefined && run.ok && !reused.has(run.name)) keepPass(ctx, key, passedRun(run))

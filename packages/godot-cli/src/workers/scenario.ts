@@ -35,19 +35,20 @@ export function runSlots(
 /**
  * Starts this worker on the work record at `file`, in a namespace of its own and on a slot of the
  * machine's pool for each copy (runSlots), after the machine's GPU lease for a run drawn on the
- * card: the job's side of a run.
+ * card: the job's side of a run. Its seconds are the play's wall time, after those waits.
  */
 export async function launchWork(
   ctx: Context,
   work: ScenarioWork,
   file: string,
   label: string,
-): Promise<{ result: ProcessResult; note: string | undefined }> {
+): Promise<{ result: ProcessResult; note: string | undefined; seconds: number }> {
   let note: string | undefined
+  let began = performance.now()
   // Each copy is held to the per-process limit, and the run to that times its copies.
   const memory = engineMemory(ctx.ws, copyCount(work.recipe))
   // The lease and the slots are taken before the run's timeout starts; scenario run took its GPU
-  // turn for the whole run (withGpuTurn), so a drawn copy inherits the lease through ctx.env.
+  // turn for the play (withGpuTurn), so a drawn copy inherits the lease through ctx.env.
   const result = await withGpu(ctx.ws, work.render, ctx, (gpuEnv) =>
     withSlots(
       ctx.ws,
@@ -55,6 +56,7 @@ export async function launchWork(
       { ...ctx, env: gpuEnv, pool: godotPool(ctx.ws) },
       (env, grant) => {
         note = grant.note
+        began = performance.now()
         const runEnv = { ...env, ...config(ctx.ws).engine.environment }
         return run(privateCommand([process.execPath, import.meta.filename, file], memory, runEnv), {
           cwd: ctx.ws.root,
@@ -68,7 +70,7 @@ export async function launchWork(
       },
     ),
   )
-  return { result, note }
+  return { result, note, seconds: (performance.now() - began) / 1000 }
 }
 
 /**

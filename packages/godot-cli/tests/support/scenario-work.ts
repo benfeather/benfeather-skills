@@ -39,6 +39,7 @@ export function work(
       seedPattern: 'spawning \\S+ from seed (\\d+)',
       seedFlag: '--seed',
       checkBudget: 120,
+      shotBudget: 120,
     },
     executable: engine,
     project: dir,

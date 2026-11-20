@@ -246,6 +246,12 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
+        "shotBudget": {
+          "default": 90,
+          "description": "The seconds of wall time a run of a shot scenario (a recipe marked shots, not sweep) may take, as a drawn run holds the machine's GPU while it plays and every other drawn run waits: its copies are stopped there and the run fails, saying to split it or play it faster. A sweep, a recording (--video) or a run given --timeout isn't held to it. Default 90.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
         "seedPattern": {
           "description": "A regular expression a copy logs with the seed it played, the number its first group, so a run whose options pin no seed shows it in its tally and a failure says how to replay it. Default: none, no seed shown.",
           "type": "string"

@@ -162,6 +162,13 @@ export const projectConfigSchema = z
           .describe(
             "The seconds of wall time a check scenario's run may take, as a check must not take minutes: its copies are stopped there and the run fails, saying to play it faster (--speed 8, a timer shortened through the game's debug commands) or mark its recipe a sweep. A sweep, or a run given --timeout or --out, isn't held to it. Default 30.",
           ),
+        shotBudget: z
+          .number()
+          .positive()
+          .default(90)
+          .describe(
+            "The seconds of wall time a run of a shot scenario (a recipe marked shots, not sweep) may take, as a drawn run holds the machine's GPU while it plays and every other drawn run waits: its copies are stopped there and the run fails, saying to split it or play it faster. A sweep, a recording (--video) or a run given --timeout isn't held to it. Default 90.",
+          ),
         seedPattern: z
           .string()
           .optional()

@@ -38,6 +38,8 @@ export interface ScenarioRun {
   readonly render?: string
   /** The folder its copies saved shots in. */
   readonly shots?: string
+  /** Its play's wall time, after its waits for the GPU and engine slots. */
+  readonly seconds?: number
 }
 
 /** One run of a scenario: the network and project it plays in, its plan, and its repeat's index. */
@@ -122,19 +124,22 @@ export async function scenarioIteration(
   for (const role of copyRoles(plan.recipe))
     jobOf(ctx).artifact(join(work.directory, `${role}.log`))
   const label = `scenario_${basename(plan.name)}_${i + 1}`
-  const { result, note } = await launchWork(ctx, work, file, label)
+  const { result, note, seconds } = await launchWork(ctx, work, file, label)
   const output = join(work.directory, 'result.json')
   const data = existsSync(output)
     ? readJson<{ ok: boolean; copies?: CopyReport[]; error?: string }>(output)
     : { ok: false, error: result.output }
   if (existsSync(output)) jobOf(ctx).artifact(output)
   shotArtifacts(ctx, plan.shots)
-  const stopped = plan.budget === true && data.copies?.some((copy) => copy.timedOut === true)
+  // The budget that stopped it, when a copy timed out at one.
+  const timedOut = data.copies?.some((copy) => copy.timedOut === true) === true
+  const stoppedAt = timedOut ? plan.budget : undefined
   return {
     ...playedAs(input, turn, data.copies),
     ...data,
-    ...(stopped === true ? { error: overBudget(plan.name, plan.timeout) } : {}),
+    ...(stoppedAt === undefined ? {} : { error: overBudget(plan.name, plan.timeout, stoppedAt) }),
     ok: result.exitCode === 0 && data.ok,
+    seconds: Math.round(seconds),
     ...(note === undefined || note === '' ? {} : { note }),
     // A recording that left no video fails the run.
     ...(await runVideo(ctx, input, work)),

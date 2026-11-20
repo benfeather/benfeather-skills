@@ -6,7 +6,8 @@ import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import '../../src/registry.ts'
-import { lateJoinerRisk, recipeLine } from '../../src/scenario/recipes.ts'
+import { recipeLine } from '../../src/scenario/list.ts'
+import { lateJoinerRisk } from '../../src/scenario/recipes.ts'
 import { removeWork, work } from '../support/scenario-work.ts'
 
 afterEach(() => {

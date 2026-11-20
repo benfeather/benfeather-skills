@@ -9,7 +9,6 @@ import { localPath } from '../core/context.ts'
 import { present } from '../core/narrow.ts'
 import { define, type Context } from '../core/operations.ts'
 import { renders } from '../engine/visuals.ts'
-import { defaultShotFolder } from './shot-folder.ts'
 
 const recipeSchema = z
   .object({
@@ -76,7 +75,7 @@ const recipeSchema = z
       .positive()
       .optional()
       .describe(
-        "Seconds before its copies are stopped when the run doesn't say, for a sweep longer than the default. A check's run stops at the profile's check budget (scenarios.checkBudget, 30 s by default) if that is sooner. Default 480.",
+        "Seconds before its copies are stopped when the run doesn't say, for a sweep longer than the default. A check's run stops at the profile's check budget (scenarios.checkBudget, 30 s by default), and a shot recipe's at its shot budget (scenarios.shotBudget, 90 s by default), if that is sooner. Default 480.",
       ),
     fixedFps: z
       .number()
@@ -170,40 +169,6 @@ export function resolveRecipe(ctx: Context, name: string): Recipe & { adHoc?: tr
     `${name} is not a registered scenario. Use scenario list, or pass a driver's path (a .gd file); helpers are not drivers.`,
   )
 }
-
-/**
- * A recipe's line in scenario list: who plays (and so whether --alone applies), where its shots go
- * by default, how it draws, and its game options.
- */
-export function recipeLine(name: string, recipe: RecipeView): string {
-  const late = recipe.late ?? ''
-  const peers = [
-    recipe.alone ? 'alone: true' : 'host+client, alone: false',
-    recipe.early ? `+${recipe.early} early` : '',
-    late === '' ? '' : `late joiner on "${late}"`,
-    recipe.shots === true
-      ? `shots to ${defaultShotFolder(name, 'STAMP')} unless --out or --video`
-      : '',
-    recipe.sweep === true ? 'sweep' : '',
-    recipe.timed === true ? 'timed' : '',
-    recipe.render === undefined ? '' : `render ${recipe.render}`,
-    (recipe.timeout ?? 0) === 0 ? '' : `timeout ${recipe.timeout} s`,
-    recipe.fixedFps === undefined ? '' : `stepped at ${recipe.fixedFps} fps`,
-  ].filter(Boolean)
-  return `${name}  (${peers.join(', ')})  ${recipe.args.join(' ')}`.trimEnd()
-}
-
-define({
-  name: 'scenario list',
-  description:
-    'List the registered scenario recipes: who plays (alone: true for the host by itself, or host and client with alone: false, which scenario run --alone refuses; early and late joiners), where a shots recipe saves its shots when the run gives neither --out nor --video, and their game options. Use it to find a scenario to run or check how one is set up.',
-  schema: z.object({}).strict(),
-  handler: (ctx) => scenarioRecipes(ctx),
-  text: (data) =>
-    Object.entries(data as Record<string, Recipe>)
-      .map(([name, recipe]) => recipeLine(name, recipe))
-      .join('\n'),
-})
 
 define({
   name: 'scenario register',

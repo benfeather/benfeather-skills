@@ -62,3 +62,15 @@ it('scenario run returns the earlier passes of the scenarios it would play, star
     runs: [{ name: 'solo', iteration: 1, ok: true, copies: [], reused: id }],
   })
 })
+
+it('a run that gave the checkout lease back between its plays keeps no pass once the tree moved', () => {
+  const { f, ctx } = passCheckout(fixture)
+  const plans = [plan('a')]
+  const passed = [{ name: 'a', iteration: 1, ok: true, copies: [] }]
+  const moved = scenarioReuse(ctx, run, plans)
+  f.write('tests/b.gd', 'extends Node\n')
+  moved.keep(passed, true)
+  expect(scenarioReuse(ctx, run, plans).play).toHaveLength(1)
+  scenarioReuse(ctx, run, plans).keep(passed, true)
+  expect(scenarioReuse(ctx, run, plans).play).toHaveLength(0)
+})

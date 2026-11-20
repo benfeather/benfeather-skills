@@ -167,7 +167,7 @@ async function soloCheckout(script: (checkout: string) => string) {
 }
 
 it.skipIf(!hasXvfb)(
-  'a drawn run takes the GPU once for all its repeats, holding the checkout lease through each',
+  'a drawn run takes the GPU for each repeat in turn, holding the checkout lease through each play',
   async () => {
     const { execute } = await import('../../src/core/operations.ts')
     let tokens = ''
@@ -180,7 +180,8 @@ it.skipIf(!hasXvfb)(
       expect(await execute('scenario run', run, f.ws.root)).toMatchObject({ error: null })
       const held = readFileSync(tokens, 'utf8').trim().split('\n')
       expect(held).toHaveLength(2)
-      expect(new Set(held).size).toBe(1)
+      // A grant of its own each time: the card is given back between the repeats.
+      expect(new Set(held).size).toBe(2)
     } finally {
       delete process.env['GODOT']
       delete process.env['GODOT_DEV_VULKAN_GPU']

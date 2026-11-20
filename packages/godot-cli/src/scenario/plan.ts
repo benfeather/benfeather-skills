@@ -90,7 +90,7 @@ export const scenarioInput = z
       .positive()
       .optional()
       .describe(
-        "Seconds before every copy of a run is stopped, and the check budget lifted for this run. Default: the recipe's timeout, else 480, held to the profile's check budget (scenarios.checkBudget, 30 s by default) for a check run without --out or --video.",
+        "Seconds before every copy of a run is stopped, and the check or shot budget lifted for this run. Default: the recipe's timeout, else 480, held to the profile's check budget (scenarios.checkBudget, 30 s by default) for a check run without --out or --video.",
       ),
     plan: z
       .boolean()
@@ -163,8 +163,8 @@ export interface Plan {
   readonly args: readonly string[]
   /** Seconds before its copies are stopped. */
   readonly timeout: number
-  /** The timeout is the profile's check budget: a run stopped there fails, saying so. */
-  readonly budget?: true
+  /** The timeout is one of the profile's budgets: a run stopped there fails, saying so. */
+  readonly budget?: Budget
   readonly unregistered?: true
   /** The folder its copies save shots in, when it passes the game --out. */
   readonly shots?: string
@@ -220,7 +220,7 @@ export function scenarioPlan(
     name,
     recipe,
     args,
-    ...runLimit(input, recipe, args, network.checkBudget),
+    ...runLimit(input, recipe, args, network),
     ...(adHoc ? { unregistered: true as const } : {}),
     ...(shots === undefined || shots === '' ? {} : { shots }),
   }
@@ -281,27 +281,37 @@ export function renderChoice(
   return plan.args.includes('--out') ? { render: 'software', why: '--out' } : { render: 'headless' }
 }
 
+/** Which of the profile's budgets holds a run: a check's, or a shot recipe's. */
+export type Budget = 'check' | 'shots'
+
 /**
  * How long a run's copies have: the run's --timeout, else the recipe's timeout or 480 s, held to
- * the check budget for a check; not for a sweep, or a run with --out or --video, whose copies draw
- * and shoot for a human. budget is set when the budget is what stops it.
+ * the shot budget for a recipe that takes shots and the check budget for a check. A sweep, a
+ * recording (--video) and a check drawn for --out are held to neither. budget names the one that
+ * stops it.
  */
 function runLimit(
   input: { readonly timeout?: number | undefined; readonly video?: string | undefined },
   recipe: RecipeView,
   args: readonly string[],
-  checkBudget: number,
-): { timeout: number; budget?: true } {
+  budgets: Readonly<{ checkBudget: number; shotBudget: number }>,
+): { timeout: number; budget?: Budget } {
   if (input.timeout !== undefined) return { timeout: input.timeout }
   const timeout = recipe.timeout ?? 480
-  const forHuman = args.includes('--out') || input.video !== undefined
-  if (recipe.sweep === true || forHuman || timeout < checkBudget) return { timeout }
-  return { timeout: checkBudget, budget: true }
+  if (recipe.sweep === true || input.video !== undefined) return { timeout }
+  const budget = recipe.shots === true ? 'shots' : args.includes('--out') ? undefined : 'check'
+  if (budget === undefined) return { timeout }
+  const seconds = budget === 'shots' ? budgets.shotBudget : budgets.checkBudget
+  return timeout < seconds ? { timeout } : { timeout: seconds, budget }
 }
 
-/** Why a check stopped at its budget failed, and how to bring it under. */
-export const overBudget = (name: string, seconds: number): string =>
-  `${name}'s copies were stopped at the ${seconds} s budget of a check scenario (scenarios.checkBudget), as a check must not take minutes: play it faster (--speed 8 in its recipe's args, or a timer shortened through the game's debug commands), or, if it is a tuning sweep, shot set or performance measurement judged by a human rather than a check, mark its recipe sweep: true. --timeout lifts the budget for one run.`
+/** Why a run stopped at its budget failed, and how to bring it under. */
+export function overBudget(name: string, seconds: number, budget: Budget): string {
+  const lifted = '--timeout lifts the budget for one run.'
+  if (budget === 'shots')
+    return `${name}'s copies were stopped at the ${seconds} s budget of a shot scenario (scenarios.shotBudget), as a drawn run holds the machine's GPU while it plays: split it into recipes that each shoot one subject, or play it faster (--speed in its recipe's args, shorter waits and fewer settle frames through the game's debug commands); a shot set judged by a human rather than by its tally is a sweep (sweep: true), which merge and scenario affected never pick. ${lifted}`
+  return `${name}'s copies were stopped at the ${seconds} s budget of a check scenario (scenarios.checkBudget), as a check must not take minutes: play it faster (--speed 8 in its recipe's args, or a timer shortened through the game's debug commands), or, if it is a tuning sweep, shot set or performance measurement judged by a human rather than a check, mark its recipe sweep: true. ${lifted}`
+}
 
 /** Whether game options pin the seed (`--seed N` or `--seed=N`), so a run is replayed as it is. */
 export function seedPinned(args: readonly string[], flag: string): boolean {
