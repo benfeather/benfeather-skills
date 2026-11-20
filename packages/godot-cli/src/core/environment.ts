@@ -264,7 +264,7 @@ async function probeVersion(
 }
 
 /** One failed `--version` try: its timeout, how it ended and the end of its output. */
-interface ProbeAttempt {
+type ProbeAttempt = {
   readonly timeoutMs: number
   readonly timedOut: boolean
   readonly exitCode: number
