@@ -65,13 +65,57 @@ ${parameters.map((parameter) => `	${parameter},`).join('\n')}
 ):`,
 )
 
-// Use the packaged tools when present. The stand-ins model the constructor width bug on
-// runners that lack those commands, so the toolset's test gate still exercises the contract.
+const vectorItems = ['begin * fog_depth_scale', 'end * fog_depth_scale', 'curve * fog_curve_scale']
+const joinedItem = `\t\tVector3(${vectorItems.join(', ')}),`
+const listFile = (item: string) => `extends RefCounted
+
+
+func fog_shape(begin: float, end: float, curve: float) -> Array[Vector3]:
+\treturn [
+\t\tVector3.ZERO,
+${item}
+\t]
+`
+const joinedList = listFile(joinedItem)
+const splitList = listFile(`\t\tVector3(
+${vectorItems.map((item) => `\t\t\t${item},`).join('\n')}
+\t\t),`)
+
+// A formatted layout of a file: `measured` is the width gdscript-formatter 0.27 gives its joined
+// line, which leaves out a list item's trailing comma and _init's return suffix.
+type Layout = Readonly<{ joined: string; split: string; measured: number }>
+
+function columns(line: string): number {
+  return line.replaceAll('\t', '    ').length
+}
+
+const layouts: readonly Layout[] = [
+  {
+    joined: joinedConstructor,
+    split: splitConstructor,
+    measured: oneLine.length - ' -> void:'.length,
+  },
+  { joined: fittingFile, split: narrowedFile, measured: fittingFunction.length },
+  { joined: joinedList, split: splitList, measured: columns(joinedItem) - ','.length },
+]
+
+// Use the packaged tools when present. The stand-ins model the formatter's width misses on runners
+// that lack those commands, so the toolset's test gate still exercises the contract: a file in one
+// of the layouts is joined when its measure fits the width, else split.
 function formatCommands(root: string) {
   const formatter = Bun.which('gdscript-formatter')
   const linter = Bun.which('gdlint')
   if (formatter !== null && linter !== null) return { gdscript: [formatter], lint: [linter] }
 
+  const table = layouts.map(({ joined, split, measured }, index) => {
+    const files = [`layout_${index}_joined`, `layout_${index}_split`].map((name) =>
+      join(root, name),
+    )
+    writeFileSync(files[0] ?? '', joined)
+    writeFileSync(files[1] ?? '', split)
+    return `${measured} ${files.join(' ')}\n`
+  })
+  writeFileSync(join(root, 'layouts'), table.join(''))
   const gdscript = join(root, 'gdscript-formatter')
   const lint = join(root, 'gdlint')
   const script = [
@@ -90,50 +134,68 @@ function formatCommands(root: string) {
     'done',
     'for file in "$@"; do',
     '  expected="$file"',
-    `  if [ "$width" -ge ${oneLine.length - ' -> void:'.length} ] && grep -q "^func _init($" "$file"; then`,
-    '    expected=joined.txt',
-    `  elif [ "$width" -lt ${oneLine.length - ' -> void:'.length} ] && grep -q "^func _init([^)]" "$file"; then`,
-    '    expected=split.txt',
-    `  elif [ "$width" -lt ${fittingFunction.length} ] && grep -q "^func route(." "$file"; then`,
-    '    expected=narrowed.txt',
-    '  fi',
+    '  while read -r measured joined split; do',
+    '    if cmp -s "$joined" "$file" || cmp -s "$split" "$file"; then',
+    '      if [ "$measured" -le "$width" ]; then expected="$joined"; else expected="$split"; fi',
+    '    fi',
+    `  done < '${join(root, 'layouts')}'`,
     '  if "$stdout"; then cat "$expected"; elif "$check"; then cmp -s "$expected" "$file" || exit 1;',
     '  elif [ "$expected" != "$file" ]; then cp "$expected" "$file"; fi',
     'done',
     '',
   ].join('\n')
   writeFileSync(gdscript, script, { mode: 0o755 })
-  writeFileSync(
-    lint,
-    '#!/bin/sh\nawk \'NR == FNR { limit = $2; next } length($0) > limit { exit 1 }\' gdlintrc "$1"\n',
-    { mode: 0o755 },
-  )
+  const lintScript = [
+    '#!/bin/sh',
+    'awk \'NR == FNR { if ($1 == "max-line-length:") limit = $2; if ($1 == "tab-characters:") tab = $2; next }',
+    '  { line = $0; spaces = ""; for (i = 0; i < (tab == "" ? 1 : tab); i++) spaces = spaces " "',
+    '    gsub(/\t/, spaces, line); if (length(line) > limit) bad = 1 }',
+    '  END { exit bad }\' gdlintrc "$@"',
+    '',
+  ].join('\n')
+  writeFileSync(lint, lintScript, { mode: 0o755 })
   return { gdscript: [gdscript], lint: [lint] }
+}
+
+async function checkScripts(source: string, gdlintrc: string): Promise<string> {
+  const f = fixture({
+    'a.gd': source,
+    'gdlintrc': gdlintrc,
+    'project.godot': '[application]\n',
+    'fresh_cache.cfg': '',
+  })
+  f.write(
+    'godot-dev.json',
+    JSON.stringify({ version: 1, devShell: 'none', format: formatCommands(f.ws.root) }),
+  )
+  vi.stubEnv('GODOT', fakeEngine(f.ws.root))
+  const result = await execute('check scripts', { files: ['a.gd'] }, f.ws.root)
+  expect(result.error).toBeNull()
+  const check = await execute('format', { files: ['a.gd'], check: true }, f.ws.root)
+  expect(check.error).toBeNull()
+  return readFileSync(join(f.ws.root, 'a.gd'), 'utf8')
 }
 
 it.skipIf(!isolation).each([
   { limit: 101, expected: splitConstructor },
+  { limit: oneLine.length - 1, expected: splitConstructor },
   { limit: oneLine.length, expected: joinedConstructor },
 ])(
-  'keeps a constructor within the configured lint limit of $limit columns',
+  'keeps a constructor signature and its return type within a lint limit of $limit columns',
   async ({ limit, expected }) => {
-    const f = fixture({
-      'a.gd': splitConstructor,
-      'gdlintrc': `max-line-length: ${limit}\n`,
-      'joined.txt': joinedConstructor,
-      'project.godot': '[application]\n',
-      'fresh_cache.cfg': '',
-    })
-    f.write(
-      'godot-dev.json',
-      JSON.stringify({ version: 1, devShell: 'none', format: formatCommands(f.ws.root) }),
-    )
-    vi.stubEnv('GODOT', fakeEngine(f.ws.root))
-    const result = await execute('check scripts', { files: ['a.gd'] }, f.ws.root)
-    expect(result.error).toBeNull()
-    expect(readFileSync(join(f.ws.root, 'a.gd'), 'utf8')).toBe(expected)
-    const check = await execute('format', { files: ['a.gd'], check: true }, f.ws.root)
-    expect(check.error).toBeNull()
+    expect(await checkScripts(splitConstructor, `max-line-length: ${limit}\n`)).toBe(expected)
+  },
+)
+
+it.skipIf(!isolation).each([
+  { limit: columns(joinedItem) - 1, expected: splitList },
+  { limit: columns(joinedItem), expected: joinedList },
+])(
+  'joins a list item, trailing comma included, only within a lint limit of $limit columns',
+  async ({ limit, expected }) => {
+    const gdlintrc = `max-line-length: ${limit}\ntab-characters: 4\n`
+    expect(await checkScripts(splitList, gdlintrc)).toBe(expected)
+    expect(await checkScripts(expected, gdlintrc)).toBe(expected)
   },
 )
 
@@ -141,10 +203,7 @@ it('leaves a fitting constructor file with near-limit lines byte-for-byte unchan
   const f = fixture({
     'a.gd': fittingFile,
     'b.gd': joinedConstructor,
-    'joined.txt': joinedConstructor,
     'gdlintrc': 'max-line-length: 100\n',
-    'narrowed.txt': narrowedFile,
-    'split.txt': splitConstructor,
   })
   f.write(
     'godot-dev.json',
