@@ -116,7 +116,7 @@ export function throwIfOnlyBusy(results: readonly Readonly<StepResult>[]): void 
     'RESOURCE_BUSY',
     `verify reached no verdict: ${failures.map((r) => r.step).join(', ')} gave up waiting. ${first.message}`,
     { ...holders, steps: results },
-    true,
+    { retryable: true },
   )
 }
 

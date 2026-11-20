@@ -45,7 +45,9 @@ static func _pair(mine: String, other: String, a: Animation, b: Animation, top: 
 		theirs.erase(key)
 		if change.size() > 0:
 			differences.append(change)
-	differences.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return float(x.max) > float(y.max))
+	differences.sort_custom(
+		func(x: Dictionary, y: Dictionary) -> bool: return float(x.max) > float(y.max)
+	)
 	var only_theirs: Array = []
 	for key: String in theirs:
 		only_theirs.append(_label(b, int(theirs[key])))
@@ -62,14 +64,20 @@ static func _pair(mine: String, other: String, a: Animation, b: Animation, top: 
 
 
 static func _label(animation: Animation, track: int) -> String:
-	return "%s (%s)" % [animation.track_get_path(track), Common.TRACK_TYPES[animation.track_get_type(track)]]
+	return (
+		"%s (%s)"
+		% [animation.track_get_path(track), Common.TRACK_TYPES[animation.track_get_type(track)]]
+	)
 
 
 ## The largest difference between two matching transform tracks over the shorter clip: metres for
 ## position and scale, degrees for rotation; empty for other track types.
 static func _largest(a: Animation, track: int, b: Animation, other: int) -> Dictionary:
 	var type := a.track_get_type(track)
-	if type not in [Animation.TYPE_POSITION_3D, Animation.TYPE_ROTATION_3D, Animation.TYPE_SCALE_3D]:
+	if (
+		type
+		not in [Animation.TYPE_POSITION_3D, Animation.TYPE_ROTATION_3D, Animation.TYPE_SCALE_3D]
+	):
 		return {}
 	var length := minf(a.length, b.length)
 	var most := 0.0
@@ -79,11 +87,19 @@ static func _largest(a: Animation, track: int, b: Animation, other: int) -> Dict
 		var change := 0.0
 		match type:
 			Animation.TYPE_POSITION_3D:
-				change = a.position_track_interpolate(track, time).distance_to(b.position_track_interpolate(other, time))
+				change = a.position_track_interpolate(track, time).distance_to(
+					b.position_track_interpolate(other, time)
+				)
 			Animation.TYPE_ROTATION_3D:
-				change = rad_to_deg(a.rotation_track_interpolate(track, time).angle_to(b.rotation_track_interpolate(other, time)))
+				change = rad_to_deg(
+					a.rotation_track_interpolate(track, time).angle_to(
+						b.rotation_track_interpolate(other, time)
+					)
+				)
 			Animation.TYPE_SCALE_3D:
-				change = a.scale_track_interpolate(track, time).distance_to(b.scale_track_interpolate(other, time))
+				change = a.scale_track_interpolate(track, time).distance_to(
+					b.scale_track_interpolate(other, time)
+				)
 		if change > most:
 			most = change
 			at = time

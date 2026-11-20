@@ -122,7 +122,7 @@ function assertEditorImports(ctx: Context): void {
       'EDITOR_IMPORT_PENDING',
       'The open editor must import these assets.',
       missing,
-      true,
+      { retryable: true },
     )
 }
 
@@ -199,13 +199,13 @@ export async function ensureImportCache(ctx: Context): Promise<ImportCacheReport
         'STALE_CLASS_CACHE',
         `The class cache is stale for ${classes.join(', ')}, and the open editor owns it. Run godot-dev editor refresh, then retry.`,
         drift,
-        true,
+        { retryable: true },
       )
     throw new ToolError(
       'STALE_IMPORTS',
       `${assets.length} assets changed since their import (${firstNames(assets)}), and the open editor owns the import cache. Run godot-dev editor refresh, then retry.`,
       { assets },
-      true,
+      { retryable: true },
     )
   }
   await importProject(ctx, assets)

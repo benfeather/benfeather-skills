@@ -1,8 +1,8 @@
 extends SceneTree
-## godot-dev's stage runner for `scene shot`, `scene movie` and `scene trace`. Reads a JSON job from the file in
-## $GODOT_DEV_JOB, instances its scene as the current scene once the autoloads are up, runs the
-## job's setup script (`func setup(root: Node)`, may await) and then the job's mode. Writes what
-## it did as JSON to the job's `result` path and quits; `movie` leaves quitting to --quit-after.
+## godot-dev's stage runner for `scene shot`, `scene movie` and `scene trace`. Reads a JSON job
+## from the file in $GODOT_DEV_JOB, instances its scene as the current scene once the autoloads are
+## up, runs the job's setup script (`func setup(root: Node)`, may await) and then the job's mode.
+## Writes what it did as JSON to the job's `result` path and quits (`movie` at --quit-after).
 
 ## Jobs and results are JSON, so their Dictionaries and Arrays stay untyped.
 
@@ -21,6 +21,7 @@ var _csv: FileAccess
 var _frame := 0
 var _time := 0.0
 var _frames := 0
+
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -187,7 +188,8 @@ func _sample(delta: float) -> void:
 		var parts := _components(value, target[2])
 		if _frame == 0:
 			for part in parts:
-				_columns.append({"name": "%s.%s%s" % [target[1], target[2], part[0]], "wrap": part[2]})
+				var column := "%s.%s%s" % [target[1], target[2], part[0]]
+				_columns.append({"name": column, "wrap": part[2]})
 		for part in parts:
 			row.append("%.6f" % part[1])
 	if _frame == 0:
@@ -201,28 +203,39 @@ func _sample(delta: float) -> void:
 func _components(value: Variant, prop: String) -> Array:
 	# A sub-path (rotation:y) wraps as its property does.
 	var base := prop.get_slice(":", 0)
-	var wrap := 360.0 if base.ends_with("rotation_degrees") else (TAU if base.ends_with("rotation") else 0.0)
+	var turn := TAU if base.ends_with("rotation") else 0.0
+	var wrap := 360.0 if base.ends_with("rotation_degrees") else turn
+	var parts: Array = [[" (unsupported %s)" % type_string(typeof(value)), NAN, 0.0]]
 	match typeof(value):
 		TYPE_FLOAT, TYPE_INT, TYPE_BOOL:
-			return [["", float(value), wrap]]
+			parts = [["", float(value), wrap]]
 		TYPE_VECTOR2, TYPE_VECTOR2I:
-			return [[".x", value.x, wrap], [".y", value.y, wrap]]
+			parts = _axes(value, "xy", wrap)
 		TYPE_VECTOR3, TYPE_VECTOR3I:
-			return [[".x", value.x, wrap], [".y", value.y, wrap], [".z", value.z, wrap]]
+			parts = _axes(value, "xyz", wrap)
 		TYPE_VECTOR4, TYPE_VECTOR4I:
-			return [[".x", value.x, 0.0], [".y", value.y, 0.0], [".z", value.z, 0.0], [".w", value.w, 0.0]]
+			parts = _axes(value, "xyzw", 0.0)
 		TYPE_COLOR:
-			return [[".r", value.r, 0.0], [".g", value.g, 0.0], [".b", value.b, 0.0], [".a", value.a, 0.0]]
+			parts = _axes(value, "rgba", 0.0)
 		TYPE_QUATERNION:
-			return _euler(value.get_euler())
+			parts = _euler(value.get_euler())
 		TYPE_BASIS:
-			return _euler(value.orthonormalized().get_euler())
+			parts = _euler(value.orthonormalized().get_euler())
 		TYPE_TRANSFORM3D:
-			var origin: Vector3 = value.origin
-			return [[".x", origin.x, 0.0], [".y", origin.y, 0.0], [".z", origin.z, 0.0]] + _euler(value.basis.orthonormalized().get_euler())
+			var angles := _euler(value.basis.orthonormalized().get_euler())
+			parts = _axes(value.origin, "xyz", 0.0) + angles
 		TYPE_TRANSFORM2D:
-			return [[".x", value.origin.x, 0.0], [".y", value.origin.y, 0.0], [".rot", rad_to_deg(value.get_rotation()), 360.0]]
-	return [[" (unsupported %s)" % type_string(typeof(value)), NAN, 0.0]]
+			var angle := rad_to_deg(value.get_rotation())
+			parts = _axes(value.origin, "xy", 0.0) + [[".rot", angle, 360.0]]
+	return parts
+
+
+## [".name", component, wrap] for each component of a vector or colour, named by the letters.
+func _axes(value: Variant, names: String, wrap: float) -> Array:
+	var parts: Array = []
+	for index: int in names.length():
+		parts.append([".%s" % names[index], value[index], wrap])
+	return parts
 
 
 func _euler(radians: Vector3) -> Array:

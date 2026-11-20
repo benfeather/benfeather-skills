@@ -32,5 +32,8 @@ export function withNameHint(error: unknown, name: string, names: Iterable<strin
   const similar = [...names].filter((other) => other !== name && lastWord(other) === lastWord(name))
   if (similar.length === 0) return error
   const message = `${error.message} Did you mean: ${similar.join(', ')}?`
-  return new ToolError(error.code, message, error.details, error.retryable)
+  return new ToolError(error.code, message, error.details, {
+    retryable: error.retryable,
+    cause: error.cause,
+  })
 }

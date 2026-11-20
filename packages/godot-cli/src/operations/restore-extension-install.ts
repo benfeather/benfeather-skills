@@ -5,12 +5,16 @@ import { ToolError } from 'dev-runtime'
 import { normaliseExtension } from './normalise-extension.ts'
 import { readExtensionCopy } from './read-extension-copy.ts'
 
-/** A script the install wrote: its path, its prior bytes, what was written and its prior UID. */
+/**
+ * A script the install wrote: its path, its prior bytes, what was written and its prior UID, and
+ * whether the write failed partway.
+ */
 export type ExtensionWrite = {
   readonly file: string
   readonly copy: Buffer | null
   readonly stamped: Buffer
   readonly hadUid: boolean
+  readonly partial?: boolean
 }
 
 /** Puts back the script's prior bytes, or removes the script when it had none. */
@@ -19,8 +23,19 @@ function putBack(file: string, copy: Buffer | null): void {
   else writeFileSync(file, copy)
 }
 
-function restoreFile({ file, copy, stamped, hadUid }: ExtensionWrite): void {
+const holds = (written: Buffer | null, copy: Buffer | null) =>
+  written === null || copy === null ? written === copy : written.equals(copy)
+
+function restoreFile({ file, copy, stamped, hadUid, partial }: ExtensionWrite): void {
   const written = readExtensionCopy(file)
+  // A write that failed partway (a full disk, an I/O error) leaves bytes that are neither the
+  // prior copy nor ours, so it is put back unless it never began. Only the offline install knows
+  // which write failed: the editor's script_write batch doesn't say, so a script it left half
+  // written is kept like any other changed copy.
+  if (partial === true) {
+    if (!holds(written, copy)) putBack(file, copy)
+    return
+  }
   // Only roll back our own write: the editor or another tool may have changed it since.
   if (written !== null && !normaliseExtension(written).equals(stamped)) return
   putBack(file, copy)
@@ -58,10 +73,10 @@ function failureWith(failure: unknown, errors: readonly unknown[]): Error {
   const message = `${original.message} Rolling the install back also failed: ${rollback.join('; ')}`
   const all = new AggregateError([original, ...errors], message)
   if (!(failure instanceof ToolError)) return all
-  const wrapped = new ToolError(failure.code, message, failure.details, failure.retryable)
-  // ToolError's constructor takes no options, so the new error gets its cause after construction.
-  Object.defineProperty(wrapped, 'cause', { value: all, writable: true, configurable: true })
-  return wrapped
+  return new ToolError(failure.code, message, failure.details, {
+    retryable: failure.retryable,
+    cause: all,
+  })
 }
 
 /**

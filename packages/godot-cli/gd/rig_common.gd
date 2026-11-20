@@ -5,14 +5,24 @@ extends RefCounted
 
 const VALUE_CHARS := 120
 const TRACK_TYPES: Array[String] = [
-	"value", "position", "rotation", "scale", "blend_shape", "method", "bezier", "audio", "animation",
+	"value",
+	"position",
+	"rotation",
+	"scale",
+	"blend_shape",
+	"method",
+	"bezier",
+	"audio",
+	"animation",
 ]
 const LOOP_MODES: Array[String] = ["none", "linear", "pingpong"]
 
 
 ## The job file named by $GODOT_DEV_JOB, or an empty Dictionary when it can't be read.
 static func read_job() -> Dictionary:
-	var job: Variant = JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("GODOT_DEV_JOB")))
+	var job: Variant = JSON.parse_string(
+		FileAccess.get_file_as_string(OS.get_environment("GODOT_DEV_JOB"))
+	)
 	return job if job is Dictionary else {}
 
 
@@ -47,13 +57,19 @@ static func clips_of(target: Object, file: String) -> Dictionary:
 			var prefix: String = "%s:" % root.get_path_to(node) if players.size() > 1 else ""
 			var player := node as AnimationPlayer
 			for library_name: StringName in player.get_animation_library_list():
-				_add_library(found, prefix, String(library_name), player.get_animation_library(library_name))
+				_add_library(
+					found, prefix, String(library_name), player.get_animation_library(library_name)
+				)
 	return found
 
 
-static func _add_library(found: Dictionary, prefix: String, library_name: String, library: AnimationLibrary) -> void:
+static func _add_library(
+	found: Dictionary, prefix: String, library_name: String, library: AnimationLibrary
+) -> void:
 	for clip: StringName in library.get_animation_list():
-		var key: String = String(clip) if library_name.is_empty() else "%s/%s" % [library_name, clip]
+		var key: String = (
+			String(clip) if library_name.is_empty() else "%s/%s" % [library_name, clip]
+		)
 		found[prefix + key] = library.get_animation(clip)
 
 
@@ -92,7 +108,11 @@ static func show(value: Variant) -> String:
 		return "euler %s deg" % str(degrees(value))
 	if value is Resource:
 		var resource: Resource = value
-		return resource.resource_path if not resource.resource_path.is_empty() else "<%s>" % resource.get_class()
+		return (
+			resource.resource_path
+			if not resource.resource_path.is_empty()
+			else "<%s>" % resource.get_class()
+		)
 	var text := var_to_str(value).replace("\n", " ")
 	return text if text.length() <= VALUE_CHARS else text.substr(0, VALUE_CHARS) + "..."
 

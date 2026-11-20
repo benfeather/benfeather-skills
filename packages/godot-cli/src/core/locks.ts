@@ -176,7 +176,7 @@ async function waitInLine(
         'RESOURCE_BUSY',
         `${command} failed and did nothing: ${describeOwner(current, directory)}, and it was not freed within ${Math.round(waitMs / 1000)} s. ${waitAdvice(current, directory)}, then run ${command} again; a checkout runs one such operation at a time, so for runs at once use a worktree each, or queue this one behind with job start.`,
         current ?? null,
-        true,
+        { retryable: true },
       )
     if (waitMs > 5000 && current && announced !== current.token)
       announced = announce(command, deadline, current, directory)

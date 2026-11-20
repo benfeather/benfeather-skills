@@ -104,7 +104,7 @@ define({
         'JOB_WAIT_TIMEOUT',
         `Timed out after ${input.timeout} s. Job ${record.id} (${record.operation}) is still ${record.state}${slotWait}. Run ${retryCommand} to keep waiting.`,
         { ...jobRow(record), timeoutSeconds: input.timeout, retryCommand },
-        true,
+        { retryable: true },
       )
     }
     // Its process groups, a verify job's over a hundred, are job inspect's to list.

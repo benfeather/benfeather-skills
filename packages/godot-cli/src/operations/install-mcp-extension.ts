@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import { ToolError } from 'dev-runtime'
 
 import { helperRoot } from '../core/config.ts'
+import { installOrder } from './extension-order.ts'
 import { extensionProtocolMatches, type ProbeCall } from './extension-protocol-matches.ts'
 import { extensionSource, type ExtensionMatch } from './extension-source.ts'
 import { extensionPath } from './mcp-extension.ts'
@@ -109,8 +110,7 @@ function stateOf(match: ExtensionMatch, relation: Relation): ExtensionState {
 function writesFor(scripts: readonly Script[], mode: ExtensionInstallMode): readonly Script[] {
   const pending = scripts.filter(({ found }) => found !== 'current')
   if (mode.kind === 'addon' && mode.replace) return pending
-  const held = scripts.some(({ found }) => found === 'newer' || found === 'edited')
-  return held ? [] : pending
+  return holderOf(scripts) === undefined ? pending : []
 }
 
 async function installInEditor(
@@ -150,30 +150,49 @@ async function installOffline(
   missingDirs: readonly string[],
 ): Promise<void> {
   if (writes.length === 0) return
+  let current: Script | undefined
   try {
     mkdirSync(join(root, destination), { recursive: true })
-    for (const { file, stamped } of writes) writeFileSync(file, stamped)
+    for (const write of writes) {
+      current = write
+      writeFileSync(write.file, write.stamped)
+    }
   } catch (error) {
-    await restoreExtensionInstall(writes, missingDirs, error)
+    const attempted = writes.map((write) => ({ ...write, partial: write === current }))
+    await restoreExtensionInstall(attempted, missingDirs, error)
   }
 }
 
-function report(script: Script, installed: boolean, mode: ExtensionInstallMode): ExtensionOutcome {
+/** The copy that holds the bundle back: the first that is newer or edited, if any. */
+const holderOf = (scripts: readonly Script[]) =>
+  scripts.find(({ found }) => found === 'newer' || found === 'edited')
+
+function report(
+  script: Script,
+  installed: boolean,
+  mode: ExtensionInstallMode,
+  holder?: Script,
+): ExtensionOutcome {
   const { path, found } = script
   const skipped = mode.kind === 'addon' && !installed && found !== 'current'
-  const note = skipped ? `Skipped ${path} (${found}). ${recovery}` : null
+  const heldBy =
+    holder === undefined || holder === script ? '' : `, held by ${holder.path} (${holder.found})`
+  const note = skipped ? `Skipped ${path} (${found}${heldBy}). ${recovery}` : null
   return { path, found, installed, note }
 }
 
 /**
- * Installs the bundled extension scripts over a recognised older bundle or at vacant paths, as one
- * unit: while any copy is newer or edited, it writes none of them. The main script's VERSION dates
- * the bundle, and the editor's registered protocol is checked before a newer bundle is reused.
+ * Installs every script of the bundle folder over a recognised older bundle or at vacant paths, as
+ * one unit: while any copy is newer or edited, it writes none of them, and a skipped script's note
+ * names the copy that held it. Each script is written after the scripts it preloads. The main
+ * script's VERSION dates the bundle, and the editor's registered protocol is checked before a newer
+ * bundle is reused.
  *
  * @param root - Project checkout holding the extension.
  * @param mode - Editor callbacks or the offline add-on install's overwrite preference.
  * @param bundle - Directory containing godot-dev's shipped extension scripts.
- * @returns Each script's previous state, whether it was installed, and any skip note.
+ * @returns Each script's previous state, whether it was installed, and any skip note, in install
+ *   order.
  * @throws EXTENSION_PATH_BLOCKED when a non-directory or non-regular entry occupies the install
  *   path, in either mode. In editor mode, EXTENSION_UNRECOGNISED for an edited or unknown copy and
  *   EXTENSION_INCOMPATIBLE when a newer bundle's registered commands don't accept mode.tools.
@@ -187,15 +206,16 @@ export async function installMcpExtension(
   bundle = join(helperRoot, 'mcp_extension'),
 ): Promise<readonly ExtensionOutcome[]> {
   const missingDirs = missingDirectories(root)
-  const inspected = readdirSync(bundle, { withFileTypes: true })
+  const names = readdirSync(bundle, { withFileTypes: true })
     .filter((entry) => entry.isFile() && entry.name.endsWith('.gd'))
     .map(({ name }) => name)
-    .toSorted()
-    .map((name) => inspect(root, bundle, name))
+  const sources = new Map(names.map((name) => [name, readFileSync(join(bundle, name), 'utf8')]))
+  const inspected = installOrder(sources).map((name) => inspect(root, bundle, name))
   const relation = relationOf(inspected)
   const scripts = inspected.map((script) => ({ ...script, found: stateOf(script.match, relation) }))
   const writes = writesFor(scripts, mode)
   if (mode.kind === 'editor') await installInEditor(scripts, writes, missingDirs, mode)
   else await installOffline(root, writes, missingDirs)
-  return scripts.map((script) => report(script, writes.includes(script), mode))
+  const holder = holderOf(scripts)
+  return scripts.map((script) => report(script, writes.includes(script), mode, holder))
 }

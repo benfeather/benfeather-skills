@@ -8,6 +8,7 @@ import { installMcpExtension } from '../src/operations/install-mcp-extension.ts'
 import { extensionPath } from '../src/operations/mcp-extension.ts'
 import {
   addon,
+  mainOutcome,
   bundleWithHelper,
   cleanProjects,
   project,
@@ -278,7 +279,7 @@ it.each([
   'reports skipping an %s offline copy and replaces it with explicit opt-in',
   async (_case, copy) => {
     const { root, file } = project(copy)
-    const [result] = await installMcpExtension(root, addon)
+    const result = mainOutcome(await installMcpExtension(root, addon))
     expect(result?.note).toContain(extensionPath)
     expect(result?.note).toContain('mcp addon --replace-extension')
     expect(readCopy(file)).toBe(copy)
