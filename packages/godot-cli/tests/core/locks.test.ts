@@ -1,10 +1,10 @@
 import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { atomicJson, Job, isAbandoned, mutex } from 'dev-runtime'
-import { afterEach, expect, it } from 'vitest'
+import { atomicJson, Job, isAbandoned, mutex, readOwner } from 'dev-runtime'
+import { afterEach, expect, it, vi } from 'vitest'
 
-import { lease, leaseHandover, leaseHolder } from '../../src/core/locks.ts'
+import { claim, lease, leaseHandover, leaseHolder } from '../../src/core/locks.ts'
 import { fixture, restoreEnv } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
@@ -70,6 +70,34 @@ it("a child handed its parent's lease takes it at once, and leaves it held", asy
     release()
   }
   expect(leaseHandover(directory)).toEqual({})
+})
+
+it('a lease set down frees the checkout and is taken back under its owner; a handed-over one is never set down', async () => {
+  const f = fixture()
+  cleanup.push(f.close)
+  const directory = join(f.ws.state, 'locks/workspace')
+  const outer = await claim(directory, 'merge')
+  const token = readOwner(directory)?.token
+  outer.setDown()
+  expect(leaseHolder(directory)).toBeNull()
+  const format = await lease(directory, 'format')
+  format()
+  await outer.takeBack()
+  expect(readOwner(directory)?.token).toBe(token)
+  const saved = process.env['GODOT_DEV_LEASE_HELD']
+  process.env['GODOT_DEV_LEASE_HELD'] = token
+  try {
+    // A handed-over lease is the parent's: the child never lets it go.
+    const inner = await claim(directory, 'scenario run')
+    inner.setDown()
+    expect(readOwner(directory)?.token).toBe(token)
+    inner.release()
+    expect(readOwner(directory)?.token).toBe(token)
+  } finally {
+    restoreEnv('GODOT_DEV_LEASE_HELD', saved)
+    outer.release()
+  }
+  expect(leaseHolder(directory)).toBeNull()
 })
 
 it('a lock its holder released as another looked is gone, not stale, and churn never fails', async () => {
@@ -140,4 +168,40 @@ it('a waiter with no time limit waits its turn', async () => {
   release()
   ;(await waiting)()
   expect(existsSync(directory)).toBe(false)
+})
+
+it('a lease taken back goes ahead of the line, waiting only for the holder, and says what idles meanwhile', async () => {
+  const f = setup()
+  const directory = join(f.ws.state, 'locks/workspace')
+  const said = vi.spyOn(console, 'error').mockImplementation(() => {})
+  // Every ticket joins in the same millisecond, so only the take-back's place orders them.
+  const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now())
+  try {
+    // Taken with no wait, as outside a job: its take-back still waits out the holder.
+    const drawn = await claim(directory, 'scenario run')
+    drawn.setDown()
+    const format = await lease(directory, 'format')
+    const order: string[] = []
+    const queued = (async () => {
+      const done = await lease(directory, 'verify', undefined, 10_000)
+      order.push('verify')
+      done()
+    })()
+    await Bun.sleep(100)
+    const back = (async () => {
+      await drawn.takeBack({ meanwhile: 'the GPU it holds sits idle meanwhile' })
+      order.push('scenario run')
+      drawn.release()
+    })()
+    await Bun.sleep(100)
+    format()
+    await Promise.all([queued, back])
+    expect(order).toEqual(['scenario run', 'verify'])
+    expect(said.mock.calls.flat().join('\n')).toMatch(
+      /scenario run: waiting its turn for the checkout lease, which format .*; the GPU it holds sits idle meanwhile/u,
+    )
+  } finally {
+    now.mockRestore()
+    said.mockRestore()
+  }
 })

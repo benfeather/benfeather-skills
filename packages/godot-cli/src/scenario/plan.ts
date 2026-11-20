@@ -36,7 +36,7 @@ export const scenarioInput = z
       .enum(renders)
       .optional()
       .describe(
-        `How copies draw: headless, or each on a private virtual display of its own with software Vulkan or the GPU; gpu waits for the machine's GPU lease, one such run at a time. Default: the recipe's render if it pins one (aa_lod_shots pins gpu), else gpu for a recipe that takes shots or a run given --video, else headless, or software with --out. A recipe that takes shots, or a --video, refuses headless. ${vulkanPinning}`,
+        `How copies draw: headless, or each on a private virtual display of its own with software Vulkan or the GPU; gpu waits for the machine's GPU lease, one such run at a time. Default: the recipe's render if it pins one (aa_lod_shots pins gpu), else gpu for a recipe that takes shots or a run given --video, else headless, or software with --out. A recipe that takes shots, or a --video, refuses headless. Software suits small scenes only: llvmpipe takes minutes a frame over a large level, so a copy drawn in software that logs a second hitch over 30 s, or hitches summing over 90 s, before its scenario's first step stops the run, saying so; play a large level with --render gpu (and a --wait long enough for the GPU queue). ${vulkanPinning}`,
       ),
     headlessClients: z
       .boolean()

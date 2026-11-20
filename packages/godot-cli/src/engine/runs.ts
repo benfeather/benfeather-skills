@@ -1,16 +1,17 @@
-import { withGpu, run, requireSuccess, withSlots } from 'dev-runtime'
+import { run, requireSuccess, withSlots } from 'dev-runtime'
 import { z } from 'zod'
 
 import { config } from '../core/config.ts'
 import { godotPool } from '../core/engine-limits.ts'
 import { privateCommand } from '../core/environment.ts'
+import { withGpuTurn } from '../core/gpu-turn.ts'
 import { define, jobOf } from '../core/operations.ts'
 import { vulkanPinning } from './visuals.ts'
 
 define({
   name: 'network run',
   description:
-    "Run a command in a private network namespace with loopback up, so a Godot run in it binds none of the editor's or other agents' ports; the command follows --. It takes one slot of the machine's Godot pool and, with --mode gpu, first the machine's GPU lease, which one run holds at a time across every checkout and repository, so frame times are never taken while another job draws: it waits its turn and says which job holds it. A godot-dev launch inside it inherits both rather than taking them again.",
+    "Run a command in a private network namespace with loopback up, so a Godot run in it binds none of the editor's or other agents' ports; the command follows --. It takes one slot of the machine's Godot pool and, with --mode gpu, first the machine's GPU lease, which one run holds at a time across every checkout and repository, so frame times are never taken while another job draws: it waits its turn and says which job holds it. That wait can outlast a shell's foreground timeout, which kills the run and loses its place: start a --mode gpu run with job start, which waits its turn however long, and follow it with job wait. A godot-dev launch inside it inherits both rather than taking them again.",
   schema: z
     .object({
       forward: z
@@ -42,7 +43,7 @@ define({
 define({
   name: 'render run',
   description:
-    "Run a command on a private virtual display, so a Godot copy can draw and save screenshots without the human's screen; the command follows --. An engine run inside it draws on its display unless given render. It takes one slot of the machine's Godot pool and, with --mode gpu, first the machine's GPU lease, which one run holds at a time across every checkout and repository, so frame times are never taken while another job draws: it waits its turn and says which job holds it. A godot-dev launch inside it inherits both rather than taking them again.",
+    "Run a command on a private virtual display, so a Godot copy can draw and save screenshots without the human's screen; the command follows --. An engine run inside it draws on its display unless given render. It takes one slot of the machine's Godot pool and, with --mode gpu, first the machine's GPU lease, which one run holds at a time across every checkout and repository, so frame times are never taken while another job draws: it waits its turn and says which job holds it. That wait can outlast a shell's foreground timeout, which kills the run and loses its place: start a --mode gpu run with job start, which waits its turn however long, and follow it with job wait. A godot-dev launch inside it inherits both rather than taking them again.",
   schema: z
     .object({
       forward: z
@@ -67,7 +68,7 @@ define({
   handler: async (ctx, input) => {
     const { withDisplay } = await import('./visuals.ts')
     const { markProvidedDisplay } = await import('./provided-display.ts')
-    return withGpu(ctx.ws, input.mode, ctx, (gpuEnv) =>
+    return withGpuTurn(ctx, input.mode, ctx, (gpuEnv) =>
       withSlots(
         ctx.ws,
         1,

@@ -72,13 +72,8 @@ function waitAdvice(owner: Owner | undefined, directory: string): string {
  * A waiter's place in line for a lease: a file in `<lease>.queue/` named for when it joined, so the
  * lease goes to its waiters in the order they asked, not to whichever polls first.
  */
-function joinLine(directory: string, owner: Owner): string {
-  const ticket = join(
-    `${directory}.queue`,
-    `${String(Date.now()).padStart(15, '0')}-${owner.token}.json`,
-  )
-  atomicJson(ticket, owner)
-  return ticket
+function ticketFor(directory: string, owner: Owner): string {
+  return join(`${directory}.queue`, `${String(Date.now()).padStart(15, '0')}-${owner.token}.json`)
 }
 
 /** Whether a ticket is first in line, dropping the tickets of waiters that died waiting. */
@@ -102,12 +97,21 @@ export function leaseHolder(directory: string): string | null {
 
 // A long wait says what it waits behind, and again when another holder takes the lease, so it is
 // not mistaken for a hang.
-function announce(command: string, deadline: number, owner: Owner, directory: string): string {
+function announce(
+  command: string,
+  deadline: number,
+  {
+    owner,
+    directory,
+    meanwhile,
+  }: Readonly<{ owner: Owner; directory: string; meanwhile?: string | undefined }>,
+): string {
   const holder = describeOwner(owner, directory).replace(/ holds the lease .*$/u, '')
   const more = Number.isFinite(deadline)
     ? `up to ${Math.max(0, Math.round((deadline - Date.now()) / 1000))} s more`
     : 'its turn'
-  console.error(`${command}: waiting ${more} for the checkout lease, which ${holder} holds`)
+  const idle = meanwhile === undefined ? '' : `; ${meanwhile}`
+  console.error(`${command}: waiting ${more} for the checkout lease, which ${holder} holds${idle}`)
   return owner.token
 }
 
@@ -127,6 +131,23 @@ function handedOver(directory: string): boolean {
 }
 
 /**
+ * A checkout lease this process holds. `release` lets it go for good, at the operation's end;
+ * `setDown` lets it go while the holder waits on something slower, so the checkout's other
+ * operations run meanwhile, and `takeBack` takes it again at its first take's place in line, the
+ * front, so it waits only for whoever holds it now, however long that takes, saying what sits idle
+ * `meanwhile`. A lease handed over by a parent (leaseHandover, `handedOver`) is the parent's: this
+ * process never lets it go, so release, setDown and takeBack leave it held.
+ */
+export interface HeldLease {
+  readonly handedOver: boolean
+  readonly release: () => void
+  readonly setDown: () => void
+  readonly takeBack: (
+    options?: Readonly<{ signal?: AbortSignal | undefined; meanwhile?: string }>,
+  ) => Promise<void>
+}
+
+/**
  * Takes the checkout lease at `directory` for `command`, waiting in line up to `waitMs` (Infinity
  * for a queued job), else RESOURCE_BUSY naming the holder. Returns its release.
  */
@@ -136,36 +157,79 @@ export async function lease(
   signal?: AbortSignal,
   waitMs = 0,
 ): Promise<() => void> {
+  return (await claim(directory, command, signal, waitMs)).release
+}
+
+const keepHeld = () => {}
+
+/** Takes the checkout lease as `lease` does, returning it whole (HeldLease). */
+export async function claim(
+  directory: string,
+  command: string,
+  signal?: AbortSignal,
+  waitMs = 0,
+): Promise<HeldLease> {
   mkdirSync(join(directory, '..'), { recursive: true })
-  if (handedOver(directory)) return () => {}
+  if (handedOver(directory))
+    return {
+      handedOver: true,
+      release: keepHeld,
+      setDown: keepHeld,
+      takeBack: () => Promise.resolve(),
+    }
   const owner = newOwner(command)
-  const ticket = joinLine(directory, owner)
-  try {
-    return await waitInLine(directory, owner, ticket, { waitMs, signal })
-  } finally {
-    rmSync(ticket, { force: true })
+  const ticket = ticketFor(directory, owner)
+  const wait = async (place: string, options: WaitOptions) => {
+    atomicJson(place, owner)
+    try {
+      await waitInLine(directory, owner, place, options)
+    } finally {
+      rmSync(place, { force: true })
+    }
+  }
+  await wait(ticket, { waitMs, signal })
+  let held = true
+  const setDown = () => {
+    if (held) releaseLock(directory, owner.token)
+    held = false
+  }
+  return {
+    handedOver: false,
+    release: setDown,
+    setDown,
+    takeBack: async ({ signal: stop, meanwhile } = {}) => {
+      if (held) return
+      // The first take's time, older than every live waiter's, puts it first in line; the second
+      // dash sorts it before a waiter's token that joined in the same millisecond.
+      const back = ticket.replace(/-(?=[^/]*$)/u, '--')
+      await wait(back, { waitMs: Number.POSITIVE_INFINITY, signal: stop, meanwhile })
+      held = true
+    },
   }
 }
 
+type WaitOptions = Readonly<{
+  waitMs: number
+  signal?: AbortSignal | undefined
+  meanwhile?: string | undefined
+}>
+
 /**
- * Takes the lease once the ticket is first in line and the lease is free, within waitMs (Infinity
- * for a job queued to wait its turn).
+ * Takes the lease for `owner` once the ticket is first in line and the lease is free, within waitMs
+ * (Infinity for a job queued to wait its turn).
  */
 async function waitInLine(
   directory: string,
   owner: Owner,
   ticket: string,
-  { waitMs, signal }: Readonly<{ waitMs: number; signal?: AbortSignal | undefined }>,
-): Promise<() => void> {
+  { waitMs, signal, meanwhile }: WaitOptions,
+): Promise<void> {
   const { command } = owner
   const deadline = Date.now() + waitMs
   let announced: string | undefined
   for (;;) {
     signal?.throwIfAborted()
-    if (isFirstInLine(ticket) && takeLock(directory, owner))
-      return () => {
-        releaseLock(directory, owner.token)
-      }
+    if (isFirstInLine(ticket) && takeLock(directory, owner)) return
     const current = readOwner(directory)
     if (isStale(directory, current)) {
       recoverLock(directory)
@@ -179,7 +243,7 @@ async function waitInLine(
         { retryable: true },
       )
     if (waitMs > 5000 && current && announced !== current.token)
-      announced = announce(command, deadline, current, directory)
+      announced = announce(command, deadline, { owner: current, directory, meanwhile })
     await Bun.sleep(50)
   }
 }

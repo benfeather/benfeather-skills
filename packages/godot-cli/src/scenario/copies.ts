@@ -6,8 +6,10 @@ import type { ProjectConfig } from '../core/config.ts'
 import { compileErrors } from '../engine/godot.ts'
 import { withDisplay, type Environment, type Render } from '../engine/visuals.ts'
 import { lateJoinerRisk, type RecipeView } from './recipes.ts'
+import { stallMessage } from './stall-message.ts'
 import { analyzeCopy, outputOf, type ProcessView } from './verdict.ts'
 import { copyFrames, type VideoWork } from './video.ts'
+import { watchStall } from './watch-stall.ts'
 
 /** The profile's scenario settings, as a run reads them. */
 export type NetworkView = Readonly<
@@ -116,6 +118,9 @@ class CopyGroup {
   // The first copy to fail, and when the others were stopped for it.
   private failed: string | undefined
   private stoppedAt: number | undefined
+  // Why the run stopped when a copy drawn in software stalled (stallMessage), and the watches.
+  private stalledWith = ''
+  private readonly unwatch: (() => void)[] = []
 
   private readonly work: ScenarioWork
   private readonly env: Environment
@@ -124,6 +129,10 @@ class CopyGroup {
     this.work = work
     this.env = env
     this.deadline = Date.now() + work.timeout * 1000
+  }
+  /** Why the run stopped when a copy drawn in software stalled, or empty. */
+  get stalled(): string {
+    return this.stalledWith
   }
 
   /** Starts the host, then once it is up its early peers and the client, and waits for them all. */
@@ -155,6 +164,7 @@ class CopyGroup {
   /** Stops every copy still running and waits for them all to end. */
   async settle(): Promise<void> {
     if (this.grace) clearTimeout(this.grace)
+    for (const stop of this.unwatch) stop()
     this.controller.abort()
     await Promise.allSettled(this.copies.map((copy) => copy.task))
   }
@@ -209,6 +219,14 @@ class CopyGroup {
       this.ended(role, result)
       return result
     })()
+    if (copyRender(work, role) === 'software')
+      this.unwatch.push(
+        watchStall(join(work.directory, `${role}.log`), (line) => {
+          this.stalledWith ||= stallMessage(role, line)
+          this.failed ??= role
+          this.stopOthers()
+        }),
+      )
     // Keep rejection observed while startup waits; all results are collected in settle.
     void Promise.allSettled([copy.task])
     this.copies.push(copy)
@@ -305,5 +323,6 @@ export async function scenarioWorker(
     signal.removeEventListener('abort', abort)
   }
   const copies = await group.reports()
-  return { copies, ...(failure === '' ? {} : { error: failure }) }
+  const error = failure || group.stalled
+  return { copies, ...(error === '' ? {} : { error }) }
 }

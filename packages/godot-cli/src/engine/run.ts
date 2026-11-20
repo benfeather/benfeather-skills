@@ -1,42 +1,13 @@
-import { ToolError, withGpu } from 'dev-runtime'
+import { ToolError } from 'dev-runtime'
 import { z } from 'zod'
 
-import { engine } from '../core/environment.ts'
-import { define, type Context, jobOf } from '../core/operations.ts'
+import { define } from '../core/operations.ts'
 import { importCacheNote, ensureImportCache } from './godot.ts'
+import { runEngine } from './run-engine.ts'
 import { engineRunLog, grepPattern, runLines } from './run-output.ts'
-import { displayPlan, throughRunner } from './run-plan.ts'
 import { engineRunText } from './run-text.ts'
-import { engineRunStop, requireEngineRun } from './run-verdict.ts'
-import { renders, type Render, vulkanPinning, withDisplay } from './visuals.ts'
-
-/** An engine run's input, as runEngine needs it. */
-type EngineRunInput = Readonly<{
-  forward: readonly string[]
-  timeout: number
-  allowErrors: boolean
-  render?: Render | undefined
-}>
-
-/**
- * Godot on the arguments, through the script runner, where displayPlan says (holding the GPU lease
- * for gpu), stopped at the first line engineRunStop names.
- */
-function runEngine(ctx: Context, input: EngineRunInput) {
-  const plan = displayPlan(input.forward, ctx.env, input.render)
-  const { forward, env } = throughRunner(plan.forward, ctx.env)
-  return withGpu(ctx.ws, plan.render, { env, signal: ctx.signal }, (leased) =>
-    withDisplay(plan.render, leased, ctx.signal, (drawn) =>
-      engine(ctx.ws, forward, {
-        env: { ...drawn },
-        signal: ctx.signal,
-        log: jobOf(ctx).log('engine'),
-        timeoutMs: input.timeout * 1000,
-        failPattern: engineRunStop(input.allowErrors),
-      }),
-    ),
-  )
-}
+import { requireEngineRun } from './run-verdict.ts'
+import { renders, vulkanPinning } from './visuals.ts'
 
 define({
   name: 'engine run',
