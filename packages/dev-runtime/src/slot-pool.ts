@@ -74,6 +74,9 @@ export function poolSize(configured?: Readonly<SizeSetting>): { size: number; so
 /** A launch's processes inherit its grant through this variable: a nested launch takes none. */
 export const heldVariable = 'GODOT_DEV_SLOTS_HELD'
 
+/** The variable naming the GPU lease grant a launch runs inside. */
+export const gpuHeldVariable = 'GODOT_DEV_GPU_HELD'
+
 /**
  * A pool to take slots of: where its records live, its size and where that came from, the variable
  * a launch's processes inherit a grant through, and what a waiter waits for, for its message (`3 of
@@ -215,7 +218,7 @@ export function gpuPool(): Pool {
     directory: join(poolsRoot(), 'gpu'),
     size: 1,
     source: 'the one graphics card',
-    variable: 'GODOT_DEV_GPU_HELD',
+    variable: gpuHeldVariable,
     wanted: () => 'the GPU',
     kind: 'gpu',
   }

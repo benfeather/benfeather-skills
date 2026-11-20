@@ -1,0 +1,29 @@
+// A job as a run in another pid namespace (a sandbox, or a run escalated out of one) records it.
+import { readFileSync, utimesSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { Job, type Workspace } from '../src/index.ts'
+import { jobHeartbeat } from '../src/job-heartbeat.ts'
+
+/** A pid namespace other than this process's. */
+export const elsewhere = '0:1'
+
+/**
+ * A running job whose owner, a pid this namespace can't see, runs in another pid namespace, its
+ * heartbeat fresh. Returns its ID and folder.
+ */
+export function foreignJob(ws: Readonly<Workspace>): { id: string; directory: string } {
+  const job = new Job(ws, 'render', {})
+  job.finish('passed', null)
+  const path = join(job.directory, 'job.json')
+  const record = JSON.parse(readFileSync(path, 'utf8')) as object
+  const owner = { pid: 2147483647, identity: 'absent', namespace: elsewhere }
+  writeFileSync(path, JSON.stringify({ ...record, ...owner, state: 'running', finishedAt: null }))
+  return { id: job.record.id, directory: job.directory }
+}
+
+/** Sets the heartbeat of the job in `directory` as last touched `ageMs` ago. */
+export function beatAgo(directory: string, ageMs: number): void {
+  const at = new Date(Date.now() - ageMs)
+  utimesSync(jobHeartbeat(directory), at, at)
+}

@@ -2,7 +2,9 @@
 // run under. One slot pool per repository and one GPU lease for the machine, shared by every tool;
 // memory limits backed by a watchdog and a systemd scope; processes and the jobs that own them.
 
-export { cancelJob, dedicateToJob, Job, jobSignal, jobVariable, runningJob } from './jobs.ts'
+export { cancelJob } from './job-cancel.ts'
+export type { CancelledJob, UnverifiedCancel } from './job-cancel.ts'
+export { dedicateToJob, Job, jobSignal, jobVariable, runningJob } from './jobs.ts'
 export type { JobOptions } from './jobs.ts'
 export {
   inspectJob,
@@ -25,6 +27,7 @@ export {
   before,
   describeHolders,
   describeWait,
+  gpuHeldVariable,
   gpuPool,
   heldVariable,
   poolDirectory,
@@ -77,6 +80,7 @@ export { cleanEnv, git, inCommitHook } from './git.ts'
 export { changedFiles, files, provenance } from './workspace.ts'
 export type { Workspace } from './workspace.ts'
 export { alive, processIdentity } from './process-identity.ts'
+export { pidNamespace } from './pid-namespace.ts'
 export {
   isAbandoned,
   isStale,

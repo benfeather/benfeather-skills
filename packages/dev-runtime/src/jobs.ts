@@ -2,21 +2,14 @@
 // runs, which a launch inside one (by GODOT_DEV_JOB_DIR) finds to mark it waiting or stop with it.
 
 import { randomUUID } from 'node:crypto'
-import { existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { fileHash } from './file-hash.ts'
+import { artifactHashes } from './artifact-hashes.ts'
 import { publishJobLink } from './job-link.ts'
-import {
-  inspectJob,
-  jobDirectory,
-  listJobs,
-  signalChildren,
-  unsettled,
-  type JobRecord,
-} from './job-store.ts'
+import { jobPoll } from './job-poll.ts'
+import { listJobs, type JobRecord } from './job-store.ts'
 import { atomicJson } from './json-file.ts'
-import { alive, processIdentity } from './process-identity.ts'
+import { processRecord } from './process-record.ts'
 import { ToolError } from './tool-error.ts'
 import { provenance, type Workspace } from './workspace.ts'
 
@@ -54,14 +47,14 @@ export function runningJob(directory: string | undefined): Job | undefined {
   return directory !== undefined && directory !== '' ? running.get(directory) : undefined
 }
 
-const cancelRequest = (directory: string) => join(directory, 'cancel.json')
-
 /** A running job: its folder and record, kept as it goes, and its cancellation. */
 export class Job {
   readonly directory: string
   readonly record: JobRecord
   private readonly controller = new AbortController()
   private readonly poll: ReturnType<typeof setInterval>
+  /** Whether the job should cancel: asked to, or the job it was started inside has ended. */
+  private readonly due: () => boolean
   /** A queued job waits for the checkout lease, cancellable by its ID, until `begin()`. */
   readonly ws: Workspace
   constructor(ws: Workspace, operation: string, input: unknown, options: JobOptions = {}) {
@@ -78,8 +71,7 @@ export class Job {
       input,
       workspace: ws.root,
       state: queued ? 'queued' : 'running',
-      pid: process.pid,
-      identity: processIdentity(process.pid),
+      ...processRecord(process.pid),
       dedicated,
       startedAt: new Date().toISOString(),
       ...(queued ? { queuedAt: new Date().toISOString() } : {}),
@@ -94,11 +86,21 @@ export class Job {
     this.save()
     options.prune?.(previous)
     running.set(this.directory, this)
+    // A run started inside another job (network run -- render run) ends with it: a cancelled or
+    // timed-out wrapper's inner run must not start once its wait for the GPU or a slot ends.
+    this.due = jobPoll(this.directory, process.env[jobVariable])
     // `job cancel` from another process asks through a file: a host must never be signalled.
     this.poll = setInterval(() => {
-      if (existsSync(cancelRequest(this.directory))) this.cancel()
+      this.refresh()
     }, 200)
     this.poll.unref()
+  }
+  /**
+   * Cancels the job now if a cancel request, or its wrapper's end, waits to be seen, and keeps its
+   * heartbeat.
+   */
+  refresh(): void {
+    if (this.due()) this.cancel()
   }
   /** The job holds the checkout lease: it runs from now, on the sources as they are now. */
   begin(): void {
@@ -182,42 +184,11 @@ export class Job {
     }
     this.record.sourceChanged =
       JSON.stringify(this.record.provenance) !== JSON.stringify(this.record.finalProvenance)
-    this.record.artifactHashes = Object.fromEntries(
-      this.record.artifacts
-        .filter((path) => existsSync(path) && statSync(path).isFile())
-        .map((path) => [path, fileHash(path)]),
-    )
+    this.record.artifactHashes = artifactHashes(this.record.artifacts)
     // A cancel request reaches the job, not the caller's signal: its failure is the cancellation.
     this.record.state = this.signal.aborted && state === 'failed' ? 'cancelled' : state
     this.record.result = result
     this.record.finishedAt = new Date().toISOString()
     this.save()
   }
-}
-
-/**
- * Cancels a running job. A dedicated job worker gets SIGTERM; any other owner (the CLI, the MCP
- * server) gets a cancel request it polls, so the host itself is never signalled. When the owner has
- * not settled the job within `waitMs`, its process groups get SIGTERM directly.
- */
-export async function cancelJob(ws: Workspace, id: string, waitMs = 10_000): Promise<JobRecord> {
-  const job = inspectJob(ws, id)
-  if (!unsettled(job)) return job
-  const directory = jobDirectory(ws, id)
-  const local = running.get(directory)
-  if (local === undefined) {
-    atomicJson(cancelRequest(directory), {
-      requestedAt: new Date().toISOString(),
-      pid: process.pid,
-    })
-    if (job.dedicated === true && alive(job.pid, job.identity)) process.kill(job.pid, 'SIGTERM')
-  } else local.cancel()
-  const deadline = Date.now() + waitMs
-  let current = inspectJob(ws, id)
-  while (unsettled(current) && Date.now() < deadline) {
-    await Bun.sleep(100)
-    current = inspectJob(ws, id)
-  }
-  if (unsettled(current)) signalChildren(ws, id, 'SIGTERM')
-  return current
 }

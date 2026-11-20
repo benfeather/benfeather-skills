@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
-import { launchWorker } from '../src/index.ts'
+import { gpuHeldVariable, heldVariable, jobVariable, launchWorker } from '../src/index.ts'
 import { checkout } from './fixtures.ts'
 
 const closing: (() => void)[] = []
@@ -38,4 +38,26 @@ it('a worker whose job failed to start answers with its error', async () => {
     `await Bun.write(marker, JSON.stringify({ ok: false, jobId: null, error: { code: 'LOW_MEMORY', message: 'Too little memory.', details: null } }))`,
   )
   await expect(launching).rejects.toMatchObject({ code: 'LOW_MEMORY' })
+})
+
+it('a worker started inside a job runs apart from it and holds none of its grants', async () => {
+  const { ws, close } = checkout()
+  closing.push(close)
+  const script = join(ws.root, 'worker.ts')
+  const inherited = [jobVariable, heldVariable, gpuHeldVariable, 'CALLER_LEASE_HELD']
+  writeFileSync(
+    script,
+    `const [, marker] = process.argv.slice(2)
+const seen = ${JSON.stringify(inherited)}.filter((name) => process.env[name] !== undefined)
+await Bun.write(marker, JSON.stringify({ version: 1, jobId: seen.join(',') || 'apart', state: 'running' }))\n`,
+  )
+  const env = { ...process.env, ...Object.fromEntries(inherited.map((name) => [name, 'wrapper'])) }
+  const launched = await launchWorker({
+    ws,
+    script,
+    request: {},
+    env,
+    handovers: ['CALLER_LEASE_HELD'],
+  })
+  expect(launched.started?.jobId).toBe('apart')
 })

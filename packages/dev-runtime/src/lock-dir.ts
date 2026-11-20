@@ -14,13 +14,19 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 
-import { alive, processIdentity } from './process-identity.ts'
+import { beatLock } from './lock-heartbeat.ts'
+import { observable } from './observable.ts'
+import { alive } from './process-identity.ts'
+import { processRecord } from './process-record.ts'
+import { staleHeartbeat } from './stale-heartbeat.ts'
 import { ToolError } from './tool-error.ts'
 
 /** Who holds a lock: its process, a token for this take, its command and when it took it. */
 export interface LockOwner {
   readonly pid: number
   readonly identity: string
+  /** The pid namespace `pid` was recorded in; absent in records written before it. */
+  readonly namespace?: string
   readonly token: string
   readonly command: string
   readonly startedAt: string
@@ -29,8 +35,7 @@ export interface LockOwner {
 /** This process as the owner of a new take, for `command`. */
 export function newOwner(command: string): LockOwner {
   return {
-    pid: process.pid,
-    identity: processIdentity(process.pid),
+    ...processRecord(process.pid),
     token: randomUUID(),
     command,
     startedAt: new Date().toISOString(),
@@ -73,9 +78,14 @@ export function isAbandoned(directory: string): boolean {
   }
 }
 
-/** Whether a lock's holder is gone: dead, or never wrote its owner.json. */
+/**
+ * Whether a lock's holder is gone: dead, or never wrote its owner.json. A holder in a pid namespace
+ * this process can't see is dead once its owner.json, which it touches while it holds, goes stale.
+ */
 export function isStale(directory: string, current: LockOwner | undefined): boolean {
-  return current === undefined ? isAbandoned(directory) : !alive(current.pid, current.identity)
+  if (current === undefined) return isAbandoned(directory)
+  if (observable(current)) return !alive(current.pid, current.identity)
+  return staleHeartbeat(join(directory, 'owner.json'))
 }
 
 /** Takes the lock for `owner` when it is free; false when another holds it. */
@@ -100,6 +110,7 @@ function claimLock(directory: string, owner: LockOwner): boolean {
   try {
     writeFileSync(temp, `${JSON.stringify(owner, null, 2)}\n`, { mode: 0o600 })
     linkSync(temp, file)
+    beatLock(directory, owner.token)
     return true
   } catch (error) {
     const code = errorCode(error)

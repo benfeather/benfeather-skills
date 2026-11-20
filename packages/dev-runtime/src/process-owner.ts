@@ -6,9 +6,9 @@ import { basename, dirname, join } from 'node:path'
 
 import { cleanEnv } from './git.ts'
 import { childJobMarkerVariable, readJobLink } from './job-link.ts'
-import { jobSignal, jobVariable } from './jobs.ts'
+import { jobSignal, jobVariable, runningJob } from './jobs.ts'
 import { atomicJson } from './json-file.ts'
-import { processIdentity } from './process-identity.ts'
+import { processRecord } from './process-record.ts'
 import type { ProcessOptions } from './process.ts'
 
 /** Gives each tracked launch its own registration marker, including before its PID is known. */
@@ -36,10 +36,9 @@ export function ownProcess(
   const marker = basename(registration)
   const ownership = join(directory, `${pid}.json`)
   const childRecord = {
-    pid,
+    ...processRecord(pid),
     // Detached children lead their own group, which holds every descendant that stays in it.
     pgid: pid,
-    identity: processIdentity(pid),
     active: true,
     command,
     marker,
@@ -50,10 +49,14 @@ export function ownProcess(
   }
 }
 
-/** The signal that stops a run: its caller's, and its job's own when the run is in a job. */
+/**
+ * The signal that stops a run: its caller's, and its job's own when the run is in a job, which is
+ * first brought up to date (Job.refresh), so a run never starts in a job already cancelled.
+ */
 export function stopSignal(
   options: Readonly<Pick<ProcessOptions, 'env' | 'signal'>>,
 ): AbortSignal | undefined {
+  runningJob(options.env?.[jobVariable])?.refresh()
   const cancelled = jobSignal(options.env?.[jobVariable])
   if (!cancelled) return options.signal
   return options.signal ? AbortSignal.any([options.signal, cancelled]) : cancelled

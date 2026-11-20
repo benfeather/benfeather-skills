@@ -66,7 +66,7 @@ export async function startJob(
 }
 
 /** The job's row: its ID, command, state, times, and what it waits for. */
-function jobRow(ws: Workspace, job: Readonly<JobRecord>): unknown {
+function jobRow(ws: Workspace, job: Readonly<JobRecord>): Readonly<Record<string, unknown>> {
   return {
     id: job.id,
     operation: job.operation,
@@ -92,19 +92,21 @@ export async function waitJob(
       jobRow(ws, job),
       { retryable: true },
     )
-  return { ...(jobRow(ws, job) as object), result: job.result }
+  return { ...jobRow(ws, job), result: job.result }
 }
 
 /** One job's row and result, or every job's row, newest first. */
 export function jobStatus(ws: Workspace, id?: string): unknown {
   if (id !== undefined) {
     const job = inspectJob(ws, id)
-    return { ...(jobRow(ws, job) as object), result: job.result }
+    return { ...jobRow(ws, job), result: job.result }
   }
   return listJobs(ws).map((job) => jobRow(ws, job))
 }
 
 /** Cancels the job, stopping its Blender, and returns its row once it settles. */
 export async function stopJob(ws: Workspace, id: string): Promise<unknown> {
-  return jobRow(ws, await cancelJob(ws, id))
+  const job = await cancelJob(ws, id)
+  const row = jobRow(ws, job)
+  return job.unverified === undefined ? row : { ...row, unverified: job.unverified }
 }
