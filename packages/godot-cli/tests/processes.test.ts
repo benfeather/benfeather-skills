@@ -27,6 +27,11 @@ function exited(pid: number): boolean {
   }
 }
 
+/** The pid a child wrote to `file`, or 0 before it made the file or wrote into it. */
+function writtenPid(file: string): number {
+  return existsSync(file) ? Number(readFileSync(file, 'utf8')) : 0
+}
+
 function failFirst(value: number): void {
   if (value === 1) throw new Error('fixture')
 }
@@ -116,10 +121,8 @@ it('cancellation stops owned grandchildren', async () => {
     ],
     { cwd: f.ws.root, signal: controller.signal },
   )
-  // The child may have made the file but not yet written the pid into it.
-  const written = () => (existsSync(file) ? Number(readFileSync(file, 'utf8')) : 0)
-  await poll(() => written() > 0)
-  const pid = written()
+  await poll(() => writtenPid(file) > 0)
+  const pid = writtenPid(file)
   controller.abort()
   await expect(task).rejects.toThrow('The operation was aborted')
   await poll(() => exited(pid))
@@ -128,8 +131,8 @@ it('cancellation stops owned grandchildren', async () => {
 it('compile failures stop a process before its normal timeout', async () => {
   // Far above the work, so a loaded host only slows the run; only the pattern can end it sooner.
   const f = setup(),
-    timeoutMs = 60_000,
-    started = Date.now()
+    started = Date.now(),
+    timeoutMs = 60_000
   const result = await run(
     [
       process.execPath,
