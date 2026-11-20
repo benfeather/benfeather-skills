@@ -29,3 +29,23 @@ it('image sheet takes --out, as scenario run and scene shot do, and --output sug
     /Unknown option '--output': did you mean --out\?/u,
   )
 })
+
+const call = defined(operations.get('mcp call'))
+
+it('mcp call takes each --calls as inline JSON, one call or an array of them per flag', () => {
+  const refresh = { name: 'editor_refresh' }
+  const write = { name: 'resource_write', arguments: { file_path: 'res://a.tres' } }
+  expect(
+    parseArguments(call, [
+      '--calls',
+      JSON.stringify(refresh),
+      `--calls=${JSON.stringify([write, refresh])}`,
+    ]),
+  ).toEqual({ calls: [refresh, write, refresh] })
+})
+
+it('a --calls value that is not JSON is named with what the flag takes', () => {
+  expect(() => parseArguments(call, ['--calls', '{name:editor_refresh}'])).toThrow(
+    /--calls takes JSON.*\{name:editor_refresh\}/u,
+  )
+})

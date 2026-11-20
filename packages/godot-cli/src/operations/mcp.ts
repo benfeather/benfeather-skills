@@ -8,6 +8,7 @@ import { editorWriteStamp } from '../core/context.ts'
 import { configureMcpHosts } from '../core/mcp-config.ts'
 import { define, z, type Context, jobOf } from '../core/operations.ts'
 import type { Call, Report, Request } from '../workers/mcp.ts'
+import { checkCalls } from './check-calls.ts'
 import { formatFiles } from './format.ts'
 
 export type { Call } from '../workers/mcp.ts'
@@ -198,7 +199,7 @@ define({
 define({
   name: 'mcp call',
   description:
-    "Call Godot editor tools in order through a bridge server of the toolkit's own, switching on each tool's group, on this checkout's editor only (a worktree's own, never the main checkout's); use it when the session has no native Godot MCP tools, or from a worktree, whose editor native tools don't reach. It stops at the first call that fails. A .tres resource's properties are set and saved with resource_write (execute_code reaches only a running game).",
+    'Call Godot editor tools in order through a bridge server of the toolkit\'s own, switching on each tool\'s group, on this checkout\'s editor only (a worktree\'s own, never the main checkout\'s); use it when the session has no native Godot MCP tools, or from a worktree, whose editor native tools don\'t reach. It checks each call\'s tool and argument keys against mcp catalog first, and stops at the first call that fails. A .tres resource\'s properties are set and saved with resource_write (execute_code reaches only a running game), as in --calls \'{"name":"resource_write","arguments":{"file_path":"res://tuning.tres","properties":{"speed":4.0}}}\'.',
   schema: z
     .object({
       calls: z
@@ -214,13 +215,25 @@ define({
             .strict(),
         )
         .min(1)
-        .describe('The calls to make, in order, in one bridge session.'),
+        .describe(
+          'The calls to make, in order, in one bridge session; each --calls takes one call or an array of them as JSON.',
+        ),
     })
     .strict(),
   job: true,
   exclusive: true,
   dev: true,
-  handler: (ctx, input) => godotCall(ctx, input.calls),
+  handler: async (ctx, input) => {
+    const catalog = await godotCatalog(ctx.ws.root)
+    checkCalls(
+      catalog.tools.map((tool) => ({
+        ...z.toJSONSchema(z.object(tool.inputSchema), { io: 'input' }),
+        name: tool.name,
+      })),
+      input.calls,
+    )
+    return godotCall(ctx, input.calls)
+  },
 })
 
 export async function installMcp(ctx: Context): Promise<unknown> {
