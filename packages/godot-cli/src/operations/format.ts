@@ -106,6 +106,11 @@ function lintSettings(root: string): LintConfig {
 
 const constructorDeclaration = /^[\t ]*func[\t ]+_init[\t ]*\(/mu
 
+// gdscript-formatter 0.27 writes lines past the width it is given by what it leaves out of its
+// measure: the comma ending a list item it joins, and _init's return suffix.
+const listItemMiss = ','.length
+const constructorMiss = ' -> void:'.length
+
 type WidthBatch = readonly [width: number | undefined, paths: readonly string[]]
 type WidthBatches = (
   paths: readonly string[],
@@ -163,9 +168,8 @@ async function formatGdscript(
   )
   const inlineWidth = command[widthFlag]?.split('=')[1]
   const configured = widthFlag > 0 ? Number(inlineWidth ?? command[widthFlag + 1]) : Infinity
-  const fullWidth = Math.min(configured, width)
-  // gdscript-formatter 0.27 measures _init's parameters without counting the return suffix.
-  const narrowWidth = Math.max(1, width - ' -> void:'.length)
+  const fullWidth = Math.max(1, Math.min(configured, width - listItemMiss))
+  const narrowWidth = Math.max(1, width - constructorMiss)
   if (narrowWidth >= fullWidth)
     return formatBatch(ctx, paths, check, { command, batchesFor: (files) => [[fullWidth, files]] })
 
