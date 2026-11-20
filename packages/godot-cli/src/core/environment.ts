@@ -190,30 +190,92 @@ export function privateCommand(
   )
 }
 
-const checkedEngines = new Set<string>()
+/**
+ * How long each `--version` probe may take, one try each: a loaded machine can stall Godot's start
+ * past the first, so later tries wait longer.
+ */
+const versionProbeTimeoutsMs = [10_000, 30_000, 60_000] as const
 
-/** Checks once per executable, minimum and PATH that the engine is new enough. */
-async function checkEngine(
+/** How much of a failed probe's output its error keeps. */
+const probeOutputLimit = 2000
+
+/** The checks made or under way, by executable, minimum and PATH; concurrent callers share one. */
+const engineChecks = new Map<string, Promise<void>>()
+
+/**
+ * Checks once per executable, minimum and PATH that the engine is new enough. A probe that times
+ * out, fails or prints no version is retried with a longer timeout, then raises the retryable
+ * ENGINE_VERSION_UNKNOWN; only a version read below the minimum is ENGINE_VERSION_UNSUPPORTED. A
+ * failed check is forgotten, so the next call probes again.
+ */
+export async function checkEngine(
   ws: Workspace,
   executable: string,
   options: Omit<ProcessOptions, 'cwd'>,
+  timeoutsMs: readonly number[] = versionProbeTimeoutsMs,
 ): Promise<void> {
   const { minimumVersion } = config(ws).engine
-  const versionKey = [executable, minimumVersion, options.env?.['PATH']].join('\0')
-  if (checkedEngines.has(versionKey)) return
-  const result = await run([executable, '--version'], {
-    cwd: ws.root,
-    env: options.env ?? process.env,
-    ...(options.signal ? { signal: options.signal } : {}),
-    timeoutMs: 10_000,
-  })
-  const version = /\d+\.\d+\.\d+/u.exec(result.output)?.[0]
-  if (result.exitCode !== 0 || version === undefined || !versionAtLeast(version, minimumVersion))
-    throw new ToolError('ENGINE_VERSION_UNSUPPORTED', `Godot >=${minimumVersion} is required.`, {
-      executable,
-      version,
+  const key = [executable, minimumVersion, options.env?.['PATH']].join('\0')
+  const known = engineChecks.get(key)
+  if (known) return known
+  const check = (async () => {
+    const version = await probeVersion(ws, executable, options, timeoutsMs)
+    if (!versionAtLeast(version, minimumVersion))
+      throw new ToolError('ENGINE_VERSION_UNSUPPORTED', `Godot >=${minimumVersion} is required.`, {
+        executable,
+        version,
+      })
+  })()
+  engineChecks.set(key, check)
+  try {
+    await check
+  } catch (error) {
+    engineChecks.delete(key)
+    throw error
+  }
+}
+
+/** The engine's version as `--version` prints it, trying once per timeout. */
+async function probeVersion(
+  ws: Workspace,
+  executable: string,
+  options: Omit<ProcessOptions, 'cwd'>,
+  timeoutsMs: readonly number[],
+): Promise<string> {
+  const attempts: ProbeAttempt[] = []
+  for (const timeoutMs of timeoutsMs) {
+    const result = await run([executable, '--version'], {
+      cwd: ws.root,
+      env: options.env ?? process.env,
+      ...(options.signal ? { signal: options.signal } : {}),
+      timeoutMs,
     })
-  checkedEngines.add(versionKey)
+    const version = /\d+\.\d+\.\d+/u.exec(result.output)?.[0]
+    if (!result.timedOut && result.exitCode === 0 && version !== undefined) return version
+    const { timedOut, exitCode } = result
+    attempts.push({ timeoutMs, timedOut, exitCode, output: result.output.slice(-probeOutputLimit) })
+  }
+  throw new ToolError(
+    'ENGINE_VERSION_UNKNOWN',
+    `\`${executable} --version\` ${probeOutcome(attempts.at(-1))} (${attempts.length} tries); its version is unknown. Retry: a loaded machine can stall it.`,
+    { executable, attempts },
+    true,
+  )
+}
+
+/** One failed `--version` try: its timeout, how it ended and the end of its output. */
+interface ProbeAttempt {
+  readonly timeoutMs: number
+  readonly timedOut: boolean
+  readonly exitCode: number
+  readonly output: string
+}
+
+/** How a failed probe's last try ended, in words. */
+function probeOutcome(last: ProbeAttempt | undefined): string {
+  if (last === undefined) return 'was not run'
+  if (last.timedOut) return `timed out after ${last.timeoutMs} ms`
+  return last.exitCode === 0 ? 'printed no version' : `exited ${last.exitCode}`
 }
 
 export async function engine(
