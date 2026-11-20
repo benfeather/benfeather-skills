@@ -2,11 +2,11 @@ class_name HoldFixture
 extends Resource
 ## A resource with typed properties for resource_write, one of which drops every value set.
 
-## A script with no class_name, known only by itself.
-const Loose := preload("loose.gd")
-
 ## The moods mode takes, 0 and 4.
 enum Mode { CALM, WILD = 4 }
+
+## A script with no class_name, known only by itself.
+const Loose := preload("loose.gd")
 
 ## A transform, which refuses a String.
 @export var hip := Transform3D.IDENTITY

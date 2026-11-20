@@ -6,6 +6,7 @@ extends RefCounted
 ## then saves the uniform's default in its place.
 
 const ToolkitReaders := preload("toolkit_readers.gd")
+const ValueChecks := preload("value_checks.gd")
 
 ## The usage of an inspector header, which names no property.
 const HEADERS := PROPERTY_USAGE_CATEGORY | PROPERTY_USAGE_GROUP | PROPERTY_USAGE_SUBGROUP
@@ -83,9 +84,9 @@ static func fit_entry(raw: Variant, entry: Dictionary, readers: ToolkitReaders) 
 	var value: Variant = fitted["value"]
 	var problem := ""
 	if hint == PROPERTY_HINT_RESOURCE_TYPE and value is Object:
-		problem = _kind_problem(value, listed, entry.get("script"))
+		problem = ValueChecks.kind_problem(value, listed, entry.get("script"))
 	elif hint == PROPERTY_HINT_ENUM and value is int:
-		problem = _enum_problem(value, listed)
+		problem = ValueChecks.enum_problem(value, listed)
 	return fitted if problem.is_empty() else _refused(problem)
 
 
@@ -109,7 +110,9 @@ static func fit(raw: Variant, type: int, readers: ToolkitReaders) -> Dictionary:
 	var fitted := _as_type(read["value"], type)
 	if fitted.size() == 1:
 		return {"value": fitted[0], "error": ""}
-	return _refused("%s isn't %s" % [JSON.stringify(raw), _with_article(type_string(type))])
+	return _refused(
+		"%s isn't %s" % [JSON.stringify(raw), ValueChecks.with_article(type_string(type))]
+	)
 
 
 ## {"value", "error"}: each element fitted to the typed array's element type and class.
@@ -131,56 +134,6 @@ static func _typed(raw: Array, current: Array, readers: ToolkitReaders) -> Dicti
 			return _refused("element %d: %s" % [index, fitted["error"]])
 		elements.append(fitted["value"])
 	return {"value": elements, "error": ""}
-
-
-## Why the object is none of the classes a resource hint lists, comma-separated, or extends no
-## [param script] when one is given, or "". An empty list holds it to nothing.
-static func _kind_problem(value: Object, listed: String, script: Variant = null) -> String:
-	if script is Script:
-		if _extends(value, script):
-			return ""
-		listed = (script as Script).resource_path
-	elif listed.is_empty():
-		return ""
-	for name in listed.split(",", false):
-		if value.is_class(name) or _scripted_as(value, name):
-			return ""
-	var path := str(value.get("resource_path")) if value is Resource else ""
-	var shown := "%s(%s)" % [value.get_class(), path]
-	return "%s isn't %s" % [shown, _with_article(listed.replace(",", " or "))]
-
-
-## Whether the object's script is [param script] or extends it.
-static func _extends(value: Object, script: Script) -> bool:
-	var own: Script = value.get_script()
-	while own != null:
-		if own == script:
-			return true
-		own = own.get_base_script()
-	return false
-
-
-## Whether the object's script, or one it extends, is the global class named.
-static func _scripted_as(value: Object, name: String) -> bool:
-	var script: Script = value.get_script()
-	while script != null:
-		if script.get_global_name() == name:
-			return true
-		script = script.get_base_script()
-	return false
-
-
-## Why the integer isn't one of the values an enum hint ("CALM:0,WILD:4" or "A,B") lists, or "".
-static func _enum_problem(value: int, listed: String) -> String:
-	var allowed: Array[int] = []
-	var next := 0
-	for option in listed.split(",", false):
-		var named := option.split(":")
-		if named.size() > 1:
-			next = int(named[1])
-		allowed.append(next)
-		next += 1
-	return "" if value in allowed else "%d isn't one of the enum's values %s" % [value, allowed]
 
 
 ## {"value", "error"}: the value a dictionary, array or text reads as before it is fitted.
@@ -267,7 +220,9 @@ static func _packed(raw: Array, type: int, readers: ToolkitReaders) -> Dictionar
 		if problem.is_empty():
 			problem = _out_of_range(element["value"], type)
 		if not problem.is_empty():
-			var whole := "%s isn't %s" % [JSON.stringify(raw), _with_article(type_string(type))]
+			var whole := (
+				"%s isn't %s" % [JSON.stringify(raw), ValueChecks.with_article(type_string(type))]
+			)
 			return {"value": null, "error": "%s: element %d: %s" % [whole, index, problem]}
 		elements.append(element["value"])
 	# Each element is already the element type, so the conversion loses nothing.
@@ -325,11 +280,6 @@ static func _as_type(value: Variant, type: int) -> Array:
 	if text and type in [TYPE_STRING, TYPE_STRING_NAME, TYPE_NODE_PATH]:
 		return [type_convert(value, type)]
 	return []
-
-
-## The noun after "a" or "an", as its first letter takes.
-static func _with_article(noun: String) -> String:
-	return ("an %s" if noun.left(1).to_lower() in ["a", "e", "i", "o", "u"] else "a %s") % noun
 
 
 static func _refused(problem: String) -> Dictionary:
