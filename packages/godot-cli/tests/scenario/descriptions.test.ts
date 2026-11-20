@@ -69,6 +69,7 @@ it("scenario run's --render help says software suits small scenes only, and larg
     'small scenes only',
     '--render gpu',
     `${softwareStallLimits.hitchMs / 1000} s`,
+    `hitches of ${softwareStallLimits.countsMs / 1000} s or more`,
     `${softwareStallLimits.totalMs / 1000} s`,
   ])
     expect({ part, said: render.description.includes(part) }).toEqual({ part, said: true })
