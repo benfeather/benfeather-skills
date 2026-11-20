@@ -12,9 +12,9 @@ import { currentImportCache } from '../import/cache-refresh.ts'
 import { playStarted } from './play-start.ts'
 
 /** The environment the game plays in: the desktop's, under the checkout's and the engine's. */
-function playEnvironment(ctx: Context): Record<string, string | undefined> {
+async function playEnvironment(ctx: Context): Promise<Record<string, string | undefined>> {
   const env: Record<string, string | undefined> = {
-    ...desktopEnvironment(),
+    ...(await desktopEnvironment()),
     ...ctx.env,
     ...config(ctx.ws).engine.environment,
     GODOT_MCP_RUNTIME: '0',
@@ -82,7 +82,7 @@ function copiesCommand(
 }
 
 async function play(ctx: Context, input: PlayInput): Promise<ManagedProcess> {
-  const env = playEnvironment(ctx)
+  const env = await playEnvironment(ctx)
   const command =
     input.copies === 1
       ? soloCommand(ctx, env, input.forward, input.scene)
@@ -97,7 +97,7 @@ async function play(ctx: Context, input: PlayInput): Promise<ManagedProcess> {
 define({
   name: 'play',
   description:
-    "Play the game windowed in the background, one copy or several sharing a private local network; game options follow --. For a human to play; agents check visuals offscreen instead. A class_name script or an asset the import cache lacks (branches landed without an import) would leave a blank screen, so it first brings the cache up to date as the gate does: an open editor rescans, otherwise a headless import runs, in a slot of the machine's Godot pool. With no DISPLAY or WAYLAND_DISPLAY in its environment, it plays on the desktop session's own display, found from its sockets: the newest wayland-* in XDG_RUNTIME_DIR, else the lowest X socket in /tmp/.X11-unix. One copy is watched as it starts, until Godot names its renderer or 15 s pass: a copy whose display drivers all fail fails play with DISPLAY_UNAVAILABLE, and one that exits as it starts with PLAY_EXITED, each naming its log. Its copies take no slot of the machine's Godot pool, and run with GODOT_MCP_RUNTIME=0, out of the MCP registry: the MCP runtime tools don't reach them.",
+    "Play the game windowed in the background, one copy or several sharing a private local network; game options follow --. For a human to play; agents check visuals offscreen instead. A class_name script or an asset the import cache lacks (branches landed without an import) would leave a blank screen, so it first brings the cache up to date as the gate does: an open editor rescans, otherwise a headless import runs, in a slot of the machine's Godot pool. With no DISPLAY or WAYLAND_DISPLAY in its environment, it plays on the desktop session's own display, found from its sockets: the newest wayland-* in XDG_RUNTIME_DIR that accepts a connection, else the lowest X socket in /tmp/.X11-unix that no Xvfb holds (with the default ~/.Xauthority). One copy is watched as it starts, until Godot names its renderer or 15 s pass: a copy whose display drivers all fail is stopped and fails play with DISPLAY_UNAVAILABLE, and one that exits as it starts with PLAY_EXITED, each naming its log. Its copies take no slot of the machine's Godot pool, and run with GODOT_MCP_RUNTIME=0, out of the MCP registry: the MCP runtime tools don't reach them.",
   schema: z
     .object({
       copies: z.coerce

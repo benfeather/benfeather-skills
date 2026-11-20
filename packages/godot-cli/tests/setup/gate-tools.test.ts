@@ -76,9 +76,10 @@ it('doctor never builds the dev shell: an unbuilt one reports the tools unavaila
   const result = cli(f.ws.root, ['doctor'], env)
   expect(result.data).toMatchObject({
     capabilities: {
-      gdlint: { available: false, from: 'dev shell', error: expect.stringMatching(/not built/u) },
+      gdlint: { available: false, from: 'dev shell' },
     },
   })
+  expect(JSON.stringify(result.data)).toMatch(/"gdlint":\{[^}]*"error":"[^"]*not built/u)
   const dev = cli(f.ws.root, ['doctor', '--dev'], env)
   expect(dev.error).toMatchObject({ code: 'DEVSHELL_UNAVAILABLE' })
 })

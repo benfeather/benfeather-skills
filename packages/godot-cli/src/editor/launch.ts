@@ -19,7 +19,7 @@ async function environment(
 ): Promise<Record<string, string>> {
   const merged: Record<string, string | undefined> = ctx.ws.isWorktree
     ? { ...ctx.env, ...(await privateDisplay(ctx)) }
-    : { ...desktopEnvironment(), ...ctx.env, ...display }
+    : { ...(await desktopEnvironment()), ...ctx.env, ...display }
   delete merged['GODOT_MCP_RUNTIME']
   return Object.fromEntries(
     Object.entries(merged).filter((entry): entry is [string, string] => entry[1] !== undefined),

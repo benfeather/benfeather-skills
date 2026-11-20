@@ -41,10 +41,12 @@ it('takes a copy still alive when the wait runs out as running', async () => {
 
 it('stops a copy whose display drivers all failed, and fails DISPLAY_UNAVAILABLE', async () => {
   const { ctx, started } = copy([waylandFailed, allFailed, 'exec sleep 30'])
-  await expect(playStarted(ctx, started, { WAYLAND_DISPLAY: 'wayland-9' })).rejects.toMatchObject({
-    code: 'DISPLAY_UNAVAILABLE',
-    message: expect.stringMatching(/Wayland display.*WAYLAND_DISPLAY=wayland-9/u),
-  })
+  const failed = await playStarted(ctx, started, { WAYLAND_DISPLAY: 'wayland-9' }).then(
+    () => null,
+    (error: unknown) => error,
+  )
+  expect(failed).toMatchObject({ code: 'DISPLAY_UNAVAILABLE' })
+  expect(String(failed)).toMatch(/Wayland display.*WAYLAND_DISPLAY=wayland-9/u)
   expect(alive(started.pid, started.identity)).toBe(false)
 })
 

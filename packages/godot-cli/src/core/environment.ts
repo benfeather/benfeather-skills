@@ -322,9 +322,9 @@ export async function engine(
  * The caller's environment, with the desktop session's display filled in from its sockets when it
  * names none, so a window opens on the live session (see desktopDisplay).
  */
-export function desktopEnvironment(): Record<string, string | undefined> {
+export async function desktopEnvironment(): Promise<Record<string, string | undefined>> {
   const env = cleanEnv()
   if ((env['DISPLAY'] ?? '') !== '' || (env['WAYLAND_DISPLAY'] ?? '') !== '') return env
   const runtime = env['XDG_RUNTIME_DIR'] ?? `/run/user/${process.getuid?.() ?? 1000}`
-  return { ...env, ...desktopDisplay(runtime) }
+  return { ...env, ...(await desktopDisplay(runtime)) }
 }

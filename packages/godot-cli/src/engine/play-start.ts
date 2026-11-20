@@ -28,7 +28,7 @@ function displayOf(env: Context['env']): Record<string, string> {
 /** The failure for a copy whose display drivers all failed, naming each driver's own error. */
 function displayUnavailable(
   started: ManagedProcess,
-  display: Record<string, string>,
+  display: Readonly<Record<string, string>>,
   tail: string,
 ): ToolError {
   const errors = tail.split('\n').filter((line) => noDisplay.test(line))
@@ -44,7 +44,7 @@ function displayUnavailable(
 async function startFailure(
   ctx: Context,
   started: ManagedProcess,
-  display: Record<string, string>,
+  display: Readonly<Record<string, string>>,
   waitMs: number,
 ): Promise<ToolError | null> {
   try {
