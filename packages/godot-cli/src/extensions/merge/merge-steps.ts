@@ -23,13 +23,32 @@ const upstream = (report: MergeReport) => `${report.remote}/${report.into}`
 /** The end of a failed step's output, for its error's details. */
 export const tail = (output: string): string => output.slice(-4000)
 
-export function assertCommitted(root: string, what: string): void {
+/** Refuses when the worktree at root holds uncommitted changes to tracked files: what names it. */
+function assertCommitted(root: string, what: string): void {
   const left = git(root, ['status', '--porcelain', '--untracked-files=no'])
   if (left)
     throw new ToolError('UNCOMMITTED_CHANGES', `${what} has uncommitted changes; nothing merged.`, {
       root,
       files: left.split('\n'),
     })
+}
+
+/**
+ * Refuses when the checkout at root (what names it) holds uncommitted changes to a tracked path the
+ * branch changes, as git pull would; its other uncommitted changes stay in place through the
+ * merge.
+ */
+export function assertUntouched(root: string, what: string, branch: string): void {
+  const paths = (args: readonly string[]) =>
+    new Set(git(root, ['diff', '--name-only', '--no-renames', ...args]).split('\n'))
+  const changed = paths([`HEAD...${branch}`])
+  const files = [...paths(['HEAD'])].filter((path) => path !== '' && changed.has(path))
+  if (files.length > 0)
+    throw new ToolError(
+      'UNCOMMITTED_CHANGES',
+      `${what} has uncommitted changes to ${files.join(', ')}, which ${branch} changes; nothing merged. Commit or stash them, then run merge again.`,
+      { root, files },
+    )
 }
 
 /** Runs git with args in cwd, logged as `step` (its log name, or that with its own timeout). */
