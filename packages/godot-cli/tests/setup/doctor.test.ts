@@ -38,7 +38,7 @@ function devShellTools() {
     `while [ "$#" -gt 0 ] && [ "$1" != --command ]; do shift; done\nshift\nPATH="${shellBin}:$PATH" GODOT_DEV_SHELL=1 exec "$@"`,
   )
   const env = fake.env({ PATH: `${nixBin}:${process.env['PATH'] ?? ''}` })
-  return { f, env, shellBin }
+  return { f, env, shellBin, path: `${nixBin}:${process.env['PATH'] ?? ''}` }
 }
 
 it('doctor finds the format and lint commands in the dev shell, as the gate does', () => {
@@ -53,9 +53,9 @@ it('doctor finds the format and lint commands in the dev shell, as the gate does
 })
 
 it('doctor finds them on PATH when the checkout has no dev shell', () => {
-  const { f, env, shellBin } = devShellTools()
+  const { f, env, shellBin, path } = devShellTools()
   f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none' }))
-  const onPath = cli(f.ws.root, ['doctor'], { ...env, PATH: `${shellBin}:${env['PATH'] ?? ''}` })
+  const onPath = cli(f.ws.root, ['doctor'], { ...env, PATH: `${shellBin}:${path}` })
   expect(onPath.data).toMatchObject({
     capabilities: { gdlint: { available: true, from: 'PATH', path: join(shellBin, 'gdlint') } },
   })

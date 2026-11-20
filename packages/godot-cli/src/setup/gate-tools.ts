@@ -29,7 +29,14 @@ async function gateEnvironment(ctx: Context): Promise<{ env: Environment; from: 
  *
  * @returns Each command's name mapped to its availability, source and resolved path
  */
-export async function gateTools(ctx: Context): Promise<Record<string, GateTool>> {
+export async function gateTools(
+  ctx: Context,
+): Promise<
+  Record<
+    string,
+    Readonly<{ available: boolean; from: 'dev shell' | 'PATH'; path?: string; error?: string }>
+  >
+> {
   const { format } = config(ctx.ws)
   const names = [
     present(format.gdscript[0], 'a gdscript format command'),

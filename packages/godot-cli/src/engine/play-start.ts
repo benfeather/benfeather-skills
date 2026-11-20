@@ -15,7 +15,12 @@ type Environment = Readonly<Record<string, string | undefined>>
 /** The display variables a copy was given, for a failure to name. */
 function displayOf(env: Environment): Record<string, string> {
   const names = ['WAYLAND_DISPLAY', 'DISPLAY', 'XDG_RUNTIME_DIR']
-  return Object.fromEntries(names.flatMap((name) => (env[name] ? [[name, env[name]]] : [])))
+  return Object.fromEntries(
+    names.flatMap((name) => {
+      const value = env[name] ?? ''
+      return value === '' ? [] : [[name, value]]
+    }),
+  )
 }
 
 /**
@@ -31,7 +36,7 @@ function displayOf(env: Environment): Record<string, string> {
 export async function playStarted(
   ctx: Context,
   started: ManagedProcess,
-  env: Environment,
+  env: Readonly<Record<string, string | undefined>>,
   waitMs = START_WAIT_MS,
 ): Promise<void> {
   const display = displayOf(env)

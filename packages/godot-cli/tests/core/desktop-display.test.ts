@@ -21,7 +21,14 @@ function sockets(wayland: readonly string[], x11: readonly string[] = []) {
   mkdirSync(runtime)
   mkdirSync(xDir)
   const listen = (path: string) => {
-    const server = Bun.listen({ unix: path, socket: { data: () => undefined } })
+    const server = Bun.listen({
+      unix: path,
+      socket: {
+        data: (socket) => {
+          socket.end()
+        },
+      },
+    })
     cleanup.push(() => {
       server.stop(true)
     })

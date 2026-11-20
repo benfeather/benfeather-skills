@@ -39,7 +39,10 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-/** A godot that hands its version and headless runs (the import) to the fake engine, and plays as `body` says. */
+/**
+ * A godot that hands its version and headless runs (the import) to the fake engine, and plays as
+ * `body` says.
+ */
 function playingEngine(root: string, body: string): string {
   const path = join(root, '.tmp/playing-godot')
   mkdirSync(dirname(path), { recursive: true })
