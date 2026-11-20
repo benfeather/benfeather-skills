@@ -32,6 +32,8 @@ class Plan:
 	## The topmost nodes the edited scene added under the instance, and their paths from the root.
 	var added: Array[Node] = []
 	var added_paths: Array[String] = []
+	## The instance's own nodes the scene opens as editable children, by path from the instance.
+	var editable: Array[NodePath] = []
 	var lost: Array[String] = []
 
 
@@ -59,15 +61,17 @@ func register(registry: MCPToolkitCommandRegistry, _server: Node) -> void:
 	registry.add("godot_dev_editor.replace_instance", _replace_instance, options)
 
 
+# Error codes come from MCPToolkitError.CODES: fail() asserts it, and a failed assert in the editor
+# returns no error at all.
 func _replace_instance(params: Dictionary) -> Dictionary:
 	var plan := Plan.new()
 	var error := _validate(params, plan)
 	if not error.is_empty():
 		return error
-	var state := _edited_state(plan.root)
+	var state := _saved_state(plan.root.scene_file_path)
 	if state == null:
 		plan.fresh.free()
-		return MCPToolkitError.fail("PACK_FAILED", "%s could not be packed to read its overrides; the scene is unchanged." % plan.root.scene_file_path)
+		return MCPToolkitError.fail("LOAD_FAILED", "%s could not be loaded to read its overrides; the scene is unchanged." % plan.root.scene_file_path)
 	_capture(plan, state)
 	var links := _links(plan, state)
 	var previous := plan.old.scene_file_path
@@ -90,20 +94,20 @@ func _validate(params: Dictionary, plan: Plan) -> Dictionary:
 	if plan.root == null or plan.root.scene_file_path != scene:
 		return MCPToolkitError.fail("NO_SCENE", "%s is not the edited scene; open it first." % scene)
 	if _is_unsaved(scene):
-		return MCPToolkitError.fail("UNSAVED", "%s has unsaved changes; save or revert them first." % scene)
+		return MCPToolkitError.fail("INVALID_STATE", "%s has unsaved changes; save or revert them first." % scene)
 	var wanted := str(params.get("node_path", ""))
 	plan.old = plan.root.get_node_or_null(NodePath(wanted))
 	if plan.old == null:
 		return MCPToolkitError.fail("NOT_FOUND", "The scene has no node %s." % wanted)
 	if plan.old == plan.root or plan.old.scene_file_path.is_empty():
-		return MCPToolkitError.fail("NOT_INSTANCE", "%s is not an instanced node below the root." % wanted)
+		return MCPToolkitError.fail("INVALID_PARAMS", "%s is not an instanced node below the root." % wanted)
 	plan.path = str(plan.root.get_path_to(plan.old))
 	var packed := ResourceLoader.load(plan.new_scene) as PackedScene
 	if packed == null:
-		return MCPToolkitError.fail("NOT_SCENE", "%s is not a scene." % plan.new_scene)
+		return MCPToolkitError.fail("LOAD_FAILED", "%s is not a scene." % plan.new_scene)
 	plan.fresh = packed.instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE)
 	if plan.fresh == null:
-		return MCPToolkitError.fail("INSTANTIATE_FAILED", "%s could not be instantiated; the scene is unchanged." % plan.new_scene)
+		return MCPToolkitError.fail("FAILED", "%s could not be instantiated; the scene is unchanged." % plan.new_scene)
 	plan.fresh.name = plan.old.name
 	return {}
 
@@ -116,10 +120,12 @@ func _is_unsaved(scene: String) -> bool:
 	return scene in unsaved
 
 
-## The edited scene as it would be saved, which holds only what it authored.
-func _edited_state(root: Node) -> SceneState:
-	var packed := PackedScene.new()
-	return packed.get_state() if packed.pack(root) == OK else null
+## The scene as saved, which holds only what it authored; packing the edited root instead would take
+## in runtime state, such as what a @tool script's _ready sets. The scene has no unsaved changes, so
+## the file is current.
+func _saved_state(scene: String) -> SceneState:
+	var packed := ResourceLoader.load(scene, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+	return packed.get_state() if packed != null else null
 
 
 ## Finds the added children and gives the fresh instance the old one's place and authored values.
@@ -134,16 +140,20 @@ func _capture(plan: Plan, state: SceneState) -> void:
 	for node: Node in _subtree(plan.old):
 		var inner := plan.old.get_path_to(node)
 		var is_own := node == plan.old or node.owner != plan.root
-		if is_own and plan.root.is_editable_instance(node) and plan.fresh.get_node_or_null(inner) == null:
+		if not (is_own and plan.root.is_editable_instance(node)):
+			continue
+		plan.editable.append(inner)
+		if plan.fresh.get_node_or_null(inner) == null:
 			plan.lost.append("editable children of %s" % inner)
 
 
 ## Sets the transform properties the old scene's root stores, so the edited scene's overrides of the
 ## rest leave the replacement where the old instance stood.
 func _keep_place(plan: Plan) -> void:
-	var base := plan.old.get_scene_instance_state()
-	if base == null:
+	var base_scene := ResourceLoader.load(plan.old.scene_file_path) as PackedScene
+	if base_scene == null:
 		return
+	var base := base_scene.get_state()
 	for property: int in base.get_node_property_count(0):
 		var name := base.get_node_property_name(0, property)
 		if name in _TRANSFORM_PROPERTIES and name in plan.fresh:
@@ -214,6 +224,12 @@ func _commit(plan: Plan, links: Array[Link]) -> void:
 	history.add_undo_method(parent, &"move_child", plan.old, index)
 	history.add_undo_method(plan.old, &"set_owner", plan.root)
 	_move_added(plan, history)
+	# Taking a node out of the tree drops the scene's editable mark on it, so both ways set it again.
+	for path: NodePath in plan.editable:
+		var node := plan.fresh.get_node_or_null(path)
+		if node != null:
+			history.add_do_method(plan.root, &"set_editable_instance", node, true)
+		history.add_undo_method(plan.root, &"set_editable_instance", plan.old.get_node(path), true)
 	for link: Link in links:
 		history.add_do_method(link.source, &"connect", link.signal_name, link.callable, link.flags)
 		history.add_undo_method(link.source, &"disconnect", link.signal_name, link.callable)

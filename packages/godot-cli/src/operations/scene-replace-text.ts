@@ -116,6 +116,15 @@ function instanceNode(all: readonly Header[], wanted: string): { node: Header; o
   return { node, oldId }
 }
 
+/**
+ * Checks the scene has an instanced node at path below its root, as replaceInstanceText does first.
+ *
+ * @throws {ToolError} NOT_FOUND or NOT_INSTANCE.
+ */
+export function assertInstance(text: string, path: string): void {
+  instanceNode(headers(text), relative(path))
+}
+
 /** The text without the ext_resource id, when nothing names it any more. */
 function dropUnused(text: string, id: string): string {
   const stale = headers(text).find(

@@ -14,17 +14,22 @@ import { humanEditor } from './fakes.ts'
 import { inProcess } from './in-process.ts'
 
 const calls: Call[][] = []
+let invalid = false
 vi.mock(import('../src/operations/mcp.ts'), async (original) => ({
   ...(await original()),
   godotCall: vi.fn<(ctx: unknown, batch: readonly Call[]) => Promise<unknown>>((_ctx, batch) => {
     calls.push([...batch])
-    return Promise.resolve([{ name: batch.at(-1)?.name, result: { lost: [] } }])
+    const text = JSON.stringify({ valid: !invalid })
+    return Promise.resolve(
+      batch.map((call) => ({ name: call.name, result: { content: [{ text }] } })),
+    )
   }),
 }))
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
   calls.length = 0
+  invalid = false
   for (const close of cleanup.splice(0).toReversed()) close()
 })
 
@@ -182,6 +187,25 @@ it.each([
   const result = await inProcess(root, 'scene replace-instance', input, f.env())
   expect(result.data).toMatchObject({ extensionInstalled: null, extensionNote: expect.any(String) })
   expect(readFileSync(join(root, extensionPath), 'utf8')).toBe(`${copy}\n`)
+})
+
+it('fails before replacing when the installed extension does not compile', async () => {
+  const { root, f } = project()
+  await humanEditor(f, root)
+  invalid = true
+  const input = { scene: 'level.tscn', node: 'Gun', newScene: 'rifle.tscn' }
+  const result = await inProcess(root, 'scene replace-instance', input, f.env())
+  expect(result.error?.code).toBe('EXTENSION_INVALID')
+  expect(calls.flat().map((call) => call.name)).not.toContain(replaceTool)
+})
+
+it('refuses an uninstanced node before calling the editor, as the text route does', async () => {
+  const { root, f } = project()
+  await humanEditor(f, root)
+  const input = { scene: 'level.tscn', node: 'Gun/Sight', newScene: 'rifle.tscn' }
+  const result = await inProcess(root, 'scene replace-instance', input, f.env())
+  expect(result.error?.code).toBe('NOT_INSTANCE')
+  expect(calls).toEqual([])
 })
 
 it('replaces a copy of the extension from before it had a version', async () => {

@@ -18,7 +18,7 @@ import {
   type ExtensionState,
 } from './mcp-extension.ts'
 import { godotCall, type Call } from './mcp.ts'
-import { missingFrom, replaceInstanceText, sceneUid } from './scene-replace-text.ts'
+import { assertInstance, missingFrom, replaceInstanceText, sceneUid } from './scene-replace-text.ts'
 
 /** The extension's tool: its command godot_dev_editor.replace_instance, dots made underscores. */
 export const replaceTool = 'godot_dev_editor_replace_instance'
@@ -71,13 +71,31 @@ function extensionCalls(state: ExtensionState, source: string): Call[] {
   ]
 }
 
+const checkResults = z.array(
+  z.looseObject({
+    name: z.string(),
+    result: z.looseObject({ content: z.array(z.looseObject({ text: z.string() })) }).optional(),
+  }),
+)
+
+/** Throws when the install's script_check reports the extension doesn't compile in this editor. */
+function assertCompiles(results: unknown): void {
+  const check = checkResults.safeParse(results).data?.find((entry) => entry.name === 'script_check')
+  const text = check?.result?.content[0]?.text ?? '{}'
+  if (/"valid":\s*false/u.test(text))
+    throw new ToolError(
+      'EXTENSION_INVALID',
+      `${extensionPath} doesn't compile in this editor; its script_check said: ${text}`,
+    )
+}
+
 async function inEditor(ctx: Context, scene: SceneFile, node: string, target: SceneFile) {
   const source = extensionSource()
   const state = extensionState(ctx.ws.root, source)
   const install = extensionCalls(state, source)
   // A new extension registers its tool when the toolkit next lists extensions, which a fresh bridge
   // session does as it connects: the install and the replacement are two sessions.
-  if (install.length > 0) await godotCall(ctx, install)
+  if (install.length > 0) assertCompiles(await godotCall(ctx, install))
   const results = await godotCall(ctx, [
     { name: 'scene_open', arguments: { file_path: scene.res } },
     { name: 'editor_wait_for_idle', arguments: { timeout_ms: 30_000 } },
@@ -114,6 +132,9 @@ function inText(scene: SceneFile, node: string, target: SceneFile) {
 function replaceInstance(ctx: Context, input: Input): unknown {
   const scene = sceneFile(ctx, input.scene)
   const target = targetScene(ctx, input.newScene)
+  // Checked here for a text scene so both routes refuse a missing or uninstanced node alike; the
+  // extension's own check covers a .scn.
+  if (scene.file.endsWith('.tscn')) assertInstance(readFileSync(scene.file, 'utf8'), input.node)
   return openEditors(ctx.ws).length > 0
     ? inEditor(ctx, scene, input.node, target)
     : inText(scene, input.node, target)
