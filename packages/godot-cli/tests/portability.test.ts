@@ -234,7 +234,8 @@ it('scenario supervision preserves per-copy diagnostics on compile failure', asy
     args: [],
     directory,
     port: 25000,
-    timeout: 2,
+    // The deadline every copy ends by: far above the fake's instant exit, so load only slows it.
+    timeout: 60,
     render: 'headless',
   }
   const result = (await scenarioWorker(work, process.env, new AbortController().signal)) as {

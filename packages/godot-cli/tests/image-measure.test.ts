@@ -120,40 +120,32 @@ describe('rasters', () => {
 
 const magick = Bun.which('magick') !== null
 
-it.skipIf(!magick)(
-  'image diff and image crop write their images from real files',
-  async () => {
-    const repo = fixture({ 'project.godot': 'config_version=5\n' })
-    cleanup.push(repo.close)
-    const root = repo.ws.root
-    mkdirSync(join(root, 'shots'))
-    writeFileSync(join(root, 'shots/a.ppm'), writePpm(scene))
-    writeFileSync(join(root, 'shots/b.ppm'), writePpm(raster(8, 4, () => [10, 20, 30])))
-    const diff = await execute(
-      'image diff',
-      {
-        a: 'shots/a.ppm',
-        b: 'shots/b.ppm',
-        region: ['patch=50%,0,100%,100%'],
-        heatmap: 'out/heat.png',
-      },
-      root,
-    )
-    expect(diff.error).toBeNull()
-    expect(existsSync(join(root, 'out/heat.png'))).toBe(true)
-    const crop = await execute(
-      'image crop',
-      { images: ['shots/a.ppm', 'shots/b.ppm'], box: '0,0,4,4', zoom: 2, out: 'out/crop.jpg' },
-      root,
-    )
-    expect(crop.error).toBeNull()
-    expect(existsSync(join(root, 'out/crop.jpg'))).toBe(true)
-    const stats = await execute(
-      'image stats',
-      { image: 'out/heat.png', region: ['x=0,0,1,1'] },
-      root,
-    )
-    expect(stats.error).toBeNull()
-  },
-  30_000,
-)
+it.skipIf(!magick)('image diff and image crop write their images from real files', async () => {
+  const repo = fixture({ 'project.godot': 'config_version=5\n' })
+  cleanup.push(repo.close)
+  const root = repo.ws.root
+  mkdirSync(join(root, 'shots'))
+  writeFileSync(join(root, 'shots/a.ppm'), writePpm(scene))
+  writeFileSync(join(root, 'shots/b.ppm'), writePpm(raster(8, 4, () => [10, 20, 30])))
+  const diff = await execute(
+    'image diff',
+    {
+      a: 'shots/a.ppm',
+      b: 'shots/b.ppm',
+      region: ['patch=50%,0,100%,100%'],
+      heatmap: 'out/heat.png',
+    },
+    root,
+  )
+  expect(diff.error).toBeNull()
+  expect(existsSync(join(root, 'out/heat.png'))).toBe(true)
+  const crop = await execute(
+    'image crop',
+    { images: ['shots/a.ppm', 'shots/b.ppm'], box: '0,0,4,4', zoom: 2, out: 'out/crop.jpg' },
+    root,
+  )
+  expect(crop.error).toBeNull()
+  expect(existsSync(join(root, 'out/crop.jpg'))).toBe(true)
+  const stats = await execute('image stats', { image: 'out/heat.png', region: ['x=0,0,1,1'] }, root)
+  expect(stats.error).toBeNull()
+})

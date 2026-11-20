@@ -79,6 +79,6 @@ it("the language server port is read from the checkout's open editor's --lsp-por
   cleanup.push(() => {
     editor.kill('SIGKILL')
   })
-  await poll(() => editorLspPort(root) !== null, 100, 20)
+  await poll(() => editorLspPort(root) !== null)
   expect(editorLspPort(root)).toBe(6123)
 })

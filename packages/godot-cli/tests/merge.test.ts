@@ -93,7 +93,6 @@ it.skipIf(!isolation)(
     expect(branchExists(r)).toBe(false)
     expect(git(r.origin, ['branch', '--list', 'agent'])).toBe('')
   },
-  30_000,
 )
 
 it.skipIf(!isolation)(
@@ -139,7 +138,7 @@ it('master moved on: merge brings it into the branch through the gate before the
   const job = cli(r.root, ['job', 'inspect', defined(result.jobId)], r.env()).data
   expect(job).toMatchObject({ state: 'passed', sourceChanged: false })
   expect(job).not.toHaveProperty('sourceWarning')
-}, 30_000)
+})
 
 it("the worktree's jobs outlive it: merge copies them to the main checkout by id", async () => {
   const r = repos()
@@ -169,7 +168,7 @@ it("the worktree's jobs outlive it: merge copies them to the main checkout by id
   const later = join(r.f.dir, 'worktrees/later')
   git(r.root, ['worktree', 'add', '-q', '-b', 'later', later])
   expect(cli(later, ['job', 'inspect', id], r.env()).error).toBeNull()
-}, 30_000)
+})
 
 it('every unusable evidence item is named at once, and nothing is merged', async () => {
   const r = repos()
@@ -185,7 +184,7 @@ it('every unusable evidence item is named at once, and nothing is merged', async
   // Nothing pushed, and no PR.
   expect(git(r.origin, ['branch', '--list', 'agent'])).toBe('')
   expect(r.gh.calls()).toEqual([])
-}, 30_000)
+})
 
 it("evidence in the main checkout's .tmp is found by relative or absolute path", async () => {
   const r = repos()
@@ -218,7 +217,7 @@ it("evidence in the main checkout's .tmp is found by relative or absolute path",
   expect((await merge(r, { evidence: [join(r.f.dir, 'origin.git')] })).error?.code).toBe(
     'PATH_OUTSIDE_WORKSPACE',
   )
-}, 30_000)
+})
 
 it('evidence already at its destination (an earlier run pinned it) stays and is listed', async () => {
   const r = repos()
@@ -231,7 +230,7 @@ it('evidence already at its destination (an earlier run pinned it) stays and is 
   expect(defined(r.gh.prs()[0]).body).toContain(
     '`.tmp/evidence/112/sheet2.png` pinned at `.tmp/evidence/112/sheet2.png`',
   )
-}, 30_000)
+})
 
 it('uncommitted changes in the worktree stop the merge before it starts', async () => {
   const r = repos()
@@ -242,7 +241,7 @@ it('uncommitted changes in the worktree stop the merge before it starts', async 
   expect(result.error?.code).toBe('UNCOMMITTED_CHANGES')
   expect(git(r.root, ['rev-parse', 'HEAD'])).toBe(head)
   expect(r.gh.calls()).toEqual([])
-}, 30_000)
+})
 
 it('an untracked file keeps the worktree and branch after the merge, and says which', async () => {
   const r = repos()
@@ -254,7 +253,7 @@ it('an untracked file keeps the worktree and branch after the merge, and says wh
   expect(existsSync(join(r.root, 'game/b.gd'))).toBe(true)
   expect(existsSync(r.wt)).toBe(true)
   expect(branchExists(r)).toBe(true)
-}, 30_000)
+})
 
 it("a running gate delays the pull rather than failing it; the CLI takes the PR's fields", async () => {
   const r = repos()
@@ -291,7 +290,7 @@ it("a running gate delays the pull rather than failing it; the CLI takes the PR'
   expect(Date.now() - started).toBeGreaterThanOrEqual(1500)
   expect(git(r.root, ['log', '-1', '--format=%s'])).toBe('Merge pull request #1 from agent')
   expect(defined(r.gh.prs()[0]).body).toContain('**Blast Radius:** x')
-}, 30_000)
+})
 
 it('with an editor open, merge refreshes it on the changed files instead of importing', async () => {
   const r = repos()
@@ -308,7 +307,7 @@ it('with an editor open, merge refreshes it on the changed files instead of impo
   ])
   expect(defined(calls[1]).args).toEqual({ file_paths: ['res://game/b.gd'] })
   expect(logMentions(r.f.godotLog, 'import')).toBe(false)
-}, 30_000)
+})
 
 it('--into lands on a branch a worktree holds, from any checkout, and its rerun keeps it', async () => {
   const r = repos()
@@ -334,4 +333,4 @@ it('--into lands on a branch a worktree holds, from any checkout, and its rerun 
   expect(existsSync(join(integration, 'game/b.gd'))).toBe(true)
   expect(existsSync(join(r.root, 'game/b.gd'))).toBe(false)
   expect(originTip(r)).toBe(git(r.root, ['rev-parse', 'HEAD']))
-}, 30_000)
+})

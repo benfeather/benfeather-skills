@@ -55,7 +55,7 @@ it('the gate has an open editor rescan a class cache git left stale, as after a 
   expect(error).toMatchObject({ code: 'STALE_CLASS_CACHE' })
   expect(String(error)).toContain('LostGear')
   expect(String(error)).toContain('godot-dev editor refresh')
-}, 30_000)
+})
 
 it('the gate restarts an open editor whose rescan keeps deleted classes, as a real one does', async () => {
   const { root, f } = project({ 'game/a.gd': 'class_name LootNumbers\nextends Resource\n' })
@@ -107,7 +107,7 @@ it('a refresh that leaves a deleted class says the cache still lists it, and to 
   expect(error).toMatchObject({ code: 'CLASS_CACHE_INCOMPLETE' })
   expect(String(error)).toContain('still lists deleted Gone')
   expect(String(error)).toContain('godot-dev editor restart')
-}, 30_000)
+})
 
 it('without an open editor the gate leaves the class cache to its import step', async () => {
   const { root, f } = project({ 'game/a.gd': 'class_name LootNumbers\nextends Resource\n' })
@@ -132,7 +132,7 @@ it('play has an open editor rescan a stale class cache rather than import over i
   expect(await currentImportCache(ctx)).toEqual({ classes: ['LootNumbers'] })
   expect(recordedCalls(f).map((c) => c.name)).toContain('editor_refresh')
   expect(await currentImportCache(ctx)).toBeNull()
-}, 30_000)
+})
 
 it('the gate has an open editor rescan assets a merge changed, and fails on those it leaves', async () => {
   const hornet = { source: 'hornet.glb', ext: 'scn', bytes: 'hornet v1', cached: 'hornet v1' }
@@ -162,4 +162,4 @@ it('the gate has an open editor rescan assets a merge changed, and fails on thos
     assets: ['hornet.glb'],
   })
   expect(await refreshStaleImports(ctx({}), 1000)).toBeNull()
-}, 30_000)
+})

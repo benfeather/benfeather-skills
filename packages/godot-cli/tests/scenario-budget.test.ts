@@ -90,5 +90,4 @@ it.skipIf(!isolation)(
       delete process.env['GODOT']
     }
   },
-  30_000,
 )

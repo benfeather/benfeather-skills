@@ -118,7 +118,7 @@ it("merge plays the branch's affected scenarios, never a sweep, and says which a
   expect(result.error).toBeNull()
   expect(gateRuns(r)).toContain('scenario run a --quiet')
   expect(result.data).toMatchObject({ scenarios: { suite: null, scenarios: ['a'] } })
-}, 30_000)
+})
 
 it('merge plays no scenario for a docs-only branch; --smoke plays the suite anyway', async () => {
   const r = profiled()
@@ -132,7 +132,7 @@ it('merge plays no scenario for a docs-only branch; --smoke plays the suite anyw
   const forced = await merge(other, { ...pr, smoke: true, keep: true })
   expect(forced.error).toBeNull()
   expect(gateRuns(other)).toContain('scenario run smoke --quiet')
-}, 30_000)
+})
 
 it('a branch holding master that its agent pushed itself still passes the gate and plays its scenarios', async () => {
   const r = profiled()
@@ -143,7 +143,7 @@ it('a branch holding master that its agent pushed itself still passes the gate a
   expect(result.error).toBeNull()
   expect(gateRuns(r)).toEqual(['verify --quiet', 'scenario run a --quiet'])
   expect(result.data).toMatchObject({ scenarios: { suite: null, scenarios: ['a'] } })
-}, 30_000)
+})
 
 it('--suite plays that profile suite, shot scenarios included, even when the diff calls for none', async () => {
   const r = profiled()
@@ -154,7 +154,7 @@ it('--suite plays that profile suite, shot scenarios included, even when the dif
   expect(played).toHaveLength(1)
   expect(defined(played[0]).split(' ')).toEqual(expect.arrayContaining(['shot', 'a']))
   expect(result.data).toMatchObject({ scenarios: { addedSuite: 'always' } })
-}, 30_000)
+})
 
 it('an unknown --suite stops before the push, naming the suites the profile has', async () => {
   const r = profiled()
@@ -165,4 +165,4 @@ it('an unknown --suite stops before the push, naming the suites the profile has'
   expect(result.error?.message).toContain('always')
   expect(r.gh.prs()).toEqual([])
   expect(originTip(r)).toBe(tip)
-}, 30_000)
+})

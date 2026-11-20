@@ -43,7 +43,7 @@ it('restart closes an editor the human started, reopens it on its display and wa
   expect(data.registry.pid).not.toBe(human)
   expect(alive(data.registry.pid)).toBe(true)
   expect(godotLog(f)).toContain(`editor ${data.registry.pid} :human`)
-}, 30_000)
+})
 
 it('start returns once the editor has registered and answered a call; a second start leaves it be', () => {
   const { root, f } = project()
@@ -55,7 +55,7 @@ it('start returns once the editor has registered and answered a call; a second s
   expect(recordedCalls(f).map((c) => c.name)).toContain('editor_get_console')
   const again = cli(root, ['editor', 'start'], f.env())
   expect(again.data).toMatchObject({ running: true, pids: [data.registry.pid] })
-}, 30_000)
+})
 
 it('start says the editor never answered, and that it still runs, rather than returning early', () => {
   const { root, f } = project()
@@ -67,7 +67,7 @@ it('start says the editor never answered, and that it still runs, rather than re
   expect(result.error?.code).toBe('EDITOR_NOT_READY')
   expect(result.error?.message).toContain('still running')
   expect((defined(result.error).details as { tries: number }).tries).toBeGreaterThan(0)
-}, 30_000)
+})
 
 it('restart kills an editor that ignores the request to quit once its grace runs out', async () => {
   const { root, f } = project()
@@ -75,7 +75,7 @@ it('restart kills an editor that ignores the request to quit once its grace runs
   const result = cli(root, ['editor', 'restart', '--grace', '1', '--timeout', '20'], f.env())
   expect(result.error).toBeNull()
   expect((result.data as { closed: unknown[] }).closed).toEqual([{ pid: human, forced: true }])
-}, 30_000)
+})
 
 it('a profile that keeps the editor to the main checkout refuses a worktree its editor', () => {
   const { root, f } = project()
@@ -183,7 +183,7 @@ it("editor stop leaves the main checkout's editor to its owner unless told", asy
   expect(alive(human)).toBe(true)
   const stopped = cli(root, ['editor', 'stop', '--main', '--grace', '5'], f.env())
   expect(stopped.data).toMatchObject({ closed: [{ pid: human, forced: false }] })
-}, 30_000)
+})
 
 it('editor refresh rescans the changed paths, then waits for every imported class_name', async () => {
   const { root, f } = project({
@@ -209,7 +209,7 @@ it('editor refresh rescans the changed paths, then waits for every imported clas
   const log = readFileSync(join(root, '.tmp/logs/mcp.log'), 'utf8')
   for (const step of ['starting', 'dev shell not needed', 'server started', 'fake server ready'])
     expect(log).toContain(step)
-}, 30_000)
+})
 
 it('editor refresh names each class the cache still lacks after its wait', async () => {
   const { root, f } = project({ 'game/a.gd': 'class_name Alpha\nextends Node\n' })
@@ -218,7 +218,7 @@ it('editor refresh names each class the cache still lacks after its wait', async
   expect(result.error?.code).toBe('CLASS_CACHE_INCOMPLETE')
   expect(result.error?.details).toMatchObject({ stale: ['Alpha'] })
   expect(recordedCalls(f).find((c) => c.name === 'editor_refresh')?.args).toEqual({})
-}, 30_000)
+})
 
 it('editor refresh without an open editor says to import instead', () => {
   const { root, f } = project()
@@ -245,7 +245,7 @@ it('script-write pushes several scripts one at a time, a new class_name first', 
     `script_check ${path}`,
   ]
   expect(calls).toEqual([...each('res://game/new.gd'), ...each('res://game/old.gd')])
-}, 30_000)
+})
 
 it('script-write stops at the first call that fails, before writing the next script', async () => {
   const { root, f } = project({ '.tmp/a.gd': 'extends Node\n', '.tmp/b.gd': 'extends Node\n' })
@@ -260,7 +260,7 @@ it('script-write stops at the first call that fails, before writing the next scr
   expect(cli(root, ['mcp', 'script-write', '.tmp/a.gd'], f.env()).error?.code).toBe(
     'INVALID_ARGUMENT',
   )
-}, 30_000)
+})
 
 it('the Godot server gives up on an offline dev shell after its cap and enters it online', async () => {
   const { root, f } = project()

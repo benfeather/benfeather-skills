@@ -34,7 +34,7 @@ it('--into closes the issues still open, naming the PR and branch, and pins evid
   expect(existsSync(join(r.root, '.tmp/evidence/x/shot.png'))).toBe(true)
   expect(existsSync(join(spec, '.tmp/evidence/x'))).toBe(false)
   expect(defined(r.gh.prs()[0]).body).toContain('pinned at `.tmp/evidence/x/shot.png`')
-}, 30_000)
+})
 
 it('--into closes nothing a rerun after the land closed already', async () => {
   const r = repos()
@@ -47,4 +47,4 @@ it('--into closes nothing a rerun after the land closed already', async () => {
   expect(again.error).toBeNull()
   expect((again.data as MergeData).closed).toEqual([])
   expect(r.gh.closed().map((c) => c.number)).toEqual([34])
-}, 30_000)
+})

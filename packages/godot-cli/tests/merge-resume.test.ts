@@ -57,7 +57,7 @@ it('a conflict merging master in stops in the worktree; a rerun once added lands
   expect(git(r.root, ['show', 'HEAD:game/a.gd'])).toBe('extends Node2D')
   expect(git(r.root, ['rev-parse', 'HEAD'])).toBe(originTip(r))
   expect(existsSync(r.wt)).toBe(false)
-}, 30_000)
+})
 
 it("a rerun after a conflict needs nothing more: it opens the PR from the first run's fields and evidence", async () => {
   const r = repos()
@@ -78,7 +78,7 @@ it("a rerun after a conflict needs nothing more: it opens the PR from the first 
   expect(defined(opened).body).toStartWith('Closes #34\n')
   expect(defined(opened).body).toContain('run --dev and shoot')
   expect(defined(opened).body).toContain('`.tmp/shot.png` pinned at `.tmp/evidence/193/shot.png`')
-}, 30_000)
+})
 
 it('a run whose evidence is refused keeps its PR fields: the rerun with the good evidence alone opens the PR', async () => {
   const r = repos()
@@ -94,7 +94,7 @@ it('a run whose evidence is refused keeps its PR fields: the rerun with the good
   expect(opened).toMatchObject({ title: 'Land agent', state: 'MERGED' })
   expect(defined(opened).body).toContain('run --dev and shoot')
   expect(defined(opened).body).toContain('`.tmp/shot.png` pinned at `.tmp/evidence/193/shot.png`')
-}, 30_000)
+})
 
 it('a first run without the PR fields names them before the gate, the smoke and the push', async () => {
   const r = repos()
@@ -111,7 +111,7 @@ it('a first run without the PR fields names them before the gate, the smoke and 
   const rest = Object.fromEntries(Object.entries(pr).filter(([field]) => field !== 'title'))
   expect((await merge(r, rest)).error).toBeNull()
   expect(r.gh.prs()[0]).toMatchObject({ title: 'Land agent', state: 'MERGED' })
-}, 30_000)
+})
 
 it('a conflict resolved and committed by hand: the rerun finds master in the branch', async () => {
   const r = repos()
@@ -125,7 +125,7 @@ it('a conflict resolved and committed by hand: the rerun finds master in the bra
   expect(done.error).toBeNull()
   expect((done.data as MergeData).update).toMatchObject({ state: 'up to date' })
   expect((done.data as MergeData).state).toBe('merged')
-}, 30_000)
+})
 
 it('a merge commit its gate refuses stays staged in the worktree, and nothing is pushed', async () => {
   const r = repos()
@@ -141,7 +141,7 @@ it('a merge commit its gate refuses stays staged in the worktree, and nothing is
   expect(pushed(r)).toBe(false)
   expect(r.gh.calls()).toEqual([])
   expect(existsSync(r.wt)).toBe(true)
-}, 30_000)
+})
 
 it('a branch holding master already passes the gate before its first push', async () => {
   const r = repos()
@@ -158,7 +158,7 @@ it('a branch holding master already passes the gate before its first push', asyn
   // A rerun on the commit it pushed runs the gate again: the real gate returns that tree's pass.
   expect(((await merge(r)).data as MergeData).state).toBe('awaiting-human')
   expect(gateRuns(r)).toHaveLength(3)
-}, 30_000)
+})
 
 it('a branch whose PR already merged (a run cut short) is pulled and cleaned up', async () => {
   const r = repos()
@@ -176,7 +176,7 @@ it('a branch whose PR already merged (a run cut short) is pulled and cleaned up'
   expect(r.gh.calls()).toEqual([])
   expect(git(r.root, ['rev-parse', 'HEAD'])).toBe(originTip(r))
   expect(existsSync(r.wt)).toBe(false)
-}, 30_000)
+})
 
 it('the pull lands when something else moves the checked-out branch during its fetch', async () => {
   const r = repos()
@@ -197,7 +197,7 @@ it('the pull lands when something else moves the checked-out branch during its f
   expect(result.error).toBeNull()
   expect(git(r.root, ['rev-parse', 'HEAD'])).toBe(originTip(r))
   expect(git(r.root, ['status', '--porcelain'])).toBe('')
-}, 30_000)
+})
 
 it('--no-refresh leaves the editor alone and names the refresh calls still to make', async () => {
   const r = repos()
@@ -209,7 +209,7 @@ it('--no-refresh leaves the editor alone and names the refresh calls still to ma
   expect(data.next).toContain('editor_refresh on game/b.gd')
   expect(data.removed).toBeNull()
   expect(existsSync(r.wt)).toBe(true)
-}, 30_000)
+})
 
 it('a branch whose profile has a smoke suite plays it after the gate, before the first push', async () => {
   const r = repos()
@@ -223,4 +223,4 @@ it('a branch whose profile has a smoke suite plays it after the gate, before the
   expect(pushed(r)).toBe(true)
   const gateAndSmoke = ['verify --quiet', 'scenario run smoke --quiet']
   expect(gateRuns(r)).toEqual([...gateAndSmoke, ...gateAndSmoke])
-}, 30_000)
+})
