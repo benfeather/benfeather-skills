@@ -1,17 +1,10 @@
 // Whether a job's owner has died, judged by its pid where this process can see it and otherwise by
 // its heartbeat.
 
-import { statSync } from 'node:fs'
-
 import { jobHeartbeat } from './job-heartbeat.ts'
 import { observable } from './observable.ts'
 import { alive } from './process-identity.ts'
-
-/**
- * How long a heartbeat may go untouched before its owner counts as dead: several of the owner's
- * beats (Job), so a busy event loop isn't taken for a death.
- */
-const STALE_MS = 30_000
+import { staleHeartbeat } from './stale-heartbeat.ts'
 
 /**
  * Whether the owner of the job in `directory` has died. A pid namespace this process can't see (a
@@ -24,11 +17,5 @@ export function ownerGone(
   now = Date.now(),
 ): boolean {
   if (observable(owner)) return !alive(owner.pid, owner.identity)
-  try {
-    const beat = statSync(jobHeartbeat(directory), { throwIfNoEntry: false })
-    return beat !== undefined && now - beat.mtimeMs > STALE_MS
-  } catch {
-    // An unreadable heartbeat proves nothing.
-    return false
-  }
+  return staleHeartbeat(jobHeartbeat(directory), now)
 }

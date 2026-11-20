@@ -4,11 +4,9 @@
 import { existsSync, utimesSync, writeFileSync } from 'node:fs'
 
 import { cancelRequest } from './cancel-request.ts'
+import { heartbeat as rhythm } from './heartbeat.ts'
 import { jobHeartbeat } from './job-heartbeat.ts'
 import { wrapperEnded } from './wrapper-ended.ts'
-
-/** How often the heartbeat is touched; ownerGone reads an owner dead only after several missed. */
-const BEAT_MS = 5_000
 
 /**
  * Starts the job in `directory`'s heartbeat, and returns the check its owner polls: true once a
@@ -28,7 +26,7 @@ export function jobPoll(
   writeFileSync(heartbeat, '')
   let beat = now()
   return () => {
-    if (now() - beat >= BEAT_MS) {
+    if (now() - beat >= rhythm.beatMs) {
       beat = now()
       try {
         utimesSync(heartbeat, new Date(beat), new Date(beat))
