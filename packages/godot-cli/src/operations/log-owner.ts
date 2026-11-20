@@ -69,7 +69,7 @@ function owningJob(ws: Workspace, path: string): string | undefined {
  * The end of whichever of the log's owners has ended first: the process `pid`, the job whose folder
  * holds the log, or the process start process that writes it. Null while they all run.
  */
-export function logOwner(ws: Workspace, path: string, pid?: number): Owner {
+export function logOwner(ws: Workspace, path: string, pid?: number): () => OwnerEnd | null {
   const id = owningJob(ws, path)
   const managed = managedProcesses(ws).find((p) => resolve(p.log) === path)
   const owners = [
