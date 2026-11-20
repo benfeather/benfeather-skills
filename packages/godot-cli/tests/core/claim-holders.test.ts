@@ -102,6 +102,28 @@ it('a run whose lease another takes fails LEASE_LOST, its job failed, while this
   expect((await execute('fixture next', {}, f.ws.root)).data).toBe('done')
 })
 
+it('a run that ignores its signal and returns after its lease is taken still fails LEASE_LOST', async () => {
+  define({
+    name: 'fixture deaf',
+    description: 'Lease fixture.',
+    schema: z.object({}).strict(),
+    exclusive: true,
+    handler: async () => {
+      await new Promise((resolve) => setTimeout(resolve, 8_000))
+      return 'done'
+    },
+  })
+  const f = fixture()
+  cleanup.push(f.close)
+  const directory = join(f.ws.state, 'locks/workspace')
+  const running = execute('fixture deaf', {}, f.ws.root)
+  await vi.advanceTimersByTimeAsync(100)
+  writeFileSync(join(directory, 'owner.json'), JSON.stringify(newOwner('format')))
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect((await running).error).toMatchObject({ code: 'LEASE_LOST' })
+  rmSync(directory, { recursive: true, force: true })
+})
+
 it('a waiter beats its ticket while it waits, so a waiter in another pid namespace sees it alive', async () => {
   const directory = lease()
   const holder = await claim(directory, 'verify')
