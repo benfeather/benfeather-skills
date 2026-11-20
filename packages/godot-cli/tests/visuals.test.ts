@@ -78,7 +78,6 @@ it.skipIf(!magick)(
     )
     expect(elsewhere.error?.code).toBe('PATH_OUTSIDE_WORKSPACE')
   },
-  30_000,
 )
 
 it('an image argument is a file, or a file and the label after its =', () => {

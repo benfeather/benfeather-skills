@@ -73,7 +73,7 @@ it('job inspect summarises a busy job’s children and artifacts within a bounde
   expect(data.artifacts).toMatchObject({ count: ARTIFACTS, omitted: ARTIFACTS - 10 })
   expect(data.artifacts.shown.at(-1)).toEndWith(`tests_case_${ARTIFACTS - 1}.log`)
   expect(data.artifactHashes).toBeUndefined()
-}, 30_000)
+})
 
 it('job inspect links a failed nested CLI job to the log it wrote', async () => {
   const f = fixture({
@@ -148,7 +148,7 @@ it('job inspect --logs tails the newest logs only, and --full returns the whole 
   expect(record.children).toHaveLength(CHILDREN)
   expect(defined(record.children[0]).command).toHaveLength(ARGUMENTS + 2)
   expect(record.artifacts).toHaveLength(ARTIFACTS)
-}, 30_000)
+})
 
 it('job list returns one short row a job, without its lists', async () => {
   const { f, id } = busyJob()
@@ -166,7 +166,7 @@ it('job list returns one short row a job, without its lists', async () => {
     'error',
   ])
   expect(rows[0]).toMatchObject({ id, operation: 'verify', state: 'running', error: null })
-}, 30_000)
+})
 
 it('job list bounds each job’s input: long lists to a count and their first entries', async () => {
   const f = fixture()

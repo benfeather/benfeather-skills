@@ -256,7 +256,6 @@ it.skipIf(!isolation)(
       delete process.env['GODOT']
     }
   },
-  30_000,
 )
 
 it.skipIf(!isolation)(
@@ -300,5 +299,4 @@ it.skipIf(!isolation)(
       delete process.env['GODOT_DEV_SLOTS']
     }
   },
-  30_000,
 )

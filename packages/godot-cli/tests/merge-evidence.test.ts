@@ -25,4 +25,4 @@ it('evidence that is the --as folder, or a folder in it, stays where it is', asy
   // Nothing is copied into itself.
   expect(existsSync(join(r.root, '.tmp/evidence/753/753'))).toBe(false)
   expect(existsSync(join(r.root, '.tmp/evidence/753/shots/shots'))).toBe(false)
-}, 30_000)
+})

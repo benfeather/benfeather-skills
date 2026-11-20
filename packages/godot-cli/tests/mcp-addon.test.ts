@@ -128,7 +128,7 @@ it('mcp addon is refused while an editor has the main checkout open, even from a
   const result = await addon_(wt, f)('1.2.0')
   expect(result.error?.code).toBe('EDITOR_BUSY')
   expect(read(root, `${addon}/plugin.cfg`)).toBe('version="1.1.0"\n')
-}, 30_000)
+})
 
 it("the toolset's lockfile installs one copy of zod, as the Godot MCP server needs", () => {
   const lock = Bun.JSONC.parse(read(packageRoot, '../../bun.lock')) as {

@@ -22,4 +22,4 @@ it('merge prunes the main checkout’s store once it lands: evidence past jobs.e
   const data = result.data as MergeData & { pruned: { evidence: { removed: { path: string }[] } } }
   expect(data.pruned.evidence.removed.map((e) => e.path)).toEqual(['.tmp/evidence/old-sheet'])
   expect(existsSync(old)).toBe(false)
-}, 30_000)
+})

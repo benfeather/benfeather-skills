@@ -57,7 +57,6 @@ it.skipIf(!hasLfs)(
     expect(git(path, ['status', '--porcelain'])).toBe('')
     git(root, ['worktree', 'remove', '--force', path])
   },
-  30_000,
 )
 
 it.skipIf(!isolation)(
@@ -83,7 +82,6 @@ it.skipIf(!isolation)(
     expect(existsSync(join(data.evidence, 'manifest.json'))).toBe(true)
     expect(existsSync(path)).toBe(false)
   },
-  30_000,
 )
 
 it.skipIf(!isolation)(
@@ -119,7 +117,6 @@ it.skipIf(!isolation)(
     )
     git(root, ['worktree', 'remove', '--force', path])
   },
-  30_000,
 )
 
 it('worktree remove prunes registered worktrees whose folder is empty; doctor lists them', async () => {
@@ -161,7 +158,6 @@ it.skipIf(!isolation)(
       'INVALID_ARGUMENT',
     )
   },
-  30_000,
 )
 
 it.skipIf(!isolation)(
@@ -182,7 +178,6 @@ it.skipIf(!isolation)(
     for (const build of ['current', before])
       expect(existsSync(join(root, '.tmp/compare', build, 'shot.png'))).toBe(true)
   },
-  30_000,
 )
 
 it.skipIf(!isolation)(
@@ -207,7 +202,6 @@ it.skipIf(!isolation)(
     expect(readFileSync(defined(data.outputs[0]), 'utf8')).toBe('build')
     expect(git(root, ['worktree', 'list', '--porcelain'])).not.toContain('scratch')
   },
-  30_000,
 )
 
 it('the export presets named are chosen in order, and a missing one is named', () => {

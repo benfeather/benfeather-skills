@@ -95,7 +95,7 @@ it("a job's children, a nested job start or job among them, leave its worker's m
     expect(nested.stdout.toString()).toContain('"ok":')
     expect(readJson(marker)).toEqual({ version: 1, jobId: 'parent-job', state: 'running' })
   }
-}, 30_000)
+})
 
 it("a worker's marker is a job's ID, or the error its job failed to start with", () => {
   const f = setup()

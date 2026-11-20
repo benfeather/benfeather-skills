@@ -85,5 +85,4 @@ it.skipIf(!hasXvfb)(
       delete process.env['GODOT_DEV_VULKAN_GPU']
     }
   },
-  30_000,
 )

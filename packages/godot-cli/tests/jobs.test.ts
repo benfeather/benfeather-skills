@@ -121,7 +121,6 @@ it.skipIf(!isolation)(
     await until(() => gone(defined(copy)), 5000)
     expect(inspectJob(f.ws, id).state).toBe('interrupted')
   },
-  30_000,
 )
 
 // One newline-delimited JSON-RPC exchange with a stdio MCP server.
@@ -192,28 +191,23 @@ it.skipIf(!isolation)(
     expect(alive(defined(server.pid))).toBe(true)
     expect(await client.request('tools/list', {})).toHaveProperty('result.tools')
   },
-  30_000,
 )
 
-it.skipIf(!isolation)(
-  'job cancel stops a detached worker’s job and its children',
-  async () => {
-    const f = setup()
-    const started = join(f.ws.root, '.tmp/sleep.pid')
-    const { child, marker } = startWorker(f.ws.root, 'network run', {
-      forward: ['sh', '-c', `echo $$ > '${started}'; exec sleep 60`],
-      timeout: 60,
-    })
-    const [sleeper] = await until(() => startedPids(started))
-    const id = await markedJobId(marker)
-    expect(inspectJob(f.ws, id).dedicated).toBe(true)
-    const { cancelJob } = await import('dev-runtime')
-    expect((await cancelJob(f.ws, id)).state).toBe('cancelled')
-    await until(() => gone(defined(sleeper)), 5000)
-    await until(() => gone(defined(child.pid)), 5000)
-  },
-  30_000,
-)
+it.skipIf(!isolation)('job cancel stops a detached worker’s job and its children', async () => {
+  const f = setup()
+  const started = join(f.ws.root, '.tmp/sleep.pid')
+  const { child, marker } = startWorker(f.ws.root, 'network run', {
+    forward: ['sh', '-c', `echo $$ > '${started}'; exec sleep 60`],
+    timeout: 60,
+  })
+  const [sleeper] = await until(() => startedPids(started))
+  const id = await markedJobId(marker)
+  expect(inspectJob(f.ws, id).dedicated).toBe(true)
+  const { cancelJob } = await import('dev-runtime')
+  expect((await cancelJob(f.ws, id)).state).toBe('cancelled')
+  await until(() => gone(defined(sleeper)), 5000)
+  await until(() => gone(defined(child.pid)), 5000)
+})
 
 it('a spec or script edited while a job runs changes its sources', () => {
   const f = setup({

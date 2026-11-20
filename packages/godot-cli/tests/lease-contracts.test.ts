@@ -73,7 +73,7 @@ it("a commit's gate that can't get the lease names the holder's job and says no 
     release()
     job.finish('passed', {})
   }
-}, 30_000)
+})
 it('scenario run, format and the gate wait long for the lease, other exclusive operations 90 s', () => {
   expect(defined(operations.get('scenario run')).leaseWaitMs({ names: ['x'] })).toBe(1_800_000)
   expect(defined(operations.get('scenario run')).leaseWaitMs({ names: ['x'], wait: 5 })).toBe(5000)
@@ -112,7 +112,7 @@ it("a commit's gate stops, cancelling its job, when the commit that ran it dies"
     killIfAlive(gate)
     release()
   }
-}, 30_000)
+})
 
 /** Kills the process unless it is unset or gone. */
 function killIfAlive(pid: number): void {

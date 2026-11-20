@@ -40,7 +40,7 @@ it('a call runs in this process while current, and afresh with a note once stale
   expect(stale.isError).toBe(false)
   expect(stale.structuredContent).toMatchObject({ ok: true, operation: 'job list', data: [] })
   expect(defined(stale.content[0]).text).toContain(freshNote)
-}, 30_000)
+})
 
 it("a fresh process's error is the call's, and one stopped before its result is named", async () => {
   const f = setup()
@@ -50,7 +50,7 @@ it("a fresh process's error is the call's, and one stopped before its result is 
   const stopped = freshResult(f.ws, 'job list', {}, { signal: controller.signal })
   controller.abort()
   expect((await stopped).error?.code).toBe('FRESH_PROCESS_FAILED')
-}, 30_000)
+})
 
 it('a call that names a worktree of this repository runs there, and names it', async () => {
   const f = setup()
@@ -70,7 +70,7 @@ it('a call that names a worktree of this repository runs there, and names it', a
   expect(routedCheckout(f.ws, f.ws.root)).toBeNull()
   expect(routedCheckout(f.ws)).toBeNull()
   expect(routedCheckout(f.ws, worktree)?.root).toBe(realpathSync(worktree))
-}, 30_000)
+})
 
 it('a call that names a checkout of another repository, or no checkout, is refused', async () => {
   const f = setup()

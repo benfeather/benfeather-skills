@@ -65,7 +65,7 @@ it('a late marker the host never logs says the host may be waiting for its Crew'
   }
   expect(result.error).toContain('never logged the late marker')
   expect(result.error).toContain('add --peers 0')
-}, 30_000)
+})
 
 it('copies stopped because another failed say so, not that they were aborted', async () => {
   // The host fails to compile once it is up; the client would run on for a minute.
@@ -181,7 +181,7 @@ it('each drawing copy plays on a virtual display of its own; a headless client s
   } finally {
     rmSync(dirname(bin), { recursive: true, force: true })
   }
-}, 30_000)
+})
 
 it('a failed headless client leaves a drawing host playing; any other failure stops the others', () => {
   const drawn = { render: 'gpu' as const, headlessClients: true as const }

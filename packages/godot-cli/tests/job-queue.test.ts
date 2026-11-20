@@ -45,7 +45,7 @@ it('a job waiting for the checkout lease is queued, and job wait and job cancel 
   const cancelled = await execute('job cancel', { id: queued.id, wait: 5 }, f.ws.root)
   expect(cancelled.data).toMatchObject({ state: 'cancelled' })
   expect((await running).error?.code).toBe('CANCELLED')
-}, 30_000)
+})
 
 it('the same operation and input, settled or not, is a duplicate only while unsettled', () => {
   const f = setup()

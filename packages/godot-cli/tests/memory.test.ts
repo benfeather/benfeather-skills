@@ -165,7 +165,7 @@ it('the watchdog sums descendants in groups of their own and stops them all', as
     }
   })
   expect(alive).toEqual([])
-}, 30_000)
+})
 
 const scoped =
   memoryScope(['true'], {
@@ -204,5 +204,4 @@ it.skipIf(!scoped)(
     // The failed scope is cleared, not left behind in the user manager.
     expect(scopeVerdict(command, limit)).toBeUndefined()
   },
-  30_000,
 )
