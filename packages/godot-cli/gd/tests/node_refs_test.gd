@@ -92,8 +92,9 @@ func test_a_child_that_keeps_its_place_keeps_its_paths_as_stored() -> void:
 
 func test_undo_restores_the_paths() -> void:
 	_replace("gun_b.tscn")
-	_transaction.compensate()
 	var out := _node("Out")
+	check(out.path != NodePath("../Gun/Inner/Added"), "the replacement rewrote Out.path")
+	_transaction.compensate()
 	var added := _node("Gun/Inner/Added")
 	check(out.path == NodePath("../Gun/Inner/Added"), "Out.path is restored: %s" % out.path)
 	check(added.paths[1] == NodePath("../.."), "Added.paths[1] is restored")
