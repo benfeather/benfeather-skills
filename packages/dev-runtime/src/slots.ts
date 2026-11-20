@@ -6,16 +6,15 @@
 // reaped by pid and process identity, as a checkout lease is. The editor and `play` stay outside.
 // The pool's records and status are slot-pool.ts.
 
-import { randomUUID } from 'node:crypto'
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { jobSignal, jobVariable, runningJob, type Job } from './jobs.ts'
 import { atomicJson } from './json-file.ts'
 import { mutex } from './lock-dir.ts'
-import { alive, processIdentity } from './process-identity.ts'
 import { checkDeadlock } from './slot-deadlock.ts'
-import { before, readRecord, reap, sum, type Pool, type SlotHolder } from './slot-pool.ts'
+import { holderRecord, inherited } from './slot-holder.ts'
+import { before, reap, sum, type Pool, type SlotHolder } from './slot-pool.ts'
 import { giveUpIfLate, sayWaiting, slotWaitMs, type Waiter } from './slot-wait.ts'
 import type { Workspace } from './workspace.ts'
 
@@ -43,13 +42,6 @@ export interface SlotOptions {
   readonly waitMs?: number | undefined
   /** The repository's engine slots (repositoryPool), or the GPU lease, whose waits mark no job. */
   readonly pool: Pool
-}
-
-function inherited(pool: Pool, env: SlotOptions['env']): SlotHolder | undefined {
-  const token = env?.[pool.variable] ?? process.env[pool.variable]
-  if (token === undefined || !/^[\w-]+$/u.test(token)) return undefined
-  const holder = readRecord(join(pool.directory, 'holders', `${token}.json`))
-  return holder !== undefined && alive(holder.pid, holder.identity) ? holder : undefined
 }
 
 /** The job's cancellation, beside the caller's: `job cancel` ends a wait in the queue. */
@@ -110,8 +102,8 @@ function startWaiting(
 }
 
 /**
- * A later refusal: the launch fails on a deadlock or at its deadline, and otherwise says again
- * what it waits behind when that is news.
+ * A later refusal: the launch fails on a deadlock or at its deadline, and otherwise says again what
+ * it waits behind when that is news.
  */
 function keepWaiting(
   entry: Entry,
@@ -178,32 +170,6 @@ async function queueFor(entry: Entry, signal: AbortSignal | undefined): Promise<
     state.doneWaiting?.()
   }
   return state.waiting ? Date.now() - started : 0
-}
-
-/** A launch's grant record, before it is granted. */
-function holderRecord(
-  ws: Workspace,
-  operation: string,
-  slots: Readonly<{
-    extra: number
-    need: number
-    job: Job | undefined
-    parent: SlotHolder | undefined
-  }>,
-): SlotHolder {
-  const { job, parent } = slots
-  return {
-    token: randomUUID(),
-    pid: process.pid,
-    identity: processIdentity(process.pid),
-    slots: slots.extra,
-    covers: slots.need,
-    operation,
-    checkout: ws.root,
-    job: job?.record.id ?? null,
-    since: new Date().toISOString(),
-    ...(parent ? { parent: parent.token } : {}),
-  }
 }
 
 /**

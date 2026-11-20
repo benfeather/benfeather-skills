@@ -72,16 +72,27 @@ it('a launch says so again as soon as the holders change', async () => {
 it('a foreground launch fails RESOURCE_BUSY at its limit, naming the holders, and leaves the queue', async () => {
   const { ws, pool, notices } = setup(1)
   const held = await takeSlots(ws, 1, { pool, operation: 'scenario run' })
-  const waiting = takeSlots(ws, 1, { pool, operation: 'bounded', env: { [slotWaitVariable]: '60' } })
-  const failure = waiting.catch((error: unknown) => error)
+  const waiting = takeSlots(ws, 1, {
+    pool,
+    operation: 'bounded',
+    env: { [slotWaitVariable]: '60' },
+  })
+  const outcome = (async () => {
+    try {
+      return await waiting
+    } catch (error) {
+      return error
+    }
+  })()
   await until(() => notices('bounded').length === 1)
   expect(secondsLeft(notices('bounded')[0])).toBeGreaterThan(0)
   later(61_000)
-  const error = await failure
+  const error = await outcome
   expect(error).toBeInstanceOf(ToolError)
-  expect((error as ToolError).code).toBe('RESOURCE_BUSY')
-  expect((error as ToolError).message).toContain(`scenario run (pid ${String(process.pid)}, since`)
-  expect((error as ToolError).message).toContain(slotWaitVariable)
+  const { code, message } = error as ToolError
+  expect(code).toBe('RESOURCE_BUSY')
+  expect(message).toContain(`scenario run (pid ${String(process.pid)}, since`)
+  expect(message).toContain(slotWaitVariable)
   expect(poolStatus(pool).waiting).toEqual([])
   held.release()
 })

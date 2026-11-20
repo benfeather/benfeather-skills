@@ -188,7 +188,10 @@ export function poolStatus(pool: Pool): PoolStatus {
  * since T) in the main checkout: 4`.
  */
 export function describeHolders(ws: Workspace, holders: readonly SlotHolder[]): string {
-  const groups = new Map<string, { slots: number; since: string; label: (since: string) => string }>()
+  const groups = new Map<
+    string,
+    { slots: number; since: string; label: (since: string) => string }
+  >()
   for (const holder of holders) {
     const place = relative(ws.mainRoot, holder.checkout) || 'the main checkout'
     const job = holder.job !== null && holder.job !== '' ? `job ${holder.job}, ` : ''
