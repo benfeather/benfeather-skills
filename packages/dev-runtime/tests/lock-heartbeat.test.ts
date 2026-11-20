@@ -44,6 +44,22 @@ it('a lock whose holder, in another pid namespace, still beats is held', () => {
   expect(isStale(directory, readOwner(directory))).toBe(false)
 })
 
+/** A lock taken here, its owner.json, and how many ms ago it was last touched. */
+function heldHere(): { file: string; ageMs: () => number } {
+  const directory = join(mkdtempSync(join(tmpdir(), 'lock-heartbeat-')), 'lease')
+  made.push(join(directory, '..'))
+  expect(takeLock(directory, newOwner('engine run'))).toBe(true)
+  const file = join(directory, 'owner.json')
+  return { file, ageMs: () => Date.now() - statSync(file).mtimeMs }
+}
+
+/** A lock directory not yet taken. */
+function lockHere(): string {
+  const directory = join(mkdtempSync(join(tmpdir(), 'lock-heartbeat-')), 'lease')
+  made.push(join(directory, '..'))
+  return directory
+}
+
 // One fake clock for every beat: the beat's interval outlives a test, so it must keep its clock.
 describe('beating', () => {
   beforeAll(() => vi.useFakeTimers())
@@ -58,15 +74,6 @@ describe('beating', () => {
     vi.advanceTimersByTime(10 * 60_000)
     expect(isStale(directory, there)).toBe(false)
   })
-
-  /** A lock taken here, its owner.json, and how many ms ago it was last touched. */
-  function heldHere(): { file: string; ageMs: () => number } {
-    const directory = join(mkdtempSync(join(tmpdir(), 'lock-heartbeat-')), 'lease')
-    made.push(join(directory, '..'))
-    expect(takeLock(directory, newOwner('engine run'))).toBe(true)
-    const file = join(directory, 'owner.json')
-    return { file, ageMs: () => Date.now() - statSync(file).mtimeMs }
-  }
 
   it("a lock taken over by another holder no longer beats: the successor's owner.json shows its own life", () => {
     const { file, ageMs } = heldHere()
@@ -92,13 +99,6 @@ describe('beating', () => {
     expect(firstLost).not.toHaveBeenCalled()
     expect(secondLost).toHaveBeenCalledOnce()
   })
-
-  /** A lock directory not yet taken. */
-  function lockHere(): string {
-    const directory = join(mkdtempSync(join(tmpdir(), 'lock-heartbeat-')), 'lease')
-    made.push(join(directory, '..'))
-    return directory
-  }
 
   it('a holder whose beat keeps failing for staleMs is told its lock is lost', () => {
     const directory = lockHere()

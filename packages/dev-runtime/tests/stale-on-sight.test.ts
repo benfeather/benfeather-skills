@@ -33,7 +33,7 @@ it('a heartbeat that went untouched only while the machine slept reads fresh', (
 
 it('a missing heartbeat, or a machine whose sleep is unknown, proves nothing', () => {
   expect(staleOnSight(join(tmpdir(), 'no-such-heartbeat'), () => 0)).toBe(false)
-  expect(staleOnSight(beatFile(10 * 60_000), () => undefined)).toBe(false)
+  expect(staleOnSight(beatFile(10 * 60_000), () => null)).toBe(false)
 })
 
 it("the machine's sleep since boot reads from its clocks on Linux", () => {

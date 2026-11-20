@@ -23,7 +23,7 @@ function scratch() {
 it('a job whose owner, in another pid namespace, stopped beating longer ago than the machine slept reads interrupted at the first look', () => {
   const ws = scratch()
   const { id, directory } = foreignJob(ws)
-  beatAgo(directory, (sleptMs() ?? 0) + 10 * 60_000)
+  beatAgo(directory, Number(sleptMs()) + 10 * 60_000)
   expect(inspectJob(ws, id).state).toBe('interrupted')
 })
 

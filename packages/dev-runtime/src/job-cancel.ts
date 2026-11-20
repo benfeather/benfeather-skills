@@ -71,7 +71,9 @@ export async function cancelJob(ws: Workspace, id: string, waitMs = 10_000): Pro
   const deadline = Date.now() + (observable(job) ? waitMs : Math.max(waitMs, staleMs + beatMs))
   let current = inspectJob(ws, id)
   while (unsettled(current) && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 100)
+    })
     current = inspectJob(ws, id)
   }
   if (unsettled(current)) signalChildren(ws, id, 'SIGTERM')

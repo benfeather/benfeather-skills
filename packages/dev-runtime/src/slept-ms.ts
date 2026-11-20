@@ -30,16 +30,16 @@ function libcClock(): Clock | null {
 }
 
 /**
- * The milliseconds this machine has spent suspended since boot, or undefined off Linux or where
- * libc's clocks can't be read.
+ * The milliseconds this machine has spent suspended since boot, or null off Linux or where libc's
+ * clocks can't be read.
  */
-export function sleptMs(): number | undefined {
+export function sleptMs(): number | null {
   clock ??= libcClock()
-  if (clock === null) return undefined
+  if (clock === null) return null
   try {
     const monotonic = clock(CLOCK_MONOTONIC)
     return Math.max(0, clock(CLOCK_BOOTTIME) - monotonic)
   } catch {
-    return undefined
+    return null
   }
 }

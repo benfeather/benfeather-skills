@@ -12,14 +12,15 @@ import { sleptMs } from './slept-ms.ts'
  * stops while the machine sleeps, so this way no suspend makes a live holder look dead. A missing
  * file, or a sleep that can't be read, proves nothing, so it is never stale.
  */
-export function staleOnSight(path: string, slept: () => number | undefined = sleptMs): boolean {
+export function staleOnSight(path: string, slept: () => number | null = sleptMs): boolean {
   let mtimeMs: number | undefined
   try {
     mtimeMs = statSync(path, { throwIfNoEntry: false })?.mtimeMs
   } catch {
     return false
   }
-  const asleep = mtimeMs === undefined ? undefined : slept()
-  if (mtimeMs === undefined || asleep === undefined) return false
+  if (mtimeMs === undefined) return false
+  const asleep = slept()
+  if (asleep === null) return false
   return Date.now() - mtimeMs - asleep > heartbeatTiming.staleMs
 }
