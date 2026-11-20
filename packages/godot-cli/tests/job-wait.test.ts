@@ -167,3 +167,25 @@ it.each([
     expect(lag).toBeLessThan(ONE_POLL_MS)
   },
 )
+
+it('job list names what a job queued for the GPU lease waits on', async () => {
+  const f = fixture()
+  cleanup.push(f.close)
+  const job = new Job(f.ws, 'scenario run', {})
+  const done = job.waitFor(0, true)
+  const result = await execute('job list', {}, f.ws.root)
+  const row = defined((result.data as Record<string, unknown>[])[0])
+  expect(row).toMatchObject({ id: job.record.id, waiting: { slots: 0, gpu: true } })
+  expect(row['waitingFor']).toMatch(/^waiting since \S+ for the GPU lease, which /u)
+  done()
+  job.finish('passed', {
+    version: 1,
+    ok: true,
+    operation: 'scenario run',
+    jobId: job.record.id,
+    data: null,
+    error: null,
+  })
+  const settled = await execute('job list', {}, f.ws.root)
+  expect(defined((settled.data as Record<string, unknown>[])[0])).not.toHaveProperty('waitingFor')
+})
