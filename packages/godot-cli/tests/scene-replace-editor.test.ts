@@ -18,7 +18,10 @@ const saveTool = 'godot_dev_editor_save_scene'
 const calls: Call[][] = []
 /** How the fake bridge ends a call: its result's JSON, or no result at all. */
 type Ending = { readonly text: string } | 'unanswered'
-/** The calls the fake bridge ends other than with success; it stops at the first, as the real one does. */
+/**
+ * The calls the fake bridge ends other than with success; it stops at the first, as the real one
+ * does.
+ */
 const endings = new Map<string, Ending>()
 let transportFails = false
 const success = (name: string) =>
@@ -38,7 +41,10 @@ vi.mock(import('../src/operations/mcp.ts'), async (original) => ({
         const details = { ok: false, error: 'timed out', results, attempted: call.name }
         return Promise.reject(new ToolError('MCP_TOOL_FAILED', details.error, details))
       }
-      results.push({ name: call.name, result: { content: [{ text: ending?.text ?? success(call.name) }] } })
+      results.push({
+        name: call.name,
+        result: { content: [{ text: ending?.text ?? success(call.name) }] },
+      })
       if (ending !== undefined) {
         const details = { ok: false, error: `Error: ${call.name} failed`, results }
         return Promise.reject(new ToolError('MCP_TOOL_FAILED', details.error, details))
@@ -48,9 +54,14 @@ vi.mock(import('../src/operations/mcp.ts'), async (original) => ({
   }),
 }))
 
-/** An extension failure as the extension reports it. */
+/** An extension failure as the toolkit passes it on, its scene state leading its hint. */
 const failure = (code: string, sceneState?: string) => ({
-  text: JSON.stringify({ success: false, code, error: `${code} broke.`, scene_state: sceneState }),
+  text: JSON.stringify({
+    success: false,
+    code,
+    error: `${code} broke.`,
+    hint: sceneState === undefined ? 'Retry.' : `scene_state: ${sceneState}. Retry.`,
+  }),
 })
 
 const cleanup: (() => void)[] = []
@@ -125,7 +136,11 @@ it('says the replacement is made but unsaved only when the extension confirms it
 
 it.each([
   ['a replacement whose undo failed', replaceTool, failure('INVALID_STATE', 'unknown')],
-  ['a save refused after the replacement was undone', saveTool, failure('INVALID_STATE', 'unknown')],
+  [
+    'a save refused after the replacement was undone',
+    saveTool,
+    failure('INVALID_STATE', 'unknown'),
+  ],
   ['a replacement the toolkit failed without a state', replaceTool, failure('TIMEOUT')],
   ['a replacement with no result', replaceTool, 'unanswered' as const],
   ['a save with no result', saveTool, 'unanswered' as const],

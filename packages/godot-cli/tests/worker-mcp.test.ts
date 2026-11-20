@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 
 import { authFailed, callAll, callFailed, relay, Unanswered } from '../src/workers/mcp.ts'
 
@@ -34,10 +34,10 @@ it('the MCP adapter names a call it sent that returned no result, apart from tho
     { name: 'scene_open', arguments: {} },
     { name: 'replace', arguments: {} },
   ]
-  const callTool = (call: { readonly name: string }) =>
-    call.name === 'replace'
-      ? Promise.reject(new Error('Request timed out'))
-      : Promise.resolve({ content: [text('{"success":true}')] })
+  const callTool = vi
+    .fn<() => Promise<{ content: unknown[] }>>()
+    .mockResolvedValueOnce({ content: [text('{"success":true}')] })
+    .mockRejectedValueOnce(new Error('Request timed out'))
   const run = callAll(callTool, calls, (name) => {
     recorded.push(name)
   })

@@ -13,17 +13,22 @@ extends MCPToolkitExtension
 ## changing anything, applies the swap step by step, checking each, and only then records it as one
 ## undoable action; when a step didn't take it undoes the steps that ran and checks the scene is as it was.
 ## It returns the replacement's instance id, which godot_dev_editor.save_scene takes to save that exact
-## replacement. A failure carries scene_state: unchanged, replaced_unsaved, or unknown.
+## replacement. A failure's hint starts "scene_state: <state>.", the state unchanged, replaced_unsaved or
+## unknown: the toolkit passes on only a failure's success, error, code and hint.
 
 ## This file's version: godot-dev overwrites a project's copy only when that copy's is lower.
 const VERSION := 4
 
-## The scene_state of a failure that left the scene as it was.
+## The scene state of a failure that left the scene as it was.
 const UNCHANGED := "unchanged"
-## The scene_state of a failed save that left the replacement in the editor and the file as it was.
+## The scene state of a failed save that left the replacement in the editor and the file as it was.
 const REPLACED_UNSAVED := "replaced_unsaved"
-## The scene_state of a failure whose effect on the scene the extension couldn't confirm.
+## The scene state of a failure whose effect on the scene the extension couldn't confirm.
 const UNKNOWN := "unknown"
+
+## Object's CONNECT_INHERITED (Godot 4.6: object.h), which the editor sets on a connection an instance
+## brings and scripts can't name; SceneState stores the flags without it.
+const _CONNECT_INHERITED := 32
 
 ## The properties that place a node, by the class that has them, in the order they're set.
 const _PLACE: Dictionary[StringName, Array] = {
@@ -314,8 +319,9 @@ func _unsaved(params: Dictionary, before: String, problem: String) -> Dictionary
 	return _failed(error, REPLACED_UNSAVED if is_confirmed else UNKNOWN)
 
 
+## The error with its scene state leading its hint.
 func _failed(error: Dictionary, scene_state: String) -> Dictionary:
-	error["scene_state"] = scene_state
+	error["hint"] = ("scene_state: %s. %s" % [scene_state, error.get("hint", "")]).strip_edges()
 	return error
 
 
@@ -762,7 +768,7 @@ func _bound(callable: Callable, link: Link) -> Callable:
 func _connection(source: Node, link: Link, target: Node) -> Callable:
 	for connection: Dictionary in source.get_signal_connection_list(link.signal_name):
 		var callable: Callable = connection.get("callable")
-		var flags := int(connection.get("flags", 0)) & ~Object.CONNECT_INHERITED
+		var flags := int(connection.get("flags", 0)) & ~_CONNECT_INHERITED
 		var is_end := callable.get_object() == target and callable.get_method() == link.method
 		var is_binding := callable.get_bound_arguments() == link.binds and callable.get_unbound_arguments_count() == link.unbinds
 		if is_end and is_binding and flags == link.flags:

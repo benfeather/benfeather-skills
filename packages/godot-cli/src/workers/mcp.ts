@@ -9,7 +9,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 
 import { present } from '../core/narrow.ts'
 
-interface Call {
+export interface Call {
   readonly name: string
   readonly arguments: Readonly<Record<string, unknown>>
 }
@@ -31,7 +31,7 @@ interface Block {
   readonly type: string
   readonly text?: string
 }
-type CallTool = (call: Call, timeout: number) => Promise<ToolResult>
+export type CallTool = (call: Call, timeout: number) => Promise<ToolResult>
 
 /** Whether the editor dropped the session during its auth handshake, before the call reached it. */
 export function authFailed(result: ToolResult): boolean {
@@ -88,8 +88,8 @@ async function callWithRetry(callTool: CallTool, call: Call): Promise<ToolResult
 }
 
 /**
- * A call the server was sent that returned no result (timed out, aborted or dropped), so what it did
- * is unknown.
+ * A call the server was sent that returned no result (timed out, aborted or dropped), so what it
+ * did is unknown.
  */
 export class Unanswered extends Error {
   readonly call: string
@@ -157,7 +157,10 @@ export async function relay(argv: readonly string[]): Promise<void> {
   } catch (error) {
     // attempted names a call that was sent and may have run, apart from those with a result.
     const attempted = error instanceof Unanswered ? error.call : undefined
-    writeFileSync(resultPath, JSON.stringify({ ok: false, error: String(error), results, attempted }))
+    writeFileSync(
+      resultPath,
+      JSON.stringify({ ok: false, error: String(error), results, attempted }),
+    )
     process.exitCode = 1
   } finally {
     await client.close()
