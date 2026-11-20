@@ -82,7 +82,7 @@ function gatherEvidence(
 /**
  * Copies each evidence path, or pins each job's artifacts, into the main checkout's
  * .tmp/evidence/<name>/, which outlives an integration branch's worktree; a path already there (an
- * earlier run's copy) stays as it is.
+ * earlier run's copy, or the folder itself) stays as it is.
  */
 export function copyEvidence(
   ws: Workspace,
@@ -97,8 +97,11 @@ export function copyEvidence(
   const target = join(ws.mainRoot, '.tmp/evidence', name)
   mkdirSync(target, { recursive: true })
   return found.map(({ item, kind, from }) => {
+    const full = resolve(from)
+    // The folder itself, or a path in it, is where an earlier run (or the worker) left it.
+    if (full === target || full.startsWith(target + sep)) return { item, kind, copiedTo: full }
     const copiedTo = join(target, kind === 'job' ? item : basename(from))
-    if (resolve(from) !== copiedTo) cpSync(from, copiedTo, { recursive: true })
+    cpSync(from, copiedTo, { recursive: true })
     return { item, kind, copiedTo }
   })
 }
