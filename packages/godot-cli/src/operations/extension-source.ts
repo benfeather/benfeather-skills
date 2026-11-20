@@ -3,36 +3,40 @@ import { createHash } from 'node:crypto'
 import { legacyExtensionHashes } from './legacy-extension-hashes.ts'
 import { normaliseExtension } from './normalise-extension.ts'
 
-/** How a project's copy of a shipped script relates to the bundled one. */
-export type ExtensionState = 'absent' | 'older' | 'current' | 'newer' | 'edited'
+/**
+ * How a project's copy of one shipped script matches it, before the bundle's version is weighed: a
+ * recognised copy is one godot-dev wrote (a valid trailer, or a frozen legacy hash) with another
+ * body, an unmarked copy has no trailer and no known hash, and an edited one has a broken trailer.
+ */
+export type ExtensionMatch = 'absent' | 'current' | 'recognised' | 'unmarked' | 'edited'
 
 const trailer = '# godot-dev-sha256: '
 const hash = (body: Buffer) => createHash('sha256').update(body).digest('hex')
-const versionOf = (source: string) => Number(/^const VERSION := (\d+)$/mu.exec(source)?.[1] ?? 0)
 
-/** Stamps shipped bytes and classifies the project's copy against them. */
+/**
+ * Stamps a shipped script with its checksum trailer and matches the project's copy against it.
+ *
+ * @param shipped - The bundled script's bytes.
+ * @param copy - The project's copy of it, or null when the path is vacant.
+ * @returns The bytes to install, and how the copy matches them.
+ */
 export function extensionSource(
   shipped: Buffer,
   copy: Buffer | null,
-): { readonly stamped: Buffer; readonly found: ExtensionState } {
+): { readonly stamped: Buffer; readonly match: ExtensionMatch } {
   const body = normaliseExtension(shipped)
   const stamped = Buffer.concat([body, Buffer.from(`${trailer}${hash(body)}\n`)])
-  return { stamped, found: stateOf(copy, body, stamped) }
+  return { stamped, match: matchOf(copy, body) }
 }
 
-function stateOf(copy: Buffer | null, body: Buffer, stamped: Buffer): ExtensionState {
+function matchOf(copy: Buffer | null, body: Buffer): ExtensionMatch {
   if (copy === null) return 'absent'
   const bytes = normaliseExtension(copy)
-  if (bytes.equals(stamped) || bytes.equals(body)) return 'current'
-
-  const text = bytes.toString('latin1')
-  const stampIndex = text.lastIndexOf(`\n${trailer}`)
-  const marked = stampIndex !== -1
-  const recognised = marked
-    ? hash(bytes.subarray(0, stampIndex + 1)) === text.slice(stampIndex + 1 + trailer.length, -1)
-    : legacyExtensionHashes.has(hash(bytes))
-  if (marked && !recognised) return 'edited'
-  // Older installers wrote no trailer, so a higher unmarked version still needs a live check.
-  if (versionOf(text) > versionOf(body.toString('latin1'))) return 'newer'
-  return recognised ? 'older' : 'edited'
+  if (bytes.equals(body)) return 'current'
+  const stampIndex = bytes.lastIndexOf(`\n${trailer}`)
+  if (stampIndex === -1) return legacyExtensionHashes.has(hash(bytes)) ? 'recognised' : 'unmarked'
+  const signed = bytes.subarray(0, stampIndex + 1)
+  const claimed = bytes.toString('latin1', stampIndex + 1 + trailer.length, bytes.length - 1)
+  if (hash(signed) !== claimed) return 'edited'
+  return signed.equals(body) ? 'current' : 'recognised'
 }

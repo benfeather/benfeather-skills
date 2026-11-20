@@ -2,7 +2,14 @@ import { lstatSync, readFileSync } from 'node:fs'
 
 import { ToolError } from 'dev-runtime'
 
-/** Reads an installed script without following a symlink at its path. */
+/**
+ * Reads an installed script without following a symlink at its path.
+ *
+ * @param file - The script's absolute path.
+ * @returns The script's bytes, or null when nothing is at the path.
+ * @throws EXTENSION_PATH_BLOCKED when a directory, symlink or other non-regular entry is at the
+ *   path. File system errors from reading it propagate.
+ */
 export function readExtensionCopy(file: string): Buffer | null {
   const entry = lstatSync(file, { throwIfNoEntry: false })
   if (entry === undefined) return null

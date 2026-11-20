@@ -1,5 +1,6 @@
 // scene replace-instance: the .tscn text route on fixture scenes, and the editor route's bridge calls
 // with godotCall replaced, as a fake editor can't host the toolkit.
+import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
@@ -154,7 +155,7 @@ it('with the editor open, installs the extension in its own session, then replac
   const input = { scene: 'level.tscn', node: 'Gun', newScene: 'res://rifle.tscn' }
   const result = await inProcess(root, 'scene replace-instance', input, f.env())
   expect(result.error).toBeNull()
-  expect(result.data).toMatchObject({ route: 'editor', extensionInstalled: extensionPath })
+  expect(result.data).toMatchObject({ route: 'editor', extensionInstalled: [extensionPath] })
   const [install, replace, save] = calls.map((batch) => batch.map((call) => call.name))
   expect(install).toContain('script_write')
   // The replacement leaves the scene unsaved; the save follows, bound to the replacement it made.
@@ -172,14 +173,18 @@ const shipped = () =>
   readFileSync(join(import.meta.dirname, '../gd/mcp_extension/godot_dev_mcp_extension.gd'), 'utf8')
 const shippedVersion = () => /^const VERSION := \d+$/mu.exec(shipped())?.[0] ?? ''
 
+/** The shipped source as godot-dev installs it, ending in its checksum trailer. */
+const stamped = () =>
+  `${shipped()}# godot-dev-sha256: ${createHash('sha256').update(shipped()).digest('hex')}\n`
+
 it('with the extension already current, makes only the replacement session', async () => {
   const { root, f } = project()
   mkdirSync(dirname(join(root, extensionPath)), { recursive: true })
-  writeFileSync(join(root, extensionPath), shipped())
+  writeFileSync(join(root, extensionPath), stamped())
   await humanEditor(f, root)
   const input = { scene: 'level.tscn', node: 'Gun', newScene: 'rifle.tscn' }
   const result = await inProcess(root, 'scene replace-instance', input, f.env())
-  expect(result.data).toMatchObject({ route: 'editor', extensionInstalled: null })
+  expect(result.data).toMatchObject({ route: 'editor', extensionInstalled: [] })
   expect(calls.flat().map((call) => call.name)).toContain(replaceTool)
   expect(calls.flat().map((call) => call.name)).not.toContain('script_write')
 })
@@ -232,6 +237,7 @@ it('fails before replacing when the installed extension does not compile', async
   const input = { scene: 'level.tscn', node: 'Gun', newScene: 'rifle.tscn' }
   const result = await inProcess(root, 'scene replace-instance', input, f.env())
   expect(result.error?.code).toBe('EXTENSION_INVALID')
+  expect(result.error?.message).toContain(extensionPath)
   expect(calls.flat().map((call) => call.name)).not.toContain(replaceTool)
 })
 

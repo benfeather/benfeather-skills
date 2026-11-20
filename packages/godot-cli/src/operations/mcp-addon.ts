@@ -103,7 +103,7 @@ async function install(ctx: Context, version: string, replaceExtension: boolean)
       version,
       previous,
       addon,
-      extension: extension.find(({ path }) => path === extensionPath),
+      extension,
       ...(note === '' ? {} : { note }),
     }
   } finally {

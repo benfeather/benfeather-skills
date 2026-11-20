@@ -1,10 +1,12 @@
 import { lstatSync, readdirSync, rmSync, rmdirSync, writeFileSync } from 'node:fs'
 
+import { ToolError } from 'dev-runtime'
+
 import { normaliseExtension } from './normalise-extension.ts'
 import { readExtensionCopy } from './read-extension-copy.ts'
 
 /** A script the install wrote: its path, its prior bytes, what was written and its prior UID. */
-export type Write = {
+export type ExtensionWrite = {
   readonly file: string
   readonly copy: Buffer | null
   readonly stamped: Buffer
@@ -17,7 +19,7 @@ function putBack(file: string, copy: Buffer | null): void {
   else writeFileSync(file, copy)
 }
 
-function restoreFile({ file, copy, stamped, hadUid }: Write): void {
+function restoreFile({ file, copy, stamped, hadUid }: ExtensionWrite): void {
   const written = readExtensionCopy(file)
   // Only roll back our own write: the editor or another tool may have changed it since.
   if (written !== null && !normaliseExtension(written).equals(stamped)) return
@@ -30,38 +32,69 @@ function removeEmptyDirectory(dir: string): void {
   if (entry?.isDirectory() === true && readdirSync(dir).length === 0) rmdirSync(dir)
 }
 
-/** Restores each attempted write and then refreshes the editor, keeping the original failure. */
-export async function restoreExtensionInstall(
-  writes: readonly Write[],
-  missingDirs: readonly string[],
-  refresh: () => Promise<unknown>,
-  failure: unknown,
-): Promise<never> {
+/** Runs each step, collecting what it throws rather than stopping at the first failure. */
+async function attemptEach(steps: readonly (() => unknown)[]): Promise<unknown[]> {
   const errors: unknown[] = []
-  for (const write of writes) {
+  for (const step of steps) {
     try {
-      restoreFile(write)
+      // Steps run in order: a refresh must see the files already put back.
+      await step()
     } catch (error) {
       errors.push(error)
     }
   }
-  for (const dir of missingDirs.toReversed()) {
-    try {
-      removeEmptyDirectory(dir)
-    } catch (error) {
-      errors.push(error)
-    }
-  }
-  try {
-    await refresh()
-  } catch (error) {
-    errors.push(error)
-  }
+  return errors
+}
+
+/**
+ * The install's failure alone, or one error holding it and every rollback failure, keeping its
+ * code.
+ */
+function failureWith(failure: unknown, errors: readonly unknown[]): Error {
   const original = failure instanceof Error ? failure : new Error(String(failure))
-  if (errors.length > 0) {
-    const cause =
-      errors.length === 1 ? errors[0] : new AggregateError(errors, 'Extension rollback failed')
-    Object.defineProperty(original, 'cause', { value: cause, writable: true, configurable: true })
-  }
-  throw original
+  if (errors.length === 0) return original
+  const all = new AggregateError(
+    [original, ...errors],
+    'The extension install and its rollback failed',
+  )
+  if (!(failure instanceof ToolError)) return all
+  const wrapped = new ToolError(
+    failure.code,
+    `${failure.message} Rolling the install back also failed.`,
+    failure.details,
+    failure.retryable,
+  )
+  // ToolError's constructor takes no options, so the new error gets its cause after construction.
+  Object.defineProperty(wrapped, 'cause', { value: all, writable: true, configurable: true })
+  return wrapped
+}
+
+/**
+ * Restores each attempted write, removes the folders the install created when they are empty, and
+ * then refreshes the editor when given a refresh.
+ *
+ * @param writes - The scripts the install attempted, with their prior bytes and UID state.
+ * @param missingDirs - The folders that didn't exist before the install, outermost first.
+ * @param failure - What stopped the install.
+ * @param refresh - Reloads the editor's extensions once the files are back; none offline.
+ * @throws The failure itself when the rollback succeeds. When a step of the rollback fails, a
+ *   ToolError with the failure's code, or an AggregateError for any other failure, whose cause (or
+ *   errors) holds the failure and every rollback error.
+ */
+export async function restoreExtensionInstall(
+  writes: readonly ExtensionWrite[],
+  missingDirs: readonly string[],
+  failure: unknown,
+  refresh?: () => Promise<unknown>,
+): Promise<never> {
+  const errors = await attemptEach([
+    ...writes.map((write) => () => {
+      restoreFile(write)
+    }),
+    ...missingDirs.toReversed().map((dir) => () => {
+      removeEmptyDirectory(dir)
+    }),
+    ...(refresh === undefined ? [] : [refresh]),
+  ])
+  throw failureWith(failure, errors)
 }

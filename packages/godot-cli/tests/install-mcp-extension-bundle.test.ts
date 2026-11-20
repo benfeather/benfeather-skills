@@ -1,0 +1,143 @@
+// The install's bundle rule: the main script's VERSION dates every script, a trailer proves a copy
+// is godot-dev's, and no script is written while any copy is newer.
+import {
+  chmodSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  statSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+
+import { afterEach, expect, it } from 'vitest'
+
+import { installMcpExtension } from '../src/operations/install-mcp-extension.ts'
+import { extensionPath } from '../src/operations/mcp-extension.ts'
+import {
+  addon,
+  bundleWithHelper,
+  cleanProjects,
+  project,
+  roots,
+  readCopy,
+  registryReply,
+  replace,
+  seed,
+  shipped,
+  stamp,
+  unversioned,
+} from './extension-project.ts'
+
+afterEach(cleanProjects)
+
+const withVersion = (version: number) =>
+  shipped.replace(/^const VERSION := \d+$/mu, `const VERSION := ${version}`)
+const shippedVersion = Number(/^const VERSION := (\d+)$/mu.exec(shipped)?.[1])
+const compatible = () => Promise.resolve(registryReply([replace]))
+
+it.each([
+  ['as stamped', stamp(shipped)],
+  ['with CRLF line endings', stamp(shipped).replaceAll('\n', '\r\n')],
+])('leaves a current copy %s alone through its trailer', async (_case, copy) => {
+  const { root, file, editor } = project(copy)
+  utimesSync(file, 0, 0)
+  for (const mode of [
+    { ...editor, installAndCompile: () => Promise.reject(new Error('wrote')) },
+    addon,
+  ])
+    await expect(installMcpExtension(root, mode)).resolves.toEqual([
+      { path: extensionPath, found: 'current', installed: false, note: null },
+    ])
+  expect(readCopy(file)).toBe(copy)
+  expect(statSync(file).mtimeMs).toBe(0)
+})
+
+it.each(['editor', 'addon'] as const)(
+  'upgrades a stamped copy at a lower VERSION in %s mode',
+  async (mode) => {
+    const target = project(stamp(withVersion(shippedVersion - 1)))
+    await expect(
+      installMcpExtension(target.root, { editor: target.editor, addon }[mode]),
+    ).resolves.toContainEqual(expect.objectContaining({ found: 'older', installed: true }))
+    expect(readCopy(target.file)).toBe(stamp(shipped))
+  },
+)
+
+it('treats a stamped copy at the shipped VERSION with another body as newer', async () => {
+  const copy = stamp(`${shipped}# a newer godot-dev's change\n`)
+  const { root, file, editor } = project(copy)
+  await expect(
+    installMcpExtension(root, { ...editor, refreshExtensions: compatible }),
+  ).resolves.toContainEqual(expect.objectContaining({ found: 'newer', installed: false }))
+  const [offline] = await installMcpExtension(root, addon)
+  expect(offline).toMatchObject({ found: 'newer', installed: false })
+  expect(offline?.note).toContain('--replace-extension')
+  expect(readCopy(file)).toBe(copy)
+})
+
+it.each([
+  ['absent', null],
+  ['an unversioned newer', stamp("extends RefCounted\n# a newer godot-dev's helper\n")],
+  ['an unmarked newer', "extends RefCounted\n# a newer godot-dev's helper\n"],
+])(
+  'writes no script of a bundle whose main script is newer, with the helper %s',
+  async (_case, helperCopy) => {
+    const { root, file, editor } = project(stamp(withVersion(999)))
+    const { bundle, helperPath } = bundleWithHelper()
+    const helperFile = join(root, helperPath)
+    seed(helperFile, helperCopy)
+    let checked = false
+    const outcomes = await installMcpExtension(
+      root,
+      {
+        ...editor,
+        refreshExtensions: () => {
+          checked = true
+          return compatible()
+        },
+      },
+      bundle,
+    )
+    expect(checked).toBe(true)
+    const offline = await installMcpExtension(root, addon, bundle)
+    for (const outcome of [...outcomes, ...offline]) expect(outcome.installed).toBe(false)
+    expect(offline.find(({ path }) => path === helperPath)?.note).toContain(helperPath)
+    expect(readCopy(file)).toBe(stamp(withVersion(999)))
+    expect(readCopy(helperFile)).toBe(helperCopy)
+  },
+)
+
+it.skipIf(process.getuid?.() === 0)(
+  'puts back the scripts already written when an offline write fails partway',
+  async () => {
+    const { root, file } = project(unversioned)
+    const { bundle, helperPath } = bundleWithHelper()
+    const helperFile = join(root, helperPath)
+    const helperCopy = stamp('extends Node\n')
+    writeFileSync(helperFile, helperCopy)
+    chmodSync(helperFile, 0o444)
+    await expect(installMcpExtension(root, addon, bundle)).rejects.toMatchObject({
+      code: 'EACCES',
+    })
+    expect(readCopy(file)).toBe(unversioned)
+    expect(readCopy(helperFile)).toBe(helperCopy)
+  },
+)
+
+it.each(['addons', dirname(extensionPath)])(
+  'installs through a symlinked %s folder',
+  async (folder) => {
+    const { root, file } = project(null)
+    const elsewhere = mkdtempSync(join(tmpdir(), 'godot-dev-linked-folder-'))
+    roots.push(elsewhere)
+    mkdirSync(dirname(join(root, folder)), { recursive: true })
+    symlinkSync(elsewhere, join(root, folder))
+    await installMcpExtension(root, addon)
+    expect(readCopy(file)).toBe(stamp(shipped))
+    expect(lstatSync(join(root, folder)).isSymbolicLink()).toBe(true)
+  },
+)

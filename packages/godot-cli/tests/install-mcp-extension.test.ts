@@ -1,76 +1,30 @@
-import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { basename, dirname, join } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 
+import { ToolError } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { installMcpExtension } from '../src/operations/install-mcp-extension.ts'
 import { extensionPath } from '../src/operations/mcp-extension.ts'
+import {
+  addon,
+  bundleWithHelper,
+  cleanProjects,
+  project,
+  readCopy,
+  registryReply,
+  replace,
+  replaceCall,
+  saveCall,
+  inspectCall,
+  seed,
+  shipped,
+  stamp,
+  string,
+  unversioned,
+} from './extension-project.ts'
 
-const shipped = readFileSync(
-  join(import.meta.dirname, '../gd/mcp_extension', basename(extensionPath)),
-  'utf8',
-)
-const unversioned = readFileSync(
-  join(import.meta.dirname, 'fixtures/mcp-extension-unversioned.gd.txt'),
-  'utf8',
-)
-
-const roots: string[] = []
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true })
-})
-
-const scene = 'res://scene.tscn'
-const replaceCall = {
-  name: 'godot_dev_editor_replace_instance',
-  arguments: { scene, node_path: 'node', new_scene: 'res://target.tscn' },
-}
-const saveCall = {
-  name: 'godot_dev_editor_save_scene',
-  arguments: { ...replaceCall.arguments, replacement: 'id' },
-}
-const inspectCall = { name: 'godot_dev_editor_inspect_scene', arguments: {} }
-const addon = { kind: 'addon', replace: false } as const
-const readCopy = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8') : null)
-
-function project(copy: string | null) {
-  const root = mkdtempSync(join(tmpdir(), 'godot-dev-mcp-extension-'))
-  roots.push(root)
-  const file = join(root, extensionPath)
-  if (copy !== null) {
-    mkdirSync(dirname(file), { recursive: true })
-    writeFileSync(file, copy)
-  }
-  const editor = {
-    kind: 'editor' as const,
-    tools: [replaceCall],
-    installAndCompile: (scripts: readonly { readonly path: string; readonly source: string }[]) => {
-      for (const { path, source } of scripts) {
-        const target = join(root, path)
-        mkdirSync(dirname(target), { recursive: true })
-        writeFileSync(target, source)
-      }
-      return Promise.resolve()
-    },
-    refreshExtensions: () => Promise.reject(new Error('Unexpected registry refresh')),
-  }
-  return { root, file, editor }
-}
-
-function stamp(body: string): string {
-  return `${body}# godot-dev-sha256: ${createHash('sha256').update(body).digest('hex')}\n`
-}
-
-function bundleWithHelper(main = shipped) {
-  const bundle = mkdtempSync(join(tmpdir(), 'godot-dev-extension-bundle-'))
-  roots.push(bundle)
-  const helperName = 'helper.gd'
-  writeFileSync(join(bundle, basename(extensionPath)), main)
-  writeFileSync(join(bundle, helperName), 'extends RefCounted\n')
-  return { bundle, helperPath: join(dirname(extensionPath), helperName) }
-}
+afterEach(cleanProjects)
 
 it.each(['editor', 'addon'] as const)(
   'installs the current shipped source with a checksum trailer in %s mode',
@@ -131,11 +85,6 @@ it('upgrades a legacy copy with CRLF and no final newline', async () => {
   )
   expect(readCopy(file)).toBe(stamp(shipped))
 })
-
-/** Writes text at path, or nothing for null. */
-function seed(path: string, text: string | null): void {
-  if (text !== null) writeFileSync(path, text)
-}
 
 it.each([
   {
@@ -210,41 +159,58 @@ it('rolls back a multi-file install without deleting a concurrently edited copy'
   expect(readCopy(helperFile)).toBe(externalEdit)
 })
 
-it('keeps a restore failure as the cause of the compile error and still refreshes', async () => {
+/**
+ * Installs in the editor with a compile that fails with `failure` after leaving a folder where the
+ * script's UID goes, so the rollback can't remove it.
+ */
+async function failRollback(failure: () => Error) {
   const { root, file, editor } = project(null)
-  const compileFailure = new Error('Compile failed')
   let refreshed = false
   const install = installMcpExtension(root, {
     ...editor,
     installAndCompile: async (scripts) => {
       await editor.installAndCompile(scripts)
       mkdirSync(`${file}.uid`)
-      throw compileFailure
+      throw failure()
     },
     refreshExtensions: () => {
       refreshed = true
       return Promise.resolve()
     },
   })
-  await expect(install).rejects.toBe(compileFailure)
-  await expect(install).rejects.toHaveProperty('cause.code', 'ERR_FS_EISDIR')
+  const error = await install.then(
+    () => null,
+    (rejected: unknown) => rejected,
+  )
+  return { error, refreshed }
+}
+
+it('keeps the compile error, its cause and a restore failure together, and still refreshes', async () => {
+  const toolkitError = new Error('script_check failed')
+  const compileFailure = new ToolError('EXTENSION_INVALID', 'Compile failed')
+  Object.defineProperty(compileFailure, 'cause', { value: toolkitError })
+  const { error, refreshed } = await failRollback(() => compileFailure)
+  expect(error).toMatchObject({ code: 'EXTENSION_INVALID' })
+  expect(error).toHaveProperty('message', expect.stringContaining('Compile failed'))
+  expect(error).toHaveProperty('cause.errors', [
+    compileFailure,
+    expect.objectContaining({ code: 'ERR_FS_EISDIR' }),
+  ])
+  expect(compileFailure.cause).toBe(toolkitError)
   expect(refreshed).toBe(true)
 })
 
-function registryReply(commands: readonly unknown[]) {
-  const text = JSON.stringify({ success: true, refreshed: true, commands })
-  return [{ name: 'extensions_refresh', result: { content: [{ type: 'text', text }] } }]
-}
+it('aggregates an uncoded install error with a restore failure', async () => {
+  const compileFailure = new Error('Bridge cut short')
+  const { error } = await failRollback(() => compileFailure)
+  expect(error).toBeInstanceOf(AggregateError)
+  expect(error).toHaveProperty('errors', [
+    compileFailure,
+    expect.objectContaining({ code: 'ERR_FS_EISDIR' }),
+  ])
+  expect(compileFailure.cause).toBeUndefined()
+})
 
-const string = { type: 'string' }
-const replace = {
-  method: 'godot_dev_editor.replace_instance',
-  input_schema: {
-    type: 'object',
-    properties: { scene: string, node_path: string, new_scene: string, optional: string },
-    required: ['new_scene', 'scene'],
-  },
-}
 const save = {
   method: 'godot_dev_editor.save_scene',
   input_schema: {

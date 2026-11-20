@@ -125,6 +125,12 @@ it.skipIf(Bun.which('python3') === null)(
     const { note } = z.object({ note: z.string() }).parse(result.data)
     expect(note).toContain(extensionPath)
     expect(note).toContain('--replace-extension')
+    expect(result.data).toHaveProperty(
+      'extension',
+      expect.arrayContaining([
+        expect.objectContaining({ path: extensionPath, found: 'edited', installed: false }),
+      ]),
+    )
     expect(read(root, extensionPath)).toBe(edited)
   },
 )

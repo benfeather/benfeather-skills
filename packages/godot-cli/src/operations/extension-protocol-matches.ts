@@ -72,7 +72,14 @@ function matches(command: RegisteredCommand, call: ProbeCall): boolean {
   )
 }
 
-/** Checks whether each call can use a directly available command in the toolkit refresh reply. */
+/**
+ * Checks whether each call can use a directly available command in the toolkit refresh reply.
+ *
+ * @param reply - The bridge's results from an extensions_refresh session, unparsed.
+ * @param calls - The calls the caller will send, each by tool name with its arguments.
+ * @returns True when every call's tool is registered ungrouped with a schema that accepts its
+ *   arguments; false for any other reply, an error reply included.
+ */
 export function extensionProtocolMatches(reply: unknown, calls: readonly ProbeCall[]): boolean {
   const result = refreshReply
     .safeParse(reply)

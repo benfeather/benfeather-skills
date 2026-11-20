@@ -9,7 +9,7 @@ import { ToolError } from 'dev-runtime'
 import { localPath } from '../core/context.ts'
 import { define, z, type Context } from '../core/operations.ts'
 import { openEditors } from './editor.ts'
-import { installMcpExtension } from './install-mcp-extension.ts'
+import { installMcpExtension, type ExtensionScripts } from './install-mcp-extension.ts'
 import { extensionPath } from './mcp-extension.ts'
 import { godotCall, type Call } from './mcp.ts'
 import { assertInstance, missingFrom, replaceInstanceText, sceneUid } from './scene-replace-text.ts'
@@ -53,9 +53,7 @@ function targetScene(ctx: Context, path: string): SceneFile {
 }
 
 /** The calls that write and compile the extension in the editor. */
-function extensionCalls(
-  scripts: readonly { readonly path: string; readonly source: string }[],
-): Call[] {
+function extensionCalls(scripts: ExtensionScripts): Call[] {
   return [
     ...scripts.map(({ path, source }) => ({
       name: 'script_write',
@@ -81,17 +79,20 @@ const callResults = z.array(
   }),
 )
 
-/** Throws when the install's script_check reports the extension doesn't compile in this editor. */
-function assertCompiles(results: unknown): void {
-  const error = callResults
-    .safeParse(results)
-    .data?.filter((entry) => entry.name === 'script_check')
-    .map((entry) => entry.result?.content[0]?.text ?? '{}')
-    .find((text) => /"valid":\s*false/u.test(text))
-  if (error !== undefined)
+/** Throws when a script_check reports a script of the install doesn't compile in this editor. */
+function assertCompiles(results: unknown, scripts: ExtensionScripts): void {
+  // The batch checks the scripts in order, so the nth script_check result is the nth script's.
+  const failed = (callResults.safeParse(results).data ?? [])
+    .filter((entry) => entry.name === 'script_check')
+    .map((entry, index) => ({
+      path: scripts[index]?.path,
+      text: entry.result?.content[0]?.text ?? '{}',
+    }))
+    .find(({ text }) => /"valid":\s*false/u.test(text))
+  if (failed !== undefined)
     throw new ToolError(
       'EXTENSION_INVALID',
-      `${extensionPath} doesn't compile in this editor; its script_check said: ${error}`,
+      `${failed.path ?? extensionPath} doesn't compile in this editor; its script_check said: ${failed.text}`,
     )
 }
 
@@ -233,13 +234,13 @@ async function ensureExtension(ctx: Context, bound: Readonly<Record<string, stri
     // A new extension registers its tool when the toolkit next lists extensions, which a fresh
     // bridge session does as it connects: the install and the replacement are two sessions.
     installAndCompile: async (scripts) => {
-      assertCompiles(await godotCall(ctx, extensionCalls(scripts)))
+      assertCompiles(await godotCall(ctx, extensionCalls(scripts)), scripts)
     },
     refreshExtensions: () => godotCall(ctx, [{ name: 'extensions_refresh', arguments: {} }]),
   })
   const newer = extension.filter(({ found }) => found === 'newer')
   return {
-    extensionInstalled: extension.find(({ installed }) => installed)?.path ?? null,
+    extensionInstalled: extension.filter(({ installed }) => installed).map(({ path }) => path),
     extensionNote:
       newer.length === 0
         ? null
