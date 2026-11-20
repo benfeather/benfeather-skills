@@ -3,9 +3,10 @@
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { Job } from 'dev-runtime'
+import { Job, ToolError } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
+import type { ImportMessage } from '../src/core/import-log.ts'
 import { importProject } from '../src/operations/godot.ts'
 import { fixture, isolation } from './fixtures.ts'
 
@@ -64,15 +65,16 @@ exit 0
 it.skipIf(!isolation)(
   'an import whose Godot exits 0 but logs a script error fails naming the line and its file',
   async () => {
-    const error = await importProject(importing(missingTextures + parseError)).catch(
-      (error: unknown) => error,
+    const error = await importProject(importing(missingTextures + parseError)).then(
+      () => null,
+      (thrown: unknown) => thrown,
     )
-    expect(error).toMatchObject({
-      code: 'IMPORT_FAILED',
-      message: expect.stringContaining('Cannot infer the type of "angle"'),
-    })
-    expect(error).toMatchObject({ message: expect.stringContaining('res://vehicle.gd:243') })
-    expect(error).toMatchObject({ message: expect.not.stringContaining('Sidearm') })
+    expect(error).toBeInstanceOf(ToolError)
+    const { code, message } = error as ToolError
+    expect(code).toBe('IMPORT_FAILED')
+    expect(message).toContain('Cannot infer the type of "angle"')
+    expect(message).toContain('res://vehicle.gd:243')
+    expect(message).not.toContain('Sidearm')
   },
   60_000,
 )
@@ -80,15 +82,15 @@ it.skipIf(!isolation)(
 it.skipIf(!isolation)(
   "an import that logs only a model's missing textures passes, warning of them and the model",
   async () => {
-    expect(await importProject(importing(missingTextures))).toMatchObject({
-      imported: true,
-      warnings: expect.arrayContaining([
-        expect.objectContaining({
-          files: ['res://art/Sidearm_Magazine_BaseColor.png'],
-          importing: ['sm_9mm_casing.fbx'],
-        }),
-      ]),
-    })
+    const result = (await importProject(importing(missingTextures))) as {
+      readonly imported: boolean
+      readonly warnings: readonly ImportMessage[]
+    }
+    expect(result.imported).toBe(true)
+    expect(result.warnings.map((warning) => [warning.files, warning.importing])).toContainEqual([
+      ['res://art/Sidearm_Magazine_BaseColor.png'],
+      ['sm_9mm_casing.fbx'],
+    ])
   },
   60_000,
 )
