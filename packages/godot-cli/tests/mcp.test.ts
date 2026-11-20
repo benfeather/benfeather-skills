@@ -1,49 +1,58 @@
 import '../src/operations/index.ts'
+import { ToolError } from 'dev-runtime'
 import { expect, it } from 'vitest'
 
-import { godotCall, type Call } from '../src/operations/mcp.ts'
-import { useFixtures } from './fixtures.ts'
+import { operations } from '../src/core/operations.ts'
+import type { Call } from '../src/operations/mcp.ts'
+import { defined, useFixtures } from './fixtures.ts'
 
 const setup = useFixtures()
 
+// What mcp call refused the calls with, as a ToolError's code and message.
+async function refusal(calls: readonly Call[]): Promise<{ code: string; message: string }> {
+  const error = await callWithoutBridge(calls).then(
+    () => new Error('mcp call resolved'),
+    (caught: unknown) => caught,
+  )
+  if (!(error instanceof ToolError)) throw error
+  return { code: error.code, message: error.message }
+}
+
 // No job: a call that passes the catalog check stops at the bridge's job, not at the editor.
 function callWithoutBridge(calls: readonly Call[]): Promise<unknown> {
-  return godotCall(
+  return defined(operations.get('mcp call')).handler(
     { ws: setup().ws, env: process.env, signal: new AbortController().signal },
-    calls,
+    { calls },
   )
 }
 
 it('a wrong argument key names the tool and the keys it takes, before the bridge starts', async () => {
-  await expect(
-    callWithoutBridge([
-      { name: 'resource_write', arguments: { path: 'res://a.tres', properties: {} } },
-    ]),
-  ).rejects.toMatchObject({
-    code: 'INVALID_ARGUMENT',
-    message: expect.stringMatching(
-      /resource_write .*path.*takes .*file_path.*\(see mcp catalog resource_write\)/u,
-    ),
-  })
-})
-
-it('a missing required argument is named', async () => {
-  await expect(
-    callWithoutBridge([{ name: 'resource_write', arguments: { properties: {} } }]),
-  ).rejects.toMatchObject({
-    code: 'INVALID_ARGUMENT',
-    message: expect.stringMatching(/resource_write .*file_path/u),
-  })
-})
-
-it('an unknown tool is named', async () => {
-  await expect(callWithoutBridge([{ name: 'editor_refesh', arguments: {} }])).rejects.toMatchObject(
-    { code: 'INVALID_ARGUMENT', message: expect.stringMatching(/editor_refesh.*mcp catalog/u) },
+  const { code, message } = await refusal([
+    { name: 'resource_write', arguments: { path: 'res://a.tres', properties: {} } },
+  ])
+  expect(code).toBe('INVALID_ARGUMENT')
+  expect(message).toMatch(
+    /resource_write .*path.*takes .*file_path.*\(see mcp catalog resource_write\)/u,
   )
 })
 
-it('a call the catalog accepts goes on to the bridge', async () => {
-  await expect(
-    callWithoutBridge([{ name: 'editor_refresh', arguments: {} }]),
-  ).rejects.not.toMatchObject({ code: 'INVALID_ARGUMENT' })
+it('a missing required argument is named', async () => {
+  const { code, message } = await refusal([
+    { name: 'resource_write', arguments: { properties: {} } },
+  ])
+  expect(code).toBe('INVALID_ARGUMENT')
+  expect(message).toMatch(/resource_write .*needs file_path/u)
+})
+
+it('an unknown tool is named', async () => {
+  const { code, message } = await refusal([{ name: 'editor_refesh', arguments: {} }])
+  expect(code).toBe('INVALID_ARGUMENT')
+  expect(message).toMatch(/editor_refesh.*mcp catalog/u)
+})
+
+it("a call the catalog accepts, or one to godot-dev's extension, goes on to the bridge", async () => {
+  for (const name of ['editor_refresh', 'godot_dev_editor_save_scene']) {
+    const { code } = await refusal([{ name, arguments: {} }])
+    expect(code).not.toBe('INVALID_ARGUMENT')
+  }
 })

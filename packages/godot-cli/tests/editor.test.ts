@@ -164,7 +164,12 @@ it("two worktrees' editors run at once, and each worktree's calls reach only its
     expect(status.pids).not.toContain(other.registry.pid)
   }
   const calls = join(f.dir, 'calls.json')
-  writeFileSync(calls, JSON.stringify({ calls: [{ name: 'script_check', arguments: {} }] }))
+  writeFileSync(
+    calls,
+    JSON.stringify({
+      calls: [{ name: 'script_check', arguments: { file_path: 'res://main.gd' } }],
+    }),
+  )
   expect(cli(a, ['mcp', 'call', '--input', calls], f.env()).error).toBeNull()
   expect(cli(b, ['mcp', 'call', '--input', calls], f.env()).error).toBeNull()
   const checks = recordedServers(f).filter((c) => c.name === 'script_check')

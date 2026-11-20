@@ -129,9 +129,8 @@ function bridgeResults(report: Report | undefined, cut: unknown, log: string): u
 }
 
 /**
- * Makes the calls in order in one bridge session, after checking each against the catalogue
- * (INVALID_ARGUMENT). Once the relay starts, a failure is MCP_TOOL_FAILED or MCP_TRANSPORT_FAILED,
- * a cancel and the memory limit included.
+ * Makes the calls in order in one bridge session. Once the relay starts, a failure is
+ * MCP_TOOL_FAILED or MCP_TRANSPORT_FAILED, a cancel and the memory limit included.
  */
 export async function godotCall(ctx: Context, calls: readonly Call[]): Promise<unknown> {
   if (config(ctx.ws).editor.mainCheckoutOnly && ctx.ws.isWorktree)
@@ -140,9 +139,8 @@ export async function godotCall(ctx: Context, calls: readonly Call[]): Promise<u
       'Godot MCP calls belong to the main checkout; worktree calls must not reach its editor.',
       { mainRoot: ctx.ws.mainRoot },
     )
-  const catalog = await godotCatalog(ctx.ws.root)
-  checkCalls(catalog.tools, calls)
   atomicJson(editorWriteStamp(ctx.ws), { at: Date.now(), calls: calls.map((c) => c.name) })
+  const catalog = await godotCatalog(ctx.ws.root)
   const log = bridgeLog(ctx)
   // Each session has its own files, so a session that writes no report can't read an earlier one's.
   const { request, output } = sessionFiles(jobOf(ctx).directory)
@@ -225,7 +223,17 @@ define({
   job: true,
   exclusive: true,
   dev: true,
-  handler: (ctx, input) => godotCall(ctx, input.calls),
+  handler: async (ctx, input) => {
+    const catalog = await godotCatalog(ctx.ws.root)
+    checkCalls(
+      catalog.tools.map((tool) => ({
+        ...z.toJSONSchema(z.object(tool.inputSchema), { io: 'input' }),
+        name: tool.name,
+      })),
+      input.calls,
+    )
+    return godotCall(ctx, input.calls)
+  },
 })
 
 export async function installMcp(ctx: Context): Promise<unknown> {
