@@ -2,6 +2,9 @@ class_name HoldFixture
 extends Resource
 ## A resource with typed properties for resource_write, one of which drops every value set.
 
+## A script with no class_name, known only by itself.
+const Loose := preload("loose.gd")
+
 ## The moods mode takes, 0 and 4.
 enum Mode { CALM, WILD = 4 }
 
@@ -23,5 +26,11 @@ enum Mode { CALM, WILD = 4 }
 @export var tex: Texture2D
 ## An enum, which holds only its values.
 @export var mode := Mode.CALM
+## An untyped array, whose inline resources are fitted as at the top.
+@export var bag: Array = []
+## A dictionary, whose inline resources are fitted as at the top.
+@export var table: Dictionary = {}
+## A typed array of a script with no class_name.
+@export var looses: Array[Loose] = []
 ## A value the file never saves.
 var scratch := 0

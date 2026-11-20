@@ -83,7 +83,7 @@ static func fit_entry(raw: Variant, entry: Dictionary, readers: ToolkitReaders) 
 	var value: Variant = fitted["value"]
 	var problem := ""
 	if hint == PROPERTY_HINT_RESOURCE_TYPE and value is Object:
-		problem = _kind_problem(value, listed)
+		problem = _kind_problem(value, listed, entry.get("script"))
 	elif hint == PROPERTY_HINT_ENUM and value is int:
 		problem = _enum_problem(value, listed)
 	return fitted if problem.is_empty() else _refused(problem)
@@ -121,6 +121,9 @@ static func _typed(raw: Array, current: Array, readers: ToolkitReaders) -> Dicti
 		element["hint_string"] = (
 			current.get_typed_class_name() if script == null else script.get_global_name()
 		)
+		# A script with no class_name (a preloaded const) is known by itself, not by a name.
+		if script != null and script.get_global_name().is_empty():
+			element["script"] = script
 	var elements: Array = []
 	for index in raw.size():
 		var fitted := fit_entry(raw[index], element, readers)
@@ -130,14 +133,31 @@ static func _typed(raw: Array, current: Array, readers: ToolkitReaders) -> Dicti
 	return {"value": elements, "error": ""}
 
 
-## Why the object is none of the classes a resource hint lists, comma-separated, or "".
-static func _kind_problem(value: Object, listed: String) -> String:
+## Why the object is none of the classes a resource hint lists, comma-separated, or extends no
+## [param script] when one is given, or "". An empty list holds it to nothing.
+static func _kind_problem(value: Object, listed: String, script: Variant = null) -> String:
+	if script is Script:
+		if _extends(value, script):
+			return ""
+		listed = (script as Script).resource_path
+	elif listed.is_empty():
+		return ""
 	for name in listed.split(",", false):
 		if value.is_class(name) or _scripted_as(value, name):
 			return ""
 	var path := str(value.get("resource_path")) if value is Resource else ""
 	var shown := "%s(%s)" % [value.get_class(), path]
 	return "%s isn't %s" % [shown, _with_article(listed.replace(",", " or "))]
+
+
+## Whether the object's script is [param script] or extends it.
+static func _extends(value: Object, script: Script) -> bool:
+	var own: Script = value.get_script()
+	while own != null:
+		if own == script:
+			return true
+		own = own.get_base_script()
+	return false
 
 
 ## Whether the object's script, or one it extends, is the global class named.
@@ -176,6 +196,8 @@ static func _read(raw: Variant, type: int, readers: ToolkitReaders) -> Dictionar
 
 ## {"value", "error"}: what the toolkit reads a wrapper or array as, or why it reads as nothing.
 static func _coerced(raw: Variant, readers: ToolkitReaders) -> Dictionary:
+	if raw is Array or (raw is Dictionary and not (raw as Dictionary).has("type")):
+		return _each(raw, readers)
 	var missing := str(readers.missing_resource.call(raw))
 	if not missing.is_empty():
 		return _refused("the resource at %s doesn't load" % missing)
@@ -194,6 +216,24 @@ static func _coerced(raw: Variant, readers: ToolkitReaders) -> Dictionary:
 	if not inline.is_empty() and value is Object:
 		return _filled(value, inline, readers)
 	return {"value": value, "error": ""}
+
+
+## {"value", "error"}: an untagged array or dictionary read element by element, so an inline
+## resource inside one is fitted as it is at the top.
+static func _each(raw: Variant, readers: ToolkitReaders) -> Dictionary:
+	var held: Variant = [] if raw is Array else {}
+	var keys: Array = range((raw as Array).size()) if raw is Array else (raw as Dictionary).keys()
+	for key: Variant in keys:
+		var item: Variant = raw[key]
+		var read := {"value": null, "error": ""} if item == null else _coerced(item, readers)
+		if not str(read["error"]).is_empty():
+			var where := "element %d" % key if raw is Array else "key %s" % JSON.stringify(key)
+			return _refused("%s: %s" % [where, read["error"]])
+		if raw is Array:
+			held.append(read["value"])
+		else:
+			held[key] = read["value"]
+	return {"value": held, "error": ""}
 
 
 ## The properties a wrapper that makes a new resource gives it, or {}.

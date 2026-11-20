@@ -32,7 +32,6 @@ static func first_difference(one: Object, other: Object) -> String:
 		var mine: Variant = one.get(name)
 		var theirs: Variant = other.get(name)
 		if defaults.has(name):
-			mine = defaults[name] if mine == null else mine
 			theirs = defaults[name] if theirs == null else theirs
 		if not same(mine, theirs):
 			return name

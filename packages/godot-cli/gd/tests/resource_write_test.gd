@@ -24,12 +24,20 @@ shader = ExtResource("1")
 shader_parameter/puddles = 0.5
 """
 const BARE_MATERIAL_TEXT := '[gd_resource type="ShaderMaterial" format=3]\n\n[resource]\n'
+const LOOSE := "res://tests/loose_written.tres"
+const LOOSE_TEXT := """[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://tests/fixtures/loose.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+"""
 const TRANSFORM := "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2, 3)"
 const TINT := "shader_parameter/tint"
 
 
 func finish() -> void:
-	for path in [HOLD, MATERIAL]:
+	for path in [HOLD, MATERIAL, LOOSE]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
@@ -186,6 +194,26 @@ func test_a_resource_of_another_class_is_refused() -> void:
 	var written := _write_material(MATERIAL_TEXT, grain)
 	check(written.get("code") == "INVALID_VALUE", "a sampler refuses a Gradient: %s" % written)
 	check(FileAccess.get_file_as_string(MATERIAL) == MATERIAL_TEXT, "the material is unchanged")
+
+
+func test_an_inline_resource_inside_an_untyped_array_or_dictionary_fits_its_properties() -> void:
+	var misfit := {"type": "Resource", "class": "StyleBoxFlat"}
+	misfit["properties"] = {"border_width_left": 2.7}
+	for properties: Dictionary in [{"bag": [misfit]}, {"table": {"k": misfit}}]:
+		var written := _write(properties)
+		check(written.get("code") == "INVALID_VALUE", "%s refused: %s" % [properties, written])
+		check(FileAccess.get_file_as_string(HOLD) == HOLD_TEXT, "%s: unchanged" % properties)
+	var fits := {"type": "Resource", "class": "StyleBoxFlat", "properties": {"border_width_left": 2}}
+	var written := _write({"bag": [1, fits, null], "table": {"k": fits, "n": 2}})
+	check(written["ok"], "fitting ones land: %s" % written)
+
+
+func test_a_typed_array_of_a_script_without_a_class_name_holds_it_by_the_script() -> void:
+	_reset(LOOSE, LOOSE_TEXT)
+	var written := _write({"looses": [{"type": "Resource", "path": LOOSE}]})
+	check(written["ok"], "a Loose lands: %s" % written)
+	written = _write({"looses": [{"type": "Resource", "path": SHADER}]})
+	check(str(written.get("hint")).contains("loose.gd"), "a Shader refused: %s" % written)
 
 
 func test_a_typed_array_refuses_an_element_that_does_not_fit() -> void:

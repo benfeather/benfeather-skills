@@ -12,8 +12,6 @@ const ShaderPins := preload("shader_pins.gd")
 const ToolkitReaders := preload("toolkit_readers.gd")
 const ValueFit := preload("value_fit.gd")
 
-## The prefix of a ShaderMaterial uniform's property.
-const UNIFORM := "shader_parameter/"
 ## What to do when the editor's copy and the file disagree; editor_refresh doesn't reload a held
 ## resource, and saving the editor's copy would lose the file's change and, on a ShaderMaterial,
 ## pin every shader default (#139).
@@ -83,9 +81,9 @@ static func _fit_all(resource: Resource, given: Dictionary, readers: ToolkitRead
 	var warnings: Array[String] = []
 	for key: String in keys:
 		var fit: Dictionary
-		if resource is ShaderMaterial and key.begins_with(UNIFORM):
+		if resource is ShaderMaterial and key.begins_with(SavedValues.PARAMETER):
 			var shader: Variant = values.get("shader", (resource as ShaderMaterial).shader)
-			fit = _fit_uniform(shader, key.trim_prefix(UNIFORM), given[key], readers)
+			fit = _fit_uniform(shader, key.trim_prefix(SavedValues.PARAMETER), given[key], readers)
 		else:
 			fit = ValueFit.fit_property(resource, key, given[key], readers)
 		if not str(fit["error"]).is_empty():

@@ -5,6 +5,12 @@ const ShaderPins := preload("res://addons/godot_dev_mcp/shader_pins.gd")
 const TINT := "shader_parameter/tint"
 
 
+func test_the_engine_answers_shader_defaults() -> void:
+	var shader: Shader = load("res://tests/fixtures/tint.gdshader")
+	var answered: Variant = RenderingServer.shader_get_parameter_default(shader.get_rid(), "offset")
+	check(answered != null, "shader defaults are null: run drawn (render software), not headless")
+
+
 func test_a_resave_drops_only_the_defaults_godot_pinned() -> void:
 	# The file held CRLF lines and an integer id, which Godot renames on save.
 	var before := '[sub_resource type="ShaderMaterial" id="1"]\r\nshader_parameter/x = 0.0\r\n\r\n'
