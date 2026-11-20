@@ -23,8 +23,8 @@ const md5 = (data: string | Buffer): string => createHash('md5').update(data).di
 const cacheEntry = (source: string): string =>
   `.godot/imported/${basename(source)}-${md5(`res://${source}`)}.md5`
 
-// Godot's file index; the 10 is its format's version, which a Godot upgrade may bump.
-const fileIndexPath = '.godot/editor/filesystem_cache10'
+/** Godot's file index, including the version of its format. */
+export const fileIndexPath = '.godot/editor/filesystem_cache10'
 
 /**
  * Each imported source's .import file md5 at its last import, from Godot's file index: a
@@ -48,13 +48,14 @@ function importedSettings(root: string): Map<string, string> {
 /** One scan's checkout, with Godot's file index read once, and only if a .import file needs it. */
 type Scan = {
   readonly root: string
+  readonly cacheRoot: string
   readonly settings: () => Map<string, string>
 }
 
 /** Whether the cache has the outputs for the current sidecar and source bytes. */
 function isStale(scan: Scan, source: string, importText: string): boolean {
-  if (destinations(importText).some((dest) => !existsSync(join(scan.root, dest)))) return true
-  const entry = join(scan.root, cacheEntry(source))
+  if (destinations(importText).some((dest) => !existsSync(join(scan.cacheRoot, dest)))) return true
+  const entry = join(scan.cacheRoot, cacheEntry(source))
   const imported = statSync(entry, { throwIfNoEntry: false })?.mtimeMs
   if (imported === undefined) return true
 
@@ -62,7 +63,8 @@ function isStale(scan: Scan, source: string, importText: string): boolean {
   const settings = scan.settings().get(source)
   const since = (path: string) => statSync(join(scan.root, path)).mtimeMs >= imported
   if (settings === undefined ? since(`${source}.import`) : settings !== md5(importText)) return true
-  if (!since(source)) return false
+  // Timestamps from a different checkout cannot establish that the source predates its import.
+  if (scan.cacheRoot === scan.root && !since(source)) return false
   const cached = /^source_md5="([0-9a-f]+)"/mu.exec(readFileSync(entry, 'utf8'))?.[1]
   return cached !== md5(readFileSync(join(scan.root, source)))
 }
@@ -87,12 +89,16 @@ export function invalidatePrivateImports(project: string, assets: readonly strin
  * The assets Godot would load from a stale import cache (.godot/imported/): each source whose
  * .import file names imported files the cache lacks, or whose bytes or import settings differ from
  * those it imported, as a merge, a pull or an asset rebuilt in place leaves them until the next
- * import. Reads every sidecar and hashes source bytes only when their timestamp could be newer.
+ * import. When the cache is from this checkout, only potentially newer sources need hashing.
  */
-export function staleImports(ws: Workspace): string[] {
+export function staleImports(ws: Workspace, cacheRoot = ws.root): string[] {
   const memo = new Map<string, boolean>()
   let settings: Map<string, string> | undefined
-  const scan = { root: ws.root, settings: () => (settings ??= importedSettings(ws.root)) }
+  const scan = {
+    root: ws.root,
+    cacheRoot,
+    settings: () => (settings ??= importedSettings(cacheRoot)),
+  }
   return files(ws)
     .filter((path) => path.endsWith('.import') && !hiddenFromImport(ws, path, memo))
     .map((path) => ({ source: path.slice(0, -'.import'.length), path }))

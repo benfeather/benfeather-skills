@@ -134,7 +134,7 @@ define({
 define({
   name: 'setup',
   description:
-    "Ready a clone or worktree: the project's own Bun packages (when it has a bun.lock), LFS, the commit and merge hooks, MCP host registration, ignored folders and the import cache. Run it once in each new checkout, first: until it has, the operations that start Godot (verify, test, scenario run, engine run, play, merge) refuse it with SETUP_REQUIRED. It also recovers a checkout a run before it imported with LFS pointers (see import).",
+    "Ready a clone or worktree: the project's own Bun packages (when it has a bun.lock), LFS, the commit and merge hooks, MCP host registration, ignored folders and the import cache. For a fresh checkout, it can seed from a completed import at the same commit and then validates the cache with Godot. Run it once in each new checkout, first: until it has, the operations that start Godot (verify, test, scenario run, engine run, play, merge) refuse it with SETUP_REQUIRED. It also recovers a checkout a run before it imported with LFS pointers (see import).",
   schema: z.object({}).strict(),
   job: true,
   exclusive: true,
