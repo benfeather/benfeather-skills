@@ -1,7 +1,7 @@
 import '../../src/registry.ts'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import {
@@ -13,7 +13,7 @@ import {
   processIdentity,
   type Workspace,
 } from 'dev-runtime'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import { defined, useFixtures } from '../support/fixtures.ts'
@@ -48,6 +48,37 @@ function foreignJob(ws: Readonly<Workspace>, child: number): string {
 }
 
 /**
+ * Runs `cancel` on a fake clock while the unseen owner of the job in `directory` keeps beating, as
+ * a live one in another pid namespace does: the cancel waits out a heartbeat's staleMs (30 s) and a
+ * beat (5 s) before it gives up on an owner it can't see.
+ */
+async function cancelWhileOwnerBeats<T>(directory: string, cancel: () => Promise<T>): Promise<T> {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] })
+  try {
+    const state = { settled: false }
+    const cancelling = (async () => {
+      try {
+        return await cancel()
+      } finally {
+        state.settled = true
+      }
+    })()
+    while (!state.settled) {
+      const now = new Date()
+      utimesSync(join(directory, 'heartbeat'), now, now)
+      await vi.advanceTimersByTimeAsync(1000)
+      // Real I/O the cancel awaits runs on the event loop, which the fake clock doesn't turn.
+      await new Promise<void>((resolve) => {
+        setImmediate(resolve)
+      })
+    }
+    return await cancelling
+  } finally {
+    vi.useRealTimers()
+  }
+}
+
+/**
  * Writes the job in `directory` as a run in pid namespace `namespace` recorded it, its owner gone
  * from there, owning the live process group `child`.
  */
@@ -73,7 +104,9 @@ it("a cancel that can't observe a job's child says so, and keeps its records for
   stray.push(pid)
   const id = foreignJob(f.ws, pid)
 
-  const blind = await execute('job cancel', { id, wait: 0 }, f.ws.root)
+  const blind = await cancelWhileOwnerBeats(join(f.ws.state, 'jobs', id), () =>
+    execute('job cancel', { id, wait: 0 }, f.ws.root),
+  )
   expect(blind.ok).toBe(true)
   expect(blind.data).toMatchObject({ state: 'running', unverified: { children: [pid] } })
   expect(inspectJob(f.ws, id).state).toBe('running')

@@ -6,11 +6,12 @@ import { mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 import {
-  alive,
-  atomicJson,
+  holderGone,
+  holdRecord,
   isStale,
   newOwner,
   readOwner,
+  reapRecord,
   recoverLock,
   releaseLock,
   takeLock,
@@ -32,7 +33,10 @@ function ticketFor(directory: string, owner: Owner): string {
   return join(`${directory}.queue`, `${String(Date.now()).padStart(15, '0')}-${owner.token}.json`)
 }
 
-/** Whether a ticket is first in line, dropping the tickets of waiters that died waiting. */
+/**
+ * Whether a ticket is first in line, dropping the tickets of waiters that died waiting (holderGone,
+ * by the ticket's own heartbeat).
+ */
 function isFirstInLine(ticket: string): boolean {
   const line = join(ticket, '..')
   for (const name of readdirSync(line).toSorted()) {
@@ -40,8 +44,8 @@ function isFirstInLine(ticket: string): boolean {
     if (path === ticket) return true
     if (!name.endsWith('.json')) continue
     const waiter = readOwner(path, '')
-    if (waiter !== undefined && alive(waiter.pid, waiter.identity)) return false
-    rmSync(path, { force: true })
+    if (waiter !== undefined && !holderGone(path, waiter)) return false
+    reapRecord(path)
   }
   return true
 }
@@ -87,16 +91,19 @@ export async function claim(
     return {
       handedOver: true,
       handover: {},
+      lost: new AbortController().signal,
       release: keepHeld,
       setDown: keepHeld,
       takeBack: () => Promise.resolve(),
     }
   const owner = newOwner(command)
   const ticket = ticketFor(directory, owner)
-  const wait = async (place: string, options: WaitOptions) => {
-    atomicJson(place, owner)
+  const lease = new AbortController()
+  const onLost = lost(directory, owner, lease)
+  const wait = async (place: string, options: Omit<WaitOptions, 'onLost'>) => {
+    holdRecord(place, owner)
     try {
-      await waitInLine(directory, owner, place, options)
+      await waitInLine(directory, owner, place, { ...options, onLost })
     } finally {
       rmSync(place, { force: true })
     }
@@ -110,6 +117,7 @@ export async function claim(
   return {
     handedOver: false,
     handover: { GODOT_DEV_LEASE_HELD: owner.token },
+    lost: lease.signal,
     release: setDown,
     setDown,
     takeBack: async ({ signal: stop, meanwhile, waitMs: backstop = takeBackWaitMs } = {}) => {
@@ -134,8 +142,34 @@ export async function claim(
   }
 }
 
+/**
+ * What a holder does when a waiter that judged it dead takes its lease (its owner.json went
+ * unbeaten, as a stalled holder's can), or its beat fails for as long: aborts the lease's `lost`
+ * signal with LEASE_LOST, naming the taker, so its run stops and two runs never share the
+ * checkout.
+ */
+function lost(directory: string, owner: Owner, lease: AbortController): () => void {
+  return () => {
+    const { command } = owner
+    const taker = readOwner(directory)
+    const why =
+      taker?.token === owner.token
+        ? 'its heartbeat could not be kept, so waiters may judge it dead and take it'
+        : `another run judged it dead and took it: ${ownerNotice(taker, directory).holds}`
+    lease.abort(
+      new ToolError(
+        'LEASE_LOST',
+        `${command} lost the checkout lease and stopped: ${why}. Run ${command} again.`,
+        taker ?? null,
+        { retryable: true },
+      ),
+    )
+  }
+}
+
 type WaitOptions = Readonly<{
   waitMs: number
+  onLost: () => void
   signal?: AbortSignal | undefined
   meanwhile?: string | undefined
 }>
@@ -148,17 +182,17 @@ async function waitInLine(
   directory: string,
   owner: Owner,
   ticket: string,
-  { waitMs, signal, meanwhile }: WaitOptions,
+  { waitMs, signal, meanwhile, onLost }: WaitOptions,
 ): Promise<void> {
   const { command } = owner
   const deadline = Date.now() + waitMs
   let announced: string | undefined
   for (;;) {
     signal?.throwIfAborted()
-    if (isFirstInLine(ticket) && takeLock(directory, owner)) return
+    if (isFirstInLine(ticket) && takeLock(directory, owner, onLost)) return
     const current = readOwner(directory)
     if (isStale(directory, current)) {
-      recoverLock(directory)
+      recoverLock(directory, current)
       continue
     }
     if (Date.now() >= deadline) {
@@ -172,6 +206,8 @@ async function waitInLine(
     }
     if (waitMs > 5000 && current && announced !== current.token)
       announced = announce(command, deadline, { owner: current, directory, meanwhile })
-    await Bun.sleep(50)
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 50)
+    })
   }
 }

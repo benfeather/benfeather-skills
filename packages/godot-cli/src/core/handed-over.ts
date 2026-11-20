@@ -1,4 +1,6 @@
-import { alive, readOwner } from 'dev-runtime'
+import { join } from 'node:path'
+
+import { holderGone, readOwner } from 'dev-runtime'
 
 /**
  * Whether a parent process holds the checkout lease at `directory` and handed it to the process
@@ -11,5 +13,5 @@ export function handedOver(
   const held = env['GODOT_DEV_LEASE_HELD']
   if (held === undefined || held === '') return false
   const owner = readOwner(directory)
-  return owner?.token === held && alive(owner.pid, owner.identity)
+  return owner?.token === held && !holderGone(join(directory, 'owner.json'), owner)
 }
