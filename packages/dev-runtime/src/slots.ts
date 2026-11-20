@@ -251,6 +251,18 @@ export async function takeSlots(
   }
 }
 
+/**
+ * Whether a launch whose processes see `env` (else this process's environment) inherits a live
+ * grant of `pool` from a parent launch, as a run inside render run --mode gpu inherits its GPU
+ * lease.
+ */
+export function inheritsGrant(
+  pool: Pool,
+  env?: Readonly<Record<string, string | undefined>>,
+): boolean {
+  return inherited(pool, env) !== undefined
+}
+
 /** Runs `action` holding `count` slots, given the environment its processes inherit them through. */
 export async function withSlots<T>(
   ws: Workspace,
