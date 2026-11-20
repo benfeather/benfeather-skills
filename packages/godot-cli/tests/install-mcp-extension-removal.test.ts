@@ -50,9 +50,7 @@ it('an offline upgrade that fails partway through its removals puts back each sc
   const { root, file, main, stale } = withStale(shippedVersion - 1, ['one.gd', 'two.gd'])
   // Whichever stale script goes second fails, so the first is already gone.
   let removed = 0
-  removal.fails = (path) => path.endsWith('.gd') && stale.some(({ script }) => script === path)
-    ? ++removed > 1
-    : false
+  removal.fails = (path) => stale.some(({ script }) => script === path) && ++removed > 1
   await expect(installMcpExtension(root, addon)).rejects.toMatchObject({ code: 'EPERM' })
   for (const { script, copy, uid } of stale) {
     expect(readCopy(script)).toBe(copy)
