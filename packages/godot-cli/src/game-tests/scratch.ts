@@ -5,6 +5,9 @@ import { join } from 'node:path'
 
 import { type Context, jobOf } from '../core/operations.ts'
 
+/** Where the job keeps its tests' scratch, made once a run's project links to it (testScratch). */
+export const scratchFolder = (ctx: Context): string => join(jobOf(ctx).directory, 'scratch')
+
 /**
  * The job's scratch folder, which a test reaches as res://.tmp/: the private project leaves out the
  * checkout's .tmp/, and a folder of its own would go with it at the run's end, so its .tmp is a
@@ -12,7 +15,7 @@ import { type Context, jobOf } from '../core/operations.ts'
  * it does the checkout's .tmp/.
  */
 export function testScratch(ctx: Context, project: string): string {
-  const scratch = join(jobOf(ctx).directory, 'scratch')
+  const scratch = scratchFolder(ctx)
   mkdirSync(scratch, { recursive: true })
   writeFileSync(join(scratch, '.gdignore'), '')
   const link = join(project, '.tmp')
@@ -20,7 +23,8 @@ export function testScratch(ctx: Context, project: string): string {
   return scratch
 }
 
-/** The scratch folder, for the result, when a test wrote to it. */
+/** The scratch folder, for the result, when a test wrote to it; none when no run reached it. */
 export function scratchWritten(scratch: string): { scratch?: string } {
+  if (!existsSync(scratch)) return {}
   return readdirSync(scratch).some((entry) => entry !== '.gdignore') ? { scratch } : {}
 }

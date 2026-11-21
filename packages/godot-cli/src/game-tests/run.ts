@@ -134,7 +134,7 @@ function limitProblem(end: Readonly<GutEnd>): string {
 }
 
 /** A test file's verdict from the summary GUT printed for it: `passed` of its `ran` tests. */
-function printedVerdict(
+export function printedVerdict(
   test: string,
   { ran, passed }: Readonly<{ ran: number; passed: number }>,
   stop: string,

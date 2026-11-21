@@ -5,7 +5,7 @@ import type { Context } from '../core/operations.ts'
 import { ensureImportCache } from '../engine/godot.ts'
 import { recordGutTimes } from './gut-times.ts'
 import { playShards } from './play-shards.ts'
-import { passLines, testsFailed } from './report.ts'
+import { launchFailed, passLines, testsFailed } from './report.ts'
 import { type GutRun, requireGut } from './run.ts'
 import { scratchWritten } from './scratch.ts'
 import { planShards } from './shard-plan.ts'
@@ -22,7 +22,9 @@ function recordTimes(ctx: Context, gut: Readonly<GutRun>): void {
  * failure, and `grep` picks the log lines they return. A test may write scratch under res://.tmp/,
  * which stays in the job (testScratch), one folder for every shard.
  *
- * @throws ToolError TESTS_FAILED naming each failed test, or GUT's and the engine's own.
+ * @throws ToolError TESTS_FAILED naming each failed test, or GUT's and the engine's own: a shard's
+ *   rejected launch keeps its code and `retryable`, with the other shards' verdicts
+ *   (launchFailed).
  */
 export async function playTests(
   ctx: Context,
@@ -34,8 +36,9 @@ export async function playTests(
   const importCache = await ensureImportCache(ctx)
   const cache = importCache ? { importCache } : {}
   const shards = planShards(ctx, tests)
-  const { gut, scratch } = await playShards(ctx, tests, shards, grep)
+  const { gut, scratch, launch } = await playShards(ctx, tests, shards, grep)
   recordTimes(ctx, gut)
+  if (launch !== undefined) throw launchFailed(launch, gut, scratchWritten(scratch).scratch)
   const split = shards.length > 1 ? { shards: shards.length } : {}
   if (gut.problem !== undefined || gut.results.some((r) => !r.ok))
     throw testsFailed(gut, importCache, {

@@ -2,18 +2,22 @@
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 
-import { ToolError } from 'dev-runtime'
+import { asToolError, ToolError } from 'dev-runtime'
 
 import { type Context, jobOf } from '../core/operations.ts'
 import { inEngineProject } from '../engine/godot.ts'
 import { runLines } from '../engine/run-output.ts'
-import { mergeJunit } from './junit.ts'
-import { type GutRun, runGut, testLimit } from './run.ts'
-import { testScratch } from './scratch.ts'
+import { printedVerdicts, runningTest } from './cap.ts'
+import { type GateTestResult, mergeJunit } from './junit.ts'
+import { type GutRun, printedVerdict, runGut, testLimit } from './run.ts'
+import { scratchFolder, testScratch } from './scratch.ts'
 import { mergeRuns, settleShards, shardName, type ShardEnd, type ShardRun } from './shards.ts'
 
-/** A played run: its verdicts merged from its shards, and its scratch folder. */
-export type Played = Readonly<{ gut: GutRun; scratch: string }>
+/**
+ * A played run: its verdicts merged from its shards, its scratch folder, and the launch failure
+ * that stopped its shards, when one did.
+ */
+export type Played = Readonly<{ gut: GutRun; scratch: string; launch?: ToolError }>
 
 /** One shard's GUT run, on a private project of its own, logged as `log`. */
 function playShard(
@@ -38,10 +42,25 @@ function launchProblem(error: unknown): string {
   return `could not start: ${error instanceof Error ? error.message : String(error)}`
 }
 
-/** The run of a shard that never gave one, logged (if at all) as `log`: no verdicts. */
-function unplayed(log: string, problem?: string): GutRun {
+/**
+ * The verdicts in the log of a shard that ended without its run: each of its files GUT printed a
+ * summary for and had left, and none for the one it was in or those it never reached.
+ */
+function printedResults(tests: readonly string[], log: string): GateTestResult[] {
+  if (!existsSync(log)) return []
+  const text = readFileSync(log, 'utf8')
+  const printed = printedVerdicts(text)
+  const within = runningTest(text)?.file
+  return tests.flatMap((test) => {
+    const counts = test === within ? undefined : printed.get(test)
+    return counts === undefined ? [] : [printedVerdict(test, counts, 'before the run was stopped')]
+  })
+}
+
+/** The run of a shard that never gave one, logged (if at all) as `log`: the verdicts GUT printed. */
+function unplayed(tests: readonly string[], log: string, problem?: string): GutRun {
   return {
-    results: [],
+    results: printedResults(tests, log),
     problem,
     exitCode: problem === undefined ? 0 : 1,
     timedOut: false,
@@ -54,7 +73,7 @@ function unplayed(log: string, problem?: string): GutRun {
 }
 
 /** Each shard's run as it ended: played, failed to start, or stopped by a sibling's failure. */
-function shardRuns(
+export function shardRuns(
   shards: readonly (readonly string[])[],
   ends: readonly ShardEnd<Readonly<{ run: GutRun }>>[],
   logs: readonly string[],
@@ -63,8 +82,8 @@ function shardRuns(
     const tests = shards[i] ?? []
     const log = logs[i] ?? ''
     if (end.kind === 'played') return { tests, run: end.value.run }
-    if (end.kind === 'failed') return { tests, run: unplayed(log, launchProblem(end.error)) }
-    return { tests, run: unplayed(log), stopped: true }
+    if (end.kind === 'failed') return { tests, run: unplayed(tests, log, launchProblem(end.error)) }
+    return { tests, run: unplayed(tests, log), stopped: true }
   })
 }
 
@@ -73,7 +92,8 @@ function shardRuns(
  * then merged: gut.log holds each shard's log (logs/gut-<n>.log) under its name, gut.junit.xml
  * their reports, and the run's seconds are its longest shard's. A shard that fails as a whole (its
  * launch rejected, a crash, a cap) stops the others (settleShards), and the run reports the
- * verdicts the shards gave, failing with that shard's failure; when none started, its error.
+ * verdicts the shards gave, a stopped one's as GUT printed them, failing with that shard's failure:
+ * a rejected launch is the run's `launch`, and thrown as it is when no shard started.
  */
 export async function playShards(
   ctx: Context,
@@ -97,9 +117,9 @@ export async function playShards(
       log: logs[i] ?? '',
     }),
   )
-  const played = ends.flatMap((end) => (end.kind === 'played' ? [end.value] : []))
   const failure = ends.find((end) => end.kind === 'failed')
-  if (played.length === 0 && failure !== undefined) throw failure.error
+  const started = ends.some((end) => end.kind === 'played') || logs.some((log) => existsSync(log))
+  if (failure !== undefined && !started) throw failure.error
   const runs = shardRuns(shards, ends, logs)
   const log = job.log('gut')
   const text = runs
@@ -123,5 +143,9 @@ export async function playShards(
     seconds,
     ...(grep === undefined ? {} : { lines: runLines(text, grep) }),
   })
-  return { gut, scratch: played[0]?.scratch ?? '' }
+  return {
+    gut,
+    scratch: scratchFolder(ctx),
+    ...(failure === undefined ? {} : { launch: asToolError(failure.error, false) }),
+  }
 }

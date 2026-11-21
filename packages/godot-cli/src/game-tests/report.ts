@@ -17,9 +17,26 @@ function grepLines(gut: Readonly<GutRun>, grep: RegExp | undefined): string {
 }
 
 /**
+ * What a failed run tells: the failing files' verdicts in full, a count of the passing ones, its
+ * problem, log and report, and the scratch folder when a test wrote to it.
+ */
+function runDetails(gut: Readonly<GutRun>, scratch: string | undefined): Record<string, unknown> {
+  const failed = gut.results.filter((r) => !r.ok)
+  return {
+    failed,
+    passed: gut.results.length - failed.length,
+    ...(gut.problem === undefined ? {} : { problem: gut.problem }),
+    ...(gut.backtrace === undefined ? {} : { backtrace: gut.backtrace }),
+    log: gut.log,
+    junit: gut.junit,
+    ...gut.lines,
+    ...(scratch === undefined ? {} : { scratch }),
+  }
+}
+
+/**
  * Names each failed test function with its assertion in the message, which the operation prints,
- * then the log lines a grep matched; the details hold the failing files' verdicts in full, only a
- * count of the passing ones, and the scratch folder when a test wrote to it.
+ * then the log lines a grep matched; the details are the run's (runDetails).
  */
 export function testsFailed(
   gut: Readonly<GutRun>,
@@ -35,16 +52,30 @@ export function testsFailed(
   return new ToolError(
     'TESTS_FAILED',
     `${failed.length} of ${gut.results.length} tests failed${failed.length === 0 ? '' : `: ${failed.flatMap((r) => r.failures).join('; ')}`}.${problem}${kept}${importCacheNote(importCache)}${note === undefined ? '' : ` It ${note}.`}${grepLines(gut, grep)}`,
-    {
-      failed,
-      passed: gut.results.length - failed.length,
-      ...(gut.problem === undefined ? {} : { problem: gut.problem }),
-      ...(gut.backtrace === undefined ? {} : { backtrace: gut.backtrace }),
-      log: gut.log,
-      junit: gut.junit,
-      ...gut.lines,
-      ...(scratch === undefined ? {} : { scratch }),
-    },
+    runDetails(gut, scratch),
+  )
+}
+
+/**
+ * A sharded run that a shard's rejected launch stopped, as that rejection: its code, `retryable`
+ * and details are kept, so a busy machine (RESOURCE_BUSY, LOW_MEMORY) reads as one and is tried
+ * again rather than fixed on the branch; what the shards told (runDetails) is beside them, as
+ * `run`.
+ */
+export function launchFailed(
+  launch: Readonly<ToolError>,
+  gut: Readonly<GutRun>,
+  scratch?: string,
+): ToolError {
+  const passed = gut.results.filter((r) => r.ok).length
+  const own = launch.details
+  const kept =
+    typeof own === 'object' && own !== null && !Array.isArray(own) ? own : { details: own }
+  return new ToolError(
+    launch.code,
+    `${launch.message} That stopped the run's other shards: ${passed} of the ${gut.results.length} test files they finished passed (the details' run, and ${gut.log ?? 'no log'}).`,
+    { ...(own === null ? {} : kept), run: runDetails(gut, scratch) },
+    { retryable: launch.retryable, cause: launch },
   )
 }
 

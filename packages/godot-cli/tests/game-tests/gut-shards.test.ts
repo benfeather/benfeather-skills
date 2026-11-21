@@ -7,6 +7,7 @@ import { afterEach, expect, it } from 'vitest'
 
 import { godotPool } from '../../src/core/engine-limits.ts'
 import { execute } from '../../src/core/operations.ts'
+import { type ChildRun, type ChildStep, childPass } from '../../src/extensions/merge/merge-child.ts'
 import '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
 import { defined, isolation, useFixtures } from '../support/fixtures.ts'
@@ -17,6 +18,7 @@ afterEach(() => {
   delete process.env['GODOT_DEV_SLOTS']
   delete process.env['CHECK_TEST_LIMIT']
   delete process.env['GODOT_DEV_SLOTS_HELD']
+  delete process.env['GODOT_DEV_SLOT_WAIT']
 })
 
 /** A fixture of `count` passing test files and `extra` ones, sharded at most `shards` ways. */
@@ -99,6 +101,77 @@ it.skipIf(!isolation)(
     expect(inside.error).toBeNull()
     expect(inside.data).toMatchObject({ passed: 24 })
     expect(inside.data).not.toHaveProperty('shards')
+  },
+  60_000,
+)
+
+/** How many shards a merged run's `problem` names as stopped, and as never started. */
+function shardEnds(problem: string): { stopped: number; unstarted: number } {
+  const [failed = '', stopped = ''] = problem.split('; stopped when it failed: ')
+  return {
+    stopped: [...stopped.matchAll(/shard \d of/gu)].length,
+    unstarted: [...failed.matchAll(/could not start/gu)].length,
+  }
+}
+
+/** Merge's failure for a GUT run that reported `error`. */
+function mergeFailure(error: unknown): unknown {
+  const step: ChildStep = {
+    branch: 'agent',
+    worktree: '/wt',
+    what: 'Its GUT tests',
+    code: 'TESTS_FAILED',
+    state: 'tests-failed',
+    ownCode: true,
+  }
+  const reported = {
+    exitCode: 1,
+    timedOut: false,
+    signal: null,
+    log: '/wt/gut.log',
+    output: '',
+    result: { ok: false, error },
+  } as ChildRun<unknown>
+  try {
+    childPass(reported, step)
+  } catch (failure) {
+    return failure
+  }
+  throw new Error('expected merge to fail the run')
+}
+
+it.skipIf(!isolation)(
+  'a shard the busy machine never starts fails the run as the machine, with its siblings’ verdicts',
+  async () => {
+    // Each shard plays 8 files at once, then two paced ones of 2.1 s each; with one slot free, the
+    // first shard ends as the second starts, and the third's wait for a slot ends in between.
+    const paced = Object.fromEntries(
+      Array.from({ length: 6 }, (_, i) => [`tests/z${i}_paced_test.gd`, 'extends GutTest\n']),
+    )
+    const f = wideRun(24, 3, paced)
+    process.env['GODOT_DEV_SLOTS'] = '3'
+    process.env['GODOT_DEV_SLOT_WAIT'] = '6'
+    const wide = await withSlots(f.ws, 2, { pool: godotPool(f.ws) }, () =>
+      execute('test', {}, f.ws.root),
+    )
+    expect(wide.error).toMatchObject({ code: 'RESOURCE_BUSY', retryable: true })
+    const { run } = defined(wide.error).details as {
+      run: { passed: number; failed: unknown[]; problem: string; log: string; junit: string }
+    }
+    expect(run.problem).toMatch(/shard \d of 3 \(10 files\): could not start: RESOURCE_BUSY/u)
+    // Every file of a shard that finished passed, and so did the 8 the stopped one had printed.
+    const { stopped, unstarted } = shardEnds(run.problem)
+    expect(stopped).toBe(1)
+    expect(run.passed).toBeGreaterThanOrEqual((3 - stopped - unstarted) * 10 + 8)
+    expect(run.failed).toEqual([])
+    expect(readFileSync(run.log, 'utf8')).toContain('==== shard 3 of 3 (10 files)')
+    expect(existsSync(run.junit)).toBe(true)
+    // merge reads it as the machine's, to run again, not as the branch's tests failing.
+    expect(mergeFailure(wide.error)).toMatchObject({
+      code: 'RESOURCE_BUSY',
+      retryable: true,
+      details: { state: 'gate-busy' },
+    })
   },
   60_000,
 )
