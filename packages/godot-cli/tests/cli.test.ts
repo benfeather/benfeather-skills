@@ -93,7 +93,7 @@ it("the commit hook's failure ends with the failing step's output tail and its n
   printResult({ ...result(false, steps), jobId: 'job-1' }, false, true)
   vi.unstubAllEnvs()
   const lines = out.log().split('\n')
-  const last = lines.at(-1) ?? ''
+  const last = defined(lines.at(-1))
   expect(last).toContain('format')
   expect(last).toContain('The commit did not happen.')
   const tail = lines.slice(-4).join('\n')

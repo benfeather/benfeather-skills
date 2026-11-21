@@ -104,11 +104,12 @@ it('a merge commit whose sides each fit fails the total it breaks, naming each d
   git(f.ws.root, ['merge', '--no-commit', '--no-ff', '-q', base])
   const merging = await execute('check docs', {}, f.ws.root)
   expect(merging.error?.code).toBe('DOCS_OVER_BUDGET')
-  const [total] = merging.error?.details as string[]
-  expect(total).toMatch(/^total: \d+ tokens, \d+ over its budget of 15, from /u)
-  // Largest first, so the doc to cut leads.
-  const named = total?.slice(total.indexOf(', from ') + 7).split(', ').map((s) => s.split(' ')[0])
-  expect(named).toEqual(['docs/c.md', 'docs/a.md', 'docs/b.md'])
+  // Every budgeted doc with its size, largest first, so the doc to cut leads.
+  expect(merging.error?.details).toEqual([
+    expect.stringMatching(
+      /^total: \d+ tokens, \d+ over its budget of 15, from docs\/c\.md \d+, docs\/a\.md \d+, docs\/b\.md \d+$/u,
+    ),
+  ])
 })
 
 it('a merge commit still fails a doc over its own budget', async () => {

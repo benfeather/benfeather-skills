@@ -224,10 +224,11 @@ it('blocks a clean merge when the staged gate fails', () => {
   expect(git(root, ['rev-parse', 'HEAD'])).toBe(before)
 })
 
-it('a clean merge through the hook gets the merge treatment: the total over budget only warns', () => {
+it('blocks a clean merge whose sides each fit the total but together break it, naming the docs', () => {
   // Each side's docs fit the total of 14 tokens (10 incoming, 5 current); the merged 15 are over it.
-  const { root, incoming, exitCode, output } = mergeIncoming(`${'x'.repeat(39)}\n`, 14)
-  expect(output).not.toContain('DOCS_OVER_BUDGET')
-  expect(exitCode).toBe(0)
-  expect(git(root, ['rev-parse', 'HEAD^2'])).toBe(incoming)
+  const { root, before, exitCode, output } = mergeIncoming(`${'x'.repeat(39)}\n`, 14)
+  expect(output).toMatch(/total: 15 tokens, 1 over its budget of 14, from incoming\.md \d+, /u)
+  expect(output).toContain('Failed: docs.')
+  expect(exitCode).not.toBe(0)
+  expect(git(root, ['rev-parse', 'HEAD'])).toBe(before)
 })

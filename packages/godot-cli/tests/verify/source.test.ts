@@ -125,7 +125,11 @@ it("a merge commit's gate fails the docs' total it breaks, naming the docs and t
   expect(() => docs.action()).toThrow(
     expect.objectContaining({
       code: 'DOCS_OVER_BUDGET',
-      details: [expect.stringMatching(/^total: .* over its budget of 15, from docs\/a\.md .*docs\/b\.md .*docs\/c\.md/u)],
+      details: [
+        expect.stringMatching(
+          /^total: .* over its budget of 15, from docs\/a\.md .*docs\/b\.md .*docs\/c\.md/u,
+        ),
+      ],
     }),
   )
 })
