@@ -17,8 +17,9 @@ export const gigabytes = (bytes: number): number => Math.round((bytes / gib) * 1
 /**
  * What a run's processes may hold resident, each one and all of them together (the limit the
  * watchdog and the scope enforce); what the run claims of the machine's engine memory, the use it
- * is expected to reach, at most the limit; the setting that raises the limit, for messages; and the
- * tool whose run it is, which names its systemd scope.
+ * is expected to reach, at most the limit; the setting that raises the limit, for messages; the
+ * tool whose run it is, which names its systemd scope; and the machine's memory floor, under which
+ * the watchdog stops a run grown past its claim (memory-watch.ts), when the tool sets one.
  */
 export interface MemoryLimit {
   readonly processBytes: number
@@ -26,17 +27,23 @@ export interface MemoryLimit {
   readonly claimBytes: number
   readonly setting: string
   readonly owner: string
+  readonly floor?: Readonly<MemoryFloor> | undefined
 }
 
-/** What a limit is named by, and the GB each process is expected to hold when that is less. */
+/**
+ * What a limit is named by, its floor, and the GB each process is expected to hold when that is
+ * less: one number for every process, or one a process.
+ */
 export type MemoryLimitOptions = Readonly<
-  Pick<MemoryLimit, 'setting' | 'owner'> & { claimGB?: number | undefined }
+  Pick<MemoryLimit, 'setting' | 'owner' | 'floor'> & {
+    claimGB?: number | readonly number[] | undefined
+  }
 >
 
 /**
  * The limit of a run of `copies` processes, each held to `gb` resident, the run to their sum;
- * undefined when `gb` is 0, which turns the limit off. The run claims `options.claimGB` a process
- * (a positive number, at most `gb`), else the whole limit.
+ * undefined when `gb` is 0, which turns the limit off. Each process claims its `options.claimGB`
+ * (one number for all, or one a process; a positive number, at most `gb`), else the whole limit.
  */
 export function memoryLimit(
   gb: number,
@@ -46,11 +53,17 @@ export function memoryLimit(
   if (gb <= 0) return undefined
   const { claimGB, ...names } = options
   const processBytes = Math.round(gb * gib)
-  const claimed =
-    claimGB !== undefined && claimGB > 0
-      ? Math.min(Math.round(claimGB * gib), processBytes)
-      : processBytes
-  return { processBytes, totalBytes: processBytes * copies, claimBytes: claimed * copies, ...names }
+  const claim = (each: number | undefined): number =>
+    each !== undefined && each > 0 ? Math.min(Math.round(each * gib), processBytes) : processBytes
+  const each = Array.from({ length: copies }, (_, i) =>
+    claim(typeof claimGB === 'number' || claimGB === undefined ? claimGB : claimGB[i]),
+  )
+  return {
+    processBytes,
+    totalBytes: processBytes * copies,
+    claimBytes: each.reduce((sum, bytes) => sum + bytes, 0),
+    ...names,
+  }
 }
 
 /** The systemd-run flags that place a scope beside the caller's, whichever this systemd takes. */

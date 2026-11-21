@@ -53,8 +53,9 @@ function monitorMemory(
 }
 
 /**
- * The MEMORY_LIMIT error of a run that exited `code` past its limit: stopped by the watchdog, or by
- * the kernel at its systemd scope's MemoryMax.
+ * The MEMORY_LIMIT error of a run that exited `code` past its limit, stopped by the watchdog or by
+ * the kernel at its systemd scope's MemoryMax; or the watchdog's LOW_MEMORY of a run past its claim
+ * under the machine's floor.
  */
 function overMemory(
   child: ChildProcess,
@@ -67,7 +68,7 @@ function overMemory(
     watch?.error() ?? (scoped ? scopeVerdict(child.spawnargs, options.memory) : undefined)
   if (!error) return undefined
   const details = { ...(error.details as object), log: options.log ?? null }
-  return new ToolError(error.code, error.message, details)
+  return new ToolError(error.code, error.message, details, { retryable: error.retryable })
 }
 
 function monitorFailure(options: ProcessOptions, stop: Stop): Timer | undefined {
@@ -109,7 +110,7 @@ export interface ProcessControl {
   readonly timedOut: () => boolean
   /** What the watchdog saw of the run, when it watched one (a memory limit) and was asked to. */
   readonly usage: () => RunUsage | undefined
-  /** The MEMORY_LIMIT error of a run that exited `code` past its memory limit. */
+  /** The MEMORY_LIMIT or LOW_MEMORY error of a run the watchdog or kernel stopped (overMemory). */
   readonly memoryError: (code: number) => ToolError | undefined
   readonly dispose: () => void
 }

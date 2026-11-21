@@ -1,4 +1,6 @@
-// The memory watchdog: measures what a run's processes hold resident and stops a run past its limit.
+// The memory watchdog: measures what a run's processes hold resident and stops a run past its limit,
+// or past its claim while the machine is under its memory floor: claims admit runs against the
+// machine's memory, so a run that outgrows its claim may exhaust it with every run inside its limit.
 // Resident memory is what is measured, never address space: Godot and Vulkan map far more than they
 // touch, so an address-space limit (ulimit -v) would fail a healthy engine.
 
@@ -6,7 +8,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 
 import { holdsGpu } from './gpu-use.ts'
-import { gigabytes, type MemoryLimit } from './memory.ts'
+import { availableBytes, gib, gigabytes, type MemoryLimit } from './memory.ts'
 import { ToolError } from './tool-error.ts'
 
 /** One process of a run, with what it holds resident. */
@@ -113,19 +115,37 @@ function describe(entry: Readonly<ProcessMemory>): string {
   return `${program} (pid ${entry.pid}${log === undefined ? '' : `, ${basename(log)}`})`
 }
 
-/** The MEMORY_LIMIT error of a run whose processes hold more than `limit`, or undefined. */
+/**
+ * The error of a run whose processes hold too much, or undefined: MEMORY_LIMIT past `limit`;
+ * LOW_MEMORY, retryable, past its claim while the machine has under the limit's floor `available`
+ * (read only then). A run at or under its claim is never stopped for the machine's state.
+ */
 export function memoryVerdict(
   processes: readonly ProcessMemory[],
   limit: Readonly<MemoryLimit>,
+  available: () => number = availableBytes,
 ): ToolError | undefined {
   const biggest = processes.toSorted((a, b) => b.rssBytes - a.rssBytes)[0]
   if (biggest === undefined) return undefined
   const total = processes.reduce((sum, entry) => sum + entry.rssBytes, 0)
+  return (
+    limitVerdict(biggest, total, processes.length, limit) ??
+    pressureVerdict(biggest, total, limit, available)
+  )
+}
+
+/** The MEMORY_LIMIT error of a run past its limit, a process's or its processes' `total`. */
+function limitVerdict(
+  biggest: Readonly<ProcessMemory>,
+  total: number,
+  count: number,
+  limit: Readonly<MemoryLimit>,
+): ToolError | undefined {
   const overProcess = biggest.rssBytes > limit.processBytes
   if (!overProcess && total <= limit.totalBytes) return undefined
   const what = overProcess
     ? `over its limit of ${gigabytes(limit.processBytes)} GB a process`
-    : `while the run's ${processes.length} processes held ${gigabytes(total)} GB, over their limit of ${gigabytes(limit.totalBytes)} GB together`
+    : `while the run's ${count} processes held ${gigabytes(total)} GB, over their limit of ${gigabytes(limit.totalBytes)} GB together`
   return new ToolError(
     'MEMORY_LIMIT',
     `Stopped the run: ${describe(biggest)} held ${gigabytes(biggest.rssBytes)} GB resident, ${what} (${limit.setting}). A run that needs more raises the limit; one that grew without end leaks.`,
@@ -137,6 +157,37 @@ export function memoryVerdict(
       totalGB: gigabytes(total),
       totalLimitGB: gigabytes(limit.totalBytes),
     },
+  )
+}
+
+/**
+ * The LOW_MEMORY error of a run whose processes hold `total`, over its claim, while the machine has
+ * under the limit's floor available: the run's claim let other runs start, so it is the one to
+ * stop.
+ */
+function pressureVerdict(
+  biggest: Readonly<ProcessMemory>,
+  total: number,
+  limit: Readonly<MemoryLimit>,
+  available: () => number,
+): ToolError | undefined {
+  const { floor } = limit
+  if (floor === undefined || total <= limit.claimBytes) return undefined
+  const free = available()
+  if (free >= floor.floorGB * gib) return undefined
+  return new ToolError(
+    'LOW_MEMORY',
+    `Stopped the run: its processes held ${gigabytes(total)} GB resident, over the ${gigabytes(limit.claimBytes)} GB it claimed of the machine's engine memory, while the machine had ${gigabytes(free)} GB available, under its floor of ${floor.floorGB} GB (${floor.setting}). Run it again once other runs finish: ${floor.advice}`,
+    {
+      pid: biggest.pid,
+      command: biggest.command.slice(0, 6),
+      rssGB: gigabytes(biggest.rssBytes),
+      totalGB: gigabytes(total),
+      claimGB: gigabytes(limit.claimBytes),
+      availableGB: gigabytes(free),
+      floorGB: floor.floorGB,
+    },
+    { retryable: true },
   )
 }
 
@@ -168,10 +219,11 @@ function killBiggest(error: Readonly<ToolError>): void {
 }
 
 /**
- * Measures the run led by `leader` every 250 ms and, the first time it holds more than `limit`,
- * kills its biggest process at once, as each moment it grows on costs the machine, and gives the
- * run's processes to `exceeded` to stop the rest. With `lookForGpu`, it also notes whether the run
- * holds a GPU device open, once a second.
+ * Measures the run led by `leader` every 250 ms and, the first time it holds more than `limit`, or
+ * more than its claim while the machine is under the limit's floor (memoryVerdict), kills its
+ * biggest process at once, as each moment it grows on costs the machine, and gives the run's
+ * processes to `exceeded` to stop the rest. With `lookForGpu`, it also notes whether the run holds
+ * a GPU device open, once a second.
  */
 export function watchMemory(
   leader: number,
