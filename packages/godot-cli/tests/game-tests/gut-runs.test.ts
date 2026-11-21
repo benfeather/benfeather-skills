@@ -123,7 +123,7 @@ it.skipIf(!isolation)(
 )
 
 it.skipIf(!isolation)(
-  'a configured tests.command runs inside one engine.memoryGB claim, given back once it ends',
+  'a configured tests.command runs inside one headless claim, given back once it ends',
   async () => {
     const f = withEngine({})
     process.env['GODOT_DEV_MEMORY_BUDGET_GB'] = '64'
@@ -132,9 +132,9 @@ it.skipIf(!isolation)(
     const tests = { command: ['sh', '-c', show] }
     f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', tests }))
     const run = await execute('test', {}, f.ws.root)
-    const cap = defined(engineMemory(f.ws)).totalBytes
+    const claim = defined(engineMemory(f.ws)).claimBytes
     expect(readFileSync((run.data as { log: string }).log, 'utf8')).toContain(
-      `"slots": ${String(cap)}`,
+      `"slots": ${String(claim)}`,
     )
     expect(poolStatus(memoryPool()).held).toBe(0)
   },

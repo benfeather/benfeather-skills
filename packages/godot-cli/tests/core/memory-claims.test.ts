@@ -1,5 +1,5 @@
-// Which godot-dev launches claim the machine's engine memory (dev-runtime's memory-lease.ts): a
-// capped engine run claims its cap while it runs, a wrapper claims nothing.
+// Which godot-dev launches claim the machine's engine memory (dev-runtime's memory-lease.ts), and
+// how much: a capped engine run claims what it is expected to hold while it runs, a wrapper nothing.
 import '../../src/registry.ts'
 import { chmodSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -9,6 +9,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest'
 
 import { engineMemory } from '../../src/core/engine-limits.ts'
 import { execute } from '../../src/core/operations.ts'
+import { recordPlayTime } from '../../src/scenario/play-times.ts'
 import { defined, fixture, isolation } from '../support/fixtures.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
@@ -48,7 +49,7 @@ ${then}
 }
 
 it.skipIf(!isolation)(
-  'test claims one engine.memoryGB while its engine runs, and nothing after',
+  'test claims a headless process, less than its cap, while its engine runs, and nothing after',
   async () => {
     const { f, claims } = claimingCheckout(
       { 'addons/gut/gut_cmdln.gd': 'extends SceneTree\n', 'tests/a_test.gd': 'extends GutTest\n' },
@@ -56,15 +57,16 @@ it.skipIf(!isolation)(
       '',
     )
     await execute('test', {}, f.ws.root)
-    const cap = defined(engineMemory(f.ws)).totalBytes
-    expect(claims()).toEqual([`claim "slots": ${String(cap)}`])
+    const limit = defined(engineMemory(f.ws))
+    expect(claims()).toEqual([`claim "slots": ${String(limit.claimBytes)}`])
+    expect(limit.claimBytes).toBeLessThan(limit.totalBytes)
     expect(poolStatus(memoryPool()).held).toBe(0)
   },
   60_000,
 )
 
 it.skipIf(!isolation)(
-  "a 4-copy scenario claims its copies' caps together while it plays, and nothing after",
+  "a 4-copy headless scenario without plays claims its copies' headless claims together while it plays, and nothing after",
   async () => {
     const { f, claims } = claimingCheckout(
       { 'tests/scenarios/drive.gd': 'extends SceneTree\n', 'tests/scenarios/recipes.json': '{}' },
@@ -75,7 +77,7 @@ it.skipIf(!isolation)(
     // A host, two early peers and a client.
     const result = await execute('scenario run', { names: ['.tmp/draft.gd'], early: 2 }, f.ws.root)
     expect(result.error).toBeNull()
-    const copy = defined(engineMemory(f.ws)).totalBytes
+    const copy = defined(engineMemory(f.ws)).claimBytes
     const lines = claims()
     expect(lines).toHaveLength(4)
     for (const line of lines) expect(line).toBe(`claim "slots": ${String(4 * copy)}`)
@@ -83,6 +85,63 @@ it.skipIf(!isolation)(
   },
   60_000,
 )
+
+it.skipIf(!isolation)(
+  "the issue's smoke run: a 3-copy headless scenario that peaked at 2.4 GB claims about 9 GB of its 24 GB limit",
+  async () => {
+    const recipe = { script: 'tests/scenarios/a.gd', args: [], alone: false, early: 1 }
+    const { f, claims } = claimingCheckout(
+      {
+        'tests/scenarios/drive.gd': 'extends SceneTree\n',
+        'tests/scenarios/a.gd': 'extends Node\n',
+        'tests/scenarios/recipes.json': JSON.stringify({
+          smoke: { ...recipe, late: null, lateWait: 1 },
+        }),
+        'godot-dev.json': JSON.stringify({
+          version: 1,
+          devShell: 'none',
+          // A headless claim apart from the learned one, so the test sees which it took.
+          engine: { memoryGB: 8, headlessClaimGB: 1 },
+          scenarios: {
+            manifest: 'tests/scenarios/recipes.json',
+            runner: 'tests/scenarios/drive.gd',
+          },
+        }),
+      },
+      '*',
+      'echo Hosting\necho "Scenario: 1 checks, 0 failures"',
+    )
+    const at = new Date().toISOString()
+    recordPlayTime(f.ws, {
+      name: 'smoke',
+      render: 'headless',
+      seconds: 9,
+      peakGB: 2.4,
+      ok: true,
+      at,
+    })
+    const result = await execute('scenario run', { names: ['smoke'] }, f.ws.root)
+    expect(result.error).toBeNull()
+    const lines = claims()
+    expect(lines).toHaveLength(3)
+    for (const line of lines) expect(line).toBe(`claim "slots": ${String(9 * 2 ** 30)}`)
+  },
+  60_000,
+)
+
+it('a drawn run claims its whole limit, a learned peak its headroom, and neither more than the limit', () => {
+  const f = fixture({ 'godot-dev.json': JSON.stringify({ version: 1, engine: { memoryGB: 8 } }) })
+  fixtures.push(f)
+  const drawn = defined(engineMemory(f.ws, 2, { claim: 'drawn' }))
+  expect(drawn.claimBytes).toBe(drawn.totalBytes)
+  const headless = defined(engineMemory(f.ws, 2))
+  const learned = defined(engineMemory(f.ws, 2, { claim: { peakGB: 4 } }))
+  expect(learned.claimBytes).toBeGreaterThan(4 * 2 * 2 ** 30)
+  expect(learned.claimBytes).toBeLessThan(learned.totalBytes)
+  expect(headless.claimBytes).toBeLessThan(learned.claimBytes)
+  const runaway = defined(engineMemory(f.ws, 2, { claim: { peakGB: 9 } }))
+  expect(runaway.claimBytes).toBe(runaway.totalBytes)
+})
 
 it.skipIf(!isolation)('render run claims nothing for the command it wraps', async () => {
   const f = fixture()

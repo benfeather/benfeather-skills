@@ -14,6 +14,8 @@ export const helperRoot = join(toolRoot, 'gd')
 /** Engine.memoryGB's default: see its description for the measurements behind it. */
 export const defaultMemoryGB = 4
 export const defaultMemoryFloorGB = 4
+/** Engine.headlessClaimGB's default: see its description for the measurements behind it. */
+export const defaultHeadlessClaimGB = 3
 export const projectConfigSchema = z
   .object({
     $schema: z.string().optional(),
@@ -49,7 +51,14 @@ export const projectConfigSchema = z
           .min(0)
           .default(defaultMemoryGB)
           .describe(
-            `The resident memory in GB one Godot process of an agent's run may hold: tests, scenario copies, sweeps, engine runs and play. A watchdog measures each run's processes every 250 ms and stops a run with one over it, or all over it times the copies, failing MEMORY_LIMIT; on Linux with a systemd user manager the run also goes in a scope whose MemoryMax, a quarter higher, the kernel enforces without swap. The editor is not limited. A scenario recipe's memoryGB takes its place for that scenario's copies, and GODOT_DEV_MEMORY_GB overrides both for one run; 0 turns it off. Each capped run claims its limit of the machine's engine memory while it runs (RAM less 4 GB, or GODOT_DEV_MEMORY_BUDGET_GB), waiting its turn when the claims would not fit. Default ${defaultMemoryGB}: a GUT run of every test peaked at 2.4 GB, a headless scenario copy at 1 GB, and a runaway copy reached 9 GB in 45 s.`,
+            `The resident memory in GB one Godot process of an agent's run may hold: tests, scenario copies, sweeps, engine runs and play. A watchdog measures each run's processes every 250 ms and stops a run with one over it, or all over it times the copies, failing MEMORY_LIMIT; on Linux with a systemd user manager the run also goes in a scope whose MemoryMax, a quarter higher, the kernel enforces without swap. The editor is not limited. A scenario recipe's memoryGB takes its place for that scenario's copies, and GODOT_DEV_MEMORY_GB overrides both for one run; 0 turns it off. Each capped run claims what it is expected to hold of the machine's engine memory while it runs (RAM less 4 GB, or GODOT_DEV_MEMORY_BUDGET_GB), waiting its turn when the claims would not fit: engine.headlessClaimGB a headless process, a scenario's recent peak with a quarter's headroom, a drawn process its whole limit; the limit stays what stops it. Default ${defaultMemoryGB}: a GUT run of every test peaked at 2.4 GB, a headless scenario copy at 1 GB, and a runaway copy reached 9 GB in 45 s.`,
+          ),
+        headlessClaimGB: z
+          .number()
+          .positive()
+          .default(defaultHeadlessClaimGB)
+          .describe(
+            `The memory in GB a headless Godot process (a GUT run, a headless engine run or sweep, a headless scenario copy with no recent peak) claims of the machine's engine memory while it runs: what it is expected to hold, not its limit (engine.memoryGB), which still stops it. A scenario with recent plays claims its peak a process a quarter higher instead, rounded up to half a GB; a drawn process claims its whole limit until it has plays. Never more than the limit. Default ${defaultHeadlessClaimGB}: headless scenario copies peaked at 2.2 to 2.8 GB over 54 runs, a GUT run of every test at 2.4 GB.`,
           ),
         memoryFloorGB: z
           .number()
@@ -65,6 +74,7 @@ export const projectConfigSchema = z
         minimumVersion: '4.5.0',
         environment: {},
         memoryGB: defaultMemoryGB,
+        headlessClaimGB: defaultHeadlessClaimGB,
         memoryFloorGB: defaultMemoryFloorGB,
       }),
     format: z

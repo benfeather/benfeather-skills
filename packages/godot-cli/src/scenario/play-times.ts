@@ -136,6 +136,18 @@ export function playCosts(ws: Pick<Workspace, 'mainRoot'>): PlayCosts {
   return costs
 }
 
+/**
+ * The most one process of `name` held over its recent plays drawn as `render`, which each copy of
+ * its next run claims of the machine's engine memory with headroom; undefined without such plays.
+ */
+export function recentPeak(
+  ws: Pick<Workspace, 'mainRoot'>,
+  name: string,
+  render: string,
+): number | undefined {
+  return playCosts(ws).get(name)?.get(render)?.peakGB
+}
+
 /** What a registered recipe costs to play as it draws when the run doesn't say otherwise. */
 export function recipeCost(
   costs: PlayCosts,

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { atomicJson, gigabytes, readJson, run, type ProcessResult, withGpu } from 'dev-runtime'
 
 import { config } from '../core/config.ts'
-import { engineMemory, withEngineSlots } from '../core/engine-limits.ts'
+import { engineMemory, type MemoryClaim, withEngineSlots } from '../core/engine-limits.ts'
 import { privateCommand } from '../core/environment.ts'
 import { type Context, jobOf } from '../core/operations.ts'
 import { scenarioWorker, type ScenarioWork } from '../scenario/copies.ts'
@@ -30,6 +30,12 @@ export function runSlots(
   const copies = copyCount(recipe)
   if (render !== 'software') return copies
   return copies + (headlessClients ? 1 : copies) * (softwareCopySlots - 1)
+}
+
+/** What each copy of a run claims of the machine's engine memory: its peak, else by how it draws. */
+const scenarioClaim = (work: Readonly<Pick<ScenarioWork, 'peakGB' | 'render'>>): MemoryClaim => {
+  if (work.peakGB !== undefined) return { peakGB: work.peakGB }
+  return work.render === 'headless' ? 'headless' : 'drawn'
 }
 
 /**
@@ -60,8 +66,11 @@ export async function launchWork(
   let note: string | undefined
   let began = performance.now()
   // Each copy is held to the per-process limit (its recipe's memoryGB, when it says), and the run to
-  // that times its copies.
-  const memory = engineMemory(ctx.ws, copyCount(work.recipe), work.recipe)
+  // that times its copies. Each claims its recent peak, else what a headless or drawn copy may hold.
+  const memory = engineMemory(ctx.ws, copyCount(work.recipe), {
+    recipe: work.recipe,
+    claim: scenarioClaim(work),
+  })
   // The lease and the slots are taken before the run's timeout starts; scenario run took its GPU
   // turn for the play (withGpuTurn), so a drawn copy inherits the lease through ctx.env.
   const result = await withGpu(ctx.ws, work.render, ctx, (gpuEnv) =>

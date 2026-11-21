@@ -116,6 +116,7 @@ it('the verdict names the biggest process, past its own limit or the run’s tot
   const limit = {
     processBytes: 500 * mb,
     totalBytes: 1000 * mb,
+    claimBytes: 1000 * mb,
     setting: 'engine.memoryGB',
     owner: 'godot-dev',
   }
@@ -146,6 +147,7 @@ it('the watchdog sums descendants in groups of their own and stops them all', as
     memory: {
       processBytes: 1000 * mb,
       totalBytes: 150 * mb,
+      claimBytes: 150 * mb,
       setting: 'engine.memoryGB',
       owner: 'godot-dev',
     },
@@ -174,6 +176,7 @@ const scoped =
   memoryScope(['true'], {
     processBytes: mb,
     totalBytes: mb,
+    claimBytes: mb,
     setting: 'engine.memoryGB',
     owner: 'godot-dev',
   })[0] === 'systemd-run'
@@ -185,6 +188,7 @@ it('without a limit a command goes in no scope', () => {
 const scopeLimit = {
   processBytes: 64 * mb,
   totalBytes: 64 * mb,
+  claimBytes: 64 * mb,
   setting: 'engine.memoryGB',
   owner: 'godot-dev',
 }
@@ -249,16 +253,16 @@ it("a scenario recipe's memoryGB takes engine.memoryGB's place for its copies, u
   const gib = 2 ** 30
   vi.stubEnv('GODOT_DEV_MEMORY_GB', '')
   try {
-    expect(engineMemory(f.ws, 2, {})).toMatchObject({
+    expect(engineMemory(f.ws, 2, { recipe: {} })).toMatchObject({
       processBytes: 6 * gib,
       setting: "the recipe's memoryGB, else engine.memoryGB, GODOT_DEV_MEMORY_GB for one run",
     })
-    expect(engineMemory(f.ws, 2, { memoryGB: 8 })).toMatchObject({
+    expect(engineMemory(f.ws, 2, { recipe: { memoryGB: 8 } })).toMatchObject({
       processBytes: 8 * gib,
       totalBytes: 16 * gib,
     })
     vi.stubEnv('GODOT_DEV_MEMORY_GB', '3')
-    expect(engineMemory(f.ws, 1, { memoryGB: 8 })?.processBytes).toBe(3 * gib)
+    expect(engineMemory(f.ws, 1, { recipe: { memoryGB: 8 } })?.processBytes).toBe(3 * gib)
   } finally {
     vi.unstubAllEnvs()
   }

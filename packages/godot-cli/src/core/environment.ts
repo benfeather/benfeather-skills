@@ -322,7 +322,8 @@ export async function engine(
   const executable = options.env?.['GODOT'] ?? process.env['GODOT'] ?? profile.engine.executable
   await checkEngine(ws, executable, options)
   const command = [executable, ...engineLogArgs(ws, options.log), ...args]
-  const memory = options.memory ?? engineMemory(ws)
+  const claim = args.includes('--headless') ? 'headless' : 'drawn'
+  const memory = options.memory ?? engineMemory(ws, 1, { claim })
   // One slot of the machine's pool and the run's memory claim; its timeout starts once both are held.
   return withEngineSlots(ws, 1, { ...options, memory }, async (env, grant) => {
     if (grant.note !== undefined) sayNote(env, grant.note)

@@ -36,6 +36,11 @@ export interface ScenarioWork {
   readonly ownShots?: true
   /** Only the host draws; every other copy runs headless. */
   readonly headlessClients?: true
+  /**
+   * The most one copy held over the scenario's recent plays drawn this way (play-times.ts), which
+   * each copy claims of the machine's engine memory with headroom; none without plays.
+   */
+  readonly peakGB?: number
   /** The --fixed-fps every copy but a recorded one steps at; none for real time. */
   readonly stepFps?: number
   /** The one copy Godot's movie writer records, stepped at the video's fps. */

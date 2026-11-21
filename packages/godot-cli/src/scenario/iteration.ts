@@ -52,6 +52,8 @@ export interface ScenarioTurn {
   readonly project: string
   readonly plan: Plan
   readonly i: number
+  /** The scenario's recent peak as this run draws (recentPeak), which each copy claims. */
+  readonly peakGB?: number | undefined
 }
 
 /**
@@ -65,6 +67,7 @@ function scenarioWork(ctx: Context, input: ScenarioInput, turn: ScenarioTurn): S
   const { network, project, plan, i } = turn
   const directory = join(jobOf(ctx).directory, 'scenarios', `${runStem(plan.name)}_${i + 1}`)
   mkdirSync(directory, { recursive: true })
+  const render = runRender(input, plan)
   // A private namespace makes this deterministic port safe across jobs; honor explicit ports.
   return {
     network,
@@ -76,7 +79,8 @@ function scenarioWork(ctx: Context, input: ScenarioInput, turn: ScenarioTurn): S
     directory,
     port: input.port || 24000 + Math.floor(Math.random() * 10000),
     timeout: plan.timeout,
-    render: runRender(input, plan),
+    render,
+    ...(turn.peakGB === undefined ? {} : { peakGB: turn.peakGB }),
     ...(plan.unregistered ? { ownShots: true as const } : {}),
     ...(plan.recipe.headlessClients === true ? { headlessClients: true as const } : {}),
     ...(plan.stepFps === undefined ? {} : { stepFps: plan.stepFps }),
