@@ -1,10 +1,10 @@
 import { isDeepStrictEqual } from 'node:util'
 
-import { changedFiles, git, readJson, ToolError, type Workspace } from 'dev-runtime'
+import { git, readJson, ToolError, type Workspace } from 'dev-runtime'
 import { z } from 'zod'
 
 import { config } from '../core/config.ts'
-import { baseOf, firstParty, localPath } from '../core/context.ts'
+import { baseOf, localPath } from '../core/context.ts'
 import { define, type Context } from '../core/operations.ts'
 import { loadable, reached, referenceGraph, sourceOf } from '../game-tests/reference-graph.ts'
 import { playCosts, recipeCost } from './play-times.ts'
@@ -191,10 +191,52 @@ function playEstimate(ctx: Context, recipes: RecipeViews, names: readonly string
   }
 }
 
+/** What the given files, the checkout's change (--changed) or the change since a commit affect. */
+async function changeAffects(
+  ctx: Context,
+  input: Readonly<{ files: readonly string[]; changed: boolean; since?: string | undefined }>,
+  recipes: RecipeViews,
+): Promise<Affected> {
+  // Loaded late, as the checks register operations of their own.
+  const { selectFiles } = await import('../checks/checks.ts')
+  const paths = selectFiles(ctx.ws, input)
+  const since = input.since === undefined || input.since === '' ? undefined : input.since
+  return affectedScenarios(
+    paths,
+    recipes,
+    (checks) => scenarioLoads(ctx.ws, checks),
+    apartIn(ctx.ws, since === undefined ? 'HEAD' : baseOf(ctx.ws, since)),
+  )
+}
+
+/**
+ * Scenario run's input with its names: those given, or with since, the check scenarios scenario
+ * affected --since names for that change (none when it affects none).
+ */
+export async function affectedNames<
+  T extends { names: readonly string[]; since?: string | undefined },
+>(
+  ctx: Context,
+  input: T,
+): Promise<T> {
+  const since = input.since === undefined || input.since === '' ? undefined : input.since
+  if (since !== undefined && input.names.length > 0)
+    throw new ToolError('INVALID_ARGUMENT', 'Give names or --since, not both.')
+  if (since === undefined && input.names.length === 0)
+    throw new ToolError('INVALID_ARGUMENT', 'Name a scenario or suite, or give --since.')
+  if (since === undefined) return input
+  const affected = await changeAffects(
+    ctx,
+    { files: [], changed: false, since },
+    scenarioRecipes(ctx),
+  )
+  return { ...input, names: affected.scenarios.map((scenario) => scenario.name) }
+}
+
 define({
   name: 'scenario affected',
   description:
-    "Suggest the check scenarios a change can break: for each given or changed file, the checks whose declared coverage includes it or, for a file none covers, those whose run loads it (the autoloads, the runner and the driver, and what they load, by the dependency graph test --changed uses, where a res:// folder a script names, as a scan's root, reaches every file under it, and a bare res:// the whole project: give a scan the narrowest root). A file every check loads goes in everyScenario and selects the smoke suite plus the checks that cover it. With no smoke suite containing check scenarios, it selects all checks. The note and everyScenarioFallback say which happened. A file no check covers or loads goes in noScenario (a doc, a tool's script, a file in a .gdignore'd folder, a GUT test, which test --changed runs). A change to the scenario manifest names the checks whose entries it added or changed (against HEAD, or the merge base with --since) and lists such sweeps apart, or goes in noScenario when it changed none. A sweep (a recipe marked sweep: a tuning sweep, shot set or performance measurement, judged by a human) is listed separately under sweeps when its coverage includes a changed file. Use it to pick what to run after a change (--changed), or after commits (--since master, or HEAD~1). Its names field holds the checks' names on one line, to pass to scenario run. playSeconds is what they cost to play, from each one's median over its recent plays in any checkout, drawn as its recipe draws (scenario list shows each), and unplayed names those with no play yet.",
+    "Suggest the check scenarios a change can break: for each given or changed file, the checks whose declared coverage includes it or, for a file none covers, those whose run loads it (the autoloads, the runner and the driver, and what they load, by the dependency graph test --changed uses, where a res:// folder a script names, as a scan's root, reaches every file under it, and a bare res:// the whole project: give a scan the narrowest root). A file every check loads goes in everyScenario and selects the smoke suite plus the checks that cover it. With no smoke suite containing check scenarios, it selects all checks. The note and everyScenarioFallback say which happened. A file no check covers or loads goes in noScenario (a doc, a tool's script, a file in a .gdignore'd folder, a GUT test, which test --changed runs). A change to the scenario manifest names the checks whose entries it added or changed (against HEAD, or the merge base with --since) and lists such sweeps apart, or goes in noScenario when it changed none. A sweep (a recipe marked sweep: a tuning sweep, shot set or performance measurement, judged by a human) is listed separately under sweeps when its coverage includes a changed file. Use it to pick what to run after a change (--changed), or after commits (--since master, or HEAD~1). Its names field holds the checks' names on one line, to pass to scenario run; scenario run --since plays the same checks, and job start \"scenario run\" -- --since REF plays them in the background. playSeconds is what they cost to play, from each one's median over its recent plays in any checkout, drawn as its recipe draws (scenario list shows each), and unplayed names those with no play yet.",
   schema: z
     .object({
       files: z
@@ -219,24 +261,8 @@ define({
     .strict(),
   positional: ['files'],
   handler: async (ctx, input) => {
-    const { selectFiles } = await import('../checks/checks.ts')
-    if (
-      [input.files.length > 0, input.changed, input.since !== undefined].filter(Boolean).length > 1
-    )
-      throw new ToolError('INVALID_ARGUMENT', 'Give files, --changed or --since, not two of them.')
-    const since = input.since === undefined || input.since === '' ? undefined : input.since
-    const base = since === undefined ? 'HEAD' : baseOf(ctx.ws, since)
-    const paths =
-      since === undefined
-        ? selectFiles(ctx.ws, input)
-        : changedFiles(ctx.ws, base).filter((path) => firstParty(path))
     const recipes = scenarioRecipes(ctx)
-    const affected = affectedScenarios(
-      paths,
-      recipes,
-      (checks) => scenarioLoads(ctx.ws, checks),
-      apartIn(ctx.ws, base),
-    )
+    const affected = await changeAffects(ctx, input, recipes)
     const fallback = affected.everyScenarioFallback
     return {
       ...(fallback === undefined

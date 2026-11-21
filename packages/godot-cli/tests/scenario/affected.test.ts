@@ -5,6 +5,7 @@ import { expect, it } from 'vitest'
 import { execute } from '../../src/core/operations.ts'
 import { renderResult } from '../../src/core/render.ts'
 import { chooseScenarios } from '../../src/extensions/merge/merge-scenarios.ts'
+import { jobRequest } from '../../src/jobs/start.ts'
 import { affectedScenarios } from '../../src/scenario/affected.ts'
 import { useFixtures } from '../support/fixtures.ts'
 
@@ -270,4 +271,20 @@ it('a manifest change names the recipes whose entries it added or changed, since
   f.write(manifest, JSON.stringify({ nest: { ...nest, args: ['--seed', '2'] } }))
   const removed = await execute('scenario affected', { files: [manifest] }, f.ws.root)
   expect(removed.data).toMatchObject({ names: '', noScenario: [manifest], sweeps: [] })
+})
+
+it('scenario run --since, started as a job, plays the checks scenario affected names', async () => {
+  const f = setup(reachingAll)
+  const base = git(f.ws.root, ['rev-parse', 'HEAD'])
+  f.write('tests/scenarios/hive.gd', 'extends Node\n\nvar seen := 0\n')
+  git(f.ws.root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qam', 'Edit hive'])
+  const affected = await execute('scenario affected', { since: base }, f.ws.root)
+  const job = jobRequest(undefined, {}, ['scenario', 'run', '--since', base, '--plan'])
+  const plans = await execute(job.operation, job.input, f.ws.root)
+  const names = (plans.data as { name: string }[]).map((plan) => plan.name).join(' ')
+  expect(names).not.toBe('')
+  expect(names).toBe((affected.data as { names: string }).names)
+  // A change that affects no check plays nothing, and passes.
+  const none = await execute('scenario run', { since: 'HEAD' }, f.ws.root)
+  expect(none).toMatchObject({ ok: true, data: { runs: [] } })
 })

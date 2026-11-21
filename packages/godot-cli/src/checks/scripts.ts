@@ -11,7 +11,7 @@ import { assertGameClock } from './wall-clock.ts'
 define({
   name: 'check scripts',
   description:
-    'Format, lint (wall-clock reads under policies.wallClock included) and type-check the given or changed GDScript files (a draft in .tmp/ included), then compile the tests bare, as the gate would. Run it on every script you edit.',
+    'Format, lint (wall-clock reads under policies.wallClock included) and type-check the given GDScript files, those changed (--changed) or those changed since a commit (--since REF, as test --since takes it) (a draft in .tmp/ included), then compile the tests bare, as the gate would. Run it on every script you edit.',
   schema: scriptInput,
   positional: ['files'],
   job: true,

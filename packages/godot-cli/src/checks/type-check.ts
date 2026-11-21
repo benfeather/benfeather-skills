@@ -171,12 +171,20 @@ export const scriptInput = z
     files: z
       .array(z.string())
       .default([])
-      .describe('The scripts to check, as paths in the checkout. Default: none, unless --changed.'),
+      .describe(
+        'The scripts to check, as paths in the checkout. Default: none, unless --changed or --since.',
+      ),
     changed: z
       .boolean()
       .default(false)
       .describe(
         'Check every script that differs from HEAD, staged or not, and every new one. Default false.',
+      ),
+    since: z
+      .string()
+      .optional()
+      .describe(
+        'A commit, branch or tag: check every script changed since HEAD left it (from their merge base, as test --since takes it), committed, staged or not, and every new one. Give files, changed or since, not two.',
       ),
   })
   .strict()

@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { git } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import '../../src/checks/scripts.ts'
@@ -24,6 +25,28 @@ it('reports lint failures with the file and line reported by the linter', async 
     code: 'PROCESS_FAILED',
     details: { output: `${report}\n` },
   })
+})
+
+it('--since checks the scripts changed since the ref, committed or not, and the new ones', async () => {
+  const f = fixture({ 'kept.gd': 'extends Node\n', 'committed.gd': '', 'edited.gd': '' })
+  // A lint that fails listing the files it was given, so the error shows which were checked.
+  const lint = ['sh', '-c', 'printf "%s\\n" "$@"; exit 1', 'lint']
+  f.write(
+    'godot-dev.json',
+    JSON.stringify({ version: 1, devShell: 'none', format: { gdscript: ['true'], lint } }),
+  )
+  const base = git(f.ws.root, ['rev-parse', 'HEAD'])
+  f.write('committed.gd', 'extends Node\n')
+  git(f.ws.root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qam', 'Edit committed.gd'])
+  f.write('edited.gd', 'extends Node\n')
+  f.write('new.gd', 'extends Node\n')
+  const result = await execute('check scripts', { since: base }, f.ws.root)
+  const output = (result.error?.details as { output: string } | undefined)?.output ?? ''
+  expect(output.split('\n').filter(Boolean).toSorted()).toEqual([
+    'committed.gd',
+    'edited.gd',
+    'new.gd',
+  ])
 })
 
 const parameters = [

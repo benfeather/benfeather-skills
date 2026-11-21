@@ -8,6 +8,8 @@ import type { VideoReport } from './video.ts'
 export interface ScenarioResults {
   readonly runs: readonly ScenarioRun[]
   readonly importCache?: ImportCacheReport
+  /** Why nothing played: --since named no scenario. */
+  readonly result?: string
 }
 
 /** Why a copy failed: its failures, a timeout, its exit code, or a missing tally. */
@@ -168,8 +170,9 @@ export function passedRun(run: ScenarioRun): ScenarioRun {
  */
 export function scenarioText(data: unknown): string {
   if (Array.isArray(data)) return data.map((plan) => renderValue(plan)).join('\n')
-  const { runs, importCache } = data as ScenarioResults
+  const { runs, importCache, result } = data as ScenarioResults
   return [
+    ...(result === undefined ? [] : [result]),
     ...(importCache
       ? [`imported the stale import cache first (${describeStale(importCache)})`]
       : []),

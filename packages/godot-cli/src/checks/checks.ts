@@ -4,23 +4,33 @@ import { basename, dirname, relative, resolve } from 'node:path'
 import { files, git, changedFiles, ToolError, type Workspace } from 'dev-runtime'
 import { z } from 'zod'
 
-import { firstParty, localPath } from '../core/context.ts'
+import { baseOf, firstParty, localPath } from '../core/context.ts'
 import { define } from '../core/operations.ts'
 import { auditAssets } from './asset-audit.ts'
 import { markdown, walk } from './markdown.ts'
 import { checkLibrary, checkNames } from './names.ts'
 
+/**
+ * The first-party files a check covers among those given, those changed (--changed: against HEAD),
+ * those changed since a commit (--since: from its merge base with HEAD, as test --since takes it,
+ * committed or not, and every new one), or else every file. Two of files, changed and since fail.
+ */
 export function selectFiles(
   ws: Workspace,
-  input: Readonly<{ files?: readonly string[]; changed?: boolean }>,
+  input: Readonly<{ files?: readonly string[]; changed?: boolean; since?: string | undefined }>,
   predicate = (_file: string) => true,
 ): string[] {
   const named = input.files !== undefined && input.files.length > 0
+  const since = input.since === undefined || input.since === '' ? undefined : input.since
+  if ([named, input.changed === true, since !== undefined].filter(Boolean).length > 1)
+    throw new ToolError('INVALID_ARGUMENT', 'Give files, --changed or --since, not two of them.')
   const selected = named
     ? input.files.map((p) => relative(ws.root, localPath(ws, p, true)))
-    : input.changed === true
-      ? changedFiles(ws)
-      : files(ws)
+    : since !== undefined
+      ? changedFiles(ws, baseOf(ws, since))
+      : input.changed === true
+        ? changedFiles(ws)
+        : files(ws)
   const kept = selected
     .filter((p) => firstParty(p) && predicate(p))
     .map((path) => {
