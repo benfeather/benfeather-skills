@@ -11,7 +11,7 @@ import { assertBun } from './core/environment.ts'
 import { loadExtensions } from './core/extensions.ts'
 import { present } from './core/narrow.ts'
 import { execute, operations, type Operation } from './core/operations.ts'
-import { isSteps, renderResult, stepNotes } from './core/render.ts'
+import { isSteps, jobLine, renderResult, stepNotes } from './core/render.ts'
 
 /** The command line's global flags, and the arguments left once they are taken out. */
 export interface Globals {
@@ -46,8 +46,9 @@ function projectPath(path: string | undefined): string {
 }
 
 // The pre-commit hook prints this: a pass is one word and the notes its steps give (which tests
-// ran, and why the rest didn't), a failure shows why each failed step failed, without the steps that
-// passed.
+// ran, and why the rest didn't). A failure shows why each failed step failed, without the steps
+// that passed, and ends naming them: read through tail, the last lines are the failing step's
+// output and its name, not a job id that sends the reader to the job's logs.
 function quietText(result: Result, root: string): string {
   if (result.ok) {
     const steps = (result.data as { steps?: unknown } | null)?.steps
@@ -55,10 +56,15 @@ function quietText(result: Result, root: string): string {
     return notes === '' ? 'PASS' : `PASS\n${notes}`
   }
   const error = present(result.error, 'an error')
-  const details = isSteps(error.details) ? error.details.filter((s) => !s.ok) : error.details
+  const failedSteps = isSteps(error.details) ? error.details.filter((s) => !s.ok) : null
+  const details = failedSteps ?? error.details
+  const job = jobLine(result)
+  const body = renderResult({ ...result, jobId: null, error: { ...error, details } }, root)
+  const named = failedSteps === null ? '' : `Failed: ${failedSteps.map((s) => s.step).join(', ')}.`
   // Piped through tail, a refused commit can look like a pass: say so in words.
-  const commit = inCommitHook() ? '\nThe commit did not happen.' : ''
-  return `FAIL\n${renderResult({ ...result, error: { ...error, details } }, root)}${commit}`
+  const commit = inCommitHook() ? 'The commit did not happen.' : ''
+  const closing = [named, commit].filter((part) => part !== '').join(' ')
+  return ['FAIL', job, body, closing].filter((part) => part !== '').join('\n')
 }
 
 export function printResult(result: Result, json: boolean, quiet: boolean): void {

@@ -73,6 +73,37 @@ it('a result prints as JSON, as one quiet word or the failed steps, or as text',
   expect(out.error()).toBe('VERIFY_FAILED: Failed')
 })
 
+it("the commit hook's failure ends with the failing step's output tail and its name, not the job", () => {
+  process.chdir(setup().ws.root)
+  vi.stubEnv('GIT_INDEX_FILE', '.git/index')
+  const out = output()
+  const noise = Array.from({ length: 200 }, (_, i) => `checked line ${i}`).join('\n')
+  const steps = [
+    { step: 'lint', ok: true },
+    {
+      step: 'format',
+      ok: false,
+      error: {
+        code: 'PROCESS_FAILED',
+        message: 'oxfmt exited 1',
+        details: { command: ['oxfmt', '--check'], output: `${noise}\ndocs/a.md is unformatted\n` },
+      },
+    },
+  ]
+  printResult({ ...result(false, steps), jobId: 'job-1' }, false, true)
+  vi.unstubAllEnvs()
+  const lines = out.log().split('\n')
+  const last = lines.at(-1) ?? ''
+  expect(last).toContain('format')
+  expect(last).toContain('The commit did not happen.')
+  const tail = lines.slice(-4).join('\n')
+  expect(tail).toContain('docs/a.md is unformatted')
+  expect(tail).not.toContain('job-1')
+  expect(lines.findIndex((l) => l.includes('job-1'))).toBeLessThan(
+    lines.findIndex((l) => l.includes('docs/a.md is unformatted')),
+  )
+})
+
 it('an operation prints its schema or its usage, or runs and sets the exit code', async () => {
   process.chdir(setup().ws.root)
   const op = defined(operations.get('config schema'))

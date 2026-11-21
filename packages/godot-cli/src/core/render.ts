@@ -185,10 +185,16 @@ export function tallyLine(
 }
 
 /** The plain-text form of a result, for the CLI's default output and MCP text content. */
+/** A result's job line, saying it failed when it did, or '' for a result with no job. */
+export function jobLine(result: Result): string {
+  const failed = result.ok ? '' : ` failed: ${present(result.error, 'an error').code}`
+  return result.jobId === null || result.jobId === '' ? '' : `job: ${result.jobId}${failed}`
+}
+
 export function renderResult(result: Result, root: string): string {
   // The job line comes last; a failure's says so, so read through tail it is no started job.
-  const failed = result.ok ? '' : ` failed: ${present(result.error, 'an error').code}`
-  const job = result.jobId === null || result.jobId === '' ? '' : `\njob: ${result.jobId}${failed}`
+  const line = jobLine(result)
+  const job = line === '' ? '' : `\n${line}`
   if (result.ok) {
     const op =
       result.operation === null || result.operation === ''
