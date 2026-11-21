@@ -10,6 +10,7 @@ import {
   memoryScope,
   type MemoryLimit,
   run,
+  sayNote,
   type ProcessOptions,
   type ProcessResult,
 } from 'dev-runtime'
@@ -321,9 +322,10 @@ export async function engine(
   const executable = options.env?.['GODOT'] ?? process.env['GODOT'] ?? profile.engine.executable
   await checkEngine(ws, executable, options)
   const command = [executable, ...engineLogArgs(ws, options.log), ...args]
-  const memory = engineMemory(ws)
-  // One slot of the machine's pool; its timeout starts once the slot is taken.
-  return withEngineSlots(ws, 1, options, async (env, grant) => {
+  const memory = options.memory ?? engineMemory(ws)
+  // One slot of the machine's pool and the run's memory claim; its timeout starts once both are held.
+  return withEngineSlots(ws, 1, { ...options, memory }, async (env, grant) => {
+    if (grant.note !== undefined) sayNote(env, grant.note)
     const runEnv = { ...env, ...profile.engine.environment, GODOT_MCP_RUNTIME: '0' }
     const result = await run(isolate ? privateCommand(command, memory, runEnv) : command, {
       killGraceMs: 10_000,

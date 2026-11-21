@@ -38,7 +38,7 @@ function sweepShard(
 ): Promise<ProcessResult> {
   const log = jobOf(ctx).log(`shard_${start}`)
   const memory = engineMemory(ctx.ws)
-  return withEngineSlots(ctx.ws, 1, ctx, (env) => {
+  return withEngineSlots(ctx.ws, 1, { ...ctx, memory }, (env) => {
     const runEnv = { ...env, ...config(ctx.ws).engine.environment, GODOT_MCP_RUNTIME: '0' }
     return run(
       privateCommand(

@@ -1,6 +1,7 @@
+import { mkdirSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { readOwner } from 'dev-runtime'
+import { memoryHeldVariable, memoryPool, readOwner, takeSlots } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { claim } from '../../src/core/claim.ts'
@@ -100,5 +101,37 @@ it('a take-back that outwaits its backstop fails naming the holder, rather than 
   } finally {
     said.mockRestore()
     holder()
+  }
+})
+
+it('inside an engine memory claim the lease is taken when free, and otherwise refused at once without queueing', async () => {
+  const f = setup()
+  const directory = join(f.ws.state, 'locks/workspace')
+  const saved = { budget: process.env['GODOT_DEV_MEMORY_BUDGET_GB'] }
+  process.env['GODOT_DEV_MEMORY_BUDGET_GB'] = '8'
+  const memory = await takeSlots(f.ws, 1024, { pool: memoryPool(), operation: 'blender run' })
+  process.env[memoryHeldVariable] = memory.env[memoryHeldVariable]
+  mkdirSync(`${directory}.queue`, { recursive: true })
+  try {
+    const holder = await claim(directory, 'test', undefined, 3000)
+    const started = performance.now()
+    await expect(claim(directory, 'import', undefined, 3000)).rejects.toMatchObject({
+      code: 'RESOURCE_BUSY',
+      message: /memory claim/u,
+    })
+    expect(performance.now() - started).toBeLessThan(1500)
+    expect(readdirSync(`${directory}.queue`)).toEqual([])
+    holder.setDown()
+    const other = await lease(directory, 'format')
+    const back = performance.now()
+    const refused = holder.takeBack({ waitMs: 3000 })
+    await expect(refused).rejects.toMatchObject({ code: 'RESOURCE_BUSY' })
+    await expect(refused).rejects.toThrow(/may not wait for the checkout lease/u)
+    expect(performance.now() - back).toBeLessThan(1500)
+    other()
+  } finally {
+    delete process.env[memoryHeldVariable]
+    memory.release()
+    restoreEnv('GODOT_DEV_MEMORY_BUDGET_GB', saved.budget)
   }
 })

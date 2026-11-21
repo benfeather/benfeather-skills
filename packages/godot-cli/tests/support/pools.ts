@@ -6,6 +6,8 @@ import { afterEach, beforeEach } from 'vitest'
 
 delete process.env['GODOT_DEV_SLOTS_HELD']
 delete process.env['GODOT_DEV_GPU_HELD']
+delete process.env['GODOT_DEV_MEMORY_HELD']
+delete process.env['GODOT_DEV_MEMORY_BUDGET_GB']
 // Fake engines need no room: a busy machine under the floor would fail them LOW_MEMORY (#92). The
 // tests of the floor itself unset it.
 process.env['GODOT_DEV_MEMORY_FLOOR_GB'] = '0'

@@ -68,7 +68,7 @@ export async function launchWork(
     withEngineSlots(
       ctx.ws,
       runSlots(work.recipe, work.render, work.headlessClients),
-      { ...ctx, env: gpuEnv },
+      { ...ctx, env: gpuEnv, memory },
       (env, grant) => {
         note = grant.note
         began = performance.now()

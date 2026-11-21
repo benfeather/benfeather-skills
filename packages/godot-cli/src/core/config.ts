@@ -12,7 +12,7 @@ export const toolRoot = resolve(import.meta.dirname, '../..')
 /** The folder of the GDScript helpers engine runs load, as res://godot_dev_tools/ (engineProject). */
 export const helperRoot = join(toolRoot, 'gd')
 /** Engine.memoryGB's default: see its description for the measurements behind it. */
-export const defaultMemoryGB = 6
+export const defaultMemoryGB = 4
 export const defaultMemoryFloorGB = 4
 export const projectConfigSchema = z
   .object({
@@ -49,7 +49,7 @@ export const projectConfigSchema = z
           .min(0)
           .default(defaultMemoryGB)
           .describe(
-            `The resident memory in GB one Godot process of an agent's run may hold: tests, scenario copies, sweeps, engine runs and play. A watchdog measures each run's processes every 250 ms and stops a run with one over it, or all over it times the copies, failing MEMORY_LIMIT; on Linux with a systemd user manager the run also goes in a scope whose MemoryMax, a quarter higher, the kernel enforces without swap. The editor is not limited. A scenario recipe's memoryGB takes its place for that scenario's copies, and GODOT_DEV_MEMORY_GB overrides both for one run; 0 turns it off. Default ${defaultMemoryGB}: a GUT run of every test peaked at 2.4 GB, a headless scenario copy at 1 GB, and a runaway copy reached 9 GB in 45 s.`,
+            `The resident memory in GB one Godot process of an agent's run may hold: tests, scenario copies, sweeps, engine runs and play. A watchdog measures each run's processes every 250 ms and stops a run with one over it, or all over it times the copies, failing MEMORY_LIMIT; on Linux with a systemd user manager the run also goes in a scope whose MemoryMax, a quarter higher, the kernel enforces without swap. The editor is not limited. A scenario recipe's memoryGB takes its place for that scenario's copies, and GODOT_DEV_MEMORY_GB overrides both for one run; 0 turns it off. Each capped run claims its limit of the machine's engine memory while it runs (RAM less 4 GB, or GODOT_DEV_MEMORY_BUDGET_GB), waiting its turn when the claims would not fit. Default ${defaultMemoryGB}: a GUT run of every test peaked at 2.4 GB, a headless scenario copy at 1 GB, and a runaway copy reached 9 GB in 45 s.`,
           ),
         memoryFloorGB: z
           .number()

@@ -2,13 +2,14 @@
 // the order they asked, each wait saying what it waits behind. Built on dev-runtime's lock
 // directories.
 
-import { mkdirSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 import {
   forgetVanishedWatches,
   holderGone,
   holdRecord,
+  inMemoryClaim,
   isStale,
   newOwner,
   readOwner,
@@ -35,11 +36,12 @@ function ticketFor(directory: string, owner: Owner): string {
 }
 
 /**
- * Whether a ticket is first in line, dropping the tickets of waiters that died waiting (holderGone,
- * by the ticket's own heartbeat), and the watches of tickets gone from the line.
+ * Whether a ticket is first in line (for no ticket, whether the line is empty), dropping the
+ * tickets of waiters that died waiting (holderGone, by the ticket's own heartbeat), and the watches
+ * of tickets gone from the line.
  */
-function isFirstInLine(ticket: string): boolean {
-  const line = join(ticket, '..')
+function isFirstInLine(line: string, ticket: string | undefined): boolean {
+  if (!existsSync(line)) return true
   const names = readdirSync(line).toSorted()
   forgetVanishedWatches(line, names)
   for (const name of names) {
@@ -82,7 +84,11 @@ const keepHeld = () => {}
  */
 const takeBackWaitMs = 30 * 60_000
 
-/** Takes the checkout lease as `lease` does, returning it whole (HeldLease). */
+/**
+ * Takes the checkout lease as `lease` does, returning it whole (HeldLease). Inside an engine's
+ * memory claim (GODOT_DEV_MEMORY_HELD), which waits for nothing, it takes a free lease with nobody
+ * in line or fails RESOURCE_BUSY at once, joining no queue, so a claim never waits on a lease.
+ */
 export async function claim(
   directory: string,
   command: string,
@@ -103,14 +109,9 @@ export async function claim(
   const ticket = ticketFor(directory, owner)
   const lease = new AbortController()
   const onLost = lost(directory, owner, lease)
-  const wait = async (place: string, options: Omit<WaitOptions, 'onLost'>) => {
-    holdRecord(place, owner)
-    try {
-      await waitInLine(directory, owner, place, { ...options, onLost })
-    } finally {
-      rmSync(place, { force: true })
-    }
-  }
+  const inClaim = inMemoryClaim()
+  const wait = (place: string, options: Omit<WaitOptions, 'onLost' | 'inClaim'>) =>
+    queueAt(directory, owner, place, { ...options, onLost, inClaim })
   await wait(ticket, { waitMs, signal })
   let held = true
   const setDown = () => {
@@ -131,7 +132,7 @@ export async function claim(
       try {
         await wait(back, { waitMs: backstop, signal: stop, meanwhile })
       } catch (error) {
-        if (!(error instanceof ToolError) || error.code !== 'RESOURCE_BUSY') throw error
+        if (!(error instanceof ToolError) || error.code !== 'RESOURCE_BUSY' || inClaim) throw error
         const current = readOwner(directory)
         throw new ToolError(
           'RESOURCE_BUSY',
@@ -170,9 +171,60 @@ function lost(directory: string, owner: Owner, lease: AbortController): () => vo
   }
 }
 
+/**
+ * Waits in line at `place` for the lease, leaving the line however it ends; inside a memory claim,
+ * takes no place in line and tries once.
+ */
+async function queueAt(
+  directory: string,
+  owner: Owner,
+  place: string,
+  options: WaitOptions,
+): Promise<void> {
+  if (options.inClaim) {
+    await waitInLine(directory, owner, undefined, { ...options, waitMs: 0 })
+    return
+  }
+  holdRecord(place, owner)
+  try {
+    await waitInLine(directory, owner, place, options)
+  } finally {
+    rmSync(place, { force: true })
+  }
+}
+
+/**
+ * Why a launch could not take the lease: inside a memory claim, at once; otherwise once its wait
+ * ran out, naming the holder.
+ */
+function refusal(
+  owner: Owner,
+  directory: string,
+  current: Owner | undefined,
+  { waitMs, inClaim }: Readonly<{ waitMs: number; inClaim: boolean }>,
+): ToolError {
+  const { command } = owner
+  const notice = ownerNotice(current, directory)
+  if (inClaim)
+    return new ToolError(
+      'RESOURCE_BUSY',
+      `${command} failed and did nothing: it runs inside an engine run's memory claim, which waits for nothing, so it may not wait for the checkout lease, and ${current ? notice.holds : 'other launches are queued for it'}. Run ${command} outside that engine run, or in a worktree of its own.`,
+      current ?? null,
+      { retryable: true },
+    )
+  return new ToolError(
+    'RESOURCE_BUSY',
+    `${command} failed and did nothing: ${notice.holds}, and it was not freed within ${Math.round(waitMs / 1000)} s. ${notice.advice}, then run ${command} again; a checkout runs one such operation at a time, so for runs at once use a worktree each, or queue this one behind with job start.`,
+    current ?? null,
+    { retryable: true },
+  )
+}
+
 type WaitOptions = Readonly<{
   waitMs: number
   onLost: () => void
+  /** It runs inside an engine's memory claim: it holds no ticket, and fails without waiting. */
+  inClaim: boolean
   signal?: AbortSignal | undefined
   meanwhile?: string | undefined
 }>
@@ -184,29 +236,21 @@ type WaitOptions = Readonly<{
 async function waitInLine(
   directory: string,
   owner: Owner,
-  ticket: string,
-  { waitMs, signal, meanwhile, onLost }: WaitOptions,
+  ticket: string | undefined,
+  { waitMs, signal, meanwhile, onLost, inClaim }: WaitOptions,
 ): Promise<void> {
   const { command } = owner
   const deadline = Date.now() + waitMs
   let announced: string | undefined
   for (;;) {
     signal?.throwIfAborted()
-    if (isFirstInLine(ticket) && takeLock(directory, owner, onLost)) return
+    if (isFirstInLine(`${directory}.queue`, ticket) && takeLock(directory, owner, onLost)) return
     const current = readOwner(directory)
     if (isStale(directory, current)) {
       recoverLock(directory, current)
       continue
     }
-    if (Date.now() >= deadline) {
-      const notice = ownerNotice(current, directory)
-      throw new ToolError(
-        'RESOURCE_BUSY',
-        `${command} failed and did nothing: ${notice.holds}, and it was not freed within ${Math.round(waitMs / 1000)} s. ${notice.advice}, then run ${command} again; a checkout runs one such operation at a time, so for runs at once use a worktree each, or queue this one behind with job start.`,
-        current ?? null,
-        { retryable: true },
-      )
-    }
+    if (Date.now() >= deadline) throw refusal(owner, directory, current, { waitMs, inClaim })
     if (waitMs > 5000 && current && announced !== current.token)
       announced = announce(command, deadline, { owner: current, directory, meanwhile })
     await new Promise<void>((resolve) => {

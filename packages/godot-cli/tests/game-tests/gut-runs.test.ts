@@ -2,9 +2,10 @@
 import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git } from 'dev-runtime'
+import { git, memoryPool, poolStatus } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
+import { engineMemory } from '../../src/core/engine-limits.ts'
 import { execute } from '../../src/core/operations.ts'
 import { stacksHeading } from '../../src/game-tests/run.ts'
 import '../../src/registry.ts'
@@ -15,6 +16,7 @@ const setup = useFixtures()
 afterEach(() => {
   delete process.env['GODOT']
   delete process.env['CHECK_TEST_LIMIT']
+  delete process.env['GODOT_DEV_MEMORY_BUDGET_GB']
 })
 /** A fixture with the stand-in engine as GODOT. */
 function withEngine(initial: Readonly<Record<string, string>>) {
@@ -116,6 +118,25 @@ it.skipIf(!isolation)(
     expect(readFileSync((run.data as { log: string }).log, 'utf8')).toContain(
       'names: tests/net rig',
     )
+  },
+  60_000,
+)
+
+it.skipIf(!isolation)(
+  'a configured tests.command runs inside one engine.memoryGB claim, given back once it ends',
+  async () => {
+    const f = withEngine({})
+    process.env['GODOT_DEV_MEMORY_BUDGET_GB'] = '64'
+    const holders = join(memoryPool().directory, 'holders')
+    const show = `grep -ho '"slots": [0-9]*' "${holders}/$GODOT_DEV_MEMORY_HELD.json"`
+    const tests = { command: ['sh', '-c', show] }
+    f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', tests }))
+    const run = await execute('test', {}, f.ws.root)
+    const cap = defined(engineMemory(f.ws)).totalBytes
+    expect(readFileSync((run.data as { log: string }).log, 'utf8')).toContain(
+      `"slots": ${String(cap)}`,
+    )
+    expect(poolStatus(memoryPool()).held).toBe(0)
   },
   60_000,
 )

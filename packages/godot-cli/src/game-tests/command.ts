@@ -19,7 +19,7 @@ export async function runConfiguredTests(
       : [part.replaceAll('{project}', project).replaceAll('{toolkit}', helperRoot)],
   )
   const memory = engineMemory(ctx.ws)
-  const result = await withEngineSlots(ctx.ws, 1, ctx, (env) => {
+  const result = await withEngineSlots(ctx.ws, 1, { ...ctx, memory }, (env) => {
     const runEnv = { ...env, ...config(ctx.ws).engine.environment, GODOT_MCP_RUNTIME: '0' }
     return run(privateCommand(argv, memory, runEnv), {
       cwd: project,

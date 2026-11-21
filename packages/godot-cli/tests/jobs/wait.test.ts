@@ -172,7 +172,7 @@ it('job list names what a job queued for the GPU lease waits on', async () => {
   const f = fixture()
   cleanup.push(f.close)
   const job = new Job(f.ws, 'scenario run', {})
-  const done = job.waitFor(0, true)
+  const done = job.waitFor(0, 'gpu')
   const result = await execute('job list', {}, f.ws.root)
   const row = defined((result.data as Record<string, unknown>[])[0])
   expect(row).toMatchObject({ id: job.record.id, waiting: { slots: 0, gpu: true } })

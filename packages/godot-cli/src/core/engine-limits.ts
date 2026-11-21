@@ -14,6 +14,7 @@ import {
   type SlotGrant,
   type SlotOptions,
   type Workspace,
+  withMemory,
   withSlots,
 } from 'dev-runtime'
 
@@ -67,7 +68,7 @@ export function engineMemory(
 /** An operation's description, with what holds of its memory when it runs Godot (needs.memory). */
 export function withMemoryNote(description: string, needs?: Readonly<RoomNeeds>): string {
   if (needs?.memory !== true) return description
-  return `${description} Each Godot process may hold engine.memoryGB resident (default ${defaultMemoryGB}; a scenario recipe's memoryGB for its copies; GODOT_DEV_MEMORY_GB for one run), a scenario run that times its copies: past it the run is stopped and fails MEMORY_LIMIT, naming the process and its memory. Under engine.memoryFloorGB of memory available (default ${defaultMemoryFloorGB}; GODOT_DEV_MEMORY_FLOOR_GB for one run) it fails LOW_MEMORY before starting.`
+  return `${description} Each Godot process may hold engine.memoryGB resident (default ${defaultMemoryGB}; a scenario recipe's memoryGB for its copies; GODOT_DEV_MEMORY_GB for one run), a scenario run that times its copies: past it the run is stopped and fails MEMORY_LIMIT, naming the process and its memory. That limit is claimed of the machine's engine memory (RAM less 4 GB, or GODOT_DEV_MEMORY_BUDGET_GB) while Godot runs: a run whose claim does not fit waits its turn, naming the runs that hold it, as it does for engine slots. Under engine.memoryFloorGB of memory available (default ${defaultMemoryFloorGB}; GODOT_DEV_MEMORY_FLOOR_GB for one run) it fails LOW_MEMORY before starting.`
 }
 
 /** What an operation's job needs free before it starts. */
@@ -90,21 +91,36 @@ export function assertRoom(ws: Workspace, needs: Readonly<RoomNeeds>): void {
   })
 }
 
+/** How a launch takes engine slots, and the memory limit it claims once they are granted. */
+export type EngineSlotOptions = Omit<SlotOptions, 'pool'> & {
+  /**
+   * The engine run's memory limit, claimed of the machine's engine memory (withMemory) while the
+   * engine runs; undefined for a launch that caps nothing: a wrapper, a build or a converter.
+   */
+  readonly memory: MemoryLimit | undefined
+}
+
 /**
- * Runs `action` on `count` of the engine pool's slots (godotPool). The memory floor (assertRoom)
- * was checked before the queue, which may have taken minutes, so it is checked again once they are
- * granted, just before the launch: other jobs may have taken that memory meanwhile.
+ * Runs `action` on `count` of the engine pool's slots (godotPool), then holding `options.memory` of
+ * the machine's engine memory: taken last, so a memory holder is a running engine, which waits for
+ * nothing. The memory floor (assertRoom) was checked before the queues, which may have taken
+ * minutes, so it is checked again once both are granted, just before the launch: other jobs may
+ * have taken that memory meanwhile. The grant's note joins the slots' and the memory's.
  */
 export function withEngineSlots<T>(
   ws: Workspace,
   count: number,
-  options: Omit<SlotOptions, 'pool'>,
+  options: EngineSlotOptions,
   action: (env: Readonly<Record<string, string | undefined>>, grant: SlotGrant) => Promise<T>,
 ): Promise<T> {
-  return withSlots(ws, count, { ...options, pool: godotPool(ws) }, (env, grant) => {
-    assertRoom(ws, { memory: true })
-    return action(env, grant)
-  })
+  const { memory, ...slotOptions } = options
+  return withSlots(ws, count, { ...slotOptions, pool: godotPool(ws) }, (slotEnv, grant) =>
+    withMemory(ws, memory, { ...slotOptions, env: slotEnv }, (env, note) => {
+      assertRoom(ws, { memory: true })
+      const notes = [grant.note, note].filter((n) => n !== undefined)
+      return action(env, notes.length > 0 ? { ...grant, note: notes.join(' ') } : grant)
+    }),
+  )
 }
 
 /** Doctor's memory safeguard: the GB free, the floor, one Godot process's limit and its scope. */

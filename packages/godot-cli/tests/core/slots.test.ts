@@ -98,7 +98,7 @@ it('a waiting job says so in job list, job wait and doctor, and gets the slots o
     waiting: { operation: string }[]
   }
   expect(report.summary).toMatch(
-    /^3 of 3 slots held by verify \(pid \d+, since .+\) in the main checkout: 3; 1 launches waiting$/u,
+    /^3 of 3 held by verify \(pid \d+, since .+\) in the main checkout: 3; 1 launches waiting$/u,
   )
   expect(report.waiting.map((w) => w.operation)).toEqual(['test'])
   const doctor = await execute('doctor', {}, project.ws.root)

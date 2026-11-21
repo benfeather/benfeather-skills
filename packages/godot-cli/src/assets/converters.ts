@@ -95,7 +95,9 @@ define({
       })
     // A GDScript converter is a Godot process, so it takes a slot of the machine's pool.
     return requireSuccess(
-      await (path.endsWith('.gd') ? withEngineSlots(ctx.ws, 1, ctx, convert) : convert(ctx.env)),
+      await (path.endsWith('.gd')
+        ? withEngineSlots(ctx.ws, 1, { ...ctx, memory: undefined }, convert)
+        : convert(ctx.env)),
     )
   },
 })

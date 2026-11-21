@@ -25,7 +25,7 @@
         "executable": "godot",
         "minimumVersion": "4.5.0",
         "environment": {},
-        "memoryGB": 6,
+        "memoryGB": 4,
         "memoryFloorGB": 4
       },
       "type": "object",
@@ -55,8 +55,8 @@
           "maximum": 256
         },
         "memoryGB": {
-          "default": 6,
-          "description": "The resident memory in GB one Godot process of an agent's run may hold: tests, scenario copies, sweeps, engine runs and play. A watchdog measures each run's processes every 250 ms and stops a run with one over it, or all over it times the copies, failing MEMORY_LIMIT; on Linux with a systemd user manager the run also goes in a scope whose MemoryMax, a quarter higher, the kernel enforces without swap. The editor is not limited. A scenario recipe's memoryGB takes its place for that scenario's copies, and GODOT_DEV_MEMORY_GB overrides both for one run; 0 turns it off. Default 6: a GUT run of every test peaked at 2.4 GB, a headless scenario copy at 1 GB, and a runaway copy reached 9 GB in 45 s.",
+          "default": 4,
+          "description": "The resident memory in GB one Godot process of an agent's run may hold: tests, scenario copies, sweeps, engine runs and play. A watchdog measures each run's processes every 250 ms and stops a run with one over it, or all over it times the copies, failing MEMORY_LIMIT; on Linux with a systemd user manager the run also goes in a scope whose MemoryMax, a quarter higher, the kernel enforces without swap. The editor is not limited. A scenario recipe's memoryGB takes its place for that scenario's copies, and GODOT_DEV_MEMORY_GB overrides both for one run; 0 turns it off. Each capped run claims its limit of the machine's engine memory while it runs (RAM less 4 GB, or GODOT_DEV_MEMORY_BUDGET_GB), waiting its turn when the claims would not fit. Default 4: a GUT run of every test peaked at 2.4 GB, a headless scenario copy at 1 GB, and a runaway copy reached 9 GB in 45 s.",
           "type": "number",
           "minimum": 0
         },

@@ -99,26 +99,30 @@ async function exportPreset(ctx: Context, how: ExportRun, preset: ExportPreset):
   const file = join(directory, preset.file)
   const log = jobOf(ctx).log(`export_${preset.name}`)
   requireSuccess(
-    await withEngineSlots(ctx.ws, 1, { env: how.env, signal: ctx.signal }, (slotEnv) =>
-      run(
-        privateCommand([
-          ctx.env['GODOT'] ?? config(ctx.ws).engine.executable,
-          ...engineLogArgs(ctx.ws, log),
-          '--headless',
-          '--path',
-          how.tree,
-          how.release ? '--export-release' : '--export-debug',
-          preset.name,
-          file,
-        ]),
-        {
-          cwd: how.tree,
-          env: slotEnv,
-          signal: ctx.signal,
-          log,
-          timeoutMs: 600000,
-        },
-      ),
+    await withEngineSlots(
+      ctx.ws,
+      1,
+      { env: how.env, signal: ctx.signal, memory: undefined },
+      (slotEnv) =>
+        run(
+          privateCommand([
+            ctx.env['GODOT'] ?? config(ctx.ws).engine.executable,
+            ...engineLogArgs(ctx.ws, log),
+            '--headless',
+            '--path',
+            how.tree,
+            how.release ? '--export-release' : '--export-debug',
+            preset.name,
+            file,
+          ]),
+          {
+            cwd: how.tree,
+            env: slotEnv,
+            signal: ctx.signal,
+            log,
+            timeoutMs: 600000,
+          },
+        ),
     ),
   )
   jobOf(ctx).artifact(file)
