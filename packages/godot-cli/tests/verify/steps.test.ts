@@ -36,7 +36,12 @@ it('a step runner keeps every step, so one failure stops none of the rest, and n
     {
       step: 'lint',
       ok: false,
-      error: { code: 'LINT_FAILED', message: 'two problems', details: ['a', 'b'] },
+      error: {
+        code: 'LINT_FAILED',
+        message: 'two problems',
+        details: ['a', 'b'],
+        retryable: false,
+      },
     },
     { step: 'links', ok: false, error: 'Error: broken' },
   ])

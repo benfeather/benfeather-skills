@@ -26,7 +26,7 @@ const jobId = z
 define({
   name: 'job list',
   description:
-    'List this checkout’s jobs, newest first, one row each (id, operation, state, start and finish times, input with each list past 8 entries cut to a count and its first entries and each string past 200 characters cut, the error code of a failed one, and, for a running one queued for Godot slots or the GPU lease, waiting (how many slots, whether the GPU, and since when) and waitingFor (who holds them, by operation, job, checkout and pid)), marking those whose owner died as interrupted and reaping their copies. Use it to find a job ID or see what is still running; job inspect shows one in full.',
+    'List this checkout’s jobs, newest first, one row each (id, operation, state, start and finish times, input with each list past 8 entries cut to a count and its first entries and each string past 200 characters cut, the error code of a failed one, and, for a running one queued for Godot slots, the GPU lease or the memory floor, waiting (how many slots, whether the GPU, the floor, and since when) and waitingFor (who holds them, by operation, job, checkout and pid)), marking those whose owner died as interrupted and reaping their copies. Use it to find a job ID or see what is still running; job inspect shows one in full.',
   schema: z.object({}).strict(),
   handler: (ctx) =>
     listJobs(ctx.ws).map((job) => ({

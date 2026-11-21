@@ -2,7 +2,7 @@
 import { ToolError } from 'dev-runtime'
 import { expect, it } from 'vitest'
 
-import { throwIfOnlyBusy, type StepResult } from '../../src/verify/steps.ts'
+import { stepRunner, throwIfOnlyBusy, type StepResult } from '../../src/verify/steps.ts'
 
 const busy: StepResult = {
   step: 'test',
@@ -12,6 +12,7 @@ const busy: StepResult = {
     code: 'RESOURCE_BUSY',
     message: 'test gave up after waiting 90 s for 1 of the 8 engine slots, which bake holds.',
     details: { wants: 1, holders: [{ pid: 7, operation: 'bake' }], queued: 0 },
+    retryable: true,
   },
 }
 const passed: StepResult = { step: 'format', ok: true, seconds: 1, data: null }
@@ -38,4 +39,22 @@ it('a gate with a step that failed outright stays VERIFY_FAILED', () => {
   const lint: StepResult = { step: 'lint', ok: false, seconds: 1, error: 'lint found 2 problems' }
   expect(thrown([passed, busy, lint])).toBeUndefined()
   expect(thrown([passed])).toBeUndefined()
+})
+
+it('a gate whose only failure is a step under the memory floor fails LOW_MEMORY, retryable, not VERIFY_FAILED', async () => {
+  const { results, step } = stepRunner({ signal: new AbortController().signal })
+  await step('format', () => null)
+  await step('types', () => {
+    throw new ToolError(
+      'LOW_MEMORY',
+      '2.29 GB of memory available, under the 4 GB an engine run needs to start.',
+      { availableGB: 2.29, floorGB: 4 },
+      { retryable: true },
+    )
+  })
+  expect(thrown(results)).toMatchObject({
+    code: 'LOW_MEMORY',
+    retryable: true,
+    details: { floorGB: 4 },
+  })
 })

@@ -36,7 +36,12 @@ function stepInto(
         seconds: secondsSince(start),
         error:
           error instanceof ToolError
-            ? { code: error.code, message: error.message, details: error.details }
+            ? {
+                code: error.code,
+                message: error.message,
+                details: error.details,
+                retryable: error.retryable,
+              }
             : String(error),
       })
       return false
@@ -87,35 +92,39 @@ export function stepRunner(ctx: Pick<Context, 'signal'>): {
   return { results, step, together, failed }
 }
 
-/** A step's kept error, when it gave up waiting for a lease, the GPU or engine slots. */
+/** A step's kept error, when it reached no verdict on the machine as it was: a retryable one. */
 const busyError = (
   result: Readonly<StepResult>,
-): { message: string; details: unknown } | undefined => {
+): { code: string; message: string; details: unknown } | undefined => {
   const error = result.error
   if (result.ok || typeof error !== 'object' || error === null) return undefined
-  const { code, message, details } = error as {
+  const { code, message, details, retryable } = error as {
     code?: unknown
     message?: unknown
     details?: unknown
+    retryable?: unknown
   }
-  return code === 'RESOURCE_BUSY' && typeof message === 'string' ? { message, details } : undefined
+  return retryable === true && typeof code === 'string' && typeof message === 'string'
+    ? { code, message, details }
+    : undefined
 }
 
 /**
- * Fails RESOURCE_BUSY, retryable, when every failed step gave up waiting for a lease or slots: the
- * gate reached no verdict, so it is busy rather than failed. Its details are the first such step's
- * (its holders) with every step's result; a step that failed outright makes it VERIFY_FAILED.
+ * Fails with the first such step's code (RESOURCE_BUSY, LOW_MEMORY), retryable, when every failed
+ * step reached no verdict on the machine as it was (gave up waiting for a lease, slots or memory):
+ * the gate is busy rather than failed. Its details are that step's (its holders, the memory) with
+ * every step's result; a step that failed outright makes it VERIFY_FAILED.
  */
 export function throwIfOnlyBusy(results: readonly Readonly<StepResult>[]): void {
   const failures = results.filter((r) => !r.ok)
   const busy = failures.map((r) => busyError(r)).filter((b) => b !== undefined)
   const [first] = busy
   if (first === undefined || busy.length < failures.length) return
-  const holders = typeof first.details === 'object' && first.details !== null ? first.details : {}
+  const details = typeof first.details === 'object' && first.details !== null ? first.details : {}
   throw new ToolError(
-    'RESOURCE_BUSY',
-    `verify reached no verdict: ${failures.map((r) => r.step).join(', ')} gave up waiting. ${first.message}`,
-    { ...holders, steps: results },
+    first.code,
+    `verify reached no verdict: ${failures.map((r) => r.step).join(', ')} gave up on the machine. ${first.message}`,
+    { ...details, steps: results },
     { retryable: true },
   )
 }

@@ -1,5 +1,5 @@
 // Engine memory: the watchdog that stops a run past its limit, the systemd scope that backs it and
-// the floor of available memory under which engine runs refuse to start.
+// the memory floor's settings (the floor's wait is engine-floor.test.ts).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -75,12 +75,12 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it('under engine.memoryFloorGB available an engine run fails LOW_MEMORY before it starts', async () => {
+it('an engine.memoryFloorGB over the machine’s RAM fails before the run starts, naming it, as no wait could meet it', async () => {
   realFloor()
   const f = withEngine('6', { engine: { memoryFloorGB: 1_000_000 } })
   const result = await execute('engine run', { forward: forward('steady.gd') }, f.ws.root)
-  expect(result.error).toMatchObject({ code: 'LOW_MEMORY', retryable: true })
-  expect(result.error?.message).toContain('engine.memoryFloorGB')
+  expect(result.error).toMatchObject({ code: 'MEMORY_FLOOR_UNREACHABLE', retryable: false })
+  expect(result.error?.message).toContain('engine.memoryFloorGB in godot-dev.json')
   expect(result.jobId).toBeNull()
 })
 
@@ -91,8 +91,8 @@ it('GODOT_DEV_MEMORY_FLOOR_GB sets the floor for one run over engine.memoryFloor
     process.env['GODOT_DEV_MEMORY_FLOOR_GB'] = '0'
   })
   const result = await execute('engine run', { forward: forward('steady.gd') }, f.ws.root)
-  expect(result.error).toMatchObject({ code: 'LOW_MEMORY', retryable: true })
-  expect(result.error?.message).toContain('GODOT_DEV_MEMORY_FLOOR_GB')
+  expect(result.error).toMatchObject({ code: 'MEMORY_FLOOR_UNREACHABLE', retryable: false })
+  expect(result.error?.message).toContain('GODOT_DEV_MEMORY_FLOOR_GB in the environment')
 })
 
 it('doctor reports the memory available, its floor and the limit with its source', async () => {
