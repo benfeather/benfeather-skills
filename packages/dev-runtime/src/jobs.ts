@@ -49,12 +49,18 @@ export function runningJob(directory: string | undefined): Job | undefined {
 
 /** A running job: its folder and record, kept as it goes, and its cancellation. */
 export class Job {
-  readonly directory: string
+  private storeDirectory: string
+  /** The folder holding the running job and its logs. */
+  get directory(): string {
+    return this.storeDirectory
+  }
   readonly record: JobRecord
   private readonly controller = new AbortController()
   private readonly poll: ReturnType<typeof setInterval>
   /** Whether the job should cancel: asked to, or the job it was started inside has ended. */
-  private readonly due: () => boolean
+  private due: () => boolean
+  private readonly wrapper = process.env[jobVariable]
+  private removedProvenance: unknown
   /** A queued job waits for the checkout lease, cancellable by its ID, until `begin()`. */
   readonly ws: Workspace
   constructor(ws: Workspace, operation: string, input: unknown, options: JobOptions = {}) {
@@ -63,7 +69,7 @@ export class Job {
     // Interrupted jobs' copies are reaped before this one starts any of its own.
     const previous = listJobs(ws)
     const id = `${new Date().toISOString().replaceAll(/[:.]/gu, '-')}-${randomUUID().slice(0, 8)}`
-    this.directory = join(ws.state, 'jobs', id)
+    this.storeDirectory = join(ws.state, 'jobs', id)
     this.record = {
       version: 1,
       id,
@@ -88,7 +94,7 @@ export class Job {
     running.set(this.directory, this)
     // A run started inside another job (network run -- render run) ends with it: a cancelled or
     // timed-out wrapper's inner run must not start once its wait for the GPU or a slot ends.
-    this.due = jobPoll(this.directory, process.env[jobVariable])
+    this.due = jobPoll(this.directory, this.wrapper)
     // `job cancel` from another process asks through a file: a host must never be signalled.
     this.poll = setInterval(() => {
       this.refresh()
@@ -170,18 +176,40 @@ export class Job {
     atomicJson(join(this.directory, 'job.json'), this.record)
     publishJobLink(this.record.id, this.record.artifacts)
   }
-  finish(state: JobRecord['state'], result: unknown): void {
-    clearInterval(this.poll)
-    running.delete(this.directory)
+  /**
+   * After removing the original checkout, continue writing in the copy of the job's folder. A
+   * failed removal leaves the job writing in its original store.
+   */
+  followCopy(directory: string, removeOriginal: () => void): void {
+    const original = this.directory
+    const finalProvenance = this.readFinalProvenance()
+    removeOriginal()
+    this.removedProvenance = finalProvenance
+    running.delete(original)
+    this.storeDirectory = directory
+    running.set(directory, this)
+    this.record.adoptedFrom = this.ws.root
+    this.record.artifacts = this.record.artifacts.map((path) =>
+      path === original || path.startsWith(`${original}/`)
+        ? directory + path.slice(original.length)
+        : path,
+    )
+    this.due = jobPoll(directory, this.wrapper)
+    this.save()
+  }
+  private readFinalProvenance(): unknown {
     // Sources that can't be read at the end (a file gone mid-hash) still let the job record its end;
     // its provenance then differs, so evidence pin refuses the run.
     try {
-      this.record.finalProvenance = provenance(this.ws)
+      return provenance(this.ws)
     } catch (error) {
-      this.record.finalProvenance = {
-        error: error instanceof Error ? error.message : String(error),
-      }
+      return { error: error instanceof Error ? error.message : String(error) }
     }
+  }
+  finish(state: JobRecord['state'], result: unknown): void {
+    clearInterval(this.poll)
+    running.delete(this.directory)
+    this.record.finalProvenance = this.removedProvenance ?? this.readFinalProvenance()
     this.record.sourceChanged =
       JSON.stringify(this.record.provenance) !== JSON.stringify(this.record.finalProvenance)
     this.record.artifactHashes = artifactHashes(this.record.artifacts)
