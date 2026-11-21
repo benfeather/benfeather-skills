@@ -21,12 +21,12 @@ const covers = (recipe: RecipeView, path: string) =>
  * coverage includes a file.
  */
 export interface Affected {
-  scenarios: { name: string; files: string[] }[]
-  everyScenario: string[]
+  readonly scenarios: readonly { readonly name: string; readonly files: readonly string[] }[]
+  readonly everyScenario: readonly string[]
   /** The checks added for files loaded by every scenario. Omitted when there are no such files. */
-  everyScenarioFallback?: 'smoke' | 'all'
-  noScenario: string[]
-  sweeps: { name: string; files: string[] }[]
+  readonly everyScenarioFallback?: 'smoke' | 'all'
+  readonly noScenario: readonly string[]
+  readonly sweeps: readonly { readonly name: string; readonly files: readonly string[] }[]
 }
 
 /** Each name with the paths `matches` gives it, in the order the paths came. */

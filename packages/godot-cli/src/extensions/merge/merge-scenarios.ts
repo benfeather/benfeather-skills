@@ -83,8 +83,8 @@ const sweepsSentence = (sweeps: readonly string[]) =>
     : `--sweeps adds the sweeps it names: ${sweeps.join(', ')}.`
 
 /**
- * The scenarios a diff plays: the checks scenario affected names for it (the smoke suite among
- * them for a file every check loads), with the whole smoke suite added when forced or when a path
+ * The scenarios a diff plays: the checks scenario affected names for it (the smoke suite among them
+ * for a file every check loads), with the whole smoke suite added when forced or when a path
  * matches smokeWhen (what affected-scenario discovery can't see through), and with --sweeps the
  * sweeps it names.
  */

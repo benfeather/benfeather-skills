@@ -183,7 +183,7 @@ define({
         .boolean()
         .default(false)
         .describe(
-          "Play the sweeps scenario affected names for the diff too (the recipes marked sweep whose coverage includes a changed file), so a landing runs the drawn checks it reaches without a curated --suite; they draw on the GPU, taking its lease, so a landing waits its turn and holds the card while they play. Default false: sweeps are judged by a human, and a default landing plays only checks.",
+          'Play the sweeps scenario affected names for the diff too (the recipes marked sweep whose coverage includes a changed file), so a landing runs the drawn checks it reaches without a curated --suite; they draw on the GPU, taking its lease, so a landing waits its turn and holds the card while they play. Default false: sweeps are judged by a human, and a default landing plays only checks.',
         ),
       suite: z
         .string()
