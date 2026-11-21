@@ -163,7 +163,8 @@
       "default": {
         "directory": "tests",
         "suffix": "_test.gd",
-        "testBudget": 30
+        "testBudget": 30,
+        "shards": 4
       },
       "type": "object",
       "properties": {
@@ -182,6 +183,13 @@
           "description": "The seconds of wall time one GUT test function may take, from GUT starting it to its next (its before_each and after_each, and its script's after_all after the last; a script's before_all is its own): a test function past it stops the run, which fails naming it. Default 30.",
           "type": "number",
           "exclusiveMinimum": 0
+        },
+        "shards": {
+          "default": 4,
+          "description": "The most GUT processes one run splits its test files across, played at once, each a shard of at least 10 files in its own private project, engine slot and memory claim; fewer when the machine's Godot pool or engine memory has less free as the run starts. Shards are balanced by each file's recent seconds (.tmp/godot-dev/gut-times.jsonl in the main checkout). 1 plays every run in one process. Default 4.",
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
         },
         "command": {
           "description": "A test runner to run in place of GUT: {project} is the job-private project's path, {toolkit} this toolkit's and the element {names} the tests named.",

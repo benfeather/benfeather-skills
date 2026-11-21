@@ -86,3 +86,24 @@ export function fileVerdict(
         : failed.map((c) => `${basename(test, '.gd')}.${c.name}: ${c.failure}`),
   }
 }
+
+/** A `<testsuites>` attribute's number, 0 when it is missing. */
+const suitesCount = (head: string, name: string): number =>
+  Number(new RegExp(`\\b${name}="(\\d+)"`, 'u').exec(head)?.[1] ?? 0)
+
+/**
+ * GUT's JUnit reports of several processes as one: every report's suites in order, under one
+ * `<testsuites>` whose tests and failures are their sums. A report with no `<testsuites>` adds none.
+ */
+export function mergeJunit(reports: readonly string[]): string {
+  let tests = 0
+  let failures = 0
+  const suites = reports.flatMap((xml) => {
+    const match = /<testsuites\b([^>]*)>([\s\S]*?)<\/testsuites>/u.exec(xml)
+    if (match === null) return []
+    tests += suitesCount(match[1] ?? '', 'tests')
+    failures += suitesCount(match[1] ?? '', 'failures')
+    return [(match[2] ?? '').replace(/^\n+|\s+$/gu, '')]
+  })
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<testsuites name="GutTests" failures="${failures}" tests="${tests}" >\n${suites.join('\n')}\n</testsuites>\n`
+}

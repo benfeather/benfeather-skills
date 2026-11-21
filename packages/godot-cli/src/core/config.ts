@@ -16,6 +16,8 @@ export const defaultMemoryGB = 4
 export const defaultMemoryFloorGB = 4
 /** Engine.headlessClaimGB's default: see its description for the measurements behind it. */
 export const defaultHeadlessClaimGB = 3
+/** The fewest test files one GUT shard plays: a run of fewer than twice this many is one process. */
+export const minShardFiles = 10
 export const projectConfigSchema = z
   .object({
     $schema: z.string().optional(),
@@ -135,6 +137,14 @@ export const projectConfigSchema = z
           .describe(
             "The seconds of wall time one GUT test function may take, from GUT starting it to its next (its before_each and after_each, and its script's after_all after the last; a script's before_all is its own): a test function past it stops the run, which fails naming it. Default 30.",
           ),
+        shards: z
+          .number()
+          .int()
+          .positive()
+          .default(4)
+          .describe(
+            `The most GUT processes one run splits its test files across, played at once, each a shard of at least ${minShardFiles} files in its own private project, engine slot and memory claim; fewer when the machine's Godot pool or engine memory has less free as the run starts. Shards are balanced by each file's recent seconds (.tmp/godot-dev/gut-times.jsonl in the main checkout). 1 plays every run in one process. Default 4.`,
+          ),
         command: z
           .array(z.string())
           .min(1)
@@ -144,7 +154,7 @@ export const projectConfigSchema = z
           ),
       })
       .strict()
-      .default({ directory: 'tests', suffix: '_test.gd', testBudget: 30 }),
+      .default({ directory: 'tests', suffix: '_test.gd', testBudget: 30, shards: 4 }),
     scenarios: scenariosSchema,
     typescript: z
       .object({
