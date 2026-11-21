@@ -4,25 +4,27 @@
 import { median } from '../scene/motion.ts'
 import type { GutRun } from './run.ts'
 
-/** What bounds a run's shard count as it starts. */
+/** What bounds a run's shard count: the profile and the machine's capacity, not what is free. */
 export interface ShardRoom {
   /** The profile's tests.shards. */
   readonly most: number
   /** The fewest files a shard plays. */
   readonly fewest: number
-  /** Engine slots free in the machine's Godot pool. */
-  readonly freeSlots: number
-  /** Headless claims the free engine memory holds; undefined with memory admission off. */
-  readonly freeClaims: number | undefined
+  /** The machine's Godot pool's size. */
+  readonly slots: number
+  /** Headless claims the machine's engine memory budget holds; undefined with admission off. */
+  readonly claims: number | undefined
 }
 
 /**
  * How many shards a run of `files` plays in: at most tests.shards, no shard under `fewest` files,
- * and no more than the pool's free slots and engine memory hold as it starts; 1 at the least.
+ * and no more than the pool's slots and engine memory budget hold, whatever is free, so a shard the
+ * machine can't start yet queues like any launch rather than the run playing alone; 1 at the
+ * least.
  */
 export function shardCount(files: number, room: Readonly<ShardRoom>): number {
-  const bounds = [room.most, Math.floor(files / room.fewest), room.freeSlots]
-  if (room.freeClaims !== undefined) bounds.push(room.freeClaims)
+  const bounds = [room.most, Math.floor(files / room.fewest), room.slots]
+  if (room.claims !== undefined) bounds.push(room.claims)
   return Math.max(1, Math.min(...bounds))
 }
 

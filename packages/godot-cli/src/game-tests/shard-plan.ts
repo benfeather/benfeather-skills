@@ -8,18 +8,21 @@ import type { Context } from '../core/operations.ts'
 import { gutTimes } from './gut-times.ts'
 import { partition, shardCount, type ShardRoom } from './shards.ts'
 
-/** What bounds this run's shards as it starts: the profile, and the machine's free slots and memory. */
+/**
+ * What bounds this run's shards as it starts: the profile, and the machine's slots and memory
+ * budget.
+ */
 function shardRoom(ctx: Context): ShardRoom {
   const memory = engineMemory(ctx.ws, 1, { claim: 'headless' })
   const pool = poolStatus(memoryPool())
   return {
     most: config(ctx.ws).tests.shards,
     fewest: minShardFiles,
-    freeSlots: poolStatus(godotPool(ctx.ws)).free,
-    freeClaims:
+    slots: godotPool(ctx.ws).size,
+    claims:
       memory === undefined || pool.size === 0
         ? undefined
-        : Math.floor(pool.free / memory.claimBytes),
+        : Math.floor(pool.size / memory.claimBytes),
   }
 }
 

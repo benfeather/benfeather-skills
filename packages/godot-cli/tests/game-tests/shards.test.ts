@@ -10,7 +10,7 @@ import { mergeJunit, parseJunit, type GateTestResult } from '../../src/game-test
 import type { GutRun } from '../../src/game-tests/run.ts'
 import { mergeRuns, partition, shardCount } from '../../src/game-tests/shards.ts'
 
-const room = { most: 4, fewest: 10, freeSlots: 8, freeClaims: 8 }
+const room = { most: 4, fewest: 10, slots: 8, claims: 8 }
 
 /** The seconds each shard is expected to take. */
 const loads = (shards: readonly (readonly string[])[], times: ReadonlyMap<string, number>) =>
@@ -22,10 +22,10 @@ describe('shardCount', () => {
     expect(shardCount(19, room)).toBe(1)
     expect(shardCount(20, room)).toBe(2)
     expect(shardCount(205, room)).toBe(4)
-    expect(shardCount(205, { ...room, freeSlots: 3 })).toBe(3)
-    expect(shardCount(205, { ...room, freeClaims: 2 })).toBe(2)
-    expect(shardCount(205, { ...room, freeSlots: 0 })).toBe(1)
-    expect(shardCount(205, { ...room, freeClaims: undefined })).toBe(4)
+    expect(shardCount(205, { ...room, slots: 3 })).toBe(3)
+    expect(shardCount(205, { ...room, claims: 2 })).toBe(2)
+    expect(shardCount(205, { ...room, slots: 0 })).toBe(1)
+    expect(shardCount(205, { ...room, claims: undefined })).toBe(4)
     expect(shardCount(205, { ...room, most: 1 })).toBe(1)
   })
 })
