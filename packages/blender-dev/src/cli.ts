@@ -19,8 +19,8 @@ const help = `usage: blender-dev [--json] [--timeout SECONDS] COMMAND
 
 Runs Blender headless, one process a slot of the repository's engine pool (shared with godot-dev),
 held to a memory limit (BLENDER_DEV_MEMORY_GB, default 8; 0 turns it off) in a systemd scope. A run
-that draws on the GPU first takes one of the two slots of the machine's GPU lease, which every tool
-shares; inside a command holding an engine slot but not the GPU (godot-dev render run in software),
+that draws on the GPU first takes one slot of the machine's GPU lease, which every tool shares and
+which is sized to the card (GODOT_DEV_GPU_SLOTS overrides it); inside a command holding an engine slot but not the GPU (godot-dev render run in software),
 it fails GPU_NOT_INHERITED rather than wait for the GPU holding that slot.
 Every run has blendkit on its sys.path.
 
