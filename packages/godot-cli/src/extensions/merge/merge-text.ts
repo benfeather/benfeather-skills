@@ -34,8 +34,8 @@ function removedLine(r: MergeReport, removed: NonNullable<MergeReport['removed']
   const worktree =
     removed.worktree !== null && removed.worktree !== '' ? `${removed.worktree} and ` : ''
   const jobs =
-    r.adoptedJobs.length > 0
-      ? `, keeping its ${r.adoptedJobs.length} jobs in .tmp/godot-dev/jobs/`
+    r.adoptedJobs.length > 0 && r.adoptedJobsStore !== undefined
+      ? `, keeping its ${r.adoptedJobs.length} jobs in ${r.adoptedJobsStore}/`
       : ''
   return `Removed ${worktree}branch ${removed.branch}${jobs}.`
 }

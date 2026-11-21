@@ -47,6 +47,7 @@ it('a full landing names the evidence, the update, the PR, the pull and the clea
     refresh: { import: { imported: true } },
     removed: { worktree: '/wt/agent', branch: 'agent' },
     adoptedJobs: ['j1', 'j2'],
+    adoptedJobsStore: '/r/.tmp/godot-dev/jobs',
   }).split('\n')
   expect(lines).toEqual([
     'Copied .tmp/shot.png to /r/.tmp/evidence/x/shot.png.',
@@ -57,7 +58,7 @@ it('a full landing names the evidence, the update, the PR, the pull and the clea
     'Merged PR #7 with a merge commit.',
     `Pulled master: ${'c'.repeat(9)}..${'d'.repeat(9)}.`,
     'Refresh: {"import":{"imported":true}}',
-    'Removed /wt/agent and branch agent, keeping its 2 jobs in .tmp/godot-dev/jobs/.',
+    'Removed /wt/agent and branch agent, keeping its 2 jobs in /r/.tmp/godot-dev/jobs/.',
     'State: merged.',
   ])
 })

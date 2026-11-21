@@ -39,9 +39,9 @@ function adoptRecord(from: Workspace, old: string, copy: string): void {
  * an issue or commit cites stays inspectable; ids `into` has already are left alone. Paths under
  * the job's old folder (its logs) are pointed at the copy; artifacts elsewhere in the removed tree,
  * such as --out shots, go with it. A job still running there can't finish here: it is marked
- * interrupted. Returns the adopted ids.
+ * interrupted, except `activeId`, whose writer follows its copy. Returns the adopted ids.
  */
-export function adoptJobs(from: Workspace, into: Workspace): string[] {
+export function adoptJobs(from: Workspace, into: Workspace, activeId?: string): string[] {
   const source = join(from.state, 'jobs')
   if (!existsSync(source)) return []
   const adopted: string[] = []
@@ -51,7 +51,7 @@ export function adoptJobs(from: Workspace, into: Workspace): string[] {
     if (!existsSync(join(old, 'job.json')) || existsSync(copy)) continue
     cpSync(old, copy, { recursive: true })
     try {
-      adoptRecord(from, old, copy)
+      if (id !== activeId) adoptRecord(from, old, copy)
     } catch {
       /* An unreadable record is still copied whole. */
     }

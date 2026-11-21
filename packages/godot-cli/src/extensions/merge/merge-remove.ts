@@ -1,3 +1,6 @@
+import { rmSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { git, ToolError } from 'dev-runtime'
 
 import { workspace } from '../../core/context.ts'
@@ -7,7 +10,11 @@ import { adoptJobs, pruneStore } from '../../jobs/retention.ts'
 import { succeeds, type MergeReport } from './merge-target.ts'
 
 /** Removes the merged worktree, keeping one with uncommitted work, after adopting its jobs. */
-function removeWorktree(ctx: Context, report: MergeReport, worktree: string): readonly string[] {
+function removeWorktree(
+  ctx: Context,
+  report: MergeReport,
+  worktree: string,
+): Pick<MergeReport, 'adoptedJobs' | 'adoptedJobsStore'> {
   // Work never committed, a new file never added included, would go with the worktree.
   const left = git(worktree, ['status', '--porcelain'])
   if (left)
@@ -17,10 +24,28 @@ function removeWorktree(ctx: Context, report: MergeReport, worktree: string): re
       { ...report, uncommitted: left.split('\n') },
     )
   // A job ID an issue or commit cites must outlive the worktree that ran it.
-  const adoptedJobs = adoptJobs(workspace(worktree), ctx.ws)
+  const job = ctx.job?.ws.root === worktree ? ctx.job : undefined
+  const adoptedJobs = adoptJobs(workspace(worktree), ctx.ws, job?.record.id)
+  const adoptedJobsStore = join(ctx.ws.state, 'jobs')
   // Agents' worktrees are locked, which a removal must override twice.
-  git(ctx.ws.root, ['worktree', 'remove', '--force', '--force', worktree])
-  return adoptedJobs
+  const remove = () => git(ctx.ws.root, ['worktree', 'remove', '--force', '--force', worktree])
+  if (job === undefined) remove()
+  else {
+    const { id } = job.record
+    const copy = join(adoptedJobsStore, id)
+    if (!adoptedJobs.includes(id))
+      throw new ToolError('INTERNAL_ERROR', `Could not adopt the running merge job at ${copy}.`)
+    job.followCopy(copy, () => {
+      try {
+        remove()
+      } catch (error) {
+        // The original still owns the running record if the checkout could not be removed.
+        rmSync(copy, { recursive: true, force: true })
+        throw error
+      }
+    })
+  }
+  return { adoptedJobs, adoptedJobsStore }
 }
 
 /**
@@ -38,16 +63,16 @@ export async function removeMerged(ctx: Context, report: MergeReport): Promise<M
       `${report.branch} has commits ${report.into} lacks; kept it and its worktree.`,
       report,
     )
-  const adoptedJobs =
+  const adoption =
     report.worktree !== null && report.worktree !== ''
       ? removeWorktree(ctx, report, report.worktree)
-      : report.adoptedJobs
+      : {}
   git(ctx.ws.root, ['branch', '-d', report.branch])
   // GitHub may have deleted it on the merge already.
   succeeds(ctx.ws.root, ['push', report.remote, '--delete', report.branch])
   return {
     ...report,
-    adoptedJobs,
+    ...adoption,
     removed: { worktree: report.worktree, branch: report.branch },
   }
 }
