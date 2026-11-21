@@ -35,6 +35,8 @@ export interface ProcessResult {
   readonly exitCode: number
   readonly output: string
   readonly timedOut: boolean
+  /** The signal that ended it, when one did: no verdict of its own, whatever its exit code. */
+  readonly signal?: string
   readonly log: string | null
   /** Milliseconds it queued for an engine slot before it started, when it had to. */
   readonly slotWaitMs?: number
@@ -115,13 +117,17 @@ function closeFiles(fd: number | undefined, input: Readonly<StaticInput> | undef
   rmSync(input.inputDir, { recursive: true, force: true })
 }
 
-function exitCode(child: ChildProcess, program: string): Promise<number> {
-  return new Promise<number>((resolve, reject) => {
+/** How the child ended: its exit code (1 when a signal ended it) and that signal, if one did. */
+function ending(
+  child: ChildProcess,
+  program: string,
+): Promise<Pick<ProcessResult, 'exitCode' | 'signal'>> {
+  return new Promise((resolve, reject) => {
     child.once('error', (error) => {
       reject(new ToolError('PROCESS_START_FAILED', `Cannot start ${program}`, String(error)))
     })
-    child.once('exit', (code) => {
-      resolve(code ?? 1)
+    child.once('exit', (code, signal) => {
+      resolve({ exitCode: code ?? 1, ...(signal === null ? {} : { signal }) })
     })
   })
 }
@@ -149,19 +155,19 @@ export async function run(
   const drain = outputEnd(child)
   const control = controlProcess(child, options, signal)
   try {
-    const code = await exitCode(child, program)
+    const ended = await ending(child, program)
     // The group may contain descendants even after its leader exits.
     stopGroup(child)
     await drain()
     const output = fd === undefined ? captured() : logTail(options.log ?? '', limit)
-    const overMemory = control.memoryError(code)
+    const overMemory = control.memoryError(ended.exitCode)
     if (overMemory) throw overMemory
     if (options.resultOnAbort !== true) signal?.throwIfAborted()
     const timedOut = control.timedOut()
     const usage = control.usage()
     return {
       command,
-      exitCode: code,
+      ...ended,
       output,
       timedOut,
       log: options.log ?? null,
