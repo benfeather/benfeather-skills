@@ -97,7 +97,9 @@ function sharedFolder(paths: readonly string[]): string {
     const at = first.findIndex((part, i) => parts[i] !== part)
     return at < 0 ? first.length : at
   }
-  return first.slice(0, Math.min(first.length, ...rest.map(agree))).join(sep) || sep
+  return (
+    first.slice(0, Math.min(first.length, ...rest.map((parts) => agree(parts)))).join(sep) || sep
+  )
 }
 
 interface Placed extends FoundEvidence {
@@ -108,8 +110,9 @@ interface Placed extends FoundEvidence {
 
 /**
  * Where each item goes in `folder`: a job by its id, a path by its place under the folder this
- * run's paths share, so two items with one basename (holster/report.json, red/report.json) stay two.
- * A path already in the folder (an earlier run's copy, or the folder itself) stays where it is.
+ * run's paths share, so two items with one basename (holster/report.json, red/report.json) stay
+ * two. A path already in the folder (an earlier run's copy, or the folder itself) stays where it
+ * is.
  */
 function place(folder: string, found: readonly FoundEvidence[]): Placed[] {
   const inFolder = (full: string) => full === folder || full.startsWith(folder + sep)

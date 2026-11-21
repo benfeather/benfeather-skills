@@ -4,8 +4,8 @@ import { join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
-import { mergeText } from '../../../src/extensions/merge/merge-text.ts'
 import type { MergeReport } from '../../../src/extensions/merge/merge-target.ts'
+import { mergeText } from '../../../src/extensions/merge/merge-text.ts'
 import { cleanup, commit, merge, pr, repos } from '../../support/merge-repos.ts'
 
 afterEach(() => {

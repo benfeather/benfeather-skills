@@ -2,9 +2,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, it } from 'vitest'
-
 import { git } from 'dev-runtime'
+import { afterEach, expect, it } from 'vitest'
 
 import { cleanup, commit, merge, pr, repos } from '../../support/merge-repos.ts'
 

@@ -15,10 +15,10 @@ const under = (path: string, folder: string) => path === folder || path.startsWi
 
 /**
  * The files git ignores in the worktree that nothing rebuilds: all but the generated folders and
- * godot-dev's state (its jobs, which merge adopts, its locks and logs). A folder git ignores whole is
- * one path, unless a skipped folder sits in it.
+ * godot-dev's state (its jobs, which merge adopts, its locks and logs). A folder git ignores whole
+ * is one path, unless a skipped folder sits in it.
  */
-export function scratchPaths(ws: Workspace): string[] {
+function scratchPaths(ws: Workspace): string[] {
   const skip = [...generatedFolders, relative(ws.root, ws.state)]
   const listed = git(ws.root, [
     'ls-files',
@@ -31,9 +31,10 @@ export function scratchPaths(ws: Workspace): string[] {
   const found: string[] = []
   const visit = (path: string): void => {
     if (skip.some((s) => under(path, s))) return
-    if (!skip.some((s) => under(s, path))) found.push(path)
     // A folder git ignores whole: each entry in it is ignored too.
-    else for (const entry of readdirSync(join(ws.root, path))) visit(`${path}/${entry}`)
+    if (skip.some((s) => under(s, path)))
+      for (const entry of readdirSync(join(ws.root, path))) visit(`${path}/${entry}`)
+    else found.push(path)
   }
   for (const entry of listed.split('\0')) if (entry !== '') visit(entry.replace(/\/$/u, ''))
   return found

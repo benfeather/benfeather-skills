@@ -2,7 +2,6 @@ import { z } from 'zod'
 
 import { define, type Context } from '../../core/operations.ts'
 import { closeIssues } from './merge-close.ts'
-import { evidenceFolder } from './merge-evidence.ts'
 import { forget, gatherEvidence, givesNew, keep, recallInput } from './merge-fields.ts'
 import { awaitsHuman, checkPrFields, ensurePr, mergePr, signOffLabel } from './merge-pr.ts'
 import { pullMerged } from './merge-refresh.ts'
@@ -93,7 +92,7 @@ async function landBranch(ctx: Context, given: MergeInput): Promise<MergeReport>
   forget(report.worktree)
   report = await pullMerged(ctx, input, report)
   if (!input.keep) {
-    report = await removeMerged(ctx, report, evidenceFolder(ctx.ws, input))
+    report = await removeMerged(ctx, report, input)
   }
   return { ...pruneLanded(ctx, report), state: 'merged' }
 }

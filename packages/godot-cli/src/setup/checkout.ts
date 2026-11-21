@@ -29,7 +29,10 @@ function assertIdle(ws: Workspace): void {
     )
 }
 
-/** The folders a checkout's tools regenerate: clean removes them, and merge leaves them out of scratch. */
+/**
+ * The folders a checkout's tools regenerate: clean removes them, and merge leaves them out of
+ * scratch.
+ */
 export const generatedFolders: readonly string[] = [
   '.godot',
   '.fallow',
