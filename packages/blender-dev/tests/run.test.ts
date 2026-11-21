@@ -8,8 +8,10 @@ import {
   poolStatus,
   slotWaitVariable,
   takeSlots,
+  withGpu,
+  withSlots,
 } from 'dev-runtime'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { checkout } from '../src/checkout.ts'
 import { asResult, blenderRun, runLog, runRequest } from '../src/execute.ts'
@@ -75,6 +77,35 @@ describe('a run', () => {
     const report = await blenderRun(s, ws, request, runLog(ws, 'run'))
     expect(report).toMatchObject({ gpu: { lease: true } })
     expect((poolReport(ws, gpuPool()) as { held: number }).held).toBe(0)
+  })
+
+  it('a GPU run inside a command holding an engine slot but not the GPU fails GPU_NOT_INHERITED rather than queue', async () => {
+    // The cycle: a software render run holds the pool's one slot; the GPU's holder waits for it.
+    vi.stubEnv('GODOT_DEV_SLOTS', '1')
+    const s = session(fakeBlender(), AbortSignal.timeout(5000))
+    const ws = checkout(s.cwd)
+    const pool = blenderPool(ws)
+    const wrapper = await takeSlots(ws, 1, { pool, operation: 'render run' })
+    const holderWaits = withGpu(ws, 'gpu', { operation: 'render run', timed: true }, (gpuEnv) =>
+      withSlots(ws, 1, { env: gpuEnv, pool, operation: 'engine run', waitMs: 60_000 }, () =>
+        Promise.resolve('drew'),
+      ),
+    )
+    try {
+      for (let i = 0; i < 500 && poolStatus(pool).waiting.length === 0; i++) await Bun.sleep(10)
+      expect(poolStatus(pool).waiting).toHaveLength(1)
+      const request = runRequest({ kind: 'run', script: 'r.py', args: [], gpu: true }, s.cwd)
+      const started = performance.now()
+      await expect(
+        blenderRun({ ...s, env: { ...s.env, ...wrapper.env } }, ws, request, runLog(ws, 'run')),
+      ).rejects.toMatchObject({ code: 'GPU_NOT_INHERITED' })
+      expect(performance.now() - started).toBeLessThan(2000)
+      expect(poolStatus(gpuPool()).waiting).toHaveLength(0)
+    } finally {
+      wrapper.release()
+      vi.unstubAllEnvs()
+    }
+    await expect(holderWaits).resolves.toBe('drew')
   })
 })
 

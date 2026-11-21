@@ -2,7 +2,7 @@ import { basename } from 'node:path'
 
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { gpuPool, poolStatus, repositoryPool, takeSlots, withGpu } from '../src/index.ts'
+import { gpuPool, poolStatus, repositoryPool, takeSlots, withGpu, withSlots } from '../src/index.ts'
 import { checkout, until } from './fixtures.ts'
 
 const closing: (() => void)[] = []
@@ -101,6 +101,32 @@ it('a timed run inside a holder shares its grant rather than take a second slot'
     ),
   )
   expect(nested).toBe(1)
+})
+
+it('a GPU run inside an engine slot without the GPU fails GPU_NOT_INHERITED at once, naming the slot holder', async () => {
+  const ws = repo()
+  const action = vi.fn<() => Promise<void>>(() => Promise.resolve())
+  const nested = withSlots(ws, 1, { pool: repositoryPool(ws), operation: 'render run' }, (env) =>
+    withGpu(ws, 'gpu', { env, operation: 'blender-dev run' }, action),
+  )
+  await expect(nested).rejects.toMatchObject({
+    code: 'GPU_NOT_INHERITED',
+    message: expect.stringMatching(
+      /^blender-dev run draws on the GPU .*\(render run, pid \d+/u,
+    ) as unknown,
+  })
+  expect(action).not.toHaveBeenCalled()
+  expect(poolStatus(gpuPool()).waiting).toHaveLength(0)
+})
+
+it('a GPU run inside an engine slot taken under the GPU inherits the GPU', async () => {
+  const ws = repo()
+  const held = await withGpu(ws, 'gpu', { operation: 'render run' }, (gpuEnv) =>
+    withSlots(ws, 1, { env: gpuEnv, pool: repositoryPool(ws) }, (env) =>
+      withGpu(ws, 'gpu', { env, waitMs: 0 }, () => Promise.resolve(poolStatus(gpuPool()).held)),
+    ),
+  )
+  expect(held).toBe(1)
 })
 
 it('a run that does not draw on the card takes no lease', async () => {
