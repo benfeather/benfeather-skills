@@ -67,7 +67,9 @@ it('the budgeted docs together over the total fail, each file counted once', asy
     },
   )
   const result = await execute('check docs', {}, f.ws.root)
-  expect(result.error?.details).toEqual(['total: 16 tokens, 1 over its budget of 15'])
+  expect(result.error?.details).toEqual([
+    'total: 16 tokens, 1 over its budget of 15, from docs/a.md 8, docs/b.md 8',
+  ])
   f.write('docs/b.md', 'x'.repeat(28))
   expect((await execute('check docs', {}, f.ws.root)).error).toBeNull()
 })
@@ -85,26 +87,28 @@ it('a profile without doc budgets passes', async () => {
   expect((await execute('check docs', {}, f.ws.root)).error).toBeNull()
 })
 
-it('two branches that each fit the total can merge: a merge commit warns of the total', async () => {
+it('a merge commit whose sides each fit fails the total it breaks, naming each doc', async () => {
   const f = budgeted({ files: { 'docs/*.md': 10 }, total: 15 }, { 'docs/a.md': 'x'.repeat(24) })
   git(f.ws.root, ['add', '.'])
   git(f.ws.root, ['commit', '-qm', 'budgets'])
   const base = git(f.ws.root, ['branch', '--show-current'])
   git(f.ws.root, ['branch', 'side'])
-  f.write('docs/b.md', 'x'.repeat(24))
+  f.write('docs/b.md', 'x'.repeat(20))
   git(f.ws.root, ['add', '.'])
   git(f.ws.root, ['commit', '-qm', 'b, within the total'])
   git(f.ws.root, ['checkout', '-q', 'side'])
-  f.write('docs/c.md', 'x'.repeat(24))
+  f.write('docs/c.md', 'x'.repeat(28))
   git(f.ws.root, ['add', '.'])
   git(f.ws.root, ['commit', '-qm', 'c, within the total'])
+  expect((await execute('check docs', {}, f.ws.root)).error).toBeNull()
   git(f.ws.root, ['merge', '--no-commit', '--no-ff', '-q', base])
   const merging = await execute('check docs', {}, f.ws.root)
-  expect(merging.error).toBeNull()
-  expect((merging.data as { note: string }).note).toContain('total: 18 tokens, 3 over')
-  git(f.ws.root, ['commit', '-qm', 'merge'])
-  const after = await execute('check docs', {}, f.ws.root)
-  expect(after.error?.details).toEqual(['total: 18 tokens, 3 over its budget of 15'])
+  expect(merging.error?.code).toBe('DOCS_OVER_BUDGET')
+  const [total] = merging.error?.details as string[]
+  expect(total).toMatch(/^total: \d+ tokens, \d+ over its budget of 15, from /u)
+  // Largest first, so the doc to cut leads.
+  const named = total?.slice(total.indexOf(', from ') + 7).split(', ').map((s) => s.split(' ')[0])
+  expect(named).toEqual(['docs/c.md', 'docs/a.md', 'docs/b.md'])
 })
 
 it('a merge commit still fails a doc over its own budget', async () => {

@@ -6,7 +6,6 @@ import { z } from 'zod'
 
 import { config } from '../core/config.ts'
 import { define } from '../core/operations.ts'
-import { concludingMerge } from '../setup/concluding-merge.ts'
 import { stagedPaths } from '../verify/staged.ts'
 import { failOn } from './checks.ts'
 
@@ -45,10 +44,19 @@ function checkDocBudgets(ws: Workspace): { docs: string[]; total: string | null 
     }
   }
   const total = [...sizes.values()].reduce((sum, size) => sum + size, 0)
+  const overTotal = over('total', total, budgets.total)
   return {
     docs: problems.filter((problem) => problem !== null),
-    total: over('total', total, budgets.total),
+    total: overTotal === null ? null : `${overTotal}, from ${largestFirst(sizes)}`,
   }
+}
+
+/** The budgeted docs with their sizes, largest first, as the total's problem names them. */
+function largestFirst(sizes: ReadonlyMap<string, number>): string {
+  return [...sizes]
+    .toSorted(([, a], [, b]) => b - a)
+    .map(([path, size]) => `${path} ${size}`)
+    .join(', ')
 }
 
 /**
@@ -69,23 +77,18 @@ const docsAdvice =
 
 /**
  * Check docs, and the gate's docs step: fails DOCS_OVER_BUDGET naming each doc over budget, and the
- * total over its own but in a merge commit, whose sides each fit it: there the total is a note.
+ * total over its own with every budgeted doc's size. A merge commit fails it too, though its sides
+ * each fit: whoever merges cuts it, not the next commit to a doc.
  */
-export function failOverBudget(ws: Workspace): unknown {
+export function failOverBudget(ws: Workspace): { checked: true } {
   const { docs, total } = checkDocBudgets(ws)
-  if (total === null || !concludingMerge(ws))
-    return failOn(total === null ? docs : [...docs, total], 'DOCS_OVER_BUDGET', docsAdvice)
-  failOn(docs, 'DOCS_OVER_BUDGET', docsAdvice)
-  return {
-    checked: true,
-    note: `warning: ${total}; a merge commit passes it, and the next commit to a budgeted doc fails it until cut`,
-  }
+  return failOn(total === null ? docs : [...docs, total], 'DOCS_OVER_BUDGET', docsAdvice)
 }
 
 define({
   name: 'check docs',
   description:
-    "Fail each agent doc over its size budget in tokens (a token is 4 bytes), naming it and how far over it is, and the budgeted docs' total over its own budget, which a merge commit (MERGE_HEAD present, or the pre-merge-commit hook running) only warns of in a note, so two branches that each fit can merge; the budgets are policies.docBudgets in godot-dev.json. Run it after editing a budgeted doc.",
+    "Fail each agent doc over its size budget in tokens (a token is 4 bytes), naming it and how far over it is, and the budgeted docs' total over its own budget, with each budgeted doc's size, largest first; a merge commit fails it too, though its sides each fit, so whoever merges cuts it; the budgets are policies.docBudgets in godot-dev.json. Run it after editing a budgeted doc.",
   schema: z.object({}).strict(),
   handler: (ctx) => failOverBudget(ctx.ws),
 })

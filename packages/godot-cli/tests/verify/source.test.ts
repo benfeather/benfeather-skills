@@ -98,3 +98,34 @@ it("verify FILES skips the project's TypeScript checks unless one of the files i
   expect(gateToolChecks(ctx, { staged: false, files: ['tools/cli.ts'] }).length).toBeGreaterThan(0)
   expect(gateToolChecks(ctx, { staged: false, files: [] }).length).toBeGreaterThan(0)
 })
+
+it("a merge commit's gate fails the docs' total it breaks, naming the docs and the overage", () => {
+  const f = fixture({ 'docs/a.md': 'x'.repeat(24) })
+  fixtures.push(f)
+  const budgets = { files: { 'docs/*.md': 10 }, total: 15 }
+  f.write(
+    'godot-dev.json',
+    JSON.stringify({ version: 1, devShell: 'none', policies: { docBudgets: budgets } }),
+  )
+  const commit = (message: string) => {
+    git(f.ws.root, ['add', '.'])
+    git(f.ws.root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qm', message])
+  }
+  commit('Budgets')
+  const base = git(f.ws.root, ['branch', '--show-current'])
+  git(f.ws.root, ['branch', 'side'])
+  f.write('docs/b.md', 'x'.repeat(24))
+  commit('b, within the total')
+  git(f.ws.root, ['checkout', '-q', 'side'])
+  f.write('docs/c.md', 'x'.repeat(24))
+  commit('c, within the total')
+  git(f.ws.root, ['merge', '--no-commit', '--no-ff', '-q', base])
+  const ctx = { ws: f.ws, env: process.env, signal: new AbortController().signal }
+  const docs = defined(policySteps(ctx, true).find((s) => s.name === 'docs'))
+  expect(() => docs.action()).toThrow(
+    expect.objectContaining({
+      code: 'DOCS_OVER_BUDGET',
+      details: [expect.stringMatching(/^total: .* over its budget of 15, from docs\/a\.md .*docs\/b\.md .*docs\/c\.md/u)],
+    }),
+  )
+})
