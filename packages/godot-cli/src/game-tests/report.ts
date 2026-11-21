@@ -5,17 +5,26 @@ import { basename } from 'node:path'
 import { ToolError } from 'dev-runtime'
 
 import { tallyLine } from '../core/render.ts'
+import { runLinesText } from '../engine/run-output.ts'
 import { importCacheNote, type ImportCacheReport } from '../engine/godot.ts'
 import type { GutRun } from './run.ts'
 
+/** The log lines a run's grep matched, as the end of its failure's message. */
+function grepLines(gut: Readonly<GutRun>, grep: RegExp | undefined): string {
+  if (gut.lines === undefined || grep === undefined) return ''
+  const text = runLinesText(gut.lines, grep.source).replaceAll(/^/gmu, '  ')
+  return `\nLines matching /${grep.source}/:\n${text}`
+}
+
 /**
- * Names each failed test function with its assertion in the message, which the operation prints;
- * the details hold the failing files' verdicts in full and only a count of the passing ones.
+ * Names each failed test function with its assertion in the message, which the operation prints,
+ * then the log lines a grep matched; the details hold the failing files' verdicts in full, only a
+ * count of the passing ones, and the scratch folder when a test wrote to it.
  */
 export function testsFailed(
   gut: Readonly<GutRun>,
   importCache: ImportCacheReport | null,
-  note: string | undefined,
+  { note, grep, scratch }: Readonly<{ note?: string; grep?: RegExp; scratch?: string }>,
 ): ToolError {
   const failed = gut.results.filter((r) => !r.ok)
   const problem = gut.problem === undefined ? '' : ` The run failed: ${gut.problem}.`
@@ -25,7 +34,7 @@ export function testsFailed(
       : ` The hung run's log, with every thread's stack, is kept in ${gut.kept}.`
   return new ToolError(
     'TESTS_FAILED',
-    `${failed.length} of ${gut.results.length} tests failed${failed.length === 0 ? '' : `: ${failed.flatMap((r) => r.failures).join('; ')}`}.${problem}${kept}${importCacheNote(importCache)}${note === undefined ? '' : ` It ${note}.`}`,
+    `${failed.length} of ${gut.results.length} tests failed${failed.length === 0 ? '' : `: ${failed.flatMap((r) => r.failures).join('; ')}`}.${problem}${kept}${importCacheNote(importCache)}${note === undefined ? '' : ` It ${note}.`}${grepLines(gut, grep)}`,
     {
       failed,
       passed: gut.results.length - failed.length,
@@ -33,6 +42,8 @@ export function testsFailed(
       ...(gut.backtrace === undefined ? {} : { backtrace: gut.backtrace }),
       log: gut.log,
       junit: gut.junit,
+      ...gut.lines,
+      ...(scratch === undefined ? {} : { scratch }),
     },
   )
 }

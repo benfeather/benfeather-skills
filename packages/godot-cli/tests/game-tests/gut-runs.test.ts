@@ -246,3 +246,28 @@ it.skipIf(!isolation)(
   },
   60_000,
 )
+
+it.skipIf(!isolation)(
+  "keeps a test's print() in the log, returns the lines grep matches, and keeps its res://.tmp scratch in the job",
+  async () => {
+    const f = withEngine({
+      ...gateTests,
+      'tests/scratch_test.gd': 'extends GutTest\n',
+    })
+    const run = await execute('test', { names: ['scratch'], grep: '^PROBE' }, f.ws.root)
+    const data = run.data as { log: string; lines: string[]; linesCut: number; scratch: string }
+    expect(readFileSync(data.log, 'utf8')).toContain('PROBE: printed by the test')
+    expect(data).toMatchObject({ lines: ['PROBE: printed by the test'], linesCut: 0 })
+    // The private project goes with the run; its res://.tmp/ was the job's scratch/, which stays.
+    expect(data.scratch).toBe(join(f.ws.state, 'jobs', defined(run.jobId), 'scratch'))
+    expect(readFileSync(join(data.scratch, 'probe.txt'), 'utf8')).toBe('probe\n')
+    const failing = await execute('test', { names: ['scratch', 'fail'], grep: 'PROBE' }, f.ws.root)
+    expect(failing.error?.message).toContain('Lines matching /PROBE/:\n  PROBE: printed by the test')
+    expect(failing.error?.details).toMatchObject({ lines: ['PROBE: printed by the test'] })
+    // A run that wrote no scratch names none.
+    const plain = await execute('test', { names: ['fine'] }, f.ws.root)
+    expect(plain.data).not.toHaveProperty('scratch')
+    expect(plain.data).not.toHaveProperty('lines')
+  },
+  60_000,
+)

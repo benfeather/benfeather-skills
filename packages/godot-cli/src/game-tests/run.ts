@@ -13,6 +13,7 @@ import { basename, join } from 'node:path'
 import { ToolError, fullOutput, type ProcessResult } from 'dev-runtime'
 
 import { config } from '../core/config.ts'
+import { runLines, type RunLines } from '../engine/run-output.ts'
 import { engine } from '../core/environment.ts'
 import type { Context } from '../core/operations.ts'
 import {
@@ -93,6 +94,8 @@ export interface GutRun {
   readonly backtrace?: string
   /** Where keepTimeoutLog copied a hung run's log. */
   readonly kept?: string
+  /** The log's lines a grep matched, when the run was given one. */
+  readonly lines?: RunLines
 }
 
 /** How a GUT process ended. */
@@ -186,7 +189,12 @@ function verdicts(
 }
 
 /** The run's verdicts from its report and how its process ended. */
-function gutRun(ctx: Context, tests: readonly string[], end: Readonly<GutEnd>): GutRun {
+function gutRun(
+  ctx: Context,
+  tests: readonly string[],
+  end: Readonly<GutEnd>,
+  grep: RegExp | undefined,
+): GutRun {
   const { result, text, stacks, junit } = end
   const suites = existsSync(junit) ? parseJunit(readFileSync(junit, 'utf8')) : null
   const problem = runProblem(end, suites !== null)
@@ -207,6 +215,7 @@ function gutRun(ctx: Context, tests: readonly string[], end: Readonly<GutEnd>): 
     hasBacktrace: text.includes('Dumping the backtrace'),
     hasStacks: stacks !== undefined,
     ...(result.timedOut ? hung(ctx, tests, end) : {}),
+    ...(grep === undefined ? {} : { lines: runLines(text, grep) }),
   }
 }
 
@@ -258,13 +267,15 @@ export function requireGut(ctx: Context): void {
  * Runs the test files through GUT's CLI in one headless Godot process, in their order. Past `limit`
  * seconds, or when one test function runs past the profile's tests.testBudget, its stacks are taken
  * (gdb's every thread, see captureStacks) and appended to its log, then it gets SIGSEGV, so Godot's
- * crash handler can log a backtrace too, and the log is kept beyond the job.
+ * crash handler can log a backtrace too, and the log is kept beyond the job. The tests' own output,
+ * print() and all, goes to the log with GUT's; given `grep`, the run returns the log's lines it
+ * matches.
  */
 export async function runGut(
   ctx: Context,
   project: string,
   tests: readonly string[],
-  { log, limit }: Readonly<{ log: string; limit: number }>,
+  { log, limit, grep }: Readonly<{ log: string; limit: number; grep?: RegExp }>,
 ): Promise<GutRun> {
   const started = Date.now()
   const junit = log.replace(/(?:\.log)?$/u, '.junit.xml')
@@ -286,7 +297,7 @@ export async function runGut(
   // Godot holds the log open until it exits, so the stacks go in after it.
   if (stacks !== undefined) appendFileSync(log, `\n${stacksHeading}\n${stacks}\n`)
   const text = fullOutput(result)
-  return gutRun(ctx, tests, {
+  const end = {
     result,
     text,
     stacks,
@@ -295,5 +306,6 @@ export async function runGut(
     started,
     over: watch.over(),
     cap,
-  })
+  }
+  return gutRun(ctx, tests, end, grep)
 }

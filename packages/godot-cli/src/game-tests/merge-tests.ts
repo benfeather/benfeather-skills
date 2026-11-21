@@ -60,7 +60,7 @@ export async function mergeTests(ctx: Context, input: MergeTestsInput): Promise<
   const earlier = earlierPass(ctx.ws, [key])
   if (earlier !== undefined) return { ...choice, reused: earlier.job }
   // No pass is kept on the key here, so a failure has none to drop.
-  await playTests(ctx, choice.tests, note)
+  await playTests(ctx, choice.tests, { note })
   assertHolds(ctx.ws.root, input.commit, 'Its GUT tests')
   keepPass(ctx, key)
   return choice
