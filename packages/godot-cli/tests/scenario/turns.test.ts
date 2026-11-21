@@ -44,7 +44,7 @@ it.skipIf(!hasXvfb)(
 )
 
 it.skipIf(!hasXvfb)(
-  'a drawn play whose recipe became timed while it waited gives its slot back and takes both',
+  'a drawn play whose recipe became timed while it waited gives its slot back and takes the whole lease',
   async () => {
     const { execute } = await import('../../src/core/operations.ts')
     const { gpuPool } = await import('dev-runtime')

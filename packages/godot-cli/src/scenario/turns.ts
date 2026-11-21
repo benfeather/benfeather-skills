@@ -26,7 +26,7 @@ interface Found {
  * down while it waits, then its import cache refreshed. A play on a tree other than the one the run
  * planned on is planned again (`replan`), and marked moved when the tree differs from the one its
  * private project was built on, so playScenarios rebuilds it. A drawn play its new plan marks
- * timed, after a turn that took one slot, gives it back and takes both.
+ * timed, after a turn that took one slot, gives it back and takes the whole lease.
  */
 export function eachInTurn(ctx: Context, input: ScenarioInput, replan: Replan): IterationTurns {
   const planned = checkoutTree(ctx.ws, false)

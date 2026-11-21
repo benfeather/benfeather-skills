@@ -186,7 +186,7 @@ it.skipIf(!hasXvfb)(
 )
 
 it.skipIf(!hasXvfb)(
-  'a drawn run takes one slot of the GPU lease, and a timed one takes both',
+  'a drawn run takes one slot of the GPU lease, and a timed one takes the whole lease',
   async () => {
     const { execute } = await import('../../src/core/operations.ts')
     const { gpuPool } = await import('dev-runtime')
