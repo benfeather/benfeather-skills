@@ -27,6 +27,7 @@ let objects = 3
 
 const mode = process.env['FAKE_GUI_MODE']
 if (mode === 'exit') {
+  console.error('memory claim: ' + (process.env['GODOT_DEV_MEMORY_HELD'] ?? 'none'))
   console.error('Unable to open a display')
   process.exit(1)
 }
@@ -61,7 +62,7 @@ export function fakeBlender(version = '5.1.1'): string {
     `#!/bin/sh
 case "$*" in *--version*) echo "Blender ${version}"; echo "build: test"; exit 0;; esac
 case "$1" in
-  -b) echo "ARGS: $*"; case "$*" in *threads.py*) echo "THREADS: $OMP_NUM_THREADS $OPENBLAS_NUM_THREADS $MKL_NUM_THREADS";; esac; case "$*" in *fail.py*) exit 3;; esac; exit 0;;
+  -b) echo "ARGS: $*"; case "$*" in *threads.py*) echo "THREADS: $OMP_NUM_THREADS $OPENBLAS_NUM_THREADS $MKL_NUM_THREADS";; esac; case "$*" in *fail.py*) exit 3;; esac; case "$*" in *memory.py*) grep -ho '"slots": [0-9]*' "$GODOT_DEV_SLOTS_DIR/memory/holders/$GODOT_DEV_MEMORY_HELD.json";; esac; exit 0;;
 esac
 exec ${process.execPath} ${join(dir, 'addon.ts')} "$@"
 `,

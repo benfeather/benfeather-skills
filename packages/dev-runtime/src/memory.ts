@@ -8,7 +8,8 @@ import { freemem } from 'node:os'
 
 import { ToolError } from './tool-error.ts'
 
-const gib = 2 ** 30
+/** Bytes in a gigabyte (GiB), the unit of every memory setting. */
+export const gib = 2 ** 30
 
 /** Gigabytes, to two decimal places: a limit in tests is a fraction of one. */
 export const gigabytes = (bytes: number): number => Math.round((bytes / gib) * 100) / 100

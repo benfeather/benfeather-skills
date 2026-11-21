@@ -3,7 +3,13 @@ import { join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
-import { gpuHeldVariable, heldVariable, jobVariable, launchWorker } from '../src/index.ts'
+import {
+  gpuHeldVariable,
+  heldVariable,
+  jobVariable,
+  launchWorker,
+  memoryHeldVariable,
+} from '../src/index.ts'
 import { checkout } from './fixtures.ts'
 
 const closing: (() => void)[] = []
@@ -44,7 +50,13 @@ it('a worker started inside a job runs apart from it and holds none of its grant
   const { ws, close } = checkout()
   closing.push(close)
   const script = join(ws.root, 'worker.ts')
-  const inherited = [jobVariable, heldVariable, gpuHeldVariable, 'CALLER_LEASE_HELD']
+  const inherited = [
+    jobVariable,
+    heldVariable,
+    gpuHeldVariable,
+    memoryHeldVariable,
+    'CALLER_LEASE_HELD',
+  ]
   writeFileSync(
     script,
     `const [, marker] = process.argv.slice(2)

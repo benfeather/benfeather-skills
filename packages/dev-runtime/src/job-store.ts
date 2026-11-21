@@ -4,11 +4,12 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
-import { readJobLink, type ChildJobLink } from './job-link.ts'
+import { publishJobLink, readJobLink, type ChildJobLink } from './job-link.ts'
 import { atomicJson, readJson } from './json-file.ts'
 import { observable } from './observable.ts'
 import { ownerGone } from './owner-gone.ts'
 import { alive } from './process-identity.ts'
+import { inMemoryClaim } from './slot-holder.ts'
 import { ToolError } from './tool-error.ts'
 import type { Workspace } from './workspace.ts'
 
@@ -48,7 +49,19 @@ export interface JobRecord {
    * While it waits for engine slots or the GPU lease (slots.ts): how many engine slots, whether a
    * launch waits for the GPU, and since when.
    */
-  waiting?: { readonly slots: number; readonly since: string; readonly gpu?: boolean }
+  waiting?: {
+    readonly slots: number
+    readonly since: string
+    readonly gpu?: boolean
+    /** Bytes of engine memory its launches wait for. */
+    readonly memory?: number
+  }
+}
+
+/** Writes a job's record to its folder, and the link its artifacts are found by. */
+export function saveJob(directory: string, record: Readonly<JobRecord>): void {
+  atomicJson(join(directory, 'job.json'), record)
+  publishJobLink(record.id, record.artifacts)
 }
 
 /** Whether a job has yet to finish: queued for the checkout lease, or running. */
@@ -172,7 +185,9 @@ export const JOB_POLL_MS = 2_000
 
 /**
  * The job once it settles: finished, or interrupted when its owner died. At the deadline it returns
- * the job as it stands, still queued or running.
+ * the job as it stands, still queued or running. A settled job returns at once; inside an engine's
+ * live memory claim (GODOT_DEV_MEMORY_HELD), an unsettled one fails RESOURCE_BUSY (retryable)
+ * rather than wait, since the job may be queued for the very memory the waiter holds.
  */
 export async function settledJob(
   ws: Workspace,
@@ -182,6 +197,13 @@ export async function settledJob(
 ): Promise<JobRecord> {
   const deadline = Date.now() + timeoutMs
   let job = inspectJob(ws, id)
+  if (unsettled(job) && timeoutMs > 0 && inMemoryClaim())
+    throw new ToolError(
+      'RESOURCE_BUSY',
+      `Job ${id} is ${job.state}, and this wait runs inside an engine run that holds engine memory, which waits for nothing: the job may be queued for that very memory. Wait for it outside the engine run, once it ends.`,
+      { id, state: job.state },
+      { retryable: true },
+    )
   while (unsettled(job) && Date.now() < deadline) {
     signal?.throwIfAborted()
     await Bun.sleep(Math.min(JOB_POLL_MS, deadline - Date.now()))

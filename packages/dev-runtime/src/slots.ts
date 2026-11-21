@@ -9,14 +9,15 @@
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { holdRecord } from './hold-record.ts'
 import { jobSignal, jobVariable, runningJob, type Job } from './jobs.ts'
 import { mutex } from './lock-dir.ts'
+import { before, reap, sum, writeRecord, type SlotHolder } from './pool-record.ts'
 import { checkDeadlock } from './slot-deadlock.ts'
-import { holderRecord, inherited } from './slot-holder.ts'
-import { before, reap, sum, type Pool, type SlotHolder } from './slot-pool.ts'
+import { capNote, claimUnderLock, holderRecord, inherited, inMemoryClaim } from './slot-holder.ts'
+import type { Pool } from './slot-pool.ts'
 import {
   giveUpIfLate,
+  sayTo,
   slotWaitMs,
   waitReporter,
   type WaitReporter,
@@ -72,23 +73,43 @@ function waitLog(job: Job | undefined, jobDirectory: string | undefined): string
     : join(jobDirectory, 'logs', 'slot-wait.log')
 }
 
+/**
+ * Says a grant's note where the launch's wait notices go: stderr, and its job's slot-wait log when
+ * its processes (`env`) run inside a job.
+ */
+export function sayNote(env: SlotOptions['env'], note: string): void {
+  const jobDirectory = env?.[jobVariable]
+  sayTo(waitLog(runningJob(jobDirectory), jobDirectory), note)
+}
+
 /** A launch in the queue: its pool, its record, its job and its notices. */
 interface Entry {
   readonly ws: Workspace
   readonly directory: string
   readonly size: number
+  /** What the launch wants of the pool before any cap, and what its parent's grant covers of it. */
+  readonly count: number
+  readonly covered: number
+  /** The launch's own budget, for a pool every launch must judge by one (Pool.budget). */
+  readonly budget: Pool['budget']
   readonly me: SlotHolder
   /** The job marked waiting while the launch waits, and for what. */
   readonly job: Job | undefined
   readonly kind: Pool['kind']
+  readonly strict: boolean
   readonly wanted: Pool['wanted']
+  readonly amount: Pool['amount']
   readonly source: string
   readonly waitMs: number
+  /** It runs inside an engine's memory claim, so it may not queue. */
+  readonly inClaim: boolean
   readonly say: WaitReporter
 }
 
 /** Where a launch stands after a try: granted, or whether (and how) it has begun to wait. */
 interface QueueState {
+  /** The launch's record: its place in the queue is the time it joined it, set under the lock. */
+  readonly me: SlotHolder
   readonly granted: boolean
   readonly waiting: boolean
   readonly doneWaiting?: (() => void) | undefined
@@ -97,15 +118,31 @@ interface QueueState {
   readonly deadline: number
   /** Polls in a row that found this launch the one to fail for a deadlock. */
   readonly stalls: number
+  /** Why it took less than it wants, once granted: it wants more than the whole pool. */
+  readonly note?: string | undefined
 }
 
 /** The launch as its wait notices name it. */
-const waiter = (entry: Entry, deadline: number): Waiter => ({
+const waiter = (entry: Entry, state: QueueState): Waiter => ({
   ws: entry.ws,
-  me: entry.me,
-  wanted: entry.wanted(entry.me.slots),
-  deadline,
+  me: state.me,
+  wanted: entry.wanted(state.me.slots),
+  measure: entry,
+  deadline: state.deadline,
+  inClaim: entry.inClaim,
 })
+
+/**
+ * When a launch joins the queue, under the pool's lock: now, or just after the latest waiter when
+ * the clock has not moved past it, so the queue's order is the order launches joined it.
+ */
+function joinTime(queue: readonly SlotHolder[]): string {
+  const latest = Math.max(
+    0,
+    ...queue.map((w) => Date.parse(w.since)).filter((time) => Number.isFinite(time)),
+  )
+  return new Date(Math.max(Date.now(), latest + 1)).toISOString()
+}
 
 /** The first refusal: the launch joins the queue, marks its job and says what it waits behind. */
 function startWaiting(
@@ -114,11 +151,12 @@ function startWaiting(
   holders: readonly SlotHolder[],
   ahead: readonly SlotHolder[],
 ): QueueState {
-  const { directory, me } = entry
-  holdRecord(join(directory, 'waiting', `${me.token}.json`), me)
-  const doneWaiting = entry.job?.waitFor(me.slots, entry.kind === 'gpu')
-  entry.say(waiter(entry, state.deadline), holders, ahead, performance.now())
-  return { ...state, waiting: true, doneWaiting, stalls: 0 }
+  const me = { ...state.me, since: joinTime(ahead) }
+  writeRecord(join(entry.directory, 'waiting', `${me.token}.json`), me)
+  const doneWaiting = entry.job?.waitFor(me.slots, entry.kind)
+  const joined = { ...state, me, waiting: true, doneWaiting, stalls: 0 }
+  entry.say(waiter(entry, joined), holders, ahead, performance.now())
+  return joined
 }
 
 /**
@@ -132,48 +170,65 @@ function keepWaiting(
   lists: Readonly<{ queue: readonly SlotHolder[]; ahead: readonly SlotHolder[] }>,
 ): QueueState {
   const stalls = checkDeadlock(entry, holders, lists.queue, state.stalls)
-  entry.say(waiter(entry, state.deadline), holders, lists.ahead, performance.now())
+  entry.say(waiter(entry, state), holders, lists.ahead, performance.now())
   return { ...state, stalls }
 }
 
 /**
  * One try under the pool's lock: the slots are granted when the free ones, less those every earlier
- * waiter needs, cover them, on the first try at any wait and later only before the deadline; a
- * refusal past the deadline fails RESOURCE_BUSY, and the first other refusal puts the launch in the
- * queue and marks its job. The lock itself is waited for no later than the deadline.
+ * waiter needs, cover them (and in a strict pool only when no launch queued before it), on the
+ * first try at any wait and later only before the deadline; a refusal past the deadline fails
+ * RESOURCE_BUSY, and the first other refusal puts the launch in the queue and marks its job. The
+ * lock itself is waited for no later than the deadline.
  */
 async function admit(
-  entry: Entry,
+  given: Entry,
   state: QueueState,
   signal: AbortSignal | undefined,
 ): Promise<QueueState> {
-  const { directory, me } = entry
-  const unlock = await mutex(join(directory, 'lock'), me.operation, signal, state.deadline)
+  const { directory } = given
+  const unlock = await mutex(join(directory, 'lock'), state.me.operation, signal, state.deadline)
   try {
     const holders = reap(join(directory, 'holders'))
     const queue = reap(join(directory, 'waiting'))
+    const others = [...holders, ...queue.filter((w) => w.token !== state.me.token)]
+    const { size, source, me, capped } = claimUnderLock(given, state.me, state.waiting, others)
+    const entry = { ...given, size, source, me }
     const ahead = queue.filter((w) => w.token !== me.token && (!state.waiting || before(w, me)))
     const now = performance.now()
-    const fits = entry.size - sum(holders) - sum(ahead) >= me.slots
+    const free = entry.size - sum(holders, entry.size) - sum(ahead, entry.size)
+    const fits =
+      free >= me.slots &&
+      // At a size of 0 nothing is free, so a capped claim runs alone only with no holder beside it.
+      (capped === undefined || entry.size > 0 || holders.length === 0) &&
+      (!entry.strict || ahead.length === 0)
+    const at = { ...state, me }
     if (fits && (!state.waiting || now < state.deadline)) {
-      holdRecord(join(directory, 'holders', `${me.token}.json`), {
+      writeRecord(join(directory, 'holders', `${me.token}.json`), {
         ...me,
         since: new Date().toISOString(),
       })
-      return { ...state, granted: true }
+      return { ...at, granted: true, note: capped }
     }
-    giveUpIfLate(waiter(entry, state.deadline), holders, ahead, { now, ms: now - state.started })
-    if (!state.waiting) return startWaiting(entry, state, holders, ahead)
-    return keepWaiting(entry, state, holders, { queue, ahead })
+    giveUpIfLate(waiter(entry, at), holders, ahead, { now, ms: now - state.started })
+    if (!state.waiting) return startWaiting(entry, at, holders, ahead)
+    return keepWaiting(entry, at, holders, { queue, ahead })
   } finally {
     unlock()
   }
 }
 
-/** Tries until the launch is granted, leaving the queue however it ends; how long it waited. */
-async function queueFor(entry: Entry, signal: AbortSignal | undefined): Promise<number> {
+/**
+ * Tries until the launch is granted, leaving the queue however it ends; how long it waited, and its
+ * grant's note.
+ */
+async function queueFor(
+  entry: Entry,
+  signal: AbortSignal | undefined,
+): Promise<{ waitedMs: number; note: string | undefined }> {
   const started = performance.now()
   let state: QueueState = {
+    me: entry.me,
     granted: false,
     waiting: false,
     stalls: 0,
@@ -192,7 +247,7 @@ async function queueFor(entry: Entry, signal: AbortSignal | undefined): Promise<
       rmSync(join(entry.directory, 'waiting', `${entry.me.token}.json`), { force: true })
     state.doneWaiting?.()
   }
-  return state.waiting ? performance.now() - started : 0
+  return { waitedMs: state.waiting ? performance.now() - started : 0, note: state.note }
 }
 
 /**
@@ -202,7 +257,8 @@ async function queueFor(entry: Entry, signal: AbortSignal | undefined): Promise<
  * grant does not cover. Its job, found from GODOT_DEV_JOB_DIR, is marked waiting while it waits for
  * engine slots, and cancelling the job ends the wait. When every holder waits on a nested launch
  * that can't fit, the latest such launch fails SLOTS_DEADLOCK rather than wait forever. It says who
- * holds the slots as it waits, and fails RESOURCE_BUSY naming them once `options.waitMs` passes.
+ * holds the slots as it waits, and fails RESOURCE_BUSY naming them once `options.waitMs` passes, or
+ * at once inside an engine's memory claim (GODOT_DEV_MEMORY_HELD), which may not queue.
  */
 export async function takeSlots(
   ws: Workspace,
@@ -215,28 +271,34 @@ export async function takeSlots(
   const job = runningJob(jobDirectory)
   const operation = job?.record.operation ?? options.operation ?? 'engine'
   const need = Math.min(count, size)
-  const capped =
-    count > size
-      ? {
-          note: `${operation} starts ${count} engine processes, more than the pool's ${size} slots: it took all ${size}.`,
-        }
-      : {}
   const parent = inherited(pool, options.env)
-  const extra = need - (parent?.covers ?? 0)
-  if (parent && extra <= 0)
-    return { release: () => {}, env: { [pool.variable]: parent.token }, waitedMs: 0, ...capped }
-  const me = holderRecord(ws, operation, { extra, need, job, parent })
-  const waitedMs = await queueFor(
+  const covered = parent?.covers ?? 0
+  if (parent && need <= covered)
+    return {
+      release: () => {},
+      env: { [pool.variable]: parent.token },
+      waitedMs: 0,
+      ...(count > size ? { note: capNote(operation, count, pool) } : {}),
+    }
+  const me = holderRecord(ws, operation, { extra: need - covered, need, job, parent })
+  const inClaim = inMemoryClaim(options.env)
+  const { waitedMs, note } = await queueFor(
     {
       ws,
       directory,
       size,
+      count,
+      covered,
+      budget: pool.budget,
       me,
       job,
       kind: pool.kind,
+      strict: pool.strict === true,
       wanted: pool.wanted,
+      amount: pool.amount,
       source: pool.source,
-      waitMs: slotWaitMs(options.waitMs, options.env, job),
+      waitMs: inClaim ? 0 : slotWaitMs(options.waitMs, options.env, job),
+      inClaim,
       say: waitReporter(() => waitLog(job, jobDirectory)),
     },
     stopSignal(options, jobDirectory),
@@ -247,7 +309,7 @@ export async function takeSlots(
     },
     env: { [pool.variable]: me.token },
     waitedMs,
-    ...capped,
+    ...(note === undefined ? {} : { note }),
   }
 }
 

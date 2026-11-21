@@ -5,10 +5,9 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
 import { artifactHashes } from './artifact-hashes.ts'
-import { publishJobLink } from './job-link.ts'
 import { jobPoll } from './job-poll.ts'
-import { listJobs, type JobRecord } from './job-store.ts'
-import { atomicJson } from './json-file.ts'
+import { listJobs, saveJob, type JobRecord } from './job-store.ts'
+import type { PoolKind } from './pool-kind.ts'
 import { processRecord } from './process-record.ts'
 import { ToolError } from './tool-error.ts'
 import { provenance, type Workspace } from './workspace.ts'
@@ -132,16 +131,18 @@ export class Job {
     if (!this.signal.aborted)
       this.controller.abort(new ToolError('CANCELLED', `Job ${this.record.id} was cancelled.`))
   }
-  private queued = { slots: 0, gpu: 0 }
+  private queued = { slots: 0, gpu: 0, memory: 0 }
   /**
-   * Marks the job as waiting for `slots` more engine slots, or for the GPU lease, beside whatever
-   * its other launches wait for, until the returned function is called.
+   * Marks the job as waiting for `amount` more of a `kind` pool: engine slots, the GPU lease, or
+   * bytes of engine memory, beside whatever its other launches wait for, until the returned
+   * function is called.
    */
-  waitFor(slots: number, gpu = false): () => void {
+  waitFor(amount: number, kind: PoolKind = 'engine'): () => void {
     const add = (sign: 1 | -1) => {
-      this.queued = gpu
-        ? { ...this.queued, gpu: this.queued.gpu + sign }
-        : { ...this.queued, slots: this.queued.slots + sign * slots }
+      const { queued } = this
+      if (kind === 'gpu') this.queued = { ...queued, gpu: queued.gpu + sign }
+      else if (kind === 'memory') this.queued = { ...queued, memory: queued.memory + sign * amount }
+      else this.queued = { ...queued, slots: queued.slots + sign * amount }
     }
     add(1)
     const since = this.record.waiting?.since ?? new Date().toISOString()
@@ -155,9 +156,14 @@ export class Job {
     }
   }
   private markWaiting(since: string): void {
-    const { slots, gpu } = this.queued
-    if (slots > 0 || gpu > 0)
-      this.record.waiting = { slots, since, ...(gpu > 0 ? { gpu: true } : {}) }
+    const { slots, gpu, memory } = this.queued
+    if (slots > 0 || gpu > 0 || memory > 0)
+      this.record.waiting = {
+        slots,
+        since,
+        ...(gpu > 0 ? { gpu: true } : {}),
+        ...(memory > 0 ? { memory } : {}),
+      }
     else delete this.record.waiting
     this.save()
   }
@@ -173,8 +179,7 @@ export class Job {
     }
   }
   save(): void {
-    atomicJson(join(this.directory, 'job.json'), this.record)
-    publishJobLink(this.record.id, this.record.artifacts)
+    saveJob(this.directory, this.record)
   }
   /**
    * After removing the original checkout, continue writing in the copy of the job's folder. A

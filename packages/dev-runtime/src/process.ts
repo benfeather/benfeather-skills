@@ -40,6 +40,8 @@ export interface ProcessResult {
   readonly log: string | null
   /** Milliseconds it queued for an engine slot before it started, when it had to. */
   readonly slotWaitMs?: number
+  /** Why it ran with less than it asked of a pool: its memory claim capped to the budget. */
+  readonly note?: string
   /** What the watchdog saw of it, given `usage` and a memory limit. */
   readonly usage?: RunUsage
 }

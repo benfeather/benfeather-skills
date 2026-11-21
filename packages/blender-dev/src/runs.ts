@@ -1,6 +1,7 @@
 // One headless Blender run under the machine's controls: the memory floor checked, the GPU lease
-// taken first when it draws on the card, then a slot of the repository's engine pool, then Blender
-// in a memory-capped systemd scope with the watchdog measuring it, its math libraries on one thread.
+// taken first when it draws on the card, then a slot of the repository's engine pool, then its
+// memory cap claimed of the machine's engine memory, then Blender in a memory-capped systemd scope
+// with the watchdog measuring it, its math libraries on one thread.
 
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -12,6 +13,7 @@ import {
   run,
   ToolError,
   withGpu,
+  withMemory,
   withSlots,
   type ProcessResult,
   type Workspace,
@@ -57,7 +59,10 @@ export interface RunReport {
   readonly note?: string
 }
 
-/** The report of a finished run, with a note when it drew on the GPU without the lease. */
+/**
+ * The report of a finished run, with a note when its memory claim was capped to the budget or it
+ * drew on the GPU without the lease.
+ */
 function report(
   request: Readonly<RunRequest>,
   result: Readonly<ProcessResult>,
@@ -65,6 +70,14 @@ function report(
 ): RunReport {
   const used = result.usage?.gpuSeen ?? false
   const peak = result.usage?.peakMemoryBytes
+  const notes = [
+    ...(result.note === undefined ? [] : [result.note]),
+    ...(used && !request.gpu
+      ? [
+          'It opened the GPU without the GPU lease: give run --gpu so it waits its turn for the card.',
+        ]
+      : []),
+  ]
   return {
     operation: request.operation,
     script: request.script,
@@ -77,11 +90,7 @@ function report(
     slotWaitMs: result.slotWaitMs ?? 0,
     log: result.log ?? '',
     output: result.output,
-    ...(used && !request.gpu
-      ? {
-          note: 'It opened the GPU without the GPU lease: give run --gpu so it waits its turn for the card.',
-        }
-      : {}),
+    ...(notes.length > 0 ? { note: notes.join(' ') } : {}),
   }
 }
 
@@ -107,19 +116,22 @@ export async function runBlender(
     request.gpu ? 'gpu' : 'none',
     { ...options, env: threadEnv(ctx.env) },
     (gpuEnv) =>
-      withSlots(ctx.ws, 1, { ...options, env: gpuEnv, pool: blenderPool(ctx.ws) }, (env) => {
-        started = Date.now()
-        return run(command, {
-          cwd: ctx.cwd,
-          env,
-          signal: ctx.signal,
-          log: ctx.log,
-          timeoutMs: request.timeoutMs,
-          maxOutput: 200_000,
-          usage: true,
-          ...(memory ? { memory } : {}),
-        })
-      }),
+      withSlots(ctx.ws, 1, { ...options, env: gpuEnv, pool: blenderPool(ctx.ws) }, (slotEnv) =>
+        withMemory(ctx.ws, memory, { ...options, env: slotEnv }, async (env, note) => {
+          started = Date.now()
+          const ran = await run(command, {
+            cwd: ctx.cwd,
+            env,
+            signal: ctx.signal,
+            log: ctx.log,
+            timeoutMs: request.timeoutMs,
+            maxOutput: 200_000,
+            usage: true,
+            ...(memory ? { memory } : {}),
+          })
+          return note === undefined ? ran : { ...ran, note }
+        }),
+      ),
   )
   const done = report(request, result, Math.round((Date.now() - started) / 100) / 10)
   if (result.timedOut)

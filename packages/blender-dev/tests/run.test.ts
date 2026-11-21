@@ -1,12 +1,19 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { gpuPool, poolReport, slotWaitVariable, takeSlots } from 'dev-runtime'
+import {
+  gpuPool,
+  memoryPool,
+  poolReport,
+  poolStatus,
+  slotWaitVariable,
+  takeSlots,
+} from 'dev-runtime'
 import { describe, expect, it } from 'vitest'
 
 import { checkout } from '../src/checkout.ts'
 import { asResult, blenderRun, runLog, runRequest } from '../src/execute.ts'
-import { blenderPool } from '../src/limits.ts'
+import { blenderMemory, blenderPool } from '../src/limits.ts'
 import { runJob } from '../src/worker.ts'
 import { fakeBlender, session } from './fake.ts'
 
@@ -94,4 +101,19 @@ describe('a detached job', () => {
       process.env = saved
     }
   })
+})
+
+it("a run claims its memory cap of the machine's engine memory while Blender runs, and nothing after", async () => {
+  const s = session(fakeBlender())
+  const ws = checkout(s.cwd)
+  process.env['GODOT_DEV_MEMORY_BUDGET_GB'] = '64'
+  try {
+    const request = runRequest({ kind: 'run', script: 'memory.py', args: [], gpu: false }, s.cwd)
+    const report = await blenderRun(s, ws, request, runLog(ws, 'run'))
+    const cap = blenderMemory(s.env)?.totalBytes
+    expect(report.output).toContain(`"slots": ${String(cap)}`)
+    expect(poolStatus(memoryPool()).held).toBe(0)
+  } finally {
+    delete process.env['GODOT_DEV_MEMORY_BUDGET_GB']
+  }
 })

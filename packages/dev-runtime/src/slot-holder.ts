@@ -6,13 +6,15 @@ import { join } from 'node:path'
 
 import { holderGone } from './holder-gone.ts'
 import type { Job } from './jobs.ts'
+import { settleBudget, type OwnBudget } from './pool-budget.ts'
+import { readRecord, type SlotHolder } from './pool-record.ts'
 import { processRecord } from './process-record.ts'
-import { readRecord, type Pool, type SlotHolder } from './slot-pool.ts'
+import { memoryHeldVariable, poolsRoot, type Measure, type Pool } from './slot-pool.ts'
 import type { Workspace } from './workspace.ts'
 
 /** The live grant a launch's parent holds of `pool`, which its processes inherit through `env`. */
 export function inherited(
-  pool: Pool,
+  pool: Pick<Pool, 'directory' | 'variable'>,
   env: Readonly<Record<string, string | undefined>> | undefined,
 ): SlotHolder | undefined {
   const token = env?.[pool.variable] ?? process.env[pool.variable]
@@ -44,5 +46,61 @@ export function holderRecord(
     job: job?.record.id ?? null,
     since: new Date().toISOString(),
     ...(parent ? { parent: parent.token } : {}),
+  }
+}
+
+/**
+ * Whether a launch whose processes see `env` (else this process's environment) runs inside a live
+ * memory claim: an engine's, which waits for nothing, so a launch inside it takes what is free or
+ * fails RESOURCE_BUSY at once.
+ */
+export function inMemoryClaim(
+  env: Readonly<Record<string, string | undefined>> | undefined = process.env,
+): boolean {
+  const claims = { directory: join(poolsRoot(), 'memory'), variable: memoryHeldVariable }
+  return inherited(claims, env) !== undefined
+}
+
+/** The note of a launch that wants more than the whole pool. */
+export const capNote = (operation: string, count: number, { size, amount }: Measure): string =>
+  `${operation} wants ${amount(count)}, more than the pool's ${amount(size)}: it took all of it, so it runs alone.`
+
+/**
+ * A launch's claim as the pool's lock finds it: the budget it judges the pool by (settleBudget),
+ * and its record capped at that size with a note, so a run that wants more than the whole pool
+ * takes all of it and runs alone (with no holder beside it, even at a size of 0); a claim of
+ * nothing with admission off.
+ */
+export function claimUnderLock(
+  pool: Readonly<
+    Measure & {
+      ws: Workspace
+      source: string
+      budget: OwnBudget | undefined
+      /** What the launch wants before any cap, and what its parent's grant covers of it. */
+      count: number
+      covered: number
+    }
+  >,
+  me: SlotHolder,
+  waiting: boolean,
+  others: readonly SlotHolder[],
+): { size: number; source: string; me: SlotHolder; capped: string | undefined } {
+  const own = pool.budget
+  const budget = own === undefined ? undefined : settleBudget({ ...pool, own, waiting }, me, others)
+  const size = budget?.size ?? pool.size
+  const off = budget?.off === true
+  const need = off ? 0 : Math.min(pool.count, size)
+  return {
+    size,
+    source: budget?.source ?? pool.source,
+    me: {
+      ...me,
+      slots: Math.max(0, need - pool.covered),
+      covers: need,
+      ...(budget === undefined ? {} : { budget }),
+    },
+    capped:
+      pool.count > size && !off ? capNote(me.operation, pool.count, { ...pool, size }) : undefined,
   }
 }

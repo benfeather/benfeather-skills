@@ -7,6 +7,7 @@ import {
   gpuPool,
   listJobs,
   poolReport,
+  memoryPool,
   scopeSupport,
   unsettled,
   type Workspace,
@@ -84,6 +85,7 @@ export async function doctor(
     },
     slots: poolReport(ws, blenderPool(ws)),
     gpu: poolReport(ws, gpuPool()),
+    engineMemory: poolReport(ws, memoryPool()),
     jobs: listJobs(ws)
       .filter((job) => unsettled(job))
       .map((job) => ({ id: job.id, operation: job.operation, state: job.state })),

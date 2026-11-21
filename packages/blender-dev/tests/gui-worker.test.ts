@@ -49,4 +49,15 @@ describe('the GUI supervisor', () => {
     expect(existsSync(exits.marker)).toBe(true)
     expect(readFileSync(exits.log, 'utf8')).toMatch(/Unable to open a display/u)
   })
+
+  it("claims none of the machine's engine memory for a capped GUI", async () => {
+    const blender = fakeBlender()
+    vi.stubEnv('PATH', withFakes(blender)['PATH'])
+    vi.stubEnv('BLENDER_DEV_GUI_MEMORY_GB', '1')
+    vi.stubEnv('GODOT_DEV_MEMORY_BUDGET_GB', '64')
+    vi.stubEnv('FAKE_GUI_MODE', 'exit')
+    const exits = await request(blender, scratch())
+    expect(await superviseGui(exits)).toBe(1)
+    expect(readFileSync(exits.log, 'utf8')).toContain('memory claim: none')
+  })
 })

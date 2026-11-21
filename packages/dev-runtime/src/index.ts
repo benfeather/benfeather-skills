@@ -24,27 +24,30 @@ export { fileHash } from './file-hash.ts'
 export type { Result } from './result.ts'
 
 export {
-  before,
   describeHolders,
   describeWait,
   gpuHeldVariable,
   gpuPool,
+  memoryBudgetVariable,
+  memoryHeldVariable,
+  memoryPool,
   heldVariable,
   poolDirectory,
   poolReport,
   poolsRoot,
   poolSize,
   poolStatus,
-  readRecord,
-  reap,
   repositoryPool,
-  sum,
 } from './slot-pool.ts'
-export type { Pool, PoolRecord, PoolStatus, SizeSetting, SlotHolder } from './slot-pool.ts'
-export { inheritsGrant, takeSlots, withSlots } from './slots.ts'
+export type { Measure, Pool, PoolStatus, SizeSetting } from './slot-pool.ts'
+export { before, readRecord, reap, sum } from './pool-record.ts'
+export type { PoolRecord, SlotHolder } from './pool-record.ts'
+export { inheritsGrant, sayNote, takeSlots, withSlots } from './slots.ts'
+export { inMemoryClaim } from './slot-holder.ts'
 export type { SlotGrant, SlotOptions } from './slots.ts'
 export { parseSlotWait, slotWaitVariable } from './slot-wait.ts'
 export { withGpu } from './gpu-lease.ts'
+export { withMemory } from './memory-lease.ts'
 export type { GpuOptions } from './gpu-lease.ts'
 export { holdsGpu } from './gpu-use.ts'
 

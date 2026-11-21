@@ -1,43 +1,18 @@
-// The machine's engine slot pools as they stand: where they live, their size, the records of who
-// holds slots and who waits, and those records described for messages and `doctor`. Godot and
+// The machine's engine slot pools as they stand: where they live, their size, who holds slots and
+// who waits (their records are pool-record.ts), described for messages and `doctor`. Godot and
 // Blender runs take slots of the same pool: a repository's, shared by its checkouts and by every
 // tool. Taking and giving back slots is slots.ts.
 
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { availableParallelism, homedir } from 'node:os'
+import { availableParallelism, homedir, totalmem } from 'node:os'
 import { basename, join, relative } from 'node:path'
 
-import { forgetVanishedWatches } from './forget-vanished-watches.ts'
-import { holderGone } from './holder-gone.ts'
-import { reapRecord } from './reap-record.ts'
+import { gigabytes, gib } from './memory.ts'
+import type { OwnBudget } from './pool-budget.ts'
+import type { PoolKind } from './pool-kind.ts'
+import { before, holds, records, sum, type PoolRecord, type SlotHolder } from './pool-record.ts'
+import { ToolError } from './tool-error.ts'
 import type { Workspace } from './workspace.ts'
-
-/** One grant of slots: who took them, and how many. */
-export interface SlotHolder {
-  readonly token: string
-  readonly pid: number
-  readonly identity: string
-  /** The pid namespace `pid` was recorded in; absent in records written before it. */
-  readonly namespace?: string
-  /** Slots taken from the pool. */
-  readonly slots: number
-  /** These and the slots of the holder that started this one, which its processes may use. */
-  readonly covers: number
-  readonly operation: string
-  readonly checkout: string
-  readonly job: string | null
-  /** When it was granted, or for a waiter when it began to wait: the queue's order. */
-  readonly since: string
-  /** The token of the grant it was launched inside (GODOT_DEV_SLOTS_HELD), if any. */
-  readonly parent?: string
-}
-
-/**
- * A holder or waiter as the pool's status shows it: stale when its process is gone (holderGone, by
- * the record's own heartbeat).
- */
-export type PoolRecord = SlotHolder & { readonly stale?: true }
 
 /** An environment variable's value, when it is set to something. */
 function setting(name: string): string | undefined {
@@ -84,6 +59,9 @@ export const heldVariable = 'GODOT_DEV_SLOTS_HELD'
 /** The variable naming the GPU lease grant a launch runs inside. */
 export const gpuHeldVariable = 'GODOT_DEV_GPU_HELD'
 
+/** The variable naming the memory claim a launch runs inside (memory-lease.ts). */
+export const memoryHeldVariable = 'GODOT_DEV_MEMORY_HELD'
+
 /**
  * A pool to take slots of: where its records live, its size and where that came from, the variable
  * a launch's processes inherit a grant through, and what a waiter waits for, for its message (`3 of
@@ -95,8 +73,20 @@ export interface Pool {
   readonly source: string
   readonly variable: string
   readonly wanted: (slots: number) => string
-  /** What a job waiting for it is marked waiting for: engine slots, or the GPU lease. */
-  readonly kind: 'engine' | 'gpu'
+  /** An amount of it for messages: a count of slots, or bytes as `24 GB`. */
+  readonly amount: (slots: number) => string
+  /** What a job waiting for it is marked waiting for: engine slots, the GPU lease, or memory. */
+  readonly kind: PoolKind
+  /**
+   * Strictly first come first served: while launches queue, only the first of them is admitted, so
+   * none starts before an earlier one even when it would fit (memory).
+   */
+  readonly strict?: true
+  /**
+   * Every launch must judge the pool by one budget, this launch's own: each record carries the one
+   * its launch judges by, settled under the pool's lock (pool-budget.ts) (memory).
+   */
+  readonly budget?: OwnBudget
 }
 
 /**
@@ -112,65 +102,10 @@ export function repositoryPool(ws: Workspace, configured?: Readonly<SizeSetting>
     source,
     variable: heldVariable,
     wanted: (slots) => `${slots} of the ${size} engine slots`,
+    amount: String,
     kind: 'engine',
   }
 }
-
-/** Reads one holder or waiter record; undefined mid-write or once removed. */
-export function readRecord(path: string): SlotHolder | undefined {
-  try {
-    return JSON.parse(readFileSync(path, 'utf8')) as SlotHolder
-  } catch {
-    // Mid-write, or removed as it was read.
-    return undefined
-  }
-}
-
-/** The records in one of the pool's folders, each marked stale when its process is gone. */
-function records(directory: string): PoolRecord[] {
-  if (!existsSync(directory)) return []
-  return readdirSync(directory)
-    .filter((name) => name.endsWith('.json'))
-    .flatMap((name) => {
-      const path = join(directory, name)
-      const record = readRecord(path)
-      if (record === undefined) return []
-      return [holderGone(path, record) ? { ...record, stale: true as const } : record]
-    })
-}
-
-function isOld(path: string): boolean {
-  try {
-    return Date.now() - statSync(path).mtimeMs > 5000
-  } catch {
-    return false
-  }
-}
-
-/**
- * The live records of a folder, removing those of dead processes and unreadable leftovers, and
- * forgetting the watches of records gone from it.
- */
-export function reap(directory: string): SlotHolder[] {
-  mkdirSync(directory, { recursive: true })
-  const live: SlotHolder[] = []
-  const names = readdirSync(directory)
-  forgetVanishedWatches(directory, names)
-  for (const name of names) {
-    const path = join(directory, name)
-    const record = readRecord(path)
-    if (record !== undefined && !holderGone(path, record)) live.push(record)
-    else if (record !== undefined || isOld(path)) reapRecord(path)
-  }
-  return live
-}
-
-/** How many slots the records hold together. */
-export const sum = (list: readonly SlotHolder[]): number =>
-  list.reduce((total, r) => total + r.slots, 0)
-/** Whether `a` came before `b` in the queue: the earlier, then the lower token. */
-export const before = (a: SlotHolder, b: SlotHolder): boolean =>
-  a.since < b.since || (a.since === b.since && a.token < b.token)
 
 /** A pool as it stands: its size and setting, what is held and free, its holders and waiters. */
 export interface PoolStatus {
@@ -187,7 +122,10 @@ export interface PoolStatus {
 export function poolStatus(pool: Pool): PoolStatus {
   const { directory, size, source } = pool
   const holders = records(join(directory, 'holders'))
-  const held = sum(holders.filter((h) => h.stale !== true))
+  const held = sum(
+    holders.filter((h) => h.stale !== true),
+    size,
+  )
   return {
     directory,
     size,
@@ -199,11 +137,18 @@ export function poolStatus(pool: Pool): PoolStatus {
   }
 }
 
+/** A pool's size and how it writes an amount of itself, which describing its holders needs. */
+export type Measure = Pick<Pool, 'size' | 'amount'>
+
 /**
  * Who holds the pool, one entry a process and job, since its first grant: `verify (job ID, pid 42,
- * since T) in the main checkout: 4`.
+ * since T) in the main checkout: 4`, or `: 6 GB` of memory.
  */
-export function describeHolders(ws: Workspace, holders: readonly SlotHolder[]): string {
+export function describeHolders(
+  ws: Workspace,
+  holders: readonly SlotHolder[],
+  measure: Measure,
+): string {
   const groups = new Map<
     string,
     { slots: number; since: string; label: (since: string) => string }
@@ -214,14 +159,14 @@ export function describeHolders(ws: Workspace, holders: readonly SlotHolder[]): 
     const key = `${holder.operation}|${job}|${String(holder.pid)}|${place}`
     const group = groups.get(key)
     groups.set(key, {
-      slots: (group?.slots ?? 0) + holder.slots,
+      slots: (group?.slots ?? 0) + holds(holder, measure.size),
       since: group !== undefined && group.since < holder.since ? group.since : holder.since,
       label: (since) =>
         `${holder.operation} (${job}pid ${String(holder.pid)}, since ${since}) in ${place}`,
     })
   }
   return groups.size > 0
-    ? [...groups.values()].map((g) => `${g.label(g.since)}: ${g.slots}`).join('; ')
+    ? [...groups.values()].map((g) => `${g.label(g.since)}: ${measure.amount(g.slots)}`).join('; ')
     : 'nothing'
 }
 
@@ -233,7 +178,89 @@ export function gpuPool(): Pool {
     source: 'the graphics card, two pictures at once or one timed run',
     variable: gpuHeldVariable,
     wanted: () => 'the GPU',
+    amount: String,
     kind: 'gpu',
+  }
+}
+
+/** The variable that sets the memory pool's size in gigabytes; 0 turns memory admission off. */
+export const memoryBudgetVariable = 'GODOT_DEV_MEMORY_BUDGET_GB'
+
+/** What the machine keeps outside engine runs' claims by default: the desktop, the tools, the rest. */
+const reserveBytes = 4 * gib
+
+/** An amount of memory for messages: `24 GB`. */
+const memoryAmount = (bytes: number): string => `${gigabytes(bytes)} GB`
+
+/**
+ * The memory pool's budget in bytes as this process sets it: GODOT_DEV_MEMORY_BUDGET_GB, a finite
+ * number of gigabytes of at least 0 (0 turns admission off), else RAM less 4 GB; 0 usable bytes on
+ * a host with no more RAM than the reserve, so every capped run there takes all of it and runs
+ * alone.
+ */
+function ownBudget(): OwnBudget {
+  const value = setting(memoryBudgetVariable)
+  if (value !== undefined) {
+    const forced = Number(value)
+    if (!Number.isFinite(forced) || forced < 0)
+      throw new ToolError(
+        'INVALID_ARGUMENT',
+        `${memoryBudgetVariable} is ${value}: set it to a number of gigabytes of at least 0 (0 turns memory admission off), or unset it for RAM less ${memoryAmount(reserveBytes)}.`,
+        { [memoryBudgetVariable]: value },
+      )
+    if (forced === 0)
+      return {
+        size: 0,
+        source: `${memoryBudgetVariable}=0, memory admission off`,
+        off: true,
+        forced: true,
+      }
+    return { size: Math.round(forced * gib), source: memoryBudgetVariable, forced: true }
+  }
+  const ram = totalmem()
+  return {
+    size: Math.max(0, ram - reserveBytes),
+    source:
+      ram <= reserveBytes
+        ? `${memoryAmount(ram)} of RAM, no more than the ${memoryAmount(reserveBytes)} reserve, so every capped run runs alone (${memoryBudgetVariable} sets a budget)`
+        : `${memoryAmount(ram)} of RAM less ${memoryAmount(reserveBytes)}`,
+    forced: false,
+  }
+}
+
+/**
+ * The budget the memory pool is judged by, for reports: its live holders' and waiters' while it has
+ * any, unless this process sets its own, else its own. Admission settles it again under the lock.
+ */
+function memoryBudget(directory: string, own: OwnBudget): { size: number; source: string } {
+  if (own.forced) return own
+  const active = [
+    ...records(join(directory, 'holders')),
+    ...records(join(directory, 'waiting')),
+  ].find((r) => r.stale !== true && r.budget !== undefined)?.budget
+  return active ?? own
+}
+
+/**
+ * The machine's engine memory, which every repository and tool shares (memory-lease.ts): its slots
+ * are bytes, and a capped engine run claims its cap of them while it runs. Every launch judges it
+ * by one size and only the first in its queue is admitted.
+ */
+export function memoryPool(): Pool {
+  const directory = join(poolsRoot(), 'memory')
+  const own = ownBudget()
+  const { size, source } = memoryBudget(directory, own)
+  return {
+    directory,
+    size,
+    source,
+    variable: memoryHeldVariable,
+    wanted: (bytes) =>
+      `${memoryAmount(bytes)} of the machine's ${memoryAmount(size)} engine memory`,
+    amount: memoryAmount,
+    kind: 'memory',
+    strict: true,
+    budget: own,
   }
 }
 
@@ -243,18 +270,25 @@ function describeHeld(ws: Workspace, given: Pool): string {
   return `${describeHolders(
     ws,
     pool.holders.filter((h) => h.stale !== true),
-  )} hold (${pool.held} of ${pool.size} held, ${pool.waiting.length} launches queued)`
+    given,
+  )} hold (${given.amount(pool.held)} of ${given.amount(pool.size)} held, ${pool.waiting.length} launches queued)`
 }
 
 /**
  * Why a job waits, for a message: `waiting since T for 3 engine slots, which X hold (pool of 8)`,
- * and for the GPU lease, which Y hold, while a launch of it waits for that.
+ * and for the GPU lease or engine memory, which Y hold, while a launch of it waits for that.
  */
 export function describeWait(
   ws: Workspace,
   given: Pool,
-  waiting: Readonly<{ slots: number; since: string; gpu?: boolean | undefined }>,
+  waiting: Readonly<{
+    slots: number
+    since: string
+    gpu?: boolean | undefined
+    memory?: number | undefined
+  }>,
 ): string {
+  const memory = memoryPool()
   const parts = [
     ...(waiting.slots > 0
       ? [
@@ -262,6 +296,9 @@ export function describeWait(
         ]
       : []),
     ...(waiting.gpu === true ? [`the GPU lease, which ${describeHeld(ws, gpuPool())}`] : []),
+    ...(waiting.memory !== undefined && waiting.memory > 0
+      ? [`${memory.amount(waiting.memory)} of engine memory, which ${describeHeld(ws, memory)}`]
+      : []),
   ]
   return `waiting since ${waiting.since} for ${parts.join(', and for ')}`
 }
@@ -274,6 +311,7 @@ export function poolReport(ws: Workspace, given: Pool): unknown {
     operation: r.operation,
     job: r.job,
     slots: r.slots,
+    amount: given.amount(holds(r, pool.size)),
     pid: r.pid,
     since: r.since,
     ...(r.stale === true ? { stale: true } : {}),
@@ -284,9 +322,10 @@ export function poolReport(ws: Workspace, given: Pool): unknown {
     source: pool.source,
     held: pool.held,
     free: pool.free,
-    summary: `${pool.held} of ${pool.size} slots held by ${describeHolders(
+    summary: `${given.amount(pool.held)} of ${given.amount(pool.size)} held by ${describeHolders(
       ws,
       pool.holders.filter((h) => h.stale !== true),
+      given,
     )}; ${pool.waiting.filter((w) => w.stale !== true).length} launches waiting`,
     holders: pool.holders.map((r) => entry(r)),
     waiting: pool.waiting.map((r) => entry(r)),

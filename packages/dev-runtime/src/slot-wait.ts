@@ -9,7 +9,8 @@ import { appendFileSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 import type { Job } from './jobs.ts'
-import { describeHolders, sum, type SlotHolder } from './slot-pool.ts'
+import { sum, type SlotHolder } from './pool-record.ts'
+import { describeHolders, type Measure } from './slot-pool.ts'
 import { ToolError } from './tool-error.ts'
 import type { Workspace } from './workspace.ts'
 
@@ -55,7 +56,11 @@ export interface Waiter {
   readonly ws: Workspace
   readonly me: SlotHolder
   readonly wanted: string
+  /** The pool's size and how it writes an amount, for naming what the holders hold. */
+  readonly measure: Measure
   readonly deadline: number
+  /** It runs inside an engine's memory claim, so it gave up at once rather than queue. */
+  readonly inClaim: boolean
 }
 
 /** Who holds the slots, by process, operation, job and checkout: a change of these is news. */
@@ -64,8 +69,10 @@ const holderKey = (holders: readonly SlotHolder[]): string =>
     .toSorted()
     .join('\n')
 
-const queuedNote = (ahead: readonly SlotHolder[]): string =>
-  ahead.length > 0 ? `, and ${ahead.length} launches queued before it want ${sum(ahead)}` : ''
+const queuedNote = (ahead: readonly SlotHolder[], { amount, size }: Measure): string =>
+  ahead.length > 0
+    ? `, and ${ahead.length} launches queued before it want ${amount(sum(ahead, size))}`
+    : ''
 
 /** Says what one queued launch waits for, when that is news. */
 export type WaitReporter = (
@@ -90,13 +97,17 @@ export function waitReporter(log: () => string | undefined): WaitReporter {
     const limit = Number.isFinite(waiter.deadline)
       ? `up to ${Math.ceil(Math.max(0, waiter.deadline - now) / 1000)} s more`
       : 'its turn, however long,'
-    const notice = `${me.operation}: waiting ${limit} for ${waiter.wanted}, which ${describeHolders(waiter.ws, holders)} hold${queuedNote(ahead)}.`
-    console.error(notice)
-    const file = log()
-    if (file === undefined) return
-    mkdirSync(dirname(file), { recursive: true })
-    appendFileSync(file, `${new Date().toISOString()} ${notice}\n`)
+    const notice = `${me.operation}: waiting ${limit} for ${waiter.wanted}, which ${describeHolders(waiter.ws, holders, waiter.measure)} hold${queuedNote(ahead, waiter.measure)}.`
+    sayTo(log(), notice)
   }
+}
+
+/** Says `notice` on stderr, and in the log `file` when there is one, as wait notices are said. */
+export function sayTo(file: string | undefined, notice: string): void {
+  console.error(notice)
+  if (file === undefined) return
+  mkdirSync(dirname(file), { recursive: true })
+  appendFileSync(file, `${new Date().toISOString()} ${notice}\n`)
 }
 
 /**
@@ -111,9 +122,12 @@ export function giveUpIfLate(
 ): void {
   if (waited.now < waiter.deadline) return
   const { me } = waiter
+  const why = waiter.inClaim
+    ? ' It runs inside an engine run that holds engine memory, which waits for nothing, so it may not queue.'
+    : ''
   throw new ToolError(
     'RESOURCE_BUSY',
-    `${me.operation} gave up after waiting ${Math.round(waited.ms / 1000)} s for ${waiter.wanted}, which ${describeHolders(waiter.ws, holders)} hold${queuedNote(ahead)}. Wait for them to finish (doctor lists the pool), then run it again; or wait longer: godot-dev's wait input or ${slotWaitVariable}=<seconds> sets the limit, and a run started with job start waits its turn however long.`,
+    `${me.operation} gave up after waiting ${Math.round(waited.ms / 1000)} s for ${waiter.wanted}, which ${describeHolders(waiter.ws, holders, waiter.measure)} hold${queuedNote(ahead, waiter.measure)}.${why} Wait for them to finish (doctor lists the pool), then run it again; or wait longer: godot-dev's wait input or ${slotWaitVariable}=<seconds> sets the limit, and a run started with job start waits its turn however long.`,
     {
       wants: me.slots,
       waitedMs: waited.ms,
