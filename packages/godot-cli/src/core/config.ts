@@ -143,7 +143,7 @@ export const projectConfigSchema = z
           .positive()
           .default(4)
           .describe(
-            `The most GUT processes one run splits its test files across, played at once, each a shard of at least ${minShardFiles} files in its own private project, engine slot and memory claim; fewer when the machine's Godot pool or engine memory has less free as the run starts. Shards are balanced by each file's recent seconds (.tmp/godot-dev/gut-times.jsonl in the main checkout). 1 plays every run in one process. Default 4.`,
+            `The most GUT processes one run splits its test files across, played at once, each a shard of at least ${minShardFiles} files in its own private project, engine slot and memory claim; no more than the machine's Godot pool and engine memory budget hold, whatever is free, as a shard the machine can't start yet queues like any launch; one process inside an engine slot or memory claim the run inherits. Shards are balanced by each file's recent seconds (.tmp/godot-dev/gut-times.jsonl in the main checkout). 1 plays every run in one process. Default 4.`,
           ),
         command: z
           .array(z.string())

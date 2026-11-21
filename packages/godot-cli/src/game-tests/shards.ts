@@ -28,40 +28,85 @@ export function shardCount(files: number, room: Readonly<ShardRoom>): number {
   return Math.max(1, Math.min(...bounds))
 }
 
+/** A shard being filled: its expected seconds, and its files with their places in the run. */
+type Filling = { seconds: number; files: { test: string; index: number }[] }
+
 /**
- * The tests split into `count` shards of even expected seconds: each file weighs its recent median
- * (`times`), a file with none the median of those that have one (1 s when none has), and the
- * heaviest goes first to the lightest shard. Each shard keeps its files in the run's order, and an
- * empty shard is dropped.
+ * The tests split into `count` shards of at least `fewest` files each and of even expected seconds
+ * within that: each file weighs its recent median (`times`), a file with none the median of those
+ * that have one (1 s when none has), and the heaviest goes first to the lightest shard, or to the
+ * lightest still short of `fewest` once the files left are only enough to fill those. There are no
+ * more shards than the files fill to `fewest` each, and each shard keeps its files in the run's
+ * order.
  */
 export function partition(
   tests: readonly string[],
   times: ReadonlyMap<string, number>,
   count: number,
+  fewest: number,
 ): string[][] {
   const known = tests.map((test) => times.get(test)).filter((s) => s !== undefined)
   const unknown = known.length === 0 ? 1 : median(known)
   const weighed = tests
     .map((test, index) => ({ test, index, seconds: times.get(test) ?? unknown }))
     .toSorted((a, b) => b.seconds - a.seconds || a.index - b.index)
-  const shards = Array.from({ length: Math.max(1, count) }, () => ({
-    seconds: 0,
-    files: [] as { test: string; index: number }[],
-  }))
-  for (const file of weighed) {
-    const lightest = shards.reduce((least, shard) =>
-      shard.seconds < least.seconds ? shard : least,
-    )
+  const least = Math.max(1, fewest)
+  const shards: Filling[] = Array.from(
+    { length: Math.max(1, Math.min(count, Math.floor(tests.length / least))) },
+    () => ({ seconds: 0, files: [] }),
+  )
+  weighed.forEach((file, placed) => {
+    const short = shards.filter((shard) => shard.files.length < least)
+    const owed = short.reduce((sum, shard) => sum + least - shard.files.length, 0)
+    const open = weighed.length - placed <= owed ? short : shards
+    const lightest = open.reduce((light, shard) => (shard.seconds < light.seconds ? shard : light))
     lightest.seconds += file.seconds
     lightest.files.push(file)
-  }
+  })
   return shards
     .filter((shard) => shard.files.length > 0)
     .map((shard) => shard.files.toSorted((a, b) => a.index - b.index).map((file) => file.test))
 }
 
-/** One shard's run: its files and how GUT played them. */
-export type ShardRun = Readonly<{ tests: readonly string[]; run: GutRun }>
+/** How a shard ended: played to its run, failed to start, or stopped when a sibling failed. */
+export type ShardEnd<T> =
+  | Readonly<{ kind: 'played'; value: T }>
+  | Readonly<{ kind: 'failed'; error: unknown }>
+  | Readonly<{ kind: 'stopped' }>
+
+/**
+ * Plays `count` shards at once, each given a signal shared by its siblings. A shard that fails as a
+ * whole (its launch rejected, or its run's problem: a crash, a cap, a hang) aborts that signal, so
+ * its siblings leave their queue or are stopped; a failing assertion is a verdict and stops none.
+ * Waits for every shard to end, its cleanup and all, then says how each ended, or throws `signal`'s
+ * reason when the run itself was cancelled.
+ */
+export async function settleShards<T extends Readonly<{ run: GutRun }>>(
+  count: number,
+  signal: AbortSignal,
+  play: (index: number, signal: AbortSignal) => Promise<T>,
+): Promise<ShardEnd<T>[]> {
+  const failed = new AbortController()
+  const shared = AbortSignal.any([signal, failed.signal])
+  const ends = await Promise.all(
+    Array.from({ length: count }, async (_, index): Promise<ShardEnd<T>> => {
+      try {
+        const value = await play(index, shared)
+        if (value.run.problem !== undefined) failed.abort(new Error(`shard ${index + 1} failed`))
+        return { kind: 'played', value }
+      } catch (error) {
+        if (shared.aborted) return { kind: 'stopped' }
+        failed.abort(new Error(`shard ${index + 1} failed`))
+        return { kind: 'failed', error }
+      }
+    }),
+  )
+  signal.throwIfAborted()
+  return ends
+}
+
+/** One shard's run: its files, how GUT played them, and whether a sibling's failure stopped it. */
+export type ShardRun = Readonly<{ tests: readonly string[]; run: GutRun; stopped?: boolean }>
 
 /** Where the merged run's log and report are, its seconds, and its log's grep lines. */
 export type MergedOutputs = Readonly<{
@@ -90,8 +135,9 @@ function named(
 
 /**
  * The shards' runs as one, as a single process's would read: every file's verdict in the run's
- * order, each shard's problem under its name (a hang, leak at exit or exit no failure explains in
- * any fails the whole), the first failing exit, and the merged log and report.
+ * order, each shard's problem under its name (a hang, leak at exit, exit no failure explains or
+ * launch rejected in any fails the whole) followed by the shards that failure stopped, the first
+ * failing exit, and the merged log and report.
  */
 export function mergeRuns(
   order: readonly string[],
@@ -100,7 +146,14 @@ export function mergeRuns(
 ): GutRun {
   const verdicts = new Map(shards.flatMap(({ run }) => run.results.map((r) => [r.test, r])))
   const kept = shards.flatMap(({ run }) => (run.kept === undefined ? [] : [run.kept]))
-  const problem = named(shards, (run) => run.problem, '; ')
+  const stopped = shards.flatMap(({ tests, stopped: was }, i) =>
+    was === true ? [shardName(i, shards.length, tests.length)] : [],
+  )
+  const parts = [
+    named(shards, (run) => run.problem, '; '),
+    stopped.length === 0 ? undefined : `stopped when it failed: ${stopped.join(', ')}`,
+  ].filter((part) => part !== undefined)
+  const problem = parts.length === 0 ? undefined : parts.join('; ')
   const backtrace = named(shards, (run) => run.backtrace, '\n\n')
   return {
     results: order.flatMap((test) => {

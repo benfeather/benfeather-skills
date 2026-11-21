@@ -6,9 +6,9 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { gutTimes, gutTimesFile, recordGutTimes } from '../../src/game-tests/gut-times.ts'
-import { mergeJunit, parseJunit, type GateTestResult } from '../../src/game-tests/junit.ts'
-import type { GutRun } from '../../src/game-tests/run.ts'
+import { mergeJunit, parseJunit } from '../../src/game-tests/junit.ts'
 import { mergeRuns, partition, shardCount } from '../../src/game-tests/shards.ts'
+import { run, verdict } from '../support/gut-run.ts'
 
 const room = { most: 4, fewest: 10, slots: 8, claims: 8 }
 
@@ -43,7 +43,7 @@ describe('partition', () => {
       ['g', 1],
       ['h', 2],
     ])
-    const shards = partition(tests, times, 2)
+    const shards = partition(tests, times, 2, 1)
     expect(shards).toHaveLength(2)
     expect(shards.flat().toSorted((a, b) => a.localeCompare(b))).toEqual(tests)
     for (const shard of shards) expect(shard).toEqual(tests.filter((t) => shard.includes(t)))
@@ -59,36 +59,51 @@ describe('partition', () => {
       ['p', 2],
       ['q', 2],
     ])
-    const shards = partition(['big', 'p', 'q', 'x', 'y'], times, 2)
+    const shards = partition(['big', 'p', 'q', 'x', 'y'], times, 2, 1)
     expect(shards).toEqual([['big'], ['p', 'q', 'x', 'y']])
     // With no history at all, every file weighs the same and the shards split by count.
-    const even = partition(['a', 'b', 'c', 'd', 'e'], new Map(), 2).map((s) => s.length)
+    const even = partition(['a', 'b', 'c', 'd', 'e'], new Map(), 2, 1).map((s) => s.length)
     expect(even.toSorted((a, b) => a - b)).toEqual([2, 3])
   })
 
-  it('drops the shards left empty', () => {
-    expect(partition(['a'], new Map(), 3)).toEqual([['a']])
+  it('makes no more shards than the files fill to the fewest each', () => {
+    expect(partition(['a'], new Map(), 3, 1)).toEqual([['a']])
+    const tests = Array.from({ length: 15 }, (_, i) => `t${i}`)
+    expect(partition(tests, new Map(), 2, 10)).toEqual([tests])
   })
 })
 
-/** A file's verdict: passed, or failed with one failure. */
-function verdict(test: string, ok = true): GateTestResult {
-  return { test, ok, ran: 2, passed: ok ? 2 : 1, seconds: 0.5, failures: ok ? [] : [`${test}: x`] }
-}
+describe('partition’s fewest files', () => {
+  it('gives every shard at least the fewest files over many selections, balancing seconds within', () => {
+    const random = seeded(231)
+    for (let selection = 0; selection < 500; selection++) {
+      const files = 20 + Math.floor(random() * 60)
+      const tests = Array.from({ length: files }, (_, i) => `t${String(i).padStart(2, '0')}`)
+      // Heavy-tailed seconds, as a real suite's: most files light, a few dominating.
+      const times = new Map(tests.map((test) => [test, 0.1 + random() ** 4 * 60]))
+      const count = Math.min(4, Math.floor(files / 10))
+      const shards = partition(tests, times, count, 10)
+      expect(shards).toHaveLength(count)
+      for (const shard of shards) {
+        expect(shard.length).toBeGreaterThanOrEqual(10)
+        expect(shard).toEqual(tests.filter((test) => shard.includes(test)))
+      }
+      expect(shards.flat().toSorted((a, b) => a.localeCompare(b))).toEqual(tests)
+    }
+    // Within the minimum, seconds still decide: the one heavy file shares its shard with the
+    // fewest light ones.
+    const tests = Array.from({ length: 20 }, (_, i) => `t${String(i).padStart(2, '0')}`)
+    const shards = partition(tests, new Map([['t00', 100]]), 2, 10)
+    expect(shards.map((shard) => shard.length)).toEqual([10, 10])
+  })
+})
 
-/** A shard's run of `tests`, every one passing unless changed. */
-function run(tests: readonly string[], changes: Partial<GutRun> = {}): GutRun {
-  return {
-    results: tests.map((test) => verdict(test)),
-    problem: undefined,
-    exitCode: 0,
-    timedOut: false,
-    seconds: 10,
-    log: '/job/logs/gut-x.log',
-    junit: '/job/logs/gut-x.junit.xml',
-    hasBacktrace: false,
-    hasStacks: false,
-    ...changes,
+/** A seeded pseudo-random source in [0, 1), so a failing selection reproduces. */
+function seeded(seed: number): () => number {
+  let state = seed
+  return () => {
+    state = (state * 1_103_515_245 + 12_345) % 2 ** 31
+    return state / 2 ** 31
   }
 }
 
@@ -162,7 +177,7 @@ describe('mergeJunit', () => {
 })
 
 describe('gut times', () => {
-  it('keeps each file’s median of its last five plays, skipping torn lines and unrun files', () => {
+  it('keeps each file’s median of its last five plays, skipping invalid lines and unrun files', () => {
     const ws = { mainRoot: mkdtempSync(join(tmpdir(), 'gut-times-')) }
     expect(gutTimes(ws).size).toBe(0)
     for (const seconds of [100, 1, 2, 3, 4, 5])
@@ -170,7 +185,19 @@ describe('gut times', () => {
         { ...verdict('tests/a_test.gd'), seconds },
         { ...verdict('tests/none_test.gd'), ran: 0 },
       ])
-    writeFileSync(gutTimesFile(ws), `${readFileSync(gutTimesFile(ws), 'utf8')}{"test": torn\n`)
+    const invalid = [
+      '{"test": torn',
+      '{"test":"tests/a_test.gd","seconds":-1,"at":"2026-11-22T00:00:00.000Z"}',
+      '{"test":"tests/a_test.gd","seconds":1e999,"at":"2026-11-22T00:00:00.000Z"}',
+      '{"test":"tests/a_test.gd","seconds":"9","at":"2026-11-22T00:00:00.000Z"}',
+      '{"test":"tests/a_test.gd","seconds":9}',
+      '{"test":"tests/a_test.gd","seconds":9,"at":"yesterday"}',
+      '{"test":7,"seconds":9,"at":"2026-11-22T00:00:00.000Z"}',
+    ]
+    writeFileSync(
+      gutTimesFile(ws),
+      `${readFileSync(gutTimesFile(ws), 'utf8')}${invalid.join('\n')}\n`,
+    )
     expect(gutTimes(ws)).toEqual(new Map([['tests/a_test.gd', 3]]))
   })
 })

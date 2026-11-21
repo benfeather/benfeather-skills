@@ -1,6 +1,6 @@
-// A GUT run's shard plan: how many shards the machine has room for as it starts, and their files.
+// A GUT run's shard plan: how many shards the machine has room for, and their files.
 
-import { memoryPool, poolStatus } from 'dev-runtime'
+import { inheritsGrant, memoryPool, poolStatus } from 'dev-runtime'
 
 import { config, minShardFiles } from '../core/config.ts'
 import { engineMemory, godotPool } from '../core/engine-limits.ts'
@@ -27,9 +27,12 @@ function shardRoom(ctx: Context): ShardRoom {
 }
 
 /**
- * The tests split into the shards this run plays: one for a small run, see shardCount and
- * partition.
+ * The tests split into the shards this run plays: one for a small run, and one for a run inside an
+ * engine slot or memory claim it inherits (merge-tests inside a held grant), whose processes would
+ * all share that one grant; else see shardCount and partition.
  */
 export function planShards(ctx: Context, tests: readonly string[]): string[][] {
-  return partition(tests, gutTimes(ctx.ws), shardCount(tests.length, shardRoom(ctx)))
+  if (inheritsGrant(godotPool(ctx.ws), ctx.env) || inheritsGrant(memoryPool(), ctx.env))
+    return [[...tests]]
+  return partition(tests, gutTimes(ctx.ws), shardCount(tests.length, shardRoom(ctx)), minShardFiles)
 }

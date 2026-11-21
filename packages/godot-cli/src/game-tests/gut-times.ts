@@ -7,17 +7,19 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import type { Workspace } from 'dev-runtime'
+import { z } from 'zod'
 
 import { appendHistory } from '../core/history-file.ts'
 import { median } from '../scene/motion.ts'
 import type { GateTestResult } from './junit.ts'
 
 /** One file's play: its path under the project, its test functions' seconds, and when. */
-interface GutTime {
-  readonly test: string
-  readonly seconds: number
-  readonly at: string
-}
+const gutTime = z.object({
+  test: z.string(),
+  seconds: z.number().nonnegative().refine(Number.isFinite),
+  at: z.iso.datetime(),
+})
+type GutTime = z.infer<typeof gutTime>
 
 /** The plays a file's median is taken over: recent enough to follow a file as it changes. */
 const recentPlays = 5
@@ -41,18 +43,10 @@ export function recordGutTimes(
   appendHistory(gutTimesFile(ws), lines, { trimBytes, keptLines })
 }
 
-/** Whether a parsed line is a play. */
-function isTime(value: unknown): value is GutTime {
-  if (typeof value !== 'object' || value === null) return false
-  const time = value as Partial<Record<keyof GutTime, unknown>>
-  return typeof time.test === 'string' && typeof time.seconds === 'number'
-}
-
-/** The parsed play on a line, or undefined for a torn or foreign one. */
+/** The play on a line, or undefined for a torn, foreign or invalid one. */
 function parseLine(line: string): GutTime | undefined {
   try {
-    const value: unknown = JSON.parse(line)
-    return isTime(value) ? value : undefined
+    return gutTime.safeParse(JSON.parse(line)).data
   } catch {
     return undefined
   }

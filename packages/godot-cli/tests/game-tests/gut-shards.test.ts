@@ -2,8 +2,10 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { withSlots } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
+import { godotPool } from '../../src/core/engine-limits.ts'
 import { execute } from '../../src/core/operations.ts'
 import '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
@@ -14,6 +16,7 @@ afterEach(() => {
   delete process.env['GODOT']
   delete process.env['GODOT_DEV_SLOTS']
   delete process.env['CHECK_TEST_LIMIT']
+  delete process.env['GODOT_DEV_SLOTS_HELD']
 })
 
 /** A fixture of `count` passing test files and `extra` ones, sharded at most `shards` ways. */
@@ -81,6 +84,21 @@ it.skipIf(!isolation)(
     expect(details.passed).toBeGreaterThanOrEqual(11)
     // A run with a problem keeps no seconds.
     expect(existsSync(join(f.ws.root, '.tmp/godot-dev/gut-times.jsonl'))).toBe(false)
+  },
+  60_000,
+)
+
+it.skipIf(!isolation)(
+  'a run inside an engine slot it inherits plays in one process, not shards sharing the grant',
+  async () => {
+    const f = wideRun(24, 2)
+    const inside = await withSlots(f.ws, 1, { pool: godotPool(f.ws) }, (env) => {
+      process.env['GODOT_DEV_SLOTS_HELD'] = env['GODOT_DEV_SLOTS_HELD']
+      return execute('test', {}, f.ws.root)
+    })
+    expect(inside.error).toBeNull()
+    expect(inside.data).toMatchObject({ passed: 24 })
+    expect(inside.data).not.toHaveProperty('shards')
   },
   60_000,
 )

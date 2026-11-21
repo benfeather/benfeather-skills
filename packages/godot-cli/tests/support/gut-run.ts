@@ -1,0 +1,24 @@
+// A GUT run and its files' verdicts, as tests of merged and settled shards build them.
+import type { GateTestResult } from '../../src/game-tests/junit.ts'
+import type { GutRun } from '../../src/game-tests/run.ts'
+
+/** A file's verdict: passed, or failed with one failure. */
+export function verdict(test: string, ok = true): GateTestResult {
+  return { test, ok, ran: 2, passed: ok ? 2 : 1, seconds: 0.5, failures: ok ? [] : [`${test}: x`] }
+}
+
+/** A shard's run of `tests`, every one passing unless changed. */
+export function run(tests: readonly string[], changes: Partial<GutRun> = {}): GutRun {
+  return {
+    results: tests.map((test) => verdict(test)),
+    problem: undefined,
+    exitCode: 0,
+    timedOut: false,
+    seconds: 10,
+    log: '/job/logs/gut-x.log',
+    junit: '/job/logs/gut-x.junit.xml',
+    hasBacktrace: false,
+    hasStacks: false,
+    ...changes,
+  }
+}
