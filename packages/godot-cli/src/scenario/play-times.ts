@@ -3,19 +3,12 @@
 // recipe is seen before it holds up everyone's runs. One JSON line a play; a line is short enough
 // that concurrent appends from several checkouts never interleave.
 
-import {
-  appendFileSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs'
-import { dirname, join } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 import type { Workspace } from 'dev-runtime'
 
+import { appendHistory } from '../core/history-file.ts'
 import { median } from '../scene/motion.ts'
 import { runRender } from './plan.ts'
 import type { RecipeView } from './recipes.ts'
@@ -58,15 +51,7 @@ export const playTimesFile = (ws: Pick<Workspace, 'mainRoot'>): string =>
 
 /** Appends one play to the history, trimming it once it grows past its size. */
 export function recordPlayTime(ws: Pick<Workspace, 'mainRoot'>, play: PlayTime): void {
-  const file = playTimesFile(ws)
-  mkdirSync(dirname(file), { recursive: true })
-  appendFileSync(file, `${JSON.stringify(play)}\n`)
-  if (statSync(file).size <= trimBytes) return
-  const kept = readFileSync(file, 'utf8').trimEnd().split('\n').slice(-keptLines)
-  // A play appended between the read and the rename is lost: the history is advisory.
-  const scratch = `${file}.${String(process.pid)}`
-  writeFileSync(scratch, `${kept.join('\n')}\n`)
-  renameSync(scratch, file)
+  appendHistory(playTimesFile(ws), [JSON.stringify(play)], { trimBytes, keptLines })
 }
 
 /** Whether a parsed line is a play, so a torn or foreign line is skipped. */

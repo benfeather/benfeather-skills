@@ -3,24 +3,17 @@
 // JSON line a file a run, appended a run at a time; the history is advisory, so a torn or foreign
 // line is skipped and a line lost to a concurrent trim costs only balance.
 
-import {
-  appendFileSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs'
-import { dirname, join } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 import type { Workspace } from 'dev-runtime'
 
+import { appendHistory } from '../core/history-file.ts'
 import { median } from '../scene/motion.ts'
 import type { GateTestResult } from './junit.ts'
 
 /** One file's play: its path under the project, its test functions' seconds, and when. */
-export interface GutTime {
+interface GutTime {
   readonly test: string
   readonly seconds: number
   readonly at: string
@@ -45,15 +38,7 @@ export function recordGutTimes(
   const lines = results
     .filter((r) => r.ran > 0)
     .map((r) => JSON.stringify({ test: r.test, seconds: r.seconds, at } satisfies GutTime))
-  if (lines.length === 0) return
-  const file = gutTimesFile(ws)
-  mkdirSync(dirname(file), { recursive: true })
-  appendFileSync(file, `${lines.join('\n')}\n`)
-  if (statSync(file).size <= trimBytes) return
-  const kept = readFileSync(file, 'utf8').trimEnd().split('\n').slice(-keptLines)
-  const scratch = `${file}.${String(process.pid)}`
-  writeFileSync(scratch, `${kept.join('\n')}\n`)
-  renameSync(scratch, file)
+  appendHistory(gutTimesFile(ws), lines, { trimBytes, keptLines })
 }
 
 /** Whether a parsed line is a play. */
