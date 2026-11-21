@@ -214,6 +214,8 @@ it('--no-refresh leaves the editor alone and names the refresh calls still to ma
 it('a branch whose profile has a smoke suite plays it after the gate, before the first push', async () => {
   const r = repos()
   const scenarios = { manifest: 'recipes.json', runner: 'drive.gd', suites: { smoke: ['a'] } }
+  const a = { script: 'a.gd', args: [], alone: false, early: 0, late: null, lateWait: 1 }
+  commit(r.wt, 'recipes.json', JSON.stringify({ a }))
   commit(r.wt, 'godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', scenarios }))
   const refused = await merge(r, pr, { FAKE_SMOKE_EXIT: '1' })
   expect(refused.error?.code).toBe('SMOKE_FAILED')
@@ -221,6 +223,6 @@ it('a branch whose profile has a smoke suite plays it after the gate, before the
   expect(pushed(r)).toBe(false)
   await merge(r, { ...pr, humanCheck: true })
   expect(pushed(r)).toBe(true)
-  const gateAndSmoke = ['verify --json', 'scenario run smoke --json']
+  const gateAndSmoke = ['verify --json', 'scenario run a --json']
   expect(gateRuns(r)).toEqual([...gateAndSmoke, ...gateAndSmoke])
 })

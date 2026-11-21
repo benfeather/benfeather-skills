@@ -137,9 +137,10 @@ it('merge keeps the checks selected by shared-file discovery outside the smoke s
     smoke,
     smokeWhen: [],
     forced: false,
+    sweeps: false,
     affected: (paths) => affectedScenarios(paths, recipes, () => loads, { ...none, smoke }),
   })
-  expect(choice).toMatchObject({ suite: null, scenarios: ['nest', 'hive'] })
+  expect(choice).toMatchObject({ suite: 'smoke', scenarios: ['nest', 'hive'] })
   expect(choice.reason).toContain(lobby)
 })
 

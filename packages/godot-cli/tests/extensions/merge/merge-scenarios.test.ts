@@ -1,6 +1,6 @@
 import { git } from 'dev-runtime'
-// merge's choice of the scenarios a branch plays before it lands: those its diff affects, the
-// whole smoke suite where discovery is blind, or none.
+// merge's choice of the scenarios a branch plays before it lands: those its diff affects, with the
+// whole smoke suite added where discovery is blind and the sweeps it reaches given --sweeps.
 import { afterEach, expect, it } from 'vitest'
 
 import { addSuite, chooseScenarios } from '../../../src/extensions/merge/merge-scenarios.ts'
@@ -24,19 +24,27 @@ afterEach(() => {
 const smoke = ['grey_box', 'sentry']
 const smokeWhen = ['game/main/**', 'project.godot', 'tests/scenarios/**', 'tools/**']
 
-/** What scenario affected says of each path: hive.gd is the hive's, docs and the lobby are apart. */
+/**
+ * What scenario affected says of each path: hive.gd is the hive check's and the swarm sweep's,
+ * every check loads the lobby (adding the smoke suite), docs are apart.
+ */
 function affected(paths: readonly string[]): Affected {
   const hive = paths.filter((path) => path.startsWith('game/hive/'))
+  const lobby = paths.filter((path) => path === 'game/lobby.gd')
   return {
-    scenarios: hive.length > 0 ? [{ name: 'hive', files: hive }] : [],
-    everyScenario: paths.filter((path) => path === 'game/lobby.gd'),
+    scenarios: [
+      ...smoke.flatMap((name) => (lobby.length > 0 ? [{ name, files: lobby }] : [])),
+      ...(hive.length > 0 ? [{ name: 'hive', files: hive }] : []),
+    ],
+    everyScenario: lobby,
+    ...(lobby.length > 0 ? { everyScenarioFallback: 'smoke' as const } : {}),
     noScenario: paths.filter((path) => path.startsWith('docs/')),
-    sweeps: [],
+    sweeps: hive.length > 0 ? [{ name: 'swarm', files: hive }] : [],
   }
 }
 
-const choose = (paths: readonly string[], forced = false) =>
-  chooseScenarios({ paths, smoke, smokeWhen, forced, affected })
+const choose = (paths: readonly string[], forced = false, sweeps = false) =>
+  chooseScenarios({ paths, smoke, smokeWhen, forced, sweeps, affected })
 
 it('a diff of docs alone plays no scenario, and says why', () => {
   const choice = choose(['docs/agents/orchestrator.md', 'README.md'])
@@ -44,7 +52,7 @@ it('a diff of docs alone plays no scenario, and says why', () => {
   expect(choice.reason).toContain('No scenario')
 })
 
-it('a feature script plays the scenarios scenario affected names for it, not the suite', () => {
+it('a feature script plays the checks scenario affected names for it, not the suite or a sweep', () => {
   const choice = choose(['game/hive/queen.gd', 'docs/hive.md'])
   expect(choice).toMatchObject({ suite: null, scenarios: ['hive'] })
   expect(choice.reason).toContain('hive')
@@ -57,20 +65,40 @@ it('a path matching smokeWhen plays the whole smoke suite, naming the path and i
   expect(choice.reason).toContain('tools/**')
 })
 
-it('a diff mixing docs, a feature script and a smokeWhen path plays the whole smoke suite', () => {
+it('a smokeWhen path adds the whole smoke suite to the checks the rest of the diff reaches', () => {
   const choice = choose(['docs/hive.md', 'game/hive/queen.gd', 'game/main/main.gd'])
-  expect(choice).toMatchObject({ suite: 'smoke', scenarios: smoke })
+  expect(choice.suite).toBe('smoke')
+  expect(choice.scenarios).toEqual(expect.arrayContaining([...smoke, 'hive']))
   expect(choice.reason).toContain('game/main/main.gd')
+  expect(choice.reason).toContain('hive')
 })
 
-it('a file every scenario loads plays the whole smoke suite, as discovery names none', () => {
-  expect(choose(['game/lobby.gd', 'game/hive/queen.gd'])).toMatchObject({ suite: 'smoke' })
+it('a file every scenario loads plays the smoke suite and the checks covering the rest', () => {
+  const choice = choose(['game/lobby.gd', 'game/hive/queen.gd'])
+  expect(choice.suite).toBe('smoke')
+  expect(choice.scenarios).toEqual(expect.arrayContaining([...smoke, 'hive']))
 })
 
-it('forced, any diff plays the whole smoke suite', () => {
-  const choice = choose(['docs/hive.md'], true)
-  expect(choice).toMatchObject({ suite: 'smoke', scenarios: smoke })
-  expect(choice.reason).toContain('--smoke')
+it('forced, any diff plays the whole smoke suite, and the checks the diff reaches beside it', () => {
+  const docs = choose(['docs/hive.md'], true)
+  expect(docs).toMatchObject({ suite: 'smoke', scenarios: smoke })
+  expect(docs.reason).toContain('--smoke')
+  expect(choose(['game/hive/queen.gd'], true).scenarios).toEqual(
+    expect.arrayContaining([...smoke, 'hive']),
+  )
+})
+
+it('--sweeps adds the sweeps scenario affected names for the diff, once each', () => {
+  const choice = choose(['game/hive/queen.gd', 'game/hive/drone.gd'], false, true)
+  expect(choice.scenarios).toEqual(expect.arrayContaining(['hive', 'swarm']))
+  expect(new Set(choice.scenarios).size).toBe(choice.scenarios.length)
+  expect(choice.reason).toContain('swarm')
+})
+
+it('--sweeps on a diff that reaches no sweep adds none, and says so', () => {
+  const choice = choose(['docs/hive.md'], false, true)
+  expect(choice.scenarios).toEqual([])
+  expect(choice.reason).toContain('--sweeps')
 })
 
 it('without smokeWhen in the profile, every change plays the whole smoke suite', () => {
@@ -79,6 +107,7 @@ it('without smokeWhen in the profile, every change plays the whole smoke suite',
     smoke,
     smokeWhen: ['**'],
     forced: false,
+    sweeps: false,
     affected,
   })
   expect(choice).toMatchObject({ suite: 'smoke' })
@@ -120,7 +149,7 @@ function profiled() {
   return r
 }
 
-it("merge plays the branch's affected scenarios, never a sweep, and says which and why", async () => {
+it("merge plays the branch's affected scenarios, no sweep unasked, and says which and why", async () => {
   const r = profiled()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   const result = await merge(r, { ...pr, keep: true })
@@ -140,7 +169,16 @@ it('merge plays no scenario for a docs-only branch; --smoke plays the suite anyw
   commit(other.wt, 'docs/a.md', '# A\n')
   const forced = await merge(other, { ...pr, smoke: true, keep: true })
   expect(forced.error).toBeNull()
-  expect(gateRuns(other)).toContain('scenario run smoke --json')
+  expect(gateRuns(other)).toContain('scenario run a b --json')
+})
+
+it('merge --sweeps plays the sweeps the diff reaches beside its checks, in one run', async () => {
+  const r = profiled()
+  commit(r.wt, 'game/b.gd', 'extends Node\n')
+  const result = await merge(r, { ...pr, sweeps: true, keep: true })
+  expect(result.error).toBeNull()
+  expect(gateRuns(r)).toContain('scenario run a s --json')
+  expect(result.data).toMatchObject({ scenarios: { scenarios: ['a', 's'] } })
 })
 
 it('a branch holding master that its agent pushed itself still passes the gate and plays its scenarios', async () => {

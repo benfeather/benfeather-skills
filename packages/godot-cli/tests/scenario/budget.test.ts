@@ -66,7 +66,7 @@ it('a check is held to the 30 s budget, a shot scenario to the 90 s one; a sweep
   // A drawn run holds the GPU while it plays: a shot scenario has a budget of its own.
   const shot = await execute('scenario run', { names: ['shot'], plan: true }, f.ws.root)
   expect(shot.data).toMatchObject([{ timeout: 90, budget: 'shots' }])
-  // A shot set a human judges is a sweep, which merge and affected never pick: no budget.
+  // A shot set a human judges is a sweep, which merge plays only given --sweeps: no budget.
   const shotSet = await execute('scenario run', { names: ['shotSet'], plan: true }, f.ws.root)
   expect(shotSet.data).toMatchObject([{ timeout: 480 }])
   expect(shotSet.data).toEqual(unbudgeted(1))

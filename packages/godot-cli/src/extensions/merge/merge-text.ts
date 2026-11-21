@@ -69,7 +69,7 @@ function scenariosLine(choice: NonNullable<MergeReport['scenarios']>): string {
   const played =
     choice.scenarios.length === 0
       ? 'Played no scenarios'
-      : `Played ${choice.suite ?? 'scenarios'} (${choice.scenarios.join(', ')})`
+      : `Played scenarios (${choice.scenarios.join(', ')})`
   return `${played}: ${choice.reason}`
 }
 

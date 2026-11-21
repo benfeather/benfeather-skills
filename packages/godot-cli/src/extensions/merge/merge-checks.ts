@@ -84,14 +84,13 @@ async function runScenarios(
 ): Promise<ScenarioChoice | null> {
   const choice = mergeScenarios(ctx, at.worktree, at.target, {
     forced: input.smoke,
+    sweeps: input.sweeps,
     suite: input.suite,
   })
   if (choice === null || choice.scenarios.length === 0) return choice
-  // scenario run picks each one's render: checks headless, a recipe that takes shots on the GPU.
-  const names =
-    choice.suite !== null && choice.addedSuite === undefined ? [choice.suite] : choice.scenarios
+  // scenario run picks each one's render: checks headless, shots and sweeps as their recipes draw.
   await runStep(ctx, report, at, {
-    args: ['scenario', 'run', ...names],
+    args: ['scenario', 'run', ...choice.scenarios],
     log: 'smoke',
     parse: exitOnly,
     what: `Its scenarios (${choice.scenarios.join(', ')}; ${choice.reason})`,

@@ -42,8 +42,10 @@ export interface MergeInput extends PrFields {
   readonly humanCheck: boolean
   readonly noRefresh: boolean
   readonly keep: boolean
-  /** Play the whole smoke suite whatever the branch changed. */
+  /** Add the whole smoke suite to the scenarios the diff calls for, whatever the branch changed. */
   readonly smoke: boolean
+  /** Play the sweeps scenario affected names for the diff too. */
+  readonly sweeps: boolean
   /** A profile suite to play beside the scenarios the diff calls for, such as the always-run set. */
   readonly suite?: string | undefined
   readonly wait: number

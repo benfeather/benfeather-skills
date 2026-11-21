@@ -13,11 +13,14 @@ import { scenarioRecipes } from '../../scenario/recipes.ts'
 
 /** The scenarios merge plays on a branch before it lands, and why. */
 export interface ScenarioChoice {
-  /** Smoke when it plays the whole smoke suite, else null: it plays the scenarios named. */
+  /** Smoke when the choice holds the whole smoke suite, else null. */
   readonly suite: 'smoke' | null
-  /** The scenarios it plays, by name: the smoke suite's, the diff's affected ones, or none. */
+  /**
+   * The scenarios it plays, by name: the smoke suite's when it is added, the checks scenario
+   * affected names for the diff, and with --sweeps the sweeps it names; or none.
+   */
   readonly scenarios: readonly string[]
-  /** Why, in one line. */
+  /** Why, in a sentence for each source. */
   readonly reason: string
   /** The profile suite --suite played beside the diff's choice, when given. */
   readonly addedSuite?: string
@@ -27,13 +30,19 @@ export interface ChoiceInput {
   /** The files the branch changed against the commit it lands on. */
   readonly paths: readonly string[]
   readonly smoke: readonly string[]
-  /** Globs of the paths whose change plays the whole smoke suite (scenarios.smokeWhen). */
+  /** Globs of the paths whose change adds the whole smoke suite (scenarios.smokeWhen). */
   readonly smokeWhen: readonly string[]
-  /** --smoke: play the whole suite whatever the diff. */
+  /** --smoke: add the whole suite whatever the diff. */
   readonly forced: boolean
-  /** What scenario affected says of the paths; called only when no smokeWhen glob matches. */
+  /** --sweeps: play the sweeps scenario affected names for the paths too. */
+  readonly sweeps: boolean
+  /** What scenario affected says of the paths. */
   readonly affected: (paths: readonly string[]) => Affected
 }
+
+const nothing: Affected = { scenarios: [], everyScenario: [], noScenario: [], sweeps: [] }
+
+const namesOf = (found: readonly { readonly name: string }[]) => found.map(({ name }) => name)
 
 const listed = (paths: readonly string[]) =>
   paths.length > 1 ? `${paths[0]} (and ${paths.length - 1} more)` : (paths[0] ?? '')
@@ -48,47 +57,54 @@ function blindSpot(paths: readonly string[], globs: readonly string[]) {
   return null
 }
 
+/** Why the whole smoke suite is added whatever discovery names, or null when nothing asks for it. */
+function smokeCause(input: ChoiceInput): string | null {
+  if (input.forced) return '--smoke given'
+  const blind = blindSpot(input.paths, input.smokeWhen)
+  return blind === null ? null : `${blind.path} matches scenarios.smokeWhen's ${blind.glob}`
+}
+
+/** What scenario affected names for the paths, as a sentence. */
+function affectedSentence(found: Affected, count: number): string {
+  const names = namesOf(found.scenarios).join(', ')
+  if (found.everyScenario.length > 0) {
+    const selection =
+      found.everyScenarioFallback === 'all' ? 'all check scenarios' : 'the smoke suite'
+    return `Every scenario loads ${listed(found.everyScenario)}: scenario affected names ${selection} and the checks covering it (${names}).`
+  }
+  if (names === '') return `No scenario covers or loads the ${count} changed files.`
+  return `scenario affected names ${names} for the ${count} changed files.`
+}
+
+/** What --sweeps adds, as a sentence. */
+const sweepsSentence = (sweeps: readonly string[]) =>
+  sweeps.length === 0
+    ? '--sweeps: scenario affected names no sweep for them.'
+    : `--sweeps adds the sweeps it names: ${sweeps.join(', ')}.`
+
 /**
- * The scenarios a diff plays: the whole smoke suite when forced, when a path matches smokeWhen
- * (what affected-scenario discovery can't see through). Otherwise, play the checks scenario
- * affected names, including the fallback and declared matches for files every check loads.
+ * The scenarios a diff plays: the checks scenario affected names for it (the smoke suite among
+ * them for a file every check loads), with the whole smoke suite added when forced or when a path
+ * matches smokeWhen (what affected-scenario discovery can't see through), and with --sweeps the
+ * sweeps it names.
  */
 export function chooseScenarios(input: ChoiceInput): ScenarioChoice {
-  const suite = (reason: string): ScenarioChoice => ({
-    suite: 'smoke',
-    scenarios: input.smoke,
-    reason: `${reason}: the whole smoke suite.`,
-  })
-  if (input.forced) return suite('--smoke given')
-  const blind = blindSpot(input.paths, input.smokeWhen)
-  if (blind) return suite(`${blind.path} matches scenarios.smokeWhen's ${blind.glob}`)
-  const found =
-    input.paths.length > 0
-      ? input.affected(input.paths)
-      : { scenarios: [], everyScenario: [], noScenario: [], sweeps: [] }
-  const names = found.scenarios.map((scenario) => scenario.name)
-  if (found.everyScenario.length > 0) {
-    const reason = `Every scenario loads ${listed(found.everyScenario)}`
-    const onlySmoke =
-      names.every((name) => input.smoke.includes(name)) &&
-      input.smoke.every((name) => names.includes(name))
-    if (found.everyScenarioFallback === undefined || onlySmoke) return suite(reason)
-    const selection =
-      found.everyScenarioFallback === 'smoke'
-        ? 'the smoke suite and additional affected checks'
-        : 'all check scenarios'
-    return { suite: null, scenarios: names, reason: `${reason}: ${selection}.` }
-  }
-  if (names.length === 0)
-    return {
-      suite: null,
-      scenarios: [],
-      reason: `No scenario covers or loads the ${input.paths.length} changed files: none played.`,
-    }
+  const found = input.paths.length > 0 ? input.affected(input.paths) : nothing
+  const cause = smokeCause(input)
+  const sweeps = input.sweeps ? namesOf(found.sweeps) : []
+  const scenarios = [
+    ...new Set([...(cause === null ? [] : input.smoke), ...namesOf(found.scenarios), ...sweeps]),
+  ]
+  const sentences = [
+    ...(cause === null ? [] : [`${cause}: the whole smoke suite.`]),
+    affectedSentence(found, input.paths.length),
+    ...(input.sweeps ? [sweepsSentence(sweeps)] : []),
+    ...(scenarios.length === 0 ? ['None played.'] : []),
+  ]
   return {
-    suite: null,
-    scenarios: names,
-    reason: `scenario affected names ${names.join(', ')} for the ${input.paths.length} changed files; smokeWhen matches none.`,
+    suite: cause !== null || found.everyScenarioFallback === 'smoke' ? 'smoke' : null,
+    scenarios,
+    reason: sentences.join(' '),
   }
 }
 
@@ -106,9 +122,13 @@ export function addSuite(
   }
 }
 
-/** What the run asks for: --smoke, and the profile suite --suite plays beside the diff's choice. */
+/**
+ * What the run asks for: --smoke, --sweeps, and the profile suite --suite plays beside the diff's
+ * choice.
+ */
 export interface ScenarioAsk {
   readonly forced: boolean
+  readonly sweeps: boolean
   readonly suite: string | undefined
 }
 
@@ -144,6 +164,7 @@ export function mergeScenarios(
     smoke,
     smokeWhen: profile.smokeWhen,
     forced: ask.forced,
+    sweeps: ask.sweeps,
     affected: (changed) => {
       const recipes = scenarioRecipes({ ...ctx, ws })
       return affectedScenarios(

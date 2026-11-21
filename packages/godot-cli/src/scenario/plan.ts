@@ -327,7 +327,7 @@ function runLimit(
 export function overBudget(name: string, seconds: number, budget: Budget): string {
   const lifted = '--timeout lifts the budget for one run.'
   if (budget === 'shots')
-    return `${name}'s copies were stopped at the ${seconds} s budget of a shot scenario (scenarios.shotBudget), as a drawn run holds the machine's GPU while it plays: split it into recipes that each shoot one subject, or play it faster (--speed in its recipe's args, shorter waits and fewer settle frames through the game's debug commands); a shot set judged by a human rather than by its tally is a sweep (sweep: true), which merge and scenario affected never pick. ${lifted}`
+    return `${name}'s copies were stopped at the ${seconds} s budget of a shot scenario (scenarios.shotBudget), as a drawn run holds the machine's GPU while it plays: split it into recipes that each shoot one subject, or play it faster (--speed in its recipe's args, shorter waits and fewer settle frames through the game's debug commands); a shot set judged by a human rather than by its tally is a sweep (sweep: true), which scenario affected lists apart from the checks and merge plays only given --sweeps. ${lifted}`
   return `${name}'s copies were stopped at the ${seconds} s budget of a check scenario (scenarios.checkBudget), as a check must not take minutes: play it faster (--speed 8 in its recipe's args, or a timer shortened through the game's debug commands), or, if it is a tuning sweep, shot set or performance measurement judged by a human rather than a check, mark its recipe sweep: true. ${lifted}`
 }
 
