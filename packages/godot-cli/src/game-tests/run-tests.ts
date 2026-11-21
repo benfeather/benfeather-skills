@@ -1,8 +1,5 @@
 // test's run: the tests it found, narrowed by a reach, and their play through GUT.
 
-import { existsSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-
 import { config } from '../core/config.ts'
 import { localPath } from '../core/context.ts'
 import { type Context, jobOf } from '../core/operations.ts'
@@ -11,6 +8,7 @@ import { runConfiguredTests } from './command.ts'
 import { reachNote, type TestReach } from './reach.ts'
 import { passLines, testsFailed } from './report.ts'
 import { requireGut, runGut, testLimit } from './run.ts'
+import { scratchWritten, testScratch } from './scratch.ts'
 import { selectTests } from './select.ts'
 
 /**
@@ -53,26 +51,6 @@ export const playCaps = (ctx: Context, count: number): { limit: number; testBudg
   limit: testLimit(count, ctx.env),
   testBudget: config(ctx.ws).tests.testBudget,
 })
-
-/**
- * The job's scratch folder, which a test reaches as res://.tmp/: the private project leaves out the
- * checkout's .tmp/, and a folder of its own would go with it at the run's end, so its .tmp is a
- * link to scratch/ in the job, kept with the job's logs. Godot's filesystem scan passes over it, as
- * it does the checkout's .tmp/.
- */
-function testScratch(ctx: Context, project: string): string {
-  const scratch = join(jobOf(ctx).directory, 'scratch')
-  mkdirSync(scratch, { recursive: true })
-  writeFileSync(join(scratch, '.gdignore'), '')
-  const link = join(project, '.tmp')
-  if (!existsSync(link)) symlinkSync(scratch, link)
-  return scratch
-}
-
-/** The scratch folder, for the result, when a test wrote to it. */
-function scratchWritten(scratch: string): { scratch?: string } {
-  return readdirSync(scratch).some((entry) => entry !== '.gdignore') ? { scratch } : {}
-}
 
 /**
  * Plays the tests, by path, in one GUT run on a private engine project; `note` says how they were
