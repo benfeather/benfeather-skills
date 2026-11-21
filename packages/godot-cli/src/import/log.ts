@@ -32,18 +32,24 @@ export type ImportLog = {
 // anywhere else, and every other engine error, fails.
 const dependencyErrors: readonly RegExp[] = [
   /^ERROR: Resource file not found: res:\/\/.* \(expected type: Texture2D\)$/u,
-  /^ERROR: Can't open file from path '.+\.(?:png|jpe?g|tga|bmp|webp|exr|hdr|dds|ktx2?|svg)'\.$/iu,
   /^ERROR: Condition "surfaces\.is_empty\(\)" is true\. Returning: Ref<ArrayMesh>\(\)$/u,
   /^ERROR: Condition "mesh->get_mesh\(\)->get_mesh\(\)\.is_null\(\)" is true\. Continuing\.$/u,
 ]
 const model = /\.(?:fbx|gltf|glb|blend|obj|dae)$/iu
+const failedOpen = /^ERROR: Can't open file from path '(.+)'\.$/iu
+const imageExtension = /.+\.(?:png|jpe?g|tga|bmp|webp|exr|hdr|dds|ktx2?|svg)$/iu
+const skippedImage =
+  /^WARNING: (?:FBX: Image index '\d+' couldn't be loaded from path|glTF: Image index '\d+' couldn't be loaded as a buffer of MIME type '[^']*' from URI): (.+) because there was no data to load\. Skipping it\.$/u
 
 /** Whether a line only warns: a model-dependency error printed while a model source reimports. */
-function onlyWarns(line: string, importing: string | undefined): boolean {
+function onlyWarns(line: string, importing: string | undefined, following: string): boolean {
+  if (importing === undefined || !model.test(importing)) return false
+  if (dependencyErrors.some((pattern) => pattern.test(line))) return true
+
+  // Godot identifies the failed open as a texture even when its path has no known image extension.
+  const path = failedOpen.exec(line)?.[1]
   return (
-    importing !== undefined &&
-    model.test(importing) &&
-    dependencyErrors.some((pattern) => pattern.test(line))
+    path !== undefined && (imageExtension.test(path) || skippedImage.exec(following)?.[1] === path)
   )
 }
 
@@ -102,9 +108,11 @@ export function readImportLog(output: string): ImportLog {
     importing = reimported.test(line) ? undefined : (reimporting.exec(line)?.[1] ?? importing)
     if (!engineErrors.test(line)) continue
     const next = lines[index + 1] ?? ''
-    const files = [...namedFiles(line), ...(location.test(next) ? namedFiles(next) : [])]
-    const into = onlyWarns(line, importing) ? warnings : errors
-    record(into, line, files, importing)
+    const { locationFiles, following } = location.test(next)
+      ? { locationFiles: namedFiles(next), following: lines[index + 2] ?? '' }
+      : { locationFiles: [], following: next }
+    const into = onlyWarns(line, importing, following) ? warnings : errors
+    record(into, line, [...namedFiles(line), ...locationFiles], importing)
   }
   return { errors: messages(errors), warnings: messages(warnings) }
 }

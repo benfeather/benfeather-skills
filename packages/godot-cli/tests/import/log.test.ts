@@ -44,6 +44,41 @@ it("a model's missing texture warns whether or not Godot names its path", () => 
   expect([errors.length, warnings.length]).toEqual([0, 1])
 })
 
+it('warns for both errors when FBX skips the extensionless texture from issue #195', () => {
+  const lines = `[  83% ] reimport | skm_r08.fbx
+ERROR: Resource file not found: res:// (expected type: Texture2D)
+ERROR: Can't open file from path 'res://entities/items/weapons/carry_on/art/textures/packed/Image'.
+WARNING: FBX: Image index '0' couldn't be loaded from path: res://entities/items/weapons/carry_on/art/textures/packed/Image because there was no data to load. Skipping it.`
+  const { errors, warnings } = readImportLog(lines)
+  expect(errors).toEqual([])
+  expect(warnings.map((message) => message.line)).toEqual(lines.split('\n').slice(1, 3))
+})
+
+it.each([
+  ['[ DONE ] reimport', 'Image'],
+  ['[  90% ] reimport | unrelated.fbx', 'Other'],
+])('an unrelated extensionless open failure still fails after %s', (progress, image) => {
+  const missing = "ERROR: Can't open file from path 'res://textures/Image'."
+  const log = `[  83% ] reimport | model.fbx
+${progress}
+${missing}
+WARNING: FBX: Image index '0' couldn't be loaded from path: res://textures/${image} because there was no data to load. Skipping it.`
+  const { errors, warnings } = readImportLog(log)
+  expect(errors.map((message) => message.line)).toEqual([missing])
+  expect(warnings).toEqual([])
+})
+
+it('warns when glTF skips the same extensionless image after an engine location line', () => {
+  const missing = "ERROR: Can't open file from path 'res://textures/Packed Image'."
+  const log = `[  83% ] reimport | model.glb
+${missing}
+   at: get_file_as_bytes (core/io/file_access.cpp:907)
+WARNING: glTF: Image index '0' couldn't be loaded as a buffer of MIME type 'image/' from URI: res://textures/Packed Image because there was no data to load. Skipping it.`
+  const { errors, warnings } = readImportLog(log)
+  expect(errors).toEqual([])
+  expect(warnings.map((message) => message.line)).toEqual([missing])
+})
+
 it('a description spells out the first messages and counts the rest', () => {
   const lines = Array.from({ length: 50 }, (_, index) => `ERROR: message ${index}.`)
   const text = describeImportMessages(readImportLog(lines.join('\n')).errors)
