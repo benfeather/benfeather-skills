@@ -34,6 +34,8 @@ export interface SlotHolder {
    * one size (Pool.oneSize).
    */
   readonly budget?: Readonly<{ size: number; source: string; off?: true }>
+  /** The cap of the run it admits, for a pool whose launches claim less than that (memory). */
+  readonly limit?: number
 }
 
 /**
@@ -82,6 +84,7 @@ function recordOf(raw: unknown): SlotHolder | undefined {
     job: typeof rest['job'] === 'string' ? rest['job'] : null,
     since: textOf(rest['since'], ''),
     ...(typeof rest['parent'] === 'string' ? { parent: rest['parent'] } : {}),
+    ...(Number.isFinite(amountOf(rest['limit'])) ? { limit: amountOf(rest['limit']) } : {}),
     ...(budget.success
       ? {
           budget: {

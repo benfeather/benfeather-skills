@@ -92,6 +92,33 @@ it('the incident: a 24 GB scenario waits behind two 6 GB tests, naming both, and
   expect(poolStatus(memoryPool()).held).toBe(0)
 })
 
+it('runs claim what they are expected to use, so two whose limits pass the budget run together', async () => {
+  const ws = repo()
+  const said = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const light = () =>
+    memoryLimit(8, 3, { setting: 'engine.memoryGB', owner: 'godot-dev', claimGB: 3 })
+  const first = claim(ws, light(), { operation: 'scenario run' })
+  const second = claim(ws, light(), { operation: 'scenario run' })
+  await until(() => first.state.granted && second.state.granted)
+  expect(poolReport(ws, memoryPool())).toMatchObject({
+    holders: [
+      { amount: '9 GB', limit: '24 GB' },
+      { amount: '9 GB', limit: '24 GB' },
+    ],
+  })
+  const third = claim(ws, light(), { operation: 'scenario run' })
+  await until(() => poolStatus(memoryPool()).waiting.length === 1)
+  const notice = String(said.mock.calls[0]?.[0])
+  expect(notice).toContain('9 GB of the machine')
+  expect(notice).toContain('its limit is 24 GB')
+  expect(notice).toMatch(/scenario run \(pid \d+, since .+\) in the main checkout: 18 GB \(limit 48 GB\)/u)
+  first.state.finish()
+  await until(() => third.state.granted)
+  second.state.finish()
+  third.state.finish()
+  await Promise.all([first.settled, second.settled, third.settled])
+})
+
 it('two repositories claim from one budget', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   const held = await hold(repo('pests'), 20)

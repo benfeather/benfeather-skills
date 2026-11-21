@@ -280,7 +280,10 @@ export async function takeSlots(
       waitedMs: 0,
       ...(count > size ? { note: capNote(operation, count, pool) } : {}),
     }
-  const me = holderRecord(ws, operation, { extra: need - covered, need, job, parent })
+  const me = {
+    ...holderRecord(ws, operation, { extra: need - covered, need, job, parent }),
+    ...(pool.limit === undefined ? {} : { limit: pool.limit }),
+  }
   const inClaim = inMemoryClaim(options.env)
   const { waitedMs, note } = await queueFor(
     {

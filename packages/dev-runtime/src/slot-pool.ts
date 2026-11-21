@@ -88,6 +88,11 @@ export interface Pool {
    * its launch judges by, settled under the pool's lock (pool-budget.ts) (memory).
    */
   readonly budget?: OwnBudget
+  /**
+   * The cap of the run this launch admits, which its record carries beside its claim, for a pool
+   * whose launches claim less than they may use (memory).
+   */
+  readonly limit?: number
 }
 
 /**
@@ -152,7 +157,7 @@ export function describeHolders(
 ): string {
   const groups = new Map<
     string,
-    { slots: number; since: string; label: (since: string) => string }
+    { slots: number; limit: number | undefined; since: string; label: (since: string) => string }
   >()
   for (const holder of holders) {
     const place = relative(ws.mainRoot, holder.checkout) || 'the main checkout'
@@ -161,13 +166,19 @@ export function describeHolders(
     const group = groups.get(key)
     groups.set(key, {
       slots: (group?.slots ?? 0) + holds(holder, measure.size),
+      limit: holder.limit === undefined ? group?.limit : (group?.limit ?? 0) + holder.limit,
       since: group !== undefined && group.since < holder.since ? group.since : holder.since,
       label: (since) =>
         `${holder.operation} (${job}pid ${String(holder.pid)}, since ${since}) in ${place}`,
     })
   }
   return groups.size > 0
-    ? [...groups.values()].map((g) => `${g.label(g.since)}: ${measure.amount(g.slots)}`).join('; ')
+    ? [...groups.values()]
+        .map(
+          (g) =>
+            `${g.label(g.since)}: ${measure.amount(g.slots)}${g.limit === undefined ? '' : ` (limit ${measure.amount(g.limit)})`}`,
+        )
+        .join('; ')
     : 'nothing'
 }
 
@@ -244,10 +255,11 @@ function memoryBudget(directory: string, own: OwnBudget): { size: number; source
 
 /**
  * The machine's engine memory, which every repository and tool shares (memory-lease.ts): its slots
- * are bytes, and a capped engine run claims its cap of them while it runs. Every launch judges it
- * by one size and only the first in its queue is admitted.
+ * are bytes, and a capped engine run claims what it is expected to use of them while it runs, its
+ * record carrying its cap, `limitBytes`, beside. Every launch judges it by one size and only the
+ * first in its queue is admitted.
  */
-export function memoryPool(): Pool {
+export function memoryPool(limitBytes?: number): Pool {
   const directory = join(poolsRoot(), 'memory')
   const own = ownBudget()
   const { size, source } = memoryBudget(directory, own)
@@ -257,11 +269,12 @@ export function memoryPool(): Pool {
     source,
     variable: memoryHeldVariable,
     wanted: (bytes) =>
-      `${memoryAmount(bytes)} of the machine's ${memoryAmount(size)} engine memory`,
+      `${memoryAmount(bytes)} of the machine's ${memoryAmount(size)} engine memory${limitBytes === undefined ? '' : ` (its claim; its limit is ${memoryAmount(limitBytes)})`}`,
     amount: memoryAmount,
     kind: 'memory',
     strict: true,
     budget: own,
+    ...(limitBytes === undefined ? {} : { limit: limitBytes }),
   }
 }
 
@@ -320,6 +333,7 @@ export function poolReport(ws: Workspace, given: Pool): unknown {
     job: r.job,
     slots: r.slots,
     amount: given.amount(holds(r, pool.size)),
+    ...(r.limit === undefined ? {} : { limit: given.amount(r.limit) }),
     pid: r.pid,
     since: r.since,
     ...(r.stale === true ? { stale: true } : {}),
