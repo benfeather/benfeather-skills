@@ -17,10 +17,18 @@ import {
 } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 
-import { atomicJson, cleanEnv, readJson, type Workspace, jobDirectory } from 'dev-runtime'
+import {
+  atomicJson,
+  cleanEnv,
+  readJson,
+  ToolError,
+  type Workspace,
+  jobDirectory,
+} from 'dev-runtime'
 
 import { config, toolRoot } from '../core/config.ts'
 import type { Context } from '../core/operations.ts'
+import { pinnedTree } from '../core/pinned-sources.ts'
 
 /** What a pass's verdict depends on: equal keys judge the same thing. */
 export interface PassKey {
@@ -33,6 +41,11 @@ export interface PassKey {
   readonly toolkit: string | null
   /** The options that change which steps run, or what they check. */
   readonly options: unknown
+  /**
+   * Set on a run started on pinned sources (merge's checks), where Godot sees the tree's files
+   * alone: a pass the checkout's folders gave, what git ignores in them included, is no pass here.
+   */
+  readonly pinned?: true
 }
 
 /** An earlier pass on the same key: the job that gave it, when it finished, and what it returned. */
@@ -141,12 +154,31 @@ export function passKey(
 ): PassKey | undefined {
   const tree = checkoutTree(ctx.ws, staged)
   if (tree === undefined) return undefined
+  const pinned = pinnedTree(ctx.env)
+  if (pinned !== undefined && pinned !== tree)
+    throw new ToolError(
+      'PINNED_TREE_MISMATCH',
+      `This run was started to judge tree ${pinned}, but the checkout's files make ${tree}: commit or remove what differs, then run merge again.`,
+      { pinned, tree },
+    )
+  return treePassKey(ctx, operation, tree, options)
+}
+
+/** The key of a given git tree, for an operation run with these options in the context's checkout. */
+export function treePassKey(
+  ctx: Context,
+  operation: string,
+  tree: string,
+  options: unknown,
+): PassKey {
+  const marker: Pick<PassKey, 'pinned'> = pinnedTree(ctx.env) === undefined ? {} : { pinned: true }
   return {
     operation,
     tree,
     engine: engineIdentity(ctx.ws, ctx.env),
     toolkit: toolkitRevision(ctx.ws.root),
     options,
+    ...marker,
   }
 }
 
@@ -185,6 +217,8 @@ function prunePasses(ws: Workspace): void {
  */
 export function keepPass(ctx: Context, key: PassKey, data?: unknown, staged = false): boolean {
   if (ctx.job === undefined || checkoutTree(ctx.ws, staged) !== key.tree) return false
+  // A pinned run's Godot played the pinned tree, whatever tree the key was made again for.
+  if (key.pinned === true && pinnedTree(ctx.env) !== key.tree) return false
   const pass: EarlierPass = {
     job: ctx.job.record.id,
     at: new Date().toISOString(),

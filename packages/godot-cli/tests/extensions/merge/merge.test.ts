@@ -232,29 +232,6 @@ it('evidence already at its destination (an earlier run pinned it) stays and is 
   )
 })
 
-it('uncommitted changes in the worktree stop the merge before it starts', async () => {
-  const r = repos()
-  commit(r.wt, 'game/b.gd', 'extends Node\n')
-  writeFileSync(join(r.wt, 'game/b.gd'), 'extends Node2D\n')
-  const head = git(r.root, ['rev-parse', 'HEAD'])
-  const result = await merge(r, pr)
-  expect(result.error?.code).toBe('UNCOMMITTED_CHANGES')
-  expect(git(r.root, ['rev-parse', 'HEAD'])).toBe(head)
-  expect(r.gh.calls()).toEqual([])
-})
-
-it('an untracked file keeps the worktree and branch after the merge, and says which', async () => {
-  const r = repos()
-  commit(r.wt, 'game/b.gd', 'extends Node\n')
-  writeFileSync(join(r.wt, 'notes.txt'), 'never added')
-  const result = await merge(r, pr)
-  expect(result.error?.code).toBe('WORKTREE_KEPT')
-  expect(result.error?.details).toMatchObject({ uncommitted: ['?? notes.txt'] })
-  expect(existsSync(join(r.root, 'game/b.gd'))).toBe(true)
-  expect(existsSync(r.wt)).toBe(true)
-  expect(branchExists(r)).toBe(true)
-})
-
 it("a running gate delays the pull rather than failing it; the CLI takes the PR's fields", async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')

@@ -15,6 +15,7 @@ const text = (report: Readonly<Record<string, unknown>>) =>
     worktree: null,
     evidence: [],
     update: null,
+    tests: null,
     scenarios: null,
     pushed: null,
     pr: null,

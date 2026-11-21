@@ -1,18 +1,16 @@
 import { existsSync } from 'node:fs'
-import { join } from 'node:path'
 
 import { git, ToolError, run, type ProcessResult } from 'dev-runtime'
 
-import { toolRoot } from '../../core/config.ts'
 import { gitPath, workspace } from '../../core/context.ts'
 import { type Context, jobOf } from '../../core/operations.ts'
 import { requireSetup } from '../../setup/state.ts'
-import { mergeScenarios, type ScenarioChoice } from './merge-scenarios.ts'
+import { assertLandsChecked, runChecks } from './merge-checks.ts'
+import { assertCommitted } from './merge-clean.ts'
 import {
   conflictError,
   succeeds,
   unfinishedFiles,
-  type BranchUpdate,
   type MergeInput,
   type MergeReport,
 } from './merge-target.ts'
@@ -22,16 +20,6 @@ const upstream = (report: MergeReport) => `${report.remote}/${report.into}`
 
 /** The end of a failed step's output, for its error's details. */
 export const tail = (output: string): string => output.slice(-4000)
-
-/** Refuses when the worktree at root holds uncommitted changes to tracked files: what names it. */
-function assertCommitted(root: string, what: string): void {
-  const left = git(root, ['status', '--porcelain', '--untracked-files=no'])
-  if (left)
-    throw new ToolError('UNCOMMITTED_CHANGES', `${what} has uncommitted changes; nothing merged.`, {
-      root,
-      files: left.split('\n'),
-    })
-}
 
 /**
  * Refuses when the checkout at root (what names it) holds uncommitted changes to a tracked path the
@@ -86,81 +74,6 @@ async function commitThroughGate(ctx: Context, report: MergeReport, worktree: st
     )
 }
 
-/** This godot-dev's command line; GODOT_DEV_SELF replaces it, as tests do with a fake gate. */
-const self = (ctx: Context): string[] => {
-  const replaced = ctx.env['GODOT_DEV_SELF']
-  return replaced === undefined || replaced === ''
-    ? [process.execPath, join(toolRoot, 'src/cli.ts')]
-    : [replaced]
-}
-
-/** Runs godot-dev with args in the worktree, failing with code and state, nothing pushed. */
-async function worktreeRun(
-  ctx: Context,
-  report: MergeReport,
-  worktree: string,
-  failure: Readonly<{
-    args: readonly string[]
-    code: string
-    state: string
-    what: string
-    log: string
-  }>,
-): Promise<void> {
-  const result = await run([...self(ctx), ...failure.args, '--quiet'], {
-    cwd: worktree,
-    env: ctx.env,
-    signal: ctx.signal,
-    timeoutMs: 1_800_000,
-    log: jobOf(ctx).log(failure.log),
-    maxOutput: 200_000,
-  })
-  if (result.exitCode !== 0)
-    throw new ToolError(
-      failure.code,
-      `${failure.what} failed on ${report.branch} in ${worktree}; nothing was pushed. Fix it there, commit, then run merge ${report.branch} again.`,
-      { state: failure.state, worktree, log: result.log, output: tail(result.output) },
-    )
-}
-
-/** Runs the gate (godot-dev verify) in the worktree, on a branch that needs no merge commit. */
-const runGate = (ctx: Context, report: MergeReport, worktree: string) =>
-  worktreeRun(ctx, report, worktree, {
-    args: ['verify'],
-    code: 'GATE_FAILED',
-    state: 'gate-failed',
-    what: 'The gate',
-    log: 'verify',
-  })
-
-/**
- * Plays the scenarios the branch's diff calls for in the worktree (merge-scenarios.ts), when its
- * profile has a smoke suite: the one Godot check a branch passes before it lands.
- */
-async function runScenarios(
-  ctx: Context,
-  input: MergeInput,
-  report: MergeReport,
-  worktree: string,
-): Promise<ScenarioChoice | null> {
-  const choice = mergeScenarios(ctx, worktree, upstream(report), {
-    forced: input.smoke,
-    suite: input.suite,
-  })
-  if (choice === null || choice.scenarios.length === 0) return choice
-  // scenario run picks each one's render: checks headless, a recipe that takes shots on the GPU.
-  const names =
-    choice.suite !== null && choice.addedSuite === undefined ? [choice.suite] : choice.scenarios
-  await worktreeRun(ctx, report, worktree, {
-    args: ['scenario', 'run', ...names],
-    code: 'SMOKE_FAILED',
-    state: 'smoke-failed',
-    what: `Its scenarios (${choice.scenarios.join(', ')}; ${choice.reason})`,
-    log: 'smoke',
-  })
-  return choice
-}
-
 /** The branch's worktree, which merging master in or running the gate needs. */
 function needWorktree(report: MergeReport, why: string): string {
   if (report.worktree === null)
@@ -171,12 +84,21 @@ function needWorktree(report: MergeReport, why: string): string {
   return report.worktree
 }
 
-/** Starts master's merge into the worktree's branch: true when it left one to commit. */
-async function startMerge(ctx: Context, report: MergeReport, worktree: string): Promise<boolean> {
+/**
+ * Starts the target's merge (its tip, as fetched) into the worktree's branch: true when it left one
+ * to commit.
+ */
+async function startMerge(
+  ctx: Context,
+  report: MergeReport,
+  at: Readonly<{ worktree: string; target: string }>,
+): Promise<boolean> {
+  const { worktree } = at
+  const message = `Merge remote-tracking branch '${upstream(report)}' into ${report.branch}`
   const result = await gitStep(
     ctx,
     worktree,
-    ['merge', '--no-commit', '--no-edit', upstream(report)],
+    ['merge', '--no-commit', '--no-edit', '-m', message, at.target],
     'git_merge',
   )
   if (result.exitCode !== 0) {
@@ -191,12 +113,11 @@ async function startMerge(ctx: Context, report: MergeReport, worktree: string): 
   return existsSync(gitPath(worktree, 'MERGE_HEAD'))
 }
 
-/** Commits a merge an earlier run left in the worktree, or checks it holds no uncommitted work. */
+/** Commits a merge an earlier run left in the worktree, after checking it holds no other work. */
 async function finishPending(ctx: Context, report: MergeReport, worktree: string) {
-  if (!existsSync(gitPath(worktree, 'MERGE_HEAD'))) {
-    assertCommitted(worktree, worktree)
-    return false
-  }
+  const pending = existsSync(gitPath(worktree, 'MERGE_HEAD'))
+  assertCommitted(worktree, pending)
+  if (!pending) return false
   await commitThroughGate(ctx, report, worktree)
   return true
 }
@@ -221,16 +142,19 @@ export async function fetchLanded(ctx: Context, report: MergeReport): Promise<Me
   if (!succeeds(ctx.ws.root, ['merge-base', '--is-ancestor', report.branch, upstream(report)]))
     return null
   const tip = git(ctx.ws.root, ['rev-parse', report.branch])
-  return { ...report, update: { state: 'already landed', from: tip, to: tip } }
+  const target = git(ctx.ws.root, ['rev-parse', upstream(report)])
+  return { ...report, update: { state: 'already landed', from: tip, to: tip, target } }
 }
 
 /**
- * Brings the remote's copy of the main checkout's branch, fetched, into the branch, committing the
- * merge through the gate in the branch's worktree, so the tree pushed is the tree that passed; a
- * branch holding it already runs the gate there, even if pushed (its agent may have pushed it), as
- * a tree that passed before passes again at once. Either way the scenarios its diff calls for play
- * there before the push, a pass on that tree likewise reused. A merge an earlier run left in
- * progress there (a conflict since resolved and added) is committed first.
+ * Brings the target (the remote's copy of the main checkout's branch, at its tip as fetched) into
+ * the branch, committing the merge through the commit hooks in the branch's worktree. The commit
+ * the branch then holds is pinned, whichever way it came (a hook may amend the merge's), and the
+ * checks run there as verdicts on it, each on its tree's files alone (core/pinned-sources.ts): the
+ * gate, the GUT tests its diff reaches, then the scenarios it calls for, a pass on that tree
+ * reused. The worktree must still hold that commit, clean, after each, and it is the commit pushed.
+ * A merge an earlier run left in progress there (a conflict since resolved and added) is committed
+ * first.
  */
 export async function updateBranch(
   ctx: Context,
@@ -238,34 +162,30 @@ export async function updateBranch(
   report: MergeReport,
 ): Promise<MergeReport> {
   const from = git(ctx.ws.root, ['rev-parse', report.branch])
-  const worktree = report.worktree
-  const update = (state: BranchUpdate['state'], scenarios: ScenarioChoice | null) => ({
-    ...report,
-    update: { state, from, to: git(ctx.ws.root, ['rev-parse', report.branch]) },
-    scenarios,
-  })
+  const target = git(ctx.ws.root, ['rev-parse', upstream(report)])
   // The gate and the scenarios import the worktree: refused before the merge starts, not after.
-  if (worktree !== null) requireSetup(workspace(worktree))
-  let committed = worktree !== null && (await finishPending(ctx, report, worktree))
-  if (!succeeds(ctx.ws.root, ['merge-base', '--is-ancestor', upstream(report), report.branch])) {
-    const at = needWorktree(report, `merge ${upstream(report)}`)
-    if (await startMerge(ctx, report, at)) await commitThroughGate(ctx, report, at)
+  if (report.worktree !== null) requireSetup(workspace(report.worktree))
+  let committed = report.worktree !== null && (await finishPending(ctx, report, report.worktree))
+  if (!succeeds(ctx.ws.root, ['merge-base', '--is-ancestor', target, report.branch])) {
+    const worktree = needWorktree(report, `merge ${upstream(report)}`)
+    if (await startMerge(ctx, report, { worktree, target }))
+      await commitThroughGate(ctx, report, worktree)
     committed = true
-  } else if (!committed) await runGate(ctx, report, needWorktree(report, 'run the gate'))
-  const scenarios = await runScenarios(
-    ctx,
-    input,
-    report,
-    needWorktree(report, 'play its scenarios'),
-  )
-  return update(committed ? 'merge commit' : 'up to date', scenarios)
+  }
+  const worktree = needWorktree(report, 'run the gate')
+  const commit = git(worktree, ['rev-parse', 'HEAD'])
+  const tree = git(worktree, ['rev-parse', `${commit}^{tree}`])
+  const verdicts = await runChecks(ctx, input, report, { worktree, commit, tree, target })
+  const state = committed ? 'merge commit' : 'up to date'
+  return { ...report, update: { state, from, to: commit, target }, ...verdicts }
 }
 
-export async function pushBranch(ctx: Context, report: MergeReport): Promise<MergeReport> {
+/** Pushes the commit as the branch, never the branch's ref, which may have moved since. */
+async function pushCommit(ctx: Context, report: MergeReport, commit: string): Promise<MergeReport> {
   const result = await gitStep(
     ctx,
     ctx.ws.root,
-    ['push', report.remote, `refs/heads/${report.branch}`],
+    ['push', report.remote, `${commit}:refs/heads/${report.branch}`],
     'git_push',
   )
   if (result.exitCode !== 0)
@@ -273,12 +193,18 @@ export async function pushBranch(ctx: Context, report: MergeReport): Promise<Mer
       ...report,
       output: tail(result.output),
     })
-  return {
-    ...report,
-    pushed: {
-      remote: report.remote,
-      branch: report.branch,
-      commit: git(ctx.ws.root, ['rev-parse', report.branch]),
-    },
-  }
+  return { ...report, pushed: { remote: report.remote, branch: report.branch, commit } }
+}
+
+/**
+ * Pushes the commit the checks judged as the branch, once the branch still stands there holding the
+ * target's tip they ran against (merge-checks.ts assertLandsChecked); gh pr merge then lands it
+ * only while it is still the PR's head (--match-head-commit), and the report names it.
+ *
+ * @throws ToolError as assertLandsChecked does, nothing pushed; PUSH_FAILED.
+ */
+export async function pushChecked(ctx: Context, report: MergeReport): Promise<MergeReport> {
+  const commit = assertLandsChecked(ctx.ws.root, report)
+  const pushed = await pushCommit(ctx, report, commit)
+  return pushed
 }

@@ -1,6 +1,3 @@
-import { existsSync, mkdirSync, symlinkSync } from 'node:fs'
-import { basename, join } from 'node:path'
-
 import { ToolError } from 'dev-runtime'
 import { z } from 'zod'
 
@@ -257,18 +254,6 @@ export function copyRoles(recipe: Pick<RecipeView, 'alone' | 'early'>): string[]
       ? []
       : [...Array.from({ length: recipe.early }, (_, i) => `early${i + 1}`), 'client']),
   ]
-}
-
-// The private project links every top-level entry but dot-folders, so a draft in .tmp/ is
-// missing from it: link such a driver into a reserved folder and point the copies there.
-export function visibleDriver(root: string, project: string, plan: Plan, index: number): Plan {
-  if (existsSync(join(project, plan.recipe.script))) return plan
-  const script = `godot_dev_drafts/${index}_${basename(plan.recipe.script)}`
-  mkdirSync(join(project, 'godot_dev_drafts'), { recursive: true })
-  // Each repeat plays the same draft: its link is made once.
-  if (!existsSync(join(project, script)))
-    symlinkSync(join(root, plan.recipe.script), join(project, script))
-  return { ...plan, recipe: { ...plan.recipe, script } }
 }
 
 /**

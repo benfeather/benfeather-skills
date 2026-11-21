@@ -1,6 +1,7 @@
 import { git, ToolError, type Workspace } from 'dev-runtime'
 
 import { workspace } from '../../core/context.ts'
+import type { TestVerdict } from '../../game-tests/test-verdict.ts'
 import type { StorePrune } from '../../jobs/retention.ts'
 import type { ScenarioChoice } from './merge-scenarios.ts'
 
@@ -59,7 +60,10 @@ export interface BranchUpdate {
   /** Already landed: the branch is in the main checkout's branch on the remote already. */
   readonly state: 'up to date' | 'merge commit' | 'already landed'
   readonly from: string
+  /** The commit the checks judged, which merge pushes. */
   readonly to: string
+  /** The target's tip the branch was merged with and checked against, which the PR's head must hold. */
+  readonly target: string
 }
 
 export interface PullRequest {
@@ -87,6 +91,8 @@ export interface MergeReport {
     readonly copiedTo: string
   }[]
   readonly update: BranchUpdate | null
+  /** The GUT tests run before the push and why, or null before that step. */
+  readonly tests: TestVerdict | null
   /** The scenarios played before the push and why, or null when none were due (no smoke suite). */
   readonly scenarios: ScenarioChoice | null
   readonly pushed: {

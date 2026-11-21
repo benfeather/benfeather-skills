@@ -1,0 +1,91 @@
+// A pinned project's sources where reflinks can't serve (the fallback to links), and its
+// submodules, which it takes only as their gitlinks pin them.
+import { existsSync, lstatSync, mkdtempSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { git, Job } from 'dev-runtime'
+import { afterEach, expect, it } from 'vitest'
+
+import { pinnedEnv } from '../../src/core/pinned-sources.ts'
+import { engineProject } from '../../src/engine/godot.ts'
+import { fillPinned } from '../../src/engine/pinned-project.ts'
+import { useFixtures } from '../support/fixtures.ts'
+
+const setup = useFixtures()
+const made: string[] = []
+afterEach(() => {
+  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+/** A folder on a filesystem with no reflinks, which a reflink from the checkout can't reach. */
+const shm = '/dev/shm'
+
+const committed = () =>
+  setup({
+    'project.godot': '[application]\n',
+    'game/a.gd': 'extends Node\n',
+    'game/deep/b.gd': 'extends Node\n',
+  })
+
+it.skipIf(!existsSync(shm))(
+  'where the filesystem has no reflinks, sources are links to the checkout, warned of once',
+  () => {
+    const f = committed()
+    const project = mkdtempSync(join(shm, 'pinned-'))
+    made.push(project)
+    const warnings: string[] = []
+    const tree = git(f.ws.root, ['rev-parse', 'HEAD^{tree}'])
+    fillPinned(project, { checkout: f.ws.root, env: pinnedEnv(tree) }, (message) => {
+      warnings.push(message)
+    })
+    expect(readlinkSync(join(project, 'game/deep/b.gd'))).toBe(join(f.ws.root, 'game/deep/b.gd'))
+    expect(readlinkSync(join(project, 'game/a.gd'))).toBe(join(f.ws.root, 'game/a.gd'))
+    expect(warnings).toHaveLength(1)
+    expect(warnings[0]).toMatch(/can't reflink them \((?:EXDEV|ENOTSUP|EOPNOTSUPP)\)/u)
+  },
+)
+
+/** The fixture with a submodule at lib holding lib.gd, committed, and a pinned run on it. */
+function withSubmodule() {
+  const f = committed()
+  const library = mkdtempSync(join(f.ws.root, '..', 'library-'))
+  made.push(library)
+  const commit = (root: string, message: string) => {
+    git(root, ['add', '-A'])
+    git(root, ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', message])
+  }
+  git(library, ['init', '-q'])
+  writeFileSync(join(library, 'lib.gd'), 'extends Node\n')
+  commit(library, 'Library')
+  git(f.ws.root, ['-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', library, 'lib'])
+  commit(f.ws.root, 'Submodule')
+  const project = () =>
+    engineProject({
+      ws: f.ws,
+      env: pinnedEnv(git(f.ws.root, ['rev-parse', 'HEAD^{tree}'])),
+      signal: new AbortController().signal,
+      job: new Job(f.ws, 'verify', {}),
+    })
+  return { f, sub: join(f.ws.root, 'lib'), commit, project }
+}
+
+it("a submodule at its gitlink's commit, clean, gives the project its tracked files", () => {
+  const { project } = withSubmodule()
+  const at = project()
+  expect(lstatSync(join(at, 'lib/lib.gd')).isFile()).toBe(true)
+  expect(existsSync(join(at, 'lib/.git'))).toBe(false)
+})
+
+it('a submodule with files its commit lacks is refused, SUBMODULE_DIRTY', () => {
+  const { sub, project } = withSubmodule()
+  writeFileSync(join(sub, 'stray.gd'), 'extends Node\n')
+  expect(() => project()).toThrow(expect.objectContaining({ code: 'SUBMODULE_DIRTY' }))
+  expect(() => project()).toThrow(/stray\.gd/u)
+})
+
+it("a submodule not at its gitlink's commit is refused, SUBMODULE_MOVED", () => {
+  const { sub, commit, project } = withSubmodule()
+  writeFileSync(join(sub, 'lib.gd'), 'extends Node2D\n')
+  commit(sub, 'Moved on')
+  expect(() => project()).toThrow(expect.objectContaining({ code: 'SUBMODULE_MOVED' }))
+})

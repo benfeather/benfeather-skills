@@ -125,7 +125,7 @@ it("merge plays the branch's affected scenarios, never a sweep, and says which a
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   const result = await merge(r, { ...pr, keep: true })
   expect(result.error).toBeNull()
-  expect(gateRuns(r)).toContain('scenario run a --quiet')
+  expect(gateRuns(r)).toContain('scenario run a --json')
   expect(result.data).toMatchObject({ scenarios: { suite: null, scenarios: ['a'] } })
 })
 
@@ -140,7 +140,7 @@ it('merge plays no scenario for a docs-only branch; --smoke plays the suite anyw
   commit(other.wt, 'docs/a.md', '# A\n')
   const forced = await merge(other, { ...pr, smoke: true, keep: true })
   expect(forced.error).toBeNull()
-  expect(gateRuns(other)).toContain('scenario run smoke --quiet')
+  expect(gateRuns(other)).toContain('scenario run smoke --json')
 })
 
 it('a branch holding master that its agent pushed itself still passes the gate and plays its scenarios', async () => {
@@ -150,7 +150,7 @@ it('a branch holding master that its agent pushed itself still passes the gate a
   git(r.wt, ['push', '-q', 'origin', 'agent'])
   const result = await merge(r, { ...pr, keep: true })
   expect(result.error).toBeNull()
-  expect(gateRuns(r)).toEqual(['verify --quiet', 'scenario run a --quiet'])
+  expect(gateRuns(r)).toEqual(['verify --json', 'scenario run a --json'])
   expect(result.data).toMatchObject({ scenarios: { suite: null, scenarios: ['a'] } })
 })
 
@@ -174,4 +174,13 @@ it('an unknown --suite stops before the push, naming the suites the profile has'
   expect(result.error?.message).toContain('always')
   expect(r.gh.prs()).toEqual([])
   expect(originTip(r)).toBe(tip)
+})
+
+it('a file its scenarios leave in the worktree stops the merge before its push, named', async () => {
+  const r = profiled()
+  commit(r.wt, 'game/b.gd', 'extends Node\n')
+  const result = await merge(r, pr, { FAKE_SMOKE_DOES: 'echo stray > notes.txt' })
+  expect(result.error?.code).toBe('UNCOMMITTED_CHANGES')
+  expect(result.error?.message).toContain('Its scenarios left')
+  expect(r.gh.prs()).toEqual([])
 })

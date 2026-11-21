@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 /** A global class cache listing each [class, path]. */
@@ -17,7 +17,8 @@ export function cache(classes: readonly (readonly [string, string])[]): string {
 // as each test function starts. hang_test.gd ignores everything but SIGSEGV as its script loads,
 // slow_test.gd in its test_slow, broken_test.gd doesn't parse (GUT leaves it out), fail_test.gd
 // fails an assertion, leak_test.gd leaks at exit, paced_test.gd takes 0.7 s in each of its two
-// tests and 0.7 s after its summary; any other passes two tests.
+// tests and 0.7 s after its summary, needs_test.gd fails unless the project holds
+// game/needed.tres; any other passes two tests.
 const gutBranch = `  *gut_cmdln.gd)
     code=0; leaked=; suites=
     IFS=','
@@ -27,6 +28,7 @@ const gutBranch = `  *gut_cmdln.gd)
       case "$test" in
         *slow_test.gd) echo '* test_slow'; trap 'echo "Dumping the backtrace."; exit 139' SEGV; sleep 30 & wait; exit 0 ;;
         *paced_test.gd) echo '* test_one'; sleep 0.7; echo '* test_two'; sleep 0.7; echo '2/2 passed.'; sleep 0.7 ;;
+        *needs_test.gd) [ -e "$project/game/needed.tres" ] || { echo "ERROR: Failed loading resource: res://game/needed.tres."; code=1; } ;;
       esac
       case "$test" in
         *hang_test.gd) trap 'echo "Dumping the backtrace."; exit 139' SEGV; sleep 30 & wait; exit 0 ;;
@@ -161,4 +163,29 @@ export async function fakeEditor(root: string): Promise<() => void> {
   return () => {
     editor.kill('SIGKILL')
   }
+}
+
+/**
+ * The stand-in engine behind a wrapper that logs each GUT run's arguments to gut.log beside it;
+ * given FAKE_ENGINE_WRITES, a GUT run leaves that file behind, and given FAKE_ENGINE_FAILS, it
+ * fails without a verdict. Returns its path and the runs logged so far.
+ */
+export function loggedEngine(root: string): { path: string; gutRuns: () => string[] } {
+  const engine = fakeEngine(root)
+  const path = join(root, '.tmp/logged-godot')
+  const log = join(root, '.tmp/gut.log')
+  writeFileSync(
+    path,
+    `#!/bin/sh
+case "$*" in *-gtest=*)
+  echo "$*" >> '${log}'
+  if [ -n "$FAKE_ENGINE_WRITES" ]; then echo stray > "$FAKE_ENGINE_WRITES"; fi
+  if [ -n "$FAKE_ENGINE_FAILS" ]; then exit 1; fi ;;
+esac
+exec '${engine}' "$@"
+`,
+  )
+  chmodSync(path, 0o755)
+  const gutRuns = () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [])
+  return { path, gutRuns }
 }

@@ -154,7 +154,7 @@ it('a branch holding master already passes the gate before its first push', asyn
   const held = await merge(r, { ...pr, humanCheck: true })
   expect((held.data as MergeData).update).toMatchObject({ state: 'up to date' })
   expect(pushed(r)).toBe(true)
-  expect(gateRuns(r)).toEqual(['verify --quiet', 'verify --quiet'])
+  expect(gateRuns(r)).toEqual(['verify --json', 'verify --json'])
   // A rerun on the commit it pushed runs the gate again: the real gate returns that tree's pass.
   expect(((await merge(r)).data as MergeData).state).toBe('awaiting-human')
   expect(gateRuns(r)).toHaveLength(3)
@@ -221,6 +221,6 @@ it('a branch whose profile has a smoke suite plays it after the gate, before the
   expect(pushed(r)).toBe(false)
   await merge(r, { ...pr, humanCheck: true })
   expect(pushed(r)).toBe(true)
-  const gateAndSmoke = ['verify --quiet', 'scenario run smoke --quiet']
+  const gateAndSmoke = ['verify --json', 'scenario run smoke --json']
   expect(gateRuns(r)).toEqual([...gateAndSmoke, ...gateAndSmoke])
 })

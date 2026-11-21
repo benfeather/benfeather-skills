@@ -5,9 +5,10 @@ import { git } from 'dev-runtime'
 import { expect, it, vi } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
-import { reachNote, runTests } from '../../src/game-tests/gate-tests.ts'
-import { changeSelection, type Change, testReach } from '../../src/game-tests/reach.ts'
+import { changeSelection, type Change, reachNote, testReach } from '../../src/game-tests/reach.ts'
 import { referenceGraph } from '../../src/game-tests/reference-graph.ts'
+import { runTests } from '../../src/game-tests/run-tests.ts'
+import '../../src/registry.ts'
 import { useFixtures } from '../support/fixtures.ts'
 
 const fixture = useFixtures()
@@ -56,6 +57,22 @@ it('a change runs the tests that load it and says why the rest are skipped', () 
   expect(reachNote(none, 2)).toMatch(/^ran 0 of 2 tests: .*; no test loads levels\/unused\.gd$/u)
 })
 
+it("a submodule's new commit runs every test, as the files it changes go unnamed", () => {
+  const f = fixture({
+    ...project,
+    'tests/rules_test.gd':
+      'extends SceneTree\nconst S := preload("res://vendor/rules/solver.gd")\n',
+  })
+  const commit = git(f.ws.root, ['rev-parse', 'HEAD'])
+  git(f.ws.root, ['update-index', '--add', '--cacheinfo', `160000,${commit},vendor/rules`])
+  const result = testReach(f.ws, referenceGraph(f.ws), [...tests, 'tests/rules_test.gd'], {
+    changes: [{ path: 'vendor/rules', status: 'M' }],
+  })
+  expect(result).toEqual({
+    reason: "vendor/rules is a submodule, whose changed files the diff doesn't name",
+  })
+})
+
 it('every test runs when the reach cannot be settled from the files', () => {
   const cases: [Change, RegExp][] = [
     [{ path: 'project.godot', status: 'M' }, /project file/u],
@@ -63,6 +80,9 @@ it('every test runs when the reach cannot be settled from the files', () => {
     [{ path: 'items/torch.gd', status: 'T' }, /git status T/u],
     [{ path: 'items/torch.gd.uid', status: 'M' }, /new uid/u],
     [{ path: 'game/names.gd', status: 'M' }, /autoloads/u],
+    // GUT runs every test, though no test loads its runner or what that loads.
+    [{ path: 'addons/gut/gut_cmdln.gd', status: 'M' }, /GUT/u],
+    [{ path: 'addons/gut/utils.gd', status: 'A' }, /GUT/u],
   ]
   for (const [change, why] of cases) {
     const result = reach([change])

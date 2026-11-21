@@ -10,11 +10,11 @@ import {
   type ScenarioRun,
   type ScenarioTurn,
 } from './iteration.ts'
-import { runRender, visibleDriver, type Plan, type ScenarioInput } from './plan.ts'
+import { runRender, type Plan, type ScenarioInput } from './plan.ts'
 import { recordPlayTime } from './play-times.ts'
 import { failureSteps, passedRun, runLabel, type ScenarioResults } from './report.ts'
 import type { PlayedOn, ScenarioReuse } from './reuse.ts'
-import { scopeShotFolder } from './shot-folder.ts'
+import { sitedPlan } from './visible-driver.ts'
 
 /** What scenario run plays: its plans, which an earlier pass covers, its network and shot stems. */
 export interface ScenarioPlay {
@@ -85,11 +85,14 @@ export async function playScenarios(
             rmSync(site.project, { recursive: true, force: true })
             site.project = engineProject(turnCtx, 'scenario_project')
           }
-          const visible = visibleDriver(ctx.ws.root, site.project, now.plan, index)
           return scenarioIteration(turnCtx, input, {
             network,
             project: site.project,
-            plan: scopeShotFolder(ctx.ws, visible, stems.get(visible.name), i),
+            plan: sitedPlan(ctx, site.project, now.plan, {
+              index,
+              stem: stems.get(now.plan.name),
+              repeat: i,
+            }),
             i,
           })
         })

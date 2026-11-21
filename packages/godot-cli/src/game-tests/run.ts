@@ -38,13 +38,19 @@ import { captureStacks } from './stacks.ts'
  * sooner by tests.testBudget, so this cap is for a hang outside one, and grows with the run rather
  * than stopping a wide one that is only slow.
  */
-export function testLimit(files: number): number {
-  const set = process.env['CHECK_TEST_LIMIT']
+export function testLimit(
+  files: number,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): number {
+  const set = env['CHECK_TEST_LIMIT']
   return set === undefined ? 60 + 10 * Math.max(0, files - 1) : Number(set)
 }
 
-/** GUT's command-line runner, vendored in the project. */
-const gutRunner = 'addons/gut/gut_cmdln.gd'
+/** GUT's folder, vendored in the project: its runner and what that loads run every test. */
+export const gutAddon = 'addons/gut/'
+
+/** GUT's command-line runner. */
+const gutRunner = `${gutAddon}gut_cmdln.gd`
 
 const keptTimeouts = 20
 /**

@@ -1,14 +1,20 @@
 // merge's text report: how the branch was updated, merged and cleaned up, line by line.
 
+import { basename } from 'node:path'
+
 import { ToolError } from 'dev-runtime'
 
 import type { MergeRefresh, MergeReport } from './merge-target.ts'
 
 const short = (sha: string | undefined) => sha?.slice(0, 9) ?? '?'
 
-/** How master came into the branch, then the scenarios it played and why. */
+/** How master came into the branch, then the tests it ran and the scenarios it played, and why. */
 function updateLine(r: MergeReport): string {
-  return r.scenarios === null ? mergedLine(r) : `${mergedLine(r)}\n${scenariosLine(r.scenarios)}`
+  const checks = [
+    ...(r.tests === null ? [] : [testsLine(r.tests)]),
+    ...(r.scenarios === null ? [] : [scenariosLine(r.scenarios)]),
+  ]
+  return [mergedLine(r), ...checks].join('\n')
 }
 
 function mergedLine(r: MergeReport): string {
@@ -46,6 +52,14 @@ function prunedLines({ pruned }: MergeReport): string[] {
   return [
     `Pruned ${jobs.removed.length} old jobs (${jobs.freedGB} GB) and ${evidence.removed.length} evidence copies (${evidence.freedGB} GB); the job store keeps ${jobs.kept} (${jobs.keptGB} GB).`,
   ]
+}
+
+/** The tests merge ran, or the earlier merge whose pass on this tree it returned, and why. */
+function testsLine(choice: NonNullable<MergeReport['tests']>): string {
+  const names = choice.tests.map((test) => basename(test, '.gd')).join(', ')
+  if (choice.tests.length === 0) return `Ran no GUT tests: ${choice.reason}.`
+  if (choice.reused === undefined) return `Ran GUT tests (${names}): ${choice.reason}.`
+  return `Ran no GUT tests: job ${choice.reused} passed the same ones (${names}) on this tree; ${choice.reason}.`
 }
 
 function scenariosLine(choice: NonNullable<MergeReport['scenarios']>): string {

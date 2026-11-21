@@ -2,12 +2,13 @@
 import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { git } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import { stacksHeading } from '../../src/game-tests/run.ts'
 import '../../src/registry.ts'
-import { fakeEngine } from '../support/fake-engine.ts'
+import { fakeEngine, loggedEngine } from '../support/fake-engine.ts'
 import { isolation, useFixtures, defined } from '../support/fixtures.ts'
 
 const setup = useFixtures()
@@ -183,6 +184,44 @@ it.skipIf(!isolation)(
     expect(log).toMatch(/Threads:\n {2}\d+ \S+ state=S/u)
     expect(log).toMatch(gdbStacks)
     expect(existsSync(join(f.ws.state, 'jobs', defined(tests.jobId)))).toBe(true)
+  },
+  60_000,
+)
+
+it.skipIf(!isolation)(
+  "--since runs the tests a clean checkout's commits reach, which --changed misses",
+  async () => {
+    const f = withEngine({
+      'addons/gut/gut_cmdln.gd': 'extends SceneTree\n',
+      'game/net.gd': 'extends Node\n',
+      'tests/net/fine_test.gd': 'extends GutTest\nconst N := preload("res://game/net.gd")\n',
+      'tests/clock/tick_test.gd': 'extends GutTest\n',
+    })
+    const base = git(f.ws.root, ['rev-parse', 'HEAD'])
+    f.write('game/net.gd', 'extends Node\nvar peers := 0\n')
+    git(f.ws.root, ['commit', '-qam', 'peers'])
+    const changed = await execute('test', { changed: true }, f.ws.root)
+    expect(changed.data).toMatchObject({ passed: 0 })
+    const since = await execute('test', { since: base }, f.ws.root)
+    expect(since.data).toMatchObject({ passed: 1 })
+    expect((since.data as { tests: string[] }).tests.join('\n')).toContain('fine_test')
+  },
+  60_000,
+)
+
+it.skipIf(!isolation)(
+  'a plain test run twice on the same tree plays its tests twice, reusing no pass',
+  async () => {
+    const f = setup({
+      'project.godot': '[application]\n',
+      'addons/gut/gut_cmdln.gd': 'extends SceneTree\n',
+      'tests/net/fine_test.gd': 'extends GutTest\n',
+    })
+    const engine = loggedEngine(f.ws.root)
+    process.env['GODOT'] = engine.path
+    for (let run = 0; run < 2; run++)
+      expect((await execute('test', {}, f.ws.root)).data).toMatchObject({ passed: 1 })
+    expect(engine.gutRuns()).toHaveLength(2)
   },
   60_000,
 )

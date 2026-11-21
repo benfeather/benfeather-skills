@@ -16,6 +16,7 @@ import {
   sourceOf,
   visible,
 } from './reference-graph.ts'
+import { gutAddon } from './run.ts'
 
 // Which tests a change can reach, so test --changed runs only those: each test reaches what it
 // loads (reference-graph.ts), read from the working tree, which is what the tests load. Where the
@@ -36,6 +37,19 @@ export interface TestReach {
 }
 
 const showUnreached = 5
+
+/**
+ * How many of the tests a reach ran (or, given another verb, picked) and why the rest didn't, with
+ * the changes no test loads.
+ */
+export function reachNote(reach: TestReach, every: number, verb = 'ran'): string {
+  const ran =
+    reach.tests === undefined
+      ? `${verb} all ${every} tests: ${reach.reason}`
+      : `${verb} ${reach.tests.length} of ${every} tests: ${reach.reason}`
+  const unreached = reach.unreached ?? []
+  return unreached.length > 0 ? `${ran}; no test loads ${unreached.join(', ')}` : ran
+}
 
 /** The class a script declares in its text, if any. */
 const declared = (text: string | undefined) =>
@@ -69,16 +83,32 @@ function modifiedReason(ws: Workspace, base: string, path: string): string | und
     : undefined
 }
 
+/**
+ * The submodules (gitlinks) the checkout's index holds: a change to one changes every file in it at
+ * once, which the change's paths don't list.
+ */
+const gitlinks = (ws: Workspace): ReadonlySet<string> =>
+  new Set(
+    git(ws.root, ['ls-files', '--stage', '-z'])
+      .split('\0')
+      .filter((line) => line.startsWith('160000 '))
+      .map((line) => line.slice(line.indexOf('\t') + 1)),
+  )
+
 /** Why one change makes every test run, if it does. */
 function runsAll(
   ws: Workspace,
   graph: ReferenceGraph,
   change: Change,
-  base: string,
+  at: Readonly<{ base: string; submodules: () => ReadonlySet<string> }>,
 ): string | undefined {
   const { path, status } = change
+  const { base } = at
   if (!path.includes('/') && engineRootFile.test(path))
     return `${path} is a project file every test reads`
+  if (path.startsWith(gutAddon)) return `${path} is in GUT, which runs every test`
+  if (at.submodules().has(path))
+    return `${path} is a submodule, whose changed files the diff doesn't name`
   if (!['A', 'M'].includes(status)) return goneReason(change)
   return status === 'M' && graph.has(sourceOf(path)) ? modifiedReason(ws, base, path) : undefined
 }
@@ -91,8 +121,8 @@ export interface ChangeSet {
 
 /**
  * The tests among `tests` the change can reach: each test whose loads include a changed file. Every
- * test runs for a change to a project file, a deletion or rename, a new uid or class_name, or a
- * change to what the autoloads and project settings load.
+ * test runs for a change to a project file, GUT or a submodule's commit, a deletion or rename, a
+ * new uid or class_name, or a change to what the autoloads and project settings load.
  */
 export function testReach(
   ws: Workspace,
@@ -100,8 +130,10 @@ export function testReach(
   tests: readonly string[],
   { changes, base = 'HEAD' }: ChangeSet,
 ): TestReach {
+  let submodules: ReadonlySet<string> | undefined
+  const at = { base, submodules: () => (submodules ??= gitlinks(ws)) }
   for (const change of changes) {
-    const reason = runsAll(ws, graph, change, base)
+    const reason = runsAll(ws, graph, change, at)
     if (reason !== undefined) return { reason }
   }
   const changed = [
@@ -124,7 +156,10 @@ export function testReach(
   const more = changed.length > showUnreached ? ` and ${changed.length - showUnreached} more` : ''
   return {
     tests: selected,
-    reason: `the other ${tests.length - selected.length} load none of ${named}${more}`,
+    reason:
+      changed.length === 0
+        ? 'Godot loads none of the changed files'
+        : `the other ${tests.length - selected.length} load none of ${named}${more}`,
     ...(unreached.length > 0 ? { unreached } : {}),
   }
 }

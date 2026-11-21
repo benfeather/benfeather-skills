@@ -12,30 +12,18 @@ import {
 import { join, sep } from 'node:path'
 
 import { files, ToolError } from 'dev-runtime'
-import { z } from 'zod'
 
 import { config, helperRoot } from '../core/config.ts'
 import { editorPids } from '../core/environment.ts'
-import { define, type Context } from '../core/operations.ts'
+import type { Context } from '../core/operations.ts'
 import { planImport, restoreInvalidImports, runImport } from '../import/run.ts'
 import { importCacheDrift } from '../import/state.ts'
 import { requireSetup } from '../setup/state.ts'
+import { fillPinned, leftOut } from './pinned-project.ts'
 
 export const testErrors = /SCRIPT ERROR|leaked at exit|still in use at exit/u
 export const compileErrors =
   /SCRIPT ERROR: (?:Parse|Compile) Error|Failed to load script|(?:Parse|Compile) Error:/u
-const ephemeral = new Set([
-  '.git',
-  '.tmp',
-  '.godot',
-  '.fallow',
-  '.direnv',
-  'node_modules',
-  'build',
-  'android',
-  'override.cfg',
-  'project.godot',
-])
 
 export function ignoreGenerated(ctx: Context): void {
   const temporary = join(ctx.ws.root, '.tmp')
@@ -60,19 +48,31 @@ export function isolatedSettings(text: string): string {
     .replace(/(\[editor_plugins\]\s*\n)([\s\S]*?)(?=\n\[|$)/u, '$1enabled=PackedStringArray()\n')
 }
 
-// Each job gets its own project settings and cache. Source paths retain their res:// names.
-// A reflink cache copy is cheap on supporting filesystems and never aliases writable cache files.
+// Each job gets its own project settings and cache. Source paths retain their res:// names: links
+// to the checkout's top-level entries, or, in a run started on pinned sources (merge's checks), a
+// reflink copy of each file of that tree alone (engine/pinned-project.ts). A reflink cache copy is
+// cheap on supporting filesystems and never aliases writable cache files. The import cache is the
+// checkout's either way: a runtime input, which no tree holds.
 export function engineProject(ctx: Context, name = 'project'): string {
   if (!ctx.job) throw new ToolError('INTERNAL_ERROR', 'Engine operations require a job.')
   const root = join(ctx.job.directory, name)
   mkdirSync(root, { recursive: true })
-  for (const entry of readdirSync(ctx.ws.root)) {
-    if (entry === 'godot_dev_tools')
-      throw new ToolError('RESERVED_PATH', 'godot_dev_tools is reserved for engine verification.')
-    if (ephemeral.has(entry) || entry.startsWith('.')) continue
-    const target = join(root, entry)
-    if (!existsSync(target)) symlinkSync(join(ctx.ws.root, entry), target)
+  let pinned: boolean
+  try {
+    pinned = fillPinned(root, { checkout: ctx.ws.root, env: ctx.env }, (message) => {
+      process.stderr.write(`godot-dev: warning: ${message}\n`)
+    })
+  } catch (error) {
+    // A refused source leaves no half-filled project behind in the job.
+    rmSync(root, { recursive: true, force: true })
+    throw error
   }
+  if (!pinned)
+    for (const entry of readdirSync(ctx.ws.root)) {
+      if (leftOut(entry)) continue
+      const target = join(root, entry)
+      if (!existsSync(target)) symlinkSync(join(ctx.ws.root, entry), target)
+    }
   symlinkSync(helperRoot, join(root, 'godot_dev_tools'))
   writeFileSync(
     join(root, 'project.godot'),
@@ -233,14 +233,3 @@ export function importCacheNote(report: ImportCacheReport | null): string {
   const left = report.unresolved ? ` It left ${firstNames(report.unresolved)} stale.` : ''
   return ` The import cache was stale (${describeStale(report)}) and was imported first.${left}`
 }
-
-define({
-  name: 'import',
-  description:
-    "Import the project headless into a private copy and bring back its .godot cache; never rewrites project.godot. Use it after adding assets or scripts; with an editor open it only checks that editor imported everything. The headless import takes a slot of the machine's Godot pool, waiting while none is free. It refuses, with SETUP_REQUIRED, a checkout whose LFS files are still pointers (run setup). Godot rewrites the .import file of a source it fails to import to valid=false and skips that source on every later import, so each attempt starts, and a failed import ends, with every tracked .import file so rewritten put back from the index. An attempt fails on a nonzero exit, a timeout or an engine error in its output, and IMPORT_FAILED names the last attempt's reason, with each attempt's errors and log in its details; the errors Godot logs reimporting a model whose textures are missing, or whose meshes are empty, only warn, listed under warnings.",
-  schema: z.object({}).strict(),
-  job: true,
-  exclusive: true,
-  dev: true,
-  handler: (ctx) => importProject(ctx),
-})

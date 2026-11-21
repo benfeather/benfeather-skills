@@ -1,74 +1,10 @@
 import { z } from 'zod'
 
-import { config } from '../core/config.ts'
-import { localPath } from '../core/context.ts'
-import { define, type Context, jobOf } from '../core/operations.ts'
-import { inEngineProject, ensureImportCache } from '../engine/godot.ts'
-import { runConfiguredTests } from './command.ts'
-import { testSelection, type TestReach } from './reach.ts'
-import { passLines, testsFailed, testTally } from './report.ts'
-import { requireGut, runGut, testLimit } from './run.ts'
-import { selectTests } from './select.ts'
-
-/** How many of the tests a reach ran and why the rest didn't, with the changes no test loads. */
-export function reachNote(reach: TestReach, every: number): string {
-  const ran =
-    reach.tests === undefined
-      ? `ran all ${every} tests: ${reach.reason}`
-      : `ran ${reach.tests.length} of ${every} tests: ${reach.reason}`
-  const unreached = reach.unreached ?? []
-  return unreached.length > 0 ? `${ran}; no test loads ${unreached.join(', ')}` : ran
-}
-
-/**
- * Runs the named tests, or every one, through GUT; `select` narrows every one to those a change
- * reaches, and the result's note says how many ran and why.
- */
-export async function runTests(
-  ctx: Context,
-  names: readonly string[],
-  select?: (tests: readonly string[]) => TestReach,
-): Promise<unknown> {
-  const policy = config(ctx.ws).tests
-  const command = policy.command
-  if (command) {
-    // The configured runner reads the names itself.
-    const importCache = await ensureImportCache(ctx)
-    return inEngineProject(ctx, 'tests_project', async (project) => ({
-      log: await runConfiguredTests(ctx, project, command, names),
-      passed: true,
-      ...(importCache ? { importCache } : {}),
-    }))
-  }
-  const every = selectTests(ctx, names)
-  if (every.length === 0)
-    return { skipped: true, reason: `No ${policy.suffix} GUT tests under ${policy.directory}/.` }
-  const reach = select === undefined ? undefined : select(every)
-  const tests = reach?.tests ?? every
-  const note = reach === undefined ? undefined : reachNote(reach, every.length)
-  if (tests.length === 0) return { passed: 0, note }
-  requireGut(ctx)
-  for (const test of tests) localPath(ctx.ws, test, true)
-  const importCache = await ensureImportCache(ctx)
-  const cache = importCache ? { importCache } : {}
-  return inEngineProject(ctx, 'tests_project', async (project) => {
-    const gut = await runGut(ctx, project, tests, {
-      log: jobOf(ctx).log('gut'),
-      limit: testLimit(tests.length),
-    })
-    if (gut.problem !== undefined || gut.results.some((r) => !r.ok))
-      throw testsFailed(gut, importCache, note)
-    return {
-      passed: gut.results.length,
-      ...(note === undefined ? {} : { note }),
-      tests: passLines(gut),
-      seconds: gut.seconds,
-      log: gut.log,
-      junit: gut.junit,
-      ...cache,
-    }
-  })
-}
+import { define } from '../core/operations.ts'
+import { mergeTests } from './merge-tests.ts'
+import { testSelection } from './reach.ts'
+import { testTally } from './report.ts'
+import { runTests } from './run-tests.ts'
 
 define({
   name: 'test',
@@ -86,7 +22,7 @@ define({
         .boolean()
         .default(false)
         .describe(
-          "With no names, run only the tests whose loads (res:// paths, uids and class_names, transitively) include a file the checkout changed (uncommitted, staged or untracked); the result's note says how many ran and why the rest did not. The loads are read from the text: a res:// path a script builds (res://masks/%s.png) stands for every file under the part it spells out, and a bare res:// outside addons/ for every file; a class named in a string or comment, the main scene and the editor plug-ins load nothing, and an add-on loads none of the game's files. A path built with no res:// literal is beyond it: name the tests that load one. A change to tools/ or a root project file, a deletion or change of kind (Markdown and hidden folders aside), a modified .uid, a changed class_name, a change to what the autoloads load, or a merge in progress runs them all. Default false.",
+          "With no names, run only the tests whose loads (res:// paths, uids and class_names, transitively) include a file the checkout changed (uncommitted, staged or untracked); the result's note says how many ran and why the rest did not. The loads are read from the text: a res:// path a script builds (res://masks/%s.png) stands for every file under the part it spells out, and a bare res:// outside addons/ for every file; a class named in a string or comment, the main scene and the editor plug-ins load nothing, and an add-on loads none of the game's files. A path built with no res:// literal is beyond it: name the tests that load one. A change to tools/, GUT (addons/gut/) or a root project file, a deletion or change of kind (Markdown and hidden folders aside), a modified .uid, a changed class_name, a change to what the autoloads load, or a merge in progress runs them all. Default false.",
         ),
       since: z
         .string()
@@ -103,4 +39,21 @@ define({
   dev: true,
   handler: (ctx, input) => runTests(ctx, input.names, testSelection(ctx.ws, input)),
   tally: testTally,
+})
+
+define({
+  name: 'merge-tests',
+  description:
+    "merge's own GUT step, which only godot-dev merge starts: pick the tests the commit reaches since it left base, as test --since picks them, and play them as a verdict on that commit, on its tree's files alone (pinned sources: nothing git ignores in the checkout). The checkout must hold the commit at HEAD with nothing uncommitted, before and after (HEAD_MOVED, UNCOMMITTED_CHANGES); a run merge didn't start fails NOT_PINNED. Returns the tests picked and the reason; the pass an earlier run gave the same tests on that tree, by the same engine, toolkit, CHECK_TEST_LIMIT and tests.testBudget, returns at once, reused naming its job. For a run on the checkout as it stands, use test --since.",
+  schema: z
+    .object({
+      commit: z.string().min(1).describe('The commit to judge, which the checkout holds at HEAD.'),
+      base: z.string().min(1).describe('The commit of the target the branch was merged with.'),
+    })
+    .strict(),
+  job: true,
+  needs: { disk: true, memory: true },
+  exclusive: true,
+  dev: true,
+  handler: mergeTests,
 })
