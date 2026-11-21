@@ -262,7 +262,9 @@ it.skipIf(!isolation)(
     expect(data.scratch).toBe(join(f.ws.state, 'jobs', defined(run.jobId), 'scratch'))
     expect(readFileSync(join(data.scratch, 'probe.txt'), 'utf8')).toBe('probe\n')
     const failing = await execute('test', { names: ['scratch', 'fail'], grep: 'PROBE' }, f.ws.root)
-    expect(failing.error?.message).toContain('Lines matching /PROBE/:\n  PROBE: printed by the test')
+    expect(failing.error?.message).toContain(
+      'Lines matching /PROBE/:\n  PROBE: printed by the test',
+    )
     expect(failing.error?.details).toMatchObject({ lines: ['PROBE: printed by the test'] })
     // A run that wrote no scratch names none.
     const plain = await execute('test', { names: ['fine'] }, f.ws.root)

@@ -13,9 +13,9 @@ import { basename, join } from 'node:path'
 import { ToolError, fullOutput, type ProcessResult } from 'dev-runtime'
 
 import { config } from '../core/config.ts'
-import { runLines, type RunLines } from '../engine/run-output.ts'
 import { engine } from '../core/environment.ts'
 import type { Context } from '../core/operations.ts'
+import { runLines, type RunLines } from '../engine/run-output.ts'
 import {
   capProblem,
   capWatch,

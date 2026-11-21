@@ -78,7 +78,11 @@ export function gutChecks(tally: Checker, gut: boolean): void {
     )
     return
   }
-  tally.expect('test passes a passing GUT test', ['test', 'pass'], { ok: true })
+  tally.expect(
+    'test passes a GUT test, returning its print() through grep and keeping its res://.tmp scratch',
+    ['test', 'pass', '--grep', 'printed by a test'],
+    { ok: true, has: ['selftest: printed by a test', 'scratch'] },
+  )
   tally.expect('test fails a failing GUT test', ['test', 'fail'], {
     ok: false,
     has: ['one is not two'],

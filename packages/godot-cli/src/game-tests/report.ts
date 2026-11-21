@@ -5,8 +5,8 @@ import { basename } from 'node:path'
 import { ToolError } from 'dev-runtime'
 
 import { tallyLine } from '../core/render.ts'
-import { runLinesText } from '../engine/run-output.ts'
 import { importCacheNote, type ImportCacheReport } from '../engine/godot.ts'
+import { runLinesText } from '../engine/run-output.ts'
 import type { GutRun } from './run.ts'
 
 /** The log lines a run's grep matched, as the end of its failure's message. */

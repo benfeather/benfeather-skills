@@ -56,9 +56,9 @@ export const playCaps = (ctx: Context, count: number): { limit: number; testBudg
 
 /**
  * The job's scratch folder, which a test reaches as res://.tmp/: the private project leaves out the
- * checkout's .tmp/, and a folder of its own would go with it at the run's end, so its .tmp is a link
- * to scratch/ in the job, kept with the job's logs. Godot's filesystem scan passes over it, as it
- * does the checkout's .tmp/.
+ * checkout's .tmp/, and a folder of its own would go with it at the run's end, so its .tmp is a
+ * link to scratch/ in the job, kept with the job's logs. Godot's filesystem scan passes over it, as
+ * it does the checkout's .tmp/.
  */
 function testScratch(ctx: Context, project: string): string {
   const scratch = join(jobOf(ctx).directory, 'scratch')
@@ -76,8 +76,8 @@ function scratchWritten(scratch: string): { scratch?: string } {
 
 /**
  * Plays the tests, by path, in one GUT run on a private engine project; `note` says how they were
- * picked, in the result or the failure, and `grep` picks the log lines they return. A test may write
- * scratch under res://.tmp/, which stays in the job (testScratch).
+ * picked, in the result or the failure, and `grep` picks the log lines they return. A test may
+ * write scratch under res://.tmp/, which stays in the job (testScratch).
  *
  * @throws ToolError TESTS_FAILED naming each failed test, or GUT's and the engine's own.
  */

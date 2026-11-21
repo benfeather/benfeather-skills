@@ -97,7 +97,7 @@ position = Vector2(200, 150)
 
 const gutTests: Readonly<Record<string, string>> = {
   'tests/pass_test.gd':
-    'extends GutTest\n\n\nfunc test_passes() -> void:\n\tassert_eq(UsesBus.get_value(), 7)\n',
+    'extends GutTest\n\n\nfunc test_passes() -> void:\n\tassert_eq(UsesBus.get_value(), 7)\n\n\nfunc test_prints_and_writes_scratch() -> void:\n\tprint("selftest: printed by a test")\n\tassert_not_null(FileAccess.open("res://.tmp/probe.txt", FileAccess.WRITE))\n',
   'tests/fail_test.gd':
     'extends GutTest\n\n\nfunc test_fails() -> void:\n\tassert_eq(1, 2, "one is not two")\n',
 }
