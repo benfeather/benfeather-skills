@@ -112,7 +112,7 @@ it('an own-lease run under a parent holding a Godot slot but no GPU (render run 
       await expect(drawBriefly({ ws: f.ws, checkout }, slotEnv, action)).rejects.toMatchObject({
         code: 'GPU_NOT_INHERITED',
         message: expect.stringMatching(
-          /Godot slots.*render run --mode gpu or network run --mode gpu/u,
+          /engine slots.*render run --mode gpu or network run --mode gpu/u,
         ) as unknown,
       })
       expect(setDown).not.toHaveBeenCalled()

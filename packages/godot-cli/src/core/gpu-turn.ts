@@ -1,8 +1,14 @@
 import { join } from 'node:path'
 
-import { gpuPool, inheritsGrant, ToolError, withGpu, type GpuOptions } from 'dev-runtime'
+import {
+  gpuPool,
+  heldSlotRefusal,
+  inheritsGrant,
+  ToolError,
+  withGpu,
+  type GpuOptions,
+} from 'dev-runtime'
 
-import { godotPool } from './engine-limits.ts'
 import { handedOver } from './handed-over.ts'
 import type { Context } from './operations.ts'
 
@@ -10,12 +16,14 @@ type Env = Readonly<Record<string, string | undefined>>
 
 /**
  * Why a run that must wait for the GPU, seeing `env`, can't: it runs inside a command holding a
- * lock the GPU's holder may need (a Godot slot, or the checkout lease handed down), so the wait
- * could close a cycle. Null when it may wait.
+ * lock the GPU's holder may need (an engine slot, dev-runtime's heldSlotRefusal, which withGpu
+ * applies to every tool, or the checkout lease handed down), so the wait could close a cycle. Null
+ * when it may wait. Checked before the checkout lease is set down, so a refused run sets nothing
+ * down.
  */
 function gpuWaitRefusal(ctx: Pick<Context, 'ws' | 'checkout'>, env: Env): string | null {
-  if (inheritsGrant(godotPool(ctx.ws), env))
-    return "inside a command that holds one of the repository's Godot slots but not the GPU lease (render run in software, or network run without --mode gpu), so its wait for the GPU would hold that slot, which the GPU's holder may be waiting on. Start that command with --mode gpu (render run --mode gpu or network run --mode gpu), which takes the GPU before its slot and hands it down, or run this outside it"
+  const slot = heldSlotRefusal(ctx.ws, env)
+  if (slot !== null) return slot
   const handed =
     ctx.checkout === undefined
       ? handedOver(join(ctx.ws.state, 'locks/workspace'), env)
