@@ -52,8 +52,8 @@ export interface SlotOptions {
 }
 
 /** The job's cancellation, beside the caller's: `job cancel` ends a wait in the queue. */
-function stopSignal(
-  options: SlotOptions,
+export function stopSignal(
+  options: Pick<SlotOptions, 'signal'>,
   jobDirectory: string | undefined,
 ): AbortSignal | undefined {
   const cancelled = jobSignal(jobDirectory)

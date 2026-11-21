@@ -55,7 +55,15 @@ export interface JobRecord {
     readonly gpu?: boolean
     /** Bytes of engine memory its launches wait for. */
     readonly memory?: number
+    /** The memory floor a launch waits for the machine's available memory to reach. */
+    readonly floor?: FloorWaiting
   }
+}
+
+/** The memory floor a job's launch waits for: its GB and the setting that sets it. */
+export interface FloorWaiting {
+  readonly floorGB: number
+  readonly setting: string
 }
 
 /** Writes a job's record to its folder, and the link its artifacts are found by. */

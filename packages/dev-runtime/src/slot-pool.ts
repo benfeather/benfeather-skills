@@ -7,7 +7,8 @@ import { createHash } from 'node:crypto'
 import { availableParallelism, homedir, totalmem } from 'node:os'
 import { basename, join, relative } from 'node:path'
 
-import { gigabytes, gib } from './memory.ts'
+import type { FloorWaiting } from './job-store.ts'
+import { availableBytes, gigabytes, gib } from './memory.ts'
 import type { OwnBudget } from './pool-budget.ts'
 import type { PoolKind } from './pool-kind.ts'
 import { before, holds, records, sum, type PoolRecord, type SlotHolder } from './pool-record.ts'
@@ -276,7 +277,8 @@ function describeHeld(ws: Workspace, given: Pool): string {
 
 /**
  * Why a job waits, for a message: `waiting since T for 3 engine slots, which X hold (pool of 8)`,
- * and for the GPU lease or engine memory, which Y hold, while a launch of it waits for that.
+ * and for the GPU lease or engine memory, which Y hold, or the memory floor, while a launch of it
+ * waits for that.
  */
 export function describeWait(
   ws: Workspace,
@@ -286,6 +288,7 @@ export function describeWait(
     since: string
     gpu?: boolean | undefined
     memory?: number | undefined
+    floor?: Readonly<FloorWaiting> | undefined
   }>,
 ): string {
   const memory = memoryPool()
@@ -299,6 +302,11 @@ export function describeWait(
     ...(waiting.memory !== undefined && waiting.memory > 0
       ? [`${memory.amount(waiting.memory)} of engine memory, which ${describeHeld(ws, memory)}`]
       : []),
+    ...(waiting.floor === undefined
+      ? []
+      : [
+          `the ${waiting.floor.floorGB} GB of available memory an engine run needs to start (${waiting.floor.setting}), with ${gigabytes(availableBytes())} GB available`,
+        ]),
   ]
   return `waiting since ${waiting.since} for ${parts.join(', and for ')}`
 }

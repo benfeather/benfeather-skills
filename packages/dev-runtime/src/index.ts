@@ -52,7 +52,13 @@ export type { GpuOptions } from './gpu-lease.ts'
 export { holdsGpu } from './gpu-use.ts'
 
 export {
+  assertFloorReachable,
   assertMemoryRoom,
+  awaitMemoryFloor,
+  thisMachine,
+} from './memory-floor.ts'
+export type { FloorWaitOptions, MemoryMachine } from './memory-floor.ts'
+export {
   availableBytes,
   gigabytes,
   memoryLimit,

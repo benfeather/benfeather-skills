@@ -6,7 +6,7 @@ import { join } from 'node:path'
 
 import { artifactHashes } from './artifact-hashes.ts'
 import { jobPoll } from './job-poll.ts'
-import { listJobs, saveJob, type JobRecord } from './job-store.ts'
+import { listJobs, saveJob, type FloorWaiting, type JobRecord } from './job-store.ts'
 import type { PoolKind } from './pool-kind.ts'
 import { processRecord } from './process-record.ts'
 import { ToolError } from './tool-error.ts'
@@ -155,14 +155,30 @@ export class Job {
       this.markWaiting(since)
     }
   }
+  private floor: FloorWaiting | undefined
+  /**
+   * Marks the job as waiting for the machine's available memory to reach `floor`, until the
+   * returned function is called.
+   */
+  waitForFloor(floor: Readonly<FloorWaiting>): () => void {
+    this.floor = floor
+    const since = this.record.waiting?.since ?? new Date().toISOString()
+    this.markWaiting(since)
+    return () => {
+      this.floor = undefined
+      this.markWaiting(since)
+    }
+  }
   private markWaiting(since: string): void {
     const { slots, gpu, memory } = this.queued
-    if (slots > 0 || gpu > 0 || memory > 0)
+    const { floor } = this
+    if (slots > 0 || gpu > 0 || memory > 0 || floor !== undefined)
       this.record.waiting = {
         slots,
         since,
         ...(gpu > 0 ? { gpu: true } : {}),
         ...(memory > 0 ? { memory } : {}),
+        ...(floor === undefined ? {} : { floor }),
       }
     else delete this.record.waiting
     this.save()
