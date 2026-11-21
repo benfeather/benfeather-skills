@@ -32,9 +32,9 @@ function repo() {
   return made.ws
 }
 
-/** A live GPU holder as a build before #230 wrote it: no `of`, its slots of a lease of 2. */
-function olderHolder(slots: number): void {
-  const holders = join(gpuPool().directory, 'holders')
+/** A live GPU holder, or waiter, as a build before #230 wrote it: no `of`, its slots of a lease of 2. */
+function olderHolder(slots: number, folder: 'holders' | 'waiting' = 'holders'): void {
+  const holders = join(gpuPool().directory, folder)
   mkdirSync(holders, { recursive: true })
   const holder: SlotHolder = {
     token: `older-${String(slots)}`,
@@ -173,4 +173,18 @@ it("an older build's picture takes one slot of a larger lease, so three more dra
     takeSlots(ws, 1, { pool: gpuPool(), operation: 'scene shot', waitMs: 0 }),
   ).rejects.toMatchObject({ code: 'RESOURCE_BUSY' })
   for (const grant of grants) grant.release()
+})
+
+it("a launch sized 3 queues behind an older build's waiter rather than take the slot that waiter needs of its 2", async () => {
+  vi.stubEnv('GODOT_DEV_GPU_SLOTS', '3')
+  const ws = repo()
+  const held = await takeSlots(ws, 1, { pool: gpuPool(), operation: 'scene shot', waitMs: 0 })
+  olderHolder(1, 'waiting')
+  // A slot of 3 is free beside the waiter's, but by the waiter's count of 2 one more holder fills it.
+  for (let round = 0; round < 4; round += 1)
+    await expect(
+      takeSlots(ws, 1, { pool: gpuPool(), operation: 'scene shot', waitMs: 0 }),
+    ).rejects.toMatchObject({ code: 'RESOURCE_BUSY' })
+  expect(poolStatus(gpuPool()).held).toBe(1)
+  held.release()
 })

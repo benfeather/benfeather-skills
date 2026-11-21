@@ -90,7 +90,9 @@ export function gpuSize(
 
 /**
  * The machine's GPU pool, which every repository and tool shares (gpu-lease.ts), sized to the card
- * (gpuSize). Builds before #230 sized it 2 and named no size in their records.
+ * (gpuSize). Builds before #230 sized it 2 and named no size in their records. It is strictly first
+ * come first served: launches judge it by different sizes, so one that backfilled by its own size
+ * could take the slot an earlier waiter needs by its smaller one, and starve it.
  */
 export function gpuPool(): Pool {
   const { size, source } = gpuSize()
@@ -103,5 +105,6 @@ export function gpuPool(): Pool {
     wanted: () => 'the GPU',
     amount: String,
     kind: 'gpu',
+    strict: true,
   }
 }
