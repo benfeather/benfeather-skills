@@ -137,15 +137,18 @@ export function playCosts(ws: Pick<Workspace, 'mainRoot'>): PlayCosts {
 }
 
 /**
- * The most one process of `name` held over its recent plays drawn as `render`, which each copy of
- * its next run claims of the machine's engine memory with headroom; undefined without such plays.
+ * The most one process of `name` held over its recent plays, for each way it drew that measured
+ * one: each copy of its next run claims its own way's of the machine's engine memory with
+ * headroom.
  */
-export function recentPeak(
+export function recentPeaks(
   ws: Pick<Workspace, 'mainRoot'>,
   name: string,
-  render: string,
-): number | undefined {
-  return playCosts(ws).get(name)?.get(render)?.peakGB
+): Partial<Record<string, number>> {
+  const peaks: Partial<Record<string, number>> = {}
+  for (const [render, cost] of playCosts(ws).get(name) ?? [])
+    if (cost.peakGB !== undefined) peaks[render] = cost.peakGB
+  return peaks
 }
 
 /** What a registered recipe costs to play as it draws when the run doesn't say otherwise. */

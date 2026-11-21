@@ -6,7 +6,8 @@ import { config } from '../core/config.ts'
 import { engineMemory, type MemoryClaim, withEngineSlots } from '../core/engine-limits.ts'
 import { privateCommand } from '../core/environment.ts'
 import { type Context, jobOf } from '../core/operations.ts'
-import { scenarioWorker, type ScenarioWork } from '../scenario/copies.ts'
+import { copyRender, scenarioWorker, type ScenarioWork } from '../scenario/copies.ts'
+import { copyRoles } from '../scenario/plan.ts'
 
 /**
  * How many slots of a copy drawn in software takes: llvmpipe spreads each frame over several cores,
@@ -32,10 +33,24 @@ export function runSlots(
   return copies + (headlessClients ? 1 : copies) * (softwareCopySlots - 1)
 }
 
-/** What each copy of a run claims of the machine's engine memory: its peak, else by how it draws. */
-const scenarioClaim = (work: Readonly<Pick<ScenarioWork, 'peakGB' | 'render'>>): MemoryClaim => {
-  if (work.peakGB !== undefined) return { peakGB: work.peakGB }
-  return work.render === 'headless' ? 'headless' : 'drawn'
+/**
+ * What each copy of a run claims of the machine's engine memory, by the way it draws (a client of a
+ * headlessClients run headless, its host as the run draws): the scenario's recent peak drawn that
+ * way, else what a headless or drawn copy may hold.
+ */
+export function scenarioClaims(
+  work: Readonly<
+    Pick<ScenarioWork, 'render' | 'headlessClients' | 'peaksGB'> & {
+      recipe: Readonly<Pick<ScenarioWork['recipe'], 'alone' | 'early'>>
+    }
+  >,
+): readonly MemoryClaim[] {
+  return copyRoles(work.recipe).map((role) => {
+    const render = copyRender(work, role)
+    const peakGB = work.peaksGB?.[render]
+    if (peakGB !== undefined) return { peakGB }
+    return render === 'headless' ? 'headless' : 'drawn'
+  })
 }
 
 /**
@@ -66,10 +81,10 @@ export async function launchWork(
   let note: string | undefined
   let began = performance.now()
   // Each copy is held to the per-process limit (its recipe's memoryGB, when it says), and the run to
-  // that times its copies. Each claims its recent peak, else what a headless or drawn copy may hold.
+  // that times its copies. Each claims its recent peak drawn its way, else that way's default.
   const memory = engineMemory(ctx.ws, copyCount(work.recipe), {
     recipe: work.recipe,
-    claim: scenarioClaim(work),
+    claim: scenarioClaims(work),
   })
   // The lease and the slots are taken before the run's timeout starts; scenario run took its GPU
   // turn for the play (withGpuTurn), so a drawn copy inherits the lease through ctx.env.

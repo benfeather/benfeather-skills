@@ -82,17 +82,21 @@ function claimGB(ws: Workspace, claim: MemoryClaim): number | undefined {
   return Math.max(claimStepGB, Math.ceil(wanted / claimStepGB) * claimStepGB)
 }
 
-/** What an engine run is: its scenario recipe, if any, and what it claims (headless by default). */
+/**
+ * What an engine run is: its scenario recipe, if any, and what its processes claim, one claim for
+ * all or one a process, as a scenario's copies may draw differently (headless by default).
+ */
 export type MemoryRun = Readonly<{
   recipe?: Readonly<{ memoryGB?: number | undefined }> | undefined
-  claim?: MemoryClaim | undefined
+  claim?: MemoryClaim | readonly MemoryClaim[] | undefined
 }>
 
 /**
  * The limit of an engine run of `copies` Godot processes: each holds at most the per-process
  * setting, and the run that sum. A scenario run passes its `recipe`, whose memoryGB takes
  * engine.memoryGB's place, and whose failure names it as the way to raise the limit. The run claims
- * `run.claim` a process (headless by default), at most the limit. Undefined when the setting is 0,
+ * `run.claim` a process (headless by default), at most the limit; the watchdog stops it LOW_MEMORY
+ * past its claim while the machine is under the memory floor. Undefined when the setting is 0,
  * which turns the limit off.
  */
 export function engineMemory(
@@ -102,17 +106,23 @@ export function engineMemory(
 ): MemoryLimit | undefined {
   const where =
     run.recipe === undefined ? 'engine.memoryGB' : "the recipe's memoryGB, else engine.memoryGB"
-  return memoryLimit(memorySetting(ws, run.recipe?.memoryGB).gb, copies, {
+  const { gb } = memorySetting(ws, run.recipe?.memoryGB)
+  const claim = run.claim ?? 'headless'
+  return memoryLimit(gb, copies, {
     setting: `${where}, GODOT_DEV_MEMORY_GB for one run`,
     owner: 'godot-dev',
-    claimGB: claimGB(ws, run.claim ?? 'headless'),
+    claimGB:
+      typeof claim === 'string' || 'peakGB' in claim
+        ? claimGB(ws, claim)
+        : claim.map((each) => claimGB(ws, each) ?? gb),
+    floor: memoryFloor(ws),
   })
 }
 
 /** An operation's description, with what holds of its memory when it runs Godot (needs.memory). */
 export function withMemoryNote(description: string, needs?: Readonly<RoomNeeds>): string {
   if (needs?.memory !== true) return description
-  return `${description} Each Godot process may hold engine.memoryGB resident (default ${defaultMemoryGB}; a scenario recipe's memoryGB for its copies; GODOT_DEV_MEMORY_GB for one run), a scenario run that times its copies: past it the run is stopped and fails MEMORY_LIMIT, naming the process and its memory. While Godot runs it claims what it is expected to hold of the machine's engine memory (RAM less 4 GB, or GODOT_DEV_MEMORY_BUDGET_GB): engine.headlessClaimGB a headless process (default ${defaultHeadlessClaimGB}), a scenario's recent peak a quarter higher, a drawn process its whole limit; a run whose claim does not fit waits its turn, naming the runs that hold it, as it does for engine slots. Under engine.memoryFloorGB of memory available (default ${defaultMemoryFloorGB}; GODOT_DEV_MEMORY_FLOOR_GB for one run) a launch waits for memory to free, holding no engine slots, its job showing the wait, as long as a slot wait (5 minutes in a job), then fails LOW_MEMORY, retryable.`
+  return `${description} Each Godot process may hold engine.memoryGB resident (default ${defaultMemoryGB}; a scenario recipe's memoryGB for its copies; GODOT_DEV_MEMORY_GB for one run), a scenario run that times its copies: past it the run is stopped and fails MEMORY_LIMIT, naming the process and its memory. While Godot runs it claims what it is expected to hold of the machine's engine memory (RAM less 4 GB, or GODOT_DEV_MEMORY_BUDGET_GB): engine.headlessClaimGB a headless process (default ${defaultHeadlessClaimGB}), a scenario's copy its recent peak drawn its way a quarter higher, a drawn process its whole limit; a run past its claim while the machine is under engine.memoryFloorGB available is stopped and fails LOW_MEMORY, retryable; a run whose claim does not fit waits its turn, naming the runs that hold it, as it does for engine slots. Under engine.memoryFloorGB of memory available (default ${defaultMemoryFloorGB}; GODOT_DEV_MEMORY_FLOOR_GB for one run) a launch waits for memory to free, holding no engine slots, its job showing the wait, as long as a slot wait (5 minutes in a job), then fails LOW_MEMORY, retryable.`
 }
 
 /** What an operation's job needs free before it starts. */
@@ -200,6 +210,6 @@ export function memoryReport(
     source,
     scope: gb > 0 ? scopeSupport(env) : 'watchdog only',
     headlessClaimGB: Math.min(config(ws).engine.headlessClaimGB, gb),
-    claim: `A run claims what it is expected to hold, at most its limit: a headless process engine.headlessClaimGB, a scenario with recent plays its peak a process ×${peakHeadroom} (rounded up to ${claimStepGB} GB), a drawn process its whole limit.`,
+    claim: `A run claims what it is expected to hold, at most its limit: a headless process engine.headlessClaimGB, a scenario's copy with recent plays drawn its way that peak ×${peakHeadroom} (rounded up to ${claimStepGB} GB), a drawn process its whole limit. Past its claim while the machine is under the floor, a run is stopped LOW_MEMORY.`,
   }
 }

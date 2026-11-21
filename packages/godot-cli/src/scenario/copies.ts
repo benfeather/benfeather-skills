@@ -37,10 +37,10 @@ export interface ScenarioWork {
   /** Only the host draws; every other copy runs headless. */
   readonly headlessClients?: true
   /**
-   * The most one copy held over the scenario's recent plays drawn this way (play-times.ts), which
-   * each copy claims of the machine's engine memory with headroom; none without plays.
+   * The most one copy held over the scenario's recent plays, for each way it drew (play-times.ts):
+   * each copy claims its own way's with headroom of the machine's engine memory.
    */
-  readonly peakGB?: number
+  readonly peaksGB?: Readonly<Partial<Record<Render, number>>>
   /** The --fixed-fps every copy but a recorded one steps at; none for real time. */
   readonly stepFps?: number
   /** The one copy Godot's movie writer records, stepped at the video's fps. */
@@ -64,7 +64,10 @@ function copyArgs(work: ScenarioWork, role: string): readonly string[] {
  * How one copy draws: as its run does, but headless for a copy other than the host with
  * headlessClients.
  */
-function copyRender(work: ScenarioWork, role: string): Render {
+export function copyRender(
+  work: Readonly<Pick<ScenarioWork, 'headlessClients' | 'render'>>,
+  role: string,
+): Render {
   return work.headlessClients === true && role !== 'host' ? 'headless' : work.render
 }
 

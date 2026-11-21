@@ -65,7 +65,7 @@ export const projectConfigSchema = z
           .min(0)
           .default(defaultMemoryFloorGB)
           .describe(
-            `The memory available (MemAvailable) in GB an engine run (scenario run, test, verify and the other engine operations) needs to start, rather than start a run the machine can only feed by swapping. Under it a launch waits for memory to free, holding no engine slots, as long as a slot wait (90 s, or 5 minutes in a job), then fails LOW_MEMORY, retryable; a launch inside a capped engine run fails so at once. A floor over the machine's RAM fails MEMORY_FLOOR_UNREACHABLE. 0 turns it off; GODOT_DEV_MEMORY_FLOOR_GB sets it for one run. Default ${defaultMemoryFloorGB}.`,
+            `The memory available (MemAvailable) in GB an engine run (scenario run, test, verify and the other engine operations) needs to start, rather than start a run the machine can only feed by swapping. Under it a launch waits for memory to free, holding no engine slots, as long as a slot wait (90 s, or 5 minutes in a job), then fails LOW_MEMORY, retryable; a launch inside a capped engine run fails so at once. While a run holds more than its claim (engine.headlessClaimGB, a scenario's learned peak), the watchdog stops it LOW_MEMORY, retryable, when the machine's MemAvailable falls under it. A floor over the machine's RAM fails MEMORY_FLOOR_UNREACHABLE. 0 turns it off; GODOT_DEV_MEMORY_FLOOR_GB sets it for one run. Default ${defaultMemoryFloorGB}.`,
           ),
       })
       .strict()

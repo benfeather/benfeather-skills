@@ -11,7 +11,7 @@ import {
   type ScenarioTurn,
 } from './iteration.ts'
 import { runRender, type Plan, type ScenarioInput } from './plan.ts'
-import { recentPeak, recordPlayTime } from './play-times.ts'
+import { recentPeaks, recordPlayTime } from './play-times.ts'
 import { failureSteps, passedRun, runLabel, type ScenarioResults } from './report.ts'
 import type { PlayedOn, ScenarioReuse } from './reuse.ts'
 import { sitedPlan } from './visible-driver.ts'
@@ -94,7 +94,7 @@ export async function playScenarios(
               repeat: i,
             }),
             i,
-            peakGB: recentPeak(ctx.ws, now.plan.name, runRender(input, now.plan)),
+            peaksGB: recentPeaks(ctx.ws, now.plan.name),
           })
         })
         // A recording is encoded after the play's turn, so the GPU goes to the next run meanwhile.

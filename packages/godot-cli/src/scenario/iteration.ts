@@ -52,8 +52,8 @@ export interface ScenarioTurn {
   readonly project: string
   readonly plan: Plan
   readonly i: number
-  /** The scenario's recent peak as this run draws (recentPeak), which each copy claims. */
-  readonly peakGB?: number | undefined
+  /** The scenario's recent peak for each way it drew (recentPeaks), which each copy claims. */
+  readonly peaksGB?: ScenarioWork['peaksGB'] | undefined
 }
 
 /**
@@ -80,7 +80,7 @@ function scenarioWork(ctx: Context, input: ScenarioInput, turn: ScenarioTurn): S
     port: input.port || 24000 + Math.floor(Math.random() * 10000),
     timeout: plan.timeout,
     render,
-    ...(turn.peakGB === undefined ? {} : { peakGB: turn.peakGB }),
+    ...(turn.peaksGB === undefined ? {} : { peaksGB: turn.peaksGB }),
     ...(plan.unregistered ? { ownShots: true as const } : {}),
     ...(plan.recipe.headlessClients === true ? { headlessClients: true as const } : {}),
     ...(plan.stepFps === undefined ? {} : { stepFps: plan.stepFps }),

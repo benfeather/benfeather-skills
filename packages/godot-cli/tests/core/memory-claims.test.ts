@@ -7,9 +7,10 @@ import { join } from 'node:path'
 import { memoryPool, poolStatus } from 'dev-runtime'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 
-import { engineMemory } from '../../src/core/engine-limits.ts'
+import { engineMemory, type MemoryClaim } from '../../src/core/engine-limits.ts'
 import { execute } from '../../src/core/operations.ts'
-import { recordPlayTime } from '../../src/scenario/play-times.ts'
+import { recentPeaks, recordPlayTime } from '../../src/scenario/play-times.ts'
+import { scenarioClaims } from '../../src/workers/scenario.ts'
 import { defined, fixture, isolation } from '../support/fixtures.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
@@ -141,6 +142,48 @@ it('a drawn run claims its whole limit, a learned peak its headroom, and neither
   expect(headless.claimBytes).toBeLessThan(learned.claimBytes)
   const runaway = defined(engineMemory(f.ws, 2, { claim: { peakGB: 9 } }))
   expect(runaway.claimBytes).toBe(runaway.totalBytes)
+})
+
+it("a headlessClients run claims each copy by how it draws: frame_siege's drawn host and three headless clients", () => {
+  const f = fixture({ 'godot-dev.json': JSON.stringify({ version: 1, engine: { memoryGB: 8 } }) })
+  fixtures.push(f)
+  const siege = {
+    recipe: { alone: false, early: 2 },
+    render: 'gpu' as const,
+    headlessClients: true as const,
+  }
+  const claimOf = (claim: readonly MemoryClaim[]) =>
+    defined(engineMemory(f.ws, 4, { claim })).claimBytes / 2 ** 30
+  // No plays: the host its whole 8 GB, each client the 3 GB headless default.
+  expect(scenarioClaims(siege)).toEqual(['drawn', 'headless', 'headless', 'headless'])
+  expect(claimOf(scenarioClaims(siege))).toBe(17)
+  // Plays drawn and headless: the host claims the drawn peak, each client the headless one.
+  const at = new Date().toISOString()
+  const play = { name: 'frame_siege', seconds: 20, ok: true, at }
+  recordPlayTime(f.ws, { ...play, render: 'gpu', peakGB: 3.6 })
+  recordPlayTime(f.ws, { ...play, render: 'headless', peakGB: 1.2 })
+  const learned = scenarioClaims({ ...siege, peaksGB: recentPeaks(f.ws, 'frame_siege') })
+  expect(learned).toEqual([{ peakGB: 3.6 }, { peakGB: 1.2 }, { peakGB: 1.2 }, { peakGB: 1.2 }])
+  // 3.6 GB × 1.25 is 4.5; 1.2 GB × 1.25 rounds up to 1.5, three times.
+  expect(claimOf(learned)).toBe(9)
+  // Only a drawn peak: the clients fall back on the headless default.
+  expect(claimOf(scenarioClaims({ ...siege, peaksGB: { gpu: 3.6 } }))).toBe(13.5)
+})
+
+it('a capped engine run carries the memory floor its watchdog stops it under, past its claim', () => {
+  const f = fixture()
+  fixtures.push(f)
+  // The suite's setup turns the floor off; this run sets one.
+  const before = process.env['GODOT_DEV_MEMORY_FLOOR_GB']
+  process.env['GODOT_DEV_MEMORY_FLOOR_GB'] = '5'
+  try {
+    expect(defined(engineMemory(f.ws)).floor).toMatchObject({
+      floorGB: 5,
+      setting: 'GODOT_DEV_MEMORY_FLOOR_GB in the environment',
+    })
+  } finally {
+    process.env['GODOT_DEV_MEMORY_FLOOR_GB'] = before
+  }
 })
 
 it.skipIf(!isolation)('render run claims nothing for the command it wraps', async () => {
