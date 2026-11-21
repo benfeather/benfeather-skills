@@ -36,7 +36,13 @@ export const scenarioInput = z
       .enum(renders)
       .optional()
       .describe(
-        `How copies draw: headless, or each on a private virtual display of its own with software Vulkan or the GPU; gpu waits for the machine's GPU lease, one such run at a time. Default: the recipe's render if it pins one (aa_lod_shots pins gpu), else gpu for a recipe that takes shots or a run given --video, else headless, or software with --out. A recipe that takes shots, or a --video, refuses headless. Software suits small scenes only: llvmpipe takes minutes a frame over a large level, so a copy drawn in software that logs a second hitch over 30 s, or hitches of 5 s or more summing over 90 s, before its scenario's first step stops the run, saying so; play a large level with --render gpu (and a --wait long enough for the GPU queue). ${vulkanPinning}`,
+        `How copies draw: headless, or each on a private virtual display of its own with software Vulkan or the GPU; gpu waits for the machine's GPU lease, one such run at a time. Default: headless with --no-shots, else the recipe's render if it pins one (aa_lod_shots pins gpu), else gpu for a recipe that takes shots or a run given --video, else headless, or software with --out. A recipe that takes shots refuses headless without --no-shots (SCENARIO_NEEDS_RENDER), and a --video refuses it. Software suits small scenes only: llvmpipe takes minutes a frame over a large level, so a copy drawn in software that logs a second hitch over 30 s, or hitches of 5 s or more summing over 90 s, before its scenario's first step stops the run, saying so; play a large level with --render gpu (and a --wait long enough for the GPU queue). ${vulkanPinning}`,
+      ),
+    noShots: z
+      .boolean()
+      .optional()
+      .describe(
+        "For a recipe that takes shots: play it headless (unless --render says otherwise) and save no shots, for a quick run that needs no pixels (a navmesh dump, a log check), without the GPU lease; each run's result warns that it took none. Refuses --out (SCENARIO_NO_SHOTS_OUT); no effect on other recipes. Default false: such a recipe refuses headless (SCENARIO_NEEDS_RENDER).",
       ),
     headlessClients: z
       .boolean()
@@ -48,7 +54,7 @@ export const scenarioInput = z
       .string()
       .optional()
       .describe(
-        "A folder for the copies' screenshots, in this checkout or (from a worktree) under the .tmp of the main checkout or a checkout holding this one; passes --out to the game. For multiple scenarios or --repeat above 1, each run writes to a subfolder <out>/<scenario>_<iteration>/, starting at 1 as in the job logs. One scenario run once writes directly into --out. The result names each run's shot folder; --plan shows the first iteration for each scenario. Registered drivers name their shots by role; an unregistered driver's host shoots into it and each other copy into a folder of its role's name inside it (client/), so no copy overwrites another's. Given after -- instead, it is the same. Default: for a recipe that takes shots, run without --video, .tmp/scenarios/NAME/STAMP/ (the run prints it as its shots); else none. A check scenario (a registered recipe marked neither shots nor sweep) refuses it, before or after -- (OUT_ON_CHECK): a check saves no shots, and drawing one for --out renders in software, which runs out of memory (MEMORY_LIMIT).",
+        "A folder for the copies' screenshots, in this checkout or (from a worktree) under the .tmp of the main checkout or a checkout holding this one; passes --out to the game. For multiple scenarios or --repeat above 1, each run writes to a subfolder <out>/<scenario>_<iteration>/, starting at 1 as in the job logs. One scenario run once writes directly into --out. The result names each run's shot folder; --plan shows the first iteration for each scenario. Registered drivers name their shots by role; an unregistered driver's host shoots into it and each other copy into a folder of its role's name inside it (client/), so no copy overwrites another's. Given after -- instead, it is the same. Default: for a recipe that takes shots, run without --video, .tmp/scenarios/NAME/STAMP/ (the run prints it as its shots); else none. A check scenario (a registered recipe marked neither shots nor sweep) takes it, before or after --, only drawn on the GPU (--render gpu, or a recipe that pins it), and else refuses it (OUT_ON_CHECK): headless it draws no shots, and drawn in software, the default with --out, it runs out of memory (MEMORY_LIMIT).",
       ),
     video: z
       .string()
@@ -170,6 +176,8 @@ export interface Plan {
   readonly shots?: string
   /** The --fixed-fps its copies step at (pacing.ts); none for real time. */
   readonly stepFps?: number
+  /** What the run's result must say it lacks: a recipe that takes shots, played with --no-shots. */
+  readonly warning?: string
 }
 
 /** The recipe with the run's overrides; an unregistered driver's options after -- replace its own. */
@@ -225,6 +233,19 @@ export function scenarioPlan(
     ...runLimit(input, recipe, args, network),
     ...(adHoc ? { unregistered: true as const } : {}),
     ...(shots === undefined || shots === '' ? {} : { shots }),
+    ...lostShots(input, recipe, name),
+  }
+}
+
+/** The warning a run of a recipe that takes shots carries when --no-shots plays it without them. */
+function lostShots(
+  input: ScenarioInput,
+  recipe: Pick<RecipeView, 'shots'>,
+  name: string,
+): { warning?: string } {
+  if (input.noShots !== true || recipe.shots !== true) return {}
+  return {
+    warning: `took no shots: --no-shots played ${name} without saving the shots its recipe takes`,
   }
 }
 
@@ -251,11 +272,12 @@ export function visibleDriver(root: string, project: string, plan: Plan, index: 
 }
 
 /**
- * The run's own render, else the recipe's, else gpu for a recipe that takes shots or a recording,
- * else headless, or software when it shoots --out.
+ * The run's own render, else headless for a recipe that takes shots run with --no-shots, else the
+ * recipe's, else gpu for a recipe that takes shots or a recording, else headless, or software when
+ * it shoots --out.
  */
 export function runRender(
-  input: { readonly render?: Render | undefined; readonly video?: string | undefined },
+  input: Parameters<typeof renderChoice>[0],
   plan: { readonly recipe: RecipeView; readonly args: readonly string[] },
 ): Render {
   return renderChoice(input, plan).render
@@ -272,14 +294,21 @@ export function renderLabel(
 
 /**
  * The run's render as runRender picks it, with what picked it when the run's options rather than
- * the run or the recipe did: a recording, or --out drawing a recipe that is otherwise headless.
+ * the run or the recipe did: --no-shots, a recording, or --out drawing a recipe that is otherwise
+ * headless.
  */
 export function renderChoice(
-  input: { readonly render?: Render | undefined; readonly video?: string | undefined },
+  input: {
+    readonly render?: Render | undefined
+    readonly video?: string | undefined
+    readonly noShots?: boolean | undefined
+  },
   plan: { readonly recipe: RecipeView; readonly args: readonly string[] },
 ): { render: Render; why?: string } {
-  const pinned = input.render ?? plan.recipe.render
-  if (pinned !== undefined) return { render: pinned }
+  if (input.render !== undefined) return { render: input.render }
+  if (input.noShots === true && plan.recipe.shots === true)
+    return { render: 'headless', why: '--no-shots' }
+  if (plan.recipe.render !== undefined) return { render: plan.recipe.render }
   if (plan.recipe.shots === true) return { render: 'gpu' }
   if (input.video !== undefined) return { render: 'gpu', why: '--video' }
   return plan.args.includes('--out') ? { render: 'software', why: '--out' } : { render: 'headless' }

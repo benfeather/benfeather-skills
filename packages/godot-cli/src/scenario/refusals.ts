@@ -7,35 +7,48 @@ import { copyRoles, runRender, type Plan, type ScenarioInput } from './plan.ts'
 import { resolveRecipe } from './recipes.ts'
 
 /**
- * Refuses a headless run of a scenario that exists to take shots: it would draw none. A shot sweep
- * can take many minutes on the GPU, so it fails before any copy starts.
+ * Refuses a headless run of a scenario that exists to take shots, unless --no-shots asks for one:
+ * it would draw none; and --no-shots with --out, which asks for both. A shot sweep can take many
+ * minutes on the GPU, so it fails before any copy starts.
  */
 export function refuseLostShots(
   input: ScenarioInput,
   plan: Pick<Plan, 'name' | 'recipe' | 'args'>,
 ): void {
-  if (runRender(input, plan) === 'headless')
+  if (input.noShots === true && plan.args.includes('--out'))
+    throw new ToolError(
+      'SCENARIO_NO_SHOTS_OUT',
+      `--no-shots saves no shots, but --out names a folder for ${plan.name}'s: give one or the other.`,
+    )
+  if (input.noShots !== true && runRender(input, plan) === 'headless')
     throw new ToolError(
       'SCENARIO_NEEDS_RENDER',
-      `${plan.name} exists to take shots (its recipe sets shots: true), and a headless copy draws none: it needs --render gpu (or software).`,
+      `${plan.name} exists to take shots (its recipe sets shots: true), and a headless copy draws none: it needs --render gpu (or software). For a run that needs no pixels, give --no-shots: it plays headless and saves no shots.`,
     )
 }
 
 /**
  * Refuses --out, before or after --, for a check scenario (a registered recipe marked neither shots
- * nor sweep): it saves no shots, and drawing it for --out renders in software, which runs out of
- * memory.
+ * nor sweep) that won't draw on the GPU: headless it draws no shots, and drawn in software for
+ * --out it runs out of memory.
  */
 export function refuseCheckOut(
+  input: ScenarioInput,
   plan: Pick<Plan, 'name' | 'recipe' | 'args' | 'unregistered'>,
 ): void {
   const { name, recipe } = plan
   const check = plan.unregistered !== true && recipe.shots !== true && recipe.sweep !== true
-  if (check && plan.args.includes('--out'))
-    throw new ToolError(
-      'OUT_ON_CHECK',
-      `${name} is a check scenario (its recipe sets neither shots: true nor sweep: true), which takes no shots: --out would draw it in software (llvmpipe), which runs out of memory (MEMORY_LIMIT). Run it headless without --out; to keep its frames, record it with --video, or mark its recipe shots: true or sweep: true.`,
-    )
+  if (!check || !plan.args.includes('--out')) return
+  const render = runRender(input, plan)
+  if (render === 'gpu') return
+  const why =
+    render === 'headless'
+      ? 'a headless copy draws none'
+      : 'drawing it in software (llvmpipe) for --out runs out of memory (MEMORY_LIMIT)'
+  throw new ToolError(
+    'OUT_ON_CHECK',
+    `${name} is a check scenario (its recipe sets neither shots: true nor sweep: true), which takes no shots unless drawn, and ${why}. To keep its shots, give --render gpu with --out, record it with --video, or mark its recipe shots: true or sweep: true; else run it without --out.`,
+  )
 }
 
 /**

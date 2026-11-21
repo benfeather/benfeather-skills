@@ -38,6 +38,8 @@ export interface ScenarioRun {
   readonly render?: string
   /** The folder its copies saved shots in. */
   readonly shots?: string
+  /** What it lacks that its recipe promises: shots, played with --no-shots. */
+  readonly warning?: string
   /** Its play's wall time, after its waits for the GPU and engine slots. */
   readonly seconds?: number
   /** The most one of its processes held resident, and the per-process limit it ran under. */
@@ -101,7 +103,7 @@ function playedAs(
   input: ScenarioInput,
   turn: ScenarioTurn,
   copies: readonly CopyReport[] | undefined,
-): Pick<ScenarioRun, 'name' | 'iteration' | 'render' | 'shots' | 'seed'> {
+): Pick<ScenarioRun, 'name' | 'iteration' | 'render' | 'shots' | 'seed' | 'warning'> {
   const { network, plan, i } = turn
   // A random seed is the one thing a failure needs to be replayed; a pinned one is in the recipe.
   const seed = seedPinned(plan.args, network.seedFlag)
@@ -112,6 +114,7 @@ function playedAs(
     iteration: i + 1,
     render: renderLabel(input, plan),
     ...(plan.shots === undefined ? {} : { shots: plan.shots }),
+    ...(plan.warning === undefined ? {} : { warning: plan.warning }),
     ...(seed === undefined ? {} : { seed }),
   }
 }

@@ -169,3 +169,10 @@ it('a pass names the folder its shots were saved in', () => {
   const run = { name: 'look', iteration: 1, ok: true, shots, copies: [] }
   expect(scenarioText({ runs: [passedRun(run)] })).toContain(shots)
 })
+
+it("a run's warning is printed under it", () => {
+  const warning = 'took no shots: --no-shots played it headless'
+  const text = scenarioText({ runs: [{ name: 'look', iteration: 1, ok: true, warning }] })
+  expect(text).toContain(warning)
+  expect(passedRun({ name: 'look', iteration: 1, ok: true, warning }).warning).toBe(warning)
+})

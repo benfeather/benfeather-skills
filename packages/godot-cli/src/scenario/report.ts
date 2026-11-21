@@ -74,7 +74,10 @@ function videoLines({ video }: ScenarioRun): string[] {
 }
 
 function shotLines(run: ScenarioRun): string[] {
-  return run.shots === undefined ? [] : [`  shots: ${run.shots}`]
+  return [
+    ...(run.shots === undefined ? [] : [`  shots: ${run.shots}`]),
+    ...(run.warning === undefined ? [] : [`  warning: ${run.warning}`]),
+  ]
 }
 
 /** A failing copy's lines below its run: its FAIL lines, first errors and log. */
@@ -149,6 +152,7 @@ export function passedRun(run: ScenarioRun): ScenarioRun {
     ...(run.note === undefined || run.note === '' ? {} : { note: run.note }),
     ...(run.video === undefined ? {} : { video: run.video }),
     ...(run.shots === undefined ? {} : { shots: run.shots }),
+    ...(run.warning === undefined ? {} : { warning: run.warning }),
     copies: (run.copies ?? []).map((copy) => ({
       role: copy.role,
       ok: copy.ok,

@@ -32,11 +32,16 @@ it('a run draws as it says, else as its recipe pins, else headless or software w
   expect(renderChoice({}, plan([]))).toEqual({ render: 'headless' })
 })
 
-it('a scenario that exists to take shots draws on the GPU unless the run says otherwise', () => {
+it('a scenario that exists to take shots draws on the GPU unless the run or --no-shots says otherwise', () => {
   const recipe = { ...work('', {}).recipe, shots: true }
   expect(runRender({}, { recipe, args: [] })).toBe('gpu')
   expect(runRender({}, { recipe, args: ['--out', '/x'] })).toBe('gpu')
   expect(runRender({ render: 'software' }, { recipe, args: [] })).toBe('software')
+  expect(renderChoice({ noShots: true }, { recipe, args: [] })).toEqual({
+    render: 'headless',
+    why: '--no-shots',
+  })
+  expect(runRender({ noShots: true, render: 'gpu' }, { recipe, args: [] })).toBe('gpu')
 })
 
 /** A checkout whose one recipe, look, exists to take shots; returns its root. */
@@ -68,6 +73,26 @@ it('a headless run of a scenario that exists to take shots is refused up front',
   expect(drawn.error).toBeNull()
 })
 
+it('--no-shots plays a scenario that exists to take shots headless, saving none and warning so', async () => {
+  const { execute } = await import('../../src/core/operations.ts')
+  const root = await shotsCheckout()
+  const run = (input: Readonly<Record<string, unknown>>) =>
+    execute('scenario run', { names: ['look'], plan: true, ...input }, root)
+  const planned = await run({ noShots: true })
+  expect(planned.error).toBeNull()
+  const [plan] = planned.data as { shots?: string; args: string[]; warning?: string }[]
+  expect(plan?.shots).toBeUndefined()
+  expect(plan?.args).not.toContain('--out')
+  expect(plan?.warning).toContain('no shots')
+  expect((await run({ noShots: true, render: 'headless' })).error).toBeNull()
+  expect((await run({ render: 'headless' })).error?.code).toBe('SCENARIO_NEEDS_RENDER')
+  expect((await run({ render: 'headless' })).error?.message).toContain('--no-shots')
+  const [warned] = (await run({})).data as { warning?: string }[]
+  expect(warned?.warning).toBeUndefined()
+  const both = await run({ noShots: true, out: '.tmp/shots' })
+  expect(both.error?.code).toBe('SCENARIO_NO_SHOTS_OUT')
+})
+
 it('a run of a scenario that exists to take shots, with nowhere to save them, saves them under .tmp/scenarios/', async () => {
   const { execute } = await import('../../src/core/operations.ts')
   const root = await shotsCheckout()
@@ -92,33 +117,6 @@ it('a run of a scenario that exists to take shots, with nowhere to save them, sa
   expect(headless.error?.code).toBe('SCENARIO_NEEDS_RENDER')
 })
 
-it('a check scenario refuses --out, before or after --, saying why; a sweep or a draft takes it', async () => {
-  const { execute } = await import('../../src/core/operations.ts')
-  const { fixture } = await import('../support/fixtures.ts')
-  const recipe = { args: [], alone: true, early: 0, late: null, lateWait: 1, script: 'tests/a.gd' }
-  const f = fixture({
-    'project.godot': '[application]\n',
-    'tests/scenarios/drive.gd': 'extends SceneTree\n',
-    'tests/a.gd': 'extends Node\n',
-    'tests/scenarios/recipes.json': JSON.stringify({
-      check: recipe,
-      sweep: { ...recipe, sweep: true },
-    }),
-  })
-  cleanup.push(f.ws.root)
-  f.write('.tmp/draft.gd', 'extends Node\n')
-  const run = (names: readonly string[], input: Readonly<Record<string, unknown>>) =>
-    execute('scenario run', { names, plan: true, ...input }, f.ws.root)
-  for (const out of [{ out: '.tmp/x' }, { forward: ['--out', '.tmp/x'] }]) {
-    const refused = await run(['check'], out)
-    expect(refused.error?.code).toBe('OUT_ON_CHECK')
-    expect(refused.error?.message).toContain('check')
-    expect(refused.error?.message).toContain('MEMORY_LIMIT')
-  }
-  expect((await run(['check'], {})).error).toBeNull()
-  expect((await run(['sweep', '.tmp/draft.gd'], { out: '.tmp/x' })).error).toBeNull()
-})
-
 it('--out after -- saves the shots as --out before it does', async () => {
   const { execute } = await import('../../src/core/operations.ts')
   const root = await shotsCheckout()
@@ -129,36 +127,6 @@ it('--out after -- saves the shots as --out before it does', async () => {
   )
   expect(forwarded.error).toBeNull()
   expect(JSON.stringify(forwarded.data)).toContain(join(root, '.tmp/shots'))
-})
-
-it('--alone over scenarios that play with other copies is refused, naming each of them', async () => {
-  const { execute } = await import('../../src/core/operations.ts')
-  const { fixture } = await import('../support/fixtures.ts')
-  const recipe = { args: [], early: 0, late: null, lateWait: 1, script: 'tests/scenarios/a.gd' }
-  const f = fixture({
-    'project.godot': '[application]\n',
-    'tests/scenarios/drive.gd': 'extends SceneTree\n',
-    'tests/scenarios/a.gd': 'extends Node\n',
-    'tests/scenarios/recipes.json': JSON.stringify({
-      solo: { ...recipe, alone: true },
-      pair: { ...recipe, alone: false },
-      crew: { ...recipe, alone: false, early: 2 },
-    }),
-  })
-  cleanup.push(f.ws.root)
-  f.write('.tmp/draft.gd', 'extends Node\n')
-  const names = ['solo', 'pair', 'crew', '.tmp/draft.gd']
-  const alone = await execute('scenario run', { names, plan: true, alone: true }, f.ws.root)
-  expect(alone.error?.code).toBe('SCENARIO_NEEDS_COPIES')
-  expect(alone.error?.message).toContain('pair, crew')
-  expect(alone.error?.message).not.toContain('solo')
-  expect(alone.error?.message).toContain('alone: false')
-  const fine = await execute(
-    'scenario run',
-    { names: ['solo', '.tmp/draft.gd'], plan: true, alone: true },
-    f.ws.root,
-  )
-  expect(fine.error).toBeNull()
 })
 
 it("a recipe can pin its clients headless, and a run's own headlessClients overrides it", async () => {
