@@ -13,6 +13,7 @@ import {
   realpathSync,
   rmSync,
   statSync,
+  utimesSync,
 } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 
@@ -74,9 +75,17 @@ export function checkoutTree(ws: Workspace, staged: boolean): string | undefined
   mkdirSync(dir, { recursive: true })
   const index = join(dir, `index-${randomUUID()}`)
   try {
-    // A copy of the real index keeps its stat cache, so only changed files are hashed again.
-    if (real !== undefined && existsSync(resolve(ws.root, real)))
-      copyFileSync(resolve(ws.root, real), index)
+    // A copy of the real index keeps its stat cache, so only changed files are hashed again. It
+    // keeps the index's time too (floored, never later): git hashes again an entry no older than
+    // its index, as a file rewritten at the same size in that second, and a newer copy would trust
+    // the entry's stale stat and give the tree as staged. The time is read before the copy, so an
+    // index rewritten meanwhile only makes the copy look older, which hashes more again.
+    if (real !== undefined && existsSync(resolve(ws.root, real))) {
+      const source = resolve(ws.root, real)
+      const written = new Date(Math.floor(statSync(source).mtimeMs))
+      copyFileSync(source, index)
+      utimesSync(index, written, written)
+    }
     const added = gitTree(ws, ['add', '-A'], index)
     return added === undefined ? undefined : gitTree(ws, ['write-tree'], index)
   } finally {

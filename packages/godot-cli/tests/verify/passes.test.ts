@@ -1,5 +1,5 @@
-import { realpathSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 
 import { git } from 'dev-runtime'
 import { expect, it } from 'vitest'
@@ -71,6 +71,26 @@ it('the staged tree is the index, which a commit of the whole checkout shares', 
   expect(staged).not.toBe(checkoutTree(f.ws, false))
   f.write('README.md', '# Staged\n')
   expect(checkoutTree(f.ws, false)).toBe(staged)
+})
+
+it("the tree holds a file rewritten at the same size in the index's own second", () => {
+  // Racy git: a file staged, then rewritten at the same size within the second the index was
+  // written, has the stat the index recorded. Git hashes such an entry again only because the
+  // index is no older than it, so the copy checkoutTree adds to must keep the index's time.
+  const { f, ctx } = checkout()
+  const file = join(f.ws.root, 'racy.txt')
+  const index = resolve(f.ws.root, git(f.ws.root, ['rev-parse', '--git-path', 'index']))
+  const second = new Date(Math.floor(Date.now() / 1000) * 1000 - 10_000)
+  writeFileSync(file, 'staged\n')
+  utimesSync(file, second, second)
+  git(f.ws.root, ['add', 'racy.txt'])
+  utimesSync(index, second, second)
+  writeFileSync(file, 'edited\n')
+  utimesSync(file, second, second)
+  const tree = defined(checkoutTree(ctx.ws, false))
+  expect(git(f.ws.root, ['rev-parse', `${tree}:racy.txt`])).toBe(
+    git(f.ws.root, ['hash-object', 'racy.txt']),
+  )
 })
 
 it('a pass is not kept when the tree changed while it ran, nor found once its job is gone', () => {
