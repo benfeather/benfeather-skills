@@ -11,6 +11,8 @@ godot-dev doctor          # the engine, tools, import cache, editor and machine 
 godot-dev setup           # Bun packages, LFS, hooks, MCP registration, then a headless import
 godot-dev verify          # the gate
 godot-dev check scripts player.gd
+godot-dev check scripts --since master                          # every script changed since master
+godot-dev job start "scenario run" -- --since master            # play what scenario affected names
 godot-dev scene shot levels/arena.tscn --camera Camera --sheet
 godot-dev scene clips player/rig.glb --clip walk --bone Hips   # a clip's tracks and root travel
 godot-dev image stats shot.png --region lamp=400,300,500,360    # a region's colour, by numbers

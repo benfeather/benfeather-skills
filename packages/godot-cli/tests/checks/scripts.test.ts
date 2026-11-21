@@ -7,7 +7,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import '../../src/checks/scripts.ts'
 import { execute } from '../../src/core/operations.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { isolation, useFixtures } from '../support/fixtures.ts'
+import { defined, isolation, useFixtures } from '../support/fixtures.ts'
 
 const fixture = useFixtures()
 afterEach(() => vi.unstubAllEnvs())
@@ -41,7 +41,7 @@ it('--since checks the scripts changed since the ref, committed or not, and the 
   f.write('edited.gd', 'extends Node\n')
   f.write('new.gd', 'extends Node\n')
   const result = await execute('check scripts', { since: base }, f.ws.root)
-  const output = (result.error?.details as { output: string } | undefined)?.output ?? ''
+  const { output } = defined(result.error).details as { output: string }
   expect(output.split('\n').filter(Boolean).toSorted()).toEqual([
     'committed.gd',
     'edited.gd',

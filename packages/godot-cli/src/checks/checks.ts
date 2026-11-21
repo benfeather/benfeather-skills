@@ -26,11 +26,11 @@ export function selectFiles(
     throw new ToolError('INVALID_ARGUMENT', 'Give files, --changed or --since, not two of them.')
   const selected = named
     ? input.files.map((p) => relative(ws.root, localPath(ws, p, true)))
-    : since !== undefined
-      ? changedFiles(ws, baseOf(ws, since))
-      : input.changed === true
+    : since === undefined
+      ? input.changed === true
         ? changedFiles(ws)
         : files(ws)
+      : changedFiles(ws, baseOf(ws, since))
   const kept = selected
     .filter((p) => firstParty(p) && predicate(p))
     .map((path) => {

@@ -215,10 +215,7 @@ async function changeAffects(
  */
 export async function affectedNames<
   T extends { names: readonly string[]; since?: string | undefined },
->(
-  ctx: Context,
-  input: T,
-): Promise<T> {
+>(ctx: Context, input: T): Promise<T> {
   const since = input.since === undefined || input.since === '' ? undefined : input.since
   if (since !== undefined && input.names.length > 0)
     throw new ToolError('INVALID_ARGUMENT', 'Give names or --since, not both.')
