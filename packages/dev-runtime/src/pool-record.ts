@@ -36,6 +36,11 @@ export interface SlotHolder {
   readonly budget?: Readonly<{ size: number; source: string; off?: true }>
   /** The cap of the run it admits, for a pool whose launches claim less than that (memory). */
   readonly limit?: number
+  /**
+   * The size it judged the pool by, for a pool each launch sizes for itself (the GPU lease, Pool.
+   * unsized): a record that took all of it holds the whole pool, whatever size another judges by.
+   */
+  readonly of?: number
 }
 
 /**
@@ -85,6 +90,7 @@ function recordOf(raw: unknown): SlotHolder | undefined {
     since: textOf(rest['since'], ''),
     ...(typeof rest['parent'] === 'string' ? { parent: rest['parent'] } : {}),
     ...(Number.isFinite(amountOf(rest['limit'])) ? { limit: amountOf(rest['limit']) } : {}),
+    ...(Number.isFinite(amountOf(rest['of'])) ? { of: amountOf(rest['of']) } : {}),
     ...(budget.success
       ? {
           budget: {
@@ -109,8 +115,15 @@ export function readRecord(path: string): SlotHolder | undefined {
   return recordOf(raw)
 }
 
-/** The records in one of the pool's folders, each marked stale when its process is gone. */
-export function records(directory: string): PoolRecord[] {
+/** `record` with the size it judged its pool by: its own, else `unsized` (Pool.unsized). */
+const judged = <T extends SlotHolder>(record: T, unsized: number | undefined): T =>
+  unsized === undefined || record.of !== undefined ? record : { ...record, of: unsized }
+
+/**
+ * The records in one of the pool's folders, each marked stale when its process is gone; one without
+ * the size it judged the pool by judged it by `unsized`, when given (Pool.unsized).
+ */
+export function records(directory: string, unsized?: number): PoolRecord[] {
   if (!existsSync(directory)) return []
   return readdirSync(directory)
     .filter((name) => name.endsWith('.json'))
@@ -118,7 +131,8 @@ export function records(directory: string): PoolRecord[] {
       const path = join(directory, name)
       const record = readRecord(path)
       if (record === undefined) return []
-      return [holderGone(path, record) ? { ...record, stale: true as const } : record]
+      const read = judged(record, unsized)
+      return [holderGone(path, record) ? { ...read, stale: true as const } : read]
     })
 }
 
@@ -132,9 +146,9 @@ function isOld(path: string): boolean {
 
 /**
  * The live records of a folder, removing those of dead processes and unreadable leftovers, and
- * forgetting the watches of records gone from it.
+ * forgetting the watches of records gone from it; `unsized` as records takes it.
  */
-export function reap(directory: string): SlotHolder[] {
+export function reap(directory: string, unsized?: number): SlotHolder[] {
   mkdirSync(directory, { recursive: true })
   const live: SlotHolder[] = []
   const names = readdirSync(directory)
@@ -142,19 +156,24 @@ export function reap(directory: string): SlotHolder[] {
   for (const name of names) {
     const path = join(directory, name)
     const record = readRecord(path)
-    if (record !== undefined && !holderGone(path, record)) live.push(record)
+    if (record !== undefined && !holderGone(path, record)) live.push(judged(record, unsized))
     else if (record !== undefined || isOld(path)) reapRecord(path)
   }
   return live
 }
 
 /**
- * What a record holds of a pool of `size`: its slots, or the whole pool when they are not a number
+ * What a record holds of a pool of `size`: its slots; or the whole pool when they are not a number
  * of at least 0, so a live holder whose record is malformed blocks admission until its process
- * ends.
+ * ends; or when they are all of the size it judged the pool by (`of`), so a run that took the whole
+ * of a smaller pool (a timed run's GPU lease on an older build) still has it to itself.
  */
-export const holds = (record: SlotHolder, size: number): number =>
-  Number.isFinite(record.slots) && record.slots >= 0 ? record.slots : size
+export function holds(record: SlotHolder, size: number): number {
+  if (!Number.isFinite(record.slots) || record.slots < 0) return size
+  if (record.of !== undefined && record.slots > 0 && record.slots >= record.of)
+    return Math.max(size, record.slots)
+  return record.slots
+}
 /** How many slots the records hold together, of a pool of `size`. */
 export const sum = (list: readonly SlotHolder[], size: number): number =>
   list.reduce((total, r) => total + holds(r, size), 0)

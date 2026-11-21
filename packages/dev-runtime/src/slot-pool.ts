@@ -9,6 +9,7 @@ import { basename, join, relative } from 'node:path'
 
 import type { FloorWaiting } from './job-store.ts'
 import { availableBytes, gigabytes, gib } from './memory.ts'
+import { gpuSize } from './gpu-size.ts'
 import type { OwnBudget } from './pool-budget.ts'
 import type { PoolKind } from './pool-kind.ts'
 import { before, holds, records, sum, type PoolRecord, type SlotHolder } from './pool-record.ts'
@@ -93,6 +94,12 @@ export interface Pool {
    * whose launches claim less than they may use (memory).
    */
   readonly limit?: number
+  /**
+   * Each launch sizes the pool for itself and its record names the size it judged by (`of`), so a
+   * record that took all of its size holds the whole pool whatever size another launch judges by;
+   * a record naming none judged it by this, an older build's size (the GPU lease: 2).
+   */
+  readonly unsized?: number
 }
 
 /**
@@ -127,7 +134,7 @@ export interface PoolStatus {
 /** The pool as it stands; read-only, so a dead holder is shown stale, not removed. */
 export function poolStatus(pool: Pool): PoolStatus {
   const { directory, size, source } = pool
-  const holders = records(join(directory, 'holders'))
+  const holders = records(join(directory, 'holders'), pool.unsized)
   const held = sum(
     holders.filter((h) => h.stale !== true),
     size,
@@ -139,7 +146,7 @@ export function poolStatus(pool: Pool): PoolStatus {
     held,
     free: Math.max(0, size - held),
     holders,
-    waiting: records(join(directory, 'waiting')).toSorted((a, b) => (before(a, b) ? -1 : 1)),
+    waiting: records(join(directory, 'waiting'), pool.unsized).toSorted((a, b) => (before(a, b) ? -1 : 1)),
   }
 }
 
@@ -197,12 +204,17 @@ export function describeHolders(
     : 'nothing'
 }
 
-/** The machine's GPU pool, which every repository and tool shares (gpu-lease.ts). */
+/**
+ * The machine's GPU pool, which every repository and tool shares (gpu-lease.ts), sized to the card
+ * (gpu-size.ts). Builds before #230 sized it 2 and named no size in their records.
+ */
 export function gpuPool(): Pool {
+  const { size, source } = gpuSize()
   return {
     directory: join(poolsRoot(), 'gpu'),
-    size: 2,
-    source: 'the graphics card, two pictures at once or one timed run',
+    size,
+    source,
+    unsized: 2,
     variable: gpuHeldVariable,
     wanted: () => 'the GPU',
     amount: String,

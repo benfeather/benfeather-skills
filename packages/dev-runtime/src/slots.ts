@@ -92,6 +92,8 @@ interface Entry {
   readonly covered: number
   /** The launch's own budget, for a pool every launch must judge by one (Pool.budget). */
   readonly budget: Pool['budget']
+  /** The size a record that names none judged the pool by, for a pool each launch sizes for itself. */
+  readonly unsized: Pool['unsized']
   readonly me: SlotHolder
   /** The job marked waiting while the launch waits, and for what. */
   readonly job: Job | undefined
@@ -189,8 +191,8 @@ async function admit(
   const { directory } = given
   const unlock = await mutex(join(directory, 'lock'), state.me.operation, signal, state.deadline)
   try {
-    const holders = reap(join(directory, 'holders'))
-    const queue = reap(join(directory, 'waiting'))
+    const holders = reap(join(directory, 'holders'), given.unsized)
+    const queue = reap(join(directory, 'waiting'), given.unsized)
     const others = [...holders, ...queue.filter((w) => w.token !== state.me.token)]
     const { size, source, me, capped } = claimUnderLock(given, state.me, state.waiting, others)
     const entry = { ...given, size, source, me }
@@ -293,6 +295,7 @@ export async function takeSlots(
       count,
       covered,
       budget: pool.budget,
+      unsized: pool.unsized,
       me,
       job,
       kind: pool.kind,

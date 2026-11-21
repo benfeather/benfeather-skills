@@ -50,6 +50,8 @@ export { heldSlotRefusal, withGpu } from './gpu-lease.ts'
 export { withMemory } from './memory-lease.ts'
 export type { GpuOptions } from './gpu-lease.ts'
 export { holdsGpu } from './gpu-use.ts'
+export { gpuSize, gpuSlotsVariable, parseCardMemory, runVramBytes } from './gpu-size.ts'
+export type { GpuSize } from './gpu-size.ts'
 
 export {
   assertFloorReachable,

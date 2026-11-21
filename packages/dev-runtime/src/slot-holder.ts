@@ -77,6 +77,8 @@ export function claimUnderLock(
       ws: Workspace
       source: string
       budget: OwnBudget | undefined
+      /** Set for a pool each launch sizes for itself: its record names the size it judged by. */
+      unsized: number | undefined
       /** What the launch wants before any cap, and what its parent's grant covers of it. */
       count: number
       covered: number
@@ -99,6 +101,7 @@ export function claimUnderLock(
       slots: Math.max(0, need - pool.covered),
       covers: need,
       ...(budget === undefined ? {} : { budget }),
+      ...(pool.unsized === undefined ? {} : { of: size }),
     },
     capped:
       pool.count > size && !off ? capNote(me.operation, pool.count, { ...pool, size }) : undefined,
