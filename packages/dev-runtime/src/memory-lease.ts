@@ -17,12 +17,11 @@ import type { Workspace } from './workspace.ts'
 
 /**
  * Runs `action` holding `limit.claimBytes` of the machine's engine memory, its record naming
- * `limit.totalBytes` as its cap, given the environment
- * its processes inherit the claim through; at once when `limit` is undefined (an uncapped run). The
- * budget is settled under the pool's lock: with admission off (a budget of 0 set by
- * GODOT_DEV_MEMORY_BUDGET_GB) the claim is of nothing, but its record still keeps a run with a
- * budget out. A claim over the whole budget takes all of it, so the run waits for the pool to empty
- * and runs alone, and `action` is given a note saying so.
+ * `limit.totalBytes` as its cap, given the environment its processes inherit the claim through; at
+ * once when `limit` is undefined (an uncapped run). The budget is settled under the pool's lock:
+ * with admission off (a budget of 0 set by GODOT_DEV_MEMORY_BUDGET_GB) the claim is of nothing, but
+ * its record still keeps a run with a budget out. A claim over the whole budget takes all of it, so
+ * the run waits for the pool to empty and runs alone, and `action` is given a note saying so.
  */
 export function withMemory<T>(
   ws: Workspace,

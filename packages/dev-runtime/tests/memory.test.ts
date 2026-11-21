@@ -32,7 +32,12 @@ it('a run expected to use less than its limit claims that a copy, and never more
 it('a runaway past its limit is stopped MEMORY_LIMIT, naming the setting that raises it', async () => {
   const { ws, close } = checkout()
   try {
-    const memory = { processBytes: 256 * 2 ** 20, totalBytes: 256 * 2 ** 20, claimBytes: 256 * 2 ** 20, ...names }
+    const memory = {
+      processBytes: 256 * 2 ** 20,
+      totalBytes: 256 * 2 ** 20,
+      claimBytes: 256 * 2 ** 20,
+      ...names,
+    }
     const running = run(grower(50, 4000), { cwd: ws.root, memory, timeoutMs: 30_000 })
     await expect(running).rejects.toMatchObject({ code: 'MEMORY_LIMIT' })
     await expect(running).rejects.toThrow('(BLENDER_DEV_MEMORY_GB)')

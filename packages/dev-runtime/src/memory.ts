@@ -47,10 +47,11 @@ export function memoryLimit(
   const { claimGB, ...names } = options
   const processBytes = Math.round(gb * gib)
   const claimed =
-    claimGB !== undefined && claimGB > 0 ? Math.min(Math.round(claimGB * gib), processBytes) : processBytes
+    claimGB !== undefined && claimGB > 0
+      ? Math.min(Math.round(claimGB * gib), processBytes)
+      : processBytes
   return { processBytes, totalBytes: processBytes * copies, claimBytes: claimed * copies, ...names }
 }
-
 
 /** The systemd-run flags that place a scope beside the caller's, whichever this systemd takes. */
 let scopeFlags: readonly string[] | null | undefined
