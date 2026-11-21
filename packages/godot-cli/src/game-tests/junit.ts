@@ -93,7 +93,8 @@ const suitesCount = (head: string, name: string): number =>
 
 /**
  * GUT's JUnit reports of several processes as one: every report's suites in order, under one
- * `<testsuites>` whose tests and failures are their sums. A report with no `<testsuites>` adds none.
+ * `<testsuites>` whose tests and failures are their sums. A report with no `<testsuites>` adds
+ * none.
  */
 export function mergeJunit(reports: readonly string[]): string {
   let tests = 0
@@ -103,7 +104,7 @@ export function mergeJunit(reports: readonly string[]): string {
     if (match === null) return []
     tests += suitesCount(match[1] ?? '', 'tests')
     failures += suitesCount(match[1] ?? '', 'failures')
-    return [(match[2] ?? '').replace(/^\n+|\s+$/gu, '')]
+    return [(match[2] ?? '').replaceAll(/^\n+|\s+$/gu, '')]
   })
   return `<?xml version="1.0" encoding="UTF-8"?>\n<testsuites name="GutTests" failures="${failures}" tests="${tests}" >\n${suites.join('\n')}\n</testsuites>\n`
 }

@@ -45,7 +45,7 @@ describe('partition', () => {
     ])
     const shards = partition(tests, times, 2)
     expect(shards).toHaveLength(2)
-    expect(shards.flat().toSorted()).toEqual(tests)
+    expect(shards.flat().toSorted((a, b) => a.localeCompare(b))).toEqual(tests)
     for (const shard of shards) expect(shard).toEqual(tests.filter((t) => shard.includes(t)))
     const [one = 0, two = 0] = loads(shards, times)
     expect(Math.abs(one - two)).toBeLessThanOrEqual(2)
@@ -63,7 +63,7 @@ describe('partition', () => {
     expect(shards).toEqual([['big'], ['p', 'q', 'x', 'y']])
     // With no history at all, every file weighs the same and the shards split by count.
     const even = partition(['a', 'b', 'c', 'd', 'e'], new Map(), 2).map((s) => s.length)
-    expect(even.toSorted()).toEqual([2, 3])
+    expect(even.toSorted((a, b) => a - b)).toEqual([2, 3])
   })
 
   it('drops the shards left empty', () => {
