@@ -121,11 +121,17 @@ it('a GPU run inside an engine slot without the GPU fails GPU_NOT_INHERITED at o
 
 it('a GPU run inside an engine slot taken under the GPU inherits the GPU', async () => {
   const ws = repo()
-  const held = await withGpu(ws, 'gpu', { operation: 'render run' }, (gpuEnv) =>
-    withSlots(ws, 1, { env: gpuEnv, pool: repositoryPool(ws) }, (env) =>
-      withGpu(ws, 'gpu', { env, waitMs: 0 }, () => Promise.resolve(poolStatus(gpuPool()).held)),
-    ),
-  )
+  const held = await withGpu(ws, 'gpu', { operation: 'render run' }, async (gpuEnv) => {
+    const slot = await takeSlots(ws, 1, { env: gpuEnv, pool: repositoryPool(ws) })
+    try {
+      const env = { ...gpuEnv, ...slot.env }
+      return await withGpu(ws, 'gpu', { env, waitMs: 0 }, () =>
+        Promise.resolve(poolStatus(gpuPool()).held),
+      )
+    } finally {
+      slot.release()
+    }
+  })
   expect(held).toBe(1)
 })
 
