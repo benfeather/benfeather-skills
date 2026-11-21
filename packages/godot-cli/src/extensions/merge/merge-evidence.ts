@@ -1,12 +1,12 @@
 import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
-import { basename, dirname, join, resolve, sep } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 
 import { ToolError, type Workspace } from 'dev-runtime'
 
 import { readablePath, workspace } from '../../core/context.ts'
 import { present } from '../../core/narrow.ts'
 import { pinEvidence } from '../../jobs/job-evidence.ts'
-import type { MergeReport } from './merge-target.ts'
+import type { MergeInput, MergeReport } from './merge-target.ts'
 
 function jobOwner(candidates: readonly (Workspace | null)[], item: string): Workspace | null {
   if (!/^[\w.-]+$/u.test(item)) return null
@@ -80,28 +80,92 @@ function gatherEvidence(
 }
 
 /**
- * Copies each evidence path, or pins each job's artifacts, into the main checkout's
- * .tmp/evidence/<name>/, which outlives an integration branch's worktree; a path already there (an
- * earlier run's copy, or the folder itself) stays as it is.
+ * The main checkout's .tmp/evidence/<as>/ for a run (--as, else the branch with / as -), which
+ * outlives the branch's worktree.
  */
-export function copyEvidence(
-  ws: Workspace,
-  worktree: string | null,
-  name: string,
-  items: readonly string[],
-): MergeReport['evidence'] {
-  if (items.length === 0) return []
+export function evidenceFolder(ws: Workspace, input: Pick<MergeInput, 'as' | 'branch'>): string {
+  const name = input.as ?? input.branch.replaceAll('/', '-')
   if (!/^[\w.-]+$/u.test(name))
     throw new ToolError('INVALID_ARGUMENT', '--as takes letters, digits, ., _ and - only.')
-  const found = gatherEvidence(ws, worktree, items)
-  const target = join(ws.mainRoot, '.tmp/evidence', name)
-  mkdirSync(target, { recursive: true })
-  return found.map(({ item, kind, from }) => {
-    const full = resolve(from)
-    // The folder itself, or a path in it, is where an earlier run (or the worker) left it.
-    if (full === target || full.startsWith(target + sep)) return { item, kind, copiedTo: full }
-    const copiedTo = join(target, kind === 'job' ? item : basename(from))
-    cpSync(from, copiedTo, { recursive: true })
+  return join(ws.mainRoot, '.tmp/evidence', name)
+}
+
+/** The deepest folder holding every one of `paths`, all absolute. */
+function sharedFolder(paths: readonly string[]): string {
+  const [first = [], ...rest] = paths.map((p) => dirname(p).split(sep))
+  const agree = (parts: readonly string[]) => {
+    const at = first.findIndex((part, i) => parts[i] !== part)
+    return at < 0 ? first.length : at
+  }
+  return first.slice(0, Math.min(first.length, ...rest.map(agree))).join(sep) || sep
+}
+
+interface Placed extends FoundEvidence {
+  /** Where the item is: in the folder already, or to be copied there. */
+  readonly copiedTo: string
+  readonly copy: boolean
+}
+
+/**
+ * Where each item goes in `folder`: a job by its id, a path by its place under the folder this
+ * run's paths share, so two items with one basename (holster/report.json, red/report.json) stay two.
+ * A path already in the folder (an earlier run's copy, or the folder itself) stays where it is.
+ */
+function place(folder: string, found: readonly FoundEvidence[]): Placed[] {
+  const inFolder = (full: string) => full === folder || full.startsWith(folder + sep)
+  const outside = found.filter((f) => f.kind === 'path' && !inFolder(resolve(f.from)))
+  const shared = sharedFolder(outside.map((f) => resolve(f.from)))
+  return found.map((f) => {
+    const full = resolve(f.from)
+    if (inFolder(full)) return { ...f, copiedTo: full, copy: false }
+    const at = f.kind === 'job' ? f.item : relative(shared, full)
+    return { ...f, copiedTo: join(folder, at), copy: true }
+  })
+}
+
+/** Each copy that would overwrite another item's, this run's or one an earlier run kept. */
+function clashes(placed: readonly Placed[], kept: MergeReport['evidence']): string[] {
+  const owners = new Map(kept.map((k) => [k.copiedTo, { item: k.item, from: '' }]))
+  const found: string[] = []
+  for (const p of placed.filter((x) => x.copy)) {
+    const owner = owners.get(p.copiedTo)
+    const from = resolve(p.from)
+    if (owner && owner.item !== p.item && owner.from !== from)
+      found.push(`${p.item} and ${owner.item} both copy to ${p.copiedTo}`)
+    owners.set(p.copiedTo, { item: p.item, from })
+  }
+  return found
+}
+
+/** What copyEvidence copies: the run's items, into folder, beside the copies `kept` lists. */
+export interface EvidenceCopy {
+  readonly worktree: string | null
+  readonly folder: string
+  readonly items: readonly string[]
+  /** The copies earlier runs on the branch made, which this run's must not overwrite. */
+  readonly kept?: MergeReport['evidence']
+}
+
+/**
+ * Copies each evidence path, or pins each job's artifacts, into `folder` (evidenceFolder). Two
+ * items that would land on one path (one an earlier run copied included) fail EVIDENCE_CLASH before
+ * anything is copied or merged.
+ */
+export function copyEvidence(ws: Workspace, run: EvidenceCopy): MergeReport['evidence'] {
+  if (run.items.length === 0) return []
+  const placed = place(run.folder, gatherEvidence(ws, run.worktree, run.items))
+  const clash = clashes(placed, run.kept ?? [])
+  if (clash.length > 0) {
+    for (const p of placed) if (p.kind === 'job') rmSync(p.from, { recursive: true, force: true })
+    throw new ToolError(
+      'EVIDENCE_CLASH',
+      `Nothing merged: ${clash.join('; ')}. Give each such item in one run, so each keeps its own folder, or pass a distinct --as.`,
+      { clash },
+    )
+  }
+  mkdirSync(run.folder, { recursive: true })
+  return placed.map(({ item, kind, from, copiedTo, copy }) => {
+    if (copy) cpSync(from, copiedTo, { recursive: true })
     return { item, kind, copiedTo }
   })
 }

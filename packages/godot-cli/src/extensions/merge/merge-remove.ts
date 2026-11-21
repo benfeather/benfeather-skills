@@ -7,14 +7,19 @@ import { workspace } from '../../core/context.ts'
 import type { Context } from '../../core/operations.ts'
 import { editorStop } from '../../editor/operations.ts'
 import { adoptJobs, pruneStore } from '../../jobs/retention.ts'
+import { keepScratch } from './merge-scratch.ts'
 import { succeeds, type MergeReport } from './merge-target.ts'
 
-/** Removes the merged worktree, keeping one with uncommitted work, after adopting its jobs. */
+/**
+ * Removes the merged worktree, keeping one with uncommitted work, after moving its ignored scratch
+ * into `scratchFolder` and adopting its jobs.
+ */
 function removeWorktree(
   ctx: Context,
   report: MergeReport,
   worktree: string,
-): Pick<MergeReport, 'adoptedJobs' | 'adoptedJobsStore'> {
+  scratchFolder: string,
+): Pick<MergeReport, 'adoptedJobs' | 'adoptedJobsStore' | 'scratch'> {
   // Work never committed, a new file never added included, would go with the worktree.
   const left = git(worktree, ['status', '--porcelain'])
   if (left)
@@ -23,6 +28,8 @@ function removeWorktree(
       `${worktree} holds uncommitted work, so it and ${report.branch} were kept: ${left.split('\n').join(', ')}`,
       { ...report, uncommitted: left.split('\n') },
     )
+  // A worker's ignored patches and probes, left for the next agent, would go with the worktree.
+  const scratch = keepScratch(workspace(worktree), scratchFolder)
   // A job ID an issue or commit cites must outlive the worktree that ran it.
   const job = ctx.job?.ws.root === worktree ? ctx.job : undefined
   const adoptedJobs = adoptJobs(workspace(worktree), ctx.ws, job?.record.id)
@@ -45,14 +52,18 @@ function removeWorktree(
       }
     })
   }
-  return { adoptedJobs, adoptedJobsStore }
+  return { adoptedJobs, adoptedJobsStore, ...(scratch && { scratch }) }
 }
 
 /**
- * Removes the merged branch: its worktree, after stopping the worktree's own editor, the local
- * branch and the remote's copy.
+ * Removes the merged branch: its worktree, after stopping the worktree's own editor and moving its
+ * scratch into `evidence`'s scratch/ (evidenceFolder), the local branch and the remote's copy.
  */
-export async function removeMerged(ctx: Context, report: MergeReport): Promise<MergeReport> {
+export async function removeMerged(
+  ctx: Context,
+  report: MergeReport,
+  evidence: string,
+): Promise<MergeReport> {
   // A worktree's own editor and its display would outlive the checkout they have open.
   if (report.worktree !== null && report.worktree !== '')
     await editorStop({ ...ctx, ws: workspace(report.worktree) }, { grace: 10, main: false })
@@ -65,7 +76,7 @@ export async function removeMerged(ctx: Context, report: MergeReport): Promise<M
     )
   const adoption =
     report.worktree !== null && report.worktree !== ''
-      ? removeWorktree(ctx, report, report.worktree)
+      ? removeWorktree(ctx, report, report.worktree, join(evidence, 'scratch'))
       : {}
   git(ctx.ws.root, ['branch', '-d', report.branch])
   // GitHub may have deleted it on the merge already.

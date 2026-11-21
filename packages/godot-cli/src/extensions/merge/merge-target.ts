@@ -4,6 +4,7 @@ import { workspace } from '../../core/context.ts'
 import type { TestVerdict } from '../../game-tests/test-verdict.ts'
 import type { StorePrune } from '../../jobs/retention.ts'
 import type { ScenarioChoice } from './merge-scenarios.ts'
+import type { KeptScratch } from './merge-scratch.ts'
 
 // ---- merge: a coordinator's landing of a finished branch as a pull request ----
 
@@ -110,6 +111,8 @@ export interface MergeReport {
   readonly adoptedJobs: readonly string[]
   /** Absolute path to the store that adopted the removed worktree's jobs. */
   readonly adoptedJobsStore?: string
+  /** The ignored scratch merge moved out of the removed worktree, when it held any (merge-scratch). */
+  readonly scratch?: KeptScratch
   /** The old jobs and evidence copies the main checkout's store dropped once the branch landed. */
   readonly pruned?: StorePrune
   readonly next: string | null

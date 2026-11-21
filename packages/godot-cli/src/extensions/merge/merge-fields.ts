@@ -8,7 +8,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import type { Workspace } from 'dev-runtime'
 
 import { gitPath } from '../../core/context.ts'
-import { copyEvidence } from './merge-evidence.ts'
+import { copyEvidence, evidenceFolder } from './merge-evidence.ts'
 import { prFields, type MergeInput, type MergeReport } from './merge-target.ts'
 
 /** The input a PR opens with, and the evidence copied for it. */
@@ -57,10 +57,11 @@ export function gatherEvidence(
   worktree: string | null,
   input: MergeInput,
 ): MergeReport['evidence'] {
-  const name = input.as ?? input.branch.replaceAll('/', '-')
-  const copied = copyEvidence(ws, worktree, name, input.evidence)
+  const kept = read(worktree)?.evidence ?? []
+  const folder = evidenceFolder(ws, input)
+  const copied = copyEvidence(ws, { worktree, folder, items: input.evidence, kept })
   const given = new Set(copied.map((e) => e.item))
-  return [...(read(worktree)?.evidence ?? []).filter((e) => !given.has(e.item)), ...copied]
+  return [...kept.filter((e) => !given.has(e.item)), ...copied]
 }
 
 /**

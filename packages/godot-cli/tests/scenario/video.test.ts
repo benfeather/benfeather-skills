@@ -212,7 +212,11 @@ it.skipIf(!canRecord)(
         artifacts: string[]
       }
       expect(record.artifacts).toEqual(expect.arrayContaining([mp4, sheet]))
-      const copied = copyEvidence(f.ws, null, 'video', [mp4, sheet])
+      const copied = copyEvidence(f.ws, {
+        worktree: null,
+        folder: join(f.ws.mainRoot, '.tmp/evidence/video'),
+        items: [mp4, sheet],
+      })
       expect(copied.map((item) => existsSync(item.copiedTo))).toEqual([true, true])
     } finally {
       restore()

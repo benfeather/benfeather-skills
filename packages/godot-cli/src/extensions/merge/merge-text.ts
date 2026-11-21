@@ -43,7 +43,10 @@ function removedLine(r: MergeReport, removed: NonNullable<MergeReport['removed']
     r.adoptedJobs.length > 0 && r.adoptedJobsStore !== undefined
       ? `, keeping its ${r.adoptedJobs.length} jobs in ${r.adoptedJobsStore}/`
       : ''
-  return `Removed ${worktree}branch ${removed.branch}${jobs}.`
+  const scratch = r.scratch
+    ? `, after moving its scratch (${r.scratch.paths.join(', ')}) to ${r.scratch.keptIn}/`
+    : ''
+  return `Removed ${worktree}branch ${removed.branch}${jobs}${scratch}.`
 }
 
 function prunedLines({ pruned }: MergeReport): string[] {

@@ -29,9 +29,19 @@ function assertIdle(ws: Workspace): void {
     )
 }
 
+/** The folders a checkout's tools regenerate: clean removes them, and merge leaves them out of scratch. */
+export const generatedFolders: readonly string[] = [
+  '.godot',
+  '.fallow',
+  'node_modules',
+  'build',
+  '.direnv',
+  'android',
+]
+
 /** The generated folders clean removes, and .tmp with its evidence when asked. */
 function cleanPaths(evidence: boolean): string[] {
-  const paths = ['.godot', '.fallow', 'node_modules', 'build', '.direnv', 'android']
+  const paths = [...generatedFolders]
   if (evidence) paths.push('.tmp')
   return paths
 }
