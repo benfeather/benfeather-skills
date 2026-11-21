@@ -83,7 +83,7 @@ function claimGB(ws: Workspace, claim: MemoryClaim): number | undefined {
 }
 
 /** What an engine run is: its scenario recipe, if any, and what it claims (headless by default). */
-export type EngineRun = Readonly<{
+export type MemoryRun = Readonly<{
   recipe?: Readonly<{ memoryGB?: number | undefined }> | undefined
   claim?: MemoryClaim | undefined
 }>
@@ -98,7 +98,7 @@ export type EngineRun = Readonly<{
 export function engineMemory(
   ws: Workspace,
   copies = 1,
-  run: EngineRun = {},
+  run: MemoryRun = {},
 ): MemoryLimit | undefined {
   const where =
     run.recipe === undefined ? 'engine.memoryGB' : "the recipe's memoryGB, else engine.memoryGB"
