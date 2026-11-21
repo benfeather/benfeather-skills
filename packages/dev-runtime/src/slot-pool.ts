@@ -7,9 +7,7 @@ import { createHash } from 'node:crypto'
 import { availableParallelism, homedir, totalmem } from 'node:os'
 import { basename, join, relative } from 'node:path'
 
-import type { FloorWaiting } from './job-store.ts'
-import { availableBytes, gigabytes, gib } from './memory.ts'
-import { gpuSize } from './gpu-size.ts'
+import { gigabytes, gib } from './memory.ts'
 import type { OwnBudget } from './pool-budget.ts'
 import type { PoolKind } from './pool-kind.ts'
 import { before, holds, records, sum, type PoolRecord, type SlotHolder } from './pool-record.ts'
@@ -96,8 +94,8 @@ export interface Pool {
   readonly limit?: number
   /**
    * Each launch sizes the pool for itself and its record names the size it judged by (`of`), so a
-   * record that took all of its size holds the whole pool whatever size another launch judges by;
-   * a record naming none judged it by this, an older build's size (the GPU lease: 2).
+   * record that took all of its size holds the whole pool whatever size another launch judges by; a
+   * record naming none judged it by this, an older build's size (the GPU lease: 2).
    */
   readonly unsized?: number
 }
@@ -146,7 +144,9 @@ export function poolStatus(pool: Pool): PoolStatus {
     held,
     free: Math.max(0, size - held),
     holders,
-    waiting: records(join(directory, 'waiting'), pool.unsized).toSorted((a, b) => (before(a, b) ? -1 : 1)),
+    waiting: records(join(directory, 'waiting'), pool.unsized).toSorted((a, b) =>
+      before(a, b) ? -1 : 1,
+    ),
   }
 }
 
@@ -202,24 +202,6 @@ export function describeHolders(
   return groups.size > 0
     ? [...groups.values()].map((g) => groupText(g, measure)).join('; ')
     : 'nothing'
-}
-
-/**
- * The machine's GPU pool, which every repository and tool shares (gpu-lease.ts), sized to the card
- * (gpu-size.ts). Builds before #230 sized it 2 and named no size in their records.
- */
-export function gpuPool(): Pool {
-  const { size, source } = gpuSize()
-  return {
-    directory: join(poolsRoot(), 'gpu'),
-    size,
-    source,
-    unsized: 2,
-    variable: gpuHeldVariable,
-    wanted: () => 'the GPU',
-    amount: String,
-    kind: 'gpu',
-  }
 }
 
 /** The variable that sets the memory pool's size in gigabytes; 0 turns memory admission off. */
@@ -303,52 +285,6 @@ export function memoryPool(limitBytes?: number): Pool {
     budget: own,
     ...(limitBytes === undefined ? {} : { limit: limitBytes }),
   }
-}
-
-/** What a pool's live holders and waiters are, for a message: `X hold (3 of 8 held, ...)`. */
-function describeHeld(ws: Workspace, given: Pool): string {
-  const pool = poolStatus(given)
-  return `${describeHolders(
-    ws,
-    pool.holders.filter((h) => h.stale !== true),
-    given,
-  )} hold (${given.amount(pool.held)} of ${given.amount(pool.size)} held, ${pool.waiting.length} launches queued)`
-}
-
-/**
- * Why a job waits, for a message: `waiting since T for 3 engine slots, which X hold (pool of 8)`,
- * and for the GPU lease or engine memory, which Y hold, or the memory floor, while a launch of it
- * waits for that.
- */
-export function describeWait(
-  ws: Workspace,
-  given: Pool,
-  waiting: Readonly<{
-    slots: number
-    since: string
-    gpu?: boolean | undefined
-    memory?: number | undefined
-    floor?: Readonly<FloorWaiting> | undefined
-  }>,
-): string {
-  const memory = memoryPool()
-  const parts = [
-    ...(waiting.slots > 0
-      ? [
-          `${waiting.slots} engine slot${waiting.slots === 1 ? '' : 's'}, which ${describeHeld(ws, given)}`,
-        ]
-      : []),
-    ...(waiting.gpu === true ? [`the GPU lease, which ${describeHeld(ws, gpuPool())}`] : []),
-    ...(waiting.memory !== undefined && waiting.memory > 0
-      ? [`${memory.amount(waiting.memory)} of engine memory, which ${describeHeld(ws, memory)}`]
-      : []),
-    ...(waiting.floor === undefined
-      ? []
-      : [
-          `the ${waiting.floor.floorGB} GB of available memory an engine run needs to start (${waiting.floor.setting}), with ${gigabytes(availableBytes())} GB available`,
-        ]),
-  ]
-  return `waiting since ${waiting.since} for ${parts.join(', and for ')}`
 }
 
 /** The pool for `doctor`: its size, who holds it and who waits, by checkout, command and job. */

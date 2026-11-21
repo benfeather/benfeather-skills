@@ -1,10 +1,12 @@
-// How many runs the machine's GPU lease (gpu-lease.ts) admits at once: GODOT_DEV_GPU_SLOTS, else
+// The machine's GPU pool (gpu-lease.ts) and how many runs it admits at once: GODOT_DEV_GPU_SLOTS, else
 // as many drawn runs as the card's memory holds at one run's budget, else two where the card can't
 // be read.
 
 import { spawnSync } from 'node:child_process'
+import { join } from 'node:path'
 
 import { gib, gigabytes } from './memory.ts'
+import { gpuHeldVariable, poolsRoot, type Pool } from './slot-pool.ts'
 import { ToolError } from './tool-error.ts'
 
 /** The variable that sets the GPU lease's size: how many drawn runs share the card. */
@@ -83,5 +85,23 @@ export function gpuSize(
   return {
     size: Math.max(1, Math.floor(bytes / runVramBytes)),
     source: `the card's ${memoryText(bytes)} at ${memoryText(runVramBytes)} a drawn run (${gpuSlotsVariable} sets it)`,
+  }
+}
+
+/**
+ * The machine's GPU pool, which every repository and tool shares (gpu-lease.ts), sized to the card
+ * (gpuSize). Builds before #230 sized it 2 and named no size in their records.
+ */
+export function gpuPool(): Pool {
+  const { size, source } = gpuSize()
+  return {
+    directory: join(poolsRoot(), 'gpu'),
+    size,
+    source,
+    unsized: 2,
+    variable: gpuHeldVariable,
+    wanted: () => 'the GPU',
+    amount: String,
+    kind: 'gpu',
   }
 }

@@ -1,16 +1,19 @@
 // The machine's GPU lease. Every run that draws on the graphics card holds it, across every
 // checkout, repository and tool on the machine: godot-dev's scenario run --render gpu (or a recipe
 // that pins gpu) and render run --mode gpu, blender-dev's EEVEE and Workbench renders and GPU
-// bakes. It is a slot pool of two slots (slots.ts), beside the repositories' engine slot pools: a
-// run that only makes pictures takes one, so two share the card, as a settled shot is the same
-// however busy the card is. A timed run takes both and so has the card to itself: another job's
-// drawing once doubled frame_siege's GPU times unseen. A run waits for it in turn and says which
+// bakes. It is a slot pool (slots.ts) sized to the card (gpu-pool.ts: as many drawn runs as its
+// memory holds), beside the repositories' engine slot pools: a run that only makes pictures takes
+// one, so several share the card, as a settled shot is the same however busy the card is. A timed
+// run takes them all and so has the card to itself: another job's drawing once doubled
+// frame_siege's GPU times unseen. Builds may size it differently (GODOT_DEV_GPU_SLOTS, an older
+// build's 2): a record that took all of its size holds the whole lease at any (Pool.unsized). A run waits for it in turn and says which
 // job holds it; a launch inside the holder's processes shares its grant. Lock order is the GPU,
 // then engine slots: a launch inside one holding an engine slot but not the GPU fails
 // GPU_NOT_INHERITED rather than wait for the GPU holding that slot (heldSlotRefusal).
 
+import { gpuPool } from './gpu-pool.ts'
 import { inherited } from './slot-holder.ts'
-import { gpuPool, repositoryPool } from './slot-pool.ts'
+import { repositoryPool } from './slot-pool.ts'
 import { inheritsGrant, withSlots, type SlotOptions } from './slots.ts'
 import { ToolError } from './tool-error.ts'
 import type { Workspace } from './workspace.ts'

@@ -60,7 +60,13 @@ function holdPicture(ws: ReturnType<typeof repo>) {
       release = resolve
     })
   })
-  return { done, held: () => holding, release: () => release() }
+  return {
+    done,
+    held: () => holding,
+    release: () => {
+      release()
+    },
+  }
 }
 
 it("nvidia-smi's total memory reads as bytes of the first card", () => {
@@ -98,7 +104,7 @@ it('GODOT_DEV_GPU_SLOTS overrides the card, and a bad value fails naming it', ()
 })
 
 it("two drawn runs share the card where it can't be read", () => {
-  expect(gpuSize({}, () => undefined)).toEqual({
+  expect(gpuSize({}, () => parseCardMemory(''))).toEqual({
     size: 2,
     source: "two drawn runs, as nvidia-smi can't read the card (GODOT_DEV_GPU_SLOTS sets it)",
   })
