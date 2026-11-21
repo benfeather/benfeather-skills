@@ -146,39 +146,54 @@ export function poolStatus(pool: Pool): PoolStatus {
 /** A pool's size and how it writes an amount of itself, which describing its holders needs. */
 export type Measure = Pick<Pool, 'size' | 'amount'>
 
+/** One process and job's grants of a pool, as describeHolders gathers them. */
+type HolderGroup = Readonly<{
+  slots: number
+  limit: number | undefined
+  since: string
+  label: (since: string) => string
+}>
+
+/** `group` with `holder`'s grant added: its amount and limit summed, the earlier since kept. */
+function joinGroup(
+  group: HolderGroup | undefined,
+  holder: SlotHolder,
+  measure: Measure,
+  label: HolderGroup['label'],
+): HolderGroup {
+  const base = group ?? { slots: 0, limit: undefined, since: holder.since, label }
+  return {
+    slots: base.slots + holds(holder, measure.size),
+    limit: holder.limit === undefined ? base.limit : (base.limit ?? 0) + holder.limit,
+    since: base.since < holder.since ? base.since : holder.since,
+    label,
+  }
+}
+
+/** A group as describeHolders writes it: `<label>: 9 GB (limit 24 GB)`. */
+const groupText = (g: HolderGroup, measure: Measure): string =>
+  `${g.label(g.since)}: ${measure.amount(g.slots)}${g.limit === undefined ? '' : ` (limit ${measure.amount(g.limit)})`}`
+
 /**
  * Who holds the pool, one entry a process and job, since its first grant: `verify (job ID, pid 42,
- * since T) in the main checkout: 4`, or `: 6 GB` of memory.
+ * since T) in the main checkout: 4`, or `: 6 GB (limit 8 GB)` of memory.
  */
 export function describeHolders(
   ws: Workspace,
   holders: readonly SlotHolder[],
   measure: Measure,
 ): string {
-  const groups = new Map<
-    string,
-    { slots: number; limit: number | undefined; since: string; label: (since: string) => string }
-  >()
+  const groups = new Map<string, HolderGroup>()
   for (const holder of holders) {
     const place = relative(ws.mainRoot, holder.checkout) || 'the main checkout'
     const job = holder.job !== null && holder.job !== '' ? `job ${holder.job}, ` : ''
     const key = `${holder.operation}|${job}|${String(holder.pid)}|${place}`
-    const group = groups.get(key)
-    groups.set(key, {
-      slots: (group?.slots ?? 0) + holds(holder, measure.size),
-      limit: holder.limit === undefined ? group?.limit : (group?.limit ?? 0) + holder.limit,
-      since: group !== undefined && group.since < holder.since ? group.since : holder.since,
-      label: (since) =>
-        `${holder.operation} (${job}pid ${String(holder.pid)}, since ${since}) in ${place}`,
-    })
+    const label = (since: string) =>
+      `${holder.operation} (${job}pid ${String(holder.pid)}, since ${since}) in ${place}`
+    groups.set(key, joinGroup(groups.get(key), holder, measure, label))
   }
   return groups.size > 0
-    ? [...groups.values()]
-        .map(
-          (g) =>
-            `${g.label(g.since)}: ${measure.amount(g.slots)}${g.limit === undefined ? '' : ` (limit ${measure.amount(g.limit)})`}`,
-        )
-        .join('; ')
+    ? [...groups.values()].map((g) => groupText(g, measure)).join('; ')
     : 'nothing'
 }
 
