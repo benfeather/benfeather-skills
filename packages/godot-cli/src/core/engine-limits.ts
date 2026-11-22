@@ -160,8 +160,8 @@ export type EngineSlotOptions = Omit<SlotOptions, 'pool'> & {
  * nothing. Under the memory floor it first waits, bounded, for memory to free (awaitMemoryFloor),
  * holding neither, so its wait holds back no one; once both are granted it checks the floor again
  * and fails LOW_MEMORY rather than wait holding them. The grant's note joins the slots' and the
- * memory's, and its waitedMs adds up every admission wait, the floor's, the slots' and the memory's,
- * so a run's time can leave them all out.
+ * memory's, and its waitedMs adds up every admission wait, the floor's, the slots' and the
+ * memory's, so a run's time can leave them all out.
  */
 export async function withEngineSlots<T>(
   ws: Workspace,
