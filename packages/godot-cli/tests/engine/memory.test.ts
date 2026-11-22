@@ -1,6 +1,7 @@
 // Engine memory: the watchdog that stops a run past its limit, the systemd scope that backs it and
 // the memory floor's settings (the floor's wait is engine-floor.test.ts).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { totalmem } from 'node:os'
 import { join } from 'node:path'
 
 import {
@@ -8,6 +9,7 @@ import {
   runMemory,
   type ProcessMemory,
   memoryScope,
+  scopeCeiling,
   scopeVerdict,
   run,
 } from 'dev-runtime'
@@ -193,16 +195,19 @@ const scopeLimit = {
   owner: 'godot-dev',
 }
 
-it('reads a scope that ended in oom-kill as MEMORY_LIMIT at its MemoryMax, and clears it', () => {
+/**
+ * ScopeVerdict of a scope whose stand-in systemctl shows `shown` (its Result and MemoryPeak), with
+ * a MemoryMax of 80 MB, and the calls it made.
+ */
+function verdictOf(shown: string) {
   const f = fixture()
   cleanup.push(f.close)
-  // A stand-in systemctl: the scope's Result is oom-kill, and each call is logged.
   const bin = join(f.ws.root, 'bin')
   const calls = join(bin, 'calls')
   mkdirSync(bin)
   writeFileSync(
     join(bin, 'systemctl'),
-    `#!/bin/sh\necho "$*" >> '${calls}'\nif [ "$2" = show ]; then echo oom-kill; fi\n`,
+    `#!/bin/sh\necho "$*" >> '${calls}'\nif [ "$2" = show ]; then printf '${shown}'; fi\n`,
     { mode: 0o755 },
   )
   const env = { ...process.env, PATH: `${bin}:${defined(process.env['PATH'])}` }
@@ -216,10 +221,53 @@ it('reads a scope that ended in oom-kill as MEMORY_LIMIT at its MemoryMax, and c
     `MemoryMax=${80 * mb}`,
   ]
   const error = scopeVerdict([...command, '--', 'true'], scopeLimit, env)
+  return { error, calls: readFileSync(calls, 'utf8'), unit }
+}
+
+it('reads a scope that ended in oom-kill at its MemoryMax as MEMORY_LIMIT there, and clears it', () => {
+  const { error, calls, unit } = verdictOf(`Result=oom-kill\\nMemoryPeak=${80 * mb}\\n`)
   expect(error?.code).toBe('MEMORY_LIMIT')
-  expect(error?.message).toContain("systemd scope's MemoryMax of 0.08 GB")
-  expect(readFileSync(calls, 'utf8')).toContain(`--user reset-failed ${unit}.scope`)
+  expect(error?.message).toContain(
+    "The kernel killed the run at its systemd scope's MemoryMax of 0.08 GB",
+  )
+  expect(calls).toContain(`--user reset-failed ${unit}.scope`)
 })
+
+it('reads an oom-kill under the MemoryMax as the machine running out, not the scope', () => {
+  const { error } = verdictOf(`MemoryPeak=${40 * mb}\\nResult=oom-kill\\n`)
+  expect(error?.code).toBe('MEMORY_LIMIT')
+  expect(error?.message).toContain('The machine ran out of memory before the run reached')
+  expect(error?.message).toContain("system's OOM killer")
+  expect(error?.details).toMatchObject({ memoryMaxGB: 0.08, memoryPeakGB: 0.04 })
+})
+
+it('names both kills when systemd keeps no MemoryPeak', () => {
+  const { error } = verdictOf('Result=oom-kill\\nMemoryPeak=[not set]\\n')
+  expect(error?.message).toContain('either it reached its systemd scope')
+  expect(error?.message).toContain('or the machine ran out of memory first')
+})
+
+it('reads a scope that ended any other way as no verdict', () => {
+  expect(verdictOf('Result=exit-code\\nMemoryPeak=1\\n').error).toBeUndefined()
+})
+
+it("caps a scope's MemoryMax at RAM less the reserve, half the RAM on a small machine", () => {
+  const gib = 2 ** 30
+  expect(scopeCeiling(30.5 * gib)).toBe(26.5 * gib)
+  expect(scopeCeiling(6 * gib)).toBe(3 * gib)
+})
+
+it.skipIf(!scoped)(
+  "an oversize limit's scope gets MemoryMax and MemoryHigh under the machine's RAM",
+  () => {
+    const ram = totalmem()
+    const huge = { ...scopeLimit, processBytes: ram, totalBytes: 4 * ram, claimBytes: 4 * ram }
+    const command = memoryScope(['true'], huge, process.env, true)
+    expect(command).toContain(`MemoryMax=${scopeCeiling()}`)
+    expect(command).toContain(`MemoryHigh=${scopeCeiling()}`)
+    expect(scopeCeiling()).toBeLessThan(ram)
+  },
+)
 
 // The real kernel kill, opt-in: every scope that ends in oom-kill makes GNOME's
 // gnome-settings-daemon show an "Application Stopped" warning on the desktop (#114).

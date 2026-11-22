@@ -3,7 +3,12 @@ import { join } from 'node:path'
 import { atomicJson, gigabytes, readJson, run, type ProcessResult, withGpu } from 'dev-runtime'
 
 import { config } from '../core/config.ts'
-import { engineMemory, type MemoryClaim, withEngineSlots } from '../core/engine-limits.ts'
+import {
+  engineMemory,
+  type MemoryClaim,
+  refuseOversizeClaim,
+  withEngineSlots,
+} from '../core/engine-limits.ts'
 import { privateCommand } from '../core/environment.ts'
 import { type Context, jobOf } from '../core/operations.ts'
 import { copyRender, scenarioWorker, type ScenarioWork } from '../scenario/copies.ts'
@@ -85,6 +90,10 @@ export async function launchWork(
   const memory = engineMemory(ctx.ws, copyCount(work.recipe), {
     recipe: work.recipe,
     claim: scenarioClaims(work),
+  })
+  refuseOversizeClaim(memory, {
+    copies: copyCount(work.recipe),
+    headlessClients: work.headlessClients === true,
   })
   // The lease and the slots are taken before the run's timeout starts; scenario run took its GPU
   // turn for the play (withGpuTurn), so a drawn copy inherits the lease through ctx.env.

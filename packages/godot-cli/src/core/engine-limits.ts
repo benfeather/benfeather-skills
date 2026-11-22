@@ -10,6 +10,7 @@ import {
   awaitMemoryFloor,
   gigabytes,
   memoryLimit,
+  memoryPool,
   repositoryPool,
   scopeSupport,
   type MemoryFloor,
@@ -18,6 +19,7 @@ import {
   type Pool,
   type SlotGrant,
   type SlotOptions,
+  ToolError,
   type Workspace,
   withMemory,
   withSlots,
@@ -117,6 +119,34 @@ export function engineMemory(
         : claim.map((each) => claimGB(ws, each) ?? gb),
     floor: memoryFloor(ws),
   })
+}
+
+/**
+ * Refuses a scenario run of several copies whose claim is more than the machine's whole engine
+ * memory budget: taking all of it, the run would play alone and still not fit, so its copies would
+ * run the machine out of memory. A single process keeps the cap a claim over the budget gets
+ * (memory-lease.ts), running alone; a scenario lowers its recipe instead. Nothing with admission
+ * off.
+ */
+export function refuseOversizeClaim(
+  limit: Readonly<MemoryLimit> | undefined,
+  run: Readonly<{ copies: number; headlessClients: boolean }>,
+): void {
+  if (limit === undefined || run.copies <= 1) return
+  const pool = memoryPool(limit.totalBytes)
+  if (pool.budget?.off === true || limit.claimBytes <= pool.size) return
+  const fix = run.headlessClients
+    ? "lower the recipe's memoryGB"
+    : "set the recipe's headlessClients, so only the host draws and each client claims engine.headlessClaimGB, or lower its memoryGB"
+  throw new ToolError(
+    'MEMORY_OVER_BUDGET',
+    `The run's ${run.copies} copies claim ${gigabytes(limit.claimBytes)} GB of engine memory (each may hold ${gigabytes(limit.processBytes)} GB, ${limit.setting}), more than the machine's whole ${gigabytes(pool.size)} GB budget (${pool.source}): even alone it would not fit. To fit, ${fix}.`,
+    {
+      claimGB: gigabytes(limit.claimBytes),
+      budgetGB: gigabytes(pool.size),
+      copies: run.copies,
+    },
+  )
 }
 
 /** An operation's description, with what holds of its memory when it runs Godot (needs.memory). */
