@@ -16,7 +16,8 @@ const under = (path: string, folder: string) => path === folder || path.startsWi
 /**
  * The files git ignores in the worktree that nothing rebuilds: all but the generated folders and
  * godot-dev's state (its jobs, which merge adopts, its locks and logs). A folder git ignores whole
- * is one path, unless a skipped folder sits in it, and no path lies inside another, so each moves once.
+ * is one path, unless a skipped folder sits in it, and no path lies inside another, so each moves
+ * once.
  */
 function scratchPaths(ws: Workspace): string[] {
   const skip = [...generatedFolders, relative(ws.root, ws.state)]

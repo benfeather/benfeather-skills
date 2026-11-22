@@ -81,6 +81,17 @@ export interface PullRequest {
   readonly approved: boolean
 }
 
+/** A cleanup step that runs once GitHub has merged the PR, each of which a failure only warns of. */
+export type CleanupStep = 'close-issues' | 'worktree' | 'branch' | 'remote-branch' | 'prune'
+
+/** A cleanup step that failed after the merge landed: the run still ends merged. */
+export interface MergeWarning {
+  readonly step: CleanupStep
+  /** The failure's error code, as an error result would carry it. */
+  readonly code: string
+  readonly message: string
+}
+
 export interface MergeReport {
   /** Null until the run ends: merged, or awaiting-human on a PR held for the human's approval. */
   readonly state: 'merged' | 'awaiting-human' | null
@@ -117,6 +128,8 @@ export interface MergeReport {
   readonly scratch?: KeptScratch
   /** The old jobs and evidence copies the main checkout's store dropped once the branch landed. */
   readonly pruned?: StorePrune
+  /** The cleanup steps that failed after the merge, in the order they ran; else empty. */
+  readonly warnings: readonly MergeWarning[]
   readonly next: string | null
 }
 

@@ -54,6 +54,7 @@ const report = (checked: string, target: string): MergeReport => ({
   removed: null,
   closed: [],
   adoptedJobs: [],
+  warnings: [],
   next: null,
 })
 

@@ -37,6 +37,8 @@ if (args[0] === 'issue' && args[1] === 'view') {
   process.exit(0)
 }
 if (args[0] === 'issue' && args[1] === 'close') {
+  // FAKE_GH_CLOSE_FAILS fails every close, as an outage or a lost permission would.
+  if (process.env.FAKE_GH_CLOSE_FAILS) { console.error('fake gh: close failed'); process.exit(1) }
   closed.push({ number: Number(args[2]), comment: flag('--comment') })
   writeFileSync(closedFile, JSON.stringify(closed))
   process.exit(0)
