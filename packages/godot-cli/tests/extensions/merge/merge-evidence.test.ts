@@ -2,10 +2,32 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git } from 'dev-runtime'
+import { git, Job } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
+import { workspace } from '../../../src/core/context.ts'
+import { defined } from '../../support/fixtures.ts'
 import { cleanup, commit, merge, pr, repos } from '../../support/merge-repos.ts'
+
+/** A scenario run in the worktree that failed `failing` and passed `passing`, as its job records it. */
+function failedScenarioJob(wt: string, failing: string, passing: string): string {
+  const job = new Job(workspace(wt), 'scenario run', {})
+  const run = (name: string, ok: boolean) => ({ step: name, ok, name, iteration: 1 })
+  job.finish('failed', {
+    version: 1,
+    ok: false,
+    operation: 'scenario run',
+    jobId: job.record.id,
+    data: null,
+    error: {
+      code: 'SCENARIOS_FAILED',
+      message: `1 of 2 scenario runs failed: ${failing}.`,
+      details: [run(failing, false), run(passing, true)],
+      retryable: false,
+    },
+  })
+  return job.record.id
+}
 
 afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
@@ -66,4 +88,46 @@ it("a rerun's evidence that would overwrite a kept copy is refused before anythi
   expect(rerun.error?.code).toBe('EVIDENCE_CLASH')
   expect(readFileSync(join(r.root, '.tmp/evidence/526/report.json'), 'utf8')).toBe('holster')
   expect(git(r.root, ['rev-parse', 'HEAD'])).toBe(head)
+})
+
+it('a failed job is refused as evidence, naming its failures and the failed: opt-in', async () => {
+  const r = repos()
+  commit(r.wt, 'game/b.gd', 'extends Node\n')
+  const id = failedScenarioJob(r.wt, 'holster', 'red')
+  const head = git(r.root, ['rev-parse', 'HEAD'])
+  const result = await merge(r, { ...pr, evidence: [id], as: '248' })
+  expect(result.error?.code).toBe('EVIDENCE_FAILED')
+  expect(result.error?.message).toContain('holster')
+  expect(result.error?.message).toContain(`failed:${id}`)
+  expect(git(r.root, ['rev-parse', 'HEAD'])).toBe(head)
+})
+
+it('a job cited as failed:<id> is pinned, and the PR lists it as failed with what failed', async () => {
+  const r = repos()
+  commit(r.wt, 'game/b.gd', 'extends Node\n')
+  const id = failedScenarioJob(r.wt, 'holster', 'red')
+  const result = await merge(r, { ...pr, evidence: [`failed:${id}`], as: '248' })
+  expect(result.error).toBeNull()
+  const manifest = JSON.parse(
+    readFileSync(join(r.root, '.tmp/evidence/248', id, 'manifest.json'), 'utf8'),
+  ) as { jobs: { id: string; state: string }[] }
+  expect(manifest.jobs).toMatchObject([{ id, state: 'failed' }])
+  const line = defined(
+    defined(r.gh.prs()[0])
+      .body.split('\n')
+      .find((l) => l.includes(`\`${id}\``)),
+  )
+  expect(line).toContain('failed')
+  expect(line).toContain('holster')
+  // The passes stay out of it: the line names only what failed.
+  expect(line).not.toContain('red')
+})
+
+it('failed: names a job, so a path given with it is refused', async () => {
+  const r = repos()
+  commit(r.wt, 'game/b.gd', 'extends Node\n')
+  mkdirSync(join(r.wt, '.tmp'), { recursive: true })
+  writeFileSync(join(r.wt, '.tmp/shot.png'), 'png')
+  const result = await merge(r, { ...pr, evidence: ['failed:.tmp/shot.png'], as: '248' })
+  expect(result.error?.code).toBe('EVIDENCE_NOT_JOB')
 })

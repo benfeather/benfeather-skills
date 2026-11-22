@@ -15,6 +15,7 @@ import {
   type JobRecord,
   type Result,
 } from 'dev-runtime'
+import { z } from 'zod'
 
 import { present } from '../core/narrow.ts'
 import { operations } from '../core/operations.ts'
@@ -162,28 +163,33 @@ export function pinEvidence(
 }
 
 /** Its operation's tally of its verdicts (`2 of 3 tests passed; FAIL a; ok b, c`), when it has one. */
-function tally(job: Readonly<JobRecord>, result: Result): string | null {
+function tally(job: Readonly<JobRecord>): string | null {
+  const result = job.result as Result | null
+  if (typeof result !== 'object' || result === null) return null
   try {
     return operations.get(job.operation)?.tally?.(result) ?? null
   } catch {
-    // A record of an older shape has no tally; its error still names what failed.
+    // A record of an older shape has no tally; its error may still name what failed.
     return null
   }
 }
+
+/** The part of a failed job's result that names its failure, whatever its operation. */
+const failureSchema = z.object({ error: z.object({ code: z.string(), message: z.string() }) })
 
 /**
  * What a failed job failed on, for a reader of the evidence citing it: its tally's count and
  * failures, without the passes, else its error's code and first line.
  */
 export function failedChecks(job: Readonly<JobRecord>): string {
-  const result = job.result as Result | null
-  if (typeof result !== 'object' || result === null) return `job ${job.id} kept no result`
-  const verdicts = tally(job, result)
+  const verdicts = tally(job)
   if (verdicts !== null && verdicts !== '')
     return verdicts
       .split('; ')
       .filter((part) => !part.startsWith('ok '))
       .join('; ')
-  const error = result.error
-  return error === null ? 'no failure recorded' : `${error.code}: ${error.message.split('\n')[0]}`
+  const failure = failureSchema.safeParse(job.result)
+  if (!failure.success) return 'its result names no failure'
+  const { code, message } = failure.data.error
+  return `${code}: ${message.split('\n')[0] ?? ''}`
 }
