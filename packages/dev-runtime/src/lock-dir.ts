@@ -172,11 +172,10 @@ export async function mutex(
   signal?: AbortSignal,
   deadline = Number.POSITIVE_INFINITY,
 ): Promise<() => void> {
-  mkdirSync(join(directory, '..'), { recursive: true })
   const owner = newOwner(command)
   for (;;) {
     signal?.throwIfAborted()
-    if (takeLock(directory, owner))
+    if (takeLockIn(directory, owner))
       return () => {
         releaseLock(directory, owner.token)
       }
@@ -184,6 +183,21 @@ export async function mutex(
     if (isStale(directory, holder)) recoverLock(directory, holder)
     else if (performance.now() >= deadline) throw busyLock(directory, command, holder)
     else await Bun.sleep(10)
+  }
+}
+
+/**
+ * Takes the lock as takeLock does, making the folder it lives in first, and again should it go
+ * before the take: pruning (pool-prune.ts) removes a pool's folder, its lock's, once it is empty.
+ */
+function takeLockIn(directory: string, owner: LockOwner): boolean {
+  for (;;) {
+    mkdirSync(join(directory, '..'), { recursive: true })
+    try {
+      return takeLock(directory, owner)
+    } catch (error) {
+      if (errorCode(error) !== 'ENOENT') throw error
+    }
   }
 }
 

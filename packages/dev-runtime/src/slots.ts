@@ -11,7 +11,7 @@ import { join } from 'node:path'
 
 import { jobSignal, jobVariable, runningJob, type Job } from './jobs.ts'
 import { mutex } from './lock-dir.ts'
-import { before, reap, sum, writeRecord, type SlotHolder } from './pool-record.ts'
+import { before, reap, recordRoot, sum, writeRecord, type SlotHolder } from './pool-record.ts'
 import { checkDeadlock } from './slot-deadlock.ts'
 import { capNote, claimUnderLock, holderRecord, inherited, inMemoryClaim } from './slot-holder.ts'
 import type { Pool } from './slot-pool.ts'
@@ -94,6 +94,8 @@ interface Entry {
   readonly budget: Pool['budget']
   /** The size a record that names none judged the pool by, for a pool each launch sizes for itself. */
   readonly unsized: Pool['unsized']
+  /** The checkout the pool records it belongs to, for pruning. */
+  readonly root: Pool['root']
   readonly me: SlotHolder
   /** The job marked waiting while the launch waits, and for what. */
   readonly job: Job | undefined
@@ -210,6 +212,7 @@ async function admit(
         ...me,
         since: new Date().toISOString(),
       })
+      if (given.root !== undefined) recordRoot(directory, given.root)
       return { ...at, granted: true, note: capped }
     }
     giveUpIfLate(waiter(entry, at), holders, ahead, { now, ms: now - state.started })
@@ -296,6 +299,7 @@ export async function takeSlots(
       covered,
       budget: pool.budget,
       unsized: pool.unsized,
+      root: pool.root,
       me,
       job,
       kind: pool.kind,

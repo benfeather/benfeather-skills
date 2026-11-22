@@ -8,6 +8,7 @@ import {
   Job,
   jobVariable,
   markerVariable,
+  prunePools,
   readJson,
   slotWaitVariable,
   ToolError,
@@ -37,6 +38,7 @@ function makeJob(ws: Workspace, request: Readonly<JobRequest>): { job: Job; run:
     {
       prune: (previous) => {
         pruneJobs(ws, previous)
+        prunePools()
       },
     },
   )

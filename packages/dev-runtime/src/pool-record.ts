@@ -1,11 +1,13 @@
 // The records of a pool's holders and waiters on disk: what each holds, reading one back and
-// checking it, and reaping those of processes that are gone. The pools themselves are slot-pool.ts.
+// checking it, and reaping those of processes that are gone; and the checkout a repository pool
+// belongs to, which pruning (pool-prune.ts) reads. The pools themselves are slot-pool.ts.
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { z } from 'zod'
 
+import { errorCode } from './error-code.ts'
 import { forgetVanishedWatches } from './forget-vanished-watches.ts'
 import { holdRecord } from './hold-record.ts'
 import { holderGone } from './holder-gone.ts'
@@ -184,4 +186,26 @@ export const before = (a: SlotHolder, b: SlotHolder): boolean =>
 /** Writes a holder or waiter record where its pool's readers find it. */
 export function writeRecord(path: string, record: SlotHolder): void {
   holdRecord(path, record)
+}
+
+/** The file a repository pool records its main checkout in, written under the pool's lock. */
+export const rootFile = 'root'
+
+/**
+ * Records `root`, the main checkout a pool belongs to, so pruning can tell when it is gone; called
+ * under the pool's lock, where pruning reads it, so it is never read half written.
+ */
+export function recordRoot(directory: string, root: string): void {
+  if (recordedRoot(directory) !== root) writeFileSync(join(directory, rootFile), root)
+}
+
+/** The main checkout a pool records, or undefined for one that records none. */
+export function recordedRoot(directory: string): string | undefined {
+  try {
+    const root = readFileSync(join(directory, rootFile), 'utf8')
+    return root === '' ? undefined : root
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT') return undefined
+    throw error
+  }
 }

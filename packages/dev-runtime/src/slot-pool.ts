@@ -98,6 +98,11 @@ export interface Pool {
    * record naming none judged it by this, an older build's size (the GPU lease: 2).
    */
   readonly unsized?: number
+  /**
+   * The main checkout the pool belongs to, recorded in it at each grant so pruning (pool-prune.ts)
+   * removes it once the checkout is gone (the repository pool).
+   */
+  readonly root?: string
 }
 
 /**
@@ -115,6 +120,7 @@ export function repositoryPool(ws: Workspace, configured?: Readonly<SizeSetting>
     wanted: (slots) => `${slots} of the ${size} engine slots`,
     amount: String,
     kind: 'engine',
+    root: ws.mainRoot,
   }
 }
 
