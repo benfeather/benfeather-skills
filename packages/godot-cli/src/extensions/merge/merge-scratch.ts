@@ -16,7 +16,7 @@ const under = (path: string, folder: string) => path === folder || path.startsWi
 /**
  * The files git ignores in the worktree that nothing rebuilds: all but the generated folders and
  * godot-dev's state (its jobs, which merge adopts, its locks and logs). A folder git ignores whole
- * is one path, unless a skipped folder sits in it.
+ * is one path, unless a skipped folder sits in it, and no path lies inside another, so each moves once.
  */
 function scratchPaths(ws: Workspace): string[] {
   const skip = [...generatedFolders, relative(ws.root, ws.state)]
@@ -37,7 +37,9 @@ function scratchPaths(ws: Workspace): string[] {
     else found.push(path)
   }
   for (const entry of listed.split('\0')) if (entry !== '') visit(entry.replace(/\/$/u, ''))
-  return found
+  // A folder that ignores itself (a .gitignore of * in it, as ruff's cache has) is listed with each
+  // entry in it too.
+  return [...new Set(found)].filter((path) => !found.some((f) => f !== path && under(path, f)))
 }
 
 /** Moves `from` to `to`, copying where a rename can't (another filesystem, a folder there already). */

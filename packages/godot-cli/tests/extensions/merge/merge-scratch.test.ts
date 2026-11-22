@@ -49,3 +49,24 @@ it('a worktree with no scratch reports none', async () => {
   expect(result.error).toBeNull()
   expect((result.data as MergeReport).scratch).toBeUndefined()
 })
+
+it('a scratch folder holding its own .gitignore moves once, whole, beside the rest', async () => {
+  const r = repos()
+  commit(r.wt, 'game/b.gd', 'extends Node\n')
+  // Ruff's cache ignores itself, so git lists the folder and each entry in it.
+  write(join(r.wt, '.ruff_cache/.gitignore'), '*\n')
+  write(join(r.wt, '.ruff_cache/CACHEDIR.TAG'), 'tag')
+  write(join(r.wt, '.ruff_cache/0.17.4/cache'), 'cache')
+  write(join(r.wt, '.tmp/830/fix.patch'), 'patch')
+  write(join(r.wt, '.tmp/godot-dev/locks/x'), 'lock')
+  const result = await merge(r, { ...pr, as: '830' })
+  expect(result.error).toBeNull()
+  expect(existsSync(r.wt)).toBe(false)
+  const kept = join(r.root, '.tmp/evidence/830/scratch')
+  expect(readFileSync(join(kept, '.ruff_cache/0.17.4/cache'), 'utf8')).toBe('cache')
+  expect(readFileSync(join(kept, '.ruff_cache/.gitignore'), 'utf8')).toBe('*\n')
+  expect(readFileSync(join(kept, '.tmp/830/fix.patch'), 'utf8')).toBe('patch')
+  const { paths } = (result.data as MergeReport).scratch ?? { paths: [] }
+  // No path sits inside another, so each is moved once.
+  expect(paths.filter((p) => paths.some((q) => p.startsWith(`${q}/`)))).toEqual([])
+})
