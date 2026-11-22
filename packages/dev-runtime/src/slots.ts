@@ -208,11 +208,11 @@ async function admit(
       (!entry.strict || ahead.length === 0)
     const at = { ...state, me }
     if (fits && (!state.waiting || now < state.deadline)) {
+      if (given.root !== undefined) recordRoot(directory, given.root)
       writeRecord(join(directory, 'holders', `${me.token}.json`), {
         ...me,
         since: new Date().toISOString(),
       })
-      if (given.root !== undefined) recordRoot(directory, given.root)
       return { ...at, granted: true, note: capped }
     }
     giveUpIfLate(waiter(entry, at), holders, ahead, { now, ms: now - state.started })

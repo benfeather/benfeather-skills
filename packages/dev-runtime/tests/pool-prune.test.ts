@@ -1,9 +1,17 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, utimesSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
-import { legacyIdleMs, poolsRoot, prunePools, repositoryPool, takeSlots } from '../src/index.ts'
+import { newOwner, poolsRoot, prunePools, repositoryPool, takeSlots } from '../src/index.ts'
 import { mutex } from '../src/lock-dir.ts'
 import { checkout } from './fixtures.ts'
 
@@ -21,14 +29,24 @@ async function usedPool(name: string) {
   return { ...made, pool }
 }
 
-/** A pool folder as builds before the root record left them: empty holders and waiting. */
-function legacyPool(name: string, idleMs: number): string {
+/**
+ * A pool folder as builds before the root record left them: empty holders and waiting, `idleMs`
+ * old.
+ */
+function unrecordedPool(name: string, idleMs: number): string {
   const directory = join(poolsRoot(), name)
   const at = (Date.now() - idleMs) / 1000
   for (const sub of ['holders', 'waiting']) {
     mkdirSync(join(directory, sub), { recursive: true })
     utimesSync(join(directory, sub), at, at)
   }
+  return directory
+}
+
+/** A pool nothing holds whose recorded checkout is gone. */
+function orphanPool(name: string): string {
+  const directory = unrecordedPool(name, 0)
+  writeFileSync(join(directory, 'root'), join(poolsRoot(), 'gone-checkout'))
   return directory
 }
 
@@ -59,20 +77,80 @@ it('keeps a pool whose checkout is gone while a launch holds it, and a launch af
   expect(readFileSync(join(pool.directory, 'root'), 'utf8')).toBe(made.ws.mainRoot)
 })
 
-it('prunes a legacy pool idle a day, and keeps one used since and the shared pools', () => {
-  const idle = legacyPool('idle-0123456789ab', legacyIdleMs + 60_000)
-  legacyPool('recent-0123456789ab', legacyIdleMs - 60_000)
-  for (const name of ['gpu', 'memory', 'editor-ports', 'notapool'])
-    legacyPool(name, legacyIdleMs + 60_000)
-  expect(prunePools()).toEqual(['idle-0123456789ab'])
-  expect(existsSync(idle)).toBe(false)
+it('keeps a pool that records no checkout however long it is idle, and the shared pools', () => {
+  const week = 7 * 24 * 60 * 60 * 1000
+  for (const name of ['idle-0123456789ab', 'gpu', 'memory', 'editor-ports', 'notapool'])
+    unrecordedPool(name, week)
+  expect(prunePools()).toEqual([])
   expect(readdirSync(poolsRoot()).toSorted()).toEqual([
     'editor-ports',
     'gpu',
+    'idle-0123456789ab',
     'memory',
     'notapool',
-    'recent-0123456789ab',
   ])
+})
+
+it('prunes a pool whose admission lock a dead process holds', () => {
+  const directory = orphanPool('deadlock-0123456789ab')
+  mkdirSync(join(directory, 'lock'))
+  const dead = { ...newOwner('dead holder'), pid: 2147483647 }
+  writeFileSync(join(directory, 'lock', 'owner.json'), JSON.stringify(dead))
+  expect(prunePools()).toEqual(['deadlock-0123456789ab'])
+  expect(existsSync(directory)).toBe(false)
+})
+
+it('keeps a pool whose admission lock a live process holds', async () => {
+  const directory = orphanPool('locked-0123456789ab')
+  const unlock = await mutex(join(directory, 'lock'), 'live holder')
+  expect(prunePools()).toEqual([])
+  unlock()
+  expect(prunePools()).toEqual(['locked-0123456789ab'])
+})
+
+it('prunes the pools once and fails none when several processes prune at once', async () => {
+  const names = Array.from({ length: 60 }, (_, i) => `race${String(i)}-0123456789ab`)
+  for (const name of names) orphanPool(name)
+  const at = Date.now() + 1500
+  const children = Array.from({ length: 8 }, () =>
+    Bun.spawn(['bun', join(import.meta.dirname, 'prune-child.ts'), String(at)], {
+      env: { ...process.env },
+      stderr: 'pipe',
+    }),
+  )
+  const ends = await Promise.all(
+    children.map(async (child) => ({
+      code: await child.exited,
+      stderr: await new Response(child.stderr).text(),
+    })),
+  )
+  expect(ends).toEqual(children.map(() => ({ code: 0, stderr: '' })))
+  expect(readdirSync(poolsRoot())).toEqual([])
+}, 30_000)
+
+it('skips a pool it cannot read and prunes the rest, never throwing', () => {
+  const unreadable = orphanPool('unreadable-0123456789ab')
+  rmSync(join(unreadable, 'root'))
+  mkdirSync(join(unreadable, 'root'))
+  orphanPool('orphan-0123456789ab')
+  expect(prunePools()).toEqual(['orphan-0123456789ab'])
+  expect(existsSync(unreadable)).toBe(true)
+})
+
+it('removes a pool folder a prune that died left renamed aside', () => {
+  const aside = unrecordedPool('aside-0123456789ab.pruned-0b8c2f1e-4a5d-4c3b-9e7f-0123456789ab', 0)
+  expect(prunePools()).toEqual([])
+  expect(existsSync(aside)).toBe(false)
+})
+
+it('a launch whose checkout it cannot record still runs, and leaves no holder behind', async () => {
+  const made = checkout('unrecorded')
+  closing.push(made.close)
+  const pool = repositoryPool(made.ws, { slots: 2, source: 'engine.slots' })
+  mkdirSync(join(pool.directory, 'root'), { recursive: true })
+  const grant = await takeSlots(made.ws, 1, { operation: 'test', pool })
+  grant.release()
+  expect(readdirSync(join(pool.directory, 'holders'))).toEqual([])
 })
 
 it("a launch waiting for a pool's lock takes it when a prune removes the pool meanwhile", async () => {
