@@ -6,20 +6,20 @@ import { requireSuccess, type Workspace } from 'dev-runtime'
 
 import { localPath } from '../core/context.ts'
 import type { Context } from '../core/operations.ts'
-import { stagedPaths } from './staged.ts'
+import { commitPaths } from './staged.ts'
 import type { StepRunner } from './steps.ts'
 import { type VerifyStep, verifySteps } from './verify-steps.ts'
 
 /**
  * The project steps this verify runs: every one, unless files are named or a commit is staged, when
- * only those whose `when` matches one of those paths.
+ * only those whose `when` matches one of those paths (the commit's, commitPaths).
  */
 export function pickedSteps(
   ws: Workspace,
   input: Readonly<{ staged: boolean; files: readonly string[] }>,
 ): readonly VerifyStep[] {
   const named = input.files.map((path) => relative(ws.root, localPath(ws, path)))
-  const paths = named.length > 0 ? named : input.staged ? stagedPaths(ws) : undefined
+  const paths = named.length > 0 ? named : input.staged ? commitPaths(ws) : undefined
   if (paths === undefined) return verifySteps()
   return verifySteps().filter(({ when }) => {
     const globs = when.map((pattern) => new Bun.Glob(pattern))

@@ -1,12 +1,21 @@
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { basename, dirname, join, relative } from 'node:path'
 
 import { cleanEnv, ToolError, type Workspace } from 'dev-runtime'
 
 import { selectFiles } from '../checks/checks.ts'
 import { config } from '../core/config.ts'
-import { localPath } from '../core/context.ts'
+import { gitPath, localPath } from '../core/context.ts'
 import { present } from '../core/narrow.ts'
+import { concludingMergeVariable } from '../setup/concluding-merge.ts'
 
 // Root files Godot reads; any other root file (package.json, a Markdown page) leaves the game as it is.
 export const engineRootFile =
@@ -15,6 +24,10 @@ export const engineRootFile =
 // The root files that configure the project's TypeScript checks (check tools).
 const toolConfigFile =
   /^(?:\.fallow\/|(?:package\.json|bun\.lock|tsconfig\.json|vitest\.config\.ts|\.fallowrc\.json|\.oxlintrc\.json|\.oxfmtrc\.json)$)/u
+
+// The files that pick the GDScript formatter's and linter's rules or version: the profile naming
+// their commands, gdlint's config and the flake whose dev shell provides them.
+const formatRuleFile = /(?:^|\/)(?:\.?gdlintrc|flake\.(?:nix|lock))$|^godot-dev\.json$/u
 
 /** Git in the checkout, on the hook's index (GIT_INDEX_FILE) when it has one. */
 function indexGit(ws: Workspace, args: readonly string[]) {
@@ -27,16 +40,58 @@ function indexGit(ws: Workspace, args: readonly string[]) {
   })
 }
 
+/** The paths the index changes from a commit (HEAD by default), or undefined when git fails. */
+function indexPaths(
+  ws: Workspace,
+  kept: boolean,
+  commit: readonly string[] = [],
+): string[] | undefined {
+  const filter = kept ? ['--diff-filter=d'] : []
+  const proc = indexGit(ws, ['diff', '--cached', '--name-only', '-z', ...filter, ...commit])
+  if (proc.exitCode !== 0) return undefined
+  return proc.stdout.toString().split('\0').filter(Boolean)
+}
+
 /**
  * The staged paths, or undefined when git fails. Reads the hook's index (GIT_INDEX_FILE), which a
  * partial commit (`git commit -- paths`) makes apart from the checkout's. With `kept`, only the
  * paths the commit adds or changes, leaving out deletions.
  */
 export function stagedPaths(ws: Workspace, kept = false): string[] | undefined {
-  const filter = kept ? ['--diff-filter=d'] : []
-  const proc = indexGit(ws, ['diff', '--cached', '--name-only', '-z', ...filter])
-  if (proc.exitCode !== 0) return undefined
-  return proc.stdout.toString().split('\0').filter(Boolean)
+  return indexPaths(ws, kept)
+}
+
+/**
+ * The commits a concluding merge brings in: MERGE_HEAD's, or under the pre-merge-commit hook, which
+ * git runs before it writes MERGE_HEAD, those it names in its GITHEAD_<commit> variables.
+ */
+function mergeHeads(ws: Workspace): string[] {
+  const file = ws.hasGit ? gitPath(ws.root, 'MERGE_HEAD') : undefined
+  if (file !== undefined && existsSync(file))
+    return readFileSync(file, 'utf8').split('\n').filter(Boolean)
+  if (process.env[concludingMergeVariable] !== '1') return []
+  return Object.keys(process.env).flatMap((name) => /^GITHEAD_([\da-f]+)$/u.exec(name)?.[1] ?? [])
+}
+
+/**
+ * The paths a commit's gate judges file by file, or undefined when it judges the whole project: the
+ * staged paths, and under a concluding merge also those whose staged text differs from a commit it
+ * brings in (the branch's own changes, which have not yet met the incoming side's format and lint
+ * rules), or the whole project when it changes those rules' files or git fails.
+ */
+export function commitPaths(ws: Workspace, kept = false): string[] | undefined {
+  const staged = indexPaths(ws, kept)
+  const heads = mergeHeads(ws)
+  if (staged === undefined || heads.length === 0) return staged
+  const changed = kept ? indexPaths(ws, false) : staged
+  if (changed?.some((path) => formatRuleFile.test(path)) !== false) return undefined
+  const paths = new Set(staged)
+  for (const head of heads) {
+    const own = indexPaths(ws, kept, [head])
+    if (own === undefined) return undefined
+    for (const path of own) paths.add(path)
+  }
+  return [...paths]
 }
 
 /**
@@ -79,13 +134,14 @@ export function skipsToolkit(
 
 /**
  * The files the gate formats and lints: under the commit hook (staged, no files named), only the
- * staged ones still present, since the files the commit leaves alone passed at their own commits.
+ * commit's paths still present (commitPaths), since the files it leaves alone passed at their own
+ * commits.
  */
 export function checkedFiles(
   ws: Workspace,
   input: Readonly<{ files: readonly string[]; changed: boolean; staged: boolean }>,
 ): string[] {
-  const staged = input.staged && input.files.length === 0 ? stagedPaths(ws, true) : undefined
+  const staged = input.staged && input.files.length === 0 ? commitPaths(ws, true) : undefined
   if (staged === undefined || staged.length === 0) return selectFiles(ws, input)
   const set = new Set(staged)
   return selectFiles(ws, { changed: false }, (p) => set.has(p))
