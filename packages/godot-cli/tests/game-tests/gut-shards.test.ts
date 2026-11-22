@@ -1,10 +1,12 @@
 // test's wide runs on the stand-in engine (fake-engine.ts): shards played at once, merged as one.
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 
 import { withSlots } from 'dev-runtime'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
+import type * as EngineLimits from '../../src/core/engine-limits.ts'
 import { godotPool } from '../../src/core/engine-limits.ts'
 import { execute } from '../../src/core/operations.ts'
 import { type ChildRun, type ChildStep, childPass } from '../../src/extensions/merge/merge-child.ts'
@@ -12,13 +14,36 @@ import '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
 import { defined, isolation, useFixtures } from '../support/fixtures.ts'
 
+/**
+ * The launch, by its log's name, whose slot claim waits for `ready` and then claims with no wait,
+ * so a busy pool refuses it at once: a hold at the boundary to the machine's pool.
+ */
+const admission = vi.hoisted(() => ({
+  refused: undefined as Readonly<{ log: string; ready: () => Promise<void> }> | undefined,
+}))
+vi.mock('../../src/core/engine-limits.ts', async (importOriginal) => {
+  const real = await importOriginal<typeof EngineLimits>()
+  return {
+    ...real,
+    withEngineSlots: async (...args: Readonly<Parameters<typeof real.withEngineSlots>>) => {
+      const [ws, count, options, action] = args
+      const { refused } = admission
+      const log = (options as { log?: string }).log
+      if (refused === undefined || log?.endsWith(refused.log) !== true)
+        return real.withEngineSlots(...args)
+      await refused.ready()
+      return real.withEngineSlots(ws, count, { ...options, waitMs: 0 }, action)
+    },
+  }
+})
+
 const setup = useFixtures()
 afterEach(() => {
+  admission.refused = undefined
   delete process.env['GODOT']
   delete process.env['GODOT_DEV_SLOTS']
   delete process.env['CHECK_TEST_LIMIT']
   delete process.env['GODOT_DEV_SLOTS_HELD']
-  delete process.env['GODOT_DEV_SLOT_WAIT']
 })
 
 /** A fixture of `count` passing test files and `extra` ones, sharded at most `shards` ways. */
@@ -160,17 +185,39 @@ function mergeFailure(error: unknown): unknown {
   throw new Error('expected merge to fail the run')
 }
 
+/** The gated test files (fake-engine.ts) that have reached their gate, once at least `count` have. */
+async function gatesReached(root: string, count: number): Promise<string[]> {
+  const gates = join(root, '.tmp/gut-gates')
+  for (;;) {
+    const reached = existsSync(gates)
+      ? readdirSync(gates)
+          .filter((entry) => entry.endsWith('.reached'))
+          .map((entry) => entry.slice(0, -'.reached'.length))
+      : []
+    if (reached.length >= count) return reached
+    await sleep(10)
+  }
+}
+
 it.skipIf(!isolation)(
   'a shard the busy machine never starts fails the run as the machine, with its siblings’ verdicts',
   async () => {
-    // Each shard plays 8 files at once, then two paced ones of 2.1 s each; with one slot free, the
-    // first shard ends as the second starts, and the third's wait for a slot ends in between.
-    const paced = Object.fromEntries(
-      Array.from({ length: 6 }, (_, i) => [`tests/z${i}_paced_test.gd`, 'extends GutTest\n']),
+    // Each shard plays 9 files, then a gated one. With one slot free, the first shard to start
+    // passes its gate, and once the next stands at its own, the third asks for the slot it holds
+    // and is refused at once.
+    const gated = Object.fromEntries(
+      Array.from({ length: 3 }, (_, i) => [`tests/z${i}_gated_test.gd`, 'extends GutTest\n']),
     )
-    const f = wideRun(24, 3, paced)
+    const f = wideRun(27, 3, gated)
     process.env['GODOT_DEV_SLOTS'] = '3'
-    process.env['GODOT_DEV_SLOT_WAIT'] = '6'
+    admission.refused = {
+      log: 'gut-3.log',
+      ready: async () => {
+        const [first = ''] = await gatesReached(f.ws.root, 1)
+        writeFileSync(join(f.ws.root, '.tmp/gut-gates', `${first}.open`), '')
+        await gatesReached(f.ws.root, 2)
+      },
+    }
     const wide = await withSlots(f.ws, 2, { pool: godotPool(f.ws) }, () =>
       execute('test', {}, f.ws.root),
     )
@@ -179,10 +226,10 @@ it.skipIf(!isolation)(
       run: { passed: number; failed: unknown[]; problem: string; log: string; junit: string }
     }
     expect(run.problem).toMatch(/shard \d of 3 \(10 files\): could not start: RESOURCE_BUSY/u)
-    // Every file of a shard that finished passed, and so did the 8 the stopped one had printed.
+    // Every file of a shard that finished passed, and so did the 9 the stopped one had printed.
     const { stopped, unstarted } = shardEnds(run.problem)
     expect(stopped).toBe(1)
-    expect(run.passed).toBeGreaterThanOrEqual((3 - stopped - unstarted) * 10 + 8)
+    expect(run.passed).toBeGreaterThanOrEqual((3 - stopped - unstarted) * 10 + 9)
     expect(run.failed).toEqual([])
     expect(readFileSync(run.log, 'utf8')).toContain('==== shard 3 of 3 (10 files)')
     expect(existsSync(run.junit)).toBe(true)

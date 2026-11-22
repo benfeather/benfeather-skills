@@ -19,7 +19,8 @@ export function cache(classes: readonly (readonly [string, string])[]): string {
 // fails an assertion, leak_test.gd leaks at exit, paced_test.gd takes 0.7 s in each of its two
 // tests and 0.7 s after its summary, needs_test.gd fails unless the project holds
 // game/needed.tres, scratch_test.gd prints a probe line and fails unless it can write
-// res://.tmp/probe.txt; any other passes two tests.
+// res://.tmp/probe.txt, gated_test.gd marks its gate (.tmp/gut-gates/<file>.reached beside the
+// stand-in) reached and passes once the test marks it open (<file>.open); any other passes two tests.
 const gutBranch = `  *gut_cmdln.gd)
     code=0; leaked=; suites=
     IFS=','
@@ -29,6 +30,7 @@ const gutBranch = `  *gut_cmdln.gd)
       case "$test" in
         *slow_test.gd) echo '* test_slow'; trap 'echo "Dumping the backtrace."; exit 139' SEGV; sleep 30 & wait; exit 0 ;;
         *paced_test.gd) echo '* test_one'; sleep 0.7; echo '* test_two'; sleep 0.7; echo '2/2 passed.'; sleep 0.7 ;;
+        *gated_test.gd) gate="\${0%/*}/gut-gates/\${name##*/}"; mkdir -p "\${gate%/*}"; : > "$gate.reached"; while [ ! -e "$gate.open" ]; do sleep 0.01; done ;;
         *needs_test.gd) [ -e "$project/game/needed.tres" ] || { echo "ERROR: Failed loading resource: res://game/needed.tres."; code=1; } ;;
         *scratch_test.gd) echo 'PROBE: printed by the test'; echo probe > "$project/.tmp/probe.txt" || code=1 ;;
       esac
