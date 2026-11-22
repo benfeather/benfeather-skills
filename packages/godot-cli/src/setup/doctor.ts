@@ -1,4 +1,4 @@
-import { listJobs, memoryPool, unsettled, poolReport } from 'dev-runtime'
+import { gpuPool, listJobs, memoryPool, unsettled, poolReport } from 'dev-runtime'
 import { z } from 'zod'
 
 import { config } from '../core/config.ts'
@@ -32,6 +32,7 @@ async function doctor(ctx: Context): Promise<unknown> {
         ...(job.waiting ? { waiting: job.waiting } : {}),
       })),
     slots: poolReport(ctx.ws, godotPool(ctx.ws)),
+    gpu: poolReport(ctx.ws, gpuPool()),
     engineMemory: poolReport(ctx.ws, memoryPool()),
     emptyWorktrees: emptyWorktrees(ctx.ws),
     disk: diskReport(ctx.ws),

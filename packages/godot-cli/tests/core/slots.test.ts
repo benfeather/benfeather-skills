@@ -292,3 +292,15 @@ it.each(['', 'soon'])(
     }
   },
 )
+
+it('doctor reports the GPU lease, its size and where that comes from', async () => {
+  const project = fixture()
+  process.env['GODOT_DEV_GPU_SLOTS'] = '3'
+  try {
+    const doctor = await execute('doctor', {}, project.ws.root)
+    expect(doctor.data).toMatchObject({ gpu: { size: 3, held: 0, free: 3 } })
+    expect(JSON.stringify(doctor.data)).toContain('GODOT_DEV_GPU_SLOTS')
+  } finally {
+    delete process.env['GODOT_DEV_GPU_SLOTS']
+  }
+})
