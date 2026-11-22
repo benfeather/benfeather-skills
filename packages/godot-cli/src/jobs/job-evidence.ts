@@ -1,5 +1,5 @@
-// Evidence: the artifacts of passed jobs copied out of job retention's reach, each checked against
-// the digest its job sealed when it finished.
+// Evidence: the artifacts of passed jobs (or a failed one cited as such) copied out of job
+// retention's reach, each checked against the digest its job sealed when it finished.
 
 import { randomUUID } from 'node:crypto'
 import { constants, copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs'
@@ -13,12 +13,23 @@ import {
   inspectJob,
   sealedHashes,
   type JobRecord,
+  type Result,
 } from 'dev-runtime'
 
 import { present } from '../core/narrow.ts'
+import { operations } from '../core/operations.ts'
 
-function validateEvidence(job: Readonly<JobRecord>): void {
-  if (job.state !== 'passed')
+/** How a pin treats a failed job: refused, unless the caller cites it as failed knowingly. */
+export interface PinOptions {
+  /**
+   * Pin a failed job's record and artifacts like a passed one's: its failures are known and
+   * accepted.
+   */
+  readonly acceptFailed?: boolean
+}
+
+function validateEvidence(job: Readonly<JobRecord>, { acceptFailed = false }: PinOptions): void {
+  if (job.state !== 'passed' && !(acceptFailed && job.state === 'failed'))
     throw new ToolError('EVIDENCE_FAILED', `Job ${job.id} has state ${job.state}`)
   if (job.sourceChanged)
     throw new ToolError(
@@ -79,13 +90,13 @@ function pinFailure(id: string, error: unknown): PinFailure {
 function pinJob(
   ws: Workspace,
   id: string,
-  directory: string,
-  pinned: number,
+  at: Readonly<{ directory: string; pinned: number; options: PinOptions }>,
 ): { job: JobRecord; copied: PinnedArtifact[] } {
+  const { directory, pinned, options } = at
   const copied: PinnedArtifact[] = []
   try {
     const job = inspectJob(ws, id)
-    validateEvidence(job)
+    validateEvidence(job, options)
     for (const original of job.artifacts) {
       const index = String(pinned + copied.length).padStart(4, '0')
       copied.push(pinArtifact(job, original, join(directory, `${index}-${basename(original)}`)))
@@ -101,7 +112,11 @@ function pinJob(
  * Pin each job that passed on unchanged sources with its artifacts intact into one evidence folder,
  * and name each other job with why it was left out; a job is pinned whole or not at all.
  */
-export function pinPassed(ws: Workspace, jobIds: readonly string[]): PinReport {
+export function pinPassed(
+  ws: Workspace,
+  jobIds: readonly string[],
+  options: PinOptions = {},
+): PinReport {
   const directory = join(ws.state, 'evidence', randomUUID())
   mkdirSync(directory, { recursive: true })
   const jobs: JobRecord[] = []
@@ -109,7 +124,7 @@ export function pinPassed(ws: Workspace, jobIds: readonly string[]): PinReport {
   const failed: PinFailure[] = []
   for (const id of jobIds) {
     try {
-      const { job, copied } = pinJob(ws, id, directory, artifacts.length)
+      const { job, copied } = pinJob(ws, id, { directory, pinned: artifacts.length, options })
       jobs.push(job)
       artifacts.push(...copied)
     } catch (error) {
@@ -132,12 +147,43 @@ export function pinPassed(ws: Workspace, jobIds: readonly string[]): PinReport {
 }
 
 /** Pin every job or none: the first job left out fails it, with nothing kept. */
-export function pinEvidence(ws: Workspace, jobIds: readonly string[]): string {
-  const report = pinPassed(ws, jobIds)
+export function pinEvidence(
+  ws: Workspace,
+  jobIds: readonly string[],
+  options: PinOptions = {},
+): string {
+  const report = pinPassed(ws, jobIds, options)
   const first = report.failed[0]
   if (first) {
     if (report.manifest !== null) rmSync(dirname(report.manifest), { recursive: true, force: true })
     throw new ToolError(first.code, first.message)
   }
   return present(report.manifest, 'the manifest')
+}
+
+/** Its operation's tally of its verdicts (`2 of 3 tests passed; FAIL a; ok b, c`), when it has one. */
+function tally(job: Readonly<JobRecord>, result: Result): string | null {
+  try {
+    return operations.get(job.operation)?.tally?.(result) ?? null
+  } catch {
+    // A record of an older shape has no tally; its error still names what failed.
+    return null
+  }
+}
+
+/**
+ * What a failed job failed on, for a reader of the evidence citing it: its tally's count and
+ * failures, without the passes, else its error's code and first line.
+ */
+export function failedChecks(job: Readonly<JobRecord>): string {
+  const result = job.result as Result | null
+  if (typeof result !== 'object' || result === null) return `job ${job.id} kept no result`
+  const verdicts = tally(job, result)
+  if (verdicts !== null && verdicts !== '')
+    return verdicts
+      .split('; ')
+      .filter((part) => !part.startsWith('ok '))
+      .join('; ')
+  const error = result.error
+  return error === null ? 'no failure recorded' : `${error.code}: ${error.message.split('\n')[0]}`
 }

@@ -109,6 +109,8 @@ export interface MergeReport {
     readonly item: string
     readonly kind: 'job' | 'path'
     readonly copiedTo: string
+    /** A job cited as failed (failed:<id>): what it failed on, from its result. */
+    readonly failed?: string
   }[]
   readonly update: BranchUpdate | null
   /** The GUT tests run before the push and why, or null before that step. */

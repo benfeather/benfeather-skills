@@ -1,11 +1,11 @@
 import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 
-import { ToolError, type Workspace } from 'dev-runtime'
+import { inspectJob, ToolError, type Workspace } from 'dev-runtime'
 
 import { readablePath, workspace } from '../../core/context.ts'
 import { present } from '../../core/narrow.ts'
-import { pinEvidence } from '../../jobs/job-evidence.ts'
+import { failedChecks, pinEvidence } from '../../jobs/job-evidence.ts'
 import type { MergeInput, MergeReport } from './merge-target.ts'
 
 function jobOwner(candidates: readonly (Workspace | null)[], item: string): Workspace | null {
@@ -20,7 +20,12 @@ interface FoundEvidence {
   readonly item: string
   readonly kind: 'job' | 'path'
   readonly from: string
+  /** A failed job's failures, cited knowingly (acceptedFailed). */
+  readonly failed?: string
 }
+
+/** The prefix that cites a failed job as evidence of its known, accepted failures. */
+export const acceptedFailed = 'failed:'
 
 interface RejectedEvidence {
   readonly item: string
@@ -37,12 +42,32 @@ function inSource(ws: Workspace, source: Workspace | null, item: string): string
   return source !== null && full.startsWith(source.root + sep) ? full : item
 }
 
-/** A job pinned in its own checkout, or a path in the worktree or the main checkout's .tmp. */
+/**
+ * A job pinned in its own checkout, or a path in the worktree or the main checkout's .tmp. A failed
+ * job is refused unless the item cites it as failed:<id>, which pins it with its failures named.
+ */
 function findEvidence(ws: Workspace, source: Workspace | null, item: string): FoundEvidence {
-  const owner = jobOwner([source, ws], item)
-  return owner
-    ? { item, kind: 'job', from: dirname(pinEvidence(owner, [item])) }
-    : { item, kind: 'path', from: readablePath(source ?? ws, inSource(ws, source, item)) }
+  const acceptFailed = item.startsWith(acceptedFailed)
+  const id = acceptFailed ? item.slice(acceptedFailed.length) : item
+  const owner = jobOwner([source, ws], id)
+  if (owner === null) {
+    if (acceptFailed)
+      throw new ToolError(
+        'EVIDENCE_NOT_JOB',
+        `${acceptedFailed} names a job, and ${id} is none here.`,
+      )
+    return { item, kind: 'path', from: readablePath(source ?? ws, inSource(ws, source, item)) }
+  }
+  const job = inspectJob(owner, id)
+  if (job.state === 'failed' && !acceptFailed)
+    throw new ToolError(
+      'EVIDENCE_FAILED',
+      `Job ${id} failed (${failedChecks(job)}); cite it as ${acceptedFailed}${id} to land with these failures known and accepted.`,
+    )
+  const from = dirname(pinEvidence(owner, [id], { acceptFailed }))
+  return job.state === 'failed'
+    ? { item: id, kind: 'job', from, failed: failedChecks(job) }
+    : { item: id, kind: 'job', from }
 }
 
 /** Each item found, or the reason it can't be used. */
@@ -167,8 +192,8 @@ export function copyEvidence(ws: Workspace, run: EvidenceCopy): MergeReport['evi
     )
   }
   mkdirSync(run.folder, { recursive: true })
-  return placed.map(({ item, kind, from, copiedTo, copy }) => {
+  return placed.map(({ item, kind, from, copiedTo, copy, failed }) => {
     if (copy) cpSync(from, copiedTo, { recursive: true })
-    return { item, kind, copiedTo }
+    return failed === undefined ? { item, kind, copiedTo } : { item, kind, copiedTo, failed }
   })
 }

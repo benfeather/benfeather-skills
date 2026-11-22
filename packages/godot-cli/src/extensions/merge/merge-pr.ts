@@ -110,11 +110,12 @@ const fieldOf = (label: string) =>
  * The PR template's body, as the main checkout has it: its closing line becomes the issues' closed,
  * then a Part of #n line for each issue referenced, and each placeholder comment the field its
  * label names (a `**Label:**` before it, or else its section's heading), the evidence pinned listed
- * after After.
+ * after After, a job cited as failed with what it failed on.
  */
 function prBody(ctx: Context, input: MergeInput, report: MergeReport): string {
   const pinned = report.evidence.map(
-    (e) => `  - \`${e.item}\` pinned at \`${relative(ctx.ws.mainRoot, e.copiedTo)}\``,
+    (e) =>
+      `  - \`${e.item}\` pinned at \`${relative(ctx.ws.mainRoot, e.copiedTo)}\`${e.failed === undefined ? '' : `, **failed**: ${e.failed}`}`,
   )
   const fields = new Map<string, string | undefined>(prFields.map((f) => [f, input[f]]))
   if (pinned.length > 0)
