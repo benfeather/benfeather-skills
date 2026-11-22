@@ -177,11 +177,11 @@ describe('mergeJunit', () => {
 })
 
 describe('gut times', () => {
-  it('keeps each file’s median of its last five plays, skipping invalid lines and unrun files', () => {
+  it('keeps each file’s median of its last five plays, skipping invalid lines and unrun files', async () => {
     const ws = { mainRoot: mkdtempSync(join(tmpdir(), 'gut-times-')) }
     expect(gutTimes(ws).size).toBe(0)
     for (const seconds of [100, 1, 2, 3, 4, 5])
-      recordGutTimes(ws, [
+      await recordGutTimes(ws, [
         { ...verdict('tests/a_test.gd'), seconds },
         { ...verdict('tests/none_test.gd'), ran: 0 },
       ])

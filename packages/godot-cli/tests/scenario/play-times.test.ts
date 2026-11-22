@@ -24,15 +24,15 @@ const play = (name: string, seconds: number, render = 'gpu'): PlayTime => ({
   at: '2026-11-21T00:00:00.000Z',
 })
 
-it('a scenario costs the median of its last 20 plays as it drew, failed ones too, skipping torn lines', () => {
+it('a scenario costs the median of its last 20 plays as it drew, failed ones too, skipping torn lines', async () => {
   const f = setup({})
-  for (const seconds of [500, 500, 500]) recordPlayTime(f.ws, play('slow', seconds))
-  for (let i = 1; i <= 20; i++) recordPlayTime(f.ws, { ...play('slow', i), ok: i % 2 === 0 })
+  for (const seconds of [500, 500, 500]) await recordPlayTime(f.ws, play('slow', seconds))
+  for (let i = 1; i <= 20; i++) await recordPlayTime(f.ws, { ...play('slow', i), ok: i % 2 === 0 })
   appendFileSync(playTimesFile(f.ws), '{"name": "torn"\nnot json\n')
-  recordPlayTime(f.ws, play('quick', 4, 'headless'))
-  recordPlayTime(f.ws, play('quick', 8, 'headless'))
+  await recordPlayTime(f.ws, play('quick', 4, 'headless'))
+  await recordPlayTime(f.ws, play('quick', 8, 'headless'))
   // One headless play of a drawn scenario has a cost of its own, apart from its drawn median.
-  recordPlayTime(f.ws, play('slow', 2, 'headless'))
+  await recordPlayTime(f.ws, play('slow', 2, 'headless'))
   const costs = playCosts(f.ws)
   expect(costs.get('slow')?.get('gpu')).toEqual({ seconds: 11, plays: 20, render: 'gpu' })
   expect(costs.get('slow')?.get('headless')).toEqual({ seconds: 2, plays: 1, render: 'headless' })
@@ -41,11 +41,11 @@ it('a scenario costs the median of its last 20 plays as it drew, failed ones too
   expect(costText({ seconds: 63, plays: 16, render: 'gpu' })).toBe('~63 s gpu (median of 16)')
 })
 
-it('a scenario shows the most one process held over its recent plays, and the latest limit', () => {
+it('a scenario shows the most one process held over its recent plays, and the latest limit', async () => {
   const f = setup({})
-  recordPlayTime(f.ws, play('vista', 30))
-  recordPlayTime(f.ws, { ...play('vista', 31), peakGB: 5.94, limitGB: 6 })
-  recordPlayTime(f.ws, { ...play('vista', 29), peakGB: 5.2, limitGB: 8 })
+  await recordPlayTime(f.ws, play('vista', 30))
+  await recordPlayTime(f.ws, { ...play('vista', 31), peakGB: 5.94, limitGB: 6 })
+  await recordPlayTime(f.ws, { ...play('vista', 29), peakGB: 5.2, limitGB: 8 })
   const cost = playCosts(f.ws).get('vista')?.get('gpu')
   expect(cost).toEqual({ seconds: 30, plays: 3, render: 'gpu', peakGB: 5.94, limitGB: 8 })
   expect(costText(defined(cost))).toBe('~30 s gpu (median of 3), peak 5.94 GB of 8')
@@ -54,13 +54,13 @@ it('a scenario shows the most one process held over its recent plays, and the la
   )
 })
 
-it('the history lives in the main checkout and keeps its newest lines once it grows past 1 MB', () => {
+it('the history lives in the main checkout and keeps its newest lines once it grows past 1 MB', async () => {
   const f = setup({})
   expect(playTimesFile(f.ws)).toBe(`${f.ws.mainRoot}/.tmp/godot-dev/scenario-times.jsonl`)
   const line = `${JSON.stringify(play('filler', 1))}\n`
-  recordPlayTime(f.ws, play('oldest', 1))
+  await recordPlayTime(f.ws, play('oldest', 1))
   appendFileSync(playTimesFile(f.ws), line.repeat(Math.ceil(1_000_000 / line.length)))
-  recordPlayTime(f.ws, play('newest', 7))
+  await recordPlayTime(f.ws, play('newest', 7))
   expect(statSync(playTimesFile(f.ws)).size).toBeLessThan(1_000_000)
   const lines = readFileSync(playTimesFile(f.ws), 'utf8').trimEnd().split('\n')
   expect(lines).toHaveLength(4000)
@@ -84,9 +84,9 @@ it('scenario list and scenario affected say what the scenarios cost to play', as
       scenarios: { manifest: 'tests/scenarios/recipes.json', runner: 'tests/scenarios/drive.gd' },
     }),
   })
-  recordPlayTime(f.ws, play('timedOne', 40, 'headless'))
+  await recordPlayTime(f.ws, play('timedOne', 40, 'headless'))
   // A drawn play of a check that plays headless is no part of what it costs.
-  recordPlayTime(f.ws, play('timedOne', 400, 'gpu'))
+  await recordPlayTime(f.ws, play('timedOne', 400, 'gpu'))
   const listed = await execute('scenario list', {}, f.ws.root)
   expect(listed.data).toMatchObject({
     timedOne: { playTime: { seconds: 40, plays: 1, render: 'headless' } },

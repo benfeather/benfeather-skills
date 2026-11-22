@@ -11,8 +11,8 @@ import { scratchWritten } from './scratch.ts'
 import { planShards } from './shard-plan.ts'
 
 /** Keeps each file's seconds from the shards that ran whole, for the next run's balance. */
-function recordTimes(ctx: Context, gut: Readonly<GutRun>): void {
-  if (gut.problem === undefined) recordGutTimes(ctx.ws, gut.results)
+async function recordTimes(ctx: Context, gut: Readonly<GutRun>): Promise<void> {
+  if (gut.problem === undefined) await recordGutTimes(ctx.ws, gut.results)
 }
 
 /**
@@ -37,7 +37,7 @@ export async function playTests(
   const cache = importCache ? { importCache } : {}
   const shards = planShards(ctx, tests)
   const { gut, scratch, launch } = await playShards(ctx, tests, shards, grep)
-  recordTimes(ctx, gut)
+  await recordTimes(ctx, gut)
   if (launch !== undefined) throw launchFailed(launch, gut, scratchWritten(scratch).scratch)
   const split = shards.length > 1 ? { shards: shards.length } : {}
   if (gut.problem !== undefined || gut.results.some((r) => !r.ok))

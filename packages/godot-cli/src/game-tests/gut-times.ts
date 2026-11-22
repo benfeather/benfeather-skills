@@ -32,15 +32,15 @@ export const gutTimesFile = (ws: Pick<Workspace, 'mainRoot'>): string =>
   join(ws.mainRoot, '.tmp/godot-dev/gut-times.jsonl')
 
 /** Appends the seconds of each file the run played any test of, trimming the history past its size. */
-export function recordGutTimes(
+export async function recordGutTimes(
   ws: Pick<Workspace, 'mainRoot'>,
   results: readonly GateTestResult[],
   at = new Date().toISOString(),
-): void {
+): Promise<void> {
   const lines = results
     .filter((r) => r.ran > 0)
     .map((r) => JSON.stringify({ test: r.test, seconds: r.seconds, at } satisfies GutTime))
-  appendHistory(gutTimesFile(ws), lines, { trimBytes, keptLines })
+  await appendHistory(gutTimesFile(ws), lines, { trimBytes, keptLines })
 }
 
 /** The play on a line, or undefined for a torn, foreign or invalid one. */

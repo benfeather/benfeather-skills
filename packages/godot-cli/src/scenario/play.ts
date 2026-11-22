@@ -44,9 +44,14 @@ export interface IterationTurns {
  * `run`, its play time and memory recorded in the history when its scenario is registered
  * (play-times.ts).
  */
-function recorded(ctx: Context, input: ScenarioInput, plan: Plan, run: ScenarioRun): ScenarioRun {
+async function recorded(
+  ctx: Context,
+  input: ScenarioInput,
+  plan: Plan,
+  run: ScenarioRun,
+): Promise<ScenarioRun> {
   if (plan.unregistered !== true && run.seconds !== undefined)
-    recordPlayTime(ctx.ws, {
+    await recordPlayTime(ctx.ws, {
       name: plan.name,
       render: runRender(input, plan),
       seconds: run.seconds,
@@ -98,7 +103,7 @@ export async function playScenarios(
           })
         })
         // A recording is encoded after the play's turn, so the GPU goes to the next run meanwhile.
-        runs.push(recorded(ctx, input, plan, await finishIteration(ctx, input, played)))
+        runs.push(await recorded(ctx, input, plan, await finishIteration(ctx, input, played)))
       }
   } finally {
     rmSync(site.project, { recursive: true, force: true })

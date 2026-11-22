@@ -50,8 +50,11 @@ export const playTimesFile = (ws: Pick<Workspace, 'mainRoot'>): string =>
   join(ws.mainRoot, '.tmp/godot-dev/scenario-times.jsonl')
 
 /** Appends one play to the history, trimming it once it grows past its size. */
-export function recordPlayTime(ws: Pick<Workspace, 'mainRoot'>, play: PlayTime): void {
-  appendHistory(playTimesFile(ws), [JSON.stringify(play)], { trimBytes, keptLines })
+export async function recordPlayTime(
+  ws: Pick<Workspace, 'mainRoot'>,
+  play: PlayTime,
+): Promise<void> {
+  await appendHistory(playTimesFile(ws), [JSON.stringify(play)], { trimBytes, keptLines })
 }
 
 /** Whether a parsed line is a play, so a torn or foreign line is skipped. */

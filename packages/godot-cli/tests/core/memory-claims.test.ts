@@ -113,7 +113,7 @@ it.skipIf(!isolation)(
       'echo Hosting\necho "Scenario: 1 checks, 0 failures"',
     )
     const at = new Date().toISOString()
-    recordPlayTime(f.ws, {
+    await recordPlayTime(f.ws, {
       name: 'smoke',
       render: 'headless',
       seconds: 9,
@@ -144,7 +144,7 @@ it('a drawn run claims its whole limit, a learned peak its headroom, and neither
   expect(runaway.claimBytes).toBe(runaway.totalBytes)
 })
 
-it("a headlessClients run claims each copy by how it draws: frame_siege's drawn host and three headless clients", () => {
+it("a headlessClients run claims each copy by how it draws: frame_siege's drawn host and three headless clients", async () => {
   const f = fixture({ 'godot-dev.json': JSON.stringify({ version: 1, engine: { memoryGB: 8 } }) })
   fixtures.push(f)
   const siege = {
@@ -160,8 +160,8 @@ it("a headlessClients run claims each copy by how it draws: frame_siege's drawn 
   // Plays drawn and headless: the host claims the drawn peak, each client the headless one.
   const at = new Date().toISOString()
   const play = { name: 'frame_siege', seconds: 20, ok: true, at }
-  recordPlayTime(f.ws, { ...play, render: 'gpu', peakGB: 3.6 })
-  recordPlayTime(f.ws, { ...play, render: 'headless', peakGB: 1.2 })
+  await recordPlayTime(f.ws, { ...play, render: 'gpu', peakGB: 3.6 })
+  await recordPlayTime(f.ws, { ...play, render: 'headless', peakGB: 1.2 })
   const learned = scenarioClaims({ ...siege, peaksGB: recentPeaks(f.ws, 'frame_siege') })
   expect(learned).toEqual([{ peakGB: 3.6 }, { peakGB: 1.2 }, { peakGB: 1.2 }, { peakGB: 1.2 }])
   // 3.6 GB × 1.25 is 4.5; 1.2 GB × 1.25 rounds up to 1.5, three times.
