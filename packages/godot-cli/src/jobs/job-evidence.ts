@@ -13,12 +13,11 @@ import {
   inspectJob,
   sealedHashes,
   type JobRecord,
-  type Result,
 } from 'dev-runtime'
 import { z } from 'zod'
 
 import { present } from '../core/narrow.ts'
-import { operations } from '../core/operations.ts'
+import { jobTally } from './view.ts'
 
 /** How a pin treats a failed job: refused, unless the caller cites it as failed knowingly. */
 export interface PinOptions {
@@ -162,18 +161,6 @@ export function pinEvidence(
   return present(report.manifest, 'the manifest')
 }
 
-/** Its operation's tally of its verdicts (`2 of 3 tests passed; FAIL a; ok b, c`), when it has one. */
-function tally(job: Readonly<JobRecord>): string | null {
-  const result = job.result as Result | null
-  if (typeof result !== 'object' || result === null) return null
-  try {
-    return operations.get(job.operation)?.tally?.(result) ?? null
-  } catch {
-    // A record of an older shape has no tally; its error may still name what failed.
-    return null
-  }
-}
-
 /** The part of a failed job's result that names its failure, whatever its operation. */
 const failureSchema = z.object({ error: z.object({ code: z.string(), message: z.string() }) })
 
@@ -182,7 +169,7 @@ const failureSchema = z.object({ error: z.object({ code: z.string(), message: z.
  * failures, without the passes, else its error's code and first line.
  */
 export function failedChecks(job: Readonly<JobRecord>): string {
-  const verdicts = tally(job)
+  const verdicts = jobTally(job)
   if (verdicts !== null && verdicts !== '')
     return verdicts
       .split('; ')

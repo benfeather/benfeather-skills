@@ -81,7 +81,7 @@ const sourceWarning =
   'The sources changed while this job ran, and each Godot copy loads the scripts as they are when it starts: it may have played a mix of old and new, and evidence pin refuses it. Rerun it on a settled tree.'
 
 /** A finished job's verdicts on one line, from its operation's tally, when it has one. */
-function jobTally(job: Readonly<JobRecord>): string | null {
+export function jobTally(job: Readonly<JobRecord>): string | null {
   const result = job.result as Result | null
   if (typeof result !== 'object' || result === null) return null
   try {

@@ -30,6 +30,9 @@ export const prFields = [
   'blastRadius',
 ] as const satisfies readonly (keyof PrFields)[]
 
+/** The evidence item prefix that cites a failed job (failed:<id>), its known failures accepted. */
+export const acceptedFailed = 'failed:'
+
 export interface MergeInput extends PrFields {
   readonly branch: string
   /** The branch to land on, in whichever checkout holds it; else the main checkout's current one. */

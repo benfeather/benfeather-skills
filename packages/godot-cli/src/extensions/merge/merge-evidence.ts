@@ -6,7 +6,7 @@ import { inspectJob, ToolError, type Workspace } from 'dev-runtime'
 import { readablePath, workspace } from '../../core/context.ts'
 import { present } from '../../core/narrow.ts'
 import { failedChecks, pinEvidence } from '../../jobs/job-evidence.ts'
-import type { MergeInput, MergeReport } from './merge-target.ts'
+import { acceptedFailed, type MergeInput, type MergeReport } from './merge-target.ts'
 
 function jobOwner(candidates: readonly (Workspace | null)[], item: string): Workspace | null {
   if (!/^[\w.-]+$/u.test(item)) return null
@@ -23,9 +23,6 @@ interface FoundEvidence {
   /** A failed job's failures, cited knowingly (acceptedFailed). */
   readonly failed?: string
 }
-
-/** The prefix that cites a failed job as evidence of its known, accepted failures. */
-export const acceptedFailed = 'failed:'
 
 interface RejectedEvidence {
   readonly item: string

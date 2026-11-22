@@ -2,13 +2,13 @@ import { z } from 'zod'
 
 import { define, type Context } from '../../core/operations.ts'
 import { closeIssues } from './merge-close.ts'
-import { acceptedFailed } from './merge-evidence.ts'
 import { forget, gatherEvidence, givesNew, keep, recallInput } from './merge-fields.ts'
 import { awaitsHuman, checkPrFields, ensurePr, mergePr, signOffLabel } from './merge-pr.ts'
 import { pullMerged } from './merge-refresh.ts'
 import { pruneLanded, removeMerged } from './merge-remove.ts'
 import { assertUntouched, fetchLanded, pushChecked, updateBranch } from './merge-steps.ts'
 import {
+  acceptedFailed,
   branchWorktree,
   landingCheckout,
   mergeTarget,
