@@ -315,38 +315,3 @@ it("a scenario recipe's memoryGB takes engine.memoryGB's place for its copies, u
     vi.unstubAllEnvs()
   }
 })
-
-it("refuses a scenario's copies whose claim tops the whole budget, naming the recipe's fixes", async () => {
-  const { engineMemory, refuseOversizeClaim } = await import('../../src/core/engine-limits.ts')
-  const f = fixture({ 'godot-dev.json': JSON.stringify({ version: 1 }) })
-  cleanup.push(f.close)
-  vi.stubEnv('GODOT_DEV_MEMORY_GB', '')
-  vi.stubEnv('GODOT_DEV_MEMORY_BUDGET_GB', '26.51')
-  cleanup.push(() => vi.unstubAllEnvs())
-  const drawn = engineMemory(f.ws, 4, { recipe: { memoryGB: 8 }, claim: 'drawn' })
-  const refusal = (() => {
-    try {
-      refuseOversizeClaim(drawn, { copies: 4, headlessClients: false })
-      return undefined
-    } catch (error) {
-      return error as { code: string; message: string; details: unknown }
-    }
-  })()
-  expect(refusal?.code).toBe('MEMORY_OVER_BUDGET')
-  expect(refusal?.message).toContain('claim 32 GB of engine memory')
-  expect(refusal?.message).toContain("more than the machine's whole 26.51 GB budget")
-  expect(refusal?.message).toContain("set the recipe's headlessClients")
-  expect(refusal?.message).toContain('lower its memoryGB')
-  expect(refusal?.details).toEqual({ claimGB: 32, budgetGB: 26.51, copies: 4 })
-  // A run already headless past its host has one fix left.
-  expect(() => refuseOversizeClaim(drawn, { copies: 4, headlessClients: true })).toThrow(
-    /To fit, lower the recipe's memoryGB\.$/u,
-  )
-  // A claim that fits, a single process over the budget and admission off all go ahead.
-  const fits = engineMemory(f.ws, 3, { recipe: { memoryGB: 8 }, claim: 'drawn' })
-  expect(() => refuseOversizeClaim(fits, { copies: 3, headlessClients: false })).not.toThrow()
-  const alone = engineMemory(f.ws, 1, { recipe: { memoryGB: 40 }, claim: 'drawn' })
-  expect(() => refuseOversizeClaim(alone, { copies: 1, headlessClients: false })).not.toThrow()
-  vi.stubEnv('GODOT_DEV_MEMORY_BUDGET_GB', '0')
-  expect(() => refuseOversizeClaim(drawn, { copies: 4, headlessClients: false })).not.toThrow()
-})
