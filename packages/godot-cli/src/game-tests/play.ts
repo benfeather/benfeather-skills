@@ -20,7 +20,7 @@ async function recordTimes(ctx: Context, gut: Readonly<GutRun>): Promise<void> {
  * minShardFiles files splits into shards (shardCount) of even recent seconds, played at once and
  * merged, and a smaller one is one process. `note` says how they were picked, in the result or the
  * failure, and `grep` picks the log lines they return. A test may write scratch under res://.tmp/,
- * which stays in the job (testScratch), one folder for every shard.
+ * which stays in the job (testScratch), a folder of its own for each shard.
  *
  * @throws ToolError TESTS_FAILED naming each failed test, or GUT's and the engine's own: a shard's
  *   rejected launch keeps its code and `retryable`, with the other shards' verdicts

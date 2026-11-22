@@ -19,14 +19,17 @@ import { mergeRuns, settleShards, shardName, type ShardEnd, type ShardRun } from
  */
 export type Played = Readonly<{ gut: GutRun; scratch: string; launch?: ToolError }>
 
-/** One shard's GUT run, on a private project of its own, logged as `log`. */
+/** Where and how one shard plays: its project, its log, and its number when the run is sharded. */
+type ShardSite = Readonly<{ project: string; log: string; grep?: RegExp; shard?: number }>
+
+/** One shard's GUT run, on a private project and scratch folder of its own, logged as `log`. */
 function playShard(
   ctx: Context,
   tests: readonly string[],
-  { project, log, grep }: Readonly<{ project: string; log: string; grep?: RegExp | undefined }>,
+  { project, log, grep, shard }: ShardSite,
 ): Promise<Readonly<{ run: GutRun; scratch: string }>> {
   return inEngineProject(ctx, project, async (root) => {
-    const scratch = testScratch(ctx, root)
+    const scratch = testScratch(ctx, root, shard)
     const run = await runGut(ctx, root, tests, {
       log,
       limit: testLimit(tests.length, ctx.env),
@@ -106,7 +109,7 @@ export async function playShards(
     const { run, scratch } = await playShard(ctx, tests, {
       project: 'tests_project',
       log: job.log('gut'),
-      grep,
+      ...(grep === undefined ? {} : { grep }),
     })
     return { gut: run, scratch }
   }
@@ -115,6 +118,7 @@ export async function playShards(
     playShard({ ...ctx, signal }, shards[i] ?? [], {
       project: `tests_project_${i + 1}`,
       log: logs[i] ?? '',
+      shard: i + 1,
     }),
   )
   const failure = ends.find((end) => end.kind === 'failed')

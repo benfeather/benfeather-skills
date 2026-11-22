@@ -1,5 +1,5 @@
 // test's wide runs on the stand-in engine (fake-engine.ts): shards played at once, merged as one.
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { withSlots } from 'dev-runtime'
@@ -58,6 +58,8 @@ it.skipIf(!isolation)(
     expect(log).toContain('==== shard 1 of 2 (12 files)')
     expect(log).toContain('==== shard 2 of 2 (12 files)')
     expect(data.lines).toEqual(['res://tests/p23_test.gd'])
+    // Each shard's scratch folder is made, but a run whose tests wrote none names none.
+    expect(data).not.toHaveProperty('scratch')
     expect(readFileSync(data.junit, 'utf8').match(/<testsuite /gu)).toHaveLength(24)
     // Each file's seconds are kept for the next run's balance.
     const times = readFileSync(join(f.ws.root, '.tmp/godot-dev/gut-times.jsonl'), 'utf8')
@@ -101,6 +103,24 @@ it.skipIf(!isolation)(
     expect(inside.error).toBeNull()
     expect(inside.data).toMatchObject({ passed: 24 })
     expect(inside.data).not.toHaveProperty('shards')
+  },
+  60_000,
+)
+
+it.skipIf(!isolation)(
+  'gives each shard a scratch folder of its own, so sibling shards may write the same name',
+  async () => {
+    const f = wideRun(20, 2, {
+      'tests/x0_scratch_test.gd': 'extends GutTest\n',
+      'tests/x1_scratch_test.gd': 'extends GutTest\n',
+    })
+    const wide = await execute('test', {}, f.ws.root)
+    const data = wide.data as { passed: number; shards: number; scratch: string }
+    expect(data).toMatchObject({ passed: 22, shards: 2 })
+    const holding = readdirSync(data.scratch).filter((entry) =>
+      existsSync(join(data.scratch, entry, 'probe.txt')),
+    )
+    expect(holding).toHaveLength(2)
   },
   60_000,
 )
