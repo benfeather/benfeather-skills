@@ -5,9 +5,9 @@ import { engineMemory } from '../core/engine-limits.ts'
 import { desktopEnvironment, privateCommand } from '../core/environment.ts'
 import { define, type Context } from '../core/operations.ts'
 import { startProcess, type ManagedProcess } from '../editor/processes.ts'
-import { currentImportCache } from '../import/cache-refresh.ts'
 import { copiesCommand } from './copies-command.ts'
 import { copiesStarted } from './play-copies.ts'
+import { playImport } from './play-import.ts'
 import { playStarted } from './play-start.ts'
 
 /** The environment the game plays in: the desktop's, under the checkout's and the engine's. */
@@ -56,7 +56,7 @@ async function play(
       ? { command: soloCommand(ctx, env, input.forward, input.scene), dir: undefined }
       : copiesCommand(ctx, env, input)
   // A class_name script or an asset that landed without an import fails to load: a blank screen.
-  const importCache = await currentImportCache(ctx)
+  const importCache = await playImport(ctx)
   const started = startProcess(ctx, 'play', launch.command, env)
   if (launch.dir === undefined) await playStarted(ctx, started, env)
   else await copiesStarted(ctx, { worker: started, dir: launch.dir, copies: input.copies }, env)
@@ -66,7 +66,7 @@ async function play(
 define({
   name: 'play',
   description:
-    "Play the game windowed in the background, one copy or several sharing a private local network; game options follow --. For a human to play; agents check visuals offscreen instead. A class_name script or an asset the import cache lacks (branches landed without an import) would leave a blank screen, so it first brings the cache up to date as the gate does: an open editor rescans, otherwise a headless import runs, in a slot of the machine's Godot pool. With no DISPLAY or WAYLAND_DISPLAY in its environment, it plays on the desktop session's own display, found from its sockets: the newest wayland-* in XDG_RUNTIME_DIR that accepts a connection, else the lowest X socket in /tmp/.X11-unix that accepts and no Xvfb holds (with the default ~/.Xauthority). Each copy is watched as it starts, until Godot names its renderer or 15 s pass: a copy whose display drivers all fail fails play with DISPLAY_UNAVAILABLE, and one that exits as it starts with PLAY_EXITED, each naming its log. With several copies, one that fails so stops them all, and play fails naming each failed copy (copy 1 hosts and the others start once it is ready, so a host that fails leaves them never started). Its copies take no slot of the machine's Godot pool, and run with GODOT_MCP_RUNTIME=0, out of the MCP registry: the MCP runtime tools don't reach them.",
+    "Play the game windowed in the background, one copy or several sharing a private local network; game options follow --. For a human to play; agents check visuals offscreen instead. A class_name script or an asset the import cache lacks (branches landed without an import) would leave a blank screen, so it first brings the cache up to date as the gate does: an open editor rescans, otherwise a headless import runs, in a slot of the machine's Godot pool. It holds the checkout lease for that import alone, and never waits for it: a current cache needs none, and when another run (an agent's scenario run) holds it, play starts the game on the current import without importing, and says so in importCache.skipped and importCache.reason. With no DISPLAY or WAYLAND_DISPLAY in its environment, it plays on the desktop session's own display, found from its sockets: the newest wayland-* in XDG_RUNTIME_DIR that accepts a connection, else the lowest X socket in /tmp/.X11-unix that accepts and no Xvfb holds (with the default ~/.Xauthority). Each copy is watched as it starts, until Godot names its renderer or 15 s pass: a copy whose display drivers all fail fails play with DISPLAY_UNAVAILABLE, and one that exits as it starts with PLAY_EXITED, each naming its log. With several copies, one that fails so stops them all, and play fails naming each failed copy (copy 1 hosts and the others start once it is ready, so a host that fails leaves them never started). Its copies take no slot of the machine's Godot pool, and run with GODOT_MCP_RUNTIME=0, out of the MCP registry: the MCP runtime tools don't reach them.",
   schema: z
     .object({
       copies: z.coerce
@@ -97,7 +97,6 @@ define({
     })
     .strict(),
   job: true,
-  exclusive: true,
   dev: true,
   handler: play,
 })

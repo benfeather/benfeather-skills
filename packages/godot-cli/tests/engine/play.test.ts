@@ -1,9 +1,10 @@
 // play on a checkout that landed branches without an import.
-import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
+import { lease } from '../../src/core/locks.ts'
 import { execute } from '../../src/core/operations.ts'
 import '../../src/registry.ts'
 import { cache, fakeEngine } from '../support/fake-engine.ts'
@@ -17,38 +18,96 @@ afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
 })
 
+/** A checkout whose class cache lacks HivePlanner, as one that landed branches without an import. */
+function staleCheckout() {
+  // Without the import, every script naming HivePlanner fails to compile: a blank screen.
+  const f = fixture({ 'project.godot': '[application]\n', 'a.gd': 'class_name HivePlanner\n' })
+  cleanup.push(f.close)
+  f.write('fresh_cache.cfg', cache([['HivePlanner', 'a.gd']]))
+  return f
+}
+
+/** Uses a godot that behaves as `body` says (playingEngine) for the rest of the test. */
+function useEngine(root: string, body: string, headless = '') {
+  process.env['GODOT'] = playingEngine(root, body, headless)
+  cleanup.push(() => {
+    delete process.env['GODOT']
+  })
+}
+
+/** Has `command` hold the checkout lease, as an agent's run does, for the rest of the test. */
+async function holdCheckout(state: string, command: string) {
+  cleanup.push(await lease(join(state, 'locks/workspace'), command))
+}
+
 it.skipIf(!isolation)(
-  'play imports a class cache that landed branches left stale before it starts the game',
+  'play imports a class cache that landed branches left stale, holding the checkout lease for that import alone',
   async () => {
-    // Without the import, every script naming HivePlanner fails to compile: a blank screen.
-    const f = fixture({ 'project.godot': '[application]\n', 'a.gd': 'class_name HivePlanner\n' })
-    cleanup.push(f.close)
-    f.write('fresh_cache.cfg', cache([['HivePlanner', 'a.gd']]))
-    process.env['GODOT'] = playingEngine(f.ws.root, running)
-    cleanup.push(() => {
-      delete process.env['GODOT']
-    })
+    const f = staleCheckout()
+    const lock = join(f.ws.state, 'locks/workspace')
+    const leased = join(f.ws.root, '.tmp/imported-under-lease')
+    useEngine(f.ws.root, running, `[ -d "${lock}" ] && touch "${leased}"`)
     const played = await execute('play', {}, f.ws.root)
+    const released = !existsSync(lock)
     await execute('process stop', { name: 'play' }, f.ws.root)
     expect(played.data).toMatchObject({
       name: 'play',
       importCache: { imported: true, classes: ['HivePlanner'] },
     })
     expect(played.jobId).not.toBeNull()
+    expect(existsSync(leased)).toBe(true)
+    // The game plays on once its import is done, holding up no other run.
+    expect(released).toBe(true)
+  },
+  60_000,
+)
+
+it.skipIf(!isolation)(
+  'play starts the game at once while a scenario run holds the checkout lease',
+  async () => {
+    const f = fixture({ 'project.godot': '[application]\n' })
+    cleanup.push(f.close)
+    useEngine(f.ws.root, running)
+    await holdCheckout(f.ws.state, 'scenario run')
+    const played = await execute('play', {}, f.ws.root)
+    await execute('process stop', { name: 'play' }, f.ws.root)
+    expect(played.error).toBeNull()
+    expect(played.data).toMatchObject({ name: 'play', state: 'running' })
+  },
+  60_000,
+)
+
+it.skipIf(!isolation)(
+  'play starts on a stale import, saying so, rather than import under a scenario run holding the checkout lease',
+  async () => {
+    const f = staleCheckout()
+    const imported = join(f.ws.root, '.tmp/imported')
+    useEngine(f.ws.root, running, `touch "${imported}"`)
+    await holdCheckout(f.ws.state, 'scenario run')
+    const played = await execute('play', {}, f.ws.root)
+    await execute('process stop', { name: 'play' }, f.ws.root)
+    expect(played.error).toBeNull()
+    expect(played.data).toMatchObject({
+      importCache: { skipped: true, classes: ['HivePlanner'] },
+    })
+    expect((played.data as { importCache: { reason: string } }).importCache.reason).toContain(
+      'scenario run',
+    )
+    expect(existsSync(imported)).toBe(false)
   },
   60_000,
 )
 
 /**
- * A godot that hands its version and headless runs (the import) to the fake engine, and plays as
- * `body` says.
+ * A godot that hands its version and headless runs (the import) to the fake engine, running the
+ * `headless` shell line before each headless run, and plays as `body` says.
  */
-function playingEngine(root: string, body: string): string {
+function playingEngine(root: string, body: string, headless = ''): string {
   const path = join(root, '.tmp/playing-godot')
   mkdirSync(dirname(path), { recursive: true })
   writeFileSync(
     path,
-    `#!/bin/sh\ncase " $* " in *" --headless "* | *" --version "*) exec "${fakeEngine(root)}" "$@" ;; esac\n${body}\n`,
+    `#!/bin/sh\ncase " $* " in *" --headless "*) ${headless}\n exec "${fakeEngine(root)}" "$@" ;; *" --version "*) exec "${fakeEngine(root)}" "$@" ;; esac\n${body}\n`,
   )
   chmodSync(path, 0o755)
   return path
@@ -58,10 +117,7 @@ function playingEngine(root: string, body: string): string {
 async function playWith(body: string) {
   const f = fixture({ 'project.godot': '[application]\n' })
   cleanup.push(f.close)
-  process.env['GODOT'] = playingEngine(f.ws.root, body)
-  cleanup.push(() => {
-    delete process.env['GODOT']
-  })
+  useEngine(f.ws.root, body)
   const played = await execute('play', {}, f.ws.root)
   await execute('process stop', { name: 'play' }, f.ws.root)
   return played
