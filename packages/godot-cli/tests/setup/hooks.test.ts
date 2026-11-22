@@ -22,6 +22,7 @@ afterEach(() => {
 function runHook(kind: string, input: unknown, cwd: string) {
   const proc = Bun.spawnSync(['bun', cliPath, 'hook', kind], {
     cwd,
+    env: process.env,
     stdin: Buffer.from(JSON.stringify(input)),
     stdout: 'pipe',
     stderr: 'pipe',

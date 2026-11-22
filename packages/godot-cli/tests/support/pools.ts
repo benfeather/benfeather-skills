@@ -2,7 +2,7 @@
 // the machine's nor another test's: a fake engine never queues behind a real run or a sibling test
 // file's, nor a real run behind a test.
 import { isolateTests } from 'dev-runtime/testing'
-import { afterEach, beforeEach } from 'vitest'
+import { afterAll, afterEach, beforeEach } from 'vitest'
 
 delete process.env['GODOT_DEV_SLOTS_HELD']
 delete process.env['GODOT_DEV_GPU_HELD']
@@ -17,3 +17,4 @@ process.env['GODOT_DEV_MEMORY_FLOOR_GB'] = '0'
 const isolation = isolateTests('godot-dev', ['GODOT_DEV_SLOTS_DIR'])
 beforeEach(isolation.fresh)
 afterEach(isolation.clean)
+afterAll(isolation.close)

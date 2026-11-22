@@ -178,7 +178,7 @@ it.skipIf(!isolation)(
     expect(defined(job).pid).toBe(defined(server.pid))
     const cancel = Bun.spawnSync(
       [process.execPath, join(tools, 'cli.ts'), '--json', 'job', 'cancel', defined(job).id],
-      { cwd: f.ws.root },
+      { cwd: f.ws.root, env: process.env },
     )
     const result = JSON.parse(cancel.stdout.toString()) as { ok: boolean; data: JobRecord }
     expect(result.ok).toBe(true)
