@@ -60,7 +60,7 @@ it('an issue close and a remote branch delete that fail warn, and the worktree s
     '#!/bin/sh\nwhile read -r _ new _; do [ "$new" = 0000000000000000000000000000000000000000 ] && exit 1; done\nexit 0\n',
   )
   chmodSync(hook, 0o755)
-  const result = await merge(r, { ...pr, into: 'spec' }, { FAKE_GH_CLOSE_FAILS: '1' })
+  const result = await merge(r, { ...pr, into: 'spec' }, { FAKE_GH_CLOSE_FAILS: 'all' })
   expect(result.error).toBeNull()
   const report = result.data as MergeReport
   expect(report.state).toBe('merged')
@@ -69,4 +69,21 @@ it('an issue close and a remote branch delete that fail warn, and the worktree s
   expect(onOrigin(r)).toBe(true)
   expect(existsSync(r.wt)).toBe(false)
   expect(branchExists(r)).toBe(false)
+})
+
+it('a close that fails warns naming its issue, and the other issues still close', async () => {
+  const r = repos()
+  integration(r)
+  commit(r.wt, 'game/b.gd', 'extends Node\n')
+  const result = await merge(
+    r,
+    { ...pr, into: 'spec', closes: [34, 35] },
+    { FAKE_GH_CLOSE_FAILS: '34' },
+  )
+  expect(result.error).toBeNull()
+  const report = result.data as MergeReport
+  expect(report.state).toBe('merged')
+  expect(report.warnings).toHaveLength(1)
+  expect(defined(report.warnings[0]).message).toMatch(/^left #34 open: /u)
+  expect(report.closed).toEqual([35])
 })

@@ -6,7 +6,7 @@ import { workspace } from '../../core/context.ts'
 import type { Context } from '../../core/operations.ts'
 import { editorStop } from '../../editor/operations.ts'
 import { pruneStore } from '../../jobs/retention.ts'
-import { cleanupStep, warn } from './merge-cleanup.ts'
+import { cleanupStep } from './merge-cleanup.ts'
 import { evidenceFolder } from './merge-evidence.ts'
 import { succeeds, type MergeInput, type MergeReport } from './merge-target.ts'
 import { removeWorktree } from './merge-worktree.ts'
@@ -34,14 +34,12 @@ export async function removeMerged(
 ): Promise<MergeReport> {
   // A branch that moved on since the merge holds work the current branch lacks.
   if (!succeeds(ctx.ws.root, ['merge-base', '--is-ancestor', report.branch, 'HEAD']))
-    return warn(
-      report,
-      'branch',
-      new ToolError(
+    return cleanupStep(report, 'branch', () => {
+      throw new ToolError(
         'BRANCH_KEPT',
         `${report.branch} has commits ${report.into} lacks; kept it, its worktree and its remote copy.`,
-      ),
-    )
+      )
+    })
   const { worktree } = report
   let next = report
   if (worktree !== null && worktree !== '')

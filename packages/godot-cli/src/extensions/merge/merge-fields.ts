@@ -8,6 +8,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import type { Workspace } from 'dev-runtime'
 
 import { gitPath } from '../../core/context.ts'
+import { cleanupStep } from './merge-cleanup.ts'
 import { copyEvidence, evidenceFolder } from './merge-evidence.ts'
 import { prFields, type MergeInput, type MergeReport } from './merge-target.ts'
 
@@ -80,8 +81,10 @@ export function keep(
   writeFileSync(path, JSON.stringify({ ...fields, as, into, closes, refs, humanCheck, evidence }))
 }
 
-/** Forgets them once the branch has landed. */
-export function forget(worktree: string | null): void {
-  const path = keptPath(worktree)
-  if (path !== null) rmSync(path, { force: true })
-}
+/** Forgets them once the branch has landed: a cleanup step (cleanupStep), so a failure warns. */
+export const forget = (report: MergeReport): Promise<MergeReport> =>
+  cleanupStep(report, 'forget-input', (r) => {
+    const path = keptPath(r.worktree)
+    if (path !== null) rmSync(path, { force: true })
+    return r
+  })

@@ -82,7 +82,13 @@ export interface PullRequest {
 }
 
 /** A cleanup step that runs once GitHub has merged the PR, each of which a failure only warns of. */
-export type CleanupStep = 'close-issues' | 'worktree' | 'branch' | 'remote-branch' | 'prune'
+export type CleanupStep =
+  | 'close-issues'
+  | 'forget-input'
+  | 'worktree'
+  | 'branch'
+  | 'remote-branch'
+  | 'prune'
 
 /** A cleanup step that failed after the merge landed: the run still ends merged. */
 export interface MergeWarning {
