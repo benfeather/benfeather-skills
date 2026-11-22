@@ -288,3 +288,14 @@ it('scenario run --since, started as a job, plays the checks scenario affected n
   const none = await execute('scenario run', { since: 'HEAD' }, f.ws.root)
   expect(none).toMatchObject({ ok: true, data: { runs: [] } })
 })
+
+it('a bare scenario affected refuses, naming --changed and --since, rather than read every file as changed', async () => {
+  const f = setup(reachingAll)
+  const bare = await execute('scenario affected', {}, f.ws.root)
+  expect(bare.ok).toBe(false)
+  expect(bare.error?.code).toBe('INVALID_ARGUMENT')
+  expect(bare.error?.message).toMatch(/--changed.*--since/u)
+  // An empty --since is no selection either.
+  const empty = await execute('scenario affected', { since: '' }, f.ws.root)
+  expect(empty.error?.code).toBe('INVALID_ARGUMENT')
+})

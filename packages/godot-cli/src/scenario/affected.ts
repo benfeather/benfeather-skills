@@ -197,10 +197,16 @@ async function changeAffects(
   input: Readonly<{ files: readonly string[]; changed: boolean; since?: string | undefined }>,
   recipes: RecipeViews,
 ): Promise<Affected> {
+  const since = input.since === undefined || input.since === '' ? undefined : input.since
+  // selectFiles reads no selection as the whole project, which would name every check.
+  if (input.files.length === 0 && !input.changed && since === undefined)
+    throw new ToolError(
+      'INVALID_ARGUMENT',
+      'Give the changed files, --changed (the uncommitted change) or --since REF (the change since a branch or commit).',
+    )
   // Loaded late, as the checks register operations of their own.
   const { selectFiles } = await import('../checks/checks.ts')
   const paths = selectFiles(ctx.ws, input)
-  const since = input.since === undefined || input.since === '' ? undefined : input.since
   return affectedScenarios(
     paths,
     recipes,
@@ -233,14 +239,14 @@ export async function affectedNames<
 define({
   name: 'scenario affected',
   description:
-    "Suggest the check scenarios a change can break: for each given or changed file, the checks whose declared coverage includes it or, for a file none covers, those whose run loads it (the autoloads, the runner and the driver, and what they load, by the dependency graph test --changed uses, where a res:// folder a script names, as a scan's root, reaches every file under it, and a bare res:// the whole project: give a scan the narrowest root). A file every check loads goes in everyScenario and selects the smoke suite plus the checks that cover it. With no smoke suite containing check scenarios, it selects all checks. The note and everyScenarioFallback say which happened. A file no check covers or loads goes in noScenario (a doc, a tool's script, a file in a .gdignore'd folder, a GUT test, which test --changed runs). A change to the scenario manifest names the checks whose entries it added or changed (against HEAD, or the merge base with --since) and lists such sweeps apart, or goes in noScenario when it changed none. A sweep (a recipe marked sweep: a tuning sweep, shot set or performance measurement, judged by a human) is listed separately under sweeps when its coverage includes a changed file. Use it to pick what to run after a change (--changed), or after commits (--since master, or HEAD~1). Its names field holds the checks' names on one line, to pass to scenario run; scenario run --since plays the same checks, and job start \"scenario run\" -- --since REF plays them in the background. playSeconds is what they cost to play, from each one's median over its recent plays in any checkout, drawn as its recipe draws (scenario list shows each), and unplayed names those with no play yet.",
+    "Suggest the check scenarios a change can break: for each given or changed file, the checks whose declared coverage includes it or, for a file none covers, those whose run loads it (the autoloads, the runner and the driver, and what they load, by the dependency graph test --changed uses, where a res:// folder a script names, as a scan's root, reaches every file under it, and a bare res:// the whole project: give a scan the narrowest root). A file every check loads goes in everyScenario and selects the smoke suite plus the checks that cover it. With no smoke suite containing check scenarios, it selects all checks. The note and everyScenarioFallback say which happened. A file no check covers or loads goes in noScenario (a doc, a tool's script, a file in a .gdignore'd folder, a GUT test, which test --changed runs). A change to the scenario manifest names the checks whose entries it added or changed (against HEAD, or the merge base with --since) and lists such sweeps apart, or goes in noScenario when it changed none. A sweep (a recipe marked sweep: a tuning sweep, shot set or performance measurement, judged by a human) is listed separately under sweeps when its coverage includes a changed file. Use it to pick what to run after a change (--changed), or after commits (--since master, or HEAD~1); it needs files, --changed or --since, and refuses none. Its names field holds the checks' names on one line, to pass to scenario run; scenario run --since plays the same checks, and job start \"scenario run\" -- --since REF plays them in the background. playSeconds is what they cost to play, from each one's median over its recent plays in any checkout, drawn as its recipe draws (scenario list shows each), and unplayed names those with no play yet.",
   schema: z
     .object({
       files: z
         .array(z.string())
         .default([])
         .describe(
-          'The changed files, as paths in the checkout. Default: none, unless --changed or --since.',
+          'The changed files, as paths in the checkout. Give files, --changed or --since: with none of them it refuses, rather than read the whole project as changed.',
         ),
       changed: z
         .boolean()
