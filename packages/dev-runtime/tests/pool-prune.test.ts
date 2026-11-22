@@ -143,9 +143,15 @@ it('skips a pool it cannot read and prunes the rest, never throwing', () => {
 })
 
 it('removes a pool folder a prune that died left renamed aside', () => {
-  const aside = unrecordedPool('aside-0123456789ab.pruned-0b8c2f1e-4a5d-4c3b-9e7f-0123456789ab', 0)
+  const aside = unrecordedPool('aside-0123456789ab.pruned.0b8c2f1e4a5d4c3b9e7f0123456789ab', 0)
   expect(prunePools()).toEqual([])
   expect(existsSync(aside)).toBe(false)
+})
+
+it('keeps a live pool whose checkout is named like a folder renamed aside', async () => {
+  const { pool } = await usedPool('project.pruned-0b8c2f1e-4a5d-4c3b-9e7f')
+  expect(prunePools()).toEqual([])
+  expect(existsSync(pool.directory)).toBe(true)
 })
 
 it('a launch whose checkout it cannot record still runs, and leaves no holder behind', async () => {

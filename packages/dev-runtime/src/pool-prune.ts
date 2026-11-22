@@ -24,8 +24,11 @@ const repositoryName = /^.+-[\da-f]{12}$/u
 /** The machine's pools, which every repository shares: never pruned, whatever their name. */
 const shared = new Set(['gpu', 'memory', 'editor-ports'])
 
-/** Marks a pool folder being removed, renamed out of its launchers' way; never a pool's own name. */
-const removing = '.pruned-'
+/**
+ * A pool folder being removed, renamed out of its launchers' way to `<pool>.pruned.<32 hex>`: never
+ * a pool's own name, which always ends `-<12 hex>`.
+ */
+const asideName = /\.pruned\.[\da-f]{32}$/u
 
 /** Whether the pool's recorded main checkout is gone; false for one that records none. */
 function orphaned(directory: string): boolean {
@@ -61,7 +64,7 @@ function removePool(directory: string): boolean {
     if (!orphaned(directory)) return false
     if (reap(join(directory, 'holders')).length > 0) return false
     if (reap(join(directory, 'waiting')).length > 0) return false
-    aside = `${directory}${removing}${randomUUID()}`
+    aside = `${directory}.pruned.${randomUUID().replaceAll('-', '')}`
     renameSync(directory, aside)
   } finally {
     releaseLock(lock, owner.token)
@@ -74,7 +77,7 @@ function removePool(directory: string): boolean {
 function pruned(base: string, name: string): boolean {
   const directory = join(base, name)
   try {
-    if (name.includes(removing)) {
+    if (asideName.test(name)) {
       // One a prune that died meanwhile left renamed aside.
       rmSync(directory, { recursive: true, force: true })
       return false
@@ -101,7 +104,12 @@ export function prunePools(): string[] {
   let names: string[]
   try {
     names = readdirSync(base, { withFileTypes: true })
-      .filter((e) => e.isDirectory() && !shared.has(e.name) && repositoryName.test(e.name))
+      .filter(
+        (e) =>
+          e.isDirectory() &&
+          !shared.has(e.name) &&
+          (repositoryName.test(e.name) || asideName.test(e.name)),
+      )
       .map((e) => e.name)
   } catch {
     return []

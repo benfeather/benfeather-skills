@@ -180,9 +180,21 @@ export async function mutex(
         releaseLock(directory, owner.token)
       }
     const holder = readOwner(directory)
-    if (isStale(directory, holder)) recoverLock(directory, holder)
+    if (isStale(directory, holder)) recoverStale(directory, holder)
     else if (performance.now() >= deadline) throw busyLock(directory, command, holder)
     else await Bun.sleep(10)
+  }
+}
+
+/**
+ * Recovers a dead holder's lock as recoverLock does; a prune (pool-prune.ts) that recovered it and
+ * removed the folder first leaves nothing to recover, and the next take makes the folder again.
+ */
+function recoverStale(directory: string, holder: LockOwner | undefined): void {
+  try {
+    recoverLock(directory, holder)
+  } catch (error) {
+    if (errorCode(error) !== 'ENOENT') throw error
   }
 }
 
