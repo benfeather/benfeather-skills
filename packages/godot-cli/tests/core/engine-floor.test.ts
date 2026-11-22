@@ -5,7 +5,7 @@ import { memoryPool, poolStatus, takeSlots, type MemoryMachine } from 'dev-runti
 import { afterEach, beforeEach, expect, it } from 'vitest'
 
 import { engineMemory, godotPool, withEngineSlots } from '../../src/core/engine-limits.ts'
-import { fixture } from '../support/fixtures.ts'
+import { fixture, poll } from '../support/fixtures.ts'
 
 const gib = 2 ** 30
 let project: ReturnType<typeof fixture>
@@ -72,7 +72,7 @@ it("a launch that queues for its memory claim counts that wait in its grant's wa
     { memory: engineMemory(project.ws), machine: fake, waitMs: 60_000 },
     (_env, grant) => Promise.resolve(grant.waitedMs),
   )
-  for (let i = 0; i < 500 && poolStatus(memoryPool()).waiting.length === 0; i++) await Bun.sleep(10)
+  await poll(() => poolStatus(memoryPool()).waiting.length > 0, 5000)
   const queued = performance.now()
   await Bun.sleep(50)
   const released = performance.now()
