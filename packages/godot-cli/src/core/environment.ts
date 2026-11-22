@@ -324,7 +324,8 @@ export async function engine(
   const command = [executable, ...engineLogArgs(ws, options.log), ...args]
   const claim = args.includes('--headless') ? 'headless' : 'drawn'
   const memory = options.memory ?? engineMemory(ws, 1, { claim })
-  // One slot of the machine's pool and the run's memory claim; its timeout starts once both are held.
+  // One slot of the machine's pool and the run's memory claim; its timeout starts once both are held,
+  // and its slotWaitMs is every admission wait before it (withEngineSlots).
   return withEngineSlots(ws, 1, { ...options, memory }, async (env, grant) => {
     if (grant.note !== undefined) sayNote(env, grant.note)
     const runEnv = { ...env, ...profile.engine.environment, GODOT_MCP_RUNTIME: '0' }

@@ -83,7 +83,7 @@ export interface GutRun {
   readonly problem: string | undefined
   readonly exitCode: number
   readonly timedOut: boolean
-  /** The process's seconds, its wait for a Godot slot aside. */
+  /** The process's seconds, its waits for memory and a Godot slot aside. */
   readonly seconds: number
   readonly log: string | null
   /** GUT's JUnit XML report, with each test function's seconds. */
