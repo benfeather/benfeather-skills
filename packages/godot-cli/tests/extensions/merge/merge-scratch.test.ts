@@ -6,6 +6,7 @@ import { afterEach, expect, it } from 'vitest'
 
 import type { MergeReport } from '../../../src/extensions/merge/merge-target.ts'
 import { mergeText } from '../../../src/extensions/merge/merge-text.ts'
+import { defined } from '../../support/fixtures.ts'
 import { cleanup, commit, merge, pr, repos } from '../../support/merge-repos.ts'
 
 afterEach(() => {
@@ -66,7 +67,7 @@ it('a scratch folder holding its own .gitignore moves once, whole, beside the re
   expect(readFileSync(join(kept, '.ruff_cache/0.17.4/cache'), 'utf8')).toBe('cache')
   expect(readFileSync(join(kept, '.ruff_cache/.gitignore'), 'utf8')).toBe('*\n')
   expect(readFileSync(join(kept, '.tmp/830/fix.patch'), 'utf8')).toBe('patch')
-  const { paths } = (result.data as MergeReport).scratch ?? { paths: [] }
+  const { paths } = defined((result.data as MergeReport).scratch)
   // No path sits inside another, so each is moved once.
   expect(paths.filter((p) => paths.some((q) => p.startsWith(`${q}/`)))).toEqual([])
 })

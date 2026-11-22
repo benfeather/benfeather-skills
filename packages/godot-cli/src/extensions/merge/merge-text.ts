@@ -106,8 +106,10 @@ export function mergeText(data: unknown): string {
     lines.push(`Pulled ${r.into}: ${short(r.pulled.from)}..${short(r.pulled.to)}.`)
   if (r.refresh !== null) lines.push(refreshLine(r.refresh))
   if (r.removed !== null) lines.push(removedLine(r, r.removed))
-  lines.push(...prunedLines(r))
-  lines.push(...r.warnings.map((w) => `Warning (${w.step}): ${w.code}: ${w.message}`))
+  lines.push(
+    ...prunedLines(r),
+    ...r.warnings.map((w) => `Warning (${w.step}): ${w.code}: ${w.message}`),
+  )
   if (r.state !== null) lines.push(`State: ${r.state}.`)
   if (r.next !== null && r.next !== '') lines.push(`Next: ${r.next}`)
   return lines.join('\n')
