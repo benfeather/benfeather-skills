@@ -12,8 +12,11 @@
 
 import type { MemoryLimit } from './memory.ts'
 import { memoryPool } from './slot-pool.ts'
-import { withSlots, type SlotOptions } from './slots.ts'
+import { withSlots, type SlotGrant, type SlotOptions } from './slots.ts'
 import type { Workspace } from './workspace.ts'
+
+/** What a memory claim's action is given beside its environment: its wait and any note. */
+export type MemoryGrant = Pick<SlotGrant, 'waitedMs' | 'note'>
 
 /**
  * Runs `action` holding `limit.claimBytes` of the machine's engine memory, its record naming
@@ -21,17 +24,16 @@ import type { Workspace } from './workspace.ts'
  * once when `limit` is undefined (an uncapped run). The budget is settled under the pool's lock:
  * with admission off (a budget of 0 set by GODOT_DEV_MEMORY_BUDGET_GB) the claim is of nothing, but
  * its record still keeps a run with a budget out. A claim over the whole budget takes all of it, so
- * the run waits for the pool to empty and runs alone, and `action` is given a note saying so.
+ * the run waits for the pool to empty and runs alone, and `action` is given a note saying so. Its
+ * grant's waitedMs is how long the claim queued, so a caller can leave it out of the run's time.
  */
 export function withMemory<T>(
   ws: Workspace,
   limit: MemoryLimit | undefined,
   options: Omit<SlotOptions, 'pool'>,
-  action: (env: Readonly<Record<string, string | undefined>>, note?: string) => Promise<T>,
+  action: (env: Readonly<Record<string, string | undefined>>, grant: MemoryGrant) => Promise<T>,
 ): Promise<T> {
-  if (limit === undefined) return action(options.env ?? {})
+  if (limit === undefined) return action(options.env ?? {}, { waitedMs: 0 })
   const pool = memoryPool(limit.totalBytes)
-  return withSlots(ws, limit.claimBytes, { ...options, pool }, (env, grant) =>
-    action(env, grant.note),
-  )
+  return withSlots(ws, limit.claimBytes, { ...options, pool }, action)
 }

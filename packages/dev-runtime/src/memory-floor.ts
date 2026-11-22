@@ -80,7 +80,8 @@ export function assertFloorReachable(
  * Waits until the machine has the floor available, its job marked waiting for it and saying so when
  * it starts and each minute after. It waits as long as a slot wait (`options.waitMs`,
  * GODOT_DEV_SLOT_WAIT, 90 s outside a job), or 5 minutes where that has no bound (a job); not at
- * all inside an engine's memory claim (GODOT_DEV_MEMORY_HELD).
+ * all inside an engine's memory claim (GODOT_DEV_MEMORY_HELD). Returns the milliseconds it waited:
+ * 0 when the floor was already available.
  *
  * @throws ToolError MEMORY_FLOOR_UNREACHABLE at once for a floor over the machine's memory;
  *   LOW_MEMORY, retryable, once the wait's bound passes under the floor, or at once inside a memory
@@ -89,18 +90,19 @@ export function assertFloorReachable(
 export async function awaitMemoryFloor(
   floor: Readonly<MemoryFloor>,
   options: Readonly<FloorWaitOptions>,
-): Promise<void> {
+): Promise<number> {
   const machine = options.machine ?? thisMachine
   assertFloorReachable(floor, machine)
   const { job, operation, waitMs, signal } = floorWaiter(options)
   const started = machine.now()
   let said = Number.NEGATIVE_INFINITY
   let unmark: (() => void) | undefined
+  let slept = false
   try {
     for (;;) {
       const available = machine.available()
-      if (available >= floor.floorGB * gib) return
       const waited = machine.now() - started
+      if (available >= floor.floorGB * gib) return slept ? waited : 0
       if (waited >= waitMs) throw gaveUp(floor, { operation, available, waited, waitMs })
       unmark ??= job?.waitForFloor({ floorGB: floor.floorGB, setting: floor.setting })
       if (waited - said >= sayEveryMs) {
@@ -112,6 +114,7 @@ export async function awaitMemoryFloor(
         )
       }
       signal?.throwIfAborted()
+      slept = true
       await machine.sleep(Math.min(pollMs, waitMs - waited))
       signal?.throwIfAborted()
     }

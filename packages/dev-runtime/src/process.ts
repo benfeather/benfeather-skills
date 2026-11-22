@@ -38,7 +38,7 @@ export interface ProcessResult {
   /** The signal that ended it, when one did: no verdict of its own, whatever its exit code. */
   readonly signal?: string
   readonly log: string | null
-  /** Milliseconds it queued for an engine slot before it started, when it had to. */
+  /** Milliseconds it queued for an engine slot and memory before it started, when it had to. */
   readonly slotWaitMs?: number
   /** Why it ran with less than it asked of a pool: its memory claim capped to the budget. */
   readonly note?: string

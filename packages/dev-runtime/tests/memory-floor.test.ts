@@ -69,8 +69,10 @@ it('a launch under the floor waits for memory to free, its job marked waiting fo
   const { fake, slept } = machine([2, 2, 3, 6], () => {
     seen.push(job.record.waiting)
   })
-  await awaitMemoryFloor(floor, { env, machine: fake, waitMs: 60_000 })
+  const waited = await awaitMemoryFloor(floor, { env, machine: fake, waitMs: 60_000 })
   expect(slept()).toBeGreaterThan(0)
+  // It reports its wait, which a run's time leaves out.
+  expect(waited).toBe(slept())
   expect(seen.length).toBeGreaterThan(0)
   expect(seen.every((w) => w?.floor?.floorGB === floor.floorGB)).toBe(true)
   const said = describeWait(ws, repositoryPool(ws), seen[0] as NonNullable<(typeof seen)[0]>)

@@ -117,7 +117,7 @@ export async function runBlender(
     { ...options, env: threadEnv(ctx.env) },
     (gpuEnv) =>
       withSlots(ctx.ws, 1, { ...options, env: gpuEnv, pool: blenderPool(ctx.ws) }, (slotEnv) =>
-        withMemory(ctx.ws, memory, { ...options, env: slotEnv }, async (env, note) => {
+        withMemory(ctx.ws, memory, { ...options, env: slotEnv }, async (env, { note }) => {
           started = Date.now()
           const ran = await run(command, {
             cwd: ctx.cwd,
