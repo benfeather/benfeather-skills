@@ -189,7 +189,7 @@ export function writeRecord(path: string, record: SlotHolder): void {
 }
 
 /** The file a repository pool records its main checkout in, written under the pool's lock. */
-export const rootFile = 'root'
+const rootFile = 'root'
 
 /**
  * Records `root`, the main checkout a pool belongs to, so pruning can tell when it is gone; called

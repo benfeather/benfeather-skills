@@ -111,9 +111,14 @@ it('keeps a pool whose admission lock a live process holds', async () => {
 it('prunes the pools once and fails none when several processes prune at once', async () => {
   const names = Array.from({ length: 60 }, (_, i) => `race${String(i)}-0123456789ab`)
   for (const name of names) orphanPool(name)
-  const at = Date.now() + 1500
+  // Each child prunes at the same moment, past their start-up, and fails should prunePools throw.
+  const script = `
+    import { prunePools } from ${JSON.stringify(join(import.meta.dirname, '../src/index.ts'))}
+    await Bun.sleep(${String(Date.now() + 1500)} - Date.now())
+    prunePools()
+  `
   const children = Array.from({ length: 8 }, () =>
-    Bun.spawn(['bun', join(import.meta.dirname, 'prune-child.ts'), String(at)], {
+    Bun.spawn(['bun', '-e', script], {
       env: { ...process.env },
       stderr: 'pipe',
     }),
