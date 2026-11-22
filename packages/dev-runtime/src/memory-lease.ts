@@ -24,8 +24,10 @@ export type MemoryGrant = Pick<SlotGrant, 'waitedMs' | 'note'>
  * once when `limit` is undefined (an uncapped run). The budget is settled under the pool's lock:
  * with admission off (a budget of 0 set by GODOT_DEV_MEMORY_BUDGET_GB) the claim is of nothing, but
  * its record still keeps a run with a budget out. A claim over the whole budget takes all of it, so
- * the run waits for the pool to empty and runs alone, and `action` is given a note saying so. Its
- * grant's waitedMs is how long the claim queued, so a caller can leave it out of the run's time.
+ * the run waits for the pool to empty and runs alone, and `action` is given a note saying so (its
+ * scope's MemoryMax stays under the machine's RAM, memoryScope; godot-dev refuses a scenario's
+ * several copies over it). Its grant's waitedMs is how long the claim queued, so a caller can leave
+ * it out of the run's time.
  */
 export function withMemory<T>(
   ws: Workspace,

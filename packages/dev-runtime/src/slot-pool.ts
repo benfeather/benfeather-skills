@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto'
 import { availableParallelism, homedir, totalmem } from 'node:os'
 import { basename, join, relative } from 'node:path'
 
-import { gigabytes, gib } from './memory.ts'
+import { gigabytes, gib, memoryReserveBytes as reserveBytes } from './memory.ts'
 import type { OwnBudget } from './pool-budget.ts'
 import type { PoolKind } from './pool-kind.ts'
 import { before, holds, records, sum, type PoolRecord, type SlotHolder } from './pool-record.ts'
@@ -212,9 +212,6 @@ export function describeHolders(
 
 /** The variable that sets the memory pool's size in gigabytes; 0 turns memory admission off. */
 export const memoryBudgetVariable = 'GODOT_DEV_MEMORY_BUDGET_GB'
-
-/** What the machine keeps outside engine runs' claims by default: the desktop, the tools, the rest. */
-const reserveBytes = 4 * gib
 
 /** An amount of memory for messages: `24 GB`. */
 const memoryAmount = (bytes: number): string => `${gigabytes(bytes)} GB`

@@ -65,6 +65,7 @@ export {
   gigabytes,
   memoryLimit,
   memoryScope,
+  scopeCeiling,
   scopeSupport,
   scopeVerdict,
 } from './memory.ts'

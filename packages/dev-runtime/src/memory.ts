@@ -4,12 +4,15 @@
 // BLENDER_DEV_MEMORY_GB); the machine's memory is one, so the floor is checked against it all.
 
 import { readFileSync } from 'node:fs'
-import { freemem } from 'node:os'
+import { freemem, totalmem } from 'node:os'
 
 import { ToolError } from './tool-error.ts'
 
 /** Bytes in a gigabyte (GiB), the unit of every memory setting. */
 export const gib = 2 ** 30
+
+/** What the machine keeps outside engine runs by default: the desktop, the tools, the rest. */
+export const memoryReserveBytes = 4 * gib
 
 /** Gigabytes, to two decimal places: a limit in tests is a fraction of one. */
 export const gigabytes = (bytes: number): number => Math.round((bytes / gib) * 100) / 100
@@ -104,12 +107,20 @@ export function scopeSupport(env: Readonly<Record<string, string | undefined>>):
 let scopes = 0
 
 /**
+ * The most a scope's MemoryMax may be on a machine of `ram` bytes: its RAM less the reserve (half
+ * its RAM on one under twice the reserve), so a run that outgrows it is killed at its own scope,
+ * not by the system's OOM killer, which may pick another agent's run.
+ */
+export const scopeCeiling = (ram: number = totalmem()): number =>
+  Math.max(ram - memoryReserveBytes, Math.round(ram / 2))
+
+/**
  * `command` in a transient systemd scope of its own whose MemoryMax is a quarter above the run's
- * total limit and which may not swap, so a run that outgrows its limit faster than the watchdog
- * looks is killed by the kernel, not left to thrash the machine. The command alone where systemd
- * cannot give one: the watchdog still stands. A `soft` scope also sets MemoryHigh at the limit, so
- * the kernel reclaims and slows the run there before it kills it: for a GUI, whose work a kill
- * loses.
+ * total limit, at most scopeCeiling, and which may not swap, so a run that outgrows its limit
+ * faster than the watchdog looks is killed by the kernel, not left to thrash the machine. The
+ * command alone where systemd cannot give one: the watchdog still stands. A `soft` scope also sets
+ * MemoryHigh at the limit (at most the MemoryMax), so the kernel reclaims and slows the run there
+ * before it kills it: for a GUI, whose work a kill loses.
  */
 export function memoryScope(
   command: readonly string[],
@@ -120,6 +131,7 @@ export function memoryScope(
   const flags = limit ? systemdScope(env) : null
   if (!limit || flags === null) return [...command]
   scopes += 1
+  const max = Math.min(Math.round(limit.totalBytes * 1.25), scopeCeiling())
   return [
     'systemd-run',
     '--user',
@@ -128,19 +140,51 @@ export function memoryScope(
     ...flags,
     `--unit=${limit.owner}-${process.pid}-${scopes}`,
     '-p',
-    `MemoryMax=${Math.round(limit.totalBytes * 1.25)}`,
+    `MemoryMax=${max}`,
     '-p',
     'MemorySwapMax=0',
-    ...(soft ? ['-p', `MemoryHigh=${limit.totalBytes}`] : []),
+    ...(soft ? ['-p', `MemoryHigh=${Math.min(limit.totalBytes, max)}`] : []),
     '--',
     ...command,
   ]
 }
 
+/** A scope's peak at or above this share of its MemoryMax reached it: the kernel counts in pages. */
+const reachedShare = 0.98
+
 /**
- * The MEMORY_LIMIT error of a run `command` (from memoryScope) that the kernel stopped at its
- * scope's MemoryMax, read from and then cleared off the failed scope; undefined for any other run.
- * `env` is where systemctl is found.
+ * A failed scope's Result and MemoryPeak in bytes (undefined where this systemd keeps none), read
+ * and then cleared off the user manager.
+ */
+function endedScope(
+  scope: string,
+  env: Readonly<Record<string, string | undefined>>,
+): { result: string | undefined; peak: number | undefined } {
+  const shown = Bun.spawnSync(
+    ['systemctl', '--user', 'show', '-p', 'Result', '-p', 'MemoryPeak', scope],
+    { env: { ...env }, stdout: 'pipe', stderr: 'ignore' },
+  )
+  Bun.spawnSync(['systemctl', '--user', 'reset-failed', scope], {
+    env: { ...env },
+    stdout: 'ignore',
+    stderr: 'ignore',
+  })
+  const value = (name: string): string | undefined =>
+    new RegExp(`^${name}=(.*)$`, 'mu').exec(shown.stdout.toString())?.[1]?.trim()
+  const peak = value('MemoryPeak')
+  return {
+    result: value('Result'),
+    peak: peak !== undefined && /^\d+$/u.test(peak) ? Number(peak) : undefined,
+  }
+}
+
+/**
+ * The MEMORY_LIMIT error of a run `command` (from memoryScope) whose scope the kernel's OOM killer
+ * ended, read from and then cleared off the failed scope; undefined for any other run. Its
+ * MemoryPeak tells the two kills apart: at its MemoryMax the run outgrew its limit faster than the
+ * watchdog measures; under it the machine ran out first and the system's OOM killer chose the run.
+ * Without a MemoryPeak (an older systemd) the message names both. `env` is where systemctl is
+ * found.
  */
 export function scopeVerdict(
   command: readonly string[],
@@ -150,23 +194,24 @@ export function scopeVerdict(
   const unit = command.find((arg) => arg.startsWith('--unit='))?.slice('--unit='.length)
   if (command[0] !== 'systemd-run' || unit === undefined) return undefined
   const scope = `${unit}.scope`
-  const result = Bun.spawnSync(['systemctl', '--user', 'show', '-p', 'Result', '--value', scope], {
-    env: { ...env },
-    stdout: 'pipe',
-    stderr: 'ignore',
-  })
-  Bun.spawnSync(['systemctl', '--user', 'reset-failed', scope], {
-    env: { ...env },
-    stdout: 'ignore',
-    stderr: 'ignore',
-  })
-  if (result.stdout.toString().trim() !== 'oom-kill') return undefined
-  const max = command.find((arg) => arg.startsWith('MemoryMax='))?.slice('MemoryMax='.length)
-  return new ToolError(
-    'MEMORY_LIMIT',
-    `The kernel killed the run at its systemd scope's MemoryMax of ${gigabytes(Number(max))} GB: it outgrew its limit (${limit.setting}) faster than the watchdog measures.`,
-    { scope, memoryMaxGB: gigabytes(Number(max)) },
+  const { result, peak } = endedScope(scope, env)
+  if (result !== 'oom-kill') return undefined
+  const max = gigabytes(
+    Number(command.find((arg) => arg.startsWith('MemoryMax='))?.slice('MemoryMax='.length)),
   )
+  const details = {
+    scope,
+    memoryMaxGB: max,
+    ...(peak === undefined ? {} : { memoryPeakGB: gigabytes(peak) }),
+  }
+  const outgrew = `it outgrew its limit (${limit.setting}) faster than the watchdog measures`
+  const message =
+    peak === undefined
+      ? `The kernel's OOM killer ended the run: either it reached its systemd scope's MemoryMax of ${max} GB, as ${outgrew}, or the machine ran out of memory first.`
+      : gigabytes(peak) < max * reachedShare
+        ? `The machine ran out of memory before the run reached its systemd scope's MemoryMax of ${max} GB (it peaked at ${gigabytes(peak)} GB), and the system's OOM killer ended it: the runs on the machine together held more than it has.`
+        : `The kernel killed the run at its systemd scope's MemoryMax of ${max} GB: ${outgrew}.`
+  return new ToolError('MEMORY_LIMIT', message, details)
 }
 
 /** Bytes of memory the machine can give a new run without swapping: MemAvailable on Linux. */
