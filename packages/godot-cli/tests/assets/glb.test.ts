@@ -194,6 +194,16 @@ describe('assets glb commands', () => {
     expect(defined(asset.chunks[0]).data).toEqual(bin[1])
   })
 
+  it('names an unsmudged Git LFS pointer and the pull that fetches it, not a parse failure', async () => {
+    const repo = project()
+    const pointer = 'version https://git-lfs.github.com/spec/v1\noid sha256:0123abcd\nsize 4096\n'
+    writeFileSync(join(repo.ws.root, 'tri.glb'), pointer)
+    const result = await execute('assets glb info', { file: 'tri.glb' }, repo.ws.root)
+    expect(result.error?.code).toBe('LFS_POINTER')
+    expect(result.error?.message).toContain('tri.glb')
+    expect(result.error?.message).toContain('git lfs pull')
+  })
+
   it('names the URIs it has when none matches', async () => {
     const repo = project()
     const result = await execute(

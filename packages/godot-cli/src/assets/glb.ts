@@ -7,6 +7,7 @@ import { z } from 'zod'
 
 import { localPath, readablePath, writablePath } from '../core/context.ts'
 import { define } from '../core/operations.ts'
+import { isLfsPointer } from '../setup/state.ts'
 import { readGltf, writeGltf, type GltfAsset } from './glb-file.ts'
 import { infoText } from './glb-info-text.ts'
 import { gltfInfo, type GltfInfo } from './glb-info.ts'
@@ -29,8 +30,19 @@ function saveAsset(path: string, asset: GltfAsset): void {
   renameSync(temporary, path)
 }
 
+/**
+ * The asset at path. A checkout made under GIT_LFS_SKIP_SMUDGE holds LFS pointers in its place,
+ * which would otherwise fail as JSON that does not parse.
+ */
 function loadAsset(path: string): GltfAsset {
-  return readGltf(readFileSync(path))
+  const bytes = readFileSync(path)
+  if (isLfsPointer(bytes))
+    throw new ToolError(
+      'LFS_POINTER',
+      `${path} is a Git LFS pointer, not the asset: run git lfs pull (godot-dev setup runs it).`,
+      { path, next: 'git lfs pull' },
+    )
+  return readGltf(bytes)
 }
 
 /** The file an edit writes: the out path, else the file itself. */

@@ -16,6 +16,15 @@ const pointerHeader = 'version https://git-lfs.github.com/spec/v1\n'
 /** The LFS spec keeps a pointer under 1024 bytes, so only files that small are read. */
 const pointerLimit = 1024
 
+/** Whether a file's bytes (or its first bytes) are a Git LFS pointer, not the content it stands for. */
+export function isLfsPointer(bytes: Buffer): boolean {
+  return (
+    bytes.length >= pointerHeader.length &&
+    bytes.length < pointerLimit &&
+    bytes.subarray(0, pointerHeader.length).toString() === pointerHeader
+  )
+}
+
 /** Whether the file at path is an LFS pointer, by its first line; header is the read buffer. */
 function isPointer(path: string, header: Buffer): boolean {
   const stats = statSync(path, { throwIfNoEntry: false })
@@ -32,7 +41,7 @@ function isPointer(path: string, header: Buffer): boolean {
   } finally {
     closeSync(fd)
   }
-  return header.toString() === pointerHeader
+  return isLfsPointer(header)
 }
 
 /**
