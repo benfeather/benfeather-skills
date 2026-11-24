@@ -24,6 +24,8 @@ export interface JobOptions {
   readonly queued?: boolean
   /** Removes older jobs past the tool's retention, given the jobs there were before this one. */
   readonly prune?: (previous: readonly Readonly<JobRecord>[]) => void
+  /** False for a job whose run reads no Markdown file, recorded so its evidence may ignore docs. */
+  readonly readsMarkdown?: boolean
 }
 
 let dedicated = false
@@ -84,6 +86,7 @@ export class Job {
       provenance: provenance(ws),
       finalProvenance: null,
       sourceChanged: false,
+      ...(options.readsMarkdown === false ? { readsMarkdown: false } : {}),
       artifacts: [],
       artifactHashes: {},
       result: null,

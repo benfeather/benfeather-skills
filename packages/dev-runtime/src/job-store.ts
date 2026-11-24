@@ -40,6 +40,11 @@ export interface JobRecord {
   provenance: unknown
   finalProvenance: unknown
   sourceChanged: boolean
+  /**
+   * False when its operation declared it reads no Markdown file, so a doc edited while it ran
+   * leaves its evidence standing; absent otherwise, as in records from before it.
+   */
+  readsMarkdown?: false
   artifacts: readonly string[]
   artifactHashes: Readonly<Record<string, string>>
   result: unknown

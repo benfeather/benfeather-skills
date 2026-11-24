@@ -1,7 +1,7 @@
 // The checkout a tool works in, and what its files are: jobs record them to say what they ran on.
 
 import { createHash } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { git } from './git.ts'
@@ -70,16 +70,26 @@ export function changedFiles(ws: Workspace, base?: string): string[] {
     .toSorted()
 }
 
-/** A digest of one changed path as it is now: its content, or git's diff of a folder (a submodule). */
+/**
+ * A digest of one changed path as it is now: its kind, and a file's executable bit and content, a
+ * link's target, or git's diff of a folder (a submodule), so a change of any shows in it.
+ */
 function pathDigest(ws: Workspace, path: string): string {
   const full = join(ws.root, path)
-  if (!existsSync(full)) return 'deleted'
+  const stat = lstatSync(full, { throwIfNoEntry: false })
+  if (stat === undefined) return 'deleted'
   const hash = createHash('sha256')
-  if (statSync(full).isFile()) return hash.update(readFileSync(full)).digest('hex')
+  if (stat.isSymbolicLink()) return hash.update(`link\0${readlinkSync(full)}`).digest('hex')
+  if (stat.isFile())
+    return hash
+      .update(`file\0${(stat.mode & 0o111) === 0 ? '-' : 'x'}\0`)
+      .update(readFileSync(full))
+      .digest('hex')
+  hash.update('folder\0')
   try {
     hash.update(git(ws.root, ['diff', 'HEAD', '--', path]))
   } catch {
-    /* A folder with no HEAD to diff against digests as empty. */
+    /* A folder with no HEAD to diff against digests by its kind alone. */
   }
   return hash.digest('hex')
 }
