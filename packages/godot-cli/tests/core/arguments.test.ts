@@ -1,4 +1,5 @@
 import '../../src/registry.ts'
+import { ToolError } from 'dev-runtime'
 import { expect, it } from 'vitest'
 
 import { parseArguments } from '../../src/core/command.ts'
@@ -31,12 +32,16 @@ it('image sheet takes --out, as scenario run and scene shot do, and --output sug
 })
 
 it('an unknown option is refused by name before the operation reads anything', () => {
-  expect(() => parseArguments(sheet, ['--outt', 'sheet.png', 'a.png'])).toThrow(
-    expect.objectContaining({
-      code: 'INVALID_ARGUMENT',
-      message: expect.stringContaining('--outt'),
-    }),
-  )
+  const refusal = (() => {
+    try {
+      return parseArguments(sheet, ['--outt', 'sheet.png', 'a.png'])
+    } catch (error) {
+      return error
+    }
+  })()
+  expect(refusal).toBeInstanceOf(ToolError)
+  expect(refusal).toMatchObject({ code: 'INVALID_ARGUMENT' })
+  expect(String(refusal)).toContain('--outt')
 })
 
 it('--forward is refused, saying to give the arguments after --; after -- they reach forward', () => {

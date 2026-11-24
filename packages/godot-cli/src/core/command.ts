@@ -3,12 +3,31 @@ import { defineCommand, renderUsage, type ArgsDef, type CommandDef } from 'citty
 import { ToolError } from 'dev-runtime'
 import { z } from 'zod'
 
-import { fields, fieldType, flag, INPUT_HELP } from './arguments.ts'
+import { type Field, fields, fieldType, flag, INPUT_HELP } from './arguments.ts'
 import { present } from './narrow.ts'
 import { aliases, deprecationNotice } from './operation-names.ts'
 import { callContract, operations, withOperationHint, type Operation } from './operations.ts'
 
 export { parseArguments } from './arguments.ts'
+
+// One field's entry in its command's usage, under the name the usage shows it by.
+function fieldArg(op: Operation, name: string, field: Field): [string, ArgsDef[string]] {
+  const description = field.description ?? fieldType(field) ?? 'JSON'
+  // forward is no flag but the words after --, so its usage shows it there.
+  if (name === 'forward') return ['-- args', { type: 'positional', required: false, description }]
+  // A positional is also its own flag (image sheet --out x a.png), which its usage says.
+  if (op.positional.includes(name))
+    return [
+      flag(name),
+      {
+        type: 'positional',
+        required: false,
+        description: `${description} Also given as --${flag(name)}.`,
+      },
+    ]
+  const type = fieldType(field) === 'boolean' ? 'boolean' : 'string'
+  return [flag(name), { type, required: false, description }]
+}
 
 function commandArgs(op: Operation): ArgsDef {
   const args: ArgsDef = {
@@ -26,22 +45,8 @@ function commandArgs(op: Operation): ArgsDef {
     }
   for (const [name, field] of Object.entries(properties)) {
     if (name === 'input') continue
-    const description = field.description ?? fieldType(field) ?? 'JSON'
-    // forward is no flag but the words after --, so its usage shows it there.
-    if (name === 'forward') args['-- args'] = { type: 'positional', required: false, description }
-    // A positional is also its own flag (image sheet --out x a.png), which its usage says.
-    else if (op.positional.includes(name))
-      args[flag(name)] = {
-        type: 'positional',
-        required: false,
-        description: `${description} Also given as --${flag(name)}.`,
-      }
-    else
-      args[flag(name)] = {
-        type: fieldType(field) === 'boolean' ? 'boolean' : 'string',
-        required: false,
-        description,
-      }
+    const [key, arg] = fieldArg(op, name, field)
+    args[key] = arg
   }
   return args
 }

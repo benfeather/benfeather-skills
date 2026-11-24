@@ -72,10 +72,8 @@ it('a recording that could not be played as asked is refused before anything run
   expect((await plan({ names: ['solo', 'pair'] })).error?.code).toBe('VIDEO_ONE_RUN')
   expect((await plan({ repeat: 2 })).error?.code).toBe('VIDEO_ONE_RUN')
   const avi = await plan({ video: '.tmp/a.avi' })
-  expect(avi.error).toMatchObject({
-    code: 'INVALID_ARGUMENT',
-    message: expect.stringMatching(/\.mp4 file path/u),
-  })
+  expect(avi.error?.code).toBe('INVALID_ARGUMENT')
+  expect(avi.error?.message).toContain('.mp4 file path')
   expect((await plan({ video: '.tmp/clips' })).error).toBeNull()
   // A check recording is not held to the check budget: it draws for a human.
   const fine = await plan({})
