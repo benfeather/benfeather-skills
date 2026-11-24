@@ -3,7 +3,7 @@ import { appendFileSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { changedFiles, cleanEnv, git, provenance } from 'dev-runtime'
+import { changedFiles, cleanEnv, git, provenance, sourceChanges } from 'dev-runtime'
 import { expect, it } from 'vitest'
 
 import { localPath } from '../../src/core/context.ts'
@@ -70,4 +70,29 @@ it('private execution files never enter source provenance even without a root gi
   f.write('.tmp/godot-dev/logs/job.log', 'private output')
   expect(changedFiles(f.ws)).toEqual([])
   expect(provenance(f.ws)).toEqual(before)
+})
+
+it('two provenances name the paths between them, or none for a record without digests', () => {
+  const f = setup({ 'game/a.gd': 'extends Node\n', 'game/b.gd': 'extends Node\n' })
+  f.write('game/a.gd', 'extends Node2D\n')
+  const before = provenance(f.ws)
+  f.write('game/c.gd', 'extends Node\n')
+  rmSync(join(f.ws.root, 'game/b.gd'))
+  expect(sourceChanges(f.ws, before, provenance(f.ws))).toEqual(['game/b.gd', 'game/c.gd'])
+  git(f.ws.root, ['add', '.'])
+  git(f.ws.root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'Later'])
+  expect(sourceChanges(f.ws, before, provenance(f.ws))).toEqual([
+    'game/a.gd',
+    'game/b.gd',
+    'game/c.gd',
+  ])
+  const { fileDigests: _, ...old } = before as Record<string, unknown>
+  expect(sourceChanges(f.ws, old, provenance(f.ws))).toBeNull()
+})
+
+it('a file moved with git mv is named at both paths', () => {
+  const f = setup({ 'game/a.gd': 'extends Node\n' })
+  const before = provenance(f.ws)
+  git(f.ws.root, ['mv', 'game/a.gd', 'game/b.gd'])
+  expect(sourceChanges(f.ws, before, provenance(f.ws))).toEqual(['game/a.gd', 'game/b.gd'])
 })

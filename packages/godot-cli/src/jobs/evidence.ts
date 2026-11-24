@@ -25,7 +25,7 @@ export function latestEvidence(ws: Workspace): string[] {
 define({
   name: 'evidence pin',
   description:
-    'Copy the artifacts of passed jobs into an evidence folder with a manifest of their digests, after checking none changed. Use it to keep a run’s logs and shots past job retention, for a report or review. With no IDs it pins this checkout’s latest passed verify and the scenario runs that passed since it began. Every job that passed on unchanged sources is pinned; any other (failed, unknown, its sources or artifacts changed) is left out and named, with why, in the error, whose details still give the manifest and the pinned IDs.',
+    'Copy the artifacts of passed jobs into an evidence folder with a manifest of their digests, after checking none changed. Use it to keep a run’s logs and shots past job retention, for a report or review. With no IDs it pins this checkout’s latest passed verify and the scenario runs that passed since it began. Every job that passed on unchanged sources is pinned; any other (failed, unknown, its sources or artifacts changed) is left out and named, with why, in the error, whose details still give the manifest and the pinned IDs. A changed source is named with the rest; for a Godot run (test, scenario run, play, scene shot) only a file it could read counts: one Godot loads, godot-dev.json, the scenario manifest or a root .env, so a doc or tool file edited while it ran doesn’t. Any other job counts every file.',
   schema: z
     .object({
       ids: z

@@ -3,7 +3,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { constants, copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, join, relative, resolve } from 'node:path'
 
 import {
   atomicJson,
@@ -13,10 +13,14 @@ import {
   inspectJob,
   sealedHashes,
   type JobRecord,
+  sourceChanges,
 } from 'dev-runtime'
 import { z } from 'zod'
 
+import { config } from '../core/config.ts'
 import { present } from '../core/narrow.ts'
+import { loadable, sourceOf } from '../game-tests/reference-graph.ts'
+import { couldLoad } from '../game-tests/runs-all.ts'
 import { jobTally } from './view.ts'
 
 /** How a pin treats a failed job: refused, unless the caller cites it as failed knowingly. */
@@ -28,14 +32,88 @@ export interface PinOptions {
   readonly acceptFailed?: boolean
 }
 
-function validateEvidence(job: Readonly<JobRecord>, { acceptFailed = false }: PinOptions): void {
+/**
+ * The operations whose run reads only what Godot loads and the toolkit's settings, so a change to
+ * any other file while one ran leaves its evidence standing. Every other job, a check of docs or
+ * tools or a wrapper of any command, is judged on every file.
+ */
+const godotRuns = new Set([
+  'check bare-load',
+  'play',
+  'scenario run',
+  'scene clips',
+  'scene movie',
+  'scene shot',
+  'scene trace',
+  'test',
+  'test stress',
+])
+
+/** The toolkit's settings a Godot run reads besides the game: its profile, scenarios and env. */
+function runSettings(ws: Workspace, path: string): boolean {
+  if (path === 'godot-dev.json' || /^\.env(?:\.|$)/u.test(path)) return true
+  let manifest: string | undefined
+  try {
+    manifest = config(ws).scenarios?.manifest
+  } catch {
+    // An unreadable profile is itself a changed setting, which godot-dev.json counts above.
+  }
+  return manifest !== undefined && relative(ws.root, resolve(ws.root, manifest)) === path
+}
+
+/**
+ * Whether a Godot run on the sources at revision `base` could have read the path: a setting, a
+ * .gdignore that hides or shows files, or a file Godot could load there or can load now.
+ */
+function runCouldRead(
+  ws: Workspace,
+  base: string,
+  path: string,
+  memo: Map<string, boolean>,
+): boolean {
+  if (runSettings(ws, path) || basename(path) === '.gdignore') return true
+  const source = sourceOf(path)
+  return couldLoad(ws, base, source) || loadable(ws, source, memo)
+}
+
+/** How many changed paths a refusal names before it counts the rest. */
+const namedChanges = 10
+
+/**
+ * The paths changed while the job ran that it could have read: for a Godot run, only those, so a
+ * doc edited beside a long sweep doesn't void it. Null when its record can't name them, as a record
+ * from before per-file digests can't.
+ */
+function changesRead(ws: Workspace, job: Readonly<JobRecord>): string[] | null {
+  const changed = sourceChanges(ws, job.provenance, job.finalProvenance)
+  // None named for a changed source is a change no path's content shows, as a file's mode.
+  if (changed === null || changed.length === 0) return null
+  if (!godotRuns.has(job.operation)) return changed
+  const head = (job.provenance as { head?: unknown }).head
+  const base = typeof head === 'string' ? head : 'HEAD'
+  const memo = new Map<string, boolean>()
+  return changed.filter((path) => runCouldRead(ws, base, path, memo))
+}
+
+function validateEvidence(
+  ws: Workspace,
+  job: Readonly<JobRecord>,
+  { acceptFailed = false }: PinOptions,
+): void {
   if (job.state !== 'passed' && !(acceptFailed && job.state === 'failed'))
     throw new ToolError('EVIDENCE_FAILED', `Job ${job.id} has state ${job.state}`)
-  if (job.sourceChanged)
+  const changed = job.sourceChanged ? changesRead(ws, job) : []
+  if (changed === null || changed.length > 0) {
+    const named =
+      changed === null
+        ? ''
+        : `: ${changed.slice(0, namedChanges).join(', ')}${changed.length > namedChanges ? ` and ${changed.length - namedChanges} more` : ''}`
     throw new ToolError(
       'EVIDENCE_SOURCE_CHANGED',
-      `Sources changed while job ${job.id} ran; verify the final tree again.`,
+      `Sources job ${job.id} could read changed while it ran${named}; verify the final tree again.`,
+      { changed },
     )
+  }
   for (const path of job.artifacts)
     if (!existsSync(path)) throw new ToolError('EVIDENCE_MISSING', `Missing evidence: ${path}`)
 }
@@ -96,7 +174,7 @@ function pinJob(
   const copied: PinnedArtifact[] = []
   try {
     const job = inspectJob(ws, id)
-    validateEvidence(job, options)
+    validateEvidence(ws, job, options)
     for (const original of job.artifacts) {
       const index = String(pinned + copied.length).padStart(4, '0')
       copied.push(pinArtifact(job, original, join(directory, `${index}-${basename(original)}`)))

@@ -1,6 +1,9 @@
 // A failed job cited as evidence: pinned only when the caller accepts it, and named by its failures.
 import '../../src/registry.ts'
-import { Job } from 'dev-runtime'
+import { rmSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { git, Job } from 'dev-runtime'
 import { expect, it } from 'vitest'
 
 import { failedChecks, pinEvidence } from '../../src/jobs/job-evidence.ts'
@@ -35,4 +38,51 @@ it("a failed job without a tally is named by its error's code and first line", (
   expect(checks).toContain('FIXTURE_FAILED')
   expect(checks).toContain('the door stuck')
   expect(checks).not.toContain('frame 12')
+})
+
+/** A passed job of `operation` while `edit` changes the checkout. */
+function passedAcross(f: ReturnType<typeof setup>, operation: string, edit: () => void): Job {
+  const job = new Job(f.ws, operation, {})
+  edit()
+  job.finish('passed', null)
+  return job
+}
+
+it('docs edited while a Godot run ran leave its evidence standing', () => {
+  const f = setup({ 'game/a.gd': 'extends Node\n', 'docs/guide.md': '# Guide\n' })
+  const job = passedAcross(f, 'scenario run', () => {
+    f.write('README.md', '# Fixture\n\nMore.\n')
+    f.write('docs/guide.md', '# Guide\n\nA rule.\n')
+    f.write('.scratch/map/spec.md', '# Spec\n')
+    f.write('tools/notes.txt', 'later\n')
+  })
+  expect(job.record.sourceChanged).toBe(true)
+  expect(pinEvidence(f.ws, [job.record.id])).toEndWith('manifest.json')
+})
+
+it('a loadable file changed while a Godot run ran voids its evidence, named', () => {
+  const f = setup({ 'game/a.gd': 'extends Node\n', 'game/b.tscn': '[gd_scene format=3]\n' })
+  const job = passedAcross(f, 'scenario run', () => {
+    f.write('README.md', '# Fixture\n\nMore.\n')
+    f.write('game/a.gd', 'extends Node2D\n')
+    rmSync(join(f.ws.root, 'game/b.tscn'))
+  })
+  expect(() => pinEvidence(f.ws, [job.record.id])).toThrow(': game/a.gd, game/b.tscn;')
+})
+
+it('a commit made while a Godot run ran names the loadable files it changed', () => {
+  const f = setup({ 'game/a.gd': 'extends Node\n' })
+  const job = passedAcross(f, 'scenario run', () => {
+    f.write('game/a.gd', 'extends Node2D\n')
+    git(f.ws.root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qam', 'Mid-run'])
+  })
+  expect(() => pinEvidence(f.ws, [job.record.id])).toThrow('game/a.gd')
+})
+
+it('a job other than a Godot run is judged on every file, docs included', () => {
+  const f = setup()
+  const job = passedAcross(f, 'check docs', () => {
+    f.write('README.md', '# Fixture\n\nMore.\n')
+  })
+  expect(() => pinEvidence(f.ws, [job.record.id])).toThrow('README.md')
 })
