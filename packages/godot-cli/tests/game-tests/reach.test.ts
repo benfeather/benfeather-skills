@@ -5,9 +5,10 @@ import { git } from 'dev-runtime'
 import { expect, it, vi } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
-import { changeSelection, type Change, reachNote, testReach } from '../../src/game-tests/reach.ts'
+import { changeSelection, reachNote, testReach } from '../../src/game-tests/reach.ts'
 import { referenceGraph } from '../../src/game-tests/reference-graph.ts'
 import { runTests } from '../../src/game-tests/run-tests.ts'
+import type { Change } from '../../src/game-tests/runs-all.ts'
 import '../../src/registry.ts'
 import { useFixtures } from '../support/fixtures.ts'
 
@@ -108,7 +109,7 @@ it('a deleted file Godot never loads reaches no test, while one it could load ru
     'art/wall.png': 'png',
     'art/wall.png.import': '[remap]\n',
   })
-  const gone = (...paths: string[]) => {
+  const gone = (...paths: readonly string[]) => {
     for (const path of paths) rmSync(join(f.ws.root, path))
     return testReach(f.ws, referenceGraph(f.ws), tests, {
       changes: paths.map((path) => ({ path, status: 'D' })),

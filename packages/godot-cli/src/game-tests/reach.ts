@@ -1,14 +1,8 @@
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-
 import { cleanEnv, git, ToolError, type Workspace } from 'dev-runtime'
 
 import { baseOf } from '../core/context.ts'
 import { present } from '../core/narrow.ts'
-import { classDeclaration } from '../import/class-cache.ts'
 import { concludingMerge } from '../setup/concluding-merge.ts'
-import { engineRootFile } from '../verify/staged.ts'
-import { goneReason } from './gone-reason.ts'
 import {
   loadable,
   reached,
@@ -16,17 +10,11 @@ import {
   type ReferenceGraph,
   sourceOf,
 } from './reference-graph.ts'
-import { gutAddon } from './run.ts'
+import { type Change, runsAll } from './runs-all.ts'
 
 // Which tests a change can reach, so test --changed runs only those: each test reaches what it
 // loads (reference-graph.ts), read from the working tree, which is what the tests load. Where the
 // reach can't be settled from the files alone, every test runs.
-
-/** A changed path and its git status letter (A, M, D, R, T, U); untracked files count as A. */
-export interface Change {
-  readonly path: string
-  readonly status: string
-}
 
 /** The tests to run and why the rest don't; `tests` is undefined when every test runs. */
 export interface TestReach {
@@ -51,61 +39,6 @@ export function reachNote(reach: TestReach, every: number, verb = 'ran'): string
   return unreached.length > 0 ? `${ran}; no test loads ${unreached.join(', ')}` : ran
 }
 
-/** The class a script declares in its text, if any. */
-const declared = (text: string | undefined) =>
-  text === undefined ? undefined : classDeclaration.exec(text)?.[1]
-
-function baseText(ws: Workspace, base: string, path: string): string | undefined {
-  try {
-    return git(ws.root, ['show', `${base}:${path}`])
-  } catch {
-    return undefined
-  }
-}
-
-/** Whether a modified script declares another class_name than it did at the change's base. */
-function classChanged(ws: Workspace, base: string, path: string): boolean {
-  return declared(readFileSync(join(ws.root, path), 'utf8')) !== declared(baseText(ws, base, path))
-}
-
-/** Why a modified file the graph holds makes every test run: a new uid or class_name. */
-function modifiedReason(ws: Workspace, base: string, path: string): string | undefined {
-  if (path.endsWith('.uid')) return `${path} gives a new uid`
-  return path.endsWith('.gd') && classChanged(ws, base, path)
-    ? `${path} changes its class_name`
-    : undefined
-}
-
-/**
- * The submodules (gitlinks) the checkout's index holds: a change to one changes every file in it at
- * once, which the change's paths don't list.
- */
-const gitlinks = (ws: Workspace): ReadonlySet<string> =>
-  new Set(
-    git(ws.root, ['ls-files', '--stage', '-z'])
-      .split('\0')
-      .filter((line) => line.startsWith('160000 '))
-      .map((line) => line.slice(line.indexOf('\t') + 1)),
-  )
-
-/** Why one change makes every test run, if it does. */
-function runsAll(
-  ws: Workspace,
-  graph: ReferenceGraph,
-  change: Change,
-  at: Readonly<{ base: string; submodules: () => ReadonlySet<string> }>,
-): string | undefined {
-  const { path, status } = change
-  const { base } = at
-  if (!path.includes('/') && engineRootFile.test(path))
-    return `${path} is a project file every test reads`
-  if (path.startsWith(gutAddon)) return `${path} is in GUT, which runs every test`
-  if (at.submodules().has(path))
-    return `${path} is a submodule, whose changed files the diff doesn't name`
-  if (!['A', 'M'].includes(status)) return goneReason(ws, base, change)
-  return status === 'M' && graph.has(sourceOf(path)) ? modifiedReason(ws, base, path) : undefined
-}
-
 /** A change: its files, and the commit they changed from (HEAD unless given). */
 export interface ChangeSet {
   readonly changes: readonly Change[]
@@ -124,10 +57,9 @@ export function testReach(
   tests: readonly string[],
   { changes, base = 'HEAD' }: ChangeSet,
 ): TestReach {
-  let submodules: ReadonlySet<string> | undefined
-  const at = { base, submodules: () => (submodules ??= gitlinks(ws)) }
+  const reasonFor = runsAll(ws, graph, base)
   for (const change of changes) {
-    const reason = runsAll(ws, graph, change, at)
+    const reason = reasonFor(change)
     if (reason !== undefined) return { reason }
   }
   const changed = [
