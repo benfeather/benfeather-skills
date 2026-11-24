@@ -44,6 +44,16 @@ it('an uncommitted edit in the main checkout to a path the branch changes stops 
   expect(r.gh.calls()).toEqual([])
 })
 
+it('a rename staged through git mv in the main checkout, from a path the branch changes, stops the merge', async () => {
+  const r = repos()
+  commit(r.wt, 'game/a.gd', 'extends Node3D\n')
+  git(r.root, ['mv', 'game/a.gd', 'game/moved.gd'])
+  const result = await merge(r, pr)
+  expect(result.error?.code).toBe('UNCOMMITTED_CHANGES')
+  expect(result.error?.details).toMatchObject({ files: ['game/a.gd'] })
+  expect(r.gh.calls()).toEqual([])
+})
+
 it('uncommitted changes in the worktree stop the merge before it starts', async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')

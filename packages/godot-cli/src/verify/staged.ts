@@ -14,6 +14,7 @@ import { reachOf } from '../change/reach.ts'
 import { selectFiles } from '../checks/checks.ts'
 import { config } from '../core/config.ts'
 import { localPath } from '../core/context.ts'
+import { touchedPaths } from '../core/touched-paths.ts'
 import { present } from '../core/narrow.ts'
 
 // The root files that configure the project's TypeScript checks (check tools).
@@ -31,7 +32,7 @@ const formatRuleFile = /(?:^|\/)(?:\.?gdlintrc|flake\.(?:nix|lock))$|^godot-dev\
 const namedPaths = (changes: readonly PathChange[], kept: boolean): string[] =>
   changes.flatMap((change) => {
     if (kept) return change.difference === 'deleted' ? [] : [change.path]
-    return change.from === undefined ? [change.path] : [change.from, change.path]
+    return touchedPaths(change)
   })
 
 /**

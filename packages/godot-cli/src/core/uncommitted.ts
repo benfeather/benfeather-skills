@@ -1,12 +1,9 @@
 // The files a checkout holds that its HEAD lacks, from its change sets.
 
-import { changeSet, type PathChange } from 'dev-runtime'
+import { changeSet } from 'dev-runtime'
 
 import { workspace } from './context.ts'
-
-/** Every path a change touches: a rename's old path and its new one. */
-const touched = (change: PathChange) =>
-  change.from === undefined ? [change.path] : [change.from, change.path]
+import { touchedPaths } from './touched-paths.ts'
 
 /**
  * The files the checkout at root holds that its HEAD lacks: untracked files git doesn't ignore,
@@ -26,5 +23,5 @@ export function uncommittedFiles(root: string, pending = false): string[] {
       .filter((change) => change.difference === 'added' && !indexed.has(change.path))
       .map((change) => change.path)
   }
-  return [...new Set([...staged, ...worktree].flatMap((change) => touched(change)))]
+  return [...new Set([...staged, ...worktree].flatMap((change) => touchedPaths(change)))]
 }

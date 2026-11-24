@@ -1,8 +1,9 @@
 import { existsSync } from 'node:fs'
 
-import { git, ToolError, run, type ProcessResult } from 'dev-runtime'
+import { changeSet, git, ToolError, run, type ProcessResult } from 'dev-runtime'
 
 import { gitPath, workspace } from '../../core/context.ts'
+import { touchedPaths } from '../../core/touched-paths.ts'
 import { type Context, jobOf } from '../../core/operations.ts'
 import { requireSetup } from '../../setup/state.ts'
 import { assertLandsChecked, runChecks } from './merge-checks.ts'
@@ -21,16 +22,30 @@ const upstream = (report: MergeReport) => `${report.remote}/${report.into}`
 /** The end of a failed step's output, for its error's details. */
 export const tail = (output: string): string => output.slice(-4000)
 
+/** The landing checkout's uncommitted work, and the branch whose pull would run over it. */
+export type Landing = Readonly<{
+  /** The landing checkout, and what names it in a refusal. */
+  root: string
+  what: string
+  /** The branch, and the worktree holding it. */
+  branch: string
+  worktree: string
+}>
+
 /**
- * Refuses when the checkout at root (what names it) holds uncommitted changes to a tracked path the
- * branch changes, as git pull would; its other uncommitted changes stay in place through the
- * merge.
+ * Refuses when the landing checkout holds uncommitted changes to a path the branch changes since
+ * it left that checkout's HEAD, as git pull would; its other uncommitted changes stay in place
+ * through the merge.
+ *
+ * @throws ToolError UNCOMMITTED_CHANGES naming the paths.
  */
-export function assertUntouched(root: string, what: string, branch: string): void {
-  const paths = (args: readonly string[]) =>
-    new Set(git(root, ['diff', '--name-only', '--no-renames', ...args]).split('\n'))
-  const changed = paths([`HEAD...${branch}`])
-  const files = [...paths(['HEAD'])].filter((path) => path !== '' && changed.has(path))
+export function assertUntouched({ root, what, branch, worktree }: Landing): void {
+  const head = git(root, ['rev-parse', 'HEAD'])
+  const changed = new Set(
+    changeSet(workspace(worktree), { kind: 'since', ref: head }).paths.flatMap(touchedPaths),
+  )
+  const local = changeSet(workspace(root), { kind: 'uncommitted' }).paths.flatMap(touchedPaths)
+  const files = [...new Set(local)].filter((path) => changed.has(path))
   if (files.length > 0)
     throw new ToolError(
       'UNCOMMITTED_CHANGES',
