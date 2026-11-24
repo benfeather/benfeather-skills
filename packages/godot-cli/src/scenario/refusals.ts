@@ -5,6 +5,7 @@ import { localPath, writablePath } from '../core/context.ts'
 import type { Context } from '../core/operations.ts'
 import { copyRoles, runRender, type Plan, type ScenarioInput } from './plan.ts'
 import { resolveRecipe } from './recipes.ts'
+import { videoFile } from './video.ts'
 
 /**
  * Refuses a headless run of a scenario that exists to take shots, unless --no-shots asks for one:
@@ -89,7 +90,6 @@ export function scenarioNetwork(ctx: Context): NonNullable<ProjectConfig['scenar
  */
 export function refuseVideo(ctx: Context, input: ScenarioInput, plans: readonly Plan[]): void {
   if (input.video === undefined) return
-  writablePath(ctx.ws, input.video)
   if (plans.length * input.repeat > 1)
     throw new ToolError(
       'VIDEO_ONE_RUN',
@@ -97,6 +97,7 @@ export function refuseVideo(ctx: Context, input: ScenarioInput, plans: readonly 
     )
   const [plan] = plans
   if (plan === undefined) throw new ToolError('INTERNAL_ERROR', 'There is no scenario to record.')
+  writablePath(ctx.ws, videoFile(input.video, plan.name))
   const copy = input.videoCopy ?? 'host'
   const roles = copyRoles(plan.recipe)
   if (!roles.includes(copy))

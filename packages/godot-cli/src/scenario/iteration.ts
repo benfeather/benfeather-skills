@@ -12,6 +12,7 @@ import {
   overBudget,
   renderLabel,
   runRender,
+  runStem,
   seedPinned,
   type Plan,
   type ScenarioInput,
@@ -55,12 +56,6 @@ export interface ScenarioTurn {
   /** The scenario's recent peak for each way it drew (recentPeaks), which each copy claims. */
   readonly peaksGB?: ScenarioWork['peaksGB'] | undefined
 }
-
-/**
- * A run's folder and log stem: its name with res:// dropped and each other character a path can't
- * hold as one segment an underscore, so tests/a/check.gd and tests/b/check.gd never share one.
- */
-const runStem = (name: string) => name.replace(/^res:\/\//u, '').replaceAll(/[^\w-]/gu, '_')
 
 /** The work record of a run's worker, in the run's own folder of the job. */
 function scenarioWork(ctx: Context, input: ScenarioInput, turn: ScenarioTurn): ScenarioWork {
@@ -177,5 +172,5 @@ export async function finishIteration(
   input: ScenarioInput,
   { run, work }: PlayedIteration,
 ): Promise<ScenarioRun> {
-  return { ...run, ...(await runVideo(ctx, input, work)) }
+  return { ...run, ...(await runVideo(ctx, input, { ...work, scenario: run.name })) }
 }

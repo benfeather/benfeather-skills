@@ -18,7 +18,7 @@ define({
         .array(z.string())
         .min(1)
         .describe(
-          'Godot\'s arguments, one word each; a --headless among them keeps the run headless whatever render says. On the CLI give them after -- (engine run -- -s /abs/x.gd): --forward="-s x" is a single word Godot doesn\'t split, so it never sees -s.',
+          'Godot\'s arguments, one word each; a --headless among them keeps the run headless whatever render says. On the CLI give them after -- (engine run -- -s /abs/x.gd); --forward is not a flag.',
         ),
       timeout: z.coerce
         .number()

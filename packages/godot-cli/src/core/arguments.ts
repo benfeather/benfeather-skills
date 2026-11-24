@@ -105,6 +105,7 @@ function joinDashValues(args: readonly string[], options: ParserOptions): string
 function unknownOption(op: Operation, message: string, options: ParserOptions): string {
   const option = /^Unknown option '([^']+)'/u.exec(message)?.[1]
   if (option === undefined) return message
+  if (option === '--forward' && 'forward' in fields(op)) return forwardFlag(op)
   if (op.name === 'job start')
     return `Unknown option '${option}' for job start: the operation's own flags go after --, as in job start "scenario run" -- look_shots --repeat 2.`
   const near = Object.keys(options)
@@ -115,6 +116,16 @@ function unknownOption(op: Operation, message: string, options: ParserOptions): 
   return near.length === 0
     ? message
     : `Unknown option '${option}': did you mean ${near.join(' or ')}?`
+}
+
+// forward is never a flag: a --forward value is one word, never split, so its command line would
+// reach the operation as one unreadable argument.
+function forwardFlag(op: Operation): string {
+  const example =
+    op.name === 'job start'
+      ? 'job start "animation sweep" -- idle --legs moves'
+      : `${op.name} ... -- --seed 1`
+  return `Unknown option '--forward' for ${op.name}: give its arguments after --, one word each, as in ${example}.`
 }
 
 function strictParse(op: Operation, args: readonly string[], options: ParserOptions) {
@@ -212,8 +223,8 @@ function parserOptions(properties: Fields): {
   const names = new Map<string, string>()
   for (const [name, field] of Object.entries(properties)) {
     // --input always names the structured input file; a field called input (job start's) is set
-    // inside that file, not by the flag.
-    if (name === 'input') continue
+    // inside that file, not by the flag. forward is the words after --, never a flag.
+    if (name === 'input' || name === 'forward') continue
     for (const alias of new Set([name, flag(name)])) {
       names.set(alias, name)
       options[alias] = {

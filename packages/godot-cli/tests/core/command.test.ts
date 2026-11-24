@@ -94,3 +94,15 @@ it("merge's help says --closes and --refs take issue numbers", async () => {
   expect(usage).toMatch(/--closes.*Issue numbers/u)
   expect(usage).toMatch(/--refs.*Issue numbers/u)
 })
+
+it("a positional's usage names its flag, and forward shows as the words after --, not a flag", () => {
+  const tree = commandTree()
+  type Args = Record<string, { type: string; description: string }>
+  const group = (name: string) =>
+    defined((tree.subCommands as Record<string, { subCommands: Record<string, unknown> }>)[name])
+  const sheet = (group('image').subCommands['sheet'] as { args: Args }).args
+  expect(defined(sheet['out']).description).toContain('--out')
+  const start = (group('job').subCommands['start'] as { args: Args }).args
+  expect(start['forward']).toBeUndefined()
+  expect(defined(start['-- args']).type).toBe('positional')
+})

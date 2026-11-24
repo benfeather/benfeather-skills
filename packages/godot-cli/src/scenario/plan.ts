@@ -26,7 +26,7 @@ export const scenarioInput = z
       .array(z.string())
       .default([])
       .describe(
-        "Game options, one argument each, added to each recipe's own; an unregistered driver gets these instead of its default --seed 1 --auto-start. On the CLI pass them after -- (scenario run x.gd -- --seed 1 --skip-to night): a --forward value is a single argument, never split.",
+        "Game options, one argument each, added to each recipe's own; an unregistered driver gets these instead of its default --seed 1 --auto-start. On the CLI pass them after -- (scenario run x.gd -- --seed 1 --skip-to night); --forward is not a flag.",
       ),
     repeat: z.coerce
       .number()
@@ -61,10 +61,9 @@ export const scenarioInput = z
       ),
     video: z
       .string()
-      .regex(/\.mp4$/u, 'a path ending .mp4')
       .optional()
       .describe(
-        "Record one copy of the run (--video-copy, the host unless given; no other copy is touched) to this .mp4, in this checkout or (from a worktree) under the .tmp of the main checkout or a checkout holding this one: Godot's --write-movie at its window's size, stepped at --video-fps so game time is video time; ffmpeg then encodes it as H.264 (CRF 23) and deletes Godot's AVI, and draws a frame sheet beside it, <name>.sheet.png (<name>.sheet-N.png, 24 frames a page), of --sheet-rate frames a second labelled with their time and a frame at each moment the driver marks by logging Scenario: mark at frame N: LABEL (this game's _mark() and screenshot() do), for an agent, who can't watch video. The run's video gives the path, duration, size, sheets and marks, and the job lists the mp4 and sheets as artifacts (merge evidence by path or job). Without ffmpeg it keeps the AVI at <name>.avi and says so. One run only (no --repeat or second scenario); the copy must draw (default --render gpu); it lifts the check budget and is never a reused pass.",
+        "Record one copy of the run (--video-copy, the host unless given; no other copy is touched) to this .mp4, or to <scenario>.mp4 in this folder (a path with no extension), in this checkout or (from a worktree) under the .tmp of the main checkout or a checkout holding this one: Godot's --write-movie at its window's size, stepped at --video-fps so game time is video time; ffmpeg then encodes it as H.264 (CRF 23) and deletes Godot's AVI, and draws a frame sheet beside it, <name>.sheet.png (<name>.sheet-N.png, 24 frames a page), of --sheet-rate frames a second labelled with their time and a frame at each moment the driver marks by logging Scenario: mark at frame N: LABEL (this game's _mark() and screenshot() do), for an agent, who can't watch video. The run's video gives the path, duration, size, sheets and marks, and the job lists the mp4 and sheets as artifacts (merge evidence by path or job). Without ffmpeg it keeps the AVI at <name>.avi and says so. One run only (no --repeat or second scenario); the copy must draw (default --render gpu); it lifts the check budget and is never a reused pass.",
       ),
     videoCopy: z
       .string()
@@ -261,6 +260,13 @@ export function copyRoles(recipe: Pick<RecipeView, 'alone' | 'early'>): string[]
       : [...Array.from({ length: recipe.early }, (_, i) => `early${i + 1}`), 'client']),
   ]
 }
+
+/**
+ * A run's folder and log stem: its name with res:// dropped and each other character a path can't
+ * hold as one segment an underscore, so tests/a/check.gd and tests/b/check.gd never share one.
+ */
+export const runStem = (name: string): string =>
+  name.replace(/^res:\/\//u, '').replaceAll(/[^\w-]/gu, '_')
 
 /**
  * The run's own render, else headless for a recipe that takes shots run with --no-shots, else the

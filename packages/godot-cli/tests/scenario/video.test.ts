@@ -6,7 +6,7 @@ import { afterEach, expect, it } from 'vitest'
 import type { Context } from '../../src/core/operations.ts'
 import { copyCommand } from '../../src/scenario/copies.ts'
 import { runRender } from '../../src/scenario/plan.ts'
-import { recordVideo, sheetMoments, videoMarks } from '../../src/scenario/video.ts'
+import { recordVideo, sheetMoments, videoFile, videoMarks } from '../../src/scenario/video.ts'
 import '../../src/scenario/scenarios.ts'
 import { fixture, isolation, scratch, defined } from '../support/fixtures.ts'
 import { removeWork, work } from '../support/scenario-work.ts'
@@ -71,12 +71,23 @@ it('a recording that could not be played as asked is refused before anything run
   expect((await plan({ names: ['solo'], videoCopy: 'client' })).error?.code).toBe('VIDEO_NO_COPY')
   expect((await plan({ names: ['solo', 'pair'] })).error?.code).toBe('VIDEO_ONE_RUN')
   expect((await plan({ repeat: 2 })).error?.code).toBe('VIDEO_ONE_RUN')
-  expect((await plan({ video: '.tmp/a.avi' })).error?.code).toBe('INVALID_ARGUMENT')
+  const avi = await plan({ video: '.tmp/a.avi' })
+  expect(avi.error).toMatchObject({
+    code: 'INVALID_ARGUMENT',
+    message: expect.stringMatching(/\.mp4 file path/u),
+  })
+  expect((await plan({ video: '.tmp/clips' })).error).toBeNull()
   // A check recording is not held to the check budget: it draws for a human.
   const fine = await plan({})
   expect(fine.error).toBeNull()
   expect(fine.data).toMatchObject([{ name: 'pair', timeout: 480 }])
   expect((fine.data as { budget?: true }[])[0]?.budget).toBeUndefined()
+})
+
+it('a --video folder records <scenario>.mp4 in it; an .mp4 path is the file itself', () => {
+  expect(videoFile('.tmp/clips', 'res://tests/a.gd')).toMatch(/^\.tmp\/clips\/[^/]+\.mp4$/u)
+  expect(videoFile('.tmp/clips', 'pair')).not.toBe(videoFile('.tmp/clips', 'solo'))
+  expect(videoFile('.tmp/a.mp4', 'pair')).toBe('.tmp/a.mp4')
 })
 
 it("a driver's marks are read from the recorded copy's log as times in the video", () => {

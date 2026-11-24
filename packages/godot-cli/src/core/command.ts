@@ -26,15 +26,22 @@ function commandArgs(op: Operation): ArgsDef {
     }
   for (const [name, field] of Object.entries(properties)) {
     if (name === 'input') continue
-    args[flag(name)] = {
-      type: op.positional.includes(name)
-        ? 'positional'
-        : fieldType(field) === 'boolean'
-          ? 'boolean'
-          : 'string',
-      required: false,
-      description: field.description ?? fieldType(field) ?? 'JSON',
-    }
+    const description = field.description ?? fieldType(field) ?? 'JSON'
+    // forward is no flag but the words after --, so its usage shows it there.
+    if (name === 'forward') args['-- args'] = { type: 'positional', required: false, description }
+    // A positional is also its own flag (image sheet --out x a.png), which its usage says.
+    else if (op.positional.includes(name))
+      args[flag(name)] = {
+        type: 'positional',
+        required: false,
+        description: `${description} Also given as --${flag(name)}.`,
+      }
+    else
+      args[flag(name)] = {
+        type: fieldType(field) === 'boolean' ? 'boolean' : 'string',
+        required: false,
+        description,
+      }
   }
   return args
 }

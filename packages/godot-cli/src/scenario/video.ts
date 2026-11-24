@@ -2,14 +2,15 @@
 // out as frame sheets for an agent, who can't watch it.
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, extname, join } from 'node:path'
 
-import { run } from 'dev-runtime'
+import { run, ToolError } from 'dev-runtime'
 
 import { writablePath } from '../core/context.ts'
 import { present } from '../core/narrow.ts'
 import { type Context, jobOf } from '../core/operations.ts'
 import { contactSheet } from '../engine/visuals.ts'
+import { runStem } from './plan.ts'
 
 /** The copy a run records: its role, the frames a second it is stepped and recorded at, its AVI. */
 export interface VideoWork {
@@ -51,6 +52,20 @@ const markLine = /^Scenario: mark at frame (\d+): (.*)$/gmu
 /** How many frames one sheet tiles, in rows of sheetColumns. */
 const sheetTiles = 24
 const sheetColumns = 4
+
+/**
+ * The .mp4 a run of `scenario` records to: --video itself when it ends .mp4, else <scenario>.mp4 in
+ * the folder it names. A path with another extension is refused, as most likely a mistyped file.
+ */
+export function videoFile(video: string, scenario: string): string {
+  if (video.endsWith('.mp4')) return video
+  if (extname(video) !== '')
+    throw new ToolError(
+      'INVALID_ARGUMENT',
+      `--video expects an .mp4 file path, or a folder to write ${runStem(scenario)}.mp4 in, not ${video}.`,
+    )
+  return join(video, `${runStem(scenario)}.mp4`)
+}
 
 /** The copy a run records: --video-copy, else the host. */
 const videoCopy = (input: VideoInput) => input.videoCopy ?? 'host'
@@ -204,10 +219,10 @@ export async function recordVideo(
 export async function runVideo(
   ctx: Context,
   input: VideoInput,
-  work: { readonly video?: VideoWork | undefined; readonly directory: string },
+  work: Readonly<{ video?: VideoWork | undefined; directory: string; scenario: string }>,
 ): Promise<{ video?: VideoReport; ok?: false }> {
   if (work.video === undefined || input.video === undefined) return {}
-  const output = writablePath(ctx.ws, input.video)
+  const output = writablePath(ctx.ws, videoFile(input.video, work.scenario))
   const video = await recordVideo(ctx, work.video, {
     directory: work.directory,
     output,

@@ -30,6 +30,29 @@ it('image sheet takes --out, as scenario run and scene shot do, and --output sug
   )
 })
 
+it('an unknown option is refused by name before the operation reads anything', () => {
+  expect(() => parseArguments(sheet, ['--outt', 'sheet.png', 'a.png'])).toThrow(
+    expect.objectContaining({
+      code: 'INVALID_ARGUMENT',
+      message: expect.stringContaining('--outt'),
+    }),
+  )
+})
+
+it('--forward is refused, saying to give the arguments after --; after -- they reach forward', () => {
+  const start = defined(operations.get('job start'))
+  const refusal = /--forward.*after --/u
+  expect(() =>
+    parseArguments(start, ['animation sweep', '--forward=idle --legs moves --out DIR']),
+  ).toThrow(refusal)
+  const run = defined(operations.get('scenario run'))
+  expect(() => parseArguments(run, ['smoke', '--forward', '--seed'])).toThrow(refusal)
+  expect(parseArguments(start, ['animation sweep', '--', 'idle', '--legs', 'moves'])).toEqual({
+    operation: 'animation sweep',
+    forward: ['idle', '--legs', 'moves'],
+  })
+})
+
 const call = defined(operations.get('mcp call'))
 
 it('mcp call takes each --calls as inline JSON, one call or an array of them per flag', () => {
