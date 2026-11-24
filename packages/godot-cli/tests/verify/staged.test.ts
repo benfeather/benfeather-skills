@@ -85,7 +85,7 @@ it('the kept staged paths leave out deletions', () => {
   f.write('a.md', '# changed')
   git(f.ws.root, ['add', 'a.md'])
   git(f.ws.root, ['rm', '-q', 'b.md'])
-  expect(stagedPaths(f.ws)?.toSorted()).toEqual(['a.md', 'b.md'])
+  expect(stagedPaths(f.ws).toSorted()).toEqual(['a.md', 'b.md'])
   expect(stagedPaths(f.ws, true)).toEqual(['a.md'])
 })
 
@@ -107,5 +107,5 @@ it('a rename staged through git mv out of what Godot reads runs the Godot steps,
   git(f.ws.root, ['mv', 'game/main.gd', 'tools/main.gd'])
   expect(stagedSkipsEngine(f.ws)).toBe(false)
   expect(stagedPaths(f.ws, true)).toEqual(['tools/main.gd'])
-  expect(stagedPaths(f.ws)?.toSorted()).toEqual(['game/main.gd', 'tools/main.gd'])
+  expect(stagedPaths(f.ws).toSorted()).toEqual(['game/main.gd', 'tools/main.gd'])
 })

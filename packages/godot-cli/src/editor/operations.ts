@@ -2,7 +2,6 @@ import { changeSet, ToolError, type Workspace } from 'dev-runtime'
 import { z } from 'zod'
 
 import { registryEditors } from '../core/environment.ts'
-import { touchedPaths } from '../core/touched-paths.ts'
 import { define, type Context } from '../core/operations.ts'
 import { displayProcess } from './display.ts'
 import { editorRestart, openEditor, openEditors, refreshEditor } from './editor.ts'
@@ -13,12 +12,14 @@ import { quitEditors } from './wait.ts'
 
 /**
  * The files the working tree changes from a Git revision itself (no merge base), untracked ones
- * and a rename's old path included; none without one.
+ * included; none without one.
  */
 function changedSince(ws: Workspace, ref: string | undefined): readonly string[] {
   return ref === undefined || ref === ''
     ? []
-    : changeSet(ws, { kind: 'between', from: ref, to: 'worktree' }).paths.flatMap(touchedPaths)
+    : changeSet(ws, { kind: 'between', from: ref, to: 'worktree' }).paths.map(
+        (change) => change.path,
+      )
 }
 
 /**
@@ -160,7 +161,9 @@ define({
       since: z
         .string()
         .optional()
-        .describe('Refresh every file that differs from this Git revision; default unused.'),
+        .describe(
+          'Refresh every file the working tree changes from this Git revision itself (not from a merge base), untracked files included; default unused.',
+        ),
       classWait: z.coerce
         .number()
         .nonnegative()

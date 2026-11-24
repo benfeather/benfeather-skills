@@ -59,12 +59,11 @@ function mergeBranch(ctx: Context, given: MergeInput): Promise<MergeReport> {
 async function landBranch(ctx: Context, given: MergeInput): Promise<MergeReport> {
   const target = mergeTarget(ctx.ws, given.branch)
   // The pull at the end fast-forwards the landing checkout over the branch's paths.
-  assertUntouched({
-    root: ctx.ws.root,
-    what: ctx.ws.isWorktree ? `The worktree holding ${target.into}` : 'The main checkout',
-    branch: given.branch,
-    worktree: target.worktree,
-  })
+  assertUntouched(
+    ctx.ws.root,
+    ctx.ws.isWorktree ? `The worktree holding ${target.into}` : 'The main checkout',
+    given.branch,
+  )
   // A run that stopped before the PR opened (a conflict, a failed check) kept its fields for this.
   const input = recallInput(target.worktree, given)
   // Kept before the evidence is checked, so a rerun without an item it refuses needs no field again.

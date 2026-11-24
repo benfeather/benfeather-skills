@@ -6,7 +6,6 @@ import { join } from 'node:path'
 import { changeSet, git, ToolError } from 'dev-runtime'
 
 import { lease, leaseHandover } from '../../core/locks.ts'
-import { touchedPaths } from '../../core/touched-paths.ts'
 import type { Context } from '../../core/operations.ts'
 import { openEditors, refreshOrRestartEditor } from '../../editor/editor.ts'
 import { importProject } from '../../engine/godot.ts'
@@ -100,7 +99,9 @@ export async function pullMerged(
       )
     ctx.job?.adoptSources()
     const to = git(ctx.ws.root, ['rev-parse', 'HEAD'])
-    const changed = changeSet(ctx.ws, { kind: 'between', from, to }).paths.flatMap(touchedPaths)
+    const changed = changeSet(ctx.ws, { kind: 'between', from, to }).paths.map(
+      (change) => change.path,
+    )
     const refresh = input.noRefresh
       ? null
       : await refreshAfterMerge(ctx, changed, input.classWait * 1000)

@@ -1,11 +1,4 @@
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative } from 'node:path'
 
 import { changeSet, cleanEnv, type PathChange, ToolError, type Workspace } from 'dev-runtime'
@@ -14,8 +7,8 @@ import { reachOf } from '../change/reach.ts'
 import { selectFiles } from '../checks/checks.ts'
 import { config } from '../core/config.ts'
 import { localPath } from '../core/context.ts'
-import { touchedPaths } from '../core/touched-paths.ts'
 import { present } from '../core/narrow.ts'
+import { touchedPaths } from '../core/touched-paths.ts'
 
 // The root files that configure the project's TypeScript checks (check tools).
 const toolConfigFile =
@@ -69,8 +62,8 @@ export function commitPaths(ws: Workspace, kept = false): string[] | undefined {
 }
 
 /**
- * Whether the staged change leaves what Godot runs alone: something is staged, and Godot loads
- * none of it (reachOf), as a commit of the toolkit, docs or hidden folders alone.
+ * Whether the staged change leaves what Godot runs alone: something is staged, and Godot loads none
+ * of it (reachOf), as a commit of the toolkit, docs or hidden folders alone.
  *
  * @throws ToolError from changeSet: NOT_A_CHECKOUT, GIT_FAILED.
  */
