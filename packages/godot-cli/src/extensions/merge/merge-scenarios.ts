@@ -1,4 +1,4 @@
-import { git, ToolError } from 'dev-runtime'
+import { changeSet, git, ToolError } from 'dev-runtime'
 
 import { config } from '../../core/config.ts'
 import { workspace } from '../../core/context.ts'
@@ -171,7 +171,9 @@ export function mergeScenarios(
         changed,
         recipes,
         (checks) => scenarioLoads(ws, checks),
-        apartIn(ws, base),
+        apartIn(ws, (path) =>
+          changeSet(ws, { kind: 'between', from: base, to: 'HEAD' }).text(path, 'before'),
+        ),
       )
     },
   })

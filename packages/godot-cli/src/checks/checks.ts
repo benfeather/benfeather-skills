@@ -4,6 +4,7 @@ import { basename, dirname, relative, resolve } from 'node:path'
 import { changeSet, type ChangeSource, files, git, ToolError, type Workspace } from 'dev-runtime'
 import { z } from 'zod'
 
+import { changeSourceOf, refuseNamedWith, type ChangeFlags } from '../change/flags.ts'
 import { firstParty, localPath } from '../core/context.ts'
 import { define } from '../core/operations.ts'
 import { auditAssets } from './asset-audit.ts'
@@ -18,26 +19,22 @@ function changedPaths(ws: Workspace, source: ChangeSource): string[] {
 }
 
 /**
- * The first-party files a check covers among those given, those changed (--changed: against HEAD),
- * those changed since a commit (--since: from its merge base with HEAD, as test --since takes it,
- * committed or not, and every new one), or else every file. Two of files, changed and since fail.
+ * The first-party files a check covers among those given, those the change the flags name still
+ * holds (change/flags.ts), or else every file. Files beside a flag are refused.
  */
 export function selectFiles(
   ws: Workspace,
-  input: Readonly<{ files?: readonly string[]; changed?: boolean; since?: string | undefined }>,
+  input: ChangeFlags & Readonly<{ files?: readonly string[] }>,
   predicate = (_file: string) => true,
 ): string[] {
   const named = input.files !== undefined && input.files.length > 0
-  const since = input.since === undefined || input.since === '' ? undefined : input.since
-  if ([named, input.changed === true, since !== undefined].filter(Boolean).length > 1)
-    throw new ToolError('INVALID_ARGUMENT', 'Give files, --changed or --since, not two of them.')
+  refuseNamedWith(named, input, 'files')
+  const source = changeSourceOf(input)
   const selected = named
     ? input.files.map((p) => relative(ws.root, localPath(ws, p, true)))
-    : since === undefined
-      ? input.changed === true
-        ? changedPaths(ws, { kind: 'uncommitted' })
-        : files(ws)
-      : changedPaths(ws, { kind: 'since', ref: since })
+    : source === undefined
+      ? files(ws)
+      : changedPaths(ws, source)
   const kept = selected
     .filter((p) => firstParty(p) && predicate(p))
     .map((path) => {

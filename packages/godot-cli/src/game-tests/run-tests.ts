@@ -1,23 +1,23 @@
 // test's run: the tests it found, narrowed by a reach, and their play through GUT.
 
+import type { Selection } from '../change/select.ts'
 import { config } from '../core/config.ts'
 import type { Context } from '../core/operations.ts'
 import { inEngineProject, ensureImportCache } from '../engine/godot.ts'
 import { runConfiguredTests } from './command.ts'
 import { playTests } from './play.ts'
-import { reachNote, type TestReach } from './reach.ts'
 import { testLimit } from './run.ts'
 import { scratchWritten, testScratch } from './scratch.ts'
 import { selectTests } from './select.ts'
 
 /**
- * Runs the named tests, or every one, through GUT; `select` narrows every one to those a change
- * reaches, and the result's note says how many ran and why.
+ * Runs the named tests, or every one, through GUT; a selection by change narrows every one to
+ * those it names, and the result's note says how many ran and why.
  */
 export async function runTests(
   ctx: Context,
   names: readonly string[],
-  select?: (tests: readonly string[]) => TestReach,
+  selection?: Selection<string>,
   grep?: RegExp,
 ): Promise<unknown> {
   const policy = config(ctx.ws).tests
@@ -38,9 +38,8 @@ export async function runTests(
   const every = selectTests(ctx, names)
   if (every.length === 0)
     return { skipped: true, reason: `No ${policy.suffix} GUT tests under ${policy.directory}/.` }
-  const reach = select === undefined ? undefined : select(every)
-  const tests = reach?.tests ?? every
-  const note = reach === undefined ? undefined : reachNote(reach, every.length)
+  const tests = selection?.names ?? every
+  const note = selection === undefined ? undefined : `ran ${selection.line}`
   if (tests.length === 0) return { passed: 0, note }
   return playTests(ctx, tests, { note, grep })
 }

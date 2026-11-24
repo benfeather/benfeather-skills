@@ -1,9 +1,11 @@
 import { z } from 'zod'
 
+import { refuseNamedWith } from '../change/flags.ts'
+import { selectByChange } from '../change/select.ts'
+import { targets } from '../change/targets.ts'
 import { define } from '../core/operations.ts'
 import { grepPattern } from '../engine/run-output.ts'
 import { mergeTests } from './merge-tests.ts'
-import { testSelection } from './reach.ts'
 import { testTally } from './report.ts'
 import { runTests } from './run-tests.ts'
 
@@ -50,13 +52,18 @@ define({
   needs: { disk: true, memory: true },
   exclusive: true,
   dev: true,
-  handler: (ctx, input) =>
-    runTests(
+  handler: (ctx, input) => {
+    // --changed beside names, which it never narrows, stays allowed.
+    refuseNamedWith(input.names.length > 0, { since: input.since }, 'test names')
+    const selection =
+      input.names.length > 0 ? undefined : selectByChange(ctx, input, targets.tests)
+    return runTests(
       ctx,
       input.names,
-      testSelection(ctx.ws, input),
+      selection,
       input.grep === undefined ? undefined : grepPattern(input.grep),
-    ),
+    )
+  },
   tally: testTally,
 })
 

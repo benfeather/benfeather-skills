@@ -12,8 +12,8 @@ import { pinnedTree } from '../core/pinned-sources.ts'
 import { environmentKey } from '../core/run-environment.ts'
 import { earlierPass, keepPass, treePassKey } from '../verify/passes.ts'
 import { playTests } from './play.ts'
+import { reachedTests } from './reached-tests.ts'
 import { playCaps } from './run-tests.ts'
-import { reachedTests } from './select.ts'
 import type { TestVerdict } from './test-verdict.ts'
 
 /** The commit merge-tests judges, and the commit its branch left its target at. */

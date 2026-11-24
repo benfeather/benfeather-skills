@@ -14,13 +14,19 @@ export const scenarioInput = z
       .array(z.string())
       .default([])
       .describe(
-        'Registered scenarios or suites (smoke) by name, or paths to driver .gd files, registered or not (a draft in .tmp/ included). Give names or since, not both.',
+        'Registered scenarios or suites (smoke) by name, or paths to driver .gd files, registered or not (a draft in .tmp/ included). Give names, changed or since, not two.',
+      ),
+    changed: z
+      .boolean()
+      .optional()
+      .describe(
+        'Play the check scenarios scenario affected --changed names for the uncommitted change (untracked files included), chosen when the run starts; none affected is a pass. Give names, changed or since, not two. Default false.',
       ),
     since: z
       .string()
       .optional()
       .describe(
-        'A commit, branch or tag: play the check scenarios scenario affected --since names for the change since HEAD left it, committed or not, chosen when the run starts; none affected is a pass. Give names or since, not both.',
+        'A commit, branch or tag: play the check scenarios scenario affected --since names for the change since HEAD left it, committed or not, chosen when the run starts; none affected is a pass. Give names, changed or since, not two.',
       ),
     forward: z
       .array(z.string())

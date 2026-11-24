@@ -1,10 +1,13 @@
 import { isDeepStrictEqual } from 'node:util'
 
-import { git, readJson, ToolError, type Workspace } from 'dev-runtime'
+import { changeSet, readJson, ToolError, type Workspace } from 'dev-runtime'
 import { z } from 'zod'
 
+import { changeSourceOf, refuseNamedWith } from '../change/flags.ts'
+import { reachOf, type Reach } from '../change/reach.ts'
+import { nothingReason } from '../change/select.ts'
 import { config } from '../core/config.ts'
-import { baseOf, localPath } from '../core/context.ts'
+import { localPath } from '../core/context.ts'
 import { define, type Context } from '../core/operations.ts'
 import { loadable, reached, referenceGraph, sourceOf } from '../game-tests/reference-graph.ts'
 import { playCosts, recipeCost } from './play-times.ts'
@@ -55,30 +58,30 @@ export interface Apart {
   readonly smoke?: readonly string[] | undefined
 }
 
-/** The names of the manifest's entries that differ from, or are missing in, its text at `base`. */
-function editedRecipes(ws: Workspace, base: string, manifest: string): string[] {
+/** A file's text before the change; none where the change added it. */
+export type BeforeText = (path: string) => string | undefined
+
+/** The names of the manifest's entries that differ from, or are missing in, its text before. */
+function editedRecipes(ws: Workspace, before: BeforeText, manifest: string): string[] {
   const now = readJson<Record<string, unknown>>(localPath(ws, manifest, true))
-  let before: Record<string, unknown> = {}
-  try {
-    before = JSON.parse(git(ws.root, ['show', `${base}:${manifest}`])) as Record<string, unknown>
-  } catch {
-    // New since the base, or no history: every entry is.
-  }
-  return Object.keys(now).filter((name) => !isDeepStrictEqual(now[name], before[name]))
+  const text = before(manifest)
+  // New since the change began: every entry is.
+  const was = text === undefined ? {} : (JSON.parse(text) as Record<string, unknown>)
+  return Object.keys(now).filter((name) => !isDeepStrictEqual(now[name], was[name]))
 }
 
 /**
  * The selection rules for this checkout: its GUT tests, its smoke suite and its scenario manifest,
- * whose entries changed since `base` (a commit) are the recipes it affects.
+ * whose entries changed since the text `before` gives are the recipes it affects.
  */
-export function apartIn(ws: Workspace, base: string): Apart {
+export function apartIn(ws: Workspace, before: BeforeText): Apart {
   const { tests, scenarios } = config(ws)
   const manifest = scenarios?.manifest
   let edited: readonly string[] | undefined
   return {
     unitTest: (path) => path.startsWith(`${tests.directory}/`) && path.endsWith(tests.suffix),
     manifest,
-    edited: () => (edited ??= manifest === undefined ? [] : editedRecipes(ws, base, manifest)),
+    edited: () => (edited ??= manifest === undefined ? [] : editedRecipes(ws, before, manifest)),
     smoke: scenarios?.suites['smoke'],
   }
 }
@@ -191,49 +194,76 @@ function playEstimate(ctx: Context, recipes: RecipeViews, names: readonly string
   }
 }
 
+/** The recipes that are sweeps, and those that are checks. */
+const sweepsOf = (recipes: RecipeViews) =>
+  Object.fromEntries(Object.entries(recipes).filter(([, recipe]) => recipe.sweep === true))
+
+/**
+ * What scenario affected says of a change's reach: the checks its loaded paths select, with the
+ * paths Godot doesn't load in noScenario; every check for a reach of everything, and none for a
+ * reach of nothing, with `reason` saying why.
+ */
+export function affectedByReach(
+  ctx: Context,
+  reach: Reach,
+  recipes: RecipeViews,
+): Affected & { readonly reason?: string } {
+  const loading = (checks: RecipeViews) => scenarioLoads(ctx.ws, checks)
+  const apart = apartIn(ctx.ws, (path) => reach.set.text(path, 'before'))
+  if (reach.kind === 'paths') {
+    const found = affectedScenarios(
+      reach.loaded.map((change) => change.path),
+      recipes,
+      loading,
+      apart,
+    )
+    return { ...found, noScenario: [...found.noScenario, ...reach.unloaded.map((c) => c.path)] }
+  }
+  const present = reach.set.paths.filter((c) => c.difference !== 'deleted').map((c) => c.path)
+  const sweeps = byName(present, (path) => covering(sweepsOf(recipes), path))
+  if (reach.kind === 'empty')
+    return {
+      scenarios: [],
+      everyScenario: [],
+      noScenario: reach.set.paths.map((change) => change.path),
+      sweeps,
+      reason: nothingReason(ctx, reach),
+    }
+  const checks = Object.keys(recipes).filter((name) => recipes[name]?.sweep !== true)
+  return {
+    scenarios: checks.map((name) => ({ name, files: [] })),
+    everyScenario: [],
+    noScenario: [],
+    sweeps,
+    reason: `every check scenario: ${reach.reason}`,
+  }
+}
+
 /** What the given files, the checkout's change (--changed) or the change since a commit affect. */
 async function changeAffects(
   ctx: Context,
   input: Readonly<{ files: readonly string[]; changed: boolean; since?: string | undefined }>,
   recipes: RecipeViews,
-): Promise<Affected> {
-  const since = input.since === undefined || input.since === '' ? undefined : input.since
+): Promise<Affected & { readonly reason?: string }> {
+  const named = input.files.length > 0
+  refuseNamedWith(named, input, 'files')
+  const source = changeSourceOf(input)
+  if (source !== undefined) return affectedByReach(ctx, reachOf(ctx.ws, changeSet(ctx.ws, source)), recipes)
   // selectFiles reads no selection as the whole project, which would name every check.
-  if (input.files.length === 0 && !input.changed && since === undefined)
+  if (!named)
     throw new ToolError(
       'INVALID_ARGUMENT',
-      'Give the changed files, --changed (the uncommitted change) or --since REF (the change since a branch or commit).',
+      'scenario affected was given no change, and would read the whole project as changed: give the changed files, --changed (the uncommitted change) or --since REF (the change since a branch or commit).',
     )
   // Loaded late, as the checks register operations of their own.
   const { selectFiles } = await import('../checks/checks.ts')
-  const paths = selectFiles(ctx.ws, input)
+  let head: ReturnType<typeof changeSet> | undefined
   return affectedScenarios(
-    paths,
+    selectFiles(ctx.ws, input),
     recipes,
     (checks) => scenarioLoads(ctx.ws, checks),
-    apartIn(ctx.ws, since === undefined ? 'HEAD' : baseOf(ctx.ws, since)),
+    apartIn(ctx.ws, (path) => (head ??= changeSet(ctx.ws, { kind: 'uncommitted' })).text(path, 'before')),
   )
-}
-
-/**
- * Scenario run's input with its names: those given, or with since, the check scenarios scenario
- * affected --since names for that change (none when it affects none).
- */
-export async function affectedNames<
-  T extends { names: readonly string[]; since?: string | undefined },
->(ctx: Context, input: T): Promise<T> {
-  const since = input.since === undefined || input.since === '' ? undefined : input.since
-  if (since !== undefined && input.names.length > 0)
-    throw new ToolError('INVALID_ARGUMENT', 'Give names or --since, not both.')
-  if (since === undefined && input.names.length === 0)
-    throw new ToolError('INVALID_ARGUMENT', 'Name a scenario or suite, or give --since.')
-  if (since === undefined) return input
-  const affected = await changeAffects(
-    ctx,
-    { files: [], changed: false, since },
-    scenarioRecipes(ctx),
-  )
-  return { ...input, names: affected.scenarios.map((scenario) => scenario.name) }
 }
 
 define({
@@ -265,12 +295,12 @@ define({
   positional: ['files'],
   handler: async (ctx, input) => {
     const recipes = scenarioRecipes(ctx)
-    const affected = await changeAffects(ctx, input, recipes)
+    const { reason, ...affected } = await changeAffects(ctx, input, recipes)
     const fallback = affected.everyScenarioFallback
+    const note =
+      reason ?? (fallback === undefined ? undefined : everyNote(affected.everyScenario.length, fallback))
     return {
-      ...(fallback === undefined
-        ? {}
-        : { note: everyNote(affected.everyScenario.length, fallback) }),
+      ...(note === undefined ? {} : { note }),
       // The scenarios' names on one line, to give scenario run (or job start) as they are.
       names: affected.scenarios.map((scenario) => scenario.name).join(' '),
       ...playEstimate(

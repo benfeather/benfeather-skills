@@ -1,0 +1,87 @@
+// Selection by change: the targets an operation runs for --changed or --since, and its one line.
+
+import { changeSet } from 'dev-runtime'
+
+import type { Context } from '../core/operations.ts'
+import { changeSourceOf, noUncommitted, type ChangeFlags } from './flags.ts'
+import { listed, reachOf, type Reach } from './reach.ts'
+
+/** What a target set is asked within: the operation's context and the change's reach. */
+export type Scope = { readonly ctx: Context; readonly reach: Reach }
+
+/**
+ * What an operation selects by change: its candidates (every test, every check scenario), and the
+ * paths each one reads, so a change to one of them selects it. `noun` names one ("test").
+ */
+export interface Targets<T> {
+  readonly noun: string
+  candidates(scope: Scope): readonly T[]
+  reads(candidate: T, scope: Scope): { has(path: string): boolean }
+}
+
+/**
+ * The candidates a change selects and why the rest aren't; `line` says it in one line for the agent
+ * ("1 of 2 tests: the other 1 read none of items/torch.gd").
+ */
+export interface Selection<T> {
+  readonly names: readonly T[]
+  readonly reason: string
+  readonly line: string
+  readonly reach: Reach
+}
+
+/** Why a reach of nothing selects nothing, in the flags' own words for an empty --changed. */
+export function nothingReason(ctx: Context, reach: Reach & { kind: 'empty' }): string {
+  const { set } = reach
+  return set.paths.length === 0 && set.source.kind === 'uncommitted'
+    ? noUncommitted(ctx.ws.root)
+    : reach.reason
+}
+
+/** The candidates reading a path the change loads, and why the rest don't. */
+function byPaths<T>(scope: Scope, targets: Targets<T>, every: readonly T[]) {
+  const paths = scope.reach.kind === 'paths' ? scope.reach.loaded.map((change) => change.path) : []
+  const reads = every.map((candidate) => targets.reads(candidate, scope))
+  const names = every.filter((_, at) => paths.some((path) => reads[at]?.has(path)))
+  const unread = paths.filter((path) => reads.every((read) => !read.has(path)))
+  const ran =
+    names.length === every.length
+      ? `each reads one of ${listed(paths)}`
+      : `the other ${every.length - names.length} read none of ${listed(paths)}`
+  const reason =
+    unread.length > 0 ? `${ran}; no ${targets.noun} reads ${listed(unread)}` : ran
+  return { names, reason }
+}
+
+/** What a reach selects among the targets' candidates, with its reason and line. */
+function selectionOf<T>(scope: Scope, targets: Targets<T>): Selection<T> {
+  const { reach } = scope
+  const every = targets.candidates(scope)
+  const plural = `${targets.noun}s`
+  if (reach.kind === 'everything')
+    return { names: every, reason: reach.reason, line: `all ${every.length} ${plural}: ${reach.reason}`, reach }
+  const { names, reason } =
+    reach.kind === 'empty'
+      ? { names: [], reason: nothingReason(scope.ctx, reach) }
+      : byPaths(scope, targets, every)
+  return { names, reason, line: `${names.length} of ${every.length} ${plural}: ${reason}`, reach }
+}
+
+/**
+ * The targets the change the flags name selects: every one when the change reaches everything,
+ * those reading a path it loads, or none, with why. Undefined when neither --changed nor --since
+ * was given.
+ *
+ * @throws ToolError INVALID_ARGUMENT for both flags or a ref naming no commit, NOT_A_CHECKOUT or
+ *   GIT_FAILED when git can't list the change.
+ */
+export function selectByChange<T>(
+  ctx: Context,
+  input: ChangeFlags,
+  targets: Targets<T>,
+): Selection<T> | undefined {
+  const source = changeSourceOf(input)
+  if (source === undefined) return undefined
+  const reach = reachOf(ctx.ws, changeSet(ctx.ws, source))
+  return selectionOf({ ctx, reach }, targets)
+}
