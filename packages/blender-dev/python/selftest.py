@@ -14,7 +14,8 @@ surface through itself, a black or a transparent texture patch, a lopsided box u
 --symmetric) must fail exactly their gate and report a location near the break. Then bakes a high
 sphere onto a low one and checks the images aren't black, exports and re-imports a GLB (and a
 rig crouched by its action, which must measure at rest; a standing and a hung box under each
-pivot), normalizes an import, checks an
+pivot), checks repair keeps a fold's winding and turns an inside-out copy, normalizes an import,
+checks an
 unmeasured coplanar_overlaps reads SKIP, reduces a mesh both ways, remeshes past QuadriFlow's
 short-edge refusal, renders a small sheet and a close-up (--focus) sheet. Prints PASS/FAIL per check; exits 1 if any fail.
 
@@ -350,7 +351,9 @@ def _winding_soup(name, inside_out=False):
     flap.normal_update()
     if flap.normal.x < 0:
         flap.normal_flip()
-    bmesh.ops.create_cube(bm, size=0.6, matrix=Matrix.Translation(Vector((0.3, 0.3, 0.3))))
+    bmesh.ops.create_cube(
+        bm, size=0.6, matrix=Matrix.Translation(Vector((0.3, 0.3, 0.3)))
+    )
     if inside_out:
         bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
     me = bpy.data.meshes.new(name)
@@ -384,14 +387,19 @@ def test_repair_winding():
     out = repair.repair(flipped, hole_sides=0)
     assert out["flipped_faces"] == faces, "inside-out copy: %s" % repair.summary(out)
     turned_back = sum(
-        1 for a, b in zip(_normals(kept), _normals(flipped), strict=True) if a.dot(b) < 0
+        1
+        for a, b in zip(_normals(kept), _normals(flipped), strict=True)
+        if a.dot(b) < 0
     )
     assert not turned_back, "%d faces left inside out" % turned_back
-    return "kept all %d faces (recalc turns %d); inside-out copy turned %d in %d patches" % (
-        len(before),
-        recalc["flipped_faces"],
-        out["flipped_faces"],
-        out["inward_patches"],
+    return (
+        "kept all %d faces (recalc turns %d); inside-out copy turned %d in %d patches"
+        % (
+            len(before),
+            recalc["flipped_faces"],
+            out["flipped_faces"],
+            out["inward_patches"],
+        )
     )
 
 

@@ -99,17 +99,13 @@ def _turn_inward_patches(bm):
     doomed = []
     patches = 0
     for island in measure.islands(bm):
-        areas = [f.calc_area() for f in island]
-        total = sum(areas) or 1.0
-        centre = sum(
-            (f.calc_center_median() * a for f, a in zip(island, areas, strict=True)),
-            Vector(),
-        ) / total
+        area = {f: f.calc_area() for f in island}
+        mid = {f: f.calc_center_median() for f in island}
+        centre = sum((mid[f] * a for f, a in area.items()), Vector()) / (
+            sum(area.values()) or 1.0
+        )
         for patch in _patches(island):
-            flux = sum(
-                f.calc_area() * f.normal.dot(f.calc_center_median() - centre)
-                for f in patch
-            )
+            flux = sum(area[f] * f.normal.dot(mid[f] - centre) for f in patch)
             if flux < 0:
                 doomed.extend(patch)
                 patches += 1
@@ -133,7 +129,12 @@ def _fill_small_holes(bm, sides):
 
 
 def repair(
-    obj, weld=None, crumb=0.001, hole_sides=8, clear_custom_normals=True, orient="source"
+    obj,
+    weld=None,
+    crumb=0.001,
+    hole_sides=8,
+    clear_custom_normals=True,
+    orient="source",
 ):
     """Repairs obj's mesh in place (see the module docstring) and returns a report of counts.
 
