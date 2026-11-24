@@ -12,6 +12,23 @@ const digestsSchema = z.object({
   fileDigests: z.record(z.string(), z.string()),
 })
 
+/** The paths commits changed between revisions `first` and `last`; null when either is unknown. */
+function committedChanges(
+  ws: Workspace,
+  first: string | null,
+  last: string | null,
+): string[] | null {
+  if (first === last) return []
+  if (first === null || last === null) return null
+  try {
+    return git(ws.root, ['diff', '--no-renames', '--name-only', '-z', first, last])
+      .split('\0')
+      .filter((path) => path !== '')
+  } catch {
+    return null
+  }
+}
+
 /**
  * The paths that differ between provenances `before` and `after` of the checkout: those whose
  * uncommitted state differs, and those a commit between their revisions changed. Null when they
@@ -25,22 +42,7 @@ export function sourceChanges(ws: Workspace, before: unknown, after: unknown): s
   const from = new Map(Object.entries(start.data.fileDigests))
   const to = new Map(Object.entries(end.data.fileDigests))
   const changed = new Set([...from.keys(), ...to.keys()].filter((p) => from.get(p) !== to.get(p)))
-  const [first, last] = [start.data.head, end.data.head]
-  if (first !== last) {
-    if (first === null || last === null) return null
-    try {
-      for (const path of git(ws.root, [
-        'diff',
-        '--no-renames',
-        '--name-only',
-        '-z',
-        first,
-        last,
-      ]).split('\0'))
-        if (path !== '') changed.add(path)
-    } catch {
-      return null
-    }
-  }
-  return [...changed].toSorted()
+  const committed = committedChanges(ws, start.data.head, end.data.head)
+  if (committed === null) return null
+  return [...new Set([...changed, ...committed])].toSorted()
 }
