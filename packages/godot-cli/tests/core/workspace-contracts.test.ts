@@ -105,3 +105,13 @@ it("a changed file's mode is named beside its content's changes", () => {
   f.write('README.md', '# Fixture\n\nMore.\n')
   expect(sourceChanges(f.ws, before, provenance(f.ws))).toEqual(['README.md', 'tools/run.sh'])
 })
+
+it('a file losing only its owner execute bit is named, as git reads that bit', () => {
+  const f = setup({ 'tools/run.sh': 'echo a\n', 'README.md': '# Fixture\n' })
+  chmodSync(join(f.ws.root, 'tools/run.sh'), 0o755)
+  f.write('tools/run.sh', 'echo b\n')
+  const before = provenance(f.ws)
+  chmodSync(join(f.ws.root, 'tools/run.sh'), 0o655)
+  f.write('README.md', '# Fixture\n\nMore.\n')
+  expect(sourceChanges(f.ws, before, provenance(f.ws))).toEqual(['README.md', 'tools/run.sh'])
+})
