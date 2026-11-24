@@ -97,13 +97,20 @@ async function pullLfs(ctx: Context): Promise<void> {
   )
 }
 
-/** The project's own packages (its extensions' dependencies), when it locks some with Bun. */
+/** The Bun lockfiles a project may pin its packages with: the text one, then the older binary one. */
+const bunLockfiles = ['bun.lock', 'bun.lockb'] as const
+
 /**
- * Installs the project's own Bun packages, as its bun.lock pins them, so its tool checks find their
- * tools; nothing without a bun.lock.
+ * Installs the project's own Bun packages, as its lockfile pins them, so its tool checks find their
+ * tools; nothing without a Bun lockfile. On a checkout already installed it is a quick no-op.
+ *
+ * @returns The lockfile it installed from, or why it installed nothing
  */
-export async function installPackages(ctx: Context): Promise<void> {
-  if (!existsSync(join(ctx.ws.root, 'bun.lock'))) return
+export async function installPackages(
+  ctx: Context,
+): Promise<Readonly<{ installed: boolean; lockfile?: string; reason?: string }>> {
+  const lockfile = bunLockfiles.find((name) => existsSync(join(ctx.ws.root, name)))
+  if (lockfile === undefined) return { installed: false, reason: 'No bun.lock or bun.lockb.' }
   requireSuccess(
     await run(['bun', 'install', '--frozen-lockfile', '--ignore-scripts'], {
       cwd: ctx.ws.root,
@@ -112,16 +119,19 @@ export async function installPackages(ctx: Context): Promise<void> {
       log: jobOf(ctx).log('packages'),
     }),
   )
+  return { installed: true, lockfile }
 }
 
 async function setup(ctx: Context): Promise<unknown> {
   await allowDirenv(ctx)
+  // Packages first: they are quick and local, and an LFS pull that fails must not leave the
+  // checkout's tool checks without them too.
+  const packages = await installPackages(ctx)
   await pullLfs(ctx)
-  await installPackages(ctx)
   const hooks = installHooks(ctx.ws)
   ignoreGenerated(ctx)
   const mcp = await installMcp(ctx)
-  return { import: await importProject(ctx), mcp, hooks }
+  return { import: await importProject(ctx), packages, mcp, hooks }
 }
 
 define({
@@ -134,7 +144,7 @@ define({
 define({
   name: 'setup',
   description:
-    "Ready a clone or worktree: the project's own Bun packages (when it has a bun.lock), LFS, the commit and merge hooks, MCP host registration, ignored folders and the import cache. For a fresh checkout, it can seed from a completed import at the same commit and then validates the cache with Godot. Run it once in each new checkout, first: until it has, the operations that start Godot (verify, test, scenario run, engine run, play, merge) refuse it with SETUP_REQUIRED. It also recovers a checkout a run before it imported with LFS pointers (see import).",
+    "Ready a clone or worktree: the project's own Bun packages (bun install --frozen-lockfile, when it has a bun.lock or bun.lockb; reported as packages), LFS (git lfs pull, after the packages), the commit and merge hooks, MCP host registration, ignored folders and the import cache. For a fresh checkout, it can seed from a completed import at the same commit and then validates the cache with Godot. Run it once in each new checkout, first: until it has, the operations that start Godot (verify, test, scenario run, engine run, play, merge) refuse it with SETUP_REQUIRED. It also recovers a checkout a run before it imported with LFS pointers (see import).",
   schema: z.object({}).strict(),
   job: true,
   exclusive: true,
