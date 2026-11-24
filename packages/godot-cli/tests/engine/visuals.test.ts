@@ -91,7 +91,7 @@ it.skipIf(!magick)(
     const images = ['.tmp/a.png', '.tmp/b.png']
     for (const pass of ['first', 'redraw']) {
       const result = await execute('image sheet', { out: '.tmp/sheet.png', images }, root)
-      expect(result.error, pass).toBeNull()
+      expect({ pass, error: result.error }).toEqual({ pass, error: null })
     }
     const refused = await execute('image sheet', { out: '.tmp/a.png', images }, root)
     expect(refused.error?.code).toBe('OUTPUT_EXISTS')
