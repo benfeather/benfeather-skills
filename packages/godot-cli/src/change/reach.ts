@@ -1,0 +1,118 @@
+// What a change set reaches: everything, the paths Godot loads, or nothing, and why.
+
+import { basename } from 'node:path'
+
+import type { ChangeSet, PathChange, Workspace } from 'dev-runtime'
+
+import { gutAddon } from '../game-tests/run.ts'
+import { classDeclaration } from '../import/class-cache.ts'
+import { concludingMerge } from '../setup/concluding-merge.ts'
+import { engineRootFile } from '../verify/staged.ts'
+import { loadedAfter, loadedBefore } from './loads.ts'
+
+/**
+ * What a change set reaches: everything, when its reach can't be settled from the files alone; the
+ * changed paths Godot loads, beside those it doesn't; or nothing, saying why.
+ */
+export type Reach =
+  | { readonly kind: 'everything'; readonly reason: string; readonly set: ChangeSet }
+  | {
+      readonly kind: 'paths'
+      readonly loaded: readonly PathChange[]
+      readonly unloaded: readonly PathChange[]
+      readonly set: ChangeSet
+    }
+  | { readonly kind: 'empty'; readonly reason: string; readonly set: ChangeSet }
+
+const shown = 5
+
+/** The paths in words, the first few by name. */
+export function listed(paths: readonly string[]): string {
+  const more = paths.length > shown ? ` and ${paths.length - shown} more` : ''
+  return `${paths.slice(0, shown).join(', ')}${more}`
+}
+
+/** The class a script declares in its text, if any. */
+const declared = (text: string | undefined) =>
+  text === undefined ? undefined : classDeclaration.exec(text)?.[1]
+
+/** Why a path, on either side of a change, reaches everything by where it lies. */
+function placeReason(path: string): string | undefined {
+  if (!path.includes('/') && engineRootFile.test(path))
+    return `${path} is a project file every run reads`
+  if (path.startsWith(gutAddon)) return `${path} is in GUT, which runs every test`
+  if (basename(path) === '.gdignore')
+    return `${path} hides or shows its folder to Godot, changing what it imports`
+  return undefined
+}
+
+/** Why a change takes away or retypes a file a run could have loaded. */
+function goneReason(ws: Workspace, set: ChangeSet, change: PathChange): string | undefined {
+  const { path, difference, entry } = change
+  const old = change.from ?? path
+  if (difference === 'deleted' || difference === 'renamed')
+    return loadedBefore(ws, set, old)
+      ? `${old} was ${difference === 'deleted' ? 'deleted' : `moved to ${path}`}, and a run could load it`
+      : undefined
+  const retyped = entry.before !== undefined && entry.after !== entry.before
+  return retyped && loadedBefore(ws, set, path)
+    ? `${path} changed from a ${entry.before} to a ${entry.after ?? 'nothing'}`
+    : undefined
+}
+
+/** Why a modified file Godot loads reaches everything: a new uid or class_name. */
+function renameReason(set: ChangeSet, { path, difference }: PathChange): string | undefined {
+  if (difference !== 'modified') return undefined
+  if (path.endsWith('.uid')) return `${path} gives a new uid`
+  const before = declared(set.text(path, 'before'))
+  return path.endsWith('.gd') && before !== declared(set.text(path, 'after'))
+    ? `${path} changes its class_name`
+    : undefined
+}
+
+/** Why one change reaches everything, if it does. */
+function everythingReason(
+  ws: Workspace,
+  set: ChangeSet,
+  change: PathChange,
+  memo: Map<string, boolean>,
+): string | undefined {
+  const sides = change.from === undefined ? [change.path] : [change.from, change.path]
+  for (const side of sides) {
+    const reason = placeReason(side)
+    if (reason !== undefined) return reason
+  }
+  if (change.entry.before === 'submodule' || change.entry.after === 'submodule')
+    return `${change.path} is a submodule, whose changed files the change doesn't name`
+  return (
+    goneReason(ws, set, change) ??
+    (loadedAfter(ws, change.path, memo) ? renameReason(set, change) : undefined)
+  )
+}
+
+/** Whether a merge is being committed in the checkout the set lists. */
+const merging = (ws: Workspace, set: ChangeSet) =>
+  set.merging.length > 0 || (set.source.kind !== 'between' && concludingMerge(ws))
+
+/**
+ * What the change set reaches. Everything for a merge being committed, a project file, GUT, a
+ * submodule, an added or deleted .gdignore, a file a run could load deleted, moved or retyped
+ * (judged on the before side), or a new uid or class_name; else the changed paths Godot loads, or
+ * nothing when it loads none of them (or the set is empty), saying why.
+ */
+export function reachOf(ws: Workspace, set: ChangeSet): Reach {
+  if (set.emptyReason !== undefined) return { kind: 'empty', reason: set.emptyReason, set }
+  if (merging(ws, set)) return { kind: 'everything', reason: 'a merge is being committed', set }
+  const memo = new Map<string, boolean>()
+  for (const change of set.paths) {
+    const reason = everythingReason(ws, set, change, memo)
+    if (reason !== undefined) return { kind: 'everything', reason, set }
+  }
+  const loads = (change: PathChange) =>
+    change.difference !== 'deleted' && loadedAfter(ws, change.path, memo)
+  const loaded = set.paths.filter((change) => loads(change))
+  const unloaded = set.paths.filter((change) => !loads(change))
+  if (loaded.length > 0) return { kind: 'paths', loaded, unloaded, set }
+  const names = listed(unloaded.map((change) => change.path))
+  return { kind: 'empty', reason: `Godot loads none of: ${names}`, set }
+}
