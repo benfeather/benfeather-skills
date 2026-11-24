@@ -71,7 +71,7 @@ export function changedFiles(ws: Workspace, base?: string): string[] {
 }
 
 /**
- * A digest of one changed path as it is now: its kind, and a file's executable bit and content, a
+ * A digest of one changed path as it is now: its kind, and a file's execute bits and content, a
  * link's target, or git's diff of a folder (a submodule), so a change of any shows in it.
  */
 function pathDigest(ws: Workspace, path: string): string {
@@ -82,7 +82,7 @@ function pathDigest(ws: Workspace, path: string): string {
   if (stat.isSymbolicLink()) return hash.update(`link\0${readlinkSync(full)}`).digest('hex')
   if (stat.isFile())
     return hash
-      .update(`file\0${(stat.mode & 0o111) === 0 ? '-' : 'x'}\0`)
+      .update(`file\0${(stat.mode & 0o111).toString(8)}\0`)
       .update(readFileSync(full))
       .digest('hex')
   hash.update('folder\0')
