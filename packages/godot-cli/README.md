@@ -81,6 +81,8 @@ define({
 
 A project's operation defined with `job: true` is exclusive unless it says `exclusive: false`: like the built-in ones, it holds the checkout lease while it runs, so `job start` queues it (state `queued`) behind the checkout's other jobs, and the `godot-dev` commands it starts with `ctx.env` (an `engine run`) take the lease it holds rather than wait on it. It also takes `--mode gpu`, so the GPU captures it starts inherit the GPU rather than fail `GPU_NOT_INHERITED`; one whose own schema has a `mode` field keeps that field and gets no `--mode gpu`, so rename the field to give it GPU captures.
 
+A project's operation whose job runs only the game, reading no Markdown file, says `readsMarkdown: false`, which its job records. `evidence pin` (and so `merge`) then keeps the job's evidence when only `.md` files changed while it ran, as when an agent edits docs during a long sweep; a change to any other file still refuses it, as it does every job without the flag.
+
 An extension adds a step to the gate (`verify`, and so the commit hook) with `defineVerifyStep`:
 
 ```ts

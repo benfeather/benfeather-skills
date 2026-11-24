@@ -75,7 +75,7 @@ function ignored(ws: Workspace, base: string, path: string): boolean {
  * Whether a run could load the file: a test, run by its path, or one outside the hidden and
  * .gdignore'd folders that Godot imported (an .import beside it at the base) or loads natively.
  */
-export function couldLoad(ws: Workspace, base: string, path: string): boolean {
+function couldLoad(ws: Workspace, base: string, path: string): boolean {
   if (path.startsWith('tests/')) return true
   if (!visible(path) || ignored(ws, base, path)) return false
   if (atBase(ws, base, `${path}.import`)) return true

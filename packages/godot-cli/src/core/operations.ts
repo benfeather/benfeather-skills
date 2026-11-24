@@ -60,6 +60,7 @@ export interface Operation {
   readonly leaseWaitMs: (input: unknown) => number
   readonly dev: boolean
   readonly needs: RoomNeeds
+  readonly readsMarkdown: boolean
   readonly inspectOnly: (input: unknown) => boolean
   readonly handler: (context: Context, input: unknown) => Promise<unknown>
   readonly text?: (data: unknown) => string
@@ -99,6 +100,12 @@ export type Definition<S extends z.ZodRawShape> = Readonly<{
   dev?: boolean
   /** What its job needs free before it starts: room on the disk, memory for Godot. */
   needs?: RoomNeeds
+  /**
+   * Whether its job's run could read a Markdown file; default true. Set false on one that runs only
+   * the game (Godot reads no `.md`), so `evidence pin` keeps its job past a doc edited while it
+   * ran.
+   */
+  readsMarkdown?: boolean
   inspectOnly?: (input: z.output<z.ZodObject<S>>) => boolean
   handler: (context: Context, input: z.output<z.ZodObject<S>>) => unknown
   /** Renders a successful result as plain text; the generic renderer applies otherwise. */
@@ -126,6 +133,7 @@ export function define<S extends z.ZodRawShape>(options: Definition<S>): void {
     },
     dev: options.dev ?? false,
     needs: options.needs ?? {},
+    readsMarkdown: options.readsMarkdown ?? true,
     inspectOnly: (input) => options.inspectOnly?.(options.schema.parse(input)) ?? false,
     handler: async (context, input) => await options.handler(context, options.schema.parse(input)),
     ...(options.text ? { text: options.text } : {}),
@@ -173,8 +181,11 @@ function resolveOperation(
  * The job's record, written before it waits for the checkout lease, so job start returns its ID at
  * once and job list, job wait and job cancel find it while it is queued.
  */
-function recordJob(ws: Workspace, name: string, data: unknown, queued: boolean): Job {
-  const job = startJob(ws, name, data, queued)
+function recordJob(ws: Workspace, operation: Operation, data: unknown): Job {
+  const job = startJob(ws, operation.name, data, {
+    queued: operation.exclusive,
+    readsMarkdown: operation.readsMarkdown,
+  })
   announceJob(job)
   return job
 }
@@ -261,7 +272,7 @@ export async function execute(
     const { operation, data, inspectOnly } = resolveOperation(name, input)
     own = operation.name
     if (!inspectOnly) assertRoom(ws, operation.needs)
-    if (operation.job && !inspectOnly) job = recordJob(ws, own, data, operation.exclusive)
+    if (operation.job && !inspectOnly) job = recordJob(ws, operation, data)
     // A job that job start queued waits its turn however long that takes.
     const waitMs = inLine ? Number.POSITIVE_INFINITY : operation.leaseWaitMs(data)
     if (!inspectOnly)

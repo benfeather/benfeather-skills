@@ -80,6 +80,7 @@ define({
   schema: scenarioInput,
   positional: ['names'],
   job: true,
+  readsMarkdown: false,
   needs: { disk: true, memory: true },
   exclusive: true,
   dev: true,

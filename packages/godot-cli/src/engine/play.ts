@@ -97,6 +97,7 @@ define({
     })
     .strict(),
   job: true,
+  readsMarkdown: false,
   dev: true,
   handler: play,
 })

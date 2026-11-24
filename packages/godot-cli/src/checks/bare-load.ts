@@ -142,6 +142,7 @@ define({
     .strict(),
   positional: ['files'],
   job: true,
+  readsMarkdown: false,
   needs: { memory: true },
   exclusive: true,
   dev: true,

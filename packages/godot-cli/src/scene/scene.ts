@@ -288,6 +288,7 @@ define({
     .strict(),
   positional: ['scene'],
   job: true,
+  readsMarkdown: false,
   exclusive: true,
   needs: { memory: true },
   dev: true,

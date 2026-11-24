@@ -141,6 +141,7 @@ define({
   schema: stressInput,
   positional: ['name'],
   job: true,
+  readsMarkdown: false,
   needs: { memory: true },
   exclusive: true,
   dev: true,

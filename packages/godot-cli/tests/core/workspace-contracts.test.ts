@@ -1,5 +1,5 @@
 import '../../src/registry.ts'
-import { appendFileSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -95,4 +95,13 @@ it('a file moved with git mv is named at both paths', () => {
   const before = provenance(f.ws)
   git(f.ws.root, ['mv', 'game/a.gd', 'game/b.gd'])
   expect(sourceChanges(f.ws, before, provenance(f.ws))).toEqual(['game/a.gd', 'game/b.gd'])
+})
+
+it("a changed file's mode is named beside its content's changes", () => {
+  const f = setup({ 'tools/run.sh': 'echo a\n', 'README.md': '# Fixture\n' })
+  f.write('tools/run.sh', 'echo b\n')
+  const before = provenance(f.ws)
+  chmodSync(join(f.ws.root, 'tools/run.sh'), 0o755)
+  f.write('README.md', '# Fixture\n\nMore.\n')
+  expect(sourceChanges(f.ws, before, provenance(f.ws))).toEqual(['README.md', 'tools/run.sh'])
 })
