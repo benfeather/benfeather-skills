@@ -10,7 +10,7 @@ import {
 } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { provenance } from 'dev-runtime'
+import { mark } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { exportPresets } from '../../src/builds/builds.ts'
@@ -81,9 +81,9 @@ it('a game without Git, a package, Nix or a profile uses portable defaults', asy
   expect(config(ws).extensions).toEqual([])
   expect((await execute('scenario list', {}, root)).data).toEqual({})
   expect((await execute('hooks install', {}, root)).data).toMatchObject({ installed: false })
-  const before = provenance(ws)
+  const before = mark(ws)
   writeFileSync(join(root, 'new.gd'), 'extends Node\n')
-  expect(provenance(ws)).not.toEqual(before)
+  expect(mark(ws)).not.toEqual(before)
 })
 it('profiles reject typos and expose the same schema used by config loading', () => {
   const root = game()

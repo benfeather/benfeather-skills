@@ -1,14 +1,21 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, dirname, relative, resolve } from 'node:path'
 
-import { files, git, changedFiles, ToolError, type Workspace } from 'dev-runtime'
+import { changeSet, type ChangeSource, files, git, ToolError, type Workspace } from 'dev-runtime'
 import { z } from 'zod'
 
-import { baseOf, firstParty, localPath } from '../core/context.ts'
+import { firstParty, localPath } from '../core/context.ts'
 import { define } from '../core/operations.ts'
 import { auditAssets } from './asset-audit.ts'
 import { markdown, walk } from './markdown.ts'
 import { checkLibrary, checkNames } from './names.ts'
+
+/** The paths `source` changes that the checkout still holds. */
+function changedPaths(ws: Workspace, source: ChangeSource): string[] {
+  return changeSet(ws, source)
+    .paths.filter((change) => change.difference !== 'deleted')
+    .map((change) => change.path)
+}
 
 /**
  * The first-party files a check covers among those given, those changed (--changed: against HEAD),
@@ -28,9 +35,9 @@ export function selectFiles(
     ? input.files.map((p) => relative(ws.root, localPath(ws, p, true)))
     : since === undefined
       ? input.changed === true
-        ? changedFiles(ws)
+        ? changedPaths(ws, { kind: 'uncommitted' })
         : files(ws)
-      : changedFiles(ws, baseOf(ws, since))
+      : changedPaths(ws, { kind: 'since', ref: since })
   const kept = selected
     .filter((p) => firstParty(p) && predicate(p))
     .map((path) => {

@@ -13,7 +13,8 @@ import {
   inspectJob,
   sealedHashes,
   type JobRecord,
-  sourceChanges,
+  changeSet,
+  readMark,
 } from 'dev-runtime'
 import { z } from 'zod'
 
@@ -33,12 +34,28 @@ export interface PinOptions {
 const namedCount = 10
 
 /**
+ * The paths that differ between the marks the job took when it began and ended; null when its
+ * record can't name them: a mark from before per-path digests, an end that couldn't be read, or a
+ * commit this repository no longer has.
+ */
+function markedChanges(ws: Workspace, job: Readonly<JobRecord>): string[] | null {
+  try {
+    const from = readMark(job.provenance)
+    const to = readMark(job.finalProvenance)
+    return changeSet(ws, { kind: 'between', from, to }).paths.map((change) => change.path)
+  } catch (error) {
+    if (error instanceof ToolError) return null
+    throw error
+  }
+}
+
+/**
  * The paths changed while the job ran that it could have read: every one, or for a job whose
  * operation declared it reads no Markdown, every one but a `.md`. Null when its record can't name
  * them, as a record from before per-path digests can't, or when no path accounts for the change.
  */
 function changesRead(ws: Workspace, job: Readonly<JobRecord>): string[] | null {
-  const changed = sourceChanges(ws, job.provenance, job.finalProvenance)
+  const changed = markedChanges(ws, job)
   if (changed === null || changed.length === 0) return null
   return job.readsMarkdown === false ? changed.filter((path) => !path.endsWith('.md')) : changed
 }

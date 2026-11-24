@@ -109,8 +109,7 @@ it('a record from before per-file digests is refused without names', () => {
   const job = passedAcross(f.ws, noMarkdown, () => {
     f.write('docs/a.md', '# A\n')
   })
-  const { fileDigests: _, ...old } = job.record.provenance as Record<string, unknown>
-  job.record.provenance = old
+  job.record.provenance = { head: null, dirty: true, contentHash: 'old', changedFiles: [] }
   job.finish('passed', null)
   expect(() => pinEvidence(f.ws, [job.record.id])).toThrow('while it ran; verify')
 })
