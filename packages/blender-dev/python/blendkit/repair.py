@@ -6,7 +6,8 @@ Winding (orient="source", the default) keeps the source's own: the mesh splits i
 patches, regions whose neighbouring faces agree on winding, and a patch is turned only when it
 faces inward on balance, its area-weighted normals pointing towards its island's centre (for a
 whole closed island, a negative signed volume). A stray flipped face or an inside-out island is
-turned; a fold or a self-intersecting shell whose faces each point outward is kept.
+turned; a fold or a self-intersecting shell whose faces each point outward is kept, and so is an
+open island of one patch (a card, a dish facing into itself), which has no inside to face.
 bmesh.ops.recalc_face_normals (orient="recalc") instead makes each island consistent and guesses
 its outward side, which a Tripo soup defeats: welded folds join shells wound opposite ways, so
 it turns whole shells inside out.
@@ -99,12 +100,17 @@ def _turn_inward_patches(bm):
     doomed = []
     patches = 0
     for island in measure.islands(bm):
+        winding = _patches(island)
+        # One patch with an open edge has no inside to face: a card's or a dish's side is the
+        # source's own, so it keeps it.
+        if len(winding) == 1 and any(e.is_boundary for f in island for e in f.edges):
+            continue
         area = {f: f.calc_area() for f in island}
         mid = {f: f.calc_center_median() for f in island}
         centre = sum((mid[f] * a for f, a in area.items()), Vector()) / (
             sum(area.values()) or 1.0
         )
-        for patch in _patches(island):
+        for patch in winding:
             flux = sum(area[f] * f.normal.dot(mid[f] - centre) for f in patch)
             if flux < 0:
                 doomed.extend(patch)

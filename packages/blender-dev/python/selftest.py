@@ -14,8 +14,8 @@ surface through itself, a black or a transparent texture patch, a lopsided box u
 --symmetric) must fail exactly their gate and report a location near the break. Then bakes a high
 sphere onto a low one and checks the images aren't black, exports and re-imports a GLB (and a
 rig crouched by its action, which must measure at rest; a standing and a hung box under each
-pivot), checks repair keeps a fold's winding and turns an inside-out copy, normalizes an import,
-checks an
+pivot), checks repair keeps a fold's and an open dish's winding and turns an inside-out copy,
+normalizes an import, checks an
 unmeasured coplanar_overlaps reads SKIP, reduces a mesh both ways, remeshes past QuadriFlow's
 short-edge refusal, renders a small sheet and a close-up (--focus) sheet. Prints PASS/FAIL per check; exits 1 if any fail.
 
@@ -362,6 +362,23 @@ def _winding_soup(name, inside_out=False):
     return scene.link(bpy.data.objects.new(name, me))
 
 
+def _dish(name):
+    """An open bowl, the lower half of a sphere, wound to face into itself (up, at its centre):
+    one winding patch with an open rim, whose facing is the source's to keep."""
+    import bmesh
+    import bpy
+    from blendkit import scene
+
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=8, radius=1.0)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z > 1e-4], context="VERTS")
+    bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    return scene.link(bpy.data.objects.new(name, me))
+
+
 def _normals(obj):
     return [p.normal.copy() for p in obj.data.polygons]
 
@@ -392,6 +409,12 @@ def test_repair_winding():
         if a.dot(b) < 0
     )
     assert not turned_back, "%d faces left inside out" % turned_back
+    dish = _dish("dish")
+    dish_before = _normals(dish)
+    kept_dish = repair.repair(dish, hole_sides=0)
+    assert kept_dish["flipped_faces"] == 0 and all(
+        a.dot(b) > 0 for a, b in zip(dish_before, _normals(dish), strict=True)
+    ), "dish facing into itself turned: %s" % repair.summary(kept_dish)
     return (
         "kept all %d faces (recalc turns %d); inside-out copy turned %d in %d patches"
         % (
