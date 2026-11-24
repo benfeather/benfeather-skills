@@ -1,4 +1,5 @@
 // The change sets git lists for each source, on real repositories.
+import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { expect, it, vi } from 'vitest'
@@ -133,6 +134,24 @@ it('a merge being committed names the heads it brings in, and none otherwise', (
   const set = changeSet(r.ws, { kind: 'staged' })
   expect(set.merging).toEqual([other])
   expect(listed(set)).toEqual(['added b.txt'])
+})
+
+it("a merge committing at once names its heads from git's GITHEAD variables, as pre-merge-commit sees them", () => {
+  const r = repo({ 'a.txt': 'a\n' })
+  r.git(['switch', '-qc', 'other'])
+  r.write('b.txt', 'b\n')
+  const other = r.commit('Other')
+  r.git(['switch', '-q', 'main'])
+  r.git(['merge', '--no-commit', '--no-ff', '-q', 'other'])
+  // Git runs pre-merge-commit before it writes MERGE_HEAD, naming each head in GITHEAD_<commit>.
+  rmSync(join(r.ws.root, '.git', 'MERGE_HEAD'))
+  expect(changeSet(r.ws, { kind: 'staged' }).merging).toEqual([])
+  vi.stubEnv(`GITHEAD_${other}`, 'other')
+  try {
+    expect(changeSet(r.ws, { kind: 'staged' }).merging).toEqual([other])
+  } finally {
+    vi.unstubAllEnvs()
+  }
 })
 
 it('an empty set says why and how to get a change, for each source', () => {

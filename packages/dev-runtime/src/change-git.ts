@@ -84,10 +84,18 @@ export function commitOf(ws: Workspace, ref: string): string {
   return run.out.trim()
 }
 
-/** The heads a merge being committed brings in (MERGE_HEAD's); none outside a merge. */
+/** A variable git sets in a merge's hooks for each head it brings in, named for the commit. */
+const mergeHeadVariable = /^GITHEAD_([\da-f]{40}|[\da-f]{64})$/u
+
+/**
+ * The heads a merge being committed brings in: MERGE_HEAD's, or under the pre-merge-commit hook,
+ * which git runs before it writes MERGE_HEAD, those its GITHEAD_<commit> variables name. None
+ * outside a merge.
+ */
 export function mergeHeads(ws: Workspace): string[] {
   const file = resolve(ws.root, gitOut(ws, ['rev-parse', '--git-path', 'MERGE_HEAD']).trim())
-  return existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : []
+  if (existsSync(file)) return readFileSync(file, 'utf8').split('\n').filter(Boolean)
+  return Object.keys(process.env).flatMap((name) => mergeHeadVariable.exec(name)?.[1] ?? [])
 }
 
 /** The entry a git mode names; none for the zero mode of a missing side. */
