@@ -11,8 +11,8 @@ import { scratchWritten, testScratch } from './scratch.ts'
 import { selectTests } from './select.ts'
 
 /**
- * Runs the named tests, or every one, through GUT; a selection by change narrows every one to
- * those it names, and the result's note says how many ran and why.
+ * Runs the named tests, or every one, through GUT; a selection by change narrows every one to those
+ * it names, and the result's note says how many ran and why.
  */
 export async function runTests(
   ctx: Context,

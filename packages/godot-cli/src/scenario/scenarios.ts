@@ -1,8 +1,3 @@
-import { ToolError } from 'dev-runtime'
-
-import { refuseNamedWith } from '../change/flags.ts'
-import { selectByChange } from '../change/select.ts'
-import { targets } from '../change/targets.ts'
 import { define, type Context } from '../core/operations.ts'
 import { stepFps, type Pacing } from './pacing.ts'
 import { scenarioInput, scenarioPlan, runRender, type Plan, type ScenarioInput } from './plan.ts'
@@ -16,6 +11,7 @@ import {
 } from './refusals.ts'
 import { scenarioTally, scenarioText, type ScenarioResults } from './report.ts'
 import { scenarioReuse } from './reuse.ts'
+import { scenariosToPlay } from './run-selection.ts'
 import { scopeShotFolder, shotFolderStems } from './shot-folder.ts'
 import { eachInTurn } from './turns.ts'
 
@@ -91,19 +87,11 @@ define({
   inspectOnly: (input) => input.plan,
   leaseWaitMs: (input) => input.wait * 1000,
   handler: (ctx, input) => {
-    refuseNamedWith(input.names.length > 0, input, 'scenario names')
-    const selection = selectByChange(ctx, input, targets.checkScenarios)
-    if (selection === undefined) {
-      if (input.names.length === 0)
-        throw new ToolError(
-          'INVALID_ARGUMENT',
-          'scenario run was given nothing to play: name a scenario or suite, or give --changed or --since REF for the check scenarios a change affects.',
-        )
-      return runScenarios(ctx, input)
-    }
-    if (selection.names.length > 0) return runScenarios(ctx, { ...input, names: selection.names })
-    const none = `PASS: no check scenario to play, ${selection.line}`
-    return Promise.resolve(input.plan ? [] : ({ result: none, runs: [] } satisfies ScenarioResults))
+    const toPlay = scenariosToPlay(ctx, input)
+    if ('names' in toPlay) return runScenarios(ctx, { ...input, names: toPlay.names })
+    return Promise.resolve(
+      input.plan ? [] : ({ result: toPlay.none, runs: [] } satisfies ScenarioResults),
+    )
   },
   tally: scenarioTally,
   text: scenarioText,

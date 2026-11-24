@@ -6,7 +6,7 @@ import { execute } from '../../src/core/operations.ts'
 import { renderResult } from '../../src/core/render.ts'
 import { chooseScenarios } from '../../src/extensions/merge/merge-scenarios.ts'
 import { jobRequest } from '../../src/jobs/start.ts'
-import { affectedScenarios } from '../../src/scenario/affected.ts'
+import { affectedScenarios } from '../../src/scenario/affected-scenarios.ts'
 import { useFixtures } from '../support/fixtures.ts'
 
 const setup = useFixtures()

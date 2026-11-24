@@ -1,0 +1,162 @@
+// Which scenarios a set of changed paths affects: by declared coverage, by what each run loads,
+// and by the manifest entries a change edits. Pure but for reading the checkout's files.
+
+import { isDeepStrictEqual } from 'node:util'
+
+import { readJson, type Workspace } from 'dev-runtime'
+
+import { config } from '../core/config.ts'
+import { localPath } from '../core/context.ts'
+import { loadable, reached, referenceGraph, sourceOf } from '../game-tests/reference-graph.ts'
+import type { RecipeView, RecipeViews } from './recipes.ts'
+
+/** Whether a recipe's script or declared coverage includes a path. */
+const covers = (recipe: RecipeView, path: string) =>
+  [recipe.script, ...recipe.covers].some(
+    (prefix) => path === prefix || path.startsWith(prefix.replace(/\/$/u, '') + '/'),
+  )
+
+/**
+ * The selected checks with their files, the files every or no check loads, and the sweeps whose
+ * coverage includes a file.
+ */
+export interface Affected {
+  readonly scenarios: readonly { readonly name: string; readonly files: readonly string[] }[]
+  readonly everyScenario: readonly string[]
+  /** The checks added for files loaded by every scenario. Omitted when there are no such files. */
+  readonly everyScenarioFallback?: 'smoke' | 'all'
+  readonly noScenario: readonly string[]
+  readonly sweeps: readonly { readonly name: string; readonly files: readonly string[] }[]
+}
+
+/** Each name with the paths `matches` gives it, in the order the paths came. */
+export function byName(
+  paths: readonly string[],
+  matches: (path: string) => readonly string[],
+): { name: string; files: string[] }[] {
+  const hits = new Map<string, string[]>()
+  for (const path of paths)
+    for (const name of matches(path)) hits.set(name, [...(hits.get(name) ?? []), path])
+  return [...hits].map(([name, files]) => ({ name, files }))
+}
+
+/** The recipes' names whose script or covers include the path. */
+export const covering = (recipes: RecipeViews, path: string): string[] =>
+  Object.entries(recipes)
+    .filter(([, recipe]) => covers(recipe, path))
+    .map(([name]) => name)
+
+/** The profile rules for selecting checks beyond what a run loads. */
+export interface Apart {
+  /** Whether the path is a unit test: test --changed runs it, and no scenario loads it. */
+  readonly unitTest: (path: string) => boolean
+  /** The scenario manifest's path, which the runner reads and no game file loads. */
+  readonly manifest?: string | undefined
+  /** The recipes whose manifest entries the change added or changed; asked for the manifest only. */
+  readonly edited: () => readonly string[]
+  /** The suite to add for files every check loads. */
+  readonly smoke?: readonly string[] | undefined
+}
+
+/** A file's text before the change; none where the change added it. */
+export type BeforeText = (path: string) => string | undefined
+
+/** The names of the manifest's entries that differ from, or are missing in, its text before. */
+function editedRecipes(ws: Workspace, before: BeforeText, manifest: string): string[] {
+  const now = readJson<Record<string, unknown>>(localPath(ws, manifest, true))
+  const text = before(manifest)
+  // New since the change began: every entry is.
+  const was = text === undefined ? {} : (JSON.parse(text) as Record<string, unknown>)
+  return Object.keys(now).filter((name) => !isDeepStrictEqual(now[name], was[name]))
+}
+
+/**
+ * The selection rules for this checkout: its GUT tests, its smoke suite and its scenario manifest,
+ * whose entries changed since the text `before` gives are the recipes it affects.
+ */
+export function apartIn(ws: Workspace, before: BeforeText): Apart {
+  const { tests, scenarios } = config(ws)
+  const manifest = scenarios?.manifest
+  let edited: readonly string[] | undefined
+  return {
+    unitTest: (path) => path.startsWith(`${tests.directory}/`) && path.endsWith(tests.suffix),
+    manifest,
+    edited: () => (edited ??= manifest === undefined ? [] : editedRecipes(ws, before, manifest)),
+    smoke: scenarios?.suites['smoke'],
+  }
+}
+
+/** The recipes affected by a unit test or the manifest. Other paths use coverage and loads. */
+function apartFromLoads(group: RecipeViews, path: string, apart: Apart): string[] | undefined {
+  if (apart.unitTest(path)) return []
+  if (path === apart.manifest) return apart.edited().filter((name) => name in group)
+  return undefined
+}
+
+/** Each scenario's name with the files it loads: what Godot can load of its run's reach. */
+export type Loads = ReadonlyMap<string, ReadonlySet<string>>
+
+/** The scenarios that load a file, or `every` when they all do and there are several. */
+function loaders(path: string, loads: Loads): string[] | 'every' {
+  const names = [...loads].filter(([, files]) => files.has(sourceOf(path))).map(([name]) => name)
+  return loads.size > 1 && names.length === loads.size ? 'every' : names
+}
+
+/**
+ * Select checks by declared coverage or by loads when no check covers the path. For a file every
+ * check loads, add the smoke suite (or all checks) to its declared matches. Sweeps are listed
+ * separately by coverage.
+ */
+export function affectedScenarios(
+  paths: readonly string[],
+  recipes: RecipeViews,
+  loading: (checks: RecipeViews) => Loads,
+  apart: Apart,
+): Affected {
+  const checks = Object.fromEntries(Object.entries(recipes).filter(([, r]) => r.sweep !== true))
+  const sweeps = Object.fromEntries(Object.entries(recipes).filter(([, r]) => r.sweep === true))
+  const smoke = apart.smoke?.filter((name) => Object.hasOwn(checks, name)) ?? []
+  const fallback = smoke.length > 0 ? 'smoke' : 'all'
+  const fallbackNames = fallback === 'smoke' ? smoke : Object.keys(checks)
+  const everyScenario: string[] = []
+  const noScenario: string[] = []
+  let loads: Loads | undefined
+  const scenarios = byName(paths, (path) => {
+    const selected = apartFromLoads(checks, path, apart)
+    const loaded = selected ?? loaders(path, (loads ??= loading(checks)))
+    if (loaded === 'every') {
+      everyScenario.push(path)
+      return [...new Set([...fallbackNames, ...covering(checks, path)])]
+    }
+    const covered = selected ?? covering(checks, path)
+    const names = covered.length > 0 ? covered : loaded
+    if (names.length === 0) noScenario.push(path)
+    return names
+  })
+  return {
+    scenarios,
+    everyScenario,
+    ...(everyScenario.length > 0 ? { everyScenarioFallback: fallback } : {}),
+    noScenario,
+    sweeps: byName(paths, (path) => apartFromLoads(sweeps, path, apart) ?? covering(sweeps, path)),
+  }
+}
+
+/**
+ * What each scenario's run loads, from the reference graph `test --changed` reads: the autoloads,
+ * the runner and the driver, and all they load, less what Godot can't load.
+ */
+export function scenarioLoads(ws: Workspace, recipes: RecipeViews): Loads {
+  const graph = referenceGraph(ws)
+  const runner = config(ws).scenarios?.runner
+  const memo = new Map<string, boolean>()
+  const starts = ['project.godot', ...(runner === undefined ? [] : [runner])]
+  return new Map(
+    Object.entries(recipes).map(([name, recipe]) => [
+      name,
+      new Set(
+        [...reached(graph, [...starts, recipe.script])].filter((path) => loadable(ws, path, memo)),
+      ),
+    ]),
+  )
+}

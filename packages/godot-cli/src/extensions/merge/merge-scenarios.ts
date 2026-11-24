@@ -8,7 +8,7 @@ import {
   apartIn,
   scenarioLoads,
   type Affected,
-} from '../../scenario/affected.ts'
+} from '../../scenario/affected-scenarios.ts'
 import { scenarioRecipes } from '../../scenario/recipes.ts'
 
 /** The scenarios merge plays on a branch before it lands, and why. */

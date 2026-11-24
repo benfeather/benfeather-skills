@@ -55,8 +55,7 @@ define({
   handler: (ctx, input) => {
     // --changed beside names, which it never narrows, stays allowed.
     refuseNamedWith(input.names.length > 0, { since: input.since }, 'test names')
-    const selection =
-      input.names.length > 0 ? undefined : selectByChange(ctx, input, targets.tests)
+    const selection = input.names.length > 0 ? undefined : selectByChange(ctx, input, targets.tests)
     return runTests(
       ctx,
       input.names,

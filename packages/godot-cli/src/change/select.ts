@@ -3,7 +3,7 @@
 import { changeSet } from 'dev-runtime'
 
 import type { Context } from '../core/operations.ts'
-import { changeSourceOf, noUncommitted, type ChangeFlags } from './flags.ts'
+import { changeSourceOf, noUncommitted, refuseNamedWith, type ChangeFlags } from './flags.ts'
 import { listed, reachOf, type Reach } from './reach.ts'
 
 /** What a target set is asked within: the operation's context and the change's reach. */
@@ -31,7 +31,10 @@ export interface Selection<T> {
 }
 
 /** Why a reach of nothing selects nothing, in the flags' own words for an empty --changed. */
-export function nothingReason(ctx: Context, reach: Reach & { kind: 'empty' }): string {
+export function nothingReason(
+  ctx: Context,
+  reach: Extract<Reach, { readonly kind: 'empty' }>,
+): string {
   const { set } = reach
   return set.paths.length === 0 && set.source.kind === 'uncommitted'
     ? noUncommitted(ctx.ws.root)
@@ -42,14 +45,13 @@ export function nothingReason(ctx: Context, reach: Reach & { kind: 'empty' }): s
 function byPaths<T>(scope: Scope, targets: Targets<T>, every: readonly T[]) {
   const paths = scope.reach.kind === 'paths' ? scope.reach.loaded.map((change) => change.path) : []
   const reads = every.map((candidate) => targets.reads(candidate, scope))
-  const names = every.filter((_, at) => paths.some((path) => reads[at]?.has(path)))
+  const names = every.filter((_, at) => paths.some((path) => reads[at]?.has(path) === true))
   const unread = paths.filter((path) => reads.every((read) => !read.has(path)))
   const ran =
     names.length === every.length
       ? `each loads one of ${listed(paths)}`
       : `the other ${every.length - names.length} load none of ${listed(paths)}`
-  const reason =
-    unread.length > 0 ? `${ran}; no ${targets.noun} loads ${listed(unread)}` : ran
+  const reason = unread.length > 0 ? `${ran}; no ${targets.noun} loads ${listed(unread)}` : ran
   return { names, reason }
 }
 
@@ -59,7 +61,12 @@ function selectionOf<T>(scope: Scope, targets: Targets<T>): Selection<T> {
   const every = targets.candidates(scope)
   const plural = `${targets.noun}s`
   if (reach.kind === 'everything')
-    return { names: every, reason: reach.reason, line: `all ${every.length} ${plural}: ${reach.reason}`, reach }
+    return {
+      names: every,
+      reason: reach.reason,
+      line: `all ${every.length} ${plural}: ${reach.reason}`,
+      reach,
+    }
   const { names, reason } =
     reach.kind === 'empty'
       ? { names: [], reason: nothingReason(scope.ctx, reach) }
@@ -84,4 +91,20 @@ export function selectByChange<T>(
   if (source === undefined) return undefined
   const reach = reachOf(ctx.ws, changeSet(ctx.ws, source))
   return selectionOf({ ctx, reach }, targets)
+}
+
+/**
+ * SelectByChange for an operation that also takes names: names given beside a change flag are
+ * refused, `what` saying what they are ("files", "scenario names").
+ *
+ * @throws ToolError INVALID_ARGUMENT for names beside a flag, else as selectByChange does.
+ */
+export function selectBesideNames<T>(
+  ctx: Context,
+  input: ChangeFlags,
+  names: Readonly<{ given: boolean; what: string }>,
+  targets: Targets<T>,
+): Selection<T> | undefined {
+  refuseNamedWith(names.given, input, names.what)
+  return selectByChange(ctx, input, targets)
 }

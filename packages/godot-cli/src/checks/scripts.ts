@@ -1,7 +1,6 @@
 import { requireSuccess, run } from 'dev-runtime'
 
-import { refuseNamedWith } from '../change/flags.ts'
-import { selectByChange } from '../change/select.ts'
+import { selectBesideNames } from '../change/select.ts'
 import { targets } from '../change/targets.ts'
 import { config } from '../core/config.ts'
 import { define } from '../core/operations.ts'
@@ -21,8 +20,8 @@ define({
   exclusive: true,
   dev: true,
   handler: async (ctx, input) => {
-    refuseNamedWith(input.files.length > 0, input, 'files')
-    const selection = selectByChange(ctx, input, targets.scripts)
+    const named = { given: input.files.length > 0, what: 'files' }
+    const selection = selectBesideNames(ctx, input, named, targets.scripts)
     const paths = selection?.names ?? selectFiles(ctx.ws, input, (p) => p.endsWith('.gd'))
     const note = selection === undefined ? {} : { note: `checks ${selection.line}` }
     if (paths.length === 0) return { result: 'PASS: no GDScript to check', scripts: 0, ...note }

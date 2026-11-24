@@ -17,7 +17,8 @@ function ignoredBefore(set: ChangeSet, path: string): boolean {
 /**
  * Whether a run could have loaded the path (or the file its .import or .uid sidecar belongs to) on
  * the set's before side: a test, run by its path, or a file outside the hidden and .gdignore'd
- * folders (in the checkout or before) that Godot imported (an .import beside it) or loads natively.
+ * folders (in the checkout or before) that Godot imported (an .import beside it) or loads
+ * natively.
  */
 export function loadedBefore(ws: Workspace, set: ChangeSet, path: string): boolean {
   const source = sourceOf(path)

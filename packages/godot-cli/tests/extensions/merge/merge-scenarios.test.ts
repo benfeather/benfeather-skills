@@ -4,7 +4,7 @@ import { git } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { addSuite, chooseScenarios } from '../../../src/extensions/merge/merge-scenarios.ts'
-import type { Affected } from '../../../src/scenario/affected.ts'
+import type { Affected } from '../../../src/scenario/affected-scenarios.ts'
 import { defined } from '../../support/fixtures.ts'
 import {
   cleanup,

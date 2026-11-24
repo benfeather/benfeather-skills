@@ -1,6 +1,13 @@
-// A minimal Godot project for the change tests: two tests, one loading the torch through the run
-// and one the clock; the Lobby autoload loads the crew's names; a .gdignore'd folder and a page.
+// A minimal Godot project for the change tests, and the edits a test makes to it through git.
 
+import { changeSet, git, type ChangeSet, type ChangeSource } from 'dev-runtime'
+
+import type { fixture } from '../support/fixtures.ts'
+
+/**
+ * Two tests, one loading the torch through the run and one the clock; the Lobby autoload loads the
+ * crew's names; a .gdignore'd folder holding a script, and a page of notes.
+ */
 export const godotProject: Readonly<Record<string, string>> = {
   'project.godot': '[autoload]\nLobby="*res://game/lobby.gd"\n',
   'game/lobby.gd': 'extends Node\nconst Names := preload("res://game/names.gd")\n',
@@ -19,3 +26,28 @@ export const godotProject: Readonly<Record<string, string>> = {
 
 /** The project's tests, sorted. */
 export const projectTests = ['tests/clock_test.gd', 'tests/run_test.gd']
+
+/** An edit to the fixture: files written, then git commands run (git rm, git mv, git commit). */
+export type Edit = Readonly<{
+  write?: Readonly<Record<string, string>>
+  git?: readonly (readonly string[])[]
+}>
+
+type Fixture = ReturnType<typeof fixture>
+
+/** A fixture maker, as useFixtures gives one: each fixture is removed after its test. */
+type Make = (files: Readonly<Record<string, string>>) => Fixture
+
+/** Makes a committed fixture of `files` (the project by default) with `edit` made to it. */
+export const editing =
+  (make: Make): ((edit: Edit, files?: Readonly<Record<string, string>>) => Fixture) =>
+  (edit, files = godotProject) => {
+    const f = make(files)
+    for (const [path, text] of Object.entries(edit.write ?? {})) f.write(path, text)
+    for (const args of edit.git ?? []) git(f.ws.root, ['-c', 'core.hooksPath=/dev/null', ...args])
+    return f
+  }
+
+/** The change set `source` lists in a fixture. */
+export const setOf = (f: Readonly<{ ws: Fixture['ws'] }>, source?: ChangeSource): ChangeSet =>
+  changeSet(f.ws, source ?? { kind: 'uncommitted' })
