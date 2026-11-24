@@ -152,5 +152,9 @@ export function reachOf(ws: Workspace, set: ChangeSet): Reach {
   const unloaded = set.paths.filter((change) => !loads(change))
   if (loaded.length > 0) return { kind: 'paths', loaded, unloaded, set }
   const names = listed(unloaded.map((change) => change.path))
-  return { kind: 'empty', reason: `Godot loads none of: ${names}`, set }
+  return {
+    kind: 'empty',
+    reason: `Godot loads none of: ${names}; change a file it loads, or name what to run`,
+    set,
+  }
 }
