@@ -9,7 +9,7 @@ import { fakes } from '../support/fakes.ts'
 import { defined, fixture, isolation } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 
-const fixtures: ReturnType<typeof fixture>[] = []
+const fixtures: { close: () => void }[] = []
 // Bun's vitest shim stubs no environment, so the cloud session's variable is set here and put back.
 const remote = process.env['CLAUDE_CODE_REMOTE']
 afterEach(() => {
