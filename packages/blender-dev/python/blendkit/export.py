@@ -12,6 +12,7 @@ import re
 import bpy
 
 from . import materials, scene
+from .audit import GROUND_TOL, check_pivot
 
 SETTINGS = dict(
     export_format="GLB",
@@ -107,8 +108,9 @@ def rest_pose(objects):
 
 
 def measure(objects):
-    """The numbers the re-import check compares: triangles, dimensions (m), ground z, material
-    names and image sizes, over objects' evaluated meshes in the rest pose."""
+    """The numbers the re-import check compares: triangles, dimensions (m), ground z and top z
+    (the lowest and highest points), material names and image sizes, over objects' evaluated
+    meshes in the rest pose."""
     with rest_pose(objects):
         return _measure([o for o in objects if o.type == "MESH"])
 
@@ -129,6 +131,7 @@ def _measure(meshes):
         "triangles": sum(scene.triangles(o) for o in meshes),
         "dimensions": [round(float(v), 5) for v in hi - lo],
         "ground_z": round(float(lo.z), 5),
+        "top_z": round(float(hi.z), 5),
         "materials": mats,
         "images": [list(s) for s in images],
     }
@@ -244,9 +247,15 @@ def glb_facts(path):
     }
 
 
-def compare(expected, found):
-    """Differences between two measure() dicts: triangles equal, dimensions within 1%, ground z
-    within 1 mm, the same materials and image sizes. Returns a list of strings."""
+# The measure() key and the name problems give each pivot's side of the bounds.
+_PIVOT_SIDE = {"bottom": ("ground_z", "ground z"), "top": ("top_z", "top z")}
+
+
+def compare(expected, found, pivot="bottom"):
+    """Differences between two measure() dicts: triangles equal, dimensions within 1%, the
+    pivot's side (ground z, or top z for pivot "top") within 1 mm, the same materials and image
+    sizes. Returns a list of strings."""
+    key, name = _PIVOT_SIDE[pivot]
     diffs = []
     if expected["triangles"] != found["triangles"]:
         diffs.append(
@@ -257,10 +266,9 @@ def compare(expected, found):
     ):
         if abs(a - b) > 0.01 * max(abs(a), 1e-6):
             diffs.append("%s size %.4f m, re-imported %.4f m" % (axis, a, b))
-    if abs(expected["ground_z"] - found["ground_z"]) > 0.001:
+    if abs(expected[key] - found[key]) > GROUND_TOL:
         diffs.append(
-            "ground z %.4f m, re-imported %.4f m"
-            % (expected["ground_z"], found["ground_z"])
+            "%s %.4f m, re-imported %.4f m" % (name, expected[key], found[key])
         )
     # The re-import's names get .001 when the open file already holds the originals.
     if set(expected["materials"]) != {
@@ -276,13 +284,16 @@ def compare(expected, found):
     return diffs
 
 
-def check_glb(path, objects=None, budget=None, height=None):
+def check_glb(path, objects=None, budget=None, height=None, pivot="bottom"):
     """The re-import check: re-imports the GLB and compares it with objects (when given), the
-    triangle budget and the height (within 1%), both sides in the rest pose. Returns {ok,
-    found, facts, problems}."""
+    triangle budget and the height (within 1%), both sides in the rest pose. pivot says which
+    point must sit within 1 mm of z 0: "bottom" the lowest (a prop on the floor), "top" the
+    highest (a fixture hung from its mount). Returns {ok, found, facts, problems}."""
+    check_pivot(pivot)
+    key, name = _PIVOT_SIDE[pivot]
     found = reimport(path)
     facts = glb_facts(path)
-    problems = compare(measure(objects), found) if objects else []
+    problems = compare(measure(objects), found, pivot) if objects else []
     if budget is not None and found["triangles"] > budget:
         problems.append(
             "triangles %d over the budget %d" % (found["triangles"], budget)
@@ -291,8 +302,8 @@ def check_glb(path, objects=None, budget=None, height=None):
         problems.append(
             "height %.4f m, wanted %.4f m" % (found["dimensions"][2], height)
         )
-    if abs(found["ground_z"]) > 0.001:
-        problems.append("ground z %.4f m, not 0" % found["ground_z"])
+    if abs(found[key]) > GROUND_TOL:
+        problems.append("%s %.4f m, not 0" % (name, found[key]))
     if facts["scaled_nodes"]:
         problems.append("nodes with scale != 1: %s" % facts["scaled_nodes"])
     if facts["double_sided"]:

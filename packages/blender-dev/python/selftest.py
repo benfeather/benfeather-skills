@@ -8,11 +8,13 @@ from blendkit import cli
 
 HELP = """\
 Builds known meshes, breaks them in known ways and asserts the audit flags exactly those breaks;
-repairs each and asserts the audit is clean. Breaks the audit can only find (a folded face, a
+repairs each and asserts the audit is clean, and that ground_z holds the bottom of a standing box
+and the top of a hung one (--pivot top) at z 0. Breaks the audit can only find (a folded face, a
 surface through itself, a black or a transparent texture patch, a lopsided box under
 --symmetric) must fail exactly their gate and report a location near the break. Then bakes a high
 sphere onto a low one and checks the images aren't black, exports and re-imports a GLB (and a
-rig crouched by its action, which must measure at rest), normalizes an import, checks an
+rig crouched by its action, which must measure at rest; a standing and a hung box under each
+pivot), normalizes an import, checks an
 unmeasured coplanar_overlaps reads SKIP, reduces a mesh both ways, remeshes past QuadriFlow's
 short-edge refusal, renders a small sheet and a close-up (--focus) sheet. Prints PASS/FAIL per check; exits 1 if any fail.
 
@@ -146,6 +148,34 @@ def test_audit():
         "clean box passes every gate; textured and --symmetric too (symmetry max %s m)"
         % (gates["symmetry"]["value"])
     )
+
+
+def hung():
+    """The clean box moved down to hang from its origin: its top at z 0, as a fixture hung from
+    its ceiling mount."""
+    from mathutils import Matrix
+
+    obj = base()
+    obj.data.transform(Matrix.Translation((0.0, 0.0, -0.6)))
+    obj.data.update()
+    return obj
+
+
+def test_pivot():
+    """ground_z holds the lowest point at z 0 by default and the highest with pivot "top"."""
+    found = {
+        (name, pivot): "ground_z" in failing(make(), pivot=pivot)
+        for name, make in (("standing", base), ("hung", hung))
+        for pivot in ("bottom", "top")
+    }
+    want = {
+        ("standing", "bottom"): False,
+        ("standing", "top"): True,
+        ("hung", "bottom"): True,
+        ("hung", "top"): False,
+    }
+    assert found == want, "ground_z fails %s, wanted %s" % (found, want)
+    return "standing box passes bottom only, hung box top only"
 
 
 def texture(obj, patch=None):
@@ -452,6 +482,26 @@ def test_export_rest(out):
     )
 
 
+def test_export_pivot(out):
+    """check_glb holds the lowest point at z 0 by default and the highest with pivot "top"."""
+    from blendkit import export
+
+    results = {}
+    for name, make in (("standing", base), ("hung", hung)):
+        obj = make()
+        path = export.export_glb([obj], os.path.join(out, "%s.glb" % name))
+        for pivot in ("bottom", "top"):
+            problems = export.check_glb(path, [obj], pivot=pivot)["problems"]
+            results[name, pivot] = problems
+    passing = {k for k, v in results.items() if not v}
+    assert passing == {("standing", "bottom"), ("hung", "top")}, (
+        "check_glb problems: %s" % results
+    )
+    assert results["hung", "bottom"] == ["ground z -0.6000 m, not 0"], results
+    assert results["standing", "top"] == ["top z 0.6000 m, not 0"], results
+    return "standing GLB passes bottom only, hung GLB top only"
+
+
 def test_inspect_animation():
     """Inspect reports active actions and ordered NLA layers with their strip settings."""
     from inspect_scene import animation_details
@@ -730,13 +780,14 @@ def main():
     print(
         "blendkit selftest on Blender %s, outputs in %s" % (bpy.app.version_string, out)
     )
-    tests = [("clean audit", test_audit)]
+    tests = [("clean audit", test_audit), ("pivot top audit", test_pivot)]
     tests += [("break: " + b[0], make_break(*b)) for b in breaks()]
     tests += [("defect: " + d[0], make_defect(*d)) for d in defect_breaks()]
     tests += [
         ("bake", lambda: test_bake(out)),
         ("export + re-import", lambda: test_export(out)),
         ("export + re-import at rest", lambda: test_export_rest(out)),
+        ("export pivot top", lambda: test_export_pivot(out)),
         ("inspect animation", test_inspect_animation),
         ("import + normalize", lambda: test_normalize(out)),
         ("coplanar_overlaps skipped", test_coplanar_skip),

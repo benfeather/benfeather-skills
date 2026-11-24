@@ -23,7 +23,8 @@ doesn't fail the audit, and RESULT names it after "not measured".
 gates (name: what fails it):
   units                 scene not metric at unit scale 1
   transforms            an object with rotation, scale != 1 or a negative determinant
-  ground_z              lowest point further than 1 mm from z 0
+  ground_z              lowest point further than 1 mm from z 0; with --pivot top, the
+                        highest point (a fixture hung from its mount, hanging down -Z)
   non_manifold          edges with one face (open) or more than two, after welding
   loose                 vertices without edges, edges without faces
   zero_area             faces with (almost) no area
@@ -75,6 +76,7 @@ maps and islands, texel density min-max (median) px/m at the base colour texture
 examples:
   blender-dev audit crate.blend --budget 3000 --texel 512 --texture-max 1024
   blender-dev audit crate.glb --skip uv_overlap --json audit.json
+  blender-dev audit chandelier.glb --pivot top   # origin at its ceiling mount
   blender-dev audit robot.glb --symmetric --json audit.json   # left/right parts must match
   blender-dev sheet robot.glb review.png --focus-from-audit audit.json --focus-only
 """
@@ -130,6 +132,13 @@ def main():
         help="largest distance from a vertex's mirror image to the surface (default 0.005 m)",
     )
     p.add_argument(
+        "--pivot",
+        choices=("bottom", "top"),
+        default="bottom",
+        help="the point ground_z holds at z 0: the lowest (bottom, the default) or the "
+        "highest (top, for a hung fixture)",
+    )
+    p.add_argument(
         "--skip",
         nargs="+",
         default=[],
@@ -168,6 +177,7 @@ def main():
         symmetry_axis=args.symmetry_axis,
         symmetry_tol=args.symmetry_tol,
         seams_split=export,
+        pivot=args.pivot,
     )
     report["file"] = os.path.abspath(args.file)
     report["source"] = "export" if export else "blend"

@@ -20,6 +20,22 @@ TEXTURE_BAD_LIMIT = (
 )
 SYMMETRY_TOL = 0.005  # m a vertex's mirror image may lie from the surface
 COPLANAR_FACES = 100000  # coplanar_overlaps is skipped above this many faces
+GROUND_TOL = 0.001  # m the pivot's side of the bounds may lie from z 0
+# The pivot conventions ground_z checks: the lowest point at z 0 (a prop standing on the
+# floor) or the highest (a fixture hung from its ceiling mount).
+PIVOTS = ("bottom", "top")
+
+
+def check_pivot(pivot):
+    """Raises ValueError unless pivot is one of PIVOTS."""
+    if pivot not in PIVOTS:
+        raise ValueError("pivot must be one of %s, not %r" % (", ".join(PIVOTS), pivot))
+
+
+def pivot_z(lo, hi, pivot):
+    """The z of the bounds' side the pivot is on: lo.z for "bottom", hi.z for "top"."""
+    check_pivot(pivot)
+    return lo.z if pivot == "bottom" else hi.z
 
 
 def geometry(obj, crumb=CRUMB, fold_angle=defects.FOLD_ANGLE, intersections=True):
@@ -231,15 +247,18 @@ def audit(
     symmetric=False,
     symmetry_axis="x",
     symmetry_tol=SYMMETRY_TOL,
+    pivot="bottom",
 ):
     """Audits objects (meshes). budget is a triangle limit, texel a target px/m (islands within
     +-20%), texture_max the largest image side. seams_split says the meshes came from a glTF
     (whose seams are split), so doubled verts aren't gated. fold_angle is the normal difference
     (degrees) that makes a fold; symmetric gates mirror symmetry about symmetry_axis = 0 within
-    symmetry_tol m. Gates in skip are dropped (the costly ones aren't measured). Returns
+    symmetry_tol m. pivot says which side of the bounds the ground_z gate holds at z 0:
+    "bottom" (the lowest point) or "top" (the highest, for a hung fixture). Gates in skip are dropped (the costly ones aren't measured). Returns
     {objects, gates, ok, skipped}; each gate is {gate, value, unit, limit, ok, skipped, detail,
     locations}, and skipped names the gates too costly to measure on these meshes."""
-    report = {"objects": {}, "gates": []}
+    check_pivot(pivot)
+    report = {"objects": {}, "gates": [], "pivot": pivot}
     for obj in objects:
         mats = material_checks(obj, texture_max)
         size = texture_size or mats["texture_px"] or 1024
@@ -265,14 +284,14 @@ def audit(
         bm = measure.combined(objects)
         report["coplanar_overlaps"] = coplanar(bm)
         bm.free()
-    _gates(report, objects, budget, texel, texture_max, seams_split)
+    _gates(report, objects, budget, texel, texture_max, seams_split, pivot)
     report["gates"] = [g for g in report["gates"] if g["gate"] not in skip]
     report["ok"] = all(g["ok"] for g in report["gates"])
     report["skipped"] = [g["gate"] for g in report["gates"] if g["skipped"]]
     return report
 
 
-def _gates(report, objects, budget, texel, texture_max, seams_split):
+def _gates(report, objects, budget, texel, texture_max, seams_split, pivot):
     obs = report["objects"].values()
     gates = report["gates"]
 
@@ -299,7 +318,16 @@ def _gates(report, objects, budget, texel, texture_max, seams_split):
         sum(not o["transforms"]["clean"] for o in obs) == 0,
         "0 (rot 0, scale 1, det > 0)",
     )
-    _gate(gates, "ground_z", round(lo.z, 4), "m", abs(lo.z) <= 0.001, "0 +-0.001")
+    z = pivot_z(lo, hi, pivot)
+    _gate(
+        gates,
+        "ground_z",
+        round(z, 4),
+        "m",
+        abs(z) <= GROUND_TOL,
+        "0 +-%g" % GROUND_TOL if pivot == "bottom" else "top 0 +-%g" % GROUND_TOL,
+        detail="" if pivot == "bottom" else "pivot top: the highest point",
+    )
     for key in (
         "non_manifold",
         "loose",
