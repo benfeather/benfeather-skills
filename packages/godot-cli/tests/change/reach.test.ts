@@ -45,6 +45,13 @@ it('adding or removing a .gdignore reaches everything (#264)', () => {
   expect(summary(added)).toMatch(/^everything: .*levels\/\.gdignore/u)
 })
 
+it('a .gdignore that comes or goes with its whole folder reaches nothing (#257)', () => {
+  const gone = reachAfter({ git: [['rm', '-q', '-r', 'docs']] })
+  expect(summary(gone)).toMatch(/^empty: Godot loads none of: .*docs\/\.gdignore/u)
+  const fresh = reachAfter({ write: { 'art/.gdignore': '', 'art/sketch.gd': 'extends Node\n' } })
+  expect(summary(fresh)).toMatch(/^empty: Godot loads none of: .*art\/\.gdignore/u)
+})
+
 it('a rename out of a .gdignore folder adds a file Godot loads; one into it takes one away', () => {
   const out = reachAfter({ git: [['mv', 'docs/concept.gd', 'levels/concept.gd']] })
   expect(said(out)).toEqual({ kind: 'paths', loaded: ['levels/concept.gd'] })

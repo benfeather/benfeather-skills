@@ -1,6 +1,7 @@
 // What a change set reaches: everything, the paths Godot loads, or nothing, and why.
 
-import { basename } from 'node:path'
+import { existsSync, readdirSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 
 import type { ChangeSet, PathChange, Workspace } from 'dev-runtime'
 
@@ -41,9 +42,41 @@ function placeReason(path: string): string | undefined {
   if (!path.includes('/') && engineRootFile.test(path))
     return `${path} is a project file every run reads`
   if (path.startsWith(gutAddon)) return `${path} is in GUT, which runs every test`
-  if (basename(path) === '.gdignore')
-    return `${path} hides or shows its folder to Godot, changing what it imports`
   return undefined
+}
+
+/** The files a folder holds in the checkout beside its own .gdignore, as checkout paths. */
+function filesBeside(ws: Workspace, folder: string): string[] {
+  const root = join(ws.root, folder)
+  if (!existsSync(root)) return []
+  return readdirSync(root, { recursive: true, withFileTypes: true })
+    .filter((entry) => !entry.isDirectory())
+    .map((entry) => join(folder, entry.parentPath.slice(root.length + 1), entry.name))
+    .filter((path) => path !== join(folder, '.gdignore'))
+}
+
+/**
+ * Why an added or deleted .gdignore reaches everything: it hides files Godot imported, or shows it
+ * files it never did. A folder that comes or goes whole, its .gdignore with it, hides and shows
+ * nothing, so a deleted folder of concept art reaches no test (#257).
+ */
+function ignoreReason(ws: Workspace, set: ChangeSet, change: PathChange): string | undefined {
+  const { path, difference, from } = change
+  const shown = difference === 'deleted' ? path : from
+  if (
+    shown !== undefined &&
+    basename(shown) === '.gdignore' &&
+    filesBeside(ws, dirname(shown)).length > 0
+  )
+    return `${shown} is gone, showing its folder's files to Godot`
+  if (difference === 'modified' || difference === 'deleted' || basename(path) !== '.gdignore')
+    return undefined
+  const fresh = new Set(
+    set.paths.filter((other) => other.difference === 'added').map((other) => other.path),
+  )
+  return filesBeside(ws, dirname(path)).some((file) => !fresh.has(file))
+    ? `${path} hides its folder's files from Godot`
+    : undefined
 }
 
 /** Why a change takes away or retypes a file a run could have loaded. */
@@ -85,6 +118,7 @@ function everythingReason(
   if (change.entry.before === 'submodule' || change.entry.after === 'submodule')
     return `${change.path} is a submodule, whose changed files the change doesn't name`
   return (
+    ignoreReason(ws, set, change) ??
     goneReason(ws, set, change) ??
     (loadedAfter(ws, change.path, memo) ? renameReason(set, change) : undefined)
   )
@@ -96,9 +130,10 @@ const merging = (ws: Workspace, set: ChangeSet) =>
 
 /**
  * What the change set reaches. Everything for a merge being committed, a project file, GUT, a
- * submodule, an added or deleted .gdignore, a file a run could load deleted, moved or retyped
- * (judged on the before side), or a new uid or class_name; else the changed paths Godot loads, or
- * nothing when it loads none of them (or the set is empty), saying why.
+ * submodule, a .gdignore added to or deleted from a folder that holds other files, a file a run
+ * could load deleted, moved or retyped (judged on the before side), or a new uid or class_name;
+ * else the changed paths Godot loads, or nothing when it loads none of them (or the set is empty),
+ * saying why.
  */
 export function reachOf(ws: Workspace, set: ChangeSet): Reach {
   if (set.emptyReason !== undefined) return { kind: 'empty', reason: set.emptyReason, set }
