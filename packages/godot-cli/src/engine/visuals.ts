@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { define, type Context } from '../core/operations.ts'
 import { imageArgument, imageOutput } from '../image/paths.ts'
 import { sheetFont } from '../image/sheet-font.ts'
+import { requireWritableOutput, stampCommand } from '../image/sheet-output.ts'
 
 /** How copies of the engine draw: headless, or on a private display with software Vulkan or the GPU. */
 export const renders = ['headless', 'software', 'gpu'] as const
@@ -161,11 +162,8 @@ function caption(label: string, source: string, names: boolean): string {
     .replace(/^@/u, '\\@')
 }
 
-/** The magick command that writes the sheet: one tile as it is, or several in a montage. */
+/** The magick montage that lays tiles out in a grid at most `columns` wide. */
 export function sheetCommand(paths: readonly string[], columns: number, output: string): string[] {
-  const [only] = paths
-  if (paths.length === 1 && only !== undefined)
-    return ['magick', only, '-set', 'comment', sheetComment, `PNG24:${output}`]
   return [
     'magick',
     'montage',
@@ -178,33 +176,8 @@ export function sheetCommand(paths: readonly string[], columns: number, output: 
     '#202020',
     '-depth',
     '8',
-    '-set',
-    'comment',
-    sheetComment,
     `PNG24:${output}`,
   ]
-}
-
-/** The comment each sheet carries, which tells one image sheet may write over from any image. */
-const sheetComment = 'godot-dev image sheet'
-
-/**
- * Stops with OUTPUT_EXISTS when the output is an image image sheet didn't write: most often a
- * glob's first image, taken as the output, which writing would lose.
- */
-async function requireNewOutput(ctx: Context, given: string): Promise<void> {
-  const output = imageOutput(ctx, given)
-  if (!existsSync(output)) return
-  const comment = await run(['magick', 'identify', '-format', '%c', `${output}[0]`], {
-    cwd: ctx.ws.root,
-    env: ctx.env,
-    signal: ctx.signal,
-  })
-  if (comment.exitCode === 0 && comment.output.includes(sheetComment)) return
-  throw new ToolError(
-    'OUTPUT_EXISTS',
-    `${given} exists and isn't a sheet image sheet wrote, so it won't write over it. The first path is the sheet to write (image sheet OUTPUT IMAGE...), so a glob given alone loses its first image: name a new path before the images, or delete ${given} to replace it.`,
-  )
 }
 
 /** What image sheet writes, from which images, and how it lays them out. */
@@ -263,13 +236,11 @@ export async function contactSheet(ctx: Context, input: SheetInput): Promise<unk
     await writeTile(ctx, input, argument, { target, font })
     paths.push(target)
   }
-  requireSuccess(
-    await run(sheetCommand(paths, input.columns, output), {
-      cwd: ctx.ws.root,
-      env: ctx.env,
-      signal: ctx.signal,
-    }),
-  )
+  const options = { cwd: ctx.ws.root, env: ctx.env, signal: ctx.signal }
+  const [only] = paths
+  const laid = paths.length === 1 && only !== undefined ? only : join(tiles, 'sheet.png')
+  if (laid !== only) requireSuccess(await run(sheetCommand(paths, input.columns, laid), options))
+  requireSuccess(await run(stampCommand(laid, output), options))
   ctx.job.artifact(output)
   return { output, images: input.images.length }
 }
@@ -283,7 +254,7 @@ define({
       out: z
         .string()
         .describe(
-          'Path of the PNG to write, the first positional, in this checkout or (from a worktree) under the .tmp of the main checkout or a checkout holding this one; its folder is created. An image already there is written over only when it is a sheet image sheet wrote.',
+          'Path of the PNG to write, the first positional, in this checkout or (from a worktree) under the .tmp of the main checkout or a checkout holding this one; its folder is created. A sheet image sheet wrote there before is redrawn; any other image there is refused (OUTPUT_EXISTS) unless --overwrite is given.',
         ),
       images: z
         .array(z.string())
@@ -307,13 +278,19 @@ define({
         .positive()
         .default(3)
         .describe('Tiles in a row; 3 unless given.'),
+      overwrite: z
+        .boolean()
+        .default(false)
+        .describe(
+          "Write over an image at OUT that image sheet didn't write; false refuses it, as it is most often a glob's first image.",
+        ),
     })
     .strict(),
   positional: ['out', 'images'],
   job: true,
   dev: true,
   handler: async (ctx, input) => {
-    await requireNewOutput(ctx, input.out)
+    await requireWritableOutput(ctx, input.out, input.overwrite)
     return contactSheet(ctx, input)
   },
 })

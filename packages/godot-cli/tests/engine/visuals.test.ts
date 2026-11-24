@@ -80,6 +80,31 @@ it.skipIf(!magick)(
   },
 )
 
+it.skipIf(!magick)(
+  'image sheet redraws a montage it wrote, and replaces an image it did not only with overwrite',
+  async () => {
+    const repo = fixture({ 'project.godot': 'config_version=5\n' })
+    cleanup.push(repo.close)
+    const root = repo.ws.root
+    shot(join(root, '.tmp/a.png'), 'red')
+    shot(join(root, '.tmp/b.png'), 'blue')
+    const images = ['.tmp/a.png', '.tmp/b.png']
+    for (const pass of ['first', 'redraw']) {
+      const result = await execute('image sheet', { out: '.tmp/sheet.png', images }, root)
+      expect(result.error, pass).toBeNull()
+    }
+    const refused = await execute('image sheet', { out: '.tmp/a.png', images }, root)
+    expect(refused.error?.code).toBe('OUTPUT_EXISTS')
+    expect(refused.error?.message).toContain('--overwrite')
+    const replaced = await execute(
+      'image sheet',
+      { out: '.tmp/a.png', images: ['.tmp/b.png'], overwrite: true },
+      root,
+    )
+    expect(replaced.error).toBeNull()
+  },
+)
+
 it('an image argument is a file, or a file and the label after its =', () => {
   const repo = fixture({ 'shots/a=b.png': '', 'shots/c.png': '' })
   cleanup.push(repo.close)
@@ -187,15 +212,7 @@ it('a caption with no font is refused, since magick has no default font on every
   expect(tileArguments(true, 1, '', null)).toEqual([])
 })
 
-it('one tile is the sheet as it is; several make a montage at most `columns` wide', () => {
-  expect(sheetCommand(['a.png'], 3, 'out.png')).toEqual([
-    'magick',
-    'a.png',
-    '-set',
-    'comment',
-    'godot-dev image sheet',
-    'PNG24:out.png',
-  ])
+it('a montage lays its tiles out at most `columns` wide, and no wider than its tiles', () => {
   const montage = sheetCommand(['a.png', 'b.png'], 3, 'out.png')
   expect(montage.slice(0, 4)).toEqual(['magick', 'montage', 'a.png', 'b.png'])
   expect(montage).toContain('2x')
