@@ -1,0 +1,3 @@
+# Forwarded words are parsed once or not at all
+
+The words after `--` used to stay a list of strings that eight modules searched for the flags they cared about, each in its own way. Now an operation either never reads them or parses them once into a typed value every module reads. `scenario run` never reads them: they are the game's, and what godot-dev needs (`--seed`, `--out`) is the operation's own flag before `--`, passed on to the game under the name the project configured; one of those found after `--` is refused with the corrected command. `engine run` parses them once: they are Godot's own command line, and an agent who knows Godot types `engine run -- --headless -s res://x.gd`, so renaming Godot's flags would only move the same knowledge to new names.
