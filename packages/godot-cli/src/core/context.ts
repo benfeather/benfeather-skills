@@ -165,24 +165,6 @@ export function writablePath(ws: Workspace, path: string): string {
   return rooted(path, resolve(ws.root, name), checkoutRoots(ws, true))
 }
 
-/**
- * Where HEAD left `ref`: their merge base, so a branch moved on since, such as master, adds none of
- * its own commits' files; a bad ref fails.
- */
-export function baseOf(ws: Workspace, ref: string): string {
-  try {
-    git(ws.root, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`])
-  } catch {
-    throw new ToolError('INVALID_ARGUMENT', `${ref} names no commit.`)
-  }
-  try {
-    return git(ws.root, ['merge-base', ref, 'HEAD'])
-  } catch {
-    // Unrelated histories: diff from ref itself.
-    return ref
-  }
-}
-
 export function firstParty(path: string): boolean {
   return !/^(addons\/|\.agents\/|\.claude\/skills\/)/u.test(path)
 }

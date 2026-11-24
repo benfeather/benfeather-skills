@@ -33,10 +33,11 @@ export type Edit = Readonly<{
   git?: readonly (readonly string[])[]
 }>
 
-type Fixture = ReturnType<typeof fixture>
+/** A fixture, as tests/support/fixtures.ts makes one. */
+export type Fixture = ReturnType<typeof fixture>
 
 /** A fixture maker, as useFixtures gives one: each fixture is removed after its test. */
-type Make = (files: Readonly<Record<string, string>>) => Fixture
+export type Make = (files: Readonly<Record<string, string>>) => Fixture
 
 /** Makes a committed fixture of `files` (the project by default) with `edit` made to it. */
 export const editing =
