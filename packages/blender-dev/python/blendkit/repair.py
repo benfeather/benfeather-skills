@@ -1,11 +1,23 @@
 """Repair a source mesh in place without changing its shape: weld, drop loose and degenerate
-bits and crumbs, untangle edges with more than two faces, turn normals consistently outward,
-fill only small holes and clear stale custom normals. Never smooths or remeshes.
+bits and crumbs, untangle edges with more than two faces, fill only small holes, turn only the
+inward-facing parts of the winding and clear stale custom normals. Never smooths or remeshes.
+
+Winding (orient="source", the default) keeps the source's own: the mesh splits into winding
+patches, regions whose neighbouring faces agree on winding, and a patch is turned only when it
+faces inward on balance, its area-weighted normals pointing towards its island's centre (for a
+whole closed island, a negative signed volume). A stray flipped face or an inside-out island is
+turned; a fold or a self-intersecting shell whose faces each point outward is kept.
+bmesh.ops.recalc_face_normals (orient="recalc") instead makes each island consistent and guesses
+its outward side, which a Tripo soup defeats: welded folds join shells wound opposite ways, so
+it turns whole shells inside out.
 """
 
 import bmesh
+from mathutils import Vector
 
 from . import measure
+
+ORIENTS = ("source", "recalc", False)
 
 
 def _drop_excess_faces(bm):
@@ -57,6 +69,55 @@ def _recalc_normals(bm):
     return sum(1 for f in bm.faces if f in before and f.normal.dot(before[f]) < 0)
 
 
+def _patches(island):
+    """island's faces grouped into winding patches: joined across edges of exactly two faces
+    whose loops run opposite ways, so each patch agrees with itself on winding."""
+    seen = set()
+    out = []
+    for start in island:
+        if start in seen:
+            continue
+        seen.add(start)
+        group, stack = [], [start]
+        while stack:
+            face = stack.pop()
+            group.append(face)
+            for loop in face.loops:
+                if len(loop.edge.link_faces) != 2:
+                    continue
+                other = loop.link_loop_radial_next
+                if other.vert != loop.vert and other.face not in seen:
+                    seen.add(other.face)
+                    stack.append(other.face)
+        out.append(group)
+    return out
+
+
+def _turn_inward_patches(bm):
+    """Reverses each winding patch that faces inward on balance (see the module docstring);
+    returns (faces, patches) turned."""
+    doomed = []
+    patches = 0
+    for island in measure.islands(bm):
+        areas = [f.calc_area() for f in island]
+        total = sum(areas) or 1.0
+        centre = sum(
+            (f.calc_center_median() * a for f, a in zip(island, areas, strict=True)),
+            Vector(),
+        ) / total
+        for patch in _patches(island):
+            flux = sum(
+                f.calc_area() * f.normal.dot(f.calc_center_median() - centre)
+                for f in patch
+            )
+            if flux < 0:
+                doomed.extend(patch)
+                patches += 1
+    if doomed:
+        bmesh.ops.reverse_faces(bm, faces=doomed, flip_multires=False)
+    return len(doomed), patches
+
+
 def _fill_small_holes(bm, sides):
     """Fills boundary loops of at most sides edges; returns how many faces it made."""
     boundary = [e for e in bm.edges if e.is_boundary]
@@ -71,14 +132,21 @@ def _fill_small_holes(bm, sides):
     return len(faces)
 
 
-def repair(obj, weld=None, crumb=0.001, hole_sides=8, clear_custom_normals=True):
+def repair(
+    obj, weld=None, crumb=0.001, hole_sides=8, clear_custom_normals=True, orient="source"
+):
     """Repairs obj's mesh in place (see the module docstring) and returns a report of counts.
 
     weld is the merge distance (default 1e-5 of the diagonal); crumb drops islands under that
     fraction of the total area; holes of up to hole_sides edges are filled, larger ones left.
+    orient is the winding rule: "source" turns only inward-facing patches, "recalc" runs
+    bmesh's recalc_face_normals per island, False leaves the winding alone. The report's
+    flipped_faces counts the faces it turned (inward_patches, the patches under "source").
     """
     if obj.type != "MESH":
         raise TypeError("%s is a %s, not a mesh" % (obj.name, obj.type))
+    if orient not in ORIENTS:
+        raise ValueError("orient is %r, not one of %r" % (orient, ORIENTS))
     mesh = obj.data
     bm = bmesh.new()
     bm.from_mesh(mesh)
@@ -98,10 +166,15 @@ def repair(obj, weld=None, crumb=0.001, hole_sides=8, clear_custom_normals=True)
     report["crumbs"] = len(crumbs)
     report["crumb_faces"] = sum(n for n, _ in crumbs)
     report["loose_verts"], report["loose_edges"] = _drop_loose(bm)
-    report["flipped_faces"] = _recalc_normals(bm)
+    # Filled faces copy their neighbours' winding, so one orient pass covers them too.
     report["filled_hole_faces"] = _fill_small_holes(bm, hole_sides)
-    if report["filled_hole_faces"]:
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    report["orient"] = orient
+    if orient == "source":
+        report["flipped_faces"], report["inward_patches"] = _turn_inward_patches(bm)
+    elif orient == "recalc":
+        report["flipped_faces"] = _recalc_normals(bm)
+    else:
+        report["flipped_faces"] = 0
     report["open_edges_left"] = sum(1 for e in bm.edges if e.is_boundary)
     report["non_manifold_left"] = sum(1 for e in bm.edges if not e.is_manifold)
     report["faces_after"] = len(bm.faces)

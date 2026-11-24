@@ -332,6 +332,69 @@ def sphere(name, segments, rings, mat):
     return scene.link(bpy.data.objects.new(name, me))
 
 
+def _winding_soup(name, inside_out=False):
+    """A Tripo-like soup, every face wound outward: an open-topped cup with a flap folded down
+    over its +X wall from the rim (welding makes the rim a seam the two wind the same way
+    along), and a closed cube driven through the cup. inside_out reverses every face."""
+    import bmesh
+    import bpy
+    from blendkit import scene
+    from mathutils import Matrix, Vector
+
+    bm = bmesh.new()
+    cup = bmesh.ops.create_cube(bm, size=1.0)["verts"]
+    top = [f for f in bm.faces if all(v in cup for v in f.verts) and f.normal.z > 0.5]
+    bmesh.ops.delete(bm, geom=top, context="FACES_ONLY")
+    corners = [(0.5, -0.5, 0.5), (0.7, -0.5, -0.3), (0.7, 0.5, -0.3), (0.5, 0.5, 0.5)]
+    flap = bm.faces.new([bm.verts.new(c) for c in corners])
+    flap.normal_update()
+    if flap.normal.x < 0:
+        flap.normal_flip()
+    bmesh.ops.create_cube(bm, size=0.6, matrix=Matrix.Translation(Vector((0.3, 0.3, 0.3))))
+    if inside_out:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    return scene.link(bpy.data.objects.new(name, me))
+
+
+def _normals(obj):
+    return [p.normal.copy() for p in obj.data.polygons]
+
+
+def test_repair_winding():
+    """repair keeps a correctly wound fold and self-intersecting shells as they are, where
+    orient="recalc" turns some inside out; an inside-out copy is turned outward whole."""
+    from blendkit import repair, scene
+
+    scene.reset()
+    kept = _winding_soup("kept")
+    before = _normals(kept)
+    report = repair.repair(kept, hole_sides=0)
+    turned = sum(1 for a, b in zip(before, _normals(kept), strict=True) if a.dot(b) < 0)
+    assert report["flipped_faces"] == 0 and not turned, "repair turned %d faces: %s" % (
+        turned,
+        repair.summary(report),
+    )
+    recalc = repair.repair(_winding_soup("recalc"), hole_sides=0, orient="recalc")
+    assert recalc["flipped_faces"], "recalc kept the fold: the case no longer tests it"
+    flipped = _winding_soup("flipped", inside_out=True)
+    faces = len(flipped.data.polygons)
+    out = repair.repair(flipped, hole_sides=0)
+    assert out["flipped_faces"] == faces, "inside-out copy: %s" % repair.summary(out)
+    turned_back = sum(
+        1 for a, b in zip(_normals(kept), _normals(flipped), strict=True) if a.dot(b) < 0
+    )
+    assert not turned_back, "%d faces left inside out" % turned_back
+    return "kept all %d faces (recalc turns %d); inside-out copy turned %d in %d patches" % (
+        len(before),
+        recalc["flipped_faces"],
+        out["flipped_faces"],
+        out["inward_patches"],
+    )
+
+
 STATE = {}  # objects one test hands to the next
 
 
@@ -791,6 +854,7 @@ def main():
         ("inspect animation", test_inspect_animation),
         ("import + normalize", lambda: test_normalize(out)),
         ("coplanar_overlaps skipped", test_coplanar_skip),
+        ("repair winding", test_repair_winding),
         ("reduce", test_reduce),
         ("QuadriFlow short edges", test_quadriflow_short_edges),
         ("sheet", lambda: test_sheet(out)),
