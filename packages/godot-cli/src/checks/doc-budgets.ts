@@ -61,13 +61,13 @@ function largestFirst(sizes: ReadonlyMap<string, number>): string {
 
 /**
  * Whether a commit's gate checks the doc budgets: when it stages a budgeted doc or the profile, or
- * git can't say what it stages.
+ * nothing.
  */
 export function stagesBudgetedDoc(ws: Workspace): boolean {
   const budgets = config(ws).policies.docBudgets
   if (budgets === undefined) return false
   const paths = stagedPaths(ws)
-  if (paths === undefined || paths.length === 0) return true
+  if (paths.length === 0) return true
   const globs = Object.keys(budgets.files).map((pattern) => new Bun.Glob(pattern))
   return paths.some((path) => path === 'godot-dev.json' || globs.some((g) => g.match(path)))
 }

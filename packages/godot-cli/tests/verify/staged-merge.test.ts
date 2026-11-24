@@ -96,7 +96,7 @@ it('a merge committing at once (pre-merge-commit, before MERGE_HEAD) checks the 
   const during = commitPaths(f.ws, true)
   rmSync(join(f.ws.root, '.git', 'MERGE_HEAD'))
   expect(commitPaths(f.ws, true)).toEqual(['fmt.sh'])
-  process.env[concludingMergeVariable] = '1'
+  // Git names each head it brings in to its hooks as GITHEAD_<commit>.
   process.env[`GITHEAD_${head}`] = 'incoming'
   expect(commitPaths(f.ws, true)?.toSorted()).toEqual(during?.toSorted())
   expect(during).toContain('game/own.gd')

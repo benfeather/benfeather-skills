@@ -2,24 +2,19 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
-  readFileSync,
   renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
 import { basename, dirname, join, relative } from 'node:path'
 
-import { cleanEnv, ToolError, type Workspace } from 'dev-runtime'
+import { changeSet, cleanEnv, type PathChange, ToolError, type Workspace } from 'dev-runtime'
 
+import { reachOf } from '../change/reach.ts'
 import { selectFiles } from '../checks/checks.ts'
 import { config } from '../core/config.ts'
-import { gitPath, localPath } from '../core/context.ts'
+import { localPath } from '../core/context.ts'
 import { present } from '../core/narrow.ts'
-import { concludingMergeVariable } from '../setup/concluding-merge.ts'
-
-// Root files Godot reads; any other root file (package.json, a Markdown page) leaves the game as it is.
-export const engineRootFile =
-  /\.(?:godot|cfg|gd|tscn|tres|res|import|gdshader|gdextension)$|^godot-dev\.json$/u
 
 // The root files that configure the project's TypeScript checks (check tools).
 const toolConfigFile =
@@ -29,86 +24,58 @@ const toolConfigFile =
 // their commands, gdlint's config and the flake whose dev shell provides them.
 const formatRuleFile = /(?:^|\/)(?:\.?gdlintrc|flake\.(?:nix|lock))$|^godot-dev\.json$/u
 
-/** Git in the checkout, on the hook's index (GIT_INDEX_FILE) when it has one. */
-function indexGit(ws: Workspace, args: readonly string[]) {
-  const index = process.env['GIT_INDEX_FILE']
-  return Bun.spawnSync(['git', ...args], {
-    cwd: ws.root,
-    env: { ...cleanEnv(), ...(index === undefined ? {} : { GIT_INDEX_FILE: index }) },
-    stdout: 'pipe',
-    stderr: 'pipe',
+/**
+ * The paths changes name: with `kept`, those a commit adds or changes (a rename's new path); else
+ * every path a change touches, deletions and a rename's old path included.
+ */
+const namedPaths = (changes: readonly PathChange[], kept: boolean): string[] =>
+  changes.flatMap((change) => {
+    if (kept) return change.difference === 'deleted' ? [] : [change.path]
+    return change.from === undefined ? [change.path] : [change.from, change.path]
   })
-}
-
-/** The paths the index changes from a commit (HEAD by default), or undefined when git fails. */
-function indexPaths(
-  ws: Workspace,
-  kept: boolean,
-  commit: readonly string[] = [],
-): string[] | undefined {
-  const filter = kept ? ['--diff-filter=d'] : []
-  const proc = indexGit(ws, ['diff', '--cached', '--name-only', '-z', ...filter, ...commit])
-  if (proc.exitCode !== 0) return undefined
-  return proc.stdout.toString().split('\0').filter(Boolean)
-}
 
 /**
- * The staged paths, or undefined when git fails. Reads the hook's index (GIT_INDEX_FILE), which a
- * partial commit (`git commit -- paths`) makes apart from the checkout's. With `kept`, only the
- * paths the commit adds or changes, leaving out deletions.
+ * The staged paths, read from the index git gives (GIT_INDEX_FILE), which a partial commit (`git
+ * commit -- paths`) makes apart from the checkout's. With `kept`, only those the commit adds or
+ * changes, leaving out deletions.
+ *
+ * @throws ToolError from changeSet: NOT_A_CHECKOUT, GIT_FAILED.
  */
-export function stagedPaths(ws: Workspace, kept = false): string[] | undefined {
-  return indexPaths(ws, kept)
-}
-
-/**
- * The commits a concluding merge brings in: MERGE_HEAD's, or under the pre-merge-commit hook, which
- * git runs before it writes MERGE_HEAD, those it names in its GITHEAD_<commit> variables.
- */
-function mergeHeads(ws: Workspace): string[] {
-  const file = ws.hasGit ? gitPath(ws.root, 'MERGE_HEAD') : undefined
-  if (file !== undefined && existsSync(file))
-    return readFileSync(file, 'utf8').split('\n').filter(Boolean)
-  if (process.env[concludingMergeVariable] !== '1') return []
-  return Object.keys(process.env).flatMap((name) => /^GITHEAD_([\da-f]+)$/u.exec(name)?.[1] ?? [])
+export function stagedPaths(ws: Workspace, kept = false): string[] {
+  return namedPaths(changeSet(ws, { kind: 'staged' }).paths, kept)
 }
 
 /**
  * The paths a commit's gate judges file by file, or undefined when it judges the whole project: the
- * staged paths, and under a concluding merge also those whose staged text differs from a commit it
+ * staged paths, and under a merge being committed also those whose text differs from a commit it
  * brings in (the branch's own changes, which have not yet met the incoming side's format and lint
- * rules), or the whole project when it changes those rules' files or git fails.
+ * rules), or the whole project when the merge changes those rules' files. The gate runs on the
+ * staged tree (onStagedTree), so the working tree holds the text the commit does.
+ *
+ * @throws ToolError from changeSet: NOT_A_CHECKOUT, GIT_FAILED.
  */
 export function commitPaths(ws: Workspace, kept = false): string[] | undefined {
-  const staged = indexPaths(ws, kept)
-  const heads = mergeHeads(ws)
-  if (staged === undefined || heads.length === 0) return staged
-  const changed = kept ? indexPaths(ws, false) : staged
-  if (changed?.some((path) => formatRuleFile.test(path)) !== false) return undefined
+  const set = changeSet(ws, { kind: 'staged' })
+  const staged = namedPaths(set.paths, kept)
+  if (set.merging.length === 0) return staged
+  if (namedPaths(set.paths, false).some((path) => formatRuleFile.test(path))) return undefined
   const paths = new Set(staged)
-  for (const head of heads) {
-    const own = indexPaths(ws, kept, [head])
-    if (own === undefined) return undefined
-    for (const path of own) paths.add(path)
+  for (const head of set.merging) {
+    const own = changeSet(ws, { kind: 'between', from: head, to: 'worktree' })
+    for (const path of namedPaths(own.paths, kept)) paths.add(path)
   }
   return [...paths]
 }
 
 /**
- * Whether the staged change leaves what Godot runs alone: every staged path sits in a directory
- * Godot ignores (a hidden one, as .scratch/, or one with a .gdignore: tools/, docs/; but tests/,
- * whose scripts the gate loads bare) or is a root file Godot doesn't read.
+ * Whether the staged change leaves what Godot runs alone: something is staged, and Godot loads
+ * none of it (reachOf), as a commit of the toolkit, docs or hidden folders alone.
+ *
+ * @throws ToolError from changeSet: NOT_A_CHECKOUT, GIT_FAILED.
  */
 export function stagedSkipsEngine(ws: Workspace): boolean {
-  const paths = stagedPaths(ws)
-  if (paths === undefined || paths.length === 0) return false
-  return paths.every((path) => {
-    const slash = path.indexOf('/')
-    if (slash === -1) return !engineRootFile.test(path)
-    const top = path.slice(0, slash)
-    if (top.startsWith('.')) return true
-    return top !== 'tests' && existsSync(join(ws.root, top, '.gdignore'))
-  })
+  const set = changeSet(ws, { kind: 'staged' })
+  return set.paths.length > 0 && reachOf(ws, set).kind === 'empty'
 }
 
 /**
@@ -121,8 +88,8 @@ export function skipsToolkit(
   input: Readonly<{ staged: boolean; files: readonly string[] }>,
 ): boolean {
   const named = input.files.map((path) => relative(ws.root, localPath(ws, path)))
-  const paths = named.length > 0 ? named : input.staged ? stagedPaths(ws) : undefined
-  if (paths === undefined || paths.length === 0) return false
+  const paths = named.length > 0 ? named : input.staged ? stagedPaths(ws) : []
+  if (paths.length === 0) return false
   const sources = (config(ws).typescript?.sources ?? []).map((source) =>
     relative(ws.root, localPath(ws, source)),
   )
@@ -153,6 +120,17 @@ export function skipsEngine(
   input: Readonly<{ noGodot: boolean; staged: boolean }>,
 ): boolean {
   return input.noGodot || (input.staged && stagedSkipsEngine(ws))
+}
+
+/** Git in the checkout, on the hook's index (GIT_INDEX_FILE) when it has one. */
+function indexGit(ws: Workspace, args: readonly string[]) {
+  const index = process.env['GIT_INDEX_FILE']
+  return Bun.spawnSync(['git', ...args], {
+    cwd: ws.root,
+    env: { ...cleanEnv(), ...(index === undefined ? {} : { GIT_INDEX_FILE: index }) },
+    stdout: 'pipe',
+    stderr: 'pipe',
+  })
 }
 
 const patchArgs = ['diff', '--binary', '--no-color', '--no-ext-diff', '--ignore-submodules']

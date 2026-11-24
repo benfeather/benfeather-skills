@@ -100,3 +100,12 @@ it('the commit hook checks only the staged files still present; otherwise the se
   expect(checkedFiles(f.ws, { files: [], changed: true, staged: false })).toContain('c.md')
   expect(checkedFiles(f.ws, { files: ['c.md'], changed: false, staged: true })).toEqual(['c.md'])
 })
+
+it('a rename staged through git mv out of what Godot reads runs the Godot steps, and keeps its new path', () => {
+  const f = stagedFixture({ 'game/main.gd': 'extends Node' })
+  git(f.ws.root, ['commit', '-qm', 'main'])
+  git(f.ws.root, ['mv', 'game/main.gd', 'tools/main.gd'])
+  expect(stagedSkipsEngine(f.ws)).toBe(false)
+  expect(stagedPaths(f.ws, true)).toEqual(['tools/main.gd'])
+  expect(stagedPaths(f.ws)?.toSorted()).toEqual(['game/main.gd', 'tools/main.gd'])
+})
