@@ -1,0 +1,152 @@
+// Git's listings a change set is made of: raw diffs, untracked files, commits and a merge's heads.
+
+import { existsSync, lstatSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+
+import { cleanEnv } from './git.ts'
+import { entryOf, type EntryKind, type PathChange } from './path-change.ts'
+import { ToolError } from './tool-error.ts'
+import { privatePath, type Workspace } from './workspace.ts'
+
+/** Git's empty tree: the before side of a checkout with no commit yet. */
+export const emptyTree = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
+
+/** One git run: whether it succeeded, and its untrimmed output. */
+type GitRun = { readonly ok: boolean; readonly out: string; readonly err: string }
+
+/**
+ * Git's raw run of `args` in the checkout. With `index`, git reads the index it was given in
+ * GIT_INDEX_FILE (a hook's, or a partial commit's) rather than the checkout's own.
+ */
+export function gitRun(ws: Workspace, args: readonly string[], index = false): GitRun {
+  const file = index ? process.env['GIT_INDEX_FILE'] : undefined
+  const proc = Bun.spawnSync(['git', ...args], {
+    cwd: ws.root,
+    env: { ...cleanEnv(), ...(file === undefined ? {} : { GIT_INDEX_FILE: file }) },
+    stdout: 'pipe',
+    stderr: 'pipe',
+  })
+  return { ok: proc.exitCode === 0, out: proc.stdout.toString(), err: proc.stderr.toString().trim() }
+}
+
+/**
+ * Git's output for `args`.
+ * @throws ToolError GIT_FAILED naming the command, git's complaint and the fix.
+ */
+export function gitOut(ws: Workspace, args: readonly string[], index = false): string {
+  const run = gitRun(ws, args, index)
+  if (!run.ok)
+    throw new ToolError(
+      'GIT_FAILED',
+      `git ${args.join(' ')} failed in ${ws.root}, so its change can't be listed: ${run.err || 'git gave no message'}; fix what git reports (git status shows the checkout's state) and run again.`,
+      { args },
+    )
+  return run.out
+}
+
+/**
+ * Refuses a folder git doesn't track: it has no change to list.
+ * @throws ToolError NOT_A_CHECKOUT naming the fix.
+ */
+export function requireCheckout(ws: Workspace): void {
+  if (!ws.hasGit)
+    throw new ToolError(
+      'NOT_A_CHECKOUT',
+      `${ws.root} is no git checkout, so it has no change to list; run in a git checkout, or name the files to work on.`,
+    )
+}
+
+/** The commit HEAD names, or null before the first commit. */
+export function headOf(ws: Workspace): string | null {
+  const run = gitRun(ws, ['rev-parse', '--verify', '--quiet', 'HEAD'])
+  return run.ok ? run.out.trim() : null
+}
+
+/**
+ * The commit `ref` names.
+ * @throws ToolError INVALID_ARGUMENT when it names none.
+ */
+export function commitOf(ws: Workspace, ref: string): string {
+  const run = gitRun(ws, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`])
+  if (!run.ok)
+    throw new ToolError(
+      'INVALID_ARGUMENT',
+      `${ref} names no commit in ${ws.root}, so there is no change to list from it; give a branch, tag or commit that git log shows.`,
+      { ref },
+    )
+  return run.out.trim()
+}
+
+/** The heads a merge being committed brings in (MERGE_HEAD's); none outside a merge. */
+export function mergeHeads(ws: Workspace): string[] {
+  const file = resolve(ws.root, gitOut(ws, ['rev-parse', '--git-path', 'MERGE_HEAD']).trim())
+  return existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : []
+}
+
+/** The entry a git mode names; none for the zero mode of a missing side. */
+export function kindOf(mode: string): EntryKind | undefined {
+  if (/^0+$/u.test(mode)) return undefined
+  if (mode === '120000') return 'link'
+  return mode === '160000' ? 'submodule' : 'file'
+}
+
+/** The difference a raw diff's status letter names; a copy or a retype reads as modified. */
+function differenceOf(status: string): PathChange['difference'] {
+  if (status === 'A') return 'added'
+  return status === 'D' ? 'deleted' : 'modified'
+}
+
+/** The path changes in `git diff --raw -z` output. */
+export function rawChanges(output: string): PathChange[] {
+  const tokens = output.split('\0')
+  const changes: PathChange[] = []
+  for (let at = 0; at < tokens.length; at++) {
+    const meta = tokens[at] ?? ''
+    if (!meta.startsWith(':')) continue
+    const [before = '', after = '', , , status = ''] = meta.slice(1).split(' ')
+    const entry = entryOf(kindOf(before), kindOf(after))
+    const first = tokens[++at] ?? ''
+    if (status.startsWith('R'))
+      changes.push({ path: tokens[++at] ?? '', difference: 'renamed', from: first, entry })
+    else changes.push({ path: first, difference: differenceOf(status), entry })
+  }
+  return changes
+}
+
+/** The untracked files git doesn't ignore, each added; a nested checkout as a submodule. */
+export function untrackedChanges(ws: Workspace): PathChange[] {
+  return gitOut(ws, ['ls-files', '-z', '--others', '--exclude-standard'])
+    .split('\0')
+    .flatMap((listed): PathChange[] => {
+      if (listed === '') return []
+      if (listed.endsWith('/'))
+        return [{ path: listed.slice(0, -1), difference: 'added', entry: { after: 'submodule' } }]
+      const stat = lstatSync(join(ws.root, listed), { throwIfNoEntry: false })
+      if (stat === undefined) return []
+      const after = stat.isSymbolicLink() ? 'link' : 'file'
+      return [{ path: listed, difference: 'added', entry: { after } }]
+    })
+}
+
+/**
+ * The changes as one list sorted by path, each path once and none private to a tool: a path both
+ * deleted and added (untracked after `git rm --cached`) is modified.
+ */
+export function settled(changes: readonly PathChange[]): PathChange[] {
+  const byPath = new Map<string, PathChange>()
+  for (const change of changes) {
+    if (privatePath(change.path)) continue
+    const known = byPath.get(change.path)
+    byPath.set(
+      change.path,
+      known === undefined
+        ? change
+        : {
+            path: change.path,
+            difference: 'modified',
+            entry: entryOf(known.entry.before, change.entry.after),
+          },
+    )
+  }
+  return [...byPath.values()].toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+}

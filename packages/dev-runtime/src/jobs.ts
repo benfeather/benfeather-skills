@@ -10,7 +10,8 @@ import { listJobs, saveJob, type FloorWaiting, type JobRecord } from './job-stor
 import type { PoolKind } from './pool-kind.ts'
 import { processRecord } from './process-record.ts'
 import { ToolError } from './tool-error.ts'
-import { provenance, type Workspace } from './workspace.ts'
+import { mark } from './mark.ts'
+import type { Workspace } from './workspace.ts'
 
 /**
  * The variable that tells a job's processes, and the launches inside them, which job they run for:
@@ -83,7 +84,7 @@ export class Job {
       startedAt: new Date().toISOString(),
       ...(queued ? { queuedAt: new Date().toISOString() } : {}),
       finishedAt: null,
-      provenance: provenance(ws),
+      provenance: mark(ws),
       finalProvenance: null,
       sourceChanged: false,
       ...(options.readsMarkdown === false ? { readsMarkdown: false } : {}),
@@ -115,7 +116,7 @@ export class Job {
     if (this.record.state !== 'queued') return
     this.record.state = 'running'
     this.record.startedAt = new Date().toISOString()
-    this.record.provenance = provenance(this.ws)
+    this.record.provenance = mark(this.ws)
     this.save()
   }
   /**
@@ -123,7 +124,7 @@ export class Job {
    * change made behind its back marks it sourceChanged.
    */
   adoptSources(): void {
-    this.record.provenance = provenance(this.ws)
+    this.record.provenance = mark(this.ws)
     this.save()
   }
   /** Aborted when the job is cancelled; every `run()` the job starts stops with it. */
@@ -225,7 +226,7 @@ export class Job {
     // Sources that can't be read at the end (a file gone mid-hash) still let the job record its end;
     // its provenance then differs, so evidence pin refuses the run.
     try {
-      return provenance(this.ws)
+      return mark(this.ws)
     } catch (error) {
       return { error: error instanceof Error ? error.message : String(error) }
     }

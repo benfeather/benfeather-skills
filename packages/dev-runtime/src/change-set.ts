@@ -1,0 +1,201 @@
+// A change set: the paths that differ between two states of a checkout, listed from git.
+
+import {
+  commitOf,
+  emptyTree,
+  gitOut,
+  gitRun,
+  headOf,
+  mergeHeads,
+  rawChanges,
+  requireCheckout,
+  settled,
+  untrackedChanges,
+} from './change-git.ts'
+import { sideHolds, sideText, type Side } from './change-side.ts'
+import { mark, type Mark } from './mark.ts'
+import { markChanges } from './mark-changes.ts'
+import type { PathChange } from './path-change.ts'
+import type { Workspace } from './workspace.ts'
+
+/** A state of the checkout: a commit (any ref git resolves), the working tree, or a mark. */
+// oxlint-disable-next-line typescript/no-redundant-type-constituents -- 'worktree' names the one string that is no ref.
+export type State = string | 'worktree' | Mark
+
+/** Which change a set lists. */
+export type ChangeSource =
+  /** HEAD to the working tree, untracked files included. */
+  | { readonly kind: 'uncommitted' }
+  /** HEAD to the index git uses (GIT_INDEX_FILE when git gives one). */
+  | { readonly kind: 'staged' }
+  /** The merge base of `ref` and HEAD to the working tree, untracked files included. */
+  | { readonly kind: 'since'; readonly ref: string }
+  /** Two commits, a commit and the working tree, or two marks. */
+  | { readonly kind: 'between'; readonly from: State; readonly to: State }
+
+/** The paths a change source lists, and how to read either side of them. */
+export type ChangeSet = {
+  readonly source: ChangeSource
+  /** Sorted by path, each path once. */
+  readonly paths: readonly PathChange[]
+  /** The heads a merge being committed brings in; none otherwise. */
+  readonly merging: readonly string[]
+  /** The change in words: "the uncommitted change", "the change since main (merge base 3f2a1c0)". */
+  readonly said: string
+  /** Why the set is empty and what would give it a change; set exactly when `paths` is empty. */
+  readonly emptyReason?: string
+  /** Whether the before side holds `path`, deleted paths included. */
+  heldBefore(path: string): boolean
+  /** The text a side holds at `path`; none when it holds no file there. */
+  text(path: string, side: 'before' | 'after'): string | undefined
+}
+
+/** What a source lists, before it becomes a set. */
+type Listing = {
+  readonly paths: readonly PathChange[]
+  readonly before: Side
+  readonly after: Side
+  readonly said: string
+  /** Why it would be empty, naming the fix. */
+  readonly empty: string
+  readonly merging: readonly string[]
+}
+
+const short = (commit: string | null) => (commit === null ? 'no commit' : commit.slice(0, 7))
+
+/** The working tree's change from `base`, untracked files included. */
+const fromBase = (ws: Workspace, base: string) => [
+  ...rawChanges(gitOut(ws, ['diff', '--raw', '-z', '-M', base])),
+  ...untrackedChanges(ws),
+]
+
+function sinceListing(ws: Workspace, ref: string): Listing {
+  const commit = commitOf(ws, ref)
+  const head = headOf(ws) ?? commit
+  const run = gitRun(ws, ['merge-base', commit, head])
+  const merge = run.ok ? run.out.trim() : ''
+  const said =
+    merge === ''
+      ? `the change since ${ref} (no merge base: from ${short(commit)} itself)`
+      : `the change since ${ref} (merge base ${short(merge)})`
+  return {
+    paths: fromBase(ws, merge || commit),
+    before: { kind: 'tree', commit: merge || commit },
+    after: { kind: 'worktree' },
+    said,
+    empty: `Nothing changed in ${said}; name a ref further back, or make the change first.`,
+    merging: mergeHeads(ws),
+  }
+}
+
+/** A change seen from its other side: additions become deletions, and a rename runs back. */
+const reversed = (change: PathChange): PathChange => ({
+  path: change.from ?? change.path,
+  difference:
+    change.difference === 'added'
+      ? 'deleted'
+      : change.difference === 'deleted'
+        ? 'added'
+        : change.difference,
+  ...(change.from === undefined ? {} : { from: change.path }),
+  entry: {
+    ...(change.entry.after === undefined ? {} : { before: change.entry.after }),
+    ...(change.entry.before === undefined ? {} : { after: change.entry.before }),
+  },
+})
+
+const stateSaid = (state: State) =>
+  typeof state === 'object'
+    ? `a mark at ${short(state.head)}`
+    : state === 'worktree'
+      ? 'the working tree'
+      : state
+
+/** A state as a mark: the working tree's mark now, or a commit's with nothing uncommitted. */
+const asMark = (ws: Workspace, state: State): Mark =>
+  typeof state === 'object'
+    ? state
+    : state === 'worktree'
+      ? mark(ws)
+      : { kind: 'mark', head: commitOf(ws, state), digests: {} }
+
+/** A state as a side; a commit is resolved, refusing a ref that names none. */
+function sideOf(ws: Workspace, state: State): Side {
+  if (typeof state === 'object') return { kind: 'mark', mark: state }
+  return state === 'worktree' ? { kind: 'worktree' } : { kind: 'tree', commit: commitOf(ws, state) }
+}
+
+/** The paths between two states: marks by digest, otherwise as git diffs them. */
+function betweenPaths(ws: Workspace, from: State, to: State, sides: readonly Side[]): PathChange[] {
+  if (typeof from === 'object' || typeof to === 'object')
+    return markChanges(ws, asMark(ws, from), asMark(ws, to))
+  const [before, after] = sides.map((side) => (side.kind === 'tree' ? side.commit : null))
+  if (before && after) return rawChanges(gitOut(ws, ['diff', '--raw', '-z', '-M', before, after]))
+  if (before) return fromBase(ws, before)
+  return after ? fromBase(ws, after).map(reversed) : []
+}
+
+function betweenListing(ws: Workspace, from: State, to: State): Listing {
+  if (typeof from !== 'object' || typeof to !== 'object') requireCheckout(ws)
+  const before = sideOf(ws, from)
+  const after = sideOf(ws, to)
+  const said = `the change between ${stateSaid(from)} and ${stateSaid(to)}`
+  return {
+    paths: betweenPaths(ws, from, to, [before, after]),
+    before,
+    after,
+    said,
+    empty: `Nothing changed in ${said}; compare states further apart.`,
+    merging: to === 'worktree' ? mergeHeads(ws) : [],
+  }
+}
+
+function listingOf(ws: Workspace, source: ChangeSource): Listing {
+  if (source.kind === 'between') return betweenListing(ws, source.from, source.to)
+  requireCheckout(ws)
+  if (source.kind === 'since') return sinceListing(ws, source.ref)
+  const head = headOf(ws)
+  const before: Side = { kind: 'tree', commit: head }
+  if (source.kind === 'staged')
+    return {
+      paths: rawChanges(gitOut(ws, ['diff', '--cached', '--raw', '-z', '-M', head ?? emptyTree], true)),
+      before,
+      after: { kind: 'index' },
+      said: 'the staged change',
+      empty: `Nothing is staged in ${ws.root}: the index matches HEAD; stage the change with git add first.`,
+      merging: mergeHeads(ws),
+    }
+  return {
+    paths: fromBase(ws, head ?? emptyTree),
+    before,
+    after: { kind: 'worktree' },
+    said: 'the uncommitted change',
+    empty: `Nothing is uncommitted in ${ws.root}: the working tree matches HEAD; edit a file first, or list committed work since a ref.`,
+    merging: mergeHeads(ws),
+  }
+}
+
+/**
+ * The change `source` names in the checkout, listed from git. Never every file in place of a change.
+ * @throws ToolError NOT_A_CHECKOUT for a folder git doesn't track (two marks of it compare by
+ *   digest alone), INVALID_ARGUMENT for a ref naming no commit, GIT_FAILED when git fails, and
+ *   MARK_INCOMPARABLE for a mark whose commit this repository lacks.
+ */
+export function changeSet(ws: Workspace, source: ChangeSource): ChangeSet {
+  const listing = listingOf(ws, source)
+  const paths = settled(listing.paths)
+  const byPath = new Map(paths.map((change) => [change.path, change]))
+  return {
+    source,
+    paths,
+    merging: listing.merging,
+    said: listing.said,
+    ...(paths.length === 0 ? { emptyReason: listing.empty } : {}),
+    heldBefore: (path) => {
+      const change = byPath.get(path)
+      if (change === undefined) return sideHolds(ws, listing.before, path)
+      return change.difference !== 'added' && change.difference !== 'renamed'
+    },
+    text: (path, side) => sideText(ws, side === 'before' ? listing.before : listing.after, path),
+  }
+}
