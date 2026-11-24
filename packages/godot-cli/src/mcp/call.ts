@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { define, z } from '../core/operations.ts'
 import { installInEditor } from '../mcp-extension/install-in-editor.ts'
 import { extensionPath } from '../mcp-extension/mcp-extension.ts'
+import { withSpill } from './call-spill.ts'
 import { checkCalls } from './check-calls.ts'
 import { godotCall, godotCatalog } from './mcp.ts'
 import { resourceWriteRoute } from './resource-write-route.ts'
@@ -47,8 +48,11 @@ define({
     const routed = resourceWriteRoute(input.calls, (path) =>
       existsSync(join(ctx.ws.root, path.replace(/^res:\/\//u, ''))),
     )
-    if (routed.probes.length === 0) return godotCall(ctx, routed.calls)
-    const extension = await installInEditor(ctx, routed.probes)
-    return { ...extension, results: await godotCall(ctx, routed.calls) }
+    // The extension's install writes its own files, so the spill counts from after it.
+    const extension = routed.probes.length === 0 ? {} : await installInEditor(ctx, routed.probes)
+    return {
+      ...extension,
+      ...(await withSpill(ctx.ws, routed.calls, () => godotCall(ctx, routed.calls))),
+    }
   },
 })
