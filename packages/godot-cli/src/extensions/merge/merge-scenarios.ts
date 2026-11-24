@@ -1,4 +1,4 @@
-import { changeSet, git, ToolError } from 'dev-runtime'
+import { changeSet, ToolError } from 'dev-runtime'
 
 import { config } from '../../core/config.ts'
 import { workspace } from '../../core/context.ts'
@@ -155,10 +155,9 @@ export function mergeScenarios(
       `${worktree}'s profile has no scenario suite ${ask.suite} (it has ${Object.keys(profile.suites).join(', ')}); nothing was pushed. Run merge again with one of those.`,
       { state: 'smoke-failed', worktree },
     )
-  const base = git(worktree, ['merge-base', upstream, 'HEAD'])
-  const paths = git(worktree, ['diff', '--name-only', '-z', base, 'HEAD'])
-    .split('\0')
-    .filter(Boolean)
+  // Merge checks that the worktree holds only its HEAD, so its change since upstream is HEAD's.
+  const change = changeSet(ws, { kind: 'since', ref: upstream })
+  const paths = change.paths.map((path) => path.path)
   const choice = chooseScenarios({
     paths,
     smoke,
@@ -171,9 +170,7 @@ export function mergeScenarios(
         changed,
         recipes,
         (checks) => scenarioLoads(ws, checks),
-        apartIn(ws, (path) =>
-          changeSet(ws, { kind: 'between', from: base, to: 'HEAD' }).text(path, 'before'),
-        ),
+        apartIn(ws, (path) => change.text(path, 'before')),
       )
     },
   })

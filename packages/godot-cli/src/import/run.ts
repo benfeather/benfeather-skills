@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git, ToolError, type ProcessResult, type Workspace } from 'dev-runtime'
+import { changeSet, git, ToolError, type ProcessResult, type Workspace } from 'dev-runtime'
 
 import { engine } from '../core/environment.ts'
 import { type Context, jobOf } from '../core/operations.ts'
@@ -19,11 +19,13 @@ import { invalidatePrivateImports, staleImports } from './state.ts'
  */
 export function restoreInvalidImports(ws: Workspace): string[] {
   if (!ws.hasGit) return []
-  const invalid = git(ws.root, ['diff', '--name-only', '-z', '--', '*.import'])
-    .split('\0')
+  // An .import git doesn't hold has no copy in the index to put back.
+  const invalid = changeSet(ws, { kind: 'uncommitted' })
+    .paths.filter((change) => change.difference !== 'added' && change.path.endsWith('.import'))
+    .map((change) => change.path)
     .filter((path) => {
       const full = join(ws.root, path)
-      return path !== '' && existsSync(full) && /^valid=false$/mu.test(readFileSync(full, 'utf8'))
+      return existsSync(full) && /^valid=false$/mu.test(readFileSync(full, 'utf8'))
     })
   if (invalid.length > 0) git(ws.root, ['checkout', '--', ...invalid])
   return invalid

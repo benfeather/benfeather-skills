@@ -1,7 +1,8 @@
-import { git, ToolError, type Workspace } from 'dev-runtime'
+import { changeSet, ToolError, type Workspace } from 'dev-runtime'
 import { z } from 'zod'
 
 import { registryEditors } from '../core/environment.ts'
+import { touchedPaths } from '../core/touched-paths.ts'
 import { define, type Context } from '../core/operations.ts'
 import { displayProcess } from './display.ts'
 import { editorRestart, openEditor, openEditors, refreshEditor } from './editor.ts'
@@ -10,11 +11,14 @@ import { stopProcess } from './processes.ts'
 import { recordSettingsForm, restoreSettingsForm } from './settings-form.ts'
 import { quitEditors } from './wait.ts'
 
-/** The files that differ from a Git revision; none without one. */
-function changedSince(ws: Workspace, ref: string | undefined): string[] {
+/**
+ * The files the working tree changes from a Git revision itself (no merge base), untracked ones
+ * and a rename's old path included; none without one.
+ */
+function changedSince(ws: Workspace, ref: string | undefined): readonly string[] {
   return ref === undefined || ref === ''
     ? []
-    : git(ws.root, ['diff', '--name-only', ref]).split('\n').filter(Boolean)
+    : changeSet(ws, { kind: 'between', from: ref, to: 'worktree' }).paths.flatMap(touchedPaths)
 }
 
 /**
