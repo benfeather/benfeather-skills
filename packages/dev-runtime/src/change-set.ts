@@ -13,8 +13,8 @@ import {
   untrackedChanges,
 } from './change-git.ts'
 import { sideHolds, sideText, type Side } from './change-side.ts'
-import { mark, type Mark } from './mark.ts'
 import { markChanges } from './mark-changes.ts'
+import { mark, type Mark } from './mark.ts'
 import type { PathChange } from './path-change.ts'
 import type { Workspace } from './workspace.ts'
 
@@ -125,14 +125,23 @@ function sideOf(ws: Workspace, state: State): Side {
   return state === 'worktree' ? { kind: 'worktree' } : { kind: 'tree', commit: commitOf(ws, state) }
 }
 
+/** The commit a tree side holds; none for any other side. */
+const treeCommit = (side: Side) => (side.kind === 'tree' ? side.commit : null)
+
 /** The paths between two states: marks by digest, otherwise as git diffs them. */
-function betweenPaths(ws: Workspace, from: State, to: State, sides: readonly Side[]): PathChange[] {
+function betweenPaths(
+  ws: Workspace,
+  from: State,
+  to: State,
+  sides: { readonly before: Side; readonly after: Side },
+): PathChange[] {
   if (typeof from === 'object' || typeof to === 'object')
     return markChanges(ws, asMark(ws, from), asMark(ws, to))
-  const [before, after] = sides.map((side) => (side.kind === 'tree' ? side.commit : null))
-  if (before && after) return rawChanges(gitOut(ws, ['diff', '--raw', '-z', '-M', before, after]))
-  if (before) return fromBase(ws, before)
-  return after ? fromBase(ws, after).map(reversed) : []
+  const before = treeCommit(sides.before)
+  const after = treeCommit(sides.after)
+  if (before === null) return after === null ? [] : fromBase(ws, after).map((c) => reversed(c))
+  if (after === null) return fromBase(ws, before)
+  return rawChanges(gitOut(ws, ['diff', '--raw', '-z', '-M', before, after]))
 }
 
 function betweenListing(ws: Workspace, from: State, to: State): Listing {
@@ -141,7 +150,7 @@ function betweenListing(ws: Workspace, from: State, to: State): Listing {
   const after = sideOf(ws, to)
   const said = `the change between ${stateSaid(from)} and ${stateSaid(to)}`
   return {
-    paths: betweenPaths(ws, from, to, [before, after]),
+    paths: betweenPaths(ws, from, to, { before, after }),
     before,
     after,
     said,
@@ -158,7 +167,9 @@ function listingOf(ws: Workspace, source: ChangeSource): Listing {
   const before: Side = { kind: 'tree', commit: head }
   if (source.kind === 'staged')
     return {
-      paths: rawChanges(gitOut(ws, ['diff', '--cached', '--raw', '-z', '-M', head ?? emptyTree], true)),
+      paths: rawChanges(
+        gitOut(ws, ['diff', '--cached', '--raw', '-z', '-M', head ?? emptyTree], true),
+      ),
       before,
       after: { kind: 'index' },
       said: 'the staged change',
@@ -176,7 +187,9 @@ function listingOf(ws: Workspace, source: ChangeSource): Listing {
 }
 
 /**
- * The change `source` names in the checkout, listed from git. Never every file in place of a change.
+ * The change `source` names in the checkout, listed from git. Never every file in place of a
+ * change.
+ *
  * @throws ToolError NOT_A_CHECKOUT for a folder git doesn't track (two marks of it compare by
  *   digest alone), INVALID_ARGUMENT for a ref naming no commit, GIT_FAILED when git fails, and
  *   MARK_INCOMPARABLE for a mark whose commit this repository lacks.

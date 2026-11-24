@@ -7,10 +7,10 @@ import { join } from 'node:path'
 import { artifactHashes } from './artifact-hashes.ts'
 import { jobPoll } from './job-poll.ts'
 import { listJobs, saveJob, type FloorWaiting, type JobRecord } from './job-store.ts'
+import { mark } from './mark.ts'
 import type { PoolKind } from './pool-kind.ts'
 import { processRecord } from './process-record.ts'
 import { ToolError } from './tool-error.ts'
-import { mark } from './mark.ts'
 import type { Workspace } from './workspace.ts'
 
 /**

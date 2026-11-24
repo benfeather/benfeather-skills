@@ -37,7 +37,9 @@ export interface JobRecord {
   /** When it was queued for the checkout lease, for a job that waited for it. */
   queuedAt?: string
   finishedAt: string | null
+  /** The checkout's mark when the job began running (`readMark` reads it); older records differ. */
   provenance: unknown
+  /** The checkout's mark when it finished, or what kept it from being taken. */
   finalProvenance: unknown
   sourceChanged: boolean
   /**

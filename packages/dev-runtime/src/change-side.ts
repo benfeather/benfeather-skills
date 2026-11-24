@@ -51,6 +51,7 @@ function worktreeText(ws: Workspace, path: string): string | undefined {
 
 /**
  * The text `side` holds at `path`; none when it holds no file there.
+ *
  * @throws ToolError MARK_TEXT_UNKNOWN for a path a mark holds only a digest of.
  */
 export function sideText(ws: Workspace, side: Side, path: string): string | undefined {

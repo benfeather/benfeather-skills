@@ -11,6 +11,7 @@ The machine's engine controls, shared by godot-dev and blender-dev so their runs
 | `memory.ts` | `memoryLimit`, `memoryScope`: per-process limits, the claim a run takes of the machine's engine memory (one for every process or one a process, each at most its limit), and the systemd scope that backs the limit, its `MemoryMax` a quarter above the limit and at most RAM less 4 GB, so a run outgrows its own scope before the machine; `scopeVerdict` reads a scope's `MemoryPeak` to tell a kill at its `MemoryMax` from the machine running out first |
 | `memory-floor.ts` | `awaitMemoryFloor`, `assertMemoryRoom`, `assertFloorReachable`: the floor of available memory an engine run needs, a launch's bounded wait for it, and the checks that may not wait |
 | `process.ts` | `run`: a process group with a timeout, a log, cancellation, the memory watchdog and peak-usage reporting |
+| `change-set.ts`, `mark.ts` | `changeSet`, `mark`, `readMark`: the paths that differ between two states of a checkout (uncommitted, staged, since a ref, or between commits, the working tree and marks), listed from git and never every file in place of a change; a mark is a job record's stored state of its checkout |
 | `jobs.ts`, `job-store.ts`, `job-worker.ts` | `Job`, `launchWorker`, `settledJob`, `cancelJob`: detached workers whose state lives in the checkout |
 
 The variables keep their godot-dev names (`GODOT_DEV_SLOTS`, `GODOT_DEV_SLOTS_HELD`, `GODOT_DEV_GPU_HELD`, `GODOT_DEV_JOB_DIR`), so a godot-dev built before the split shares the same pool and lease.

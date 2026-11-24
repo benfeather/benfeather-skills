@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 
 import { afterEach } from 'vitest'
 
-import { cleanEnv, type Workspace } from '../src/index.ts'
+import { cleanEnv, ToolError, type Workspace } from '../src/index.ts'
 import { checkout } from './fixtures.ts'
 
 /** A scratch repository: its workspace, git in it, and file edits. */
@@ -43,7 +43,7 @@ export function plainFolder(): Workspace {
 }
 
 /** A repository on `main` whose first commit holds `files`, removed after the test. */
-export function repo(files: Readonly<Record<string, string>> = { 'README.md': '# Fixture\n' }): Repo {
+export function repo(files?: Readonly<Record<string, string>>): Repo {
   const made = checkout('git')
   closers.push(made.close)
   const ws: Workspace = { ...made.ws, hasGit: true }
@@ -59,14 +59,15 @@ export function repo(files: Readonly<Record<string, string>> = { 'README.md': '#
     return git(['rev-parse', 'HEAD'])
   }
   git(['init', '-q', '-b', 'main'])
-  for (const [key, value] of [
+  const settings: readonly (readonly [string, string])[] = [
     ['user.name', 'Fixture'],
     ['user.email', 'fixture@example.invalid'],
     ['commit.gpgsign', 'false'],
     ['core.hooksPath', '/dev/null'],
-  ])
-    git(['config', key, value])
-  for (const [path, text] of Object.entries(files)) write(path, text)
+  ]
+  for (const [key, value] of settings) git(['config', key, value])
+  for (const [path, text] of Object.entries(files ?? { 'README.md': '# Fixture\n' }))
+    write(path, text)
   commit('Start')
   return {
     ws,
@@ -77,4 +78,15 @@ export function repo(files: Readonly<Record<string, string>> = { 'README.md': '#
     },
     commit,
   }
+}
+
+/** The ToolError `act` throws; fails the test when it throws none. */
+export function refusal(act: () => unknown): ToolError {
+  try {
+    act()
+  } catch (error) {
+    if (error instanceof ToolError) return error
+    throw error
+  }
+  throw new Error('nothing was refused')
 }

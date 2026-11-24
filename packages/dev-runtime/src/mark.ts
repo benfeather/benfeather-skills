@@ -1,8 +1,8 @@
 // A mark: the state of a checkout kept small enough to store in a job record, so two of them taken
 // at different times can name the paths that changed between them.
 
-import { createHash, type Hash } from 'node:crypto'
-import { lstatSync, readdirSync, readFileSync, readlinkSync, statSync, type Stats } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { lstatSync, readdirSync, readFileSync, readlinkSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { z } from 'zod'
@@ -38,9 +38,12 @@ export function digestKind(digest: string): EntryKind | undefined {
   return entryKinds.find((kind) => digest.startsWith(`${kind}:`))
 }
 
-/** Adds a file's execute bits and content to `hash`. */
-function hashFile(hash: Hash, stat: Stats, full: string): Hash {
-  return hash.update(`file\0${(stat.mode & 0o111).toString(8)}\0`).update(readFileSync(full))
+/** The digest of `prefix`, then a file's execute bits (from `mode`) and content. */
+function fileDigest(prefix: string, mode: number, full: string): string {
+  return createHash('sha256')
+    .update(`${prefix}file\0${(mode & 0o111).toString(8)}\0`)
+    .update(readFileSync(full))
+    .digest('hex')
 }
 
 /**
@@ -48,13 +51,15 @@ function hashFile(hash: Hash, stat: Stats, full: string): Hash {
  * size and time under a folder), as git sees a link's target string only (#272).
  */
 function linkDigest(full: string): string {
-  const hash = createHash('sha256').update(`link\0${readlinkSync(full)}\0`)
+  const prefix = `link\0${readlinkSync(full)}\0`
   const target = statSync(full, { throwIfNoEntry: false })
-  if (target?.isFile() === true) return hashFile(hash, target, full).digest('hex')
+  if (target?.isFile() === true) return fileDigest(prefix, target.mode, full)
+  const hash = createHash('sha256').update(prefix)
   if (target?.isDirectory() !== true) return hash.digest('hex')
   for (const name of readdirSync(full, { recursive: true }).map(String).toSorted()) {
     const stat = statSync(join(full, name), { throwIfNoEntry: false })
-    if (stat?.isFile() === true) hash.update(`${name}\0${String(stat.size)}\0${String(stat.mtimeMs)}\0`)
+    if (stat?.isFile() === true)
+      hash.update(`${name}\0${String(stat.size)}\0${String(stat.mtimeMs)}\0`)
   }
   return hash.digest('hex')
 }
@@ -65,7 +70,7 @@ function pathDigest(ws: Workspace, path: string): string {
   const stat = lstatSync(full, { throwIfNoEntry: false })
   if (stat === undefined) return deletedDigest
   if (stat.isSymbolicLink()) return `link:${linkDigest(full)}`
-  if (stat.isFile()) return `file:${hashFile(createHash('sha256'), stat, full).digest('hex')}`
+  if (stat.isFile()) return `file:${fileDigest('', stat.mode, full)}`
   const hash = createHash('sha256')
   // A folder is a submodule: git's diff of it says what changed in it.
   const diff = gitRun(ws, ['diff', 'HEAD', '--', path])
@@ -83,6 +88,7 @@ function markedPaths(ws: Workspace, head: string | null): string[] {
 
 /**
  * The checkout's mark now. A folder git doesn't track is marked by every file in it.
+ *
  * @throws ToolError GIT_FAILED when git can't list the checkout.
  */
 export function mark(ws: Workspace): Mark {
@@ -98,7 +104,9 @@ export function mark(ws: Workspace): Mark {
 
 /**
  * The mark a stored value holds, as a job record keeps one.
- * @throws ToolError MARK_UNREADABLE for a value from before marks (an older record) or a damaged one.
+ *
+ * @throws ToolError MARK_UNREADABLE for a value from before marks (an older record) or a damaged
+ *   one.
  */
 export function readMark(value: unknown): Mark {
   const parsed = markSchema.safeParse(value)

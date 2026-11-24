@@ -26,11 +26,16 @@ export function gitRun(ws: Workspace, args: readonly string[], index = false): G
     stdout: 'pipe',
     stderr: 'pipe',
   })
-  return { ok: proc.exitCode === 0, out: proc.stdout.toString(), err: proc.stderr.toString().trim() }
+  return {
+    ok: proc.exitCode === 0,
+    out: proc.stdout.toString(),
+    err: proc.stderr.toString().trim(),
+  }
 }
 
 /**
  * Git's output for `args`.
+ *
  * @throws ToolError GIT_FAILED naming the command, git's complaint and the fix.
  */
 export function gitOut(ws: Workspace, args: readonly string[], index = false): string {
@@ -46,6 +51,7 @@ export function gitOut(ws: Workspace, args: readonly string[], index = false): s
 
 /**
  * Refuses a folder git doesn't track: it has no change to list.
+ *
  * @throws ToolError NOT_A_CHECKOUT naming the fix.
  */
 export function requireCheckout(ws: Workspace): void {
@@ -64,6 +70,7 @@ export function headOf(ws: Workspace): string | null {
 
 /**
  * The commit `ref` names.
+ *
  * @throws ToolError INVALID_ARGUMENT when it names none.
  */
 export function commitOf(ws: Workspace, ref: string): string {

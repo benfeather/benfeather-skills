@@ -8,12 +8,14 @@ import type { Workspace } from './workspace.ts'
 
 /**
  * The paths commits changed between the marks' heads, by path.
+ *
  * @throws ToolError MARK_INCOMPARABLE when git has no history joining them.
  */
 function committedChanges(ws: Workspace, from: Mark, to: Mark): Map<string, PathChange> {
   if (from.head === to.head) return new Map()
   const missing = [from.head, to.head].find(
-    (head) => !ws.hasGit || (head !== null && !gitRun(ws, ['cat-file', '-e', `${head}^{commit}`]).ok),
+    (head) =>
+      !ws.hasGit || (head !== null && !gitRun(ws, ['cat-file', '-e', `${head}^{commit}`]).ok),
   )
   if (missing !== undefined)
     throw new ToolError(
@@ -21,7 +23,14 @@ function committedChanges(ws: Workspace, from: Mark, to: Mark): Map<string, Path
       `A mark's commit ${missing ?? '(none)'} is not in ${ws.root} (a mark of another checkout, or a pruned commit), so the paths changed between the marks cannot be listed; take a new mark in this checkout and compare against that.`,
       { head: missing },
     )
-  const diff = gitOut(ws, ['diff', '--raw', '-z', '--no-renames', from.head ?? emptyTree, to.head ?? emptyTree])
+  const diff = gitOut(ws, [
+    'diff',
+    '--raw',
+    '-z',
+    '--no-renames',
+    from.head ?? emptyTree,
+    to.head ?? emptyTree,
+  ])
   return new Map(rawChanges(diff).map((change) => [change.path, change]))
 }
 
@@ -46,11 +55,16 @@ function changeOf(path: string, before?: EntryKind, after?: EntryKind): PathChan
 /**
  * The paths that differ between marks `from` and `to`: each whose digest differs, and each a commit
  * between their heads changed. A move is a deletion and an addition.
+ *
  * @throws ToolError MARK_INCOMPARABLE when the heads can't be compared.
  */
 export function markChanges(ws: Workspace, from: Mark, to: Mark): PathChange[] {
   const committed = committedChanges(ws, from, to)
-  const paths = new Set([...Object.keys(from.digests), ...Object.keys(to.digests), ...committed.keys()])
+  const paths = new Set([
+    ...Object.keys(from.digests),
+    ...Object.keys(to.digests),
+    ...committed.keys(),
+  ])
   const listed = [...paths].filter((p) => committed.has(p) || from.digests[p] !== to.digests[p])
   // A path no commit changed and one mark left undigested is as both heads hold it.
   const held = treeKinds(

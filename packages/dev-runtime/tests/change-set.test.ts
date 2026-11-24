@@ -3,8 +3,8 @@ import { join } from 'node:path'
 
 import { expect, it, vi } from 'vitest'
 
-import { changeSet, type ChangeSet, type ChangeSource, ToolError } from '../src/index.ts'
-import { plainFolder, repo, type Repo } from './git-fixture.ts'
+import { changeSet, type ChangeSet, type ChangeSource } from '../src/index.ts'
+import { plainFolder, refusal, repo, type Repo } from './git-fixture.ts'
 
 /** Each listed path with its difference, and a rename's old path. */
 const listed = (set: ChangeSet) =>
@@ -16,7 +16,12 @@ const listed = (set: ChangeSet) =>
 
 /** A repository whose next state adds, modifies, deletes and renames one path each through git. */
 function fourKinds(): Repo {
-  const r = repo({ 'keep.txt': 'keep\n', 'edit.txt': 'one\n', 'gone.txt': 'gone\n', 'old.txt': 'moved\n' })
+  const r = repo({
+    'keep.txt': 'keep\n',
+    'edit.txt': 'one\n',
+    'gone.txt': 'gone\n',
+    'old.txt': 'moved\n',
+  })
   r.write('edit.txt', 'two\n')
   r.git(['rm', '-q', 'gone.txt'])
   r.git(['mv', 'old.txt', 'new.txt'])
@@ -151,17 +156,6 @@ it('private execution files never enter a change set, even without a root gitign
   r.write('.tmp/dev-runtime/logs/job.log', 'private output')
   expect(changeSet(r.ws, { kind: 'uncommitted' }).paths).toEqual([])
 })
-
-/** The ToolError `act` throws. */
-function refusal(act: () => unknown): ToolError {
-  try {
-    act()
-  } catch (error) {
-    if (error instanceof ToolError) return error
-    throw error
-  }
-  throw new Error('nothing was refused')
-}
 
 it('a ref naming no commit, a folder with no git and a git failure are refused with their fix', () => {
   const r = repo()

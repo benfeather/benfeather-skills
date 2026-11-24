@@ -1,4 +1,4 @@
-// The checkout a tool works in, and what its files are: jobs record them to say what they ran on.
+// The checkout a tool works in, and what its files are.
 
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -19,8 +19,8 @@ export interface Workspace {
 }
 
 /**
- * Whether `path` lies in a folder of git's, an engine's cache, a tool's state or a dependency store:
- * never source, whatever the checkout's gitignore says.
+ * Whether `path` lies in a folder of git's, an engine's cache, a tool's state or a dependency
+ * store: never source, whatever the checkout's gitignore says.
  */
 export function privatePath(path: string): boolean {
   return path

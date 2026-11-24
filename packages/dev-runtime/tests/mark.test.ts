@@ -4,8 +4,8 @@ import { join } from 'node:path'
 
 import { expect, it } from 'vitest'
 
-import { changeSet, type ChangeSet, type Mark, mark, readMark, ToolError } from '../src/index.ts'
-import { plainFolder, repo } from './git-fixture.ts'
+import { changeSet, type ChangeSet, type Mark, mark, readMark } from '../src/index.ts'
+import { plainFolder, refusal, repo } from './git-fixture.ts'
 
 const paths = (set: ChangeSet) => set.paths.map((change) => change.path)
 
@@ -98,23 +98,15 @@ it('a folder with no git is marked by every file in it', () => {
 
 it('a mark from before per-path digests is refused with its fix', () => {
   const old = { head: null, dirty: true, contentHash: 'x', changedFiles: [], fileDigests: {} }
-  const error = (() => {
-    try {
-      readMark(old)
-    } catch (thrown) {
-      return thrown
-    }
-    return undefined
-  })()
-  expect(error).toBeInstanceOf(ToolError)
-  expect((error as ToolError).code).toBe('MARK_UNREADABLE')
-  expect((error as ToolError).message).toMatch(/; take a new mark/u)
+  const error = refusal(() => readMark(old))
+  expect(error.code).toBe('MARK_UNREADABLE')
+  expect(error.message).toMatch(/; take a new mark/u)
 })
 
 it('a mark whose commit this repository lacks is refused with its fix', () => {
   const r = repo()
   const foreign: Mark = { ...mark(r.ws), head: 'f'.repeat(40) }
-  expect(() => between(r.ws, foreign, mark(r.ws))).toThrow(
-    expect.objectContaining({ code: 'MARK_INCOMPARABLE', message: expect.stringMatching(/; take a new mark/u) }),
-  )
+  const error = refusal(() => between(r.ws, foreign, mark(r.ws)))
+  expect(error.code).toBe('MARK_INCOMPARABLE')
+  expect(error.message).toMatch(/; take a new mark/u)
 })
