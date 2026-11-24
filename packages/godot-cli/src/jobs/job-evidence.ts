@@ -77,7 +77,7 @@ function runCouldRead(
 }
 
 /** How many changed paths a refusal names before it counts the rest. */
-const namedChanges = 10
+const namedCount = 10
 
 /**
  * The paths changed while the job ran that it could have read: for a Godot run, only those, so a
@@ -95,6 +95,24 @@ function changesRead(ws: Workspace, job: Readonly<JobRecord>): string[] | null {
   return changed.filter((path) => runCouldRead(ws, base, path, memo))
 }
 
+/** The changed paths a refusal names, the first few and a count of the rest; none when unknown. */
+function namedChanges(changed: readonly string[] | null): string {
+  if (changed === null) return ''
+  const more = changed.length - namedCount
+  return `: ${changed.slice(0, namedCount).join(', ')}${more > 0 ? ` and ${String(more)} more` : ''}`
+}
+
+/** The refusal of a job whose readable sources changed while it ran, naming them when it can. */
+function sourceChangedError(ws: Workspace, job: Readonly<JobRecord>): ToolError | null {
+  const changed = job.sourceChanged ? changesRead(ws, job) : []
+  if (changed?.length === 0) return null
+  return new ToolError(
+    'EVIDENCE_SOURCE_CHANGED',
+    `Sources job ${job.id} could read changed while it ran${namedChanges(changed)}; verify the final tree again.`,
+    { changed },
+  )
+}
+
 function validateEvidence(
   ws: Workspace,
   job: Readonly<JobRecord>,
@@ -102,18 +120,8 @@ function validateEvidence(
 ): void {
   if (job.state !== 'passed' && !(acceptFailed && job.state === 'failed'))
     throw new ToolError('EVIDENCE_FAILED', `Job ${job.id} has state ${job.state}`)
-  const changed = job.sourceChanged ? changesRead(ws, job) : []
-  if (changed === null || changed.length > 0) {
-    const named =
-      changed === null
-        ? ''
-        : `: ${changed.slice(0, namedChanges).join(', ')}${changed.length > namedChanges ? ` and ${changed.length - namedChanges} more` : ''}`
-    throw new ToolError(
-      'EVIDENCE_SOURCE_CHANGED',
-      `Sources job ${job.id} could read changed while it ran${named}; verify the final tree again.`,
-      { changed },
-    )
-  }
+  const changed = sourceChangedError(ws, job)
+  if (changed !== null) throw changed
   for (const path of job.artifacts)
     if (!existsSync(path)) throw new ToolError('EVIDENCE_MISSING', `Missing evidence: ${path}`)
 }

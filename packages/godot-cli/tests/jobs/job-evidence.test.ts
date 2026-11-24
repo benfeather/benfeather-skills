@@ -41,8 +41,12 @@ it("a failed job without a tally is named by its error's code and first line", (
 })
 
 /** A passed job of `operation` while `edit` changes the checkout. */
-function passedAcross(f: ReturnType<typeof setup>, operation: string, edit: () => void): Job {
-  const job = new Job(f.ws, operation, {})
+function passedAcross(
+  ws: ReturnType<typeof setup>['ws'],
+  operation: string,
+  edit: () => void,
+): Job {
+  const job = new Job(ws, operation, {})
   edit()
   job.finish('passed', null)
   return job
@@ -50,7 +54,7 @@ function passedAcross(f: ReturnType<typeof setup>, operation: string, edit: () =
 
 it('docs edited while a Godot run ran leave its evidence standing', () => {
   const f = setup({ 'game/a.gd': 'extends Node\n', 'docs/guide.md': '# Guide\n' })
-  const job = passedAcross(f, 'scenario run', () => {
+  const job = passedAcross(f.ws, 'scenario run', () => {
     f.write('README.md', '# Fixture\n\nMore.\n')
     f.write('docs/guide.md', '# Guide\n\nA rule.\n')
     f.write('.scratch/map/spec.md', '# Spec\n')
@@ -62,7 +66,7 @@ it('docs edited while a Godot run ran leave its evidence standing', () => {
 
 it('a loadable file changed while a Godot run ran voids its evidence, named', () => {
   const f = setup({ 'game/a.gd': 'extends Node\n', 'game/b.tscn': '[gd_scene format=3]\n' })
-  const job = passedAcross(f, 'scenario run', () => {
+  const job = passedAcross(f.ws, 'scenario run', () => {
     f.write('README.md', '# Fixture\n\nMore.\n')
     f.write('game/a.gd', 'extends Node2D\n')
     rmSync(join(f.ws.root, 'game/b.tscn'))
@@ -72,7 +76,7 @@ it('a loadable file changed while a Godot run ran voids its evidence, named', ()
 
 it('a commit made while a Godot run ran names the loadable files it changed', () => {
   const f = setup({ 'game/a.gd': 'extends Node\n' })
-  const job = passedAcross(f, 'scenario run', () => {
+  const job = passedAcross(f.ws, 'scenario run', () => {
     f.write('game/a.gd', 'extends Node2D\n')
     git(f.ws.root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qam', 'Mid-run'])
   })
@@ -81,8 +85,27 @@ it('a commit made while a Godot run ran names the loadable files it changed', ()
 
 it('a job other than a Godot run is judged on every file, docs included', () => {
   const f = setup()
-  const job = passedAcross(f, 'check docs', () => {
+  const job = passedAcross(f.ws, 'check docs', () => {
     f.write('README.md', '# Fixture\n\nMore.\n')
   })
   expect(() => pinEvidence(f.ws, [job.record.id])).toThrow('README.md')
+})
+
+it('a refusal names the first ten changed files and counts the rest', () => {
+  const f = setup()
+  const job = passedAcross(f.ws, 'scenario run', () => {
+    for (let i = 0; i < 12; i++) f.write(`game/s${String(i).padStart(2, '0')}.gd`, 'extends Node\n')
+  })
+  expect(() => pinEvidence(f.ws, [job.record.id])).toThrow('game/s09.gd and 2 more;')
+})
+
+it('a record from before per-file digests is refused without names', () => {
+  const f = setup()
+  const job = passedAcross(f.ws, 'scenario run', () => {
+    f.write('docs/a.md', '# A\n')
+  })
+  const { fileDigests: _, ...old } = job.record.provenance as Record<string, unknown>
+  job.record.provenance = old
+  job.finish('passed', null)
+  expect(() => pinEvidence(f.ws, [job.record.id])).toThrow('while it ran; verify')
 })
