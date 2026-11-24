@@ -8,13 +8,13 @@ import { present } from '../core/narrow.ts'
 import { classDeclaration } from '../import/class-cache.ts'
 import { concludingMerge } from '../setup/concluding-merge.ts'
 import { engineRootFile } from '../verify/staged.ts'
+import { goneReason } from './gone-reason.ts'
 import {
   loadable,
   reached,
   referenceGraph,
   type ReferenceGraph,
   sourceOf,
-  visible,
 } from './reference-graph.ts'
 import { gutAddon } from './run.ts'
 
@@ -68,13 +68,6 @@ function classChanged(ws: Workspace, base: string, path: string): boolean {
   return declared(readFileSync(join(ws.root, path), 'utf8')) !== declared(baseText(ws, base, path))
 }
 
-/** Why a file gone or changed in kind makes every test run: it can't be read for what it named. */
-function goneReason({ path, status }: Change): string | undefined {
-  // Only a page of Markdown, or a file in a hidden folder, is surely never loaded.
-  if (path.endsWith('.md') || !visible(path)) return undefined
-  return `${path} was ${status === 'D' ? 'deleted' : `changed in kind (git status ${status})`}`
-}
-
 /** Why a modified file the graph holds makes every test run: a new uid or class_name. */
 function modifiedReason(ws: Workspace, base: string, path: string): string | undefined {
   if (path.endsWith('.uid')) return `${path} gives a new uid`
@@ -109,7 +102,7 @@ function runsAll(
   if (path.startsWith(gutAddon)) return `${path} is in GUT, which runs every test`
   if (at.submodules().has(path))
     return `${path} is a submodule, whose changed files the diff doesn't name`
-  if (!['A', 'M'].includes(status)) return goneReason(change)
+  if (!['A', 'M'].includes(status)) return goneReason(ws, base, change)
   return status === 'M' && graph.has(sourceOf(path)) ? modifiedReason(ws, base, path) : undefined
 }
 
@@ -121,8 +114,9 @@ export interface ChangeSet {
 
 /**
  * The tests among `tests` the change can reach: each test whose loads include a changed file. Every
- * test runs for a change to a project file, GUT or a submodule's commit, a deletion or rename, a
- * new uid or class_name, or a change to what the autoloads and project settings load.
+ * test runs for a change to a project file, GUT or a submodule's commit, the deletion or rename of
+ * a file a run could load, a new uid or class_name, or a change to what the autoloads and project
+ * settings load.
  */
 export function testReach(
   ws: Workspace,
@@ -205,6 +199,13 @@ function gateChanges(ws: Workspace, staged: boolean, base: string): Change[] | u
   ]
 }
 
+/** Why an empty change reaches no test, and for the checkout's, how to cover its commits. */
+function nothingChanged(staged: boolean, base: string): string {
+  if (staged) return 'nothing is staged'
+  if (base !== 'HEAD') return 'nothing changed since the merge base'
+  return 'the checkout has no uncommitted change; test --since <branch> covers the commits since HEAD left that branch'
+}
+
 /**
  * Narrows the tests to those the staged or the checkout's change reaches: the checkout's from
  * `base` (a commit; HEAD unless given), its commits since and its uncommitted and new files. A
@@ -219,6 +220,7 @@ export function changeSelection(
     if (concludingMerge(ws)) return { reason: 'a merge is being committed' }
     const changes = gateChanges(ws, staged, base)
     if (changes === undefined) return { reason: 'git could not list the change' }
+    if (changes.length === 0) return { tests: [], reason: nothingChanged(staged, base) }
     return testReach(ws, referenceGraph(ws), tests, { changes, base })
   }
 }

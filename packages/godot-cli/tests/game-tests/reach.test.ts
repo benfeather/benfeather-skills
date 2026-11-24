@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs'
+import { rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { git } from 'dev-runtime'
@@ -96,6 +96,40 @@ it('every test runs when the reach cannot be settled from the files', () => {
   expect(reachNote(renamed, 2)).toBe('ran all 2 tests: items/clock.gd changes its class_name')
   // A deleted page of docs leaves the reach as it was.
   expect(reach([{ path: 'docs/old.md', status: 'D' }]).tests).toEqual([])
+})
+
+it('a deleted file Godot never loads reaches no test, while one it could load runs them all', () => {
+  const f = fixture({
+    ...project,
+    'docs/concept.jpg': 'jpg',
+    'concepts/.gdignore': '',
+    'concepts/sketch.jpg': 'jpg',
+    'scripts/build.py': 'print()\n',
+    'art/wall.png': 'png',
+    'art/wall.png.import': '[remap]\n',
+  })
+  const gone = (...paths: string[]) => {
+    for (const path of paths) rmSync(join(f.ws.root, path))
+    return testReach(f.ws, referenceGraph(f.ws), tests, {
+      changes: paths.map((path) => ({ path, status: 'D' })),
+    })
+  }
+  // Under a .gdignore, still there or deleted with its folder, or a file Godot neither imports nor
+  // loads natively.
+  expect(gone('docs/concept.jpg').tests).toEqual([])
+  expect(gone('concepts/.gdignore', 'concepts/sketch.jpg').tests).toEqual([])
+  expect(gone('scripts/build.py').tests).toEqual([])
+  // An imported file, or its sidecar, may be loaded by a path no scan sees.
+  expect(gone('art/wall.png.import').reason).toMatch(/deleted/u)
+  expect(gone('art/wall.png').reason).toMatch(/deleted/u)
+})
+
+it('a checkout with no uncommitted change says so, and names --since for its commits', () => {
+  const f = fixture(project)
+  const clean = changeSelection(f.ws, false)(tests)
+  expect(clean.tests).toEqual([])
+  expect(clean.reason).toMatch(/no uncommitted change.*--since/u)
+  expect(changeSelection(f.ws, true)(tests).reason).not.toMatch(/--since/u)
 })
 
 it("the staged change, the checkout's change and a merge narrow the tests", () => {

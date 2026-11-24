@@ -52,7 +52,7 @@ function godotImports(ws: Workspace, path: string, memo: Map<string, boolean>): 
 }
 
 /** What Godot loads that it doesn't import: its scripts, scenes, resources and settings files. */
-const nativeResource = /\.(gd|gdshader|gdshaderinc|tscn|scn|tres|res|json|cfg|gdextension)$/u
+export const nativeResource = /\.(gd|gdshader|gdshaderinc|tscn|scn|tres|res|json|cfg|gdextension)$/u
 
 /**
  * Whether a run can load the path: a test or scenario, run by its path, or a file Godot imports
