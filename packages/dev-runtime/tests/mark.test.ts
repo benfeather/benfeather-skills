@@ -85,6 +85,14 @@ it('a tracked link is listed when its target outside git changes too', () => {
   expect(paths(between(r.ws, before, mark(r.ws)))).toEqual(['lib'])
 })
 
+it('a dangling or looping link is marked by its target string alone', () => {
+  const r = repo()
+  symlinkSync('loop-b', join(r.ws.root, 'loop-a'))
+  symlinkSync('loop-a', join(r.ws.root, 'loop-b'))
+  symlinkSync('missing.gd', join(r.ws.root, 'dangling.gd'))
+  expect(paths(between(r.ws, mark(r.ws), mark(r.ws)))).toEqual([])
+})
+
 it('a folder with no git is marked by every file in it', () => {
   const ws = plainFolder()
   writeFileSync(join(ws.root, 'a.gd'), 'a\n')

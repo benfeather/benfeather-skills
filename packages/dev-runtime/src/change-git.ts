@@ -12,7 +12,7 @@ import { privatePath, type Workspace } from './workspace.ts'
 export const emptyTree = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
 
 /** One git run: whether it succeeded, and its untrimmed output. */
-type GitRun = { readonly ok: boolean; readonly out: string; readonly err: string }
+export type GitRun = { readonly ok: boolean; readonly out: string; readonly err: string }
 
 /**
  * Git's raw run of `args` in the checkout. With `index`, git reads the index it was given in

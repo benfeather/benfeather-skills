@@ -2,7 +2,15 @@
 // at different times can name the paths that changed between them.
 
 import { createHash } from 'node:crypto'
-import { lstatSync, readdirSync, readFileSync, readlinkSync, statSync } from 'node:fs'
+import {
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  realpathSync,
+  statSync,
+  type Stats,
+} from 'node:fs'
 import { join } from 'node:path'
 
 import { z } from 'zod'
@@ -46,21 +54,44 @@ function fileDigest(prefix: string, mode: number, full: string): string {
     .digest('hex')
 }
 
+/** What a link's target is: none for one that doesn't resolve (dangling, looping), else its stat. */
+function resolved(full: string): Stats | undefined {
+  try {
+    return statSync(full, { throwIfNoEntry: false })
+  } catch {
+    return undefined
+  }
+}
+
+/** The sizes and times of the files under folder `real`, its own private folders aside. */
+function folderListing(real: string): string {
+  return readdirSync(real, { recursive: true })
+    .map(String)
+    .filter((name) => !privatePath(name))
+    .toSorted()
+    .map((name) => {
+      const stat = resolved(join(real, name))
+      return stat?.isFile() === true
+        ? `${name}\0${String(stat.size)}\0${String(stat.mtimeMs)}\0`
+        : ''
+    })
+    .join('')
+}
+
 /**
  * A link's digest: its target string, and what the target holds (a file's content, or each file's
- * size and time under a folder), as git sees a link's target string only (#272).
+ * size and time under a folder that doesn't hold the link), as git sees a link's target string only
+ * (#272).
  */
 function linkDigest(full: string): string {
   const prefix = `link\0${readlinkSync(full)}\0`
-  const target = statSync(full, { throwIfNoEntry: false })
+  const target = resolved(full)
   if (target?.isFile() === true) return fileDigest(prefix, target.mode, full)
   const hash = createHash('sha256').update(prefix)
   if (target?.isDirectory() !== true) return hash.digest('hex')
-  for (const name of readdirSync(full, { recursive: true }).map(String).toSorted()) {
-    const stat = statSync(join(full, name), { throwIfNoEntry: false })
-    if (stat?.isFile() === true)
-      hash.update(`${name}\0${String(stat.size)}\0${String(stat.mtimeMs)}\0`)
-  }
+  const real = realpathSync(full)
+  // A link to a folder holding it would digest the whole checkout: its target string stands alone.
+  if (!full.startsWith(`${real}/`)) hash.update(folderListing(real))
   return hash.digest('hex')
 }
 
