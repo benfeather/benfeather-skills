@@ -70,15 +70,43 @@ export function changedFiles(ws: Workspace, base?: string): string[] {
     .toSorted()
 }
 
-/** What a job ran on: the revision, and a hash of every uncommitted change. */
+/** A digest of one changed path as it is now: its content, or git's diff of a folder (a submodule). */
+function pathDigest(ws: Workspace, path: string): string {
+  const full = join(ws.root, path)
+  if (!existsSync(full)) return 'deleted'
+  const hash = createHash('sha256')
+  if (statSync(full).isFile()) return hash.update(readFileSync(full)).digest('hex')
+  try {
+    hash.update(git(ws.root, ['diff', 'HEAD', '--', path]))
+  } catch {
+    /* A folder with no HEAD to diff against digests as empty. */
+  }
+  return hash.digest('hex')
+}
+
+/**
+ * What a job ran on: the revision, a hash of every uncommitted change, and a digest of each path
+ * that differs from the revision, so two of them can name the paths between them.
+ */
 export function provenance(ws: Workspace): unknown {
   const changed = changedFiles(ws)
   const hash = createHash('sha256')
   let head: string | null = null
+  let deleted: string[] = []
   if (ws.hasGit)
     try {
       head = git(ws.root, ['rev-parse', '--verify', 'HEAD'])
       hash.update(git(ws.root, ['diff', '--binary', 'HEAD']))
+      deleted = git(ws.root, [
+        'diff',
+        '--no-renames',
+        '--name-only',
+        '-z',
+        '--diff-filter=D',
+        'HEAD',
+      ])
+        .split('\0')
+        .filter((path) => path !== '')
     } catch {
       /* An initial commit is optional. */
     }
@@ -91,5 +119,8 @@ export function provenance(ws: Workspace): unknown {
     dirty: head === null || head === '' || changed.length > 0,
     contentHash: hash.digest('hex'),
     changedFiles: changed,
+    fileDigests: Object.fromEntries(
+      [...changed, ...deleted].toSorted().map((path) => [path, pathDigest(ws, path)]),
+    ),
   }
 }
