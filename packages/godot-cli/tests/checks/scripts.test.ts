@@ -28,24 +28,44 @@ it('reports lint failures with the file and line reported by the linter', async 
 })
 
 it('--since checks the scripts changed since the ref, committed or not, and the new ones', async () => {
-  const f = fixture({ 'kept.gd': 'extends Node\n', 'committed.gd': '', 'edited.gd': '' })
+  const f = fixture({
+    'game/kept.gd': 'extends Node\n',
+    'game/committed.gd': '',
+    'game/edited.gd': '',
+    'docs/.gdignore': '',
+    'docs/sketch.gd': '',
+  })
   // A lint that fails listing the files it was given, so the error shows which were checked.
   const lint = ['sh', '-c', 'printf "%s\\n" "$@"; exit 1', 'lint']
   f.write(
     'godot-dev.json',
     JSON.stringify({ version: 1, devShell: 'none', format: { gdscript: ['true'], lint } }),
   )
+  git(f.ws.root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qam', 'Profile'])
   const base = git(f.ws.root, ['rev-parse', 'HEAD'])
-  f.write('committed.gd', 'extends Node\n')
+  f.write('game/committed.gd', 'extends Node\n')
   git(f.ws.root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qam', 'Edit committed.gd'])
-  f.write('edited.gd', 'extends Node\n')
-  f.write('new.gd', 'extends Node\n')
-  const result = await execute('check scripts', { since: base }, f.ws.root)
-  const { output } = defined(result.error).details as { output: string }
-  expect(output.split('\n').filter(Boolean).toSorted()).toEqual([
-    'committed.gd',
-    'edited.gd',
-    'new.gd',
+  f.write('game/edited.gd', 'extends Node\n')
+  f.write('game/new.gd', 'extends Node\n')
+  // A script Godot ignores is no script a change to the game reaches.
+  f.write('docs/sketch.gd', 'extends Node\n')
+  const checked = async (input: Readonly<Record<string, unknown>>) => {
+    const result = await execute('check scripts', input, f.ws.root)
+    const { output } = defined(result.error).details as { output: string }
+    return output.split('\n').filter(Boolean).toSorted()
+  }
+  expect(await checked({ since: base })).toEqual([
+    'game/committed.gd',
+    'game/edited.gd',
+    'game/new.gd',
+  ])
+  // A deleted script may leave others naming its class: every script is checked.
+  git(f.ws.root, ['rm', '-q', 'game/kept.gd'])
+  expect(await checked({ changed: true })).toEqual([
+    'docs/sketch.gd',
+    'game/committed.gd',
+    'game/edited.gd',
+    'game/new.gd',
   ])
 })
 

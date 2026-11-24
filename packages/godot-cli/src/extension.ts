@@ -6,10 +6,19 @@ export { localPath, readablePath, writablePath } from './core/context.ts'
 export { defineVerifyStep, type VerifyStep } from './verify/verify-steps.ts'
 export {
   atomicJson,
+  changeSet,
   requireSuccess,
   run,
   ToolError,
+  type ChangeSet,
+  type ChangeSource,
+  type PathChange,
   type ProcessResult,
   type Workspace,
 } from 'dev-runtime'
+// What a change reaches, and selection by it: an extension's own Targets select as test does.
+export type { ChangeFlags } from './change/flags.ts'
+export { reachOf, type Reach } from './change/reach.ts'
+export { selectByChange, type Scope, type Selection, type Targets } from './change/select.ts'
+export { targets } from './change/targets.ts'
 export { contactSheet } from './engine/visuals.ts'

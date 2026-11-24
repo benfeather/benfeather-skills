@@ -21,7 +21,7 @@ export interface Targets<T> {
 
 /**
  * The candidates a change selects and why the rest aren't; `line` says it in one line for the agent
- * ("1 of 2 tests: the other 1 read none of items/torch.gd").
+ * ("1 of 2 tests: the other 1 load none of items/torch.gd").
  */
 export interface Selection<T> {
   readonly names: readonly T[]
@@ -46,10 +46,10 @@ function byPaths<T>(scope: Scope, targets: Targets<T>, every: readonly T[]) {
   const unread = paths.filter((path) => reads.every((read) => !read.has(path)))
   const ran =
     names.length === every.length
-      ? `each reads one of ${listed(paths)}`
-      : `the other ${every.length - names.length} read none of ${listed(paths)}`
+      ? `each loads one of ${listed(paths)}`
+      : `the other ${every.length - names.length} load none of ${listed(paths)}`
   const reason =
-    unread.length > 0 ? `${ran}; no ${targets.noun} reads ${listed(unread)}` : ran
+    unread.length > 0 ? `${ran}; no ${targets.noun} loads ${listed(unread)}` : ran
   return { names, reason }
 }
 

@@ -39,7 +39,7 @@ it('a change runs the tests that load it, and the line says why the rest are ski
   expect(test.names).toEqual(['tests/clock_test.gd'])
   const unused = testsAfter((f) => f.write('levels/new.gd', 'extends Node\n'))
   expect(unused.names).toEqual([])
-  expect(unused.line).toMatch(/no test reads levels\/new\.gd/u)
+  expect(unused.line).toMatch(/no test loads levels\/new\.gd/u)
 })
 
 it('a file the autoloads load runs every test', () => {

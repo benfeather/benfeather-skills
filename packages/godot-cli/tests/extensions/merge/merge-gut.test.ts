@@ -270,6 +270,6 @@ it('a branch whose diff reaches no test runs none, and says so', async () => {
   expect(result.data).toMatchObject({ state: 'merged', tests: { tests: [] } })
   expect(gutRuns()).toHaveLength(0)
   expect(mergeText(result.data).split('\n')).toContain(
-    'Ran no GUT tests: the diff reaches 0 of 3 tests: the other 3 load none of docs/notes.md.',
+    'Ran no GUT tests: the diff reaches 0 of 3 tests: Godot loads none of: docs/notes.md.',
   )
 })

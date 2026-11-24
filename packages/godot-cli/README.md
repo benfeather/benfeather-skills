@@ -11,7 +11,7 @@ godot-dev doctor          # the engine, tools, import cache, editor and machine 
 godot-dev setup           # Bun packages, LFS, hooks, MCP registration, then a headless import
 godot-dev verify          # the gate
 godot-dev check scripts player.gd
-godot-dev check scripts --since master                          # every script changed since master
+godot-dev check scripts --since master                          # the scripts the change since master reaches
 godot-dev job start "scenario run" -- --since master            # play what scenario affected names
 godot-dev scene shot levels/arena.tscn --camera Camera --sheet
 godot-dev scene clips player/rig.glb --clip walk --bone Hips   # a clip's tracks and root travel
@@ -101,6 +101,22 @@ defineVerifyStep({
 ```
 
 The step runs beside the static steps, without Godot, and is reported and timed like them. It fails when `run` throws or returns a process result that didn't succeed. A full `verify` always runs it; under `--staged`, or with files named, it runs only when one of those paths matches a `when` glob. Its name and globs are part of the key verify keeps a pass under, and the tree in that key holds the files it checks, so a cached pass never hides a changed file. A name that is a built-in step's (`lint`, `format`, `links`…) or another project step's fails the extension's load with `DUPLICATE_STEP`.
+
+### Selecting by change
+
+`test`, `scenario run`, `scenario affected` and `check scripts` take `--changed` (the uncommitted change, untracked files included) and `--since REF` (from the merge base of REF and HEAD to the working tree, uncommitted work included), with one meaning, and select through one module, `src/change/`. A change reaches everything when its reach can't be settled from the files: a merge being committed, a project file, GUT, a submodule, an added or deleted `.gdignore`, a file a run could load deleted, moved or retyped (judged on the side before the change), or a new uid or `class_name`. Otherwise it reaches the changed paths Godot loads; a change Godot loads none of (a page of docs, a file under a `.gdignore`) reaches nothing and selects nothing, which is a pass that says why. An extension selects its own targets the same way:
+
+```ts
+import { selectByChange, type Targets } from 'godot-dev'
+
+const levels: Targets<string> = {
+  noun: 'level',
+  candidates: () => ['forest', 'cave'],
+  reads: (level) => ({ has: (path) => path.startsWith(`levels/${level}/`) }),
+}
+// undefined without --changed or --since; else the names, and one line ("1 of 2 levels: ...").
+const selection = selectByChange(ctx, input, levels)
+```
 
 ## Runtime
 

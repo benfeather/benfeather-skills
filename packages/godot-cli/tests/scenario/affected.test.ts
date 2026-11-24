@@ -299,3 +299,21 @@ it('a bare scenario affected refuses, naming --changed and --since, rather than 
   const empty = await execute('scenario affected', { since: '' }, f.ws.root)
   expect(empty.error?.code).toBe('INVALID_ARGUMENT')
 })
+
+it('a deleted script Godot loads affects every check, and scenario run --changed plays them', async () => {
+  const f = setup({ ...reachingAll, 'game/old.gd': 'extends Node\n', 'notes.md': '# Notes\n' })
+  git(f.ws.root, ['rm', '-q', 'game/old.gd'])
+  const affected = await execute('scenario affected', { changed: true }, f.ws.root)
+  expect(affected.data).toMatchObject({ names: 'hive nest' })
+  expect((affected.data as { note: string }).note).toMatch(/game\/old\.gd was deleted/u)
+  const plans = await execute('scenario run', { changed: true, plan: true }, f.ws.root)
+  expect((plans.data as { name: string }[]).map((plan) => plan.name)).toEqual(['hive', 'nest'])
+  // A deleted page reaches none, and says Godot loads none of it.
+  git(f.ws.root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'Drop old.gd'])
+  git(f.ws.root, ['rm', '-q', 'notes.md'])
+  const page = await execute('scenario affected', { changed: true }, f.ws.root)
+  expect(page.data).toMatchObject({ names: '', noScenario: ['notes.md'] })
+  expect((page.data as { note: string }).note).toMatch(/Godot loads none of: notes\.md/u)
+  const none = await execute('scenario run', { changed: true }, f.ws.root)
+  expect(none).toMatchObject({ ok: true, data: { runs: [] } })
+})
