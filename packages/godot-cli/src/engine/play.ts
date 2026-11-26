@@ -1,12 +1,9 @@
-import { admit, admittedCommand } from 'dev-runtime'
 import { z } from 'zod'
 
 import { config } from '../core/config.ts'
-import { engineCaller } from '../core/engine-admission.ts'
-import { engineClaims } from '../core/engine-limits.ts'
 import { desktopEnvironment, privateCommand } from '../core/environment.ts'
 import { define, type Context } from '../core/operations.ts'
-import { startProcess, type ManagedProcess } from '../editor/processes.ts'
+import { admitStarted } from '../editor/started-engines.ts'
 import { copiesCommand } from './copies-command.ts'
 import { copiesStarted } from './play-copies.ts'
 import { playImport } from './play-import.ts'
@@ -56,10 +53,7 @@ function soloCommand(
  * over the pools at once and is listed as their holder until its process exits, which later
  * launches wait for.
  */
-async function play(
-  ctx: Context,
-  input: Parameters<typeof copiesCommand>[1],
-): Promise<ManagedProcess> {
+async function play(ctx: Context, input: Parameters<typeof copiesCommand>[1]) {
   const env = await playEnvironment(ctx)
   const launch =
     input.copies === 1
@@ -69,22 +63,16 @@ async function play(
   const importCache = await playImport(ctx)
   const run = {
     operation: 'play',
-    engines: engineClaims(ctx.ws, input.copies, { claim: 'drawn' }),
-    readsImport: false,
+    copies: input.copies,
     queue: 'never',
-    holder: 'started',
-    inside: engineCaller({ ...ctx, env }),
+    env,
+    command: { wrap: privateCommand },
   } as const
-  const started = await admit(ctx.ws, run, async (held) => {
-    const admitted = admittedCommand(held, launch.command, { env, wrap: privateCommand })
-    const process = startProcess(ctx, 'play', admitted.command, admitted.env)
-    if (launch.dir === undefined) await playStarted(ctx, process, admitted.env)
+  const started = await admitStarted(ctx, run, async (start) => {
+    const { process, env: admitted } = start(launch.command)
+    if (launch.dir === undefined) await playStarted(ctx, process, admitted)
     else
-      await copiesStarted(
-        ctx,
-        { worker: process, dir: launch.dir, copies: input.copies },
-        admitted.env,
-      )
+      await copiesStarted(ctx, { worker: process, dir: launch.dir, copies: input.copies }, admitted)
     return process
   })
   return { ...started, ...(importCache ? { importCache } : {}) }

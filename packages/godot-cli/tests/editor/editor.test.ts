@@ -63,7 +63,9 @@ it('an editor holds an engine slot and a drawn memory claim while it runs, given
   const { root, f } = project()
   const ws = workspace(root)
   const holding = (pool: ReturnType<typeof memoryPool>) =>
-    poolStatus(pool).holders.filter((h) => h.operation === 'editor' && h.stale !== true)
+    poolStatus(pool)
+      .holders.filter((h) => h.operation === 'editor')
+      .filter((h) => h.stale !== true)
   const result = cli(root, ['editor', 'start', '--timeout', '20'], f.env())
   expect(result.error).toBeNull()
   expect(holding(godotPool(ws))).toHaveLength(1)

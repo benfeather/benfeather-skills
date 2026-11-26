@@ -8,9 +8,8 @@ import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
 import { claim } from '../../src/core/claim.ts'
-import { withTurn } from '../../src/core/engine-admission.ts'
 import { define, execute } from '../../src/core/operations.ts'
-import { rootContext } from '../support/admissions.ts'
+import { holdTurn } from '../support/admissions.ts'
 import { fixture } from '../support/fixtures.ts'
 
 // One fake clock for every beat, the ticket's and the lease's: the beat's interval outlives a test,
@@ -167,23 +166,17 @@ it('a lease the admission this process runs inside holds is taken as handed over
   cleanup.push(f.close)
   const { ws } = f
   const directory = join(ws.state, 'locks/workspace')
-  const parent = await claim(directory, 'scenario run')
   vi.useRealTimers()
+  const parent = await holdTurn(ws, directory, 'scenario run')
   try {
-    await withTurn(
-      rootContext(ws, { checkout: parent }),
-      { operation: 'scenario run' },
-      async (now) => {
-        vi.stubEnv('DEV_RUNTIME_ADMISSION', now.env['DEV_RUNTIME_ADMISSION'])
-        const child = await claim(directory, 'engine run')
-        expect(child.handedOver).toBe(true)
-        child.release()
-        expect(readOwner(directory)?.command).toBe('scenario run')
-      },
-    )
+    vi.stubEnv('DEV_RUNTIME_ADMISSION', parent.held.env['DEV_RUNTIME_ADMISSION'])
+    const child = await claim(directory, 'engine run')
+    expect(child.handedOver).toBe(true)
+    child.release()
+    expect(readOwner(directory)?.command).toBe('scenario run')
   } finally {
     vi.unstubAllEnvs()
-    parent.release()
+    await parent.release()
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] })
   }
 })

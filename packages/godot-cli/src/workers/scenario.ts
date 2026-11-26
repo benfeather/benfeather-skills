@@ -3,8 +3,6 @@ import { join } from 'node:path'
 import {
   admit,
   atomicJson,
-  type Engine,
-  gigabytes,
   readJson,
   runAdmitted,
   type ProcessResult,
@@ -13,111 +11,18 @@ import {
 
 import { config } from '../core/config.ts'
 import { holderName, insideOf, readsImport } from '../core/engine-admission.ts'
-import { type ClaimBasis, engineClaims, refuseOversizeClaim } from '../core/engine-limits.ts'
 import { privateCommand } from '../core/environment.ts'
-import { godotArgs } from '../core/godot-args.ts'
 import { type Context, jobOf } from '../core/operations.ts'
-import { copyRender, scenarioWorker, type ScenarioWork } from '../scenario/copies.ts'
-import { copyRoles } from '../scenario/plan.ts'
+import { scenarioWorker, type ScenarioWork } from '../scenario/copies.ts'
 import { verdictOf } from '../verdict/verdict.ts'
+import { runMemory, type RunMemory } from './run-memory.ts'
+import { admissibleEngines } from './scenario-engines.ts'
 
-/**
- * How many slots of a copy drawn in software takes: llvmpipe spreads each frame over several cores,
- * so two such copies counted as one slot each starve under other checkouts' load.
- */
-const softwareCopySlots = 2
-
-/**
- * What each copy of a run claims of the machine's engine memory, by the way it draws (a client of a
- * headlessClients run headless, its host as the run draws): the scenario's recent peak drawn that
- * way, else what a headless or drawn copy may hold.
- */
-export function scenarioClaims(
-  work: Readonly<
-    Pick<ScenarioWork, 'render' | 'headlessClients' | 'peaksGB'> & {
-      recipe: Readonly<Pick<ScenarioWork['recipe'], 'alone' | 'early'>>
-    }
-  >,
-): readonly ClaimBasis[] {
-  return copyRoles(work.recipe).map((role) => {
-    const render = copyRender(work, role)
-    const peakGB = work.peaksGB?.[render]
-    if (peakGB !== undefined) return { peakGB }
-    return render === 'headless' ? 'headless' : 'drawn'
-  })
-}
-
-/**
- * The engines of a run, one a copy, as admission declares them: each held to the per-process limit
- * (its recipe's memoryGB, when it says) and claiming its recent peak drawn its way, else that way's
- * default; a copy drawn in software takes softwareCopySlots engine slots.
- */
-export function scenarioEngines(
-  ws: Parameters<typeof engineClaims>[0],
-  work: Parameters<typeof scenarioClaims>[0] & Readonly<{ recipe: ScenarioWork['recipe'] }>,
-): Engine[] {
-  const roles = copyRoles(work.recipe)
-  const engines = engineClaims(ws, roles.length, {
-    recipe: work.recipe,
-    claim: scenarioClaims(work),
-  })
-  return engines.map((engine, index) =>
-    copyRender(work, roles[index] ?? 'host') === 'software'
-      ? { ...engine, slots: softwareCopySlots }
-      : engine,
-  )
-}
-
-/**
- * What a run's memory came to: the most one of its processes held resident (its biggest copy's, as
- * a copy is the most any of them holds; a mixed play's drawn host's), the most one of its headless
- * copies held when its host drew (a mixed play, whose clients claim their own way's peak), and the
- * per-process limit it ran under.
- */
-export interface RunMemory {
-  readonly peakGB: number
-  readonly headlessPeakGB?: number
-  readonly limitGB: number
-}
-
-/**
- * What a mixed run's Godot copies held at most, apart by how they drew: its drawn host's, and its
- * headless clients'. Undefined for a run whose copies all draw one way.
- */
-export function mixedPeaks(
-  work: Pick<ScenarioWork, 'render' | 'headlessClients'>,
-  peaks: NonNullable<ProcessResult['usage']>['processPeaks'],
-): Readonly<{ drawn: number | undefined; headless: number | undefined }> | undefined {
-  if (work.render === 'headless' || work.headlessClients !== true) return undefined
-  const most = (headless: boolean) => {
-    const held = peaks
-      .filter(({ command }) => command.includes('--path'))
-      .filter(({ command }) => godotArgs(command.slice(1)).headless === headless)
-      .map(({ peakBytes }) => peakBytes)
-    return held.length === 0 ? undefined : Math.max(...held)
-  }
-  return { drawn: most(false), headless: most(true) }
-}
-
-/** What `result` measured of the run's memory, under `limitBytes` a process. */
-function runMemory(
-  work: ScenarioWork,
-  result: ProcessResult,
-  limitBytes: number | undefined,
-): RunMemory | undefined {
-  const usage = result.usage
-  if (usage === undefined || limitBytes === undefined) return undefined
-  const mixed = mixedPeaks(work, usage.processPeaks)
-  return {
-    peakGB: gigabytes(mixed?.drawn ?? usage.peakProcessBytes),
-    ...(mixed?.headless === undefined ? {} : { headlessPeakGB: gigabytes(mixed.headless) }),
-    limitGB: gigabytes(limitBytes),
-  }
-}
+export type { RunMemory } from './run-memory.ts'
 
 /**
  * Starts this worker on the work record at `file`, in a namespace of its own, admitted as an engine
- * a copy (scenarioEngines), after the machine's GPU lease for a run drawn on the card (scenario
+ * a copy (admissibleEngines), after the machine's GPU lease for a run drawn on the card (scenario
  * run's turn holds it, so a drawn copy inherits it): the job's side of a run. Its seconds are the
  * play's wall time, after those waits; its render, the mode it was granted.
  *
@@ -135,8 +40,7 @@ export async function launchWork(
   render: Render
   memory: RunMemory | undefined
 }> {
-  const engines = scenarioEngines(ctx.ws, work)
-  refuseOversizeClaim(engines, { headlessClients: work.headlessClients === true })
+  const engines = admissibleEngines(ctx.ws, work)
   const run = {
     operation: holderName(ctx, 'scenario run'),
     render: work.render,

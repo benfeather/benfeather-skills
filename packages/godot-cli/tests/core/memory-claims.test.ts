@@ -7,15 +7,12 @@ import { join } from 'node:path'
 import { memoryPool, poolStatus } from 'dev-runtime'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 
-import { engineCaller } from '../../src/core/engine-admission.ts'
 import { engineClaims, type ClaimBasis, type ClaimRun } from '../../src/core/engine-limits.ts'
-import { engine } from '../../src/core/environment.ts'
 import { execute } from '../../src/core/operations.ts'
 import { recentPeaks, recordPlayTime } from '../../src/scenario/play-times.ts'
-import { scenarioClaims } from '../../src/workers/scenario.ts'
-import { rootContext, testPools } from '../support/admissions.ts'
-import { fixture, isolation } from '../support/fixtures.ts'
-import { heldGrant } from '../support/held-grant.ts'
+import { scenarioClaims } from '../../src/workers/scenario-engines.ts'
+import { testPools } from '../support/admissions.ts'
+import { defined, fixture, isolation } from '../support/fixtures.ts'
 
 /** What `copies` engines of `run` in `ws` claim together, and their caps together. */
 function claimOf(ws: Parameters<typeof engineClaims>[0], copies = 1, run: ClaimRun = {}) {
@@ -145,29 +142,6 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
-  "an engine run claims as Godot's own arguments draw: --headless after -- is the script's, so it claims drawn (#235)",
-  async () => {
-    const f = fixture({ 'project.godot': '[application]\n' })
-    fixtures.push(f)
-    const godot = join(f.ws.root, '.tmp/godot')
-    f.write(
-      '.tmp/godot',
-      `#!/bin/sh\ncase "$*" in *--version*) echo 4.7.0.stable; exit 0 ;; esac\necho ${heldGrant('memory', true)}\n`,
-    )
-    chmodSync(godot, 0o755)
-    const ctx = rootContext(f.ws, { env: { ...process.env, GODOT: godot } })
-    const claimed = async (args: readonly string[]) =>
-      (await engine(ctx, ['--path', f.ws.root, '-s', 'res://x.gd', ...args])).output.trim()
-    const drawn = `"slots": ${String(claimOf(f.ws, 1, { claim: 'drawn' }).claimBytes)}`
-    const headless = `"slots": ${String(claimOf(f.ws).claimBytes)}`
-    expect(drawn).not.toBe(headless)
-    expect(await claimed(['--', '--headless'])).toBe(drawn)
-    expect(await claimed(['--headless'])).toBe(headless)
-  },
-  60_000,
-)
-
 it('a drawn run claims its whole limit, a learned peak its headroom, and neither more than the limit', () => {
   const f = fixture({ 'godot-dev.json': JSON.stringify({ version: 1, engine: { memoryGB: 8 } }) })
   fixtures.push(f)
@@ -207,22 +181,6 @@ it("a headlessClients run claims each copy by how it draws: frame_siege's drawn 
   expect(claimGB(scenarioClaims({ ...siege, peaksGB: { gpu: 3.6 } }))).toBe(13.5)
 })
 
-it('a godot-dev launch admits under the memory floor its settings name', () => {
-  const f = fixture()
-  fixtures.push(f)
-  // The suite's setup turns the floor off; this run sets one.
-  const before = process.env['GODOT_DEV_MEMORY_FLOOR_GB']
-  process.env['GODOT_DEV_MEMORY_FLOOR_GB'] = '5'
-  try {
-    expect(engineCaller(rootContext(f.ws)).floor).toMatchObject({
-      floorGB: 5,
-      setting: 'GODOT_DEV_MEMORY_FLOOR_GB in the environment',
-    })
-  } finally {
-    process.env['GODOT_DEV_MEMORY_FLOOR_GB'] = before
-  }
-})
-
 it.skipIf(!isolation)(
   'render run claims the one engine it expects while its command runs, and nothing after',
   async () => {
@@ -238,6 +196,26 @@ it.skipIf(!isolation)(
     const wrapped = await execute('render run', { forward }, f.ws.root)
     const drawn = claimOf(f.ws, 1, { claim: 'drawn' }).claimBytes
     expect((wrapped.data as { output: string }).output).toContain(`"slots": ${String(drawn)}`)
+    expect(poolStatus(memoryPool()).held).toBe(0)
+  },
+  60_000,
+)
+
+it.skipIf(!isolation)(
+  'a configured tests.command runs inside one headless claim, given back once it ends',
+  async () => {
+    const f = fixture({ 'project.godot': '[application]\n' })
+    fixtures.push(f)
+    const holders = join(memoryPool().directory, 'holders')
+    const admissions = join(testPools(), 'admissions')
+    const show = `held=$(sed -n 's/.*"memory": *"\\([^"]*\\)".*/\\1/p' "${admissions}/$DEV_RUNTIME_ADMISSION.json"); grep -ho '"slots": [0-9]*' "${holders}/$held.json"`
+    const tests = { command: ['sh', '-c', show] }
+    f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', tests }))
+    const run = await execute('test', {}, f.ws.root)
+    const claim = defined(engineClaims(f.ws)[0]).memory.claimBytes
+    expect(readFileSync((run.data as { log: string }).log, 'utf8')).toContain(
+      `"slots": ${String(claim)}`,
+    )
     expect(poolStatus(memoryPool()).held).toBe(0)
   },
   60_000,

@@ -11,7 +11,7 @@ import {
   type ScenarioWork,
 } from '../../src/scenario/copies.ts'
 import { seedPinned } from '../../src/scenario/iteration.ts'
-import { mixedPeaks } from '../../src/workers/scenario.ts'
+import { mixedPeaks } from '../../src/workers/run-memory.ts'
 import { removeWork, work } from '../support/scenario-work.ts'
 
 afterEach(() => {

@@ -7,7 +7,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { holdGpu, holdTurn } from '../support/admissions.ts'
 import { fakes } from '../support/fakes.ts'
-import { isolation, useFixtures } from '../support/fixtures.ts'
+import { defined, isolation, useFixtures } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 
 const fixture = useFixtures()
@@ -97,7 +97,7 @@ it.skipIf(!isolation)(
     const directory = join(f.ws.state, 'locks/workspace')
     const parent = await holdTurn(f.ws, directory)
     try {
-      const admission = parent.held.env['DEV_RUNTIME_ADMISSION'] ?? ''
+      const admission = defined(parent.held.env['DEV_RUNTIME_ADMISSION'])
       const result = await shoot({ DEV_RUNTIME_ADMISSION: admission })
       expect(result.error?.code).toBe('GPU_NOT_INHERITED')
       expect(existsSync(mark)).toBe(false)

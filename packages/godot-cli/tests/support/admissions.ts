@@ -2,7 +2,14 @@
 // holding the GPU, a wrapper holding engine slots, an exclusive operation's turn holding the
 // checkout lease. Their pools are the test's own (pools.ts), never the machine's.
 
-import { admit, type Admission, type Engine, type Run, type Workspace } from 'dev-runtime'
+import {
+  admit,
+  type Admission,
+  type Caller,
+  type Engine,
+  type Run,
+  type Workspace,
+} from 'dev-runtime'
 import { fakeMachine, type FakeMachineOptions } from 'dev-runtime/testing'
 
 import { claim } from '../../src/core/claim.ts'
@@ -27,7 +34,7 @@ export const rootContext = (
 export const fakeCaller = (
   ctx: AdmissionContext,
   machine: Omit<FakeMachineOptions, 'pools'> = {},
-) => engineCaller(ctx, fakeMachine({ pools: testPools(), ...machine }))
+): Caller => engineCaller(ctx, fakeMachine({ pools: testPools(), ...machine }))
 
 /** One headless engine as godot-dev claims it in `ws`. */
 export const headlessEngine = (ws: Workspace): Engine[] =>
@@ -40,38 +47,53 @@ export type HeldRun = Partial<Omit<Run, 'holder'>> & Readonly<{ operation: strin
 export type Held = Readonly<{ held: Admission; release: () => Promise<void> }>
 
 /**
- * Holds an admission of `run` in `ws` until `release`: by default a root run of no engines on the
- * local machine (the test's pools), reading no import, that waits its turn.
+ * Holds what `start` admits until `release`: `start` runs the admission, handing `hold` its grant,
+ * whose promise ends at release. Resolves once granted, or fails as the admission does.
  */
-export async function holdAdmission(ws: Workspace, run: HeldRun): Promise<Held> {
+async function heldUntilRelease(
+  start: (hold: (held: Admission) => Promise<void>) => Promise<unknown>,
+): Promise<Held> {
   const granted = Promise.withResolvers<Admission>()
-  const done = Promise.withResolvers<undefined>()
-  const holding = admit(
-    ws,
-    {
-      engines: [],
-      readsImport: false,
-      queue: 'wait',
-      inside: engineCaller(rootContext(ws)),
-      ...run,
-    },
-    (held) => {
-      granted.resolve(held)
-      return done.promise
-    },
-  )
-  holding.catch((error: unknown) => {
-    granted.reject(error)
+  const done = Promise.withResolvers<void>()
+  const running = start(async (held) => {
+    granted.resolve(held)
+    await done.promise
   })
+  void (async () => {
+    try {
+      await running
+    } catch (error) {
+      granted.reject(error)
+    }
+  })()
   const held = await granted.promise
   return {
     held,
     release: async () => {
-      done.resolve(undefined)
-      await holding
+      done.resolve()
+      await running
     },
   }
 }
+
+/**
+ * Holds an admission of `run` in `ws` until `release`: by default a root run of no engines on the
+ * local machine (the test's pools), reading no import, that waits its turn.
+ */
+export const holdAdmission = (ws: Workspace, run: HeldRun): Promise<Held> =>
+  heldUntilRelease((hold) =>
+    admit(
+      ws,
+      {
+        engines: [],
+        readsImport: false,
+        queue: 'wait',
+        inside: engineCaller(rootContext(ws)),
+        ...run,
+      },
+      hold,
+    ),
+  )
 
 /** Holds the whole GPU lease from a render run in `ws`, as `render run --mode gpu` does. */
 export const holdGpu = (ws: Workspace): Promise<Held> =>
@@ -87,21 +109,13 @@ export async function holdTurn(
   operation = 'image compare-builds',
 ): Promise<Held> {
   const lease = await claim(directory, operation)
-  const granted = Promise.withResolvers<Admission>()
-  const done = Promise.withResolvers<undefined>()
-  const turn = withTurn(rootContext(ws, { checkout: lease }), { operation }, (_now, held) => {
-    granted.resolve(held)
-    return done.promise
-  })
-  turn.catch((error: unknown) => {
-    granted.reject(error)
-  })
-  const held = await granted.promise
+  const turn = await heldUntilRelease((hold) =>
+    withTurn(rootContext(ws, { checkout: lease }), { operation }, (_now, held) => hold(held)),
+  )
   return {
-    held,
+    held: turn.held,
     release: async () => {
-      done.resolve(undefined)
-      await turn
+      await turn.release()
       lease.release()
     },
   }

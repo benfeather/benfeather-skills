@@ -298,9 +298,9 @@ it.skipIf(!kernelOom)(
 it("a scenario recipe's memoryGB takes engine.memoryGB's place for its copies, under GODOT_DEV_MEMORY_GB", async () => {
   const { engineClaims } = await import('../../src/core/engine-limits.ts')
   /** The engines' largest cap and caps together, and the setting that raises them. */
-  const capOf = (engines: ReturnType<typeof engineClaims>) => ({
-    processBytes: Math.max(...engines.map(({ memory }) => memory.limitBytes ?? 0)),
-    totalBytes: engines.reduce((sum, { memory }) => sum + (memory.limitBytes ?? 0), 0),
+  const capOf = (engines: Readonly<ReturnType<typeof engineClaims>>) => ({
+    processBytes: Math.max(...engines.map(({ memory: { limitBytes = 0 } }) => limitBytes)),
+    totalBytes: engines.reduce((sum, { memory: { limitBytes = 0 } }) => sum + limitBytes, 0),
     setting: engines[0]?.memory.setting,
   })
   const f = fixture({ 'godot-dev.json': JSON.stringify({ version: 1, engine: { memoryGB: 6 } }) })

@@ -59,16 +59,21 @@ define({
   job: true,
   dev: true,
   handler: (ctx, input) =>
-    asWrapper(ctx, { operation: 'network run', render: input.mode, claim: 'headless' }, (held) =>
-      runAdmitted(held, input.forward, {
-        cwd: ctx.ws.root,
-        env: { ...config(ctx.ws).engine.environment, GODOT_MCP_RUNTIME: '0' },
-        signal: ctx.signal,
-        timeoutMs: input.timeout * 1000,
-        log: jobOf(ctx).log('network_command'),
-        wrap: privateCommand,
-        wrapper: true,
-      }).then(requireSuccess),
+    asWrapper(
+      ctx,
+      { operation: 'network run', render: input.mode, claim: 'headless' },
+      async (held) =>
+        requireSuccess(
+          await runAdmitted(held, input.forward, {
+            cwd: ctx.ws.root,
+            env: { ...config(ctx.ws).engine.environment, GODOT_MCP_RUNTIME: '0' },
+            signal: ctx.signal,
+            timeoutMs: input.timeout * 1000,
+            log: jobOf(ctx).log('network_command'),
+            wrap: privateCommand,
+            wrapper: true,
+          }),
+        ),
     ),
 })
 define({

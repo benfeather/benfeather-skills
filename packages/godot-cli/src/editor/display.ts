@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs'
 
 import { alive, waitForLog } from 'dev-runtime'
 
+import { desktopEnvironment } from '../core/environment.ts'
 import type { Context } from '../core/operations.ts'
 import { requireXvfb, vulkanDriver } from '../engine/visuals.ts'
 import { managedProcesses, startProcess, stopProcess } from './processes.ts'
@@ -71,4 +72,18 @@ export async function privateDisplay(ctx: Context): Promise<Record<string, strin
     VK_DRIVER_FILES: driver,
     VK_ICD_FILENAMES: driver,
   }
+}
+
+/** The environment an editor opens with, without the variables it must not inherit. */
+export async function editorEnvironment(
+  ctx: Context,
+  display: Readonly<Record<string, string>>,
+): Promise<Record<string, string>> {
+  const merged: Record<string, string | undefined> = ctx.ws.isWorktree
+    ? { ...ctx.env, ...(await privateDisplay(ctx)) }
+    : { ...(await desktopEnvironment()), ...ctx.env, ...display }
+  delete merged['GODOT_MCP_RUNTIME']
+  return Object.fromEntries(
+    Object.entries(merged).filter((entry): entry is [string, string] => entry[1] !== undefined),
+  )
 }

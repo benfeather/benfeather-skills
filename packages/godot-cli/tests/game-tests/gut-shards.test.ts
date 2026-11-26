@@ -119,10 +119,13 @@ it.skipIf(!isolation)(
     const f = wideRun(24, 2)
     const parent = await holdSlots(f.ws, 1, 'verify')
     vi.stubEnv('DEV_RUNTIME_ADMISSION', parent.held.env['DEV_RUNTIME_ADMISSION'])
-    const inside = await execute('test', {}, f.ws.root).finally(async () => {
+    let inside: Awaited<ReturnType<typeof execute>>
+    try {
+      inside = await execute('test', {}, f.ws.root)
+    } finally {
       vi.unstubAllEnvs()
       await parent.release()
-    })
+    }
     expect(inside.error).toBeNull()
     expect(inside.data).toMatchObject(passedTests(24))
     expect(inside.data).not.toHaveProperty('shards')
@@ -221,7 +224,12 @@ it.skipIf(!isolation)(
       },
     }
     const holder = await holdSlots(f.ws, 2, 'verify')
-    const wide = await execute('test', {}, f.ws.root).finally(holder.release)
+    let wide: Awaited<ReturnType<typeof execute>>
+    try {
+      wide = await execute('test', {}, f.ws.root)
+    } finally {
+      await holder.release()
+    }
     expect(wide.error).toMatchObject({ code: 'RESOURCE_BUSY', retryable: true })
     const details = defined(wide.error).details
     const { run } = details as { run: { problem: string; log: string; junit: string } }

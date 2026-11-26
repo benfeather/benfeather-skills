@@ -56,9 +56,10 @@ it('a GPU run waits while another repository’s job draws on the card, says whi
   })
 
   let timed = false
-  const waiting = draw(timing.ws, 'gpu', engineCaller(rootContext(timing.ws))).then(() => {
+  const waiting = (async () => {
+    await draw(timing.ws, 'gpu', engineCaller(rootContext(timing.ws)))
     timed = true
-  })
+  })()
   await until(() => said.mock.calls.length > 0)
   expect(String(defined(said.mock.calls[0])[0])).toMatch(
     new RegExp(

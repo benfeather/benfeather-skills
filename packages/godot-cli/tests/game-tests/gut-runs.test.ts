@@ -2,14 +2,12 @@
 import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git, memoryPool, poolStatus } from 'dev-runtime'
+import { git } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
-import { engineClaims } from '../../src/core/engine-limits.ts'
 import { execute } from '../../src/core/operations.ts'
 import { stacksHeading } from '../../src/game-tests/run.ts'
 import '../../src/registry.ts'
-import { testPools } from '../support/admissions.ts'
 import { fakeEngine, loggedEngine } from '../support/fake-engine.ts'
 import { isolation, useFixtures, defined } from '../support/fixtures.ts'
 import { caseNames, passedTests } from '../support/gut-run.ts'
@@ -130,26 +128,6 @@ it.skipIf(!isolation)(
     expect(run.data).toMatchObject({
       note: expect.stringMatching(/more than the pool/u) as unknown,
     })
-  },
-  60_000,
-)
-
-it.skipIf(!isolation)(
-  'a configured tests.command runs inside one headless claim, given back once it ends',
-  async () => {
-    const f = withEngine({})
-    process.env['GODOT_DEV_MEMORY_BUDGET_GB'] = '64'
-    const holders = join(memoryPool().directory, 'holders')
-    const admissions = join(testPools(), 'admissions')
-    const show = `held=$(sed -n 's/.*"memory": *"\\([^"]*\\)".*/\\1/p' "${admissions}/$DEV_RUNTIME_ADMISSION.json"); grep -ho '"slots": [0-9]*' "${holders}/$held.json"`
-    const tests = { command: ['sh', '-c', show] }
-    f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', tests }))
-    const run = await execute('test', {}, f.ws.root)
-    const claim = defined(engineClaims(f.ws)[0]).memory.claimBytes
-    expect(readFileSync((run.data as { log: string }).log, 'utf8')).toContain(
-      `"slots": ${String(claim)}`,
-    )
-    expect(poolStatus(memoryPool()).held).toBe(0)
   },
   60_000,
 )
