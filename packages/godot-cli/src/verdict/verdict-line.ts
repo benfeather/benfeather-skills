@@ -50,8 +50,8 @@ export function verdictLine(result: ResultView): string | null {
 }
 
 /**
- * The tally line a failed result carries without the cases that passed (`1 of 3 tests passed;
- * FAIL b`), for a reader of the evidence citing it, or null when it carries none.
+ * The tally line a failed result carries without the cases that passed (`1 of 3 tests passed; FAIL
+ * b`), for a reader of the evidence citing it, or null when it carries none.
  */
 export function failedLine(result: ResultView): string | null {
   const line = verdictLine(result)

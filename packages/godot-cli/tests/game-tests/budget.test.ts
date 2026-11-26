@@ -12,6 +12,7 @@ import { capWatch, printedVerdicts, runningTest } from '../../src/game-tests/cap
 import { testLimit } from '../../src/game-tests/run.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
 import { isolation, useFixtures } from '../support/fixtures.ts'
+import { passedTests } from '../support/gut-run.ts'
 
 const setup = useFixtures()
 
@@ -67,7 +68,7 @@ it.skipIf(!isolation)(
     try {
       // Two tests of 0.7 s and 0.7 s after them, each under the 1 s cap.
       const paced = await execute('test', { names: ['paced', 'fine'] }, f.ws.root)
-      expect(paced.data).toMatchObject({ passed: 2 })
+      expect(paced.data).toMatchObject(passedTests(2))
       const started = Date.now()
       const slow = await execute('test', { names: ['fine', 'slow'] }, f.ws.root)
       expect(slow.error?.code).toBe('TESTS_FAILED')
@@ -75,7 +76,7 @@ it.skipIf(!isolation)(
         'slow_test.test_slow: ran past the 1 s cap of a test function',
       )
       // fine ran before it, and keeps the passes GUT printed though the run wrote no report.
-      expect(slow.error?.message).toContain('1 of 2 tests failed')
+      expect(slow.error?.message).toContain('1 of 3 tests passed; FAIL slow_test, exit')
       expect(slow.error?.details).toMatchObject({
         problem: 'slow_test.test_slow ran past the 1 s cap of a test function (tests.testBudget)',
       })

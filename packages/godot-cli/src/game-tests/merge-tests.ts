@@ -10,6 +10,7 @@ import { assertHolds } from '../core/held-commit.ts'
 import type { Context } from '../core/operations.ts'
 import { pinnedTree } from '../core/pinned-sources.ts'
 import { environmentKey } from '../core/run-environment.ts'
+import { verdictData, verdictOf, type VerdictData } from '../verdict/verdict.ts'
 import { earlierPass, keepPass, treePassKey } from '../verify/passes.ts'
 import { playTests } from './play.ts'
 import { reachedTests } from './reached-tests.ts'
@@ -38,6 +39,12 @@ function judgedTree(ctx: Context, commit: string): string {
   return tree
 }
 
+/** The verdict of a run that played no test, for `why`. */
+const nothingRan = (why: string): VerdictData => {
+  const run = { noun: 'test', cases: [], nothingToRun: why }
+  return verdictData(verdictOf(run), run.cases)
+}
+
 /**
  * Plays the GUT tests the commit reaches since `base`, as godot-dev test --since picks them, as a
  * verdict on that commit: the pass an earlier run gave the same tests on its tree, by the same
@@ -49,20 +56,28 @@ function judgedTree(ctx: Context, commit: string): string {
  * @throws ToolError NOT_PINNED outside merge, HEAD_MOVED or UNCOMMITTED_CHANGES on a checkout that
  *   doesn't hold the commit, else as test does.
  */
-export async function mergeTests(ctx: Context, input: MergeTestsInput): Promise<TestVerdict> {
+export async function mergeTests(
+  ctx: Context,
+  input: MergeTestsInput,
+): Promise<TestVerdict & VerdictData> {
   const tree = judgedTree(ctx, input.commit)
   const { note, ...choice } = reachedTests(ctx, input.base)
-  if (choice.tests.length === 0) return choice
+  if (choice.tests.length === 0) return { ...choice, ...nothingRan(choice.reason) }
   const key = treePassKey(ctx, 'merge-tests', tree, {
     tests: choice.tests,
     ...playCaps(ctx, choice.tests.length),
     environment: environmentKey(ctx.ws.root, ctx.env),
   })
   const earlier = earlierPass(ctx.ws, [key])
-  if (earlier !== undefined) return { ...choice, reused: earlier.job }
+  if (earlier !== undefined)
+    return {
+      ...choice,
+      reused: earlier.job,
+      ...nothingRan(`job ${earlier.job} passed the same tests on this tree`),
+    }
   // No pass is kept on the key here, so a failure has none to drop.
-  await playTests(ctx, choice.tests, { note })
+  const played = await playTests(ctx, choice.tests, { note })
   assertHolds(ctx.ws.root, input.commit, 'Its GUT tests')
   keepPass(ctx, key)
-  return choice
+  return { ...choice, verdict: played.verdict, cases: played.cases }
 }

@@ -31,4 +31,5 @@ export {
   type Failure,
   type Run,
   type Verdict,
+  type VerdictData,
 } from './verdict/verdict.ts'

@@ -232,26 +232,22 @@ describe('launchFailed', () => {
       { holders: ['x'] },
       { retryable: true },
     )
-    const failure = launchFailed(busy, merged)
+    const failure = launchFailed(busy, ['a', 'b'], merged)
     expect(failure).toMatchObject({ code: 'RESOURCE_BUSY', retryable: true, cause: busy })
     expect(failure.message).toMatch(
-      /^Slots held\. That stopped the run's other shards: 1 of the 1 /u,
+      /^Slots held\. That stopped the run's other shards: 1 of 3 tests passed; 1 not reported; FAIL exit; ok a/u,
     )
-    expect(failure.details).toEqual({
+    expect(failure.details).toMatchObject({
       holders: ['x'],
-      run: {
-        failed: [],
-        passed: 1,
-        problem: 'shard 2 of 2 (1 files): could not start',
-        log: '/job/gut.log',
-        junit: '/job/logs/gut-x.junit.xml',
-      },
+      verdict: { outcome: 'failed' },
+      run: { log: '/job/gut.log', junit: '/job/logs/gut-x.junit.xml' },
     })
   })
 
   it('keeps a failure that is not the machine’s as it is: not retryable, its details whatever they are', () => {
-    const failure = launchFailed(new ToolError('ENGINE_MISSING', 'No Godot.', 'godot'), merged)
+    const missing = new ToolError('ENGINE_MISSING', 'No Godot.', 'godot')
+    const failure = launchFailed(missing, ['a'], merged)
     expect(failure).toMatchObject({ code: 'ENGINE_MISSING', retryable: false })
-    expect(failure.details).toMatchObject({ details: 'godot', run: { passed: 1 } })
+    expect(failure.details).toMatchObject({ details: 'godot', run: { log: '/job/gut.log' } })
   })
 })

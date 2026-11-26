@@ -3,9 +3,10 @@
 import { localPath } from '../core/context.ts'
 import type { Context } from '../core/operations.ts'
 import { ensureImportCache } from '../engine/godot.ts'
+import type { VerdictData } from '../verdict/verdict.ts'
 import { recordGutTimes } from './gut-times.ts'
 import { playShards } from './play-shards.ts'
-import { launchFailed, passLines, testsFailed } from './report.ts'
+import { launchFailed, requireTestsPassed } from './report.ts'
 import { type GutRun, requireGut } from './run.ts'
 import { scratchWritten } from './scratch.ts'
 import { planShards } from './shard-plan.ts'
@@ -22,6 +23,7 @@ async function recordTimes(ctx: Context, gut: Readonly<GutRun>): Promise<void> {
  * failure, and `grep` picks the log lines they return. A test may write scratch under res://.tmp/,
  * which stays in the job (testScratch), a folder of its own for each shard.
  *
+ * @returns The run's verdict and cases (verdictData), its log and report, beside how it ran.
  * @throws ToolError TESTS_FAILED naming each failed test, or GUT's and the engine's own: a shard's
  *   rejected launch keeps its code and `retryable`, with the other shards' verdicts
  *   (launchFailed).
@@ -30,7 +32,7 @@ export async function playTests(
   ctx: Context,
   tests: readonly string[],
   { note, grep }: Readonly<{ note?: string | undefined; grep?: RegExp | undefined }> = {},
-): Promise<Record<string, unknown>> {
+): Promise<VerdictData & Record<string, unknown>> {
   requireGut(ctx)
   for (const test of tests) localPath(ctx.ws, test, true)
   const importCache = await ensureImportCache(ctx)
@@ -38,18 +40,16 @@ export async function playTests(
   const shards = planShards(ctx, tests)
   const { gut, scratch, launch } = await playShards(ctx, tests, shards, grep)
   await recordTimes(ctx, gut)
-  if (launch !== undefined) throw launchFailed(launch, gut, scratchWritten(scratch).scratch)
+  if (launch !== undefined) throw launchFailed(launch, tests, gut, scratchWritten(scratch).scratch)
   const split = shards.length > 1 ? { shards: shards.length } : {}
-  if (gut.problem !== undefined || gut.results.some((r) => !r.ok))
-    throw testsFailed(gut, importCache, {
-      ...(note === undefined ? {} : { note }),
-      ...(grep === undefined ? {} : { grep }),
-      ...scratchWritten(scratch),
-    })
-  return {
-    passed: gut.results.length,
+  const verdict = requireTestsPassed(tests, gut, importCache, {
     ...(note === undefined ? {} : { note }),
-    tests: passLines(gut),
+    ...(grep === undefined ? {} : { grep }),
+    ...scratchWritten(scratch),
+  })
+  return {
+    ...verdict,
+    ...(note === undefined ? {} : { note }),
     ...gut.lines,
     ...scratchWritten(scratch),
     seconds: gut.seconds,

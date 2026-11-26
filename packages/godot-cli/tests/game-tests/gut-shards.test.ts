@@ -13,6 +13,7 @@ import { type ChildRun, type ChildStep, childPass } from '../../src/extensions/m
 import '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
 import { defined, isolation, useFixtures } from '../support/fixtures.ts'
+import { caseNames, passedTests } from '../support/gut-run.ts'
 
 /**
  * The launch, by its log's name, whose slot claim waits for `ready` and then claims with no wait,
@@ -72,13 +73,12 @@ it.skipIf(!isolation)(
     const f = wideRun(24, 2)
     const wide = await execute('test', { grep: 'p23_test' }, f.ws.root)
     const data = wide.data as {
-      passed: number
       shards: number
       log: string
       junit: string
       lines: string[]
     }
-    expect(data).toMatchObject({ passed: 24, shards: 2 })
+    expect(data).toMatchObject({ ...passedTests(24), shards: 2 })
     const log = readFileSync(data.log, 'utf8')
     expect(log).toContain('==== shard 1 of 2 (12 files)')
     expect(log).toContain('==== shard 2 of 2 (12 files)')
@@ -103,14 +103,10 @@ it.skipIf(!isolation)(
     process.env['CHECK_TEST_LIMIT'] = '2'
     const wide = await execute('test', {}, f.ws.root)
     expect(wide.error?.code).toBe('TESTS_FAILED')
-    const details = defined(wide.error).details as {
-      passed: number
-      problem: string
-      failed: { test: string }[]
-    }
+    const details = defined(wide.error).details as { problem: string }
     expect(details.problem).toMatch(/^shard \d of 2 \(11 files\): it reached the run's cap of 2 s/u)
-    expect(details.failed.map((r) => r.test)).toContain('tests/hang_test.gd')
-    expect(details.passed).toBeGreaterThanOrEqual(11)
+    expect(caseNames(details, false)).toContain('hang_test')
+    expect(caseNames(details, true).length).toBeGreaterThanOrEqual(11)
     // A run with a problem keeps no seconds.
     expect(existsSync(join(f.ws.root, '.tmp/godot-dev/gut-times.jsonl'))).toBe(false)
   },
@@ -126,7 +122,7 @@ it.skipIf(!isolation)(
       return execute('test', {}, f.ws.root)
     })
     expect(inside.error).toBeNull()
-    expect(inside.data).toMatchObject({ passed: 24 })
+    expect(inside.data).toMatchObject(passedTests(24))
     expect(inside.data).not.toHaveProperty('shards')
   },
   60_000,
@@ -140,8 +136,8 @@ it.skipIf(!isolation)(
       'tests/x1_scratch_test.gd': 'extends GutTest\n',
     })
     const wide = await execute('test', {}, f.ws.root)
-    const data = wide.data as { passed: number; shards: number; scratch: string }
-    expect(data).toMatchObject({ passed: 22, shards: 2 })
+    const data = wide.data as { shards: number; scratch: string }
+    expect(data).toMatchObject({ ...passedTests(22), shards: 2 })
     const holding = readdirSync(data.scratch).filter((entry) =>
       existsSync(join(data.scratch, entry, 'probe.txt')),
     )
@@ -222,15 +218,16 @@ it.skipIf(!isolation)(
       execute('test', {}, f.ws.root),
     )
     expect(wide.error).toMatchObject({ code: 'RESOURCE_BUSY', retryable: true })
-    const { run } = defined(wide.error).details as {
-      run: { passed: number; failed: unknown[]; problem: string; log: string; junit: string }
-    }
+    const details = defined(wide.error).details
+    const { run } = details as { run: { problem: string; log: string; junit: string } }
     expect(run.problem).toMatch(/shard \d of 3 \(10 files\): could not start: RESOURCE_BUSY/u)
     // Every file of a shard that finished passed, and so did the 9 the stopped one had printed.
     const { stopped, unstarted } = shardEnds(run.problem)
     expect(stopped).toBe(1)
-    expect(run.passed).toBeGreaterThanOrEqual((3 - stopped - unstarted) * 10 + 9)
-    expect(run.failed).toEqual([])
+    expect(caseNames(details, true).length).toBeGreaterThanOrEqual(
+      (3 - stopped - unstarted) * 10 + 9,
+    )
+    expect(caseNames(details, false)).toEqual(['exit'])
     expect(readFileSync(run.log, 'utf8')).toContain('==== shard 3 of 3 (10 files)')
     expect(existsSync(run.junit)).toBe(true)
     // merge reads it as the machine's, to run again, not as the branch's tests failing.

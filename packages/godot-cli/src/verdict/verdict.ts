@@ -60,13 +60,16 @@ export function requireVerdict(run: Run, code: string, more: Refusal = {}): Verd
   })
 }
 
+/** What a result carries of its verdict: its outcome and line, and every case. */
+export type VerdictData = {
+  readonly verdict: Pick<Verdict, 'outcome' | 'line'>
+  readonly cases: readonly Case[]
+}
+
 /**
  * What a result carries of its verdict, in a pass's data and a failure's details alike: its outcome
  * and line, which the job views read, and every case.
  */
-export function verdictData(
-  verdict: Verdict,
-  cases: readonly Case[],
-): { readonly verdict: Pick<Verdict, 'outcome' | 'line'>; readonly cases: readonly Case[] } {
+export function verdictData(verdict: Verdict, cases: readonly Case[]): VerdictData {
   return { verdict: { outcome: verdict.outcome, line: verdict.line }, cases }
 }

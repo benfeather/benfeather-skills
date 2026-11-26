@@ -11,6 +11,7 @@ import { stacksHeading } from '../../src/game-tests/run.ts'
 import '../../src/registry.ts'
 import { fakeEngine, loggedEngine } from '../support/fake-engine.ts'
 import { isolation, useFixtures, defined } from '../support/fixtures.ts'
+import { caseNames, passedTests } from '../support/gut-run.ts'
 
 const setup = useFixtures()
 afterEach(() => {
@@ -64,8 +65,8 @@ it.skipIf(!isolation)(
     const f = withEngine(gateTests)
     const named = await execute('test', { names: ['fine'] }, f.ws.root)
     expect(named.data).toMatchObject({
-      passed: 1,
-      tests: ['fine_test: 2 of 2 passed (0.5 s)'],
+      ...passedTests(1),
+      cases: [{ name: 'fine_test', ok: true, seconds: 0.5 }],
     })
     expect(readFileSync((named.data as { junit: string }).junit, 'utf8')).toContain('test_one')
     // With no names, every *_test.gd under tests/, in the order of their paths.
@@ -76,10 +77,7 @@ it.skipIf(!isolation)(
       'tests/scenarios/drive.gd': 'extends SceneTree\n',
     })
     const every = await execute('test', {}, g.ws.root)
-    expect((every.data as { tests: string[] }).tests).toEqual([
-      'tick_test: 2 of 2 passed (0.5 s)',
-      'fine_test: 2 of 2 passed (0.5 s)',
-    ])
+    expect(caseNames(every.data, true)).toEqual(['tick_test', 'fine_test'])
   },
   60_000,
 )
@@ -95,10 +93,7 @@ it.skipIf(!isolation)(
       'tests/scenarios/drive.gd': 'extends SceneTree\n',
     })
     const folder = await execute('test', { names: ['tests/net/', 'fine'] }, f.ws.root)
-    expect((folder.data as { tests: string[] }).tests).toEqual([
-      'fine_test: 2 of 2 passed (0.5 s)',
-      'host_test: 2 of 2 passed (0.5 s)',
-    ])
+    expect(caseNames(folder.data, true)).toEqual(['fine_test', 'host_test'])
     for (const name of ['tests/scenarios', 'tests/entities/player/rig', 'rig']) {
       const none = await execute('test', { names: ['fine', name] }, f.ws.root)
       expect(none.error?.code).toBe('NO_TESTS')
@@ -153,12 +148,9 @@ it.skipIf(!isolation)(
     expect(result.error?.message).toContain(
       'broken_test: GUT ran none of its tests: SCRIPT ERROR: Parse Error: broken',
     )
-    const details = defined(result.error).details as { failed: { test: string }[]; passed: number }
-    expect(details.failed.map((r) => r.test)).toEqual([
-      'tests/clock/fail_test.gd',
-      'tests/net/broken_test.gd',
-    ])
-    expect(details.passed).toBe(1)
+    const details = defined(result.error).details
+    expect(caseNames(details, false)).toEqual(['fail_test', 'broken_test'])
+    expect(caseNames(details, true)).toEqual(['fine_test'])
   },
   60_000,
 )
@@ -193,7 +185,7 @@ it.skipIf(!isolation)(
     expect(tests.error?.message).toContain('not an engine crash')
     expect(tests.error?.message).toContain("hang_test: stopped by the run's cap")
     expect(tests.error?.message).toContain("fine_test: not reached before the run's cap")
-    expect(tests.error?.details).toMatchObject({ passed: 1 })
+    expect(caseNames(tests.error?.details, true)).toEqual(['early_test'])
     const kept = readdirSync(join(f.ws.state, 'timeouts'))
     expect(kept).toHaveLength(1)
     expect(tests.error?.message).toContain(join(f.ws.state, 'timeouts', defined(kept[0])))
@@ -222,10 +214,11 @@ it.skipIf(!isolation)(
     f.write('game/net.gd', 'extends Node\nvar peers := 0\n')
     git(f.ws.root, ['commit', '-qam', 'peers'])
     const changed = await execute('test', { changed: true }, f.ws.root)
-    expect(changed.data).toMatchObject({ passed: 0 })
+    // A change that reaches no test runs none, and stands saying why.
+    expect(changed.data).toMatchObject({ verdict: { outcome: 'nothing ran' } })
     const since = await execute('test', { since: base }, f.ws.root)
-    expect(since.data).toMatchObject({ passed: 1 })
-    expect((since.data as { tests: string[] }).tests.join('\n')).toContain('fine_test')
+    expect(since.data).toMatchObject(passedTests(1))
+    expect(caseNames(since.data, true)).toEqual(['fine_test'])
   },
   60_000,
 )
@@ -241,7 +234,7 @@ it.skipIf(!isolation)(
     const engine = loggedEngine(f.ws.root)
     process.env['GODOT'] = engine.path
     for (let run = 0; run < 2; run++)
-      expect((await execute('test', {}, f.ws.root)).data).toMatchObject({ passed: 1 })
+      expect((await execute('test', {}, f.ws.root)).data).toMatchObject(passedTests(1))
     expect(engine.gutRuns()).toHaveLength(2)
   },
   60_000,
