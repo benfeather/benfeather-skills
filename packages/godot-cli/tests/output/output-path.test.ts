@@ -97,7 +97,10 @@ it('a folder asked for a file takes the default name inside it', () => {
 it("none asked writes the default name in the job's folder", () => {
   const f = make()
   const job = { directory: join(f.ws.state, 'jobs/one') } as Job
-  const own = outputPath({ ws: f.ws, job }, { ...sheet(undefined), kind: 'folder', name: 'shots' })
+  const own = outputPath(
+    { ws: f.ws, job },
+    { asked: undefined, name: 'shots', kind: 'folder', overwrite: false },
+  )
   expect(own).toBe(join(f.ws.state, 'jobs/one/shots'))
   expect(existsSync(own)).toBe(true)
 })

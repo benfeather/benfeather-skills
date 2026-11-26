@@ -1,7 +1,5 @@
 // Every refusal and empty reason a change listing gives names its fix: an agent reading one
 // alone knows what to run or do next.
-import { writeFileSync } from 'node:fs'
-
 import { changeSet, git, mark, readMark, type Workspace } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
@@ -57,9 +55,9 @@ const messages: Readonly<Record<string, () => string>> = {
   'changeSet: a ref naming no commit': () =>
     refusal(() => changeSet(clean().ws, { kind: 'since', ref: 'no-such-ref' })),
   'changeSet: git failing': () => {
-    const ws = clean().ws
+    const { ws, write } = clean()
+    write('broken-index', 'not an index')
     const index = `${ws.root}/broken-index`
-    writeFileSync(index, 'not an index')
     vi.stubEnv('GIT_INDEX_FILE', index)
     return refusal(() => changeSet(ws, { kind: 'staged' }))
   },
