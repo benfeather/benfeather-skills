@@ -214,7 +214,7 @@ export function describeHolders(
 }
 
 /** The variable that sets the memory pool's size in gigabytes; 0 turns memory admission off. */
-export const memoryBudgetVariable = 'GODOT_DEV_MEMORY_BUDGET_GB'
+const memoryBudgetVariable = 'GODOT_DEV_MEMORY_BUDGET_GB'
 
 /** An amount of memory for messages: `24 GB`. */
 const memoryAmount = (bytes: number): string => `${gigabytes(bytes)} GB`

@@ -2,7 +2,7 @@ import { existsSync, readdirSync } from 'node:fs'
 
 import { expect, it, onTestFinished } from 'vitest'
 
-import { holdsGpu } from '../src/index.ts'
+import { holdsGpu } from '../src/gpu-use.ts'
 import { until } from './fixtures.ts'
 
 const renderNode = existsSync('/dev/dri')

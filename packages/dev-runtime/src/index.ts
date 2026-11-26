@@ -24,8 +24,6 @@ export { fileHash } from './file-hash.ts'
 export type { Result } from './result.ts'
 
 export {
-  describeHolders,
-  memoryBudgetVariable,
   memoryPool,
   poolDirectory,
   poolReport,
@@ -39,7 +37,6 @@ export { before, readRecord, reap, sum } from './pool-record.ts'
 export type { PoolRecord, SlotHolder } from './pool-record.ts'
 export { prunePools } from './pool-prune.ts'
 export { parseSlotWait, slotWaitVariable } from './slot-wait.ts'
-export { holdsGpu } from './gpu-use.ts'
 export { gpuPool } from './gpu-pool.ts'
 export { describeWait } from './wait-description.ts'
 export { admit } from './admission.ts'
@@ -66,7 +63,6 @@ export { ownerOf, refusalError } from './refusal.ts'
 export type { Enclosing } from './enclosing-admission.ts'
 export type { AdmittedOptions } from './admitted-run.ts'
 export { localMachine } from './local-machine.ts'
-export { probeCard } from './gpu-card.ts'
 
 export { assertFloorReachable } from './memory-floor.ts'
 export type { MemoryMachine } from './memory-floor.ts'

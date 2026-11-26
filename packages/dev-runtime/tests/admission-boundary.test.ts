@@ -6,7 +6,8 @@ import { join } from 'node:path'
 
 import { expect, it } from 'vitest'
 
-import { admit, poolDirectory, probeCard, runAdmitted, type Workspace } from '../src/index.ts'
+import { probeCard } from '../src/gpu-card.ts'
+import { admit, poolDirectory, runAdmitted, type Workspace } from '../src/index.ts'
 import { caller, headless, parked, pools, scratch, type CallRun } from './admission-support.ts'
 
 const source = (file: string): string => JSON.stringify(join(import.meta.dirname, '../src', file))
