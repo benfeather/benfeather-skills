@@ -11,7 +11,7 @@
 // then engine slots: a launch inside one holding an engine slot but not the GPU fails
 // GPU_NOT_INHERITED rather than wait for the GPU holding that slot (heldSlotRefusal).
 
-import { gpuPool } from './gpu-pool.ts'
+import { gpuPool, gpuSize, timedSize } from './gpu-pool.ts'
 import { inherited } from './slot-holder.ts'
 import { repositoryPool } from './slot-pool.ts'
 import { inheritsGrant, withSlots, type SlotOptions } from './slots.ts'
@@ -64,7 +64,8 @@ export function withGpu<T>(
         `${options.operation ?? 'This run'} draws on the GPU ${refusal}.`,
       ),
     )
-  const pool = gpuPool()
-  const alone = timed === true && !inheritsGrant(pool, slotOptions.env)
+  const sized = gpuSize()
+  const alone = timed === true && !inheritsGrant(gpuPool(sized), slotOptions.env)
+  const pool = gpuPool(alone ? timedSize(sized) : sized)
   return withSlots(ws, alone ? pool.size : 1, { ...slotOptions, pool }, (env) => action(env))
 }

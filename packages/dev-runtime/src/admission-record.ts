@@ -1,0 +1,79 @@
+// An admission's record on disk, under `<pools>/admissions/`: what it covers (its grant of each
+// pool, by the token of that pool's holder record, and the checkout lease), named by one variable
+// a child process inherits, so the admissions it starts take only what this one lacks.
+
+import { readFileSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { z } from 'zod'
+
+import { holdRecord } from './hold-record.ts'
+import { holderGone } from './holder-gone.ts'
+import { processRecord } from './process-record.ts'
+
+/** The variable naming the admission a process runs inside: the one grant handover. */
+export const admissionVariable = 'DEV_RUNTIME_ADMISSION'
+
+const recordSchema = z.object({
+  token: z.string(),
+  pid: z.number().int().positive(),
+  identity: z.string(),
+  namespace: z.string(),
+  operation: z.string(),
+  job: z.string().nullable(),
+  checkout: z.string(),
+  since: z.string(),
+  /** Its GPU grant: the GPU pool holder's token, and whether it has the card alone (timed). */
+  gpu: z.object({ token: z.string(), timed: z.boolean() }).optional(),
+  /** The holder tokens of its engine slots and its memory claim. */
+  slots: z.string().optional(),
+  memory: z.string().optional(),
+  /** It holds the checkout lease, so a launch inside it reads the import under it. */
+  lease: z.boolean(),
+})
+
+/** What an admission covers, as its record holds it. */
+export type AdmissionRecord = z.infer<typeof recordSchema>
+
+const tokenPattern = /^[\w-]+$/u
+
+/** Where admission `token`'s record lives in the pools folder `pools`. */
+const recordPath = (pools: string, token: string): string =>
+  join(pools, 'admissions', `${token}.json`)
+
+/** Writes `record` where a child finds it, beaten while held; returns its removal. */
+export function writeAdmission(pools: string, record: AdmissionRecord): () => void {
+  const path = recordPath(pools, record.token)
+  holdRecord(path, record)
+  return () => {
+    rmSync(path, { force: true })
+  }
+}
+
+/** Gives the admission to process `pid`: its record names that process, held until it exits. */
+export function reownAdmission(pools: string, record: AdmissionRecord, pid: number): void {
+  holdRecord(recordPath(pools, record.token), { ...record, ...processRecord(pid) })
+}
+
+/**
+ * The live admission `env` names (admissionVariable), or undefined when it names none, or one whose
+ * record is gone, unreadable, or whose holder has exited.
+ */
+export function liveAdmission(
+  pools: string,
+  env: Readonly<Record<string, string | undefined>>,
+): AdmissionRecord | undefined {
+  const token = env[admissionVariable]
+  if (token === undefined || !tokenPattern.test(token)) return undefined
+  const path = recordPath(pools, token)
+  let raw: unknown
+  try {
+    raw = JSON.parse(readFileSync(path, 'utf8'))
+  } catch {
+    // Released, or mid-write.
+    return undefined
+  }
+  const parsed = recordSchema.safeParse(raw)
+  if (!parsed.success || parsed.data.token !== token) return undefined
+  return holderGone(path, parsed.data) ? undefined : parsed.data
+}

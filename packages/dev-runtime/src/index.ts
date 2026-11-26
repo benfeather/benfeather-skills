@@ -52,6 +52,26 @@ export { holdsGpu } from './gpu-use.ts'
 export { gpuPool, gpuSize, gpuSlotsVariable, parseCardMemory, runVramBytes } from './gpu-pool.ts'
 export type { GpuSize } from './gpu-pool.ts'
 export { describeWait } from './wait-description.ts'
+export { admit } from './admission.ts'
+export type {
+  Admission,
+  Caller,
+  CheckoutLease,
+  Engine,
+  GpuCard,
+  Holder,
+  Machine,
+  MemoryClaim,
+  Refusal,
+  RefusalCode,
+  Render,
+  Run,
+  Started,
+} from './admission.ts'
+export { runAdmitted } from './admitted-run.ts'
+export type { AdmittedOptions } from './admitted-run.ts'
+export { localMachine } from './local-machine.ts'
+export { probeCard } from './gpu-card.ts'
 
 export {
   assertFloorReachable,

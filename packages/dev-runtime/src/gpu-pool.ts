@@ -90,6 +90,14 @@ export function gpuSize(
 }
 
 /**
+ * The size a timed run takes the whole lease at: its own, or two for a lease of one, so a build
+ * before #230, which judges the lease by two and ignores a record's `of`, reads the grant as the
+ * whole lease and admits no picture beside it.
+ */
+export const timedSize = (sized: GpuSize): GpuSize =>
+  sized.size >= 2 ? sized : { ...sized, size: 2 }
+
+/**
  * The machine's GPU pool, which every repository and tool shares (gpu-lease.ts), sized to the card
  * (gpuSize). Builds before #230 sized it 2 and named no size in their records. It is strictly first
  * come first served: launches judge it by different sizes, so one that backfilled by its own size

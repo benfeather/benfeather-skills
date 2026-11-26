@@ -103,13 +103,45 @@ export function assertFloorReachable(
  *   LOW_MEMORY, retryable, once the wait's bound passes under the floor, or at once inside a memory
  *   claim; and the reason of the caller's signal or the job's cancellation.
  */
-export async function awaitMemoryFloor(
+export function awaitMemoryFloor(
   floor: Readonly<MemoryFloor>,
   options: Readonly<FloorWaitOptions>,
 ): Promise<number> {
-  const machine = options.machine ?? thisMachine
+  return waitOutFloor(floor, floorWaiter(options), options.machine ?? thisMachine)
+}
+
+/**
+ * A launch that waits for the floor: its job, its name, how long it may wait, what stops it and
+ * where it says so.
+ */
+export type FloorWaiter = Readonly<{
+  job: Job | undefined
+  operation: string
+  waitMs: number
+  signal: AbortSignal | undefined
+  say: (notice: string) => void
+}>
+
+/**
+ * How long a launch waits for the floor, given its slot wait: that, or 5 minutes where it has no
+ * bound.
+ */
+export const floorWaitMs = (slotWait: number): number =>
+  Number.isFinite(slotWait) ? slotWait : jobFloorWaitMs
+
+/**
+ * Waits as awaitMemoryFloor does, for `waiter` on `machine`: its milliseconds waited, 0 when the
+ * floor was already available.
+ *
+ * @throws ToolError MEMORY_FLOOR_UNREACHABLE, or LOW_MEMORY once `waiter.waitMs` passes.
+ */
+export async function waitOutFloor(
+  floor: Readonly<MemoryFloor>,
+  waiter: FloorWaiter,
+  machine: MemoryMachine,
+): Promise<number> {
   assertFloorReachable(floor, machine)
-  const { job, operation, waitMs, signal } = floorWaiter(options)
+  const { job, operation, waitMs, signal } = waiter
   const started = machine.now()
   let said = Number.NEGATIVE_INFINITY
   let unmark: (() => void) | undefined
@@ -130,10 +162,7 @@ export async function awaitMemoryFloor(
       if (waited - said >= sayEveryMs) {
         said = waited
         const left = Math.ceil((waitMs - waited) / 1000)
-        sayNote(
-          options.env,
-          `${operation}: waiting up to ${left} s more: ${state(floor, available)}.`,
-        )
+        waiter.say(`${operation}: waiting up to ${left} s more: ${state(floor, available)}.`)
       }
       signal?.throwIfAborted()
       slept = true
@@ -145,22 +174,20 @@ export async function awaitMemoryFloor(
   }
 }
 
-/** The launch that waits for the floor: its job, its name, how long it may wait and what stops it. */
-function floorWaiter(options: Readonly<FloorWaitOptions>): {
-  job: Job | undefined
-  operation: string
-  waitMs: number
-  signal: AbortSignal | undefined
-} {
+/** The launch that waits for the floor, as `options` and its environment give it. */
+function floorWaiter(options: Readonly<FloorWaitOptions>): FloorWaiter {
   const jobDirectory = options.env?.[jobVariable]
   const job = runningJob(jobDirectory)
-  const slotWait = slotWaitMs(options.waitMs, options.env, job)
-  const bounded = Number.isFinite(slotWait) ? slotWait : jobFloorWaitMs
   return {
     job,
     operation: job?.record.operation ?? options.operation ?? 'engine',
-    waitMs: inMemoryClaim(options.env) ? 0 : bounded,
+    waitMs: inMemoryClaim(options.env)
+      ? 0
+      : floorWaitMs(slotWaitMs(options.waitMs, options.env, job)),
     signal: stopSignal(options, jobDirectory),
+    say: (notice) => {
+      sayNote(options.env, notice)
+    },
   }
 }
 

@@ -17,9 +17,13 @@ export function inherited(
   pool: Pick<Pool, 'directory' | 'variable'>,
   env: Readonly<Record<string, string | undefined>> | undefined,
 ): SlotHolder | undefined {
-  const token = env?.[pool.variable] ?? process.env[pool.variable]
+  return liveGrant(pool.directory, env?.[pool.variable] ?? process.env[pool.variable])
+}
+
+/** The live holder record `token` names in the pool at `directory`, if any. */
+export function liveGrant(directory: string, token: string | undefined): SlotHolder | undefined {
   if (token === undefined || !/^[\w-]+$/u.test(token)) return undefined
-  const path = join(pool.directory, 'holders', `${token}.json`)
+  const path = join(directory, 'holders', `${token}.json`)
   const holder = readRecord(path)
   return holder !== undefined && !holderGone(path, holder) ? holder : undefined
 }
