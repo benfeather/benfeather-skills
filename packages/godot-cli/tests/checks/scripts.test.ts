@@ -27,7 +27,7 @@ it('reports lint failures with the file and line reported by the linter', async 
   })
 })
 
-it('--since checks the scripts changed since the ref, committed or not, and the new ones', async () => {
+it('--since checks the scripts changed since the ref, committed or not, new or ignored by Godot', async () => {
   const f = fixture({
     'game/kept.gd': 'extends Node\n',
     'game/committed.gd': '',
@@ -47,7 +47,7 @@ it('--since checks the scripts changed since the ref, committed or not, and the 
   git(f.ws.root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qam', 'Edit committed.gd'])
   f.write('game/edited.gd', 'extends Node\n')
   f.write('game/new.gd', 'extends Node\n')
-  // A script Godot ignores is no script a change to the game reaches.
+  // A script Godot ignores is still one a full check formats and lints.
   f.write('docs/sketch.gd', 'extends Node\n')
   const checked = async (input: Readonly<Record<string, unknown>>) => {
     const result = await execute('check scripts', input, f.ws.root)
@@ -55,6 +55,7 @@ it('--since checks the scripts changed since the ref, committed or not, and the 
     return output.split('\n').filter(Boolean).toSorted()
   }
   expect(await checked({ since: base })).toEqual([
+    'docs/sketch.gd',
     'game/committed.gd',
     'game/edited.gd',
     'game/new.gd',

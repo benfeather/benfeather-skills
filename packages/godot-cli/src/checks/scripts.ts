@@ -13,7 +13,7 @@ import { assertGameClock } from './wall-clock.ts'
 define({
   name: 'check scripts',
   description:
-    'Format, lint (wall-clock reads under policies.wallClock included) and type-check the given GDScript files, or those a change reaches (--changed, or --since REF as test --since takes it: the changed scripts Godot loads, or every script for a change that reaches everything, such as a deleted script) (a draft in .tmp/ included), then compile the tests bare, as the gate would. Run it on every script you edit.',
+    'Format, lint (wall-clock reads under policies.wallClock included) and type-check the given GDScript files, or those a change reaches (--changed, or --since REF as test --since takes it: every changed script, those Godot never loads too, or every script for a change that reaches everything, such as a deleted script) (a draft in .tmp/ included), then compile the tests bare, as the gate would. Run it on every script you edit.',
   schema: scriptInput,
   positional: ['files'],
   job: true,

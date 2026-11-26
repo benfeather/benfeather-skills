@@ -62,9 +62,13 @@ const checkScenarios: Targets<string> = {
   reads: (name, scope) => checkFiles(scope).get(name) ?? new Set<string>(),
 }
 
-/** The first-party GDScript files: each reads only itself. */
+/**
+ * The first-party GDScript files: each reads only itself, whether Godot loads it or not, since
+ * format and lint read every one a full check does.
+ */
 const scripts: Targets<string> = {
   noun: 'script',
+  paths: 'kept',
   candidates: ({ ctx }) => files(ctx.ws).filter((path) => firstParty(path) && path.endsWith('.gd')),
   reads: (script) => ({ has: (path) => path === script }),
 }

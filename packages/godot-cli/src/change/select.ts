@@ -15,6 +15,11 @@ export type Scope = { readonly ctx: Context; readonly reach: Reach }
  */
 export interface Targets<T> {
   readonly noun: string
+  /**
+   * Which changed paths select a candidate: those Godot loads (the default), or with 'kept' every
+   * path the change keeps, for targets read without Godot (a formatter, a linter).
+   */
+  readonly paths?: 'loaded' | 'kept'
   candidates(scope: Scope): readonly T[]
   reads(candidate: T, scope: Scope): { has(path: string): boolean }
 }
@@ -41,9 +46,24 @@ export function nothingReason(
     : reach.reason
 }
 
-/** The candidates reading a path the change loads, and why the rest don't. */
-function byPaths<T>(scope: Scope, targets: Targets<T>, every: readonly T[]) {
-  const paths = scope.reach.kind === 'paths' ? scope.reach.loaded.map((change) => change.path) : []
+/** The changed paths that select the targets' candidates: those Godot loads, or every one kept. */
+function askedPaths<T>({ reach }: Scope, targets: Targets<T>): string[] {
+  const changes =
+    targets.paths === 'kept'
+      ? reach.set.paths.filter((change) => change.difference !== 'deleted')
+      : reach.kind === 'paths'
+        ? reach.loaded
+        : []
+  return changes.map((change) => change.path)
+}
+
+/** The candidates reading one of the paths, and why the rest don't. */
+function byPaths<T>(
+  scope: Scope,
+  targets: Targets<T>,
+  every: readonly T[],
+  paths: readonly string[],
+) {
   const reads = every.map((candidate) => targets.reads(candidate, scope))
   const names = every.filter((_, at) => paths.some((path) => reads[at]?.has(path) === true))
   const unread = paths.filter((path) => reads.every((read) => !read.has(path)))
@@ -67,10 +87,11 @@ function selectionOf<T>(scope: Scope, targets: Targets<T>): Selection<T> {
       line: `all ${every.length} ${plural}: ${reach.reason}`,
       reach,
     }
+  const paths = askedPaths(scope, targets)
   const { names, reason } =
-    reach.kind === 'empty'
+    reach.kind === 'empty' && paths.length === 0
       ? { names: [], reason: nothingReason(scope.ctx, reach) }
-      : byPaths(scope, targets, every)
+      : byPaths(scope, targets, every, paths)
   return { names, reason, line: `${names.length} of ${every.length} ${plural}: ${reason}`, reach }
 }
 

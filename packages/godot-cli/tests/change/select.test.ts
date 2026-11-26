@@ -96,3 +96,21 @@ it("an extension's own targets select through selectByChange", () => {
   expect(selection?.names).toEqual(['items'])
   expect(selection?.line).toMatch(/^1 of 2 folders: /u)
 })
+
+it('--changed checks every changed script a full check would, those Godot never loads too', () => {
+  const ignored = { 'docs/concept.gd': 'extends Node3D\n' }
+  // A doc beside it is no script, so a .gdignore'd script alone selects itself.
+  const alone = selected(
+    { write: { ...ignored, 'notes.md': '# More\n' } },
+    undefined,
+    targets.scripts,
+  )
+  expect(alone?.names).toEqual(['docs/concept.gd'])
+  const both = { ...ignored, 'items/torch.gd': 'class_name Torch\nextends Node3D\n' }
+  const mixed = selected({ write: both }, undefined, targets.scripts)
+  expect(mixed?.names.toSorted()).toEqual(['docs/concept.gd', 'items/torch.gd'])
+  // A change to no script still checks none.
+  expect(
+    selected({ write: { 'notes.md': '# More\n' } }, undefined, targets.scripts)?.names,
+  ).toEqual([])
+})
