@@ -1,15 +1,16 @@
-import { renderValue, tallyLine } from '../core/render.ts'
+import { renderValue } from '../core/render.ts'
 import { describeStale, type ImportCacheReport } from '../engine/godot.ts'
-import type { ResultView } from '../verify/steps.ts'
+import type { Case, Verdict } from '../verdict/case.ts'
 import type { ScenarioRun } from './iteration.ts'
 import type { CopyReport } from './verdict.ts'
 import type { VideoReport } from './video.ts'
 
+/** What a scenario run that stands returns: its verdict and cases, and each run it passed. */
 export interface ScenarioResults {
+  readonly verdict: Pick<Verdict, 'outcome' | 'line'>
+  readonly cases: readonly Case[]
   readonly runs: readonly ScenarioRun[]
   readonly importCache?: ImportCacheReport
-  /** Why nothing played: --since named no scenario. */
-  readonly result?: string
 }
 
 /** Why a copy failed: its failures, a timeout, its exit code, or a missing tally. */
@@ -31,9 +32,6 @@ function copySummary(copy: CopyReport): string {
   const why = failureReasons(copy)
   return `${checks}${why.length > 0 ? ` (${why.join(', ')})` : ''}`
 }
-
-const seedNote = (run: { readonly seed?: number | undefined }) =>
-  run.seed === undefined ? '' : ` (seed ${run.seed})`
 
 /**
  * A run's name, its repeat, and in brackets how it drew and its seed: two runs drawn differently
@@ -105,36 +103,48 @@ function runFailure(run: ScenarioRun): string {
     ...(error === '' ? [] : [`run: ${error}`]),
     ...shotLines(run),
     ...videoLines(run).map((line) => line.trim()),
-    ...(run.seed === undefined
-      ? []
-      : [`replay: godot-dev scenario run ${run.name} -- --seed ${run.seed}`]),
   ].join('\n')
 }
 
+/** Why a copy failed, in a few words: no check ran, its first FAIL line, a timeout, its exit, or an error. */
+function copyPoint(copy: CopyReport): string {
+  const errors = copy.errors ?? []
+  const fail = errors.find((line) => line.includes('FAIL'))?.trim()
+  const reasons = [
+    copy.error?.split('\n')[0],
+    copy.checks === 0 ? 'no check ran' : undefined,
+    fail ?? ((copy.failures ?? 0) > 0 ? `${copy.failures} failures` : undefined),
+    copy.timedOut === true ? 'timed out' : undefined,
+    (copy.exitCode ?? 0) === 0 ? undefined : `exit ${copy.exitCode}`,
+    copy.checks === null ? 'no tally' : undefined,
+    errors[0]?.trim(),
+  ]
+  return `${copy.role}: ${reasons.find((reason) => reason !== undefined && reason !== '') ?? 'failed'}`
+}
+
+/** A failed run's point: its first failing copy's, else the first sentence of the run's error. */
+function runPoint(run: ScenarioRun): string {
+  const copy = (run.copies ?? []).find((c) => !c.ok && (c.stopped ?? '') === '')
+  if (copy !== undefined) return copyPoint(copy)
+  return run.error?.split(/(?<=\.) |\n/u)[0] ?? 'failed'
+}
+
 /**
- * A failed batch's details, step-shaped so they render one line a run: each failed run in full, its
- * copies' essentials below it, and each passed run as its name, check counts and shot folder, since
- * a long batch's passes, each copy's log path included, would bury the failures.
+ * A scenario run as a case of its run's verdict: named by its label, and when it failed, its point,
+ * its copies' lines and errors as the failure's text, and the command that replays it, with its seed
+ * when its options left that random.
  */
-export function failureSteps(runs: readonly ScenarioRun[]): unknown[] {
-  return runs.map((r) =>
-    r.ok
-      ? {
-          step: [`${runLabel(r)}  ${runCopies(r)}`, ...shotLines(r)].join('\n'),
-          ok: true,
-          name: r.name,
-          iteration: r.iteration,
-          ...(r.seed === undefined ? {} : { seed: r.seed }),
-          ...(r.render === undefined ? {} : { render: r.render }),
-          ...(r.shots === undefined ? {} : { shots: r.shots }),
-        }
-      : {
-          step: runLabel(r),
-          ok: false,
-          data: r,
-          error: [runCopies(r), runFailure(r)].filter(Boolean).join('\n'),
-        },
-  )
+export function runCase(run: ScenarioRun): Case {
+  const seconds = run.seconds === undefined ? {} : { seconds: run.seconds }
+  if (run.ok) return { name: runLabel(run), ok: true, ...seconds }
+  const text = [runCopies(run), runFailure(run)].filter(Boolean).join('\n')
+  return {
+    name: runLabel(run),
+    ok: false,
+    ...seconds,
+    failure: { point: runPoint(run), ...(text === '' ? {} : { text }) },
+    replay: `godot-dev scenario run ${run.name}${run.seed === undefined ? '' : ` -- --seed ${run.seed}`}`,
+  }
 }
 
 /**
@@ -170,9 +180,9 @@ export function passedRun(run: ScenarioRun): ScenarioRun {
  */
 export function scenarioText(data: unknown): string {
   if (Array.isArray(data)) return data.map((plan) => renderValue(plan)).join('\n')
-  const { runs, importCache, result } = data as ScenarioResults
+  const { verdict, runs, importCache } = data as ScenarioResults
   return [
-    ...(result === undefined ? [] : [result]),
+    verdict.line,
     ...(importCache
       ? [`imported the stale import cache first (${describeStale(importCache)})`]
       : []),
@@ -182,43 +192,4 @@ export function scenarioText(data: unknown): string {
       ...videoLines(r),
     ]),
   ].join('\n')
-}
-
-interface RunVerdict {
-  readonly name?: string
-  readonly iteration?: number
-  readonly seed?: number
-  readonly render?: string
-  readonly ok: boolean
-  readonly step?: string
-  readonly data?: {
-    readonly name?: string
-    readonly iteration?: number
-    readonly seed?: number
-    readonly render?: string
-  }
-}
-
-/** A run's tally label; a failure step of an older record has its name only in its step line. */
-function verdictLabel(run: RunVerdict): string {
-  const name = run.name ?? run.data?.name ?? run.step?.split('  ')[0]?.replace(/ #\d+$/u, '')
-  const render = run.render ?? run.data?.render
-  return `${name} #${run.iteration ?? run.data?.iteration ?? 1}${seedNote({ seed: run.seed ?? run.data?.seed })}${render === undefined ? '' : ` (${render})`}`
-}
-
-/**
- * Each scenario run with its verdict and iteration, failures first, and how many passed: from a
- * pass's runs, or a SCENARIOS_FAILED failure's steps.
- */
-export function scenarioTally(result: ResultView): string | null {
-  const runs = result.ok
-    ? (result.data as Partial<ScenarioResults> | null)?.runs
-    : result.error?.code === 'SCENARIOS_FAILED'
-      ? (result.error.details as RunVerdict[])
-      : undefined
-  if (!Array.isArray(runs) || runs.length === 0) return null
-  return tallyLine(
-    'scenario runs',
-    runs.map((run) => ({ label: verdictLabel(run), ok: run.ok })),
-  )
 }

@@ -3,7 +3,13 @@ import { rmSync } from 'node:fs'
 import { ToolError } from 'dev-runtime'
 
 import type { Context } from '../core/operations.ts'
-import { engineProject, importCacheNote, ensureImportCache } from '../engine/godot.ts'
+import {
+  engineProject,
+  importCacheNote,
+  ensureImportCache,
+  type ImportCacheReport,
+} from '../engine/godot.ts'
+import { requireVerdict, verdictData } from '../verdict/verdict.ts'
 import {
   finishIteration,
   scenarioIteration,
@@ -12,7 +18,7 @@ import {
 } from './iteration.ts'
 import { runRender, type Plan, type ScenarioInput } from './plan.ts'
 import { recentPeaks, recordPlayTime } from './play-times.ts'
-import { failureSteps, passedRun, runLabel, type ScenarioResults } from './report.ts'
+import { passedRun, runCase, type ScenarioResults } from './report.ts'
 import type { PlayedOn, ScenarioReuse } from './reuse.ts'
 import { sitedPlan } from './visible-driver.ts'
 
@@ -22,6 +28,13 @@ export interface ScenarioPlay {
   readonly reuse: ScenarioReuse
   readonly network: ScenarioTurn['network']
   readonly stems: ReadonlyMap<string, string>
+}
+
+/** What a scenario run played: each run, the earlier passes it returns, and the import it ran first. */
+export interface Played {
+  readonly runs: readonly ScenarioRun[]
+  readonly reused: readonly ScenarioRun[]
+  readonly importCache?: ImportCacheReport | null
 }
 
 /** A play's plan as its turn found the tree, and whether the tree moved since the project was built. */
@@ -73,9 +86,9 @@ export async function playScenarios(
   input: ScenarioInput,
   { plans, reuse, network, stems }: ScenarioPlay,
   turns?: IterationTurns,
-): Promise<ScenarioResults | { runs: ScenarioRun[] }> {
-  if (reuse.play.length === 0)
-    return { runs: plans.flatMap((plan) => reuse.reused.get(plan.name) ?? []) }
+): Promise<Played> {
+  const reused = plans.flatMap((plan) => reuse.reused.get(plan.name) ?? [])
+  if (reuse.play.length === 0) return { runs: [], reused }
   const importCache = await ensureImportCache(ctx)
   const turn = turns?.turn ?? ((plan, play) => play(ctx, { plan, moved: false }))
   // The run's private project: a turn that finds the tree moved builds it again.
@@ -110,15 +123,35 @@ export async function playScenarios(
   }
   // A retry on this tree plays only what failed: keep's passes are the runs that passed.
   reuse.keep(runs, turns?.playedOn())
-  const failed = runs.filter((r) => !r.ok)
-  if (failed.length > 0)
-    throw new ToolError(
-      'SCENARIOS_FAILED',
-      `${failed.length} of ${runs.length} scenario runs failed: ${failed.map((r) => runLabel(r)).join(', ')}.${importCacheNote(importCache)}`,
-      failureSteps(runs),
-    )
-  return {
-    runs: [...reuse.reused.values(), ...runs.map((r) => passedRun(r))],
-    ...(importCache ? { importCache } : {}),
-  } satisfies ScenarioResults
+  return { runs, reused, importCache }
+}
+
+/** `error` with the import the run ran first named after its message, when it ran one. */
+function withImportNote(error: unknown, importCache: ImportCacheReport | null): unknown {
+  const note = importCacheNote(importCache)
+  if (!(error instanceof ToolError) || note === '') return error
+  return new ToolError(error.code, `${error.message}${note}`, error.details, { cause: error })
+}
+
+/**
+ * What a scenario run returns of what it played: its verdict over every run, reused ones
+ * included, with each passed run (passedRun). Nothing played stands only for `nothingToRun`, the
+ * reason a selection by change reached no scenario.
+ *
+ * @throws SCENARIOS_FAILED carrying the verdict, for a failed run or one that played nothing it was named
+ */
+export function judgedPlay(played: Played, nothingToRun?: string): ScenarioResults {
+  const all = [...played.reused, ...played.runs]
+  const cases = all.map((run) => runCase(run))
+  try {
+    const run = { noun: 'scenario run', cases, ...(nothingToRun === undefined ? {} : { nothingToRun }) }
+    const verdict = requireVerdict(run, 'SCENARIOS_FAILED')
+    return {
+      ...verdictData(verdict, cases),
+      runs: [...played.reused, ...played.runs.map((r) => passedRun(r))],
+      ...(played.importCache ? { importCache: played.importCache } : {}),
+    }
+  } catch (error) {
+    throw withImportNote(error, played.importCache ?? null)
+  }
 }

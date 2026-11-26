@@ -38,6 +38,9 @@ it('passing assertions followed by a shutdown error fail the scenario', () => {
     (analyzeCopy({ ...base, output: 'Scenario: 3 checks, 1 failures\n' }) as { ok: boolean }).ok,
   ).toBe(false)
   expect((analyzeCopy({ ...base, output: 'No tally\n' }) as { ok: boolean }).ok).toBe(false)
+  expect(
+    (analyzeCopy({ ...base, output: 'Scenario: 0 checks, 0 failures\n' }) as { ok: boolean }).ok,
+  ).toBe(false)
 })
 it("X11's NO GRAB on a private display fails no scenario", () => {
   const base = { command: ['godot'], exitCode: 0, timedOut: false, log: null }

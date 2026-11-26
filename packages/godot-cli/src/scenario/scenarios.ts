@@ -1,7 +1,7 @@
 import { define, type Context } from '../core/operations.ts'
 import { stepFps, type Pacing } from './pacing.ts'
 import { scenarioInput, scenarioPlan, runRender, type Plan, type ScenarioInput } from './plan.ts'
-import { playScenarios } from './play.ts'
+import { judgedPlay, playScenarios, type Played } from './play.ts'
 import {
   refuseAlone,
   refuseCheckOut,
@@ -9,11 +9,12 @@ import {
   refuseVideo,
   scenarioNetwork,
 } from './refusals.ts'
-import { scenarioTally, scenarioText, type ScenarioResults } from './report.ts'
+import { scenarioText, type ScenarioResults } from './report.ts'
 import { scenarioReuse } from './reuse.ts'
 import { scenariosToPlay } from './run-selection.ts'
 import { scopeShotFolder, shotFolderStems } from './shot-folder.ts'
 import { eachInTurn } from './turns.ts'
+import { verdictLine } from '../verdict/verdict-line.ts'
 
 /** The plan with the step its copies take under `pacing` (pacing.ts), if they step. */
 function pacedPlan(plan: Plan, input: ScenarioInput, pacing: Pacing | undefined): Plan {
@@ -41,22 +42,21 @@ function planScenarios(ctx: Context, input: ScenarioInput, started: number) {
   return { network, plans, stems: shotFolderStems(input, names) }
 }
 
+/** The plans of the scenarios `input` names, for --plan: each with its shot folder. */
+function scenarioPlans(ctx: Context, input: ScenarioInput): unknown[] {
+  const { plans, stems } = planScenarios(ctx, input, Date.now())
+  return plans.map((plan) => scopeShotFolder(ctx.ws, plan, stems.get(plan.name), 0))
+}
+
 /**
  * Plays the scenarios `input` names, or returns each one's pass when this tree already passed it
- * (scenarioReuse), or only their plans for --plan. Each drawn play waits for a GPU turn of its own
- * (turns.ts), its checkout lease set down meanwhile; a headless play runs without one.
+ * (scenarioReuse). Each drawn play waits for a GPU turn of its own (turns.ts), its checkout lease
+ * set down meanwhile; a headless play runs without one.
  */
-export function runScenarios(ctx: Context, input: ScenarioInput): Promise<unknown> {
+function playNamed(ctx: Context, input: ScenarioInput): Promise<Played> {
   const started = Date.now()
   const before = planScenarios(ctx, input, started)
-  const { plans, stems } = before
-  if (input.plan)
-    return Promise.resolve(
-      plans.map((plan) => scopeShotFolder(ctx.ws, plan, stems.get(plan.name), 0)),
-    )
-  const reuse = scenarioReuse(ctx, input, plans)
-  if (reuse.play.length === 0)
-    return Promise.resolve({ runs: plans.flatMap((plan) => reuse.reused.get(plan.name) ?? []) })
+  const reuse = scenarioReuse(ctx, input, before.plans)
   // Each drawn play takes the GPU for itself (turns.ts), and a headless one plays without it.
   const drawn = reuse.play.some((plan) => runRender(input, plan) === 'gpu')
   const replan = (now: Context, name: string) =>
@@ -73,6 +73,15 @@ export function runScenarios(ctx: Context, input: ScenarioInput): Promise<unknow
   )
 }
 
+/**
+ * Plays the scenarios `input` names and judges them (judgedPlay), as verify's scenarios step does.
+ *
+ * @throws SCENARIOS_FAILED carrying the verdict, for a failed run or one that played nothing
+ */
+export async function runScenarios(ctx: Context, input: ScenarioInput): Promise<ScenarioResults> {
+  return judgedPlay(await playNamed(ctx, input))
+}
+
 define({
   name: 'scenario run',
   description:
@@ -86,13 +95,12 @@ define({
   dev: true,
   inspectOnly: (input) => input.plan,
   leaseWaitMs: (input) => input.wait * 1000,
-  handler: (ctx, input) => {
+  handler: async (ctx, input) => {
     const toPlay = scenariosToPlay(ctx, input)
-    if ('names' in toPlay) return runScenarios(ctx, { ...input, names: toPlay.names })
-    return Promise.resolve(
-      input.plan ? [] : ({ result: toPlay.none, runs: [] } satisfies ScenarioResults),
-    )
+    if ('none' in toPlay) return input.plan ? [] : judgedPlay({ runs: [], reused: [] }, toPlay.none)
+    const named = { ...input, names: toPlay.names }
+    return input.plan ? scenarioPlans(ctx, named) : runScenarios(ctx, named)
   },
-  tally: scenarioTally,
+  tally: verdictLine,
   text: scenarioText,
 })

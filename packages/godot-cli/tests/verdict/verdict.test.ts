@@ -2,8 +2,19 @@
 import { ToolError } from 'dev-runtime'
 import { expect, it } from 'vitest'
 
-import { requireVerdict, verdictOf, type Case } from '../../src/verdict/verdict.ts'
+import { renderError } from '../../src/core/render.ts'
+import { requireVerdict, verdictOf, type Case, type Run } from '../../src/verdict/verdict.ts'
 import { verdictLine } from '../../src/verdict/verdict-line.ts'
+
+/** The ToolError requireVerdict refuses `run` with. */
+function refusal(run: Run, code: string): ToolError {
+  try {
+    requireVerdict(run, code)
+  } catch (thrown) {
+    if (thrown instanceof ToolError) return thrown
+  }
+  throw new Error('the verdict stood')
+}
 
 const passed = (name: string): Case => ({ name, ok: true, seconds: 1.5 })
 const failed = (name: string): Case => ({
@@ -70,18 +81,19 @@ it('passed cases kept only as a count are counted with the named ones', () => {
 
 it('a failure carries its verdict and every case, which the job views read the line from', () => {
   const run = { noun: 'test', cases: [passed('a'), failed('b')] }
-  const error = (() => {
-    try {
-      requireVerdict(run, 'TESTS_FAILED')
-    } catch (thrown) {
-      return thrown as ToolError
-    }
-    return undefined
-  })()
-  expect(error?.code).toBe('TESTS_FAILED')
-  expect(error?.message).toBe(verdictOf(run).text)
-  expect(error?.details).toMatchObject({ cases: run.cases })
-  const view = { code: 'TESTS_FAILED', message: '', details: error?.details, retryable: false }
+  const error = refusal(run, 'TESTS_FAILED')
+  expect(error.code).toBe('TESTS_FAILED')
+  expect(error.message).toBe(verdictOf(run).text)
+  expect(error.details).toMatchObject({ cases: run.cases })
+  const view = { code: 'TESTS_FAILED', message: '', details: error.details, retryable: false }
   expect(verdictLine({ ok: false, data: null, error: view })).toBe(verdictOf(run).line)
   expect(verdictLine({ ok: true, data: { runs: [] }, error: null })).toBeNull()
+})
+
+it('a failed verdict renders as its text alone, its cases left to --json', () => {
+  const cases = Array.from({ length: 12 }, (_, i) => failed(`case_${i}`))
+  const run = { noun: 'case', cases }
+  const error = refusal(run, 'CASES_FAILED')
+  const shown = renderError({ code: error.code, message: error.message, details: error.details })
+  expect(shown).toBe(`CASES_FAILED: ${verdictOf(run).text}`)
 })

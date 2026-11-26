@@ -1,10 +1,13 @@
 import '../../src/registry.ts'
 import { join } from 'node:path'
 
-import { atomicJson, Job } from 'dev-runtime'
+import { atomicJson, Job, type ToolError } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
+import type { ScenarioRun } from '../../src/scenario/iteration.ts'
+import { judgedPlay } from '../../src/scenario/play.ts'
+import { passedRun } from '../../src/scenario/report.ts'
 import { fixture } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
@@ -42,52 +45,35 @@ async function tallyOf(operation: string, result: Readonly<Record<string, unknow
   return data.tally
 }
 
-const passedStep = (name: string, iteration = 1) => ({
-  step: `${name}${iteration > 1 ? ` #${iteration}` : ''}  host 3 checks`,
-  ok: true,
-  name,
-  iteration,
-})
+/** A scenario run's result over `runs`, as scenario run records it: its data, or its error. */
+function scenarioResult(runs: readonly ScenarioRun[]): Readonly<Record<string, unknown>> {
+  try {
+    return { data: judgedPlay({ runs, reused: [] }) }
+  } catch (error) {
+    const { code, message, details } = error as ToolError
+    return { error: { code, message, details, retryable: false } }
+  }
+}
 
 it('a scenario job’s tally lists each run with its iteration, failures first', async () => {
-  const failure = {
-    code: 'SCENARIOS_FAILED',
-    message: '1 of 3 scenario runs failed: grey_box #2.',
-    details: [
-      passedStep('grey_box'),
-      passedStep('sentry'),
-      {
-        step: 'grey_box #2',
-        ok: false,
-        data: { name: 'grey_box', iteration: 2, ok: false },
-        error: 'host 3 checks (1 failures)',
-      },
-    ],
-  }
-  expect(await tallyOf('scenario run', { error: failure })).toBe(
-    '2 of 3 scenario runs passed; FAIL grey_box #2; ok grey_box #1, sentry #1',
+  const run = (name: string, iteration: number, ok: boolean) => ({ name, iteration, ok, copies: [] })
+  const failed = [run('grey_box', 1, true), run('sentry', 1, true), run('grey_box', 2, false)]
+  expect(await tallyOf('scenario run', scenarioResult(failed))).toBe(
+    '2 of 3 scenario runs passed; FAIL grey_box #2; ok grey_box, sentry',
   )
-  const runs = [
-    { name: 'grey_box', iteration: 1, ok: true, copies: [] },
-    { name: 'late_joiner', iteration: 1, ok: true, copies: [] },
-  ]
-  expect(await tallyOf('scenario run', { data: { runs } })).toBe(
-    '2 of 2 scenario runs passed; ok grey_box #1, late_joiner #1',
-  )
+  expect(
+    await tallyOf('scenario run', scenarioResult([run('grey_box', 1, true), run('late', 1, true)])),
+  ).toBe('2 of 2 scenario runs passed; ok grey_box, late')
   // A run that played a random seed shows it, so a failure can be replayed.
-  const seeded = [{ name: 'hive', iteration: 1, seed: 42, ok: true, copies: [] }]
-  expect(await tallyOf('scenario run', { data: { runs: seeded } })).toBe(
-    '1 of 1 scenario runs passed; ok hive #1 (seed 42)',
+  const seeded = [{ ...run('hive', 1, true), seed: 42 }]
+  expect(await tallyOf('scenario run', scenarioResult(seeded))).toBe(
+    '1 of 1 scenario runs passed; ok hive (seed 42)',
   )
-  // A failure recorded before steps carried their run reads its name from the step line.
-  const older = { ...failure, details: [{ step: 'sentry  host 3 checks', ok: true }] }
-  expect(await tallyOf('scenario run', { error: older })).toBe(
-    '1 of 1 scenario runs passed; ok sentry #1',
-  )
-  // A job that failed before any run, or a plan, has no tally.
+  // A job that failed before any run, a plan, or a record of an older shape has no tally.
   const invalid = { code: 'INVALID_ARGUMENT', message: 'No.', details: null }
   expect(await tallyOf('scenario run', { error: invalid })).toBeUndefined()
   expect(await tallyOf('scenario run', { data: [{ name: 'grey_box' }] })).toBeUndefined()
+  expect(await tallyOf('scenario run', { data: { runs: seeded } })).toBeUndefined()
 })
 
 it('verify and test jobs tally their steps and tests', async () => {
@@ -121,7 +107,7 @@ it('job wait returns a passed job as its tally alone, and its runs with details'
     ok: true,
     copies: [{ role: 'host', ok: true, checks: 9, log: 'host.log' }],
   }))
-  const { f, id } = finished('scenario run', { data: { runs } })
+  const { f, id } = finished('scenario run', scenarioResult(runs))
   const brief = await execute('job wait', { id, timeout: 10 }, f.ws.root)
   const data = brief.data as Record<string, unknown>
   expect(Object.keys(data)).toEqual([
@@ -135,10 +121,10 @@ it('job wait returns a passed job as its tally alone, and its runs with details'
     'details',
   ])
   expect(data).toMatchObject({ id, state: 'passed', sourceChanged: false })
-  expect(String(data['tally'])).toStartWith('20 of 20 scenario runs passed; ok torch_run #1, ')
+  expect(String(data['tally'])).toStartWith('20 of 20 scenario runs passed; ok torch_run, torch_run #2, ')
   expect(data['details']).toBe(`job wait --details or job inspect ${id} shows its runs`)
   const full = await execute('job wait', { id, timeout: 10, details: true }, f.ws.root)
-  expect(full.data).toMatchObject({ state: 'passed', result: { data: { runs } } })
+  expect(full.data).toMatchObject({ state: 'passed', result: { data: { runs: runs.map((r) => passedRun(r)) } } })
   // A pass with no tally keeps its result, which is all it reports.
   const plain = finished('image sheet', { data: { sheet: 'a.png' } })
   const sheet = await execute('job wait', { id: plain.id, timeout: 10 }, plain.f.ws.root)

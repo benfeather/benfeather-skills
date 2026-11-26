@@ -1,10 +1,27 @@
+import { ToolError } from 'dev-runtime'
 import { expect, it } from 'vitest'
 
-import { failureSteps, passedRun, scenarioTally, scenarioText } from '../../src/scenario/report.ts'
-import { defined } from '../support/fixtures.ts'
+import type { ScenarioRun } from '../../src/scenario/iteration.ts'
+import { judgedPlay } from '../../src/scenario/play.ts'
+import { passedRun, scenarioText } from '../../src/scenario/report.ts'
+import { verdictLine } from '../../src/verdict/verdict-line.ts'
+
+/** The verdict of a run that played `runs`, as scenario run returns it. */
+const judged = (runs: readonly ScenarioRun[], extra: object = {}) =>
+  judgedPlay({ runs, reused: [], ...extra })
+
+/** The SCENARIOS_FAILED a run that played `runs` fails with. */
+function failure(runs: readonly ScenarioRun[]): ToolError {
+  try {
+    judged(runs)
+  } catch (error) {
+    if (error instanceof ToolError) return error
+  }
+  throw new Error('the run passed')
+}
 
 it('a run that played a random seed names it, and its failure says how to replay it', () => {
-  const steps = failureSteps([
+  const error = failure([
     { name: 'hive', iteration: 1, seed: 7, ok: true, copies: [] },
     {
       name: 'hive',
@@ -13,12 +30,11 @@ it('a run that played a random seed names it, and its failure says how to replay
       ok: false,
       copies: [{ role: 'host', ok: false, checks: 3, failures: 1, log: 'h.log', errors: [] }],
     },
-  ]) as Record<string, unknown>[]
-  expect(steps[0]).toMatchObject({ step: 'hive (seed 7)  ', ok: true, seed: 7 })
-  expect(steps[1]).toMatchObject({ step: 'hive #2 (seed 3845876234)', ok: false })
-  expect(defined(steps[1])['error']).toContain(
-    'replay: godot-dev scenario run hive -- --seed 3845876234',
-  )
+  ])
+  expect(error.code).toBe('SCENARIOS_FAILED')
+  expect(error.message).toMatch(/^1 of 2 scenario runs passed; FAIL hive #2 \(seed 3845876234\)/u)
+  expect(error.message).toContain('hive (seed 7)')
+  expect(error.message).toContain('replay: godot-dev scenario run hive -- --seed 3845876234')
 })
 
 function copy(role: string, ok: boolean) {
@@ -34,7 +50,7 @@ function copy(role: string, ok: boolean) {
   }
 }
 
-it("a failed batch's details give the failed runs in full and each pass as a short line", () => {
+it("a failed batch's failure gives each failed run in full and each pass by name only", () => {
   const passed = Array.from({ length: 22 }, (_, i) => ({
     name: `scenario_${i}`,
     iteration: 1,
@@ -47,17 +63,13 @@ it("a failed batch's details give the failed runs in full and each pass as a sho
     ok: false,
     copies: [copy('host', false), copy('client', true)],
   }
-  const steps = failureSteps([...passed, broken]) as Record<string, unknown>[]
-  expect(steps[0]).toEqual({
-    step: 'scenario_0  host 10 checks, client 10 checks',
-    ok: true,
-    name: 'scenario_0',
-    iteration: 1,
-  })
-  expect(steps.at(-1)).toMatchObject({ step: 'broken', ok: false, data: broken })
-  expect(defined(steps.at(-1))['error']).toContain('Scenario: FAIL the thing happens')
-  expect(defined(steps.at(-1))['error']).toContain('host.log')
-  expect(JSON.stringify(steps).length).toBeLessThan(3000)
+  const error = failure([...passed, broken])
+  expect(error.message).toContain('FAIL broken: host: Scenario: FAIL the thing happens')
+  expect(error.message).toContain('host.log')
+  expect(error.message).toContain('replay: godot-dev scenario run broken')
+  expect(error.message).not.toContain('client.log')
+  expect(error.details).toMatchObject({ verdict: { outcome: 'failed' } })
+  expect(error.message.length).toBeLessThan(1500)
 })
 
 it("a passed run keeps only its copies' roles, check counts and logs", () => {
@@ -101,31 +113,27 @@ it("a passed run keeps only its copies' roles, check counts and logs", () => {
   expect(JSON.stringify(passedRun(run)).length).toBeLessThan(200)
 })
 
-it('a pass prints each run and its copies, and the tally counts runs from a pass or a failure', () => {
+it('a pass prints its tally line, then each run and its copies; the tally reads it from a pass or a failure', () => {
   const run = {
     name: 'smoke',
     iteration: 2,
     ok: true,
     copies: [{ role: 'host', ok: true, checks: 3 }],
   }
-  expect(scenarioText({ runs: [run], importCache: { imported: true, classes: ['Hive'] } })).toBe(
-    'imported the stale import cache first (classes Hive)\nPASS  smoke #2  host 3 checks',
+  const pass = judged([run], { importCache: { imported: true, classes: ['Hive'] } })
+  expect(scenarioText(pass)).toBe(
+    '1 of 1 scenario runs passed; ok smoke #2\nimported the stale import cache first (classes Hive)\nPASS  smoke #2  host 3 checks',
   )
   expect(scenarioText([{ name: 'smoke' }])).toContain('smoke')
-  const pass = { ok: true, data: { runs: [run] }, error: null }
-  expect(scenarioTally(pass)).toContain('smoke #2')
-  const details = failureSteps([{ ...run, ok: false, error: 'boom' }])
-  const failure = {
-    ok: false,
-    data: null,
-    error: { code: 'SCENARIOS_FAILED', message: '', details, retryable: false },
-  }
-  expect(scenarioTally(failure)).toContain('smoke #2')
-  expect(scenarioTally({ ...failure, error: { ...failure.error, code: 'OTHER' } })).toBeNull()
+  expect(verdictLine({ ok: true, data: pass, error: null })).toContain('smoke #2')
+  const error = failure([{ ...run, ok: false, error: 'boom' }])
+  const failed = { ok: false, data: null, error: { ...error, retryable: false } }
+  expect(verdictLine(failed)).toMatch(/^0 of 1 scenario runs passed; FAIL smoke #2/u)
+  expect(verdictLine({ ...failed, error: { ...failed.error, details: null } })).toBeNull()
 })
 
-it("a failed copy's summary says why: failures, a timeout, an exit code or no tally", () => {
-  const steps = failureSteps([
+it("a failed copy says why: no check ran, failures, a timeout, an exit code or no tally", () => {
+  const error = failure([
     {
       name: 'hive',
       iteration: 1,
@@ -137,12 +145,14 @@ it("a failed copy's summary says why: failures, a timeout, an exit code or no ta
         { role: 'early2', ok: false, stopped: 'stopped after host failed' },
       ],
     },
-  ]) as { error: string }[]
-  expect(defined(steps[0]).error).toContain('host 4 checks (2 failures, exit 1)')
-  expect(defined(steps[0]).error).toContain('early1 ? checks (timed out)')
-  expect(defined(steps[0]).error).toContain('client ? checks (no tally)')
-  expect(defined(steps[0]).error).toContain('early2 stopped after host failed')
-  expect(defined(steps[0]).error).toContain('early1: gone')
+    { name: 'nest', iteration: 1, ok: false, copies: [{ role: 'host', ok: false, checks: 0 }] },
+  ])
+  expect(error.message).toContain('host 4 checks (2 failures, exit 1)')
+  expect(error.message).toContain('early1 ? checks (timed out)')
+  expect(error.message).toContain('client ? checks (no tally)')
+  expect(error.message).toContain('early2 stopped after host failed')
+  expect(error.message).toContain('early1: gone')
+  expect(error.message).toContain('FAIL nest: host: no check ran')
 })
 
 it('a run names how it drew, and the option that picked it, in its line and the tally', () => {
@@ -154,25 +164,32 @@ it('a run names how it drew, and the option that picked it, in its line and the 
     ok: true,
     copies: [{ role: 'host', ok: true, checks: 1 }],
   }
-  expect(scenarioText({ runs: [run] })).toBe(
-    'PASS  rig (software for --out, seed 4)  host 1 checks',
+  const pass = judged([run])
+  expect(scenarioText(pass)).toContain('PASS  rig (software for --out, seed 4)  host 1 checks')
+  expect(pass.verdict.line).toContain('rig (software for --out, seed 4)')
+  expect(failure([{ ...run, ok: false, render: 'headless' }]).message).toContain(
+    'FAIL rig (headless, seed 4)',
   )
-  expect(scenarioTally({ ok: true, data: { runs: [run] }, error: null })).toContain(
-    'rig #1 (seed 4) (software for --out)',
-  )
-  const steps = failureSteps([{ ...run, ok: false, render: 'headless' }])
-  expect(steps[0]).toMatchObject({ step: 'rig (headless, seed 4)' })
 })
 
 it('a pass names the folder its shots were saved in', () => {
   const shots = '/repo/.tmp/scenarios/look/2026-11-19T10-00-00-000Z'
   const run = { name: 'look', iteration: 1, ok: true, shots, copies: [] }
-  expect(scenarioText({ runs: [passedRun(run)] })).toContain(shots)
+  expect(scenarioText(judged([run]))).toContain(shots)
 })
 
 it("a run's warning is printed under it", () => {
   const warning = 'took no shots: --no-shots played it headless'
-  const text = scenarioText({ runs: [{ name: 'look', iteration: 1, ok: true, warning }] })
+  const text = scenarioText(judged([{ name: 'look', iteration: 1, ok: true, warning }]))
   expect(text).toContain(warning)
   expect(passedRun({ name: 'look', iteration: 1, ok: true, warning }).warning).toBe(warning)
+})
+
+it('a run that played nothing it was named fails; one a change selected nothing for says why', () => {
+  expect(failure([]).message).toMatch(/^nothing ran/u)
+  const why = 'no check scenario to play, the change reaches none'
+  expect(judgedPlay({ runs: [], reused: [] }, why).verdict).toEqual({
+    outcome: 'nothing ran',
+    line: `nothing ran: ${why}`,
+  })
 })

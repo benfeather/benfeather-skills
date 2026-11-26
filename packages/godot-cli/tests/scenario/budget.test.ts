@@ -95,10 +95,11 @@ it.skipIf(!isolation)(
     try {
       const result = await execute('scenario run', { names: ['check'] }, f.ws.root)
       expect(result.error?.code).toBe('SCENARIOS_FAILED')
-      const [run] = defined(result.error).details as { error: string }[]
-      expect(run?.error).toContain('the 1 s budget of a check scenario')
-      expect(run?.error).toContain('--speed 8')
-      expect(run?.error).toContain('sweep')
+      const { message } = defined(result.error)
+      expect(message).toContain('the 1 s budget of a check scenario')
+      expect(message).toContain('--speed 8')
+      expect(message).toContain('sweep')
+      expect(message).toContain('replay: godot-dev scenario run check')
     } finally {
       delete process.env['GODOT']
     }

@@ -59,7 +59,7 @@ it('scenario run returns the earlier passes of the scenarios it would play, star
   ])
   // The stand-in engine plays nothing: only a reused pass can pass.
   const result = await inProcess(f.ws.root, 'scenario run', { names: ['solo'] }, env)
-  expect(result.data).toEqual({
+  expect(result.data).toMatchObject({
     runs: [{ name: 'solo', iteration: 1, ok: true, copies: [], reused: id }],
   })
 })

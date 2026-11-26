@@ -29,5 +29,5 @@ export function scenariosToPlay(
   }
   return selection.names.length > 0
     ? { names: selection.names }
-    : { none: `PASS: no check scenario to play, ${selection.line}` }
+    : { none: `no check scenario to play, ${selection.line}` }
 }

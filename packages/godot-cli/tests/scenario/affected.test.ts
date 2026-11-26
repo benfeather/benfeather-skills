@@ -284,9 +284,12 @@ it('scenario run --since, started as a job, plays the checks scenario affected n
   const names = (plans.data as { name: string }[]).map((plan) => plan.name).join(' ')
   expect(names).not.toBe('')
   expect(names).toBe((affected.data as { names: string }).names)
-  // A change that affects no check plays nothing, and passes.
+  // A change that affects no check plays nothing, and stands as nothing ran, saying why.
   const none = await execute('scenario run', { since: 'HEAD' }, f.ws.root)
-  expect(none).toMatchObject({ ok: true, data: { runs: [] } })
+  expect(none).toMatchObject({ ok: true, data: { runs: [], verdict: { outcome: 'nothing ran' } } })
+  expect((none.data as { verdict: { line: string } }).verdict.line).toMatch(
+    /^nothing ran: no check scenario to play, /u,
+  )
 })
 
 it('a bare scenario affected refuses, naming --changed and --since, rather than read every file as changed', async () => {
@@ -315,5 +318,5 @@ it('a deleted script Godot loads affects every check, and scenario run --changed
   expect(page.data).toMatchObject({ names: '', noScenario: ['notes.md'] })
   expect((page.data as { note: string }).note).toMatch(/Godot loads none of: notes\.md/u)
   const none = await execute('scenario run', { changed: true }, f.ws.root)
-  expect(none).toMatchObject({ ok: true, data: { runs: [] } })
+  expect(none).toMatchObject({ ok: true, data: { runs: [], verdict: { outcome: 'nothing ran' } } })
 })

@@ -117,6 +117,8 @@ export function renderError(error: unknown): string {
   const head = `${scalar(error['code'])}: ${scalar(error['message'])}`
   if (details && typeof details['output'] === 'string')
     return processError(head, details, details['output'])
+  // A verdict's message is its text, the first failures in full; --json holds every case.
+  if (details && isPlain(details['verdict'])) return head
   const rest =
     error['details'] === null || error['details'] === undefined ? '' : renderValue(error['details'])
   return rest ? `${head}\n${rest.replaceAll(/^/gmu, '  ')}` : head
