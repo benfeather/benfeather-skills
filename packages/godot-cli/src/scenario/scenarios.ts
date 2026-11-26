@@ -1,5 +1,4 @@
 import { define, type Context } from '../core/operations.ts'
-import { verdictLine } from '../verdict/verdict-line.ts'
 import { planScenarios, replanner, scenarioPlans } from './plan-scenarios.ts'
 import { scenarioInput, runRender, type ScenarioInput } from './plan.ts'
 import { playScenarios, type Played } from './play.ts'
@@ -57,6 +56,5 @@ define({
     const named = { ...input, names: toPlay.names }
     return input.plan ? Promise.resolve(scenarioPlans(ctx, named)) : runScenarios(ctx, named)
   },
-  tally: verdictLine,
   text: scenarioText,
 })

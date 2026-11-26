@@ -4,7 +4,6 @@ import { z } from 'zod'
 import { config } from '../core/config.ts'
 import { localPath } from '../core/context.ts'
 import { define, type Context } from '../core/operations.ts'
-import { verdictLine } from '../verdict/verdict-line.ts'
 import { requireVerdict, verdictData } from '../verdict/verdict.ts'
 import { ensureImportCache } from './godot.ts'
 import { sweepShard } from './sweep-shard.ts'
@@ -98,6 +97,5 @@ define({
       })),
     }
   },
-  tally: verdictLine,
   text: sweepText,
 })

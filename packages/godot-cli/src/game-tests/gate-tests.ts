@@ -6,7 +6,6 @@ import { targets } from '../change/targets.ts'
 import { define } from '../core/operations.ts'
 import { grepPattern } from '../engine/run-output.ts'
 import { mergeTests } from './merge-tests.ts'
-import { testTally } from './report.ts'
 import { runTests } from './run-tests.ts'
 
 define({
@@ -63,7 +62,6 @@ define({
       input.grep === undefined ? undefined : grepPattern(input.grep),
     )
   },
-  tally: testTally,
 })
 
 define({

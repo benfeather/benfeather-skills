@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import { define } from '../core/operations.ts'
 import { isSteps, renderSteps } from '../core/render.ts'
-import { stepRunner, stepsTally } from '../verify/steps.ts'
+import { stepRunner } from '../verify/steps.ts'
 import { runToolCheck, runToolFix, toolChecks, toolFixes } from './analysis.ts'
 
 define({
@@ -20,6 +20,5 @@ define({
     failed('TOOL_CHECKS_FAILED')
     return results
   },
-  tally: stepsTally,
   text: (data) => (isSteps(data) ? renderSteps(data) : ''),
 })

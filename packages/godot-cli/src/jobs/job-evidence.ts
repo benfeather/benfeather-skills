@@ -19,7 +19,7 @@ import {
 import { z } from 'zod'
 
 import { present } from '../core/narrow.ts'
-import { jobTally } from './view.ts'
+import { failedLine, type ResultView } from '../verdict/verdict-line.ts'
 
 /** How a pin treats a failed job: refused, unless the caller cites it as failed knowingly. */
 export interface PinOptions {
@@ -216,16 +216,13 @@ export function pinEvidence(
 const failureSchema = z.object({ error: z.object({ code: z.string(), message: z.string() }) })
 
 /**
- * What a failed job failed on, for a reader of the evidence citing it: its tally's count and
- * failures, without the passes, else its error's code and first line.
+ * What a failed job failed on, for a reader of the evidence citing it: its verdict's line without
+ * the cases that passed, else its error's code and first line.
  */
 export function failedChecks(job: Readonly<JobRecord>): string {
-  const verdicts = jobTally(job)
-  if (verdicts !== null && verdicts !== '')
-    return verdicts
-      .split('; ')
-      .filter((part) => !part.startsWith('ok '))
-      .join('; ')
+  const result = job.result as ResultView | null
+  const verdicts = typeof result === 'object' && result !== null ? failedLine(result) : null
+  if (verdicts !== null && verdicts !== '') return verdicts
   const failure = failureSchema.safeParse(job.result)
   if (!failure.success) return 'its result names no failure'
   const { code, message } = failure.data.error

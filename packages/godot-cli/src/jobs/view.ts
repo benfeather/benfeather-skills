@@ -7,7 +7,6 @@ import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 import {
-  type Result,
   type Workspace,
   jobChildren,
   jobDirectory,
@@ -17,7 +16,7 @@ import {
   shortCommand,
 } from 'dev-runtime'
 
-import { operations } from '../core/operations.ts'
+import { type ResultView, verdictLine } from '../verdict/verdict-line.ts'
 
 const SHOWN_CHILDREN = 8
 const SHOWN_ARTIFACTS = 10
@@ -80,16 +79,14 @@ export type JobSummary = Omit<JobRecord, 'artifacts' | 'artifactHashes'> & {
 const sourceWarning =
   'The sources changed while this job ran, and each Godot copy loads the scripts as they are when it starts: it may have played a mix of old and new, and evidence pin refuses it. Rerun it on a settled tree.'
 
-/** A finished job's verdicts on one line, from its operation's tally, when it has one. */
-export function jobTally(job: Readonly<JobRecord>): string | null {
-  const result = job.result as Result | null
+/**
+ * A finished job's verdicts on one line: the tally line its result carries (verdictData), whichever
+ * operation gave it, a project extension's included.
+ */
+function jobTally(job: Readonly<JobRecord>): string | null {
+  const result = job.result as ResultView | null
   if (typeof result !== 'object' || result === null) return null
-  try {
-    return operations.get(job.operation)?.tally?.(result) ?? null
-  } catch {
-    // A record of an older shape has no tally rather than no summary.
-    return null
-  }
+  return verdictLine(result)
 }
 
 /**

@@ -25,6 +25,7 @@ export { contactSheet } from './engine/visuals.ts'
 // A run's verdict from its cases: the supported way for an extension's sweep to report them.
 export {
   requireVerdict,
+  verdictData,
   verdictOf,
   type Case,
   type Failure,

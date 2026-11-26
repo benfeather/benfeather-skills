@@ -64,7 +64,6 @@ export interface Operation {
   readonly inspectOnly: (input: unknown) => boolean
   readonly handler: (context: Context, input: unknown) => Promise<unknown>
   readonly text?: (data: unknown) => string
-  readonly tally?: (result: Result) => string | null
 }
 export const operations = new Map<string, Operation>()
 
@@ -110,11 +109,6 @@ export type Definition<S extends z.ZodRawShape> = Readonly<{
   handler: (context: Context, input: z.output<z.ZodObject<S>>) => unknown
   /** Renders a successful result as plain text; the generic renderer applies otherwise. */
   text?: (data: unknown) => string
-  /**
-   * A finished job's verdicts on one line (each run or step, failures first, and how many passed),
-   * which job inspect and job wait show; null when the result holds none.
-   */
-  tally?: (result: Result) => string | null
 }>
 
 export function define<S extends z.ZodRawShape>(options: Definition<S>): void {
@@ -137,7 +131,6 @@ export function define<S extends z.ZodRawShape>(options: Definition<S>): void {
     inspectOnly: (input) => options.inspectOnly?.(options.schema.parse(input)) ?? false,
     handler: async (context, input) => await options.handler(context, options.schema.parse(input)),
     ...(options.text ? { text: options.text } : {}),
-    ...(options.tally ? { tally: options.tally } : {}),
   })
 }
 

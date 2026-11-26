@@ -7,7 +7,7 @@ import { pickedSteps, projectSteps } from './project-steps.ts'
 import { gateReuse, gateText } from './reuse.ts'
 import { gateToolChecks, sourceSteps } from './source.ts'
 import { checkedFiles, onStagedTree, skipsEngine } from './staged.ts'
-import { stepRunner, type StepRunner, stepsTally, throwIfOnlyBusy } from './steps.ts'
+import { stepRunner, type StepRunner, throwIfOnlyBusy } from './steps.ts'
 
 define({
   name: 'verify',
@@ -97,6 +97,5 @@ define({
     reuse.keep()
     return { verdict: 'PASS', steps: results }
   },
-  tally: stepsTally,
   text: gateText,
 })

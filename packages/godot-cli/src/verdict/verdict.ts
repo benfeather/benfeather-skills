@@ -29,23 +29,35 @@ export function verdictOf(run: Run): Verdict {
   return { outcome, line, failures, text: failureText(line, failures) }
 }
 
+/** What an operation adds to its failure: a note after the verdict's text, and details of its own. */
+export type Refusal = Readonly<{
+  /** What the run's cases leave unsaid, such as what to do next; follows the verdict's text. */
+  note?: string
+  details?: Readonly<Record<string, unknown>>
+}>
+
 /**
  * The verdict of `run` when it may stand: passed, or nothing ran for the reason a selection by
- * change gave. A failure's message is the verdict's text, and its details carry the verdict's
- * outcome and line with every case, as a pass's data does.
+ * change gave. A failure's message is the verdict's text, then `more.note`, and its details carry
+ * the verdict's outcome and line with every case, as a pass's data does, beside `more.details`.
  *
  * @param run - The run's cases and what it meant to run
  * @param code - The ToolError code the operation fails with
+ * @param more - What the operation adds to its failure
  * @returns The verdict
  * @throws `code` for a failed run, and for one in which nothing ran without `nothingToRun`
  */
-export function requireVerdict(run: Run, code: string): Verdict {
+export function requireVerdict(run: Run, code: string, more: Refusal = {}): Verdict {
   const verdict = verdictOf(run)
   const stands =
     verdict.outcome === 'passed' ||
     (verdict.outcome === 'nothing ran' && (run.nothingToRun ?? '') !== '')
-  if (!stands) throw new ToolError(code, verdict.text, verdictData(verdict, run.cases))
-  return verdict
+  if (stands) return verdict
+  const note = more.note ?? ''
+  throw new ToolError(code, note === '' ? verdict.text : `${verdict.text}\n${note}`, {
+    ...more.details,
+    ...verdictData(verdict, run.cases),
+  })
 }
 
 /**
