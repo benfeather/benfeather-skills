@@ -20,7 +20,7 @@ import { heartbeatWatches } from './heartbeat-watches.ts'
 import { holderGone } from './holder-gone.ts'
 import { processRecord } from './process-record.ts'
 import { abandonedMs, enterRecovery } from './recovery-guard.ts'
-import { ToolError } from './tool-error.ts'
+import { ownerOf, refusalError } from './refusal.ts'
 
 /** Who holds a lock: its process, a token for this take, its command and when it took it. */
 export interface LockOwner {
@@ -180,9 +180,16 @@ export async function mutex(
         releaseLock(directory, owner.token)
       }
     const holder = readOwner(directory)
-    if (isStale(directory, holder)) recoverStale(directory, holder)
-    else if (performance.now() >= deadline) throw busyLock(directory, command, holder)
-    else await Bun.sleep(10)
+    const stale = isStale(directory, holder)
+    if (stale) recoverStale(directory, holder)
+    if (stale && takeLockIn(directory, owner))
+      return () => {
+        releaseLock(directory, owner.token)
+      }
+    // Checked after a recovery too: one a competing recovery keeps from finishing would otherwise
+    // spin past the deadline until that recovery's guard is abandoned.
+    if (performance.now() >= deadline) throw busyLock(directory, command, holder)
+    await Bun.sleep(stale ? 1 : 10)
   }
 }
 
@@ -214,12 +221,17 @@ function takeLockIn(directory: string, owner: LockOwner): boolean {
 }
 
 /** The RESOURCE_BUSY of a mutex its holder kept past the waiter's deadline. */
-function busyLock(directory: string, command: string, holder: LockOwner | undefined): ToolError {
+function busyLock(directory: string, command: string, holder: LockOwner | undefined) {
   const by = holder ? `${holder.command} (pid ${String(holder.pid)})` : 'a process starting'
-  return new ToolError(
+  const instead = 'Run it again once the holder lets it go; doctor lists who holds the pools.'
+  return refusalError(
     'RESOURCE_BUSY',
-    `${command} gave up at its deadline waiting for ${directory}, which ${by} holds; run it again.`,
-    { lock: directory, holder: holder ?? null },
-    { retryable: true },
+    `${command} gave up at its deadline waiting for ${directory}, which ${by} holds. ${instead}`,
+    {
+      refused: `the lock ${directory}`,
+      heldBy: holder ? [ownerOf(holder, directory)] : [],
+      instead,
+    },
+    { legacy: { lock: directory, holder: holder ?? null }, retryable: true },
   )
 }

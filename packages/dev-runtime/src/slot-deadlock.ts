@@ -2,8 +2,8 @@
 // launch in the queue that can't fit, the latest nested waiter fails so its chain gives slots back.
 
 import { before, sum, type SlotHolder } from './pool-record.ts'
+import { holderOf, refusalError } from './refusal.ts'
 import { describeHolders, type Measure } from './slot-pool.ts'
-import { ToolError } from './tool-error.ts'
 import type { Workspace } from './workspace.ts'
 
 /**
@@ -48,9 +48,15 @@ export function checkDeadlock(
   if (deadlockVictim(size, holders, queue)?.token !== me.token) return 0
   if (stalls + 1 < 2) return stalls + 1
   const held = sum(holders, size)
-  throw new ToolError(
+  const instead = `Run nested launches such as render run -- scenario run one at a time, or raise the pool (GODOT_DEV_SLOTS, or ${entry.source}).`
+  throw refusalError(
     'SLOTS_DEADLOCK',
-    `Engine slot deadlock: ${me.operation} wants ${me.slots} more of the pool's ${size} slots, but ${describeHolders(ws, holders, entry)} hold ${held}, and each waits on a launch queued inside it, so none will be given back. This launch fails so the others can go on. Run nested launches such as render run -- scenario run one at a time, or raise the pool (GODOT_DEV_SLOTS, or ${entry.source}).`,
-    { size, held, wants: me.slots, queued: queue.length },
+    `Engine slot deadlock: ${me.operation} wants ${me.slots} more of the pool's ${size} slots, but ${describeHolders(ws, holders, entry)} hold ${held}, and each waits on a launch queued inside it, so none will be given back. This launch fails so the others can go on. ${instead}`,
+    {
+      refused: `${me.slots} more of the pool's ${size} engine slots`,
+      heldBy: holders.map(holderOf),
+      instead,
+    },
+    { legacy: { size, held, wants: me.slots, queued: queue.length } },
   )
 }

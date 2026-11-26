@@ -7,10 +7,10 @@ import { totalmem } from 'node:os'
 
 import { jobVariable, runningJob, type Job } from './jobs.ts'
 import { availableBytes, gib, gigabytes, type MemoryFloor } from './memory.ts'
+import { refusalError } from './refusal.ts'
 import { inMemoryClaim } from './slot-holder.ts'
 import { slotWaitMs } from './slot-wait.ts'
 import { sayNote, stopSignal, type SlotOptions } from './slots.ts'
-import { ToolError } from './tool-error.ts'
 
 /** The machine as the floor reads it: its memory and its monotonic clock. */
 export interface MemoryMachine {
@@ -52,13 +52,21 @@ export function assertMemoryRoom(
 ): void {
   const available = machine.available()
   if (available >= floor.floorGB * gib) return
-  throw new ToolError(
+  const instead = `Wait for other runs to finish, or stop what holds the memory: ${floor.advice}`
+  throw refusalError(
     'LOW_MEMORY',
-    `${state(floor, available)}. Wait for other runs to finish, or stop what holds the memory: ${floor.advice}`,
-    { availableGB: gigabytes(available), floorGB: floor.floorGB },
-    { retryable: true },
+    `${state(floor, available)}. ${instead}`,
+    { refused: floorRefused(floor), heldBy: [], instead },
+    {
+      legacy: { availableGB: gigabytes(available), floorGB: floor.floorGB },
+      retryable: true,
+    },
   )
 }
+
+/** What a launch under the floor is refused: its start. */
+const floorRefused = (floor: Readonly<MemoryFloor>): string =>
+  `an engine run's start under the ${floor.floorGB} GB memory floor (${floor.setting})`
 
 /**
  * Fails MEMORY_FLOOR_UNREACHABLE when the floor is over the machine's whole memory, which no wait
@@ -69,10 +77,18 @@ export function assertFloorReachable(
   machine: MemoryMachine = thisMachine,
 ): void {
   if (floor.floorGB * gib <= machine.total()) return
-  throw new ToolError(
+  const instead = `Lower ${floor.setting} to at most the machine's ${gigabytes(machine.total())} GB.`
+  throw refusalError(
     'MEMORY_FLOOR_UNREACHABLE',
-    `The memory floor of ${floor.floorGB} GB (${floor.setting}) is over the machine's whole ${gigabytes(machine.total())} GB, so no engine run could start. Lower it.`,
-    { floorGB: floor.floorGB, totalGB: gigabytes(machine.total()), setting: floor.setting },
+    `The memory floor of ${floor.floorGB} GB (${floor.setting}) is over the machine's whole ${gigabytes(machine.total())} GB, so no engine run could start. ${instead}`,
+    { refused: floorRefused(floor), heldBy: [], instead },
+    {
+      legacy: {
+        floorGB: floor.floorGB,
+        totalGB: gigabytes(machine.total()),
+        setting: floor.setting,
+      },
+    },
   )
 }
 
@@ -104,7 +120,13 @@ export async function awaitMemoryFloor(
       const waited = machine.now() - started
       if (available >= floor.floorGB * gib) return slept ? waited : 0
       if (waited >= waitMs) throw gaveUp(floor, { operation, available, waited, waitMs })
-      unmark ??= job?.waitForFloor({ floorGB: floor.floorGB, setting: floor.setting })
+      // Each poll, so the job's wait names the machine's own figure (describeWait).
+      const unmarkNow = job?.waitForFloor({
+        floorGB: floor.floorGB,
+        setting: floor.setting,
+        availableGB: gigabytes(available),
+      })
+      unmark ??= unmarkNow
       if (waited - said >= sayEveryMs) {
         said = waited
         const left = Math.ceil((waitMs - waited) / 1000)
@@ -146,15 +168,19 @@ function floorWaiter(options: Readonly<FloorWaitOptions>): {
 function gaveUp(
   floor: Readonly<MemoryFloor>,
   at: Readonly<{ operation: string; available: number; waited: number; waitMs: number }>,
-): ToolError {
+): ReturnType<typeof refusalError> {
   const how =
     at.waitMs === 0
       ? 'It runs inside an engine run that holds engine memory, which waits for nothing.'
       : `It waited ${Math.round(at.waited / 1000)} s for memory to free.`
-  return new ToolError(
+  const instead = `Run it again once memory frees (godot-dev's wait input or GODOT_DEV_SLOT_WAIT=<seconds> sets how long it waits), or stop what holds the memory: ${floor.advice}`
+  return refusalError(
     'LOW_MEMORY',
-    `${at.operation}: ${state(floor, at.available)}. ${how} Run it again once memory frees (godot-dev's wait input or GODOT_DEV_SLOT_WAIT=<seconds> sets how long it waits), or stop what holds the memory: ${floor.advice}`,
-    { availableGB: gigabytes(at.available), floorGB: floor.floorGB, waitedMs: at.waited },
-    { retryable: true },
+    `${at.operation}: ${state(floor, at.available)}. ${how} ${instead}`,
+    { refused: floorRefused(floor), heldBy: [], instead },
+    {
+      legacy: { availableGB: gigabytes(at.available), floorGB: floor.floorGB, waitedMs: at.waited },
+      retryable: true,
+    },
   )
 }

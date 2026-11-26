@@ -11,7 +11,7 @@ import { gigabytes, gib, memoryReserveBytes as reserveBytes } from './memory.ts'
 import type { OwnBudget } from './pool-budget.ts'
 import type { PoolKind } from './pool-kind.ts'
 import { before, holds, records, sum, type PoolRecord, type SlotHolder } from './pool-record.ts'
-import { ToolError } from './tool-error.ts'
+import { refusalError } from './refusal.ts'
 import type { Workspace } from './workspace.ts'
 
 /** An environment variable's value, when it is set to something. */
@@ -32,8 +32,7 @@ export function poolsRoot(): string {
 }
 
 /** The pool every checkout of this repository shares, keyed by the main checkout's path. */
-export function poolDirectory(ws: Workspace): string {
-  const base = poolsRoot()
+export function poolDirectory(ws: Workspace, base: string = poolsRoot()): string {
   const key = createHash('sha256').update(ws.mainRoot).digest('hex').slice(0, 12)
   return join(base, `${basename(ws.mainRoot)}-${key}`)
 }
@@ -44,9 +43,21 @@ export interface SizeSetting {
   readonly source: string
 }
 
+/** Where a pool is built from: the machine's pools folder and the environment that sizes it. */
+export type PoolPlace = Readonly<{
+  root: string
+  env: Readonly<Record<string, string | undefined>>
+}>
+
+/** This process's place: poolsRoot and its own environment. */
+const here = (): PoolPlace => ({ root: poolsRoot(), env: process.env })
+
 /** The pool's size and where it came from: GODOT_DEV_SLOTS, the tool's setting, or half the cores. */
-export function poolSize(configured?: Readonly<SizeSetting>): { size: number; source: string } {
-  const forced = Number(process.env['GODOT_DEV_SLOTS'])
+export function poolSize(
+  configured?: Readonly<SizeSetting>,
+  env: PoolPlace['env'] = process.env,
+): { size: number; source: string } {
+  const forced = Number(env['GODOT_DEV_SLOTS'])
   if (Number.isInteger(forced) && forced >= 1) return { size: forced, source: 'GODOT_DEV_SLOTS' }
   if (configured?.slots !== undefined) return { size: configured.slots, source: configured.source }
   const cores = availableParallelism()
@@ -110,10 +121,14 @@ export interface Pool {
  * Godot or Blender process takes a slot. Its size is `configured`, the calling tool's setting,
  * unless GODOT_DEV_SLOTS overrides it; each caller admits by its own size.
  */
-export function repositoryPool(ws: Workspace, configured?: Readonly<SizeSetting>): Pool {
-  const { size, source } = poolSize(configured)
+export function repositoryPool(
+  ws: Workspace,
+  configured?: Readonly<SizeSetting>,
+  place: PoolPlace = here(),
+): Pool {
+  const { size, source } = poolSize(configured, place.env)
   return {
-    directory: poolDirectory(ws),
+    directory: poolDirectory(ws, place.root),
     size,
     source,
     variable: heldVariable,
@@ -222,16 +237,14 @@ const memoryAmount = (bytes: number): string => `${gigabytes(bytes)} GB`
  * a host with no more RAM than the reserve, so every capped run there takes all of it and runs
  * alone.
  */
-function ownBudget(): OwnBudget {
-  const value = setting(memoryBudgetVariable)
+function ownBudget(env: PoolPlace['env']): OwnBudget {
+  const given = env[memoryBudgetVariable]
+  const value = given === '' ? undefined : given
   if (value !== undefined) {
     const forced = Number(value)
-    if (!Number.isFinite(forced) || forced < 0)
-      throw new ToolError(
-        'INVALID_ARGUMENT',
-        `${memoryBudgetVariable} is ${value}: set it to a number of gigabytes of at least 0 (0 turns memory admission off), or unset it for RAM less ${memoryAmount(reserveBytes)}.`,
-        { [memoryBudgetVariable]: value },
-      )
+    // A count of bytes past the safe integers (1e300 GB) is no budget: it reads Infinity, and
+    // serialises to null in the records every launch judges the pool by.
+    if (!(forced >= 0) || !Number.isSafeInteger(Math.round(forced * gib))) throw badBudget(value)
     if (forced === 0)
       return {
         size: 0,
@@ -250,6 +263,17 @@ function ownBudget(): OwnBudget {
         : `${memoryAmount(ram)} of RAM less ${memoryAmount(reserveBytes)}`,
     forced: false,
   }
+}
+
+/** The refusal of a budget setting that is no whole number of bytes of at least 0. */
+function badBudget(value: string) {
+  const instead = `Set ${memoryBudgetVariable} to a number of gigabytes of at least 0 that the machine could hold (0 turns memory admission off), or unset it for RAM less ${memoryAmount(reserveBytes)}.`
+  return refusalError(
+    'INVALID_ARGUMENT',
+    `${memoryBudgetVariable} is ${value}, which is no budget of engine memory. ${instead}`,
+    { refused: `the engine memory budget ${memoryBudgetVariable}=${value}`, heldBy: [], instead },
+    { legacy: { [memoryBudgetVariable]: value } },
+  )
 }
 
 /**
@@ -271,9 +295,9 @@ function memoryBudget(directory: string, own: OwnBudget): { size: number; source
  * record carrying its cap, `limitBytes`, beside. Every launch judges it by one size and only the
  * first in its queue is admitted.
  */
-export function memoryPool(limitBytes?: number): Pool {
-  const directory = join(poolsRoot(), 'memory')
-  const own = ownBudget()
+export function memoryPool(limitBytes?: number, place: PoolPlace = here()): Pool {
+  const directory = join(place.root, 'memory')
+  const own = ownBudget(place.env)
   const { size, source } = memoryBudget(directory, own)
   return {
     directory,

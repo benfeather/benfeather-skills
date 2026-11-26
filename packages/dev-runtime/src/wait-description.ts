@@ -47,7 +47,7 @@ export function describeWait(
     ...(waiting.floor === undefined
       ? []
       : [
-          `the ${waiting.floor.floorGB} GB of available memory an engine run needs to start (${waiting.floor.setting}), with ${gigabytes(availableBytes())} GB available`,
+          `the ${waiting.floor.floorGB} GB of available memory an engine run needs to start (${waiting.floor.setting}), with ${waiting.floor.availableGB ?? gigabytes(availableBytes())} GB available`,
         ]),
   ]
   return `waiting since ${waiting.since} for ${parts.join(', and for ')}`

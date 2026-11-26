@@ -3,7 +3,7 @@
 // belongs to, which pruning (pool-prune.ts) reads. The pools themselves are slot-pool.ts.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 
 import { z } from 'zod'
 
@@ -57,7 +57,7 @@ export type PoolRecord = SlotHolder & { readonly stale?: true }
  * amount still counts.
  */
 const identitySchema = z.looseObject({
-  token: z.string(),
+  token: z.string().optional().catch(undefined),
   pid: z.number().int().positive(),
   identity: z.string(),
 })
@@ -73,14 +73,17 @@ const amountOf = (value: unknown): number =>
 const textOf = (value: unknown, otherwise: string): string =>
   typeof value === 'string' ? value : otherwise
 
-/** A record read back from `raw`, or undefined when it has no whole process identity. */
-function recordOf(raw: unknown): SlotHolder | undefined {
+/**
+ * A record read back from `raw`, or undefined when it has no whole process identity; its token is
+ * its file's name (`named`) when it carries none, so a live holder still counts.
+ */
+function recordOf(raw: unknown, named: string): SlotHolder | undefined {
   const parsed = identitySchema.safeParse(raw)
   if (!parsed.success) return undefined
   const { token, pid, identity, ...rest } = parsed.data
   const budget = budgetSchema.safeParse(rest['budget'])
   return {
-    token,
+    token: token ?? named,
     pid,
     identity,
     ...(typeof rest['namespace'] === 'string' ? { namespace: rest['namespace'] } : {}),
@@ -114,7 +117,7 @@ export function readRecord(path: string): SlotHolder | undefined {
     // Mid-write, or removed as it was read.
     return undefined
   }
-  return recordOf(raw)
+  return recordOf(raw, basename(path, '.json'))
 }
 
 /** `record` with the size it judged its pool by: its own, else `unsized` (Pool.unsized). */

@@ -71,6 +71,8 @@ export interface JobRecord {
 export interface FloorWaiting {
   readonly floorGB: number
   readonly setting: string
+  /** The GB the waiting launch's machine last read available; absent in records before it. */
+  readonly availableGB?: number
 }
 
 /** Writes a job's record to its folder, and the link its artifacts are found by. */

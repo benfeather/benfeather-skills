@@ -6,8 +6,8 @@ import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 
 import { gib, gigabytes } from './memory.ts'
+import { refusalError } from './refusal.ts'
 import { gpuHeldVariable, poolsRoot, type Pool } from './slot-pool.ts'
-import { ToolError } from './tool-error.ts'
 
 /** The variable that sets the GPU lease's size: how many drawn runs share the card. */
 export const gpuSlotsVariable = 'GODOT_DEV_GPU_SLOTS'
@@ -22,10 +22,7 @@ export const runVramBytes = 5 * gib
 const fallbackSlots = 2
 
 /** The lease's size and where it came from, for doctor and wait messages. */
-export interface GpuSize {
-  readonly size: number
-  readonly source: string
-}
+export type GpuSize = Readonly<{ size: number; source: string }>
 
 /**
  * The first card's total memory in bytes from `nvidia-smi --query-gpu=memory.total
@@ -41,7 +38,8 @@ function readCardMemory(): number | undefined {
   const run = spawnSync(
     'nvidia-smi',
     ['--query-gpu=memory.total', '--format=csv,noheader,nounits'],
-    { encoding: 'utf8', timeout: 5000 },
+    // SIGKILL at the bound: a hung nvidia-smi may trap SIGTERM and overrun it.
+    { encoding: 'utf8', timeout: 5000, killSignal: 'SIGKILL' },
   )
   return run.status === 0 ? parseCardMemory(run.stdout) : undefined
 }
@@ -68,12 +66,15 @@ export function gpuSize(
   const value = env[gpuSlotsVariable]
   if (value !== undefined && value !== '') {
     const forced = Number(value)
-    if (!Number.isInteger(forced) || forced < 1)
-      throw new ToolError(
+    if (!Number.isInteger(forced) || forced < 1) {
+      const instead = `Set ${gpuSlotsVariable} to a whole number of drawn runs that share the card, at least 1, or unset it to size the GPU lease to the card's memory.`
+      throw refusalError(
         'INVALID_ARGUMENT',
-        `${gpuSlotsVariable} is ${value}: set it to a whole number of drawn runs that share the card, at least 1, or unset it to size the GPU lease to the card's memory.`,
-        { [gpuSlotsVariable]: value },
+        `${gpuSlotsVariable} is ${value}, which is no size of the GPU lease. ${instead}`,
+        { refused: `the GPU lease's size ${gpuSlotsVariable}=${value}`, heldBy: [], instead },
+        { legacy: { [gpuSlotsVariable]: value } },
       )
+    }
     return { size: forced, source: gpuSlotsVariable }
   }
   const bytes = memory()
@@ -94,10 +95,10 @@ export function gpuSize(
  * come first served: launches judge it by different sizes, so one that backfilled by its own size
  * could take the slot an earlier waiter needs by its smaller one, and starve it.
  */
-export function gpuPool(): Pool {
-  const { size, source } = gpuSize()
+export function gpuPool(sized: GpuSize = gpuSize(), root: string = poolsRoot()): Pool {
+  const { size, source } = sized
   return {
-    directory: join(poolsRoot(), 'gpu'),
+    directory: join(root, 'gpu'),
     size,
     source,
     unsized: 2,

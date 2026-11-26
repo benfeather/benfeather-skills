@@ -2,8 +2,8 @@
 // under the pool's lock so a launch's size, its cap and the conflict check see the same records.
 
 import type { SlotHolder } from './pool-record.ts'
+import { holderOf, refusalError } from './refusal.ts'
 import { describeHolders, type Measure } from './slot-pool.ts'
-import { ToolError } from './tool-error.ts'
 import type { Workspace } from './workspace.ts'
 
 /** A budget as a record carries it: its size, where that came from, and whether admission is off. */
@@ -33,10 +33,15 @@ export function settleBudget(
   const differ = others.filter((r) => r.budget !== undefined && differs(r.budget, mine))
   const theirs = differ[0]?.budget
   if (theirs === undefined) return mine
-  throw new ToolError(
+  const instead = 'Set the same size, or run it again once they end.'
+  throw refusalError(
     'BUDGET_CONFLICT',
-    `${me.operation} judges the pool by ${entry.amount(mine.size)} (${mine.source}), but ${describeHolders(entry.ws, differ, entry)} judge it by ${entry.amount(theirs.size)} (${theirs.source}): every run at once must share one budget. Set the same size, or run it again once they end.`,
-    { size: mine.size, source: mine.source, active: theirs },
-    { retryable: true },
+    `${me.operation} judges the pool by ${entry.amount(mine.size)} (${mine.source}), but ${describeHolders(entry.ws, differ, entry)} judge it by ${entry.amount(theirs.size)} (${theirs.source}): every run at once must share one budget. ${instead}`,
+    {
+      refused: `engine memory judged by ${entry.amount(mine.size)} (${mine.source})`,
+      heldBy: differ.map(holderOf),
+      instead,
+    },
+    { legacy: { size: mine.size, source: mine.source, active: theirs }, retryable: true },
   )
 }

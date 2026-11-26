@@ -10,8 +10,9 @@ import { dirname } from 'node:path'
 
 import type { Job } from './jobs.ts'
 import { sum, type SlotHolder } from './pool-record.ts'
+import { holderOf, refusalError } from './refusal.ts'
 import { describeHolders, type Measure } from './slot-pool.ts'
-import { ToolError } from './tool-error.ts'
+import type { ToolError } from './tool-error.ts'
 import type { Workspace } from './workspace.ts'
 
 /** The variable that sets, in seconds, how long a launch and those it starts wait for slots. */
@@ -120,27 +121,40 @@ export function giveUpIfLate(
   ahead: readonly SlotHolder[],
   waited: Readonly<{ now: number; ms: number }>,
 ): void {
-  if (waited.now < waiter.deadline) return
+  if (waited.now >= waiter.deadline) throw gaveUp(waiter, holders, ahead, waited.ms)
+}
+
+/** The RESOURCE_BUSY of a launch whose wait ran out, naming the holders and how to wait longer. */
+function gaveUp(
+  waiter: Waiter,
+  holders: readonly SlotHolder[],
+  ahead: readonly SlotHolder[],
+  ms: number,
+): ToolError {
   const { me } = waiter
   const why = waiter.inClaim
     ? ' It runs inside an engine run that holds engine memory, which waits for nothing, so it may not queue.'
     : ''
-  throw new ToolError(
+  const instead = `Wait for them to finish (doctor lists the pool), then run it again; or wait longer: godot-dev's wait input or ${slotWaitVariable}=<seconds> sets the limit, and a run started with job start waits its turn however long.`
+  return refusalError(
     'RESOURCE_BUSY',
-    `${me.operation} gave up after waiting ${Math.round(waited.ms / 1000)} s for ${waiter.wanted}, which ${describeHolders(waiter.ws, holders, waiter.measure)} hold${queuedNote(ahead, waiter.measure)}.${why} Wait for them to finish (doctor lists the pool), then run it again; or wait longer: godot-dev's wait input or ${slotWaitVariable}=<seconds> sets the limit, and a run started with job start waits its turn however long.`,
+    `${me.operation} gave up after waiting ${Math.round(ms / 1000)} s for ${waiter.wanted}, which ${describeHolders(waiter.ws, holders, waiter.measure)} hold${queuedNote(ahead, waiter.measure)}.${why} ${instead}`,
+    { refused: waiter.wanted, heldBy: [...holders, ...ahead].map(holderOf), instead },
     {
-      wants: me.slots,
-      waitedMs: waited.ms,
-      holders: holders.map(({ pid, operation, checkout, job, since, slots }) => ({
-        pid,
-        operation,
-        checkout,
-        job,
-        since,
-        slots,
-      })),
-      queued: ahead.length,
+      legacy: {
+        wants: me.slots,
+        waitedMs: ms,
+        holders: holders.map(({ pid, operation, checkout, job, since, slots }) => ({
+          pid,
+          operation,
+          checkout,
+          job,
+          since,
+          slots,
+        })),
+        queued: ahead.length,
+      },
+      retryable: true,
     },
-    { retryable: true },
   )
 }
