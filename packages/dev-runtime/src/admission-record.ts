@@ -51,9 +51,14 @@ export function writeAdmission(pools: string, record: AdmissionRecord): () => vo
   }
 }
 
-/** Gives the admission to process `pid`: its record names that process, held until it exits. */
-export function reownAdmission(pools: string, record: AdmissionRecord, pid: number): void {
-  holdRecord(recordPath(pools, record.token), { ...record, ...processRecord(pid) })
+/**
+ * Gives the admission to process `pid`: its record names that process, held until it exits. Returns
+ * the record's file.
+ */
+export function reownAdmission(pools: string, record: AdmissionRecord, pid: number): string {
+  const path = recordPath(pools, record.token)
+  holdRecord(path, { ...record, ...processRecord(pid) })
+  return path
 }
 
 /**

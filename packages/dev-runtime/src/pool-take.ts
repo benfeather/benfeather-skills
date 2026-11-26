@@ -41,6 +41,8 @@ export type PoolGrant = Readonly<{
   token: string
   waitedMs: number
   note: string | undefined
+  /** Its holder record's file, which a started process's keeper beats; none for a covered grant. */
+  record: string | undefined
   /** Gives the grant to process `pid`, its record naming that process, held until it exits. */
   reown: (pid: number) => void
   release: () => void
@@ -224,6 +226,7 @@ const coveredGrant = (parent: SlotHolder, note: string | undefined): PoolGrant =
   token: parent.token,
   waitedMs: 0,
   note,
+  record: undefined,
   reown: () => {},
   release: () => {},
 })
@@ -267,6 +270,7 @@ export async function takeGrant(ws: Workspace, request: GrantRequest): Promise<P
     token: me.token,
     waitedMs: granted.waitedMs,
     note: granted.note,
+    record: path,
     reown: (pid) => {
       writeRecord(path, ownedBy(granted.me, pid))
     },

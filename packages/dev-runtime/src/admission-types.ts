@@ -37,12 +37,15 @@ export type Engine = Readonly<{
 
 /**
  * The machine admission reads, its one seam: the folder its pools live in, its memory and clock
- * (the floor's), and its graphics card (the GPU lease's size).
+ * (the floor's), its graphics card (the GPU lease's size), and the keeper a started process's
+ * records are left to once its grants pass to it.
  */
 export type Machine = Readonly<{
   pools: string
   memory: MemoryMachine
   card: () => Promise<GpuCard>
+  /** Beats `records` while process `pid` runs, outliving this process, and removes them after. */
+  keepHeld: (pid: number, records: readonly string[]) => void
 }>
 
 /**

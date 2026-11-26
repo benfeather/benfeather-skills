@@ -39,7 +39,10 @@ const ownGrants = ({ gpu, engines }: Taken): PoolGrant[] =>
 export type Granted = Readonly<{
   admission: Admission
   record: AdmissionRecord
-  /** Gives every grant it took, and its record, to process `pid`, held until that exits. */
+  /**
+   * Gives every grant it took, and its record, to process `pid`, held until that exits: their
+   * records are left to the machine's keeper, which beats them while it runs.
+   */
   pass: (pid: number) => void
   release: () => void
 }>
@@ -87,7 +90,8 @@ function admissionOf(step: AdmissionStep, taken: Taken, record: AdmissionRecord)
  * said to the caller's job log.
  */
 export function grantAdmission(step: AdmissionStep, taken: Taken): Granted {
-  const { pools } = step.caller.machine
+  const { machine } = step.caller
+  const { pools } = machine
   const record = recordOf(step, taken)
   const admission = admissionOf(step, taken, record)
   // Said before the launch, so a claim over the whole pool reaches its job's log however it ends.
@@ -108,7 +112,8 @@ export function grantAdmission(step: AdmissionStep, taken: Taken): Granted {
     record,
     pass: (pid) => {
       for (const each of grants) each.reown(pid)
-      reownAdmission(pools, record, pid)
+      const own = grants.flatMap((each) => each.record ?? [])
+      machine.keepHeld(pid, [...own, reownAdmission(pools, record, pid)])
     },
     release: () => {
       forget()
