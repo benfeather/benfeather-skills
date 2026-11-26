@@ -96,7 +96,10 @@ it.skipIf(!isolation)(
       const result = await execute('scenario run', { names: ['check'] }, f.ws.root)
       expect(result.error?.code).toBe('SCENARIOS_FAILED')
       const { message } = defined(result.error)
-      expect(message).toContain('the 1 s budget of a check scenario')
+      expect(message).toMatch(/check budget: \d+ s against 1 s/u)
+      expect(result.error?.details).toMatchObject({
+        cases: [{ failure: { measured: expect.stringMatching(/^\d+ s$/u) as unknown } }],
+      })
       expect(message).toContain('--speed 8')
       expect(message).toContain('sweep')
       expect(message).toContain('replay: godot-dev scenario run check')
@@ -108,9 +111,9 @@ it.skipIf(!isolation)(
 
 it('a shot scenario stopped at its budget is told to split, play faster, or become a sweep', async () => {
   const { overBudget } = await import('../../src/scenario/plan.ts')
-  const message = overBudget('casing', 90, 'shots')
-  expect(message).toContain('the 90 s budget of a shot scenario (scenarios.shotBudget)')
+  const message = overBudget('casing', 'shots')
+  expect(message).toContain('budget of a shot scenario (scenarios.shotBudget)')
   expect(message).toContain('split it')
   expect(message).toContain('sweep: true')
-  expect(overBudget('check', 30, 'check')).toContain('scenarios.checkBudget')
+  expect(overBudget('check', 'check')).toContain('scenarios.checkBudget')
 })

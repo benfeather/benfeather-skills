@@ -1,12 +1,12 @@
 import { followLog } from 'dev-runtime'
 
-import { softwareStall } from './stall.ts'
+import { softwareStall, type Stall } from './stall.ts'
 
 /**
- * Follows a software-drawn copy's log until its first step, calling `stalled` with the hitch line
- * when it stalls first (softwareStall). Returns what stops the watch.
+ * Follows a software-drawn copy's log until its first step, calling `stalled` with the stall when
+ * it stalls first (softwareStall). Returns what stops the watch.
  */
-export function watchStall(log: string, stalled: (line: string) => void): () => void {
+export function watchStall(log: string, stalled: (stall: Stall) => void): () => void {
   const next = followLog(log)
   let seen = ''
   const timer = setInterval(() => {

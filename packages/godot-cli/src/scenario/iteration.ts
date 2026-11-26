@@ -6,10 +6,9 @@ import { atomicJson, readJson, type Render } from 'dev-runtime'
 import { config } from '../core/config.ts'
 import { type Context, jobOf } from '../core/operations.ts'
 import { launchWork, type RunMemory } from '../workers/scenario.ts'
-import type { NetworkView, ScenarioWork } from './copies.ts'
+import type { CopyStall, NetworkView, ScenarioWork } from './copies.ts'
 import {
   copyRoles,
-  overBudget,
   renderLabel,
   runRender,
   runStem,
@@ -44,6 +43,11 @@ export interface ScenarioRun {
   readonly seconds?: number
   /** The most one of its processes held resident, and the per-process limit it ran under. */
   readonly memory?: RunMemory
+  /** The wall time its copies had, in seconds, and the budget that set it, if one did. */
+  readonly timeout?: number
+  readonly budget?: NonNullable<Plan['budget']>
+  /** The copy that stalled drawing in software, which stopped the run. */
+  readonly stall?: CopyStall
 }
 
 /** One run of a scenario: the network and project it plays in, its plan, and its repeat's index. */
@@ -156,17 +160,15 @@ export async function scenarioIteration(
   const { result, note, seconds, memory, render } = await launchWork(ctx, work, file, label)
   const output = join(work.directory, 'result.json')
   const data = existsSync(output)
-    ? readJson<{ ok: boolean; copies?: CopyReport[]; error?: string }>(output)
+    ? readJson<{ ok: boolean; copies?: CopyReport[]; error?: string; stall?: CopyStall }>(output)
     : { ok: false, error: result.output }
   if (existsSync(output)) jobOf(ctx).artifact(output)
   shotArtifacts(ctx, plan.shots)
-  // The budget that stopped it, when a copy timed out at one.
-  const timedOut = data.copies?.some((copy) => copy.timedOut === true) === true
-  const stoppedAt = timedOut ? plan.budget : undefined
   const run = {
     ...playedAs(input, turn, data.copies),
     ...data,
-    ...(stoppedAt === undefined ? {} : { error: overBudget(plan.name, plan.timeout, stoppedAt) }),
+    timeout: plan.timeout,
+    ...(plan.budget === undefined ? {} : { budget: plan.budget }),
     ok: result.exitCode === 0 && data.ok,
     seconds: Math.round(seconds),
     ...(memory === undefined ? {} : { memory }),

@@ -5,6 +5,7 @@ import { describeStale, importCacheNote, type ImportCacheReport } from '../engin
 import type { Case, Verdict } from '../verdict/case.ts'
 import { requireVerdict, verdictData } from '../verdict/verdict.ts'
 import type { ScenarioRun } from './iteration.ts'
+import { limitFailure } from './limit-failure.ts'
 import type { Played } from './play.ts'
 import type { CopyReport } from './verdict.ts'
 import type { VideoReport } from './video.ts'
@@ -137,19 +138,21 @@ function runPoint(run: ScenarioRun): string {
 }
 
 /**
- * A scenario run as a case of its run's verdict: named by its label, and when it failed, its point,
- * its copies' lines and errors as the failure's text, and the command that replays it, with its
- * seed when its options left that random.
+ * A scenario run as a case of its run's verdict: named by its label, and when it failed, its point
+ * (the limit that stopped it measured against its bound, and when), its copies' lines and errors as
+ * the failure's text, and the command that replays it, with its seed when its options left that
+ * random.
  */
 function runCase(run: ScenarioRun): Case {
   const seconds = run.seconds === undefined ? {} : { seconds: run.seconds }
   if (run.ok) return { name: runLabel(run), ok: true, ...seconds }
-  const text = [runCopies(run), runFailure(run)].filter(Boolean).join('\n')
+  const { advice = '', ...limit } = limitFailure(run) ?? { point: runPoint(run) }
+  const text = [runCopies(run), runFailure(run), advice].filter(Boolean).join('\n')
   return {
     name: runLabel(run),
     ok: false,
     ...seconds,
-    failure: { point: runPoint(run), ...(text === '' ? {} : { text }) },
+    failure: { ...limit, ...(text === '' ? {} : { text }) },
     replay: `godot-dev scenario run ${run.name}${run.seed === undefined ? '' : ` --seed ${run.seed}`}`,
   }
 }

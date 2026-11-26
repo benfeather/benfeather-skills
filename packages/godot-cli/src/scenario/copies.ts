@@ -6,7 +6,7 @@ import type { ProjectConfig } from '../core/config.ts'
 import { compileErrors } from '../engine/godot.ts'
 import { withDisplay, type Environment, type Render } from '../engine/visuals.ts'
 import { lateJoinerRisk, type RecipeView } from './recipes.ts'
-import { stallMessage } from './stall-message.ts'
+import type { Stall } from './stall.ts'
 import { analyzeCopy, outputOf, type ProcessView } from './verdict.ts'
 import { copyFrames, type VideoWork } from './video.ts'
 import { watchStall } from './watch-stall.ts'
@@ -51,6 +51,9 @@ export interface ScenarioWork {
   /** The one copy Godot's movie writer records, stepped at the video's fps. */
   readonly video?: VideoWork
 }
+
+/** The copy that stalled drawing in software, and how (softwareStall). */
+export type CopyStall = Stall & Readonly<{ role: string }>
 
 interface Copy {
   readonly role: string
@@ -145,8 +148,8 @@ class CopyGroup {
   // The first copy to fail, and when the others were stopped for it.
   private failed: string | undefined
   private stoppedAt: number | undefined
-  // Why the run stopped when a copy drawn in software stalled (stallMessage), and the watches.
-  private stalledWith = ''
+  // The first copy drawn in software to stall, how, and the watches.
+  private stalledWith: CopyStall | undefined
   private readonly unwatch: (() => void)[] = []
 
   private readonly work: ScenarioWork
@@ -157,8 +160,8 @@ class CopyGroup {
     this.env = env
     this.deadline = Date.now() + work.timeout * 1000
   }
-  /** Why the run stopped when a copy drawn in software stalled, or empty. */
-  get stalled(): string {
+  /** The first copy drawn in software to stall, and how, if one did. */
+  get stalled(): CopyStall | undefined {
     return this.stalledWith
   }
 
@@ -248,8 +251,8 @@ class CopyGroup {
     })()
     if (copyRender(work, role) === 'software')
       this.unwatch.push(
-        watchStall(join(work.directory, `${role}.log`), (line) => {
-          this.stalledWith ||= stallMessage(role, line)
+        watchStall(join(work.directory, `${role}.log`), (stall) => {
+          this.stalledWith ??= { role, ...stall }
           this.failed ??= role
           this.stopOthers()
         }),
@@ -350,6 +353,10 @@ export async function scenarioWorker(
     signal.removeEventListener('abort', abort)
   }
   const copies = await group.reports()
-  const error = failure || group.stalled
-  return { copies, ...(error === '' ? {} : { error }) }
+  const { stalled } = group
+  return {
+    copies,
+    ...(failure === '' ? {} : { error: failure }),
+    ...(stalled === undefined ? {} : { stall: stalled }),
+  }
 }

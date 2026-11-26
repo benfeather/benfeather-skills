@@ -3,6 +3,7 @@ import { expect, it } from 'vitest'
 
 import type { ScenarioRun } from '../../src/scenario/iteration.ts'
 import { judgedPlay, passedRun, scenarioText } from '../../src/scenario/report.ts'
+import { softwareStallLimits } from '../../src/scenario/software-stall-limits.ts'
 import { verdictLine } from '../../src/verdict/verdict-line.ts'
 
 /** The verdict of a run that played `runs`, as scenario run returns it. */
@@ -191,5 +192,69 @@ it('a run that played nothing it was named fails; one a change selected nothing 
   expect(judgedPlay({ runs: [], reused: [] }, why).verdict).toEqual({
     outcome: 'nothing ran',
     line: `nothing ran: ${why}`,
+  })
+})
+
+/** The failure of the one case a run that played `run` fails with. */
+function failed(run: ScenarioRun): { message: string; failure: Record<string, unknown> } {
+  const error = failure([run])
+  const { cases } = error.details as { cases: { failure: Record<string, unknown> }[] }
+  return { message: error.message, failure: cases[0]?.failure ?? {} }
+}
+
+const timedOut = { role: 'host', ok: false, timedOut: true, exitCode: 137, checks: null }
+
+it('a run stopped at its budget or timeout carries its time, the limit and which, and its text renders them', () => {
+  const budget = failed({
+    name: 'arena',
+    iteration: 1,
+    ok: false,
+    seconds: 31,
+    timeout: 30,
+    budget: 'check',
+    copies: [timedOut],
+  })
+  expect(budget.failure).toMatchObject({
+    point: expect.stringContaining('check budget') as unknown,
+    measured: '31 s',
+    bound: expect.stringContaining('30 s') as unknown,
+  })
+  expect(budget.message).toContain(`31 s against ${String(budget.failure['bound'])}`)
+  const plain = failed({
+    name: 'arena',
+    iteration: 1,
+    ok: false,
+    seconds: 482,
+    timeout: 480,
+    copies: [timedOut],
+  })
+  expect(plain.failure).toMatchObject({
+    point: expect.stringContaining('timed out') as unknown,
+    measured: '482 s',
+    bound: expect.stringContaining('480 s') as unknown,
+  })
+})
+
+it('a run stopped for a software stall carries the frame or sum, its limit and when, and its text renders them', () => {
+  const { hitchMs, totalMs } = softwareStallLimits
+  const run = { name: 'arena', iteration: 1, ok: false, seconds: 40, timeout: 480 }
+  const frame = failed({
+    ...run,
+    stall: { role: 'host', kind: 'frame', ms: hitchMs + 15_000, at: 12.3 },
+  })
+  expect(frame.failure).toMatchObject({
+    point: expect.stringContaining('host') as unknown,
+    measured: `${(hitchMs + 15_000) / 1000} s`,
+    bound: expect.stringContaining(`${hitchMs / 1000} s`) as unknown,
+    at: '12.3 s',
+  })
+  expect(frame.message).toContain(`${(hitchMs + 15_000) / 1000} s against`)
+  expect(frame.message).toContain('--render gpu')
+  const sum = failed({ ...run, stall: { role: 'client', kind: 'sum', ms: totalMs + 5000, at: 40 } })
+  expect(sum.failure).toMatchObject({
+    point: expect.stringContaining('client') as unknown,
+    measured: `${(totalMs + 5000) / 1000} s`,
+    bound: expect.stringContaining(`${totalMs / 1000} s`) as unknown,
+    at: '40 s',
   })
 })
