@@ -118,3 +118,17 @@ it('a mark whose commit this repository lacks is refused with its fix', () => {
   expect(error.code).toBe('MARK_INCOMPARABLE')
   expect(error.message).toMatch(/; take a new mark/u)
 })
+
+it('a mark beside a commit is refused with its fix, as a commit keeps no digest of its links', () => {
+  const r = repo({ 'a.gd': 'a\n' })
+  symlinkSync('a.gd', join(r.ws.root, 'link.gd'))
+  const head = r.commit('Link')
+  for (const source of [
+    { from: head, to: mark(r.ws) },
+    { from: mark(r.ws), to: 'HEAD' },
+  ]) {
+    const error = refusal(() => changeSet(r.ws, { kind: 'between', ...source }))
+    expect(error.code).toBe('INVALID_ARGUMENT')
+    expect(error.message).toMatch(/; compare two marks/u)
+  }
+})

@@ -16,6 +16,7 @@ import { sideHolds, sideText, type Side } from './change-side.ts'
 import { markChanges } from './mark-changes.ts'
 import { mark, type Mark } from './mark.ts'
 import type { PathChange } from './path-change.ts'
+import { ToolError } from './tool-error.ts'
 import type { Workspace } from './workspace.ts'
 
 /** A state of the checkout: a commit (any ref git resolves), the working tree, or a mark. */
@@ -30,7 +31,7 @@ export type ChangeSource =
   | { readonly kind: 'staged' }
   /** The merge base of `ref` and HEAD to the working tree, untracked files included. */
   | { readonly kind: 'since'; readonly ref: string }
-  /** Two commits, a commit and the working tree, or two marks. */
+  /** Two commits, two marks, or either beside the working tree; never a mark beside a commit. */
   | { readonly kind: 'between'; readonly from: State; readonly to: State }
 
 /** The paths a change source lists, and how to read either side of them. */
@@ -111,13 +112,22 @@ const stateSaid = (state: State) =>
       ? 'the working tree'
       : state
 
-/** A state as a mark: the working tree's mark now, or a commit's with nothing uncommitted. */
-const asMark = (ws: Workspace, state: State): Mark =>
-  typeof state === 'object'
-    ? state
-    : state === 'worktree'
-      ? mark(ws)
-      : { kind: 'mark', head: commitOf(ws, state), digests: {} }
+/**
+ * A state compared with a mark, as a mark: the working tree's is taken now. A commit is refused, as
+ * a mark digests what each link points at, which a commit's tree can't give, so every link would
+ * read as changed.
+ *
+ * @throws ToolError INVALID_ARGUMENT for a commit, naming the states to compare instead.
+ */
+function asMark(ws: Workspace, state: State): Mark {
+  if (typeof state === 'object') return state
+  if (state === 'worktree') return mark(ws)
+  throw new ToolError(
+    'INVALID_ARGUMENT',
+    `A mark can't be compared with commit ${state}: a commit keeps no digest of what its links point at, so every link would read as changed; compare two marks, or the commit with the working tree.`,
+    { commit: state },
+  )
+}
 
 /** A state as a side; a commit is resolved, refusing a ref that names none. */
 function sideOf(ws: Workspace, state: State): Side {
@@ -191,8 +201,9 @@ function listingOf(ws: Workspace, source: ChangeSource): Listing {
  * change.
  *
  * @throws ToolError NOT_A_CHECKOUT for a folder git doesn't track (two marks of it compare by
- *   digest alone), INVALID_ARGUMENT for a ref naming no commit, GIT_FAILED when git fails, and
- *   MARK_INCOMPARABLE for a mark whose commit this repository lacks.
+ *   digest alone), INVALID_ARGUMENT for a ref naming no commit or a mark beside a commit,
+ *   GIT_FAILED when git fails, and MARK_INCOMPARABLE for a mark whose commit this repository
+ *   lacks.
  */
 export function changeSet(ws: Workspace, source: ChangeSource): ChangeSet {
   const listing = listingOf(ws, source)
