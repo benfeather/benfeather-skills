@@ -1,15 +1,17 @@
 import { basename } from 'node:path'
 
-import { ToolError } from 'dev-runtime'
 import { z } from 'zod'
 
 import { localPath } from '../core/context.ts'
 import { present } from '../core/narrow.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
 import { inEngineProject, importCacheNote, ensureImportCache } from '../engine/godot.ts'
+import { verdictLine } from '../verdict/verdict-line.ts'
+import { requireVerdict, verdictData, verdictOf, type Case } from '../verdict/verdict.ts'
 import type { GateTestResult } from './junit.ts'
 import { runGut, testLimit } from './run.ts'
 import { selectTests } from './select.ts'
+import { testRun } from './test-cases.ts'
 
 const stressInput = z
   .object({
@@ -52,8 +54,25 @@ interface StressCopy {
   readonly log: string | null
 }
 
+/** Whether a copy was killed at the limit or left stacks or a backtrace, after its exit. */
+function stressMarks(c: StressCopy): string {
+  return `${c.timedOut ? ', killed at the limit' : ''}${c.stacks ? ', its stacks in its log' : ''}${c.backtrace ? ', backtrace in its log' : ''}`
+}
+
 function stressLine(name: string, c: StressCopy): string {
-  return `${name}_${c.copy}: exit ${c.exitCode} after ${c.seconds} s${c.timedOut ? ', killed at the limit' : ''}${c.stacks ? ', its stacks in its log' : ''}${c.backtrace ? ', backtrace in its log' : ''}`
+  return `${name}_${c.copy}: exit ${c.exitCode} after ${c.seconds} s${stressMarks(c)}`
+}
+
+/** A copy as a case of the stress run's verdict, a failed one with how it ended and its log. */
+function copyCase(name: string, c: StressCopy): Case {
+  const copy = `${name}_${c.copy}`
+  if (c.ok) return { name: copy, ok: true, seconds: c.seconds }
+  return {
+    name: copy,
+    ok: false,
+    seconds: c.seconds,
+    failure: { point: `exit ${c.exitCode}${stressMarks(c)}`, text: `log: ${c.log ?? 'none'}` },
+  }
 }
 
 /** Runs the copy numbered `index + 1` of the test. */
@@ -66,7 +85,7 @@ async function stressCopy(
   const r = await runGut(ctx, project, [test], { log, limit })
   return {
     copy: index + 1,
-    ok: r.problem === undefined && r.results.every((result) => result.ok),
+    ok: verdictOf(testRun([test], r)).outcome === 'passed',
     exitCode: r.exitCode,
     seconds: r.seconds,
     timedOut: r.timedOut,
@@ -108,29 +127,23 @@ async function stressTest(
       ),
       background(ctx, project, others, input.limit ?? testLimit(others.length)),
     ])
-    const data = {
+    const cases = copies.map((c) => copyCase(name, c))
+    const backtraces = copies.filter((c) => c.backtrace || c.stacks).map((c) => c.log)
+    const verdict = requireVerdict({ noun: 'run', cases }, 'STRESS_FAILED', {
+      note: importCacheNote(importCache).trim(),
+      details: { test, limit, copies, backtraces },
+    })
+    return {
+      ...verdictData(verdict, cases),
       test,
       limit,
-      passed: copies.filter((c) => c.ok).length,
       copies,
-      backtraces: copies.filter((c) => c.backtrace || c.stacks).map((c) => c.log),
+      backtraces,
       ...(input.load
         ? { others: loaded.map(({ test, ok, seconds }) => ({ test, ok, seconds })) }
         : {}),
       ...(importCache ? { importCache } : {}),
     }
-    if (data.passed < copies.length)
-      throw new ToolError(
-        'STRESS_FAILED',
-        `${data.passed} of ${copies.length} copies of ${name} passed.${importCacheNote(importCache)}`,
-        copies.map((c) => ({
-          step: stressLine(name, c),
-          ok: c.ok,
-          data: c,
-          ...(c.ok ? {} : { error: `log: ${c.log}` }),
-        })),
-      )
-    return data
   })
 }
 
@@ -147,17 +160,16 @@ define({
   dev: true,
   handler: stressTest,
   text: (data) => {
-    const { test, copies, passed, backtraces } = data as {
+    const { test, copies, backtraces } = data as {
       test: string
       copies: StressCopy[]
-      passed: number
       backtraces: string[]
     }
     const name = basename(test, '.gd')
     return [
       ...copies.map((c) => stressLine(name, c)),
       ...backtraces.map((log) => `Stacks or backtrace (it hung or crashed): ${log}`),
-      `${passed} of ${copies.length} copies passed`,
+      verdictLine({ ok: true, data, error: null }) ?? '',
     ].join('\n')
   },
 })

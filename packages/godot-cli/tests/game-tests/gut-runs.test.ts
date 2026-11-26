@@ -44,17 +44,18 @@ it.skipIf(!isolation)(
       f.ws.root,
     )
     expect(stress.error?.code).toBe('STRESS_FAILED')
-    const copies = (
-      defined(stress.error).details as {
-        data: { timedOut: boolean; backtrace: boolean; stacks: boolean }
-      }[]
-    ).map((step) => step.data)
+    const { copies } = defined(stress.error).details as {
+      copies: { timedOut: boolean; backtrace: boolean; stacks: boolean }[]
+    }
     expect(copies).toHaveLength(2)
+    expect(stress.error?.message).toMatch(/^0 of 2 runs passed; FAIL hang_test_1, hang_test_2/u)
     expect(copies).toMatchObject(
       Array.from({ length: 2 }, () => ({ timedOut: true, backtrace: true, stacks: true })),
     )
     const passing = await execute('test stress', { name: 'fine', copies: 3 }, f.ws.root)
-    expect(passing.data).toMatchObject({ passed: 3 })
+    expect(passing.data).toMatchObject({
+      verdict: { outcome: 'passed', line: expect.stringMatching(/^3 of 3 runs passed/u) },
+    })
   },
   60_000,
 )
