@@ -27,14 +27,13 @@ export const tail = (output: string): string => output.slice(-4000)
  * changes since it left that checkout's HEAD, as git pull would; its other uncommitted changes stay
  * in place through the merge.
  *
- * @throws ToolError UNCOMMITTED_CHANGES naming the paths.
+ * @throws ToolError UNCOMMITTED_CHANGES naming the paths, and INVALID_ARGUMENT when the branch
+ *   shares no history with HEAD.
  */
 export function assertUntouched(root: string, what: string, branch: string): void {
   const ws = workspace(root)
-  // The commit the branch left HEAD at: its change is from there, not from HEAD.
-  const base = git(root, ['merge-base', 'HEAD', branch])
   const changed = new Set(
-    changeSet(ws, { kind: 'between', from: base, to: branch }).paths.flatMap(touchedPaths),
+    changeSet(ws, { kind: 'since', ref: 'HEAD', to: branch }).paths.flatMap(touchedPaths),
   )
   const local = changeSet(ws, { kind: 'uncommitted' }).paths.flatMap(touchedPaths)
   const files = [...new Set(local)].filter((path) => changed.has(path))

@@ -110,6 +110,18 @@ const messages: Readonly<Record<string, () => string | Promise<string>>> = {
     refusal(() => {
       assertUntouched(landing(), 'The main checkout', 'b')
     }),
+  'assertUntouched: a branch sharing no history with HEAD': () => {
+    const f = clean()
+    const home = git(f.ws.root, ['branch', '--show-current'])
+    git(f.ws.root, ['switch', '-q', '--orphan', 'stray'])
+    f.write('stray.txt', 'stray\n')
+    git(f.ws.root, ['add', '-A'])
+    git(f.ws.root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'stray'])
+    git(f.ws.root, ['switch', '-q', home])
+    return refusal(() => {
+      assertUntouched(f.ws.root, 'The main checkout', 'stray')
+    })
+  },
   'onStagedTree: git failing': () => {
     const { ws, write } = clean()
     write('broken-index', 'not an index')
