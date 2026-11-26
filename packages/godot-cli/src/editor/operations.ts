@@ -1,10 +1,10 @@
 import { changeSet, ToolError, type Workspace } from 'dev-runtime'
 import { z } from 'zod'
 
-import { registryEditors } from '../core/editors.ts'
+import { editorPids, registryEditors } from '../core/editors.ts'
 import { define, type Context } from '../core/operations.ts'
 import { displayProcess } from './display.ts'
-import { editorRestart, openEditor, openEditors, refreshEditor } from './editor.ts'
+import { editorRestart, openEditor, refreshEditor } from './editor.ts'
 import { releaseEditorPorts } from './ports.ts'
 import { stopProcess } from './processes.ts'
 import { recordSettingsForm, restoreSettingsForm } from './settings-form.ts'
@@ -44,7 +44,7 @@ export async function editorStop(
       'EDITOR_MAIN_CHECKOUT',
       "This is the main checkout, whose editor its owner uses; pass main to close it anyway, or give the worktree's checkout.",
     )
-  const closed = await quitEditors(ctx, openEditors(ctx.ws, true), input.grace * 1000)
+  const closed = await quitEditors(ctx, editorPids(ctx.ws, true), input.grace * 1000)
   const editor = await stopProcess(ctx, 'editor')
   const display = await stopProcess(ctx, displayProcess)
   releaseEditorPorts(ctx.ws)
@@ -64,7 +64,7 @@ define({
     })
     .strict(),
   handler: (ctx, input) => ({
-    pids: openEditors(ctx.ws, input.windowed),
+    pids: editorPids(ctx.ws, input.windowed),
     registry: registryEditors(ctx.ws),
   }),
 })
@@ -87,7 +87,7 @@ define({
   handler: async (ctx, input) => {
     const started = Date.now()
     // A start with no editor open begins a session; one already open keeps its session's record.
-    recordSettingsForm(ctx.ws, openEditors(ctx.ws).length === 0)
+    recordSettingsForm(ctx.ws, editorPids(ctx.ws).length === 0)
     const opened = await openEditor(ctx, [], {}, started + input.timeout * 1000)
     return 'running' in opened
       ? opened

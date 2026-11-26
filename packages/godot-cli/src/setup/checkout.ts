@@ -14,14 +14,14 @@ import { z } from 'zod'
 
 import { projectConfigSchema } from '../core/config.ts'
 import { localPath } from '../core/context.ts'
+import { editorPids } from '../core/editors.ts'
 import { define, type Context } from '../core/operations.ts'
-import { openEditors } from '../editor/editor.ts'
 import { managedProcesses } from '../editor/processes.ts'
 
 function assertIdle(ws: Workspace): void {
   const running = managedProcesses(ws).filter((p) => p.pid !== 0 && alive(p.pid, p.identity))
   const jobs = listJobs(ws).filter((job) => unsettled(job))
-  if (openEditors(ws).length > 0 || running.length > 0 || jobs.length > 0)
+  if (editorPids(ws).length > 0 || running.length > 0 || jobs.length > 0)
     throw new ToolError(
       'WORKSPACE_BUSY',
       'Stop running editors, processes and jobs before cleaning.',

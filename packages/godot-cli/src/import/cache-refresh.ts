@@ -1,7 +1,8 @@
 import { ToolError } from 'dev-runtime'
 
+import { editorPids } from '../core/editors.ts'
 import type { Context } from '../core/operations.ts'
-import { openEditors, refreshOrRestartEditor } from '../editor/editor.ts'
+import { refreshOrRestartEditor } from '../editor/editor.ts'
 import { ensureImportCache, firstNames, type ImportCacheReport } from '../engine/godot.ts'
 import { describeDrift, driftNames } from './class-cache.ts'
 import { importCacheDrift, staleImports, type ImportDrift } from './state.ts'
@@ -60,7 +61,7 @@ export async function refreshStaleImports(
   ctx: Context,
   classWaitMs = 60_000,
 ): Promise<EditorRescanReport | null> {
-  if (openEditors(ctx.ws).length === 0) return null
+  if (editorPids(ctx.ws).length === 0) return null
   const { classDrift, classes, assets } = importCacheDrift(ctx.ws)
   if (classes.length === 0 && assets.length === 0) return null
   const restarted = await rescan(ctx, classDrift, classWaitMs)

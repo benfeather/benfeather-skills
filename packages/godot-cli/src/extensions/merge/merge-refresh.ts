@@ -3,8 +3,9 @@
 
 import { ToolError } from 'dev-runtime'
 
+import { editorPids } from '../../core/editors.ts'
 import type { Context } from '../../core/operations.ts'
-import { openEditors, refreshOrRestartEditor } from '../../editor/editor.ts'
+import { refreshOrRestartEditor } from '../../editor/editor.ts'
 import { importProject } from '../../engine/godot.ts'
 import { freshResult } from '../../mcp/fresh.ts'
 import type { MergeRefresh } from './merge-target.ts'
@@ -21,7 +22,7 @@ async function freshRefresh(
   changed: readonly string[],
   classWaitMs: number,
 ): Promise<MergeRefresh> {
-  const editor = openEditors(ctx.ws).length > 0
+  const editor = editorPids(ctx.ws).length > 0
   const result = await freshResult(
     ctx.ws,
     editor ? 'editor refresh' : 'import',
@@ -43,7 +44,7 @@ export async function refreshAfterMerge(
   if (changesToolkit(changed)) return freshRefresh(ctx, changed, classWaitMs)
   // Either failure leaves the merge to the gate, which names any class or import still missing.
   try {
-    return openEditors(ctx.ws).length > 0
+    return editorPids(ctx.ws).length > 0
       ? { editor: await refreshOrRestartEditor(ctx, [...changed], classWaitMs) }
       : { import: await importProject(ctx) }
   } catch (error) {

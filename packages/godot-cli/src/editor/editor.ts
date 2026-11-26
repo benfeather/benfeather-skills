@@ -1,7 +1,7 @@
-import { ToolError, type Workspace } from 'dev-runtime'
+import { ToolError } from 'dev-runtime'
 
 import { config } from '../core/config.ts'
-import { checkoutEditors, displayOf, editorPids } from '../core/editors.ts'
+import { displayOf, editorPids } from '../core/editors.ts'
 import type { Context } from '../core/operations.ts'
 import {
   classCacheDrift,
@@ -14,13 +14,6 @@ import { godotCall } from '../mcp/mcp.ts'
 import { startEditor, type EditorPorts } from './launch.ts'
 import { stopProcess, type ManagedProcess } from './processes.ts'
 import { awaitAnswer, awaitFirstScan, awaitRegistration, quitEditors, scanMark } from './wait.ts'
-
-/** This checkout's open editors, however they were started (Linux), or its registry entries. */
-export function openEditors(ws: Workspace, windowed = false): number[] {
-  return process.platform === 'linux'
-    ? checkoutEditors(ws.root, windowed)
-    : editorPids(ws, windowed)
-}
 
 function assertEditorLane(ctx: Context): void {
   if (config(ctx.ws).editor.mainCheckoutOnly && ctx.ws.isWorktree)
@@ -38,7 +31,7 @@ function editorStart(
   (ManagedProcess & { ports?: EditorPorts; display?: string }) | { running: true; pids: number[] }
 > {
   assertEditorLane(ctx)
-  const running = openEditors(ctx.ws, true)
+  const running = editorPids(ctx.ws, true)
   if (running.length > 0) return Promise.resolve({ running: true, pids: running })
   return startEditor(ctx, display)
 }
@@ -82,7 +75,7 @@ export async function editorRestart(
 ): Promise<object> {
   assertEditorLane(ctx)
   const started = Date.now()
-  const old = openEditors(ctx.ws, true)
+  const old = editorPids(ctx.ws, true)
   // Reopen on the display the closed editor used, which an agent's shell may lack.
   const display = old[0] === undefined ? {} : displayOf(old[0])
   const closed = await quitEditors(ctx, old, input.grace * 1000)
@@ -104,7 +97,7 @@ export async function refreshEditor(
   paths: readonly string[],
   classWaitMs: number,
 ): Promise<{ calls: string[]; paths: readonly string[] | 'all'; classes: number }> {
-  if (openEditors(ctx.ws).length === 0)
+  if (editorPids(ctx.ws).length === 0)
     throw new ToolError(
       'EDITOR_NOT_RUNNING',
       'No editor has this checkout open; run godot-dev import instead.',

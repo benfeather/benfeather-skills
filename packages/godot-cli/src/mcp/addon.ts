@@ -12,8 +12,8 @@ import { join } from 'node:path'
 import { ToolError, requireSuccess, run } from 'dev-runtime'
 
 import { dependencyVersion } from '../core/config.ts'
+import { editorPids } from '../core/editors.ts'
 import { define, z, type Context } from '../core/operations.ts'
-import { openEditors } from '../editor/editor.ts'
 import { installMcpExtension } from '../mcp-extension/install-mcp-extension.ts'
 import { extensionPath } from '../mcp-extension/mcp-extension.ts'
 
@@ -81,7 +81,7 @@ export function addonVersion(root: string): string | null {
 
 async function install(ctx: Context, version: string, replaceExtension: boolean): Promise<unknown> {
   const editors = [...new Set([ctx.ws.root, ctx.ws.mainRoot])].flatMap((root) =>
-    openEditors({ ...ctx.ws, root }),
+    editorPids({ ...ctx.ws, root }),
   )
   if (editors.length > 0)
     throw new ToolError(
