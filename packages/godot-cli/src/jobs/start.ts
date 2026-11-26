@@ -13,37 +13,47 @@ import { define, operations } from '../core/operations.ts'
 const startShape =
   'Give the operation\'s name, quoted, and its own command line after --: job start "scenario run" -- look_shots -- --skip-to night.'
 
-/** The operation named by the leading words of `words`, longest first, and the words after it. */
-function leadingOperation(words: readonly string[]): { name: string; rest: string[] } {
+/**
+ * Refuses a request that names no operation, writing the command out in job start's one form: when
+ * the words after -- begin with an operation's name (a pasted godot-dev command), with it moved
+ * before --.
+ */
+function unnamed(forward: readonly string[]): ToolError {
+  const words = forward[0] === 'godot-dev' ? forward.slice(1) : forward
   const length = [...Array.from({ length: words.length }).keys()]
     .map((i) => words.length - i)
     .find((n) => operations.has(words.slice(0, n).join(' ')))
-  if (length === undefined)
-    throw new ToolError('INVALID_OPERATION', `No operation named. ${startShape}`)
-  return { name: words.slice(0, length).join(' '), rest: words.slice(length) }
+  const fixed =
+    length === undefined
+      ? startShape
+      : `Run job start "${words.slice(0, length).join(' ')}" -- ${words.slice(length).join(' ')}`.trimEnd()
+  return new ToolError(
+    'INVALID_OPERATION',
+    `job start names no operation: its one form takes the operation's name, quoted, before --, and the words after -- are that operation's own command line. ${fixed}`,
+  )
 }
 
 /**
  * The operation and input a detached request runs. The arguments after `--` are the operation's own
- * command line, parsed as `godot-dev <operation>` parses it and merged over `input`; with no
- * operation named, its leading words name it (a leading `godot-dev` is dropped), longest first.
+ * command line, parsed as `godot-dev <operation>` parses it and merged over `input`.
+ *
+ * @throws ToolError INVALID_OPERATION when no operation is named, or it runs no durable job.
  */
 export function jobRequest(
   given: string | undefined,
   input: Readonly<Record<string, unknown>>,
   forward: readonly string[],
 ): { operation: string; input: Record<string, unknown> } {
-  const { name, rest } =
-    given === undefined
-      ? leadingOperation(forward[0] === 'godot-dev' ? forward.slice(1) : forward)
-      : { name: given, rest: [...forward] }
+  if (given === undefined) throw unnamed(forward)
+  const name = given
   const operation = operations.get(name)
   if (operation?.job !== true)
     throw new ToolError(
       'INVALID_OPERATION',
       `${operation ? `${name} runs no durable job` : `No operation ${name}`}; only operations with durable jobs can be detached. ${startShape}`,
     )
-  const merged = rest.length > 0 ? { ...input, ...parseArguments(operation, rest) } : { ...input }
+  const merged =
+    forward.length > 0 ? { ...input, ...parseArguments(operation, forward) } : { ...input }
   const parsed = operation.schema.safeParse(merged)
   if (!parsed.success)
     throw new ToolError(
@@ -95,14 +105,14 @@ export function pendingError(ws: Workspace, request: string, child: ChildProcess
 define({
   name: 'job start',
   description:
-    'Start a job-backed operation in a detached worker and return its job ID at once, its state queued while it waits for the checkout lease (job wait and job cancel take it then too). When this checkout already has a queued or running job of the same operation and input, it returns that job (alreadyStarted: true) instead of starting another, unless again is set. Use it for long runs (scenarios, verify), then job wait for the result (or job inspect to look in on it) instead of blocking on the run. Name the operation, quoted, and give its own command line after --, as you would to tools/dev: job start "scenario run" -- look_shots --out .tmp/shots -- --skip-to night (its first -- ends job start\'s arguments, a second is the operation\'s own). `job start -- godot-dev scenario run look_shots` works too. Or pass the operation\'s input as a JSON object: over MCP as input; on the CLI in an --input file, either job start\'s whole input, {"operation": "scenario run", "input": {"names": ["look_shots"]}}, or, with the operation named, its own input alone: job start "scenario run" --input FILE, FILE holding {"names": ["look_shots"]}. The input is checked against the operation\'s schema before the job starts. Each job\'s start also removes the slot pools of repositories nothing uses from ~/.cache/godot-dev/slots: those with no live holder or waiter whose recorded main checkout is gone. A pool that records no checkout and the shared gpu, memory and editor-ports pools stay, and a pruning failure never fails the job.',
+    'Start a job-backed operation in a detached worker and return its job ID at once, its state queued while it waits for the checkout lease (job wait and job cancel take it then too). When this checkout already has a queued or running job of the same operation and input, it returns that job (alreadyStarted: true) instead of starting another, unless again is set. Use it for long runs (scenarios, verify), then job wait for the result (or job inspect to look in on it) instead of blocking on the run. Name the operation, quoted, and give its own command line after --, as you would to tools/dev: job start "scenario run" -- look_shots --out .tmp/shots -- --skip-to night (its first -- ends job start\'s arguments, a second is the operation\'s own). That is its one form: an operation named after -- instead is refused with the command written out. Or pass the operation\'s input as a JSON object: over MCP as input; on the CLI in an --input file, either job start\'s whole input, {"operation": "scenario run", "input": {"names": ["look_shots"]}}, or, with the operation named, its own input alone: job start "scenario run" --input FILE, FILE holding {"names": ["look_shots"]}. The input is checked against the operation\'s schema before the job starts. Each job\'s start also removes the slot pools of repositories nothing uses from ~/.cache/godot-dev/slots: those with no live holder or waiter whose recorded main checkout is gone. A pool that records no checkout and the shared gpu, memory and editor-ports pools stay, and a pruning failure never fails the job.',
   schema: z
     .object({
       operation: z
         .string()
         .optional()
         .describe(
-          'The operation to run, by its CLI name (for example "scenario run"); quote it on the CLI. Default: the leading words of forward.',
+          'Required: the operation to run, by its CLI name (for example "scenario run"), quoted on the CLI before --. A request without it is refused with the command written out in that form.',
         ),
       input: z
         .record(z.string(), z.unknown())
@@ -114,7 +124,7 @@ define({
         .array(z.string())
         .default([])
         .describe(
-          "The operation's own command-line arguments, given after --: positionals, flags and its own -- with game arguments, parsed as godot-dev <operation> parses them and merged over input. Without operation, they start with its name. Default none.",
+          "The operation's own command-line arguments, given after --: positionals, flags and its own -- with game arguments, parsed as godot-dev <operation> parses them and merged over input. Default none.",
         ),
       again: z
         .boolean()

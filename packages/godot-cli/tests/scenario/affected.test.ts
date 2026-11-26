@@ -279,7 +279,7 @@ it('scenario run --since, started as a job, plays the checks scenario affected n
   f.write('tests/scenarios/hive.gd', 'extends Node\n\nvar seen := 0\n')
   git(f.ws.root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qam', 'Edit hive'])
   const affected = await execute('scenario affected', { since: base }, f.ws.root)
-  const job = jobRequest(undefined, {}, ['scenario', 'run', '--since', base, '--plan'])
+  const job = jobRequest('scenario run', {}, ['--since', base, '--plan'])
   const plans = await execute(job.operation, job.input, f.ws.root)
   const names = (plans.data as { name: string }[]).map((plan) => plan.name).join(' ')
   expect(names).not.toBe('')

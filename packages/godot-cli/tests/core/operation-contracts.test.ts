@@ -130,20 +130,10 @@ it("job start forwards the operation's own command line after --", () => {
     input: { names: ['burrowing'], repeat: 2, forward: ['--skip-to', 'night'] },
   }
   expect(jobRequest(parsed.operation, parsed.input, parsed.forward)).toEqual(expected)
-  // Named by its leading words, as an agent pastes a whole godot-dev command.
-  expect(
-    jobRequest(undefined, {}, [
-      'godot-dev',
-      'scenario',
-      'run',
-      'burrowing',
-      '--repeat',
-      '2',
-      '--',
-      '--skip-to',
-      'night',
-    ]),
-  ).toEqual(expected)
+  // A pasted godot-dev command after -- is refused, written out in job start's one form.
+  expect(() =>
+    jobRequest(undefined, {}, ['godot-dev', 'scenario', 'run', 'burrowing', '--repeat', '2']),
+  ).toThrow('job start "scenario run" -- burrowing --repeat 2')
   // The input object still works alone, and forwarded flags win over it.
   expect(jobRequest('verify', { noGodot: true }, [])).toEqual({
     operation: 'verify',
