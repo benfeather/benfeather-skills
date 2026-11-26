@@ -109,3 +109,31 @@ it('a rename staged through git mv out of what Godot reads runs the Godot steps,
   expect(stagedPaths(f.ws, true)).toEqual(['tools/main.gd'])
   expect(stagedPaths(f.ws).toSorted()).toEqual(['game/main.gd', 'tools/main.gd'])
 })
+
+it("a commit of files Godot doesn't load, in a folder it reads, skips the Godot steps", () => {
+  expect(staged({ 'game/notes.md': '#' })).toBe(true)
+})
+
+it('a .gdignore staged into a folder holding files Godot imported runs them', () => {
+  const f = stagedFixture({ 'art/a.png': 'png', 'art/a.png.import': '[remap]\n' })
+  git(f.ws.root, ['commit', '-qm', 'art'])
+  f.write('art/.gdignore', '')
+  git(f.ws.root, ['add', 'art/.gdignore'])
+  expect(stagedSkipsEngine(f.ws)).toBe(false)
+})
+
+it('a merge being committed that brings only docs skips the Godot steps', () => {
+  const f = stagedFixture({ 'game/main.gd': 'extends Node', 'docs/.gdignore': '' })
+  const commit = (message: string) => git(f.ws.root, ['commit', '-qam', message])
+  commit('base')
+  git(f.ws.root, ['switch', '-qc', 'b'])
+  f.write('docs/a.md', '#')
+  git(f.ws.root, ['add', 'docs/a.md'])
+  commit('docs')
+  git(f.ws.root, ['switch', '-q', '-'])
+  f.write('tools/a.ts', '1')
+  git(f.ws.root, ['add', 'tools/a.ts'])
+  commit('tools')
+  git(f.ws.root, ['merge', '-q', '--no-ff', '--no-commit', 'b'])
+  expect(stagedSkipsEngine(f.ws)).toBe(true)
+})

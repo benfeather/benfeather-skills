@@ -8,7 +8,6 @@ import type { ChangeSet, PathChange, Workspace } from 'dev-runtime'
 import { gutAddon } from '../game-tests/run.ts'
 import { classDeclaration } from '../import/class-cache.ts'
 import { concludingMerge } from '../setup/concluding-merge.ts'
-import { engineRootFile } from '../verify/staged.ts'
 import { loadedAfter, loadedBefore } from './loads.ts'
 
 /**
@@ -26,6 +25,10 @@ export type Reach =
   | { readonly kind: 'empty'; readonly reason: string; readonly set: ChangeSet }
 
 const shown = 5
+
+// Root files Godot reads; any other root file (package.json, a Markdown page) leaves the game as it is.
+const engineRootFile =
+  /\.(?:godot|cfg|gd|tscn|tres|res|import|gdshader|gdextension)$|^godot-dev\.json$/u
 
 /** The paths in words, the first few by name. */
 export function listed(paths: readonly string[]): string {
@@ -129,15 +132,15 @@ const merging = (ws: Workspace, set: ChangeSet) =>
   set.merging.length > 0 || (set.source.kind !== 'between' && concludingMerge(ws))
 
 /**
- * What the change set reaches. Everything for a merge being committed, a project file, GUT, a
- * submodule, a .gdignore added to or deleted from a folder that holds other files, a file a run
- * could load deleted, moved or retyped (judged on the before side), or a new uid or class_name;
- * else the changed paths Godot loads, or nothing when it loads none of them (or the set is empty),
- * saying why.
+ * What the change set's files reach, judged without asking whether a merge is being committed: the
+ * place rule a commit's gate asks of its staged change, which a docs-only merge leaves alone.
+ * Everything for a project file, GUT, a submodule, a .gdignore added to or deleted from a folder
+ * that holds other files, a file a run could load deleted, moved or retyped (judged on the before
+ * side), or a new uid or class_name; else the changed paths Godot loads, or nothing when it loads
+ * none of them (or the set is empty), saying why.
  */
-export function reachOf(ws: Workspace, set: ChangeSet): Reach {
+export function reachOfFiles(ws: Workspace, set: ChangeSet): Reach {
   if (set.emptyReason !== undefined) return { kind: 'empty', reason: set.emptyReason, set }
-  if (merging(ws, set)) return { kind: 'everything', reason: 'a merge is being committed', set }
   const memo = new Map<string, boolean>()
   for (const change of set.paths) {
     const reason = everythingReason(ws, set, change, memo)
@@ -154,4 +157,14 @@ export function reachOf(ws: Workspace, set: ChangeSet): Reach {
     reason: `Godot loads none of: ${names}; change a file it loads, or name what to run`,
     set,
   }
+}
+
+/**
+ * What the change set reaches: everything for a merge being committed, whose incoming side the
+ * set's files don't settle, else what its files reach (reachOfFiles).
+ */
+export function reachOf(ws: Workspace, set: ChangeSet): Reach {
+  return set.emptyReason === undefined && merging(ws, set)
+    ? { kind: 'everything', reason: 'a merge is being committed', set }
+    : reachOfFiles(ws, set)
 }

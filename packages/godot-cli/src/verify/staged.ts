@@ -3,15 +3,12 @@ import { basename, dirname, join, relative } from 'node:path'
 
 import { changeSet, cleanEnv, type PathChange, ToolError, type Workspace } from 'dev-runtime'
 
+import { reachOfFiles } from '../change/reach.ts'
 import { selectFiles } from '../checks/checks.ts'
 import { config } from '../core/config.ts'
 import { localPath } from '../core/context.ts'
 import { present } from '../core/narrow.ts'
 import { touchedPaths } from '../core/touched-paths.ts'
-
-// Root files Godot reads; any other root file (package.json, a Markdown page) leaves the game as it is.
-export const engineRootFile =
-  /\.(?:godot|cfg|gd|tscn|tres|res|import|gdshader|gdextension)$|^godot-dev\.json$/u
 
 // The root files that configure the project's TypeScript checks (check tools).
 const toolConfigFile =
@@ -65,26 +62,15 @@ export function commitPaths(ws: Workspace, kept = false): string[] | undefined {
 }
 
 /**
- * Whether the staged change leaves what Godot runs alone: every path it touches (a rename's both)
- * sits in a directory Godot ignores (a hidden one, as .scratch/, or one with a .gdignore: tools/,
- * docs/; but tests/, whose scripts the gate loads bare) or is a root file Godot doesn't read. A
- * merge being committed is judged the same way, though reachOf says it reaches everything: its
- * staged change is what Godot would load anew.
+ * Whether the staged change leaves what Godot runs alone: something is staged, and what its files
+ * reach is nothing (reachOfFiles). A merge being committed is judged by its staged files too,
+ * though reachOf says it reaches everything: its staged change is what Godot would load anew.
  *
  * @throws ToolError from changeSet: NOT_A_CHECKOUT, GIT_FAILED.
  */
 export function stagedSkipsEngine(ws: Workspace): boolean {
-  const paths = stagedPaths(ws)
-  return (
-    paths.length > 0 &&
-    paths.every((path) => {
-      const slash = path.indexOf('/')
-      if (slash === -1) return !engineRootFile.test(path)
-      const top = path.slice(0, slash)
-      if (top.startsWith('.')) return true
-      return top !== 'tests' && existsSync(join(ws.root, top, '.gdignore'))
-    })
-  )
+  const reach = reachOfFiles(ws, changeSet(ws, { kind: 'staged' }))
+  return reach.kind === 'empty' && reach.set.paths.length > 0
 }
 
 /**
