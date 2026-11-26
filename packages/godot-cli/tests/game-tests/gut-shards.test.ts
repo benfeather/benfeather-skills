@@ -252,3 +252,23 @@ it.skipIf(!isolation)(
   },
   60_000,
 )
+
+it.skipIf(!isolation)(
+  'a wide run of one test function passes its name to every shard',
+  async () => {
+    const files = Object.fromEntries(
+      Array.from({ length: 24 }, (_, i) => [
+        `tests/f${String(i).padStart(2, '0')}_test.gd`,
+        'extends GutTest\n\nfunc test_one():\n\tpass\n\nfunc test_two():\n\tpass\n',
+      ]),
+    )
+    const f = wideRun(0, 2, files)
+    const run = await execute('test', { test: 'test_one' }, f.ws.root)
+    const data = run.data as { shards: number; junit: string }
+    expect(data).toMatchObject({ ...passedTests(24), shards: 2 })
+    const junit = readFileSync(data.junit, 'utf8')
+    expect(junit).toContain('name="test_one"')
+    expect(junit).not.toContain('name="test_two"')
+  },
+  60_000,
+)

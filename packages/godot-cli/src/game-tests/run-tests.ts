@@ -7,19 +7,20 @@ import { inEngineProject, ensureImportCache } from '../engine/godot.ts'
 import { requireVerdict, verdictData } from '../verdict/verdict.ts'
 import { runConfiguredTests } from './command.ts'
 import { playTests } from './play.ts'
-import { testLimit } from './run.ts'
+import { type GutPick, testLimit } from './run.ts'
 import { scratchWritten, testScratch } from './scratch.ts'
 import { selectTests } from './select.ts'
 
 /**
  * Runs the named tests, or every one, through GUT; a selection by change narrows every one to those
- * it names, and the result's note says how many ran and why.
+ * it names, `pick.testFunction` to those declaring a function whose name contains it, and the
+ * result's note says how many ran and why.
  */
 export async function runTests(
   ctx: Context,
   names: readonly string[],
   selection?: Selection<string>,
-  grep?: RegExp,
+  pick: GutPick = {},
 ): Promise<unknown> {
   const policy = config(ctx.ws).tests
   const command = policy.command
@@ -54,7 +55,7 @@ export async function runTests(
     })
     return { ...verdictData(verdict, []), ...(note === undefined ? {} : { note }) }
   }
-  return playTests(ctx, tests, { note, grep })
+  return playTests(ctx, tests, { note, ...pick })
 }
 
 /** The caps a play of `count` tests runs under: the whole run's seconds, and each test function's. */

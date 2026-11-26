@@ -9,7 +9,7 @@ import { inEngineProject } from '../engine/godot.ts'
 import { runLines } from '../engine/run-output.ts'
 import { printedVerdicts, runningTest } from './cap.ts'
 import { type GateTestResult, mergeJunit } from './junit.ts'
-import { type GutRun, printedVerdict, runGut, testLimit } from './run.ts'
+import { type GutPick, type GutRun, printedVerdict, runGut, testLimit } from './run.ts'
 import { scratchFolder, testScratch } from './scratch.ts'
 import { mergeRuns, settleShards, shardName, type ShardEnd, type ShardRun } from './shards.ts'
 
@@ -19,21 +19,24 @@ import { mergeRuns, settleShards, shardName, type ShardEnd, type ShardRun } from
  */
 export type Played = Readonly<{ gut: GutRun; scratch: string; launch?: ToolError }>
 
-/** Where and how one shard plays: its project, its log, and its number when the run is sharded. */
-type ShardSite = Readonly<{ project: string; log: string; grep?: RegExp; shard?: number }>
+/**
+ * Where and how one shard plays: its project, its log, what it picks, and its number when the run
+ * is sharded.
+ */
+type ShardSite = Readonly<{ project: string; log: string; pick: GutPick; shard?: number }>
 
 /** One shard's GUT run, on a private project and scratch folder of its own, logged as `log`. */
 function playShard(
   ctx: Context,
   tests: readonly string[],
-  { project, log, grep, shard }: ShardSite,
+  { project, log, pick, shard }: ShardSite,
 ): Promise<Readonly<{ run: GutRun; scratch: string }>> {
   return inEngineProject(ctx, project, async (root) => {
     const scratch = testScratch(ctx, root, shard)
     const run = await runGut(ctx, root, tests, {
       log,
       limit: testLimit(tests.length, ctx.env),
-      ...(grep === undefined ? {} : { grep }),
+      ...pick,
     })
     return { run, scratch }
   })
@@ -102,14 +105,14 @@ export async function playShards(
   ctx: Context,
   tests: readonly string[],
   shards: readonly (readonly string[])[],
-  grep: RegExp | undefined,
+  { grep, testFunction }: GutPick,
 ): Promise<Played> {
   const job = jobOf(ctx)
   if (shards.length === 1) {
     const { run, scratch } = await playShard(ctx, tests, {
       project: 'tests_project',
       log: job.log('gut'),
-      ...(grep === undefined ? {} : { grep }),
+      pick: { grep, testFunction },
     })
     return { gut: run, scratch }
   }
@@ -118,6 +121,8 @@ export async function playShards(
     playShard({ ...ctx, signal }, shards[i] ?? [], {
       project: `tests_project_${i + 1}`,
       log: logs[i] ?? '',
+      // The merged log is grepped once, below.
+      pick: { testFunction },
       shard: i + 1,
     }),
   )

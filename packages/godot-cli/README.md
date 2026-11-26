@@ -12,6 +12,7 @@ godot-dev setup           # Bun packages, LFS, hooks, MCP registration, then a h
 godot-dev verify          # the gate
 godot-dev check scripts player.gd
 godot-dev check scripts --since master                          # the scripts the change since master reaches
+godot-dev test player_movement --test test_jump                 # the test functions named like test_jump
 godot-dev job start "scenario run" -- --since master            # play what scenario affected names
 godot-dev scene shot levels/arena.tscn --camera Camera --sheet
 godot-dev scene clips player/rig.glb --clip walk --bone Hips   # a clip's tracks and root travel

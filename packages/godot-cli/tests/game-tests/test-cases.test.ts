@@ -76,3 +76,17 @@ it('a hang counts the test files only, naming the hang beside them', () => {
   )
   expect(error.message).toMatch(/^1 of 2 tests passed; 1 not reported; FAIL exit: hung/u)
 })
+
+it("a failed file's replay runs its one failed function alone, and the whole file when more failed", () => {
+  const one = { ...verdict('tests/a_test.gd', false), failures: ['a_test.test_jump: expected 1'] }
+  const two = {
+    ...verdict('tests/b_test.gd', false),
+    failures: ['b_test.test_jump: expected 1', 'b_test.test_land: expected 2'],
+  }
+  const tests = ['tests/a_test.gd', 'tests/b_test.gd']
+  const { cases } = testRun(tests, run(tests, { results: [one, two] }))
+  expect(cases.map((c) => c.replay)).toEqual([
+    'godot-dev test a_test --test test_jump',
+    'godot-dev test b_test',
+  ])
+})

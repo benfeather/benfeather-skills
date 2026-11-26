@@ -76,6 +76,12 @@ function keepTimeoutLog(ctx: Context, name: string, log: string): string {
 export const stacksHeading =
   '==== Stacks of the hung process, taken at the limit before SIGSEGV ===='
 
+/**
+ * What a GUT run picks beyond its test files: the log lines `grep` matches, and only the test
+ * functions whose names contain `testFunction`.
+ */
+export type GutPick = Readonly<{ grep?: RegExp | undefined; testFunction?: string | undefined }>
+
 /** A GUT process's run of some test files. */
 export interface GutRun {
   readonly results: readonly GateTestResult[]
@@ -231,8 +237,16 @@ function hung(
   return { backtrace, kept: keepTimeoutLog(ctx, basename(tests[0] ?? 'tests', '.gd'), log) }
 }
 
-/** GUT's CLI on the tests, writing its JUnit report to junit. */
-function gutArgs(project: string, tests: readonly string[], junit: string): string[] {
+/**
+ * GUT's CLI on the tests, writing its JUnit report to junit; given `testFunction`, only the test
+ * functions whose names contain it run (GUT's -gunit_test_name).
+ */
+function gutArgs(
+  project: string,
+  tests: readonly string[],
+  junit: string,
+  testFunction: string | undefined,
+): string[] {
   return [
     '--headless',
     '--path',
@@ -244,6 +258,7 @@ function gutArgs(project: string, tests: readonly string[], junit: string): stri
     '-gexit',
     `-gtest=${tests.map((test) => `res://${test}`).join(',')}`,
     `-gjunit_xml_file=${junit}`,
+    ...(testFunction === undefined ? [] : [`-gunit_test_name=${testFunction}`]),
   ]
 }
 
@@ -269,20 +284,20 @@ export function requireGut(ctx: Context): void {
  * (gdb's every thread, see captureStacks) and appended to its log, then it gets SIGSEGV, so Godot's
  * crash handler can log a backtrace too, and the log is kept beyond the job. The tests' own output,
  * print() and all, goes to the log with GUT's; given `grep`, the run returns the log's lines it
- * matches.
+ * matches, and given `testFunction`, GUT runs only the test functions whose names contain it.
  */
 export async function runGut(
   ctx: Context,
   project: string,
   tests: readonly string[],
-  { log, limit, grep }: Readonly<{ log: string; limit: number; grep?: RegExp }>,
+  { log, limit, grep, testFunction }: Readonly<{ log: string; limit: number } & GutPick>,
 ): Promise<GutRun> {
   const started = Date.now()
   const junit = log.replace(/(?:\.log)?$/u, '.junit.xml')
   let stacks: string | undefined
   const cap = config(ctx.ws).tests.testBudget
   const watch = capWatch(log, cap, limit)
-  const result = await engine(ctx, gutArgs(project, tests, junit), {
+  const result = await engine(ctx, gutArgs(project, tests, junit, testFunction), {
     log,
     timeoutMs: limit * 1000,
     timeoutSignal: 'SIGSEGV',

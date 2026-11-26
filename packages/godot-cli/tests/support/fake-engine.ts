@@ -21,6 +21,7 @@ export function cache(classes: readonly (readonly [string, string])[]): string {
 // game/needed.tres, scratch_test.gd prints a probe line and fails unless it can write
 // res://.tmp/probe.txt, gated_test.gd marks its gate (.tmp/gut-gates/<file>.reached beside the
 // stand-in) reached and passes once the test marks it open (<file>.open); any other passes two tests.
+// Given -gunit_test_name, the report keeps only the test functions whose names contain it, as GUT's.
 const gutBranch = `  *gut_cmdln.gd)
     code=0; leaked=; suites=
     IFS=','
@@ -37,7 +38,7 @@ const gutBranch = `  *gut_cmdln.gd)
       case "$test" in
         *hang_test.gd) trap 'echo "Dumping the backtrace."; exit 139' SEGV; sleep 30 & wait; exit 0 ;;
         *broken_test.gd) echo "SCRIPT ERROR: Parse Error: broken"; echo "          at: GDScript::reload ($test:5)"; code=1 ;;
-        *fail_test.gd) code=1; suites="$suites<testsuite name=\\"$name\\" tests=\\"2\\" failures=\\"1\\" skipped=\\"0\\" time=\\"0.25\\" >
+        *fail_test.gd) case test_breaks in *"$gut_only"*) code=1 ;; esac; suites="$suites<testsuite name=\\"$name\\" tests=\\"2\\" failures=\\"1\\" skipped=\\"0\\" time=\\"0.25\\" >
 <testcase name=\\"test_holds\\" assertions=\\"1\\" status=\\"pass\\" classname=\\"$name\\" time=\\"0.05\\" >
 </testcase>
 <testcase name=\\"test_breaks\\" assertions=\\"1\\" status=\\"fail\\" classname=\\"$name\\" time=\\"0.2\\" >
@@ -56,6 +57,9 @@ const gutBranch = `  *gut_cmdln.gd)
 " ;;
       esac
     done
+    if [ -n "$gut_only" ]; then
+      suites=$(printf '%s' "$suites" | awk -v only="$gut_only" '/<testcase /{ split($0, a, "name=\\""); split(a[2], b, "\\""); inside = 1; keep = index(b[1], only) > 0 } !inside || keep { print } /<\\/testcase>/{ inside = 0 }')
+    fi
     printf '<?xml version="1.0" encoding="UTF-8"?>\\n<testsuites name="GutTests" >\\n%s</testsuites>' "$suites" > "$gut_xml"
     if [ -n "$leaked" ]; then echo "ERROR: 1 resources still in use at exit."; fi
     exit $code ;;
@@ -113,9 +117,9 @@ case "$*" in
   *--version*) echo 4.7.0.stable; exit 0 ;;
 esac
 all="$*"
-project=; script=; last=; gut_tests=; gut_xml=; scripts=
+project=; script=; last=; gut_tests=; gut_xml=; scripts=; gut_only=
 while [ $# -gt 0 ]; do
-  case "$1" in --path) project=$2; shift ;; -s|--script) script=$2; shift ;; -gtest=*) gut_tests=\${1#-gtest=} ;; -gjunit_xml_file=*) gut_xml=\${1#-gjunit_xml_file=} ;; res://*.gd) scripts="$scripts \${1#res://}" ;; esac
+  case "$1" in --path) project=$2; shift ;; -s|--script) script=$2; shift ;; -gtest=*) gut_tests=\${1#-gtest=} ;; -gjunit_xml_file=*) gut_xml=\${1#-gjunit_xml_file=} ;; -gunit_test_name=*) gut_only=\${1#-gunit_test_name=} ;; res://*.gd) scripts="$scripts \${1#res://}" ;; esac
   last=$1
   shift
 done

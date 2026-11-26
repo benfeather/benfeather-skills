@@ -1,8 +1,10 @@
+import { ToolError } from 'dev-runtime'
 import { z } from 'zod'
 
 import { refuseNamedWith } from '../change/flags.ts'
 import { selectByChange } from '../change/select.ts'
 import { targets } from '../change/targets.ts'
+import { config } from '../core/config.ts'
 import { define } from '../core/operations.ts'
 import { grepPattern } from '../engine/run-output.ts'
 import { mergeTests } from './merge-tests.ts'
@@ -11,7 +13,7 @@ import { runTests } from './run-tests.ts'
 define({
   name: 'test',
   description:
-    "Run the GUT unit tests: every *_test.gd under tests/, the named ones or those under a named folder, or with changed only those the checkout's change reaches. A change to a system's logic gets a GUT test; behaviour across copies is a scenario's (scenario run), and gameplay, look and feel get neither unless the brief asks. The gate runs none. The tests play through GUT's CLI (addons/gut/) in headless Godot processes, each in its own network namespace and private project, taking a slot of the machine's Godot pool and a memory claim: a run of fewer than 20 test files in one process, a wider one split into shards of at least 10 files (at most the profile's tests.shards, default 4, and no more than the pool's slots and engine memory budget hold, whatever is free: a shard that can't start yet queues like any launch) played at once, balanced by each file's recent seconds (.tmp/godot-dev/gut-times.jsonl in the main checkout; a file with none weighs the median), and merged into one result that names its shard count; a run inside an engine slot or memory claim it inherits (merge-tests inside a held grant) plays in one process. A hang, leak at exit, bad exit or rejected launch in any shard fails the run, the problem naming its shard: it stops the other shards (a queued one leaves its queue) and the run reports the verdicts they gave, naming the shards it stopped; a failed assertion stops none. A failed assertion, an engine error or push_error() inside a test (expect one with assert_engine_error() or assert_push_error()), a test file GUT can't load, a leak at exit or a non-zero exit fails the run; the failure gives the verdict's line, then each failed test file with each failed function as <file>.<function> with its assertion and line (or why GUT ran none of it, such as its SCRIPT ERROR) and the command that replays it, and a hang, leak at exit or bad exit as exit, named beside the count of test files rather than counted as one (1 of 2 tests passed; FAIL exit: <what>); the first 10 failed files in full, --json lists them all. Each test file is a case of the run's verdict: a pass gives the verdict (how many of the test files passed, naming them) and each file's seconds, and a run in which no test ran fails NO_TESTS, unless --changed or --since reached none, which stands as nothing ran, saying why; the run's log (logs/gut.log, which holds GUT's output and the tests' own, print() and all; a sharded run's holds each shard's logs/gut-<n>.log under its name) and GUT's JUnit XML, which has each test function's seconds, stay in the job: grep picks a test's print() lines out of the log for the result. A test's scratch goes under res://.tmp/, a link to the job's scratch/ folder (a shard's to scratch/shard-<n>/ in it, so sibling shards may write the same name), which stays with the job and which the result names when a test wrote to it; user:// is the game's own user data, shared with every run and the player's saves. A test function has 30 s of wall time (the profile's tests.testBudget), from GUT starting it to its next, its before_each and after_each in it: one past it stops the run, which fails naming it as <file>.<function>, so make it faster (call what it tests with the delta it wants rather than waiting) or leave what spans seconds to a scenario. At that cap, or at the whole run's cap (CHECK_TEST_LIMIT seconds; by default 60 for one test file and 10 more for each other, a shard's by its own files), the stacks of all the hung process's threads are appended to its log (gdb, from the dev shell), it is killed with SIGSEGV, and a copy of its log is kept in .tmp/godot-dev/timeouts/: that SIGSEGV and its backtrace are godot-dev's kill, not an engine crash. A run stopped at the whole run's cap names where GUT was, and keeps the verdicts of the files GUT had finished.",
+    "Run the GUT unit tests: every *_test.gd under tests/, the named ones or those under a named folder, or with changed only those the checkout's change reaches; with --test, only the test functions of those whose names contain it. A change to a system's logic gets a GUT test; behaviour across copies is a scenario's (scenario run), and gameplay, look and feel get neither unless the brief asks. The gate runs none. The tests play through GUT's CLI (addons/gut/) in headless Godot processes, each in its own network namespace and private project, taking a slot of the machine's Godot pool and a memory claim: a run of fewer than 20 test files in one process, a wider one split into shards of at least 10 files (at most the profile's tests.shards, default 4, and no more than the pool's slots and engine memory budget hold, whatever is free: a shard that can't start yet queues like any launch) played at once, balanced by each file's recent seconds (.tmp/godot-dev/gut-times.jsonl in the main checkout; a file with none weighs the median), and merged into one result that names its shard count; a run inside an engine slot or memory claim it inherits (merge-tests inside a held grant) plays in one process. A hang, leak at exit, bad exit or rejected launch in any shard fails the run, the problem naming its shard: it stops the other shards (a queued one leaves its queue) and the run reports the verdicts they gave, naming the shards it stopped; a failed assertion stops none. A failed assertion, an engine error or push_error() inside a test (expect one with assert_engine_error() or assert_push_error()), a test file GUT can't load, a leak at exit or a non-zero exit fails the run; the failure gives the verdict's line, then each failed test file with each failed function as <file>.<function> with its assertion and line (or why GUT ran none of it, such as its SCRIPT ERROR) and the command that replays it (godot-dev test <file>, with --test <function> when one function failed in it), and a hang, leak at exit or bad exit as exit, named beside the count of test files rather than counted as one (1 of 2 tests passed; FAIL exit: <what>); the first 10 failed files in full, --json lists them all. Each test file is a case of the run's verdict: a pass gives the verdict (how many of the test files passed, naming them) and each file's seconds, and a run in which no test ran fails NO_TESTS, unless --changed or --since reached none, which stands as nothing ran, saying why; the run's log (logs/gut.log, which holds GUT's output and the tests' own, print() and all; a sharded run's holds each shard's logs/gut-<n>.log under its name) and GUT's JUnit XML, which has each test function's seconds, stay in the job: grep picks a test's print() lines out of the log for the result. A test's scratch goes under res://.tmp/, a link to the job's scratch/ folder (a shard's to scratch/shard-<n>/ in it, so sibling shards may write the same name), which stays with the job and which the result names when a test wrote to it; user:// is the game's own user data, shared with every run and the player's saves. A test function has 30 s of wall time (the profile's tests.testBudget), from GUT starting it to its next, its before_each and after_each in it: one past it stops the run, which fails naming it as <file>.<function>, so make it faster (call what it tests with the delta it wants rather than waiting) or leave what spans seconds to a scenario. At that cap, or at the whole run's cap (CHECK_TEST_LIMIT seconds; by default 60 for one test file and 10 more for each other, a shard's by its own files), the stacks of all the hung process's threads are appended to its log (gdb, from the dev shell), it is killed with SIGSEGV, and a copy of its log is kept in .tmp/godot-dev/timeouts/: that SIGSEGV and its backtrace are godot-dev's kill, not an engine crash. A run stopped at the whole run's cap names where GUT was, and keeps the verdicts of the files GUT had finished.",
   schema: z
     .object({
       names: z
@@ -43,6 +45,13 @@ define({
         .describe(
           'A commit, branch or tag: as changed, but for every file changed since HEAD left it (from their merge base, so commits on it since add nothing), committed, staged or not, and every new one: what a branch changed, before it lands. Give names, changed or since, not two.',
         ),
+      test: z
+        .string()
+        .min(1)
+        .optional()
+        .describe(
+          "Run only the test functions whose names contain this text (GUT's -gunit_test_name, which matches part of a name: test_jump runs test_jump_twice too), in those of the tests picked by names, changed or since that declare one (a func test_… in the file, inner classes' too): test player_movement --test test_jump. The result's note says how many files ran. A name no picked file declares fails NO_TESTS before any run, naming the functions they declare. Not with the profile's tests.command, which runs its own tests.",
+        ),
     })
     .strict(),
   positional: ['names'],
@@ -54,13 +63,16 @@ define({
   handler: (ctx, input) => {
     // --changed beside names, which it never narrows, stays allowed.
     refuseNamedWith(input.names.length > 0, { since: input.since }, 'test names')
+    if (input.test !== undefined && config(ctx.ws).tests.command)
+      throw new ToolError(
+        'INVALID_ARGUMENT',
+        "--test picks GUT's test functions, and the profile's tests.command runs its own tests: run them without --test.",
+      )
     const selection = input.names.length > 0 ? undefined : selectByChange(ctx, input, targets.tests)
-    return runTests(
-      ctx,
-      input.names,
-      selection,
-      input.grep === undefined ? undefined : grepPattern(input.grep),
-    )
+    return runTests(ctx, input.names, selection, {
+      grep: input.grep === undefined ? undefined : grepPattern(input.grep),
+      testFunction: input.test,
+    })
   },
 })
 
