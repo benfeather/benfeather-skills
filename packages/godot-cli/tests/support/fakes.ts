@@ -163,14 +163,14 @@ export function fakes(): Fakes {
         FAKE_MCP_LOG: f.mcpLog,
         GODOT_DEV_VULKAN_SOFTWARE: join(dir, 'lvp_icd.json'),
         PATH: `${join(dir, 'xbin')}:${process.env['PATH'] ?? ''}`,
-        ...extra,
       })
       delete env['IN_NIX_SHELL']
       delete env['GODOT_DEV_SHELL']
       delete env['GODOT_DEV_NO_NIX']
       delete env['GODOT_DEV_JOB_DIR']
+      // The test's own admission, never one this process runs inside; `extra` may name one.
       delete env['DEV_RUNTIME_ADMISSION']
-      return env
+      return { ...env, ...extra }
     },
     close: () => {
       rmSync(dir, { recursive: true, force: true })
