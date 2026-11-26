@@ -6,6 +6,7 @@ import { git } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
+import { renderResult } from '../../src/core/render.ts'
 import { stacksHeading } from '../../src/game-tests/run.ts'
 import '../../src/registry.ts'
 import { fakeEngine, loggedEngine } from '../support/fake-engine.ts'
@@ -128,6 +129,20 @@ it.skipIf(!isolation)(
     expect(run.data).toMatchObject({
       note: expect.stringMatching(/more than the pool/u) as unknown,
     })
+  },
+  60_000,
+)
+
+it.skipIf(!isolation)(
+  "a configured tests.command that fails says in its failure when its claim took the machine's whole engine memory budget (#291)",
+  async () => {
+    const f = withEngine({})
+    process.env['GODOT_DEV_MEMORY_BUDGET_GB'] = '0.5'
+    const tests = { command: ['false'] }
+    f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', tests }))
+    const run = await execute('test', {}, f.ws.root)
+    expect(run.error?.code).toBe('PROCESS_FAILED')
+    expect(renderResult(run, f.ws.root)).toMatch(/more than the pool/u)
   },
   60_000,
 )

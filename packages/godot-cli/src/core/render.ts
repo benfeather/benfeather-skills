@@ -98,7 +98,10 @@ export interface Step {
   readonly error?: unknown
 }
 
-/** A failed subprocess's details: its command, the tail of its output and its log. */
+/**
+ * A failed subprocess's details: its command, the tail of its output, its log, and its admission's
+ * note (a claim that took a whole pool), which explains a run that failed for want of memory.
+ */
 function processError(head: string, details: Readonly<Plain>, output: string): string {
   // requireSuccess already cut a long command to 9 parts with a marker; cut only longer ones.
   const command = Array.isArray(details['command'])
@@ -109,7 +112,8 @@ function processError(head: string, details: Readonly<Plain>, output: string): s
       ? `${command.slice(0, 6).join(' ')} … (${command.length - 6} more)`
       : command.join(' ')
   const log = typeof details['log'] === 'string' ? `\n  log: ${details['log']}` : ''
-  return `${head}\n  command: ${shown}\n${block(tail(output, 1500), '')}${log}`
+  const note = typeof details['note'] === 'string' ? `\n  note: ${details['note']}` : ''
+  return `${head}\n  command: ${shown}\n${block(tail(output, 1500), '')}${log}${note}`
 }
 
 /** An error as text; a failed subprocess shows its command, output tail and log. */
