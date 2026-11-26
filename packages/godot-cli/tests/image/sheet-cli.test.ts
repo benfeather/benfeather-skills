@@ -31,7 +31,7 @@ it('the CLI waits for a failed sheet and ends its output with that failure', asy
   try {
     await runOperation(
       defined(operations.get('image sheet')),
-      ['.tmp/x.png', '/etc/hostname'],
+      ['--out', '.tmp/x.png', '/etc/hostname'],
       () => Promise.resolve(''),
       { json: false, quiet: false },
     )
@@ -82,8 +82,9 @@ it.skipIf(!canCaption)(
     const root = repo.ws.root
     shot(join(root, '.tmp/a.png'), 'red')
     shot(join(root, '.tmp/b.png'), 'blue')
-    const bare = await sheetCli(root, ['.tmp/bare.png', '.tmp/a.png', '.tmp/b.png'])
+    const bare = await sheetCli(root, ['--out', '.tmp/bare.png', '.tmp/a.png', '.tmp/b.png'])
     const labelled = await sheetCli(root, [
+      '--out',
       '.tmp/labelled.png',
       '.tmp/a.png=Dusk: late',
       '.tmp/b.png=Dawn',

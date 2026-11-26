@@ -6,6 +6,7 @@ import { join } from 'node:path'
 
 import { expect, it } from 'vitest'
 
+import { sheetImages } from '../../src/image/sheet-images.ts'
 import { outputPath, type OutputRequest } from '../../src/output/output-path.ts'
 import { videoOutput } from '../../src/scenario/video.ts'
 import { useFixtures } from '../support/fixtures.ts'
@@ -44,6 +45,13 @@ const messages: Readonly<Record<string, () => string>> = {
     }),
   'outputPath: a shell path outside the checkout': () =>
     refused({ asked: '/elsewhere/a.png', relativeTo: 'shell' }),
+  'sheetImages: an output that is one of its images': () => {
+    const { ws } = project()
+    const ctx = { ws, env: {}, signal: new AbortController().signal }
+    return refusal(() =>
+      sheetImages(ctx, ['.tmp/evidence/a.png'], join(ws.root, '.tmp/evidence/a.png')),
+    )
+  },
   'videoOutput: a path with another extension': () => {
     const { ws } = project()
     return refusal(() => videoOutput({ ws }, { video: '.tmp/a.avi', overwrite: false }, 'pair'))

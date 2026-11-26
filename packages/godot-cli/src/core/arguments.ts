@@ -209,7 +209,7 @@ function withPositionals(
 ): Record<string, unknown> {
   const properties = fields(op)
   const result = { ...input }
-  // A positional field given by its flag (image sheet --out x a.png) takes no positional, so
+  // A positional field given by its flag (image diff --a x.png y.png) takes no positional, so
   // the positionals fill the fields after it rather than overwriting it.
   const open = op.positional.filter(
     (name) =>

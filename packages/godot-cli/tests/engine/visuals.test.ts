@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -99,6 +107,33 @@ it.skipIf(!magick)(
     expect(folder.data).toMatchObject({ output: join(root, 'art/sheet.png') })
   },
 )
+
+it.skipIf(!magick)(
+  "image sheet given no --out writes sheet.png in the job's folder and names it",
+  async () => {
+    const repo = fixture({ 'project.godot': 'config_version=5\n' })
+    cleanup.push(repo.close)
+    const root = repo.ws.root
+    shot(join(root, '.tmp/shots/a.png'), 'red')
+    shot(join(root, '.tmp/shots/b.png'), 'blue')
+    const images = ['.tmp/shots/a.png', '.tmp/shots/b.png']
+    const result = await execute('image sheet', { images }, root)
+    expect(result.error).toBeNull()
+    const { output } = result.data as { output: string }
+    expect(output.startsWith(repo.ws.state)).toBe(true)
+    expect(existsSync(output)).toBe(true)
+  },
+)
+
+it('image sheet refuses an --out that is one of its images, even under .tmp/', async () => {
+  const repo = fixture({ 'project.godot': 'config_version=5\n', '.tmp/shots/a.png': 'a' })
+  cleanup.push(repo.close)
+  const root = repo.ws.root
+  const out = '.tmp/shots/a.png'
+  const result = await execute('image sheet', { out, images: [`${out}=Dusk`] }, root)
+  expect(result.error?.code).toBe('OUTPUT_IS_IMAGE')
+  expect(readFileSync(join(root, out), 'utf8')).toBe('a')
+})
 
 it('an image argument is a file, or a file and the label after its =', () => {
   const repo = fixture({ 'shots/a=b.png': '', 'shots/c.png': '' })

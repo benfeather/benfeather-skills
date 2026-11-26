@@ -28,8 +28,9 @@ godot-dev selftest        # godot-dev's own commands against this machine's Godo
 
 ### Outputs
 
-An output is a file or folder an operation writes where its caller asks: `image sheet`, `image crop`, `image diff --heatmap`, `scene shot`, `scene movie`, `scene trace`, `scenario run --out` and `--video`, `image compare-builds`, the `assets glb` edits' `--out` and `merge`'s evidence copy. One module, `src/output/`, resolves each, and the same rules hold for all of them:
+An output is a file or folder an operation writes where its caller asks: `image sheet --out`, `image crop --out`, `image diff --heatmap`, `scene shot`, `scene movie`, `scene trace`, `scenario run --out` and `--video`, `image compare-builds`, the `assets glb` edits' `--out` and `merge`'s evidence copy. One module, `src/output/`, resolves each, and the same rules hold for all of them:
 
+- An output beside a list of inputs is a flag, never a positional word, so a shell glob names only inputs: `image sheet --out .tmp/sheet.png .tmp/shots/*.png`. Given no `--out`, `image sheet` writes `sheet.png` in its job's folder and names the path; it refuses an `--out` that is one of its images (`OUTPUT_IS_IMAGE`).
 - A file output asked as a folder (ending in `/`, an existing folder, or a path with no extension) writes its default name inside it (`sheet.png`, `crop.png`, `heatmap.png`, `trace.csv`, `<scenario>.mp4`). The result and its text name the final path.
 - It may lie anywhere in this checkout or, from a worktree, under the `.tmp/` of the main checkout or of a checkout holding this one.
 - An existing output under a `.tmp/` folder is replaced. Anywhere else it is refused with `OUTPUT_EXISTS` unless the call passes `--overwrite`; for an output folder, "existing" means it already holds files. `merge` replaces only the evidence copies its own earlier runs on the branch made.

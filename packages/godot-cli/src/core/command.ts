@@ -15,7 +15,7 @@ function fieldArg(op: Operation, name: string, field: Field): [string, ArgsDef[s
   const description = field.description ?? fieldType(field) ?? 'JSON'
   // forward is no flag but the words after --, so its usage shows it there.
   if (name === 'forward') return ['-- args', { type: 'positional', required: false, description }]
-  // A positional is also its own flag (image sheet --out x a.png), which its usage says.
+  // A positional is also its own flag (image diff --a x.png y.png), which its usage says.
   if (op.positional.includes(name))
     return [
       flag(name),

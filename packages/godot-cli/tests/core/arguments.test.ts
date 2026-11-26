@@ -9,14 +9,19 @@ import { defined } from '../support/fixtures.ts'
 const sheet = defined(operations.get('image sheet'))
 
 it('an image given as PATH=LABEL reaches image sheet whole, label and all', () => {
-  expect(parseArguments(sheet, ['sheet.png', 'a.png=Dusk: late', 'b.png=x=y'])).toEqual({
-    out: 'sheet.png',
+  expect(parseArguments(sheet, ['a.png=Dusk: late', 'b.png=x=y'])).toEqual({
     images: ['a.png=Dusk: late', 'b.png=x=y'],
   })
 })
 
+it("every positional word of image sheet is an image, so a glob can't name its output", () => {
+  expect(parseArguments(sheet, ['.tmp/shots/a.png', '.tmp/shots/b.png'])).toEqual({
+    images: ['.tmp/shots/a.png', '.tmp/shots/b.png'],
+  })
+})
+
 it('an operation that reads nothing after -- names the words it was given there', () => {
-  expect(() => parseArguments(sheet, ['sheet.png', 'a.png=Dusk', '--', 'b.png=Dawn'])).toThrow(
+  expect(() => parseArguments(sheet, ['a.png=Dusk', '--', 'b.png=Dawn'])).toThrow(
     /image sheet .* --.*: b\.png=Dawn\./u,
   )
 })

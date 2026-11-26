@@ -70,15 +70,9 @@ it('job start given an unquoted operation says to quote it', () => {
   )
 })
 it('a positional field given by its flag leaves the positionals to the fields after it', () => {
-  const sheet = defined(operations.get('image sheet'))
-  expect(parseArguments(sheet, ['--out', 'sheet.png', 'a.png', 'b.png'])).toEqual({
-    out: 'sheet.png',
-    images: ['a.png', 'b.png'],
-  })
-  expect(parseArguments(sheet, ['sheet.png', 'a.png'])).toEqual({
-    out: 'sheet.png',
-    images: ['a.png'],
-  })
+  const diff = defined(operations.get('image diff'))
+  expect(parseArguments(diff, ['--a', 'a.png', 'b.png'])).toEqual({ a: 'a.png', b: 'b.png' })
+  expect(parseArguments(diff, ['a.png', 'b.png'])).toEqual({ a: 'a.png', b: 'b.png' })
 })
 it('--input reads the file even for an operation with a field called input', () => {
   const f = setup({

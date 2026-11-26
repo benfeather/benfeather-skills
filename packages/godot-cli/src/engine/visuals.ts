@@ -6,8 +6,8 @@ import { ToolError, stopGroup, run, requireSuccess } from 'dev-runtime'
 import { z } from 'zod'
 
 import { define, type Context } from '../core/operations.ts'
-import { imageArgument } from '../image/paths.ts'
 import { sheetFont } from '../image/sheet-font.ts'
+import { sheetImages, type SheetImage } from '../image/sheet-images.ts'
 import { outputPath, overwriteField } from '../output/output-path.ts'
 
 /** How copies of the engine draw: headless, or on a private display with software Vulkan or the GPU. */
@@ -182,8 +182,11 @@ export function sheetCommand(paths: readonly string[], columns: number, output: 
 
 /** What image sheet writes, from which images, and how it lays them out. */
 export type SheetInput = Readonly<{
-  /** The sheet, or a folder to write sheet.png in; a relative path is the shell's. */
-  out: string
+  /**
+   * The sheet, or a folder to write sheet.png in; a relative path is the shell's. None writes
+   * sheet.png in the job's folder.
+   */
+  out?: string | undefined
   /** Whether to replace a sheet outside a .tmp/ folder (outputPath). */
   overwrite: boolean
   images: readonly string[]
@@ -195,10 +198,10 @@ export type SheetInput = Readonly<{
 async function writeTile(
   ctx: Context,
   input: SheetInput,
-  argument: string,
+  image: SheetImage,
   tile: Readonly<{ target: string; font: string | null }>,
 ): Promise<void> {
-  const { source, label } = imageArgument(ctx, argument)
+  const { source, label } = image
   const size = tileArguments(
     input.native,
     input.images.length,
@@ -227,11 +230,12 @@ async function writeTile(
 }
 
 /**
- * Draws a contact sheet of the images at `out` (outputPath: a folder takes sheet.png), each tile
- * shrunk unless native and captioned with its label, or its name when asked.
+ * Draws a contact sheet of the images at `out` (outputPath: a folder takes sheet.png, none the
+ * job's folder), each tile shrunk unless native and captioned with its label, or its name when
+ * asked.
  *
  * @returns Where it wrote the sheet, and how many images it holds.
- * @throws ToolError from outputPath, before anything is drawn.
+ * @throws ToolError from outputPath and sheetImages (OUTPUT_IS_IMAGE), before anything is drawn.
  */
 export async function contactSheet(
   ctx: Context,
@@ -244,14 +248,15 @@ export async function contactSheet(
     overwrite: input.overwrite,
     relativeTo: 'shell',
   })
+  const images = sheetImages(ctx, input.images, output)
   if (!ctx.job) throw new ToolError('INTERNAL_ERROR', 'Contact sheets require a job.')
   const tiles = join(ctx.job.directory, 'tiles')
   mkdirSync(tiles, { recursive: true })
   const paths: string[] = []
   const font = await sheetFont(ctx)
-  for (const [index, argument] of input.images.entries()) {
+  for (const [index, image] of images.entries()) {
     const target = join(tiles, `${String(index).padStart(4, '0')}.png`)
-    await writeTile(ctx, input, argument, { target, font })
+    await writeTile(ctx, input, image, { target, font })
     paths.push(target)
   }
   const options = { cwd: ctx.ws.root, env: ctx.env, signal: ctx.signal }
@@ -265,19 +270,20 @@ export async function contactSheet(
 define({
   name: 'image sheet',
   description:
-    "Shrink one screenshot to 960 px wide, or tile several into one labelled contact sheet. View the sheet instead of each full-size shot, to save context. Relative paths are taken from the shell's directory, as its globs are; user:// paths from the project's user data folder, where scenarios save shots given no --out. It returns once the sheet is written or has failed; a failure ends with job: ID failed: CODE.",
+    "Shrink one screenshot to 960 px wide, or tile several into one labelled contact sheet. View the sheet instead of each full-size shot, to save context. Every word is an image and the sheet is --out (image sheet --out .tmp/sheet.png .tmp/shots/*.png); without --out it is sheet.png in the job's folder, which the result names. Relative paths are taken from the shell's directory, as its globs are; user:// paths from the project's user data folder, where scenarios save shots given no --out. It returns once the sheet is written or has failed; a failure ends with job: ID failed: CODE.",
   schema: z
     .object({
       out: z
         .string()
+        .optional()
         .describe(
-          'The PNG to write, the first positional, or a folder (ending in /, existing, or with no extension) to write sheet.png in: in this checkout or (from a worktree) under the .tmp of the main checkout or a checkout holding this one; its folder is created. An existing file under a .tmp/ folder is replaced; elsewhere it is refused (OUTPUT_EXISTS) unless --overwrite is given. Under .tmp/, a glob given alone (image sheet .tmp/shots/*.png) takes its first image as OUT and replaces it: name the sheet first.',
+          "The PNG to write, or a folder (ending in /, existing, or with no extension) to write sheet.png in: in this checkout or (from a worktree) under the .tmp of the main checkout or a checkout holding this one; its folder is created. sheet.png in the job's folder unless given; the result names the path. An existing file under a .tmp/ folder is replaced; elsewhere it is refused (OUTPUT_EXISTS) unless --overwrite is given. One of the images is refused (OUTPUT_IS_IMAGE).",
         ),
       images: z
         .array(z.string())
         .min(1)
         .describe(
-          "Images to tile, in order, in this checkout, in the project's user:// folder (a user:// path or its resolved one, such as a scenario's shots given no --out) or (from a worktree) anywhere in the main checkout or a checkout holding this one; append =LABEL to a path to caption its tile.",
+          "Images to tile, in order: every positional word, so a glob (image sheet .tmp/shots/*.png) names only images, in this checkout, in the project's user:// folder (a user:// path or its resolved one, such as a scenario's shots given no --out) or (from a worktree) anywhere in the main checkout or a checkout holding this one; append =LABEL to a path to caption its tile.",
         ),
       names: z
         .boolean()
@@ -298,7 +304,7 @@ define({
       overwrite: overwriteField,
     })
     .strict(),
-  positional: ['out', 'images'],
+  positional: ['images'],
   job: true,
   dev: true,
   handler: (ctx, input) => contactSheet(ctx, input),
