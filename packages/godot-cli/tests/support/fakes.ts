@@ -169,7 +169,7 @@ export function fakes(): Fakes {
       delete env['GODOT_DEV_SHELL']
       delete env['GODOT_DEV_NO_NIX']
       delete env['GODOT_DEV_JOB_DIR']
-      delete env['GODOT_DEV_SLOTS_HELD']
+      delete env['DEV_RUNTIME_ADMISSION']
       return env
     },
     close: () => {

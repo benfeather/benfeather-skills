@@ -4,6 +4,7 @@ import { afterEach, expect, it } from 'vitest'
 import { execute } from '../../src/core/operations.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
 import { fixture, isolation, restoreEnv } from '../support/fixtures.ts'
+import { heldGrant } from '../support/held-grant.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
 afterEach(() => {
@@ -77,15 +78,11 @@ it.skipIf(!isolation)(
 )
 
 it.skipIf(!isolation)(
-  'network run --mode gpu holds the GPU lease and its Godot slot for its command, which inherits both',
+  'network run --mode gpu holds the GPU lease and its Godot slot for its command, whose admission names both',
   async () => {
     const f = fixture()
     fixtures.push(f)
-    const forward = [
-      'sh',
-      '-c',
-      'echo "gpu=${GODOT_DEV_GPU_HELD:-} slot=${GODOT_DEV_SLOTS_HELD:-}"',
-    ]
+    const forward = ['sh', '-c', `echo "gpu=${heldGrant('gpu')} slot=${heldGrant('slots')}"`]
     const drawn = await execute('network run', { forward, mode: 'gpu' }, f.ws.root)
     // The command's own output, not data.command, which echoes the script text whatever ran.
     expect((drawn.data as { output: string }).output).toMatch(/^gpu=\S+ slot=\S+/u)

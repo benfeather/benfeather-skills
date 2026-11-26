@@ -8,7 +8,7 @@ import type * as Environment from '../../src/core/environment.ts'
 import { execute } from '../../src/core/operations.ts'
 import { type ChildRun, type ChildStep, childPass } from '../../src/extensions/merge/merge-child.ts'
 import '../../src/registry.ts'
-import { holdAdmission } from '../support/admissions.ts'
+import { holdSlots } from '../support/admissions.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
 import { defined, isolation, useFixtures } from '../support/fixtures.ts'
 import { caseNames, passedTests } from '../support/gut-run.ts'
@@ -39,26 +39,12 @@ vi.mock('../../src/core/environment.ts', async (importOriginal) => {
   }
 })
 
-/** Holds `slots` engine slots in `ws` from outside the run, as another job would. */
-const holdSlots = (ws: Parameters<typeof holdAdmission>[0], slots: number) =>
-  holdAdmission(ws, {
-    operation: 'verify',
-    engines: [
-      {
-        render: 'headless',
-        memory: { claimBytes: 1, limitBytes: undefined, setting: 'the test' },
-        slots,
-      },
-    ],
-  })
-
 const setup = useFixtures()
 afterEach(() => {
   admission.refused = undefined
   delete process.env['GODOT']
   delete process.env['GODOT_DEV_SLOTS']
   delete process.env['CHECK_TEST_LIMIT']
-  delete process.env['GODOT_DEV_SLOTS_HELD']
 })
 
 /** A fixture of `count` passing test files and `extra` ones, sharded at most `shards` ways. */
@@ -131,7 +117,7 @@ it.skipIf(!isolation)(
   'a run inside an engine slot it inherits plays in one process, not shards sharing the grant',
   async () => {
     const f = wideRun(24, 2)
-    const parent = await holdSlots(f.ws, 1)
+    const parent = await holdSlots(f.ws, 1, 'verify')
     vi.stubEnv('DEV_RUNTIME_ADMISSION', parent.held.env['DEV_RUNTIME_ADMISSION'])
     const inside = await execute('test', {}, f.ws.root).finally(async () => {
       vi.unstubAllEnvs()
@@ -234,7 +220,7 @@ it.skipIf(!isolation)(
         await gatesReached(f.ws.root, 2)
       },
     }
-    const holder = await holdSlots(f.ws, 2)
+    const holder = await holdSlots(f.ws, 2, 'verify')
     const wide = await execute('test', {}, f.ws.root).finally(holder.release)
     expect(wide.error).toMatchObject({ code: 'RESOURCE_BUSY', retryable: true })
     const details = defined(wide.error).details

@@ -9,7 +9,7 @@ import { engineCaller } from '../../src/core/engine-admission.ts'
 import { godotPool } from '../../src/core/engine-limits.ts'
 import { engine } from '../../src/core/environment.ts'
 import { execute, operations } from '../../src/core/operations.ts'
-import { holdAdmission, rootContext, type Held } from '../support/admissions.ts'
+import { holdAdmission, holdSlots, rootContext, slotsEngine } from '../support/admissions.ts'
 import { defined, fixture } from '../support/fixtures.ts'
 
 let project: ReturnType<typeof fixture>
@@ -29,15 +29,6 @@ async function until(ready: () => boolean): Promise<void> {
   expect(ready()).toBe(true)
 }
 
-/** An engine taking `slots` engine slots and next to no memory, so only the slot pool binds. */
-const slotsOf = (slots: number) => [
-  {
-    render: 'headless' as const,
-    memory: { claimBytes: 1, limitBytes: undefined, setting: 'the test' },
-    slots,
-  },
-]
-
 /**
  * Holds `slots` engine slots in the project as `operation`, inside `env`'s admission if it names
  * one.
@@ -45,13 +36,8 @@ const slotsOf = (slots: number) => [
 const take = (
   slots: number,
   operation = 'test',
-  env: Readonly<Record<string, string | undefined>> = process.env,
-): Promise<Held> =>
-  holdAdmission(project.ws, {
-    operation,
-    engines: slotsOf(slots),
-    inside: engineCaller(rootContext(project.ws, { env })),
-  })
+  env?: Readonly<Record<string, string | undefined>>,
+) => holdSlots(project.ws, slots, operation, env)
 
 it('slots are taken and given back, one holder a grant with its checkout and command', async () => {
   const one = await take(2, 'scenario run')
@@ -202,7 +188,7 @@ it('an admission gives its slots back when its launch fails, and hands its grant
     project.ws,
     {
       operation: 'test',
-      engines: slotsOf(2),
+      engines: slotsEngine(2),
       readsImport: false,
       queue: 'wait',
       inside: engineCaller(rootContext(project.ws)),
@@ -251,7 +237,7 @@ it.each(['', 'soon'])(
       handler: async (ctx) => {
         const grant = await holdAdmission(ctx.ws, {
           operation: 'scenario run',
-          engines: slotsOf(1),
+          engines: slotsEngine(1),
           inside: engineCaller(ctx),
         })
         await grant.release()

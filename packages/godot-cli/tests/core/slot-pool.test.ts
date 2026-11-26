@@ -11,12 +11,12 @@ import {
   poolReport,
   poolSize,
   poolStatus,
-  takeSlots,
 } from 'dev-runtime'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 
 import { workspace } from '../../src/core/context.ts'
 import { godotPool } from '../../src/core/engine-limits.ts'
+import { holdSlots } from '../support/admissions.ts'
 import { fixture, defined } from '../support/fixtures.ts'
 
 let project: ReturnType<typeof fixture>
@@ -57,10 +57,10 @@ it('a dead holder is shown stale, then reaped by the next launch', async () => {
     sleeper.once('exit', resolve)
   })
   expect(poolStatus(godotPool(project.ws)).holders[0]?.stale).toBe(true)
-  const grant = await takeSlots(project.ws, 3, { pool: godotPool(project.ws) })
-  expect(grant.waitedMs).toBe(0)
+  const grant = await holdSlots(project.ws, 3)
+  expect(grant.held.waitedMs).toBe(0)
   expect(readdirSync(holders)).not.toContain('dead.json')
-  grant.release()
+  await grant.release()
 })
 
 it('the main checkout and its worktrees share one pool', async () => {
@@ -69,10 +69,10 @@ it('the main checkout and its worktrees share one pool', async () => {
   const linked = workspace(path)
   expect(linked.isWorktree).toBe(true)
   expect(poolDirectory(linked)).toBe(poolDirectory(project.ws))
-  const main = await takeSlots(project.ws, 3, { pool: godotPool(project.ws), operation: 'verify' })
+  const main = await holdSlots(project.ws, 3, 'verify')
   let granted = false
   const other = (async () => {
-    const grant = await takeSlots(linked, 1, { pool: godotPool(linked), operation: 'test' })
+    const grant = await holdSlots(linked, 1)
     granted = true
     return grant
   })()
@@ -80,10 +80,10 @@ it('the main checkout and its worktrees share one pool', async () => {
   expect(granted).toBe(false)
   const report = poolReport(linked, godotPool(linked)) as { holders: { checkout: string }[] }
   expect(report.holders.map((h) => h.checkout)).toEqual(['.'])
-  main.release()
+  await main.release()
   const grant = await other
   expect(poolStatus(godotPool(project.ws)).holders.map((h) => h.checkout)).toEqual([linked.root])
-  grant.release()
+  await grant.release()
   expect(existsSync(join(poolDirectory(linked), 'holders'))).toBe(true)
 })
 
@@ -99,14 +99,14 @@ it("each checkout admits by its own profile's engine.slots", async () => {
   git(project.ws.root, ['worktree', 'add', '--quiet', '-b', 'linked', path])
   profile(project.ws.root, 1)
   profile(path, 3)
-  const main = await takeSlots(project.ws, 1, { pool: godotPool(project.ws) })
+  const main = await holdSlots(project.ws, 1)
   // The pool is full by the main checkout's size, not by the worktree's.
   expect(poolStatus(godotPool(project.ws))).toMatchObject({ size: 1, free: 0 })
-  const linked = await takeSlots(workspace(path), 2, { pool: godotPool(workspace(path)) })
-  expect(linked.waitedMs).toBe(0)
+  const linked = await holdSlots(workspace(path), 2)
+  expect(linked.held.waitedMs).toBe(0)
   expect(poolStatus(godotPool(workspace(path)))).toMatchObject({ size: 3, held: 3, free: 0 })
-  linked.release()
-  main.release()
+  await linked.release()
+  await main.release()
 })
 
 it('the pool defaults to half the cores, at least 2', () => {

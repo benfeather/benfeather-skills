@@ -106,3 +106,28 @@ export async function holdTurn(
     },
   }
 }
+
+/** An engine taking `slots` engine slots and next to no memory, so only the slot pool binds. */
+export const slotsEngine = (slots: number): Engine[] => [
+  {
+    render: 'headless',
+    memory: { claimBytes: 1, limitBytes: undefined, setting: 'the test' },
+    slots,
+  },
+]
+
+/**
+ * Holds `slots` engine slots in `ws` as `operation`, a root caller in `env` (inside the admission
+ * it names, if any), as another run would.
+ */
+export const holdSlots = (
+  ws: Workspace,
+  slots: number,
+  operation = 'test',
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): Promise<Held> =>
+  holdAdmission(ws, {
+    operation,
+    engines: slotsEngine(slots),
+    inside: engineCaller(rootContext(ws, { env })),
+  })

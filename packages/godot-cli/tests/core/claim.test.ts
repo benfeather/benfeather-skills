@@ -1,12 +1,14 @@
 import { mkdirSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { memoryHeldVariable, memoryPool, readOwner, takeSlots } from 'dev-runtime'
+import { readOwner } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { claim } from '../../src/core/claim.ts'
+import { withTurn } from '../../src/core/engine-admission.ts'
 import { lease, leaseHolder } from '../../src/core/locks.ts'
-import { fixture, restoreEnv } from '../support/fixtures.ts'
+import { headlessEngine, holdAdmission, rootContext } from '../support/admissions.ts'
+import { fixture } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -30,17 +32,18 @@ it('a lease set down frees the checkout and is taken back under its owner; a han
   format()
   await outer.takeBack()
   expect(readOwner(directory)?.token).toBe(token)
-  const saved = process.env['GODOT_DEV_LEASE_HELD']
-  process.env['GODOT_DEV_LEASE_HELD'] = token
   try {
-    // A handed-over lease is the parent's: the child never lets it go.
-    const inner = await claim(directory, 'scenario run')
-    inner.setDown()
-    expect(readOwner(directory)?.token).toBe(token)
-    inner.release()
-    expect(readOwner(directory)?.token).toBe(token)
+    await withTurn(rootContext(f.ws, { checkout: outer }), { operation: 'merge' }, async (now) => {
+      vi.stubEnv('DEV_RUNTIME_ADMISSION', now.env['DEV_RUNTIME_ADMISSION'])
+      // A handed-over lease is the parent's: the child never lets it go.
+      const inner = await claim(directory, 'scenario run')
+      inner.setDown()
+      expect(readOwner(directory)?.token).toBe(token)
+      inner.release()
+      expect(readOwner(directory)?.token).toBe(token)
+    })
   } finally {
-    restoreEnv('GODOT_DEV_LEASE_HELD', saved)
+    vi.unstubAllEnvs()
     outer.release()
   }
   expect(leaseHolder(directory)).toBeNull()
@@ -107,10 +110,11 @@ it('a take-back that outwaits its backstop fails naming the holder, rather than 
 it('inside an engine memory claim the lease is taken when free, and otherwise refused at once without queueing', async () => {
   const f = setup()
   const directory = join(f.ws.state, 'locks/workspace')
-  const saved = { budget: process.env['GODOT_DEV_MEMORY_BUDGET_GB'] }
-  process.env['GODOT_DEV_MEMORY_BUDGET_GB'] = '8'
-  const memory = await takeSlots(f.ws, 1024, { pool: memoryPool(), operation: 'blender run' })
-  process.env[memoryHeldVariable] = memory.env[memoryHeldVariable]
+  const memory = await holdAdmission(f.ws, {
+    operation: 'blender run',
+    engines: headlessEngine(f.ws),
+  })
+  vi.stubEnv('DEV_RUNTIME_ADMISSION', memory.held.env['DEV_RUNTIME_ADMISSION'])
   mkdirSync(`${directory}.queue`, { recursive: true })
   try {
     const holder = await claim(directory, 'test', undefined, 3000)
@@ -130,8 +134,7 @@ it('inside an engine memory claim the lease is taken when free, and otherwise re
     expect(performance.now() - back).toBeLessThan(1500)
     other()
   } finally {
-    delete process.env[memoryHeldVariable]
-    memory.release()
-    restoreEnv('GODOT_DEV_MEMORY_BUDGET_GB', saved.budget)
+    vi.unstubAllEnvs()
+    await memory.release()
   }
 })

@@ -1,8 +1,9 @@
 // A project's operations: one holding the checkout lease takes --mode gpu, so the GPU captures it
 // starts inherit the GPU lease rather than fail GPU_NOT_INHERITED.
-import { gpuPool, inheritsGrant } from 'dev-runtime'
+import { enclosingAdmission } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
+import { insideOf } from '../../src/core/engine-admission.ts'
 import { execute, operations, z, type Context } from '../../src/core/operations.ts'
 import { defineProjectOperation } from '../../src/core/project-operation.ts'
 import { fixture } from '../support/fixtures.ts'
@@ -30,7 +31,7 @@ function project(
     ...(options.job === undefined ? {} : { job: options.job }),
     ...(options.exclusive === undefined ? {} : { exclusive: options.exclusive }),
     handler: (ctx: Context, input: unknown) => {
-      seen.push({ input, gpu: inheritsGrant(gpuPool(), ctx.env) })
+      seen.push({ input, gpu: enclosingAdmission(insideOf(ctx))?.gpu === true })
       return null
     },
   })

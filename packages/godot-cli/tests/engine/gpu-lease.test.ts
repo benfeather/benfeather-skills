@@ -1,8 +1,13 @@
+// The machine's GPU lease as godot-dev admits it: a drawn run waits for another repository's job,
+// naming it; software and headless runs, and launches inside the holder's admission, go at once.
 import { join } from 'node:path'
 
-import { withGpu, Job, withSlots } from 'dev-runtime'
+import { admit, Job, type Admission, type Render, type Workspace } from 'dev-runtime'
+import { fakeMachine } from 'dev-runtime/testing'
 import { afterEach, expect, it, vi } from 'vitest'
 
+import { engineCaller } from '../../src/core/engine-admission.ts'
+import { holdAdmission, rootContext } from '../support/admissions.ts'
 import { scratch, useFixtures, defined } from '../support/fixtures.ts'
 
 const setup = useFixtures()
@@ -16,30 +21,43 @@ async function until(ready: () => boolean): Promise<void> {
   expect(ready()).toBe(true)
 }
 
+/** Admits a turn drawing as `render` in `ws` inside `inside`, resolving true once it runs. */
+const draw = (
+  ws: Workspace,
+  render: Render,
+  inside: Admission | ReturnType<typeof engineCaller>,
+  operation = 'frame timing',
+): Promise<boolean> =>
+  admit(
+    ws,
+    {
+      operation,
+      render,
+      timed: render === 'gpu',
+      engines: [],
+      readsImport: false,
+      queue: 'wait',
+      inside,
+    },
+    () => Promise.resolve(true),
+  )
+
 it('a GPU run waits while another repository’s job draws on the card, says which, then goes', async () => {
   const timing = setup()
   const other = setup()
   const job = new Job(other.ws, 'scenario run', {})
   const said = vi.spyOn(console, 'error').mockImplementation(() => {})
-  let release = () => {}
-  let holderEnv: Readonly<Record<string, string | undefined>> = {}
-  const holding = withGpu(
-    other.ws,
-    'gpu',
-    { env: { GODOT_DEV_JOB_DIR: job.directory }, timed: true },
-    (env) => {
-      holderEnv = env
-      return new Promise<void>((resolve) => {
-        release = resolve
-      })
-    },
-  )
-  await until(() => Object.keys(holderEnv).length > 0)
+  const env = { ...process.env, GODOT_DEV_JOB_DIR: job.directory }
+  const holder = await holdAdmission(other.ws, {
+    operation: 'scenario run',
+    render: 'gpu',
+    timed: true,
+    inside: engineCaller(rootContext(other.ws, { env })),
+  })
 
   let timed = false
-  const waiting = withGpu(timing.ws, 'gpu', { operation: 'frame timing' }, () => {
+  const waiting = draw(timing.ws, 'gpu', engineCaller(rootContext(timing.ws))).then(() => {
     timed = true
-    return Promise.resolve()
   })
   await until(() => said.mock.calls.length > 0)
   expect(String(defined(said.mock.calls[0])[0])).toMatch(
@@ -49,13 +67,14 @@ it('a GPU run waits while another repository’s job draws on the card, says whi
     ),
   )
   // A copy drawn in software or headless leaves the card alone, and a launch inside the holder's
-  // processes shares its lease.
-  await withGpu(timing.ws, 'software', {}, () => Promise.resolve())
-  await withGpu(other.ws, 'gpu', { env: holderEnv }, () => Promise.resolve())
+  // admission shares its lease.
+  await expect(draw(timing.ws, 'software', engineCaller(rootContext(timing.ws)))).resolves.toBe(
+    true,
+  )
+  await expect(draw(other.ws, 'gpu', holder.held, 'engine run')).resolves.toBe(true)
   expect(timed).toBe(false)
 
-  release()
-  await holding
+  await holder.release()
   await waiting
   expect(timed).toBe(true)
   job.finish('passed', null)
@@ -65,31 +84,19 @@ it('each test takes the GPU lease in a pool of its own, so a holder in another t
   const timing = setup()
   const other = setup()
   const said = vi.spyOn(console, 'error').mockImplementation(() => {})
-  // The suite-wide pool every test file once shared, as a test in another file would hold it.
-  const elsewhere = { directory: join(scratch, 'slots/gpu'), size: 1 }
-  const pool = {
-    ...elsewhere,
-    variable: 'GODOT_DEV_GPU_HELD',
-    wanted: () => 'the GPU',
-    source: 'the one graphics card',
-    amount: String,
-    kind: 'gpu' as const,
-  }
-  let release = () => {}
-  let held = false
-  const holding = withSlots(other.ws, 1, { operation: 'render run', pool }, () => {
-    held = true
-    return new Promise<void>((resolve) => {
-      release = resolve
-    })
+  // The suite-wide pools every test file once shared, as a test in another file would hold them.
+  const elsewhere = fakeMachine({ pools: join(scratch, 'slots') })
+  const holder = await holdAdmission(other.ws, {
+    operation: 'render run',
+    render: 'gpu',
+    timed: true,
+    inside: engineCaller(rootContext(other.ws), elsewhere),
   })
-  await until(() => held)
   const went = await Promise.race([
-    withGpu(timing.ws, 'gpu', { operation: 'frame timing' }, () => Promise.resolve(true)),
+    draw(timing.ws, 'gpu', engineCaller(rootContext(timing.ws))),
     Bun.sleep(2000).then(() => false),
   ])
-  release()
-  await holding
+  await holder.release()
   expect(went).toBe(true)
   expect(said).not.toHaveBeenCalled()
 })

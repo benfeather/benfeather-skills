@@ -6,6 +6,7 @@ import { expect, it } from 'vitest'
 import '../../src/scenario/scenarios.ts'
 import { isolation } from '../support/fixtures.ts'
 import { gpuQueued, holdGpu, soloCheckout, until } from '../support/gpu-runs.ts'
+import { heldGrant } from '../support/held-grant.ts'
 
 const hasXvfb = isolation && Bun.which('Xvfb') !== null
 const base = { script: 'tests/a.gd', alone: true, early: 0, late: null, lateWait: 1 }
@@ -24,7 +25,7 @@ it.skipIf(!hasXvfb)(
     const f = soloCheckout(
       (checkout) => {
         plays = join(checkout, '../../plays')
-        return `echo "$* held=$GODOT_DEV_GPU_HELD" >> ${plays}`
+        return `echo "$* held=${heldGrant('gpu')}" >> ${plays}`
       },
       {
         drawn: { ...base, args: ['--drawn'], render: 'gpu' },
@@ -47,12 +48,10 @@ it.skipIf(!hasXvfb)(
   'a drawn play whose recipe became timed while it waited gives its slot back and takes the whole lease',
   async () => {
     const { execute } = await import('../../src/core/operations.ts')
-    const { gpuPool } = await import('dev-runtime')
     let seen = ''
     const f = soloCheckout((checkout) => {
       seen = join(checkout, '../../slots')
-      const holders = join(gpuPool().directory, 'holders')
-      return `grep -o '"slots": [0-9]*' ${holders}/$GODOT_DEV_GPU_HELD.json >> ${seen}`
+      return `echo ${heldGrant('gpu', true)} >> ${seen}`
     })
     const gpu = await holdGpu()
     try {
@@ -62,12 +61,11 @@ it.skipIf(!hasXvfb)(
         'tests/scenarios/recipes.json',
         JSON.stringify({ solo: { ...base, args: [], timed: true } }),
       )
-      gpu.release()
-      await gpu.held
+      await gpu.release()
       expect(await running).toMatchObject({ error: null })
       expect(readFileSync(seen, 'utf8').trim().split('\n')).toEqual(['"slots": 2'])
     } finally {
-      gpu.release()
+      await gpu.release()
       unsetEngine()
     }
   },

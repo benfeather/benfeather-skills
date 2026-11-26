@@ -7,6 +7,7 @@ import '../../src/engine/runs.ts'
 import '../../src/scenario/scenarios.ts'
 import { isolation } from '../support/fixtures.ts'
 import { cleanLater, gpuQueued, holdGpu, soloCheckout, until } from '../support/gpu-runs.ts'
+import { heldGrant } from '../support/held-grant.ts'
 
 /** Starts `launch` while another job holds the GPU, checks it starts only once that job ends. */
 async function behindGpu(launch: () => Promise<unknown>, started: string): Promise<unknown> {
@@ -15,13 +16,12 @@ async function behindGpu(launch: () => Promise<unknown>, started: string): Promi
     const running = launch()
     await until(await gpuQueued())
     expect(existsSync(started)).toBe(false)
-    gpu.release()
-    await gpu.held
+    await gpu.release()
     const result = await running
     expect(existsSync(started)).toBe(true)
     return result
   } finally {
-    gpu.release()
+    await gpu.release()
   }
 }
 
@@ -81,7 +81,7 @@ it.skipIf(!hasXvfb)(
     const engine = join(f.ws.root, '.tmp/godot')
     writeFileSync(
       engine,
-      `#!/bin/sh\n[ -d ${checkout} ] && [ -n "$GODOT_DEV_GPU_HELD" ] && touch ${held}\necho "Scenario: 1 checks, 0 failures"\n`,
+      `#!/bin/sh\n[ -d ${checkout} ] && [ -n ${heldGrant('gpu')} ] && touch ${held}\necho "Scenario: 1 checks, 0 failures"\n`,
     )
     chmodSync(engine, 0o755)
     process.env['GODOT'] = engine
@@ -92,13 +92,12 @@ it.skipIf(!hasXvfb)(
       const running = execute('scenario run', run, f.ws.root)
       await until(await gpuQueued())
       expect(leaseHolder(checkout)).toBeNull()
-      gpu.release()
-      await gpu.held
+      await gpu.release()
       expect(await running).toMatchObject({ error: null })
       expect(existsSync(held)).toBe(true)
       expect(leaseHolder(checkout)).toBeNull()
     } finally {
-      gpu.release()
+      await gpu.release()
       delete process.env['GODOT']
       delete process.env['GODOT_DEV_VULKAN_GPU']
     }
@@ -112,7 +111,7 @@ it.skipIf(!hasXvfb)(
     let tokens = ''
     const f = soloCheckout((checkout) => {
       tokens = join(checkout, '../../tokens')
-      return `[ -d ${checkout} ] && echo "$GODOT_DEV_GPU_HELD" >> ${tokens}`
+      return `[ -d ${checkout} ] && echo ${heldGrant('gpu')} >> ${tokens}`
     })
     try {
       const run = { names: ['solo'], render: 'gpu', repeat: 2 }
@@ -140,14 +139,13 @@ it.skipIf(!hasXvfb)(
       await until(await gpuQueued())
       // A commit lands while the run waits for the GPU.
       f.write('notes.md', 'changed while it queued\n')
-      gpu.release()
-      await gpu.held
+      await gpu.release()
       expect(await running).toMatchObject({ error: null })
       const again = await execute('scenario run', run, f.ws.root)
       const { data } = again as { data: { runs: { name: string; reused?: string }[] } }
       expect(data.runs.map((r) => [r.name, typeof r.reused])).toEqual([['solo', 'string']])
     } finally {
-      gpu.release()
+      await gpu.release()
       delete process.env['GODOT']
       delete process.env['GODOT_DEV_VULKAN_GPU']
     }
@@ -173,12 +171,11 @@ it.skipIf(!hasXvfb)(
         'tests/scenarios/recipes.json',
         JSON.stringify({ solo: { ...recipe, late: null, lateWait: 1 } }),
       )
-      gpu.release()
-      await gpu.held
+      await gpu.release()
       expect(await running).toMatchObject({ error: null })
       expect(readFileSync(argv, 'utf8')).toContain('--fresh-arg')
     } finally {
-      gpu.release()
+      await gpu.release()
       delete process.env['GODOT']
       delete process.env['GODOT_DEV_VULKAN_GPU']
     }
@@ -189,12 +186,10 @@ it.skipIf(!hasXvfb)(
   'a drawn run takes one slot of the GPU lease, and a timed one takes the whole lease',
   async () => {
     const { execute } = await import('../../src/core/operations.ts')
-    const { gpuPool } = await import('dev-runtime')
     let seen = ''
     const f = soloCheckout((checkout) => {
       seen = join(checkout, '../../slots')
-      const holders = join(gpuPool().directory, 'holders')
-      return `grep -o '"slots": [0-9]*' ${holders}/$GODOT_DEV_GPU_HELD.json >> ${seen}`
+      return `echo ${heldGrant('gpu', true)} >> ${seen}`
     })
     try {
       for (const timed of [false, true]) {

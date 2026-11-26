@@ -1,12 +1,11 @@
-// Each test takes Godot slots and the GPU lease in pools of its own (GODOT_DEV_SLOTS_DIR), never
+// Each test takes engine slots, memory and the GPU lease in pools of its own (GODOT_DEV_SLOTS_DIR), never
 // the machine's nor another test's: a fake engine never queues behind a real run or a sibling test
 // file's, nor a real run behind a test.
 import { isolateTests } from 'dev-runtime/testing'
 import { afterAll, afterEach, beforeEach } from 'vitest'
 
-delete process.env['GODOT_DEV_SLOTS_HELD']
-delete process.env['GODOT_DEV_GPU_HELD']
-delete process.env['GODOT_DEV_MEMORY_HELD']
+// A run of the suite inside an admission (a godot-dev job's gate) must not hand it to the tests.
+delete process.env['DEV_RUNTIME_ADMISSION']
 delete process.env['GODOT_DEV_MEMORY_BUDGET_GB']
 // The GPU lease at its size before #230, so no test reads the card.
 process.env['GODOT_DEV_GPU_SLOTS'] = '2'

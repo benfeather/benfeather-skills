@@ -62,7 +62,7 @@ define({
   description: 'Extension fixture: a job whose engine runs are godot-dev children',
   schema: z.object({}).strict(),
   job: true,
-  handler: (ctx) => ctx.env['GODOT_DEV_LEASE_HELD'] !== undefined,
+  handler: (ctx) => ctx.env['DEV_RUNTIME_ADMISSION'] !== undefined,
 })
 define({
   name: 'fixture sheet',

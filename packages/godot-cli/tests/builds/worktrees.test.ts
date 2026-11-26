@@ -188,9 +188,9 @@ it.skipIf(!isolation)(
     const { f, root } = project()
     // A capture drawing on the GPU, as engine run --render gpu does: without a GPU lease handed
     // down, the current build's capture, given this checkout's lease, fails GPU_NOT_INHERITED.
-    const gpuTurn = join(import.meta.dirname, '../../src/core/gpu-turn.ts')
+    const turns = join(import.meta.dirname, '../../src/core/engine-admission.ts')
     const context = join(import.meta.dirname, '../../src/core/context.ts')
-    const draw = `const { withGpuTurn } = await import(${JSON.stringify(gpuTurn)}); const { workspace } = await import(${JSON.stringify(context)}); await withGpuTurn({ ws: workspace(process.cwd()) }, 'gpu', { signal: AbortSignal.timeout(5000) }, () => Bun.write(process.argv[1] + '/shot.png', ''))`
+    const draw = `const { withTurn } = await import(${JSON.stringify(turns)}); const { workspace } = await import(${JSON.stringify(context)}); const ctx = { ws: workspace(process.cwd()), env: process.env, signal: AbortSignal.timeout(5000) }; await withTurn(ctx, { operation: 'capture', render: 'gpu' }, () => Bun.write(process.argv[1] + '/shot.png', ''))`
     const compare = (input: Readonly<Record<string, unknown>>) =>
       inProcess(
         root,

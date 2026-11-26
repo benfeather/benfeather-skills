@@ -21,23 +21,21 @@ export function cleanLater(dir: string): void {
   cleanup.push(dir)
 }
 
-/** Holds the machine's GPU lease from another repository's job until `release` is called. */
-export async function holdGpu(): Promise<{ release: () => void; held: Promise<void> }> {
-  const { withGpu } = await import('dev-runtime')
+/**
+ * Holds the machine's GPU lease from another repository's render run until `release`, which may be
+ * called again.
+ */
+export async function holdGpu(): Promise<{ release: () => Promise<void> }> {
+  const { holdGpu: holdWhole } = await import('./admissions.ts')
   const other = fixture()
   cleanLater(other.ws.root)
-  const granted = Promise.withResolvers<void>()
-  const done = Promise.withResolvers<void>()
-  const held = withGpu(other.ws, 'gpu', { operation: 'render run', timed: true }, () => {
-    granted.resolve()
-    return done.promise
-  })
-  await granted.promise
+  const gpu = await holdWhole(other.ws)
+  let released: Promise<void> | undefined
   return {
     release: () => {
-      done.resolve()
+      released ??= gpu.release()
+      return released
     },
-    held,
   }
 }
 
