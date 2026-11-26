@@ -66,6 +66,10 @@ const messages: Readonly<Record<string, () => string>> = {
     const foreign = { kind: 'mark' as const, head: '0'.repeat(40), digests: {} }
     return refusal(() => changeSet(ws, { kind: 'between', from: foreign, to: mark(ws) }))
   },
+  'changeSet: a mark beside a commit': () => {
+    const ws = clean().ws
+    return refusal(() => changeSet(ws, { kind: 'between', from: 'HEAD', to: mark(ws) }))
+  },
   'changeSet: the text a mark keeps only a digest of': () => {
     const f = clean()
     f.write('game/a.gd', 'extends Node2D\n')
