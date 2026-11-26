@@ -80,7 +80,7 @@ it('no test selected starts no Godot', async () => {
   const ctx = contextOf(edit({}).ws)
   const selection = selectByChange(ctx, { changed: true }, targets.tests)
   const result = await runTests(ctx, [], selection)
-  expect(result).toMatchObject({ passed: 0 })
+  expect(result).toMatchObject({ verdict: { outcome: 'nothing ran' } })
   expect(JSON.stringify(result)).toMatch(/"ran 0 of 2 tests: no uncommitted changes/u)
 })
 
