@@ -38,6 +38,7 @@ export function work(
       suites: {},
       seedPattern: 'spawning \\S+ from seed (\\d+)',
       seedFlag: '--seed',
+      outFlag: '--out',
       checkBudget: 120,
       shotBudget: 120,
     },

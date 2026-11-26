@@ -18,30 +18,30 @@ afterEach(() => {
 
 it('a run draws as it says, else as its recipe pins, else headless or software with --out', () => {
   const recipe = work('', {}).recipe
-  const plan = (args: readonly string[], pinned: Readonly<{ render?: 'gpu' }> = {}) => ({
+  const plan = (shots?: string, pinned: Readonly<{ render?: 'gpu' }> = {}) => ({
     recipe: { ...recipe, ...pinned },
-    args,
+    shots,
   })
-  expect(runRender({}, plan([]))).toBe('headless')
-  expect(runRender({}, plan(['--out', '/x']))).toBe('software')
-  expect(runRender({}, plan(['--out', '/x'], { render: 'gpu' }))).toBe('gpu')
-  expect(runRender({ render: 'software' }, plan([], { render: 'gpu' }))).toBe('software')
+  expect(runRender({}, plan())).toBe('headless')
+  expect(runRender({}, plan('/x'))).toBe('software')
+  expect(runRender({}, plan('/x', { render: 'gpu' }))).toBe('gpu')
+  expect(runRender({ render: 'software' }, plan(undefined, { render: 'gpu' }))).toBe('software')
   // The option that switched a headless recipe is named, so its runs aren't taken as like for like.
-  expect(renderChoice({}, plan(['--out', '/x']))).toEqual({ render: 'software', why: '--out' })
-  expect(renderChoice({ video: 'host' }, plan([]))).toEqual({ render: 'gpu', why: '--video' })
-  expect(renderChoice({}, plan([]))).toEqual({ render: 'headless' })
+  expect(renderChoice({}, plan('/x'))).toEqual({ render: 'software', why: '--out' })
+  expect(renderChoice({ video: 'host' }, plan())).toEqual({ render: 'gpu', why: '--video' })
+  expect(renderChoice({}, plan())).toEqual({ render: 'headless' })
 })
 
 it('a scenario that exists to take shots draws on the GPU unless the run or --no-shots says otherwise', () => {
   const recipe = { ...work('', {}).recipe, shots: true }
-  expect(runRender({}, { recipe, args: [] })).toBe('gpu')
-  expect(runRender({}, { recipe, args: ['--out', '/x'] })).toBe('gpu')
-  expect(runRender({ render: 'software' }, { recipe, args: [] })).toBe('software')
-  expect(renderChoice({ noShots: true }, { recipe, args: [] })).toEqual({
+  expect(runRender({}, { recipe })).toBe('gpu')
+  expect(runRender({}, { recipe, shots: '/x' })).toBe('gpu')
+  expect(runRender({ render: 'software' }, { recipe })).toBe('software')
+  expect(renderChoice({ noShots: true }, { recipe })).toEqual({
     render: 'headless',
     why: '--no-shots',
   })
-  expect(runRender({ noShots: true, render: 'gpu' }, { recipe, args: [] })).toBe('gpu')
+  expect(runRender({ noShots: true, render: 'gpu' }, { recipe })).toBe('gpu')
 })
 
 /** A checkout whose one recipe, look, exists to take shots; returns its root. */
@@ -82,7 +82,7 @@ it('--no-shots plays a scenario that exists to take shots headless, saving none 
   expect(planned.error).toBeNull()
   const [plan] = planned.data as { shots?: string; args: string[]; warning?: string }[]
   expect(plan?.shots).toBeUndefined()
-  expect(plan?.args).not.toContain('--out')
+  expect(plan?.shots).toBeUndefined()
   expect(plan?.warning).toContain('no shots')
   expect((await run({ noShots: true, render: 'headless' })).error).toBeNull()
   expect((await run({ render: 'headless' })).error?.code).toBe('SCENARIO_NEEDS_RENDER')
@@ -99,15 +99,13 @@ it('a run of a scenario that exists to take shots, with nowhere to save them, sa
   const planned = async (input: Readonly<Record<string, unknown>>) => {
     const result = await execute('scenario run', { names: ['look'], plan: true, ...input }, root)
     expect(result.error).toBeNull()
-    const [plan] = result.data as { shots?: string; args: string[] }[]
+    const [plan] = result.data as { shots?: string }[]
     return defined(plan)
   }
   const defaulted = await planned({})
   expect(defaulted.shots).toMatch(new RegExp(`^${join(root, '.tmp/scenarios/look/')}[^/]+$`, 'u'))
-  expect(defaulted.args.slice(-2)).toEqual(['--out', defaulted.shots])
   const given = await planned({ out: '.tmp/mine' })
   expect(given.shots).toBe(join(root, '.tmp/mine'))
-  expect(given.args.filter((arg) => arg === '--out')).toHaveLength(1)
   expect((await planned({ video: '.tmp/look.mp4' })).shots).toBeUndefined()
   const headless = await execute(
     'scenario run',
@@ -117,16 +115,29 @@ it('a run of a scenario that exists to take shots, with nowhere to save them, sa
   expect(headless.error?.code).toBe('SCENARIO_NEEDS_RENDER')
 })
 
-it('--out after -- saves the shots as --out before it does', async () => {
+it('--seed or --out after -- is refused, by its own name or the game option it passes, with the command fixed', async () => {
   const { execute } = await import('../../src/core/operations.ts')
   const root = await shotsCheckout()
-  const forwarded = await execute(
+  const run = (forward: readonly string[]) =>
+    execute('scenario run', { names: ['look'], plan: true, forward }, root)
+  const out = await run(['--back', '--out', '.tmp/shots'])
+  expect(out.error?.code).toBe('SCENARIO_FLAG_AFTER_DASH')
+  expect(out.error?.message).toContain('scenario run look --out .tmp/shots -- --back')
+  const seed = await run(['--seed=4'])
+  expect(seed.error?.message).toContain('scenario run look --seed 4.')
+  expect((await run(['--back'])).error).toBeNull()
+})
+
+it('--seed reaches every copy as the game option the profile names, after the words after --', async () => {
+  const { execute } = await import('../../src/core/operations.ts')
+  const root = await shotsCheckout()
+  const planned = await execute(
     'scenario run',
-    { names: ['look'], plan: true, forward: ['--back', '--out', '.tmp/shots'] },
+    { names: ['look'], plan: true, seed: 4, forward: ['--back'] },
     root,
   )
-  expect(forwarded.error).toBeNull()
-  expect(JSON.stringify(forwarded.data)).toContain(join(root, '.tmp/shots'))
+  expect(planned.error).toBeNull()
+  expect(planned.data).toMatchObject([{ seed: 4, args: ['--back'] }])
 })
 
 it("a recipe can pin its clients headless, and a run's own headlessClients overrides it", async () => {

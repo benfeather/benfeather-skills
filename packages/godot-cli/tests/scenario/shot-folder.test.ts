@@ -20,7 +20,7 @@ it.skipIf(!isolation).each([
   },
   {
     names: ['look'],
-    out: { forward: ['--out', '.tmp/shots'] },
+    out: { out: '.tmp/shots' },
     repeat: 2,
     shots: [
       { name: 'look', iteration: 1, folder: 'look_1', tag: 'look' },

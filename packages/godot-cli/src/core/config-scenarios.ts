@@ -78,7 +78,13 @@ export const scenariosSchema = z
       .string()
       .default('--seed')
       .describe(
-        'The game option that pins the seed; a run given it shows no seed. Default --seed.',
+        "The game option that pins the seed: scenario run passes its --seed N to the game as this option and N, after the recipe's own options. A run given --seed, or whose recipe passes this option, shows no seed. Default --seed.",
+      ),
+    outFlag: z
+      .string()
+      .default('--out')
+      .describe(
+        "The game option scenario run passes its shot folder as (--out DIR, or the default .tmp/scenarios/NAME/STAMP/), after the recipe's own options. Default --out.",
       ),
   })
   .strict()

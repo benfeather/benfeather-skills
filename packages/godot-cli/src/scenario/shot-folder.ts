@@ -15,12 +15,11 @@ export function defaultShotFolder(name: string, stamp: string): string {
 }
 
 /**
- * The folder a run passes the game as --out: the run's own --out, else, for a recipe that takes
- * shots and a run that saves them nowhere else (no --out after --, no --video) and wants them (no
- * --no-shots), .tmp/scenarios/NAME/STAMP/, stamped with when the run started so each run keeps its
- * shots.
+ * The folder a run passes the game as its out flag: the run's own --out, else, for a recipe that
+ * takes shots and a run that records no --video and wants them (no --no-shots),
+ * .tmp/scenarios/NAME/STAMP/, stamped with when the run started so each run keeps its shots.
  *
- * @param input - The run's --out, options after --, --video and --no-shots.
+ * @param input - The run's --out, --video and --no-shots.
  * @param recipe - The scenario's recipe, which says whether it takes shots.
  * @param target - The scenario's name and when the run started.
  * @returns The folder, or undefined when the run passes no --out of its own.
@@ -28,7 +27,6 @@ export function defaultShotFolder(name: string, stamp: string): string {
 export function shotFolder(
   input: {
     readonly out?: string | undefined
-    readonly forward: readonly string[]
     readonly video?: string | undefined
     readonly noShots?: boolean | undefined
   },
@@ -36,8 +34,7 @@ export function shotFolder(
   target: ScenarioTarget,
 ): string | undefined {
   if (input.out !== undefined) return input.out
-  const elsewhere = input.forward.includes('--out') || input.video !== undefined
-  if (recipe.shots !== true || input.noShots === true || elsewhere) return undefined
+  if (recipe.shots !== true || input.noShots === true || input.video !== undefined) return undefined
   const stamp = new Date(target.started).toISOString().replaceAll(/[:.]/gu, '-')
   return defaultShotFolder(target.name, stamp)
 }
@@ -58,12 +55,12 @@ export interface ScenarioTarget {
  * @returns Folder stems keyed by scenario name, empty when no scoping is needed.
  */
 export function shotFolderStems(
-  input: Pick<ScenarioInput, 'out' | 'forward' | 'repeat'>,
+  input: Pick<ScenarioInput, 'out' | 'repeat'>,
   names: readonly string[],
 ): ReadonlyMap<string, string> {
   const stems = new Map<string, string>()
   if (names.length * input.repeat <= 1) return stems
-  if (input.out === undefined && !input.forward.includes('--out')) return stems
+  if (input.out === undefined) return stems
   const used = new Set<string>()
   for (const name of names) {
     const stem = basename(name).replaceAll(/[^\w-]/gu, '_')
@@ -76,20 +73,14 @@ export function shotFolderStems(
 }
 
 /**
- * Put the caller's --out paths, which planning resolved as outputs, under this run's subfolder and
- * report the effective one.
+ * Put the caller's --out folder, which planning resolved as an output, under this run's subfolder.
  *
  * @param plan - The plan with the original output paths.
  * @param stem - The scenario's unique folder stem, if the batch scopes its shots.
  * @param iteration - The zero-based repeat index.
- * @returns The plan with the paths used by this run.
+ * @returns The plan with the folder this run shoots into.
  */
 export function scopeShotFolder(plan: Plan, stem: string | undefined, iteration: number): Plan {
   if (stem === undefined || plan.shots === undefined) return plan
-  const directory = `${stem}_${iteration + 1}`
-  const args = plan.args.map((arg, i) =>
-    i > plan.recipe.args.length && plan.args[i - 1] === '--out' ? join(arg, directory) : arg,
-  )
-  const shots = args[args.lastIndexOf('--out') + 1]
-  return shots === undefined ? plan : { ...plan, args, shots }
+  return { ...plan, shots: join(plan.shots, `${stem}_${iteration + 1}`) }
 }

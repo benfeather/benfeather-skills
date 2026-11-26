@@ -71,6 +71,8 @@ Scenarios (multi-copy runs of the game), naming and asset policies, doc budgets,
 
 Use `godot-dev scenario run <name> --out <dir>` to save one run’s screenshots directly in `<dir>`, an output folder (see [Outputs](#outputs)). With several scenarios or `--repeat` above 1, each run writes into `<dir>/<scenario>_<iteration>/`, starting at 1 as in the job logs. The result lists each run’s shot folder.
 
+`--seed N` pins the seed every copy plays. godot-dev passes `--seed` and `--out` to the game as the profile's `scenarios.seedFlag` and `scenarios.outFlag` (`--seed` and `--out` by default), after the recipe's own options, and passes the words after `--` to the game unread: `godot-dev scenario run <name> --seed 3 --out <dir> -- --skip-to night`. Either flag after `--` is refused with the command written out with it before `--`.
+
 ## Extensions
 
 The profile's `extensions` lists modules that add operations and gate steps:

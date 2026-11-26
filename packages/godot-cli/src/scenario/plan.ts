@@ -4,6 +4,7 @@ import { z } from 'zod'
 import type { Context } from '../core/operations.ts'
 import { renders, type Render, vulkanPinning } from '../engine/visuals.ts'
 import { outputPath, overwriteField } from '../output/output-path.ts'
+import { runLimit, type Budget } from './budget.ts'
 import type { NetworkView } from './copies.ts'
 import { maxEarly, resolveRecipe, type Recipe, type RecipeView } from './recipes.ts'
 import { shotFolder, type ScenarioTarget } from './shot-folder.ts'
@@ -32,7 +33,14 @@ export const scenarioInput = z
       .array(z.string())
       .default([])
       .describe(
-        "Game options, one argument each, added to each recipe's own; an unregistered driver gets these instead of its default --seed 1 --auto-start. On the CLI pass them after -- (scenario run x.gd -- --seed 1 --skip-to night); --forward is not a flag.",
+        "Game options, one argument each, added to each recipe's own and passed to the game unread; an unregistered driver gets these instead of its default --seed 1 --auto-start. On the CLI pass them after -- (scenario run x.gd --seed 1 -- --skip-to night); --forward is not a flag. --seed and --out are this operation's own flags, given before --: either after it is refused (SCENARIO_FLAG_AFTER_DASH).",
+      ),
+    seed: z.coerce
+      .number()
+      .int()
+      .optional()
+      .describe(
+        "Pin the seed every copy plays: passed to the game as the profile's scenarios.seedFlag (--seed by default) N, after the recipe's own options, so it overrides a seed the recipe pins. A run given it shows no seed in its tally. Default: the recipe's, else the game's random one, which the tally shows for a replay.",
       ),
     repeat: z.coerce
       .number()
@@ -63,7 +71,7 @@ export const scenarioInput = z
       .string()
       .optional()
       .describe(
-        "A folder for the copies' screenshots, in this checkout or (from a worktree) under the .tmp of the main checkout or a checkout holding this one; passes --out to the game. A folder already holding files under a .tmp/ folder is written among; elsewhere it is refused (OUTPUT_EXISTS) unless --overwrite. For multiple scenarios or --repeat above 1, each run writes to a subfolder <out>/<scenario>_<iteration>/, starting at 1 as in the job logs. One scenario run once writes directly into --out. The result names each run's shot folder; --plan shows the first iteration for each scenario. Registered drivers name their shots by role; an unregistered driver's host shoots into it and each other copy into a folder of its role's name inside it (client/), so no copy overwrites another's. Given after -- instead, it is the same. Default: for a recipe that takes shots, run without --video, .tmp/scenarios/NAME/STAMP/ (the run prints it as its shots); else none. A check scenario (a registered recipe marked neither shots nor sweep) takes it, before or after --, only drawn on the GPU (--render gpu, or a recipe that pins it), and else refuses it (OUT_ON_CHECK): headless it draws no shots, and drawn in software, the default with --out, it runs out of memory (MEMORY_LIMIT).",
+        "A folder for the copies' screenshots, in this checkout or (from a worktree) under the .tmp of the main checkout or a checkout holding this one; passed to the game as the profile's scenarios.outFlag (--out by default), after the recipe's own options. A folder already holding files under a .tmp/ folder is written among; elsewhere it is refused (OUTPUT_EXISTS) unless --overwrite. For multiple scenarios or --repeat above 1, each run writes to a subfolder <out>/<scenario>_<iteration>/, starting at 1 as in the job logs. One scenario run once writes directly into --out. The result names each run's shot folder; --plan shows the first iteration for each scenario. Registered drivers name their shots by role; an unregistered driver's host shoots into it and each other copy into a folder of its role's name inside it (client/), so no copy overwrites another's. Default: for a recipe that takes shots, run without --video, .tmp/scenarios/NAME/STAMP/ (the run prints it as its shots); else none. A check scenario (a registered recipe marked neither shots nor sweep) takes it only drawn on the GPU (--render gpu, or a recipe that pins it), and else refuses it (OUT_ON_CHECK): headless it draws no shots, and drawn in software, the default with --out, it runs out of memory (MEMORY_LIMIT).",
       ),
     video: z
       .string()
@@ -175,14 +183,17 @@ export type ScenarioInput = Readonly<
 export interface Plan {
   readonly name: string
   readonly recipe: RecipeView
+  /** The game options as given: the recipe's own, then those after --, never read. */
   readonly args: readonly string[]
   /** Seconds before its copies are stopped. */
   readonly timeout: number
   /** The timeout is one of the profile's budgets: a run stopped there fails, saying so. */
   readonly budget?: Budget
   readonly unregistered?: true
-  /** The folder its copies save shots in, when it passes the game --out. */
+  /** The folder its copies save shots in, passed to the game as the profile's outFlag. */
   readonly shots?: string
+  /** The seed --seed pins, passed to the game as the profile's seedFlag. */
+  readonly seed?: number
   /** The --fixed-fps its copies step at (pacing.ts); none for real time. */
   readonly stepFps?: number
   /** What the run's result must say it lacks: a recipe that takes shots, played with --no-shots. */
@@ -221,15 +232,12 @@ export function scenarioPlan(
   // Copies run in the job's private project, which is deleted afterwards: keep --out in the checkout.
   const folder = (asked: string) =>
     outputPath(ctx, { asked, name: 'shots', kind: 'folder', overwrite: input.overwrite })
-  const forward = input.forward.map((arg, i) =>
-    input.forward[i - 1] === '--out' ? folder(arg) : arg,
-  )
-  const out = shotFolder(input, recipe, target) ?? ''
-  const args = [...recipe.args, ...forward, ...(out === '' ? [] : ['--out', folder(out)])]
-  const shots = args.includes('--out') ? args[args.lastIndexOf('--out') + 1] : undefined
+  const out = shotFolder(input, recipe, target)
+  const shots = out === undefined || out === '' ? undefined : folder(out)
+  const args = [...recipe.args, ...input.forward]
   const peersFlag = network.peersFlag ?? ''
-  const at = peersFlag === '' ? -1 : args.lastIndexOf(peersFlag)
-  if (at !== -1 && Number(args[at + 1]) > recipe.early + 1 && !recipe.alone)
+  const at = peersFlag === '' ? -1 : recipe.args.lastIndexOf(peersFlag)
+  if (at !== -1 && Number(recipe.args[at + 1]) > recipe.early + 1 && !recipe.alone)
     throw new ToolError(
       'SCENARIO_PEERS_MISMATCH',
       `${name} waits for more peers than its recipe starts.`,
@@ -238,9 +246,10 @@ export function scenarioPlan(
     name,
     recipe,
     args,
-    ...runLimit(input, recipe, args, network),
+    ...runLimit(input, recipe, shots, network),
     ...(adHoc ? { unregistered: true as const } : {}),
-    ...(shots === undefined || shots === '' ? {} : { shots }),
+    ...(shots === undefined ? {} : { shots }),
+    ...(input.seed === undefined ? {} : { seed: input.seed }),
     ...lostShots(input, recipe, name),
   }
 }
@@ -281,7 +290,7 @@ export const runStem = (name: string): string =>
  */
 export function runRender(
   input: Parameters<typeof renderChoice>[0],
-  plan: { readonly recipe: RecipeView; readonly args: readonly string[] },
+  plan: Parameters<typeof renderChoice>[1],
 ): Render {
   return renderChoice(input, plan).render
 }
@@ -306,7 +315,7 @@ export function renderChoice(
     readonly video?: string | undefined
     readonly noShots?: boolean | undefined
   },
-  plan: { readonly recipe: RecipeView; readonly args: readonly string[] },
+  plan: { readonly recipe: RecipeView; readonly shots?: string | undefined },
 ): { render: Render; why?: string } {
   if (input.render !== undefined) return { render: input.render }
   if (input.noShots === true && plan.recipe.shots === true)
@@ -314,31 +323,7 @@ export function renderChoice(
   if (plan.recipe.render !== undefined) return { render: plan.recipe.render }
   if (plan.recipe.shots === true) return { render: 'gpu' }
   if (input.video !== undefined) return { render: 'gpu', why: '--video' }
-  return plan.args.includes('--out') ? { render: 'software', why: '--out' } : { render: 'headless' }
-}
-
-/** Which of the profile's budgets holds a run: a check's, or a shot recipe's. */
-export type Budget = 'check' | 'shots'
-
-/**
- * How long a run's copies have: the run's --timeout, else the recipe's timeout or 480 s, held to
- * the shot budget for a recipe that takes shots and the check budget for a check. A sweep, a
- * recording (--video) and a check drawn for --out are held to neither. budget names the one that
- * stops it.
- */
-function runLimit(
-  input: { readonly timeout?: number | undefined; readonly video?: string | undefined },
-  recipe: RecipeView,
-  args: readonly string[],
-  budgets: Readonly<{ checkBudget: number; shotBudget: number }>,
-): { timeout: number; budget?: Budget } {
-  if (input.timeout !== undefined) return { timeout: input.timeout }
-  const timeout = recipe.timeout ?? 480
-  if (recipe.sweep === true || input.video !== undefined) return { timeout }
-  const budget = recipe.shots === true ? 'shots' : args.includes('--out') ? undefined : 'check'
-  if (budget === undefined) return { timeout }
-  const seconds = budget === 'shots' ? budgets.shotBudget : budgets.checkBudget
-  return timeout < seconds ? { timeout } : { timeout: seconds, budget }
+  return plan.shots === undefined ? { render: 'headless' } : { render: 'software', why: '--out' }
 }
 
 /** Why a run stopped at its budget failed, and how to bring it under. */
@@ -347,9 +332,4 @@ export function overBudget(name: string, seconds: number, budget: Budget): strin
   if (budget === 'shots')
     return `${name}'s copies were stopped at the ${seconds} s budget of a shot scenario (scenarios.shotBudget), as a drawn run holds the machine's GPU while it plays: split it into recipes that each shoot one subject, or play it faster (--speed in its recipe's args, shorter waits and fewer settle frames through the game's debug commands); a shot set judged by a human rather than by its tally is a sweep (sweep: true), which scenario affected lists apart from the checks and merge plays only given --sweeps. ${lifted}`
   return `${name}'s copies were stopped at the ${seconds} s budget of a check scenario (scenarios.checkBudget), as a check must not take minutes: play it faster (--speed 8 in its recipe's args, or a timer shortened through the game's debug commands), or, if it is a tuning sweep, shot set or performance measurement judged by a human rather than a check, mark its recipe sweep: true. ${lifted}`
-}
-
-/** Whether game options pin the seed (`--seed N` or `--seed=N`), so a run is replayed as it is. */
-export function seedPinned(args: readonly string[], flag: string): boolean {
-  return args.some((arg) => arg === flag || arg.startsWith(`${flag}=`))
 }

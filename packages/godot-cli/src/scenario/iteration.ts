@@ -13,7 +13,6 @@ import {
   renderLabel,
   runRender,
   runStem,
-  seedPinned,
   type Plan,
   type ScenarioInput,
 } from './plan.ts'
@@ -25,7 +24,7 @@ export interface ScenarioRun {
   readonly name: string
   readonly iteration: number
   readonly ok: boolean
-  /** The seed it played, when its options left it random: replay it with -- --seed N. */
+  /** The seed it played, when its options left it random: replay it with --seed N. */
   readonly seed?: number
   readonly copies?: readonly CopyReport[]
   readonly error?: string
@@ -71,6 +70,8 @@ function scenarioWork(ctx: Context, input: ScenarioInput, turn: ScenarioTurn): S
     project,
     recipe: plan.recipe,
     args: plan.args,
+    ...(plan.seed === undefined ? {} : { seed: plan.seed }),
+    ...(plan.shots === undefined ? {} : { shots: plan.shots }),
     directory,
     port: input.port || 24000 + Math.floor(Math.random() * 10000),
     timeout: plan.timeout,
@@ -95,6 +96,15 @@ function shotArtifacts(ctx: Context, shots: string | undefined): void {
 }
 
 /**
+ * Whether a run's seed is pinned, so it replays as it is: by --seed, or by the profile's seed flag
+ * among its recipe's own options (`--seed N` or `--seed=N`), never by the words after --.
+ */
+export function seedPinned(plan: Pick<Plan, 'seed' | 'recipe'>, flag: string): boolean {
+  if (plan.seed !== undefined) return true
+  return plan.recipe.args.some((arg) => arg === flag || arg.startsWith(`${flag}=`))
+}
+
+/**
  * What a run played, as its result names it: the scenario and repeat, how it drew, where it saved
  * its shots, and the seed it played when its options left it random.
  */
@@ -105,7 +115,7 @@ function playedAs(
 ): Pick<ScenarioRun, 'name' | 'iteration' | 'render' | 'shots' | 'seed' | 'warning'> {
   const { network, plan, i } = turn
   // A random seed is the one thing a failure needs to be replayed; a pinned one is in the recipe.
-  const seed = seedPinned(plan.args, network.seedFlag)
+  const seed = seedPinned(plan, network.seedFlag)
     ? undefined
     : copies?.find((copy) => copy.seed !== undefined)?.seed
   return {

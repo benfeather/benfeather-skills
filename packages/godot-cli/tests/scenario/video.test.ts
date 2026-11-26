@@ -39,10 +39,8 @@ it('only the recorded copy writes a movie, at the video fps, whatever the recipe
 
 it('a recording draws on the GPU unless the run or its recipe says otherwise', () => {
   const recipe = work('', {}).recipe
-  expect(runRender({ video: '.tmp/a.mp4' }, { recipe, args: [] })).toBe('gpu')
-  expect(runRender({ video: '.tmp/a.mp4', render: 'software' }, { recipe, args: [] })).toBe(
-    'software',
-  )
+  expect(runRender({ video: '.tmp/a.mp4' }, { recipe })).toBe('gpu')
+  expect(runRender({ video: '.tmp/a.mp4', render: 'software' }, { recipe })).toBe('software')
 })
 
 it('a recording that could not be played as asked is refused before anything runs', async () => {

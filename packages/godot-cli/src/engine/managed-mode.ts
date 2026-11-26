@@ -13,7 +13,7 @@ const managed = {
  * Refuses a Godot command line that starts the editor, an import or an export: each has its own
  * operation, which holds the editor's ports, the import cache or a scratch worktree for it.
  *
- * @param godot - engine run's Godot command line, parsed.
+ * @param godot - Engine run's Godot command line, parsed.
  * @throws ToolError USE_MANAGED_OPERATION, naming the flag and the operation to call instead.
  */
 export function refuseManagedMode(godot: GodotArgs): void {

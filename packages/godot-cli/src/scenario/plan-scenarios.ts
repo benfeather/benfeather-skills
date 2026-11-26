@@ -1,5 +1,6 @@
 // What a scenario run plans: the scenarios it names, paced, with the refusals a plan can meet.
 import type { Context } from '../core/operations.ts'
+import { refuseOwnFlagsAfterDash } from './forwarded-flags.ts'
 import { stepFps, type Pacing } from './pacing.ts'
 import { scenarioPlan, runRender, type Plan, type ScenarioInput } from './plan.ts'
 import {
@@ -34,6 +35,7 @@ export function planScenarios(
   // Names given as one argument (job start "scenario run" -- "a b") are each a name.
   const given = input.names.flatMap((name) => name.split(/\s+/u).filter(Boolean))
   const names = [...new Set(given.flatMap((name) => network.suites[name] ?? [name]))]
+  refuseOwnFlagsAfterDash({ ...network, names: given, forward: input.forward })
   refuseAlone(ctx, input, names)
   const plans = names.map((name) =>
     pacedPlan(scenarioPlan(ctx, input, network, { name, started }), input, network.pacing),

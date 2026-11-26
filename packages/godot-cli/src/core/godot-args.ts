@@ -2,7 +2,6 @@
 // it runs, which mode it starts or which project it opens reads this value, never the words.
 import { dirname } from 'node:path'
 
-
 /** The mode a Godot command line starts: the game or a script, the editor, an import or an export. */
 export type GodotMode = 'run' | 'editor' | 'import' | 'export'
 

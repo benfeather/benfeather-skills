@@ -33,7 +33,7 @@ it('a run that played a random seed names it, and its failure says how to replay
   expect(error.code).toBe('SCENARIOS_FAILED')
   expect(error.message).toMatch(/^1 of 2 scenario runs passed; FAIL hive #2 \(seed 3845876234\)/u)
   expect(error.message).toContain('hive (seed 7)')
-  expect(error.message).toContain('replay: godot-dev scenario run hive -- --seed 3845876234')
+  expect(error.message).toContain('replay: godot-dev scenario run hive --seed 3845876234')
 })
 
 function copy(role: string, ok: boolean) {

@@ -143,7 +143,7 @@ function forwardFlag(op: Operation): string {
   const example =
     op.name === 'job start'
       ? 'job start "animation sweep" -- idle --legs moves'
-      : `${op.name} ... -- --seed 1`
+      : `${op.name} ... -- ARGS`
   return `Unknown option '--forward' for ${op.name}: give its arguments after --, one word each, as in ${example}.`
 }
 

@@ -150,7 +150,7 @@ function runCase(run: ScenarioRun): Case {
     ok: false,
     ...seconds,
     failure: { point: runPoint(run), ...(text === '' ? {} : { text }) },
-    replay: `godot-dev scenario run ${run.name}${run.seed === undefined ? '' : ` -- --seed ${run.seed}`}`,
+    replay: `godot-dev scenario run ${run.name}${run.seed === undefined ? '' : ` --seed ${run.seed}`}`,
   }
 }
 

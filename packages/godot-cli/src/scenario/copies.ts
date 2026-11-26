@@ -24,7 +24,12 @@ export interface ScenarioWork {
   readonly executable: string
   readonly project: string
   readonly recipe: RecipeView
+  /** The game options as given: the recipe's own, then those after scenario run's --. */
   readonly args: readonly string[]
+  /** The run's --seed, passed as the profile's seedFlag. */
+  readonly seed?: number
+  /** The folder the copies shoot into, passed as the profile's outFlag. */
+  readonly shots?: string
   readonly directory: string
   readonly port: number
   readonly timeout: number
@@ -54,10 +59,22 @@ interface Copy {
   endedAt: number
 }
 
-/** The run's arguments for one copy: with ownShots, a copy but the host shoots into --out/<role>. */
+/**
+ * The game options one copy gets: the run's as given, then its seed and shot folder under the
+ * profile's flags, last so they override the recipe's; with ownShots, a copy but the host shoots
+ * into <shots>/<role>.
+ */
 function copyArgs(work: ScenarioWork, role: string): readonly string[] {
-  if (work.ownShots !== true || role === 'host') return work.args
-  return work.args.map((arg, i) => (work.args[i - 1] === '--out' ? join(arg, role) : arg))
+  const { seedFlag, outFlag } = work.network
+  const shots =
+    work.shots === undefined || work.ownShots !== true || role === 'host'
+      ? work.shots
+      : join(work.shots, role)
+  return [
+    ...work.args,
+    ...(work.seed === undefined ? [] : [seedFlag, String(work.seed)]),
+    ...(shots === undefined ? [] : [outFlag, shots]),
+  ]
 }
 
 /**
@@ -270,7 +287,7 @@ class CopyGroup {
       })
     } catch (error) {
       if (!(error instanceof ToolError && error.code === 'WAIT_TIMEOUT')) throw error
-      const risk = lateJoinerRisk({ ...work.recipe, args: work.args }, work.network.peersFlag)
+      const risk = lateJoinerRisk(work.recipe, work.network.peersFlag)
       throw new ToolError(
         'LATE_MARKER_TIMEOUT',
         `The host never logged the late marker /${late}/ within ${work.recipe.lateWait} s, so the late joiner never started${risk === null ? '' : `: ${risk}`}.`,

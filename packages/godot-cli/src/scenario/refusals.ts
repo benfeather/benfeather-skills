@@ -14,9 +14,9 @@ import { videoOutput } from './video.ts'
  */
 export function refuseLostShots(
   input: ScenarioInput,
-  plan: Pick<Plan, 'name' | 'recipe' | 'args'>,
+  plan: Pick<Plan, 'name' | 'recipe' | 'shots'>,
 ): void {
-  if (input.noShots === true && plan.args.includes('--out'))
+  if (input.noShots === true && plan.shots !== undefined)
     throw new ToolError(
       'SCENARIO_NO_SHOTS_OUT',
       `--no-shots saves no shots, but --out names a folder for ${plan.name}'s: give one or the other.`,
@@ -29,17 +29,17 @@ export function refuseLostShots(
 }
 
 /**
- * Refuses --out, before or after --, for a check scenario (a registered recipe marked neither shots
- * nor sweep) that won't draw on the GPU: headless it draws no shots, and drawn in software for
- * --out it runs out of memory.
+ * Refuses --out for a check scenario (a registered recipe marked neither shots nor sweep) that
+ * won't draw on the GPU: headless it draws no shots, and drawn in software for --out it runs out of
+ * memory.
  */
 export function refuseCheckOut(
   input: ScenarioInput,
-  plan: Pick<Plan, 'name' | 'recipe' | 'args' | 'unregistered'>,
+  plan: Pick<Plan, 'name' | 'recipe' | 'shots' | 'unregistered'>,
 ): void {
   const { name, recipe } = plan
   const check = plan.unregistered !== true && recipe.shots !== true && recipe.sweep !== true
-  if (!check || !plan.args.includes('--out')) return
+  if (!check || plan.shots === undefined) return
   const render = runRender(input, plan)
   if (render === 'gpu') return
   const why =

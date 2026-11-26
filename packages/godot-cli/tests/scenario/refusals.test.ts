@@ -9,7 +9,7 @@ afterEach(() => {
   for (const dir of cleanup.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-it('a check scenario refuses --out, before or after --, unless drawn on the GPU, saying why; a sweep or a draft takes it', async () => {
+it('a check scenario refuses --out unless drawn on the GPU, saying why; a sweep or a draft takes it', async () => {
   const { execute } = await import('../../src/core/operations.ts')
   const { fixture } = await import('../support/fixtures.ts')
   const recipe = { args: [], alone: true, early: 0, late: null, lateWait: 1, script: 'tests/a.gd' }
@@ -26,7 +26,8 @@ it('a check scenario refuses --out, before or after --, unless drawn on the GPU,
   f.write('.tmp/draft.gd', 'extends Node\n')
   const run = (names: readonly string[], input: Readonly<Record<string, unknown>>) =>
     execute('scenario run', { names, plan: true, ...input }, f.ws.root)
-  for (const out of [{ out: '.tmp/x' }, { forward: ['--out', '.tmp/x'] }]) {
+  {
+    const out = { out: '.tmp/x' }
     const refused = await run(['check'], out)
     expect(refused.error?.code).toBe('OUT_ON_CHECK')
     expect(refused.error?.message).toContain('check')

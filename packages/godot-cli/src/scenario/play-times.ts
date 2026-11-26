@@ -145,7 +145,7 @@ export function recipeCost(
   name: string,
   recipe: RecipeView,
 ): PlayCost | undefined {
-  return costs.get(name)?.get(runRender({}, { recipe, args: recipe.args }))
+  return costs.get(name)?.get(runRender({}, { recipe }))
 }
 
 /**

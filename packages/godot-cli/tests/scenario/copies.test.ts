@@ -10,7 +10,7 @@ import {
   scenarioWorker,
   type ScenarioWork,
 } from '../../src/scenario/copies.ts'
-import { seedPinned } from '../../src/scenario/plan.ts'
+import { seedPinned } from '../../src/scenario/iteration.ts'
 import { removeWork, work } from '../support/scenario-work.ts'
 
 afterEach(() => {
@@ -36,9 +36,12 @@ it('each copy reports the seed it logged it played', async () => {
     copies: { role: string; seed?: number }[]
   }
   expect(result.copies[0]).toMatchObject({ role: 'host', seed: 3845876234 })
-  expect(seedPinned(['--dev', '--seed', '4'], '--seed')).toBe(true)
-  expect(seedPinned(['--seed=4'], '--seed')).toBe(true)
-  expect(seedPinned(['--dev', '--empty-pens'], '--seed')).toBe(false)
+  const pinned = (args: readonly string[]) =>
+    seedPinned({ recipe: { ...w.recipe, args } }, '--seed')
+  expect(pinned(['--dev', '--seed', '4'])).toBe(true)
+  expect(pinned(['--seed=4'])).toBe(true)
+  expect(seedPinned({ recipe: w.recipe, seed: 4 }, '--seed')).toBe(true)
+  expect(pinned(['--dev', '--empty-pens'])).toBe(false)
 })
 
 it('a failed copy leaves the others time to report their own tallies', async () => {
@@ -134,7 +137,7 @@ it("a run's step steps its copies", () => {
 })
 
 it("an unregistered driver's copies but the host shoot into their role's folder under --out", () => {
-  const registered = work('', {}, ['--out', '/shots'])
+  const registered = { ...work('', {}), shots: '/shots' }
   expect(copyCommand(registered, 'godot', 'client').slice(-2)).toEqual(['--out', '/shots'])
   const shots = { ...registered, ownShots: true as const }
   expect(copyCommand(shots, 'godot').slice(-2)).toEqual(['--out', '/shots'])

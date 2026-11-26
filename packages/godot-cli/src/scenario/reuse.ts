@@ -25,9 +25,8 @@ function ignored(ctx: Context, path: string): boolean {
 function reusable(ctx: Context, input: ScenarioInput, plan: Plan): boolean {
   return (
     input.repeat === 1 &&
-    input.out === undefined &&
     input.video === undefined &&
-    !plan.args.includes('--out') &&
+    plan.shots === undefined &&
     plan.recipe.shots !== true &&
     !ignored(ctx, plan.recipe.script)
   )
@@ -41,6 +40,7 @@ const scenarioOptions = (input: ScenarioInput, plan: Plan) => ({
   name: plan.name,
   recipe: plan.recipe,
   args: plan.args,
+  seed: plan.seed ?? null,
   render: input.render ?? null,
   timeout: input.timeout ?? null,
   godotArgs: input.godotArgs,
