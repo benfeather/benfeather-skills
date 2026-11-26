@@ -16,7 +16,7 @@ import { files, ToolError } from 'dev-runtime'
 import { config, helperRoot } from '../core/config.ts'
 import { editorPids } from '../core/editors.ts'
 import type { Context } from '../core/operations.ts'
-import { planImport, restoreInvalidImports, runImport } from '../import/run.ts'
+import { bringBackImport, planImport, restoreInvalidImports, runImport } from '../import/run.ts'
 import { importCacheDrift } from '../import/state.ts'
 import { requireSetup } from '../setup/state.ts'
 import { fillPinned, leftOut } from './pinned-project.ts'
@@ -143,17 +143,13 @@ export async function importProject(
     const restored = restoreInvalidImports(ctx.ws).length
     const plan = planImport(ctx, project, staleAssets)
     const { attempts, warnings, warningCount } = await runImport(ctx, project, plan)
-    cpSync(join(project, '.godot'), join(ctx.ws.root, '.godot'), {
-      recursive: true,
-      mode: constants.COPYFILE_FICLONE,
-      preserveTimestamps: true,
-      filter: notEditorLayout,
-    })
+    bringBackImport(ctx.ws, project, notEditorLayout)
     return {
       imported: true,
       attempts,
       recovered: attempts > 1,
       ...(plan.seededFrom === undefined ? {} : { seededFrom: plan.seededFrom }),
+      ...(plan.scripts.length > 0 ? { postImportScripts: plan.scripts } : {}),
       ...(restored > 0 ? { restoredImports: restored } : {}),
       ...(warnings.length > 0 ? { warnings, warningCount } : {}),
     }

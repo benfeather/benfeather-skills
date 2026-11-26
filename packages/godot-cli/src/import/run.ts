@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { constants, cpSync, existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { changeSet, git, ToolError, type ProcessResult, type Workspace } from 'dev-runtime'
@@ -6,6 +6,11 @@ import { changeSet, git, ToolError, type ProcessResult, type Workspace } from 'd
 import { engine } from '../core/environment.ts'
 import { type Context, jobOf } from '../core/operations.ts'
 import { describeImportMessages, readImportLog, type ImportLog, type ImportMessage } from './log.ts'
+import {
+  changedPostImportScripts,
+  recordPostImportScripts,
+  type ScriptChange,
+} from './post-import-scripts.ts'
 import { emptyImportCache, seedImportCache } from './seed-import-cache.ts'
 import { invalidatePrivateImports, staleImports } from './state.ts'
 
@@ -39,6 +44,8 @@ export type ImportPlan = {
   readonly timeoutMs: number
   /** The checkout whose cache seeded an empty one, when one did. */
   readonly seededFrom?: string
+  /** The post-import scripts changed since the cache's import, whose sources are among assets. */
+  readonly scripts: readonly ScriptChange[]
 }
 
 const importTimeoutMs = 180_000
@@ -46,7 +53,8 @@ const coldImportTimeoutMs = 600_000
 
 /**
  * Plans a private import: a checkout with no cache is seeded from a same-commit checkout when it
- * can, and otherwise imports everything under the longer cold timeout.
+ * can, and otherwise imports everything under the longer cold timeout. A warm or seeded cache also
+ * reimports each source whose post-import script changed since the cache's import.
  *
  * @param ctx - The operation's context, whose checkout is imported.
  * @param project - The private project's directory.
@@ -60,13 +68,22 @@ export function planImport(
 ): ImportPlan {
   const cold = emptyImportCache(ctx.ws.root)
   const seededFrom = cold ? seedImportCache(ctx.ws, project) : undefined
-  if (seededFrom !== undefined)
-    return { assets: staleImports(ctx.ws, project), timeoutMs: importTimeoutMs, seededFrom }
-  return {
-    assets: staleAssets ?? staleImports(ctx.ws),
-    timeoutMs: cold ? coldImportTimeoutMs : importTimeoutMs,
+  if (seededFrom !== undefined) {
+    const scripts = changedPostImportScripts(ctx.ws, seededFrom)
+    const assets = withScriptSources(staleImports(ctx.ws, project), scripts)
+    return { assets, timeoutMs: importTimeoutMs, seededFrom, scripts }
   }
+  // A cold import imports every source, so no script change adds to it.
+  if (cold) return { assets: [], timeoutMs: coldImportTimeoutMs, scripts: [] }
+  const scripts = changedPostImportScripts(ctx.ws)
+  const assets = withScriptSources(staleAssets ?? staleImports(ctx.ws), scripts)
+  return { assets, timeoutMs: importTimeoutMs, scripts }
 }
+
+/** The stale assets with every source of a changed post-import script added, once each. */
+const withScriptSources = (stale: readonly string[], scripts: readonly ScriptChange[]) => [
+  ...new Set([...stale, ...scripts.flatMap(({ sources }) => sources)]),
+]
 
 /** How a private import went: the attempt that passed, and the warnings it logged. */
 export type ImportOutcome = {
@@ -167,4 +184,26 @@ export async function runImport(
     `Import failed after ${allowedAttempts} attempts; the last ${failed.at(-1)?.reason ?? 'failed'}.`,
     { attempts: failed },
   )
+}
+
+/**
+ * Copies a passed private import's cache back into the checkout, then records the post-import
+ * scripts it was imported with, so the next import reimports only what changes after it.
+ *
+ * @param ws - The checkout imported.
+ * @param project - The private project the import ran in.
+ * @param filter - Which of the cache's files to copy back.
+ */
+export function bringBackImport(
+  ws: Workspace,
+  project: string,
+  filter: (source: string) => boolean,
+): void {
+  cpSync(join(project, '.godot'), join(ws.root, '.godot'), {
+    recursive: true,
+    mode: constants.COPYFILE_FICLONE,
+    preserveTimestamps: true,
+    filter,
+  })
+  recordPostImportScripts(ws)
 }
