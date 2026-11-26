@@ -3,6 +3,7 @@ import { git, ToolError, type Workspace } from 'dev-runtime'
 import { workspace } from '../../core/context.ts'
 import type { TestVerdict } from '../../game-tests/test-verdict.ts'
 import type { StorePrune } from '../../jobs/retention.ts'
+import type { VerdictData } from '../../verdict/verdict.ts'
 import type { ScenarioChoice } from './merge-scenarios.ts'
 import type { KeptScratch } from './merge-scratch.ts'
 
@@ -120,6 +121,9 @@ export interface MergeReport {
   readonly tests: TestVerdict | null
   /** The scenarios played before the push and why, or null when none were due (no smoke suite). */
   readonly scenarios: ScenarioChoice | null
+  /** The checks' verdict (merge-checks.ts), once they ran: a case each check. */
+  readonly verdict?: VerdictData['verdict']
+  readonly cases?: VerdictData['cases']
   readonly pushed: {
     readonly remote: string
     readonly branch: string

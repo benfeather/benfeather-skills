@@ -11,6 +11,7 @@ const short = (sha: string | undefined) => sha?.slice(0, 9) ?? '?'
 /** How master came into the branch, then the tests it ran and the scenarios it played, and why. */
 function updateLine(r: MergeReport): string {
   const checks = [
+    ...(r.verdict === undefined ? [] : [`Checks: ${r.verdict.line}.`]),
     ...(r.tests === null ? [] : [testsLine(r.tests)]),
     ...(r.scenarios === null ? [] : [scenariosLine(r.scenarios)]),
   ]

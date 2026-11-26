@@ -219,9 +219,17 @@ it('a branch whose profile has a smoke suite plays it after the gate, before the
   commit(r.wt, 'godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', scenarios }))
   const refused = await merge(r, pr, { FAKE_SMOKE_EXIT: '1' })
   expect(refused.error?.code).toBe('SMOKE_FAILED')
-  expect(refused.error?.details).toMatchObject({ state: 'smoke-failed', worktree: r.wt })
+  // The checks' verdict: the gate passed, the scenarios failed, and no GUT test was reached.
+  expect(refused.error?.details).toMatchObject({
+    state: 'smoke-failed',
+    worktree: r.wt,
+    verdict: { outcome: 'failed', line: '1 of 2 checks passed; FAIL scenarios; ok gate' },
+  })
   expect(pushed(r)).toBe(false)
-  await merge(r, { ...pr, humanCheck: true })
+  const landed = await merge(r, { ...pr, humanCheck: true })
+  expect(landed.data).toMatchObject({
+    verdict: { outcome: 'passed', line: '2 of 2 checks passed; ok gate, scenarios' },
+  })
   expect(pushed(r)).toBe(true)
   const gateAndSmoke = ['verify --json', 'scenario run a --json']
   expect(gateRuns(r)).toEqual([...gateAndSmoke, ...gateAndSmoke])
