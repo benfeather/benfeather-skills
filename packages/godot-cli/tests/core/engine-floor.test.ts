@@ -2,6 +2,7 @@
 // its slots are granted checks the floor again, giving up rather than wait holding them. Its
 // admission counts every wait, so a run's time leaves them out.
 import { admit, memoryPool, poolStatus, type Machine, type MemoryMachine } from 'dev-runtime'
+import { fakeMachine } from 'dev-runtime/testing'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 
 import { engineCaller } from '../../src/core/engine-admission.ts'
@@ -42,11 +43,7 @@ function scriptedMachine(readings: readonly number[], onSleep: () => void = () =
       return Promise.resolve()
     },
   }
-  const machine: Machine = {
-    pools: testPools(),
-    memory: fake,
-    card: () => Promise.resolve({ memoryBytes: 16 * gib }),
-  }
+  const machine: Machine = { ...fakeMachine({ pools: testPools() }), memory: fake }
   return { machine, slept: () => now }
 }
 
