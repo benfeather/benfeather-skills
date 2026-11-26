@@ -47,7 +47,7 @@ it('known options in headers, recipes, fences and spans pass', () => {
       '##',
       '##   tools/helpers/two_copies.sh tests/scenarios/a.gd --port N --seed 1 \\',
       '##       --skip-to night',
-      '##   godot-dev scenario run a --port N -- --seed 1 --skip-to night',
+      '##   godot-dev scenario run a --port N --seed 1 -- --skip-to night',
       '## run_scenarios.sh: --alone --seed 1',
       'extends Node',
     ),
@@ -213,10 +213,22 @@ it('a scenario run command that repeats its recipe after -- fails; an override p
       '# B',
       '',
       '- Repeats: `godot-dev scenario run b -- --skip-to night`.',
-      '- Overrides: `godot-dev scenario run b -- --seed 3 --skip-to dusk`.',
+      '- Overrides: `godot-dev scenario run b --seed 3 -- --skip-to dusk`.',
     ),
   })
   expect(checkOptions(f.ws)).toEqual([
     'docs/testing/b.md:3: the recipe already passes --skip-to night; drop it after --: godot-dev scenario run b -- --skip-to night',
+  ])
+})
+
+it("a flag before -- counts as the operation's only where its parser takes it, --no- forms too", () => {
+  const f = game({
+    'docs/testing/a.md': lines(
+      '`godot-dev scenario run a --no-shots --seed 2 --out .tmp/x`',
+      '`godot-dev scenario run a --no-fresh`',
+    ),
+  })
+  expect(checkOptions(f.ws)).toEqual([
+    'docs/testing/a.md:2: --no-fresh is parsed by no script: godot-dev scenario run a --no-fresh',
   ])
 })

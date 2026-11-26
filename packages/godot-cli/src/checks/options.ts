@@ -8,12 +8,40 @@ import { config } from '../core/config.ts'
 import { firstParty } from '../core/context.ts'
 import { present } from '../core/narrow.ts'
 import { define } from '../core/operations.ts'
-import { gameOptions, joined, OPTION, words, type Found, type Recipes } from './options-parse.ts'
+import { gameOptions, OPTION, type Found, type Recipes } from './game-options.ts'
 
 interface Command {
   readonly path: string
   readonly line: number
   readonly text: string
+}
+
+/** A line of text and its number. */
+type Line = Readonly<{ line: number; text: string }>
+
+// A command's words, quotes and backticks taken as spaces.
+function words(line: string): string[] {
+  return line
+    .replaceAll(/[`'"]/gu, ' ')
+    .split(/\s+/u)
+    .filter((word) => word !== '')
+}
+
+// Joins each line ending in a backslash to the next, keeping the first line's number.
+function joined(lines: readonly Line[]): Line[] {
+  const out: Line[] = []
+  let pending: Line | null = null
+  for (const entry of lines) {
+    const continued = /\\\s*$/u.test(entry.text)
+    const text = entry.text.replace(/\\\s*$/u, ' ')
+    pending = pending ? { line: pending.line, text: pending.text + text } : { ...entry, text }
+    if (!continued) {
+      out.push(pending)
+      pending = null
+    }
+  }
+  if (pending) out.push(pending)
+  return out
 }
 
 /** Every "--name" string literal in a first-party script: the options the game can parse. */
@@ -193,7 +221,7 @@ export function assertOptions(ws: Workspace): { checked: true } {
 define({
   name: 'check options',
   description:
-    'Fail a game option (such as a dropped --stop) that a scenario recipe, a scenario header or a documented command passes when no GDScript parses it, and a scenario run command that repeats after -- an option and value its recipe already passes (a stale doc line). Run it after renaming or dropping a command-line option, or editing recipes or testing docs.',
+    "Fail a game option (such as a dropped --stop) that a scenario recipe, a scenario header or a documented command passes when no GDScript parses it, and a scenario run command that repeats after -- an option and value its recipe already passes (a stale doc line). A godot-dev command is read as the CLI reads it: its own flags are those its operation takes (a --no-<name> only where a field is so named), any other option before its -- is a misplaced game option, and engine run's game options are those after Godot's own --. Run it after renaming or dropping a command-line option, or editing recipes or testing docs.",
   schema: z.object({}).strict(),
   handler: (ctx) => assertOptions(ctx.ws),
 })

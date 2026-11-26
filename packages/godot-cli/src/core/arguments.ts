@@ -255,6 +255,23 @@ function parserOptions(properties: Fields): {
   return { options, names }
 }
 
+// The flags every operation takes: cli.ts takes --json, --quiet and --project out before parsing,
+// and command.ts answers --help and --schema.
+const globalFlags = ['--json', '--quiet', '--project', '--help', '--schema']
+
+/**
+ * Every flag `op`'s command line takes before its --, as its parser accepts them: each field's, by
+ * its name and its kebab-case spelling, --input and the global flags. A --no-<name> is one only
+ * where a field is named so.
+ *
+ * @param op - The operation.
+ * @returns The flags, each with its leading --.
+ */
+export function acceptedFlags(op: Operation): ReadonlySet<string> {
+  const { options } = parserOptions(fields(op))
+  return new Set([...globalFlags, ...Object.keys(options).map((name) => `--${name}`)])
+}
+
 function withOptions(
   input: Input,
   properties: Fields,
