@@ -13,9 +13,11 @@ import {
   isStale,
   localMachine,
   newOwner,
+  ownerOf,
   readOwner,
   reapRecord,
   recoverLock,
+  refusalError,
   releaseLock,
   takeLock,
   ToolError,
@@ -147,11 +149,11 @@ export async function claim(
       } catch (error) {
         if (!(error instanceof ToolError) || error.code !== 'RESOURCE_BUSY' || inClaim) throw error
         const current = readOwner(directory)
-        throw new ToolError(
-          'RESOURCE_BUSY',
-          `${command} took its turn on the GPU but could not take its checkout lease back within ${backstop >= 60_000 ? `${Math.round(backstop / 60_000)} min` : `${backstop / 1000} s`}: ${ownerNotice(current, directory).holds}. Most likely that holder is a long run (a gate, a long job): run ${command} again once it ends. Should it instead be waiting on this run, a lock cycle, cancel one of the two (job cancel).`,
-          current ?? null,
-          { retryable: true },
+        const within = backstop >= 60_000 ? `${Math.round(backstop / 60_000)} min` : `${backstop / 1000} s`
+        throw busy(
+          { current, directory },
+          `${command} took its turn on the GPU but could not take its checkout lease back within ${within}: ${ownerNotice(current, directory).holds}.`,
+          `Most likely that holder is a long run (a gate, a long job): run ${command} again once it ends. Should it instead be waiting on this run, a lock cycle, cancel one of the two (job cancel).`,
         )
       }
       held = true
@@ -219,17 +221,33 @@ function refusal(
   const { command } = owner
   const notice = ownerNotice(current, directory)
   if (inClaim)
-    return new ToolError(
-      'RESOURCE_BUSY',
-      `${command} failed and did nothing: it runs inside an engine run's memory claim, which waits for nothing, so it may not wait for the checkout lease, and ${current ? notice.holds : 'other launches are queued for it'}. Run ${command} outside that engine run, or in a worktree of its own.`,
-      current ?? null,
-      { retryable: true },
+    return busy(
+      { current, directory },
+      `${command} failed and did nothing: it runs inside an engine run's memory claim, which waits for nothing, so it may not wait for the checkout lease, and ${current ? notice.holds : 'other launches are queued for it'}.`,
+      `Run ${command} outside that engine run, or in a worktree of its own.`,
     )
-  return new ToolError(
+  return busy(
+    { current, directory },
+    `${command} failed and did nothing: ${notice.holds}, and it was not freed within ${Math.round(waitMs / 1000)} s.`,
+    `${notice.advice}, then run ${command} again; a checkout runs one such operation at a time, so for runs at once use a worktree each, or queue this one behind with job start.`,
+  )
+}
+
+/**
+ * The checkout lease refused, retryable: `why`, then `instead`, naming its holder `current` (with
+ * its owner's fields, which readers before admission read).
+ */
+function busy(
+  { current, directory }: Readonly<{ current: Owner | undefined; directory: string }>,
+  why: string,
+  instead: string,
+): ToolError {
+  const heldBy = current === undefined ? [] : [ownerOf(current, directory)]
+  return refusalError(
     'RESOURCE_BUSY',
-    `${command} failed and did nothing: ${notice.holds}, and it was not freed within ${Math.round(waitMs / 1000)} s. ${notice.advice}, then run ${command} again; a checkout runs one such operation at a time, so for runs at once use a worktree each, or queue this one behind with job start.`,
-    current ?? null,
-    { retryable: true },
+    `${why} ${instead}`,
+    { refused: 'the checkout lease', heldBy, instead },
+    { ...(current === undefined ? {} : { legacy: current }), retryable: true },
   )
 }
 
