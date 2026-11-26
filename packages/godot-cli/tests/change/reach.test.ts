@@ -80,8 +80,7 @@ it("a submodule's new commit reaches everything, as the files it changes go unna
   const head = git(f.ws.root, ['rev-parse', 'HEAD'])
   git(f.ws.root, ['update-index', '--add', '--cacheinfo', `160000,${head},vendor/rules`])
   git(f.ws.root, ['commit', '-qm', 'rules'])
-  // A gitlink no checkout populates differs only between commits.
-  const reach = reachOf(f.ws, setOf(f, { kind: 'between', from: head, to: 'HEAD' }))
+  const reach = reachOf(f.ws, setOf(f, { kind: 'since', ref: head }))
   expect(summary(reach)).toMatch(/^everything: .*vendor\/rules.*submodule/u)
 })
 
