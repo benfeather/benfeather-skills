@@ -1,18 +1,13 @@
-// A merge's pull and refresh: the main checkout fast-forwards to the merged PR, then the open editor
-// rereads the merged files, or the project imports them.
+// A merge's refresh once its pull lands: the open editor rereads the merged files, or the project
+// imports them, by the merged toolkit when the merge changed it.
 
-import { join } from 'node:path'
+import { ToolError } from 'dev-runtime'
 
-import { changeSet, git, ToolError } from 'dev-runtime'
-
-import { claim } from '../../core/claim.ts'
-import { withTurn } from '../../core/engine-admission.ts'
 import type { Context } from '../../core/operations.ts'
 import { openEditors, refreshOrRestartEditor } from '../../editor/editor.ts'
 import { importProject } from '../../engine/godot.ts'
 import { freshResult } from '../../mcp/fresh.ts'
-import { gitStep, tail } from './merge-steps.ts'
-import type { MergeInput, MergeRefresh, MergeReport } from './merge-target.ts'
+import type { MergeRefresh } from './merge-target.ts'
 
 /** Whether a merge changed the code or profile this process loaded. */
 const changesToolkit = (changed: readonly string[]) =>
@@ -39,7 +34,7 @@ async function freshRefresh(
 }
 
 /** Has the editor reread the merged files, or the project import them. */
-async function refreshAfterMerge(
+export async function refreshAfterMerge(
   ctx: Context,
   changed: readonly string[],
   classWaitMs: number,
@@ -56,62 +51,5 @@ async function refreshAfterMerge(
       failed:
         error instanceof ToolError ? { code: error.code, message: error.message } : String(error),
     }
-  }
-}
-
-/**
- * Fetches the remote's branch into its remote-tracking ref, then fast-forwards the checked-out
- * branch to it: unlike git pull, whose fetch may move the checked-out branch under its own feet.
- */
-async function fastForward(ctx: Context, report: MergeReport) {
-  const fetched = await gitStep(ctx, ctx.ws.root, ['fetch', report.remote], 'git_fetch_merged')
-  if (fetched.exitCode !== 0) return fetched
-  return gitStep(
-    ctx,
-    ctx.ws.root,
-    ['merge', '--ff-only', '--no-edit', `${report.remote}/${report.into}`],
-    'git_pull',
-  )
-}
-
-/** Fast-forwards the main checkout to the merged PR under the checkout lease, then refreshes. */
-export async function pullMerged(
-  ctx: Context,
-  input: MergeInput,
-  report: MergeReport,
-): Promise<MergeReport> {
-  const held = await claim(
-    join(ctx.ws.state, 'locks/workspace'),
-    'merge',
-    ctx.signal,
-    input.wait * 1000,
-  )
-  try {
-    const from = git(ctx.ws.root, ['rev-parse', 'HEAD'])
-    const result = await fastForward(ctx, report)
-    if (result.exitCode !== 0)
-      throw new ToolError(
-        'PULL_FAILED',
-        `The PR is merged, but ${report.into} didn't fast-forward to ${report.remote}/${report.into}: land its own commits as a PR, git pull, then run merge ${report.branch} again to clean up.`,
-        { ...report, output: tail(result.output) },
-      )
-    ctx.job?.adoptSources()
-    const to = git(ctx.ws.root, ['rev-parse', 'HEAD'])
-    const changed = changeSet(ctx.ws, { kind: 'between', from, to }).paths.map(
-      (change) => change.path,
-    )
-    // In a turn holding the lease, so the fresh process that refreshes takes it as handed over.
-    const refresh = input.noRefresh
-      ? null
-      : await withTurn({ ...ctx, checkout: held }, { operation: 'merge' }, (now) =>
-          refreshAfterMerge(now, changed, input.classWait * 1000),
-        )
-    const next =
-      input.noRefresh && changed.length > 0
-        ? `Pulled without a refresh: run extensions_refresh, editor_refresh on ${changed.join(' ')} and editor_wait_for_idle yourself.`
-        : report.next
-    return { ...report, pulled: { from, to }, refresh, next }
-  } finally {
-    held.release()
   }
 }

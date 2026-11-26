@@ -4,7 +4,7 @@ import { define, type Context } from '../../core/operations.ts'
 import { closeIssues } from './merge-close.ts'
 import { forget, gatherEvidence, givesNew, keep, recallInput } from './merge-fields.ts'
 import { awaitsHuman, checkPrFields, ensurePr, mergePr, signOffLabel } from './merge-pr.ts'
-import { pullMerged } from './merge-refresh.ts'
+import { pullMerged } from './merge-pull.ts'
 import { pruneLanded, removeMerged } from './merge-remove.ts'
 import { assertUntouched, fetchLanded, pushChecked, updateBranch } from './merge-steps.ts'
 import {
