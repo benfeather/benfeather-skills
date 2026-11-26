@@ -7,7 +7,7 @@
 import { grantAdmission, takeAll } from './admission-grant.ts'
 import { rememberAdmission, scopeOf } from './admission-scope.ts'
 import { admissionStep, type AdmissionStep } from './admission-step.ts'
-import type { Admission, Run, Started } from './admission-types.ts'
+import type { Admission, Run, StartedProcess } from './admission-types.ts'
 import { checkRun } from './check-run.ts'
 
 export type {
@@ -20,13 +20,13 @@ export type {
   MemoryClaim,
   Render,
   Run,
-  Started,
+  StartedProcess,
 } from './admission-types.ts'
 export type { GpuCard } from './gpu-card.ts'
 export type { Holder, Refusal, RefusalCode } from './refusal.ts'
 
 /** Whether a launch's result names the process its grants pass to. */
-const isStarted = (value: unknown): value is Started =>
+const isStarted = (value: unknown): value is StartedProcess =>
   typeof value === 'object' && value !== null && 'pid' in value && typeof value.pid === 'number'
 
 /**
@@ -44,7 +44,7 @@ const isStarted = (value: unknown): value is Started =>
  * MEMORY_FLOOR_UNREACHABLE or INVALID_ARGUMENT; or the reason of the caller's signal or the job's
  * cancellation.
  */
-export function admit<T extends Started>(
+export function admit<T extends StartedProcess>(
   ws: AdmissionStep['ws'],
   run: Run & Readonly<{ holder: 'started' }>,
   launch: (held: Admission) => Promise<T>,

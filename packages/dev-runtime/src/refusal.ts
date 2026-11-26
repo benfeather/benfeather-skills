@@ -19,10 +19,12 @@ export type Holder = Readonly<{
  */
 export type Refusal = Readonly<{ refused: string; heldBy: readonly Holder[]; instead: string }>
 
-/** Every code a refusal fails with; a busy one names who holds what it was refused. */
+/**
+ * Every code admission refuses with; a busy one names who holds what it was refused. No admission
+ * deadlocks on engine slots: a run with engines holds a memory claim, inside which nothing queues.
+ */
 export type RefusalCode =
   | 'RESOURCE_BUSY'
-  | 'SLOTS_DEADLOCK'
   | 'BUDGET_CONFLICT'
   | 'GPU_NOT_INHERITED'
   | 'GPU_NOT_EXCLUSIVE'
@@ -56,7 +58,8 @@ export const ownerOf = (
  * before admission read.
  */
 export function refusalError(
-  code: RefusalCode,
+  // SLOTS_DEADLOCK: takeSlots' nested launches may still queue inside one another.
+  code: RefusalCode | 'SLOTS_DEADLOCK',
   message: string,
   refusal: Refusal,
   options: Readonly<{ legacy?: object; retryable?: boolean }> = {},

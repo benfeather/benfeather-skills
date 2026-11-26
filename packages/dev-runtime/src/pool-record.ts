@@ -57,7 +57,7 @@ export type PoolRecord = SlotHolder & { readonly stale?: true }
  * amount still counts.
  */
 const identitySchema = z.looseObject({
-  token: z.unknown(),
+  token: z.unknown().optional(),
   pid: z.number().int().positive(),
   identity: z.string(),
 })

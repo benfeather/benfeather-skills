@@ -66,7 +66,7 @@ export type {
   RefusalCode,
   Render,
   Run,
-  Started,
+  StartedProcess,
 } from './admission.ts'
 export { runAdmitted } from './admitted-run.ts'
 export type { AdmittedOptions } from './admitted-run.ts'

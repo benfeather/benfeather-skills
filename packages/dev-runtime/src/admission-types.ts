@@ -82,11 +82,11 @@ export type Run = Readonly<{
   readsImport: boolean
   /** Never: it registers over the pools' size at once rather than queue (play, ADR 0005). */
   queue: 'wait' | 'never'
-  /** Started: its grants pass to the process its launch returns, held until that exits. */
+  /** StartedProcess: its grants pass to the process its launch returns, held until that exits. */
   holder?: 'call' | 'started' | undefined
   /** The admission it is nested in, or a root caller. */
   inside: Admission | Caller
 }>
 
 /** What a launch whose run is `holder: 'started'` returns: the process its grants pass to. */
-export type Started = Readonly<{ pid: number }>
+export type StartedProcess = Readonly<{ pid: number }>
