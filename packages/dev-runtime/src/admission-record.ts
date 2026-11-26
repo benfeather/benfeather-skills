@@ -10,6 +10,7 @@ import { z } from 'zod'
 import { holdRecord } from './hold-record.ts'
 import { holderGone } from './holder-gone.ts'
 import { processRecord } from './process-record.ts'
+import { poolsRoot } from './slot-pool.ts'
 
 /** The variable naming the admission a process runs inside: the one grant handover. */
 export const admissionVariable = 'DEV_RUNTIME_ADMISSION'
@@ -77,3 +78,7 @@ export function liveAdmission(
   if (!parsed.success || parsed.data.token !== token) return undefined
   return holderGone(path, parsed.data) ? undefined : parsed.data
 }
+
+/** Whether this process runs inside an admission, on the machine's pools, that holds engine memory. */
+export const inMemoryClaim = (): boolean =>
+  liveAdmission(poolsRoot(), process.env)?.memory !== undefined

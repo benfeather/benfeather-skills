@@ -1,19 +1,10 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import {
-  mkdirSync,
-  openSync,
-  closeSync,
-  readFileSync,
-  mkdtempSync,
-  writeFileSync,
-  rmSync,
-} from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { readFileSync } from 'node:fs'
 
 import { logTail } from './log-tail.ts'
 import type { ProcessPeak } from './memory-watch.ts'
 import type { MemoryLimit } from './memory.ts'
+import { closeFiles, openLog, readInput } from './process-files.ts'
 import { captureOutput, outputEnd } from './process-output.ts'
 import { childEnvironment, ownProcess, stopSignal } from './process-owner.ts'
 import { controlProcess, stopGroup } from './process-stop.ts'
@@ -80,26 +71,6 @@ export interface ProcessOptions {
   readonly usage?: boolean
 }
 
-function openLog(log: string | undefined): number | undefined {
-  if (log === undefined || log === '') return undefined
-  mkdirSync(dirname(log), { recursive: true })
-  return openSync(log, 'w', 0o600)
-}
-
-interface StaticInput {
-  inputDir: string
-  inputFd: number
-}
-
-function readInput(input: string): StaticInput {
-  // Static stdin uses a file descriptor: Bun's pipe writer can return EPERM in restricted
-  // Linux environments. No shell quoting or transient global input file is involved.
-  const inputDir = mkdtempSync(join(tmpdir(), 'dev-runtime-input-'))
-  const path = join(inputDir, 'stdin')
-  writeFileSync(path, input, { mode: 0o600 })
-  return { inputDir, inputFd: openSync(path, 'r') }
-}
-
 function start(
   program: string,
   command: readonly string[],
@@ -113,13 +84,6 @@ function start(
     detached: process.platform !== 'win32',
     stdio: [input ?? 'ignore', log ?? 'pipe', log ?? 'pipe'],
   })
-}
-
-function closeFiles(fd: number | undefined, input: Readonly<StaticInput> | undefined): void {
-  if (fd !== undefined) closeSync(fd)
-  if (!input) return
-  closeSync(input.inputFd)
-  rmSync(input.inputDir, { recursive: true, force: true })
 }
 
 /** How the child ended: its exit code (1 when a signal ended it) and that signal, if one did. */
