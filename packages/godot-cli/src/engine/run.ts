@@ -1,8 +1,9 @@
-import { ToolError } from 'dev-runtime'
 import { z } from 'zod'
 
+import { godotArgs } from '../core/godot-args.ts'
 import { define } from '../core/operations.ts'
 import { importCacheNote, ensureImportCache } from './godot.ts'
+import { refuseManagedMode } from './managed-mode.ts'
 import { runEngine } from './run-engine.ts'
 import { engineRunLog, grepPattern, runLines } from './run-output.ts'
 import { engineRunText } from './run-text.ts'
@@ -18,7 +19,7 @@ define({
         .array(z.string())
         .min(1)
         .describe(
-          "Godot's arguments, one word each; a --headless among them keeps the run headless whatever render says. On the CLI give them after -- (engine run -- -s /abs/x.gd); --forward is not a flag.",
+          "Godot's own command line, one word each, read once as Godot reads it: a --headless among its own arguments keeps the run headless whatever render says, its -s or --script names the script, and words after its own -- are the script's. --editor, -e, --import and --export-* are refused for editor start, import and export. On the CLI give them after -- (engine run -- -s /abs/x.gd -- --verbose-log); --forward is not a flag.",
         ),
       timeout: z.coerce
         .number()
@@ -56,17 +57,10 @@ define({
   exclusive: true,
   dev: true,
   handler: async (ctx, input) => {
-    if (
-      input.forward.some(
-        (arg) => ['--editor', '-e', '--import'].includes(arg) || arg.startsWith('--export'),
-      )
-    )
-      throw new ToolError(
-        'USE_MANAGED_OPERATION',
-        'Use import, editor start or export for editor processes.',
-      )
+    const godot = godotArgs(input.forward)
+    refuseManagedMode(godot)
     const importCache = await ensureImportCache(ctx)
-    const result = await runEngine(ctx, input)
+    const result = await runEngine(ctx, { ...input, godot })
     const grep = input.grep === undefined ? undefined : grepPattern(input.grep)
     const text = engineRunLog(result)
     const shown = runLines(text, grep)

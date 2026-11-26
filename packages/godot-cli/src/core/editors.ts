@@ -1,5 +1,7 @@
 import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
-import { dirname, isAbsolute, resolve } from 'node:path'
+import { isAbsolute, resolve } from 'node:path'
+
+import { godotArgs, type GodotArgs } from './godot-args.ts'
 
 // Finds this checkout's Godot editors however they were started: from the toolkit, a shell, a
 // desktop launcher or the project manager. A command line names its project by --path, by a
@@ -14,19 +16,18 @@ function real(path: string): string | null {
   }
 }
 
-function projectOf(args: readonly string[], cwd: string): string | null {
-  const flag = args.indexOf('--path')
-  const file = args.find((arg, i) => i > 0 && arg.endsWith('project.godot'))
-  const given = flag >= 0 ? args[flag + 1] : file === undefined ? '.' : dirname(file)
-  if (given === undefined) return null
+function projectOf(args: GodotArgs, cwd: string): string | null {
+  const given = args.project ?? '.'
   return real(isAbsolute(given) ? given : resolve(cwd, given))
 }
 
-function editorCommand(args: readonly string[], windowed: boolean): boolean {
-  const program = args[0]?.split('/').at(-1)?.toLowerCase() ?? ''
-  if (!program.startsWith('godot')) return false
-  if (!args.includes('--editor') && !args.includes('-e')) return false
-  return !(windowed && args.includes('--headless'))
+// A Godot editor's command line, parsed; null for another program's. A windowed search skips one
+// started --headless.
+function editorArgs(cmdline: readonly string[], windowed: boolean): GodotArgs | null {
+  const program = cmdline[0]?.split('/').at(-1)?.toLowerCase() ?? ''
+  if (!program.startsWith('godot')) return null
+  const args = godotArgs(cmdline.slice(1))
+  return args.mode.kind === 'editor' && !(windowed && args.headless) ? args : null
 }
 
 /** The pid of each Godot editor process (Linux /proc) whose project is this checkout's root. */
@@ -36,8 +37,9 @@ export function checkoutEditors(root: string, windowed = false): number[] {
   const found: number[] = []
   for (const name of readdirSync('/proc').filter((entry) => /^\d+$/u.test(entry))) {
     try {
-      const args = readFileSync(`/proc/${name}/cmdline`, 'utf8').split('\0').filter(Boolean)
-      if (!editorCommand(args, windowed)) continue
+      const cmdline = readFileSync(`/proc/${name}/cmdline`, 'utf8').split('\0').filter(Boolean)
+      const args = editorArgs(cmdline, windowed)
+      if (args === null) continue
       if (projectOf(args, realpathSync(`/proc/${name}/cwd`)) === want) found.push(Number(name))
     } catch {
       /* Processes end while /proc is being scanned. */
@@ -49,10 +51,8 @@ export function checkoutEditors(root: string, windowed = false): number[] {
 /** The port a process's command line gives with --lsp-port, or null. */
 function lspPortOf(pid: number): number | null {
   try {
-    const args = readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0')
-    const flag = args.indexOf('--lsp-port')
-    const port = flag < 0 ? Number.NaN : Number(args[flag + 1])
-    return Number.isInteger(port) && port > 0 ? port : null
+    const cmdline = readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0').filter(Boolean)
+    return godotArgs(cmdline.slice(1)).lspPort ?? null
   } catch {
     // The editor quit while its command line was read.
     return null

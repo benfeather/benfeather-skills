@@ -20,6 +20,7 @@ import { desktopDisplay } from './desktop-display.ts'
 import { checkoutEditors } from './editors.ts'
 import { engineMemory, withEngineSlots } from './engine-limits.ts'
 import { flakeDir, flakeRef } from './flake.ts'
+import { godotArgs } from './godot-args.ts'
 
 export function versionAtLeast(actual: string, minimum: string): boolean {
   const a = actual.replace(/^v/u, '').split('.').map(Number)
@@ -322,7 +323,7 @@ export async function engine(
   const executable = options.env?.['GODOT'] ?? process.env['GODOT'] ?? profile.engine.executable
   await checkEngine(ws, executable, options)
   const command = [executable, ...engineLogArgs(ws, options.log), ...args]
-  const claim = args.includes('--headless') ? 'headless' : 'drawn'
+  const claim = godotArgs(args).headless ? 'headless' : 'drawn'
   const memory = options.memory ?? engineMemory(ws, 1, { claim })
   // One slot of the machine's pool and the run's memory claim; its timeout starts once both are held,
   // and its slotWaitMs is every admission wait before it (withEngineSlots).

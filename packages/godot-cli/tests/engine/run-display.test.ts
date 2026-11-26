@@ -3,10 +3,12 @@ import { join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
+import { godotArgs } from '../../src/core/godot-args.ts'
 import { execute } from '../../src/core/operations.ts'
 import '../../src/registry.ts'
 import { markProvidedDisplay } from '../../src/engine/provided-display.ts'
 import { displayPlan } from '../../src/engine/run-plan.ts'
+import type { Render } from '../../src/engine/visuals.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
 import { fixture, isolation, restoreEnv } from '../support/fixtures.ts'
 
@@ -64,21 +66,21 @@ async function shown(root: string, input: Readonly<Record<string, unknown>> = {}
 }
 
 it('engine run is headless unless render or render run gives it a display', () => {
-  const plain = ['--path', '.']
+  const plain = godotArgs(['--path', '.'])
   const marked = markProvidedDisplay({ DISPLAY: ':7' })
-  expect(displayPlan(plain, desktop).forward).toContain('--headless')
-  expect(displayPlan(plain, marked, 'headless').forward).toContain('--headless')
+  const drawn = (render?: Render, env = {}) => displayPlan(plain, env, render)
+  expect(drawn(undefined, desktop)).toMatchObject({ godot: { headless: true }, render: 'headless' })
+  expect(drawn('headless', marked).godot.headless).toBe(true)
   // --headless after the script's -- is the script's own argument, not Godot's.
-  expect(displayPlan(['-s', 'x.gd', '--', '--headless'], {}).forward[0]).toBe('--headless')
-  expect(displayPlan(['--headless', ...plain], {}, 'software')).toEqual({
-    forward: ['--headless', ...plain],
-    render: 'headless',
-  })
-  expect(displayPlan(plain, desktop, 'software')).toEqual({ forward: plain, render: 'software' })
-  expect(displayPlan(plain, desktop, 'gpu')).toEqual({ forward: plain, render: 'gpu' })
-  expect(displayPlan(plain, marked)).toEqual({ forward: plain, render: 'headless' })
+  expect(displayPlan(godotArgs(['-s', 'x.gd', '--', '--headless']), {}).godot.headless).toBe(true)
+  expect(displayPlan(godotArgs(['--headless', '--path', '.']), {}, 'software').render).toBe(
+    'headless',
+  )
+  expect(drawn('software', desktop)).toEqual({ godot: plain, render: 'software' })
+  expect(drawn('gpu', desktop)).toEqual({ godot: plain, render: 'gpu' })
+  expect(drawn(undefined, marked)).toEqual({ godot: plain, render: 'headless' })
   // A marker left behind by a render run whose DISPLAY was since replaced marks nothing.
-  expect(displayPlan(plain, { ...marked, DISPLAY: ':0' }).forward).toContain('--headless')
+  expect(drawn(undefined, { ...marked, DISPLAY: ':0' }).godot.headless).toBe(true)
 })
 
 it.skipIf(!isolation)(

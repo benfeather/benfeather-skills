@@ -1,5 +1,6 @@
 import type { ProcessResult } from 'dev-runtime'
 
+import { godotWords, type GodotArgs } from '../core/godot-args.ts'
 import { type Context, jobOf } from '../core/operations.ts'
 import { withEngineTurn } from './engine-turn.ts'
 import { displayPlan, throughRunner } from './run-plan.ts'
@@ -8,7 +9,7 @@ import type { Render } from './visuals.ts'
 
 /** An engine run's input, as runEngine needs it. */
 export type EngineRunInput = Readonly<{
-  forward: readonly string[]
+  godot: GodotArgs
   timeout: number
   allowErrors: boolean
   render?: Render | undefined
@@ -19,10 +20,10 @@ export type EngineRunInput = Readonly<{
  * lease for gpu, as it may time frames), stopped at the first line engineRunStop names.
  */
 export function runEngine(ctx: Context, input: EngineRunInput): Promise<ProcessResult> {
-  const plan = displayPlan(input.forward, ctx.env, input.render)
+  const plan = displayPlan(input.godot, ctx.env, input.render)
   return withEngineTurn(ctx, plan.render, true, (turn, draw) => {
-    const { forward, env } = throughRunner(plan.forward, turn.env)
-    return draw(forward, {
+    const { godot, env } = throughRunner(plan.godot, turn.env)
+    return draw(godotWords(godot), {
       env,
       log: jobOf(ctx).log('engine'),
       timeoutMs: input.timeout * 1000,
