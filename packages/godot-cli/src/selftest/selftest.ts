@@ -40,5 +40,5 @@ export function selftest(args: readonly string[], json: boolean): number {
     tearDown(setup)
   }
   console.log(json ? tally.json() : tally.text(fixtureNote(setup, engineVersion())))
-  return tally.counts.FAIL > 0 ? 1 : 0
+  return tally.verdict().outcome === 'passed' ? 0 : 1
 }

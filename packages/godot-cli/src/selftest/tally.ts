@@ -1,7 +1,10 @@
-// The selftest's tally: each check's verdict, and the command a check runs in the fixture.
+// The selftest's tally: each check a case of its verdict, and the command a check runs in the
+// fixture.
 import { join } from 'node:path'
 
 import type { Result } from 'dev-runtime'
+
+import { verdictData, verdictOf, type Case, type Verdict } from '../verdict/verdict.ts'
 
 const cli = join(import.meta.dirname, '../cli.ts')
 const childTimeoutMs = 900_000
@@ -44,10 +47,14 @@ function runCli(root: string, args: readonly string[]): Output {
   return { stdout: child.stdout.toString(), stderr: child.stderr.toString() }
 }
 
-/** The checks' verdicts so far, as counts and one line each, with a failure's command and output. */
+/**
+ * The checks so far, a case each that ran and a count of those skipped, and one line each, with a
+ * failure's command and output.
+ */
 export class Tally implements Checker {
   readonly lines: string[] = []
-  readonly counts: Record<Status, number> = { PASS: 0, FAIL: 0, SKIP: 0 }
+  readonly cases: Case[] = []
+  skipped = 0
 
   readonly root: string
   readonly #run: Run
@@ -58,7 +65,11 @@ export class Tally implements Checker {
   }
 
   record(status: Status, name: string, detail = ''): void {
-    this.counts[status] += 1
+    if (status === 'SKIP') this.skipped += 1
+    else
+      this.cases.push(
+        status === 'PASS' ? { name, ok: true } : { name, ok: false, failure: { point: detail } },
+      )
     this.lines.push(`${status} ${name}${detail === '' ? '' : `: ${detail}`}`)
   }
 
@@ -72,24 +83,28 @@ export class Tally implements Checker {
     return result
   }
 
+  /** The checks' verdict: nothing ran when every check was skipped. */
+  verdict(): Verdict {
+    return verdictOf({ noun: 'check', cases: this.cases })
+  }
+
   /** The verdict and each check, as one JSON line. */
   json(): string {
-    const { PASS: passed, FAIL: failed, SKIP: skipped } = this.counts
+    const verdict = this.verdict()
     return JSON.stringify({
       version: 1,
-      ok: failed === 0,
-      passed,
-      failed,
-      skipped,
+      ok: verdict.outcome === 'passed',
+      ...verdictData(verdict, this.cases),
+      skipped: this.skipped,
       checks: this.lines,
     })
   }
 
   /** The verdict first, then the fixture's note, then each check, as text. */
   text(fixture: string): string {
-    const { PASS: passed, FAIL: failed, SKIP: skipped } = this.counts
+    const verdict = this.verdict()
     return [
-      `${failed > 0 ? 'FAIL' : 'PASS'} selftest: ${passed} passed, ${failed} failed, ${skipped} skipped`,
+      `${verdict.outcome === 'passed' ? 'PASS' : 'FAIL'} selftest: ${verdict.line}; ${this.skipped} skipped`,
       `fixture: ${fixture}`,
       ...this.lines,
     ].join('\n')

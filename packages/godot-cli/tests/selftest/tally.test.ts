@@ -28,14 +28,14 @@ describe('Tally.expect', () => {
       data: () => null,
     })
     expect(result).toEqual(passed)
-    expect(tally.counts).toMatchObject({ PASS: 1, FAIL: 0 })
+    expect(tally.cases).toEqual([{ name: 'doctor reports', ok: true }])
     expect(tally.lines).toEqual(['PASS doctor reports'])
   })
 
   it('passes a failure with the error code the check wants', () => {
     const tally = tallyOf(failed)
     tally.expect('engine run fails', ['engine', 'run'], { ok: false, code: 'ENGINE_ERROR' })
-    expect(tally.counts.PASS).toBe(1)
+    expect(tally.verdict().outcome).toBe('passed')
   })
 
   it.each([
@@ -46,7 +46,7 @@ describe('Tally.expect', () => {
   ])('fails %s, naming it', (_, want, named) => {
     const tally = tallyOf(passed)
     tally.expect('doctor reports', ['doctor'], want)
-    expect(tally.counts.FAIL).toBe(1)
+    expect(tally.verdict().outcome).toBe('failed')
     expect(tally.lines[0]).toMatch(/^FAIL doctor reports: /u)
     expect(tally.lines[0]).toContain(named)
   })
@@ -64,7 +64,7 @@ describe('Tally.expect', () => {
   it('does not judge the data of a failed command', () => {
     const tally = tallyOf(failed)
     tally.expect('engine run fails', ['engine', 'run'], { ok: false, data: () => 'judged' })
-    expect(tally.counts.PASS).toBe(1)
+    expect(tally.verdict().outcome).toBe('passed')
   })
 })
 
@@ -105,7 +105,9 @@ describe('Tally reports', () => {
 
   it('leads the text with the verdict and the fixture, then lists each check', () => {
     const lines = mixed().text('/tmp/fixture (removed)').split('\n')
-    expect(lines[0]).toMatch(/^FAIL selftest: 1 passed, 1 failed, 1 skipped$/u)
+    expect(lines[0]).toMatch(
+      /^FAIL selftest: 1 of 2 checks passed; FAIL doctor fails; ok doctor reports; 1 skipped$/u,
+    )
     expect(lines[1]).toContain('/tmp/fixture (removed)')
     expect(lines).toContain('SKIP test (GUT): no GUT')
   })
@@ -116,14 +118,20 @@ describe('Tally reports', () => {
     expect(tally.text('/tmp/fixture')).toMatch(/^PASS selftest/u)
   })
 
-  it('gives JSON the same verdict, counts and checks', () => {
+  it('gives JSON the same verdict, cases and checks', () => {
     const tally = mixed()
     expect(JSON.parse(tally.json())).toMatchObject({
       ok: false,
-      passed: 1,
-      failed: 1,
+      verdict: { outcome: 'failed' },
       skipped: 1,
       checks: tally.lines,
     })
+  })
+
+  it('fails a selftest whose every check was skipped: nothing ran', () => {
+    const tally = tallyOf(passed)
+    tally.record('SKIP', 'test (GUT)', 'no GUT')
+    expect(tally.verdict().outcome).toBe('nothing ran')
+    expect(tally.text('/tmp/fixture')).toMatch(/^FAIL selftest: nothing ran; 1 skipped/u)
   })
 })
