@@ -1,0 +1,60 @@
+// A run's verdict from its cases: the one place pass or fail, the tally line and the failure text
+// are decided (GLOSSARY.md: case, verdict, empty run; ADR 0001).
+import { ToolError } from 'dev-runtime'
+
+import type { Case, Run, Verdict, Outcome } from './case.ts'
+import { failureText, tallyOf } from './verdict-text.ts'
+
+export type { Case, Failure, Outcome, Run, Verdict } from './case.ts'
+
+/** How many cases a run reported, the unnamed passes included. */
+const reported = (run: Run): number => run.cases.length + (run.passedUnnamed ?? 0)
+
+function outcomeOf(run: Run, failures: readonly Case[]): Outcome {
+  if (reported(run) === 0) return 'nothing ran'
+  return failures.length > 0 || reported(run) < (run.expected ?? 0) ? 'failed' : 'passed'
+}
+
+/**
+ * The verdict of `run`: nothing ran when it reported no case, failed when a case failed or it
+ * reported fewer than it expected, else passed.
+ *
+ * @param run - The run's cases and what it meant to run
+ * @returns Its outcome, tally line, failed cases and failure text
+ */
+export function verdictOf(run: Run): Verdict {
+  const failures = run.cases.filter((c) => !c.ok)
+  const outcome = outcomeOf(run, failures)
+  const line = tallyOf(run, outcome)
+  return { outcome, line, failures, text: failureText(line, failures) }
+}
+
+/**
+ * The verdict of `run` when it may stand: passed, or nothing ran for the reason a selection by
+ * change gave. A failure's message is the verdict's text, and its details carry the verdict's
+ * outcome and line with every case, as a pass's data does.
+ *
+ * @param run - The run's cases and what it meant to run
+ * @param code - The ToolError code the operation fails with
+ * @returns The verdict
+ * @throws `code` for a failed run, and for one in which nothing ran without `nothingToRun`
+ */
+export function requireVerdict(run: Run, code: string): Verdict {
+  const verdict = verdictOf(run)
+  const stands =
+    verdict.outcome === 'passed' ||
+    (verdict.outcome === 'nothing ran' && (run.nothingToRun ?? '') !== '')
+  if (!stands) throw new ToolError(code, verdict.text, verdictData(verdict, run.cases))
+  return verdict
+}
+
+/**
+ * What a result carries of its verdict, in a pass's data and a failure's details alike: its
+ * outcome and line, which the job views read, and every case.
+ */
+export function verdictData(
+  verdict: Verdict,
+  cases: readonly Case[],
+): { readonly verdict: Pick<Verdict, 'outcome' | 'line'>; readonly cases: readonly Case[] } {
+  return { verdict: { outcome: verdict.outcome, line: verdict.line }, cases }
+}
