@@ -44,43 +44,60 @@ export type Granted = Readonly<{
   release: () => void
 }>
 
-/**
- * The admission a launch is given, recorded where a process started inside it finds it, its note
- * said to the caller's job log.
- */
-export function grantAdmission(step: AdmissionStep, taken: Taken): Granted {
-  const { run, parent, caller } = step
-  const token = randomUUID()
-  const record = {
-    token,
+/** What the admission covers, as a process started inside it reads it back. */
+function recordOf(step: AdmissionStep, taken: Taken): AdmissionRecord {
+  const { run, parent } = step
+  const { gpu, engines } = taken
+  return {
+    token: randomUUID(),
     ...processRecord(process.pid),
     operation: run.operation,
     job: step.request.job?.record.id ?? null,
     checkout: step.ws.root,
     since: new Date().toISOString(),
-    ...(taken.gpu.held === undefined ? {} : { gpu: taken.gpu.held }),
-    ...optional('slots', taken.engines.slots?.token ?? parent?.slots),
-    ...optional('memory', taken.engines.memory?.token ?? parent?.memory),
+    ...(gpu.held === undefined ? {} : { gpu: gpu.held }),
+    ...optional('slots', engines.slots?.token ?? parent?.slots),
+    ...optional('memory', engines.memory?.token ?? parent?.memory),
     lease: run.readsImport || parent?.lease === true,
   }
-  const notes = [taken.gpu.grant?.note, taken.engines.slots?.note, taken.engines.memory?.note]
-  const note = notes.filter((each) => each !== undefined).join(' ')
-  // Said before the launch, so a claim over the whole pool reaches its job's log however it ends.
-  if (note !== '') sayNote(caller.env, note)
+}
+
+/** The notes of every grant capped to its pool, as one. */
+const noteOf = ({ gpu, engines }: Taken): string =>
+  [gpu.grant?.note, engines.slots?.note, engines.memory?.note]
+    .filter((each) => each !== undefined)
+    .join(' ')
+
+/** What the launch is given: the environment naming `record`, its grant, waits and note. */
+function admissionOf(step: AdmissionStep, taken: Taken, record: AdmissionRecord): Admission {
+  const { run, caller } = step
+  const note = noteOf(taken)
   const base = 'machine' in run.inside ? caller.env : run.inside.env
-  const admission: Admission = {
-    env: { ...base, [admissionVariable]: token },
+  return {
+    env: { ...base, [admissionVariable]: record.token },
     granted: { render: run.render ?? 'headless', timed: taken.gpu.held?.timed === true },
     waitedMs: (taken.gpu.grant?.waitedMs ?? 0) + taken.engines.waitedMs,
     ...(note === '' ? {} : { note }),
   }
+}
+
+/**
+ * The admission a launch is given, recorded where a process started inside it finds it, its note
+ * said to the caller's job log.
+ */
+export function grantAdmission(step: AdmissionStep, taken: Taken): Granted {
+  const { pools } = step.caller.machine
+  const record = recordOf(step, taken)
+  const admission = admissionOf(step, taken, record)
+  // Said before the launch, so a claim over the whole pool reaches its job's log however it ends.
+  if (admission.note !== undefined) sayNote(step.caller.env, admission.note)
   const grants = ownGrants(taken)
   const releaseGrants = () => {
     for (const each of grants.toReversed()) each.release()
   }
   let forget: () => void
   try {
-    forget = writeAdmission(caller.machine.pools, record)
+    forget = writeAdmission(pools, record)
   } catch (error) {
     releaseGrants()
     throw error
@@ -90,7 +107,7 @@ export function grantAdmission(step: AdmissionStep, taken: Taken): Granted {
     record,
     pass: (pid) => {
       for (const each of grants) each.reown(pid)
-      reownAdmission(caller.machine.pools, record, pid)
+      reownAdmission(pools, record, pid)
     },
     release: () => {
       forget()

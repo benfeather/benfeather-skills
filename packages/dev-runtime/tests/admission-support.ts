@@ -34,7 +34,7 @@ export function scratch(): Workspace {
  * The floor every caller here sets: 1 GB, under the fake machine's figures unless a test lowers
  * them.
  */
-export const floor = { floorGB: 1, setting: 'engine.memoryFloorGB', advice: 'See doctor.' }
+const floor = { floorGB: 1, setting: 'engine.memoryFloorGB', advice: 'See doctor.' }
 
 /**
  * A root caller on a fake machine: two engine slots, a GPU lease of two and an 8 GB memory budget

@@ -10,12 +10,16 @@ import { refusalError } from './refusal.ts'
 export type Scope = Readonly<{ caller: Caller; parent: AdmissionRecord | undefined }>
 
 /** An admission this process granted: its scope's caller, its record, and whether it is held. */
-type Granted = Readonly<{ caller: Caller; record: AdmissionRecord; held: () => boolean }>
+export type GrantedEntry = Readonly<{
+  caller: Caller
+  record: AdmissionRecord
+  held: () => boolean
+}>
 
-const granted = new WeakMap<Admission | Caller, Granted>()
+const granted = new WeakMap<Admission | Caller, GrantedEntry>()
 
 /** Remembers `admission` as granted, so a run nested in it finds its caller and what it covers. */
-export function rememberAdmission(admission: Admission, entry: Granted): void {
+export function rememberAdmission(admission: Admission, entry: GrantedEntry): void {
   granted.set(admission, entry)
 }
 

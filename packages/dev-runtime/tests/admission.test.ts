@@ -22,6 +22,12 @@ import {
 /** A GPU holder record as a build before #230 read it: its slots alone. */
 const legacyRecord = z.looseObject({ slots: z.number() })
 
+/** An environment's set variables. */
+const stringsOf = (env: Readonly<Record<string, string | undefined>>): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined),
+  )
+
 /** A run of one headless engine, inside `inside`. */
 const engineRun = (inside: Run['inside'], extra: Partial<CallRun> = {}): CallRun => ({
   operation: 'test',
@@ -50,6 +56,31 @@ it('a run nested in an admission takes only what that one lacks, waiting for not
     admit(ws, engineRun(held), (inner) => Promise.resolve(inner.waitedMs)),
   )
   expect(nested).toBe(0)
+})
+
+it('a root caller whose environment names a live admission takes only what it lacks', async () => {
+  const ws = scratch()
+  const root = caller({ env: { GODOT_DEV_SLOTS: '1' } })
+  const waited = await admit(ws, engineRun(root), (held) => {
+    const child = caller({ env: { GODOT_DEV_SLOTS: '1', ...stringsOf(held.env) } })
+    return admit(ws, engineRun(child), (inner) => Promise.resolve(inner.waitedMs))
+  })
+  expect(waited).toBe(0)
+})
+
+it('a root caller whose environment names an ended admission takes its own', async () => {
+  const ws = scratch()
+  const root = caller({ env: { GODOT_DEV_SLOTS: '1' } })
+  const ended = await admit(ws, engineRun(root), (held) => Promise.resolve(held.env))
+  const after = caller({ env: { GODOT_DEV_SLOTS: '1', ...stringsOf(ended) } })
+  const other = parked()
+  const holding = admit(ws, { ...engineRun(root), operation: 'bake' }, () => other.wait)
+  await expect.poll(() => readdirSync(join(poolDirectory(ws, pools()), 'holders'))).toHaveLength(1)
+  await expect(admit(ws, engineRun(after), () => Promise.resolve())).rejects.toMatchObject({
+    code: 'RESOURCE_BUSY',
+  })
+  other.free()
+  await holding
 })
 
 it('a run is refused while another holds the pool, naming it, and admitted once it ends', async () => {

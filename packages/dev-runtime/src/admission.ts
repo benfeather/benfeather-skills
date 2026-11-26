@@ -15,7 +15,6 @@ export type {
   Caller,
   CheckoutLease,
   Engine,
-  Env,
   Machine,
   MemoryClaim,
   Render,
