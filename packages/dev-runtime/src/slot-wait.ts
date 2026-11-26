@@ -139,7 +139,7 @@ function gaveUp(
   return refusalError(
     'RESOURCE_BUSY',
     `${me.operation} gave up after waiting ${Math.round(ms / 1000)} s for ${waiter.wanted}, which ${describeHolders(waiter.ws, holders, waiter.measure)} hold${queuedNote(ahead, waiter.measure)}.${why} ${instead}`,
-    { refused: waiter.wanted, heldBy: [...holders, ...ahead].map(holderOf), instead },
+    { refused: waiter.wanted, heldBy: [...holders, ...ahead].map((h) => holderOf(h)), instead },
     {
       legacy: {
         wants: me.slots,

@@ -57,7 +57,7 @@ export type PoolRecord = SlotHolder & { readonly stale?: true }
  * amount still counts.
  */
 const identitySchema = z.looseObject({
-  token: z.string().optional().catch(undefined),
+  token: z.unknown(),
   pid: z.number().int().positive(),
   identity: z.string(),
 })
@@ -83,7 +83,7 @@ function recordOf(raw: unknown, named: string): SlotHolder | undefined {
   const { token, pid, identity, ...rest } = parsed.data
   const budget = budgetSchema.safeParse(rest['budget'])
   return {
-    token: token ?? named,
+    token: typeof token === 'string' ? token : named,
     pid,
     identity,
     ...(typeof rest['namespace'] === 'string' ? { namespace: rest['namespace'] } : {}),

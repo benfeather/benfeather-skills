@@ -54,7 +54,7 @@ export function checkDeadlock(
     `Engine slot deadlock: ${me.operation} wants ${me.slots} more of the pool's ${size} slots, but ${describeHolders(ws, holders, entry)} hold ${held}, and each waits on a launch queued inside it, so none will be given back. This launch fails so the others can go on. ${instead}`,
     {
       refused: `${me.slots} more of the pool's ${size} engine slots`,
-      heldBy: holders.map(holderOf),
+      heldBy: holders.map((h) => holderOf(h)),
       instead,
     },
     { legacy: { size, held, wants: me.slots, queued: queue.length } },

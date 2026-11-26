@@ -39,7 +39,7 @@ export function settleBudget(
     `${me.operation} judges the pool by ${entry.amount(mine.size)} (${mine.source}), but ${describeHolders(entry.ws, differ, entry)} judge it by ${entry.amount(theirs.size)} (${theirs.source}): every run at once must share one budget. ${instead}`,
     {
       refused: `engine memory judged by ${entry.amount(mine.size)} (${mine.source})`,
-      heldBy: differ.map(holderOf),
+      heldBy: differ.map((h) => holderOf(h)),
       instead,
     },
     { legacy: { size: mine.size, source: mine.source, active: theirs }, retryable: true },

@@ -49,6 +49,12 @@ export function holderRecord(
   }
 }
 
+/** `record` given to process `pid`: it names that process, so it is held until that one exits. */
+export const ownedBy = (record: SlotHolder, pid: number): SlotHolder => ({
+  ...record,
+  ...processRecord(pid),
+})
+
 /**
  * Whether a launch whose processes see `env` (else this process's environment) runs inside a live
  * memory claim: an engine's, which waits for nothing, so a launch inside it takes what is free or
