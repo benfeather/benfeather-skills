@@ -5,7 +5,8 @@
 import { admit, type Admission, type Engine, type Run, type Workspace } from 'dev-runtime'
 import { fakeMachine, type FakeMachineOptions } from 'dev-runtime/testing'
 
-import { engineCaller, type AdmissionContext } from '../../src/core/engine-admission.ts'
+import { claim } from '../../src/core/claim.ts'
+import { engineCaller, withTurn, type AdmissionContext } from '../../src/core/engine-admission.ts'
 import { engineClaims } from '../../src/core/engine-limits.ts'
 
 /** The test's own pools folder (pools.ts points GODOT_DEV_SLOTS_DIR at one a test). */
@@ -75,3 +76,33 @@ export async function holdAdmission(ws: Workspace, run: HeldRun): Promise<Held> 
 /** Holds the whole GPU lease from a render run in `ws`, as `render run --mode gpu` does. */
 export const holdGpu = (ws: Workspace): Promise<Held> =>
   holdAdmission(ws, { operation: 'render run', render: 'gpu', timed: true })
+
+/**
+ * Holds the checkout lease at `directory` (`ws`'s) in an exclusive operation's turn, as image
+ * compare-builds does: a godot-dev command started in `held.env` takes the lease as handed over.
+ */
+export async function holdTurn(
+  ws: Workspace,
+  directory: string,
+  operation = 'image compare-builds',
+): Promise<Held> {
+  const lease = await claim(directory, operation)
+  const granted = Promise.withResolvers<Admission>()
+  const done = Promise.withResolvers<undefined>()
+  const turn = withTurn(rootContext(ws, { checkout: lease }), { operation }, (_now, held) => {
+    granted.resolve(held)
+    return done.promise
+  })
+  turn.catch((error: unknown) => {
+    granted.reject(error)
+  })
+  const held = await granted.promise
+  return {
+    held,
+    release: async () => {
+      done.resolve(undefined)
+      await turn
+      lease.release()
+    },
+  }
+}

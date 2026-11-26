@@ -3,7 +3,7 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { admit, gpuPool, readOwner, type Admission } from 'dev-runtime'
+import { admit, gpuPool, readOwner } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { claim } from '../../src/core/claim.ts'
@@ -13,6 +13,7 @@ import {
   headlessEngine,
   holdAdmission,
   holdGpu,
+  holdTurn,
   rootContext,
   type Held,
 } from '../support/admissions.ts'
@@ -103,35 +104,9 @@ it('an own-lease run under a parent holding a Godot slot but no GPU (render run 
   checkout.release()
 })
 
-/** An exclusive operation's turn in `ws` holding the lease at `directory`, as compare builds runs. */
-async function exclusiveTurn(
-  ws: AdmissionContext['ws'],
-  directory: string,
-): Promise<Readonly<{ held: Admission; release: () => Promise<void> }>> {
-  const parent = await claim(directory, 'image compare-builds')
-  const granted = Promise.withResolvers<Admission>()
-  const done = Promise.withResolvers<undefined>()
-  const turn = withTurn(
-    rootContext(ws, { checkout: parent }),
-    { operation: 'image compare-builds' },
-    (_now, held) => {
-      granted.resolve(held)
-      return done.promise
-    },
-  )
-  const held = await granted.promise
-  const release = async () => {
-    done.resolve(undefined)
-    await turn
-    parent.release()
-  }
-  cleanup.push(release)
-  return { held, release }
-}
-
 it('an exclusive child given the checkout lease by its parent (engine run under compare builds) fails at once, the lease kept', async () => {
   const { f, directory } = setup()
-  const parent = await exclusiveTurn(f.ws, directory)
+  const parent = await kept(holdTurn(f.ws, directory))
   const token = readOwner(directory)?.token
   await kept(holdGpu(fixture().ws))
   vi.stubEnv('DEV_RUNTIME_ADMISSION', parent.held.env['DEV_RUNTIME_ADMISSION'])
@@ -151,7 +126,7 @@ it('an exclusive child given the checkout lease by its parent (engine run under 
 
 it('a run whose environment names an admission that has ended waits for the GPU as a root run', async () => {
   const { f, directory } = setup()
-  const gone = await exclusiveTurn(f.ws, directory)
+  const gone = await holdTurn(f.ws, directory)
   await gone.release()
   const gpu = await kept(holdGpu(fixture().ws))
   const drawing = withTurn(

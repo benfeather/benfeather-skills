@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 
 import { renderChoice, runRender } from '../../src/scenario/plan.ts'
-import { runSlots } from '../../src/workers/scenario.ts'
+import { scenarioEngines } from '../../src/workers/scenario.ts'
 import '../../src/engine/runs.ts'
 import '../../src/scenario/scenarios.ts'
 import { isolation, defined, poll } from '../support/fixtures.ts'
@@ -163,11 +163,25 @@ it("a recipe can pin its clients headless, and a run's own headlessClients overr
   expect(drawn.data).toMatchObject([{ recipe: { headlessClients: false } }])
 })
 
-it('a run takes a slot a copy, and two a copy drawn in software', () => {
-  expect(runSlots({ alone: true, early: 0 }, 'headless')).toBe(1)
-  expect(runSlots({ alone: false, early: 1 }, 'gpu')).toBe(3)
-  expect(runSlots({ alone: false, early: 0 }, 'software')).toBe(4)
-  expect(runSlots({ alone: false, early: 0 }, 'software', true)).toBe(3)
+it('a run takes a slot a copy, and two a copy drawn in software', async () => {
+  const { fixture } = await import('../support/fixtures.ts')
+  const f = fixture()
+  cleanup.push(f.ws.root)
+  const { recipe } = work('', {})
+  const slots = (
+    shape: Readonly<{ alone: boolean; early: number }>,
+    render: 'headless' | 'gpu' | 'software',
+    headlessClients = false,
+  ) =>
+    scenarioEngines(f.ws, {
+      recipe: { ...recipe, ...shape },
+      render,
+      ...(headlessClients ? { headlessClients: true as const } : {}),
+    }).reduce((sum, engine) => sum + (engine.slots ?? 1), 0)
+  expect(slots({ alone: true, early: 0 }, 'headless')).toBe(1)
+  expect(slots({ alone: false, early: 1 }, 'gpu')).toBe(3)
+  expect(slots({ alone: false, early: 0 }, 'software')).toBe(4)
+  expect(slots({ alone: false, early: 0 }, 'software', true)).toBe(3)
 })
 
 it('an unregistered driver path plays with default options, or the ones given', async () => {

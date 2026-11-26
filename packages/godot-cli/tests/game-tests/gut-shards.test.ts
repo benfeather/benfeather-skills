@@ -2,40 +2,55 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { withSlots } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import type * as EngineLimits from '../../src/core/engine-limits.ts'
-import { godotPool } from '../../src/core/engine-limits.ts'
+import type * as Environment from '../../src/core/environment.ts'
 import { execute } from '../../src/core/operations.ts'
 import { type ChildRun, type ChildStep, childPass } from '../../src/extensions/merge/merge-child.ts'
 import '../../src/registry.ts'
+import { holdAdmission } from '../support/admissions.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
 import { defined, isolation, useFixtures } from '../support/fixtures.ts'
 import { caseNames, passedTests } from '../support/gut-run.ts'
 
 /**
- * The launch, by its log's name, whose slot claim waits for `ready` and then claims with no wait,
- * so a busy pool refuses it at once: a hold at the boundary to the machine's pool.
+ * The launch, by its log's name, whose admission waits for `ready` and then admits with no wait
+ * (GODOT_DEV_SLOT_WAIT 0, as a root caller inside the admission it ran in), so a busy pool refuses
+ * it at once: a hold at the boundary to the machine's pool.
  */
 const admission = vi.hoisted(() => ({
   refused: undefined as Readonly<{ log: string; ready: () => Promise<void> }> | undefined,
 }))
-vi.mock('../../src/core/engine-limits.ts', async (importOriginal) => {
-  const real = await importOriginal<typeof EngineLimits>()
+vi.mock('../../src/core/environment.ts', async (importOriginal) => {
+  const real = await importOriginal<typeof Environment>()
   return {
     ...real,
-    withEngineSlots: async (...args: Readonly<Parameters<typeof real.withEngineSlots>>) => {
-      const [ws, count, options, action] = args
+    engine: async (...args: Readonly<Parameters<typeof real.engine>>) => {
+      const [ctx, engineArgs, options] = args
       const { refused } = admission
-      const log = (options as { log?: string }).log
-      if (refused === undefined || log?.endsWith(refused.log) !== true)
-        return real.withEngineSlots(...args)
+      if (refused === undefined || options?.log?.endsWith(refused.log) !== true)
+        return real.engine(...args)
       await refused.ready()
-      return real.withEngineSlots(ws, count, { ...options, waitMs: 0 }, action)
+      // A root caller inside the same admission, so the wait it sets is its own.
+      const { admission: turn, ...root } = ctx
+      const env = { ...(turn?.env ?? ctx.env), GODOT_DEV_SLOT_WAIT: '0' }
+      return real.engine({ ...root, env }, engineArgs, { ...options, env: options.env ?? ctx.env })
     },
   }
 })
+
+/** Holds `slots` engine slots in `ws` from outside the run, as another job would. */
+const holdSlots = (ws: Parameters<typeof holdAdmission>[0], slots: number) =>
+  holdAdmission(ws, {
+    operation: 'verify',
+    engines: [
+      {
+        render: 'headless',
+        memory: { claimBytes: 1, limitBytes: undefined, setting: 'the test' },
+        slots,
+      },
+    ],
+  })
 
 const setup = useFixtures()
 afterEach(() => {
@@ -116,9 +131,11 @@ it.skipIf(!isolation)(
   'a run inside an engine slot it inherits plays in one process, not shards sharing the grant',
   async () => {
     const f = wideRun(24, 2)
-    const inside = await withSlots(f.ws, 1, { pool: godotPool(f.ws) }, (env) => {
-      process.env['GODOT_DEV_SLOTS_HELD'] = env['GODOT_DEV_SLOTS_HELD']
-      return execute('test', {}, f.ws.root)
+    const parent = await holdSlots(f.ws, 1)
+    vi.stubEnv('DEV_RUNTIME_ADMISSION', parent.held.env['DEV_RUNTIME_ADMISSION'])
+    const inside = await execute('test', {}, f.ws.root).finally(async () => {
+      vi.unstubAllEnvs()
+      await parent.release()
     })
     expect(inside.error).toBeNull()
     expect(inside.data).toMatchObject(passedTests(24))
@@ -217,9 +234,8 @@ it.skipIf(!isolation)(
         await gatesReached(f.ws.root, 2)
       },
     }
-    const wide = await withSlots(f.ws, 2, { pool: godotPool(f.ws) }, () =>
-      execute('test', {}, f.ws.root),
-    )
+    const holder = await holdSlots(f.ws, 2)
+    const wide = await execute('test', {}, f.ws.root).finally(holder.release)
     expect(wide.error).toMatchObject({ code: 'RESOURCE_BUSY', retryable: true })
     const details = defined(wide.error).details
     const { run } = details as { run: { problem: string; log: string; junit: string } }

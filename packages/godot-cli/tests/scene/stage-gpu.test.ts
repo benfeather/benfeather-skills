@@ -3,11 +3,9 @@
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { withGpu } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { claim } from '../../src/core/claim.ts'
-import { leaseHandover } from '../../src/core/locks.ts'
+import { holdGpu, holdTurn } from '../support/admissions.ts'
 import { fakes } from '../support/fakes.ts'
 import { isolation, useFixtures } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
@@ -74,27 +72,19 @@ it.skipIf(!isolation)(
     const { f, mark, display, shoot } = project()
     const other = fixture()
     const said = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const granted = Promise.withResolvers<void>()
-    const done = Promise.withResolvers<void>()
-    const held = withGpu(other.ws, 'gpu', { operation: 'render run', timed: true }, () => {
-      granted.resolve()
-      return done.promise
-    })
+    const gpu = await holdGpu(other.ws)
     try {
-      await granted.promise
       const shot = shoot()
       await until(() => said.mock.calls.some(([line]) => /for the GPU/u.test(String(line))))
       expect(existsSync(mark)).toBe(false)
       // The checkout lease is set down while it waits, so the checkout's work goes on meanwhile.
       writeFileSync(join(f.ws.root, 'project.godot'), '[application]\nconfig/name="changed"\n')
-      done.resolve()
-      await held
+      await gpu.release()
       const result = await shot
       expect(result.error).toBeNull()
       expect(readFileSync(mark, 'utf8')).toContain('changed')
     } finally {
-      done.resolve()
-      await held
+      await gpu.release()
       display.close()
     }
   },
@@ -105,13 +95,14 @@ it.skipIf(!isolation)(
   async () => {
     const { f, mark, display, shoot } = project()
     const directory = join(f.ws.state, 'locks/workspace')
-    const parent = await claim(directory, 'compare builds')
+    const parent = await holdTurn(f.ws, directory)
     try {
-      const result = await shoot(leaseHandover(directory))
+      const admission = parent.held.env['DEV_RUNTIME_ADMISSION'] ?? ''
+      const result = await shoot({ DEV_RUNTIME_ADMISSION: admission })
       expect(result.error?.code).toBe('GPU_NOT_INHERITED')
       expect(existsSync(mark)).toBe(false)
     } finally {
-      parent.release()
+      await parent.release()
       display.close()
     }
   },
