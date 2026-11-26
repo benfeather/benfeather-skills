@@ -262,6 +262,26 @@ type WaitOptions = Readonly<{
 }>
 
 /**
+ * Takes the lease for `owner` when `ticket` is first in line and the lease is free, a stale
+ * holder's recovered first and the lease tried again at once. A recovery another waiter holds
+ * leaves it as it is, so a wait still ends at its deadline.
+ */
+function takeTurn(
+  directory: string,
+  owner: Owner,
+  ticket: string | undefined,
+  onLost: () => void,
+): boolean {
+  const take = () =>
+    isFirstInLine(`${directory}.queue`, ticket) && takeLock(directory, owner, onLost)
+  if (take()) return true
+  const stale = readOwner(directory)
+  if (!isStale(directory, stale)) return false
+  recoverLock(directory, stale)
+  return take()
+}
+
+/**
  * Takes the lease for `owner` once the ticket is first in line and the lease is free, within waitMs
  * (Infinity for a job queued to wait its turn).
  */
@@ -276,16 +296,7 @@ async function waitInLine(
   let announced: string | undefined
   for (;;) {
     signal?.throwIfAborted()
-    const take = () =>
-      isFirstInLine(`${directory}.queue`, ticket) && takeLock(directory, owner, onLost)
-    if (take()) return
-    const stale = readOwner(directory)
-    // A stale holder is recovered and the lease tried again at once; a recovery another waiter
-    // holds leaves it as it is, so the wait still ends at its deadline.
-    if (isStale(directory, stale)) {
-      recoverLock(directory, stale)
-      if (take()) return
-    }
+    if (takeTurn(directory, owner, ticket, onLost)) return
     const current = readOwner(directory)
     if (Date.now() >= deadline) throw refusal(owner, directory, current, { waitMs, inClaim })
     if (waitMs > 5000 && current && announced !== current.token)

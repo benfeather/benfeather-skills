@@ -47,7 +47,7 @@ function runningDisplay(ctx: Context): string | null {
  * The environment that opens an editor on the checkout's private display: the running one, or a new
  * Xvfb. It draws with software Vulkan and has no Wayland, so nothing reaches the human's screen.
  */
-export async function privateDisplay(ctx: Context): Promise<Record<string, string | undefined>> {
+async function privateDisplay(ctx: Context): Promise<Record<string, string | undefined>> {
   const driver = vulkanDriver('software', ctx.env)
   let number = runningDisplay(ctx)
   if (number === null) {

@@ -51,7 +51,7 @@ export const insideOf = (ctx: AdmissionContext): Admission | Caller =>
 export const readsImport = (ctx: AdmissionContext): boolean => ctx.checkout !== undefined
 
 /** `ctx` as a launch holding `held` sees it: its environment, and its admission to nest in. */
-export const within = <C extends AdmissionContext>(ctx: C, held: Admission): C => ({
+const within = <C extends AdmissionContext>(ctx: C, held: Admission): C => ({
   ...ctx,
   env: held.env,
   admission: held,
