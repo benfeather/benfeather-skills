@@ -1,7 +1,10 @@
 import { ToolError } from 'dev-runtime'
 import { expect, it } from 'vitest'
 
-import { stepRunner, stepsTally, type StepResult } from '../../src/verify/steps.ts'
+import { renderError } from '../../src/core/render.ts'
+import { verdictData, verdictOf } from '../../src/verdict/verdict.ts'
+import { requireSteps } from '../../src/verify/step-cases.ts'
+import { stepRunner, type StepResult } from '../../src/verify/steps.ts'
 import { defined } from '../support/fixtures.ts'
 
 /** A step's data or its error, whichever it has. */
@@ -11,8 +14,18 @@ function outcome(result: Readonly<StepResult>) {
 
 const ctx = { ws: undefined as never, env: {}, signal: new AbortController().signal }
 
+/** The ToolError requireSteps refuses `results` with. */
+function refusal(results: readonly StepResult[]): ToolError {
+  try {
+    requireSteps(results, 'VERIFY_FAILED')
+  } catch (thrown) {
+    if (thrown instanceof ToolError) return thrown
+  }
+  throw new Error('the steps passed')
+}
+
 it('a step runner keeps every step, so one failure stops none of the rest, and names the failed', async () => {
-  const { results, step, failed } = stepRunner(ctx)
+  const { results, step } = stepRunner(ctx)
   expect(await step('format', () => 'formatted')).toBe(true)
   expect(
     await step('lint', () => {
@@ -45,28 +58,39 @@ it('a step runner keeps every step, so one failure stops none of the rest, and n
     },
     { step: 'links', ok: false, error: 'Error: broken' },
   ])
-  expect(() => {
-    failed('VERIFY_FAILED')
-  }).toThrow('Failed: lint, links')
+  const error = refusal(results)
+  expect(error.message).toMatch(/^1 of 3 steps passed; FAIL lint, links; ok format/u)
+  expect(error.message).toContain('FAIL lint: LINT_FAILED: two problems')
+  // A failure renders as its verdict's text, each failed step with its error.
+  expect(renderError(error)).toContain('FAIL links: Error: broken')
+  expect(error.details).toMatchObject({ verdict: { outcome: 'failed' }, steps: results })
 })
 
-it('a passing runner throws nothing, and the tally reads steps from a pass or a failure', async () => {
-  const { results, step, failed } = stepRunner(ctx)
+it('a passing runner carries its verdict, every step a case', async () => {
+  const { results, step } = stepRunner(ctx)
   await step('format', () => null)
-  expect(() => {
-    failed('VERIFY_FAILED')
-  }).not.toThrow()
-  expect(
-    stepsTally({ ok: true, data: { verdict: 'PASS', steps: results }, error: null }),
-  ).toContain('format')
-  expect(stepsTally({ ok: true, data: results, error: null })).toContain('format')
-  const error = { code: 'VERIFY_FAILED', message: '', details: results, retryable: false }
-  expect(stepsTally({ ok: false, data: null, error })).toContain('format')
-  expect(stepsTally({ ok: true, data: [], error: null })).toBeNull()
+  expect(requireSteps(results, 'VERIFY_FAILED')).toMatchObject({
+    verdict: { outcome: 'passed', line: '1 of 1 steps passed; ok format' },
+    cases: [{ name: 'format', ok: true }],
+  })
+})
+
+it('a step whose result carries a failed verdict fails, one of nothing ran stands, and no step is nothing ran', async () => {
+  const { results, step } = stepRunner(ctx)
+  const run = (ok: boolean) => ({ noun: 'level', cases: [{ name: 'crypt', ok }] })
+  const empty = { noun: 'level', cases: [], nothingToRun: 'the change reaches no level' }
+  expect(await step('levels', () => verdictData(verdictOf(run(false)), run(false).cases))).toBe(
+    false,
+  )
+  expect(await step('docs', () => verdictData(verdictOf(empty), []))).toBe(true)
+  expect(refusal(results).message).toMatch(/^1 of 2 steps passed; FAIL levels; ok docs/u)
+  expect(refusal(results).message).toContain('FAIL levels: STEP_FAILED: 0 of 1 levels passed')
+  // A verify in which no step ran is nothing ran, never a pass.
+  expect(refusal([]).details).toMatchObject({ verdict: { outcome: 'nothing ran' } })
 })
 
 it("branches run together, each step timed, and keep their results in the branches' order", async () => {
-  const { results, step, together, failed } = stepRunner(ctx)
+  const { results, step, together } = stepRunner(ctx)
   await step('format', () => null)
   const order: string[] = []
   const slow = async (name: string, ms: number) => {
@@ -91,7 +115,5 @@ it("branches run together, each step timed, and keep their results in the branch
   expect(performance.now() - started).toBeLessThan(300)
   expect(results.map((r) => r.step)).toEqual(['format', 'lint', 'tool_tests', 'import', 'tests'])
   expect(defined(results[1]).seconds).toBeGreaterThanOrEqual(0.1)
-  expect(() => {
-    failed('VERIFY_FAILED')
-  }).toThrow('Failed: tool_tests')
+  expect(refusal(results).message).toMatch(/^4 of 5 steps passed; FAIL tool_tests/u)
 })

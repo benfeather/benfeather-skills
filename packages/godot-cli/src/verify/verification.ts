@@ -4,10 +4,11 @@ import { formatPaths } from '../format/format.ts'
 import { runScenarios } from '../scenario/scenarios.ts'
 import { engineSteps, requireEngineSetup } from './engine.ts'
 import { pickedSteps, projectSteps } from './project-steps.ts'
-import { gateReuse, gateText } from './reuse.ts'
+import { gateReuse, gateText, reusedPass } from './reuse.ts'
 import { gateToolChecks, sourceSteps } from './source.ts'
 import { checkedFiles, onStagedTree, skipsEngine } from './staged.ts'
-import { stepRunner, type StepRunner, throwIfOnlyBusy } from './steps.ts'
+import { requireSteps, throwIfOnlyBusy } from './step-cases.ts'
+import { stepRunner, type StepRunner } from './steps.ts'
 
 define({
   name: 'verify',
@@ -56,9 +57,9 @@ define({
   dev: true,
   handler: async (ctx, input) => {
     const reuse = gateReuse(ctx, input)
-    if (reuse.earlier) return { verdict: 'PASS', reused: reuse.earlier, steps: [] }
+    if (reuse.earlier) return reusedPass(reuse.earlier)
     requireEngineSetup(ctx, input)
-    const { results, step, together, failed } = stepRunner(ctx)
+    const { results, step, together } = stepRunner(ctx)
     const steps = async () => {
       const noGodot = skipsEngine(ctx.ws, input)
       const gd = projectScripts(selectFiles(ctx.ws, input))
@@ -93,9 +94,9 @@ define({
     // The commit hook judges the commit: what is staged, not the unstaged edits or untracked files beside it.
     await (input.staged ? onStagedTree(ctx.ws, steps) : steps())
     throwIfOnlyBusy(results)
-    failed('VERIFY_FAILED')
+    const verdict = requireSteps(results, 'VERIFY_FAILED')
     reuse.keep()
-    return { verdict: 'PASS', steps: results }
+    return { ...verdict, steps: results }
   },
   text: gateText,
 })

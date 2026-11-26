@@ -2,7 +2,8 @@
 import { ToolError } from 'dev-runtime'
 import { expect, it } from 'vitest'
 
-import { stepRunner, throwIfOnlyBusy, type StepResult } from '../../src/verify/steps.ts'
+import { throwIfOnlyBusy } from '../../src/verify/step-cases.ts'
+import { stepRunner, type StepResult } from '../../src/verify/steps.ts'
 
 const busy: StepResult = {
   step: 'test',

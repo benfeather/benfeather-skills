@@ -3,6 +3,7 @@
 
 import type { Result } from 'dev-runtime'
 
+import { carriedVerdict } from '../verdict/verdict-line.ts'
 import { present } from './narrow.ts'
 import { operations } from './operations.ts'
 
@@ -130,9 +131,14 @@ function changedNote(data: unknown): string {
   return `  changed ${data['changed'].map((path) => scalar(path)).join(', ')}`
 }
 
-/** What a step says about how it ran, such as which tests it ran and why, after its time. */
+/**
+ * What a step says about how it ran, after its time: its note (which tests it ran and why), else a
+ * verdict it carries of nothing ran, saying why.
+ */
 function stepNote(data: unknown): string {
-  return isPlain(data) && typeof data['note'] === 'string' ? `  ${data['note']}` : ''
+  if (isPlain(data) && typeof data['note'] === 'string') return `  ${data['note']}`
+  const verdict = carriedVerdict(data)
+  return verdict?.outcome === 'nothing ran' ? `  ${verdict.line}` : ''
 }
 
 /** The notes of the steps that give one, a line each, as the commit hook prints after PASS. */
@@ -158,34 +164,6 @@ export function isSteps(value: unknown): value is Step[] {
   return Array.isArray(value) && value.every((s) => isPlain(s) && typeof s['step'] === 'string')
 }
 
-/** One verdict a tally counts: a scenario run, a gate step or a test. */
-export interface TalliedVerdict {
-  readonly label: string
-  readonly ok: boolean
-}
-
-/**
- * A run's verdicts on one line, failures first: `2 of 3 steps passed; FAIL types; ok format, lint`.
- * `total` counts verdicts left unnamed, such as the passed tests a failed batch keeps only as a
- * count.
- */
-export function tallyLine(
-  noun: string,
-  verdicts: readonly TalliedVerdict[],
-  total = verdicts.length,
-): string {
-  const failed = verdicts.filter((v) => !v.ok)
-  const passed = verdicts.filter((v) => v.ok)
-  const names = (list: readonly TalliedVerdict[]) => list.map((v) => v.label).join(', ')
-  return [
-    `${total - failed.length} of ${total} ${noun} passed`,
-    failed.length > 0 ? `FAIL ${names(failed)}` : '',
-    passed.length > 0 ? `ok ${names(passed)}` : '',
-  ]
-    .filter(Boolean)
-    .join('; ')
-}
-
 /** A result's job line, saying it failed when it did, or '' for a result with no job. */
 export function jobLine(result: Result): string {
   const failed = result.ok ? '' : ` failed: ${present(result.error, 'an error').code}`
@@ -205,9 +183,5 @@ export function renderResult(result: Result, root: string): string {
     const body = op?.text ? op.text(result.data) : renderValue(result.data)
     return relativize(`${body || `${result.operation ?? 'operation'}: ok`}${job}`, root)
   }
-  const error = present(result.error, 'an error')
-  const text = isSteps(error.details)
-    ? `${error.code}: ${error.message}\n${renderSteps(error.details)}`
-    : renderError(error)
-  return relativize(`${text}${job}`, root)
+  return relativize(`${renderError(present(result.error, 'an error'))}${job}`, root)
 }

@@ -7,8 +7,9 @@ import type { Workspace } from 'dev-runtime'
 
 import { localPath } from '../core/context.ts'
 import type { Context } from '../core/operations.ts'
-import { isSteps, renderSteps } from '../core/render.ts'
+import { verdictData, verdictOf, type VerdictData } from '../verdict/verdict.ts'
 import { earlierPass, gitTree, keepPass, passKey, type EarlierPass } from './passes.ts'
+import { stepsText } from './step-cases.ts'
 import { verifySteps } from './verify-steps.ts'
 
 /** The gate's options, as its pass key holds them. */
@@ -69,17 +70,22 @@ export function gateReuse(
   }
 }
 
-/** What verify prints: the earlier pass it reused, or each step, then the verdict. */
+/**
+ * A gate that returns an earlier pass on this tree: it ran no step, and its verdict says so and why
+ * (nothing ran, standing on that pass).
+ */
+export function reusedPass(earlier: EarlierPass): VerdictData & {
+  reused: EarlierPass
+  steps: []
+} {
+  const run = { noun: 'step', cases: [], nothingToRun: `job ${earlier.job} passed this tree` }
+  return { ...verdictData(verdictOf(run), run.cases), reused: earlier, steps: [] }
+}
+
+/** What verify prints: the earlier pass it reused, or each step, then the verdict's line. */
 export function gateText(data: unknown): string {
-  const { verdict, steps, reused } = data as {
-    verdict: string
-    steps: unknown
-    reused?: EarlierPass
-  }
-  const report = reused
-    ? `Reused job ${reused.job}'s pass on this tree (${reused.tree.slice(0, 9)}, ${reused.at}); --fresh runs the gate again.`
-    : isSteps(steps)
-      ? renderSteps(steps)
-      : ''
-  return `${report === '' ? '' : `${report}\n`}${verdict}`
+  const { reused } = data as { reused?: EarlierPass }
+  if (reused)
+    return `Reused job ${reused.job}'s pass on this tree (${reused.tree.slice(0, 9)}, ${reused.at}); --fresh runs the gate again.`
+  return stepsText(data)
 }

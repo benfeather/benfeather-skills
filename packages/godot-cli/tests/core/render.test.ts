@@ -11,6 +11,9 @@ import {
   renderValue,
   stepNotes,
 } from '../../src/core/render.ts'
+import { verdictData, verdictOf } from '../../src/verdict/verdict.ts'
+import { requireSteps } from '../../src/verify/step-cases.ts'
+import type { StepResult } from '../../src/verify/steps.ts'
 import { fixture } from '../support/fixtures.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
@@ -18,14 +21,17 @@ afterEach(() => {
   for (const f of fixtures.splice(0)) f.close()
 })
 
-const failure = (details: unknown): Result => ({
-  version: 1,
-  ok: false,
-  operation: 'verify',
-  jobId: 'job-1',
-  data: null,
-  error: { code: 'VERIFY_FAILED', message: 'Failed: lint', details, retryable: false },
-})
+/** A failed verify's result over `steps`, as requireSteps refuses them, in job-1. */
+function failure(steps: readonly StepResult[]): Result {
+  try {
+    requireSteps(steps, 'VERIFY_FAILED')
+  } catch (thrown) {
+    const { code, message, details } = thrown as ToolError
+    const error = { code, message, details, retryable: false }
+    return { version: 1, ok: false, operation: 'verify', jobId: 'job-1', data: null, error }
+  }
+  throw new Error('the gate passed')
+}
 
 it('plain text keeps nesting, multi-line strings and short lists readable', () => {
   expect(
@@ -33,13 +39,14 @@ it('plain text keeps nesting, multi-line strings and short lists readable', () =
   ).toBe('path: a.md\nargs: --seed 1\nnested:\n  ok: true\n  text:\n    one\n    two')
 })
 
-it('a failed gate shows each step, the failing output and its log, relative to the checkout', () => {
+it('a failed gate shows its tally, each failed step with its output and log, relative to the checkout', () => {
   const text = renderResult(
     failure([
       { step: 'format', ok: true, seconds: 0.5 },
       {
         step: 'lint',
         ok: false,
+        seconds: 1,
         error: {
           code: 'PROCESS_FAILED',
           message: 'gdlint exited 1',
@@ -49,8 +56,8 @@ it('a failed gate shows each step, the failing output and its log, relative to t
     ]),
     '/repo',
   )
-  expect(text).toContain('ok    format  0.5 s')
-  expect(text).toContain('FAIL  lint  PROCESS_FAILED: gdlint exited 1')
+  expect(text).toContain('1 of 2 steps passed; FAIL lint; ok format')
+  expect(text).toContain('FAIL lint: PROCESS_FAILED: gdlint exited 1')
   expect(text).toContain('a.gd:2: Error: bad name')
   expect(text).toContain('log: .tmp/lint.log')
   expect(text).not.toContain('/repo/')
@@ -116,4 +123,11 @@ it("a step's note follows its time, and the notes alone are what the hook adds t
   ]
   expect(renderSteps(steps)).toBe('ok    format  0.5 s\nok    tests  12 s  ran 3 of 99 tests: why')
   expect(stepNotes(steps)).toBe('tests: ran 3 of 99 tests: why')
+})
+
+it('a step that ran nothing, standing on its reason, says so after its time', () => {
+  const run = { noun: 'level', cases: [], nothingToRun: 'the change reaches no level' }
+  const steps = [{ step: 'levels', ok: true, seconds: 2, data: verdictData(verdictOf(run), []) }]
+  expect(renderSteps(steps)).toBe('ok    levels  2 s  nothing ran: the change reaches no level')
+  expect(stepNotes(steps)).toBe('levels: nothing ran: the change reaches no level')
 })

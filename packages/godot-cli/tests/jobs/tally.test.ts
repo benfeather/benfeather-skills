@@ -5,9 +5,13 @@ import { atomicJson, Job, type ToolError } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
+import { requireTestsPassed } from '../../src/game-tests/report.ts'
 import type { ScenarioRun } from '../../src/scenario/iteration.ts'
 import { judgedPlay, passedRun } from '../../src/scenario/report.ts'
+import { requireVerdict, verdictData, type Run } from '../../src/verdict/verdict.ts'
+import { stepsRun } from '../../src/verify/step-cases.ts'
 import { fixture } from '../support/fixtures.ts'
+import { run } from '../support/gut-run.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -80,28 +84,44 @@ it('a scenario job’s tally lists each run with its iteration, failures first',
   expect(await tallyOf('scenario run', { data: { runs: seeded } })).toBeUndefined()
 })
 
-it('verify and test jobs tally their steps and tests', async () => {
+/** An operation's failure over `run`, as requireVerdict refuses it, or its pass. */
+function verdictResult(run: Run, code: string): Readonly<Record<string, unknown>> {
+  try {
+    return { data: verdictData(requireVerdict(run, code), run.cases) }
+  } catch (error) {
+    const { message, details } = error as ToolError
+    return { error: { code, message, details, retryable: false } }
+  }
+}
+
+it('verify, test and an extension’s own operation tally the verdict their result carries', async () => {
   const steps = [
-    { step: 'format', ok: true },
-    { step: 'types', ok: false, error: 'x' },
-    { step: 'tests', ok: true },
+    { step: 'format', ok: true, seconds: 1 },
+    { step: 'types', ok: false, seconds: 1, error: 'x' },
+    { step: 'tests', ok: true, seconds: 1 },
   ]
-  expect(
-    await tallyOf('verify', {
-      error: { code: 'VERIFY_FAILED', message: 'Failed: types', details: steps },
-    }),
-  ).toBe('2 of 3 steps passed; FAIL types; ok format, tests')
-  expect(await tallyOf('verify', { data: { verdict: 'PASS', steps: [steps[0]] } })).toBe(
-    '1 of 1 steps passed; ok format',
+  expect(await tallyOf('verify', verdictResult(stepsRun(steps), 'VERIFY_FAILED'))).toBe(
+    '2 of 3 steps passed; FAIL types; ok format, tests',
   )
-  expect(await tallyOf('check tools', { data: [steps[0]] })).toBe('1 of 1 steps passed; ok format')
-  const failed = { failed: [{ test: 'tests/hotel_test.gd', ok: false }], passed: 95 }
+  const tests = run(['tests/hotel_test.gd'])
   expect(
-    await tallyOf('test', { error: { code: 'TESTS_FAILED', message: '1 of 96', details: failed } }),
-  ).toBe('95 of 96 tests passed; FAIL hotel_test')
-  const named = { passed: 1, tests: ['hotel_night_test: Hotel night tests: 239 checks (4 s)'] }
-  expect(await tallyOf('test', { data: named })).toBe('1 of 1 tests passed; ok hotel_night_test')
-  expect(await tallyOf('test', { data: { passed: 96 } })).toBe('96 of 96 tests passed')
+    await tallyOf('test', { data: requireTestsPassed(['tests/hotel_test.gd'], tests, null, {}) }),
+  ).toBe('1 of 1 tests passed; ok hotel_test')
+  // An operation godot-dev doesn't know carries its verdict the same way, through godot-dev/extension.
+  const levels = {
+    noun: 'level',
+    cases: [
+      { name: 'crypt', ok: false },
+      { name: 'hub', ok: true },
+    ],
+  }
+  expect(await tallyOf('level sweep', verdictResult(levels, 'LEVELS_FAILED'))).toBe(
+    '1 of 2 levels passed; FAIL crypt; ok hub',
+  )
+  const empty = { noun: 'level', cases: [], nothingToRun: 'the change reaches no level' }
+  expect(await tallyOf('level sweep', verdictResult(empty, 'LEVELS_FAILED'))).toBe(
+    'nothing ran: the change reaches no level',
+  )
 })
 
 it('job wait returns a passed job as its tally alone, and its runs with details', async () => {
@@ -142,10 +162,10 @@ it('job wait returns a passed job as its tally alone, and its runs with details'
 
 it('job wait returns a failed verify job with its steps’ tally, leaving its processes to job inspect', async () => {
   const steps = [
-    { step: 'format', ok: true },
-    { step: 'docs', ok: false, error: 'over budget' },
+    { step: 'format', ok: true, seconds: 1 },
+    { step: 'docs', ok: false, seconds: 1, error: 'over budget' },
   ]
-  const failure = { code: 'VERIFY_FAILED', message: 'Failed: docs', details: steps }
+  const { error: failure } = verdictResult(stepsRun(steps), 'VERIFY_FAILED')
   const { f, id } = finished('verify', { error: failure })
   const child = { pid: 1, pgid: 1, identity: 'x', active: false, command: ['gdlint', 'a.gd'] }
   atomicJson(join(f.ws.state, 'jobs', id, 'children/1.json'), child)

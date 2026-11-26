@@ -37,8 +37,8 @@ function project() {
   const verify = async (input: object) => {
     const result = await inProcess(f.ws.root, 'verify', { noGodot: true, ...input }, env)
     const data = result.data as { steps?: StepResult[]; reused?: unknown } | null
-    const details = result.error?.details
-    const steps = data?.steps ?? (Array.isArray(details) ? (details as StepResult[]) : [])
+    const details = result.error?.details as { steps?: StepResult[] } | null | undefined
+    const steps = data?.steps ?? details?.steps ?? []
     return {
       result,
       steps,

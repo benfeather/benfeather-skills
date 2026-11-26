@@ -1,9 +1,13 @@
 import { z } from 'zod'
 
 import { define } from '../core/operations.ts'
-import { isSteps, renderSteps } from '../core/render.ts'
+import { requireSteps, stepsText } from '../verify/step-cases.ts'
 import { stepRunner } from '../verify/steps.ts'
 import { runToolCheck, runToolFix, toolChecks, toolFixes } from './analysis.ts'
+
+/** Why a profile without a typescript block checks nothing, and what to do instead. */
+const noTypescript =
+  "The profile names no TypeScript to check: add its typescript block, or don't run check tools for a project without extensions."
 
 define({
   name: 'check tools',
@@ -14,11 +18,11 @@ define({
   // In the dev shell, as the gate runs them: outside it the gdlint tests skip, turning CRAP off.
   dev: true,
   handler: async (ctx) => {
-    const { results, step, failed } = stepRunner(ctx)
+    const { results, step } = stepRunner(ctx)
     for (const fix of toolFixes(ctx)) await step(fix.step, () => runToolFix(ctx, fix))
     for (const check of toolChecks(ctx)) await step(check.step, () => runToolCheck(ctx, check))
-    failed('TOOL_CHECKS_FAILED')
-    return results
+    const verdict = requireSteps(results, 'TOOL_CHECKS_FAILED', noTypescript)
+    return { ...verdict, steps: results }
   },
-  text: (data) => (isSteps(data) ? renderSteps(data) : ''),
+  text: stepsText,
 })

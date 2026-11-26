@@ -7,6 +7,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { globals, main, printResult, reportFailure, runHook, runOperation } from '../src/cli.ts'
 import { operations } from '../src/core/operations.ts'
+import { requireSteps } from '../src/verify/step-cases.ts'
+import type { StepResult } from '../src/verify/steps.ts'
 import { fixture, defined } from './support/fixtures.ts'
 
 const home = process.cwd()
@@ -28,6 +30,16 @@ function output() {
   const text = (calls: readonly (readonly unknown[])[]) =>
     calls.map((call) => call.join(' ')).join('\n')
   return { log: () => text(log.mock.calls), error: () => text(error.mock.calls) }
+}
+/** A failed verify's result over `steps`, as requireSteps refuses them. */
+function failedGate(steps: readonly StepResult[]): Result {
+  try {
+    requireSteps(steps, 'VERIFY_FAILED')
+  } catch (thrown) {
+    const { code, message, details } = thrown as ToolError
+    return { ...result(false), error: { code, message, details, retryable: false } }
+  }
+  throw new Error('the gate passed')
 }
 const result = (ok: boolean, details: unknown = null): Result => ({
   version: 1,
@@ -60,15 +72,16 @@ it('a result prints as JSON, as one quiet word or the failed steps, or as text',
   printResult(result(true), true, false)
   printResult(result(true), false, true)
   const steps = [
-    { step: 'format', ok: true },
-    { step: 'lint', ok: false, error: 'two warnings' },
+    { step: 'format', ok: true, seconds: 1 },
+    { step: 'lint', ok: false, seconds: 1, error: 'two warnings' },
   ]
-  printResult(result(false, steps), false, true)
+  printResult(failedGate(steps), false, true)
   printResult(result(true), false, false)
   printResult(result(false), false, false)
   expect(JSON.parse(defined(out.log().split('\n')[0]))).toMatchObject({ ok: true })
-  expect(out.log()).toContain('PASS\nFAIL\nVERIFY_FAILED: Failed\nFAIL  lint  two warnings')
-  expect(out.log()).not.toContain('format')
+  expect(out.log()).toContain(
+    'PASS\nFAIL\nVERIFY_FAILED: 1 of 2 steps passed; FAIL lint; ok format\nFAIL lint: two warnings (1 s)\nFailed: lint.',
+  )
   expect(out.log()).toContain('passed: true')
   expect(out.error()).toBe('VERIFY_FAILED: Failed')
 })
@@ -79,10 +92,11 @@ it("the commit hook's failure ends with the failing step's output tail and its n
   const out = output()
   const noise = Array.from({ length: 200 }, (_, i) => `checked line ${i}`).join('\n')
   const steps = [
-    { step: 'lint', ok: true },
+    { step: 'lint', ok: true, seconds: 1 },
     {
       step: 'format',
       ok: false,
+      seconds: 1,
       error: {
         code: 'PROCESS_FAILED',
         message: 'oxfmt exited 1',
@@ -90,7 +104,7 @@ it("the commit hook's failure ends with the failing step's output tail and its n
       },
     },
   ]
-  printResult({ ...result(false, steps), jobId: 'job-1' }, false, true)
+  printResult({ ...failedGate(steps), jobId: 'job-1' }, false, true)
   vi.unstubAllEnvs()
   const lines = out.log().split('\n')
   const last = defined(lines.at(-1))

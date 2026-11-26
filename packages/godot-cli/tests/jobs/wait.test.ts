@@ -6,6 +6,7 @@ import { steppedClock } from 'dev-runtime/testing'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
+import { stepsVerdict } from '../../src/verify/step-cases.ts'
 import { cliPath, defined, fixture } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
@@ -27,7 +28,7 @@ it('job wait returns a job once it finishes, summarised with its tally', async (
       error: {
         code: 'VERIFY_FAILED',
         message: 'Failed: types',
-        details: [{ step: 'types', ok: false, error: 'x' }],
+        details: stepsVerdict([{ step: 'types', ok: false, seconds: 1, error: 'x' }]),
         retryable: false,
       },
     })

@@ -9,6 +9,7 @@ import { z } from 'zod'
 import { commandTree } from '../../src/core/command.ts'
 import { type Context, operations } from '../../src/core/operations.ts'
 import { policySteps } from '../../src/verify/policies.ts'
+import { requireSteps } from '../../src/verify/step-cases.ts'
 import { useFixtures, defined } from '../support/fixtures.ts'
 
 const fixture = useFixtures()
@@ -83,14 +84,15 @@ it('engine run says Godot writes the checkout itself, not a private copy', () =>
   expect(description).not.toContain('private copy')
 })
 
-it('a passing check tools prints one line a step', () => {
+it('a passing check tools prints one line a step, then its verdict', () => {
   const text = defined(defined(operations.get('check tools')).text)
-  expect(
-    text([
-      { step: 'tool_lint', ok: true, data: { command: ['oxlint'], log: 'a.log' } },
-      { step: 'tool_types', ok: true, data: { command: ['tsc'], log: 'b.log' } },
-    ]),
-  ).toBe('ok    tool_lint\nok    tool_types')
+  const steps = [
+    { step: 'tool_lint', ok: true, seconds: 1, data: { command: ['oxlint'], log: 'a.log' } },
+    { step: 'tool_types', ok: true, seconds: 2, data: { command: ['tsc'], log: 'b.log' } },
+  ]
+  expect(text({ ...requireSteps(steps, 'TOOL_CHECKS_FAILED'), steps })).toBe(
+    'ok    tool_lint  1 s\nok    tool_types  2 s\n2 of 2 steps passed; ok tool_lint, tool_types',
+  )
 })
 
 it("verify's description names every policy step the profile turns on", () => {

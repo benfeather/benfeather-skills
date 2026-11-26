@@ -121,12 +121,24 @@ it('verify on a tree it passed returns that pass, naming its job; --fresh runs i
   expect(first.ok).toBe(true)
   expect((first.data as { steps: unknown[] }).steps.length).toBeGreaterThan(0)
   const second = await inProcess(f.ws.root, 'verify', input, env)
-  const data = second.data as { verdict: string; steps: unknown[]; reused: { job: string } }
-  expect([data.verdict, data.steps, data.reused.job]).toEqual(['PASS', [], first.jobId])
-  expect(gateText(data)).toMatch(new RegExp(`^Reused job ${first.jobId}'s pass .*\\nPASS$`, 'u'))
+  const data = second.data as {
+    verdict: { outcome: string; line: string }
+    steps: unknown[]
+    reused: { job: string }
+  }
+  // It ran no step, standing on the earlier pass, and says so.
+  expect([data.verdict.outcome, data.steps, data.reused.job]).toEqual([
+    'nothing ran',
+    [],
+    first.jobId,
+  ])
+  expect(data.verdict.line).toBe(`nothing ran: job ${first.jobId} passed this tree`)
+  expect(gateText(data)).toMatch(
+    new RegExp(`^Reused job ${first.jobId}'s pass .*--fresh runs the gate again\\.$`, 'u'),
+  )
   const fresh = await inProcess(f.ws.root, 'verify', { ...input, fresh: true }, env)
   expect((fresh.data as { reused?: unknown }).reused).toBeUndefined()
-  expect(gateText(fresh.data)).toMatch(/^ok {4}format/u)
+  expect(gateText(fresh.data)).toMatch(/^ok {4}format[^]*\n\d+ of \d+ steps passed; ok format/u)
   f.write('README.md', '# Edited\n')
   const edited = await inProcess(f.ws.root, 'verify', input, env)
   expect((edited.data as { reused?: unknown }).reused).toBeUndefined()
