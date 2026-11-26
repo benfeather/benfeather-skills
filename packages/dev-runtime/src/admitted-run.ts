@@ -2,8 +2,8 @@
 // outside one does not type-check, and runs it under the memory cap its engines declared, so no
 // caller can start one uncapped by leaving an argument out.
 
-import { admittedCommand, type CommandOptions } from './admitted-command.ts'
 import type { Admission } from './admission-types.ts'
+import { admittedCommand, type CommandOptions } from './admitted-command.ts'
 import { run, type ProcessOptions, type ProcessResult } from './process.ts'
 
 /** What an admitted run takes beside its admission: run's options but its memory, and how it runs. */

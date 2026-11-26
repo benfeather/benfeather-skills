@@ -86,6 +86,7 @@ export {
 export type { FloorWaitOptions, MemoryMachine } from './memory-floor.ts'
 export {
   availableBytes,
+  gib,
   gigabytes,
   memoryLimit,
   memoryScope,
@@ -95,7 +96,7 @@ export {
 } from './memory.ts'
 export type { MemoryFloor, MemoryLimit } from './memory.ts'
 export { memoryVerdict, runMemory, watchMemory } from './memory-watch.ts'
-export type { MemoryWatch, ProcessMemory } from './memory-watch.ts'
+export type { MemoryWatch, ProcessMemory, ProcessPeak } from './memory-watch.ts'
 
 export {
   concurrentMap,

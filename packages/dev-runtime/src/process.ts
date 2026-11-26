@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 import { logTail } from './log-tail.ts'
+import type { ProcessPeak } from './memory-watch.ts'
 import type { MemoryLimit } from './memory.ts'
 import { captureOutput, outputEnd } from './process-output.ts'
 import { childEnvironment, ownProcess, stopSignal } from './process-owner.ts'
@@ -25,6 +26,8 @@ import { ToolError } from './tool-error.ts'
 export interface RunUsage {
   readonly peakMemoryBytes: number
   readonly peakProcessBytes: number
+  /** The most each of its processes held at one measure, with its command line. */
+  readonly processPeaks: readonly ProcessPeak[]
   /** Whether one of its processes was seen holding a GPU device open (Linux). */
   readonly gpuSeen: boolean
 }

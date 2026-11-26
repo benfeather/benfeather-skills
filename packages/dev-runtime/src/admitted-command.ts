@@ -27,7 +27,8 @@ export type AdmittedCommand = Readonly<{
 
 /**
  * The cap of a process running `engines`: each held to the largest engine's limit, all to their
- * sum, claiming their claims; undefined for none, or when one has no cap (its tool's setting is 0).
+ * sum, claiming their claims; undefined for none, or when one has no cap (its tool's setting is
+ * 0).
  */
 function capOf(
   engines: readonly Engine[],

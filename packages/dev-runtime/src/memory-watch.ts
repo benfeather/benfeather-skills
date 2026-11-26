@@ -200,9 +200,14 @@ export interface MemoryWatch {
   readonly error: () => ToolError | undefined
   readonly peakBytes: () => number
   readonly peakProcessBytes: () => number
+  /** The most each process held at one measure, with its command line, by process. */
+  readonly processPeaks: () => readonly ProcessPeak[]
   readonly gpuSeen: () => boolean
   readonly stop: () => void
 }
+
+/** The most one process of a run held resident at one measure, and its command line. */
+export type ProcessPeak = Readonly<{ command: readonly string[]; peakBytes: number }>
 
 /** How often the watchdog measures a run: a scan of /proc takes about a millisecond. */
 const memoryPollMs = 250
@@ -234,6 +239,7 @@ export function watchMemory(
   let error: ToolError | undefined
   let peak = 0
   let peakProcess = 0
+  const peaks = new Map<number, ProcessPeak>()
   let gpu = false
   let ticks = 0
   const timer = setInterval(() => {
@@ -242,7 +248,11 @@ export function watchMemory(
       peak,
       processes.reduce((total, entry) => total + entry.rssBytes, 0),
     )
-    for (const entry of processes) peakProcess = Math.max(peakProcess, entry.rssBytes)
+    for (const { pid, command, rssBytes } of processes) {
+      peakProcess = Math.max(peakProcess, rssBytes)
+      if (rssBytes > (peaks.get(pid)?.peakBytes ?? -1))
+        peaks.set(pid, { command, peakBytes: rssBytes })
+    }
     ticks += 1
     if (lookForGpu && !gpu && ticks % gpuEvery === 1) gpu = holdsGpu(processes.map((p) => p.pid))
     error = memoryVerdict(processes, limit)
@@ -255,6 +265,7 @@ export function watchMemory(
     error: () => error,
     peakBytes: () => peak,
     peakProcessBytes: () => peakProcess,
+    processPeaks: () => [...peaks.values()],
     gpuSeen: () => gpu,
     stop: () => {
       clearInterval(timer)

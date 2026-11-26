@@ -158,6 +158,7 @@ export function controlProcess(
         ? {
             peakMemoryBytes: memory.peakBytes(),
             peakProcessBytes: memory.peakProcessBytes(),
+            processPeaks: memory.processPeaks(),
             gpuSeen: memory.gpuSeen(),
           }
         : undefined,
