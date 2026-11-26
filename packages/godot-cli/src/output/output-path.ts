@@ -2,7 +2,7 @@
 // place that decides which checkouts may be written and whether an existing output is replaced
 // (ADR 0004: freely under a .tmp/ folder, elsewhere only with --overwrite).
 import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
-import { dirname, extname, isAbsolute, join, resolve, sep } from 'node:path'
+import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 import { ToolError, type Workspace } from 'dev-runtime'
 import { z } from 'zod'
@@ -79,13 +79,25 @@ function occupied(full: string, kind: OutputRequest['kind']): boolean {
   return kind === 'file' || readdirSync(full).length > 0
 }
 
-const underTmp = (full: string) => full.split(sep).includes('.tmp')
+/**
+ * Whether an output lies under a .tmp/ folder of its checkout: one in this checkout's tree, or any
+ * in another checkout, where the checkout rule lets it lie only under that checkout's .tmp.
+ */
+function underTmp(ws: Workspace, full: string): boolean {
+  const inHere = relative(ws.root, full)
+  return inHere.startsWith('..') || isAbsolute(inHere) || inHere.split(sep).includes('.tmp')
+}
 
 /**
  * Refuses to write over an existing output unless the rule allows it: one a record owns may be
  * replaced, else one under a .tmp/ folder, else one the call passed --overwrite for.
  */
-function requireReplaceable(full: string, request: OutputRequest, named: string): void {
+function requireReplaceable(
+  ws: Workspace,
+  full: string,
+  request: OutputRequest,
+  named: string,
+): void {
   if (request.kind === 'folder' && existsSync(full) && !isFolder(full))
     throw new ToolError(
       'OUTPUT_NOT_FOLDER',
@@ -100,7 +112,7 @@ function requireReplaceable(full: string, request: OutputRequest, named: string)
       `${named} exists, and no earlier run wrote it, so it is kept: ${owned.fix}.`,
     )
   }
-  if (underTmp(full)) return
+  if (underTmp(ws, full)) return
   throw new ToolError(
     'OUTPUT_EXISTS',
     request.kind === 'file'
@@ -135,7 +147,7 @@ export function outputPath(ctx: Pick<Context, 'ws' | 'job'>, request: OutputRequ
   const full = kind === 'file' ? fileIn(resolved, asked, name) : resolved
   const named = said(ctx.ws, request, asked)
   requireUnder(full, writableRoots(ctx.ws), { path: named, fix: 'name a path under one of them' })
-  requireReplaceable(full, request, full === resolved ? named : `${full} (in ${named})`)
+  requireReplaceable(ctx.ws, full, request, full === resolved ? named : `${full} (in ${named})`)
   mkdirSync(kind === 'folder' ? full : dirname(full), { recursive: true })
   return full
 }

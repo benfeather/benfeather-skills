@@ -6,7 +6,7 @@ import { afterEach, expect, it } from 'vitest'
 import type { Context } from '../../src/core/operations.ts'
 import { copyCommand } from '../../src/scenario/copies.ts'
 import { runRender } from '../../src/scenario/plan.ts'
-import { recordVideo, sheetMoments, videoFile, videoMarks } from '../../src/scenario/video.ts'
+import { recordVideo, sheetMoments, videoMarks, videoOutput } from '../../src/scenario/video.ts'
 import '../../src/scenario/scenarios.ts'
 import { fixture, isolation, scratch, defined } from '../support/fixtures.ts'
 import { removeWork, work } from '../support/scenario-work.ts'
@@ -83,9 +83,15 @@ it('a recording that could not be played as asked is refused before anything run
 })
 
 it('a --video folder records <scenario>.mp4 in it; an .mp4 path is the file itself', () => {
-  expect(videoFile('.tmp/clips', 'res://tests/a.gd')).toMatch(/^\.tmp\/clips\/[^/]+\.mp4$/u)
-  expect(videoFile('.tmp/clips', 'pair')).not.toBe(videoFile('.tmp/clips', 'solo'))
-  expect(videoFile('.tmp/a.mp4', 'pair')).toBe('.tmp/a.mp4')
+  const f = fixture()
+  cleanup.push(f.ws.root)
+  const at = (video: string, scenario: string) =>
+    videoOutput({ ws: f.ws }, { video, overwrite: false }, scenario)
+  const clips = join(f.ws.root, '.tmp/clips')
+  expect(at('.tmp/clips', 'res://tests/a.gd')).toMatch(/\/\.tmp\/clips\/[^/]+\.mp4$/u)
+  expect(at('.tmp/clips', 'res://tests/a.gd').startsWith(clips)).toBe(true)
+  expect(at('.tmp/clips', 'pair')).not.toBe(at('.tmp/clips', 'solo'))
+  expect(at('.tmp/a.mp4', 'pair')).toBe(join(f.ws.root, '.tmp/a.mp4'))
 })
 
 it("a driver's marks are read from the recorded copy's log as times in the video", () => {

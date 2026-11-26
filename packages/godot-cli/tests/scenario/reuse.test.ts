@@ -25,6 +25,7 @@ const run: ScenarioInput = {
   wait: 0,
   godotArgs: [],
   fresh: false,
+  overwrite: false,
 }
 
 it('a scenario passed on this tree with the same options is reused; stress runs and drafts never', () => {

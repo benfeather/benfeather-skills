@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
-import { localPath, readablePath, writablePath } from '../../src/core/context.ts'
+import { localPath, readablePath } from '../../src/core/context.ts'
 import { fixture } from '../support/fixtures.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
@@ -53,17 +53,4 @@ it('a relative path outside the checkout says it is taken from the root', () => 
   const f = fixture()
   fixtures.push(f)
   expect(() => localPath(f.ws, '../elsewhere.png')).toThrow("taken from the checkout's root")
-})
-
-it("a worktree writes in itself, or by absolute path under the main checkout's .tmp", () => {
-  const { here, main, ws } = checkouts()
-  expect(writablePath(ws, '.tmp/sheet.png')).toBe(join(here.ws.root, '.tmp/sheet.png'))
-  const shared = join(main.ws.root, '.tmp/next/sheet.png')
-  expect(writablePath(ws, shared)).toBe(shared)
-  expect(() => writablePath(ws, join(main.ws.root, 'docs/sheet.png'))).toThrow(
-    'outside this checkout',
-  )
-  expect(() => writablePath(here.ws, shared)).toThrow('outside this checkout')
-  symlinkSync(main.ws.root, join(main.ws.root, '.tmp/out'))
-  expect(() => writablePath(ws, join(main.ws.root, '.tmp/out/x.png'))).toThrow('through a symlink')
 })

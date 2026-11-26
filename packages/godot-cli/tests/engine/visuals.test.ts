@@ -11,7 +11,7 @@ import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import { sheetCommand, tileArguments } from '../../src/engine/visuals.ts'
-import { imageArgument, imageOutput } from '../../src/image/paths.ts'
+import { imageArgument } from '../../src/image/paths.ts'
 import { fixture } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
@@ -50,13 +50,6 @@ it.skipIf(!magick)(
       expect(result.error).toBeNull()
     }
     expect(existsSync(join(wt, '.tmp/sheet.png'))).toBe(true)
-    // It writes over its own sheet, as above, but not an image it didn't write: a glob's first.
-    const glob = await execute(
-      'image sheet',
-      { out: '.tmp/own.png', images: ['.tmp/research/a.png'] },
-      wt,
-    )
-    expect(glob.error?.code).toBe('OUTPUT_EXISTS')
     // The output may go to the main checkout's .tmp, by absolute path, but not elsewhere in it.
     const shared = await execute(
       'image sheet',
@@ -81,27 +74,29 @@ it.skipIf(!magick)(
 )
 
 it.skipIf(!magick)(
-  'image sheet redraws a montage it wrote, and replaces an image it did not only with overwrite',
+  'image sheet replaces a file under .tmp/, and one elsewhere only with overwrite',
   async () => {
     const repo = fixture({ 'project.godot': 'config_version=5\n' })
     cleanup.push(repo.close)
     const root = repo.ws.root
     shot(join(root, '.tmp/a.png'), 'red')
-    shot(join(root, '.tmp/b.png'), 'blue')
-    const images = ['.tmp/a.png', '.tmp/b.png']
-    for (const pass of ['first', 'redraw']) {
+    shot(join(root, 'art/a.png'), 'blue')
+    const images = ['.tmp/a.png']
+    for (const pass of ['first', 'again']) {
       const result = await execute('image sheet', { out: '.tmp/sheet.png', images }, root)
       expect({ pass, error: result.error }).toEqual({ pass, error: null })
     }
-    const refused = await execute('image sheet', { out: '.tmp/a.png', images }, root)
+    const refused = await execute('image sheet', { out: 'art/a.png', images }, root)
     expect(refused.error?.code).toBe('OUTPUT_EXISTS')
     expect(refused.error?.message).toContain('--overwrite')
     const replaced = await execute(
       'image sheet',
-      { out: '.tmp/a.png', images: ['.tmp/b.png'], overwrite: true },
+      { out: 'art/a.png', images, overwrite: true },
       root,
     )
     expect(replaced.error).toBeNull()
+    const folder = await execute('image sheet', { out: 'art/', images }, root)
+    expect(folder.data).toMatchObject({ output: join(root, 'art/sheet.png') })
   },
 )
 
@@ -142,7 +137,6 @@ it("a relative image path is taken from the shell's directory, as its glob would
       source: join(evidence, 'port/idle.png'),
       label: 'Idle',
     })
-    expect(imageOutput(ctx, 'sheet.png')).toBe(join(evidence, 'sheet.png'))
   })
 })
 
@@ -152,11 +146,7 @@ it('a refused image path names where it resolved and the checkout it was checked
   const ctx = { ws: repo.ws, env: {}, signal: new AbortController().signal }
   const root = repo.ws.root
   inDirectory(join(root, 'shots'), () => {
-    for (const refuse of [
-      () => imageArgument(ctx, '../../a.png'),
-      () => imageOutput(ctx, '../../sheet.png'),
-    ])
-      expect(refuse).toThrow(`(${root})`)
+    expect(() => imageArgument(ctx, '../../a.png')).toThrow(`(${root})`)
     expect(() => imageArgument(ctx, '../../a.png')).toThrow(join(root, '../a.png'))
   })
 })

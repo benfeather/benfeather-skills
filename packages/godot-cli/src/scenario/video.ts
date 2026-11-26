@@ -62,7 +62,7 @@ const sheetColumns = 4
  * @throws ToolError INVALID_ARGUMENT for another extension, and outputPath's refusals.
  */
 export function videoOutput(
-  ctx: Context,
+  ctx: Pick<Context, 'ws' | 'job'>,
   input: Readonly<{ video: string; overwrite: boolean }>,
   scenario: string,
 ): string {

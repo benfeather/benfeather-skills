@@ -153,7 +153,9 @@ it.skipIf(!isolation)(
     expect(existsSync(join(root, '.tmp/compare/current'))).toBe(true)
     expect(existsSync(join(root, '.tmp/godot-dev/scratch'))).toBe(true)
     expect(git(root, ['worktree', 'list', '--porcelain'])).not.toContain('scratch')
-    expect((await compare({ out: '.tmp/compare' })).error?.code).toBe('DESTINATION_EXISTS')
+    // An output folder holding files is kept outside .tmp/; under it, a comparison writes again.
+    expect((await compare({ out: 'notes' })).error?.code).toBe('OUTPUT_EXISTS')
+    expect((await compare({ out: '.tmp/compare' })).error?.code).toBe('NO_MATCHING_IMAGES')
     expect((await compare({ out: '.tmp/again', copy: ['notes'] })).error?.code).toBe(
       'INVALID_ARGUMENT',
     )

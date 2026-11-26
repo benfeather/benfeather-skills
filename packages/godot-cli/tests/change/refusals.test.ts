@@ -2,7 +2,7 @@
 // alone knows what to run or do next.
 import { writeFileSync } from 'node:fs'
 
-import { changeSet, git, mark, readMark, ToolError, type Workspace } from 'dev-runtime'
+import { changeSet, git, mark, readMark, type Workspace } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { reachOf } from '../../src/change/reach.ts'
@@ -12,23 +12,13 @@ import { assertCommitted } from '../../src/extensions/merge/merge-clean.ts'
 import { assertUntouched } from '../../src/extensions/merge/merge-steps.ts'
 import { stagedPaths } from '../../src/verify/staged.ts'
 import { useFixtures } from '../support/fixtures.ts'
+import { namesFix, refusal } from '../support/refusals.ts'
 
 const make = useFixtures()
 
 afterEach(() => {
   vi.unstubAllEnvs()
 })
-
-/** The message a refusal gives; fails the test when the act refuses nothing. */
-function refusal(act: () => unknown): string {
-  try {
-    act()
-  } catch (error) {
-    if (error instanceof ToolError) return error.message
-    throw error
-  }
-  throw new Error('the act refused nothing')
-}
 
 const contextOf = (ws: Workspace) => ({ ws, signal: new AbortController().signal, env: {} })
 
@@ -140,13 +130,6 @@ const messages: Readonly<Record<string, () => string>> = {
     })
   },
 }
-
-/**
- * A fix: a flag, a command in backticks, or a clause opening on a verb the agent acts on ("run
- * merge again", "; stage the change with git add first").
- */
-const namesFix =
-  /--[a-z]|`[^`]+`|(?:^|[.;:]\s+|,\s+(?:then\s+)?|\bor\s+)(?:run|give|name|commit|stage|edit|make|delete|take|compare|fix|change|list|stash|use|add|cut|find)\b/iu
 
 it.each(Object.entries(messages))('%s names its fix', (_, message) => {
   const text = message()
