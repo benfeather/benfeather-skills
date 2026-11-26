@@ -6,6 +6,8 @@ import { claim } from './claim.ts'
 import type { HeldLease } from './held-lease.ts'
 import { leaseHolder } from './locks.ts'
 
+export type { HeldLease } from './held-lease.ts'
+
 /** Where a checkout's lease lives in its state directory. */
 const checkoutLease = (ws: Workspace) => join(ws.state, 'locks/workspace')
 

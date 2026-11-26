@@ -1,7 +1,7 @@
 import { changeSet, ToolError, type Workspace } from 'dev-runtime'
 import { z } from 'zod'
 
-import { registryEditors } from '../core/environment.ts'
+import { registryEditors } from '../core/editors.ts'
 import { define, type Context } from '../core/operations.ts'
 import { displayProcess } from './display.ts'
 import { editorRestart, openEditor, openEditors, refreshEditor } from './editor.ts'

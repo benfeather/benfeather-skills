@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { ToolError, type Workspace, alive, processIdentity } from 'dev-runtime'
 
-import { registryEditors } from '../core/environment.ts'
+import { registryEditors } from '../core/editors.ts'
 import type { Context } from '../core/operations.ts'
 import { godotCall } from '../mcp/mcp.ts'
 import type { ManagedProcess } from './processes.ts'

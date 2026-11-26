@@ -14,7 +14,7 @@ import { join, sep } from 'node:path'
 import { files, ToolError } from 'dev-runtime'
 
 import { config, helperRoot } from '../core/config.ts'
-import { editorPids } from '../core/environment.ts'
+import { editorPids } from '../core/editors.ts'
 import type { Context } from '../core/operations.ts'
 import { planImport, restoreInvalidImports, runImport } from '../import/run.ts'
 import { importCacheDrift } from '../import/state.ts'

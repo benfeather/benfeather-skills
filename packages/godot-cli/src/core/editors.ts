@@ -1,5 +1,8 @@
 import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
-import { isAbsolute, resolve } from 'node:path'
+import { homedir } from 'node:os'
+import { isAbsolute, join, resolve } from 'node:path'
+
+import type { Workspace } from 'dev-runtime'
 
 import { godotArgs, type GodotArgs } from './godot-args.ts'
 
@@ -93,4 +96,37 @@ export function displayOf(pid: number): Record<string, string> {
   } catch {
     return {}
   }
+}
+
+/** The pids of the checkout's open editors: its registry's, and on Linux the processes found. */
+export function editorPids(ws: Workspace, windowed = false): number[] {
+  if (process.platform !== 'linux') {
+    // Registry is the portable source; Linux additionally detects an editor with a lost registry.
+    return registryEditors(ws).map((entry) => entry.pid)
+  }
+  return checkoutEditors(ws.root, windowed)
+}
+
+/** The checkout's editors the godot-mcp-toolkit registry lists, live, with their bridge ports. */
+export function registryEditors(ws: Workspace): { pid: number; port: number }[] {
+  const data =
+    process.platform === 'darwin'
+      ? join(homedir(), 'Library/Application Support')
+      : (process.env['XDG_DATA_HOME'] ?? join(homedir(), '.local/share'))
+  const dir = join(data, 'godot-mcp-toolkit/entries')
+  if (!existsSync(dir)) return []
+  return readdirSync(dir).flatMap((name) => {
+    try {
+      const entry = JSON.parse(readFileSync(join(dir, name), 'utf8')) as {
+        _key: string
+        pid: number
+        port: number
+      }
+      if (entry._key !== ws.root || entry.port <= 0) return []
+      process.kill(entry.pid, 0)
+      return [{ pid: entry.pid, port: entry.port }]
+    } catch {
+      return []
+    }
+  })
 }

@@ -3,16 +3,16 @@ import { z } from 'zod'
 
 import { config } from '../core/config.ts'
 import { diskReport } from '../core/disk.ts'
+import { editorPids, registryEditors } from '../core/editors.ts'
 import { godotPool } from '../core/engine-limits.ts'
-import { devEnvironment, emptyWorktrees, registryEditors } from '../core/environment.ts'
+import { devEnvironment, emptyWorktrees } from '../core/environment.ts'
 import { callContract, define, operations, type Context } from '../core/operations.ts'
-import { openEditors } from '../editor/editor.ts'
 import { importReadiness } from '../import/state.ts'
 import { capabilities, safeguards } from './doctor-probes.ts'
 
 async function doctor(ctx: Context): Promise<unknown> {
   const found = await capabilities(ctx)
-  const editor = openEditors(ctx.ws)
+  const editor = editorPids(ctx.ws)
   return {
     workspace: ctx.ws,
     capabilities: found,

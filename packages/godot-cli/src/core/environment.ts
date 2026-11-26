@@ -1,5 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 import {
@@ -16,7 +15,6 @@ import {
 
 import { config } from './config.ts'
 import { desktopDisplay } from './desktop-display.ts'
-import { checkoutEditors } from './editors.ts'
 import { holderName, insideOf, readsImport, type AdmissionContext } from './engine-admission.ts'
 import { engineClaims } from './engine-limits.ts'
 import { flakeDir, flakeRef } from './flake.ts'
@@ -132,37 +130,6 @@ export function devEnvironment(
 ): Promise<Record<string, string | undefined>> {
   if (!usesNix(ws)) return Promise.resolve(cleanEnv())
   return nixEnvironment(ws, readOnly ? builtOnly : building)
-}
-
-export function editorPids(ws: Workspace, windowed = false): number[] {
-  if (process.platform !== 'linux') {
-    // Registry is the portable source; Linux additionally detects an editor with a lost registry.
-    return registryEditors(ws).map((entry) => entry.pid)
-  }
-  return checkoutEditors(ws.root, windowed)
-}
-
-export function registryEditors(ws: Workspace): { pid: number; port: number }[] {
-  const data =
-    process.platform === 'darwin'
-      ? join(homedir(), 'Library/Application Support')
-      : (process.env['XDG_DATA_HOME'] ?? join(homedir(), '.local/share'))
-  const dir = join(data, 'godot-mcp-toolkit/entries')
-  if (!existsSync(dir)) return []
-  return readdirSync(dir).flatMap((name) => {
-    try {
-      const entry = JSON.parse(readFileSync(join(dir, name), 'utf8')) as {
-        _key: string
-        pid: number
-        port: number
-      }
-      if (entry._key !== ws.root || entry.port <= 0) return []
-      process.kill(entry.pid, 0)
-      return [{ pid: entry.pid, port: entry.port }]
-    } catch {
-      return []
-    }
-  })
 }
 
 /**

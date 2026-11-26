@@ -76,7 +76,7 @@ define({
   dev: true,
   handler: async (ctx, input) => {
     const path = converterPath(ctx, input.script)
-    const { editorPids } = await import('../core/environment.ts')
+    const { editorPids } = await import('../core/editors.ts')
     if (editorPids(ctx.ws).length > 0)
       throw new ToolError(
         'EDITOR_BUSY',

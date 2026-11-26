@@ -1,8 +1,7 @@
 import { ToolError, type Workspace } from 'dev-runtime'
 
 import { config } from '../core/config.ts'
-import { checkoutEditors, displayOf } from '../core/editors.ts'
-import { editorPids } from '../core/environment.ts'
+import { checkoutEditors, displayOf, editorPids } from '../core/editors.ts'
 import type { Context } from '../core/operations.ts'
 import {
   classCacheDrift,

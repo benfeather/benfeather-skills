@@ -11,13 +11,12 @@ import {
 } from 'dev-runtime'
 import { z } from 'zod'
 
-import { claimFor } from './checkout-lease.ts'
+import { claimFor, type HeldLease } from './checkout-lease.ts'
 import { workspace } from './context.ts'
 import { withTurn } from './engine-admission.ts'
 import { assertRoom, withMemoryNote, type RoomNeeds } from './engine-limits.ts'
 import { assertBun, devEnvironment } from './environment.ts'
 import { loadExtensions } from './extensions.ts'
-import type { HeldLease } from './held-lease.ts'
 import { startJob } from './jobs.ts'
 import { aliases, defineAlias, deprecationNotice, withNameHint } from './operation-names.ts'
 
