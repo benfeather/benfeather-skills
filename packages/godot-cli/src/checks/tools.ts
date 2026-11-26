@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import { define } from '../core/operations.ts'
-import { requireSteps, stepsText } from '../verify/step-cases.ts'
+import { stepsText } from '../verify/step-cases.ts'
 import { stepRunner } from '../verify/steps.ts'
 import { runToolCheck, runToolFix, toolChecks, toolFixes } from './analysis.ts'
 
@@ -18,10 +18,10 @@ define({
   // In the dev shell, as the gate runs them: outside it the gdlint tests skip, turning CRAP off.
   dev: true,
   handler: async (ctx) => {
-    const { results, step } = stepRunner(ctx)
+    const { results, step, judge } = stepRunner(ctx)
     for (const fix of toolFixes(ctx)) await step(fix.step, () => runToolFix(ctx, fix))
     for (const check of toolChecks(ctx)) await step(check.step, () => runToolCheck(ctx, check))
-    const verdict = requireSteps(results, 'TOOL_CHECKS_FAILED', noTypescript)
+    const verdict = judge('TOOL_CHECKS_FAILED', noTypescript)
     return { ...verdict, steps: results }
   },
   text: stepsText,

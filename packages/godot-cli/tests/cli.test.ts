@@ -7,8 +7,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { globals, main, printResult, reportFailure, runHook, runOperation } from '../src/cli.ts'
 import { operations } from '../src/core/operations.ts'
-import { requireSteps } from '../src/verify/step-cases.ts'
-import type { StepResult } from '../src/verify/steps.ts'
+import { requireSteps, type StepResult } from '../src/verify/step-cases.ts'
 import { fixture, defined } from './support/fixtures.ts'
 
 const home = process.cwd()
@@ -32,7 +31,7 @@ function output() {
   return { log: () => text(log.mock.calls), error: () => text(error.mock.calls) }
 }
 /** A failed verify's result over `steps`, as requireSteps refuses them. */
-function failedGate(steps: readonly StepResult[]): Result {
+function failedGate(steps: readonly Readonly<StepResult>[]): Result {
   try {
     requireSteps(steps, 'VERIFY_FAILED')
   } catch (thrown) {

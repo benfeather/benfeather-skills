@@ -164,6 +164,11 @@ export function isSteps(value: unknown): value is Step[] {
   return Array.isArray(value) && value.every((s) => isPlain(s) && typeof s['step'] === 'string')
 }
 
+/** The names of the failed cases a failure's details carry with its verdict, if any. */
+export function failedCases(details: unknown): readonly string[] {
+  return (carriedVerdict(details)?.cases ?? []).filter((c) => !c.ok).map((c) => c.name)
+}
+
 /** A result's job line, saying it failed when it did, or '' for a result with no job. */
 export function jobLine(result: Result): string {
   const failed = result.ok ? '' : ` failed: ${present(result.error, 'an error').code}`

@@ -5,13 +5,11 @@ import { atomicJson, Job, type ToolError } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
-import { requireTestsPassed } from '../../src/game-tests/report.ts'
 import type { ScenarioRun } from '../../src/scenario/iteration.ts'
 import { judgedPlay, passedRun } from '../../src/scenario/report.ts'
 import { requireVerdict, verdictData, type Run } from '../../src/verdict/verdict.ts'
 import { stepsRun } from '../../src/verify/step-cases.ts'
 import { fixture } from '../support/fixtures.ts'
-import { run } from '../support/gut-run.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -94,7 +92,7 @@ function verdictResult(run: Run, code: string): Readonly<Record<string, unknown>
   }
 }
 
-it('verify, test and an extension’s own operation tally the verdict their result carries', async () => {
+it('verify and an extension’s own operation tally the verdict their result carries', async () => {
   const steps = [
     { step: 'format', ok: true, seconds: 1 },
     { step: 'types', ok: false, seconds: 1, error: 'x' },
@@ -103,10 +101,6 @@ it('verify, test and an extension’s own operation tally the verdict their resu
   expect(await tallyOf('verify', verdictResult(stepsRun(steps), 'VERIFY_FAILED'))).toBe(
     '2 of 3 steps passed; FAIL types; ok format, tests',
   )
-  const tests = run(['tests/hotel_test.gd'])
-  expect(
-    await tallyOf('test', { data: requireTestsPassed(['tests/hotel_test.gd'], tests, null, {}) }),
-  ).toBe('1 of 1 tests passed; ok hotel_test')
   // An operation godot-dev doesn't know carries its verdict the same way, through godot-dev/extension.
   const levels = {
     noun: 'level',

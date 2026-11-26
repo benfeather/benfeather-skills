@@ -11,8 +11,7 @@ import { assertBun } from './core/environment.ts'
 import { loadExtensions } from './core/extensions.ts'
 import { present } from './core/narrow.ts'
 import { execute, operations, type Operation } from './core/operations.ts'
-import { isSteps, jobLine, renderResult, stepNotes } from './core/render.ts'
-import { carriedVerdict } from './verdict/verdict-line.ts'
+import { failedCases, isSteps, jobLine, renderResult, stepNotes } from './core/render.ts'
 
 /** The command line's global flags, and the arguments left once they are taken out. */
 export interface Globals {
@@ -58,10 +57,10 @@ function quietText(result: Result, root: string): string {
   }
   const error = present(result.error, 'an error')
   // A failed verdict's message holds its failures in full; the last line names them again.
-  const failed = carriedVerdict(error.details)?.cases.filter((c) => !c.ok) ?? []
+  const failed = failedCases(error.details)
   const job = jobLine(result)
   const body = renderResult({ ...result, jobId: null }, root)
-  const named = failed.length === 0 ? '' : `Failed: ${failed.map((c) => c.name).join(', ')}.`
+  const named = failed.length === 0 ? '' : `Failed: ${failed.join(', ')}.`
   // Piped through tail, a refused commit can look like a pass: say so in words.
   const commit = inCommitHook() ? 'The commit did not happen.' : ''
   const closing = [named, commit].filter((part) => part !== '').join(' ')

@@ -1,7 +1,6 @@
 // test's wide runs on the stand-in engine (fake-engine.ts): shards played at once, merged as one.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { setTimeout as sleep } from 'node:timers/promises'
 
 import { withSlots } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -182,17 +181,21 @@ function mergeFailure(error: unknown): unknown {
 }
 
 /** The gated test files (fake-engine.ts) that have reached their gate, once at least `count` have. */
-async function gatesReached(root: string, count: number): Promise<string[]> {
+function gatesReached(root: string, count: number): Promise<string[]> {
   const gates = join(root, '.tmp/gut-gates')
-  for (;;) {
-    const reached = existsSync(gates)
-      ? readdirSync(gates)
-          .filter((entry) => entry.endsWith('.reached'))
-          .map((entry) => entry.slice(0, -'.reached'.length))
-      : []
-    if (reached.length >= count) return reached
-    await sleep(10)
-  }
+  // The gated files reach their gates as their engines start, which the test's own timeout bounds.
+  return vi.waitFor(
+    () => {
+      const reached = existsSync(gates)
+        ? readdirSync(gates)
+            .filter((entry) => entry.endsWith('.reached'))
+            .map((entry) => entry.slice(0, -'.reached'.length))
+        : []
+      if (reached.length < count) throw new Error(`${reached.length} of ${count} gates reached`)
+      return reached
+    },
+    { timeout: 60_000, interval: 10 },
+  )
 }
 
 it.skipIf(!isolation)(

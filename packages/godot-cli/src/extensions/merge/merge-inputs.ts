@@ -11,6 +11,7 @@ import { git, ToolError, type Workspace } from 'dev-runtime'
 
 import { config } from '../../core/config.ts'
 import { localPath, workspace } from '../../core/context.ts'
+import { assertHolds } from '../../core/held-commit.ts'
 import { scenarioRecipes } from '../../scenario/recipes.ts'
 
 /** The tree's blob at exactly `path`, or '' when it holds none there (nothing, or a folder). */
@@ -64,4 +65,18 @@ export function assertInputsCommitted(worktree: string, tree: string): void {
   if (!existsSync(localPath(ws, scenarios.manifest))) return
   const drivers = Object.values(scenarioRecipes({ ws })).map((recipe) => recipe.script)
   assertCommitted(ws, tree, drivers)
+}
+
+/**
+ * Refuses unless the worktree still holds the checked commit, clean, after `step`, with the files
+ * godot-dev reads there to run the checks the commit's own.
+ *
+ * @throws ToolError HEAD_MOVED or UNCOMMITTED_CHANGES (held-commit.ts), INPUT_NOT_COMMITTED.
+ */
+export function assertHeld(
+  at: Readonly<{ worktree: string; commit: string; tree: string }>,
+  step: string,
+): void {
+  assertHolds(at.worktree, at.commit, step)
+  assertInputsCommitted(at.worktree, at.tree)
 }

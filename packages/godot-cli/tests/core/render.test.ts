@@ -12,8 +12,7 @@ import {
   stepNotes,
 } from '../../src/core/render.ts'
 import { verdictData, verdictOf } from '../../src/verdict/verdict.ts'
-import { requireSteps } from '../../src/verify/step-cases.ts'
-import type { StepResult } from '../../src/verify/steps.ts'
+import { requireSteps, type StepResult } from '../../src/verify/step-cases.ts'
 import { fixture } from '../support/fixtures.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
@@ -22,7 +21,7 @@ afterEach(() => {
 })
 
 /** A failed verify's result over `steps`, as requireSteps refuses them, in job-1. */
-function failure(steps: readonly StepResult[]): Result {
+function failure(steps: readonly Readonly<StepResult>[]): Result {
   try {
     requireSteps(steps, 'VERIFY_FAILED')
   } catch (thrown) {

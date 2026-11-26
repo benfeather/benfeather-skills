@@ -7,7 +7,6 @@ import { pickedSteps, projectSteps } from './project-steps.ts'
 import { gateReuse, gateText, reusedPass } from './reuse.ts'
 import { gateToolChecks, sourceSteps } from './source.ts'
 import { checkedFiles, onStagedTree, skipsEngine } from './staged.ts'
-import { requireSteps, throwIfOnlyBusy } from './step-cases.ts'
 import { stepRunner, type StepRunner } from './steps.ts'
 
 define({
@@ -59,7 +58,7 @@ define({
     const reuse = gateReuse(ctx, input)
     if (reuse.earlier) return reusedPass(reuse.earlier)
     requireEngineSetup(ctx, input)
-    const { results, step, together } = stepRunner(ctx)
+    const { results, step, together, judge } = stepRunner(ctx)
     const steps = async () => {
       const noGodot = skipsEngine(ctx.ws, input)
       const gd = projectScripts(selectFiles(ctx.ws, input))
@@ -93,8 +92,7 @@ define({
     }
     // The commit hook judges the commit: what is staged, not the unstaged edits or untracked files beside it.
     await (input.staged ? onStagedTree(ctx.ws, steps) : steps())
-    throwIfOnlyBusy(results)
-    const verdict = requireSteps(results, 'VERIFY_FAILED')
+    const verdict = judge('VERIFY_FAILED')
     reuse.keep()
     return { ...verdict, steps: results }
   },

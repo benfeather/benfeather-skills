@@ -6,12 +6,10 @@ import { localPath } from '../core/context.ts'
 import { present } from '../core/narrow.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
 import { inEngineProject, importCacheNote, ensureImportCache } from '../engine/godot.ts'
-import { verdictLine } from '../verdict/verdict-line.ts'
-import { requireVerdict, verdictData, verdictOf, type Case } from '../verdict/verdict.ts'
 import type { GateTestResult } from './junit.ts'
 import { runGut, testLimit } from './run.ts'
 import { selectTests } from './select.ts'
-import { testRun } from './test-cases.ts'
+import { copyPassed, requireCopiesPassed, type StressCopy, stressText } from './stress-verdict.ts'
 
 const stressInput = z
   .object({
@@ -43,38 +41,6 @@ const stressInput = z
   })
   .strict()
 
-interface StressCopy {
-  readonly copy: number
-  readonly ok: boolean
-  readonly exitCode: number
-  readonly seconds: number
-  readonly timedOut: boolean
-  readonly backtrace: boolean
-  readonly stacks: boolean
-  readonly log: string | null
-}
-
-/** Whether a copy was killed at the limit or left stacks or a backtrace, after its exit. */
-function stressMarks(c: StressCopy): string {
-  return `${c.timedOut ? ', killed at the limit' : ''}${c.stacks ? ', its stacks in its log' : ''}${c.backtrace ? ', backtrace in its log' : ''}`
-}
-
-function stressLine(name: string, c: StressCopy): string {
-  return `${name}_${c.copy}: exit ${c.exitCode} after ${c.seconds} s${stressMarks(c)}`
-}
-
-/** A copy as a case of the stress run's verdict, a failed one with how it ended and its log. */
-function copyCase(name: string, c: StressCopy): Case {
-  const copy = `${name}_${c.copy}`
-  if (c.ok) return { name: copy, ok: true, seconds: c.seconds }
-  return {
-    name: copy,
-    ok: false,
-    seconds: c.seconds,
-    failure: { point: `exit ${c.exitCode}${stressMarks(c)}`, text: `log: ${c.log ?? 'none'}` },
-  }
-}
-
 /** Runs the copy numbered `index + 1` of the test. */
 async function stressCopy(
   ctx: Context,
@@ -85,7 +51,7 @@ async function stressCopy(
   const r = await runGut(ctx, project, [test], { log, limit })
   return {
     copy: index + 1,
-    ok: verdictOf(testRun([test], r)).outcome === 'passed',
+    ok: copyPassed(test, r),
     exitCode: r.exitCode,
     seconds: r.seconds,
     timedOut: r.timedOut,
@@ -127,14 +93,13 @@ async function stressTest(
       ),
       background(ctx, project, others, input.limit ?? testLimit(others.length)),
     ])
-    const cases = copies.map((c) => copyCase(name, c))
     const backtraces = copies.filter((c) => c.backtrace || c.stacks).map((c) => c.log)
-    const verdict = requireVerdict({ noun: 'run', cases }, 'STRESS_FAILED', {
+    const verdict = requireCopiesPassed(name, copies, {
       note: importCacheNote(importCache).trim(),
       details: { test, limit, copies, backtraces },
     })
     return {
-      ...verdictData(verdict, cases),
+      ...verdict,
       test,
       limit,
       copies,
@@ -159,17 +124,5 @@ define({
   exclusive: true,
   dev: true,
   handler: stressTest,
-  text: (data) => {
-    const { test, copies, backtraces } = data as {
-      test: string
-      copies: StressCopy[]
-      backtraces: string[]
-    }
-    const name = basename(test, '.gd')
-    return [
-      ...copies.map((c) => stressLine(name, c)),
-      ...backtraces.map((log) => `Stacks or backtrace (it hung or crashed): ${log}`),
-      verdictLine({ ok: true, data, error: null }) ?? '',
-    ].join('\n')
-  },
+  text: stressText,
 })

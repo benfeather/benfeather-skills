@@ -2,7 +2,7 @@
 import { git } from 'dev-runtime'
 import { afterAll, expect, it } from 'vitest'
 
-import type { StepResult } from '../../src/verify/steps.ts'
+import type { StepResult } from '../../src/verify/step-cases.ts'
 import { builtInStepNames, defineVerifyStep } from '../../src/verify/verify-steps.ts'
 import { fixture } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'

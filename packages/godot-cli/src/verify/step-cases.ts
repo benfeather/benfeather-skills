@@ -13,7 +13,16 @@ import {
   type Run,
   type VerdictData,
 } from '../verdict/verdict.ts'
-import type { StepResult } from './steps.ts'
+
+/** One step's result: its pass and data, or its error. */
+export type StepResult = {
+  step: string
+  ok: boolean
+  /** How long it took, in seconds. */
+  seconds: number
+  data?: unknown
+  error?: unknown
+}
 
 /** A failed step's case: its error's first line as the point, the rest of it as its text. */
 function failedStep(result: Readonly<StepResult>): Case {
@@ -101,7 +110,7 @@ export function throwIfOnlyBusy(results: readonly Readonly<StepResult>[]): void 
   const details = typeof first.details === 'object' && first.details !== null ? first.details : {}
   throw new ToolError(
     first.code,
-    `verify reached no verdict: ${failures.map((r) => r.step).join(', ')} gave up on the machine. ${first.message}`,
+    `No verdict was reached: ${failures.map((r) => r.step).join(', ')} gave up on the machine. ${first.message}`,
     { ...details, ...stepsVerdict(results), steps: results },
     { retryable: true },
   )

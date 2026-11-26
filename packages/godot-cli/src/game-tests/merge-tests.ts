@@ -10,12 +10,11 @@ import { assertHolds } from '../core/held-commit.ts'
 import type { Context } from '../core/operations.ts'
 import { pinnedTree } from '../core/pinned-sources.ts'
 import { environmentKey } from '../core/run-environment.ts'
-import { verdictData, verdictOf, type VerdictData } from '../verdict/verdict.ts'
 import { earlierPass, keepPass, treePassKey } from '../verify/passes.ts'
 import { playTests } from './play.ts'
 import { reachedTests } from './reached-tests.ts'
 import { playCaps } from './run-tests.ts'
-import type { TestVerdict } from './test-verdict.ts'
+import { nothingRan, type TestVerdict } from './test-verdict.ts'
 
 /** The commit merge-tests judges, and the commit its branch left its target at. */
 export type MergeTestsInput = Readonly<{ commit: string; base: string }>
@@ -39,12 +38,6 @@ function judgedTree(ctx: Context, commit: string): string {
   return tree
 }
 
-/** The verdict of a run that played no test, for `why`. */
-const nothingRan = (why: string): VerdictData => {
-  const run = { noun: 'test', cases: [], nothingToRun: why }
-  return verdictData(verdictOf(run), run.cases)
-}
-
 /**
  * Plays the GUT tests the commit reaches since `base`, as godot-dev test --since picks them, as a
  * verdict on that commit: the pass an earlier run gave the same tests on its tree, by the same
@@ -59,7 +52,7 @@ const nothingRan = (why: string): VerdictData => {
 export async function mergeTests(
   ctx: Context,
   input: MergeTestsInput,
-): Promise<TestVerdict & VerdictData> {
+): Promise<TestVerdict & ReturnType<typeof nothingRan>> {
   const tree = judgedTree(ctx, input.commit)
   const { note, ...choice } = reachedTests(ctx, input.base)
   if (choice.tests.length === 0) return { ...choice, ...nothingRan(choice.reason) }

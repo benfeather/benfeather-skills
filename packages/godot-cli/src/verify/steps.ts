@@ -3,15 +3,9 @@ import { ToolError } from 'dev-runtime'
 import { present } from '../core/narrow.ts'
 import type { Context } from '../core/operations.ts'
 import { carriedVerdict } from '../verdict/verdict-line.ts'
+import type { VerdictData } from '../verdict/verdict.ts'
+import { requireSteps, type StepResult, throwIfOnlyBusy } from './step-cases.ts'
 
-export interface StepResult {
-  step: string
-  ok: boolean
-  /** How long it took, in seconds. */
-  seconds: number
-  data?: unknown
-  error?: unknown
-}
 /** Runs a named step, keeping its result or error; whether it passed. */
 export type StepRunner = (name: string, action: () => unknown) => Promise<boolean>
 
@@ -63,13 +57,16 @@ function stepInto(
 
 /**
  * Runs named steps in order, keeping each one's result or error, so one failure stops none of the
- * rest (requireSteps judges them). `together` runs independent branches of steps at once and keeps
- * their results in the branches' order, as if each had run after the one before.
+ * rest; `judge` gives their verdict, or throws `code` for a failed step (requireSteps), or the
+ * machine's code when every failed step only gave up on it (throwIfOnlyBusy). `together` runs
+ * independent branches of steps at once and keeps their results in the branches' order, as if each
+ * had run after the one before.
  */
 export function stepRunner(ctx: Pick<Context, 'signal'>): {
   results: StepResult[]
   step: StepRunner
   together: (branches: readonly ((step: StepRunner) => Promise<void>)[]) => Promise<void>
+  judge: (code: string, note?: string) => VerdictData
 } {
   const results: StepResult[] = []
   const step = stepInto(ctx, (result) => {
@@ -88,5 +85,9 @@ export function stepRunner(ctx: Pick<Context, 'signal'>): {
     )
     results.push(...kept.flat())
   }
-  return { results, step, together }
+  const judge = (code: string, note?: string) => {
+    throwIfOnlyBusy(results)
+    return requireSteps(results, code, note)
+  }
+  return { results, step, together, judge }
 }

@@ -26,12 +26,10 @@ export function run(tests: readonly string[], changes: Partial<GutRun> = {}): Gu
 }
 
 /** What a test run's data carries when every one of its `count` test files passed. */
-export const passedTests = (count: number): Record<string, unknown> => ({
-  verdict: {
-    outcome: 'passed',
-    line: expect.stringMatching(new RegExp(`^${count} of ${count} tests passed`, 'u')),
-  },
-})
+export function passedTests(count: number): Record<string, unknown> {
+  const line: unknown = expect.stringMatching(new RegExp(`^${count} of ${count} tests passed`, 'u'))
+  return { verdict: { outcome: 'passed', line } }
+}
 
 /** The names of the cases a result carries, those that passed or those that failed. */
 export function caseNames(carried: unknown, ok: boolean): string[] {

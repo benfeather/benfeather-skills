@@ -3,8 +3,8 @@ import { expect, it } from 'vitest'
 
 import { renderError } from '../../src/core/render.ts'
 import { verdictData, verdictOf } from '../../src/verdict/verdict.ts'
-import { requireSteps } from '../../src/verify/step-cases.ts'
-import { stepRunner, type StepResult } from '../../src/verify/steps.ts'
+import { requireSteps, type StepResult } from '../../src/verify/step-cases.ts'
+import { stepRunner } from '../../src/verify/steps.ts'
 import { defined } from '../support/fixtures.ts'
 
 /** A step's data or its error, whichever it has. */
@@ -15,7 +15,7 @@ function outcome(result: Readonly<StepResult>) {
 const ctx = { ws: undefined as never, env: {}, signal: new AbortController().signal }
 
 /** The ToolError requireSteps refuses `results` with. */
-function refusal(results: readonly StepResult[]): ToolError {
+function refusal(results: readonly Readonly<StepResult>[]): ToolError {
   try {
     requireSteps(results, 'VERIFY_FAILED')
   } catch (thrown) {

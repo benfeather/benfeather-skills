@@ -53,9 +53,8 @@ it.skipIf(!isolation)(
       Array.from({ length: 2 }, () => ({ timedOut: true, backtrace: true, stacks: true })),
     )
     const passing = await execute('test stress', { name: 'fine', copies: 3 }, f.ws.root)
-    expect(passing.data).toMatchObject({
-      verdict: { outcome: 'passed', line: expect.stringMatching(/^3 of 3 runs passed/u) },
-    })
+    const line: unknown = expect.stringMatching(/^3 of 3 runs passed/u)
+    expect(passing.data).toMatchObject({ verdict: { outcome: 'passed', line } })
   },
   60_000,
 )
