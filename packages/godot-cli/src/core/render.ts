@@ -159,7 +159,7 @@ export function isSteps(value: unknown): value is Step[] {
 }
 
 /** One verdict a tally counts: a scenario run, a gate step or a test. */
-export interface Verdict {
+export interface TalliedVerdict {
   readonly label: string
   readonly ok: boolean
 }
@@ -171,12 +171,12 @@ export interface Verdict {
  */
 export function tallyLine(
   noun: string,
-  verdicts: readonly Verdict[],
+  verdicts: readonly TalliedVerdict[],
   total = verdicts.length,
 ): string {
   const failed = verdicts.filter((v) => !v.ok)
   const passed = verdicts.filter((v) => v.ok)
-  const names = (list: readonly Verdict[]) => list.map((v) => v.label).join(', ')
+  const names = (list: readonly TalliedVerdict[]) => list.map((v) => v.label).join(', ')
   return [
     `${total - failed.length} of ${total} ${noun} passed`,
     failed.length > 0 ? `FAIL ${names(failed)}` : '',

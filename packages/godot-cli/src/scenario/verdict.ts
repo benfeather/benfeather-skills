@@ -27,6 +27,28 @@ export const outputOf = (result: ProcessView): string =>
   fullOutput({ ...result, command: [...result.command] })
 
 /**
+ * A copy's last tally line, `Scenario: N checks, M failures`: its counts, or null for each without
+ * one.
+ */
+function copyTally(text: string): { checks: number | null; failures: number | null } {
+  const tally = [...text.matchAll(/(?:Scenario:|[^\n]+ tests:) (\d+) checks, (\d+) failures/gu)].at(
+    -1,
+  )
+  return tally === undefined
+    ? { checks: null, failures: null }
+    : { checks: Number(tally[1]), failures: Number(tally[2]) }
+}
+
+/** The first seed `seedPattern` (its first group the number) finds in a copy's output, if any. */
+function playedSeed(text: string, seedPattern: string | undefined): { seed?: number } {
+  const seed =
+    seedPattern === undefined || seedPattern === ''
+      ? undefined
+      : new RegExp(seedPattern, 'u').exec(text)?.[1]
+  return seed === undefined || seed === '' ? {} : { seed: Number(seed) }
+}
+
+/**
  * A copy's verdict from its output: it passes on exit 0 before its timeout with a tally of at least
  * one check and no failures, and no engine error logged. With `seedPattern` (the profile's
  * scenarios.seedPattern, its first group the number) it also gives the first seed the copy logged
@@ -34,24 +56,15 @@ export const outputOf = (result: ProcessView): string =>
  */
 export function analyzeCopy(result: ProcessView, seedPattern?: string): unknown {
   const text = outputOf(result)
-  const pattern = seedPattern ?? ''
-  const seed = (pattern === '' ? undefined : new RegExp(pattern, 'u').exec(text)?.[1]) ?? ''
-  const tally = [...text.matchAll(/(?:Scenario:|[^\n]+ tests:) (\d+) checks, (\d+) failures/gu)].at(
-    -1,
-  )
+  const { checks, failures } = copyTally(text)
+  const clean = result.exitCode === 0 && !result.timedOut && !engineErrors.test(text)
   return {
-    ...(seed === '' ? {} : { seed: Number(seed) }),
-    ok:
-      result.exitCode === 0 &&
-      !result.timedOut &&
-      tally !== undefined &&
-      Number(tally[1]) > 0 &&
-      Number(tally[2]) === 0 &&
-      !engineErrors.test(text),
+    ...playedSeed(text, seedPattern),
+    ok: clean && (checks ?? 0) > 0 && failures === 0,
     exitCode: result.exitCode,
     timedOut: result.timedOut,
-    checks: tally ? Number(tally[1]) : null,
-    failures: tally ? Number(tally[2]) : null,
+    checks,
+    failures,
     log: result.log,
     errors: text
       .split('\n')

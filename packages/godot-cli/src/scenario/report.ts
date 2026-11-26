@@ -41,7 +41,7 @@ function copySummary(copy: CopyReport): string {
  * A run's name, its repeat, and in brackets how it drew and its seed: two runs drawn differently
  * aren't like for like, so the label says so.
  */
-export function runLabel(run: ScenarioRun): string {
+function runLabel(run: ScenarioRun): string {
   const notes = [run.render, run.seed === undefined ? undefined : `seed ${run.seed}`].filter(
     (note) => note !== undefined,
   )
@@ -141,7 +141,7 @@ function runPoint(run: ScenarioRun): string {
  * its copies' lines and errors as the failure's text, and the command that replays it, with its
  * seed when its options left that random.
  */
-export function runCase(run: ScenarioRun): Case {
+function runCase(run: ScenarioRun): Case {
   const seconds = run.seconds === undefined ? {} : { seconds: run.seconds }
   if (run.ok) return { name: runLabel(run), ok: true, ...seconds }
   const text = [runCopies(run), runFailure(run)].filter(Boolean).join('\n')

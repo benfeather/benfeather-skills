@@ -5,7 +5,7 @@ import { ToolError } from 'dev-runtime'
 import type { Case, Run, Verdict, Outcome } from './case.ts'
 import { failureText, tallyOf } from './verdict-text.ts'
 
-export type { Case, Failure, Outcome, Run, Verdict } from './case.ts'
+export type { Case, Failure, Run, Verdict } from './case.ts'
 
 /** How many cases a run reported, the unnamed passes included. */
 const reported = (run: Run): number => run.cases.length + (run.passedUnnamed ?? 0)
