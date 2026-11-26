@@ -119,6 +119,22 @@ it.skipIf(!isolation)(
 )
 
 it.skipIf(!isolation)(
+  "a configured tests.command's result says when its claim took the machine's whole engine memory budget (#213)",
+  async () => {
+    const f = withEngine({})
+    process.env['GODOT_DEV_MEMORY_BUDGET_GB'] = '0.5'
+    const tests = { command: ['true'] }
+    f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', tests }))
+    const run = await execute('test', {}, f.ws.root)
+    expect(run.error).toBeNull()
+    expect(run.data).toMatchObject({
+      note: expect.stringMatching(/more than the pool/u) as unknown,
+    })
+  },
+  60_000,
+)
+
+it.skipIf(!isolation)(
   'a configured tests.command runs inside one headless claim, given back once it ends',
   async () => {
     const f = withEngine({})

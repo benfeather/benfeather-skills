@@ -28,11 +28,12 @@ export async function runTests(
     const importCache = await ensureImportCache(ctx)
     return inEngineProject(ctx, 'tests_project', async (project) => {
       const scratch = testScratch(ctx, project)
-      const log = await runConfiguredTests(ctx, project, command, names)
+      const { log, note } = await runConfiguredTests(ctx, project, command, names)
       const cases = [{ name: 'tests.command', ok: true }]
       return {
         ...verdictData(requireVerdict({ noun: 'test', cases }, 'TESTS_FAILED'), cases),
         log,
+        ...(note === undefined ? {} : { note }),
         ...scratchWritten(scratch),
         ...(importCache ? { importCache } : {}),
       }

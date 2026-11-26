@@ -88,9 +88,17 @@ define({
       })),
     )
     const cases = sweepCases(shards, seedReplay(script, input.forward))
-    const verdict = requireVerdict({ noun: 'seed', cases, expected: input.count }, 'SWEEP_FAILED')
+    // A shard's admission note (a claim that took the whole budget), said once however many gave it.
+    const notes = [...new Set(shards.flatMap(({ result }) => result.note ?? []))]
+    const note = notes.length === 0 ? {} : { note: notes.join(' ') }
+    const verdict = requireVerdict(
+      { noun: 'seed', cases, expected: input.count },
+      'SWEEP_FAILED',
+      note,
+    )
     return {
       ...verdictData(verdict, cases),
+      ...note,
       shards: shards.map(({ result }) => ({
         log: result.log,
         summaries: result.output.match(/^Sweep: .*$/gmu),

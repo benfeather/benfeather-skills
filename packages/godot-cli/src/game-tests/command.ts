@@ -7,13 +7,16 @@ import { engineClaims } from '../core/engine-limits.ts'
 import { privateCommand } from '../core/environment.ts'
 import { type Context, jobOf } from '../core/operations.ts'
 
-/** Runs the configured tests.command on the private project in place of GUT, as one engine. */
+/**
+ * Runs the configured tests.command on the private project in place of GUT, as one engine: its log,
+ * and its admission's note (a claim that took the whole budget), if any.
+ */
 export async function runConfiguredTests(
   ctx: Context,
   project: string,
   command: readonly string[],
   names: readonly string[],
-): Promise<string | null> {
+): Promise<Readonly<{ log: string | null; note?: string }>> {
   const argv = command.flatMap((part) =>
     part === '{names}'
       ? names
@@ -37,5 +40,5 @@ export async function runConfiguredTests(
     }),
   )
   assertEngine(result, 'Configured test runner')
-  return result.log
+  return { log: result.log, ...(result.note === undefined ? {} : { note: result.note }) }
 }

@@ -1,5 +1,5 @@
 import '../../src/registry.ts'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
@@ -9,6 +9,7 @@ import { heldGrant } from '../support/held-grant.ts'
 const fixtures: ReturnType<typeof fixture>[] = []
 afterEach(() => {
   for (const f of fixtures.splice(0)) f.close()
+  vi.unstubAllEnvs()
 })
 
 it('seed sweep needs a script, given or configured, and one that exists', async () => {
@@ -73,6 +74,27 @@ it.skipIf(!isolation)(
     } finally {
       restoreEnv('GODOT', before)
     }
+  },
+  60_000,
+)
+
+it.skipIf(!isolation)(
+  "seed sweep's result says when a shard's claim took the machine's whole engine memory budget (#213)",
+  async () => {
+    const f = fixture({
+      'project.godot': '[application]\n',
+      'sweep_quiet.gd': 'extends SceneTree\n',
+    })
+    fixtures.push(f)
+    vi.stubEnv('GODOT', fakeEngine(f.ws.root))
+    // Under a shard's headless claim, so it takes the whole budget and runs alone.
+    vi.stubEnv('GODOT_DEV_MEMORY_BUDGET_GB', '0.5')
+    const input = { first: 0, count: 2, shards: 1, script: 'sweep_quiet.gd' }
+    const passed = await execute('seed sweep', input, f.ws.root)
+    expect(passed.error).toBeNull()
+    expect(passed.data).toMatchObject({
+      note: expect.stringMatching(/more than the pool/u) as unknown,
+    })
   },
   60_000,
 )
