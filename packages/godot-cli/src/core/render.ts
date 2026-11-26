@@ -182,6 +182,17 @@ export function jobLine(result: Result): string {
   return result.jobId === null || result.jobId === '' ? '' : `job: ${result.jobId}${failed}`
 }
 
+/**
+ * A passed result's job line and the log its data names, for text that shows none of its data
+ * (`--quiet`): a pass's prints are in that log, so the reader needs where it is.
+ */
+export function passedJob(result: Result, root: string): string {
+  const log =
+    isPlain(result.data) && typeof result.data['log'] === 'string' ? result.data['log'] : ''
+  const lines = [jobLine(result), log === '' ? '' : `log: ${log}`].filter((line) => line !== '')
+  return relativize(lines.join('\n'), root)
+}
+
 /** The plain-text form of a result, for the CLI's default output and MCP text content. */
 export function renderResult(result: Result, root: string): string {
   // The job line comes last; a failure's says so, so read through tail it is no started job.

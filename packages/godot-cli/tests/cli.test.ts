@@ -85,6 +85,18 @@ it('a result prints as JSON, as one quiet word or the failed steps, or as text',
   expect(out.error()).toBe('VERIFY_FAILED: Failed')
 })
 
+it('a quiet pass names its job and its log, as a quiet failure names its job', () => {
+  const { ws } = setup()
+  process.chdir(ws.root)
+  const out = output()
+  const log = join(ws.root, '.tmp/godot-dev/jobs/job-1/logs/gut.log')
+  printResult({ ...result(true), jobId: 'job-1', data: { log } }, false, true)
+  const lines = out.log().split('\n')
+  expect(lines[0]).toBe('PASS')
+  expect(lines).toContain('job: job-1')
+  expect(lines).toContain('log: .tmp/godot-dev/jobs/job-1/logs/gut.log')
+})
+
 it("the commit hook's failure ends with the failing step's output tail and its name, not the job", () => {
   process.chdir(setup().ws.root)
   vi.stubEnv('GIT_INDEX_FILE', '.git/index')

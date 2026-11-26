@@ -69,6 +69,10 @@ it.skipIf(!isolation)(
       cases: [{ name: 'fine_test', ok: true, seconds: 0.5 }],
     })
     expect(readFileSync((named.data as { junit: string }).junit, 'utf8')).toContain('test_one')
+    // A pass names its job and the log holding the tests' print() lines.
+    const text = renderResult(named, f.ws.root)
+    expect(text).toContain(`job: ${defined(named.jobId)}`)
+    expect(text).toMatch(/^log: \.tmp\/godot-dev\/jobs\/.+\/gut\.log$/mu)
     // With no names, every *_test.gd under tests/, in the order of their paths.
     const g = withEngine({
       'addons/gut/gut_cmdln.gd': 'extends SceneTree\n',
