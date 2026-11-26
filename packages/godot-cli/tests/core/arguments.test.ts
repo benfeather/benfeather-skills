@@ -77,3 +77,13 @@ it('a --calls value that is not JSON is named with what the flag takes', () => {
     /--calls takes JSON.*\{name:editor_refresh\}/u,
   )
 })
+
+it('a string flag followed by an unknown flag refuses that flag, naming the --flag=-value form', () => {
+  expect(() => parseArguments(sheet, ['--out', '--outt', 'a.png'])).toThrow(
+    /Unknown option '--outt'.*--out=--outt/u,
+  )
+  expect(parseArguments(sheet, ['--out=-sheet.png', 'a.png'])).toEqual({
+    out: '-sheet.png',
+    images: ['a.png'],
+  })
+})

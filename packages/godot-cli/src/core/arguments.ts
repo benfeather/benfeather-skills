@@ -79,24 +79,43 @@ function normalizeBooleans(args: readonly string[], options: ParserOptions): str
 
 const optionName = (arg: string) => /^--([^=]+)/u.exec(arg)?.[1]
 
+// A word shaped as a flag (--name, -n), unlike a Markdown list's "- item" or a negative number.
+const flagShaped = (word: string) => /^--?[A-Za-z]/u.test(word)
+
 /**
  * Joins a flag to a value starting with a dash, such as a Markdown list given to merge --after,
- * which Node's strict parser refuses as ambiguous: any word after a flag that takes a value is that
- * value, unless it is one of the operation's own flags.
+ * which Node's strict parser refuses as ambiguous. A word shaped as a flag is never such a value:
+ * one the operation doesn't take is refused as unknown, naming the --flag=-value form.
  */
-function joinDashValues(args: readonly string[], options: ParserOptions): string[] {
+function joinDashValues(op: Operation, args: readonly string[], options: ParserOptions): string[] {
   const joined: string[] = []
   for (let i = 0; i < args.length; i++) {
     const arg = present(args[i], 'an argument')
     const value = args[i + 1]
     const takesValue = !arg.includes('=') && options[optionName(arg) ?? '']?.type === 'string'
-    const isOption = value !== undefined && options[optionName(value) ?? ''] !== undefined
-    if (takesValue && value?.startsWith('-') === true && !isOption) {
+    if (!takesValue || value?.startsWith('-') !== true) joined.push(arg)
+    else if (options[optionName(value) ?? ''] !== undefined) joined.push(arg)
+    else if (flagShaped(value)) throw unknownValue(op, { arg, value }, options)
+    else {
       joined.push(`${arg}=${value}`)
       i++
-    } else joined.push(arg)
+    }
   }
   return joined
+}
+
+// A string flag followed by a word shaped as a flag the operation doesn't take: an unknown flag,
+// not the value, which goes joined to its flag when it truly starts with a dash.
+function unknownValue(
+  op: Operation,
+  { arg, value }: Readonly<{ arg: string; value: string }>,
+  options: ParserOptions,
+): ToolError {
+  const unknown = unknownOption(op, `Unknown option '${value}'.`, options)
+  return new ToolError(
+    'INVALID_ARGUMENT',
+    `${unknown} ${arg} takes a value, and an unknown flag is none: give ${arg} its value, or pass a value that starts with a dash joined to it, as ${arg}=${value}.`,
+  )
 }
 
 // An unknown flag before job start's -- is most often the operation's own, given too early; any
@@ -269,7 +288,7 @@ export function parseArguments(op: Operation, args: readonly string[]): Record<s
   const properties = fields(op)
   const { options, names } = parserOptions(properties)
   const separator = args.indexOf('--')
-  const before = joinDashValues(separator < 0 ? args : args.slice(0, separator), options)
+  const before = joinDashValues(op, separator < 0 ? args : args.slice(0, separator), options)
   const parsed = strictParse(op, before, options)
   const structured = structuredInput(op, parsed.values['input'])
   const input = withPositionals(
