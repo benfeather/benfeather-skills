@@ -7,17 +7,18 @@ import { failureText, tallyOf } from './verdict-text.ts'
 
 export type { Case, Failure, Run, Verdict } from './case.ts'
 
-/** How many cases a run reported, the unnamed passes included. */
-const reported = (run: Run): number => run.cases.length + (run.passedUnnamed ?? 0)
+/** How many counted cases a run reported, the unnamed passes included. */
+const reported = (run: Run): number =>
+  run.cases.filter((c) => c.counted !== false).length + (run.passedUnnamed ?? 0)
 
 function outcomeOf(run: Run, failures: readonly Case[]): Outcome {
-  if (reported(run) === 0) return 'nothing ran'
+  if (reported(run) === 0 && failures.length === 0) return 'nothing ran'
   return failures.length > 0 || reported(run) < (run.expected ?? 0) ? 'failed' : 'passed'
 }
 
 /**
- * The verdict of `run`: nothing ran when it reported no case, failed when a case failed or it
- * reported fewer than it expected, else passed.
+ * The verdict of `run`: nothing ran when it reported no case, failed when a case (a run-wide
+ * problem among them) failed or it reported fewer than it expected, else passed.
  *
  * @param run - The run's cases and what it meant to run
  * @returns Its outcome, tally line, failed cases and failure text

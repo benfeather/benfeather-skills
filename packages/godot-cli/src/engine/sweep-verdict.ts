@@ -49,31 +49,41 @@ function exitFault(result: ProcessResult): string | undefined {
 
 /**
  * One shard's seeds: each it reported, and a fault it tied to none (an error after its last seed,
- * or a bad exit with no seed failed) charged to the first seed it left unreported, else its last. A
- * shard that logged no seed line, no fault and a `Sweep:` summary passed all its seeds. Seeds it
- * never reported otherwise are left to the verdict's expected count.
+ * or a bad exit with no seed failed) charged to the first seed it left unreported. A fault after
+ * every seed reported is the shard's own, beside its seeds. A shard that logged no seed line, no
+ * fault and a `Sweep:` summary passed all its seeds. Seeds it never reported otherwise are left to
+ * the verdict's expected count.
  */
-function shardSeeds(shard: SweepShard): readonly SeedReport[] {
+function shardSeeds(shard: SweepShard): { seeds: readonly SeedReport[]; fault?: string } {
   const { reports, after } = reportedSeeds(fullOutput(shard.result))
   const fault =
     after ?? (reports.some((r) => r.point !== undefined) ? undefined : exitFault(shard.result))
   const seeds = Array.from({ length: shard.n }, (_, i) => shard.start + i)
   // A script that logs only failed seeds and a summary passed every seed when it logged no failure.
   if (fault === undefined && reports.length === 0 && summaryLine.test(fullOutput(shard.result)))
-    return seeds.map((seed) => ({ seed, point: undefined }))
-  if (fault === undefined) return reports
+    return { seeds: seeds.map((seed) => ({ seed, point: undefined })) }
+  if (fault === undefined) return { seeds: reports }
   const reported = new Set(reports.map((r) => r.seed))
   const unreported = seeds.find((seed) => !reported.has(seed))
-  if (unreported !== undefined) return [...reports, { seed: unreported, point: fault }]
-  const last = reports.at(-1)
-  return last === undefined
-    ? reports
-    : [...reports.slice(0, -1), { ...last, point: last.point ?? fault }]
+  return unreported === undefined
+    ? { seeds: reports, fault }
+    : { seeds: [...reports, { seed: unreported, point: fault }] }
+}
+
+/** A shard's fault after every seed it reported: a run-wide problem, counted as no seed. */
+function shardFault(shard: SweepShard, fault: string): Case {
+  return {
+    name: `exit of seeds ${shard.start}-${shard.start + shard.n - 1}`,
+    ok: false,
+    counted: false,
+    failure: { point: fault, text: `log: ${shard.result.log ?? 'none'}` },
+  }
 }
 
 /**
  * Every seed case of a sweep, in seed order: named `seed N`, failed with its point and its shard's
- * log, and replayed by `replay(seed)`.
+ * log, and replayed by `replay(seed)`; after a shard's seeds, the fault it showed once it had
+ * reported them all, as an uncounted case.
  *
  * @param shards - Every shard of the sweep, in seed order
  * @param replay - The command that sweeps one seed alone
@@ -82,16 +92,20 @@ export function sweepCases(
   shards: readonly SweepShard[],
   replay: (seed: number) => string,
 ): Case[] {
-  return shards.flatMap((shard) =>
-    shardSeeds(shard).map(({ seed, point }): Case =>
-      point === undefined
-        ? { name: `seed ${seed}`, ok: true }
-        : {
-            name: `seed ${seed}`,
-            ok: false,
-            failure: { point, text: `log: ${shard.result.log ?? 'none'}` },
-            replay: replay(seed),
-          },
-    ),
-  )
+  return shards.flatMap((shard) => {
+    const { seeds, fault } = shardSeeds(shard)
+    return [
+      ...seeds.map(({ seed, point }): Case =>
+        point === undefined
+          ? { name: `seed ${seed}`, ok: true }
+          : {
+              name: `seed ${seed}`,
+              ok: false,
+              failure: { point, text: `log: ${shard.result.log ?? 'none'}` },
+              replay: replay(seed),
+            },
+      ),
+      ...(fault === undefined ? [] : [shardFault(shard, fault)]),
+    ]
+  })
 }

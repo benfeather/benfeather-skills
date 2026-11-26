@@ -235,7 +235,7 @@ describe('launchFailed', () => {
     const failure = launchFailed(busy, ['a', 'b'], merged)
     expect(failure).toMatchObject({ code: 'RESOURCE_BUSY', retryable: true, cause: busy })
     expect(failure.message).toMatch(
-      /^Slots held\. That stopped the run's other shards: 1 of 3 tests passed; 1 not reported; FAIL exit; ok a/u,
+      /^Slots held\. That stopped the run's other shards: 1 of 2 tests passed; 1 not reported; FAIL exit: shard 2 of 2 \(1 files\): could not start; ok a/u,
     )
     expect(failure.details).toMatchObject({
       holders: ['x'],

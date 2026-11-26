@@ -1,5 +1,5 @@
-// A GUT run as the verdict module reads it: a case a test file, and one for what failed the run as
-// a whole (GLOSSARY.md: case).
+// A GUT run as the verdict module reads it: a case a test file, and an uncounted one for what
+// failed the run as a whole (GLOSSARY.md: case, run-wide problem).
 
 import { basename } from 'node:path'
 
@@ -34,20 +34,22 @@ function fileCase(result: Readonly<GateTestResult>): Case {
 }
 
 /**
- * The run's cases: one a test file it played, and a failed one named `exit` for a problem that
- * failed the run as a whole (a hang, a leak at exit, an exit no failure explains, a shard that
- * could not start). It expects a case for each of `tests`, so a shard that reported none of its
- * files fails as not reported.
+ * The run's cases: one a test file it played, and a failed, uncounted one named `exit` for a
+ * problem that failed the run as a whole (a hang, a leak at exit, an exit no failure explains, a
+ * shard that could not start). It expects a case for each of `tests`, so a shard that reported none
+ * of its files fails as not reported.
  *
  * @param tests - The test files the run meant to play, by path
  * @param gut - The run as GUT and its shards ended
  */
 export function testRun(tests: readonly string[], gut: Readonly<GutRun>): Run {
   const exit: Case[] =
-    gut.problem === undefined ? [] : [{ name: 'exit', ok: false, failure: { point: gut.problem } }]
+    gut.problem === undefined
+      ? []
+      : [{ name: 'exit', ok: false, counted: false, failure: { point: gut.problem } }]
   return {
     noun: 'test',
     cases: [...gut.results.map((r) => fileCase(r)), ...exit],
-    expected: tests.length + exit.length,
+    expected: tests.length,
   }
 }

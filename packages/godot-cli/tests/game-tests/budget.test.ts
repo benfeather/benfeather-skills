@@ -76,7 +76,7 @@ it.skipIf(!isolation)(
         'slow_test.test_slow: ran past the 1 s cap of a test function',
       )
       // fine ran before it, and keeps the passes GUT printed though the run wrote no report.
-      expect(slow.error?.message).toContain('1 of 3 tests passed; FAIL slow_test, exit')
+      expect(slow.error?.message).toMatch(/^1 of 2 tests passed; FAIL exit: [^;]+; FAIL slow_test/u)
       expect(slow.error?.details).toMatchObject({
         problem: 'slow_test.test_slow ran past the 1 s cap of a test function (tests.testBudget)',
       })

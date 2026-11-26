@@ -3,6 +3,8 @@ import type { Case, Outcome, Run } from './case.ts'
 
 /** How many failures plain text shows in full, and names a tally line lists of each kind. */
 const SHOWN = 10
+/** How many characters of a run-wide problem's point a tally line shows; its block shows them all. */
+const POINT_SHOWN = 80
 
 /** Up to SHOWN of `cases`' names, and how many more. */
 function names(cases: readonly Case[]): string {
@@ -21,20 +23,31 @@ function nothingLine(run: Run): string {
     : 'nothing ran'
 }
 
+/** A run-wide problem as the tally names it, its point cut at a word: `FAIL exit: hung`. */
+function problemPart(problem: Case): string {
+  const point = problem.failure?.point.split('\n')[0] ?? 'failed'
+  if (point.length <= POINT_SHOWN) return `FAIL ${problem.name}: ${point}`
+  const cut = point.lastIndexOf(' ', POINT_SHOWN)
+  return `FAIL ${problem.name}: ${point.slice(0, cut > 0 ? cut : POINT_SHOWN)} …`
+}
+
 /**
  * A run's verdicts on one line, failures first: `2 of 3 tests passed; FAIL b; ok a, c`, with the
- * cases it expected and never got, or `nothing ran: <why>`.
+ * cases it expected and never got and each failed run-wide problem, which counts as no case (`1 of
+ * 2 tests passed; FAIL exit: hung`), or `nothing ran: <why>`.
  */
 export function tallyOf(run: Run, outcome: Outcome): string {
   if (outcome === 'nothing ran') return nothingLine(run)
-  const unnamed = run.passedUnnamed ?? 0
-  const count = run.cases.length + unnamed
+  const counted = run.cases.filter((c) => c.counted !== false)
+  const problems = run.cases.filter((c) => c.counted === false && !c.ok)
+  const count = counted.length + (run.passedUnnamed ?? 0)
   const total = Math.max(count, run.expected ?? 0)
-  const failed = run.cases.filter((c) => !c.ok)
-  const passed = run.cases.filter((c) => c.ok)
+  const failed = counted.filter((c) => !c.ok)
+  const passed = counted.filter((c) => c.ok)
   return [
     `${count - failed.length} of ${total} ${run.noun}s passed`,
     total > count ? `${total - count} not reported` : '',
+    ...problems.map((problem) => problemPart(problem)),
     failed.length > 0 ? `FAIL ${names(failed)}` : '',
     passed.length > 0 ? `ok ${names(passed)}` : '',
   ]

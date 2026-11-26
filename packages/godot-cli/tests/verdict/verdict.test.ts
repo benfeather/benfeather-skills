@@ -97,3 +97,25 @@ it('a failed verdict renders as its text alone, its cases left to --json', () =>
   const shown = renderError({ code: error.code, message: error.message, details: error.details })
   expect(shown).toBe(`CASES_FAILED: ${verdictOf(run).text}`)
 })
+
+it('a run-wide problem fails the run beside its counted cases, named with its point, not counted as one', () => {
+  const hung: Case = { name: 'exit', ok: false, counted: false, failure: { point: 'hung' } }
+  const verdict = verdictOf({ noun: 'test', cases: [passed('a'), hung], expected: 2 })
+  expect(verdict.outcome).toBe('failed')
+  expect(verdict.line).toMatch(/^1 of 2 tests passed; 1 not reported; FAIL exit: hung/u)
+  expect(verdict.failures.map((c) => c.name)).toEqual(['exit'])
+  const alone = verdictOf({ noun: 'test', cases: [hung], expected: 2 })
+  expect(alone.outcome).toBe('failed')
+  expect(alone.line).toMatch(/^0 of 2 tests passed; 2 not reported; FAIL exit: hung/u)
+})
+
+it("a run-wide problem's long point is cut short in the line and shown whole below it", () => {
+  const point = `it reached the run's cap of 70 s ${'and kept going '.repeat(10)}until killed`
+  const verdict = verdictOf({
+    noun: 'test',
+    cases: [passed('a'), { name: 'exit', ok: false, counted: false, failure: { point } }],
+  })
+  expect(verdict.line).toContain("FAIL exit: it reached the run's cap of 70 s")
+  expect(verdict.line).not.toContain('until killed')
+  expect(verdict.text).toContain(point)
+})

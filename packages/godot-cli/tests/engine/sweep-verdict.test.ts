@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 
 import { sweepCases, type SweepShard } from '../../src/engine/sweep-verdict.ts'
+import { verdictOf } from '../../src/verdict/verdict.ts'
 
 const shard = (start: number, n: number, output: string): SweepShard => ({
   start,
@@ -29,4 +30,12 @@ it('a summary beside a failed seed passes none of the seeds the shard left unrep
     replay,
   )
   expect(cases.map((c) => [c.name, c.ok])).toEqual([['seed 1', false]])
+})
+
+it('a bad exit after a shard reported every seed passed fails the sweep beside its seeds, not as one', () => {
+  const done = shard(0, 2, 'Seed 0: ok\nSeed 1: ok\n')
+  const crashed = { ...done, result: { ...done.result, exitCode: 1 } }
+  const verdict = verdictOf({ noun: 'seed', cases: sweepCases([crashed], replay), expected: 2 })
+  expect(verdict.outcome).toBe('failed')
+  expect(verdict.line).toMatch(/^2 of 2 seeds passed; FAIL exit of seeds 0-1: exit 1/u)
 })

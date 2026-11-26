@@ -22,6 +22,11 @@ export type Case = {
   readonly failure?: Failure
   /** A command that runs this case alone. */
   readonly replay?: string
+  /**
+   * False for a run-wide problem (a hang, a leak at exit, a bad exit): it fails the run, and the
+   * tally names it with its point beside the counted cases rather than counting it as one.
+   */
+  readonly counted?: false
 }
 
 /** A run's cases, with what it meant to run. */
@@ -46,7 +51,7 @@ export type Outcome = 'passed' | 'failed' | 'nothing ran'
 /** A run's verdict: its outcome, its tally line, its failed cases and their text. */
 export type Verdict = {
   readonly outcome: Outcome
-  /** "2 of 3 tests passed; FAIL …; ok …", or "nothing ran: <why>". */
+  /** "1 of 2 tests passed; FAIL exit: hung; FAIL …; ok …", or "nothing ran: <why>". */
   readonly line: string
   readonly failures: readonly Case[]
   /** The line, then the first 10 failures in full and how many more. */

@@ -26,6 +26,8 @@ The command-line tool agents use to drive Godot in a project's checkout: it runs
 
 **Empty run**: A run in which no case ran. Its verdict is nothing ran, never passed. _Avoid_: vacuous pass, skipped run, no-op
 
+**Run-wide problem**: What fails a run as a whole rather than one case: a hang, a leak at exit, a bad exit. The verdict names it beside the counted cases (`1 of 2 tests passed; FAIL exit: hung`) and never counts it as one. _Avoid_: exit case
+
 **Output**: A file or folder an operation writes at a path the caller chose or can read back. _Avoid_: artifact (a job's kept file), result file
 
 **Spill**: The files an operation changed beyond the outputs it was asked to write, such as resources the editor resaved alongside a scene. _Avoid_: side effects, collateral changes

@@ -67,3 +67,12 @@ it('a shard that reported none of its files fails the run as not reported, thoug
   expect(verdicts.outcome).toBe('failed')
   expect(verdicts.line).toMatch(/^1 of 3 tests passed; 2 not reported/u)
 })
+
+it('a hang counts the test files only, naming the hang beside them', () => {
+  const tests = ['tests/a_test.gd', 'tests/b_test.gd']
+  const error = failure(
+    tests,
+    run(tests, { results: [verdict('tests/a_test.gd')], problem: 'hung' }),
+  )
+  expect(error.message).toMatch(/^1 of 2 tests passed; 1 not reported; FAIL exit: hung/u)
+})
