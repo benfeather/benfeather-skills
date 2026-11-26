@@ -13,11 +13,7 @@ import {
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 
-import type {
-  ExtensionInstallMode,
-  ExtensionOutcome,
-  ExtensionScripts,
-} from '../../src/mcp-extension/install-mcp-extension.ts'
+import type { ExtensionOutcome } from '../../src/mcp-extension/install-mcp-extension.ts'
 import { extensionPath } from '../../src/mcp-extension/mcp-extension.ts'
 
 const bundleDir = join(import.meta.dirname, '../../gd/mcp_extension')
@@ -48,7 +44,7 @@ export const unversioned = readFileSync(
 export const roots: string[] = []
 
 const scene = 'res://scene.tscn'
-/** A replace_instance call, the tool an editor install checks a newer bundle against. */
+/** A replace_instance call, the tool an editor route checks a newer bundle against. */
 export const replaceCall = {
   name: 'godot_dev_editor_replace_instance',
   arguments: { scene, node_path: 'node', new_scene: 'res://target.tscn' },
@@ -61,19 +57,15 @@ export const saveCall = {
 /** A call to a tool the extension doesn't register. */
 export const inspectCall = { name: 'godot_dev_editor_inspect_scene', arguments: {} }
 /** The offline add-on install, which keeps a newer or edited copy. */
-export const addon = { kind: 'addon', replace: false } as const
+export const addon = { replace: false } as const
 /** A file's text, or null when nothing is at the path. */
 export const readCopy = (file: string): string | null =>
   existsSync(file) ? readFileSync(file, 'utf8') : null
 
-/**
- * A temporary project, its script's path, and an editor mode that writes scripts as the editor
- * would.
- */
+/** A temporary project and its main script's path. */
 export type Project = {
   readonly root: string
   readonly file: string
-  readonly editor: Extract<ExtensionInstallMode, { kind: 'editor' }>
 }
 
 /**
@@ -90,20 +82,7 @@ export function project(copy: string | null): Project {
       writeFileSync(join(root, path), stamp(readFileSync(join(bundleDir, basename(path)), 'utf8')))
     writeFileSync(file, copy)
   }
-  const editor = {
-    kind: 'editor' as const,
-    tools: [replaceCall],
-    installAndCompile: (scripts: ExtensionScripts) => {
-      for (const { path, source } of scripts) {
-        const target = join(root, path)
-        mkdirSync(dirname(target), { recursive: true })
-        writeFileSync(target, source)
-      }
-      return Promise.resolve()
-    },
-    refreshExtensions: () => Promise.reject(new Error('Unexpected registry refresh')),
-  }
-  return { root, file, editor }
+  return { root, file }
 }
 
 /** A script as godot-dev installs it, ending in its checksum trailer. */

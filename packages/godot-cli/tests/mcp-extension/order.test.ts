@@ -1,4 +1,4 @@
-// The order the editor install writes a bundle in: no script before a script it preloads.
+// The order the install writes a bundle in: no script before a script it preloads.
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 

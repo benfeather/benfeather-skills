@@ -1,6 +1,6 @@
 // scene replace-instance: the .tscn text route on fixture scenes, and the editor route's bridge calls
 // with godotCall replaced, as a fake editor can't host the toolkit.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 
 import { afterEach, expect, it, vi } from 'vitest'
@@ -9,33 +9,27 @@ import { extensionPath } from '../../src/mcp-extension/mcp-extension.ts'
 import type { Call } from '../../src/mcp/mcp.ts'
 import { replaceInstanceText } from '../../src/text-route/replace-instance-text.ts'
 import { editorProject } from '../support/editor-project.ts'
-import { bundled, helperPaths, preloads, shipped, stamp } from '../support/extension-project.ts'
+import { bundled, helperPaths, shipped, stamp } from '../support/extension-project.ts'
 import { humanEditor } from '../support/fakes.ts'
 import { inProcess } from '../support/in-process.ts'
 
 const replaceTool = 'godot_dev_editor_replace_instance'
 const calls: Call[][] = []
-/** The res:// script whose script_check reports it invalid, or null. */
-let invalid: string | null = null
-/** Whether the fake editor answers a batch without its script_check results. */
-let dropChecks = false
 /** The commands the fake editor's extensions_refresh lists; none when null. */
 let registered: readonly unknown[] | null = null
 vi.mock(import('../../src/mcp/mcp.ts'), async (original) => ({
   ...(await original()),
   godotCall: vi.fn<(ctx: unknown, batch: readonly Call[]) => Promise<unknown>>((_ctx, batch) => {
     calls.push([...batch])
-    const reply = ({ name, arguments: args }: Call) =>
+    const reply = ({ name }: Call) =>
       name === 'extensions_refresh' && registered !== null
         ? { success: true, refreshed: true, commands: registered }
-        : { valid: invalid !== args['file_path'], replacement: '1' }
+        : { replacement: '1' }
     return Promise.resolve(
-      batch
-        .filter(({ name }) => !(dropChecks && name === 'script_check'))
-        .map((call) => ({
-          name: call.name,
-          result: { content: [{ text: JSON.stringify(reply(call)) }] },
-        })),
+      batch.map((call) => ({
+        name: call.name,
+        result: { content: [{ text: JSON.stringify(reply(call)) }] },
+      })),
     )
   }),
 }))
@@ -43,8 +37,6 @@ vi.mock(import('../../src/mcp/mcp.ts'), async (original) => ({
 const cleanup: (() => void)[] = []
 afterEach(() => {
   calls.length = 0
-  invalid = null
-  dropChecks = false
   registered = null
   for (const close of cleanup.splice(0).toReversed()) close()
 })
@@ -149,36 +141,37 @@ it('edits the .tscn with no editor open and lists the overrides the new scene la
   expect(calls).toEqual([])
 })
 
-it('with the editor open, installs the extension in its own session, then replaces through it', async () => {
+/** Puts the shipped extension in the project, as setup installs it. */
+function installCurrent(root: string): void {
+  mkdirSync(dirname(join(root, extensionPath)), { recursive: true })
+  for (const path of [...helperPaths, extensionPath])
+    writeFileSync(join(root, path), stamp(bundled(basename(path))))
+}
+
+it('with the editor open and no extension, refuses naming setup and writes nothing', async () => {
   const { root, f } = project()
   await humanEditor(f, root)
   const input = { scene: 'level.tscn', node: 'Gun', newScene: 'res://rifle.tscn' }
   const result = await inProcess(root, 'scene replace-instance', input, f.env())
+  expect(result.error?.code).toBe('SETUP_REQUIRED')
+  expect(result.error?.message).toContain('godot-dev setup')
+  expect(calls).toEqual([])
+  expect(existsSync(join(root, dirname(extensionPath)))).toBe(false)
+})
+
+it('with the editor open and the extension current, replaces through it, then saves', async () => {
+  const { root, f } = project()
+  installCurrent(root)
+  await humanEditor(f, root)
+  const input = { scene: 'level.tscn', node: 'Gun', newScene: 'res://rifle.tscn' }
+  const result = await inProcess(root, 'scene replace-instance', input, f.env())
   expect(result.error).toBeNull()
-  expect(result.data).toMatchObject({ route: 'editor' })
-  const { extensionInstalled } = result.data as { extensionInstalled: readonly string[] }
-  expect(extensionInstalled.toSorted()).toEqual([...helperPaths, extensionPath].toSorted())
-  const [, replace, save] = calls.map((batch) => batch.map((call) => call.name))
-  // Godot 4.7 can crash parsing a script whose preload isn't written yet: each script follows the
-  // scripts it preloads, and the main script, which registers the commands, comes last.
-  const [installCalls = []] = calls
-  const written = installCalls
-    .filter((call) => call.name === 'script_write')
-    .map((call) => basename(String(call.arguments['file_path'])))
-  expect(written.toSorted()).toEqual(
-    [...helperPaths, extensionPath].map((path) => basename(path)).toSorted(),
-  )
-  expect(written.at(-1)).toBe(basename(extensionPath))
-  for (const [index, name] of written.entries()) {
-    for (const dependency of preloads(bundled(name))) {
-      expect(written).toContain(dependency)
-      expect(written.indexOf(dependency)).toBeLessThan(index)
-    }
-  }
+  expect(result.data).toMatchObject({ route: 'editor', extensionNote: null })
+  const [replace, save] = calls.map((batch) => batch.map((call) => call.name))
   // The replacement leaves the scene unsaved; the save follows, bound to the replacement it made.
   expect(replace).toContain(replaceTool)
   expect(save).toEqual(['godot_dev_editor_save_scene'])
-  expect(calls[1]?.find((call) => call.name === replaceTool)?.arguments).toEqual({
+  expect(calls[0]?.find((call) => call.name === replaceTool)?.arguments).toEqual({
     scene: 'res://level.tscn',
     node_path: 'Gun',
     new_scene: 'res://rifle.tscn',
@@ -187,21 +180,6 @@ it('with the editor open, installs the extension in its own session, then replac
 })
 
 const shippedVersion = () => /^const VERSION := \d+$/mu.exec(shipped)?.[0] ?? ''
-
-it('with the extension already current, makes only the replacement session', async () => {
-  const { root, f } = project()
-  mkdirSync(dirname(join(root, extensionPath)), { recursive: true })
-  for (const path of [...helperPaths, extensionPath]) {
-    const source = readFileSync(join(import.meta.dirname, '../../gd/mcp_extension', basename(path)))
-    writeFileSync(join(root, path), stamp(source.toString('utf8')))
-  }
-  await humanEditor(f, root)
-  const input = { scene: 'level.tscn', node: 'Gun', newScene: 'rifle.tscn' }
-  const result = await inProcess(root, 'scene replace-instance', input, f.env())
-  expect(result.data).toMatchObject({ route: 'editor', extensionInstalled: [] })
-  expect(calls.flat().map((call) => call.name)).toContain(replaceTool)
-  expect(calls.flat().map((call) => call.name)).not.toContain('script_write')
-})
 
 it.each([
   ['newer', stamp('const VERSION := 999\n'), 'EXTENSION_INCOMPATIBLE'],
@@ -242,29 +220,6 @@ it.each([
   expect(result.error?.code).toBe(code)
   expect(calls.flat().some(({ name }) => name === replaceTool)).toBe(code === undefined)
   expect(readFileSync(join(root, extensionPath), 'utf8')).toBe(copy)
-})
-
-it('names the helper that does not compile, and replaces nothing', async () => {
-  const { root, f } = project()
-  await humanEditor(f, root)
-  const [, second] = helperPaths
-  invalid = `res://${second}`
-  const input = { scene: 'level.tscn', node: 'Gun', newScene: 'rifle.tscn' }
-  const result = await inProcess(root, 'scene replace-instance', input, f.env())
-  expect(result.error?.code).toBe('EXTENSION_INVALID')
-  expect(result.error?.message).toContain(`${second} doesn't compile`)
-  expect(calls.flat().map((call) => call.name)).not.toContain(replaceTool)
-})
-
-it('fails as unchecked when the editor returns fewer script checks than scripts', async () => {
-  const { root, f } = project()
-  await humanEditor(f, root)
-  dropChecks = true
-  const input = { scene: 'level.tscn', node: 'Gun', newScene: 'rifle.tscn' }
-  const result = await inProcess(root, 'scene replace-instance', input, f.env())
-  expect(result.error?.code).toBe('EXTENSION_INVALID')
-  expect(result.error?.message).toContain('script_check results')
-  expect(calls.flat().map((call) => call.name)).not.toContain(replaceTool)
 })
 
 it('refuses an uninstanced node before calling the editor, as the text route does', async () => {

@@ -15,10 +15,9 @@ import { dependencyVersion } from '../core/config.ts'
 import { editorPids } from '../core/editors.ts'
 import { define, z, type Context } from '../core/operations.ts'
 import { installMcpExtension } from '../mcp-extension/install-mcp-extension.ts'
-import { extensionPath } from '../mcp-extension/mcp-extension.ts'
+import { extensionPath, toolkitAddon } from '../mcp-extension/mcp-extension.ts'
 
 const server = '@npgamedev/godot-mcp-server'
-const addon = 'addons/godot_mcp_toolkit'
 // GODOT_DEV_MCP_RELEASES replaces GitHub's release downloads, as tests do with a local server.
 const releases = () =>
   process.env['GODOT_DEV_MCP_RELEASES'] ??
@@ -43,15 +42,15 @@ async function extractRelease(ctx: Context, version: string, folder: string): Pr
       timeoutMs: 60_000,
     }),
   )
-  const copy = join(files, addon)
+  const copy = join(files, toolkitAddon)
   if (!existsSync(join(copy, 'plugin.cfg')))
-    throw new ToolError('MCP_RELEASE_INVALID', `The release zip at ${url} has no ${addon}/.`)
+    throw new ToolError('MCP_RELEASE_INVALID', `The release zip at ${url} has no ${toolkitAddon}/.`)
   return copy
 }
 
 /** Replaces the add-on with copy, keeping each .import file whose asset the copy still has. */
 function replaceAddon(root: string, copy: string): void {
-  const target = join(root, addon)
+  const target = join(root, toolkitAddon)
   const imports = existsSync(target)
     ? [...new Bun.Glob('**/*.import').scanSync({ cwd: target, dot: true })].map((path) => ({
         path,
@@ -74,7 +73,7 @@ export function serverVersion(): string {
 
 /** The add-on version the project holds, from its plugin.cfg, or null without one. */
 export function addonVersion(root: string): string | null {
-  const cfg = join(root, addon, 'plugin.cfg')
+  const cfg = join(root, toolkitAddon, 'plugin.cfg')
   if (!existsSync(cfg)) return null
   return /^version\s*=\s*"([^"]*)"/mu.exec(readFileSync(cfg, 'utf8'))?.[1] ?? null
 }
@@ -94,15 +93,12 @@ async function install(ctx: Context, version: string, replaceExtension: boolean)
   const folder = mkdtempSync(join(ctx.ws.root, '.tmp/mcp-addon-'))
   try {
     replaceAddon(ctx.ws.root, await extractRelease(ctx, version, folder))
-    const extension = await installMcpExtension(ctx.ws.root, {
-      kind: 'addon',
-      replace: replaceExtension,
-    })
+    const extension = await installMcpExtension(ctx.ws.root, { replace: replaceExtension })
     const note = extension.flatMap((entry) => (entry.note === null ? [] : [entry.note])).join(' ')
     return {
       version,
       previous,
-      addon,
+      addon: toolkitAddon,
       extension,
       ...(note === '' ? {} : { note }),
     }

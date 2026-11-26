@@ -25,8 +25,6 @@ import {
   project,
   roots,
   readCopy,
-  registryReply,
-  replace,
   seed,
   shipped,
   stamp,
@@ -38,41 +36,30 @@ afterEach(cleanProjects)
 const withVersion = (version: number) =>
   shipped.replace(/^const VERSION := \d+$/mu, `const VERSION := ${version}`)
 const shippedVersion = Number(/^const VERSION := (\d+)$/mu.exec(shipped)?.[1])
-const compatible = () => Promise.resolve(registryReply([replace]))
 
 it.each([
   ['as stamped', stamp(shipped)],
   ['with CRLF line endings', stamp(shipped).replaceAll('\n', '\r\n')],
 ])('leaves a current copy %s alone through its trailer', async (_case, copy) => {
-  const { root, file, editor } = project(copy)
+  const { root, file } = project(copy)
   utimesSync(file, 0, 0)
-  for (const mode of [
-    { ...editor, installAndCompile: () => Promise.reject(new Error('wrote')) },
-    addon,
-  ])
-    for (const outcome of await installMcpExtension(root, mode))
-      expect(outcome).toMatchObject({ found: 'current', installed: false, note: null })
+  for (const outcome of await installMcpExtension(root, addon))
+    expect(outcome).toMatchObject({ found: 'current', installed: false, note: null })
   expect(readCopy(file)).toBe(copy)
   expect(statSync(file).mtimeMs).toBe(0)
 })
 
-it.each(['editor', 'addon'] as const)(
-  'upgrades a stamped copy at a lower VERSION in %s mode',
-  async (mode) => {
-    const target = project(stamp(withVersion(shippedVersion - 1)))
-    await expect(
-      installMcpExtension(target.root, { editor: target.editor, addon }[mode]),
-    ).resolves.toContainEqual(expect.objectContaining({ found: 'older', installed: true }))
-    expect(readCopy(target.file)).toBe(stamp(shipped))
-  },
-)
+it('upgrades a stamped copy at a lower VERSION', async () => {
+  const target = project(stamp(withVersion(shippedVersion - 1)))
+  await expect(installMcpExtension(target.root, addon)).resolves.toContainEqual(
+    expect.objectContaining({ found: 'older', installed: true }),
+  )
+  expect(readCopy(target.file)).toBe(stamp(shipped))
+})
 
 it('treats a stamped copy at the shipped VERSION with another body as newer', async () => {
   const copy = stamp(`${shipped}# a newer godot-dev's change\n`)
-  const { root, file, editor } = project(copy)
-  await expect(
-    installMcpExtension(root, { ...editor, refreshExtensions: compatible }),
-  ).resolves.toContainEqual(expect.objectContaining({ found: 'newer', installed: false }))
+  const { root, file } = project(copy)
   const offline = mainOutcome(await installMcpExtension(root, addon))
   expect(offline).toMatchObject({ found: 'newer', installed: false })
   expect(offline?.note).toContain('--replace-extension')
@@ -85,25 +72,12 @@ it.each([
 ])(
   'writes no script of a bundle whose main script is newer, with the helper %s',
   async (_case, helperCopy, helperNote) => {
-    const { root, file, editor } = project(stamp(withVersion(999)))
+    const { root, file } = project(stamp(withVersion(999)))
     const { bundle, helperPath } = bundleWithHelper()
     const helperFile = join(root, helperPath)
     seed(helperFile, helperCopy)
-    let checked = false
-    const outcomes = await installMcpExtension(
-      root,
-      {
-        ...editor,
-        refreshExtensions: () => {
-          checked = true
-          return compatible()
-        },
-      },
-      bundle,
-    )
-    expect(checked).toBe(true)
     const offline = await installMcpExtension(root, addon, bundle)
-    for (const outcome of [...outcomes, ...offline]) expect(outcome.installed).toBe(false)
+    for (const outcome of offline) expect(outcome.installed).toBe(false)
     expect(offline.find(({ path }) => path === helperPath)?.note).toContain(helperPath)
     expect(offline.find(({ path }) => path === helperPath)?.note).toContain(helperNote)
     expect(readCopy(file)).toBe(stamp(withVersion(999)))
@@ -163,35 +137,14 @@ function olderWithStale() {
   return { target, files, kept }
 }
 
-it.each(['editor', 'addon'] as const)(
-  'removes the stamped scripts an older bundle had and the shipped one lacks in %s mode',
-  async (mode) => {
-    const { target, files, kept } = olderWithStale()
-    const { bundle } = bundleWithHelper()
-    const outcomes = await installMcpExtension(
-      target.root,
-      { editor: target.editor, addon }[mode],
-      bundle,
-    )
-    expect(outcomes).toContainEqual(expect.objectContaining({ found: 'removed', installed: false }))
-    expect(readCopy(files.dropped)).toBeNull()
-    expect(readCopy(`${files.dropped}.uid`)).toBeNull()
-    for (const [file, copy] of kept) expect(readCopy(file)).toBe(copy)
-  },
-)
-
-it('puts back the removed scripts when the editor install fails', async () => {
-  const { target, files } = olderWithStale()
+it('removes the stamped scripts an older bundle had and the shipped one lacks', async () => {
+  const { target, files, kept } = olderWithStale()
   const { bundle } = bundleWithHelper()
-  const dropped = readCopy(files.dropped)
-  const failing = {
-    ...target.editor,
-    installAndCompile: () => Promise.reject(new Error('compile failed')),
-    refreshExtensions: compatible,
-  }
-  await expect(installMcpExtension(target.root, failing, bundle)).rejects.toThrow('compile failed')
-  expect(readCopy(files.dropped)).toBe(dropped)
-  expect(readCopy(`${files.dropped}.uid`)).toBe('uid://dropped\n')
+  const outcomes = await installMcpExtension(target.root, addon, bundle)
+  expect(outcomes).toContainEqual(expect.objectContaining({ found: 'removed', installed: false }))
+  expect(readCopy(files.dropped)).toBeNull()
+  expect(readCopy(`${files.dropped}.uid`)).toBeNull()
+  for (const [file, copy] of kept) expect(readCopy(file)).toBe(copy)
 })
 
 it('removes no script while the bundle is at the shipped VERSION', async () => {

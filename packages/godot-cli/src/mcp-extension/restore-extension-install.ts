@@ -77,7 +77,7 @@ async function attemptEach(steps: readonly (() => unknown)[]): Promise<unknown[]
   const errors: unknown[] = []
   for (const step of steps) {
     try {
-      // Steps run in order: a refresh must see the files already put back.
+      // Steps run in order: a folder is removed only once the scripts in it are put back.
       await step()
     } catch (error) {
       errors.push(error)
@@ -105,13 +105,12 @@ function failureWith(failure: unknown, errors: readonly unknown[]): Error {
 }
 
 /**
- * Restores each attempted write, puts back each removed script, removes the folders the install
- * created when they are empty, and then refreshes the editor when given a refresh.
+ * Restores each attempted write, puts back each removed script and removes the folders the install
+ * created when they are empty.
  *
  * @param changes - The scripts the install attempted to write, with their prior bytes and UID
  *   state, the stale scripts it planned to remove, and the folders it created.
  * @param failure - What stopped the install.
- * @param refresh - Reloads the editor's extensions once the files are back; none offline.
  * @throws The failure itself when the rollback succeeds. When a step of the rollback fails, a
  *   ToolError with the failure's code, or an AggregateError for any other failure, whose cause (or
  *   errors) holds the failure and every rollback error.
@@ -119,7 +118,6 @@ function failureWith(failure: unknown, errors: readonly unknown[]): Error {
 export async function restoreExtensionInstall(
   { writes, removals, missingDirs }: ExtensionChanges,
   failure: unknown,
-  refresh?: () => Promise<unknown>,
 ): Promise<never> {
   const errors = await attemptEach([
     ...writes.map((write) => () => {
@@ -131,7 +129,6 @@ export async function restoreExtensionInstall(
     ...missingDirs.toReversed().map((dir) => () => {
       removeEmptyDirectory(dir)
     }),
-    ...(refresh === undefined ? [] : [refresh]),
   ])
   throw failureWith(failure, errors)
 }
