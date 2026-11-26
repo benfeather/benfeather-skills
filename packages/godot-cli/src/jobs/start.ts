@@ -26,7 +26,7 @@ function unnamed(forward: readonly string[]): ToolError {
   const fixed =
     length === undefined
       ? startShape
-      : `Run job start "${words.slice(0, length).join(' ')}" -- ${words.slice(length).join(' ')}`.trimEnd()
+      : `Run ${['job start', `"${words.slice(0, length).join(' ')}"`, '--', ...words.slice(length)].join(' ')}.`
   return new ToolError(
     'INVALID_OPERATION',
     `job start names no operation: its one form takes the operation's name, quoted, before --, and the words after -- are that operation's own command line. ${fixed}`,

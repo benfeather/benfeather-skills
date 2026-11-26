@@ -111,7 +111,7 @@ function unknownValue(
   { arg, value }: Readonly<{ arg: string; value: string }>,
   options: ParserOptions,
 ): ToolError {
-  const unknown = unknownOption(op, `Unknown option '${value}'.`, options)
+  const unknown = unknownOption(op, `Unknown option '${value}'`, options)
   return new ToolError(
     'INVALID_ARGUMENT',
     `${unknown} ${arg} takes a value, and an unknown flag is none: give ${arg} its value, or pass a value that starts with a dash joined to it, as ${arg}=${value}.`,
@@ -133,8 +133,8 @@ function unknownOption(op: Operation, message: string, options: ParserOptions): 
       (flag) => option.startsWith('--') && (flag.startsWith(option) || option.startsWith(flag)),
     )
   return near.length === 0
-    ? message
-    : `Unknown option '${option}': did you mean ${near.join(' or ')}?`
+    ? `Unknown option '${option}' for ${op.name}: it takes no such flag. Run godot-dev ${op.name} --help for the flags it takes.`
+    : `Unknown option '${option}' for ${op.name}: did you mean ${near.join(' or ')}?`
 }
 
 // forward is never a flag: a --forward value is one word, never split, so its command line would

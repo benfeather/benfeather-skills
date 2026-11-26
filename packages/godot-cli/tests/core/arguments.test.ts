@@ -27,7 +27,7 @@ it('image sheet takes --out, as scenario run and scene shot do, and --output sug
     images: ['a.png'],
   })
   expect(() => parseArguments(sheet, ['--output', 'sheet.png', 'a.png'])).toThrow(
-    /Unknown option '--output': did you mean --out\?/u,
+    /Unknown option '--output' for image sheet: did you mean --out\?/u,
   )
 })
 
