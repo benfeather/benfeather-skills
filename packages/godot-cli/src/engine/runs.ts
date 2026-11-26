@@ -9,9 +9,11 @@ import { define, jobOf, type Context } from '../core/operations.ts'
 import { vulkanPinning } from './visuals.ts'
 
 /**
- * Runs `launch` admitted as a wrapper: the one engine it expects (`claim`), drawn as `render` asks,
- * timed on the GPU, so a frame timing inside it counts no other job's drawing. A godot-dev launch
- * inside it takes what it holds; one needing more takes what is free or fails RESOURCE_BUSY.
+ * Runs `launch` admitted as a wrapper: the one engine it expects (`claim`) counted against the
+ * memory budget, drawn as `render` asks, timed on the GPU, so a frame timing inside it counts no
+ * other job's drawing. Its command runs uncapped (runAdmitted's `wrapper`), as it may start several
+ * Godots. A godot-dev launch inside it takes what it holds; one needing more takes what is free or
+ * fails RESOURCE_BUSY at once.
  */
 function asWrapper<T>(
   ctx: Context,
@@ -65,6 +67,7 @@ define({
         timeoutMs: input.timeout * 1000,
         log: jobOf(ctx).log('network_command'),
         wrap: privateCommand,
+        wrapper: true,
       }).then(requireSuccess),
     ),
 })
@@ -105,6 +108,7 @@ define({
             signal: ctx.signal,
             timeoutMs: input.timeout * 1000,
             log: jobOf(ctx).log('capture'),
+            wrapper: true,
           }),
         ),
       ),
