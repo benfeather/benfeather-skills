@@ -69,6 +69,8 @@ export type {
   StartedProcess,
 } from './admission.ts'
 export { runAdmitted } from './admitted-run.ts'
+export { admittedCommand } from './admitted-command.ts'
+export type { AdmittedCommand, CommandOptions } from './admitted-command.ts'
 export { enclosingAdmission } from './enclosing-admission.ts'
 export type { Enclosing } from './enclosing-admission.ts'
 export type { AdmittedOptions } from './admitted-run.ts'

@@ -24,8 +24,16 @@ export type MemoryClaim = Readonly<{
   setting: string
 }>
 
-/** One process a run starts: whether it draws, and its memory claim. */
-export type Engine = Readonly<{ render: 'drawn' | 'headless'; memory: MemoryClaim }>
+/**
+ * One process a run starts: whether it draws, its memory claim, and how many engine slots it takes
+ * (one unless said: more for a process that spreads each frame over several cores, as software
+ * drawing does).
+ */
+export type Engine = Readonly<{
+  render: 'drawn' | 'headless'
+  memory: MemoryClaim
+  slots?: number | undefined
+}>
 
 /**
  * The machine admission reads, its one seam: the folder its pools live in, its memory and clock

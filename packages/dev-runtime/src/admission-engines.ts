@@ -70,7 +70,8 @@ export async function takeEngines(step: AdmissionStep): Promise<EngineGrants> {
   const memoryOf = memoryPool(limitOf(engines), place)
   const floorMs = request.never ? 0 : await waitForFloor(step)
   const slotPool = repositoryPool(step.ws, caller.slots, place)
-  const slots = await takeOf(step, slotPool, engines.length, parent?.slots)
+  const count = engines.reduce((sum, engine) => sum + (engine.slots ?? 1), 0)
+  const slots = await takeOf(step, slotPool, count, parent?.slots)
   try {
     const memory = await takeOf(step, memoryOf, claim, parent?.memory)
     if (!request.never) assertMemoryRoomOrRelease(step, memory)
