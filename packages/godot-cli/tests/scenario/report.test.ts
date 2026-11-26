@@ -132,7 +132,7 @@ it('a pass prints its tally line, then each run and its copies; the tally reads 
   expect(verdictLine({ ...failed, error: { ...failed.error, details: null } })).toBeNull()
 })
 
-it("a failed copy says why: no check ran, failures, a timeout, an exit code or no tally", () => {
+it('a failed copy says why: no check ran, failures, a timeout, an exit code or no tally', () => {
   const error = failure([
     {
       name: 'hive',

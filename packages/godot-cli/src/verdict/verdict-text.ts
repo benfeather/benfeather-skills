@@ -16,7 +16,9 @@ function nothingLine(run: Run): string {
   const why = run.nothingToRun ?? ''
   if (why !== '') return `nothing ran: ${why}`
   const expected = run.expected ?? 0
-  return expected > 0 ? `nothing ran: ${expected} ${run.noun}s expected, none reported` : 'nothing ran'
+  return expected > 0
+    ? `nothing ran: ${expected} ${run.noun}s expected, none reported`
+    : 'nothing ran'
 }
 
 /**

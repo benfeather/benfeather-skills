@@ -41,6 +41,34 @@ it.skipIf(!isolation)(
       expect(error?.code).toBe('SWEEP_FAILED')
       expect(error?.message).toContain('SCRIPT ERROR: Invalid call.')
       expect(error?.message).toContain('at: run_seed (res://sweep_error.gd:12)')
+      // The error is charged to the seed the shard was playing, which replays alone.
+      expect(error?.message).toMatch(/^3 of 4 seeds passed; FAIL seed 1;/u)
+      expect(error?.message).toContain('replay: godot-dev seed sweep 1 1 --script sweep_error.gd')
+    } finally {
+      restoreEnv('GODOT', before)
+    }
+  },
+  60_000,
+)
+
+it.skipIf(!isolation)(
+  'seed sweep fails a shard that exits 0 having reported none of its seeds',
+  async () => {
+    const f = fixture({
+      'project.godot': '[application]\n',
+      'sweep_quiet.gd': 'extends SceneTree\n',
+    })
+    fixtures.push(f)
+    const before = process.env['GODOT']
+    process.env['GODOT'] = fakeEngine(f.ws.root)
+    try {
+      const input = { first: 0, count: 4, shards: 2, script: 'sweep_quiet.gd' }
+      const { error } = await execute('seed sweep', input, f.ws.root)
+      expect(error?.code).toBe('SWEEP_FAILED')
+      expect(error?.message).toMatch(/^2 of 4 seeds passed; 2 not reported/u)
+      const passed = await execute('seed sweep', { ...input, count: 2, shards: 1 }, f.ws.root)
+      expect(passed.error).toBeNull()
+      expect(passed.data).toMatchObject({ verdict: { outcome: 'passed' } })
     } finally {
       restoreEnv('GODOT', before)
     }

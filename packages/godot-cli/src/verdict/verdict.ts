@@ -49,8 +49,8 @@ export function requireVerdict(run: Run, code: string): Verdict {
 }
 
 /**
- * What a result carries of its verdict, in a pass's data and a failure's details alike: its
- * outcome and line, which the job views read, and every case.
+ * What a result carries of its verdict, in a pass's data and a failure's details alike: its outcome
+ * and line, which the job views read, and every case.
  */
 export function verdictData(
   verdict: Verdict,

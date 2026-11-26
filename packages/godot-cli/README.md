@@ -104,7 +104,7 @@ The step runs beside the static steps, without Godot, and is reported and timed 
 
 ### Selecting by change
 
-`test`, `scenario run`, `scenario affected` and `check scripts` take `--changed` (the uncommitted change, untracked files included) and `--since REF` (from the merge base of REF and HEAD to the working tree, uncommitted work included), with one meaning, and select through one module, `src/change/`. A change reaches everything when its reach can't be settled from the files: a merge being committed, a project file, GUT, a submodule, an added or deleted `.gdignore`, a file a run could load deleted, moved or retyped (judged on the side before the change), or a new uid or `class_name`. Otherwise it reaches the changed paths Godot loads; a change Godot loads none of (a page of docs, a file under a `.gdignore`) reaches nothing and selects nothing, which is a pass that says why. An extension selects its own targets the same way:
+`test`, `scenario run`, `scenario affected` and `check scripts` take `--changed` (the uncommitted change, untracked files included) and `--since REF` (from the merge base of REF and HEAD to the working tree, uncommitted work included), with one meaning, and select through one module, `src/change/`. A change reaches everything when its reach can't be settled from the files: a merge being committed, a project file, GUT, a submodule, an added or deleted `.gdignore`, a file a run could load deleted, moved or retyped (judged on the side before the change), or a new uid or `class_name`. Otherwise it reaches the changed paths Godot loads; a change Godot loads none of (a page of docs, a file under a `.gdignore`) reaches nothing and selects nothing, which stands as nothing ran, saying why (an empty run fails wherever the caller named what to run). An extension selects its own targets the same way:
 
 ```ts
 import { selectByChange, type Targets } from 'godot-dev'
@@ -116,6 +116,24 @@ const levels: Targets<string> = {
 }
 // undefined without --changed or --since; else the names, and one line ("1 of 2 levels: ...").
 const selection = selectByChange(ctx, input, levels)
+```
+
+A run of several cases (a sweep, a set of levels) reports them through the verdict module, as `scenario run` and `seed sweep` do: `verdictOf` turns its cases into a verdict (passed, failed, or nothing ran), its tally line and its failure text (the first 10 failures, each with its point, measured value against its bound, time and replay command, the rest counted), and `requireVerdict` returns it or throws it as the given code. Nothing ran stands only given `nothingToRun`, the reason a selection by change gave; `expected` fails a run that reports fewer cases.
+
+```ts
+import { requireVerdict, type Case } from 'godot-dev'
+
+const cases: Case[] = results.map((r) =>
+  r.ok
+    ? { name: r.level, ok: true }
+    : {
+        name: r.level,
+        ok: false,
+        failure: { point: r.why },
+        replay: `godot-dev level sweep ${r.level}`,
+      },
+)
+return requireVerdict({ noun: 'level', cases, nothingToRun: selection?.reason }, 'LEVELS_FAILED')
 ```
 
 ## Runtime

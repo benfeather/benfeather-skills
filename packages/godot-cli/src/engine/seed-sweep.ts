@@ -6,9 +6,11 @@ import { localPath } from '../core/context.ts'
 import { engineMemory, withEngineSlots } from '../core/engine-limits.ts'
 import { engineLogArgs, privateCommand } from '../core/environment.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
+import { verdictLine } from '../verdict/verdict-line.ts'
+import { requireVerdict, verdictData } from '../verdict/verdict.ts'
 import { ensureImportCache } from './godot.ts'
 import { engineRunStop } from './run-verdict.ts'
-import { requireSweep } from './sweep-verdict.ts'
+import { sweepCases } from './sweep-verdict.ts'
 
 /** The sweep script: the one given, or the profile's. */
 function sweepScript(ctx: Context, given: string | undefined): string {
@@ -72,11 +74,29 @@ function sweepShard(
   })
 }
 
+/** The command that sweeps one seed alone, with the same script and arguments. */
+function seedReplay(script: string, forward: readonly string[]): (seed: number) => string {
+  const after = forward.length === 0 ? '' : ` -- ${forward.join(' ')}`
+  return (seed) => `godot-dev seed sweep ${seed} 1 --script ${script}${after}`
+}
+
+/** A sweep that stood: its tally line, then each shard's log and summary lines. */
+function sweepText(data: unknown): string {
+  const { verdict, shards } = data as {
+    verdict: { line: string }
+    shards: readonly { log: string | null; summaries: readonly string[] | null }[]
+  }
+  return [
+    verdict.line,
+    ...shards.flatMap((shard) => [`log: ${shard.log ?? 'none'}`, ...(shard.summaries ?? [])]),
+  ].join('\n')
+}
+
 define({
   name: 'seed sweep',
   aliases: ['sweep'],
   description:
-    "Run a seed sweep script over a range of seeds in parallel, network-isolated shards, and fail on any failed seed or engine error, naming the first and the script line under it. A shard stops at its first SCRIPT ERROR, as a script that errors before its quit() never exits; the other shards run on. Each shard takes a slot of the machine's Godot pool, so shards past the free slots wait.",
+    "Run a seed sweep script over a range of seeds in parallel, network-isolated shards, each seed a case of the sweep's verdict. The script reports each seed it ran as a line, Seed N: ok or Seed N: FAILED <why>; an engine or script error fails the seed it logged before (else the first its shard left unreported), naming the script line under it, as does a shard's nonzero exit or timeout with no seed failed. A sweep fails on any failed seed, and on fewer seeds reported than it was given, as from a shard that exits 0 without reporting them. A failure lists the first 10 failed seeds, each with its shard's log and the command that replays it alone. A shard stops at its first SCRIPT ERROR, as a script that errors before its quit() never exits; the other shards run on. Each shard takes a slot of the machine's Godot pool, so shards past the free slots wait.",
   schema: z
     .object({
       first: z.coerce.number().int().nonnegative().describe('The first seed.'),
@@ -111,13 +131,20 @@ define({
     const shards = await Promise.all(
       shardRanges(input.first, input.count, input.shards).map(async ([start, n]) => ({
         start,
+        n,
         result: await sweepShard(ctx, script, { start, n, forward: input.forward }),
       })),
     )
-    requireSweep(shards)
-    return shards.map(({ result }) => ({
-      log: result.log,
-      summaries: result.output.match(/^Sweep: .*$/gmu),
-    }))
+    const cases = sweepCases(shards, seedReplay(script, input.forward))
+    const verdict = requireVerdict({ noun: 'seed', cases, expected: input.count }, 'SWEEP_FAILED')
+    return {
+      ...verdictData(verdict, cases),
+      shards: shards.map(({ result }) => ({
+        log: result.log,
+        summaries: result.output.match(/^Sweep: .*$/gmu),
+      })),
+    }
   },
+  tally: verdictLine,
+  text: sweepText,
 })

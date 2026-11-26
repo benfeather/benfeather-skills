@@ -134,17 +134,22 @@ function withImportNote(error: unknown, importCache: ImportCacheReport | null): 
 }
 
 /**
- * What a scenario run returns of what it played: its verdict over every run, reused ones
- * included, with each passed run (passedRun). Nothing played stands only for `nothingToRun`, the
- * reason a selection by change reached no scenario.
+ * What a scenario run returns of what it played: its verdict over every run, reused ones included,
+ * with each passed run (passedRun). Nothing played stands only for `nothingToRun`, the reason a
+ * selection by change reached no scenario.
  *
- * @throws SCENARIOS_FAILED carrying the verdict, for a failed run or one that played nothing it was named
+ * @throws SCENARIOS_FAILED carrying the verdict, for a failed run or one that played nothing it was
+ *   named
  */
 export function judgedPlay(played: Played, nothingToRun?: string): ScenarioResults {
   const all = [...played.reused, ...played.runs]
   const cases = all.map((run) => runCase(run))
   try {
-    const run = { noun: 'scenario run', cases, ...(nothingToRun === undefined ? {} : { nothingToRun }) }
+    const run = {
+      noun: 'scenario run',
+      cases,
+      ...(nothingToRun === undefined ? {} : { nothingToRun }),
+    }
     const verdict = requireVerdict(run, 'SCENARIOS_FAILED')
     return {
       ...verdictData(verdict, cases),

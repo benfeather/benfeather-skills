@@ -3,8 +3,8 @@ import { ToolError } from 'dev-runtime'
 import { expect, it } from 'vitest'
 
 import { renderError } from '../../src/core/render.ts'
-import { requireVerdict, verdictOf, type Case, type Run } from '../../src/verdict/verdict.ts'
 import { verdictLine } from '../../src/verdict/verdict-line.ts'
+import { requireVerdict, verdictOf, type Case, type Run } from '../../src/verdict/verdict.ts'
 
 /** The ToolError requireVerdict refuses `run` with. */
 function refusal(run: Run, code: string): ToolError {

@@ -106,7 +106,10 @@ function runFailure(run: ScenarioRun): string {
   ].join('\n')
 }
 
-/** Why a copy failed, in a few words: no check ran, its first FAIL line, a timeout, its exit, or an error. */
+/**
+ * Why a copy failed, in a few words: no check ran, its first FAIL line, a timeout, its exit, or an
+ * error.
+ */
 function copyPoint(copy: CopyReport): string {
   const errors = copy.errors ?? []
   const fail = errors.find((line) => line.includes('FAIL'))?.trim()
@@ -131,8 +134,8 @@ function runPoint(run: ScenarioRun): string {
 
 /**
  * A scenario run as a case of its run's verdict: named by its label, and when it failed, its point,
- * its copies' lines and errors as the failure's text, and the command that replays it, with its seed
- * when its options left that random.
+ * its copies' lines and errors as the failure's text, and the command that replays it, with its
+ * seed when its options left that random.
  */
 export function runCase(run: ScenarioRun): Case {
   const seconds = run.seconds === undefined ? {} : { seconds: run.seconds }

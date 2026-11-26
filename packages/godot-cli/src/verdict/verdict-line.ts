@@ -2,7 +2,10 @@ import { z } from 'zod'
 
 import type { ResultView } from '../verify/steps.ts'
 
-/** The part of a result that carries its verdict (verdictData): a pass's data or a failure's details. */
+/**
+ * The part of a result that carries its verdict (verdictData): a pass's data or a failure's
+ * details.
+ */
 const carried = z.object({ verdict: z.object({ line: z.string() }) })
 
 /**

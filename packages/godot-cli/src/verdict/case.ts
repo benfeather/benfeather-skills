@@ -33,7 +33,10 @@ export type Run = {
   readonly expected?: number
   /** Passed cases kept only as a count. */
   readonly passedUnnamed?: number
-  /** Why running nothing is right here: the reason a selection by change gave. Absent when the caller named what to run. */
+  /**
+   * Why running nothing is right here: the reason a selection by change gave. Absent when the
+   * caller named what to run.
+   */
   readonly nothingToRun?: string
 }
 

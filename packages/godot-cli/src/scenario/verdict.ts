@@ -28,8 +28,9 @@ export const outputOf = (result: ProcessView): string =>
 
 /**
  * A copy's verdict from its output: it passes on exit 0 before its timeout with a tally of at least
- * one check and no failures, and no engine error logged. With `seedPattern` (the profile's scenarios.seedPattern, its
- * first group the number) it also gives the first seed the copy logged it played.
+ * one check and no failures, and no engine error logged. With `seedPattern` (the profile's
+ * scenarios.seedPattern, its first group the number) it also gives the first seed the copy logged
+ * it played.
  */
 export function analyzeCopy(result: ProcessView, seedPattern?: string): unknown {
   const text = outputOf(result)

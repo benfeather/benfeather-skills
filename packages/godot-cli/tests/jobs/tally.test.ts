@@ -56,7 +56,12 @@ function scenarioResult(runs: readonly ScenarioRun[]): Readonly<Record<string, u
 }
 
 it('a scenario job’s tally lists each run with its iteration, failures first', async () => {
-  const run = (name: string, iteration: number, ok: boolean) => ({ name, iteration, ok, copies: [] })
+  const run = (name: string, iteration: number, ok: boolean) => ({
+    name,
+    iteration,
+    ok,
+    copies: [],
+  })
   const failed = [run('grey_box', 1, true), run('sentry', 1, true), run('grey_box', 2, false)]
   expect(await tallyOf('scenario run', scenarioResult(failed))).toBe(
     '2 of 3 scenario runs passed; FAIL grey_box #2; ok grey_box, sentry',
@@ -121,10 +126,15 @@ it('job wait returns a passed job as its tally alone, and its runs with details'
     'details',
   ])
   expect(data).toMatchObject({ id, state: 'passed', sourceChanged: false })
-  expect(String(data['tally'])).toStartWith('20 of 20 scenario runs passed; ok torch_run, torch_run #2, ')
+  expect(String(data['tally'])).toStartWith(
+    '20 of 20 scenario runs passed; ok torch_run, torch_run #2, ',
+  )
   expect(data['details']).toBe(`job wait --details or job inspect ${id} shows its runs`)
   const full = await execute('job wait', { id, timeout: 10, details: true }, f.ws.root)
-  expect(full.data).toMatchObject({ state: 'passed', result: { data: { runs: runs.map((r) => passedRun(r)) } } })
+  expect(full.data).toMatchObject({
+    state: 'passed',
+    result: { data: { runs: runs.map((r) => passedRun(r)) } },
+  })
   // A pass with no tally keeps its result, which is all it reports.
   const plain = finished('image sheet', { data: { sheet: 'a.png' } })
   const sheet = await execute('job wait', { id: plain.id, timeout: 10 }, plain.f.ws.root)

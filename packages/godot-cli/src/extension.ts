@@ -22,3 +22,12 @@ export { reachOf, type Reach } from './change/reach.ts'
 export { selectByChange, type Scope, type Selection, type Targets } from './change/select.ts'
 export { targets } from './change/targets.ts'
 export { contactSheet } from './engine/visuals.ts'
+// A run's verdict from its cases: the supported way for an extension's sweep to report them.
+export {
+  requireVerdict,
+  verdictOf,
+  type Case,
+  type Failure,
+  type Run,
+  type Verdict,
+} from './verdict/verdict.ts'
