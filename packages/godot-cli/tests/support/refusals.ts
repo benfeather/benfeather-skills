@@ -12,6 +12,17 @@ export function refusal(act: () => unknown): string {
   throw new Error('the act refused nothing')
 }
 
+/** The message an async act refuses with; fails the test when it refuses nothing. */
+export async function refusalOf(act: () => Promise<unknown>): Promise<string> {
+  try {
+    await act()
+  } catch (error) {
+    if (error instanceof ToolError) return error.message
+    throw error
+  }
+  throw new Error('the act refused nothing')
+}
+
 /**
  * A fix: a flag, a command in backticks, or a clause opening on a verb the agent acts on ("run
  * merge again", "; stage the change with git add first").

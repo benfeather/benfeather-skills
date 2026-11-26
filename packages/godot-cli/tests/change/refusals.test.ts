@@ -8,9 +8,9 @@ import { selectBesideNames, selectByChange, type Targets } from '../../src/chang
 import { assertHolds } from '../../src/core/held-commit.ts'
 import { assertCommitted } from '../../src/extensions/merge/merge-clean.ts'
 import { assertUntouched } from '../../src/extensions/merge/merge-steps.ts'
-import { stagedPaths } from '../../src/verify/staged.ts'
+import { onStagedTree, stagedPaths } from '../../src/verify/staged.ts'
 import { useFixtures } from '../support/fixtures.ts'
-import { namesFix, refusal } from '../support/refusals.ts'
+import { namesFix, refusal, refusalOf } from '../support/refusals.ts'
 
 const make = useFixtures()
 
@@ -49,7 +49,7 @@ function landing(): string {
 }
 
 /** Every refusal and empty reason, each triggered through its interface. */
-const messages: Readonly<Record<string, () => string>> = {
+const messages: Readonly<Record<string, () => string | Promise<string>>> = {
   'changeSet: a folder git does not track': () =>
     refusal(() => changeSet(untracked(), { kind: 'staged' })),
   'changeSet: a ref naming no commit': () =>
@@ -110,6 +110,12 @@ const messages: Readonly<Record<string, () => string>> = {
     refusal(() => {
       assertUntouched(landing(), 'The main checkout', 'b')
     }),
+  'onStagedTree: git failing': () => {
+    const { ws, write } = clean()
+    write('broken-index', 'not an index')
+    vi.stubEnv('GIT_INDEX_FILE', `${ws.root}/broken-index`)
+    return refusalOf(() => onStagedTree(ws, () => Promise.resolve()))
+  },
   'assertCommitted: an untracked file in the worktree': () => {
     const f = clean()
     f.write('stray.txt', 'stray\n')
@@ -133,8 +139,8 @@ const messages: Readonly<Record<string, () => string>> = {
   },
 }
 
-it.each(Object.entries(messages))('%s names its fix', (_, message) => {
-  const text = message()
+it.each(Object.entries(messages))('%s names its fix', async (_, message) => {
+  const text = await message()
   expect(text).not.toBe('')
   expect(text).toMatch(namesFix)
 })

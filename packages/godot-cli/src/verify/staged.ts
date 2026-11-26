@@ -163,7 +163,11 @@ async function withoutUnstaged<T>(ws: Workspace, dir: string, action: () => Prom
   const reset = indexGit(ws, ['checkout', '--', '.'])
   try {
     if (reset.exitCode !== 0)
-      throw new ToolError('GIT_FAILED', reset.stderr.toString().trim(), { args: ['checkout'] })
+      throw new ToolError(
+        'GIT_FAILED',
+        `The gate could not set aside the unstaged changes to judge the staged tree: git checkout says ${reset.stderr.toString().trim()}. Stash them with \`git stash push --keep-index\`, commit again, then \`git stash pop\`.`,
+        { args: ['checkout'] },
+      )
     return await action()
   } finally {
     restoreUnstaged(ws, patch)
@@ -176,6 +180,9 @@ async function withoutUnstaged<T>(ws: Workspace, dir: string, action: () => Prom
  * checkout's state, so the checks read what the commit holds, and puts them back after. An
  * untracked .gitignore stays, so what it ignores stays ignored. What a killed gate left behind
  * stops the next until it is put back.
+ *
+ * @throws ToolError UNSTAGED_LEFT or UNTRACKED_LEFT for what a killed gate left, GIT_FAILED when
+ *   git can't list or set aside the files, and UNSTAGED_NOT_RESTORED when it can't put them back.
  */
 export async function onStagedTree<T>(ws: Workspace, action: () => Promise<T>): Promise<T> {
   if (!ws.hasGit) return action()
@@ -194,7 +201,11 @@ export async function onStagedTree<T>(ws: Workspace, action: () => Promise<T>): 
     )
   const others = indexGit(ws, ['ls-files', '--others', '--exclude-standard', '-z'])
   if (others.exitCode !== 0)
-    throw new ToolError('GIT_FAILED', others.stderr.toString().trim(), { args: ['ls-files'] })
+    throw new ToolError(
+      'GIT_FAILED',
+      `The gate could not list the untracked files to set aside: git ls-files says ${others.stderr.toString().trim()}. Run \`git status\` in ${ws.root} to see what git complains of, fix that, and commit again.`,
+      { args: ['ls-files'] },
+    )
   // An untracked .gitignore stays: moved aside, the files it ignores would show to the checks.
   const untracked = others.stdout
     .toString()
