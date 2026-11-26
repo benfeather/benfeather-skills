@@ -132,16 +132,24 @@ export async function launchWork(
 
 /**
  * Plays the work record at `file` and writes result.json beside it: the worker's side of a run.
- * Returns whether every copy passed.
+ * Returns whether every copy passed and at least one of them checked something.
  */
 export async function playWork(file: string, signal: AbortSignal): Promise<boolean> {
   const work = readJson<ScenarioWork>(file)
   try {
     const data = (await scenarioWorker(work, process.env, signal)) as {
-      copies: { ok: boolean }[]
+      copies: { ok: boolean; checks?: number | null }[]
     }
-    const ok = data.copies.length > 0 && !('error' in data) && data.copies.every((copy) => copy.ok)
-    atomicJson(join(work.directory, 'result.json'), { ok, ...data })
+    const passed =
+      data.copies.length > 0 && !('error' in data) && data.copies.every((copy) => copy.ok)
+    // A run whose copies all passed having checked nothing checked nothing: not a pass (ADR 0001).
+    const unchecked = passed && data.copies.every((copy) => (copy.checks ?? 0) === 0)
+    const ok = passed && !unchecked
+    atomicJson(join(work.directory, 'result.json'), {
+      ok,
+      ...data,
+      ...(unchecked ? { error: 'no check ran in any copy.' } : {}),
+    })
     return ok
   } catch (error) {
     atomicJson(join(work.directory, 'result.json'), { ok: false, error: String(error) })

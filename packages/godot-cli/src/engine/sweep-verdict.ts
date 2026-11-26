@@ -7,6 +7,8 @@ export type SweepShard = Readonly<{ start: number; n: number; result: ProcessRes
 
 // A seed's report, as a sweep script logs it: `Seed 7: ok`, or `Seed 7: FAILED <why>`.
 const seedLine = /^Seed (\d+): (.*)$/u
+// A shard's own summary, which a script that reports no seed lines still logs: `Sweep: 8 seeds ok`.
+const summaryLine = /^Sweep: /mu
 // An engine or script error.
 const errorLine = /ERROR:/u
 
@@ -47,16 +49,20 @@ function exitFault(result: ProcessResult): string | undefined {
 
 /**
  * One shard's seeds: each it reported, and a fault it tied to none (an error after its last seed,
- * or a bad exit with no seed failed) charged to the first seed it left unreported, else its last.
- * Seeds it never reported are left to the verdict's expected count.
+ * or a bad exit with no seed failed) charged to the first seed it left unreported, else its last. A
+ * shard that logged no seed line, no fault and a `Sweep:` summary passed all its seeds. Seeds it
+ * never reported otherwise are left to the verdict's expected count.
  */
 function shardSeeds(shard: SweepShard): readonly SeedReport[] {
   const { reports, after } = reportedSeeds(fullOutput(shard.result))
   const fault =
     after ?? (reports.some((r) => r.point !== undefined) ? undefined : exitFault(shard.result))
+  const seeds = Array.from({ length: shard.n }, (_, i) => shard.start + i)
+  // A script that logs only failed seeds and a summary passed every seed when it logged no failure.
+  if (fault === undefined && reports.length === 0 && summaryLine.test(fullOutput(shard.result)))
+    return seeds.map((seed) => ({ seed, point: undefined }))
   if (fault === undefined) return reports
   const reported = new Set(reports.map((r) => r.seed))
-  const seeds = Array.from({ length: shard.n }, (_, i) => shard.start + i)
   const unreported = seeds.find((seed) => !reported.has(seed))
   if (unreported !== undefined) return [...reports, { seed: unreported, point: fault }]
   const last = reports.at(-1)

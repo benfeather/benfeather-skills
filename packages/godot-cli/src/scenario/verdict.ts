@@ -49,10 +49,11 @@ function playedSeed(text: string, seedPattern: string | undefined): { seed?: num
 }
 
 /**
- * A copy's verdict from its output: it passes on exit 0 before its timeout with a tally of at least
- * one check and no failures, and no engine error logged. With `seedPattern` (the profile's
- * scenarios.seedPattern, its first group the number) it also gives the first seed the copy logged
- * it played.
+ * A copy's verdict from its output: it passes on exit 0 before its timeout with a tally of no
+ * failures, and no engine error logged. A copy may check nothing itself (a client that only joins);
+ * the run fails when none of its copies checked anything (workers/scenario.ts). With `seedPattern`
+ * (the profile's scenarios.seedPattern, its first group the number) it also gives the first seed
+ * the copy logged it played.
  */
 export function analyzeCopy(result: ProcessView, seedPattern?: string): unknown {
   const text = outputOf(result)
@@ -60,7 +61,7 @@ export function analyzeCopy(result: ProcessView, seedPattern?: string): unknown 
   const clean = result.exitCode === 0 && !result.timedOut && !engineErrors.test(text)
   return {
     ...playedSeed(text, seedPattern),
-    ok: clean && (checks ?? 0) > 0 && failures === 0,
+    ok: clean && checks !== null && failures === 0,
     exitCode: result.exitCode,
     timedOut: result.timedOut,
     checks,

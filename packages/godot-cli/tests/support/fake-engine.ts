@@ -80,9 +80,9 @@ const sweepBranch = `  *sweep_error.gd)
     esac ;;
   *sweep_quiet.gd)
     case "$all" in
-      *" -- 0 "*) echo 'Seed 0: ok'; echo 'Seed 1: ok' ;;
+      *" -- 0 "*) echo 'Seed 0: ok'; echo 'Seed 1: ok'; echo 'Sweep: done' ;;
     esac
-    echo 'Sweep: done'; exit 0 ;;
+    exit 0 ;;
 `
 
 /**
