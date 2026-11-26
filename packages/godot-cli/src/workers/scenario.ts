@@ -13,6 +13,7 @@ import { privateCommand } from '../core/environment.ts'
 import { type Context, jobOf } from '../core/operations.ts'
 import { copyRender, scenarioWorker, type ScenarioWork } from '../scenario/copies.ts'
 import { copyRoles } from '../scenario/plan.ts'
+import { verdictOf } from '../verdict/verdict.ts'
 
 /**
  * How many slots of a copy drawn in software takes: llvmpipe spreads each frame over several cores,
@@ -140,8 +141,8 @@ export async function playWork(file: string, signal: AbortSignal): Promise<boole
     const data = (await scenarioWorker(work, process.env, signal)) as {
       copies: { ok: boolean; checks?: number | null }[]
     }
-    const passed =
-      data.copies.length > 0 && !('error' in data) && data.copies.every((copy) => copy.ok)
+    const cases = data.copies.map((copy, i) => ({ name: `copy ${i + 1}`, ok: copy.ok }))
+    const passed = !('error' in data) && verdictOf({ noun: 'copy', cases }).outcome === 'passed'
     // A run whose copies all passed having checked nothing checked nothing: not a pass (ADR 0001).
     const unchecked = passed && data.copies.every((copy) => (copy.checks ?? 0) === 0)
     const ok = passed && !unchecked
