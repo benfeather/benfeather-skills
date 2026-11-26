@@ -213,3 +213,30 @@ it("an unpopulated submodule's gitlink is listed against the working tree as the
   ])
   expect(changeSet(r.ws, { kind: 'uncommitted' }).paths).toEqual([])
 })
+
+it('a workspace in a subfolder of its repository lists from its own folder, nothing outside it', () => {
+  const r = repo({ 'game/a.gd': 'a\n', 'game/old.gd': 'old\n', 'tools/notes.md': 'n\n' })
+  const ws = { ...r.ws, root: join(r.ws.root, 'game'), hasGit: false }
+  const first = r.git(['rev-parse', 'HEAD'])
+  r.write('game/a.gd', 'b\n')
+  r.write('game/new.gd', 'new\n')
+  r.git(['mv', 'game/old.gd', 'game/moved.gd'])
+  r.write('tools/notes.md', 'm\n')
+  r.write('tools/extra.md', 'e\n')
+  const edits = ['modified a.gd', 'renamed old.gd -> moved.gd', 'added new.gd']
+  const set = changeSet(ws, { kind: 'uncommitted' })
+  expect(listed(set)).toEqual(edits)
+  expect([set.text('a.gd', 'before'), set.text('a.gd', 'after')]).toEqual(['a\n', 'b\n'])
+  expect([set.heldBefore('old.gd'), set.heldBefore('moved.gd')]).toEqual([true, false])
+  expect(listed(changeSet(ws, { kind: 'staged' }))).toEqual(['renamed old.gd -> moved.gd'])
+  r.commit('Edit')
+  expect(listed(changeSet(ws, { kind: 'since', ref: first }))).toEqual(edits)
+  expect(listed(changeSet(ws, { kind: 'between', from: first, to: 'HEAD' }))).toEqual(edits)
+})
+
+it('a folder its repository ignores is no checkout, so its change is refused', () => {
+  const r = repo({ '.gitignore': 'build/\n' })
+  r.write('build/out.txt', 'out\n')
+  const ws = { ...r.ws, root: join(r.ws.root, 'build'), hasGit: false }
+  expect(refusal(() => changeSet(ws, { kind: 'uncommitted' })).code).toBe('NOT_A_CHECKOUT')
+})

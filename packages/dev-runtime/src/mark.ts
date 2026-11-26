@@ -20,6 +20,7 @@ import {
   gitOut,
   gitRun,
   headOf,
+  inRepository,
   unpopulatedGitlinks,
   untrackedChanges,
   worktreeChanges,
@@ -141,9 +142,10 @@ function markedPaths(
  * @throws ToolError GIT_FAILED when git can't list the checkout.
  */
 export function mark(ws: Workspace): Mark {
-  const head = ws.hasGit ? headOf(ws) : null
-  const unpopulated = ws.hasGit ? unpopulatedGitlinks(ws) : new Map<string, string>()
-  const paths = ws.hasGit ? markedPaths(ws, head, unpopulated) : files(ws)
+  const tracked = inRepository(ws)
+  const head = tracked ? headOf(ws) : null
+  const unpopulated = tracked ? unpopulatedGitlinks(ws) : new Map<string, string>()
+  const paths = tracked ? markedPaths(ws, head, unpopulated) : files(ws)
   const kept = [...new Set(paths)].filter((path) => !privatePath(path)).toSorted()
   return {
     kind: 'mark',

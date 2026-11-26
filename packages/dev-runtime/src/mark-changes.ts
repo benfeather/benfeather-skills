@@ -1,6 +1,6 @@
 // The paths that differ between two marks of one checkout.
 
-import { emptyTree, gitOut, gitRun, kindOf, rawChanges } from './change-git.ts'
+import { diffChanges, emptyTree, gitOut, gitRun, kindOf } from './change-git.ts'
 import { digestKind, type Mark } from './mark.ts'
 import { entryOf, type EntryKind, type PathChange } from './path-change.ts'
 import { ToolError } from './tool-error.ts'
@@ -14,8 +14,7 @@ import type { Workspace } from './workspace.ts'
 function committedChanges(ws: Workspace, from: Mark, to: Mark): Map<string, PathChange> {
   if (from.head === to.head) return new Map()
   const missing = [from.head, to.head].find(
-    (head) =>
-      !ws.hasGit || (head !== null && !gitRun(ws, ['cat-file', '-e', `${head}^{commit}`]).ok),
+    (head) => head !== null && !gitRun(ws, ['cat-file', '-e', `${head}^{commit}`]).ok,
   )
   if (missing !== undefined)
     throw new ToolError(
@@ -23,15 +22,8 @@ function committedChanges(ws: Workspace, from: Mark, to: Mark): Map<string, Path
       `A mark's commit ${missing ?? '(none)'} is not in ${ws.root} (a mark of another checkout, or a pruned commit), so the paths changed between the marks cannot be listed; take a new mark in this checkout and compare against that.`,
       { head: missing },
     )
-  const diff = gitOut(ws, [
-    'diff',
-    '--raw',
-    '-z',
-    '--no-renames',
-    from.head ?? emptyTree,
-    to.head ?? emptyTree,
-  ])
-  return new Map(rawChanges(diff).map((change) => [change.path, change]))
+  const diff = diffChanges(ws, ['--no-renames', from.head ?? emptyTree, to.head ?? emptyTree])
+  return new Map(diff.map((change) => [change.path, change]))
 }
 
 /** What `head`'s tree holds at each of `paths`, by path; none without a head. */

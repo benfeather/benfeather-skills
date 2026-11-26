@@ -50,15 +50,26 @@ export function gitOut(ws: Workspace, args: readonly string[], index = false): s
 }
 
 /**
+ * Whether git tracks the workspace's folder: its repository's root, or a folder in a repository
+ * that doesn't ignore it. A change set lists paths from that folder, and nothing outside it.
+ */
+export function inRepository(ws: Workspace): boolean {
+  if (ws.hasGit) return true
+  if (!existsSync(ws.root)) return false
+  const inside = gitRun(ws, ['rev-parse', '--is-inside-work-tree'])
+  return inside.ok && inside.out.trim() === 'true' && !gitRun(ws, ['check-ignore', '-q', '.']).ok
+}
+
+/**
  * Refuses a folder git doesn't track: it has no change to list.
  *
  * @throws ToolError NOT_A_CHECKOUT naming the fix.
  */
 export function requireCheckout(ws: Workspace): void {
-  if (!ws.hasGit)
+  if (!inRepository(ws))
     throw new ToolError(
       'NOT_A_CHECKOUT',
-      `${ws.root} is no git checkout, so it has no change to list; run in a git checkout, or name the files to work on.`,
+      `${ws.root} is in no git checkout, or in one that ignores it, so it has no change to list; run in a git checkout, or name the files to work on.`,
     )
 }
 
@@ -111,8 +122,17 @@ function differenceOf(status: string): PathChange['difference'] {
   return status === 'D' ? 'deleted' : 'modified'
 }
 
+/**
+ * The path changes `git diff` gives for `args`, from the workspace's folder and none outside it.
+ *
+ * @throws ToolError GIT_FAILED when git fails.
+ */
+export function diffChanges(ws: Workspace, args: readonly string[], index = false): PathChange[] {
+  return rawChanges(gitOut(ws, ['diff', '--relative', '--raw', '-z', ...args], index))
+}
+
 /** The path changes in `git diff --raw -z` output. */
-export function rawChanges(output: string): PathChange[] {
+function rawChanges(output: string): PathChange[] {
   const tokens = output.split('\0')
   const changes: PathChange[] = []
   for (let at = 0; at < tokens.length; at++) {
@@ -150,12 +170,12 @@ export function worktreeChanges(
   base: string,
   unpopulated: ReadonlyMap<string, string> = unpopulatedGitlinks(ws),
 ): PathChange[] {
-  const diff = (args: readonly string[]) => rawChanges(gitOut(ws, ['diff', '--raw', '-z', ...args]))
-  const listed = diff(['-M', base])
+  const listed = diffChanges(ws, ['-M', base])
   if (unpopulated.size === 0) return listed
+  const pinned = diffChanges(ws, ['--cached', '--no-renames', base])
   return [
     ...listed.filter((change) => !unpopulated.has(change.path)),
-    ...diff(['--cached', '--no-renames', base]).filter((change) => unpopulated.has(change.path)),
+    ...pinned.filter((change) => unpopulated.has(change.path)),
   ]
 }
 

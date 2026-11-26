@@ -20,7 +20,7 @@ export type Side =
 export function sideHolds(ws: Workspace, side: Side, path: string): boolean {
   switch (side.kind) {
     case 'tree':
-      return side.commit !== null && gitRun(ws, ['cat-file', '-e', `${side.commit}:${path}`]).ok
+      return side.commit !== null && gitRun(ws, ['cat-file', '-e', `${side.commit}:./${path}`]).ok
     case 'index':
       return gitRun(ws, ['ls-files', '-z', '--', path], true).out !== ''
     case 'worktree':
@@ -28,14 +28,14 @@ export function sideHolds(ws: Workspace, side: Side, path: string): boolean {
     case 'mark': {
       const digest = side.mark.digests[path]
       if (digest !== undefined) return digest !== deletedDigest
-      return ws.hasGit && sideHolds(ws, { kind: 'tree', commit: side.mark.head }, path)
+      return sideHolds(ws, { kind: 'tree', commit: side.mark.head }, path)
     }
     default:
       return side satisfies never
   }
 }
 
-/** Git's text of `object` (`<commit>:<path>`, or `:<path>` in the index); none when absent. */
+/** Git's text of `object` (`<commit>:./<path>`, or `:./<path>` in the index); none when absent. */
 function gitText(ws: Workspace, object: string, index = false): string | undefined {
   const run = gitRun(ws, ['show', object], index)
   return run.ok ? run.out : undefined
@@ -57,9 +57,9 @@ function worktreeText(ws: Workspace, path: string): string | undefined {
 export function sideText(ws: Workspace, side: Side, path: string): string | undefined {
   switch (side.kind) {
     case 'tree':
-      return side.commit === null ? undefined : gitText(ws, `${side.commit}:${path}`)
+      return side.commit === null ? undefined : gitText(ws, `${side.commit}:./${path}`)
     case 'index':
-      return gitText(ws, `:${path}`, true)
+      return gitText(ws, `:./${path}`, true)
     case 'worktree':
       return worktreeText(ws, path)
     case 'mark':

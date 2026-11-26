@@ -2,12 +2,11 @@
 
 import {
   commitOf,
+  diffChanges,
   emptyTree,
-  gitOut,
   gitRun,
   headOf,
   mergeHeads,
-  rawChanges,
   requireCheckout,
   settled,
   untrackedChanges,
@@ -152,7 +151,7 @@ function betweenPaths(
   const after = treeCommit(sides.after)
   if (before === null) return after === null ? [] : fromBase(ws, after).map((c) => reversed(c))
   if (after === null) return fromBase(ws, before)
-  return rawChanges(gitOut(ws, ['diff', '--raw', '-z', '-M', before, after]))
+  return diffChanges(ws, ['-M', before, after])
 }
 
 function betweenListing(ws: Workspace, from: State, to: State): Listing {
@@ -178,9 +177,7 @@ function listingOf(ws: Workspace, source: ChangeSource): Listing {
   const before: Side = { kind: 'tree', commit: head }
   if (source.kind === 'staged')
     return {
-      paths: rawChanges(
-        gitOut(ws, ['diff', '--cached', '--raw', '-z', '-M', head ?? emptyTree], true),
-      ),
+      paths: diffChanges(ws, ['--cached', '-M', head ?? emptyTree], true),
       before,
       after: { kind: 'index' },
       said: 'the staged change',
