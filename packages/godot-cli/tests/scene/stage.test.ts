@@ -6,19 +6,19 @@ import { staged } from '../support/scene-staged.ts'
 describe('scene stage', () => {
   it('passes a run whose runner wrote a result and Godot logged no error', () => {
     expect(() => {
-      requireStage(staged({ ok: true }), 'SCENE_SHOT_FAILED', 'scene shot', false)
+      requireStage(staged({ ok: true }), 'SCENE_SHOT_FAILED', 'scene shot')
     }).not.toThrow()
   })
 
   it('fails a run that timed out, errored, exited non-zero or wrote no result, saying which', () => {
     const failures = [
-      staged({ ok: true }, { timedOut: true }),
-      staged({ error: 'no camera at Camera' }),
-      staged({ ok: true }, { exitCode: 1 }),
-      staged({}),
+      staged({ ok: true }, { timedOut: true }, true),
+      staged({ error: 'no camera at Camera' }, {}, true),
+      staged({ ok: true }, { exitCode: 1 }, true),
+      staged({}, {}, true),
     ].map((run) => {
       try {
-        requireStage(run, 'SCENE_SHOT_FAILED', 'scene shot', true)
+        requireStage(run, 'SCENE_SHOT_FAILED', 'scene shot')
       } catch (error) {
         return error
       }
@@ -31,17 +31,24 @@ describe('scene stage', () => {
   })
 
   it('fails on a logged engine error unless errors are allowed', () => {
-    const logged = staged({ ok: true }, { output: 'SCRIPT ERROR: boom\n' })
+    const output = { output: 'SCRIPT ERROR: boom\n' }
     expect(() => {
-      requireStage(logged, 'SCENE_SHOT_FAILED', 'scene shot', false)
+      requireStage(staged({ ok: true }, output), 'SCENE_SHOT_FAILED', 'scene shot')
     }).toThrow(
       expect.objectContaining({
         details: expect.objectContaining({ errors: ['SCRIPT ERROR: boom'] }) as unknown,
       }),
     )
     expect(() => {
-      requireStage(logged, 'SCENE_SHOT_FAILED', 'scene shot', true)
+      requireStage(staged({ ok: true }, output, true), 'SCENE_SHOT_FAILED', 'scene shot')
     }).not.toThrow()
+  })
+
+  it('names the error that stopped Godot over the result it never wrote', () => {
+    const stopped = staged({}, { exitCode: 143, output: 'SCRIPT ERROR: boom\n' })
+    expect(() => {
+      requireStage(stopped, 'SCENE_SHOT_FAILED', 'scene shot')
+    }).toThrow(/SCRIPT ERROR: boom/u)
   })
 
   it('names the renderer the engine reported beside the one asked for', () => {

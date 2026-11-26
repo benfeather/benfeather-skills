@@ -23,21 +23,30 @@ import {
   inEngineProject,
   type ImportCacheReport,
 } from '../engine/godot.ts'
-import { engineErrorLines } from '../engine/run-verdict.ts'
+import { engineErrorLines, engineRunStop } from '../engine/run-verdict.ts'
 import type { Render } from '../engine/visuals.ts'
 
-/** A stage run: Godot's result, the runner's JSON outcome ({} when it wrote none) and how it drew. */
+/**
+ * A stage run: Godot's result, the runner's JSON outcome ({} when it wrote none), how it drew and
+ * whether logged errors pass it.
+ */
 export interface Staged {
   readonly result: ProcessResult
   readonly outcome: Readonly<Record<string, unknown>>
   readonly render: Render
   readonly importCache: ImportCacheReport | null
+  readonly allowErrors: boolean
 }
 
-/** What a stage run takes beside its job: how it draws, Godot's extra arguments, its cap. */
+/**
+ * What a stage run takes beside its job: how it draws, Godot's extra arguments, its cap, and
+ * whether logged errors pass it (engine run's rule: unless they do, the first SCRIPT ERROR stops
+ * Godot and fails the run).
+ */
 export interface StageRun {
   readonly render: Render
   readonly timeout: number
+  readonly allowErrors: boolean
   readonly extra?: readonly string[]
   /** Stages extra inputs inside the private project before Godot starts. */
   readonly prepareProject?: ((project: string) => void) | undefined
@@ -56,7 +65,7 @@ export const sceneFields = {
     .boolean()
     .default(false)
     .describe(
-      'Pass even though Godot logs errors (SCRIPT ERROR, ERROR: lines, leaks), for a scene expected to log them. Default false: a logged error fails the run.',
+      "Pass even though Godot logs errors (SCRIPT ERROR, ERROR: lines, leaks), for a scene expected to log them. Default false: a logged error fails the run, and the first SCRIPT ERROR, from the scene's scripts or godot-dev's own runner, stops Godot at once.",
     ),
 }
 
@@ -97,7 +106,8 @@ function readOutcome(path: string): Record<string, unknown> {
 
 /**
  * Writes the job (with a result path added) into the job's folder, then runs the runner on it in a
- * private engine project, on a private display unless headless, and reads the result. For gpu it
+ * private engine project, on a private display unless headless, and reads the result. Unless errors
+ * are allowed, Godot stops at its first SCRIPT ERROR, as in engine run (engineRunStop). For gpu it
  * first takes its GPU turn (withEngineTurn), then refreshes the import cache and snapshots the
  * project on the tree it took back: the checkout lease is set down while it waits, so the tree may
  * have changed.
@@ -134,10 +144,12 @@ export function runJob(
           log: owner.log(job.mode),
           timeoutMs: run.timeout * 1000,
           maxOutput: 2_000_000,
+          failPattern: engineRunStop(run.allowErrors),
         },
       )
     })
-    return { result, outcome: readOutcome(resultFile), render: run.render, importCache }
+    const outcome = readOutcome(resultFile)
+    return { result, outcome, render: run.render, importCache, allowErrors: run.allowErrors }
   })
 }
 
@@ -167,21 +179,18 @@ export function rendererFact(staged: Staged): string {
 }
 
 /**
- * Fails the run with code when it failed as a whole or (unless allowed) logged an error, naming the
- * first error and the log.
+ * Fails the run with code when it (unless allowed) logged an error or failed as a whole, naming the
+ * first error, else the failure, and the log. An error comes first: the SCRIPT ERROR that stopped
+ * Godot is why it wrote no result.
  */
-export function requireStage(
-  staged: Staged,
-  code: string,
-  what: string,
-  allowErrors: boolean,
-): void {
+export function requireStage(staged: Staged, code: string, what: string): void {
   const problem = stageProblem(staged)
-  const errors = allowErrors ? [] : engineErrorLines(fullOutput(staged.result))
+  const errors = staged.allowErrors ? [] : engineErrorLines(fullOutput(staged.result))
   if (problem === null && errors.length === 0) return
   const why =
-    problem ??
-    `Godot logged ${errors.length} errors, first: ${errors[0]} (pass allowErrors if they are expected)`
+    errors.length > 0
+      ? `Godot logged ${errors.length} errors, first: ${errors[0]} (pass allowErrors if they are expected)`
+      : problem
   throw new ToolError(
     code,
     `${what} failed: ${why}. Its log: ${staged.result.log ?? 'none'}.${importCacheNote(staged.importCache)}`,

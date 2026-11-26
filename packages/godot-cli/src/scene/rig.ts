@@ -70,9 +70,9 @@ define({
       ctx,
       'inspect_rig.gd',
       { mode: 'rig', scene },
-      { render: 'headless', timeout: input.timeout },
+      { render: 'headless', timeout: input.timeout, allowErrors: input.allowErrors },
     )
-    requireStage(staged, 'SCENE_RIG_FAILED', `scene rig ${scene}`, input.allowErrors)
+    requireStage(staged, 'SCENE_RIG_FAILED', `scene rig ${scene}`)
     const { ok: _ok, error: _error, ...rig } = staged.outcome
     return { scene, bone: input.bone ?? '', ...(rig as RigOutcome) }
   },
@@ -123,8 +123,9 @@ define({
     const staged = await runJob(ctx, 'inspect_clips.gd', job, {
       render: 'headless',
       timeout: input.timeout,
+      allowErrors: input.allowErrors,
     })
-    requireStage(staged, 'SCENE_CLIPS_FAILED', `scene clips ${scene}`, input.allowErrors)
+    requireStage(staged, 'SCENE_CLIPS_FAILED', `scene clips ${scene}`)
     const { ok: _ok, error: _error, ...clips } = staged.outcome
     return { scene, other: job.other, ...(clips as ClipsOutcome) }
   },

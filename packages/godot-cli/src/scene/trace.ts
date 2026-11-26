@@ -109,9 +109,10 @@ define({
     const staged = await runStage(ctx, input, job, {
       render: input.render,
       timeout: input.timeout,
+      allowErrors: input.allowErrors,
       extra: [...resolutionArgs(input.resolution), ...fixed],
     })
-    requireStage(staged, 'SCENE_TRACE_FAILED', 'scene trace', input.allowErrors)
+    requireStage(staged, 'SCENE_TRACE_FAILED', 'scene trace')
     jobOf(ctx).artifact(csv)
     return traceReport(staged, { path: csv, text: readFileSync(csv, 'utf8') }, input)
   },

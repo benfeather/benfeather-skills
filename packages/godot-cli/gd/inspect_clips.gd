@@ -163,7 +163,9 @@ func _bone_track(animation: Animation, bone: String, type: int) -> int:
 ## The root bone: the one named, else the first of ROOT_BONES, then of the skeletons' parentless
 ## bones, with a position track; empty when none has one.
 func _root_bone(animation: Animation, named: String, skeleton_roots: Array[String]) -> String:
-	var candidates: Array[String] = ROOT_BONES + skeleton_roots if named.is_empty() else [named]
+	var candidates: Array[String] = [named]
+	if named.is_empty():
+		candidates.assign(ROOT_BONES + skeleton_roots)
 	for bone: String in candidates:
 		var track := _bone_track(animation, bone, Animation.TYPE_POSITION_3D)
 		if track >= 0:

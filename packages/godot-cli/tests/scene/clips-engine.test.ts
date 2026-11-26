@@ -1,0 +1,35 @@
+import { expect, it } from 'vitest'
+
+import { execute } from '../../src/core/operations.ts'
+import '../../src/registry.ts'
+import { isolation, useFixtures } from '../support/fixtures.ts'
+
+// The real engine runs gd/inspect_clips.gd headless, so this skips where no Godot is on PATH; the
+// toolset's check in nix flake check gives it one.
+const canRun = isolation && Bun.which(process.env['GODOT'] ?? 'godot') !== null
+const fixtures = useFixtures()
+
+// A clip whose Hips bone moves 2 m along X: no bone named, so the runner tries its root bones.
+const walk = `[gd_resource type="Animation" format=3]
+
+[resource]
+length = 1.0
+tracks/0/type = "position_3d"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Skeleton3D:Hips")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = PackedFloat32Array(0, 1, 0, 0, 0, 1, 1, 2, 0, 0)
+`
+
+it.skipIf(!canRun).each([{}, { rootBone: 'Hips' }])(
+  "scene clips finds a clip's root bone on the real engine without a script error (%o)",
+  async (given) => {
+    const f = fixtures({ 'project.godot': 'config_version=5\n', 'walk.tres': walk })
+    const result = await execute('scene clips', { scene: 'walk.tres', ...given }, f.ws.root)
+    expect(result.error).toBeNull()
+    expect(JSON.stringify(result.data)).toContain('"ground":2')
+  },
+  120_000,
+)

@@ -136,9 +136,9 @@ define({
       ctx,
       input,
       { mode: 'movie' },
-      { render: input.render, timeout: input.timeout, extra },
+      { render: input.render, timeout: input.timeout, allowErrors: input.allowErrors, extra },
     )
-    requireStage(staged, 'SCENE_MOVIE_FAILED', 'scene movie', input.allowErrors)
+    requireStage(staged, 'SCENE_MOVIE_FAILED', 'scene movie')
     requireAvi(avi, staged)
     const strip = await movieStrip(ctx, {
       avi,

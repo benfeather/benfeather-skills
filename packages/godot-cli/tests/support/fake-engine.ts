@@ -105,7 +105,9 @@ const sweepBranch = `  *sweep_error.gd)
  * sweep_quiet.gd are seed sweeps' scripts (see sweepBranch); shows_display.gd prints its arguments
  * and display; prints_log.gd prints the project's printed.log, exiting 1 when the project holds
  * fail; steady.gd holds 64 MB resident for a second and grows.gd grows to 2 GB, 32 MB each 100 ms:
- * a quarter of the watchdog's poll, so the watchdog, not a systemd scope, stops it past 1 GB.
+ * a quarter of the watchdog's poll, so the watchdog, not a systemd scope, stops it past 1 GB; any
+ * other of godot-dev's runners (res://godot_dev_tools/) whose job names hangs_on_error logs a
+ * SCRIPT ERROR and never exits, as a -s runner whose function it aborted never reaches quit().
  */
 export function fakeEngine(root: string): string {
   const path = join(root, '.tmp/godot')
@@ -157,7 +159,10 @@ case "$script" in
       echo saved > "$project/$path"
     done
     exit 0 ;;
-${memoryBranch}${sweepBranch}${gutBranch}  *) exit 0 ;;
+${memoryBranch}${sweepBranch}${gutBranch}  *godot_dev_tools/*.gd)
+    if grep -q hangs_on_error "\${GODOT_DEV_JOB:-/dev/null}"; then echo 'SCRIPT ERROR: Trying to assign an array of type "Array" to a variable of type "Array[String]".'; sleep 30 & wait; fi
+    exit 0 ;;
+  *) exit 0 ;;
 esac
 `,
   )

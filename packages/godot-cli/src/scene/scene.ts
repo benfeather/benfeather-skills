@@ -147,9 +147,9 @@ define({
       ctx,
       'inspect_scene.gd',
       { mode: 'inspect', scene },
-      { render: 'headless', timeout: input.timeout },
+      { render: 'headless', timeout: input.timeout, allowErrors: input.allowErrors },
     )
-    requireStage(staged, 'SCENE_INSPECT_FAILED', `scene inspect ${scene}`, input.allowErrors)
+    requireStage(staged, 'SCENE_INSPECT_FAILED', `scene inspect ${scene}`)
     const nodes = (staged.outcome['nodes'] ?? []) as InspectedNode[]
     const connections = (staged.outcome['connections'] ?? []) as InspectedConnection[]
     return {
@@ -228,8 +228,8 @@ const savedShots = (shots: readonly Shot[]): SavedShot[] =>
   shots.flatMap((shot) => (shot.path === undefined ? [] : [{ ...shot, path: shot.path }]))
 
 /** Fails with SCENE_SHOT_FAILED when the run failed, or logged errors not allowed, or shot nothing. */
-function requireShots(staged: Staged, shots: readonly Shot[], allowErrors: boolean): void {
-  requireStage(staged, 'SCENE_SHOT_FAILED', 'scene shot', allowErrors)
+function requireShots(staged: Staged, shots: readonly Shot[]): void {
+  requireStage(staged, 'SCENE_SHOT_FAILED', 'scene shot')
   if (shots.length === 0) throw new ToolError('SCENE_SHOT_FAILED', 'The runner saved no shots.')
 }
 
@@ -315,13 +315,14 @@ define({
     const staged = await runStage(ctx, input, job, {
       render: input.render,
       timeout: input.timeout,
+      allowErrors: input.allowErrors,
       extra: resolutionArgs(input.resolution),
     })
     const shots = shotsOf(staged)
     const saved = savedShots(shots)
     // Each saved PNG is the job's, even when the run then fails.
     for (const shot of saved) jobOf(ctx).artifact(shot.path)
-    requireShots(staged, shots, input.allowErrors)
+    requireShots(staged, shots)
     const sheet = input.sheet
       ? await shotSheet(ctx, saved, { out: join(out, 'sheet.png'), overwrite: input.overwrite })
       : undefined
