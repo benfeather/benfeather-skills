@@ -8,7 +8,8 @@ import { z } from 'zod'
 
 import { define, type Context, jobOf } from '../core/operations.ts'
 import { contactSheet } from '../engine/visuals.ts'
-import { drawnRender, outputFolder, resolution, resolutionArgs } from './options.ts'
+import { outputPath, overwriteField } from '../output/output-path.ts'
+import { drawnRender, folderRule, resolution, resolutionArgs } from './options.ts'
 import {
   rendererFact,
   requireStage,
@@ -281,8 +282,14 @@ define({
       out: z
         .string()
         .optional()
-        .describe("The folder for the PNGs, created; the job's own folder unless given."),
-      sheet: z.boolean().default(false).describe('Also tile the shots into one labelled PNG.'),
+        .describe(
+          `The folder for the PNGs, created; the job's own folder unless given. ${folderRule}`,
+        ),
+      overwrite: overwriteField,
+      sheet: z
+        .boolean()
+        .default(false)
+        .describe('Also tile the shots into one labelled PNG, sheet.png in the folder.'),
       timeout: timeoutField(300),
     })
     .strict(),
@@ -293,7 +300,12 @@ define({
   needs: { memory: true },
   dev: true,
   handler: async (ctx, input): Promise<ShotData> => {
-    const out = outputFolder(ctx, input.out, 'shots')
+    const out = outputPath(ctx, {
+      asked: input.out,
+      name: 'shots',
+      kind: 'folder',
+      overwrite: input.overwrite,
+    })
     const job = {
       mode: 'shot',
       cameras: shotCameras(input.camera, input.at, input.look),
@@ -310,20 +322,22 @@ define({
     // Each saved PNG is the job's, even when the run then fails.
     for (const shot of saved) jobOf(ctx).artifact(shot.path)
     requireShots(staged, shots, input.allowErrors)
-    const sheet = input.sheet ? await shotSheet(ctx, saved, join(out, 'sheet.png')) : undefined
+    const sheet = input.sheet
+      ? await shotSheet(ctx, saved, { out: join(out, 'sheet.png'), overwrite: input.overwrite })
+      : undefined
     return shotData(staged, { out, shots, sheet })
   },
 })
 
-/** Tiles the saved shots, labelled, into one PNG at output; undefined when none was saved. */
+/** Tiles the saved shots, labelled, into one PNG at `out`; undefined when none was saved. */
 async function shotSheet(
   ctx: Context,
   shots: readonly SavedShot[],
-  output: string,
+  sheet: Readonly<{ out: string; overwrite: boolean }>,
 ): Promise<string | undefined> {
   if (shots.length === 0) return undefined
-  await contactSheet(ctx, {
-    out: output,
+  const { output } = await contactSheet(ctx, {
+    ...sheet,
     images: shots.map((shot) => `${shot.path}=${shot.label}`),
     names: false,
     native: false,

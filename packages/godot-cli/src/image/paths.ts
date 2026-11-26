@@ -1,12 +1,13 @@
-// Where the image commands find the images they read, and put the image they write.
+// Where the image commands find the images they read.
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { isAbsolute, join, resolve, sep } from 'node:path'
 
 import { ToolError } from 'dev-runtime'
 
-import { readablePath, writablePath } from '../core/context.ts'
+import { readablePath } from '../core/context.ts'
 import type { Context } from '../core/operations.ts'
+import { fromShell, shellNote } from '../core/shell-path.ts'
 
 /**
  * The project's user:// folder, where its runs save user data (a scenario's shots, given no --out):
@@ -44,62 +45,24 @@ function userImage(ctx: Context, path: string): string | null {
   return full
 }
 
-const shellRelative = (path: string) => !isAbsolute(path) && !/^(?:user|res):\/\//u.test(path)
-
-/**
- * Where a relative path is taken from: the shell's directory, as its globs are, when it lies in the
- * checkout, as it does for the CLI, which finds the checkout from it; else (job start, the MCP
- * server, a caller naming another checkout) the checkout's root.
- */
-function shellDirectory(ctx: Context): string {
-  const here = process.cwd()
-  return here === ctx.ws.root || within(ctx.ws.root, here) ? here : ctx.ws.root
-}
-
-/**
- * A path as the shell names it, given back relative to the checkout when it lies in it, so a
- * worktree still finds one only another checkout's .tmp holds; else absolute.
- */
-function fromShell(ctx: Context, path: string): string {
-  if (!shellRelative(path)) return path
-  const full = resolve(shellDirectory(ctx), path)
-  return within(ctx.ws.root, full) ? relative(ctx.ws.root, full) : full
-}
-
 /**
  * Rethrows a PATH_OUTSIDE_WORKSPACE refusal, which names the roots it was checked against, with the
  * path as the shell gave it and anywhere else it was looked for.
  */
 function refused(ctx: Context, error: unknown, path: string, also = ''): never {
   if (!(error instanceof ToolError) || error.code !== 'PATH_OUTSIDE_WORKSPACE') throw error
-  const given = fromShell(ctx, path)
-  const shell = given === path ? '' : ` (given as ${path} in ${shellDirectory(ctx)})`
-  throw new ToolError(error.code, `${error.message}${shell}${also}`)
+  throw new ToolError(error.code, `${error.message}${shellNote(ctx.ws, path)}${also}`)
 }
 
 /** An image's file: in the project's user:// folder, or where readablePath reads. */
 function imageSource(ctx: Context, path: string): string {
-  const given = fromShell(ctx, path)
+  const given = fromShell(ctx.ws, path)
   const user = userImage(ctx, given)
   if (user !== null) return user
   try {
     return readablePath(ctx.ws, given)
   } catch (error) {
     return refused(ctx, error, path, `; nor in the project's user:// folder (${userFolder(ctx)})`)
-  }
-}
-
-/**
- * Where an image command writes: where writablePath writes, with a relative path taken from the
- * shell's directory.
- *
- * @throws PATH_OUTSIDE_WORKSPACE naming the path and the roots it may lie under.
- */
-export function imageOutput(ctx: Context, path: string): string {
-  try {
-    return writablePath(ctx.ws, fromShell(ctx, path))
-  } catch (error) {
-    return refused(ctx, error, path)
   }
 }
 

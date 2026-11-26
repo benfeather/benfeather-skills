@@ -130,7 +130,7 @@ function assertEditorImports(ctx: Context): void {
 export async function importProject(
   ctx: Context,
   staleAssets?: readonly string[],
-): Promise<unknown> {
+): Promise<object> {
   requireSetup(ctx.ws, { importing: true })
   ignoreGenerated(ctx)
   if (editorPids(ctx.ws).length > 0) {

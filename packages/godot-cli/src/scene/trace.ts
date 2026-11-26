@@ -1,13 +1,12 @@
 // The scene trace command: node properties sampled every frame into a CSV, with its spikes.
-import { mkdirSync, readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { readFileSync } from 'node:fs'
 
 import { ToolError } from 'dev-runtime'
 import { z } from 'zod'
 
-import { writablePath } from '../core/context.ts'
 import { define, jobOf } from '../core/operations.ts'
 import { renders } from '../engine/visuals.ts'
+import { outputPath, overwriteField } from '../output/output-path.ts'
 import { describeSpike, readTrace, spikes, summary } from './motion.ts'
 import { resolution, resolutionArgs } from './options.ts'
 import { requireStage, runStage, sceneFields, timeoutField, type Staged } from './stage.ts'
@@ -84,7 +83,10 @@ define({
       out: z
         .string()
         .optional()
-        .describe("The CSV to write; one in the job's folder unless given."),
+        .describe(
+          "The CSV to write, or a folder (ending in /, existing, or with no extension) to write trace.csv in; trace.csv in the job's folder unless given. From a worktree it may be under the .tmp of the main checkout or a checkout holding this one. An existing file under a .tmp/ folder is replaced; elsewhere it is refused (OUTPUT_EXISTS) unless --overwrite.",
+        ),
+      overwrite: overwriteField,
       timeout: timeoutField(300),
     })
     .strict(),
@@ -96,11 +98,12 @@ define({
   dev: true,
   handler: async (ctx, input): Promise<TraceData> => {
     const channels = traceChannels(input.channel)
-    const csv =
-      input.out === undefined
-        ? join(jobOf(ctx).directory, 'trace.csv')
-        : writablePath(ctx.ws, input.out)
-    mkdirSync(dirname(csv), { recursive: true })
+    const csv = outputPath(ctx, {
+      asked: input.out,
+      name: 'trace.csv',
+      kind: 'file',
+      overwrite: input.overwrite,
+    })
     const job = { mode: 'trace', channels, frames: input.frames, physics: input.physics, csv }
     const fixed = input.fixedFps === undefined ? [] : ['--fixed-fps', String(input.fixedFps)]
     const staged = await runStage(ctx, input, job, {

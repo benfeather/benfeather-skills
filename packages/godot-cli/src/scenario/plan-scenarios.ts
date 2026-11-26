@@ -48,7 +48,7 @@ export function planScenarios(
 /** The plans of the scenarios `input` names, for --plan: each with its shot folder. */
 export function scenarioPlans(ctx: Context, input: ScenarioInput): unknown[] {
   const { plans, stems } = planScenarios(ctx, input, Date.now())
-  return plans.map((plan) => scopeShotFolder(ctx.ws, plan, stems.get(plan.name), 0))
+  return plans.map((plan) => scopeShotFolder(plan, stems.get(plan.name), 0))
 }
 
 /** How a turn plans scenario `name` again on the tree it finds (turns.ts), paced as the run began. */
@@ -57,6 +57,8 @@ export function replanner(
   started: number,
   pacing: Pacing | undefined,
 ): (now: Context, name: string) => Plan {
+  // The run's start checked its shot folder, which its own shots fill from then on.
+  const again = { ...input, overwrite: true }
   return (now, name) =>
-    pacedPlan(scenarioPlan(now, input, scenarioNetwork(now), { name, started }), input, pacing)
+    pacedPlan(scenarioPlan(now, again, scenarioNetwork(now), { name, started }), again, pacing)
 }

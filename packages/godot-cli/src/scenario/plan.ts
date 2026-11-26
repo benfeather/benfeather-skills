@@ -1,9 +1,9 @@
 import { ToolError } from 'dev-runtime'
 import { z } from 'zod'
 
-import { writablePath } from '../core/context.ts'
 import type { Context } from '../core/operations.ts'
 import { renders, type Render, vulkanPinning } from '../engine/visuals.ts'
+import { outputPath, overwriteField } from '../output/output-path.ts'
 import type { NetworkView } from './copies.ts'
 import { maxEarly, resolveRecipe, type Recipe, type RecipeView } from './recipes.ts'
 import { shotFolder, type ScenarioTarget } from './shot-folder.ts'
@@ -63,14 +63,15 @@ export const scenarioInput = z
       .string()
       .optional()
       .describe(
-        "A folder for the copies' screenshots, in this checkout or (from a worktree) under the .tmp of the main checkout or a checkout holding this one; passes --out to the game. For multiple scenarios or --repeat above 1, each run writes to a subfolder <out>/<scenario>_<iteration>/, starting at 1 as in the job logs. One scenario run once writes directly into --out. The result names each run's shot folder; --plan shows the first iteration for each scenario. Registered drivers name their shots by role; an unregistered driver's host shoots into it and each other copy into a folder of its role's name inside it (client/), so no copy overwrites another's. Given after -- instead, it is the same. Default: for a recipe that takes shots, run without --video, .tmp/scenarios/NAME/STAMP/ (the run prints it as its shots); else none. A check scenario (a registered recipe marked neither shots nor sweep) takes it, before or after --, only drawn on the GPU (--render gpu, or a recipe that pins it), and else refuses it (OUT_ON_CHECK): headless it draws no shots, and drawn in software, the default with --out, it runs out of memory (MEMORY_LIMIT).",
+        "A folder for the copies' screenshots, in this checkout or (from a worktree) under the .tmp of the main checkout or a checkout holding this one; passes --out to the game. A folder already holding files under a .tmp/ folder is written among; elsewhere it is refused (OUTPUT_EXISTS) unless --overwrite. For multiple scenarios or --repeat above 1, each run writes to a subfolder <out>/<scenario>_<iteration>/, starting at 1 as in the job logs. One scenario run once writes directly into --out. The result names each run's shot folder; --plan shows the first iteration for each scenario. Registered drivers name their shots by role; an unregistered driver's host shoots into it and each other copy into a folder of its role's name inside it (client/), so no copy overwrites another's. Given after -- instead, it is the same. Default: for a recipe that takes shots, run without --video, .tmp/scenarios/NAME/STAMP/ (the run prints it as its shots); else none. A check scenario (a registered recipe marked neither shots nor sweep) takes it, before or after --, only drawn on the GPU (--render gpu, or a recipe that pins it), and else refuses it (OUT_ON_CHECK): headless it draws no shots, and drawn in software, the default with --out, it runs out of memory (MEMORY_LIMIT).",
       ),
     video: z
       .string()
       .optional()
       .describe(
-        "Record one copy of the run (--video-copy, the host unless given; no other copy is touched) to this .mp4, or to <scenario>.mp4 in this folder (a path with no extension), in this checkout or (from a worktree) under the .tmp of the main checkout or a checkout holding this one: Godot's --write-movie at its window's size, stepped at --video-fps so game time is video time; ffmpeg then encodes it as H.264 (CRF 23) and deletes Godot's AVI, and draws a frame sheet beside it, <name>.sheet.png (<name>.sheet-N.png, 24 frames a page), of --sheet-rate frames a second labelled with their time and a frame at each moment the driver marks by logging Scenario: mark at frame N: LABEL (this game's _mark() and screenshot() do), for an agent, who can't watch video. The run's video gives the path, duration, size, sheets and marks, and the job lists the mp4 and sheets as artifacts (merge evidence by path or job). Without ffmpeg it keeps the AVI at <name>.avi and says so. One run only (no --repeat or second scenario); the copy must draw (default --render gpu); it lifts the check budget and is never a reused pass.",
+        "Record one copy of the run (--video-copy, the host unless given; no other copy is touched) to this .mp4, or to <scenario>.mp4 in this folder (a path with no extension), in this checkout or (from a worktree) under the .tmp of the main checkout or a checkout holding this one; an existing .mp4 under a .tmp/ folder is replaced, elsewhere refused (OUTPUT_EXISTS) unless --overwrite: Godot's --write-movie at its window's size, stepped at --video-fps so game time is video time; ffmpeg then encodes it as H.264 (CRF 23) and deletes Godot's AVI, and draws a frame sheet beside it, <name>.sheet.png (<name>.sheet-N.png, 24 frames a page), of --sheet-rate frames a second labelled with their time and a frame at each moment the driver marks by logging Scenario: mark at frame N: LABEL (this game's _mark() and screenshot() do), for an agent, who can't watch video. The run's video gives the path, duration, size, sheets and marks, and the job lists the mp4 and sheets as artifacts (merge evidence by path or job). Without ffmpeg it keeps the AVI at <name>.avi and says so. One run only (no --repeat or second scenario); the copy must draw (default --render gpu); it lifts the check budget and is never a reused pass.",
       ),
+    overwrite: overwriteField,
     videoCopy: z
       .string()
       .optional()
@@ -206,7 +207,8 @@ function overridden(ctx: Context, input: ScenarioInput, name: string): Recipe & 
 /**
  * One scenario as it will play: its recipe with the run's overrides, its options, and its time
  * limit. A recipe that takes shots, run with nowhere to save them, saves them under
- * .tmp/scenarios/.
+ * .tmp/scenarios/. Its shot folder is an output (outputPath): a run planning again once its shots
+ * have begun passes overwrite.
  */
 export function scenarioPlan(
   ctx: Context,
@@ -217,15 +219,13 @@ export function scenarioPlan(
   const { name } = target
   const { adHoc, ...recipe } = overridden(ctx, input, name)
   // Copies run in the job's private project, which is deleted afterwards: keep --out in the checkout.
+  const folder = (asked: string) =>
+    outputPath(ctx, { asked, name: 'shots', kind: 'folder', overwrite: input.overwrite })
   const forward = input.forward.map((arg, i) =>
-    input.forward[i - 1] === '--out' ? writablePath(ctx.ws, arg) : arg,
+    input.forward[i - 1] === '--out' ? folder(arg) : arg,
   )
   const out = shotFolder(input, recipe, target) ?? ''
-  const args = [
-    ...recipe.args,
-    ...forward,
-    ...(out === '' ? [] : ['--out', writablePath(ctx.ws, out)]),
-  ]
+  const args = [...recipe.args, ...forward, ...(out === '' ? [] : ['--out', folder(out)])]
   const shots = args.includes('--out') ? args[args.lastIndexOf('--out') + 1] : undefined
   const peersFlag = network.peersFlag ?? ''
   const at = peersFlag === '' ? -1 : args.lastIndexOf(peersFlag)

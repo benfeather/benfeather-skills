@@ -2,7 +2,9 @@
 // paths and the process runner (dev-runtime's). godot-dev links node_modules/godot-dev in the project to itself.
 export { z, type Context } from './core/operations.ts'
 export { defineProjectOperation as define } from './core/project-operation.ts'
-export { localPath, readablePath, writablePath } from './core/context.ts'
+export { localPath, readablePath } from './core/context.ts'
+// An extension's file outputs resolve, and take --overwrite, as the toolkit's own do (ADR 0004).
+export { outputPath, overwriteField, type OutputRequest } from './output/output-path.ts'
 export { defineVerifyStep, type VerifyStep } from './verify/verify-steps.ts'
 export {
   atomicJson,

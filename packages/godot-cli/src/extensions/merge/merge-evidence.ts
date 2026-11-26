@@ -1,11 +1,12 @@
-import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
-import { dirname, join, relative, resolve, sep } from 'node:path'
+import { cpSync, existsSync, mkdirSync, rmSync, statSync } from 'node:fs'
+import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 
 import { inspectJob, ToolError, type Workspace } from 'dev-runtime'
 
 import { readablePath, workspace } from '../../core/context.ts'
 import { present } from '../../core/narrow.ts'
 import { failedChecks, pinEvidence } from '../../jobs/job-evidence.ts'
+import { outputPath } from '../../output/output-path.ts'
 import { acceptedFailed, type MergeInput, type MergeReport } from './merge-target.ts'
 
 function jobOwner(candidates: readonly (Workspace | null)[], item: string): Workspace | null {
@@ -172,21 +173,60 @@ export interface EvidenceCopy {
 }
 
 /**
+ * Checks each copy may be written (outputPath): it may replace only a copy an earlier run on the
+ * branch kept, wherever the folder lies.
+ */
+function requireCopiable(ws: Workspace, placed: readonly Placed[], kept: readonly string[]): void {
+  const owned = { paths: kept, fix: 'pass a distinct --as, or delete it from the evidence folder' }
+  for (const p of placed.filter((x) => x.copy)) {
+    const folder = statSync(p.from).isDirectory()
+    outputPath(
+      { ws },
+      folder
+        ? { asked: p.copiedTo, name: basename(p.copiedTo), kind: 'folder', overwrite: false, owned }
+        : {
+            asked: `${dirname(p.copiedTo)}/`,
+            name: basename(p.copiedTo),
+            kind: 'file',
+            overwrite: false,
+            owned,
+          },
+    )
+  }
+}
+
+/** Removes the jobs this run pinned for its evidence, when it fails before copying them. */
+function unpin(placed: readonly Placed[]): void {
+  for (const p of placed) if (p.kind === 'job') rmSync(p.from, { recursive: true, force: true })
+}
+
+/**
  * Copies each evidence path, or pins each job's artifacts, into `folder` (evidenceFolder). Two
- * items that would land on one path (one an earlier run copied included) fail EVIDENCE_CLASH before
- * anything is copied or merged.
+ * items that would land on one path (one an earlier run copied included) fail EVIDENCE_CLASH, and a
+ * copy over a file no earlier run kept OUTPUT_EXISTS, before anything is copied or merged.
  */
 export function copyEvidence(ws: Workspace, run: EvidenceCopy): MergeReport['evidence'] {
   if (run.items.length === 0) return []
   const placed = place(run.folder, gatherEvidence(ws, run.worktree, run.items))
-  const clash = clashes(placed, run.kept ?? [])
+  const kept = run.kept ?? []
+  const clash = clashes(placed, kept)
   if (clash.length > 0) {
-    for (const p of placed) if (p.kind === 'job') rmSync(p.from, { recursive: true, force: true })
+    unpin(placed)
     throw new ToolError(
       'EVIDENCE_CLASH',
       `Nothing merged: ${clash.join('; ')}. Give each such item in one run, so each keeps its own folder, or pass a distinct --as.`,
       { clash },
     )
+  }
+  try {
+    requireCopiable(
+      ws,
+      placed,
+      kept.map((k) => k.copiedTo),
+    )
+  } catch (error) {
+    unpin(placed)
+    throw error
   }
   mkdirSync(run.folder, { recursive: true })
   return placed.map(({ item, kind, from, copiedTo, copy, failed }) => {

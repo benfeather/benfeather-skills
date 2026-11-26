@@ -1,14 +1,14 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { copyFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
+import { basename, join } from 'node:path'
 
 import { ToolError, stopGroup, run, requireSuccess } from 'dev-runtime'
 import { z } from 'zod'
 
 import { define, type Context } from '../core/operations.ts'
-import { imageArgument, imageOutput } from '../image/paths.ts'
+import { imageArgument } from '../image/paths.ts'
 import { sheetFont } from '../image/sheet-font.ts'
-import { requireWritableOutput, stampCommand } from '../image/sheet-output.ts'
+import { outputPath, overwriteField } from '../output/output-path.ts'
 
 /** How copies of the engine draw: headless, or on a private display with software Vulkan or the GPU. */
 export const renders = ['headless', 'software', 'gpu'] as const
@@ -182,7 +182,10 @@ export function sheetCommand(paths: readonly string[], columns: number, output: 
 
 /** What image sheet writes, from which images, and how it lays them out. */
 export type SheetInput = Readonly<{
+  /** The sheet, or a folder to write sheet.png in; a relative path is the shell's. */
   out: string
+  /** Whether to replace a sheet outside a .tmp/ folder (outputPath). */
+  overwrite: boolean
   images: readonly string[]
   names: boolean
   native: boolean
@@ -223,9 +226,24 @@ async function writeTile(
   )
 }
 
-export async function contactSheet(ctx: Context, input: SheetInput): Promise<unknown> {
-  const output = imageOutput(ctx, input.out)
-  mkdirSync(dirname(output), { recursive: true })
+/**
+ * Draws a contact sheet of the images at `out` (outputPath: a folder takes sheet.png), each tile
+ * shrunk unless native and captioned with its label, or its name when asked.
+ *
+ * @returns Where it wrote the sheet, and how many images it holds.
+ * @throws ToolError from outputPath, before anything is drawn.
+ */
+export async function contactSheet(
+  ctx: Context,
+  input: SheetInput,
+): Promise<{ output: string; images: number }> {
+  const output = outputPath(ctx, {
+    asked: input.out,
+    name: 'sheet.png',
+    kind: 'file',
+    overwrite: input.overwrite,
+    relativeTo: 'shell',
+  })
   if (!ctx.job) throw new ToolError('INTERNAL_ERROR', 'Contact sheets require a job.')
   const tiles = join(ctx.job.directory, 'tiles')
   mkdirSync(tiles, { recursive: true })
@@ -238,9 +256,8 @@ export async function contactSheet(ctx: Context, input: SheetInput): Promise<unk
   }
   const options = { cwd: ctx.ws.root, env: ctx.env, signal: ctx.signal }
   const [only] = paths
-  const laid = paths.length === 1 && only !== undefined ? only : join(tiles, 'sheet.png')
-  if (laid !== only) requireSuccess(await run(sheetCommand(paths, input.columns, laid), options))
-  requireSuccess(await run(stampCommand(laid, output), options))
+  if (paths.length === 1 && only !== undefined) copyFileSync(only, output)
+  else requireSuccess(await run(sheetCommand(paths, input.columns, output), options))
   ctx.job.artifact(output)
   return { output, images: input.images.length }
 }
@@ -254,7 +271,7 @@ define({
       out: z
         .string()
         .describe(
-          'Path of the PNG to write, the first positional, in this checkout or (from a worktree) under the .tmp of the main checkout or a checkout holding this one; its folder is created. A sheet image sheet wrote there before is redrawn; any other image there is refused (OUTPUT_EXISTS) unless --overwrite is given.',
+          'The PNG to write, the first positional, or a folder (ending in /, existing, or with no extension) to write sheet.png in: in this checkout or (from a worktree) under the .tmp of the main checkout or a checkout holding this one; its folder is created. An existing file under a .tmp/ folder is replaced; elsewhere it is refused (OUTPUT_EXISTS) unless --overwrite is given. Under .tmp/, a glob given alone (image sheet .tmp/shots/*.png) takes its first image as OUT and replaces it: name the sheet first.',
         ),
       images: z
         .array(z.string())
@@ -278,19 +295,11 @@ define({
         .positive()
         .default(3)
         .describe('Tiles in a row; 3 unless given.'),
-      overwrite: z
-        .boolean()
-        .default(false)
-        .describe(
-          "Write over an image at OUT that image sheet didn't write; false refuses it, as it is most often a glob's first image.",
-        ),
+      overwrite: overwriteField,
     })
     .strict(),
   positional: ['out', 'images'],
   job: true,
   dev: true,
-  handler: async (ctx, input) => {
-    await requireWritableOutput(ctx, input.out, input.overwrite)
-    return contactSheet(ctx, input)
-  },
+  handler: (ctx, input) => contactSheet(ctx, input),
 })

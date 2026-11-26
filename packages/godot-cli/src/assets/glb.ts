@@ -1,54 +1,19 @@
 // The assets glb commands: what a GLB (or .gltf) holds, repointing its images' URIs, and a JSON
 // Patch over its glTF JSON. Each reads and writes the file through glb-file.ts, with no engine.
-import { readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 
 import { ToolError, type Workspace } from 'dev-runtime'
 import { z } from 'zod'
 
-import { localPath, readablePath, writablePath } from '../core/context.ts'
+import { localPath, readablePath } from '../core/context.ts'
 import { define } from '../core/operations.ts'
-import { isLfsPointer } from '../setup/state.ts'
-import { readGltf, writeGltf, type GltfAsset } from './glb-file.ts'
 import { infoText } from './glb-info-text.ts'
 import { gltfInfo, type GltfInfo } from './glb-info.ts'
+import { loadAsset, outFields, saveAsset, target } from './glb-io.ts'
 import { applyPatch, patchOperation } from './json-patch.ts'
 
 const fileField = z.string().describe('The .glb or .gltf, by its path in the project (or res://).')
-const outField = z
-  .string()
-  .optional()
-  .describe('Write the result here instead of over the file; its folder must exist.')
 const reimport = 'Godot reimports it on the next editor refresh or godot-dev import.'
-
-/** Writes the asset to `path` whole, through a temporary file beside it. */
-function saveAsset(path: string, asset: GltfAsset): void {
-  const bytes = writeGltf(asset)
-  // Check what was written reads back before it replaces the original.
-  readGltf(bytes)
-  const temporary = `${path}.godot-dev-${process.pid}`
-  writeFileSync(temporary, bytes)
-  renameSync(temporary, path)
-}
-
-/**
- * The asset at path. A checkout made under GIT_LFS_SKIP_SMUDGE holds LFS pointers in its place,
- * which would otherwise fail as JSON that does not parse.
- */
-function loadAsset(path: string): GltfAsset {
-  const bytes = readFileSync(path)
-  if (isLfsPointer(bytes))
-    throw new ToolError(
-      'LFS_POINTER',
-      `${path} is a Git LFS pointer, not the asset: run git lfs pull (godot-dev setup runs it).`,
-      { path, next: 'git lfs pull' },
-    )
-  return readGltf(bytes)
-}
-
-/** The file an edit writes: the out path, else the file itself. */
-function target(ws: Workspace, file: string, out: string | undefined): string {
-  return out === undefined ? localPath(ws, file, true) : writablePath(ws, out)
-}
 
 define({
   name: 'assets glb info',
@@ -81,7 +46,7 @@ define({
       file: fileField,
       from: z.string().min(1).describe("The image's current URI, such as Textures/colormap.png."),
       to: z.string().min(1).describe('Its new URI, relative to the GLB, such as bus_colormap.png.'),
-      out: outField,
+      ...outFields,
     })
     .strict(),
   positional: ['file', 'from', 'to'],
@@ -100,7 +65,7 @@ define({
       ...asset.json,
       images: entries.map((entry, at) => (indices.has(at) ? { ...entry, uri: input.to } : entry)),
     }
-    const path = target(ctx.ws, input.file, input.out)
+    const path = target(ctx, input)
     saveAsset(path, { ...asset, json })
     return {
       file: path,
@@ -139,7 +104,7 @@ define({
     .object({
       file: fileField,
       patch: z.string().min(1).describe('The JSON Patch, inline JSON or the path of a JSON file.'),
-      out: outField,
+      ...outFields,
     })
     .strict(),
   positional: ['file'],
@@ -148,7 +113,7 @@ define({
     const patch = readPatch(ctx.ws, input.patch)
     const json = applyPatch(asset.json, patch)
     gltfInfo(json)
-    const path = target(ctx.ws, input.file, input.out)
+    const path = target(ctx, input)
     saveAsset(path, { ...asset, json: z.record(z.string(), z.unknown()).parse(json) })
     return { file: path, operations: patch.length, next: reimport }
   },

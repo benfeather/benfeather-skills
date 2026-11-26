@@ -1,8 +1,5 @@
 import { basename, join } from 'node:path'
 
-import type { Workspace } from 'dev-runtime'
-
-import { writablePath } from '../core/context.ts'
 import type { Plan, ScenarioInput } from './plan.ts'
 import type { RecipeView } from './recipes.ts'
 
@@ -79,26 +76,19 @@ export function shotFolderStems(
 }
 
 /**
- * Put the caller's --out paths under this run's subfolder and report the effective one.
+ * Put the caller's --out paths, which planning resolved as outputs, under this run's subfolder and
+ * report the effective one.
  *
- * @param ws - The checkout whose writable paths are allowed.
  * @param plan - The plan with the original output paths.
  * @param stem - The scenario's unique folder stem, if the batch scopes its shots.
  * @param iteration - The zero-based repeat index.
  * @returns The plan with the paths used by this run.
  */
-export function scopeShotFolder(
-  ws: Workspace,
-  plan: Plan,
-  stem: string | undefined,
-  iteration: number,
-): Plan {
+export function scopeShotFolder(plan: Plan, stem: string | undefined, iteration: number): Plan {
   if (stem === undefined || plan.shots === undefined) return plan
   const directory = `${stem}_${iteration + 1}`
   const args = plan.args.map((arg, i) =>
-    i > plan.recipe.args.length && plan.args[i - 1] === '--out'
-      ? writablePath(ws, join(arg, directory))
-      : arg,
+    i > plan.recipe.args.length && plan.args[i - 1] === '--out' ? join(arg, directory) : arg,
   )
   const shots = args[args.lastIndexOf('--out') + 1]
   return shots === undefined ? plan : { ...plan, args, shots }

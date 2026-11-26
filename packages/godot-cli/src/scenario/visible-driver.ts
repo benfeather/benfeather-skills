@@ -43,5 +43,5 @@ export function sitedPlan(
   plan: Plan,
   at: Readonly<{ index: number; stem: string | undefined; repeat: number }>,
 ): Plan {
-  return scopeShotFolder(ctx.ws, visibleDriver(ctx, project, plan, at.index), at.stem, at.repeat)
+  return scopeShotFolder(visibleDriver(ctx, project, plan, at.index), at.stem, at.repeat)
 }

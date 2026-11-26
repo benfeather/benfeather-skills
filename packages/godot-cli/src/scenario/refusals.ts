@@ -1,11 +1,11 @@
 import { ToolError } from 'dev-runtime'
 
 import { config, type ProjectConfig } from '../core/config.ts'
-import { localPath, writablePath } from '../core/context.ts'
+import { localPath } from '../core/context.ts'
 import type { Context } from '../core/operations.ts'
 import { copyRoles, runRender, type Plan, type ScenarioInput } from './plan.ts'
 import { resolveRecipe } from './recipes.ts'
-import { videoFile } from './video.ts'
+import { videoOutput } from './video.ts'
 
 /**
  * Refuses a headless run of a scenario that exists to take shots, unless --no-shots asks for one:
@@ -97,7 +97,7 @@ export function refuseVideo(ctx: Context, input: ScenarioInput, plans: readonly 
     )
   const [plan] = plans
   if (plan === undefined) throw new ToolError('INTERNAL_ERROR', 'There is no scenario to record.')
-  writablePath(ctx.ws, videoFile(input.video, plan.name))
+  videoOutput(ctx, { video: input.video, overwrite: input.overwrite }, plan.name)
   const copy = input.videoCopy ?? 'host'
   const roles = copyRoles(plan.recipe)
   if (!roles.includes(copy))

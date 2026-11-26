@@ -1,5 +1,5 @@
 // The godot-dev checkout: finding it from a directory (a Godot project or a git checkout), and the
-// paths in it an operation may read and write.
+// paths in it an operation may read (src/output decides those it may write).
 
 import { existsSync, realpathSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
@@ -77,8 +77,8 @@ export function localPath(ws: Workspace, path: string, mustExist = false): strin
   return full
 }
 
-/** A folder a path may lie under, as the refusal names it. */
-type Root = Readonly<{ path: string; name: string }>
+/** A folder a path may lie under, as a refusal names it. */
+export type Root = Readonly<{ path: string; name: string }>
 
 const under = (folder: string, path: string) => path === folder || path.startsWith(folder + sep)
 
@@ -90,11 +90,13 @@ function realTarget(full: string): string {
 }
 
 /**
- * The other checkouts a worktree's paths may lie in: git's main checkout and each checkout of the
- * repository holding this one, as a coordinator's worktree holds the worktrees of its workers.
+ * This checkout and, from a worktree, the others its paths may lie in: git's main checkout and each
+ * checkout of the repository holding this one, as a coordinator's worktree holds the worktrees of
+ * its workers. This checkout comes first.
  */
-function otherCheckouts(ws: Workspace): readonly Root[] {
-  if (!ws.isWorktree) return []
+export function checkoutRoots(ws: Workspace): readonly Root[] {
+  const here = { path: ws.root, name: 'this checkout' }
+  if (!ws.isWorktree) return [here]
   const listed = ws.hasGit
     ? checkoutPaths(ws.root)
         .filter((path) => existsSync(path))
@@ -102,6 +104,7 @@ function otherCheckouts(ws: Workspace): readonly Root[] {
     : []
   const holding = listed.filter((path) => path !== ws.root && under(path, ws.root))
   return [
+    here,
     { path: ws.mainRoot, name: 'the main checkout' },
     ...holding
       .filter((path) => path !== ws.mainRoot)
@@ -109,23 +112,28 @@ function otherCheckouts(ws: Workspace): readonly Root[] {
   ]
 }
 
-/** The folders a path may lie in to be read (`.tmp` false) or written (`.tmp` true). */
-function checkoutRoots(ws: Workspace, tmp: boolean): readonly Root[] {
-  const others = otherCheckouts(ws).map((root) =>
-    tmp ? { path: join(root.path, '.tmp'), name: `${root.name}'s .tmp` } : root,
-  )
-  return [{ path: ws.root, name: 'this checkout' }, ...others]
-}
-
 const named = (roots: readonly Root[]) =>
   roots.map((root) => `${root.name} (${root.path})`).join(', ')
 
-/** The full path if it lies, symlinks resolved, under one of the roots; else a refusal naming them. */
-function rooted(path: string, full: string, roots: readonly Root[]): string {
+/**
+ * The full path, when it lies, symlinks resolved, under one of the roots.
+ *
+ * @param said - The path as the refusal names it.
+ * @param fix - What the refusal tells the caller to do instead.
+ * @throws ToolError PATH_OUTSIDE_WORKSPACE naming the roots, the path and the fix.
+ */
+export function requireUnder(
+  full: string,
+  roots: readonly Root[],
+  said: Readonly<{ path: string; fix: string }>,
+): string {
   const real = realTarget(full)
   if (roots.some((root) => under(realTarget(root.path), real))) return full
   const link = real === full ? '' : ` (through a symlink, it is ${real})`
-  throw new ToolError('PATH_OUTSIDE_WORKSPACE', `Path is outside ${named(roots)}: ${path}${link}`)
+  throw new ToolError(
+    'PATH_OUTSIDE_WORKSPACE',
+    `Path is outside ${named(roots)}: ${said.path}${link}; ${said.fix}.`,
+  )
 }
 
 /**
@@ -138,31 +146,18 @@ function rooted(path: string, full: string, roots: readonly Root[]): string {
  */
 export function readablePath(ws: Workspace, path: string): string {
   const name = path.replace(/^res:\/\//u, '')
-  const roots = checkoutRoots(ws, false)
+  const roots = checkoutRoots(ws)
   const here = resolve(ws.root, name)
   const shared = isAbsolute(name) ? [] : roots.slice(1).map((root) => resolve(root.path, name))
   const scratch = under(join(ws.root, '.tmp'), here)
   const full = existsSync(here) || !scratch ? here : (shared.find((s) => existsSync(s)) ?? here)
-  rooted(path, full, roots)
+  requireUnder(full, roots, { path, fix: 'name a file under one of them' })
   if (!existsSync(full))
     throw new ToolError(
       'FILE_NOT_FOUND',
       `No file ${path}${scratch && shared.length > 0 ? ", here or in another checkout's .tmp" : ''}`,
     )
   return full
-}
-
-/**
- * A path to write: one in this checkout or, from a worktree, under the .tmp of the main checkout or
- * a checkout holding this one, where a coordinator's brief asks for sheets and shots. Elsewhere in
- * those checkouts is theirs to change, so it is readable but not writable. A relative path is this
- * checkout's.
- *
- * @throws PATH_OUTSIDE_WORKSPACE naming the allowed roots.
- */
-export function writablePath(ws: Workspace, path: string): string {
-  const name = path.replace(/^res:\/\//u, '')
-  return rooted(path, resolve(ws.root, name), checkoutRoots(ws, true))
 }
 
 export function firstParty(path: string): boolean {

@@ -1,41 +1,22 @@
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs'
-import { join, resolve } from 'node:path'
+import { existsSync, mkdirSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
 
 import { ToolError, requireSuccess, run } from 'dev-runtime'
 import { z } from 'zod'
 
-import { localPath, workspace } from '../core/context.ts'
 import { withGpuTurn } from '../core/gpu-turn.ts'
 import { leaseHandover } from '../core/locks.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
 import { contactSheet } from '../engine/visuals.ts'
-import { scratchAdd, scratchRemove, type ScratchTree } from './worktrees.ts'
-
-/** A file copied into the older tree, and what it held before, to put back afterwards. */
-interface CopiedFile {
-  readonly destination: string
-  readonly before: Buffer | null
-}
+import { outputPath, overwriteField } from '../output/output-path.ts'
+import { inOlderTree } from './older-tree.ts'
 
 /** What a comparison runs once each tree has its copied files. */
 interface Comparison {
   readonly output: string
+  readonly overwrite: boolean
   readonly forward: readonly string[]
-  readonly keep: boolean
   readonly native: boolean
-}
-
-function retainedTree(keep: boolean, tree: ScratchTree): string | null {
-  return keep || tree.reused ? tree.path : null
 }
 
 function pairedImages(after: string, before: string, revision: string): string[] {
@@ -51,39 +32,15 @@ function pairedImages(after: string, before: string, revision: string): string[]
   return images
 }
 
-/** Copies each file into the tree, telling copied about each as it goes, so a failure undoes them. */
-function copyComparisonInputs(
-  ctx: Context,
-  treePath: string,
-  paths: readonly string[],
-  copied: (file: CopiedFile) => void,
-): void {
-  for (const path of paths) {
-    const source = localPath(ctx.ws, path, true)
-    if (!statSync(source).isFile())
-      throw new ToolError('INVALID_ARGUMENT', '--copy accepts files, not directories.')
-    const destination = localPath(workspace(treePath), path)
-    copied({
-      destination,
-      before: existsSync(destination) ? readFileSync(destination) : null,
-    })
-    mkdirSync(resolve(destination, '..'), { recursive: true })
-    cpSync(source, destination)
-  }
-}
-
-function restoreCopies(copied: readonly CopiedFile[]): void {
-  for (const item of copied.toReversed()) {
-    if (item.before === null) rmSync(item.destination, { force: true })
-    else writeFileSync(item.destination, item.before)
-  }
-}
-
 /**
  * Runs the capture command in this tree and in the older one, then pairs their shots in a sheet.
  * The capture holds this operation's checkout lease, so a godot-dev capture doesn't wait on it.
  */
-async function captureAndCompare(ctx: Context, input: Comparison, tree: ScratchTree) {
+async function captureAndCompare(
+  ctx: Context,
+  input: Comparison,
+  tree: Readonly<{ path: string; sha: string }>,
+): Promise<{ output: string; pairs: number }> {
   const { output } = input
   const env = { ...ctx.env, ...leaseHandover(join(ctx.ws.state, 'locks/workspace')) }
   const before = join(output, tree.sha.slice(0, 10))
@@ -111,6 +68,7 @@ async function captureAndCompare(ctx: Context, input: Comparison, tree: ScratchT
     throw new ToolError('NO_MATCHING_IMAGES', 'The captures produced no matching PNG names.')
   await contactSheet(ctx, {
     out: join(output, 'sheet.png'),
+    overwrite: input.overwrite,
     images,
     columns: 2,
     names: false,
@@ -119,7 +77,6 @@ async function captureAndCompare(ctx: Context, input: Comparison, tree: ScratchT
   return {
     output,
     pairs: images.length / 2,
-    worktree: retainedTree(input.keep, tree),
   }
 }
 
@@ -130,7 +87,12 @@ define({
   schema: z
     .object({
       ref: z.string().describe('The older commit to compare with.'),
-      out: z.string().describe('A new folder for both sets of shots and sheet.png.'),
+      out: z
+        .string()
+        .describe(
+          "The folder for both sets of shots (current/ and the older commit's) and sheet.png, created: in this checkout or (from a worktree) under the .tmp of the main checkout or a checkout holding this one. One already holding files under a .tmp/ folder is written among; elsewhere it is refused (OUTPUT_EXISTS) unless --overwrite.",
+        ),
+      overwrite: overwriteField,
       forward: z
         .array(z.string())
         .min(1)
@@ -162,12 +124,12 @@ define({
   exclusive: true,
   dev: true,
   handler: (ctx, input) => {
-    const output = localPath(ctx.ws, input.out)
-    if (existsSync(output))
-      throw new ToolError(
-        'DESTINATION_EXISTS',
-        'Use a unique output folder for comparison evidence.',
-      )
+    const output = outputPath(ctx, {
+      asked: input.out,
+      name: 'compare',
+      kind: 'folder',
+      overwrite: input.overwrite,
+    })
     // The GPU comes before the checkout lease, which waiting for it sets down; both captures then
     // inherit it through the context's environment.
     return withGpuTurn(
@@ -176,19 +138,10 @@ define({
       { env: ctx.env, signal: ctx.signal, operation: 'image compare-builds' },
       async (gpuEnv) => {
         const drawn = { ...ctx, env: { ...ctx.env, ...gpuEnv } }
-        const tree = await scratchAdd(drawn, input.ref)
-        const copied: CopiedFile[] = []
-        try {
-          copyComparisonInputs(drawn, tree.path, input.copy, (file) => {
-            copied.push(file)
-          })
-          return await captureAndCompare(drawn, { ...input, output }, tree)
-        } finally {
-          if (!input.keep) {
-            restoreCopies(copied)
-            if (!tree.reused) await scratchRemove(drawn, tree.path)
-          }
-        }
+        const { result, worktree } = await inOlderTree(drawn, input, (tree) =>
+          captureAndCompare(drawn, { ...input, output }, tree),
+        )
+        return { ...result, worktree }
       },
     )
   },

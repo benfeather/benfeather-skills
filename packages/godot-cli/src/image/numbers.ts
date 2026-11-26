@@ -1,15 +1,13 @@
 // The image stats and image diff commands: a screenshot's colour, or its change from another, per
 // named region, measured instead of judged by eye.
-import { mkdirSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-
 import { ToolError } from 'dev-runtime'
 import { z } from 'zod'
 
 import { define, jobOf, type Context } from '../core/operations.ts'
+import { outputPath, overwriteField } from '../output/output-path.ts'
 import { boxHelp, parseRegions, resolveBox, wholeImage, type Region } from './box.ts'
 import { heatmap, regionDiff, regionStats, type Colour } from './measure.ts'
-import { imageArgument, imageOutput } from './paths.ts'
+import { imageArgument } from './paths.ts'
 import { decodeImage, encodeImage, type Raster } from './raster.ts'
 
 const imageHelp =
@@ -113,7 +111,10 @@ define({
       heatmap: z
         .string()
         .optional()
-        .describe("The heatmap PNG to write; heatmap.png in the job's folder unless given."),
+        .describe(
+          "The heatmap PNG to write, or a folder (ending in /, existing, or with no extension) to write heatmap.png in, where image sheet writes; heatmap.png in the job's folder unless given. An existing file under a .tmp/ folder is replaced; elsewhere it is refused (OUTPUT_EXISTS) unless --overwrite.",
+        ),
+      overwrite: overwriteField,
     })
     .strict(),
   positional: ['a', 'b'],
@@ -127,11 +128,13 @@ define({
         `${input.a} is ${a.width}x${a.height} but ${input.b} is ${b.width}x${b.height}; crop or shoot them to one size.`,
       )
     const regions = boxes(input.region, a)
-    const output =
-      input.heatmap === undefined
-        ? join(jobOf(ctx).directory, 'heatmap.png')
-        : imageOutput(ctx, input.heatmap)
-    mkdirSync(dirname(output), { recursive: true })
+    const output = outputPath(ctx, {
+      asked: input.heatmap,
+      name: 'heatmap.png',
+      kind: 'file',
+      overwrite: input.overwrite,
+      relativeTo: 'shell',
+    })
     const named = input.region.length > 0 ? regions.map((region) => region.box) : []
     await encodeImage(ctx, heatmap({ a, b }, named), output)
     jobOf(ctx).artifact(output)

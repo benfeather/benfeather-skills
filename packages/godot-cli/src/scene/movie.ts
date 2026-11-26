@@ -6,8 +6,9 @@ import { ToolError, run } from 'dev-runtime'
 import { z } from 'zod'
 
 import { define, type Context, jobOf } from '../core/operations.ts'
+import { outputPath, overwriteField } from '../output/output-path.ts'
 import { recordVideo, type VideoReport } from '../scenario/video.ts'
-import { drawnRender, outputFolder, resolution, resolutionArgs } from './options.ts'
+import { drawnRender, folderRule, resolution, resolutionArgs } from './options.ts'
 import {
   rendererFact,
   requireStage,
@@ -110,8 +111,9 @@ define({
         .string()
         .optional()
         .describe(
-          "The folder for the video and strip, created; the job's own folder unless given.",
+          `The folder for the video (movie.mp4, its frame sheet movie.sheet.png) and strip (strip.png), created; the job's own folder unless given. ${folderRule}`,
         ),
+      overwrite: overwriteField,
       timeout: timeoutField(900),
     })
     .strict(),
@@ -124,7 +126,12 @@ define({
   handler: async (ctx, input): Promise<MovieData> => {
     const avi = join(jobOf(ctx).directory, 'movie.avi')
     const { window, frames, extra } = movieRecording(input, avi)
-    const out = outputFolder(ctx, input.out, 'movie')
+    const out = outputPath(ctx, {
+      asked: input.out,
+      name: 'movie',
+      kind: 'folder',
+      overwrite: input.overwrite,
+    })
     const staged = await runStage(
       ctx,
       input,

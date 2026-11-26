@@ -1,15 +1,16 @@
 // The image crop command: one box cut from each image, zoomed or resized, and the tiles laid out
 // in one labelled image (PNG or JPEG) through ImageMagick.
 import { mkdirSync, renameSync } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { basename, join } from 'node:path'
 
 import { ToolError, requireSuccess, run } from 'dev-runtime'
 import { z } from 'zod'
 
 import { define, jobOf, type Context } from '../core/operations.ts'
 import { sheetCommand } from '../engine/visuals.ts'
+import { outputPath, overwriteField } from '../output/output-path.ts'
 import { boxHelp, resolveBox, type Box } from './box.ts'
-import { imageArgument, imageOutput } from './paths.ts'
+import { imageArgument } from './paths.ts'
 import { sheetFont } from './sheet-font.ts'
 
 /** How a tile is scaled: by a factor, or to a width, with ImageMagick's filter of that name. */
@@ -110,7 +111,6 @@ async function writeTiles(
 
 async function crop(ctx: Context, input: CropInput) {
   const { output } = input
-  mkdirSync(dirname(output), { recursive: true })
   const { tiles, boxes } = await writeTiles(ctx, input)
   const columns = input.columns ?? Math.ceil(Math.sqrt(tiles.length))
   const sheet = join(jobOf(ctx).directory, 'crop-sheet.png')
@@ -169,7 +169,9 @@ define({
       out: z
         .string()
         .optional()
-        .describe("The image to write (.png or .jpg); crop.png in the job's folder unless given."),
+        .describe(
+          "The image to write (.png or .jpg), or a folder (ending in /, existing, or with no extension) to write crop.png in, where image sheet writes; crop.png in the job's folder unless given. An existing file under a .tmp/ folder is replaced; elsewhere it is refused (OUTPUT_EXISTS) unless --overwrite.",
+        ),
       quality: z.coerce
         .number()
         .int()
@@ -177,6 +179,7 @@ define({
         .max(100)
         .default(85)
         .describe('JPEG quality; default 85.'),
+      overwrite: overwriteField,
     })
     .strict(),
   positional: ['images'],
@@ -188,10 +191,13 @@ define({
     const filter = input.filter ?? (input.zoom === undefined ? 'lanczos' : 'nearest')
     return crop(ctx, {
       ...input,
-      output:
-        input.out === undefined
-          ? join(jobOf(ctx).directory, 'crop.png')
-          : imageOutput(ctx, input.out),
+      output: outputPath(ctx, {
+        asked: input.out,
+        name: 'crop.png',
+        kind: 'file',
+        overwrite: input.overwrite,
+        relativeTo: 'shell',
+      }),
       scale: {
         ...(input.zoom === undefined ? {} : { zoom: input.zoom }),
         ...(input.width === undefined ? {} : { width: input.width }),

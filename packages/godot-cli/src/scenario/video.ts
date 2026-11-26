@@ -6,10 +6,10 @@ import { dirname, extname, join } from 'node:path'
 
 import { run, ToolError } from 'dev-runtime'
 
-import { writablePath } from '../core/context.ts'
 import { present } from '../core/narrow.ts'
 import { type Context, jobOf } from '../core/operations.ts'
 import { contactSheet } from '../engine/visuals.ts'
+import { outputPath } from '../output/output-path.ts'
 import { runStem } from './plan.ts'
 
 /** The copy a run records: its role, the frames a second it is stepped and recorded at, its AVI. */
@@ -54,17 +54,26 @@ const sheetTiles = 24
 const sheetColumns = 4
 
 /**
- * The .mp4 a run of `scenario` records to: --video itself when it ends .mp4, else <scenario>.mp4 in
- * the folder it names. A path with another extension is refused, as most likely a mistyped file.
+ * The .mp4 a run of `scenario` records to (outputPath): --video itself when it ends .mp4, else
+ * <scenario>.mp4 in the folder it names. A path with another extension is refused, as most likely a
+ * mistyped file.
+ *
+ * @param input - --video, and the run's --overwrite: true once its start has checked the path.
+ * @throws ToolError INVALID_ARGUMENT for another extension, and outputPath's refusals.
  */
-export function videoFile(video: string, scenario: string): string {
-  if (video.endsWith('.mp4')) return video
-  if (extname(video) !== '')
+export function videoOutput(
+  ctx: Context,
+  input: Readonly<{ video: string; overwrite: boolean }>,
+  scenario: string,
+): string {
+  const { video } = input
+  const name = `${runStem(scenario)}.mp4`
+  if (extname(video) !== '' && !video.endsWith('.mp4'))
     throw new ToolError(
       'INVALID_ARGUMENT',
-      `--video expects an .mp4 file path, or a folder to write ${runStem(scenario)}.mp4 in, not ${video}.`,
+      `--video expects an .mp4 file path, or a folder to write ${name} in, not ${video}: give one of those.`,
     )
-  return join(video, `${runStem(scenario)}.mp4`)
+  return outputPath(ctx, { asked: video, name, kind: 'file', overwrite: input.overwrite })
 }
 
 /** The copy a run records: --video-copy, else the host. */
@@ -166,8 +175,10 @@ async function frameSheets(
   for (let page = 0; page < pages; page++) {
     const output = video.replace(/\.mp4$/u, pages === 1 ? '.sheet.png' : `.sheet-${page + 1}.png`)
     const tiles = images.slice(page * sheetTiles, (page + 1) * sheetTiles)
+    // A video's sheets are part of its output, checked with it.
     await contactSheet(ctx, {
       out: output,
+      overwrite: true,
       images: tiles,
       names: false,
       native: false,
@@ -222,7 +233,8 @@ export async function runVideo(
   work: Readonly<{ video?: VideoWork | undefined; directory: string; scenario: string }>,
 ): Promise<{ video?: VideoReport; ok?: false }> {
   if (work.video === undefined || input.video === undefined) return {}
-  const output = writablePath(ctx.ws, videoFile(input.video, work.scenario))
+  // The run's start checked the path (refuseVideo), so the recording replaces whatever is there now.
+  const output = videoOutput(ctx, { video: input.video, overwrite: true }, work.scenario)
   const video = await recordVideo(ctx, work.video, {
     directory: work.directory,
     output,

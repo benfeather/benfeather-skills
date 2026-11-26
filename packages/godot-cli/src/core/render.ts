@@ -3,6 +3,7 @@
 
 import type { Result } from 'dev-runtime'
 
+import { splitSpill } from '../output/spill.ts'
 import { carriedVerdict } from '../verdict/verdict-line.ts'
 import { present } from './narrow.ts'
 import { operations } from './operations.ts'
@@ -120,8 +121,10 @@ export function renderError(error: unknown): string {
     return processError(head, details, details['output'])
   // A verdict's message is its text, the first failures in full; --json holds every case.
   if (details && isPlain(details['verdict'])) return head
-  const rest =
-    error['details'] === null || error['details'] === undefined ? '' : renderValue(error['details'])
+  const { rest: others, lines: spill } = splitSpill(error['details'])
+  const rest = [others === null || others === undefined ? '' : renderValue(others), ...spill]
+    .filter((text) => text !== '')
+    .join('\n')
   return rest ? `${head}\n${rest.replaceAll(/^/gmu, '  ')}` : head
 }
 
@@ -185,8 +188,10 @@ export function renderResult(result: Result, root: string): string {
       result.operation === null || result.operation === ''
         ? undefined
         : operations.get(result.operation)
-    const body = op?.text ? op.text(result.data) : renderValue(result.data)
-    return relativize(`${body || `${result.operation ?? 'operation'}: ok`}${job}`, root)
+    const { rest, lines: spill } = splitSpill(result.data)
+    const body = op?.text ? op.text(rest) : renderValue(rest)
+    const text = [body || `${result.operation ?? 'operation'}: ok`, ...spill].join('\n')
+    return relativize(`${text}${job}`, root)
   }
   return relativize(`${renderError(present(result.error, 'an error'))}${job}`, root)
 }
