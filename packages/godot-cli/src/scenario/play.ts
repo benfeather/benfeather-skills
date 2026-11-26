@@ -1,5 +1,7 @@
 import { rmSync } from 'node:fs'
 
+import type { Render } from 'dev-runtime'
+
 import type { Context } from '../core/operations.ts'
 import { engineProject, ensureImportCache, type ImportCacheReport } from '../engine/godot.ts'
 import {
@@ -8,7 +10,7 @@ import {
   type ScenarioRun,
   type ScenarioTurn,
 } from './iteration.ts'
-import { runRender, type Plan, type ScenarioInput } from './plan.ts'
+import type { Plan, ScenarioInput } from './plan.ts'
 import { recentPeaks, recordPlayTime } from './play-times.ts'
 import type { PlayedOn, ScenarioReuse } from './reuse.ts'
 import { sitedPlan } from './visible-driver.ts'
@@ -46,18 +48,19 @@ export interface IterationTurns {
 
 /**
  * `run`, its play time and memory recorded in the history when its scenario is registered
- * (play-times.ts).
+ * (play-times.ts), under the render it was admitted to draw in (`granted`): a recipe changed while
+ * the play waited for its turn plays, and is recorded, as its turn found it.
  */
 async function recorded(
   ctx: Context,
-  input: ScenarioInput,
   plan: Plan,
+  granted: Render,
   run: ScenarioRun,
 ): Promise<ScenarioRun> {
   if (plan.unregistered !== true && run.seconds !== undefined)
     await recordPlayTime(ctx.ws, {
       name: plan.name,
-      render: runRender(input, plan),
+      render: granted,
       seconds: run.seconds,
       ...run.memory,
       ok: run.ok,
@@ -107,7 +110,8 @@ export async function playScenarios(
           })
         })
         // A recording is encoded after the play's turn, so the GPU goes to the next run meanwhile.
-        runs.push(await recorded(ctx, input, plan, await finishIteration(ctx, input, played)))
+        const finished = await finishIteration(ctx, input, played)
+        runs.push(await recorded(ctx, plan, played.granted, finished))
       }
   } finally {
     rmSync(site.project, { recursive: true, force: true })

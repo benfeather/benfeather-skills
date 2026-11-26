@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { atomicJson, readJson } from 'dev-runtime'
+import { atomicJson, readJson, type Render } from 'dev-runtime'
 
 import { config } from '../core/config.ts'
 import { type Context, jobOf } from '../core/operations.ts'
@@ -132,6 +132,8 @@ function playedAs(
 export interface PlayedIteration {
   readonly run: ScenarioRun
   readonly work: ScenarioWork
+  /** How its copies were admitted to draw: the plan its turn found, which may differ from the run's. */
+  readonly granted: Render
 }
 
 /**
@@ -151,7 +153,7 @@ export async function scenarioIteration(
   for (const role of copyRoles(plan.recipe))
     jobOf(ctx).artifact(join(work.directory, `${role}.log`))
   const label = `scenario_${runStem(plan.name)}_${i + 1}`
-  const { result, note, seconds, memory } = await launchWork(ctx, work, file, label)
+  const { result, note, seconds, memory, render } = await launchWork(ctx, work, file, label)
   const output = join(work.directory, 'result.json')
   const data = existsSync(output)
     ? readJson<{ ok: boolean; copies?: CopyReport[]; error?: string }>(output)
@@ -170,7 +172,7 @@ export async function scenarioIteration(
     ...(memory === undefined ? {} : { memory }),
     ...(note === undefined || note === '' ? {} : { note }),
   }
-  return { run, work }
+  return { run, work, granted: render }
 }
 
 /**

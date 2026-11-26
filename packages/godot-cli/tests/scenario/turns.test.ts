@@ -70,3 +70,37 @@ it.skipIf(!hasXvfb)(
     }
   },
 )
+
+it.skipIf(!hasXvfb)(
+  'a play whose recipe changed to draw while an earlier play waited is recorded as it drew (#235)',
+  async () => {
+    const { execute } = await import('../../src/core/operations.ts')
+    const { playTimesFile } = await import('../../src/scenario/play-times.ts')
+    const f = soloCheckout(() => 'true', {
+      first: { ...base, args: ['--first'], render: 'gpu' },
+      second: { ...base, args: ['--second'] },
+    })
+    const gpu = await holdGpu()
+    try {
+      const running = execute('scenario run', { names: ['first', 'second'] }, f.ws.root)
+      await until(await gpuQueued())
+      f.write(
+        'tests/scenarios/recipes.json',
+        JSON.stringify({
+          first: { ...base, args: ['--first'], render: 'gpu' },
+          second: { ...base, args: ['--second'], render: 'gpu' },
+        }),
+      )
+      await gpu.release()
+      expect(await running).toMatchObject({ error: null })
+      const plays = readFileSync(playTimesFile(f.ws), 'utf8')
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line) as { name: string; render: string })
+      expect(plays.find((play) => play.name === 'second')?.render).toBe('gpu')
+    } finally {
+      await gpu.release()
+      unsetEngine()
+    }
+  },
+)

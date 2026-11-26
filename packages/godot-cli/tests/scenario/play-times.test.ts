@@ -9,6 +9,7 @@ import {
   costText,
   playCosts,
   playTimesFile,
+  recentPeaks,
   recordPlayTime,
   type PlayTime,
 } from '../../src/scenario/play-times.ts'
@@ -52,6 +53,16 @@ it('a scenario shows the most one process held over its recent plays, and the la
   expect(costText({ seconds: 5, plays: 1, render: 'headless', peakGB: 1.1 })).toBe(
     '~5 s headless (median of 1), peak 1.1 GB',
   )
+})
+
+it('a mixed play keeps its drawn host’s peak and its headless clients’ apart, each claiming its own way (#235)', async () => {
+  const f = setup({})
+  await recordPlayTime(f.ws, { ...play('lan', 30), peakGB: 5, headlessPeakGB: 1.5 })
+  await recordPlayTime(f.ws, { ...play('lan', 30, 'headless'), peakGB: 1 })
+  const peaks = recentPeaks(f.ws, 'lan')
+  expect(peaks['gpu']).toBe(5)
+  // The clients' peak outgrows the headless plays' own, but never takes the drawn host's.
+  expect(peaks['headless']).toBe(1.5)
 })
 
 it('the history lives in the main checkout and keeps its newest lines once it grows past 1 MB', async () => {

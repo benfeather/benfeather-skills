@@ -11,6 +11,7 @@ import {
   type ScenarioWork,
 } from '../../src/scenario/copies.ts'
 import { seedPinned } from '../../src/scenario/iteration.ts'
+import { mixedPeaks } from '../../src/workers/scenario.ts'
 import { removeWork, work } from '../support/scenario-work.ts'
 
 afterEach(() => {
@@ -197,4 +198,16 @@ it('a failed headless client leaves a drawing host playing; any other failure st
     'now',
   )
   expect(endStops(drawn, 'client', { ...failed, exitCode: 0 })).toBe('none')
+})
+
+it('a mixed play measures its drawn host and its headless clients apart, past any other process (#235)', () => {
+  const drawn = { ...work('', {}), render: 'gpu' as const, headlessClients: true as const }
+  const peaks = [
+    { command: copyCommand(drawn, 'godot'), peakBytes: 5 },
+    { command: copyCommand(drawn, 'godot', 'client'), peakBytes: 2 },
+    { command: ['sh', '-c', 'true'], peakBytes: 9 },
+  ]
+  expect(mixedPeaks(drawn, peaks)).toEqual({ drawn: 5, headless: 2 })
+  // A run whose copies all draw one way has one peak, the most any process held.
+  expect(mixedPeaks({ render: drawn.render }, peaks)).toBeUndefined()
 })

@@ -9,11 +9,13 @@ import { afterEach, beforeEach, expect, it } from 'vitest'
 
 import { engineCaller } from '../../src/core/engine-admission.ts'
 import { engineClaims, type ClaimBasis, type ClaimRun } from '../../src/core/engine-limits.ts'
+import { engine } from '../../src/core/environment.ts'
 import { execute } from '../../src/core/operations.ts'
 import { recentPeaks, recordPlayTime } from '../../src/scenario/play-times.ts'
 import { scenarioClaims } from '../../src/workers/scenario.ts'
 import { rootContext, testPools } from '../support/admissions.ts'
 import { fixture, isolation } from '../support/fixtures.ts'
+import { heldGrant } from '../support/held-grant.ts'
 
 /** What `copies` engines of `run` in `ws` claim together, and their caps together. */
 function claimOf(ws: Parameters<typeof engineClaims>[0], copies = 1, run: ClaimRun = {}) {
@@ -139,6 +141,29 @@ it.skipIf(!isolation)(
     const lines = claims()
     expect(lines).toHaveLength(3)
     for (const line of lines) expect(line).toBe(`claim "slots": ${String(9 * 2 ** 30)}`)
+  },
+  60_000,
+)
+
+it.skipIf(!isolation)(
+  "an engine run claims as Godot's own arguments draw: --headless after -- is the script's, so it claims drawn (#235)",
+  async () => {
+    const f = fixture({ 'project.godot': '[application]\n' })
+    fixtures.push(f)
+    const godot = join(f.ws.root, '.tmp/godot')
+    f.write(
+      '.tmp/godot',
+      `#!/bin/sh\ncase "$*" in *--version*) echo 4.7.0.stable; exit 0 ;; esac\necho ${heldGrant('memory', true)}\n`,
+    )
+    chmodSync(godot, 0o755)
+    const ctx = rootContext(f.ws, { env: { ...process.env, GODOT: godot } })
+    const claimed = async (args: readonly string[]) =>
+      (await engine(ctx, ['--path', f.ws.root, '-s', 'res://x.gd', ...args])).output.trim()
+    const drawn = `"slots": ${String(claimOf(f.ws, 1, { claim: 'drawn' }).claimBytes)}`
+    const headless = `"slots": ${String(claimOf(f.ws).claimBytes)}`
+    expect(drawn).not.toBe(headless)
+    expect(await claimed(['--', '--headless'])).toBe(drawn)
+    expect(await claimed(['--headless'])).toBe(headless)
   },
   60_000,
 )

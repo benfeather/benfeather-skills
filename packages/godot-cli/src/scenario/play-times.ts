@@ -15,13 +15,15 @@ import type { RecipeView } from './recipes.ts'
 
 /**
  * One play: the scenario, how it drew, its wall time after its waits, the most one of its processes
- * held resident and the limit it ran under (when the limit was on), and whether it passed.
+ * held resident (a mixed play's drawn host's) and the most one of its headless clients held (a
+ * mixed play's), the limit it ran under (when the limit was on), and whether it passed.
  */
 export interface PlayTime {
   readonly name: string
   readonly render: string
   readonly seconds: number
   readonly peakGB?: number
+  readonly headlessPeakGB?: number
   readonly limitGB?: number
   readonly ok: boolean
   readonly at: string
@@ -36,6 +38,8 @@ export interface PlayCost {
   readonly plays: number
   readonly render: string
   readonly peakGB?: number
+  /** The most a headless client held over the mixed plays among them. */
+  readonly headlessPeakGB?: number
   readonly limitGB?: number
 }
 
@@ -73,12 +77,18 @@ function isPlay(value: unknown): value is PlayTime {
  * The most one process held over the plays that measured it, a limit's worth being the number
  * memoryGB is set by, and the limit the latest of them ran under.
  */
-function peakOf(plays: readonly PlayTime[]): Pick<PlayCost, 'peakGB' | 'limitGB'> {
+function peakOf(
+  plays: readonly PlayTime[],
+): Pick<PlayCost, 'peakGB' | 'headlessPeakGB' | 'limitGB'> {
   const measured = plays.filter((play) => typeof play.peakGB === 'number')
   const latest = measured.at(-1)
   if (latest === undefined) return {}
+  const clients = measured.flatMap((play) =>
+    typeof play.headlessPeakGB === 'number' ? [play.headlessPeakGB] : [],
+  )
   return {
     peakGB: Math.max(...measured.map((play) => play.peakGB ?? 0)),
+    ...(clients.length === 0 ? {} : { headlessPeakGB: Math.max(...clients) }),
     ...(latest.limitGB === undefined ? {} : { limitGB: latest.limitGB }),
   }
 }
@@ -126,16 +136,19 @@ export function playCosts(ws: Pick<Workspace, 'mainRoot'>): PlayCosts {
 
 /**
  * The most one process of `name` held over its recent plays, for each way it drew that measured
- * one: each copy of its next run claims its own way's of the machine's engine memory with
- * headroom.
+ * one, a mixed play's headless clients counting as headless: each copy of its next run claims its
+ * own way's of the machine's engine memory with headroom.
  */
 export function recentPeaks(
   ws: Pick<Workspace, 'mainRoot'>,
   name: string,
 ): Partial<Record<string, number>> {
   const peaks: Partial<Record<string, number>> = {}
-  for (const [render, cost] of playCosts(ws).get(name) ?? [])
-    if (cost.peakGB !== undefined) peaks[render] = cost.peakGB
+  const costs = [...(playCosts(ws).get(name) ?? [])]
+  for (const [render, cost] of costs) if (cost.peakGB !== undefined) peaks[render] = cost.peakGB
+  for (const [, { headlessPeakGB }] of costs)
+    if (headlessPeakGB !== undefined)
+      peaks['headless'] = Math.max(peaks['headless'] ?? 0, headlessPeakGB)
   return peaks
 }
 
