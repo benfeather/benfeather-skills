@@ -5,7 +5,7 @@
 // a private project rebuilt on it, a drawn one that became timed takes the whole lease, and the run
 // keeps its passes only when every play saw the same tree.
 
-import { withGpuTurn } from '../core/gpu-turn.ts'
+import { holderName, withTurn } from '../core/engine-admission.ts'
 import type { Context } from '../core/operations.ts'
 import { ensureImportCache } from '../engine/godot.ts'
 import { checkoutTree } from '../verify/passes.ts'
@@ -56,11 +56,16 @@ export function eachInTurn(ctx: Context, input: ScenarioInput, replan: Replan): 
     let timed = plan.recipe.timed === true
     for (;;) {
       const asked = timed
-      const played = await withGpuTurn(ctx, 'gpu', { ...ctx, timed: asked }, async (gpuEnv) => {
-        const now = { ...ctx, env: { ...ctx.env, ...gpuEnv } }
+      const turn = {
+        operation: holderName(ctx, 'scenario run'),
+        render: 'gpu',
+        timed: asked,
+      } as const
+      const played = await withTurn(ctx, turn, async (now) => {
         await ensureImportCache(now)
         const found = find(now, plan)
-        // A frame timing taken beside another job's drawing would be wrong: take the whole lease.
+        // A frame timing taken beside another job's drawing would be wrong: admit it again timed,
+        // taking the whole lease.
         if (found.plan.recipe.timed === true && !asked) return null
         return { value: await playOn(now, found, play) }
       })

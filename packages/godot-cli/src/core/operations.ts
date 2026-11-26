@@ -1,4 +1,5 @@
 import {
+  type Admission,
   announceJob,
   asToolError,
   ToolError,
@@ -12,6 +13,7 @@ import { z } from 'zod'
 
 import { claimFor } from './checkout-lease.ts'
 import { workspace } from './context.ts'
+import { withTurn } from './engine-admission.ts'
 import { assertRoom, withMemoryNote, type RoomNeeds } from './engine-limits.ts'
 import { assertBun, devEnvironment } from './environment.ts'
 import { loadExtensions } from './extensions.ts'
@@ -29,9 +31,15 @@ export interface Context {
   readonly job?: Job
   /**
    * The checkout lease an exclusive operation holds, which a run waiting for the GPU sets down
-   * (withGpuTurn).
+   * (withTurn).
    */
   readonly checkout?: HeldLease
+  /**
+   * The admission the handler runs inside: an exclusive operation's turn holding its checkout
+   * lease, or a turn or launch it started; its launches nest in it (insideOf). None for a root
+   * context.
+   */
+  readonly admission?: Admission
 }
 /** The context's job, for an operation defined with `job: true`; fails when it runs without one. */
 export function jobOf(ctx: Readonly<Pick<Context, 'job'>>): Job {
@@ -184,11 +192,10 @@ function recordJob(ws: Workspace, operation: Operation, data: unknown): Job {
 }
 
 /**
- * The context an operation's handler runs in. Holding the checkout lease, it hands it to the
- * godot-dev commands it starts (an extension's inner engine run), which would otherwise wait on it.
- * Its engine launches, and those of the commands it starts, wait `waitMs` for their slots; a finite
- * wait yields to a valid one an outer command already set, and a blank or invalid one is replaced,
- * as a launch inside the job this records would otherwise read it as waiting however long.
+ * The context an operation's handler runs in, before its turn (runHandler). Its engine launches,
+ * and those of the commands it starts, wait `waitMs` for their slots; a finite wait yields to a
+ * valid one an outer command already set, and a blank or invalid one is replaced, as a launch
+ * inside the job this records would otherwise read it as waiting however long.
  */
 async function operationContext(
   ws: Workspace,
@@ -216,11 +223,20 @@ async function operationContext(
       ...env,
       [slotWaitVariable]: slotWait,
       ...(job ? { GODOT_DEV_JOB_DIR: job.directory } : {}),
-      ...checkout?.handover,
     },
     ...(job ? { job } : {}),
     ...(checkout ? { checkout } : {}),
   }
+}
+
+/**
+ * Runs `operation`'s handler in `ctx`: an exclusive one inside a turn holding its checkout lease,
+ * so the godot-dev commands it starts (an extension's inner engine run, merge's refresh) take the
+ * lease as handed over rather than wait on it.
+ */
+function runHandler(operation: Operation, ctx: Context, data: unknown): Promise<unknown> {
+  if (ctx.checkout === undefined) return operation.handler(ctx, data)
+  return withTurn(ctx, { operation: operation.name }, (turn) => operation.handler(turn, data))
 }
 
 /** The result of `name`, recorded in its job when it ran as one. */
@@ -275,7 +291,7 @@ export async function execute(
       checkout,
       waitMs,
     })
-    const output = await operation.handler(context, data)
+    const output = await runHandler(operation, context, data)
     checkout?.lost.throwIfAborted()
     return settle(own, job, { data: output, error: null }, 'passed')
   } catch (error) {

@@ -10,6 +10,9 @@ import { git, ToolError, type Workspace } from 'dev-runtime'
 export const gitPath = (root: string, name: string): string =>
   resolve(root, git(root, ['rev-parse', '--git-path', name]))
 
+/** The folder godot-dev keeps a checkout's jobs, logs and locks in. */
+export const stateFolder = (root: string): string => join(root, '.tmp', 'godot-dev')
+
 /** The roots of the repository's checkouts, as git lists them from `root`: the main checkout first. */
 export function checkoutPaths(root: string): string[] {
   return git(root, ['worktree', 'list', '--porcelain'])
@@ -50,7 +53,7 @@ export function workspace(cwd = process.cwd()): Workspace {
     commonDir,
     mainRoot: realpathSync(mainRoot),
     isWorktree: root !== realpathSync(mainRoot),
-    state: join(root, '.tmp', 'godot-dev'),
+    state: stateFolder(root),
     hasGit,
   }
 }

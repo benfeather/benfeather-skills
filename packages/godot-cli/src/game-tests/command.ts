@@ -1,12 +1,13 @@
-import { run } from 'dev-runtime'
+import { admit, runAdmitted } from 'dev-runtime'
 
 import { config, helperRoot } from '../core/config.ts'
+import { holderName, insideOf, readsImport } from '../core/engine-admission.ts'
 import { assertEngine } from '../core/engine-errors.ts'
-import { engineMemory, withEngineSlots } from '../core/engine-limits.ts'
+import { engineClaims } from '../core/engine-limits.ts'
 import { privateCommand } from '../core/environment.ts'
 import { type Context, jobOf } from '../core/operations.ts'
 
-/** Runs the configured tests.command on the private project in place of GUT. */
+/** Runs the configured tests.command on the private project in place of GUT, as one engine. */
 export async function runConfiguredTests(
   ctx: Context,
   project: string,
@@ -18,18 +19,23 @@ export async function runConfiguredTests(
       ? names
       : [part.replaceAll('{project}', project).replaceAll('{toolkit}', helperRoot)],
   )
-  const memory = engineMemory(ctx.ws)
-  const result = await withEngineSlots(ctx.ws, 1, { ...ctx, memory }, (env) => {
-    const runEnv = { ...env, ...config(ctx.ws).engine.environment, GODOT_MCP_RUNTIME: '0' }
-    return run(privateCommand(argv, memory, runEnv), {
+  const run = {
+    operation: holderName(ctx, 'test'),
+    engines: engineClaims(ctx.ws),
+    readsImport: readsImport(ctx),
+    queue: 'wait',
+    inside: insideOf(ctx),
+  } as const
+  const result = await admit(ctx.ws, run, (held) =>
+    runAdmitted(held, argv, {
       cwd: project,
-      env: runEnv,
+      env: { ...config(ctx.ws).engine.environment, GODOT_MCP_RUNTIME: '0' },
       signal: ctx.signal,
-      ...(memory ? { memory } : {}),
       log: jobOf(ctx).log('test_runner'),
       timeoutMs: 120000,
-    })
-  })
+      wrap: privateCommand,
+    }),
+  )
   assertEngine(result, 'Configured test runner')
   return result.log
 }

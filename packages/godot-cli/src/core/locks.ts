@@ -1,4 +1,4 @@
-// The checkout lease's holder and its handover to a child; claim.ts takes it.
+// The checkout lease's holder, and the lease as a release; claim.ts takes it.
 
 import { existsSync } from 'node:fs'
 
@@ -10,15 +10,6 @@ import { ownerNotice } from './lease-owner.ts'
 /** The current holder of a lease, described for a message, or null when it is free. */
 export function leaseHolder(directory: string): string | null {
   return existsSync(directory) ? ownerNotice(readOwner(directory), directory).holds : null
-}
-
-/**
- * The environment that hands this process's lease on `directory` to a child it runs, so the child's
- * own claim of it (a merge's fresh `editor refresh`) passes rather than waits on its parent.
- */
-export function leaseHandover(directory: string): Record<string, string> {
-  const owner = readOwner(directory)
-  return owner?.pid === process.pid ? { GODOT_DEV_LEASE_HELD: owner.token } : {}
 }
 
 /**

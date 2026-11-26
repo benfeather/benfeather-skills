@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { withGpuTurn } from './gpu-turn.ts'
+import { withTurn } from './engine-admission.ts'
 import { define, operations, type Definition, type Operation } from './operations.ts'
 
 const gpuMode = z
@@ -29,11 +29,9 @@ function withGpuMode(operation: Operation): Operation {
     inspectOnly: (input) => operation.inspectOnly(split(input).rest),
     handler: (ctx, input) => {
       const { mode, rest } = split(input)
-      return withGpuTurn(
-        ctx,
-        mode,
-        { env: ctx.env, signal: ctx.signal, operation: operation.name, timed: true },
-        (gpuEnv) => operation.handler({ ...ctx, env: { ...ctx.env, ...gpuEnv } }, rest),
+      const render = mode === 'gpu' ? 'gpu' : undefined
+      return withTurn(ctx, { operation: operation.name, render, timed: true }, (now) =>
+        operation.handler(now, rest),
       )
     },
   }
@@ -46,9 +44,9 @@ function withGpuMode(operation: Operation): Operation {
  *
  * An exclusive one takes `--mode gpu` too, unless its schema has a mode of its own: the GPU
  * captures it starts would otherwise wait for the GPU holding the checkout lease it hands them, a
- * lock cycle they refuse (GPU_NOT_INHERITED). With it, the handler runs under withGpuTurn, as
- * render run's does, keeping the lock order (GPU, then checkout, then slot), and its children
- * inherit the GPU grant through its context's environment.
+ * lock cycle they refuse (GPU_NOT_INHERITED). With it, the handler runs in a turn (withTurn) that
+ * takes the whole GPU lease, setting the checkout lease down while it waits, and its children
+ * inherit the GPU grant through its context's admission.
  *
  * @param options - The operation's definition, as `define` takes it
  */

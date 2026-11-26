@@ -3,14 +3,15 @@
 // directories.
 
 import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 import {
+  enclosingAdmission,
   forgetVanishedWatches,
   holderGone,
   holdRecord,
-  inMemoryClaim,
   isStale,
+  localMachine,
   newOwner,
   readOwner,
   reapRecord,
@@ -21,7 +22,7 @@ import {
   type LockOwner,
 } from 'dev-runtime'
 
-import { handedOver } from './handed-over.ts'
+import { stateFolder } from './context.ts'
 import type { HeldLease } from './held-lease.ts'
 import { ownerNotice } from './lease-owner.ts'
 
@@ -85,9 +86,23 @@ const keepHeld = () => {}
 const takeBackWaitMs = 30 * 60_000
 
 /**
- * Takes the checkout lease as `lease` does, returning it whole (HeldLease). Inside an engine's
- * memory claim (GODOT_DEV_MEMORY_HELD), which waits for nothing, it takes a free lease with nobody
- * in line or fails RESOURCE_BUSY at once, joining no queue, so a claim never waits on a lease.
+ * What this process runs inside, as its parent handed it down (DEV_RUNTIME_ADMISSION): whether that
+ * admission holds the lease at `directory` (its checkout's), and whether it holds engine slots or
+ * memory, which wait for nothing.
+ */
+function inherited(directory: string): { handedOver: boolean; inClaim: boolean } {
+  const enclosing = enclosingAdmission({ env: process.env, machine: localMachine() })
+  if (enclosing === undefined) return { handedOver: false, inClaim: false }
+  const own = join(stateFolder(enclosing.checkout), 'locks', 'workspace')
+  return { handedOver: enclosing.lease && own === resolve(directory), inClaim: enclosing.engines }
+}
+
+/**
+ * Takes the checkout lease as `lease` does, returning it whole (HeldLease). A lease the admission
+ * this process runs inside holds (an exclusive operation's, handed to the godot-dev commands it
+ * starts) is taken as handed over, and never let go. Inside an engine's memory claim, which waits
+ * for nothing, it takes a free lease with nobody in line or fails RESOURCE_BUSY at once, joining no
+ * queue, so a claim never waits on a lease.
  */
 export async function claim(
   directory: string,
@@ -96,10 +111,10 @@ export async function claim(
   waitMs = 0,
 ): Promise<HeldLease> {
   mkdirSync(join(directory, '..'), { recursive: true })
-  if (handedOver(directory))
+  const { handedOver, inClaim } = inherited(directory)
+  if (handedOver)
     return {
       handedOver: true,
-      handover: {},
       lost: new AbortController().signal,
       release: keepHeld,
       setDown: keepHeld,
@@ -109,7 +124,6 @@ export async function claim(
   const ticket = ticketFor(directory, owner)
   const lease = new AbortController()
   const onLost = lost(directory, owner, lease)
-  const inClaim = inMemoryClaim()
   const wait = (place: string, options: Omit<WaitOptions, 'onLost' | 'inClaim'>) =>
     queueAt(directory, owner, place, { ...options, onLost, inClaim })
   await wait(ticket, { waitMs, signal })
@@ -120,7 +134,6 @@ export async function claim(
   }
   return {
     handedOver: false,
-    handover: { GODOT_DEV_LEASE_HELD: owner.token },
     lost: lease.signal,
     release: setDown,
     setDown,
@@ -244,12 +257,17 @@ async function waitInLine(
   let announced: string | undefined
   for (;;) {
     signal?.throwIfAborted()
-    if (isFirstInLine(`${directory}.queue`, ticket) && takeLock(directory, owner, onLost)) return
-    const current = readOwner(directory)
-    if (isStale(directory, current)) {
-      recoverLock(directory, current)
-      continue
+    const take = () =>
+      isFirstInLine(`${directory}.queue`, ticket) && takeLock(directory, owner, onLost)
+    if (take()) return
+    const stale = readOwner(directory)
+    // A stale holder is recovered and the lease tried again at once; a recovery another waiter
+    // holds leaves it as it is, so the wait still ends at its deadline.
+    if (isStale(directory, stale)) {
+      recoverLock(directory, stale)
+      if (take()) return
     }
+    const current = readOwner(directory)
     if (Date.now() >= deadline) throw refusal(owner, directory, current, { waitMs, inClaim })
     if (waitMs > 5000 && current && announced !== current.token)
       announced = announce(command, deadline, { owner: current, directory, meanwhile })

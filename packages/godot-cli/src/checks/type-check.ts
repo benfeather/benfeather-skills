@@ -41,7 +41,7 @@ async function warningSettings(ctx: Context, project: string): Promise<string> {
   const override = join(project, 'override.cfg')
   requireSuccess(
     await engine(
-      ctx.ws,
+      ctx,
       [
         '--headless',
         '--path',
@@ -51,7 +51,7 @@ async function warningSettings(ctx: Context, project: string): Promise<string> {
         '--',
         override,
       ],
-      { env: ctx.env, signal: ctx.signal, log: jobOf(ctx).log('warning_settings') },
+      { log: jobOf(ctx).log('warning_settings') },
     ),
   )
   if (!existsSync(override))
@@ -73,7 +73,7 @@ function linkLeftOut(ctx: Context, project: string, path: string): void {
 /** Godot compiling the scripts through gd/type_check.gd under the project's settings. */
 function compile(ctx: Context, project: string, scripts: readonly string[], log: string) {
   return engine(
-    ctx.ws,
+    ctx,
     [
       '--headless',
       '--path',
@@ -83,7 +83,7 @@ function compile(ctx: Context, project: string, scripts: readonly string[], log:
       '--',
       ...scripts.map((p) => `res://${p}`),
     ],
-    { env: ctx.env, signal: ctx.signal, log, maxOutput: 2000000 },
+    { log, maxOutput: 2000000 },
   )
 }
 

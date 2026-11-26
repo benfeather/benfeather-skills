@@ -2,6 +2,7 @@
 // agent's run.
 
 import { claimIfFree } from '../core/checkout-lease.ts'
+import { withTurn } from '../core/engine-admission.ts'
 import type { HeldLease } from '../core/held-lease.ts'
 import type { Context } from '../core/operations.ts'
 import { currentImportCache } from '../import/cache-refresh.ts'
@@ -16,12 +17,14 @@ export interface SkippedImport {
   readonly assets?: readonly string[]
 }
 
-/** The context an import runs in while it holds `held`, as an exclusive operation's would. */
+/**
+ * The context an import runs in while it holds `held`, as an exclusive operation's would; run in a
+ * turn holding it, so a godot-dev command it starts takes it as handed over.
+ */
 function holding(ctx: Context, held: HeldLease): Context {
   return {
     ...ctx,
     signal: AbortSignal.any([ctx.signal, held.lost]),
-    env: { ...ctx.env, ...held.handover },
     checkout: held,
   }
 }
@@ -49,7 +52,9 @@ export async function playImport(
     }
   }
   try {
-    return await currentImportCache(holding(ctx, lease.held))
+    return await withTurn(holding(ctx, lease.held), { operation: 'play' }, (now) =>
+      currentImportCache(now),
+    )
   } finally {
     lease.held.release()
   }

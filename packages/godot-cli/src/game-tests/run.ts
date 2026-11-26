@@ -282,9 +282,7 @@ export async function runGut(
   let stacks: string | undefined
   const cap = config(ctx.ws).tests.testBudget
   const watch = capWatch(log, cap, limit)
-  const result = await engine(ctx.ws, gutArgs(project, tests, junit), {
-    env: ctx.env,
-    signal: ctx.signal,
+  const result = await engine(ctx, gutArgs(project, tests, junit), {
     log,
     timeoutMs: limit * 1000,
     timeoutSignal: 'SIGSEGV',

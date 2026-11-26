@@ -3,22 +3,22 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 import {
+  admit,
   cleanEnv,
   git,
-  ToolError,
-  type Workspace,
-  memoryScope,
-  type MemoryLimit,
   run,
-  sayNote,
+  runAdmitted,
+  ToolError,
   type ProcessOptions,
   type ProcessResult,
+  type Workspace,
 } from 'dev-runtime'
 
 import { config } from './config.ts'
 import { desktopDisplay } from './desktop-display.ts'
 import { checkoutEditors } from './editors.ts'
-import { engineMemory, withEngineSlots } from './engine-limits.ts'
+import { holderName, insideOf, readsImport, type AdmissionContext } from './engine-admission.ts'
+import { engineClaims } from './engine-limits.ts'
 import { flakeDir, flakeRef } from './flake.ts'
 import { godotArgs } from './godot-args.ts'
 
@@ -196,29 +196,22 @@ export function engineLogArgs(ws: Workspace, log?: string): string[] {
 }
 
 /**
- * `command` on a private network of its own. Given a run's memory limit, it goes in a systemd scope
- * that backs the limit (memoryScope), outermost, as `unshare -r` cannot reach the user bus; `env`
- * is the run's, which must reach it.
+ * `command` on a private network of its own, as admittedCommand wraps it inside the run's memory
+ * scope (`unshare -r` cannot reach the user bus, so the scope goes outermost).
+ *
+ * @throws ToolError ISOLATION_UNAVAILABLE off Linux.
  */
-export function privateCommand(
-  command: readonly string[],
-  memory?: MemoryLimit,
-  env?: Readonly<Record<string, string | undefined>>,
-): string[] {
+export function privateCommand(command: readonly string[]): string[] {
   if (process.platform === 'linux')
-    return memoryScope(
-      [
-        'unshare',
-        '-rn',
-        'sh',
-        '-c',
-        'ip link set lo up && exec "$@"',
-        'godot-dev-private',
-        ...command,
-      ],
-      memory,
-      env,
-    )
+    return [
+      'unshare',
+      '-rn',
+      'sh',
+      '-c',
+      'ip link set lo up && exec "$@"',
+      'godot-dev-private',
+      ...command,
+    ]
   throw new ToolError(
     'ISOLATION_UNAVAILABLE',
     'Network-isolated engine runs require Linux unshare; use a supported Linux runner.',
@@ -313,32 +306,48 @@ function probeOutcome(last: ProbeAttempt | undefined): string {
   return last.exitCode === 0 ? 'printed no version' : `exited ${last.exitCode}`
 }
 
+/** How engine() runs Godot: run's options but where and in what memory, which it decides. */
+export type EngineOptions = Omit<ProcessOptions, 'cwd' | 'memory' | 'signal'>
+
+/**
+ * Runs Godot on `args` in the checkout, on a private network, admitted inside the context's
+ * admission (insideOf): one engine, drawn or headless as `args` declare it (godotArgs), claiming
+ * engine.headlessClaimGB headless or its whole limit drawn, and capped by it. Its timeout starts
+ * once it is admitted, and its result's slotWaitMs is every admission wait before it.
+ *
+ * @param options - How to run it; `env` replaces the context's under the engine's own variables.
+ */
 export async function engine(
-  ws: Workspace,
+  ctx: AdmissionContext,
   args: readonly string[],
-  options: Omit<ProcessOptions, 'cwd'> = {},
-  isolate = true,
+  options: EngineOptions = {},
 ): Promise<ProcessResult> {
+  const { ws } = ctx
   const profile = config(ws)
-  const executable = options.env?.['GODOT'] ?? process.env['GODOT'] ?? profile.engine.executable
-  await checkEngine(ws, executable, options)
+  const env = options.env ?? ctx.env
+  const executable = env['GODOT'] ?? process.env['GODOT'] ?? profile.engine.executable
+  await checkEngine(ws, executable, { env, signal: ctx.signal })
   const command = [executable, ...engineLogArgs(ws, options.log), ...args]
   const claim = godotArgs(args).headless ? 'headless' : 'drawn'
-  const memory = options.memory ?? engineMemory(ws, 1, { claim })
-  // One slot of the machine's pool and the run's memory claim; its timeout starts once both are held,
-  // and its slotWaitMs is every admission wait before it (withEngineSlots).
-  return withEngineSlots(ws, 1, { ...options, memory }, async (env, grant) => {
-    if (grant.note !== undefined) sayNote(env, grant.note)
-    const runEnv = { ...env, ...profile.engine.environment, GODOT_MCP_RUNTIME: '0' }
-    const result = await run(isolate ? privateCommand(command, memory, runEnv) : command, {
-      killGraceMs: 10_000,
-      ...(memory ? { memory } : {}),
-      ...options,
-      cwd: ws.root,
-      env: runEnv,
-    })
-    return grant.waitedMs ? { ...result, slotWaitMs: grant.waitedMs } : result
-  })
+  return admit(
+    ws,
+    {
+      operation: holderName(ctx, 'engine'),
+      engines: engineClaims(ws, 1, { claim }),
+      readsImport: readsImport(ctx),
+      queue: 'wait',
+      inside: insideOf(ctx),
+    },
+    (held) =>
+      runAdmitted(held, command, {
+        killGraceMs: 10_000,
+        ...options,
+        cwd: ws.root,
+        signal: ctx.signal,
+        env: { ...env, ...profile.engine.environment, GODOT_MCP_RUNTIME: '0' },
+        wrap: privateCommand,
+      }),
+  )
 }
 
 /**

@@ -1,12 +1,35 @@
-import { run, requireSuccess } from 'dev-runtime'
+import { admit, requireSuccess, runAdmitted, type Admission, type Render } from 'dev-runtime'
 import { z } from 'zod'
 
 import { config } from '../core/config.ts'
-import { withEngineSlots } from '../core/engine-limits.ts'
+import { holderName, insideOf, readsImport } from '../core/engine-admission.ts'
+import { engineClaims, type ClaimBasis } from '../core/engine-limits.ts'
 import { privateCommand } from '../core/environment.ts'
-import { withGpuTurn } from '../core/gpu-turn.ts'
-import { define, jobOf } from '../core/operations.ts'
+import { define, jobOf, type Context } from '../core/operations.ts'
 import { vulkanPinning } from './visuals.ts'
+
+/**
+ * Runs `launch` admitted as a wrapper: the one engine it expects (`claim`), drawn as `render` asks,
+ * timed on the GPU, so a frame timing inside it counts no other job's drawing. A godot-dev launch
+ * inside it takes what it holds; one needing more takes what is free or fails RESOURCE_BUSY.
+ */
+function asWrapper<T>(
+  ctx: Context,
+  wrapper: Readonly<{ operation: string; render: Render | 'none'; claim: ClaimBasis }>,
+  launch: (held: Admission) => Promise<T>,
+): Promise<T> {
+  const render = wrapper.render === 'none' ? undefined : wrapper.render
+  const run = {
+    operation: holderName(ctx, wrapper.operation),
+    render,
+    timed: render === 'gpu',
+    engines: engineClaims(ctx.ws, 1, { claim: wrapper.claim }),
+    readsImport: readsImport(ctx),
+    queue: 'wait',
+    inside: insideOf(ctx),
+  } as const
+  return admit(ctx.ws, run, launch)
+}
 
 define({
   name: 'network run',
@@ -34,22 +57,15 @@ define({
   job: true,
   dev: true,
   handler: (ctx, input) =>
-    withGpuTurn(ctx, input.mode, { ...ctx, timed: true }, (gpuEnv) =>
-      withEngineSlots(
-        ctx.ws,
-        1,
-        { env: gpuEnv, signal: ctx.signal, memory: undefined },
-        async (env) =>
-          requireSuccess(
-            await run(privateCommand(input.forward), {
-              cwd: ctx.ws.root,
-              env: { ...env, ...config(ctx.ws).engine.environment, GODOT_MCP_RUNTIME: '0' },
-              signal: ctx.signal,
-              timeoutMs: input.timeout * 1000,
-              log: jobOf(ctx).log('network_command'),
-            }),
-          ),
-      ),
+    asWrapper(ctx, { operation: 'network run', render: input.mode, claim: 'headless' }, (held) =>
+      runAdmitted(held, input.forward, {
+        cwd: ctx.ws.root,
+        env: { ...config(ctx.ws).engine.environment, GODOT_MCP_RUNTIME: '0' },
+        signal: ctx.signal,
+        timeoutMs: input.timeout * 1000,
+        log: jobOf(ctx).log('network_command'),
+        wrap: privateCommand,
+      }).then(requireSuccess),
     ),
 })
 define({
@@ -80,23 +96,17 @@ define({
   handler: async (ctx, input) => {
     const { withDisplay } = await import('./visuals.ts')
     const { markProvidedDisplay } = await import('./provided-display.ts')
-    return withGpuTurn(ctx, input.mode, { ...ctx, timed: true }, (gpuEnv) =>
-      withEngineSlots(
-        ctx.ws,
-        1,
-        { env: gpuEnv, signal: ctx.signal, memory: undefined },
-        (slotEnv) =>
-          withDisplay(input.mode, slotEnv, ctx.signal, async (env) =>
-            requireSuccess(
-              await run(input.forward, {
-                cwd: ctx.ws.root,
-                env: markProvidedDisplay(env),
-                signal: ctx.signal,
-                timeoutMs: input.timeout * 1000,
-                log: jobOf(ctx).log('capture'),
-              }),
-            ),
-          ),
+    return asWrapper(ctx, { operation: 'render run', render: input.mode, claim: 'drawn' }, (held) =>
+      withDisplay(input.mode, held.env, ctx.signal, async (env) =>
+        requireSuccess(
+          await runAdmitted(held, input.forward, {
+            cwd: ctx.ws.root,
+            env: markProvidedDisplay(env),
+            signal: ctx.signal,
+            timeoutMs: input.timeout * 1000,
+            log: jobOf(ctx).log('capture'),
+          }),
+        ),
       ),
     )
   },

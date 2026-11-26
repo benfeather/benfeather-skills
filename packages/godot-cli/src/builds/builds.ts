@@ -1,11 +1,12 @@
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
-import { ToolError, requireSuccess, run } from 'dev-runtime'
+import { admit, requireSuccess, runAdmitted, ToolError } from 'dev-runtime'
 import { z } from 'zod'
 
 import { config } from '../core/config.ts'
-import { withEngineSlots } from '../core/engine-limits.ts'
+import { holderName, insideOf, readsImport } from '../core/engine-admission.ts'
+import { engineClaims } from '../core/engine-limits.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
 import { scratchAdd, scratchRemove } from './worktrees.ts'
 
@@ -93,36 +94,42 @@ interface ExportRun {
 }
 
 async function exportPreset(ctx: Context, how: ExportRun, preset: ExportPreset): Promise<string> {
-  const { engineLogArgs, privateCommand } = await import('../core/environment.ts')
   const directory = join(how.output, preset.name.toLowerCase().replaceAll(/[^\w]/gu, '_'))
   mkdirSync(directory, { recursive: true })
   const file = join(directory, preset.file)
   const log = jobOf(ctx).log(`export_${preset.name}`)
+  const { engineLogArgs, privateCommand } = await import('../core/environment.ts')
+  // An export is a headless Godot process in the older tree: one engine of the run's admission.
+  const run = {
+    operation: holderName(ctx, 'build export'),
+    engines: engineClaims(ctx.ws),
+    readsImport: readsImport(ctx),
+    queue: 'wait',
+    inside: insideOf(ctx),
+  } as const
   requireSuccess(
-    await withEngineSlots(
-      ctx.ws,
-      1,
-      { env: how.env, signal: ctx.signal, memory: undefined },
-      (slotEnv) =>
-        run(
-          privateCommand([
-            ctx.env['GODOT'] ?? config(ctx.ws).engine.executable,
-            ...engineLogArgs(ctx.ws, log),
-            '--headless',
-            '--path',
-            how.tree,
-            how.release ? '--export-release' : '--export-debug',
-            preset.name,
-            file,
-          ]),
-          {
-            cwd: how.tree,
-            env: slotEnv,
-            signal: ctx.signal,
-            log,
-            timeoutMs: 600000,
-          },
-        ),
+    await admit(ctx.ws, run, (held) =>
+      runAdmitted(
+        held,
+        [
+          ctx.env['GODOT'] ?? config(ctx.ws).engine.executable,
+          ...engineLogArgs(ctx.ws, log),
+          '--headless',
+          '--path',
+          how.tree,
+          how.release ? '--export-release' : '--export-debug',
+          preset.name,
+          file,
+        ],
+        {
+          cwd: how.tree,
+          env: how.env,
+          signal: ctx.signal,
+          log,
+          timeoutMs: 600000,
+          wrap: privateCommand,
+        },
+      ),
     ),
   )
   jobOf(ctx).artifact(file)

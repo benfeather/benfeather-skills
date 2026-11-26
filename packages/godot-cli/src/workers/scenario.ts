@@ -1,15 +1,21 @@
 import { join } from 'node:path'
 
-import { atomicJson, gigabytes, readJson, run, type ProcessResult, withGpu } from 'dev-runtime'
+import {
+  admit,
+  atomicJson,
+  type Engine,
+  gigabytes,
+  readJson,
+  runAdmitted,
+  type ProcessResult,
+  type Render,
+} from 'dev-runtime'
 
 import { config } from '../core/config.ts'
-import {
-  engineMemory,
-  type MemoryClaim,
-  refuseOversizeClaim,
-  withEngineSlots,
-} from '../core/engine-limits.ts'
+import { holderName, insideOf, readsImport } from '../core/engine-admission.ts'
+import { type ClaimBasis, engineClaims, refuseOversizeClaim } from '../core/engine-limits.ts'
 import { privateCommand } from '../core/environment.ts'
+import { godotArgs } from '../core/godot-args.ts'
 import { type Context, jobOf } from '../core/operations.ts'
 import { copyRender, scenarioWorker, type ScenarioWork } from '../scenario/copies.ts'
 import { copyRoles } from '../scenario/plan.ts'
@@ -20,24 +26,6 @@ import { verdictOf } from '../verdict/verdict.ts'
  * so two such copies counted as one slot each starve under other checkouts' load.
  */
 const softwareCopySlots = 2
-
-/** How many Godot copies a run plays: the host, and its early peers and client unless alone. */
-const copyCount = (recipe: Readonly<Pick<ScenarioWork['recipe'], 'alone' | 'early'>>) =>
-  recipe.alone ? 1 : recipe.early + 2
-
-/**
- * How many slots of the machine's Godot pool a run takes: one a copy (the host, and its early peers
- * and client unless alone), two a copy drawn in software (the host alone with headlessClients).
- */
-export function runSlots(
-  recipe: Readonly<Pick<ScenarioWork['recipe'], 'alone' | 'early'>>,
-  render: ScenarioWork['render'],
-  headlessClients = false,
-): number {
-  const copies = copyCount(recipe)
-  if (render !== 'software') return copies
-  return copies + (headlessClients ? 1 : copies) * (softwareCopySlots - 1)
-}
 
 /**
  * What each copy of a run claims of the machine's engine memory, by the way it draws (a client of a
@@ -50,7 +38,7 @@ export function scenarioClaims(
       recipe: Readonly<Pick<ScenarioWork['recipe'], 'alone' | 'early'>>
     }
   >,
-): readonly MemoryClaim[] {
+): readonly ClaimBasis[] {
   return copyRoles(work.recipe).map((role) => {
     const render = copyRender(work, role)
     const peakGB = work.peaksGB?.[render]
@@ -60,18 +48,73 @@ export function scenarioClaims(
 }
 
 /**
- * What a run's memory came to: the most one of its processes held resident (its biggest copy's, as
- * a copy is the most any of them holds), and the per-process limit it ran under.
+ * The engines of a run, one a copy, as admission declares them: each held to the per-process limit
+ * (its recipe's memoryGB, when it says) and claiming its recent peak drawn its way, else that way's
+ * default; a copy drawn in software takes softwareCopySlots engine slots.
  */
-export interface RunMemory {
-  readonly peakGB: number
-  readonly limitGB: number
+export function scenarioEngines(
+  ws: Parameters<typeof engineClaims>[0],
+  work: Parameters<typeof scenarioClaims>[0] & Readonly<{ recipe: ScenarioWork['recipe'] }>,
+): Engine[] {
+  const roles = copyRoles(work.recipe)
+  const engines = engineClaims(ws, roles.length, {
+    recipe: work.recipe,
+    claim: scenarioClaims(work),
+  })
+  return engines.map((engine, index) =>
+    copyRender(work, roles[index] ?? 'host') === 'software'
+      ? { ...engine, slots: softwareCopySlots }
+      : engine,
+  )
 }
 
 /**
- * Starts this worker on the work record at `file`, in a namespace of its own and on a slot of the
- * machine's pool for each copy (runSlots), after the machine's GPU lease for a run drawn on the
- * card: the job's side of a run. Its seconds are the play's wall time, after those waits.
+ * What a run's memory came to: the most one of its processes held resident (its biggest copy's, as
+ * a copy is the most any of them holds), the most one of its headless copies held when its host
+ * drew (a mixed play, whose clients claim their own way's peak), and the per-process limit it ran
+ * under.
+ */
+export interface RunMemory {
+  readonly peakGB: number
+  readonly headlessPeakGB?: number
+  readonly limitGB: number
+}
+
+/** The most a headless Godot copy of a mixed run held resident, from its processes' peaks. */
+function headlessPeak(
+  work: Pick<ScenarioWork, 'render' | 'headlessClients'>,
+  peaks: NonNullable<ProcessResult['usage']>['processPeaks'],
+): number | undefined {
+  if (work.render === 'headless' || work.headlessClients !== true) return undefined
+  const headless = peaks
+    .filter(({ command }) => command.includes('--path') && godotArgs(command.slice(1)).headless)
+    .map(({ peakBytes }) => peakBytes)
+  return headless.length === 0 ? undefined : Math.max(...headless)
+}
+
+/** What `result` measured of the run's memory, under `limitBytes` a process. */
+function runMemory(
+  work: ScenarioWork,
+  result: ProcessResult,
+  limitBytes: number | undefined,
+): RunMemory | undefined {
+  const usage = result.usage
+  if (usage === undefined || limitBytes === undefined) return undefined
+  const headless = headlessPeak(work, usage.processPeaks)
+  return {
+    peakGB: gigabytes(usage.peakProcessBytes),
+    ...(headless === undefined ? {} : { headlessPeakGB: gigabytes(headless) }),
+    limitGB: gigabytes(limitBytes),
+  }
+}
+
+/**
+ * Starts this worker on the work record at `file`, in a namespace of its own, admitted as an engine
+ * a copy (scenarioEngines), after the machine's GPU lease for a run drawn on the card (scenario
+ * run's turn holds it, so a drawn copy inherits it): the job's side of a run. Its seconds are the
+ * play's wall time, after those waits; its render, the mode it was granted.
+ *
+ * @throws ToolError MEMORY_OVER_BUDGET for copies that together claim more than the whole budget.
  */
 export async function launchWork(
   ctx: Context,
@@ -82,52 +125,41 @@ export async function launchWork(
   result: ProcessResult
   note: string | undefined
   seconds: number
+  render: Render
   memory: RunMemory | undefined
 }> {
-  let note: string | undefined
+  const engines = scenarioEngines(ctx.ws, work)
+  refuseOversizeClaim(engines, { headlessClients: work.headlessClients === true })
+  const run = {
+    operation: holderName(ctx, 'scenario run'),
+    render: work.render,
+    engines,
+    readsImport: readsImport(ctx),
+    queue: 'wait',
+    inside: insideOf(ctx),
+  } as const
   let began = performance.now()
-  // Each copy is held to the per-process limit (its recipe's memoryGB, when it says), and the run to
-  // that times its copies. Each claims its recent peak drawn its way, else that way's default.
-  const memory = engineMemory(ctx.ws, copyCount(work.recipe), {
-    recipe: work.recipe,
-    claim: scenarioClaims(work),
+  // Its timeout starts once it is admitted.
+  const { result, render } = await admit(ctx.ws, run, async (held) => {
+    began = performance.now()
+    const ran = await runAdmitted(held, [process.execPath, import.meta.filename, file], {
+      cwd: ctx.ws.root,
+      env: config(ctx.ws).engine.environment,
+      signal: ctx.signal,
+      usage: true,
+      log: jobOf(ctx).log(label),
+      timeoutMs: (work.timeout + 70) * 1000,
+      maxOutput: 1000000,
+      wrap: privateCommand,
+    })
+    return { result: ran, render: held.granted.render }
   })
-  refuseOversizeClaim(memory, {
-    copies: copyCount(work.recipe),
-    headlessClients: work.headlessClients === true,
-  })
-  // The lease and the slots are taken before the run's timeout starts; scenario run took its GPU
-  // turn for the play (withGpuTurn), so a drawn copy inherits the lease through ctx.env.
-  const result = await withGpu(ctx.ws, work.render, ctx, (gpuEnv) =>
-    withEngineSlots(
-      ctx.ws,
-      runSlots(work.recipe, work.render, work.headlessClients),
-      { ...ctx, env: gpuEnv, memory },
-      (env, grant) => {
-        note = grant.note
-        began = performance.now()
-        const runEnv = { ...env, ...config(ctx.ws).engine.environment }
-        return run(privateCommand([process.execPath, import.meta.filename, file], memory, runEnv), {
-          cwd: ctx.ws.root,
-          env: runEnv,
-          signal: ctx.signal,
-          ...(memory ? { memory, usage: true } : {}),
-          log: jobOf(ctx).log(label),
-          timeoutMs: (work.timeout + 70) * 1000,
-          maxOutput: 1000000,
-        })
-      },
-    ),
-  )
-  const peak = result.usage?.peakProcessBytes
   return {
     result,
-    note,
+    note: result.note,
     seconds: (performance.now() - began) / 1000,
-    memory:
-      memory === undefined || peak === undefined
-        ? undefined
-        : { peakGB: gigabytes(peak), limitGB: gigabytes(memory.processBytes) },
+    render,
+    memory: runMemory(work, result, engines[0]?.memory.limitBytes),
   }
 }
 

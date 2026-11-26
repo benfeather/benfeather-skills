@@ -146,9 +146,7 @@ export async function runImport(
   for (let attempt = 1; attempt <= allowedAttempts; attempt++) {
     if (attempt > 1) restoreInvalidImports(ctx.ws)
     invalidatePrivateImports(project, plan.assets)
-    const result = await engine(ctx.ws, ['--headless', '--editor', '--path', project, '--quit'], {
-      env: ctx.env,
-      signal: ctx.signal,
+    const result = await engine(ctx, ['--headless', '--editor', '--path', project, '--quit'], {
       log: jobOf(ctx).log(`import_${attempt}`),
       timeoutMs: plan.timeoutMs,
       maxOutput: 1000000,

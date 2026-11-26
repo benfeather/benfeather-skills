@@ -5,7 +5,8 @@ import { join } from 'node:path'
 
 import { changeSet, git, ToolError } from 'dev-runtime'
 
-import { lease, leaseHandover } from '../../core/locks.ts'
+import { claim } from '../../core/claim.ts'
+import { withTurn } from '../../core/engine-admission.ts'
 import type { Context } from '../../core/operations.ts'
 import { openEditors, refreshOrRestartEditor } from '../../editor/editor.ts'
 import { importProject } from '../../engine/godot.ts'
@@ -30,10 +31,7 @@ async function freshRefresh(
     ctx.ws,
     editor ? 'editor refresh' : 'import',
     editor ? { paths: changed, classWait: classWaitMs / 1000 } : {},
-    {
-      signal: ctx.signal,
-      env: { ...ctx.env, ...leaseHandover(join(ctx.ws.state, 'locks/workspace')) },
-    },
+    { signal: ctx.signal, env: ctx.env },
   )
   if (result.error !== null)
     return { failed: { code: result.error.code, message: result.error.message } }
@@ -82,7 +80,7 @@ export async function pullMerged(
   input: MergeInput,
   report: MergeReport,
 ): Promise<MergeReport> {
-  const release = await lease(
+  const held = await claim(
     join(ctx.ws.state, 'locks/workspace'),
     'merge',
     ctx.signal,
@@ -102,15 +100,18 @@ export async function pullMerged(
     const changed = changeSet(ctx.ws, { kind: 'between', from, to }).paths.map(
       (change) => change.path,
     )
+    // In a turn holding the lease, so the fresh process that refreshes takes it as handed over.
     const refresh = input.noRefresh
       ? null
-      : await refreshAfterMerge(ctx, changed, input.classWait * 1000)
+      : await withTurn({ ...ctx, checkout: held }, { operation: 'merge' }, (now) =>
+          refreshAfterMerge(now, changed, input.classWait * 1000),
+        )
     const next =
       input.noRefresh && changed.length > 0
         ? `Pulled without a refresh: run extensions_refresh, editor_refresh on ${changed.join(' ')} and editor_wait_for_idle yourself.`
         : report.next
     return { ...report, pulled: { from, to }, refresh, next }
   } finally {
-    release()
+    held.release()
   }
 }

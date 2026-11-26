@@ -4,7 +4,6 @@ import { ToolError, requireSuccess, run } from 'dev-runtime'
 
 import { config } from '../core/config.ts'
 import { localPath } from '../core/context.ts'
-import { withEngineSlots } from '../core/engine-limits.ts'
 import { define, z, type Context, jobOf } from '../core/operations.ts'
 import { runBlenderConverter } from './blender-converter.ts'
 
@@ -33,29 +32,29 @@ const blenderImport =
 const isBlenderConverter = (path: string) =>
   path.endsWith('.py') && blenderImport.test(readFileSync(path, 'utf8'))
 
-const godotExecutable = (ctx: Context) => ctx.env['GODOT'] ?? config(ctx.ws).engine.executable
-
-/** The command that runs a converter: Python isolated, GDScript in a headless Godot. */
-async function converterCommand(
+/**
+ * Runs a converter: Python isolated; GDScript in a headless Godot, admitted as one engine (engine).
+ *
+ * @throws ToolError INVALID_ARGUMENT for a converter in neither language; else as the run fails.
+ */
+async function runConverter(
   ctx: Context,
   path: string,
   input: Readonly<{ script: string; forward: readonly string[] }>,
-): Promise<string[]> {
-  if (path.endsWith('.py')) return ['python3', '-I', path, ...input.forward]
+) {
+  const how = { log: jobOf(ctx).log('asset_converter'), timeoutMs: 600000 }
+  if (path.endsWith('.py'))
+    return run(['python3', '-I', path, ...input.forward], {
+      ...how,
+      cwd: ctx.ws.root,
+      env: { ...ctx.env, ...config(ctx.ws).engine.environment, GODOT_MCP_RUNTIME: '0' },
+      signal: ctx.signal,
+    })
   if (!path.endsWith('.gd'))
     throw new ToolError('INVALID_ARGUMENT', 'Converter must be Python or GDScript.')
-  const { engineLogArgs, privateCommand } = await import('../core/environment.ts')
-  return privateCommand([
-    godotExecutable(ctx),
-    ...engineLogArgs(ctx.ws, jobOf(ctx).log('asset_converter')),
-    '--headless',
-    '--path',
-    ctx.ws.root,
-    '-s',
-    `res://${input.script}`,
-    '--',
-    ...input.forward,
-  ])
+  const { engine } = await import('../core/environment.ts')
+  const args = ['--headless', '--path', ctx.ws.root, '-s', `res://${input.script}`, '--']
+  return engine(ctx, [...args, ...input.forward], how)
 }
 
 define({
@@ -84,20 +83,6 @@ define({
         'Asset converters require a checkout without an open editor.',
       )
     if (isBlenderConverter(path)) return runBlenderConverter(ctx, path, input)
-    const command = await converterCommand(ctx, path, input)
-    const convert = (env: Readonly<Record<string, string | undefined>>) =>
-      run(command, {
-        cwd: ctx.ws.root,
-        env: { ...env, ...config(ctx.ws).engine.environment, GODOT_MCP_RUNTIME: '0' },
-        signal: ctx.signal,
-        log: jobOf(ctx).log('asset_converter'),
-        timeoutMs: 600000,
-      })
-    // A GDScript converter is a Godot process, so it takes a slot of the machine's pool.
-    return requireSuccess(
-      await (path.endsWith('.gd')
-        ? withEngineSlots(ctx.ws, 1, { ...ctx, memory: undefined }, convert)
-        : convert(ctx.env)),
-    )
+    return requireSuccess(await runConverter(ctx, path, input))
   },
 })

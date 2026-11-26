@@ -4,8 +4,7 @@ import { join } from 'node:path'
 import { ToolError, requireSuccess, run } from 'dev-runtime'
 import { z } from 'zod'
 
-import { withGpuTurn } from '../core/gpu-turn.ts'
-import { leaseHandover } from '../core/locks.ts'
+import { withTurn } from '../core/engine-admission.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
 import { contactSheet } from '../engine/visuals.ts'
 import { outputPath, overwriteField } from '../output/output-path.ts'
@@ -42,7 +41,7 @@ async function captureAndCompare(
   tree: Readonly<{ path: string; sha: string }>,
 ): Promise<{ output: string; pairs: number }> {
   const { output } = input
-  const env = { ...ctx.env, ...leaseHandover(join(ctx.ws.state, 'locks/workspace')) }
+  const { env } = ctx
   const before = join(output, tree.sha.slice(0, 10))
   const after = join(output, 'current')
   mkdirSync(before, { recursive: true })
@@ -130,19 +129,14 @@ define({
       kind: 'folder',
       overwrite: input.overwrite,
     })
-    // The GPU comes before the checkout lease, which waiting for it sets down; both captures then
-    // inherit it through the context's environment.
-    return withGpuTurn(
-      ctx,
-      input.mode,
-      { env: ctx.env, signal: ctx.signal, operation: 'image compare-builds' },
-      async (gpuEnv) => {
-        const drawn = { ...ctx, env: { ...ctx.env, ...gpuEnv } }
-        const { result, worktree } = await inOlderTree(drawn, input, (tree) =>
-          captureAndCompare(drawn, { ...input, output }, tree),
-        )
-        return { ...result, worktree }
-      },
-    )
+    // A turn on the GPU, which sets the checkout lease down while it waits; both captures then
+    // inherit it through the context's admission.
+    const render = input.mode === 'gpu' ? 'gpu' : undefined
+    return withTurn(ctx, { operation: 'image compare-builds', render }, async (drawn) => {
+      const { result, worktree } = await inOlderTree(drawn, input, (tree) =>
+        captureAndCompare(drawn, { ...input, output }, tree),
+      )
+      return { ...result, worktree }
+    })
   },
 })

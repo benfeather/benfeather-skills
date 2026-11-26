@@ -72,7 +72,7 @@ function rootError(line: string, next: string): string | null {
 /** Godot loading each script bare, through gd/bare_load.gd, in the private project. */
 function loadBare(ctx: Context, project: string, scripts: readonly string[]) {
   return engine(
-    ctx.ws,
+    ctx,
     [
       '--headless',
       '--path',
@@ -84,7 +84,6 @@ function loadBare(ctx: Context, project: string, scripts: readonly string[]) {
     ],
     {
       env: { ...ctx.env, GODOT_MCP_RUNTIME: '0' },
-      signal: ctx.signal,
       log: jobOf(ctx).log('bare_load'),
       maxOutput: 2000000,
     },

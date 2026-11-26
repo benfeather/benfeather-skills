@@ -5,24 +5,17 @@
 
 import {
   assertFloorReachable,
-  assertMemoryRoom,
   availableBytes,
-  awaitMemoryFloor,
+  type Engine,
+  gib,
   gigabytes,
-  memoryLimit,
   memoryPool,
   repositoryPool,
   scopeSupport,
   type MemoryFloor,
-  type MemoryLimit,
-  type MemoryMachine,
   type Pool,
-  type SlotGrant,
-  type SlotOptions,
   ToolError,
   type Workspace,
-  withMemory,
-  withSlots,
 } from 'dev-runtime'
 
 import { config, defaultHeadlessClaimGB, defaultMemoryFloorGB, defaultMemoryGB } from './config.ts'
@@ -53,8 +46,8 @@ function memoryFloorSetting(ws: Workspace): { gb: number; source: string } {
   return { gb: config(ws).engine.memoryFloorGB, source: 'engine.memoryFloorGB in godot-dev.json' }
 }
 
-/** The memory floor an engine run needs available to start, as dev-runtime's floor checks take it. */
-function memoryFloor(ws: Workspace): MemoryFloor {
+/** The memory floor an engine run needs available to start, as admission's floor wait takes it. */
+export function memoryFloor(ws: Workspace): MemoryFloor {
   const { gb, source } = memoryFloorSetting(ws)
   return {
     floorGB: gb,
@@ -64,19 +57,19 @@ function memoryFloor(ws: Workspace): MemoryFloor {
 }
 
 /**
- * What an engine run claims a process of the machine's engine memory, the use it is expected to
- * reach: `headless`, engine.headlessClaimGB; `drawn`, its whole limit; or a scenario's recent
- * `peakGB` with headroom.
+ * What an engine process claims of the machine's engine memory, the use it is expected to reach:
+ * `headless`, engine.headlessClaimGB; `drawn`, its whole limit; or a scenario's recent `peakGB`
+ * with headroom.
  */
-export type MemoryClaim = 'headless' | 'drawn' | Readonly<{ peakGB: number }>
+export type ClaimBasis = 'headless' | 'drawn' | Readonly<{ peakGB: number }>
 
 /** The headroom a learned peak is claimed with, as the scope's MemoryMax sits over the limit. */
 const peakHeadroom = 1.25
 /** The step in GB a learned claim is rounded up to. */
 const claimStepGB = 0.5
 
-/** A claim's GB a process; undefined for the whole limit. Never over the limit (memoryLimit). */
-function claimGB(ws: Workspace, claim: MemoryClaim): number | undefined {
+/** A claim's GB a process; undefined for the whole limit. */
+function claimGB(ws: Workspace, claim: ClaimBasis): number | undefined {
   if (claim === 'drawn') return undefined
   if (claim === 'headless') return config(ws).engine.headlessClaimGB
   // Two decimals first, so float noise (2.4 * 1.25) never rounds a step up.
@@ -85,66 +78,82 @@ function claimGB(ws: Workspace, claim: MemoryClaim): number | undefined {
 }
 
 /**
- * What an engine run is: its scenario recipe, if any, and what its processes claim, one claim for
+ * What an engine run is: its scenario recipe, if any, and what its processes claim, one basis for
  * all or one a process, as a scenario's copies may draw differently (headless by default).
  */
-export type MemoryRun = Readonly<{
+export type ClaimRun = Readonly<{
   recipe?: Readonly<{ memoryGB?: number | undefined }> | undefined
-  claim?: MemoryClaim | readonly MemoryClaim[] | undefined
+  claim?: ClaimBasis | readonly ClaimBasis[] | undefined
 }>
 
+/** The basis of process `index` of `run`. */
+const basisOf = (run: ClaimRun, index: number): ClaimBasis => {
+  const { claim } = run
+  if (claim === undefined || typeof claim === 'string' || 'peakGB' in claim)
+    return claim ?? 'headless'
+  return claim[index] ?? 'headless'
+}
+
 /**
- * The limit of an engine run of `copies` Godot processes: each holds at most the per-process
- * setting, and the run that sum. A scenario run passes its `recipe`, whose memoryGB takes
- * engine.memoryGB's place, and whose failure names it as the way to raise the limit. The run claims
- * `run.claim` a process (headless by default), at most the limit; the watchdog stops it LOW_MEMORY
- * past its claim while the machine is under the memory floor. Undefined when the setting is 0,
- * which turns the limit off.
+ * The engines of a run of `copies` Godot processes, as admission declares them: each held to the
+ * per-process setting (a scenario recipe's memoryGB, else engine.memoryGB; GODOT_DEV_MEMORY_GB for
+ * one run), whose failure names it; each claiming by its basis (headless by default), at most its
+ * limit. A setting of 0 caps nothing, and each process claims engine.headlessClaimGB, or its
+ * learned peak.
  */
-export function engineMemory(
-  ws: Workspace,
-  copies = 1,
-  run: MemoryRun = {},
-): MemoryLimit | undefined {
+export function engineClaims(ws: Workspace, copies = 1, run: ClaimRun = {}): Engine[] {
   const where =
     run.recipe === undefined ? 'engine.memoryGB' : "the recipe's memoryGB, else engine.memoryGB"
   const { gb } = memorySetting(ws, run.recipe?.memoryGB)
-  const claim = run.claim ?? 'headless'
-  return memoryLimit(gb, copies, {
-    setting: `${where}, GODOT_DEV_MEMORY_GB for one run`,
-    owner: 'godot-dev',
-    claimGB:
-      typeof claim === 'string' || 'peakGB' in claim
-        ? claimGB(ws, claim)
-        : claim.map((each) => claimGB(ws, each) ?? gb),
-    floor: memoryFloor(ws),
+  const limitBytes = gb > 0 ? Math.round(gb * gib) : undefined
+  const setting = `${where}, GODOT_DEV_MEMORY_GB for one run`
+  const headlessBytes = Math.round(config(ws).engine.headlessClaimGB * gib)
+  return Array.from({ length: copies }, (_, index) => {
+    const basis = basisOf(run, index)
+    const wanted = claimGB(ws, basis)
+    const own = wanted === undefined ? (limitBytes ?? headlessBytes) : Math.round(wanted * gib)
+    const claimBytes = Math.max(1, Math.min(own, limitBytes ?? own))
+    return {
+      render: basis === 'headless' ? 'headless' : 'drawn',
+      memory: { claimBytes, limitBytes, setting },
+    }
   })
 }
+
+/** What `engines` claim together, and the most one of them may hold. */
+const totals = (engines: readonly Engine[]) => ({
+  claimBytes: engines.reduce((sum, { memory }) => sum + memory.claimBytes, 0),
+  processBytes: Math.max(0, ...engines.map(({ memory }) => memory.limitBytes ?? 0)),
+  totalBytes: engines.reduce((sum, { memory }) => sum + (memory.limitBytes ?? 0), 0),
+})
 
 /**
  * Refuses a scenario run of several copies whose claim is more than the machine's whole engine
  * memory budget: taking all of it, the run would play alone and still not fit, so its copies would
- * run the machine out of memory. A single process keeps the cap a claim over the budget gets
- * (memory-lease.ts), running alone; a scenario lowers its recipe instead. Nothing with admission
- * off.
+ * run the machine out of memory. A single process keeps the cap a claim over the budget gets,
+ * running alone; a scenario lowers its recipe instead. Nothing with admission off.
+ *
+ * @throws ToolError MEMORY_OVER_BUDGET naming the recipe field that fits it.
  */
 export function refuseOversizeClaim(
-  limit: Readonly<MemoryLimit> | undefined,
-  run: Readonly<{ copies: number; headlessClients: boolean }>,
+  engines: readonly Engine[],
+  run: Readonly<{ headlessClients: boolean }>,
 ): void {
-  if (limit === undefined || run.copies <= 1) return
-  const pool = memoryPool(limit.totalBytes)
-  if (pool.budget?.off === true || limit.claimBytes <= pool.size) return
+  const [first] = engines
+  if (first === undefined || engines.length <= 1) return
+  const { claimBytes, processBytes, totalBytes } = totals(engines)
+  const pool = memoryPool(totalBytes)
+  if (pool.budget?.off === true || claimBytes <= pool.size) return
   const fix = run.headlessClients
     ? "lower the recipe's memoryGB"
     : "set the recipe's headlessClients, so only the host draws and each client claims engine.headlessClaimGB, or lower its memoryGB"
   throw new ToolError(
     'MEMORY_OVER_BUDGET',
-    `The run's ${run.copies} copies claim ${gigabytes(limit.claimBytes)} GB of engine memory (each may hold ${gigabytes(limit.processBytes)} GB, ${limit.setting}), more than the machine's whole ${gigabytes(pool.size)} GB budget (${pool.source}): even alone it would not fit. To fit, ${fix}.`,
+    `The run's ${engines.length} copies claim ${gigabytes(claimBytes)} GB of engine memory (each may hold ${gigabytes(processBytes)} GB, ${first.memory.setting}), more than the machine's whole ${gigabytes(pool.size)} GB budget (${pool.source}): even alone it would not fit. To fit, ${fix}.`,
     {
-      claimGB: gigabytes(limit.claimBytes),
+      claimGB: gigabytes(claimBytes),
       budgetGB: gigabytes(pool.size),
-      copies: run.copies,
+      copies: engines.length,
     },
   )
 }
@@ -165,52 +174,12 @@ export interface RoomNeeds {
 
 /**
  * Fails LOW_DISK, or MEMORY_FLOOR_UNREACHABLE, when the machine lacks room an operation needs and
- * no wait could give it. A dip under the memory floor is left to each engine launch, which waits
- * for it (withEngineSlots).
+ * no wait could give it. A dip under the memory floor is left to each engine launch's admission,
+ * which waits for it.
  */
 export function assertRoom(ws: Workspace, needs: Readonly<RoomNeeds>): void {
   if (needs.disk === true) assertDiskRoom(ws)
   if (needs.memory === true) assertFloorReachable(memoryFloor(ws))
-}
-
-/** How a launch takes engine slots, and the memory limit it claims once they are granted. */
-export type EngineSlotOptions = Omit<SlotOptions, 'pool'> & {
-  /**
-   * The engine run's memory limit, claimed of the machine's engine memory (withMemory) while the
-   * engine runs; undefined for a launch that caps nothing: a wrapper, a build or a converter.
-   */
-  readonly memory: MemoryLimit | undefined
-  /** The machine whose memory the floor is read from, when not this one. */
-  readonly machine?: MemoryMachine | undefined
-}
-
-/**
- * Runs `action` on `count` of the engine pool's slots (godotPool), then holding `options.memory` of
- * the machine's engine memory: taken last, so a memory holder is a running engine, which waits for
- * nothing. Under the memory floor it first waits, bounded, for memory to free (awaitMemoryFloor),
- * holding neither, so its wait holds back no one; once both are granted it checks the floor again
- * and fails LOW_MEMORY rather than wait holding them. The grant's note joins the slots' and the
- * memory's, and its waitedMs adds up every admission wait, the floor's, the slots' and the
- * memory's, so a run's time can leave them all out.
- */
-export async function withEngineSlots<T>(
-  ws: Workspace,
-  count: number,
-  options: EngineSlotOptions,
-  action: (env: Readonly<Record<string, string | undefined>>, grant: SlotGrant) => Promise<T>,
-): Promise<T> {
-  const { memory, machine, ...slotOptions } = options
-  const floor = memoryFloor(ws)
-  const floorWaitMs = await awaitMemoryFloor(floor, { ...slotOptions, machine })
-  return withSlots(ws, count, { ...slotOptions, pool: godotPool(ws) }, (slotEnv, grant) =>
-    withMemory(ws, memory, { ...slotOptions, env: slotEnv }, (env, claim) => {
-      assertMemoryRoom(floor, machine)
-      const waitedMs = floorWaitMs + grant.waitedMs + claim.waitedMs
-      const notes = [grant.note, claim.note].filter((n) => n !== undefined)
-      const note = notes.length > 0 ? { note: notes.join(' ') } : {}
-      return action(env, { ...grant, waitedMs, ...note })
-    }),
-  )
 }
 
 /**

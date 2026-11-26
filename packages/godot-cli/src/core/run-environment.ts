@@ -18,9 +18,8 @@ const dotenvFiles = (env: Env): readonly string[] => {
   return ['.env', `.env.${mode}`, ...local, `.env.${mode}.local`]
 }
 
-/** Godot-dev's variables that differ each run: its job, held grants, display and pinned tree. */
-const perRun =
-  /^GODOT_DEV_(?:JOB|JOB_DIR|JOB_MARKER|LEASE_HELD|SLOTS_HELD|CONCLUDING_MERGE|PINNED_TREE|SCRIPT|DISPLAY)$/u
+/** Godot-dev's variables that differ each run: its job, display and pinned tree. */
+const perRun = /^GODOT_DEV_(?:JOB|JOB_DIR|JOB_MARKER|CONCLUDING_MERGE|PINNED_TREE|SCRIPT|DISPLAY)$/u
 
 /** The variables that choose what Godot runs: the engine, the whole-run cap and godot-dev's own. */
 const listed = (key: string) =>
