@@ -149,7 +149,8 @@ export async function claim(
       } catch (error) {
         if (!(error instanceof ToolError) || error.code !== 'RESOURCE_BUSY' || inClaim) throw error
         const current = readOwner(directory)
-        const within = backstop >= 60_000 ? `${Math.round(backstop / 60_000)} min` : `${backstop / 1000} s`
+        const within =
+          backstop >= 60_000 ? `${Math.round(backstop / 60_000)} min` : `${backstop / 1000} s`
         throw busy(
           { current, directory },
           `${command} took its turn on the GPU but could not take its checkout lease back within ${within}: ${ownerNotice(current, directory).holds}.`,
