@@ -1,7 +1,7 @@
-import { mkdirSync, readdirSync } from 'node:fs'
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { readOwner } from 'dev-runtime'
+import { newOwner, readOwner } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { claim } from '../../src/core/claim.ts'
@@ -137,4 +137,21 @@ it('inside an engine memory claim the lease is taken when free, and otherwise re
     vi.unstubAllEnvs()
     await memory.release()
   }
+})
+
+it('a wait behind a dead holder whose recovery another waiter holds still ends at its deadline (#213)', async () => {
+  const f = setup()
+  const directory = join(f.ws.state, 'locks/workspace')
+  mkdirSync(directory, { recursive: true })
+  // A holder whose process is gone, and a recovery of it that another waiter holds and never ends.
+  const dead = { ...newOwner('verify'), identity: 'gone' }
+  writeFileSync(join(directory, 'owner.json'), JSON.stringify(dead))
+  mkdirSync(`${directory}.recovering`)
+  writeFileSync(join(`${directory}.recovering`, 'token'), 'another waiter')
+  const started = performance.now()
+  await expect(claim(directory, 'test', undefined, 300)).rejects.toMatchObject({
+    code: 'RESOURCE_BUSY',
+    message: /^test failed and did nothing: verify .*not freed within/u,
+  })
+  expect(performance.now() - started).toBeLessThan(3000)
 })
