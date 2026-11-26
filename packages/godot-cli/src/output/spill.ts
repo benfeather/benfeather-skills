@@ -3,12 +3,9 @@
 // Godot's editor also saves each resource it holds as edited, a newer one in its own format, and an
 // import rewrites sidecars, so mcp call, import and setup name each such file rather than leave an
 // agent to find it with git.
-import { realpathSync } from 'node:fs'
 import { relative } from 'node:path'
 
-import { changeSet, git, mark, ToolError, type Workspace } from 'dev-runtime'
-
-import { workspace } from '../core/context.ts'
+import { changeSet, inRepository, mark, ToolError, type Workspace } from 'dev-runtime'
 
 /** The field a result, or a failure's details, carries its spill in. */
 const field = 'alsoChanged'
@@ -26,39 +23,15 @@ function asked(path: string, targets: readonly string[]): boolean {
   )
 }
 
-/**
- * Where a checkout's changes are listed from: its repository's root, and the checkout's folder in
- * it.
- */
-type Repository = Readonly<{ ws: Workspace; prefix: string }>
-
-/**
- * The repository a checkout's change set comes from: its own, or, for a project in a subfolder of
- * one, the repository's root, whose change set lists paths from that root; none outside Git.
- */
-function repositoryOf(ws: Workspace): Repository | undefined {
-  if (ws.hasGit) return { ws, prefix: '' }
-  let top: string
-  try {
-    top = realpathSync(git(ws.root, ['rev-parse', '--show-toplevel']))
-  } catch {
-    return undefined
-  }
-  return { ws: workspace(top), prefix: `${relative(top, ws.root)}/` }
-}
-
 /** The paths changed since `before`, by their place in the checkout, that no target accounts for. */
 function spillSince(
   ws: Workspace,
-  repo: Repository,
   before: ReturnType<typeof mark>,
   targets: readonly string[],
 ): string[] {
   const own = [relative(ws.root, ws.state), ...targets]
-  return changeSet(repo.ws, { kind: 'between', from: before, to: 'worktree' })
+  return changeSet(ws, { kind: 'between', from: before, to: 'worktree' })
     .paths.map((change) => change.path)
-    .filter((path) => path.startsWith(repo.prefix))
-    .map((path) => path.slice(repo.prefix.length))
     .filter((path) => !asked(path, own))
 }
 
@@ -90,16 +63,15 @@ export async function withSpill<T extends object>(
   targets: readonly string[],
   act: () => Promise<T>,
 ): Promise<T & { readonly alsoChanged?: readonly string[] }> {
-  const repo = repositoryOf(ws)
-  if (repo === undefined) return act()
-  const before = mark(repo.ws)
+  if (!inRepository(ws)) return act()
+  const before = mark(ws)
   try {
     const answer = await act()
-    const spill = spillSince(ws, repo, before, targets)
+    const spill = spillSince(ws, before, targets)
     return spill.length === 0 ? answer : { ...answer, [field]: spill }
   } catch (error) {
     if (!(error instanceof ToolError)) throw error
-    const spill = spillSince(ws, repo, before, targets)
+    const spill = spillSince(ws, before, targets)
     throw spill.length === 0 ? error : withDetails(error, spill)
   }
 }
