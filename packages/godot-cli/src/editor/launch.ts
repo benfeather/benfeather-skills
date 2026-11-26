@@ -18,8 +18,8 @@ export type { EditorPorts } from './ports.ts'
  * used), a worktree's on its private display with ports reserved for it (withEditorPorts), beside
  * every other editor. It is admitted first, so a wait for the machine's engines holds no port
  * reservation: one drawn engine that waits its turn, an engine slot and its whole engine.memoryGB
- * claimed, held by the editor until it exits, under a soft memory scope that slows it at that limit
- * before the kernel would end it.
+ * claimed, held by the editor until it exits. It runs under no memory cap: a cap's kill would lose
+ * the person's unsaved work.
  *
  * @throws ToolError RESOURCE_BUSY when the machine's engine slots or memory stay held past its
  *   wait.
@@ -46,7 +46,7 @@ export async function startEditor(
     copies: 1,
     queue: 'wait',
     env,
-    command: { soft: true },
+    command: { wrapper: true },
   } as const
   return admitStarted(ctx, run, async (start) => {
     if (!ctx.ws.isWorktree) return start(command([])).process
