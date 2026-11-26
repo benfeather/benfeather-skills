@@ -10,7 +10,7 @@ import {
   type Run,
   type Workspace,
 } from 'dev-runtime'
-import { fakeMachine, type FakeMachineOptions } from 'dev-runtime/testing'
+import { fakeMachine, heldLaunch, type FakeMachineOptions } from 'dev-runtime/testing'
 
 import { claim } from '../../src/core/claim.ts'
 import { engineCaller, withTurn, type AdmissionContext } from '../../src/core/engine-admission.ts'
@@ -46,34 +46,10 @@ export type HeldRun = Partial<Omit<Run, 'holder'>> & Readonly<{ operation: strin
 /** An admission held until `release`, as another run holds it. */
 export type Held = Readonly<{ held: Admission; release: () => Promise<void> }>
 
-/**
- * Holds what `start` admits until `release`: `start` runs the admission, handing `hold` its grant,
- * whose promise ends at release. Resolves once granted, or fails as the admission does.
- */
-async function heldUntilRelease(
-  start: (hold: (held: Admission) => Promise<void>) => Promise<unknown>,
-): Promise<Held> {
-  const granted = Promise.withResolvers<Admission>()
-  const done = Promise.withResolvers<void>()
-  const running = start(async (held) => {
-    granted.resolve(held)
-    await done.promise
-  })
-  void (async () => {
-    try {
-      await running
-    } catch (error) {
-      granted.reject(error)
-    }
-  })()
-  const held = await granted.promise
-  return {
-    held,
-    release: async () => {
-      done.resolve()
-      await running
-    },
-  }
+/** Holds what `start` admits until `release`; resolves once granted, or fails as it does. */
+async function heldUntilRelease(start: Parameters<typeof heldLaunch>[0]): Promise<Held> {
+  const launch = heldLaunch(start)
+  return { held: await launch.ready, release: launch.release }
 }
 
 /**
