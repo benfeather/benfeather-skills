@@ -118,7 +118,7 @@ const levels: Targets<string> = {
 const selection = selectByChange(ctx, input, levels)
 ```
 
-A run of several cases (a sweep, a set of levels) reports them through the verdict module, as `scenario run` and `seed sweep` do: `verdictOf` turns its cases into a verdict (passed, failed, or nothing ran), its tally line and its failure text (the first 10 failures, each with its point, measured value against its bound, time and replay command, the rest counted), and `requireVerdict` returns it or throws it as the given code. Nothing ran stands only given `nothingToRun`, the reason a selection by change gave; `expected` fails a run that reports fewer cases.
+A run of several cases (a sweep, a set of levels) reports them through the verdict module, as godot-dev's own runs do: `verdictOf` turns its cases into a verdict (passed, failed, or nothing ran), its tally line and its failure text (the first 10 failures, each with its point, measured value against its bound, time and replay command, the rest counted), and `requireVerdict` returns it or throws it as the given code. Nothing ran stands only given `nothingToRun`, the reason a selection by change gave; `expected` fails a run that reports fewer cases. Return `verdictData(verdict, cases)` in the result (`requireVerdict`'s failure carries it already), and `job inspect` and `job wait` show its tally line, and a `defineVerifyStep` whose result carries a failed verdict fails the gate. `requireVerdict`'s third argument adds a note after the failure text, such as what to do next, and details of the operation's own.
 
 ```ts
 import { requireVerdict, type Case } from 'godot-dev'

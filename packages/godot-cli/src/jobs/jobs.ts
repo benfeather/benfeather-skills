@@ -40,7 +40,7 @@ define({
 define({
   name: 'job inspect',
   description:
-    'Show one job’s record: state (a running job queued for Godot slots has waiting: how many and since when), then for a finished scenario run, verify, test or check tools job a one-line tally (each run, step or test with its verdict and a scenario’s iteration, failures first, and how many passed), input, provenance and result, with its lists summarised: artifacts (count, the 10 newest) and children, the process groups it started (count, how many run, the 8 running or newest, each command cut to its first and last 4 arguments). Each shown child job includes its ID and log paths. Digests are left out. Poll it to follow a running job or diagnose a failed one; --logs adds the tails of its 20 newest logs, --full returns the whole record.',
+    'Show one job’s record: state (a running job queued for Godot slots has waiting: how many and since when), then for a finished job whose result carries a verdict (scenario run, seed sweep, test, test stress, verify, check tools, merge, and a project operation that reports its cases through godot-dev/extension) its tally: the verdict’s line (how many of its cases passed, the failed ones named first, or nothing ran and why), input, provenance and result, with its lists summarised: artifacts (count, the 10 newest) and children, the process groups it started (count, how many run, the 8 running or newest, each command cut to its first and last 4 arguments). Each shown child job includes its ID and log paths. Digests are left out. Poll it to follow a running job or diagnose a failed one; --logs adds the tails of its 20 newest logs, --full returns the whole record.',
   schema: z
     .object({
       id: jobId,
@@ -67,7 +67,7 @@ define({
 })
 define({
   name: 'job wait',
-  description: `Block until the requested job reaches a terminal state: passed, failed, cancelled, or interrupted when its owner dies. A pass with a tally (scenario runs, verify) returns its state, tally and timing. Other jobs, or details: true, return their state, full result and any tally, with process groups available in job inspect. Use it instead of polling job inspect in a sleep loop; godot-dev wait matches log lines instead. A terminal job is a successful wait even if the job failed. Read its state for the verdict. If the wait times out, it fails with JOB_WAIT_TIMEOUT and reports the job’s current state, slot wait if present, and the command to resume waiting. The default is ${DEFAULT_WAIT_SECONDS} s. In a shell tool, set the tool’s timeout above the wait timeout, or pass a shorter --timeout.`,
+  description: `Block until the requested job reaches a terminal state: passed, failed, cancelled, or interrupted when its owner dies. A pass whose result carries a verdict (scenario run, test, verify and the rest job inspect lists) returns its state, tally and timing. Other jobs, or details: true, return their state, full result and any tally, with process groups available in job inspect. Use it instead of polling job inspect in a sleep loop; godot-dev wait matches log lines instead. A terminal job is a successful wait even if the job failed. Read its state for the verdict. If the wait times out, it fails with JOB_WAIT_TIMEOUT and reports the job’s current state, slot wait if present, and the command to resume waiting. The default is ${DEFAULT_WAIT_SECONDS} s. In a shell tool, set the tool’s timeout above the wait timeout, or pass a shorter --timeout.`,
   schema: z
     .object({
       id: jobId,
