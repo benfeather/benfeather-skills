@@ -12,8 +12,8 @@ import { memoryPool, repositoryPool, type Pool } from './slot-pool.ts'
 
 /** The engine step's outcome: its slots and memory grants, if taken, and its waits. */
 export type EngineGrants = Readonly<{
-  slots: PoolGrant | undefined
-  memory: PoolGrant | undefined
+  slots?: PoolGrant
+  memory?: PoolGrant
   waitedMs: number
 }>
 
@@ -45,7 +45,7 @@ const takeOf = (
  */
 export async function takeEngines(step: AdmissionStep): Promise<EngineGrants> {
   const { engines } = step.run
-  if (engines.length === 0) return { slots: undefined, memory: undefined, waitedMs: 0 }
+  if (engines.length === 0) return { waitedMs: 0 }
   const { caller, parent, place } = step
   const claim = engines.reduce((sum, engine) => sum + engine.memory.claimBytes, 0)
   const memoryOf = memoryPool(limitOf(engines), place)

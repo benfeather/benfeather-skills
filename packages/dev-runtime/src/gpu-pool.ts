@@ -7,7 +7,7 @@ import { join } from 'node:path'
 
 import { gib, gigabytes } from './memory.ts'
 import { refusalError } from './refusal.ts'
-import { gpuHeldVariable, poolsRoot, type Pool } from './slot-pool.ts'
+import { poolsRoot, type Pool } from './slot-pool.ts'
 
 /** The variable that sets the GPU lease's size: how many drawn runs share the card. */
 export const gpuSlotsVariable = 'GODOT_DEV_GPU_SLOTS'
@@ -110,7 +110,6 @@ export function gpuPool(sized: GpuSize = gpuSize(), root: string = poolsRoot()):
     size,
     source,
     unsized: 2,
-    variable: gpuHeldVariable,
     wanted: () => 'the GPU',
     amount: String,
     kind: 'gpu',

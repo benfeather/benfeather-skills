@@ -9,16 +9,8 @@ import type { Job } from './jobs.ts'
 import { settleBudget, type OwnBudget } from './pool-budget.ts'
 import { readRecord, type SlotHolder } from './pool-record.ts'
 import { processRecord } from './process-record.ts'
-import { memoryHeldVariable, poolsRoot, type Measure, type Pool } from './slot-pool.ts'
+import type { Measure } from './slot-pool.ts'
 import type { Workspace } from './workspace.ts'
-
-/** The live grant a launch's parent holds of `pool`, which its processes inherit through `env`. */
-export function inherited(
-  pool: Pick<Pool, 'directory' | 'variable'>,
-  env: Readonly<Record<string, string | undefined>> | undefined,
-): SlotHolder | undefined {
-  return liveGrant(pool.directory, env?.[pool.variable] ?? process.env[pool.variable])
-}
 
 /** The live holder record `token` names in the pool at `directory`, if any. */
 export function liveGrant(directory: string, token: string | undefined): SlotHolder | undefined {
@@ -58,18 +50,6 @@ export const ownedBy = (record: SlotHolder, pid: number): SlotHolder => ({
   ...record,
   ...processRecord(pid),
 })
-
-/**
- * Whether a launch whose processes see `env` (else this process's environment) runs inside a live
- * memory claim: an engine's, which waits for nothing, so a launch inside it takes what is free or
- * fails RESOURCE_BUSY at once.
- */
-export function inMemoryClaim(
-  env: Readonly<Record<string, string | undefined>> | undefined = process.env,
-): boolean {
-  const claims = { directory: join(poolsRoot(), 'memory'), variable: memoryHeldVariable }
-  return inherited(claims, env) !== undefined
-}
 
 /** The note of a launch that wants more than the whole pool. */
 export const capNote = (operation: string, count: number, { size, amount }: Measure): string =>

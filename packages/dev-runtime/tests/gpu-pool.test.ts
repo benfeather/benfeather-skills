@@ -3,17 +3,10 @@ import { join } from 'node:path'
 
 import { afterEach, expect, it, vi } from 'vitest'
 
-import {
-  gpuPool,
-  gpuSize,
-  parseCardMemory,
-  poolStatus,
-  runVramBytes,
-  takeSlots,
-  withGpu,
-  type SlotHolder,
-} from '../src/index.ts'
+import { gpuSize, parseCardMemory, runVramBytes } from '../src/gpu-pool.ts'
+import { gpuPool, poolStatus, type Caller, type SlotHolder } from '../src/index.ts'
 import { processIdentity } from '../src/process-identity.ts'
+import { caller, hold, type Holding } from './admission-support.ts'
 import { checkout, until } from './fixtures.ts'
 import './pools.ts'
 
@@ -50,24 +43,33 @@ function olderHolder(slots: number, folder: 'holders' | 'waiting' = 'holders'): 
   writeFileSync(join(holders, `${holder.token}.json`), JSON.stringify(holder))
 }
 
-/** A picture run that holds its slot until `release` is called. */
-function holdPicture(ws: ReturnType<typeof repo>) {
-  let release = () => {}
-  let holding = false
-  const done = withGpu(ws, 'gpu', { operation: 'scene shot' }, () => {
-    holding = true
-    return new Promise<void>((resolve) => {
-      release = resolve
-    })
+/** A root caller sizing the GPU lease by the process's GODOT_DEV_GPU_SLOTS, waiting `waitMs`. */
+const root = (waitMs: number): Caller => ({
+  ...caller({ rest: { waitMs } }),
+  env: { ...process.env },
+})
+
+/** A turn on the GPU for `operation`, held until released: the whole lease when timed. */
+const turn = (
+  ws: ReturnType<typeof repo>,
+  operation: string,
+  options: Readonly<{ timed?: boolean; waitMs?: number }> = {},
+): Holding =>
+  hold(ws, {
+    operation,
+    render: 'gpu',
+    timed: options.timed === true,
+    engines: [],
+    readsImport: false,
+    queue: 'wait',
+    inside: root(options.waitMs ?? 60_000),
   })
-  return {
-    done,
-    held: () => holding,
-    release: () => {
-      release()
-    },
-  }
-}
+
+/** A picture run that holds its slot until released. */
+const holdPicture = (ws: ReturnType<typeof repo>): Holding => turn(ws, 'scene shot')
+
+/** A picture's turn that takes a free slot or fails at once. */
+const tryPicture = (ws: ReturnType<typeof repo>): Holding => turn(ws, 'scene shot', { waitMs: 0 })
 
 it("nvidia-smi's total memory reads as bytes of the first card", () => {
   expect(parseCardMemory('16376\n')).toBe(16376 * mib)
@@ -115,26 +117,23 @@ it('a lease of 4 draws four pictures at once, and a timed run waits for them all
   vi.spyOn(console, 'error').mockImplementation(() => {})
   const ws = repo()
   const pictures = [holdPicture(ws), holdPicture(ws), holdPicture(ws), holdPicture(ws)]
-  await until(() => pictures.every((p) => p.held()))
+  await Promise.all(pictures.map((picture) => picture.ready))
   expect(poolStatus(gpuPool()).held).toBe(4)
-  let timedHeld: number | undefined
-  const timed = withGpu(ws, 'gpu', { operation: 'scenario run', timed: true }, () => {
-    timedHeld = poolStatus(gpuPool()).held
-    return Promise.resolve()
-  })
+  const timed = turn(ws, 'scenario run', { timed: true })
   await until(() => poolStatus(gpuPool()).waiting.length === 1)
-  for (const picture of pictures.slice(0, 3)) picture.release()
-  await Promise.all(pictures.slice(0, 3).map((p) => p.done))
-  expect(timedHeld).toBeUndefined()
-  pictures[3]?.release()
-  await timed
-  expect(timedHeld).toBe(4)
+  await Promise.all(pictures.slice(0, 3).map((picture) => picture.release()))
+  expect(timed.granted()).toBe(false)
+  await pictures[3]?.release()
+  await timed.ready
+  expect(poolStatus(gpuPool()).held).toBe(4)
+  await timed.release()
 })
 
 it("a timed run's record holds the whole lease for a launch that sizes it otherwise, and an older build's sees it full", async () => {
   vi.stubEnv('GODOT_DEV_GPU_SLOTS', '3')
   const ws = repo()
-  const timed = await takeSlots(ws, gpuPool().size, { pool: gpuPool(), operation: 'scenario run' })
+  const timed = turn(ws, 'scenario run', { timed: true })
+  await timed.ready
   const holders = join(gpuPool().directory, 'holders')
   const [file] = readdirSync(holders)
   const written = JSON.parse(readFileSync(join(holders, String(file)), 'utf8')) as SlotHolder
@@ -142,10 +141,8 @@ it("a timed run's record holds the whole lease for a launch that sizes it otherw
   expect(written).toMatchObject({ slots: 3, of: 3 })
   vi.stubEnv('GODOT_DEV_GPU_SLOTS', '5')
   expect(poolStatus(gpuPool()).free).toBe(0)
-  await expect(
-    takeSlots(ws, 1, { pool: gpuPool(), operation: 'scene shot', waitMs: 0 }),
-  ).rejects.toMatchObject({ code: 'RESOURCE_BUSY' })
-  timed.release()
+  await expect(tryPicture(ws).ready).rejects.toMatchObject({ code: 'RESOURCE_BUSY' })
+  await timed.release()
   expect(poolStatus(gpuPool()).held).toBe(0)
 })
 
@@ -154,37 +151,34 @@ it("an older build's timed run, both of its lease of 2, still keeps a larger lea
   const ws = repo()
   olderHolder(2)
   expect(poolStatus(gpuPool()).held).toBe(4)
-  await expect(
-    takeSlots(ws, 1, { pool: gpuPool(), operation: 'scene shot', waitMs: 0 }),
-  ).rejects.toMatchObject({ code: 'RESOURCE_BUSY' })
+  await expect(tryPicture(ws).ready).rejects.toMatchObject({ code: 'RESOURCE_BUSY' })
 })
 
 it("an older build's picture takes one slot of a larger lease, so three more draw beside it", async () => {
   vi.stubEnv('GODOT_DEV_GPU_SLOTS', '4')
   const ws = repo()
   olderHolder(1)
-  const grants = [
-    await takeSlots(ws, 1, { pool: gpuPool(), operation: 'scene shot', waitMs: 0 }),
-    await takeSlots(ws, 1, { pool: gpuPool(), operation: 'scene shot', waitMs: 0 }),
-    await takeSlots(ws, 1, { pool: gpuPool(), operation: 'scene shot', waitMs: 0 }),
-  ]
+  const grants: Holding[] = []
+  // One at a time: a launch that may not wait may not wait for another's lock either.
+  for (let picture = 0; picture < 3; picture += 1) {
+    const grant = tryPicture(ws)
+    await grant.ready
+    grants.push(grant)
+  }
   expect(poolStatus(gpuPool()).held).toBe(4)
-  await expect(
-    takeSlots(ws, 1, { pool: gpuPool(), operation: 'scene shot', waitMs: 0 }),
-  ).rejects.toMatchObject({ code: 'RESOURCE_BUSY' })
-  for (const grant of grants) grant.release()
+  await expect(tryPicture(ws).ready).rejects.toMatchObject({ code: 'RESOURCE_BUSY' })
+  await Promise.all(grants.map((grant) => grant.release()))
 })
 
 it("a launch sized 3 queues behind an older build's waiter rather than take the slot that waiter needs of its 2", async () => {
   vi.stubEnv('GODOT_DEV_GPU_SLOTS', '3')
   const ws = repo()
-  const held = await takeSlots(ws, 1, { pool: gpuPool(), operation: 'scene shot', waitMs: 0 })
+  const held = tryPicture(ws)
+  await held.ready
   olderHolder(1, 'waiting')
   // A slot of 3 is free beside the waiter's, but by the waiter's count of 2 one more holder fills it.
   for (let round = 0; round < 4; round += 1)
-    await expect(
-      takeSlots(ws, 1, { pool: gpuPool(), operation: 'scene shot', waitMs: 0 }),
-    ).rejects.toMatchObject({ code: 'RESOURCE_BUSY' })
+    await expect(tryPicture(ws).ready).rejects.toMatchObject({ code: 'RESOURCE_BUSY' })
   expect(poolStatus(gpuPool()).held).toBe(1)
-  held.release()
+  await held.release()
 })

@@ -55,7 +55,8 @@ function recordOf(step: AdmissionStep, taken: Taken): AdmissionRecord {
     job: step.request.job?.record.id ?? null,
     checkout: step.ws.root,
     since: new Date().toISOString(),
-    ...(gpu.held === undefined ? {} : { gpu: gpu.held }),
+    // The enclosing GPU grant carries down through a run that does not draw itself, as its slots do.
+    ...optional('gpu', gpu.held ?? parent?.gpu),
     ...optional('slots', engines.slots?.token ?? parent?.slots),
     ...optional('memory', engines.memory?.token ?? parent?.memory),
     lease: run.readsImport || parent?.lease === true,
@@ -117,5 +118,5 @@ export function grantAdmission(step: AdmissionStep, taken: Taken): Granted {
 }
 
 /** `{ [key]: value }`, or nothing for an undefined value. */
-const optional = <K extends string>(key: K, value: string | undefined) =>
+const optional = <K extends string, V>(key: K, value: V | undefined) =>
   value === undefined ? {} : { [key]: value }

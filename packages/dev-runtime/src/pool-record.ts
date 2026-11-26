@@ -29,7 +29,7 @@ export interface SlotHolder {
   readonly job: string | null
   /** When it was granted, or for a waiter when it began to wait: the queue's order. */
   readonly since: string
-  /** The token of the grant it was launched inside (GODOT_DEV_SLOTS_HELD), if any. */
+  /** The token of the enclosing admission's grant it was launched inside, if any. */
   readonly parent?: string
   /**
    * The size it judges the pool by, and where that came from, for a pool every launch must judge by

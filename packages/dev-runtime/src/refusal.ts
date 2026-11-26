@@ -58,7 +58,7 @@ export const ownerOf = (
  * before admission read.
  */
 export function refusalError(
-  // SLOTS_DEADLOCK: takeSlots' nested launches may still queue inside one another.
+  // SLOTS_DEADLOCK: the pool's own check on a waiter queued behind the grant it was launched inside.
   code: RefusalCode | 'SLOTS_DEADLOCK',
   message: string,
   refusal: Refusal,

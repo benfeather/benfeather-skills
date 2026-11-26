@@ -64,25 +64,14 @@ export function poolSize(
   return { size: Math.max(2, Math.floor(cores / 2)), source: `half of ${cores} cores` }
 }
 
-/** A launch's processes inherit its grant through this variable: a nested launch takes none. */
-export const heldVariable = 'GODOT_DEV_SLOTS_HELD'
-
-/** The variable naming the GPU lease grant a launch runs inside. */
-export const gpuHeldVariable = 'GODOT_DEV_GPU_HELD'
-
-/** The variable naming the memory claim a launch runs inside (memory-lease.ts). */
-export const memoryHeldVariable = 'GODOT_DEV_MEMORY_HELD'
-
 /**
- * A pool to take slots of: where its records live, its size and where that came from, the variable
- * a launch's processes inherit a grant through, and what a waiter waits for, for its message (`3 of
- * the 8 engine slots`).
+ * A pool to take slots of: where its records live, its size and where that came from, and what a
+ * waiter waits for, for its message (`3 of the 8 engine slots`).
  */
 export interface Pool {
   readonly directory: string
   readonly size: number
   readonly source: string
-  readonly variable: string
   readonly wanted: (slots: number) => string
   /** An amount of it for messages: a count of slots, or bytes as `24 GB`. */
   readonly amount: (slots: number) => string
@@ -131,7 +120,6 @@ export function repositoryPool(
     directory: poolDirectory(ws, place.root),
     size,
     source,
-    variable: heldVariable,
     wanted: (slots) => `${slots} of the ${size} engine slots`,
     amount: String,
     kind: 'engine',
@@ -303,7 +291,6 @@ export function memoryPool(limitBytes?: number, place: PoolPlace = here()): Pool
     directory,
     size,
     source,
-    variable: memoryHeldVariable,
     wanted: (bytes) =>
       `${memoryAmount(bytes)} of the machine's ${memoryAmount(size)} engine memory${limitBytes === undefined ? '' : ` (its claim; its limit is ${memoryAmount(limitBytes)})`}`,
     amount: memoryAmount,

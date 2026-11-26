@@ -11,8 +11,9 @@ import { join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
-import { newOwner, poolsRoot, prunePools, repositoryPool, takeSlots } from '../src/index.ts'
+import { newOwner, poolsRoot, prunePools, repositoryPool } from '../src/index.ts'
 import { mutex } from '../src/lock-dir.ts'
+import { engineHeld } from './admission-support.ts'
 import { checkout } from './fixtures.ts'
 
 const closing: (() => void)[] = []
@@ -25,7 +26,7 @@ async function usedPool(name: string) {
   const made = checkout(name)
   closing.push(made.close)
   const pool = repositoryPool(made.ws, { slots: 2, source: 'engine.slots' })
-  ;(await takeSlots(made.ws, 1, { operation: 'test', pool })).release()
+  await (await engineHeld(made.ws)).release()
   return { ...made, pool }
 }
 
@@ -67,13 +68,13 @@ it('prunes a pool whose checkout is gone and keeps one whose checkout is there',
 it('keeps a pool whose checkout is gone while a launch holds it, and a launch after a prune makes it again', async () => {
   const made = checkout('held')
   const pool = repositoryPool(made.ws, { slots: 2, source: 'engine.slots' })
-  const grant = await takeSlots(made.ws, 1, { operation: 'test', pool })
+  const grant = await engineHeld(made.ws)
   made.close()
   expect(prunePools()).toEqual([])
   expect(existsSync(pool.directory)).toBe(true)
-  grant.release()
+  await grant.release()
   expect(prunePools()).toHaveLength(1)
-  ;(await takeSlots(made.ws, 1, { operation: 'test', pool })).release()
+  await (await engineHeld(made.ws)).release()
   expect(readFileSync(join(pool.directory, 'root'), 'utf8')).toBe(made.ws.mainRoot)
 })
 
@@ -159,8 +160,7 @@ it('a launch whose checkout it cannot record still runs, and leaves no holder be
   closing.push(made.close)
   const pool = repositoryPool(made.ws, { slots: 2, source: 'engine.slots' })
   mkdirSync(join(pool.directory, 'root'), { recursive: true })
-  const grant = await takeSlots(made.ws, 1, { operation: 'test', pool })
-  grant.release()
+  await (await engineHeld(made.ws)).release()
   expect(readdirSync(join(pool.directory, 'holders'))).toEqual([])
 })
 

@@ -1,3 +1,5 @@
+// The machine's engine memory as admission claims it: one budget across repositories, a strict
+// first-come queue, holders read through a schema, and the budget every record carries.
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -5,19 +7,16 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import {
   gpuPool,
-  memoryLimit,
   memoryPool,
   poolReport,
   poolStatus,
-  repositoryPool,
-  takeSlots,
-  withGpu,
-  withMemory,
-  withSlots,
+  type Caller,
+  type Engine,
   type SlotHolder,
 } from '../src/index.ts'
 import { gib } from '../src/memory.ts'
 import { processRecord } from '../src/process-record.ts'
+import { caller, headless, hold, rootRun } from './admission-support.ts'
 import { checkout, until } from './fixtures.ts'
 
 const closing: (() => void)[] = []
@@ -38,30 +37,23 @@ function repo(name?: string) {
   return made.ws
 }
 
-/** The memory limit of a run of `copies` engine processes of `gb` each. */
-const cap = (gb: number, copies = 1) =>
-  memoryLimit(gb, copies, { setting: 'engine.memoryGB', owner: 'godot-dev' })
+/** A root caller with the process's budget as it stands, slots to spare, waiting `waitMs`. */
+const root = (waitMs = 60_000): Caller => ({
+  ...caller({ rest: { waitMs } }),
+  env: { ...process.env, GODOT_DEV_SLOTS: '16', GODOT_DEV_GPU_SLOTS: '2' },
+})
 
-/** A claim of `gb` held until released, as a running engine holds one. */
-const hold = (ws: ReturnType<typeof repo>, gb: number, operation = 'test') =>
-  takeSlots(ws, gb * gib, { pool: memoryPool(), operation })
+/** `copies` engines claiming `gb` each. */
+const engines = (gb: number, copies = 1): Engine[] =>
+  Array.from({ length: copies }, () => headless(gb))
 
-/** A claim taken through withMemory, settling once granted, and released when `done` resolves. */
-function claim(
-  ws: ReturnType<typeof repo>,
-  limit: ReturnType<typeof cap>,
-  options: Parameters<typeof withMemory>[2],
-) {
-  const state = { granted: false, finish: () => {} }
-  const done = new Promise<void>((resolve) => {
-    state.finish = resolve
-  })
-  const settled = withMemory(ws, limit, options, async () => {
-    state.granted = true
-    await done
-  })
-  return { state, settled }
-}
+/** A run of `copies` engines of `gb` each for `operation`, held until released. */
+const claim = (ws: ReturnType<typeof repo>, gb: number, operation = 'test', copies = 1) =>
+  hold(ws, rootRun(operation, engines(gb, copies), root()))
+
+/** A run of one `gb` engine that takes what is free or fails at once. */
+const tryClaim = (ws: ReturnType<typeof repo>, gb: number) =>
+  hold(ws, rootRun('test', engines(gb), root(0)))
 
 /** A holder record of the memory pool, written as another process would. */
 function writeHolder(record: Partial<SlotHolder> & Pick<SlotHolder, 'pid' | 'identity'>) {
@@ -77,109 +69,63 @@ function writeHolder(record: Partial<SlotHolder> & Pick<SlotHolder, 'pid' | 'ide
 it('the incident: a 24 GB scenario waits behind two 6 GB tests, naming both, and runs once they end', async () => {
   const ws = repo()
   const said = vi.spyOn(console, 'error').mockImplementation(() => {})
-  const tests = [await hold(ws, 6, 'test'), await hold(ws, 6, 'gut')]
-  const scenario = claim(ws, cap(6, 4), { operation: 'scenario run' })
+  const tests = [claim(ws, 6, 'test'), claim(ws, 6, 'gut')]
+  await Promise.all(tests.map((test) => test.ready))
+  const scenario = claim(ws, 6, 'scenario run', 4)
   await until(() => poolStatus(memoryPool()).waiting.length === 1)
-  expect(scenario.state.granted).toBe(false)
-  const notice = String(said.mock.calls[0]?.[0])
+  expect(scenario.granted()).toBe(false)
+  const notice = said.mock.calls.map(String).find((call) => call.includes('engine memory'))
   expect(notice).toContain("24 GB of the machine's 26.5 GB engine memory")
   expect(notice).toMatch(/test \(pid \d+, since .+\) in the main checkout: 6 GB/u)
   expect(notice).toMatch(/gut \(pid \d+, since .+\) in the main checkout: 6 GB/u)
-  for (const test of tests) test.release()
-  await until(() => scenario.state.granted)
-  scenario.state.finish()
-  await scenario.settled
+  await Promise.all(tests.map((test) => test.release()))
+  await scenario.ready
+  await scenario.release()
   expect(poolStatus(memoryPool()).held).toBe(0)
 })
 
 it('two repositories claim from one budget', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  const held = await hold(repo('pests'), 20)
-  const other = claim(repo('other'), cap(10), { operation: 'test' })
+  const held = claim(repo('pests'), 20)
+  await held.ready
+  const other = claim(repo('other'), 10)
   await until(() => poolStatus(memoryPool()).waiting.length === 1)
-  expect(other.state.granted).toBe(false)
-  held.release()
-  await until(() => other.state.granted)
-  other.state.finish()
-  await other.settled
-})
-
-it('a launch inside a wrapper claims its whole cap itself; the wrapper claims nothing', async () => {
-  const ws = repo()
-  const pool = repositoryPool(ws, { slots: 2, source: 'engine.slots' })
-  await withSlots(ws, 1, { pool, operation: 'render run' }, async (env) => {
-    expect(poolStatus(memoryPool()).held).toBe(0)
-    const held = await withMemory(ws, cap(6, 4), { env, operation: 'scenario run' }, () =>
-      Promise.resolve(poolStatus(memoryPool()).held),
-    )
-    expect(held).toBe(24 * gib)
-  })
-})
-
-/** A capped test run in `ws`, as godot-dev's test launches it inside its slot. */
-const runTest =
-  (ws: ReturnType<typeof repo>) => (env: Readonly<Record<string, string | undefined>>) =>
-    withMemory(ws, cap(6), { env, operation: 'test' }, () => Promise.resolve('ran'))
-
-it("a child waiting for memory inside a wrapper waits in memory's queue, not the full slot pool's, and runs when it frees", async () => {
-  const ws = repo()
-  vi.spyOn(console, 'error').mockImplementation(() => {})
-  const pool = repositoryPool(ws, { slots: 1, source: 'engine.slots' })
-  const memory = await hold(ws, 24, 'scenario run')
-  await withSlots(ws, 1, { pool, operation: 'render run' }, async (wrapperEnv) => {
-    const child = withSlots(ws, 1, { pool, env: wrapperEnv, operation: 'test' }, runTest(ws))
-    await until(() => poolStatus(memoryPool()).waiting.length === 1)
-    expect(poolStatus(pool).waiting).toHaveLength(0)
-    memory.release()
-    expect(await child).toBe('ran')
-  })
+  expect(other.granted()).toBe(false)
+  await held.release()
+  await other.ready
+  await other.release()
 })
 
 it('a run holding the whole GPU and waiting for memory is granted when the memory holder exits', async () => {
   const ws = repo()
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  const memory = await hold(ws, 24, 'scenario run')
-  let ran = false
-  const timed = withGpu(ws, 'gpu', { timed: true, operation: 'engine run' }, (env) =>
-    withMemory(ws, cap(6), { env, operation: 'engine run' }, () => {
-      ran = true
-      return Promise.resolve()
-    }),
-  )
+  const memory = claim(ws, 24, 'scenario run')
+  await memory.ready
+  const timed = hold(ws, {
+    ...rootRun('engine run', engines(6), root()),
+    render: 'gpu',
+    timed: true,
+  })
   await until(() => poolStatus(memoryPool()).waiting.length === 1)
   expect(poolStatus(gpuPool()).held).toBe(gpuPool().size)
-  memory.release()
-  await timed
-  expect(ran).toBe(true)
-})
-
-it('a launch inside a memory claim that would queue for the GPU fails RESOURCE_BUSY at once', async () => {
-  const ws = repo()
-  const gpu = await takeSlots(ws, 2, { pool: gpuPool(), operation: 'scenario run' })
-  const started = performance.now()
-  const nested = withMemory(ws, cap(6), { operation: 'engine run' }, (env) =>
-    withGpu(ws, 'gpu', { env, waitMs: 60_000, operation: 'render' }, () => Promise.resolve()),
-  )
-  await expect(nested).rejects.toMatchObject({ code: 'RESOURCE_BUSY' })
-  expect(performance.now() - started).toBeLessThan(5000)
-  gpu.release()
+  await memory.release()
+  await timed.ready
+  await timed.release()
 })
 
 it("a dead holder's memory is free at the next try", async () => {
   const ws = repo()
   const { pid } = Bun.spawnSync(['true'])
   writeHolder({ pid, identity: 'gone', slots: 26 * gib })
-  await expect(withMemory(ws, cap(6), { waitMs: 0 }, () => Promise.resolve('ran'))).resolves.toBe(
-    'ran',
-  )
+  const run = tryClaim(ws, 6)
+  await expect(run.ready).resolves.toMatchObject({ waitedMs: 0 })
+  await run.release()
 })
 
 it('a live holder with a malformed amount holds the whole budget, and doctor shows it', async () => {
   const ws = repo()
   writeHolder({ ...processRecord(process.pid), slots: 'lots' as unknown as number })
-  await expect(
-    withMemory(ws, cap(1), { waitMs: 0 }, () => Promise.resolve()),
-  ).rejects.toMatchObject({ code: 'RESOURCE_BUSY' })
+  await expect(tryClaim(ws, 1).ready).rejects.toMatchObject({ code: 'RESOURCE_BUSY' })
   expect(poolReport(ws, memoryPool())).toMatchObject({
     held: memoryPool().size,
     holders: [{ operation: 'engine run', amount: '26.5 GB' }],
@@ -189,81 +135,85 @@ it('a live holder with a malformed amount holds the whole budget, and doctor sho
 it('a later claim that fits does not pass a queued one that does not', async () => {
   const ws = repo()
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  const test = await hold(ws, 6, 'test')
-  const scenario = claim(ws, cap(6, 4), { operation: 'scenario run' })
+  const test = claim(ws, 6, 'test')
+  await test.ready
+  const scenario = claim(ws, 6, 'scenario run', 4)
   await until(() => poolStatus(memoryPool()).waiting.length === 1)
-  const later = claim(ws, cap(6), { operation: 'test' })
+  const later = claim(ws, 6, 'test')
   await until(() => poolStatus(memoryPool()).waiting.length === 2)
-  test.release()
-  await until(() => scenario.state.granted)
-  expect(later.state.granted).toBe(false)
-  scenario.state.finish()
-  await until(() => later.state.granted)
-  later.state.finish()
-  await Promise.all([scenario.settled, later.settled])
+  await test.release()
+  await scenario.ready
+  expect(later.granted()).toBe(false)
+  await scenario.release()
+  await later.ready
+  await later.release()
 })
 
 it('a claim over the whole budget takes all of it, with a note, and runs alone', async () => {
   const ws = repo()
-  const grant = await hold(ws, 32, 'scenario run')
-  expect(grant.note).toContain('it took all of it, so it runs alone')
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const grant = claim(ws, 32, 'scenario run')
+  expect((await grant.ready).note).toContain('it took all of it, so it runs alone')
   expect(poolStatus(memoryPool()).free).toBe(0)
-  grant.release()
+  await grant.release()
 })
 
-it('an uncapped run claims nothing, and a budget of 0 claims no memory', async () => {
+it('a budget of 0 turns admission off: a run claims no memory, its record saying so', async () => {
   const ws = repo()
-  const holders = () => Promise.resolve(poolStatus(memoryPool()).holders)
-  expect(await withMemory(ws, undefined, {}, holders)).toEqual([])
   process.env['GODOT_DEV_MEMORY_BUDGET_GB'] = '0'
-  expect(await withMemory(ws, cap(6), {}, holders)).toMatchObject([
+  const run = claim(ws, 6)
+  await run.ready
+  expect(poolStatus(memoryPool()).holders).toMatchObject([
     { slots: 0, budget: { size: 0, off: true } },
   ])
+  await run.release()
 })
 
 it('strict FIFO: once memory frees, a new claim that fits waits for the queued head that also fits', async () => {
   const ws = repo()
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  const big = await hold(ws, 20, 'scenario run')
-  const head = claim(ws, cap(10), { operation: 'test' })
+  const big = claim(ws, 20, 'scenario run')
+  await big.ready
+  const head = claim(ws, 10, 'test')
   await until(() => poolStatus(memoryPool()).waiting.length === 1)
   const order: string[] = []
-  const noteGrant = async (state: Readonly<{ granted: boolean }>, name: string) => {
-    await until(() => state.granted)
+  const noteGrant = async (granted: Promise<unknown>, name: string) => {
+    await granted
     order.push(name)
   }
-  const headGranted = noteGrant(head.state, 'head')
-  big.release()
-  const later = claim(ws, cap(6), { operation: 'gut' })
-  await Promise.all([headGranted, noteGrant(later.state, 'later')])
+  const headGranted = noteGrant(head.ready, 'head')
+  await big.release()
+  const later = claim(ws, 6, 'gut')
+  await Promise.all([headGranted, noteGrant(later.ready, 'later')])
   expect(order).toEqual(['head', 'later'])
-  head.state.finish()
-  later.state.finish()
-  await Promise.all([head.settled, later.settled])
+  await Promise.all([head.release(), later.release()])
 })
 
 it("a caller without a budget of its own judges the pool by its live holders' budget", async () => {
   const ws = repo()
   process.env['GODOT_DEV_MEMORY_BUDGET_GB'] = '16'
-  const held = await hold(ws, 16, 'scenario run')
+  const held = claim(ws, 16, 'scenario run')
+  await held.ready
   delete process.env['GODOT_DEV_MEMORY_BUDGET_GB']
   expect(memoryPool().size).toBe(16 * gib)
-  await expect(
-    withMemory(ws, cap(6), { waitMs: 0 }, () => Promise.resolve()),
-  ).rejects.toMatchObject({ code: 'RESOURCE_BUSY' })
-  held.release()
+  await expect(tryClaim(ws, 6).ready).rejects.toMatchObject({ code: 'RESOURCE_BUSY' })
+  await held.release()
 })
 
 it('a caller whose budget differs from the live holders’ fails BUDGET_CONFLICT', async () => {
   const ws = repo()
   process.env['GODOT_DEV_MEMORY_BUDGET_GB'] = '16'
-  const held = await hold(ws, 6, 'scenario run')
+  const held = claim(ws, 6, 'scenario run')
+  await held.ready
   process.env['GODOT_DEV_MEMORY_BUDGET_GB'] = '26.5'
-  await expect(
-    withMemory(ws, cap(6), { waitMs: 0 }, () => Promise.resolve()),
-  ).rejects.toMatchObject({ code: 'BUDGET_CONFLICT', message: /16 GB.*26\.5 GB|26\.5 GB.*16 GB/u })
-  held.release()
-  await expect(withMemory(ws, cap(6), {}, () => Promise.resolve('ran'))).resolves.toBe('ran')
+  await expect(tryClaim(ws, 6).ready).rejects.toMatchObject({
+    code: 'BUDGET_CONFLICT',
+    message: /16 GB.*26\.5 GB|26\.5 GB.*16 GB/u,
+  })
+  await held.release()
+  const after = tryClaim(ws, 6)
+  await after.ready
+  await after.release()
 })
 
 it('a budget that is not a finite number of gigabytes of at least 0 is refused', () => {
@@ -279,23 +229,22 @@ it('a record that is valid JSON but no record is ignored, not thrown on', async 
   mkdirSync(holders, { recursive: true })
   writeFileSync(join(holders, 'null.json'), 'null')
   writeFileSync(join(holders, 'list.json'), '[1, 2]')
-  await expect(withMemory(ws, cap(6), { waitMs: 0 }, () => Promise.resolve('ran'))).resolves.toBe(
-    'ran',
-  )
+  const run = tryClaim(ws, 6)
+  await expect(run.ready).resolves.toMatchObject({ waitedMs: 0 })
+  await run.release()
 })
 
 it('a live holder whose record lacks its amount entirely still holds the whole budget', async () => {
   const ws = repo()
   writeHolder({ ...processRecord(process.pid), slots: undefined as unknown as number })
-  await expect(
-    withMemory(ws, cap(1), { waitMs: 0 }, () => Promise.resolve()),
-  ).rejects.toMatchObject({ code: 'RESOURCE_BUSY' })
+  await expect(tryClaim(ws, 1).ready).rejects.toMatchObject({ code: 'RESOURCE_BUSY' })
 })
 
 it('a launch joins the queue after every waiter already in it, whatever their clocks say', async () => {
   const ws = repo()
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  const big = await hold(ws, 20, 'scenario run')
+  const big = claim(ws, 20, 'scenario run')
+  await big.ready
   const waiting = join(memoryPool().directory, 'waiting')
   mkdirSync(waiting, { recursive: true })
   const early = join(waiting, 'early.json')
@@ -313,13 +262,12 @@ it('a launch joins the queue after every waiter already in it, whatever their cl
       since,
     }),
   )
-  const later = claim(ws, cap(6), { operation: 'gut' })
+  const later = claim(ws, 6, 'gut')
   await until(() => poolStatus(memoryPool()).waiting.length === 2)
-  big.release()
+  await big.release()
   await Bun.sleep(600)
-  expect(later.state.granted).toBe(false)
+  expect(later.granted()).toBe(false)
   rmSync(early)
-  await until(() => later.state.granted)
-  later.state.finish()
-  await later.settled
+  await later.ready
+  await later.release()
 })

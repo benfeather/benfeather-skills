@@ -25,11 +25,8 @@ export type { Result } from './result.ts'
 
 export {
   describeHolders,
-  gpuHeldVariable,
   memoryBudgetVariable,
-  memoryHeldVariable,
   memoryPool,
-  heldVariable,
   poolDirectory,
   poolReport,
   poolsRoot,
@@ -40,17 +37,10 @@ export {
 export type { Measure, Pool, PoolStatus, SizeSetting } from './slot-pool.ts'
 export { before, readRecord, reap, sum } from './pool-record.ts'
 export type { PoolRecord, SlotHolder } from './pool-record.ts'
-export { inheritsGrant, sayNote, takeSlots, withSlots } from './slots.ts'
 export { prunePools } from './pool-prune.ts'
-export { inMemoryClaim } from './slot-holder.ts'
-export type { SlotGrant, SlotOptions } from './slots.ts'
 export { parseSlotWait, slotWaitVariable } from './slot-wait.ts'
-export { heldSlotRefusal, withGpu } from './gpu-lease.ts'
-export { withMemory, type MemoryGrant } from './memory-lease.ts'
-export type { GpuOptions } from './gpu-lease.ts'
 export { holdsGpu } from './gpu-use.ts'
-export { gpuPool, gpuSize, gpuSlotsVariable, parseCardMemory, runVramBytes } from './gpu-pool.ts'
-export type { GpuSize } from './gpu-pool.ts'
+export { gpuPool } from './gpu-pool.ts'
 export { describeWait } from './wait-description.ts'
 export { admit } from './admission.ts'
 export type {
@@ -78,13 +68,8 @@ export type { AdmittedOptions } from './admitted-run.ts'
 export { localMachine } from './local-machine.ts'
 export { probeCard } from './gpu-card.ts'
 
-export {
-  assertFloorReachable,
-  assertMemoryRoom,
-  awaitMemoryFloor,
-  thisMachine,
-} from './memory-floor.ts'
-export type { FloorWaitOptions, MemoryMachine } from './memory-floor.ts'
+export { assertFloorReachable } from './memory-floor.ts'
+export type { MemoryMachine } from './memory-floor.ts'
 export {
   availableBytes,
   gib,

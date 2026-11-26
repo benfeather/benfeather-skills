@@ -4,15 +4,22 @@
 import { afterEach } from 'vitest'
 
 import {
+  admit,
   Job,
   jobVariable,
+  type Admission,
   type Caller,
   type Engine,
   type Run,
   type Workspace,
 } from '../src/index.ts'
 import { gib } from '../src/memory.ts'
-import { fakeMachine, type FakeMachineOptions } from '../src/testing.ts'
+import {
+  fakeMachine,
+  heldLaunch,
+  type FakeMachineOptions,
+  type HeldLaunch,
+} from '../src/testing.ts'
 import { checkout } from './fixtures.ts'
 
 const closing: (() => void)[] = []
@@ -85,3 +92,31 @@ export function parked(): { wait: Promise<void>; free: () => void } {
 
 /** A run whose grants are held for its launch's call, as admit's call overload takes it. */
 export type CallRun = Run & Readonly<{ holder?: 'call' }>
+
+/** An admission another run holds: whether it is granted yet, its grant, and its release. */
+export type Holding = HeldLaunch
+
+/** Admits `run` in `ws` and holds it, as another process's running engine does, until released. */
+export const hold = (ws: Workspace, run: CallRun): Holding =>
+  heldLaunch((launch) => admit(ws, run, launch))
+
+/** A root run of `engines` for `operation` in `inside`, waiting its turn. */
+export const rootRun = (
+  operation: string,
+  engines: readonly Engine[],
+  inside: Admission | Caller,
+): CallRun => ({ operation, engines, readsImport: false, queue: 'wait', inside })
+
+/** A root caller of `ws`'s pool of 2, as godot-dev's engine.slots sizes it. */
+const slotsCaller = (): Caller => ({
+  ...caller(),
+  env: { GODOT_DEV_GPU_SLOTS: '2', GODOT_DEV_MEMORY_BUDGET_GB: '8' },
+  slots: { slots: 2, source: 'engine.slots' },
+})
+
+/** One headless engine run in `ws` held until released, once granted. */
+export async function engineHeld(ws: Workspace, operation = 'test'): Promise<Holding> {
+  const holding = hold(ws, rootRun(operation, [headless()], slotsCaller()))
+  await holding.ready
+  return holding
+}

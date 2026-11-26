@@ -1,16 +1,22 @@
-import { existsSync, mkdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { heartbeatWatches } from '../src/heartbeat-watches.ts'
 import { heartbeatTiming } from '../src/heartbeat.ts'
-import { repositoryPool, takeSlots, type SlotHolder } from '../src/index.ts'
-import { reap } from '../src/pool-record.ts'
-import { processIdentity } from '../src/process-identity.ts'
+import { processIdentity, reap, repositoryPool, type SlotHolder } from '../src/index.ts'
+import { engineHeld } from './admission-support.ts'
 import { checkout } from './fixtures.ts'
 import { elsewhere, staleLater } from './foreign-job.ts'
-import './pools.ts'
 
 const closing: (() => void)[] = []
 afterEach(() => {
@@ -55,10 +61,10 @@ describe('beating', () => {
 
   it('a slot holder records its pid namespace and beats its record while it holds', async () => {
     const { ws, pool: slots } = pool()
-    const grant = await takeSlots(ws, 1, { pool: slots, operation: 'engine run' })
+    const grant = await engineHeld(ws, 'engine run')
     try {
-      const token = String(grant.env[slots.variable])
-      const file = join(slots.directory, 'holders', `${token}.json`)
+      const [name] = readdirSync(join(slots.directory, 'holders'))
+      const file = join(slots.directory, 'holders', String(name))
       const record = JSON.parse(await Bun.file(file).text()) as { namespace?: string }
       expect(record.namespace).toBeTruthy()
       const long = new Date(Date.now() - 10 * 60_000)
@@ -66,7 +72,7 @@ describe('beating', () => {
       vi.advanceTimersByTime(heartbeatTiming.beatMs)
       expect(statSync(file).mtimeMs).toBeGreaterThan(Date.now() - heartbeatTiming.beatMs)
     } finally {
-      grant.release()
+      await grant.release()
     }
   })
 })

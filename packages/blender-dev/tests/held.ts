@@ -11,7 +11,7 @@ import {
   type Run,
   type Workspace,
 } from 'dev-runtime'
-import { fakeMachine, type FakeMachineOptions } from 'dev-runtime/testing'
+import { fakeMachine, heldLaunch, type FakeMachineOptions } from 'dev-runtime/testing'
 
 import { blenderCaller, blenderPool } from '../src/limits.ts'
 
@@ -34,8 +34,6 @@ export type HeldRun = Partial<Omit<Run, 'holder' | 'inside'>> & Readonly<{ opera
  * given. Resolves once granted; settles with the admission's refusal should it be refused.
  */
 export async function hold(ws: Workspace, run: HeldRun, inside?: Admission): Promise<Held> {
-  const granted = Promise.withResolvers<Admission>()
-  const done = Promise.withResolvers<void>()
   const declared = {
     engines: [],
     readsImport: false,
@@ -43,25 +41,8 @@ export async function hold(ws: Workspace, run: HeldRun, inside?: Admission): Pro
     ...run,
     inside: inside ?? blenderCaller(ws, { env: process.env, machine: testMachine() }),
   } as const
-  const running = admit(ws, declared, async (held) => {
-    granted.resolve(held)
-    await done.promise
-  })
-  void (async () => {
-    try {
-      await running
-    } catch (error) {
-      granted.reject(error)
-    }
-  })()
-  const held = await granted.promise
-  return {
-    held,
-    release: async () => {
-      done.resolve()
-      await running
-    },
-  }
+  const launch = heldLaunch((held) => admit(ws, declared, held))
+  return { held: await launch.ready, release: launch.release }
 }
 
 /** Holds every slot of the repository's engine pool for `operation` until released. */

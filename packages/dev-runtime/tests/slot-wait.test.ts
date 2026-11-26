@@ -6,15 +6,16 @@ import { afterEach, expect, it, vi } from 'vitest'
 import {
   Job,
   ToolError,
-  gpuPool,
   newOwner,
   poolStatus,
   releaseLock,
   repositoryPool,
   slotWaitVariable,
   takeLock,
-  takeSlots,
+  type Caller,
+  type Workspace,
 } from '../src/index.ts'
+import { caller, headless, hold, rootRun, type CallRun, type Holding } from './admission-support.ts'
 import { checkout, until } from './fixtures.ts'
 
 const closing: (() => void)[] = []
@@ -42,11 +43,36 @@ function setup(slots: number, realClock = false) {
   }
 }
 
+/** A root caller of a pool of `slots`, waiting `waitMs` (else as its environment says). */
+const root = (
+  slots: number,
+  waitMs: number | undefined,
+  env: Readonly<Record<string, string>> = {},
+): Caller => ({
+  ...caller({ rest: { waitMs, slots: { slots, source: 'engine.slots' } } }),
+  env: { GODOT_DEV_GPU_SLOTS: '2', GODOT_DEV_MEMORY_BUDGET_GB: '8', ...env },
+})
+
+/** `operation`'s run of `count` engines in a pool of `slots`, waiting `waitMs`. */
+const engines = (operation: string, count: number, inside: Caller): CallRun =>
+  rootRun(
+    operation,
+    Array.from({ length: count }, () => headless()),
+    inside,
+  )
+
+/** Holds `run` in `ws` once granted. */
+async function held(ws: Workspace, run: CallRun): Promise<Holding> {
+  const holding = hold(ws, run)
+  await holding.ready
+  return holding
+}
+
 /** The seconds a notice says the launch will still wait. */
 const secondsLeft = (notice: string | undefined): number =>
   Number(/up to (\d+) s more/u.exec(notice ?? '')?.[1])
 
-const later = (ms: number) => {
+const later = (ms: number): void => {
   vi.advanceTimersByTime(ms)
 }
 
@@ -60,49 +86,42 @@ const settled = async (promise: Promise<unknown>): Promise<unknown> => {
 }
 
 it('a launch still waiting names its holders again each minute, with less time left', async () => {
-  const { ws, pool, notices } = setup(1)
-  const held = await takeSlots(ws, 1, { pool, operation: 'verify' })
-  const waiting = takeSlots(ws, 1, { pool, operation: 'periodic', waitMs: 600_000 })
+  const { ws, notices } = setup(1)
+  const verify = await held(ws, engines('verify', 1, root(1, 0)))
+  const waiting = hold(ws, engines('periodic', 1, root(1, 600_000)))
   await until(() => notices('periodic').length === 1)
   later(61_000)
   await until(() => notices('periodic').length === 2)
   const [first, second] = notices('periodic')
   expect(second).toContain(`verify (pid ${String(process.pid)}, since`)
   expect(secondsLeft(second)).toBeLessThan(secondsLeft(first))
-  held.release()
-  ;(await waiting).release()
+  await verify.release()
+  await waiting.ready
+  await waiting.release()
 })
 
 it('a launch says so again as soon as the holders change', async () => {
-  const { ws, pool, notices } = setup(2)
-  const bake = await takeSlots(ws, 1, { pool, operation: 'bake' })
-  const render = await takeSlots(ws, 1, { pool, operation: 'render' })
-  const waiting = takeSlots(ws, 2, { pool, operation: 'changing' })
+  const { ws, notices } = setup(2)
+  const bake = await held(ws, engines('bake', 1, root(2, 0)))
+  const render = await held(ws, engines('render', 1, root(2, 0)))
+  const waiting = hold(ws, engines('changing', 2, root(2, 600_000)))
   await until(() => notices('changing').length === 1)
   expect(notices('changing')[0]).toContain('render (')
-  render.release()
+  await render.release()
   await until(() => notices('changing').length === 2)
   expect(notices('changing')[1]).toContain('bake (')
   expect(notices('changing')[1]).not.toContain('render (')
-  bake.release()
-  ;(await waiting).release()
+  await bake.release()
+  await waiting.ready
+  await waiting.release()
 })
 
 it('a foreground launch fails RESOURCE_BUSY at its limit, naming the holders, and leaves the queue', async () => {
   const { ws, pool, notices } = setup(1)
-  const held = await takeSlots(ws, 1, { pool, operation: 'scenario run' })
-  const waiting = takeSlots(ws, 1, {
-    pool,
-    operation: 'bounded',
-    env: { [slotWaitVariable]: '60' },
-  })
-  const outcome = (async () => {
-    try {
-      return await waiting
-    } catch (error) {
-      return error
-    }
-  })()
+  const scenario = await held(ws, engines('scenario run', 1, root(1, 0)))
+  const outcome = settled(
+    hold(ws, engines('bounded', 1, root(1, undefined, { [slotWaitVariable]: '60' }))).ready,
+  )
   await until(() => notices('bounded').length === 1)
   expect(secondsLeft(notices('bounded')[0])).toBeGreaterThan(0)
   later(61_000)
@@ -113,36 +132,39 @@ it('a foreground launch fails RESOURCE_BUSY at its limit, naming the holders, an
   expect(message).toContain(`scenario run (pid ${String(process.pid)}, since`)
   expect(message).toContain(slotWaitVariable)
   expect(poolStatus(pool).waiting).toEqual([])
-  held.release()
+  await scenario.release()
 })
 
 it('a launch inside a job waits its turn past the foreground limit', async () => {
   const { ws, pool, notices } = setup(1)
-  const held = await takeSlots(ws, 1, { pool, operation: 'verify' })
+  const verify = await held(ws, engines('verify', 1, root(1, 0)))
   const job = new Job(ws, 'unbounded', {})
-  const waiting = takeSlots(ws, 1, { pool, env: { GODOT_DEV_JOB_DIR: job.directory } })
+  const inJob = root(1, undefined, { GODOT_DEV_JOB_DIR: job.directory })
+  const waiting = hold(ws, engines('unbounded', 1, inJob))
   await until(() => notices('unbounded').length === 1)
   expect(notices('unbounded')[0]).toContain('however long')
   later(15 * 60_000)
   await until(() => notices('unbounded').length === 2)
   expect(poolStatus(pool).waiting).toHaveLength(1)
-  held.release()
-  ;(await waiting).release()
+  await verify.release()
+  await waiting.ready
+  await waiting.release()
   job.finish('passed', null)
 })
 
 it('a queued launch is refused once its deadline passes, though the slots come free after it', async () => {
   const { ws, pool } = setup(1, true)
-  const held = await takeSlots(ws, 1, { pool, operation: 'verify' })
+  const verify = await held(ws, engines('verify', 1, root(1, 0)))
   const start = performance.now()
-  const waiting = settled(takeSlots(ws, 1, { pool, operation: 'short', waitMs: 10 }))
+  const waiting = settled(hold(ws, engines('short', 1, root(1, 10))).ready)
   setTimeout(() => {
-    held.release()
+    void verify.release()
   }, 100)
   const outcome = await waiting
   expect(outcome).toMatchObject({ code: 'RESOURCE_BUSY' })
   expect(performance.now() - start).toBeLessThan(200)
   expect(poolStatus(pool).waiting).toEqual([])
+  await verify.release()
 })
 
 it('a launch waits for the admission lock no later than its deadline', async () => {
@@ -153,8 +175,11 @@ it('a launch waits for the admission lock no later than its deadline', async () 
   expect(takeLock(lock, owner)).toBe(true)
   const start = performance.now()
   const outcome = await Promise.race([
-    settled(takeSlots(ws, 1, { pool, operation: 'locked out', waitMs: 50 })),
-    Bun.sleep(1000).then(() => 'still waiting'),
+    settled(hold(ws, engines('locked out', 1, root(1, 50))).ready),
+    (async () => {
+      await Bun.sleep(1000)
+      return 'still waiting'
+    })(),
   ])
   releaseLock(lock, owner.token)
   expect(outcome).toMatchObject({ code: 'RESOURCE_BUSY' })
@@ -163,31 +188,40 @@ it('a launch waits for the admission lock no later than its deadline', async () 
 })
 
 it('each launch behind the same holder says it waits, however many the operation queues', async () => {
-  const { ws, pool, notices } = setup(1)
-  const held = await takeSlots(ws, 1, { pool, operation: 'verify' })
-  const first = settled(takeSlots(ws, 1, { pool, operation: 'gate', waitMs: 0.2 }))
+  const { ws, notices } = setup(1)
+  const verify = await held(ws, engines('verify', 1, root(1, 0)))
+  const first = settled(hold(ws, engines('gate', 1, root(1, 0.2))).ready)
   await until(() => notices('gate').length === 1)
   later(1000)
   expect(await first).toMatchObject({ code: 'RESOURCE_BUSY' })
-  const second = takeSlots(ws, 1, { pool, operation: 'gate', waitMs: 600_000 })
+  const second = hold(ws, engines('gate', 1, root(1, 600_000)))
   await until(() => notices('gate').length === 2)
-  held.release()
-  ;(await second).release()
+  await verify.release()
+  await second.ready
+  await second.release()
 })
 
 it("a job's wait notices go to its slot-wait log, and a GPU wait marks the job waiting for it", async () => {
   const { ws } = setup(1)
-  const gpu = gpuPool()
-  const held = await takeSlots(ws, gpu.size, { pool: gpu, operation: 'render run' })
+  const gpuTurn = (operation: string, inside: Caller, timed: boolean): CallRun => ({
+    ...rootRun(operation, [], inside),
+    render: 'gpu',
+    timed,
+  })
+  const render = await held(ws, gpuTurn('render run', root(1, 0), true))
   const job = new Job(ws, 'drawn', {})
-  const waiting = takeSlots(ws, 1, { pool: gpu, env: { GODOT_DEV_JOB_DIR: job.directory } })
+  const waiting = hold(
+    ws,
+    gpuTurn('drawn', root(1, undefined, { GODOT_DEV_JOB_DIR: job.directory }), false),
+  )
   const log = join(job.directory, 'logs', 'slot-wait.log')
   await until(() => existsSync(log))
   expect(readFileSync(log, 'utf8')).toContain('drawn: waiting its turn, however long, for the GPU')
   expect(job.record.waiting).toMatchObject({ slots: 0, gpu: true })
   expect(job.record.artifacts).toContain(log)
-  held.release()
-  ;(await waiting).release()
+  await render.release()
+  await waiting.ready
+  await waiting.release()
   expect(job.record.waiting).toBeUndefined()
   job.finish('passed', null)
 })
