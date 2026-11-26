@@ -22,7 +22,7 @@ godot-dev help            # every command; `<command> --help` is its documentati
 godot-dev selftest        # godot-dev's own commands against this machine's Godot
 ```
 
-`--json` prints one result, `{version, ok, operation, jobId, data, error}`. Arguments for Godot or the game follow `--`. For long work, use `godot-dev job start` and keep waiting in the foreground with `godot-dev job wait ID` until the job reaches a terminal state. Read the returned job state for its verdict.
+`--json` prints one result, `{version, ok, operation, jobId, data, error}`. Arguments for Godot or the game follow `--`: `engine run` reads Godot's own command line there as Godot does, and `scenario run` passes the game its words unread. For long work, use `godot-dev job start "<operation>" -- <its command line>`, its one form, and keep waiting in the foreground with `godot-dev job wait ID` until the job reaches a terminal state. Read the returned job state for its verdict.
 
 `assets run` runs a converter from the folder `assets.converters` names: a GDScript one in a headless Godot, a Python one as `python3 -I`. A Python converter that imports one of Blender's modules (`bpy`, `bpy_extras`, `bmesh`, `mathutils`) or blender-dev's `blendkit`, on a line of its own (`import bmesh`, `from bpy import data`), runs through `blender-dev run` instead, so it takes blender-dev's engine slot, memory cap and GPU rules; a run that fails fails with blender-dev's error code. Without blender-dev on the PATH it fails `BLENDER_DEV_NOT_FOUND`, naming the `blender-dev run` command to use.
 
