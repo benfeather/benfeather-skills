@@ -7,7 +7,7 @@ import type { MemoryLimit } from './memory.ts'
 import { closeFiles, openLog, readInput } from './process-files.ts'
 import { captureOutput, outputEnd } from './process-output.ts'
 import { childEnvironment, ownProcess, stopSignal } from './process-owner.ts'
-import { controlProcess, stopGroup } from './process-stop.ts'
+import { controlProcess, stopGroup, type ProcessControl } from './process-stop.ts'
 import { ToolError } from './tool-error.ts'
 
 /**
@@ -103,6 +103,37 @@ function ending(
   })
 }
 
+/** A run whose process has ended, with what watched it. */
+interface EndedRun {
+  readonly command: readonly string[]
+  readonly options: ProcessOptions
+  readonly signal: AbortSignal | undefined
+  readonly control: ProcessControl
+}
+
+/**
+ * The result of a run whose process has ended with `output`, or the error that stopped it: over its
+ * memory limit, or aborted when the caller wants no result then.
+ */
+function settle(
+  { command, options, signal, control }: EndedRun,
+  ended: Pick<ProcessResult, 'exitCode' | 'signal'>,
+  output: string,
+): ProcessResult {
+  const overMemory = control.memoryError(ended.exitCode)
+  if (overMemory) throw overMemory
+  if (options.resultOnAbort !== true) signal?.throwIfAborted()
+  const usage = control.usage()
+  return {
+    command,
+    ...ended,
+    output,
+    timedOut: control.timedOut(),
+    log: options.log ?? null,
+    ...(usage ? { usage } : {}),
+  }
+}
+
 /**
  * Runs `command` in its own process group, its output captured and logged, stopped at its timeout,
  * its signal or its memory limit; recorded in its job when it runs in one.
@@ -132,19 +163,7 @@ export async function run(
     stopGroup(child)
     await drain()
     const output = fd === undefined ? captured() : logTail(options.log ?? '', limit)
-    const overMemory = control.memoryError(ended.exitCode)
-    if (overMemory) throw overMemory
-    if (options.resultOnAbort !== true) signal?.throwIfAborted()
-    const timedOut = control.timedOut()
-    const usage = control.usage()
-    return {
-      command,
-      ...ended,
-      output,
-      timedOut,
-      log: options.log ?? null,
-      ...(usage ? { usage } : {}),
-    }
+    return settle({ command, options, signal, control }, ended, output)
   } finally {
     control.dispose()
     stopGroup(child, 'SIGKILL')
