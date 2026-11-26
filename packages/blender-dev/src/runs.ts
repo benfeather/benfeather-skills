@@ -1,26 +1,24 @@
-// One headless Blender run under the machine's controls: the memory floor checked, the GPU lease
-// taken first when it draws on the card, then a slot of the repository's engine pool, then its
-// memory cap claimed of the machine's engine memory, then Blender in a memory-capped systemd scope
-// with the watchdog measuring it, its math libraries on one thread.
+// One headless Blender run under the machine's controls, admitted as one engine: the GPU lease
+// first when it draws on the card, the memory floor's bounded wait, a slot of the repository's
+// engine pool, then its memory claim; then Blender in a memory-capped systemd scope with the
+// watchdog measuring it, its math libraries on one thread.
 
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 import {
-  assertMemoryRoom,
+  admit,
   gigabytes,
-  memoryScope,
-  run,
+  runAdmitted,
   ToolError,
-  withGpu,
-  withMemory,
-  withSlots,
+  type Machine,
   type ProcessResult,
+  type Run,
   type Workspace,
 } from 'dev-runtime'
 
 import { blenderCommand, findBlender, type ScriptRun } from './blender.ts'
-import { blenderFloor, blenderMemory, blenderPool, threadEnv } from './limits.ts'
+import { blenderCaller, blenderEngine, threadEnv } from './limits.ts'
 
 /** A run to make: what it is for messages, its script, and whether it draws on the GPU. */
 export interface RunRequest extends ScriptRun {
@@ -33,13 +31,15 @@ export interface RunRequest extends ScriptRun {
   readonly failure: string
 }
 
-/** Where a run happens: its checkout, folder, environment, cancellation and log. */
+/** Where a run happens: its checkout, folder, environment, cancellation, log and machine. */
 export interface RunContext {
   readonly ws: Workspace
   readonly cwd: string
   readonly env: Readonly<Record<string, string | undefined>>
   readonly signal: AbortSignal
   readonly log: string
+  /** The machine it is admitted on: this one unless given. */
+  readonly machine?: Machine
 }
 
 /** What a run did: its exit, time, output and log, peak memory, and its use of the GPU. */
@@ -95,44 +95,43 @@ function report(
 }
 
 /**
- * Runs `request` in headless Blender, holding the GPU lease when it draws on the card and a slot of
- * the repository's pool, its memory capped. A run that exits non-zero or times out fails with its
- * report as details.
+ * Runs `request` in headless Blender, admitted as one headless engine: the GPU lease when it draws
+ * on the card, a slot of the repository's pool and its memory claim, its memory capped. A run that
+ * exits non-zero or times out fails with its report as details.
+ *
+ * @throws ToolError as admit refuses (RESOURCE_BUSY, LOW_MEMORY, GPU_NOT_INHERITED and the rest);
+ *   PROCESS_TIMEOUT; `request.failure` for a non-zero exit.
  */
 export async function runBlender(
   ctx: Readonly<RunContext>,
   request: Readonly<RunRequest>,
 ): Promise<RunReport> {
   const blender = findBlender(ctx.env)
-  assertMemoryRoom(blenderFloor(ctx.env))
-  const memory = blenderMemory(ctx.env)
-  const command = memoryScope(blenderCommand(blender, request), memory, ctx.env)
+  const env = threadEnv(ctx.env)
   mkdirSync(dirname(ctx.log), { recursive: true })
-  const options = { operation: `blender-dev ${request.operation}`, signal: ctx.signal }
+  const operation = `blender-dev ${request.operation}`
+  const caller = blenderCaller(ctx.ws, { env, signal: ctx.signal, machine: ctx.machine })
+  const admission: Run & Readonly<{ holder?: undefined }> = {
+    operation,
+    render: request.gpu ? 'gpu' : 'headless',
+    engines: [blenderEngine(ctx.env)],
+    readsImport: false,
+    queue: 'wait',
+    inside: caller,
+  }
   // Its time counts from Blender's start, not from its turn in the queues.
   let started = Date.now()
-  const result = await withGpu(
-    ctx.ws,
-    request.gpu ? 'gpu' : 'none',
-    { ...options, env: threadEnv(ctx.env) },
-    (gpuEnv) =>
-      withSlots(ctx.ws, 1, { ...options, env: gpuEnv, pool: blenderPool(ctx.ws) }, (slotEnv) =>
-        withMemory(ctx.ws, memory, { ...options, env: slotEnv }, async (env, { note }) => {
-          started = Date.now()
-          const ran = await run(command, {
-            cwd: ctx.cwd,
-            env,
-            signal: ctx.signal,
-            log: ctx.log,
-            timeoutMs: request.timeoutMs,
-            maxOutput: 200_000,
-            usage: true,
-            ...(memory ? { memory } : {}),
-          })
-          return note === undefined ? ran : { ...ran, note }
-        }),
-      ),
-  )
+  const result = await admit(ctx.ws, admission, (held) => {
+    started = Date.now()
+    return runAdmitted(held, blenderCommand(blender, request), {
+      cwd: ctx.cwd,
+      signal: ctx.signal,
+      log: ctx.log,
+      timeoutMs: request.timeoutMs,
+      maxOutput: 200_000,
+      usage: true,
+    })
+  })
   const done = report(request, result, Math.round((Date.now() - started) / 100) / 10)
   if (result.timedOut)
     throw new ToolError('PROCESS_TIMEOUT', `Blender ran past ${request.timeoutMs / 1000} s.`, done)

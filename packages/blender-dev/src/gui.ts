@@ -1,8 +1,8 @@
-// GUI Blender, as the MCP add-on needs it: started by a detached supervisor that takes a slot of
-// the repository's pool, then runs Blender in a systemd scope whose MemoryHigh is the GUI's limit
-// and MemoryMax a quarter above it, and gives the slot back when Blender quits. Blender opens on a
-// private Xvfb display (gui-display.ts), or with --desktop on the desktop's own. It takes no GPU
-// lease: it would hold it for hours.
+// GUI Blender, as the MCP add-on needs it: started by a detached supervisor that waits its turn for
+// a slot of the repository's pool and the GUI's claim of the engine memory, then runs Blender under
+// no memory cap, whose kill would lose unsaved work; Blender holds both until it quits. Blender
+// opens on a private Xvfb display (gui-display.ts), or with --desktop on the desktop's own. It takes
+// no GPU lease: it would hold it for hours.
 //
 // `gui` returns once the add-on answers on the port, reusing a session already answering there,
 // and records what it starts so `gui stop` closes only those.
@@ -13,11 +13,9 @@ import { join, resolve } from 'node:path'
 import {
   alive,
   atomicJson,
-  memoryLimit,
   processIdentity,
   readJson,
   ToolError,
-  type MemoryLimit,
   type Workspace,
 } from 'dev-runtime'
 
@@ -29,22 +27,8 @@ import { startSupervisor, stopOwned } from './gui-process.ts'
 import type { GuiRequest } from './gui-request.ts'
 import { probe, type BlenderSession } from './mcp.ts'
 
-/** GUI Blender's resident limit, in GB, when BLENDER_DEV_GUI_MEMORY_GB doesn't set one. */
-const defaultGuiMemoryGB = 12
-
 /** How long `gui` waits for the add-on to answer, slot wait included, without --timeout. */
 export const defaultGuiTimeoutS = 120
-
-/** GUI Blender's limit: BLENDER_DEV_GUI_MEMORY_GB, else defaultGuiMemoryGB; 0 is none. */
-export function guiMemory(
-  env: Readonly<Record<string, string | undefined>>,
-): MemoryLimit | undefined {
-  const value = env['BLENDER_DEV_GUI_MEMORY_GB']
-  const gb = value === undefined || value === '' ? defaultGuiMemoryGB : Number(value)
-  if (!Number.isFinite(gb) || gb < 0)
-    throw new ToolError('INVALID_ARGUMENT', 'BLENDER_DEV_GUI_MEMORY_GB must be a number of GB.')
-  return memoryLimit(gb, 1, { setting: 'BLENDER_DEV_GUI_MEMORY_GB', owner: 'blender-dev-gui' })
-}
 
 /**
  * What `gui` asks for: a port, a file to open in a Blender it starts, whether that Blender opens on
@@ -326,7 +310,6 @@ function startOn(session: Readonly<Session>, ws: Workspace, options: Readonly<Gu
   const desktop = options.desktop === true || process.platform !== 'linux'
   if (desktop) requireDisplay(session.env)
   else requireXvfb(session.env)
-  guiMemory(session.env)
   const dir = join(ws.state, 'gui')
   mkdirSync(dir, { recursive: true })
   const id = crypto.randomUUID()

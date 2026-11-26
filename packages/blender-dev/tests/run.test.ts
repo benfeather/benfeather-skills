@@ -7,18 +7,16 @@ import {
   poolReport,
   poolStatus,
   slotWaitVariable,
-  takeSlots,
-  withGpu,
-  withSlots,
   type Workspace,
 } from 'dev-runtime'
 import { describe, expect, it, vi } from 'vitest'
 
 import { checkout } from '../src/checkout.ts'
 import { asResult, blenderRun, runLog, runRequest } from '../src/execute.ts'
-import { blenderMemory, blenderPool } from '../src/limits.ts'
+import { blenderEngine, blenderPool } from '../src/limits.ts'
 import { runJob } from '../src/worker.ts'
 import { fakeBlender, session } from './fake.ts'
+import { hold, holdPool, slotsEngine } from './held.ts'
 
 describe('a run', () => {
   it('runs the script headless in a slot, its output and log kept', async () => {
@@ -82,32 +80,29 @@ describe('a run', () => {
 })
 
 /**
- * The cycle a GPU run must not join, with both waits in place: a software render run holds the
- * pool's one slot, and the GPU's holder, holding the whole GPU, waits for that slot. Gives the
- * wrapper's grant and the holder's run, which draws once the wrapper lets its slot go.
+ * The cycle a GPU run must not join: a software render run holds the pool's one slot, and the GPU's
+ * holder, holding the whole GPU, waits for that slot. Gives the wrapper's admission and the holder,
+ * which draws once the wrapper lets its slot go.
  */
 async function slotHeldUnderGpuWait(ws: Workspace) {
-  const pool = blenderPool(ws)
-  const wrapper = await takeSlots(ws, 1, { pool, operation: 'render run' })
-  const holder = withGpu(ws, 'gpu', { operation: 'render run', timed: true }, (gpuEnv) =>
-    withSlots(ws, 1, { env: gpuEnv, pool, operation: 'engine run', waitMs: 60_000 }, () =>
-      Promise.resolve('drew'),
-    ),
-  )
+  const wrapper = await hold(ws, { operation: 'render run', engines: [slotsEngine(1)] })
+  const gpu = await hold(ws, { operation: 'render run', render: 'gpu', timed: true })
+  const holder = hold(ws, { operation: 'engine run', engines: [slotsEngine(1)] }, gpu.held)
   await vi.waitFor(() => {
-    expect(poolStatus(pool).waiting).toHaveLength(1)
+    expect(poolStatus(blenderPool(ws)).waiting).toHaveLength(1)
   })
-  return { wrapper, holder }
+  return { wrapper, gpu, holder }
 }
 
 it('a GPU run inside a command holding an engine slot but not the GPU fails GPU_NOT_INHERITED rather than queue', async () => {
   vi.stubEnv('GODOT_DEV_SLOTS', '1')
+  vi.stubEnv('GODOT_DEV_SLOT_WAIT', '60')
   const s = session(fakeBlender(), AbortSignal.timeout(5000))
   const ws = checkout(s.cwd)
-  const { wrapper, holder } = await slotHeldUnderGpuWait(ws)
+  const { wrapper, gpu, holder } = await slotHeldUnderGpuWait(ws)
   try {
     const request = runRequest({ kind: 'run', script: 'r.py', args: [], gpu: true }, s.cwd)
-    const env = { ...s.env, ...wrapper.env }
+    const env = { ...s.env, ...wrapper.held.env }
     const started = performance.now()
     await expect(blenderRun({ ...s, env }, ws, request, runLog(ws, 'run'))).rejects.toMatchObject({
       code: 'GPU_NOT_INHERITED',
@@ -115,10 +110,11 @@ it('a GPU run inside a command holding an engine slot but not the GPU fails GPU_
     expect(performance.now() - started).toBeLessThan(2000)
     expect(poolStatus(gpuPool()).waiting).toHaveLength(0)
   } finally {
-    wrapper.release()
+    await wrapper.release()
     vi.unstubAllEnvs()
   }
-  await expect(holder).resolves.toBe('drew')
+  await (await holder).release()
+  await gpu.release()
 })
 
 describe('a detached job', () => {
@@ -131,30 +127,29 @@ describe('a detached job', () => {
       BLENDER_DEV_MEMORY_FLOOR_GB: '0',
       [slotWaitVariable]: '0',
     })
-    const pool = blenderPool(ws)
-    const holder = await takeSlots(ws, pool.size, { pool, operation: 'bake' })
+    const holder = await holdPool(ws, 'bake')
     setTimeout(() => {
-      holder.release()
+      void holder.release()
     }, 500)
     try {
       const result = await runJob({ argv: ['run', 'make.py'], cwd: s.cwd }, join(s.cwd, 'marker'))
       expect(result.error).toBeNull()
     } finally {
-      holder.release()
+      await holder.release()
       process.env = saved
     }
   })
 })
 
-it("a run claims its memory cap of the machine's engine memory while Blender runs, and nothing after", async () => {
+it("a run claims its memory of the machine's engine memory while Blender runs, and nothing after", async () => {
   const s = session(fakeBlender())
   const ws = checkout(s.cwd)
   process.env['GODOT_DEV_MEMORY_BUDGET_GB'] = '64'
   try {
     const request = runRequest({ kind: 'run', script: 'memory.py', args: [], gpu: false }, s.cwd)
     const report = await blenderRun(s, ws, request, runLog(ws, 'run'))
-    const cap = blenderMemory(s.env)?.totalBytes
-    expect(report.output).toContain(`"slots": ${String(cap)}`)
+    const claim = blenderEngine(s.env).memory.claimBytes
+    expect(report.output).toContain(`"slots": ${String(claim)}`)
     expect(poolStatus(memoryPool()).held).toBe(0)
   } finally {
     delete process.env['GODOT_DEV_MEMORY_BUDGET_GB']

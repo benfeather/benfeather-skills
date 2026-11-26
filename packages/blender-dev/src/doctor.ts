@@ -16,8 +16,7 @@ import {
 import { findBlender, pythonDir } from './blender.ts'
 import type { Session } from './execute.ts'
 import { ownedAll, ownedOn } from './gui-owned.ts'
-import { guiMemory } from './gui.ts'
-import { blenderFloor, blenderMemory, blenderPool } from './limits.ts'
+import { blenderFloor, blenderMemory, blenderPool, guiEngine } from './limits.ts'
 import { probe } from './mcp.ts'
 
 /** Blender's path and version, or why there is none. */
@@ -71,7 +70,6 @@ export async function doctor(
   port: number,
 ): Promise<unknown> {
   const limit = blenderMemory(session.env)
-  const gui = guiMemory(session.env)
   return {
     checkout: ws,
     blender: blenderFound(session),
@@ -80,7 +78,7 @@ export async function doctor(
       availableGB: gigabytes(availableBytes()),
       floorGB: blenderFloor(session.env).floorGB,
       processLimitGB: limit ? gigabytes(limit.processBytes) : null,
-      guiLimitGB: gui ? gigabytes(gui.processBytes) : null,
+      guiClaimGB: gigabytes(guiEngine(session.env).memory.claimBytes),
       scope: scopeSupport(session.env),
     },
     slots: poolReport(ws, blenderPool(ws)),

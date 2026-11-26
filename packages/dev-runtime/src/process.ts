@@ -69,6 +69,8 @@ export interface ProcessOptions {
   readonly memory?: MemoryLimit
   /** Record the run's peak memory and whether it drew on the GPU, in the result's `usage`. */
   readonly usage?: boolean
+  /** Given the process's pid once it is spawned: a launch whose grants pass to its process. */
+  readonly started?: (pid: number) => void
 }
 
 function start(
@@ -118,6 +120,7 @@ export async function run(
   const input = options.input === undefined ? undefined : readInput(options.input)
   const env = childEnvironment(options.env)
   const child = start(program, command, { cwd: options.cwd, env }, [input?.inputFd, fd])
+  if (child.pid !== undefined) options.started?.(child.pid)
   const releaseOwnership = ownProcess(child, command, env)
   const limit = options.maxOutput ?? 16000
   const captured = captureOutput(child, limit)

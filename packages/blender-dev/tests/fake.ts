@@ -14,7 +14,7 @@ import type { Session } from '../src/execute.ts'
 // the add-on missing, `exit` fails to open a display, `hang` never runs its startup script, and
 // `deaf` says it listens but doesn't. FAKE_GUI_DELAY_MS delays `listen`. As the session answers,
 // `display` is the DISPLAY and WAYLAND_DISPLAY it was given: `:99|`.
-const fakeAddon = `import { writeFileSync } from 'node:fs'
+const fakeAddon = `import { readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 
 const args = process.argv.slice(2)
@@ -26,8 +26,23 @@ const answer = (state: object) => {
 let objects = 3
 
 const mode = process.env['FAKE_GUI_MODE']
+// The memory claim of the admission it runs inside, once passed to this process: its size, and
+// whether this process holds it.
+const claimed = async () => {
+  const pools = process.env['GODOT_DEV_SLOTS_DIR'] ?? ''
+  const token = process.env['DEV_RUNTIME_ADMISSION'] ?? ''
+  for (let tries = 0; tries < 100; tries++) {
+    try {
+      const { memory } = JSON.parse(readFileSync(\`\${pools}/admissions/\${token}.json\`, 'utf8'))
+      const claim = JSON.parse(readFileSync(\`\${pools}/memory/holders/\${memory}.json\`, 'utf8'))
+      if (claim.pid === process.pid) return \`\${claim.slots} held by Blender\`
+    } catch {}
+    await Bun.sleep(20)
+  }
+  return 'none'
+}
 if (mode === 'exit') {
-  console.error('memory claim: ' + (process.env['GODOT_DEV_MEMORY_HELD'] ?? 'none'))
+  console.error('memory claim: ' + (await claimed()))
   console.error('Unable to open a display')
   process.exit(1)
 }
@@ -62,7 +77,7 @@ export function fakeBlender(version = '5.1.1'): string {
     `#!/bin/sh
 case "$*" in *--version*) echo "Blender ${version}"; echo "build: test"; exit 0;; esac
 case "$1" in
-  -b) echo "ARGS: $*"; case "$*" in *threads.py*) echo "THREADS: $OMP_NUM_THREADS $OPENBLAS_NUM_THREADS $MKL_NUM_THREADS";; esac; case "$*" in *fail.py*) exit 3;; esac; case "$*" in *memory.py*) grep -ho '"slots": [0-9]*' "$GODOT_DEV_SLOTS_DIR/memory/holders/$GODOT_DEV_MEMORY_HELD.json";; esac; exit 0;;
+  -b) echo "ARGS: $*"; case "$*" in *threads.py*) echo "THREADS: $OMP_NUM_THREADS $OPENBLAS_NUM_THREADS $MKL_NUM_THREADS";; esac; case "$*" in *fail.py*) exit 3;; esac; case "$*" in *memory.py*) claim=$(grep -o '"memory": *"[^"]*"' "$GODOT_DEV_SLOTS_DIR/admissions/$DEV_RUNTIME_ADMISSION.json" | cut -d'"' -f4); grep -ho '"slots": [0-9]*' "$GODOT_DEV_SLOTS_DIR/memory/holders/$claim.json";; esac; exit 0;;
 esac
 exec ${process.execPath} ${join(dir, 'addon.ts')} "$@"
 `,
@@ -122,7 +137,7 @@ export async function replyOn(port: number, reply: string): Promise<Server> {
   return server
 }
 
-/** A session whose fake GUI Blender acts as `mode` says, without a memory scope. */
+/** A session whose fake GUI Blender acts as `mode` says, claiming 1 GB. */
 export function guiSession(
   mode: string,
   extra: Readonly<Record<string, string | undefined>> = {},
@@ -130,7 +145,7 @@ export function guiSession(
   const base = session(fakeBlender())
   return {
     ...base,
-    env: { ...base.env, FAKE_GUI_MODE: mode, BLENDER_DEV_GUI_MEMORY_GB: '0', ...extra },
+    env: { ...base.env, FAKE_GUI_MODE: mode, BLENDER_DEV_GUI_MEMORY_GB: '1', ...extra },
   }
 }
 

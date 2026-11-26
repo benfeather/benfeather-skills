@@ -1,13 +1,19 @@
 // What a Blender run may take of the machine: a slot of its repository's engine pool (the one
-// godot-dev's runs take), a memory limit, and the memory the machine must have free to start one.
+// godot-dev's runs take), a memory claim and limit, and the memory the machine must have free to
+// start one; and the caller blender-dev admits its runs as.
 
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import {
+  gib,
+  localMachine,
   memoryLimit,
   repositoryPool,
   ToolError,
+  type Caller,
+  type Engine,
+  type Machine,
   type MemoryFloor,
   type MemoryLimit,
   type Pool,
@@ -23,6 +29,9 @@ import {
  * twice the heaviest.
  */
 const defaultMemoryGB = 8
+
+/** GUI Blender's claim, in GB, when BLENDER_DEV_GUI_MEMORY_GB doesn't set one. */
+const defaultGuiMemoryGB = 12
 
 /** The GB the machine must have available for a run to start, unless BLENDER_DEV_MEMORY_FLOOR_GB. */
 const defaultFloorGB = 4
@@ -64,6 +73,67 @@ export function blenderMemory(env: Env): MemoryLimit | undefined {
     setting: 'BLENDER_DEV_MEMORY_GB',
     owner: 'blender-dev',
   })
+}
+
+/**
+ * One headless Blender process as admission claims it: held to BLENDER_DEV_MEMORY_GB and claiming
+ * all of it; at 0, which caps nothing, claiming defaultMemoryGB.
+ */
+export function blenderEngine(env: Env): Engine {
+  const limit = blenderMemory(env)
+  return {
+    render: 'headless',
+    memory: {
+      claimBytes: limit?.claimBytes ?? Math.round(defaultMemoryGB * gib),
+      limitBytes: limit?.processBytes,
+      setting: 'BLENDER_DEV_MEMORY_GB',
+    },
+  }
+}
+
+/**
+ * GUI Blender as admission claims it: one drawn process claiming BLENDER_DEV_GUI_MEMORY_GB (more
+ * than 0), held to no cap, since a cap's kill would lose a person's unsaved work.
+ *
+ * @throws ToolError INVALID_ARGUMENT for a setting that is not a number of GB over 0.
+ */
+export function guiEngine(env: Env): Engine {
+  const gb = gbSetting(env, 'BLENDER_DEV_GUI_MEMORY_GB', defaultGuiMemoryGB)
+  if (gb === 0)
+    throw new ToolError(
+      'INVALID_ARGUMENT',
+      'BLENDER_DEV_GUI_MEMORY_GB is what GUI Blender claims of the engine memory, so must be over 0.',
+    )
+  const claimBytes = Math.round(gb * gib)
+  return {
+    render: 'drawn',
+    memory: { claimBytes, limitBytes: undefined, setting: 'BLENDER_DEV_GUI_MEMORY_GB' },
+  }
+}
+
+/** How blender-dev admits a run: its environment, what stops its waits, the machine, its wait. */
+export type CallerOptions = Readonly<{
+  env: Env
+  signal?: AbortSignal | undefined
+  machine?: Machine | undefined
+  waitMs?: number | undefined
+}>
+
+/**
+ * Blender-dev's caller in `ws`: its runs' scopes named blender-dev, its pool sized as godot-dev's
+ * (blenderPool), its floor BLENDER_DEV_MEMORY_FLOOR_GB, on this machine unless `options.machine`.
+ */
+export function blenderCaller(ws: Workspace, options: CallerOptions): Caller {
+  const { env, signal, waitMs } = options
+  return {
+    env,
+    signal,
+    machine: options.machine ?? localMachine(),
+    owner: 'blender-dev',
+    slots: profileSlots(ws),
+    floor: blenderFloor(env),
+    waitMs,
+  }
 }
 
 /** The memory the machine must have available for a run to start. */

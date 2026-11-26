@@ -1,17 +1,29 @@
-// The GUI supervisor: `bun gui-worker.ts REQUEST` waits for a slot of the repository's pool, writes
-// the request's marker once Blender starts, and holds the slot until Blender quits. Blender runs
-// gui_start.py, which starts the MCP add-on on the request's port and answers in its status file.
+// The GUI supervisor: `bun gui-worker.ts REQUEST` waits its turn for a slot of the repository's
+// pool and GUI Blender's memory claim, writes the request's marker once Blender starts, and passes
+// both to Blender, which holds them until it quits. Blender runs gui_start.py, which starts the MCP
+// add-on on the request's port and answers in its status file.
 
 import { join } from 'node:path'
 
-import { atomicJson, cleanEnv, memoryScope, readJson, run, ToolError, withSlots } from 'dev-runtime'
+import {
+  admit,
+  admittedCommand,
+  atomicJson,
+  cleanEnv,
+  localMachine,
+  readJson,
+  run,
+  ToolError,
+  type Admission,
+  type Machine,
+  type ProcessResult,
+} from 'dev-runtime'
 
 import { pythonDir } from './blender.ts'
 import { checkout } from './checkout.ts'
-import { startDisplay, type PrivateDisplay } from './gui-display.ts'
+import { startDisplay } from './gui-display.ts'
 import type { GuiRequest } from './gui-request.ts'
-import { guiMemory } from './gui.ts'
-import { blenderPool } from './limits.ts'
+import { blenderCaller, guiEngine } from './limits.ts'
 
 /** How long GUI Blender may stay open: a week. */
 const openMs = 7 * 24 * 3600 * 1000
@@ -36,66 +48,104 @@ export function guiCommand(request: Readonly<GuiRequest>): string[] {
   ]
 }
 
-/** Runs GUI Blender as `request` asks, holding a slot, and writes its marker once it starts. */
-export async function superviseGui(request: Readonly<GuiRequest>): Promise<number> {
-  const ws = checkout(request.cwd)
-  const env = cleanEnv()
-  const command = memoryScope(guiCommand(request), guiMemory(env), env, true)
-  // `gui stop` and a failed `gui` stop the supervisor: it stops Blender and its display with it, or
-  // gives up its slot wait. One killed outright leaves them to its scope, which `gui stop` stops.
-  const stop = new AbortController()
-  let started = false
-  let display: PrivateDisplay | null = null
-  process.on('SIGTERM', () => {
-    display?.stop()
-    if (started) stop.abort()
-    else process.exit(143)
+/** GUI Blender started: its pid, which holds its admission, and its exit. */
+type StartedGui = Readonly<{ pid: number; exited: Promise<ProcessResult> }>
+
+/** What stops a supervisor's GUI Blender, and where it gives the stop of the display it opened. */
+type Supervision = Readonly<{ stop: AbortSignal; opened: (stopDisplay: () => void) => void }>
+
+/**
+ * Starts GUI Blender as `request` asks inside `held`, on a private display unless on the desktop,
+ * under no memory cap; its marker written as it starts. Resolves once Blender is spawned.
+ *
+ * @throws ToolError as the display fails; the stop's reason once stopped before Blender starts.
+ */
+async function startGui(
+  request: Readonly<GuiRequest>,
+  held: Admission,
+  supervision: Supervision,
+): Promise<StartedGui> {
+  const display =
+    request.desktop === true ? undefined : await startDisplay(held.env, `${request.log}.xvfb`)
+  if (display !== undefined) supervision.opened(display.stop)
+  supervision.stop.throwIfAborted()
+  const { command, env } = admittedCommand(held, guiCommand(request), {
+    env: display?.env,
+    wrapper: true,
   })
-  const result = await withSlots(
-    ws,
-    1,
-    // Detached, it waits however long; `gui` gives it up at its own deadline.
-    { operation: 'blender-dev gui', env, pool: blenderPool(ws), waitMs: Number.POSITIVE_INFINITY },
-    async (slotEnv) => {
-      started = true
-      if (request.desktop !== true) {
-        display = (await openDisplay(request, slotEnv)) ?? null
-        if (display === null) return { exitCode: 1 }
-      }
-      // Stopped while its display started: don't start Blender.
-      if (stop.signal.aborted) {
-        display?.stop()
-        return { exitCode: 143 }
-      }
-      atomicJson(request.marker, { version: 1, state: 'running', command })
-      try {
-        return await run(command, {
-          cwd: request.cwd,
-          env: display?.env ?? slotEnv,
-          timeoutMs: openMs,
-          log: request.log,
-          signal: stop.signal,
-          resultOnAbort: true,
-        })
-      } finally {
-        display?.stop()
-      }
-    },
-  )
-  return result.exitCode
+  atomicJson(request.marker, { version: 1, state: 'running', command })
+  const spawned = Promise.withResolvers<number>()
+  const options = {
+    cwd: request.cwd,
+    env,
+    timeoutMs: openMs,
+    log: request.log,
+    signal: supervision.stop,
+    resultOnAbort: true,
+    started: spawned.resolve,
+  }
+  const exited = (async () => {
+    try {
+      return await run(command, options)
+    } finally {
+      display?.stop()
+    }
+  })()
+  const pid = await Promise.race([spawned.promise, exited])
+  if (typeof pid !== 'number') throw new ToolError('GUI_NOT_STARTED', 'GUI Blender did not start.')
+  return { pid, exited }
 }
 
-/** `request`'s private display, or undefined once its status file says why there is none. */
-async function openDisplay(
+/**
+ * Runs GUI Blender as `request` asks, admitted as one drawn engine claiming its memory, held by
+ * Blender until it quits, and writes its marker once it starts. A failure before Blender starts
+ * answers in the status file. Returns Blender's exit code: 1 for that failure, 143 when stopped
+ * before Blender.
+ */
+export async function superviseGui(
   request: Readonly<GuiRequest>,
-  env: Readonly<Record<string, string | undefined>>,
-): Promise<PrivateDisplay | undefined> {
+  machine: Machine = localMachine(),
+): Promise<number> {
+  const ws = checkout(request.cwd)
+  const env = cleanEnv()
+  // Detached, it waits however long; `gui` gives it up at its own deadline.
+  const caller = blenderCaller(ws, { env, machine, waitMs: Number.POSITIVE_INFINITY })
+  const stop = new AbortController()
+  let stopDisplay: (() => void) | undefined
+  let admitted = false
+  // `gui stop` and a failed `gui` stop the supervisor: it stops Blender and its display with it, or
+  // gives up its wait. One killed outright leaves them to its scope, which `gui stop` stops.
+  process.on('SIGTERM', () => {
+    stopDisplay?.()
+    if (admitted) stop.abort()
+    else process.exit(143)
+  })
+  const supervision: Supervision = {
+    stop: stop.signal,
+    opened: (stop) => {
+      stopDisplay = stop
+    },
+  }
   try {
-    return await startDisplay(env, `${request.log}.xvfb`)
+    const run = {
+      operation: 'blender-dev gui',
+      engines: [guiEngine(env)],
+      readsImport: false,
+      queue: 'wait',
+      holder: 'started',
+      inside: caller,
+    } as const
+    const gui = await admit(ws, run, (held) => {
+      admitted = true
+      return startGui(request, held, supervision)
+    })
+    return (await gui.exited).exitCode
   } catch (error) {
+    stopDisplay?.()
+    if (stop.signal.aborted) return 143
     if (!(error instanceof ToolError)) throw error
     atomicJson(request.status, { state: 'failed', error: error.code, message: error.message })
-    return undefined
+    return 1
   }
 }
 

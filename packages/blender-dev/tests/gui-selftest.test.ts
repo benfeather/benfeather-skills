@@ -9,7 +9,7 @@ describe('gui selftest', () => {
     const base = session(fakeBlender())
     const s = {
       ...base,
-      env: { ...base.env, FAKE_GUI_MODE: 'listen', BLENDER_DEV_GUI_MEMORY_GB: '0' },
+      env: { ...base.env, FAKE_GUI_MODE: 'listen', BLENDER_DEV_GUI_MEMORY_GB: '1' },
     }
     const report = await guiSelftest(s, checkout(s.cwd), await freePort(), 20)
     for (const name of ['start', 'scene', 'reuse', 'scene kept', 'stop'])
@@ -20,7 +20,7 @@ describe('gui selftest', () => {
     const base = session(fakeBlender())
     const s = {
       ...base,
-      env: { ...base.env, FAKE_GUI_MODE: 'exit', BLENDER_DEV_GUI_MEMORY_GB: '0' },
+      env: { ...base.env, FAKE_GUI_MODE: 'exit', BLENDER_DEV_GUI_MEMORY_GB: '1' },
     }
     await expect(guiSelftest(s, checkout(s.cwd), await freePort(), 5)).rejects.toMatchObject({
       code: 'SELFTEST_FAILED',

@@ -1,29 +1,17 @@
 import { join } from 'node:path'
 
-import {
-  alive,
-  poolReport,
-  processIdentity,
-  readJson,
-  scopeSupport,
-  takeSlots,
-  type Workspace,
-} from 'dev-runtime'
+import { alive, processIdentity, readJson, scopeSupport } from 'dev-runtime'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { checkout } from '../src/checkout.ts'
 import { disown, own, ownedOn, type OwnedGui } from '../src/gui-owned.ts'
 import { stopGui } from '../src/gui-process.ts'
 import { launchGui } from '../src/gui.ts'
-import { blenderPool } from '../src/limits.ts'
 import { execute, probe } from '../src/mcp.ts'
 import { freePort, guiSession as gui, replyOn } from './fake.ts'
+import { holdPool, slotsHeld as pool } from './held.ts'
 
 type Session = ReturnType<typeof gui>
-
-/** The pool's holders and how many slots they hold, as doctor reports them. */
-const pool = (ws: Workspace) =>
-  poolReport(ws, blenderPool(ws)) as { held: number; holders: readonly object[] }
 
 const servers: Awaited<ReturnType<typeof replyOn>>[] = []
 
@@ -162,15 +150,14 @@ describe('GUI Blender that fails after it starts', () => {
     const s = gui('listen')
     const ws = checkout(s.cwd)
     const port = await freePort()
-    const blenders = blenderPool(ws)
-    const holder = await takeSlots(ws, blenders.size, { pool: blenders, operation: 'hold' })
+    const holder = await holdPool(ws, 'hold')
     try {
       await expect(launchGui(s, ws, { port, timeoutS: 1 })).rejects.toMatchObject({
         code: 'GUI_TIMEOUT',
         message: expect.stringMatching(/waited 1 s for a slot/u) as unknown,
       })
     } finally {
-      holder.release()
+      await holder.release()
     }
     expect(ownedOn(s.env, port)).toBeNull()
   })
