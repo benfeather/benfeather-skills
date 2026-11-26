@@ -55,7 +55,7 @@ it('refuses to start a process in an admission whose launch has ended', async ()
   )
   await expect(runAdmitted(ended, ['true'], { cwd: ws.root })).rejects.toMatchObject({
     code: 'INVALID_ARGUMENT',
-    details: { instead: expect.stringMatching(/\S/u) },
+    details: { instead: expect.stringMatching(/\S/u) as unknown },
   })
 })
 
@@ -64,7 +64,9 @@ function countedLease(): CheckoutLease & { readonly moves: string[] } {
   const moves: string[] = []
   return {
     moves,
-    setDown: () => moves.push('down'),
+    setDown: () => {
+      moves.push('down')
+    },
     takeBack: () => {
       moves.push('back')
       return Promise.resolve()
