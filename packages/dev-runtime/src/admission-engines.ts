@@ -18,6 +18,16 @@ export type EngineGrants = Readonly<{
   waitedMs: number
 }>
 
+/** The engines' caps together, or undefined when one of them has none. */
+function limitOf(engines: AdmissionStep['run']['engines']): number | undefined {
+  let total = 0
+  for (const { memory } of engines) {
+    if (memory.limitBytes === undefined) return undefined
+    total += memory.limitBytes
+  }
+  return total
+}
+
 /** Waits out a dip under the memory floor, bounded, holding nothing; not at all inside a claim. */
 function waitForFloor(step: AdmissionStep): Promise<number> {
   const { caller, request } = step
@@ -57,8 +67,7 @@ export async function takeEngines(step: AdmissionStep): Promise<EngineGrants> {
   if (engines.length === 0) return { slots: undefined, memory: undefined, waitedMs: 0 }
   const { caller, parent, place, request } = step
   const claim = engines.reduce((sum, engine) => sum + engine.memory.claimBytes, 0)
-  const limit = engines.reduce((sum, engine) => sum + engine.memory.limitBytes, 0)
-  const memoryOf = memoryPool(limit, place)
+  const memoryOf = memoryPool(limitOf(engines), place)
   const floorMs = request.never ? 0 : await waitForFloor(step)
   const slotPool = repositoryPool(step.ws, caller.slots, place)
   const slots = await takeOf(step, slotPool, engines.length, parent?.slots)

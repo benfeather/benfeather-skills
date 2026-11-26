@@ -1,8 +1,8 @@
 // An admission's turn on the GPU, its first grant: inherited from the admission it runs inside,
 // or waited for with the caller's checkout lease set down, then the lease taken back at the front
-// of the checkout's line. A run inside an admission holding engine slots, a memory claim or the
-// checkout lease, but not the GPU, may not wait for it: its wait would hold what the GPU's holder
-// may be waiting on.
+// of the checkout's line. A run inside an admission holding engine slots, a memory claim or a
+// checkout lease its caller cannot set down (one a parent process handed it), but not the GPU, may
+// not wait for it: its wait would hold what the GPU's holder may be waiting on.
 
 import type { AdmissionRecord } from './admission-record.ts'
 import type { AdmissionStep } from './admission-step.ts'
@@ -54,9 +54,14 @@ function notInherited(step: AdmissionStep, parent: AdmissionRecord) {
   )
 }
 
-/** Whether an enclosing admission holds anything the GPU's holder may wait on. */
-const holdsBelowGpu = (parent: AdmissionRecord): boolean =>
-  parent.slots !== undefined || parent.memory !== undefined || parent.lease
+/**
+ * Whether an enclosing admission holds anything the GPU's holder may wait on that a wait for the
+ * GPU would keep: its checkout lease counts only when the caller cannot set it down meanwhile.
+ */
+const holdsBelowGpu = (step: AdmissionStep, parent: AdmissionRecord): boolean =>
+  parent.slots !== undefined ||
+  parent.memory !== undefined ||
+  (parent.lease && step.caller.checkout === undefined)
 
 /**
  * The GPU for a run that draws on it: the enclosing admission's grant, or its own, the whole lease
@@ -73,7 +78,7 @@ export async function takeGpu(step: AdmissionStep): Promise<GpuTurn> {
     if (timed && !parent.gpu.timed) throw notExclusive(step, parent)
     return { held: parent.gpu, grant: undefined }
   }
-  if (parent !== undefined && holdsBelowGpu(parent)) throw notInherited(step, parent)
+  if (parent !== undefined && holdsBelowGpu(step, parent)) throw notInherited(step, parent)
   const sized = await leaseSize(step)
   const pool = gpuPool(timed ? timedSize(sized) : sized, step.place.root)
   const never = run.queue === 'never'

@@ -14,9 +14,15 @@ export type Render = 'gpu' | 'software' | 'headless'
 
 /**
  * What one engine process claims of the machine's engine memory while it runs, the use it is
- * expected to reach (at least one byte: no run claims nothing), and its cap, for wait messages.
+ * expected to reach (at least one byte: no run claims nothing); its cap, resident, which the
+ * watchdog and its systemd scope enforce (undefined where the tool's limit setting is 0, which caps
+ * nothing); and the setting that raises the cap, named when a run outgrows it.
  */
-export type MemoryClaim = Readonly<{ claimBytes: number; limitBytes: number }>
+export type MemoryClaim = Readonly<{
+  claimBytes: number
+  limitBytes: number | undefined
+  setting: string
+}>
 
 /** One process a run starts: whether it draws, and its memory claim. */
 export type Engine = Readonly<{ render: 'drawn' | 'headless'; memory: MemoryClaim }>
@@ -44,14 +50,16 @@ export type CheckoutLease = Readonly<{
 
 /**
  * A root admission's caller: its processes' environment, what cancels its waits, the machine, and
- * the calling tool's settings, which every admission nested in it shares: its engine slot pool's
- * size, its memory floor, how long a launch waits (else GODOT_DEV_SLOT_WAIT, else 90 s outside a
- * job), and the checkout lease it holds, if any.
+ * the calling tool's settings, which every admission nested in it shares: the tool's name (its
+ * processes' systemd scopes carry it), its engine slot pool's size, its memory floor, how long a
+ * launch waits (else GODOT_DEV_SLOT_WAIT, else 90 s outside a job), and the checkout lease it holds
+ * itself, if any (never one a parent handed it, which it cannot set down).
  */
 export type Caller = Readonly<{
   env: Env
   signal?: AbortSignal | undefined
   machine: Machine
+  owner: string
   slots?: SizeSetting | undefined
   floor: MemoryFloor
   waitMs?: number | undefined

@@ -1,26 +1,17 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
-import {
-  memoryHeldVariable,
-  memoryPool,
-  settledJob,
-  takeSlots,
-  type JobRecord,
-} from '../src/index.ts'
-import { gib } from '../src/memory.ts'
+import { admit, settledJob, type JobRecord } from '../src/index.ts'
 import { processRecord } from '../src/process-record.ts'
+import { caller, headless } from './admission-support.ts'
 import { checkout } from './fixtures.ts'
 
 const closing: (() => void)[] = []
-beforeEach(() => {
-  process.env['GODOT_DEV_MEMORY_BUDGET_GB'] = '26.5'
-})
+const saved = { ...process.env }
 afterEach(() => {
-  delete process.env['GODOT_DEV_MEMORY_BUDGET_GB']
-  delete process.env[memoryHeldVariable]
+  for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key]
   for (const close of closing.splice(0)) close()
 })
 
@@ -51,18 +42,24 @@ function withJob(state: JobRecord['state']) {
   return ws
 }
 
-/** Holds a memory claim and runs inside it, as a capped test command does. */
-async function insideClaim(ws: ReturnType<typeof withJob>) {
-  const claim = await takeSlots(ws, 6 * gib, { pool: memoryPool(), operation: 'test' })
-  closing.push(claim.release)
-  Object.assign(process.env, claim.env)
+/** Runs `wait` inside an admitted engine's memory claim, as a capped test command's process does. */
+function insideClaim<T>(ws: ReturnType<typeof withJob>, wait: () => Promise<T>): Promise<T> {
+  const run = {
+    operation: 'test',
+    engines: [headless()],
+    readsImport: false,
+    queue: 'wait',
+  } as const
+  return admit(ws, { ...run, inside: caller() }, (held) => {
+    Object.assign(process.env, held.env)
+    return wait()
+  })
 }
 
 it('a wait inside a live memory claim fails RESOURCE_BUSY at once on a job not yet settled', async () => {
   const ws = withJob('queued')
-  await insideClaim(ws)
   const started = performance.now()
-  await expect(settledJob(ws, 'render-1', 60_000)).rejects.toMatchObject({
+  await expect(insideClaim(ws, () => settledJob(ws, 'render-1', 60_000))).rejects.toMatchObject({
     code: 'RESOURCE_BUSY',
     retryable: true,
   })
@@ -71,6 +68,7 @@ it('a wait inside a live memory claim fails RESOURCE_BUSY at once on a job not y
 
 it('a wait inside a live memory claim returns a settled job at once', async () => {
   const ws = withJob('passed')
-  await insideClaim(ws)
-  await expect(settledJob(ws, 'render-1', 60_000)).resolves.toMatchObject({ state: 'passed' })
+  await expect(insideClaim(ws, () => settledJob(ws, 'render-1', 60_000))).resolves.toMatchObject({
+    state: 'passed',
+  })
 })

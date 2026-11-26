@@ -3,13 +3,7 @@ import { join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
-import {
-  gpuHeldVariable,
-  heldVariable,
-  jobVariable,
-  launchWorker,
-  memoryHeldVariable,
-} from '../src/index.ts'
+import { jobVariable, launchWorker } from '../src/index.ts'
 import { checkout } from './fixtures.ts'
 
 const closing: (() => void)[] = []
@@ -50,13 +44,7 @@ it('a worker started inside a job runs apart from it and holds none of its grant
   const { ws, close } = checkout()
   closing.push(close)
   const script = join(ws.root, 'worker.ts')
-  const inherited = [
-    jobVariable,
-    heldVariable,
-    gpuHeldVariable,
-    memoryHeldVariable,
-    'CALLER_LEASE_HELD',
-  ]
+  const inherited = [jobVariable, 'DEV_RUNTIME_ADMISSION']
   writeFileSync(
     script,
     `const [, marker] = process.argv.slice(2)
@@ -64,12 +52,6 @@ const seen = ${JSON.stringify(inherited)}.filter((name) => process.env[name] !==
 await Bun.write(marker, JSON.stringify({ version: 1, jobId: seen.join(',') || 'apart', state: 'running' }))\n`,
   )
   const env = { ...process.env, ...Object.fromEntries(inherited.map((name) => [name, 'wrapper'])) }
-  const launched = await launchWorker({
-    ws,
-    script,
-    request: {},
-    env,
-    handovers: ['CALLER_LEASE_HELD'],
-  })
+  const launched = await launchWorker({ ws, script, request: {}, env })
   expect(launched.started?.jobId).toBe('apart')
 })

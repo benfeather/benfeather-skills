@@ -4,12 +4,13 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
+import { liveAdmission } from './admission-record.ts'
 import { publishJobLink, readJobLink, type ChildJobLink } from './job-link.ts'
 import { atomicJson, readJson } from './json-file.ts'
 import { observable } from './observable.ts'
 import { ownerGone } from './owner-gone.ts'
 import { alive } from './process-identity.ts'
-import { inMemoryClaim } from './slot-holder.ts'
+import { poolsRoot } from './slot-pool.ts'
 import { ToolError } from './tool-error.ts'
 import type { Workspace } from './workspace.ts'
 
@@ -200,11 +201,15 @@ export function inspectJob(ws: Workspace, id: string): JobRecord {
  */
 export const JOB_POLL_MS = 2_000
 
+/** Whether this process runs inside an admission that holds engine memory. */
+const inClaim = (): boolean => liveAdmission(poolsRoot(), process.env)?.memory !== undefined
+
 /**
  * The job once it settles: finished, or interrupted when its owner died. At the deadline it returns
  * the job as it stands, still queued or running. A settled job returns at once; inside an engine's
- * live memory claim (GODOT_DEV_MEMORY_HELD), an unsettled one fails RESOURCE_BUSY (retryable)
- * rather than wait, since the job may be queued for the very memory the waiter holds.
+ * live memory claim (the admission DEV_RUNTIME_ADMISSION names holds one), an unsettled one fails
+ * RESOURCE_BUSY (retryable) rather than wait, since the job may be queued for the very memory the
+ * waiter holds.
  */
 export async function settledJob(
   ws: Workspace,
@@ -214,7 +219,7 @@ export async function settledJob(
 ): Promise<JobRecord> {
   const deadline = Date.now() + timeoutMs
   let job = inspectJob(ws, id)
-  if (unsettled(job) && timeoutMs > 0 && inMemoryClaim())
+  if (unsettled(job) && timeoutMs > 0 && inClaim())
     throw new ToolError(
       'RESOURCE_BUSY',
       `Job ${id} is ${job.state}, and this wait runs inside an engine run that holds engine memory, which waits for nothing: the job may be queued for that very memory. Wait for it outside the engine run, once it ends.`,

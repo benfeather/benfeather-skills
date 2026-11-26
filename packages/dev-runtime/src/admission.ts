@@ -67,6 +67,7 @@ export async function admit<T>(
   rememberAdmission(given.admission, {
     caller: scope.caller,
     record: given.record,
+    engines: run.engines,
     held: () => held,
   })
   try {

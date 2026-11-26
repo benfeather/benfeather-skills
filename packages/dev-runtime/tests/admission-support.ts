@@ -55,6 +55,7 @@ export function caller(
       ...options.env,
     },
     machine: fakeMachine({ pools: pools(), ...options.machine }),
+    owner: 'test',
     floor,
     waitMs: 0,
     ...options.rest,
@@ -64,7 +65,7 @@ export function caller(
 /** A headless engine claiming `gb` of engine memory, its limit the same. */
 export const headless = (gb = 1): Engine => ({
   render: 'headless',
-  memory: { claimBytes: gb * gib, limitBytes: gb * gib },
+  memory: { claimBytes: gb * gib, limitBytes: gb * gib, setting: 'engine.memoryGB' },
 })
 
 /** A job in a fresh checkout, finished after the test, and the environment its launches see. */
