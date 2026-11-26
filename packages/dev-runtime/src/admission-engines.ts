@@ -40,8 +40,8 @@ const takeOf = (
  * The engine slots and memory claim of a run's processes: none for a run that starts none. Under
  * the floor it waits first, then checks the floor again once both are held.
  *
- * @throws ToolError LOW_MEMORY, MEMORY_FLOOR_UNREACHABLE, RESOURCE_BUSY, SLOTS_DEADLOCK,
- *   BUDGET_CONFLICT or INVALID_ARGUMENT (the budget's setting).
+ * @throws ToolError LOW_MEMORY, MEMORY_FLOOR_UNREACHABLE, RESOURCE_BUSY, BUDGET_CONFLICT or
+ *   INVALID_ARGUMENT (the budget's setting).
  */
 export async function takeEngines(step: AdmissionStep): Promise<EngineGrants> {
   const { engines } = step.run

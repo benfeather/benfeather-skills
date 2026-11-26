@@ -58,8 +58,7 @@ export const ownerOf = (
  * before admission read.
  */
 export function refusalError(
-  // SLOTS_DEADLOCK: the pool's own check on a waiter queued behind the grant it was launched inside.
-  code: RefusalCode | 'SLOTS_DEADLOCK',
+  code: RefusalCode,
   message: string,
   refusal: Refusal,
   options: Readonly<{ legacy?: object; retryable?: boolean }> = {},

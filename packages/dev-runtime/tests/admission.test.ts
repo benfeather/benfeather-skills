@@ -98,6 +98,23 @@ it('a run is refused while another holds the pool, naming it, and admitted once 
   await expect(admit(ws, engineRun(root), () => Promise.resolve('ran'))).resolves.toBe('ran')
 })
 
+it('two chains each holding a slot refuse their nested runs at once rather than queue into a deadlock (#291)', async () => {
+  const ws = scratch()
+  const root = caller({ env: { GODOT_DEV_SLOTS: '2' }, rest: { waitMs: 60_000 } })
+  const wider = (held: Run['inside']) => engineRun(held, { engines: [headless(), headless()] })
+  // Each chain starts its nested run only once both hold their slot.
+  const arrived = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
+  const bothHold = Promise.all(arrived.map(({ promise }) => promise))
+  const chain = (arrive: () => void) =>
+    admit(ws, engineRun(root), async (held) => {
+      arrive()
+      await bothHold
+      return admit(ws, wider(held), () => Promise.resolve()).catch((error: unknown) => error)
+    })
+  const refused = await Promise.all(arrived.map(({ resolve }) => chain(resolve)))
+  expect(refused).toMatchObject([{ code: 'RESOURCE_BUSY' }, { code: 'RESOURCE_BUSY' }])
+})
+
 it('a tokenless holder record still counts (#213)', async () => {
   const ws = scratch()
   const holders = join(poolDirectory(ws, pools()), 'holders')

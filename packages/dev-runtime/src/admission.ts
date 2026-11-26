@@ -39,9 +39,8 @@ const isStarted = (value: unknown): value is StartedProcess =>
  * @param ws - The checkout whose engine slot pool the run takes. @param run - What the run starts
  * and needs. @param launch - Starts the run, given its admission; its processes take `held.env`.
  * @returns What `launch` returns. @throws ToolError whose details are a Refusal: RESOURCE_BUSY,
- * SLOTS_DEADLOCK, BUDGET_CONFLICT, GPU_NOT_INHERITED, GPU_NOT_EXCLUSIVE, LOW_MEMORY,
- * MEMORY_FLOOR_UNREACHABLE or INVALID_ARGUMENT; or the reason of the caller's signal or the job's
- * cancellation.
+ * BUDGET_CONFLICT, GPU_NOT_INHERITED, GPU_NOT_EXCLUSIVE, LOW_MEMORY, MEMORY_FLOOR_UNREACHABLE or
+ * INVALID_ARGUMENT; or the reason of the caller's signal or the job's cancellation.
  */
 export function admit<T extends StartedProcess>(
   ws: AdmissionStep['ws'],

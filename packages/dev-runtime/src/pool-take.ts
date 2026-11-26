@@ -9,7 +9,6 @@ import { join } from 'node:path'
 import type { Job } from './jobs.ts'
 import { mutex } from './lock-dir.ts'
 import { before, reap, recordRoot, sum, writeRecord, type SlotHolder } from './pool-record.ts'
-import { checkDeadlock } from './slot-deadlock.ts'
 import { capNote, claimUnderLock, holderRecord, ownedBy } from './slot-holder.ts'
 import type { Pool } from './slot-pool.ts'
 import { giveUpIfLate, waitReporter, type WaitReporter, type Waiter } from './slot-wait.ts'
@@ -74,8 +73,6 @@ type QueueState = Readonly<{
   /** When the wait began, and when it gives up (Infinity for never), by performance.now. */
   started: number
   deadline: number
-  /** Polls in a row that found this launch the one to fail for a deadlock. */
-  stalls: number
   /** Why it took less than it wants, once granted: it wants more than the whole pool. */
   note?: string | undefined
 }>
@@ -112,30 +109,20 @@ function startWaiting(
   const me = { ...state.me, since: joinTime(ahead) }
   writeRecord(join(entry.pool.directory, 'waiting', `${me.token}.json`), me)
   const doneWaiting = entry.job?.waitFor(me.slots, entry.pool.kind)
-  const joined = { ...state, me, waiting: true, doneWaiting, stalls: 0 }
+  const joined = { ...state, me, waiting: true, doneWaiting }
   entry.say(waiter(entry, joined), holders, ahead, performance.now())
   return joined
 }
 
-/**
- * A later refusal: the launch fails on a deadlock, and otherwise says again what it waits behind
- * when that is news.
- */
+/** A later refusal: the launch says again what it waits behind when that is news. */
 function keepWaiting(
   entry: Entry,
   state: QueueState,
   holders: readonly SlotHolder[],
-  lists: Readonly<{ queue: readonly SlotHolder[]; ahead: readonly SlotHolder[] }>,
+  ahead: readonly SlotHolder[],
 ): QueueState {
-  const measure = { ws: entry.ws, me: state.me, source: entry.source, size: entry.size }
-  const stalls = checkDeadlock(
-    { ...measure, amount: entry.pool.amount },
-    holders,
-    lists.queue,
-    state.stalls,
-  )
-  entry.say(waiter(entry, state), holders, lists.ahead, performance.now())
-  return { ...state, stalls }
+  entry.say(waiter(entry, state), holders, ahead, performance.now())
+  return state
 }
 
 /** Whether the free part of the pool, less what earlier waiters need, admits the launch now. */
@@ -194,7 +181,7 @@ async function tryOnce(
     }
     giveUpIfLate(waiter(entry, at), holders, ahead, { now, ms: now - state.started })
     if (!state.waiting) return startWaiting(entry, at, holders, ahead)
-    return keepWaiting(entry, at, holders, { queue, ahead })
+    return keepWaiting(entry, at, holders, ahead)
   } finally {
     unlock()
   }
@@ -213,7 +200,6 @@ async function queueFor(
     me: entry.me,
     granted: false,
     waiting: false,
-    stalls: 0,
     started,
     deadline: started + entry.waitMs,
   }
@@ -246,8 +232,7 @@ const coveredGrant = (parent: SlotHolder, note: string | undefined): PoolGrant =
  * Takes `request.count` of `request.pool` (capped at its size, with a note), waiting in its queue
  * while too few are free, unless it runs inside a memory claim (fails RESOURCE_BUSY at once) or
  * registers whatever the pool holds (`never`). A launch inside a parent's grant takes only what
- * that grant does not cover. When every holder waits on a nested launch that can't fit, the latest
- * such launch fails SLOTS_DEADLOCK rather than wait forever.
+ * that grant does not cover.
  */
 export async function takeGrant(ws: Workspace, request: GrantRequest): Promise<PoolGrant> {
   const { pool, count, parent, job } = request
