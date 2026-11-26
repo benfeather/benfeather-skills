@@ -128,6 +128,37 @@ export function rawChanges(output: string): PathChange[] {
   return changes
 }
 
+/** The gitlinks the index holds whose folder holds no checkout, each with the commit it pins. */
+export function unpopulatedGitlinks(ws: Workspace): ReadonlyMap<string, string> {
+  const pinned = new Map<string, string>()
+  for (const line of gitOut(ws, ['ls-files', '-s', '-z']).split('\0')) {
+    if (!line.startsWith('160000 ')) continue
+    const path = line.slice(line.indexOf('\t') + 1)
+    if (!existsSync(join(ws.root, path, '.git'))) pinned.set(path, line.split(' ')[1] ?? '')
+  }
+  return pinned
+}
+
+/**
+ * The working tree's change from `base`, untracked files aside. An unpopulated submodule is as the
+ * index pins it: git diffs one whose folder is gone as absent, missing a gitlink added or moved.
+ *
+ * @param unpopulated - The index's unpopulated gitlinks, when the caller has read them.
+ */
+export function worktreeChanges(
+  ws: Workspace,
+  base: string,
+  unpopulated: ReadonlyMap<string, string> = unpopulatedGitlinks(ws),
+): PathChange[] {
+  const diff = (args: readonly string[]) => rawChanges(gitOut(ws, ['diff', '--raw', '-z', ...args]))
+  const listed = diff(['-M', base])
+  if (unpopulated.size === 0) return listed
+  return [
+    ...listed.filter((change) => !unpopulated.has(change.path)),
+    ...diff(['--cached', '--no-renames', base]).filter((change) => unpopulated.has(change.path)),
+  ]
+}
+
 /** The untracked files git doesn't ignore, each added; a nested checkout as a submodule. */
 export function untrackedChanges(ws: Workspace): PathChange[] {
   return gitOut(ws, ['ls-files', '-z', '--others', '--exclude-standard'])

@@ -11,6 +11,7 @@ import {
   requireCheckout,
   settled,
   untrackedChanges,
+  worktreeChanges,
 } from './change-git.ts'
 import { sideHolds, sideText, type Side } from './change-side.ts'
 import { markChanges } from './mark-changes.ts'
@@ -66,7 +67,7 @@ const short = (commit: string | null) => (commit === null ? 'no commit' : commit
 
 /** The working tree's change from `base`, untracked files included. */
 const fromBase = (ws: Workspace, base: string) => [
-  ...rawChanges(gitOut(ws, ['diff', '--raw', '-z', '-M', base])),
+  ...worktreeChanges(ws, base),
   ...untrackedChanges(ws),
 ]
 

@@ -15,7 +15,15 @@ import { join } from 'node:path'
 
 import { z } from 'zod'
 
-import { emptyTree, gitOut, gitRun, headOf, rawChanges, untrackedChanges } from './change-git.ts'
+import {
+  emptyTree,
+  gitOut,
+  gitRun,
+  headOf,
+  unpopulatedGitlinks,
+  untrackedChanges,
+  worktreeChanges,
+} from './change-git.ts'
 import type { EntryKind } from './path-change.ts'
 import { ToolError } from './tool-error.ts'
 import { files, privatePath, type Workspace } from './workspace.ts'
@@ -95,26 +103,36 @@ function linkDigest(full: string): string {
   return hash.digest('hex')
 }
 
-/** One path's digest as the checkout holds it now. */
-function pathDigest(ws: Workspace, path: string): string {
+/**
+ * One path's digest as the checkout holds it now; `unpopulated` gives the commit each submodule
+ * with no checkout is pinned to.
+ */
+function pathDigest(ws: Workspace, path: string, unpopulated: ReadonlyMap<string, string>): string {
+  const hash = createHash('sha256')
+  const pinned = unpopulated.get(path)
+  if (pinned !== undefined) return `submodule:${hash.update(pinned).digest('hex')}`
   const full = join(ws.root, path)
   const stat = lstatSync(full, { throwIfNoEntry: false })
   if (stat === undefined) return deletedDigest
   if (stat.isSymbolicLink()) return `link:${linkDigest(full)}`
   if (stat.isFile()) return `file:${fileDigest('', stat.mode, full)}`
-  const hash = createHash('sha256')
   // A folder is a submodule: git's diff of it says what changed in it.
   const diff = gitRun(ws, ['diff', 'HEAD', '--', path])
   return `submodule:${hash.update(diff.ok ? diff.out : '').digest('hex')}`
 }
 
 /** The paths a mark digests in a checkout: those differing from HEAD, untracked ones, and links. */
-function markedPaths(ws: Workspace, head: string | null): string[] {
+function markedPaths(
+  ws: Workspace,
+  head: string | null,
+  unpopulated: ReadonlyMap<string, string>,
+): string[] {
   const links = gitOut(ws, ['ls-files', '-s', '-z'])
     .split('\0')
     .flatMap((line) => (line.startsWith('120000 ') ? [line.slice(line.indexOf('\t') + 1)] : []))
-  const changed = rawChanges(gitOut(ws, ['diff', '--raw', '-z', '--no-renames', head ?? emptyTree]))
-  return [...changed, ...untrackedChanges(ws)].map((change) => change.path).concat(links)
+  return [...worktreeChanges(ws, head ?? emptyTree, unpopulated), ...untrackedChanges(ws)]
+    .flatMap((change) => (change.from === undefined ? [change.path] : [change.path, change.from]))
+    .concat(links)
 }
 
 /**
@@ -124,12 +142,13 @@ function markedPaths(ws: Workspace, head: string | null): string[] {
  */
 export function mark(ws: Workspace): Mark {
   const head = ws.hasGit ? headOf(ws) : null
-  const paths = ws.hasGit ? markedPaths(ws, head) : files(ws)
+  const unpopulated = ws.hasGit ? unpopulatedGitlinks(ws) : new Map<string, string>()
+  const paths = ws.hasGit ? markedPaths(ws, head, unpopulated) : files(ws)
   const kept = [...new Set(paths)].filter((path) => !privatePath(path)).toSorted()
   return {
     kind: 'mark',
     head,
-    digests: Object.fromEntries(kept.map((path) => [path, pathDigest(ws, path)])),
+    digests: Object.fromEntries(kept.map((path) => [path, pathDigest(ws, path, unpopulated)])),
   }
 }
 

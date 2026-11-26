@@ -188,3 +188,28 @@ it('a ref naming no commit, a folder with no git and a git failure are refused w
   expect(broken.code).toBe('GIT_FAILED')
   expect(broken.message).toMatch(/; fix/u)
 })
+
+it("an unpopulated submodule's gitlink is listed against the working tree as the index holds it", () => {
+  const r = repo()
+  const first = r.git(['rev-parse', 'HEAD'])
+  r.write('b.txt', 'b\n')
+  const second = r.commit('Second')
+  const pin = (commit: string) => {
+    r.git(['update-index', '--add', '--cacheinfo', `160000,${commit},lib`])
+  }
+  pin(first)
+  expect(listed(changeSet(r.ws, { kind: 'uncommitted' }))).toEqual(['added lib'])
+  r.git(['commit', '-qm', 'Lib'])
+  const pinned = r.git(['rev-parse', 'HEAD'])
+  pin(second)
+  const bump = changeSet(r.ws, { kind: 'uncommitted' })
+  expect(bump.paths).toEqual([
+    { path: 'lib', difference: 'modified', entry: { before: 'submodule', after: 'submodule' } },
+  ])
+  r.git(['commit', '-qm', 'Bump'])
+  expect(listed(changeSet(r.ws, { kind: 'since', ref: pinned }))).toEqual(['modified lib'])
+  expect(listed(changeSet(r.ws, { kind: 'between', from: 'worktree', to: pinned }))).toEqual([
+    'modified lib',
+  ])
+  expect(changeSet(r.ws, { kind: 'uncommitted' }).paths).toEqual([])
+})

@@ -132,3 +132,15 @@ it('a mark beside a commit is refused with its fix, as a commit keeps no digest 
     expect(error.message).toMatch(/; compare two marks/u)
   }
 })
+
+it("an unpopulated submodule's gitlink moving in the index changes its mark", () => {
+  const r = repo()
+  const first = r.git(['rev-parse', 'HEAD'])
+  r.write('b.txt', 'b\n')
+  const second = r.commit('Second')
+  r.git(['update-index', '--add', '--cacheinfo', `160000,${first},lib`])
+  r.git(['commit', '-qm', 'Lib'])
+  const before = mark(r.ws)
+  r.git(['update-index', '--cacheinfo', `160000,${second},lib`])
+  expect(paths(between(r.ws, before, mark(r.ws)))).toEqual(['lib'])
+})
