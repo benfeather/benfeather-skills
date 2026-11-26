@@ -2,11 +2,14 @@
 import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { afterEach, expect, it } from 'vitest'
+import { memoryPool, poolStatus } from 'dev-runtime'
+import { afterEach, expect, it, vi } from 'vitest'
 
+import { godotPool } from '../../src/core/engine-limits.ts'
 import { lease } from '../../src/core/locks.ts'
 import { execute } from '../../src/core/operations.ts'
 import '../../src/registry.ts'
+import { holdSlots } from '../support/admissions.ts'
 import { cache, fakeEngine } from '../support/fake-engine.ts'
 import { fixture, isolation } from '../support/fixtures.ts'
 
@@ -177,6 +180,33 @@ it.skipIf(!isolation)(
     expect(played.error?.message).toMatch(/1 of 2 copies.*Copy 2: Godot opened no window/u)
     const stopped = await execute('process stop', { name: 'play' }, f.ws.root)
     expect(stopped.data).toMatchObject({ stopped: false })
+  },
+  60_000,
+)
+
+it.skipIf(!isolation)(
+  'play starts at once over a full slot pool, registered as a holder beside the run that filled it (ADR 0005)',
+  async () => {
+    const f = fixture({ 'project.godot': '[application]\n' })
+    cleanup.push(f.close)
+    useEngine(f.ws.root, running)
+    vi.stubEnv('GODOT_DEV_SLOTS', '1')
+    cleanup.push(() => {
+      vi.unstubAllEnvs()
+    })
+    const scenario = await holdSlots(f.ws, 1, 'scenario run')
+    cleanup.push(() => void scenario.release())
+    const holders = (pool: ReturnType<typeof memoryPool>) =>
+      poolStatus(pool)
+        .holders.filter((holder) => holder.stale !== true)
+        .map((holder) => holder.operation)
+    const played = await execute('play', {}, f.ws.root)
+    const slots = holders(godotPool(f.ws))
+    const memory = holders(memoryPool())
+    await execute('process stop', { name: 'play' }, f.ws.root)
+    expect(played.error).toBeNull()
+    expect(slots).toEqual(expect.arrayContaining(['scenario run', 'play']))
+    expect(memory).toContain('play')
   },
   60_000,
 )
