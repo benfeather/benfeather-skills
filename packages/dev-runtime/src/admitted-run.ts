@@ -12,8 +12,8 @@ export type AdmittedOptions = Omit<ProcessOptions, 'env' | 'memory'> & CommandOp
 /**
  * Runs `command` as `run` does, as admittedCommand gives it: in `held`'s environment, so the
  * processes it starts take only what `held` lacks, under the memory cap of `held`'s engines (the
- * watchdog, and a systemd scope outermost where systemd gives one). Its result carries `held`'s
- * waits and note.
+ * watchdog, and a systemd scope outermost where systemd gives one), or none for a wrapper. Its
+ * result carries `held`'s waits and note.
  *
  * @throws ToolError INVALID_ARGUMENT for an admission whose launch has ended; else as `run` does.
  */
@@ -22,8 +22,8 @@ export async function runAdmitted(
   command: readonly string[],
   options: AdmittedOptions,
 ): Promise<ProcessResult> {
-  const { wrap, soft, env: extra, ...rest } = options
-  const admitted = admittedCommand(held, command, { wrap, soft, env: extra })
+  const { wrap, soft, wrapper, env: extra, ...rest } = options
+  const admitted = admittedCommand(held, command, { wrap, soft, wrapper, env: extra })
   const { memory } = admitted
   const result = await run(admitted.command, {
     ...rest,

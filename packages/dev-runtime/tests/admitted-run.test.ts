@@ -40,6 +40,14 @@ it('runs the same process to its end under a cap it fits', async () => {
   expect(result.exitCode).toBe(0)
 })
 
+it("runs a wrapper's command under no cap, though its engine claims one", async () => {
+  const ws = scratch()
+  const result = await admit(ws, capped(caller(), 2 ** 20), (held) =>
+    runAdmitted(held, hog, { cwd: ws.root, env: { PATH: '' }, wrapper: true }),
+  )
+  expect(result.exitCode).toBe(0)
+})
+
 it('refuses to start a process in an admission whose launch has ended', async () => {
   const ws = scratch()
   const ended = await admit(ws, { ...capped(caller(), 2 ** 30), engines: [headless()] }, (held) =>

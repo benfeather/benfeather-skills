@@ -9,13 +9,16 @@ import { memoryScope, type MemoryFloor, type MemoryLimit } from './memory.ts'
 
 /**
  * How an admitted process runs: environment extra to its admission's; `wrap`, what the command runs
- * inside within its memory scope (godot-dev's private network); and `soft`, a scope that slows the
- * process at its cap before it kills it (a GUI's).
+ * inside within its memory scope (godot-dev's private network); `soft`, a scope that slows the
+ * process at its cap before it kills it (a GUI's); and `wrapper`, a command that may start several
+ * engines itself (render run's), which runs under no cap: its admission's claim counts against the
+ * budget, and each engine it starts through a tool is admitted, and capped, inside it.
  */
 export type CommandOptions = Readonly<{
   env?: Env | undefined
   wrap?: ((command: readonly string[]) => readonly string[]) | undefined
   soft?: boolean | undefined
+  wrapper?: boolean | undefined
 }>
 
 /** An admitted process: its command, in its memory scope; its environment; and its cap. */
@@ -51,7 +54,8 @@ function capOf(
 /**
  * `command` as it runs inside `held`: in `held`'s environment with `options.env` on top, its
  * admission kept, so the processes it starts admit inside `held`; wrapped in a systemd scope capped
- * by `held`'s engines (where systemd gives one), and that cap, for the watchdog.
+ * by `held`'s engines (where systemd gives one), and that cap, for the watchdog; no cap for a
+ * wrapper.
  *
  * @throws ToolError INVALID_ARGUMENT for an admission whose launch has ended.
  */
@@ -62,7 +66,7 @@ export function admittedCommand(
 ): AdmittedCommand {
   const { caller, engines } = heldEntry(held)
   const env = { ...held.env, ...options.env, [admissionVariable]: held.env[admissionVariable] }
-  const memory = capOf(engines, caller)
+  const memory = options.wrapper === true ? undefined : capOf(engines, caller)
   const inner = options.wrap === undefined ? command : options.wrap(command)
   return { command: memoryScope(inner, memory, env, options.soft === true), env, memory }
 }

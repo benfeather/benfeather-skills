@@ -147,6 +147,38 @@ it("the oversize note reaches the job's log whatever its launch does (#213)", as
   expect(readFileSync(job.log('slot-wait'), 'utf8')).toContain('runs alone')
 })
 
+it('a run its enclosing claim covers whole starts under the floor, waiting for nothing', async () => {
+  const ws = scratch()
+  const root = caller()
+  const waited = await admit(ws, engineRun(root), (held) => {
+    const low = caller({ env: stringsOf(held.env), machine: { availableGB: [0.5] } })
+    return admit(ws, engineRun(low), (inner) => Promise.resolve(inner.waitedMs))
+  })
+  expect(waited).toBe(0)
+})
+
+it('a run that outgrows its enclosing claim under the floor fails LOW_MEMORY at once, naming the claim and running outside it', async () => {
+  const ws = scratch()
+  const root = caller()
+  const refused = await admit(ws, engineRun(root, { operation: 'render run' }), (held) => {
+    const low = caller({
+      env: stringsOf(held.env),
+      machine: { availableGB: [0.5] },
+      rest: { waitMs: 60_000 },
+    })
+    const wider = engineRun(low, { operation: 'scenario run', engines: [headless(), headless()] })
+    return admit(ws, wider, () => Promise.resolve()).catch((error: unknown) => error)
+  })
+  expect(refused).toMatchObject({
+    code: 'LOW_MEMORY',
+    retryable: true,
+    details: {
+      heldBy: [expect.objectContaining({ operation: 'render run' })],
+      instead: expect.stringContaining('outside render run') as unknown,
+    },
+  })
+})
+
 it('a floor dip that recovers admits, its wait counted', async () => {
   const root = caller({ machine: { availableGB: [0.5, 0.5, 4] }, rest: { waitMs: 60_000 } })
   const waited = await admit(scratch(), engineRun(root), (held) => Promise.resolve(held.waitedMs))
