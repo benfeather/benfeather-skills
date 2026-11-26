@@ -2,10 +2,13 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { atomicJson, Job, isAbandoned, mutex } from 'dev-runtime'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
-import { lease, leaseHandover, leaseHolder } from '../../src/core/locks.ts'
-import { fixture, restoreEnv } from '../support/fixtures.ts'
+import { claim } from '../../src/core/claim.ts'
+import { withTurn } from '../../src/core/engine-admission.ts'
+import { lease, leaseHolder } from '../../src/core/locks.ts'
+import { rootContext } from '../support/admissions.ts'
+import { fixture } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -56,20 +59,19 @@ it("a child handed its parent's lease takes it at once, and leaves it held", asy
   const f = fixture()
   cleanup.push(f.close)
   const directory = join(f.ws.state, 'locks/workspace')
-  const release = await lease(directory, 'merge')
-  const handover = leaseHandover(directory)
-  expect(handover['GODOT_DEV_LEASE_HELD']).toBeTruthy()
-  const saved = process.env['GODOT_DEV_LEASE_HELD']
-  process.env['GODOT_DEV_LEASE_HELD'] = handover['GODOT_DEV_LEASE_HELD']
+  const parent = await claim(directory, 'merge')
   try {
-    const inner = await lease(directory, 'import')
-    inner()
-    expect(existsSync(directory)).toBe(true)
+    await withTurn(rootContext(f.ws, { checkout: parent }), { operation: 'merge' }, async (now) => {
+      vi.stubEnv('DEV_RUNTIME_ADMISSION', now.env['DEV_RUNTIME_ADMISSION'])
+      const inner = await lease(directory, 'import')
+      inner()
+      expect(existsSync(directory)).toBe(true)
+    })
   } finally {
-    restoreEnv('GODOT_DEV_LEASE_HELD', saved)
-    release()
+    vi.unstubAllEnvs()
+    parent.release()
   }
-  expect(leaseHandover(directory)).toEqual({})
+  expect(leaseHolder(directory)).toBeNull()
 })
 
 it('a lock its holder released as another looked is gone, not stale, and churn never fails', async () => {

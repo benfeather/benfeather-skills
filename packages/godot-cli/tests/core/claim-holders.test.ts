@@ -8,8 +8,9 @@ import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
 import { claim } from '../../src/core/claim.ts'
-import { handedOver } from '../../src/core/handed-over.ts'
+import { withTurn } from '../../src/core/engine-admission.ts'
 import { define, execute } from '../../src/core/operations.ts'
+import { rootContext } from '../support/admissions.ts'
 import { fixture } from '../support/fixtures.ts'
 
 // One fake clock for every beat, the ticket's and the lease's: the beat's interval outlives a test,
@@ -161,10 +162,28 @@ it('a waiter beats its ticket while it waits, so a waiter in another pid namespa
   ;(await waiting).release()
 })
 
-it('a lease handed over by a parent in another pid namespace reads handed over while its heartbeat is fresh', () => {
-  const directory = lease()
-  mkdirSync(directory, { recursive: true })
-  const parent = { ...newOwner('scenario run'), pid: 2147483647, namespace: '0:1' }
-  writeFileSync(join(directory, 'owner.json'), JSON.stringify(parent))
-  expect(handedOver(directory, { GODOT_DEV_LEASE_HELD: parent.token })).toBe(true)
+it('a lease the admission this process runs inside holds is taken as handed over, and kept when let go', async () => {
+  const f = fixture()
+  cleanup.push(f.close)
+  const { ws } = f
+  const directory = join(ws.state, 'locks/workspace')
+  const parent = await claim(directory, 'scenario run')
+  vi.useRealTimers()
+  try {
+    await withTurn(
+      rootContext(ws, { checkout: parent }),
+      { operation: 'scenario run' },
+      async (now) => {
+        vi.stubEnv('DEV_RUNTIME_ADMISSION', now.env['DEV_RUNTIME_ADMISSION'])
+        const child = await claim(directory, 'engine run')
+        expect(child.handedOver).toBe(true)
+        child.release()
+        expect(readOwner(directory)?.command).toBe('scenario run')
+      },
+    )
+  } finally {
+    vi.unstubAllEnvs()
+    parent.release()
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] })
+  }
 })

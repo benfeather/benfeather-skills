@@ -1,5 +1,5 @@
-// Which godot-dev launches claim the machine's engine memory (dev-runtime's memory-lease.ts), and
-// how much: a capped engine run claims what it is expected to hold while it runs, a wrapper nothing.
+// Which godot-dev launches claim the machine's engine memory, and how much: an engine run claims
+// what it is expected to hold while it runs, a wrapper the one engine it expects.
 import '../../src/registry.ts'
 import { chmodSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -7,11 +7,22 @@ import { join } from 'node:path'
 import { memoryPool, poolStatus } from 'dev-runtime'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 
-import { engineMemory, type MemoryClaim } from '../../src/core/engine-limits.ts'
+import { engineCaller } from '../../src/core/engine-admission.ts'
+import { engineClaims, type ClaimBasis, type ClaimRun } from '../../src/core/engine-limits.ts'
 import { execute } from '../../src/core/operations.ts'
 import { recentPeaks, recordPlayTime } from '../../src/scenario/play-times.ts'
 import { scenarioClaims } from '../../src/workers/scenario.ts'
-import { defined, fixture, isolation } from '../support/fixtures.ts'
+import { rootContext, testPools } from '../support/admissions.ts'
+import { fixture, isolation } from '../support/fixtures.ts'
+
+/** What `copies` engines of `run` in `ws` claim together, and their caps together. */
+function claimOf(ws: Parameters<typeof engineClaims>[0], copies = 1, run: ClaimRun = {}) {
+  const engines = engineClaims(ws, copies, run)
+  return {
+    claimBytes: engines.reduce((sum, { memory }) => sum + memory.claimBytes, 0),
+    totalBytes: engines.reduce((sum, { memory }) => sum + (memory.limitBytes ?? 0), 0),
+  }
+}
 
 const fixtures: ReturnType<typeof fixture>[] = []
 beforeEach(() => {
@@ -34,13 +45,15 @@ function claimingCheckout(files: Readonly<Record<string, string>>, launch: strin
   fixtures.push(f)
   const seen = join(f.ws.root, '.tmp/claims')
   const holders = join(memoryPool().directory, 'holders')
+  const admissions = join(testPools(), 'admissions')
   const engine = join(f.ws.root, '.tmp/godot')
   f.write('.tmp/.keep', '')
   writeFileSync(
     engine,
     `#!/bin/sh
 case "$*" in *--version*) echo 4.7.0.stable; exit 0 ;; esac
-case "$*" in ${launch}) echo "claim $(grep -ho '"slots": [0-9]*' "${holders}/$GODOT_DEV_MEMORY_HELD.json")" >> ${seen} ;; esac
+held=$(sed -n 's/.*"memory": *"\\([^"]*\\)".*/\\1/p' "${admissions}/$DEV_RUNTIME_ADMISSION.json")
+case "$*" in ${launch}) echo "claim $(grep -ho '"slots": [0-9]*' "${holders}/$held.json")" >> ${seen} ;; esac
 ${then}
 `,
   )
@@ -58,7 +71,7 @@ it.skipIf(!isolation)(
       '',
     )
     await execute('test', {}, f.ws.root)
-    const limit = defined(engineMemory(f.ws))
+    const limit = claimOf(f.ws)
     expect(claims()).toEqual([`claim "slots": ${String(limit.claimBytes)}`])
     expect(limit.claimBytes).toBeLessThan(limit.totalBytes)
     expect(poolStatus(memoryPool()).held).toBe(0)
@@ -78,7 +91,7 @@ it.skipIf(!isolation)(
     // A host, two early peers and a client.
     const result = await execute('scenario run', { names: ['.tmp/draft.gd'], early: 2 }, f.ws.root)
     expect(result.error).toBeNull()
-    const copy = defined(engineMemory(f.ws)).claimBytes
+    const copy = claimOf(f.ws).claimBytes
     const lines = claims()
     expect(lines).toHaveLength(4)
     for (const line of lines) expect(line).toBe(`claim "slots": ${String(4 * copy)}`)
@@ -133,14 +146,14 @@ it.skipIf(!isolation)(
 it('a drawn run claims its whole limit, a learned peak its headroom, and neither more than the limit', () => {
   const f = fixture({ 'godot-dev.json': JSON.stringify({ version: 1, engine: { memoryGB: 8 } }) })
   fixtures.push(f)
-  const drawn = defined(engineMemory(f.ws, 2, { claim: 'drawn' }))
+  const drawn = claimOf(f.ws, 2, { claim: 'drawn' })
   expect(drawn.claimBytes).toBe(drawn.totalBytes)
-  const headless = defined(engineMemory(f.ws, 2))
-  const learned = defined(engineMemory(f.ws, 2, { claim: { peakGB: 4 } }))
+  const headless = claimOf(f.ws, 2)
+  const learned = claimOf(f.ws, 2, { claim: { peakGB: 4 } })
   expect(learned.claimBytes).toBeGreaterThan(4 * 2 * 2 ** 30)
   expect(learned.claimBytes).toBeLessThan(learned.totalBytes)
   expect(headless.claimBytes).toBeLessThan(learned.claimBytes)
-  const runaway = defined(engineMemory(f.ws, 2, { claim: { peakGB: 9 } }))
+  const runaway = claimOf(f.ws, 2, { claim: { peakGB: 9 } })
   expect(runaway.claimBytes).toBe(runaway.totalBytes)
 })
 
@@ -152,11 +165,10 @@ it("a headlessClients run claims each copy by how it draws: frame_siege's drawn 
     render: 'gpu' as const,
     headlessClients: true as const,
   }
-  const claimOf = (claim: readonly MemoryClaim[]) =>
-    defined(engineMemory(f.ws, 4, { claim })).claimBytes / 2 ** 30
+  const claimGB = (claim: readonly ClaimBasis[]) => claimOf(f.ws, 4, { claim }).claimBytes / 2 ** 30
   // No plays: the host its whole 8 GB, each client the 3 GB headless default.
   expect(scenarioClaims(siege)).toEqual(['drawn', 'headless', 'headless', 'headless'])
-  expect(claimOf(scenarioClaims(siege))).toBe(17)
+  expect(claimGB(scenarioClaims(siege))).toBe(17)
   // Plays drawn and headless: the host claims the drawn peak, each client the headless one.
   const at = new Date().toISOString()
   const play = { name: 'frame_siege', seconds: 20, ok: true, at }
@@ -165,19 +177,19 @@ it("a headlessClients run claims each copy by how it draws: frame_siege's drawn 
   const learned = scenarioClaims({ ...siege, peaksGB: recentPeaks(f.ws, 'frame_siege') })
   expect(learned).toEqual([{ peakGB: 3.6 }, { peakGB: 1.2 }, { peakGB: 1.2 }, { peakGB: 1.2 }])
   // 3.6 GB × 1.25 is 4.5; 1.2 GB × 1.25 rounds up to 1.5, three times.
-  expect(claimOf(learned)).toBe(9)
+  expect(claimGB(learned)).toBe(9)
   // Only a drawn peak: the clients fall back on the headless default.
-  expect(claimOf(scenarioClaims({ ...siege, peaksGB: { gpu: 3.6 } }))).toBe(13.5)
+  expect(claimGB(scenarioClaims({ ...siege, peaksGB: { gpu: 3.6 } }))).toBe(13.5)
 })
 
-it('a capped engine run carries the memory floor its watchdog stops it under, past its claim', () => {
+it('a godot-dev launch admits under the memory floor its settings name', () => {
   const f = fixture()
   fixtures.push(f)
   // The suite's setup turns the floor off; this run sets one.
   const before = process.env['GODOT_DEV_MEMORY_FLOOR_GB']
   process.env['GODOT_DEV_MEMORY_FLOOR_GB'] = '5'
   try {
-    expect(defined(engineMemory(f.ws)).floor).toMatchObject({
+    expect(engineCaller(rootContext(f.ws)).floor).toMatchObject({
       floorGB: 5,
       setting: 'GODOT_DEV_MEMORY_FLOOR_GB in the environment',
     })
@@ -186,10 +198,22 @@ it('a capped engine run carries the memory floor its watchdog stops it under, pa
   }
 })
 
-it.skipIf(!isolation)('render run claims nothing for the command it wraps', async () => {
-  const f = fixture()
-  fixtures.push(f)
-  const forward = ['sh', '-c', 'echo "memory=${GODOT_DEV_MEMORY_HELD:-}"']
-  const wrapped = await execute('render run', { forward }, f.ws.root)
-  expect((wrapped.data as { output: string }).output).toMatch(/^memory=$/mu)
-})
+it.skipIf(!isolation)(
+  'render run claims the one engine it expects while its command runs, and nothing after',
+  async () => {
+    const f = fixture()
+    fixtures.push(f)
+    const admissions = join(testPools(), 'admissions')
+    const holders = join(memoryPool().directory, 'holders')
+    const forward = [
+      'sh',
+      '-c',
+      `held=$(sed -n 's/.*"memory": *"\\([^"]*\\)".*/\\1/p' "${admissions}/$DEV_RUNTIME_ADMISSION.json"); grep -ho '"slots": [0-9]*' "${holders}/$held.json"`,
+    ]
+    const wrapped = await execute('render run', { forward }, f.ws.root)
+    const drawn = claimOf(f.ws, 1, { claim: 'drawn' }).claimBytes
+    expect((wrapped.data as { output: string }).output).toContain(`"slots": ${String(drawn)}`)
+    expect(poolStatus(memoryPool()).held).toBe(0)
+  },
+  60_000,
+)

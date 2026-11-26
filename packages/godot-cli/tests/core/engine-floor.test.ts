@@ -1,10 +1,12 @@
-// An engine launch under the memory floor waits for it holding no engine slots, and once its slots
-// are granted checks the floor again, giving up rather than wait holding them. Its grant counts
-// every admission wait, so a run's time leaves them out.
-import { memoryPool, poolStatus, takeSlots, type MemoryMachine } from 'dev-runtime'
+// A godot-dev engine launch under engine.memoryFloorGB waits for it holding no engine slots, and once
+// its slots are granted checks the floor again, giving up rather than wait holding them. Its
+// admission counts every wait, so a run's time leaves them out.
+import { admit, memoryPool, poolStatus, type Machine, type MemoryMachine } from 'dev-runtime'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 
-import { engineMemory, godotPool, withEngineSlots } from '../../src/core/engine-limits.ts'
+import { engineCaller } from '../../src/core/engine-admission.ts'
+import { engineClaims, godotPool } from '../../src/core/engine-limits.ts'
+import { holdAdmission, rootContext, testPools } from '../support/admissions.ts'
 import { fixture, poll } from '../support/fixtures.ts'
 
 const gib = 2 ** 30
@@ -27,7 +29,7 @@ afterEach(() => {
  * A 32 GB machine whose available memory reads `readings` in GB, one a reading, the last held; its
  * clock moves only as it sleeps, and `onSleep` sees each sleep.
  */
-function machine(readings: readonly number[], onSleep: () => void = () => {}) {
+function scriptedMachine(readings: readonly number[], onSleep: () => void = () => {}) {
   let now = 0
   let reads = 0
   const fake: MemoryMachine = {
@@ -40,20 +42,37 @@ function machine(readings: readonly number[], onSleep: () => void = () => {}) {
       return Promise.resolve()
     },
   }
-  return { fake, slept: () => now }
+  const machine: Machine = {
+    pools: testPools(),
+    memory: fake,
+    card: () => Promise.resolve({ memoryBytes: 16 * gib }),
+  }
+  return { machine, slept: () => now }
+}
+
+/** Admits one headless godot-dev engine on `machine`, running `launch` inside. */
+function launchOn<T>(machine: Machine, launch: (waitedMs: number) => Promise<T>): Promise<T> {
+  const { ws } = project
+  return admit(
+    ws,
+    {
+      operation: 'test',
+      engines: engineClaims(ws),
+      readsImport: false,
+      queue: 'wait',
+      inside: engineCaller(rootContext(ws), machine),
+    },
+    (held) => launch(held.waitedMs),
+  )
 }
 
 it('a launch under the floor waits for memory holding no engine slots, then runs', async () => {
   const held: number[] = []
-  const { fake, slept } = machine([2, 2, 2, 8], () => {
+  const { machine, slept } = scriptedMachine([2, 2, 2, 8], () => {
     held.push(poolStatus(godotPool(project.ws)).held)
   })
-  const ran = await withEngineSlots(
-    project.ws,
-    1,
-    { memory: undefined, machine: fake, waitMs: 60_000 },
-    (_env, grant) =>
-      Promise.resolve({ held: poolStatus(godotPool(project.ws)).held, waitedMs: grant.waitedMs }),
+  const ran = await launchOn(machine, (waitedMs) =>
+    Promise.resolve({ held: poolStatus(godotPool(project.ws)).held, waitedMs }),
   )
   expect(slept()).toBeGreaterThan(0)
   expect(held.length).toBeGreaterThan(0)
@@ -62,36 +81,30 @@ it('a launch under the floor waits for memory holding no engine slots, then runs
   expect(ran.waitedMs).toBeGreaterThanOrEqual(slept())
 })
 
-it("a launch that queues for its memory claim counts that wait in its grant's waitedMs", async () => {
+it("a launch that queues for its memory claim counts that wait in its admission's waitedMs", async () => {
   const pool = memoryPool()
-  const holder = await takeSlots(project.ws, pool.size, { pool, operation: 'scenario run' })
-  const { fake } = machine([8])
-  const launch = withEngineSlots(
-    project.ws,
-    1,
-    { memory: engineMemory(project.ws), machine: fake, waitMs: 60_000 },
-    (_env, grant) => Promise.resolve(grant.waitedMs),
-  )
+  const whole = { claimBytes: pool.size, limitBytes: pool.size, setting: 'engine.memoryGB' }
+  const holder = await holdAdmission(project.ws, {
+    operation: 'scenario run',
+    engines: [{ render: 'headless', memory: whole }],
+  })
+  const { machine } = scriptedMachine([8])
+  const launch = launchOn(machine, (waitedMs) => Promise.resolve(waitedMs))
   await poll(() => poolStatus(memoryPool()).waiting.length > 0, 5000)
   const queued = performance.now()
   await Bun.sleep(50)
   const released = performance.now()
-  holder.release()
+  await holder.release()
   expect(await launch).toBeGreaterThanOrEqual(released - queued)
 })
 
 it('a launch whose memory drops under the floor while it takes its slots gives up LOW_MEMORY, retryable, without waiting', async () => {
   let ran = false
-  const { fake, slept } = machine([8, 2])
-  const launch = withEngineSlots(
-    project.ws,
-    1,
-    { memory: undefined, machine: fake, waitMs: 60_000 },
-    () => {
-      ran = true
-      return Promise.resolve()
-    },
-  )
+  const { machine, slept } = scriptedMachine([8, 2])
+  const launch = launchOn(machine, () => {
+    ran = true
+    return Promise.resolve()
+  })
   await expect(launch).rejects.toMatchObject({ code: 'LOW_MEMORY', retryable: true })
   expect(ran).toBe(false)
   expect(slept()).toBe(0)

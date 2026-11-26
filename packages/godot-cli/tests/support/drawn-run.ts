@@ -5,7 +5,7 @@ import { Job, run, type Workspace } from 'dev-runtime'
 import { vi } from 'vitest'
 import { z } from 'zod'
 
-import { withGpuTurn } from '../../src/core/gpu-turn.ts'
+import { withTurn } from '../../src/core/engine-admission.ts'
 import { define, execute } from '../../src/core/operations.ts'
 
 define({
@@ -15,8 +15,8 @@ define({
   job: true,
   exclusive: true,
   handler: (ctx) =>
-    withGpuTurn(ctx, 'gpu', ctx, async (env) => {
-      await run(['touch', 'started'], { cwd: ctx.ws.root, env, signal: ctx.signal })
+    withTurn(ctx, { operation: 'fixture drawn run', render: 'gpu' }, async (now) => {
+      await run(['touch', 'started'], { cwd: now.ws.root, env: now.env, signal: now.signal })
       return null
     }),
 })
