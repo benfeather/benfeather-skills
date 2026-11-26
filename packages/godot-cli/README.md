@@ -26,6 +26,16 @@ godot-dev selftest        # godot-dev's own commands against this machine's Godo
 
 `assets run` runs a converter from the folder `assets.converters` names: a GDScript one in a headless Godot, a Python one as `python3 -I`. A Python converter that imports one of Blender's modules (`bpy`, `bpy_extras`, `bmesh`, `mathutils`) or blender-dev's `blendkit`, on a line of its own (`import bmesh`, `from bpy import data`), runs through `blender-dev run` instead, so it takes blender-dev's engine slot, memory cap and GPU rules; a run that fails fails with blender-dev's error code. Without blender-dev on the PATH it fails `BLENDER_DEV_NOT_FOUND`, naming the `blender-dev run` command to use.
 
+### Outputs
+
+An output is a file or folder an operation writes where its caller asks: `image sheet`, `image crop`, `image diff --heatmap`, `scene shot`, `scene movie`, `scene trace`, `scenario run --out` and `--video`, `image compare-builds`, the `assets glb` edits' `--out` and `merge`'s evidence copy. One module, `src/output/`, resolves each, and the same rules hold for all of them:
+
+- A file output asked as a folder (ending in `/`, an existing folder, or a path with no extension) writes its default name inside it (`sheet.png`, `crop.png`, `heatmap.png`, `trace.csv`, `<scenario>.mp4`). The result and its text name the final path.
+- It may lie anywhere in this checkout or, from a worktree, under the `.tmp/` of the main checkout or of a checkout holding this one.
+- An existing output under a `.tmp/` folder is replaced. Anywhere else it is refused with `OUTPUT_EXISTS` unless the call passes `--overwrite`; for an output folder, "existing" means it already holds files. `merge` replaces only the evidence copies its own earlier runs on the branch made.
+
+`mcp call`, `import` and `setup` also report their **spill**: the files they changed beyond what they were asked to write, from the checkout's change set before and after. The text ends with `also changed: N files` and each path; `--json` holds them as `alsoChanged`. A failure's details carry it too. With nothing spilled there is no line, and a project without its own Git repository tells none.
+
 Each wait defaults to 540 seconds, leaving time to print the result within a 10-minute shell call. Set the shell tool’s timeout to 600 seconds or pass a shorter `--timeout SECONDS` to fit the shell tool’s limit. If the wait expires while the job is queued or running, it exits with status 1 and `JOB_WAIT_TIMEOUT`, the job’s current state and the command to resume waiting on the same ID.
 
 ## The editor
@@ -41,7 +51,7 @@ godot-dev editor stop
 
 Each `--calls` takes one call or a JSON array of them inline, as in `--calls '{"name":"editor_refresh"}'`. Before it starts the bridge, `mcp call` checks each call against the pinned server's catalogue, and an unknown tool, an argument key the tool doesn't take or a missing required one fails with `INVALID_ARGUMENT` naming the keys the tool takes.
 
-`mcp call` answers `{ results, spill }`. Saving one scene, Godot's editor also saves each resource it holds as edited, and a newer editor writes them in its own format (4.6+ adds `unique_id`s), so a save can rewrite files the change never touched. `spill` lists, as `res://` paths, each file that changed while the calls ran that no call's `res://` argument names (its `.uid` or `.import` sidecar and a file under a named folder count as named), with a `spillNote` when it isn't empty; check each with `git diff` and restore those the change doesn't need. A failed call carries a non-empty `spill` in its error's details. It is read from `git status` and the changed files' times, never by hashing the tree, so a project without its own Git repository answers no `spill`.
+`mcp call` answers `{ results }`, with its spill (see [Outputs](#outputs)). Saving one scene, Godot's editor also saves each resource it holds as edited, and a newer editor writes them in its own format (4.6+ adds `unique_id`s), so a save can rewrite files the change never touched. A call's own targets are each `res://` path its arguments name, with its `.uid` or `.import` sidecar and any file under a named folder; check each other file with `git diff` and restore those the change doesn't need.
 
 `scene replace-instance SCENE NODE NEW_SCENE` makes an instanced node instance another scene in place, as the editor's Replace with Branch Scene does. NEW_SCENE must be a scene: a `.tscn`, a `.scn`, or a file imported as one. With the checkout's editor open it runs in the editor through godot-dev's toolkit extension, which it installs in `addons/godot_dev_mcp/` (either folder may be a symlink) and reports in `extensionInstalled`. Each installed script ends in a `# godot-dev-sha256:` line, the hash of the lines above it, which is how godot-dev recognises its own copy; copies from before that line are recognised by a frozen list of hashes. The scripts install as one bundle, dated by the main script's `const VERSION`: godot-dev writes them when every copy is absent, current or a recognised older release, and writes none while any copy is edited or newer. A recognised copy at the shipped version with a different body counts as newer. An edited or unknown copy stops the command with `EXTENSION_UNRECOGNISED`. A newer bundle is reused only if the editor registers commands that accept both the replace and the save calls with the arguments godot-dev sends, else the command stops with `EXTENSION_INCOMPATIBLE`. Either error names the script; run `godot-dev mcp addon --replace-extension` with the editor closed to overwrite it. If the install's compile check fails, `EXTENSION_INVALID` names the script, and godot-dev puts back the previous copies, removes the `.gd.uid` files and folders it created, and refreshes the editor's extensions. If that rollback fails too, the error keeps its code and its cause holds the install failure and every rollback failure. In the editor it refuses a scene with unsaved changes (Godot 4.7+), then, as one undoable action, keeps the node's name, index, owner, groups and root transform, and what the saved scene authored under it at paths the new scene also has (overrides, editable children, added children, connections), saves the scene, and lists in `lost` what it couldn't keep. With no editor open it edits the `.tscn`'s `instance=ExtResource(...)` reference instead (`route: text`), and `lost` lists the paths the scene's entries under the node name that a `.tscn` NEW_SCENE lacks (`unknown` for a `.scn` or imported one). Off Linux only editors godot-dev started are detected, so close one opened by hand before the text route.
 
@@ -59,14 +69,14 @@ A `godot-dev.json` beside `project.godot` is optional; `godot-dev init` writes o
 
 Scenarios (multi-copy runs of the game), naming and asset policies, doc budgets, the project's own TypeScript checks and the editor ownership rules are opt-in fields of the profile.
 
-Use `godot-dev scenario run <name> --out <dir>` to save one run’s screenshots directly in `<dir>`. With several scenarios or `--repeat` above 1, each run writes into `<dir>/<scenario>_<iteration>/`, starting at 1 as in the job logs. The result lists each run’s shot folder.
+Use `godot-dev scenario run <name> --out <dir>` to save one run’s screenshots directly in `<dir>`, an output folder (see [Outputs](#outputs)). With several scenarios or `--repeat` above 1, each run writes into `<dir>/<scenario>_<iteration>/`, starting at 1 as in the job logs. The result lists each run’s shot folder.
 
 ## Extensions
 
 The profile's `extensions` lists modules that add operations and gate steps:
 
 - `godot-dev/<name>` loads one bundled with the tool: `merge` (land a branch through a PR, with its evidence) and `usage` (agent session usage).
-- A path loads one of the project's own TypeScript modules. It imports `define`, `z` and the helpers it needs from `'godot-dev'`, which godot-dev links into the project's `node_modules/` on first load.
+- A path loads one of the project's own TypeScript modules. It imports `define`, `z` and the helpers it needs from `'godot-dev'` (`outputPath` and `overwriteField` for a file it writes where its caller asks), which godot-dev links into the project's `node_modules/` on first load.
 
 ```ts
 import { define, z } from 'godot-dev'
