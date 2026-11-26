@@ -25,12 +25,12 @@ export const preloads = (source: string): readonly string[] =>
   )
 
 /** The shipped bundle script `name`'s text. */
-export const bundled = (name: string): string => readFileSync(join(bundleDir, name), 'utf8')
+const bundled = (name: string): string => readFileSync(join(bundleDir, name), 'utf8')
 
 /** The shipped main script's text. */
 export const shipped = readFileSync(join(bundleDir, basename(extensionPath)), 'utf8')
 /** The project path of every shipped script other than the main one. */
-export const helperPaths = readdirSync(bundleDir)
+const helperPaths = readdirSync(bundleDir)
   .filter((name) => name.endsWith('.gd') && name !== basename(extensionPath))
   .toSorted()
   .map((name) => join(dirname(extensionPath), name))
@@ -103,6 +103,13 @@ export function bundleWithHelper(main = shipped): { bundle: string; helperPath: 
 /** Removes every project and bundle the tests made; register it with afterEach. */
 export function cleanProjects(): void {
   for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true })
+}
+
+/** Installs the shipped bundle in the project at root, every script stamped, as setup does. */
+export function installShipped(root: string): void {
+  mkdirSync(dirname(join(root, extensionPath)), { recursive: true })
+  for (const path of [...helperPaths, extensionPath])
+    writeFileSync(join(root, path), stamp(bundled(basename(path))))
 }
 
 /** Writes text at path, or nothing for null. */

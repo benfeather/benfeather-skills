@@ -2,15 +2,14 @@
 // names. The relay's process is faked at run, as a fake editor can't host the toolkit: it writes the
 // report the relay writes and ends as the real process does, so godotCall's own error codes reach the
 // route.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { readFileSync, writeFileSync } from 'node:fs'
 
 import { ToolError, type ProcessResult } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { extensionPath } from '../../src/mcp-extension/mcp-extension.ts'
 import type { Call, Report, Request } from '../../src/workers/mcp.ts'
 import { editorProject } from '../support/editor-project.ts'
+import { installShipped } from '../support/extension-project.ts'
 import { humanEditor } from '../support/fakes.ts'
 import { inProcess } from '../support/in-process.ts'
 
@@ -129,9 +128,7 @@ async function editorOpen() {
     },
     { 'level.tscn': level, 'gun.tscn': rifle, 'rifle.tscn': rifle },
   )
-  const shipped = join(import.meta.dirname, '../../gd/mcp_extension/godot_dev_mcp_extension.gd')
-  mkdirSync(dirname(join(root, extensionPath)), { recursive: true })
-  writeFileSync(join(root, extensionPath), readFileSync(shipped, 'utf8'))
+  installShipped(root)
   await humanEditor(f, root)
   const input = { scene: 'level.tscn', node: 'Gun', newScene: 'rifle.tscn' }
   return () => inProcess(root, 'scene replace-instance', input, f.env())

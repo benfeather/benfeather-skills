@@ -1,7 +1,7 @@
 // scene replace-instance: the .tscn text route on fixture scenes, and the editor route's bridge calls
 // with godotCall replaced, as a fake editor can't host the toolkit.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 import { afterEach, expect, it, vi } from 'vitest'
 
@@ -9,7 +9,7 @@ import { extensionPath } from '../../src/mcp-extension/mcp-extension.ts'
 import type { Call } from '../../src/mcp/mcp.ts'
 import { replaceInstanceText } from '../../src/text-route/replace-instance-text.ts'
 import { editorProject } from '../support/editor-project.ts'
-import { bundled, helperPaths, shipped, stamp } from '../support/extension-project.ts'
+import { installShipped, shipped, stamp } from '../support/extension-project.ts'
 import { humanEditor } from '../support/fakes.ts'
 import { inProcess } from '../support/in-process.ts'
 
@@ -141,13 +141,6 @@ it('edits the .tscn with no editor open and lists the overrides the new scene la
   expect(calls).toEqual([])
 })
 
-/** Puts the shipped extension in the project, as setup installs it. */
-function installCurrent(root: string): void {
-  mkdirSync(dirname(join(root, extensionPath)), { recursive: true })
-  for (const path of [...helperPaths, extensionPath])
-    writeFileSync(join(root, path), stamp(bundled(basename(path))))
-}
-
 it('with the editor open and no extension, refuses naming setup and writes nothing', async () => {
   const { root, f } = project()
   await humanEditor(f, root)
@@ -161,7 +154,7 @@ it('with the editor open and no extension, refuses naming setup and writes nothi
 
 it('with the editor open and the extension current, replaces through it, then saves', async () => {
   const { root, f } = project()
-  installCurrent(root)
+  installShipped(root)
   await humanEditor(f, root)
   const input = { scene: 'level.tscn', node: 'Gun', newScene: 'res://rifle.tscn' }
   const result = await inProcess(root, 'scene replace-instance', input, f.env())
