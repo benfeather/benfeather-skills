@@ -1,9 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { alive } from 'dev-runtime'
-import { afterEach, expect, it } from 'vitest'
+import { alive, memoryPool, poolStatus } from 'dev-runtime'
+import { afterEach, expect, it, vi } from 'vitest'
 
+import { workspace } from '../../src/core/context.ts'
+import { godotPool } from '../../src/core/engine-limits.ts'
 import { editorProject, editorWorktree } from '../support/editor-project.ts'
 import { cli, humanEditor, recordedCalls, recordedServers, type Fakes } from '../support/fakes.ts'
 import { defined } from '../support/fixtures.ts'
@@ -55,6 +57,22 @@ it('start returns once the editor has registered and answered a call; a second s
   expect(recordedCalls(f).map((c) => c.name)).toContain('editor_get_console')
   const again = cli(root, ['editor', 'start'], f.env())
   expect(again.data).toMatchObject({ running: true, pids: [data.registry.pid] })
+})
+
+it('an editor holds an engine slot and a drawn memory claim while it runs, given back once it closes', async () => {
+  const { root, f } = project()
+  const ws = workspace(root)
+  const holding = (pool: ReturnType<typeof memoryPool>) =>
+    poolStatus(pool).holders.filter((h) => h.operation === 'editor' && h.stale !== true)
+  const result = cli(root, ['editor', 'start', '--timeout', '20'], f.env())
+  expect(result.error).toBeNull()
+  expect(holding(godotPool(ws))).toHaveLength(1)
+  expect(holding(memoryPool())).toHaveLength(1)
+  expect(cli(root, ['editor', 'stop', '--main', '--grace', '5'], f.env()).error).toBeNull()
+  await vi.waitFor(() => {
+    expect(holding(godotPool(ws))).toEqual([])
+  })
+  expect(holding(memoryPool())).toEqual([])
 })
 
 it('start says the editor never answered, and that it still runs, rather than returning early', () => {
