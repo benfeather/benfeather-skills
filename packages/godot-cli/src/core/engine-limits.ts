@@ -147,10 +147,14 @@ export function refuseOversizeClaim(
   const fix = run.headlessClients
     ? "lower the recipe's memoryGB"
     : "set the recipe's headlessClients, so only the host draws and each client claims engine.headlessClaimGB, or lower its memoryGB"
+  const instead = `To fit, ${fix}.`
   throw new ToolError(
     'MEMORY_OVER_BUDGET',
-    `The run's ${engines.length} copies claim ${gigabytes(claimBytes)} GB of engine memory (each may hold ${gigabytes(processBytes)} GB, ${first.memory.setting}), more than the machine's whole ${gigabytes(pool.size)} GB budget (${pool.source}): even alone it would not fit. To fit, ${fix}.`,
+    `The run's ${engines.length} copies claim ${gigabytes(claimBytes)} GB of engine memory (each may hold ${gigabytes(processBytes)} GB, ${first.memory.setting}), more than the machine's whole ${gigabytes(pool.size)} GB budget (${pool.source}): even alone it would not fit. ${instead}`,
     {
+      refused: `${gigabytes(claimBytes)} GB of the machine's ${gigabytes(pool.size)} GB engine memory budget`,
+      heldBy: [],
+      instead,
       claimGB: gigabytes(claimBytes),
       budgetGB: gigabytes(pool.size),
       copies: engines.length,

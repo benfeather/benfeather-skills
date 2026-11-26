@@ -296,21 +296,27 @@ it.skipIf(!kernelOom)(
 )
 
 it("a scenario recipe's memoryGB takes engine.memoryGB's place for its copies, under GODOT_DEV_MEMORY_GB", async () => {
-  const { engineMemory } = await import('../../src/core/engine-limits.ts')
+  const { engineClaims } = await import('../../src/core/engine-limits.ts')
+  /** The engines' largest cap and caps together, and the setting that raises them. */
+  const capOf = (engines: ReturnType<typeof engineClaims>) => ({
+    processBytes: Math.max(...engines.map(({ memory }) => memory.limitBytes ?? 0)),
+    totalBytes: engines.reduce((sum, { memory }) => sum + (memory.limitBytes ?? 0), 0),
+    setting: engines[0]?.memory.setting,
+  })
   const f = fixture({ 'godot-dev.json': JSON.stringify({ version: 1, engine: { memoryGB: 6 } }) })
   const gib = 2 ** 30
   vi.stubEnv('GODOT_DEV_MEMORY_GB', '')
   try {
-    expect(engineMemory(f.ws, 2, { recipe: {} })).toMatchObject({
+    expect(capOf(engineClaims(f.ws, 2, { recipe: {} }))).toMatchObject({
       processBytes: 6 * gib,
       setting: "the recipe's memoryGB, else engine.memoryGB, GODOT_DEV_MEMORY_GB for one run",
     })
-    expect(engineMemory(f.ws, 2, { recipe: { memoryGB: 8 } })).toMatchObject({
+    expect(capOf(engineClaims(f.ws, 2, { recipe: { memoryGB: 8 } }))).toMatchObject({
       processBytes: 8 * gib,
       totalBytes: 16 * gib,
     })
     vi.stubEnv('GODOT_DEV_MEMORY_GB', '3')
-    expect(engineMemory(f.ws, 1, { recipe: { memoryGB: 8 } })?.processBytes).toBe(3 * gib)
+    expect(capOf(engineClaims(f.ws, 1, { recipe: { memoryGB: 8 } })).processBytes).toBe(3 * gib)
   } finally {
     vi.unstubAllEnvs()
   }

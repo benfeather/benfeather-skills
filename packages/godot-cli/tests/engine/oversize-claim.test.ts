@@ -3,7 +3,7 @@
 import { ToolError } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { engineMemory, refuseOversizeClaim } from '../../src/core/engine-limits.ts'
+import { engineClaims, refuseOversizeClaim } from '../../src/core/engine-limits.ts'
 import { fixture } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
@@ -29,44 +29,51 @@ function drawnRun(copies: number, memoryGB: number) {
   cleanup.push(f.close)
   vi.stubEnv('GODOT_DEV_MEMORY_GB', '')
   vi.stubEnv('GODOT_DEV_MEMORY_BUDGET_GB', '26.51')
-  return engineMemory(f.ws, copies, { recipe: { memoryGB }, claim: 'drawn' })
+  return engineClaims(f.ws, copies, { recipe: { memoryGB }, claim: 'drawn' })
 }
 
 it("refuses a scenario's copies whose claim tops the whole budget, naming the recipe's fixes", () => {
   const refusal = refusalOf(() => {
-    refuseOversizeClaim(drawnRun(4, 8), { copies: 4, headlessClients: false })
+    refuseOversizeClaim(drawnRun(4, 8), { headlessClients: false })
   })
   expect(refusal?.code).toBe('MEMORY_OVER_BUDGET')
   expect(refusal?.message).toContain('claim 32 GB of engine memory')
   expect(refusal?.message).toContain("more than the machine's whole 26.51 GB budget")
-  expect(refusal?.message).toContain("set the recipe's headlessClients")
-  expect(refusal?.message).toContain('lower its memoryGB')
-  expect(refusal?.details).toEqual({ claimGB: 32, budgetGB: 26.51, copies: 4 })
+  expect(refusal?.details).toMatchObject({
+    heldBy: [],
+    instead: expect.stringMatching(/headlessClients.*lower its memoryGB/u) as unknown,
+    claimGB: 32,
+    budgetGB: 26.51,
+    copies: 4,
+  })
 })
 
 it('leaves a run already headless past its host the one fix of a lower memoryGB', () => {
   const refusal = refusalOf(() => {
-    refuseOversizeClaim(drawnRun(4, 8), { copies: 4, headlessClients: true })
+    refuseOversizeClaim(drawnRun(4, 8), { headlessClients: true })
   })
   expect(refusal?.message).toMatch(/To fit, lower the recipe's memoryGB\.$/u)
+  expect(refusal?.details).toMatchObject({
+    instead: expect.not.stringContaining('headlessClients') as unknown,
+  })
 })
 
 it('lets a claim that fits, a single process over the budget and a run with admission off go ahead', () => {
   expect(
     refusalOf(() => {
-      refuseOversizeClaim(drawnRun(3, 8), { copies: 3, headlessClients: false })
+      refuseOversizeClaim(drawnRun(3, 8), { headlessClients: false })
     }),
   ).toBeNull()
   expect(
     refusalOf(() => {
-      refuseOversizeClaim(drawnRun(1, 40), { copies: 1, headlessClients: false })
+      refuseOversizeClaim(drawnRun(1, 40), { headlessClients: false })
     }),
   ).toBeNull()
   const over = drawnRun(4, 8)
   vi.stubEnv('GODOT_DEV_MEMORY_BUDGET_GB', '0')
   expect(
     refusalOf(() => {
-      refuseOversizeClaim(over, { copies: 4, headlessClients: false })
+      refuseOversizeClaim(over, { headlessClients: false })
     }),
   ).toBeNull()
 })
