@@ -29,8 +29,11 @@ export type ChangeSource =
   | { readonly kind: 'uncommitted' }
   /** HEAD to the index git uses (GIT_INDEX_FILE when git gives one). */
   | { readonly kind: 'staged' }
-  /** The merge base of `ref` and HEAD to the working tree, untracked files included. */
-  | { readonly kind: 'since'; readonly ref: string }
+  /**
+   * The merge base of `ref` and HEAD to the working tree, untracked files included; with `to`, the
+   * merge base of `ref` and `to` to the commit `to` names: what `to` changed since it left `ref`.
+   */
+  | { readonly kind: 'since'; readonly ref: string; readonly to?: string }
   /** Two commits, two marks, or either beside the working tree; never a mark beside a commit. */
   | { readonly kind: 'between'; readonly from: State; readonly to: State }
 
@@ -70,11 +73,15 @@ const fromBase = (ws: Workspace, base: string) => [
   ...untrackedChanges(ws),
 ]
 
+/** The commit `a` and `b` last shared; none when they share no history. */
+function mergeBase(ws: Workspace, a: string, b: string): string {
+  const run = gitRun(ws, ['merge-base', a, b])
+  return run.ok ? run.out.trim() : ''
+}
+
 function sinceListing(ws: Workspace, ref: string): Listing {
   const commit = commitOf(ws, ref)
-  const head = headOf(ws) ?? commit
-  const run = gitRun(ws, ['merge-base', commit, head])
-  const merge = run.ok ? run.out.trim() : ''
+  const merge = mergeBase(ws, commit, headOf(ws) ?? commit)
   const said =
     merge === ''
       ? `the change since ${ref} (no merge base: from ${short(commit)} itself)`
@@ -86,6 +93,31 @@ function sinceListing(ws: Workspace, ref: string): Listing {
     said,
     empty: `Nothing changed in ${said}; name a ref further back, or make the change first.`,
     merging: mergeHeads(ws),
+  }
+}
+
+/**
+ * What `to` changed since it left `ref`, as git diff ref...to lists it.
+ *
+ * @throws ToolError INVALID_ARGUMENT when the two share no history, as `to` never left `ref`.
+ */
+function branchListing(ws: Workspace, ref: string, to: string): Listing {
+  const after = commitOf(ws, to)
+  const merge = mergeBase(ws, commitOf(ws, ref), after)
+  if (merge === '')
+    throw new ToolError(
+      'INVALID_ARGUMENT',
+      `${to} and ${ref} share no history, so ${to} never left ${ref} and has no change since; name a branch cut from ${ref}, or compare the two with a between change.`,
+      { ref, to },
+    )
+  const said = `the change ${to} made since it left ${ref} (merge base ${short(merge)})`
+  return {
+    paths: diffChanges(ws, ['-M', merge, after]),
+    before: { kind: 'tree', commit: merge },
+    after: { kind: 'tree', commit: after },
+    said,
+    empty: `Nothing changed in ${said}; commit the change on ${to} first, or name a ref further back.`,
+    merging: [],
   }
 }
 
@@ -172,7 +204,10 @@ function betweenListing(ws: Workspace, from: State, to: State): Listing {
 function listingOf(ws: Workspace, source: ChangeSource): Listing {
   if (source.kind === 'between') return betweenListing(ws, source.from, source.to)
   requireCheckout(ws)
-  if (source.kind === 'since') return sinceListing(ws, source.ref)
+  if (source.kind === 'since')
+    return source.to === undefined
+      ? sinceListing(ws, source.ref)
+      : branchListing(ws, source.ref, source.to)
   const head = headOf(ws)
   const before: Side = { kind: 'tree', commit: head }
   if (source.kind === 'staged')

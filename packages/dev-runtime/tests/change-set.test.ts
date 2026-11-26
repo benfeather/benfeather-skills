@@ -96,6 +96,34 @@ it('since a ref lists the change from its merge base, not what its branch did af
   expect(set.text('edit.txt', 'after')).toBe('two\n')
 })
 
+it('since a ref to a branch lists what the branch changed since it left the ref, not what the ref did after', () => {
+  const r = repo({ 'branch.txt': 'one\n', 'head.txt': 'one\n', 'both.txt': 'one\n' })
+  r.git(['switch', '-qc', 'feature'])
+  r.write('branch.txt', 'feature\n')
+  r.write('both.txt', 'feature\n')
+  r.commit('Feature')
+  r.git(['switch', '-q', 'main'])
+  r.write('head.txt', 'main\n')
+  r.write('both.txt', 'main\n')
+  r.commit('Main moves on')
+  r.write('worktree.txt', 'uncommitted\n')
+  const set = changeSet(r.ws, { kind: 'since', ref: 'HEAD', to: 'feature' })
+  expect(listed(set).toSorted()).toEqual(['modified both.txt', 'modified branch.txt'])
+  expect(set.text('both.txt', 'before')).toBe('one\n')
+  expect(set.text('both.txt', 'after')).toBe('feature\n')
+})
+
+it('since a ref to a branch sharing no history with it is refused, naming both and the fix', () => {
+  const r = repo()
+  r.git(['switch', '-q', '--orphan', 'stray'])
+  r.write('stray.txt', 'stray\n')
+  r.commit('Stray')
+  r.git(['switch', '-q', 'main'])
+  const error = refusal(() => changeSet(r.ws, { kind: 'since', ref: 'HEAD', to: 'stray' }))
+  expect(error.code).toBe('INVALID_ARGUMENT')
+  expect(error.message).toMatch(/stray.*HEAD.*no history.*; name/u)
+})
+
 it('between two commits lists what the second changed, and between a commit and the working tree adds the rest', () => {
   const r = fourKinds()
   const first = r.git(['rev-parse', 'HEAD'])
