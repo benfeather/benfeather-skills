@@ -18,7 +18,7 @@ function defineSweep(broken: readonly string[]): void {
     name: 'level sweep',
     description: 'Project fixture: load each level.',
     schema: z.object({ levels: z.array(z.string()) }).strict(),
-    handler: (_ctx, input: { levels: string[] }) => {
+    handler: (_ctx, input: Readonly<{ levels: readonly string[] }>) => {
       const cases = input.levels.map((level): Case =>
         broken.includes(level)
           ? { name: level, ok: false, failure: { point: 'fell through the floor', at: '3.1 s' } }

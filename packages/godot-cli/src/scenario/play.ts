@@ -1,15 +1,7 @@
 import { rmSync } from 'node:fs'
 
-import { ToolError } from 'dev-runtime'
-
 import type { Context } from '../core/operations.ts'
-import {
-  engineProject,
-  importCacheNote,
-  ensureImportCache,
-  type ImportCacheReport,
-} from '../engine/godot.ts'
-import { requireVerdict, verdictData } from '../verdict/verdict.ts'
+import { engineProject, ensureImportCache, type ImportCacheReport } from '../engine/godot.ts'
 import {
   finishIteration,
   scenarioIteration,
@@ -18,7 +10,6 @@ import {
 } from './iteration.ts'
 import { runRender, type Plan, type ScenarioInput } from './plan.ts'
 import { recentPeaks, recordPlayTime } from './play-times.ts'
-import { passedRun, runCase, type ScenarioResults } from './report.ts'
 import type { PlayedOn, ScenarioReuse } from './reuse.ts'
 import { sitedPlan } from './visible-driver.ts'
 
@@ -124,39 +115,4 @@ export async function playScenarios(
   // A retry on this tree plays only what failed: keep's passes are the runs that passed.
   reuse.keep(runs, turns?.playedOn())
   return { runs, reused, importCache }
-}
-
-/** `error` with the import the run ran first named after its message, when it ran one. */
-function withImportNote(error: unknown, importCache: ImportCacheReport | null): unknown {
-  const note = importCacheNote(importCache)
-  if (!(error instanceof ToolError) || note === '') return error
-  return new ToolError(error.code, `${error.message}${note}`, error.details, { cause: error })
-}
-
-/**
- * What a scenario run returns of what it played: its verdict over every run, reused ones included,
- * with each passed run (passedRun). Nothing played stands only for `nothingToRun`, the reason a
- * selection by change reached no scenario.
- *
- * @throws SCENARIOS_FAILED carrying the verdict, for a failed run or one that played nothing it was
- *   named
- */
-export function judgedPlay(played: Played, nothingToRun?: string): ScenarioResults {
-  const all = [...played.reused, ...played.runs]
-  const cases = all.map((run) => runCase(run))
-  try {
-    const run = {
-      noun: 'scenario run',
-      cases,
-      ...(nothingToRun === undefined ? {} : { nothingToRun }),
-    }
-    const verdict = requireVerdict(run, 'SCENARIOS_FAILED')
-    return {
-      ...verdictData(verdict, cases),
-      runs: [...played.reused, ...played.runs.map((r) => passedRun(r))],
-      ...(played.importCache ? { importCache: played.importCache } : {}),
-    }
-  } catch (error) {
-    throw withImportNote(error, played.importCache ?? null)
-  }
 }

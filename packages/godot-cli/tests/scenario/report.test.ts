@@ -2,8 +2,7 @@ import { ToolError } from 'dev-runtime'
 import { expect, it } from 'vitest'
 
 import type { ScenarioRun } from '../../src/scenario/iteration.ts'
-import { judgedPlay } from '../../src/scenario/play.ts'
-import { passedRun, scenarioText } from '../../src/scenario/report.ts'
+import { judgedPlay, passedRun, scenarioText } from '../../src/scenario/report.ts'
 import { verdictLine } from '../../src/verdict/verdict-line.ts'
 
 /** The verdict of a run that played `runs`, as scenario run returns it. */
@@ -127,7 +126,8 @@ it('a pass prints its tally line, then each run and its copies; the tally reads 
   expect(scenarioText([{ name: 'smoke' }])).toContain('smoke')
   expect(verdictLine({ ok: true, data: pass, error: null })).toContain('smoke #2')
   const error = failure([{ ...run, ok: false, error: 'boom' }])
-  const failed = { ok: false, data: null, error: { ...error, retryable: false } }
+  const { code, message, details } = error
+  const failed = { ok: false, data: null, error: { code, message, details, retryable: false } }
   expect(verdictLine(failed)).toMatch(/^0 of 1 scenario runs passed; FAIL smoke #2/u)
   expect(verdictLine({ ...failed, error: { ...failed.error, details: null } })).toBeNull()
 })

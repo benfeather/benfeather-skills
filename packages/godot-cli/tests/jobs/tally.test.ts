@@ -6,8 +6,7 @@ import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import type { ScenarioRun } from '../../src/scenario/iteration.ts'
-import { judgedPlay } from '../../src/scenario/play.ts'
-import { passedRun } from '../../src/scenario/report.ts'
+import { judgedPlay, passedRun } from '../../src/scenario/report.ts'
 import { fixture } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []

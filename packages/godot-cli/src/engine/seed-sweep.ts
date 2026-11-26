@@ -1,15 +1,13 @@
-import { ToolError, run, type ProcessResult } from 'dev-runtime'
+import { ToolError } from 'dev-runtime'
 import { z } from 'zod'
 
 import { config } from '../core/config.ts'
 import { localPath } from '../core/context.ts'
-import { engineMemory, withEngineSlots } from '../core/engine-limits.ts'
-import { engineLogArgs, privateCommand } from '../core/environment.ts'
-import { define, type Context, jobOf } from '../core/operations.ts'
+import { define, type Context } from '../core/operations.ts'
 import { verdictLine } from '../verdict/verdict-line.ts'
 import { requireVerdict, verdictData } from '../verdict/verdict.ts'
 import { ensureImportCache } from './godot.ts'
-import { engineRunStop } from './run-verdict.ts'
+import { sweepShard } from './sweep-shard.ts'
 import { sweepCases } from './sweep-verdict.ts'
 
 /** The sweep script: the one given, or the profile's. */
@@ -27,51 +25,6 @@ function shardRanges(first: number, count: number, shards: number): [number, num
   for (let start = first; start < first + count; start += size)
     ranges.push([start, Math.min(size, first + count - start)])
   return ranges
-}
-
-/**
- * One shard's engine run, in a slot of the machine's Godot pool, stopped at its first SCRIPT ERROR:
- * a -s script that errors before its quit() never exits.
- */
-function sweepShard(
-  ctx: Context,
-  script: string,
-  { start, n, forward }: Readonly<{ start: number; n: number; forward: readonly string[] }>,
-): Promise<ProcessResult> {
-  const log = jobOf(ctx).log(`shard_${start}`)
-  const memory = engineMemory(ctx.ws)
-  return withEngineSlots(ctx.ws, 1, { ...ctx, memory }, (env) => {
-    const runEnv = { ...env, ...config(ctx.ws).engine.environment, GODOT_MCP_RUNTIME: '0' }
-    return run(
-      privateCommand(
-        [
-          ctx.env['GODOT'] ?? config(ctx.ws).engine.executable,
-          ...engineLogArgs(ctx.ws, log),
-          '--headless',
-          '--path',
-          ctx.ws.root,
-          '-s',
-          `res://${script}`,
-          '--',
-          String(start),
-          String(n),
-          ...forward,
-        ],
-        memory,
-        runEnv,
-      ),
-      {
-        cwd: ctx.ws.root,
-        env: runEnv,
-        signal: ctx.signal,
-        timeoutMs: 3600000,
-        log,
-        maxOutput: 2000000,
-        failPattern: engineRunStop(false),
-        ...(memory ? { memory } : {}),
-      },
-    )
-  })
 }
 
 /** The command that sweeps one seed alone, with the same script and arguments. */

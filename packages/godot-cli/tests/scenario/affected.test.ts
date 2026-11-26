@@ -286,10 +286,8 @@ it('scenario run --since, started as a job, plays the checks scenario affected n
   expect(names).toBe((affected.data as { names: string }).names)
   // A change that affects no check plays nothing, and stands as nothing ran, saying why.
   const none = await execute('scenario run', { since: 'HEAD' }, f.ws.root)
-  expect(none).toMatchObject({ ok: true, data: { runs: [], verdict: { outcome: 'nothing ran' } } })
-  expect((none.data as { verdict: { line: string } }).verdict.line).toMatch(
-    /^nothing ran: no check scenario to play, /u,
-  )
+  const line = expect.stringMatching(/^nothing ran: no check scenario to play, /u) as unknown
+  expect(none).toMatchObject({ ok: true, data: { runs: [], verdict: { line } } })
 })
 
 it('a bare scenario affected refuses, naming --changed and --since, rather than read every file as changed', async () => {

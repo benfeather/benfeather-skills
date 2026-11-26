@@ -1,52 +1,12 @@
 import { define, type Context } from '../core/operations.ts'
 import { verdictLine } from '../verdict/verdict-line.ts'
-import { stepFps, type Pacing } from './pacing.ts'
-import { scenarioInput, scenarioPlan, runRender, type Plan, type ScenarioInput } from './plan.ts'
-import { judgedPlay, playScenarios, type Played } from './play.ts'
-import {
-  refuseAlone,
-  refuseCheckOut,
-  refuseLostShots,
-  refuseVideo,
-  scenarioNetwork,
-} from './refusals.ts'
-import { scenarioText, type ScenarioResults } from './report.ts'
+import { planScenarios, replanner, scenarioPlans } from './plan-scenarios.ts'
+import { scenarioInput, runRender, type ScenarioInput } from './plan.ts'
+import { playScenarios, type Played } from './play.ts'
+import { judgedPlay, scenarioText, type ScenarioResults } from './report.ts'
 import { scenarioReuse } from './reuse.ts'
 import { scenariosToPlay } from './run-selection.ts'
-import { scopeShotFolder, shotFolderStems } from './shot-folder.ts'
 import { eachInTurn } from './turns.ts'
-
-/** The plan with the step its copies take under `pacing` (pacing.ts), if they step. */
-function pacedPlan(plan: Plan, input: ScenarioInput, pacing: Pacing | undefined): Plan {
-  const fps = stepFps(pacing, plan.recipe, runRender(input, plan), input.godotArgs)
-  return fps === undefined ? plan : { ...plan, stepFps: fps }
-}
-
-/**
- * The scenarios `input` names (a suite's each), planned on the checkout's tree as it is now, with
- * the network they share and their shot folder stems; a plan the run can't keep is refused.
- */
-function planScenarios(ctx: Context, input: ScenarioInput, started: number) {
-  const network = scenarioNetwork(ctx)
-  // Names given as one argument (job start "scenario run" -- "a b") are each a name.
-  const given = input.names.flatMap((name) => name.split(/\s+/u).filter(Boolean))
-  const names = [...new Set(given.flatMap((name) => network.suites[name] ?? [name]))]
-  refuseAlone(ctx, input, names)
-  const plans = names.map((name) =>
-    pacedPlan(scenarioPlan(ctx, input, network, { name, started }), input, network.pacing),
-  )
-  for (const plan of plans)
-    if (plan.recipe.shots === true) refuseLostShots(input, plan)
-    else refuseCheckOut(input, plan)
-  refuseVideo(ctx, input, plans)
-  return { network, plans, stems: shotFolderStems(input, names) }
-}
-
-/** The plans of the scenarios `input` names, for --plan: each with its shot folder. */
-function scenarioPlans(ctx: Context, input: ScenarioInput): unknown[] {
-  const { plans, stems } = planScenarios(ctx, input, Date.now())
-  return plans.map((plan) => scopeShotFolder(ctx.ws, plan, stems.get(plan.name), 0))
-}
 
 /**
  * Plays the scenarios `input` names, or returns each one's pass when this tree already passed it
@@ -59,12 +19,7 @@ function playNamed(ctx: Context, input: ScenarioInput): Promise<Played> {
   const reuse = scenarioReuse(ctx, input, before.plans)
   // Each drawn play takes the GPU for itself (turns.ts), and a headless one plays without it.
   const drawn = reuse.play.some((plan) => runRender(input, plan) === 'gpu')
-  const replan = (now: Context, name: string) =>
-    pacedPlan(
-      scenarioPlan(now, input, scenarioNetwork(now), { name, started }),
-      input,
-      before.network.pacing,
-    )
+  const replan = replanner(input, started, before.network.pacing)
   return playScenarios(
     ctx,
     input,
@@ -95,11 +50,12 @@ define({
   dev: true,
   inspectOnly: (input) => input.plan,
   leaseWaitMs: (input) => input.wait * 1000,
-  handler: async (ctx, input) => {
+  handler: (ctx, input) => {
     const toPlay = scenariosToPlay(ctx, input)
-    if ('none' in toPlay) return input.plan ? [] : judgedPlay({ runs: [], reused: [] }, toPlay.none)
+    if ('none' in toPlay)
+      return Promise.resolve(input.plan ? [] : judgedPlay({ runs: [], reused: [] }, toPlay.none))
     const named = { ...input, names: toPlay.names }
-    return input.plan ? scenarioPlans(ctx, named) : runScenarios(ctx, named)
+    return input.plan ? Promise.resolve(scenarioPlans(ctx, named)) : runScenarios(ctx, named)
   },
   tally: verdictLine,
   text: scenarioText,

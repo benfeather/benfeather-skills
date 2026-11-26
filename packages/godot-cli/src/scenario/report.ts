@@ -1,7 +1,11 @@
+import { ToolError } from 'dev-runtime'
+
 import { renderValue } from '../core/render.ts'
-import { describeStale, type ImportCacheReport } from '../engine/godot.ts'
+import { describeStale, importCacheNote, type ImportCacheReport } from '../engine/godot.ts'
 import type { Case, Verdict } from '../verdict/case.ts'
+import { requireVerdict, verdictData } from '../verdict/verdict.ts'
 import type { ScenarioRun } from './iteration.ts'
+import type { Played } from './play.ts'
 import type { CopyReport } from './verdict.ts'
 import type { VideoReport } from './video.ts'
 
@@ -195,4 +199,39 @@ export function scenarioText(data: unknown): string {
       ...videoLines(r),
     ]),
   ].join('\n')
+}
+
+/** `error` with the import the run ran first named after its message, when it ran one. */
+function withImportNote(error: unknown, importCache: ImportCacheReport | null): unknown {
+  const note = importCacheNote(importCache)
+  if (!(error instanceof ToolError) || note === '') return error
+  return new ToolError(error.code, `${error.message}${note}`, error.details, { cause: error })
+}
+
+/**
+ * What a scenario run returns of what it played: its verdict over every run, reused ones included,
+ * with each passed run (passedRun). Nothing played stands only for `nothingToRun`, the reason a
+ * selection by change reached no scenario.
+ *
+ * @throws SCENARIOS_FAILED carrying the verdict, for a failed run or one that played nothing it was
+ *   named
+ */
+export function judgedPlay(played: Played, nothingToRun?: string): ScenarioResults {
+  const all = [...played.reused, ...played.runs]
+  const cases = all.map((run) => runCase(run))
+  try {
+    const run = {
+      noun: 'scenario run',
+      cases,
+      ...(nothingToRun === undefined ? {} : { nothingToRun }),
+    }
+    const verdict = requireVerdict(run, 'SCENARIOS_FAILED')
+    return {
+      ...verdictData(verdict, cases),
+      runs: [...played.reused, ...played.runs.map((r) => passedRun(r))],
+      ...(played.importCache ? { importCache: played.importCache } : {}),
+    }
+  } catch (error) {
+    throw withImportNote(error, played.importCache ?? null)
+  }
 }
