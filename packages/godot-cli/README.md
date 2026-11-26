@@ -35,7 +35,7 @@ An output is a file or folder an operation writes where its caller asks: `image 
 - It may lie anywhere in this checkout or, from a worktree, under the `.tmp/` of the main checkout or of a checkout holding this one.
 - An existing output under a `.tmp/` folder is replaced. Anywhere else it is refused with `OUTPUT_EXISTS` unless the call passes `--overwrite`; for an output folder, "existing" means it already holds files. `merge` replaces only the evidence copies its own earlier runs on the branch made.
 
-`mcp call`, `import` and `setup` also report their **spill**: the files they changed beyond what they were asked to write, from the checkout's change set before and after. The text ends with `also changed: N files` and each path; `--json` holds them as `alsoChanged`. A failure's details carry it too. With nothing spilled there is no line, and a project without its own Git repository tells none.
+`mcp call`, `import` and `setup` also report their **spill**: the files they changed beyond what they were asked to write, from the checkout's change set before and after. The text ends with `also changed: N files` and each path; `--json` holds them as `alsoChanged`. A failure's details carry it too. With nothing spilled there is no line. Paths are from the project's root, a project in a subfolder of its repository included; a project in no Git repository tells none.
 
 Each wait defaults to 540 seconds, leaving time to print the result within a 10-minute shell call. Set the shell tool’s timeout to 600 seconds or pass a shorter `--timeout SECONDS` to fit the shell tool’s limit. If the wait expires while the job is queued or running, it exits with status 1 and `JOB_WAIT_TIMEOUT`, the job’s current state and the command to resume waiting on the same ID.
 

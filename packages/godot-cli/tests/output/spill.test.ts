@@ -1,8 +1,13 @@
 // An operation's spill: the files it changed beyond what it was asked to write, which its result
 // carries and its text names as "also changed: N files" (benfeather/dotfiles#258).
-import { ToolError, type Result } from 'dev-runtime'
-import { expect, it } from 'vitest'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
+import { ToolError, type Result } from 'dev-runtime'
+import { expect, it, onTestFinished } from 'vitest'
+
+import { workspace } from '../../src/core/context.ts'
 import { renderResult } from '../../src/core/render.ts'
 import { callTargets } from '../../src/mcp/call-targets.ts'
 import { withSpill } from '../../src/output/spill.ts'
@@ -74,10 +79,32 @@ it("adds the spill to a failure's details, keeping its own, and passes one with 
   await expect(withSpill(f.ws, save, () => Promise.reject(failure))).rejects.toBe(failure)
 })
 
-it('tells no spill for a project without its own Git repository', async () => {
-  const f = project()
-  const answer = await withSpill({ ...f.ws, hasGit: false }, save, () => {
-    f.write('data/speed.tres', '[gd_resource format=3 uid="uid://b"]\n')
+it('lists the spill of a project in a subfolder of its repository from its own root', async () => {
+  const f = fixture({
+    'game/project.godot': 'config_version=5\n',
+    'game/scenes/level.tscn': '[gd_scene format=3]\n',
+    'game/data/speed.tres': '[gd_resource format=3]\n',
+    'tools/notes.md': '# Notes\n',
+  })
+  const ws = workspace(join(f.ws.root, 'game'))
+  const answer = await withSpill(ws, save, () => {
+    f.write('game/scenes/level.tscn', '[gd_scene format=3 uid="uid://a"]\n')
+    f.write('game/data/speed.tres', '[gd_resource format=3 uid="uid://b"]\n')
+    f.write('game/data/new.tres', '[gd_resource format=3]\n')
+    f.write('tools/notes.md', '# Notes, beside the project\n')
+    return Promise.resolve({ results: ['saved'] })
+  })
+  expect(answer).toEqual({ results: ['saved'], alsoChanged: ['data/new.tres', 'data/speed.tres'] })
+})
+
+it('tells no spill for a project in no Git repository', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'no-git-'))
+  onTestFinished(() => {
+    rmSync(root, { recursive: true, force: true })
+  })
+  writeFileSync(join(root, 'project.godot'), 'config_version=5\n')
+  const answer = await withSpill(workspace(root), save, () => {
+    writeFileSync(join(root, 'speed.tres'), '[gd_resource format=3]\n')
     return Promise.resolve({ results: ['saved'] })
   })
   expect(answer).toEqual({ results: ['saved'] })
