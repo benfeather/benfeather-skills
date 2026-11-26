@@ -18,10 +18,12 @@ import { renderResult } from './output.ts'
 const help = `usage: blender-dev [--json] [--timeout SECONDS] COMMAND
 
 Runs Blender headless, one process a slot of the repository's engine pool (shared with godot-dev),
-held to a memory limit (BLENDER_DEV_MEMORY_GB, default 8; 0 turns it off) in a systemd scope. A run
+claiming and held to a memory limit (BLENDER_DEV_MEMORY_GB, default 8; at 0 no cap, claiming 8) in a
+systemd scope, after waiting for BLENDER_DEV_MEMORY_FLOOR_GB to be available. A run
 that draws on the GPU first takes one slot of the machine's GPU lease, which every tool shares and
-which is sized to the card (GODOT_DEV_GPU_SLOTS overrides it); inside a command holding an engine slot but not the GPU (godot-dev render run in software),
-it fails GPU_NOT_INHERITED rather than wait for the GPU holding that slot.
+which is sized to the card (GODOT_DEV_GPU_SLOTS overrides it); inside a command admitted without the
+GPU (godot-dev render run in software), it fails GPU_NOT_INHERITED rather than wait for the GPU
+holding that command's slots and memory.
 Every run has blendkit on its sys.path.
 
 commands:
@@ -38,7 +40,8 @@ ${checkLines().join('\n')}
                 and whether a GUI session's MCP add-on answers on port N (default 9876)
   gui [--port N] [--desktop] [FILE]   GUI Blender for the MCP add-on, ready once the add-on
                 answers on port N (default 9876): reuses the session already answering there, else
-                starts one on FILE in a memory-capped scope holding a slot, on a private Xvfb
+                starts one on FILE holding a slot and a claim of BLENDER_DEV_GUI_MEMORY_GB (default
+                12) of the engine memory under no cap, on a private Xvfb
                 display drawn by the GPU through Vulkan, or with --desktop on the desktop's own
                 (--timeout: ${defaultGuiTimeoutS} s)
   gui stop [--port N]     close the GUI Blender blender-dev started on port N, never another
