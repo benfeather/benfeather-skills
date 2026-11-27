@@ -80,19 +80,89 @@ it('reads preload calls in code only, never in comments or strings', () => {
   expect(preloadClosure(f.ws, 'res://legs.gd')).toEqual(['res://bones.gd'])
 })
 
-it('follows a preload of a string constant the script declares', () => {
+it('follows a preload whose path is a constant expression of literals and constants', () => {
   const f = checkout({
     'legs.gd': [
       'const BONES := "res://bones.gd"',
       'const NAMES: String = "names.gd"',
-      'const JOINED = "res://" + "joined.gd"',
+      'const ROOT = "res://"',
+      'const JOINED = ROOT + "joined.gd"',
+      'const CONTINUED = "res://" \\',
+      '\t+ "continued.gd"',
       'const Bones = preload(BONES)',
       'const Names = preload(NAMES)',
       'const Joined = preload(JOINED)',
+      'const Continued = preload(CONTINUED)',
+      'const Named = preload(&"res://named.gd")',
+      'const Bracketed = preload(',
+      '\t(ROOT + "bracketed.gd")',
+      ')',
     ].join('\n'),
-    'bones.gd': 'extends Node\n',
-    'names.gd': 'extends Node\n',
-    'joined.gd': 'extends Node\n',
+    ...Object.fromEntries(
+      ['bones', 'names', 'joined', 'continued', 'named', 'bracketed'].map((name) => [
+        `${name}.gd`,
+        'extends Node\n',
+      ]),
+    ),
   })
-  expect(preloadClosure(f.ws, 'res://legs.gd')).toEqual(['res://bones.gd', 'res://names.gd'])
+  expect(preloadClosure(f.ws, 'res://legs.gd')).toEqual(
+    ['bones', 'bracketed', 'continued', 'joined', 'named', 'names'].map((n) => `res://${n}.gd`),
+  )
+})
+
+it('follows each same-named constant, in an inner class, a function or the script, missing none', () => {
+  const f = checkout({
+    'legs.gd': [
+      'const PATH = "res://outer.gd"',
+      'const Outer = preload(PATH)',
+      '',
+      'class Inner:',
+      '\tconst PATH = "res://inner.gd"',
+      '\tconst Script = preload(PATH)',
+      '',
+      'func _post_import(scene: Node) -> Object:',
+      '\tconst PATH = "res://local.gd"',
+      '\tvar helper = preload(PATH)',
+      '\treturn scene',
+      '',
+      'class Late:',
+      '\tconst Script = preload(Inner.PATH)',
+    ].join('\n'),
+    ...Object.fromEntries(['outer', 'inner', 'local'].map((n) => [`${n}.gd`, 'extends Node\n'])),
+  })
+  expect(preloadClosure(f.ws, 'res://legs.gd')).toEqual(
+    ['inner', 'local', 'outer'].map((n) => `res://${n}.gd`),
+  )
+})
+
+it("a preload it can't fold, as of another script's constant, follows every path each reached script names", () => {
+  const f = checkout({
+    'legs.gd': [
+      'const Names = preload("res://names.gd")',
+      'const Helper = preload(Names.HELPER)',
+      'func _post_import(scene: Node) -> Object:',
+      '\tscene.set_meta(&"skin", load("res://skin.gd"))',
+      '\treturn scene',
+    ].join('\n'),
+    'names.gd': 'const HELPER = "res://helper.gd"\n',
+    'helper.gd': 'extends Node\n',
+    'skin.gd': 'extends Node\n',
+  })
+  expect(preloadClosure(f.ws, 'res://legs.gd')).toEqual(
+    ['helper', 'names', 'skin'].map((n) => `res://${n}.gd`),
+  )
+})
+
+it('follows a uid:// path through a constant, and never one in a comment or a string', () => {
+  const f = checkout({
+    'legs.gd': [
+      'const RIG = "uid://b4rig"',
+      'const Rig = preload(RIG)',
+      '# const Old = preload("uid://c7old")',
+      'const Hint = "preload(\\"uid://c7old\\")"',
+    ].join('\n'),
+    'lib/rig.tres': '[gd_resource type="Resource" format=3 uid="uid://b4rig"]\n',
+    'lib/old.tres': '[gd_resource type="Resource" format=3 uid="uid://c7old"]\n',
+  })
+  expect(preloadClosure(f.ws, 'res://legs.gd')).toEqual(['res://lib/rig.tres'])
 })

@@ -1,6 +1,7 @@
 // What a GDScript reaches through its preloads: the project files it preloads, and theirs in turn
 // for each preloaded script, so a change anywhere in that closure counts as a change to the script.
-import { existsSync, readFileSync } from 'node:fs'
+// When a preload's path doesn't fold, every path each reached script names counts, so none is missed.
+import { readFileSync, statSync } from 'node:fs'
 import { dirname, join, posix } from 'node:path'
 
 import type { Workspace } from 'dev-runtime'
@@ -20,17 +21,43 @@ function resolvePreload(from: string, target: string, uids: UidPaths) {
   return path.startsWith('../') ? null : `res://${path}`
 }
 
-/** The project files the script at a res:// path preloads itself, which the checkout holds. */
-function preloadsOf(ws: Workspace, from: string, uids: UidPaths): string[] {
-  return preloadTargets(readFileSync(join(ws.root, from.slice('res://'.length)), 'utf8'))
+/** Whether a res:// path is a file the checkout holds. */
+const inCheckout = (ws: Workspace, path: string): boolean =>
+  statSync(join(ws.root, path.slice('res://'.length)), { throwIfNoEntry: false })?.isFile() === true
+
+/** The project files one script's paths resolve to, from the script at a res:// path. */
+function filesOf(ws: Workspace, from: string, paths: readonly string[], uids: UidPaths): string[] {
+  return paths
     .map((target) => resolvePreload(from, target, uids))
-    .filter((path): path is string => path !== null)
-    .filter((path) => existsSync(join(ws.root, path.slice('res://'.length))))
+    .filter((path): path is string => path !== null && inCheckout(ws, path))
+}
+
+/**
+ * The project files a script reaches, each once: through each script's preloads, or with `widened`
+ * through every path each script names; and whether every reached script's preloads folded.
+ */
+function reach(ws: Workspace, script: string, widened: boolean) {
+  const uids = projectUids(ws)
+  const reached = new Set([script])
+  const pending = [script]
+  let folded = true
+  for (let from = pending.pop(); from !== undefined; from = pending.pop()) {
+    const found = preloadTargets(readFileSync(join(ws.root, from.slice('res://'.length)), 'utf8'))
+    folded &&= found.folded
+    const paths = widened ? [...found.preloads, ...found.named] : found.preloads
+    for (const path of filesOf(ws, from, paths, uids).filter((p) => !reached.has(p))) {
+      reached.add(path)
+      if (path.endsWith('.gd')) pending.push(path)
+    }
+  }
+  reached.delete(script)
+  return { reached, folded }
 }
 
 /**
  * The project files a script preloads, directly or through the scripts it preloads, each once, in
- * sorted order; the script itself and files the checkout lacks are left out.
+ * sorted order; the script itself and files the checkout lacks are left out. When a reached
+ * script's preload path doesn't fold, every path each reached script names counts too.
  *
  * The script must exist in the checkout.
  *
@@ -39,14 +66,7 @@ function preloadsOf(ws: Workspace, from: string, uids: UidPaths): string[] {
  * @returns The res:// path of each file reached.
  */
 export function preloadClosure(ws: Workspace, script: string): string[] {
-  const uids = projectUids(ws)
-  const reached = new Set([script])
-  const pending = [script]
-  for (let from = pending.pop(); from !== undefined; from = pending.pop())
-    for (const path of preloadsOf(ws, from, uids).filter((p) => !reached.has(p))) {
-      reached.add(path)
-      if (path.endsWith('.gd')) pending.push(path)
-    }
-  reached.delete(script)
+  const narrow = reach(ws, script, false)
+  const { reached } = narrow.folded ? narrow : reach(ws, script, true)
   return [...reached].toSorted()
 }

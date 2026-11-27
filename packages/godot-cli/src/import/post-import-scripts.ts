@@ -129,7 +129,7 @@ export function commitPostImportScripts(
   plan: ScriptRecordPlan,
   fresh: (source: string) => boolean,
 ): { readonly committed: readonly string[]; readonly pending: readonly ScriptChange[] } {
-  const valid = plan.recording.filter(({ sources }) => sources.every(fresh))
+  const valid = plan.recording.filter(({ sources }) => sources.every((source) => fresh(source)))
   const unchanged = plan.planned.filter((change) => !plan.recording.includes(change))
   const hashes = { ...recorded(ws.root) }
   for (const { script, hash } of [...unchanged, ...valid]) hashes[script] = hash
