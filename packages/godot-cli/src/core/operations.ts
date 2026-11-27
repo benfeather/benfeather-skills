@@ -18,8 +18,7 @@ import { assertRoom, withMemoryNote, type RoomNeeds } from './engine-limits.ts'
 import { assertBun, devEnvironment } from './environment.ts'
 import { loadExtensions } from './extensions.ts'
 import { startJob } from './jobs.ts'
-import { aliases, defineAlias, deprecationNotice, withNameHint } from './operation-names.ts'
-import { schemaProblems } from './schema-problems.ts'
+import { defineAlias, resolveCall, withNameHint } from './operation-names.ts'
 
 // Project extensions define operations with the toolkit's own zod, whatever they install.
 export { z } from 'zod'
@@ -142,14 +141,6 @@ export function define<S extends z.ZodRawShape>(options: Definition<S>): void {
   })
 }
 
-/** The operation `name` is a deprecated alias of, saying so on stderr; none when it is no alias. */
-function aliased(name: string): Operation | undefined {
-  const target = aliases.get(name)
-  const operation = target === undefined ? undefined : operations.get(target)
-  if (operation) console.error(deprecationNotice(name, operation.name))
-  return operation
-}
-
 /**
  * `error` with a hint naming the other operations whose names end in the same word as `name`, when
  * it is an argument or unknown-operation error: `godot-dev sweep` meant for a project's `animation
@@ -164,22 +155,8 @@ function resolveOperation(
   name: string,
   input: unknown,
 ): { operation: Operation; data: unknown; inspectOnly: boolean } {
-  const operation = operations.get(name) ?? aliased(name)
-  if (!operation)
-    throw withOperationHint(
-      new ToolError('UNKNOWN_OPERATION', `No operation ${name}. Use godot-dev help.`),
-      name,
-    )
-  const parsed = operation.schema.safeParse(input)
-  if (!parsed.success) {
-    const error = new ToolError(
-      'INVALID_ARGUMENT',
-      `Arguments do not match the operation schema: ${schemaProblems(parsed.error.issues).join('; ')}.`,
-      parsed.error.issues,
-    )
-    throw name === operation.name ? error : withOperationHint(error, operation.name)
-  }
-  return { operation, data: parsed.data, inspectOnly: operation.inspectOnly(parsed.data) }
+  const { operation, data } = resolveCall(operations, name, input)
+  return { operation, data, inspectOnly: operation.inspectOnly(data) }
 }
 
 /**

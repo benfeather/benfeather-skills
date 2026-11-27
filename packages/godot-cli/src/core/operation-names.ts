@@ -1,7 +1,10 @@
-// How a call's name reaches an operation: the old names a renamed operation still answers to, and
-// the hint a call by a name not an operation's own gets when another operation's name ends in the
-// same word.
+// How a call reaches an operation: by its name or the old names a renamed operation still answers
+// to, with its arguments parsed by the operation's schema; and the hint a call by a name not an
+// operation's own gets when another operation's name ends in the same word.
 import { ToolError } from 'dev-runtime'
+import type { z } from 'zod'
+
+import { schemaProblems } from './schema-problems.ts'
 
 const aliasTargets = new Map<string, string>()
 
@@ -41,4 +44,54 @@ export function withNameHint(error: unknown, name: string, names: Iterable<strin
     retryable: error.retryable,
     cause: error.cause,
   })
+}
+
+/** What a call reaches: an operation's own name and the schema its arguments must match. */
+type Callable = Readonly<{ name: string; schema: z.ZodObject }>
+
+/** The operation `name` is a deprecated alias of, saying so on stderr; none when it is no alias. */
+function aliased<T extends Callable>(
+  operations: ReadonlyMap<string, T>,
+  name: string,
+): T | undefined {
+  const target = aliasTargets.get(name)
+  const operation = target === undefined ? undefined : operations.get(target)
+  if (operation) console.error(deprecationNotice(name, operation.name))
+  return operation
+}
+
+/**
+ * The operation a call by `name` reaches in `operations`, by its own name or a deprecated alias
+ * (which says so on stderr), and `input` parsed by its schema.
+ *
+ * @param operations - Every operation, by its own name.
+ * @param name - The name the call gave.
+ * @param input - The call's arguments.
+ * @returns The operation and its parsed arguments.
+ * @throws ToolError UNKNOWN_OPERATION when no operation answers to `name`, or INVALID_ARGUMENT
+ *   naming the path of each field that doesn't match its schema. Either carries withNameHint's hint
+ *   where `name` isn't the operation's own, so a bad value under the right name reads as a bad
+ *   value.
+ */
+export function resolveCall<T extends Callable>(
+  operations: ReadonlyMap<string, T>,
+  name: string,
+  input: unknown,
+): { operation: T; data: unknown } {
+  const operation = operations.get(name) ?? aliased(operations, name)
+  if (!operation)
+    throw withNameHint(
+      new ToolError('UNKNOWN_OPERATION', `No operation ${name}. Use godot-dev help.`),
+      name,
+      operations.keys(),
+    )
+  const parsed = operation.schema.safeParse(input)
+  if (parsed.success) return { operation, data: parsed.data }
+  const problems = schemaProblems(parsed.error.issues)
+  const error = new ToolError(
+    'INVALID_ARGUMENT',
+    `Arguments do not match the operation schema: ${problems.join('; ')}.`,
+    parsed.error.issues,
+  )
+  throw name === operation.name ? error : withNameHint(error, operation.name, operations.keys())
 }
