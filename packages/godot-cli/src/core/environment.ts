@@ -81,7 +81,7 @@ async function nixEnvironment(
   ws: Workspace,
   entry: NixEntry,
 ): Promise<Record<string, string | undefined>> {
-  if (Bun.which('nix') === null)
+  if (Bun.which('nix', { PATH: cleanEnv()['PATH'] ?? '' }) === null)
     throw new ToolError(
       'DEVSHELL_UNAVAILABLE',
       'The project profile requires Nix, but nix is not installed.',
