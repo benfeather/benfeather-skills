@@ -54,7 +54,14 @@ function linkTool(ws: Workspace, staged: boolean): void {
       JSON.stringify({ type: 'module', exports: './index.ts' }),
     )
     const entry = pathToFileURL(join(toolRoot, 'src/extension.ts')).href
-    writeFileSync(join(link, 'index.ts'), `export * from ${JSON.stringify(entry)}\n`)
+    const bindings = import.meta.resolve('./staged-definitions.ts')
+    writeFileSync(
+      join(link, 'index.ts'),
+      `export * from ${JSON.stringify(entry)}
+import { stagedDefinitions } from ${JSON.stringify(bindings)}
+export const { define, defineVerifyStep } = stagedDefinitions(${JSON.stringify(ws.root)})
+`,
+    )
   } else symlinkSync(toolRoot, link)
 }
 

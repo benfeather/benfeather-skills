@@ -7,7 +7,7 @@ import { afterAll, expect, it } from 'vitest'
 
 import type { StepResult } from '../../src/verify/step-cases.ts'
 import { builtInStepNames, defineVerifyStep } from '../../src/verify/verify-steps.ts'
-import { defined, fixture } from '../support/fixtures.ts'
+import { cliPath, defined, fixture } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 import { passCheckout } from '../support/pass-fixture.ts'
 
@@ -156,6 +156,16 @@ defineVerifyStep({
     expect(result.error?.message).toContain('staged extension ran')
     const log = join(jobDirectory(repo.ws, defined(result.jobId)), 'logs/staged-only.log')
     expect(readFileSync(log, 'utf8')).toBe(`${repo.ws.root}\nstaged extension ran\n`)
+
+    // Bun's native module loader has a different async context from Vitest's.
+    const cli = Bun.spawnSync(['bun', cliPath, 'verify', '--staged', '--no-godot', '--fresh'], {
+      cwd: repo.ws.root,
+      env,
+      stdout: 'pipe',
+      stderr: 'pipe',
+    })
+    expect(cli.exitCode).toBe(1)
+    expect(cli.stderr.toString()).toContain('staged extension ran')
   } finally {
     repo.close()
   }
