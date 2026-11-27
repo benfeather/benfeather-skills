@@ -6,7 +6,7 @@ import { changeSet, cleanEnv, type PathChange, ToolError, type Workspace } from 
 import { reachOfFiles } from '../change/reach.ts'
 import { selectFiles } from '../checks/checks.ts'
 import { config } from '../core/config.ts'
-import { localPath } from '../core/context.ts'
+import { localPath, subfolderRefusal } from '../core/context.ts'
 import { present } from '../core/narrow.ts'
 import { touchedPaths } from '../core/touched-paths.ts'
 
@@ -181,11 +181,16 @@ async function withoutUnstaged<T>(ws: Workspace, dir: string, action: () => Prom
  * untracked .gitignore stays, so what it ignores stays ignored. What a killed gate left behind
  * stops the next until it is put back.
  *
- * @throws ToolError UNSTAGED_LEFT or UNTRACKED_LEFT for what a killed gate left, GIT_FAILED when
+ * @throws ToolError PROJECT_IN_SUBFOLDER for a project in a subfolder of its repository, before it
+ *   touches anything; UNSTAGED_LEFT or UNTRACKED_LEFT for what a killed gate left, GIT_FAILED when
  *   git can't list or set aside the files, and UNSTAGED_NOT_RESTORED when it can't put them back.
  */
 export async function onStagedTree<T>(ws: Workspace, action: () => Promise<T>): Promise<T> {
   if (ws.gitRoot === null) return action()
+  // Git's patches name paths from the repository's root, or from the project under
+  // diff.relative, so setting a subfolder project's edits aside could lose them (#295).
+  const refusal = subfolderRefusal(ws, 'verify --staged')
+  if (refusal) throw refusal
   const dir = join(ws.state, 'unstaged')
   const left = existsSync(dir) ? readdirSync(dir) : []
   if (left.length > 0)

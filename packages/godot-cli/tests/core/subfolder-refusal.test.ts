@@ -1,6 +1,7 @@
 // A project in a subfolder of its repository: hooks install, scratch worktrees and the import seed
-// refuse it by name (PROJECT_IN_SUBFOLDER), and setup goes on without the hooks.
-import { existsSync, realpathSync, utimesSync } from 'node:fs'
+// refuse it by name (PROJECT_IN_SUBFOLDER), as does verify --staged, and setup goes on without the
+// hooks.
+import { existsSync, readFileSync, realpathSync, utimesSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { git } from 'dev-runtime'
@@ -40,6 +41,17 @@ it('worktree add refuses a subfolder project by name, checking nothing out', asy
   expect(git(f.ws.root, ['worktree', 'list', '--porcelain']).match(/^worktree /gmu)).toHaveLength(1)
 })
 
+it('verify --staged refuses a subfolder project before setting any edit aside', async () => {
+  const { f, project, env } = subfolderProject({ [`${projectFolderName}/notes.md`]: 'committed\n' })
+  f.write(`${projectFolderName}/notes.md`, 'staged\n')
+  git(f.ws.root, ['add', `${projectFolderName}/notes.md`])
+  f.write(`${projectFolderName}/notes.md`, 'unstaged\n')
+  git(f.ws.root, ['config', 'diff.relative', 'true'])
+  const result = await inProcess(project, 'verify', { staged: true, noGodot: true }, env)
+  expect(result.error?.code).toBe('PROJECT_IN_SUBFOLDER')
+  expect(readFileSync(join(project, 'notes.md'), 'utf8')).toBe('unstaged\n')
+})
+
 it.skipIf(!isolation)(
   'setup of a subfolder project installs no hooks, saying why, and still imports',
   async () => {
@@ -47,7 +59,10 @@ it.skipIf(!isolation)(
     const result = await inProcess(project, 'setup', {}, env)
     expect(result).toMatchObject({
       error: null,
-      data: { hooks: { installed: false, code: 'PROJECT_IN_SUBFOLDER' }, import: {} },
+      data: {
+        hooks: { installed: false, code: 'PROJECT_IN_SUBFOLDER' },
+        import: { imported: true },
+      },
     })
     expect(existsSync(join(f.ws.commonDir, 'hooks/pre-commit'))).toBe(false)
   },
