@@ -23,8 +23,15 @@ export { z } from 'zod'
 
 export interface Context {
   readonly ws: Workspace
-  /** The source checkout and immutable Git tree of a staged gate. */
-  readonly snapshot?: Readonly<{ source: Workspace; object: string }>
+  /**
+   * A staged gate's source checkout, its immutable Git tree, and the carry of the checkout's times
+   * onto the tree (onStagedTree's StagedTree) that a step running Godot awaits first.
+   */
+  readonly snapshot?: Readonly<{
+    source: Workspace
+    object: string
+    carryMtimes: () => Promise<void>
+  }>
   readonly signal: AbortSignal
   readonly env: Readonly<Record<string, string | undefined>>
   readonly job?: Job

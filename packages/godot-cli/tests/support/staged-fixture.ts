@@ -9,6 +9,13 @@ import { onStagedTree } from '../../src/verify/staged-tree.ts'
 export const seen = <T>(ws: Workspace, look: (tree: Workspace) => T): Promise<T> =>
   onStagedTree(ws, (tree) => Promise.resolve(look(tree))) as Promise<T>
 
+/** The staged gate's tree as `look` sees it once a Godot step asked for the checkout's times. */
+export const seenCarried = <T>(ws: Workspace, look: (tree: Workspace) => T): Promise<T> =>
+  onStagedTree(ws, async (tree, staged) => {
+    await staged?.carryMtimes()
+    return look(tree)
+  }) as Promise<T>
+
 /** What a path holds in a tree: its text, its link's target, or null when it is absent. */
 export function held(tree: Workspace, path: string): string | null {
   const full = join(tree.root, path)

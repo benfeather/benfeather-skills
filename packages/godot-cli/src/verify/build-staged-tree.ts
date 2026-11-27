@@ -75,7 +75,6 @@ export function buildStagedTree(ws: Workspace, dir: string): string {
   checkoutTree({
     source: ws.root,
     common: ws.commonDir,
-    index,
     target: dir,
     tree,
     fix: 'Fix what git reports: for an LFS object the store lacks, run `git lfs fetch` (godot-dev setup pulls them), then commit again.',

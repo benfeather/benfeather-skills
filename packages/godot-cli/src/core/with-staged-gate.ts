@@ -12,13 +12,13 @@ export function withStagedGate(
   job: Job | undefined,
   invoke: (target: Workspace, snapshot?: Context['snapshot']) => Promise<unknown>,
 ): Promise<unknown> {
-  return onStagedTree(source, async (target, object) => {
+  return onStagedTree(source, async (target, staged) => {
     try {
       if (job !== undefined) {
         const previous = listJobs(source).filter(({ id }) => id !== job.record.id)
         pruneJobs(source, job.record.operation, previous, target)
       }
-      const snapshot = object === undefined ? undefined : { source, object }
+      const snapshot = staged === undefined ? undefined : { source, ...staged }
       return await withStagedExtensions(target, () => invoke(target, snapshot))
     } finally {
       rehomeStagedLogs(job, target.root, source.root)

@@ -8,7 +8,7 @@ import { expect, it } from 'vitest'
 
 import { useFixtures } from '../support/fixtures.ts'
 import { lfsFixture } from '../support/lfs-fixture.ts'
-import { held, seen } from '../support/staged-fixture.ts'
+import { held, seen, seenCarried } from '../support/staged-fixture.ts'
 
 const fixture = useFixtures()
 const lfs = Bun.which('git-lfs') !== null
@@ -52,7 +52,7 @@ it.skipIf(!lfs)(
     git(f.ws.root, ['update-index', '-q', '--refresh'])
     // A staged file the checkout has since edited is written fresh, so Git may check it again.
     f.write('b.png', 'unstaged bytes')
-    const { diff, mtime } = await seen(f.ws, (tree) => ({
+    const { diff, mtime } = await seenCarried(f.ws, (tree) => ({
       diff: diffTrace(tree.root),
       mtime: lstatSync(join(tree.root, 'a.png')).mtime.getTime(),
     }))
@@ -74,7 +74,7 @@ it('unchanged files keep the checkout times; changed and assumed-unchanged ones 
   for (const path of paths) utimesSync(join(f.ws.root, path), past, past)
   git(f.ws.root, ['update-index', '-q', '--refresh'])
   git(f.ws.root, ['update-index', '--assume-unchanged', 'assumed.md'])
-  const seenTree = await seen(f.ws, (tree) => ({
+  const seenTree = await seenCarried(f.ws, (tree) => ({
     kept: paths.map((path) => lstatSync(join(tree.root, path)).mtime.getTime() === past.getTime()),
     texts: paths.map((path) => held(tree, path)),
     changes: diffTrace(tree.root).changes,

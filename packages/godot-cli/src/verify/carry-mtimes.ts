@@ -1,43 +1,64 @@
-import { lstatSync, utimesSync } from 'node:fs'
+import { type BigIntStats, lstatSync, utimesSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { type AttributesMatch, attributesMatch } from './attributes-match.ts'
-import { lfsPointerLimit } from './lfs-pointer.ts'
-import { plainLfsFiles } from './plain-lfs-files.ts'
 import { sameBytes } from './same-bytes.ts'
-import { unchangedFiles } from './unchanged-files.ts'
 
-/** The checkout, the hook's index and the snapshot, with the paths placeLfs gave their objects. */
-export type CarryMtimes = AttributesMatch & Readonly<{ placed: ReadonlySet<string> }>
+/** The checkout, the tree built from the commit's index, and the tree's files to carry times to. */
+export type CarryMtimes = Readonly<{
+  /** The checkout, read only. */
+  source: string
+  /** The tree. */
+  target: string
+  /** The tree's regular files, from its root. */
+  paths: readonly string[]
+  /** How many files to compare at once. */
+  workers: number
+}>
+
+/** The byte compare between a checkout file and its tree copy. */
+export type Compare = (from: string, to: string) => Promise<boolean>
 
 /**
- * Whether a checkout file plainly smudged holds its object, as the snapshot's copy does: a pointer
- * left in its place differs in size, or, as small as a pointer, in bytes.
+ * What any write to a file moves: its size, its times (ctime even when mtime is restored) and
+ * inode.
  */
-function sameObject(from: string, to: string): boolean {
-  const { size } = lstatSync(to)
-  return size > lfsPointerLimit ? lstatSync(from).size === size : sameBytes(from, to)
+const identity = (stat: BigIntStats): string =>
+  [stat.size, stat.mtimeNs, stat.ctimeNs, stat.ino].join(' ')
+
+const toDate = (nanos: bigint): Date => new Date(Number(nanos / 1_000_000n))
+
+/**
+ * Gives one tree file its checkout copy's times, only once the copy, statted before and after, is
+ * seen unchanged around a compare that found the same bytes.
+ */
+async function carryOne(from: string, to: string, compare: Compare): Promise<void> {
+  const before = lstatSync(from, { bigint: true, throwIfNoEntry: false })
+  const tree = lstatSync(to, { bigint: true, throwIfNoEntry: false })
+  // Sizes that differ, or a file that is no regular file, can't hold the same bytes.
+  if (before?.isFile() !== true || tree?.isFile() !== true || before.size !== tree.size) return
+  if (!(await compare(from, to))) return
+  const after = lstatSync(from, { bigint: true, throwIfNoEntry: false })
+  if (after === undefined || identity(after) !== identity(before)) return
+  utimesSync(to, toDate(before.atimeNs), toDate(before.mtimeNs))
 }
 
 /**
- * Gives a file of the tree the times of its checkout copy only when both hold the same bytes, so
- * the seeded import cache counts it unchanged rather than hashing it again. A file git holds
- * unchanged is compared byte for byte, or, when placed from LFS, trusted only where the checkout
- * neither converts it nor runs another filter. A .gitattributes that differs carries nothing.
+ * Gives each tree file the times of its checkout copy where both provably hold the same bytes, so
+ * the seeded import cache counts it unchanged rather than hashing it again. A file carries only
+ * when the checkout copy's size, mtime, ctime and inode are the same before and after a byte
+ * compare that matched; anything else keeps the tree's own time, which costs a rehash and nothing
+ * more.
+ *
+ * @param compare - The byte compare; the default reads both files, stopping where they differ.
  */
-export function carryMtimes({ source, index, target, entries, placed }: CarryMtimes): void {
-  if (!attributesMatch({ source, index, target, entries })) return
-  const unchanged = unchangedFiles(source, index)
-  const candidates = entries.flatMap(({ mode, object, path }) => {
-    const match = unchanged.get(path)
-    return match?.entry === `${mode} ${object}` ? [{ path, match }] : []
-  })
-  const lfs = candidates.map(({ path }) => path).filter((path) => placed.has(path))
-  const plain = plainLfsFiles(source, index, lfs)
-  for (const { path, match } of candidates) {
-    const from = join(source, path)
-    const to = join(target, path)
-    const same = placed.has(path) ? plain.has(path) && sameObject(from, to) : sameBytes(from, to)
-    if (same) utimesSync(to, match.atime, match.mtime)
+export async function carryMtimes(
+  { source, target, paths, workers }: CarryMtimes,
+  compare: Compare = sameBytes,
+): Promise<void> {
+  const queue = [...paths]
+  const worker = async () => {
+    for (let path = queue.pop(); path !== undefined; path = queue.pop())
+      await carryOne(join(source, path), join(target, path), compare)
   }
+  await Promise.all(Array.from({ length: Math.max(1, workers) }, worker))
 }

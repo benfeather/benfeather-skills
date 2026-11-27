@@ -61,15 +61,9 @@ function seedPrivate(target: string, store: string, texts: readonly string[]): v
  * from the checkout's store. Any other small file Git LFS owns (a missing object, a pointer with
  * extensions, text that may not be a pointer) goes through git-lfs's own smudge instead.
  *
- * @returns The paths given their objects' bytes by reflink.
  * @throws ToolError GIT_FAILED naming git's words and `git lfs fetch` when an object is missing.
  */
-export function placeLfs(
-  target: string,
-  store: string,
-  entries: readonly IndexEntry[],
-): ReadonlySet<string> {
-  const placed = new Set<string>()
+export function placeLfs(target: string, store: string, entries: readonly IndexEntry[]): void {
   const smudged: string[] = []
   const texts: string[] = []
   for (const path of lfsFiles(target, entries)) {
@@ -84,18 +78,16 @@ export function placeLfs(
       lstatSync(object, { throwIfNoEntry: false })?.size === pointer?.size
     ) {
       place(file, object)
-      placed.add(path)
     } else {
       smudged.push(path)
       texts.push(text)
     }
   }
-  if (smudged.length === 0) return placed
+  if (smudged.length === 0) return
   seedPrivate(target, store, texts)
   // checkout-index skips a file its index already matches, however forced, so the pointers go first.
   for (const path of smudged) unlinkSync(join(target, path))
   stagedGit(target, ['checkout-index', '-f', '-u', '-z', '--stdin'], fix, {
     input: smudged.map((path) => `${path}\0`).join(''),
   })
-  return placed
 }
