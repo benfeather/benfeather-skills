@@ -8,9 +8,8 @@ import { requireEditorExtension } from '../mcp-extension/require-editor-extensio
 import { withSpill } from '../output/spill.ts'
 import { callTargets } from './call-targets.ts'
 import { checkCalls } from './check-calls.ts'
+import { extensionRoutes } from './extension-routes.ts'
 import { godotCall, godotCatalog } from './mcp.ts'
-import { nodeClearRoute } from './node-clear-route.ts'
-import { resourceWriteRoute } from './resource-write-route.ts'
 
 define({
   name: 'mcp call',
@@ -47,12 +46,11 @@ define({
       })),
       input.calls,
     )
-    const cleared = nodeClearRoute(input.calls)
-    const routed = resourceWriteRoute(cleared.calls, (path) =>
+    const routed = extensionRoutes(input.calls, (path) =>
       existsSync(join(ctx.ws.root, path.replace(/^res:\/\//u, ''))),
     )
-    const probes = [...cleared.probes, ...routed.probes]
-    const extension = probes.length === 0 ? {} : await requireEditorExtension(ctx, probes)
+    const extension =
+      routed.probes.length === 0 ? {} : await requireEditorExtension(ctx, routed.probes)
     return {
       ...extension,
       ...(await withSpill(ctx.ws, callTargets(routed.calls), async () => ({

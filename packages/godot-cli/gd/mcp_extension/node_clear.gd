@@ -3,7 +3,10 @@ extends RefCounted
 ## godot_dev_editor.clear_property: clears an Object-typed property of a node in the edited scene to
 ## null, as the inspector's Clear does. The toolkit's node_set_property refuses null there: Godot
 ## reads a cleared Object property back as a null Object, not Nil, which its set check
-## (property_set_check.gd, describe_set_drop) takes for a dropped value (benfeather/dotfiles#303).
+## (property_set_check.gd, describe_set_drop) takes for a dropped value. Upstream issue:
+## https://github.com/NPGameDev/godot-mcp-toolkit/issues/156, its fix:
+## https://github.com/NPGameDev/godot-mcp-toolkit/pull/157. Once the pinned toolkit release has the
+## fix, remove this command and its route.
 
 
 ## Clears the property params names on the node it names under root, the edited scene's root, then

@@ -22,7 +22,8 @@ func finish() -> void:
 
 
 # When this fails, the pinned toolkit release accepts null itself: route node_set_property's null
-# back to it and remove clear_property (NPGameDev/godot-mcp-toolkit, benfeather/dotfiles#303).
+# back to it and remove clear_property:
+# https://github.com/NPGameDev/godot-mcp-toolkit/issues/156.
 func test_the_pinned_toolkit_reads_a_cleared_resource_as_a_dropped_value() -> void:
 	var player := AudioStreamPlayer3D.new()
 	player.stream = load(TONE)

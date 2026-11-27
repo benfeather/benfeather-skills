@@ -1,7 +1,10 @@
 // The toolkit's node_set_property refuses null for an Object-typed property with SET_FAILED: Godot
 // reads a cleared Object property back as a null Object, not Nil, which its set check takes for a
-// dropped value (benfeather/dotfiles#303). So mcp call sends a node_set_property of null to
-// godot-dev's extension, which clears the property undoably, as the inspector's Clear does.
+// dropped value. So mcp call sends a node_set_property of null to godot-dev's extension, which
+// clears the property undoably, as the inspector's Clear does. Upstream issue:
+// https://github.com/NPGameDev/godot-mcp-toolkit/issues/156, its fix:
+// https://github.com/NPGameDev/godot-mcp-toolkit/pull/157. Once the pinned release has the fix,
+// remove this route and the extension's clear_property.
 import type { ProbeCall } from '../mcp-extension/protocol-matches.ts'
 import type { Call } from '../workers/mcp.ts'
 
@@ -35,6 +38,6 @@ export function nodeClearRoute(calls: readonly Call[]): {
   readonly calls: readonly Call[]
   readonly probes: readonly ProbeCall[]
 } {
-  const routed = calls.map(routeOne)
+  const routed = calls.map((call) => routeOne(call))
   return { calls: routed, probes: routed.some(({ name }) => name === clearTool) ? [probe] : [] }
 }
