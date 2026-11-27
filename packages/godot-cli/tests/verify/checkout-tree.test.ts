@@ -7,27 +7,12 @@ import { cleanEnv, git } from 'dev-runtime'
 import { expect, it } from 'vitest'
 
 import { useFixtures } from '../support/fixtures.ts'
+import { lfsFixture } from '../support/lfs-fixture.ts'
 import { held, seen } from '../support/staged-fixture.ts'
 
 const fixture = useFixtures()
 const lfs = Bun.which('git-lfs') !== null
 const past = new Date('2001-02-03T04:05:06Z')
-
-/** A fixture whose `*.png` files Git LFS stores, with `files` staged through it. */
-function lfsFixture(files: Readonly<Record<string, string>>) {
-  const f = fixture()
-  for (const [key, value] of [
-    ['filter.lfs.process', 'git-lfs filter-process'],
-    ['filter.lfs.clean', 'git-lfs clean -- %f'],
-    ['filter.lfs.smudge', 'git-lfs smudge -- %f'],
-    ['filter.lfs.required', 'true'],
-  ] as const)
-    git(f.ws.root, ['config', key, value])
-  f.write('.gitattributes', '*.png filter=lfs diff=lfs merge=lfs -text\n')
-  for (const [path, text] of Object.entries(files)) f.write(path, text)
-  git(f.ws.root, ['add', '.gitattributes', ...Object.keys(files)])
-  return f
-}
 
 /** What `git diff` in a tree finds unstaged, and its trace, which names each filter it starts. */
 function diffTrace(root: string): Readonly<{ changes: string; trace: string }> {
@@ -37,11 +22,13 @@ function diffTrace(root: string): Readonly<{ changes: string; trace: string }> {
     stdout: 'pipe',
     stderr: 'pipe',
   })
-  return { changes: proc.stdout.toString().trim(), trace: proc.stderr.toString() }
+  const trace = proc.stderr.toString()
+  if (proc.exitCode !== 0) throw new Error(`git diff exited ${proc.exitCode}: ${trace}`)
+  return { changes: proc.stdout.toString().trim(), trace }
 }
 
 it.skipIf(!lfs)('LFS files come out smudged, keeping their mode', async () => {
-  const f = lfsFixture({ 'a.png': 'png bytes', 'tool.png': 'tool bytes' })
+  const f = lfsFixture(fixture, { 'a.png': 'png bytes', 'tool.png': 'tool bytes' })
   chmodSync(join(f.ws.root, 'tool.png'), 0o755)
   git(f.ws.root, ['add', 'tool.png'])
   expect(git(f.ws.root, ['cat-file', '-p', ':a.png'])).toContain('git-lfs')
@@ -60,7 +47,7 @@ it.skipIf(!lfs)('LFS files come out smudged, keeping their mode', async () => {
 it.skipIf(!lfs)(
   'an unchanged LFS file keeps the checkout time, and git does not clean it again',
   async () => {
-    const f = lfsFixture({ 'a.png': 'png bytes', 'b.png': 'other bytes' })
+    const f = lfsFixture(fixture, { 'a.png': 'png bytes', 'b.png': 'other bytes' })
     utimesSync(join(f.ws.root, 'a.png'), past, past)
     git(f.ws.root, ['update-index', '-q', '--refresh'])
     // A staged file the checkout has since edited is written fresh, so Git may check it again.

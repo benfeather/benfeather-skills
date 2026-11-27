@@ -35,7 +35,7 @@ export function checkoutTree({ source, common, index, target, tree, fix }: Check
     env: { GIT_LFS_SKIP_SMUDGE: '1', GIT_INDEX_VERSION: '2' },
   })
   const entries = indexEntries(target)
-  if (store !== undefined) placeLfs(target, store, entries)
-  carryMtimes(source, index, target, entries)
+  const placed = store === undefined ? new Set<string>() : placeLfs(target, store, entries)
+  carryMtimes({ source, index, target, entries, placed })
   restatIndex(target)
 }

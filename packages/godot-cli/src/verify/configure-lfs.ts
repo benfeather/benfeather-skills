@@ -2,6 +2,7 @@ import { join, resolve } from 'node:path'
 
 import { cleanEnv } from 'dev-runtime'
 
+import { lfsProcess } from './lfs-process.ts'
 import { stagedGit } from './staged-git.ts'
 
 /**
@@ -17,7 +18,7 @@ export function configureLfs(source: string, common: string, target: string): st
     ['lfs.storage', privateStore],
     ['lfs.url', `file://${privateStore}`],
     ['lfs.skipDownloadErrors', 'false'],
-    ['filter.lfs.process', 'git-lfs filter-process'],
+    ['filter.lfs.process', lfsProcess],
     ['filter.lfs.required', 'true'],
   ] as const)
     stagedGit(target, ['config', '--local', key, value], fix)

@@ -1,6 +1,7 @@
 import { lstatSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { checkoutReadEnv } from './checkout-read-env.ts'
 import { stagedGit } from './staged-git.ts'
 
 /** A checkout file whose content its index records: the entry, and the file's own times. */
@@ -43,7 +44,7 @@ export function unchangedFiles(source: string, index?: string): ReadonlyMap<stri
   const indexTime = statSync(path, { bigint: true, throwIfNoEntry: false })?.mtimeNs
   if (indexTime === undefined) return new Map()
   const output = stagedGit(source, ['ls-files', '--stage', '-v', '--debug', '-z'], fix, {
-    env: { GIT_OPTIONAL_LOCKS: '0', ...(index === undefined ? {} : { GIT_INDEX_FILE: index }) },
+    env: checkoutReadEnv(index),
     raw: true,
   })
   const unchanged = new Map<string, UnchangedFile>()
