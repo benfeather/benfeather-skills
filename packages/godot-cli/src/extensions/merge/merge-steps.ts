@@ -8,6 +8,7 @@ import { touchedPaths } from '../../core/touched-paths.ts'
 import { requireSetup } from '../../setup/state.ts'
 import { assertLandsChecked, runChecks } from './merge-checks.ts'
 import { assertCommitted } from './merge-clean.ts'
+import { assertStagedLands } from './merge-preflight.ts'
 import {
   conflictError,
   succeeds,
@@ -63,11 +64,15 @@ export function gitStep(
   })
 }
 
-/** Commits the merge in progress in the worktree; its pre-commit hook runs the gate there. */
+/**
+ * Commits the merge in progress in the worktree; its pre-commit hook runs the gate there, once the
+ * staged tree is one merge's checks would take (merge-preflight.ts).
+ */
 async function commitThroughGate(ctx: Context, report: MergeReport, worktree: string) {
   const files = unfinishedFiles(worktree)
   if (files.conflicts.length > 0 || files.unstaged.length > 0)
     throw conflictError(report, worktree, files)
+  assertStagedLands(report, worktree)
   const result = await gitStep(ctx, worktree, ['commit', '--no-edit'], {
     name: 'git_commit',
     timeoutMs: 1_800_000,
