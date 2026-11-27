@@ -1,0 +1,12 @@
+# godot-dev
+
+## Purpose
+
+Runs a Godot 4 project's development loop for agents: setup and import, the checks and commit gate, GUT tests, scenarios and scene captures, and the editor bridge over MCP. Its engine runs share the machine through dev-runtime.
+
+## Not its job
+
+- **Game design:** the `game-dev` skill.
+- **Engine-agnostic git and GitHub workflow:** plain `git` and `gh`, and the `orchestrator` skill. `merge` keeps only its Godot checks ([#346](https://github.com/benfeather/dotfiles/issues/346)).
+- **Agent session accounting:** the `usage` extension is moving to a skill script ([#347](https://github.com/benfeather/dotfiles/issues/347)).
+- **Anything specific to one game:** that game's own repo.
