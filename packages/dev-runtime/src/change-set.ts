@@ -73,22 +73,32 @@ const fromBase = (ws: Workspace, base: string) => [
   ...untrackedChanges(ws),
 ]
 
-/** The commit `a` and `b` last shared; none when they share no history. */
-function mergeBase(ws: Workspace, a: string, b: string): string {
-  const run = gitRun(ws, ['merge-base', a, b])
-  return run.ok ? run.out.trim() : ''
+/**
+ * The commit `ref` and `to` last shared, where `to` left `ref`.
+ *
+ * @throws ToolError INVALID_ARGUMENT when the two share no history, as `to` never left `ref`.
+ */
+function mergeBase(ws: Workspace, ref: string, to: string): string {
+  const run = gitRun(ws, ['merge-base', commitOf(ws, ref), commitOf(ws, to)])
+  if (run.ok) return run.out.trim()
+  throw new ToolError(
+    'INVALID_ARGUMENT',
+    `${to} and ${ref} share no history, so ${to} never left ${ref} and has no change since; name a ref ${to} was cut from, or compare the two with a between change.`,
+    { ref, to },
+  )
 }
 
+/**
+ * The working tree's change since HEAD left `ref`.
+ *
+ * @throws ToolError INVALID_ARGUMENT when HEAD shares no history with `ref`.
+ */
 function sinceListing(ws: Workspace, ref: string): Listing {
-  const commit = commitOf(ws, ref)
-  const merge = mergeBase(ws, commit, headOf(ws) ?? commit)
-  const said =
-    merge === ''
-      ? `the change since ${ref} (no merge base: from ${short(commit)} itself)`
-      : `the change since ${ref} (merge base ${short(merge)})`
+  const merge = mergeBase(ws, ref, headOf(ws) === null ? ref : 'HEAD')
+  const said = `the change since ${ref} (merge base ${short(merge)})`
   return {
-    paths: fromBase(ws, merge || commit),
-    before: { kind: 'tree', commit: merge || commit },
+    paths: fromBase(ws, merge),
+    before: { kind: 'tree', commit: merge },
     after: { kind: 'worktree' },
     said,
     empty: `Nothing changed in ${said}; name a ref further back, or make the change first.`,
@@ -103,13 +113,7 @@ function sinceListing(ws: Workspace, ref: string): Listing {
  */
 function branchListing(ws: Workspace, ref: string, to: string): Listing {
   const after = commitOf(ws, to)
-  const merge = mergeBase(ws, commitOf(ws, ref), after)
-  if (merge === '')
-    throw new ToolError(
-      'INVALID_ARGUMENT',
-      `${to} and ${ref} share no history, so ${to} never left ${ref} and has no change since; name a branch cut from ${ref}, or compare the two with a between change.`,
-      { ref, to },
-    )
+  const merge = mergeBase(ws, ref, to)
   const said = `the change ${to} made since it left ${ref} (merge base ${short(merge)})`
   return {
     paths: diffChanges(ws, ['-M', merge, after]),

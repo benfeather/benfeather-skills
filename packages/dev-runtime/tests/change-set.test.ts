@@ -124,6 +124,17 @@ it('since a ref to a branch sharing no history with it is refused, naming both a
   expect(error.message).toMatch(/stray.*HEAD.*no history.*; name/u)
 })
 
+it('since a ref sharing no history with HEAD is refused, as with a to, naming the ref', () => {
+  const r = repo()
+  r.git(['switch', '-q', '--orphan', 'stray'])
+  r.write('stray.txt', 'stray\n')
+  r.commit('Stray')
+  r.git(['switch', '-q', 'main'])
+  const error = refusal(() => changeSet(r.ws, { kind: 'since', ref: 'stray' }))
+  expect(error.code).toBe('INVALID_ARGUMENT')
+  expect(error.message).toMatch(/HEAD.*stray.*no history.*; name/u)
+})
+
 it('between two commits lists what the second changed, and between a commit and the working tree adds the rest', () => {
   const r = fourKinds()
   const first = r.git(['rev-parse', 'HEAD'])
