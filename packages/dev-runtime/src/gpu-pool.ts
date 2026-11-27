@@ -1,10 +1,10 @@
-// The machine's GPU pool (gpu-lease.ts) and how many runs it admits at once: GODOT_DEV_GPU_SLOTS, else
+// The machine's GPU pool and how many runs it admits at once: GODOT_DEV_GPU_SLOTS, else
 // as many drawn runs as the card's memory holds at one run's budget, else two where the card can't
 // be read.
 
-import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 
+import { probeCardSync } from './gpu-card.ts'
 import { gib, gigabytes } from './memory.ts'
 import { refusalError } from './refusal.ts'
 import { poolsRoot, type Pool } from './slot-pool.ts'
@@ -24,31 +24,11 @@ const fallbackSlots = 2
 /** The lease's size and where it came from, for doctor and wait messages. */
 export type GpuSize = Readonly<{ size: number; source: string }>
 
-/**
- * The first card's total memory in bytes from `nvidia-smi --query-gpu=memory.total
- * --format=csv,noheader,nounits` (MiB a line), or undefined when it gives none.
- */
-export function parseCardMemory(stdout: string): number | undefined {
-  const mib = Number(stdout.trim().split('\n')[0]?.trim())
-  return Number.isFinite(mib) && mib > 0 ? mib * 2 ** 20 : undefined
-}
-
-/** The card's memory as nvidia-smi reads it; undefined without one, or when it fails. */
-function readCardMemory(): number | undefined {
-  const run = spawnSync(
-    'nvidia-smi',
-    ['--query-gpu=memory.total', '--format=csv,noheader,nounits'],
-    // SIGKILL at the bound: a hung nvidia-smi may trap SIGTERM and overrun it.
-    { encoding: 'utf8', timeout: 5000, killSignal: 'SIGKILL' },
-  )
-  return run.status === 0 ? parseCardMemory(run.stdout) : undefined
-}
-
 let cardMemory: { readonly bytes: number | undefined } | undefined
 
 /** The card's memory, read once a process. */
 function card(): number | undefined {
-  cardMemory ??= { bytes: readCardMemory() }
+  cardMemory ??= { bytes: probeCardSync().memoryBytes }
   return cardMemory.bytes
 }
 
@@ -98,10 +78,10 @@ export const timedSize = (sized: GpuSize): GpuSize =>
   sized.size >= 2 ? sized : { ...sized, size: 2 }
 
 /**
- * The machine's GPU pool, which every repository and tool shares (gpu-lease.ts), sized to the card
- * (gpuSize). Builds before #230 sized it 2 and named no size in their records. It is strictly first
- * come first served: launches judge it by different sizes, so one that backfilled by its own size
- * could take the slot an earlier waiter needs by its smaller one, and starve it.
+ * The machine's GPU pool, which every repository and tool shares (admission-gpu.ts takes it), sized
+ * to the card (gpuSize). Builds before #230 sized it 2 and named no size in their records. It is
+ * strictly first come first served: launches judge it by different sizes, so one that backfilled by
+ * its own size could take the slot an earlier waiter needs by its smaller one, and starve it.
  */
 export function gpuPool(sized: GpuSize = gpuSize(), root: string = poolsRoot()): Pool {
   const { size, source } = sized

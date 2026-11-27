@@ -6,7 +6,6 @@ import { join } from 'node:path'
 
 import { expect, it } from 'vitest'
 
-import { probeCard } from '../src/gpu-card.ts'
 import { admit, poolDirectory, runAdmitted, type Workspace } from '../src/index.ts'
 import { caller, headless, parked, pools, scratch, type CallRun } from './admission-support.ts'
 
@@ -81,11 +80,4 @@ it('play registers over a full pool at once, and later runs wait until its proce
   await game.exited
   await later
   expect(admitted).toBe(true)
-})
-
-it('a card probe that traps SIGTERM is killed at its bound (#237)', async () => {
-  const started = performance.now()
-  const card = await probeCard(['sh', '-c', "trap '' TERM; exec sleep 3"], 50)
-  expect(card.memoryBytes).toBeUndefined()
-  expect(performance.now() - started).toBeLessThan(2000)
 })

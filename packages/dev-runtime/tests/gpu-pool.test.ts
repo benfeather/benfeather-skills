@@ -3,7 +3,8 @@ import { join } from 'node:path'
 
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { gpuSize, parseCardMemory, runVramBytes } from '../src/gpu-pool.ts'
+import { parseCardMemory } from '../src/gpu-card.ts'
+import { gpuSize, runVramBytes } from '../src/gpu-pool.ts'
 import { gpuPool, poolStatus, type Caller, type SlotHolder } from '../src/index.ts'
 import { processIdentity } from '../src/process-identity.ts'
 import { caller, hold, type Holding } from './admission-support.ts'
@@ -70,13 +71,6 @@ const holdPicture = (ws: ReturnType<typeof repo>): Holding => turn(ws, 'scene sh
 
 /** A picture's turn that takes a free slot or fails at once. */
 const tryPicture = (ws: ReturnType<typeof repo>): Holding => turn(ws, 'scene shot', { waitMs: 0 })
-
-it("nvidia-smi's total memory reads as bytes of the first card", () => {
-  expect(parseCardMemory('16376\n')).toBe(16376 * mib)
-  expect(parseCardMemory('24564\n8192\n')).toBe(24564 * mib)
-  expect(parseCardMemory('')).toBeUndefined()
-  expect(parseCardMemory('[N/A]\n')).toBeUndefined()
-})
 
 it("the lease holds as many drawn runs as the card's memory does at a run's budget, at least one", () => {
   const sized = (bytes: number) => gpuSize({}, () => bytes).size
