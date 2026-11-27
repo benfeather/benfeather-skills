@@ -19,7 +19,7 @@ export type GitRun = { readonly ok: boolean; readonly out: string; readonly err:
  * GIT_INDEX_FILE (a hook's, or a partial commit's) rather than the checkout's own.
  */
 export function gitRun(ws: Workspace, args: readonly string[], index = false): GitRun {
-  const file = index ? process.env['GIT_INDEX_FILE'] : undefined
+  const file = index && ws.ownIndex !== true ? process.env['GIT_INDEX_FILE'] : undefined
   const proc = Bun.spawnSync(['git', ...args], {
     cwd: ws.root,
     env: { ...cleanEnv(), ...(file === undefined ? {} : { GIT_INDEX_FILE: file }) },

@@ -18,6 +18,8 @@ export interface Workspace {
    */
   readonly gitRoot: string | null
   readonly commonDir: string
+  /** This workspace has its own index, independently of the hook that opened it. */
+  readonly ownIndex?: true
   /** This folder's copy in the main checkout: `root` itself outside a worktree. */
   readonly mainRoot: string
   readonly isWorktree: boolean
