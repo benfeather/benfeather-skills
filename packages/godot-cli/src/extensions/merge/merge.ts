@@ -3,7 +3,14 @@ import { z } from 'zod'
 import { define, type Context } from '../../core/operations.ts'
 import { closeIssues } from './merge-close.ts'
 import { forget, gatherEvidence, givesNew, keep, recallInput } from './merge-fields.ts'
-import { awaitsHuman, checkPrFields, ensurePr, mergePr, signOffLabel } from './merge-pr.ts'
+import {
+  awaitsHuman,
+  checkPrFields,
+  defaultBranch,
+  ensurePr,
+  mergePr,
+  signOffLabel,
+} from './merge-pr.ts'
 import { pullMerged } from './merge-pull.ts'
 import { pruneLanded, removeMerged } from './merge-remove.ts'
 import { assertUntouched, fetchLanded, pushChecked, updateBranch } from './merge-steps.ts'
@@ -57,7 +64,7 @@ function mergeBranch(ctx: Context, given: MergeInput): Promise<MergeReport> {
 }
 
 async function landBranch(ctx: Context, given: MergeInput): Promise<MergeReport> {
-  const target = mergeTarget(ctx.ws, given.branch)
+  const target = mergeTarget(ctx.ws, given.branch, () => defaultBranch(ctx))
   // The pull at the end fast-forwards the landing checkout over the branch's paths.
   assertUntouched(
     ctx.ws.root,

@@ -200,18 +200,37 @@ export function landingCheckout(ws: Workspace, into: string | undefined): Worksp
   return root === ws.root ? ws : workspace(root)
 }
 
-/** The landing checkout's branch, refusing a detached HEAD, or a missing or current branch. */
-function currentBranch(ws: Workspace, branch: string): string {
+/**
+ * The landing checkout's branch, refusing a detached HEAD, a missing branch, or one merge may not
+ * push as a PR's head: the landing branch itself, or the repository's default branch.
+ */
+function currentBranch(ws: Workspace, branch: string, defaultBranch: () => string): string {
   const into = git(ws.root, ['branch', '--show-current'])
   if (!into) throw new ToolError('DETACHED_HEAD', `${ws.root} is not on a branch.`)
   if (!succeeds(ws.root, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`]))
     throw new ToolError('BRANCH_NOT_FOUND', `No branch ${branch}.`)
   if (branch === into) throw new ToolError('INVALID_ARGUMENT', `${branch} is the current branch.`)
+  if (branch === defaultBranch())
+    throw new ToolError(
+      'INVALID_ARGUMENT',
+      `${branch} is the repository's default branch, which merge never pushes as a PR's head; nothing pushed. Land a topic branch instead, or bring ${branch} into ${into} with git.`,
+    )
   return into
 }
 
-export function mergeTarget(ws: Workspace, branch: string): MergeTarget {
-  const into = currentBranch(ws, branch)
+/**
+ * Where the branch lands: the landing checkout's branch, its remote, and the branch's worktree.
+ *
+ * @param defaultBranch - Reads the repository's default branch (merge-pr.ts defaultBranch).
+ * @throws ToolError DETACHED_HEAD, BRANCH_NOT_FOUND, or INVALID_ARGUMENT for a branch that is the
+ *   landing branch or the default branch, before anything runs.
+ */
+export function mergeTarget(
+  ws: Workspace,
+  branch: string,
+  defaultBranch: () => string,
+): MergeTarget {
+  const into = currentBranch(ws, branch, defaultBranch)
   let remote = 'origin'
   try {
     remote = git(ws.root, ['config', `branch.${into}.remote`])

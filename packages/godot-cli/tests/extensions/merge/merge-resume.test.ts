@@ -11,12 +11,13 @@ import {
   cleanup,
   commit,
   gateRuns,
+  ghCalls,
   land,
   merge,
+  type MergeData,
   originTip,
   pr,
   repos,
-  type MergeData,
 } from '../../support/merge-repos.ts'
 
 afterEach(() => {
@@ -41,7 +42,7 @@ it('a conflict merging master in stops in the worktree; a rerun once added lands
   expect(first.error?.message).toContain('run merge agent again')
   expect(mergeHead(r)).toBe(true)
   expect(pushed(r)).toBe(false)
-  expect(r.gh.calls()).toEqual([])
+  expect(ghCalls(r)).toEqual([])
   // Resolved on disk but not added: still unfinished, and named so.
   writeFileSync(join(r.wt, 'game/a.gd'), 'extends Node2D\n')
   const half = await merge(r, pr)
@@ -139,7 +140,7 @@ it('a merge commit its gate refuses stays staged in the worktree, and nothing is
   expect(result.error?.details).toMatchObject({ state: 'gate-failed', worktree: r.wt })
   expect(mergeHead(r)).toBe(true)
   expect(pushed(r)).toBe(false)
-  expect(r.gh.calls()).toEqual([])
+  expect(ghCalls(r)).toEqual([])
   expect(existsSync(r.wt)).toBe(true)
 })
 
@@ -150,7 +151,7 @@ it('a branch holding master already passes the gate before its first push', asyn
   expect(refused.error?.code).toBe('GATE_FAILED')
   expect(refused.error?.details).toMatchObject({ state: 'gate-failed', worktree: r.wt })
   expect(pushed(r)).toBe(false)
-  expect(r.gh.calls()).toEqual([])
+  expect(ghCalls(r)).toEqual([])
   const held = await merge(r, { ...pr, humanCheck: true })
   expect((held.data as MergeData).update).toMatchObject({ state: 'up to date' })
   expect(pushed(r)).toBe(true)
@@ -173,7 +174,7 @@ it('a branch whose PR already merged (a run cut short) is pulled and cleaned up'
   const data = result.data as MergeData
   expect(data.update).toMatchObject({ state: 'already landed' })
   expect(data.state).toBe('merged')
-  expect(r.gh.calls()).toEqual([])
+  expect(ghCalls(r)).toEqual([])
   expect(git(r.root, ['rev-parse', 'HEAD'])).toBe(originTip(r))
   expect(existsSync(r.wt)).toBe(false)
 })

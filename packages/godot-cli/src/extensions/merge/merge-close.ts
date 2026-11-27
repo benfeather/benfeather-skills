@@ -4,19 +4,14 @@ import { z } from 'zod'
 
 import type { Context } from '../../core/operations.ts'
 import { cleanupStep } from './merge-cleanup.ts'
-import { ghOk } from './merge-pr.ts'
+import { defaultBranch, ghOk } from './merge-pr.ts'
 import type { MergeInput, MergeReport } from './merge-target.ts'
 
-const repoView = z.object({ defaultBranchRef: z.object({ name: z.string() }) })
 const issueView = z.object({ state: z.string() })
 
 const isOpen = (ctx: Context, issue: number): boolean =>
   issueView.parse(JSON.parse(ghOk(ctx, ['issue', 'view', String(issue), '--json', 'state'])))
     .state === 'OPEN'
-
-const defaultBranch = (ctx: Context): string =>
-  repoView.parse(JSON.parse(ghOk(ctx, ['repo', 'view', '--json', 'defaultBranchRef'])))
-    .defaultBranchRef.name
 
 /** Closes one issue when it is still open, adding it to the report's closed field. */
 function closeOne(ctx: Context, issue: number, comment: string, report: MergeReport): MergeReport {

@@ -12,8 +12,10 @@ import { inProcess } from '../../support/in-process.ts'
 import {
   cleanup,
   commit,
+  gateRuns,
   integration,
   merge,
+  originTip,
   pr,
   repos,
   type MergeData,
@@ -93,3 +95,17 @@ it.skipIf(!isolation)(
     expect(report).toContain(`jobs in ${store}`)
   },
 )
+
+it("--into refuses the repository's default branch as the source before anything runs, its remote copy untouched", async () => {
+  const r = repos()
+  integration(r)
+  // An unpushed commit on the default branch, which a push of it would send.
+  commit(r.root, 'game/b.gd', 'extends Node\n')
+  const tip = originTip(r)
+  const result = await merge(r, { ...pr, branch: r.into, into: 'spec' })
+  expect(result.error?.code).toBe('INVALID_ARGUMENT')
+  expect(result.error?.message).toContain('default branch')
+  expect(originTip(r)).toBe(tip)
+  expect(gateRuns(r)).toEqual([])
+  expect(r.gh.prs()).toEqual([])
+})

@@ -30,7 +30,14 @@ it('merge opens the PR and merges it, waiting on no check', async () => {
   const result = await merge(r, { ...pr, noRefresh: true })
   expect(result.error).toBeNull()
   expect((result.data as MergeData).state).toBe('merged')
-  expect(verbs(r)).toEqual(['pr list', 'issue view', 'pr create', 'pr merge', 'repo view'])
+  expect(verbs(r)).toEqual([
+    'repo view',
+    'pr list',
+    'issue view',
+    'pr create',
+    'pr merge',
+    'repo view',
+  ])
 })
 
 it('a human check labels the PR ready-for-human; merge stops in awaiting-human', async () => {

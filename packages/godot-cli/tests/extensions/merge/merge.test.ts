@@ -14,13 +14,14 @@ import {
   branchExists,
   cleanup,
   commit,
+  ghCalls,
   land,
-  mergeTemplate,
   merge,
+  type MergeData,
+  mergeTemplate,
   originTip,
   pr,
   repos,
-  type MergeData,
 } from '../../support/merge-repos.ts'
 
 /** A body in the PR template's shape, holding merge's fields and the evidence it pinned. */
@@ -72,6 +73,7 @@ it.skipIf(!isolation)(
     expect(data.pr).toMatchObject({ number: 1, url: defined(opened).url, created: true })
     // Merged by a merge commit, matching the pushed head.
     expect(r.gh.calls().map((c) => c.slice(0, 2).join(' '))).toEqual([
+      'repo view',
       'pr list',
       'issue view',
       'pr create',
@@ -183,7 +185,7 @@ it('every unusable evidence item is named at once, and nothing is merged', async
   expect(git(r.root, ['rev-parse', 'HEAD'])).toBe(head)
   // Nothing pushed, and no PR.
   expect(git(r.origin, ['branch', '--list', 'agent'])).toBe('')
-  expect(r.gh.calls()).toEqual([])
+  expect(ghCalls(r)).toEqual([])
 })
 
 it("evidence in the main checkout's .tmp is found by relative or absolute path", async () => {

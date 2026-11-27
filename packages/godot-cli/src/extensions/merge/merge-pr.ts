@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 import { cleanEnv, ToolError } from 'dev-runtime'
+import { z } from 'zod'
 
 import { present } from '../../core/narrow.ts'
 import type { Context } from '../../core/operations.ts'
@@ -46,6 +47,17 @@ export function ghOk(ctx: Context, args: readonly string[]): string {
     })
   return out.stdout
 }
+
+const repoView = z.object({ defaultBranchRef: z.object({ name: z.string() }) })
+
+/**
+ * The repository's default branch, as gh reports it.
+ *
+ * @throws ToolError GH_FAILED when gh can't read the repository.
+ */
+export const defaultBranch = (ctx: Context): string =>
+  repoView.parse(JSON.parse(ghOk(ctx, ['repo', 'view', '--json', 'defaultBranchRef'])))
+    .defaultBranchRef.name
 
 interface ListedPr {
   readonly number: number

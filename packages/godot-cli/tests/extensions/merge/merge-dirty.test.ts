@@ -10,6 +10,7 @@ import {
   cleanup,
   commit,
   gateRuns,
+  ghCalls,
   land,
   merge,
   originTip,
@@ -41,7 +42,7 @@ it('an uncommitted edit in the main checkout to a path the branch changes stops 
   expect(result.error?.message).toContain('game/a.gd')
   expect(result.error?.details).toMatchObject({ files: ['game/a.gd'] })
   expect(git(r.root, ['rev-parse', 'HEAD'])).toBe(head)
-  expect(r.gh.calls()).toEqual([])
+  expect(ghCalls(r)).toEqual([])
 })
 
 it('a rename staged through git mv in the main checkout, from a path the branch changes, stops the merge', async () => {
@@ -51,7 +52,7 @@ it('a rename staged through git mv in the main checkout, from a path the branch 
   const result = await merge(r, pr)
   expect(result.error?.code).toBe('UNCOMMITTED_CHANGES')
   expect(result.error?.details).toMatchObject({ files: ['game/a.gd'] })
-  expect(r.gh.calls()).toEqual([])
+  expect(ghCalls(r)).toEqual([])
 })
 
 it('uncommitted changes in the worktree stop the merge before it starts', async () => {
@@ -62,7 +63,7 @@ it('uncommitted changes in the worktree stop the merge before it starts', async 
   const result = await merge(r, pr)
   expect(result.error?.code).toBe('UNCOMMITTED_CHANGES')
   expect(git(r.root, ['rev-parse', 'HEAD'])).toBe(head)
-  expect(r.gh.calls()).toEqual([])
+  expect(ghCalls(r)).toEqual([])
 })
 
 it('an untracked file stops the merge before its gate, named', async () => {
