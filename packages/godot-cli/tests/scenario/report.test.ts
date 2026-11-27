@@ -204,7 +204,7 @@ function failed(run: ScenarioRun): { message: string; failure: Record<string, un
 
 const timedOut = { role: 'host', ok: false, timedOut: true, exitCode: 137, checks: null }
 
-it('a run stopped at its budget or timeout carries its time, the limit and which, and its text renders them', () => {
+it('a run stopped at its budget or timeout carries its time, the limit and which, and its text renders them, its time once', () => {
   const budget = failed({
     name: 'arena',
     iteration: 1,
@@ -220,6 +220,8 @@ it('a run stopped at its budget or timeout carries its time, the limit and which
     bound: expect.stringContaining('30 s') as unknown,
   })
   expect(budget.message).toContain(`31 s against ${String(budget.failure['bound'])}`)
+  const line = budget.message.split('\n').find((text) => text.startsWith('FAIL arena'))
+  expect(line?.match(/\b31 s\b/gu)).toHaveLength(1)
   const plain = failed({
     name: 'arena',
     iteration: 1,

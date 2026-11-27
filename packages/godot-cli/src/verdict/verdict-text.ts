@@ -55,7 +55,10 @@ export function tallyOf(run: Run, outcome: Outcome): string {
     .join('; ')
 }
 
-/** A failed case's head: its name and point, measured against its bound, when, and how long it ran. */
+/**
+ * A failed case's head: its name and point, measured against its bound, when, and how long it ran,
+ * unless what it measured was that time, as a timed-out run's is.
+ */
 function failureHead(failed: Case): string {
   const failure = failed.failure
   const point = failure?.point ?? 'failed'
@@ -64,7 +67,8 @@ function failureHead(failed: Case): string {
       ? ''
       : `: ${failure.measured}${failure.bound === undefined ? '' : ` against ${failure.bound}`}`
   const at = failure?.at === undefined ? '' : `, at ${failure.at}`
-  const seconds = failed.seconds === undefined ? '' : ` (${failed.seconds} s)`
+  const ran = failed.seconds === undefined ? undefined : `${failed.seconds} s`
+  const seconds = ran === undefined || ran === failure?.measured ? '' : ` (${ran})`
   return `FAIL ${failed.name}: ${point}${against}${at}${seconds}`
 }
 
