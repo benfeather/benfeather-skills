@@ -27,7 +27,7 @@ it('a submodule gitlink, which has no content in the index, builds as an empty f
   ])
 })
 
-it('populates an initialised submodule at the staged gitlink with recursive checkout configured', async () => {
+it('populates an initialised submodule at the staged gitlink', async () => {
   const f = fixture()
   const lib = fixture({ 'lib.txt': 'pinned' })
   git(f.ws.root, [
@@ -38,7 +38,6 @@ it('populates an initialised submodule at the staged gitlink with recursive chec
     lib.ws.root,
     'vendor/lib',
   ])
-  git(f.ws.root, ['config', 'submodule.recurse', 'true'])
   const original = join(f.ws.root, 'vendor/lib')
   const pinned = git(original, ['rev-parse', 'HEAD'])
   f.write('vendor/lib/lib.txt', 'live edit')
@@ -94,6 +93,15 @@ it("the tree's import cache is seeded from the checkout's, and its packages copi
     scoped: 'dep',
     workspace: true,
   })
+})
+
+it("drops the copied godot-dev link whatever it points at, so a rebuild's old store path doesn't fail the gate", async () => {
+  const f = fixture()
+  const old = fixture()
+  f.write('node_modules/left-pad/index.js', 'pad')
+  symlinkSync(old.ws.root, join(f.ws.root, 'node_modules/godot-dev'))
+  const link = await seen(f.ws, (tree) => existsSync(join(tree.root, 'node_modules/godot-dev')))
+  expect(link).toBe(false)
 })
 
 it('a tool creating or rewriting files in copied dependencies cannot touch the checkout', async () => {

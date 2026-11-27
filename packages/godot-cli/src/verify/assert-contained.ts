@@ -10,9 +10,13 @@ const components = (path: string): string[] =>
     .toReversed()
 
 function outside(path: string): ToolError {
+  const fix =
+    path.split(sep)[0] === 'node_modules'
+      ? 'Reinstall the packages (bun install) or fix the link'
+      : 'Fix the link, stage the change if it is tracked,'
   return new ToolError(
     'PATH_OUTSIDE_WORKSPACE',
-    `The staged path ${path} follows a symlink outside the staged tree or loops. Fix the link, stage the change if it is tracked, and commit again.`,
+    `The staged path ${path} follows a symlink outside the staged tree or loops. ${fix} and commit again.`,
     { path },
   )
 }

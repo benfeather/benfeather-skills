@@ -4,7 +4,6 @@ import {
   existsSync,
   lstatSync,
   readdirSync,
-  readlinkSync,
   realpathSync,
   rmSync,
 } from 'node:fs'
@@ -12,7 +11,6 @@ import { join, relative } from 'node:path'
 
 import { ToolError } from 'dev-runtime'
 
-import { toolRoot } from '../core/config.ts'
 import { assertContained } from './assert-contained.ts'
 
 /** Checks links in the copied dependency tree, without walking their targets. */
@@ -43,12 +41,10 @@ export function copyPackages(from: string, to: string): void {
       mode: constants.COPYFILE_FICLONE,
     })
   }
-  // The extension loader recreates the runtime bridge when the staged profile requests it.
+  // The extension loader recreates the runtime bridge when the staged profile requests it, so the
+  // copied link goes whatever it names: after a rebuild it still names the old store path.
   const loaderLink = join(target, 'godot-dev')
-  if (
-    lstatSync(loaderLink, { throwIfNoEntry: false })?.isSymbolicLink() === true &&
-    readlinkSync(loaderLink) === toolRoot
-  )
+  if (lstatSync(loaderLink, { throwIfNoEntry: false })?.isSymbolicLink() === true)
     rmSync(loaderLink)
   checkLinks(to, target)
 }
