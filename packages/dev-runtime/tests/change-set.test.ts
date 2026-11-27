@@ -285,6 +285,22 @@ it("an unpopulated submodule's gitlink is listed against the working tree as the
   expect(changeSet(r.ws, { kind: 'uncommitted' }).paths).toEqual([])
 })
 
+it('a bumped gitlink is listed even where git config ignores submodules (diff.ignoreSubmodules)', () => {
+  const r = repo()
+  const first = r.git(['rev-parse', 'HEAD'])
+  r.write('b.txt', 'b\n')
+  const second = r.commit('Second')
+  r.git(['config', 'diff.ignoreSubmodules', 'all'])
+  r.git(['update-index', '--add', '--cacheinfo', `160000,${first},lib`])
+  r.git(['commit', '-qm', 'Lib'])
+  const pinned = r.git(['rev-parse', 'HEAD'])
+  r.git(['update-index', '--cacheinfo', `160000,${second},lib`])
+  expect(listed(changeSet(r.ws, { kind: 'staged' }))).toEqual(['modified lib'])
+  expect(listed(changeSet(r.ws, { kind: 'uncommitted' }))).toEqual(['modified lib'])
+  r.git(['commit', '-qm', 'Bump'])
+  expect(listed(changeSet(r.ws, { kind: 'since', ref: pinned }))).toEqual(['modified lib'])
+})
+
 it('a workspace in a subfolder of its repository lists from its own folder, nothing outside it', () => {
   const r = repo({ 'game/a.gd': 'a\n', 'game/old.gd': 'old\n', 'tools/notes.md': 'n\n' })
   const ws = folderOf(r, 'game')

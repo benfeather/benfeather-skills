@@ -119,13 +119,17 @@ function differenceOf(status: string): PathChange['difference'] {
   return status === 'D' ? 'deleted' : 'modified'
 }
 
+/** Git's diff options every listing takes: raw, NUL-separated, every gitlink whatever the config. */
+const diffOptions = ['--relative', '--raw', '-z', '--ignore-submodules=none']
+
 /**
- * The path changes `git diff` gives for `args`, from the workspace's folder and none outside it.
+ * The path changes `git diff` gives for `args`, from the workspace's folder and none outside it. A
+ * bumped gitlink is listed even where git's config (diff.ignoreSubmodules) would hide it.
  *
  * @throws ToolError GIT_FAILED when git fails.
  */
 export function diffChanges(ws: Workspace, args: readonly string[], index = false): PathChange[] {
-  return rawChanges(gitOut(ws, ['diff', '--relative', '--raw', '-z', ...args], index))
+  return rawChanges(gitOut(ws, ['diff', ...diffOptions, ...args], index))
 }
 
 /** The path changes in `git diff --raw -z` output. */
