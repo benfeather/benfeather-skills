@@ -12,9 +12,9 @@ import {
   poolStatus,
   type Caller,
   type Engine,
-  type SlotHolder,
 } from '../src/index.ts'
 import { gib } from '../src/memory.ts'
+import type { SlotHolder } from '../src/pool-record.ts'
 import { processRecord } from '../src/process-record.ts'
 import { caller, headless, hold, rootRun } from './admission-support.ts'
 import { checkout, until } from './fixtures.ts'

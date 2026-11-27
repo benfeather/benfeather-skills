@@ -4,7 +4,8 @@ import { join } from 'node:path'
 
 import { expect, it } from 'vitest'
 
-import { changeSet, type ChangeSet, type Mark, mark, readMark } from '../src/index.ts'
+import { changeSet, type ChangeSet, mark, readMark } from '../src/index.ts'
+import type { Mark } from '../src/mark.ts'
 import { folderOf, plainFolder, refusal, repo } from './git-fixture.ts'
 
 const paths = (set: ChangeSet) => set.paths.map((change) => change.path)

@@ -118,15 +118,12 @@ export const scopeCeiling = (ram: number = totalmem()): number =>
  * `command` in a transient systemd scope of its own whose MemoryMax is a quarter above the run's
  * total limit, at most scopeCeiling, and which may not swap, so a run that outgrows its limit
  * faster than the watchdog looks is killed by the kernel, not left to thrash the machine. The
- * command alone where systemd cannot give one: the watchdog still stands. A `soft` scope also sets
- * MemoryHigh at the limit (at most the MemoryMax), so the kernel reclaims and slows the run there
- * before it kills it: for a GUI, whose work a kill loses.
+ * command alone where systemd cannot give one: the watchdog still stands.
  */
 export function memoryScope(
   command: readonly string[],
   limit?: Readonly<MemoryLimit>,
   env: Readonly<Record<string, string | undefined>> = process.env,
-  soft = false,
 ): string[] {
   const flags = limit ? systemdScope(env) : null
   if (!limit || flags === null) return [...command]
@@ -143,7 +140,6 @@ export function memoryScope(
     `MemoryMax=${max}`,
     '-p',
     'MemorySwapMax=0',
-    ...(soft ? ['-p', `MemoryHigh=${Math.min(limit.totalBytes, max)}`] : []),
     '--',
     ...command,
   ]

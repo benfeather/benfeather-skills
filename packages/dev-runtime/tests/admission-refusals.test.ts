@@ -10,10 +10,10 @@ import {
   poolDirectory,
   ToolError,
   type Caller,
-  type RefusalCode,
   type Run,
   type Workspace,
 } from '../src/index.ts'
+import type { RefusalCode } from '../src/refusal.ts'
 import {
   aJob,
   caller,

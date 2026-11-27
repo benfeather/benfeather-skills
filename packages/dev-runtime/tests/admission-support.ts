@@ -3,6 +3,7 @@
 
 import { afterEach } from 'vitest'
 
+import type { HeldLaunch } from '../src/held-launch.ts'
 import {
   admit,
   Job,
@@ -14,12 +15,7 @@ import {
   type Workspace,
 } from '../src/index.ts'
 import { gib } from '../src/memory.ts'
-import {
-  fakeMachine,
-  heldLaunch,
-  type FakeMachineOptions,
-  type HeldLaunch,
-} from '../src/testing.ts'
+import { fakeMachine, heldLaunch, type FakeMachineOptions } from '../src/testing.ts'
 import { checkout } from './fixtures.ts'
 
 const closing: (() => void)[] = []

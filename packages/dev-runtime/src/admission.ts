@@ -13,16 +13,12 @@ import { checkRun } from './check-run.ts'
 export type {
   Admission,
   Caller,
-  CheckoutLease,
   Engine,
   Machine,
-  MemoryClaim,
   Render,
   Run,
   StartedProcess,
 } from './admission-types.ts'
-export type { GpuCard } from './gpu-card.ts'
-export type { Holder, Refusal, RefusalCode } from './refusal.ts'
 
 /** Whether a launch's result names the process its grants pass to. */
 const isStarted = (value: unknown): value is StartedProcess =>

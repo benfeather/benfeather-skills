@@ -266,28 +266,3 @@ export async function waitForLog(
     await Bun.sleep(100)
   }
 }
-
-/**
- * `action` over `values`, `concurrency` at a time, in their order; every one settles before it
- * returns, so a caller may then remove what they shared.
- */
-export async function concurrentMap<T, R>(
-  values: readonly T[],
-  concurrency: number,
-  action: (value: T) => Promise<R>,
-): Promise<R[]> {
-  const results: R[] = []
-  let next = 0
-  const workers = await Promise.allSettled(
-    Array.from({ length: Math.min(values.length, concurrency) }, async () => {
-      for (;;) {
-        const index = next++
-        if (index >= values.length) return
-        results[index] = await action(values[index] as T)
-      }
-    }),
-  )
-  const failure = workers.find((worker) => worker.status === 'rejected')
-  if (failure?.status === 'rejected') throw failure.reason
-  return results
-}

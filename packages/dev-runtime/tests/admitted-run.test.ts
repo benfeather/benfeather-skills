@@ -3,7 +3,8 @@
 // the caller holds that lease itself, but is refused for a lease a parent process handed down.
 import { expect, it } from 'vitest'
 
-import { admit, enclosingAdmission, runAdmitted, type CheckoutLease } from '../src/index.ts'
+import type { CheckoutLease } from '../src/admission-types.ts'
+import { admit, enclosingAdmission, runAdmitted } from '../src/index.ts'
 import { memoryReadable } from '../src/testing.ts'
 import { caller, headless, scratch, type CallRun } from './admission-support.ts'
 

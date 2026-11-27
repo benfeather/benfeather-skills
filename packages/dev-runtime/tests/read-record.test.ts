@@ -4,7 +4,8 @@ import { join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
-import { processIdentity, reap } from '../src/index.ts'
+import { processIdentity } from '../src/index.ts'
+import { reap } from '../src/reap.ts'
 
 const roots: string[] = []
 afterEach(() => {

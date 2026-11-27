@@ -6,7 +6,8 @@ import { join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
-import { admit, poolDirectory, reap, type Run, type Workspace } from '../src/index.ts'
+import { admit, poolDirectory, type Run, type Workspace } from '../src/index.ts'
+import { reap } from '../src/reap.ts'
 import { caller, headless, pools, scratch } from './admission-support.ts'
 import { elsewhere, staleLater } from './foreign-job.ts'
 

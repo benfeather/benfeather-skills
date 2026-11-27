@@ -9,15 +9,14 @@ import { memoryScope, type MemoryFloor, type MemoryLimit } from './memory.ts'
 
 /**
  * How an admitted process runs: environment extra to its admission's; `wrap`, what the command runs
- * inside within its memory scope (godot-dev's private network); `soft`, a scope that slows the
- * process at its cap before it kills it (a GUI's); and `wrapper`, a command that may start several
- * engines itself (render run's), which runs under no cap: its admission's claim counts against the
- * budget, and each engine it starts through a tool is admitted, and capped, inside it.
+ * inside within its memory scope (godot-dev's private network); and `wrapper`, a command that may
+ * start several engines itself (render run's), which runs under no cap: its admission's claim
+ * counts against the budget, and each engine it starts through a tool is admitted, and capped,
+ * inside it.
  */
 export type CommandOptions = Readonly<{
   env?: Env | undefined
   wrap?: ((command: readonly string[]) => readonly string[]) | undefined
-  soft?: boolean | undefined
   wrapper?: boolean | undefined
 }>
 
@@ -68,5 +67,5 @@ export function admittedCommand(
   const env = { ...held.env, ...options.env, [admissionVariable]: held.env[admissionVariable] }
   const memory = options.wrapper === true ? undefined : capOf(engines, caller)
   const inner = options.wrap === undefined ? command : options.wrap(command)
-  return { command: memoryScope(inner, memory, env, options.soft === true), env, memory }
+  return { command: memoryScope(inner, memory, env), env, memory }
 }

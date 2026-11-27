@@ -22,8 +22,8 @@ export async function runAdmitted(
   command: readonly string[],
   options: AdmittedOptions,
 ): Promise<ProcessResult> {
-  const { wrap, soft, wrapper, env: extra, ...rest } = options
-  const admitted = admittedCommand(held, command, { wrap, soft, wrapper, env: extra })
+  const { wrap, wrapper, env: extra, ...rest } = options
+  const admitted = admittedCommand(held, command, { wrap, wrapper, env: extra })
   const { memory } = admitted
   const result = await run(admitted.command, {
     ...rest,

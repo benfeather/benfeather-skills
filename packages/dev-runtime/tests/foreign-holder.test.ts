@@ -13,10 +13,14 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 
 import { heartbeatWatches } from '../src/heartbeat-watches.ts'
 import { heartbeatTiming } from '../src/heartbeat.ts'
-import { processIdentity, reap, repositoryPool, type SlotHolder } from '../src/index.ts'
+import { processIdentity, repositoryPool } from '../src/index.ts'
+import { reap } from '../src/reap.ts'
 import { engineHeld } from './admission-support.ts'
 import { checkout } from './fixtures.ts'
 import { elsewhere, namespaces, staleLater } from './foreign-job.ts'
+
+/** A slot's holder as its pool record keeps it. */
+type SlotHolder = ReturnType<typeof reap>[number]
 
 const closing: (() => void)[] = []
 afterEach(() => {
