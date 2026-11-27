@@ -1,8 +1,7 @@
 @tool
 extends RefCounted
 ## godot_dev_editor.save_scene: saves the edited scene only while it is the scene named and holds
-## the exact replacement godot_dev_editor.replace_instance made, then checks the file on disk took
-## it.
+## the exact instance given (the replacement) at node_path, then checks the file on disk took it.
 
 const GodotDevSaveProof := preload("save_proof.gd")
 const GodotDevScenePaths := preload("scene_paths.gd")
@@ -60,7 +59,7 @@ static func guard(root: Node, params: Dictionary) -> Dictionary:
 		or GodotDevScenePaths.canonical(node.scene_file_path) != new_scene
 	):
 		var message := (
-			"%s's %s is no longer the replacement replace_instance made; it was undone or "
+			"%s's %s is no longer the replacement given; it was undone or "
 			+ "changed. Not saved."
 		)
 		return MCPToolkitError.fail("INVALID_STATE", message % [scene, node_path])

@@ -43,16 +43,20 @@ export const unversioned = readFileSync(
 /** Every temporary project and bundle the tests made, for cleanProjects to remove. */
 export const roots: string[] = []
 
-const scene = 'res://scene.tscn'
-/** A replace_instance call, the tool an editor route checks a newer bundle against. */
-export const replaceCall = {
-  name: 'godot_dev_editor_replace_instance',
-  arguments: { scene, node_path: 'node', new_scene: 'res://target.tscn' },
+/** A clear_property call, a tool an editor route checks a newer bundle against. */
+export const clearCall = {
+  name: 'godot_dev_editor_clear_property',
+  arguments: { node_path: 'node', property: 'texture' },
 }
-/** A save_scene call bound to replaceCall's replacement. */
+/** A save_scene call, bound to the instance at its node path. */
 export const saveCall = {
   name: 'godot_dev_editor_save_scene',
-  arguments: { ...replaceCall.arguments, replacement: 'id' },
+  arguments: {
+    scene: 'res://scene.tscn',
+    node_path: 'node',
+    new_scene: 'res://target.tscn',
+    replacement: 'id',
+  },
 }
 /** A call to a tool the extension doesn't register. */
 export const inspectCall = { name: 'godot_dev_editor_inspect_scene', arguments: {} }
@@ -125,13 +129,13 @@ export function registryReply(commands: readonly unknown[]): unknown {
 
 /** A string property of an input schema. */
 export const string = { type: 'string' }
-/** The registered replace_instance command, with an optional argument besides the bound ones. */
-export const replace = {
-  method: 'godot_dev_editor.replace_instance',
+/** The registered clear_property command, with an optional argument besides the sent ones. */
+export const clear = {
+  method: 'godot_dev_editor.clear_property',
   input_schema: {
     type: 'object',
-    properties: { scene: string, node_path: string, new_scene: string, optional: string },
-    required: ['new_scene', 'scene'],
+    properties: { node_path: string, property: string, optional: string },
+    required: ['property', 'node_path'],
   },
 }
 

@@ -8,12 +8,12 @@ import { requireEditorExtension } from '../../src/mcp-extension/require-editor-e
 import type { Call } from '../../src/mcp/mcp.ts'
 import {
   cleanProjects,
+  clear,
+  clearCall,
   inspectCall,
   project,
   readCopy,
   registryReply,
-  replace,
-  replaceCall,
   saveCall,
   shipped,
   stamp,
@@ -36,7 +36,7 @@ afterEach(() => {
 })
 
 /** The check on the project at root, for the calls given. */
-const check = (root: string, tools: readonly ProbeCall[] = [replaceCall]) =>
+const check = (root: string, tools: readonly ProbeCall[] = [clearCall]) =>
   requireEditorExtension({ ws: { root } } as unknown as Context, tools)
 
 const newer = stamp(shipped.replace(/^const VERSION := \d+$/mu, 'const VERSION := 999'))
@@ -88,22 +88,22 @@ const inspect = { method: 'godot_dev_editor.inspect_scene' }
 
 it('reuses a newer copy with compatible required and optional arguments for different tools', async () => {
   const { root, file } = project(newer)
-  registered = [inspect, save, replace]
-  const { extensionNote } = await check(root, [replaceCall, saveCall, inspectCall])
+  registered = [inspect, save, clear]
+  const { extensionNote } = await check(root, [clearCall, saveCall, inspectCall])
   expect(extensionNote).toContain('newer copy')
   expect(readCopy(file)).toBe(newer)
 })
 
 it.each([
-  ['has a missing command', [replace]],
+  ['has a missing command', [clear]],
   [
     'requires an unsent argument',
-    [replace, { ...save, input_schema: { ...save.input_schema, required: ['missing'] } }],
+    [clear, { ...save, input_schema: { ...save.input_schema, required: ['missing'] } }],
   ],
   [
     'gives a sent argument a different type',
     [
-      replace,
+      clear,
       {
         ...save,
         input_schema: {
@@ -113,11 +113,11 @@ it.each([
       },
     ],
   ],
-  ['puts a tool in an on-demand group', [replace, { ...save, group: { keywords: ['save'] } }]],
+  ['puts a tool in an on-demand group', [clear, { ...save, group: { keywords: ['save'] } }]],
 ])('refuses a newer copy that %s', async (_case, commands) => {
   const { root, file } = project(newer)
   registered = commands
-  await expect(check(root, [replaceCall, saveCall])).rejects.toMatchObject({
+  await expect(check(root, [clearCall, saveCall])).rejects.toMatchObject({
     code: 'EXTENSION_INCOMPATIBLE',
   })
   expect(readCopy(file)).toBe(newer)

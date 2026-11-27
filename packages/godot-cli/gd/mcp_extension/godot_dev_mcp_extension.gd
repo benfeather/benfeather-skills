@@ -8,17 +8,9 @@ extends MCPToolkitExtension
 ## Every type name the bundle declares, inner class or preloaded const, starts GodotDev: the
 ## project's global classes win over both, so a project's own Holder would break a plain one.
 ##
-## godot_dev_editor.replace_instance makes an instanced node in the edited scene instance another
-## scene, as the editor's Replace with Branch Scene does. It keeps what the edited scene authored
-## that the new scene can take: name, index, owner, groups, the instance root's effective transform,
-## property overrides and editable children at paths the new scene also has, children added under
-## the instance, node references into the instance from the nodes that stay, NodePaths to, from and
-## within the children it moves, rewritten for their new place, and connections. It
-## plans and checks everything before changing anything, applies the swap step by step, checking
-## each, and only then records it as one undoable action; when a step didn't take it undoes the
-## steps that ran and checks the scene is as it was. It returns the replacement's instance id, which
-## godot_dev_editor.save_scene takes to save that exact replacement. A failure's hint starts
-## "scene_state: <state>." (scene_state.gd).
+## godot_dev_editor.save_scene saves the edited scene only while it is the scene named and the node
+## at node_path is the exact instance of new_scene given, then checks the file on disk took it
+## (bound_save.gd). A failure's hint starts "scene_state: <state>." (scene_state.gd).
 ##
 ## godot_dev_editor.resource_write sets and saves a resource's properties as the toolkit's
 ## resource_write does, but answers success only for a write that landed (resource_write.gd);
@@ -30,52 +22,34 @@ extends MCPToolkitExtension
 
 const GodotDevBoundSave := preload("bound_save.gd")
 const GodotDevNodeClear := preload("node_clear.gd")
-const GodotDevPlan := preload("plan.gd")
-const GodotDevReplacePlan := preload("replace_plan.gd")
-const GodotDevReplaceSteps := preload("replace_steps.gd")
 const GodotDevResourceWrite := preload("resource_write.gd")
 const GodotDevSceneStates := preload("scene_state.gd")
 const GodotDevToolkitReaders := preload("toolkit_readers.gd")
-const GodotDevTransaction := preload("transaction.gd")
 
 ## The bundle's version: godot-dev overwrites a project's bundle only when its copy of this script
 ## has a lower one. Bump it with every change to any script of the bundle: an installed copy with
 ## another body at the same version reads as newer.
-const VERSION := 12
+const VERSION := 13
 ## The toolkit's scripts resource_write reads values, fits them and indexes the file through.
 const COERCE := "res://addons/godot_mcp_toolkit/contract/coerce.gd"
 const FITTER := "res://addons/godot_mcp_toolkit/contract/declared_type_fitter.gd"
 const HELPERS := "res://addons/godot_mcp_toolkit/commands/editor_helpers.gd"
 
 
-## Registers the extension's commands with the toolkit: replace_instance, save_scene,
-## resource_write and clear_property.
+## Registers the extension's commands with the toolkit: save_scene, resource_write and
+## clear_property.
 func register(registry: MCPToolkitCommandRegistry, _server: Node) -> void:
-	var properties: Dictionary[String, Dictionary] = {
+	var bound: Dictionary[String, Dictionary] = {
 		"scene": {"type": "string", "description": "The edited scene's res:// path."},
 		"node_path":
 		{"type": "string", "description": "The instanced node, relative to the scene root."},
-		"new_scene":
-		{"type": "string", "description": "The res:// scene the node instances instead."},
-	}
-	var replace_about := (
-		"Replace the scene an instanced node of the edited scene instances, in place and "
-		+ "undoably; save it with godot_dev_editor.save_scene and the replacement id it returns."
-	)
-	var replace := MCPToolkitExtensionOptions.new(replace_about)
-	replace.with_input_schema(
-		{"type": "object", "properties": properties, "required": properties.keys()}
-	)
-	replace.mark_destructive().with_timeout_ms(120_000)
-	registry.add("godot_dev_editor.replace_instance", _replace_instance, replace)
-	var bound: Dictionary[String, Dictionary] = properties.duplicate()
-	bound["replacement"] = {
-		"type": "string",
-		"description": "The replacement id godot_dev_editor.replace_instance returned."
+		"new_scene": {"type": "string", "description": "The res:// scene the node instances."},
+		"replacement":
+		{"type": "string", "description": "The node's instance id, which the save is bound to."},
 	}
 	var save_about := (
-		"Save the edited scene after godot_dev_editor.replace_instance, only while it is that "
-		+ "scene and holds that replacement."
+		"Save the edited scene only while it is that scene and the node at node_path is the "
+		+ "instance of new_scene given."
 	)
 	var save := MCPToolkitExtensionOptions.new(save_about)
 	save.with_input_schema({"type": "object", "properties": bound, "required": bound.keys()})
@@ -118,59 +92,7 @@ func register(registry: MCPToolkitCommandRegistry, _server: Node) -> void:
 	registry.add("godot_dev_editor.clear_property", _clear_property, clear)
 
 
-# Error codes come from MCPToolkitError.CODES: fail() asserts it, and a failed assert in the editor
-# returns no error at all.
-func _replace_instance(params: Dictionary) -> Dictionary:
-	var plan := GodotDevPlan.new()
-	var refusal := GodotDevReplacePlan.validate(params, plan)
-	if refusal.is_empty():
-		refusal = GodotDevReplacePlan.plan_swap(plan)
-	if not refusal.is_empty():
-		if plan.fresh != null:
-			plan.fresh.free()
-		return GodotDevSceneStates.failed(refusal, GodotDevSceneStates.UNCHANGED)
-	return _execute(plan, GodotDevReplaceSteps.transaction_of(plan))
-
-
-## Applies the planned transaction and records it, or undoes the steps that ran and says whether
-## that restored the scene.
-func _execute(plan: GodotDevPlan, transaction: GodotDevTransaction) -> Dictionary:
-	var before := GodotDevReplaceSteps.snapshot(plan)
-	var previous := plan.old.scene_file_path
-	var problems := transaction.apply()
-	if problems.is_empty():
-		transaction.register(plan.root, plan.fresh, plan.old)
-		var made := {
-			"node": plan.path,
-			"previous": previous,
-			"instance": plan.new_scene,
-			"replacement": str(plan.fresh.get_instance_id()),
-			"lost": plan.lost,
-			"undoable": true,
-		}
-		return MCPToolkitSuccess.ok(made)
-	transaction.compensate()
-	var said := "; ".join(PackedStringArray(problems))
-	if GodotDevReplaceSteps.snapshot(plan) != before:
-		var unknown := (
-			"The replacement didn't take (%s), and undoing its steps didn't restore %s; check it "
-			+ "in the editor before saving."
-		)
-		var error := MCPToolkitError.fail(
-			"INVALID_STATE", unknown % [said, plan.root.scene_file_path]
-		)
-		return GodotDevSceneStates.failed(error, GodotDevSceneStates.UNKNOWN)
-	plan.fresh.free()
-	var undone := (
-		"The replacement didn't take (%s), so its steps were undone and the scene is "
-		+ "unchanged."
-	)
-	return GodotDevSceneStates.failed(
-		MCPToolkitError.fail("FAILED", undone % said), GodotDevSceneStates.UNCHANGED
-	)
-
-
-## Saves the edited scene, bound to the replacement replace_instance made (bound_save.gd).
+## Saves the edited scene, bound to the node instance given (bound_save.gd).
 func _save_scene(params: Dictionary) -> Dictionary:
 	return await GodotDevBoundSave.save_scene(params)
 
@@ -201,6 +123,8 @@ func _clear_property(params: Dictionary) -> Dictionary:
 	return GodotDevNodeClear.clear(root, params, Callable(GodotDevNodeClear, &"record_in_editor"))
 
 
+# Error codes come from MCPToolkitError.CODES: fail() asserts it, and a failed assert in the editor
+# returns no error at all.
 # The server forwards only a failure's success, error, code and hint, so a failure's details go in
 # its hint: https://github.com/NPGameDev/godot-mcp-server/issues/79, whose fix is
 # https://github.com/NPGameDev/godot-mcp-server/pull/80.
