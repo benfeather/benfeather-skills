@@ -5,7 +5,6 @@ import { expect, it } from 'vitest'
 import { execute } from '../../src/core/operations.ts'
 import { renderResult } from '../../src/core/render.ts'
 import { chooseScenarios } from '../../src/extensions/merge/merge-scenarios.ts'
-import { jobRequest } from '../../src/jobs/start.ts'
 import { affectedScenarios } from '../../src/scenario/affected-scenarios.ts'
 import { useFixtures } from '../support/fixtures.ts'
 
@@ -13,7 +12,7 @@ const setup = useFixtures()
 const recipe = { args: [], alone: false, early: 0, late: null, lateWait: 1 }
 const none = { unitTest: () => false, edited: () => [] }
 
-it('a path maps to each scenario whose script or covered folder holds it, before what loads it', () => {
+it('a path maps to each scenario whose script or covered folder holds it, before what loads it, saying which', () => {
   const recipes = {
     hive: { ...recipe, script: 'tests/scenarios/hive.gd', covers: ['game/hive/'] },
     nest: { ...recipe, script: 'tests/scenarios/nest.gd', covers: ['game/hive', 'game/nest.gd'] },
@@ -34,8 +33,9 @@ it('a path maps to each scenario whose script or covered folder holds it, before
       {
         name: 'hive',
         files: ['game/hive/queen.gd', 'tests/scenarios/hive.gd', 'game/hivemind.gd'],
+        why: ['covers', 'loads'],
       },
-      { name: 'nest', files: ['game/hive/queen.gd', 'game/nest.gd'] },
+      { name: 'nest', files: ['game/hive/queen.gd', 'game/nest.gd'], why: ['covers'] },
     ],
     everyScenario: [],
     noScenario: [],
@@ -67,8 +67,12 @@ it('a sweep is never named, by its covers or by what it loads: it is listed apar
     ),
   ).toEqual({
     scenarios: [
-      { name: 'hive', files: ['game/look/sky.gd', 'game/lobby.gd', 'game/hive/a.gd'] },
-      { name: 'nest', files: ['game/lobby.gd'] },
+      {
+        name: 'hive',
+        files: ['game/look/sky.gd', 'game/lobby.gd', 'game/hive/a.gd'],
+        why: ['loads', 'all', 'covers'],
+      },
+      { name: 'nest', files: ['game/lobby.gd'], why: ['all'] },
     ],
     everyScenario: ['game/lobby.gd'],
     everyScenarioFallback: 'all',
@@ -109,9 +113,9 @@ it('a file every scenario loads selects smoke and the recipes covering that file
   expect(result.data).toMatchObject({
     names: 'nest hive sentry',
     scenarios: [
-      { name: 'nest', files },
-      { name: 'hive', files },
-      { name: 'sentry', files },
+      { name: 'nest', files, why: ['smoke'] },
+      { name: 'hive', files, why: ['smoke', 'covers'] },
+      { name: 'sentry', files, why: ['covers'] },
     ],
     everyScenario: files,
     everyScenarioFallback: 'smoke',
@@ -258,7 +262,7 @@ it('a manifest change names the recipes whose entries it added or changed, since
   const changed = await execute('scenario affected', { changed: true }, f.ws.root)
   const edited = {
     names: 'nest',
-    scenarios: [{ name: 'nest', files: [manifest] }],
+    scenarios: [{ name: 'nest', files: [manifest], why: ['manifest'] }],
     everyScenario: [],
     noScenario: [],
     sweeps: [{ name: 'shots', files: [manifest] }],
@@ -271,23 +275,6 @@ it('a manifest change names the recipes whose entries it added or changed, since
   f.write(manifest, JSON.stringify({ nest: { ...nest, args: ['--seed', '2'] } }))
   const removed = await execute('scenario affected', { files: [manifest] }, f.ws.root)
   expect(removed.data).toMatchObject({ names: '', noScenario: [manifest], sweeps: [] })
-})
-
-it('scenario run --since, started as a job, plays the checks scenario affected names', async () => {
-  const f = setup(reachingAll)
-  const base = git(f.ws.root, ['rev-parse', 'HEAD'])
-  f.write('tests/scenarios/hive.gd', 'extends Node\n\nvar seen := 0\n')
-  git(f.ws.root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qam', 'Edit hive'])
-  const affected = await execute('scenario affected', { since: base }, f.ws.root)
-  const job = jobRequest('scenario run', {}, ['--since', base, '--plan'])
-  const plans = await execute(job.operation, job.input, f.ws.root)
-  const names = (plans.data as { name: string }[]).map((plan) => plan.name).join(' ')
-  expect(names).not.toBe('')
-  expect(names).toBe((affected.data as { names: string }).names)
-  // A change that affects no check plays nothing, and stands as nothing ran, saying why.
-  const none = await execute('scenario run', { since: 'HEAD' }, f.ws.root)
-  const line = expect.stringMatching(/^nothing ran: no check scenario to play, /u) as unknown
-  expect(none).toMatchObject({ ok: true, data: { runs: [], verdict: { line } } })
 })
 
 it('a bare scenario affected refuses, naming --changed and --since, rather than read every file as changed', async () => {
@@ -305,7 +292,14 @@ it('a deleted script Godot loads affects every check, and scenario run --changed
   const f = setup({ ...reachingAll, 'game/old.gd': 'extends Node\n', 'notes.md': '# Notes\n' })
   git(f.ws.root, ['rm', '-q', 'game/old.gd'])
   const affected = await execute('scenario affected', { changed: true }, f.ws.root)
-  expect(affected.data).toMatchObject({ names: 'hive nest' })
+  const everything = { files: [], why: ['everything'] }
+  expect(affected.data).toMatchObject({
+    names: 'hive nest',
+    scenarios: [
+      { name: 'hive', ...everything },
+      { name: 'nest', ...everything },
+    ],
+  })
   expect((affected.data as { note: string }).note).toMatch(/game\/old\.gd was deleted/u)
   const plans = await execute('scenario run', { changed: true, plan: true }, f.ws.root)
   expect((plans.data as { name: string }[]).map((plan) => plan.name)).toEqual(['hive', 'nest'])

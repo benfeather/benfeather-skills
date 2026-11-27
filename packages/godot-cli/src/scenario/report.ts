@@ -2,21 +2,28 @@ import { ToolError } from 'dev-runtime'
 
 import { renderValue } from '../core/render.ts'
 import { describeStale, importCacheNote, type ImportCacheReport } from '../engine/godot.ts'
-import type { Case, Verdict } from '../verdict/case.ts'
-import { requireVerdict, verdictData } from '../verdict/verdict.ts'
+import { requireVerdict, verdictData, type Case, type Verdict } from '../verdict/verdict.ts'
 import type { ScenarioRun } from './iteration.ts'
 import { limitFailure } from './limit-failure.ts'
 import type { Played } from './play.ts'
+import type { Selected } from './run-selection.ts'
 import type { CopyReport } from './verdict.ts'
 import type { VideoReport } from './video.ts'
 
-/** What a scenario run that stands returns: its verdict and cases, and each run it passed. */
+/**
+ * What a scenario run that stands returns: its verdict and cases, each run it passed, and for a run
+ * by change what it picked and why.
+ */
 export interface ScenarioResults {
   readonly verdict: Pick<Verdict, 'outcome' | 'line'>
   readonly cases: readonly Case[]
   readonly runs: readonly ScenarioRun[]
+  readonly selected?: Selected
   readonly importCache?: ImportCacheReport
 }
+
+/** How a run came to play what it played: picked by a change, or a change that picked nothing. */
+export type Chosen = Readonly<{ selected?: Selected; nothingToRun?: string }>
 
 /** Why a copy failed: its failures, a timeout, its exit code, or a missing tally. */
 function failureReasons(copy: CopyReport): string[] {
@@ -184,23 +191,28 @@ export function passedRun(run: ScenarioRun): ScenarioRun {
   }
 }
 
+/** A passed run's line: its copies, the earlier pass it returned, and how a change picked it. */
+function passLine(run: ScenarioRun, why: readonly string[] | undefined): string {
+  const reused =
+    run.reused === undefined ? '' : `  (job ${run.reused}'s pass on this tree; --fresh plays it)`
+  const picked = why === undefined ? '' : `  (picked by ${why.join(', ')})`
+  return `PASS  ${runLabel(run)}  ${runCopies(run)}${reused}${picked}`
+}
+
 /**
  * What scenario run prints: a plan's recipes, or each passed run with its copies' checks and what
  * it recorded.
  */
 export function scenarioText(data: unknown): string {
   if (Array.isArray(data)) return data.map((plan) => renderValue(plan)).join('\n')
-  const { verdict, runs, importCache } = data as ScenarioResults
+  const { verdict, runs, importCache, selected } = data as ScenarioResults
   return [
     verdict.line,
+    ...(selected === undefined ? [] : [`picked: ${selected.line}`]),
     ...(importCache
       ? [`imported the stale import cache first (${describeStale(importCache)})`]
       : []),
-    ...runs.flatMap((r) => [
-      `PASS  ${runLabel(r)}  ${runCopies(r)}${r.reused === undefined ? '' : `  (job ${r.reused}'s pass on this tree; --fresh plays it)`}`,
-      ...shotLines(r),
-      ...videoLines(r),
-    ]),
+    ...runs.flatMap((r) => [passLine(r, selected?.why[r.name]), ...shotLines(r), ...videoLines(r)]),
   ].join('\n')
 }
 
@@ -212,26 +224,48 @@ function withImportNote(error: unknown, importCache: ImportCacheReport | null): 
 }
 
 /**
- * What a scenario run returns of what it played: its verdict over every run, reused ones included,
- * with each passed run (passedRun). Nothing played stands only for `nothingToRun`, the reason a
+ * What a failure adds of the earlier passes a run returned: a note naming each with its job, as it
+ * didn't play them, and `reused` (name to job) in its details.
+ */
+function reusedRefusal(reused: readonly ScenarioRun[]) {
+  if (reused.length === 0) return {}
+  const jobs = reused.map(
+    (run) => `${run.name}${run.reused === undefined ? '' : ` (job ${run.reused})`}`,
+  )
+  return {
+    note: `Not played, as each passed on this tree before: ${jobs.join(', ')}; --fresh plays them.`,
+    details: { reused: Object.fromEntries(reused.map((run) => [run.name, run.reused])) },
+  }
+}
+
+/**
+ * What a scenario run returns of what it played: its verdict over every run, reused ones included
+ * (a failure names them and their jobs), with each passed run (passedRun) and, for a run by change,
+ * what it picked and why. Nothing played stands only for `chosen.nothingToRun`, the reason a
  * selection by change reached no scenario.
  *
- * @throws SCENARIOS_FAILED carrying the verdict, for a failed run or one that played nothing it was
- *   named
+ * @throws SCENARIOS_FAILED carrying the verdict and what was picked, for a failed run or one that
+ *   played nothing it was named
  */
-export function judgedPlay(played: Played, nothingToRun?: string): ScenarioResults {
+export function judgedPlay(played: Played, chosen: Chosen = {}): ScenarioResults {
   const all = [...played.reused, ...played.runs]
   const cases = all.map((run) => runCase(run))
+  const selected = chosen.selected === undefined ? {} : { selected: chosen.selected }
+  const { note, details } = reusedRefusal(played.reused)
   try {
     const run = {
       noun: 'scenario run',
       cases,
-      ...(nothingToRun === undefined ? {} : { nothingToRun }),
+      ...(chosen.nothingToRun === undefined ? {} : { nothingToRun: chosen.nothingToRun }),
     }
-    const verdict = requireVerdict(run, 'SCENARIOS_FAILED')
+    const verdict = requireVerdict(run, 'SCENARIOS_FAILED', {
+      ...(note === undefined ? {} : { note }),
+      details: { ...details, ...selected },
+    })
     return {
       ...verdictData(verdict, cases),
       runs: [...played.reused, ...played.runs.map((r) => passedRun(r))],
+      ...selected,
       ...(played.importCache ? { importCache: played.importCache } : {}),
     }
   } catch (error) {

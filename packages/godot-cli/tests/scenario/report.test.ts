@@ -2,7 +2,8 @@ import { ToolError } from 'dev-runtime'
 import { expect, it } from 'vitest'
 
 import type { ScenarioRun } from '../../src/scenario/iteration.ts'
-import { judgedPlay, passedRun, scenarioText } from '../../src/scenario/report.ts'
+import { judgedPlay, passedRun, scenarioText, type Chosen } from '../../src/scenario/report.ts'
+import type { Selected } from '../../src/scenario/run-selection.ts'
 import { softwareStallLimits } from '../../src/scenario/software-stall-limits.ts'
 import { verdictLine } from '../../src/verdict/verdict-line.ts'
 
@@ -10,10 +11,14 @@ import { verdictLine } from '../../src/verdict/verdict-line.ts'
 const judged = (runs: readonly ScenarioRun[], extra: object = {}) =>
   judgedPlay({ runs, reused: [], ...extra })
 
-/** The SCENARIOS_FAILED a run that played `runs` fails with. */
-function failure(runs: readonly ScenarioRun[]): ToolError {
+/** The SCENARIOS_FAILED a run that played `runs`, and returned the passes `reused`, fails with. */
+function failure(
+  runs: readonly ScenarioRun[],
+  reused: readonly ScenarioRun[] = [],
+  chosen: Chosen = {},
+): ToolError {
   try {
-    judged(runs)
+    judgedPlay({ runs, reused }, chosen)
   } catch (error) {
     if (error instanceof ToolError) return error
   }
@@ -49,6 +54,21 @@ function copy(role: string, ok: boolean) {
     errors: ok ? [] : ['Scenario: FAIL the thing happens'],
   }
 }
+
+it('a failure names each scenario it reused rather than played, with its job, and both verdicts carry what the change picked', () => {
+  const selected: Selected = { line: '2 of 3', why: { rig: ['loads'], areas: ['smoke'] } }
+  const reused = { name: 'rig', iteration: 1, ok: true, copies: [], reused: 'job-17' }
+  const broken = { name: 'areas', iteration: 1, ok: false, copies: [copy('host', false)] }
+  const error = failure([broken], [reused], { selected })
+  expect(error.message).toMatch(/\brig\b.*job-17/u)
+  expect(error.details).toMatchObject({ reused: { rig: 'job-17' }, selected })
+  const passed = judgedPlay({ runs: [], reused: [reused] }, { selected })
+  expect(passed.selected).toEqual(selected)
+  const line = scenarioText(passed)
+    .split('\n')
+    .find((text) => text.startsWith('PASS'))
+  expect(line).toMatch(/rig.*job-17.*loads/u)
+})
 
 it("a failed batch's failure gives each failed run in full and each pass by name only", () => {
   const passed = Array.from({ length: 22 }, (_, i) => ({
@@ -189,7 +209,7 @@ it("a run's warning is printed under it", () => {
 it('a run that played nothing it was named fails; one a change selected nothing for says why', () => {
   expect(failure([]).message).toMatch(/^nothing ran/u)
   const why = 'no check scenario to play, the change reaches none'
-  expect(judgedPlay({ runs: [], reused: [] }, why).verdict).toEqual({
+  expect(judgedPlay({ runs: [], reused: [] }, { nothingToRun: why }).verdict).toEqual({
     outcome: 'nothing ran',
     line: `nothing ran: ${why}`,
   })

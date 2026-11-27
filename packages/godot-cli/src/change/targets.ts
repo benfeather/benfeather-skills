@@ -43,8 +43,7 @@ const tests: Targets<string> = {
 }
 
 const checkFiles = perReach(({ ctx, reach }) => {
-  const recipes = scenarioRecipes(ctx)
-  const found = affectedByReach(ctx, reach, recipes)
+  const found = affectedByReach(ctx, reach)
   return new Map(found.scenarios.map(({ name, files }) => [name, new Set(files)]))
 })
 

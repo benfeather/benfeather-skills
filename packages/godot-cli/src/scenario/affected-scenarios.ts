@@ -18,16 +18,56 @@ const covers = (recipe: RecipeView, path: string) =>
   )
 
 /**
- * The selected checks with their files, the files every or no check loads, and the sweeps whose
- * coverage includes a file.
+ * How a changed file picked a check: its script or declared coverage holds the file (`covers`), its
+ * run loads a file no check covers (`loads`), it is in the smoke suite (`smoke`) or a check at all
+ * (`all`) for a file every check loads, its manifest entry changed (`manifest`), or the change
+ * reaches everything (`everything`).
+ */
+export type PickedBy = 'covers' | 'loads' | 'smoke' | 'all' | 'manifest' | 'everything'
+
+/** A check the change picked: the changed files that picked it, and how they did. */
+export type PickedCheck = {
+  readonly name: string
+  readonly files: readonly string[]
+  readonly why: readonly PickedBy[]
+}
+
+/**
+ * The selected checks with their files and how they were picked, the files every or no check loads,
+ * and the sweeps whose coverage includes a file.
  */
 export interface Affected {
-  readonly scenarios: readonly { readonly name: string; readonly files: readonly string[] }[]
+  readonly scenarios: readonly PickedCheck[]
   readonly everyScenario: readonly string[]
   /** The checks added for files loaded by every scenario. Omitted when there are no such files. */
   readonly everyScenarioFallback?: 'smoke' | 'all'
   readonly noScenario: readonly string[]
   readonly sweeps: readonly { readonly name: string; readonly files: readonly string[] }[]
+}
+
+/** One check a changed file picks, and how. */
+type Hit = { readonly name: string; readonly by: PickedBy }
+
+const hitsBy = (names: readonly string[], by: PickedBy): Hit[] =>
+  names.map((name) => ({ name, by }))
+
+/**
+ * Each check the paths pick, in the order the paths first pick it, with the paths that picked it
+ * and how, each once in the order they came.
+ */
+function picked(
+  paths: readonly string[],
+  matches: (path: string) => readonly Hit[],
+): PickedCheck[] {
+  const picks = new Map<string, { files: Set<string>; why: Set<PickedBy> }>()
+  for (const path of paths)
+    for (const { name, by } of matches(path)) {
+      const pick = picks.get(name) ?? { files: new Set<string>(), why: new Set<PickedBy>() }
+      pick.files.add(path)
+      pick.why.add(by)
+      picks.set(name, pick)
+    }
+  return [...picks].map(([name, { files, why }]) => ({ name, files: [...files], why: [...why] }))
 }
 
 /** Each name with the paths `matches` gives it, in the order the paths came. */
@@ -105,8 +145,8 @@ function loaders(path: string, loads: Loads): string[] | 'every' {
 
 /**
  * Select checks by declared coverage or by loads when no check covers the path. For a file every
- * check loads, add the smoke suite (or all checks) to its declared matches. Sweeps are listed
- * separately by coverage.
+ * check loads, add the smoke suite (or all checks) to its declared matches. Each pick says how it
+ * was picked (PickedBy). Sweeps are listed separately by coverage.
  */
 export function affectedScenarios(
   paths: readonly string[],
@@ -118,21 +158,24 @@ export function affectedScenarios(
   const sweeps = Object.fromEntries(Object.entries(recipes).filter(([, r]) => r.sweep === true))
   const smoke = apart.smoke?.filter((name) => Object.hasOwn(checks, name)) ?? []
   const fallback = smoke.length > 0 ? 'smoke' : 'all'
-  const fallbackNames = fallback === 'smoke' ? smoke : Object.keys(checks)
+  const fallbackHits = hitsBy(fallback === 'smoke' ? smoke : Object.keys(checks), fallback)
   const everyScenario: string[] = []
   const noScenario: string[] = []
   let loads: Loads | undefined
-  const scenarios = byName(paths, (path) => {
-    const selected = apartFromLoads(checks, path, apart)
-    const loaded = selected ?? loaders(path, (loads ??= loading(checks)))
+  const hitsOf = (path: string): Hit[] => {
+    const loaded = loaders(path, (loads ??= loading(checks)))
+    const covered = hitsBy(covering(checks, path), 'covers')
     if (loaded === 'every') {
       everyScenario.push(path)
-      return [...new Set([...fallbackNames, ...covering(checks, path)])]
+      return [...fallbackHits, ...covered]
     }
-    const covered = selected ?? covering(checks, path)
-    const names = covered.length > 0 ? covered : loaded
-    if (names.length === 0) noScenario.push(path)
-    return names
+    return covered.length > 0 ? covered : hitsBy(loaded, 'loads')
+  }
+  const scenarios = picked(paths, (path) => {
+    const edited = apartFromLoads(checks, path, apart)
+    const hits = edited === undefined ? hitsOf(path) : hitsBy(edited, 'manifest')
+    if (hits.length === 0) noScenario.push(path)
+    return hits
   })
   return {
     scenarios,

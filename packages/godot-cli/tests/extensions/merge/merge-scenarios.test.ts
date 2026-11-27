@@ -33,8 +33,10 @@ function affected(paths: readonly string[]): Affected {
   const lobby = paths.filter((path) => path === 'game/lobby.gd')
   return {
     scenarios: [
-      ...smoke.flatMap((name) => (lobby.length > 0 ? [{ name, files: lobby }] : [])),
-      ...(hive.length > 0 ? [{ name: 'hive', files: hive }] : []),
+      ...smoke.flatMap((name) =>
+        lobby.length > 0 ? [{ name, files: lobby, why: ['smoke' as const] }] : [],
+      ),
+      ...(hive.length > 0 ? [{ name: 'hive', files: hive, why: ['covers' as const] }] : []),
     ],
     everyScenario: lobby,
     ...(lobby.length > 0 ? { everyScenarioFallback: 'smoke' as const } : {}),

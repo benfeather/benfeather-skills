@@ -53,16 +53,15 @@ function playEstimate(ctx: Context, recipes: RecipeViews, names: readonly string
 const sweepsOf = (recipes: RecipeViews) =>
   Object.fromEntries(Object.entries(recipes).filter(([, recipe]) => recipe.sweep === true))
 
+/** What scenario affected says of a reach, with `reason` saying why it picked every check or none. */
+export type ReachAffected = Affected & { readonly reason?: string }
+
 /**
- * What scenario affected says of a change's reach: the checks its loaded paths select, with the
- * paths Godot doesn't load in noScenario; every check for a reach of everything, and none for a
- * reach of nothing, with `reason` saying why.
+ * What scenario affected says of a change's reach by these recipes: the checks its loaded paths
+ * select, with the paths Godot doesn't load in noScenario; every check for a reach of everything,
+ * and none for a reach of nothing, with `reason` saying why.
  */
-export function affectedByReach(
-  ctx: Context,
-  reach: Reach,
-  recipes: RecipeViews,
-): Affected & { readonly reason?: string } {
+function affectedByRecipes(ctx: Context, reach: Reach, recipes: RecipeViews): ReachAffected {
   const loading = (checks: RecipeViews) => scenarioLoads(ctx.ws, checks)
   const apart = apartIn(ctx.ws, (path) => reach.set.text(path, 'before'))
   if (reach.kind === 'paths') {
@@ -86,7 +85,7 @@ export function affectedByReach(
     }
   const checks = Object.keys(recipes).filter((name) => recipes[name]?.sweep !== true)
   return {
-    scenarios: checks.map((name) => ({ name, files: [] })),
+    scenarios: checks.map((name) => ({ name, files: [], why: ['everything'] })),
     everyScenario: [],
     noScenario: [],
     sweeps,
@@ -94,17 +93,33 @@ export function affectedByReach(
   }
 }
 
+const byReach = new WeakMap<Reach, ReachAffected>()
+
+/**
+ * What scenario affected says of a change's reach by the checkout's recipes (affectedByRecipes),
+ * worked out once for each reach, so a run's picks and the reasons it gives for them are one
+ * reading.
+ */
+export function affectedByReach(ctx: Context, reach: Reach): ReachAffected {
+  let found = byReach.get(reach)
+  if (found === undefined) {
+    found = affectedByRecipes(ctx, reach, scenarioRecipes(ctx))
+    byReach.set(reach, found)
+  }
+  return found
+}
+
 /** What the given files, the checkout's change (--changed) or the change since a commit affect. */
 async function changeAffects(
   ctx: Context,
   input: Readonly<{ files: readonly string[]; changed: boolean; since?: string | undefined }>,
   recipes: RecipeViews,
-): Promise<Affected & { readonly reason?: string }> {
+): Promise<ReachAffected> {
   const named = input.files.length > 0
   refuseNamedWith(named, input, 'files')
   const source = changeSourceOf(input)
   if (source !== undefined)
-    return affectedByReach(ctx, reachOf(ctx.ws, changeSet(ctx.ws, source)), recipes)
+    return affectedByRecipes(ctx, reachOf(ctx.ws, changeSet(ctx.ws, source)), recipes)
   // selectFiles reads no selection as the whole project, which would name every check.
   if (!named)
     throw new ToolError(
@@ -127,7 +142,7 @@ async function changeAffects(
 define({
   name: 'scenario affected',
   description:
-    "Suggest the check scenarios a change can break: for each given or changed file, the checks whose declared coverage includes it or, for a file none covers, those whose run loads it (the autoloads, the runner and the driver, and what they load, by the dependency graph test --changed uses, where a res:// folder a script names, as a scan's root, reaches every file under it, and a bare res:// the whole project: give a scan the narrowest root). A file every check loads goes in everyScenario and selects the smoke suite plus the checks that cover it. With no smoke suite containing check scenarios, it selects all checks. The note and everyScenarioFallback say which happened. A file no check covers or loads goes in noScenario (a doc, a tool's script, a file in a .gdignore'd folder, a GUT test, which test --changed runs). A change to the scenario manifest names the checks whose entries it added or changed (against HEAD, or the merge base with --since) and lists such sweeps apart, or goes in noScenario when it changed none. A sweep (a recipe marked sweep: a tuning sweep, shot set or performance measurement, judged by a human) is listed separately under sweeps when its coverage includes a changed file. Use it to pick what to run after a change (--changed), or after commits (--since master, or HEAD~1); it needs files, --changed or --since, and refuses none. Its names field holds the checks' names on one line, to pass to scenario run; scenario run --since plays the same checks, and job start \"scenario run\" -- --since REF plays them in the background. playSeconds is what they cost to play, from each one's median over its recent plays in any checkout, drawn as its recipe draws (scenario list shows each), and unplayed names those with no play yet.",
+    "Suggest the check scenarios a change can break: for each given or changed file, the checks whose declared coverage includes it or, for a file none covers, those whose run loads it (the autoloads, the runner and the driver, and what they load, by the dependency graph test --changed uses, where a res:// folder a script names, as a scan's root, reaches every file under it, and a bare res:// the whole project: give a scan the narrowest root). A file every check loads goes in everyScenario and selects the smoke suite plus the checks that cover it. With no smoke suite containing check scenarios, it selects all checks. The note and everyScenarioFallback say which happened. A file no check covers or loads goes in noScenario (a doc, a tool's script, a file in a .gdignore'd folder, a GUT test, which test --changed runs). A change to the scenario manifest names the checks whose entries it added or changed (against HEAD, or the merge base with --since) and lists such sweeps apart, or goes in noScenario when it changed none. Each scenario's why says how the change picked it: covers (its script or declared coverage holds a changed file), loads (its run loads a changed file no check covers), smoke or all (it is in the smoke suite, or a check at all, for a file every check loads), manifest (its manifest entry changed) or everything (the change reaches every check, as the note says). A sweep (a recipe marked sweep: a tuning sweep, shot set or performance measurement, judged by a human) is listed separately under sweeps when its coverage includes a changed file. Use it to pick what to run after a change (--changed), or after commits (--since master, or HEAD~1); it needs files, --changed or --since, and refuses none. Its names field holds the checks' names on one line, to pass to scenario run; scenario run --since plays the same checks, and job start \"scenario run\" -- --since REF plays them in the background. playSeconds is what they cost to play, from each one's median over its recent plays in any checkout, drawn as its recipe draws (scenario list shows each), and unplayed names those with no play yet.",
   schema: z
     .object({
       files: z
