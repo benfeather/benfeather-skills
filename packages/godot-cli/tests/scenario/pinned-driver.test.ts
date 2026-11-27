@@ -1,6 +1,6 @@
 // A scenario's driver in a private project: a draft the project lacks is linked in from the
 // checkout, except in a run on pinned sources (merge's), which plays the tree's driver alone.
-import { mkdirSync, mkdtempSync, readlinkSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { expect, it } from 'vitest'
@@ -49,4 +49,14 @@ it("a pinned run refuses a driver its tree lacks, never linking the checkout's",
   expect(() => sitedPlan({ ws: f.ws, env }, project, draft, first)).toThrow(
     expect.objectContaining({ code: 'DRIVER_NOT_COMMITTED' }),
   )
+})
+
+it("a pinned run refuses a driver under .godot/, the checkout's import cache the project copies", () => {
+  const { f, project } = site()
+  mkdirSync(join(project, '.godot'))
+  writeFileSync(join(project, '.godot/draft.gd'), 'extends Node\n')
+  const cached = { ...draft, recipe: { ...draft.recipe, script: '.godot/draft.gd' } }
+  expect(() =>
+    sitedPlan({ ws: f.ws, env: pinnedEnv('a'.repeat(40)) }, project, cached, first),
+  ).toThrow(expect.objectContaining({ code: 'DRIVER_NOT_COMMITTED' }))
 })

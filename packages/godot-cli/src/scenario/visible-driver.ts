@@ -5,21 +5,26 @@ import { ToolError } from 'dev-runtime'
 
 import type { Context } from '../core/operations.ts'
 import { pinnedTree } from '../core/pinned-sources.ts'
+import { leftOut } from '../engine/pinned-project.ts'
 import type { Plan } from './plan.ts'
 import { scopeShotFolder } from './shot-folder.ts'
 
 // The private project links every top-level entry but dot-folders, so a draft in .tmp/ is
 // missing from it: link such a driver into a reserved folder and point the copies there. A run on
 // pinned sources (merge's) plays the tree's driver alone: one the tree lacks is refused, never
-// linked from the checkout, where git may ignore it.
+// linked from the checkout, where git may ignore it, nor taken from an entry the project fills from
+// elsewhere (.godot/, the checkout's import cache).
 function visibleDriver(
   ctx: Pick<Context, 'ws' | 'env'>,
   project: string,
   plan: Plan,
   index: number,
 ): Plan {
-  if (existsSync(join(project, plan.recipe.script))) return plan
-  if (pinnedTree(ctx.env) !== undefined)
+  const pinned = pinnedTree(ctx.env) !== undefined
+  const top = plan.recipe.script.split('/', 1)[0] ?? ''
+  const fromTree = !pinned || !leftOut(top)
+  if (fromTree && existsSync(join(project, plan.recipe.script))) return plan
+  if (pinned)
     throw new ToolError(
       'DRIVER_NOT_COMMITTED',
       `${plan.name}'s driver ${plan.recipe.script} isn't in the commit merge checks: commit it (or point the recipe at a committed one), then run merge again.`,

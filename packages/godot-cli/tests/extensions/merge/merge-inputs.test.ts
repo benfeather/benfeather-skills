@@ -75,6 +75,17 @@ it('a recipe whose driver git ignores is refused, naming it', () => {
   }).toThrow(refused(['.tmp/draft.gd (not in the commit: ignored or untracked)']))
 })
 
+it('a recipe whose driver lies in .godot/, which no commit holds, is refused', () => {
+  const { f, tree } = committed()
+  const recipes = { hive: recipe, cached: { ...recipe, script: '.godot/draft.gd' } }
+  f.write('tests/scenarios/recipes.json', JSON.stringify(recipes))
+  git(f.ws.root, ['commit', '-qam', 'Cached recipe'])
+  f.write('.godot/draft.gd', 'extends Node\n')
+  expect(() => {
+    assertInputsCommitted(f.ws.root, tree())
+  }).toThrow(refused(['.godot/draft.gd (not in the commit: ignored or untracked)']))
+})
+
 it('a res:// manifest resolves as the loader resolves it, so an uncommitted edit is refused', () => {
   const { f, tree } = committed()
   const profile = JSON.parse(git(f.ws.root, ['show', 'HEAD:godot-dev.json'])) as {
