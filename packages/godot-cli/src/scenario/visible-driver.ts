@@ -1,8 +1,9 @@
 import { existsSync, mkdirSync, symlinkSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { basename, join, relative, sep } from 'node:path'
 
 import { ToolError } from 'dev-runtime'
 
+import { localPath } from '../core/context.ts'
 import type { Context } from '../core/operations.ts'
 import { pinnedTree } from '../core/pinned-sources.ts'
 import { leftOut } from '../engine/pinned-project.ts'
@@ -13,7 +14,8 @@ import { scopeShotFolder } from './shot-folder.ts'
 // missing from it: link such a driver into a reserved folder and point the copies there. A run on
 // pinned sources (merge's) plays the tree's driver alone: one the tree lacks is refused, never
 // linked from the checkout, where git may ignore it, nor taken from an entry the project fills from
-// elsewhere (.godot/, the checkout's import cache).
+// elsewhere (.godot/, the checkout's import cache). The driver's path is judged as the checkout
+// resolves it (./, a parent step, an absolute path), never as spelt, and one outside it is refused.
 function visibleDriver(
   ctx: Pick<Context, 'ws' | 'env'>,
   project: string,
@@ -21,9 +23,10 @@ function visibleDriver(
   index: number,
 ): Plan {
   const pinned = pinnedTree(ctx.env) !== undefined
-  const top = plan.recipe.script.split('/', 1)[0] ?? ''
-  const fromTree = !pinned || !leftOut(top)
-  if (fromTree && existsSync(join(project, plan.recipe.script))) return plan
+  const path = relative(ctx.ws.root, localPath(ctx.ws, plan.recipe.script)).split(sep).join('/')
+  const fromTree = !pinned || !leftOut(path.split('/', 1)[0] ?? '')
+  if (fromTree && existsSync(join(project, path)))
+    return { ...plan, recipe: { ...plan.recipe, script: path } }
   if (pinned)
     throw new ToolError(
       'DRIVER_NOT_COMMITTED',
@@ -34,7 +37,7 @@ function visibleDriver(
   mkdirSync(join(project, 'godot_dev_drafts'), { recursive: true })
   // Each repeat plays the same draft: its link is made once.
   if (!existsSync(join(project, script)))
-    symlinkSync(join(ctx.ws.root, plan.recipe.script), join(project, script))
+    symlinkSync(join(ctx.ws.root, path), join(project, script))
   return { ...plan, recipe: { ...plan.recipe, script } }
 }
 
