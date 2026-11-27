@@ -1,6 +1,6 @@
 // A failed job cited as evidence: pinned only when the caller accepts it, and named by its failures.
 import '../../src/registry.ts'
-import { rmSync } from 'node:fs'
+import { rmSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { git, Job } from 'dev-runtime'
@@ -77,6 +77,17 @@ it('any other file changed while a job that reads no Markdown ran voids its evid
   expect(() => pinEvidence(f.ws, [job.record.id])).toThrow(
     ': docs/runs.jsonl, game/b.tscn, prototype.gd;',
   )
+})
+
+it('an untracked link into an ignored folder voids a job that reads no Markdown when its target changes (#272)', () => {
+  const f = setup({ '.gitignore': 'vendor/\n' })
+  f.write('vendor/target.gd', 'extends Node\n')
+  symlinkSync('vendor/target.gd', join(f.ws.root, 'game-link.gd'))
+  const job = passedAcross(f.ws, noMarkdown, () => {
+    f.write('README.md', '# Fixture\n\nMore.\n')
+    f.write('vendor/target.gd', 'extends Node2D\n')
+  })
+  expect(() => pinEvidence(f.ws, [job.record.id])).toThrow(': game-link.gd;')
 })
 
 it('a commit made while a job ran names the files it changed', () => {
