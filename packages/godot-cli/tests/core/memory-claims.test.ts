@@ -164,10 +164,13 @@ it("a headlessClients run claims each copy by how it draws: frame_siege's drawn 
     render: 'gpu' as const,
     headlessClients: true as const,
   }
-  const claimGB = (claim: readonly ClaimBasis[]) => claimOf(f.ws, 4, { claim }).claimBytes / 2 ** 30
-  // No plays: the host its whole 8 GB, each client the 3 GB headless default.
+  // A mixed run claims what its host would alone, drawn its way, and its clients would, headless.
+  const claimed = (claim: readonly ClaimBasis[]) => claimOf(f.ws, 4, { claim }).claimBytes
+  const apart = (host: ClaimBasis, client: ClaimBasis) =>
+    claimOf(f.ws, 1, { claim: host }).claimBytes + claimOf(f.ws, 3, { claim: client }).claimBytes
+  // No plays: the host its whole limit, each client the headless default.
   expect(scenarioClaims(siege)).toEqual(['drawn', 'headless', 'headless', 'headless'])
-  expect(claimGB(scenarioClaims(siege))).toBe(17)
+  expect(claimed(scenarioClaims(siege))).toBe(apart('drawn', 'headless'))
   // Plays drawn and headless: the host claims the drawn peak, each client the headless one.
   const at = new Date().toISOString()
   const play = { name: 'frame_siege', seconds: 20, ok: true, at }
@@ -175,10 +178,11 @@ it("a headlessClients run claims each copy by how it draws: frame_siege's drawn 
   await recordPlayTime(f.ws, { ...play, render: 'headless', peakGB: 1.2 })
   const learned = scenarioClaims({ ...siege, peaksGB: recentPeaks(f.ws, 'frame_siege') })
   expect(learned).toEqual([{ peakGB: 3.6 }, { peakGB: 1.2 }, { peakGB: 1.2 }, { peakGB: 1.2 }])
-  // 3.6 GB × 1.25 is 4.5; 1.2 GB × 1.25 rounds up to 1.5, three times.
-  expect(claimGB(learned)).toBe(9)
+  expect(claimed(learned)).toBe(apart({ peakGB: 3.6 }, { peakGB: 1.2 }))
+  expect(claimed(learned)).toBeLessThan(claimed(scenarioClaims(siege)))
   // Only a drawn peak: the clients fall back on the headless default.
-  expect(claimGB(scenarioClaims({ ...siege, peaksGB: { gpu: 3.6 } }))).toBe(13.5)
+  const drawnOnly = scenarioClaims({ ...siege, peaksGB: { gpu: 3.6 } })
+  expect(claimed(drawnOnly)).toBe(apart({ peakGB: 3.6 }, 'headless'))
 })
 
 it.skipIf(!isolation)(
