@@ -30,7 +30,6 @@ export {
   repositoryPool,
 } from './slot-pool.ts'
 export type { Pool, SizeSetting } from './slot-pool.ts'
-export { prunePools } from './pool-prune.ts'
 export { parseSlotWait, slotWaitVariable } from './slot-wait.ts'
 export { gpuPool } from './gpu-pool.ts'
 export { describeWait } from './wait-description.ts'

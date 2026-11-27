@@ -1,12 +1,11 @@
 // A pool's folder as its queue uses it, under the pool's lock: the live records of its holders and
-// waiters, each written and removed by its token, and the main checkout it belongs to.
+// waiters, each written and removed by its token.
 
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { holdRecord } from './hold-record.ts'
 import type { SlotHolder } from './pool-record.ts'
-import { recordRoot } from './pool-root.ts'
 import { reap } from './reap.ts'
 import type { Pool } from './slot-pool.ts'
 
@@ -23,15 +22,13 @@ export type PoolFolder = Readonly<{
   write: (side: RecordSide, record: SlotHolder) => void
   /** Removes the record `token` from `side`, if it is there. */
   remove: (side: RecordSide, token: string) => void
-  /** Records the main checkout the pool belongs to, for a repository pool (Pool.root). */
-  recordRoot: () => void
 }>
 
 /**
  * The record operations of `pool`'s folder; a record without the size it judged the pool by reads
  * as judging it by Pool.unsized.
  */
-export function poolFolder(pool: Pick<Pool, 'directory' | 'unsized' | 'root'>): PoolFolder {
+export function poolFolder(pool: Pick<Pool, 'directory' | 'unsized'>): PoolFolder {
   const path = (side: RecordSide, token: string) => join(pool.directory, side, `${token}.json`)
   return {
     live: (side) => reap(join(pool.directory, side), pool.unsized),
@@ -41,9 +38,6 @@ export function poolFolder(pool: Pick<Pool, 'directory' | 'unsized' | 'root'>): 
     },
     remove: (side, token) => {
       rmSync(path(side, token), { force: true })
-    },
-    recordRoot: () => {
-      if (pool.root !== undefined) recordRoot(pool.directory, pool.root)
     },
   }
 }

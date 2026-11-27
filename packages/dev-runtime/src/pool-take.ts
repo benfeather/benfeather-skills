@@ -177,7 +177,6 @@ async function tryOnce(
     if (fits(entry, at, { holders, ahead, capped: claim.capped !== undefined })) {
       if (state.waiting && now >= state.deadline)
         giveUpIfLate(waiter(entry, at), holders, ahead, { now, ms: now - state.started })
-      folder.recordRoot()
       const since = new Date().toISOString()
       folder.write('holders', { ...claim.me, since })
       return { ...at, me: { ...claim.me, since }, granted: true, note: claim.capped }

@@ -65,14 +65,13 @@ it("two tools' pools of one repository are one pool: a Blender run waits behind 
   expect(poolStatus(blender).held).toBe(0)
 })
 
-it("a project in a subfolder shares its repository's pool, and its record, with a tool at the root, in every checkout", () => {
+it("a project in a subfolder shares its repository's pool with a tool at the root, in every checkout", () => {
   const r = gitRepo({ 'game/project.godot': '' })
   r.git(['worktree', 'add', '-q', '-b', 'side', '.tmp/side'])
   const blender = repositoryPool(folderOf(r, '.'), { slots: 2, source: 'BLENDER_DEV_SLOTS' })
   for (const godot of [folderOf(r, 'game'), folderOf(r, '.tmp/side/game')]) {
     const pool = repositoryPool(godot, { slots: 2, source: 'engine.slots' })
     expect(pool.directory).toBe(blender.directory)
-    expect(pool.root).toBe(blender.root)
   }
 })
 

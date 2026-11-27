@@ -173,16 +173,17 @@ export async function mutex(
   deadline = Number.POSITIVE_INFINITY,
 ): Promise<() => void> {
   const owner = newOwner(command)
+  mkdirSync(join(directory, '..'), { recursive: true })
   for (;;) {
     signal?.throwIfAborted()
-    if (takeLockIn(directory, owner))
+    if (takeLock(directory, owner))
       return () => {
         releaseLock(directory, owner.token)
       }
     const holder = readOwner(directory)
     const stale = isStale(directory, holder)
-    if (stale) recoverStale(directory, holder)
-    if (stale && takeLockIn(directory, owner))
+    if (stale) recoverLock(directory, holder)
+    if (stale && takeLock(directory, owner))
       return () => {
         releaseLock(directory, owner.token)
       }
@@ -190,33 +191,6 @@ export async function mutex(
     // spin past the deadline until that recovery's guard is abandoned.
     if (performance.now() >= deadline) throw busyLock(directory, command, holder)
     await Bun.sleep(stale ? 1 : 10)
-  }
-}
-
-/**
- * Recovers a dead holder's lock as recoverLock does; a prune (pool-prune.ts) that recovered it and
- * removed the folder first leaves nothing to recover, and the next take makes the folder again.
- */
-function recoverStale(directory: string, holder: LockOwner | undefined): void {
-  try {
-    recoverLock(directory, holder)
-  } catch (error) {
-    if (errorCode(error) !== 'ENOENT') throw error
-  }
-}
-
-/**
- * Takes the lock as takeLock does, making the folder it lives in first, and again should it go
- * before the take: pruning (pool-prune.ts) removes a pool's folder, its lock's, once it is empty.
- */
-function takeLockIn(directory: string, owner: LockOwner): boolean {
-  for (;;) {
-    mkdirSync(join(directory, '..'), { recursive: true })
-    try {
-      return takeLock(directory, owner)
-    } catch (error) {
-      if (errorCode(error) !== 'ENOENT') throw error
-    }
   }
 }
 

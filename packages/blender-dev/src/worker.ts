@@ -8,7 +8,6 @@ import {
   Job,
   jobVariable,
   markerVariable,
-  prunePools,
   readJson,
   slotWaitVariable,
   ToolError,
@@ -31,8 +30,6 @@ function makeJob(ws: Workspace, request: Readonly<JobRequest>): { job: Job; run:
   if (command.kind !== 'run' && command.kind !== 'check')
     throw new ToolError('INVALID_ARGUMENT', 'A job runs run or a check.')
   const run = runRequest(command, request.cwd, request.timeoutS)
-  // Before the job is recorded; it never throws.
-  prunePools()
   const job = new Job(
     ws,
     `blender-dev ${run.operation}`,
