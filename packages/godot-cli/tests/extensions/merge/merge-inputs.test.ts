@@ -86,6 +86,18 @@ it('a recipe whose driver lies in .godot/, which no commit holds, is refused', (
   }).toThrow(refused(['.godot/draft.gd (not in the commit: ignored or untracked)']))
 })
 
+it('a committed driver whose name holds a tab is read by its whole name', () => {
+  const { f, tree } = committed()
+  const recipes = { hive: recipe, tabbed: { ...recipe, script: 'tests/scenarios/tab\there.gd' } }
+  f.write('tests/scenarios/tab\there.gd', 'extends Node\n')
+  f.write('tests/scenarios/recipes.json', JSON.stringify(recipes))
+  git(f.ws.root, ['add', '-A'])
+  git(f.ws.root, ['commit', '-qm', 'Tabbed driver'])
+  expect(() => {
+    assertInputsCommitted(f.ws.root, tree())
+  }).not.toThrow()
+})
+
 it('a res:// manifest resolves as the loader resolves it, so an uncommitted edit is refused', () => {
   const { f, tree } = committed()
   const profile = JSON.parse(git(f.ws.root, ['show', 'HEAD:godot-dev.json'])) as {

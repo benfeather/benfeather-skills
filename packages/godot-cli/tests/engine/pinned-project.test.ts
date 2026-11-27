@@ -8,7 +8,7 @@ import { afterEach, expect, it } from 'vitest'
 
 import { pinnedEnv } from '../../src/core/pinned-sources.ts'
 import { engineProject } from '../../src/engine/godot.ts'
-import { fillPinned } from '../../src/engine/pinned-project.ts'
+import { fillPinned, pinnedSources } from '../../src/engine/pinned-project.ts'
 import { useFixtures } from '../support/fixtures.ts'
 
 const setup = useFixtures()
@@ -88,4 +88,15 @@ it("a submodule not at its gitlink's commit is refused, SUBMODULE_MOVED", () => 
   writeFileSync(join(sub, 'lib.gd'), 'extends Node2D\n')
   commit(sub, 'Moved on')
   expect(() => project()).toThrow(expect.objectContaining({ code: 'SUBMODULE_MOVED' }))
+})
+
+it('a tracked path holding a tab, a newline or a leading dash is a source by its whole name', () => {
+  const f = committed()
+  const odd = ['game/tab\there.gd', 'game/new\nline.gd', 'game/-dash.gd']
+  for (const path of odd) writeFileSync(join(f.ws.root, path), 'extends Node\n')
+  git(f.ws.root, ['add', '--', ...odd])
+  git(f.ws.root, ['commit', '-qm', 'Odd names'])
+  const tree = git(f.ws.root, ['rev-parse', 'HEAD^{tree}'])
+  const paths = pinnedSources(f.ws.root, tree).map((source) => source.path)
+  expect(paths).toEqual(expect.arrayContaining(odd))
 })
