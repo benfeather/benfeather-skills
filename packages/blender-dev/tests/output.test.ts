@@ -60,6 +60,23 @@ describe('text output', () => {
     )
   })
 
+  it("a failed run's note, as a claim capped to the budget gives it, reads between its line and the error (#213)", () => {
+    const note = 'Its claim was capped to the whole budget, so it ran alone.'
+    const failed = {
+      ...ok(null),
+      ok: false,
+      error: {
+        code: 'CHECK_FAILED',
+        message: 'Blender exited 1.',
+        details: { ...run, exitCode: 1, note },
+        retryable: false,
+      },
+    }
+    const lines = renderResult(failed).stderr.split('\n')
+    expect(lines.indexOf(note)).toBe(1)
+    expect(lines.at(-1)).toMatch(/^error CHECK_FAILED: /u)
+  })
+
   it('a settled job reads as its run, then its state', () => {
     const job = { id: 'J', operation: 'blender-dev sheet', state: 'passed', result: ok(run) }
     expect(renderResult(ok(job)).stderr).toMatch(

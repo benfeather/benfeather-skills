@@ -18,6 +18,12 @@ function runLine(run: Readonly<RunReport>): string {
   return `blender-dev ${run.operation}: exit ${run.exitCode} in ${run.seconds} s${peak}${wait}${gpu}; log ${run.log}`
 }
 
+/** A run's line, then its note (a claim capped to the budget, the GPU used without the lease). */
+const runLines = (run: Readonly<RunReport>): string[] => [
+  runLine(run),
+  ...(run.note === undefined ? [] : [run.note]),
+]
+
 /** A settled job's row with its run's result, as `job wait` and `job status ID` give it. */
 interface SettledJob {
   readonly id: string
@@ -48,7 +54,7 @@ function renderError(error: NonNullable<Result['error']>): Rendered {
   return {
     stdout: run?.output ?? '',
     stderr: [
-      ...(run ? [runLine(run)] : []),
+      ...(run ? runLines(run) : []),
       `error ${error.code}: ${error.message}`,
       ...(run || details === null ? [] : [JSON.stringify(details, null, 2)]),
     ].join('\n'),
@@ -60,7 +66,7 @@ function renderData(data: unknown): Rendered {
   if (isRun(data))
     return {
       stdout: data.output,
-      stderr: [runLine(data), ...(data.note === undefined ? [] : [data.note])].join('\n'),
+      stderr: runLines(data).join('\n'),
     }
   if (typeof data === 'string') return { stdout: data, stderr: '' }
   return { stdout: JSON.stringify(data, null, 2), stderr: '' }
