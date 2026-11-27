@@ -5,9 +5,12 @@ extends RefCounted
 ## editor holds with saved properties the file on disk no longer has, and a value that doesn't fit
 ## the type its property or shader uniform declares; keeps a .tres ShaderMaterial's saved parameters
 ## to those it held, those set and those that aren't the shader's default (shader_pins.gd); then
-## reloads the saved file past the cache and fails naming each property it doesn't hold as asked.
+## reloads the saved file past the cache and fails naming each property it doesn't hold as asked. A
+## new script is set first and keeps the stored properties it also holds (script_swap.gd); the rest
+## are fitted to it.
 
 const GodotDevSavedValues := preload("saved_values.gd")
+const GodotDevScriptSwap := preload("script_swap.gd")
 const GodotDevShaderPins := preload("shader_pins.gd")
 const GodotDevToolkitReaders := preload("toolkit_readers.gd")
 const GodotDevValueFit := preload("value_fit.gd")
@@ -44,11 +47,11 @@ static func write(params: Dictionary, readers: GodotDevToolkitReaders) -> Dictio
 		return _failure("INVALID_VALUE", "%s left unchanged: %s." % [path, said], said)
 	var written := _save(resource, path, fitted["values"])
 	if written["ok"]:
-		var warnings: Array[String] = fitted["warnings"]
+		var warnings: Array[String] = written["data"]["warnings"]
+		warnings.append_array(fitted["warnings"])
 		if params.has("type"):
 			var ignored := "ignored type '%s': the file exists, and type only applies when creating"
 			warnings.append(ignored % str(params["type"]))
-		written["data"]["warnings"] = warnings
 	return written
 
 
@@ -69,15 +72,18 @@ static func _stale(path: String) -> String:
 	)
 
 
-## {"values": each fitted value, the shader first; "problems"; "warnings"}.
+## {"values": each fitted value, the script and shader first; "problems"; "warnings"}.
 static func _fit_all(
 	resource: Resource, given: Dictionary, readers: GodotDevToolkitReaders
 ) -> Dictionary:
 	var keys: Array = given.keys()
-	# A uniform is looked up on the shader the call sets, so the shader is fitted first.
-	if keys.has("shader"):
-		keys.erase("shader")
-		keys.push_front("shader")
+	# A uniform is looked up on the shader the call sets, and a property on the script it sets, so
+	# those are fitted first.
+	for first: String in ["shader", GodotDevScriptSwap.SCRIPT]:
+		if keys.has(first):
+			keys.erase(first)
+			keys.push_front(first)
+	var target: Object = resource
 	var values := {}
 	var problems := PackedStringArray()
 	var warnings: Array[String] = []
@@ -89,11 +95,13 @@ static func _fit_all(
 				shader, key.trim_prefix(GodotDevSavedValues.PARAMETER), given[key], readers
 			)
 		else:
-			fit = GodotDevValueFit.fit_property(resource, key, given[key], readers)
+			fit = GodotDevValueFit.fit_property(target, key, given[key], readers)
 		if not str(fit["error"]).is_empty():
 			problems.append("%s: %s" % [key, fit["error"]])
 			continue
 		values[key] = fit["value"]
+		if key == GodotDevScriptSwap.SCRIPT and GodotDevScriptSwap.changes(resource, fit["value"]):
+			target = GodotDevScriptSwap.probe(resource, fit["value"])
 		if not str(fit.get("warning", "")).is_empty():
 			warnings.append(str(fit["warning"]))
 	return {"values": values, "problems": problems, "warnings": warnings}
@@ -116,8 +124,7 @@ static func _fit_uniform(
 static func _save(resource: Resource, path: String, values: Dictionary) -> Dictionary:
 	var text := path.get_extension().to_lower() == "tres"
 	var before := FileAccess.get_file_as_string(path) if text else ""
-	for key: String in values:
-		resource.set(key, values[key])
+	var warnings := _set_all(resource, values)
 	var materials := GodotDevShaderPins.materials(resource)
 	var was := GodotDevShaderPins.ids(materials, resource)
 	var saved := ResourceSaver.save(resource, path)
@@ -142,7 +149,24 @@ static func _save(resource: Resource, path: String, values: Dictionary) -> Dicti
 		return _failure("SAVE_FAILED", message, said)
 	var data := {"path": path, "resource_class": resource.get_class(), "written": values.keys()}
 	data["unpinned"] = dropped
+	data["warnings"] = warnings
 	return {"ok": true, "data": data}
+
+
+## Sets the fitted values, a new script first so it keeps the stored properties it holds; warns
+## naming those it doesn't.
+static func _set_all(resource: Resource, values: Dictionary) -> Array[String]:
+	var warnings: Array[String] = []
+	var script := GodotDevScriptSwap.SCRIPT
+	if values.has(script) and GodotDevScriptSwap.changes(resource, values[script]):
+		var lost := GodotDevScriptSwap.swap(resource, values[script], values)
+		if not lost.is_empty():
+			var said := "the new script doesn't hold %s, so their saved values were dropped"
+			warnings.append(said % ", ".join(lost))
+	for key: String in values:
+		if key != script:
+			resource.set(key, values[key])
+	return warnings
 
 
 ## Each property whose value in the saved file, read past the cache, isn't the one asked for. A
