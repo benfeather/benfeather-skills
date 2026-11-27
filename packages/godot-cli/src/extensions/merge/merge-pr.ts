@@ -48,16 +48,24 @@ export function ghOk(ctx: Context, args: readonly string[]): string {
   return out.stdout
 }
 
-const repoView = z.object({ defaultBranchRef: z.object({ name: z.string() }) })
+const repoView = z.object({ defaultBranchRef: z.object({ name: z.string() }).nullable() })
 
 /**
  * The repository's default branch, as gh reports it.
  *
- * @throws ToolError GH_FAILED when gh can't read the repository.
+ * @throws ToolError GH_FAILED when gh can't read the repository; DEFAULT_BRANCH_UNSET when it names
+ *   none (no ref, or an empty name).
  */
-export const defaultBranch = (ctx: Context): string =>
-  repoView.parse(JSON.parse(ghOk(ctx, ['repo', 'view', '--json', 'defaultBranchRef'])))
-    .defaultBranchRef.name
+export function defaultBranch(ctx: Context): string {
+  const view = repoView.parse(JSON.parse(ghOk(ctx, ['repo', 'view', '--json', 'defaultBranchRef'])))
+  const name = view.defaultBranchRef?.name ?? ''
+  if (name === '')
+    throw new ToolError(
+      'DEFAULT_BRANCH_UNSET',
+      "gh repo view names no default branch for this repository, so merge can't tell whether the branch is it, and never pushes the default branch as a PR's head; nothing pushed. Set the repository's default branch (gh repo edit --default-branch <branch>), or point gh at the right repository (gh repo set-default), then run merge again.",
+    )
+  return name
+}
 
 interface ListedPr {
   readonly number: number

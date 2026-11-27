@@ -40,6 +40,23 @@ it('merge opens the PR and merges it, waiting on no check', async () => {
   ])
 })
 
+it.each([
+  ['no ref', undefined],
+  ['an empty name', ''],
+])(
+  'a repository whose default branch gh reports as %s is refused before anything runs',
+  async (_, name) => {
+    const r = repos()
+    commit(r.wt, 'game/b.gd', 'extends Node\n')
+    const tip = originTip(r)
+    const result = await merge(r, pr, { FAKE_GH_DEFAULT: name })
+    expect(result.error?.code).toBe('DEFAULT_BRANCH_UNSET')
+    expect(result.error?.message).toContain('gh repo edit --default-branch')
+    expect(originTip(r)).toBe(tip)
+    expect(verbs(r)).toEqual(['repo view'])
+  },
+)
+
 it('a human check labels the PR ready-for-human; merge stops in awaiting-human', async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')

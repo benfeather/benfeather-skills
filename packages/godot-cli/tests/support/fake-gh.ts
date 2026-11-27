@@ -27,7 +27,9 @@ const closedFile = join(dir, 'closed.json')
 const closed = existsSync(closedFile) ? JSON.parse(readFileSync(closedFile, 'utf8')) : []
 const isClosed = (n) => (process.env.FAKE_GH_CLOSED ?? '').split(',').includes(n) || closed.some((c) => c.number === Number(n))
 if (args[0] === 'repo' && args[1] === 'view') {
-  console.log(JSON.stringify({ defaultBranchRef: { name: process.env.FAKE_GH_DEFAULT } }))
+  // No FAKE_GH_DEFAULT: a repository whose default branch gh reports as no ref at all.
+  const name = process.env.FAKE_GH_DEFAULT
+  console.log(JSON.stringify({ defaultBranchRef: name === undefined ? null : { name } }))
   process.exit(0)
 }
 if (args[0] === 'issue' && args[1] === 'view') {
