@@ -11,7 +11,7 @@ import { inProcess } from '../support/in-process.ts'
 const fixture = useFixtures()
 
 /** The commit hook's gate, from the project's folder, on `path` staged with `text`. */
-async function gate(path: string, text: string) {
+function gate(path: string, text: string) {
   const f = fixture(inSubfolder())
   f.write(path, text)
   git(f.ws.root, ['add', path])
