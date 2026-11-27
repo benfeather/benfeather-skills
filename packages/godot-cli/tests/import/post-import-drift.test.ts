@@ -1,17 +1,12 @@
 // A post-import script changed since the cache's import is stale like a changed asset: doctor and
-// the runs before Godot starts name it, and with an editor open godot-dev hands its sources to the
-// editor's next rescan, which reimports a source only when the source or its .import changes.
-import { statSync } from 'node:fs'
-import { join } from 'node:path'
-
+// the runs before Godot starts name it, and with an editor open, which owns the cache, a run refuses
+// it; the editor's own reimport has its tests in editor-reimport.test.ts.
 import { afterEach, expect, it } from 'vitest'
 
 import { ensureImportCache } from '../../src/engine/godot.ts'
-import { changedPostImportScripts } from '../../src/import/post-import-scripts.ts'
-import { handScriptChangesToEditor, importReadiness, staleImports } from '../../src/import/state.ts'
+import { importReadiness } from '../../src/import/state.ts'
 import { fakeEditor } from '../support/fake-engine.ts'
 import { isolation, procfs } from '../support/fixtures.ts'
-import { importBase, md5Entry } from '../support/import-fixture.ts'
 import {
   importContext as contextOf,
   postImportCheckout,
@@ -42,24 +37,8 @@ it("doctor's imports name a changed post-import script, with its sources among t
   )
 })
 
-it("handing a script change to the editor leaves its sources stale, for the editor's rescan, until reimported", () => {
-  const f = checkout()
-  const settingsBefore = statSync(join(f.ws.root, 'walk.fbx.import')).mtimeMs
-  expect(staleImports(f.ws)).toEqual([])
-  handScriptChangesToEditor(f.ws)
-  // The record now holds the script; the missing .md5 entries hold the change.
-  expect(changedPostImportScripts(f.ws)).toEqual([])
-  expect(importReadiness(f.ws)).not.toHaveProperty('postImportScripts')
-  expect(staleImports(f.ws).toSorted()).toEqual(['art/idle.fbx', 'walk.fbx'])
-  // Godot's scan tests a source for reimport only when its .import file's mtime moved.
-  expect(statSync(join(f.ws.root, 'walk.fbx.import')).mtimeMs).toBeGreaterThan(settingsBefore)
-  for (const source of ['walk.fbx', 'art/idle.fbx'])
-    f.write(`${importBase(source)}.md5`, md5Entry(source))
-  expect(staleImports(f.ws)).toEqual([])
-})
-
 it.skipIf(!procfs)(
-  'with an editor open, STALE_IMPORTS names a changed post-import script and hands it to the editor',
+  'with an editor open, STALE_IMPORTS names a changed post-import script and the import that has the editor reimport it',
   async () => {
     const f = checkout()
     cleanup.push(await fakeEditor(f.ws.root))
@@ -67,8 +46,8 @@ it.skipIf(!procfs)(
     const error = await ensureImportCache(ctx).catch((e: unknown) => e)
     expect(error).toMatchObject({ code: 'STALE_IMPORTS' })
     expect(String(error)).toContain(script)
-    expect(String(error)).toContain('godot-dev editor refresh')
-    // Until the editor's rescan reimports them, the retry still finds the sources stale.
+    expect(String(error)).toContain('godot-dev import')
+    // Until the editor reimports them, the retry still finds the sources stale.
     expect(await ensureImportCache(ctx).catch((e: unknown) => e)).toMatchObject({
       code: 'STALE_IMPORTS',
       details: { assets: expect.arrayContaining(['walk.fbx', 'art/idle.fbx']) as unknown },

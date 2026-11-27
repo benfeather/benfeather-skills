@@ -3,14 +3,11 @@ import { ToolError } from 'dev-runtime'
 import { editorPids } from '../core/editors.ts'
 import type { Context } from '../core/operations.ts'
 import { refreshOrRestartEditor } from '../editor/editor.ts'
-import { ensureImportCache, firstNames, type ImportCacheReport } from '../engine/godot.ts'
+import { ensureImportCache, type ImportCacheReport } from '../engine/godot.ts'
 import { describeDrift, driftNames } from './class-cache.ts'
-import {
-  handScriptChangesToEditor,
-  importCacheDrift,
-  staleImports,
-  type ImportDrift,
-} from './state.ts'
+import { firstNames } from './editor-owned.ts'
+import { reimportInEditor, type EditorReimport } from './editor-reimport.ts'
+import { importCacheDrift, staleImports, withScriptSources, type ImportDrift } from './state.ts'
 
 /** What an open editor's rescan brought up to date: the classes and the assets it was stale for. */
 export interface EditorRescanReport {
@@ -44,25 +41,29 @@ async function rescan(
   }
 }
 
-/** Fails STALE_IMPORTS, naming them, when assets are still stale after the editor's rescan. */
-function requireImported(ctx: Context): void {
-  const left = staleImports(ctx.ws)
-  if (left.length > 0)
-    throw new ToolError(
-      'STALE_IMPORTS',
-      `${left.length} assets are still stale after the open editor's rescan (${firstNames(left)}), so the engine steps were skipped: each would fail to load them. Read the editor's import errors, fix them, then run godot-dev editor refresh and rerun the gate (or commit again).`,
-      { assets: left },
-      { retryable: true },
-    )
+/**
+ * Fails STALE_IMPORTS, naming them, when assets are still stale after the editor's rescan and
+ * reimport, a pending post-import script's sources among them, with that script's fix.
+ */
+function requireImported(ctx: Context, reimport: EditorReimport): void {
+  const left = withScriptSources(staleImports(ctx.ws), reimport.pending)
+  if (left.length === 0) return
+  const scripts = reimport.pending.map(({ script }) => script)
+  throw new ToolError(
+    'STALE_IMPORTS',
+    `${left.length} assets are still stale after the open editor's rescan (${firstNames(left)}), so the engine steps were skipped: each would fail to load them. ${reimport.next === undefined ? '' : `${reimport.next} `}Read the editor's import errors, fix them, then run godot-dev editor refresh and rerun the gate (or commit again).`,
+    { assets: left, ...(scripts.length > 0 ? { postImportScripts: scripts } : {}) },
+    { retryable: true },
+  )
 }
 
 /**
  * With an editor open the gate's import step is skipped, since the editor owns the import cache; a
  * class or an asset that git brought in (a merge, a rebase) stays out of that cache until the
  * editor rescans, and every engine step then fails on it ("Could not find type X", "Cannot open
- * file"). This has the editor rescan first, handing it any changed post-import script's sources
- * (handScriptChangesToEditor), which a rescan alone never reimports. It returns null when the cache
- * is current or no editor is open (the import step rebuilds the cache then), and throws
+ * file"). This has the editor rescan first, then reimport any changed post-import script's sources
+ * (reimportInEditor), which a rescan alone never reimports. It returns null when the cache is
+ * current or no editor is open (the import step rebuilds the cache then), and throws
  * STALE_CLASS_CACHE or STALE_IMPORTS, naming what is stale, if the rescan leaves it so.
  */
 export async function refreshStaleImports(
@@ -72,9 +73,9 @@ export async function refreshStaleImports(
   if (editorPids(ctx.ws).length === 0) return null
   const { classDrift, classes, scripts, assets } = importCacheDrift(ctx.ws)
   if (classes.length === 0 && assets.length === 0) return null
-  handScriptChangesToEditor(ctx.ws, scripts)
   const restarted = await rescan(ctx, classDrift, classWaitMs)
-  if (assets.length > 0) requireImported(ctx)
+  const reimport = await reimportInEditor(ctx, scripts)
+  if (assets.length > 0) requireImported(ctx, reimport)
   return {
     ...(classes.length > 0 ? { classes } : {}),
     ...(assets.length > 0 ? { assets } : {}),

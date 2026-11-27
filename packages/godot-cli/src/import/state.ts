@@ -1,14 +1,5 @@
-import { createHash } from 'node:crypto'
-import {
-  appendFileSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  utimesSync,
-} from 'node:fs'
-import { basename, join } from 'node:path'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { join } from 'node:path'
 
 import { files, type Workspace } from 'dev-runtime'
 
@@ -16,26 +7,8 @@ import { hiddenFromImport } from '../change/place.ts'
 import { present } from '../core/narrow.ts'
 import { lfsPointers } from '../setup/state.ts'
 import { classCacheDrift, driftNames, type ClassDrift } from './class-cache.ts'
-import {
-  changedPostImportScripts,
-  recordPostImportScripts,
-  type ScriptChange,
-} from './post-import-scripts.ts'
-
-/** A .import file's imported files, its dest_files list without the res:// prefix. */
-function destinations(importText: string): string[] {
-  const list = /^dest_files=\[(.*)\]/mu.exec(importText)?.[1] ?? ''
-  return [...list.matchAll(/"res:\/\/([^"]+)"/gu)].map((match) => present(match[1], 'a path'))
-}
-
-const md5 = (data: string | Buffer): string => createHash('md5').update(data).digest('hex')
-
-/**
- * The .md5 file Godot writes beside a source's imports, holding the source's md5 at its last
- * import: the import base path (`<file name>-<md5 of its res:// path>`) plus `.md5`.
- */
-const cacheEntry = (source: string): string =>
-  `.godot/imported/${basename(source)}-${md5(`res://${source}`)}.md5`
+import { cacheEntry, destinations, md5 } from './import-output.ts'
+import { changedPostImportScripts, type ScriptChange } from './post-import-scripts.ts'
 
 /** Godot's file index, including the version of its format. */
 export const fileIndexPath = '.godot/editor/filesystem_cache10'
@@ -97,33 +70,6 @@ export function invalidatePrivateImports(project: string, assets: readonly strin
     assets.map((source) => `res://${source}\n`).join(''),
   )
   for (const source of assets) rmSync(join(project, cacheEntry(source)), { force: true })
-}
-
-/**
- * Hands each changed post-import script's sources to the open editor's next rescan, since its scan
- * reimports a source only when the source or its .import file changes, never its script: drops the
- * source's .md5 entry, whose absence makes Godot's reimport test fail, and moves its .import file's
- * whole-second mtime on, so the scan runs that test. It then records the scripts' hashes, the
- * change now held by the missing entries, which staleImports reports until the editor reimports
- * them.
- *
- * @param ws - The checkout the editor has open.
- * @param scripts - The changed scripts, when the caller has them (changedPostImportScripts).
- * @returns The scripts it handed over.
- */
-export function handScriptChangesToEditor(
-  ws: Workspace,
-  scripts: readonly ScriptChange[] = changedPostImportScripts(ws),
-): readonly ScriptChange[] {
-  for (const source of scripts.flatMap(({ sources }) => sources)) {
-    rmSync(join(ws.root, cacheEntry(source)), { force: true })
-    const settings = join(ws.root, `${source}.import`)
-    const seconds = Math.floor(statSync(settings).mtimeMs / 1000)
-    const moved = Math.max(Math.floor(Date.now() / 1000), seconds + 1)
-    utimesSync(settings, moved, moved)
-  }
-  if (scripts.length > 0) recordPostImportScripts(ws)
-  return scripts
 }
 
 /**
@@ -224,7 +170,7 @@ export function importReadiness(ws: Workspace): ImportReadiness {
     ...(scripts.length > 0 ? { postImportScripts: scripts.map(({ script }) => script) } : {}),
     next:
       scripts.length > 0
-        ? 'Run godot-dev import; with an editor open, which reimports these sources only once import hands them to it, run godot-dev import, then godot-dev editor refresh. Scenario run, test and engine run import them first.'
+        ? "Run godot-dev import: with an editor open, it has the editor reimport these sources through godot-dev's toolkit extension (godot-dev mcp addon --extension-only installs it). Scenario run, test and engine run import them first."
         : 'Run godot-dev import (godot-dev editor refresh with an editor open); scenario run, test and engine run import them first.',
   }
 }

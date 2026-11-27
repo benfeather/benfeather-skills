@@ -11,13 +11,13 @@ import {
 } from 'node:fs'
 import { join, sep } from 'node:path'
 
-import { files, ToolError } from 'dev-runtime'
+import { ToolError } from 'dev-runtime'
 
 import { config, helperRoot } from '../core/config.ts'
-import { editorPids } from '../core/editors.ts'
 import type { Context } from '../core/operations.ts'
+import { firstNames, importInEditor, refuseEditorOwnedCache } from '../import/editor-owned.ts'
 import { bringBackImport, planImport, restoreInvalidImports, runImport } from '../import/run.ts'
-import { handScriptChangesToEditor, importCacheDrift, type ImportDrift } from '../import/state.ts'
+import { importCacheDrift } from '../import/state.ts'
 import { requireSetup } from '../setup/state.ts'
 import { fillPinned, leftOut } from './pinned-project.ts'
 
@@ -109,23 +109,6 @@ function notEditorLayout(source: string): boolean {
   return !source.endsWith(`${sep}editor${sep}editor_layout.cfg`)
 }
 
-function assertEditorImports(ctx: Context): void {
-  const missing: string[] = []
-  for (const path of files(ctx.ws).filter((p) => p.endsWith('.import'))) {
-    const text = readFileSync(join(ctx.ws.root, path), 'utf8')
-    const paths = /^dest_files=\[(.*)\]/mu.exec(text)?.[1]?.match(/"res:\/\/([^"]+)"/gu) ?? []
-    for (const dest of paths)
-      if (!existsSync(join(ctx.ws.root, dest.slice(7, -1)))) missing.push(path)
-  }
-  if (missing.length > 0)
-    throw new ToolError(
-      'EDITOR_IMPORT_PENDING',
-      'The open editor must import these assets.',
-      missing,
-      { retryable: true },
-    )
-}
-
 /** Refreshes the checkout's import cache from a private headless project. */
 export async function importProject(
   ctx: Context,
@@ -133,27 +116,18 @@ export async function importProject(
 ): Promise<object> {
   requireSetup(ctx.ws, { importing: true })
   ignoreGenerated(ctx)
-  if (editorPids(ctx.ws).length > 0) {
-    const scripts = handScriptChangesToEditor(ctx.ws)
-    assertEditorImports(ctx)
-    const reason = 'The open editor owns the import cache.'
-    if (scripts.length === 0) return { skipped: true, reason }
-    return {
-      skipped: true,
-      reason,
-      postImportScripts: scripts,
-      next: 'Run godot-dev editor refresh: its rescan reimports the sources of these changed post-import scripts.',
-    }
-  }
+  const inEditor = await importInEditor(ctx)
+  if (inEditor !== null) return inEditor
   const project = engineProject(ctx, 'import_project')
   try {
     // Godot writes .import files through the private project's links.
     const restored = restoreInvalidImports(ctx.ws).length
     const plan = planImport(ctx, project, staleAssets)
     const { attempts, warnings, warningCount } = await runImport(ctx, project, plan)
-    bringBackImport(ctx.ws, project, notEditorLayout)
+    const pending = bringBackImport(ctx.ws, project, plan, notEditorLayout)
     return {
       imported: true,
+      ...pending,
       attempts,
       recovered: attempts > 1,
       ...(plan.seededFrom === undefined ? {} : { seededFrom: plan.seededFrom }),
@@ -182,40 +156,6 @@ export interface ImportCacheReport {
   readonly unresolved?: readonly string[]
 }
 
-// How many of a list's names a message spells out.
-const namesInMessage = 5
-
-/** The first few names of a list, for a message. */
-export function firstNames(names: readonly string[]): string {
-  return `${names.slice(0, namesInMessage).join(', ')}${names.length > namesInMessage ? ', ...' : ''}`
-}
-
-/**
- * Fails STALE_CLASS_CACHE or STALE_IMPORTS for a stale cache an open editor owns, having first
- * handed any changed post-import script's sources to its next rescan (handScriptChangesToEditor).
- */
-function refuseEditorOwnedCache(ctx: Context, drift: ImportDrift): never {
-  const { classDrift, classes, scripts, assets } = drift
-  handScriptChangesToEditor(ctx.ws, scripts)
-  if (classes.length > 0)
-    throw new ToolError(
-      'STALE_CLASS_CACHE',
-      `The class cache is stale for ${classes.join(', ')}, and the open editor owns it. Run godot-dev editor refresh, then retry.`,
-      classDrift,
-      { retryable: true },
-    )
-  const byScript =
-    scripts.length > 0
-      ? `, some through their changed post-import scripts (${firstNames(scripts.map(({ script }) => script))})`
-      : ''
-  throw new ToolError(
-    'STALE_IMPORTS',
-    `${assets.length} assets changed since their import (${firstNames(assets)})${byScript}, and the open editor owns the import cache. Run godot-dev editor refresh, then retry.`,
-    { assets, ...(scripts.length > 0 ? { postImportScripts: scripts } : {}) },
-    { retryable: true },
-  )
-}
-
 /**
  * Makes sure Godot's import cache matches the checkout before an engine run loads it, by a text
  * scan with no engine start: the global class cache must hold every first-party `class_name` (a new
@@ -230,7 +170,7 @@ export async function ensureImportCache(ctx: Context): Promise<ImportCacheReport
   const drift = importCacheDrift(ctx.ws)
   const { classes, scripts, assets } = drift
   if (classes.length === 0 && assets.length === 0) return null
-  if (editorPids(ctx.ws).length > 0) refuseEditorOwnedCache(ctx, drift)
+  refuseEditorOwnedCache(ctx.ws, drift)
   await importProject(ctx, assets)
   const after = importCacheDrift(ctx.ws)
   const left = [...after.classes, ...after.assets]

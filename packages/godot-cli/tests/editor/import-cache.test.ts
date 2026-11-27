@@ -10,13 +10,7 @@ import { refreshEditor } from '../../src/editor/editor.ts'
 import { currentImportCache, refreshStaleImports } from '../../src/import/cache-refresh.ts'
 import { editorProject } from '../support/editor-project.ts'
 import { humanEditor, procfs, recordedCalls } from '../support/fakes.ts'
-import {
-  ageSources,
-  importBase,
-  importedAssets,
-  importFile,
-  md5Entry,
-} from '../support/import-fixture.ts'
+import { ageSources, importBase, importedAssets, md5Entry } from '../support/import-fixture.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -183,50 +177,5 @@ it.skipIf(!procfs)(
       assets: ['hornet.glb'],
     })
     expect(await refreshStaleImports(ctx({}), 1000)).toBeNull()
-  },
-)
-
-it.skipIf(!procfs)(
-  'the gate hands an open editor the sources of a changed post-import script, which its rescan reimports',
-  async () => {
-    const postImportScript = 'res://legs_import.gd'
-    const legs = {
-      source: 'legs.fbx',
-      ext: 'scn',
-      bytes: 'legs',
-      cached: 'legs',
-      importText: `${importFile('legs.fbx', 'scn')}\n[params]\n\nimport_script/path="${postImportScript}"\n`,
-    }
-    const { root, f } = project({
-      ...importedAssets([legs]),
-      'legs_import.gd': 'extends EditorScenePostImport\n',
-    })
-    ageSources(root, [legs])
-    await humanEditor(f, root)
-    const ws = workspace(root)
-    const job = new Job(ws, 'verify', {})
-    cleanup.push(() => {
-      job.finish('passed', null)
-    })
-    const ctx = (env: Readonly<Record<string, string>>) => ({
-      ws,
-      env: f.env(env),
-      signal: new AbortController().signal,
-      job,
-    })
-    // The editor's rescan reimports the source handed to it.
-    const fresh = join(root, '.tmp/fresh')
-    mkdirSync(fresh, { recursive: true })
-    writeFileSync(join(fresh, `${basename(importBase('legs.fbx'))}.md5`), md5Entry('legs'))
-    expect(await refreshStaleImports(ctx({ FAKE_IMPORTS: fresh }), 1000)).toEqual({
-      assets: ['legs.fbx'],
-      postImportScripts: [postImportScript],
-    })
-    expect(await refreshStaleImports(ctx({}), 1000)).toBeNull()
-    // A rescan that doesn't reimport it fails, naming the source.
-    writeFileSync(join(root, 'legs_import.gd'), 'extends EditorScenePostImport\n# keeps the legs\n')
-    const error = await refreshStaleImports(ctx({}), 1000).catch((e: unknown) => e)
-    expect(error).toMatchObject({ code: 'STALE_IMPORTS' })
-    expect(String(error)).toContain('legs.fbx')
   },
 )

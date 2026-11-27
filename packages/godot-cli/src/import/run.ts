@@ -8,7 +8,10 @@ import { type Context, jobOf } from '../core/operations.ts'
 import { describeImportMessages, readImportLog, type ImportLog, type ImportMessage } from './log.ts'
 import {
   changedPostImportScripts,
-  recordPostImportScripts,
+  commitPostImportScripts,
+  pendingReport,
+  postImportScripts,
+  type PendingReport,
   type ScriptChange,
 } from './post-import-scripts.ts'
 import { emptyImportCache, seedImportCache } from './seed-import-cache.ts'
@@ -46,6 +49,8 @@ export type ImportPlan = {
   readonly seededFrom?: string
   /** The post-import scripts changed since the cache's import, whose sources are among assets. */
   readonly scripts: readonly ScriptChange[]
+  /** Every post-import script with its hash at planning, which a valid import of it records. */
+  readonly planned: readonly ScriptChange[]
 }
 
 const importTimeoutMs = 180_000
@@ -68,16 +73,17 @@ export function planImport(
 ): ImportPlan {
   const cold = emptyImportCache(ctx.ws.root)
   const seededFrom = cold ? seedImportCache(ctx.ws, project) : undefined
+  const planned = postImportScripts(ctx.ws)
   if (seededFrom !== undefined) {
-    const scripts = changedPostImportScripts(ctx.ws, seededFrom)
+    const scripts = changedPostImportScripts(ctx.ws, seededFrom, planned)
     const assets = withScriptSources(staleImports(ctx.ws, project), scripts)
-    return { assets, timeoutMs: importTimeoutMs, seededFrom, scripts }
+    return { assets, timeoutMs: importTimeoutMs, seededFrom, scripts, planned }
   }
   // A cold import imports every source, so no script change adds to it.
-  if (cold) return { assets: [], timeoutMs: coldImportTimeoutMs, scripts: [] }
-  const scripts = changedPostImportScripts(ctx.ws)
+  if (cold) return { assets: [], timeoutMs: coldImportTimeoutMs, scripts: [], planned }
+  const scripts = changedPostImportScripts(ctx.ws, ctx.ws.root, planned)
   const assets = withScriptSources(staleAssets ?? staleImports(ctx.ws), scripts)
-  return { assets, timeoutMs: importTimeoutMs, scripts }
+  return { assets, timeoutMs: importTimeoutMs, scripts, planned }
 }
 
 /** How a private import went: the attempt that passed, and the warnings it logged. */
@@ -181,24 +187,31 @@ export async function runImport(
   )
 }
 
+const invalidAfterImport =
+  "Their sources have no valid import after it (Godot marked them valid=false, or their output is missing): read the import's errors, fix the post-import script, then run godot-dev import again."
+
 /**
- * Copies a passed private import's cache back into the checkout, then records the post-import
- * scripts it was imported with, so the next import reimports only what changes after it.
+ * Copies a passed private import's cache back into the checkout, then records each planned
+ * post-import script whose sources it left valid output (commitPostImportScripts), so the next
+ * import reimports only what changes after the plan, and what this one failed.
  *
  * @param ws - The checkout imported.
  * @param project - The private project the import ran in.
+ * @param plan - The import's plan, whose planned hashes are recorded.
  * @param filter - Which of the cache's files to copy back.
+ * @returns The scripts left pending, a source of each without valid output, with the fix.
  */
 export function bringBackImport(
   ws: Workspace,
   project: string,
+  plan: ImportPlan,
   filter: (source: string) => boolean,
-): void {
+): PendingReport {
   cpSync(join(project, '.godot'), join(ws.root, '.godot'), {
     recursive: true,
     mode: constants.COPYFILE_FICLONE,
     preserveTimestamps: true,
     filter,
   })
-  recordPostImportScripts(ws)
+  return pendingReport(commitPostImportScripts(ws, plan.planned).pending, invalidAfterImport)
 }

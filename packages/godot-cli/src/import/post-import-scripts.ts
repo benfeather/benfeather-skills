@@ -1,7 +1,8 @@
 // Post-import scripts: an EditorScenePostImport a .import file names in import_script/path. Godot
 // keys a reimport on the source and its .import params, never the script's contents, so godot-dev
-// records each script's hash, its preloads' included, at an import and reimports the sources whose
-// script changed since, however it changed (pulled, merged or edited in place).
+// records each script's hash, its preloads' included, and reimports the sources whose script changed
+// since, however it changed (pulled, merged or edited in place). A hash is planned before an import
+// and recorded only once each of the script's sources has valid output from it.
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -11,17 +12,21 @@ import { z } from 'zod'
 
 import { hiddenFromImport } from '../change/place.ts'
 import { stateFolder } from '../core/context.ts'
+import { hasValidImport } from './import-output.ts'
 import { preloadClosure } from './script-preloads.ts'
 
 /**
- * A post-import script whose contents, or a file it preloads, differ from its last import's, and
- * the sources using it.
+ * A post-import script, the sources using it, and its hash when planned: an import that leaves each
+ * source valid output records that hash, never one taken later, so a change made meanwhile stays
+ * pending.
  */
 export type ScriptChange = {
   /** The script, as the .import files name it (res://...). */
   readonly script: string
   /** The sources whose .import files name it, by their path in the checkout. */
   readonly sources: readonly string[]
+  /** The hash of the script and its preloads when planned (hashOf). */
+  readonly hash: string
 }
 
 const record = z.record(z.string(), z.string())
@@ -66,6 +71,20 @@ function recorded(root: string): Readonly<Record<string, string>> {
 }
 
 /**
+ * Every post-import script the checkout's .import files name, with the sources using it and its
+ * hash now, in the order the .import files first name it.
+ *
+ * @param ws - The checkout to import.
+ */
+export function postImportScripts(ws: Workspace): ScriptChange[] {
+  return [...scriptUsers(ws)].map(([script, sources]) => ({
+    script,
+    sources,
+    hash: hashOf(ws, script),
+  }))
+}
+
+/**
  * The post-import scripts whose contents differ from those the cache was imported with, each with
  * the sources that use it. A script with no recorded hash counts as changed: nothing says which
  * version the cache holds.
@@ -73,29 +92,57 @@ function recorded(root: string): Readonly<Record<string, string>> {
  * @param ws - The checkout to import.
  * @param recordRoot - The checkout whose import made the cache, and so holds its record: this one,
  *   or the checkout a seeded cache came from.
+ * @param scripts - The checkout's scripts, when the caller has hashed them (postImportScripts).
  * @returns Each changed script, in the order the .import files first name it.
  */
 export function changedPostImportScripts(
   ws: Workspace,
   recordRoot: string = ws.root,
+  scripts: readonly ScriptChange[] = postImportScripts(ws),
 ): ScriptChange[] {
   const hashes = recorded(recordRoot)
-  return [...scriptUsers(ws)]
-    .filter(([script]) => hashes[script] !== hashOf(ws, script))
-    .map(([script, sources]) => ({ script, sources }))
+  return scripts.filter(({ script, hash }) => hashes[script] !== hash)
 }
 
 /**
- * Records the hash of each post-import script the checkout's .import files name, after an import
- * has brought the cache in step with them.
+ * Records each planned script's planned hash whose sources all hold valid output from the import
+ * just run (hasValidImport), keeping every other script's record as it was.
  *
  * @param ws - The checkout just imported.
+ * @param planned - The scripts as planned before the import (postImportScripts).
+ * @returns The scripts recorded, and those left pending, a source of each without valid output.
  */
-export function recordPostImportScripts(ws: Workspace): void {
-  const hashes = Object.fromEntries(
-    [...scriptUsers(ws).keys()].map((script) => [script, hashOf(ws, script)]),
+export function commitPostImportScripts(
+  ws: Workspace,
+  planned: readonly ScriptChange[],
+): { readonly committed: readonly string[]; readonly pending: readonly ScriptChange[] } {
+  const valid = planned.filter(({ sources }) =>
+    sources.every((source) => hasValidImport(ws.root, source)),
   )
+  const hashes = { ...recorded(ws.root) }
+  for (const { script, hash } of valid) hashes[script] = hash
   const path = recordPath(ws.root)
   mkdirSync(dirname(path), { recursive: true })
   writeFileSync(path, `${JSON.stringify(hashes, null, 2)}\n`)
+  return {
+    committed: valid.map(({ script }) => script),
+    pending: planned.filter((change) => !valid.includes(change)),
+  }
+}
+
+/** The post-import scripts an import left pending and the fix, or nothing when none is. */
+export type PendingReport =
+  | Record<string, never>
+  | { readonly pendingPostImportScripts: readonly string[]; readonly next: string }
+
+/**
+ * A report of the scripts an import left pending, naming each and the fix.
+ *
+ * @param pending - The scripts left pending (commitPostImportScripts).
+ * @param next - What fixes them.
+ */
+export function pendingReport(pending: readonly ScriptChange[], next: string): PendingReport {
+  return pending.length === 0
+    ? {}
+    : { pendingPostImportScripts: pending.map(({ script }) => script), next }
 }

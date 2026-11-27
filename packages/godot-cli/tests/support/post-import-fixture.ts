@@ -1,8 +1,12 @@
 // A checkout whose assets import through a post-import script, as the post-import tests share it.
-import { Job } from 'dev-runtime'
+import { Job, type Workspace } from 'dev-runtime'
 
+import { workspace } from '../../src/core/context.ts'
 import type { Context } from '../../src/core/operations.ts'
+import { editorProject } from './editor-project.ts'
+import { installShipped } from './extension-project.ts'
 import { cache, fakeEngine } from './fake-engine.ts'
+import { humanEditor, type Fakes } from './fakes.ts'
 import { fixture } from './fixtures.ts'
 import { ageSources, importedAssets, importFile, type Asset } from './import-fixture.ts'
 
@@ -20,6 +24,20 @@ const scriptedAsset = (source: string): Asset => ({
 
 const plain: Asset = { source: 'rock.glb', ext: 'scn', bytes: 'rock', cached: 'rock' }
 
+/** The fixture's assets: walk.fbx and art/idle.fbx through the post-import script, rock.glb not. */
+const postImportAssets: readonly Asset[] = [
+  scriptedAsset('walk.fbx'),
+  scriptedAsset('art/idle.fbx'),
+  plain,
+]
+
+/** The fixture's files, but project.godot: the script, and each asset with its import. */
+const postImportFiles = (): Record<string, string> => ({
+  'legs_import.gd': 'extends EditorScenePostImport\n',
+  'fresh_cache.cfg': cache([]),
+  ...importedAssets(postImportAssets),
+})
+
 /**
  * A checkout whose cache holds each asset's import, walk.fbx and art/idle.fbx through the
  * post-import script and rock.glb without one; `onClose` gets what removes it.
@@ -27,15 +45,9 @@ const plain: Asset = { source: 'rock.glb', ext: 'scn', bytes: 'rock', cached: 'r
 export function postImportCheckout(
   onClose: (close: () => void) => void,
 ): ReturnType<typeof fixture> {
-  const assets = [scriptedAsset('walk.fbx'), scriptedAsset('art/idle.fbx'), plain]
-  const f = fixture({
-    'project.godot': '[application]\n',
-    'legs_import.gd': 'extends EditorScenePostImport\n',
-    'fresh_cache.cfg': cache([]),
-    ...importedAssets(assets),
-  })
+  const f = fixture({ 'project.godot': '[application]\n', ...postImportFiles() })
   onClose(f.close)
-  ageSources(f.ws.root, assets)
+  ageSources(f.ws.root, postImportAssets)
   return f
 }
 
@@ -50,4 +62,36 @@ export function importContext(
   })
   const env = { ...process.env, GODOT: fakeEngine(f.ws.root), GODOT_DEV_JOB_DIR: job.directory }
   return { ws: f.ws, env, signal: new AbortController().signal, job }
+}
+
+/**
+ * The post-import checkout with a fake editor open on it, the shipped extension installed unless
+ * told otherwise, and the context of a gate run there under extra fake settings; `onClose` gets
+ * what removes it.
+ */
+export async function postImportEditor(
+  onClose: (close: () => void) => void,
+  extension = true,
+): Promise<{
+  readonly root: string
+  readonly ws: Workspace
+  readonly f: Fakes
+  readonly ctx: (extra?: Readonly<Record<string, string>>) => Context
+}> {
+  const { root, f } = editorProject(onClose, postImportFiles())
+  ageSources(root, postImportAssets)
+  if (extension) installShipped(root)
+  await humanEditor(f, root)
+  const ws = workspace(root)
+  const job = new Job(ws, 'verify', {})
+  onClose(() => {
+    job.finish('passed', null)
+  })
+  const ctx = (extra: Readonly<Record<string, string>> = {}) => ({
+    ws,
+    env: f.env(extra),
+    signal: new AbortController().signal,
+    job,
+  })
+  return { root, ws, f, ctx }
 }

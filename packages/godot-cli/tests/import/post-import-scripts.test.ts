@@ -10,7 +10,8 @@ import type { Context } from '../../src/core/operations.ts'
 import { importProject } from '../../src/engine/godot.ts'
 import {
   changedPostImportScripts,
-  recordPostImportScripts,
+  commitPostImportScripts,
+  postImportScripts,
 } from '../../src/import/post-import-scripts.ts'
 import { planImport } from '../../src/import/run.ts'
 import { isolation } from '../support/fixtures.ts'
@@ -32,7 +33,7 @@ const importContext = (f: Readonly<ReturnType<typeof checkout>>) => contextOf(f,
 
 it('a script with no recorded hash counts as changed, with every source that uses it', () => {
   const f = checkout()
-  expect(changedPostImportScripts(f.ws)).toEqual([
+  expect(changedPostImportScripts(f.ws)).toMatchObject([
     { script, sources: expect.arrayContaining(['walk.fbx', 'art/idle.fbx']) as unknown },
   ])
 })
@@ -45,7 +46,7 @@ it('a change to a file the script preloads, directly or through a helper, change
   )
   f.write('lib/bones.gd', 'const Names = preload("res://lib/names.gd")\n')
   f.write('lib/names.gd', 'const LEFT := "L"\n')
-  recordPostImportScripts(f.ws)
+  commitPostImportScripts(f.ws, postImportScripts(f.ws))
   expect(changedPostImportScripts(f.ws)).toEqual([])
   f.write('lib/names.gd', 'const LEFT := "Left"\n')
   expect(changedPostImportScripts(f.ws).map((change) => change.script)).toEqual([script])
@@ -77,9 +78,11 @@ it.skipIf(!isolation)(
     const f = checkout()
     const ctx = importContext(f)
     const first = await importProject(ctx)
-    expect(first).toHaveProperty('postImportScripts', [
-      { script, sources: expect.arrayContaining(['walk.fbx', 'art/idle.fbx']) as unknown },
-    ])
+    expect(first).toMatchObject({
+      postImportScripts: [
+        { script, sources: expect.arrayContaining(['walk.fbx', 'art/idle.fbx']) as unknown },
+      ],
+    })
     expect(await importProject(ctx)).not.toHaveProperty('postImportScripts')
     f.write('legs_import.gd', 'extends EditorScenePostImport\n# keeps the legs\n')
     expect(changedPostImportScripts(f.ws).map((change) => change.script)).toEqual([script])

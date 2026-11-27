@@ -27,11 +27,15 @@ extends MCPToolkitExtension
 ## godot_dev_editor.clear_property clears an Object-typed node property to null, undoably, as the
 ## inspector's Clear does, where the toolkit's node_set_property refuses null (node_clear.gd);
 ## godot-dev's mcp call routes a node_set_property of null to it.
+##
+## godot_dev_editor.reimport reimports sources through their importers once the editor's filesystem
+## settles (reimport.gd); godot-dev reimports a changed post-import script's sources with it.
 
 const GodotDevBoundSave := preload("bound_save.gd")
 const GodotDevNodeClear := preload("node_clear.gd")
 const GodotDevPlan := preload("plan.gd")
 const GodotDevReplacePlan := preload("replace_plan.gd")
+const GodotDevReimport := preload("reimport.gd")
 const GodotDevReplaceSteps := preload("replace_steps.gd")
 const GodotDevResourceWrite := preload("resource_write.gd")
 const GodotDevSceneStates := preload("scene_state.gd")
@@ -41,7 +45,7 @@ const GodotDevTransaction := preload("transaction.gd")
 ## The bundle's version: godot-dev overwrites a project's bundle only when its copy of this script
 ## has a lower one. Bump it with every change to any script of the bundle: an installed copy with
 ## another body at the same version reads as newer.
-const VERSION := 12
+const VERSION := 13
 ## The toolkit's scripts resource_write reads values, fits them and indexes the file through.
 const COERCE := "res://addons/godot_mcp_toolkit/contract/coerce.gd"
 const FITTER := "res://addons/godot_mcp_toolkit/contract/declared_type_fitter.gd"
@@ -49,7 +53,7 @@ const HELPERS := "res://addons/godot_mcp_toolkit/commands/editor_helpers.gd"
 
 
 ## Registers the extension's commands with the toolkit: replace_instance, save_scene,
-## resource_write and clear_property.
+## resource_write, clear_property and reimport.
 func register(registry: MCPToolkitCommandRegistry, _server: Node) -> void:
 	var properties: Dictionary[String, Dictionary] = {
 		"scene": {"type": "string", "description": "The edited scene's res:// path."},
@@ -116,6 +120,7 @@ func register(registry: MCPToolkitCommandRegistry, _server: Node) -> void:
 		{"type": "object", "properties": clear_properties, "required": clear_properties.keys()}
 	)
 	registry.add("godot_dev_editor.clear_property", _clear_property, clear)
+	registry.add("godot_dev_editor.reimport", _reimport, GodotDevReimport.options())
 
 
 # Error codes come from MCPToolkitError.CODES: fail() asserts it, and a failed assert in the editor
@@ -193,6 +198,11 @@ func _resource_write(params: Dictionary) -> Dictionary:
 	var indexed: Dictionary = await load(HELPERS).ensure_file_indexed(data["path"])
 	data["indexed"] = indexed["indexed"]
 	return MCPToolkitSuccess.ok(data)
+
+
+## Reimports sources once the editor's filesystem settles (reimport.gd).
+func _reimport(params: Dictionary) -> Dictionary:
+	return await GodotDevReimport.reimport(params)
 
 
 ## Clears a node property in the edited scene to null (node_clear.gd).
