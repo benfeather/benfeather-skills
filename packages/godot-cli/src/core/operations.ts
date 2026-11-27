@@ -151,7 +151,9 @@ function aliased(name: string): Operation | undefined {
 
 /**
  * `error` with a hint naming the other operations whose names end in the same word as `name`, when
- * it is an argument error: `godot-dev sweep` meant for a project's `animation sweep`.
+ * it is an argument or unknown-operation error: `godot-dev sweep` meant for a project's `animation
+ * sweep`. Call it only where the caller's name isn't the operation's own (an alias or an unknown
+ * name), so a bad value under the right name doesn't read as a wrong name.
  */
 export const withOperationHint = (error: unknown, name: string): unknown =>
   withNameHint(error, name, operations.keys())
@@ -163,17 +165,19 @@ function resolveOperation(
 ): { operation: Operation; data: unknown; inspectOnly: boolean } {
   const operation = operations.get(name) ?? aliased(name)
   if (!operation)
-    throw new ToolError('UNKNOWN_OPERATION', `No operation ${name}. Use godot-dev help.`)
-  const parsed = operation.schema.safeParse(input)
-  if (!parsed.success)
     throw withOperationHint(
-      new ToolError(
-        'INVALID_ARGUMENT',
-        'Arguments do not match the operation schema.',
-        parsed.error.issues,
-      ),
-      operation.name,
+      new ToolError('UNKNOWN_OPERATION', `No operation ${name}. Use godot-dev help.`),
+      name,
     )
+  const parsed = operation.schema.safeParse(input)
+  if (!parsed.success) {
+    const error = new ToolError(
+      'INVALID_ARGUMENT',
+      'Arguments do not match the operation schema.',
+      parsed.error.issues,
+    )
+    throw name === operation.name ? error : withOperationHint(error, operation.name)
+  }
   return { operation, data: parsed.data, inspectOnly: operation.inspectOnly(parsed.data) }
 }
 

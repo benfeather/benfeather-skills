@@ -145,16 +145,21 @@ export async function runCommandLine(argv: readonly string[], run: RunOperation)
   const { op, alias } = node
   if (op) {
     if (alias !== undefined) console.error(deprecationNotice(alias, op.name))
-    // Its arguments failed to parse: perhaps the caller meant another operation ending in its word.
-    await run(op, argv.slice(depth), () => renderUsage(cmd)).catch((error: unknown) => {
-      throw withOperationHint(error, op.name)
-    })
-  } else if (next !== undefined && !next.startsWith('-'))
-    throw new ToolError(
-      'INVALID_ARGUMENT',
-      `Unknown command ${[...argv.slice(0, depth), next].join(' ')}. Use godot-dev help.`,
+    const ran = run(op, argv.slice(depth), () => renderUsage(cmd))
+    // An alias's arguments failed to parse: perhaps the caller meant another operation ending in
+    // its word. Under the operation's own name, the name is right and the arguments are wrong.
+    await (alias === undefined
+      ? ran
+      : ran.catch((error: unknown) => {
+          throw withOperationHint(error, op.name)
+        }))
+  } else if (next !== undefined && !next.startsWith('-')) {
+    const name = [...argv.slice(0, depth), next].join(' ')
+    throw withOperationHint(
+      new ToolError('INVALID_ARGUMENT', `Unknown command ${name}. Use godot-dev help.`),
+      name,
     )
-  else console.log(await renderUsage(cmd))
+  } else console.log(await renderUsage(cmd))
 }
 
 /** An operation's contract as `--schema` prints it: its input's JSON Schema and how it runs. */

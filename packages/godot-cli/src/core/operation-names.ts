@@ -1,5 +1,6 @@
 // How a call's name reaches an operation: the old names a renamed operation still answers to, and
-// the hint an argument error gets when another operation's name ends in the same word.
+// the hint a call by a name not an operation's own gets when another operation's name ends in the
+// same word.
 import { ToolError } from 'dev-runtime'
 
 const aliasTargets = new Map<string, string>()
@@ -23,12 +24,16 @@ export function deprecationNotice(alias: string, target: string): string {
 
 const lastWord = (name: string): string | undefined => name.split(' ').at(-1)
 
+// The errors a mistaken name causes; any other comes from running the operation the name reached.
+const hintedCodes: ReadonlySet<string> = new Set(['INVALID_ARGUMENT', 'UNKNOWN_OPERATION'])
+
 /**
  * `error` with a hint naming the other `names` that end in the same word as `name` (`animation
- * sweep` for `seed sweep`), when it is an argument error and there are any; else `error` itself.
+ * sweep` for `seed sweep`), when it is an argument or unknown-operation error and there are any;
+ * else `error` itself.
  */
 export function withNameHint(error: unknown, name: string, names: Iterable<string>): unknown {
-  if (!(error instanceof ToolError) || error.code !== 'INVALID_ARGUMENT') return error
+  if (!(error instanceof ToolError) || !hintedCodes.has(error.code)) return error
   const similar = [...names].filter((other) => other !== name && lastWord(other) === lastWord(name))
   if (similar.length === 0) return error
   const message = `${error.message} Did you mean: ${similar.join(', ')}?`

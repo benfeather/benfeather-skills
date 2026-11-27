@@ -1,5 +1,6 @@
 // A renamed operation's old name still routes to it, saying so, and gives way to a project's
-// operation of that name; an argument error names the operations ending in the same word.
+// operation of that name; a call by an alias or an unknown name names the operations ending in the
+// same word.
 import '../../src/registry.ts'
 import type { CommandDef } from 'citty'
 import { ToolError } from 'dev-runtime'
@@ -96,7 +97,7 @@ it("a project's own sweep wins over the alias, without a notice", async () => {
   expect(await routed(['sweep'])).toEqual(['sweep'])
 })
 
-it('an argument error names the operations whose last word is the same', async () => {
+it('an argument error under a deprecated alias names the operations whose last word is the same', async () => {
   const f = fixture()
   fixtures.push(f)
   projectOperation('animation sweep')
@@ -107,12 +108,40 @@ it('an argument error names the operations whose last word is the same', async (
     )
   })
   expect(failed).toContain('deprecated')
-  expect(await refusal(['seed', 'sweep', '--nope'])).toMatch(
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  expect(await refusal(['sweep', '--nope'])).toMatch(
     /^INVALID_ARGUMENT: .*did you mean: animation sweep\?/iu,
   )
-  expect(await refusal(['animation', 'sweep', '--nope'])).toMatch(/did you mean: seed sweep\?/iu)
-  // An operation no other name shares a last word with gets no hint.
-  const plain = await refusal(['scenario', 'affected', '--nope'])
-  expect(plain).toMatch(/^INVALID_ARGUMENT: /u)
-  expect(plain).not.toMatch(/did you mean/iu)
+})
+
+it("an argument error under the operation's own name gets no hint", async () => {
+  const f = fixture()
+  fixtures.push(f)
+  projectOperation('animation sweep')
+  const { error } = await execute('seed sweep', { first: 'zero' }, f.ws.root)
+  expect(error?.code).toBe('INVALID_ARGUMENT')
+  expect(error?.message).not.toMatch(/did you mean/iu)
+  for (const argv of [
+    ['seed', 'sweep', '--nope'],
+    ['animation', 'sweep', '--nope'],
+  ]) {
+    const refused = await refusal(argv)
+    expect(refused).toMatch(/^INVALID_ARGUMENT: /u)
+    expect(refused).not.toMatch(/did you mean/iu)
+  }
+})
+
+it('an unknown name names the operations whose last word is the same', async () => {
+  const f = fixture()
+  fixtures.push(f)
+  projectOperation('animation retarget')
+  const { error } = await execute('clip retarget', {}, f.ws.root)
+  expect(`${error?.code}: ${error?.message}`).toMatch(
+    /^UNKNOWN_OPERATION: .*did you mean: animation retarget\?/iu,
+  )
+  expect(await refusal(['retarget'])).toMatch(
+    /^INVALID_ARGUMENT: Unknown command .*did you mean: animation retarget\?/iu,
+  )
+  // An unknown name no operation shares a last word with gets no hint.
+  expect(await refusal(['zorp'])).not.toMatch(/did you mean/iu)
 })
