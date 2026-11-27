@@ -70,7 +70,7 @@ export async function startDisplay(
     stop()
     throw new ToolError(
       'DISPLAY_UNAVAILABLE',
-      `Xvfb named no display within ${startMs / 1000} s; its errors are in ${log}. Pass --desktop to open on the desktop's own display.`,
+      `Xvfb named no display within ${startMs / 1000} s; its errors are in ${log}. Render headless instead: blender-dev run --gpu script.py.`,
     )
   }
   // Empty, not unset: libwayland takes an unset WAYLAND_DISPLAY as wayland-0, the desktop's.
