@@ -4,7 +4,6 @@ import { Job, type Workspace } from 'dev-runtime'
 import { workspace } from '../../src/core/context.ts'
 import type { Context } from '../../src/core/operations.ts'
 import { editorProject } from './editor-project.ts'
-import { installShipped } from './extension-project.ts'
 import { cache, fakeEngine } from './fake-engine.ts'
 import { humanEditor, type Fakes } from './fakes.ts'
 import { fixture } from './fixtures.ts'
@@ -65,33 +64,23 @@ export function importContext(
 }
 
 /**
- * The post-import checkout with a fake editor open on it, the shipped extension installed unless
- * told otherwise, and the context of a gate run there under extra fake settings; `onClose` gets
- * what removes it.
+ * The post-import checkout with a fake editor open on it, and the context of a gate run there;
+ * `onClose` gets what removes it.
  */
-export async function postImportEditor(
-  onClose: (close: () => void) => void,
-  extension = true,
-): Promise<{
+export async function postImportEditor(onClose: (close: () => void) => void): Promise<{
   readonly root: string
   readonly ws: Workspace
   readonly f: Fakes
-  readonly ctx: (extra?: Readonly<Record<string, string>>) => Context
+  readonly ctx: Context
 }> {
   const { root, f } = editorProject(onClose, postImportFiles())
   ageSources(root, postImportAssets)
-  if (extension) installShipped(root)
   await humanEditor(f, root)
   const ws = workspace(root)
   const job = new Job(ws, 'verify', {})
   onClose(() => {
     job.finish('passed', null)
   })
-  const ctx = (extra: Readonly<Record<string, string>> = {}) => ({
-    ws,
-    env: f.env(extra),
-    signal: new AbortController().signal,
-    job,
-  })
+  const ctx = { ws, env: f.env(), signal: new AbortController().signal, job }
   return { root, ws, f, ctx }
 }

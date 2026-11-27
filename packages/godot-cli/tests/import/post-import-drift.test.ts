@@ -1,15 +1,21 @@
 // A post-import script changed since the cache's import is stale like a changed asset: doctor and
-// the runs before Godot starts name it, and with an editor open, which owns the cache, a run refuses
-// it; the editor's own reimport has its tests in editor-reimport.test.ts.
+// the runs before Godot starts name it, and with an editor open, which owns the cache, godot-dev
+// edits none of its files and leaves the script pending, naming the fix.
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { afterEach, expect, it } from 'vitest'
 
-import { ensureImportCache } from '../../src/engine/godot.ts'
+import { ensureImportCache, importProject } from '../../src/engine/godot.ts'
+import { refreshStaleImports } from '../../src/import/cache-refresh.ts'
+import { changedPostImportScripts } from '../../src/import/post-import-scripts.ts'
 import { importReadiness } from '../../src/import/state.ts'
 import { fakeEditor } from '../support/fake-engine.ts'
 import { isolation, procfs } from '../support/fixtures.ts'
 import {
   importContext as contextOf,
   postImportCheckout,
+  postImportEditor,
   postImportScript as script,
 } from '../support/post-import-fixture.ts'
 
@@ -38,7 +44,7 @@ it("doctor's imports name a changed post-import script, with its sources among t
 })
 
 it.skipIf(!procfs)(
-  'with an editor open, STALE_IMPORTS names a changed post-import script and the import that has the editor reimport it',
+  'with an editor open, STALE_IMPORTS names a changed post-import script and the headless import that clears it',
   async () => {
     const f = checkout()
     cleanup.push(await fakeEditor(f.ws.root))
@@ -47,7 +53,7 @@ it.skipIf(!procfs)(
     expect(error).toMatchObject({ code: 'STALE_IMPORTS' })
     expect(String(error)).toContain(script)
     expect(String(error)).toContain('godot-dev import')
-    // Until the editor reimports them, the retry still finds the sources stale.
+    // Nothing records the script while the editor is open, so the retry still finds them stale.
     expect(await ensureImportCache(ctx).catch((e: unknown) => e)).toMatchObject({
       code: 'STALE_IMPORTS',
       details: { assets: expect.arrayContaining(['walk.fbx', 'art/idle.fbx']) as unknown },
@@ -67,4 +73,52 @@ it.skipIf(!isolation)(
     expect(await ensureImportCache(ctx)).toBeNull()
   },
   60_000,
+)
+
+/** Every import file of the checkout and its cache, by path, with its contents. */
+function importFiles(root: string): Record<string, string> {
+  const paths = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter(
+    (path) => path.endsWith('.import') || path.startsWith(join('.godot', 'imported') + '/'),
+  )
+  return Object.fromEntries(
+    paths.flatMap((path) => {
+      try {
+        return [[path, readFileSync(join(root, path), 'utf8')]]
+      } catch {
+        return []
+      }
+    }),
+  )
+}
+
+it.skipIf(!procfs)(
+  'with an editor open, import leaves a changed post-import script pending, naming the headless import, and edits no import file',
+  async () => {
+    const { root, ws, ctx } = await postImportEditor(onClose)
+    const before = importFiles(root)
+    const report = await importProject(ctx)
+    expect(report).toMatchObject({ skipped: true, pendingPostImportScripts: [script] })
+    expect(report).toHaveProperty('next', expect.stringContaining('godot-dev import') as unknown)
+    expect(importFiles(root)).toEqual(before)
+    expect(changedPostImportScripts(ws).map((change) => change.script)).toEqual([script])
+  },
+)
+
+it.skipIf(!procfs)(
+  "with an editor open, the gate's rescan leaves a changed post-import script's sources stale and fails naming the script",
+  async () => {
+    const { root, ws, ctx } = await postImportEditor(onClose)
+    const before = importFiles(root)
+    const error = await refreshStaleImports(ctx, 1000).catch((e: unknown) => e)
+    expect(error).toMatchObject({
+      code: 'STALE_IMPORTS',
+      details: {
+        assets: expect.arrayContaining(['walk.fbx', 'art/idle.fbx']) as unknown,
+        postImportScripts: [script],
+      },
+    })
+    expect(String(error)).toContain('godot-dev import')
+    expect(importFiles(root)).toEqual(before)
+    expect(changedPostImportScripts(ws)).not.toEqual([])
+  },
 )

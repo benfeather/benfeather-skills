@@ -5,8 +5,8 @@ import type { Context } from '../core/operations.ts'
 import { refreshOrRestartEditor } from '../editor/editor.ts'
 import { ensureImportCache, type ImportCacheReport } from '../engine/godot.ts'
 import { describeDrift, driftNames } from './class-cache.ts'
-import { firstNames } from './editor-owned.ts'
-import { reimportInEditor, type EditorReimport } from './editor-reimport.ts'
+import { firstNames, scriptsFix } from './editor-owned.ts'
+import { changedPostImportScripts } from './post-import-scripts.ts'
 import { importCacheDrift, staleImports, withScriptSources, type ImportDrift } from './state.ts'
 
 /** What an open editor's rescan brought up to date: the classes and the assets it was stale for. */
@@ -42,17 +42,21 @@ async function rescan(
 }
 
 /**
- * Fails STALE_IMPORTS, naming them, when assets are still stale after the editor's rescan and
- * reimport, a pending post-import script's sources among them, with that script's fix.
+ * Fails STALE_IMPORTS, naming them, when assets are still stale after the editor's rescan, a
+ * changed post-import script's sources among them, which a rescan never reimports, with that
+ * script's fix.
  */
-function requireImported(ctx: Context, reimport: EditorReimport): void {
-  const left = withScriptSources(staleImports(ctx.ws), reimport.pending)
+function requireImported(ctx: Context): void {
+  const scripts = changedPostImportScripts(ctx.ws)
+  const left = withScriptSources(staleImports(ctx.ws), scripts)
   if (left.length === 0) return
-  const scripts = reimport.pending.map(({ script }) => script)
   throw new ToolError(
     'STALE_IMPORTS',
-    `${left.length} assets are still stale after the open editor's rescan (${firstNames(left)}), so the engine steps were skipped: each would fail to load them. ${reimport.next === undefined ? '' : `${reimport.next} `}Read the editor's import errors, fix them, then run godot-dev editor refresh and rerun the gate (or commit again).`,
-    { assets: left, ...(scripts.length > 0 ? { postImportScripts: scripts } : {}) },
+    `${left.length} assets are still stale after the open editor's rescan (${firstNames(left)}), so the engine steps were skipped: each would fail to load them, or load an old import. ${scriptsFix(scripts)}Otherwise read the editor's import errors, fix them, then run godot-dev editor refresh and rerun the gate (or commit again).`,
+    {
+      assets: left,
+      ...(scripts.length > 0 ? { postImportScripts: scripts.map(({ script }) => script) } : {}),
+    },
     { retryable: true },
   )
 }
@@ -61,10 +65,10 @@ function requireImported(ctx: Context, reimport: EditorReimport): void {
  * With an editor open the gate's import step is skipped, since the editor owns the import cache; a
  * class or an asset that git brought in (a merge, a rebase) stays out of that cache until the
  * editor rescans, and every engine step then fails on it ("Could not find type X", "Cannot open
- * file"). This has the editor rescan first, then reimport any changed post-import script's sources
- * (reimportInEditor), which a rescan alone never reimports. It returns null when the cache is
- * current or no editor is open (the import step rebuilds the cache then), and throws
- * STALE_CLASS_CACHE or STALE_IMPORTS, naming what is stale, if the rescan leaves it so.
+ * file"). This has the editor rescan first. It returns null when the cache is current or no editor
+ * is open (the import step rebuilds the cache then), and throws STALE_CLASS_CACHE or STALE_IMPORTS,
+ * naming what is stale, if the rescan leaves it so; a changed post-import script's sources stay
+ * stale, as a rescan never reimports them (editorPostImportFix).
  */
 export async function refreshStaleImports(
   ctx: Context,
@@ -74,8 +78,7 @@ export async function refreshStaleImports(
   const { classDrift, classes, scripts, assets } = importCacheDrift(ctx.ws)
   if (classes.length === 0 && assets.length === 0) return null
   const restarted = await rescan(ctx, classDrift, classWaitMs)
-  const reimport = await reimportInEditor(ctx, scripts)
-  if (assets.length > 0) requireImported(ctx, reimport)
+  if (assets.length > 0) requireImported(ctx)
   return {
     ...(classes.length > 0 ? { classes } : {}),
     ...(assets.length > 0 ? { assets } : {}),

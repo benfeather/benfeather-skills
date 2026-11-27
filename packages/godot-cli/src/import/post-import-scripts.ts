@@ -130,6 +130,14 @@ export function commitPostImportScripts(
   }
 }
 
+/**
+ * The fix for a changed post-import script while an editor owns the import cache. godot-dev records
+ * a script only after its own headless import, since it can't tell which version of the script and
+ * its preloads the editor ran (an editor may keep an old one cached).
+ */
+export const editorPostImportFix =
+  "Close the editor and run godot-dev import, which reimports their sources and records the scripts. Reimporting them in the editor (the Import dock's Reimport) updates its cache meanwhile, but godot-dev keeps naming them until its own import, as it can't tell which version of the script the editor ran."
+
 /** The post-import scripts an import left pending and the fix, or nothing when none is. */
 export type PendingReport =
   | Record<string, never>

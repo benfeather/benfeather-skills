@@ -60,8 +60,6 @@ while :; do sleep 0.1; done
 
 // Records each call as a JSON line; editor_wait_for_idle writes the class cache FAKE_CLASSES names,
 // as comma-separated Class=path pairs, and copies FAKE_IMPORTS's files into the import cache; an execute_code quit sends the project's editors SIGTERM.
-// godot_dev_editor_reimport, the extension's command, marks each file's .import valid=false when
-// FAKE_REIMPORT_INVALID is set, as Godot does for a failed import.
 const fakeServer = `import { appendFileSync, cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { McpServer } from '${import.meta.resolve('@modelcontextprotocol/sdk/server/mcp.js')}'
 import { StdioServerTransport } from '${import.meta.resolve('@modelcontextprotocol/sdk/server/stdio.js')}'
@@ -78,10 +76,9 @@ const shape = {
   limit: z.number().optional(),
   code: z.string().optional(),
   channel: z.string().optional(),
-  files: z.array(z.string()).optional(),
 }
 const tools = ['discover_tools', 'extensions_refresh', 'editor_refresh', 'editor_wait_for_idle',
-  'script_write', 'script_check', 'editor_get_console', 'execute_code', 'godot_dev_editor_reimport']
+  'script_write', 'script_check', 'editor_get_console', 'execute_code']
 const entries = process.env.XDG_DATA_HOME + '/godot-mcp-toolkit/entries'
 function quitEditors() {
   for (const name of readdirSync(entries)) {
@@ -93,9 +90,6 @@ for (const name of tools)
   server.registerTool(name, { description: name, inputSchema: shape }, async (args) => {
     appendFileSync(process.env.FAKE_MCP_LOG, JSON.stringify({ name, args, project, lsp: process.env.GODOT_MCP_LSP_PORT ?? null }) + '\\n')
     if (name === 'execute_code' && args.code === 'get_tree().quit()') quitEditors()
-    if (name === 'godot_dev_editor_reimport' && process.env.FAKE_REIMPORT_INVALID !== undefined)
-      for (const file of args.files ?? [])
-        appendFileSync(project + '/' + file.slice('res://'.length) + '.import', 'valid=false\\n')
     if (name === 'editor_wait_for_idle' && process.env.FAKE_IMPORTS !== undefined)
       cpSync(process.env.FAKE_IMPORTS, project + '/.godot/imported', { recursive: true })
     if (name === 'editor_wait_for_idle' && process.env.FAKE_CLASSES !== undefined) {

@@ -8,7 +8,11 @@ import { present } from '../core/narrow.ts'
 import { lfsPointers } from '../setup/state.ts'
 import { classCacheDrift, driftNames, type ClassDrift } from './class-cache.ts'
 import { cacheEntry, destinations, md5 } from './import-output.ts'
-import { changedPostImportScripts, type ScriptChange } from './post-import-scripts.ts'
+import {
+  changedPostImportScripts,
+  editorPostImportFix,
+  type ScriptChange,
+} from './post-import-scripts.ts'
 
 /** Godot's file index, including the version of its format. */
 export const fileIndexPath = '.godot/editor/filesystem_cache10'
@@ -170,7 +174,7 @@ export function importReadiness(ws: Workspace): ImportReadiness {
     ...(scripts.length > 0 ? { postImportScripts: scripts.map(({ script }) => script) } : {}),
     next:
       scripts.length > 0
-        ? "Run godot-dev import: with an editor open, it has the editor reimport these sources through godot-dev's toolkit extension (godot-dev mcp addon --extension-only installs it). Scenario run, test and engine run import them first."
+        ? `Run godot-dev import; scenario run, test and engine run import them first. With an editor open: ${editorPostImportFix}`
         : 'Run godot-dev import (godot-dev editor refresh with an editor open); scenario run, test and engine run import them first.',
   }
 }

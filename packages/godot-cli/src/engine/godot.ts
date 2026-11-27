@@ -116,7 +116,7 @@ export async function importProject(
 ): Promise<object> {
   requireSetup(ctx.ws, { importing: true })
   ignoreGenerated(ctx)
-  const inEditor = await importInEditor(ctx)
+  const inEditor = importInEditor(ctx)
   if (inEditor !== null) return inEditor
   const project = engineProject(ctx, 'import_project')
   try {
