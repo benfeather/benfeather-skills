@@ -89,25 +89,50 @@ const sweepBranch = `  *sweep_error.gd)
     exit 0 ;;
 `
 
+// The import's reimport, as Godot's: each source whose .md5 entry is missing (as the import
+// invalidates it) gets its imported files rewritten, none when its post-import script returns null,
+// as Godot keeps the old output then, or calls missing.call, where Godot logs the SCRIPT ERROR it
+// throws, and its .md5 entry written for its current bytes; a source the
+// project's import_skips lists is left as it was, as one Godot fails to import.
+const reimportBranch = `    (cd "$project" && find -L . -name '*.import' -not -path './.godot/*' -not -path './.tmp/*' -not -path './godot_dev_tools/*' 2>/dev/null) | while IFS= read -r imp; do
+      src=\${imp#./}; src=\${src%.import}
+      base="$project/.godot/imported/\${src##*/}-$(printf 'res://%s' "$src" | md5sum | cut -d' ' -f1)"
+      [ -e "$base.md5" ] && continue
+      grep -qxF "$src" "$project/import_skips" 2>/dev/null && continue
+      post=$(sed -n 's|^import_script/path="res://\\(.*\\)"$|\\1|p' "$project/$imp")
+      if grep -q 'missing.call' "$project/$post" 2>/dev/null; then
+        echo "SCRIPT ERROR: Invalid call. Nonexistent function 'nope (via call)' in base 'Nil'."; echo "          at: _post_import (res://$post:8)"
+      elif [ -z "$post" ] || ! grep -q 'return null' "$project/$post" 2>/dev/null; then
+        sed -n 's|^dest_files=\\[\\(.*\\)\\]$|\\1|p' "$project/$imp" | tr ',' '\\n' | sed 's|^ *"res://||; s|"$||' | while IFS= read -r dest; do
+          [ -n "$dest" ] || continue
+          if [ -e "$project/$dest" ]; then cp "$project/$dest" "$project/$dest.new"; else : > "$project/$dest.new"; fi
+          mv "$project/$dest.new" "$project/$dest"
+        done
+      fi
+      printf 'source_md5="%s"\\ndest_md5="0"\\n\\n' "$(md5sum < "$project/$src" | cut -d' ' -f1)" > "$base.md5"
+    done
+`
+
 /**
  * Writes a stand-in engine to .tmp/godot under root and returns its path: a version, an import that
- * writes the class cache, warning settings, a type check (failing to compile when the project holds
- * compile_fail, a named script is missing from it, as Godot fails to load it, or a named script
- * holds type_error, naming its line; naming an unknown member under the unsafe-access settings when
- * it holds members_fail), GUT's CLI on the tests in -gtest (see gutBranch) and save_resources.gd,
- * which saves in place, as Godot does headless, the settings, a cache file and resources at the
- * project's root and in data/, and reads_autoload.gd, which reaches a class naming an autoload:
- * Godot loading it as the -s script, before the autoloads, logs the compile error that leaves, and
- * engine run's runner (GODOT_DEV_SCRIPT) doesn't; compile_error.gd logs a compile error and idles,
- * as Godot does on a -s script that doesn't compile; floods.gd and a child it starts, whose pid it
- * writes to flood.pid, print without end; error_then_hang.gd logs a SCRIPT ERROR and no_display.gd
- * Godot's failed display, each then never exiting, as Godot doesn't; sweep_error.gd and
- * sweep_quiet.gd are seed sweeps' scripts (see sweepBranch); shows_display.gd prints its arguments
- * and display; prints_log.gd prints the project's printed.log, exiting 1 when the project holds
- * fail; steady.gd holds 64 MB resident for a second and grows.gd grows to 2 GB, 32 MB each 100 ms:
- * a quarter of the watchdog's poll, so the watchdog, not a systemd scope, stops it past 1 GB; any
- * other of godot-dev's runners (res://godot_dev_tools/) whose job names hangs_on_error logs a
- * SCRIPT ERROR and never exits, as a -s runner whose function it aborted never reaches quit().
+ * writes the class cache and reimports each invalidated source (reimportBranch), warning settings,
+ * a type check (failing to compile when the project holds compile_fail, a named script is missing
+ * from it, as Godot fails to load it, or a named script holds type_error, naming its line; naming
+ * an unknown member under the unsafe-access settings when it holds members_fail), GUT's CLI on the
+ * tests in -gtest (see gutBranch) and save_resources.gd, which saves in place, as Godot does
+ * headless, the settings, a cache file and resources at the project's root and in data/, and
+ * reads_autoload.gd, which reaches a class naming an autoload: Godot loading it as the -s script,
+ * before the autoloads, logs the compile error that leaves, and engine run's runner
+ * (GODOT_DEV_SCRIPT) doesn't; compile_error.gd logs a compile error and idles, as Godot does on a
+ * -s script that doesn't compile; floods.gd and a child it starts, whose pid it writes to
+ * flood.pid, print without end; error_then_hang.gd logs a SCRIPT ERROR and no_display.gd Godot's
+ * failed display, each then never exiting, as Godot doesn't; sweep_error.gd and sweep_quiet.gd are
+ * seed sweeps' scripts (see sweepBranch); shows_display.gd prints its arguments and display;
+ * prints_log.gd prints the project's printed.log, exiting 1 when the project holds fail; steady.gd
+ * holds 64 MB resident for a second and grows.gd grows to 2 GB, 32 MB each 100 ms: a quarter of the
+ * watchdog's poll, so the watchdog, not a systemd scope, stops it past 1 GB; any other of
+ * godot-dev's runners (res://godot_dev_tools/) whose job names hangs_on_error logs a SCRIPT ERROR
+ * and never exits, as a -s runner whose function it aborted never reaches quit().
  */
 export function fakeEngine(root: string): string {
   const path = join(root, '.tmp/godot')
@@ -132,7 +157,7 @@ case "$script" in
   "")
     mkdir -p "$project/.godot/imported"; cp "$project/fresh_cache.cfg" "$project/.godot/global_script_class_cache.cfg"
     if [ -d "$project/fresh_imports" ]; then cp -r "$project/fresh_imports/." "$project/.godot/imported/"; fi
-    exit 0 ;;
+${reimportBranch}    exit 0 ;;
   *warnings_as_errors.gd) echo '[debug]' > "$last"; exit 0 ;;
   *type_check.gd)
     if [ -e "$project/compile_fail" ]; then echo 'SCRIPT ERROR: Parse Error: broken'; echo 'WARNING: ObjectDB instances leaked at exit (run with --verbose for details).'; exit 1; fi

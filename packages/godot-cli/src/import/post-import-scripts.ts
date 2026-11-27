@@ -2,7 +2,7 @@
 // keys a reimport on the source and its .import params, never the script's contents, so godot-dev
 // records each script's hash, its preloads' included, and reimports the sources whose script changed
 // since, however it changed (pulled, merged or edited in place). A hash is planned before an import
-// and recorded only once each of the script's sources has valid output from it.
+// and recorded only once that import wrote each of the script's sources valid output of its own.
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -12,7 +12,6 @@ import { z } from 'zod'
 
 import { hiddenFromImport } from '../change/place.ts'
 import { stateFolder } from '../core/context.ts'
-import { hasValidImport } from './import-output.ts'
 import { preloadClosure } from './script-preloads.ts'
 
 /**
@@ -104,29 +103,42 @@ export function changedPostImportScripts(
   return scripts.filter(({ script, hash }) => hashes[script] !== hash)
 }
 
+/** The scripts an import may record, as planned before it ran. */
+export type ScriptRecordPlan = {
+  /** Every post-import script with its hash at planning. */
+  readonly planned: readonly ScriptChange[]
+  /**
+   * The planned scripts this import reimports, whose hashes it records only on fresh valid output
+   * of each source; the rest are unchanged against the cache's record, which carries over.
+   */
+  readonly recording: readonly ScriptChange[]
+}
+
 /**
- * Records each planned script's planned hash whose sources all hold valid output from the import
- * just run (hasValidImport), keeping every other script's record as it was.
+ * Records each recording script's planned hash whose sources the import just run gave fresh valid
+ * output (`fresh`), and carries over each unchanged script's, keeping every other record as it
+ * was.
  *
  * @param ws - The checkout just imported.
- * @param planned - The scripts as planned before the import (postImportScripts).
- * @returns The scripts recorded, and those left pending, a source of each without valid output.
+ * @param plan - The scripts as planned before the import.
+ * @param fresh - Whether the import wrote a source valid output of its own (freshImport).
+ * @returns The scripts recorded, and those left pending, a source of each without fresh output.
  */
 export function commitPostImportScripts(
   ws: Workspace,
-  planned: readonly ScriptChange[],
+  plan: ScriptRecordPlan,
+  fresh: (source: string) => boolean,
 ): { readonly committed: readonly string[]; readonly pending: readonly ScriptChange[] } {
-  const valid = planned.filter(({ sources }) =>
-    sources.every((source) => hasValidImport(ws.root, source)),
-  )
+  const valid = plan.recording.filter(({ sources }) => sources.every(fresh))
+  const unchanged = plan.planned.filter((change) => !plan.recording.includes(change))
   const hashes = { ...recorded(ws.root) }
-  for (const { script, hash } of valid) hashes[script] = hash
+  for (const { script, hash } of [...unchanged, ...valid]) hashes[script] = hash
   const path = recordPath(ws.root)
   mkdirSync(dirname(path), { recursive: true })
   writeFileSync(path, `${JSON.stringify(hashes, null, 2)}\n`)
   return {
     committed: valid.map(({ script }) => script),
-    pending: planned.filter((change) => !valid.includes(change)),
+    pending: plan.recording.filter((change) => !valid.includes(change)),
   }
 }
 

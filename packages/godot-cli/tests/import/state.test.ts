@@ -169,6 +169,7 @@ it.skipIf(!isolation)('an asset the import leaves stale is reported unresolved',
   const f = checkoutImporting(hornet)
   f.write('hornet.glb', 'hornet v2')
   f.write('fresh_cache.cfg', cache([]))
+  f.write('import_skips', 'hornet.glb\n')
   expect(await ensureImportCache(runContext(f.ws))).toEqual({
     imported: true,
     assets: ['hornet.glb'],
