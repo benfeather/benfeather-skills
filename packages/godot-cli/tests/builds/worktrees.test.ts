@@ -78,7 +78,7 @@ function subfolderLfs() {
 }
 
 it.skipIf(!hasLfs)(
-  "worktree add pulls the LFS files of a subfolder project whose own .gitattributes holds the rule",
+  'worktree add pulls the LFS files of a subfolder project whose own .gitattributes holds the rule',
   async () => {
     const { project, env } = subfolderLfs()
     const result = await inProcess(project, 'worktree add', { ref: 'HEAD' }, env)

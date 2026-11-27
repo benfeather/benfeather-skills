@@ -15,7 +15,8 @@ import { ToolError } from 'dev-runtime'
 
 import { localPath, workspace } from '../core/context.ts'
 import type { Context } from '../core/operations.ts'
-import { scratchAdd, scratchRemove, type ScratchTree } from './worktrees.ts'
+import { scratchAdd, type ScratchTree } from './scratch-add.ts'
+import { scratchRemove } from './worktrees.ts'
 
 /** A file copied into the older tree, and what it held before, to put back afterwards. */
 interface CopiedFile {

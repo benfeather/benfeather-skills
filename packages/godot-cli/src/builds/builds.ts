@@ -8,7 +8,8 @@ import { config } from '../core/config.ts'
 import { holderName, insideOf, readsImport } from '../core/engine-admission.ts'
 import { engineClaims } from '../core/engine-limits.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
-import { scratchAdd, scratchRemove } from './worktrees.ts'
+import { scratchAdd } from './scratch-add.ts'
+import { scratchRemove } from './worktrees.ts'
 
 /** An export preset's name and the file its export writes. */
 export interface ExportPreset {
