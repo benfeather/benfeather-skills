@@ -30,6 +30,18 @@ function fourKinds(): Repo {
   return r
 }
 
+/** Runs `then` each time git resolves `ref` to its commit, as another process moving it would. */
+function afterResolving(ref: string, then: () => void) {
+  const spawn = Bun.spawnSync.bind(Bun)
+  const resolves = (command: unknown) =>
+    Array.isArray(command) && command.includes(`${ref}^{commit}`)
+  return vi.spyOn(Bun, 'spawnSync').mockImplementation(((...args: readonly unknown[]) => {
+    const result = spawn(...(args as Parameters<typeof spawn>))
+    if (resolves(args[0])) then()
+    return result
+  }) as typeof Bun.spawnSync)
+}
+
 const fourListed = [
   'added added.txt',
   'modified edit.txt',
@@ -122,6 +134,25 @@ it('since a ref to a branch sharing no history with it is refused, naming both a
   const error = refusal(() => changeSet(r.ws, { kind: 'since', ref: 'HEAD', to: 'stray' }))
   expect(error.code).toBe('INVALID_ARGUMENT')
   expect(error.message).toMatch(/stray.*HEAD.*no history.*; name/u)
+})
+it('since a ref to a branch reads the branch once, so a branch moved while it is listed gives one consistent change', () => {
+  const r = repo({ 'branch.txt': 'one\n' })
+  r.git(['switch', '-qc', 'feature'])
+  r.write('branch.txt', 'feature\n')
+  r.commit('Feature')
+  r.git(['switch', '-q', '--orphan', 'stray'])
+  r.write('stray.txt', 'stray\n')
+  r.commit('Stray')
+  r.git(['switch', '-q', 'main'])
+  const moved = afterResolving('feature', () => {
+    r.git(['branch', '-qf', 'feature', 'stray'])
+  })
+  try {
+    const set = changeSet(r.ws, { kind: 'since', ref: 'main', to: 'feature' })
+    expect(listed(set)).toEqual(['modified branch.txt'])
+  } finally {
+    moved.mockRestore()
+  }
 })
 
 it('since a ref sharing no history with HEAD is refused, as with a to, naming the ref', () => {

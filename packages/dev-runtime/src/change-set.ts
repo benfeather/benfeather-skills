@@ -73,18 +73,24 @@ const fromBase = (ws: Workspace, base: string) => [
   ...untrackedChanges(ws),
 ]
 
+/** A ref as the user named it, beside the commit it was resolved to once. */
+type Resolved = { readonly name: string; readonly commit: string }
+
+/** A ref resolved to its commit, keeping its name for messages. */
+const resolved = (ws: Workspace, name: string): Resolved => ({ name, commit: commitOf(ws, name) })
+
 /**
  * The commit `ref` and `to` last shared, where `to` left `ref`.
  *
  * @throws ToolError INVALID_ARGUMENT when the two share no history, as `to` never left `ref`.
  */
-function mergeBase(ws: Workspace, ref: string, to: string): string {
-  const run = gitRun(ws, ['merge-base', commitOf(ws, ref), commitOf(ws, to)])
+function mergeBase(ws: Workspace, ref: Resolved, to: Resolved): string {
+  const run = gitRun(ws, ['merge-base', ref.commit, to.commit])
   if (run.ok) return run.out.trim()
   throw new ToolError(
     'INVALID_ARGUMENT',
-    `${to} and ${ref} share no history, so ${to} never left ${ref} and has no change since; name a ref ${to} was cut from, or compare the two with a between change.`,
-    { ref, to },
+    `${to.name} and ${ref.name} share no history, so ${to.name} never left ${ref.name} and has no change since; name a ref ${to.name} was cut from, or compare the two with a between change.`,
+    { ref: ref.name, to: to.name },
   )
 }
 
@@ -94,7 +100,9 @@ function mergeBase(ws: Workspace, ref: string, to: string): string {
  * @throws ToolError INVALID_ARGUMENT when HEAD shares no history with `ref`.
  */
 function sinceListing(ws: Workspace, ref: string): Listing {
-  const merge = mergeBase(ws, ref, headOf(ws) === null ? ref : 'HEAD')
+  const from = resolved(ws, ref)
+  const head = headOf(ws)
+  const merge = mergeBase(ws, from, head === null ? from : { name: 'HEAD', commit: head })
   const said = `the change since ${ref} (merge base ${short(merge)})`
   return {
     paths: fromBase(ws, merge),
@@ -112,13 +120,13 @@ function sinceListing(ws: Workspace, ref: string): Listing {
  * @throws ToolError INVALID_ARGUMENT when the two share no history, as `to` never left `ref`.
  */
 function branchListing(ws: Workspace, ref: string, to: string): Listing {
-  const after = commitOf(ws, to)
-  const merge = mergeBase(ws, ref, to)
+  const after = resolved(ws, to)
+  const merge = mergeBase(ws, resolved(ws, ref), after)
   const said = `the change ${to} made since it left ${ref} (merge base ${short(merge)})`
   return {
-    paths: diffChanges(ws, ['-M', merge, after]),
+    paths: diffChanges(ws, ['-M', merge, after.commit]),
     before: { kind: 'tree', commit: merge },
-    after: { kind: 'tree', commit: after },
+    after: { kind: 'tree', commit: after.commit },
     said,
     empty: `Nothing changed in ${said}; commit the change on ${to} first, or name a ref further back.`,
     merging: [],
