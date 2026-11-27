@@ -3,8 +3,8 @@ import { join, resolve } from 'node:path'
 
 import { cleanEnv, type Workspace } from 'dev-runtime'
 
+import { checkoutTree } from './checkout-tree.ts'
 import { initStagedRepo } from './init-staged-repo.ts'
-import { seedLfs } from './seed-lfs.ts'
 import { stagedGit } from './staged-git.ts'
 
 /**
@@ -70,13 +70,15 @@ export function buildStagedTree(ws: Workspace, dir: string): string {
     dir,
     ['write-tree'],
     'Resolve each path git names (an unmerged one wants its conflict resolved, then `git add`), and commit again.',
-    { GIT_INDEX_FILE: copy },
+    { env: { GIT_INDEX_FILE: copy } },
   )
-  seedLfs(ws.root, ws.commonDir, dir, tree)
-  stagedGit(
-    dir,
-    ['read-tree', '--reset', '-u', tree],
-    'Fix what git reports: for an LFS object the store lacks, run `git lfs fetch` (godot-dev setup pulls them), then commit again.',
-  )
+  checkoutTree({
+    source: ws.root,
+    common: ws.commonDir,
+    index,
+    target: dir,
+    tree,
+    fix: 'Fix what git reports: for an LFS object the store lacks, run `git lfs fetch` (godot-dev setup pulls them), then commit again.',
+  })
   return tree
 }

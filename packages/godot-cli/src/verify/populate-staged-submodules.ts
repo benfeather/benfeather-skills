@@ -2,9 +2,9 @@ import { existsSync, lstatSync, realpathSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 import { assertContained } from './assert-contained.ts'
+import { checkoutTree } from './checkout-tree.ts'
 import { indexEntries } from './index-entries.ts'
 import { initStagedRepo } from './init-staged-repo.ts'
-import { seedLfs } from './seed-lfs.ts'
 import { stagedGit } from './staged-git.ts'
 
 /** Populates a gitlink from a local checkout's object store at the commit the index pins. */
@@ -14,8 +14,7 @@ function checkoutPinned(source: string, target: string, object: string, path: st
   const gitFolder = initStagedRepo(source, target)
   stagedGit(target, ['rev-parse', '--verify', `${object}^{commit}`], fix)
   writeFileSync(join(gitFolder, 'HEAD'), `${object}\n`)
-  seedLfs(source, common, target, object)
-  stagedGit(target, ['read-tree', '--reset', '-u', object], fix)
+  checkoutTree({ source, common, target, tree: object, fix })
 }
 
 /** Walks each snapshot repository, checking its links and materialising initialised submodules. */

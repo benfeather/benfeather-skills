@@ -1,7 +1,14 @@
 import { cleanEnv, ToolError } from 'dev-runtime'
 
+/** What a staged git call adds: variables on its clean environment, its input, and untrimmed output. */
+type StagedGitOptions = Readonly<{
+  env?: Readonly<Record<string, string>>
+  input?: string
+  raw?: boolean
+}>
+
 /**
- * Git's trimmed output for `args` in `cwd`, with `env` added to its clean environment.
+ * Git's output for `args` in `cwd`, trimmed unless `raw` (a `-z` listing keeps its edges).
  *
  * @throws ToolError GIT_FAILED naming git's own words and `fix`.
  */
@@ -9,7 +16,7 @@ export function stagedGit(
   cwd: string,
   args: readonly string[],
   fix: string,
-  env: Readonly<Record<string, string>> = {},
+  { env = {}, input, raw = false }: StagedGitOptions = {},
 ): string {
   const proc = Bun.spawnSync(['git', ...args], {
     cwd,
@@ -23,6 +30,7 @@ export function stagedGit(
       }),
       ...env,
     },
+    stdin: input === undefined ? 'ignore' : Buffer.from(input),
     stdout: 'pipe',
     stderr: 'pipe',
   })
@@ -32,5 +40,6 @@ export function stagedGit(
       `The gate could not build the staged tree it judges: git ${args.join(' ')} says ${proc.stderr.toString().trim() || 'nothing'}. ${fix} The working tree was not touched.`,
       { args, exitCode: proc.exitCode },
     )
-  return proc.stdout.toString().trim()
+  const output = proc.stdout.toString()
+  return raw ? output : output.trim()
 }

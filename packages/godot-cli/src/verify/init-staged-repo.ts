@@ -20,5 +20,8 @@ export function initStagedRepo(source: string, target: string): string {
   stagedGit(target, ['config', 'submodule.recurse', 'false'], fix)
   stagedGit(target, ['config', 'core.hooksPath', join(gitFolder, 'hooks')], fix)
   stagedGit(target, ['config', 'core.fsmonitor', 'false'], fix)
+  // restatIndex rewrites one plain, checksummed index file.
+  for (const key of ['core.splitIndex', 'index.skipHash', 'index.sparse'])
+    stagedGit(target, ['config', key, 'false'], fix)
   return gitFolder
 }

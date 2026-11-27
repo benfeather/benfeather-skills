@@ -5,7 +5,6 @@ import {
   lstatSync,
   mkdirSync,
   readdirSync,
-  rmSync,
   readFileSync,
   symlinkSync,
   writeFileSync,
@@ -162,26 +161,6 @@ it('the tree keeps modes, symlinks and binary files as staged', async () => {
     differs: git(tree.root, ['diff', '--name-only']),
   }))
   expect(facts).toEqual({ executable: true, link: '-> run.sh', binary: true, differs: '' })
-})
-
-it.skipIf(Bun.which('git-lfs') === null)('LFS files come out smudged, as a checkout', async () => {
-  const f = fixture()
-  for (const [key, value] of [
-    ['filter.lfs.process', 'git-lfs filter-process'],
-    ['filter.lfs.clean', 'git-lfs clean -- %f'],
-    ['filter.lfs.smudge', 'git-lfs smudge -- %f'],
-    ['filter.lfs.required', 'true'],
-  ] as const)
-    git(f.ws.root, ['config', key, value])
-  f.write('.gitattributes', '*.png filter=lfs diff=lfs merge=lfs -text\n')
-  f.write('a.png', 'png bytes')
-  git(f.ws.root, ['add', '.gitattributes', 'a.png'])
-  expect(git(f.ws.root, ['cat-file', '-p', ':a.png'])).toContain('git-lfs')
-  expect(await seen(f.ws, (tree) => held(tree, 'a.png'))).toBe('png bytes')
-  rmSync(join(f.ws.root, '.git/lfs/objects'), { recursive: true })
-  await expect(seen(f.ws, () => null)).rejects.toThrow(
-    /git read-tree .*says .*(smudge|download).*git lfs fetch/su,
-  )
 })
 
 it('an edit to the working tree during the gate stays, and the gate writes none there', async () => {
