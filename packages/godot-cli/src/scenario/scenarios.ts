@@ -1,4 +1,5 @@
 import { define, type Context } from '../core/operations.ts'
+import { godotRendered } from './godot-rendered.ts'
 import { planScenarios, replanner, scenarioPlans } from './plan-scenarios.ts'
 import { scenarioInput, runRender, type ScenarioInput } from './plan.ts'
 import { playScenarios, type Played } from './play.ts'
@@ -53,7 +54,7 @@ define({
     const toPlay = scenariosToPlay(ctx, input)
     if ('none' in toPlay)
       return Promise.resolve(input.plan ? [] : judgedPlay({ runs: [], reused: [] }, toPlay.none))
-    const named = { ...input, names: toPlay.names }
+    const named = godotRendered({ ...input, names: toPlay.names })
     return input.plan ? Promise.resolve(scenarioPlans(ctx, named)) : runScenarios(ctx, named)
   },
   text: scenarioText,
