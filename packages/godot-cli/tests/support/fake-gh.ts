@@ -21,7 +21,7 @@ const git = (cwd, ...rest) => {
   if (proc.exitCode !== 0) { console.error(proc.stderr.toString()); process.exit(1) }
   return proc.stdout.toString().trim()
 }
-const view = (p) => ({ number: p.number, url: p.url, labels: p.labels.map((name) => ({ name })), reviewDecision: p.reviewDecision, author: { login: p.author }, latestReviews: p.latestReviews })
+const view = (p) => ({ number: p.number, url: p.url, state: p.state, labels: p.labels.map((name) => ({ name })), reviewDecision: p.reviewDecision, author: { login: p.author }, latestReviews: p.latestReviews })
 // FAKE_GH_CLOSED lists the issues closed before the test, by number; closed.json, those it closes.
 const closedFile = join(dir, 'closed.json')
 const closed = existsSync(closedFile) ? JSON.parse(readFileSync(closedFile, 'utf8')) : []
@@ -50,7 +50,8 @@ if (args[0] === 'issue' && args[1] === 'close') {
 if (args[0] !== 'pr') { console.error('fake gh: no ' + args.join(' ')); process.exit(1) }
 switch (args[1]) {
   case 'list':
-    console.log(JSON.stringify(prs.filter((p) => p.state === 'OPEN' && p.head === flag('--head') && p.base === flag('--base')).map(view)))
+    // Newest first, as gh lists them; --state all lists every state, else the one named.
+    console.log(JSON.stringify(prs.filter((p) => (flag('--state') === 'all' || p.state === flag('--state').toUpperCase()) && p.head === flag('--head') && p.base === flag('--base')).toReversed().map(view)))
     break
   case 'create': {
     const number = prs.length + 1
@@ -86,7 +87,7 @@ switch (args[1]) {
 export interface FakePr {
   readonly number: number
   readonly url: string
-  readonly state: 'OPEN' | 'MERGED'
+  readonly state: 'OPEN' | 'CLOSED' | 'MERGED'
   readonly head: string
   readonly base: string
   readonly title: string

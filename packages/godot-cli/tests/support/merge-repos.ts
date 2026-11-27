@@ -140,11 +140,15 @@ export const merge = (
   return inProcess(r.root, 'merge', { branch: 'agent', ...input }, { ...r.env(set), ...extra })
 }
 /**
- * Each gh command line merge ran but its reads of the repository's settings (gh repo view, such as
- * the default branch it refuses as a source), in order: what it did or looked up on GitHub.
+ * Each gh command line merge ran but its lookups (gh repo view for the default branch it refuses as
+ * a source, gh pr list for the branch's PR), in order: what it did on GitHub.
  */
 export const ghCalls = (r: Repos): string[][] =>
-  r.gh.calls().filter(([noun, verb]) => !(noun === 'repo' && verb === 'view'))
+  r.gh
+    .calls()
+    .filter(
+      ([noun, verb]) => !(`${noun} ${verb}` === 'repo view' || `${noun} ${verb}` === 'pr list'),
+    )
 /** Each run of the worktree's godot-dev but its GUT step, as its arguments. */
 export const gateRuns = (r: Repos): string[] => {
   const log = join(r.f.dir, 'verify.log')

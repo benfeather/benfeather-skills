@@ -9,6 +9,7 @@ import { z } from 'zod'
 import { present } from '../../core/narrow.ts'
 import type { Context } from '../../core/operations.ts'
 import { prFields, type MergeInput, type MergeReport, type PullRequest } from './merge-target.ts'
+import { assertTargetUnmoved } from './merge-tip.ts'
 
 /** The label on a PR held for the human's approving review. */
 export const signOffLabel = 'ready-for-human'
@@ -67,42 +68,67 @@ export function defaultBranch(ctx: Context): string {
   return name
 }
 
-interface ListedPr {
-  readonly number: number
-  readonly url: string
-  readonly labels: readonly { readonly name: string }[]
-  /** Empty without a required review, as on a repository with no branch protection. */
-  readonly reviewDecision: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED' | '' | null
-  readonly author: { readonly login: string }
-  readonly latestReviews: readonly {
-    readonly author: { readonly login: string }
-    readonly state: string
-  }[]
-}
+const login = z.object({ login: z.string() }).readonly()
+const listedPr = z
+  .object({
+    number: z.number(),
+    url: z.string(),
+    state: z.enum(['OPEN', 'CLOSED', 'MERGED']),
+    labels: z.array(z.object({ name: z.string() }).readonly()).readonly(),
+    /** Empty without a required review, as on a repository with no branch protection. */
+    reviewDecision: z.enum(['APPROVED', 'CHANGES_REQUESTED', 'REVIEW_REQUIRED', '']).nullable(),
+    author: login,
+    latestReviews: z.array(z.object({ author: login, state: z.string() }).readonly()).readonly(),
+  })
+  .readonly()
+type ListedPr = z.infer<typeof listedPr>
 
 /** Approved: GitHub's review decision says so, or someone other than its author approved it. */
 const approved = (pr: ListedPr): boolean =>
   pr.reviewDecision === 'APPROVED' ||
   pr.latestReviews.some((r) => r.state === 'APPROVED' && r.author.login !== pr.author.login)
 
-function openPr(ctx: Context, report: MergeReport): PullRequest | null {
-  const listed = JSON.parse(
-    ghOk(ctx, [
-      'pr',
-      'list',
-      '--head',
-      report.branch,
-      '--base',
-      report.into,
-      '--state',
-      'open',
-      '--json',
-      'number,url,labels,reviewDecision,author,latestReviews',
-    ]),
-  ) as ListedPr[]
-  const found = listed[0]
-  if (found === undefined) return null
-  return {
+/** The branch's latest PR into the target: none, open, or merged. A closed one is refused. */
+export type FoundPr =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'open'; readonly pr: PullRequest }
+  | { readonly kind: 'merged'; readonly number: number }
+
+/**
+ * The branch's newest PR into the target, in any state. A PR closed without merging was closed by a
+ * human, so merge never opens another over it.
+ *
+ * @throws ToolError PR_CLOSED when the newest is closed without merging; GH_FAILED.
+ */
+export function findPr(ctx: Context, report: MergeReport): FoundPr {
+  const listed = z
+    .array(listedPr)
+    .parse(
+      JSON.parse(
+        ghOk(ctx, [
+          'pr',
+          'list',
+          '--head',
+          report.branch,
+          '--base',
+          report.into,
+          '--state',
+          'all',
+          '--json',
+          'number,url,state,labels,reviewDecision,author,latestReviews',
+        ]),
+      ),
+    )
+  const found = listed.toSorted((a, b) => b.number - a.number)[0]
+  if (found === undefined) return { kind: 'none' }
+  if (found.state === 'MERGED') return { kind: 'merged', number: found.number }
+  if (found.state === 'CLOSED')
+    throw new ToolError(
+      'PR_CLOSED',
+      `${report.branch}'s PR #${found.number} (${found.url}) into ${report.into} was closed without merging; nothing pushed. Merge opens no other PR over one a human closed: reopen it (gh pr reopen ${found.number}), then run merge ${report.branch} again.`,
+      { state: 'pr-closed', pr: found.number, url: found.url },
+    )
+  const pr = {
     number: found.number,
     url: found.url,
     created: false,
@@ -110,6 +136,7 @@ function openPr(ctx: Context, report: MergeReport): PullRequest | null {
     labels: found.labels.map((l) => l.name),
     approved: approved(found),
   }
+  return { kind: 'open', pr }
 }
 
 /** The issue's closing line: Fixes #n for an environment issue, as its fix's commit says. */
@@ -187,20 +214,17 @@ function requireFields(report: MergeReport, missing: readonly string[], open: Pu
     )
 }
 
+/** What ensurePr works from: the branch's open PR, if any, and whether this run rewrites it. */
+export type PrPlan = Readonly<{ open: PullRequest | null; revise: boolean }>
+
 /**
  * Refuses, before the gate, the smoke and the push, a run lacking a field the PR's body is written
  * from, when the branch has no open PR to take up, or the run rewrites it (revise).
  */
-export function checkPrFields(
-  ctx: Context,
-  input: MergeInput,
-  report: MergeReport,
-  revise: boolean,
-): void {
+export function checkPrFields(input: MergeInput, report: MergeReport, plan: PrPlan): void {
   const missing = missingFields(input)
-  if (missing.length === 0) return
-  const open = openPr(ctx, report)
-  if (open === null || revise) requireFields(report, missing, open)
+  if (missing.length > 0 && (plan.open === null || plan.revise))
+    requireFields(report, missing, plan.open)
 }
 
 /**
@@ -211,10 +235,10 @@ export function ensurePr(
   ctx: Context,
   input: MergeInput,
   report: MergeReport,
-  revise: boolean,
+  plan: PrPlan,
 ): MergeReport {
-  const found = openPr(ctx, report)
-  if (found !== null && !revise) return { ...report, pr: found }
+  const found = plan.open
+  if (found !== null && !plan.revise) return { ...report, pr: found }
   requireFields(report, missingFields(input), found)
   const title = present(input.title, 'a title')
   if (found !== null) {
@@ -256,8 +280,14 @@ export function awaitsHuman(pr: PullRequest): boolean {
   return pr.labels.includes(signOffLabel) && !pr.approved
 }
 
-/** Merges the PR with a merge commit, only if its head is still the commit pushed. */
+/**
+ * Merges the PR with a merge commit, only while the target's remote tip is still the one its checks
+ * ran against (assertTargetUnmoved) and its head is still the commit pushed.
+ *
+ * @throws ToolError TARGET_MOVED, as assertTargetUnmoved does; GH_FAILED.
+ */
 export function mergePr(ctx: Context, report: MergeReport): void {
+  assertTargetUnmoved(ctx.ws.root, report)
   ghOk(ctx, [
     'pr',
     'merge',

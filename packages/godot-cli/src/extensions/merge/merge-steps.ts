@@ -152,8 +152,13 @@ export async function fetchLanded(ctx: Context, report: MergeReport): Promise<Me
     )
   if (!succeeds(ctx.ws.root, ['merge-base', '--is-ancestor', report.branch, upstream(report)]))
     return null
-  const tip = git(ctx.ws.root, ['rev-parse', report.branch])
-  const target = git(ctx.ws.root, ['rev-parse', upstream(report)])
+  return landedReport(ctx.ws.root, report)
+}
+
+/** The report as already landed: the branch at its tip, the target at the remote's as fetched. */
+export function landedReport(root: string, report: MergeReport): MergeReport {
+  const tip = git(root, ['rev-parse', report.branch])
+  const target = git(root, ['rev-parse', upstream(report)])
   return { ...report, update: { state: 'already landed', from: tip, to: tip, target } }
 }
 
