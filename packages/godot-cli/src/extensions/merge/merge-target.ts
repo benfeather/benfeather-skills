@@ -1,6 +1,6 @@
 import { git, ToolError, type Workspace } from 'dev-runtime'
 
-import { projectFolder, workspace } from '../../core/context.ts'
+import { subfolderRefusal, workspace } from '../../core/context.ts'
 import type { TestVerdict } from '../../game-tests/test-verdict.ts'
 import type { StorePrune } from '../../jobs/retention.ts'
 import type { VerdictData } from '../../verdict/verdict.ts'
@@ -180,12 +180,8 @@ export interface MergeTarget {
  */
 export function landingCheckout(ws: Workspace, into: string | undefined): Workspace {
   if (ws.gitRoot === null) throw new ToolError('GIT_REQUIRED', 'merge needs a Git repository.')
-  if (ws.gitRoot !== ws.root)
-    throw new ToolError(
-      'PROJECT_IN_SUBFOLDER',
-      `merge reads each worktree's project at the worktree's root, and this project lies in ${projectFolder(ws)} of its repository (${ws.gitRoot}): land the branch with git and gh instead.`,
-      { gitRoot: ws.gitRoot },
-    )
+  const refusal = subfolderRefusal(ws, 'merge', 'Land the branch with git and gh instead.')
+  if (refusal !== undefined) throw refusal
   if (into === undefined || into === '') {
     if (ws.isWorktree)
       throw new ToolError(

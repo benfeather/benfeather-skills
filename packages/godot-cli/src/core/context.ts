@@ -57,6 +57,22 @@ export function workspace(cwd = process.cwd()): Workspace {
 export const projectFolder = (ws: Workspace): string =>
   ws.gitRoot === null ? '' : relative(ws.gitRoot, ws.root)
 
+/**
+ * The PROJECT_IN_SUBFOLDER refusal of `what` for a project in a subfolder of its repository, which
+ * godot-dev doesn't support yet; undefined for a project at its repository's root or outside git.
+ *
+ * @param what - The operation or step refused, as the message names it.
+ * @param instead - What to do instead, appended to the message.
+ */
+export function subfolderRefusal(ws: Workspace, what: string, instead = ''): ToolError | undefined {
+  if (ws.gitRoot === null || ws.gitRoot === ws.root) return undefined
+  return new ToolError(
+    'PROJECT_IN_SUBFOLDER',
+    `${what} needs the project at its repository's root, and this one lies in ${projectFolder(ws)}/ of ${ws.gitRoot}: godot-dev does not support a project in a subfolder of its repository yet (benfeather/dotfiles#321).${instead === '' ? '' : ` ${instead}`}`,
+    { gitRoot: ws.gitRoot, projectFolder: projectFolder(ws) },
+  )
+}
+
 // Validate both lexical containment and the nearest real ancestor, including new output files.
 export function localPath(ws: Workspace, path: string, mustExist = false): string {
   const full = resolve(ws.root, path.replace(/^res:\/\//u, ''))
