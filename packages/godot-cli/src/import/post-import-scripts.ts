@@ -1,10 +1,9 @@
 // Post-import scripts: an EditorScenePostImport a .import file names in import_script/path. Godot
 // keys a reimport on the source and its .import params, never the script's contents, so godot-dev
-// records each script's hash, its preloads' included, and reimports the sources whose script changed
-// since, however it changed (pulled, merged or edited in place). A hash is planned before an import
-// and recorded only once that import wrote each of the script's sources valid output of its own.
+// records a hash of each script and its Godot-resolved dependencies. It records a hash only after
+// an import writes fresh output for every source and the input files still match the snapshot.
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 import { files, type Workspace } from 'dev-runtime'
@@ -12,23 +11,27 @@ import { z } from 'zod'
 
 import { hiddenFromImport } from '../change/place.ts'
 import { stateFolder } from '../core/context.ts'
-import { preloadClosure } from './script-preloads.ts'
+import { sourceIdentity } from './source-snapshot.ts'
 
-/**
- * A post-import script, the sources using it, and its hash when planned: an import that leaves each
- * source valid output records that hash, never one taken later, so a change made meanwhile stays
- * pending.
- */
+/** A post-import script and the sources that must be reimported when it changes. */
 export type ScriptChange = {
   /** The script, as the .import files name it (res://...). */
   readonly script: string
   /** The sources whose .import files name it, by their path in the checkout. */
   readonly sources: readonly string[]
-  /** The hash of the script and its preloads when planned (hashOf). */
-  readonly hash: string
 }
 
-const record = z.record(z.string(), z.string())
+const resourcePath = z.string().refine(
+  (path) =>
+    path.startsWith('res://') &&
+    path
+      .slice('res://'.length)
+      .split('/')
+      .every((part) => part !== '' && part !== '.' && part !== '..'),
+)
+const scriptRecord = z.object({ hash: z.string(), dependencies: z.array(resourcePath) })
+const record = z.record(resourcePath, scriptRecord)
+type ScriptRecord = z.infer<typeof scriptRecord>
 
 /** Where a checkout keeps each post-import script's hash at its last import. */
 const recordPath = (root: string): string => join(stateFolder(root), 'post-import-scripts.json')
@@ -41,27 +44,28 @@ function scriptUsers(ws: Workspace): Map<string, string[]> {
     if (!path.endsWith('.import') || hiddenFromImport(ws, path, memo)) continue
     const text = readFileSync(join(ws.root, path), 'utf8')
     const script = /^import_script\/path="(res:\/\/[^"]+)"/mu.exec(text)?.[1]
-    if (script === undefined) continue
+    if (script === undefined || !resourcePath.safeParse(script).success) continue
     users.set(script, [...(users.get(script) ?? []), path.slice(0, -'.import'.length)])
   }
   return users
 }
 
-/**
- * The sha256 of the script and, by path, each file it preloads (preloadClosure), so editing a
- * helper it preloads changes it too; 'missing' when the checkout lacks the script.
- */
-function hashOf(ws: Workspace, script: string): string {
-  const file = join(ws.root, script.slice('res://'.length))
-  if (!existsSync(file)) return 'missing'
-  const hash = createHash('sha256').update(readFileSync(file))
-  for (const path of preloadClosure(ws, script))
-    hash.update(`\0${path}\0`).update(readFileSync(join(ws.root, path.slice('res://'.length))))
+/** Hashes each resolved project path and its bytes. A missing file makes the record stale. */
+function hashOf(root: string, paths: readonly string[]): string | undefined {
+  const hash = createHash('sha256')
+  for (const path of paths) {
+    try {
+      const bytes = readFileSync(join(root, path.slice('res://'.length)))
+      hash.update(JSON.stringify([path, bytes.length])).update(bytes)
+    } catch {
+      return undefined
+    }
+  }
   return hash.digest('hex')
 }
 
-/** The hashes recorded at a checkout's last import; none when it has no readable record. */
-function recorded(root: string): Readonly<Record<string, string>> {
+/** The last import's records. A checkout with a hash-only legacy record is resolved afresh. */
+function recorded(root: string): Readonly<Record<string, ScriptRecord>> {
   try {
     return record.parse(JSON.parse(readFileSync(recordPath(root), 'utf8')))
   } catch {
@@ -69,77 +73,80 @@ function recorded(root: string): Readonly<Record<string, string>> {
   }
 }
 
-/**
- * Every post-import script the checkout's .import files name, with the sources using it and its
- * hash now, in the order the .import files first name it.
- *
- * @param ws - The checkout to import.
- */
-export function postImportScripts(ws: Workspace): ScriptChange[] {
-  return [...scriptUsers(ws)].map(([script, sources]) => ({
-    script,
-    sources,
-    hash: hashOf(ws, script),
-  }))
-}
-
-/**
- * The post-import scripts whose contents differ from those the cache was imported with, each with
- * the sources that use it. A script with no recorded hash counts as changed: nothing says which
- * version the cache holds.
- *
- * @param ws - The checkout to import.
- * @param recordRoot - The checkout whose import made the cache, and so holds its record: this one,
- *   or the checkout a seeded cache came from.
- * @param scripts - The checkout's scripts, when the caller has hashed them (postImportScripts).
- * @returns Each changed script, in the order the .import files first name it.
- */
-export function changedPostImportScripts(
-  ws: Workspace,
-  recordRoot: string = ws.root,
-  scripts: readonly ScriptChange[] = postImportScripts(ws),
-): ScriptChange[] {
-  const hashes = recorded(recordRoot)
-  return scripts.filter(({ script, hash }) => hashes[script] !== hash)
-}
-
-/** The scripts an import may record, as planned before it ran. */
+/** The unchanged records to carry from the cache's checkout and the scripts to reimport. */
 export type ScriptRecordPlan = {
-  /** Every post-import script with its hash at planning. */
-  readonly planned: readonly ScriptChange[]
-  /**
-   * The planned scripts this import reimports, whose hashes it records only on fresh valid output
-   * of each source; the rest are unchanged against the cache's record, which carries over.
-   */
+  readonly unchanged: ReadonlyMap<string, ScriptRecord>
   readonly recording: readonly ScriptChange[]
 }
 
-/**
- * Records each recording script's planned hash whose sources the import just run gave fresh valid
- * output (`fresh`), and carries over each unchanged script's, keeping every other record as it
- * was.
- *
- * @param ws - The checkout just imported.
- * @param plan - The scripts as planned before the import.
- * @param fresh - Whether the import wrote a source valid output of its own (freshImport).
- * @returns The scripts recorded, and those left pending, a source of each without fresh output.
- */
+/** Compares this checkout's files against the records that belong to the input cache. */
+export function planPostImportScripts(ws: Workspace, recordRoot: string): ScriptRecordPlan {
+  const previous = recorded(recordRoot)
+  const unchanged = new Map<string, ScriptRecord>()
+  const recording: ScriptChange[] = []
+  for (const [script, sources] of scriptUsers(ws)) {
+    const entry = previous[script]
+    if (entry !== undefined && hashOf(ws.root, [script, ...entry.dependencies]) === entry.hash)
+      unchanged.set(script, entry)
+    else recording.push({ script, sources })
+  }
+  return { unchanged, recording }
+}
+
+/** Lists hooks with no record or with changes to the hook or any of its recorded dependencies. */
+export function changedPostImportScripts(ws: Workspace): readonly ScriptChange[] {
+  return planPostImportScripts(ws, ws.root).recording
+}
+
+/** Hashes the resolved inputs only if they still match the pre-import snapshot. */
+function resolvedRecord(
+  project: string,
+  before: ReadonlyMap<string, string>,
+  script: string,
+  resolved: readonly string[],
+): ScriptRecord | undefined {
+  const paths = [script, ...resolved]
+  const uidFiles = paths.map((path) => `${path}.uid`).filter((path) => before.has(path))
+  const dependencies = [...resolved, ...uidFiles].toSorted()
+  const hash = hashOf(project, [script, ...dependencies])
+  if (hash === undefined) return undefined
+  const stable = [...paths, ...uidFiles].every((path) => {
+    const identity = before.get(path)
+    return (
+      identity !== undefined &&
+      identity === sourceIdentity(join(project, path.slice('res://'.length)))
+    )
+  })
+  return stable ? { hash, dependencies } : undefined
+}
+
+/** Records the resolved inputs of hooks whose import used unchanged inputs and wrote fresh output. */
 export function commitPostImportScripts(
   ws: Workspace,
   plan: ScriptRecordPlan,
-  fresh: (source: string) => boolean,
-): { readonly committed: readonly string[]; readonly pending: readonly ScriptChange[] } {
-  const valid = plan.recording.filter(({ sources }) => sources.every((source) => fresh(source)))
-  const unchanged = plan.planned.filter((change) => !plan.recording.includes(change))
-  const hashes = { ...recorded(ws.root) }
-  for (const { script, hash } of [...unchanged, ...valid]) hashes[script] = hash
+  inputs: {
+    readonly project: string
+    readonly before: ReadonlyMap<string, string>
+    readonly resolved: ReadonlyMap<string, readonly string[]>
+    readonly fresh: (source: string) => boolean
+  },
+): readonly ScriptChange[] {
+  const records = Object.fromEntries(plan.unchanged)
+  const pending: ScriptChange[] = []
+  for (const change of plan.recording) {
+    const { script, sources } = change
+    const dependencies = inputs.resolved.get(script)
+    const entry =
+      dependencies !== undefined && sources.every((source) => inputs.fresh(source))
+        ? resolvedRecord(inputs.project, inputs.before, script, dependencies)
+        : undefined
+    if (entry === undefined) pending.push(change)
+    else records[script] = entry
+  }
   const path = recordPath(ws.root)
   mkdirSync(dirname(path), { recursive: true })
-  writeFileSync(path, `${JSON.stringify(hashes, null, 2)}\n`)
-  return {
-    committed: valid.map(({ script }) => script),
-    pending: plan.recording.filter((change) => !valid.includes(change)),
-  }
+  writeFileSync(path, `${JSON.stringify(records, null, 2)}\n`)
+  return pending
 }
 
 /**

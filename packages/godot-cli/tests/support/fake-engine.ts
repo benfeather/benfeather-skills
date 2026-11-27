@@ -113,6 +113,12 @@ const reimportBranch = `    (cd "$project" && find -L . -name '*.import' -not -p
     done
 `
 
+// A hook without dependencies, reported by the engine resolver.
+const postImportBranch = `  *resolve_post_import.gd)
+    "${process.execPath}" -e 'const request = await Bun.file(process.argv[1]).json(); await Bun.write(process.argv[2], JSON.stringify(Object.fromEntries(request.scripts.map((script) => [script, { dependencies: [] }]))))' "$request" "$last"
+    exit $? ;;
+`
+
 /**
  * Writes a stand-in engine to .tmp/godot under root and returns its path: a version, an import that
  * writes the class cache and reimports each invalidated source (reimportBranch), warning settings,
@@ -144,10 +150,10 @@ case "$*" in
   *--version*) echo 4.7.0.stable; exit 0 ;;
 esac
 all="$*"
-project=; script=; last=; gut_tests=; gut_xml=; scripts=; gut_only=
+request=; project=; script=; last=; gut_tests=; gut_xml=; scripts=; gut_only=
 while [ $# -gt 0 ]; do
   case "$1" in --path) project=$2; shift ;; -s|--script) script=$2; shift ;; -gtest=*) gut_tests=\${1#-gtest=} ;; -gjunit_xml_file=*) gut_xml=\${1#-gjunit_xml_file=} ;; -gunit_test_name=*) gut_only=\${1#-gunit_test_name=} ;; res://*.gd) scripts="$scripts \${1#res://}" ;; esac
-  last=$1
+  request=$last; last=$1
   shift
 done
 # engine run's runner loads the script it names once the autoloads are up.
@@ -158,7 +164,7 @@ case "$script" in
     mkdir -p "$project/.godot/imported"; cp "$project/fresh_cache.cfg" "$project/.godot/global_script_class_cache.cfg"
     if [ -d "$project/fresh_imports" ]; then cp -r "$project/fresh_imports/." "$project/.godot/imported/"; fi
 ${reimportBranch}    exit 0 ;;
-  *warnings_as_errors.gd) echo '[debug]' > "$last"; exit 0 ;;
+${postImportBranch}  *warnings_as_errors.gd) echo '[debug]' > "$last"; exit 0 ;;
   *type_check.gd)
     if [ -e "$project/compile_fail" ]; then echo 'SCRIPT ERROR: Parse Error: broken'; echo 'WARNING: ObjectDB instances leaked at exit (run with --verbose for details).'; exit 1; fi
     for name in $scripts; do

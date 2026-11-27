@@ -16,7 +16,7 @@ import { ToolError } from 'dev-runtime'
 import { config, helperRoot } from '../core/config.ts'
 import type { Context } from '../core/operations.ts'
 import { firstNames, importInEditor, refuseEditorOwnedCache } from '../import/editor-owned.ts'
-import { bringBackImport, planImport, restoreInvalidImports, runImport } from '../import/run.ts'
+import { planImport, restoreInvalidImports, runImport } from '../import/run.ts'
 import { importCacheDrift } from '../import/state.ts'
 import { requireSetup } from '../setup/state.ts'
 import { fillPinned, leftOut } from './pinned-project.ts'
@@ -123,8 +123,12 @@ export async function importProject(
     // Godot writes .import files through the private project's links.
     const restored = restoreInvalidImports(ctx.ws).length
     const plan = planImport(ctx, project, staleAssets)
-    const { attempts, warnings, warningCount } = await runImport(ctx, project, plan)
-    const pending = bringBackImport(ctx.ws, project, plan, notEditorLayout)
+    const { attempts, warnings, warningCount, pending } = await runImport(
+      ctx,
+      project,
+      plan,
+      notEditorLayout,
+    )
     return {
       imported: true,
       ...pending,

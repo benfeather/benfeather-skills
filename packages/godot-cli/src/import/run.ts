@@ -1,17 +1,14 @@
-import { constants, cpSync, existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { changeSet, git, ToolError, type ProcessResult, type Workspace } from 'dev-runtime'
 
 import { engine } from '../core/environment.ts'
 import { type Context, jobOf } from '../core/operations.ts'
-import { freshImport, snapshotImports, type ImportSnapshot } from './import-output.ts'
+import { bringBackImport, snapshotRecording, type RecordingSnapshot } from './import-recording.ts'
 import { describeImportMessages, readImportLog, type ImportLog, type ImportMessage } from './log.ts'
 import {
-  changedPostImportScripts,
-  commitPostImportScripts,
-  pendingReport,
-  postImportScripts,
+  planPostImportScripts,
   type PendingReport,
   type ScriptChange,
   type ScriptRecordPlan,
@@ -42,18 +39,17 @@ export function restoreInvalidImports(ws: Workspace): string[] {
 }
 
 /** What a private import reimports, how long each attempt may take, and the cache it starts from. */
-export type ImportPlan = ScriptRecordPlan & {
-  /** The assets each attempt invalidates first, so Godot reimports them. */
-  readonly assets: readonly string[]
-  /** How long one attempt may run, in milliseconds. */
-  readonly timeoutMs: number
-  /** The checkout whose cache seeded an empty one, when one did. */
-  readonly seededFrom?: string
-  /** The post-import scripts changed since the cache's import, whose sources are among assets. */
-  readonly scripts: readonly ScriptChange[]
-  /** The recording scripts' sources' import files before the import, which it must rewrite. */
-  readonly before: ImportSnapshot
-}
+export type ImportPlan = ScriptRecordPlan &
+  RecordingSnapshot & {
+    /** The assets each attempt invalidates first, so Godot reimports them. */
+    readonly assets: readonly string[]
+    /** How long one attempt may run, in milliseconds. */
+    readonly timeoutMs: number
+    /** The checkout whose cache seeded an empty one, when one did. */
+    readonly seededFrom?: string
+    /** The post-import scripts changed since the cache's import, whose sources are among assets. */
+    readonly scripts: readonly ScriptChange[]
+  }
 
 const importTimeoutMs = 180_000
 const coldImportTimeoutMs = 600_000
@@ -75,29 +71,25 @@ export function planImport(
 ): ImportPlan {
   const cold = emptyImportCache(ctx.ws.root)
   const seededFrom = cold ? seedImportCache(ctx.ws, project) : undefined
-  const planned = postImportScripts(ctx.ws)
-  const recordOf = (recording: readonly ScriptChange[]) => ({
-    planned,
-    recording,
-    before: snapshotImports(
-      project,
-      recording.flatMap(({ sources }) => sources),
-    ),
-  })
-  if (seededFrom !== undefined) {
-    const scripts = changedPostImportScripts(ctx.ws, seededFrom, planned)
-    const assets = withScriptSources(staleImports(ctx.ws, project), scripts)
-    return { assets, timeoutMs: importTimeoutMs, seededFrom, scripts, ...recordOf(scripts) }
+  const scriptPlan = planPostImportScripts(ctx.ws, seededFrom ?? ctx.ws.root)
+  const { recording } = scriptPlan
+  const inputs = { ...scriptPlan, ...snapshotRecording(project, recording) }
+  // A cold import imports everything, so no script change adds to it.
+  if (cold && seededFrom === undefined)
+    return { assets: [], timeoutMs: coldImportTimeoutMs, scripts: [], ...inputs }
+  const stale =
+    seededFrom === undefined ? (staleAssets ?? staleImports(ctx.ws)) : staleImports(ctx.ws, project)
+  return {
+    assets: withScriptSources(stale, recording),
+    timeoutMs: importTimeoutMs,
+    ...(seededFrom === undefined ? {} : { seededFrom }),
+    scripts: recording,
+    ...inputs,
   }
-  // A cold import imports every source, so no script change adds to it, and records each script.
-  if (cold) return { assets: [], timeoutMs: coldImportTimeoutMs, scripts: [], ...recordOf(planned) }
-  const scripts = changedPostImportScripts(ctx.ws, ctx.ws.root, planned)
-  const assets = withScriptSources(staleAssets ?? staleImports(ctx.ws), scripts)
-  return { assets, timeoutMs: importTimeoutMs, scripts, ...recordOf(scripts) }
 }
 
 /** How a private import went: the attempt that passed, and the warnings it logged. */
-export type ImportOutcome = {
+type ImportOutcome = {
   readonly attempts: number
   /** The first of the model-dependency errors it logged. */
   readonly warnings: readonly ImportMessage[]
@@ -165,7 +157,7 @@ function failedAttempt(
  * @throws ToolError IMPORT_FAILED, naming the last attempt's reason, with each attempt's in
  *   details.
  */
-export async function runImport(
+async function attemptImport(
   ctx: Context,
   project: string,
   plan: ImportPlan,
@@ -197,33 +189,14 @@ export async function runImport(
   )
 }
 
-const invalidAfterImport =
-  "The import wrote some of their sources no output of its own (Godot marked them valid=false, kept their old output, as when _post_import() returns null, or left it missing): read the import's errors, make the post-import script return the scene, then run godot-dev import again."
-
-/**
- * Copies a passed private import's cache back into the checkout, then records each planned
- * post-import script whose sources it wrote fresh valid output (commitPostImportScripts,
- * freshImport), so the next import reimports only what changes after the plan, and what this one
- * failed.
- *
- * @param ws - The checkout imported.
- * @param project - The private project the import ran in.
- * @param plan - The import's plan, whose planned hashes are recorded.
- * @param filter - Which of the cache's files to copy back.
- * @returns The scripts left pending, a source of each without fresh output, with the fix.
- */
-export function bringBackImport(
-  ws: Workspace,
+/** Runs the private import and publishes its cache and verified hook records on success. */
+export async function runImport(
+  ctx: Context,
   project: string,
   plan: ImportPlan,
   filter: (source: string) => boolean,
-): PendingReport {
-  cpSync(join(project, '.godot'), join(ws.root, '.godot'), {
-    recursive: true,
-    mode: constants.COPYFILE_FICLONE,
-    preserveTimestamps: true,
-    filter,
-  })
-  const fresh = (source: string) => freshImport(project, source, plan.before)
-  return pendingReport(commitPostImportScripts(ws, plan, fresh).pending, invalidAfterImport)
+): Promise<ImportOutcome & { readonly pending: PendingReport }> {
+  const result = await attemptImport(ctx, project, plan)
+  const pending = await bringBackImport(ctx, project, plan, filter)
+  return { ...result, pending }
 }

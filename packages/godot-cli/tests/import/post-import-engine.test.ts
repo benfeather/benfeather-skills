@@ -5,6 +5,7 @@ import { expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import { changedPostImportScripts } from '../../src/import/post-import-scripts.ts'
+import { importReadiness } from '../../src/import/state.ts'
 import '../../src/registry.ts'
 import { isolation, useFixtures } from '../support/fixtures.ts'
 import { importedSceneBytes } from '../support/imported-scene.ts'
@@ -40,6 +41,7 @@ const project = {
   'model.gltf.import': `[remap]\n\nimporter="scene"\ntype="PackedScene"\n\n[params]\n\nimport_script/path="${importScript}"\n`,
   'legs_import.gd': postImport(['\tscene.set_meta(&"tag", Names.TAG)', '\treturn scene']),
   'lib/names.gd': 'const TAG := "first_tag"\n',
+  'lib/uid.gd.uid': 'uid://c4hf0yrlgrdtk\n',
 }
 
 /** Which of the tags the imported scene's artifact holds. */
@@ -48,17 +50,46 @@ function importedTags(root: string): string[] {
   return ['first_tag', 'second_tag', 'third_tag'].filter((tag) => scene.includes(tag))
 }
 
-it.skipIf(!canRun)(
-  'editing a helper the post-import script preloads reimports its scene with the new value',
-  async () => {
-    const f = fixtures(project)
+const helperForms = [
+  { path: 'lib/names.gd', expression: '"res://lib/names.gd"' },
+  { path: 'lib/inherited.gd', expression: '"res://lib/relay.gd"' },
+  { path: 'lib/escaped.gd', expression: String.raw`"res://lib/\u0065scaped.gd"` },
+  { path: 'lib/formatted.gd', expression: '"res://lib/%s.gd" % "formatted"' },
+  { path: 'lib/qualified.gd', expression: 'Paths.HELPER_PATH' },
+  { path: 'lib/uid.gd', expression: '"uid://c4hf0yrlgrdtk"' },
+]
+
+it.skipIf(!canRun).each(helperForms)(
+  'editing only $path makes its scene stale and reimports it with the new value',
+  async ({ path, expression }) => {
+    const hook = project['legs_import.gd'].replace(
+      'const Names = preload("res://lib/names.gd")',
+      [
+        'const Paths = preload("res://lib/paths.gd")',
+        'const HELPER_PATH: String = "res://lib/names.gd"',
+        `const Names = preload(${expression})`,
+      ].join('\n'),
+    )
+    const f = fixtures({
+      ...project,
+      'legs_import.gd': hook,
+      'lib/relay.gd': 'extends "res://lib/inherited.gd"\n',
+      'lib/paths.gd': 'const HELPER_PATH: String = "res://lib/qualified.gd"\n',
+      [path]: 'const TAG := "first_tag"\n',
+    })
     expect((await execute('import', {}, f.ws.root)).error).toBeNull()
     expect(importedTags(f.ws.root)).toEqual(['first_tag'])
-    f.write('lib/names.gd', 'const TAG := "second_tag"\n')
+    expect(importReadiness(f.ws)).toMatchObject({ ready: true })
+
+    f.write(path, 'const TAG := "second_tag"\n')
+    expect(importReadiness(f.ws)).toMatchObject({
+      ready: false,
+      postImportScripts: [importScript],
+    })
     const again = await execute('import', {}, f.ws.root)
     expect(again.data).toMatchObject({ postImportScripts: [{ script: importScript }] })
     expect(importedTags(f.ws.root)).toEqual(['second_tag'])
-    expect(changedPostImportScripts(f.ws)).toEqual([])
+    expect(importReadiness(f.ws)).toMatchObject({ ready: true })
   },
   120_000,
 )

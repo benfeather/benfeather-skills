@@ -1,6 +1,5 @@
 // A post-import script changed since the last import makes import reimport the sources that use it,
 // however it changed: Godot itself keys a reimport on the source and its .import params only.
-import { createHash } from 'node:crypto'
 import { join, relative } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
@@ -8,11 +7,7 @@ import { afterEach, expect, it } from 'vitest'
 import { stateFolder } from '../../src/core/context.ts'
 import type { Context } from '../../src/core/operations.ts'
 import { importProject } from '../../src/engine/godot.ts'
-import {
-  changedPostImportScripts,
-  commitPostImportScripts,
-  postImportScripts,
-} from '../../src/import/post-import-scripts.ts'
+import { changedPostImportScripts } from '../../src/import/post-import-scripts.ts'
 import { planImport } from '../../src/import/run.ts'
 import { isolation } from '../support/fixtures.ts'
 import {
@@ -38,32 +33,13 @@ it('a script with no recorded hash counts as changed, with every source that use
   ])
 })
 
-it('a change to a file the script preloads, directly or through a helper, changes the script', () => {
+it('a hash-only legacy record is pending until Godot resolves its dependencies', () => {
   const f = checkout()
-  f.write(
-    'legs_import.gd',
-    'extends EditorScenePostImport\nconst Bones = preload("lib/bones.gd")\n',
-  )
-  f.write('lib/bones.gd', 'const Names = preload("res://lib/names.gd")\n')
-  f.write('lib/names.gd', 'const LEFT := "L"\n')
-  const all = postImportScripts(f.ws)
-  commitPostImportScripts(f.ws, { planned: all, recording: all }, () => true)
-  expect(changedPostImportScripts(f.ws)).toEqual([])
-  f.write('lib/names.gd', 'const LEFT := "Left"\n')
-  expect(changedPostImportScripts(f.ws).map((change) => change.script)).toEqual([script])
-})
-
-it('a script whose only preload is commented out keeps the hash of its own bytes', () => {
-  const f = checkout()
-  const text = 'extends EditorScenePostImport\n# const Bones = preload("lib/bones.gd")\n'
-  f.write('legs_import.gd', text)
-  f.write('lib/bones.gd', 'extends Node\n')
-  const own = createHash('sha256').update(text).digest('hex')
   f.write(
     relative(f.ws.root, join(stateFolder(f.ws.root), 'post-import-scripts.json')),
-    JSON.stringify({ [script]: own }),
+    JSON.stringify({ [script]: 'legacy' }),
   )
-  expect(changedPostImportScripts(f.ws)).toEqual([])
+  expect(changedPostImportScripts(f.ws).map((change) => change.script)).toEqual([script])
 })
 
 it("a warm cache's import plan reimports the sources of a changed script, and no others", () => {
