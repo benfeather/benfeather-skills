@@ -17,7 +17,6 @@ godot-dev job start "scenario run" -- --since master            # play what scen
 godot-dev scene shot levels/arena.tscn --camera Camera --sheet
 godot-dev scene clips player/rig.glb --clip walk --bone Hips   # a clip's tracks and root travel
 godot-dev image stats shot.png --region lamp=400,300,500,360    # a region's colour, by numbers
-godot-dev assets glb info props/crate.glb                       # a GLB's contents, no engine
 godot-dev assets run tools/converters/bones.py -- --out a.glb   # a converter from assets.converters
 godot-dev help            # every command; `<command> --help` is its documentation
 godot-dev selftest        # godot-dev's own commands against this machine's Godot
@@ -27,9 +26,11 @@ godot-dev selftest        # godot-dev's own commands against this machine's Godo
 
 `assets run` runs a converter from the folder `assets.converters` names: a GDScript one in a headless Godot, a Python one as `python3 -I`. A Python converter that imports one of Blender's modules (`bpy`, `bpy_extras`, `bmesh`, `mathutils`) or blender-dev's `blendkit`, on a line of its own (`import bmesh`, `from bpy import data`), runs through `blender-dev run` instead, so it takes blender-dev's engine slot, memory cap and GPU rules; a run that fails fails with blender-dev's error code. Without blender-dev on the PATH it fails `BLENDER_DEV_NOT_FOUND`, naming the `blender-dev run` command to use.
 
+GLBs aren't godot-dev's to read or edit ([#359](https://github.com/benfeather/dotfiles/issues/359)): `blender-dev inspect` reads one, and the godot skill's `scripts/glb_json.py` rewrites its glTF JSON.
+
 ### Outputs
 
-An output is a file or folder an operation writes where its caller asks: `image sheet --out`, `image crop --out`, `image diff --heatmap`, `scene shot`, `scene movie`, `scene trace`, `scenario run --out` and `--video`, `image compare-builds`, the `assets glb` edits' `--out` and `merge`'s evidence copy. One module, `src/output/`, resolves each, and the same rules hold for all of them:
+An output is a file or folder an operation writes where its caller asks: `image sheet --out`, `image crop --out`, `image diff --heatmap`, `scene shot`, `scene movie`, `scene trace`, `scenario run --out` and `--video`, `image compare-builds` and `merge`'s evidence copy. One module, `src/output/`, resolves each, and the same rules hold for all of them:
 
 - An output beside a list of inputs is a flag, never a positional word, so a shell glob names only inputs: `image sheet --out .tmp/sheet.png .tmp/shots/*.png`. Given no `--out`, `image sheet` writes `sheet.png` in its job's folder and names the path; it refuses an `--out` that is one of its images (`OUTPUT_IS_IMAGE`).
 - A file output asked as a folder (ending in `/`, an existing folder, or a path with no extension) writes its default name inside it (`sheet.png`, `crop.png`, `heatmap.png`, `trace.csv`, `<scenario>.mp4`). The result and its text name the final path.

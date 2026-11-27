@@ -20,7 +20,7 @@ const pointerHeader = 'version https://git-lfs.github.com/spec/v1\n'
 const pointerLimit = 1024
 
 /** Whether a file's bytes (or its first bytes) are a Git LFS pointer, not the content it stands for. */
-export function isLfsPointer(bytes: Buffer): boolean {
+function isLfsPointer(bytes: Buffer): boolean {
   return (
     bytes.length >= pointerHeader.length &&
     bytes.length < pointerLimit &&
