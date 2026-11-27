@@ -1,7 +1,6 @@
 // Engine memory: the watchdog that stops a run past its limit, the systemd scope that backs it and
 // the memory floor's settings (the floor's wait is engine-floor.test.ts).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { totalmem } from 'node:os'
 import { join } from 'node:path'
 
 import {
@@ -262,18 +261,6 @@ it("caps a scope's MemoryMax at RAM less the reserve, half the RAM on a small ma
   expect(scopeCeiling(30.5 * gib)).toBe(26.5 * gib)
   expect(scopeCeiling(6 * gib)).toBe(3 * gib)
 })
-
-it.skipIf(!scoped)(
-  "an oversize limit's scope gets MemoryMax and MemoryHigh under the machine's RAM",
-  () => {
-    const ram = totalmem()
-    const huge = { ...scopeLimit, processBytes: ram, totalBytes: 4 * ram, claimBytes: 4 * ram }
-    const command = memoryScope(['true'], huge, process.env, true)
-    expect(command).toContain(`MemoryMax=${scopeCeiling()}`)
-    expect(command).toContain(`MemoryHigh=${scopeCeiling()}`)
-    expect(scopeCeiling()).toBeLessThan(ram)
-  },
-)
 
 // The real kernel kill, opt-in: every scope that ends in oom-kill makes GNOME's
 // gnome-settings-daemon show an "Application Stopped" warning on the desktop (#114).

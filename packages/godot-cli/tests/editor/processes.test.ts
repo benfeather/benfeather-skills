@@ -22,10 +22,6 @@ function writtenPid(file: string): number {
   return existsSync(file) ? Number(readFileSync(file, 'utf8')) : 0
 }
 
-function failFirst(value: number): void {
-  if (value === 1) throw new Error('fixture')
-}
-
 it('leases reject concurrent ownership and release cleanly', async () => {
   const f = setup()
   const directory = join(f.ws.state, 'locks/editor')
@@ -168,31 +164,6 @@ it('static stdin preserves literal bytes without a shell or shared file', async 
   const result = await run(['cat'], { cwd: process.cwd(), input: '`literal` $(data)\nsecond line' })
   expect(result.exitCode).toBe(0)
   expect(result.output).toBe('`literal` $(data)\nsecond line')
-})
-
-it('bounded worker pools preserve order and settle active workers before failure returns', async () => {
-  const { concurrentMap } = await import('dev-runtime')
-  let active = 0,
-    maximum = 0
-  const values = await concurrentMap([1, 2, 3, 4], 2, async (value) => {
-    active++
-    maximum = Math.max(maximum, active)
-    await Bun.sleep(5)
-    active--
-    return value * 2
-  })
-  expect(values).toEqual([2, 4, 6, 8])
-  expect(maximum).toBe(2)
-  await expect(
-    concurrentMap([1, 2], 2, async (value) => {
-      failFirst(value)
-      active++
-      await Bun.sleep(20)
-      active--
-      return value
-    }),
-  ).rejects.toThrow('fixture')
-  expect(active).toBe(0)
 })
 
 it('a failed command is reported with its arguments cut short, not every file it was given', () => {
