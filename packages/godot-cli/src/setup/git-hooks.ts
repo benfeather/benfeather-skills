@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 import type { Workspace } from 'dev-runtime'
 
-import { projectFolder } from '../core/context.ts'
+import { subfolderRefusal } from '../core/context.ts'
 import { define, z } from '../core/operations.ts'
 import { concludingMergeVariable } from './concluding-merge.ts'
 
@@ -37,48 +37,57 @@ function keptHook(path: string, existing: string) {
 
 /**
  * The hook script, for both hooks: the gate through godot-dev on PATH, which every worktree shares.
- * Git runs a hook from the checkout's root, so for a project in a subfolder it enters that folder
- * first. Git runs pre-merge-commit before it writes MERGE_HEAD, so that hook tells the gate it
- * concludes a merge.
+ * Git runs pre-merge-commit before it writes MERGE_HEAD, so that hook tells the gate it concludes a
+ * merge.
  */
-function hookScript(folder: string): string {
-  const enter = folder === '' ? '' : `cd '${folder.replaceAll("'", "'\\''")}' || exit 1\n`
-  return `#!/bin/sh
+const hookScript = `#!/bin/sh
 ${hookMarker}
-${enter}if [ "\${0##*/}" = pre-merge-commit ]; then export ${concludingMergeVariable}=1; fi
+if [ "\${0##*/}" = pre-merge-commit ]; then export ${concludingMergeVariable}=1; fi
 if command -v godot-dev >/dev/null 2>&1; then exec godot-dev verify --quiet --staged; fi
 echo 'godot-dev is not on PATH, so the gate cannot run. Install it, or commit with --no-verify.' >&2
 exit 1
 `
-}
 
-function installHook(path: string, script: string) {
+function installHook(path: string) {
   const existing = existsSync(path) ? readFileSync(path, 'utf8') : ''
   // Another installer's hook is never overwritten, so setup goes on beside it.
   if (existing !== '' && !existing.includes(hookMarker)) return keptHook(path, existing)
-  if (existing !== script) writeFileSync(path, script)
+  if (existing !== hookScript) writeFileSync(path, hookScript)
   chmodSync(path, 0o755)
   return { installed: true, path }
 }
 
-/** Installs both hooks in the repository's shared git directory, or says why it installed none. */
-export function installHooks(ws: Workspace): unknown {
+function installHooks(ws: Workspace): unknown {
   if (ws.gitRoot === null) return { installed: false, reason: 'Project has no Git repository.' }
   if (process.env['CLAUDE_CODE_REMOTE'] === 'true')
     return { installed: false, reason: 'Cloud session: the gate runs where its branch lands.' }
   const hooks = join(ws.commonDir, 'hooks')
   mkdirSync(hooks, { recursive: true })
-  const script = hookScript(projectFolder(ws))
   return {
-    preCommit: installHook(join(hooks, 'pre-commit'), script),
-    preMergeCommit: installHook(join(hooks, 'pre-merge-commit'), script),
+    preCommit: installHook(join(hooks, 'pre-commit')),
+    preMergeCommit: installHook(join(hooks, 'pre-merge-commit')),
   }
+}
+
+/**
+ * Setup's hooks step: the hooks installed, or for a project in a subfolder of its repository none,
+ * the refusal hooks install meets given as the reason, so the rest of setup goes on.
+ */
+export function setupHooks(ws: Workspace): unknown {
+  const refusal = subfolderRefusal(ws, 'hooks install')
+  return refusal === undefined
+    ? installHooks(ws)
+    : { installed: false, code: refusal.code, reason: refusal.message }
 }
 
 define({
   name: 'hooks install',
   description:
-    'Install the pre-commit and pre-merge-commit hooks, shared by every worktree. Both run the staged gate (godot-dev verify --quiet --staged), which skips the Godot steps for a commit of only tools, docs and repository files; pre-merge-commit also tells it that it concludes a merge, as git writes MERGE_HEAD only after that hook. For a project in a subfolder of its repository, the hooks enter that folder first, as git runs them from the root of the checkout. Each hook from another installer is kept, with a warning unless it runs the gate too. Setup runs it.',
+    'Install the pre-commit and pre-merge-commit hooks, shared by every worktree. Both run the staged gate (godot-dev verify --quiet --staged), which skips the Godot steps for a commit of only tools, docs and repository files; pre-merge-commit also tells it that it concludes a merge, as git writes MERGE_HEAD only after that hook. Refuses a project in a subfolder of its repository (PROJECT_IN_SUBFOLDER). Each hook from another installer is kept, with a warning unless it runs the gate too. Setup runs it.',
   schema: z.object({}).strict(),
-  handler: (ctx) => installHooks(ctx.ws),
+  handler: (ctx) => {
+    const refusal = subfolderRefusal(ctx.ws, 'hooks install')
+    if (refusal !== undefined) throw refusal
+    return installHooks(ctx.ws)
+  },
 })
