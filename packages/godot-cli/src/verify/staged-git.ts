@@ -1,7 +1,7 @@
 import { cleanEnv, ToolError } from 'dev-runtime'
 
 /** What a staged git call adds: variables on its clean environment, its input, and untrimmed output. */
-type StagedGitOptions = Readonly<{
+export type StagedGitOptions = Readonly<{
   env?: Readonly<Record<string, string>>
   input?: string
   raw?: boolean

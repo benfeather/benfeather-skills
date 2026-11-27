@@ -6,7 +6,7 @@ import { restatIndex } from './restat-index.ts'
 import { stagedGit } from './staged-git.ts'
 
 /** Where a snapshot repository's tree comes from, and what git's failure to check it out says. */
-type CheckoutTree = Readonly<{
+export type CheckoutTree = Readonly<{
   /** The checkout the snapshot copies, read only. */
   source: string
   /** The source's common git folder, which holds its LFS store. */

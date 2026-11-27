@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { stagedGit } from './staged-git.ts'
 
 /** A checkout file whose content its index records: the entry, and the file's own times. */
-type UnchangedFile = Readonly<{ entry: string; atime: Date; mtime: Date }>
+export type UnchangedFile = Readonly<{ entry: string; atime: Date; mtime: Date }>
 
 const fix = 'Check the index with git status, then commit again.'
 // The tag `H` marks a plain cached entry: assume-unchanged, skip-worktree and the rest are left out.

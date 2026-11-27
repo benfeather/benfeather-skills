@@ -2,7 +2,7 @@
 export const lfsPointerLimit = 1024
 
 /** The object a pointer names, and whether extensions rework it on the way out. */
-type LfsPointer = Readonly<{ oid: string; size: number; extended: boolean }>
+export type LfsPointer = Readonly<{ oid: string; size: number; extended: boolean }>
 
 const version = 'version https://git-lfs.github.com/spec/v1'
 // After the version, a pointer's lines come sorted by key: extensions, then oid, then size.
