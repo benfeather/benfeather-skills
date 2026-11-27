@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 
 import { git, type Workspace } from 'dev-runtime'
 
-import { projectFolder, workspace } from '../core/context.ts'
+import { workspace } from '../core/context.ts'
 import { classCacheDrift } from './class-cache.ts'
 import { fileIndexPath, importReadiness } from './state.ts'
 
@@ -17,20 +17,17 @@ export function emptyImportCache(root: string): boolean {
   return stat === undefined || (stat.isDirectory() && readdirSync(cache).length === 0)
 }
 
-/** The project's copy in each other checkout at this one's commit. */
-function sameCommitWorktrees(ws: Workspace, gitRoot: string): string[] {
+function sameCommitWorktrees(ws: Workspace): string[] {
   const trees = git(ws.root, ['worktree', 'list', '--porcelain', '-z'])
     .split('\0\0')
     .map((record) => {
       const [path, head] = record.split('\0')
       return { root: path?.slice('worktree '.length), head }
     })
-  const head = trees.find((tree) => tree.root === gitRoot)?.head
+  const head = trees.find((tree) => tree.root === ws.root)?.head
   if (head?.startsWith('HEAD ') !== true) return []
   return trees.flatMap((tree) =>
-    tree.root !== undefined && tree.root !== gitRoot && tree.head === head
-      ? [join(tree.root, projectFolder(ws))]
-      : [],
+    tree.root !== undefined && tree.root !== ws.root && tree.head === head ? [tree.root] : [],
   )
 }
 
@@ -63,12 +60,13 @@ function copyCache(root: string, project: string): void {
 }
 
 /**
- * Seeds a private import project from a complete same-commit worktree's copy of the project. The
- * normal import publishes the result to the checkout only after Godot validates it.
+ * Seeds a private import project from a complete same-commit worktree. The normal import publishes
+ * the result to the checkout only after Godot validates it.
  */
 export function seedImportCache(ws: Workspace, project: string): string | undefined {
-  if (ws.gitRoot === null) return undefined
-  for (const root of sameCommitWorktrees(ws, ws.gitRoot)) {
+  // A project in a subfolder of its repository is never seeded: godot-dev doesn't support one yet.
+  if (ws.gitRoot !== ws.root) return undefined
+  for (const root of sameCommitWorktrees(ws)) {
     try {
       if (!completeCache(root)) continue
       copyCache(root, project)
