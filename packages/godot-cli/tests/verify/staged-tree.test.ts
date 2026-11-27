@@ -8,6 +8,7 @@ import {
   readFileSync,
   readlinkSync,
   realpathSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
@@ -280,7 +281,7 @@ it('the tree reads as the same merge, with the checkout’s MERGE_HEAD', async (
   expect(await seen(f.ws, (tree) => changeSet(tree, { kind: 'staged' }).merging)).toEqual([head])
 })
 
-it("the tree's import cache is seeded from the checkout's, and its packages linked", async () => {
+it("the tree's import cache is seeded from the checkout's, and its packages copied", async () => {
   const f = fixture({ 'tools/pkg/index.ts': 'export {}\n' })
   f.write('.godot/imported/a.png-1.ctex', 'texture')
   f.write('.godot/uid_cache.bin', 'uids')
@@ -303,5 +304,43 @@ it("the tree's import cache is seeded from the checkout's, and its packages link
     package: 'pad',
     scoped: 'dep',
     workspace: true,
+  })
+})
+
+it('a tool creating or rewriting files in copied dependencies cannot touch the checkout', async () => {
+  const f = fixture()
+  const path = 'node_modules/.vite-temp/config.mjs'
+  f.write(path, 'original')
+  await seen(f.ws, (tree) => {
+    writeFileSync(join(tree.root, path), 'rewritten')
+    writeFileSync(join(tree.root, 'node_modules/.vite-temp/new.mjs'), 'created')
+  })
+  expect(readFileSync(join(f.ws.root, path), 'utf8')).toBe('original')
+  expect(existsSync(join(f.ws.root, 'node_modules/.vite-temp/new.mjs'))).toBe(false)
+})
+
+it('refuses a staged cache symlink before writing through it', async () => {
+  const f = fixture()
+  const outside = fixture()
+  symlinkSync(join(outside.ws.root, '.godot'), join(f.ws.root, '.godot/imported'))
+  git(f.ws.root, ['add', '.godot/imported'])
+  // The real cache now has a directory where the snapshot still has an escaping link.
+  rmSync(join(f.ws.root, '.godot/imported'))
+  f.write('.godot/imported/texture.ctex', 'cached artifact')
+  await expect(seen(f.ws, () => null)).rejects.toMatchObject({
+    code: 'PATH_OUTSIDE_WORKSPACE',
+    details: { path: '.godot/imported' },
+  })
+  expect(readdirSync(join(outside.ws.root, '.godot'))).toEqual([])
+})
+
+it('follows chained symlinks before resolving parent components and refuses a dangling escape', async () => {
+  const f = fixture()
+  symlinkSync('.', join(f.ws.root, 'parent'))
+  symlinkSync('parent/../absent', join(f.ws.root, 'escape'))
+  git(f.ws.root, ['add', 'parent', 'escape'])
+  await expect(seen(f.ws, () => null)).rejects.toMatchObject({
+    code: 'PATH_OUTSIDE_WORKSPACE',
+    details: { path: 'escape' },
   })
 })

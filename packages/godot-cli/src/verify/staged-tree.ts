@@ -1,12 +1,14 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { alive, processIdentity, ToolError, type Workspace } from 'dev-runtime'
 
 import { subfolderRefusal, workspace } from '../core/context.ts'
 import { copyImportCache } from '../import/copy-import-cache.ts'
+import { assertContained } from './assert-contained.ts'
 import { buildStagedTree } from './build-staged-tree.ts'
-import { mirrorPackages } from './mirror-packages.ts'
+import { copyPackages } from './copy-packages.ts'
+import { indexEntries } from './index-entries.ts'
 import { rehomePaths } from './rehome-paths.ts'
 
 /** Removes a tree and its index copy, as far as it can: what stays, the next gate's sweep takes. */
@@ -42,7 +44,7 @@ function rehomedError(error: unknown, tree: string, root: string): unknown {
 /**
  * Runs the action on a checkout of what the commit records, apart from the working tree: the tree
  * of the hook's index (buildStagedTree), its import cache seeded from the checkout's and its
- * packages linked to the checkout's (mirrorPackages), under the checkout's state (`staged-tree/`).
+ * installed packages copied privately (copyPackages), under the checkout's state (`staged-tree/`).
  * The working tree is never written, so an edit made during the run stays as it is. The action's
  * result and error name the checkout's paths, not the tree's, and the tree goes once it ends,
  * however it ends; one a killed gate left goes at the next gate.
@@ -63,11 +65,13 @@ export async function onStagedTree(
   const dir = mkdtempSync(join(base, `${process.pid}-${processIdentity(process.pid)}-`))
   try {
     const object = buildStagedTree(ws, dir)
-    if (existsSync(join(ws.root, '.godot'))) {
+    for (const { mode, path } of indexEntries(dir))
+      if (mode === '120000') assertContained(dir, path)
+    if (lstatSync(join(ws.root, '.godot'), { throwIfNoEntry: false })?.isDirectory() === true) {
       mkdirSync(join(dir, '.godot'), { recursive: true })
       copyImportCache(ws.root, dir)
     }
-    mirrorPackages(ws.root, dir)
+    copyPackages(ws.root, dir)
     return rehomePaths(await action(workspace(dir), object), dir, ws.root)
   } catch (error) {
     throw rehomedError(error, dir, ws.root)

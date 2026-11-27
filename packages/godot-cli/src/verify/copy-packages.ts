@@ -1,0 +1,54 @@
+import {
+  constants,
+  cpSync,
+  existsSync,
+  lstatSync,
+  readdirSync,
+  readlinkSync,
+  realpathSync,
+  rmSync,
+} from 'node:fs'
+import { join, relative } from 'node:path'
+
+import { ToolError } from 'dev-runtime'
+
+import { toolRoot } from '../core/config.ts'
+import { assertContained } from './assert-contained.ts'
+
+/** Checks links in the copied dependency tree, without walking their targets. */
+function checkLinks(root: string, folder: string): void {
+  for (const entry of readdirSync(folder, { withFileTypes: true })) {
+    const path = join(folder, entry.name)
+    if (entry.isDirectory()) checkLinks(root, path)
+    if (entry.isSymbolicLink()) assertContained(root, relative(root, path))
+  }
+}
+
+/** Copies installed packages privately, keeping workspace links relative to the staged tree. */
+export function copyPackages(from: string, to: string): void {
+  const source = join(from, 'node_modules')
+  const target = join(to, 'node_modules')
+  if (!existsSync(source) || lstatSync(target, { throwIfNoEntry: false }) !== undefined) return
+  if (process.platform === 'linux') {
+    const copy = Bun.spawnSync(['cp', '-a', '--reflink=auto', '--', realpathSync(source), target])
+    if (copy.exitCode !== 0)
+      throw new ToolError(
+        'PROCESS_FAILED',
+        `Could not copy the installed packages: ${copy.stderr.toString().trim()}`,
+      )
+  } else {
+    cpSync(realpathSync(source), target, {
+      recursive: true,
+      verbatimSymlinks: true,
+      mode: constants.COPYFILE_FICLONE,
+    })
+  }
+  // The extension loader recreates the runtime bridge when the staged profile requests it.
+  const loaderLink = join(target, 'godot-dev')
+  if (
+    lstatSync(loaderLink, { throwIfNoEntry: false })?.isSymbolicLink() === true &&
+    readlinkSync(loaderLink) === toolRoot
+  )
+    rmSync(loaderLink)
+  checkLinks(to, target)
+}
