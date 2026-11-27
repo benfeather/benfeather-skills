@@ -61,8 +61,10 @@ it.skipIf(!isolation)(
       [asset.source]: asset.bytes,
       [`${asset.source}.import`]: importFile(asset.source, asset.ext),
     })
-    for (const [path, text] of Object.entries(importedAssets([asset])))
-      if (path.startsWith('.godot/')) f.write(`${projectFolderName}/${path}`, text)
+    const cache = Object.entries(importedAssets([asset])).filter(([path]) =>
+      path.startsWith('.godot/'),
+    )
+    for (const [path, text] of cache) f.write(`${projectFolderName}/${path}`, text)
     f.write(`${projectFolderName}/.godot/global_script_class_cache.cfg`, 'list=[]\n')
     f.write(`${projectFolderName}/.godot/uid_cache.bin`, 'cached uids')
     ageSources(project, [asset])

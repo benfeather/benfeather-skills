@@ -54,7 +54,7 @@ export function workspace(cwd = process.cwd()): Workspace {
  * The project's folder relative to the root of the git checkout tracking it: '' when the project is
  * the repository's root (or git doesn't track it), else the subfolder every checkout holds it in.
  */
-export const projectFolder = (ws: Workspace): string =>
+const projectFolder = (ws: Workspace): string =>
   ws.gitRoot === null ? '' : relative(ws.gitRoot, ws.root)
 
 /**
