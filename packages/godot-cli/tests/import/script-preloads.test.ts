@@ -49,3 +49,50 @@ it('leaves out preloads outside the project and files the checkout lacks', () =>
   })
   expect(preloadClosure(f.ws, 'res://legs.gd')).toEqual([])
 })
+
+it('follows a uid:// preload to a resource or an imported source that declares the UID itself, with no UID cache', () => {
+  const f = checkout({
+    'legs.gd': 'const Rig = preload("uid://b4rig")\nconst Model = preload("uid://c7legs")\n',
+    'lib/rig.tres': '[gd_resource type="Resource" format=3 uid="uid://b4rig"]\n',
+    'art/legs.glb': 'glTF',
+    'art/legs.glb.import': '[remap]\n\nimporter="scene"\ntype="PackedScene"\nuid="uid://c7legs"\n',
+  })
+  expect(preloadClosure(f.ws, 'res://legs.gd')).toEqual([
+    'res://art/legs.glb',
+    'res://lib/rig.tres',
+  ])
+})
+
+it('reads preload calls in code only, never in comments or strings', () => {
+  const f = checkout({
+    'legs.gd': [
+      '# const Old = preload("res://old.gd")',
+      'const Hint = "use preload(\\"res://hint.gd\\") here"',
+      'const Doc = """',
+      'preload("res://doc.gd")',
+      '"""',
+      'const Bones = preload("res://bones.gd") # preload("res://trailing.gd")',
+    ].join('\n'),
+    ...Object.fromEntries(
+      ['old', 'hint', 'doc', 'bones', 'trailing'].map((name) => [`${name}.gd`, 'extends Node\n']),
+    ),
+  })
+  expect(preloadClosure(f.ws, 'res://legs.gd')).toEqual(['res://bones.gd'])
+})
+
+it('follows a preload of a string constant the script declares', () => {
+  const f = checkout({
+    'legs.gd': [
+      'const BONES := "res://bones.gd"',
+      'const NAMES: String = "names.gd"',
+      'const JOINED = "res://" + "joined.gd"',
+      'const Bones = preload(BONES)',
+      'const Names = preload(NAMES)',
+      'const Joined = preload(JOINED)',
+    ].join('\n'),
+    'bones.gd': 'extends Node\n',
+    'names.gd': 'extends Node\n',
+    'joined.gd': 'extends Node\n',
+  })
+  expect(preloadClosure(f.ws, 'res://legs.gd')).toEqual(['res://bones.gd', 'res://names.gd'])
+})

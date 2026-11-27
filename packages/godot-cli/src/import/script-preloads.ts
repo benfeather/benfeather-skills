@@ -3,34 +3,27 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, posix } from 'node:path'
 
-import { files, type Workspace } from 'dev-runtime'
+import type { Workspace } from 'dev-runtime'
 
-const preloadCall = /\bpreload\s*\(\s*(["'])(.+?)\1\s*\)/gu
-
-/** Each uid:// a .uid sidecar names, mapped to the res:// path of the file beside it. */
-function sidecarUids(ws: Workspace): Map<string, string> {
-  const uids = new Map<string, string>()
-  for (const path of files(ws).filter((p) => p.endsWith('.uid')))
-    uids.set(readFileSync(join(ws.root, path), 'utf8').trim(), `res://${path.slice(0, -4)}`)
-  return uids
-}
+import type { UidPaths } from '../text-route/uid-cache.ts'
+import { preloadTargets } from './gdscript-preloads.ts'
+import { projectUids } from './project-uids.ts'
 
 /**
- * The res:// path a preload names: a res:// path as it stands, a uid:// one through its sidecar,
- * and a bare one from the preloading script's folder; null for anything outside the project.
+ * The res:// path a preload names: a res:// path as it stands, a uid:// one through the project's
+ * UIDs, and a bare one from the preloading script's folder; null for anything outside the project.
  */
-function resolvePreload(from: string, target: string, uids: () => Map<string, string>) {
-  if (target.startsWith('uid://')) return uids().get(target) ?? null
+function resolvePreload(from: string, target: string, uids: UidPaths) {
+  if (target.startsWith('uid://')) return uids(target) ?? null
   if (/^[a-z]+:\/\//u.test(target)) return target.startsWith('res://') ? target : null
   const path = posix.normalize(posix.join(dirname(from.slice('res://'.length)), target))
   return path.startsWith('../') ? null : `res://${path}`
 }
 
 /** The project files the script at a res:// path preloads itself, which the checkout holds. */
-function preloadsOf(ws: Workspace, from: string, uids: () => Map<string, string>): string[] {
-  const text = readFileSync(join(ws.root, from.slice('res://'.length)), 'utf8')
-  return [...text.matchAll(preloadCall)]
-    .map(([, , target = '']) => resolvePreload(from, target, uids))
+function preloadsOf(ws: Workspace, from: string, uids: UidPaths): string[] {
+  return preloadTargets(readFileSync(join(ws.root, from.slice('res://'.length)), 'utf8'))
+    .map((target) => resolvePreload(from, target, uids))
     .filter((path): path is string => path !== null)
     .filter((path) => existsSync(join(ws.root, path.slice('res://'.length))))
 }
@@ -46,8 +39,7 @@ function preloadsOf(ws: Workspace, from: string, uids: () => Map<string, string>
  * @returns The res:// path of each file reached.
  */
 export function preloadClosure(ws: Workspace, script: string): string[] {
-  let found: Map<string, string> | undefined
-  const uids = () => (found ??= sidecarUids(ws))
+  const uids = projectUids(ws)
   const reached = new Set([script])
   const pending = [script]
   for (let from = pending.pop(); from !== undefined; from = pending.pop())
