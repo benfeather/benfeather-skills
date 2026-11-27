@@ -17,7 +17,7 @@ import { config, helperRoot } from '../core/config.ts'
 import { editorPids } from '../core/editors.ts'
 import type { Context } from '../core/operations.ts'
 import { bringBackImport, planImport, restoreInvalidImports, runImport } from '../import/run.ts'
-import { importCacheDrift } from '../import/state.ts'
+import { handScriptChangesToEditor, importCacheDrift, type ImportDrift } from '../import/state.ts'
 import { requireSetup } from '../setup/state.ts'
 import { fillPinned, leftOut } from './pinned-project.ts'
 
@@ -134,8 +134,16 @@ export async function importProject(
   requireSetup(ctx.ws, { importing: true })
   ignoreGenerated(ctx)
   if (editorPids(ctx.ws).length > 0) {
+    const scripts = handScriptChangesToEditor(ctx.ws)
     assertEditorImports(ctx)
-    return { skipped: true, reason: 'The open editor owns the import cache.' }
+    const reason = 'The open editor owns the import cache.'
+    if (scripts.length === 0) return { skipped: true, reason }
+    return {
+      skipped: true,
+      reason,
+      postImportScripts: scripts,
+      next: 'Run godot-dev editor refresh: its rescan reimports the sources of these changed post-import scripts.',
+    }
   }
   const project = engineProject(ctx, 'import_project')
   try {
@@ -163,8 +171,13 @@ export interface ImportCacheReport {
   readonly imported: true
   /** The classes the class cache lacked, misplaced or still listed after their scripts dropped them. */
   readonly classes?: readonly string[]
-  /** The assets whose import was missing or from older bytes (staleImports). */
+  /**
+   * The assets whose import was missing or from older bytes (staleImports), or whose post-import
+   * script changed since.
+   */
   readonly assets?: readonly string[]
+  /** The post-import scripts changed since the cache's import, whose sources are among assets. */
+  readonly postImportScripts?: readonly string[]
   /** Classes and assets the scan still finds out of step after the import; the run goes ahead. */
   readonly unresolved?: readonly string[]
 }
@@ -178,32 +191,46 @@ export function firstNames(names: readonly string[]): string {
 }
 
 /**
+ * Fails STALE_CLASS_CACHE or STALE_IMPORTS for a stale cache an open editor owns, having first
+ * handed any changed post-import script's sources to its next rescan (handScriptChangesToEditor).
+ */
+function refuseEditorOwnedCache(ctx: Context, drift: ImportDrift): never {
+  const { classDrift, classes, scripts, assets } = drift
+  handScriptChangesToEditor(ctx.ws, scripts)
+  if (classes.length > 0)
+    throw new ToolError(
+      'STALE_CLASS_CACHE',
+      `The class cache is stale for ${classes.join(', ')}, and the open editor owns it. Run godot-dev editor refresh, then retry.`,
+      classDrift,
+      { retryable: true },
+    )
+  const byScript =
+    scripts.length > 0
+      ? `, some through their changed post-import scripts (${firstNames(scripts.map(({ script }) => script))})`
+      : ''
+  throw new ToolError(
+    'STALE_IMPORTS',
+    `${assets.length} assets changed since their import (${firstNames(assets)})${byScript}, and the open editor owns the import cache. Run godot-dev editor refresh, then retry.`,
+    { assets, ...(scripts.length > 0 ? { postImportScripts: scripts } : {}) },
+    { retryable: true },
+  )
+}
+
+/**
  * Makes sure Godot's import cache matches the checkout before an engine run loads it, by a text
  * scan with no engine start: the global class cache must hold every first-party `class_name` (a new
  * class a merge brought otherwise fails each script naming it with `Identifier "X" not declared`),
- * and each asset's import must match its current source bytes and settings. A stale cache is
- * imported under the caller's lease. With an editor open on the checkout, the editor owns the cache
- * and this fails with STALE_CLASS_CACHE or STALE_IMPORTS. Returns null for a current cache.
+ * each asset's import must match its current source bytes and settings, and each post-import script
+ * must match the one its sources were imported with. A stale cache is imported under the caller's
+ * lease. With an editor open on the checkout, the editor owns the cache and this fails
+ * (refuseEditorOwnedCache). Returns null for a current cache.
  */
 export async function ensureImportCache(ctx: Context): Promise<ImportCacheReport | null> {
   requireSetup(ctx.ws)
-  const { classDrift: drift, classes, assets } = importCacheDrift(ctx.ws)
+  const drift = importCacheDrift(ctx.ws)
+  const { classes, scripts, assets } = drift
   if (classes.length === 0 && assets.length === 0) return null
-  if (editorPids(ctx.ws).length > 0) {
-    if (classes.length > 0)
-      throw new ToolError(
-        'STALE_CLASS_CACHE',
-        `The class cache is stale for ${classes.join(', ')}, and the open editor owns it. Run godot-dev editor refresh, then retry.`,
-        drift,
-        { retryable: true },
-      )
-    throw new ToolError(
-      'STALE_IMPORTS',
-      `${assets.length} assets changed since their import (${firstNames(assets)}), and the open editor owns the import cache. Run godot-dev editor refresh, then retry.`,
-      { assets },
-      { retryable: true },
-    )
-  }
+  if (editorPids(ctx.ws).length > 0) refuseEditorOwnedCache(ctx, drift)
   await importProject(ctx, assets)
   const after = importCacheDrift(ctx.ws)
   const left = [...after.classes, ...after.assets]
@@ -211,6 +238,7 @@ export async function ensureImportCache(ctx: Context): Promise<ImportCacheReport
     imported: true,
     ...(classes.length > 0 ? { classes } : {}),
     ...(assets.length > 0 ? { assets } : {}),
+    ...(scripts.length > 0 ? { postImportScripts: scripts.map(({ script }) => script) } : {}),
     ...(left.length > 0 ? { unresolved: left } : {}),
   }
 }

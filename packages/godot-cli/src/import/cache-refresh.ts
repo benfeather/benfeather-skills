@@ -5,12 +5,19 @@ import type { Context } from '../core/operations.ts'
 import { refreshOrRestartEditor } from '../editor/editor.ts'
 import { ensureImportCache, firstNames, type ImportCacheReport } from '../engine/godot.ts'
 import { describeDrift, driftNames } from './class-cache.ts'
-import { importCacheDrift, staleImports, type ImportDrift } from './state.ts'
+import {
+  handScriptChangesToEditor,
+  importCacheDrift,
+  staleImports,
+  type ImportDrift,
+} from './state.ts'
 
 /** What an open editor's rescan brought up to date: the classes and the assets it was stale for. */
 export interface EditorRescanReport {
   readonly classes?: readonly string[]
   readonly assets?: readonly string[]
+  /** The post-import scripts changed since the cache's import, whose sources are among assets. */
+  readonly postImportScripts?: readonly string[]
   /** The rescan alone left the class cache stale, so the editor was restarted. */
   readonly restarted?: true
 }
@@ -53,22 +60,25 @@ function requireImported(ctx: Context): void {
  * With an editor open the gate's import step is skipped, since the editor owns the import cache; a
  * class or an asset that git brought in (a merge, a rebase) stays out of that cache until the
  * editor rescans, and every engine step then fails on it ("Could not find type X", "Cannot open
- * file"). This has the editor rescan first. It returns null when the cache is current or no editor
- * is open (the import step rebuilds the cache then), and throws STALE_CLASS_CACHE or STALE_IMPORTS,
- * naming what is stale, if the rescan leaves it so.
+ * file"). This has the editor rescan first, handing it any changed post-import script's sources
+ * (handScriptChangesToEditor), which a rescan alone never reimports. It returns null when the cache
+ * is current or no editor is open (the import step rebuilds the cache then), and throws
+ * STALE_CLASS_CACHE or STALE_IMPORTS, naming what is stale, if the rescan leaves it so.
  */
 export async function refreshStaleImports(
   ctx: Context,
   classWaitMs = 60_000,
 ): Promise<EditorRescanReport | null> {
   if (editorPids(ctx.ws).length === 0) return null
-  const { classDrift, classes, assets } = importCacheDrift(ctx.ws)
+  const { classDrift, classes, scripts, assets } = importCacheDrift(ctx.ws)
   if (classes.length === 0 && assets.length === 0) return null
+  handScriptChangesToEditor(ctx.ws, scripts)
   const restarted = await rescan(ctx, classDrift, classWaitMs)
   if (assets.length > 0) requireImported(ctx)
   return {
     ...(classes.length > 0 ? { classes } : {}),
     ...(assets.length > 0 ? { assets } : {}),
+    ...(scripts.length > 0 ? { postImportScripts: scripts.map(({ script }) => script) } : {}),
     ...(restarted ? { restarted: true as const } : {}),
   }
 }

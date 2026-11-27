@@ -12,7 +12,7 @@ import {
   type ScriptChange,
 } from './post-import-scripts.ts'
 import { emptyImportCache, seedImportCache } from './seed-import-cache.ts'
-import { invalidatePrivateImports, staleImports } from './state.ts'
+import { invalidatePrivateImports, staleImports, withScriptSources } from './state.ts'
 
 /**
  * Puts back, from the index, each tracked .import file an import rewrote to valid=false, as Godot
@@ -79,11 +79,6 @@ export function planImport(
   const assets = withScriptSources(staleAssets ?? staleImports(ctx.ws), scripts)
   return { assets, timeoutMs: importTimeoutMs, scripts }
 }
-
-/** The stale assets with every source of a changed post-import script added, once each. */
-const withScriptSources = (stale: readonly string[], scripts: readonly ScriptChange[]) => [
-  ...new Set([...stale, ...scripts.flatMap(({ sources }) => sources)]),
-]
 
 /** How a private import went: the attempt that passed, and the warnings it logged. */
 export type ImportOutcome = {

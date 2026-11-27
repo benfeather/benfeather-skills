@@ -1,5 +1,13 @@
 import { createHash } from 'node:crypto'
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs'
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  utimesSync,
+} from 'node:fs'
 import { basename, join } from 'node:path'
 
 import { files, type Workspace } from 'dev-runtime'
@@ -8,6 +16,11 @@ import { hiddenFromImport } from '../change/place.ts'
 import { present } from '../core/narrow.ts'
 import { lfsPointers } from '../setup/state.ts'
 import { classCacheDrift, driftNames, type ClassDrift } from './class-cache.ts'
+import {
+  changedPostImportScripts,
+  recordPostImportScripts,
+  type ScriptChange,
+} from './post-import-scripts.ts'
 
 /** A .import file's imported files, its dest_files list without the res:// prefix. */
 function destinations(importText: string): string[] {
@@ -87,6 +100,33 @@ export function invalidatePrivateImports(project: string, assets: readonly strin
 }
 
 /**
+ * Hands each changed post-import script's sources to the open editor's next rescan, since its scan
+ * reimports a source only when the source or its .import file changes, never its script: drops the
+ * source's .md5 entry, whose absence makes Godot's reimport test fail, and moves its .import file's
+ * whole-second mtime on, so the scan runs that test. It then records the scripts' hashes, the
+ * change now held by the missing entries, which staleImports reports until the editor reimports
+ * them.
+ *
+ * @param ws - The checkout the editor has open.
+ * @param scripts - The changed scripts, when the caller has them (changedPostImportScripts).
+ * @returns The scripts it handed over.
+ */
+export function handScriptChangesToEditor(
+  ws: Workspace,
+  scripts: readonly ScriptChange[] = changedPostImportScripts(ws),
+): readonly ScriptChange[] {
+  for (const source of scripts.flatMap(({ sources }) => sources)) {
+    rmSync(join(ws.root, cacheEntry(source)), { force: true })
+    const settings = join(ws.root, `${source}.import`)
+    const seconds = Math.floor(statSync(settings).mtimeMs / 1000)
+    const moved = Math.max(Math.floor(Date.now() / 1000), seconds + 1)
+    utimesSync(settings, moved, moved)
+  }
+  if (scripts.length > 0) recordPostImportScripts(ws)
+  return scripts
+}
+
+/**
  * The assets Godot would load from a stale import cache (.godot/imported/): each source whose
  * .import file names imported files the cache lacks, or whose bytes or import settings differ from
  * those it imported, as a merge, a pull or an asset rebuilt in place leaves them until the next
@@ -113,17 +153,37 @@ export function staleImports(ws: Workspace, cacheRoot = ws.root): string[] {
     .map(({ source }) => source)
 }
 
-/** What the import cache is out of step with: its class cache drift, by class, and stale assets. */
+/**
+ * What the import cache is out of step with: its class cache drift, by class, the post-import
+ * scripts changed since its import, and the stale assets, each changed script's sources among
+ * them.
+ */
 export interface ImportDrift {
   readonly classDrift: ClassDrift | null
   readonly classes: readonly string[]
+  readonly scripts: readonly ScriptChange[]
   readonly assets: readonly string[]
 }
 
-/** The class cache's drift (classCacheDrift) and the stale assets (staleImports) in one scan. */
+/** The stale assets with every source of a changed post-import script added, once each. */
+export const withScriptSources = (
+  stale: readonly string[],
+  scripts: readonly ScriptChange[],
+): string[] => [...new Set([...stale, ...scripts.flatMap(({ sources }) => sources)])]
+
+/**
+ * The class cache's drift (classCacheDrift), the changed post-import scripts
+ * (changedPostImportScripts) and the stale assets (staleImports) in one scan.
+ */
 export function importCacheDrift(ws: Workspace): ImportDrift {
   const classDrift = classCacheDrift(ws)
-  return { classDrift, classes: classDrift ? driftNames(classDrift) : [], assets: staleImports(ws) }
+  const scripts = changedPostImportScripts(ws)
+  return {
+    classDrift,
+    classes: classDrift ? driftNames(classDrift) : [],
+    scripts,
+    assets: withScriptSources(staleImports(ws), scripts),
+  }
 }
 
 // How many paths doctor lists of each kind.
@@ -136,12 +196,14 @@ export type ImportReadiness =
       readonly ready: false
       readonly lfsPointers?: readonly string[]
       readonly staleAssets?: readonly string[]
+      readonly postImportScripts?: readonly string[]
       readonly next: string
     }
 
 /**
  * What doctor reports of the import cache: the LFS files still pointers, no cache at all, or the
- * assets changed since their import (staleImports), each with the command that readies it.
+ * assets changed since their import (staleImports) or whose post-import script changed since
+ * (changedPostImportScripts), each with the command that readies it.
  */
 export function importReadiness(ws: Workspace): ImportReadiness {
   const pointers = lfsPointers(ws)
@@ -153,11 +215,16 @@ export function importReadiness(ws: Workspace): ImportReadiness {
     }
   if (!existsSync(join(ws.root, '.godot')))
     return { ready: false, next: 'Run godot-dev setup: the checkout has no import cache.' }
-  const stale = staleImports(ws)
+  const scripts = changedPostImportScripts(ws)
+  const stale = withScriptSources(staleImports(ws), scripts)
   if (stale.length === 0) return { ready: true }
   return {
     ready: false,
     staleAssets: stale.slice(0, pathsInReport),
-    next: 'Run godot-dev import (godot-dev editor refresh with an editor open); scenario run, test and engine run import them first.',
+    ...(scripts.length > 0 ? { postImportScripts: scripts.map(({ script }) => script) } : {}),
+    next:
+      scripts.length > 0
+        ? 'Run godot-dev import; with an editor open, which reimports these sources only once import hands them to it, run godot-dev import, then godot-dev editor refresh. Scenario run, test and engine run import them first.'
+        : 'Run godot-dev import (godot-dev editor refresh with an editor open); scenario run, test and engine run import them first.',
   }
 }

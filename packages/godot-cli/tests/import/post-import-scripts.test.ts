@@ -1,4 +1,3 @@
-import { Job } from 'dev-runtime'
 // A post-import script changed since the last import makes import reimport the sources that use it,
 // however it changed: Godot itself keys a reimport on the source and its .import params only.
 import { afterEach, expect, it } from 'vitest'
@@ -10,49 +9,22 @@ import {
   recordPostImportScripts,
 } from '../../src/import/post-import-scripts.ts'
 import { planImport } from '../../src/import/run.ts'
-import { cache, fakeEngine } from '../support/fake-engine.ts'
-import { fixture, isolation } from '../support/fixtures.ts'
-import { ageSources, importedAssets, importFile, type Asset } from '../support/import-fixture.ts'
+import { isolation } from '../support/fixtures.ts'
+import {
+  importContext as contextOf,
+  postImportCheckout,
+  postImportScript as script,
+} from '../support/post-import-fixture.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
 })
-
-const script = 'res://legs_import.gd'
-/** A scene source whose .import names the post-import script, imported as it stands. */
-const scripted = (source: string): Asset => ({
-  source,
-  ext: 'scn',
-  bytes: source,
-  cached: source,
-  importText: `${importFile(source, 'scn')}\n[params]\n\nimport_script/path="${script}"\n`,
-})
-const plain: Asset = { source: 'rock.glb', ext: 'scn', bytes: 'rock', cached: 'rock' }
-
-/** A checkout whose cache holds each asset's import, two of them through the post-import script. */
-function checkout() {
-  const assets = [scripted('walk.fbx'), scripted('art/idle.fbx'), plain]
-  const f = fixture({
-    'project.godot': '[application]\n',
-    'legs_import.gd': 'extends EditorScenePostImport\n',
-    'fresh_cache.cfg': cache([]),
-    ...importedAssets(assets),
-  })
-  cleanup.push(f.close)
-  ageSources(f.ws.root, assets)
-  return f
+const onClose = (close: () => void) => {
+  cleanup.push(close)
 }
-
-/** The context of an import on the checkout, with the fake engine and a job of its own. */
-function importContext(f: Readonly<ReturnType<typeof checkout>>): Context {
-  const job = new Job(f.ws, 'fixture', {})
-  cleanup.push(() => {
-    job.finish('passed', null)
-  })
-  const env = { ...process.env, GODOT: fakeEngine(f.ws.root), GODOT_DEV_JOB_DIR: job.directory }
-  return { ws: f.ws, env, signal: new AbortController().signal, job }
-}
+const checkout = () => postImportCheckout(onClose)
+const importContext = (f: Readonly<ReturnType<typeof checkout>>) => contextOf(f, onClose)
 
 it('a script with no recorded hash counts as changed, with every source that uses it', () => {
   const f = checkout()
