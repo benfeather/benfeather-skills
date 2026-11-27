@@ -87,7 +87,7 @@ it('a tracked symbolic link stays a link in the pinned project, not the file it 
   expect(readlinkSync(join(project, 'game/alias.gd'))).toBe('a.gd')
 })
 
-it('assets Godot imports, committed without their .import files, are refused by path, CSVs too', () => {
+it('assets Godot imports, committed without their .import files, are refused by path, CSVs too, and none in a hidden or .gdignore folder', () => {
   const { f, onHead } = committed()
   f.write('art/hull.png', 'png')
   f.write('lang/strings.csv', 'keys,en\n')
@@ -95,6 +95,7 @@ it('assets Godot imports, committed without their .import files, are refused by 
   f.write('data/loot.csv.import', '[remap]\nimporter="keep"\n')
   f.write('tools/.gdignore', '')
   f.write('tools/mock.png', 'png')
+  f.write('art/.drafts/hull.png', 'png')
   git(f.ws.root, ['add', '-A'])
   git(f.ws.root, ['commit', '-qm', 'Art'])
   const run = onHead()

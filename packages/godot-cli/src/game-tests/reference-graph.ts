@@ -1,10 +1,11 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { files, type Workspace } from 'dev-runtime'
 
+import { visible } from '../change/place.ts'
 import { present } from '../core/narrow.ts'
-import { classDeclaration, hiddenFromImport } from '../import/class-cache.ts'
+import { classDeclaration } from '../import/class-cache.ts'
 
 // What each file Godot imports can load, from a scan of its text without the engine: the files it
 // names by res:// path, by uid:// or by class_name. A res:// path that names no file (one a script
@@ -43,33 +44,6 @@ export function sourceOf(path: string): string {
   return path.replace(/\.(?:import|uid)$/u, '')
 }
 
-/**
- * Whether Godot imports the path: no hidden folder on it and no .gdignore above it. A file in an
- * ignored folder can still be loaded by its path, as the tests in tests/ are.
- */
-function godotImports(ws: Workspace, path: string, memo: Map<string, boolean>): boolean {
-  return !path.split('/').some((part) => part.startsWith('.')) && !hiddenFromImport(ws, path, memo)
-}
-
-/** What Godot loads that it doesn't import: its scripts, scenes, resources and settings files. */
-export const nativeResource = /\.(gd|gdshader|gdshaderinc|tscn|scn|tres|res|json|cfg|gdextension)$/u
-
-/**
- * Whether a run can load the path: a test or scenario, run by its path, or a file Godot imports
- * (one with an .import beside it) or loads natively, outside the folders it ignores. A doc or a
- * tool's file (README.md, vitest.config.ts) is none, even when a scan from res:// passes it.
- */
-export function loadable(ws: Workspace, path: string, memo: Map<string, boolean>): boolean {
-  if (path.startsWith('tests/')) return true
-  if (existsSync(join(ws.root, `${path}.import`))) return godotImports(ws, path, memo)
-  // At the root, the game's only own file is project.godot; the rest is the toolchain's.
-  const own = path.includes('/') ? nativeResource.test(path) : path === 'project.godot'
-  return own && godotImports(ws, path, memo)
-}
-
-/** Whether the path is outside every hidden folder, as all Godot can load is. */
-export const visible = (path: string): boolean =>
-  !path.split('/').some((part) => part.startsWith('.'))
 // An add-on knows the game only by the paths its caller gives it at run time.
 const intoGame = (from: string, to: string) =>
   from.startsWith('addons/') && !to.startsWith('addons/')

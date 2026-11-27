@@ -1,25 +1,17 @@
 // What Godot could load on each side of a change set: the rule a change's reach starts from.
 
-import { dirname } from 'node:path'
-
 import type { ChangeSet, Workspace } from 'dev-runtime'
 
-import { loadable, nativeResource, sourceOf, visible } from '../game-tests/reference-graph.ts'
-import { hiddenFromImport } from '../import/class-cache.ts'
-
-/** Whether a .gdignore hid a folder on the path on the set's before side. */
-function ignoredBefore(set: ChangeSet, path: string): boolean {
-  for (let dir = dirname(path); dir !== '.'; dir = dirname(dir))
-    if (set.heldBefore(`${dir}/.gdignore`)) return true
-  return false
-}
+import { sourceOf } from '../game-tests/reference-graph.ts'
+import { ignoredIn, importedIn, inCheckout, loadable, loadableIn } from './place.ts'
 
 /**
  * Whether Godot imports a place: no hidden folder on its path and no .gdignore above it, in the
  * checkout or on the set's before side.
  */
 export const importedPlace = (ws: Workspace, set: ChangeSet, path: string): boolean =>
-  visible(path) && !hiddenFromImport(ws, path, new Map()) && !ignoredBefore(set, path)
+  importedIn((held) => set.heldBefore(held), path, new Map()) &&
+  !ignoredIn(inCheckout(ws), path, new Map())
 
 /**
  * Whether a run could have loaded the path (or the file its .import or .uid sidecar belongs to) on
@@ -30,9 +22,10 @@ export const importedPlace = (ws: Workspace, set: ChangeSet, path: string): bool
 export function loadedBefore(ws: Workspace, set: ChangeSet, path: string): boolean {
   const source = sourceOf(path)
   if (source.startsWith('tests/')) return true
-  if (!importedPlace(ws, set, source)) return false
-  if (set.heldBefore(`${source}.import`)) return true
-  return source.includes('/') ? nativeResource.test(source) : source === 'project.godot'
+  return (
+    !ignoredIn(inCheckout(ws), source, new Map()) &&
+    loadableIn((held) => set.heldBefore(held), source, new Map())
+  )
 }
 
 /**

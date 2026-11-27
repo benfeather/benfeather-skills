@@ -9,8 +9,8 @@ import { dirname, join } from 'node:path'
 import { files, type Workspace } from 'dev-runtime'
 import { z } from 'zod'
 
+import { hiddenFromImport } from '../change/place.ts'
 import { stateFolder } from '../core/context.ts'
-import { hiddenFromImport } from './class-cache.ts'
 
 /** A post-import script whose contents differ from its last import's, and the sources using it. */
 export type ScriptChange = {

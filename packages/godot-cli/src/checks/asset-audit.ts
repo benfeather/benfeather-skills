@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
 
 import { files, ToolError, type Workspace } from 'dev-runtime'
 
+import { importedIn, inCheckout, type Holds } from '../change/place.ts'
 import { config } from '../core/config.ts'
 import { localPath } from '../core/context.ts'
 import { texture3dProblems } from './texture-imports.ts'
@@ -69,12 +69,12 @@ export function creditRows(ws: Workspace): { rows: CreditRow[]; problems: string
   return { rows, problems }
 }
 
-function imported(ws: Workspace, path: string): boolean {
-  if (/^(addons\/)|(^|\/)\./u.test(path)) return false
-  for (let dir = dirname(path); dir !== '.'; dir = dirname(dir))
-    if (existsSync(join(ws.root, dir, '.gdignore'))) return false
-  return true
-}
+/**
+ * Whether the audit covers the path: Godot imports it (the place rule), and it is the game's own,
+ * outside the add-ons, which credit themselves.
+ */
+const audited = (holds: Holds, path: string, memo: Map<string, boolean>) =>
+  !path.startsWith('addons/') && importedIn(holds, path, memo)
 
 const nonempty = (value: unknown) => typeof value === 'string' && value.length > 0
 
@@ -133,11 +133,13 @@ function creditClaims(
 function strayFiles(ws: Workspace, paths: readonly string[]): string[] {
   const policy = config(ws).policies
   const library = policy.libraryPath ?? ''
+  const holds = inCheckout(ws)
+  const memo = new Map<string, boolean>()
   return paths.flatMap((path) => [
     ...(library !== '' && path.startsWith(library + '/')
       ? [`${path}: the asset library stays out of git; copy the file to where it is used`]
       : []),
-    ...((path === 'SOURCE.txt' || path.endsWith('/SOURCE.txt')) && imported(ws, path)
+    ...((path === 'SOURCE.txt' || path.endsWith('/SOURCE.txt')) && audited(holds, path, memo)
       ? [`${path}: only library packs keep a SOURCE.txt; list it in ${policy.creditsFile} instead`]
       : []),
   ])
@@ -169,7 +171,9 @@ export function auditAssets(
     path.endsWith('/') ? paths.some((p) => p.startsWith(path)) : present.has(path),
   )
   const problems = [...credits.problems, ...claimProblems, ...strayFiles(ws, paths)]
-  const assets = paths.filter((path) => assetPattern.test(path) && imported(ws, path))
+  const holds = inCheckout(ws)
+  const memo = new Map<string, boolean>()
+  const assets = paths.filter((path) => assetPattern.test(path) && audited(holds, path, memo))
   const output: { path: string; tool: string }[] = []
   for (const path of assets) {
     const claim = claimFor(claims, path)
@@ -181,7 +185,7 @@ export function auditAssets(
   problems.push(
     ...texture3dProblems(
       ws,
-      paths.filter((path) => !path.endsWith('.import') || imported(ws, path)),
+      paths.filter((path) => !path.endsWith('.import') || audited(holds, path, memo)),
     ),
   )
   return { problems, assets: assets.length, items: credits.rows.length, generated: output }

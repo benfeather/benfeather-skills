@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 
-import { loadable, reached, referenceGraph } from '../../src/game-tests/reference-graph.ts'
+import { loadable } from '../../src/change/place.ts'
+import { reached, referenceGraph } from '../../src/game-tests/reference-graph.ts'
 import { useFixtures, defined } from '../support/fixtures.ts'
 
 const fixture = useFixtures()

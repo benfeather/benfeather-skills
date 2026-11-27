@@ -17,12 +17,13 @@ function setup(initial: Readonly<Record<string, string>> = {}) {
   cleanup.push(f.close)
   return f
 }
-it('the class cache scan finds new, moved and removed classes, and skips hidden folders', () => {
+it('the class cache scan finds new, moved and removed classes, and skips hidden and .gdignore folders', () => {
   const f = setup({
     'a.gd': 'class_name Alpha\nextends Node\n',
     'b.gd': '@tool\nclass_name Beta extends Node\n',
     'tools/.gdignore': '',
     'tools/hidden.gd': 'class_name Hidden\n',
+    '.notes/draft.gd': 'class_name Draft\n',
     'addons/x/plugin.gd': 'class_name Plugin\n',
   })
   expect(classCacheDrift(f.ws)?.missing.map((d) => d.name)).toEqual(['Alpha', 'Beta'])

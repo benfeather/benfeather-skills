@@ -5,9 +5,10 @@ import { isDeepStrictEqual } from 'node:util'
 
 import { readJson, type Workspace } from 'dev-runtime'
 
+import { loadable } from '../change/place.ts'
 import { config } from '../core/config.ts'
 import { localPath } from '../core/context.ts'
-import { loadable, reached, referenceGraph, sourceOf } from '../game-tests/reference-graph.ts'
+import { reached, referenceGraph, sourceOf } from '../game-tests/reference-graph.ts'
 import type { RecipeView, RecipeViews } from './recipes.ts'
 
 /** Whether a recipe's script or declared coverage includes a path. */

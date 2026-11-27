@@ -1,8 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 
 import { files, type Workspace } from 'dev-runtime'
 
+import { importedIn, inCheckout } from '../change/place.ts'
 import { firstParty } from '../core/context.ts'
 import { present } from '../core/narrow.ts'
 
@@ -24,24 +25,13 @@ export interface ClassDrift {
 export const classDeclaration = /^(?:@\w+(?:\([^)\n]*\))?\s+)*class_name\s+([A-Za-z_]\w*)/mu
 const entry = /"class":\s*&?"([^"]+)"[\s\S]*?"path":\s*"res:\/\/([^"]+)"/gu
 
-/** Whether Godot skips the path: a folder above it holds a .gdignore. `memo` caches each folder. */
-export function hiddenFromImport(ws: Workspace, path: string, memo: Map<string, boolean>): boolean {
-  const dir = dirname(path)
-  if (dir === '.' || dir === '') return false
-  let hidden = memo.get(dir)
-  if (hidden === undefined) {
-    hidden = existsSync(join(ws.root, dir, '.gdignore')) || hiddenFromImport(ws, dir, memo)
-    memo.set(dir, hidden)
-  }
-  return hidden
-}
-
 /** Every first-party script Godot imports that declares a `class_name`, by class. */
 export function declaredClasses(ws: Workspace): Map<string, string> {
+  const holds = inCheckout(ws)
   const memo = new Map<string, boolean>()
   const declared = new Map<string, string>()
   for (const path of files(ws)) {
-    if (!path.endsWith('.gd') || !firstParty(path) || hiddenFromImport(ws, path, memo)) continue
+    if (!path.endsWith('.gd') || !firstParty(path) || !importedIn(holds, path, memo)) continue
     const name = classDeclaration.exec(readFileSync(join(ws.root, path), 'utf8'))?.[1]
     if (name !== undefined) declared.set(name, path)
   }

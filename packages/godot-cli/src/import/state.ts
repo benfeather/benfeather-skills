@@ -4,9 +4,10 @@ import { basename, join } from 'node:path'
 
 import { files, type Workspace } from 'dev-runtime'
 
+import { hiddenFromImport } from '../change/place.ts'
 import { present } from '../core/narrow.ts'
 import { lfsPointers } from '../setup/state.ts'
-import { classCacheDrift, driftNames, hiddenFromImport, type ClassDrift } from './class-cache.ts'
+import { classCacheDrift, driftNames, type ClassDrift } from './class-cache.ts'
 
 /** A .import file's imported files, its dest_files list without the res:// prefix. */
 function destinations(importText: string): string[] {

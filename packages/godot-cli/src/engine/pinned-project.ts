@@ -11,6 +11,7 @@ import { dirname, join, posix } from 'node:path'
 
 import { errorCode, git, ToolError } from 'dev-runtime'
 
+import { importedIn } from '../change/place.ts'
 import { pinnedTree } from '../core/pinned-sources.ts'
 import { uncommittedFiles } from '../core/uncommitted.ts'
 
@@ -114,14 +115,10 @@ function collect(checkout: string, tree: string, prefix: string): Source[] {
 function missingImports(sources: readonly Source[]): string[] {
   const paths = sources.map((source) => source.path)
   const held = new Set(paths)
-  const ignored = paths
-    .filter((path) => path.endsWith('/.gdignore') || path === '.gdignore')
-    .map((path) => path.slice(0, -'.gdignore'.length))
+  const holds = (path: string) => held.has(path)
+  const memo = new Map<string, boolean>()
   return paths.filter(
-    (path) =>
-      imported.test(path) &&
-      !held.has(`${path}.import`) &&
-      !ignored.some((folder) => path.startsWith(folder)),
+    (path) => imported.test(path) && !holds(`${path}.import`) && importedIn(holds, path, memo),
   )
 }
 
