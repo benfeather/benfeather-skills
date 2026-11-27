@@ -72,7 +72,7 @@ it.each([
     const { root, file } = project(copy)
     const result = mainOutcome(await installMcpExtension(root, addon))
     expect(result?.note).toContain(extensionPath)
-    expect(result?.note).toContain('mcp addon --replace-extension')
+    expect(result?.note).toContain('mcp addon --extension-only --replace-extension')
     expect(readCopy(file)).toBe(copy)
     await installMcpExtension(root, { ...addon, replace: true })
     expect(readCopy(file)).toBe(stamp(shipped))

@@ -16,6 +16,7 @@ import { editorPids } from '../core/editors.ts'
 import { define, z, type Context } from '../core/operations.ts'
 import { installMcpExtension } from '../mcp-extension/install-mcp-extension.ts'
 import { extensionPath, toolkitAddon } from '../mcp-extension/mcp-extension.ts'
+import { setupExtension, type ExtensionSetup } from '../setup/setup-extension.ts'
 
 const server = '@npgamedev/godot-mcp-server'
 // GODOT_DEV_MCP_RELEASES replaces GitHub's release downloads, as tests do with a local server.
@@ -107,9 +108,27 @@ async function install(ctx: Context, version: string, replaceExtension: boolean)
   }
 }
 
+/**
+ * The extension alone, for a checkout whose toolkit add-on is current: no release download, and no
+ * refusal of an open editor, whose bridge reloads the extension (extensions_refresh) on
+ * connecting.
+ */
+function installExtensionOnly(
+  ctx: Context,
+  version: string | undefined,
+  replace: boolean,
+): Promise<ExtensionSetup> {
+  if (version !== undefined)
+    throw new ToolError(
+      'INVALID_ARGUMENT',
+      `--extension-only installs godot-dev's own extension, which has no release version; drop ${version}, or drop --extension-only to install that add-on release.`,
+    )
+  return setupExtension(ctx.ws, { replace })
+}
+
 define({
   name: 'mcp addon',
-  description: `Install the Godot MCP add-on, addons/godot_mcp_toolkit/, from the release matching the MCP server godot-dev runs (or the version given), replacing any copy there but keeping its .import files, and godot-dev's toolkit extension, ${extensionPath}, if absent or a recognised older copy. Pass --replace-extension to overwrite a newer or edited copy. The editor's add-on and the server must be one release: run it after godot-dev's server is upgraded, which happens by rebuilding godot-dev. Refused while an editor has the main checkout open. Afterwards commit both add-on folders and reconnect the MCP server (/mcp).`,
+  description: `Install the Godot MCP add-on, addons/godot_mcp_toolkit/, from the release matching the MCP server godot-dev runs (or the version given), replacing any copy there but keeping its .import files, and godot-dev's toolkit extension, ${extensionPath}, if absent or a recognised older copy. Pass --replace-extension to overwrite a newer or edited copy. Pass --extension-only to install or update the extension alone, without the add-on release, its download or setup's LFS pull and import, with an editor open too (its next bridge reloads it); it answers as setup's extension step does (installed, notes, health with the next step, such as committing the folder). The editor's add-on and the server must be one release: run it after godot-dev's server is upgraded, which happens by rebuilding godot-dev. Without --extension-only it is refused while an editor has the main checkout open. Afterwards commit both add-on folders and reconnect the MCP server (/mcp).`,
   schema: z
     .object({
       version: z
@@ -123,10 +142,19 @@ define({
         .boolean()
         .default(false)
         .describe('Overwrite a newer or edited copy of the godot-dev extension.'),
+      extensionOnly: z
+        .boolean()
+        .default(false)
+        .describe(
+          "Install or update godot-dev's extension alone, leaving the add-on as it is; takes no version.",
+        ),
     })
     .strict(),
   positional: ['version'],
   job: true,
   exclusive: true,
-  handler: (ctx, input) => install(ctx, input.version ?? serverVersion(), input.replaceExtension),
+  handler: (ctx, input) =>
+    input.extensionOnly
+      ? installExtensionOnly(ctx, input.version, input.replaceExtension)
+      : install(ctx, input.version ?? serverVersion(), input.replaceExtension),
 })

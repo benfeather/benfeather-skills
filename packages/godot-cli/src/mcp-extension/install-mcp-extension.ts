@@ -20,7 +20,7 @@ import { staleHelpers } from './stale-helpers.ts'
 
 /** What reinstalls a newer or edited copy the install keeps. */
 export const extensionRecovery =
-  'Run godot-dev mcp addon --replace-extension with the editor closed to reinstall it.'
+  'Run godot-dev mcp addon --extension-only --replace-extension to reinstall it.'
 const destination = dirname(extensionPath)
 
 /** Whether the install overwrites a newer or edited copy. */

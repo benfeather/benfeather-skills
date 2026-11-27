@@ -32,7 +32,7 @@ function standingOf(root: string): Standing {
 
 function nextStep(standing: Standing, tracked: boolean): string | undefined {
   if (standing === 'absent' || standing === 'older')
-    return `Run \`godot-dev setup\`, which installs it, then commit ${folder}/.`
+    return `Run \`godot-dev mcp addon --extension-only\` (or \`godot-dev setup\`), which installs it, then commit ${folder}/.`
   if (standing === 'edited') return `${extensionRecovery} Then commit ${folder}/.`
   return tracked ? undefined : `Commit ${folder}/, so every checkout has the extension.`
 }

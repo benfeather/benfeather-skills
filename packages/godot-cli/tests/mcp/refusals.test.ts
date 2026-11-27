@@ -57,7 +57,7 @@ it('mcp call refuses a write needing the extension with SETUP_REQUIRED and write
   const ctx = { ws, env: process.env, signal: new AbortController().signal }
   const call = defined(operations.get('mcp call')).handler(ctx, { calls: [write] })
   await expect(call).rejects.toMatchObject({ code: 'SETUP_REQUIRED' })
-  await expect(call).rejects.toThrow('`godot-dev setup`')
+  await expect(call).rejects.toThrow('`godot-dev mcp addon --extension-only`')
   expect(Bun.spawnSync(['git', 'status', '--porcelain'], { cwd: ws.root }).stdout.toString()).toBe(
     '',
   )

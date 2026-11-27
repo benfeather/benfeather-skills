@@ -44,13 +44,16 @@ const newer = stamp(shipped.replace(/^const VERSION := \d+$/mu, 'const VERSION :
 it.each([
   ['lacks it', null],
   ['holds an older copy', unversioned],
-])('refuses a checkout that %s, naming setup, and writes nothing', async (_case, copy) => {
-  const { root, file } = project(copy)
-  const refused = check(root)
-  await expect(refused).rejects.toMatchObject({ code: 'SETUP_REQUIRED' })
-  await expect(refused).rejects.toThrow('`godot-dev setup`')
-  expect(readCopy(file)).toBe(copy)
-})
+])(
+  'refuses a checkout that %s, naming the extension-only install, and writes nothing',
+  async (_case, copy) => {
+    const { root, file } = project(copy)
+    const refused = check(root)
+    await expect(refused).rejects.toMatchObject({ code: 'SETUP_REQUIRED' })
+    await expect(refused).rejects.toThrow('`godot-dev mcp addon --extension-only`')
+    expect(readCopy(file)).toBe(copy)
+  },
+)
 
 it('passes a current copy without asking the editor', async () => {
   registered = [{ method: 'none' }]
@@ -69,7 +72,7 @@ it.each([
   const refused = check(root)
   await expect(refused).rejects.toMatchObject({ code: 'EXTENSION_UNRECOGNISED' })
   await expect(refused).rejects.toThrow(file)
-  await expect(refused).rejects.toThrow('mcp addon --replace-extension')
+  await expect(refused).rejects.toThrow('mcp addon --extension-only --replace-extension')
   expect(readCopy(file)).toBe(copy)
 })
 

@@ -21,9 +21,9 @@ const folder = dirname(extensionPath)
  * @param ctx - The operation's context, whose editor a newer copy's check reaches.
  * @param tools - The extension calls the caller will make: a newer copy must take them.
  * @returns A note naming each compatible newer copy, or null.
- * @throws SETUP_REQUIRED when a script of the extension is missing or older, naming godot-dev
- *   setup; EXTENSION_UNRECOGNISED for an edited copy; EXTENSION_INCOMPATIBLE when a newer copy's
- *   registered commands don't take the calls.
+ * @throws SETUP_REQUIRED when a script of the extension is missing or older, naming godot-dev mcp
+ *   addon --extension-only; EXTENSION_UNRECOGNISED for an edited copy; EXTENSION_INCOMPATIBLE when
+ *   a newer copy's registered commands don't take the calls.
  */
 export async function requireEditorExtension(
   ctx: Context,
@@ -50,7 +50,7 @@ export async function requireEditorExtension(
   if (lacking.length > 0)
     throw new ToolError(
       'SETUP_REQUIRED',
-      `This call goes through godot-dev's toolkit extension, ${folder}/, which this checkout ${lacking.every(({ found }) => found === 'absent') ? 'lacks' : 'holds an older copy of'} (${lacking.map(({ path }) => path).join(', ')}). Run \`godot-dev setup\`, which installs it, then commit ${folder}/ so every checkout has it, and call again.`,
+      `This call goes through godot-dev's toolkit extension, ${folder}/, which this checkout ${lacking.every(({ found }) => found === 'absent') ? 'lacks' : 'holds an older copy of'} (${lacking.map(({ path }) => path).join(', ')}). Run \`godot-dev mcp addon --extension-only\`, which installs it alone (\`godot-dev setup\` does too, after its LFS pull and before its import), then commit ${folder}/ so every checkout has it, and call again.`,
       { lacking: lacking.map(({ path, found }) => ({ path, found })) },
     )
   return { extensionNote: null }

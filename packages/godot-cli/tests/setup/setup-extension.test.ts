@@ -36,7 +36,10 @@ it('installs nothing in a project without the toolkit add-on', async () => {
   expect(existsSync(join(ws.root, dirname(extensionPath)))).toBe(false)
 })
 
-it("names setup as the fix for a checkout that lacks the extension the toolkit's project needs", () => {
+it("names the extension-only install as the fix for a checkout that lacks the extension the toolkit's project needs", () => {
   const { ws } = make(toolkit)
-  expect(extensionHealth(ws)).toMatchObject({ standing: 'absent', next: /`godot-dev setup`/u })
+  expect(extensionHealth(ws)).toMatchObject({
+    standing: 'absent',
+    next: /`godot-dev mcp addon --extension-only`/u,
+  })
 })

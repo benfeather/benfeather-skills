@@ -156,6 +156,40 @@ it.skipIf(!procfs)(
   },
 )
 
+it.skipIf(!procfs)(
+  'mcp addon --extension-only installs the extension alone, with an editor open, and no release',
+  async () => {
+    const { root, f } = project()
+    await humanEditor(f, root)
+    // No release is published, so any download would fail MCP_RELEASE_NOT_FOUND.
+    const result = await inProcess(
+      root,
+      'mcp addon',
+      { extensionOnly: true },
+      f.env({ GODOT_DEV_MCP_RELEASES: releaseServer(f) }),
+    )
+    expect(result.error).toBeNull()
+    expect(result.data).toHaveProperty(
+      'installed',
+      expect.arrayContaining([extensionPath]) as unknown,
+    )
+    expect(result.data).toHaveProperty('health.standing', 'current')
+    expect(read(root, `${addon}/plugin.cfg`)).toBe('version="1.1.0"\n')
+  },
+)
+
+it('mcp addon --extension-only refuses a version, which only the add-on release has', async () => {
+  const { root, f } = project()
+  const result = await inProcess(
+    root,
+    'mcp addon',
+    { extensionOnly: true, version: '1.2.0' },
+    f.env(),
+  )
+  expect(result.error?.code).toBe('INVALID_ARGUMENT')
+  expect(existsSync(join(root, extensionPath))).toBe(false)
+})
+
 it("the toolset's lockfile installs one copy of zod, as the Godot MCP server needs", () => {
   const lock = Bun.JSONC.parse(read(packageRoot, '../../bun.lock')) as {
     packages: Record<string, [string]>
