@@ -59,8 +59,7 @@ static func guard(root: Node, params: Dictionary) -> Dictionary:
 		or GodotDevScenePaths.canonical(node.scene_file_path) != new_scene
 	):
 		var message := (
-			"%s's %s is no longer the replacement given; it was undone or "
-			+ "changed. Not saved."
+			"%s's %s is no longer the replacement given; it was undone or " + "changed. Not saved."
 		)
 		return MCPToolkitError.fail("INVALID_STATE", message % [scene, node_path])
 	return {}
