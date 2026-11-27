@@ -170,7 +170,6 @@ function free() {
       timed: true,
       engines: headlessEngine(f.ws),
       readsImport: false,
-      queue: 'wait',
       inside: engineCaller(rootContext(f.ws, { signal: AbortSignal.timeout(2000) })),
     },
     () => Promise.resolve('free'),

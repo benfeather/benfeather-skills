@@ -63,7 +63,6 @@ export const holdAdmission = (ws: Workspace, run: HeldRun): Promise<Held> =>
       {
         engines: [],
         readsImport: false,
-        queue: 'wait',
         inside: engineCaller(rootContext(ws)),
         ...run,
       },

@@ -26,7 +26,6 @@ export async function runConfiguredTests(
     operation: holderName(ctx, 'test'),
     engines: engineClaims(ctx.ws),
     readsImport: readsImport(ctx),
-    queue: 'wait',
     inside: insideOf(ctx),
   } as const
   const result = await admit(ctx.ws, run, (held) =>

@@ -104,7 +104,6 @@ async function exportPreset(ctx: Context, how: ExportRun, preset: ExportPreset):
     operation: holderName(ctx, 'build export'),
     engines: engineClaims(ctx.ws),
     readsImport: readsImport(ctx),
-    queue: 'wait',
     inside: insideOf(ctx),
   } as const
   requireSuccess(

@@ -44,7 +44,6 @@ export async function startEditor(
   const run = {
     operation: editorName,
     copies: 1,
-    queue: 'wait',
     env,
     command: { wrapper: true },
   } as const

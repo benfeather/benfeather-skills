@@ -27,7 +27,6 @@ function asWrapper<T>(
     timed: render === 'gpu',
     engines: engineClaims(ctx.ws, 1, { claim: wrapper.claim }),
     readsImport: readsImport(ctx),
-    queue: 'wait',
     inside: insideOf(ctx),
   } as const
   return admit(ctx.ws, run, launch)

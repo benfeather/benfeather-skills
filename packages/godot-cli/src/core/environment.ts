@@ -302,7 +302,6 @@ export async function engine(
       operation: holderName(ctx, 'engine'),
       engines: engineClaims(ws, 1, { claim }),
       readsImport: readsImport(ctx),
-      queue: 'wait',
       inside: insideOf(ctx),
     },
     (held) =>

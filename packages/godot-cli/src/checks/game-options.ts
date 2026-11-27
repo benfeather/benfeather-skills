@@ -27,7 +27,7 @@ export type Found = Readonly<{
   repeated?: readonly string[]
 }>
 
-type Kind = 'scenario run' | 'play' | 'engine run' | 'legacy'
+type Kind = 'scenario run' | 'engine run' | 'legacy'
 type Command = Readonly<{ at: number; kind: Kind; skip: number }>
 
 // The innermost command on a line: wrappers (`render run --`, `network run --`, offscreen.sh,
@@ -40,7 +40,6 @@ function lastCommand(list: readonly string[]): Command | null {
       const [a, b] = [list[i + 1], list[i + 2]]
       if (a === 'scenario' && b === 'run') found = { at: i, kind: 'scenario run', skip: 3 }
       else if (a === 'engine' && b === 'run') found = { at: i, kind: 'engine run', skip: 3 }
-      else if (a === 'play') found = { at: i, kind: 'play', skip: 2 }
     }
   }
   return found
@@ -55,12 +54,12 @@ function split(rest: readonly string[]): Readonly<{ before: string[]; after: str
 }
 
 /**
- * The words of an operation's command line that reach the game: those after its --, and any option
- * before it the operation doesn't take, a game option a doc misplaced, which the CLI refuses but
- * which still names what the reader meant to pass.
+ * The words of a scenario run's command line that reach the game: those after its --, and any
+ * option before it scenario run doesn't take, a game option a doc misplaced, which the CLI refuses
+ * but which still names what the reader meant to pass.
  */
-function toolkitArgs(operation: 'scenario run' | 'play', rest: readonly string[]): string[] {
-  const accepted = acceptedFlags(present(operations.get(operation), operation))
+function toolkitArgs(rest: readonly string[]): string[] {
+  const accepted = acceptedFlags(present(operations.get('scenario run'), 'scenario run'))
   const { before, after } = split(rest)
   return [...before.filter((word) => OPTION.test(word) && !accepted.has(word)), ...after]
 }
@@ -92,7 +91,7 @@ function scenarioRun(rest: readonly string[], recipes: Recipes): Parsed {
   const scenario = name.endsWith('.gd') ? scriptPath(name) : (recipe?.script ?? '')
   const repeated = repeatedArgs(recipe, split(rest).after)
   return {
-    game: toolkitArgs('scenario run', rest),
+    game: toolkitArgs(rest),
     scenario: scenario === '' ? undefined : scenario,
     ...(repeated.length > 0 ? { repeated } : {}),
   }
@@ -119,8 +118,6 @@ function parse(list: readonly string[], recipes: Recipes): Parsed {
   switch (command.kind) {
     case 'scenario run':
       return scenarioRun(rest, recipes)
-    case 'play':
-      return { game: toolkitArgs('play', rest) }
     case 'engine run':
       return { game: [...godotArgs(split(rest).after).user] }
     case 'legacy':

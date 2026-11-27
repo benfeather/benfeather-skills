@@ -83,7 +83,6 @@ export function withTurn<C extends AdmissionContext, T>(
       timed: turn.render === 'gpu' && turn.timed === true,
       engines: [],
       readsImport: readsImport(ctx),
-      queue: 'wait',
       inside: insideOf(ctx),
     },
     (held) => action(within(ctx, held), held),

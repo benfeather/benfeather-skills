@@ -36,7 +36,6 @@ const draw = (
       timed: render === 'gpu',
       engines: [],
       readsImport: false,
-      queue: 'wait',
       inside,
     },
     () => Promise.resolve(true),

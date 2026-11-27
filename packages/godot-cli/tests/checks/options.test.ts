@@ -102,7 +102,7 @@ it('a dropped option in a doc span fails, old and new command forms alike', () =
       '# A',
       '',
       'Run `tools/helpers/play.sh --copies 2 --stop 3`.',
-      'Run `godot-dev play --copies 2 -- --stop 3`.',
+      'Run `scripts/play.sh -- --stop 3`.',
       'Run `godot-dev scenario run a -- --stop 3`.',
       'Run `tools/helpers/run_scenarios.sh a -- --stop 3`.',
     ),
@@ -169,7 +169,7 @@ it('an allowed scenario passes wherever its command is written', () => {
 it('a comment after the code and documents outside the globs are not read', () => {
   const f = game({
     'tests/scenarios/a.gd': lines('extends Node', 'var a := 1', '## run_scenarios.sh: --stop 2'),
-    'notes.md': '`godot-dev play -- --stop 2`\n',
+    'notes.md': '`scripts/play.sh -- --stop 2`\n',
   })
   expect(checkOptions(f.ws)).toEqual([])
   f.write(
@@ -182,17 +182,17 @@ it('a comment after the code and documents outside the globs are not read', () =
   )
   f.write('docs/issues/mrp.md', '`godot -s mrp.gd -- --no-probe`\n')
   expect(checkOptions(f.ws)).toEqual([
-    'notes.md:1: --stop is parsed by no script: godot-dev play -- --stop 2',
+    'notes.md:1: --stop is parsed by no script: scripts/play.sh -- --stop 2',
   ])
 })
 it('the operation fails naming each offending command and the fix', async () => {
-  const f = game({ 'docs/a.md': '`godot-dev play -- --stop 2`\n' })
+  const f = game({ 'docs/a.md': '`scripts/play.sh -- --stop 2`\n' })
   const result = await execute('check options', {}, f.ws.root)
   expect(result.ok).toBe(false)
   expect(result.error?.code).toBe('OPTIONS_FAILED')
   expect(result.error?.message).toContain('options.allowed')
   expect(result.error?.details).toEqual([
-    'docs/a.md:1: --stop is parsed by no script: godot-dev play -- --stop 2',
+    'docs/a.md:1: --stop is parsed by no script: scripts/play.sh -- --stop 2',
   ])
 })
 

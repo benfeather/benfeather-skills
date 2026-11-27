@@ -1,10 +1,9 @@
 import { join } from 'node:path'
 
-import { inCommitHook, listJobs, ToolError, type Job, type Workspace } from 'dev-runtime'
+import { inCommitHook, listJobs, type Job, type Workspace } from 'dev-runtime'
 
 import { claim } from './claim.ts'
 import type { HeldLease } from './held-lease.ts'
-import { leaseHolder } from './locks.ts'
 
 export type { HeldLease } from './held-lease.ts'
 
@@ -49,23 +48,4 @@ export async function claimFor(
   const held = await claimCheckout(ws, name, waiting, waitMs)
   job?.begin()
   return held
-}
-
-/**
- * Takes the checkout lease only if it is free with nobody in line, waiting for nothing: for a run
- * that can go ahead without it. Returns the lease, or who holds it.
- */
-export async function claimIfFree(
-  ws: Workspace,
-  name: string,
-  signal: AbortSignal,
-): Promise<{ held: HeldLease } | { holder: string }> {
-  try {
-    return { held: await claimCheckout(ws, name, signal, 0) }
-  } catch (error) {
-    if (!(error instanceof ToolError) || error.code !== 'RESOURCE_BUSY') throw error
-    return {
-      holder: leaseHolder(checkoutLease(ws)) ?? 'another run is in line for the checkout lease',
-    }
-  }
 }

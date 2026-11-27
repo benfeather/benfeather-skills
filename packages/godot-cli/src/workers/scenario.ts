@@ -46,7 +46,6 @@ export async function launchWork(
     render: work.render,
     engines,
     readsImport: readsImport(ctx),
-    queue: 'wait',
     inside: insideOf(ctx),
   } as const
   let began = performance.now()

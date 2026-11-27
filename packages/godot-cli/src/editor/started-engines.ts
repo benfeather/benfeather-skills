@@ -1,5 +1,5 @@
 // A started process admitted as drawn engines, held until it exits rather than for the call: the
-// editor's and play's.
+// editor's.
 
 import {
   admit,
@@ -21,7 +21,6 @@ export type StartedEngine = Readonly<{ process: ManagedProcess; env: AdmittedCom
 export type StartedRun = Readonly<{
   operation: string
   copies: number
-  queue: 'wait' | 'never'
   env: Readonly<Record<string, string | undefined>>
   command: Omit<CommandOptions, 'env'>
 }>
@@ -41,7 +40,6 @@ export function admitStarted<T extends StartedProcess>(
     operation,
     engines: engineClaims(ctx.ws, run.copies, { claim: 'drawn' }),
     readsImport: false,
-    queue: run.queue,
     holder: 'started',
     inside: engineCaller({ ...ctx, env }),
   } as const
