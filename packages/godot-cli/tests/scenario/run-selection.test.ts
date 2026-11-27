@@ -48,7 +48,8 @@ it('scenario run --since, started as a job, plays the checks scenario affected n
   const line = expect.stringMatching(/^nothing ran: no check scenario to play, /u) as unknown
   expect(none).toMatchObject({ ok: true, data: { runs: [], verdict: { line } } })
   // It still says what it selected: no pick, so no reason.
-  expect(none.data).toMatchObject({ selected: { line: expect.any(String) as unknown, why: {} } })
+  expect(none.data).toMatchObject({ selected: { line: expect.any(String) as unknown } })
+  expect((none.data as { selected: { why: object } }).selected.why).toEqual({})
 })
 
 it('a run refused after selecting keeps its code and says what it selected', async () => {
