@@ -47,7 +47,7 @@ export function withNameHint(error: unknown, name: string, names: Iterable<strin
 }
 
 /** What a call reaches: an operation's own name and the schema its arguments must match. */
-type Callable = Readonly<{ name: string; schema: z.ZodObject }>
+export type Callable = Readonly<{ name: string; schema: z.ZodObject }>
 
 /** The operation `name` is a deprecated alias of, saying so on stderr; none when it is no alias. */
 function aliased<T extends Callable>(
