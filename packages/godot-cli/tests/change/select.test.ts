@@ -46,6 +46,21 @@ it('a deleted script runs every test; a deleted page or ignored file runs none, 
   expect(page?.reason).toMatch(/Godot loads none of: .*notes\.md/u)
 })
 
+it('removing or adding a .gdignore runs every test, by --changed and by --since (#264)', () => {
+  for (const change of [
+    { git: [['rm', '-q', 'docs/.gdignore']] },
+    { write: { 'levels/.gdignore': '' } },
+  ]) {
+    const f = edit(change)
+    const base = git(f.ws.root, ['rev-parse', 'HEAD'])
+    const ctx = contextOf(f.ws)
+    expect(selectByChange(ctx, { changed: true }, targets.tests)?.names).toEqual(projectTests)
+    git(f.ws.root, ['add', '-A'])
+    git(f.ws.root, ['commit', '-qm', 'gdignore'])
+    expect(selectByChange(ctx, { since: base }, targets.tests)?.names).toEqual(projectTests)
+  }
+})
+
 it('an empty --changed says there are no uncommitted changes and names --since', () => {
   const clean = selected({})
   expect(clean?.names).toEqual([])
