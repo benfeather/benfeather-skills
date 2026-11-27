@@ -26,7 +26,7 @@ export interface Targets<T> {
 
 /**
  * The candidates a change selects and why the rest aren't; `line` says it in one line for the agent
- * ("1 of 2 tests: the other 1 load none of items/torch.gd").
+ * ("1 of 2 tests: the other 1 is picked by none of items/torch.gd").
  */
 export interface Selection<T> {
   readonly names: readonly T[]
@@ -57,7 +57,10 @@ function askedPaths<T>({ reach }: Scope, targets: Targets<T>): string[] {
   return changes.map((change) => change.path)
 }
 
-/** The candidates reading one of the paths, and why the rest don't. */
+/**
+ * The candidates one of the paths picks, and why the rest aren't picked: worded by selection, as a
+ * path picks a check by its coverage or manifest entry as well as by what it loads.
+ */
 function byPaths<T>(
   scope: Scope,
   targets: Targets<T>,
@@ -67,11 +70,13 @@ function byPaths<T>(
   const reads = every.map((candidate) => targets.reads(candidate, scope))
   const names = every.filter((_, at) => paths.some((path) => reads[at]?.has(path) === true))
   const unread = paths.filter((path) => reads.every((read) => !read.has(path)))
+  const rest = every.length - names.length
   const ran =
-    names.length === every.length
-      ? `each loads one of ${listed(paths)}`
-      : `the other ${every.length - names.length} load none of ${listed(paths)}`
-  const reason = unread.length > 0 ? `${ran}; no ${targets.noun} loads ${listed(unread)}` : ran
+    rest === 0
+      ? `each is picked by one of ${listed(paths)}`
+      : `the other ${rest} ${rest === 1 ? 'is' : 'are'} picked by none of ${listed(paths)}`
+  const reason =
+    unread.length > 0 ? `${ran}; no ${targets.noun} is picked by ${listed(unread)}` : ran
   return { names, reason }
 }
 

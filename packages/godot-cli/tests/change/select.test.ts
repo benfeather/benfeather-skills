@@ -23,12 +23,12 @@ it('a change runs the tests that load it, and the line says why the rest are ski
   const torch = selected({ write: { 'items/torch.gd': 'class_name Torch\nextends Node3D\n' } })
   expect(torch?.names).toEqual(['tests/run_test.gd'])
   expect(torch?.line).toMatch(/^1 of 2 tests: .*items\/torch\.gd/u)
-  // A test changed runs itself; a script no test loads runs none, and the line names it.
+  // A test changed runs itself; a script that picks no test runs none, and the line names it.
   const test = selected({ write: { 'tests/clock_test.gd': 'extends SceneTree\n' } })
   expect(test?.names).toEqual(['tests/clock_test.gd'])
   const unused = selected({ write: { 'levels/new.gd': 'extends Node\n' } })
   expect(unused?.names).toEqual([])
-  expect(unused?.line).toMatch(/no test loads levels\/new\.gd/u)
+  expect(unused?.line).toMatch(/no test is picked by levels\/new\.gd/u)
 })
 
 it('a file the autoloads load runs every test', () => {

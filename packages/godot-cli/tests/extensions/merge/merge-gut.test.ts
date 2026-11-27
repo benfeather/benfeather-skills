@@ -61,7 +61,7 @@ it.skipIf(!isolation)(
     expect(result.error?.code).toBe('TESTS_FAILED')
     expect(result.error?.message).toContain('fail_test.test_breaks')
     expect(result.error?.message).toContain(
-      'It ran 1 of 3 tests: the other 2 load none of game/clock.gd.',
+      'It ran 1 of 3 tests: the other 2 are picked by none of game/clock.gd.',
     )
     expect(result.error?.retryable).toBe(false)
     expect(result.error?.details).toMatchObject({ state: 'tests-failed' })
@@ -89,7 +89,7 @@ it.skipIf(!isolation)(
     expect(gutRuns()).toHaveLength(1)
     expect(testsOf(landed.data).reused).toBe(job)
     expect(mergeText(landed.data).split('\n')).toContain(
-      `Ran no GUT tests: job ${job} passed the same ones (fine_test, peer_test) on this tree; the diff reaches 2 of 3 tests: the other 1 load none of game/net.gd.`,
+      `Ran no GUT tests: job ${job} passed the same ones (fine_test, peer_test) on this tree; the diff reaches 2 of 3 tests: the other 1 is picked by none of game/net.gd.`,
     )
   },
   60_000,
