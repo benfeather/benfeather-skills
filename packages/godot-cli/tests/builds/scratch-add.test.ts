@@ -26,12 +26,13 @@ function project(files: Readonly<Record<string, string>> = {}) {
 const hasLfs = isolation && Bun.which('git-lfs') !== null
 
 /**
- * Commits an LFS-tracked `a.png` under `folder` of the repository at `root`, its lfs rule in that
- * folder's .gitattributes, with git-lfs's filters as setup installs them but a smudge filter noting
- * whether it was told to skip. Git reads no global or system config here: a filter.lfs.process
- * there, as a system-wide git-lfs install writes, would take precedence over the smudge filter.
+ * Commits an LFS-tracked `a.png` under `folder` of the repository at `root`, its lfs rule in the
+ * .gitattributes of `rules` (that folder unless named), with git-lfs's filters as setup installs
+ * them but a smudge filter noting whether it was told to skip. Git reads no global or system config
+ * here: a filter.lfs.process there, as a system-wide git-lfs install writes, would take precedence
+ * over the smudge filter.
  */
-function commitLfsFile(f: ReturnType<typeof fakes>, root: string, folder = '') {
+function commitLfsFile(f: ReturnType<typeof fakes>, root: string, folder = '', rules = folder) {
   const env = f.env({ GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' })
   const log = join(f.dir, 'smudge.log')
   git(root, ['config', 'filter.lfs.clean', 'git-lfs clean -- %f'])
@@ -41,7 +42,7 @@ function commitLfsFile(f: ReturnType<typeof fakes>, root: string, folder = '') {
     'filter.lfs.smudge',
     `sh -c 'echo "skip=\${GIT_LFS_SKIP_SMUDGE:-}" >>${log}; exec git-lfs smudge -- "$1"' _ %f`,
   ])
-  writeFileSync(join(root, folder, '.gitattributes'), '*.png filter=lfs diff=lfs merge=lfs -text\n')
+  writeFileSync(join(root, rules, '.gitattributes'), '*.png filter=lfs diff=lfs merge=lfs -text\n')
   writeFileSync(join(root, folder, 'a.png'), 'png')
   const inRoot = (...args: readonly string[]) => Bun.spawnSync(['git', ...args], { cwd: root, env })
   expect(inRoot('add', '.').exitCode).toBe(0)
@@ -80,6 +81,22 @@ it.skipIf(!hasLfs)(
   'worktree add pulls the LFS files of a subfolder project whose own .gitattributes holds the rule',
   async () => {
     const { project, env } = subfolderLfs()
+    const result = await inProcess(project, 'worktree add', { ref: 'HEAD' }, env)
+    expect(result.error).toBeNull()
+    const path = (result.data as { path: string }).path
+    expect(readFileSync(join(path, 'a.png'), 'utf8')).toBe('png')
+  },
+)
+
+it.skipIf(!hasLfs)(
+  "worktree add pulls the LFS files of a project whose rule lies in a folder between it and its repository's root",
+  async () => {
+    const f = fakes()
+    const repo = fixture({ 'games/game/project.godot': 'config_version=5\n' })
+    cleanup.push(f.close, repo.close)
+    const project = join(repo.ws.root, 'games/game')
+    mkdirSync(join(project, '.godot'))
+    const { env } = commitLfsFile(f, repo.ws.root, 'games/game', 'games')
     const result = await inProcess(project, 'worktree add', { ref: 'HEAD' }, env)
     expect(result.error).toBeNull()
     const path = (result.data as { path: string }).path
