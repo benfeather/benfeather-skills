@@ -113,7 +113,7 @@ def main():
         help="render only the close-ups, not the full sheet",
     )
     args = cli.parse(p)
-    cli.need_blender(__file__)
+    cli.require_blender(p)
     import json
 
     from blendkit import render, scene

@@ -41,7 +41,7 @@ def main():
         help="the point at z 0: the lowest (bottom, the default) or highest (top)",
     )
     args = cli.parse(p)
-    cli.need_blender(__file__)
+    cli.require_blender(p)
     from blendkit import export, scene
 
     if not os.path.isfile(args.file):

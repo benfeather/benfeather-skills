@@ -858,7 +858,7 @@ def main():
     p = cli.parser("blender-dev selftest", "Self-test blendkit in this Blender.", HELP)
     p.add_argument("--keep", metavar="DIR", help="write outputs to DIR and keep them")
     args = cli.parse(p)
-    cli.need_blender(__file__)
+    cli.require_blender(p)
     import shutil
     import tempfile
     import traceback

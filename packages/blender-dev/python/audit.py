@@ -150,7 +150,7 @@ def main():
         "--json", metavar="OUT", help="also write the full report as JSON to OUT"
     )
     args = cli.parse(p)
-    cli.need_blender(__file__)
+    cli.require_blender(p)
     import json
 
     from blendkit import audit, scene

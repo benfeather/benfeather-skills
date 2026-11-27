@@ -5,20 +5,10 @@ Python before it needs Blender.
 """
 
 import argparse
+import importlib.util
 import os
-import shutil
-import subprocess
 import sys
 from typing import NoReturn
-
-# The scripts blender-dev runs as its own subcommands, which know whether they draw on the GPU.
-CHECKS = {
-    "audit.py": "audit",
-    "export_check.py": "export-check",
-    "inspect_scene.py": "inspect",
-    "selftest.py": "selftest",
-    "sheet.py": "sheet",
-}
 
 
 def argv():
@@ -46,23 +36,17 @@ def parse(p):
     return p.parse_args(argv())
 
 
-def need_blender(script):
-    """Re-runs script through `blender-dev run` when bpy isn't importable (plain Python), else returns.
+def require_blender(p):
+    """Fails with the blender-dev command to use when bpy isn't importable (plain Python).
 
-    Lets an agent run `python3 audit.py file.glb` and still get Blender, under blender-dev's slot,
-    memory limit and GPU lease.
+    p is the script's parser, whose prog names its blender-dev check command.
     """
-    try:
-        import bpy  # noqa: F401
-    except ImportError:
-        if shutil.which("blender-dev") is None:
-            fail("blender-dev is not on PATH: run this script with `blender-dev run`")
-        check = CHECKS.get(os.path.basename(script))
-        if check is None:
-            command = ["blender-dev", "run", os.path.abspath(script), "--", *argv()]
-        else:
-            command = ["blender-dev", check, *argv()]
-        sys.exit(subprocess.run(command, check=False).returncode)
+    if importlib.util.find_spec("bpy") is None:
+        script = os.path.basename(sys.argv[0])
+        fail(
+            "%s needs Blender: run it as `%s ...`, or `blender-dev run [--gpu] %s -- ...`"
+            % (script, p.prog, script)
+        )
 
 
 def fail(msg, code=1) -> NoReturn:
