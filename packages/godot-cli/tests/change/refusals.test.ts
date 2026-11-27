@@ -10,7 +10,7 @@ import { assertCommitted } from '../../src/extensions/merge/merge-clean.ts'
 import { assertUntouched } from '../../src/extensions/merge/merge-steps.ts'
 import { stagedPaths } from '../../src/verify/staged.ts'
 import { useFixtures } from '../support/fixtures.ts'
-import { namesFix, refusal, refusalOf } from '../support/refusals.ts'
+import { namesFix, refusal } from '../support/refusals.ts'
 
 const make = useFixtures()
 
