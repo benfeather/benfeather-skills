@@ -5,10 +5,9 @@ import { alive, processIdentity, ToolError, type Workspace } from 'dev-runtime'
 
 import { subfolderRefusal, workspace } from '../core/context.ts'
 import { copyImportCache } from '../import/copy-import-cache.ts'
-import { assertContained } from './assert-contained.ts'
 import { buildStagedTree } from './build-staged-tree.ts'
 import { copyPackages } from './copy-packages.ts'
-import { indexEntries } from './index-entries.ts'
+import { populateStagedSubmodules } from './populate-staged-submodules.ts'
 import { rehomePaths } from './rehome-paths.ts'
 
 /** Removes a tree and its index copy, as far as it can: what stays, the next gate's sweep takes. */
@@ -65,8 +64,7 @@ export async function onStagedTree(
   const dir = mkdtempSync(join(base, `${process.pid}-${processIdentity(process.pid)}-`))
   try {
     const object = buildStagedTree(ws, dir)
-    for (const { mode, path } of indexEntries(dir))
-      if (mode === '120000') assertContained(dir, path)
+    populateStagedSubmodules(ws.root, dir)
     if (lstatSync(join(ws.root, '.godot'), { throwIfNoEntry: false })?.isDirectory() === true) {
       mkdirSync(join(dir, '.godot'), { recursive: true })
       copyImportCache(ws.root, dir)

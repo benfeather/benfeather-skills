@@ -1,8 +1,9 @@
-import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 import { cleanEnv, type Workspace } from 'dev-runtime'
 
+import { initStagedRepo } from './init-staged-repo.ts'
 import { seedLfs } from './seed-lfs.ts'
 import { stagedGit } from './staged-git.ts'
 
@@ -49,16 +50,11 @@ function copyMergeHead(ws: Workspace, gitFolder: string): void {
 /** Builds a private checkout of the commit's index and returns the tree it checked out. */
 export function buildStagedTree(ws: Workspace, dir: string): string {
   const index = commitIndex(ws, ws.gitRoot ?? ws.root)
-  const gitFolder = join(dir, '.git')
+  const gitFolder = initStagedRepo(ws.root, dir)
   const setupFix =
     'Check the repository and that there is room for a temporary checkout, then commit again.'
-  const format = stagedGit(ws.root, ['rev-parse', '--show-object-format'], setupFix)
-  stagedGit(dir, ['init', '--quiet', '--template=', `--object-format=${format}`], setupFix)
-  mkdirSync(join(gitFolder, 'objects/info'), { recursive: true })
-  writeFileSync(join(gitFolder, 'objects/info/alternates'), `${join(ws.commonDir, 'objects')}\n`)
   writeFileSync(join(gitFolder, 'HEAD'), headOf(ws))
   copyMergeHead(ws, gitFolder)
-  stagedGit(dir, ['config', 'submodule.recurse', 'false'], setupFix)
 
   // Both the index's cache tree and any new tree objects must be written privately.
   const copy = join(gitFolder, 'staged-index')

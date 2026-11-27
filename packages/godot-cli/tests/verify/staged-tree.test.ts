@@ -201,6 +201,51 @@ it('a submodule gitlink, which has no content in the index, builds as an empty f
   ])
 })
 
+it('populates an initialised submodule at the staged gitlink with recursive checkout configured', async () => {
+  const f = fixture()
+  const lib = fixture({ 'lib.txt': 'pinned' })
+  git(f.ws.root, [
+    '-c',
+    'protocol.file.allow=always',
+    'submodule',
+    'add',
+    lib.ws.root,
+    'vendor/lib',
+  ])
+  git(f.ws.root, ['config', 'submodule.recurse', 'true'])
+  const original = join(f.ws.root, 'vendor/lib')
+  const pinned = git(original, ['rev-parse', 'HEAD'])
+  f.write('vendor/lib/lib.txt', 'live edit')
+  git(original, ['add', 'lib.txt'])
+  const facts = await seen(f.ws, (tree) => ({
+    file: held(tree, 'vendor/lib/lib.txt'),
+    head: git(join(tree.root, 'vendor/lib'), ['rev-parse', 'HEAD']),
+    changed: git(tree.root, ['diff', '--name-only']),
+  }))
+  expect(facts).toEqual({ file: 'pinned', head: pinned, changed: '' })
+  expect(readFileSync(join(original, 'lib.txt'), 'utf8')).toBe('live edit')
+})
+
+it('names the submodule and how to restore a pinned commit missing from its local object store', async () => {
+  const f = fixture()
+  const lib = fixture()
+  git(f.ws.root, [
+    '-c',
+    'protocol.file.allow=always',
+    'submodule',
+    'add',
+    lib.ws.root,
+    'vendor/lib',
+  ])
+  const unknown = '1'.repeat(40)
+  git(f.ws.root, ['update-index', '--cacheinfo', `160000,${unknown},vendor/lib`])
+  await expect(seen(f.ws, () => null)).rejects.toMatchObject({
+    code: 'GIT_FAILED',
+    message: expect.stringMatching(/git rev-parse .*says .*vendor\/lib/su),
+  })
+  await expect(seen(f.ws, () => null)).rejects.toThrow(/git submodule update/u)
+})
+
 it('an edit to the working tree during the gate stays, and the gate writes none there', async () => {
   const f = fixture({ 'a.md': '# A\n' })
   f.write('a.md', '# A staged\n')
