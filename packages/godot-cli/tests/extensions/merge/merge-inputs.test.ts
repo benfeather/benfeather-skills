@@ -1,6 +1,9 @@
 // The files godot-dev reads from the worktree to run merge's checks (the profile, the scenario
 // manifest, its runner and drivers) must be the checked commit's own: never one git ignores there,
 // nor one that differs from the commit's.
+import { rmSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { git } from 'dev-runtime'
 import { expect, it } from 'vitest'
 
@@ -96,6 +99,15 @@ it('a committed driver whose name holds a tab is read by its whole name', () => 
   expect(() => {
     assertInputsCommitted(f.ws.root, tree())
   }).not.toThrow()
+})
+
+it('a committed driver missing from disk, where git sees no change (skip-worktree), is refused', () => {
+  const { f, tree } = committed()
+  git(f.ws.root, ['update-index', '--skip-worktree', 'tests/scenarios/hive.gd'])
+  rmSync(join(f.ws.root, 'tests/scenarios/hive.gd'))
+  expect(() => {
+    assertInputsCommitted(f.ws.root, tree())
+  }).toThrow(refused(['tests/scenarios/hive.gd (in the commit, missing from disk)']))
 })
 
 it('a res:// manifest resolves as the loader resolves it, so an uncommitted edit is refused', () => {

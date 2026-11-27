@@ -77,6 +77,20 @@ it('an untracked file stops the merge before its gate, named', async () => {
   expect(originTip(r)).toBe(tip)
 })
 
+it("an edit to a tracked input of merge's checks (the profile) stops it before its gate, named as uncommitted", async () => {
+  const r = repos()
+  commit(r.wt, 'game/b.gd', 'extends Node\n')
+  writeFileSync(join(r.wt, 'godot-dev.json'), '{"version":1}\n')
+  const tip = originTip(r)
+  const result = await merge(r, pr)
+  // The clean check covers every tracked file, inputs among them; INPUT_NOT_COMMITTED is for the
+  // inputs it can't see, which git ignores or a sparse checkout leaves out.
+  expect(result.error?.code).toBe('UNCOMMITTED_CHANGES')
+  expect(result.error?.details).toMatchObject({ files: ['godot-dev.json'] })
+  expect(gateRuns(r)).toEqual([])
+  expect(originTip(r)).toBe(tip)
+})
+
 it('a staged edit whose file is restored on disk stops the merge before its gate, named', async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')

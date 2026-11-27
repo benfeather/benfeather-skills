@@ -22,13 +22,17 @@ function blob(worktree: string, tree: string, path: string): string {
   return match?.[2] === path ? (match[1] ?? '') : ''
 }
 
-/** Why the worktree's file at `path` isn't the tree's, or undefined when it is (or neither has it). */
+/**
+ * Why the worktree's file at `path` isn't the tree's, or undefined when it is (or neither has it).
+ * A committed file missing from disk where git sees no change (a sparse checkout, skip-worktree) is
+ * one: godot-dev would decide without it.
+ */
 function stray(worktree: string, tree: string, path: string): string | undefined {
   const committed = blob(worktree, tree, path)
   const present = existsSync(join(worktree, path))
   if (committed === '')
     return present ? `${path} (not in the commit: ignored or untracked)` : undefined
-  if (!present) return undefined
+  if (!present) return `${path} (in the commit, missing from disk)`
   return git(worktree, ['hash-object', '--', path]) === committed
     ? undefined
     : `${path} (differs from the commit's)`
@@ -53,7 +57,7 @@ function assertCommitted(ws: Workspace, tree: string, paths: readonly string[]):
  * recipe's driver.
  *
  * @throws ToolError INPUT_NOT_COMMITTED naming each one the tree lacks (an ignored or untracked
- *   file) or holds otherwise.
+ *   file), holds otherwise, or holds where the worktree has none.
  */
 export function assertInputsCommitted(worktree: string, tree: string): void {
   const ws = workspace(worktree)
