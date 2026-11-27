@@ -5,22 +5,21 @@ import {
   lstatSync,
   mkdirSync,
   readdirSync,
-  readFileSync,
-  readlinkSync,
-  realpathSync,
   rmSync,
+  readFileSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
 
-import { changeSet, git, ToolError, type Workspace } from 'dev-runtime'
+import { changeSet, git, ToolError } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { onStagedTree } from '../../src/verify/staged-tree.ts'
 import { useFixtures } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 import { namesFix, refusalOf } from '../support/refusals.ts'
+import { held, seen } from '../support/staged-fixture.ts'
 
 const fixture = useFixtures()
 
@@ -43,19 +42,6 @@ async function gate(staged: string, unstaged: string) {
   const result = await inProcess(f.ws.root, 'verify', { staged: true }, process.env)
   return { result, after: readFileSync(join(f.ws.root, 'README.md'), 'utf8') }
 }
-
-/** What a path holds in a tree: its text, its link's target, or null when it is absent. */
-function held(tree: Workspace, path: string): string | null {
-  const full = join(tree.root, path)
-  const stat = lstatSync(full, { throwIfNoEntry: false })
-  if (stat === undefined) return null
-  if (stat.isSymbolicLink()) return `-> ${readlinkSync(full)}`
-  return stat.isDirectory() ? 'dir' : readFileSync(full, 'utf8')
-}
-
-/** The staged gate's tree as `look` sees it, from inside the run. */
-const seen = <T>(ws: Workspace, look: (tree: Workspace) => T) =>
-  onStagedTree(ws, (tree) => Promise.resolve(look(tree)))
 
 it('the commit hook judges the staged text, not an unstaged edit, and keeps the edit', async () => {
   const { result, after } = await gate(good, bad)
@@ -81,7 +67,10 @@ it('pass recording and reuse leave the real index and object store unchanged', a
   const index = join(f.ws.root, '.git/index')
   const before = readFileSync(index)
   const objects = join(f.ws.root, '.git/objects')
-  const stored = () => readdirSync(objects, { recursive: true }).toSorted()
+  const stored = () =>
+    readdirSync(objects, { recursive: true, encoding: 'utf8' }).toSorted((a, b) =>
+      a.localeCompare(b),
+    )
   const initial = stored()
   const verify = () => inProcess(f.ws.root, 'verify', { staged: true, noGodot: true }, process.env)
   const first = await verify()
@@ -189,61 +178,10 @@ it.skipIf(Bun.which('git-lfs') === null)('LFS files come out smudged, as a check
   git(f.ws.root, ['add', '.gitattributes', 'a.png'])
   expect(git(f.ws.root, ['cat-file', '-p', ':a.png'])).toContain('git-lfs')
   expect(await seen(f.ws, (tree) => held(tree, 'a.png'))).toBe('png bytes')
-})
-
-it('a submodule gitlink, which has no content in the index, builds as an empty folder', async () => {
-  const f = fixture()
-  const head = git(f.ws.root, ['rev-parse', 'HEAD'])
-  git(f.ws.root, ['update-index', '--add', '--cacheinfo', `160000,${head},vendor/lib`])
-  expect(await seen(f.ws, (tree) => [held(tree, 'vendor/lib'), held(tree, 'README.md')])).toEqual([
-    'dir',
-    '# Fixture\n',
-  ])
-})
-
-it('populates an initialised submodule at the staged gitlink with recursive checkout configured', async () => {
-  const f = fixture()
-  const lib = fixture({ 'lib.txt': 'pinned' })
-  git(f.ws.root, [
-    '-c',
-    'protocol.file.allow=always',
-    'submodule',
-    'add',
-    lib.ws.root,
-    'vendor/lib',
-  ])
-  git(f.ws.root, ['config', 'submodule.recurse', 'true'])
-  const original = join(f.ws.root, 'vendor/lib')
-  const pinned = git(original, ['rev-parse', 'HEAD'])
-  f.write('vendor/lib/lib.txt', 'live edit')
-  git(original, ['add', 'lib.txt'])
-  const facts = await seen(f.ws, (tree) => ({
-    file: held(tree, 'vendor/lib/lib.txt'),
-    head: git(join(tree.root, 'vendor/lib'), ['rev-parse', 'HEAD']),
-    changed: git(tree.root, ['diff', '--name-only']),
-  }))
-  expect(facts).toEqual({ file: 'pinned', head: pinned, changed: '' })
-  expect(readFileSync(join(original, 'lib.txt'), 'utf8')).toBe('live edit')
-})
-
-it('names the submodule and how to restore a pinned commit missing from its local object store', async () => {
-  const f = fixture()
-  const lib = fixture()
-  git(f.ws.root, [
-    '-c',
-    'protocol.file.allow=always',
-    'submodule',
-    'add',
-    lib.ws.root,
-    'vendor/lib',
-  ])
-  const unknown = '1'.repeat(40)
-  git(f.ws.root, ['update-index', '--cacheinfo', `160000,${unknown},vendor/lib`])
-  await expect(seen(f.ws, () => null)).rejects.toMatchObject({
-    code: 'GIT_FAILED',
-    message: expect.stringMatching(/git rev-parse .*says .*vendor\/lib/su),
-  })
-  await expect(seen(f.ws, () => null)).rejects.toThrow(/git submodule update/u)
+  rmSync(join(f.ws.root, '.git/lfs/objects'), { recursive: true })
+  await expect(seen(f.ws, () => null)).rejects.toThrow(
+    /git read-tree .*says .*(smudge|download).*git lfs fetch/su,
+  )
 })
 
 it('an edit to the working tree during the gate stays, and the gate writes none there', async () => {
@@ -294,6 +232,16 @@ it("the result and errors name the checkout's paths, not the tree's", async () =
   })
 })
 
+it("raw filesystem errors name the checkout's path", async () => {
+  const f = fixture()
+  const failing = seen(f.ws, (tree) => readFileSync(join(tree.root, 'missing.gd')))
+  await expect(failing).rejects.toMatchObject({
+    path: join(f.ws.root, 'missing.gd'),
+    code: 'ENOENT',
+  })
+  await expect(failing).rejects.toThrow(join(f.ws.root, 'missing.gd'))
+})
+
 it("an unmerged path fails the build naming git's error and the fix", async () => {
   const f = fixture({ 'a.md': '# A\n' })
   const blob = git(f.ws.root, ['rev-parse', ':a.md'])
@@ -326,76 +274,12 @@ it('the tree reads as the same merge, with the checkout’s MERGE_HEAD', async (
   expect(await seen(f.ws, (tree) => changeSet(tree, { kind: 'staged' }).merging)).toEqual([head])
 })
 
-it("the tree's import cache is seeded from the checkout's, and its packages copied", async () => {
-  const f = fixture({ 'tools/pkg/index.ts': 'export {}\n' })
-  f.write('.godot/imported/a.png-1.ctex', 'texture')
-  f.write('.godot/uid_cache.bin', 'uids')
-  f.write('.godot/editor/state.cfg', 'editor')
-  f.write('node_modules/left-pad/index.js', 'pad')
-  f.write('node_modules/@scope/dep/index.js', 'dep')
-  symlinkSync('../tools/pkg', join(f.ws.root, 'node_modules/pkg'))
-  const facts = await seen(f.ws, (tree) => ({
-    imported: held(tree, '.godot/imported/a.png-1.ctex'),
-    uids: held(tree, '.godot/uid_cache.bin'),
-    editor: held(tree, '.godot/editor/state.cfg'),
-    package: readFileSync(join(tree.root, 'node_modules/left-pad/index.js'), 'utf8'),
-    scoped: readFileSync(join(tree.root, 'node_modules/@scope/dep/index.js'), 'utf8'),
-    workspace: realpathSync(join(tree.root, 'node_modules/pkg')) === join(tree.root, 'tools/pkg'),
-  }))
-  expect(facts).toEqual({
-    imported: 'texture',
-    uids: 'uids',
-    editor: null,
-    package: 'pad',
-    scoped: 'dep',
-    workspace: true,
-  })
-})
-
-it('a tool creating or rewriting files in copied dependencies cannot touch the checkout', async () => {
-  const f = fixture()
-  const path = 'node_modules/.vite-temp/config.mjs'
-  f.write(path, 'original')
-  await seen(f.ws, (tree) => {
-    writeFileSync(join(tree.root, path), 'rewritten')
-    writeFileSync(join(tree.root, 'node_modules/.vite-temp/new.mjs'), 'created')
-  })
-  expect(readFileSync(join(f.ws.root, path), 'utf8')).toBe('original')
-  expect(existsSync(join(f.ws.root, 'node_modules/.vite-temp/new.mjs'))).toBe(false)
-})
-
-it('refuses a staged cache symlink before writing through it', async () => {
-  const f = fixture()
-  const outside = fixture()
-  symlinkSync(join(outside.ws.root, '.godot'), join(f.ws.root, '.godot/imported'))
-  git(f.ws.root, ['add', '.godot/imported'])
-  // The real cache now has a directory where the snapshot still has an escaping link.
-  rmSync(join(f.ws.root, '.godot/imported'))
-  f.write('.godot/imported/texture.ctex', 'cached artifact')
-  await expect(seen(f.ws, () => null)).rejects.toMatchObject({
-    code: 'PATH_OUTSIDE_WORKSPACE',
-    details: { path: '.godot/imported' },
-  })
-  expect(readdirSync(join(outside.ws.root, '.godot'))).toEqual([])
-})
-
-it('follows chained symlinks before resolving parent components and refuses a dangling escape', async () => {
-  const f = fixture()
-  symlinkSync('.', join(f.ws.root, 'parent'))
-  symlinkSync('parent/../absent', join(f.ws.root, 'escape'))
-  git(f.ws.root, ['add', 'parent', 'escape'])
-  await expect(seen(f.ws, () => null)).rejects.toMatchObject({
-    code: 'PATH_OUTSIDE_WORKSPACE',
-    details: { path: 'escape' },
-  })
-})
-
 it('staged path selection keeps using the snapshot if the hook index changes during a gate', async () => {
   const f = fixture({ 'a.md': '# A\n', 'b.md': '# B\n' })
   f.write('a.md', '# Staged A\n')
   f.write('b.md', '# Changed B\n')
   const index = join(f.ws.root, '.git/hook-index')
-  const hookGit = (...args: string[]) =>
+  const hookGit = (...args: readonly string[]) =>
     Bun.spawnSync(['git', ...args], {
       cwd: f.ws.root,
       env: { ...process.env, GIT_INDEX_FILE: index },

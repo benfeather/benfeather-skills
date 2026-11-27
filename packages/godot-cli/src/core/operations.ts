@@ -4,24 +4,19 @@ import {
   asToolError,
   ToolError,
   type Workspace,
-  parseSlotWait,
-  slotWaitVariable,
   type Job,
   type Result,
 } from 'dev-runtime'
 import { z } from 'zod'
 
-import { onStagedTree } from '../verify/staged-tree.ts'
 import { claimFor, type HeldLease } from './checkout-lease.ts'
-import { workspace } from './context.ts'
-import { withTurn } from './engine-admission.ts'
 import { assertRoom, withMemoryNote, type RoomNeeds } from './engine-limits.ts'
-import { assertBun, devEnvironment } from './environment.ts'
-import { loadExtensions } from './extensions.ts'
 import { startJob } from './jobs.ts'
 import { defineAlias, resolveCall, withNameHint } from './operation-names.ts'
+import { operationWorkspace } from './operation-workspace.ts'
+import { runOperation } from './run-operation.ts'
 import { stagedExtensionScope } from './staged-extension-scope.ts'
-import { withStagedExtensions } from './with-staged-extensions.ts'
+import { withStagedGate } from './with-staged-gate.ts'
 
 // Project extensions define operations with the toolkit's own zod, whatever they install.
 export { z } from 'zod'
@@ -175,8 +170,9 @@ function resolveOperation(
  * The job's record, written before it waits for the checkout lease, so job start returns its ID at
  * once and job list, job wait and job cancel find it while it is queued.
  */
-function recordJob(ws: Workspace, operation: Operation, data: unknown): Job {
+function recordJob(ws: Workspace, operation: Operation, data: unknown, staged: boolean): Job {
   const job = startJob(ws, operation.name, data, {
+    deferRetention: staged,
     queued: operation.exclusive,
     readsMarkdown: operation.readsMarkdown,
   })
@@ -184,52 +180,16 @@ function recordJob(ws: Workspace, operation: Operation, data: unknown): Job {
   return job
 }
 
-/**
- * The context an operation's handler runs in, before its turn (runHandler). Its engine launches,
- * and those of the commands it starts, wait `waitMs` for their slots; a finite wait yields to a
- * valid one an outer command already set, and a blank or invalid one is replaced, as a launch
- * inside the job this records would otherwise read it as waiting however long.
- */
-async function operationContext(
+/** Checks room and records the job before it waits for the operation's lease. */
+function prepareJob(
   ws: Workspace,
-  signal: AbortSignal,
-  job: Job | undefined,
-  {
-    dev,
-    checkout,
-    waitMs,
-  }: Readonly<{ dev: boolean; checkout: HeldLease | undefined; waitMs: number }>,
-): Promise<Context> {
-  const env = dev ? await devEnvironment(ws) : process.env
-  const outer = parseSlotWait(env[slotWaitVariable])
-  const slotWait = String((Number.isFinite(waitMs) ? (outer ?? waitMs) : waitMs) / 1000)
-  return {
-    ws,
-    // A job's cancel, or its wrapper's end, stops every wait its handler makes (Job.refresh), as
-    // does the checkout lease's loss.
-    signal: AbortSignal.any([
-      signal,
-      ...(job ? [job.signal] : []),
-      ...(checkout ? [checkout.lost] : []),
-    ]),
-    env: {
-      ...env,
-      [slotWaitVariable]: slotWait,
-      ...(job ? { GODOT_DEV_JOB_DIR: job.directory } : {}),
-    },
-    ...(job ? { job } : {}),
-    ...(checkout ? { checkout } : {}),
-  }
-}
-
-/**
- * Runs `operation`'s handler in `ctx`: an exclusive one inside a turn holding its checkout lease,
- * so the godot-dev commands it starts (an extension's inner engine run, merge's refresh) take the
- * lease as handed over rather than wait on it.
- */
-function runHandler(operation: Operation, ctx: Context, data: unknown): Promise<unknown> {
-  if (ctx.checkout === undefined) return operation.handler(ctx, data)
-  return withTurn(ctx, { operation: operation.name }, (turn) => operation.handler(turn, data))
+  resolved: Readonly<ReturnType<typeof resolveOperation>>,
+  staged: boolean,
+): Job | undefined {
+  const { operation, data, inspectOnly } = resolved
+  if (inspectOnly) return undefined
+  if (!staged) assertRoom(ws, operation.needs)
+  return operation.job ? recordJob(ws, operation, data, staged) : undefined
 }
 
 /** The result of `name`, recorded in its job when it ran as one. */
@@ -255,8 +215,6 @@ function failureOf(error: unknown, checkout: HeldLease | undefined): unknown {
   return checkout?.lost.aborted === true ? checkout.lost.reason : error
 }
 
-const stagedGateInput = z.object({ staged: z.literal(true) })
-
 export async function execute(
   name: string,
   input: unknown,
@@ -270,34 +228,25 @@ export async function execute(
   // The operation's own name once resolved, for a call by a deprecated alias.
   let own = name
   try {
-    assertBun()
-    const ws = workspace(cwd)
-    const staged =
-      name === 'verify' && ws.gitRoot !== null && stagedGateInput.safeParse(input).success
-    if (!staged) await loadExtensions(ws)
-    const { operation, data, inspectOnly } = resolveOperation(name, input)
+    const { ws, staged } = await operationWorkspace(cwd, name, input)
+    const resolved = resolveOperation(name, input)
+    const { operation, data, inspectOnly } = resolved
     own = operation.name
-    if (!inspectOnly && !staged) assertRoom(ws, operation.needs)
-    if (operation.job && !inspectOnly) job = recordJob(ws, operation, data)
+    job = prepareJob(ws, resolved, staged)
     // A job that job start queued waits its turn however long that takes.
     const waitMs = inLine ? Number.POSITIVE_INFINITY : operation.leaseWaitMs(data)
     if (!inspectOnly)
       checkout = await claimFor(ws, own, { exclusive: operation.exclusive, waitMs, signal, job })
-    const invoke = async (target: Workspace, object?: string) => {
-      if (object !== undefined) assertRoom(target, operation.needs)
-      const context = await operationContext(target, signal, job, {
-        dev: operation.dev && !inspectOnly,
+    const invoke = (target: Workspace, snapshot?: Context['snapshot']) =>
+      runOperation(target, operation, data, {
+        signal,
+        job,
         checkout,
         waitMs,
+        snapshot,
+        dev: operation.dev && !inspectOnly,
       })
-      const snapshot = object === undefined ? {} : { snapshot: { source: ws, object } }
-      return runHandler(operation, { ...context, ...snapshot }, data)
-    }
-    const output = staged
-      ? await onStagedTree(ws, (target, object) =>
-          withStagedExtensions(target, () => invoke(target, object)),
-        )
-      : await invoke(ws)
+    const output = staged ? await withStagedGate(ws, job, invoke) : await invoke(ws)
     checkout?.lost.throwIfAborted()
     return settle(own, job, { data: output, error: null }, 'passed')
   } catch (error) {

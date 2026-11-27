@@ -68,7 +68,7 @@ it('the staged tree is the index, which a commit of the whole checkout shares', 
   f.write('README.md', '# Staged\n')
   git(f.ws.root, ['add', 'README.md'])
   f.write('README.md', '# Unstaged\n')
-  const staged = await onStagedTree(f.ws, async (_, object) => object)
+  const staged = await onStagedTree(f.ws, (_, object) => Promise.resolve(object))
   expect(staged).not.toBe(checkoutTree(f.ws))
   f.write('README.md', '# Staged\n')
   expect(checkoutTree(f.ws)).toBe(staged)

@@ -14,7 +14,15 @@ export function stagedGit(
   const proc = Bun.spawnSync(['git', ...args], {
     cwd,
     // cleanEnv drops git's index variable, so the one given goes on after it.
-    env: { ...cleanEnv(), ...env },
+    env: {
+      ...cleanEnv({
+        GIT_CONFIG_PARAMETERS: undefined,
+        GIT_CONFIG_COUNT: undefined,
+        GIT_LFS_SKIP_SMUDGE: '0',
+        GIT_LFS_SKIP_DOWNLOAD_ERRORS: '0',
+      }),
+      ...env,
+    },
     stdout: 'pipe',
     stderr: 'pipe',
   })

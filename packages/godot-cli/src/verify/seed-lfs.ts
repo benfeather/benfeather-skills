@@ -7,23 +7,25 @@ import { stagedGit } from './staged-git.ts'
 
 /** Configures a private LFS store, seeding only the LFS objects the snapshot references. */
 export function seedLfs(source: string, common: string, target: string, tree: string): void {
-  if (Bun.which('git-lfs') === null) return
   const fix = 'Run `git lfs fetch` in the checkout, then commit again.'
+  // An explicit private store overrides global config. Without a remote, missing objects fail
+  // locally rather than downloading or leaving a pointer in the snapshot.
+  const privateStore = join(target, '.git/lfs')
+  for (const [key, value] of [
+    ['lfs.storage', privateStore],
+    ['lfs.url', `file://${privateStore}`],
+    ['lfs.skipDownloadErrors', 'false'],
+    ['filter.lfs.process', 'git-lfs filter-process'],
+    ['filter.lfs.required', 'true'],
+  ] as const)
+    stagedGit(target, ['config', '--local', key, value], fix)
+  if (Bun.which('git-lfs') === null) return
   const config = Bun.spawnSync(['git', 'config', '--get', 'lfs.storage'], {
     cwd: source,
     env: cleanEnv(),
     stdout: 'pipe',
   })
   const storage = resolve(common, config.stdout.toString().trim() || 'lfs')
-  // An explicit private store overrides global config. Without a remote, missing objects fail
-  // locally rather than downloading or leaving a pointer in the snapshot.
-  const privateStore = join(target, '.git/lfs')
-  for (const [key, value] of [
-    ['lfs.storage', privateStore],
-    ['filter.lfs.process', 'git-lfs filter-process'],
-    ['filter.lfs.required', 'true'],
-  ] as const)
-    stagedGit(target, ['config', '--local', key, value], fix)
   const paths = new Set(
     stagedGit(target, ['lfs', 'ls-files', '--long', tree], fix)
       .split('\n')

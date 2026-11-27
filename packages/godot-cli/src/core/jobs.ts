@@ -15,13 +15,19 @@ export function startJob(
   ws: Workspace,
   operation: string,
   input: unknown,
-  options: Pick<JobOptions, 'queued' | 'readsMarkdown'> = {},
+  options: Pick<JobOptions, 'queued' | 'readsMarkdown'> &
+    Readonly<{ deferRetention?: boolean }> = {},
 ): Job {
   prunePools()
+  const { deferRetention, ...jobOptions } = options
   return new Job(ws, operation, input, {
-    ...options,
-    prune: (previous) => {
-      pruneJobs(ws, operation, previous)
-    },
+    ...jobOptions,
+    ...(deferRetention === true
+      ? {}
+      : {
+          prune: (previous) => {
+            pruneJobs(ws, operation, previous)
+          },
+        }),
   })
 }

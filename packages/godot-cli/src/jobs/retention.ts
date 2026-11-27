@@ -91,8 +91,9 @@ export function pruneJobs(
   ws: Workspace,
   operation: string,
   jobs: readonly Readonly<JobRecord>[] = listJobs(ws),
+  profile = ws,
 ): string[] {
-  const policy = config(ws).jobs
+  const policy = config(profile).jobs
   if (!policy.prune || process.env['GODOT_DEV_KEEP_JOBS'] === '1') return []
   const pinned = pinnedJobs(ws)
   const removed: string[] = []

@@ -18,5 +18,7 @@ export function initStagedRepo(source: string, target: string): string {
   mkdirSync(join(gitFolder, 'objects/info'), { recursive: true })
   writeFileSync(join(gitFolder, 'objects/info/alternates'), `${objects}\n`)
   stagedGit(target, ['config', 'submodule.recurse', 'false'], fix)
+  stagedGit(target, ['config', 'core.hooksPath', join(gitFolder, 'hooks')], fix)
+  stagedGit(target, ['config', 'core.fsmonitor', 'false'], fix)
   return gitFolder
 }

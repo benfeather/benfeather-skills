@@ -1,13 +1,13 @@
 // A project's extension adds a step to verify's gate with defineVerifyStep.
-import { chmodSync } from 'node:fs'
+import { chmodSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git } from 'dev-runtime'
+import { git, jobDirectory } from 'dev-runtime'
 import { afterAll, expect, it } from 'vitest'
 
 import type { StepResult } from '../../src/verify/step-cases.ts'
 import { builtInStepNames, defineVerifyStep } from '../../src/verify/verify-steps.ts'
-import { fixture } from '../support/fixtures.ts'
+import { defined, fixture } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 import { passCheckout } from '../support/pass-fixture.ts'
 
@@ -126,13 +126,16 @@ it('staged verify loads the staged extension even when the working version canno
     )
     repo.write(
       'extension.ts',
-      `import { defineVerifyStep } from "godot-dev";
+      `import { defineVerifyStep, run } from "godot-dev";
 defineVerifyStep({
   name: "staged-only",
   when: ["README.md"],
-  run: () => {
-    throw new Error("staged extension ran");
-  },
+  run: (ctx) =>
+    run(["sh", "-c", "pwd; echo staged extension ran; exit 1"], {
+      cwd: ctx.ws.root,
+      env: ctx.env,
+      log: ctx.job.log("staged-only"),
+    }),
 });
 `,
     )
@@ -149,8 +152,10 @@ defineVerifyStep({
     )
     expect(result.error).toMatchObject({
       code: 'VERIFY_FAILED',
-      message: expect.stringContaining('staged extension ran'),
     })
+    expect(result.error?.message).toContain('staged extension ran')
+    const log = join(jobDirectory(repo.ws, defined(result.jobId)), 'logs/staged-only.log')
+    expect(readFileSync(log, 'utf8')).toBe(`${repo.ws.root}\nstaged extension ran\n`)
   } finally {
     repo.close()
   }
@@ -158,14 +163,8 @@ defineVerifyStep({
 
 it('staged verify enters the dev shell selected by the staged profile and flake', async () => {
   const repo = fixture({
-    'godot-dev.json': JSON.stringify({ version: 1, devShell: 'nix', devShellFlake: 'shell' }),
     'shell/flake.nix': '# staged flake\n',
-    'extension.ts': '',
-  })
-  try {
-    repo.write(
-      'extension.ts',
-      `import { defineVerifyStep } from "godot-dev";
+    'extension.ts': `import { defineVerifyStep } from "godot-dev";
 defineVerifyStep({
   name: "dev-shell-fixture",
   when: ["README.md"],
@@ -174,19 +173,15 @@ defineVerifyStep({
   },
 });
 `,
-    )
-    repo.write(
-      'godot-dev.json',
-      JSON.stringify({
-        version: 1,
-        devShell: 'nix',
-        devShellFlake: 'shell',
-        extensions: ['extension.ts'],
-      }),
-    )
-    git(repo.ws.root, ['add', '.'])
-    git(repo.ws.root, ['commit', '-qm', 'Configure shell'])
-    repo.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none' }))
+    'godot-dev.json': JSON.stringify({
+      version: 1,
+      devShell: 'nix',
+      devShellFlake: 'shell',
+      extensions: ['extension.ts'],
+    }),
+  })
+  try {
+    repo.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'invalid' }))
     repo.write('shell/flake.nix', '# unstaged flake\n')
     repo.write('README.md', '# Changed\n')
     git(repo.ws.root, ['add', 'README.md'])
@@ -197,7 +192,7 @@ defineVerifyStep({
     chmodSync(join(repo.ws.root, '.tmp/bin/nix'), 0o755)
     const env = {
       ...process.env,
-      PATH: `${join(repo.ws.root, '.tmp/bin')}:${process.env['PATH'] ?? ''}`,
+      PATH: `${join(repo.ws.root, '.tmp/bin')}:${String(process.env['PATH'])}`,
       GODOT_DEV_NO_NIX: undefined,
       GODOT_DEV_SHELL: undefined,
     }
@@ -207,14 +202,9 @@ defineVerifyStep({
       { staged: true, fresh: true, noGodot: true },
       env,
     )
-    expect(result).toMatchObject({
-      ok: true,
-      data: {
-        steps: expect.arrayContaining([
-          expect.objectContaining({ step: 'dev-shell-fixture', ok: true }),
-        ]),
-      },
-    })
+    expect(result).toMatchObject({ ok: true, error: null })
+    const data = result.data as { steps: StepResult[] }
+    expect(data.steps.find(({ step }) => step === 'dev-shell-fixture')?.ok).toBe(true)
   } finally {
     repo.close()
   }

@@ -1,14 +1,15 @@
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 
-import { alive, processIdentity, ToolError, type Workspace } from 'dev-runtime'
+import { alive, processIdentity, type Workspace } from 'dev-runtime'
 
 import { subfolderRefusal, workspace } from '../core/context.ts'
 import { copyImportCache } from '../import/copy-import-cache.ts'
+import { assertContained } from './assert-contained.ts'
 import { buildStagedTree } from './build-staged-tree.ts'
 import { copyPackages } from './copy-packages.ts'
 import { populateStagedSubmodules } from './populate-staged-submodules.ts'
-import { rehomePaths } from './rehome-paths.ts'
+import { rehomeStagedOutcome } from './rehome-staged-outcome.ts'
 
 /** Removes a tree and its index copy, as far as it can: what stays, the next gate's sweep takes. */
 function removeTree(dir: string): void {
@@ -27,17 +28,6 @@ function sweepTrees(base: string): void {
     const [pid, identity] = name.split('-')
     if (!alive(Number(pid), identity)) removeTree(join(base, name.replace(/\.index$/u, '')))
   }
-}
-
-/** The error with the tree's paths in its message and details turned to the checkout's. */
-function rehomedError(error: unknown, tree: string, root: string): unknown {
-  if (!(error instanceof ToolError)) return error
-  return new ToolError(
-    error.code,
-    error.message.replaceAll(tree, root),
-    rehomePaths(error.details, tree, root),
-    { cause: error, retryable: error.retryable },
-  )
 }
 
 /**
@@ -59,24 +49,21 @@ export async function onStagedTree(
   const refusal = subfolderRefusal(ws, 'verify --staged')
   if (refusal) throw refusal
   const base = join(ws.state, 'staged-tree')
+  assertContained(ws.root, relative(ws.root, base))
   sweepTrees(base)
   mkdirSync(base, { recursive: true })
   const dir = mkdtempSync(join(base, `${process.pid}-${processIdentity(process.pid)}-`))
   try {
-    const object = buildStagedTree(ws, dir)
-    populateStagedSubmodules(ws.root, dir)
-    if (lstatSync(join(ws.root, '.godot'), { throwIfNoEntry: false })?.isDirectory() === true) {
-      mkdirSync(join(dir, '.godot'), { recursive: true })
-      copyImportCache(ws.root, dir)
-    }
-    copyPackages(ws.root, dir)
-    return rehomePaths(
-      await action({ ...workspace(dir), ownIndex: true, mainRoot: ws.mainRoot }, object),
-      dir,
-      ws.root,
-    )
-  } catch (error) {
-    throw rehomedError(error, dir, ws.root)
+    return await rehomeStagedOutcome(dir, ws.root, () => {
+      const object = buildStagedTree(ws, dir)
+      populateStagedSubmodules(ws.root, dir)
+      if (lstatSync(join(ws.root, '.godot'), { throwIfNoEntry: false })?.isDirectory() === true) {
+        mkdirSync(join(dir, '.godot'), { recursive: true })
+        copyImportCache(ws.root, dir)
+      }
+      copyPackages(ws.root, dir)
+      return action({ ...workspace(dir), ownIndex: true, mainRoot: ws.mainRoot }, object)
+    })
   } finally {
     removeTree(dir)
   }

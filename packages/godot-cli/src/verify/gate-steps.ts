@@ -3,21 +3,11 @@ import type { Context } from '../core/operations.ts'
 import { formatPaths } from '../format/format.ts'
 import { runScenarios } from '../scenario/scenarios.ts'
 import { engineSteps } from './engine.ts'
+import type { GateInput } from './gate-input.ts'
 import { pickedSteps, projectSteps } from './project-steps.ts'
 import { gateToolChecks, sourceSteps } from './source.ts'
 import { checkedFiles, skipsEngine } from './staged.ts'
 import type { StepRunner, stepRunner } from './steps.ts'
-
-/** The verify options that pick and shape the gate's steps. */
-export type GateInput = Readonly<{
-  files: readonly string[]
-  changed: boolean
-  since?: string | undefined
-  noGodot: boolean
-  staged: boolean
-  scenarios: readonly string[]
-  fresh: boolean
-}>
 
 /**
  * Runs the gate's steps in the context's checkout, keeping each result in the runner: format, then

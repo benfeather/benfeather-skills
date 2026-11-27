@@ -3,22 +3,35 @@ import { join, sep } from 'node:path'
 
 import { ToolError } from 'dev-runtime'
 
+const components = (path: string): string[] =>
+  path
+    .split(sep)
+    .filter((part) => part !== '' && part !== '.')
+    .toReversed()
+
+function outside(path: string): ToolError {
+  return new ToolError(
+    'PATH_OUTSIDE_WORKSPACE',
+    `The staged path ${path} follows a symlink outside the staged tree or loops. Fix the link, stage the change if it is tracked, and commit again.`,
+    { path },
+  )
+}
+
+/** Locates the starting point and components of a symlink target within the staged tree. */
+function linkTarget(root: string, target: string, path: string) {
+  if (!target.startsWith(sep)) return { absolute: false, parts: components(target) }
+  if (target !== root && !target.startsWith(root + sep)) throw outside(path)
+  return { absolute: true, parts: components(target.slice(root.length)) }
+}
+
 /** Refuses a path that leaves the staged tree, including via dangling or chained symlinks. */
 export function assertContained(root: string, path: string): void {
   const resolved: string[] = []
-  let pending = path.split(sep)
+  const pending = components(path)
   let links = 0
-  const refuse = () =>
-    new ToolError(
-      'PATH_OUTSIDE_WORKSPACE',
-      `The staged path ${path} follows a symlink outside the staged tree or loops. Fix the link, stage the change if it is tracked, and commit again.`,
-      { path },
-    )
-  while (pending.length > 0) {
-    const part = pending.shift()
-    if (part === undefined || part === '' || part === '.') continue
+  for (let part = pending.pop(); part !== undefined; part = pending.pop()) {
     if (part === '..') {
-      if (resolved.pop() === undefined) throw refuse()
+      if (resolved.pop() === undefined) throw outside(path)
       continue
     }
     const file = join(root, ...resolved, part)
@@ -26,14 +39,9 @@ export function assertContained(root: string, path: string): void {
       resolved.push(part)
       continue
     }
-    if (++links > 40) throw refuse()
-    const target = readlinkSync(file)
-    if (!target.startsWith(sep)) {
-      pending = [...target.split(sep), ...pending]
-      continue
-    }
-    if (target !== root && !target.startsWith(root + sep)) throw refuse()
-    resolved.length = 0
-    pending = [...target.slice(root.length).split(sep), ...pending]
+    if (++links > 40) throw outside(path)
+    const target = linkTarget(root, readlinkSync(file), path)
+    if (target.absolute) resolved.length = 0
+    pending.push(...target.parts)
   }
 }
