@@ -21,12 +21,14 @@ function withGpuMode(operation: Operation): Operation {
     const { mode, ...rest } = schema.parse(input)
     return { mode: gpuMode.parse(mode), rest }
   }
+  const { shortcut } = operation
   return {
     ...operation,
     description: `${operation.description} ${gpuModeNote}`,
     schema,
     leaseWaitMs: (input) => operation.leaseWaitMs(split(input).rest),
     inspectOnly: (input) => operation.inspectOnly(split(input).rest),
+    ...(shortcut ? { shortcut: (ws, input) => shortcut(ws, split(input).rest) } : {}),
     handler: (ctx, input) => {
       const { mode, rest } = split(input)
       const render = mode === 'gpu' ? 'gpu' : undefined

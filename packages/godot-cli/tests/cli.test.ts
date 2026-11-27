@@ -2,13 +2,13 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { type Result, ToolError } from 'dev-runtime'
+import { git, type Result, ToolError } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { globals, main, printResult, reportFailure, runHook, runOperation } from '../src/cli.ts'
 import { operations } from '../src/core/operations.ts'
 import { requireSteps, type StepResult } from '../src/verify/step-cases.ts'
-import { fixture, defined } from './support/fixtures.ts'
+import { fixture, defined, inSubfolder, projectFolderName } from './support/fixtures.ts'
 
 const home = process.cwd()
 const fixtures: ReturnType<typeof fixture>[] = []
@@ -190,4 +190,46 @@ it('a hook prints its verdict and never fails its tool call', async () => {
   await runHook('guard', () => 'not JSON')
   expect(out.log()).toBe('')
   expect(out.error()).toMatch(/^godot-dev hook guard: /u)
+})
+
+/**
+ * A subfolder project whose extension fails to load, `path` staged in its repository, with the
+ * shell in the project's folder, as its commit hook runs.
+ */
+function brokenProject(path: string): void {
+  const f = fixture(
+    inSubfolder({
+      'godot-dev.json': JSON.stringify({ version: 1, devShell: 'none', extensions: ['broken.ts'] }),
+      'broken.ts': "throw new Error('This extension is broken.')\n",
+    }),
+  )
+  fixtures.push(f)
+  f.write(path, 'changed\n')
+  git(f.ws.root, ['add', path])
+  process.chdir(join(f.ws.root, projectFolderName))
+}
+
+it("the commit hook's command passes a commit outside a subfolder project whose extension fails to load", async () => {
+  brokenProject('README.md')
+  const out = output()
+  await main(['verify', '--quiet', '--staged'])
+  expect(out.log()).toMatch(/^PASS/u)
+  expect(out.error()).toBe('')
+})
+
+it("the commit hook's command fails a commit in a project whose extension fails to load", async () => {
+  brokenProject(`${projectFolderName}/main.gd`)
+  await expect(main(['verify', '--quiet', '--staged'])).rejects.toThrow('This extension is broken.')
+})
+
+it('verify --help prints its usage on a commit outside a subfolder project, not a pass', async () => {
+  const f = fixture(inSubfolder())
+  fixtures.push(f)
+  f.write('README.md', 'changed\n')
+  git(f.ws.root, ['add', 'README.md'])
+  process.chdir(join(f.ws.root, projectFolderName))
+  const out = output()
+  await main(['verify', '--staged', '--help'])
+  expect(out.log()).toContain('--staged')
+  expect(out.log()).not.toContain(`${projectFolderName}/`)
 })

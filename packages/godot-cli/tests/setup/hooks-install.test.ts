@@ -24,6 +24,7 @@ import {
 } from '../support/fixtures.ts'
 
 const mergeFixtures = useFixtures()
+const searchPath = process.env['PATH'] ?? ''
 
 let installer: { root: string; hook: string; mergeHook: string; close: () => void } | undefined
 function hooksRepo() {
@@ -112,6 +113,36 @@ it("a subfolder project's hooks run the gate in its folder, as git runs them fro
     stdout: 'pipe',
   })
   expect(ran.stdout.toString().trim()).toBe(realpathSync(project))
+})
+
+it("a subfolder project's installed hook passes a commit outside the project that it would refuse of one inside", () => {
+  // A disk floor no machine meets: the first thing a judged gate checks, before anything runs.
+  const f = mergeFixtures(
+    inSubfolder({
+      'godot-dev.json': JSON.stringify({ version: 1, devShell: 'none', disk: { floorGB: 1e9 } }),
+    }),
+  )
+  expect(install(join(f.ws.root, projectFolderName))).toMatchObject({ ok: true })
+  const bin = join(f.ws.root, '.tmp/bin')
+  mkdirSync(bin, { recursive: true })
+  writeFileSync(join(bin, 'godot-dev'), `#!/bin/sh\nexec '${process.execPath}' '${cliPath}' "$@"\n`)
+  chmodSync(join(bin, 'godot-dev'), 0o755)
+  const commit = (path: string) => {
+    f.write(path, 'changed\n')
+    git(f.ws.root, ['add', path])
+    return Bun.spawnSync(['git', 'commit', '-qm', `Change ${path}`], {
+      cwd: f.ws.root,
+      env: { ...cleanEnv(), PATH: `${bin}:${searchPath}` },
+      stdout: 'pipe',
+      stderr: 'pipe',
+    })
+  }
+  expect(commit('README.md').exitCode).toBe(0)
+  expect(git(f.ws.root, ['log', '-1', '--format=%s'])).toBe('Change README.md')
+  const inside = commit(`${projectFolderName}/main.gd`)
+  expect(inside.exitCode).toBe(1)
+  // Git sends a hook's output to its own stderr.
+  expect(inside.stderr.toString()).toContain('LOW_DISK')
 })
 
 it('upgrades a checkout with only an older pre-commit hook and can be run again', () => {

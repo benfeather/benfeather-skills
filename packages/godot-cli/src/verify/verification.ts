@@ -24,7 +24,7 @@ define({
         .boolean()
         .default(false)
         .describe(
-          "As the commit hook does: judge the staged tree, setting unstaged changes to tracked files aside in a patch under .tmp/godot-dev/unstaged/ and untracked files git doesn't ignore under .tmp/godot-dev/untracked/ (an untracked .gitignore stays, so what it ignores stays ignored) for the run and putting them back after (what a killed gate left stops the next until put back); format-check and lint only the staged files (on a merge commit, while MERGE_HEAD exists or under the pre-merge-commit hook, also the files that differ from the merged-in commit, which have not met its format and lint rules, or every file when the merge changes godot-dev.json, a gdlintrc or a flake), run the project's steps whose globs match those files, skip the toolkit checks unless a staged file is the toolkit's (tools/, package.json and its configs), check the doc budgets only when a budgeted doc or godot-dev.json is staged, and skip the steps that run Godot when the staged change reaches nothing, as test --changed judges a change (files Godot loads none of: a hidden directory such as .scratch/, a .gdignore'd folder, package.json, Markdown; not tests/), though a merge being committed is judged by its staged files alone. False checks every file and runs every step unless noGodot. For a project in a subfolder of its repository, a commit staging nothing in the project's folder, and concluding no merge, passes at once without a step.",
+          "As the commit hook does: judge the staged tree, setting unstaged changes to tracked files aside in a patch under .tmp/godot-dev/unstaged/ and untracked files git doesn't ignore under .tmp/godot-dev/untracked/ (an untracked .gitignore stays, so what it ignores stays ignored) for the run and putting them back after (what a killed gate left stops the next until put back); format-check and lint only the staged files (on a merge commit, while MERGE_HEAD exists or under the pre-merge-commit hook, also the files that differ from the merged-in commit, which have not met its format and lint rules, or every file when the merge changes godot-dev.json, a gdlintrc or a flake), run the project's steps whose globs match those files, skip the toolkit checks unless a staged file is the toolkit's (tools/, package.json and its configs), check the doc budgets only when a budgeted doc or godot-dev.json is staged, and skip the steps that run Godot when the staged change reaches nothing, as test --changed judges a change (files Godot loads none of: a hidden directory such as .scratch/, a .gdignore'd folder, package.json, Markdown; not tests/), though a merge being committed is judged by its staged files alone. False checks every file and runs every step unless noGodot. For a project in a subfolder of its repository, a commit staging nothing in the project's folder, and concluding no merge, passes at once: no step and no job, and nothing a judged commit waits for or needs (the checkout lease, room on the disk and in memory, the dev shell, the project's extensions).",
         ),
       scenarios: z
         .array(z.string())
@@ -54,9 +54,10 @@ define({
   // The commit hook runs the gate: wait for a scenario or another gate rather than fail the commit.
   leaseWaitMs: (input) => input.wait * 1000,
   dev: true,
+  // A commit outside the project has nothing here to judge, so nothing a judged one needs (room, a
+  // job, the checkout lease, the dev shell, the project's extensions) is asked of it.
+  shortcut: (ws, input) => (input.staged ? outsideProjectPass(ws) : undefined),
   handler: async (ctx, input) => {
-    const outside = input.staged ? outsideProjectPass(ctx.ws) : undefined
-    if (outside) return outside
     const reuse = gateReuse(ctx, input)
     if (reuse.earlier) return reusedPass(reuse.earlier)
     requireEngineSetup(ctx, input)
