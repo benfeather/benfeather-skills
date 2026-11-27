@@ -14,7 +14,7 @@ import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { heartbeatWatches } from '../src/heartbeat-watches.ts'
-import { newOwner, readOwner, recoverLock, takeLock } from '../src/index.ts'
+import { mutex, newOwner, readOwner, recoverLock, takeLock } from '../src/index.ts'
 import { staleHeartbeat } from '../src/stale-heartbeat.ts'
 
 // The file system is the seam: a waiter's recovery runs once, just before or just after the taker
@@ -164,4 +164,17 @@ it('a recovery of a lock judged ownerless leaves a fresh take still writing its 
   mkdirSync(lock)
   recoverLock(lock, readOwner(lock))
   expect(existsSync(lock)).toBe(true)
+})
+
+it('a mutex wait behind a dead holder whose recovery another waiter holds still ends at its deadline (#213)', async () => {
+  const lock = lockDirectory()
+  const stale = { ...newOwner('dead holder'), pid: 2147483647 }
+  expect(takeLock(lock, stale)).toBe(true)
+  // A recovery another waiter holds and never ends, until its guard reads abandoned.
+  mkdirSync(`${lock}.recovering`)
+  const started = performance.now()
+  await expect(mutex(lock, 'test', undefined, started + 200)).rejects.toMatchObject({
+    code: 'RESOURCE_BUSY',
+  })
+  expect(performance.now() - started).toBeLessThan(2000)
 })
