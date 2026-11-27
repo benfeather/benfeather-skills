@@ -49,6 +49,9 @@ const table = {
 /** A check's name, as its subcommand. */
 export type CheckName = keyof typeof table
 
+/** Every check's subcommand. */
+export const checkNames = (): CheckName[] => Object.keys(table) as CheckName[]
+
 /** Whether `name` is a check's subcommand. */
 export const isCheck = (name: string): name is CheckName => Object.hasOwn(table, name)
 
