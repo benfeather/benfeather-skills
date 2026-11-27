@@ -120,6 +120,37 @@ describe('a plain file', () => {
   })
 })
 
+// Each case's checkout file is what git's own checkout writes under the checkout's local
+// conversion, its index refreshed so git holds it unchanged; the tree holds the object's bytes.
+// Git converts an LFS file's pointer before smudging it, so an eol or ident changes nothing.
+const lfsCases: readonly Readonly<{
+  name: string
+  line: string
+  bytes: string
+  config: readonly (readonly [string, string])[]
+}>[] = [
+  { name: 'an eol', line: '*.png eol=crlf', bytes: 'png\nbytes\n', config: [] },
+  { name: 'an ident', line: '*.png ident', bytes: '$Id$\n', config: [] },
+  {
+    name: 'a working-tree-encoding',
+    line: '*.png working-tree-encoding=UTF-16LE',
+    bytes: 'png bytes\n',
+    config: [],
+  },
+  {
+    name: 'a filter',
+    line: '*.png filter=shout',
+    bytes: 'png bytes\n',
+    config: [['filter.shout.smudge', 'tr a-z A-Z']],
+  },
+  {
+    name: 'core.autocrlf',
+    line: '*.png -filter',
+    bytes: 'png\nbytes\n',
+    config: [['core.autocrlf', 'true']],
+  },
+]
+
 describe.skipIf(!lfs)('an LFS file', () => {
   it('whose staged attributes no longer give it to Git LFS keeps the tree time', async () => {
     const f = lfsFixture(fixture, {})
@@ -131,31 +162,7 @@ describe.skipIf(!lfs)('an LFS file', () => {
     expect(png?.kept).toBe(false)
   })
 
-  // Each case's checkout file is what git's own checkout writes under the checkout's local
-  // conversion, its index refreshed so git holds it unchanged; the tree holds the object's bytes.
-  // Git converts an LFS file's pointer before smudging it, so an eol or ident changes nothing.
-  it.each([
-    { name: 'an eol', line: '*.png eol=crlf', bytes: 'png\nbytes\n', config: [] },
-    { name: 'an ident', line: '*.png ident', bytes: '$Id$\n', config: [] },
-    {
-      name: 'a working-tree-encoding',
-      line: '*.png working-tree-encoding=UTF-16LE',
-      bytes: 'png bytes\n',
-      config: [],
-    },
-    {
-      name: 'a filter',
-      line: '*.png filter=shout',
-      bytes: 'png bytes\n',
-      config: [['filter.shout.smudge', 'tr a-z A-Z']],
-    },
-    {
-      name: 'core.autocrlf',
-      line: '*.png -filter',
-      bytes: 'png\nbytes\n',
-      config: [['core.autocrlf', 'true']],
-    },
-  ])(
+  it.each(lfsCases)(
     'the checkout alone converting it by $name carries only if its bytes stay the object’s',
     async (each) => {
       const f = lfsFixture(fixture, { 'a.png': each.bytes })
@@ -227,7 +234,7 @@ describe('the proof', () => {
 
   it('carries nothing when a same-size save restoring the time lands between stat and compare', async () => {
     const input = pair('bytes B!', 'bytes A!')
-    const rewritten = async (from: string, to: string) => {
+    const rewritten = (from: string, to: string) => {
       writeDated(from, 'bytes A!')
       return sameBytes(from, to)
     }

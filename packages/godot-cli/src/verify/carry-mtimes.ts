@@ -22,8 +22,13 @@ export type Compare = (from: string, to: string) => Promise<boolean>
  * What any write to a file moves: its size, its times (ctime even when mtime is restored) and
  * inode.
  */
-const identity = (stat: BigIntStats): string =>
-  [stat.size, stat.mtimeNs, stat.ctimeNs, stat.ino].join(' ')
+const identity = ({
+  size,
+  mtimeNs,
+  ctimeNs,
+  ino,
+}: Readonly<Pick<BigIntStats, 'size' | 'mtimeNs' | 'ctimeNs' | 'ino'>>): string =>
+  [size, mtimeNs, ctimeNs, ino].join(' ')
 
 const toDate = (nanos: bigint): Date => new Date(Number(nanos / 1_000_000n))
 

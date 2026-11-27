@@ -6,8 +6,7 @@ import { alive, processIdentity, type Workspace } from 'dev-runtime'
 import { subfolderRefusal, workspace } from '../core/context.ts'
 import { copyImportCache } from '../import/copy-import-cache.ts'
 import { assertContained } from './assert-contained.ts'
-import { buildStagedTree } from './build-staged-tree.ts'
-import { carryTreeMtimes } from './carry-tree-mtimes.ts'
+import { buildStagedTree, type StagedTree } from './build-staged-tree.ts'
 import { copyPackages } from './copy-packages.ts'
 import { populateStagedSubmodules } from './populate-staged-submodules.ts'
 import { rehomeStagedOutcome } from './rehome-staged-outcome.ts'
@@ -30,18 +29,6 @@ function sweepTrees(base: string): void {
     if (!alive(Number(pid), identity)) removeTree(join(base, name.replace(/\.index$/u, '')))
   }
 }
-
-/** What a staged gate's action learns of its tree besides its workspace. */
-export type StagedTree = Readonly<{
-  /** The git tree the commit records. */
-  object: string
-  /**
-   * Gives the tree's files their checkout copies' times where proven the same bytes
-   * (carryTreeMtimes), so the seeded import cache skips them: once, on the first call, which a step
-   * that runs Godot awaits first.
-   */
-  carryMtimes: () => Promise<void>
-}>
 
 /**
  * Runs the action on a checkout of what the commit records, apart from the working tree: the tree
@@ -68,17 +55,15 @@ export async function onStagedTree(
   const dir = mkdtempSync(join(base, `${process.pid}-${processIdentity(process.pid)}-`))
   try {
     return await rehomeStagedOutcome(dir, ws.root, () => {
-      const object = buildStagedTree(ws, dir)
+      const staged = buildStagedTree(ws, dir)
       populateStagedSubmodules(ws.root, dir)
       if (lstatSync(join(ws.root, '.godot'), { throwIfNoEntry: false })?.isDirectory() === true) {
         mkdirSync(join(dir, '.godot'), { recursive: true })
         copyImportCache(ws.root, dir)
       }
       copyPackages(ws.root, dir)
-      let carried: Promise<void> | undefined
-      const carryMtimes = () => (carried ??= carryTreeMtimes(ws, dir))
       const tree: Workspace = { ...workspace(dir), ownIndex: true, mainRoot: ws.mainRoot }
-      return action(tree, { object, carryMtimes })
+      return action(tree, staged)
     })
   } finally {
     removeTree(dir)
