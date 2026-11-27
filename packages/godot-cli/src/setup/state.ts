@@ -1,32 +1,18 @@
 import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } from 'node:fs'
-import { join, relative, sep } from 'node:path'
+import { join } from 'node:path'
 
 import { git, ToolError, type Workspace } from 'dev-runtime'
 
-/** The folders from the repository's root down to the project's, each of which may hold rules. */
-function foldersDownTo(gitRoot: string, root: string): string[] {
-  const folders = [gitRoot]
-  for (const step of relative(gitRoot, root).split(sep))
-    if (step !== '') folders.push(join(folders.at(-1) ?? gitRoot, step))
-  return folders
-}
-
-/** Whether the folder's .gitattributes names the lfs filter. */
-function namesLfs(folder: string): boolean {
-  const attributes = join(folder, '.gitattributes')
-  return existsSync(attributes) && readFileSync(attributes, 'utf8').includes('filter=lfs')
-}
-
 /**
- * Whether the project keeps files in Git LFS. Git says which of its tracked files have the lfs
- * filter, by every attribute file that reaches them: one in any folder from the repository's root
- * down to the file's own, and the repository's info/attributes. A project whose rules reach no file
- * yet uses LFS too, by a .gitattributes from the repository's root down to its own.
+ * Whether the project keeps files in Git LFS: its .gitattributes names the lfs filter. Never for a
+ * project in a subfolder of its repository, whose LFS godot-dev doesn't handle yet.
  */
 export function usesLfs(ws: Workspace): boolean {
-  if (ws.gitRoot === null) return false
-  if (git(ws.root, ['ls-files', '-z', ':(attr:filter=lfs)']) !== '') return true
-  return foldersDownTo(ws.gitRoot, ws.root).some((folder) => namesLfs(folder))
+  const attributes = join(ws.root, '.gitattributes')
+  return (
+    ws.gitRoot === ws.root &&
+    (existsSync(attributes) ? readFileSync(attributes, 'utf8') : '').includes('filter=lfs')
+  )
 }
 
 const pointerHeader = 'version https://git-lfs.github.com/spec/v1\n'

@@ -1,14 +1,86 @@
-import { cpSync, existsSync, rmdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { constants, cpSync, existsSync, mkdirSync, readFileSync, rmdirSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 
-import { atomicJson, git, ToolError, requireSuccess, run, type Workspace } from 'dev-runtime'
+import { atomicJson, git, ToolError, requireSuccess, run } from 'dev-runtime'
 import { z } from 'zod'
 
-import { localPath, projectFolder, workspace } from '../core/context.ts'
+import { localPath, subfolderRefusal, workspace } from '../core/context.ts'
 import { emptyWorktrees } from '../core/environment.ts'
-import { define, type Context } from '../core/operations.ts'
+import { define, type Context, jobOf } from '../core/operations.ts'
+import { importProject } from '../engine/godot.ts'
 import { adoptJobs } from '../jobs/retention.ts'
-import { scratchAdd } from './scratch-add.ts'
+import { installPackages } from '../setup/setup.ts'
+
+/** A scratch worktree of one commit, and whether an earlier run left it. */
+export interface ScratchTree {
+  readonly path: string
+  readonly reused: boolean
+  readonly sha: string
+}
+
+/** An existing scratch worktree of the same commit, kept only while it holds nothing pending. */
+function reuseScratch(path: string, sha: string): ScratchTree {
+  if (git(path, ['rev-parse', 'HEAD']) !== sha)
+    throw new ToolError('WORKTREE_MISMATCH', 'Scratch path holds another revision.', { path })
+  if (git(path, ['status', '--porcelain']) !== '')
+    throw new ToolError(
+      'WORKTREE_DIRTY',
+      'An existing scratch worktree has pending changes; preserve them before reuse.',
+      { path },
+    )
+  return { path, reused: true, sha }
+}
+
+async function checkoutScratch(ctx: Context, path: string, sha: string): Promise<void> {
+  mkdirSync(dirname(path), { recursive: true })
+  // git-lfs smudges file by file, fetching each object it lacks on its own; the checkout leaves
+  // pointers, and one lfs pull fills them from the store every worktree shares, fetching in a batch.
+  requireSuccess(
+    await run(['git', 'worktree', 'add', '--detach', path, sha], {
+      cwd: ctx.ws.root,
+      env: { ...ctx.env, GIT_LFS_SKIP_SMUDGE: '1' },
+      signal: ctx.signal,
+      timeoutMs: 300000,
+      log: jobOf(ctx).log('scratch_checkout'),
+    }),
+  )
+  if (
+    existsSync(join(path, '.gitattributes')) &&
+    readFileSync(join(path, '.gitattributes'), 'utf8').includes('filter=lfs')
+  )
+    requireSuccess(
+      await run(['git', 'lfs', 'pull'], {
+        cwd: path,
+        env: ctx.env,
+        signal: ctx.signal,
+        timeoutMs: 300000,
+        log: jobOf(ctx).log('scratch_lfs'),
+      }),
+    )
+}
+
+export async function scratchAdd(ctx: Context, ref: string): Promise<ScratchTree> {
+  if (ctx.ws.gitRoot === null)
+    throw new ToolError(
+      'GIT_REQUIRED',
+      'Scratch worktrees and committed exports require a Git repository.',
+    )
+  const refusal = subfolderRefusal(ctx.ws, 'A scratch worktree')
+  if (refusal !== undefined) throw refusal
+  const sha = git(ctx.ws.root, ['rev-parse', '--verify', `${ref}^{commit}`])
+  const path = join(ctx.ws.state, 'scratch', sha.slice(0, 10))
+  if (existsSync(path)) return reuseScratch(path, sha)
+  await checkoutScratch(ctx, path, sha)
+  if (existsSync(join(ctx.ws.root, '.godot')))
+    cpSync(join(ctx.ws.root, '.godot'), join(path, '.godot'), {
+      recursive: true,
+      mode: constants.COPYFILE_FICLONE,
+    })
+  const nested = { ...ctx, ws: workspace(path) }
+  await installPackages(nested)
+  await importProject(nested)
+  return { path, reused: false, sha }
+}
 
 /** Copies a scratch worktree's jobs, evidence and logs into this checkout's evidence. */
 function preserveScratch(ctx: Context, full: string): string {
@@ -47,17 +119,10 @@ function pruneEmpty(ctx: Context): string[] {
   return empty
 }
 
-/** The scratch worktree a path names: the worktree's root, from its project folder in it. */
-function scratchCheckout(ws: Workspace, full: string): string {
-  const folder = projectFolder(ws)
-  return folder !== '' && full.endsWith(`/${folder}`) ? full.slice(0, -folder.length - 1) : full
-}
-
 export async function scratchRemove(ctx: Context, path?: string): Promise<unknown> {
   const pruned = pruneEmpty(ctx)
-  if (path === undefined || pruned.includes(scratchCheckout(ctx.ws, localPath(ctx.ws, path))))
-    return { pruned }
-  const full = scratchCheckout(ctx.ws, localPath(ctx.ws, path, true))
+  if (path === undefined || pruned.includes(localPath(ctx.ws, path))) return { pruned }
+  const full = localPath(ctx.ws, path, true)
   if (!full.startsWith(join(ctx.ws.state, 'scratch') + '/'))
     throw new ToolError(
       'WORKTREE_NOT_OWNED',
@@ -71,9 +136,8 @@ export async function scratchRemove(ctx: Context, path?: string): Promise<unknow
       'WORKTREE_DIRTY',
       'Scratch worktree has uncommitted changes; preserve or commit them first.',
     )
-  const project = join(full, projectFolder(ctx.ws))
-  const evidence = preserveScratch(ctx, project)
-  const adoptedJobs = adoptJobs(workspace(project), ctx.ws)
+  const evidence = preserveScratch(ctx, full)
+  const adoptedJobs = adoptJobs(workspace(full), ctx.ws)
   requireSuccess(
     await run(['git', 'worktree', 'remove', full], {
       cwd: ctx.ws.root,
@@ -88,7 +152,7 @@ export async function scratchRemove(ctx: Context, path?: string): Promise<unknow
 define({
   name: 'worktree add',
   description:
-    "Make a detached, imported scratch worktree of a commit under .tmp/godot-dev/scratch/, with the project's own Bun packages installed as setup installs them (when it has a bun.lock), to run older code and its gate beside the tree (its LFS files pulled when the project uses LFS); reuses a clean one of the same commit, finishing its setup when an earlier run stopped short of it. Refuses a ref that holds no project.godot at the project's folder (INVALID_ARGUMENT), as one from before the project moved there, and a scratch folder that is no longer a worktree of its own holding the project (WORKTREE_MISMATCH), as one that was emptied: worktree remove prunes that one, and the next add makes it again.",
+    "Make a detached, imported scratch worktree of a commit under .tmp/godot-dev/scratch/, with the project's own Bun packages installed as setup installs them (when it has a bun.lock), to run older code and its gate beside the tree; reuses a clean one of the same commit. Refuses a project in a subfolder of its repository (PROJECT_IN_SUBFOLDER).",
   schema: z
     .object({ ref: z.string().describe('The commit, branch or tag to check out.') })
     .strict(),

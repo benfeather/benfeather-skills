@@ -1,5 +1,5 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 
 import { git } from 'dev-runtime'
 // Scratch worktrees of older commits, and the operations that build in one: compare-builds and
@@ -8,7 +8,7 @@ import { afterEach, expect, it } from 'vitest'
 
 import { exportPresets, selectPresets } from '../../src/builds/builds.ts'
 import { fakes } from '../support/fakes.ts'
-import { fixture, inSubfolder, isolation, defined, projectFolderName } from '../support/fixtures.ts'
+import { fixture, isolation, defined } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 
 const cleanup: (() => void)[] = []
@@ -22,6 +22,42 @@ function project(files: Readonly<Record<string, string>> = {}) {
   cleanup.push(f.close, repo.close)
   return { f, root: repo.ws.root }
 }
+
+// Without git-lfs there is no LFS checkout to test.
+const hasLfs = isolation && Bun.which('git-lfs') !== null
+it.skipIf(!hasLfs)(
+  'worktree add checks out without smudging LFS files one by one, then fills them in one pull',
+  async () => {
+    const { f, root } = project()
+    // git-lfs's filters, as setup installs them, but with a smudge filter that notes whether it was
+    // told to skip. Git reads no global or system config here: a filter.lfs.process there, as a
+    // system-wide git-lfs install writes, would take precedence over the smudge filter.
+    const env = f.env({ GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' })
+    const log = join(f.dir, 'smudge.log')
+    git(root, ['config', 'filter.lfs.clean', 'git-lfs clean -- %f'])
+    git(root, ['config', 'filter.lfs.required', 'true'])
+    git(root, [
+      'config',
+      'filter.lfs.smudge',
+      `sh -c 'echo "skip=\${GIT_LFS_SKIP_SMUDGE:-}" >>${log}; exec git-lfs smudge -- "$1"' _ %f`,
+    ])
+    writeFileSync(join(root, '.gitattributes'), '*.png filter=lfs diff=lfs merge=lfs -text\n')
+    writeFileSync(join(root, 'a.png'), 'png')
+    const commit = (...args: readonly string[]) =>
+      Bun.spawnSync(['git', ...args], { cwd: root, env })
+    expect(commit('add', '.').exitCode).toBe(0)
+    expect(commit('commit', '-qm', 'Add an LFS file').exitCode).toBe(0)
+    // The clean filter stored a.png as an LFS pointer.
+    expect(commit('show', 'HEAD:a.png').stdout.toString()).toContain('git-lfs')
+    const result = await inProcess(root, 'worktree add', { ref: 'HEAD' }, env)
+    expect(result.error).toBeNull()
+    const path = (result.data as { path: string }).path
+    expect(readFileSync(log, 'utf8').trim().split('\n')).toEqual(['skip=1'])
+    expect(readFileSync(join(path, 'a.png'), 'utf8')).toBe('png')
+    expect(git(path, ['status', '--porcelain'])).toBe('')
+    git(root, ['worktree', 'remove', '--force', path])
+  },
+)
 
 it.skipIf(!isolation)(
   'a clean scratch worktree is reused, a dirty one refused, and remove keeps its jobs',
@@ -45,25 +81,6 @@ it.skipIf(!isolation)(
     expect(data.removed).toBe(path)
     expect(existsSync(join(data.evidence, 'manifest.json'))).toBe(true)
     expect(existsSync(path)).toBe(false)
-  },
-)
-
-it.skipIf(!isolation)(
-  'a subfolder project gets a scratch worktree of its repository, holding the project at its folder',
-  async () => {
-    const f = fakes()
-    const repo = fixture(inSubfolder())
-    cleanup.push(f.close, repo.close)
-    const project = join(repo.ws.root, projectFolderName)
-    mkdirSync(join(project, '.godot'))
-    const added = await inProcess(project, 'worktree add', { ref: 'HEAD' }, f.env())
-    expect(added.error).toBeNull()
-    const path = (added.data as { path: string }).path
-    expect(git(path, ['rev-parse', '--show-prefix'])).toBe(`${projectFolderName}/`)
-    expect(existsSync(join(path, 'project.godot'))).toBe(true)
-    const removed = await inProcess(project, 'worktree remove', { path }, f.env())
-    expect(removed.error).toBeNull()
-    expect(existsSync(dirname(path))).toBe(false)
   },
 )
 
