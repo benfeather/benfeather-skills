@@ -132,11 +132,14 @@ describe.skipIf(!lfs)('an LFS file', () => {
   })
 })
 
-it('a .gitattributes the checkout holds unlike its index carries no time at all', async () => {
+it.each([
+  { name: 'tracked with other bytes', path: '.gitattributes', staged: ['.gitattributes'] },
+  { name: 'untracked', path: 'notes/.gitattributes', staged: [] },
+])('a .gitattributes the checkout holds $name carries no time at all', async ({ path, staged }) => {
   const f = fixture()
   stageDated(f.ws.root, 'same.md', '# Same\n')
-  stageDated(f.ws.root, '.gitattributes', '*.md text\n')
-  f.write('.gitattributes', '*.md -text\n')
+  for (const tracked of staged) stageDated(f.ws.root, tracked, '*.md text\n')
+  f.write(path, '*.md -text\n')
   const files = await carried(f.ws, ['same.md'])
   expect(files.map(({ kept }) => kept)).toEqual([false])
 })
