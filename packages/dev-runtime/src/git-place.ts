@@ -7,9 +7,6 @@ import { join, relative, resolve } from 'node:path'
 import { cleanEnv } from './git.ts'
 import type { Workspace } from './workspace.ts'
 
-/** A folder's git facts, as a workspace carries them. */
-type GitPlace = Pick<Workspace, 'gitRoot' | 'commonDir' | 'mainRoot' | 'isWorktree'>
-
 /** Git's trimmed output for `args` in `cwd`, or null when it fails. */
 function gitIn(cwd: string, args: readonly string[]): string | null {
   const proc = Bun.spawnSync(['git', ...args], {
@@ -26,7 +23,9 @@ function gitIn(cwd: string, args: readonly string[]): string | null {
  * folder itself or one holding it, and the folder's copy in the main checkout. A folder git doesn't
  * track (no repository, or one that ignores it) has no git root and is its own main copy.
  */
-export function gitPlace(root: string): GitPlace {
+export function gitPlace(
+  root: string,
+): Pick<Workspace, 'gitRoot' | 'commonDir' | 'mainRoot' | 'isWorktree'> {
   const top = gitIn(root, ['rev-parse', '--show-toplevel'])
   // check-ignore exits 0 only when git ignores the path.
   if (top === null || top === '' || gitIn(root, ['check-ignore', '-q', '.']) !== null)
