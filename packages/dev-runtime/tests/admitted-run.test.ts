@@ -4,7 +4,11 @@
 import { expect, it } from 'vitest'
 
 import { admit, enclosingAdmission, runAdmitted, type CheckoutLease } from '../src/index.ts'
+import { memoryReadable } from '../src/testing.ts'
 import { caller, headless, scratch, type CallRun } from './admission-support.ts'
+
+// The cap test skips where ps reads no memory (the Nix darwin sandbox)
+const readable = memoryReadable()
 
 /** A run of one engine, capped at `limitBytes`, inside `inside`. */
 const capped = (inside: CallRun['inside'], limitBytes: number): CallRun => ({
@@ -22,15 +26,18 @@ const hog = [
   'const b = Buffer.alloc(80 * 2 ** 20, 1); await Bun.sleep(500)',
 ]
 
-it("runs a process under its admission's engine cap, so one past it fails MEMORY_LIMIT", async () => {
-  const ws = scratch()
-  // No systemd scope: the watchdog alone enforces the cap here.
-  const env = { PATH: '' }
-  const run = admit(ws, capped(caller(), 2 ** 20), (held) =>
-    runAdmitted(held, hog, { cwd: ws.root, env }),
-  )
-  await expect(run).rejects.toMatchObject({ code: 'MEMORY_LIMIT' })
-})
+it.skipIf(!readable)(
+  "runs a process under its admission's engine cap, so one past it fails MEMORY_LIMIT",
+  async () => {
+    const ws = scratch()
+    // No systemd scope: the watchdog alone enforces the cap here.
+    const env = { PATH: '' }
+    const run = admit(ws, capped(caller(), 2 ** 20), (held) =>
+      runAdmitted(held, hog, { cwd: ws.root, env }),
+    )
+    await expect(run).rejects.toMatchObject({ code: 'MEMORY_LIMIT' })
+  },
+)
 
 it('runs the same process to its end under a cap it fits', async () => {
   const ws = scratch()

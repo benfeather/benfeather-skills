@@ -13,6 +13,10 @@ import { holdPool, slotsHeld as pool } from './held.ts'
 
 type Session = ReturnType<typeof gui>
 
+// Xvfb, and the display variables a Linux desktop sets, are Linux's: elsewhere Blender opens on the
+// login session's own display, so the tests of the private display and of a missing one skip.
+const linux = process.platform === 'linux'
+
 const servers: Awaited<ReturnType<typeof replyOn>>[] = []
 
 /** What a person's own Blender session answers. */
@@ -25,30 +29,33 @@ afterEach(async () => {
 })
 
 describe('GUI Blender', () => {
-  it('starts once the add-on answers, reuses it with its scene, and stops only it', async () => {
-    const s = gui('listen')
-    const ws = checkout(s.cwd)
-    const port = await freePort()
-    started.push({ s, port })
-    const first = await launchGui(s, ws, { port, file: 'scene.blend', timeoutS: 20 })
-    expect(first).toMatchObject({ state: 'ready', reused: false, owned: true, port })
-    expect(first.file).toBe(join(s.cwd, 'scene.blend'))
-    expect(pool(ws).holders).toMatchObject([{ operation: 'blender-dev gui' }])
-    expect(ownedOn(s.env, port)?.pid).toBe(first.pid)
+  it.skipIf(!linux)(
+    'starts once the add-on answers, reuses it with its scene, and stops only it',
+    async () => {
+      const s = gui('listen')
+      const ws = checkout(s.cwd)
+      const port = await freePort()
+      started.push({ s, port })
+      const first = await launchGui(s, ws, { port, file: 'scene.blend', timeoutS: 20 })
+      expect(first).toMatchObject({ state: 'ready', reused: false, owned: true, port })
+      expect(first.file).toBe(join(s.cwd, 'scene.blend'))
+      expect(pool(ws).holders).toMatchObject([{ operation: 'blender-dev gui' }])
+      expect(ownedOn(s.env, port)?.pid).toBe(first.pid)
 
-    // On its private Xvfb display, never the desktop's.
-    expect(await execute(port, 'bpy.data.meshes.new("x")')).toMatchObject({
-      result: { display: ':99|' },
-    })
-    const second = await launchGui(s, ws, { port, file: 'other.blend', timeoutS: 20 })
-    expect(second).toMatchObject({ reused: true, owned: true, pid: first.pid, objects: 4 })
-    expect(second.note).toMatch(/other\.blend was not opened/u)
+      // On its private Xvfb display, never the desktop's.
+      expect(await execute(port, 'bpy.data.meshes.new("x")')).toMatchObject({
+        result: { display: ':99|' },
+      })
+      const second = await launchGui(s, ws, { port, file: 'other.blend', timeoutS: 20 })
+      expect(second).toMatchObject({ reused: true, owned: true, pid: first.pid, objects: 4 })
+      expect(second.note).toMatch(/other\.blend was not opened/u)
 
-    expect(await stopGui(s, port)).toMatchObject({ stopped: true, port })
-    expect((await probe(port)).kind).toBe('none')
-    expect(pool(ws).held).toBe(0)
-    expect(ownedOn(s.env, port)).toBeNull()
-  })
+      expect(await stopGui(s, port)).toMatchObject({ stopped: true, port })
+      expect((await probe(port)).kind).toBe('none')
+      expect(pool(ws).held).toBe(0)
+      expect(ownedOn(s.env, port)).toBeNull()
+    },
+  )
 })
 
 describe('GUI Blender beside other sessions, and failing', () => {
@@ -92,44 +99,53 @@ describe('GUI Blender beside other sessions, and failing', () => {
     expect(pool(ws).held).toBe(0)
   })
 
-  it('fails NO_DISPLAY on the desktop without one, and BLENDER_NOT_FOUND without Blender', async () => {
-    const s = gui('listen', { DISPLAY: undefined, WAYLAND_DISPLAY: undefined })
-    const port = await freePort()
-    const options = { port, desktop: true, timeoutS: 2 }
-    await expect(launchGui(s, checkout(s.cwd), options)).rejects.toMatchObject({
-      code: 'NO_DISPLAY',
-    })
-    const none = { ...s, env: { ...s.env, BLENDER: join(s.cwd, 'no-blender'), PATH: '' } }
-    await expect(launchGui(none, checkout(s.cwd), { port, timeoutS: 2 })).rejects.toMatchObject({
-      code: 'BLENDER_NOT_FOUND',
-    })
-  })
+  it.skipIf(!linux)(
+    'fails NO_DISPLAY on the desktop without one, and BLENDER_NOT_FOUND without Blender',
+    async () => {
+      const s = gui('listen', { DISPLAY: undefined, WAYLAND_DISPLAY: undefined })
+      const port = await freePort()
+      const options = { port, desktop: true, timeoutS: 2 }
+      await expect(launchGui(s, checkout(s.cwd), options)).rejects.toMatchObject({
+        code: 'NO_DISPLAY',
+      })
+      const none = { ...s, env: { ...s.env, BLENDER: join(s.cwd, 'no-blender'), PATH: '' } }
+      await expect(launchGui(none, checkout(s.cwd), { port, timeoutS: 2 })).rejects.toMatchObject({
+        code: 'BLENDER_NOT_FOUND',
+      })
+    },
+  )
 })
 
 describe("GUI Blender's display", () => {
-  it('opens on the desktop with --desktop, and on a private display without one', async () => {
-    const s = gui('listen', { DISPLAY: ':7', WAYLAND_DISPLAY: undefined })
-    const ws = checkout(s.cwd)
-    const [desktop, own] = [await freePort(), await freePort()]
-    started.push({ s, port: desktop }, { s, port: own })
-    await launchGui(s, ws, { port: desktop, desktop: true, timeoutS: 20 })
-    expect(await execute(desktop, 'x')).toMatchObject({ result: { display: ':7|unset' } })
-    const bare = { ...s, env: { ...s.env, DISPLAY: undefined } }
-    await launchGui(bare, ws, { port: own, timeoutS: 20 })
-    expect(await execute(own, 'x')).toMatchObject({ result: { display: ':99|' } })
-  })
+  it.skipIf(!linux)(
+    'opens on the desktop with --desktop, and on a private display without one',
+    async () => {
+      const s = gui('listen', { DISPLAY: ':7', WAYLAND_DISPLAY: undefined })
+      const ws = checkout(s.cwd)
+      const [desktop, own] = [await freePort(), await freePort()]
+      started.push({ s, port: desktop }, { s, port: own })
+      await launchGui(s, ws, { port: desktop, desktop: true, timeoutS: 20 })
+      expect(await execute(desktop, 'x')).toMatchObject({ result: { display: ':7|unset' } })
+      const bare = { ...s, env: { ...s.env, DISPLAY: undefined } }
+      await launchGui(bare, ws, { port: own, timeoutS: 20 })
+      expect(await execute(own, 'x')).toMatchObject({ result: { display: ':99|' } })
+    },
+  )
 
-  it('fails DISPLAY_UNAVAILABLE when Xvfb names no display, closing what it started', async () => {
-    const s = gui('listen', { FAKE_XVFB: 'fail' })
-    const ws = checkout(s.cwd)
-    const port = await freePort()
-    await expect(launchGui(s, ws, { port, timeoutS: 20 })).rejects.toMatchObject({
-      code: 'DISPLAY_UNAVAILABLE',
-      message: expect.stringMatching(/Xvfb named no display/u) as unknown,
-    })
-    expect(ownedOn(s.env, port)).toBeNull()
-    expect(pool(ws).held).toBe(0)
-  })
+  it.skipIf(!linux)(
+    'fails DISPLAY_UNAVAILABLE when Xvfb names no display, closing what it started',
+    async () => {
+      const s = gui('listen', { FAKE_XVFB: 'fail' })
+      const ws = checkout(s.cwd)
+      const port = await freePort()
+      await expect(launchGui(s, ws, { port, timeoutS: 20 })).rejects.toMatchObject({
+        code: 'DISPLAY_UNAVAILABLE',
+        message: expect.stringMatching(/Xvfb named no display/u) as unknown,
+      })
+      expect(ownedOn(s.env, port)).toBeNull()
+      expect(pool(ws).held).toBe(0)
+    },
+  )
 })
 
 describe('GUI Blender that fails after it starts', () => {

@@ -7,7 +7,7 @@ import { cancelRequest } from '../src/cancel-request.ts'
 import { heartbeatTiming } from '../src/heartbeat.ts'
 import { atomicJson, cancelJob, Job, jobVariable, run } from '../src/index.ts'
 import { checkout } from './fixtures.ts'
-import { beatAgo, foreignJob } from './foreign-job.ts'
+import { beatAgo, foreignJob, namespaces } from './foreign-job.ts'
 
 const closing: (() => void)[] = []
 afterEach(() => {
@@ -26,24 +26,27 @@ it('a run in a job whose cancel request is already written never starts', async 
   expect(existsSync(started)).toBe(false)
 })
 
-it('a cancel of a job whose owner runs in another pid namespace says it is unverified', async () => {
-  const { ws, close } = checkout()
-  closing.push(close)
-  const { id, directory } = foreignJob(ws)
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] })
-  try {
-    const cancelling = cancelJob(ws, id, 0)
-    // Its owner beats on, unseen from here.
-    for (let waited = 0; waited <= heartbeatTiming.staleMs; waited += heartbeatTiming.beatMs) {
-      beatAgo(directory, 0)
-      await vi.advanceTimersByTimeAsync(heartbeatTiming.beatMs)
+it.skipIf(!namespaces)(
+  'a cancel of a job whose owner runs in another pid namespace says it is unverified',
+  async () => {
+    const { ws, close } = checkout()
+    closing.push(close)
+    const { id, directory } = foreignJob(ws)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] })
+    try {
+      const cancelling = cancelJob(ws, id, 0)
+      // Its owner beats on, unseen from here.
+      for (let waited = 0; waited <= heartbeatTiming.staleMs; waited += heartbeatTiming.beatMs) {
+        beatAgo(directory, 0)
+        await vi.advanceTimersByTimeAsync(heartbeatTiming.beatMs)
+      }
+      const cancelled = await cancelling
+      expect(cancelled).toMatchObject({ state: 'running', unverified: { owner: true } })
+    } finally {
+      vi.useRealTimers()
     }
-    const cancelled = await cancelling
-    expect(cancelled).toMatchObject({ state: 'running', unverified: { owner: true } })
-  } finally {
-    vi.useRealTimers()
-  }
-})
+  },
+)
 
 it('a cancel of a job whose owner, in another pid namespace, has just died waits for its heartbeat to go stale, reading it interrupted', async () => {
   const { ws, close } = checkout()

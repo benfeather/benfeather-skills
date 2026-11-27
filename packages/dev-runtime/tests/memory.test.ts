@@ -1,7 +1,11 @@
 import { expect, it } from 'vitest'
 
 import { memoryLimit, memoryVerdict, run, type ProcessMemory } from '../src/index.ts'
+import { memoryReadable } from '../src/testing.ts'
 import { checkout } from './fixtures.ts'
+
+// The tests that watch a real run skip where ps reads no memory (the Nix darwin sandbox)
+const readable = memoryReadable()
 
 const names = { setting: 'BLENDER_DEV_MEMORY_GB', owner: 'blender-dev' }
 
@@ -80,44 +84,52 @@ it('a run at or under its claim, above the floor, or with no floor is never stop
   expect(memoryVerdict([copy(1, 9)], claimed, low)?.code).toBe('MEMORY_LIMIT')
 })
 
-it('a runaway past its limit is stopped MEMORY_LIMIT, naming the setting that raises it', async () => {
-  const { ws, close } = checkout()
-  try {
-    const memory = {
-      processBytes: 256 * 2 ** 20,
-      totalBytes: 256 * 2 ** 20,
-      claimBytes: 256 * 2 ** 20,
-      ...names,
+it.skipIf(!readable)(
+  'a runaway past its limit is stopped MEMORY_LIMIT, naming the setting that raises it',
+  async () => {
+    const { ws, close } = checkout()
+    try {
+      const memory = {
+        processBytes: 256 * 2 ** 20,
+        totalBytes: 256 * 2 ** 20,
+        claimBytes: 256 * 2 ** 20,
+        ...names,
+      }
+      const running = run(grower(50, 4000), { cwd: ws.root, memory, timeoutMs: 30_000 })
+      await expect(running).rejects.toMatchObject({ code: 'MEMORY_LIMIT' })
+      await expect(running).rejects.toThrow('(BLENDER_DEV_MEMORY_GB)')
+    } finally {
+      close()
     }
-    const running = run(grower(50, 4000), { cwd: ws.root, memory, timeoutMs: 30_000 })
-    await expect(running).rejects.toMatchObject({ code: 'MEMORY_LIMIT' })
-    await expect(running).rejects.toThrow('(BLENDER_DEV_MEMORY_GB)')
-  } finally {
-    close()
-  }
-}, 40_000)
+  },
+  40_000,
+)
 
-it("a run asked for its usage gives its peak memory, its biggest process's, and that it drew on no GPU", async () => {
-  const { ws, close } = checkout()
-  try {
-    const memory = { processBytes: 2 ** 31, totalBytes: 2 ** 31, claimBytes: 2 ** 31, ...names }
-    const script = 'const b = Buffer.alloc(200 * 2 ** 20, 1); await Bun.sleep(1200); b[0]'
-    const result = await run([process.execPath, '-e', script], {
-      cwd: ws.root,
-      memory,
-      usage: true,
-      timeoutMs: 20_000,
-    })
-    expect(result.exitCode).toBe(0)
-    expect(result.usage?.peakMemoryBytes).toBeGreaterThan(200 * 2 ** 20)
-    expect(result.usage?.peakProcessBytes).toBeGreaterThan(200 * 2 ** 20)
-    expect(result.usage).toMatchObject({
-      peakProcessBytes: expect.any(Number) as number,
-    })
-    const usage = result.usage as { peakProcessBytes: number; peakMemoryBytes: number }
-    expect(usage.peakProcessBytes).toBeLessThanOrEqual(usage.peakMemoryBytes)
-    expect(result.usage?.gpuSeen).toBe(false)
-  } finally {
-    close()
-  }
-}, 30_000)
+it.skipIf(!readable)(
+  "a run asked for its usage gives its peak memory, its biggest process's, and that it drew on no GPU",
+  async () => {
+    const { ws, close } = checkout()
+    try {
+      const memory = { processBytes: 2 ** 31, totalBytes: 2 ** 31, claimBytes: 2 ** 31, ...names }
+      const script = 'const b = Buffer.alloc(200 * 2 ** 20, 1); await Bun.sleep(1200); b[0]'
+      const result = await run([process.execPath, '-e', script], {
+        cwd: ws.root,
+        memory,
+        usage: true,
+        timeoutMs: 20_000,
+      })
+      expect(result.exitCode).toBe(0)
+      expect(result.usage?.peakMemoryBytes).toBeGreaterThan(200 * 2 ** 20)
+      expect(result.usage?.peakProcessBytes).toBeGreaterThan(200 * 2 ** 20)
+      expect(result.usage).toMatchObject({
+        peakProcessBytes: expect.any(Number) as number,
+      })
+      const usage = result.usage as { peakProcessBytes: number; peakMemoryBytes: number }
+      expect(usage.peakProcessBytes).toBeLessThanOrEqual(usage.peakMemoryBytes)
+      expect(result.usage?.gpuSeen).toBe(false)
+    } finally {
+      close()
+    }
+  },
+  30_000,
+)

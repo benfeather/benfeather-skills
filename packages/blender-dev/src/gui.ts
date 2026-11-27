@@ -77,8 +77,12 @@ function ready(
   }
 }
 
-/** NO_DISPLAY unless the environment names a Wayland or X display for Blender's window. */
+/**
+ * NO_DISPLAY unless Blender's window has a display: on Linux, the Wayland or X one the environment
+ * names; macOS's is the login session's own, named by no variable.
+ */
 function requireDisplay(env: Readonly<Record<string, string | undefined>>): void {
+  if (process.platform !== 'linux') return
   if ((env['WAYLAND_DISPLAY'] ?? '') !== '' || (env['DISPLAY'] ?? '') !== '') return
   throw new ToolError(
     'NO_DISPLAY',

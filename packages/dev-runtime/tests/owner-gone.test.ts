@@ -7,7 +7,7 @@ import { jobHeartbeat } from '../src/job-heartbeat.ts'
 import { jobPoll } from '../src/job-poll.ts'
 import { sleptMs } from '../src/slept-ms.ts'
 import { checkout } from './fixtures.ts'
-import { beatAgo, foreignJob } from './foreign-job.ts'
+import { beatAgo, foreignJob, namespaces } from './foreign-job.ts'
 
 const closing: (() => void)[] = []
 afterEach(() => {
@@ -30,18 +30,24 @@ it.skipIf(process.platform !== 'linux')(
   },
 )
 
-it('a job whose owner, in another pid namespace, keeps its heartbeat reads running', () => {
-  const ws = scratch()
-  const { id } = foreignJob(ws)
-  expect(inspectJob(ws, id).state).toBe('running')
-})
+it.skipIf(!namespaces)(
+  'a job whose owner, in another pid namespace, keeps its heartbeat reads running',
+  () => {
+    const ws = scratch()
+    const { id } = foreignJob(ws)
+    expect(inspectJob(ws, id).state).toBe('running')
+  },
+)
 
-it('a job from another pid namespace with no heartbeat, recorded before them, reads running', () => {
-  const ws = scratch()
-  const { id, directory } = foreignJob(ws)
-  rmSync(jobHeartbeat(directory))
-  expect(inspectJob(ws, id).state).toBe('running')
-})
+it.skipIf(!namespaces)(
+  'a job from another pid namespace with no heartbeat, recorded before them, reads running',
+  () => {
+    const ws = scratch()
+    const { id, directory } = foreignJob(ws)
+    rmSync(jobHeartbeat(directory))
+    expect(inspectJob(ws, id).state).toBe('running')
+  },
+)
 
 it("a job's poll keeps its heartbeat fresh as time passes", () => {
   const ws = scratch()
