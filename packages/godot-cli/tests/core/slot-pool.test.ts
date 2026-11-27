@@ -17,7 +17,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest'
 import { workspace } from '../../src/core/context.ts'
 import { godotPool } from '../../src/core/engine-limits.ts'
 import { holdSlots } from '../support/admissions.ts'
-import { fixture, defined } from '../support/fixtures.ts'
+import { fixture, defined, procfs } from '../support/fixtures.ts'
 
 let project: ReturnType<typeof fixture>
 beforeEach(() => {
@@ -35,7 +35,7 @@ async function until(ready: () => boolean): Promise<void> {
   expect(ready()).toBe(true)
 }
 
-it('a dead holder is shown stale, then reaped by the next launch', async () => {
+it.skipIf(!procfs)('a dead holder is shown stale, then reaped by the next launch', async () => {
   const sleeper = spawn('sleep', ['30'])
   const pid = defined(sleeper.pid)
   await until(() => processIdentity(pid) !== String(pid))

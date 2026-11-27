@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
-import { git, type Workspace } from 'dev-runtime'
+import { git, pidNamespace, type Workspace } from 'dev-runtime'
 import { afterEach } from 'vitest'
 
 import { workspace } from '../../src/core/context.ts'
@@ -44,6 +44,12 @@ export const isolation =
   Bun.which('unshare') !== null &&
   Bun.which('ip') !== null &&
   Bun.spawnSync(['unshare', '-rn', 'sh', '-c', 'ip link set lo up']).exitCode === 0
+// godot-dev finds a checkout's open editors in /proc (core/editors.ts), which macOS has none of, so
+// the tests of an open editor, a fake one included, skip there.
+export const procfs = existsSync('/proc/self/cmdline')
+// A record from another pid namespace is told apart only where this process reads its own (Linux):
+// elsewhere every record is observable, and the tests of foreign ones skip.
+export const namespaces = pidNamespace() !== ''
 /**
  * A committed Git checkout holding the initial files, as setup leaves one: with an import cache (an
  * empty .godot/) unless `setUp` is false, since the operations that start Godot refuse a checkout

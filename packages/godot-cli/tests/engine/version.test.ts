@@ -32,9 +32,12 @@ function fakeGodot(body: string): { path: string; calls: () => number; check: Ch
   const count = `${path}.count`
   writeFileSync(
     path,
-    `#!/bin/sh\nn=$(( $(cat "${count}" 2>/dev/null || echo 0) + 1 ))\necho "$n" > "${count}"\n${body}\n`,
+    `#!/bin/sh\n[ "$1" = --warm ] && exit 0\nn=$(( $(cat "${count}" 2>/dev/null || echo 0) + 1 ))\necho "$n" > "${count}"\n${body}\n`,
   )
   chmodSync(path, 0o755)
+  // Launched once, uncounted: macOS checks a new executable on its first launch, which can outlast
+  // the probes' short timeouts and kill the stand-in before it runs
+  Bun.spawnSync([path, '--warm'])
   return {
     path,
     calls: () => Number(readFileSync(count, 'utf8')),

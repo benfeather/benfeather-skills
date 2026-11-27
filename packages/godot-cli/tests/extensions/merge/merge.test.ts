@@ -7,8 +7,8 @@ import { afterEach, expect, it } from 'vitest'
 
 import { workspace } from '../../../src/core/context.ts'
 import { lease } from '../../../src/core/locks.ts'
-import { cli, humanEditor, recordedCalls } from '../../support/fakes.ts'
-import { cliPath, isolation, defined } from '../../support/fixtures.ts'
+import { cli, humanEditor, procfs, recordedCalls } from '../../support/fakes.ts'
+import { cliPath, defined, isolation } from '../../support/fixtures.ts'
 import { inProcess } from '../../support/in-process.ts'
 import {
   branchExists,
@@ -269,22 +269,25 @@ it("a running gate delays the pull rather than failing it; the CLI takes the PR'
   expect(defined(r.gh.prs()[0]).body).toContain('**Blast Radius:** x')
 })
 
-it('with an editor open, merge refreshes it on the changed files instead of importing', async () => {
-  const r = repos()
-  commit(r.wt, 'game/b.gd', 'class_name Beta\nextends Node\n')
-  await humanEditor(r.f, r.root)
-  const result = await merge(r, { ...pr, classWait: 5 }, { FAKE_CLASSES: 'Beta=game/b.gd' })
-  expect(result.error).toBeNull()
-  expect((result.data as MergeData).refresh?.editor).toMatchObject({ classes: 1 })
-  const calls = recordedCalls(r.f).filter((c) => c.name !== 'discover_tools')
-  expect(calls.map((c) => c.name)).toEqual([
-    'extensions_refresh',
-    'editor_refresh',
-    'editor_wait_for_idle',
-  ])
-  expect(defined(calls[1]).args).toEqual({ file_paths: ['res://game/b.gd'] })
-  expect(logMentions(r.f.godotLog, 'import')).toBe(false)
-})
+it.skipIf(!procfs)(
+  'with an editor open, merge refreshes it on the changed files instead of importing',
+  async () => {
+    const r = repos()
+    commit(r.wt, 'game/b.gd', 'class_name Beta\nextends Node\n')
+    await humanEditor(r.f, r.root)
+    const result = await merge(r, { ...pr, classWait: 5 }, { FAKE_CLASSES: 'Beta=game/b.gd' })
+    expect(result.error).toBeNull()
+    expect((result.data as MergeData).refresh?.editor).toMatchObject({ classes: 1 })
+    const calls = recordedCalls(r.f).filter((c) => c.name !== 'discover_tools')
+    expect(calls.map((c) => c.name)).toEqual([
+      'extensions_refresh',
+      'editor_refresh',
+      'editor_wait_for_idle',
+    ])
+    expect(defined(calls[1]).args).toEqual({ file_paths: ['res://game/b.gd'] })
+    expect(logMentions(r.f.godotLog, 'import')).toBe(false)
+  },
+)
 
 it('--into lands on a branch a worktree holds, from any checkout, and its rerun keeps it', async () => {
   const r = repos()

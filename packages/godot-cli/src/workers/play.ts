@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { run, waitForLog } from 'dev-runtime'
@@ -19,6 +19,13 @@ export interface PlayRequest {
   readonly args: readonly string[]
 }
 
+/** Writes how a copy ended to `marker` through a rename, so play never reads one half written. */
+function mark(marker: string, outcome: string): void {
+  const temp = `${marker}.tmp`
+  writeFileSync(temp, outcome)
+  renameSync(temp, marker)
+}
+
 /**
  * Plays one copy until it ends, then marks how it ended in `marker` (its exit status, or stopped)
  * and calls `ended`.
@@ -30,9 +37,9 @@ async function playCopy(
 ): Promise<void> {
   try {
     const { exitCode } = await run(command, options)
-    writeFileSync(marker, String(exitCode))
+    mark(marker, String(exitCode))
   } catch (error) {
-    writeFileSync(marker, 'stopped')
+    mark(marker, 'stopped')
     throw error
   } finally {
     ended()

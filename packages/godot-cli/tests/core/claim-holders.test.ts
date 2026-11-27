@@ -10,7 +10,7 @@ import { z } from 'zod'
 import { claim } from '../../src/core/claim.ts'
 import { define, execute } from '../../src/core/operations.ts'
 import { holdTurn } from '../support/admissions.ts'
-import { fixture } from '../support/fixtures.ts'
+import { fixture, namespaces } from '../support/fixtures.ts'
 
 // One fake clock for every beat, the ticket's and the lease's: the beat's interval outlives a test,
 // so it must keep its clock.
@@ -30,44 +30,50 @@ function lease(): string {
   return join(f.ws.state, 'locks/workspace')
 }
 
-it('a ticket ahead in line from a pid namespace that died is dropped once it goes unbeaten for 30 s', async () => {
-  const directory = lease()
-  mkdirSync(`${directory}.queue`, { recursive: true })
-  // Pid 1 answers kill(pid, 0) with EPERM here, as a dead namespace's pid can: it reads alive.
-  const dead = { ...newOwner('verify'), pid: 1, identity: processIdentity(1), namespace: '0:1' }
-  writeFileSync(
-    join(`${directory}.queue`, `000000000000001-${dead.token}.json`),
-    JSON.stringify(dead),
-  )
-  vi.spyOn(console, 'error').mockImplementation(() => {})
-  const now = performance.now.bind(performance)
-  let skew = 0
-  vi.spyOn(performance, 'now').mockImplementation(() => now() + skew)
-  const taken = claim(directory, 'format', undefined, 3000)
-  await vi.advanceTimersByTimeAsync(200)
-  skew = 31_000
-  await vi.advanceTimersByTimeAsync(100)
-  const held = await taken
-  expect(readOwner(directory)?.command).toBe('format')
-  held.release()
-})
+it.skipIf(!namespaces)(
+  'a ticket ahead in line from a pid namespace that died is dropped once it goes unbeaten for 30 s',
+  async () => {
+    const directory = lease()
+    mkdirSync(`${directory}.queue`, { recursive: true })
+    // Pid 1 answers kill(pid, 0) with EPERM here, as a dead namespace's pid can: it reads alive.
+    const dead = { ...newOwner('verify'), pid: 1, identity: processIdentity(1), namespace: '0:1' }
+    writeFileSync(
+      join(`${directory}.queue`, `000000000000001-${dead.token}.json`),
+      JSON.stringify(dead),
+    )
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const now = performance.now.bind(performance)
+    let skew = 0
+    vi.spyOn(performance, 'now').mockImplementation(() => now() + skew)
+    const taken = claim(directory, 'format', undefined, 3000)
+    await vi.advanceTimersByTimeAsync(200)
+    skew = 31_000
+    await vi.advanceTimersByTimeAsync(100)
+    const held = await taken
+    expect(readOwner(directory)?.command).toBe('format')
+    held.release()
+  },
+)
 
-it('a ticket ahead in line that its waiter withdrew is watched no more once the line moves on', async () => {
-  const directory = lease()
-  mkdirSync(`${directory}.queue`, { recursive: true })
-  const waiter = { ...newOwner('verify'), pid: 1, identity: processIdentity(1), namespace: '0:1' }
-  const ticket = join(`${directory}.queue`, `000000000000001-${waiter.token}.json`)
-  writeFileSync(ticket, JSON.stringify(waiter))
-  vi.spyOn(console, 'error').mockImplementation(() => {})
-  const taken = claim(directory, 'format', undefined, 3000)
-  await vi.advanceTimersByTimeAsync(100)
-  expect(heartbeatWatches.has(ticket)).toBe(true)
-  rmSync(ticket)
-  await vi.advanceTimersByTimeAsync(100)
-  const held = await taken
-  expect(heartbeatWatches.has(ticket)).toBe(false)
-  held.release()
-})
+it.skipIf(!namespaces)(
+  'a ticket ahead in line that its waiter withdrew is watched no more once the line moves on',
+  async () => {
+    const directory = lease()
+    mkdirSync(`${directory}.queue`, { recursive: true })
+    const waiter = { ...newOwner('verify'), pid: 1, identity: processIdentity(1), namespace: '0:1' }
+    const ticket = join(`${directory}.queue`, `000000000000001-${waiter.token}.json`)
+    writeFileSync(ticket, JSON.stringify(waiter))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const taken = claim(directory, 'format', undefined, 3000)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(heartbeatWatches.has(ticket)).toBe(true)
+    rmSync(ticket)
+    await vi.advanceTimersByTimeAsync(100)
+    const held = await taken
+    expect(heartbeatWatches.has(ticket)).toBe(false)
+    held.release()
+  },
+)
 
 it('a holder whose lease another takes is told so by its lost signal, LEASE_LOST naming the taker, and no signal is sent', async () => {
   const directory = lease()

@@ -7,7 +7,7 @@ import { readJson, type JobRecord } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { operations } from '../../../src/core/operations.ts'
-import { defined } from '../../support/fixtures.ts'
+import { defined, isolation } from '../../support/fixtures.ts'
 import { inProcess } from '../../support/in-process.ts'
 import {
   cleanup,
@@ -60,33 +60,36 @@ it('--into closes nothing a rerun after the land closed already', async () => {
   expect(r.gh.closed().map((c) => c.number)).toEqual([34])
 })
 
-it('--into finishes the merge job in the landing store when invoked from the removed worktree', async () => {
-  const r = repos()
-  const spec = integration(r)
-  commit(r.wt, 'game/b.gd', 'extends Node\n')
-  const result = await inProcess(r.wt, 'merge', { ...pr, branch: 'agent', into: 'spec' }, r.env())
-  expect(result.error).toBeNull()
-  expect(existsSync(r.wt)).toBe(false)
+it.skipIf(!isolation)(
+  '--into finishes the merge job in the landing store when invoked from the removed worktree',
+  async () => {
+    const r = repos()
+    const spec = integration(r)
+    commit(r.wt, 'game/b.gd', 'extends Node\n')
+    const result = await inProcess(r.wt, 'merge', { ...pr, branch: 'agent', into: 'spec' }, r.env())
+    expect(result.error).toBeNull()
+    expect(existsSync(r.wt)).toBe(false)
 
-  const id = defined(result.jobId)
-  const store = join(spec, '.tmp/godot-dev/jobs')
-  const record = readJson<JobRecord>(join(store, id, 'job.json'))
-  expect(record).toMatchObject({
-    adoptedFrom: r.wt,
-    state: 'passed',
-    sourceChanged: false,
-    result,
-  })
-  expect(typeof record.finishedAt).toBe('string')
-  expect(record.finalProvenance).toHaveProperty('head')
-  expect(record.artifacts.length).toBeGreaterThan(0)
-  expect(record.artifacts.every((path) => path.startsWith(`${store}/${id}/`))).toBe(true)
-  expect(record.artifacts.every(existsSync)).toBe(true)
-  const inspected = await inProcess(spec, 'job inspect', { id, full: true }, r.env())
-  expect(inspected.error).toBeNull()
-  expect(inspected.data).toMatchObject(record)
-  const render = defined(defined(operations.get('merge')).text)
-  const report = render(result.data)
-  expect(report).toMatch(/keeping its \d+ jobs/u)
-  expect(report).toContain(`jobs in ${store}`)
-})
+    const id = defined(result.jobId)
+    const store = join(spec, '.tmp/godot-dev/jobs')
+    const record = readJson<JobRecord>(join(store, id, 'job.json'))
+    expect(record).toMatchObject({
+      adoptedFrom: r.wt,
+      state: 'passed',
+      sourceChanged: false,
+      result,
+    })
+    expect(typeof record.finishedAt).toBe('string')
+    expect(record.finalProvenance).toHaveProperty('head')
+    expect(record.artifacts.length).toBeGreaterThan(0)
+    expect(record.artifacts.every((path) => path.startsWith(`${store}/${id}/`))).toBe(true)
+    expect(record.artifacts.every(existsSync)).toBe(true)
+    const inspected = await inProcess(spec, 'job inspect', { id, full: true }, r.env())
+    expect(inspected.error).toBeNull()
+    expect(inspected.data).toMatchObject(record)
+    const render = defined(defined(operations.get('merge')).text)
+    const report = render(result.data)
+    expect(report).toMatch(/keeping its \d+ jobs/u)
+    expect(report).toContain(`jobs in ${store}`)
+  },
+)

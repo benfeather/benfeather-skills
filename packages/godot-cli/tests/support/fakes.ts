@@ -17,6 +17,9 @@ import { cleanEnv, type Result } from 'dev-runtime'
 import { checkoutEditors } from '../../src/core/editors.ts'
 import { cliPath, scratch } from './fixtures.ts'
 
+// The tests that start a fake editor skip without /proc, where godot-dev finds it (fixtures.ts)
+export { procfs } from './fixtures.ts'
+
 // Nix's build sandbox has no /usr/bin/env, so the fakes name bash by its path.
 const shell = Bun.which('bash') ?? '/bin/bash'
 

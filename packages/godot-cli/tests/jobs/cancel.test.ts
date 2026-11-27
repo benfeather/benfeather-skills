@@ -16,7 +16,7 @@ import {
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
-import { defined, useFixtures } from '../support/fixtures.ts'
+import { defined, namespaces, useFixtures } from '../support/fixtures.ts'
 
 const setup = useFixtures()
 const stray: number[] = []
@@ -97,27 +97,30 @@ function record(directory: string, namespace: string, child: number): void {
   )
 }
 
-it("a cancel that can't observe a job's child says so, and keeps its records for a retry that stops it", async () => {
-  const f = setup()
-  const godot = spawn('sleep', ['30'], { detached: true, stdio: 'ignore' })
-  const pid = defined(godot.pid)
-  stray.push(pid)
-  const id = foreignJob(f.ws, pid)
+it.skipIf(!namespaces)(
+  "a cancel that can't observe a job's child says so, and keeps its records for a retry that stops it",
+  async () => {
+    const f = setup()
+    const godot = spawn('sleep', ['30'], { detached: true, stdio: 'ignore' })
+    const pid = defined(godot.pid)
+    stray.push(pid)
+    const id = foreignJob(f.ws, pid)
 
-  const blind = await cancelWhileOwnerBeats(join(f.ws.state, 'jobs', id), () =>
-    execute('job cancel', { id, wait: 0 }, f.ws.root),
-  )
-  expect(blind.ok).toBe(true)
-  expect(blind.data).toMatchObject({ state: 'running', unverified: { children: [pid] } })
-  expect(inspectJob(f.ws, id).state).toBe('running')
-  expect(jobChildren(f.ws, id)).toMatchObject([{ pid, active: true }])
-  expect(await exitsSoon(godot)).toBe(false)
+    const blind = await cancelWhileOwnerBeats(join(f.ws.state, 'jobs', id), () =>
+      execute('job cancel', { id, wait: 0 }, f.ws.root),
+    )
+    expect(blind.ok).toBe(true)
+    expect(blind.data).toMatchObject({ state: 'running', unverified: { children: [pid] } })
+    expect(inspectJob(f.ws, id).state).toBe('running')
+    expect(jobChildren(f.ws, id)).toMatchObject([{ pid, active: true }])
+    expect(await exitsSoon(godot)).toBe(false)
 
-  // The retry runs where the records were written: they name its own namespace.
-  record(join(f.ws.state, 'jobs', id), pidNamespace(), pid)
-  const retried = await cancelJob(f.ws, id, 0)
-  expect(retried.unverified).toBeUndefined()
-  expect(retried.state).toBe('interrupted')
-  expect(jobChildren(f.ws, id)).toMatchObject([{ pid, active: false }])
-  expect(await exitsSoon(godot)).toBe(true)
-})
+    // The retry runs where the records were written: they name its own namespace.
+    record(join(f.ws.state, 'jobs', id), pidNamespace(), pid)
+    const retried = await cancelJob(f.ws, id, 0)
+    expect(retried.unverified).toBeUndefined()
+    expect(retried.state).toBe('interrupted')
+    expect(jobChildren(f.ws, id)).toMatchObject([{ pid, active: false }])
+    expect(await exitsSoon(godot)).toBe(true)
+  },
+)

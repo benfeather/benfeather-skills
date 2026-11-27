@@ -13,6 +13,7 @@ import {
   scopeVerdict,
   run,
 } from 'dev-runtime'
+import { memoryReadable } from 'dev-runtime/testing'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import '../../src/registry.ts'
@@ -21,6 +22,8 @@ import { fakeEngine } from '../support/fake-engine.ts'
 import { fixture, isolation, defined } from '../support/fixtures.ts'
 
 const mb = 2 ** 20
+// The watchdog test skips where ps reads no memory (the Nix darwin sandbox)
+const readable = memoryReadable()
 const cleanup: (() => void)[] = []
 afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
@@ -138,41 +141,44 @@ function parentOfHolders(children: number, each: number): string[] {
   return [process.execPath, '-e', spawn]
 }
 
-it('the watchdog sums descendants in groups of their own and stops them all', async () => {
-  const f = fixture()
-  cleanup.push(f.close)
-  const seen: number[] = []
-  const command = parentOfHolders(2, 100)
-  const running = run(command, {
-    cwd: f.ws.root,
-    timeoutMs: 20_000,
-    memory: {
-      processBytes: 1000 * mb,
-      totalBytes: 150 * mb,
-      claimBytes: 150 * mb,
-      setting: 'engine.memoryGB',
-      owner: 'godot-dev',
-    },
-  })
-  // Note the children while they live, to check they're gone after.
-  const watch = setInterval(() => {
-    const child = runMemory(process.pid).filter((p) => p.command.join(' ').includes('Buffer'))
-    seen.push(...child.map((p) => p.pid).filter((pid) => !seen.includes(pid)))
-  }, 50)
-  await expect(running).rejects.toThrow('over their limit of 0.15 GB together')
-  clearInterval(watch)
-  await expect(running).rejects.toMatchObject({ code: 'MEMORY_LIMIT' })
-  await Bun.sleep(2000)
-  const alive = seen.filter((pid) => {
-    try {
-      process.kill(pid, 0)
-      return true
-    } catch {
-      return false
-    }
-  })
-  expect(alive).toEqual([])
-})
+it.skipIf(!readable)(
+  'the watchdog sums descendants in groups of their own and stops them all',
+  async () => {
+    const f = fixture()
+    cleanup.push(f.close)
+    const seen: number[] = []
+    const command = parentOfHolders(2, 100)
+    const running = run(command, {
+      cwd: f.ws.root,
+      timeoutMs: 20_000,
+      memory: {
+        processBytes: 1000 * mb,
+        totalBytes: 150 * mb,
+        claimBytes: 150 * mb,
+        setting: 'engine.memoryGB',
+        owner: 'godot-dev',
+      },
+    })
+    // Note the children while they live, to check they're gone after.
+    const watch = setInterval(() => {
+      const child = runMemory(process.pid).filter((p) => p.command.join(' ').includes('Buffer'))
+      seen.push(...child.map((p) => p.pid).filter((pid) => !seen.includes(pid)))
+    }, 50)
+    await expect(running).rejects.toThrow('over their limit of 0.15 GB together')
+    clearInterval(watch)
+    await expect(running).rejects.toMatchObject({ code: 'MEMORY_LIMIT' })
+    await Bun.sleep(2000)
+    const alive = seen.filter((pid) => {
+      try {
+        process.kill(pid, 0)
+        return true
+      } catch {
+        return false
+      }
+    })
+    expect(alive).toEqual([])
+  },
+)
 
 const scoped =
   memoryScope(['true'], {

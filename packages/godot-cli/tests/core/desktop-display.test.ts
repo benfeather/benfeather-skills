@@ -13,7 +13,7 @@ import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 
 import { desktopDisplay } from '../../src/core/desktop-display.ts'
-import { poll, scratch } from '../support/fixtures.ts'
+import { poll, procfs, scratch } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -104,16 +104,19 @@ it('skips an X socket nothing listens on, as a killed Xvfb leaves', async () => 
   expect(await desktopDisplay(runtime, xDir)).toEqual({ DISPLAY: ':4' })
 })
 
-it("skips an X display an Xvfb holds: godot-dev's private displays are never the desktop", async () => {
-  const { root, runtime, xDir } = sockets([], ['X1', 'X5'])
-  const xvfb = join(root, 'Xvfb')
-  // The trailing no-op keeps the shell alive, so the process is named for the script: Xvfb.
-  writeFileSync(xvfb, '#!/bin/sh\nsleep 30\n:\n')
-  chmodSync(xvfb, 0o755)
-  const server = Bun.spawn([xvfb])
-  cleanup.push(() => {
-    server.kill()
-  })
-  writeFileSync(join(root, '.X1-lock'), `${String(server.pid).padStart(10)}\n`)
-  expect(await desktopDisplay(runtime, xDir)).toEqual({ DISPLAY: ':5' })
-})
+it.skipIf(!procfs)(
+  "skips an X display an Xvfb holds: godot-dev's private displays are never the desktop",
+  async () => {
+    const { root, runtime, xDir } = sockets([], ['X1', 'X5'])
+    const xvfb = join(root, 'Xvfb')
+    // The trailing no-op keeps the shell alive, so the process is named for the script: Xvfb.
+    writeFileSync(xvfb, '#!/bin/sh\nsleep 30\n:\n')
+    chmodSync(xvfb, 0o755)
+    const server = Bun.spawn([xvfb])
+    cleanup.push(() => {
+      server.kill()
+    })
+    writeFileSync(join(root, '.X1-lock'), `${String(server.pid).padStart(10)}\n`)
+    expect(await desktopDisplay(runtime, xDir)).toEqual({ DISPLAY: ':5' })
+  },
+)

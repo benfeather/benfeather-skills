@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { extensionPath } from '../../src/mcp-extension/mcp-extension.ts'
 import { addonVersion, serverVersion } from '../../src/mcp/addon.ts'
 import { editorProject } from '../support/editor-project.ts'
-import { humanEditor, type Fakes } from '../support/fakes.ts'
+import { type Fakes, humanEditor, procfs } from '../support/fakes.ts'
 import { packageRoot } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 
@@ -142,16 +142,19 @@ it('mcp addon of a version with no release changes nothing', async () => {
   expect(read(root, `${addon}/plugin.cfg`)).toBe('version="1.1.0"\n')
 })
 
-it('mcp addon is refused while an editor has the main checkout open, even from a worktree', async () => {
-  const { root, f } = project()
-  release(f, '1.2.0', { [`${addon}/plugin.cfg`]: 'version="1.2.0"\n' })
-  await humanEditor(f, root)
-  const wt = join(root, '.tmp/wt')
-  Bun.spawnSync(['git', 'worktree', 'add', '-q', '-b', 'side', wt], { cwd: root })
-  const result = await addon_(wt, f)('1.2.0')
-  expect(result.error?.code).toBe('EDITOR_BUSY')
-  expect(read(root, `${addon}/plugin.cfg`)).toBe('version="1.1.0"\n')
-})
+it.skipIf(!procfs)(
+  'mcp addon is refused while an editor has the main checkout open, even from a worktree',
+  async () => {
+    const { root, f } = project()
+    release(f, '1.2.0', { [`${addon}/plugin.cfg`]: 'version="1.2.0"\n' })
+    await humanEditor(f, root)
+    const wt = join(root, '.tmp/wt')
+    Bun.spawnSync(['git', 'worktree', 'add', '-q', '-b', 'side', wt], { cwd: root })
+    const result = await addon_(wt, f)('1.2.0')
+    expect(result.error?.code).toBe('EDITOR_BUSY')
+    expect(read(root, `${addon}/plugin.cfg`)).toBe('version="1.1.0"\n')
+  },
+)
 
 it("the toolset's lockfile installs one copy of zod, as the Godot MCP server needs", () => {
   const lock = Bun.JSONC.parse(read(packageRoot, '../../bun.lock')) as {

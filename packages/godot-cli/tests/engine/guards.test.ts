@@ -6,7 +6,7 @@ import { importProject, ensureImportCache } from '../../src/engine/godot.ts'
 import '../../src/registry.ts'
 import { classCacheDrift, describeDrift, onlyRemoved } from '../../src/import/class-cache.ts'
 import { cache, fakeEngine, fakeEditor } from '../support/fake-engine.ts'
-import { fixture, isolation, defined } from '../support/fixtures.ts'
+import { defined, fixture, isolation, procfs } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -82,26 +82,32 @@ it('a cache left with only deleted classes is what a rescan keeps and a restart 
   ).toBe('lacks New')
 })
 
-it('a stale class cache fails fast while an editor has the checkout open', async () => {
-  const f = setup({ 'a.gd': 'class_name HivePlanner\n' })
-  // Any process whose command line reads as an editor on this checkout counts as one.
-  cleanup.push(await fakeEditor(f.ws.root))
-  const ctx = { ws: f.ws, env: process.env, signal: new AbortController().signal }
-  const error = await ensureImportCache(ctx).catch((e: unknown) => e)
-  expect(error).toMatchObject({ code: 'STALE_CLASS_CACHE' })
-  expect(String(error)).toContain('HivePlanner')
-  expect(String(error)).toContain('godot-dev editor refresh')
-})
+it.skipIf(!procfs)(
+  'a stale class cache fails fast while an editor has the checkout open',
+  async () => {
+    const f = setup({ 'a.gd': 'class_name HivePlanner\n' })
+    // Any process whose command line reads as an editor on this checkout counts as one.
+    cleanup.push(await fakeEditor(f.ws.root))
+    const ctx = { ws: f.ws, env: process.env, signal: new AbortController().signal }
+    const error = await ensureImportCache(ctx).catch((e: unknown) => e)
+    expect(error).toMatchObject({ code: 'STALE_CLASS_CACHE' })
+    expect(String(error)).toContain('HivePlanner')
+    expect(String(error)).toContain('godot-dev editor refresh')
+  },
+)
 
-it('import with an editor open only checks that the editor imported every asset', async () => {
-  const f = setup({ 'icon.png.import': 'dest_files=["res://.godot/imported/icon.ctex"]\n' })
-  cleanup.push(await fakeEditor(f.ws.root))
-  const ctx = { ws: f.ws, env: process.env, signal: new AbortController().signal }
-  const error = await importProject(ctx).catch((e: unknown) => e)
-  expect(error).toMatchObject({ code: 'EDITOR_IMPORT_PENDING', details: ['icon.png.import'] })
-  f.write('.godot/imported/icon.ctex', '')
-  expect(await importProject(ctx)).toMatchObject({ skipped: true })
-})
+it.skipIf(!procfs)(
+  'import with an editor open only checks that the editor imported every asset',
+  async () => {
+    const f = setup({ 'icon.png.import': 'dest_files=["res://.godot/imported/icon.ctex"]\n' })
+    cleanup.push(await fakeEditor(f.ws.root))
+    const ctx = { ws: f.ws, env: process.env, signal: new AbortController().signal }
+    const error = await importProject(ctx).catch((e: unknown) => e)
+    expect(error).toMatchObject({ code: 'EDITOR_IMPORT_PENDING', details: ['icon.png.import'] })
+    f.write('.godot/imported/icon.ctex', '')
+    expect(await importProject(ctx)).toMatchObject({ skipped: true })
+  },
+)
 
 it.skipIf(!isolation)('a stale class cache is imported before the run and reported', async () => {
   const f = setup({ 'a.gd': 'class_name HivePlanner\n' })

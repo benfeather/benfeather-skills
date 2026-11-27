@@ -186,6 +186,16 @@ it('a refused image path names where it resolved and the checkout it was checked
   })
 })
 
+/**
+ * Godot's data folder put under `data`, and the environment that puts it there: XDG_DATA_HOME's on
+ * Linux, the home's Library on macOS.
+ */
+function godotData(data: string): { folder: string; env: Record<string, string> } {
+  return process.platform === 'darwin'
+    ? { folder: join(data, 'Library/Application Support/Godot'), env: { HOME: data } }
+    : { folder: join(data, 'godot'), env: { XDG_DATA_HOME: data } }
+}
+
 it("an image may be in the project's user:// folder, by user:// path or the resolved one", () => {
   const repo = fixture({
     'project.godot': 'config_version=5\n\n[application]\n\nconfig/name="Fixture Game"\n',
@@ -195,12 +205,13 @@ it("an image may be in the project's user:// folder, by user:// path or the reso
   cleanup.push(() => {
     rmSync(data, { recursive: true, force: true })
   })
-  const user = join(data, 'godot/app_userdata/Fixture Game')
+  const { folder, env } = godotData(data)
+  const user = join(folder, 'app_userdata/Fixture Game')
   mkdirSync(join(user, 'scenario'), { recursive: true })
   writeFileSync(join(user, 'scenario/a.png'), '')
   writeFileSync(join(data, 'other.png'), '')
   symlinkSync(join(data, 'other.png'), join(user, 'scenario/out.png'))
-  const ctx = { ws: repo.ws, env: { XDG_DATA_HOME: data }, signal: new AbortController().signal }
+  const ctx = { ws: repo.ws, env, signal: new AbortController().signal }
   const source = join(user, 'scenario/a.png')
   expect(imageArgument(ctx, 'user://scenario/a.png')).toEqual({ source, label: '' })
   expect(imageArgument(ctx, `${source}=Dusk`)).toEqual({ source, label: 'Dusk' })

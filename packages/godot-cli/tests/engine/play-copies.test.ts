@@ -18,6 +18,10 @@ afterEach(async () => {
   for (const close of cleanup.splice(0).toReversed()) await close()
 })
 
+// Writes copy $2's exit marker as $1 through a rename, as the worker does, so the watcher never
+// reads one half written
+const mark = 'mark() { echo "$1" >"$DIR/$2.exit.tmp" && mv "$DIR/$2.exit.tmp" "$DIR/$2.exit"; }'
+
 /**
  * A play worker started as a shell running `lines` in a fresh checkout, writing its copies' logs
  * and exit markers in $DIR as the real one does.
@@ -27,7 +31,7 @@ function group(lines: readonly string[]) {
   cleanup.push(f.close)
   const ctx: Context = { ws: f.ws, signal: new AbortController().signal, env: process.env }
   const dir = join(f.ws.root, '.tmp/godot-dev/play/1')
-  const script = ['mkdir -p "$DIR"', ...lines].join('\n')
+  const script = ['mkdir -p "$DIR"', mark, ...lines].join('\n')
   const worker = startProcess(ctx, 'play', ['sh', '-c', script], { ...process.env, DIR: dir })
   cleanup.push(() => stopProcess(ctx, 'play'))
   return { ctx, worker, dir }
@@ -56,7 +60,7 @@ it('stops the whole group when a later copy opens no window, naming that copy', 
   const made = group([
     `echo '${renderer}' >"$DIR/copy_1.log"`,
     `echo '${allFailed}' >"$DIR/copy_2.log"`,
-    'echo 255 >"$DIR/copy_2.exit"',
+    'mark 255 copy_2',
     'exec sleep 30',
   ])
   const failed = await watched(made, 2)
@@ -67,7 +71,7 @@ it('stops the whole group when a later copy opens no window, naming that copy', 
 })
 
 it('fails PLAY_EXITED for a host that exits as it starts, naming the copies it kept from starting', async () => {
-  const made = group(['echo boom >"$DIR/copy_1.log"', 'echo 3 >"$DIR/copy_1.exit"', 'exit 1'])
+  const made = group(['echo boom >"$DIR/copy_1.log"', 'mark 3 copy_1', 'exit 1'])
   const failed = await watched(made, 2)
   expect(failed).toMatchObject({ code: 'PLAY_EXITED' })
   expect(String(failed)).toMatch(/2 of 2 copies.*Copy 1: .*exit 3.*Copy 2: .*never started/u)
@@ -77,7 +81,7 @@ it('fails PLAY_EXITED at once for a later copy that exits as it starts, while th
   const made = group([
     `echo '${renderer}' >"$DIR/copy_1.log"`,
     'echo boom >"$DIR/copy_2.log"',
-    'echo 3 >"$DIR/copy_2.exit"',
+    'mark 3 copy_2',
     'exec sleep 30',
   ])
   const started = Date.now()
@@ -97,7 +101,7 @@ it('names how the host ended when it dies after its watch, before the next copy 
   const made = group([
     `echo '${renderer}' >"$DIR/copy_1.log"`,
     'sleep 0.5',
-    'echo 1 >"$DIR/copy_1.exit"',
+    'mark 1 copy_1',
     'exit 1',
   ])
   const failed = await watched(made, 2)
@@ -110,7 +114,7 @@ it('says a copy the worker stopped was stopped, not an exit status', async () =>
   const made = group([
     `echo '${renderer}' >"$DIR/copy_1.log"`,
     'echo boom >"$DIR/copy_2.log"',
-    'echo stopped >"$DIR/copy_2.exit"',
+    'mark stopped copy_2',
     'exec sleep 30',
   ])
   const failed = await watched(made, 2)

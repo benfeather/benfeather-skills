@@ -81,10 +81,13 @@ it('a launch under the floor waits for memory holding no engine slots, then runs
 it("a launch that queues for its memory claim counts that wait in its admission's waitedMs", async () => {
   const pool = memoryPool()
   const whole = { claimBytes: pool.size, limitBytes: pool.size, setting: 'engine.memoryGB' }
+  // The holder's own launch reads this machine's memory, not the scripted one: no floor for it
+  process.env['GODOT_DEV_MEMORY_FLOOR_GB'] = '0'
   const holder = await holdAdmission(project.ws, {
     operation: 'scenario run',
     engines: [{ render: 'headless', memory: whole }],
   })
+  process.env['GODOT_DEV_MEMORY_FLOOR_GB'] = '4'
   const { machine } = scriptedMachine([8])
   const launch = launchOn(machine, (waitedMs) => Promise.resolve(waitedMs))
   await poll(() => poolStatus(memoryPool()).waiting.length > 0, 5000)

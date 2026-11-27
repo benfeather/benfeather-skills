@@ -2,14 +2,27 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { alive, memoryPool, poolStatus } from 'dev-runtime'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { workspace } from '../../src/core/context.ts'
 import { godotPool } from '../../src/core/engine-limits.ts'
 import { editorProject, editorWorktree } from '../support/editor-project.ts'
-import { cli, humanEditor, recordedCalls, recordedServers, type Fakes } from '../support/fakes.ts'
+import {
+  cli,
+  type Fakes,
+  humanEditor,
+  procfs,
+  recordedCalls,
+  recordedServers,
+} from '../support/fakes.ts'
 import { defined } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
+
+// All but three of these tests open an editor, which godot-dev finds in /proc (fixtures.ts), so the
+// file skips where there is none (macOS)
+beforeEach(({ skip }) => {
+  skip(!procfs, 'godot-dev finds open editors in /proc')
+})
 
 const cleanup: (() => void)[] = []
 afterEach(() => {

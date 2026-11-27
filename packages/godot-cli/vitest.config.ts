@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -13,6 +14,10 @@ export default defineConfig({
     // support/pools.ts gives each test pools of its own, away from the machine's.
     setupFiles: ['tests/support/matchers.ts', 'tests/support/pools.ts'],
     pool: 'forks',
+    // The temp folder by its real path: macOS's /var/folders is a link to /private/var, which a
+    // process started there reports as its working directory, so a fixture's path and the path the
+    // tool resolves for it would differ only by the link
+    env: { TMPDIR: realpathSync(tmpdir()) },
     environment: 'node',
     slowTestThreshold: 100,
     testTimeout: 120_000,

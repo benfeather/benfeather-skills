@@ -10,7 +10,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import type { Call, Report, Request } from '../../src/workers/mcp.ts'
 import { editorProject } from '../support/editor-project.ts'
 import { installShipped } from '../support/extension-project.ts'
-import { humanEditor } from '../support/fakes.ts'
+import { humanEditor, procfs } from '../support/fakes.ts'
 import { inProcess } from '../support/in-process.ts'
 
 const replaceTool = 'godot_dev_editor_replace_instance'
@@ -134,21 +134,24 @@ async function editorOpen() {
   return () => inProcess(root, 'scene replace-instance', input, f.env())
 }
 
-it('saves through the extension, bound to the scene and the exact replacement it made', async () => {
-  const replace = await editorOpen()
-  const result = await replace()
-  expect(result.error).toBeNull()
-  const batch = calls.flat()
-  const bound = { scene: 'res://level.tscn', node_path: 'Gun', new_scene: 'res://rifle.tscn' }
-  expect(batch.map((call) => call.name).slice(-2)).toEqual([replaceTool, saveTool])
-  expect(batch.find((call) => call.name === saveTool)?.arguments).toEqual({
-    ...bound,
-    replacement: '42',
-  })
-  expect(batch.map((call) => call.name)).not.toContain('editor_save_scene')
-})
+it.skipIf(!procfs)(
+  'saves through the extension, bound to the scene and the exact replacement it made',
+  async () => {
+    const replace = await editorOpen()
+    const result = await replace()
+    expect(result.error).toBeNull()
+    const batch = calls.flat()
+    const bound = { scene: 'res://level.tscn', node_path: 'Gun', new_scene: 'res://rifle.tscn' }
+    expect(batch.map((call) => call.name).slice(-2)).toEqual([replaceTool, saveTool])
+    expect(batch.find((call) => call.name === saveTool)?.arguments).toEqual({
+      ...bound,
+      replacement: '42',
+    })
+    expect(batch.map((call) => call.name)).not.toContain('editor_save_scene')
+  },
+)
 
-it('says the scene is unchanged only when the extension confirms it', async () => {
+it.skipIf(!procfs)('says the scene is unchanged only when the extension confirms it', async () => {
   const replace = await editorOpen()
   endings.set(replaceTool, failure('FAILED', 'unchanged'))
   const result = await replace()
@@ -158,15 +161,20 @@ it('says the scene is unchanged only when the extension confirms it', async () =
   expect(calls.flat().map((call) => call.name)).not.toContain(saveTool)
 })
 
-it('says the replacement is made but unsaved only when the extension confirms it', async () => {
-  const replace = await editorOpen()
-  endings.set(saveTool, failure('SAVE_FAILED', 'replaced_unsaved'))
-  const result = await replace()
-  expect(result.error?.code).toBe('SAVE_FAILED')
-  expect(result.error?.message).toMatch(/made in the editor but res:\/\/level\.tscn is not saved/u)
-})
+it.skipIf(!procfs)(
+  'says the replacement is made but unsaved only when the extension confirms it',
+  async () => {
+    const replace = await editorOpen()
+    endings.set(saveTool, failure('SAVE_FAILED', 'replaced_unsaved'))
+    const result = await replace()
+    expect(result.error?.code).toBe('SAVE_FAILED')
+    expect(result.error?.message).toMatch(
+      /made in the editor but res:\/\/level\.tscn is not saved/u,
+    )
+  },
+)
 
-it.each([
+it.skipIf(!procfs).each([
   ['a replacement whose undo failed', replaceTool, failure('INVALID_STATE', 'unknown')],
   [
     'a save refused after the replacement was undone',
@@ -193,7 +201,7 @@ function relayEnds(first: string, end: ProcessEnd, inFlight: string): void {
   if (end === 'aborted' || end === 'timed-out') endings.set(inFlight, 'unanswered')
 }
 
-it.each([
+it.skipIf(!procfs).each([
   ['killed before it reports', 'killed'],
   ['cancelled while the replacement runs', 'aborted'],
   ['timed out while the replacement runs', 'timed-out'],
@@ -209,7 +217,7 @@ it.each([
   },
 )
 
-it.each([
+it.skipIf(!procfs).each([
   [
     'cancelled while the scene opens',
     () => {
@@ -236,7 +244,7 @@ it.each([
   expect(result.error?.message).toContain('res://level.tscn is unchanged')
 })
 
-it.each([
+it.skipIf(!procfs).each([
   ['killed before it reports', 'killed'],
   ['cancelled', 'aborted'],
   ['over its memory limit', 'over-memory'],
