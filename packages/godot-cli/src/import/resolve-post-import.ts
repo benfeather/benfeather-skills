@@ -50,6 +50,7 @@ export async function resolvePostImport(
       'IMPORT_FAILED',
       [
         `Could not resolve post-import scripts ${paths.join(', ')}.`,
+        exitReason(result),
         autoloadAdvice(namedAutoload(errors, autoloads)),
         describeImportMessages(errors),
       ]
@@ -77,10 +78,15 @@ export async function resolvePostImport(
   )
 }
 
+function exitReason(result: { readonly timedOut: boolean; readonly exitCode: number }): string {
+  if (result.timedOut) return 'Godot timed out after 180 s.'
+  return result.exitCode === 0 ? '' : `Godot exited with code ${String(result.exitCode)}.`
+}
+
 function autoloadAdvice(autoload: string | undefined): string {
   return autoload === undefined
     ? ''
-    : `One names autoload ${autoload}: godot-dev resolves a post-import script without the game's autoloads, so it must not name one. Reach ${autoload} by node path instead.`
+    : `One may name autoload ${autoload}: godot-dev resolves a post-import script without the game's autoloads, so a hook must not name one. If it does, reach ${autoload} by node path instead.`
 }
 
 function readResponse(path: string): z.infer<typeof responseSchema> | undefined {
