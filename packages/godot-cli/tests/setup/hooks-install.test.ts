@@ -127,19 +127,20 @@ it("a subfolder project's installed hook passes a commit outside the project tha
   mkdirSync(bin, { recursive: true })
   writeFileSync(join(bin, 'godot-dev'), `#!/bin/sh\nexec '${process.execPath}' '${cliPath}' "$@"\n`)
   chmodSync(join(bin, 'godot-dev'), 0o755)
-  const commit = (path: string) => {
-    f.write(path, 'changed\n')
-    git(f.ws.root, ['add', path])
-    return Bun.spawnSync(['git', 'commit', '-qm', `Change ${path}`], {
+  const commit = (...args: readonly string[]) =>
+    Bun.spawnSync(['git', 'commit', '-q', ...args], {
       cwd: f.ws.root,
       env: { ...cleanEnv(), PATH: `${bin}:${searchPath}` },
       stdout: 'pipe',
       stderr: 'pipe',
     })
-  }
-  expect(commit('README.md').exitCode).toBe(0)
-  expect(git(f.ws.root, ['log', '-1', '--format=%s'])).toBe('Change README.md')
-  const inside = commit(`${projectFolderName}/main.gd`)
+  // Staged only in the index git hands the hook, as commit -a stages a tracked file.
+  f.write('README.md', 'changed\n')
+  expect(commit('-am', 'Change the README').exitCode).toBe(0)
+  expect(git(f.ws.root, ['log', '-1', '--format=%s'])).toBe('Change the README')
+  f.write(`${projectFolderName}/main.gd`, 'extends Node\n')
+  git(f.ws.root, ['add', '.'])
+  const inside = commit('-m', 'Change the project')
   expect(inside.exitCode).toBe(1)
   // Git sends a hook's output to its own stderr.
   expect(inside.stderr.toString()).toContain('LOW_DISK')
