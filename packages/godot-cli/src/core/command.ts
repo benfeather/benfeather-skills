@@ -123,8 +123,14 @@ export function commandTree(): CommandDef {
   return command(meta, operationTree())
 }
 
-/** The node argv's leading words lead to, its command, and how many words those are. */
-function route(argv: readonly string[]): { node: CommandNode; cmd: CommandDef; depth: number } {
+/**
+ * Runs the operation argv's leading words name with the words after them, or prints the usage of
+ * the group they name. A command may also own a subcommand: `format file.md` runs format, `format
+ * comments file.gd` format comments. Citty's own parser never sees the arguments: it reads a value
+ * starting with a dash, such as a Markdown list given to merge --after, as short flags, and throws
+ * on some (`true is not iterable` for one holding an underscore).
+ */
+export async function runCommandLine(argv: readonly string[], run: RunOperation): Promise<void> {
   let node = operationTree()
   let cmd = commandTree()
   let depth = 0
@@ -135,33 +141,6 @@ function route(argv: readonly string[]): { node: CommandNode; cmd: CommandDef; d
     cmd = present((cmd.subCommands as Record<string, CommandDef>)[word], 'a subcommand')
     depth++
   }
-  return { node, cmd, depth }
-}
-
-/**
- * The operation argv names by its own name, with its arguments, when the operations defined so far
- * settle that: its name is followed by a flag or by nothing. A word after it may be a subcommand an
- * extension not yet loaded defines, as `format comments` is format's.
- */
-export function namedOperation(
-  argv: readonly string[],
-): { op: Operation; rest: readonly string[] } | undefined {
-  const { node, depth } = route(argv)
-  const rest = argv.slice(depth)
-  const [next] = rest
-  if (node.op === undefined || node.alias !== undefined) return undefined
-  return next === undefined || next.startsWith('-') ? { op: node.op, rest } : undefined
-}
-
-/**
- * Runs the operation argv's leading words name with the words after them, or prints the usage of
- * the group they name. A command may also own a subcommand: `format file.md` runs format, `format
- * comments file.gd` format comments. Citty's own parser never sees the arguments: it reads a value
- * starting with a dash, such as a Markdown list given to merge --after, as short flags, and throws
- * on some (`true is not iterable` for one holding an underscore).
- */
-export async function runCommandLine(argv: readonly string[], run: RunOperation): Promise<void> {
-  const { node, cmd, depth } = route(argv)
   const [next] = argv.slice(depth)
   const { op, alias } = node
   if (op) {

@@ -1,14 +1,12 @@
 // The gate's passes: which options a verify's pass key holds, and which earlier pass covers a
-// verify, so a gate on a tree that passed returns at once, as one on a commit outside the project
-// does.
+// verify, so a gate on a tree that passed returns at once.
 
 import { relative } from 'node:path'
 
-import { changeSet, type Workspace } from 'dev-runtime'
+import type { Workspace } from 'dev-runtime'
 
-import { localPath, projectFolder } from '../core/context.ts'
+import { localPath } from '../core/context.ts'
 import type { Context } from '../core/operations.ts'
-import { concludingMerge } from '../setup/concluding-merge.ts'
 import { verdictData, verdictOf, type VerdictData } from '../verdict/verdict.ts'
 import { earlierPass, gitTree, keepPass, passKey, type EarlierPass } from './passes.ts'
 import { stepsText } from './step-cases.ts'
@@ -80,28 +78,8 @@ export function reusedPass(earlier: EarlierPass): VerdictData & {
   reused: EarlierPass
   steps: []
 } {
-  return { ...stepless(`job ${earlier.job} passed this tree`), reused: earlier }
-}
-
-/** A gate's pass that ran no step, its verdict saying why. */
-function stepless(nothingToRun: string): VerdictData & { steps: [] } {
-  const run = { noun: 'step', cases: [], nothingToRun }
-  return { ...verdictData(verdictOf(run), run.cases), steps: [] }
-}
-
-/**
- * The staged gate's pass on a commit wholly outside the project: something is staged in the
- * repository, none of it in the project's folder, and no merge is concluding. Undefined for any
- * other commit, which the gate judges, and always for a project at its repository's root.
- *
- * @throws ToolError from changeSet: GIT_FAILED.
- */
-export function outsideProjectPass(ws: Workspace): (VerdictData & { steps: [] }) | undefined {
-  if (ws.gitRoot === null || ws.gitRoot === ws.root || concludingMerge(ws)) return undefined
-  if (changeSet(ws, { kind: 'staged' }).paths.length > 0) return undefined
-  if (changeSet({ ...ws, root: ws.gitRoot }, { kind: 'staged' }).paths.length === 0)
-    return undefined
-  return stepless(`the commit changes nothing in the project's folder, ${projectFolder(ws)}/`)
+  const run = { noun: 'step', cases: [], nothingToRun: `job ${earlier.job} passed this tree` }
+  return { ...verdictData(verdictOf(run), run.cases), reused: earlier, steps: [] }
 }
 
 /** What verify prints: the earlier pass it reused, or each step, then the verdict's line. */

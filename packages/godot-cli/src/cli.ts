@@ -5,18 +5,12 @@ import { readFileSync } from 'node:fs'
 import { renderUsage } from 'citty'
 import { type Result, runCancellation, inCommitHook, ToolError } from 'dev-runtime'
 
-import {
-  commandTree,
-  namedOperation,
-  parseArguments,
-  runCommandLine,
-  schemaText,
-} from './core/command.ts'
+import { commandTree, parseArguments, runCommandLine, schemaText } from './core/command.ts'
 import { workspace } from './core/context.ts'
 import { assertBun } from './core/environment.ts'
 import { loadExtensions } from './core/extensions.ts'
 import { present } from './core/narrow.ts'
-import { execute, operations, shortcut, type Operation } from './core/operations.ts'
+import { execute, operations, type Operation } from './core/operations.ts'
 import { failedCases, isSteps, jobLine, passedJob, renderResult, stepNotes } from './core/render.ts'
 
 /** The command line's global flags, and the arguments left once they are taken out. */
@@ -124,25 +118,6 @@ export async function runHook(
   }
 }
 
-/**
- * Whether a built-in operation's shortcut settled the command line, its result printed: asked
- * before the project's extensions load, so a commit outside the project passes its hook whatever
- * state the project is in. Whatever stops it here (arguments that fail to parse, git failing) is
- * left to the operation's own run to report.
- */
-function settledByShortcut({ args, json, quiet }: Globals): boolean {
-  try {
-    const named = namedOperation(args)
-    if (named?.op.shortcut === undefined) return false
-    const result = shortcut(named.op, parseArguments(named.op, named.rest), workspace())
-    if (result === undefined) return false
-    printResult(result, json, quiet)
-    return true
-  } catch {
-    return false
-  }
-}
-
 async function printHelp(json: boolean): Promise<void> {
   const list = [...operations.values()].map((op) => ({
     name: op.name,
@@ -176,7 +151,6 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     process.exitCode = selftest(flags.args.slice(1), flags.json)
     return
   }
-  if (settledByShortcut(flags)) return
   await loadExtensions(workspace())
   if (first === undefined || first === 'help' || first === '--help') await printHelp(flags.json)
   else await dispatch(flags)

@@ -71,22 +71,3 @@ it("a project's operation holding no checkout lease, or with a mode of its own, 
   expect((await execute('shots draw', { mode: 'gpu' }, root())).error).toBeNull()
   expect(seen).toEqual([{ input: { mode: 'gpu' }, gpu: false }])
 })
-
-/** A shortcut's answer: the hub level is settled without a run, any other level runs. */
-const hubSettled = (input: Readonly<{ level: string }>) =>
-  input.level === 'hub' ? { settled: input } : undefined
-
-it("a project's exclusive operation keeps its shortcut, asked of its own input without the mode", async () => {
-  defineProjectOperation({
-    name: 'shots settle',
-    description: 'Project fixture.',
-    schema: z.object({ level: z.string().default('arena') }).strict(),
-    job: true,
-    shortcut: (_ws, input) => hubSettled(input),
-    handler: () => 'ran',
-  })
-  names.push('shots settle')
-  const settled = await execute('shots settle', { level: 'hub', mode: 'gpu' }, root())
-  expect(settled).toMatchObject({ data: { settled: { level: 'hub' } }, jobId: null })
-  expect((await execute('shots settle', {}, root())).data).toBe('ran')
-})

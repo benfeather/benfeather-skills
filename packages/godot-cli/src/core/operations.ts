@@ -69,7 +69,6 @@ export interface Operation {
   readonly needs: RoomNeeds
   readonly readsMarkdown: boolean
   readonly inspectOnly: (input: unknown) => boolean
-  readonly shortcut?: (ws: Workspace, input: unknown) => unknown
   readonly handler: (context: Context, input: unknown) => Promise<unknown>
   readonly text?: (data: unknown) => string
 }
@@ -114,26 +113,10 @@ export type Definition<S extends z.ZodRawShape> = Readonly<{
    */
   readsMarkdown?: boolean
   inspectOnly?: (input: z.output<z.ZodObject<S>>) => boolean
-  /**
-   * Its result when the checkout and the input alone settle the call, or undefined to run it: asked
-   * before anything a run needs is checked or taken (room on the disk and in memory, a job, the
-   * checkout lease, the dev shell), and on the command line before the project's extensions load,
-   * so it reads git and the input, never the project.
-   */
-  shortcut?: (ws: Workspace, input: z.output<z.ZodObject<S>>) => unknown
   handler: (context: Context, input: z.output<z.ZodObject<S>>) => unknown
   /** Renders a successful result as plain text; the generic renderer applies otherwise. */
   text?: (data: unknown) => string
 }>
-
-/** `shortcut` taking the input unparsed, as an operation holds it. */
-const withParsedInput =
-  <S extends z.ZodRawShape>(
-    schema: z.ZodObject<S>,
-    shortcut: NonNullable<Definition<S>['shortcut']>,
-  ): NonNullable<Operation['shortcut']> =>
-  (ws, input) =>
-    shortcut(ws, schema.parse(input))
 
 export function define<S extends z.ZodRawShape>(options: Definition<S>): void {
   if (operations.has(options.name)) throw new Error(`Duplicate operation ${options.name}`)
@@ -155,7 +138,6 @@ export function define<S extends z.ZodRawShape>(options: Definition<S>): void {
     inspectOnly: (input) => options.inspectOnly?.(options.schema.parse(input)) ?? false,
     handler: async (context, input) => await options.handler(context, options.schema.parse(input)),
     ...(options.text ? { text: options.text } : {}),
-    ...(options.shortcut ? { shortcut: withParsedInput(options.schema, options.shortcut) } : {}),
   })
 }
 
@@ -261,13 +243,6 @@ function failureOf(error: unknown, checkout: HeldLease | undefined): unknown {
   return checkout?.lost.aborted === true ? checkout.lost.reason : error
 }
 
-/** The result `operation`'s shortcut settles a call in `ws` with, or undefined when it has to run. */
-export function shortcut(operation: Operation, input: unknown, ws: Workspace): Result | undefined {
-  const data = operation.shortcut?.(ws, input)
-  if (data === undefined) return undefined
-  return settle(operation.name, undefined, { data, error: null }, 'passed')
-}
-
 export async function execute(
   name: string,
   input: unknown,
@@ -286,8 +261,6 @@ export async function execute(
     await loadExtensions(ws)
     const { operation, data, inspectOnly } = resolveOperation(name, input)
     own = operation.name
-    const settled = shortcut(operation, data, ws)
-    if (settled !== undefined) return settled
     if (!inspectOnly) assertRoom(ws, operation.needs)
     if (operation.job && !inspectOnly) job = recordJob(ws, operation, data)
     // A job that job start queued waits its turn however long that takes.
