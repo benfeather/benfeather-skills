@@ -1,7 +1,7 @@
 // A scratch worktree of one commit, readied to run the project as it stood there: checked out,
 // its LFS files pulled, its packages installed and the project imported.
 
-import { constants, cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { constants, cpSync, existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 import { git, ToolError, requireSuccess, run, type Workspace } from 'dev-runtime'
@@ -18,6 +18,26 @@ export interface ScratchTree {
   readonly path: string
   readonly reused: boolean
   readonly sha: string
+}
+
+/**
+ * The workspace of the project at `path` in the scratch worktree at `checkout`, once the folder is
+ * known to be that worktree: a checkout of its own, of this repository, holding the project. Git
+ * answers for a folder that is no checkout of its own with the one around it (this checkout, for a
+ * scratch folder that was emptied), so the folder's commit, status and git paths say nothing of the
+ * scratch worktree until this holds, and the project found from it would be this one.
+ *
+ * @throws ToolError WORKTREE_MISMATCH, naming what clears the folder, for any other folder.
+ */
+function scratchWorkspace(ws: Workspace, checkout: string, path: string): Workspace {
+  const found = existsSync(join(path, 'project.godot')) ? workspace(path) : null
+  if (found?.gitRoot !== realpathSync(checkout) || found.commonDir !== ws.commonDir)
+    throw new ToolError(
+      'WORKTREE_MISMATCH',
+      'Scratch path is not a worktree of this repository holding the project: run godot-dev worktree remove, which prunes it when its folder is empty, or else delete the folder and run git worktree prune; then retry.',
+      { path: checkout },
+    )
+  return found
 }
 
 /** Refuses, with WORKTREE_MISMATCH or WORKTREE_DIRTY, an existing scratch worktree unfit for reuse. */
@@ -73,13 +93,13 @@ async function checkoutScratch(ctx: Context, checkout: string, sha: string): Pro
 }
 
 /**
- * Readies the project at `path` in the scratch worktree at `checkout`: its LFS files pulled when
- * the project uses LFS, the import cache seeded from this checkout's, its packages installed and
- * the project imported. Run again in full on reuse until it has finished once.
+ * Readies the project of the scratch worktree at `checkout`, `scratch` its workspace: its LFS files
+ * pulled when the project uses LFS, the import cache seeded from this checkout's, its packages
+ * installed and the project imported. Run again in full on reuse until it has finished once.
  */
-async function scratchSetup(ctx: Context, checkout: string, path: string): Promise<void> {
-  const nested = { ...ctx, ws: workspace(path) }
-  if (usesLfs(nested.ws))
+async function scratchSetup(ctx: Context, checkout: string, scratch: Workspace): Promise<void> {
+  const nested = { ...ctx, ws: scratch }
+  if (usesLfs(scratch))
     requireSuccess(
       await run(['git', 'lfs', 'pull'], {
         cwd: checkout,
@@ -90,7 +110,7 @@ async function scratchSetup(ctx: Context, checkout: string, path: string): Promi
       }),
     )
   if (existsSync(join(ctx.ws.root, '.godot')))
-    cpSync(join(ctx.ws.root, '.godot'), join(path, '.godot'), {
+    cpSync(join(ctx.ws.root, '.godot'), join(scratch.root, '.godot'), {
       recursive: true,
       mode: constants.COPYFILE_FICLONE,
     })
@@ -104,7 +124,8 @@ async function scratchSetup(ctx: Context, checkout: string, path: string): Promi
  * of the same commit, finishing its setup when that run stopped short of it.
  *
  * @throws GIT_REQUIRED outside git; INVALID_ARGUMENT when `ref` holds no project at its folder;
- *   WORKTREE_MISMATCH or WORKTREE_DIRTY when the existing one can't be reused.
+ *   WORKTREE_MISMATCH when the folder there is no worktree of its own holding the project, or holds
+ *   another commit; WORKTREE_DIRTY when it has pending changes.
  */
 export async function scratchAdd(ctx: Context, ref: string): Promise<ScratchTree> {
   if (ctx.ws.gitRoot === null)
@@ -117,8 +138,10 @@ export async function scratchAdd(ctx: Context, ref: string): Promise<ScratchTree
   const checkout = join(ctx.ws.state, 'scratch', sha.slice(0, 10))
   const path = join(checkout, projectFolder(ctx.ws))
   const reused = existsSync(checkout)
+  if (!reused) await checkoutScratch(ctx, checkout, sha)
+  // Before anything is asked of the folder: git would answer for this checkout in its place.
+  const scratch = scratchWorkspace(ctx.ws, checkout, path)
   if (reused) requireReusable(checkout, sha)
-  else await checkoutScratch(ctx, checkout, sha)
-  if (!existsSync(readyMark(checkout))) await scratchSetup(ctx, checkout, path)
+  if (!existsSync(readyMark(checkout))) await scratchSetup(ctx, checkout, scratch)
   return { path, reused, sha }
 }

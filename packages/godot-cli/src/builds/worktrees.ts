@@ -88,7 +88,7 @@ export async function scratchRemove(ctx: Context, path?: string): Promise<unknow
 define({
   name: 'worktree add',
   description:
-    "Make a detached, imported scratch worktree of a commit under .tmp/godot-dev/scratch/, with the project's own Bun packages installed as setup installs them (when it has a bun.lock), to run older code and its gate beside the tree (its LFS files pulled when the project uses LFS); reuses a clean one of the same commit, finishing its setup when an earlier run stopped short of it. Refuses a ref that holds no project.godot at the project's folder (INVALID_ARGUMENT), as one from before the project moved there.",
+    "Make a detached, imported scratch worktree of a commit under .tmp/godot-dev/scratch/, with the project's own Bun packages installed as setup installs them (when it has a bun.lock), to run older code and its gate beside the tree (its LFS files pulled when the project uses LFS); reuses a clean one of the same commit, finishing its setup when an earlier run stopped short of it. Refuses a ref that holds no project.godot at the project's folder (INVALID_ARGUMENT), as one from before the project moved there, and a scratch folder that is no longer a worktree of its own holding the project (WORKTREE_MISMATCH), as one that was emptied: worktree remove prunes that one, and the next add makes it again.",
   schema: z
     .object({ ref: z.string().describe('The commit, branch or tag to check out.') })
     .strict(),

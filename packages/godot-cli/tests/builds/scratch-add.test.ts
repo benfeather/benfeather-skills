@@ -1,13 +1,13 @@
 // What worktree add readies in a scratch worktree, and what it refuses to make one of: the
 // project's LFS files, pulled wherever their rule lies, and a commit that holds the project.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { git } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { fakes } from '../support/fakes.ts'
-import { fixture, inSubfolder, isolation, projectFolderName } from '../support/fixtures.ts'
+import { defined, fixture, inSubfolder, isolation, projectFolderName } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 
 const cleanup: (() => void)[] = []
@@ -140,3 +140,70 @@ it('worktree add refuses, every time, a ref from before the project moved into i
   }
   expect(existsSync(join(project, '.tmp/godot-dev/scratch'))).toBe(false)
 })
+
+/** How many imports the fake Godot has run. */
+const imports = (f: ReturnType<typeof fakes>) =>
+  existsSync(f.godotLog)
+    ? readFileSync(f.godotLog, 'utf8')
+        .split('\n')
+        .filter((line) => line === 'import').length
+    : 0
+
+/** A scratch worktree of HEAD, added from `project`, and the call that adds it again. */
+async function addedScratch(f: ReturnType<typeof fakes>, project: string) {
+  const add = () => inProcess(project, 'worktree add', { ref: 'HEAD' }, f.env())
+  const first = await add()
+  expect(first.error).toBeNull()
+  const sha = git(project, ['rev-parse', 'HEAD'])
+  return { add, checkout: join(project, '.tmp/godot-dev/scratch', sha.slice(0, 10)) }
+}
+
+// Git answers for a folder that is no checkout of its own with the checkout around it: here the
+// active one, at the same commit and clean, which a reuse check asked of the folder would pass.
+const damage: Readonly<Record<string, (checkout: string) => void>> = {
+  'was emptied': (checkout) => {
+    rmSync(checkout, { recursive: true })
+    mkdirSync(checkout)
+  },
+  'lost its .git': (checkout) => {
+    rmSync(join(checkout, '.git'))
+  },
+  'names a worktree git no longer has': (checkout) => {
+    writeFileSync(join(checkout, '.git'), 'gitdir: /nonexistent/worktrees/gone\n')
+  },
+}
+
+it.skipIf(!isolation).each(Object.keys(damage))(
+  'worktree add refuses a scratch folder that %s, and sets up nothing through it',
+  async (how) => {
+    const { f, root } = project()
+    const { add, checkout } = await addedScratch(f, root)
+    const before = imports(f)
+    defined(damage[how], how)(checkout)
+    const again = await add()
+    expect(again.error?.code).toBe('WORKTREE_MISMATCH')
+    expect(again.error?.message).toContain('godot-dev worktree remove')
+    expect(imports(f)).toBe(before)
+  },
+)
+
+it.skipIf(!isolation)(
+  'an emptied scratch folder of a subfolder project never passes for the active project, and is made anew once pruned',
+  async () => {
+    const f = fakes()
+    const repo = fixture(inSubfolder())
+    cleanup.push(f.close, repo.close)
+    const active = join(repo.ws.root, projectFolderName)
+    mkdirSync(join(active, '.godot'))
+    const { add, checkout } = await addedScratch(f, active)
+    const before = imports(f)
+    defined(damage['was emptied'], 'the damage')(checkout)
+    expect((await add()).error?.code).toBe('WORKTREE_MISMATCH')
+    expect(imports(f)).toBe(before)
+    // The fix the refusal names: pruning the emptied worktree lets the next add make it again.
+    expect((await inProcess(active, 'worktree remove', {}, f.env())).error).toBeNull()
+    const anew = await add()
+    expect(anew.data).toMatchObject({ reused: false })
+    expect(existsSync(join((anew.data as { path: string }).path, 'project.godot'))).toBe(true)
+  },
+)
