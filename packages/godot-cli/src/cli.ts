@@ -151,7 +151,8 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     process.exitCode = selftest(flags.args.slice(1), flags.json)
     return
   }
-  await loadExtensions(workspace())
+  // Verify has a built-in schema and execute selects the tree its extensions come from.
+  if (first !== 'verify') await loadExtensions(workspace())
   if (first === undefined || first === 'help' || first === '--help') await printHelp(flags.json)
   else await dispatch(flags)
 }

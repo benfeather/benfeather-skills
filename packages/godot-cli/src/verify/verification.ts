@@ -7,7 +7,6 @@ import { define, z } from '../core/operations.ts'
 import { requireEngineSetup } from './engine.ts'
 import { gateSteps, type GateInput } from './gate-steps.ts'
 import { gateReuse, gateText, reusedPass } from './reuse.ts'
-import { onStagedTree } from './staged-tree.ts'
 import { stepRunner } from './steps.ts'
 
 /**
@@ -67,20 +66,15 @@ define({
   leaseWaitMs: (input) => input.wait * 1000,
   dev: true,
   handler: async (ctx, input) => {
-    const gate = async (ws: Workspace, object?: string) => {
-      const here = { ...ctx, ws }
-      const options = inTree(ctx.ws, input)
-      const snapshot = object === undefined ? undefined : { source: ctx.ws, object }
-      const reuse = gateReuse(here, options, snapshot)
-      if (reuse.earlier) return reusedPass(reuse.earlier)
-      requireEngineSetup(here, options)
-      const { results, step, together, judge } = stepRunner(here)
-      await gateSteps(here, { step, together }, options)
-      const result = { ...judge('VERIFY_FAILED'), steps: results }
-      reuse.keep()
-      return result
-    }
-    return input.staged ? onStagedTree(ctx.ws, gate) : gate(ctx.ws)
+    const options = inTree(ctx.snapshot?.source ?? ctx.ws, input)
+    const reuse = gateReuse(ctx, options, ctx.snapshot)
+    if (reuse.earlier) return reusedPass(reuse.earlier)
+    requireEngineSetup(ctx, options)
+    const { results, step, together, judge } = stepRunner(ctx)
+    await gateSteps(ctx, { step, together }, options)
+    const result = { ...judge('VERIFY_FAILED'), steps: results }
+    reuse.keep()
+    return result
   },
   text: gateText,
 })

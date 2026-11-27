@@ -1,4 +1,12 @@
-import { existsSync, lstatSync, mkdirSync, readlinkSync, rmSync, symlinkSync } from 'node:fs'
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readlinkSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -28,7 +36,7 @@ function extensionPath(ws: Workspace, entry: string): string {
  * define } from 'godot-dev'` reaches the running tool, and its type-check finds the types. Leaves a
  * real package there alone.
  */
-function linkTool(ws: Workspace): void {
+function linkTool(ws: Workspace, staged: boolean): void {
   const link = join(ws.root, 'node_modules', 'godot-dev')
   try {
     const stat = lstatSync(link)
@@ -38,21 +46,36 @@ function linkTool(ws: Workspace): void {
     /* No link yet. */
   }
   mkdirSync(dirname(link), { recursive: true })
-  symlinkSync(toolRoot, link)
+  if (staged) {
+    // Import the running toolkit's registry without giving tools a writable link back to it.
+    mkdirSync(link)
+    writeFileSync(
+      join(link, 'package.json'),
+      JSON.stringify({ type: 'module', exports: './index.ts' }),
+    )
+    const entry = pathToFileURL(join(toolRoot, 'src/extension.ts')).href
+    writeFileSync(join(link, 'index.ts'), `export * from ${JSON.stringify(entry)}\n`)
+  } else symlinkSync(toolRoot, link)
 }
 
 const loaded = new Map<string, Promise<unknown>>()
 
 /** Imports the extensions godot-dev.json lists, once each, so their operations are defined. */
-export async function loadExtensions(ws: Workspace): Promise<void> {
-  const entries = config(ws).extensions
-  if (entries.some((entry) => !entry.startsWith(bundledPrefix))) linkTool(ws)
+export async function loadExtensions(
+  ws: Workspace,
+  { staged = false, bundledOnly = false } = {},
+): Promise<void> {
+  const entries = config(ws).extensions.filter((entry) => {
+    const bundled = entry.startsWith(bundledPrefix)
+    return bundled ? !staged : !bundledOnly
+  })
+  if (entries.some((entry) => !entry.startsWith(bundledPrefix))) linkTool(ws, staged)
   for (const entry of entries) {
     const path = extensionPath(ws, entry)
     let pending = loaded.get(path)
     if (!pending) {
       pending = import(pathToFileURL(path).href)
-      loaded.set(path, pending)
+      if (!staged) loaded.set(path, pending)
     }
     await pending
   }

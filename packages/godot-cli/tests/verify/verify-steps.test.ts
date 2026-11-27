@@ -1,4 +1,7 @@
 // A project's extension adds a step to verify's gate with defineVerifyStep.
+import { chmodSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { git } from 'dev-runtime'
 import { afterAll, expect, it } from 'vitest'
 
@@ -25,6 +28,7 @@ defineVerifyStep({
  */
 function project() {
   const { f, env } = passCheckout(fixture)
+  f.write('.gitignore', '.tmp/\nnode_modules/\n')
   f.write('extension.ts', extension)
   f.write('checks/.gdignore', '')
   f.write('checks/unit/case.py', '# passes\n')
@@ -72,12 +76,10 @@ it('a full verify runs the project step beside the built-in ones, timed, and fai
 
 it('under staged the project step runs only when a path its globs match is staged', async () => {
   f.write('checks/unit/case.py', '# passes\n')
-  git(f.ws.root, ['add', '.'])
-  git(f.ws.root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'Reset'])
   f.write('README.md', '# Edited\n')
   git(f.ws.root, ['add', 'README.md'])
   const unmatched = await verify({ staged: true })
-  expect(unmatched.result.ok).toBe(true)
+  expect(unmatched.result).toMatchObject({ ok: true, error: null })
   expect(unmatched.step).toBeUndefined()
   f.write('checks/unit/case.py', '# passes still\n')
   git(f.ws.root, ['add', 'checks/unit/case.py'])
@@ -109,4 +111,111 @@ it("a project step can't take a built-in step's name or another project step's",
   expect(() => {
     defineVerifyStep({ name: 'fixture twice', when: [], run })
   }).toThrow(/already has a step named fixture twice/u)
+})
+
+it('staged verify loads the staged extension even when the working version cannot be imported', async () => {
+  const { f: repo, env } = passCheckout(fixture)
+  try {
+    repo.write(
+      'godot-dev.json',
+      JSON.stringify({
+        version: 1,
+        devShell: 'none',
+        extensions: ['extension.ts'],
+      }),
+    )
+    repo.write(
+      'extension.ts',
+      `import { defineVerifyStep } from "godot-dev";
+defineVerifyStep({
+  name: "staged-only",
+  when: ["README.md"],
+  run: () => {
+    throw new Error("staged extension ran");
+  },
+});
+`,
+    )
+    git(repo.ws.root, ['add', '.'])
+    git(repo.ws.root, ['commit', '-qm', 'Configure extension'])
+    repo.write('extension.ts', 'throw new Error("unstaged extension loaded");\n')
+    repo.write('README.md', '# Changed\n')
+    git(repo.ws.root, ['add', 'README.md'])
+    const result = await inProcess(
+      repo.ws.root,
+      'verify',
+      { staged: true, fresh: true, noGodot: true },
+      env,
+    )
+    expect(result.error).toMatchObject({
+      code: 'VERIFY_FAILED',
+      message: expect.stringContaining('staged extension ran'),
+    })
+  } finally {
+    repo.close()
+  }
+})
+
+it('staged verify enters the dev shell selected by the staged profile and flake', async () => {
+  const repo = fixture({
+    'godot-dev.json': JSON.stringify({ version: 1, devShell: 'nix', devShellFlake: 'shell' }),
+    'shell/flake.nix': '# staged flake\n',
+    'extension.ts': '',
+  })
+  try {
+    repo.write(
+      'extension.ts',
+      `import { defineVerifyStep } from "godot-dev";
+defineVerifyStep({
+  name: "dev-shell-fixture",
+  when: ["README.md"],
+  run: (ctx) => {
+    if (ctx.env.STAGED_TEST_SHELL !== "yes") throw new Error("staged shell missing");
+  },
+});
+`,
+    )
+    repo.write(
+      'godot-dev.json',
+      JSON.stringify({
+        version: 1,
+        devShell: 'nix',
+        devShellFlake: 'shell',
+        extensions: ['extension.ts'],
+      }),
+    )
+    git(repo.ws.root, ['add', '.'])
+    git(repo.ws.root, ['commit', '-qm', 'Configure shell'])
+    repo.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none' }))
+    repo.write('shell/flake.nix', '# unstaged flake\n')
+    repo.write('README.md', '# Changed\n')
+    git(repo.ws.root, ['add', 'README.md'])
+    repo.write(
+      '.tmp/bin/nix',
+      '#!/bin/sh\n[ "$2" = "path:$PWD/shell" ] && grep -qx "# staged flake" shell/flake.nix || exit 1\nexport STAGED_TEST_SHELL=yes\nenv -0\n',
+    )
+    chmodSync(join(repo.ws.root, '.tmp/bin/nix'), 0o755)
+    const env = {
+      ...process.env,
+      PATH: `${join(repo.ws.root, '.tmp/bin')}:${process.env['PATH'] ?? ''}`,
+      GODOT_DEV_NO_NIX: undefined,
+      GODOT_DEV_SHELL: undefined,
+    }
+    const result = await inProcess(
+      repo.ws.root,
+      'verify',
+      { staged: true, fresh: true, noGodot: true },
+      env,
+    )
+    expect(result).toMatchObject({
+      ok: true,
+      data: {
+        steps: expect.arrayContaining([
+          expect.objectContaining({ step: 'dev-shell-fixture', ok: true }),
+        ]),
+      },
+    })
+  } finally {
+    repo.close()
+  }
 })

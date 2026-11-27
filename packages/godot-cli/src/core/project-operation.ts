@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import { withTurn } from './engine-admission.ts'
-import { define, operations, type Definition, type Operation } from './operations.ts'
+import { define, operationRegistry, type Definition, type Operation } from './operations.ts'
 
 const gpuMode = z
   .enum(['none', 'gpu'])
@@ -53,7 +53,8 @@ function withGpuMode(operation: Operation): Operation {
 export function defineProjectOperation<S extends z.ZodRawShape>(options: Definition<S>): void {
   const exclusive = options.exclusive ?? options.job === true
   define({ ...options, exclusive })
-  const defined = operations.get(options.name)
+  const registry = operationRegistry()
+  const defined = registry.get(options.name)
   if (exclusive && defined !== undefined && !('mode' in defined.schema.shape))
-    operations.set(options.name, withGpuMode(defined))
+    registry.set(options.name, withGpuMode(defined))
 }

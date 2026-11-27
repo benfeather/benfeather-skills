@@ -3,6 +3,7 @@
 import { type ProcessResult, ToolError } from 'dev-runtime'
 
 import type { Context } from '../core/operations.ts'
+import { stagedExtensionScope } from '../core/staged-extension-scope.ts'
 
 /** A gate step a project's extension adds to verify, beside its static steps. */
 export type VerifyStep = {
@@ -35,7 +36,8 @@ export const builtInStepNames: ReadonlySet<string> = new Set([
   'bare_load',
 ])
 
-const steps = new Map<string, VerifyStep>()
+const liveSteps = new Map<string, VerifyStep>()
+const stepRegistry = () => stagedExtensionScope.getStore()?.steps ?? liveSteps
 
 /**
  * Adds a step to verify's gate (and so the commit hook's): run beside the static steps, reported
@@ -45,6 +47,7 @@ const steps = new Map<string, VerifyStep>()
  * @throws ToolError DUPLICATE_STEP when the name is a built-in step's or already defined
  */
 export function defineVerifyStep(step: VerifyStep): void {
+  const steps = stepRegistry()
   if (builtInStepNames.has(step.name) || steps.has(step.name))
     throw new ToolError(
       'DUPLICATE_STEP',
@@ -55,5 +58,5 @@ export function defineVerifyStep(step: VerifyStep): void {
 
 /** The project steps defined so far, in the order they were defined. */
 export function verifySteps(): readonly VerifyStep[] {
-  return [...steps.values()]
+  return [...stepRegistry().values()]
 }

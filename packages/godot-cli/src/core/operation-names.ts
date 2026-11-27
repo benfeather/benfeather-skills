@@ -5,6 +5,7 @@ import { ToolError } from 'dev-runtime'
 import type { z } from 'zod'
 
 import { schemaProblems } from './schema-problems.ts'
+import { stagedExtensionScope } from './staged-extension-scope.ts'
 
 const aliasTargets = new Map<string, string>()
 
@@ -16,8 +17,9 @@ export const aliases: ReadonlyMap<string, string> = aliasTargets
  * defined under the alias's own name (a project's) wins over it.
  */
 export function defineAlias(alias: string, target: string): void {
-  if (aliasTargets.has(alias)) throw new Error(`Duplicate alias ${alias}`)
-  aliasTargets.set(alias, target)
+  const registry = stagedExtensionScope.getStore()?.aliases ?? aliasTargets
+  if (registry.has(alias)) throw new Error(`Duplicate alias ${alias}`)
+  registry.set(alias, target)
 }
 
 /** The line a call by a deprecated alias prints on stderr, naming the operation's own name. */
@@ -54,7 +56,7 @@ function aliased<T extends Callable>(
   operations: ReadonlyMap<string, T>,
   name: string,
 ): T | undefined {
-  const target = aliasTargets.get(name)
+  const target = stagedExtensionScope.getStore()?.aliases.get(name) ?? aliasTargets.get(name)
   const operation = target === undefined ? undefined : operations.get(target)
   if (operation) console.error(deprecationNotice(name, operation.name))
   return operation

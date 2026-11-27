@@ -11,6 +11,7 @@ import {
 } from 'dev-runtime'
 import { z } from 'zod'
 
+import { onStagedTree } from '../verify/staged-tree.ts'
 import { claimFor, type HeldLease } from './checkout-lease.ts'
 import { workspace } from './context.ts'
 import { withTurn } from './engine-admission.ts'
@@ -19,12 +20,16 @@ import { assertBun, devEnvironment } from './environment.ts'
 import { loadExtensions } from './extensions.ts'
 import { startJob } from './jobs.ts'
 import { defineAlias, resolveCall, withNameHint } from './operation-names.ts'
+import { stagedExtensionScope } from './staged-extension-scope.ts'
+import { withStagedExtensions } from './with-staged-extensions.ts'
 
 // Project extensions define operations with the toolkit's own zod, whatever they install.
 export { z } from 'zod'
 
 export interface Context {
   readonly ws: Workspace
+  /** The source checkout and immutable Git tree of a staged gate. */
+  readonly snapshot?: Readonly<{ source: Workspace; object: string }>
   readonly signal: AbortSignal
   readonly env: Readonly<Record<string, string | undefined>>
   readonly job?: Job
@@ -74,6 +79,10 @@ export interface Operation {
 }
 export const operations = new Map<string, Operation>()
 
+/** The operations an extension can register during this invocation. */
+export const operationRegistry = (): Map<string, Operation> =>
+  stagedExtensionScope.getStore()?.operations ?? operations
+
 /**
  * How long an exclusive operation waits for the checkout lease unless it says otherwise: long
  * enough to ride out another check or an import, short enough that a CLI call waiting behind a long
@@ -119,9 +128,10 @@ export type Definition<S extends z.ZodRawShape> = Readonly<{
 }>
 
 export function define<S extends z.ZodRawShape>(options: Definition<S>): void {
-  if (operations.has(options.name)) throw new Error(`Duplicate operation ${options.name}`)
+  const registry = operationRegistry()
+  if (registry.has(options.name)) throw new Error(`Duplicate operation ${options.name}`)
   for (const alias of options.aliases ?? []) defineAlias(alias, options.name)
-  operations.set(options.name, {
+  registry.set(options.name, {
     name: options.name,
     description: withMemoryNote(options.description, options.needs),
     schema: options.schema,
@@ -155,7 +165,9 @@ function resolveOperation(
   name: string,
   input: unknown,
 ): { operation: Operation; data: unknown; inspectOnly: boolean } {
-  const { operation, data } = resolveCall(operations, name, input)
+  const scoped = stagedExtensionScope.getStore()?.operations
+  const registry = scoped === undefined ? operations : new Map([...operations, ...scoped])
+  const { operation, data } = resolveCall(registry, name, input)
   return { operation, data, inspectOnly: operation.inspectOnly(data) }
 }
 
@@ -243,6 +255,8 @@ function failureOf(error: unknown, checkout: HeldLease | undefined): unknown {
   return checkout?.lost.aborted === true ? checkout.lost.reason : error
 }
 
+const stagedGateInput = z.object({ staged: z.literal(true) })
+
 export async function execute(
   name: string,
   input: unknown,
@@ -258,21 +272,32 @@ export async function execute(
   try {
     assertBun()
     const ws = workspace(cwd)
-    await loadExtensions(ws)
+    const staged =
+      name === 'verify' && ws.gitRoot !== null && stagedGateInput.safeParse(input).success
+    if (!staged) await loadExtensions(ws)
     const { operation, data, inspectOnly } = resolveOperation(name, input)
     own = operation.name
-    if (!inspectOnly) assertRoom(ws, operation.needs)
+    if (!inspectOnly && !staged) assertRoom(ws, operation.needs)
     if (operation.job && !inspectOnly) job = recordJob(ws, operation, data)
     // A job that job start queued waits its turn however long that takes.
     const waitMs = inLine ? Number.POSITIVE_INFINITY : operation.leaseWaitMs(data)
     if (!inspectOnly)
       checkout = await claimFor(ws, own, { exclusive: operation.exclusive, waitMs, signal, job })
-    const context = await operationContext(ws, signal, job, {
-      dev: operation.dev && !inspectOnly,
-      checkout,
-      waitMs,
-    })
-    const output = await runHandler(operation, context, data)
+    const invoke = async (target: Workspace, object?: string) => {
+      if (object !== undefined) assertRoom(target, operation.needs)
+      const context = await operationContext(target, signal, job, {
+        dev: operation.dev && !inspectOnly,
+        checkout,
+        waitMs,
+      })
+      const snapshot = object === undefined ? {} : { snapshot: { source: ws, object } }
+      return runHandler(operation, { ...context, ...snapshot }, data)
+    }
+    const output = staged
+      ? await onStagedTree(ws, (target, object) =>
+          withStagedExtensions(target, () => invoke(target, object)),
+        )
+      : await invoke(ws)
     checkout?.lost.throwIfAborted()
     return settle(own, job, { data: output, error: null }, 'passed')
   } catch (error) {

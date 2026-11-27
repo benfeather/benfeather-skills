@@ -72,7 +72,11 @@ export async function onStagedTree(
       copyImportCache(ws.root, dir)
     }
     copyPackages(ws.root, dir)
-    return rehomePaths(await action(workspace(dir), object), dir, ws.root)
+    return rehomePaths(
+      await action({ ...workspace(dir), ownIndex: true, mainRoot: ws.mainRoot }, object),
+      dir,
+      ws.root,
+    )
   } catch (error) {
     throw rehomedError(error, dir, ws.root)
   } finally {

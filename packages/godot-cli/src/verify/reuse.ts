@@ -3,7 +3,7 @@
 
 import { relative } from 'node:path'
 
-import type { Workspace } from 'dev-runtime'
+import { changeSet, type Workspace } from 'dev-runtime'
 
 import { localPath } from '../core/context.ts'
 import type { Context } from '../core/operations.ts'
@@ -38,7 +38,8 @@ const fullGate = () => ({
 
 /** The gate's options that pick its steps: the files named, the changed set's base, and the rest. */
 function gateOptions(ws: Workspace, input: GateOptions) {
-  const head = input.changed ? (gitTree(ws, ['rev-parse', 'HEAD']) ?? null) : null
+  const commit = input.staged && ws.gitRoot !== null ? changeSet(ws, { kind: 'staged' }) : undefined
+  const head = input.changed || input.staged ? (gitTree(ws, ['rev-parse', 'HEAD']) ?? null) : null
   return {
     files: input.files.map((path) => relative(ws.root, localPath(ws, path))).toSorted(),
     changed: input.changed,
@@ -47,6 +48,7 @@ function gateOptions(ws: Workspace, input: GateOptions) {
     staged: input.staged,
     scenarios: [...input.scenarios].toSorted(),
     steps: projectSteps(),
+    ...(commit === undefined ? {} : { merging: commit.merging }),
   }
 }
 

@@ -344,3 +344,23 @@ it('follows chained symlinks before resolving parent components and refuses a da
     details: { path: 'escape' },
   })
 })
+
+it('staged path selection keeps using the snapshot if the hook index changes during a gate', async () => {
+  const f = fixture({ 'a.md': '# A\n', 'b.md': '# B\n' })
+  f.write('a.md', '# Staged A\n')
+  f.write('b.md', '# Changed B\n')
+  const index = join(f.ws.root, '.git/hook-index')
+  const hookGit = (...args: string[]) =>
+    Bun.spawnSync(['git', ...args], {
+      cwd: f.ws.root,
+      env: { ...process.env, GIT_INDEX_FILE: index },
+    }).exitCode
+  expect(hookGit('read-tree', 'HEAD')).toBe(0)
+  expect(hookGit('add', 'a.md')).toBe(0)
+  vi.stubEnv('GIT_INDEX_FILE', index)
+  const selected = await seen(f.ws, (tree) => {
+    expect(hookGit('add', 'b.md')).toBe(0)
+    return changeSet(tree, { kind: 'staged' }).paths.map(({ path }) => path)
+  })
+  expect(selected).toEqual(['a.md'])
+})
