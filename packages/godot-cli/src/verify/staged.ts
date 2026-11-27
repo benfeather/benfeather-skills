@@ -185,7 +185,7 @@ async function withoutUnstaged<T>(ws: Workspace, dir: string, action: () => Prom
  *   git can't list or set aside the files, and UNSTAGED_NOT_RESTORED when it can't put them back.
  */
 export async function onStagedTree<T>(ws: Workspace, action: () => Promise<T>): Promise<T> {
-  if (!ws.hasGit) return action()
+  if (ws.gitRoot === null) return action()
   const dir = join(ws.state, 'unstaged')
   const left = existsSync(dir) ? readdirSync(dir) : []
   if (left.length > 0)

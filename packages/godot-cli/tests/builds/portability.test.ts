@@ -73,7 +73,7 @@ function isPublished(name: string): boolean {
 it('a game without Git, a package, Nix or a profile uses portable defaults', async () => {
   const root = game(),
     ws = workspace(root)
-  expect(ws.hasGit).toBe(false)
+  expect(ws.gitRoot).toBeNull()
   expect(ws.isWorktree).toBe(false)
   expect(config(ws).format.gdscript).toEqual(['gdformat'])
   expect(config(ws).scenarios).toBeUndefined()

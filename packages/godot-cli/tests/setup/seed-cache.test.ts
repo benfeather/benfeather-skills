@@ -13,7 +13,7 @@ import { git } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { fakes } from '../support/fakes.ts'
-import { isolation, useFixtures } from '../support/fixtures.ts'
+import { isolation, projectFolderName, useFixtures } from '../support/fixtures.ts'
 import { ageSources, importBase, importFile, importedAssets } from '../support/import-fixture.ts'
 import { inProcess } from '../support/in-process.ts'
 
@@ -26,30 +26,40 @@ afterEach(() => {
 const asset = { source: 'model.glb', ext: 'scn', bytes: 'model', cached: 'model' }
 const entry = `${importBase(asset.source)}.md5`
 
-/** A committed asset, its ignored import cache, and a fresh linked worktree. */
-function worktrees() {
+/**
+ * A committed asset, its ignored import cache, and a fresh linked worktree; the project lies in
+ * `folder` of its repository, its root by default. `root` and `donorProject` are the project's
+ * folders in the fresh worktree and the donor checkout.
+ */
+function worktrees(folder = '') {
   const files = importedAssets([asset])
   const donor = fixture({
     '.gitignore': '.tmp/\n.godot/\n.mcp.json\n',
-    'project.godot': 'config_version=5\n',
-    [asset.source]: asset.bytes,
-    [`${asset.source}.import`]: importFile(asset.source, asset.ext),
+    [join(folder, 'project.godot')]: 'config_version=5\n',
+    [join(folder, asset.source)]: asset.bytes,
+    [join(folder, `${asset.source}.import`)]: importFile(asset.source, asset.ext),
   })
+  const donorProject = join(donor.ws.root, folder)
+  const write = (path: string, text: string) => {
+    donor.write(join(folder, path), text)
+  }
   for (const [path, text] of Object.entries(files))
-    if (path.startsWith('.godot/')) donor.write(path, text)
-  donor.write('.godot/global_script_class_cache.cfg', 'list=[]\n')
-  donor.write('.godot/uid_cache.bin', 'cached uids')
-  donor.write('.godot/editor/editor_layout.cfg', 'editor layout')
-  ageSources(donor.ws.root, [asset])
+    if (path.startsWith('.godot/')) write(path, text)
+  write('.godot/global_script_class_cache.cfg', 'list=[]\n')
+  write('.godot/uid_cache.bin', 'cached uids')
+  write('.godot/editor/editor_layout.cfg', 'editor layout')
+  ageSources(donorProject, [asset])
   const importedAt = new Date('2026-02-01T00:00:00Z')
-  utimesSync(join(donor.ws.root, entry), importedAt, importedAt)
+  utimesSync(join(donorProject, entry), importedAt, importedAt)
 
-  const root = join(donor.ws.state, 'fresh worktree')
-  git(donor.ws.root, ['worktree', 'add', '--quiet', '--detach', root, 'HEAD'])
+  const checkout = join(donor.ws.state, 'fresh worktree')
+  git(donor.ws.root, ['worktree', 'add', '--quiet', '--detach', checkout, 'HEAD'])
+  const root = join(checkout, folder)
   const fake = fakes()
   cleanup.push(fake.close)
   return {
     donor,
+    donorProject,
     root,
     setup: () => inProcess(root, 'setup', {}, fake.env({ CLAUDE_CODE_REMOTE: 'true' })),
     importLog: fake.godotLog,
@@ -79,6 +89,18 @@ it.skipIf(!isolation)(
     expect(existsSync(join(root, '.godot/editor/editor_layout.cfg'))).toBe(false)
     writeFileSync(join(root, '.godot/uid_cache.bin'), 'revalidated uids')
     expect(readFileSync(join(donor.ws.root, '.godot/uid_cache.bin'), 'utf8')).toBe('cached uids')
+  },
+)
+
+it.skipIf(!isolation)(
+  "setup seeds a subfolder project from a same-commit worktree's copy of the project",
+  async () => {
+    const { donorProject, root, setup } = worktrees(projectFolderName)
+    expect(await setup()).toMatchObject({
+      error: null,
+      data: { import: { seededFrom: donorProject } },
+    })
+    expect(readFileSync(join(root, '.godot/uid_cache.bin'), 'utf8')).toBe('cached uids')
   },
 )
 

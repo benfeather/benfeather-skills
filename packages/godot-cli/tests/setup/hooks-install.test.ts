@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -14,7 +15,13 @@ import { join } from 'node:path'
 import { cleanEnv, git } from 'dev-runtime'
 import { afterAll, expect, it } from 'vitest'
 
-import { cliPath, fixture, useFixtures } from '../support/fixtures.ts'
+import {
+  cliPath,
+  fixture,
+  inSubfolder,
+  projectFolderName,
+  useFixtures,
+} from '../support/fixtures.ts'
 
 const mergeFixtures = useFixtures()
 
@@ -89,6 +96,22 @@ it('our hook runs the staged gate of the godot-dev on PATH, and fails the commit
   expect(missing.exitCode).toBe(1)
   expect(missing.stderr.toString()).toContain('godot-dev is not on PATH')
   rmSync(dir, { recursive: true, force: true })
+})
+
+it("a subfolder project's hooks run the gate in its folder, as git runs them from the checkout's root", () => {
+  const f = mergeFixtures(inSubfolder())
+  const project = join(f.ws.root, projectFolderName)
+  expect(install(project)).toMatchObject({ ok: true, data: { preCommit: { installed: true } } })
+  const bin = join(f.ws.root, '.tmp/bin')
+  mkdirSync(bin, { recursive: true })
+  writeFileSync(join(bin, 'godot-dev'), '#!/bin/sh\npwd -P\n')
+  chmodSync(join(bin, 'godot-dev'), 0o755)
+  const ran = Bun.spawnSync(['/bin/sh', join(f.ws.commonDir, 'hooks/pre-commit')], {
+    cwd: f.ws.root,
+    env: { PATH: `${bin}:/usr/bin:/bin` },
+    stdout: 'pipe',
+  })
+  expect(ran.stdout.toString().trim()).toBe(realpathSync(project))
 })
 
 it('upgrades a checkout with only an older pre-commit hook and can be run again', () => {

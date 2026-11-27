@@ -81,7 +81,7 @@ export function gitTree(
  * they stand, written through a temporary index. Undefined without git.
  */
 export function checkoutTree(ws: Workspace, staged: boolean): string | undefined {
-  if (!ws.hasGit) return undefined
+  if (ws.gitRoot === null) return undefined
   if (staged) return gitTree(ws, ['write-tree'], process.env['GIT_INDEX_FILE'])
   const real = gitTree(ws, ['rev-parse', '--git-path', 'index'])
   const dir = join(ws.state, 'passes')

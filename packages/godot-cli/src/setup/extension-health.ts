@@ -49,7 +49,8 @@ export function extensionHealth(ws: Workspace): ExtensionHealth {
     return { needed: false, reason: `No ${toolkitAddon}/, whose extension it is.` }
   const standing = standingOf(ws.root)
   // Untracked here counts ignored files too: an ignored extension is never committed either.
-  const tracked = !ws.hasGit || git(ws.root, ['ls-files', '--others', '--', folder]).trim() === ''
+  const tracked =
+    ws.gitRoot === null || git(ws.root, ['ls-files', '--others', '--', folder]).trim() === ''
   const next = nextStep(standing, tracked)
   return { needed: true, standing, tracked, ...(next === undefined ? {} : { next }) }
 }

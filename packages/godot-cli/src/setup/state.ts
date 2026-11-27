@@ -3,13 +3,16 @@ import { join } from 'node:path'
 
 import { git, ToolError, type Workspace } from 'dev-runtime'
 
-/** Whether the project keeps files in Git LFS: its .gitattributes names the lfs filter. */
+/**
+ * Whether the project keeps files in Git LFS: the .gitattributes at its root, or at its
+ * repository's when it lies in a subfolder, names the lfs filter.
+ */
 export function usesLfs(ws: Workspace): boolean {
-  const attributes = join(ws.root, '.gitattributes')
-  return (
-    ws.hasGit &&
-    (existsSync(attributes) ? readFileSync(attributes, 'utf8') : '').includes('filter=lfs')
-  )
+  if (ws.gitRoot === null) return false
+  return [...new Set([ws.root, ws.gitRoot])].some((folder) => {
+    const attributes = join(folder, '.gitattributes')
+    return existsSync(attributes) && readFileSync(attributes, 'utf8').includes('filter=lfs')
+  })
 }
 
 const pointerHeader = 'version https://git-lfs.github.com/spec/v1\n'

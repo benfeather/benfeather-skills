@@ -105,6 +105,23 @@ export function fixture(
   }
 }
 
+/** The folder of its repository a subfolder fixture's project lies in. */
+export const projectFolderName = 'game'
+
+/**
+ * A fixture's files for a project in a subfolder of its repository: `files` and project.godot in
+ * {@link projectFolderName}, beside a folder of the repository's own.
+ */
+export function inSubfolder(files: Readonly<Record<string, string>> = {}): Record<string, string> {
+  return {
+    'tools/notes.md': '# Notes\n',
+    [`${projectFolderName}/project.godot`]: 'config_version=5\n',
+    ...Object.fromEntries(
+      Object.entries(files).map(([path, text]) => [`${projectFolderName}/${path}`, text]),
+    ),
+  }
+}
+
 /** Sets up fixtures for a test file's tests; each is removed after the test that made it. */
 export function useFixtures(): (
   files?: Readonly<Record<string, string>>,

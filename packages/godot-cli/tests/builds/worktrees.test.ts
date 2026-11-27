@@ -1,5 +1,5 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 import { git } from 'dev-runtime'
 // Scratch worktrees of older commits, and the operations that build in one: compare-builds and
@@ -8,7 +8,7 @@ import { afterEach, expect, it } from 'vitest'
 
 import { exportPresets, selectPresets } from '../../src/builds/builds.ts'
 import { fakes } from '../support/fakes.ts'
-import { fixture, isolation, defined } from '../support/fixtures.ts'
+import { fixture, inSubfolder, isolation, defined, projectFolderName } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 
 const cleanup: (() => void)[] = []
@@ -81,6 +81,25 @@ it.skipIf(!isolation)(
     expect(data.removed).toBe(path)
     expect(existsSync(join(data.evidence, 'manifest.json'))).toBe(true)
     expect(existsSync(path)).toBe(false)
+  },
+)
+
+it.skipIf(!isolation)(
+  'a subfolder project gets a scratch worktree of its repository, holding the project at its folder',
+  async () => {
+    const f = fakes()
+    const repo = fixture(inSubfolder())
+    cleanup.push(f.close, repo.close)
+    const project = join(repo.ws.root, projectFolderName)
+    mkdirSync(join(project, '.godot'))
+    const added = await inProcess(project, 'worktree add', { ref: 'HEAD' }, f.env())
+    expect(added.error).toBeNull()
+    const path = (added.data as { path: string }).path
+    expect(git(path, ['rev-parse', '--show-prefix'])).toBe(`${projectFolderName}/`)
+    expect(existsSync(join(path, 'project.godot'))).toBe(true)
+    const removed = await inProcess(project, 'worktree remove', { path }, f.env())
+    expect(removed.error).toBeNull()
+    expect(existsSync(dirname(path))).toBe(false)
   },
 )
 

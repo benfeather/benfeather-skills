@@ -23,7 +23,7 @@ import { invalidatePrivateImports, staleImports } from './state.ts'
  * @returns The .import files it put back.
  */
 export function restoreInvalidImports(ws: Workspace): string[] {
-  if (!ws.hasGit) return []
+  if (ws.gitRoot === null) return []
   // An .import git doesn't hold has no copy in the index to put back.
   const invalid = changeSet(ws, { kind: 'uncommitted' })
     .paths.filter((change) => change.difference !== 'added' && change.path.endsWith('.import'))

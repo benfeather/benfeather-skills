@@ -138,7 +138,7 @@ export function devEnvironment(
  * left out.
  */
 export function emptyWorktrees(ws: Workspace): string[] {
-  if (!ws.hasGit) return []
+  if (ws.gitRoot === null) return []
   return git(ws.root, ['worktree', 'list', '--porcelain'])
     .split('\n\n')
     .flatMap((entry) => {

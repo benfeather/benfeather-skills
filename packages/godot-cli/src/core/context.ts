@@ -4,7 +4,7 @@
 import { existsSync, realpathSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
-import { git, ToolError, type Workspace } from 'dev-runtime'
+import { git, gitPlace, ToolError, type Workspace } from 'dev-runtime'
 
 /** The path git gives `name` in the checkout's git directory (a worktree's own, or the shared one). */
 export const gitPath = (root: string, name: string): string =>
@@ -21,6 +21,12 @@ export function checkoutPaths(root: string): string[] {
     .map((line) => line.slice('worktree '.length))
 }
 
+/**
+ * The checkout `cwd` is in: the nearest folder up from it holding project.godot, else the git
+ * checkout's root, with its git facts; a project may lie in a subfolder of its repository.
+ *
+ * @throws ToolError WORKSPACE_NOT_FOUND outside both.
+ */
 export function workspace(cwd = process.cwd()): Workspace {
   let project = resolve(cwd)
   while (
@@ -29,34 +35,27 @@ export function workspace(cwd = process.cwd()): Workspace {
     project !== dirname(project)
   )
     project = dirname(project)
-  let gitRoot: string | undefined
+  let gitTop: string | undefined
   try {
-    gitRoot = realpathSync(git(cwd, ['rev-parse', '--show-toplevel']))
+    gitTop = realpathSync(git(cwd, ['rev-parse', '--show-toplevel']))
   } catch {
     /* Git is optional for a Godot project. */
   }
-  const root = existsSync(join(project, 'project.godot')) ? realpathSync(project) : gitRoot
+  const root = existsSync(join(project, 'project.godot')) ? realpathSync(project) : gitTop
   if (root === undefined || root === '')
     throw new ToolError(
       'WORKSPACE_NOT_FOUND',
       'Run inside a Godot project or Git checkout, or select one with --project PATH.',
     )
-  const hasGit = gitRoot === root
-  const commonDir = hasGit
-    ? realpathSync(resolve(root, git(root, ['rev-parse', '--git-common-dir'])))
-    : join(root, '.git')
-  const mainRoot = hasGit ? checkoutPaths(root)[0] : root
-  if (mainRoot === undefined || mainRoot === '')
-    throw new ToolError('WORKSPACE_NOT_FOUND', 'Git did not identify the main checkout.')
-  return {
-    root,
-    commonDir,
-    mainRoot: realpathSync(mainRoot),
-    isWorktree: root !== realpathSync(mainRoot),
-    state: stateFolder(root),
-    hasGit,
-  }
+  return { root, ...gitPlace(root), state: stateFolder(root) }
 }
+
+/**
+ * The project's folder relative to the root of the git checkout tracking it: '' when the project is
+ * the repository's root (or git doesn't track it), else the subfolder every checkout holds it in.
+ */
+export const projectFolder = (ws: Workspace): string =>
+  ws.gitRoot === null ? '' : relative(ws.gitRoot, ws.root)
 
 // Validate both lexical containment and the nearest real ancestor, including new output files.
 export function localPath(ws: Workspace, path: string, mustExist = false): string {
@@ -99,13 +98,14 @@ function realTarget(full: string): string {
  */
 export function checkoutRoots(ws: Workspace): readonly Root[] {
   const here = { path: ws.root, name: 'this checkout' }
-  if (!ws.isWorktree) return [here]
-  const listed = ws.hasGit
-    ? checkoutPaths(ws.root)
-        .filter((path) => existsSync(path))
-        .map((path) => realpathSync(path))
-    : []
-  const holding = listed.filter((path) => path !== ws.root && under(path, ws.root))
+  const gitRoot = ws.gitRoot
+  if (!ws.isWorktree || gitRoot === null) return [here]
+  // Checkouts hold the project at the same folder; one holding this checkout holds its copy there.
+  const holding = checkoutPaths(ws.root)
+    .filter((path) => existsSync(path))
+    .map((path) => realpathSync(path))
+    .filter((path) => path !== gitRoot && under(path, gitRoot))
+    .map((path) => join(path, projectFolder(ws)))
   return [
     here,
     { path: ws.mainRoot, name: 'the main checkout' },
@@ -179,11 +179,13 @@ export function editorWriteStamp(ws: Workspace): string {
 export function routedCheckout(ws: Workspace, checkout?: string): Workspace | null {
   if (checkout === undefined || checkout === '') return null
   const path = resolve(ws.root, checkout)
-  const target = existsSync(path) ? workspace(path) : null
-  if (target === null || !target.hasGit || target.commonDir !== ws.commonDir)
+  const named = existsSync(path) ? gitPlace(realpathSync(path)).gitRoot : null
+  const project = named === null ? null : join(named, projectFolder(ws))
+  const target = project !== null && existsSync(project) ? workspace(project) : null
+  if (target?.root !== project || target.commonDir !== ws.commonDir)
     throw new ToolError(
       'CHECKOUT_NOT_FOUND',
-      `${checkout} is not a checkout of this repository; give the root of one of its worktrees (git worktree list).`,
+      `${checkout} is not a checkout of this repository holding this project; give the root of one of its worktrees (git worktree list).`,
     )
   return target.root === ws.root ? null : target
 }

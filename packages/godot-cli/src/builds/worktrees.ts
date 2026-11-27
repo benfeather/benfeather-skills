@@ -1,10 +1,10 @@
 import { constants, cpSync, existsSync, mkdirSync, readFileSync, rmdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { atomicJson, git, ToolError, requireSuccess, run } from 'dev-runtime'
+import { atomicJson, git, ToolError, requireSuccess, run, type Workspace } from 'dev-runtime'
 import { z } from 'zod'
 
-import { localPath, workspace } from '../core/context.ts'
+import { localPath, projectFolder, workspace } from '../core/context.ts'
 import { emptyWorktrees } from '../core/environment.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
 import { importProject } from '../engine/godot.ts'
@@ -13,20 +13,23 @@ import { installPackages } from '../setup/setup.ts'
 
 /** A scratch worktree of one commit, and whether an earlier run left it. */
 export interface ScratchTree {
+  /** The project's folder in the worktree: its root, or the subfolder the project lies in. */
   readonly path: string
   readonly reused: boolean
   readonly sha: string
 }
 
 /** An existing scratch worktree of the same commit, kept only while it holds nothing pending. */
-function reuseScratch(path: string, sha: string): ScratchTree {
-  if (git(path, ['rev-parse', 'HEAD']) !== sha)
-    throw new ToolError('WORKTREE_MISMATCH', 'Scratch path holds another revision.', { path })
-  if (git(path, ['status', '--porcelain']) !== '')
+function reuseScratch(checkout: string, path: string, sha: string): ScratchTree {
+  if (git(checkout, ['rev-parse', 'HEAD']) !== sha)
+    throw new ToolError('WORKTREE_MISMATCH', 'Scratch path holds another revision.', {
+      path: checkout,
+    })
+  if (git(checkout, ['status', '--porcelain']) !== '')
     throw new ToolError(
       'WORKTREE_DIRTY',
       'An existing scratch worktree has pending changes; preserve them before reuse.',
-      { path },
+      { path: checkout },
     )
   return { path, reused: true, sha }
 }
@@ -60,15 +63,16 @@ async function checkoutScratch(ctx: Context, path: string, sha: string): Promise
 }
 
 export async function scratchAdd(ctx: Context, ref: string): Promise<ScratchTree> {
-  if (!ctx.ws.hasGit)
+  if (ctx.ws.gitRoot === null)
     throw new ToolError(
       'GIT_REQUIRED',
       'Scratch worktrees and committed exports require a Git repository.',
     )
   const sha = git(ctx.ws.root, ['rev-parse', '--verify', `${ref}^{commit}`])
-  const path = join(ctx.ws.state, 'scratch', sha.slice(0, 10))
-  if (existsSync(path)) return reuseScratch(path, sha)
-  await checkoutScratch(ctx, path, sha)
+  const checkout = join(ctx.ws.state, 'scratch', sha.slice(0, 10))
+  const path = join(checkout, projectFolder(ctx.ws))
+  if (existsSync(checkout)) return reuseScratch(checkout, path, sha)
+  await checkoutScratch(ctx, checkout, sha)
   if (existsSync(join(ctx.ws.root, '.godot')))
     cpSync(join(ctx.ws.root, '.godot'), join(path, '.godot'), {
       recursive: true,
@@ -117,10 +121,17 @@ function pruneEmpty(ctx: Context): string[] {
   return empty
 }
 
+/** The scratch worktree a path names: the worktree's root, from its project folder in it. */
+function scratchCheckout(ws: Workspace, full: string): string {
+  const folder = projectFolder(ws)
+  return folder !== '' && full.endsWith(`/${folder}`) ? full.slice(0, -folder.length - 1) : full
+}
+
 export async function scratchRemove(ctx: Context, path?: string): Promise<unknown> {
   const pruned = pruneEmpty(ctx)
-  if (path === undefined || pruned.includes(localPath(ctx.ws, path))) return { pruned }
-  const full = localPath(ctx.ws, path, true)
+  if (path === undefined || pruned.includes(scratchCheckout(ctx.ws, localPath(ctx.ws, path))))
+    return { pruned }
+  const full = scratchCheckout(ctx.ws, localPath(ctx.ws, path, true))
   if (!full.startsWith(join(ctx.ws.state, 'scratch') + '/'))
     throw new ToolError(
       'WORKTREE_NOT_OWNED',
@@ -134,8 +145,9 @@ export async function scratchRemove(ctx: Context, path?: string): Promise<unknow
       'WORKTREE_DIRTY',
       'Scratch worktree has uncommitted changes; preserve or commit them first.',
     )
-  const evidence = preserveScratch(ctx, full)
-  const adoptedJobs = adoptJobs(workspace(full), ctx.ws)
+  const project = join(full, projectFolder(ctx.ws))
+  const evidence = preserveScratch(ctx, project)
+  const adoptedJobs = adoptJobs(workspace(project), ctx.ws)
   requireSuccess(
     await run(['git', 'worktree', 'remove', full], {
       cwd: ctx.ws.root,

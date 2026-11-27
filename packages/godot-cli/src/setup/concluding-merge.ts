@@ -16,7 +16,7 @@ export const concludingMergeVariable = 'GODOT_DEV_CONCLUDING_MERGE'
  */
 export function concludingMerge(ws: Workspace): boolean {
   if (process.env[concludingMergeVariable] === '1') return true
-  if (!ws.hasGit) return false
+  if (ws.gitRoot === null) return false
   try {
     return existsSync(gitPath(ws.root, 'MERGE_HEAD'))
   } catch {

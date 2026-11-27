@@ -33,7 +33,7 @@ const clean = () => make({ 'game/a.gd': 'extends Node\n' })
 /** The fixture's checkout as a folder git doesn't track. */
 const untracked = (): Workspace => {
   const { ws } = clean()
-  return { ...ws, root: `${ws.root}/untracked`, hasGit: false }
+  return { ...ws, root: `${ws.root}/untracked`, gitRoot: null }
 }
 
 /** A checkout with an uncommitted edit to game/a.gd, which branch b changes too. */

@@ -135,7 +135,7 @@ function spanProblem(
 
 /** The top-level folders git tracks, but hidden ones, which a checked code span starts with. */
 function topFolders(ws: Workspace): Set<string> {
-  const tracked = ws.hasGit ? git(ws.root, ['ls-files', '-z']).split('\0') : files(ws)
+  const tracked = ws.gitRoot === null ? files(ws) : git(ws.root, ['ls-files', '-z']).split('\0')
   return new Set(
     tracked
       .filter((p) => p.includes('/') && !p.startsWith('.'))
