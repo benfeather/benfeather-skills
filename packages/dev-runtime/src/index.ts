@@ -33,7 +33,9 @@ export {
   repositoryPool,
 } from './slot-pool.ts'
 export type { Measure, Pool, PoolStatus, SizeSetting } from './slot-pool.ts'
-export { before, readRecord, reap, sum } from './pool-record.ts'
+export { before, sum } from './pool-record.ts'
+export { readRecord } from './read-record.ts'
+export { reap } from './reap.ts'
 export type { PoolRecord, SlotHolder } from './pool-record.ts'
 export { prunePools } from './pool-prune.ts'
 export { parseSlotWait, slotWaitVariable } from './slot-wait.ts'

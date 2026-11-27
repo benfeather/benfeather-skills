@@ -15,7 +15,8 @@ import { existsSync, readdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { isStale, newOwner, readOwner, recoverLock, releaseLock, takeLock } from './lock-dir.ts'
-import { reap, recordedRoot } from './pool-record.ts'
+import { recordedRoot } from './pool-root.ts'
+import { reap } from './reap.ts'
 import { poolsRoot } from './slot-pool.ts'
 
 /** A repository pool's folder name: `<basename>-<12 hex digits of its main checkout's hash>`. */

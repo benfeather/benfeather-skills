@@ -3,12 +3,12 @@
 // never read from the environment: slots.ts reads it for the env-driven wrappers, admission.ts from
 // the enclosing admission.
 
-import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 import type { Job } from './jobs.ts'
 import { mutex } from './lock-dir.ts'
-import { before, reap, recordRoot, sum, writeRecord, type SlotHolder } from './pool-record.ts'
+import { poolFolder } from './pool-folder.ts'
+import { before, sum, type SlotHolder } from './pool-record.ts'
 import { capNote, claimUnderLock, holderRecord, ownedBy } from './slot-holder.ts'
 import type { Pool } from './slot-pool.ts'
 import { giveUpIfLate, waitReporter, type WaitReporter, type Waiter } from './slot-wait.ts'
@@ -109,7 +109,7 @@ function startWaiting(
   ahead: readonly SlotHolder[],
 ): QueueState {
   const me = { ...state.me, since: joinTime(ahead) }
-  writeRecord(join(entry.pool.directory, 'waiting', `${me.token}.json`), me)
+  poolFolder(entry.pool).write('waiting', me)
   const doneWaiting = entry.job?.waitFor(me.slots, entry.pool.kind)
   const joined = { ...state, me, waiting: true, doneWaiting }
   entry.say(waiter(entry, joined), holders, ahead, performance.now())
@@ -155,11 +155,12 @@ async function tryOnce(
   state: QueueState,
   signal: AbortSignal | undefined,
 ): Promise<QueueState> {
-  const { directory } = given.pool
-  const unlock = await mutex(join(directory, 'lock'), state.me.operation, signal, state.deadline)
+  const folder = poolFolder(given.pool)
+  const lock = join(given.pool.directory, 'lock')
+  const unlock = await mutex(lock, state.me.operation, signal, state.deadline)
   try {
-    const holders = reap(join(directory, 'holders'), given.pool.unsized)
-    const queue = reap(join(directory, 'waiting'), given.pool.unsized)
+    const holders = folder.live('holders')
+    const queue = folder.live('waiting')
     const others = [...holders, ...queue.filter((w) => w.token !== state.me.token)]
     const claim = claimUnderLock(
       { ...given.pool, ...given, unsized: given.pool.unsized, budget: given.pool.budget },
@@ -176,9 +177,9 @@ async function tryOnce(
     if (fits(entry, at, { holders, ahead, capped: claim.capped !== undefined })) {
       if (state.waiting && now >= state.deadline)
         giveUpIfLate(waiter(entry, at), holders, ahead, { now, ms: now - state.started })
-      if (given.pool.root !== undefined) recordRoot(directory, given.pool.root)
+      folder.recordRoot()
       const since = new Date().toISOString()
-      writeRecord(join(directory, 'holders', `${claim.me.token}.json`), { ...claim.me, since })
+      folder.write('holders', { ...claim.me, since })
       return { ...at, me: { ...claim.me, since }, granted: true, note: claim.capped }
     }
     giveUpIfLate(waiter(entry, at), holders, ahead, { now, ms: now - state.started })
@@ -213,8 +214,7 @@ async function queueFor(
       await Bun.sleep(Math.max(1, Math.min(pollMs, state.deadline - performance.now())))
     }
   } finally {
-    if (state.waiting)
-      rmSync(join(entry.pool.directory, 'waiting', `${entry.me.token}.json`), { force: true })
+    if (state.waiting) poolFolder(entry.pool).remove('waiting', entry.me.token)
     state.doneWaiting?.()
   }
   const waitedMs = state.waiting ? performance.now() - started : 0
@@ -265,17 +265,17 @@ export async function takeGrant(ws: Workspace, request: GrantRequest): Promise<P
     },
     request.signal,
   )
-  const path = join(pool.directory, 'holders', `${me.token}.json`)
+  const folder = poolFolder(pool)
   return {
     token: me.token,
     waitedMs: granted.waitedMs,
     note: granted.note,
-    record: path,
+    record: folder.path('holders', me.token),
     reown: (pid) => {
-      writeRecord(path, ownedBy(granted.me, pid))
+      folder.write('holders', ownedBy(granted.me, pid))
     },
     release: () => {
-      rmSync(path, { force: true })
+      folder.remove('holders', me.token)
     },
   }
 }
