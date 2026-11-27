@@ -36,8 +36,8 @@ function writeStat(index: Buffer, at: number, file: Buffer): void {
 
 /**
  * Records in a private index (version 2 or 3, one file) the stat data its tree's files now have,
- * after their content was placed and their times set, so Git counts each unchanged without reading
- * it, as if the checkout had written them.
+ * after their content was placed, so Git counts each unchanged without reading it, as if the
+ * checkout had written them.
  *
  * @throws ToolError GIT_FAILED when the index has another layout.
  */

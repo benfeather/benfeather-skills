@@ -6,7 +6,7 @@ import { alive, processIdentity, type Workspace } from 'dev-runtime'
 import { subfolderRefusal, workspace } from '../core/context.ts'
 import { copyImportCache } from '../import/copy-import-cache.ts'
 import { assertContained } from './assert-contained.ts'
-import { buildStagedTree, type StagedTree } from './build-staged-tree.ts'
+import { buildStagedTree } from './build-staged-tree.ts'
 import { copyPackages } from './copy-packages.ts'
 import { populateStagedSubmodules } from './populate-staged-submodules.ts'
 import { rehomeStagedOutcome } from './rehome-staged-outcome.ts'
@@ -43,7 +43,7 @@ function sweepTrees(base: string): void {
  */
 export async function onStagedTree(
   ws: Workspace,
-  action: (tree: Workspace, staged?: StagedTree) => Promise<unknown>,
+  action: (tree: Workspace, object?: string) => Promise<unknown>,
 ): Promise<unknown> {
   if (ws.gitRoot === null) return action(ws)
   const refusal = subfolderRefusal(ws, 'verify --staged')
@@ -55,7 +55,7 @@ export async function onStagedTree(
   const dir = mkdtempSync(join(base, `${process.pid}-${processIdentity(process.pid)}-`))
   try {
     return await rehomeStagedOutcome(dir, ws.root, () => {
-      const staged = buildStagedTree(ws, dir)
+      const object = buildStagedTree(ws, dir)
       populateStagedSubmodules(ws.root, dir)
       if (lstatSync(join(ws.root, '.godot'), { throwIfNoEntry: false })?.isDirectory() === true) {
         mkdirSync(join(dir, '.godot'), { recursive: true })
@@ -63,7 +63,7 @@ export async function onStagedTree(
       }
       copyPackages(ws.root, dir)
       const tree: Workspace = { ...workspace(dir), ownIndex: true, mainRoot: ws.mainRoot }
-      return action(tree, staged)
+      return action(tree, object)
     })
   } finally {
     removeTree(dir)

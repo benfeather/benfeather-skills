@@ -12,7 +12,7 @@ import type { StepRunner, stepRunner } from './steps.ts'
 /**
  * Runs the gate's steps in the context's checkout, keeping each result in the runner: format, then
  * lint and the toolkit's checks, the project's steps and the engine's at once, then the scenarios
- * named. A staged gate that runs Godot first carries the checkout's times onto its tree.
+ * named.
  */
 export async function gateSteps(
   ctx: Context,
@@ -21,9 +21,6 @@ export async function gateSteps(
 ): Promise<void> {
   const { step, together } = runner
   const noGodot = skipsEngine(ctx.ws, input)
-  // Only Godot reads the times the staged tree takes from the checkout, and proving them reads
-  // every file, so a gate that runs no Godot leaves them.
-  if (!noGodot || input.scenarios.length > 0) await ctx.snapshot?.carryMtimes()
   const gd = projectScripts(selectFiles(ctx.ws, input))
   const checked = checkedFiles(ctx.ws, input)
   await step('format', () => formatPaths(ctx, checked, true))

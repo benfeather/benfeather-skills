@@ -8,11 +8,10 @@ import { expect, it } from 'vitest'
 
 import { useFixtures } from '../support/fixtures.ts'
 import { lfsFixture } from '../support/lfs-fixture.ts'
-import { held, seen, seenCarried } from '../support/staged-fixture.ts'
+import { held, seen } from '../support/staged-fixture.ts'
 
 const fixture = useFixtures()
 const lfs = Bun.which('git-lfs') !== null
-const past = new Date('2001-02-03T04:05:06Z')
 
 /** What `git diff` in a tree finds unstaged, and its trace, which names each filter it starts. */
 function diffTrace(root: string): Readonly<{ changes: string; trace: string }> {
@@ -45,43 +44,18 @@ it.skipIf(!lfs)('LFS files come out smudged, keeping their mode', async () => {
 })
 
 it.skipIf(!lfs)(
-  'an unchanged LFS file keeps the checkout time, and git does not clean it again',
+  'git in the tree sees placed LFS files unchanged without cleaning them',
   async () => {
-    const f = lfsFixture(fixture, { 'a.png': 'png bytes', 'b.png': 'other bytes' })
-    utimesSync(join(f.ws.root, 'a.png'), past, past)
-    git(f.ws.root, ['update-index', '-q', '--refresh'])
-    // A staged file the checkout has since edited is written fresh, so Git may check it again.
-    f.write('b.png', 'unstaged bytes')
-    const { diff, mtime } = await seenCarried(f.ws, (tree) => ({
-      diff: diffTrace(tree.root),
-      mtime: lstatSync(join(tree.root, 'a.png')).mtime.getTime(),
-    }))
-    const unchanged = createHash('sha256').update('png bytes').digest('hex')
-    expect(mtime).toBe(past.getTime())
+    const f = lfsFixture(fixture, { 'a.png': 'png bytes' })
+    const diff = await seen(f.ws, (tree) => {
+      // A file placed in the index's own timestamp tick is racily clean, so Git rereads it; the
+      // gate's git calls come later, which stepping the index's time on models.
+      const later = new Date(Date.now() + 2000)
+      utimesSync(join(tree.root, '.git/index'), later, later)
+      return diffTrace(tree.root)
+    })
+    const placed = createHash('sha256').update('png bytes').digest('hex')
     expect(diff.changes).toBe('')
-    expect(diff.trace).not.toContain(unchanged)
+    expect(diff.trace).not.toContain(placed)
   },
 )
-
-it('unchanged files keep the checkout times; changed and assumed-unchanged ones do not', async () => {
-  const f = fixture({ 'same.md': '# Same\n', 'edited.md': '# Edited\n', 'assumed.md': '# A\n' })
-  f.write('edited.md', '# Edited, staged\n')
-  f.write('assumed.md', '# Assumed, staged\n')
-  git(f.ws.root, ['add', 'edited.md', 'assumed.md'])
-  f.write('edited.md', '# Edited, unstaged\n')
-  f.write('assumed.md', '# Assumed, unstaged\n')
-  const paths = ['same.md', 'edited.md', 'assumed.md']
-  for (const path of paths) utimesSync(join(f.ws.root, path), past, past)
-  git(f.ws.root, ['update-index', '-q', '--refresh'])
-  git(f.ws.root, ['update-index', '--assume-unchanged', 'assumed.md'])
-  const seenTree = await seenCarried(f.ws, (tree) => ({
-    kept: paths.map((path) => lstatSync(join(tree.root, path)).mtime.getTime() === past.getTime()),
-    texts: paths.map((path) => held(tree, path)),
-    changes: diffTrace(tree.root).changes,
-  }))
-  expect(seenTree).toEqual({
-    kept: [true, false, false],
-    texts: ['# Same\n', '# Edited, staged\n', '# Assumed, staged\n'],
-    changes: '',
-  })
-})

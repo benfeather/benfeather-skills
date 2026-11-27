@@ -3,7 +3,6 @@ import { join, resolve } from 'node:path'
 
 import { cleanEnv, type Workspace } from 'dev-runtime'
 
-import { carryTreeMtimes } from './carry-tree-mtimes.ts'
 import { checkoutTree } from './checkout-tree.ts'
 import { initStagedRepo } from './init-staged-repo.ts'
 import { stagedGit } from './staged-git.ts'
@@ -48,23 +47,8 @@ function copyMergeHead(ws: Workspace, gitFolder: string): void {
   if (existsSync(mergeHead)) copyFileSync(mergeHead, join(gitFolder, 'MERGE_HEAD'))
 }
 
-/** What a staged gate's action learns of its tree besides its workspace. */
-export type StagedTree = Readonly<{
-  /** The git tree the commit records. */
-  object: string
-  /**
-   * Gives the tree's files their checkout copies' times where proven the same bytes
-   * (carryTreeMtimes), so the seeded import cache skips them: once, on the first call, which a step
-   * that runs Godot awaits first.
-   */
-  carryMtimes: () => Promise<void>
-}>
-
-/**
- * Builds a private checkout of the commit's index and returns the tree it checked out, with the
- * carry of the checkout's times onto it, left for a Godot step to ask for.
- */
-export function buildStagedTree(ws: Workspace, dir: string): StagedTree {
+/** Builds a private checkout of the commit's index and returns the tree it checked out. */
+export function buildStagedTree(ws: Workspace, dir: string): string {
   const index = commitIndex(ws, ws.gitRoot ?? ws.root)
   const gitFolder = initStagedRepo(ws.root, dir)
   const setupFix =
@@ -95,6 +79,5 @@ export function buildStagedTree(ws: Workspace, dir: string): StagedTree {
     tree,
     fix: 'Fix what git reports: for an LFS object the store lacks, run `git lfs fetch` (godot-dev setup pulls them), then commit again.',
   })
-  let carried: Promise<void> | undefined
-  return { object: tree, carryMtimes: () => (carried ??= carryTreeMtimes(ws, dir)) }
+  return tree
 }
