@@ -8,7 +8,7 @@ import type { ChangeSet, PathChange, Workspace } from 'dev-runtime'
 import { gutAddon } from '../game-tests/run.ts'
 import { classDeclaration } from '../import/class-cache.ts'
 import { concludingMerge } from '../setup/concluding-merge.ts'
-import { loadedAfter, loadedBefore } from './loads.ts'
+import { importedPlace, loadedAfter, loadedBefore } from './loads.ts'
 
 /**
  * What a change set reaches: everything, when its reach can't be settled from the files alone; the
@@ -118,7 +118,8 @@ function everythingReason(
     const reason = placeReason(side)
     if (reason !== undefined) return reason
   }
-  if (change.entry.before === 'submodule' || change.entry.after === 'submodule')
+  const submodule = change.entry.before === 'submodule' || change.entry.after === 'submodule'
+  if (submodule && sides.some((side) => importedPlace(ws, set, side)))
     return `${change.path} is a submodule, whose changed files the change doesn't name`
   return (
     ignoreReason(ws, set, change) ??
@@ -134,10 +135,10 @@ const merging = (ws: Workspace, set: ChangeSet) =>
 /**
  * What the change set's files reach, judged without asking whether a merge is being committed: the
  * place rule a commit's gate asks of its staged change, which a docs-only merge leaves alone.
- * Everything for a project file, GUT, a submodule, a .gdignore added to or deleted from a folder
- * that holds other files, a file a run could load deleted, moved or retyped (judged on the before
- * side), or a new uid or class_name; else the changed paths Godot loads, or nothing when it loads
- * none of them (or the set is empty), saying why.
+ * Everything for a project file, GUT, a submodule where Godot imports, a .gdignore added to or
+ * deleted from a folder that holds other files, a file a run could load deleted, moved or retyped
+ * (judged on the before side), or a new uid or class_name; else the changed paths Godot loads, or
+ * nothing when it loads none of them (or the set is empty), saying why.
  */
 export function reachOfFiles(ws: Workspace, set: ChangeSet): Reach {
   if (set.emptyReason !== undefined) return { kind: 'empty', reason: set.emptyReason, set }

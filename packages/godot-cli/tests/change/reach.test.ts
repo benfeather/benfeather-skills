@@ -84,6 +84,18 @@ it("a submodule's new commit reaches everything, as the files it changes go unna
   expect(summary(reach)).toMatch(/^everything: .*vendor\/rules.*submodule/u)
 })
 
+it.each(['docs/rules', '.vendor/rules'])(
+  'a submodule bumped at %s, where Godot imports nothing, reaches nothing',
+  (path) => {
+    const f = edit({})
+    const head = git(f.ws.root, ['rev-parse', 'HEAD'])
+    git(f.ws.root, ['update-index', '--add', '--cacheinfo', `160000,${head},${path}`])
+    git(f.ws.root, ['commit', '-qm', 'rules'])
+    const reach = reachOf(f.ws, setOf(f, { kind: 'since', ref: head }))
+    expect(summary(reach)).toMatch(new RegExp(`^empty: .*${path.replace('.', '\\.')}`, 'u'))
+  },
+)
+
 it('a merge being committed reaches everything', () => {
   const body = { 'items/clock.gd': 'class_name Clock\nextends Node3D\n' }
   const f = edit({ write: body })

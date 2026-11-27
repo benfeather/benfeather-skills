@@ -15,6 +15,13 @@ function ignoredBefore(set: ChangeSet, path: string): boolean {
 }
 
 /**
+ * Whether Godot imports a place: no hidden folder on its path and no .gdignore above it, in the
+ * checkout or on the set's before side.
+ */
+export const importedPlace = (ws: Workspace, set: ChangeSet, path: string): boolean =>
+  visible(path) && !hiddenFromImport(ws, path, new Map()) && !ignoredBefore(set, path)
+
+/**
  * Whether a run could have loaded the path (or the file its .import or .uid sidecar belongs to) on
  * the set's before side: a test, run by its path, or a file outside the hidden and .gdignore'd
  * folders (in the checkout or before) that Godot imported (an .import beside it) or loads
@@ -23,8 +30,7 @@ function ignoredBefore(set: ChangeSet, path: string): boolean {
 export function loadedBefore(ws: Workspace, set: ChangeSet, path: string): boolean {
   const source = sourceOf(path)
   if (source.startsWith('tests/')) return true
-  if (!visible(source) || hiddenFromImport(ws, source, new Map()) || ignoredBefore(set, source))
-    return false
+  if (!importedPlace(ws, set, source)) return false
   if (set.heldBefore(`${source}.import`)) return true
   return source.includes('/') ? nativeResource.test(source) : source === 'project.godot'
 }
