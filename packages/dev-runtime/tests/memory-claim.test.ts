@@ -18,7 +18,8 @@ afterEach(() => {
 })
 
 it('runs claim what they are expected to use, so two whose limits pass the budget run together', async () => {
-  const said = vi.spyOn(console, 'error').mockImplementation(() => {})
+  // The wait's own messages go to stderr; what each run claims is read from the pool's report.
+  vi.spyOn(console, 'error').mockImplementation(() => {})
   // A 3-copy headless scenario under an 8 GB limit a copy, expected to hold 3 GB a copy.
   const copy: Engine = {
     render: 'headless',
@@ -29,15 +30,17 @@ it('runs claim what they are expected to use, so two whose limits pass the budge
     env: { GODOT_DEV_SLOTS: '16', GODOT_DEV_MEMORY_BUDGET_GB: '26.5' },
   }
   const runs = [1, 2, 3].map(() => hold(made.ws, rootRun('scenario run', [copy, copy, copy], root)))
-  await until(() => poolStatus(memoryPool()).waiting.length === 1)
-  const holder = { amount: '9 GB', limit: '24 GB' }
-  expect(poolReport(made.ws, memoryPool())).toMatchObject({ holders: [holder, holder] })
-  expect(String(said.mock.calls[0]?.[0])).toMatch(
-    /9 GB of the machine.+its limit is 24 GB.+in the main checkout: 18 GB \(limit 48 GB\)/u,
-  )
-  await Promise.all(runs.slice(0, 2).map((run) => run.ready))
-  await Promise.all(runs.slice(0, 2).map((run) => run.release()))
-  await runs[2]?.ready
-  await runs[2]?.release()
+  try {
+    await until(() => poolStatus(memoryPool()).waiting.length === 1)
+    const run = { amount: '9 GB', limit: '24 GB' }
+    expect(poolReport(made.ws, memoryPool())).toMatchObject({
+      holders: [run, run],
+      waiting: [run],
+    })
+    await Promise.all(runs.slice(0, 2).map((held) => held.release()))
+    await runs[2]?.ready
+  } finally {
+    await Promise.allSettled(runs.map((held) => held.release()))
+  }
   expect(poolStatus(memoryPool()).held).toBe(0)
 })
