@@ -1,14 +1,13 @@
-import { constants, cpSync, lstatSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { lstatSync, readdirSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
 
 import { git, type Workspace } from 'dev-runtime'
 
 import { workspace } from '../core/context.ts'
 import { classCacheDrift } from './class-cache.ts'
-import { fileIndexPath, importReadiness } from './state.ts'
-
-const importedDirectory = '.godot/imported'
-const cacheFiles = [fileIndexPath, '.godot/global_script_class_cache.cfg', '.godot/uid_cache.bin']
+import { copyImportCache } from './copy-import-cache.ts'
+import { importCachePaths } from './import-cache-paths.ts'
+import { importReadiness } from './state.ts'
 
 /** Whether the checkout has no Godot cache or only an empty directory. */
 export function emptyImportCache(root: string): boolean {
@@ -32,10 +31,13 @@ function sameCommitWorktrees(ws: Workspace): string[] {
 }
 
 function completeCache(root: string): boolean {
-  if (lstatSync(join(root, importedDirectory), { throwIfNoEntry: false })?.isDirectory() !== true)
+  if (
+    lstatSync(join(root, importCachePaths.directory), { throwIfNoEntry: false })?.isDirectory() !==
+    true
+  )
     return false
   if (
-    !cacheFiles.every(
+    !importCachePaths.files.every(
       (file) => lstatSync(join(root, file), { throwIfNoEntry: false })?.isFile() === true,
     )
   )
@@ -44,19 +46,6 @@ function completeCache(root: string): boolean {
   return (
     source.gitRoot !== null && importReadiness(source).ready && classCacheDrift(source) === null
   )
-}
-
-function copyCache(root: string, project: string): void {
-  for (const path of [importedDirectory, ...cacheFiles]) {
-    const target = join(project, path)
-    mkdirSync(dirname(target), { recursive: true })
-    cpSync(join(root, path), target, {
-      recursive: true,
-      mode: constants.COPYFILE_FICLONE,
-      preserveTimestamps: true,
-      filter: (file) => !lstatSync(file).isSymbolicLink(),
-    })
-  }
 }
 
 /**
@@ -69,7 +58,7 @@ export function seedImportCache(ws: Workspace, project: string): string | undefi
   for (const root of sameCommitWorktrees(ws)) {
     try {
       if (!completeCache(root)) continue
-      copyCache(root, project)
+      copyImportCache(root, project)
       return root
     } catch (error) {
       // Another worktree may be removed while setup reads it.

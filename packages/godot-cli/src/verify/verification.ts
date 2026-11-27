@@ -1,13 +1,25 @@
-import { describedFiles, projectScripts, selectFiles } from '../checks/checks.ts'
+import { relative } from 'node:path'
+
+import type { Workspace } from 'dev-runtime'
+
+import { describedFiles } from '../checks/checks.ts'
 import { define, z } from '../core/operations.ts'
-import { formatPaths } from '../format/format.ts'
-import { runScenarios } from '../scenario/scenarios.ts'
-import { engineSteps, requireEngineSetup } from './engine.ts'
-import { pickedSteps, projectSteps } from './project-steps.ts'
+import { requireEngineSetup } from './engine.ts'
+import { gateSteps, type GateInput } from './gate-steps.ts'
 import { gateReuse, gateText, reusedPass } from './reuse.ts'
-import { gateToolChecks, sourceSteps } from './source.ts'
-import { checkedFiles, onStagedTree, skipsEngine } from './staged.ts'
-import { stepRunner, type StepRunner } from './steps.ts'
+import { onStagedTree } from './staged-tree.ts'
+import { stepRunner } from './steps.ts'
+
+/**
+ * The options with each file named by its absolute path in the checkout named from its root
+ * instead, so the name holds in the staged tree too.
+ */
+const inTree = (ws: Workspace, input: GateInput): GateInput => ({
+  ...input,
+  files: input.files.map((path) =>
+    path.startsWith(`${ws.root}/`) ? relative(ws.root, path) : path,
+  ),
+})
 
 define({
   name: 'verify',
@@ -59,43 +71,14 @@ define({
     if (reuse.earlier) return reusedPass(reuse.earlier)
     requireEngineSetup(ctx, input)
     const { results, step, together, judge } = stepRunner(ctx)
-    const steps = async () => {
-      const noGodot = skipsEngine(ctx.ws, input)
-      const gd = projectScripts(selectFiles(ctx.ws, input))
-      const checked = checkedFiles(ctx.ws, input)
-      await step('format', () => formatPaths(ctx, checked, true))
-      // Lint, the toolkit's checks, the policies and the project's steps read files Godot never
-      // writes, so they run while Godot imports, type-checks and loads; the report lists them first.
-      await together([
-        (branch) =>
-          sourceSteps(ctx, branch, {
-            gd: projectScripts(checked),
-            checks: gateToolChecks(ctx, input, noGodot),
-            staged: input.staged,
-          }),
-        (branch) => projectSteps(ctx, branch, pickedSteps(ctx.ws, input)),
-        ...(noGodot ? [] : [(branch: StepRunner) => engineSteps(ctx, branch, gd)]),
-      ])
-      if (input.scenarios.length > 0)
-        await step('scenarios', () =>
-          runScenarios(ctx, {
-            names: input.scenarios,
-            godotArgs: [],
-            forward: [],
-            repeat: 1,
-            port: 0,
-            plan: false,
-            wait: 0,
-            fresh: input.fresh,
-            overwrite: false,
-          }),
-        )
+    const gate = async (ws: Workspace) => {
+      await gateSteps({ ...ctx, ws }, { step, together }, inTree(ctx.ws, input))
+      return { ...judge('VERIFY_FAILED'), steps: results }
     }
-    // The commit hook judges the commit: what is staged, not the unstaged edits or untracked files beside it.
-    await (input.staged ? onStagedTree(ctx.ws, steps) : steps())
-    const verdict = judge('VERIFY_FAILED')
+    // The commit hook judges the commit: a checkout of what is staged, apart from the working tree.
+    const result = input.staged ? await onStagedTree(ctx.ws, gate) : await gate(ctx.ws)
     reuse.keep()
-    return { ...verdict, steps: results }
+    return result
   },
   text: gateText,
 })

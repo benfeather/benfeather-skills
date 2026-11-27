@@ -8,7 +8,7 @@ import { selectBesideNames, selectByChange, type Targets } from '../../src/chang
 import { assertHolds } from '../../src/core/held-commit.ts'
 import { assertCommitted } from '../../src/extensions/merge/merge-clean.ts'
 import { assertUntouched } from '../../src/extensions/merge/merge-steps.ts'
-import { onStagedTree, stagedPaths } from '../../src/verify/staged.ts'
+import { stagedPaths } from '../../src/verify/staged.ts'
 import { useFixtures } from '../support/fixtures.ts'
 import { namesFix, refusal, refusalOf } from '../support/refusals.ts'
 
@@ -121,12 +121,6 @@ const messages: Readonly<Record<string, () => string | Promise<string>>> = {
     return refusal(() => {
       assertUntouched(f.ws.root, 'The main checkout', 'stray')
     })
-  },
-  'onStagedTree: git failing': () => {
-    const { ws, write } = clean()
-    write('broken-index', 'not an index')
-    vi.stubEnv('GIT_INDEX_FILE', `${ws.root}/broken-index`)
-    return refusalOf(() => onStagedTree(ws, () => Promise.resolve()))
   },
   'assertCommitted: an untracked file in the worktree': () => {
     const f = clean()

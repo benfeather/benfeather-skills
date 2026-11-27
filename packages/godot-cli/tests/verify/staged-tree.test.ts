@@ -1,14 +1,31 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+// The staged gate's tree: a checkout of what the commit records, built apart from the working tree.
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  realpathSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 
-import { git } from 'dev-runtime'
-import { expect, it } from 'vitest'
+import { changeSet, git, ToolError, type Workspace } from 'dev-runtime'
+import { afterEach, expect, it, vi } from 'vitest'
 
-import { onStagedTree } from '../../src/verify/staged.ts'
+import { onStagedTree } from '../../src/verify/staged-tree.ts'
 import { useFixtures } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
+import { namesFix, refusalOf } from '../support/refusals.ts'
 
 const fixture = useFixtures()
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
 
 const good = '# Fixture\n\nSee [the notes](notes.md).\n'
 const bad = '# Fixture\n\nSee [the notes](missing.md).\n'
@@ -26,104 +43,233 @@ async function gate(staged: string, unstaged: string) {
   return { result, after: readFileSync(join(f.ws.root, 'README.md'), 'utf8') }
 }
 
+/** What a path holds in a tree: its text, its link's target, or null when it is absent. */
+function held(tree: Workspace, path: string): string | null {
+  const full = join(tree.root, path)
+  const stat = lstatSync(full, { throwIfNoEntry: false })
+  if (stat === undefined) return null
+  if (stat.isSymbolicLink()) return `-> ${readlinkSync(full)}`
+  return stat.isDirectory() ? 'dir' : readFileSync(full, 'utf8')
+}
+
+/** The staged gate's tree as `look` sees it, from inside the run. */
+const seen = <T>(ws: Workspace, look: (tree: Workspace) => T) =>
+  onStagedTree(ws, (tree) => Promise.resolve(look(tree)))
+
 it('the commit hook judges the staged text, not an unstaged edit, and keeps the edit', async () => {
   const { result, after } = await gate(good, bad)
   expect(result.ok).toBe(true)
   expect(after).toBe(bad)
 })
 
-it('an unstaged fix does not pass a bad staged change, and stays in the working tree', async () => {
+it('an unstaged fix does not pass a bad staged change, naming the checkout path', async () => {
   const { result, after } = await gate(bad, good)
   expect(result.ok).toBe(false)
-  expect(JSON.stringify(result)).toContain('missing.md')
+  const text = JSON.stringify(result)
+  expect(text).toContain('missing.md')
+  expect(text).not.toContain('staged-tree')
   expect(after).toBe(good)
 })
 
-it('the unstaged changes come back when a step fails or writes over them, deletions too', async () => {
-  const f = fixture({ 'a.md': '# A\n', 'b.md': '# B\n' })
+it('the tree holds what is staged: not unstaged edits, untracked or ignored files', async () => {
+  const f = fixture({ 'a.md': '# A\n' })
   f.write('a.md', '# A staged\n')
   git(f.ws.root, ['add', 'a.md'])
   f.write('a.md', '# A unstaged\n')
-  rmSync(join(f.ws.root, 'b.md'))
-  const read = (path: string) => readFileSync(join(f.ws.root, path), 'utf8')
-  const seen = await onStagedTree(f.ws, () => Promise.resolve([read('a.md'), read('b.md')]))
-  expect(seen).toEqual(['# A staged\n', '# B\n'])
-  const failing = onStagedTree(f.ws, () => {
-    f.write('a.md', '# written by a step\n')
-    return Promise.reject(new Error('step failed'))
-  })
-  await expect(failing).rejects.toThrow('step failed')
-  expect(read('a.md')).toBe('# A unstaged\n')
-  expect(existsSync(join(f.ws.root, 'b.md'))).toBe(false)
-  expect(git(f.ws.root, ['diff', '--cached', '--name-only'])).toBe('a.md')
+  f.write('untracked.gd', 'extends Node\n')
+  f.write('.tmp/scratch.md', '# Ignored\n')
+  const paths = ['a.md', 'untracked.gd', '.tmp/scratch.md']
+  expect(await seen(f.ws, (tree) => paths.map((path) => held(tree, path)))).toEqual([
+    '# A staged\n',
+    null,
+    null,
+  ])
+  expect(f.changes().toSorted()).toEqual(['MM a.md', '?? untracked.gd'].toSorted())
 })
 
-it("a partial commit's gate reads the hook's index", async () => {
+it("a partial commit's tree is the hook's index, and the checkout's index stays as it was", async () => {
   const f = fixture({ 'a.md': '# A\n', 'b.md': '# B\n' })
+  f.write('b.md', '# B staged\n')
+  git(f.ws.root, ['add', 'b.md'])
   f.write('a.md', '# A committed\n')
-  f.write('b.md', '# B left out\n')
-  const index = join(f.ws.root, '.git/partial-index')
+  const index = join(f.ws.root, '.git/next-index.lock')
   const env = { ...process.env, GIT_INDEX_FILE: index }
   for (const args of [
     ['read-tree', 'HEAD'],
     ['add', 'a.md'],
   ])
-    Bun.spawnSync(['git', ...args], { cwd: f.ws.root, env })
-  process.env['GIT_INDEX_FILE'] = index
-  try {
-    const read = (path: string) => readFileSync(join(f.ws.root, path), 'utf8')
-    const seen = await onStagedTree(f.ws, () => Promise.resolve([read('a.md'), read('b.md')]))
-    expect(seen).toEqual(['# A committed\n', '# B\n'])
-  } finally {
-    delete process.env['GIT_INDEX_FILE']
-  }
-  expect(readFileSync(join(f.ws.root, 'b.md'), 'utf8')).toBe('# B left out\n')
+    expect(Bun.spawnSync(['git', ...args], { cwd: f.ws.root, env }).exitCode).toBe(0)
+  const before = readFileSync(index)
+  vi.stubEnv('GIT_INDEX_FILE', index)
+  expect(await seen(f.ws, (tree) => [held(tree, 'a.md'), held(tree, 'b.md')])).toEqual([
+    '# A committed\n',
+    '# B\n',
+  ])
+  expect(readFileSync(index)).toEqual(before)
+  vi.unstubAllEnvs()
+  expect(git(f.ws.root, ['diff', '--cached', '--name-only'])).toBe('b.md')
 })
 
-it('a patch a killed gate left stops the next gate, naming how to put it back', async () => {
-  const f = fixture()
-  f.write('README.md', '# Edited\n')
-  mkdirSync(join(f.ws.state, 'unstaged'), { recursive: true })
-  writeFileSync(join(f.ws.state, 'unstaged/1.patch'), '')
-  await expect(onStagedTree(f.ws, () => Promise.resolve(null))).rejects.toThrow('git apply')
-  expect(readFileSync(join(f.ws.root, 'README.md'), 'utf8')).toBe('# Edited\n')
+it('the tree leaves out intent-to-add paths, deletions and the old side of a rename', async () => {
+  const f = fixture({ 'gone.md': '# Gone\n', 'old.md': '# Moved\n' })
+  f.write('later.md', '# Later\n')
+  git(f.ws.root, ['add', '--intent-to-add', 'later.md'])
+  git(f.ws.root, ['rm', '-q', 'gone.md'])
+  git(f.ws.root, ['mv', 'old.md', 'new.md'])
+  const paths = ['later.md', 'gone.md', 'old.md', 'new.md']
+  expect(await seen(f.ws, (tree) => paths.map((path) => held(tree, path)))).toEqual([
+    null,
+    null,
+    null,
+    '# Moved\n',
+  ])
 })
 
-it('untracked files are set aside for the run and come back, even when a step fails', async () => {
+it('the tree keeps modes, symlinks and binary files as staged', async () => {
+  const f = fixture({ 'run.sh': '#!/bin/sh\n' })
+  chmodSync(join(f.ws.root, 'run.sh'), 0o755)
+  symlinkSync('run.sh', join(f.ws.root, 'link'))
+  const bytes = Buffer.from([0, 255, 1, 254, 10, 13])
+  writeFileSync(join(f.ws.root, 'blob.bin'), bytes)
+  git(f.ws.root, ['add', 'run.sh', 'link', 'blob.bin'])
+  const facts = await seen(f.ws, (tree) => ({
+    executable: (lstatSync(join(tree.root, 'run.sh')).mode & 0o111) !== 0,
+    link: held(tree, 'link'),
+    binary: readFileSync(join(tree.root, 'blob.bin')).equals(bytes),
+    // The tree's files match its index: nothing differs from what is staged.
+    differs: git(tree.root, ['diff', '--name-only']),
+  }))
+  expect(facts).toEqual({ executable: true, link: '-> run.sh', binary: true, differs: '' })
+})
+
+it.skipIf(Bun.which('git-lfs') === null)('LFS files come out smudged, as a checkout', async () => {
   const f = fixture()
-  f.write('staged.gd', 'extends Node\n')
-  git(f.ws.root, ['add', 'staged.gd'])
-  f.write('figure/rungs.gd', 'extends Node\n')
-  f.write('figure/rungs.gd.uid', 'uid://rungs\n')
-  f.write('.tmp/scratch.md', '# Ignored\n')
-  const paths = ['staged.gd', 'figure/rungs.gd', 'figure/rungs.gd.uid', '.tmp/scratch.md']
-  const present = () => paths.map((path) => existsSync(join(f.ws.root, path)))
-  const seen = await onStagedTree(f.ws, () => Promise.resolve(present()))
-  expect(seen).toEqual([true, false, false, true])
-  const failing = onStagedTree(f.ws, () => Promise.reject(new Error('step failed')))
+  for (const [key, value] of [
+    ['filter.lfs.process', 'git-lfs filter-process'],
+    ['filter.lfs.clean', 'git-lfs clean -- %f'],
+    ['filter.lfs.smudge', 'git-lfs smudge -- %f'],
+    ['filter.lfs.required', 'true'],
+  ] as const)
+    git(f.ws.root, ['config', key, value])
+  f.write('.gitattributes', '*.png filter=lfs diff=lfs merge=lfs -text\n')
+  f.write('a.png', 'png bytes')
+  git(f.ws.root, ['add', '.gitattributes', 'a.png'])
+  expect(git(f.ws.root, ['cat-file', '-p', ':a.png'])).toContain('git-lfs')
+  expect(await seen(f.ws, (tree) => held(tree, 'a.png'))).toBe('png bytes')
+})
+
+it('a submodule gitlink, which has no content in the index, builds as an empty folder', async () => {
+  const f = fixture()
+  const head = git(f.ws.root, ['rev-parse', 'HEAD'])
+  git(f.ws.root, ['update-index', '--add', '--cacheinfo', `160000,${head},vendor/lib`])
+  expect(await seen(f.ws, (tree) => [held(tree, 'vendor/lib'), held(tree, 'README.md')])).toEqual([
+    'dir',
+    '# Fixture\n',
+  ])
+})
+
+it('an edit to the working tree during the gate stays, and the gate writes none there', async () => {
+  const f = fixture({ 'a.md': '# A\n' })
+  f.write('a.md', '# A staged\n')
+  git(f.ws.root, ['add', 'a.md'])
+  await onStagedTree(f.ws, (tree) => {
+    f.write('a.md', '# Saved during the gate\n')
+    writeFileSync(join(tree.root, 'a.md'), '# Written by a step\n')
+    writeFileSync(join(tree.root, 'new.md'), '# New from a step\n')
+    return Promise.resolve()
+  })
+  expect(readFileSync(join(f.ws.root, 'a.md'), 'utf8')).toBe('# Saved during the gate\n')
+  expect(existsSync(join(f.ws.root, 'new.md'))).toBe(false)
+  expect(git(f.ws.root, ['diff', '--cached', '--name-only'])).toBe('a.md')
+})
+
+it("the tree goes when the gate ends, failed or not, and a killed gate's at the next", async () => {
+  const f = fixture()
+  const base = join(f.ws.state, 'staged-tree')
+  const left = join(base, '999999999-1-dead')
+  mkdirSync(join(left, 'game'), { recursive: true })
+  writeFileSync(`${left}.index`, '')
+  const roots: string[] = []
+  await onStagedTree(f.ws, (tree) => Promise.resolve(roots.push(tree.root)))
+  const failing = onStagedTree(f.ws, (tree) => {
+    roots.push(tree.root)
+    return Promise.reject(new Error('step failed'))
+  })
   await expect(failing).rejects.toThrow('step failed')
-  expect(present()).toEqual([true, true, true, true])
-  expect(readFileSync(join(f.ws.root, 'figure/rungs.gd'), 'utf8')).toBe('extends Node\n')
-  expect(existsSync(join(f.ws.state, 'untracked'))).toBe(false)
+  expect(roots.map((root) => existsSync(root))).toEqual([false, false])
+  expect(readdirSync(base)).toEqual([])
 })
 
-it('untracked files a killed gate set aside stop the next gate, naming how to put them back', async () => {
+it("the result and errors name the checkout's paths, not the tree's", async () => {
   const f = fixture()
-  f.write('.tmp/godot-dev/untracked/rungs.gd', 'extends Node\n')
-  await expect(onStagedTree(f.ws, () => Promise.resolve(null))).rejects.toThrow(
-    'untracked files it set aside',
+  const named = await seen(f.ws, (tree) => ({ file: join(tree.root, 'a.gd'), list: [tree.root] }))
+  expect(named).toEqual({ file: join(f.ws.root, 'a.gd'), list: [f.ws.root] })
+  const failing = onStagedTree(f.ws, (tree) =>
+    Promise.reject(
+      new ToolError('STEP_FAILED', `${tree.root}/a.gd:1: error`, { at: `${tree.root}/a.gd` }),
+    ),
   )
-  expect(existsSync(join(f.ws.state, 'untracked/rungs.gd'))).toBe(true)
+  await expect(failing).rejects.toMatchObject({
+    code: 'STEP_FAILED',
+    message: `${f.ws.root}/a.gd:1: error`,
+    details: { at: `${f.ws.root}/a.gd` },
+  })
 })
 
-it('an untracked .gitignore stays for the run, so the files it ignores stay out of sight', async () => {
+it("an unmerged path fails the build naming git's error and the fix", async () => {
+  const f = fixture({ 'a.md': '# A\n' })
+  const blob = git(f.ws.root, ['rev-parse', ':a.md'])
+  const stages = [1, 2, 3].map((stage) => `100644 ${blob} ${String(stage)}\ta.md`).join('\n')
+  git(f.ws.root, ['rm', '-q', '--cached', 'a.md'])
+  const index = Bun.spawnSync(['git', 'update-index', '--index-info'], {
+    cwd: f.ws.root,
+    stdin: Buffer.from(`${stages}\n`),
+  })
+  expect(index.exitCode).toBe(0)
+  const failing = seen(f.ws, () => null)
+  await expect(failing).rejects.toMatchObject({ code: 'GIT_FAILED' })
+  await expect(failing).rejects.toThrow(/git write-tree says .*a\.md.*git add/su)
+  expect(readFileSync(join(f.ws.root, 'a.md'), 'utf8')).toBe('# A\n')
+})
+
+it("an index git can't read fails the build naming git's error and the fix", async () => {
   const f = fixture()
-  f.write('fixtures/.gitignore', '*\n!.gitignore\n')
-  f.write('fixtures/licensed.png', 'png')
-  f.write('fixtures/notes.gd', 'extends Node\n')
-  const ignored = () => git(f.ws.root, ['ls-files', '--others', '--exclude-standard', 'fixtures'])
-  const before = ignored()
-  const seen = await onStagedTree(f.ws, () => Promise.resolve(ignored()))
-  expect(seen).toBe(before)
-  expect(readFileSync(join(f.ws.root, 'fixtures/.gitignore'), 'utf8')).toBe('*\n!.gitignore\n')
+  f.write('broken-index', 'not an index')
+  vi.stubEnv('GIT_INDEX_FILE', join(f.ws.root, 'broken-index'))
+  const text = await refusalOf(() => seen(f.ws, () => null))
+  expect(text).toContain('git write-tree says')
+  expect(text).toMatch(namesFix)
+})
+
+it('the tree reads as the same merge, with the checkout’s MERGE_HEAD', async () => {
+  const f = fixture()
+  const head = git(f.ws.root, ['rev-parse', 'HEAD'])
+  writeFileSync(join(f.ws.root, '.git/MERGE_HEAD'), `${head}\n`)
+  expect(await seen(f.ws, (tree) => changeSet(tree, { kind: 'staged' }).merging)).toEqual([head])
+})
+
+it("the tree's import cache is seeded from the checkout's, and its packages linked", async () => {
+  const f = fixture({ 'tools/pkg/index.ts': 'export {}\n' })
+  f.write('.godot/imported/a.png-1.ctex', 'texture')
+  f.write('.godot/uid_cache.bin', 'uids')
+  f.write('.godot/editor/state.cfg', 'editor')
+  f.write('node_modules/left-pad/index.js', 'pad')
+  f.write('node_modules/@scope/dep/index.js', 'dep')
+  symlinkSync('../tools/pkg', join(f.ws.root, 'node_modules/pkg'))
+  const facts = await seen(f.ws, (tree) => ({
+    imported: held(tree, '.godot/imported/a.png-1.ctex'),
+    uids: held(tree, '.godot/uid_cache.bin'),
+    editor: held(tree, '.godot/editor/state.cfg'),
+    package: readFileSync(join(tree.root, 'node_modules/left-pad/index.js'), 'utf8'),
+    scoped: readFileSync(join(tree.root, 'node_modules/@scope/dep/index.js'), 'utf8'),
+    workspace: realpathSync(join(tree.root, 'node_modules/pkg')) === join(tree.root, 'tools/pkg'),
+  }))
+  expect(facts).toEqual({
+    imported: 'texture',
+    uids: 'uids',
+    editor: null,
+    package: 'pad',
+    scoped: 'dep',
+    workspace: true,
+  })
 })
