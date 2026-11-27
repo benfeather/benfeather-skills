@@ -8,7 +8,7 @@ import { cleanEnv } from './git.ts'
 import type { Workspace } from './workspace.ts'
 
 /** A folder's git facts, as a workspace carries them. */
-export type GitPlace = Pick<Workspace, 'gitRoot' | 'commonDir' | 'mainRoot' | 'isWorktree'>
+type GitPlace = Pick<Workspace, 'gitRoot' | 'commonDir' | 'mainRoot' | 'isWorktree'>
 
 /** Git's trimmed output for `args` in `cwd`, or null when it fails. */
 function gitIn(cwd: string, args: readonly string[]): string | null {

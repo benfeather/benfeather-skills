@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto'
 import { availableParallelism, homedir, totalmem } from 'node:os'
 import { basename, join, relative } from 'node:path'
 
+import { mainCheckout } from './main-checkout.ts'
 import { gigabytes, gib, memoryReserveBytes as reserveBytes } from './memory.ts'
 import type { OwnBudget } from './pool-budget.ts'
 import type { PoolKind } from './pool-kind.ts'
@@ -31,10 +32,14 @@ export function poolsRoot(): string {
   )
 }
 
-/** The pool every checkout of this repository shares, keyed by the main checkout's path. */
+/**
+ * The pool every checkout of this repository shares, keyed by the main checkout's path: the same
+ * for a tool at the repository's root and one in a project subfolder of it.
+ */
 export function poolDirectory(ws: Workspace, base: string = poolsRoot()): string {
-  const key = createHash('sha256').update(ws.mainRoot).digest('hex').slice(0, 12)
-  return join(base, `${basename(ws.mainRoot)}-${key}`)
+  const main = mainCheckout(ws)
+  const key = createHash('sha256').update(main).digest('hex').slice(0, 12)
+  return join(base, `${basename(main)}-${key}`)
 }
 
 /** A tool's own setting of the pool's size, and its name for messages (`engine.slots`). */
@@ -123,7 +128,7 @@ export function repositoryPool(
     wanted: (slots) => `${slots} of the ${size} engine slots`,
     amount: String,
     kind: 'engine',
-    root: ws.mainRoot,
+    root: mainCheckout(ws),
   }
 }
 
@@ -201,7 +206,7 @@ export function describeHolders(
 ): string {
   const groups = new Map<string, HolderGroup>()
   for (const holder of holders) {
-    const place = relative(ws.mainRoot, holder.checkout) || 'the main checkout'
+    const place = relative(mainCheckout(ws), holder.checkout) || 'the main checkout'
     const job = holder.job !== null && holder.job !== '' ? `job ${holder.job}, ` : ''
     const key = `${holder.operation}|${job}|${String(holder.pid)}|${place}`
     const label = (since: string) =>
@@ -305,7 +310,7 @@ export function memoryPool(limitBytes?: number, place: PoolPlace = here()): Pool
 export function poolReport(ws: Workspace, given: Pool): unknown {
   const pool = poolStatus(given)
   const entry = (r: PoolRecord) => ({
-    checkout: relative(ws.mainRoot, r.checkout) || '.',
+    checkout: relative(mainCheckout(ws), r.checkout) || '.',
     operation: r.operation,
     job: r.job,
     slots: r.slots,
