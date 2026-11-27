@@ -14,7 +14,6 @@ import {
   changedPostImportScripts,
   editorPostImportFix,
   pendingReport,
-  type ScriptChange,
 } from './post-import-scripts.ts'
 import type { ImportDrift } from './state.ts'
 
@@ -62,23 +61,29 @@ export function firstNames(names: readonly string[]): string {
   return `${names.slice(0, namesInMessage).join(', ')}${names.length > namesInMessage ? ', ...' : ''}`
 }
 
-/**
- * The sentence naming changed post-import scripts and their fix (editorPostImportFix), or nothing
- * when none changed.
- */
-export function scriptsFix(scripts: readonly ScriptChange[]): string {
-  if (scripts.length === 0) return ''
-  return `Some are stale through their changed post-import scripts (${firstNames(scripts.map(({ script }) => script))}). ${editorPostImportFix} `
+/** Fails STALE_IMPORTS for known post-import script drift while the editor owns the cache. */
+export function refuseStalePostImportScripts({
+  assets,
+  scripts,
+}: Pick<ImportDrift, 'assets' | 'scripts'>): void {
+  if (scripts.length === 0) return
+  const postImportScripts = scripts.map(({ script }) => script)
+  throw new ToolError(
+    'STALE_IMPORTS',
+    `The open editor owns the import cache, and assets are stale through changed post-import scripts (${firstNames(postImportScripts)}). ${editorPostImportFix}`,
+    { assets, postImportScripts },
+    { retryable: true },
+  )
 }
 
 /**
  * With an editor open, fails STALE_CLASS_CACHE or STALE_IMPORTS for the stale cache it owns, naming
- * the fix: an editor refresh, and for a changed post-import script, scriptsFix's. Returns when no
- * editor is open.
+ * the fix. Returns when no editor is open.
  */
 export function refuseEditorOwnedCache(ws: Workspace, drift: ImportDrift): void {
   if (editorPids(ws).length === 0) return
-  const { classDrift, classes, scripts, assets } = drift
+  refuseStalePostImportScripts(drift)
+  const { classDrift, classes, assets } = drift
   if (classes.length > 0)
     throw new ToolError(
       'STALE_CLASS_CACHE',
@@ -88,8 +93,8 @@ export function refuseEditorOwnedCache(ws: Workspace, drift: ImportDrift): void 
     )
   throw new ToolError(
     'STALE_IMPORTS',
-    `${assets.length} assets changed since their import (${firstNames(assets)}), and the open editor owns the import cache. ${scriptsFix(scripts)}Run godot-dev editor refresh, then retry.`,
-    { assets, ...(scripts.length > 0 ? { postImportScripts: scripts } : {}) },
+    `${assets.length} assets changed since their import (${firstNames(assets)}), and the open editor owns the import cache. Run godot-dev editor refresh, then retry.`,
+    { assets },
     { retryable: true },
   )
 }

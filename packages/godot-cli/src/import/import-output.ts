@@ -80,8 +80,10 @@ export function freshImport(project: string, source: string, before: ImportSnaps
   if (!before.sources.has(source) || !existsSync(settings)) return false
   const text = readFileSync(settings, 'utf8')
   if (/^valid=false$/mu.test(text)) return false
+  const outputs = destinations(text)
+  if (outputs.length === 0) return false
   const base = `${importBase(source)}.`
-  return [...destinations(text), cacheEntry(source)].every((path) => {
+  return [...outputs, cacheEntry(source)].every((path) => {
     if (!path.startsWith(base) || path.slice(base.length).includes('/')) return false
     const now = identity(join(project, path))
     return now !== undefined && now !== before.files.get(path)

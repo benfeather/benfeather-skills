@@ -31,7 +31,8 @@ const resourcePath = z.string().refine(
 )
 const scriptRecord = z.object({ hash: z.string(), dependencies: z.array(resourcePath) })
 const record = z.record(resourcePath, scriptRecord)
-type ScriptRecord = z.infer<typeof scriptRecord>
+/** The inputs Godot resolved for a successfully imported hook and their combined hash. */
+export type ScriptRecord = z.infer<typeof scriptRecord>
 
 /** Where a checkout keeps each post-import script's hash at its last import. */
 const recordPath = (root: string): string => join(stateFolder(root), 'post-import-scripts.json')
@@ -43,8 +44,11 @@ function scriptUsers(ws: Workspace): Map<string, string[]> {
   for (const path of files(ws)) {
     if (!path.endsWith('.import') || hiddenFromImport(ws, path, memo)) continue
     const text = readFileSync(join(ws.root, path), 'utf8')
-    const script = /^import_script\/path="(res:\/\/[^"]+)"/mu.exec(text)?.[1]
-    if (script === undefined || !resourcePath.safeParse(script).success) continue
+    const parsed = resourcePath.safeParse(
+      /^import_script\/path="(res:\/\/[^"]+)"/mu.exec(text)?.[1],
+    )
+    if (!parsed.success) continue
+    const script = parsed.data
     users.set(script, [...(users.get(script) ?? []), path.slice(0, -'.import'.length)])
   }
   return users

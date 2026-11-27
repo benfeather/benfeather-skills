@@ -1,7 +1,7 @@
 // A post-import script changed since the cache's import is stale like a changed asset: doctor and
 // the runs before Godot starts name it, and with an editor open, which owns the cache, godot-dev
 // edits none of its files and leaves the script pending, naming the fix.
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
@@ -105,11 +105,12 @@ it.skipIf(!procfs)(
 )
 
 it.skipIf(!procfs)(
-  "with an editor open, the gate's rescan leaves a changed post-import script's sources stale and fails naming the script",
+  'with an unreachable open editor, the gate reports known hook drift before calling MCP',
   async () => {
-    const { root, ws, ctx } = await postImportEditor(onClose)
+    const { root, ws, f, ctx } = await postImportEditor(onClose)
     const before = importFiles(root)
-    const error = await refreshStaleImports(ctx, 1000).catch((e: unknown) => e)
+    const offline = { ...ctx, env: f.env({ FAKE_FAIL: 'editor_refresh' }) }
+    const error = await refreshStaleImports(offline, 1000).catch((e: unknown) => e)
     expect(error).toMatchObject({
       code: 'STALE_IMPORTS',
       details: {
@@ -118,6 +119,7 @@ it.skipIf(!procfs)(
       },
     })
     expect(String(error)).toContain('godot-dev import')
+    expect(existsSync(f.mcpLog)).toBe(false)
     expect(importFiles(root)).toEqual(before)
     expect(changedPostImportScripts(ws)).not.toEqual([])
   },

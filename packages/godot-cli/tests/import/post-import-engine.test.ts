@@ -122,3 +122,28 @@ it.skipIf(!canRun)(
   },
   180_000,
 )
+
+const ineligibleHooks = [
+  { find: '@tool\n', replace: '', problem: 'tool script' },
+  {
+    find: 'extends EditorScenePostImport',
+    replace: 'extends Node',
+    problem: 'extend EditorScenePostImport',
+  },
+]
+
+it.skipIf(!canRun).each(ineligibleHooks)(
+  'an ineligible post-import hook fails the import ($problem) and leaves the hook pending',
+  async ({ find, replace, problem }) => {
+    const f = fixtures(project)
+    expect((await execute('import', {}, f.ws.root)).error).toBeNull()
+    f.write('legs_import.gd', project['legs_import.gd'].replace(find, replace))
+    const failed = await execute('import', {}, f.ws.root)
+    expect(failed.error).toMatchObject({ code: 'IMPORT_FAILED' })
+    expect(failed.error?.message).toContain(importScript)
+    expect(failed.error?.message).toContain(problem)
+    expect(importedTags(f.ws.root)).toEqual(['first_tag'])
+    expect(importReadiness(f.ws)).toMatchObject({ ready: false, postImportScripts: [importScript] })
+  },
+  120_000,
+)

@@ -5,7 +5,7 @@ import type { Context } from '../core/operations.ts'
 import { refreshOrRestartEditor } from '../editor/editor.ts'
 import { ensureImportCache, type ImportCacheReport } from '../engine/godot.ts'
 import { describeDrift, driftNames } from './class-cache.ts'
-import { firstNames, scriptsFix } from './editor-owned.ts'
+import { firstNames, refuseStalePostImportScripts } from './editor-owned.ts'
 import { changedPostImportScripts } from './post-import-scripts.ts'
 import { importCacheDrift, staleImports, withScriptSources, type ImportDrift } from './state.ts'
 
@@ -13,8 +13,6 @@ import { importCacheDrift, staleImports, withScriptSources, type ImportDrift } f
 export interface EditorRescanReport {
   readonly classes?: readonly string[]
   readonly assets?: readonly string[]
-  /** The post-import scripts changed since the cache's import, whose sources are among assets. */
-  readonly postImportScripts?: readonly string[]
   /** The rescan alone left the class cache stale, so the editor was restarted. */
   readonly restarted?: true
 }
@@ -48,15 +46,13 @@ async function rescan(
  */
 function requireImported(ctx: Context): void {
   const scripts = changedPostImportScripts(ctx.ws)
-  const left = withScriptSources(staleImports(ctx.ws), scripts)
-  if (left.length === 0) return
+  const assets = withScriptSources(staleImports(ctx.ws), scripts)
+  refuseStalePostImportScripts({ scripts, assets })
+  if (assets.length === 0) return
   throw new ToolError(
     'STALE_IMPORTS',
-    `${left.length} assets are still stale after the open editor's rescan (${firstNames(left)}), so the engine steps were skipped: each would fail to load them, or load an old import. ${scriptsFix(scripts)}Otherwise read the editor's import errors, fix them, then run godot-dev editor refresh and rerun the gate (or commit again).`,
-    {
-      assets: left,
-      ...(scripts.length > 0 ? { postImportScripts: scripts.map(({ script }) => script) } : {}),
-    },
+    `${assets.length} assets are still stale after the open editor's rescan (${firstNames(assets)}), so the engine steps were skipped: each would fail to load them, or load an old import. Read the editor's import errors, fix them, then run godot-dev editor refresh and rerun the gate (or commit again).`,
+    { assets },
     { retryable: true },
   )
 }
@@ -67,22 +63,22 @@ function requireImported(ctx: Context): void {
  * editor rescans, and every engine step then fails on it ("Could not find type X", "Cannot open
  * file"). This has the editor rescan first. It returns null when the cache is current or no editor
  * is open (the import step rebuilds the cache then), and throws STALE_CLASS_CACHE or STALE_IMPORTS,
- * naming what is stale, if the rescan leaves it so; a changed post-import script's sources stay
- * stale, as a rescan never reimports them (editorPostImportFix).
+ * naming what is stale. A changed post-import script fails STALE_IMPORTS before the rescan.
  */
 export async function refreshStaleImports(
   ctx: Context,
   classWaitMs = 60_000,
 ): Promise<EditorRescanReport | null> {
   if (editorPids(ctx.ws).length === 0) return null
-  const { classDrift, classes, scripts, assets } = importCacheDrift(ctx.ws)
+  const drift = importCacheDrift(ctx.ws)
+  refuseStalePostImportScripts(drift)
+  const { classDrift, classes, assets } = drift
   if (classes.length === 0 && assets.length === 0) return null
   const restarted = await rescan(ctx, classDrift, classWaitMs)
-  if (assets.length > 0) requireImported(ctx)
+  requireImported(ctx)
   return {
     ...(classes.length > 0 ? { classes } : {}),
     ...(assets.length > 0 ? { assets } : {}),
-    ...(scripts.length > 0 ? { postImportScripts: scripts.map(({ script }) => script) } : {}),
     ...(restarted ? { restarted: true as const } : {}),
   }
 }

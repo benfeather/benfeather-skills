@@ -1,14 +1,19 @@
-import { readdirSync, realpathSync, statSync } from 'node:fs'
+import { readdirSync, realpathSync, statSync, type BigIntStats } from 'node:fs'
 import { join } from 'node:path'
 
 const excluded = new Set(['.git', '.godot', '.tmp', 'node_modules', 'godot_dev_tools'])
 
-/** A project file's identity, including changes to its bytes even if its mtime is restored. */
+/** A file's identity, including changes to its bytes even if its mtime is restored. */
+function fingerprint(
+  stat: Readonly<Pick<BigIntStats, 'dev' | 'ino' | 'ctimeNs' | 'mtimeNs'>>,
+): string {
+  return `${stat.dev}:${stat.ino}:${stat.ctimeNs}:${stat.mtimeNs}`
+}
+
+/** A project file's identity, or undefined if it is missing. */
 export function sourceIdentity(path: string): string | undefined {
   const stat = statSync(path, { bigint: true, throwIfNoEntry: false })
-  return stat?.isFile() === true
-    ? `${stat.dev}:${stat.ino}:${stat.ctimeNs}:${stat.mtimeNs}`
-    : undefined
+  return stat?.isFile() === true ? fingerprint(stat) : undefined
 }
 
 /** The resource paths and identities in the private project, including gitignored dependencies. */
@@ -20,20 +25,14 @@ export function sourceSnapshot(project: string): ReadonlyMap<string, string> {
     const physical = realpathSync(absolute)
     if (ancestors.has(physical)) return
     ancestors.add(physical)
-    for (const entry of readdirSync(absolute, { withFileTypes: true })) {
-      const path = folder === '' ? entry.name : `${folder}/${entry.name}`
-      if (excluded.has(entry.name)) continue
-      const full = join(project, path)
-      if (
-        entry.isDirectory() ||
-        (entry.isSymbolicLink() &&
-          statSync(full, { throwIfNoEntry: false })?.isDirectory() === true)
-      ) {
-        walk(path)
-        continue
-      }
-      const identity = sourceIdentity(full)
-      if (identity !== undefined) result.set(`res://${path}`, identity)
+    for (const entry of readdirSync(absolute)) {
+      if (excluded.has(entry)) continue
+      const full = join(absolute, entry)
+      const path = folder === '' ? entry : `${folder}/${entry}`
+      const stat = statSync(full, { bigint: true, throwIfNoEntry: false })
+      if (stat === undefined) continue
+      if (stat.isDirectory()) walk(path)
+      else if (stat.isFile()) result.set(`res://${path}`, fingerprint(stat))
     }
     ancestors.delete(physical)
   }

@@ -46,7 +46,7 @@ export type ImportPlan = ScriptRecordPlan &
     /** How long one attempt may run, in milliseconds. */
     readonly timeoutMs: number
     /** The checkout whose cache seeded an empty one, when one did. */
-    readonly seededFrom?: string
+    readonly seededFrom: string | undefined
     /** The post-import scripts changed since the cache's import, whose sources are among assets. */
     readonly scripts: readonly ScriptChange[]
   }
@@ -76,20 +76,20 @@ export function planImport(
   const inputs = { ...scriptPlan, ...snapshotRecording(project, recording) }
   // A cold import imports everything, so no script change adds to it.
   if (cold && seededFrom === undefined)
-    return { assets: [], timeoutMs: coldImportTimeoutMs, scripts: [], ...inputs }
+    return { assets: [], timeoutMs: coldImportTimeoutMs, seededFrom, scripts: [], ...inputs }
   const stale =
-    seededFrom === undefined ? (staleAssets ?? staleImports(ctx.ws)) : staleImports(ctx.ws, project)
+    (seededFrom === undefined ? staleAssets : undefined) ?? staleImports(ctx.ws, project)
   return {
     assets: withScriptSources(stale, recording),
     timeoutMs: importTimeoutMs,
-    ...(seededFrom === undefined ? {} : { seededFrom }),
+    seededFrom,
     scripts: recording,
     ...inputs,
   }
 }
 
 /** How a private import went: the attempt that passed, and the warnings it logged. */
-type ImportOutcome = {
+export type ImportOutcome = {
   readonly attempts: number
   /** The first of the model-dependency errors it logged. */
   readonly warnings: readonly ImportMessage[]
@@ -197,6 +197,11 @@ export async function runImport(
   filter: (source: string) => boolean,
 ): Promise<ImportOutcome & { readonly pending: PendingReport }> {
   const result = await attemptImport(ctx, project, plan)
-  const pending = await bringBackImport(ctx, project, plan, filter)
-  return { ...result, pending }
+  try {
+    const pending = await bringBackImport(ctx, project, plan, filter)
+    return { ...result, pending }
+  } catch (error) {
+    restoreInvalidImports(ctx.ws)
+    throw error
+  }
 }

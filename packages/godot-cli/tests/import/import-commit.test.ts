@@ -105,3 +105,16 @@ it.skipIf(!isolation)(
   },
   60_000,
 )
+
+it.skipIf(!isolation)(
+  'a rewritten .md5 with no import destinations leaves the post-import script pending',
+  async () => {
+    const f = checkout()
+    const omitOutput = "sed -i 's/^dest_files=.*/dest_files=[]/' walk.fbx.import"
+    expect(await importProject(engineThat(f, importContext(f), omitOutput))).toMatchObject({
+      pendingPostImportScripts: [script],
+    })
+    expect(changedPostImportScripts(f.ws).map((change) => change.script)).toEqual([script])
+  },
+  60_000,
+)
