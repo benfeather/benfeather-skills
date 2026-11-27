@@ -1,34 +1,10 @@
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-import { cleanEnv, ToolError, type Workspace } from 'dev-runtime'
+import { cleanEnv, type Workspace } from 'dev-runtime'
 
-/**
- * Git's trimmed output for `args` in `cwd`, with `env` added to its clean environment.
- *
- * @throws ToolError GIT_FAILED naming git's own words and `fix`.
- */
-function gitStep(
-  cwd: string,
-  args: readonly string[],
-  fix: string,
-  env: Readonly<Record<string, string>> = {},
-): string {
-  const proc = Bun.spawnSync(['git', ...args], {
-    cwd,
-    // cleanEnv drops git's index variable, so the one given goes on after it.
-    env: { ...cleanEnv(), ...env },
-    stdout: 'pipe',
-    stderr: 'pipe',
-  })
-  if (proc.exitCode !== 0)
-    throw new ToolError(
-      'GIT_FAILED',
-      `The gate could not build the staged tree it judges: git ${args.join(' ')} says ${proc.stderr.toString().trim() || 'nothing'}. ${fix} The working tree was not touched.`,
-      { args, exitCode: proc.exitCode },
-    )
-  return proc.stdout.toString().trim()
-}
+import { seedLfs } from './seed-lfs.ts'
+import { stagedGit } from './staged-git.ts'
 
 /**
  * The index the commit records: the hook's (GIT_INDEX_FILE, from the checkout's root), else git's
@@ -37,7 +13,7 @@ function gitStep(
 function commitIndex(ws: Workspace, root: string): string {
   const hook = process.env['GIT_INDEX_FILE']
   if (hook !== undefined && hook !== '') return resolve(root, hook)
-  return gitStep(
+  return stagedGit(
     ws.root,
     ['rev-parse', '--path-format=absolute', '--git-path', 'index'],
     'Run `git status` to see what git complains of, fix that, and commit again.',
@@ -52,7 +28,7 @@ function headOf(ws: Workspace): string {
     stdout: 'pipe',
   })
   if (head.exitCode === 0) return head.stdout.toString()
-  const branch = gitStep(
+  const branch = stagedGit(
     ws.root,
     ['symbolic-ref', 'HEAD'],
     'Check out a branch or a commit, then commit again.',
@@ -62,7 +38,7 @@ function headOf(ws: Workspace): string {
 
 /** Copies the checkout's MERGE_HEAD into the tree's git folder, so the tree reads as the same merge. */
 function copyMergeHead(ws: Workspace, gitFolder: string): void {
-  const mergeHead = gitStep(
+  const mergeHead = stagedGit(
     ws.root,
     ['rev-parse', '--path-format=absolute', '--git-path', 'MERGE_HEAD'],
     'Run `git status` to see what git complains of, fix that, and commit again.',
@@ -70,40 +46,41 @@ function copyMergeHead(ws: Workspace, gitFolder: string): void {
   if (existsSync(mergeHead)) copyFileSync(mergeHead, join(gitFolder, 'MERGE_HEAD'))
 }
 
-/**
- * Builds at `dir` (a new folder) a checkout of what the commit records: the tree of the hook's
- * index (GIT_INDEX_FILE, so a partial commit's), checked out as git checks out, LFS files smudged.
- * Its own git folder shares the repository's objects and refs (`commondir`), with HEAD at the
- * checkout's commit, its own index of that tree, and the checkout's MERGE_HEAD. It reads the
- * checkout's index from a copy and writes nothing in the checkout: its files, its index and its git
- * folder's state stay as they were.
- *
- * @param ws - The checkout, at its repository's root.
- * @param dir - An empty folder for the tree; `${dir}.index` holds the index's copy.
- * @throws ToolError GIT_FAILED naming git's words and the fix, when git can't read the index (an
- *   unmerged path) or check its tree out (an LFS object missing from the store).
- */
-export function buildStagedTree(ws: Workspace, dir: string): void {
-  const root = ws.gitRoot ?? ws.root
-  const index = commitIndex(ws, root)
-  const copy = `${dir}.index`
-  // Without an index file git reads an empty index, as the checkout's git does before any add.
-  if (existsSync(index)) copyFileSync(index, copy)
-  // write-tree may write its cache back to the index it reads: let it be the copy.
-  const tree = gitStep(
-    ws.root,
+/** Builds a private checkout of the commit's index and returns the tree it checked out. */
+export function buildStagedTree(ws: Workspace, dir: string): string {
+  const index = commitIndex(ws, ws.gitRoot ?? ws.root)
+  const gitFolder = join(dir, '.git')
+  const setupFix =
+    'Check the repository and that there is room for a temporary checkout, then commit again.'
+  const format = stagedGit(ws.root, ['rev-parse', '--show-object-format'], setupFix)
+  stagedGit(dir, ['init', '--quiet', '--template=', `--object-format=${format}`], setupFix)
+  mkdirSync(join(gitFolder, 'objects/info'), { recursive: true })
+  writeFileSync(join(gitFolder, 'objects/info/alternates'), `${join(ws.commonDir, 'objects')}\n`)
+  writeFileSync(join(gitFolder, 'HEAD'), headOf(ws))
+  copyMergeHead(ws, gitFolder)
+  stagedGit(dir, ['config', 'submodule.recurse', 'false'], setupFix)
+
+  // Both the index's cache tree and any new tree objects must be written privately.
+  const copy = join(gitFolder, 'staged-index')
+  if (existsSync(index)) {
+    copyFileSync(index, copy)
+    const original = stagedGit(ws.root, ['rev-parse', '--absolute-git-dir'], setupFix)
+    for (const name of readdirSync(original).filter((file) =>
+      /^sharedindex\.[a-f0-9]+$/u.test(file),
+    ))
+      copyFileSync(join(original, name), join(gitFolder, name))
+  }
+  const tree = stagedGit(
+    dir,
     ['write-tree'],
     'Resolve each path git names (an unmerged one wants its conflict resolved, then `git add`), and commit again.',
     { GIT_INDEX_FILE: copy },
   )
-  const gitFolder = join(dir, '.git')
-  mkdirSync(gitFolder, { recursive: true })
-  writeFileSync(join(gitFolder, 'commondir'), `${ws.commonDir}\n`)
-  writeFileSync(join(gitFolder, 'HEAD'), headOf(ws))
-  copyMergeHead(ws, gitFolder)
-  gitStep(
+  seedLfs(ws.root, ws.commonDir, dir, tree)
+  stagedGit(
     dir,
     ['read-tree', '--reset', '-u', tree],
     'Fix what git reports: for an LFS object the store lacks, run `git lfs fetch` (godot-dev setup pulls them), then commit again.',
   )
+  return tree
 }

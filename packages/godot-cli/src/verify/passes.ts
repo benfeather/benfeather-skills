@@ -76,13 +76,11 @@ export function gitTree(
 }
 
 /**
- * The git tree of what the checkout holds: with `staged`, the index's (the commit hook's, from
- * GIT_INDEX_FILE, when it has one); else every tracked and untracked file git doesn't ignore, as
+ * The git tree of what the checkout holds: every tracked and untracked file git doesn't ignore, as
  * they stand, written through a temporary index. Undefined without git.
  */
-export function checkoutTree(ws: Workspace, staged: boolean): string | undefined {
+export function checkoutTree(ws: Workspace): string | undefined {
   if (ws.gitRoot === null) return undefined
-  if (staged) return gitTree(ws, ['write-tree'], process.env['GIT_INDEX_FILE'])
   const real = gitTree(ws, ['rev-parse', '--git-path', 'index'])
   const dir = join(ws.state, 'passes')
   mkdirSync(dir, { recursive: true })
@@ -150,9 +148,8 @@ export function passKey(
   ctx: Context,
   operation: string,
   options: unknown,
-  staged = false,
+  tree = checkoutTree(ctx.ws),
 ): PassKey | undefined {
-  const tree = checkoutTree(ctx.ws, staged)
   if (tree === undefined) return undefined
   const pinned = pinnedTree(ctx.env)
   if (pinned !== undefined && pinned !== tree)
@@ -215,8 +212,13 @@ function prunePasses(ws: Workspace): void {
  * Keeps a pass on the key, given by the context's job, unless the checkout's tree changed while it
  * ran: then the pass judged no one tree.
  */
-export function keepPass(ctx: Context, key: PassKey, data?: unknown, staged = false): boolean {
-  if (ctx.job === undefined || checkoutTree(ctx.ws, staged) !== key.tree) return false
+export function keepPass(
+  ctx: Context,
+  key: PassKey,
+  data?: unknown,
+  judgedTree = checkoutTree(ctx.ws),
+): boolean {
+  if (ctx.job === undefined || judgedTree !== key.tree) return false
   // A pinned run's Godot played the pinned tree, whatever tree the key was made again for.
   if (key.pinned === true && pinnedTree(ctx.env) !== key.tree) return false
   const pass: EarlierPass = {

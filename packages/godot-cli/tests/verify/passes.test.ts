@@ -12,6 +12,7 @@ import {
   toolkitRevision,
 } from '../../src/verify/passes.ts'
 import { gateReuse, gateText } from '../../src/verify/reuse.ts'
+import { onStagedTree } from '../../src/verify/staged-tree.ts'
 import { useFixtures, defined } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 import { passCheckout } from '../support/pass-fixture.ts'
@@ -62,15 +63,15 @@ it('the same tree finds its pass; a tracked, untracked, option or engine change 
   expect(earlierPass(f.ws, [defined(passKey(ctx, 'verify', gate))])).toBeUndefined()
 })
 
-it('the staged tree is the index, which a commit of the whole checkout shares', () => {
+it('the staged tree is the index, which a commit of the whole checkout shares', async () => {
   const { f } = checkout()
   f.write('README.md', '# Staged\n')
   git(f.ws.root, ['add', 'README.md'])
   f.write('README.md', '# Unstaged\n')
-  const staged = checkoutTree(f.ws, true)
-  expect(staged).not.toBe(checkoutTree(f.ws, false))
+  const staged = await onStagedTree(f.ws, async (_, object) => object)
+  expect(staged).not.toBe(checkoutTree(f.ws))
   f.write('README.md', '# Staged\n')
-  expect(checkoutTree(f.ws, false)).toBe(staged)
+  expect(checkoutTree(f.ws)).toBe(staged)
 })
 
 it("the tree holds a file rewritten at the same size in the index's own second", () => {
@@ -87,7 +88,7 @@ it("the tree holds a file rewritten at the same size in the index's own second",
   utimesSync(index, second, second)
   writeFileSync(file, 'edited\n')
   utimesSync(file, second, second)
-  const tree = defined(checkoutTree(ctx.ws, false))
+  const tree = defined(checkoutTree(ctx.ws))
   expect(git(f.ws.root, ['rev-parse', `${tree}:racy.txt`])).toBe(
     git(f.ws.root, ['hash-object', 'racy.txt']),
   )
@@ -107,10 +108,11 @@ it('a pass is not kept when the tree changed while it ran, nor found once its jo
 it("a full gate's pass covers a narrower gate on the same tree, unless fresh", () => {
   const { ctx, id } = checkout()
   gateReuse(ctx, { ...gate, noGodot: false }).keep()
-  expect(gateReuse(ctx, { ...gate, staged: true }).earlier?.job).toBe(id)
+  const snapshot = { source: ctx.ws, object: defined(checkoutTree(ctx.ws)) }
+  expect(gateReuse(ctx, { ...gate, staged: true }, snapshot).earlier?.job).toBe(id)
   expect(gateReuse(ctx, { ...gate, files: ['README.md'] }).earlier?.job).toBe(id)
   expect(gateReuse(ctx, { ...gate, changed: true }).earlier?.job).toBe(id)
-  expect(gateReuse(ctx, { ...gate, staged: true, fresh: true }).earlier).toBeUndefined()
+  expect(gateReuse(ctx, { ...gate, staged: true, fresh: true }, snapshot).earlier).toBeUndefined()
   expect(gateReuse(ctx, { ...gate, scenarios: ['smoke'] }).earlier).toBeUndefined()
 })
 

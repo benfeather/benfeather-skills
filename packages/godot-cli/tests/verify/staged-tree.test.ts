@@ -71,6 +71,38 @@ it('an unstaged fix does not pass a bad staged change, naming the checkout path'
   expect(after).toBe(good)
 })
 
+it('pass recording and reuse leave the real index and object store unchanged', async () => {
+  const f = fixture({
+    'godot-dev.json': JSON.stringify({ version: 1, devShell: 'none' }),
+  })
+  f.write('README.md', '# Staged\n')
+  git(f.ws.root, ['add', 'README.md'])
+  const index = join(f.ws.root, '.git/index')
+  const before = readFileSync(index)
+  const objects = join(f.ws.root, '.git/objects')
+  const stored = () => readdirSync(objects, { recursive: true }).toSorted()
+  const initial = stored()
+  const verify = () => inProcess(f.ws.root, 'verify', { staged: true, noGodot: true }, process.env)
+  const first = await verify()
+  expect(first).toMatchObject({ ok: true, error: null })
+  expect(await verify()).toMatchObject({ ok: true, data: { reused: { job: first.jobId } } })
+  expect(readFileSync(index)).toEqual(before)
+  expect(stored()).toEqual(initial)
+})
+
+it('branch and config changes in the gate stay in its private repository', async () => {
+  const f = fixture()
+  const config = join(f.ws.root, '.git/config')
+  const before = readFileSync(config)
+  await seen(f.ws, (tree) => {
+    git(tree.root, ['config', '--local', 'test.gate', 'private'])
+    git(tree.root, ['branch', 'gate-private'])
+    expect(git(tree.root, ['branch', '--list', 'gate-private'])).toContain('gate-private')
+  })
+  expect(git(f.ws.root, ['branch', '--list', 'gate-private'])).toBe('')
+  expect(readFileSync(config)).toEqual(before)
+})
+
 it('the tree holds what is staged: not unstaged edits, untracked or ignored files', async () => {
   const f = fixture({ 'a.md': '# A\n' })
   f.write('a.md', '# A staged\n')

@@ -29,13 +29,13 @@ interface Found {
  * timed, after a turn that took one slot, gives it back and takes the whole lease.
  */
 export function eachInTurn(ctx: Context, input: ScenarioInput, replan: Replan): IterationTurns {
-  const planned = checkoutTree(ctx.ws, false)
+  const planned = checkoutTree(ctx.ws)
   let built = planned
   const trees = new Set<string | undefined>()
   const plans = new Map<string, Plan>()
 
   const find = (now: Context, plan: Plan): Found => {
-    const tree = checkoutTree(now.ws, false)
+    const tree = checkoutTree(now.ws)
     return { tree, plan: tree === planned ? plan : replan(now, plan.name) }
   }
   const playOn = <T>(
@@ -85,7 +85,7 @@ export function eachInTurn(ctx: Context, input: ScenarioInput, replan: Replan): 
     },
     playedOn: () => {
       const [tree] = trees
-      const steady = trees.size === 1 && tree === checkoutTree(ctx.ws, false)
+      const steady = trees.size === 1 && tree === checkoutTree(ctx.ws)
       return { tree: steady ? tree : undefined, plans }
     },
   }

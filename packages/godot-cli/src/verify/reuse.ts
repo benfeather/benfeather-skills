@@ -57,15 +57,21 @@ function gateOptions(ws: Workspace, input: GateOptions) {
 export function gateReuse(
   ctx: Context,
   input: GateOptions,
+  snapshot?: Readonly<{ source: Workspace; object: string }>,
 ): { earlier?: EarlierPass; keep: () => void } {
-  const key = passKey(ctx, 'verify', gateOptions(ctx.ws, input), input.staged)
+  const key = passKey(ctx, 'verify', gateOptions(ctx.ws, input), snapshot?.object)
   if (key === undefined) return { keep: () => {} }
   const keys = input.scenarios.length === 0 ? [key, { ...key, options: fullGate() }] : [key]
-  const earlier = input.fresh === true ? undefined : earlierPass(ctx.ws, keys)
+  const earlier = input.fresh === true ? undefined : earlierPass(snapshot?.source ?? ctx.ws, keys)
   return {
     ...(earlier === undefined ? {} : { earlier }),
     keep: () => {
-      keepPass(ctx, key, undefined, input.staged)
+      keepPass(
+        snapshot === undefined ? ctx : { ...ctx, ws: snapshot.source },
+        key,
+        undefined,
+        snapshot?.object,
+      )
     },
   }
 }

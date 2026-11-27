@@ -73,7 +73,7 @@ it('a run that gave the checkout lease back between its plays keeps its passes o
   const passed = [{ name: 'a', iteration: 1, ok: true, copies: [] }]
   const queued = scenarioReuse(ctx, run, plans)
   f.write('tests/b.gd', 'extends Node\n')
-  const tree = checkoutTree(ctx.ws, false)
+  const tree = checkoutTree(ctx.ws)
   queued.keep(passed, { tree: undefined, plans: new Map() })
   expect(scenarioReuse(ctx, run, plans).play).toHaveLength(1)
   // Keyed before the wait, kept on the tree it played after it.

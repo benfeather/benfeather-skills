@@ -52,7 +52,7 @@ function rehomedError(error: unknown, tree: string, root: string): unknown {
  */
 export async function onStagedTree(
   ws: Workspace,
-  action: (tree: Workspace) => Promise<unknown>,
+  action: (tree: Workspace, object?: string) => Promise<unknown>,
 ): Promise<unknown> {
   if (ws.gitRoot === null) return action(ws)
   const refusal = subfolderRefusal(ws, 'verify --staged')
@@ -62,13 +62,13 @@ export async function onStagedTree(
   mkdirSync(base, { recursive: true })
   const dir = mkdtempSync(join(base, `${process.pid}-${processIdentity(process.pid)}-`))
   try {
-    buildStagedTree(ws, dir)
+    const object = buildStagedTree(ws, dir)
     if (existsSync(join(ws.root, '.godot'))) {
       mkdirSync(join(dir, '.godot'), { recursive: true })
       copyImportCache(ws.root, dir)
     }
     mirrorPackages(ws.root, dir)
-    return rehomePaths(await action(workspace(dir)), dir, ws.root)
+    return rehomePaths(await action(workspace(dir), object), dir, ws.root)
   } catch (error) {
     throw rehomedError(error, dir, ws.root)
   } finally {

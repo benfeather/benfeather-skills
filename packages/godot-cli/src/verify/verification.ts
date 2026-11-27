@@ -67,18 +67,20 @@ define({
   leaseWaitMs: (input) => input.wait * 1000,
   dev: true,
   handler: async (ctx, input) => {
-    const reuse = gateReuse(ctx, input)
-    if (reuse.earlier) return reusedPass(reuse.earlier)
-    requireEngineSetup(ctx, input)
-    const { results, step, together, judge } = stepRunner(ctx)
-    const gate = async (ws: Workspace) => {
-      await gateSteps({ ...ctx, ws }, { step, together }, inTree(ctx.ws, input))
-      return { ...judge('VERIFY_FAILED'), steps: results }
+    const gate = async (ws: Workspace, object?: string) => {
+      const here = { ...ctx, ws }
+      const options = inTree(ctx.ws, input)
+      const snapshot = object === undefined ? undefined : { source: ctx.ws, object }
+      const reuse = gateReuse(here, options, snapshot)
+      if (reuse.earlier) return reusedPass(reuse.earlier)
+      requireEngineSetup(here, options)
+      const { results, step, together, judge } = stepRunner(here)
+      await gateSteps(here, { step, together }, options)
+      const result = { ...judge('VERIFY_FAILED'), steps: results }
+      reuse.keep()
+      return result
     }
-    // The commit hook judges the commit: a checkout of what is staged, apart from the working tree.
-    const result = input.staged ? await onStagedTree(ctx.ws, gate) : await gate(ctx.ws)
-    reuse.keep()
-    return result
+    return input.staged ? onStagedTree(ctx.ws, gate) : gate(ctx.ws)
   },
   text: gateText,
 })
