@@ -17,16 +17,6 @@ function setup() {
   return f
 }
 
-/** Whether the process has exited: gone, or a briefly unreaped zombie, which cannot execute code. */
-function exited(pid: number): boolean {
-  if (!alive(pid)) return true
-  try {
-    return readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1]?.startsWith('Z') === true
-  } catch {
-    return true
-  }
-}
-
 /** The pid a child wrote to `file`, or 0 before it made the file or wrote into it. */
 function writtenPid(file: string): number {
   return existsSync(file) ? Number(readFileSync(file, 'utf8')) : 0
@@ -125,8 +115,9 @@ it('cancellation stops owned grandchildren', async () => {
   const pid = writtenPid(file)
   controller.abort()
   await expect(task).rejects.toThrow('The operation was aborted')
-  await poll(() => exited(pid))
-  expect(exited(pid)).toBe(true)
+  // alive counts a briefly unreaped zombie, which cannot execute code, as exited.
+  await poll(() => !alive(pid))
+  expect(alive(pid)).toBe(false)
 })
 it('compile failures stop a process before its normal timeout', async () => {
   // Far above the work, so a loaded host only slows the run; only the pattern can end it sooner.
