@@ -33,10 +33,17 @@ const write: Call = {
   arguments: { file_path: 'res://tuning.tres', properties: { speed: 4 } },
 }
 
+const clear: Call = {
+  name: 'node_set_property',
+  arguments: { node_path: 'Player', property: 'stream', value: null },
+}
+
 /** Every refusal, each triggered through its interface. */
 const messages: Readonly<Record<string, () => Promise<string>>> = {
   'mcp call: a resource_write in a checkout without the extension': () =>
     refused('mcp call', { calls: [write] }, { 'tuning.tres': '[gd_resource format=3]\n' }),
+  'mcp call: a node_set_property of null in a checkout without the extension': () =>
+    refused('mcp call', { calls: [clear] }, {}),
 }
 
 it.each(Object.entries(messages))('%s names its fix', async (_, message) => {

@@ -23,8 +23,13 @@ extends MCPToolkitExtension
 ## godot_dev_editor.resource_write sets and saves a resource's properties as the toolkit's
 ## resource_write does, but answers success only for a write that landed (resource_write.gd);
 ## godot-dev's mcp call routes resource_write to it.
+##
+## godot_dev_editor.clear_property clears an Object-typed node property to null, undoably, as the
+## inspector's Clear does, where the toolkit's node_set_property refuses null (node_clear.gd);
+## godot-dev's mcp call routes a node_set_property of null to it.
 
 const GodotDevBoundSave := preload("bound_save.gd")
+const GodotDevNodeClear := preload("node_clear.gd")
 const GodotDevPlan := preload("plan.gd")
 const GodotDevReplacePlan := preload("replace_plan.gd")
 const GodotDevReplaceSteps := preload("replace_steps.gd")
@@ -36,15 +41,15 @@ const GodotDevTransaction := preload("transaction.gd")
 ## The bundle's version: godot-dev overwrites a project's bundle only when its copy of this script
 ## has a lower one. Bump it with every change to any script of the bundle: an installed copy with
 ## another body at the same version reads as newer.
-const VERSION := 11
+const VERSION := 12
 ## The toolkit's scripts resource_write reads values, fits them and indexes the file through.
 const COERCE := "res://addons/godot_mcp_toolkit/contract/coerce.gd"
 const FITTER := "res://addons/godot_mcp_toolkit/contract/declared_type_fitter.gd"
 const HELPERS := "res://addons/godot_mcp_toolkit/commands/editor_helpers.gd"
 
 
-## Registers the extension's commands with the toolkit: replace_instance, save_scene and
-## resource_write.
+## Registers the extension's commands with the toolkit: replace_instance, save_scene,
+## resource_write and clear_property.
 func register(registry: MCPToolkitCommandRegistry, _server: Node) -> void:
 	var properties: Dictionary[String, Dictionary] = {
 		"scene": {"type": "string", "description": "The edited scene's res:// path."},
@@ -98,6 +103,19 @@ func register(registry: MCPToolkitCommandRegistry, _server: Node) -> void:
 	)
 	write.mark_destructive().with_timeout_ms(120_000)
 	registry.add("godot_dev_editor.resource_write", _resource_write, write)
+	var clear_about := (
+		"Clear an Object-typed property of a node in the edited scene to null, undoably, as the "
+		+ "inspector's Clear does; save the scene afterwards."
+	)
+	var clear := MCPToolkitExtensionOptions.new(clear_about)
+	var clear_properties := {
+		"node_path": {"type": "string", "description": "The node, relative to the scene root."},
+		"property": {"type": "string", "description": "The Object-typed property to clear."},
+	}
+	clear.with_input_schema(
+		{"type": "object", "properties": clear_properties, "required": clear_properties.keys()}
+	)
+	registry.add("godot_dev_editor.clear_property", _clear_property, clear)
 
 
 # Error codes come from MCPToolkitError.CODES: fail() asserts it, and a failed assert in the editor
@@ -175,6 +193,12 @@ func _resource_write(params: Dictionary) -> Dictionary:
 	var indexed: Dictionary = await load(HELPERS).ensure_file_indexed(data["path"])
 	data["indexed"] = indexed["indexed"]
 	return MCPToolkitSuccess.ok(data)
+
+
+## Clears a node property in the edited scene to null (node_clear.gd).
+func _clear_property(params: Dictionary) -> Dictionary:
+	var root := EditorInterface.get_edited_scene_root()
+	return GodotDevNodeClear.clear(root, params, Callable(GodotDevNodeClear, &"record_in_editor"))
 
 
 # The server forwards only a failure's success, error, code and hint, so a failure's details go in
