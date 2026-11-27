@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { git } from 'dev-runtime'
@@ -6,7 +6,7 @@ import { expect, it, vi } from 'vitest'
 
 import { reachOf, type Reach } from '../../src/change/reach.ts'
 import { useFixtures } from '../support/fixtures.ts'
-import { editing, godotProject, setOf, type Edit } from './project.ts'
+import { editing, godotProject, setOf, type Edit, type Fixture } from './project.ts'
 
 const edit = editing(useFixtures())
 
@@ -75,24 +75,70 @@ it('a project file and GUT reach everything', () => {
   expect(summary(gut)).toMatch(/^everything: .*GUT/u)
 })
 
+/** Commits a submodule at `path`, pointing at HEAD, and returns the commit that adds it. */
+function withSubmodule(f: Readonly<{ ws: Fixture['ws'] }>, path: string): string {
+  const head = git(f.ws.root, ['rev-parse', 'HEAD'])
+  git(f.ws.root, ['update-index', '--add', '--cacheinfo', `160000,${head},${path}`])
+  git(f.ws.root, ['commit', '-qm', 'submodule'])
+  return git(f.ws.root, ['rev-parse', 'HEAD'])
+}
+
+/** Stages the submodule at `path`, never checked out, moved to the commit `to`. */
+const bump = (f: Readonly<{ ws: Fixture['ws'] }>, path: string, to: string) =>
+  git(f.ws.root, ['update-index', '--cacheinfo', `160000,${to},${path}`])
+
+/** The staged reach and the reach since `ref` (the working tree's), each in one line. */
+const stagedAndSince = (f: Readonly<{ ws: Fixture['ws'] }>, ref: string) =>
+  [setOf(f, { kind: 'staged' }), setOf(f, { kind: 'since', ref })].map((set) =>
+    summary(reachOf(f.ws, set)),
+  )
+
 it("a submodule's new commit reaches everything, as the files it changes go unnamed", () => {
   const f = edit({})
   const head = git(f.ws.root, ['rev-parse', 'HEAD'])
-  git(f.ws.root, ['update-index', '--add', '--cacheinfo', `160000,${head},vendor/rules`])
-  git(f.ws.root, ['commit', '-qm', 'rules'])
+  const added = withSubmodule(f, 'vendor/rules')
   const reach = reachOf(f.ws, setOf(f, { kind: 'since', ref: head }))
   expect(summary(reach)).toMatch(/^everything: .*vendor\/rules.*submodule/u)
+  bump(f, 'vendor/rules', added)
+  git(f.ws.root, ['commit', '-qm', 'bump'])
+  expect(summary(reachOf(f.ws, setOf(f, { kind: 'since', ref: added })))).toMatch(
+    /^everything: .*vendor\/rules.*submodule/u,
+  )
 })
 
-it.each(['docs/rules', '.vendor/rules'])(
-  'a submodule bumped at %s, where Godot imports nothing, reaches nothing',
+it('a submodule bumped as a .gdignore comes over it reaches everything, as Godot imported it before', () => {
+  const f = edit({})
+  const added = withSubmodule(f, 'vendor/assets')
+  bump(f, 'vendor/assets', added)
+  mkdirSync(join(f.ws.root, 'vendor'))
+  writeFileSync(join(f.ws.root, 'vendor/.gdignore'), '')
+  git(f.ws.root, ['add', 'vendor/.gdignore'])
+  for (const reach of stagedAndSince(f, added))
+    expect(reach).toMatch(/^everything: .*vendor\/assets.*submodule/u)
+})
+
+it('a submodule bumped as its .gdignore goes reaches everything, as Godot imports it after', () => {
+  const f = edit({}, { ...godotProject, 'vendor/.gdignore': '' })
+  const added = withSubmodule(f, 'vendor/assets')
+  bump(f, 'vendor/assets', added)
+  git(f.ws.root, ['rm', '-q', 'vendor/.gdignore'])
+  for (const reach of stagedAndSince(f, added))
+    expect(reach).toMatch(/^everything: .*vendor\/assets.*submodule/u)
+})
+
+it.each(['docs/rules', '.vendor/rules', 'tests/fixtures/rules'])(
+  'a submodule added, bumped or removed at %s, where Godot imports nothing, reaches nothing',
   (path) => {
-    const f = edit({})
+    const f = edit({}, { ...godotProject, 'tests/fixtures/.gdignore': '' })
     const head = git(f.ws.root, ['rev-parse', 'HEAD'])
-    git(f.ws.root, ['update-index', '--add', '--cacheinfo', `160000,${head},${path}`])
-    git(f.ws.root, ['commit', '-qm', 'rules'])
-    const reach = reachOf(f.ws, setOf(f, { kind: 'since', ref: head }))
-    expect(summary(reach)).toMatch(new RegExp(`^empty: .*${path.replace('.', '\\.')}`, 'u'))
+    const added = withSubmodule(f, path)
+    expect(summary(reachOf(f.ws, setOf(f, { kind: 'since', ref: head })))).toMatch(/^empty: /u)
+    bump(f, path, added)
+    git(f.ws.root, ['commit', '-qm', 'bump'])
+    const bumped = reachOf(f.ws, setOf(f, { kind: 'since', ref: added }))
+    expect(summary(bumped)).toMatch(new RegExp(`^empty: .*${path.replace('.', '\\.')}`, 'u'))
+    git(f.ws.root, ['update-index', '--force-remove', path])
+    expect(summary(reachOf(f.ws, setOf(f, { kind: 'staged' })))).toMatch(/^empty: /u)
   },
 )
 

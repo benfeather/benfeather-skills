@@ -1,17 +1,23 @@
 // What Godot could load on each side of a change set: the rule a change's reach starts from.
 
-import type { ChangeSet, Workspace } from 'dev-runtime'
+import type { ChangeSet, PathChange, Workspace } from 'dev-runtime'
 
 import { sourceOf } from '../game-tests/reference-graph.ts'
 import { ignoredIn, importedIn, inCheckout, loadable, loadableIn } from './place.ts'
 
 /**
- * Whether Godot imports a place: no hidden folder on its path and no .gdignore above it, in the
- * checkout or on the set's before side.
+ * Whether Godot saw the change's submodule on either side: its before entry imported on the set's
+ * before side, or its after entry imported in the checkout. Each side is judged alone, as a
+ * submodule never checked out leaves no files on disk for a .gdignore check to find.
  */
-export const importedPlace = (ws: Workspace, set: ChangeSet, path: string): boolean =>
-  importedIn((held) => set.heldBefore(held), path, new Map()) &&
-  !ignoredIn(inCheckout(ws), path, new Map())
+export function submoduleSeen(ws: Workspace, set: ChangeSet, change: PathChange): boolean {
+  const { entry, path } = change
+  const before = (held: string) => set.heldBefore(held)
+  return (
+    (entry.before === 'submodule' && importedIn(before, change.from ?? path, new Map())) ||
+    (entry.after === 'submodule' && importedIn(inCheckout(ws), path, new Map()))
+  )
+}
 
 /**
  * Whether a run could have loaded the path (or the file its .import or .uid sidecar belongs to) on

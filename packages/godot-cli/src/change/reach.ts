@@ -8,7 +8,7 @@ import type { ChangeSet, PathChange, Workspace } from 'dev-runtime'
 import { gutAddon } from '../game-tests/run.ts'
 import { classDeclaration } from '../import/class-cache.ts'
 import { concludingMerge } from '../setup/concluding-merge.ts'
-import { importedPlace, loadedAfter, loadedBefore } from './loads.ts'
+import { loadedAfter, loadedBefore, submoduleSeen } from './loads.ts'
 
 /**
  * What a change set reaches: everything, when its reach can't be settled from the files alone; the
@@ -82,14 +82,22 @@ function ignoreReason(ws: Workspace, set: ChangeSet, change: PathChange): string
     : undefined
 }
 
-/** Why a change takes away or retypes a file a run could have loaded. */
+/** Why a deleted or moved file reaches everything: a run could have loaded it. */
+function lostReason(ws: Workspace, set: ChangeSet, change: PathChange): string | undefined {
+  const { path, difference } = change
+  const old = change.from ?? path
+  if (!loadedBefore(ws, set, old)) return undefined
+  return `${old} was ${difference === 'deleted' ? 'deleted' : `moved to ${path}`}, and a run could load it`
+}
+
+/**
+ * Why a change takes away or retypes a file a run could have loaded. A submodule taken away is
+ * judged by whether Godot saw it (submoduleSeen), never as a file.
+ */
 function goneReason(ws: Workspace, set: ChangeSet, change: PathChange): string | undefined {
   const { path, difference, entry } = change
-  const old = change.from ?? path
-  if (difference === 'deleted' || difference === 'renamed')
-    return loadedBefore(ws, set, old)
-      ? `${old} was ${difference === 'deleted' ? 'deleted' : `moved to ${path}`}, and a run could load it`
-      : undefined
+  if (entry.before === 'submodule') return undefined
+  if (difference === 'deleted' || difference === 'renamed') return lostReason(ws, set, change)
   const retyped = entry.before !== undefined && entry.after !== entry.before
   return retyped && loadedBefore(ws, set, path)
     ? `${path} changed from a ${entry.before} to a ${entry.after ?? 'nothing'}`
@@ -118,8 +126,7 @@ function everythingReason(
     const reason = placeReason(side)
     if (reason !== undefined) return reason
   }
-  const submodule = change.entry.before === 'submodule' || change.entry.after === 'submodule'
-  if (submodule && sides.some((side) => importedPlace(ws, set, side)))
+  if (submoduleSeen(ws, set, change))
     return `${change.path} is a submodule, whose changed files the change doesn't name`
   return (
     ignoreReason(ws, set, change) ??
@@ -147,8 +154,12 @@ export function reachOfFiles(ws: Workspace, set: ChangeSet): Reach {
     const reason = everythingReason(ws, set, change, memo)
     if (reason !== undefined) return { kind: 'everything', reason, set }
   }
+  // A submodule Godot saw reached everything above, so one left here is hidden from it, even under
+  // tests/, where a file is run by its path.
   const loads = (change: PathChange) =>
-    change.difference !== 'deleted' && loadedAfter(ws, change.path, memo)
+    change.difference !== 'deleted' &&
+    change.entry.after !== 'submodule' &&
+    loadedAfter(ws, change.path, memo)
   const loaded = set.paths.filter((change) => loads(change))
   const unloaded = set.paths.filter((change) => !loads(change))
   if (loaded.length > 0) return { kind: 'paths', loaded, unloaded, set }
