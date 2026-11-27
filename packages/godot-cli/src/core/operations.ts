@@ -19,6 +19,7 @@ import { assertBun, devEnvironment } from './environment.ts'
 import { loadExtensions } from './extensions.ts'
 import { startJob } from './jobs.ts'
 import { aliases, defineAlias, deprecationNotice, withNameHint } from './operation-names.ts'
+import { schemaProblems } from './schema-problems.ts'
 
 // Project extensions define operations with the toolkit's own zod, whatever they install.
 export { z } from 'zod'
@@ -173,7 +174,7 @@ function resolveOperation(
   if (!parsed.success) {
     const error = new ToolError(
       'INVALID_ARGUMENT',
-      'Arguments do not match the operation schema.',
+      `Arguments do not match the operation schema: ${schemaProblems(parsed.error.issues).join('; ')}.`,
       parsed.error.issues,
     )
     throw name === operation.name ? error : withOperationHint(error, operation.name)

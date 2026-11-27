@@ -8,6 +8,7 @@ import { config } from '../core/config.ts'
 import { localPath } from '../core/context.ts'
 import { present } from '../core/narrow.ts'
 import { define, type Context } from '../core/operations.ts'
+import { schemaProblems } from '../core/schema-problems.ts'
 import { renders } from '../engine/visuals.ts'
 import { unpaced } from './pacing.ts'
 
@@ -30,19 +31,22 @@ const recipeSchema = z
       .int()
       .nonnegative()
       .max(maxEarly)
+      .default(0)
       .describe(
-        `Extra clients that join as soon as the host is up, before the client: at most ${String(maxEarly)}, as each is a Godot process.`,
+        `Extra clients that join as soon as the host is up, before the client: at most ${String(maxEarly)}, as each is a Godot process. Default 0.`,
       ),
     late: z
       .string()
       .nullable()
+      .default(null)
       .describe(
-        "A regular expression the host's log must match before the client starts, for a late joiner; null starts it once the host is up.",
+        "A regular expression the host's log must match before the client starts, for a late joiner; null starts it once the host is up. Default null.",
       ),
     lateWait: z
       .number()
       .positive()
-      .describe('Seconds to wait for the late pattern before the run fails.'),
+      .default(120)
+      .describe('Seconds to wait for the late pattern before the run fails. Default 120.'),
     covers: z
       .array(z.string())
       .default([])
@@ -151,13 +155,7 @@ export function scenarioRecipes({ ws }: Pick<Context, 'ws'>): Record<string, Rec
       { manifest: profile.manifest, problems },
     )
   }
-  const problems = parsed.error.issues.map((issue) => {
-    const message = issue.message.replace(
-      /^Invalid input: expected (\w+), received undefined$/u,
-      'missing (a $1)',
-    )
-    return issue.path.length === 0 ? message : `${issue.path.map(String).join('.')}: ${message}`
-  })
+  const problems = schemaProblems(parsed.error.issues)
   throw new ToolError(
     'SCENARIO_INVALID',
     `${profile.manifest} has entries that don't match the recipe schema (scenario register --help lists its fields): ${problems.join('; ')}.`,
@@ -181,16 +179,7 @@ export function resolveRecipe(ctx: Context, name: string): Recipe & { adHoc?: tr
     const path = relative(ctx.ws.root, localPath(ctx.ws, script, true))
     if (path === config(ctx.ws).scenarios?.runner)
       throw new ToolError('SCENARIO_NOT_FOUND', `${name} is the runner, not a driver.`)
-    return {
-      script: path,
-      args: adHocArgs,
-      alone: false,
-      early: 0,
-      late: null,
-      lateWait: 120,
-      covers: [],
-      adHoc: true,
-    }
+    return { ...recipeSchema.parse({ script: path, args: adHocArgs, alone: false }), adHoc: true }
   }
   throw new ToolError(
     'SCENARIO_NOT_FOUND',

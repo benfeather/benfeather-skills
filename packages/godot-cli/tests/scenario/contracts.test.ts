@@ -158,3 +158,25 @@ it('scenario register writes a manifest the format check accepts', async () => {
   const check = await execute('format', { files: [manifest], check: true }, f.ws.root)
   expect(check.ok).toBe(true)
 })
+
+it('scenario register fills the fields a recipe leaves out as a driver path plays them', async () => {
+  const f = setup({
+    'tests/scenarios/example.gd': 'extends Node\n',
+    'tests/scenarios/recipes.json': '{}\n',
+  })
+  const ctx = { ws: f.ws, env: process.env, signal: new AbortController().signal }
+  const { adHoc: _, args: __, ...unregistered } = resolveRecipe(ctx, 'tests/scenarios/example.gd')
+  const recipe = { script: 'tests/scenarios/example.gd', args: [], alone: false }
+  const result = await execute('scenario register', { name: 'example', recipe }, f.ws.root)
+  expect(result.ok).toBe(true)
+  expect(resolveRecipe(ctx, 'example')).toEqual({ ...unregistered, ...recipe })
+})
+
+it("scenario register's refusal names the path of each recipe field it refuses", async () => {
+  const f = setup({ 'tests/scenarios/recipes.json': '{}\n' })
+  const recipe = { args: [], alone: false, lateWait: 'soon' }
+  const result = await execute('scenario register', { name: 'example', recipe }, f.ws.root)
+  expect(result.error?.code).toBe('INVALID_ARGUMENT')
+  expect(result.error?.message).toContain('recipe.script')
+  expect(result.error?.message).toContain('recipe.lateWait')
+})
