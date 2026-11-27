@@ -5,7 +5,10 @@ import { afterEach, expect, it } from 'vitest'
 
 import type { Context } from '../../src/core/operations.ts'
 import { importProject } from '../../src/engine/godot.ts'
-import { changedPostImportScripts } from '../../src/import/post-import-scripts.ts'
+import {
+  changedPostImportScripts,
+  recordPostImportScripts,
+} from '../../src/import/post-import-scripts.ts'
 import { planImport } from '../../src/import/run.ts'
 import { cache, fakeEngine } from '../support/fake-engine.ts'
 import { fixture, isolation } from '../support/fixtures.ts'
@@ -56,6 +59,20 @@ it('a script with no recorded hash counts as changed, with every source that use
   expect(changedPostImportScripts(f.ws)).toEqual([
     { script, sources: expect.arrayContaining(['walk.fbx', 'art/idle.fbx']) as unknown },
   ])
+})
+
+it('a change to a file the script preloads, directly or through a helper, changes the script', () => {
+  const f = checkout()
+  f.write(
+    'legs_import.gd',
+    'extends EditorScenePostImport\nconst Bones = preload("lib/bones.gd")\n',
+  )
+  f.write('lib/bones.gd', 'const Names = preload("res://lib/names.gd")\n')
+  f.write('lib/names.gd', 'const LEFT := "L"\n')
+  recordPostImportScripts(f.ws)
+  expect(changedPostImportScripts(f.ws)).toEqual([])
+  f.write('lib/names.gd', 'const LEFT := "Left"\n')
+  expect(changedPostImportScripts(f.ws).map((change) => change.script)).toEqual([script])
 })
 
 it("a warm cache's import plan reimports the sources of a changed script, and no others", () => {

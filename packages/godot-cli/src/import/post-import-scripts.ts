@@ -1,7 +1,7 @@
 // Post-import scripts: an EditorScenePostImport a .import file names in import_script/path. Godot
 // keys a reimport on the source and its .import params, never the script's contents, so godot-dev
-// records each script's hash at an import and reimports the sources whose script changed since,
-// however it changed (pulled, merged or edited in place).
+// records each script's hash, its preloads' included, at an import and reimports the sources whose
+// script changed since, however it changed (pulled, merged or edited in place).
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -11,8 +11,12 @@ import { z } from 'zod'
 
 import { hiddenFromImport } from '../change/place.ts'
 import { stateFolder } from '../core/context.ts'
+import { preloadClosure } from './script-preloads.ts'
 
-/** A post-import script whose contents differ from its last import's, and the sources using it. */
+/**
+ * A post-import script whose contents, or a file it preloads, differ from its last import's, and
+ * the sources using it.
+ */
 export type ScriptChange = {
   /** The script, as the .import files name it (res://...). */
   readonly script: string
@@ -39,11 +43,17 @@ function scriptUsers(ws: Workspace): Map<string, string[]> {
   return users
 }
 
-/** The script's sha256, or 'missing' when the checkout lacks it. */
-function hashOf(root: string, script: string): string {
-  const file = join(root, script.slice('res://'.length))
+/**
+ * The sha256 of the script and, by path, each file it preloads (preloadClosure), so editing a
+ * helper it preloads changes it too; 'missing' when the checkout lacks the script.
+ */
+function hashOf(ws: Workspace, script: string): string {
+  const file = join(ws.root, script.slice('res://'.length))
   if (!existsSync(file)) return 'missing'
-  return createHash('sha256').update(readFileSync(file)).digest('hex')
+  const hash = createHash('sha256').update(readFileSync(file))
+  for (const path of preloadClosure(ws, script))
+    hash.update(`\0${path}\0`).update(readFileSync(join(ws.root, path.slice('res://'.length))))
+  return hash.digest('hex')
 }
 
 /** The hashes recorded at a checkout's last import; none when it has no readable record. */
@@ -71,7 +81,7 @@ export function changedPostImportScripts(
 ): ScriptChange[] {
   const hashes = recorded(recordRoot)
   return [...scriptUsers(ws)]
-    .filter(([script]) => hashes[script] !== hashOf(ws.root, script))
+    .filter(([script]) => hashes[script] !== hashOf(ws, script))
     .map(([script, sources]) => ({ script, sources }))
 }
 
@@ -83,7 +93,7 @@ export function changedPostImportScripts(
  */
 export function recordPostImportScripts(ws: Workspace): void {
   const hashes = Object.fromEntries(
-    [...scriptUsers(ws).keys()].map((script) => [script, hashOf(ws.root, script)]),
+    [...scriptUsers(ws).keys()].map((script) => [script, hashOf(ws, script)]),
   )
   const path = recordPath(ws.root)
   mkdirSync(dirname(path), { recursive: true })
