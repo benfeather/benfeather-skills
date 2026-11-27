@@ -14,11 +14,11 @@ export function checkout(name = 'repo'): { ws: Workspace; close: () => void } {
   const root = mkdtempSync(join(base, `${name}-`))
   const ws: Workspace = {
     root,
+    gitRoot: null,
     commonDir: join(root, '.git'),
     mainRoot: root,
     isWorktree: false,
     state: join(root, '.tmp/dev-runtime'),
-    hasGit: false,
   }
   return {
     ws,

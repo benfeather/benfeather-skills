@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 
 import { afterEach } from 'vitest'
 
-import { cleanEnv, ToolError, type Workspace } from '../src/index.ts'
+import { cleanEnv, gitPlace, ToolError, type Workspace } from '../src/index.ts'
 import { checkout } from './fixtures.ts'
 
 /** A scratch repository: its workspace, git in it, and file edits. */
@@ -46,7 +46,7 @@ export function plainFolder(): Workspace {
 export function repo(files?: Readonly<Record<string, string>>): Repo {
   const made = checkout('git')
   closers.push(made.close)
-  const ws: Workspace = { ...made.ws, hasGit: true }
+  const ws: Workspace = { ...made.ws, gitRoot: made.ws.root }
   const git = (args: readonly string[], env: Readonly<Record<string, string>> = {}) =>
     runGit(ws.root, args, env)
   const write = (path: string, text: string) => {
@@ -78,6 +78,12 @@ export function repo(files?: Readonly<Record<string, string>>): Repo {
     },
     commit,
   }
+}
+
+/** The workspace of the repository's folder at `path`, its git facts as git gives them. */
+export function folderOf(r: Repo, path: string): Workspace {
+  const root = join(r.ws.root, path)
+  return { ...r.ws, root, ...gitPlace(root) }
 }
 
 /** The ToolError `act` throws; fails the test when it throws none. */

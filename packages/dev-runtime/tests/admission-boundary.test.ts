@@ -16,7 +16,7 @@ const child = `
 import { admit } from ${source('admission.ts')}
 import { localMachine } from ${source('local-machine.ts')}
 const root = process.argv[2] ?? ''
-const ws = { root, commonDir: root, mainRoot: root, isWorktree: false, state: root, hasGit: false }
+const ws = { root, gitRoot: null, commonDir: root, mainRoot: root, isWorktree: false, state: root }
 const floor = { floorGB: 0, setting: 'none', advice: '' }
 const engine = { render: 'headless', memory: { claimBytes: 2 ** 30, limitBytes: 2 ** 30, setting: 'none' } }
 const inside = { env: process.env, machine: localMachine(), owner: 'test', floor, waitMs: 0 }

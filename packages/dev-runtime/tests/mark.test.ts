@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 
 import { changeSet, type ChangeSet, type Mark, mark, readMark } from '../src/index.ts'
-import { plainFolder, refusal, repo } from './git-fixture.ts'
+import { folderOf, plainFolder, refusal, repo } from './git-fixture.ts'
 
 const paths = (set: ChangeSet) => set.paths.map((change) => change.path)
 
@@ -147,7 +147,7 @@ it("an unpopulated submodule's gitlink moving in the index changes its mark", ()
 
 it('marks of a workspace in a subfolder of its repository name its paths from its own folder', () => {
   const r = repo({ 'game/a.gd': 'a\n', 'tools/notes.md': 'n\n' })
-  const ws = { ...r.ws, root: join(r.ws.root, 'game'), hasGit: false }
+  const ws = folderOf(r, 'game')
   r.write('game/a.gd', 'b\n')
   const before = mark(ws)
   expect(before.head).toBe(r.git(['rev-parse', 'HEAD']))

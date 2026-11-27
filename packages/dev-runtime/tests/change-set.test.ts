@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
 
 import { changeSet, type ChangeSet, type ChangeSource } from '../src/index.ts'
-import { plainFolder, refusal, repo, type Repo } from './git-fixture.ts'
+import { folderOf, plainFolder, refusal, repo, type Repo } from './git-fixture.ts'
 
 /** Each listed path with its difference, and a rename's old path. */
 const listed = (set: ChangeSet) =>
@@ -254,7 +254,8 @@ it('a ref naming no commit, a folder with no git and a git failure are refused w
   const plain = refusal(() => changeSet(plainFolder(), { kind: 'uncommitted' }))
   expect(plain.code).toBe('NOT_A_CHECKOUT')
   expect(plain.message).toMatch(/; run/u)
-  const broken = refusal(() => changeSet({ ...plainFolder(), hasGit: true }, { kind: 'staged' }))
+  const folder = plainFolder()
+  const broken = refusal(() => changeSet({ ...folder, gitRoot: folder.root }, { kind: 'staged' }))
   expect(broken.code).toBe('GIT_FAILED')
   expect(broken.message).toMatch(/; fix/u)
 })
@@ -286,7 +287,7 @@ it("an unpopulated submodule's gitlink is listed against the working tree as the
 
 it('a workspace in a subfolder of its repository lists from its own folder, nothing outside it', () => {
   const r = repo({ 'game/a.gd': 'a\n', 'game/old.gd': 'old\n', 'tools/notes.md': 'n\n' })
-  const ws = { ...r.ws, root: join(r.ws.root, 'game'), hasGit: false }
+  const ws = folderOf(r, 'game')
   const first = r.git(['rev-parse', 'HEAD'])
   r.write('game/a.gd', 'b\n')
   r.write('game/new.gd', 'new\n')
@@ -307,6 +308,6 @@ it('a workspace in a subfolder of its repository lists from its own folder, noth
 it('a folder its repository ignores is no checkout, so its change is refused', () => {
   const r = repo({ '.gitignore': 'build/\n' })
   r.write('build/out.txt', 'out\n')
-  const ws = { ...r.ws, root: join(r.ws.root, 'build'), hasGit: false }
+  const ws = folderOf(r, 'build')
   expect(refusal(() => changeSet(ws, { kind: 'uncommitted' })).code).toBe('NOT_A_CHECKOUT')
 })

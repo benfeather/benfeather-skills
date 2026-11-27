@@ -6,16 +6,22 @@ import { join } from 'node:path'
 import { git } from './git.ts'
 
 /**
- * A checkout: its root, its git directories, the main checkout its worktrees share, and the tool's
- * state folder in it (`.tmp/<tool>`), where jobs and logs go.
+ * A checkout: its root, the git checkout tracking it, its git directories, its copy in the main
+ * checkout its worktrees share, and the tool's state folder in it (`.tmp/<tool>`), where jobs and
+ * logs go.
  */
 export interface Workspace {
   readonly root: string
+  /**
+   * The root of the git checkout that tracks this folder: `root` itself, or a folder holding it
+   * when the project lies in a subfolder of its repository. Null when git doesn't track it.
+   */
+  readonly gitRoot: string | null
   readonly commonDir: string
+  /** This folder's copy in the main checkout: `root` itself outside a worktree. */
   readonly mainRoot: string
   readonly isWorktree: boolean
   readonly state: string
-  readonly hasGit: boolean
 }
 
 /**
@@ -40,12 +46,14 @@ export function files(ws: Workspace, prefixes: readonly string[] = []): string[]
       else entries.push(path)
     }
   }
-  if (!ws.hasGit) scan('')
+  if (ws.gitRoot === null) scan('')
   return [
     ...new Set(
-      ws.hasGit
-        ? git(ws.root, ['ls-files', '-z', '--cached', '--others', '--exclude-standard']).split('\0')
-        : entries,
+      ws.gitRoot === null
+        ? entries
+        : git(ws.root, ['ls-files', '-z', '--cached', '--others', '--exclude-standard']).split(
+            '\0',
+          ),
     ),
   ]
     .filter(

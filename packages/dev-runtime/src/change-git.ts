@@ -54,10 +54,7 @@ export function gitOut(ws: Workspace, args: readonly string[], index = false): s
  * that doesn't ignore it. A change set lists paths from that folder, and nothing outside it.
  */
 export function inRepository(ws: Workspace): boolean {
-  if (ws.hasGit) return true
-  if (!existsSync(ws.root)) return false
-  const inside = gitRun(ws, ['rev-parse', '--is-inside-work-tree'])
-  return inside.ok && inside.out.trim() === 'true' && !gitRun(ws, ['check-ignore', '-q', '.']).ok
+  return ws.gitRoot !== null
 }
 
 /**

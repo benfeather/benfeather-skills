@@ -4,9 +4,9 @@
 
 import { mkdirSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 
-import { git, type Workspace } from 'dev-runtime'
+import { git, gitPlace, type Workspace } from 'dev-runtime'
 
 /** The folder of a checkout's blender-dev state: its jobs and run logs. */
 const stateOf = (root: string) => join(root, '.tmp', 'blender-dev')
@@ -18,11 +18,11 @@ function looseWorkspace(): Workspace {
   mkdirSync(root, { recursive: true })
   return {
     root,
+    gitRoot: null,
     commonDir: join(root, '.git'),
     mainRoot: root,
     isWorktree: false,
     state: stateOf(root),
-    hasGit: false,
   }
 }
 
@@ -37,15 +37,5 @@ export function checkout(cwd = process.cwd()): Workspace {
   } catch {
     return looseWorkspace()
   }
-  const commonDir = realpathSync(resolve(root, git(root, ['rev-parse', '--git-common-dir'])))
-  const listed = git(root, ['worktree', 'list', '--porcelain']).split('\n')[0] ?? ''
-  const mainRoot = realpathSync(listed.slice('worktree '.length) || root)
-  return {
-    root,
-    commonDir,
-    mainRoot,
-    isWorktree: root !== mainRoot,
-    state: stateOf(root),
-    hasGit: true,
-  }
+  return { root, ...gitPlace(root), state: stateOf(root) }
 }
