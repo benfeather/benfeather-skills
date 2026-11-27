@@ -38,8 +38,9 @@ function sweepTrees(base: string): void {
  * result and error name the checkout's paths, not the tree's, and the tree goes once it ends,
  * however it ends; one a killed gate left goes at the next gate.
  *
- * @throws ToolError PROJECT_IN_SUBFOLDER for a project in a subfolder of its repository (#321), and
- *   GIT_FAILED naming git's words and the fix when the tree can't be built.
+ * @throws ToolError PROJECT_IN_SUBFOLDER for a project in a subfolder of its repository (out of
+ *   scope; see AGENTS.md), and GIT_FAILED naming git's words and the fix when the tree can't be
+ *   built.
  */
 export async function onStagedTree(
   ws: Workspace,

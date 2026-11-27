@@ -68,7 +68,7 @@ export function subfolderRefusal(ws: Workspace, what: string, instead = ''): Too
   if (ws.gitRoot === null || ws.gitRoot === ws.root) return undefined
   return new ToolError(
     'PROJECT_IN_SUBFOLDER',
-    `${what} needs the project at its repository's root, and this one lies in ${projectFolder(ws)}/ of ${ws.gitRoot}: godot-dev does not support a project in a subfolder of its repository yet (benfeather/dotfiles#321).${instead === '' ? '' : ` ${instead}`}`,
+    `${what} needs the project at its repository's root, and this one lies in ${projectFolder(ws)}/ of ${ws.gitRoot}: godot-dev does not support a project in a subfolder of its repository; run plain godot there.${instead === '' ? '' : ` ${instead}`}`,
     { gitRoot: ws.gitRoot, projectFolder: projectFolder(ws) },
   )
 }
