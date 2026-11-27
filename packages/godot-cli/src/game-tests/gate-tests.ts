@@ -50,7 +50,7 @@ define({
         .min(1)
         .optional()
         .describe(
-          "Run only the test functions whose names contain this text (GUT's -gunit_test_name, which matches part of a name: test_jump runs test_jump_twice too), in those of the tests picked by names, changed or since that declare one (a func test_… in the file, inner classes' too): test player_movement --test test_jump. The result's note says how many files ran. A name no picked file declares fails NO_TESTS before any run, naming the functions they declare. Not with the profile's tests.command, which runs its own tests.",
+          "Run only the test functions whose names contain this text (GUT's -gunit_test_name, which matches part of a name: test_jump runs test_jump_twice too), in those of the tests picked by names, changed or since that have one (a func test_… in the file, inner classes' too, or in a script under the project it extends, by path or class_name, transitively): test player_movement --test test_jump. The result's note says how many files ran. A name no picked file has fails NO_TESTS before any run, naming the functions they have. Not with the profile's tests.command, which runs its own tests.",
         ),
     })
     .strict(),

@@ -47,6 +47,20 @@ it.skipIf(!isolation)(
 )
 
 it.skipIf(!isolation)(
+  'runs a file whose matching function is inherited from a base script',
+  async () => {
+    const { f, gutRuns } = withTests()
+    f.write('tests/base/shared_base.gd', testFile('test_one'))
+    f.write('tests/heir_test.gd', 'extends "base/shared_base.gd"\n')
+    const run = await execute('test', { names: ['heir'], test: 'test_one' }, f.ws.root)
+    expect(run.error).toBeNull()
+    expect(caseNames(run.data, true)).toEqual(['heir_test'])
+    expect(gutRuns().join('\n')).toContain('heir_test.gd')
+  },
+  60_000,
+)
+
+it.skipIf(!isolation)(
   'a name no function of the files matches fails before any run, naming the functions there are',
   async () => {
     const { f, gutRuns } = withTests()
