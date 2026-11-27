@@ -1,6 +1,7 @@
 // On the real engine: a post-import script's output follows a helper it preloads, so editing the
 // helper alone has import reimport the scene, which Godot's own staleness check never would; and a
-// script that returns null or throws leaves the old scene and the script pending.
+// script that returns null or throws leaves the old scene and the script pending; and the game's
+// autoloads neither join a hook's dependencies nor fail its import.
 import { expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
@@ -143,6 +144,55 @@ it.skipIf(!canRun).each(ineligibleHooks)(
     expect(failed.error?.message).toContain(importScript)
     expect(failed.error?.message).toContain(problem)
     expect(importedTags(f.ws.root)).toEqual(['first_tag'])
+    expect(importReadiness(f.ws)).toMatchObject({ ready: false, postImportScripts: [importScript] })
+  },
+  120_000,
+)
+
+// The game's autoload, which the resolver must not run: it preloads a script no hook names.
+const withAutoload = (manager: string) => ({
+  ...project,
+  'project.godot': 'config_version=5\n\n[autoload]\n\nGameManager="*res://game/manager.gd"\n',
+  'game/manager.gd': manager,
+  'game/levels.gd': 'const FIRST := "start"\n',
+})
+
+it.skipIf(!canRun)(
+  "an autoload's preloads join no hook's dependencies",
+  async () => {
+    const f = fixtures(
+      withAutoload('extends Node\n\nconst Levels = preload("res://game/levels.gd")\n'),
+    )
+    expect((await execute('import', {}, f.ws.root)).error).toBeNull()
+    f.write('game/levels.gd', 'const FIRST := "moved"\n')
+    expect(importReadiness(f.ws)).toMatchObject({ ready: true })
+  },
+  120_000,
+)
+
+it.skipIf(!canRun)(
+  'an autoload that logs an error leaves the import passing',
+  async () => {
+    const f = fixtures(
+      withAutoload('extends Node\n\n\nfunc _ready() -> void:\n\tpush_error("no steam")\n'),
+    )
+    expect((await execute('import', {}, f.ws.root)).error).toBeNull()
+    expect(importedTags(f.ws.root)).toEqual(['first_tag'])
+    expect(importReadiness(f.ws)).toMatchObject({ ready: true })
+  },
+  120_000,
+)
+
+it.skipIf(!canRun)(
+  'a post-import hook that names an autoload fails the import, naming the autoload',
+  async () => {
+    const f = fixtures({
+      ...withAutoload('extends Node\n\nconst TAG := "managed"\n'),
+      'legs_import.gd': postImport(['\tscene.set_meta(&"tag", GameManager.TAG)', '\treturn scene']),
+    })
+    const failed = await execute('import', {}, f.ws.root)
+    expect(failed.error).toMatchObject({ code: 'IMPORT_FAILED' })
+    expect(failed.error?.message).toContain('autoload GameManager')
     expect(importReadiness(f.ws)).toMatchObject({ ready: false, postImportScripts: [importScript] })
   },
   120_000,
