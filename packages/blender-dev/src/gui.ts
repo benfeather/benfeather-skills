@@ -1,8 +1,8 @@
 // GUI Blender, as the MCP add-on needs it: started by a detached supervisor that waits its turn for
 // a slot of the repository's pool and the GUI's claim of the engine memory, then runs Blender under
-// no memory cap, whose kill would lose unsaved work; Blender holds both until it quits. Blender
-// opens on a private Xvfb display (gui-display.ts), or with --desktop on the desktop's own. It takes
-// no GPU lease: it would hold it for hours.
+// no memory cap, whose kill would lose unsaved work; Blender holds both until it quits. On Linux
+// Blender opens on a private Xvfb display (gui-display.ts); elsewhere on the login session's own. It
+// takes no GPU lease: it would hold it for hours.
 //
 // `gui` returns once the add-on answers on the port, reusing a session already answering there,
 // and records what it starts so `gui stop` closes only those.
@@ -30,14 +30,10 @@ import { probe, type BlenderSession } from './mcp.ts'
 /** How long `gui` waits for the add-on to answer, slot wait included, without --timeout. */
 export const defaultGuiTimeoutS = 120
 
-/**
- * What `gui` asks for: a port, a file to open in a Blender it starts, whether that Blender opens on
- * the desktop's display rather than a private one, and how long to wait.
- */
+/** What `gui` asks for: a port, a file to open in a Blender it starts, and how long to wait. */
 export interface GuiOptions {
   readonly port: number
   readonly file?: string
-  readonly desktop?: boolean
   readonly timeoutS: number
 }
 
@@ -75,19 +71,6 @@ function ready(
     version: session.version,
     ...(note === undefined ? {} : { note }),
   }
-}
-
-/**
- * NO_DISPLAY unless Blender's window has a display: on Linux, the Wayland or X one the environment
- * names; macOS's is the login session's own, named by no variable.
- */
-function requireDisplay(env: Readonly<Record<string, string | undefined>>): void {
-  if (process.platform !== 'linux') return
-  if ((env['WAYLAND_DISPLAY'] ?? '') !== '' || (env['DISPLAY'] ?? '') !== '') return
-  throw new ToolError(
-    'NO_DISPLAY',
-    'No display: neither WAYLAND_DISPLAY nor DISPLAY is set, so GUI Blender has nowhere to open. Set them from the desktop session (`systemctl --user show-environment` lists them), or render headless with `blender-dev run --gpu script.py`.',
-  )
 }
 
 /** The last lines of `log`, or a note that it is empty. */
@@ -129,7 +112,7 @@ function timeoutError(
   if (statusOf(request) === null)
     return new ToolError(
       'GUI_TIMEOUT',
-      `GUI Blender started but hadn't opened its window and run its startup script after ${s} s, ${fate}. ${request.desktop === true ? 'A locked desktop whose monitors sleep gives a new window no output: drop --desktop to open on a private display, or unlock the screen and start again.' : 'Pass --timeout SECONDS to wait longer, or render headless (blender-dev run --gpu script.py).'} Its log ends:\n${tail(record.log)}`,
+      `GUI Blender started but hadn't opened its window and run its startup script after ${s} s, ${fate}. Pass --timeout SECONDS to wait longer, or render headless (blender-dev run --gpu script.py). Its log ends:\n${tail(record.log)}`,
     )
   return new ToolError(
     'ADDON_NOT_CONNECTING',
@@ -310,10 +293,9 @@ const thisCaller = () => ({ caller: process.pid, callerIdentity: processIdentity
 function startOn(session: Readonly<Session>, ws: Workspace, options: Readonly<GuiOptions>): Start {
   const { port } = options
   const blender = findBlender(session.env)
-  // Xvfb is Linux's: elsewhere Blender opens on the desktop.
-  const desktop = options.desktop === true || process.platform !== 'linux'
-  if (desktop) requireDisplay(session.env)
-  else requireXvfb(session.env)
+  // Xvfb is Linux's: elsewhere Blender opens on the login session's own display.
+  const nativeDisplay = process.platform !== 'linux'
+  if (!nativeDisplay) requireXvfb(session.env)
   const dir = join(ws.state, 'gui')
   mkdirSync(dir, { recursive: true })
   const id = crypto.randomUUID()
@@ -322,7 +304,7 @@ function startOn(session: Readonly<Session>, ws: Workspace, options: Readonly<Gu
     blender: blender.path,
     ...(options.file === undefined ? {} : { file: resolve(session.cwd, options.file) }),
     port,
-    ...(desktop ? { desktop: true } : {}),
+    ...(nativeDisplay ? { nativeDisplay: true } : {}),
     status: join(dir, `${id}.status.json`),
     marker: join(dir, `${id}.started.json`),
     log: runLog(ws, 'gui'),

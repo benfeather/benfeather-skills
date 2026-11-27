@@ -48,7 +48,7 @@ export function execute(port: number, code: string, timeoutMs = 3000): Promise<A
 }
 
 /** Whether `value` is a JSON object, whose fields can be read. */
-export const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** The answer in `bytes`, up to the first NUL. */

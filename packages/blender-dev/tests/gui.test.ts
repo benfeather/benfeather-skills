@@ -13,8 +13,8 @@ import { holdPool, slotsHeld as pool } from './held.ts'
 
 type Session = ReturnType<typeof gui>
 
-// Xvfb, and the display variables a Linux desktop sets, are Linux's: elsewhere Blender opens on the
-// login session's own display, so the tests of the private display and of a missing one skip.
+// Xvfb is Linux's: elsewhere Blender opens on the login session's own display, so the tests of the
+// private display skip.
 const linux = process.platform === 'linux'
 
 const servers: Awaited<ReturnType<typeof replyOn>>[] = []
@@ -99,38 +99,24 @@ describe('GUI Blender beside other sessions, and failing', () => {
     expect(pool(ws).held).toBe(0)
   })
 
-  it.skipIf(!linux)(
-    'fails NO_DISPLAY on the desktop without one, and BLENDER_NOT_FOUND without Blender',
-    async () => {
-      const s = gui('listen', { DISPLAY: undefined, WAYLAND_DISPLAY: undefined })
-      const port = await freePort()
-      const options = { port, desktop: true, timeoutS: 2 }
-      await expect(launchGui(s, checkout(s.cwd), options)).rejects.toMatchObject({
-        code: 'NO_DISPLAY',
-      })
-      const none = { ...s, env: { ...s.env, BLENDER: join(s.cwd, 'no-blender'), PATH: '' } }
-      await expect(launchGui(none, checkout(s.cwd), { port, timeoutS: 2 })).rejects.toMatchObject({
-        code: 'BLENDER_NOT_FOUND',
-      })
-    },
-  )
+  it.skipIf(!linux)('fails BLENDER_NOT_FOUND without Blender', async () => {
+    const s = gui('listen')
+    const port = await freePort()
+    const none = { ...s, env: { ...s.env, BLENDER: join(s.cwd, 'no-blender'), PATH: '' } }
+    await expect(launchGui(none, checkout(s.cwd), { port, timeoutS: 2 })).rejects.toMatchObject({
+      code: 'BLENDER_NOT_FOUND',
+    })
+  })
 })
 
 describe("GUI Blender's display", () => {
-  it.skipIf(!linux)(
-    'opens on the desktop with --desktop, and on a private display without one',
-    async () => {
-      const s = gui('listen', { DISPLAY: ':7', WAYLAND_DISPLAY: undefined })
-      const ws = checkout(s.cwd)
-      const [desktop, own] = [await freePort(), await freePort()]
-      started.push({ s, port: desktop }, { s, port: own })
-      await launchGui(s, ws, { port: desktop, desktop: true, timeoutS: 20 })
-      expect(await execute(desktop, 'x')).toMatchObject({ result: { display: ':7|unset' } })
-      const bare = { ...s, env: { ...s.env, DISPLAY: undefined } }
-      await launchGui(bare, ws, { port: own, timeoutS: 20 })
-      expect(await execute(own, 'x')).toMatchObject({ result: { display: ':99|' } })
-    },
-  )
+  it.skipIf(!linux)("opens on its private display even where the desktop's is set", async () => {
+    const s = gui('listen', { DISPLAY: ':7', WAYLAND_DISPLAY: 'wayland-0' })
+    const port = await freePort()
+    started.push({ s, port })
+    await launchGui(s, checkout(s.cwd), { port, timeoutS: 20 })
+    expect(await execute(port, 'x')).toMatchObject({ result: { display: ':99|' } })
+  })
 
   it.skipIf(!linux)(
     'fails DISPLAY_UNAVAILABLE when Xvfb names no display, closing what it started',

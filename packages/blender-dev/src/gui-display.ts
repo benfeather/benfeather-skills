@@ -17,7 +17,7 @@ export function requireXvfb(env: Readonly<Record<string, string | undefined>>): 
   if (Bun.which('Xvfb', { PATH: env['PATH'] ?? '' }) === null)
     throw new ToolError(
       'DISPLAY_UNAVAILABLE',
-      "Xvfb is not on PATH, and GUI Blender opens on a private Xvfb display. blender-dev's Nix package puts it on its PATH on Linux; otherwise install xorg-server (Xvfb), or pass --desktop to open on the desktop's own display.",
+      "Xvfb is not on PATH, and GUI Blender opens on a private Xvfb display. blender-dev's Nix package puts it on its PATH on Linux; otherwise install xorg-server (Xvfb), or render headless with `blender-dev run --gpu script.py`.",
     )
 }
 

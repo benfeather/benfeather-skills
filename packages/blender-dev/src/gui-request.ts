@@ -4,8 +4,8 @@ export interface GuiRequest {
   readonly blender: string
   readonly file?: string
   readonly port: number
-  /** Open on the desktop's display, not a private Xvfb one. */
-  readonly desktop?: boolean
+  /** Open on the platform's own display: off Linux, where there is no Xvfb. */
+  readonly nativeDisplay?: boolean
   /** Gui_start.py's answer: the add-on listening, or why not. */
   readonly status: string
   /** The supervisor's answer once it holds a slot and Blender starts. */

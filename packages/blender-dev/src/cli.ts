@@ -38,14 +38,13 @@ ${checkLines().join('\n')}
   job cancel ID       stop a job's Blender
   doctor [--port N]   Blender, the memory limits, the slot pool and GPU lease and who holds them,
                 and whether a GUI session's MCP add-on answers on port N (default 9876)
-  gui [--port N] [--desktop] [FILE]   GUI Blender for the MCP add-on, ready once the add-on
-                answers on port N (default 9876): reuses the session already answering there, else
-                starts one on FILE holding a slot and a claim of BLENDER_DEV_GUI_MEMORY_GB (default
-                12) of the engine memory under no cap, on a private Xvfb
-                display drawn by the GPU through Vulkan, or with --desktop on the desktop's own
-                (--timeout: ${defaultGuiTimeoutS} s)
+  gui [--port N] [FILE]   a live GUI Blender for the MCP add-on, only for what a headless run
+                can't give: screenshots of its editors and window, and the user's open session.
+                Ready once the add-on answers on port N (default 9876): reuses the session already
+                answering there, else starts one on FILE holding a slot and a claim of
+                BLENDER_DEV_GUI_MEMORY_GB (default 12) of the engine memory under no cap, on a
+                private Xvfb display drawn by the GPU through Vulkan (--timeout: ${defaultGuiTimeoutS} s)
   gui stop [--port N]     close the GUI Blender blender-dev started on port N, never another
-  gui selftest [--port N] start, reuse and stop a GUI Blender on a free port (or N)
 
 options:
   --json              print the result as JSON: {version, ok, operation, jobId, data, error}

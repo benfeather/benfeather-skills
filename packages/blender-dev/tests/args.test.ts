@@ -67,28 +67,20 @@ describe('the command line', () => {
 })
 
 describe("gui's command line", () => {
-  it("gui, gui stop, gui selftest and doctor take --port, defaulting to the add-on's 9876", () => {
+  it("gui, gui stop and doctor take --port, defaulting to the add-on's 9876", () => {
     const command = (argv: readonly string[]) => parseArguments(argv).command
-    expect(command(['gui'])).toEqual({ kind: 'gui', port: 9876, desktop: false })
+    expect(command(['gui'])).toEqual({ kind: 'gui', port: 9876 })
     expect(command(['gui', '--port', '9877', 'a.blend'])).toEqual({
       kind: 'gui',
       port: 9877,
-      desktop: false,
-      file: 'a.blend',
-    })
-    expect(command(['gui', '--desktop', 'a.blend'])).toEqual({
-      kind: 'gui',
-      port: 9876,
-      desktop: true,
       file: 'a.blend',
     })
     expect(command(['gui', 'stop', '--port', '9877'])).toEqual({ kind: 'gui stop', port: 9877 })
     expect(command(['gui', 'stop'])).toEqual({ kind: 'gui stop', port: 9876 })
-    expect(command(['gui', 'selftest'])).toEqual({ kind: 'gui selftest' })
     expect(command(['doctor', '--port', '9877'])).toEqual({ kind: 'doctor', port: 9877 })
     expect(() => command(['gui', '--port', 'x'])).toThrow(/port number/u)
     expect(() => command(['gui', 'a.blend', 'b.blend'])).toThrow(/one file/u)
     expect(() => command(['gui', 'stop', 'a.blend'])).toThrow(/only --port/u)
-    expect(() => command(['gui', 'stop', '--desktop'])).toThrow(/only --port/u)
+    expect(() => command(['gui', '--open'])).toThrow(/one file/u)
   })
 })

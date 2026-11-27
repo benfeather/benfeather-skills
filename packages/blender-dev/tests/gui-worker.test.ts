@@ -26,10 +26,10 @@ afterEach(() => {
 })
 
 describe('the GUI supervisor', () => {
-  it('draws with Vulkan off the desktop, logs at info, and not Vulkan on it', async () => {
+  it('draws with Vulkan on the private display, logs at info, and not Vulkan on a native one', async () => {
     const base = await request('blender', scratch())
     expect(guiCommand(base)).toEqual(expect.arrayContaining(['--gpu-backend', '--log-level']))
-    expect(guiCommand({ ...base, desktop: true })).not.toContain('--gpu-backend')
+    expect(guiCommand({ ...base, nativeDisplay: true })).not.toContain('--gpu-backend')
   })
 
   it('answers in the status file when the display fails, and runs Blender until it exits', async () => {

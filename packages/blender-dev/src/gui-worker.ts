@@ -38,7 +38,7 @@ export function guiCommand(request: Readonly<GuiRequest>): string[] {
     request.blender,
     '--log-level',
     'info',
-    ...(request.desktop === true ? [] : ['--gpu-backend', 'vulkan']),
+    ...(request.nativeDisplay === true ? [] : ['--gpu-backend', 'vulkan']),
     ...(request.file === undefined ? [] : [request.file]),
     '--python',
     join(pythonDir, 'gui_start.py'),
@@ -55,8 +55,8 @@ type StartedGui = Readonly<{ pid: number; exited: Promise<ProcessResult> }>
 type Supervision = Readonly<{ stop: AbortSignal; opened: (stopDisplay: () => void) => void }>
 
 /**
- * Starts GUI Blender as `request` asks inside `held`, on a private display unless on the desktop,
- * under no memory cap; its marker written as it starts. Resolves once Blender is spawned.
+ * Starts GUI Blender as `request` asks inside `held`, on a private display unless on the native
+ * one, under no memory cap; its marker written as it starts. Resolves once Blender is spawned.
  *
  * @throws ToolError as the display fails; the stop's reason once stopped before Blender starts.
  */
@@ -66,7 +66,7 @@ async function startGui(
   supervision: Supervision,
 ): Promise<StartedGui> {
   const display =
-    request.desktop === true ? undefined : await startDisplay(held.env, `${request.log}.xvfb`)
+    request.nativeDisplay === true ? undefined : await startDisplay(held.env, `${request.log}.xvfb`)
   if (display !== undefined) supervision.opened(display.stop)
   supervision.stop.throwIfAborted()
   const { command, env } = admittedCommand(held, guiCommand(request), {
