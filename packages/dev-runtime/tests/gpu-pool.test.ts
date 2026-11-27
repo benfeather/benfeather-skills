@@ -63,7 +63,6 @@ const turn = (
     timed: options.timed === true,
     engines: [],
     readsImport: false,
-    queue: 'wait',
     inside: root(options.waitMs ?? 60_000),
   })
 

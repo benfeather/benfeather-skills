@@ -1,4 +1,4 @@
-// A started holder (play's game, an editor, Blender's GUI) as a reader in another pid namespace
+// A started holder (an editor, Blender's GUI) as a reader in another pid namespace
 // sees it once the tool that admitted it has stopped beating its records: live while it runs, and
 // given back once it exits.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -19,19 +19,18 @@ afterEach(async () => {
   }
 })
 
-/** A game, as play starts one: a process that runs until it is killed. */
+/** An editor, as a started holder: a process that runs until it is killed. */
 function startGame(): Bun.Subprocess {
   const game = Bun.spawn(['sleep', '30'])
   games.push(game)
   return game
 }
 
-/** Play's run: one engine, registered at once, held by the process its launch starts. */
-const played = (): Run & Readonly<{ holder: 'started' }> => ({
-  operation: 'play',
+/** An editor's run: one engine, held by the process its launch starts. */
+const editorRun = (): Run & Readonly<{ holder: 'started' }> => ({
+  operation: 'editor',
   engines: [headless()],
   readsImport: false,
-  queue: 'never',
   holder: 'started',
   inside: caller(),
 })
@@ -58,7 +57,7 @@ function seenFromElsewhere(files: readonly string[]): void {
 it("a started process's grants stay live to a reader in another pid namespace for as long as it runs (#291)", async () => {
   const ws = scratch()
   const game = startGame()
-  await admit(ws, played(), () => Promise.resolve({ pid: game.pid }))
+  await admit(ws, editorRun(), () => Promise.resolve({ pid: game.pid }))
   const [slots, memory] = folders(ws)
   seenFromElsewhere(recordFiles(ws))
   const look = () => [...reap(String(slots)), ...reap(String(memory))]
@@ -71,7 +70,7 @@ it("a started process's grants stay live to a reader in another pid namespace fo
 it("a started process's grants are given back once it exits, also to a reader in another pid namespace (#291)", async () => {
   const ws = scratch()
   const game = startGame()
-  await admit(ws, played(), () => Promise.resolve({ pid: game.pid }))
+  await admit(ws, editorRun(), () => Promise.resolve({ pid: game.pid }))
   const files = recordFiles(ws)
   seenFromElsewhere(files)
   game.kill()

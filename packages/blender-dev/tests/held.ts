@@ -37,7 +37,6 @@ export async function hold(ws: Workspace, run: HeldRun, inside?: Admission): Pro
   const declared = {
     engines: [],
     readsImport: false,
-    queue: 'wait',
     ...run,
     inside: inside ?? blenderCaller(ws, { env: process.env, machine: testMachine() }),
   } as const

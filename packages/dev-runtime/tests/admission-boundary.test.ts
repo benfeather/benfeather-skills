@@ -1,5 +1,5 @@
 // Admission across a process boundary: a child started through the spawner admits inside its
-// parent's admission; play's process holds what it registered until it exits (ADR 0005); and the
+// parent's admission; a started holder's process holds what it registered until it exits; and the
 // card's probe is killed at its bound however it treats SIGTERM.
 import { readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 
 import { admit, poolDirectory, runAdmitted, type Workspace } from '../src/index.ts'
-import { caller, headless, parked, pools, scratch, type CallRun } from './admission-support.ts'
+import { caller, headless, pools, scratch, type CallRun } from './admission-support.ts'
 
 const source = (file: string): string => JSON.stringify(join(import.meta.dirname, '../src', file))
 
@@ -20,7 +20,7 @@ const ws = { root, gitRoot: null, commonDir: root, mainRoot: root, isWorktree: f
 const floor = { floorGB: 0, setting: 'none', advice: '' }
 const engine = { render: 'headless', memory: { claimBytes: 2 ** 30, limitBytes: 2 ** 30, setting: 'none' } }
 const inside = { env: process.env, machine: localMachine(), owner: 'test', floor, waitMs: 0 }
-const run = { operation: 'nested', engines: [engine], readsImport: false, queue: 'wait', inside }
+const run = { operation: 'nested', engines: [engine], readsImport: false, inside }
 await admit(ws, run, (held) => Promise.resolve(console.log(JSON.stringify({ waitedMs: held.waitedMs }))))
 `
 
@@ -28,7 +28,6 @@ const oneEngine = (inside: CallRun['inside']): CallRun => ({
   operation: 'agent run',
   engines: [headless()],
   readsImport: false,
-  queue: 'wait',
   inside,
 })
 
@@ -53,22 +52,12 @@ it("a process started through the spawner admits inside its parent's admission, 
   expect(JSON.parse(result.output)).toEqual({ waitedMs: 0 })
 })
 
-it('play registers over a full pool at once, and later runs wait until its process exits (ADR 0005)', async () => {
+it('a started holder keeps its slot after its launch returns, and later runs wait until its process exits', async () => {
   const ws = scratch()
   const root = caller({ env: { GODOT_DEV_SLOTS: '1' }, rest: { waitMs: 60_000 } })
-  const agent = parked()
-  const agentRun = admit(ws, oneEngine(root), () => agent.wait)
-  await expect.poll(() => pool(ws, 'holders')).toBe(1)
   const game = Bun.spawn(['sleep', '30'])
-  const played = {
-    ...oneEngine(root),
-    operation: 'play',
-    queue: 'never',
-    holder: 'started',
-  } as const
-  await admit(ws, played, () => Promise.resolve({ pid: game.pid }))
-  agent.free()
-  await agentRun
+  const started = { ...oneEngine(root), operation: 'editor', holder: 'started' } as const
+  await admit(ws, started, () => Promise.resolve({ pid: game.pid }))
   let admitted = false
   const later = admit(ws, oneEngine(root), () => {
     admitted = true

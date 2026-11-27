@@ -16,7 +16,6 @@ const capped = (inside: CallRun['inside'], limitBytes: number): CallRun => ({
   operation: 'agent run',
   engines: [{ render: 'headless', memory: { claimBytes: 1, limitBytes, setting: 'the test' } }],
   readsImport: false,
-  queue: 'wait',
   inside,
 })
 
@@ -86,7 +85,6 @@ const leaseTurn = (inside: CallRun['inside']): CallRun => ({
   operation: 'extension op',
   engines: [],
   readsImport: true,
-  queue: 'wait',
   inside,
 })
 
@@ -95,7 +93,6 @@ const drawn: Omit<CallRun, 'inside'> = {
   render: 'gpu',
   engines: [],
   readsImport: true,
-  queue: 'wait',
 }
 
 it("waits for the GPU inside its own checkout lease's turn, setting that lease down meanwhile", async () => {

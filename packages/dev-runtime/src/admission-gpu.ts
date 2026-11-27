@@ -81,8 +81,7 @@ export async function takeGpu(step: AdmissionStep): Promise<GpuTurn> {
   if (parent !== undefined && holdsBelowGpu(step, parent)) throw notInherited(step, parent)
   const sized = await leaseSize(step)
   const pool = gpuPool(timed ? timedSize(sized) : sized, step.place.root)
-  const never = run.queue === 'never'
-  const lease = never ? undefined : step.caller.checkout
+  const lease = step.caller.checkout
   lease?.setDown()
   const grant = await takeGrant(step.ws, { ...step.request, pool, count: timed ? pool.size : 1 })
   try {

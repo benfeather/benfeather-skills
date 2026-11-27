@@ -57,9 +57,9 @@ function checkInsideClaim(step: AdmissionStep, parent: SlotHolder, claimBytes: n
 }
 
 /**
- * The floor step of a run claiming `claimBytes` of memory pool `pool`: none for a run that never
- * queues or one its enclosing claim covers whole; a check at once inside a claim it outgrows; else
- * a bounded wait, the floor checked again once its grants are held.
+ * The floor step of a run claiming `claimBytes` of memory pool `pool`: none for a run its enclosing
+ * claim covers whole; a check at once inside a claim it outgrows; else a bounded wait, the floor
+ * checked again once its grants are held.
  *
  * @throws ToolError LOW_MEMORY, retryable; MEMORY_FLOOR_UNREACHABLE.
  */
@@ -68,7 +68,6 @@ export async function passFloor(
   pool: Pick<Pool, 'directory'>,
   claimBytes: number,
 ): Promise<FloorPassed> {
-  if (step.request.never) return { waitedMs: 0, recheck: false }
   const parent = liveGrant(pool.directory, step.parent?.memory)
   if (parent === undefined) return { waitedMs: await waitForFloor(step), recheck: true }
   if (claimBytes > parent.covers) checkInsideClaim(step, parent, claimBytes)

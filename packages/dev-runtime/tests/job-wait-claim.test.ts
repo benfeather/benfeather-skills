@@ -48,7 +48,6 @@ function insideClaim<T>(ws: ReturnType<typeof withJob>, wait: () => Promise<T>):
     operation: 'test',
     engines: [headless()],
     readsImport: false,
-    queue: 'wait',
   } as const
   return admit(ws, { ...run, inside: caller() }, (held) => {
     Object.assign(process.env, held.env)

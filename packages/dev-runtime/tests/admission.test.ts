@@ -33,7 +33,6 @@ const engineRun = (inside: Run['inside'], extra: Partial<CallRun> = {}): CallRun
   operation: 'test',
   engines: [headless()],
   readsImport: false,
-  queue: 'wait',
   inside,
   ...extra,
 })
@@ -45,7 +44,6 @@ const gpuTurn = (inside: Run['inside'], timed: boolean): CallRun => ({
   timed,
   engines: [],
   readsImport: false,
-  queue: 'wait',
   inside,
 })
 

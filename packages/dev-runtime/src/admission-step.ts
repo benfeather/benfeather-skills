@@ -42,7 +42,6 @@ export function admissionStep(ws: Workspace, run: Run, scope: Scope): AdmissionS
       parent: undefined,
       inClaim: parent?.memory !== undefined,
       waitMs: slotWaitMs(caller.waitMs, caller.env, job),
-      never: run.queue === 'never',
       job,
       log: () => waitLog(job, jobDirectory),
       signal: stopSignal({ signal: caller.signal }, jobDirectory),

@@ -116,7 +116,6 @@ export async function runBlender(
     render: request.gpu ? 'gpu' : 'headless',
     engines: [blenderEngine(ctx.env)],
     readsImport: false,
-    queue: 'wait',
     inside: caller,
   }
   // Its time counts from Blender's start, not from its turn in the queues.

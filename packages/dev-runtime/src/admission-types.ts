@@ -99,8 +99,6 @@ export type Run = Readonly<{
   engines: readonly Engine[]
   /** It reads the import cache, so it holds the checkout lease while it runs. */
   readsImport: boolean
-  /** Never: it registers over the pools' size at once rather than queue (play, ADR 0005). */
-  queue: 'wait' | 'never'
   /** StartedProcess: its grants pass to the process its launch returns, held until that exits. */
   holder?: 'call' | 'started' | undefined
   /** The admission it is nested in, or a root caller. */

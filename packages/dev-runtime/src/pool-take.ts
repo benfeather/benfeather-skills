@@ -28,8 +28,6 @@ export type GrantRequest = Readonly<{
   inClaim: boolean
   /** How long it waits in the queue before RESOURCE_BUSY (Infinity for however long). */
   waitMs: number
-  /** It registers at once whatever the pool holds, over its size if need be (ADR 0005). */
-  never: boolean
   /** The job marked waiting while it waits, and the log its wait notices go to. */
   job: Job | undefined
   log: () => string | undefined
@@ -61,7 +59,6 @@ type Entry = Readonly<{
   job: Job | undefined
   waitMs: number
   inClaim: boolean
-  never: boolean
   say: WaitReporter
 }>
 
@@ -133,7 +130,6 @@ function fits(
   state: QueueState,
   seen: Readonly<{ holders: readonly SlotHolder[]; ahead: readonly SlotHolder[]; capped: boolean }>,
 ): boolean {
-  if (entry.never) return true
   const { holders, ahead } = seen
   const free = entry.size - sum(holders, entry.size) - sum(ahead, entry.size)
   return (
@@ -246,7 +242,7 @@ export async function takeGrant(ws: Workspace, request: GrantRequest): Promise<P
     ...holderRecord(ws, request.operation, { extra: need - covered, need, job, parent }),
     ...(pool.limit === undefined ? {} : { limit: pool.limit }),
   }
-  const { inClaim, never } = request
+  const { inClaim } = request
   const granted = await queueFor(
     {
       ws,
@@ -257,9 +253,8 @@ export async function takeGrant(ws: Workspace, request: GrantRequest): Promise<P
       covered,
       me,
       job,
-      waitMs: inClaim && !never ? 0 : request.waitMs,
+      waitMs: inClaim ? 0 : request.waitMs,
       inClaim,
-      never,
       say: waitReporter(request.log),
     },
     request.signal,

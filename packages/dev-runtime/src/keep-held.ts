@@ -1,5 +1,5 @@
-// The keeper of a started process's records: a process started inside an admission (play's game, an
-// editor, Blender's GUI) outlives the tool that admitted it, whose heartbeat dies with it. A reader
+// The keeper of a started process's records: a process started inside an admission (an editor,
+// Blender's GUI) outlives the tool that admitted it, whose heartbeat dies with it. A reader
 // in another pid namespace can't see the process's pid, so it judges it by the records' heartbeat
 // alone (holderGone): the keeper, a small detached shell, beats them for as long as the process
 // runs and removes them once it exits. It lives in the started process's pid namespace, so it dies

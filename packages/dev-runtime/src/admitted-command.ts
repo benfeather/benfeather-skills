@@ -1,5 +1,5 @@
 // An admitted process's command line, environment and memory cap: what the spawner runs, and what
-// a tool that starts a long-lived process of its own (play's game, a GUI) starts, so every engine
+// a tool that starts a long-lived process of its own (an editor, a GUI) starts, so every engine
 // process runs under the cap its admission's engines declared.
 
 import { admissionVariable } from './admission-record.ts'

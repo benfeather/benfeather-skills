@@ -1,8 +1,7 @@
 // An admission's engine grants, after its GPU and checkout lease: the memory floor's step
 // (admission-floor.ts); an engine slot a process; then the processes' memory claim, taken last, so a
 // claim's holder is a running engine, which waits for nothing. A run inside a claim takes what is
-// free or fails at once. A run that never queues (play) takes both at once, over the pools' size if
-// need be, and waits for no floor.
+// free or fails at once.
 
 import { passFloor, recheckFloor, type FloorPassed } from './admission-floor.ts'
 import type { AdmissionStep } from './admission-step.ts'

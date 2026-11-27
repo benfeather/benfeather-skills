@@ -29,7 +29,6 @@ const engineRun = (inside: Run['inside'], engines = 1): CallRun => ({
   operation: 'test',
   engines: Array.from({ length: engines }, () => headless()),
   readsImport: false,
-  queue: 'wait',
   inside,
 })
 

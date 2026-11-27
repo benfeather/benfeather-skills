@@ -28,15 +28,15 @@ const isStarted = (value: unknown): value is StartedProcess =>
  * Runs `launch` holding everything `run` declares, in order: the GPU (render gpu; the whole lease
  * when timed), the checkout lease (the caller's, set down while it queues for the GPU and taken
  * back at the front), the memory floor's wait, an engine slot each of `run.engines`, and their
- * memory claim. What `run.inside` covers is not taken again. A run that never queues registers at
- * once over the pools' size. The grants are released when `launch` settles, or for `holder:
- * 'started'` pass to the process it returns, held until that process exits.
+ * memory claim. What `run.inside` covers is not taken again. The grants are released when `launch`
+ * settles, or for `holder: 'started'` pass to the process it returns, held until that process
+ * exits.
  *
  * @param ws - The checkout whose engine slot pool the run takes. @param run - What the run starts
- * and needs. @param launch - Starts the run, given its admission; its processes take `held.env`.
+ *   and needs. @param launch - Starts the run, given its admission; its processes take `held.env`.
  * @returns What `launch` returns. @throws ToolError whose details are a Refusal: RESOURCE_BUSY,
- * BUDGET_CONFLICT, GPU_NOT_INHERITED, GPU_NOT_EXCLUSIVE, LOW_MEMORY, MEMORY_FLOOR_UNREACHABLE or
- * INVALID_ARGUMENT; or the reason of the caller's signal or the job's cancellation.
+ *   BUDGET_CONFLICT, GPU_NOT_INHERITED, GPU_NOT_EXCLUSIVE, LOW_MEMORY, MEMORY_FLOOR_UNREACHABLE or
+ *   INVALID_ARGUMENT; or the reason of the caller's signal or the job's cancellation.
  */
 export function admit<T extends StartedProcess>(
   ws: AdmissionStep['ws'],

@@ -131,7 +131,6 @@ export async function superviseGui(
       operation: 'blender-dev gui',
       engines: [guiEngine(env)],
       readsImport: false,
-      queue: 'wait',
       holder: 'started',
       inside: caller,
     } as const
