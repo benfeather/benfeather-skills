@@ -6,18 +6,10 @@ import { heldEntry } from './admission-scope.ts'
 import type { Admission, Caller } from './admission-types.ts'
 
 /**
- * The enclosing admission's holder (its operation, process and job), its checkout, and what it
- * holds: the checkout lease, engine grants (slots or a memory claim), the GPU.
+ * The enclosing admission's checkout, and what it holds there: the checkout lease, and engine
+ * grants (slots or a memory claim).
  */
-export type Enclosing = Readonly<{
-  operation: string
-  pid: number
-  job: string | null
-  checkout: string
-  lease: boolean
-  engines: boolean
-  gpu: boolean
-}>
+export type Enclosing = Readonly<{ checkout: string; lease: boolean; engines: boolean }>
 
 /**
  * What `inside` holds: an admission this process granted, or the live one a root caller's
@@ -33,12 +25,8 @@ export function enclosingAdmission(
     'machine' in inside ? liveAdmission(inside.machine.pools, inside.env) : heldEntry(inside).record
   if (record === undefined) return undefined
   return {
-    operation: record.operation,
-    pid: record.pid,
-    job: record.job,
     checkout: record.checkout,
     lease: record.lease,
     engines: record.slots !== undefined || record.memory !== undefined,
-    gpu: record.gpu !== undefined,
   }
 }
