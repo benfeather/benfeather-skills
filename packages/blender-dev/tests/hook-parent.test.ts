@@ -26,12 +26,6 @@ function gone(pid: number): boolean {
   return stat === '' || stat.startsWith('Z')
 }
 
-/** Resolves once `ready` holds, polling, or fails after `ms`. */
-async function until(ready: () => boolean, ms: number): Promise<void> {
-  for (let waited = 0; waited < ms && !ready(); waited += 50) await Bun.sleep(50)
-  expect(ready()).toBe(true)
-}
-
 it('a command run from a commit hook ends when the process that started it exits', async () => {
   const dir = scratch()
   const started = join(dir, 'blender.pid')
@@ -63,10 +57,15 @@ it('a command run from a commit hook ends when the process that started it exits
       stderr: 'ignore',
     },
   )
-  await until(() => existsSync(started) && existsSync(toolPid), 20_000)
+  await expect
+    .poll(() => [started, toolPid].every((path) => existsSync(path)), {
+      timeout: 20_000,
+      interval: 50,
+    })
+    .toBe(true)
   const tool = Number(readFileSync(toolPid, 'utf8'))
   strays.push(tool, Number(readFileSync(started, 'utf8')))
   parent.kill('SIGKILL')
   await parent.exited
-  await until(() => gone(tool), 15_000)
+  await expect.poll(() => gone(tool), { timeout: 15_000, interval: 50 }).toBe(true)
 })
