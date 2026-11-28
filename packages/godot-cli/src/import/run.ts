@@ -64,14 +64,24 @@ export function planImport(
   }
 }
 
-/** How a private import went: the attempt that passed, and the warnings it logged. */
-export type ImportOutcome = {
+/**
+ * How a private import went: the attempt that passed, the warnings it logged, its plan, and how
+ * many .import files it put back first.
+ */
+export type ImportRun = {
   readonly attempts: number
   /** The first of the model-dependency errors it logged. */
   readonly warnings: readonly ImportMessage[]
   /** How many distinct model-dependency errors it logged, listed or not. */
   readonly warningCount: number
+  readonly plan: ImportPlan
+  readonly pending: PendingReport
+  /** The .import files put back before planning, which an earlier failed import left invalid. */
+  readonly restored: number
 }
+
+/** The part of an import's run its passing attempt decides. */
+type ImportOutcome = Pick<ImportRun, 'attempts' | 'warnings' | 'warningCount'>
 
 /**
  * Why one import attempt failed and its log, with the end of its output when it failed on its exit
@@ -163,14 +173,6 @@ async function attemptImport(
     `Import failed after ${allowedAttempts} attempts; the last ${failed.at(-1)?.reason ?? 'failed'}.`,
     { attempts: failed },
   )
-}
-
-/** A private import's run: its plan, its outcome, and how many .import files it put back first. */
-type ImportRun = ImportOutcome & {
-  readonly plan: ImportPlan
-  readonly pending: PendingReport
-  /** The .import files put back before planning, which an earlier failed import left invalid. */
-  readonly restored: number
 }
 
 /**

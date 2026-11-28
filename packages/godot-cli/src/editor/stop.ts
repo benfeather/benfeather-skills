@@ -8,7 +8,7 @@ import { stopProcess } from './processes.ts'
 import { quitEditors } from './wait.ts'
 
 /** What editor stop closed: the editors that quit, and the editor and display processes it stopped. */
-type StoppedEditor = {
+export type StoppedEditor = {
   readonly closed: readonly { pid: number; forced: boolean }[]
   readonly editor: unknown
   readonly display: unknown
