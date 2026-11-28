@@ -47,6 +47,18 @@ type Scan = {
   readonly vouched: ReadonlyMap<string, number> | undefined
 }
 
+/**
+ * Whether the source's time alone shows its bytes are those imported at `imported`: in place, a
+ * time before its import, when the cache is this checkout's (another checkout's times show
+ * nothing); in a staged tree, the time its content times vouch for (verify/content-time.ts).
+ */
+function timeShowsImported(scan: Scan, source: string, imported: number): boolean {
+  const time = statSync(join(scan.root, source)).mtimeMs
+  if (scan.vouched === undefined) return scan.cacheRoot === scan.root && time < imported
+  const vouched = scan.vouched.get(source)
+  return vouched !== undefined && time === vouched * 1000
+}
+
 /** Whether the cache has the outputs for the current sidecar and source bytes. */
 function isStale(scan: Scan, source: string, importText: string): boolean {
   if (destinations(importText).some((dest) => !existsSync(join(scan.cacheRoot, dest)))) return true
@@ -55,20 +67,17 @@ function isStale(scan: Scan, source: string, importText: string): boolean {
   if (imported === undefined) return true
 
   // A staging tool can regenerate the settings without a dest_files list, or preserve their mtime.
-  // A staged tree's file times come from their content (verify/content-time.ts), not from when they
-  // were written, so there no time stands in for the index's record of the settings imported, or
-  // shows a source predates its import.
-  const inPlace = scan.vouched === undefined
+  // Without the index's record of the settings imported, in place a .import file newer than its
+  // import is stale; a staged tree's times come from content, not writes, so none stands in there.
   const settings = scan.settings().get(source)
-  const since = (path: string) => statSync(join(scan.root, path)).mtimeMs >= imported
-  if (settings === undefined ? !inPlace || since(`${source}.import`) : settings !== md5(importText))
+  const sidecarSince = () => statSync(join(scan.root, `${source}.import`)).mtimeMs >= imported
+  if (
+    settings === undefined
+      ? scan.vouched !== undefined || sidecarSince()
+      : settings !== md5(importText)
+  )
     return true
-  // Timestamps from a different checkout cannot establish that the source predates its import.
-  if (inPlace && scan.cacheRoot === scan.root && !since(source)) return false
-  // A staged tree's content time can establish that its bytes are the ones imported.
-  const vouched = scan.vouched?.get(source)
-  if (vouched !== undefined && statSync(join(scan.root, source)).mtimeMs === vouched * 1000)
-    return false
+  if (timeShowsImported(scan, source, imported)) return false
   const cached = /^source_md5="([0-9a-f]+)"/mu.exec(readFileSync(entry, 'utf8'))?.[1]
   return cached !== md5(readFileSync(join(scan.root, source)))
 }
