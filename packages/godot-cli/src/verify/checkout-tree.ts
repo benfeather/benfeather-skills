@@ -26,10 +26,16 @@ export type CheckoutTree = Readonly<{
  */
 export function checkoutTree({ source, common, target, tree, fix }: CheckoutTree): void {
   const store = configureLfs(source, common, target)
-  // git-lfs leaves pointers, which placeLfs replaces; a one-file version 2 index is what
-  // restatIndex rewrites.
-  stagedGit(target, ['read-tree', '--reset', '-u', tree], fix, {
-    env: { GIT_LFS_SKIP_SMUDGE: '1', GIT_INDEX_VERSION: '2' },
+  // With git-lfs installed, the pointers go out unfiltered and placeLfs replaces them: git-lfs,
+  // even skipping smudge, would hardlink each object into the private store from the checkout's,
+  // changing its ctime. Without it, the required filter fails as in the checkout. A one-file
+  // version 2 index is what restatIndex rewrites.
+  const unfiltered =
+    store === undefined
+      ? []
+      : ['-c', 'filter.lfs.process=', '-c', 'filter.lfs.smudge=', '-c', 'filter.lfs.required=false']
+  stagedGit(target, [...unfiltered, 'read-tree', '--reset', '-u', tree], fix, {
+    env: { GIT_INDEX_VERSION: '2' },
   })
   const entries = indexEntries(target)
   if (store !== undefined) placeLfs(target, store, entries)

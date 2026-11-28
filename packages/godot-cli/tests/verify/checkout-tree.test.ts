@@ -1,6 +1,6 @@
 // The staged tree's checkout costs what a checkout's does: LFS content by reflink, no rehashing.
 import { createHash } from 'node:crypto'
-import { chmodSync, lstatSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { chmodSync, lstatSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { cleanEnv, git } from 'dev-runtime'
@@ -24,6 +24,21 @@ function diffTrace(root: string): Readonly<{ changes: string; trace: string }> {
   const trace = proc.stderr.toString()
   if (proc.exitCode !== 0) throw new Error(`git diff exited ${proc.exitCode}: ${trace}`)
   return { changes: proc.stdout.toString().trim(), trace }
+}
+
+/**
+ * An LFS fixture whose `a.png` a rot13 extension, set only in the checkout's own config, reworks:
+ * its pointer names the extension, and only that config can smudge it.
+ */
+function rotFixture(): ReturnType<typeof fixture> {
+  const f = fixture()
+  for (const [key, value] of [
+    ['lfs.extension.rot.clean', 'tr a-z n-za-m'],
+    ['lfs.extension.rot.smudge', 'tr a-z n-za-m'],
+    ['lfs.extension.rot.priority', '0'],
+  ] as const)
+    git(f.ws.root, ['config', '--local', key, value])
+  return lfsFixture(() => f, { 'a.png': 'png bytes\n' })
 }
 
 it.skipIf(!lfs)('LFS files come out smudged, keeping their mode', async () => {
@@ -63,14 +78,7 @@ it.skipIf(!lfs)(
 it.skipIf(!lfs)(
   "an LFS extension the checkout's own config names smudges in the tree",
   async () => {
-    const f = fixture()
-    for (const [key, value] of [
-      ['lfs.extension.rot.clean', 'tr a-z n-za-m'],
-      ['lfs.extension.rot.smudge', 'tr a-z n-za-m'],
-      ['lfs.extension.rot.priority', '0'],
-    ] as const)
-      git(f.ws.root, ['config', '--local', key, value])
-    const staged = lfsFixture(() => f, { 'a.png': 'png bytes\n' })
+    const staged = rotFixture()
     expect(git(staged.ws.root, ['cat-file', '-p', ':a.png'])).toContain('ext-0-rot')
     expect(await seen(staged.ws, (tree) => held(tree, 'a.png'))).toBe('png bytes\n')
   },
@@ -84,9 +92,27 @@ it.skipIf(!lfs)(
     const object = join(f.ws.root, '.git/lfs/objects', oid.slice(0, 2), oid.slice(2, 4), oid)
     chmodSync(object, 0o644)
     writeFileSync(object, 'png bytez')
-    await expect(seen(f.ws, () => null)).rejects.toMatchObject({
-      code: 'LFS_OBJECT_CORRUPT',
-      message: expect.stringMatching(/a\.png.*git lfs fsck/su),
-    })
+    const failing = seen(f.ws, () => null)
+    await expect(failing).rejects.toMatchObject({ code: 'LFS_OBJECT_CORRUPT' })
+    await expect(failing).rejects.toThrow(/a\.png.*git lfs fsck/su)
   },
 )
+
+it.skipIf(!lfs)('the tree links no checkout LFS object, so none changes its ctime', async () => {
+  const staged = rotFixture()
+  staged.write('b.png', 'plain bytes')
+  git(staged.ws.root, ['add', 'b.png'])
+  const store = join(staged.ws.root, '.git/lfs/objects')
+  const objects = readdirSync(store, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name))
+  const stats = (): readonly (readonly [bigint, bigint])[] =>
+    objects.map((object) => {
+      const { ctimeNs, nlink } = lstatSync(object, { bigint: true })
+      return [ctimeNs, nlink] as const
+    })
+  const before = stats()
+  expect(objects).toHaveLength(2)
+  expect(await seen(staged.ws, stats)).toEqual(before)
+  expect(stats()).toEqual(before)
+})
