@@ -1,7 +1,7 @@
 // Post-import scripts: an EditorScenePostImport a .import file names in import_script/path. Godot
 // keys a reimport on the source and its .import params, never the script's contents, so godot-dev
-// records a hash of each script and its Godot-resolved dependencies. It records a hash only after
-// an import writes fresh output for every source and the input files still match the snapshot.
+// records a hash of each script's own bytes. It records a hash only after an import writes fresh
+// output for every source. Files the script preloads or loads are not tracked.
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -11,7 +11,6 @@ import { z } from 'zod'
 
 import { hiddenFromImport } from '../change/place.ts'
 import { stateFolder } from '../core/context.ts'
-import { sourceIdentity } from './source-snapshot.ts'
 
 /** A post-import script and the sources that must be reimported when it changes. */
 export type ScriptChange = {
@@ -29,10 +28,7 @@ const resourcePath = z.string().refine(
       .split('/')
       .every((part) => part !== '' && part !== '.' && part !== '..'),
 )
-const scriptRecord = z.object({ hash: z.string(), dependencies: z.array(resourcePath) })
-const record = z.record(resourcePath, scriptRecord)
-/** The inputs Godot resolved for a successfully imported hook and their combined hash. */
-export type ScriptRecord = z.infer<typeof scriptRecord>
+const record = z.record(resourcePath, z.string())
 
 /** Where a checkout keeps each post-import script's hash at its last import. */
 const recordPath = (root: string): string => join(stateFolder(root), 'post-import-scripts.json')
@@ -54,22 +50,19 @@ function scriptUsers(ws: Workspace): Map<string, string[]> {
   return users
 }
 
-/** Hashes each resolved project path and its bytes. A missing file makes the record stale. */
-function hashOf(root: string, paths: readonly string[]): string | undefined {
-  const hash = createHash('sha256')
-  for (const path of paths) {
-    try {
-      const bytes = readFileSync(join(root, path.slice('res://'.length)))
-      hash.update(JSON.stringify([path, bytes.length])).update(bytes)
-    } catch {
-      return undefined
-    }
+/** The hash of a script's bytes, or undefined when it is missing, which keeps it changed. */
+function hashOf(root: string, script: string): string | undefined {
+  try {
+    return createHash('sha256')
+      .update(readFileSync(join(root, script.slice('res://'.length))))
+      .digest('hex')
+  } catch {
+    return undefined
   }
-  return hash.digest('hex')
 }
 
-/** The last import's records. A checkout with a hash-only legacy record is resolved afresh. */
-function recorded(root: string): Readonly<Record<string, ScriptRecord>> {
+/** The last import's hashes. An unreadable or older-format record counts every script changed. */
+function recorded(root: string): Readonly<Record<string, string>> {
   try {
     return record.parse(JSON.parse(readFileSync(recordPath(root), 'utf8')))
   } catch {
@@ -77,75 +70,57 @@ function recorded(root: string): Readonly<Record<string, ScriptRecord>> {
   }
 }
 
-/** The unchanged records to carry from the cache's checkout and the scripts to reimport. */
+/**
+ * The hashes to carry from the cache's checkout, the scripts to reimport, and each one's hash as
+ * planned, which an import records so an edit made while it runs stays pending.
+ */
 export type ScriptRecordPlan = {
-  readonly unchanged: ReadonlyMap<string, ScriptRecord>
+  readonly unchanged: ReadonlyMap<string, string>
   readonly recording: readonly ScriptChange[]
+  readonly planned: ReadonlyMap<string, string>
 }
 
-/** Compares this checkout's files against the records that belong to the input cache. */
+/** Compares this checkout's scripts against the hashes that belong to the input cache. */
 export function planPostImportScripts(ws: Workspace, recordRoot: string): ScriptRecordPlan {
   const previous = recorded(recordRoot)
-  const unchanged = new Map<string, ScriptRecord>()
+  const unchanged = new Map<string, string>()
+  const planned = new Map<string, string>()
   const recording: ScriptChange[] = []
   for (const [script, sources] of scriptUsers(ws)) {
-    const entry = previous[script]
-    if (entry !== undefined && hashOf(ws.root, [script, ...entry.dependencies]) === entry.hash)
-      unchanged.set(script, entry)
-    else recording.push({ script, sources })
+    const hash = hashOf(ws.root, script)
+    if (hash !== undefined && hash === previous[script]) unchanged.set(script, hash)
+    else {
+      recording.push({ script, sources })
+      if (hash !== undefined) planned.set(script, hash)
+    }
   }
-  return { unchanged, recording }
+  return { unchanged, recording, planned }
 }
 
-/** Lists hooks with no record or with changes to the hook or any of its recorded dependencies. */
+/** Lists the scripts with no recorded hash, or whose bytes differ from it. */
 export function changedPostImportScripts(ws: Workspace): readonly ScriptChange[] {
   return planPostImportScripts(ws, ws.root).recording
 }
 
-/** Hashes the resolved inputs only if they still match the pre-import snapshot. */
-function resolvedRecord(
-  project: string,
-  before: ReadonlyMap<string, string>,
-  script: string,
-  resolved: readonly string[],
-): ScriptRecord | undefined {
-  const paths = [script, ...resolved]
-  const uidFiles = paths.map((path) => `${path}.uid`).filter((path) => before.has(path))
-  const dependencies = [...resolved, ...uidFiles].toSorted()
-  const hash = hashOf(project, [script, ...dependencies])
-  if (hash === undefined) return undefined
-  const stable = [...paths, ...uidFiles].every((path) => {
-    const identity = before.get(path)
-    return (
-      identity !== undefined &&
-      identity === sourceIdentity(join(project, path.slice('res://'.length)))
-    )
-  })
-  return stable ? { hash, dependencies } : undefined
-}
-
-/** Records the resolved inputs of hooks whose import used unchanged inputs and wrote fresh output. */
+/**
+ * Records the planned hash of each script whose sources the import wrote fresh output, and returns
+ * the rest, which stay pending.
+ *
+ * @param ws - The checkout whose record to write.
+ * @param plan - The hashes planned before the import (planPostImportScripts).
+ * @param fresh - Whether the import wrote a source fresh valid output (freshImport).
+ */
 export function commitPostImportScripts(
   ws: Workspace,
   plan: ScriptRecordPlan,
-  inputs: {
-    readonly project: string
-    readonly before: ReadonlyMap<string, string>
-    readonly resolved: ReadonlyMap<string, readonly string[]>
-    readonly fresh: (source: string) => boolean
-  },
+  fresh: (source: string) => boolean,
 ): readonly ScriptChange[] {
   const records = Object.fromEntries(plan.unchanged)
   const pending: ScriptChange[] = []
   for (const change of plan.recording) {
-    const { script, sources } = change
-    const dependencies = inputs.resolved.get(script)
-    const entry =
-      dependencies !== undefined && sources.every((source) => inputs.fresh(source))
-        ? resolvedRecord(inputs.project, inputs.before, script, dependencies)
-        : undefined
-    if (entry === undefined) pending.push(change)
-    else records[script] = entry
+    const hash = plan.planned.get(change.script)
+    if (hash !== undefined && change.sources.every(fresh)) records[change.script] = hash
+    else pending.push(change)
   }
   const path = recordPath(ws.root)
   mkdirSync(dirname(path), { recursive: true })
@@ -155,8 +130,8 @@ export function commitPostImportScripts(
 
 /**
  * The fix for a changed post-import script while an editor owns the import cache. godot-dev records
- * a script only after its own headless import, since it can't tell which version of the script and
- * its preloads the editor ran (an editor may keep an old one cached).
+ * a script only after its own headless import, since it can't tell which version of the script
+ * the editor ran (an editor may keep an old one cached).
  */
 export const editorPostImportFix =
   "Close the editor and run godot-dev import, which reimports their sources and records the scripts. Reimporting them in the editor (the Import dock's Reimport) updates its cache meanwhile, but godot-dev keeps naming them until its own import, as it can't tell which version of the script the editor ran."

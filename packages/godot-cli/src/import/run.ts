@@ -198,7 +198,7 @@ export async function runImport(
 ): Promise<ImportOutcome & { readonly pending: PendingReport }> {
   const result = await attemptImport(ctx, project, plan)
   try {
-    const pending = await bringBackImport(ctx, project, plan, filter)
+    const pending = bringBackImport(ctx.ws, project, plan, filter)
     return { ...result, pending }
   } catch (error) {
     restoreInvalidImports(ctx.ws)

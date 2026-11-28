@@ -1,10 +1,7 @@
 // A post-import script changed since the last import makes import reimport the sources that use it,
 // however it changed: Godot itself keys a reimport on the source and its .import params only.
-import { join, relative } from 'node:path'
-
 import { afterEach, expect, it } from 'vitest'
 
-import { stateFolder } from '../../src/core/context.ts'
 import type { Context } from '../../src/core/operations.ts'
 import { importProject } from '../../src/engine/godot.ts'
 import { changedPostImportScripts } from '../../src/import/post-import-scripts.ts'
@@ -31,15 +28,6 @@ it('a script with no recorded hash counts as changed, with every source that use
   expect(changedPostImportScripts(f.ws)).toMatchObject([
     { script, sources: expect.arrayContaining(['walk.fbx', 'art/idle.fbx']) as unknown },
   ])
-})
-
-it('a hash-only legacy record is pending until Godot resolves its dependencies', () => {
-  const f = checkout()
-  f.write(
-    relative(f.ws.root, join(stateFolder(f.ws.root), 'post-import-scripts.json')),
-    JSON.stringify({ [script]: 'legacy' }),
-  )
-  expect(changedPostImportScripts(f.ws).map((change) => change.script)).toEqual([script])
 })
 
 it("a warm cache's import plan reimports the sources of a changed script, and no others", () => {
