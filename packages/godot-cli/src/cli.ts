@@ -3,10 +3,10 @@ import './registry.ts'
 import { readFileSync } from 'node:fs'
 
 import { renderUsage } from 'citty'
-import { type Result, runCancellation, inCommitHook, ToolError } from 'dev-runtime'
+import { type Result, runCancellation, ToolError } from 'dev-runtime'
 
 import { commandTree, parseArguments, runCommandLine, schemaText } from './core/command.ts'
-import { workspace } from './core/context.ts'
+import { inCommitHook, workspace } from './core/context.ts'
 import { assertBun } from './core/environment.ts'
 import { loadExtensions } from './core/extensions.ts'
 import { present } from './core/narrow.ts'
@@ -92,7 +92,8 @@ export async function runOperation(
     return
   }
   const input = parseArguments(op, rest)
-  const cancellation = runCancellation()
+  // Under the commit hook, a killed commit ends the gate with it.
+  const cancellation = runCancellation(inCommitHook())
   const result = await execute(op.name, input, process.cwd(), {
     signal: cancellation.signal,
   }).finally(cancellation.stop)

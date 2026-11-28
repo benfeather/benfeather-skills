@@ -10,6 +10,9 @@ import { git, gitPlace, ToolError, type Workspace } from 'dev-runtime'
 export const gitPath = (root: string, name: string): string =>
   resolve(root, git(root, ['rev-parse', '--git-path', name]))
 
+/** Whether git runs this process as a commit hook: git gives its commit hooks GIT_INDEX_FILE. */
+export const inCommitHook = (): boolean => Boolean(process.env['GIT_INDEX_FILE'])
+
 /** The folder godot-dev keeps a checkout's jobs, logs and locks in. */
 export const stateFolder = (root: string): string => join(root, '.tmp', 'godot-dev')
 
