@@ -9,7 +9,10 @@ export type ToolInput = Readonly<{
   required?: readonly string[]
 }>
 
-/** The prefix of the tools godot-dev's editor extension adds, such as godot_dev_editor_clear_property. */
+/**
+ * The prefix of the tools godot-dev's editor extension adds, such as
+ * godot_dev_editor_clear_property.
+ */
 const extensionPrefix = 'godot_dev_'
 
 const listed = (names: readonly string[]) => (names.length === 0 ? 'none' : names.join(', '))

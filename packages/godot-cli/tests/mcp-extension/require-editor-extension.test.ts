@@ -16,7 +16,6 @@ import {
   registryReply,
   shipped,
   stamp,
-  string,
   unversioned,
 } from '../support/extension-project.ts'
 

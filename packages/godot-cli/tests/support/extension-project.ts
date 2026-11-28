@@ -108,7 +108,7 @@ export function registryReply(commands: readonly unknown[]): unknown {
 }
 
 /** A string property of an input schema. */
-export const string = { type: 'string' }
+const string = { type: 'string' }
 /** The registered clear_property command, with an optional argument besides the sent ones. */
 export const clear = {
   method: 'godot_dev_editor.clear_property',
