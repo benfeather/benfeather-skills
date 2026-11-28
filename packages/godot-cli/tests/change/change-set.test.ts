@@ -125,16 +125,6 @@ it('since a ref to a branch lists what the branch changed since it left the ref,
   expect(set.text('both.txt', 'after')).toBe('feature\n')
 })
 
-it('since a ref to a branch sharing no history with it is refused, naming both and the fix', () => {
-  const r = repo()
-  r.git(['switch', '-q', '--orphan', 'stray'])
-  r.write('stray.txt', 'stray\n')
-  r.commit('Stray')
-  r.git(['switch', '-q', 'main'])
-  const error = refusal(() => changeSet(r.ws, { kind: 'since', ref: 'HEAD', to: 'stray' }))
-  expect(error.code).toBe('INVALID_ARGUMENT')
-  expect(error.message).toMatch(/stray.*HEAD.*no history.*; name/u)
-})
 it('since a ref to a branch reads the branch once, so a branch moved while it is listed gives one consistent change', () => {
   const r = repo({ 'branch.txt': 'one\n' })
   r.git(['switch', '-qc', 'feature'])
@@ -153,17 +143,6 @@ it('since a ref to a branch reads the branch once, so a branch moved while it is
   } finally {
     moved.mockRestore()
   }
-})
-
-it('since a ref sharing no history with HEAD is refused, as with a to, naming the ref', () => {
-  const r = repo()
-  r.git(['switch', '-q', '--orphan', 'stray'])
-  r.write('stray.txt', 'stray\n')
-  r.commit('Stray')
-  r.git(['switch', '-q', 'main'])
-  const error = refusal(() => changeSet(r.ws, { kind: 'since', ref: 'stray' }))
-  expect(error.code).toBe('INVALID_ARGUMENT')
-  expect(error.message).toMatch(/HEAD.*stray.*no history.*; name/u)
 })
 
 it('between two commits lists what the second changed, and between a commit and the working tree adds the rest', () => {

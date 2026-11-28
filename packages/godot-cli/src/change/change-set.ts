@@ -6,6 +6,7 @@ import {
   commitOf,
   diffChanges,
   emptyTree,
+  gitFailed,
   gitRun,
   headOf,
   mergeHeads,
@@ -82,11 +83,15 @@ const resolved = (ws: Workspace, name: string): Resolved => ({ name, commit: com
 /**
  * The commit `ref` and `to` last shared, where `to` left `ref`.
  *
- * @throws ToolError INVALID_ARGUMENT when the two share no history, as `to` never left `ref`.
+ * @throws ToolError INVALID_ARGUMENT when the two share no history (git exits 1 and says nothing),
+ *   as `to` never left `ref`; GIT_FAILED with git's words when git can't tell, as in a repository
+ *   missing a commit.
  */
 function mergeBase(ws: Workspace, ref: Resolved, to: Resolved): string {
-  const run = gitRun(ws, ['merge-base', ref.commit, to.commit])
+  const args = ['merge-base', ref.commit, to.commit]
+  const run = gitRun(ws, args)
   if (run.ok) return run.out.trim()
+  if (run.code !== 1 || run.out !== '' || run.err !== '') throw gitFailed(ws, args, run)
   throw new ToolError(
     'INVALID_ARGUMENT',
     `${to.name} and ${ref.name} share no history, so ${to.name} never left ${ref.name} and has no change since; name a ref ${to.name} was cut from, or compare the two with a between change.`,
@@ -97,7 +102,8 @@ function mergeBase(ws: Workspace, ref: Resolved, to: Resolved): string {
 /**
  * The working tree's change since HEAD left `ref`.
  *
- * @throws ToolError INVALID_ARGUMENT when HEAD shares no history with `ref`.
+ * @throws ToolError INVALID_ARGUMENT when HEAD shares no history with `ref`; GIT_FAILED when git
+ *   can't find their merge base.
  */
 function sinceListing(ws: Workspace, ref: string): Listing {
   const from = resolved(ws, ref)
@@ -117,7 +123,8 @@ function sinceListing(ws: Workspace, ref: string): Listing {
 /**
  * What `to` changed since it left `ref`, as git diff ref...to lists it.
  *
- * @throws ToolError INVALID_ARGUMENT when the two share no history, as `to` never left `ref`.
+ * @throws ToolError INVALID_ARGUMENT when the two share no history, as `to` never left `ref`;
+ *   GIT_FAILED when git can't find their merge base.
  */
 function branchListing(ws: Workspace, ref: string, to: string): Listing {
   const after = resolved(ws, to)

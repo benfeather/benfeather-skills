@@ -10,8 +10,14 @@ import { entryOf, type EntryKind, type PathChange } from './path-change.ts'
 /** Git's empty tree: the before side of a checkout with no commit yet. */
 export const emptyTree = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
 
-/** One git run: whether it succeeded, and its untrimmed output. */
-export type GitRun = { readonly ok: boolean; readonly out: string; readonly err: string }
+/** One git run: whether it succeeded, its exit code, and its untrimmed output. */
+export type GitRun = {
+  readonly ok: boolean
+  /** Git's exit code; none when a signal ended it. */
+  readonly code: number | null
+  readonly out: string
+  readonly err: string
+}
 
 /**
  * Git's raw run of `args` in the checkout. With `index`, git reads the index it was given in
@@ -27,6 +33,7 @@ export function gitRun(ws: Workspace, args: readonly string[], index = false): G
   })
   return {
     ok: proc.exitCode === 0,
+    code: proc.exitCode,
     out: proc.stdout.toString(),
     err: proc.stderr.toString().trim(),
   }
@@ -39,14 +46,17 @@ export function gitRun(ws: Workspace, args: readonly string[], index = false): G
  */
 export function gitOut(ws: Workspace, args: readonly string[], index = false): string {
   const run = gitRun(ws, args, index)
-  if (!run.ok)
-    throw new ToolError(
-      'GIT_FAILED',
-      `git ${args.join(' ')} failed in ${ws.root}, so its change can't be listed: ${run.err || 'git gave no message'}; fix what git reports (git status shows the checkout's state) and run again.`,
-      { args },
-    )
+  if (!run.ok) throw gitFailed(ws, args, run)
   return run.out
 }
+
+/** The GIT_FAILED error for a failed run of `args`: the command, git's complaint and the fix. */
+export const gitFailed = (ws: Workspace, args: readonly string[], run: GitRun): ToolError =>
+  new ToolError(
+    'GIT_FAILED',
+    `git ${args.join(' ')} failed in ${ws.root}, so its change can't be listed: ${run.err || 'git gave no message'}; fix what git reports (git status shows the checkout's state) and run again.`,
+    { args },
+  )
 
 /**
  * Whether git tracks the workspace's folder: its repository's root, or a folder in a repository
