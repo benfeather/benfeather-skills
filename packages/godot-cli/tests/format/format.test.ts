@@ -180,3 +180,62 @@ it('format refuses a file holding conflict markers, leaving every file as it was
   expect(readFileSync(join(f.ws.root, 'b.md'), 'utf8')).toBe('# B\n\ntext   *x*\n')
   expect(defined(operations.get('format')).description).toContain('FORMAT_CONFLICTED')
 })
+
+/** A fixture whose GDScript formatter marks each file it formats, and whose check wants the mark. */
+function markingFormatter(files: Readonly<Record<string, string>>) {
+  const f = setup({
+    ...files,
+    'fmt.sh': [
+      '#!/bin/sh',
+      'if [ "$1" = --check ]; then shift; for f in "$@"; do grep -q "# formatted" "$f" || exit 1; done; exit 0; fi',
+      'for f in "$@"; do grep -q "# formatted" "$f" || echo "# formatted" >>"$f"; done',
+      '',
+    ].join('\n'),
+  })
+  chmodSync(join(f.ws.root, 'fmt.sh'), 0o755)
+  f.write(
+    'godot-dev.json',
+    JSON.stringify({
+      version: 1,
+      devShell: 'none',
+      format: { gdscript: [join(f.ws.root, 'fmt.sh')] },
+    }),
+  )
+  return f
+}
+
+it('format given a folder formats the first-party files under it, and only those', async () => {
+  const f = markingFormatter({
+    'game/a.gd': 'extends Node\n',
+    'game/sub/b.gd': 'extends Node\n',
+    'game/icon.png': 'png',
+    'gamekit/c.gd': 'extends Node\n',
+    'addons/x/game/d.gd': 'extends Node\n',
+  })
+  const result = await execute('format', { files: ['game'] }, f.ws.root)
+  expect(result.error).toBeNull()
+  expect(result.data).toEqual({ files: 2, check: false })
+  const read = (path: string) => readFileSync(join(f.ws.root, path), 'utf8')
+  expect(read('game/a.gd')).toContain('# formatted')
+  expect(read('game/sub/b.gd')).toContain('# formatted')
+  expect(read('gamekit/c.gd')).toBe('extends Node\n')
+  expect(read('addons/x/game/d.gd')).toBe('extends Node\n')
+})
+
+it('format refuses a missing path, and a folder holding nothing it formats, naming each', async () => {
+  const f = markingFormatter({
+    'art/icon.png': 'png',
+    'addons/x/d.gd': 'extends Node\n',
+    'game/a.gd': 'extends Node\n',
+  })
+  const missing = await execute('format', { files: ['game/gone.gd'] }, f.ws.root)
+  expect(missing.error?.code).toBe('FILE_NOT_FOUND')
+  expect(missing.error?.message).toContain('game/gone.gd')
+  const empty = await execute('format', { files: ['art'] }, f.ws.root)
+  expect(empty.error?.code).toBe('NO_MATCHING_FILES')
+  expect(empty.error?.message).toContain('art')
+  const vendored = await execute('format', { files: ['addons'] }, f.ws.root)
+  expect(vendored.error?.code).toBe('NO_MATCHING_FILES')
+  for (const path of ['game/a.gd', 'addons/x/d.gd'])
+    expect(readFileSync(join(f.ws.root, path), 'utf8')).toBe('extends Node\n')
+})

@@ -239,11 +239,14 @@ async function formatBatch(
   )
 }
 
+const formattedText = (path: string) => /\.(md|json|ya?ml|toml|css|ts|js)$/u.test(path)
+
 export function formatFiles(
   ctx: Context,
   input: Readonly<{ files: readonly string[]; changed: boolean; check: boolean }>,
 ): Promise<unknown> {
-  return formatPaths(ctx, selectFiles(ctx.ws, input), input.check)
+  const selected = selectFiles(ctx.ws, input, (p) => p.endsWith('.gd') || formattedText(p))
+  return formatPaths(ctx, selected, input.check)
 }
 
 /** Format, or with `check` only report, exactly these first-party paths; none formats nothing. */
@@ -253,9 +256,7 @@ export async function formatPaths(
   check: boolean,
 ): Promise<unknown> {
   const gd = projectScripts(paths)
-  const text = paths.filter(
-    (p) => /\.(md|json|ya?ml|toml|css|ts|js|nix)$/u.test(p) && !p.endsWith('.nix'),
-  )
+  const text = paths.filter((p) => formattedText(p))
   const marked = check ? [] : conflicted(ctx.ws, [...gd, ...text])
   if (marked.length > 0)
     throw new ToolError(

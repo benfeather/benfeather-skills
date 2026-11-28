@@ -1,10 +1,10 @@
 // The godot-dev checkout: finding it from a directory (a Godot project or a git checkout), and the
 // paths in it an operation may read (src/output decides those it may write).
 
-import { existsSync, realpathSync } from 'node:fs'
+import { existsSync, realpathSync, statSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
-import { git, gitPlace, ToolError, type Workspace } from 'dev-runtime'
+import { files, git, gitPlace, ToolError, type Workspace } from 'dev-runtime'
 
 /** The path git gives `name` in the checkout's git directory (a worktree's own, or the shared one). */
 export const gitPath = (root: string, name: string): string =>
@@ -93,6 +93,14 @@ export function localPath(ws: Workspace, path: string, mustExist = false): strin
     )
   if (mustExist && !existsSync(full)) throw new ToolError('FILE_NOT_FOUND', `No file ${path}`)
   return full
+}
+
+/** The checkout-relative files a named path stands for: the file, or every file under a folder. */
+export function namedFiles(ws: Workspace, path: string): string[] {
+  const full = localPath(ws, path, true)
+  const local = relative(ws.root, full)
+  if (!statSync(full).isDirectory()) return [local]
+  return files(ws, local === '' ? [] : [`${local}/`])
 }
 
 /** A folder a path may lie under, as a refusal names it. */

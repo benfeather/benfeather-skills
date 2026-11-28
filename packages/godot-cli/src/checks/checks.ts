@@ -1,11 +1,9 @@
-import { relative } from 'node:path'
-
 import { files, ToolError, type Workspace } from 'dev-runtime'
 import { z } from 'zod'
 
 import { changeSet, type ChangeSource } from '../change/change-set.ts'
 import { changeSourceOf, refuseNamedWith, type ChangeFlags } from '../change/flags.ts'
-import { firstParty, localPath } from '../core/context.ts'
+import { firstParty, localPath, namedFiles } from '../core/context.ts'
 import { define } from '../core/operations.ts'
 import { checkLinks } from './links.ts'
 import { checkNames } from './names.ts'
@@ -19,8 +17,9 @@ function changedPaths(ws: Workspace, source: ChangeSource): string[] {
 }
 
 /**
- * The first-party files a check covers among those given, those the change the flags name still
- * holds (change/flags.ts), or else every file. Files beside a flag are refused.
+ * The first-party files a check covers among those given (a folder giving every file under it),
+ * those the change the flags name still holds (change/flags.ts), or else every file. Files beside a
+ * flag are refused, as is a named path that doesn't exist or holds nothing the check covers.
  */
 export function selectFiles(
   ws: Workspace,
@@ -31,7 +30,7 @@ export function selectFiles(
   refuseNamedWith(named, input, 'files')
   const source = changeSourceOf(input)
   const selected = named
-    ? input.files.map((p) => relative(ws.root, localPath(ws, p, true)))
+    ? [...new Set(input.files.flatMap((p) => namedFiles(ws, p)))]
     : source === undefined
       ? files(ws)
       : changedPaths(ws, source)
@@ -43,9 +42,11 @@ export function selectFiles(
     })
   // Files named explicitly that the check would skip are a mistake, not a pass.
   if (named && kept.length === 0)
-    throw new ToolError('NO_MATCHING_FILES', 'None of the given files is one this check covers.', {
-      files: selected,
-    })
+    throw new ToolError(
+      'NO_MATCHING_FILES',
+      `None of ${input.files.join(', ')} is or holds a file this check covers.`,
+      { files: input.files },
+    )
   return kept
 }
 
@@ -77,7 +78,7 @@ export const describedFiles = {
     .array(z.string())
     .default([])
     .describe(
-      'Files to act on, relative to the project root or absolute inside it; empty means every first-party file (or the changed ones with changed).',
+      'Files or folders to act on, relative to the project root or absolute inside it, a folder meaning every first-party file under it; empty means every first-party file (or the changed ones with changed).',
     ),
   changed: z
     .boolean()
