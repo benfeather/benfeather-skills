@@ -69,7 +69,7 @@ export type { ProcessOptions, ProcessResult } from './process.ts'
 export { stopGroup } from './process-stop.ts'
 export { runCancellation } from './cancellation.ts'
 
-export { asToolError, ToolError } from './tool-error.ts'
+export { asToolError, detailsObject, ToolError } from './tool-error.ts'
 export { errorCode } from './error-code.ts'
 export { atomicJson, readJson } from './json-file.ts'
 export { holdRecord } from './hold-record.ts'

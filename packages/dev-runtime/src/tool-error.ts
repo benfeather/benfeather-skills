@@ -21,6 +21,15 @@ export class ToolError extends Error {
   }
 }
 
+/**
+ * `details` as an object to add fields to: its own fields, none for null, or itself under
+ * `details`.
+ */
+export function detailsObject(details: unknown): object {
+  if (details === null || details === undefined) return {}
+  return typeof details === 'object' && !Array.isArray(details) ? details : { details }
+}
+
 /** Any failure as a ToolError: CANCELLED when its run was aborted, else INTERNAL_ERROR. */
 export function asToolError(error: unknown, aborted: boolean): ToolError {
   return error instanceof ToolError
