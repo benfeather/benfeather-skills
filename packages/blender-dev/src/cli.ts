@@ -3,7 +3,7 @@
 // repository's engine pool (the one godot-dev's runs take) and a memory limit; one that draws on the
 // GPU takes the machine's GPU lease first. --json prints godot-dev's result shape.
 
-import { runCancellation, type Result, type Workspace } from 'dev-runtime'
+import { inCommitHook, runCancellation, type Result, type Workspace } from 'dev-runtime'
 
 import { DEFAULT_WAIT_SECONDS, parseArguments, type Command, type Invocation } from './args.ts'
 import { checkout } from './checkout.ts'
@@ -129,7 +129,7 @@ export async function main(argv: readonly string[], session: Readonly<Session>):
 }
 
 if (import.meta.main) {
-  const cancellation = runCancellation()
+  const cancellation = runCancellation(inCommitHook())
   process.exitCode = await main(process.argv.slice(2), {
     cwd: process.cwd(),
     env: process.env,
