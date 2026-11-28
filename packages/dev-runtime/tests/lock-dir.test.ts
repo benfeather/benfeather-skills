@@ -170,11 +170,10 @@ it('a mutex wait behind a dead holder whose recovery another waiter holds still 
   const lock = lockDirectory()
   const stale = { ...newOwner('dead holder'), pid: 2147483647 }
   expect(takeLock(lock, stale)).toBe(true)
-  // A recovery another waiter holds and never ends, until its guard reads abandoned.
+  // A recovery another waiter holds and never ends, until its guard reads abandoned 5 s on: a wait
+  // that checked its deadline only before recovering would spin until then and take the lock.
   mkdirSync(`${lock}.recovering`)
-  const started = performance.now()
-  await expect(mutex(lock, 'test', undefined, started + 200)).rejects.toMatchObject({
+  await expect(mutex(lock, 'test', undefined, performance.now() - 1)).rejects.toMatchObject({
     code: 'RESOURCE_BUSY',
   })
-  expect(performance.now() - started).toBeLessThan(2000)
 })
