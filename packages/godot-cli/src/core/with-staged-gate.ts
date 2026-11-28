@@ -1,8 +1,9 @@
-import { listJobs, type Job, type Workspace } from 'dev-runtime'
+import { listJobs, type Workspace } from 'dev-runtime'
 
 import { pruneJobs } from '../jobs/retention.ts'
 import { rehomeStagedLogs } from '../verify/rehome-staged-logs.ts'
 import { onStagedTree } from '../verify/staged-tree.ts'
+import { type Job } from './jobs.ts'
 import type { Context } from './operations.ts'
 import { withStagedExtensions } from './with-staged-extensions.ts'
 

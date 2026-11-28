@@ -1,9 +1,10 @@
 import { join } from 'node:path'
 
-import { inCommitHook, listJobs, type Job, type Workspace } from 'dev-runtime'
+import { inCommitHook, listJobs, type Workspace } from 'dev-runtime'
 
 import { claim } from './claim.ts'
 import type { HeldLease } from './held-lease.ts'
+import { type Job } from './jobs.ts'
 
 export type { HeldLease } from './held-lease.ts'
 

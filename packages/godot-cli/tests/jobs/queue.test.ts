@@ -2,9 +2,10 @@
 import '../../src/registry.ts'
 import { join } from 'node:path'
 
-import { listJobs, Job } from 'dev-runtime'
+import { listJobs } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
+import { Job } from '../../src/core/jobs.ts'
 import { lease } from '../../src/core/locks.ts'
 import { execute, operations } from '../../src/core/operations.ts'
 import { latestEvidence } from '../../src/jobs/evidence.ts'

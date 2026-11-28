@@ -3,9 +3,10 @@ import '../../src/registry.ts'
 import { rmSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git, Job } from 'dev-runtime'
+import { git } from 'dev-runtime'
 import { expect, it } from 'vitest'
 
+import { Job } from '../../src/core/jobs.ts'
 import { define, execute, z } from '../../src/core/operations.ts'
 import { failedChecks, pinEvidence } from '../../src/jobs/job-evidence.ts'
 import { useFixtures } from '../support/fixtures.ts'

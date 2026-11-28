@@ -3,9 +3,10 @@
 import { existsSync, lstatSync, mkdtempSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git, Job } from 'dev-runtime'
+import { git } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
+import { Job } from '../../src/core/jobs.ts'
 import { pinnedEnv } from '../../src/core/pinned-sources.ts'
 import { engineProject } from '../../src/engine/godot.ts'
 import { fillPinned, pinnedSources } from '../../src/engine/pinned-project.ts'

@@ -1,7 +1,8 @@
 // A checkout whose assets import through a post-import script, as the post-import tests share it.
-import { Job, type Workspace } from 'dev-runtime'
+import { type Workspace } from 'dev-runtime'
 
 import { workspace } from '../../src/core/context.ts'
+import { Job } from '../../src/core/jobs.ts'
 import type { Context } from '../../src/core/operations.ts'
 import { editorProject } from './editor-project.ts'
 import { cache, fakeEngine } from './fake-engine.ts'

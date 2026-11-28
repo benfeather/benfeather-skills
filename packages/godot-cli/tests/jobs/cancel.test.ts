@@ -7,7 +7,6 @@ import { join } from 'node:path'
 import {
   cancelJob,
   inspectJob,
-  Job,
   jobChildren,
   pidNamespace,
   processIdentity,
@@ -15,6 +14,7 @@ import {
 } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
+import { Job } from '../../src/core/jobs.ts'
 import { execute } from '../../src/core/operations.ts'
 import { defined, namespaces, useFixtures } from '../support/fixtures.ts'
 

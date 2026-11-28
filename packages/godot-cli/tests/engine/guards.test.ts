@@ -1,6 +1,6 @@
-import { Job } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
+import { Job } from '../../src/core/jobs.ts'
 import { execute } from '../../src/core/operations.ts'
 import { importProject, ensureImportCache } from '../../src/engine/godot.ts'
 import '../../src/registry.ts'

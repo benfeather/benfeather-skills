@@ -1,11 +1,12 @@
 // A drawn run started inside a wrapper job, as network run starts render run: the wrapper's
 // cancel must stop it before it starts its process.
 
-import { Job, run, type Workspace } from 'dev-runtime'
+import { run, type Workspace } from 'dev-runtime'
 import { vi } from 'vitest'
 import { z } from 'zod'
 
 import { withTurn } from '../../src/core/engine-admission.ts'
+import { Job } from '../../src/core/jobs.ts'
 import { define, execute } from '../../src/core/operations.ts'
 
 define({

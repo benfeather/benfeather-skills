@@ -2,11 +2,12 @@
 // naming it; software and headless runs, and launches inside the holder's admission, go at once.
 import { join } from 'node:path'
 
-import { admit, Job, type Admission, type Render, type Workspace } from 'dev-runtime'
+import { admit, type Admission, type Render, type Workspace } from 'dev-runtime'
 import { fakeMachine } from 'dev-runtime/testing'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { engineCaller } from '../../src/core/engine-admission.ts'
+import { Job } from '../../src/core/jobs.ts'
 import { holdAdmission, rootContext } from '../support/admissions.ts'
 import { scratch, useFixtures, defined } from '../support/fixtures.ts'
 

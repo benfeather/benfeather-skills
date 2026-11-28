@@ -2,10 +2,11 @@ import '../../src/registry.ts'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { listJobs, Job, alive } from 'dev-runtime'
+import { listJobs, alive } from 'dev-runtime'
 import { expect, it } from 'vitest'
 import { z } from 'zod'
 
+import { Job } from '../../src/core/jobs.ts'
 import { lease } from '../../src/core/locks.ts'
 import { define, execute, operations } from '../../src/core/operations.ts'
 import { cliPath, useFixtures, defined } from '../support/fixtures.ts'

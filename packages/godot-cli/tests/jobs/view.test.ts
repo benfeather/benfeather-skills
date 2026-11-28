@@ -2,9 +2,10 @@ import '../../src/registry.ts'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { atomicJson, Job, readJson, run, type Result } from 'dev-runtime'
+import { atomicJson, readJson, run, type Result } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
+import { Job } from '../../src/core/jobs.ts'
 import { execute } from '../../src/core/operations.ts'
 import { cliPath, fixture, defined } from '../support/fixtures.ts'
 

@@ -5,9 +5,10 @@
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { type Result, Job } from 'dev-runtime'
+import { type Result } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
+import { Job } from '../../src/core/jobs.ts'
 import { execute } from '../../src/core/operations.ts'
 import '../../src/registry.ts'
 import { importProject } from '../../src/engine/godot.ts'

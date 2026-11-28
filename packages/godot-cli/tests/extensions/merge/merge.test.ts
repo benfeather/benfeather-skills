@@ -1,11 +1,12 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
-import { git, Job } from 'dev-runtime'
+import { git } from 'dev-runtime'
 // A merge's landing, run in this process: evidence, the PR, the pull, the refresh and the clean-up.
 import { afterEach, expect, it } from 'vitest'
 
 import { workspace } from '../../../src/core/context.ts'
+import { Job } from '../../../src/core/jobs.ts'
 import { lease } from '../../../src/core/locks.ts'
 import { cli, humanEditor, procfs, recordedCalls } from '../../support/fakes.ts'
 import { cliPath, defined, isolation } from '../../support/fixtures.ts'
@@ -22,6 +23,7 @@ import {
   originTip,
   pr,
   repos,
+  // oxlint-disable-next-line import/max-dependencies -- godot-dev's Job is no longer dev-runtime's (#350).
 } from '../../support/merge-repos.ts'
 
 /** A body in the PR template's shape, holding merge's fields and the evidence it pinned. */

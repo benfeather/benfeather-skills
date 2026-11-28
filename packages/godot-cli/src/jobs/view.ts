@@ -12,11 +12,11 @@ import {
   jobDirectory,
   unsettled,
   type ChildRecord,
-  type JobRecord,
   shortCommand,
 } from 'dev-runtime'
 
 import { type ResultView, verdictLine } from '../verdict/verdict-line.ts'
+import { type JobRecord } from './record.ts'
 
 const SHOWN_CHILDREN = 8
 const SHOWN_ARTIFACTS = 10

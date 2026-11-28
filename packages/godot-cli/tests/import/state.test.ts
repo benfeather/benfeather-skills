@@ -4,9 +4,10 @@
 import { rmSync, statSync, utimesSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
-import { type Workspace, Job } from 'dev-runtime'
+import { type Workspace } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
+import { Job } from '../../src/core/jobs.ts'
 import { ensureImportCache } from '../../src/engine/godot.ts'
 import '../../src/registry.ts'
 import { importReadiness, staleImports } from '../../src/import/state.ts'

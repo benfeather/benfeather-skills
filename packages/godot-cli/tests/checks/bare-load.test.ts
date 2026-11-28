@@ -1,10 +1,11 @@
 import { chmodSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { ToolError, Job } from 'dev-runtime'
+import { ToolError } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { bareLoad, parseBareLoad } from '../../src/checks/bare-load.ts'
+import { Job } from '../../src/core/jobs.ts'
 import { fixture, isolation } from '../support/fixtures.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []

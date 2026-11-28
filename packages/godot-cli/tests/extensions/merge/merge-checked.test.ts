@@ -1,14 +1,16 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git, Job } from 'dev-runtime'
+import { git } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { workspace } from '../../../src/core/context.ts'
+import { Job } from '../../../src/core/jobs.ts'
 import type { Context } from '../../../src/core/operations.ts'
 import { assertLandsChecked } from '../../../src/extensions/merge/merge-checks.ts'
 import { pushChecked } from '../../../src/extensions/merge/merge-steps.ts'
 import type { MergeReport } from '../../../src/extensions/merge/merge-target.ts'
+// oxlint-disable-next-line import/max-dependencies -- godot-dev's Job is no longer dev-runtime's (#350).
 import { scratch } from '../../support/fixtures.ts'
 
 const made: string[] = []

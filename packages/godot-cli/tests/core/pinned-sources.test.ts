@@ -10,9 +10,10 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 
-import { git, Job } from 'dev-runtime'
+import { git } from 'dev-runtime'
 import { expect, it } from 'vitest'
 
+import { Job } from '../../src/core/jobs.ts'
 import type { Context } from '../../src/core/operations.ts'
 import { pinnedEnv, pinnedTree } from '../../src/core/pinned-sources.ts'
 import { engineProject } from '../../src/engine/godot.ts'

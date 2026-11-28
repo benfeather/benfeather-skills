@@ -3,10 +3,11 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { readJson, type JobRecord } from 'dev-runtime'
+import { readJson } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { operations } from '../../../src/core/operations.ts'
+import { type JobRecord } from '../../../src/jobs/record.ts'
 import { defined, isolation } from '../../support/fixtures.ts'
 import { inProcess } from '../../support/in-process.ts'
 import {

@@ -4,14 +4,13 @@ import {
   asToolError,
   ToolError,
   type Workspace,
-  type Job,
   type Result,
 } from 'dev-runtime'
 import { z } from 'zod'
 
 import { claimFor, type HeldLease } from './checkout-lease.ts'
 import { assertRoom, withMemoryNote, type RoomNeeds } from './engine-limits.ts'
-import { startJob } from './jobs.ts'
+import { startJob, type Job } from './jobs.ts'
 import { resolveCall, withNameHint } from './operation-names.ts'
 import { operationWorkspace } from './operation-workspace.ts'
 import { runOperation } from './run-operation.ts'

@@ -1,9 +1,10 @@
 import '../../src/registry.ts'
 import { join } from 'node:path'
 
-import { atomicJson, Job, type ToolError } from 'dev-runtime'
+import { atomicJson, type ToolError } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
+import { Job } from '../../src/core/jobs.ts'
 import { execute } from '../../src/core/operations.ts'
 import type { ScenarioRun } from '../../src/scenario/iteration.ts'
 import { judgedPlay, passedRun } from '../../src/scenario/report.ts'

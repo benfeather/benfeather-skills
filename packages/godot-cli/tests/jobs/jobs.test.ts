@@ -2,9 +2,10 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-import { atomicJson, readJson, inspectJob, Job, alive } from 'dev-runtime'
+import { atomicJson, readJson, inspectJob, alive } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
+import { Job } from '../../src/core/jobs.ts'
 import { fixture, isolation, defined } from '../support/fixtures.ts'
 
 const tools = resolve(import.meta.dirname, '../../src')

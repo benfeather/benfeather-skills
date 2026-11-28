@@ -1,9 +1,10 @@
-import { parseSlotWait, slotWaitVariable, type Job, type Workspace } from 'dev-runtime'
+import { parseSlotWait, slotWaitVariable, type Workspace } from 'dev-runtime'
 
 import type { HeldLease } from './checkout-lease.ts'
 import { withTurn } from './engine-admission.ts'
 import { assertRoom } from './engine-limits.ts'
 import { devEnvironment } from './environment.ts'
+import { type Job } from './jobs.ts'
 import type { Context, Operation } from './operations.ts'
 
 /**

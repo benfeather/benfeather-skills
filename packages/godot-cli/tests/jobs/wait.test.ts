@@ -1,10 +1,11 @@
 import '../../src/registry.ts'
 import { join } from 'node:path'
 
-import { atomicJson, Job, run, type Result } from 'dev-runtime'
+import { atomicJson, run, type Result } from 'dev-runtime'
 import { steppedClock } from 'dev-runtime/testing'
 import { afterEach, expect, it, vi } from 'vitest'
 
+import { Job } from '../../src/core/jobs.ts'
 import { execute } from '../../src/core/operations.ts'
 import { stepsVerdict } from '../../src/verify/step-cases.ts'
 import { cliPath, defined, fixture } from '../support/fixtures.ts'

@@ -1,7 +1,7 @@
 import { lstatSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import type { Job } from 'dev-runtime'
+import { type Job } from '../core/jobs.ts'
 
 /** Rehomes completed subprocess logs before the result points the reader at them. */
 export function rehomeStagedLogs(job: Job | undefined, tree: string, root: string): void {

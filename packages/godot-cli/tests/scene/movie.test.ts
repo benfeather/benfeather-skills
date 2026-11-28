@@ -1,9 +1,9 @@
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { Job } from 'dev-runtime'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { Job } from '../../src/core/jobs.ts'
 import {
   movieData,
   movieRecording,

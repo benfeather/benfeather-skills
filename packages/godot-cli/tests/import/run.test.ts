@@ -3,9 +3,10 @@
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { Job, ToolError } from 'dev-runtime'
+import { ToolError } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
+import { Job } from '../../src/core/jobs.ts'
 import { importProject } from '../../src/engine/godot.ts'
 import type { ImportMessage } from '../../src/import/log.ts'
 import { fixture, isolation } from '../support/fixtures.ts'

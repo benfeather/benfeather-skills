@@ -1,11 +1,12 @@
 import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { atomicJson, Job, isAbandoned, mutex } from 'dev-runtime'
+import { atomicJson, isAbandoned, mutex } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { claim } from '../../src/core/claim.ts'
 import { withTurn } from '../../src/core/engine-admission.ts'
+import { Job } from '../../src/core/jobs.ts'
 import { lease, leaseHolder } from '../../src/core/locks.ts'
 import { rootContext } from '../support/admissions.ts'
 import { fixture } from '../support/fixtures.ts'

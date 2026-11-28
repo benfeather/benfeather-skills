@@ -4,18 +4,11 @@
 import { cpSync, existsSync, lstatSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
-import {
-  atomicJson,
-  readJson,
-  type Workspace,
-  listJobs,
-  sealedHashes,
-  unsettled,
-  type JobRecord,
-} from 'dev-runtime'
+import { atomicJson, readJson, type Workspace, listJobs, unsettled } from 'dev-runtime'
 
 import { config } from '../core/config.ts'
 import { inGB, treeBytes } from '../core/disk.ts'
+import { sealedHashes, type JobRecord } from './record.ts'
 
 /** Rewrites an adopted record's paths under its old folder to the copy's, marking it interrupted. */
 function adoptRecord(from: Workspace, old: string, copy: string): void {

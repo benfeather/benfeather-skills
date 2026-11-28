@@ -2,10 +2,11 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git, Job } from 'dev-runtime'
+import { git } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { workspace } from '../../../src/core/context.ts'
+import { Job } from '../../../src/core/jobs.ts'
 import { defined } from '../../support/fixtures.ts'
 import { cleanup, commit, merge, pr, repos } from '../../support/merge-repos.ts'
 

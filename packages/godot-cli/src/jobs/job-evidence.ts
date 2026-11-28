@@ -5,21 +5,13 @@ import { randomUUID } from 'node:crypto'
 import { constants, copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 
-import {
-  atomicJson,
-  fileHash,
-  ToolError,
-  type Workspace,
-  inspectJob,
-  sealedHashes,
-  type JobRecord,
-  changeSet,
-  readMark,
-} from 'dev-runtime'
+import { atomicJson, ToolError, type Workspace, inspectJob, changeSet, readMark } from 'dev-runtime'
 import { z } from 'zod'
 
 import { present } from '../core/narrow.ts'
 import { failedLine, type ResultView } from '../verdict/verdict-line.ts'
+import { fileHash } from './file-hash.ts'
+import { sealedHashes, type JobRecord } from './record.ts'
 
 /** How a pin treats a failed job: refused, unless the caller cites it as failed knowingly. */
 export interface PinOptions {
