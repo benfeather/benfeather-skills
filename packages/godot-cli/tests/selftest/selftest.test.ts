@@ -87,11 +87,11 @@ describe('tearDown', () => {
     return directory
   }
 
-  it.each([
-    ['a temporary fixture', []],
-    ['a --keep fixture', ['--keep']],
-  ])("removes %s's pool folder, once its runs have ended, and no other", (_, keep) => {
-    const setup = setUp(keep.length === 0 ? [] : [...keep, join(folder(), 'kept')], {})
+  it.each<[string, () => string[]]>([
+    ['a temporary fixture', () => []],
+    ['a --keep fixture', () => ['--keep', join(folder(), 'kept')]],
+  ])("removes %s's pool folder, once its runs have ended, and no other", (_, args) => {
+    const setup = setUp(args(), {})
     const fixture = poolOf(setup.root)
     const other = poolOf(folder())
     tearDown(setup)
