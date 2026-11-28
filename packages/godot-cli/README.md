@@ -63,7 +63,8 @@ The rest of a landing is the `orchestrator` skill's `scripts/land.sh`, which run
 
 - **The push and the PR**: `land.sh` pushes the branch and opens the PR from `--title` and `--body-file`, written with the `pr` skill. The PR-field flags (`--summary`, `--before`, `--after`, `--playtest`, `--door`, `--blast-radius`) and template filling are gone.
 - **Sign-off**: open the PR and label it with `gh` by hand. The `awaiting-human` state is gone.
-- **The merge, issue closing and clean-up**: `land.sh` fast-forwards the base to the checked commit (refusing TARGET_MOVED and PR_CLOSED), closes the `--closes` issues GitHub leaves open, and removes the worktree and branch. The scratch move is gone: pass what should outlive the worktree to `merge check` as evidence.
+- **The merge, issue closing and clean-up**: `land.sh` pushes the checked commit to the base (refusing UNCHECKED_HEAD, TARGET_MOVED and PR_CLOSED), fast-forwards the base's checkout, closes the `--closes` issues GitHub leaves open, and removes the worktree and branch. The scratch move is gone: pass what should outlive the worktree to `merge check` as evidence.
+- **The editor handoff**: pass `--before-cleanup 'godot-dev editor stop'` to close the worktree's editor before removal, and `--after-land 'godot-dev editor refresh --since "$LAND_FROM"'` to refresh the base's editor, or import with none open. The orchestrator skill shows the whole call.
 
 ## The editor
 

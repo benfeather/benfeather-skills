@@ -2,6 +2,8 @@
 // holds, each on that commit's tree alone: the gate, the GUT tests its diff reaches, then the
 // scenarios it calls for. The worktree must still hold that commit, clean, after each.
 
+import { z } from 'zod'
+
 import type { Context } from '../../core/operations.ts'
 import { pinnedSources } from '../../engine/pinned-project.ts'
 import { testVerdictSchema, type TestVerdict } from '../../game-tests/test-verdict.ts'
@@ -17,7 +19,7 @@ export type Checked = Readonly<{
   commit: string
   tree: string
   target: string
-  /** Keeps the job of a check that passed, in the worktree's store, as it runs. */
+  /** Keeps a job that gave a check's pass, in the worktree's store, as it runs; once each. */
   keep: (jobId: string) => void
 }>
 
@@ -29,7 +31,26 @@ type Step<T> = Pick<ChildCall<T>, 'args' | 'log' | 'parse'> &
 const exitOnly = (data: unknown) => ({ success: true as const, data })
 
 /**
- * Runs one check (godot-dev with the step's args) in the worktree on the checked commit's tree.
+ * Where a pass names the earlier jobs it reused: verify's reused.job, merge-tests' reused, a run's
+ * each.
+ */
+const reusedSchema = z.object({
+  reused: z.union([z.string(), z.object({ job: z.string() })]).optional(),
+  runs: z.array(z.object({ reused: z.string().optional() })).optional(),
+})
+
+/** The earlier jobs a pass's data names as the ones that gave its verdict. */
+function reusedJobs(data: unknown): string[] {
+  const parsed = reusedSchema.safeParse(data)
+  if (!parsed.success) return []
+  const { reused, runs = [] } = parsed.data
+  const own = typeof reused === 'string' ? reused : reused?.job
+  return [own, ...runs.map((run) => run.reused)].filter((job) => job !== undefined)
+}
+
+/**
+ * Runs one check (godot-dev with the step's args) in the worktree on the checked commit's tree, and
+ * keeps the jobs that gave its verdict: its own, and each earlier one whose pass it reused.
  *
  * @returns The data of its pass, as the step parses it.
  * @throws ToolError as childPass does (merge-child.ts).
@@ -45,6 +66,7 @@ async function runStep<T>(
   const passed = childPass(run, { branch: report.branch, worktree: at.worktree, ...failure })
   const jobId = run.result?.ok === true ? run.result.jobId : null
   if (jobId !== null && jobId !== undefined) at.keep(jobId)
+  for (const earlier of reusedJobs(passed)) at.keep(earlier)
   return passed
 }
 

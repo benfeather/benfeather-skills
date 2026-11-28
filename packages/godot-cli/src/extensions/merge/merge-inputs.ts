@@ -2,7 +2,7 @@
 // merge's checks run and how: the profile (godot-dev.json, which can swap GUT for a tests.command),
 // the scenario manifest, its runner and each recipe's driver. A pinned project holds the commit's
 // files alone, but these are read where they stand, so each must be the commit's own: one git
-// ignores, or one that differs from the commit's, would decide a verdict on files merge doesn't push.
+// ignores, or one that differs from the commit's, would decide a verdict on files a landing doesn't push.
 
 import { existsSync } from 'node:fs'
 import { join, relative } from 'node:path'
@@ -46,7 +46,7 @@ function assertCommitted(ws: Workspace, tree: string, paths: readonly string[]):
   if (files.length > 0)
     throw new ToolError(
       'INPUT_NOT_COMMITTED',
-      `merge's checks would read ${files.join(', ')} from ${worktree}, which the commit doesn't hold as they stand, so they'd decide its verdict on files a landing doesn't push: commit them (or delete them), then run merge again.`,
+      `merge's checks would read ${files.join(', ')} from ${worktree}, which the commit doesn't hold as they stand, so they'd decide its verdict on files a landing doesn't push: commit them (or delete them), then run merge check, or land.sh, again.`,
       { worktree, files },
     )
 }

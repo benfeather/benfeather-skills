@@ -30,7 +30,7 @@ function visibleDriver(
   if (pinned)
     throw new ToolError(
       'DRIVER_NOT_COMMITTED',
-      `${plan.name}'s driver ${plan.recipe.script} isn't in the commit merge checks: commit it (or point the recipe at a committed one), then run merge again.`,
+      `${plan.name}'s driver ${plan.recipe.script} isn't in the commit merge checks: commit it (or point the recipe at a committed one), then run merge check, or land.sh, again.`,
       { scenario: plan.name, script: plan.recipe.script },
     )
   const script = `godot_dev_drafts/${index}_${basename(plan.recipe.script)}`

@@ -25,7 +25,7 @@ export async function refusalOf(act: () => Promise<unknown>): Promise<string> {
 
 /**
  * A fix: a flag, a command in backticks, or a clause opening on a verb the agent acts on ("run
- * merge again", "; stage the change with git add first").
+ * merge check again", "; stage the change with git add first").
  */
 export const namesFix =
   /--[a-z]|`[^`]+`|(?:^|[.;:]\s+|,\s+(?:then\s+)?|\bor\s+)(?:run|give|name|commit|stage|edit|make|delete|take|compare|fix|change|list|stash|use|add|cut|find)\b/iu

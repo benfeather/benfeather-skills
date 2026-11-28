@@ -106,3 +106,15 @@ it('failed: names a job, so a path given with it is refused', async () => {
   const result = await merge(r, { evidence: ['failed:.tmp/shot.png'], as: '248' })
   expect(result.error?.code).toBe('EVIDENCE_NOT_JOB')
 })
+
+it('a retry with the same evidence is accepted, but a different file in its place is not', async () => {
+  const r = repos()
+  commit(r.wt, 'game/b.gd', 'extends Node\n')
+  mkdirSync(join(r.wt, '.tmp/shots'), { recursive: true })
+  writeFileSync(join(r.wt, '.tmp/shots/a.png'), 'png')
+  const input = { evidence: ['.tmp/shots'], as: '346' }
+  expect((await merge(r, input)).error).toBeNull()
+  expect((await merge(r, input)).error).toBeNull()
+  writeFileSync(join(r.root, '.tmp/evidence/346/shots/a.png'), 'other')
+  expect((await merge(r, input)).error?.code).toBe('OUTPUT_EXISTS')
+})

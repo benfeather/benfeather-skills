@@ -119,6 +119,31 @@ it('the passed checks’ jobs are copied into the main checkout’s evidence, be
   expect(data.evidence.map((e) => e.item)).toEqual(['.tmp/shot.png', id])
 })
 
+it('the earlier jobs reused passes name are kept as evidence too, each once', async () => {
+  const r = repos()
+  commit(r.wt, 'game/b.gd', 'extends Node\n')
+  const job = (operation: string) => {
+    const kept = new Job(workspace(r.wt), operation, {})
+    kept.finish('passed', {})
+    return kept.record.id
+  }
+  const [gate, earlier] = [job('verify'), job('verify')]
+  const said = (operation: string, jobId: string | null, data: object) =>
+    `echo '${JSON.stringify({ version: 1, ok: true, operation, jobId, data, error: null })}'`
+  const result = await merge(
+    r,
+    { as: '346' },
+    {
+      // The gate reused an earlier pass, and the GUT step reused that same job's.
+      FAKE_GATE_DOES: said('verify', gate, { reused: { job: earlier } }),
+      FAKE_TEST_DOES: said('merge-tests', null, { tests: ['t.gd'], reason: 'r', reused: earlier }),
+    },
+  )
+  expect(result.error).toBeNull()
+  expect((result.data as MergeData).jobs).toEqual([gate, earlier])
+  expect(existsSync(join(r.root, '.tmp/evidence/346', earlier, 'manifest.json'))).toBe(true)
+})
+
 it('every unusable evidence item is named at once, before any check runs', async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')

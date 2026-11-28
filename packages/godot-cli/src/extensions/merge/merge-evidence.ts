@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, rmSync, statSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 
 import { inspectJob, ToolError, type Workspace } from 'dev-runtime'
@@ -135,7 +135,7 @@ interface Placed extends FoundEvidence {
  * Where each item goes in `folder`: a job by its id, a path by its place under the folder this
  * run's paths share, so two items with one basename (holster/report.json, red/report.json) stay
  * two. A path already in the folder (an earlier run's copy, or the folder itself) stays where it
- * is.
+ * is, as does a job an earlier run kept there: a job's evidence never changes once it ends.
  */
 function place(folder: string, found: readonly FoundEvidence[]): Placed[] {
   const inFolder = (full: string) => full === folder || full.startsWith(folder + sep)
@@ -145,6 +145,8 @@ function place(folder: string, found: readonly FoundEvidence[]): Placed[] {
     const full = resolve(f.from)
     if (inFolder(full)) return { ...f, copiedTo: full, copy: false }
     const at = f.kind === 'job' ? f.item : relative(shared, full)
+    if (f.kind === 'job' && existsSync(join(folder, at, 'manifest.json')))
+      return { ...f, copiedTo: join(folder, at), copy: false }
     return { ...f, copiedTo: join(folder, at), copy: true }
   })
 }
@@ -172,13 +174,28 @@ export interface EvidenceCopy {
   readonly kept?: MergeReport['evidence']
 }
 
+/** Whether `to` holds what `from` does: one file's bytes, or a folder's names and files, alike. */
+function sameContents(from: string, to: string): boolean {
+  if (!existsSync(to)) return false
+  const [a, b] = [statSync(from), statSync(to)]
+  if (a.isDirectory() !== b.isDirectory()) return false
+  if (!a.isDirectory()) return readFileSync(from).equals(readFileSync(to))
+  const names = readdirSync(from).toSorted()
+  const there = readdirSync(to).toSorted()
+  return (
+    names.length === there.length &&
+    names.every((name, i) => name === there[i] && sameContents(join(from, name), join(to, name)))
+  )
+}
+
 /**
  * Checks each copy may be written (outputPath): it may replace only a copy an earlier run on the
- * branch kept, wherever the folder lies.
+ * branch kept, wherever the folder lies, or one that already holds the same contents, as after a
+ * retry with the same evidence.
  */
 function requireCopiable(ws: Workspace, placed: readonly Placed[], kept: readonly string[]): void {
   const owned = { paths: kept, fix: 'pass a distinct --as, or delete it from the evidence folder' }
-  for (const p of placed.filter((x) => x.copy)) {
+  for (const p of placed.filter((x) => x.copy && !sameContents(x.from, x.copiedTo))) {
     const folder = statSync(p.from).isDirectory()
     outputPath(
       { ws },
@@ -203,7 +220,8 @@ function unpin(placed: readonly Placed[]): void {
 /**
  * Copies each evidence path, or pins each job's artifacts, into `folder` (evidenceFolder). Two
  * items that would land on one path (one an earlier run copied included) fail EVIDENCE_CLASH, and a
- * copy over a file no earlier run kept OUTPUT_EXISTS, before anything is copied or merged.
+ * copy over a file no earlier run kept, and that holds other contents, OUTPUT_EXISTS, before
+ * anything is copied or merged.
  */
 export function copyEvidence(ws: Workspace, run: EvidenceCopy): MergeReport['evidence'] {
   if (run.items.length === 0) return []

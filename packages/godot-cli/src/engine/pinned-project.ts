@@ -84,14 +84,14 @@ function submodule(checkout: string, path: string, commit: string): string {
   if (head !== commit)
     throw new ToolError(
       'SUBMODULE_MOVED',
-      `The submodule ${path} holds ${head}, not the ${commit} the commit pins: run git submodule update there, then run merge again.`,
+      `The submodule ${path} holds ${head}, not the ${commit} the commit pins: run git submodule update there, then run merge check, or land.sh, again.`,
       { submodule: path, head, pinned: commit },
     )
   const files = uncommittedFiles(root)
   if (files.length > 0)
     throw new ToolError(
       'SUBMODULE_DIRTY',
-      `The submodule ${path} has files its commit lacks (${files.join(', ')}), which a check would play but merge wouldn't push: commit or delete them, then run merge again.`,
+      `The submodule ${path} has files its commit lacks (${files.join(', ')}), which a check would play but a landing wouldn't push: commit or delete them, then run merge check, or land.sh, again.`,
       { submodule: path, files },
     )
   return root
@@ -201,14 +201,14 @@ export function pinnedSources(checkout: string, tree: string): Source[] {
   if (missing.length > 0)
     throw new ToolError(
       'IMPORT_FILE_MISSING',
-      `The commit holds ${missing.join(', ')} without ${missing.length === 1 ? 'its' : 'their'} .import file, so a check on it would import ${missing.length === 1 ? 'it' : 'them'} with default settings: run godot-dev import in the worktree, commit the .import files it writes, then run merge again.`,
+      `The commit holds ${missing.join(', ')} without ${missing.length === 1 ? 'its' : 'their'} .import file, so a check on it would import ${missing.length === 1 ? 'it' : 'them'} with default settings: run godot-dev import in the worktree, commit the .import files it writes, then run merge check, or land.sh, again.`,
       { files: missing },
     )
   const links = strayLinks(sources)
   if (links.length > 0)
     throw new ToolError(
       'LINK_OUTSIDE_TREE',
-      `The commit holds symbolic links to what it doesn't hold (${links.join(', ')}), which would show a check files merge doesn't push: point each at a tracked path inside the project, then run merge again.`,
+      `The commit holds symbolic links to what it doesn't hold (${links.join(', ')}), which would show a check files a landing doesn't push: point each at a tracked path inside the project, then run merge check, or land.sh, again.`,
       { links },
     )
   return sources

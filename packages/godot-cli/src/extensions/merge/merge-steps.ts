@@ -121,7 +121,7 @@ export async function updateBranch(
     tree,
     target,
     keep: (jobId) => {
-      jobs.push(jobId)
+      if (!jobs.includes(jobId)) jobs.push(jobId)
     },
   })
   const state = committed ? 'merge commit' : 'up to date'

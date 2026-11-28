@@ -28,7 +28,7 @@ function judgedTree(ctx: Context, commit: string): string {
   if (pinnedTree(ctx.env) !== tree)
     throw new ToolError(
       'NOT_PINNED',
-      `merge-tests is merge's own step, started on the commit's tree as pinned sources: run godot-dev merge, or godot-dev test --since for a run on the checkout as it stands.`,
+      `merge-tests is merge's own step, started on the commit's tree as pinned sources: run godot-dev merge check, or godot-dev test --since for a run on the checkout as it stands.`,
     )
   assertHolds(
     ctx.ws.root,

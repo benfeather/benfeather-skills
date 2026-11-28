@@ -155,7 +155,7 @@ export function passKey(
   if (pinned !== undefined && pinned !== tree)
     throw new ToolError(
       'PINNED_TREE_MISMATCH',
-      `This run was started to judge tree ${pinned}, but the checkout's files make ${tree}: commit or remove what differs, then run merge again.`,
+      `This run was started to judge tree ${pinned}, but the checkout's files make ${tree}: commit or remove what differs, then run merge check, or land.sh, again.`,
       { pinned, tree },
     )
   return treePassKey(ctx, operation, tree, options)
