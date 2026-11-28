@@ -54,7 +54,7 @@ export async function admit<T>(
   launch: (held: Admission) => Promise<T>,
 ): Promise<T> {
   const scope = scopeOf(run.inside)
-  checkRun(run)
+  checkRun(run, scope)
   const step = admissionStep(ws, run, scope)
   const given = grantAdmission(step, await takeAll(step))
   let held = true

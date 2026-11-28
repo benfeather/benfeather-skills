@@ -130,7 +130,9 @@ const cases = {
   INVALID_ARGUMENT: {
     busy: false,
     refuse: () =>
-      admit(scratch(), { ...engineRun(caller()), timed: true }, () => Promise.resolve()),
+      admit(scratch(), engineRun(caller({ rest: { inheritsLease: true } })), () =>
+        Promise.resolve(),
+      ),
   },
 } satisfies Record<RefusalCode, Readonly<{ busy: boolean; refuse: () => Promise<unknown> }>>
 

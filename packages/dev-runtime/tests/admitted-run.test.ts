@@ -1,7 +1,8 @@
 // The spawner: a process runs under the cap its admission's engines declared, inside that admission
 // only while it is held; and a GPU wait inside a run holding the checkout lease sets it down when
-// the caller holds that lease itself, but is refused for a lease a parent process handed down.
-import { expect, it } from 'vitest'
+// the caller holds that lease itself, but is refused for a lease a parent process handed down; and a
+// run under a handed-down lease is refused once the admission that held it has ended.
+import { expect, it, vi } from 'vitest'
 
 import type { CheckoutLease } from '../src/admission-types.ts'
 import { admit, enclosingAdmission, runAdmitted } from '../src/index.ts'
@@ -113,4 +114,34 @@ it('refuses a GPU wait inside a checkout lease a parent process handed down (GPU
     return admit(ws, { ...drawn, inside: child }, () => Promise.resolve())
   })
   await expect(refused).rejects.toMatchObject({ code: 'GPU_NOT_INHERITED' })
+})
+
+it('refuses a run under an inherited checkout lease once the admission that handed it down has ended (INVALID_ARGUMENT)', async () => {
+  const ws = scratch()
+  const root = caller({ rest: { checkout: countedLease() } })
+  const handed = await admit(ws, leaseTurn(root), (turn) => {
+    const child = caller({ env: { ...turn.env } as Record<string, string> })
+    expect(enclosingAdmission(child)).toMatchObject({ lease: true })
+    return Promise.resolve(child.env)
+  })
+  const child = caller({ env: handed as Record<string, string>, rest: { inheritsLease: true } })
+  expect(enclosingAdmission(child)).toBeUndefined()
+  const launch = vi.fn<() => Promise<void>>(() => Promise.resolve())
+  await expect(admit(ws, leaseTurn(child), launch)).rejects.toMatchObject({
+    code: 'INVALID_ARGUMENT',
+  })
+  expect(launch).not.toHaveBeenCalled()
+})
+
+it('admits a run under an inherited checkout lease while the admission that handed it down holds it', async () => {
+  const ws = scratch()
+  const root = caller({ rest: { checkout: countedLease() } })
+  const ran = await admit(ws, leaseTurn(root), (turn) => {
+    const child = caller({
+      env: { ...turn.env } as Record<string, string>,
+      rest: { inheritsLease: true },
+    })
+    return admit(ws, leaseTurn(child), () => Promise.resolve('ran'))
+  })
+  expect(ran).toBe('ran')
 })

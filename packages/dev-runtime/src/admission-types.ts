@@ -65,7 +65,9 @@ export type CheckoutLease = Readonly<{
  * the calling tool's settings, which every admission nested in it shares: the tool's name (its
  * processes' systemd scopes carry it), its engine slot pool's size, its memory floor, how long a
  * launch waits (else GODOT_DEV_SLOT_WAIT, else 90 s outside a job), and the checkout lease it holds
- * itself, if any (never one a parent handed it, which it cannot set down).
+ * itself, if any (never one a parent handed it, which it cannot set down). With `inheritsLease` it
+ * runs under the checkout lease a parent process handed down instead, which the live admission its
+ * environment names must still hold.
  */
 export type Caller = Readonly<{
   env: Env
@@ -76,6 +78,7 @@ export type Caller = Readonly<{
   floor: MemoryFloor
   waitMs?: number | undefined
   checkout?: CheckoutLease | undefined
+  inheritsLease?: boolean | undefined
 }>
 
 /** What a launch holds: the environment its processes inherit it through, its grant, its waits. */
