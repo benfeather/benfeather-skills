@@ -9,13 +9,13 @@ import { inProcess } from '../../support/in-process.ts'
 
 const fixture = useFixtures()
 
-it("merge refuses a subfolder project, naming its folder, as it reads each worktree's project at its root", async () => {
+it("merge check refuses a subfolder project, naming its folder, as it reads each worktree's project at its root", async () => {
   const f = fakes()
   const repo = fixture(inSubfolder())
   try {
     const result = await inProcess(
       join(repo.ws.root, projectFolderName),
-      'merge',
+      'merge check',
       { branch: 'agent' },
       f.env(),
     )

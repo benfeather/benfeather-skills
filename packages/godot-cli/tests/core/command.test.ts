@@ -62,37 +62,18 @@ it("an operation's flags describe its fields; job start's input flag describes i
   expect(defined(start.args['operation']).description).not.toBe('')
 })
 
-it("merge's PR fields reach the operation whole, a value of Markdown starting with a dash too", async () => {
-  // The CLI form of #287's landing: an --after list item held an underscore, citty's own parse
-  // read the dash as short flags, and the call failed `true is not iterable`.
-  const after = '- Gate PASS.\n- GUT `hotel_dressing_plan_test` PASS.'
-  const argv = [
-    'merge',
-    'twin-268-woods',
-    '.tmp/twin-268',
-    '--closes',
-    '268',
-    '--after',
-    after,
-    '--keep=false',
-    '--human-check',
-  ]
+it('merge check takes the branch and its evidence as words, and no PR field', async () => {
+  const argv = ['merge', 'check', 'twin-268-woods', '.tmp/twin-268', '--into', 'spec', '--smoke']
   const { calls } = await route(argv)
-  expect(calls).toMatchObject([{ name: 'merge', args: argv.slice(1) }])
+  expect(calls).toMatchObject([{ name: 'merge check', args: argv.slice(2) }])
   expect(parseArguments(defined(calls[0]).op, defined(calls[0]).args)).toEqual({
     branch: 'twin-268-woods',
     evidence: ['.tmp/twin-268'],
-    closes: ['268'],
-    after,
-    keep: false,
-    humanCheck: true,
+    into: 'spec',
+    smoke: true,
   })
-})
-
-it("merge's help says --closes and --refs take issue numbers", async () => {
-  const { usage } = defined((await route(['merge', '--help'])).calls[0])
-  expect(usage).toMatch(/--closes.*Issue numbers/u)
-  expect(usage).toMatch(/--refs.*Issue numbers/u)
+  const { usage } = defined((await route(['merge', 'check', '--help'])).calls[0])
+  expect(usage).not.toMatch(/--(summary|before|after|playtest|door|closes|title)\b/u)
 })
 
 it("a positional's usage names its flag, and forward shows as the words after --, not a flag", () => {

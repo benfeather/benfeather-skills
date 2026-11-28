@@ -129,7 +129,7 @@ it("a run merge starts reads the worktree's .env over the merge's own environmen
     log: 'child',
     parse: (data) => ({ success: true as const, data }),
   })
-  expect(run.result).toEqual({ ok: true, data: { limit: '500', flag: 'on' } })
+  expect(run.result).toEqual({ ok: true, data: { limit: '500', flag: 'on' }, jobId: 'j' })
 })
 
 it("a .env file Bun doesn't load for the run's NODE_ENV leaves the merge's own value", async () => {
@@ -156,5 +156,5 @@ it("a .env file Bun doesn't load for the run's NODE_ENV leaves the merge's own v
     log: 'child',
     parse: (data) => ({ success: true as const, data }),
   })
-  expect(run.result).toEqual({ ok: true, data: { limit: '999' } })
+  expect(run.result).toEqual({ ok: true, data: { limit: '999' }, jobId: 'j' })
 })

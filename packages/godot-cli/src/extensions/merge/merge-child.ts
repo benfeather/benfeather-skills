@@ -48,7 +48,12 @@ export type ChildRun<T> = Readonly<{
    * read, as a run that crashed, or a pass whose data isn't what the step needs.
    */
   result:
-    | Readonly<{ ok: true; data: T }>
+    | Readonly<{
+        ok: true
+        data: T
+        /** The job it ran as, kept as evidence. */
+        jobId?: string | null
+      }>
     | Readonly<{ ok: false; error: NonNullable<z.infer<typeof resultSchema>['error']> }>
     | null
 }>
@@ -103,7 +108,7 @@ function decoded<T>(output: string, parse: ChildCall<T>['parse']): ChildRun<T>['
     return { ok: false, error: reported.error }
   // A run that printed no result, as a stand-in gate, passes with no data.
   const parsed = parse(reported?.data ?? undefined)
-  return parsed.success ? { ok: true, data: parsed.data } : null
+  return parsed.success ? { ok: true, data: parsed.data, jobId: reported?.jobId ?? null } : null
 }
 
 /**
@@ -138,7 +143,7 @@ function reportedFailure(run: ChildRun<unknown>, step: ChildStep, error: ChildEr
   if (busyCodes.has(error.code))
     return new ToolError(
       error.code,
-      `${step.what} reached no verdict on ${where}: ${error.message} That is the machine, not the branch; nothing was pushed. Run merge ${step.branch} again once it frees (doctor lists the engine slots and the memory they claim).`,
+      `${step.what} reached no verdict on ${where}: ${error.message} That is the machine, not the branch. Run merge check ${step.branch} again once it frees (doctor lists the engine slots and the memory they claim).`,
       { ...base, state: 'gate-busy' },
       { retryable: true },
     )
@@ -146,13 +151,13 @@ function reportedFailure(run: ChildRun<unknown>, step: ChildStep, error: ChildEr
   if (error.retryable)
     return new ToolError(
       error.code,
-      `${step.what} reached no verdict on ${where}: ${error.message} Nothing was pushed. Do as it says, then run merge ${step.branch} again.`,
+      `${step.what} reached no verdict on ${where}: ${error.message} Do as it says, then run merge check ${step.branch} again.`,
       { ...base, state: step.state },
       { retryable: true },
     )
   return new ToolError(
     step.ownCode ? error.code : step.code,
-    `${step.what} failed on ${where}: ${error.message} Nothing was pushed. Fix it there, commit, then run merge ${step.branch} again.`,
+    `${step.what} failed on ${where}: ${error.message} Fix it there, commit, then run merge check ${step.branch} again.`,
     { ...base, state: step.state, code: error.code, output: run.output },
   )
 }
@@ -173,7 +178,7 @@ export function childPass<T>(run: ChildRun<T>, step: ChildStep): T {
   const noVerdict = (code: string, how: string) =>
     new ToolError(
       code,
-      `${step.what} ${how} on ${where} and gave no verdict; nothing was pushed. Run merge ${step.branch} again, or run them there with job start to see where they stall.`,
+      `${step.what} ${how} on ${where} and gave no verdict. Run merge check ${step.branch} again, or run them there with job start to see where they stall.`,
       { ...base, state: 'gate-busy' },
       { retryable: true },
     )
@@ -183,13 +188,13 @@ export function childPass<T>(run: ChildRun<T>, step: ChildStep): T {
   if (run.exitCode !== 0)
     throw new ToolError(
       step.code,
-      `${step.what} failed on ${where}; nothing was pushed. Fix it there, commit, then run merge ${step.branch} again.`,
+      `${step.what} failed on ${where}. Fix it there, commit, then run merge check ${step.branch} again.`,
       { ...base, state: step.state },
     )
   if (run.result === null)
     throw new ToolError(
       'CHILD_RESULT_MISSING',
-      `${step.what} exited 0 on ${where} without the result merge reads its verdict from; nothing was pushed.`,
+      `${step.what} exited 0 on ${where} without the result merge reads its verdict from.`,
       base,
     )
   return run.result.data

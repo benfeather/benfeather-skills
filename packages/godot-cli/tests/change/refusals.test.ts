@@ -9,10 +9,9 @@ import { reachOf } from '../../src/change/reach.ts'
 import { selectBesideNames, selectByChange, type Targets } from '../../src/change/select.ts'
 import { assertHolds } from '../../src/core/held-commit.ts'
 import { assertCommitted } from '../../src/extensions/merge/merge-clean.ts'
-import { assertUntouched } from '../../src/extensions/merge/merge-steps.ts'
 import { stagedPaths } from '../../src/verify/staged.ts'
-// oxlint-disable-next-line import/max-dependencies -- change selection is no longer dev-runtime's (#350).
 import { useFixtures } from '../support/fixtures.ts'
+// oxlint-disable-next-line import/max-dependencies -- change selection is no longer dev-runtime's (#350).
 import { namesFix, refusal } from '../support/refusals.ts'
 
 const make = useFixtures()
@@ -37,18 +36,6 @@ const clean = () => make({ 'game/a.gd': 'extends Node\n' })
 const untracked = (): Workspace => {
   const { ws } = clean()
   return { ...ws, root: `${ws.root}/untracked`, gitRoot: null }
-}
-
-/** A checkout with an uncommitted edit to game/a.gd, which branch b changes too. */
-function landing(): string {
-  const f = clean()
-  const commit = ['-c', 'core.hooksPath=/dev/null', 'commit', '-qam', 'b']
-  git(f.ws.root, ['switch', '-qc', 'b'])
-  f.write('game/a.gd', 'extends Node3D\n')
-  git(f.ws.root, commit)
-  git(f.ws.root, ['switch', '-q', '-'])
-  f.write('game/a.gd', 'extends Node2D\n')
-  return f.ws.root
 }
 
 /** Every refusal and empty reason, each triggered through its interface. */
@@ -109,22 +96,6 @@ const messages: Readonly<Record<string, () => string | Promise<string>>> = {
       ),
     ),
   'stagedPaths: a folder git does not track': () => refusal(() => stagedPaths(untracked())),
-  'assertUntouched: an uncommitted edit to a path the branch changes': () =>
-    refusal(() => {
-      assertUntouched(landing(), 'The main checkout', 'b')
-    }),
-  'assertUntouched: a branch sharing no history with HEAD': () => {
-    const f = clean()
-    const home = git(f.ws.root, ['branch', '--show-current'])
-    git(f.ws.root, ['switch', '-q', '--orphan', 'stray'])
-    f.write('stray.txt', 'stray\n')
-    git(f.ws.root, ['add', '-A'])
-    git(f.ws.root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'stray'])
-    git(f.ws.root, ['switch', '-q', home])
-    return refusal(() => {
-      assertUntouched(f.ws.root, 'The main checkout', 'stray')
-    })
-  },
   'assertCommitted: an untracked file in the worktree': () => {
     const f = clean()
     f.write('stray.txt', 'stray\n')

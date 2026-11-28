@@ -1,19 +1,13 @@
-// The coordinator's merge (master's tests/tools/merge_test.sh): real repositories, a bare origin,
-// and a locked agent worktree outside the checkout, as under ~/.t3/worktrees/.
+// merge check's repositories: a main checkout and a locked agent worktree outside it, as under
+// ~/.t3/worktrees/.
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { type Result, git } from 'dev-runtime'
 
-import { fakeGh, type FakeGh } from './fake-gh.ts'
 import { fakes, stopEditors, type Fakes } from './fakes.ts'
 import { fixture } from './fixtures.ts'
 import { inProcess } from './in-process.ts'
-
-/** The PR template merge fills, copied from this checkout into each main checkout. */
-export const prTemplate = '.github/pull_request_template.md'
-/** A project's PR template in the shape merge fills. */
-export const mergeTemplate = join(import.meta.dirname, 'merge-template.md')
 
 /** Undoes each repos() on the test's end, newest first. */
 export const cleanup: (() => void)[] = []
@@ -21,35 +15,25 @@ export const cleanup: (() => void)[] = []
 export interface Repos {
   readonly root: string
   readonly wt: string
-  readonly origin: string
   readonly into: string
   readonly f: Readonly<Fakes>
-  readonly gh: FakeGh
   readonly env: (extra?: Readonly<Record<string, string>>) => Record<string, string | undefined>
 }
 
-/** The parts of merge's report these tests read. */
+/** The parts of merge check's report these tests read. */
 export interface MergeData {
-  state: string
-  update: { state: string; to?: string } | null
-  pr: { number: number; url: string; created: boolean; rewritten: boolean } | null
-  refresh: { import?: unknown; editor?: unknown } | null
-  pushed: unknown
-  removed: unknown
-  closed: readonly number[]
-  next: string | null
+  update: { state: string; from: string; to: string; target: string } | null
+  checked: string | null
+  jobs: readonly string[]
+  evidence: readonly { item: string; kind: string; copiedTo: string }[]
 }
 
-/**
- * A main checkout pushed to a bare origin, a locked agent worktree on branch agent, and a fake gh
- * on PATH whose pull requests merge into that origin.
- */
+/** A main checkout and a locked agent worktree on branch agent, set up as merge check needs. */
 export function repos(): Repos {
   const f = fakes()
   const repo = fixture({
     'project.godot': 'config_version=5\n',
     'game/a.gd': 'extends Node\n',
-    [prTemplate]: readFileSync(mergeTemplate, 'utf8'),
   })
   const root = repo.ws.root
   cleanup.push(f.close, repo.close, () => {
@@ -85,19 +69,14 @@ export function repos(): Repos {
   repo.write('godot-dev.json', JSON.stringify({ ...profile, extensions: ['godot-dev/merge'] }))
   git(root, ['add', 'godot-dev', 'godot-dev.json'])
   git(root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'Fake gate'])
-  const origin = join(f.dir, 'origin.git')
-  git(f.dir, ['init', '-q', '--bare', origin])
   const into = git(root, ['branch', '--show-current'])
-  git(root, ['remote', 'add', 'origin', origin])
-  git(root, ['push', '-q', '-u', 'origin', into])
   const wt = join(f.dir, 'worktrees/agent')
   git(root, ['worktree', 'add', '-q', '-b', 'agent', wt])
   git(root, ['worktree', 'lock', wt])
   // Set up, as merge requires: no LFS pointers, and an import cache.
   mkdirSync(join(wt, '.godot'))
-  const gh = fakeGh(f.dir, origin, into)
   const gate = { FAKE_GATE_LOG: join(f.dir, 'verify.log'), GODOT_DEV_SELF: join(wt, 'godot-dev') }
-  return { root, wt, origin, into, f, gh, env: (extra) => f.env({ ...gh.env, ...gate, ...extra }) }
+  return { root, wt, into, f, env: (extra) => f.env({ ...gate, ...extra }) }
 }
 
 export function commit(dir: string, path: string, text: string, message = `Change ${path}`): void {
@@ -107,27 +86,14 @@ export function commit(dir: string, path: string, text: string, message = `Chang
   git(dir, ['commit', '-qm', message])
 }
 
-/** Commits on the main checkout's branch and pushes it, as another PR landing would. */
+/** Commits on the main checkout's branch, as another landing would. */
 export function land(r: Repos, path: string, text: string): void {
   commit(r.root, path, text)
-  git(r.root, ['push', '-q', 'origin', r.into])
 }
 
-/** The pull request fields merge writes from, for its first run on a branch. */
-export const pr = {
-  closes: [34],
-  title: 'Land agent',
-  summary: 'agent\n  lands',
-  before: 'the test fails',
-  after: 'the test passes',
-  playtest: 'run --dev and shoot',
-  door: 'two-way',
-  blastRadius: 'tools',
-} as const
-
 /**
- * Merges branch agent (or input's branch) into the main checkout, with `extra` in its environment;
- * a variable given as undefined is left out of it.
+ * Checks branch agent (or input's branch) for landing on the main checkout's branch, with `extra`
+ * in its environment; a variable given as undefined is left out of it.
  */
 export const merge = (
   r: Repos,
@@ -137,34 +103,16 @@ export const merge = (
   const set = Object.fromEntries(
     Object.entries(extra).flatMap(([name, value]) => (value === undefined ? [] : [[name, value]])),
   )
-  return inProcess(r.root, 'merge', { branch: 'agent', ...input }, { ...r.env(set), ...extra })
+  return inProcess(
+    r.root,
+    'merge check',
+    { branch: 'agent', ...input },
+    { ...r.env(set), ...extra },
+  )
 }
-/**
- * Each gh command line merge ran but its lookups (gh repo view for the default branch it refuses as
- * a source, gh pr list for the branch's PR), in order: what it did on GitHub.
- */
-export const ghCalls = (r: Repos): string[][] =>
-  r.gh
-    .calls()
-    .filter(
-      ([noun, verb]) => !(`${noun} ${verb}` === 'repo view' || `${noun} ${verb}` === 'pr list'),
-    )
 /** Each run of the worktree's godot-dev but its GUT step, as its arguments. */
 export const gateRuns = (r: Repos): string[] => {
   const log = join(r.f.dir, 'verify.log')
   const runs = existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []
   return runs.filter((run) => !run.startsWith('merge-tests '))
 }
-/** Gives the main checkout's branch a second integration branch, spec, held by its own worktree. */
-export function integration(r: Repos): string {
-  git(r.root, ['branch', 'spec'])
-  git(r.root, ['push', '-q', '-u', 'origin', 'spec'])
-  const path = join(r.f.dir, 'worktrees/spec')
-  git(r.root, ['worktree', 'add', '-q', path, 'spec'])
-  return path
-}
-
-export const originTip = (r: Repos): string => git(r.origin, ['rev-parse', r.into])
-export const branchExists = (r: Repos): boolean =>
-  Bun.spawnSync(['git', 'rev-parse', '--verify', '--quiet', 'refs/heads/agent'], { cwd: r.root })
-    .exitCode === 0

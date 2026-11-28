@@ -1,10 +1,7 @@
-// The checks a branch passes before merge pushes it, run in its worktree as verdicts on the commit
-// it holds, each on that commit's tree alone: the gate, the GUT tests its diff reaches, then the
+// The checks a branch passes before it lands, run in its worktree as verdicts on the commit it
+// holds, each on that commit's tree alone: the gate, the GUT tests its diff reaches, then the
 // scenarios it calls for. The worktree must still hold that commit, clean, after each.
 
-import { git, ToolError } from 'dev-runtime'
-
-import { present } from '../../core/narrow.ts'
 import type { Context } from '../../core/operations.ts'
 import { pinnedSources } from '../../engine/pinned-project.ts'
 import { testVerdictSchema, type TestVerdict } from '../../game-tests/test-verdict.ts'
@@ -12,10 +9,17 @@ import { childPass, runChild, type ChildCall, type ChildStep } from './merge-chi
 import { assertHeld } from './merge-inputs.ts'
 import { checksJudge, type ChecksJudge } from './merge-judge.ts'
 import { mergeScenarios, type ScenarioChoice } from './merge-scenarios.ts'
-import { succeeds, type MergeInput, type MergeReport } from './merge-target.ts'
+import type { MergeInput, MergeReport } from './merge-target.ts'
 
-/** The commit merge's checks judge: its worktree, its tree, and the target's tip it holds. */
-export type Checked = Readonly<{ worktree: string; commit: string; tree: string; target: string }>
+/** The commit the checks judge: its worktree, its tree, and the target's tip it holds. */
+export type Checked = Readonly<{
+  worktree: string
+  commit: string
+  tree: string
+  target: string
+  /** Keeps the job of a check that passed, in the worktree's store, as it runs. */
+  keep: (jobId: string) => void
+}>
 
 /** One check: the godot-dev run it starts, and how its failure reads. */
 type Step<T> = Pick<ChildCall<T>, 'args' | 'log' | 'parse'> &
@@ -28,7 +32,7 @@ const exitOnly = (data: unknown) => ({ success: true as const, data })
  * Runs one check (godot-dev with the step's args) in the worktree on the checked commit's tree.
  *
  * @returns The data of its pass, as the step parses it.
- * @throws ToolError as childPass does (merge-child.ts), nothing pushed.
+ * @throws ToolError as childPass does (merge-child.ts).
  */
 async function runStep<T>(
   ctx: Context,
@@ -38,7 +42,10 @@ async function runStep<T>(
 ): Promise<T> {
   const { args, log, parse, ...failure } = step
   const run = await runChild(ctx, { worktree: at.worktree, tree: at.tree, args, log, parse })
-  return childPass(run, { branch: report.branch, worktree: at.worktree, ...failure })
+  const passed = childPass(run, { branch: report.branch, worktree: at.worktree, ...failure })
+  const jobId = run.result?.ok === true ? run.result.jobId : null
+  if (jobId !== null && jobId !== undefined) at.keep(jobId)
+  return passed
 }
 
 /** Runs the gate (godot-dev verify) in the worktree, on the commit the branch holds. */
@@ -108,8 +115,8 @@ async function runScenarios(
  * take (engine/pinned-project.ts) are refused first, before any pass is looked up.
  *
  * @returns The tests it ran and the scenarios it played, and why, with the checks' verdict: a case
- *   each check that ran (the gate always; the tests and the scenarios when the commit reaches
- *   any).
+ *   each check that ran (the gate always; the tests and the scenarios when the commit reaches any);
+ *   each passed check's job goes to `at.keep`.
  * @throws ToolError as each check fails (merge-child.ts); as pinnedSources does before them;
  *   INPUT_NOT_COMMITTED (merge-inputs.ts), HEAD_MOVED or UNCOMMITTED_CHANGES when the worktree no
  *   longer holds the commit, clean, before or after one.
@@ -141,30 +148,4 @@ export async function runChecks(
   assertHeld(at, 'Its scenarios')
   // The gate always runs, so the checks' verdict is never nothing ran, and a failed one threw.
   return { tests, scenarios, ...verdict() }
-}
-
-/**
- * The commit to push: the one the checks judged, while the branch still stands there and it holds
- * the target's tip they ran against. Checked before the push, so a branch that moved since is never
- * pushed.
- *
- * @throws ToolError UNCHECKED_HEAD when the branch has moved to another commit, TARGET_NOT_IN_HEAD
- *   when the checked commit lacks the target's tip; nothing pushed either way.
- */
-export function assertLandsChecked(root: string, report: MergeReport): string {
-  const { to: checked, target } = present(report.update, "the branch's update")
-  const head = git(root, ['rev-parse', `refs/heads/${report.branch}`])
-  if (head !== checked)
-    throw new ToolError(
-      'UNCHECKED_HEAD',
-      `${report.branch} moved to ${head} after its gate, GUT tests and scenarios judged ${checked}, so its PR would land a commit no check passed; nothing pushed or merged. Run merge ${report.branch} again: it checks the branch as it now stands.`,
-      { state: 'unchecked-head', commit: head, checked },
-    )
-  if (!succeeds(root, ['merge-base', '--is-ancestor', target, checked]))
-    throw new ToolError(
-      'TARGET_NOT_IN_HEAD',
-      `${report.branch}'s checked commit ${checked} doesn't hold ${target}, the target's tip its checks ran against, so they didn't judge what its PR would land; nothing pushed or merged. Run merge ${report.branch} again.`,
-      { state: 'unchecked-head', commit: checked, target },
-    )
-  return checked
 }

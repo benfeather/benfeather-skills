@@ -1,5 +1,5 @@
-// merge runs the GUT tests a branch's diff reaches before it lands, through the real merge-tests
-// on the stand-in engine, and refuses to land on a failure.
+// merge check runs the GUT tests a branch's diff reaches, through the real merge-tests on the
+// stand-in engine, and refuses a branch whose tests fail.
 import { renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -11,7 +11,7 @@ import { workspace } from '../../../src/core/context.ts'
 import { mergeText } from '../../../src/extensions/merge/merge-text.ts'
 import { loggedEngine } from '../../support/fake-engine.ts'
 import { defined, isolation } from '../../support/fixtures.ts'
-import { cleanup, commit, land, merge, originTip, pr, repos } from '../../support/merge-repos.ts'
+import { cleanup, commit, land, merge, repos } from '../../support/merge-repos.ts'
 
 afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
@@ -52,12 +52,11 @@ const testJob = (r: ReturnType<typeof repos>) =>
   defined(listJobs(workspace(r.wt)).find((job) => job.operation === 'merge-tests')).id
 
 it.skipIf(!isolation)(
-  'a branch whose diff reaches a failing GUT test is refused, naming the test, and nothing lands',
+  'a branch whose diff reaches a failing GUT test is refused, naming the test',
   async () => {
     const { r, env } = withTests()
     commit(r.wt, 'game/clock.gd', 'extends Node\nvar tick := 0\n')
-    const tip = originTip(r)
-    const result = await merge(r, pr, env)
+    const result = await merge(r, {}, env)
     expect(result.error?.code).toBe('TESTS_FAILED')
     expect(result.error?.message).toContain('fail_test.test_breaks')
     expect(result.error?.message).toContain(
@@ -65,8 +64,6 @@ it.skipIf(!isolation)(
     )
     expect(result.error?.retryable).toBe(false)
     expect(result.error?.details).toMatchObject({ state: 'tests-failed' })
-    expect(r.gh.prs()).toEqual([])
-    expect(originTip(r)).toBe(tip)
   },
   60_000,
 )
@@ -76,16 +73,15 @@ it.skipIf(!isolation)(
   async () => {
     const { r, env, gutRuns } = withTests()
     commit(r.wt, 'game/net.gd', 'extends Node\nvar peers := 0\n')
-    const first = await merge(r, { ...pr, humanCheck: true }, env)
-    expect(first.data).toMatchObject({ state: 'awaiting-human' })
+    const first = await merge(r, {}, env)
+    expect(first.error).toBeNull()
     expect(testsOf(first.data).reused).toBeUndefined()
     // Both tests the diff reaches play in one GUT run.
     expect(gutRuns()).toHaveLength(1)
     expect(gutRuns()[0]).toMatch(/fine_test\.gd.*peer_test\.gd|peer_test\.gd.*fine_test\.gd/u)
     const job = testJob(r)
-    r.gh.edit(1, { reviewDecision: 'APPROVED' })
-    const landed = await merge(r, { keep: true }, env)
-    expect(landed.data).toMatchObject({ state: 'merged' })
+    const landed = await merge(r, {}, env)
+    expect(landed.error).toBeNull()
     expect(gutRuns()).toHaveLength(1)
     expect(testsOf(landed.data).reused).toBe(job)
     expect(mergeText(landed.data).split('\n')).toContain(
@@ -106,12 +102,12 @@ it.skipIf(!isolation)(
     writeFileSync(join(r.root, '.git/info/exclude'), '.env\n')
     const held = (dotenv: string) => {
       writeFileSync(join(r.wt, '.env'), dotenv)
-      return merge(r, { ...pr, humanCheck: true }, { ...env, GODOT: undefined })
+      return merge(r, {}, { ...env, GODOT: undefined })
     }
     await held(`GODOT=${env.GODOT}\n`)
     expect(gutRuns()).toHaveLength(1)
     const relimited = await held(`GODOT=${env.GODOT}\nCHECK_TEST_LIMIT=500\n`)
-    expect(relimited.data).toMatchObject({ state: 'awaiting-human' })
+    expect(relimited.error).toBeNull()
     expect(testsOf(relimited.data).reused).toBeUndefined()
     expect(gutRuns()).toHaveLength(2)
     const reengined = await held(`GODOT=${other.path}\nCHECK_TEST_LIMIT=500\n`)
@@ -135,7 +131,7 @@ it.skipIf(!isolation)(
     const held = (dotenv: string, flag: string) => {
       writeFileSync(join(r.wt, '.env'), dotenv)
       const inherited = { ...env, CHECK_TEST_LIMIT: '999', AGENT_SESSION: flag }
-      return merge(r, { ...pr, humanCheck: true }, inherited)
+      return merge(r, {}, inherited)
     }
     await held('CHECK_TEST_LIMIT=500\n', 'a')
     expect(gutRuns()).toHaveLength(1)
@@ -164,15 +160,12 @@ it.skipIf(!isolation)(
     const { r, env, gutRuns } = withTests()
     commit(r.wt, 'art/hull.png', 'png')
     commit(r.wt, 'lang/strings.csv', 'keys,en\n')
-    const tip = originTip(r)
-    const result = await merge(r, pr, env)
+    const result = await merge(r, {}, env)
     expect(result.error?.code).toBe('IMPORT_FILE_MISSING')
     expect(result.error?.details).toMatchObject({ files: ['art/hull.png', 'lang/strings.csv'] })
     // No check ran, so none had a pass to return in its place.
     expect(listJobs(workspace(r.wt)).map((job) => job.operation)).not.toContain('verify')
     expect(gutRuns()).toEqual([])
-    expect(r.gh.prs()).toEqual([])
-    expect(originTip(r)).toBe(tip)
   },
   60_000,
 )
@@ -182,11 +175,10 @@ it.skipIf(!isolation)(
   async () => {
     const { r, env, gutRuns } = withTests()
     commit(r.wt, 'game/net.gd', 'extends Node\nvar peers := 0\n')
-    await merge(r, { ...pr, humanCheck: true }, env)
+    await merge(r, {}, env)
     land(r, 'docs/notes.md', '# Notes\n')
-    r.gh.edit(1, { reviewDecision: 'APPROVED' })
-    const landed = await merge(r, { keep: true }, env)
-    expect(landed.data).toMatchObject({ state: 'merged' })
+    const landed = await merge(r, {}, env)
+    expect(landed.error).toBeNull()
     expect(testsOf(landed.data).reused).toBeUndefined()
     expect(gutRuns()).toHaveLength(2)
   },
@@ -199,13 +191,12 @@ it.skipIf(!isolation)(
     const { r, env, gutRuns } = withTests()
     commit(r.wt, 'game/net.gd', 'extends Node\nvar peers := 0\n')
     const stray = join(r.wt, 'stray.txt')
-    const dirty = await merge(r, pr, { ...env, FAKE_ENGINE_WRITES: stray })
+    const dirty = await merge(r, {}, { ...env, FAKE_ENGINE_WRITES: stray })
     expect(dirty.error?.code).toBe('UNCOMMITTED_CHANGES')
     expect(dirty.error?.message).toContain('Its GUT tests left')
-    expect(r.gh.prs()).toEqual([])
     renameSync(stray, join(r.f.dir, 'stray.txt'))
-    const clean = await merge(r, { keep: true }, env)
-    expect(clean.data).toMatchObject({ state: 'merged' })
+    const clean = await merge(r, {}, env)
+    expect(clean.error).toBeNull()
     expect(testsOf(clean.data).reused).toBeUndefined()
     expect(gutRuns()).toHaveLength(2)
   },
@@ -230,7 +221,7 @@ it.skipIf(!isolation)(
         retryable: true,
       },
     })
-    const result = await merge(r, pr, { ...env, FAKE_TEST_RESULT: busy })
+    const result = await merge(r, {}, { ...env, FAKE_TEST_RESULT: busy })
     expect(result.error?.code).toBe('LOW_MEMORY')
     expect(result.error?.retryable).toBe(true)
     expect(result.error?.details).toMatchObject({
@@ -250,15 +241,15 @@ it.skipIf(!isolation)(
     // The target changes what the failing test loads; the branch, what the passing one does.
     land(r, 'game/clock.gd', 'extends Node\nvar tick := 0\n')
     commit(r.wt, 'game/net.gd', 'extends Node\nvar peers := 0\n')
-    const landed = await merge(r, { ...pr, keep: true }, env)
+    const landed = await merge(r, {}, env)
     expect(landed.error).toBeNull()
     expect(testsOf(landed.data).tests).toContain('tests/net/fine_test.gd')
     expect(testsOf(landed.data).tests).not.toContain('tests/clock/fail_test.gd')
-    const pushed = defined((landed.data as { pushed: { commit: string } | null }).pushed).commit
+    const checked = defined((landed.data as { checked: string | null }).checked)
     const run = listJobs(workspace(r.wt)).find((job) => job.operation === 'merge-tests')
-    // The tests ran on the merge commit pushed, which holds the target's change.
-    expect((run?.provenance as { head?: string } | undefined)?.head).toBe(pushed)
-    expect(git(r.root, ['show', `${pushed}:game/clock.gd`])).toContain('tick')
+    // The tests ran on the merge commit checked, which holds the target's change.
+    expect((run?.provenance as { head?: string } | undefined)?.head).toBe(checked)
+    expect(git(r.root, ['show', `${checked}:game/clock.gd`])).toContain('tick')
   },
   60_000,
 )
@@ -266,8 +257,8 @@ it.skipIf(!isolation)(
 it('a branch whose diff reaches no test runs none, and says so', async () => {
   const { r, env, gutRuns } = withTests()
   commit(r.wt, 'docs/notes.md', '# Notes\n')
-  const result = await merge(r, { ...pr, keep: true }, env)
-  expect(result.data).toMatchObject({ state: 'merged', tests: { tests: [] } })
+  const result = await merge(r, {}, env)
+  expect(result.data).toMatchObject({ tests: { tests: [] } })
   expect(gutRuns()).toHaveLength(0)
   expect(mergeText(result.data).split('\n')).toContain(
     'Ran no GUT tests: the diff reaches 0 of 3 tests: Godot loads none of: docs/notes.md; change a file it loads, or name what to run.',

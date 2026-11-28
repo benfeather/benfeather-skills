@@ -13,14 +13,15 @@ const detailsOf = (details: unknown): object =>
   typeof details === 'object' && details !== null ? details : {}
 
 /**
- * Refuses the merge staged in the worktree when merge's checks would refuse its tree: an input the
- * tree doesn't hold as the worktree does (merge-inputs.ts), or a source a pinned project can't take
- * (engine/pinned-project.ts). The merge stays staged, its hooks not run.
+ * Refuses the merge staged in the worktree when merge check's checks would refuse its tree: an
+ * input the tree doesn't hold as the worktree does (merge-inputs.ts), or a source a pinned project
+ * can't take (engine/pinned-project.ts). The merge stays staged, its hooks not run.
  *
  * @throws ToolError with the refusal's own code (INPUT_NOT_COMMITTED, IMPORT_FILE_MISSING,
  *   LINK_OUTSIDE_TREE, SUBMODULE_MOVED, SUBMODULE_DIRTY), its details naming the worktree.
  */
-export function assertStagedLands(report: MergeReport, worktree: string): void {
+export function assertStagedLands(report: MergeReport): void {
+  const { worktree } = report
   const tree = git(worktree, ['write-tree'])
   try {
     assertInputsCommitted(worktree, tree)
@@ -29,7 +30,7 @@ export function assertStagedLands(report: MergeReport, worktree: string): void {
     if (!(error instanceof ToolError)) throw error
     throw new ToolError(
       error.code,
-      `${error.message} The merge of ${report.remote}/${report.into} into ${report.branch} is still staged in ${worktree}, its commit hooks not run; nothing was pushed.`,
+      `${error.message} The merge of ${report.into} into ${report.branch} is still staged in ${worktree}, its commit hooks not run.`,
       { ...detailsOf(error.details), worktree },
       { cause: error, retryable: error.retryable },
     )

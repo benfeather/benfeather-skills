@@ -46,7 +46,7 @@ function assertCommitted(ws: Workspace, tree: string, paths: readonly string[]):
   if (files.length > 0)
     throw new ToolError(
       'INPUT_NOT_COMMITTED',
-      `merge's checks would read ${files.join(', ')} from ${worktree}, which the commit doesn't hold as they stand, so they'd decide its verdict on files merge doesn't push: commit them (or delete them), then run merge again.`,
+      `merge's checks would read ${files.join(', ')} from ${worktree}, which the commit doesn't hold as they stand, so they'd decide its verdict on files a landing doesn't push: commit them (or delete them), then run merge again.`,
       { worktree, files },
     )
 }

@@ -153,7 +153,7 @@ export function mergeScenarios(
   if (ask.suite !== undefined && added === undefined)
     throw new ToolError(
       'UNKNOWN_SUITE',
-      `${worktree}'s profile has no scenario suite ${ask.suite} (it has ${Object.keys(profile.suites).join(', ')}); nothing was pushed. Run merge again with one of those.`,
+      `${worktree}'s profile has no scenario suite ${ask.suite} (it has ${Object.keys(profile.suites).join(', ')}). Run merge check again with one of those.`,
       { state: 'smoke-failed', worktree },
     )
   // Merge checks that the worktree holds only its HEAD, so its change since upstream is HEAD's.

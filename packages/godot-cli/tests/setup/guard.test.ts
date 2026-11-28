@@ -14,15 +14,7 @@ import '../../src/registry.ts'
 import { importProject } from '../../src/engine/godot.ts'
 import { fixture, isolation } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
-import {
-  cleanup as mergeCleanup,
-  commit,
-  gateRuns,
-  merge,
-  originTip,
-  pr,
-  repos,
-} from '../support/merge-repos.ts'
+import { cleanup as mergeCleanup, commit, gateRuns, merge, repos } from '../support/merge-repos.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -90,14 +82,12 @@ it('the operations that start Godot refuse a checkout setup never imported, unle
   expect(staged.error?.code).not.toBe('SETUP_REQUIRED')
 })
 
-it('merge refuses a worktree setup never imported before it runs the gate or merges', async () => {
+it('merge check refuses a worktree setup never imported before it runs the gate or merges', async () => {
   const r = repos()
   rmSync(join(r.wt, '.godot'), { recursive: true })
   commit(r.wt, 'game/b.gd', 'extends Node\n')
-  const before = originTip(r)
-  expect(refuses((await merge(r, pr)).error)).toBe(true)
+  expect(refuses((await merge(r)).error)).toBe(true)
   expect(gateRuns(r)).toEqual([])
-  expect(originTip(r)).toBe(before)
 })
 
 /**

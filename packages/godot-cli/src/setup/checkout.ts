@@ -7,16 +7,6 @@ import { z } from 'zod'
 import { projectConfigSchema } from '../core/config.ts'
 import { define } from '../core/operations.ts'
 
-/** The folders a checkout's tools regenerate, which merge leaves out of scratch. */
-export const generatedFolders: readonly string[] = [
-  '.godot',
-  '.fallow',
-  'node_modules',
-  'build',
-  '.direnv',
-  'android',
-]
-
 define({
   name: 'init',
   description:

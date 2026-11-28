@@ -1,193 +1,134 @@
+// merge check, run in this process: the target's merge, the checks on the merged commit, the
+// verdict and the commit it names, and the evidence it keeps in the main checkout.
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 import { git } from 'dev-runtime'
-// A merge's landing, run in this process: evidence, the PR, the pull, the refresh and the clean-up.
 import { afterEach, expect, it } from 'vitest'
 
 import { workspace } from '../../../src/core/context.ts'
 import { Job } from '../../../src/core/jobs.ts'
-import { lease } from '../../../src/core/locks.ts'
-import { cli, humanEditor, procfs, recordedCalls } from '../../support/fakes.ts'
+import { mergeText } from '../../../src/extensions/merge/merge-text.ts'
 import { cliPath, defined, isolation } from '../../support/fixtures.ts'
-import { inProcess } from '../../support/in-process.ts'
 import {
-  branchExists,
   cleanup,
   commit,
-  ghCalls,
+  gateRuns,
   land,
   merge,
   type MergeData,
-  mergeTemplate,
-  originTip,
-  pr,
   repos,
-  // oxlint-disable-next-line import/max-dependencies -- godot-dev's Job is no longer dev-runtime's (#350).
 } from '../../support/merge-repos.ts'
-
-/** A body in the PR template's shape, holding merge's fields and the evidence it pinned. */
-function expectTemplate(body: string, jobId: string): void {
-  const template = readFileSync(mergeTemplate, 'utf8')
-  const marks = (text: string) => text.split('\n').filter((l) => /^(?:Closes #|## |\*\*)/u.test(l))
-  expect(marks(body).map((l) => l.replace(/#\d+$/u, '#').replace(/\*\* .*$/u, '**'))).toEqual(
-    marks(template).map((l) => l.replace(/\*\* .*$/u, '**')),
-  )
-  expect(body).toStartWith('Closes #34\n\n## Summary\n\nagent\n  lands\n\n## Evidence\n')
-  expect(body).toContain('- **Before:** the test fails\n- **After:** the test passes')
-  expect(body).toContain('## Playtest\n\nrun --dev and shoot\n')
-  expect(body).toContain(`\`${jobId}\` pinned at \`.tmp/evidence/map-07/`)
-  expect(body).not.toContain('<!--')
-  expect(body).toEndWith('## Merge Danger\n\n**Door:** two-way\n\n**Blast Radius:** tools\n')
-}
 
 afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
 })
 
-it.skipIf(!isolation)(
-  'a finished branch lands as a PR: opened with the template, merged by a merge commit, pulled',
-  async () => {
-    const r = repos()
-    commit(r.wt, 'game/b.gd', 'extends Node\n')
-    mkdirSync(join(r.wt, '.tmp'), { recursive: true })
-    writeFileSync(join(r.wt, '.tmp/shot.png'), 'png')
-    // A finished job in the worktree, whose sealed artifact merge pins.
-    const job = new Job(workspace(r.wt), 'render run', {})
-    job.artifact(join(r.wt, '.tmp/shot.png'))
-    job.finish('passed', {})
-    const tip = git(r.wt, ['rev-parse', 'HEAD'])
-    const result = await merge(r, {
-      ...pr,
-      evidence: ['.tmp/shot.png', job.record.id],
-      as: 'map-07',
-    })
-    expect(result.error).toBeNull()
-    const data = result.data as MergeData
-    expect(data.state).toBe('merged')
-    const evidence = join(r.root, '.tmp/evidence/map-07')
-    expect(readFileSync(join(evidence, 'shot.png'), 'utf8')).toBe('png')
-    expect(existsSync(join(evidence, job.record.id, 'manifest.json'))).toBe(true)
-    // The branch is pushed and opened as a PR into the main checkout's branch, from the template.
-    const [opened] = r.gh.prs()
-    expect(opened).toMatchObject({ head: 'agent', base: r.into, title: 'Land agent', labels: [] })
-    expectTemplate(defined(opened).body, job.record.id)
-    expect(data.pr).toMatchObject({ number: 1, url: defined(opened).url, created: true })
-    // Merged by a merge commit, matching the pushed head.
-    expect(r.gh.calls().map((c) => c.slice(0, 2).join(' '))).toEqual([
-      'repo view',
-      'pr list',
-      'issue view',
-      'pr create',
-      'pr merge',
-      'repo view',
-    ])
-    expect(r.gh.calls().at(-2)).toEqual(['pr', 'merge', '1', '--merge', '--match-head-commit', tip])
-    // Into the default branch, GitHub closes the issues from the body: merge leaves them be.
-    expect(data.closed).toEqual([])
-    expect(r.gh.closed()).toEqual([])
-    // The main checkout pulled GitHub's merge commit, imported it, and cleaned up.
-    expect(git(r.root, ['rev-parse', 'HEAD'])).toBe(originTip(r))
-    expect(git(r.root, ['rev-list', '--parents', '-n', '1', 'HEAD']).split(' ')).toHaveLength(3)
-    expect(existsSync(join(r.root, 'game/b.gd'))).toBe(true)
-    expect(data.refresh?.import).toBeDefined()
-    expect(readFileSync(r.f.godotLog, 'utf8')).toContain('import')
-    expect(data.removed).toEqual({ worktree: r.wt, branch: 'agent' })
-    expect(existsSync(r.wt)).toBe(false)
-    expect(branchExists(r)).toBe(false)
-    expect(git(r.origin, ['branch', '--list', 'agent'])).toBe('')
-  },
-)
+it('a branch holding its target is checked as it stands, and only checked', async () => {
+  const r = repos()
+  commit(r.wt, 'game/b.gd', 'extends Node\n')
+  const tip = git(r.wt, ['rev-parse', 'HEAD'])
+  const main = git(r.root, ['rev-parse', 'HEAD'])
+  const result = await merge(r)
+  expect(result.error).toBeNull()
+  const data = result.data as MergeData
+  expect(data.update).toMatchObject({ state: 'up to date', from: tip, to: tip, target: main })
+  expect(data.checked).toBe(tip)
+  expect(gateRuns(r)).toEqual(['verify --json'])
+  // It lands nothing: the target, the branch and its worktree stay as they were.
+  expect(git(r.root, ['rev-parse', 'HEAD'])).toBe(main)
+  expect(git(r.root, ['rev-parse', 'agent'])).toBe(tip)
+  expect(existsSync(r.wt)).toBe(true)
+  expect(mergeText(data)).toContain(`Checked: ${tip} (land exactly this commit).`)
+})
 
-it.skipIf(!isolation)(
-  'a merge that changes the profile refreshes with the merged toolkit, in a fresh process',
-  async () => {
-    const r = repos()
-    const profile = JSON.parse(readFileSync(join(r.wt, 'godot-dev.json'), 'utf8')) as object
-    commit(r.wt, 'godot-dev.json', JSON.stringify({ ...profile, newerKey: true }))
-    const result = await merge(r, { ...pr, keep: true })
-    expect(result.error).toBeNull()
-    const data = result.data as MergeData
-    expect(data.refresh?.import).toBeDefined()
-    expect(readFileSync(r.f.godotLog, 'utf8')).toContain('import')
-  },
-  60_000,
-)
-
-/** Whether a log file exists and mentions the text. */
-function logMentions(path: string, text: string): boolean {
-  return existsSync(path) && readFileSync(path, 'utf8').includes(text)
-}
-
-it('master moved on: merge brings it into the branch through the gate before the push', async () => {
+it('a target that moved on is merged in through the commit hooks, and that merge is checked', async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   land(r, 'game/c.gd', 'extends Node\n')
-  // The branch's merge commit goes through the gate in the worktree, as the pre-commit hook.
   const hook = join(r.root, '.git/hooks/pre-commit')
   writeFileSync(hook, `#!/bin/sh\necho gated >> "${join(r.f.dir, 'gate.log')}"\n`)
   chmodSync(hook, 0o755)
-  const result = await merge(r, pr)
+  const result = await merge(r)
   expect(result.error).toBeNull()
   const data = result.data as MergeData
   expect(data.update).toMatchObject({ state: 'merge commit' })
   expect(readFileSync(join(r.f.dir, 'gate.log'), 'utf8')).toBe('gated\n')
-  // The PR's head is that merge: the branch and master, so GitHub merges the tree that passed.
-  const merged = r.gh.calls().find((call) => call.slice(0, 2).join(' ') === 'pr merge')
-  const head = defined(defined(merged).at(-1))
-  expect(git(r.root, ['rev-list', '--parents', '-n', '1', head]).split(' ')).toHaveLength(3)
-  expect(git(r.root, ['show', `${head}:game/c.gd`])).toBe('extends Node')
-  expect(data.removed).toMatchObject({ branch: 'agent' })
-  // Its own pull changed the main checkout's sources: that is no change behind the job's back.
-  const job = cli(r.root, ['job', 'inspect', defined(result.jobId)], r.env()).data
-  expect(job).toMatchObject({ state: 'passed', sourceChanged: false })
-  expect(job).not.toHaveProperty('sourceWarning')
+  const checked = defined(data.checked)
+  expect(checked).toBe(git(r.wt, ['rev-parse', 'HEAD']))
+  expect(git(r.root, ['rev-list', '--parents', '-n', '1', checked]).split(' ')).toHaveLength(3)
+  expect(git(r.root, ['show', `${checked}:game/c.gd`])).toBe('extends Node')
+  expect(mergeText(data)).toContain(`Merged ${r.into} into agent through the commit hooks`)
 })
 
-it("the worktree's jobs outlive it: merge copies them to the main checkout by id", async () => {
+it('--into checks against a branch other than the main checkout’s', async () => {
   const r = repos()
+  git(r.root, ['branch', 'spec'])
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   land(r, 'game/c.gd', 'extends Node\n')
-  // A failed job an issue might cite, with a log in its own folder.
-  const job = new Job(workspace(r.wt), 'scenario run', {})
-  const log = job.log('host')
-  mkdirSync(join(log, '..'), { recursive: true })
-  writeFileSync(log, 'Scenario: FAIL the thing\n')
-  job.finish('failed', { ok: false })
-  const id = job.record.id
-  const result = await merge(r, pr)
+  const result = await merge(r, { into: 'spec' })
   expect(result.error).toBeNull()
-  expect((result.data as MergeData & { adoptedJobs: string[] }).adoptedJobs).toContain(id)
-  expect(existsSync(r.wt)).toBe(false)
-  const inspected = cli(r.root, ['job', 'inspect', id, '--logs'], r.env())
-  expect(inspected.error).toBeNull()
-  const data = inspected.data as {
-    job: { state: string; adoptedFrom: string }
-    logs: { path: string; tail: string }[]
-  }
-  expect(data.job).toMatchObject({ state: 'failed', adoptedFrom: r.wt })
-  expect(JSON.stringify(data.logs)).toContain('Scenario: FAIL the thing')
-  expect(cli(r.root, ['job', 'wait', id, '--timeout', '1'], r.env()).error).toBeNull()
-  // Another worktree, made later, finds it in the main checkout too.
-  const later = join(r.f.dir, 'worktrees/later')
-  git(r.root, ['worktree', 'add', '-q', '-b', 'later', later])
-  expect(cli(later, ['job', 'inspect', id], r.env()).error).toBeNull()
+  const data = result.data as MergeData
+  // spec lacks the main branch's new commit, and the branch already holds spec.
+  expect(data.update).toMatchObject({
+    state: 'up to date',
+    target: git(r.root, ['rev-parse', 'spec']),
+  })
+  expect(git(r.root, ['ls-tree', '--name-only', defined(data.checked), 'game/'])).not.toContain(
+    'c.gd',
+  )
 })
 
-it('every unusable evidence item is named at once, and nothing is merged', async () => {
+it('a branch with no worktree, or that is its own target, is refused before anything runs', async () => {
+  const r = repos()
+  git(r.root, ['branch', 'loose'])
+  expect((await merge(r, { branch: 'loose' })).error?.code).toBe('MERGE_NEEDS_WORKTREE')
+  expect((await merge(r, { into: 'agent' })).error?.code).toBe('INVALID_ARGUMENT')
+  expect((await merge(r, { into: 'gone' })).error?.code).toBe('BRANCH_NOT_FOUND')
+  expect(gateRuns(r)).toEqual([])
+})
+
+it('the passed checks’ jobs are copied into the main checkout’s evidence, beside the items given', async () => {
+  const r = repos()
+  commit(r.wt, 'game/b.gd', 'extends Node\n')
+  mkdirSync(join(r.wt, '.tmp'), { recursive: true })
+  writeFileSync(join(r.wt, '.tmp/shot.png'), 'png')
+  // The gate's job, as the worktree's godot-dev verify keeps it and names it in its result.
+  const gate = new Job(workspace(r.wt), 'verify', {})
+  gate.finish('passed', {})
+  const id = gate.record.id
+  const said = JSON.stringify({
+    version: 1,
+    ok: true,
+    operation: 'verify',
+    jobId: id,
+    data: null,
+    error: null,
+  })
+  const result = await merge(
+    r,
+    { evidence: ['.tmp/shot.png'], as: '346' },
+    { FAKE_GATE_DOES: `echo '${said}'` },
+  )
+  expect(result.error).toBeNull()
+  const data = result.data as MergeData
+  expect(data.jobs).toEqual([id])
+  const folder = join(r.root, '.tmp/evidence/346')
+  expect(readFileSync(join(folder, 'shot.png'), 'utf8')).toBe('png')
+  expect(existsSync(join(folder, id, 'manifest.json'))).toBe(true)
+  expect(data.evidence.map((e) => e.item)).toEqual(['.tmp/shot.png', id])
+})
+
+it('every unusable evidence item is named at once, before any check runs', async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   const failed = new Job(workspace(r.wt), 'scenario run', {})
   failed.finish('failed', { ok: false })
-  const head = git(r.root, ['rev-parse', 'HEAD'])
-  const result = await merge(r, { ...pr, evidence: [failed.record.id, '.tmp/missing'] })
+  const result = await merge(r, { evidence: [failed.record.id, '.tmp/missing'] })
   expect(result.error?.code).toBe('EVIDENCE_REJECTED')
   expect(result.error?.message).toContain(failed.record.id)
   expect(result.error?.message).toContain('.tmp/missing')
-  expect(git(r.root, ['rev-parse', 'HEAD'])).toBe(head)
-  // Nothing pushed, and no PR.
-  expect(git(r.origin, ['branch', '--list', 'agent'])).toBe('')
-  expect(ghCalls(r)).toEqual([])
+  expect(gateRuns(r)).toEqual([])
 })
 
 it("evidence in the main checkout's .tmp is found by relative or absolute path", async () => {
@@ -199,8 +140,6 @@ it("evidence in the main checkout's .tmp is found by relative or absolute path",
   const result = await merge(r, {
     evidence: ['.tmp/research', join(r.root, '.tmp/notes.md')],
     as: 'research',
-    ...pr,
-    keep: true,
   })
   expect(result.error).toBeNull()
   const evidence = join(r.root, '.tmp/evidence/research')
@@ -212,109 +151,24 @@ it("evidence in the main checkout's .tmp is found by relative or absolute path",
   const pinned = await merge(r, {
     evidence: [relative(r.root, join(r.wt, '.tmp/godot-dev/evidence/pin'))],
     as: 'pinned',
-    ...pr,
-    keep: true,
   })
   expect(pinned.error).toBeNull()
   expect(existsSync(join(r.root, '.tmp/evidence/pinned/pin/manifest.json'))).toBe(true)
   // Outside both checkouts' scratch is still refused.
-  expect((await merge(r, { evidence: [join(r.f.dir, 'origin.git')] })).error?.code).toBe(
-    'PATH_OUTSIDE_WORKSPACE',
-  )
+  expect((await merge(r, { evidence: [r.f.dir] })).error?.code).toBe('PATH_OUTSIDE_WORKSPACE')
 })
 
-it('evidence already at its destination (an earlier run pinned it) stays and is listed', async () => {
+it.skipIf(!isolation)('the CLI runs merge check from a worktree, naming the checked commit', () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
-  mkdirSync(join(r.root, '.tmp/evidence/112'), { recursive: true })
-  writeFileSync(join(r.root, '.tmp/evidence/112/sheet2.png'), 'png')
-  const result = await merge(r, { ...pr, evidence: ['.tmp/evidence/112/sheet2.png'], as: '112' })
-  expect(result.error).toBeNull()
-  expect(readFileSync(join(r.root, '.tmp/evidence/112/sheet2.png'), 'utf8')).toBe('png')
-  expect(defined(r.gh.prs()[0]).body).toContain(
-    '`.tmp/evidence/112/sheet2.png` pinned at `.tmp/evidence/112/sheet2.png`',
-  )
-})
-
-it("a running gate delays the pull rather than failing it; the CLI takes the PR's fields", async () => {
-  const r = repos()
-  commit(r.wt, 'game/b.gd', 'extends Node\n')
-  const release = await lease(join(workspace(r.root).state, 'locks/workspace'), 'verify')
-  const started = Date.now()
-  const head = git(r.root, ['rev-parse', 'HEAD'])
-  // The CLI, in a process of its own, so the lease it waits on is another's.
-  const fields = ['--closes', '34', '--title', 'Land agent', '--summary', 'agent']
-  const danger = [
-    '--before',
-    'red',
-    '--after',
-    'green',
-    '--playtest',
-    'none',
-    '--door',
-    'two-way',
-    '--blast-radius',
-    'x',
-  ]
-  const proc = Bun.spawn(['bun', cliPath, '--json', 'merge', 'agent', ...fields, ...danger], {
-    cwd: r.root,
+  const run = Bun.spawnSync([process.execPath, cliPath, 'merge', 'check', 'agent', '--json'], {
+    cwd: r.wt,
     env: r.env(),
-    stdout: 'pipe',
-    stderr: 'pipe',
   })
-  await Bun.sleep(1500)
-  expect(git(r.root, ['rev-parse', 'HEAD'])).toBe(head)
-  release()
-  await proc.exited
-  const out = defined((await new Response(proc.stdout).text()).trim().split('\n').at(-1))
-  expect((JSON.parse(out) as { ok: boolean }).ok).toBe(true)
-  expect(Date.now() - started).toBeGreaterThanOrEqual(1500)
-  expect(git(r.root, ['log', '-1', '--format=%s'])).toBe('Merge pull request #1 from agent')
-  expect(defined(r.gh.prs()[0]).body).toContain('**Blast Radius:** x')
-})
-
-it.skipIf(!procfs)(
-  'with an editor open, merge refreshes it on the changed files instead of importing',
-  async () => {
-    const r = repos()
-    commit(r.wt, 'game/b.gd', 'class_name Beta\nextends Node\n')
-    await humanEditor(r.f, r.root)
-    const result = await merge(r, { ...pr, classWait: 5 }, { FAKE_CLASSES: 'Beta=game/b.gd' })
-    expect(result.error).toBeNull()
-    expect((result.data as MergeData).refresh?.editor).toMatchObject({ classes: 1 })
-    const calls = recordedCalls(r.f).filter((c) => c.name !== 'discover_tools')
-    expect(calls.map((c) => c.name)).toEqual([
-      'extensions_refresh',
-      'editor_refresh',
-      'editor_wait_for_idle',
-    ])
-    expect(defined(calls[1]).args).toEqual({ file_paths: ['res://game/b.gd'] })
-    expect(logMentions(r.f.godotLog, 'import')).toBe(false)
-  },
-)
-
-it('--into lands on a branch a worktree holds, from any checkout, and its rerun keeps it', async () => {
-  const r = repos()
-  git(r.root, ['branch', 'spec'])
-  git(r.root, ['push', '-q', '-u', 'origin', 'spec'])
-  const integration = join(r.f.dir, 'worktrees/spec')
-  git(r.root, ['worktree', 'add', '-q', integration, 'spec'])
-  commit(r.wt, 'game/b.gd', 'extends Node\n')
-  // Without --into a worktree is refused, so a worker's merge never lands on its own branch.
-  const unasked = await inProcess(integration, 'merge', { branch: 'agent', ...pr }, r.env())
-  expect(unasked.error?.code).toBe('MERGE_MAIN_CHECKOUT_ONLY')
-  const nowhere = await merge(r, { ...pr, into: 'no-such-branch' })
-  expect(nowhere.error?.code).toBe('MERGE_TARGET_NOT_CHECKED_OUT')
-  // A run the gate stops keeps --into with the PR fields, so the rerun lands on spec too.
-  const stopped = await merge(r, { ...pr, into: 'spec' }, { FAKE_GATE_EXIT: '1' })
-  expect(stopped.error?.code).toBe('GATE_FAILED')
-  const result = await merge(r)
-  expect(result.error).toBeNull()
-  expect(result.data).toMatchObject({ state: 'merged', into: 'spec' })
-  // The PR's base, the remote's branch and the pull are the integration branch's, not master's.
-  expect(r.gh.prs()[0]).toMatchObject({ base: 'spec' })
-  expect(git(r.origin, ['show', 'spec:game/b.gd'])).toBe('extends Node')
-  expect(existsSync(join(integration, 'game/b.gd'))).toBe(true)
-  expect(existsSync(join(r.root, 'game/b.gd'))).toBe(false)
-  expect(originTip(r)).toBe(git(r.root, ['rev-parse', 'HEAD']))
+  const result = JSON.parse(run.stdout.toString().trim().split('\n').pop() as string) as {
+    ok: boolean
+    data: MergeData
+  }
+  expect(result.ok).toBe(true)
+  expect(result.data.checked).toBe(git(r.wt, ['rev-parse', 'HEAD']))
 })
