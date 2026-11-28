@@ -1,5 +1,5 @@
 import { configureLfs } from './configure-lfs.ts'
-import { indexEntries } from './index-entries.ts'
+import { type IndexEntry, indexEntries } from './index-entries.ts'
 import { placeLfs } from './place-lfs.ts'
 import { restatIndex } from './restat-index.ts'
 import { stagedGit } from './staged-git.ts'
@@ -14,6 +14,11 @@ export type CheckoutTree = Readonly<{
   target: string
   tree: string
   fix: string
+  /**
+   * Runs on the checked-out files before the private index records their stat data, given the
+   * tree's index entries and the OID of each LFS file placed from its object, by path.
+   */
+  settle?: (entries: readonly IndexEntry[], placed: ReadonlyMap<string, string>) => void
 }>
 
 /**
@@ -24,7 +29,7 @@ export type CheckoutTree = Readonly<{
  * @throws ToolError GIT_FAILED naming git's words and `fix`, or `git lfs fetch` for a missing
  *   object.
  */
-export function checkoutTree({ source, common, target, tree, fix }: CheckoutTree): void {
+export function checkoutTree({ source, common, target, tree, fix, settle }: CheckoutTree): void {
   const store = configureLfs(source, common, target)
   // With git-lfs installed, the pointers go out unfiltered and placeLfs replaces them: git-lfs,
   // even skipping smudge, would hardlink each object into the private store from the checkout's,
@@ -38,6 +43,7 @@ export function checkoutTree({ source, common, target, tree, fix }: CheckoutTree
     env: { GIT_INDEX_VERSION: '2' },
   })
   const entries = indexEntries(target)
-  if (store !== undefined) placeLfs(target, store, entries)
+  const placed = store === undefined ? new Map<string, string>() : placeLfs(target, store, entries)
+  settle?.(entries, placed)
   restatIndex(target)
 }

@@ -13,6 +13,7 @@ import {
   editorPostImportFix,
   type ScriptChange,
 } from './post-import-scripts.ts'
+import { isVouched } from './vouched.ts'
 
 /** Godot's file index, including the version of its format. */
 export const fileIndexPath = '.godot/editor/filesystem_cache10'
@@ -51,11 +52,16 @@ function isStale(scan: Scan, source: string, importText: string): boolean {
   if (imported === undefined) return true
 
   // A staging tool can regenerate the settings without a dest_files list, or preserve their mtime.
+  // Without the index's record of the settings imported, nothing shows they match: the staged
+  // tree's file times come from their content (verify/content-times.ts), not from when they were
+  // written, so no time can stand in.
   const settings = scan.settings().get(source)
-  const since = (path: string) => statSync(join(scan.root, path)).mtimeMs >= imported
-  if (settings === undefined ? since(`${source}.import`) : settings !== md5(importText)) return true
-  // Timestamps from a different checkout cannot establish that the source predates its import.
-  if (scan.cacheRoot === scan.root && !since(source)) return false
+  if (settings !== md5(importText)) return true
+  // Timestamps from a different checkout cannot establish that the source predates its import;
+  // a staged tree's content time can establish that its bytes are the ones imported.
+  if (scan.cacheRoot === scan.root && statSync(join(scan.root, source)).mtimeMs < imported)
+    return false
+  if (isVouched(scan.root, source)) return false
   const cached = /^source_md5="([0-9a-f]+)"/mu.exec(readFileSync(entry, 'utf8'))?.[1]
   return cached !== md5(readFileSync(join(scan.root, source)))
 }

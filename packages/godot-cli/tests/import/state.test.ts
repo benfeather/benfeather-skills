@@ -82,6 +82,14 @@ it('an asset whose import settings a merge changed is stale, though its bytes ar
   expect(staleImports(f.ws)).toEqual(['hornet.glb'])
 })
 
+it("an asset the file index has no settings for is stale, whatever its .import file's time", () => {
+  const f = checkoutImporting(hornet)
+  f.write('.godot/editor/filesystem_cache10', 'hash\n::res://::0\n')
+  // Older than its import, as a staged tree's content time is (verify/content-times.ts).
+  ageSources(f.ws.root, [hornet])
+  expect(staleImports(f.ws)).toEqual(['hornet.glb'])
+})
+
 it('a regenerated clip sidecar containing only import settings is stale', () => {
   const f = checkoutImporting(hornet)
   rmSync(join(f.ws.root, 'hornet.glb.import'))

@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path'
 
 import { cleanEnv, type Workspace } from 'dev-runtime'
 
-import { checkoutTree } from './checkout-tree.ts'
+import { type CheckoutTree, checkoutTree } from './checkout-tree.ts'
 import { initStagedRepo } from './init-staged-repo.ts'
 import { stagedGit } from './staged-git.ts'
 
@@ -47,8 +47,15 @@ function copyMergeHead(ws: Workspace, gitFolder: string): void {
   if (existsSync(mergeHead)) copyFileSync(mergeHead, join(gitFolder, 'MERGE_HEAD'))
 }
 
-/** Builds a private checkout of the commit's index and returns the tree it checked out. */
-export function buildStagedTree(ws: Workspace, dir: string): string {
+/**
+ * Builds a private checkout of the commit's index and returns the tree it checked out; `settle`
+ * runs on its files before its index records them (CheckoutTree).
+ */
+export function buildStagedTree(
+  ws: Workspace,
+  dir: string,
+  settle?: CheckoutTree['settle'],
+): string {
   const index = commitIndex(ws, ws.gitRoot ?? ws.root)
   const gitFolder = initStagedRepo(ws.root, dir)
   const setupFix =
@@ -77,6 +84,7 @@ export function buildStagedTree(ws: Workspace, dir: string): string {
     common: ws.commonDir,
     target: dir,
     tree,
+    ...(settle === undefined ? {} : { settle }),
     fix: 'Fix what git reports: for an LFS object the store lacks, run `git lfs fetch` (godot-dev setup pulls them), then commit again.',
   })
   return tree

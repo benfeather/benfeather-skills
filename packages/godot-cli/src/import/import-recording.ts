@@ -11,6 +11,7 @@ import {
   type ScriptChange,
   type ScriptRecordPlan,
 } from './post-import-scripts.ts'
+import { fileIndexPath } from './state.ts'
 
 /** The import files of the planned scripts' sources before the private import. */
 export type RecordingSnapshot = {
@@ -57,12 +58,19 @@ export function bringBackImport(
       sources.filter((source) => freshImport(project, source, plan.before)),
     ),
   )
-  cpSync(join(project, '.godot'), join(ws.root, '.godot'), {
-    recursive: true,
-    mode: constants.COPYFILE_FICLONE,
-    preserveTimestamps: true,
-    filter,
-  })
+  // The file index goes last: a copy cut short leaves the old index, whose records a reimport's
+  // fresh outputs never contradict, rather than records of outputs the cache lacks.
+  const index = join(project, fileIndexPath)
+  const copy = (only: (source: string) => boolean) => {
+    cpSync(join(project, '.godot'), join(ws.root, '.godot'), {
+      recursive: true,
+      mode: constants.COPYFILE_FICLONE,
+      preserveTimestamps: true,
+      filter: (source) => only(source) && filter(source),
+    })
+  }
+  copy((source) => source !== index)
+  copy((source) => source === index || index.startsWith(`${source}/`))
   const pending = commitPostImportScripts(ws, plan, (source) => fresh.has(source))
   return pendingReport(pending, invalidAfterImport)
 }

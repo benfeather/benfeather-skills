@@ -79,10 +79,16 @@ function seedPrivate(target: string, store: string, texts: readonly string[]): v
  * the commit adds, whose pointer HEAD lacks, is hashed first, at the cost of reading only what the
  * commit adds; an object HEAD records was there before the commit.
  *
+ * @returns The OID of each file placed from its object, by path.
  * @throws ToolError GIT_FAILED naming git's words and `git lfs fetch` when an object is missing,
  *   and LFS_OBJECT_CORRUPT when an added object's bytes don't match its OID.
  */
-export function placeLfs(target: string, store: string, entries: readonly IndexEntry[]): void {
+export function placeLfs(
+  target: string,
+  store: string,
+  entries: readonly IndexEntry[],
+): ReadonlyMap<string, string> {
+  const placed = new Map<string, string>()
   const smudged: string[] = []
   const texts: string[] = []
   const files = lfsFiles(target, entries)
@@ -97,16 +103,18 @@ export function placeLfs(target: string, store: string, entries: readonly IndexE
       pointer === undefined ? undefined : storedObject(store, pointer, path, !head.has(blob))
     if (pointer?.extended === false && object !== undefined) {
       place(file, object)
+      placed.set(path, pointer.oid)
     } else {
       smudged.push(path)
       texts.push(text)
     }
   }
-  if (smudged.length === 0) return
+  if (smudged.length === 0) return placed
   seedPrivate(target, store, texts)
   // checkout-index skips a file its index already matches, however forced, so the pointers go first.
   for (const path of smudged) unlinkSync(join(target, path))
   stagedGit(target, ['checkout-index', '-f', '-u', '-z', '--stdin'], fix, {
     input: smudged.map((path) => `${path}\0`).join(''),
   })
+  return placed
 }

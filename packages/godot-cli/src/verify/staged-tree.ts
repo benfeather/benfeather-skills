@@ -1,15 +1,15 @@
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 import { alive, processIdentity, type Workspace } from 'dev-runtime'
 
 import { subfolderRefusal, workspace } from '../core/context.ts'
-import { copyImportCache } from '../import/copy-import-cache.ts'
 import { assertContained } from './assert-contained.ts'
 import { buildStagedTree } from './build-staged-tree.ts'
 import { copyPackages } from './copy-packages.ts'
 import { populateStagedSubmodules } from './populate-staged-submodules.ts'
 import { rehomeStagedOutcome } from './rehome-staged-outcome.ts'
+import { type CacheTurn, stagedCacheTurn } from './staged-cache.ts'
 
 /** Removes a tree and its index copy, as far as it can: what stays, the next gate's sweep takes. */
 function removeTree(dir: string): void {
@@ -32,11 +32,13 @@ function sweepTrees(base: string): void {
 
 /**
  * Runs the action on a checkout of what the commit records, apart from the working tree: the tree
- * of the hook's index (buildStagedTree), its import cache seeded from the checkout's and its
- * installed packages copied privately (copyPackages), under the checkout's state (`staged-tree/`).
- * The working tree is never written, so an edit made during the run stays as it is. The action's
- * result and error name the checkout's paths, not the tree's, and the tree goes once it ends,
- * however it ends; one a killed gate left goes at the next gate.
+ * of the hook's index (buildStagedTree), its import cache the staged cache the last gate published
+ * (staged-cache.ts) or else seeded from the checkout's, its files' times derived from their content
+ * (content-times.ts), and its installed packages copied privately (copyPackages), under the
+ * checkout's state (`staged-tree/`). The working tree is never written, so an edit made during the
+ * run stays as it is. The action's result and error name the checkout's paths, not the tree's. Once
+ * it ends, however it ends, the tree's import cache is published as the staged cache and the tree
+ * goes; one a killed gate left goes at the next gate.
  *
  * @throws ToolError PROJECT_IN_SUBFOLDER for a project in a subfolder of its repository (out of
  *   scope; see AGENTS.md), and GIT_FAILED naming git's words and the fix when the tree can't be
@@ -54,19 +56,25 @@ export async function onStagedTree(
   sweepTrees(base)
   mkdirSync(base, { recursive: true })
   const dir = mkdtempSync(join(base, `${process.pid}-${processIdentity(process.pid)}-`))
+  let turn: CacheTurn | undefined
   try {
-    return await rehomeStagedOutcome(dir, ws.root, () => {
-      const object = buildStagedTree(ws, dir)
+    return await rehomeStagedOutcome(dir, ws.root, async () => {
+      const cache = (turn = stagedCacheTurn(ws, dir))
+      const object = buildStagedTree(ws, dir, cache.settle)
       populateStagedSubmodules(ws.root, dir)
-      if (lstatSync(join(ws.root, '.godot'), { throwIfNoEntry: false })?.isDirectory() === true) {
-        mkdirSync(join(dir, '.godot'), { recursive: true })
-        copyImportCache(ws.root, dir)
-      }
+      // After the tree's links are checked, so the cache goes through none that leaves it.
+      cache.place()
       copyPackages(ws.root, dir)
       const tree: Workspace = { ...workspace(dir), ownIndex: true, mainRoot: ws.mainRoot }
-      return action(tree, object)
+      const release = cache.vouch(tree.root)
+      try {
+        return await action(tree, object)
+      } finally {
+        release()
+      }
     })
   } finally {
+    turn?.end()
     removeTree(dir)
   }
 }
