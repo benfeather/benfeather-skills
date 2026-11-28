@@ -53,8 +53,9 @@ function linkTool(ws: Workspace, staged: boolean): void {
       join(link, 'package.json'),
       JSON.stringify({ type: 'module', exports: './index.ts' }),
     )
-    const entry = pathToFileURL(join(toolRoot, 'src/extension.ts')).href
-    const bindings = import.meta.resolve('./staged-definitions.ts')
+    // Absolute paths, not file:// URLs: the project's tsc and type-aware lint resolve only paths.
+    const entry = join(toolRoot, 'src/extension.ts')
+    const bindings = join(import.meta.dirname, 'staged-definitions.ts')
     writeFileSync(
       join(link, 'index.ts'),
       `export * from ${JSON.stringify(entry)}
