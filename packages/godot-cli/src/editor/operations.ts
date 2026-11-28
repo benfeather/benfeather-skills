@@ -1,16 +1,12 @@
-import { ToolError, type Workspace } from 'dev-runtime'
+import type { Workspace } from 'dev-runtime'
 import { z } from 'zod'
 
 import { changeSet } from '../change/change-set.ts'
 import { editorPids, registryEditors } from '../core/editors.ts'
 import { define, type Context } from '../core/operations.ts'
-import { displayProcess } from './display.ts'
 import { editorRestart, openEditor, refreshEditor } from './editor.ts'
-import { releaseEditorPorts } from './ports.ts'
-import { stopProcess } from './processes.ts'
 import { recordSettingsForm, restoreSettingsForm } from './settings-form.ts'
-// oxlint-disable-next-line import/max-dependencies -- change selection is no longer dev-runtime's (#350).
-import { quitEditors } from './wait.ts'
+import { editorStop } from './stop.ts'
 
 /**
  * The files the working tree changes from a Git revision itself (no merge base), untracked ones
@@ -31,26 +27,6 @@ function changedSince(ws: Workspace, ref: string | undefined): readonly string[]
  */
 function keepSettingsForm<T extends object>(ctx: Context, result: T, end = false): T {
   return restoreSettingsForm(ctx.ws, end) ? { ...result, projectGodotRestored: true } : result
-}
-
-/**
- * Closes a worktree's editor and stops its private display. The main checkout's editor belongs to
- * whoever works there, so closing it takes `main`.
- */
-async function editorStop(
-  ctx: Context,
-  input: Readonly<{ grace: number; main: boolean }>,
-): Promise<unknown> {
-  if (!ctx.ws.isWorktree && !input.main)
-    throw new ToolError(
-      'EDITOR_MAIN_CHECKOUT',
-      "This is the main checkout, whose editor its owner uses; pass main to close it anyway, or give the worktree's checkout.",
-    )
-  const closed = await quitEditors(ctx, editorPids(ctx.ws, true), input.grace * 1000)
-  const editor = await stopProcess(ctx, 'editor')
-  const display = await stopProcess(ctx, displayProcess)
-  releaseEditorPorts(ctx.ws)
-  return keepSettingsForm(ctx, { closed, editor, display }, true)
 }
 
 define({
@@ -146,7 +122,7 @@ define({
     .strict(),
   job: true,
   exclusive: true,
-  handler: editorStop,
+  handler: async (ctx, input) => keepSettingsForm(ctx, await editorStop(ctx, input), true),
 })
 define({
   name: 'editor refresh',
