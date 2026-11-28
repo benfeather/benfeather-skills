@@ -7,7 +7,7 @@ Runs a Godot 4 project's development loop for agents: setup and import, the chec
 ## Not its job
 
 - **Game design:** the `game-dev` skill.
-- **Engine-agnostic git and GitHub workflow:** plain `git` and `gh`, and the `orchestrator` skill. `merge check` keeps only the Godot checks for landing; the push, the PR, the sign-off and the clean-up moved to the orchestrator skill's `scripts/land.sh` ([#346](https://github.com/benfeather/dotfiles/issues/346)).
+- **Engine-agnostic git and GitHub workflow:** plain `git` and `gh`, and the `orchestrator` skill. `merge check` keeps only the Godot checks for landing; the push, the PR and the clean-up moved to the orchestrator skill's `scripts/land.sh`, and an agent needing sign-off labels the PR with `gh` by hand ([#346](https://github.com/benfeather/dotfiles/issues/346)).
 - **Anything specific to one game:** that game's own repo. Its checks (credits, a wall-clock lint, its game options) are steps in its extension, through `defineVerifyStep` ([#358](https://github.com/benfeather/dotfiles/issues/358)).
 - **Engine-agnostic TypeScript tooling:** the project's own tools (oxfmt, Oxlint, tsc, Vitest, Fallow), run by its extension's `defineVerifyStep` steps ([#358](https://github.com/benfeather/dotfiles/issues/358)).
 - **Agent session accounting:** dropped, since nothing ran it ([#347](https://github.com/benfeather/dotfiles/issues/347)). The harness's own usage views cover it.
