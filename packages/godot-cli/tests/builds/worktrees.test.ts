@@ -84,40 +84,30 @@ it.skipIf(!isolation)(
   },
 )
 
-it.skipIf(!isolation)(
-  "worktree add installs the project's packages as setup does, which doctor reports missing",
-  async () => {
-    const { f, root } = project({
-      'bun.lock': '{}',
-      'tsconfig.json': '{}',
-      'src/a.ts': '',
-      'godot-dev.json': JSON.stringify({
-        version: 1,
-        devShell: 'none',
-        typescript: { project: 'tsconfig.json', sources: ['src'] },
-      }),
-    })
-    // A fake bun noting where it ran and with what.
-    const log = join(f.dir, 'bun.log')
-    const sh = defined(Bun.which('sh'), 'sh')
-    writeFileSync(join(f.bin, 'bun'), `#!${sh}\necho "$PWD $*" >>${log}\n`)
-    chmodSync(join(f.bin, 'bun'), 0o755)
-    const env = f.env({ PATH: `${f.bin}:${defined(f.env()['PATH'], 'PATH')}` })
-    const doctor = await inProcess(root, 'doctor', {}, env)
-    const packages = (doctor.data as { capabilities: { projectPackages: unknown } }).capabilities
-      .projectPackages as { available: boolean; missing: string[]; next: string }
-    expect(packages.available).toBe(false)
-    expect(packages.missing).toContain('oxlint')
-    expect(packages.next).toContain('godot-dev setup')
-    const result = await inProcess(root, 'worktree add', { ref: 'HEAD' }, env)
-    expect(result.error).toBeNull()
-    const path = (result.data as { path: string }).path
-    expect(readFileSync(log, 'utf8').trim()).toBe(
-      `${path} install --frozen-lockfile --ignore-scripts`,
-    )
-    git(root, ['worktree', 'remove', '--force', path])
-  },
-)
+it.skipIf(!isolation)("worktree add installs the project's packages as setup does", async () => {
+  const { f, root } = project({
+    'bun.lock': '{}',
+    'tsconfig.json': '{}',
+    'src/a.ts': '',
+    'godot-dev.json': JSON.stringify({
+      version: 1,
+      devShell: 'none',
+    }),
+  })
+  // A fake bun noting where it ran and with what.
+  const log = join(f.dir, 'bun.log')
+  const sh = defined(Bun.which('sh'), 'sh')
+  writeFileSync(join(f.bin, 'bun'), `#!${sh}\necho "$PWD $*" >>${log}\n`)
+  chmodSync(join(f.bin, 'bun'), 0o755)
+  const env = f.env({ PATH: `${f.bin}:${defined(f.env()['PATH'], 'PATH')}` })
+  const result = await inProcess(root, 'worktree add', { ref: 'HEAD' }, env)
+  expect(result.error).toBeNull()
+  const path = (result.data as { path: string }).path
+  expect(readFileSync(log, 'utf8').trim()).toBe(
+    `${path} install --frozen-lockfile --ignore-scripts`,
+  )
+  git(root, ['worktree', 'remove', '--force', path])
+})
 
 it('worktree remove prunes registered worktrees whose folder is empty; doctor lists them', async () => {
   const { f, root } = project()

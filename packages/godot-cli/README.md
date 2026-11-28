@@ -86,7 +86,7 @@ A Godot project in a subfolder of its repository is not supported (out of scope;
 
 A `godot-dev.json` beside `project.godot` is optional; `godot-dev init` writes one with the defaults. [project.schema.json](project.schema.json) describes every field, and unknown fields fail. Without one, godot-dev formats and lints GDScript with gdtoolkit, compiles scripts with warnings as errors, and runs every `*_test.gd` under `tests/` through the vendored GUT (`addons/gut/`).
 
-Scenarios (multi-copy runs of the game), naming and asset policies, doc budgets, the project's own TypeScript checks and the editor ownership rules are opt-in fields of the profile.
+Scenarios (multi-copy runs of the game), the naming policy, doc budgets and the editor ownership rules are opt-in fields of the profile.
 
 Use `godot-dev scenario run <name> --out <dir>` to save one run’s screenshots directly in `<dir>`, an output folder (see [Outputs](#outputs)). With several scenarios or `--repeat` above 1, each run writes into `<dir>/<scenario>_<iteration>/`, starting at 1 as in the job logs. The result lists each run’s shot folder.
 
@@ -117,7 +117,7 @@ A project's operation defined with `job: true` is exclusive unless it says `excl
 
 A project's operation whose job runs only the game, reading no Markdown file, says `readsMarkdown: false`, which its job records. `evidence pin` (and so `merge`) then keeps the job's evidence when only `.md` files changed while it ran, as when an agent edits docs during a long sweep; a change to any other file still refuses it, as it does every job without the flag.
 
-An extension adds a step to the gate (`verify`, and so the commit hook) with `defineVerifyStep`:
+A project's own checks (its asset credits, a lint of its own conventions, its TypeScript tools) go in its extension as `defineVerifyStep` steps, not in godot-dev. An extension adds a step to the gate (`verify`, and so the commit hook) with `defineVerifyStep`:
 
 ```ts
 import { defineVerifyStep, run } from 'godot-dev'

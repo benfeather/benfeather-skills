@@ -8,10 +8,9 @@ import { changeSet, type ChangeSource } from '../change/change-set.ts'
 import { changeSourceOf, refuseNamedWith, type ChangeFlags } from '../change/flags.ts'
 import { firstParty, localPath } from '../core/context.ts'
 import { define } from '../core/operations.ts'
-import { auditAssets } from './asset-audit.ts'
 import { markdown, walk } from './markdown.ts'
-// oxlint-disable-next-line import/max-dependencies -- change selection is no longer dev-runtime's (#350).
-import { checkLibrary, checkNames } from './names.ts'
+import { checkNames } from './names.ts'
+import { textureAudit } from './texture-imports.ts'
 
 /** The paths `source` changes that the checkout still holds. */
 function changedPaths(ws: Workspace, source: ChangeSource): string[] {
@@ -193,12 +192,9 @@ export const advice = {
     'Fix or remove each broken link and path; an example link goes in a code span or fence, an example path in a fence or with a <placeholder>.',
   names:
     'Rename each to the rule for its place (snake_case where Godot imports, kebab-case in docs/ and the dot-folders), or move it where its line says, with assets move or the editor so its sidecars follow.',
-  library:
-    'Copy each file out of the asset library to where it is used, and point the reference at the copy.',
   scenarios:
     'Give each scenario a recipe with scenario register, or, when it drives nothing itself, add the helper mark on a line of its own in its header.',
-  assets:
-    "Give each asset a files entry in the credits file, with the fields its origin needs, fix each entry named, and set each 3D texture's .import as its line says.",
+  assets: "Set each 3D texture's .import as its line says.",
 }
 
 export function failOn(problems: readonly string[], code: string, fix: string): { checked: true } {
@@ -242,32 +238,14 @@ define({
 define({
   name: 'check names',
   description:
-    'Fail each file name that breaks the naming rule for its place, and each Blender file outside the Blender projects folder. Run it after adding, renaming or moving files.',
+    'Fail each file name that breaks the naming rule for its place. Run it after adding, renaming or moving files.',
   schema: z.object({}).strict(),
   handler: (ctx) => failOn(checkNames(ctx.ws), 'NAMES_FAILED', advice.names),
 })
 define({
-  name: 'check library',
-  description:
-    'Fail each script, scene, resource, import file or setting that refers into the untracked asset library, at its file and line. Run it after copying an asset from the library.',
-  schema: z.object({}).strict(),
-  handler: (ctx) => failOn(checkLibrary(ctx.ws), 'LIBRARY_DEPENDENCY', advice.library),
-})
-define({
   name: 'assets audit',
   description:
-    "Fail each imported asset no credits entry covers, each credits entry missing a field its origin needs or naming no file, each library file or stray SOURCE.txt in git, and each texture a model or 3D material uses whose .import still waits on 3D detection (detect_3d/compress_to=1, as a headless import leaves it), which the first editor to show it rewrites. Run it after adding or moving an asset, and after importing a model's new textures.",
+    "Fail each texture a model or 3D material uses whose .import still waits on 3D detection (detect_3d/compress_to=1, as a headless import leaves it), which the first editor to show it rewrites. Run it after importing a model's new textures. A project's own asset rules (credits, an asset library) go in its extension as a defineVerifyStep.",
   schema: z.object({}).strict(),
-  handler: (ctx) => {
-    const result = auditAssets(ctx.ws)
-    failOn(result.problems, 'ASSETS_FAILED', advice.assets)
-    return result
-  },
-})
-define({
-  name: 'assets generated',
-  description:
-    'List each asset a generator made, with the generator its credits entry names; use it to find the assets to regenerate or replace.',
-  schema: z.object({}).strict(),
-  handler: (ctx) => auditAssets(ctx.ws, true).generated,
+  handler: (ctx) => failOn(textureAudit(ctx.ws), 'ASSETS_FAILED', advice.assets),
 })

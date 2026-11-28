@@ -36,7 +36,6 @@ it('a game without Git, a package, Nix or a profile uses portable defaults', asy
   expect(ws.isWorktree).toBe(false)
   expect(config(ws).format.gdscript).toEqual(['gdformat'])
   expect(config(ws).scenarios).toBeUndefined()
-  expect(config(ws).policies.creditsFile).toBeUndefined()
   expect(config(ws).extensions).toEqual([])
   expect((await execute('scenario list', {}, root)).data).toEqual({})
   expect((await execute('hooks install', {}, root)).data).toMatchObject({ installed: false })

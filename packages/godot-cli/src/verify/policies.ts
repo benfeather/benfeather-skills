@@ -1,9 +1,9 @@
 import { files } from 'dev-runtime'
 
-import { auditAssets } from '../checks/asset-audit.ts'
 import { advice, checkLinks, failOn } from '../checks/checks.ts'
 import { failOverBudget, stagesBudgetedDoc } from '../checks/doc-budgets.ts'
-import { checkLibrary, checkNames } from '../checks/names.ts'
+import { checkNames } from '../checks/names.ts'
+import { textureAudit } from '../checks/texture-imports.ts'
 import { config } from '../core/config.ts'
 import { firstParty } from '../core/context.ts'
 import type { Context } from '../core/operations.ts'
@@ -18,18 +18,6 @@ function links(ctx: Context): unknown {
   return failOn(problems, 'LINKS_FAILED', advice.links)
 }
 
-/** The credits audit when the profile keeps credits, and the asset library's checks. */
-function assets(ctx: Context): unknown {
-  const audit =
-    (config(ctx.ws).policies.creditsFile ?? '') === '' ? { problems: [] } : auditAssets(ctx.ws)
-  failOn(
-    [...audit.problems, ...checkLibrary(ctx.ws)],
-    'ASSETS_FAILED',
-    `${advice.assets} ${advice.library}`,
-  )
-  return audit
-}
-
 /** The doc budgets' step: in a commit's gate (staged), only when it stages a budgeted doc. */
 function docs(ctx: Context, staged: boolean): { name: string; action: () => unknown }[] {
   const checks =
@@ -39,15 +27,14 @@ function docs(ctx: Context, staged: boolean): { name: string; action: () => unkn
 }
 
 /**
- * The gate's policy steps the profile turns on, by name: names, links (always), the scenarios'
- * recipes, assets and the doc budgets.
+ * The gate's policy steps the profile turns on, by name: names, links and the 3D textures' imports
+ * (always), the scenarios' recipes and the doc budgets.
  */
 export function policySteps(
   ctx: Context,
   staged = false,
 ): { name: string; action: () => unknown }[] {
   const { policies } = config(ctx.ws)
-  const keepsAssets = (policies.creditsFile ?? '') !== '' || (policies.libraryPath ?? '') !== ''
   return [
     ...(policies.names
       ? [{ name: 'names', action: () => failOn(checkNames(ctx.ws), 'NAMES_FAILED', advice.names) }]
@@ -64,7 +51,10 @@ export function policySteps(
           },
         ]
       : []),
-    ...(keepsAssets ? [{ name: 'assets', action: () => assets(ctx) }] : []),
+    {
+      name: 'assets',
+      action: () => failOn(textureAudit(ctx.ws), 'ASSETS_FAILED', advice.assets),
+    },
     ...docs(ctx, staged),
   ]
 }

@@ -19,11 +19,6 @@ export type VerifyStep = {
 export const builtInStepNames: ReadonlySet<string> = new Set([
   'format',
   'lint',
-  'tool_health',
-  'tool_score',
-  'tool_tests',
-  'tool_lint',
-  'tool_types',
   'names',
   'profile',
   'links',

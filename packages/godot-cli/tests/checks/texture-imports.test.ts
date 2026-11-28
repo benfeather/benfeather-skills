@@ -6,7 +6,7 @@ import { join } from 'node:path'
 
 import { expect, it } from 'vitest'
 
-import { auditAssets } from '../../src/checks/asset-audit.ts'
+import { textureAudit } from '../../src/checks/texture-imports.ts'
 import { useFixtures } from '../support/fixtures.ts'
 
 const setup = useFixtures()
@@ -65,14 +65,12 @@ it('a texture a model import extracted fails while it waits on 3D detection', ()
       extracted: true,
     }),
   })
-  expect(auditAssets(f.ws).problems).toEqual([
-    problem('kit/chair_worn_normal.png', 'kit/chair_worn.glb'),
-  ])
+  expect(textureAudit(f.ws)).toEqual([problem('kit/chair_worn_normal.png', 'kit/chair_worn.glb')])
   f.write(
     'kit/chair_worn_normal.png.import',
     textureImport('kit/chair_worn_normal.png', { extracted: true, waiting: false }),
   )
-  expect(auditAssets(f.ws).problems).toEqual([])
+  expect(textureAudit(f.ws)).toEqual([])
 })
 it('a texture a .gltf or .glb names by uri fails; a pointer or broken model is skipped', () => {
   const f = setup({
@@ -88,7 +86,7 @@ it('a texture a .gltf or .glb names by uri fails; a pointer or broken model is s
     'kit/broken.gltf': '{',
   })
   writeFileSync(join(f.ws.root, 'kit/bush.glb'), glb({ images: [{ uri: 'leaves.png' }] }))
-  expect(auditAssets(f.ws).problems).toEqual([
+  expect(textureAudit(f.ws)).toEqual([
     problem('kit/leaves.png', 'kit/bush.glb'),
     problem('kit/textures/bark tree.png', 'kit/models/tree.gltf'),
   ])
@@ -137,7 +135,7 @@ it('a texture a 3D material uses fails; one a resource or a 2D shader uses passe
       '',
     ].join('\n'),
   })
-  expect(auditAssets(f.ws).problems).toEqual([
+  expect(textureAudit(f.ws)).toEqual([
     problem('kit/albedo.png', 'kit/crate.tscn'),
     problem('kit/mask.png', 'kit/crate.tscn'),
   ])
@@ -173,7 +171,7 @@ it('a material resource and a shader of its own scene count as 3D materials', ()
       '',
     ].join('\n'),
   })
-  expect(auditAssets(f.ws).problems).toEqual([
+  expect(textureAudit(f.ws)).toEqual([
     problem('kit/grime.png', 'kit/grime.tres'),
     problem('kit/rust.png', 'kit/rust.tres'),
   ])

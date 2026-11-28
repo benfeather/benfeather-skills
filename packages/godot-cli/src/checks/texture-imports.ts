@@ -1,7 +1,9 @@
 import { closeSync, existsSync, openSync, readFileSync, readSync } from 'node:fs'
 import { join, posix } from 'node:path'
 
-import type { Workspace } from 'dev-runtime'
+import { files, type Workspace } from 'dev-runtime'
+
+import { importedIn, inCheckout } from '../change/place.ts'
 
 // A headless import can't tell a texture is used in 3D, so it leaves a new one lossless and
 // waiting on 3D detection (detect_3d/compress_to=1); the first editor to show it in 3D rewrites
@@ -132,7 +134,7 @@ function users(ws: Workspace, paths: readonly string[]): Map<string, string> {
  * Each texture a model or a 3D material uses whose .import still waits on 3D detection, naming the
  * user and the settings an editor would write.
  */
-export function texture3dProblems(ws: Workspace, paths: readonly string[]): string[] {
+function texture3dProblems(ws: Workspace, paths: readonly string[]): string[] {
   const candidates = waiting(ws, paths)
   if (candidates.size === 0) return []
   const used = users(ws, paths)
@@ -150,4 +152,17 @@ export function texture3dProblems(ws: Workspace, paths: readonly string[]): stri
           ]
     })
     .toSorted()
+}
+
+/**
+ * Each texture in the checkout a model or 3D material uses whose .import still waits on 3D
+ * detection, the .import files Godot never reads (under a hidden folder or a .gdignore) left out.
+ */
+export function textureAudit(ws: Workspace): string[] {
+  const holds = inCheckout(ws)
+  const memo = new Map<string, boolean>()
+  return texture3dProblems(
+    ws,
+    files(ws).filter((path) => !path.endsWith('.import') || importedIn(holds, path, memo)),
+  )
 }

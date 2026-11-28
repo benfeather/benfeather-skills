@@ -80,12 +80,7 @@ export function fixture(
     JSON.stringify({
       version: 1,
       devShell: 'none',
-      policies: {
-        names: true,
-        creditsFile: 'assets/credits/credits.json',
-        libraryPath: 'assets/library',
-      },
-      assets: { blenderProjects: 'asset_tools/blender/projects' },
+      policies: { names: true },
       editor: { mainCheckoutOnly: true },
       scenarios: { manifest: 'tests/scenarios/recipes.json', runner: 'tests/scenarios/drive.gd' },
     }),

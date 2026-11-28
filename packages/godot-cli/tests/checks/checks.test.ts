@@ -1,8 +1,7 @@
 import { afterEach, expect, it } from 'vitest'
 
-import { auditAssets } from '../../src/checks/asset-audit.ts'
 import { checkLinks } from '../../src/checks/checks.ts'
-import { checkLibrary, checkNames } from '../../src/checks/names.ts'
+import { checkNames } from '../../src/checks/names.ts'
 import { fixture } from '../support/fixtures.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
@@ -41,100 +40,14 @@ it('docs links outside the repository are rejected', () => {
   expect(checkLinks(f.ws, ['docs/a.md'])).toHaveLength(1)
 })
 
-it('asset audit requires coverage and origin-specific provenance', () => {
-  const f = setup({
-    'assets/credits/credits.json': JSON.stringify({
-      Author: {
-        items: {
-          Generated: { origin: 'generated', licence: 'CC0', files: ['res://assets/icon.png'] },
-        },
-      },
-    }),
-    'assets/icon.png': 'fixture',
-    'assets/other.wav': 'fixture',
-  })
-  const problems = auditAssets(f.ws).problems
-  expect(problems.some((p) => p.includes('generated needs a tool'))).toBe(true)
-  expect(problems.some((p) => p.includes('generated needs a generated'))).toBe(true)
-  expect(problems.some((p) => p.includes('other.wav: no files entry'))).toBe(true)
-})
-it('asset folder claims cover contents and preserve third-party shipped names', () => {
-  const f = setup({
-    'assets/credits/credits.json': JSON.stringify({
-      Author: {
-        items: {
-          Pack: {
-            origin: 'third-party',
-            licence: 'CC0',
-            source: 'https://example.test',
-            files: ['res://assets/pack/'],
-          },
-        },
-      },
-    }),
-    'assets/pack/Big-Tree.PNG': 'fixture',
-  })
-  expect(auditAssets(f.ws).problems).toEqual([])
-  expect(checkNames(f.ws)).toEqual([])
-})
-it('ignored tool/docs assets do not require credits', () => {
-  const f = setup({
-    'assets/credits/credits.json': '{}',
-    'docs/.gdignore': '',
-    'docs/example.png': 'fixture',
-    '.scratch/example.png': 'fixture',
-    'addons/other.png': 'fixture',
-  })
-  expect(auditAssets(f.ws).assets).toBe(0)
-})
-it('library files and shipped SOURCE.txt files fail the audit', () => {
-  const f = setup({
-    'assets/credits/credits.json': '{}',
-    'assets/library/copied.png': 'fixture',
-    'entities/SOURCE.txt': 'fixture',
-  })
-  expect(auditAssets(f.ws).problems.some((p) => p.includes('library stays out of git'))).toBe(true)
-  expect(auditAssets(f.ws).problems.some((p) => p.includes('only library packs'))).toBe(true)
-})
-it('generated asset listing uses the most specific credit claim', () => {
-  const f = setup({
-    'assets/credits/credits.json': JSON.stringify({
-      Author: {
-        items: {
-          Pack: { origin: 'made', licence: 'CC0', files: ['res://assets/pack/'] },
-          Generated: {
-            origin: 'generated',
-            licence: 'CC0',
-            tool: 'Fixture',
-            generated: '2026-10-26',
-            files: ['res://assets/pack/icon.png'],
-          },
-        },
-      },
-    }),
-    'assets/pack/icon.png': 'fixture',
-  })
-  expect(auditAssets(f.ws, true).generated).toEqual([
-    { path: 'assets/pack/icon.png', tool: 'Fixture' },
-  ])
-})
-it('library references fail in code and resources but remain usable in docs', () => {
-  const f = setup({
-    'code.gd': 'const PATH = "res://assets/library/tree.glb"\n',
-    'notes.md': '`res://assets/library/tree.glb`',
-  })
-  expect(checkLibrary(f.ws)).toEqual(['code.gd:1: const PATH = "res://assets/library/tree.glb"'])
-})
-it('file name rules distinguish docs, tools and Blender projects', () => {
+it('file name rules distinguish docs and tools', () => {
   const f = setup({
     'docs/bad_name.md': '# Bad',
     'tools/BadName.ts': '',
-    'asset_tools/wrong.blend': 'fixture',
     'entities/good_name.gd': '',
   })
   expect(checkNames(f.ws)).toContain('docs/bad_name.md')
   expect(checkNames(f.ws)).toContain('tools/BadName.ts')
-  expect(checkNames(f.ws).some((p) => p.includes('Blender projects belong'))).toBe(true)
 })
 it('names GitHub requires (issue and PR templates) pass the naming rule', () => {
   const f = setup({
@@ -143,27 +56,6 @@ it('names GitHub requires (issue and PR templates) pass the naming rule', () => 
     '.github/Other_Name.md': '',
   })
   expect(checkNames(f.ws)).toEqual(['.github/Other_Name.md'])
-})
-it('Blender projects sit in the projects folder at any depth', () => {
-  const f = setup({
-    'asset_tools/blender/projects/entities/earwig/earwig.blend': 'fixture',
-    'asset_tools/blender/projects/top.blend1': 'fixture',
-    'asset_tools/blender/loose.blend': 'fixture',
-    'entities/earwig/earwig.blend': 'fixture',
-  })
-  f.write(
-    'godot-dev.json',
-    JSON.stringify({
-      version: 1,
-      devShell: 'none',
-      policies: { names: true },
-      assets: { blenderProjects: 'asset_tools/blender/projects' },
-    }),
-  )
-  expect(checkNames(f.ws).toSorted()).toEqual([
-    'asset_tools/blender/loose.blend: Blender projects belong in asset_tools/blender/projects/; move it there',
-    'entities/earwig/earwig.blend: Blender projects belong in asset_tools/blender/projects/; move it there',
-  ])
 })
 it('a code span naming a missing repository path fails, naming its file, line and span', () => {
   const f = setup({

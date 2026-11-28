@@ -1,18 +1,10 @@
-import { relative } from 'node:path'
-
 import { type Workspace } from 'dev-runtime'
 
 import { changeSet } from '../change/change-set.ts'
 import { type PathChange } from '../change/path-change.ts'
 import { reachOfFiles } from '../change/reach.ts'
 import { selectFiles } from '../checks/checks.ts'
-import { config } from '../core/config.ts'
-import { localPath } from '../core/context.ts'
 import { touchedPaths } from '../core/touched-paths.ts'
-
-// The root files that configure the project's TypeScript checks (check tools).
-const toolConfigFile =
-  /^(?:\.fallow\/|(?:package\.json|bun\.lock|tsconfig\.json|vitest\.config\.ts|\.fallowrc\.json|\.oxlintrc\.json|\.oxfmtrc\.json)$)/u
 
 // The files that pick the GDScript formatter's and linter's rules or version: the profile naming
 // their commands, gdlint's config and the flake whose dev shell provides them.
@@ -71,27 +63,6 @@ export function commitPaths(ws: Workspace, kept = false): string[] | undefined {
 export function stagedSkipsEngine(ws: Workspace): boolean {
   const reach = reachOfFiles(ws, changeSet(ws, { kind: 'staged' }))
   return reach.kind === 'empty' && reach.set.paths.length > 0
-}
-
-/**
- * Whether the gate leaves the project's TypeScript alone: the files named, else under staged the
- * files staged, hold no path its checks read (typescript.sources and the root files that configure
- * them).
- */
-export function skipsToolkit(
-  ws: Workspace,
-  input: Readonly<{ staged: boolean; files: readonly string[] }>,
-): boolean {
-  const named = input.files.map((path) => relative(ws.root, localPath(ws, path)))
-  const paths = named.length > 0 ? named : input.staged ? stagedPaths(ws) : []
-  if (paths.length === 0) return false
-  const sources = (config(ws).typescript?.sources ?? []).map((source) =>
-    relative(ws.root, localPath(ws, source)),
-  )
-  const read = (path: string) =>
-    toolConfigFile.test(path) ||
-    sources.some((source) => path === source || path.startsWith(`${source}/`))
-  return !paths.some((path) => read(path))
 }
 
 /**

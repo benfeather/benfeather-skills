@@ -90,14 +90,6 @@ export const projectConfigSchema = z
     policies: z
       .object({
         names: z.boolean().default(false),
-        creditsFile: z.string().optional(),
-        libraryPath: z.string().optional(),
-        wallClock: z
-          .array(z.string())
-          .optional()
-          .describe(
-            "Folders whose GDScript times itself by the game's own clock: the lint fails each read of the wall clock there (Time.get_ticks_msec(), Time.get_ticks_usec(), Time.get_unix_time_from_system(), OS.delay_msec()) with no comment holding 'Real time:' on its line or earlier in its function. An entry starting with ! leaves its folder out.",
-          ),
         docBudgets: z
           .object({
             files: z
@@ -156,41 +148,6 @@ export const projectConfigSchema = z
       .strict()
       .default({ directory: 'tests', suffix: '_test.gd', testBudget: 30, shards: 4 }),
     scenarios: scenariosSchema,
-    typescript: z
-      .object({
-        project: z.string(),
-        sources: z.array(z.string()).optional(),
-        fallowConfig: z.string().optional(),
-        minHealthScore: z
-          .number()
-          .min(0)
-          .max(100)
-          .optional()
-          .describe('The lowest Fallow health score (0-100) check tools and verify accept.'),
-      })
-      .strict()
-      .optional(),
-    // Settings of `check options` (src/checks/options.ts).
-    options: z
-      .object({
-        documents: z
-          .array(z.string())
-          .default(['docs/**/*.md'])
-          .describe(
-            'Globs of the Markdown files whose fenced blocks and code spans hold commands to check; a glob starting with ! leaves its matches out. The default is every Markdown file under docs/.',
-          ),
-        allowed: z
-          .record(z.string(), z.array(z.string()))
-          .default({})
-          .describe(
-            'Options no script parses that may still be passed, keyed by the scenario script (tests/scenarios/x.gd) or the document that passes them, until each is rebuilt.',
-          ),
-      })
-      .strict()
-      .optional()
-      .describe(
-        'Enables `check options`, which fails a game option that a scenario recipe, a scenario header or a documented command passes and no GDScript names as a "--option" literal.',
-      ),
     extensions: z.array(z.string()).default([]),
     jobs: jobsSchema,
     disk: diskSchema,
@@ -199,17 +156,6 @@ export const projectConfigSchema = z
       .object({ mainCheckoutOnly: z.boolean().default(false) })
       .strict()
       .default({ mainCheckoutOnly: false }),
-    assets: z
-      .object({
-        blenderProjects: z
-          .string()
-          .optional()
-          .describe(
-            'The folder every .blend lives under, at any depth; check names fails one outside it. Default: none, no rule.',
-          ),
-      })
-      .strict()
-      .optional(),
   })
   .strict()
 export type ProjectConfig = z.output<typeof projectConfigSchema>

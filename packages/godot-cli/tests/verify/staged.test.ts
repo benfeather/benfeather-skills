@@ -6,7 +6,6 @@ import {
   skipsEngine,
   stagedPaths,
   stagedSkipsEngine,
-  skipsToolkit,
 } from '../../src/verify/staged.ts'
 import { fixture } from '../support/fixtures.ts'
 
@@ -60,24 +59,6 @@ function stagedFixture(paths: Readonly<Record<string, string>>): ReturnType<type
   if (Object.keys(paths).length > 0) git(f.ws.root, ['add', ...Object.keys(paths)])
   return f
 }
-
-it("a commit leaving the project's TypeScript and its configs alone skips the tool checks", () => {
-  const staged = { staged: true, files: [] }
-  const typescript = JSON.stringify({
-    version: 1,
-    devShell: 'none',
-    typescript: { project: 'tsconfig.json', sources: ['tools'] },
-  })
-  expect(
-    skipsToolkit(stagedFixture({ 'godot-dev.json': typescript, 'tools/a.ts': '1' }).ws, staged),
-  ).toBe(false)
-  expect(skipsToolkit(stagedFixture({ '.scratch/m/map.md': '#' }).ws, staged)).toBe(true)
-  expect(skipsToolkit(stagedFixture({ 'game/main.gd': 'extends Node' }).ws, staged)).toBe(true)
-  expect(skipsToolkit(stagedFixture({ 'tools/a.ts': '1' }).ws, staged)).toBe(true)
-  expect(skipsToolkit(stagedFixture({ 'package.json': '{}' }).ws, staged)).toBe(false)
-  expect(skipsToolkit(stagedFixture({ '.oxlintrc.json': '{}' }).ws, staged)).toBe(false)
-  expect(skipsToolkit(stagedFixture({}).ws, staged)).toBe(false)
-})
 
 it('the kept staged paths leave out deletions', () => {
   const f = stagedFixture({ 'a.md': '#', 'b.md': '#' })

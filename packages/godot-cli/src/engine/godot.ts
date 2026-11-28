@@ -13,7 +13,7 @@ import { join, sep } from 'node:path'
 
 import { ToolError } from 'dev-runtime'
 
-import { config, helperRoot } from '../core/config.ts'
+import { helperRoot } from '../core/config.ts'
 import type { Context } from '../core/operations.ts'
 import { firstNames, importInEditor, refuseEditorOwnedCache } from '../import/editor-owned.ts'
 import { planImport, restoreInvalidImports, runImport } from '../import/run.ts'
@@ -28,15 +28,7 @@ export const compileErrors =
 export function ignoreGenerated(ctx: Context): void {
   const temporary = join(ctx.ws.root, '.tmp')
   if (existsSync(temporary)) writeFileSync(join(temporary, '.gitignore'), '*\n')
-  const library = config(ctx.ws).policies.libraryPath ?? ''
-  for (const folder of [
-    '.tmp',
-    'node_modules',
-    'build',
-    '.direnv',
-    '.fallow',
-    ...(library === '' ? [] : [library]),
-  ]) {
+  for (const folder of ['.tmp', 'node_modules', 'build', '.direnv', '.fallow']) {
     const path = join(ctx.ws.root, folder)
     if (existsSync(path)) writeFileSync(join(path, '.gdignore'), '')
   }

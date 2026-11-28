@@ -5,14 +5,13 @@ import { runScenarios } from '../scenario/scenarios.ts'
 import { engineSteps } from './engine.ts'
 import type { GateInput } from './gate-input.ts'
 import { pickedSteps, projectSteps } from './project-steps.ts'
-import { gateToolChecks, sourceSteps } from './source.ts'
+import { sourceSteps } from './source.ts'
 import { checkedFiles, skipsEngine } from './staged.ts'
 import type { StepRunner, stepRunner } from './steps.ts'
 
 /**
  * Runs the gate's steps in the context's checkout, keeping each result in the runner: format, then
- * lint and the toolkit's checks, the project's steps and the engine's at once, then the scenarios
- * named.
+ * lint and the policies, the project's steps and the engine's at once, then the scenarios named.
  */
 export async function gateSteps(
   ctx: Context,
@@ -24,13 +23,12 @@ export async function gateSteps(
   const gd = projectScripts(selectFiles(ctx.ws, input))
   const checked = checkedFiles(ctx.ws, input)
   await step('format', () => formatPaths(ctx, checked, true))
-  // Lint, the toolkit's checks, the policies and the project's steps read files Godot never
+  // Lint, the policies and the project's steps read files Godot never
   // writes, so they run while Godot imports, type-checks and loads; the report lists them first.
   await together([
     (branch) =>
       sourceSteps(ctx, branch, {
         gd: projectScripts(checked),
-        checks: gateToolChecks(ctx, input, noGodot),
         staged: input.staged,
       }),
     (branch) => projectSteps(ctx, branch, pickedSteps(ctx.ws, input)),

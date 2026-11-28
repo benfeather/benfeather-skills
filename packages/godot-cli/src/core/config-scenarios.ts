@@ -66,7 +66,7 @@ export const scenariosSchema = z
       .strict()
       .optional()
       .describe(
-        "Play scenarios faster than real time. A recipe played alone, neither timed nor realTime, with no fixedFps of its own, steps its copy with Godot's --fixed-fps: drawnFps when it draws, headlessFps headless. Each frame then plays 1/fps s of game time however long it takes, so the game and its driver must keep time by the game's clock, not the wall clock (policies.wallClock). Default: none, every recipe at real time unless its own fixedFps steps it.",
+        "Play scenarios faster than real time. A recipe played alone, neither timed nor realTime, with no fixedFps of its own, steps its copy with Godot's --fixed-fps: drawnFps when it draws, headlessFps headless. Each frame then plays 1/fps s of game time however long it takes, so the game and its driver must keep time by the game's clock, not the wall clock. Default: none, every recipe at real time unless its own fixedFps steps it.",
       ),
     seedPattern: z
       .string()

@@ -21,10 +21,9 @@ it('every operation has a strict JSON input schema and unique name', () => {
     expect(schema.additionalProperties).toBe(false)
   }
 })
-it('check tools runs in the dev shell, as verify does, so its tool tests skip none for a missing tool', () => {
+it('verify runs in the dev shell, so its tool tests skip none for a missing tool', () => {
   // A skipped tool test turns CRAP off, so a check outside the shell (no gdlint) would check less.
   expect(defined(operations.get('verify')).dev).toBe(true)
-  expect(defined(operations.get('check tools')).dev).toBe(true)
 })
 it('schema validation rejects unknown flags and invalid numbers', () => {
   const op = defined(operations.get('scenario run'))
@@ -226,7 +225,7 @@ it.each([
 )
 it('citty prints an operation input schema for --schema', async () => {
   const f = setup({ 'note.md': '# Example\n' })
-  const output = await cliOutput(f.ws.root, ['check', 'tools', '--schema'])
+  const output = await cliOutput(f.ws.root, ['check', 'links', '--schema'])
   expect((JSON.parse(output) as { inputSchema: unknown }).inputSchema).toBeDefined()
 })
 it('citty runs an operation with --json', async () => {

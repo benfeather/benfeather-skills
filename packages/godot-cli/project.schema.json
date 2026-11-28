@@ -117,19 +117,6 @@
           "default": false,
           "type": "boolean"
         },
-        "creditsFile": {
-          "type": "string"
-        },
-        "libraryPath": {
-          "type": "string"
-        },
-        "wallClock": {
-          "description": "Folders whose GDScript times itself by the game's own clock: the lint fails each read of the wall clock there (Time.get_ticks_msec(), Time.get_ticks_usec(), Time.get_unix_time_from_system(), OS.delay_msec()) with no comment holding 'Real time:' on its line or earlier in its function. An entry starting with ! leaves its folder out.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
         "docBudgets": {
           "description": "Size budgets for the agent docs: check docs, and the gate, fail each file over its budget and a total over its own. Default: none, no budgets.",
           "type": "object",
@@ -268,7 +255,7 @@
           "exclusiveMinimum": 0
         },
         "pacing": {
-          "description": "Play scenarios faster than real time. A recipe played alone, neither timed nor realTime, with no fixedFps of its own, steps its copy with Godot's --fixed-fps: drawnFps when it draws, headlessFps headless. Each frame then plays 1/fps s of game time however long it takes, so the game and its driver must keep time by the game's clock, not the wall clock (policies.wallClock). Default: none, every recipe at real time unless its own fixedFps steps it.",
+          "description": "Play scenarios faster than real time. A recipe played alone, neither timed nor realTime, with no fixedFps of its own, steps its copy with Godot's --fixed-fps: drawnFps when it draws, headlessFps headless. Each frame then plays 1/fps s of game time however long it takes, so the game and its driver must keep time by the game's clock, not the wall clock. Default: none, every recipe at real time unless its own fixedFps steps it.",
           "type": "object",
           "properties": {
             "drawnFps": {
@@ -308,60 +295,6 @@
         }
       },
       "required": ["manifest", "runner"],
-      "additionalProperties": false
-    },
-    "typescript": {
-      "type": "object",
-      "properties": {
-        "project": {
-          "type": "string"
-        },
-        "sources": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "fallowConfig": {
-          "type": "string"
-        },
-        "minHealthScore": {
-          "description": "The lowest Fallow health score (0-100) check tools and verify accept.",
-          "type": "number",
-          "minimum": 0,
-          "maximum": 100
-        }
-      },
-      "required": ["project"],
-      "additionalProperties": false
-    },
-    "options": {
-      "description": "Enables `check options`, which fails a game option that a scenario recipe, a scenario header or a documented command passes and no GDScript names as a \"--option\" literal.",
-      "type": "object",
-      "properties": {
-        "documents": {
-          "default": ["docs/**/*.md"],
-          "description": "Globs of the Markdown files whose fenced blocks and code spans hold commands to check; a glob starting with ! leaves its matches out. The default is every Markdown file under docs/.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "allowed": {
-          "default": {},
-          "description": "Options no script parses that may still be passed, keyed by the scenario script (tests/scenarios/x.gd) or the document that passes them, until each is rebuilt.",
-          "type": "object",
-          "propertyNames": {
-            "type": "string"
-          },
-          "additionalProperties": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        }
-      },
       "additionalProperties": false
     },
     "extensions": {
@@ -457,16 +390,6 @@
         "mainCheckoutOnly": {
           "default": false,
           "type": "boolean"
-        }
-      },
-      "additionalProperties": false
-    },
-    "assets": {
-      "type": "object",
-      "properties": {
-        "blenderProjects": {
-          "description": "The folder every .blend lives under, at any depth; check names fails one outside it. Default: none, no rule.",
-          "type": "string"
         }
       },
       "additionalProperties": false
