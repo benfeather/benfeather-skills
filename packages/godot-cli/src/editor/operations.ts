@@ -1,6 +1,7 @@
-import { changeSet, ToolError, type Workspace } from 'dev-runtime'
+import { ToolError, type Workspace } from 'dev-runtime'
 import { z } from 'zod'
 
+import { changeSet } from '../change/change-set.ts'
 import { editorPids, registryEditors } from '../core/editors.ts'
 import { define, type Context } from '../core/operations.ts'
 import { displayProcess } from './display.ts'
@@ -8,6 +9,7 @@ import { editorRestart, openEditor, refreshEditor } from './editor.ts'
 import { releaseEditorPorts } from './ports.ts'
 import { stopProcess } from './processes.ts'
 import { recordSettingsForm, restoreSettingsForm } from './settings-form.ts'
+// oxlint-disable-next-line import/max-dependencies -- change selection is no longer dev-runtime's (#350).
 import { quitEditors } from './wait.ts'
 
 /**

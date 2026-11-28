@@ -1,14 +1,16 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, dirname, relative, resolve } from 'node:path'
 
-import { changeSet, type ChangeSource, files, git, ToolError, type Workspace } from 'dev-runtime'
+import { files, git, ToolError, type Workspace } from 'dev-runtime'
 import { z } from 'zod'
 
+import { changeSet, type ChangeSource } from '../change/change-set.ts'
 import { changeSourceOf, refuseNamedWith, type ChangeFlags } from '../change/flags.ts'
 import { firstParty, localPath } from '../core/context.ts'
 import { define } from '../core/operations.ts'
 import { auditAssets } from './asset-audit.ts'
 import { markdown, walk } from './markdown.ts'
+// oxlint-disable-next-line import/max-dependencies -- change selection is no longer dev-runtime's (#350).
 import { checkLibrary, checkNames } from './names.ts'
 
 /** The paths `source` changes that the checkout still holds. */

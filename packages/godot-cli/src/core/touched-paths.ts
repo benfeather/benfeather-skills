@@ -1,4 +1,4 @@
-import type { PathChange } from 'dev-runtime'
+import { type PathChange } from '../change/path-change.ts'
 
 /** Every path a change touches: its own, and a rename's old path before it. */
 export const touchedPaths = (change: PathChange): readonly string[] =>

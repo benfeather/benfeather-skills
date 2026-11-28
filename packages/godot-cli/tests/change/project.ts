@@ -1,7 +1,8 @@
 // A minimal Godot project for the change tests, and the edits a test makes to it through git.
 
-import { changeSet, git, type ChangeSet, type ChangeSource } from 'dev-runtime'
+import { git } from 'dev-runtime'
 
+import { changeSet, type ChangeSet, type ChangeSource } from '../../src/change/change-set.ts'
 import type { fixture } from '../support/fixtures.ts'
 
 /**

@@ -1,7 +1,6 @@
 // The files a checkout holds that its HEAD lacks, from its change sets.
 
-import { changeSet } from 'dev-runtime'
-
+import { changeSet } from '../change/change-set.ts'
 import { workspace } from './context.ts'
 import { touchedPaths } from './touched-paths.ts'
 

@@ -11,9 +11,10 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 
-import { changeSet, git, ToolError } from 'dev-runtime'
+import { git, ToolError } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
+import { changeSet } from '../../src/change/change-set.ts'
 import { onStagedTree } from '../../src/verify/staged-tree.ts'
 import { useFixtures } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'

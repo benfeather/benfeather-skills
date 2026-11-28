@@ -1,14 +1,17 @@
 // Every refusal and empty reason a change listing gives names its fix: an agent reading one
 // alone knows what to run or do next.
-import { changeSet, git, mark, readMark, type Workspace } from 'dev-runtime'
+import { git, type Workspace } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
+import { changeSet } from '../../src/change/change-set.ts'
+import { mark, readMark } from '../../src/change/mark.ts'
 import { reachOf } from '../../src/change/reach.ts'
 import { selectBesideNames, selectByChange, type Targets } from '../../src/change/select.ts'
 import { assertHolds } from '../../src/core/held-commit.ts'
 import { assertCommitted } from '../../src/extensions/merge/merge-clean.ts'
 import { assertUntouched } from '../../src/extensions/merge/merge-steps.ts'
 import { stagedPaths } from '../../src/verify/staged.ts'
+// oxlint-disable-next-line import/max-dependencies -- change selection is no longer dev-runtime's (#350).
 import { useFixtures } from '../support/fixtures.ts'
 import { namesFix, refusal } from '../support/refusals.ts'
 

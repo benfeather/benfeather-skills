@@ -1,8 +1,10 @@
 // What Godot could load on each side of a change set: the rule a change's reach starts from.
 
-import type { ChangeSet, PathChange, Workspace } from 'dev-runtime'
+import type { Workspace } from 'dev-runtime'
 
 import { sourceOf } from '../game-tests/reference-graph.ts'
+import { type ChangeSet } from './change-set.ts'
+import { type PathChange } from './path-change.ts'
 import { ignoredIn, importedIn, inCheckout, loadable, loadableIn } from './place.ts'
 
 /**

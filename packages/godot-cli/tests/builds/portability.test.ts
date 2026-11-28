@@ -2,10 +2,10 @@ import '../../src/registry.ts'
 import { chmodSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { mark } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { exportPresets } from '../../src/builds/builds.ts'
+import { mark } from '../../src/change/mark.ts'
 import { config, projectConfigSchema } from '../../src/core/config.ts'
 import { workspace } from '../../src/core/context.ts'
 import { execute } from '../../src/core/operations.ts'

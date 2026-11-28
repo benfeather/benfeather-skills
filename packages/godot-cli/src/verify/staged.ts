@@ -1,7 +1,9 @@
 import { relative } from 'node:path'
 
-import { changeSet, type PathChange, type Workspace } from 'dev-runtime'
+import { type Workspace } from 'dev-runtime'
 
+import { changeSet } from '../change/change-set.ts'
+import { type PathChange } from '../change/path-change.ts'
 import { reachOfFiles } from '../change/reach.ts'
 import { selectFiles } from '../checks/checks.ts'
 import { config } from '../core/config.ts'

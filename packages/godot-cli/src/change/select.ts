@@ -1,8 +1,7 @@
 // Selection by change: the targets an operation runs for --changed or --since, and its one line.
 
-import { changeSet } from 'dev-runtime'
-
 import type { Context } from '../core/operations.ts'
+import { changeSet } from './change-set.ts'
 import { changeSourceOf, noUncommitted, refuseNamedWith, type ChangeFlags } from './flags.ts'
 import { listed, reachOf, type Reach } from './reach.ts'
 

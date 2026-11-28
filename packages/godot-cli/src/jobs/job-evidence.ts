@@ -5,12 +5,15 @@ import { randomUUID } from 'node:crypto'
 import { constants, copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 
-import { atomicJson, ToolError, type Workspace, inspectJob, changeSet, readMark } from 'dev-runtime'
+import { atomicJson, ToolError, type Workspace, inspectJob } from 'dev-runtime'
 import { z } from 'zod'
 
+import { changeSet } from '../change/change-set.ts'
+import { readMark } from '../change/mark.ts'
 import { present } from '../core/narrow.ts'
 import { failedLine, type ResultView } from '../verdict/verdict-line.ts'
 import { fileHash } from './file-hash.ts'
+// oxlint-disable-next-line import/max-dependencies -- change selection is no longer dev-runtime's (#350).
 import { sealedHashes, type JobRecord } from './record.ts'
 
 /** How a pin treats a failed job: refused, unless the caller cites it as failed knowingly. */

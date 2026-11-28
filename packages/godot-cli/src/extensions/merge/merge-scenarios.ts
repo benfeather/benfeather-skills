@@ -1,5 +1,6 @@
-import { changeSet, ToolError } from 'dev-runtime'
+import { ToolError } from 'dev-runtime'
 
+import { changeSet } from '../../change/change-set.ts'
 import { config } from '../../core/config.ts'
 import { workspace } from '../../core/context.ts'
 import type { Context } from '../../core/operations.ts'

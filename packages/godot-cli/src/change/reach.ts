@@ -3,12 +3,14 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 
-import type { ChangeSet, PathChange, Workspace } from 'dev-runtime'
+import type { Workspace } from 'dev-runtime'
 
 import { gutAddon } from '../game-tests/run.ts'
 import { classDeclaration } from '../import/class-cache.ts'
 import { concludingMerge } from '../setup/concluding-merge.ts'
+import { type ChangeSet } from './change-set.ts'
 import { loadedAfter, loadedBefore, submoduleSeen } from './loads.ts'
+import { type PathChange } from './path-change.ts'
 
 /**
  * What a change set reaches: everything, when its reach can't be settled from the files alone; the

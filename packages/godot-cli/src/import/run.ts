@@ -1,8 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { changeSet, git, ToolError, type ProcessResult, type Workspace } from 'dev-runtime'
+import { git, ToolError, type ProcessResult, type Workspace } from 'dev-runtime'
 
+import { changeSet } from '../change/change-set.ts'
 import { engine } from '../core/environment.ts'
 import { type Context, jobOf } from '../core/operations.ts'
 import { bringBackImport, snapshotRecording, type RecordingSnapshot } from './import-recording.ts'
@@ -14,6 +15,7 @@ import {
   type ScriptRecordPlan,
 } from './post-import-scripts.ts'
 import { emptyImportCache, seedImportCache } from './seed-import-cache.ts'
+// oxlint-disable-next-line import/max-dependencies -- change selection is no longer dev-runtime's (#350).
 import { invalidatePrivateImports, staleImports, withScriptSources } from './state.ts'
 
 /**

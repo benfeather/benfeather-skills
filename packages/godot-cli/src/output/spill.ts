@@ -5,7 +5,11 @@
 // agent to find it with git.
 import { relative } from 'node:path'
 
-import { changeSet, inRepository, mark, ToolError, type Workspace } from 'dev-runtime'
+import { ToolError, type Workspace } from 'dev-runtime'
+
+import { inRepository } from '../change/change-git.ts'
+import { changeSet } from '../change/change-set.ts'
+import { mark } from '../change/mark.ts'
 
 /** The field a result, or a failure's details, carries its spill in. */
 const field = 'alsoChanged'

@@ -1,6 +1,7 @@
-import { changeSet, ToolError } from 'dev-runtime'
+import { ToolError } from 'dev-runtime'
 import { z } from 'zod'
 
+import { changeSet } from '../change/change-set.ts'
 import { changeSourceOf, refuseNamedWith } from '../change/flags.ts'
 import { reachOf, type Reach } from '../change/reach.ts'
 import { nothingReason } from '../change/select.ts'

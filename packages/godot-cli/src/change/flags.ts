@@ -1,6 +1,8 @@
 // The change flags every operation that selects by change takes: --changed and --since REF.
 
-import { type ChangeSource, ToolError } from 'dev-runtime'
+import { ToolError } from 'dev-runtime'
+
+import { type ChangeSource } from './change-set.ts'
 
 /** --changed (the uncommitted change, untracked files included) and --since REF. */
 export type ChangeFlags = Readonly<{ changed?: boolean | undefined; since?: string | undefined }>

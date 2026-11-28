@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs'
 
-import { changeSet, git, ToolError, run, type ProcessResult } from 'dev-runtime'
+import { git, ToolError, run, type ProcessResult } from 'dev-runtime'
 
+import { changeSet } from '../../change/change-set.ts'
 import { gitPath, workspace } from '../../core/context.ts'
 import { type Context, jobOf } from '../../core/operations.ts'
 import { touchedPaths } from '../../core/touched-paths.ts'
@@ -15,6 +16,7 @@ import {
   unfinishedFiles,
   type MergeInput,
   type MergeReport,
+  // oxlint-disable-next-line import/max-dependencies -- change selection is no longer dev-runtime's (#350).
 } from './merge-target.ts'
 
 /** The remote's copy of the main checkout's branch. */

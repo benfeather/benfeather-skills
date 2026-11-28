@@ -3,8 +3,9 @@
 
 import { relative } from 'node:path'
 
-import { changeSet, type Workspace } from 'dev-runtime'
+import { type Workspace } from 'dev-runtime'
 
+import { changeSet } from '../change/change-set.ts'
 import { localPath } from '../core/context.ts'
 import type { Context } from '../core/operations.ts'
 import { verdictData, verdictOf, type VerdictData } from '../verdict/verdict.ts'

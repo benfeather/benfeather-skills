@@ -3,8 +3,9 @@
 
 import { join } from 'node:path'
 
-import { changeSet, git, ToolError } from 'dev-runtime'
+import { git, ToolError } from 'dev-runtime'
 
+import { changeSet } from '../../change/change-set.ts'
 import { claim } from '../../core/claim.ts'
 import { withTurn } from '../../core/engine-admission.ts'
 import type { Context } from '../../core/operations.ts'
