@@ -2,6 +2,7 @@ import {
   type Admission,
   announceJob,
   asToolError,
+  detailsObject,
   ToolError,
   type Workspace,
   type Result,
@@ -203,9 +204,22 @@ function settle(
   return result
 }
 
-/** What a run failed with: the loss of its lease (LEASE_LOST) when it lost it, else `error`. */
+/**
+ * What a run failed with: the loss of its lease (LEASE_LOST) when it lost it, else `error`. The
+ * loss keeps the details of the error its handler threw (what a scenario run selected, say), over
+ * the taker's fields where they share a name.
+ */
 function failureOf(error: unknown, checkout: HeldLease | undefined): unknown {
-  return checkout?.lost.aborted === true ? checkout.lost.reason : error
+  if (checkout?.lost.aborted !== true) return error
+  const lost = asToolError(checkout.lost.reason, false)
+  const kept = error instanceof ToolError ? detailsObject(error.details) : {}
+  if (Object.keys(kept).length === 0) return lost
+  return new ToolError(
+    lost.code,
+    lost.message,
+    { ...detailsObject(lost.details), ...kept },
+    { cause: error, retryable: lost.retryable },
+  )
 }
 
 export async function execute(

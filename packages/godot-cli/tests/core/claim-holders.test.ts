@@ -2,7 +2,7 @@ import '../../src/registry.ts'
 import { mkdirSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { inspectJob, newOwner, processIdentity, readOwner } from 'dev-runtime'
+import { inspectJob, newOwner, processIdentity, readOwner, ToolError } from 'dev-runtime'
 import { heartbeatWatches } from 'dev-runtime/testing'
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { z } from 'zod'
@@ -147,6 +147,35 @@ it('a run that ignores its signal and returns after its lease is taken still fai
   writeFileSync(join(directory, 'owner.json'), JSON.stringify(newOwner('format')))
   await vi.advanceTimersByTimeAsync(10_000)
   expect((await running).error).toMatchObject({ code: 'LEASE_LOST' })
+  rmSync(directory, { recursive: true, force: true })
+})
+
+it("a run whose lease another takes fails LEASE_LOST with its handler's details, selected among them, beside the taker's", async () => {
+  const selected = { line: 'picked by the change', why: { arena: ['covers'] } }
+  define({
+    name: 'fixture selecting',
+    description: 'Lease fixture.',
+    schema: z.object({}).strict(),
+    exclusive: true,
+    handler: ({ signal }) =>
+      new Promise((_, reject) => {
+        signal.addEventListener('abort', () => {
+          reject(new ToolError('SCENARIOS_FAILED', 'stopped', { selected }))
+        })
+      }),
+  })
+  const f = fixture()
+  cleanup.push(f.close)
+  const directory = join(f.ws.state, 'locks/workspace')
+  const running = execute('fixture selecting', {}, f.ws.root)
+  await vi.advanceTimersByTimeAsync(100)
+  writeFileSync(join(directory, 'owner.json'), JSON.stringify(newOwner('format')))
+  await vi.advanceTimersByTimeAsync(5_000)
+  expect((await running).error).toMatchObject({
+    code: 'LEASE_LOST',
+    retryable: true,
+    details: { selected, command: 'format' },
+  })
   rmSync(directory, { recursive: true, force: true })
 })
 

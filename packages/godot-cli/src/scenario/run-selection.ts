@@ -1,6 +1,6 @@
 // Which scenarios scenario run plays: those it names, or the checks a change affects, with why.
 
-import { ToolError } from 'dev-runtime'
+import { detailsObject, ToolError } from 'dev-runtime'
 
 import { selectBesideNames } from '../change/select.ts'
 import { targets } from '../change/targets.ts'
@@ -54,12 +54,6 @@ export function scenariosToPlay(ctx: Context, input: ScenarioInput): ToPlay {
   )
   const why = Object.fromEntries(names.map((name) => [name, picks.get(name) ?? []]))
   return { names, selected: { line, why } }
-}
-
-/** `details` as an object to add a field to: its own fields, or itself under `details`. */
-function detailsObject(details: unknown): object {
-  if (details === null || details === undefined) return {}
-  return typeof details === 'object' && !Array.isArray(details) ? details : { details }
 }
 
 /**
