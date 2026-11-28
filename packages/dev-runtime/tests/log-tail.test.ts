@@ -22,9 +22,9 @@ function file(text: string): string {
 
 it("keeps a file's last characters, multi-byte ones whole", () => {
   const text = `${'x'.repeat(5000)}ünïcödé end\n`
-  expect(logTail(file(text), 12)).toBe(text.slice(-12))
+  expect(logTail(file(text), 12)).toEqual({ text: text.slice(-12), truncated: true })
 })
 
 it('keeps the whole of a file shorter than the tail', () => {
-  expect(logTail(file('short\n'), 100)).toBe('short\n')
+  expect(logTail(file('short\n'), 100)).toEqual({ text: 'short\n', truncated: false })
 })

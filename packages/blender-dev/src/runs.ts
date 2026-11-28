@@ -56,6 +56,8 @@ export interface RunReport {
   readonly slotWaitMs: number
   readonly log: string
   readonly output: string
+  /** Present, and true, only when `output` is the tail of a longer output; its log holds it whole. */
+  readonly truncated?: true
   readonly note?: string
 }
 
@@ -90,6 +92,7 @@ function report(
     slotWaitMs: result.slotWaitMs ?? 0,
     log: result.log ?? '',
     output: result.output,
+    ...(result.truncated ? { truncated: result.truncated } : {}),
     ...(notes.length > 0 ? { note: notes.join(' ') } : {}),
   }
 }

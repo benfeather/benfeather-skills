@@ -5,7 +5,7 @@ import { logTail } from './log-tail.ts'
 import type { ProcessPeak } from './memory-watch.ts'
 import type { MemoryLimit } from './memory.ts'
 import { closeFiles, openLog, readInput } from './process-files.ts'
-import { captureOutput, outputEnd } from './process-output.ts'
+import { captureOutput, outputEnd, type OutputTail } from './process-output.ts'
 import { childEnvironment, ownProcess, stopSignal } from './process-owner.ts'
 import { controlProcess, stopGroup, type ProcessControl } from './process-stop.ts'
 import { ToolError } from './tool-error.ts'
@@ -27,7 +27,13 @@ export interface RunUsage {
 export interface ProcessResult {
   readonly command: readonly string[]
   readonly exitCode: number
+  /** The last `maxOutput` characters of its stdout and stderr, or of its log when it had one. */
   readonly output: string
+  /**
+   * Present, and true, only when `output` lost its front to `maxOutput`: what a caller parses from
+   * it is then the end of the whole alone.
+   */
+  readonly truncated?: true
   readonly timedOut: boolean
   /** The signal that ended it, when one did: no verdict of its own, whatever its exit code. */
   readonly signal?: string
@@ -48,6 +54,11 @@ export interface ProcessOptions {
   readonly signal?: AbortSignal
   readonly input?: string
   readonly failPattern?: RegExp
+  /**
+   * How many characters of its output the result keeps, from the end: 16,000 by default, the tail a
+   * log needs. A caller that parses the whole of it, such as a file listing, sets this above its
+   * largest, or refuses a result marked `truncated`.
+   */
   readonly maxOutput?: number
   readonly timeoutSignal?: NodeJS.Signals
   /** How long a stopped group has before SIGKILL; engines need time to write a backtrace. */
@@ -118,7 +129,7 @@ interface EndedRun {
 function settle(
   { command, options, signal, control }: EndedRun,
   ended: Pick<ProcessResult, 'exitCode' | 'signal'>,
-  output: string,
+  { text, truncated }: OutputTail,
 ): ProcessResult {
   const overMemory = control.memoryError(ended.exitCode)
   if (overMemory) throw overMemory
@@ -127,7 +138,8 @@ function settle(
   return {
     command,
     ...ended,
-    output,
+    output: text,
+    ...(truncated ? { truncated } : {}),
     timedOut: control.timedOut(),
     log: options.log ?? null,
     ...(usage ? { usage } : {}),

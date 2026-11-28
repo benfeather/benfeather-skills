@@ -1,14 +1,23 @@
 import type { ChildProcess } from 'node:child_process'
 
+/** The last characters of an output, and whether any before them were cut. */
+export interface OutputTail {
+  readonly text: string
+  readonly truncated: boolean
+}
+
 /** Collects the last `limit` characters a child writes to its piped stdout and stderr. */
-export function captureOutput(child: ChildProcess, limit: number): () => string {
-  let output = ''
+export function captureOutput(child: ChildProcess, limit: number): () => OutputTail {
+  let text = ''
+  let truncated = false
   const capture = (chunk: Buffer) => {
-    output = (output + chunk.toString()).slice(-limit)
+    const joined = text + chunk.toString()
+    truncated ||= joined.length > limit
+    text = joined.slice(-limit)
   }
   child.stdout?.on('data', capture)
   child.stderr?.on('data', capture)
-  return () => output
+  return () => ({ text, truncated })
 }
 
 /**
