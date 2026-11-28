@@ -202,7 +202,7 @@ function gutRun(
   grep: RegExp | undefined,
 ): GutRun {
   const { result, text, stacks, junit } = end
-  const suites = existsSync(junit) ? parseJunit(readFileSync(junit, 'utf8')) : null
+  const suites = existsSync(junit) ? parseJunit(readFileSync(junit, 'utf8'), text) : null
   const problem = runProblem(end, suites !== null)
   const results = verdicts(tests, end, suites, problem)
   const unexplained =

@@ -1,5 +1,7 @@
 import { basename } from 'node:path'
 
+import { summaryFailures } from './gut-summary.ts'
+
 // GUT's JUnit XML report (-gjunit_xml_file), read into each test file's verdict.
 
 /** One test file's verdict from a GUT run. */
@@ -22,21 +24,30 @@ export interface JunitCase {
   readonly seconds: number
 }
 
-/** GUT's JUnit XML: each test suite (a test file, or an inner class of one) with its cases. */
-export function parseJunit(xml: string): Map<string, JunitCase[]> {
+/**
+ * GUT's JUnit XML: each test suite (a test file, or an inner class of one) with its cases. A case
+ * the report gives as pending takes its failure from the run's output, GUT's Run Summary, when it
+ * failed too, as the report leaves that out (#328).
+ */
+export function parseJunit(xml: string, output = ''): Map<string, JunitCase[]> {
   const suites = new Map<string, JunitCase[]>()
+  const logged = xml.includes('<skipped') ? summaryFailures(output) : undefined
   for (const suite of xml.matchAll(/<testsuite name="([^"]*)"[^>]*>([\s\S]*?)<\/testsuite>/gu)) {
+    const name = suite[1] ?? ''
     const cases = [...(suite[2] ?? '').matchAll(/<testcase ([^>]*)>([\s\S]*?)<\/testcase>/gu)].map(
       ([, attributes, body]) => {
         const failure = /<failure[^>]*><!\[CDATA\[([\s\S]*?)\]\]><\/failure>/u.exec(body ?? '')?.[1]
+        const test = /name="([^"]*)"/u.exec(attributes ?? '')?.[1] ?? '?'
+        const pending = (body ?? '').includes('<skipped')
         return {
-          name: /name="([^"]*)"/u.exec(attributes ?? '')?.[1] ?? '?',
-          failure: failure?.replaceAll(/\s+/gu, ' ').trim(),
+          name: test,
+          failure:
+            failure?.replaceAll(/\s+/gu, ' ').trim() ??
+            (pending ? logged?.get(`${name}.${test}`) : undefined),
           seconds: Number(/time="([^"]*)"/u.exec(attributes ?? '')?.[1] ?? 0),
         }
       },
     )
-    const name = suite[1] ?? ''
     suites.set(name, [...(suites.get(name) ?? []), ...cases])
   }
   return suites
