@@ -22,15 +22,18 @@ type Seen = Readonly<{ input: unknown; gpu: boolean }>
  * Whether a GPU capture started in `ctx` draws under a GPU grant its operation holds, adding no
  * holder of its own; false when it takes the GPU itself, or is refused (GPU_NOT_INHERITED).
  */
-const capturesInherit = (ctx: Context): Promise<boolean> =>
-  withTurn(ctx, { operation: 'capture', render: 'gpu' }, () =>
-    Promise.resolve(
-      poolStatus(gpuPool()).holders.every((holder) => holder.operation !== 'capture'),
-    ),
-  ).catch((error: unknown) => {
+async function capturesInherit(ctx: Context): Promise<boolean> {
+  try {
+    return await withTurn(ctx, { operation: 'capture', render: 'gpu' }, () =>
+      Promise.resolve(
+        poolStatus(gpuPool()).holders.every((holder) => holder.operation !== 'capture'),
+      ),
+    )
+  } catch (error) {
     expect(error).toMatchObject({ code: 'GPU_NOT_INHERITED' })
     return false
-  })
+  }
+}
 
 /** Defines a project operation named `name` with `options`, recording what its handler saw. */
 function project(

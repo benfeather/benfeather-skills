@@ -3,7 +3,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync }
 import { join, resolve } from 'node:path'
 
 import { atomicJson, readJson, inspectJob, alive } from 'dev-runtime'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
 import { Job } from '../../src/core/jobs.ts'
 import { fixture, isolation, defined } from '../support/fixtures.ts'
@@ -179,7 +179,7 @@ it('a running job adopted into a copy saves it once, already naming the checkout
   const copy = join(into.ws.state, 'jobs', job.record.id)
   cpSync(job.directory, copy, { recursive: true })
   saved.splice(0)
-  job.followCopy(copy, () => undefined)
+  job.followCopy(copy, vi.fn<() => void>())
   expect(saved).toEqual([from.ws.root])
   expect(readJson(join(copy, 'job.json'))).toMatchObject({ adoptedFrom: from.ws.root })
   job.finish('passed', null)
