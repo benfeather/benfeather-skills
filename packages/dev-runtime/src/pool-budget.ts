@@ -1,9 +1,10 @@
 // The one budget every launch of a pool judges it by (Pool.budget, the memory pool's), settled
 // under the pool's lock so a launch's size, its cap and the conflict check see the same records.
 
-import type { SlotHolder } from './pool-record.ts'
+import { describeHolders } from './describe-holders.ts'
 import { holderOf, refusalError } from './refusal.ts'
-import { describeHolders, type Measure } from './slot-pool.ts'
+import type { SlotHolder } from './slot-holder.ts'
+import type { Measure } from './slot-pool.ts'
 import type { Workspace } from './workspace.ts'
 
 /** A budget as a record carries it: its size, where that came from, and whether admission is off. */

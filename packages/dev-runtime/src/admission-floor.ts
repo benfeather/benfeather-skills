@@ -6,9 +6,8 @@
 import type { AdmissionStep } from './admission-step.ts'
 import { assertMemoryRoom, floorWaitMs, waitOutFloor } from './memory-floor.ts'
 import { gib, gigabytes } from './memory.ts'
-import type { SlotHolder } from './pool-record.ts'
 import { holderOf, refusalError } from './refusal.ts'
-import { liveGrant } from './slot-holder.ts'
+import { liveGrant, type SlotHolder } from './slot-holder.ts'
 import type { Pool } from './slot-pool.ts'
 import { sayNote } from './slots.ts'
 

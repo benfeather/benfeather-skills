@@ -8,11 +8,13 @@
 import { appendFileSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 
+import { describeHolders } from './describe-holders.ts'
 import type { Job } from './jobs.ts'
-import { sum, type SlotHolder } from './pool-record.ts'
 import { holderOf, refusalError } from './refusal.ts'
-import { describeHolders, type Measure } from './slot-pool.ts'
+import type { SlotHolder } from './slot-holder.ts'
+import type { Measure } from './slot-pool.ts'
 import type { ToolError } from './tool-error.ts'
+import { totalHeld } from './total-held.ts'
 import type { Workspace } from './workspace.ts'
 
 /** The variable that sets, in seconds, how long a launch and those it starts wait for slots. */
@@ -72,7 +74,7 @@ const holderKey = (holders: readonly SlotHolder[]): string =>
 
 const queuedNote = (ahead: readonly SlotHolder[], { amount, size }: Measure): string =>
   ahead.length > 0
-    ? `, and ${ahead.length} launches queued before it want ${amount(sum(ahead, size))}`
+    ? `, and ${ahead.length} launches queued before it want ${amount(totalHeld(ahead, size))}`
     : ''
 
 /** Says what one queued launch waits for, when that is news. */

@@ -5,9 +5,9 @@ import { join } from 'node:path'
 
 import { forgetVanishedWatches } from './forget-vanished-watches.ts'
 import { holderGone } from './holder-gone.ts'
-import type { SlotHolder } from './pool-record.ts'
 import { readRecord } from './read-record.ts'
 import { reapRecord } from './reap-record.ts'
+import type { SlotHolder } from './slot-holder.ts'
 
 /** Whether the file at `path` has stood past the 5 s a record may take to be written whole. */
 function isOld(path: string): boolean {

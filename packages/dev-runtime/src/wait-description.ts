@@ -1,10 +1,12 @@
 // Why a job waits, for job lists and wait timeouts: the engine slots, GPU lease, engine memory or
 // memory floor a launch of it waits for, and who holds them.
 
+import { describeHolders } from './describe-holders.ts'
 import { gpuPool } from './gpu-pool.ts'
 import type { FloorWaiting } from './job-store.ts'
 import { availableBytes, gigabytes } from './memory.ts'
-import { describeHolders, memoryPool, poolStatus, type Pool } from './slot-pool.ts'
+import { poolStatus } from './pool-status.ts'
+import { memoryPool, type Pool } from './slot-pool.ts'
 import type { Workspace } from './workspace.ts'
 
 /** What a pool's live holders and waiters are, for a message: `X hold (3 of 8 held, ...)`. */

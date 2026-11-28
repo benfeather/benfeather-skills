@@ -7,11 +7,12 @@ import { join } from 'node:path'
 
 import type { Job } from './jobs.ts'
 import { mutex } from './lock-dir.ts'
-import { poolFolder } from './pool-folder.ts'
-import { before, sum, type SlotHolder } from './pool-record.ts'
-import { capNote, claimUnderLock, holderRecord, ownedBy } from './slot-holder.ts'
+import { poolFolder, type PoolFolder } from './pool-folder.ts'
+import { queuedBefore } from './queued-before.ts'
+import { capNote, claimUnderLock, holderRecord, ownedBy, type SlotHolder } from './slot-holder.ts'
 import type { Pool } from './slot-pool.ts'
 import { giveUpIfLate, waitReporter, type WaitReporter, type Waiter } from './slot-wait.ts'
+import { totalHeld } from './total-held.ts'
 import type { Workspace } from './workspace.ts'
 
 const pollMs = 250
@@ -46,10 +47,11 @@ export type PoolGrant = Readonly<{
   release: () => void
 }>
 
-/** A launch in the queue: its pool, its record, its job and its notices. */
+/** A launch in the queue: its pool and that pool's folder, its record, its job and its notices. */
 type Entry = Readonly<{
   ws: Workspace
   pool: Pool
+  folder: PoolFolder
   size: number
   source: string
   /** What the launch wants of the pool before any cap, and what its parent's grant covers of it. */
@@ -106,7 +108,7 @@ function startWaiting(
   ahead: readonly SlotHolder[],
 ): QueueState {
   const me = { ...state.me, since: joinTime(ahead) }
-  poolFolder(entry.pool).write('waiting', me)
+  entry.folder.write('waiting', me)
   const doneWaiting = entry.job?.waitFor(me.slots, entry.pool.kind)
   const joined = { ...state, me, waiting: true, doneWaiting }
   entry.say(waiter(entry, joined), holders, ahead, performance.now())
@@ -131,7 +133,7 @@ function fits(
   seen: Readonly<{ holders: readonly SlotHolder[]; ahead: readonly SlotHolder[]; capped: boolean }>,
 ): boolean {
   const { holders, ahead } = seen
-  const free = entry.size - sum(holders, entry.size) - sum(ahead, entry.size)
+  const free = entry.size - totalHeld(holders, entry.size) - totalHeld(ahead, entry.size)
   return (
     free >= state.me.slots &&
     // At a size of 0 nothing is free, so a capped claim runs alone only with no holder beside it.
@@ -151,7 +153,7 @@ async function tryOnce(
   state: QueueState,
   signal: AbortSignal | undefined,
 ): Promise<QueueState> {
-  const folder = poolFolder(given.pool)
+  const { folder } = given
   const lock = join(given.pool.directory, 'lock')
   const unlock = await mutex(lock, state.me.operation, signal, state.deadline)
   try {
@@ -166,7 +168,7 @@ async function tryOnce(
     )
     const entry = { ...given, size: claim.size, source: claim.source, me: claim.me }
     const ahead = queue.filter(
-      (w) => w.token !== claim.me.token && (!state.waiting || before(w, claim.me)),
+      (w) => w.token !== claim.me.token && (!state.waiting || queuedBefore(w, claim.me)),
     )
     const now = performance.now()
     const at = { ...state, me: claim.me }
@@ -209,7 +211,7 @@ async function queueFor(
       await Bun.sleep(Math.max(1, Math.min(pollMs, state.deadline - performance.now())))
     }
   } finally {
-    if (state.waiting) poolFolder(entry.pool).remove('waiting', entry.me.token)
+    if (state.waiting) entry.folder.remove('waiting', entry.me.token)
     state.doneWaiting?.()
   }
   const waitedMs = state.waiting ? performance.now() - started : 0
@@ -243,10 +245,12 @@ export async function takeGrant(ws: Workspace, request: GrantRequest): Promise<P
     ...(pool.limit === undefined ? {} : { limit: pool.limit }),
   }
   const { inClaim } = request
+  const folder = poolFolder(pool)
   const granted = await queueFor(
     {
       ws,
       pool,
+      folder,
       size: pool.size,
       source: pool.source,
       count,
@@ -259,7 +263,6 @@ export async function takeGrant(ws: Workspace, request: GrantRequest): Promise<P
     },
     request.signal,
   )
-  const folder = poolFolder(pool)
   return {
     token: me.token,
     waitedMs: granted.waitedMs,

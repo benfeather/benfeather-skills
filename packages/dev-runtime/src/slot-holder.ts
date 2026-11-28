@@ -1,5 +1,5 @@
-// A launch's holder record: the one it makes to queue and hold slots with, and the one its parent
-// launch holds and passes down to it.
+// A launch's holder record: its shape, the one it makes to queue and hold slots with, and the one
+// its parent launch holds and passes down to it.
 
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
@@ -7,11 +7,42 @@ import { join } from 'node:path'
 import { holderGone } from './holder-gone.ts'
 import type { Job } from './jobs.ts'
 import { settleBudget, type OwnBudget } from './pool-budget.ts'
-import type { SlotHolder } from './pool-record.ts'
 import { processRecord } from './process-record.ts'
 import { readRecord } from './read-record.ts'
 import type { Measure } from './slot-pool.ts'
 import type { Workspace } from './workspace.ts'
+
+/** One grant of slots: who took them, and how many. */
+export interface SlotHolder {
+  readonly token: string
+  readonly pid: number
+  readonly identity: string
+  /** The pid namespace `pid` was recorded in; absent in records written before it. */
+  readonly namespace?: string
+  /** Slots taken from the pool. */
+  readonly slots: number
+  /** These and the slots of the holder that started this one, which its processes may use. */
+  readonly covers: number
+  readonly operation: string
+  readonly checkout: string
+  readonly job: string | null
+  /** When it was granted, or for a waiter when it began to wait: the queue's order. */
+  readonly since: string
+  /** The token of the enclosing admission's grant it was launched inside, if any. */
+  readonly parent?: string
+  /**
+   * The size it judges the pool by, and where that came from, for a pool every launch must judge by
+   * one size (Pool.oneSize).
+   */
+  readonly budget?: Readonly<{ size: number; source: string; off?: true }>
+  /** The cap of the run it admits, for a pool whose launches claim less than that (memory). */
+  readonly limit?: number
+  /**
+   * The size it judged the pool by, for a pool each launch sizes for itself (the GPU lease, Pool.
+   * unsized): a record that took all of it holds the whole pool, whatever size another judges by.
+   */
+  readonly of?: number
+}
 
 /** The live holder record `token` names in the pool at `directory`, if any. */
 export function liveGrant(directory: string, token: string | undefined): SlotHolder | undefined {

@@ -18,15 +18,9 @@ export type { ChildRecord, JobRecord } from './job-store.ts'
 export { announceJob, launchWorker, markerVariable, startedJob } from './job-worker.ts'
 export type { Result } from './result.ts'
 
-export {
-  memoryPool,
-  poolDirectory,
-  poolReport,
-  poolsRoot,
-  poolSize,
-  poolStatus,
-  repositoryPool,
-} from './slot-pool.ts'
+export { memoryPool, poolDirectory, poolsRoot, poolSize, repositoryPool } from './slot-pool.ts'
+export { poolReport } from './pool-report.ts'
+export { poolStatus } from './pool-status.ts'
 export type { Pool, SizeSetting } from './slot-pool.ts'
 export { parseSlotWait, slotWaitVariable } from './slot-wait.ts'
 export { gpuPool } from './gpu-pool.ts'

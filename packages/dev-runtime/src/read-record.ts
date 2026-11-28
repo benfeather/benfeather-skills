@@ -6,7 +6,7 @@ import { basename } from 'node:path'
 
 import { z } from 'zod'
 
-import type { SlotHolder } from './pool-record.ts'
+import type { SlotHolder } from './slot-holder.ts'
 
 /**
  * What a holder or waiter record must have whole to be read: its process identity, or no liveness

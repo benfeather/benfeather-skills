@@ -1,7 +1,7 @@
 // A refusal: what an admission would not grant, who holds it, and what to run instead. Every
 // refusal is a ToolError whose details carry one, beside any fields its older readers use.
 
-import type { SlotHolder } from './pool-record.ts'
+import type { SlotHolder } from './slot-holder.ts'
 import { ToolError } from './tool-error.ts'
 
 /** One holder a refusal names: the launch or lock holder that has what was refused. */

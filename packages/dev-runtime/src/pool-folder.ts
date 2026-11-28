@@ -5,8 +5,8 @@ import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { holdRecord } from './hold-record.ts'
-import type { SlotHolder } from './pool-record.ts'
 import { reap } from './reap.ts'
+import type { SlotHolder } from './slot-holder.ts'
 import type { Pool } from './slot-pool.ts'
 
 /** A folder of a pool's records: those that hold its slots, and those that wait for them. */

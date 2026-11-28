@@ -1,17 +1,17 @@
-// The machine's engine slot pools as they stand: where they live, their size, who holds slots and
-// who waits (their records are pool-record.ts), described for messages and `doctor`. Godot and
-// Blender runs take slots of the same pool: a repository's, shared by its checkouts and by every
-// tool. Taking and giving back slots is slots.ts.
+// The machine's engine slot pools: where they live and their size. Godot and Blender runs take slots
+// of the same pool: a repository's, shared by its checkouts and by every tool. Who holds slots and
+// who waits is pool-status.ts, described for messages in describe-holders.ts and for `doctor` in
+// pool-report.ts; taking and giving back slots is slots.ts.
 
 import { createHash } from 'node:crypto'
 import { availableParallelism, homedir, totalmem } from 'node:os'
-import { basename, join, relative } from 'node:path'
+import { basename, join } from 'node:path'
 
 import { mainCheckout } from './main-checkout.ts'
 import { gigabytes, gib, memoryReserveBytes as reserveBytes } from './memory.ts'
 import type { OwnBudget } from './pool-budget.ts'
 import type { PoolKind } from './pool-kind.ts'
-import { before, holds, records, sum, type PoolRecord, type SlotHolder } from './pool-record.ts'
+import { readRecords } from './read-records.ts'
 import { refusalError } from './refusal.ts'
 import type { Workspace } from './workspace.ts'
 
@@ -126,91 +126,8 @@ export function repositoryPool(
   }
 }
 
-/** A pool as it stands: its size and setting, what is held and free, its holders and waiters. */
-export interface PoolStatus {
-  directory: string
-  size: number
-  source: string
-  held: number
-  free: number
-  holders: PoolRecord[]
-  waiting: PoolRecord[]
-}
-
-/** The pool as it stands; read-only, so a dead holder is shown stale, not removed. */
-export function poolStatus(pool: Pool): PoolStatus {
-  const { directory, size, source } = pool
-  const holders = records(join(directory, 'holders'), pool.unsized)
-  const held = sum(
-    holders.filter((h) => h.stale !== true),
-    size,
-  )
-  return {
-    directory,
-    size,
-    source,
-    held,
-    free: Math.max(0, size - held),
-    holders,
-    waiting: records(join(directory, 'waiting'), pool.unsized).toSorted((a, b) =>
-      before(a, b) ? -1 : 1,
-    ),
-  }
-}
-
 /** A pool's size and how it writes an amount of itself, which describing its holders needs. */
 export type Measure = Pick<Pool, 'size' | 'amount'>
-
-/** One process and job's grants of a pool, as describeHolders gathers them. */
-type HolderGroup = Readonly<{
-  slots: number
-  limit: number | undefined
-  since: string
-  label: (since: string) => string
-}>
-
-/** `group` with `holder`'s grant added: its amount and limit summed, the earlier since kept. */
-function joinGroup(
-  group: HolderGroup | undefined,
-  holder: SlotHolder,
-  measure: Measure,
-  label: HolderGroup['label'],
-): HolderGroup {
-  const base = group ?? { slots: 0, limit: undefined, since: holder.since, label }
-  return {
-    slots: base.slots + holds(holder, measure.size),
-    limit: holder.limit === undefined ? base.limit : (base.limit ?? 0) + holder.limit,
-    since: base.since < holder.since ? base.since : holder.since,
-    label,
-  }
-}
-
-/** A group as describeHolders writes it: `<label>: 9 GB (limit 24 GB)`. */
-const groupText = (g: HolderGroup, measure: Measure): string =>
-  `${g.label(g.since)}: ${measure.amount(g.slots)}${g.limit === undefined ? '' : ` (limit ${measure.amount(g.limit)})`}`
-
-/**
- * Who holds the pool, one entry a process and job, since its first grant: `verify (job ID, pid 42,
- * since T) in the main checkout: 4`, or `: 6 GB (limit 8 GB)` of memory.
- */
-export function describeHolders(
-  ws: Workspace,
-  holders: readonly SlotHolder[],
-  measure: Measure,
-): string {
-  const groups = new Map<string, HolderGroup>()
-  for (const holder of holders) {
-    const place = relative(mainCheckout(ws), holder.checkout) || 'the main checkout'
-    const job = holder.job !== null && holder.job !== '' ? `job ${holder.job}, ` : ''
-    const key = `${holder.operation}|${job}|${String(holder.pid)}|${place}`
-    const label = (since: string) =>
-      `${holder.operation} (${job}pid ${String(holder.pid)}, since ${since}) in ${place}`
-    groups.set(key, joinGroup(groups.get(key), holder, measure, label))
-  }
-  return groups.size > 0
-    ? [...groups.values()].map((g) => groupText(g, measure)).join('; ')
-    : 'nothing'
-}
 
 /** The variable that sets the memory pool's size in gigabytes; 0 turns memory admission off. */
 const memoryBudgetVariable = 'GODOT_DEV_MEMORY_BUDGET_GB'
@@ -270,8 +187,8 @@ function badBudget(value: string) {
 function memoryBudget(directory: string, own: OwnBudget): { size: number; source: string } {
   if (own.forced) return own
   const active = [
-    ...records(join(directory, 'holders')),
-    ...records(join(directory, 'waiting')),
+    ...readRecords(join(directory, 'holders')),
+    ...readRecords(join(directory, 'waiting')),
   ].find((r) => r.stale !== true && r.budget !== undefined)?.budget
   return active ?? own
 }
@@ -297,35 +214,5 @@ export function memoryPool(limitBytes?: number, place: PoolPlace = here()): Pool
     strict: true,
     budget: own,
     ...(limitBytes === undefined ? {} : { limit: limitBytes }),
-  }
-}
-
-/** The pool for `doctor`: its size, who holds it and who waits, by checkout, command and job. */
-export function poolReport(ws: Workspace, given: Pool): unknown {
-  const pool = poolStatus(given)
-  const entry = (r: PoolRecord) => ({
-    checkout: relative(mainCheckout(ws), r.checkout) || '.',
-    operation: r.operation,
-    job: r.job,
-    slots: r.slots,
-    amount: given.amount(holds(r, pool.size)),
-    ...(r.limit === undefined ? {} : { limit: given.amount(r.limit) }),
-    pid: r.pid,
-    since: r.since,
-    ...(r.stale === true ? { stale: true } : {}),
-  })
-  return {
-    directory: pool.directory,
-    size: pool.size,
-    source: pool.source,
-    held: pool.held,
-    free: pool.free,
-    summary: `${given.amount(pool.held)} of ${given.amount(pool.size)} held by ${describeHolders(
-      ws,
-      pool.holders.filter((h) => h.stale !== true),
-      given,
-    )}; ${pool.waiting.filter((w) => w.stale !== true).length} launches waiting`,
-    holders: pool.holders.map((r) => entry(r)),
-    waiting: pool.waiting.map((r) => entry(r)),
   }
 }
