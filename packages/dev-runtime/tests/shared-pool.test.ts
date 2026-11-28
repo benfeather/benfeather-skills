@@ -5,9 +5,9 @@ import { basename } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { gpuPool, poolStatus, repositoryPool, type Caller, type Workspace } from '../src/index.ts'
+import { folderOf, repo as gitRepo } from '../src/testing.ts'
 import { caller, headless, hold, rootRun, type CallRun } from './admission-support.ts'
 import { checkout, until } from './fixtures.ts'
-import { folderOf, repo as gitRepo } from './git-fixture.ts'
 
 const closing: (() => void)[] = []
 afterEach(() => {

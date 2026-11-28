@@ -1,32 +1,7 @@
-// A checkout to run in: a scratch folder standing for a repository's main checkout.
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-
+// Test helpers: a scratch checkout, and a wait for a condition.
 import { expect } from 'vitest'
 
-import type { Workspace } from '../src/index.ts'
-
-/** A scratch checkout of its own, and the removal of it. */
-export function checkout(name = 'repo'): { ws: Workspace; close: () => void } {
-  const base = join(tmpdir(), 'dev-runtime-tests')
-  mkdirSync(base, { recursive: true })
-  const root = mkdtempSync(join(base, `${name}-`))
-  const ws: Workspace = {
-    root,
-    gitRoot: null,
-    commonDir: join(root, '.git'),
-    mainRoot: root,
-    isWorktree: false,
-    state: join(root, '.tmp/dev-runtime'),
-  }
-  return {
-    ws,
-    close: () => {
-      rmSync(root, { recursive: true, force: true })
-    },
-  }
-}
+export { checkout } from '../src/scratch-checkout.ts'
 
 /** Resolves once `ready` holds, polling, or fails after five seconds. */
 export async function until(ready: () => boolean): Promise<void> {

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 
 import { gitPlace } from '../src/index.ts'
-import { plainFolder, repo } from './git-fixture.ts'
+import { plainFolder, repo } from '../src/testing.ts'
 
 it("a repository's root is its own git root and main copy", () => {
   const root = realpathSync(repo().ws.root)

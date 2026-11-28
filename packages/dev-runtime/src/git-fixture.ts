@@ -1,11 +1,14 @@
-// A real git repository in a scratch folder, driven through git itself, for the change-set tests.
+// A real git repository in a scratch folder, driven through git itself, for tests of git facts.
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 import { afterEach } from 'vitest'
 
-import { cleanEnv, gitPlace, ToolError, type Workspace } from '../src/index.ts'
-import { checkout } from './fixtures.ts'
+import { gitPlace } from './git-place.ts'
+import { cleanEnv } from './git.ts'
+import { checkout } from './scratch-checkout.ts'
+import { ToolError } from './tool-error.ts'
+import type { Workspace } from './workspace.ts'
 
 /** A scratch repository: its workspace, git in it, and file edits. */
 export type Repo = {
