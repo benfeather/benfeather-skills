@@ -1,6 +1,6 @@
 // The staged tree's checkout costs what a checkout's does: LFS content by reflink, no rehashing.
 import { createHash } from 'node:crypto'
-import { chmodSync, lstatSync, rmSync, utimesSync } from 'node:fs'
+import { chmodSync, lstatSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { cleanEnv, git } from 'dev-runtime'
@@ -73,5 +73,20 @@ it.skipIf(!lfs)(
     const staged = lfsFixture(() => f, { 'a.png': 'png bytes\n' })
     expect(git(staged.ws.root, ['cat-file', '-p', ':a.png'])).toContain('ext-0-rot')
     expect(await seen(staged.ws, (tree) => held(tree, 'a.png'))).toBe('png bytes\n')
+  },
+)
+
+it.skipIf(!lfs)(
+  'an added LFS object of the right size but wrong bytes fails the build',
+  async () => {
+    const f = lfsFixture(fixture, { 'a.png': 'png bytes' })
+    const oid = createHash('sha256').update('png bytes').digest('hex')
+    const object = join(f.ws.root, '.git/lfs/objects', oid.slice(0, 2), oid.slice(2, 4), oid)
+    chmodSync(object, 0o644)
+    writeFileSync(object, 'png bytez')
+    await expect(seen(f.ws, () => null)).rejects.toMatchObject({
+      code: 'LFS_OBJECT_CORRUPT',
+      message: expect.stringMatching(/a\.png.*git lfs fsck/su),
+    })
   },
 )
