@@ -3,6 +3,7 @@
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { alive } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { scratch, session } from './fake.ts'
@@ -18,13 +19,6 @@ afterEach(() => {
       // Already gone.
     }
 })
-
-/** Whether `pid` has exited: no process, or a zombie its new parent has yet to reap. */
-function gone(pid: number): boolean {
-  const ps = Bun.spawnSync(['ps', '-o', 'stat=', '-p', String(pid)])
-  const stat = ps.stdout.toString().trim()
-  return stat === '' || stat.startsWith('Z')
-}
 
 it('a command run from a commit hook ends when the process that started it exits', async () => {
   const dir = scratch()
@@ -67,5 +61,5 @@ it('a command run from a commit hook ends when the process that started it exits
   strays.push(tool, Number(readFileSync(started, 'utf8')))
   parent.kill('SIGKILL')
   await parent.exited
-  await expect.poll(() => gone(tool), { timeout: 15_000, interval: 50 }).toBe(true)
+  await expect.poll(() => alive(tool), { timeout: 15_000, interval: 50 }).toBe(false)
 })
