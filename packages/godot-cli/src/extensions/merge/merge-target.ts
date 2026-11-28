@@ -72,7 +72,7 @@ export function succeeds(root: string, args: readonly string[]): boolean {
 }
 
 /** The root of the checkout that has `branch` checked out, the main one included; null for none. */
-export function branchWorktree(ws: Workspace, branch: string): string | null {
+function branchWorktree(ws: Workspace, branch: string): string | null {
   let path: string | null = null
   for (const line of git(ws.root, ['worktree', 'list', '--porcelain']).split('\n')) {
     if (line.startsWith('worktree ')) path = line.slice('worktree '.length)

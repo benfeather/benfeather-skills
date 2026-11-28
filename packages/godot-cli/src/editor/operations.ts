@@ -37,7 +37,7 @@ function keepSettingsForm<T extends object>(ctx: Context, result: T, end = false
  * Closes a worktree's editor and stops its private display. The main checkout's editor belongs to
  * whoever works there, so closing it takes `main`.
  */
-export async function editorStop(
+async function editorStop(
   ctx: Context,
   input: Readonly<{ grace: number; main: boolean }>,
 ): Promise<unknown> {
