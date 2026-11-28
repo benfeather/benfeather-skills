@@ -8,7 +8,7 @@ Run it from anywhere inside a Godot project: it finds the project from the curre
 
 ```sh
 godot-dev doctor          # the engine, tools, import cache, editor and machine pools
-godot-dev setup           # Bun packages, LFS, hooks, MCP registration, then a headless import
+godot-dev setup           # Bun packages, LFS, hooks, the editor extension, then a headless import
 godot-dev verify          # the gate
 godot-dev check scripts player.gd
 godot-dev check scripts --since master                          # the scripts the change since master reaches
@@ -27,6 +27,8 @@ godot-dev selftest        # godot-dev's own commands against this machine's Godo
 `assets run` runs a converter from the folder `assets.converters` names: a GDScript one in a headless Godot, a Python one as `python3 -I`. A Python converter that imports one of Blender's modules (`bpy`, `bpy_extras`, `bmesh`, `mathutils`) or blender-dev's `blendkit`, on a line of its own (`import bmesh`, `from bpy import data`), runs through `blender-dev run` instead, so it takes blender-dev's engine slot, memory cap and GPU rules; a run that fails fails with blender-dev's error code. Without blender-dev on the PATH it fails `BLENDER_DEV_NOT_FOUND`, naming the `blender-dev run` command to use.
 
 GLBs aren't godot-dev's to read or edit ([#359](https://github.com/benfeather/dotfiles/issues/359)): `blender-dev inspect` reads one, and the godot skill's `scripts/glb_json.py` rewrites its glTF JSON.
+
+Agents run godot-dev through this CLI: it serves no MCP tools of its own ([#360](https://github.com/benfeather/dotfiles/issues/360)). Its one MCP server is the editor bridge, `mcp serve godot`, which `mcp call` drives (see [The editor](#the-editor)).
 
 ### Outputs
 

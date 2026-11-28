@@ -8,7 +8,6 @@ import { ToolError, type Workspace, stopGroup } from 'dev-runtime'
 import { config, dependencyFile } from '../core/config.ts'
 import { workspace } from '../core/context.ts'
 import { godotServerEnvironment } from './dev-shell.ts'
-import { serveRepo } from './repo-server.ts'
 
 /** Forwards termination to a server's process group and resolves with its exit code. */
 async function supervise(child: ChildProcess): Promise<number> {
@@ -87,14 +86,12 @@ async function serveGodot(ws: Workspace): Promise<void> {
   }
 }
 
-const servers = new Map<string, (ws: Workspace) => Promise<void>>([
-  ['repo', serveRepo],
-  ['godot', serveGodot],
-])
-
-/** Serves one of the MCP servers: the repo's operations or the Godot editor bridge. */
-export async function serve(kind: string, ws: Workspace = workspace()): Promise<void> {
-  const start = servers.get(kind)
-  if (start === undefined) throw new ToolError('INVALID_ARGUMENT', 'MCP server is repo or godot.')
-  await start(ws)
+/** Serves the Godot editor bridge, the one MCP server godot-dev runs. */
+export async function serve(kind: string | undefined, ws: Workspace = workspace()): Promise<void> {
+  if (kind !== 'godot')
+    throw new ToolError(
+      'INVALID_ARGUMENT',
+      'The MCP server is godot (mcp serve godot); run repo operations through the CLI.',
+    )
+  await serveGodot(ws)
 }

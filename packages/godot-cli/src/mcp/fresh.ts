@@ -1,58 +1,13 @@
-// A long-running repo MCP server outlives the code and profile it loaded: a merge can bring a new
-// godot-dev.json key or a changed operation. Once either changes, each call runs in a fresh
-// `godot-dev` process, which loads them as they are now.
+// A process outlives the code and profile it loaded: a merge can bring a new godot-dev.json key or
+// a changed operation. freshResult runs an operation in a new `godot-dev` process, which loads them
+// as they are now.
 
 import { spawn } from 'node:child_process'
-import { existsSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { type Result, type Workspace } from 'dev-runtime'
 
-import { config, toolRoot } from '../core/config.ts'
-import { localPath } from '../core/context.ts'
-
-/** The newest modification time of the files under `directory` with these extensions. */
-function newest(directory: string, extensions: readonly string[]): number {
-  if (!existsSync(directory)) return 0
-  let time = 0
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    const path = join(directory, entry.name)
-    if (entry.isDirectory()) {
-      if (!['tests', 'node_modules'].includes(entry.name))
-        time = Math.max(time, newest(path, extensions))
-    } else if (extensions.some((extension) => entry.name.endsWith(extension)))
-      time = Math.max(time, statSync(path).mtimeMs)
-  }
-  return time
-}
-
-const mtime = (path: string) => (existsSync(path) ? statSync(path).mtimeMs : 0)
-
-/** The project's extension files, or none when the profile can't be read. */
-function extensionFiles(ws: Workspace): string[] {
-  try {
-    return config(ws).extensions.map((file) => localPath(ws, file, true))
-  } catch {
-    return []
-  }
-}
-
-/**
- * When the code and profile a server loads were last changed: the toolkit's sources, the package,
- * the profile and the project's extensions (each extension's folder, which its modules share).
- */
-export function codeStamp(ws: Workspace): number {
-  return Math.max(
-    newest(join(toolRoot, 'src'), ['.ts', '.json']),
-    mtime(join(toolRoot, 'package.json')),
-    mtime(join(ws.root, 'godot-dev.json')),
-    ...extensionFiles(ws).map((file) => newest(join(file, '..'), ['.ts'])),
-  )
-}
-
-/** The note a result run afresh carries, so the agent knows to reconnect for new tools. */
-export const freshNote =
-  'godot-dev: the toolkit or godot-dev.json changed since this MCP server started, so this call ran in a fresh process; reconnect the server (/mcp) to see new or changed tools.'
+import { toolRoot } from '../core/config.ts'
 
 /**
  * Runs an operation in a fresh `godot-dev` process in the workspace, as the CLI would, and returns

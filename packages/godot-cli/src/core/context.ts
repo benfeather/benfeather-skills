@@ -187,21 +187,3 @@ export function firstParty(path: string): boolean {
 export function editorWriteStamp(ws: Workspace): string {
   return join(ws.state, 'hooks', 'editor-write')
 }
-
-/**
- * The checkout a call names, when it is another checkout of this repository (a worktree a session
- * started in the main checkout works in), or null for this server's own.
- */
-export function routedCheckout(ws: Workspace, checkout?: string): Workspace | null {
-  if (checkout === undefined || checkout === '') return null
-  const path = resolve(ws.root, checkout)
-  const named = existsSync(path) ? gitPlace(realpathSync(path)).gitRoot : null
-  const project = named === null ? null : join(named, projectFolder(ws))
-  const target = project !== null && existsSync(project) ? workspace(project) : null
-  if (target?.root !== project || target.commonDir !== ws.commonDir)
-    throw new ToolError(
-      'CHECKOUT_NOT_FOUND',
-      `${checkout} is not a checkout of this repository holding this project; give the root of one of its worktrees (git worktree list).`,
-    )
-  return target.root === ws.root ? null : target
-}

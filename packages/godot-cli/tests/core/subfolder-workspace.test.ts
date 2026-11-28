@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { git } from 'dev-runtime'
 import { expect, it } from 'vitest'
 
-import { readablePath, routedCheckout, workspace } from '../../src/core/context.ts'
+import { readablePath, workspace } from '../../src/core/context.ts'
 import { inSubfolder, projectFolderName, useFixtures } from '../support/fixtures.ts'
 
 const fixture = useFixtures()
@@ -47,10 +47,4 @@ it("from a linked worktree, a subfolder project reads the main checkout's projec
   expect(readablePath(ws, '.tmp/next/brief.md')).toBe(
     join(realpathSync(f.ws.root), projectFolderName, '.tmp/next/brief.md'),
   )
-})
-
-it("a checkout named by its root routes to the project's folder in it", () => {
-  const { root, linked, project } = repository()
-  expect(routedCheckout(workspace(project), linked)?.root).toBe(join(linked, projectFolderName))
-  expect(routedCheckout(workspace(project), root)).toBeNull()
 })

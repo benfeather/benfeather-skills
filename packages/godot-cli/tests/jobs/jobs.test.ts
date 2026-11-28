@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-import { atomicJson, readJson, inspectJob, listJobs, type JobRecord, Job, alive } from 'dev-runtime'
+import { atomicJson, readJson, inspectJob, Job, alive } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { fixture, isolation, defined } from '../support/fixtures.ts'
@@ -120,76 +120,6 @@ it.skipIf(!isolation)(
     next.finish('passed', null)
     await until(() => gone(defined(copy)), 5000)
     expect(inspectJob(f.ws, id).state).toBe('interrupted')
-  },
-)
-
-// One newline-delimited JSON-RPC exchange with a stdio MCP server.
-function mcpClient(child: ChildProcess) {
-  let buffer = ''
-  const waiting = new Map<number, (message: unknown) => void>()
-  defined(child.stdout).on('data', (chunk: Buffer) => {
-    buffer += chunk.toString()
-    for (let at = buffer.indexOf('\n'); at >= 0; at = buffer.indexOf('\n')) {
-      const message = JSON.parse(buffer.slice(0, at)) as { id?: number }
-      buffer = buffer.slice(at + 1)
-      if (message.id !== undefined) waiting.get(message.id)?.(message)
-    }
-  })
-  let next = 1
-  return {
-    request(method: string, params: unknown): Promise<unknown> {
-      const id = next++
-      defined(child.stdin).write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n')
-      return new Promise((resolve) => {
-        waiting.set(id, resolve)
-      })
-    },
-    notify(method: string): void {
-      defined(child.stdin).write(JSON.stringify({ jsonrpc: '2.0', method }) + '\n')
-    },
-  }
-}
-
-it.skipIf(!isolation)(
-  'job cancel from the CLI stops an MCP-started job without killing the MCP server',
-  async () => {
-    const f = setup()
-    const started = join(f.ws.root, '.tmp/sleep.pid')
-    const server = owned(
-      spawn(process.execPath, [join(tools, 'cli.ts'), 'mcp', 'serve'], {
-        cwd: f.ws.root,
-        detached: true,
-        stdio: ['pipe', 'pipe', 'ignore'],
-      }),
-    )
-    const client = mcpClient(server)
-    await client.request('initialize', {
-      protocolVersion: '2025-06-18',
-      capabilities: {},
-      clientInfo: { name: 'jobs-test', version: '1' },
-    })
-    client.notify('notifications/initialized')
-    const call = client.request('tools/call', {
-      name: 'godot_dev_network_run',
-      arguments: { forward: ['sh', '-c', `echo $$ > '${started}'; exec sleep 60`], timeout: 60 },
-    }) as Promise<{ result: { structuredContent: { ok: boolean; error: { code: string } } } }>
-    const [sleeper] = await until(() => startedPids(started))
-    const [job] = listJobs(f.ws)
-    expect(defined(job).pid).toBe(defined(server.pid))
-    const cancel = Bun.spawnSync(
-      [process.execPath, join(tools, 'cli.ts'), '--json', 'job', 'cancel', defined(job).id],
-      { cwd: f.ws.root, env: process.env },
-    )
-    const result = JSON.parse(cancel.stdout.toString()) as { ok: boolean; data: JobRecord }
-    expect(result.ok).toBe(true)
-    expect(result.data.state).toBe('cancelled')
-    const answer = await call
-    expect(answer.result.structuredContent.ok).toBe(false)
-    expect(answer.result.structuredContent.error.code).toBe('CANCELLED')
-    await until(() => gone(defined(sleeper)), 5000)
-    // The server outlives the cancel and still answers.
-    expect(alive(defined(server.pid))).toBe(true)
-    expect(await client.request('tools/list', {})).toHaveProperty('result.tools')
   },
 )
 

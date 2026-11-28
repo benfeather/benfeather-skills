@@ -6,9 +6,7 @@ import { atomicJson, ToolError, requireSuccess, run, type ProcessOptions } from 
 import { config, dependencyFile, toolRoot } from '../core/config.ts'
 import { editorWriteStamp } from '../core/context.ts'
 import { define, z, type Context, jobOf } from '../core/operations.ts'
-import { formatFiles } from '../format/format.ts'
 import type { Call, Report, Request } from '../workers/mcp.ts'
-import { configureMcpHosts } from './config.ts'
 
 export type { Call } from '../workers/mcp.ts'
 
@@ -194,18 +192,4 @@ define({
       inputSchema: z.toJSONSchema(z.object(tool.inputSchema), { io: 'input' }),
     }))
   },
-})
-export async function installMcp(ctx: Context): Promise<unknown> {
-  const installed = configureMcpHosts(ctx.ws)
-  await formatFiles(ctx, { files: installed.files, changed: false, check: false })
-  return installed
-}
-
-define({
-  name: 'mcp install',
-  description:
-    'Register the repo MCP server (godot-dev mcp serve repo) in shared .mcp.json (also read by current VS Code), Cursor and Codex project configs, keeping existing servers and settings. Does not create duplicate .vscode/mcp.json entries; use it when a host lacks the servers.',
-  schema: z.object({}).strict(),
-  exclusive: true,
-  handler: installMcp,
 })

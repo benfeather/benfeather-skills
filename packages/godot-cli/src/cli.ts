@@ -130,7 +130,7 @@ async function printHelp(json: boolean): Promise<void> {
 async function dispatch({ args, json, quiet }: Globals): Promise<void> {
   if (args[0] === 'mcp' && args[1] === 'serve') {
     const { serve } = await import('./mcp/serve.ts')
-    await serve(args[2] ?? 'repo')
+    await serve(args[2])
     return
   }
   await runCommandLine(args, async (op, rest, usage) => {

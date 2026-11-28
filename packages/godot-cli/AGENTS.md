@@ -10,4 +10,5 @@ Runs a Godot 4 project's development loop for agents: setup and import, the chec
 - **Engine-agnostic git and GitHub workflow:** plain `git` and `gh`, and the `orchestrator` skill. `merge` keeps only its Godot checks ([#346](https://github.com/benfeather/dotfiles/issues/346)).
 - **Anything specific to one game:** that game's own repo.
 - **Agent session accounting:** dropped, since nothing ran it ([#347](https://github.com/benfeather/dotfiles/issues/347)). The harness's own usage views cover it.
+- **A second MCP interface over the CLI:** dropped, since agents called it a few dozen times against thousands of CLI calls, and every session paid for its tool names ([#360](https://github.com/benfeather/dotfiles/issues/360)). Agents run the CLI. The editor bridge (`mcp serve godot`, `mcp call`) stays, as it reaches what only the editor can.
 - **A Godot project in a subfolder of its git repo:** refused by name (#295). Such projects are throwaway prototypes, and plain `godot` covers them.

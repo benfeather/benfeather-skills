@@ -49,8 +49,8 @@ function godotCheckout(devShell: string) {
 it('serve names the servers it knows, and the Godot bridge stays out of worktrees', async () => {
   const f = fixture()
   cleanup.push(f.close)
-  await expect(serve('nope', f.ws)).rejects.toThrow('MCP server is repo or godot')
-  await expect(serve('toString', f.ws)).rejects.toThrow('MCP server is repo')
+  for (const kind of ['repo', 'nope', undefined])
+    await expect(serve(kind, f.ws)).rejects.toThrow('The MCP server is godot')
   await expect(serve('godot', { ...f.ws, isWorktree: true })).rejects.toThrow('main checkout')
 })
 
