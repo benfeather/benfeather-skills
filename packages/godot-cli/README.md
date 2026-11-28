@@ -202,6 +202,6 @@ bun run check                                   # format, lint, typecheck, tests
 cd tools/godot-dev && bun --bun ../../node_modules/.bin/vitest run tests/scene/scene.test.ts
 ```
 
-The unit tests use a fake engine; `godot-dev selftest` is the check against a real Godot (`--gut DIR` adds the GUT checks). `nix flake check` runs the same gate.
+The unit tests use a fake engine; `godot-dev selftest` is the check against a real Godot (`--gut DIR` adds the GUT checks); its cleanup removes its fixture's pool folder from `~/.cache/godot-dev/slots/` once its runs have ended. `nix flake check` runs the same gate.
 
 The source has a folder per feature (`src/scene/`, `src/scenario/`, `src/mcp/`, ...), mirrored by `tests/`, one module a concern, each operation registered by `src/registry.ts`; shared execution lives in `src/core/`, the detached workers in `src/workers/`, and the engine controls (slots, GPU lease, memory, jobs) in `tools/dev-runtime`; `gd/` holds the GDScript runners the engine loads as `res://godot_dev_tools/`.

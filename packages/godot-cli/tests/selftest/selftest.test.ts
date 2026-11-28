@@ -3,6 +3,8 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { workspace } from '../../src/core/context.ts'
+import { godotPool } from '../../src/core/engine-limits.ts'
 import { engineVersion } from '../../src/selftest/fixture.ts'
 import { selftest } from '../../src/selftest/selftest.ts'
 import { fixtureNote, setUp, tearDown } from '../../src/selftest/setup.ts'
@@ -73,6 +75,28 @@ describe('setUp', () => {
 
   it('refuses a GUT folder without GUT in it', () => {
     expect(() => setUp(['--gut', folder()], {})).toThrow(/gut_cmdln\.gd/u)
+  })
+})
+
+describe('tearDown', () => {
+  /** The pool folder godot-dev's own runs in `root`, a git checkout, take slots of, made. */
+  function poolOf(root: string): string {
+    Bun.spawnSync(['git', 'init', '--quiet', root])
+    const { directory } = godotPool(workspace(root))
+    mkdirSync(join(directory, 'holders'), { recursive: true })
+    return directory
+  }
+
+  it.each([
+    ['a temporary fixture', []],
+    ['a --keep fixture', ['--keep']],
+  ])("removes %s's pool folder, once its runs have ended, and no other", (_, keep) => {
+    const setup = setUp(keep.length === 0 ? [] : [...keep, join(folder(), 'kept')], {})
+    const fixture = poolOf(setup.root)
+    const other = poolOf(folder())
+    tearDown(setup)
+    expect(existsSync(fixture)).toBe(false)
+    expect(existsSync(other)).toBe(true)
   })
 })
 

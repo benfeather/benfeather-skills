@@ -1,7 +1,11 @@
 // The selftest's setup: the folder its options put the fixture in, and the GUT folder it copies.
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+
+import { poolDirectory, removePool } from 'dev-runtime'
+
+import { stateFolder } from '../core/context.ts'
 
 /** Where the selftest builds its fixture, whether --keep keeps it there, and GUT's folder. */
 export interface Setup {
@@ -22,9 +26,29 @@ export function setUp(
   return { root: emptyFolder(resolve(keep)), kept: true, gut }
 }
 
-/** Removes the fixture, unless --keep named its folder. */
+/**
+ * Removes the fixture's engine slot pool once its runs have ended, keeping it while a process still
+ * holds or waits for it, then the fixture itself, unless --keep named its folder.
+ */
 export function tearDown(setup: Setup): void {
+  removePool({ directory: fixturePool(setup.root) })
   if (!setup.kept) rmSync(setup.root, { recursive: true, force: true })
+}
+
+/**
+ * The pool folder the fixture's runs share: the fixture is a repository of its own, its own main
+ * checkout, so it is named after the fixture's folder alone, never one holding it.
+ */
+function fixturePool(root: string): string {
+  const real = realpathSync(root)
+  return poolDirectory({
+    root: real,
+    gitRoot: real,
+    commonDir: join(real, '.git'),
+    mainRoot: real,
+    isWorktree: false,
+    state: stateFolder(real),
+  })
 }
 
 /** The fixture's folder, whether it is gone, and what it ran on: Godot's version and GUT. */
