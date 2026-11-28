@@ -60,6 +60,9 @@ export interface ScenarioTurn {
   readonly peaksGB?: ScenarioWork['peaksGB'] | undefined
 }
 
+/** The seconds a host that others join has to log the profile's ready line. */
+const hostStartup = 60
+
 /** The work record of a run's worker, in the run's own folder of the job. */
 function scenarioWork(ctx: Context, input: ScenarioInput, turn: ScenarioTurn): ScenarioWork {
   const { network, project, plan, i } = turn
@@ -79,6 +82,7 @@ function scenarioWork(ctx: Context, input: ScenarioInput, turn: ScenarioTurn): S
     directory,
     port: input.port || 24000 + Math.floor(Math.random() * 10000),
     timeout: plan.timeout,
+    startup: hostStartup,
     render,
     ...(turn.peaksGB === undefined ? {} : { peaksGB: turn.peaksGB }),
     ...(plan.unregistered ? { ownShots: true as const } : {}),

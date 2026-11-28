@@ -5,7 +5,7 @@ import { ToolError, run, waitForLog, type ProcessResult } from 'dev-runtime'
 import type { ProjectConfig } from '../core/config.ts'
 import { compileErrors } from '../engine/godot.ts'
 import { withDisplay, type Environment, type Render } from '../engine/visuals.ts'
-import { lateJoinerRisk, type RecipeView } from './recipes.ts'
+import { lateMarkerMissed, type RecipeView } from './recipes.ts'
 import type { Stall } from './stall.ts'
 import { analyzeCopy, outputOf, type ProcessView } from './verdict.ts'
 import { copyFrames, type VideoWork } from './video.ts'
@@ -32,13 +32,10 @@ export interface ScenarioWork {
   readonly shots?: string
   readonly directory: string
   readonly port: number
-  /**
-   * Seconds every copy has: from the host's ready line for a run with peers, so a start the
-   * machine's load slows isn't billed to the scenario; from its launch for a run played alone.
-   */
+  /** Seconds every copy has, from the host's ready line (a run played alone: from its launch). */
   readonly timeout: number
-  /** Seconds a host that others join has to log its ready line (hostReadyPattern); 60 by default. */
-  readonly startup?: number
+  /** Seconds a host that others join has to log that line, so a slow start isn't billed to it. */
+  readonly startup: number
   readonly render: Render
   /**
    * An unregistered driver's copies shoot into folders of their own: unlike the registered ones, it
@@ -56,19 +53,6 @@ export interface ScenarioWork {
   readonly stepFps?: number
   /** The one copy Godot's movie writer records, stepped at the video's fps. */
   readonly video?: VideoWork
-}
-
-/** The seconds a host that others join has to log its ready line, unless its work says. */
-const startupSeconds = 60
-
-/** The seconds a host that others join has to start: none for a run played alone. */
-function startupOf(work: Pick<ScenarioWork, 'recipe' | 'startup'>): number {
-  return work.recipe.alone ? 0 : (work.startup ?? startupSeconds)
-}
-
-/** The most seconds a run's copies play: the host's startup, then the run's timeout. */
-export function copiesSeconds(work: Pick<ScenarioWork, 'recipe' | 'startup' | 'timeout'>): number {
-  return startupOf(work) + work.timeout
 }
 
 /** The copy that stalled drawing in software, and how (softwareStall). */
@@ -158,6 +142,15 @@ export function endStops(
     : 'grace'
 }
 
+/** A host that never logged its ready line: a start the machine's load starved, or a hung launch. */
+const notReady = (pattern: string, seconds: number): ToolError =>
+  new ToolError(
+    'HOST_NOT_READY',
+    `The host didn't start within ${seconds} s: it never logged the ready line /${pattern}/, so its peers never started. A start this slow is the machine's load or a hung launch, not the scenario's budget: rerun it, or read host.log for where it hung.`,
+    null,
+    { retryable: true },
+  )
+
 /** The copies of one run: each starts on its cue, and the first to fail stops the others. */
 class CopyGroup {
   readonly controller = new AbortController()
@@ -180,7 +173,8 @@ class CopyGroup {
   constructor(work: ScenarioWork, env: Environment) {
     this.work = work
     this.env = env
-    this.cap = Date.now() + copiesSeconds(work) * 1000
+    const startup = work.recipe.alone ? 0 : work.startup
+    this.cap = Date.now() + (startup + work.timeout) * 1000
     if (work.recipe.alone) this.deadline = this.cap
   }
   /** The first copy drawn in software to stall, and how, if one did. */
@@ -193,11 +187,15 @@ class CopyGroup {
     const { work } = this
     const host = this.start('host')
     if (!work.recipe.alone) {
-      await this.waitForReady(host)
+      const ready = work.network.hostReadyPattern
+      await this.waitForHost(host, ready, work.startup, () => notReady(ready, work.startup))
       this.deadline = Date.now() + work.timeout * 1000
       for (let i = 1; i <= work.recipe.early; i++) this.start(`early${i}`)
       const late = work.recipe.late ?? ''
-      if (late !== '') await this.waitForLate(host, late)
+      if (late !== '')
+        await this.waitForHost(host, late, work.recipe.lateWait, () =>
+          lateMarkerMissed(work.recipe, work.network.peersFlag),
+        )
       this.start('client')
     }
     await Promise.all(this.copies.map((copy) => copy.task))
@@ -301,42 +299,22 @@ class CopyGroup {
     this.controller.abort()
   }
 
-  /** Waits for the host's ready line, failing as not started past the startup's seconds. */
-  private async waitForReady(host: Readonly<Copy>): Promise<void> {
-    const { work } = this
-    const pattern = new RegExp(work.network.hostReadyPattern, 'u')
+  /** Waits for a line of the host's log to match `pattern`, failing as `missed` says past `seconds`. */
+  private async waitForHost(
+    host: Readonly<Copy>,
+    pattern: string,
+    seconds: number,
+    missed: () => ToolError,
+  ): Promise<void> {
     try {
-      await waitForLog(join(work.directory, 'host.log'), pattern, {
+      await waitForLog(join(this.work.directory, 'host.log'), new RegExp(pattern, 'u'), {
         signal: this.controller.signal,
-        timeoutMs: startupOf(work) * 1000,
+        timeoutMs: seconds * 1000,
         ended: () => host.ended,
       })
     } catch (error) {
       if (!(error instanceof ToolError && error.code === 'WAIT_TIMEOUT')) throw error
-      throw new ToolError(
-        'HOST_NOT_READY',
-        `The host didn't start within ${startupOf(work)} s: it never logged the ready line /${work.network.hostReadyPattern}/, so its peers never started. A start this slow is the machine's load or a hung launch, not the scenario's budget: rerun it, or read host.log for where it hung.`,
-        error.details,
-        { retryable: true },
-      )
-    }
-  }
-
-  private async waitForLate(host: Readonly<Copy>, late: string): Promise<void> {
-    const { work } = this
-    try {
-      await waitForLog(join(work.directory, 'host.log'), new RegExp(late, 'u'), {
-        signal: this.controller.signal,
-        timeoutMs: work.recipe.lateWait * 1000,
-        ended: () => host.ended,
-      })
-    } catch (error) {
-      if (!(error instanceof ToolError && error.code === 'WAIT_TIMEOUT')) throw error
-      const risk = lateJoinerRisk(work.recipe, work.network.peersFlag)
-      throw new ToolError(
-        'LATE_MARKER_TIMEOUT',
-        `The host never logged the late marker /${late}/ within ${work.recipe.lateWait} s, so the late joiner never started${risk === null ? '' : `: ${risk}`}.`,
-      )
+      throw missed()
     }
   }
 

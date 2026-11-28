@@ -58,6 +58,7 @@ export function work(
     directory: dir,
     port: 25000,
     timeout: 20,
+    startup: 60,
     render: 'headless',
   }
 }

@@ -135,6 +135,15 @@ export function lateJoinerRisk(recipe: RecipeView, peersFlag: string | undefined
   return `the host is told to wait for ${peers} peer${peers === 1 ? '' : 's'} (${told}) but only ${recipe.early} join${recipe.early === 1 ? 's' : ''} before the late marker, so a host that waits for its Crew before logging "${late}" never logs it; unless the driver starts the tour itself, add ${peersFlag} ${recipe.early} to the recipe's args`
 }
 
+/** The failure of a run whose host never logged the recipe's late marker, and why it may not have. */
+export function lateMarkerMissed(recipe: RecipeView, peersFlag: string | undefined): ToolError {
+  const risk = lateJoinerRisk(recipe, peersFlag)
+  return new ToolError(
+    'LATE_MARKER_TIMEOUT',
+    `The host never logged the late marker /${recipe.late ?? ''}/ within ${recipe.lateWait} s, so the late joiner never started${risk === null ? '' : `: ${risk}`}.`,
+  )
+}
+
 /**
  * The manifest's recipes by name, parsed; none when the profile keeps no scenarios. An entry that
  * doesn't match the recipe schema fails SCENARIO_INVALID, naming each entry and its fields.
