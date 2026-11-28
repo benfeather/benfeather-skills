@@ -6,7 +6,7 @@ import { firstParty } from '../core/context.ts'
 import { reached, referenceGraph, sourceOf } from '../game-tests/reference-graph.ts'
 import { selectTests } from '../game-tests/select.ts'
 import { affectedByReach } from '../scenario/affected.ts'
-import { scenarioRecipes } from '../scenario/recipes.ts'
+import { checksOf, scenarioRecipes } from '../scenario/recipes.ts'
 import type { Reach } from './reach.ts'
 import type { Scope, Targets } from './select.ts'
 
@@ -54,10 +54,7 @@ const checkFiles = perReach(({ ctx, reach }) => {
  */
 const checkScenarios: Targets<string> = {
   noun: 'check scenario',
-  candidates: ({ ctx }) =>
-    Object.entries(scenarioRecipes(ctx))
-      .filter(([, recipe]) => recipe.sweep !== true)
-      .map(([name]) => name),
+  candidates: ({ ctx }) => Object.keys(checksOf(scenarioRecipes(ctx))),
   reads: (name, scope) => checkFiles(scope).get(name) ?? new Set<string>(),
 }
 

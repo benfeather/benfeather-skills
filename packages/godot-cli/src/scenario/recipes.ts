@@ -185,3 +185,22 @@ export function resolveRecipe(ctx: Context, name: string): Recipe & { adHoc?: tr
     `${name} is not a registered scenario. Use scenario list, or pass a driver's path (a .gd file); helpers are not drivers.`,
   )
 }
+
+/** The recipes `keep` holds, by name in manifest order. */
+const recipesWhere = <R extends RecipeView>(
+  recipes: Readonly<Record<string, R>>,
+  keep: (recipe: R) => boolean,
+): Record<string, R> => Object.fromEntries(Object.entries(recipes).filter(([, r]) => keep(r)))
+
+/**
+ * The recipes that are checks (not marked sweep), in manifest order: the order scenario affected
+ * and scenario run --since both list their picks in, so either list replays as the other.
+ */
+export const checksOf = <R extends RecipeView>(
+  recipes: Readonly<Record<string, R>>,
+): Record<string, R> => recipesWhere(recipes, (recipe) => recipe.sweep !== true)
+
+/** The recipes marked sweep, in manifest order. */
+export const sweepsOf = <R extends RecipeView>(
+  recipes: Readonly<Record<string, R>>,
+): Record<string, R> => recipesWhere(recipes, (recipe) => recipe.sweep === true)

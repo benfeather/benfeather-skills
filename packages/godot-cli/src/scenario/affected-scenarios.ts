@@ -9,7 +9,7 @@ import { loadable } from '../change/place.ts'
 import { config } from '../core/config.ts'
 import { localPath } from '../core/context.ts'
 import { reached, referenceGraph, sourceOf } from '../game-tests/reference-graph.ts'
-import type { RecipeView, RecipeViews } from './recipes.ts'
+import { checksOf, sweepsOf, type RecipeView, type RecipeViews } from './recipes.ts'
 
 /** Whether a recipe's script or declared coverage includes a path. */
 const covers = (recipe: RecipeView, path: string) =>
@@ -52,10 +52,11 @@ const hitsBy = (names: readonly string[], by: PickedBy): Hit[] =>
   names.map((name) => ({ name, by }))
 
 /**
- * Each check the paths pick, in the order the paths first pick it, with the paths that picked it
- * and how, each once in the order they came.
+ * Each check the paths pick, in the order `checks` names them (the manifest's, as scenario run
+ * --since plays them), with the paths that picked it and how, each once in the order they came.
  */
 function picked(
+  checks: readonly string[],
   paths: readonly string[],
   matches: (path: string) => readonly Hit[],
 ): PickedCheck[] {
@@ -67,7 +68,10 @@ function picked(
       pick.why.add(by)
       picks.set(name, pick)
     }
-  return [...picks].map(([name, { files, why }]) => ({ name, files: [...files], why: [...why] }))
+  return checks.flatMap((name) => {
+    const pick = picks.get(name)
+    return pick === undefined ? [] : [{ name, files: [...pick.files], why: [...pick.why] }]
+  })
 }
 
 /** Each name with the paths `matches` gives it, in the order the paths came. */
@@ -154,8 +158,8 @@ export function affectedScenarios(
   loading: (checks: RecipeViews) => Loads,
   apart: Apart,
 ): Affected {
-  const checks = Object.fromEntries(Object.entries(recipes).filter(([, r]) => r.sweep !== true))
-  const sweeps = Object.fromEntries(Object.entries(recipes).filter(([, r]) => r.sweep === true))
+  const checks = checksOf(recipes)
+  const sweeps = sweepsOf(recipes)
   const smoke = apart.smoke?.filter((name) => Object.hasOwn(checks, name)) ?? []
   const fallback = smoke.length > 0 ? 'smoke' : 'all'
   const fallbackHits = hitsBy(fallback === 'smoke' ? smoke : Object.keys(checks), fallback)
@@ -171,7 +175,7 @@ export function affectedScenarios(
     }
     return covered.length > 0 ? covered : hitsBy(loaded, 'loads')
   }
-  const scenarios = picked(paths, (path) => {
+  const scenarios = picked(Object.keys(checks), paths, (path) => {
     const edited = apartFromLoads(checks, path, apart)
     const hits = edited === undefined ? hitsOf(path) : hitsBy(edited, 'manifest')
     if (hits.length === 0) noScenario.push(path)

@@ -111,10 +111,10 @@ it('a file every scenario loads selects smoke and the recipes covering that file
   const files = ['game/lobby.gd']
   const result = await execute('scenario affected', { files }, f.ws.root)
   expect(result.data).toMatchObject({
-    names: 'nest hive sentry',
+    names: 'hive nest sentry',
     scenarios: [
-      { name: 'nest', files, why: ['smoke'] },
       { name: 'hive', files, why: ['smoke', 'covers'] },
+      { name: 'nest', files, why: ['smoke'] },
       { name: 'sentry', files, why: ['covers'] },
     ],
     everyScenario: files,
@@ -145,7 +145,7 @@ it('merge keeps the checks selected by shared-file discovery outside the smoke s
     sweeps: false,
     affected: (paths) => affectedScenarios(paths, recipes, () => loads, { ...none, smoke }),
   })
-  expect(choice).toMatchObject({ suite: 'smoke', scenarios: ['nest', 'hive'] })
+  expect(choice).toMatchObject({ suite: 'smoke', scenarios: ['hive', 'nest'] })
   expect(choice.reason).toContain(lobby)
 })
 

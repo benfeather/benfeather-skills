@@ -70,3 +70,31 @@ it("a manifest edit's selection line says the checks were picked, not that they 
   expect(toPlay.selected?.why).toEqual({ a: ['manifest'] })
   expect(toPlay.selected?.line).not.toMatch(/\bload/u)
 })
+
+it('scenario affected and scenario run --since list the same picks in manifest order, whatever order the changed paths pick them in (#323)', async () => {
+  const solo = { args: [], alone: true, early: 0, late: null, lateWait: 1 }
+  // The manifest names b before a, while the changed paths, game/a.gd then game/b.gd, pick a first.
+  const recipes = {
+    b: { ...solo, script: 'tests/scenarios/b.gd', covers: ['game/b.gd'] },
+    a: { ...solo, script: 'tests/scenarios/a.gd', covers: ['game/a.gd'] },
+  }
+  const f = setup({
+    'project.godot': '[application]\n',
+    'game/a.gd': 'extends Node\n',
+    'game/b.gd': 'extends Node\n',
+    'tests/scenarios/drive.gd': 'extends SceneTree\n',
+    'tests/scenarios/a.gd': 'extends Node\n',
+    'tests/scenarios/b.gd': 'extends Node\n',
+    'tests/scenarios/recipes.json': JSON.stringify(recipes),
+  })
+  const base = git(f.ws.root, ['rev-parse', 'HEAD'])
+  f.write('game/a.gd', 'extends Node\n\nvar a := 1\n')
+  f.write('game/b.gd', 'extends Node\n\nvar b := 1\n')
+  git(f.ws.root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qam', 'Change both'])
+  const affected = await execute('scenario affected', { since: base }, f.ws.root)
+  const plans = await execute('scenario run', { since: base, plan: true }, f.ws.root)
+  const picks = (affected.data as { scenarios: { name: string }[] }).scenarios
+  expect(picks.map((pick) => pick.name)).toEqual(['b', 'a'])
+  expect((affected.data as { names: string }).names).toBe('b a')
+  expect((plans.data as { name: string }[]).map((plan) => plan.name)).toEqual(['b', 'a'])
+})
