@@ -29,7 +29,7 @@ const recordSchema = z.object({
   /** The holder tokens of its engine slots and its memory claim. */
   slots: z.string().optional(),
   memory: z.string().optional(),
-  /** It holds the checkout lease, so a launch inside it reads the import under it. */
+  /** It holds its caller's checkout lease, so a launch inside it runs under that lease. */
   lease: z.boolean(),
 })
 

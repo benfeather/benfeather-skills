@@ -101,7 +101,7 @@ export const rootRun = (
   operation: string,
   engines: readonly Engine[],
   inside: Admission | Caller,
-): CallRun => ({ operation, engines, readsImport: false, inside })
+): CallRun => ({ operation, engines, inside })
 
 /** A root caller of `ws`'s pool of 2, as godot-dev's engine.slots sizes it. */
 const slotsCaller = (): Caller => ({

@@ -32,7 +32,6 @@ const stringsOf = (env: Readonly<Record<string, string | undefined>>): Record<st
 const engineRun = (inside: Run['inside'], extra: Partial<CallRun> = {}): CallRun => ({
   operation: 'test',
   engines: [headless()],
-  readsImport: false,
   inside,
   ...extra,
 })
@@ -43,7 +42,6 @@ const gpuTurn = (inside: Run['inside'], timed: boolean): CallRun => ({
   render: 'gpu',
   timed,
   engines: [],
-  readsImport: false,
   inside,
 })
 

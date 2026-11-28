@@ -155,7 +155,7 @@ function gaveUp(
   at: Readonly<{ operation: string; available: number; waited: number }>,
 ): ReturnType<typeof refusalError> {
   const how = `It waited ${Math.round(at.waited / 1000)} s for memory to free.`
-  const instead = `Run it again once memory frees (godot-dev's wait input or GODOT_DEV_SLOT_WAIT=<seconds> sets how long it waits), or stop what holds the memory: ${floor.advice}`
+  const instead = `Run it again once memory frees (its tool's wait input or GODOT_DEV_SLOT_WAIT=<seconds> sets how long it waits), or stop what holds the memory: ${floor.advice}`
   return refusalError(
     'LOW_MEMORY',
     `${at.operation}: ${state(floor, at.available)}. ${how} ${instead}`,

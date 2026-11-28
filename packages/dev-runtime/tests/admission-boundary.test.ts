@@ -20,14 +20,13 @@ const ws = { root, gitRoot: null, commonDir: root, mainRoot: root, isWorktree: f
 const floor = { floorGB: 0, setting: 'none', advice: '' }
 const engine = { render: 'headless', memory: { claimBytes: 2 ** 30, limitBytes: 2 ** 30, setting: 'none' } }
 const inside = { env: process.env, machine: localMachine(), owner: 'test', floor, waitMs: 0 }
-const run = { operation: 'nested', engines: [engine], readsImport: false, inside }
+const run = { operation: 'nested', engines: [engine], inside }
 await admit(ws, run, (held) => Promise.resolve(console.log(JSON.stringify({ waitedMs: held.waitedMs }))))
 `
 
 const oneEngine = (inside: CallRun['inside']): CallRun => ({
   operation: 'agent run',
   engines: [headless()],
-  readsImport: false,
   inside,
 })
 

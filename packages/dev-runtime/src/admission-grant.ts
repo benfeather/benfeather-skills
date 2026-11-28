@@ -62,7 +62,9 @@ function recordOf(step: AdmissionStep, taken: Taken): AdmissionRecord {
     ...optional('gpu', gpu.held ?? parent?.gpu),
     ...optional('slots', engines.slots?.token ?? parent?.slots),
     ...optional('memory', engines.memory?.token ?? parent?.memory),
-    lease: run.readsImport || parent?.lease === true,
+    // The caller's lease covers what runs inside, but not a started process, which outlives it.
+    lease:
+      (step.caller.checkout !== undefined && run.holder !== 'started') || parent?.lease === true,
   }
 }
 

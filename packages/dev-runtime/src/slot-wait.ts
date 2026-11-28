@@ -135,7 +135,7 @@ function gaveUp(
   const why = waiter.inClaim
     ? ' It runs inside an engine run that holds engine memory, which waits for nothing, so it may not queue.'
     : ''
-  const instead = `Wait for them to finish (doctor lists the pool), then run it again; or wait longer: godot-dev's wait input or ${slotWaitVariable}=<seconds> sets the limit, and a run started with job start waits its turn however long.`
+  const instead = `Wait for them to finish (doctor lists the pool), then run it again; or wait longer: its tool's wait input or ${slotWaitVariable}=<seconds> sets the limit, and a run started with job start waits its turn however long.`
   return refusalError(
     'RESOURCE_BUSY',
     `${me.operation} gave up after waiting ${Math.round(ms / 1000)} s for ${waiter.wanted}, which ${describeHolders(waiter.ws, holders, waiter.measure)} hold${queuedNote(ahead, waiter.measure)}.${why} ${instead}`,

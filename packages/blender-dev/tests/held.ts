@@ -36,7 +36,6 @@ export type HeldRun = Partial<Omit<Run, 'holder' | 'inside'>> & Readonly<{ opera
 export async function hold(ws: Workspace, run: HeldRun, inside?: Admission): Promise<Held> {
   const declared = {
     engines: [],
-    readsImport: false,
     ...run,
     inside: inside ?? blenderCaller(ws, { env: process.env, machine: testMachine() }),
   } as const

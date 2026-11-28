@@ -15,7 +15,6 @@ const readable = memoryReadable()
 const capped = (inside: CallRun['inside'], limitBytes: number): CallRun => ({
   operation: 'agent run',
   engines: [{ render: 'headless', memory: { claimBytes: 1, limitBytes, setting: 'the test' } }],
-  readsImport: false,
   inside,
 })
 
@@ -84,7 +83,6 @@ function countedLease(): CheckoutLease & { readonly moves: string[] } {
 const leaseTurn = (inside: CallRun['inside']): CallRun => ({
   operation: 'extension op',
   engines: [],
-  readsImport: true,
   inside,
 })
 
@@ -92,7 +90,6 @@ const drawn: Omit<CallRun, 'inside'> = {
   operation: 'scene shot',
   render: 'gpu',
   engines: [],
-  readsImport: true,
 }
 
 it("waits for the GPU inside its own checkout lease's turn, setting that lease down meanwhile", async () => {

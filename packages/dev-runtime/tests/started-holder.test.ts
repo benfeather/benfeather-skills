@@ -30,7 +30,6 @@ function startGame(): Bun.Subprocess {
 const editorRun = (): Run & Readonly<{ holder: 'started' }> => ({
   operation: 'editor',
   engines: [headless()],
-  readsImport: false,
   holder: 'started',
   inside: caller(),
 })

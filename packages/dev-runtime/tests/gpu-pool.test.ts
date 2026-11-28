@@ -62,7 +62,6 @@ const turn = (
     render: 'gpu',
     timed: options.timed === true,
     engines: [],
-    readsImport: false,
     inside: root(options.waitMs ?? 60_000),
   })
 
