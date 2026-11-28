@@ -10,13 +10,19 @@ import { scratch, session } from './fake.ts'
 
 const cli = join(import.meta.dirname, '../src/cli.ts')
 
-const strays: number[] = []
-afterEach(() => {
-  for (const pid of strays.splice(0))
+// The pid files a test's processes write, and its parent, stopped after it however it ends.
+const pidFiles: string[] = []
+const parents: Bun.Subprocess[] = []
+afterEach(async () => {
+  for (const parent of parents.splice(0)) {
+    parent.kill('SIGKILL')
+    await parent.exited
+  }
+  for (const path of pidFiles.splice(0))
     try {
-      process.kill(pid, 'SIGKILL')
+      process.kill(Number(readFileSync(path, 'utf8')), 'SIGKILL')
     } catch {
-      // Already gone.
+      // Never written, or already gone.
     }
 })
 
@@ -33,6 +39,7 @@ it('a command run from a commit hook ends when the process that started it exits
   const s = session(blender)
   writeFileSync(join(s.cwd, 'slow.py'), '')
   const toolPid = join(dir, 'tool.pid')
+  pidFiles.push(started, toolPid)
   // The hook's parent, as git is: it starts blender-dev and waits for it.
   const parent = Bun.spawn(
     [
@@ -51,6 +58,7 @@ it('a command run from a commit hook ends when the process that started it exits
       stderr: 'ignore',
     },
   )
+  parents.push(parent)
   await expect
     .poll(() => [started, toolPid].every((path) => existsSync(path)), {
       timeout: 20_000,
@@ -58,7 +66,6 @@ it('a command run from a commit hook ends when the process that started it exits
     })
     .toBe(true)
   const tool = Number(readFileSync(toolPid, 'utf8'))
-  strays.push(tool, Number(readFileSync(started, 'utf8')))
   parent.kill('SIGKILL')
   await parent.exited
   await expect.poll(() => alive(tool), { timeout: 15_000, interval: 50 }).toBe(false)
