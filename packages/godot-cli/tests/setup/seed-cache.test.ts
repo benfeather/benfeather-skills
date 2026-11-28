@@ -82,6 +82,23 @@ it.skipIf(!isolation)(
   },
 )
 
+// A seed's .md5 times are another checkout's, so they never stand in for a hash (#410).
+it.skipIf(!isolation)(
+  "setup reimports a seeded source changed before the seed's import, as the seed's times show nothing",
+  async () => {
+    const { donor, root, setup } = worktrees()
+    writeFileSync(join(root, asset.source), 'model v2')
+    ageSources(root, [asset])
+    expect(await setup()).toMatchObject({
+      error: null,
+      data: { import: { seededFrom: donor.ws.root } },
+    })
+    // Invalidated for the reimport, which the fake engine never writes back.
+    expect(existsSync(join(root, entry))).toBe(false)
+    expect(existsSync(join(root, '.godot/godot_dev_cache_origin'))).toBe(false)
+  },
+)
+
 it.skipIf(!isolation)('setup seeds an existing empty cache from a sibling worktree', async () => {
   const { donor, root, setup } = worktrees()
   const sibling = join(donor.ws.state, 'sibling worktree')

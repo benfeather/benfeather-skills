@@ -7,7 +7,7 @@ import { workspace } from '../core/context.ts'
 import { classCacheDrift } from './class-cache.ts'
 import { copyImportCache } from './copy-import-cache.ts'
 import { importCachePaths } from './import-cache-paths.ts'
-import { importReadiness } from './state.ts'
+import { importReadiness, recordCacheOrigin } from './state.ts'
 
 /** Whether the checkout has no Godot cache or only an empty directory. */
 export function emptyImportCache(root: string): boolean {
@@ -59,6 +59,8 @@ export function seedImportCache(ws: Workspace, project: string): string | undefi
     try {
       if (!completeCache(root)) continue
       copyImportCache(root, project)
+      // Its times are the seed's, which show nothing of this checkout's sources (staleImports).
+      recordCacheOrigin(project, root)
       return root
     } catch (error) {
       // Another worktree may be removed while setup reads it.

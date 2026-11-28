@@ -11,7 +11,7 @@ import {
   type ScriptChange,
   type ScriptRecordPlan,
 } from './post-import-scripts.ts'
-import { fileIndexPath } from './state.ts'
+import { cacheOriginPath, fileIndexPath } from './state.ts'
 
 /** The import files of the planned scripts' sources before the private import. */
 export type RecordingSnapshot = {
@@ -61,12 +61,14 @@ export function bringBackImport(
   // The file index goes last: a copy cut short leaves the old index, whose records a reimport's
   // fresh outputs never contradict, rather than records of outputs the cache lacks.
   const index = join(project, fileIndexPath)
+  // The cache's origin record is the private copy's alone: a checkout's own cache needs none.
+  const origin = join(project, cacheOriginPath)
   const copy = (only: (source: string) => boolean) => {
     cpSync(join(project, '.godot'), join(ws.root, '.godot'), {
       recursive: true,
       mode: constants.COPYFILE_FICLONE,
       preserveTimestamps: true,
-      filter: (source) => only(source) && filter(source),
+      filter: (source) => source !== origin && only(source) && filter(source),
     })
   }
   copy((source) => source !== index)

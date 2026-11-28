@@ -17,7 +17,7 @@ import { helperRoot } from '../core/config.ts'
 import type { Context } from '../core/operations.ts'
 import { firstNames, importInEditor, refuseEditorOwnedCache } from '../import/editor-owned.ts'
 import { runImport } from '../import/run.ts'
-import { importCacheDrift } from '../import/state.ts'
+import { importCacheDrift, recordCacheOrigin } from '../import/state.ts'
 import { requireSetup } from '../setup/state.ts'
 import { fillPinned, leftOut } from './pinned-project.ts'
 
@@ -70,7 +70,7 @@ export function engineProject(ctx: Context, name = 'project'): string {
     join(root, 'project.godot'),
     isolatedSettings(readFileSync(join(ctx.ws.root, 'project.godot'), 'utf8')),
   )
-  if (existsSync(join(ctx.ws.root, '.godot')))
+  if (existsSync(join(ctx.ws.root, '.godot'))) {
     cpSync(join(ctx.ws.root, '.godot'), join(root, '.godot'), {
       recursive: true,
       mode: constants.COPYFILE_FICLONE,
@@ -78,6 +78,8 @@ export function engineProject(ctx: Context, name = 'project'): string {
       preserveTimestamps: true,
       filter: notEditorLayout,
     })
+    recordCacheOrigin(root, ctx.ws.root)
+  }
   return root
 }
 

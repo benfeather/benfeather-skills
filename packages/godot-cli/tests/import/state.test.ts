@@ -1,16 +1,21 @@
 // A merge or a rebuild that changes an asset leaves Godot's import cache behind it (#598): the run
 // then fails with a bare "Cannot open file res://.godot/imported/...". The runners find such assets
 // by a scan of the cache, and import them before Godot plays the checkout.
-import { rmSync, statSync, utimesSync } from 'node:fs'
+import { existsSync, rmSync, statSync, utimesSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
 import { type Workspace } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { Job } from '../../src/core/jobs.ts'
-import { ensureImportCache } from '../../src/engine/godot.ts'
+import { engineProject, ensureImportCache } from '../../src/engine/godot.ts'
 import '../../src/registry.ts'
-import { importReadiness, staleImports } from '../../src/import/state.ts'
+import {
+  cacheOriginPath,
+  importReadiness,
+  recordCacheOrigin,
+  staleImports,
+} from '../../src/import/state.ts'
 import { cache, fakeEditor, fakeEngine } from '../support/fake-engine.ts'
 import { fixture, isolation, procfs } from '../support/fixtures.ts'
 import {
@@ -88,6 +93,30 @@ it('in place, an asset the file index has no settings for is stale once its .imp
   expect(staleImports(f.ws)).toEqual([])
   f.write('hornet.glb.import', importFile('hornet.glb', 'scn'))
   expect(staleImports(f.ws)).toEqual(['hornet.glb'])
+})
+
+// An import step compares the checkout with its job's private copy of the cache, whose .md5 files
+// keep the checkout's times (#410).
+it("a private copy of this checkout's cache keeps its times: only a source written since its import is hashed", () => {
+  const f = checkoutImporting(hornet, colormap)
+  const project = engineProject(runContext(f.ws), 'import_project')
+  // Bytes other than the import's record, older than it: only a skipped hash finds the asset current.
+  f.write('hornet.glb', 'hornet v2')
+  ageSources(f.ws.root, [hornet])
+  expect(staleImports(f.ws, { cacheRoot: project })).toEqual([])
+  f.write('art/colormap.png', 'blue')
+  expect(staleImports(f.ws, { cacheRoot: project })).toEqual(['art/colormap.png'])
+})
+
+it('a copied cache recorded as from another checkout, or from none, is hashed whatever its times', () => {
+  const f = checkoutImporting(hornet)
+  const project = engineProject(runContext(f.ws), 'import_project')
+  f.write('hornet.glb', 'hornet v2')
+  ageSources(f.ws.root, [hornet])
+  recordCacheOrigin(project, `${f.ws.root}-other`)
+  expect(staleImports(f.ws, { cacheRoot: project })).toEqual(['hornet.glb'])
+  rmSync(join(project, cacheOriginPath))
+  expect(staleImports(f.ws, { cacheRoot: project })).toEqual(['hornet.glb'])
 })
 
 it("in a staged tree, an asset the file index has no settings for is stale, whatever its .import file's time", () => {
@@ -197,6 +226,7 @@ it.skipIf(!isolation)('stale assets are imported before the run and reported', a
   const ctx = runContext(f.ws)
   expect(await ensureImportCache(ctx)).toEqual({ imported: true, assets: ['hornet.glb'] })
   expect(staleImports(f.ws)).toEqual([])
+  expect(existsSync(join(f.ws.root, cacheOriginPath))).toBe(false)
   expect(await ensureImportCache(ctx)).toBeNull()
 })
 

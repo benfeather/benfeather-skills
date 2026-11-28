@@ -1,4 +1,12 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs'
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 
 import { files, type Workspace } from 'dev-runtime'
@@ -37,24 +45,43 @@ function importedSettings(root: string): Map<string, string> {
 }
 
 /**
- * One scan's checkout, with Godot's file index read once, and only if a .import file needs it, and
- * for a staged tree, the files its content times vouch for (Context's `snapshot`).
+ * The file in a private project's `.godot` naming the checkout whose import cache it holds, copied
+ * with its times kept. It never goes back to a checkout (bringBackImport).
+ */
+export const cacheOriginPath = '.godot/godot_dev_cache_origin'
+
+/** Records `checkout` as the origin of the import cache just copied into `project`. */
+export function recordCacheOrigin(project: string, checkout: string): void {
+  writeFileSync(join(project, cacheOriginPath), checkout)
+}
+
+/** The checkout whose import cache, times kept, `project` holds; undefined when none is recorded. */
+function cacheOrigin(project: string): string | undefined {
+  const path = join(project, cacheOriginPath)
+  return existsSync(path) ? readFileSync(path, 'utf8') : undefined
+}
+
+/**
+ * One scan's checkout, with Godot's file index read once, and only if a .import file needs it,
+ * whether the cache's times are this checkout's, and for a staged tree, the files its content times
+ * vouch for (Context's `snapshot`).
  */
 type Scan = {
   readonly root: string
   readonly cacheRoot: string
+  readonly ownTimes: boolean
   readonly settings: () => Map<string, string>
   readonly vouched: ReadonlyMap<string, number> | undefined
 }
 
 /**
  * Whether the source's time alone shows its bytes are those imported at `imported`: in place, a
- * time before its import, when the cache is this checkout's (another checkout's times show
+ * time before its import, when the cache's times are this checkout's (another checkout's show
  * nothing); in a staged tree, the time its content times vouch for (verify/content-time.ts).
  */
 function timeShowsImported(scan: Scan, source: string, imported: number): boolean {
   const time = statSync(join(scan.root, source)).mtimeMs
-  if (scan.vouched === undefined) return scan.cacheRoot === scan.root && time < imported
+  if (scan.vouched === undefined) return scan.ownTimes && time < imported
   const vouched = scan.vouched.get(source)
   return vouched !== undefined && time === vouched * 1000
 }
@@ -102,8 +129,9 @@ export function invalidatePrivateImports(project: string, assets: readonly strin
  * The assets Godot would load from a stale import cache (.godot/imported/): each source whose
  * .import file names imported files the cache lacks, or whose bytes or import settings differ from
  * those it imported, as a merge, a pull or an asset rebuilt in place leaves them until the next
- * import. When the cache is this checkout's, only potentially newer sources need hashing; in a
- * staged tree, only those its content times don't vouch for.
+ * import. When the cache's times are this checkout's, its own or a private copy of it
+ * (cacheOrigin), only potentially newer sources need hashing; in a staged tree, only those its
+ * content times don't vouch for.
  *
  * @param ws - The checkout scanned.
  * @param against - The project whose import cache is compared, the checkout's own by default, and a
@@ -121,6 +149,7 @@ export function staleImports(
   const scan = {
     root: ws.root,
     cacheRoot,
+    ownTimes: cacheRoot === ws.root || cacheOrigin(cacheRoot) === ws.root,
     settings: () => (settings ??= importedSettings(cacheRoot)),
     vouched,
   }
