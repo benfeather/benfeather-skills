@@ -44,9 +44,9 @@ define({
 it('a bundled extension loads by its godot-dev/ name; an unknown one is refused', async () => {
   const f = fixture()
   fixtures.push(f)
-  f.write('godot-dev.json', JSON.stringify({ devShell: 'none', extensions: ['godot-dev/usage'] }))
+  f.write('godot-dev.json', JSON.stringify({ devShell: 'none', extensions: ['godot-dev/merge'] }))
   await loadExtensions(f.ws)
-  expect(operations.has('usage')).toBe(true)
+  expect(operations.has('merge')).toBe(true)
   f.write('godot-dev.json', JSON.stringify({ devShell: 'none', extensions: ['godot-dev/nope'] }))
   await expect(loadExtensions(f.ws)).rejects.toMatchObject({ code: 'UNKNOWN_EXTENSION' })
 })
