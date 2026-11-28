@@ -1,6 +1,6 @@
 // The install of godot-dev's toolkit extension by setup and mcp addon --extension-only, the places
-// it is written into a checkout: editor routes only check it, so the project commits one copy every
-// checkout shares.
+// it is written into a checkout: editor routes only check it, and the project gitignores it, as each
+// checkout gets its own copy.
 import type { Workspace } from 'dev-runtime'
 
 import {
@@ -23,7 +23,7 @@ export type ExtensionSetup = Readonly<{
  * @param ws - The checkout.
  * @param mode - Whether to overwrite a newer or edited copy; setup never does.
  * @returns The scripts written, each skip's note, and the extension's health afterwards, whose
- *   `next` says to commit it when git doesn't track it yet.
+ *   `next` says to gitignore it when git doesn't ignore it yet.
  * @throws EXTENSION_PATH_BLOCKED when a non-directory entry occupies the install path.
  */
 export async function setupExtension(

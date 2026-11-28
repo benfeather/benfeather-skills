@@ -50,7 +50,7 @@ export async function requireEditorExtension(
   if (lacking.length > 0)
     throw new ToolError(
       'SETUP_REQUIRED',
-      `This call goes through godot-dev's toolkit extension, ${folder}/, which this checkout ${lacking.every(({ found }) => found === 'absent') ? 'lacks' : 'holds an older copy of'} (${lacking.map(({ path }) => path).join(', ')}). Run \`godot-dev mcp addon --extension-only\`, which installs it alone (\`godot-dev setup\` does too, after its LFS pull and before its import), then commit ${folder}/ so every checkout has it, and call again.`,
+      `This call goes through godot-dev's toolkit extension, ${folder}/, which this checkout ${lacking.every(({ found }) => found === 'absent') ? 'lacks' : 'holds an older copy of'} (${lacking.map(({ path }) => path).join(', ')}). Run \`godot-dev mcp addon --extension-only\`, which installs it alone (\`godot-dev setup\` does too, after its LFS pull and before its import), and call again.`,
       { lacking: lacking.map(({ path, found }) => ({ path, found })) },
     )
   return { extensionNote: null }
