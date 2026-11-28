@@ -64,6 +64,22 @@ export const { define, defineVerifyStep } = stagedDefinitions(${JSON.stringify(w
 `,
     )
   } else symlinkSync(toolRoot, link)
+  forgetFolder(ws.root)
+}
+
+/**
+ * Makes Bun read the folder afresh. Its resolver caches what a folder holds when it first looks,
+ * and it looks at the working directory at startup, so a node_modules made after that stays unseen
+ * and `godot-dev` resolves up the tree, to a parent checkout's link to an older build (#374). Bun
+ * drops a folder's entry when a resolve finds nothing there. An absolute path misses without the
+ * npm lookup a missing package name could set off.
+ */
+function forgetFolder(folder: string): void {
+  try {
+    Bun.resolveSync(join(folder, '.godot-dev-no-such-module'), folder)
+  } catch {
+    /* Missing by design. */
+  }
 }
 
 const loaded = new Map<string, Promise<unknown>>()

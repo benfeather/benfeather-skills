@@ -1,4 +1,4 @@
-import { readlinkSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { listJobs } from 'dev-runtime'
@@ -8,7 +8,7 @@ import { toolRoot } from '../../src/core/config.ts'
 import { loadExtensions } from '../../src/core/extensions.ts'
 import { lease } from '../../src/core/locks.ts'
 import { execute, operations, z } from '../../src/core/operations.ts'
-import { fixture, defined } from '../support/fixtures.ts'
+import { cliPath, defined, fixture, scratch } from '../support/fixtures.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
 afterEach(() => {
@@ -39,6 +39,40 @@ define({
     data: 'EARWIG',
   })
   expect(readlinkSync(join(f.ws.root, 'node_modules/godot-dev'))).toBe(toolRoot)
+})
+
+it("a fresh checkout's first run loads its extension against the running tool, not a parent folder's stale link", () => {
+  // A worktree inside the main checkout: the main checkout's link is to an older build (#374).
+  mkdirSync(scratch, { recursive: true })
+  const parent = mkdtempSync(join(scratch, 'parent-'))
+  const stale = join(parent, 'node_modules/godot-dev')
+  mkdirSync(stale, { recursive: true })
+  writeFileSync(
+    join(stale, 'package.json'),
+    JSON.stringify({ type: 'module', exports: './index.ts' }),
+  )
+  writeFileSync(join(stale, 'index.ts'), 'export const build = "stale"\n')
+  const f = fixture(
+    {
+      'extension.ts': `import { define, z } from 'godot-dev'
+define({ name: 'fixture fresh', description: 'Extension fixture', schema: z.object({}).strict(), handler: () => null })
+`,
+      'godot-dev.json': JSON.stringify({ devShell: 'none', extensions: ['extension.ts'] }),
+    },
+    { under: parent },
+  )
+  try {
+    // Started in the checkout, as an agent runs it: Bun reads its working directory at startup.
+    const proc = Bun.spawnSync(['bun', cliPath, '--json', 'help'], {
+      cwd: f.ws.root,
+      stdout: 'pipe',
+      stderr: 'pipe',
+    })
+    expect(proc.stdout.toString()).toContain('fixture fresh')
+    expect(proc.exitCode).toBe(0)
+  } finally {
+    rmSync(parent, { recursive: true, force: true })
+  }
 })
 
 it('a bundled extension loads by its godot-dev/ name; an unknown one is refused', async () => {

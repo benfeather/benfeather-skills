@@ -53,11 +53,11 @@ export const namespaces = pidNamespace() !== ''
 /**
  * A committed Git checkout holding the initial files, as setup leaves one: with an import cache (an
  * empty .godot/) unless `setUp` is false, since the operations that start Godot refuse a checkout
- * without one.
+ * without one. It lies in `under`, the tests' scratch folder unless a test names another.
  */
 export function fixture(
   initial: Readonly<Record<string, string>> = {},
-  { setUp = true } = {},
+  { setUp = true, under = scratch } = {},
 ): {
   ws: Workspace
   write: (path: string, text: string) => void
@@ -65,8 +65,8 @@ export function fixture(
   changes: () => string[]
   close: () => void
 } {
-  mkdirSync(scratch, { recursive: true })
-  const root = mkdtempSync(join(scratch, 'fixture-'))
+  mkdirSync(under, { recursive: true })
+  const root = mkdtempSync(join(under, 'fixture-'))
   const write = (path: string, text: string) => {
     mkdirSync(dirname(join(root, path)), { recursive: true })
     writeFileSync(join(root, path), text)
