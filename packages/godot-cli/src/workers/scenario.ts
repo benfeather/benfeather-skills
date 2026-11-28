@@ -13,7 +13,7 @@ import { config } from '../core/config.ts'
 import { holderName, insideOf } from '../core/engine-admission.ts'
 import { privateCommand } from '../core/environment.ts'
 import { type Context, jobOf } from '../core/operations.ts'
-import { scenarioWorker, type ScenarioWork } from '../scenario/copies.ts'
+import { copiesSeconds, scenarioWorker, type ScenarioWork } from '../scenario/copies.ts'
 import { verdictOf } from '../verdict/verdict.ts'
 import { runMemory, type RunMemory } from './run-memory.ts'
 import { admissibleEngines } from './scenario-engines.ts'
@@ -57,7 +57,7 @@ export async function launchWork(
       signal: ctx.signal,
       usage: true,
       log: jobOf(ctx).log(label),
-      timeoutMs: (work.timeout + 70) * 1000,
+      timeoutMs: (copiesSeconds(work) + 70) * 1000,
       maxOutput: 1000000,
       wrap: privateCommand,
     })

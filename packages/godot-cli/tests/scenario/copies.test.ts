@@ -71,6 +71,49 @@ it('a late marker the host never logs says the host may be waiting for its Crew'
   expect(result.error).toContain('add --peers 0')
 })
 
+it("a check's budget counts from the host's ready line, not from its launch", async () => {
+  // The host is 3 s starting under load, past the run's 2 s; then both copies play well inside it.
+  const w = {
+    ...work(
+      'if [ "$ROLE" = host ]; then sleep 3; fi\necho Hosting\nsleep 0.5\necho "Scenario: 1 checks, 0 failures"',
+      {},
+    ),
+    timeout: 2,
+  }
+  const result = (await scenarioWorker(w, process.env, new AbortController().signal)) as {
+    copies: { role: string; ok: boolean; timedOut?: boolean }[]
+    error?: string
+  }
+  expect(result.error).toBeUndefined()
+  expect(result.copies.map((c) => [c.role, c.ok])).toEqual([
+    ['host', true],
+    ['client', true],
+  ])
+})
+
+it("a check's copies are still stopped at its budget once the host is ready", async () => {
+  const w = { ...work('echo Hosting\nsleep 30', {}), timeout: 1 }
+  const result = (await scenarioWorker(w, process.env, new AbortController().signal)) as {
+    copies: { role: string; timedOut?: boolean }[]
+  }
+  expect(result.copies.map((c) => [c.role, c.timedOut])).toEqual([
+    ['host', true],
+    ['client', true],
+  ])
+})
+
+it('a host that never logs its ready line fails as not started, not at the budget', async () => {
+  const w = { ...work('sleep 30', {}), startup: 1 }
+  const result = (await scenarioWorker(w, process.env, new AbortController().signal)) as {
+    copies: { role: string; timedOut?: boolean }[]
+    error?: string
+  }
+  expect(result.error).toContain("host didn't start within 1 s")
+  expect(result.copies).toEqual([expect.objectContaining({ role: 'host', ok: false })])
+  // Not timed out, so the run's failure isn't read as stopped at its budget (limitFailure).
+  expect(result.copies[0]?.timedOut).not.toBe(true)
+})
+
 it('copies stopped because another failed say so, not that they were aborted', async () => {
   // The host fails to compile once it is up; the client would run on for a minute.
   const w = work(

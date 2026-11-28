@@ -32,7 +32,13 @@ export interface ScenarioWork {
   readonly shots?: string
   readonly directory: string
   readonly port: number
+  /**
+   * Seconds every copy has: from the host's ready line for a run with peers, so a start the
+   * machine's load slows isn't billed to the scenario; from its launch for a run played alone.
+   */
   readonly timeout: number
+  /** Seconds a host that others join has to log its ready line (hostReadyPattern); 60 by default. */
+  readonly startup?: number
   readonly render: Render
   /**
    * An unregistered driver's copies shoot into folders of their own: unlike the registered ones, it
@@ -50,6 +56,19 @@ export interface ScenarioWork {
   readonly stepFps?: number
   /** The one copy Godot's movie writer records, stepped at the video's fps. */
   readonly video?: VideoWork
+}
+
+/** The seconds a host that others join has to log its ready line, unless its work says. */
+const startupSeconds = 60
+
+/** The seconds a host that others join has to start: none for a run played alone. */
+function startupOf(work: Pick<ScenarioWork, 'recipe' | 'startup'>): number {
+  return work.recipe.alone ? 0 : (work.startup ?? startupSeconds)
+}
+
+/** The most seconds a run's copies play: the host's startup, then the run's timeout. */
+export function copiesSeconds(work: Pick<ScenarioWork, 'recipe' | 'startup' | 'timeout'>): number {
+  return startupOf(work) + work.timeout
 }
 
 /** The copy that stalled drawing in software, and how (softwareStall). */
@@ -143,7 +162,10 @@ export function endStops(
 class CopyGroup {
   readonly controller = new AbortController()
   private readonly copies: Copy[] = []
-  private readonly deadline: number
+  // When every copy is stopped: none until the host is ready, as the timeout counts from then.
+  private deadline: number | undefined
+  // When every copy is stopped whatever happens: the host's startup and the timeout after it.
+  private readonly cap: number
   private grace: ReturnType<typeof setTimeout> | undefined
   // The first copy to fail, and when the others were stopped for it.
   private failed: string | undefined
@@ -158,7 +180,8 @@ class CopyGroup {
   constructor(work: ScenarioWork, env: Environment) {
     this.work = work
     this.env = env
-    this.deadline = Date.now() + work.timeout * 1000
+    this.cap = Date.now() + copiesSeconds(work) * 1000
+    if (work.recipe.alone) this.deadline = this.cap
   }
   /** The first copy drawn in software to stall, and how, if one did. */
   get stalled(): CopyStall | undefined {
@@ -170,11 +193,8 @@ class CopyGroup {
     const { work } = this
     const host = this.start('host')
     if (!work.recipe.alone) {
-      await waitForLog(
-        join(work.directory, 'host.log'),
-        new RegExp(work.network.hostReadyPattern, 'u'),
-        { signal: this.controller.signal, timeoutMs: 60000, ended: () => host.ended },
-      )
+      await this.waitForReady(host)
+      this.deadline = Date.now() + work.timeout * 1000
       for (let i = 1; i <= work.recipe.early; i++) this.start(`early${i}`)
       const late = work.recipe.late ?? ''
       if (late !== '') await this.waitForLate(host, late)
@@ -232,7 +252,8 @@ class CopyGroup {
           signal,
           log: join(work.directory, `${role}.log`),
           // Every copy ends by one deadline, so a late joiner cannot outlive the job's own cap.
-          timeoutMs: Math.max(1000, this.deadline - Date.now()),
+          timeoutMs: Math.max(1000, this.cap - Date.now()),
+          deadline: () => this.deadline,
           failPattern: compileErrors,
           resultOnAbort: true,
         }),
@@ -278,6 +299,27 @@ class CopyGroup {
   private stopOthers(): void {
     this.stoppedAt ??= Date.now()
     this.controller.abort()
+  }
+
+  /** Waits for the host's ready line, failing as not started past the startup's seconds. */
+  private async waitForReady(host: Readonly<Copy>): Promise<void> {
+    const { work } = this
+    const pattern = new RegExp(work.network.hostReadyPattern, 'u')
+    try {
+      await waitForLog(join(work.directory, 'host.log'), pattern, {
+        signal: this.controller.signal,
+        timeoutMs: startupOf(work) * 1000,
+        ended: () => host.ended,
+      })
+    } catch (error) {
+      if (!(error instanceof ToolError && error.code === 'WAIT_TIMEOUT')) throw error
+      throw new ToolError(
+        'HOST_NOT_READY',
+        `The host didn't start within ${startupOf(work)} s: it never logged the ready line /${work.network.hostReadyPattern}/, so its peers never started. A start this slow is the machine's load or a hung launch, not the scenario's budget: rerun it, or read host.log for where it hung.`,
+        error.details,
+        { retryable: true },
+      )
+    }
   }
 
   private async waitForLate(host: Readonly<Copy>, late: string): Promise<void> {

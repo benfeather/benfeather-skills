@@ -27,7 +27,7 @@ export const scenariosSchema = z
       .positive()
       .default(30)
       .describe(
-        "The seconds of wall time a check scenario's run may take, as a check must not take minutes: its copies are stopped there and the run fails, saying to play it faster (--speed 8, a timer shortened through the game's debug commands) or mark its recipe a sweep. A sweep, or a run given --timeout or --out, isn't held to it. Default 30.",
+        "The seconds of wall time a check scenario's run may take, counted from the host's ready line (from launch for a run played alone), so a start the machine's load slows isn't billed to it, as a check must not take minutes: its copies are stopped there and the run fails, saying to play it faster (--speed 8, a timer shortened through the game's debug commands) or mark its recipe a sweep. A sweep, or a run given --timeout or --out, isn't held to it. Default 30.",
       ),
     shotBudget: z
       .number()
