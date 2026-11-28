@@ -39,9 +39,7 @@ export class Job extends RuntimeJob {
   }
   /** As dev-runtime's, recording the checkout the job ran in as the one it was adopted from. */
   override followCopy(directory: string, removeOriginal: () => void): void {
-    super.followCopy(directory, removeOriginal)
-    this.record.adoptedFrom = this.ws.root
-    this.save()
+    super.followCopy(directory, removeOriginal, { adoptedFrom: this.ws.root })
   }
 }
 

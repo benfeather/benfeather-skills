@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 import { atomicJson, readJson, inspectJob, alive } from 'dev-runtime'
@@ -163,4 +163,24 @@ it('a job whose profile turns invalid mid-run still records its end, its sources
   job.finish('passed', null)
   expect(job.record.state).toBe('passed')
   expect(job.record.sourceChanged).toBe(true)
+})
+
+it('a running job adopted into a copy saves it once, already naming the checkout it came from', () => {
+  const from = setup()
+  const into = setup()
+  const saved: (string | undefined)[] = []
+  class Watched extends Job {
+    override save(): void {
+      saved.push(this.record.adoptedFrom)
+      super.save()
+    }
+  }
+  const job = new Watched(from.ws, 'test', {})
+  const copy = join(into.ws.state, 'jobs', job.record.id)
+  cpSync(job.directory, copy, { recursive: true })
+  saved.splice(0)
+  job.followCopy(copy, () => undefined)
+  expect(saved).toEqual([from.ws.root])
+  expect(readJson(join(copy, 'job.json'))).toMatchObject({ adoptedFrom: from.ws.root })
+  job.finish('passed', null)
 })
