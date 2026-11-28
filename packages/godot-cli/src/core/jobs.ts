@@ -29,14 +29,6 @@ export class Job extends RuntimeJob {
       this.save()
     }
   }
-  /**
-   * The job changed the sources itself (merge's pull): it is judged on them from now, so only a
-   * change made behind its back marks it sourceChanged.
-   */
-  adoptSources(): void {
-    this.record.provenance = mark(this.ws)
-    this.save()
-  }
   /** As dev-runtime's, recording the checkout the job ran in as the one it was adopted from. */
   override followCopy(directory: string, removeOriginal: () => void): void {
     super.followCopy(directory, removeOriginal, { adoptedFrom: this.ws.root })

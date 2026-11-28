@@ -47,8 +47,8 @@ async function operationContext(
 
 /**
  * Runs `operation`'s handler in `ctx`: an exclusive one inside a turn holding its checkout lease,
- * so the godot-dev commands it starts (an extension's inner engine run, merge's refresh) take the
- * lease as handed over rather than wait on it.
+ * so the godot-dev commands it starts (an extension's inner engine run) take the lease as handed
+ * over rather than wait on it.
  */
 function runHandler(operation: Operation, ctx: Context, data: unknown): Promise<unknown> {
   if (ctx.checkout === undefined) return operation.handler(ctx, data)
