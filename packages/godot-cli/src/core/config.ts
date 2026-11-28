@@ -90,14 +90,6 @@ export const projectConfigSchema = z
     policies: z
       .object({
         names: z.boolean().default(false),
-        // Transitional (#358): builds before #358 run their whole assets step, the 3D texture
-        // check included, only while this key is set. Drop it once projects have dropped it.
-        creditsFile: z
-          .string()
-          .optional()
-          .describe(
-            'Deprecated and ignored: kept so a profile can turn on the assets step of godot-dev builds that predate project extensions owning the credits audit. Default: none.',
-          ),
         docBudgets: z
           .object({
             files: z
