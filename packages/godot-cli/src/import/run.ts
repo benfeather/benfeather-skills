@@ -1,12 +1,9 @@
-import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { fullOutput, ToolError, type ProcessResult } from 'dev-runtime'
 
-import { fullOutput, git, ToolError, type ProcessResult, type Workspace } from 'dev-runtime'
-
-import { changeSet } from '../change/change-set.ts'
 import { engine } from '../core/environment.ts'
 import { type Context, jobOf } from '../core/operations.ts'
 import { bringBackImport, snapshotRecording, type RecordingSnapshot } from './import-recording.ts'
+import { restoreInvalidImports } from './invalid-imports.ts'
 import { describeImportMessages, readImportLog, type ImportLog, type ImportMessage } from './log.ts'
 import {
   planPostImportScripts,
@@ -15,30 +12,7 @@ import {
   type ScriptRecordPlan,
 } from './post-import-scripts.ts'
 import { emptyImportCache, seedImportCache } from './seed-import-cache.ts'
-// oxlint-disable-next-line import/max-dependencies -- change selection is no longer dev-runtime's (#350).
 import { invalidatePrivateImports, staleImports, withScriptSources } from './state.ts'
-
-/**
- * Puts back, from the index, each tracked .import file an import rewrote to valid=false, as Godot
- * does for a source it fails to import (an LFS pointer, say): Godot skips a source its .import file
- * calls invalid on every later import, so its loads fail until the file is restored.
- *
- * @param ws - The checkout whose .import files to check.
- * @returns The .import files it put back.
- */
-export function restoreInvalidImports(ws: Workspace): string[] {
-  if (ws.gitRoot === null) return []
-  // An .import git doesn't hold has no copy in the index to put back.
-  const invalid = changeSet(ws, { kind: 'uncommitted' })
-    .paths.filter((change) => change.difference !== 'added' && change.path.endsWith('.import'))
-    .map((change) => change.path)
-    .filter((path) => {
-      const full = join(ws.root, path)
-      return existsSync(full) && /^valid=false$/mu.test(readFileSync(full, 'utf8'))
-    })
-  if (invalid.length > 0) git(ws.root, ['checkout', '--', ...invalid])
-  return invalid
-}
 
 /** What a private import reimports, how long each attempt may take, and the cache it starts from. */
 export type ImportPlan = ScriptRecordPlan &
@@ -191,17 +165,37 @@ async function attemptImport(
   )
 }
 
-/** Runs the private import and publishes its cache and verified hook records on success. */
+/** A private import's run: its plan, its outcome, and how many .import files it put back first. */
+type ImportRun = ImportOutcome & {
+  readonly plan: ImportPlan
+  readonly pending: PendingReport
+  /** The .import files put back before planning, which an earlier failed import left invalid. */
+  readonly restored: number
+}
+
+/**
+ * Runs the private import: puts back .import files an earlier import left invalid, plans the
+ * import, and publishes its cache and verified hook records on success.
+ *
+ * @param ctx - The operation's context, whose checkout is imported.
+ * @param project - The private project's directory.
+ * @param staleAssets - The assets known stale, when the caller has already scanned for them.
+ * @param filter - Which of the private project's files to copy back to the checkout.
+ * @returns The plan, the passing attempt and what is left pending.
+ */
 export async function runImport(
   ctx: Context,
   project: string,
-  plan: ImportPlan,
+  staleAssets: readonly string[] | undefined,
   filter: (source: string) => boolean,
-): Promise<ImportOutcome & { readonly pending: PendingReport }> {
+): Promise<ImportRun> {
+  // Godot writes .import files through the private project's links.
+  const restored = restoreInvalidImports(ctx.ws).length
+  const plan = planImport(ctx, project, staleAssets)
   const result = await attemptImport(ctx, project, plan)
   try {
     const pending = bringBackImport(ctx.ws, project, plan, filter)
-    return { ...result, pending }
+    return { ...result, plan, pending, restored }
   } catch (error) {
     restoreInvalidImports(ctx.ws)
     throw error
