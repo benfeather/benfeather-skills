@@ -72,6 +72,17 @@ it('a texture a model import extracted fails while it waits on 3D detection', ()
   )
   expect(textureAudit(f.ws)).toEqual([])
 })
+it("an add-on's textures pass the audit: add-ons are vendored, as the credits audit had it", () => {
+  const f = setup({
+    'assets/credits/credits.json': credits,
+    'addons/kit/chair.glb': 'fixture',
+    'addons/kit/chair_normal.png': 'fixture',
+    'addons/kit/chair_normal.png.import': textureImport('addons/kit/chair_normal.png', {
+      extracted: true,
+    }),
+  })
+  expect(textureAudit(f.ws)).toEqual([])
+})
 it('a texture a .gltf or .glb names by uri fails; a pointer or broken model is skipped', () => {
   const f = setup({
     'assets/credits/credits.json': credits,

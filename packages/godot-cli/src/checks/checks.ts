@@ -10,6 +10,7 @@ import { firstParty, localPath } from '../core/context.ts'
 import { define } from '../core/operations.ts'
 import { markdown, walk } from './markdown.ts'
 import { checkNames } from './names.ts'
+// oxlint-disable-next-line import/max-dependencies -- change selection is no longer dev-runtime's (#350, #382).
 import { textureAudit } from './texture-imports.ts'
 
 /** The paths `source` changes that the checkout still holds. */

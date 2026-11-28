@@ -51,6 +51,11 @@ it('profiles reject typos and expose the same schema used by config loading', ()
   expect(() => config(workspace(root))).toThrow('schema')
   expect(projectConfigSchema.safeParse({ version: 2 }).success).toBe(false)
 })
+it("the deprecated policies.creditsFile passes a strict load, so a profile can keep pre-#358 builds' assets step on", () => {
+  const root = game()
+  writeJson(join(root, 'godot-dev.json'), { policies: { creditsFile: 'credits.json' } })
+  expect(config(workspace(root), true).policies.creditsFile).toBe('credits.json')
+})
 it("a key this toolkit doesn't know is ignored with a warning, and fails a strict load", () => {
   const root = game()
   writeJson(join(root, 'godot-dev.json'), {

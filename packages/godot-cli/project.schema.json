@@ -117,6 +117,10 @@
           "default": false,
           "type": "boolean"
         },
+        "creditsFile": {
+          "description": "Deprecated and ignored: kept so a profile can turn on the assets step of godot-dev builds that predate project extensions owning the credits audit. Default: none.",
+          "type": "string"
+        },
         "docBudgets": {
           "description": "Size budgets for the agent docs: check docs, and the gate, fail each file over its budget and a total over its own. Default: none, no budgets.",
           "type": "object",

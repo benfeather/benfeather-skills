@@ -156,13 +156,17 @@ function texture3dProblems(ws: Workspace, paths: readonly string[]): string[] {
 
 /**
  * Each texture in the checkout a model or 3D material uses whose .import still waits on 3D
- * detection, the .import files Godot never reads (under a hidden folder or a .gdignore) left out.
+ * detection, the .import files Godot never reads (under a hidden folder or a .gdignore) and the
+ * add-ons' own, which are vendored, left out.
  */
 export function textureAudit(ws: Workspace): string[] {
   const holds = inCheckout(ws)
   const memo = new Map<string, boolean>()
   return texture3dProblems(
     ws,
-    files(ws).filter((path) => !path.endsWith('.import') || importedIn(holds, path, memo)),
+    files(ws).filter(
+      (path) =>
+        !path.endsWith('.import') || (!path.startsWith('addons/') && importedIn(holds, path, memo)),
+    ),
   )
 }
