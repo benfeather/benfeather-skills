@@ -47,6 +47,13 @@ export type Granted = Readonly<{
   release: () => void
 }>
 
+/**
+ * Whether the admission holds a checkout lease for what runs inside it: its caller's, except for a
+ * started process, which outlives the call, or the one its enclosing admission holds.
+ */
+const holdsLease = ({ caller, run, parent }: AdmissionStep): boolean =>
+  (caller.checkout !== undefined && run.holder !== 'started') || parent?.lease === true
+
 /** What the admission covers, as a process started inside it reads it back. */
 function recordOf(step: AdmissionStep, taken: Taken): AdmissionRecord {
   const { run, parent } = step
@@ -62,9 +69,7 @@ function recordOf(step: AdmissionStep, taken: Taken): AdmissionRecord {
     ...optional('gpu', gpu.held ?? parent?.gpu),
     ...optional('slots', engines.slots?.token ?? parent?.slots),
     ...optional('memory', engines.memory?.token ?? parent?.memory),
-    // The caller's lease covers what runs inside, but not a started process, which outlives it.
-    lease:
-      (step.caller.checkout !== undefined && run.holder !== 'started') || parent?.lease === true,
+    lease: holdsLease(step),
   }
 }
 
