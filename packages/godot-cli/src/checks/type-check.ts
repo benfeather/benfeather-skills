@@ -100,7 +100,7 @@ async function checkMembers(
       '\ngdscript/warnings/unsafe_method_access=2\ngdscript/warnings/unsafe_property_access=2\n',
   )
   const unsafe = await compile(ctx, project, scripts, jobOf(ctx).log('types_members'))
-  const unknown = unsafe.output
+  const unknown = fullOutput(unsafe)
     .split('\n')
     .filter(
       (line) =>

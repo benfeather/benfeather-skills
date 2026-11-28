@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git, ToolError, type ProcessResult, type Workspace } from 'dev-runtime'
+import { fullOutput, git, ToolError, type ProcessResult, type Workspace } from 'dev-runtime'
 
 import { changeSet } from '../change/change-set.ts'
 import { engine } from '../core/environment.ts'
@@ -173,7 +173,7 @@ async function attemptImport(
       timeoutMs: plan.timeoutMs,
       maxOutput: 1000000,
     })
-    const found = readImportLog(result.output)
+    const found = readImportLog(fullOutput(result))
     const reason = attemptFailure(result, found, plan.timeoutMs)
     if (reason === null)
       return {
