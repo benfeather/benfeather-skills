@@ -53,7 +53,7 @@ Risky/Pending         2
 `
 
 it('counts a test that failed and called pending() failed, with its name, assertion and line', () => {
-  const verdict = fileVerdict(file, parseJunit(report, output), output, undefined)
+  const verdict = fileVerdict(file, parseJunit(report, output), output)
   expect(verdict).toMatchObject({ ok: false, ran: 3, passed: 2 })
   expect(verdict.failures).toEqual([
     'figure_test.test_a_flat_stop_steps: a flat stop steps ([]) at line 129',
@@ -61,8 +61,8 @@ it('counts a test that failed and called pending() failed, with its name, assert
 })
 
 it('keeps a test that only called pending() unfailed', () => {
-  const pendingOnly = output.replace(/ {4}\[Failed\]:.*\n.*at line 129\n/gu, '')
-  const verdict = fileVerdict(file, parseJunit(report, pendingOnly), pendingOnly, undefined)
+  const pendingOnly = output.replaceAll(/ {4}\[Failed\]:.*\n.*at line 129\n/gu, '')
+  const verdict = fileVerdict(file, parseJunit(report, pendingOnly), pendingOnly)
   expect(verdict).toMatchObject({ ok: true, ran: 3, passed: 3, failures: [] })
 })
 
@@ -70,5 +70,5 @@ it("reads each failing test's first failure under its suite, an inner class's to
   const inner = `= Run Summary\n\nres://${file}.Inner\n- test_x\n    [Failed]:  first\n          at line 3\n    [Failed]:  second\n          at line 4\n- test_y\n    [Risky]:  Did not assert\n\nres://${file}\n- test_x\n    [Pending]:  later\n`
   expect([...summaryFailures(inner)]).toEqual([[`${file}.Inner.test_x`, 'first at line 3']])
   // Before the Run Summary, a test's output is not its verdict.
-  expect(summaryFailures(output.split('= Run Summary')[0] ?? '').size).toBe(0)
+  expect(summaryFailures(output.slice(0, output.indexOf('= Run Summary'))).size).toBe(0)
 })

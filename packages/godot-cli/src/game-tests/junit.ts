@@ -78,7 +78,7 @@ export function fileVerdict(
   test: string,
   suites: ReadonlyMap<string, readonly JunitCase[]> | null,
   text: string,
-  problem: string | undefined,
+  problem?: string,
 ): GateTestResult {
   const cases = [...(suites ?? new Map<string, JunitCase[]>()).entries()]
     .filter(([name]) => name === test || name.startsWith(`${test}.`))
