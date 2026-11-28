@@ -26,7 +26,8 @@ const postImport = (body: readonly string[]) =>
     '',
   ].join('\n')
 
-const tagging = (tag: string) => postImport([`\tscene.set_meta(&"tag", "${tag}")`, '\treturn scene'])
+const tagging = (tag: string) =>
+  postImport([`\tscene.set_meta(&"tag", "${tag}")`, '\treturn scene'])
 
 // A glTF of one empty node, imported through the post-import script, which tags its root.
 const project = {
