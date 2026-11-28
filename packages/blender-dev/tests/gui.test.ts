@@ -180,6 +180,19 @@ describe('GUI Blender that fails after it starts', () => {
   })
 })
 
+/**
+ * What a call left running while the test goes on settles to: its value, or the error it rejects
+ * with, handled from the start so a rejection that comes before the test looks at it is never
+ * unhandled, which fails the run.
+ */
+async function settled(call: Promise<unknown>): Promise<unknown> {
+  try {
+    return await call
+  } catch (error) {
+    return error
+  }
+}
+
 /** A record of a start on `port` whose supervisor and Blender are `pid`. */
 function ownedRecord(port: number, pid: number, unit: string | null = null): OwnedGui {
   const identity = processIdentity(pid)
@@ -225,7 +238,7 @@ describe('two gui calls on one port', () => {
     const s = gui('hang')
     const ws = checkout(s.cwd)
     const port = await freePort()
-    const first = launchGui(s, ws, { port, timeoutS: 4 })
+    const first = settled(launchGui(s, ws, { port, timeoutS: 4 }))
     await Bun.sleep(300)
     await expect(launchGui(s, ws, { port, timeoutS: 1 })).rejects.toMatchObject({
       code: 'GUI_TIMEOUT',
@@ -234,7 +247,7 @@ describe('two gui calls on one port', () => {
       ) as unknown,
     })
     expect(ownedOn(s.env, port)).not.toBeNull()
-    await expect(first).rejects.toMatchObject({ code: 'GUI_TIMEOUT' })
+    expect(await first).toMatchObject({ code: 'GUI_TIMEOUT' })
     expect(ownedOn(s.env, port)).toBeNull()
     expect(pool(ws).held).toBe(0)
   })
@@ -259,7 +272,9 @@ describe('a start whose calling gui was killed', () => {
     const s = gui('hang')
     const ws = checkout(s.cwd)
     const port = await freePort()
-    const first = launchGui(s, ws, { port, timeoutS: 30 })
+    // It fails once the takeover closes its Blender, which can come before the takeover's own
+    // failure is checked (#398).
+    const first = settled(launchGui(s, ws, { port, timeoutS: 30 }))
     while (ownedOn(s.env, port) === null) await Bun.sleep(20)
     // The call that started it is gone, as when its shell's timeout kills it.
     const gone = Bun.spawnSync(['true']).pid
@@ -271,7 +286,7 @@ describe('a start whose calling gui was killed', () => {
     })
     expect(alive(record.supervisor, record.supervisorIdentity)).toBe(false)
     expect(ownedOn(s.env, port)).toBeNull()
-    await expect(first).rejects.toBeInstanceOf(Error)
+    expect(await first).toMatchObject({ code: 'GUI_EXITED' })
     expect(pool(ws).held).toBe(0)
   })
 })
