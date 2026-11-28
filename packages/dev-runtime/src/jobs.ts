@@ -202,10 +202,15 @@ export class Job {
   }
   /**
    * After removing the original checkout, continue writing in the copy of the job's folder, its
-   * final provenance read before the checkout goes. A failed removal leaves the job writing in its
-   * original store.
+   * final provenance read before the checkout goes, and `adoption` (the tool's fields saying where
+   * it came from) in the record the copy is first saved with. A failed removal leaves the job
+   * writing in its original store.
    */
-  followCopy(directory: string, removeOriginal: () => void): void {
+  followCopy(
+    directory: string,
+    removeOriginal: () => void,
+    adoption: Readonly<Record<string, unknown>> = {},
+  ): void {
     const original = this.directory
     const finalProvenance = this.readFinalProvenance()
     removeOriginal()
@@ -213,6 +218,7 @@ export class Job {
     running.delete(original)
     this.storeDirectory = directory
     running.set(directory, this)
+    Object.assign(this.record, adoption)
     this.record.artifacts = this.record.artifacts.map((path) =>
       path === original || path.startsWith(`${original}/`)
         ? directory + path.slice(original.length)
