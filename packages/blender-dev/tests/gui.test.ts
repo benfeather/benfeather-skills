@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 
 import { alive, processIdentity, readJson, scopeSupport } from 'dev-runtime'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { checkout } from '../src/checkout.ts'
 import { disown, own, ownedOn, type OwnedGui } from '../src/gui-owned.ts'
@@ -149,6 +149,9 @@ describe('GUI Blender that fails after it starts', () => {
   })
 
   it('fails GUI_TIMEOUT while it waits for a slot, giving the wait up', async () => {
+    // The pool's size is pinned: Bun counts cores by a CPU quota, so in a quota scope this test
+    // would hold fewer slots than the supervisor, in a scope of its own, counts (#398).
+    vi.stubEnv('GODOT_DEV_SLOTS', '2')
     const s = gui('listen')
     const ws = checkout(s.cwd)
     const port = await freePort()
@@ -160,6 +163,7 @@ describe('GUI Blender that fails after it starts', () => {
       })
     } finally {
       await holder.release()
+      vi.unstubAllEnvs()
     }
     expect(ownedOn(s.env, port)).toBeNull()
   })
