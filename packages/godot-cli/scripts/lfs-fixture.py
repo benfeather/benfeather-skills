@@ -5,7 +5,7 @@ Usage: lfs-fixture.py DIR [COUNT] [SIDE]
        lfs-fixture.py --replace PNG [SIDE]
 
 DIR gets a git repository whose COUNT PNGs (default 2100) each hold SIDE x SIDE random RGB pixels
-(default 580, about 1 MB), tracked by Git LFS. Import it with `godot-dev setup` afterwards.
+(default DEFAULT_SIDE, about 1 MB), tracked by Git LFS. Import it with `godot-dev setup` afterwards.
 --replace overwrites one PNG with new random pixels, for a one-texture commit.
 """
 
@@ -15,6 +15,9 @@ import subprocess
 import sys
 import zlib
 from pathlib import Path
+
+# Pixels a side: about 1 MB of incompressible RGB per PNG.
+DEFAULT_SIDE = 580
 
 
 def chunk(kind: bytes, data: bytes) -> bytes:
@@ -47,12 +50,12 @@ def git(root: Path, *args: str) -> None:
 def main() -> None:
     """Writes the project, its PNGs and its first commit, or replaces one PNG."""
     if sys.argv[1] == "--replace":
-        side = int(sys.argv[3]) if len(sys.argv) > 3 else 580
+        side = int(sys.argv[3]) if len(sys.argv) > 3 else DEFAULT_SIDE
         _ = Path(sys.argv[2]).write_bytes(random_png(side))
         return
     root = Path(sys.argv[1])
     count = int(sys.argv[2]) if len(sys.argv) > 2 else 2100
-    side = int(sys.argv[3]) if len(sys.argv) > 3 else 580
+    side = int(sys.argv[3]) if len(sys.argv) > 3 else DEFAULT_SIDE
     root.mkdir(parents=True, exist_ok=False)
     git(root, "init", "--quiet", "--initial-branch=master")
     git(root, "lfs", "install", "--local")
