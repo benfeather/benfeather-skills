@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from 'vitest'
 
-import { checkLinks } from '../../src/checks/checks.ts'
+import { checkLinks } from '../../src/checks/links.ts'
 import { checkNames } from '../../src/checks/names.ts'
 import { fixture } from '../support/fixtures.ts'
 

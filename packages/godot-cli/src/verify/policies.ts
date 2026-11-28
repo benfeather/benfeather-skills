@@ -1,6 +1,7 @@
 import { files } from 'dev-runtime'
 
-import { advice, checkLinks, failOn } from '../checks/checks.ts'
+import { advice, failOn } from '../checks/checks.ts'
+import { checkLinks } from '../checks/links.ts'
 import { checkNames } from '../checks/names.ts'
 import { textureAudit } from '../checks/texture-imports.ts'
 import { config } from '../core/config.ts'

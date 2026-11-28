@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { expect, it } from 'vitest'
 
-import { checkLinks } from '../../src/checks/checks.ts'
+import { checkLinks } from '../../src/checks/links.ts'
 import { execute } from '../../src/core/operations.ts'
 import { useFixtures } from '../support/fixtures.ts'
 
