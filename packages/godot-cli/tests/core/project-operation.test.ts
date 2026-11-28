@@ -1,9 +1,9 @@
 // A project's operations: one holding the checkout lease takes --mode gpu, so the GPU captures it
 // starts inherit the GPU lease rather than fail GPU_NOT_INHERITED.
-import { enclosingAdmission } from 'dev-runtime'
+import { gpuPool, poolStatus } from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
-import { insideOf } from '../../src/core/engine-admission.ts'
+import { withTurn } from '../../src/core/engine-admission.ts'
 import { execute, operations, z, type Context } from '../../src/core/operations.ts'
 import { defineProjectOperation } from '../../src/core/project-operation.ts'
 import { fixture } from '../support/fixtures.ts'
@@ -18,6 +18,20 @@ afterEach(() => {
 /** What a project operation's handler saw: its input, and whether it held the GPU lease. */
 type Seen = Readonly<{ input: unknown; gpu: boolean }>
 
+/**
+ * Whether a GPU capture started in `ctx` draws under a GPU grant its operation holds, adding no
+ * holder of its own; false when it takes the GPU itself, or is refused (GPU_NOT_INHERITED).
+ */
+const capturesInherit = (ctx: Context): Promise<boolean> =>
+  withTurn(ctx, { operation: 'capture', render: 'gpu' }, () =>
+    Promise.resolve(
+      poolStatus(gpuPool()).holders.every((holder) => holder.operation !== 'capture'),
+    ),
+  ).catch((error: unknown) => {
+    expect(error).toMatchObject({ code: 'GPU_NOT_INHERITED' })
+    return false
+  })
+
 /** Defines a project operation named `name` with `options`, recording what its handler saw. */
 function project(
   name: string,
@@ -30,8 +44,8 @@ function project(
     schema: options.schema ?? z.object({ level: z.string().default('arena') }).strict(),
     ...(options.job === undefined ? {} : { job: options.job }),
     ...(options.exclusive === undefined ? {} : { exclusive: options.exclusive }),
-    handler: (ctx: Context, input: unknown) => {
-      seen.push({ input, gpu: enclosingAdmission(insideOf(ctx))?.gpu === true })
+    handler: async (ctx: Context, input: unknown) => {
+      seen.push({ input, gpu: await capturesInherit(ctx) })
       return null
     },
   })
