@@ -29,7 +29,8 @@ export const holderName = (ctx: AdmissionContext, fallback: string): string =>
  * Godot-dev's caller for a context: its environment and signal, this machine (else `machine`),
  * engine.slots, its memory floor, and the checkout lease it holds itself (never one a parent handed
  * it, which it cannot set down). Its launches read the import cache under that lease, which their
- * admissions hand down to the godot-dev commands they start, and a GPU wait sets down.
+ * admissions hand down to the godot-dev commands they start, and a GPU wait sets down. A lease
+ * handed over makes it a caller that inherits one, refused once the parent's admission has ended.
  */
 export function engineCaller(ctx: AdmissionContext, machine: Machine = localMachine()): Caller {
   const { checkout } = ctx
@@ -40,7 +41,7 @@ export function engineCaller(ctx: AdmissionContext, machine: Machine = localMach
     owner: 'godot-dev',
     slots: { slots: config(ctx.ws).engine.slots, source: 'engine.slots' },
     floor: memoryFloor(ctx.ws),
-    ...(checkout === undefined || checkout.handedOver ? {} : { checkout }),
+    ...(checkout === undefined ? {} : checkout.handedOver ? { inheritsLease: true } : { checkout }),
   }
 }
 

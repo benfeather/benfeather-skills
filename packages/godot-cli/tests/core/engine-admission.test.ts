@@ -124,6 +124,29 @@ it('an exclusive child given the checkout lease by its parent (engine run under 
   expect(readOwner(directory)?.token).toBe(token)
 })
 
+it('a child given the checkout lease by its parent, whose admission ends before it starts, is refused while another agent holds the checkout (INVALID_ARGUMENT)', async () => {
+  const { f, directory } = setup()
+  const parent = await holdTurn(f.ws, directory)
+  vi.stubEnv('DEV_RUNTIME_ADMISSION', parent.held.env['DEV_RUNTIME_ADMISSION'])
+  const child = await claim(directory, 'engine run')
+  vi.unstubAllEnvs()
+  expect(child.handedOver).toBe(true)
+  await parent.release()
+  const other = await claim(directory, 'scenario run')
+  cleanup.push(other.release)
+  const token = readOwner(directory)?.token
+  const action = vi.fn<() => Promise<void>>(() => Promise.resolve())
+  await expect(
+    withTurn(
+      rootContext(f.ws, { env: parent.held.env, checkout: child }),
+      { operation: 'engine run' },
+      action,
+    ),
+  ).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' })
+  expect(action).not.toHaveBeenCalled()
+  expect(readOwner(directory)?.token).toBe(token)
+})
+
 it('a run whose environment names an admission that has ended waits for the GPU as a root run', async () => {
   const { f, directory } = setup()
   const gone = await holdTurn(f.ws, directory)
