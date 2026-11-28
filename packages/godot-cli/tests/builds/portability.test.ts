@@ -6,7 +6,7 @@ import { mark } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { exportPresets } from '../../src/builds/builds.ts'
-import { config, projectConfigSchema, toolRoot } from '../../src/core/config.ts'
+import { config, projectConfigSchema } from '../../src/core/config.ts'
 import { workspace } from '../../src/core/context.ts'
 import { execute } from '../../src/core/operations.ts'
 import { scenarioWorker, type ScenarioWork } from '../../src/scenario/copies.ts'
@@ -76,34 +76,6 @@ it('initialization is explicit and refuses to overwrite project configuration', 
   const root = game()
   expect((await execute('init', {}, root)).ok).toBe(true)
   expect((await execute('init', {}, root)).error?.code).toBe('DESTINATION_EXISTS')
-})
-it('literal arguments after -- retain CLI-global names', async () => {
-  const root = game()
-  const child = Bun.spawn(
-    [
-      process.execPath,
-      join(toolRoot, 'src/cli.ts'),
-      '--project',
-      root,
-      'process',
-      'start',
-      'literal',
-      '--json',
-      '--',
-      process.execPath,
-      '-e',
-      'console.log(process.argv.slice(1))',
-      '--json',
-      '--quiet',
-    ],
-    { stdout: 'pipe', stderr: 'pipe' },
-  )
-  const response = JSON.parse(await new Response(child.stdout).text()) as {
-    data: { command: string[] }
-  }
-  expect(await child.exited).toBe(0)
-  expect(response.data.command.slice(-2)).toEqual(['--json', '--quiet'])
-  await execute('process stop', { name: 'literal' }, root)
 })
 it('export names and outputs come from the Godot preset file', () => {
   expect(

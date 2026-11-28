@@ -75,13 +75,14 @@ export const holdGpu = (ws: Workspace): Promise<Held> =>
   holdAdmission(ws, { operation: 'render run', render: 'gpu', timed: true })
 
 /**
- * Holds the checkout lease at `directory` (`ws`'s) in an exclusive operation's turn, as image
- * compare-builds does: a godot-dev command started in `held.env` takes the lease as handed over.
+ * Holds the checkout lease at `directory` (`ws`'s) in an exclusive operation's turn, as an
+ * extension operation does: a godot-dev command started in `held.env` takes the lease as handed
+ * over.
  */
 export async function holdTurn(
   ws: Workspace,
   directory: string,
-  operation = 'image compare-builds',
+  operation = 'hive census',
 ): Promise<Held> {
   const lease = await claim(directory, operation)
   const turn = await heldUntilRelease((hold) =>

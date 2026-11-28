@@ -10,9 +10,8 @@ import {
   alive,
   processIdentity,
 } from 'dev-runtime'
-import { z } from 'zod'
 
-import { define, type Context } from '../core/operations.ts'
+import type { Context } from '../core/operations.ts'
 
 export interface ManagedProcess {
   readonly name: string
@@ -91,40 +90,3 @@ export async function stopProcess(ctx: Context, name: string): Promise<unknown> 
     )
   return { stopped: true, name, log: record.log }
 }
-
-define({
-  name: 'process start',
-  description:
-    'Start a command in the background as a named, owned process with its own log; the command follows --. Use process stop to end it and all it started.',
-  schema: z
-    .object({
-      name: z.string().describe('A name for the process: letters, digits, _ and - only.'),
-      forward: z
-        .array(z.string())
-        .min(1)
-        .describe('The command and its arguments, given after --.'),
-    })
-    .strict(),
-  positional: ['name'],
-  exclusive: true,
-  handler: (ctx, input) => startProcess(ctx, input.name, input.forward),
-})
-define({
-  name: 'process stop',
-  description: 'Stop a process that process start started, and everything it started.',
-  schema: z
-    .object({ name: z.string().describe('The name the process was started under.') })
-    .strict(),
-  positional: ['name'],
-  handler: (ctx, input) => stopProcess(ctx, input.name),
-})
-define({
-  name: 'process list',
-  description:
-    'List the background processes process start owns, whether each is alive, and their logs.',
-  schema: z.object({}).strict(),
-  handler: (ctx) =>
-    managedProcesses(ctx.ws)
-      .filter((p) => !p.name.endsWith('.request'))
-      .map((p) => ({ ...p, alive: alive(p.pid, p.identity) })),
-})

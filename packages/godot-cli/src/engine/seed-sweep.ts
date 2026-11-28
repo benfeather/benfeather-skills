@@ -46,7 +46,6 @@ function sweepText(data: unknown): string {
 
 define({
   name: 'seed sweep',
-  aliases: ['sweep'],
   description:
     "Run a seed sweep script over a range of seeds in parallel, network-isolated shards, each seed a case of the sweep's verdict. The script reports each seed it ran as a line, Seed N: ok or Seed N: FAILED <why>, or logs only its failed seeds and a summary line starting Sweep: (a shard with that summary and no failure passed every seed it was given; one that logs neither fails as not reported); an engine or script error fails the seed it logged before (else the first its shard left unreported), naming the script line under it, as does a shard's nonzero exit or timeout with no seed failed; one that comes after its shard reported every seed fails the sweep as that shard's own problem, named beside the seed count rather than counted as a seed (8 of 8 seeds passed; FAIL exit of seeds 0-7: exit 1). A sweep fails on any failed seed, and on fewer seeds reported than it was given, as from a shard that exits 0 without reporting them. A failure lists the first 10 failed seeds, each with its shard's log and the command that replays it alone. A shard stops at its first SCRIPT ERROR, as a script that errors before its quit() never exits; the other shards run on. Each shard takes a slot of the machine's Godot pool, so shards past the free slots wait.",
   schema: z

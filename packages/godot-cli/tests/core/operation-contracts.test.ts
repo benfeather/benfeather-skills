@@ -246,21 +246,17 @@ it('citty runs an operation with --json', async () => {
 })
 it('CLI accepts JSON input without shell escaping', () => {
   const f = setup({
-    'input.json': JSON.stringify({ file: 'a.log', pattern: '`literal` $(unchanged)' }),
+    'input.json': JSON.stringify({ id: '`literal` $(unchanged)' }),
   })
   expect(
-    parseArguments(defined(operations.get('wait')), ['--input', join(f.ws.root, 'input.json')])[
-      'pattern'
+    parseArguments(defined(operations.get('job wait')), ['--input', join(f.ws.root, 'input.json')])[
+      'id'
     ],
   ).toBe('`literal` $(unchanged)')
 })
 it('invalid operations and arguments return stable error results', async () => {
   const f = setup()
-  const invalid = await execute(
-    'wait',
-    { file: 'a.log', pattern: 'x', surprising: true },
-    f.ws.root,
-  )
+  const invalid = await execute('job wait', { id: 'x', surprising: true }, f.ws.root)
   expect(invalid.ok).toBe(false)
   expect(invalid.error?.code).toBe('INVALID_ARGUMENT')
   const absent = await execute('absent', {}, f.ws.root)

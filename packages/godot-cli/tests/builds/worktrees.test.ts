@@ -2,8 +2,8 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync }
 import { join } from 'node:path'
 
 import { git } from 'dev-runtime'
-// Scratch worktrees of older commits, and the operations that build in one: compare-builds and
-// export. Each runs in this process; the engine is the fake one, under the private namespace.
+// Scratch worktrees of older commits, and export, the operation that builds in one. Each runs in
+// this process; the engine is the fake one, under the private namespace.
 import { afterEach, expect, it } from 'vitest'
 
 import { exportPresets, selectPresets } from '../../src/builds/builds.ts'
@@ -136,78 +136,6 @@ it('worktree remove prunes registered worktrees whose folder is empty; doctor li
   // Its branch may hold work, so it stays.
   expect(git(root, ['branch', '--list', 'emptied'])).toContain('emptied')
 })
-
-it.skipIf(!isolation)(
-  'compare-builds puts back the files it copied and removes its tree, even when it fails',
-  async () => {
-    const { f, root } = project({ 'game/a.gd': 'extends Node\n' })
-    writeFileSync(join(root, 'game/a.gd'), 'extends Node2D\n')
-    mkdirSync(join(root, 'notes'))
-    writeFileSync(join(root, 'notes/new.txt'), 'new')
-    // Each build names its shot after its own folder, so no names match.
-    const shot = ['sh', '-c', 'touch "$0/$(basename "$PWD").png"', '@OUT@']
-    const compare = (input: Readonly<Record<string, unknown>>) =>
-      inProcess(root, 'image compare-builds', { ref: 'HEAD', forward: shot, ...input }, f.env())
-    const result = await compare({ out: '.tmp/compare', copy: ['game/a.gd', 'notes/new.txt'] })
-    expect(result.error?.code).toBe('NO_MATCHING_IMAGES')
-    expect(existsSync(join(root, '.tmp/compare/current'))).toBe(true)
-    expect(existsSync(join(root, '.tmp/godot-dev/scratch'))).toBe(true)
-    expect(git(root, ['worktree', 'list', '--porcelain'])).not.toContain('scratch')
-    // An output folder holding files is kept outside .tmp/; under it, a comparison writes again.
-    expect((await compare({ out: 'notes' })).error?.code).toBe('OUTPUT_EXISTS')
-    expect((await compare({ out: '.tmp/compare' })).error?.code).toBe('NO_MATCHING_IMAGES')
-    expect((await compare({ out: '.tmp/again', copy: ['notes'] })).error?.code).toBe(
-      'INVALID_ARGUMENT',
-    )
-  },
-)
-
-it.skipIf(!isolation)(
-  "compare-builds hands its checkout lease to the capture, so a godot-dev child doesn't wait on it",
-  async () => {
-    const { f, root } = project()
-    // A capture that claims its checkout's lease without waiting, as scenario run does, then shoots.
-    const locks = join(import.meta.dirname, '../../src/core/locks.ts')
-    const claim = `const { lease } = await import(${JSON.stringify(locks)}); (await lease('.tmp/godot-dev/locks/workspace', 'scenario run'))(); await Bun.write(process.argv[1] + '/shot.png', '')`
-    await inProcess(
-      root,
-      'image compare-builds',
-      { ref: 'HEAD', out: '.tmp/compare', forward: ['bun', '-e', claim, '@OUT@'] },
-      f.env(),
-    )
-    // Both captures shot; the sheet of them is image sheet's to test.
-    const before = git(root, ['rev-parse', '--short=10', 'HEAD'])
-    for (const build of ['current', before])
-      expect(existsSync(join(root, '.tmp/compare', build, 'shot.png'))).toBe(true)
-  },
-)
-
-it.skipIf(!isolation)(
-  'compare-builds --mode gpu takes the GPU before its checkout and hands it down, so a GPU capture draws',
-  async () => {
-    const { f, root } = project()
-    // A capture drawing on the GPU, as engine run --render gpu does: without a GPU lease handed
-    // down, the current build's capture, given this checkout's lease, fails GPU_NOT_INHERITED.
-    const turns = join(import.meta.dirname, '../../src/core/engine-admission.ts')
-    const context = join(import.meta.dirname, '../../src/core/context.ts')
-    const draw = `const { withTurn } = await import(${JSON.stringify(turns)}); const { workspace } = await import(${JSON.stringify(context)}); const ctx = { ws: workspace(process.cwd()), env: process.env, signal: AbortSignal.timeout(5000) }; await withTurn(ctx, { operation: 'capture', render: 'gpu' }, () => Bun.write(process.argv[1] + '/shot.png', ''))`
-    const compare = (input: Readonly<Record<string, unknown>>) =>
-      inProcess(
-        root,
-        'image compare-builds',
-        { ref: 'HEAD', forward: ['bun', '-e', draw, '@OUT@'], ...input },
-        f.env(),
-      )
-    expect(JSON.stringify((await compare({ out: '.tmp/software' })).error)).toContain(
-      'GPU_NOT_INHERITED',
-    )
-    await compare({ out: '.tmp/gpu', mode: 'gpu' })
-    // Both captures drew; the sheet of them is image sheet's to test.
-    const before = git(root, ['rev-parse', '--short=10', 'HEAD'])
-    for (const build of ['current', before])
-      expect(existsSync(join(root, '.tmp/gpu', build, 'shot.png'))).toBe(true)
-  },
-)
 
 it.skipIf(!isolation)(
   'export builds each preset of the committed HEAD into build/ from a scratch worktree',

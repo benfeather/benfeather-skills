@@ -50,20 +50,19 @@ it('each check operation says when to use it and describes every field', () => {
   }
 })
 
-it("godot-dev help and catalog state what holds for every operation's call", async () => {
-  const help = await renderUsage(commandTree())
-  for (const text of [help, defined(operations.get('catalog')).description])
-    for (const fact of [
-      'Exit status: 0 when the operation succeeded, 1 when it failed, 2 when the command line was invalid',
-      'an unknown flag fails before anything runs',
-      '--json prints one result, {version, ok, operation, jobId, data, error}',
-      '{code, message, details, retryable}',
-      'waits 90 s for the checkout lease',
-      'RESOURCE_BUSY',
-      'in the order they asked',
-      'godot-dev://workspace',
-    ])
-      expect(text).toContain(fact)
+it("godot-dev help states what holds for every operation's call", async () => {
+  const text = await renderUsage(commandTree())
+  for (const fact of [
+    'Exit status: 0 when the operation succeeded, 1 when it failed, 2 when the command line was invalid',
+    'an unknown flag fails before anything runs',
+    '--json prints one result, {version, ok, operation, jobId, data, error}',
+    '{code, message, details, retryable}',
+    'waits 90 s for the checkout lease',
+    'RESOURCE_BUSY',
+    'in the order they asked',
+    'godot-dev://workspace',
+  ])
+    expect(text).toContain(fact)
 })
 
 it('says what gets a GUT test and how a failure names it', () => {

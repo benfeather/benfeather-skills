@@ -464,9 +464,6 @@
     "assets": {
       "type": "object",
       "properties": {
-        "converters": {
-          "type": "string"
-        },
         "blenderProjects": {
           "description": "The folder every .blend lives under, at any depth; check names fails one outside it. Default: none, no rule.",
           "type": "string"

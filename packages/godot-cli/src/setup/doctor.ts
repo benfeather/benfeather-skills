@@ -5,7 +5,7 @@ import { diskReport } from '../core/disk.ts'
 import { editorPids, registryEditors } from '../core/editors.ts'
 import { godotPool } from '../core/engine-limits.ts'
 import { devEnvironment, emptyWorktrees } from '../core/environment.ts'
-import { callContract, define, operations, z, type Context } from '../core/operations.ts'
+import { define, z, type Context } from '../core/operations.ts'
 import { importReadiness } from '../import/state.ts'
 import { capabilities, safeguards } from './doctor-probes.ts'
 import { extensionHealth } from './extension-health.ts'
@@ -56,19 +56,4 @@ define({
     .strict(),
   handler: async (ctx, input) =>
     doctor(input.dev ? { ...ctx, env: await devEnvironment(ctx.ws, { readOnly: true }) } : ctx),
-})
-
-define({
-  name: 'catalog',
-  description: `List every operation with its description, input schema and whether it runs as a job, takes the checkout lease or enters the dev shell. ${callContract}`,
-  schema: z.object({}).strict(),
-  handler: () =>
-    [...operations.values()].map((op) => ({
-      name: op.name,
-      description: op.description,
-      inputSchema: z.toJSONSchema(op.schema, { io: 'input' }),
-      job: op.job,
-      exclusive: op.exclusive,
-      dev: op.dev,
-    })),
 })

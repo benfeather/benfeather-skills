@@ -7,7 +7,7 @@ import { stagedExtensionScope } from './staged-extension-scope.ts'
 /** Loads a snapshot's project extensions in an invocation-local registry for its gate. */
 export async function withStagedExtensions<T>(ws: Workspace, run: () => Promise<T>): Promise<T> {
   await loadExtensions(ws, { bundledOnly: true })
-  const scope = { operations: new Map(), aliases: new Map(), steps: new Map() }
+  const scope = { operations: new Map(), steps: new Map() }
   stagedExtensionRegistry.set(ws.root, scope)
   try {
     return await stagedExtensionScope.run(scope, async () => {

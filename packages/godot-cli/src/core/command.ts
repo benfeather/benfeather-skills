@@ -5,7 +5,6 @@ import { z } from 'zod'
 
 import { type Field, fields, fieldType, flag, INPUT_HELP } from './arguments.ts'
 import { present } from './narrow.ts'
-import { aliases, deprecationNotice } from './operation-names.ts'
 import { callContract, operations, withOperationHint, type Operation } from './operations.ts'
 
 export { parseArguments } from './arguments.ts'
@@ -60,8 +59,6 @@ export type RunOperation = (
 
 interface CommandNode {
   op?: Operation
-  /** The deprecated alias this node's words are, routed to `op`. */
-  alias?: string
   readonly children: Map<string, CommandNode>
 }
 
@@ -78,19 +75,11 @@ function operationTree(): CommandNode {
     return parent
   }
   for (const op of operations.values()) nodeAt(op.name).op = op
-  // An operation of the alias's own name, a project's, keeps its words.
-  for (const [alias, target] of aliases) {
-    const op = operations.get(target)
-    if (op === undefined || operations.has(alias)) continue
-    Object.assign(nodeAt(alias), { op, alias })
-  }
   return root
 }
 
 // A group such as `check` has no operation of its own; its help line names its subcommands.
 function description(node: Readonly<CommandNode>): string | undefined {
-  if (node.alias !== undefined && node.op)
-    return `Deprecated: the old name of ${node.op.name}; call ${node.op.name}.`
   const own = node.op?.description
   if ((own !== undefined && own !== '') || node.children.size === 0) return own
   return [...node.children.keys()].join(', ')
@@ -104,7 +93,7 @@ function command(
     [...node.children].map(([word, child]): [string, CommandDef] => {
       const about = description(child)
       const childMeta = {
-        name: child.alias ?? child.op?.name ?? word,
+        name: child.op?.name ?? word,
         ...(about === undefined ? {} : { description: about }),
       }
       return [word, command(childMeta, child)]
@@ -142,18 +131,9 @@ export async function runCommandLine(argv: readonly string[], run: RunOperation)
     depth++
   }
   const [next] = argv.slice(depth)
-  const { op, alias } = node
-  if (op) {
-    if (alias !== undefined) console.error(deprecationNotice(alias, op.name))
-    const ran = run(op, argv.slice(depth), () => renderUsage(cmd))
-    // An alias's arguments failed to parse: perhaps the caller meant another operation ending in
-    // its word. Under the operation's own name, the name is right and the arguments are wrong.
-    await (alias === undefined
-      ? ran
-      : ran.catch((error: unknown) => {
-          throw withOperationHint(error, op.name)
-        }))
-  } else if (next !== undefined && !next.startsWith('-')) {
+  const { op } = node
+  if (op) await run(op, argv.slice(depth), () => renderUsage(cmd))
+  else if (next !== undefined && !next.startsWith('-')) {
     const name = [...argv.slice(0, depth), next].join(' ')
     throw withOperationHint(
       new ToolError('INVALID_ARGUMENT', `Unknown command ${name}. Use godot-dev help.`),

@@ -91,15 +91,3 @@ define({
   dev: true,
   handler: setup,
 })
-
-define({
-  name: 'workspace ignore',
-  description:
-    "Write .gdignore files into the generated folders (.tmp, node_modules, build...) so Godot's importer and language server skip them.",
-  schema: z.object({}).strict(),
-  exclusive: true,
-  handler: (ctx) => {
-    ignoreGenerated(ctx)
-    return { configured: true }
-  },
-})

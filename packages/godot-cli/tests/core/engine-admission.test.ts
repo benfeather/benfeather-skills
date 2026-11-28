@@ -104,7 +104,7 @@ it('an own-lease run under a parent holding a Godot slot but no GPU (render run 
   checkout.release()
 })
 
-it('an exclusive child given the checkout lease by its parent (engine run under compare builds) fails at once, the lease kept', async () => {
+it('an exclusive child given the checkout lease by its parent (engine run under an extension operation) fails at once, the lease kept', async () => {
   const { f, directory } = setup()
   const parent = await kept(holdTurn(f.ws, directory))
   const token = readOwner(directory)?.token
@@ -118,7 +118,7 @@ it('an exclusive child given the checkout lease by its parent (engine run under 
     drawBriefly(rootContext(f.ws, { env: parent.held.env, checkout: child }), action),
   ).rejects.toMatchObject({
     code: 'GPU_NOT_INHERITED',
-    details: { heldBy: [expect.objectContaining({ operation: 'image compare-builds' })] },
+    details: { heldBy: [expect.objectContaining({ operation: 'hive census' })] },
   })
   expect(action).not.toHaveBeenCalled()
   expect(readOwner(directory)?.token).toBe(token)

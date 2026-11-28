@@ -7,7 +7,6 @@ import type { Operation } from './operations.ts'
 export const stagedExtensionScope = new AsyncLocalStorage<
   Readonly<{
     operations: Map<string, Operation>
-    aliases: Map<string, string>
     steps: Map<string, VerifyStep>
   }>
 >()

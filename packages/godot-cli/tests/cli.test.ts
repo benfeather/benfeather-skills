@@ -131,18 +131,18 @@ it("the commit hook's failure ends with the failing step's output tail and its n
 
 it('an operation prints its schema or its usage, or runs and sets the exit code', async () => {
   process.chdir(setup().ws.root)
-  const op = defined(operations.get('config schema'))
+  const op = defined(operations.get('job list'))
   const usage = () => Promise.resolve('USAGE')
   const out = output()
   await runOperation(op, ['--schema'], usage, { json: false, quiet: false })
   await runOperation(op, ['--help'], usage, { json: true, quiet: false })
   await runOperation(op, ['--help'], usage, { json: false, quiet: false })
   const schemas = defined(out.log().split('\nUSAGE')[0])
-  expect(schemas).toContain('"name": "config schema"')
+  expect(schemas).toContain('"name": "job list"')
   expect(out.log()).toMatch(/USAGE$/u)
   await runOperation(op, [], usage, { json: true, quiet: false })
   expect(process.exitCode).toBe(0)
-  expect(out.log()).toContain('"operation":"config schema"')
+  expect(out.log()).toContain('"operation":"job list"')
 })
 
 it('the CLI lists its operations, prints usage and dispatches an operation', async () => {
@@ -152,8 +152,8 @@ it('the CLI lists its operations, prints usage and dispatches an operation', asy
   expect(JSON.parse(out.log())).toMatchObject({ version: 1 })
   await main([])
   expect(out.log()).toContain('godot-dev')
-  await main(['--json', 'config', 'schema'])
-  expect(out.log()).toContain('"operation":"config schema","jobId":null')
+  await main(['--json', 'job', 'list'])
+  expect(out.log()).toContain('"operation":"job list","jobId":null')
 })
 
 it('a call that fails before its operation reports as JSON only when asked for JSON', () => {

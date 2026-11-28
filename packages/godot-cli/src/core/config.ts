@@ -201,7 +201,6 @@ export const projectConfigSchema = z
       .default({ mainCheckoutOnly: false }),
     assets: z
       .object({
-        converters: z.string().optional(),
         blenderProjects: z
           .string()
           .optional()

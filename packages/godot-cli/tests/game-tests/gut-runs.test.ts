@@ -1,4 +1,4 @@
-// The test and test stress operations on the stand-in engine's GUT runs (fake-engine.ts).
+// The test operation on the stand-in engine's GUT runs (fake-engine.ts).
 import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -33,31 +33,6 @@ const gateTests = {
   'tests/clock/fail_test.gd': 'extends GutTest\n',
   'tests/net/broken_test.gd': 'extends GutTest\n',
 }
-
-it.skipIf(!isolation)(
-  'stress reports each copy, its stacks and backtrace taken when it hangs',
-  async () => {
-    const f = withEngine(gateTests)
-    const stress = await execute(
-      'test stress',
-      { name: 'hang', copies: 2, load: true, limit: 1 },
-      f.ws.root,
-    )
-    expect(stress.error?.code).toBe('STRESS_FAILED')
-    const { copies } = defined(stress.error).details as {
-      copies: { timedOut: boolean; backtrace: boolean; stacks: boolean }[]
-    }
-    expect(copies).toHaveLength(2)
-    expect(stress.error?.message).toMatch(/^0 of 2 runs passed; FAIL hang_test_1, hang_test_2/u)
-    expect(copies).toMatchObject(
-      Array.from({ length: 2 }, () => ({ timedOut: true, backtrace: true, stacks: true })),
-    )
-    const passing = await execute('test stress', { name: 'fine', copies: 3 }, f.ws.root)
-    const line: unknown = expect.stringMatching(/^3 of 3 runs passed/u)
-    expect(passing.data).toMatchObject({ verdict: { outcome: 'passed', line } })
-  },
-  60_000,
-)
 
 it.skipIf(!isolation)(
   'runs the GUT tests under tests/, nested ones too, with a line and seconds each',

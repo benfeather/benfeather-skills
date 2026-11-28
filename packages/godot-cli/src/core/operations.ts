@@ -12,7 +12,7 @@ import { z } from 'zod'
 import { claimFor, type HeldLease } from './checkout-lease.ts'
 import { assertRoom, withMemoryNote, type RoomNeeds } from './engine-limits.ts'
 import { startJob } from './jobs.ts'
-import { defineAlias, resolveCall, withNameHint } from './operation-names.ts'
+import { resolveCall, withNameHint } from './operation-names.ts'
 import { operationWorkspace } from './operation-workspace.ts'
 import { runOperation } from './run-operation.ts'
 import { stagedExtensionScope } from './staged-extension-scope.ts'
@@ -91,11 +91,6 @@ export const callContract = `Exit status: 0 when the operation succeeded, 1 when
 /** An operation's definition, as `define` takes it. */
 export type Definition<S extends z.ZodRawShape> = Readonly<{
   name: string
-  /**
-   * Its old names, each still routed to it with a deprecation notice on stderr and hidden from the
-   * operation list; an operation defined under one of them (a project's) wins over the alias.
-   */
-  aliases?: readonly string[]
   description: string
   schema: z.ZodObject<S>
   positional?: readonly string[]
@@ -125,7 +120,6 @@ export type Definition<S extends z.ZodRawShape> = Readonly<{
 export function define<S extends z.ZodRawShape>(options: Definition<S>): void {
   const registry = operationRegistry()
   if (registry.has(options.name)) throw new Error(`Duplicate operation ${options.name}`)
-  for (const alias of options.aliases ?? []) defineAlias(alias, options.name)
   registry.set(options.name, {
     name: options.name,
     description: withMemoryNote(options.description, options.needs),
@@ -149,13 +143,13 @@ export function define<S extends z.ZodRawShape>(options: Definition<S>): void {
 /**
  * `error` with a hint naming the other operations whose names end in the same word as `name`, when
  * it is an argument or unknown-operation error: `godot-dev sweep` meant for a project's `animation
- * sweep`. Call it only where the caller's name isn't the operation's own (an alias or an unknown
- * name), so a bad value under the right name doesn't read as a wrong name.
+ * sweep`. Call it only where the caller's name isn't the operation's own (an unknown name), so a
+ * bad value under the right name doesn't read as a wrong name.
  */
 export const withOperationHint = (error: unknown, name: string): unknown =>
   withNameHint(error, name, operations.keys())
 
-/** The operation `name` (or its deprecated alias) names and its parsed input, or why there is none. */
+/** The operation `name` names and its parsed input, or why there is none. */
 function resolveOperation(
   name: string,
   input: unknown,
@@ -225,18 +219,15 @@ export async function execute(
   const inLine = options.inLine ?? false
   let job: Job | undefined
   let checkout: HeldLease | undefined
-  // The operation's own name once resolved, for a call by a deprecated alias.
-  let own = name
   try {
     const { ws, staged } = await operationWorkspace(cwd, name, input)
     const resolved = resolveOperation(name, input)
     const { operation, data, inspectOnly } = resolved
-    own = operation.name
     job = prepareJob(ws, resolved, staged)
     // A job that job start queued waits its turn however long that takes.
     const waitMs = inLine ? Number.POSITIVE_INFINITY : operation.leaseWaitMs(data)
     if (!inspectOnly)
-      checkout = await claimFor(ws, own, { exclusive: operation.exclusive, waitMs, signal, job })
+      checkout = await claimFor(ws, name, { exclusive: operation.exclusive, waitMs, signal, job })
     const invoke = (target: Workspace, snapshot?: Context['snapshot']) =>
       runOperation(target, operation, data, {
         signal,
@@ -248,14 +239,14 @@ export async function execute(
       })
     const output = staged ? await withStagedGate(ws, job, invoke) : await invoke(ws)
     checkout?.lost.throwIfAborted()
-    return settle(own, job, { data: output, error: null }, 'passed')
+    return settle(name, job, { data: output, error: null }, 'passed')
   } catch (error) {
     const { code, message, details, retryable } = asToolError(
       failureOf(error, checkout),
       signal.aborted,
     )
     const state = signal.aborted ? 'cancelled' : 'failed'
-    return settle(own, job, { data: null, error: { code, message, details, retryable } }, state)
+    return settle(name, job, { data: null, error: { code, message, details, retryable } }, state)
   } finally {
     checkout?.release()
   }
