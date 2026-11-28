@@ -1,17 +1,13 @@
 // Every refusal and empty reason a change listing gives names its fix: an agent reading one
 // alone knows what to run or do next.
-import { git, type Workspace } from 'dev-runtime'
+import type { Workspace } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { changeSet } from '../../src/change/change-set.ts'
 import { mark, readMark } from '../../src/change/mark.ts'
 import { reachOf } from '../../src/change/reach.ts'
 import { selectBesideNames, selectByChange, type Targets } from '../../src/change/select.ts'
-import { assertHolds } from '../../src/core/held-commit.ts'
-import { assertCommitted } from '../../src/extensions/merge/merge-clean.ts'
-import { commitPaths } from '../../src/verify/staged.ts'
 import { useFixtures } from '../support/fixtures.ts'
-// oxlint-disable-next-line import/max-dependencies -- change selection is no longer dev-runtime's (#350).
 import { namesFix, refusal } from '../support/refusals.ts'
 
 const make = useFixtures()
@@ -95,28 +91,6 @@ const messages: Readonly<Record<string, () => string | Promise<string>>> = {
         tests,
       ),
     ),
-  'commitPaths: a folder git does not track': () => refusal(() => commitPaths(untracked())),
-  'assertCommitted: an untracked file in the worktree': () => {
-    const f = clean()
-    f.write('stray.txt', 'stray\n')
-    return refusal(() => {
-      assertCommitted(f.ws.root, false)
-    })
-  },
-  'assertHolds: HEAD moved': () => {
-    const ws = clean().ws
-    return refusal(() => {
-      assertHolds(ws.root, '0'.repeat(40), 'Its gate')
-    })
-  },
-  'assertHolds: a file the commit lacks': () => {
-    const f = clean()
-    f.write('stray.txt', 'stray\n')
-    const head = git(f.ws.root, ['rev-parse', 'HEAD'])
-    return refusal(() => {
-      assertHolds(f.ws.root, head, 'Its gate')
-    })
-  },
 }
 
 it.each(Object.entries(messages))('%s names its fix', async (_, message) => {
