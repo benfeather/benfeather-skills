@@ -33,7 +33,6 @@ const project = `config_version=5
 
 MCPToolkitError="*res://tests/stubs/mcp_toolkit_error.gd"
 MCPToolkitSuccess="*res://tests/stubs/mcp_toolkit_success.gd"
-MCPToolkitSafeSceneOps="*res://tests/stubs/mcp_toolkit_safe_scene_ops.gd"
 `
 
 /** Each file under a folder, keyed by its path under the project folder given. */
@@ -74,7 +73,7 @@ it.skipIf(!canRun)("the extension bundle's GDScript tests pass on the real engin
   expect(errors.filter((line) => !/^ERROR: .*res:\/\/(tests\/)?gone\.tres/u.test(line))).toEqual([])
   expect(lines).toContain('TEST PASS')
   // The runner finds its tests by name: a discovery that ran none would still print TEST PASS.
-  expect(lines.filter((line) => line.startsWith('TEST ok')).length).toBeGreaterThanOrEqual(41)
+  expect(lines.filter((line) => line.startsWith('TEST ok')).length).toBeGreaterThanOrEqual(38)
 })
 
 it("the toolkit's copied readers are the pinned MCP server's release", () => {

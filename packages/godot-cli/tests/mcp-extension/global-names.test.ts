@@ -61,7 +61,6 @@ const project = `config_version=5
 
 MCPToolkitError="*res://stubs/mcp_toolkit_error.gd"
 MCPToolkitSuccess="*res://stubs/mcp_toolkit_success.gd"
-MCPToolkitSafeSceneOps="*res://stubs/mcp_toolkit_safe_scene_ops.gd"
 `
 
 // The toolkit's classes the extension's main script names, as far as it compiles against them.

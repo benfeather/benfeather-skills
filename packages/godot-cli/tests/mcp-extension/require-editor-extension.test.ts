@@ -14,7 +14,6 @@ import {
   project,
   readCopy,
   registryReply,
-  saveCall,
   shipped,
   stamp,
   string,
@@ -76,48 +75,39 @@ it.each([
   expect(readCopy(file)).toBe(copy)
 })
 
-const save = {
-  method: 'godot_dev_editor.save_scene',
-  input_schema: {
-    type: 'object',
-    properties: { scene: string, node_path: string, new_scene: string, replacement: string },
-    required: ['scene', 'node_path', 'new_scene', 'replacement'],
-  },
-}
 const inspect = { method: 'godot_dev_editor.inspect_scene' }
 
 it('reuses a newer copy with compatible required and optional arguments for different tools', async () => {
   const { root, file } = project(newer)
-  registered = [inspect, save, clear]
-  const { extensionNote } = await check(root, [clearCall, saveCall, inspectCall])
+  registered = [inspect, clear]
+  const { extensionNote } = await check(root, [clearCall, inspectCall])
   expect(extensionNote).toContain('newer copy')
   expect(readCopy(file)).toBe(newer)
 })
 
 it.each([
-  ['has a missing command', [clear]],
+  ['has a missing command', [inspect]],
   [
     'requires an unsent argument',
-    [clear, { ...save, input_schema: { ...save.input_schema, required: ['missing'] } }],
+    [{ ...clear, input_schema: { ...clear.input_schema, required: ['missing'] } }],
   ],
   [
     'gives a sent argument a different type',
     [
-      clear,
       {
-        ...save,
+        ...clear,
         input_schema: {
-          ...save.input_schema,
-          properties: { ...save.input_schema.properties, replacement: { type: 'integer' } },
+          ...clear.input_schema,
+          properties: { ...clear.input_schema.properties, property: { type: 'integer' } },
         },
       },
     ],
   ],
-  ['puts a tool in an on-demand group', [clear, { ...save, group: { keywords: ['save'] } }]],
+  ['puts a tool in an on-demand group', [{ ...clear, group: { keywords: ['clear'] } }]],
 ])('refuses a newer copy that %s', async (_case, commands) => {
   const { root, file } = project(newer)
   registered = commands
-  await expect(check(root, [clearCall, saveCall])).rejects.toMatchObject({
+  await expect(check(root)).rejects.toMatchObject({
     code: 'EXTENSION_INCOMPATIBLE',
   })
   expect(readCopy(file)).toBe(newer)

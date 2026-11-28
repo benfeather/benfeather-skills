@@ -45,16 +45,6 @@ export const clearCall = {
   name: 'godot_dev_editor_clear_property',
   arguments: { node_path: 'node', property: 'texture' },
 }
-/** A save_scene call, bound to the instance at its node path. */
-export const saveCall = {
-  name: 'godot_dev_editor_save_scene',
-  arguments: {
-    scene: 'res://scene.tscn',
-    node_path: 'node',
-    new_scene: 'res://target.tscn',
-    replacement: 'id',
-  },
-}
 /** A call to a tool the extension doesn't register. */
 export const inspectCall = { name: 'godot_dev_editor_inspect_scene', arguments: {} }
 /** The offline add-on install, which keeps a newer or edited copy. */

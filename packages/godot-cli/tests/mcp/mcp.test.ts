@@ -51,7 +51,7 @@ it('an unknown tool is named', async () => {
 })
 
 it("a call the catalog accepts, or one to godot-dev's extension, goes on to the bridge", async () => {
-  for (const name of ['editor_refresh', 'godot_dev_editor_save_scene']) {
+  for (const name of ['editor_refresh', 'godot_dev_editor_clear_property']) {
     const { code } = await refusal([{ name, arguments: {} }])
     expect(code).not.toBe('INVALID_ARGUMENT')
   }
