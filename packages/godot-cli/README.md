@@ -83,6 +83,9 @@ Use `godot-dev scenario run <name> --out <dir>` to save one run’s screenshots 
 The profile's `extensions` lists modules that add operations and gate steps:
 
 - `godot-dev/<name>` loads one bundled with the tool: `merge` (land a branch through a PR, with its evidence; nobody pushes to a topic branch while it lands, since cleanup deletes its remote copy by name).
+
+The `usage` extension (agent session accounting) was dropped because nothing ran it ([#347](https://github.com/benfeather/dotfiles/issues/347)): read token use from the harness's own usage views.
+
 - A path loads one of the project's own TypeScript modules. It imports `define`, `z` and the helpers it needs from `'godot-dev'` (`outputPath` and `overwriteField` for a file it writes where its caller asks), which godot-dev links into the project's `node_modules/` on first load.
 
 ```ts
