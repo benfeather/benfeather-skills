@@ -14,7 +14,9 @@ function checkoutPinned(source: string, target: string, object: string, path: st
   const gitFolder = initStagedRepo(source, target)
   stagedGit(target, ['rev-parse', '--verify', `${object}^{commit}`], fix)
   writeFileSync(join(gitFolder, 'HEAD'), `${object}\n`)
-  checkoutTree({ source, common, target, tree: object, fix })
+  // A submodule's files keep the times their checkout gave them, which Godot's cache never records,
+  // so Godot md5-checks each.
+  checkoutTree({ source, common, target, tree: object, fix, settle: () => {} })
 }
 
 /** Walks each snapshot repository, checking its links and materialising initialised submodules. */

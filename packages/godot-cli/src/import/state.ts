@@ -13,7 +13,6 @@ import {
   editorPostImportFix,
   type ScriptChange,
 } from './post-import-scripts.ts'
-import { isVouched } from './vouched.ts'
 
 /** Godot's file index, including the version of its format. */
 export const fileIndexPath = '.godot/editor/filesystem_cache10'
@@ -37,11 +36,15 @@ function importedSettings(root: string): Map<string, string> {
   return md5s
 }
 
-/** One scan's checkout, with Godot's file index read once, and only if a .import file needs it. */
+/**
+ * One scan's checkout, with Godot's file index read once, and only if a .import file needs it, and
+ * for a staged tree, the files its content times vouch for (Context's `snapshot`).
+ */
 type Scan = {
   readonly root: string
   readonly cacheRoot: string
   readonly settings: () => Map<string, string>
+  readonly vouched: ReadonlyMap<string, number> | undefined
 }
 
 /** Whether the cache has the outputs for the current sidecar and source bytes. */
@@ -52,16 +55,20 @@ function isStale(scan: Scan, source: string, importText: string): boolean {
   if (imported === undefined) return true
 
   // A staging tool can regenerate the settings without a dest_files list, or preserve their mtime.
-  // Without the index's record of the settings imported, nothing shows they match: the staged
-  // tree's file times come from their content (verify/content-times.ts), not from when they were
-  // written, so no time can stand in.
+  // A staged tree's file times come from their content (verify/content-time.ts), not from when they
+  // were written, so there no time stands in for the index's record of the settings imported, or
+  // shows a source predates its import.
+  const inPlace = scan.vouched === undefined
   const settings = scan.settings().get(source)
-  if (settings !== md5(importText)) return true
-  // Timestamps from a different checkout cannot establish that the source predates its import;
-  // a staged tree's content time can establish that its bytes are the ones imported.
-  if (scan.cacheRoot === scan.root && statSync(join(scan.root, source)).mtimeMs < imported)
+  const since = (path: string) => statSync(join(scan.root, path)).mtimeMs >= imported
+  if (settings === undefined ? !inPlace || since(`${source}.import`) : settings !== md5(importText))
+    return true
+  // Timestamps from a different checkout cannot establish that the source predates its import.
+  if (inPlace && scan.cacheRoot === scan.root && !since(source)) return false
+  // A staged tree's content time can establish that its bytes are the ones imported.
+  const vouched = scan.vouched?.get(source)
+  if (vouched !== undefined && statSync(join(scan.root, source)).mtimeMs === vouched * 1000)
     return false
-  if (isVouched(scan.root, source)) return false
   const cached = /^source_md5="([0-9a-f]+)"/mu.exec(readFileSync(entry, 'utf8'))?.[1]
   return cached !== md5(readFileSync(join(scan.root, source)))
 }
@@ -86,15 +93,27 @@ export function invalidatePrivateImports(project: string, assets: readonly strin
  * The assets Godot would load from a stale import cache (.godot/imported/): each source whose
  * .import file names imported files the cache lacks, or whose bytes or import settings differ from
  * those it imported, as a merge, a pull or an asset rebuilt in place leaves them until the next
- * import. When the cache is from this checkout, only potentially newer sources need hashing.
+ * import. When the cache is this checkout's, only potentially newer sources need hashing; in a
+ * staged tree, only those its content times don't vouch for.
+ *
+ * @param ws - The checkout scanned.
+ * @param against - The project whose import cache is compared, the checkout's own by default, and a
+ *   staged tree's vouched files (Context's `snapshot`), which a checkout in place lacks.
  */
-export function staleImports(ws: Workspace, cacheRoot = ws.root): string[] {
+export function staleImports(
+  ws: Workspace,
+  {
+    cacheRoot = ws.root,
+    vouched,
+  }: Readonly<{ cacheRoot?: string; vouched?: ReadonlyMap<string, number> | undefined }> = {},
+): string[] {
   const memo = new Map<string, boolean>()
   let settings: Map<string, string> | undefined
   const scan = {
     root: ws.root,
     cacheRoot,
     settings: () => (settings ??= importedSettings(cacheRoot)),
+    vouched,
   }
   return files(ws)
     .filter((path) => path.endsWith('.import') && !hiddenFromImport(ws, path, memo))
@@ -129,16 +148,20 @@ export const withScriptSources = (
 
 /**
  * The class cache's drift (classCacheDrift), the changed post-import scripts
- * (changedPostImportScripts) and the stale assets (staleImports) in one scan.
+ * (changedPostImportScripts) and the stale assets (staleImports, given a staged tree's `vouched`)
+ * in one scan.
  */
-export function importCacheDrift(ws: Workspace): ImportDrift {
+export function importCacheDrift(
+  ws: Workspace,
+  vouched?: ReadonlyMap<string, number>,
+): ImportDrift {
   const classDrift = classCacheDrift(ws)
   const scripts = changedPostImportScripts(ws)
   return {
     classDrift,
     classes: classDrift ? driftNames(classDrift) : [],
     scripts,
-    assets: withScriptSources(staleImports(ws), scripts),
+    assets: withScriptSources(staleImports(ws, { vouched }), scripts),
   }
 }
 

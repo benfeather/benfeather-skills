@@ -54,7 +54,8 @@ export function planImport(
   if (cold && seededFrom === undefined)
     return { assets: [], timeoutMs: coldImportTimeoutMs, seededFrom, scripts: [], ...inputs }
   const stale =
-    (seededFrom === undefined ? staleAssets : undefined) ?? staleImports(ctx.ws, project)
+    (seededFrom === undefined ? staleAssets : undefined) ??
+    staleImports(ctx.ws, { cacheRoot: project, vouched: ctx.snapshot?.vouched })
   return {
     assets: withScriptSources(stale, recording),
     timeoutMs: importTimeoutMs,
@@ -177,7 +178,8 @@ async function attemptImport(
 
 /**
  * Runs the private import: puts back .import files an earlier import left invalid, plans the
- * import, and publishes its cache and verified hook records on success.
+ * import, and publishes its cache and verified hook records on success. Under a staged gate, an
+ * import that needed a retry or failed drops the tree's cache (Context's `snapshot`).
  *
  * @param ctx - The operation's context, whose checkout is imported.
  * @param project - The private project's directory.
@@ -193,13 +195,21 @@ export async function runImport(
 ): Promise<ImportRun> {
   // Godot writes .import files through the private project's links.
   const restored = restoreInvalidImports(ctx.ws).length
-  const plan = planImport(ctx, project, staleAssets)
-  const result = await attemptImport(ctx, project, plan)
+  // A staged gate never publishes a cache an attempt failed or was cut short in, or that a copy
+  // left half brought back: its records may be of output Godot never finished.
+  let clean = false
   try {
-    const pending = bringBackImport(ctx.ws, project, plan, filter)
-    return { ...result, plan, pending, restored }
-  } catch (error) {
-    restoreInvalidImports(ctx.ws)
-    throw error
+    const plan = planImport(ctx, project, staleAssets)
+    const result = await attemptImport(ctx, project, plan)
+    try {
+      const pending = bringBackImport(ctx.ws, project, plan, filter)
+      clean = result.attempts === 1
+      return { ...result, plan, pending, restored }
+    } catch (error) {
+      restoreInvalidImports(ctx.ws)
+      throw error
+    }
+  } finally {
+    if (!clean) ctx.snapshot?.dropCache()
   }
 }

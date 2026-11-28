@@ -132,3 +132,26 @@ it.skipIf(!isolation)(
   },
   60_000,
 )
+
+it.skipIf(!isolation)(
+  "under a staged gate, an import that fails drops the tree's cache, and a clean one keeps it",
+  async () => {
+    const dropped: boolean[] = []
+    for (const exitCode of [0, 3]) {
+      const ctx = importing('', exitCode)
+      let drop = false
+      const snapshot = {
+        source: ctx.ws,
+        object: 'tree',
+        vouched: new Map<string, number>(),
+        dropCache: () => {
+          drop = true
+        },
+      }
+      await importProject({ ...ctx, snapshot }).catch(() => null)
+      dropped.push(drop)
+    }
+    expect(dropped).toEqual([false, true])
+  },
+  60_000,
+)

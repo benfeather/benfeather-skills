@@ -5,6 +5,7 @@ import { cleanEnv, type Workspace } from 'dev-runtime'
 
 import { type CheckoutTree, checkoutTree } from './checkout-tree.ts'
 import { initStagedRepo } from './init-staged-repo.ts'
+import { populateStagedSubmodules } from './populate-staged-submodules.ts'
 import { stagedGit } from './staged-git.ts'
 
 /**
@@ -48,13 +49,14 @@ function copyMergeHead(ws: Workspace, gitFolder: string): void {
 }
 
 /**
- * Builds a private checkout of the commit's index and returns the tree it checked out; `settle`
- * runs on its files before its index records them (CheckoutTree).
+ * Builds a private checkout of the commit's index, its initialised submodules populated
+ * (populateStagedSubmodules), and returns the tree it checked out; `settle` runs on its files
+ * before its index records them (CheckoutTree).
  */
 export function buildStagedTree(
   ws: Workspace,
   dir: string,
-  settle?: CheckoutTree['settle'],
+  settle: CheckoutTree['settle'],
 ): string {
   const index = commitIndex(ws, ws.gitRoot ?? ws.root)
   const gitFolder = initStagedRepo(ws.root, dir)
@@ -84,8 +86,9 @@ export function buildStagedTree(
     common: ws.commonDir,
     target: dir,
     tree,
-    ...(settle === undefined ? {} : { settle }),
+    settle,
     fix: 'Fix what git reports: for an LFS object the store lacks, run `git lfs fetch` (godot-dev setup pulls them), then commit again.',
   })
+  populateStagedSubmodules(ws.root, dir)
   return tree
 }

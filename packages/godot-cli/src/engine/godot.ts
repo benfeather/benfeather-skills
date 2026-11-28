@@ -160,12 +160,12 @@ export interface ImportCacheReport {
  */
 export async function ensureImportCache(ctx: Context): Promise<ImportCacheReport | null> {
   requireSetup(ctx.ws)
-  const drift = importCacheDrift(ctx.ws)
+  const drift = importCacheDrift(ctx.ws, ctx.snapshot?.vouched)
   const { classes, scripts, assets } = drift
   if (classes.length === 0 && assets.length === 0) return null
   refuseEditorOwnedCache(ctx.ws, drift)
   await importProject(ctx, assets)
-  const after = importCacheDrift(ctx.ws)
+  const after = importCacheDrift(ctx.ws, ctx.snapshot?.vouched)
   const left = [...after.classes, ...after.assets]
   return {
     imported: true,

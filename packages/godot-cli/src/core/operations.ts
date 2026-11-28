@@ -23,8 +23,27 @@ export { z } from 'zod'
 
 export interface Context {
   readonly ws: Workspace
-  /** The source checkout and immutable Git tree of a staged gate. */
-  readonly snapshot?: Readonly<{ source: Workspace; object: string }>
+  /**
+   * What a staged gate's operations know of the tree they run on: the checkout it snapshots, the
+   * git tree it checked out, the files whose content times vouch for their import records
+   * (content-time.ts), and the call that keeps its import cache from being published.
+   */
+  readonly snapshot?: Readonly<{
+    source: Workspace
+    object: string
+    /**
+     * The whole-second time of each tree file that kept the last gate's, by path: its bytes are
+     * those the cache's records were made against, so they stand without a hash while it keeps that
+     * time.
+     */
+    vouched: ReadonlyMap<string, number>
+    /**
+     * Drops the tree's import cache when the gate ends rather than publishing it as the staged
+     * cache: an import into it failed or was cut short, so a record of a file whose time the next
+     * gate keeps may be of output Godot never finished.
+     */
+    dropCache: () => void
+  }>
   readonly signal: AbortSignal
   readonly env: Readonly<Record<string, string | undefined>>
   readonly job?: Job

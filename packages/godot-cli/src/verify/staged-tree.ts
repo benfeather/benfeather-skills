@@ -4,10 +4,10 @@ import { join, relative } from 'node:path'
 import { alive, processIdentity, type Workspace } from 'dev-runtime'
 
 import { subfolderRefusal, workspace } from '../core/context.ts'
+import type { Context } from '../core/operations.ts'
 import { assertContained } from './assert-contained.ts'
 import { buildStagedTree } from './build-staged-tree.ts'
 import { copyPackages } from './copy-packages.ts'
-import { populateStagedSubmodules } from './populate-staged-submodules.ts'
 import { rehomeStagedOutcome } from './rehome-staged-outcome.ts'
 import { type CacheTurn, stagedCacheTurn } from './staged-cache.ts'
 
@@ -34,10 +34,11 @@ function sweepTrees(base: string): void {
  * Runs the action on a checkout of what the commit records, apart from the working tree: the tree
  * of the hook's index (buildStagedTree), its import cache the staged cache the last gate published
  * (staged-cache.ts) or else seeded from the checkout's, its files' times derived from their content
- * (content-times.ts), and its installed packages copied privately (copyPackages), under the
+ * (content-time.ts), and its installed packages copied privately (copyPackages), under the
  * checkout's state (`staged-tree/`). The working tree is never written, so an edit made during the
- * run stays as it is. The action's result and error name the checkout's paths, not the tree's. Once
- * it ends, however it ends, the tree's import cache is published as the staged cache and the tree
+ * run stays as it is. The action gets the tree and its snapshot, and its result and error name the
+ * checkout's paths, not the tree's. Once it ends, however it ends, the tree's import cache is
+ * published as the staged cache, unless the action dropped it (Context's `snapshot`), and the tree
  * goes; one a killed gate left goes at the next gate.
  *
  * @throws ToolError PROJECT_IN_SUBFOLDER for a project in a subfolder of its repository (out of
@@ -46,7 +47,7 @@ function sweepTrees(base: string): void {
  */
 export async function onStagedTree(
   ws: Workspace,
-  action: (tree: Workspace, object?: string) => Promise<unknown>,
+  action: (tree: Workspace, snapshot?: Context['snapshot']) => Promise<unknown>,
 ): Promise<unknown> {
   if (ws.gitRoot === null) return action(ws)
   const refusal = subfolderRefusal(ws, 'verify --staged')
@@ -58,20 +59,15 @@ export async function onStagedTree(
   const dir = mkdtempSync(join(base, `${process.pid}-${processIdentity(process.pid)}-`))
   let turn: CacheTurn | undefined
   try {
-    return await rehomeStagedOutcome(dir, ws.root, async () => {
+    return await rehomeStagedOutcome(dir, ws.root, () => {
       const cache = (turn = stagedCacheTurn(ws, dir))
       const object = buildStagedTree(ws, dir, cache.settle)
-      populateStagedSubmodules(ws.root, dir)
-      // After the tree's links are checked, so the cache goes through none that leaves it.
+      // After the build checked the tree's links, so the cache goes through none that leaves it.
       cache.place()
       copyPackages(ws.root, dir)
       const tree: Workspace = { ...workspace(dir), ownIndex: true, mainRoot: ws.mainRoot }
-      const release = cache.vouch(tree.root)
-      try {
-        return await action(tree, object)
-      } finally {
-        release()
-      }
+      const { dropCache } = cache
+      return action(tree, { source: ws, object, vouched: cache.vouched(), dropCache })
     })
   } finally {
     turn?.end()

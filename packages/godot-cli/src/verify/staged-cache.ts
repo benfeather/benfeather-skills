@@ -1,5 +1,5 @@
 // The staged gate's own import cache, kept between gates: Godot's cache as the last staged tree left
-// it, and the content times that tree's files had (content-times.ts). Its records are of files a
+// it, and the content times that tree's files had (content-time.ts). Its records are of files a
 // staged tree held, never the working tree's, so a time it vouches for is one the gate gave itself.
 import {
   existsSync,
@@ -14,17 +14,13 @@ import {
 import { dirname, join } from 'node:path'
 
 import { alive, processIdentity, type Workspace } from 'dev-runtime'
+import { z } from 'zod'
 
 import { copyImportCache } from '../import/copy-import-cache.ts'
 import { importCachePaths } from '../import/import-cache-paths.ts'
-import { vouchFor } from '../import/vouched.ts'
 import type { CheckoutTree } from './checkout-tree.ts'
-import {
-  type ContentTime,
-  type ContentTimes,
-  type Stamped,
-  stampContentTimes,
-} from './content-times.ts'
+import type { ContentTime } from './content-time.ts'
+import { stampContentTimes } from './stamp-content-times.ts'
 
 /** Where a checkout keeps its staged cache, under its state. */
 const cacheBase = (ws: Workspace): string => join(ws.state, 'staged-cache')
@@ -45,17 +41,17 @@ function sweep(base: string): void {
   }
 }
 
-/** The content times a manifest lists; none when it is missing or unreadable, so nothing is reused. */
+/** The content times of one tree's files, by path. */
+type ContentTimes = ReadonlyMap<string, ContentTime>
+
+// What publishStagedCache writes: each path's content time.
+const manifest = z.record(z.string(), z.object({ key: z.string(), time: z.number() }).readonly())
+
+/** The content times a manifest lists; none when it is missing or invalid, so nothing is reused. */
 function readManifest(file: string): ContentTimes {
   try {
-    const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'))
-    if (typeof parsed !== 'object' || parsed === null) return new Map()
-    const times = new Map<string, ContentTime>()
-    for (const [path, value] of Object.entries(parsed)) {
-      const { key, time } = (value ?? {}) as Partial<Record<'key' | 'time', unknown>>
-      if (typeof key === 'string' && typeof time === 'number') times.set(path, { key, time })
-    }
-    return times
+    const parsed = manifest.safeParse(JSON.parse(readFileSync(file, 'utf8')))
+    return new Map(parsed.success ? Object.entries(parsed.data) : [])
   } catch {
     return new Map()
   }
@@ -148,14 +144,15 @@ function publishStagedCache(ws: Workspace, dir: string, times: ContentTimes): vo
 /**
  * One gate's turn with the staged cache, each step in this order: `settle` gives the checked-out
  * files their content times against the cache held for the gate (stampContentTimes), `place` puts
- * that cache in the tree, `vouch` vouches for the files that kept their times until its release
- * runs (vouchFor), and `end`, however the gate ended, publishes the tree's cache and lets go of
- * what is still held.
+ * that cache in the tree, `vouched` lists the files that kept their times, and `end`, however the
+ * gate ended, publishes the tree's cache, unless `dropCache` ran, and lets go of what is still
+ * held.
  */
 export type CacheTurn = Readonly<{
-  settle: NonNullable<CheckoutTree['settle']>
+  settle: CheckoutTree['settle']
   place: () => void
-  vouch: (root: string) => () => void
+  vouched: () => ReadonlyMap<string, number>
+  dropCache: () => void
   end: () => void
 }>
 
@@ -163,7 +160,8 @@ export type CacheTurn = Readonly<{
 export function stagedCacheTurn(ws: Workspace, dir: string): CacheTurn {
   const held = holdCache(ws)
   // Until every file has its time, no time vouches for any record.
-  let stamped: Stamped = { given: new Map(), kept: new Map() }
+  let stamped: ReturnType<typeof stampContentTimes> = { given: new Map(), kept: new Map() }
+  let dropped = false
   return {
     settle: (entries, placed) => {
       stamped = stampContentTimes(dir, held, entries, placed)
@@ -171,10 +169,13 @@ export function stagedCacheTurn(ws: Workspace, dir: string): CacheTurn {
     place: () => {
       placeCache(held, dir)
     },
-    vouch: (root) => vouchFor(root, stamped.kept),
+    vouched: () => stamped.kept,
+    dropCache: () => {
+      dropped = true
+    },
     end: () => {
       releaseCache(held)
-      publishStagedCache(ws, dir, stamped.given)
+      if (!dropped) publishStagedCache(ws, dir, stamped.given)
     },
   }
 }

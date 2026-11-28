@@ -18,7 +18,7 @@ export type CheckoutTree = Readonly<{
    * Runs on the checked-out files before the private index records their stat data, given the
    * tree's index entries and the OID of each LFS file placed from its object, by path.
    */
-  settle?: (entries: readonly IndexEntry[], placed: ReadonlyMap<string, string>) => void
+  settle: (entries: readonly IndexEntry[], placed: ReadonlyMap<string, string>) => void
 }>
 
 /**
@@ -44,6 +44,6 @@ export function checkoutTree({ source, common, target, tree, fix, settle }: Chec
   })
   const entries = indexEntries(target)
   const placed = store === undefined ? new Map<string, string>() : placeLfs(target, store, entries)
-  settle?.(entries, placed)
+  settle(entries, placed)
   restatIndex(target)
 }

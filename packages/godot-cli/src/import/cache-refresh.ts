@@ -46,7 +46,10 @@ async function rescan(
  */
 function requireImported(ctx: Context): void {
   const scripts = changedPostImportScripts(ctx.ws)
-  const assets = withScriptSources(staleImports(ctx.ws), scripts)
+  const assets = withScriptSources(
+    staleImports(ctx.ws, { vouched: ctx.snapshot?.vouched }),
+    scripts,
+  )
   refuseStalePostImportScripts({ scripts, assets })
   if (assets.length === 0) return
   throw new ToolError(
@@ -70,7 +73,7 @@ export async function refreshStaleImports(
   classWaitMs = 60_000,
 ): Promise<EditorRescanReport | null> {
   if (editorPids(ctx.ws).length === 0) return null
-  const drift = importCacheDrift(ctx.ws)
+  const drift = importCacheDrift(ctx.ws, ctx.snapshot?.vouched)
   refuseStalePostImportScripts(drift)
   const { classDrift, classes, assets } = drift
   if (classes.length === 0 && assets.length === 0) return null
