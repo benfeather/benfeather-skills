@@ -59,3 +59,19 @@ it.skipIf(!lfs)(
     expect(diff.trace).not.toContain(placed)
   },
 )
+
+it.skipIf(!lfs)(
+  "an LFS extension the checkout's own config names smudges in the tree",
+  async () => {
+    const f = fixture()
+    for (const [key, value] of [
+      ['lfs.extension.rot.clean', 'tr a-z n-za-m'],
+      ['lfs.extension.rot.smudge', 'tr a-z n-za-m'],
+      ['lfs.extension.rot.priority', '0'],
+    ] as const)
+      git(f.ws.root, ['config', '--local', key, value])
+    const staged = lfsFixture(() => f, { 'a.png': 'png bytes\n' })
+    expect(git(staged.ws.root, ['cat-file', '-p', ':a.png'])).toContain('ext-0-rot')
+    expect(await seen(staged.ws, (tree) => held(tree, 'a.png'))).toBe('png bytes\n')
+  },
+)
