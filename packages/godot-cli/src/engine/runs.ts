@@ -2,7 +2,7 @@ import { admit, requireSuccess, runAdmitted, type Admission, type Render } from 
 import { z } from 'zod'
 
 import { config } from '../core/config.ts'
-import { holderName, insideOf, readsImport } from '../core/engine-admission.ts'
+import { holderName, insideOf } from '../core/engine-admission.ts'
 import { engineClaims, type ClaimBasis } from '../core/engine-limits.ts'
 import { privateCommand } from '../core/environment.ts'
 import { define, jobOf, type Context } from '../core/operations.ts'
@@ -26,7 +26,6 @@ function asWrapper<T>(
     render,
     timed: render === 'gpu',
     engines: engineClaims(ctx.ws, 1, { claim: wrapper.claim }),
-    readsImport: readsImport(ctx),
     inside: insideOf(ctx),
   } as const
   return admit(ctx.ws, run, launch)

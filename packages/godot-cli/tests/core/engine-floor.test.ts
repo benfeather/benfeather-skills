@@ -55,7 +55,6 @@ function launchOn<T>(machine: Machine, launch: (waitedMs: number) => Promise<T>)
     {
       operation: 'test',
       engines: engineClaims(ws),
-      readsImport: false,
       inside: engineCaller(rootContext(ws), machine),
     },
     (held) => launch(held.waitedMs),

@@ -10,7 +10,7 @@ import {
 } from 'dev-runtime'
 
 import { config } from '../core/config.ts'
-import { holderName, insideOf, readsImport } from '../core/engine-admission.ts'
+import { holderName, insideOf } from '../core/engine-admission.ts'
 import { privateCommand } from '../core/environment.ts'
 import { type Context, jobOf } from '../core/operations.ts'
 import { scenarioWorker, type ScenarioWork } from '../scenario/copies.ts'
@@ -45,7 +45,6 @@ export async function launchWork(
     operation: holderName(ctx, 'scenario run'),
     render: work.render,
     engines,
-    readsImport: readsImport(ctx),
     inside: insideOf(ctx),
   } as const
   let began = performance.now()

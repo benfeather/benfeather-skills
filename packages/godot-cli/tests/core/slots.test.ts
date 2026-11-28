@@ -189,7 +189,6 @@ it('an admission gives its slots back when its launch fails, and hands its grant
     {
       operation: 'test',
       engines: slotsEngine(2),
-      readsImport: false,
       inside: engineCaller(rootContext(project.ws)),
     },
     (held) => {

@@ -1,7 +1,7 @@
 import { admit, runAdmitted } from 'dev-runtime'
 
 import { config, helperRoot } from '../core/config.ts'
-import { holderName, insideOf, readsImport } from '../core/engine-admission.ts'
+import { holderName, insideOf } from '../core/engine-admission.ts'
 import { assertEngine } from '../core/engine-errors.ts'
 import { engineClaims } from '../core/engine-limits.ts'
 import { privateCommand } from '../core/environment.ts'
@@ -25,7 +25,6 @@ export async function runConfiguredTests(
   const run = {
     operation: holderName(ctx, 'test'),
     engines: engineClaims(ctx.ws),
-    readsImport: readsImport(ctx),
     inside: insideOf(ctx),
   } as const
   const result = await admit(ctx.ws, run, (held) =>

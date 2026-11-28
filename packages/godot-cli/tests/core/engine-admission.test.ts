@@ -169,7 +169,6 @@ function free() {
       render: 'gpu',
       timed: true,
       engines: headlessEngine(f.ws),
-      readsImport: false,
       inside: engineCaller(rootContext(f.ws, { signal: AbortSignal.timeout(2000) })),
     },
     () => Promise.resolve('free'),

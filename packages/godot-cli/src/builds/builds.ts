@@ -5,7 +5,7 @@ import { admit, requireSuccess, runAdmitted, ToolError } from 'dev-runtime'
 import { z } from 'zod'
 
 import { config } from '../core/config.ts'
-import { holderName, insideOf, readsImport } from '../core/engine-admission.ts'
+import { holderName, insideOf } from '../core/engine-admission.ts'
 import { engineClaims } from '../core/engine-limits.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
 import { scratchAdd, scratchRemove } from './worktrees.ts'
@@ -103,7 +103,6 @@ async function exportPreset(ctx: Context, how: ExportRun, preset: ExportPreset):
   const run = {
     operation: holderName(ctx, 'build export'),
     engines: engineClaims(ctx.ws),
-    readsImport: readsImport(ctx),
     inside: insideOf(ctx),
   } as const
   requireSuccess(

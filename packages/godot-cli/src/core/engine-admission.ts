@@ -27,8 +27,9 @@ export const holderName = (ctx: AdmissionContext, fallback: string): string =>
 
 /**
  * Godot-dev's caller for a context: its environment and signal, this machine (else `machine`),
- * engine.slots, its memory floor, and the checkout lease it holds itself, which a GPU wait sets
- * down (never one a parent handed it, which it cannot).
+ * engine.slots, its memory floor, and the checkout lease it holds itself (never one a parent handed
+ * it, which it cannot set down). Its launches read the import cache under that lease, which their
+ * admissions hand down to the godot-dev commands they start, and a GPU wait sets down.
  */
 export function engineCaller(ctx: AdmissionContext, machine: Machine = localMachine()): Caller {
   const { checkout } = ctx
@@ -46,9 +47,6 @@ export function engineCaller(ctx: AdmissionContext, machine: Machine = localMach
 /** What a launch in `ctx` admits inside: the admission it runs in, else its caller. */
 export const insideOf = (ctx: AdmissionContext): Admission | Caller =>
   ctx.admission ?? engineCaller(ctx)
-
-/** Whether a launch in `ctx` reads the import under the checkout lease: an exclusive operation's. */
-export const readsImport = (ctx: AdmissionContext): boolean => ctx.checkout !== undefined
 
 /** `ctx` as a launch holding `held` sees it: its environment, and its admission to nest in. */
 const within = <C extends AdmissionContext>(ctx: C, held: Admission): C => ({
@@ -82,7 +80,6 @@ export function withTurn<C extends AdmissionContext, T>(
       render: turn.render,
       timed: turn.render === 'gpu' && turn.timed === true,
       engines: [],
-      readsImport: readsImport(ctx),
       inside: insideOf(ctx),
     },
     (held) => action(within(ctx, held), held),

@@ -39,7 +39,6 @@ export function admitStarted<T extends StartedProcess>(
   const admission = {
     operation,
     engines: engineClaims(ctx.ws, run.copies, { claim: 'drawn' }),
-    readsImport: false,
     holder: 'started',
     inside: engineCaller({ ...ctx, env }),
   } as const

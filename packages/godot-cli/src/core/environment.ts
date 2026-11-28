@@ -15,7 +15,7 @@ import {
 
 import { config } from './config.ts'
 import { desktopDisplay } from './desktop-display.ts'
-import { holderName, insideOf, readsImport, type AdmissionContext } from './engine-admission.ts'
+import { holderName, insideOf, type AdmissionContext } from './engine-admission.ts'
 import { engineClaims } from './engine-limits.ts'
 import { flakeDir, flakeRef } from './flake.ts'
 import { godotArgs } from './godot-args.ts'
@@ -301,7 +301,6 @@ export async function engine(
     {
       operation: holderName(ctx, 'engine'),
       engines: engineClaims(ws, 1, { claim }),
-      readsImport: readsImport(ctx),
       inside: insideOf(ctx),
     },
     (held) =>
