@@ -37,21 +37,14 @@ export interface JobRecord {
   /** When it was queued for the checkout lease, for a job that waited for it. */
   queuedAt?: string
   finishedAt: string | null
-  /** The checkout's mark when the job began running (`readMark` reads it); older records differ. */
+  /** Its sources' provenance when it began running, as its tool's hook read it; null without one. */
   provenance: unknown
-  /** The checkout's mark when it finished, or what kept it from being taken. */
+  /** Its sources' provenance when it finished, or what kept it from being read. */
   finalProvenance: unknown
+  /** Whether the two provenances differ: its sources changed while it ran. */
   sourceChanged: boolean
-  /**
-   * False when its operation declared it reads no Markdown file, so a doc edited while it ran
-   * leaves its evidence standing; absent otherwise, as in records from before it.
-   */
-  readsMarkdown?: false
   artifacts: readonly string[]
-  artifactHashes: Readonly<Record<string, string>>
   result: unknown
-  /** The checkout the job ran in, when a merge or worktree remove copied it here as that went. */
-  adoptedFrom?: string
   /**
    * While it waits for engine slots or the GPU lease (slots.ts): how many engine slots, whether a
    * launch waits for the GPU, and since when.
@@ -111,13 +104,6 @@ export function jobDirectory(ws: Workspace, id: string): string {
   if (!ws.isWorktree || existsSync(join(own, 'job.json'))) return own
   const main = join(mainJobs(ws), id)
   return existsSync(join(main, 'job.json')) ? main : own
-}
-
-/** A job record's artifact hashes; a record written before they were sealed has none. */
-export function sealedHashes(
-  record: Readonly<{ artifactHashes?: Readonly<Record<string, string>> }>,
-): Readonly<Record<string, string>> {
-  return record.artifactHashes ?? {}
 }
 
 function storedChildren(directory: string): StoredChild[] {

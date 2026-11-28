@@ -35,7 +35,6 @@ function withJob(state: JobRecord['state']) {
     finalProvenance: null,
     sourceChanged: false,
     artifacts: [],
-    artifactHashes: {},
     result: null,
   }
   writeFileSync(join(directory, 'job.json'), JSON.stringify(record))

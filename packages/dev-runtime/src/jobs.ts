@@ -4,10 +4,8 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
-import { artifactHashes } from './artifact-hashes.ts'
 import { jobPoll } from './job-poll.ts'
 import { listJobs, saveJob, type FloorWaiting, type JobRecord } from './job-store.ts'
-import { mark } from './mark.ts'
 import type { PoolKind } from './pool-kind.ts'
 import { processRecord } from './process-record.ts'
 import { ToolError } from './tool-error.ts'
@@ -19,14 +17,22 @@ import type { Workspace } from './workspace.ts'
  */
 export const jobVariable = 'GODOT_DEV_JOB_DIR'
 
-/** How a job starts: queued for its tool's lease, and the tool's pruning of older jobs. */
+/**
+ * How a job starts: queued for its tool's lease, the tool's pruning of older jobs, and the tool's
+ * hooks into its record, which dev-runtime writes but never reads.
+ */
 export interface JobOptions {
-  /** Queued: it waits (for godot-dev's checkout lease) until `begin()`. */
+  /** Queued: it waits (for its tool's lease) until `begin()`. */
   readonly queued?: boolean
   /** Removes older jobs past the tool's retention, given the jobs there were before this one. */
   readonly prune?: (previous: readonly Readonly<JobRecord>[]) => void
-  /** False for a job whose run reads no Markdown file, recorded so its evidence may ignore docs. */
-  readonly readsMarkdown?: boolean
+  /**
+   * The provenance of the job's sources, read as it begins running and as it ends; the record is
+   * sourceChanged when the two differ. Without it the job records none.
+   */
+  readonly provenance?: () => unknown
+  /** The tool's own fields, added to the record as the job finishes, before it is saved. */
+  readonly seal?: (record: Readonly<JobRecord>) => Readonly<Record<string, unknown>>
 }
 
 let dedicated = false
@@ -63,11 +69,13 @@ export class Job {
   private due: () => boolean
   private readonly wrapper = process.env[jobVariable]
   private removedProvenance: unknown
-  /** A queued job waits for the checkout lease, cancellable by its ID, until `begin()`. */
+  private readonly hooks: Pick<JobOptions, 'provenance' | 'seal'>
+  /** A queued job waits for its tool's lease, cancellable by its ID, until `begin()`. */
   readonly ws: Workspace
   constructor(ws: Workspace, operation: string, input: unknown, options: JobOptions = {}) {
     const queued = options.queued ?? false
     this.ws = ws
+    this.hooks = options
     // Interrupted jobs' copies are reaped before this one starts any of its own.
     const previous = listJobs(ws)
     const id = `${new Date().toISOString().replaceAll(/[:.]/gu, '-')}-${randomUUID().slice(0, 8)}`
@@ -84,12 +92,10 @@ export class Job {
       startedAt: new Date().toISOString(),
       ...(queued ? { queuedAt: new Date().toISOString() } : {}),
       finishedAt: null,
-      provenance: mark(ws),
+      provenance: options.provenance?.() ?? null,
       finalProvenance: null,
       sourceChanged: false,
-      ...(options.readsMarkdown === false ? { readsMarkdown: false } : {}),
       artifacts: [],
-      artifactHashes: {},
       result: null,
     }
     this.save()
@@ -111,20 +117,12 @@ export class Job {
   refresh(): void {
     if (this.due()) this.cancel()
   }
-  /** The job holds the checkout lease: it runs from now, on the sources as they are now. */
+  /** The job holds its tool's lease: it runs from now, on the sources as they are now. */
   begin(): void {
     if (this.record.state !== 'queued') return
     this.record.state = 'running'
     this.record.startedAt = new Date().toISOString()
-    this.record.provenance = mark(this.ws)
-    this.save()
-  }
-  /**
-   * The job changed the sources itself (merge's pull): it is judged on them from now, so only a
-   * change made behind its back marks it sourceChanged.
-   */
-  adoptSources(): void {
-    this.record.provenance = mark(this.ws)
+    this.record.provenance = this.hooks.provenance?.() ?? null
     this.save()
   }
   /** Aborted when the job is cancelled; every `run()` the job starts stops with it. */
@@ -164,6 +162,7 @@ export class Job {
    * Marks the job as waiting for the machine's available memory to reach `floor`, until the
    * returned function is called.
    */
+  // fallow-ignore-next-line unused-class-member -- memory-floor.ts calls it through FloorWaiter.job, which Fallow misses once godot-dev subclasses Job
   waitForFloor(floor: Readonly<FloorWaiting>): () => void {
     this.floor = floor
     const since = this.record.waiting?.since ?? new Date().toISOString()
@@ -202,8 +201,9 @@ export class Job {
     saveJob(this.directory, this.record)
   }
   /**
-   * After removing the original checkout, continue writing in the copy of the job's folder. A
-   * failed removal leaves the job writing in its original store.
+   * After removing the original checkout, continue writing in the copy of the job's folder, its
+   * final provenance read before the checkout goes. A failed removal leaves the job writing in its
+   * original store.
    */
   followCopy(directory: string, removeOriginal: () => void): void {
     const original = this.directory
@@ -213,7 +213,6 @@ export class Job {
     running.delete(original)
     this.storeDirectory = directory
     running.set(directory, this)
-    this.record.adoptedFrom = this.ws.root
     this.record.artifacts = this.record.artifacts.map((path) =>
       path === original || path.startsWith(`${original}/`)
         ? directory + path.slice(original.length)
@@ -224,9 +223,9 @@ export class Job {
   }
   private readFinalProvenance(): unknown {
     // Sources that can't be read at the end (a file gone mid-hash) still let the job record its end;
-    // its provenance then differs, so evidence pin refuses the run.
+    // its provenance then differs, so it is sourceChanged.
     try {
-      return mark(this.ws)
+      return this.hooks.provenance?.() ?? null
     } catch (error) {
       return { error: error instanceof Error ? error.message : String(error) }
     }
@@ -237,11 +236,11 @@ export class Job {
     this.record.finalProvenance = this.removedProvenance ?? this.readFinalProvenance()
     this.record.sourceChanged =
       JSON.stringify(this.record.provenance) !== JSON.stringify(this.record.finalProvenance)
-    this.record.artifactHashes = artifactHashes(this.record.artifacts)
     // A cancel request reaches the job, not the caller's signal: its failure is the cancellation.
     this.record.state = this.signal.aborted && state === 'failed' ? 'cancelled' : state
     this.record.result = result
     this.record.finishedAt = new Date().toISOString()
+    Object.assign(this.record, this.hooks.seal?.(this.record))
     this.save()
   }
 }

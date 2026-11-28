@@ -11,13 +11,11 @@ export {
   jobChildren,
   jobDirectory,
   listJobs,
-  sealedHashes,
   settledJob,
   unsettled,
 } from './job-store.ts'
 export type { ChildRecord, JobRecord } from './job-store.ts'
 export { announceJob, launchWorker, markerVariable, startedJob } from './job-worker.ts'
-export { fileHash } from './file-hash.ts'
 export type { Result } from './result.ts'
 
 export {
