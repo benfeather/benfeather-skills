@@ -9,7 +9,7 @@ import { reachOf } from '../../src/change/reach.ts'
 import { selectBesideNames, selectByChange, type Targets } from '../../src/change/select.ts'
 import { assertHolds } from '../../src/core/held-commit.ts'
 import { assertCommitted } from '../../src/extensions/merge/merge-clean.ts'
-import { stagedPaths } from '../../src/verify/staged.ts'
+import { commitPaths } from '../../src/verify/staged.ts'
 import { useFixtures } from '../support/fixtures.ts'
 // oxlint-disable-next-line import/max-dependencies -- change selection is no longer dev-runtime's (#350).
 import { namesFix, refusal } from '../support/refusals.ts'
@@ -95,7 +95,7 @@ const messages: Readonly<Record<string, () => string | Promise<string>>> = {
         tests,
       ),
     ),
-  'stagedPaths: a folder git does not track': () => refusal(() => stagedPaths(untracked())),
+  'commitPaths: a folder git does not track': () => refusal(() => commitPaths(untracked())),
   'assertCommitted: an untracked file in the worktree': () => {
     const f = clean()
     f.write('stray.txt', 'stray\n')

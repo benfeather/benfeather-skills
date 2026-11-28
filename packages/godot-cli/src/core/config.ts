@@ -90,25 +90,6 @@ export const projectConfigSchema = z
     policies: z
       .object({
         names: z.boolean().default(false),
-        docBudgets: z
-          .object({
-            files: z
-              .record(z.string(), z.number().int().positive())
-              .describe(
-                'Each budgeted file or glob, relative to the root, with its budget in tokens (a token is 4 bytes); a glob budgets each file it matches.',
-              ),
-            total: z
-              .number()
-              .int()
-              .positive()
-              .optional()
-              .describe('The budget in tokens of all the budgeted files together. Default: none.'),
-          })
-          .strict()
-          .optional()
-          .describe(
-            'Size budgets for the agent docs: check docs, and the gate, fail each file over its budget and a total over its own. Default: none, no budgets.',
-          ),
       })
       .strict()
       .default({ names: false }),

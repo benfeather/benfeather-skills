@@ -21,17 +21,6 @@ const namedPaths = (changes: readonly PathChange[], kept: boolean): string[] =>
   })
 
 /**
- * The staged paths, read from the index git gives (GIT_INDEX_FILE), which a partial commit (`git
- * commit -- paths`) makes apart from the checkout's. With `kept`, only those the commit adds or
- * changes, leaving out deletions.
- *
- * @throws ToolError from changeSet: NOT_A_CHECKOUT, GIT_FAILED.
- */
-export function stagedPaths(ws: Workspace, kept = false): string[] {
-  return namedPaths(changeSet(ws, { kind: 'staged' }).paths, kept)
-}
-
-/**
  * The paths a commit's gate judges file by file, or undefined when it judges the whole project: the
  * staged paths, and under a merge being committed also those whose text differs from a commit it
  * brings in (the branch's own changes, which have not yet met the incoming side's format and lint

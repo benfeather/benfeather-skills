@@ -1,7 +1,6 @@
 import './checks/bare-load.ts'
 import './checks/scripts.ts'
 import './checks/checks.ts'
-import './checks/doc-budgets.ts'
 import './format/format.ts'
 import './engine/godot.ts'
 import './engine/import-operation.ts'

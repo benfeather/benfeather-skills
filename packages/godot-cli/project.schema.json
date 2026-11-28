@@ -116,32 +116,6 @@
         "names": {
           "default": false,
           "type": "boolean"
-        },
-        "docBudgets": {
-          "description": "Size budgets for the agent docs: check docs, and the gate, fail each file over its budget and a total over its own. Default: none, no budgets.",
-          "type": "object",
-          "properties": {
-            "files": {
-              "type": "object",
-              "propertyNames": {
-                "type": "string"
-              },
-              "additionalProperties": {
-                "type": "integer",
-                "exclusiveMinimum": 0,
-                "maximum": 9007199254740991
-              },
-              "description": "Each budgeted file or glob, relative to the root, with its budget in tokens (a token is 4 bytes); a glob budgets each file it matches."
-            },
-            "total": {
-              "description": "The budget in tokens of all the budgeted files together. Default: none.",
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
-          },
-          "required": ["files"],
-          "additionalProperties": false
         }
       },
       "additionalProperties": false

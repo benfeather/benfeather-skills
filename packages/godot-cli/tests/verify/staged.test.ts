@@ -3,8 +3,8 @@ import { afterEach, expect, it } from 'vitest'
 
 import {
   checkedFiles,
+  commitPaths,
   skipsEngine,
-  stagedPaths,
   stagedSkipsEngine,
 } from '../../src/verify/staged.ts'
 import { fixture } from '../support/fixtures.ts'
@@ -60,14 +60,14 @@ function stagedFixture(paths: Readonly<Record<string, string>>): ReturnType<type
   return f
 }
 
-it('the kept staged paths leave out deletions', () => {
+it('the kept commit paths leave out deletions', () => {
   const f = stagedFixture({ 'a.md': '#', 'b.md': '#' })
   git(f.ws.root, ['commit', '-qm', 'two'])
   f.write('a.md', '# changed')
   git(f.ws.root, ['add', 'a.md'])
   git(f.ws.root, ['rm', '-q', 'b.md'])
-  expect(stagedPaths(f.ws).toSorted()).toEqual(['a.md', 'b.md'])
-  expect(stagedPaths(f.ws, true)).toEqual(['a.md'])
+  expect(commitPaths(f.ws)?.toSorted()).toEqual(['a.md', 'b.md'])
+  expect(commitPaths(f.ws, true)).toEqual(['a.md'])
 })
 
 it('the commit hook checks only the staged files still present; otherwise the selection', () => {
@@ -87,8 +87,8 @@ it('a rename staged through git mv out of what Godot reads runs the Godot steps,
   git(f.ws.root, ['commit', '-qm', 'main'])
   git(f.ws.root, ['mv', 'game/main.gd', 'tools/main.gd'])
   expect(stagedSkipsEngine(f.ws)).toBe(false)
-  expect(stagedPaths(f.ws, true)).toEqual(['tools/main.gd'])
-  expect(stagedPaths(f.ws).toSorted()).toEqual(['game/main.gd', 'tools/main.gd'])
+  expect(commitPaths(f.ws, true)).toEqual(['tools/main.gd'])
+  expect(commitPaths(f.ws)?.toSorted()).toEqual(['game/main.gd', 'tools/main.gd'])
 })
 
 it("a commit of files Godot doesn't load, in a folder it reads, skips the Godot steps", () => {

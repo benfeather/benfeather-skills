@@ -19,12 +19,12 @@ export async function lintScripts(ctx: Context, gd: readonly string[]): Promise<
     )
 }
 
-/** The gate's steps before Godot: lint, then the policies, those of a commit's gate when staged. */
+/** The gate's steps before Godot: lint the given GDScript files, then the policies. */
 export async function sourceSteps(
   ctx: Context,
   step: StepRunner,
-  { gd, staged }: Readonly<{ gd: readonly string[]; staged: boolean }>,
+  gd: readonly string[],
 ): Promise<void> {
   await step('lint', () => lintScripts(ctx, gd))
-  for (const { name, action } of policySteps(ctx, staged)) await step(name, action)
+  for (const { name, action } of policySteps(ctx)) await step(name, action)
 }

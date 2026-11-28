@@ -159,13 +159,9 @@ it('a cloud session installs nothing', () => {
   expect(existsSync(mergeHook)).toBe(false)
 })
 
-function mergeIncoming(doc: string, total?: number) {
+function mergeIncoming(doc: string) {
   const f = mergeFixtures({
-    'godot-dev.json': JSON.stringify({
-      version: 1,
-      devShell: 'none',
-      policies: { docBudgets: { files: { 'incoming.md': 10, 'current.md': 10 }, total } },
-    }),
+    'godot-dev.json': JSON.stringify({ version: 1, devShell: 'none' }),
   })
   const root = f.ws.root
   const base = git(root, ['branch', '--show-current'])
@@ -206,29 +202,16 @@ function mergeIncoming(doc: string, total?: number) {
 }
 
 it('commits a clean merge when the staged gate passes', () => {
-  const { root, before, incoming, exitCode, output } = mergeIncoming(
-    `xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n`,
-  )
+  const { root, before, incoming, exitCode, output } = mergeIncoming('# Incoming\n')
   expect(output).toContain('PASS')
   expect(exitCode).toBe(0)
   expect(git(root, ['rev-parse', 'HEAD^1', 'HEAD^2'])).toBe(`${before}\n${incoming}`)
 })
 
 it('blocks a clean merge when the staged gate fails', () => {
-  const { root, before, exitCode, output } = mergeIncoming(
-    `xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n`,
-  )
-  expect(output).toContain('DOCS_OVER_BUDGET')
-  expect(output).toContain('incoming.md:')
-  expect(exitCode).not.toBe(0)
-  expect(git(root, ['rev-parse', 'HEAD'])).toBe(before)
-})
-
-it('blocks a clean merge whose sides each fit the total but together break it, naming the docs', () => {
-  // Each side's docs fit the total of 14 tokens (10 incoming, 5 current); the merged 15 are over it.
-  const { root, before, exitCode, output } = mergeIncoming(`${'x'.repeat(39)}\n`, 14)
-  expect(output).toMatch(/total: 15 tokens, 1 over its budget of 14, from incoming\.md \d+, /u)
-  expect(output).toContain('Failed: docs.')
+  const { root, before, exitCode, output } = mergeIncoming('# Incoming\n\n[gone](missing.md)\n')
+  expect(output).toContain('LINKS_FAILED')
+  expect(output).toContain('missing.md')
   expect(exitCode).not.toBe(0)
   expect(git(root, ['rev-parse', 'HEAD'])).toBe(before)
 })

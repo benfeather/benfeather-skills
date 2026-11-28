@@ -102,7 +102,7 @@ it('a commit made while a job ran names the files it changed', () => {
 
 it('a job that may read Markdown is refused for a doc edited while it ran', () => {
   const f = setup()
-  const job = passedAcross(f.ws, { operation: 'check docs' }, () => {
+  const job = passedAcross(f.ws, { operation: 'check links' }, () => {
     f.write('README.md', '# Fixture\n\nMore.\n')
   })
   expect(() => pinEvidence(f.ws, [job.record.id])).toThrow('README.md')

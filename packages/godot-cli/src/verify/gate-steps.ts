@@ -26,11 +26,7 @@ export async function gateSteps(
   // Lint, the policies and the project's steps read files Godot never
   // writes, so they run while Godot imports, type-checks and loads; the report lists them first.
   await together([
-    (branch) =>
-      sourceSteps(ctx, branch, {
-        gd: projectScripts(checked),
-        staged: input.staged,
-      }),
+    (branch) => sourceSteps(ctx, branch, projectScripts(checked)),
     (branch) => projectSteps(ctx, branch, pickedSteps(ctx.ws, input)),
     ...(noGodot ? [] : [(branch: StepRunner) => engineSteps(ctx, branch, gd)]),
   ])

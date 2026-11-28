@@ -1,7 +1,4 @@
 import '../../src/registry.ts'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-
 import { renderUsage } from 'citty'
 import { expect, it } from 'vitest'
 import { z } from 'zod'
@@ -18,7 +15,6 @@ const described = [
   'format',
   'format comments',
   'check links',
-  'check docs',
   'check names',
   'check bare-load',
   'assets audit',
@@ -73,13 +69,8 @@ it('engine run says Godot writes the checkout itself, not a private copy', () =>
 })
 
 it("verify's description names every policy step the profile turns on", () => {
-  // Every policy on: the fixture's names, assets and scenarios, and doc budgets.
+  // Every policy on: the fixture's names, assets and scenarios.
   const f = fixture()
-  const profile = JSON.parse(readFileSync(join(f.ws.root, 'godot-dev.json'), 'utf8')) as {
-    policies: Record<string, unknown>
-  }
-  profile.policies['docBudgets'] = { files: { 'README.md': 100 } }
-  f.write('godot-dev.json', JSON.stringify(profile))
   const ctx = { ws: f.ws } as unknown as Context
   const description = defined(operations.get('verify')).description
   for (const { name } of policySteps(ctx))
