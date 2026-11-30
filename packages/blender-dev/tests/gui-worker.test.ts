@@ -38,7 +38,7 @@ describe('the GUI supervisor', () => {
     vi.stubEnv('BLENDER_DEV_GUI_MEMORY_GB', '1')
     vi.stubEnv('FAKE_XVFB', 'fail')
     const failed = await request(blender, scratch())
-    expect(await superviseGui(failed)).toBe(1)
+    expect(await superviseGui(failed, testMachine())).toBe(1)
     expect(JSON.parse(readFileSync(failed.status, 'utf8'))).toMatchObject({
       state: 'failed',
       error: 'DISPLAY_UNAVAILABLE',
@@ -47,7 +47,7 @@ describe('the GUI supervisor', () => {
     vi.stubEnv('FAKE_XVFB', '')
     vi.stubEnv('FAKE_GUI_MODE', 'exit')
     const exits = await request(blender, scratch())
-    expect(await superviseGui(exits)).toBe(1)
+    expect(await superviseGui(exits, testMachine())).toBe(1)
     expect(existsSync(exits.marker)).toBe(true)
     expect(readFileSync(exits.log, 'utf8')).toMatch(/Unable to open a display/u)
   })
