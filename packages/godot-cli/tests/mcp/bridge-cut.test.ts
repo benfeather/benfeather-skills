@@ -5,7 +5,7 @@ import { ToolError, type ProcessResult } from 'dev-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { editorProject } from '../support/editor-project.ts'
-import { humanEditor } from '../support/fakes.ts'
+import { humanEditor, procfs } from '../support/fakes.ts'
 import { inProcess } from '../support/in-process.ts'
 
 /** How the fake relay's process ends: killed before it reports, cancelled, or out of memory. */
@@ -39,7 +39,7 @@ afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
 })
 
-it.each<[ProcessEnd, string]>([
+it.skipIf(!procfs).each<[ProcessEnd, string]>([
   ['killed', 'wrote no report'],
   ['aborted', 'aborted'],
   ['over-memory', 'too much memory'],
