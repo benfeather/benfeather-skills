@@ -128,7 +128,7 @@ export async function bareLoad(ctx: Context, paths: readonly string[]): Promise<
 define({
   name: 'check bare-load',
   description:
-    'Compile the given scripts as a bare `-s` run does before the autoloads exist, naming each that fails with the first-party error at its root. Run it on a -s script (a sweep, a scenario driver) after changing a class it reaches, since `check types` registers the autoloads and passes what a -s script cannot load. With none it skips: GUT loads the tests once the autoloads are up.',
+    'Compile explicitly selected scripts before autoload registration, as raw Godot `-s` or `--check-only` does, and report the first-party error at the root of each failure. Use it for scripts that must support raw startup. Use `check types` for `engine run -- -s` scripts, scenario drivers, and GUT tests, which load after autoload registration. With no scripts it skips.',
   schema: z
     .object({
       files: z
