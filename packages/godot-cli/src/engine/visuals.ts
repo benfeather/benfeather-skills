@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
-import { ToolError, stopGroup, run, requireSuccess } from 'dev-runtime'
+import { ToolError, stopGroup, run, requireSuccess, gpuDriverProblem } from 'dev-runtime'
 import { z } from 'zod'
 
 import { define, type Context } from '../core/operations.ts'
@@ -89,6 +89,10 @@ export async function withDisplay<T>(
 ): Promise<T> {
   if (mode === 'headless') return action(env)
   const driver = vulkanDriver(mode, env)
+  if (mode === 'gpu' && /nvidia/iu.test(basename(driver))) {
+    const problem = gpuDriverProblem()
+    if (problem !== undefined) throw new ToolError('RENDERER_UNAVAILABLE', problem)
+  }
   requireXvfb(env)
   const child = spawn(
     'Xvfb',

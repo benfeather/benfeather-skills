@@ -3,7 +3,7 @@ import type { ProcessOptions, ProcessResult } from 'dev-runtime'
 import { holderName, withTurn } from '../core/engine-admission.ts'
 import { engine } from '../core/environment.ts'
 import type { Context } from '../core/operations.ts'
-import { type Render, withDisplay } from './visuals.ts'
+import { type Render, runOnDisplay } from './display-process.ts'
 
 /** Godot on `args`, drawn as the turn's render asks, in `options.env` (the turn's, added to). */
 export type DrawEngine = (
@@ -30,8 +30,14 @@ export function withEngineTurn<T>(
   const turn = { operation: holderName(ctx, 'engine run'), render, timed }
   return withTurn(ctx, turn, (now) =>
     action(now, (args, options) =>
-      withDisplay(render, options.env, ctx.signal, (drawn) =>
-        engine(now, args, { ...options, env: { ...drawn } }),
+      runOnDisplay(
+        { render, env: options.env, signal: ctx.signal, failPattern: options.failPattern },
+        (drawn, failPattern) =>
+          engine(now, args, {
+            ...options,
+            env: { ...drawn },
+            ...(failPattern ? { failPattern } : {}),
+          }),
       ),
     ),
   )

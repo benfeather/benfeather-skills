@@ -4,13 +4,9 @@ import { dirname, join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
-import {
-  copyCommand,
-  endStops,
-  scenarioWorker,
-  type ScenarioWork,
-} from '../../src/scenario/copies.ts'
+import { copyCommand, scenarioWorker, type ScenarioWork } from '../../src/scenario/copies.ts'
 import { seedPinned } from '../../src/scenario/iteration.ts'
+import { endStops } from '../../src/scenario/verdict.ts'
 import { mixedPeaks } from '../../src/workers/run-memory.ts'
 import { removeWork, work } from '../support/scenario-work.ts'
 

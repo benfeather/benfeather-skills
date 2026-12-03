@@ -1,4 +1,4 @@
-import { gpuPool, listJobs, memoryPool, unsettled, poolReport } from 'dev-runtime'
+import { gpuDriverProblem, gpuPool, listJobs, memoryPool, unsettled, poolReport } from 'dev-runtime'
 
 import { config } from '../core/config.ts'
 import { diskReport } from '../core/disk.ts'
@@ -13,6 +13,7 @@ import { extensionHealth } from './extension-health.ts'
 async function doctor(ctx: Context): Promise<unknown> {
   const found = await capabilities(ctx)
   const editor = editorPids(ctx.ws)
+  const driverProblem = gpuDriverProblem()
   return {
     workspace: ctx.ws,
     capabilities: found,
@@ -34,6 +35,7 @@ async function doctor(ctx: Context): Promise<unknown> {
       })),
     slots: poolReport(ctx.ws, godotPool(ctx.ws)),
     gpu: poolReport(ctx.ws, gpuPool()),
+    gpuDriverProblem: driverProblem ?? null,
     engineMemory: poolReport(ctx.ws, memoryPool()),
     emptyWorktrees: emptyWorktrees(ctx.ws),
     disk: diskReport(ctx.ws),

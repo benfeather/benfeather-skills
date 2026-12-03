@@ -49,6 +49,7 @@ function project() {
     GODOT: fakeEngine(f.ws.root),
     PATH: `${bin}:${process.env['PATH'] ?? ''}`,
     GODOT_DEV_VULKAN_SOFTWARE: join(bin, 'lvp.json'),
+    GODOT_DEV_VULKAN_GPU: join(bin, 'lvp.json'),
   })
   return f
 }
@@ -121,3 +122,21 @@ it.skipIf(!isolation)(
   },
   60_000,
 )
+
+it('an explicit GPU render stops at a software fallback and reports the renderer', async () => {
+  const f = project()
+  const line = 'OpenGL API 4.5 - Compatibility - Using Device: Mesa - llvmpipe'
+  const result = await execute(
+    'render run',
+    { mode: 'gpu', forward: ['sh', '-c', `echo '${line}'; exec sleep 30`], timeout: 5 },
+    f.ws.root,
+  )
+  expect(result.error).toMatchObject({ code: 'RENDERER_UNAVAILABLE' })
+  expect(result.error?.message).toContain(line)
+  const software = await execute(
+    'render run',
+    { mode: 'software', forward: ['sh', '-c', `echo '${line}'`], timeout: 5 },
+    f.ws.root,
+  )
+  expect(software.ok).toBe(true)
+})

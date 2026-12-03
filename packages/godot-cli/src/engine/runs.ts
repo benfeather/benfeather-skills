@@ -100,21 +100,27 @@ define({
   job: true,
   dev: true,
   handler: async (ctx, input) => {
-    const { withDisplay } = await import('./visuals.ts')
+    const { runOnDisplay } = await import('./display-process.ts')
     const { markProvidedDisplay } = await import('./provided-display.ts')
-    return asWrapper(ctx, { operation: 'render run', render: input.mode, claim: 'drawn' }, (held) =>
-      withDisplay(input.mode, held.env, ctx.signal, async (env) =>
+    return asWrapper(
+      ctx,
+      { operation: 'render run', render: input.mode, claim: 'drawn' },
+      async (held) =>
         requireSuccess(
-          await runAdmitted(held, input.forward, {
-            cwd: ctx.ws.root,
-            env: markProvidedDisplay(env),
-            signal: ctx.signal,
-            timeoutMs: input.timeout * 1000,
-            log: jobOf(ctx).log('capture'),
-            wrapper: true,
-          }),
+          await runOnDisplay(
+            { render: input.mode, env: held.env, signal: ctx.signal },
+            (env, failPattern) =>
+              runAdmitted(held, input.forward, {
+                cwd: ctx.ws.root,
+                env: markProvidedDisplay(env),
+                signal: ctx.signal,
+                timeoutMs: input.timeout * 1000,
+                log: jobOf(ctx).log('capture'),
+                wrapper: true,
+                ...(failPattern ? { failPattern } : {}),
+              }),
+          ),
         ),
-      ),
     )
   },
 })

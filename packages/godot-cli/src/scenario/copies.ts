@@ -3,11 +3,11 @@ import { join } from 'node:path'
 import { ToolError, run, waitForLog, type ProcessResult } from 'dev-runtime'
 
 import type { ProjectConfig } from '../core/config.ts'
+import { runOnDisplay, type Environment, type Render } from '../engine/display-process.ts'
 import { compileErrors } from '../engine/godot.ts'
-import { withDisplay, type Environment, type Render } from '../engine/visuals.ts'
 import { lateMarkerMissed, type RecipeView } from './recipes.ts'
 import type { Stall } from './stall.ts'
-import { analyzeCopy, outputOf, type ProcessView } from './verdict.ts'
+import { analyzeCopy, endStops, type ProcessView } from './verdict.ts'
 import { copyFrames, type VideoWork } from './video.ts'
 import { watchStall } from './watch-stall.ts'
 
@@ -124,24 +124,6 @@ export function copyCommand(work: ScenarioWork, executable: string, role = 'host
   ]
 }
 
-/**
- * How a copy's end stops the others: a copy that fails to load a script at once; any other failure
- * after a grace that lets them print their own tallies and errors. A failed headless client of a
- * drawing host stops none, so the host plays on to its end and keeps its later shots and frames,
- * though the run still fails; a pass stops none.
- */
-export function endStops(
-  work: Pick<ScenarioWork, 'headlessClients' | 'render'>,
-  role: string,
-  result: ProcessView,
-): 'now' | 'grace' | 'kept' | 'none' {
-  if (compileErrors.test(outputOf(result))) return 'now'
-  if (result.exitCode === 0 && !result.timedOut) return 'none'
-  return role !== 'host' && work.headlessClients === true && work.render !== 'headless'
-    ? 'kept'
-    : 'grace'
-}
-
 /** A host that never logged its ready line: a start the machine's load starved, or a hung launch. */
 const notReady = (pattern: string, seconds: number): ToolError =>
   new ToolError(
@@ -233,13 +215,14 @@ class CopyGroup {
       ended: false,
       endedAt: 0,
     }
-    const ended = () => {
-      copy.ended = true
-      copy.endedAt = Date.now()
-    }
-    const { signal } = this.controller
-    const launch = () =>
-      withDisplay(copyRender(work, role), this.env, signal, (displayEnv) =>
+    const launch = runOnDisplay(
+      {
+        render: copyRender(work, role),
+        env: this.env,
+        signal: this.controller.signal,
+        failPattern: compileErrors,
+      },
+      (displayEnv, failPattern) =>
         run(copyCommand(work, this.env['GODOT'] ?? work.executable, role), {
           cwd: work.project,
           env: {
@@ -247,24 +230,27 @@ class CopyGroup {
             GODOT_MCP_RUNTIME: '0',
             [work.network.roleEnvironment]: role.startsWith('early') ? 'early' : role,
           },
-          signal,
+          signal: this.controller.signal,
           log: join(work.directory, `${role}.log`),
           // Every copy ends by one deadline, so a late joiner cannot outlive the job's own cap.
           timeoutMs: Math.max(1000, this.cap - Date.now()),
           deadline: () => this.deadline,
-          failPattern: compileErrors,
+          ...(failPattern ? { failPattern } : {}),
           resultOnAbort: true,
         }),
-      )
+    )
     copy.task = (async () => {
       let result: ProcessResult
       try {
-        result = await launch()
+        result = await launch
       } catch (error) {
-        ended()
+        if (error instanceof ToolError && error.code === 'RENDERER_UNAVAILABLE')
+          this.stopOthers(role)
         throw error
+      } finally {
+        copy.ended = true
+        copy.endedAt = Date.now()
       }
-      ended()
       this.ended(role, result)
       return result
     })()
@@ -294,7 +280,8 @@ class CopyGroup {
       }, 30_000)
   }
 
-  private stopOthers(): void {
+  private stopOthers(role?: string): void {
+    this.failed ??= role
     this.stoppedAt ??= Date.now()
     this.controller.abort()
   }

@@ -1,6 +1,8 @@
 import { fullOutput, type ProcessResult } from 'dev-runtime'
 
 import { engineErrors } from '../core/engine-errors.ts'
+import { compileErrors } from '../engine/godot.ts'
+import type { ScenarioWork } from './copies.ts'
 
 /** A process's result, as a report reads it. */
 export type ProcessView = Readonly<Omit<ProcessResult, 'command'>> & {
@@ -23,7 +25,7 @@ export interface CopyReport {
 }
 
 /** FullOutput of a readonly result. */
-export const outputOf = (result: ProcessView): string =>
+const outputOf = (result: ProcessView): string =>
   fullOutput({ ...result, command: [...result.command] })
 
 /**
@@ -74,4 +76,22 @@ export function analyzeCopy(result: ProcessView, seedPattern?: string): unknown 
       )
       .slice(0, 12),
   }
+}
+
+/**
+ * How a copy's end stops the others: a copy that fails to load a script at once; any other failure
+ * after a grace that lets them print their own tallies and errors. A failed headless client of a
+ * drawing host stops none, so the host plays on to its end and keeps its later shots and frames,
+ * though the run still fails; a pass stops none.
+ */
+export function endStops(
+  work: Pick<ScenarioWork, 'headlessClients' | 'render'>,
+  role: string,
+  result: ProcessView,
+): 'now' | 'grace' | 'kept' | 'none' {
+  if (compileErrors.test(outputOf(result))) return 'now'
+  if (result.exitCode === 0 && !result.timedOut) return 'none'
+  return role !== 'host' && work.headlessClients === true && work.render !== 'headless'
+    ? 'kept'
+    : 'grace'
 }
