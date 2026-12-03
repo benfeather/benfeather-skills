@@ -29,6 +29,20 @@ it('a profile without the name and scenario policies runs the profile, links and
   expect(policySteps(ctx).map((s) => s.name)).toEqual(['profile', 'links', 'assets'])
 })
 
+it.each([
+  { policies: { links: false }, expected: ['profile', 'assets'] },
+  { policies: { assets: false }, expected: ['profile', 'links'] },
+  { policies: { links: false, assets: false }, expected: ['profile'] },
+])('the gate honours policy overrides $policies', ({ policies, expected }) => {
+  const f = fixture()
+  fixtures.push(f)
+  f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', policies }))
+  const ctx = { ws: f.ws, env: process.env, signal: new AbortController().signal }
+  const steps = policySteps(ctx)
+  expect(steps.map((step) => step.name)).toEqual(expected)
+  expect(defined(steps.find((step) => step.name === 'profile')).action()).toBeNull()
+})
+
 it("the gate's engine steps play no Godot test or scenario: those run on demand", async () => {
   const f = fixture()
   fixtures.push(f)

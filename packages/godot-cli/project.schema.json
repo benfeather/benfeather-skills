@@ -109,12 +109,24 @@
     },
     "policies": {
       "default": {
-        "names": false
+        "names": false,
+        "links": true,
+        "assets": true
       },
       "type": "object",
       "properties": {
         "names": {
           "default": false,
+          "type": "boolean"
+        },
+        "links": {
+          "default": true,
+          "description": "Run the Markdown link check during verify.",
+          "type": "boolean"
+        },
+        "assets": {
+          "default": true,
+          "description": "Run the 3D texture import audit during verify.",
           "type": "boolean"
         }
       },

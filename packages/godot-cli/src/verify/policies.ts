@@ -18,20 +18,17 @@ function links(ctx: Context): unknown {
   return failOn(problems, 'LINKS_FAILED', advice.links)
 }
 
-/**
- * The gate's policy steps the profile turns on, by name: names, links and the 3D textures' imports
- * (always) and the scenarios' recipes.
- */
+/** The gate's profile validation and the policy steps enabled by the profile. */
 export function policySteps(ctx: Context): { name: string; action: () => unknown }[] {
-  const { policies } = config(ctx.ws)
+  const { policies, scenarios } = config(ctx.ws)
   return [
     ...(policies.names
       ? [{ name: 'names', action: () => failOn(checkNames(ctx.ws), 'NAMES_FAILED', advice.names) }]
       : []),
     // Other operations ignore a key their toolkit doesn't know, with a warning; the gate fails it.
     { name: 'profile', action: () => (config(ctx.ws, true), null) },
-    { name: 'links', action: () => links(ctx) },
-    ...(config(ctx.ws).scenarios
+    ...(policies.links ? [{ name: 'links', action: () => links(ctx) }] : []),
+    ...(scenarios
       ? [
           {
             name: 'scenarios',
@@ -40,9 +37,13 @@ export function policySteps(ctx: Context): { name: string; action: () => unknown
           },
         ]
       : []),
-    {
-      name: 'assets',
-      action: () => failOn(textureAudit(ctx.ws), 'ASSETS_FAILED', advice.assets),
-    },
+    ...(policies.assets
+      ? [
+          {
+            name: 'assets',
+            action: () => failOn(textureAudit(ctx.ws), 'ASSETS_FAILED', advice.assets),
+          },
+        ]
+      : []),
   ]
 }

@@ -90,9 +90,14 @@ export const projectConfigSchema = z
     policies: z
       .object({
         names: z.boolean().default(false),
+        links: z.boolean().default(true).describe('Run the Markdown link check during verify.'),
+        assets: z
+          .boolean()
+          .default(true)
+          .describe('Run the 3D texture import audit during verify.'),
       })
       .strict()
-      .default({ names: false }),
+      .default({ names: false, links: true, assets: true }),
     tests: z
       .object({
         directory: z

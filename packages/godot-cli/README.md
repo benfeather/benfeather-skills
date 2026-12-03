@@ -99,6 +99,8 @@ A `godot-dev.json` beside `project.godot` is optional; `godot-dev init` writes o
 
 Scenarios (multi-copy runs of the game), the naming policy and the editor ownership rules are opt-in fields of the profile.
 
+`verify` and the commit hooks check Markdown links and 3D texture imports by default. Set `policies.links` or `policies.assets` to `false` to skip the corresponding step. Run `godot-dev check links` and `godot-dev assets audit` on demand with any profile.
+
 The doc budgets (`policies.docBudgets`, `check docs` and the gate's `docs` step, which failed `DOCS_OVER_BUDGET`) were dropped: they tripped agents over a few tokens and kept no doc shorter. Keep docs short by review; no tool checks their size. A profile that still sets the key fails like any unknown key.
 
 Use `godot-dev scenario run <name> --out <dir>` to save one run’s screenshots directly in `<dir>`, an output folder (see [Outputs](#outputs)). With several scenarios or `--repeat` above 1, each run writes into `<dir>/<scenario>_<iteration>/`, starting at 1 as in the job logs. The result lists each run’s shot folder.
