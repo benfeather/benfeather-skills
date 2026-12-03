@@ -6,6 +6,7 @@ extends SceneTree
 ## not added to the tree, so no node's _ready runs.
 
 const GodotDevCommon := preload("res://godot_dev_tools/rig_common.gd")
+const GodotDevFootHeight := preload("res://godot_dev_tools/foot_height.gd")
 const GodotDevClipDiff := preload("res://godot_dev_tools/clip_diff.gd")
 
 ## Bones taken as a clip's root, in order, when the job names none (matched without case).
@@ -68,6 +69,10 @@ func _chosen(clips: Dictionary, job: Dictionary) -> Dictionary:
 
 func _report(clips: Dictionary, job: Dictionary, skeleton_roots: Array[String]) -> Array:
 	var found: Array = []
+	var body := String(job.get("body", ""))
+	var feet: RefCounted
+	if not body.is_empty():
+		feet = GodotDevFootHeight.new(body, String(job.get("footBone", "*foot*,*toe*")))
 	var chosen := _chosen(clips, job)
 	for key: String in chosen:
 		var animation: Animation = chosen[key]
@@ -95,6 +100,8 @@ func _report(clips: Dictionary, job: Dictionary, skeleton_roots: Array[String]) 
 		}
 		if bool(job.get("detail", false)):
 			clip.trackList = tracks
+		if feet != null:
+			clip.footHeight = feet.measure(animation)
 		found.append(clip)
 	return found
 
@@ -105,13 +112,7 @@ func _bone_matches(animation: Animation, track: int, filter: String) -> bool:
 	var subject: String = (
 		path.get_concatenated_subnames() if path.get_subname_count() > 0 else String(path)
 	)
-	if filter.is_empty():
-		return true
-	var patterns := filter.trim_prefix("{").trim_suffix("}").split(",")
-	for pattern: String in patterns:
-		if GodotDevCommon.matches(subject, pattern.strip_edges()):
-			return true
-	return false
+	return GodotDevCommon.matches_bone(subject, filter)
 
 
 func _track(animation: Animation, track: int) -> Dictionary:

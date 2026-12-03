@@ -63,3 +63,37 @@ it.skipIf(!canRun)(
   },
   120_000,
 )
+
+// LeftFoot rises by 2 units. Its two vertices at Y=-1 follow 75% of that motion,
+// and the scene root adds 3. The lower, Hips-weighted vertex must be excluded.
+const lift = `[gd_resource type="Animation" format=3]
+
+[resource]
+length = 1.0
+tracks/0/type = "position_3d"
+tracks/0/path = NodePath("SourceSkeleton:LeftFoot")
+tracks/0/keys = PackedFloat32Array(0, 1, 0, 1, 0, 1, 1, 0, 3, 0)
+`
+
+it.skipIf(!canRun).each([
+  [{}, { minY: 2, maxY: 3.5, minAt: 0, samples: 31 }],
+  [{ footBone: 'NoMatch' }, { unavailable: 'no skinned mesh vertices match foot bones NoMatch' }],
+])(
+  'samples weighted foot mesh height with %o',
+  async (options, expected) => {
+    const body = await Bun.file(new URL('./fixtures/foot-body.tscn', import.meta.url)).text()
+    const f = fixtures({
+      'project.godot': 'config_version=5\n',
+      'lift.tres': lift,
+      'body.tscn': body,
+    })
+    const result = await execute(
+      'scene clips',
+      { scene: 'lift.tres', body: 'body.tscn', ...options },
+      f.ws.root,
+    )
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({ clips: [{ footHeight: expected }] })
+  },
+  120_000,
+)

@@ -17,6 +17,8 @@ export type ClipsJob = Readonly<{
   rootBone: string
   other: string
   top: number
+  body?: string
+  footBone?: string
 }>
 
 /**
@@ -81,7 +83,7 @@ define({
 
 define({
   name: 'scene clips',
-  description: `List the animation clips of a scene (each AnimationPlayer's libraries), an AnimationLibrary or an Animation: per clip its length, loop mode, step, tracks by type, and its root bone's travel (start, end, ground distance, farthest from start, turn about Y), the root bone being rootBone, else the first of root, hips, pelvis or the skeleton's parentless bone with a position track. clip keeps the clips whose name (library/clip) matches a glob; with clip or bone, it also lists each track (path, type, keys, interpolation, first and last key time and value, rotations in Euler degrees), bone keeping the tracks on matching bones. Each listed rotation track reports swingDegrees, the maximum shortest-arc angle from its first key to any stored key. diff compares with another scene or library: clips paired by name (or the only clip of each), the tracks only one side has, and the top transform tracks that differ most (metres, or degrees for rotation) and when. Use it instead of a script that reads tracks or compares clips. ${loadNote}`,
+  description: `List the animation clips of a scene (each AnimationPlayer's libraries), an AnimationLibrary or an Animation: per clip its length, loop mode, step, tracks by type, and its root bone's travel (start, end, ground distance, farthest from start, turn about Y), the root bone being rootBone, else the first of root, hips, pelvis or the skeleton's parentless bone with a position track. clip keeps the clips whose name (library/clip) matches a glob; with clip or bone, it also lists each track (path, type, keys, interpolation, first and last key time and value, rotations in Euler degrees), bone keeping the tracks on matching bones. Each listed rotation track reports swingDegrees, the maximum shortest-arc angle from its first key to any stored key. body samples the lowest skinned foot mesh vertex at 31 evenly spaced times, using raw bone transform tracks and the supplied body scene. diff compares with another scene or library: clips paired by name (or the only clip of each), the tracks only one side has, and the top transform tracks that differ most (metres, or degrees for rotation) and when. Use it instead of a script that reads tracks or compares clips. ${loadNote}`,
   schema: z
     .object({
       scene: z
@@ -99,6 +101,12 @@ define({
         .string()
         .optional()
         .describe('The bone whose travel to report; root, hips or pelvis unless given.'),
+      body: z.string().optional().describe('A skinned body scene on which to sample foot height.'),
+      footBone: z
+        .string()
+        .min(1)
+        .optional()
+        .describe('Foot bone globs for --body. Defaults to *foot*,*toe*.'),
       diff: z.string().optional().describe('Another scene or library to compare the clips with.'),
       top: z.coerce
         .number()
@@ -119,7 +127,11 @@ define({
   handler: async (ctx, input) => {
     const scene = scenePath(ctx, input.scene)
     const other = input.diff === undefined ? '' : scenePath(ctx, input.diff)
-    const job = clipsJob(scene, other, input)
+    const job: ClipsJob = {
+      ...clipsJob(scene, other, input),
+      ...(input.body === undefined ? {} : { body: scenePath(ctx, input.body) }),
+      ...(input.footBone === undefined ? {} : { footBone: input.footBone }),
+    }
     const staged = await runJob(ctx, 'inspect_clips.gd', job, {
       render: 'headless',
       timeout: input.timeout,
@@ -127,7 +139,12 @@ define({
     })
     requireStage(staged, 'SCENE_CLIPS_FAILED', `scene clips ${scene}`)
     const { ok: _ok, error: _error, ...clips } = staged.outcome
-    return { scene, other: job.other, ...(clips as ClipsOutcome) }
+    return {
+      scene,
+      other: job.other,
+      ...(job.body === undefined ? {} : { body: job.body }),
+      ...(clips as ClipsOutcome),
+    }
   },
   text: (data) => clipsText(data as ClipsOutcome & { scene: string; other: string }),
 })

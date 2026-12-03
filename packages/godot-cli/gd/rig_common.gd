@@ -120,3 +120,14 @@ static func show(value: Variant) -> String:
 ## Whether name matches a filter: empty passes all, else a glob such as *Hand*.
 static func matches(name: String, filter: String) -> bool:
 	return filter.is_empty() or name.matchn(filter)
+
+
+## Whether a bone matches a glob or a comma-separated list of globs.
+static func matches_bone(subject: String, filter: String) -> bool:
+	if matches(subject, filter):
+		return true
+	var patterns := filter.trim_prefix("{").trim_suffix("}").split(",")
+	for pattern: String in patterns:
+		if subject.matchn(pattern.strip_edges()):
+			return true
+	return false
