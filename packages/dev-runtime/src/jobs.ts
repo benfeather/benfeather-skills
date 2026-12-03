@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
+import { readCancelRequest, ShutdownError } from './job-cancellation.ts'
 import { jobPoll } from './job-poll.ts'
 import { listJobs, saveJob, type FloorWaiting, type JobRecord } from './job-store.ts'
 import type { PoolKind } from './pool-kind.ts'
@@ -66,7 +67,7 @@ export class Job {
   private readonly controller = new AbortController()
   private readonly poll: ReturnType<typeof setInterval>
   /** Whether the job should cancel: asked to, or the job it was started inside has ended. */
-  private due: () => boolean
+  private due: ReturnType<typeof jobPoll>
   private readonly wrapper = process.env[jobVariable]
   private removedProvenance: unknown
   private readonly hooks: Pick<JobOptions, 'provenance' | 'seal'>
@@ -115,7 +116,10 @@ export class Job {
    * heartbeat.
    */
   refresh(): void {
-    if (this.due()) this.cancel()
+    const cause = this.due()
+    if (cause === undefined) return
+    this.record.cancellation ??= { kind: cause }
+    this.cancel()
   }
   /** The job holds its tool's lease: it runs from now, on the sources as they are now. */
   begin(): void {
@@ -236,7 +240,8 @@ export class Job {
       return { error: error instanceof Error ? error.message : String(error) }
     }
   }
-  finish(state: JobRecord['state'], result: unknown): void {
+  finish(state: JobRecord['state'], result: unknown, signal?: AbortSignal): void {
+    this.refresh()
     clearInterval(this.poll)
     running.delete(this.directory)
     this.record.finalProvenance = this.removedProvenance ?? this.readFinalProvenance()
@@ -244,9 +249,14 @@ export class Job {
       JSON.stringify(this.record.provenance) !== JSON.stringify(this.record.finalProvenance)
     // A cancel request reaches the job, not the caller's signal: its failure is the cancellation.
     this.record.state = this.signal.aborted && state === 'failed' ? 'cancelled' : state
+    const reason: unknown = signal?.reason
+    if (reason instanceof ShutdownError) this.record.cancellation = reason.shutdown
+    if (this.record.state === 'cancelled') this.record.cancellation ??= { kind: 'unknown' }
     this.record.result = result
     this.record.finishedAt = new Date().toISOString()
     Object.assign(this.record, this.hooks.seal?.(this.record))
+    const requested = readCancelRequest(this.directory)
+    if (requested !== undefined) this.record.cancelRequest = requested
     this.save()
   }
 }

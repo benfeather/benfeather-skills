@@ -1,19 +1,14 @@
 // Cancelling a job from any process: through its owner where it can, its process groups directly
 // where the owner doesn't settle it, and saying so where it can see neither (another pid namespace).
 
-import { cancelRequest } from './cancel-request.ts'
 import { heartbeatTiming } from './heartbeat.ts'
-import {
-  inspectJob,
-  jobChildren,
-  jobDirectory,
-  signalChildren,
-  unsettled,
-  type JobRecord,
-} from './job-store.ts'
+import { cancelRequest } from './job-cancellation.ts'
+import { signalChildren } from './job-children.ts'
+import { inspectJob, jobChildren, jobDirectory, unsettled, type JobRecord } from './job-store.ts'
 import { runningJob } from './jobs.ts'
 import { atomicJson } from './json-file.ts'
 import { observable } from './observable.ts'
+import { pidNamespace } from './pid-namespace.ts'
 import { alive } from './process-identity.ts'
 import type { Workspace } from './workspace.ts'
 
@@ -59,14 +54,13 @@ export async function cancelJob(ws: Workspace, id: string, waitMs = 10_000): Pro
   if (!unsettled(job)) return withGaps(ws, job)
   const directory = jobDirectory(ws, id)
   const local = runningJob(directory)
-  if (local === undefined) {
-    atomicJson(cancelRequest(directory), {
-      requestedAt: new Date().toISOString(),
-      pid: process.pid,
-    })
-    if (job.dedicated === true && observable(job) && alive(job.pid, job.identity))
-      process.kill(job.pid, 'SIGTERM')
-  } else local.cancel()
+  atomicJson(cancelRequest(directory), {
+    requestedAt: new Date().toISOString(),
+    pid: process.pid,
+    namespace: pidNamespace(),
+  })
+  if (local === undefined) signalWorker(job)
+  else local.refresh()
   const { staleMs, beatMs } = heartbeatTiming
   const deadline = Date.now() + (observable(job) ? waitMs : Math.max(waitMs, staleMs + beatMs))
   let current = inspectJob(ws, id)
@@ -76,8 +70,18 @@ export async function cancelJob(ws: Workspace, id: string, waitMs = 10_000): Pro
     })
     current = inspectJob(ws, id)
   }
-  if (unsettled(current)) signalChildren(ws, id, 'SIGTERM')
+  if (unsettled(current)) signalChildren(directory, 'SIGTERM')
   return withGaps(ws, current)
+}
+
+function signalWorker(job: Readonly<JobRecord>): void {
+  if (job.dedicated !== true || !observable(job) || !alive(job.pid, job.identity)) return
+  try {
+    process.kill(job.pid, 'SIGTERM')
+  } catch (error) {
+    // Settlement can let the worker exit after the liveness check.
+    if (!(error instanceof Error && 'code' in error && error.code === 'ESRCH')) throw error
+  }
 }
 
 function withGaps(ws: Workspace, job: Readonly<JobRecord>): CancelledJob {

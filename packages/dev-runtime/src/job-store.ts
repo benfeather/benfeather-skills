@@ -5,11 +5,11 @@ import { existsSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 import { inMemoryClaim } from './admission-record.ts'
-import { publishJobLink, readJobLink, type ChildJobLink } from './job-link.ts'
+import { readCancelRequest, type CancelRequest, type JobCancellation } from './job-cancellation.ts'
+import { readJobChildren, signalChildren, type ChildRecord } from './job-children.ts'
+import { publishJobLink } from './job-link.ts'
 import { atomicJson, readJson } from './json-file.ts'
-import { observable } from './observable.ts'
 import { ownerGone } from './owner-gone.ts'
-import { alive } from './process-identity.ts'
 import { ToolError } from './tool-error.ts'
 import type { Workspace } from './workspace.ts'
 
@@ -45,6 +45,10 @@ export interface JobRecord {
   sourceChanged: boolean
   artifacts: readonly string[]
   result: unknown
+  /** The cancellation observed by the owner, when it could record one. */
+  cancellation?: JobCancellation
+  /** A separate stop request, which can race with the owner's final write. */
+  cancelRequest?: CancelRequest
   /**
    * While it waits for engine slots or the GPU lease (slots.ts): how many engine slots, whether a
    * launch waits for the GPU, and since when.
@@ -78,20 +82,6 @@ export function saveJob(directory: string, record: Readonly<JobRecord>): void {
 export const unsettled = (job: Readonly<Pick<JobRecord, 'state'>>): boolean =>
   job.state === 'queued' || job.state === 'running'
 
-/** One process group a job started, written by whichever process started it. */
-export type ChildRecord = Partial<ChildJobLink> & {
-  readonly pid: number
-  /** The group the child leads; signalling it reaches every descendant that stayed in it. */
-  readonly pgid: number
-  readonly identity: string
-  readonly active: boolean
-  readonly command?: readonly string[]
-  /** The pid namespace `pid` was recorded in; absent in records written before it. */
-  readonly namespace?: string
-}
-
-type StoredChild = ChildRecord & { readonly marker?: string }
-
 /** The main checkout's jobs folder, which keeps the jobs of worktrees since removed. */
 const mainJobs = (ws: Workspace) => join(ws.mainRoot, relative(ws.root, ws.state), 'jobs')
 
@@ -106,59 +96,9 @@ export function jobDirectory(ws: Workspace, id: string): string {
   return existsSync(join(main, 'job.json')) ? main : own
 }
 
-function storedChildren(directory: string): StoredChild[] {
-  if (!existsSync(directory)) return []
-  return readdirSync(directory)
-    .filter((name) => name.endsWith('.json'))
-    .flatMap((name) => {
-      try {
-        const child = readJson<Omit<StoredChild, 'pgid'> & { pgid?: number }>(join(directory, name))
-        return [{ ...child, pgid: child.pgid ?? child.pid }]
-      } catch {
-        // A record mid-write is skipped; its writer still owns the child.
-        return []
-      }
-    })
-}
-
 /** The process groups a job started, with any nested jobs they registered. */
 export function jobChildren(ws: Workspace, id: string): ChildRecord[] {
-  const directory = join(jobDirectory(ws, id), 'children')
-  return storedChildren(directory).map(({ marker, ...child }) => ({
-    ...child,
-    ...readJobLink(directory, marker),
-  }))
-}
-
-/** Signals a live child's process group; false when it had already exited. */
-function signalGroup(child: ChildRecord, signal: NodeJS.Signals): boolean {
-  if (!alive(child.pid, child.identity)) return false
-  try {
-    process.kill(process.platform === 'win32' ? child.pid : -child.pgid, signal)
-    return true
-  } catch {
-    // Already exited.
-    return false
-  }
-}
-
-/**
- * Signals each live process group the job still owns; SIGKILL also retires their records. Groups
- * this process can't observe are left, records and all, for a cancel from where they run.
- */
-export function signalChildren(ws: Workspace, id: string, signal: NodeJS.Signals): number {
-  let signalled = 0
-  const directory = join(jobDirectory(ws, id), 'children')
-  for (const child of storedChildren(directory).filter((c) => c.active && observable(c))) {
-    if (signalGroup(child, signal)) signalled++
-    if (signal === 'SIGKILL')
-      atomicJson(join(directory, `${child.pid}.json`), {
-        ...child,
-        ...readJobLink(directory, child.marker),
-        active: false,
-      })
-  }
-  return signalled
+  return readJobChildren(jobDirectory(ws, id))
 }
 
 /**
@@ -168,10 +108,11 @@ export function signalChildren(ws: Workspace, id: string, signal: NodeJS.Signals
  */
 export function inspectJob(ws: Workspace, id: string): JobRecord {
   if (!/^[a-zA-Z0-9_.-]+$/u.test(id)) throw new ToolError('INVALID_JOB_ID', 'Invalid job ID.')
-  const path = join(jobDirectory(ws, id), 'job.json')
+  const directory = jobDirectory(ws, id)
+  const path = join(directory, 'job.json')
   if (!existsSync(path)) throw new ToolError('JOB_NOT_FOUND', `No job ${id}`)
   let job = readJson<JobRecord>(path)
-  if (unsettled(job) && ownerGone(jobDirectory(ws, id), job, { glance: true })) {
+  if (unsettled(job) && ownerGone(directory, job, { glance: true })) {
     job = readJson<JobRecord>(path)
     if (unsettled(job)) {
       job.state = 'interrupted'
@@ -180,8 +121,10 @@ export function inspectJob(ws: Workspace, id: string): JobRecord {
     }
   }
   // Copies outlive a supervisor that was SIGKILLed; reap them whenever the job is looked at.
-  if (job.state === 'interrupted') signalChildren(ws, id, 'SIGKILL')
-  return job
+  if (job.state === 'interrupted') signalChildren(directory, 'SIGKILL')
+  // The requester writes separately, so the owner's last save cannot erase a racing request.
+  const requested = readCancelRequest(directory)
+  return requested === undefined ? job : { ...job, cancelRequest: requested }
 }
 
 /**

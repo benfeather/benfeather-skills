@@ -3,7 +3,7 @@
 import { existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { cancelRequest } from './cancel-request.ts'
+import { cancelRequest } from './job-cancellation.ts'
 import { unsettled, type JobRecord } from './job-store.ts'
 import { readJson } from './json-file.ts'
 import { ownerGone } from './owner-gone.ts'

@@ -14,7 +14,8 @@ export {
   settledJob,
   unsettled,
 } from './job-store.ts'
-export type { ChildRecord, JobRecord } from './job-store.ts'
+export type { ChildRecord } from './job-children.ts'
+export type { JobRecord } from './job-store.ts'
 export { announceJob, launchWorker, markerVariable, startedJob } from './job-worker.ts'
 export type { Result } from './result.ts'
 

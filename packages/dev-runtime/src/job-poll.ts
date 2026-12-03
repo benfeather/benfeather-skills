@@ -4,21 +4,21 @@
 import { existsSync, writeFileSync } from 'node:fs'
 
 import { stampText } from './beat-stamp.ts'
-import { cancelRequest } from './cancel-request.ts'
 import { heartbeatTiming } from './heartbeat.ts'
+import { cancelRequest } from './job-cancellation.ts'
 import { jobHeartbeat } from './job-heartbeat.ts'
 import { wrapperEnded } from './wrapper-ended.ts'
 
 /**
- * Starts the job in `directory`'s heartbeat, and returns the check its owner polls: true once a
- * cancel request waits, or the job `wrapper` (the folder of the job it was started inside, if any)
- * has ended. Each check also beats the heartbeat when one is due, stamping it (beatStamp).
+ * Starts the job in `directory`'s heartbeat, and returns the check its owner polls: the cause once
+ * a cancel request waits, or the job `wrapper` (the folder of the job it was started inside, if
+ * any) has ended. Each check also beats the heartbeat when one is due, stamping it (beatStamp).
  */
 export function jobPoll(
   directory: string,
   wrapper: string | undefined,
   now: () => number = Date.now,
-): () => boolean {
+): () => 'job-request' | 'wrapper-ended' | undefined {
   const ended =
     wrapper !== undefined && wrapper !== '' && wrapper !== directory
       ? wrapperEnded(wrapper)
@@ -35,6 +35,7 @@ export function jobPoll(
         // A pruned folder has no job left to vouch for.
       }
     }
-    return existsSync(cancelRequest(directory)) || ended()
+    if (existsSync(cancelRequest(directory))) return 'job-request'
+    return ended() ? 'wrapper-ended' : undefined
   }
 }

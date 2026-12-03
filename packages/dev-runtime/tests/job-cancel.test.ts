@@ -3,9 +3,18 @@ import { join } from 'node:path'
 
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { cancelRequest } from '../src/cancel-request.ts'
 import { heartbeatTiming } from '../src/heartbeat.ts'
-import { atomicJson, cancelJob, Job, jobVariable, run } from '../src/index.ts'
+import {
+  atomicJson,
+  cancelJob,
+  inspectJob,
+  Job,
+  jobVariable,
+  readJson,
+  run,
+  type JobRecord,
+} from '../src/index.ts'
+import { cancelRequest } from '../src/job-cancellation.ts'
 import { checkout } from './fixtures.ts'
 import { beatAgo, foreignJob, namespaces } from './foreign-job.ts'
 
@@ -60,4 +69,40 @@ it('a cancel of a job whose owner, in another pid namespace, has just died waits
   } finally {
     vi.useRealTimers()
   }
+})
+
+it('a request written during finalization survives the owner’s last record write', () => {
+  const { ws, close } = checkout()
+  closing.push(close)
+  const requested = { pid: process.pid, requestedAt: new Date().toISOString() }
+  const job = new Job(
+    ws,
+    'render',
+    {},
+    {
+      seal: () => {
+        atomicJson(cancelRequest(job.directory), requested)
+        return {}
+      },
+    },
+  )
+  job.finish('cancelled', null)
+  expect(inspectJob(ws, job.record.id)).toMatchObject({
+    state: 'cancelled',
+    cancelRequest: requested,
+  })
+})
+
+it('older cancelled records remain readable with no invented attribution', () => {
+  const { ws, close } = checkout()
+  closing.push(close)
+  const job = new Job(ws, 'render', {})
+  job.finish('cancelled', null)
+  const path = join(job.directory, 'job.json')
+  const { cancellation: _cancellation, ...legacy } = readJson<JobRecord>(path)
+  atomicJson(path, legacy)
+  expect(inspectJob(ws, job.record.id)).toEqual(legacy)
+
+  atomicJson(cancelRequest(job.directory), {})
+  expect(inspectJob(ws, job.record.id)).toEqual({ ...legacy, cancelRequest: {} })
 })
