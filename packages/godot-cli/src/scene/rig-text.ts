@@ -134,7 +134,7 @@ function boneLine(bone: Bone): string {
 
 /** A skeleton's heading, then a line for each bone `glob` matches, or every bone with no glob. */
 function skeletonLines(skeleton: Skeleton, glob: string): string[] {
-  const patterns = glob.replace(/^\{|\}$/gu, '').split(',')
+  const patterns = glob.replaceAll(/^\{|\}$/gu, '').split(',')
   const bones = skeleton.bones.filter(
     (bone) => glob === '' || patterns.some((pattern) => globMatches(bone.name, pattern.trim())),
   )
