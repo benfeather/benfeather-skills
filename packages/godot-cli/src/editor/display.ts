@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs'
 import { alive, waitForLog } from 'dev-runtime'
 
 import { desktopEnvironment } from '../core/environment.ts'
+import { worktreeEditorEnvironment } from '../core/godot-data.ts'
 import type { Context } from '../core/operations.ts'
 import { requireXvfb, vulkanDriver } from '../engine/visuals.ts'
 import { managedProcesses, startProcess, stopProcess } from './processes.ts'
@@ -83,7 +84,8 @@ export async function editorEnvironment(
     ? { ...ctx.env, ...(await privateDisplay(ctx)) }
     : { ...(await desktopEnvironment()), ...ctx.env, ...display }
   delete merged['GODOT_MCP_RUNTIME']
-  return Object.fromEntries(
+  const env = Object.fromEntries(
     Object.entries(merged).filter((entry): entry is [string, string] => entry[1] !== undefined),
   )
+  return ctx.ws.isWorktree ? worktreeEditorEnvironment(ctx.ws, env) : env
 }

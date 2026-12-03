@@ -19,6 +19,7 @@ import { holderName, insideOf, type AdmissionContext } from './engine-admission.
 import { engineClaims } from './engine-limits.ts'
 import { flakeDir, flakeRef } from './flake.ts'
 import { godotArgs } from './godot-args.ts'
+import { godotDataEnvironment } from './godot-data.ts'
 
 export function versionAtLeast(actual: string, minimum: string): boolean {
   const a = actual.replace(/^v/u, '').split('.').map(Number)
@@ -150,9 +151,8 @@ export function emptyWorktrees(ws: Workspace): string[] {
 
 /**
  * Godot's `--log-file` for an agent's run: its own log file beside `log`, the run's captured
- * output, or else the checkout's state folder. Without it every run writes and rotates user://logs,
- * the one folder a human's game shares, which keeps only debug/file_logging/max_log_files files; a
- * busy machine rotated a human's log away in seconds.
+ * output, or else the checkout's state folder. This keeps the run's engine log with its output and
+ * prevents Godot's automatic user:// log rotation from replacing earlier logs.
  */
 export function engineLogArgs(ws: Workspace, log?: string): string[] {
   const file =
@@ -309,7 +309,12 @@ export async function engine(
         ...options,
         cwd: ws.root,
         signal: ctx.signal,
-        env: { ...env, ...profile.engine.environment, GODOT_MCP_RUNTIME: '0' },
+        env: {
+          ...env,
+          ...profile.engine.environment,
+          ...godotDataEnvironment(ws),
+          GODOT_MCP_RUNTIME: '0',
+        },
         wrap: privateCommand,
       }),
   )

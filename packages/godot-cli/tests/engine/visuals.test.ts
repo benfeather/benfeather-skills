@@ -196,6 +196,8 @@ function godotData(data: string): { folder: string; env: Record<string, string> 
     : { folder: join(data, 'godot'), env: { XDG_DATA_HOME: data } }
 }
 
+const privateDataDirectory = process.platform === 'darwin' ? 'home' : 'data'
+
 it("an image may be in the project's user:// folder, by user:// path or the resolved one", () => {
   const repo = fixture({
     'project.godot': 'config_version=5\n\n[application]\n\nconfig/name="Fixture Game"\n',
@@ -205,7 +207,11 @@ it("an image may be in the project's user:// folder, by user:// path or the reso
   cleanup.push(() => {
     rmSync(data, { recursive: true, force: true })
   })
-  const { folder, env } = godotData(data)
+  const { folder } = godotData(join(repo.ws.state, privateDataDirectory))
+  const { folder: humanFolder, env } = godotData(data)
+  const human = join(humanFolder, 'app_userdata/Fixture Game')
+  mkdirSync(human, { recursive: true })
+  writeFileSync(join(human, 'human.png'), '')
   const user = join(folder, 'app_userdata/Fixture Game')
   mkdirSync(join(user, 'scenario'), { recursive: true })
   writeFileSync(join(user, 'scenario/a.png'), '')
@@ -222,7 +228,7 @@ it("an image may be in the project's user:// folder, by user:// path or the reso
     'user://scenario/out.png',
   ])
     expect(() => imageArgument(ctx, outside)).toThrow(/outside/u)
-  expect(() => imageArgument(ctx, 'user://scenario/none.png')).toThrow(/No file/u)
+  expect(() => imageArgument(ctx, 'user://human.png')).toThrow(/No file/u)
 })
 
 it('a tile shrinks unless native, pads among several, and takes a caption in the given font', () => {

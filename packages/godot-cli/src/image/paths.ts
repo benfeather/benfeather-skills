@@ -1,11 +1,11 @@
 // Where the image commands find the images they read.
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { isAbsolute, join, resolve, sep } from 'node:path'
 
 import { ToolError } from 'dev-runtime'
 
 import { readablePath } from '../core/context.ts'
+import { godotDataEnvironment, godotDataRoot } from '../core/godot-data.ts'
 import type { Context } from '../core/operations.ts'
 import { fromShell, shellNote } from '../core/shell-path.ts'
 
@@ -18,11 +18,10 @@ function userFolder(ctx: Context): string {
   const name = existsSync(settings)
     ? (/^config\/name="(.*)"$/mu.exec(readFileSync(settings, 'utf8'))?.[1] ?? '')
     : ''
-  const home = ctx.env['HOME'] ?? homedir()
-  const data =
-    process.platform === 'darwin'
-      ? join(home, 'Library/Application Support/Godot')
-      : join(ctx.env['XDG_DATA_HOME'] ?? join(home, '.local/share'), 'godot')
+  const data = join(
+    godotDataRoot(godotDataEnvironment(ctx.ws)),
+    process.platform === 'darwin' ? 'Godot' : 'godot',
+  )
   return join(data, 'app_userdata', name.replaceAll(/[\\/:*?"<>|]/gu, '_'))
 }
 

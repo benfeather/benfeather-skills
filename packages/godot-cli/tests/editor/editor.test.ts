@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { alive, memoryPool, poolStatus } from 'dev-runtime'
@@ -193,6 +193,12 @@ it("two worktrees' editors run at once, and each worktree's calls reach only its
   expect(startA.registry.pid).not.toBe(startB.registry.pid)
   expect(startA.started.display).not.toBe(startB.started.display)
   expect(startA.started.ports.debug).not.toBe(startB.started.ports.debug)
+  for (const wt of [a, b]) {
+    const registry = join(wt, '.tmp/godot-dev/data/godot-mcp-toolkit')
+    expect(realpathSync(registry)).toBe(
+      realpathSync(join(defined(f.env()['XDG_DATA_HOME']), 'godot-mcp-toolkit')),
+    )
+  }
   for (const [wt, other] of [
     [a, startB],
     [b, startA],
