@@ -21,6 +21,12 @@ tracks/0/path = NodePath("Skeleton3D:Hips")
 tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = PackedFloat32Array(0, 1, 0, 0, 0, 1, 1, 2, 0, 0)
+tracks/1/type = "rotation_3d"
+tracks/1/path = NodePath("Skeleton3D:LeftFoot")
+tracks/1/keys = PackedFloat32Array(0, 1, 0, 0, 0, 1, 0.5, 1, 0, 0, 0.70710678, 0.70710678, 1, 1, 0, 0, 0, -1)
+tracks/2/type = "rotation_3d"
+tracks/2/path = NodePath("Skeleton3D:RightFoot")
+tracks/2/keys = PackedFloat32Array(0, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0, -1)
 `
 
 it.skipIf(!canRun).each([{}, { rootBone: 'Hips' }])(
@@ -30,6 +36,30 @@ it.skipIf(!canRun).each([{}, { rootBone: 'Hips' }])(
     const result = await execute('scene clips', { scene: 'walk.tres', ...given }, f.ws.root)
     expect(result.error).toBeNull()
     expect(JSON.stringify(result.data)).toContain('"ground":2')
+  },
+  120_000,
+)
+
+it.skipIf(!canRun)(
+  'measures selected rotation tracks across all keys regardless of quaternion sign',
+  async () => {
+    const f = fixtures({ 'project.godot': 'config_version=5\n', 'walk.tres': walk })
+    const result = await execute(
+      'scene clips',
+      { scene: 'walk.tres', bone: '{Left*,Right*}' },
+      f.ws.root,
+    )
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({
+      clips: [
+        {
+          trackList: [
+            { path: 'Skeleton3D:LeftFoot', swingDegrees: 90 },
+            { path: 'Skeleton3D:RightFoot', swingDegrees: 0 },
+          ],
+        },
+      ],
+    })
   },
   120_000,
 )

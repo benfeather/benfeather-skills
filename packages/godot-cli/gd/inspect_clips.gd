@@ -105,14 +105,20 @@ func _bone_matches(animation: Animation, track: int, filter: String) -> bool:
 	var subject: String = (
 		path.get_concatenated_subnames() if path.get_subname_count() > 0 else String(path)
 	)
-	return GodotDevCommon.matches(subject, filter)
+	if filter.is_empty():
+		return true
+	var patterns := filter.trim_prefix("{").trim_suffix("}").split(",")
+	for pattern: String in patterns:
+		if GodotDevCommon.matches(subject, pattern.strip_edges()):
+			return true
+	return false
 
 
 func _track(animation: Animation, track: int) -> Dictionary:
 	var keys := animation.track_get_key_count(track)
 	var first: float = animation.track_get_key_time(track, 0) if keys > 0 else 0.0
 	var last: float = animation.track_get_key_time(track, keys - 1) if keys > 0 else 0.0
-	return {
+	var report := {
 		"path": String(animation.track_get_path(track)),
 		"type": GodotDevCommon.TRACK_TYPES[animation.track_get_type(track)],
 		"keys": keys,
@@ -122,6 +128,25 @@ func _track(animation: Animation, track: int) -> Dictionary:
 		"first": _value(animation, track, first) if keys > 0 else "",
 		"last": _value(animation, track, last) if keys > 0 else "",
 	}
+
+	if animation.track_get_type(track) == Animation.TYPE_ROTATION_3D and keys > 0:
+		report.swingDegrees = _rotation_swing(animation, track, keys)
+	return report
+
+
+## Maximum shortest-arc angle from the first stored rotation, over all stored keys.
+func _rotation_swing(animation: Animation, track: int, keys: int) -> float:
+	var first: Quaternion = animation.track_get_key_value(track, 0)
+	var inverse := first.normalized().inverse()
+	var maximum := 0.0
+	for key: int in range(1, keys):
+		var rotation: Quaternion = animation.track_get_key_value(track, key)
+		var relative := inverse * rotation.normalized()
+		var angle := (
+			2.0 * atan2(Vector3(relative.x, relative.y, relative.z).length(), absf(relative.w))
+		)
+		maximum = maxf(maximum, angle)
+	return snappedf(rad_to_deg(maximum), 0.01)
 
 
 ## A track's value at a time: interpolated for the transform tracks, so compressed tracks read too.

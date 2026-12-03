@@ -35,6 +35,14 @@ describe('scene rig text', () => {
     expect(hands).toContain('LeftHand')
     expect(hands).not.toContain('RightHand')
     expect(hands).toContain('3 bones, 1 matching')
+    const selected = rigText({
+      scene: 'res://a.glb',
+      bone: '{Hips,*Right*}',
+      skeletons: [skeleton],
+    })
+    expect(selected).toContain('Hips')
+    expect(selected).toContain('RightHand')
+    expect(selected).not.toContain('LeftHand')
   })
 
   it("shows a bone's scale only when it is not 1", () => {

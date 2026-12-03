@@ -81,7 +81,7 @@ define({
 
 define({
   name: 'scene clips',
-  description: `List the animation clips of a scene (each AnimationPlayer's libraries), an AnimationLibrary or an Animation: per clip its length, loop mode, step, tracks by type, and its root bone's travel (start, end, ground distance, farthest from start, turn about Y), the root bone being rootBone, else the first of root, hips, pelvis or the skeleton's parentless bone with a position track. clip keeps the clips whose name (library/clip) matches a glob; with clip or bone, it also lists each track (path, type, keys, interpolation, first and last key time and value, rotations in Euler degrees), bone keeping the tracks on matching bones. diff compares with another scene or library: clips paired by name (or the only clip of each), the tracks only one side has, and the top transform tracks that differ most (metres, or degrees for rotation) and when. Use it instead of a script that reads tracks or compares clips. ${loadNote}`,
+  description: `List the animation clips of a scene (each AnimationPlayer's libraries), an AnimationLibrary or an Animation: per clip its length, loop mode, step, tracks by type, and its root bone's travel (start, end, ground distance, farthest from start, turn about Y), the root bone being rootBone, else the first of root, hips, pelvis or the skeleton's parentless bone with a position track. clip keeps the clips whose name (library/clip) matches a glob; with clip or bone, it also lists each track (path, type, keys, interpolation, first and last key time and value, rotations in Euler degrees), bone keeping the tracks on matching bones. Each listed rotation track reports swingDegrees, the maximum shortest-arc angle from its first key to any stored key. diff compares with another scene or library: clips paired by name (or the only clip of each), the tracks only one side has, and the top transform tracks that differ most (metres, or degrees for rotation) and when. Use it instead of a script that reads tracks or compares clips. ${loadNote}`,
   schema: z
     .object({
       scene: z
@@ -94,7 +94,7 @@ define({
       bone: z
         .string()
         .optional()
-        .describe('Only tracks on bones (or nodes) matching this glob; lists them.'),
+        .describe('List tracks matching a bone or node glob, or comma-separated globs.'),
       rootBone: z
         .string()
         .optional()

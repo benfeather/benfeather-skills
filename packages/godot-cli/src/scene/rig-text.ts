@@ -57,6 +57,7 @@ export type Track = Readonly<{
   times: readonly [number, number]
   first: string
   last: string
+  swingDegrees?: number
 }>
 
 /** One pair of clips scene clips --diff compared, or a clip only one side has. */
@@ -128,7 +129,10 @@ function boneLine(bone: Bone): string {
 
 /** A skeleton's heading, then a line for each bone `glob` matches, or every bone with no glob. */
 function skeletonLines(skeleton: Skeleton, glob: string): string[] {
-  const bones = skeleton.bones.filter((bone) => glob === '' || globMatches(bone.name, glob))
+  const patterns = glob.replace(/^\{|\}$/gu, '').split(',')
+  const bones = skeleton.bones.filter(
+    (bone) => glob === '' || patterns.some((pattern) => globMatches(bone.name, pattern.trim())),
+  )
   const matching = glob === '' ? '' : `, ${bones.length} matching ${glob}`
   return [
     `skeleton ${skeleton.path}: ${skeleton.bones.length} bones${matching}`,
@@ -189,7 +193,8 @@ type Clip = NonNullable<ClipsOutcome['clips']>[number]
 
 function trackLine(track: Track): string {
   const compressed = track.compressed ? ' compressed' : ''
-  return `  ${track.path} ${track.type}${compressed}: ${track.keys} keys ${track.times[0]}..${track.times[1]} s, ${track.first} -> ${track.last}`
+  const swing = track.swingDegrees === undefined ? '' : `; swing ${track.swingDegrees} deg`
+  return `  ${track.path} ${track.type}${compressed}: ${track.keys} keys ${track.times[0]}..${track.times[1]} s, ${track.first} -> ${track.last}${swing}`
 }
 
 /** A clip's line and root travel, then its tracks when they are listed. */
