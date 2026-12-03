@@ -77,9 +77,10 @@ export type ClipPair = Readonly<{
   }>[]
 }>
 
-type FootHeight = Readonly<
-  { unavailable: string } | { minY: number; maxY: number; minAt: number; samples: number }
->
+type HeightRange = Readonly<{ minY: number; maxY: number; minAt: number }>
+type FootHeight =
+  | Readonly<{ unavailable: string }>
+  | (HeightRange & Readonly<{ samples: number; bones: Readonly<Record<string, HeightRange>> }>)
 
 /** What gd/inspect_clips.gd reports. */
 export type ClipsOutcome = Readonly<{
@@ -202,9 +203,16 @@ function trackLine(track: Track): string {
   return `  ${track.path} ${track.type}${compressed}: ${track.keys} keys ${track.times[0]}..${track.times[1]} s, ${track.first} -> ${track.last}${swing}`
 }
 
-function footHeightText(height: FootHeight): string {
-  if ('unavailable' in height) return `  foot mesh height unavailable (${height.unavailable})`
-  return `  lowest foot mesh vertex: Y ${height.minY} to ${height.maxY} units, minimum at ${height.minAt} s (${height.samples} samples)`
+function heightText(height: HeightRange): string {
+  return `Y ${height.minY} to ${height.maxY} units, minimum at ${height.minAt} s`
+}
+
+function footHeightLines(height: FootHeight): string[] {
+  if ('unavailable' in height) return [`  foot mesh height unavailable (${height.unavailable})`]
+  return [
+    `  lowest foot mesh vertex: ${heightText(height)} (${height.samples} samples)`,
+    ...Object.entries(height.bones).map(([bone, range]) => `    ${bone}: ${heightText(range)}`),
+  ]
 }
 
 /** A clip's line and root travel, then its tracks when they are listed. */
@@ -212,7 +220,7 @@ function clipLines(clip: Clip): string[] {
   const types = Object.entries(clip.types).map(([type, count]) => `${type} ${count}`)
   return [
     `${clip.name}  ${clip.length} s, loop ${clip.loop}, ${clip.tracks} tracks (${types.join(', ')}); ${travelText(clip.root)}`,
-    ...(clip.footHeight === undefined ? [] : [footHeightText(clip.footHeight)]),
+    ...(clip.footHeight === undefined ? [] : footHeightLines(clip.footHeight)),
     ...(clip.trackList ?? []).map((track) => trackLine(track)),
   ]
 }
