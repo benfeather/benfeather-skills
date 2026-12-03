@@ -1,4 +1,13 @@
-import { mkdirSync, mkdtempSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 
 import { listJobs } from 'dev-runtime'
@@ -39,6 +48,28 @@ define({
     data: 'EARWIG',
   })
   expect(readlinkSync(join(f.ws.root, 'node_modules/godot-dev'))).toBe(toolRoot)
+})
+
+it('repointing the tool link clears stale Vitest transforms and reusing it keeps the cache', async () => {
+  const f = fixture({
+    'extension.ts': 'export {}',
+    'godot-dev.json': JSON.stringify({ devShell: 'none', extensions: ['extension.ts'] }),
+  })
+  fixtures.push(f)
+  const link = join(f.ws.root, 'node_modules/godot-dev')
+  const cache = join(f.ws.root, 'node_modules/.vitest-cache')
+  const transform = join(cache, 'transform.js')
+  mkdirSync(cache, { recursive: true })
+  symlinkSync('old-build', link)
+  writeFileSync(transform, 'stale')
+  await loadExtensions(f.ws)
+  expect(readlinkSync(link)).toBe(toolRoot)
+  expect(existsSync(transform)).toBe(false)
+
+  mkdirSync(cache, { recursive: true })
+  writeFileSync(transform, 'current')
+  await loadExtensions(f.ws)
+  expect(readFileSync(transform, 'utf8')).toBe('current')
 })
 
 it("a fresh checkout's first run loads its extension against the running tool, not a parent folder's stale link", () => {

@@ -7,7 +7,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import { ToolError, type Workspace } from 'dev-runtime'
@@ -37,15 +37,16 @@ function extensionPath(ws: Workspace, entry: string): string {
  * real package there alone.
  */
 function linkTool(ws: Workspace, staged: boolean): void {
-  const link = join(ws.root, 'node_modules', 'godot-dev')
-  try {
-    const stat = lstatSync(link)
+  const modules = join(ws.root, 'node_modules')
+  const link = join(modules, 'godot-dev')
+  const stat = lstatSync(link, { throwIfNoEntry: false })
+  if (stat !== undefined) {
     if (!stat.isSymbolicLink() || readlinkSync(link) === toolRoot) return
+    // Vitest's transforms can still refer to the old build when the lockfile is unchanged.
+    rmSync(join(modules, '.vitest-cache'), { recursive: true, force: true })
     rmSync(link)
-  } catch {
-    /* No link yet. */
   }
-  mkdirSync(dirname(link), { recursive: true })
+  mkdirSync(modules, { recursive: true })
   if (staged) {
     // Import the running toolkit's registry without giving tools a writable link back to it.
     mkdirSync(link)
