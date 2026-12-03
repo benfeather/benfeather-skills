@@ -1,7 +1,8 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, dirname, relative, resolve } from 'node:path'
 
-import { files, git, type Workspace } from 'dev-runtime'
+import { files, git, ToolError, type Workspace } from 'dev-runtime'
+import GithubSlugger from 'github-slugger'
 
 import { localPath } from '../core/context.ts'
 import { markdown, walk } from './markdown.ts'
@@ -24,12 +25,50 @@ function maskComments(text: string): string {
   return masked
 }
 
-/** What is wrong with a document's relative link target, or null when it resolves. */
-function targetError(ws: Workspace, path: string, target: string): string | null {
-  const absolute = resolve(ws.root, dirname(path), target)
-  const rel = relative(ws.root, absolute)
-  if (rel === '..' || rel.startsWith('../')) return 'outside the repository'
-  return existsSync(absolute) ? null : 'no such file or folder'
+/** Markdown heading IDs for one file, reused by all links to that file. */
+function headings(file: string): Set<string> {
+  const ids = new Set<string>()
+  const slugger = new GithubSlugger()
+  walk(markdown(maskComments(readFileSync(file, 'utf8'))), (node) => {
+    if (node['type'] !== 'heading') return
+    let content = ''
+    walk(node, (child) => {
+      if (
+        ['text', 'inlineCode'].includes(String(child['type'])) &&
+        typeof child['value'] === 'string'
+      )
+        content += child['value']
+    })
+    ids.add(slugger.slug(content))
+  })
+  return ids
+}
+
+/** Validate a relative link and memoize Markdown targets' heading IDs across the check. */
+function linkTargets(ws: Workspace): (path: string, url: string) => string | null {
+  const cache = new Map<string, Set<string>>()
+  return (path, url) => {
+    if (/^(?:[a-z][\w+.-]*:|\/\/)/iu.test(url)) return null
+    const hash = url.indexOf('#')
+    const target = decodeURIComponent(
+      url.slice(0, hash < 0 ? url.length : hash).split('?')[0] ?? '',
+    )
+    const fragment = hash < 0 ? '' : decodeURIComponent(url.slice(hash + 1))
+    let file: string
+    try {
+      file = localPath(ws, target === '' ? path : resolve(ws.root, dirname(path), target), true)
+    } catch (error) {
+      if (error instanceof ToolError && error.code === 'PATH_OUTSIDE_WORKSPACE')
+        return 'outside the repository'
+      if (error instanceof ToolError && error.code === 'FILE_NOT_FOUND')
+        return 'no such file or folder'
+      throw error
+    }
+    if (fragment === '' || !/\.md$/iu.test(file) || !statSync(file).isFile()) return null
+    const ids = cache.get(file) ?? headings(file)
+    cache.set(file, ids)
+    return ids.has(fragment) ? null : 'no such heading'
+  }
 }
 
 // A code span that names a repository path: no spaces, scheme (res:// aside), glob or placeholder,
@@ -41,7 +80,7 @@ const notAPath = /[\s*?[\]{}<>%$|…]|^(?!res:\/\/)[a-z][\w+.-]*:/iu
 /** The root-relative path a code span names, or null when it names none. */
 function spanPath(value: string, tops: ReadonlySet<string>): string | null {
   if (notAPath.test(value)) return null
-  const path = value.replace(/^res:\/\//u, '').replace(/(?::\d+)+$/u, '')
+  const path = value.replace(/^res:\/\//u, '').replace(/(?::\d+)+(?:-\d+)?$/u, '')
   const slash = path.indexOf('/')
   return slash > 0 && tops.has(path.slice(0, slash)) ? path : null
 }
@@ -95,9 +134,9 @@ function topFolders(ws: Workspace): Set<string> {
   )
 }
 
-/** A broken link node's problem, or null for another node or a good, external or in-page link. */
+/** A broken link node's problem, or null for another node or a valid link. */
 function linkProblem(
-  ws: Workspace,
+  targetError: ReturnType<typeof linkTargets>,
   path: string,
   node: Readonly<Record<string, unknown>>,
 ): string | null {
@@ -107,16 +146,18 @@ function linkProblem(
   )
     return null
   const url = node['url']
-  if (/^(?:[a-z][\w+.-]*:|\/\/|#)/iu.test(url)) return null
-  const target = decodeURIComponent((url.split('#')[0] ?? '').split('?')[0] ?? '')
-  if (target === '') return null
-  const error = targetError(ws, path, target)
+  const error = targetError(path, url)
   if (error === null) return null
   const line = (node['position'] as { start: { line: number } } | undefined)?.start.line ?? 1
   return `${path}:${line}: ${url}: ${error}`
 }
 
-function checkDocumentLinks(ws: Workspace, path: string, tops: ReadonlySet<string>): string[] {
+function checkDocumentLinks(
+  ws: Workspace,
+  path: string,
+  tops: ReadonlySet<string>,
+  targetError: ReturnType<typeof linkTargets>,
+): string[] {
   const text = readFileSync(localPath(ws, path, true), 'utf8')
   // A scratch page (a ticket, a worklog) records paths as they were.
   const spans = !path.startsWith('.scratch/')
@@ -125,7 +166,7 @@ function checkDocumentLinks(ws: Workspace, path: string, tops: ReadonlySet<strin
   const problems: string[] = []
   walk(markdown(maskComments(text)), (node) => {
     const problem =
-      linkProblem(ws, path, node) ?? (spans ? spanProblem(ws, path, node, tops) : null)
+      linkProblem(targetError, path, node) ?? (spans ? spanProblem(ws, path, node, tops) : null)
     if (problem !== null) problems.push(problem)
   })
   return problems
@@ -134,5 +175,6 @@ function checkDocumentLinks(ws: Workspace, path: string, tops: ReadonlySet<strin
 /** Each Markdown page's relative links, and code spans naming repository paths, that are broken. */
 export function checkLinks(ws: Workspace, paths: readonly string[]): string[] {
   const tops = topFolders(ws)
-  return paths.flatMap((path) => checkDocumentLinks(ws, path, tops))
+  const targetError = linkTargets(ws)
+  return paths.flatMap((path) => checkDocumentLinks(ws, path, tops, targetError))
 }

@@ -19,6 +19,7 @@
     "@npgamedev/godot-mcp-server": "catalog:",
     "citty": "catalog:",
     "dev-runtime": "workspace:*",
+    "github-slugger": "2.0.0",
     "oxfmt": "catalog:",
     "remark-gfm": "catalog:",
     "remark-parse": "catalog:",

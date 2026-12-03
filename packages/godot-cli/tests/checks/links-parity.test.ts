@@ -25,22 +25,27 @@ it('links resolve from the linking file, folders with or without a slash', () =>
   })
   expect(checkLinks(f.ws, ['docs/design/rules.md'])).toEqual([])
 })
-it('URLs, mail, scheme-relative links and same-file anchors are skipped', () => {
+it('URLs, mail, scheme-relative links are skipped and same-file headings resolve', () => {
   const f = setup({
     'notes.md': lines(
       '[Godot](https://godotengine.org/x.md) [old](http://example.com/y.md)',
       '[mail](mailto:someone@example.com) [scheme-relative](//example.com/z.md)',
+      '# Notes',
       '[Up](#notes)',
     ),
   })
   expect(checkLinks(f.ws, ['notes.md'])).toEqual([])
 })
-it('the anchor is dropped before the path is checked, and kept in the report', () => {
+it('anchors resolve against target headings, and stay in the error report', () => {
   const f = setup({
-    'notes.md': '[Rules](rules.md#carrying) [Gone](gone.md#carrying)\n',
-    'rules.md': '',
+    'notes.md':
+      '[Rules](rules.md#carrying) [Repeat](rules.md#carrying-1) [Unicode](rules.md#caf%C3%A9) [Missing](rules.md#loading) [Gone](gone.md#carrying)\n',
+    'rules.md': lines('# **Carrying!**', '## Carrying!', '## Café'),
   })
-  expect(checkLinks(f.ws, ['notes.md'])).toEqual([missing('notes.md', 1, 'gone.md#carrying')])
+  expect(checkLinks(f.ws, ['notes.md'])).toEqual([
+    'notes.md:1: rules.md#loading: no such heading',
+    missing('notes.md', 1, 'gone.md#carrying'),
+  ])
 })
 it('reference definitions are checked, indented and titled ones too, footnotes not', () => {
   const f = setup({
@@ -146,5 +151,15 @@ it('a link out of the checkout is broken', () => {
   })
   expect(checkLinks(f.ws, ['docs/rules.md'])).toEqual([
     'docs/rules.md:1: ../../outside.md: outside the repository',
+  ])
+})
+
+it('code spans with line ranges resolve to their files', () => {
+  const f = setup({
+    'notes.md': '`entities/item.gd:129-131` and `entities/wrong.gd:129-131`\n',
+    'entities/item.gd': '',
+  })
+  expect(checkLinks(f.ws, ['notes.md'])).toEqual([
+    missing('notes.md', 1, '`entities/wrong.gd:129-131`'),
   ])
 })
