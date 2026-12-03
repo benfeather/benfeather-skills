@@ -4,7 +4,7 @@
 
 import { join } from 'node:path'
 
-import { probeCardSync } from './gpu-card.ts'
+import { probeCardSync, type GpuCard } from './gpu-card.ts'
 import { gib, gigabytes } from './memory.ts'
 import { refusalError } from './refusal.ts'
 import { poolsRoot, type Pool } from './slot-pool.ts'
@@ -24,12 +24,20 @@ const fallbackSlots = 2
 /** The lease's size and where it came from, for doctor and wait messages. */
 export type GpuSize = Readonly<{ size: number; source: string }>
 
-let cardMemory: { readonly bytes: number | undefined } | undefined
+let localCard: GpuCard | undefined
 
-/** The card's memory, read once a process. */
-function card(): number | undefined {
-  cardMemory ??= { bytes: probeCardSync().memoryBytes }
-  return cardMemory.bytes
+/** The machine's GPU probe, shared by pool sizing and startup diagnostics. */
+function localGpuCard(): GpuCard {
+  localCard ??= probeCardSync()
+  return localCard
+}
+
+/** An actionable NVIDIA mismatch message, where the local probe reported one. */
+export function gpuDriverProblem(): string | undefined {
+  const mismatch = localGpuCard().driverMismatch
+  return mismatch === undefined
+    ? undefined
+    : `${mismatch.trim()}. Reboot to load the matching NVIDIA driver.`
 }
 
 /** Memory as the lease's source names it: `16 GB`. */
@@ -41,7 +49,7 @@ const memoryText = (bytes: number): string => `${String(Math.round(gigabytes(byt
  */
 export function gpuSize(
   env: Readonly<Record<string, string | undefined>> = process.env,
-  memory: () => number | undefined = card,
+  memory: () => number | undefined = () => localGpuCard().memoryBytes,
 ): GpuSize {
   const value = env[gpuSlotsVariable]
   if (value !== undefined && value !== '') {

@@ -24,7 +24,7 @@ export { poolStatus } from './pool-status.ts'
 export { removePool } from './pool-remove.ts'
 export type { Pool, SizeSetting } from './slot-pool.ts'
 export { parseSlotWait, slotWaitVariable } from './slot-wait.ts'
-export { gpuPool } from './gpu-pool.ts'
+export { gpuDriverProblem, gpuPool } from './gpu-pool.ts'
 export { describeWait } from './wait-description.ts'
 export { admit } from './admission.ts'
 export type {

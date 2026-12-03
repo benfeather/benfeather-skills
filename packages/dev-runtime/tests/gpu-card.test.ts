@@ -36,3 +36,10 @@ it('a synchronous card probe that traps SIGTERM is killed at its bound too (#237
   expect(probeCardSync(stubborn, boundMs).memoryBytes).toBeUndefined()
   expect(performance.now() - started).toBeLessThan(killedWithinMs)
 })
+
+it('the probe preserves NVML mismatch evidence on standard error', async () => {
+  const problem = 'Failed to initialize NVML: Driver/library version mismatch'
+  const command = ['sh', '-c', `echo '${problem}' >&2; exit 1`]
+  expect(await probeCard(command)).toEqual({ memoryBytes: undefined, driverMismatch: problem })
+  expect(probeCardSync(command)).toEqual({ memoryBytes: undefined, driverMismatch: problem })
+})

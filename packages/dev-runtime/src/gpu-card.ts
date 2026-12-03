@@ -5,7 +5,10 @@
 import { execFile, spawnSync } from 'node:child_process'
 
 /** A graphics card: its memory in bytes, undefined without one or where it can't be read. */
-export type GpuCard = Readonly<{ memoryBytes: number | undefined }>
+export type GpuCard = Readonly<{
+  memoryBytes: number | undefined
+  driverMismatch?: string
+}>
 
 /** The probe that reads the first card's memory, MiB a line. */
 const nvidiaSmi = ['nvidia-smi', '--query-gpu=memory.total', '--format=csv,noheader,nounits']
@@ -22,6 +25,17 @@ export function parseCardMemory(stdout: string): number | undefined {
   return Number.isFinite(mib) && mib > 0 ? mib * 2 ** 20 : undefined
 }
 
+/** Preserve actionable evidence from a failed NVIDIA probe. */
+function cardResult(ok: boolean, stdout: string, stderr: string): GpuCard {
+  const driverMismatch = /[^\r\n]*driver\s*\/\s*library version mismatch[^\r\n]*/iu.exec(
+    `${stdout}\n${stderr}`,
+  )?.[0]
+  return {
+    memoryBytes: ok ? parseCardMemory(stdout) : undefined,
+    ...(driverMismatch === undefined ? {} : { driverMismatch }),
+  }
+}
+
 /**
  * The card `command` reports (nvidia-smi by default), killed with SIGKILL at `timeoutMs`; a card of
  * unknown memory when it fails or overruns.
@@ -32,9 +46,14 @@ export function probeCard(
 ): Promise<GpuCard> {
   const [program = '', ...args] = command
   return new Promise((resolve) => {
-    execFile(program, args, { timeout: timeoutMs, killSignal: 'SIGKILL' }, (error, stdout) => {
-      resolve({ memoryBytes: error === null ? parseCardMemory(stdout) : undefined })
-    })
+    execFile(
+      program,
+      args,
+      { timeout: timeoutMs, killSignal: 'SIGKILL' },
+      (error, stdout, stderr) => {
+        resolve(cardResult(error === null, stdout, stderr))
+      },
+    )
   })
 }
 
@@ -49,5 +68,5 @@ export function probeCardSync(
     timeout: timeoutMs,
     killSignal: 'SIGKILL',
   })
-  return { memoryBytes: run.status === 0 ? parseCardMemory(run.stdout) : undefined }
+  return cardResult(run.status === 0, run.stdout, run.stderr)
 }
