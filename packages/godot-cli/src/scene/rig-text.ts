@@ -77,11 +77,6 @@ export type ClipPair = Readonly<{
   }>[]
 }>
 
-type HeightRange = Readonly<{ minY: number; maxY: number; minAt: number }>
-type FootHeight =
-  | Readonly<{ unavailable: string }>
-  | (HeightRange & Readonly<{ samples: number; bones: Readonly<Record<string, HeightRange>> }>)
-
 /** What gd/inspect_clips.gd reports. */
 export type ClipsOutcome = Readonly<{
   clips?: readonly Readonly<{
@@ -93,7 +88,13 @@ export type ClipsOutcome = Readonly<{
     types: Readonly<Record<string, number>>
     root: Travel | null
     trackList?: readonly Track[]
-    footHeight?: FootHeight
+    footHeight?: Readonly<
+      | { unavailable: string }
+      | {
+          feet: readonly Readonly<{ bone: string; minY: number; maxY: number; minAt: number }>[]
+          samples: number
+        }
+    >
   }>[]
   diff?: readonly ClipPair[]
   /** Every clip's name, whether or not the clip filter kept it. */
@@ -203,16 +204,12 @@ function trackLine(track: Track): string {
   return `  ${track.path} ${track.type}${compressed}: ${track.keys} keys ${track.times[0]}..${track.times[1]} s, ${track.first} -> ${track.last}${swing}`
 }
 
-function heightText(height: HeightRange): string {
-  return `Y ${height.minY} to ${height.maxY} units, minimum at ${height.minAt} s`
-}
-
-function footHeightLines(height: FootHeight): string[] {
+function footHeightLines(height: NonNullable<Clip['footHeight']>): string[] {
   if ('unavailable' in height) return [`  foot mesh height unavailable (${height.unavailable})`]
-  return [
-    `  lowest foot mesh vertex: ${heightText(height)} (${height.samples} samples)`,
-    ...Object.entries(height.bones).map(([bone, range]) => `    ${bone}: ${heightText(range)}`),
-  ]
+  return height.feet.map(
+    (foot) =>
+      `  ${foot.bone} lowest mesh vertex: Y ${foot.minY} to ${foot.maxY} units, minimum at ${foot.minAt} s (${height.samples} samples)`,
+  )
 }
 
 /** A clip's line and root travel, then its tracks when they are listed. */

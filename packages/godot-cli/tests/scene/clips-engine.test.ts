@@ -76,16 +76,14 @@ tracks/0/keys = PackedFloat32Array(0, 1, 0, 1, 0, 1, 1, 0, 3, 0)
 `
 
 it.skipIf(!canRun).each([
-  [{}, { minY: 2, maxY: 3.5, minAt: 0, samples: 31 }],
   [
-    { footBone: 'LeftFoot,Hips' },
+    {},
     {
-      minY: 1,
-      maxY: 1,
-      bones: {
-        LeftFoot: { minY: 2, maxY: 3.5, minAt: 0 },
-        Hips: { minY: 1, maxY: 1, minAt: 0 },
-      },
+      feet: [
+        { bone: 'LeftFoot', minY: 2, maxY: 3.5, minAt: 0 },
+        { bone: 'RightFoot', minY: 2.5, maxY: 2.5, minAt: 0 },
+      ],
+      samples: 31,
     },
   ],
   [{ footBone: 'NoMatch' }, { unavailable: 'no skinned mesh vertices match foot bones NoMatch' }],

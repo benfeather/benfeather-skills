@@ -1,7 +1,7 @@
 extends RefCounted
 ## Measures raw bone animation on the base vertices of a supplied skinned body, off-tree.
 
-const GodotDevRigCommon := preload("res://godot_dev_tools/rig_common.gd")
+const GodotDevCommon := preload("res://godot_dev_tools/rig_common.gd")
 const INTERVALS := 30
 
 var _body: Node
@@ -11,7 +11,7 @@ var _error: String
 
 
 func _init(path: String, filter: String) -> void:
-	var target := GodotDevRigCommon.load_target(path)
+	var target := GodotDevCommon.load_target(path)
 	if not target is Node:
 		_error = "body must be a scene"
 		return
@@ -47,28 +47,24 @@ func measure(animation: Animation) -> Dictionary:
 	if tracks.is_empty():
 		return {"unavailable": "no unambiguous set of bone transform tracks matches the body"}
 	_skeleton.reset_bone_poses()
-	var overall := GodotDevHeightRange.new()
-	var by_bone: Dictionary[int, GodotDevHeightRange] = {}
+	var ranges: Dictionary[int, GodotDevFootRange] = {}
 	for index: int in INTERVALS + 1:
 		var time := animation.length * index / INTERVALS
 		_pose(animation, tracks, time)
 		var poses := _global_poses()
-		var lowest := INF
-		var sample: Dictionary[int, float] = {}
+		var lowest: Dictionary[int, float] = {}
 		for surface: GodotDevFootSurface in _surfaces:
-			lowest = minf(lowest, surface.lowest_y(poses, sample))
-		overall.include(lowest, time)
-		for bone: int in sample:
-			if not by_bone.has(bone):
-				by_bone[bone] = GodotDevHeightRange.new()
-			by_bone[bone].include(sample[bone], time)
-	var bones: Dictionary = {}
-	for bone: int in by_bone:
-		bones[_skeleton.get_bone_name(bone)] = by_bone[bone].report()
-	var result := overall.report()
-	result.samples = INTERVALS + 1
-	result.bones = bones
-	return result
+			surface.sample(poses, lowest)
+		for foot: int in lowest:
+			if not ranges.has(foot):
+				ranges[foot] = GodotDevFootRange.new()
+			ranges[foot].include(lowest[foot], time)
+	var feet: Array[Dictionary] = []
+	var foot_bones := ranges.keys()
+	foot_bones.sort()
+	for foot: int in foot_bones:
+		feet.append(ranges[foot].report(_skeleton.get_bone_name(foot)))
+	return {"feet": feet, "samples": INTERVALS + 1}
 
 
 ## Off-tree pose setters leave Skeleton3D's global pose cache stale.
@@ -91,14 +87,14 @@ func _add_mesh(mesh: MeshInstance3D, filter: String) -> bool:
 	if skin == null:
 		skin = _skeleton.create_skin_from_rest_transforms()
 	var binds: Array[int] = []
-	var feet: Array[bool] = []
+	var feet: Array[int] = []
 	for index: int in skin.get_bind_count():
 		var name := skin.get_bind_name(index)
 		var bone := skin.get_bind_bone(index) if name.is_empty() else _skeleton.find_bone(name)
 		if bone < 0 or bone >= _skeleton.get_bone_count():
 			return false
 		binds.append(bone)
-		feet.append(GodotDevRigCommon.matches_bone(_skeleton.get_bone_name(bone), filter))
+		feet.append(_foot_group(bone, filter))
 	for index: int in mesh.mesh.get_surface_count():
 		var arrays := mesh.mesh.surface_get_arrays(index)
 		if arrays.is_empty() or arrays[Mesh.ARRAY_BONES] == null:
@@ -112,6 +108,19 @@ func _add_mesh(mesh: MeshInstance3D, filter: String) -> bool:
 		if not surface.selected.is_empty():
 			_surfaces.append(surface)
 	return true
+
+
+## A matching bone owns its vertices together with any matching descendants.
+func _foot_group(bone: int, filter: String) -> int:
+	if not GodotDevCommon.matches_bone(_skeleton.get_bone_name(bone), filter):
+		return -1
+	var foot := bone
+	var parent := _skeleton.get_bone_parent(bone)
+	while parent >= 0:
+		if GodotDevCommon.matches_bone(_skeleton.get_bone_name(parent), filter):
+			foot = parent
+		parent = _skeleton.get_bone_parent(parent)
+	return foot
 
 
 ## Off-tree equivalent of a Node3D world transform, including the supplied scene root.
@@ -167,22 +176,25 @@ func _pose(animation: Animation, tracks: Dictionary[int, int], time: float) -> v
 				_skeleton.set_bone_pose_scale(bone, animation.scale_track_interpolate(track, time))
 
 
-class GodotDevHeightRange:
-	var minimum := INF
-	var maximum := -INF
-	var minimum_at := 0.0
+class GodotDevFootRange:
+	var _minimum := INF
+	var _maximum := -INF
+	var _minimum_at := 0.0
 
+	## Accumulates the per-sample lowest vertex of one foot.
 	func include(height: float, time: float) -> void:
-		if height < minimum:
-			minimum = height
-			minimum_at = time
-		maximum = maxf(maximum, height)
+		if height < _minimum:
+			_minimum = height
+			_minimum_at = time
+		_maximum = maxf(_maximum, height)
 
-	func report() -> Dictionary:
+	## Reports the sampled range in Godot units and the minimum's time in seconds.
+	func report(bone: String) -> Dictionary:
 		return {
-			"minY": snappedf(minimum, 0.0001),
-			"maxY": snappedf(maximum, 0.0001),
-			"minAt": snappedf(minimum_at, 0.0001),
+			"bone": bone,
+			"minY": snappedf(_minimum, 0.0001),
+			"maxY": snappedf(_maximum, 0.0001),
+			"minAt": snappedf(_minimum_at, 0.0001),
 		}
 
 
@@ -197,7 +209,7 @@ class GodotDevFootSurface:
 	var _stride: int
 
 	## Selects vertices by the bone with the greatest individual weight.
-	func set_vertices(arrays: Array, feet: Array[bool]) -> bool:
+	func set_vertices(arrays: Array, feet: Array[int]) -> bool:
 		if not (
 			arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array
 			and arrays[Mesh.ARRAY_BONES] is PackedInt32Array
@@ -223,24 +235,20 @@ class GodotDevFootSurface:
 					return false
 				if _weights[index] > _weights[dominant]:
 					dominant = index
-			if _weights[dominant] > 0 and feet[_indices[dominant]]:
-				selected[vertex] = binds[_indices[dominant]]
+			if _weights[dominant] > 0 and feet[_indices[dominant]] >= 0:
+				selected[vertex] = feet[_indices[dominant]]
 		return true
 
 	## Linear blend skinning with all influences on each selected vertex.
-	func lowest_y(poses: Array[Transform3D], sample: Dictionary[int, float]) -> float:
+	func sample(poses: Array[Transform3D], lowest: Dictionary[int, float]) -> void:
 		var matrices: Array[Transform3D] = []
 		for index: int in binds.size():
 			matrices.append(poses[binds[index]] * skin.get_bind_pose(index))
-		var lowest := INF
 		for vertex: int in selected:
 			var point := Vector3.ZERO
 			var start := vertex * _stride
 			for index: int in range(start, start + _stride):
 				if _weights[index] > 0:
 					point += (matrices[_indices[index]] * _vertices[vertex]) * _weights[index]
-			var height := (scene_transform * point).y
-			var bone := selected[vertex]
-			sample[bone] = minf(float(sample.get(bone, INF)), height)
-			lowest = minf(lowest, height)
-		return lowest
+			var foot := selected[vertex]
+			lowest[foot] = minf(lowest.get(foot, INF), (scene_transform * point).y)
