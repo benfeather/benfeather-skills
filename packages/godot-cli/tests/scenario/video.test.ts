@@ -200,6 +200,9 @@ it.skipIf(!canRecord)(
     const { scenarioText } = await import('../../src/scenario/report.ts')
     const { f, restore } = await recordingFixture()
     try {
+      const staleSheets = ['.tmp/clip.sheet-1.png', '.tmp/clip.sheet-2.png']
+      const otherSheets = ['.tmp/other.sheet-2.png', '.tmp/clip.sheet-preview.png']
+      for (const path of [...staleSheets, ...otherSheets]) f.write(path, 'old sheet')
       const result = await execute(
         'scenario run',
         { names: ['.tmp/draft.gd'], video: '.tmp/clip.mp4', render: 'software' },
@@ -215,6 +218,11 @@ it.skipIf(!canRecord)(
       expect(run?.video?.['size']).toBeGreaterThan(0)
       expect(codec(mp4)).toBe('h264')
       expect(existsSync(sheet)).toBe(true)
+      expect(staleSheets.filter((path) => existsSync(join(f.ws.root, path)))).toEqual([])
+      expect(otherSheets.map((path) => readFileSync(join(f.ws.root, path), 'utf8'))).toEqual([
+        'old sheet',
+        'old sheet',
+      ])
       const job = join(f.ws.state, 'jobs', defined(result.jobId))
       const folder = join(job, 'scenarios', '_tmp_draft_gd_1')
       expect(readFileSync(join(folder, 'host.log'), 'utf8')).toContain('--write-movie')

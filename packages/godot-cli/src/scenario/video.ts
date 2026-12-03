@@ -1,8 +1,16 @@
 // A scenario run's video: one copy recorded by Godot's movie writer, encoded by ffmpeg, and laid
 // out as frame sheets for an agent, who can't watch it.
 
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs'
-import { dirname, extname, join } from 'node:path'
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from 'node:fs'
+import { basename, dirname, extname, join } from 'node:path'
 
 import { run, ToolError } from 'dev-runtime'
 
@@ -153,6 +161,19 @@ function encode(ctx: Context, avi: string, output: string, directory: string): P
   return ffmpeg(ctx, ['-i', avi, ...scale, ...video, ...audio, output], directory)
 }
 
+/** Removes pages from a previous recording that this one did not replace. */
+function removeStaleSheets(stem: string, sheets: readonly string[]): void {
+  const directory = dirname(stem)
+  const prefix = basename(stem)
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.startsWith(prefix)) continue
+    const suffix = entry.name.slice(prefix.length)
+    if (suffix !== '.png' && !/^-[1-9]\d*\.png$/u.test(suffix)) continue
+    const path = join(directory, entry.name)
+    if (!sheets.includes(path)) rmSync(path, { force: true })
+  }
+}
+
 /** The sheets of a video's moments, beside it: name.sheet.png, or name.sheet-N.png past one page. */
 async function frameSheets(
   ctx: Context,
@@ -171,9 +192,10 @@ async function frameSheets(
     if (existsSync(frame)) images.push(`${frame}=${moment.label}`)
   }
   const pages = Math.ceil(images.length / sheetTiles)
+  const stem = video.replace(/\.mp4$/u, '.sheet')
   const sheets: string[] = []
   for (let page = 0; page < pages; page++) {
-    const output = video.replace(/\.mp4$/u, pages === 1 ? '.sheet.png' : `.sheet-${page + 1}.png`)
+    const output = pages === 1 ? `${stem}.png` : `${stem}-${page + 1}.png`
     const tiles = images.slice(page * sheetTiles, (page + 1) * sheetTiles)
     // A video's sheets are part of its output, checked with it.
     await contactSheet(ctx, {
@@ -186,6 +208,7 @@ async function frameSheets(
     })
     sheets.push(output)
   }
+  removeStaleSheets(stem, sheets)
   return sheets
 }
 
