@@ -44,26 +44,46 @@ function headings(file: string): Set<string> {
   return ids
 }
 
+/** Looks up a document link without following it outside the checkout. */
+function resolveLink(
+  ws: Workspace,
+  path: string,
+  target: string,
+): { file: string } | { error: string } {
+  try {
+    return {
+      file: localPath(ws, target === '' ? path : resolve(ws.root, dirname(path), target), true),
+    }
+  } catch (error) {
+    if (error instanceof ToolError && error.code === 'PATH_OUTSIDE_WORKSPACE')
+      return { error: 'outside the repository' }
+    if (error instanceof ToolError && error.code === 'FILE_NOT_FOUND')
+      return { error: 'no such file or folder' }
+    throw error
+  }
+}
+
+/** Decodes a Markdown destination's path and heading, dropping its query. */
+function linkDestination(url: string): { target: string; fragment: string } {
+  const [, path = '', anchor = ''] = /^([^?#]*)(?:\?[^#]*)?(?:#(.*))?$/u.exec(url) ?? []
+  return { target: decodeURIComponent(path), fragment: decodeURIComponent(anchor) }
+}
+
 /** Validate a relative link and memoize Markdown targets' heading IDs across the check. */
 function linkTargets(ws: Workspace): (path: string, url: string) => string | null {
   const cache = new Map<string, Set<string>>()
   return (path, url) => {
     if (/^(?:[a-z][\w+.-]*:|\/\/)/iu.test(url)) return null
-    const hash = url.indexOf('#')
-    const target = decodeURIComponent(
-      url.slice(0, hash < 0 ? url.length : hash).split('?')[0] ?? '',
-    )
-    const fragment = hash < 0 ? '' : decodeURIComponent(url.slice(hash + 1))
-    let file: string
+    let destination: ReturnType<typeof linkDestination>
     try {
-      file = localPath(ws, target === '' ? path : resolve(ws.root, dirname(path), target), true)
-    } catch (error) {
-      if (error instanceof ToolError && error.code === 'PATH_OUTSIDE_WORKSPACE')
-        return 'outside the repository'
-      if (error instanceof ToolError && error.code === 'FILE_NOT_FOUND')
-        return 'no such file or folder'
-      throw error
+      destination = linkDestination(url)
+    } catch {
+      return 'invalid URL encoding'
     }
+    const { target, fragment } = destination
+    const resolved = resolveLink(ws, path, target)
+    if ('error' in resolved) return resolved.error
+    const { file } = resolved
     if (fragment === '' || !/\.md$/iu.test(file) || !statSync(file).isFile()) return null
     const ids = cache.get(file) ?? headings(file)
     cache.set(file, ids)
