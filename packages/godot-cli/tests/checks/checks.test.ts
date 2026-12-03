@@ -30,7 +30,7 @@ it('Markdown code spans, fenced examples and HTML comments do not create links',
 it('links with spaces, URL schemes and fragments are handled correctly', () => {
   const f = setup({
     'notes.md':
-      '[With space](<with space.md>) [URL](https://example.test/x) [Thread](t3-thread://v1/id) [Here](#here)\n',
+      '[With space](<with space.md>) [URL](https://example.test/x) [Thread](t3-thread://v1/id) [Here](#here)\n\n## Here\n',
     'with space.md': 'exists',
   })
   expect(checkLinks(f.ws, ['notes.md'])).toEqual([])
