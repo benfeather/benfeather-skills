@@ -1,5 +1,5 @@
 import '../registry.ts'
-import { type Result, atomicJson, readJson, dedicateToJob } from 'dev-runtime'
+import { type Result, atomicJson, readJson, dedicateToJob, runCancellation } from 'dev-runtime'
 
 import { present } from '../core/narrow.ts'
 import { execute } from '../core/operations.ts'
@@ -20,17 +20,13 @@ export async function runWorker(
 if (import.meta.main) {
   const marker = present(process.argv[3], 'the marker path')
   process.env['GODOT_DEV_JOB_MARKER'] = marker
-  // This process runs the one job alone, so `job cancel` may SIGTERM it; the handler cancels it.
+  // This process runs the one job alone, so `job cancel` may SIGTERM it; the signal handler stops it.
   dedicateToJob()
-  const controller = new AbortController()
-  for (const signal of ['SIGTERM', 'SIGINT'] as const)
-    process.on(signal, () => {
-      controller.abort()
-    })
+  const cancellation = runCancellation()
   const result = await runWorker(
     present(process.argv[2], 'the job path'),
     marker,
-    controller.signal,
-  )
+    cancellation.signal,
+  ).finally(cancellation.stop)
   process.exitCode = result.ok ? 0 : 1
 }

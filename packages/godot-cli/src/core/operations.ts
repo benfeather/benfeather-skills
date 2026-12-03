@@ -210,7 +210,7 @@ function settle(
   name: string,
   job: Job | undefined,
   outcome: Readonly<Pick<Result, 'data' | 'error'>>,
-  state: 'passed' | 'failed' | 'cancelled',
+  signal: AbortSignal,
 ): Result {
   const result: Result = {
     version: 1,
@@ -219,7 +219,8 @@ function settle(
     jobId: job?.record.id ?? null,
     ...outcome,
   }
-  job?.finish(state, result)
+  const state = outcome.error === null ? 'passed' : signal.aborted ? 'cancelled' : 'failed'
+  job?.finish(state, result, signal)
   return result
 }
 
@@ -271,14 +272,16 @@ export async function execute(
       })
     const output = staged ? await withStagedGate(ws, job, invoke) : await invoke(ws)
     checkout?.lost.throwIfAborted()
-    return settle(name, job, { data: output, error: null }, 'passed')
+    job?.refresh()
+    job?.signal.throwIfAborted()
+    signal.throwIfAborted()
+    return settle(name, job, { data: output, error: null }, signal)
   } catch (error) {
     const { code, message, details, retryable } = asToolError(
       failureOf(error, checkout),
-      signal.aborted,
+      signal.aborted || job?.signal.aborted === true,
     )
-    const state = signal.aborted ? 'cancelled' : 'failed'
-    return settle(name, job, { data: null, error: { code, message, details, retryable } }, state)
+    return settle(name, job, { data: null, error: { code, message, details, retryable } }, signal)
   } finally {
     checkout?.release()
   }

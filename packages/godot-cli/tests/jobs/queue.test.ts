@@ -44,7 +44,11 @@ it('a job waiting for the checkout lease is queued, and job wait and job cancel 
   )
   expect(again.data).toMatchObject({ jobId: queued.id, state: 'queued', alreadyStarted: true })
   const cancelled = await execute('job cancel', { id: queued.id, wait: 5 }, f.ws.root)
-  expect(cancelled.data).toMatchObject({ state: 'cancelled' })
+  expect(cancelled.data).toMatchObject({
+    state: 'cancelled',
+    cancellation: { kind: 'job-request' },
+    cancelRequest: { pid: process.pid },
+  })
   expect((await running).error?.code).toBe('CANCELLED')
 })
 

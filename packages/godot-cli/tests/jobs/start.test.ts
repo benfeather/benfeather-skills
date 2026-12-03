@@ -3,14 +3,22 @@ import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { type Result, atomicJson, cleanEnv, readJson, startedJob } from 'dev-runtime'
+import {
+  type Result,
+  atomicJson,
+  cleanEnv,
+  inspectJob,
+  launchWorker,
+  readJson,
+  startedJob,
+} from 'dev-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { lease } from '../../src/core/locks.ts'
 import { execute } from '../../src/core/operations.ts'
 import { pendingError } from '../../src/jobs/start.ts'
 import { runWorker } from '../../src/workers/job.ts'
-import { cliPath, fixture } from '../support/fixtures.ts'
+import { cliPath, defined, fixture } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -128,3 +136,36 @@ it('a job that has not started names the lease it waits behind, while its worker
   expect(exited.message).toContain('inspect jobs (job list) before retrying')
   expect(existsSync(join(f.ws.state, 'locks/workspace'))).toBe(true)
 })
+
+it.each(['SIGINT', 'SIGTERM', 'SIGHUP'] as const)(
+  'a detached worker records %s from an unknown sender',
+  async (signal) => {
+    const f = setup()
+    const release = await lease(join(f.ws.state, 'locks/workspace'), 'verify')
+    cleanup.push(release)
+    const launch = await launchWorker({
+      ws: f.ws,
+      script: join(import.meta.dirname, '../../src/workers/job.ts'),
+      request: { operation: 'scenario run', input: { names: ['queued'] } },
+      env: cleanEnv(),
+    })
+    const exited = new Promise((resolve) => {
+      launch.child.once('exit', resolve)
+    })
+    try {
+      const id = defined(launch.started?.jobId)
+      launch.child.kill(signal)
+      expect(await exited).toBe(1)
+      const record = inspectJob(f.ws, id)
+      expect(record).toMatchObject({
+        state: 'cancelled',
+        cancellation: { kind: 'signal', signal },
+        result: { error: { code: 'CANCELLED' } },
+      })
+      expect(record.cancelRequest).toBeUndefined()
+    } finally {
+      launch.child.kill('SIGKILL')
+      await exited
+    }
+  },
+)
