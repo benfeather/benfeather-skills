@@ -1,7 +1,4 @@
-import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-
-import { afterEach, expect, it } from 'vitest'
+import { expect, it } from 'vitest'
 
 import { godotArgs } from '../../src/core/godot-args.ts'
 import { execute } from '../../src/core/operations.ts'
@@ -9,50 +6,10 @@ import '../../src/registry.ts'
 import { markProvidedDisplay } from '../../src/engine/provided-display.ts'
 import { displayPlan } from '../../src/engine/run-plan.ts'
 import type { Render } from '../../src/engine/visuals.ts'
-import { fakeEngine } from '../support/fake-engine.ts'
-import { fixture, isolation, restoreEnv } from '../support/fixtures.ts'
+import { drawnProject, setEnv } from '../support/drawn-project.ts'
+import { isolation } from '../support/fixtures.ts'
 
 const desktop = { DISPLAY: ':0', WAYLAND_DISPLAY: 'wayland-0' }
-
-const cleanup: (() => void)[] = []
-afterEach(() => {
-  for (const close of cleanup.splice(0).toReversed()) close()
-})
-
-/** Sets each variable for the test, restoring it after. */
-function setEnv(vars: Readonly<Record<string, string>>): void {
-  for (const [name, value] of Object.entries(vars)) {
-    const before = process.env[name]
-    process.env[name] = value
-    cleanup.push(() => {
-      restoreEnv(name, before)
-    })
-  }
-}
-
-/**
- * A project on the fake engine, with a stand-in Xvfb on PATH that gives display :99 and a software
- * Vulkan driver to pin.
- */
-function project() {
-  const f = fixture({
-    'project.godot': '[application]\n',
-    'shows_display.gd': 'extends SceneTree\n',
-  })
-  cleanup.push(f.close)
-  const bin = join(f.ws.root, '.tmp/xbin')
-  mkdirSync(bin, { recursive: true })
-  writeFileSync(join(bin, 'Xvfb'), '#!/bin/sh\necho 99\nexec sleep 30\n')
-  chmodSync(join(bin, 'Xvfb'), 0o755)
-  writeFileSync(join(bin, 'lvp.json'), '{}')
-  setEnv({
-    GODOT: fakeEngine(f.ws.root),
-    PATH: `${bin}:${process.env['PATH'] ?? ''}`,
-    GODOT_DEV_VULKAN_SOFTWARE: join(bin, 'lvp.json'),
-    GODOT_DEV_VULKAN_GPU: join(bin, 'lvp.json'),
-  })
-  return f
-}
 
 /** What the fake engine saw of its arguments and display under engine run with `input`. */
 async function shown(root: string, input: Readonly<Record<string, unknown>> = {}) {
@@ -87,7 +44,7 @@ it('engine run is headless unless render or render run gives it a display', () =
 it.skipIf(!isolation)(
   "engine run runs headless by default, even with the desktop's display in its environment",
   async () => {
-    const f = project()
+    const f = drawnProject()
     setEnv(desktop)
     expect((await shown(f.ws.root)).headless).toBe(true)
   },
@@ -97,7 +54,7 @@ it.skipIf(!isolation)(
 it.skipIf(!isolation)(
   "engine run's software render draws on a private Xvfb display, never the desktop's",
   async () => {
-    const f = project()
+    const f = drawnProject()
     setEnv(desktop)
     expect(await shown(f.ws.root, { render: 'software' })).toEqual({
       headless: false,
@@ -110,7 +67,7 @@ it.skipIf(!isolation)(
 it.skipIf(!isolation)(
   "engine run inside render run draws on render run's display",
   async () => {
-    const f = project()
+    const f = drawnProject()
     const marked = await execute(
       'render run',
       { forward: ['sh', '-c', 'echo "marked: $DISPLAY $GODOT_DEV_DISPLAY"'] },
@@ -124,7 +81,7 @@ it.skipIf(!isolation)(
 )
 
 it('an explicit GPU render stops at a software fallback and reports the renderer', async () => {
-  const f = project()
+  const f = drawnProject()
   const line = 'OpenGL API 4.5 - Compatibility - Using Device: Mesa - llvmpipe'
   const result = await execute(
     'render run',

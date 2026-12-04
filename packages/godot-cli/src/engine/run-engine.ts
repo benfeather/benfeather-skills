@@ -12,16 +12,17 @@ export type EngineRunInput = Readonly<{
   godot: GodotArgs
   timeout: number
   allowErrors: boolean
+  timed: boolean
   render?: Render | undefined
 }>
 
 /**
- * Godot on the arguments, through the script runner, where displayPlan says (holding the whole GPU
- * lease for gpu, as it may time frames), stopped at the first line engineRunStop names.
+ * Godot on the arguments, through the script runner, where displayPlan says (holding a slot of the
+ * GPU lease for gpu, or all of it when `timed`), stopped at the first line engineRunStop names.
  */
 export function runEngine(ctx: Context, input: EngineRunInput): Promise<ProcessResult> {
   const plan = displayPlan(input.godot, ctx.env, input.render)
-  return withEngineTurn(ctx, plan.render, true, (turn, draw) => {
+  return withEngineTurn(ctx, plan.render, input.timed, (turn, draw) => {
     const { godot, env } = throughRunner(plan.godot, turn.env)
     return draw(godotWords(godot), {
       env,
