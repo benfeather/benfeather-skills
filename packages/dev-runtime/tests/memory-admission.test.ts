@@ -271,3 +271,25 @@ it('a launch joins the queue after every waiter already in it, whatever their cl
   await later.ready
   await later.release()
 })
+
+it("the player's launch passes a full pool and its queue at once, and counts against the pool (#437)", async () => {
+  const ws = repo()
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  // The incident: 25 of the 26.5 GB claimed, an agent's 3 GB queued.
+  const held = [claim(ws, 3), claim(ws, 3), claim(ws, 16, 'blender-dev run'), claim(ws, 3)]
+  await Promise.all(held.map((h) => h.ready))
+  const queued = claim(ws, 3, 'setup')
+  await until(() => poolStatus(memoryPool()).waiting.length === 1)
+  const player = root(0)
+  const play = hold(
+    ws,
+    rootRun('import', engines(3), { ...player, env: { ...player.env, DEV_RUNTIME_PLAYER: '1' } }),
+  )
+  await play.ready
+  expect(poolStatus(memoryPool()).held).toBe(28 * gib)
+  expect(queued.granted()).toBe(false)
+  await play.release()
+  for (const h of held) await h.release()
+  await queued.ready
+  await queued.release()
+})

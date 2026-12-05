@@ -48,10 +48,13 @@ export { assertFloorReachable } from './memory-floor.ts'
 export type { MemoryMachine } from './memory-floor.ts'
 export {
   availableBytes,
+  claimStepGB,
   gib,
   gigabytes,
+  learnedClaimGB,
   memoryLimit,
   memoryScope,
+  peakHeadroom,
   scopeCeiling,
   scopeSupport,
   scopeVerdict,

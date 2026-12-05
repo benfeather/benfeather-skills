@@ -7,6 +7,7 @@ import { join } from 'node:path'
 
 import {
   gib,
+  learnedClaimGB,
   localMachine,
   memoryLimit,
   repositoryPool,
@@ -76,15 +77,18 @@ export function blenderMemory(env: Env): MemoryLimit | undefined {
 }
 
 /**
- * One headless Blender process as admission claims it: held to BLENDER_DEV_MEMORY_GB and claiming
- * all of it; at 0, which caps nothing, claiming defaultMemoryGB.
+ * One headless Blender process as admission claims it: held to BLENDER_DEV_MEMORY_GB, and claiming
+ * the recent peak of runs like it (`peakGB`) with headroom, at most that limit; with no recent run,
+ * all of the limit, or defaultMemoryGB at 0, which caps nothing.
  */
-export function blenderEngine(env: Env): Engine {
+export function blenderEngine(env: Env, peakGB?: number): Engine {
   const limit = blenderMemory(env)
+  const whole = limit?.claimBytes ?? Math.round(defaultMemoryGB * gib)
+  const learned = peakGB === undefined ? whole : Math.round(learnedClaimGB(peakGB) * gib)
   return {
     render: 'headless',
     memory: {
-      claimBytes: limit?.claimBytes ?? Math.round(defaultMemoryGB * gib),
+      claimBytes: limit === undefined ? learned : Math.min(learned, limit.processBytes),
       limitBytes: limit?.processBytes,
       setting: 'BLENDER_DEV_MEMORY_GB',
     },

@@ -1,7 +1,7 @@
 // One headless Blender run under the machine's controls, admitted as one engine: the GPU lease
 // first when it draws on the card, the memory floor's bounded wait, a slot of the repository's
-// engine pool, then its memory claim; then Blender in a memory-capped systemd scope with the
-// watchdog measuring it, its math libraries on one thread.
+// engine pool, then its memory claim, the recent peak of runs like it (peaks.ts); then Blender in
+// a memory-capped systemd scope with the watchdog measuring it, its math libraries on one thread.
 
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -19,6 +19,7 @@ import {
 
 import { blenderCommand, findBlender, type ScriptRun } from './blender.ts'
 import { blenderCaller, blenderEngine, threadEnv } from './limits.ts'
+import { recentPeakGB, recordPeak } from './peaks.ts'
 
 /** A run to make: what it is for messages, its script, and whether it draws on the GPU. */
 export interface RunRequest extends ScriptRun {
@@ -117,7 +118,7 @@ export async function runBlender(
   const admission: Run & Readonly<{ holder?: undefined }> = {
     operation,
     render: request.gpu ? 'gpu' : 'headless',
-    engines: [blenderEngine(ctx.env)],
+    engines: [blenderEngine(ctx.env, recentPeakGB(ctx.ws, request))],
     inside: caller,
   }
   // Its time counts from Blender's start, not from its turn in the queues.
@@ -133,6 +134,9 @@ export async function runBlender(
       usage: true,
     })
   })
+  const peak = result.usage?.peakProcessBytes
+  if (peak !== undefined && peak > 0 && result.exitCode === 0 && !result.timedOut)
+    recordPeak(ctx.ws, request, peak)
   const done = report(request, result, Math.round((Date.now() - started) / 100) / 10)
   if (result.timedOut)
     throw new ToolError('PROCESS_TIMEOUT', `Blender ran past ${request.timeoutMs / 1000} s.`, done)

@@ -17,6 +17,22 @@ export const memoryReserveBytes = 4 * gib
 /** Gigabytes, to two decimal places: a limit in tests is a fraction of one. */
 export const gigabytes = (bytes: number): number => Math.round((bytes / gib) * 100) / 100
 
+/** The headroom a learned peak is claimed with, as the scope's MemoryMax sits over the limit. */
+export const peakHeadroom = 1.25
+
+/** The step in GB a learned claim is rounded up to. */
+export const claimStepGB = 0.5
+
+/**
+ * What a process whose recent runs peaked at `peakGB` claims, in GB: that peak with peakHeadroom,
+ * rounded up to claimStepGB, and at least one step.
+ */
+export function learnedClaimGB(peakGB: number): number {
+  // Two decimals first, so float noise (2.4 * 1.25) never rounds a step up.
+  const wanted = Math.round(peakGB * peakHeadroom * 100) / 100
+  return Math.max(claimStepGB, Math.ceil(wanted / claimStepGB) * claimStepGB)
+}
+
 /**
  * What a run's processes may hold resident, each one and all of them together (the limit the
  * watchdog and the scope enforce); what the run claims of the machine's engine memory, the use it

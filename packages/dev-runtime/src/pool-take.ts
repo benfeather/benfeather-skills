@@ -27,6 +27,11 @@ export type GrantRequest = Readonly<{
   parent: SlotHolder | undefined
   /** It runs inside an engine's memory claim, which waits for nothing: it may not queue. */
   inClaim: boolean
+  /**
+   * It is the player's launch (DEV_RUNTIME_PLAYER=1), which never waits for agents: granted at
+   * once, whatever the pool holds and whoever queues, its record counted against the pool.
+   */
+  player?: boolean | undefined
   /** How long it waits in the queue before RESOURCE_BUSY (Infinity for however long). */
   waitMs: number
   /** The job marked waiting while it waits, and the log its wait notices go to. */
@@ -61,6 +66,7 @@ type Entry = Readonly<{
   job: Job | undefined
   waitMs: number
   inClaim: boolean
+  player: boolean
   say: WaitReporter
 }>
 
@@ -126,12 +132,16 @@ function keepWaiting(
   return state
 }
 
-/** Whether the free part of the pool, less what earlier waiters need, admits the launch now. */
+/**
+ * Whether the free part of the pool, less what earlier waiters need, admits the launch now; the
+ * player's launch always.
+ */
 function fits(
   entry: Entry,
   state: QueueState,
   seen: Readonly<{ holders: readonly SlotHolder[]; ahead: readonly SlotHolder[]; capped: boolean }>,
 ): boolean {
+  if (entry.player) return true
   const { holders, ahead } = seen
   const free = entry.size - totalHeld(holders, entry.size) - totalHeld(ahead, entry.size)
   return (
@@ -260,6 +270,7 @@ export async function takeGrant(ws: Workspace, request: GrantRequest): Promise<P
       job,
       waitMs: inClaim ? 0 : request.waitMs,
       inClaim,
+      player: request.player === true,
       say: waitReporter(request.log),
     },
     request.signal,
