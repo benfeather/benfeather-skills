@@ -30,3 +30,17 @@ it.skipIf(!isolation)(
     expect(readFileSync(seen, 'utf8').trim().split('\n')).toEqual(['"slots": 1', '"slots": 2'])
   },
 )
+
+it.skipIf(!isolation)(
+  'network run on the GPU takes one slot of the GPU lease, and a timed one takes all of it',
+  async () => {
+    const f = drawnProject()
+    const seen = join(f.ws.root, '.tmp/slots')
+    const forward = ['sh', '-c', `echo ${heldGrant('gpu', true)} >> ${seen}`]
+    for (const timed of [false, true]) {
+      const run = { forward, mode: 'gpu', timed }
+      expect(await execute('network run', run, f.ws.root)).toMatchObject({ error: null })
+    }
+    expect(readFileSync(seen, 'utf8').trim().split('\n')).toEqual(['"slots": 1', '"slots": 2'])
+  },
+)

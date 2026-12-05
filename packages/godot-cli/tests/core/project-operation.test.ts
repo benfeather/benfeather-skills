@@ -64,9 +64,10 @@ function root(): string {
 
 it("a project's exclusive operation run with --mode gpu holds the GPU lease and hands it down", async () => {
   const seen = project('shots take', { job: true })
-  const result = await execute('shots take', { mode: 'gpu' }, root())
-  expect(result.error).toBeNull()
-  expect(seen).toEqual([{ input: { level: 'arena' }, gpu: true }])
+  for (const timed of [false, true])
+    expect((await execute('shots take', { mode: 'gpu', timed }, root())).error).toBeNull()
+  const drawn = { input: { level: 'arena' }, gpu: true }
+  expect(seen).toEqual([drawn, drawn])
 })
 
 it("a project's exclusive operation takes no GPU lease by default, and says how to take one", async () => {

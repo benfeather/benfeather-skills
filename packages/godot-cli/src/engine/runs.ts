@@ -10,21 +10,26 @@ import { vulkanPinning } from './visuals.ts'
 
 /**
  * Runs `launch` admitted as a wrapper: the one engine it expects (`claim`) counted against the
- * memory budget, drawn as `render` asks, timed on the GPU, so a frame timing inside it counts no
- * other job's drawing. Its command runs uncapped (runAdmitted's `wrapper`), as it may start several
- * Godots. A godot-dev launch inside it takes what it holds; one needing more takes what is free or
- * fails RESOURCE_BUSY at once.
+ * memory budget, drawn as `render` asks, with the card to itself when `timed`, so a frame timing
+ * inside it counts no other job's drawing. Its command runs uncapped (runAdmitted's `wrapper`), as
+ * it may start several Godots. A godot-dev launch inside it takes what it holds; one needing more
+ * takes what is free or fails RESOURCE_BUSY at once.
  */
 function asWrapper<T>(
   ctx: Context,
-  wrapper: Readonly<{ operation: string; render: Render | 'none'; claim: ClaimBasis }>,
+  wrapper: Readonly<{
+    operation: string
+    render: Render | 'none'
+    timed: boolean
+    claim: ClaimBasis
+  }>,
   launch: (held: Admission) => Promise<T>,
 ): Promise<T> {
   const render = wrapper.render === 'none' ? undefined : wrapper.render
   const run = {
     operation: holderName(ctx, wrapper.operation),
     render,
-    timed: render === 'gpu',
+    timed: render === 'gpu' && wrapper.timed,
     engines: engineClaims(ctx.ws, 1, { claim: wrapper.claim }),
     inside: insideOf(ctx),
   } as const
@@ -34,7 +39,7 @@ function asWrapper<T>(
 define({
   name: 'network run',
   description:
-    "Run a command in a private network namespace with loopback up, so a Godot run in it binds none of the editor's or other agents' ports; the command follows --. It takes one slot of the machine's Godot pool and, with --mode gpu, first the whole of the machine's GPU lease, across every checkout and repository, as the command may time frames, which another job's drawing would spoil: it waits its turn and says which job holds it. That wait can outlast a shell's foreground timeout, which kills the run and loses its place: start a --mode gpu run with job start, which waits its turn however long, and follow it with job wait. The slot comes with one engine's claim of the machine's engine memory, counted against its budget while the command runs; the command itself runs under no memory cap, as it may start several Godots. A godot-dev launch inside it takes what it holds rather than taking it again, capped as its own engine; one needing more slots or memory than the run holds takes what is free or fails at once (RESOURCE_BUSY, or LOW_MEMORY under the memory floor), naming this run, since nothing waits inside a claim; and one drawing on the GPU inside a run without --mode gpu fails GPU_NOT_INHERITED rather than wait for the GPU holding the slot.",
+    "Run a command in a private network namespace with loopback up, so a Godot run in it binds none of the editor's or other agents' ports; the command follows --. It takes one slot of the machine's Godot pool and, with --mode gpu, first a slot of the machine's GPU lease, across every checkout and repository (all of it with --timed, for a command that times frames, which another job's drawing would spoil): it waits its turn and says which job holds it. That wait can outlast a shell's foreground timeout, which kills the run and loses its place: start a --mode gpu run with job start, which waits its turn however long, and follow it with job wait. The slot comes with one engine's claim of the machine's engine memory, counted against its budget while the command runs; the command itself runs under no memory cap, as it may start several Godots. A godot-dev launch inside it takes what it holds rather than taking it again, capped as its own engine; one needing more slots or memory than the run holds takes what is free or fails at once (RESOURCE_BUSY, or LOW_MEMORY under the memory floor), naming this run, since nothing waits inside a claim; and one drawing on the GPU inside a run without --mode gpu fails GPU_NOT_INHERITED rather than wait for the GPU holding the slot.",
   schema: z
     .object({
       forward: z
@@ -46,6 +51,12 @@ define({
         .default('none')
         .describe(
           "none: no GPU lease; gpu: take the machine's GPU lease before the Godot slot and hold it for the command, so a godot-dev launch inside it drawing on the card (engine run --render gpu) inherits it. Default none.",
+        ),
+      timed: z
+        .boolean()
+        .default(false)
+        .describe(
+          'The command times frames: with --mode gpu, it takes the whole GPU lease and draws alone. Default false: it shares the card with other drawn runs.',
         ),
       timeout: z.coerce
         .number()
@@ -59,7 +70,7 @@ define({
   handler: (ctx, input) =>
     asWrapper(
       ctx,
-      { operation: 'network run', render: input.mode, claim: 'headless' },
+      { operation: 'network run', render: input.mode, timed: input.timed, claim: 'headless' },
       async (held) =>
         requireSuccess(
           await runAdmitted(held, input.forward, {
@@ -77,7 +88,7 @@ define({
 define({
   name: 'render run',
   description:
-    "Run a command on a private virtual display, so a Godot copy can draw and save screenshots without the human's screen; the command follows --. An engine run inside it draws on its display unless given render. It takes one slot of the machine's Godot pool and, with --mode gpu, first the whole of the machine's GPU lease, across every checkout and repository, as the command may time frames, which another job's drawing would spoil: it waits its turn and says which job holds it. That wait can outlast a shell's foreground timeout, which kills the run and loses its place: start a --mode gpu run with job start, which waits its turn however long, and follow it with job wait. The slot comes with one engine's claim of the machine's engine memory, counted against its budget while the command runs; the command itself runs under no memory cap, as it may start several Godots. A godot-dev launch inside it takes what it holds rather than taking it again, capped as its own engine; one needing more slots or memory than the run holds takes what is free or fails at once (RESOURCE_BUSY, or LOW_MEMORY under the memory floor), naming this run, since nothing waits inside a claim; and one drawing on the GPU inside a software run fails GPU_NOT_INHERITED rather than wait for the GPU holding the slot.",
+    "Run a command on a private virtual display, so a Godot copy can draw and save screenshots without the human's screen; the command follows --. An engine run inside it draws on its display unless given render. It takes one slot of the machine's Godot pool and, with --mode gpu, first a slot of the machine's GPU lease, across every checkout and repository (all of it with --timed, for a command that times frames, which another job's drawing would spoil): it waits its turn and says which job holds it. That wait can outlast a shell's foreground timeout, which kills the run and loses its place: start a --mode gpu run with job start, which waits its turn however long, and follow it with job wait. The slot comes with one engine's claim of the machine's engine memory, counted against its budget while the command runs; the command itself runs under no memory cap, as it may start several Godots. A godot-dev launch inside it takes what it holds rather than taking it again, capped as its own engine; one needing more slots or memory than the run holds takes what is free or fails at once (RESOURCE_BUSY, or LOW_MEMORY under the memory floor), naming this run, since nothing waits inside a claim; and one drawing on the GPU inside a software run fails GPU_NOT_INHERITED rather than wait for the GPU holding the slot.",
   schema: z
     .object({
       forward: z
@@ -88,7 +99,13 @@ define({
         .enum(['software', 'gpu'])
         .default('software')
         .describe(
-          `software: Vulkan on the CPU; gpu: the graphics card, for heavy scenes and timings, holding the GPU lease. Default software. ${vulkanPinning}`,
+          `software: Vulkan on the CPU; gpu: the graphics card, for heavy scenes and timings, holding a slot of the GPU lease. Default software. ${vulkanPinning}`,
+        ),
+      timed: z
+        .boolean()
+        .default(false)
+        .describe(
+          'The command times frames: with --mode gpu, it takes the whole GPU lease and draws alone. Default false: it shares the card with other drawn runs.',
         ),
       timeout: z.coerce
         .number()
@@ -104,7 +121,7 @@ define({
     const { markProvidedDisplay } = await import('./provided-display.ts')
     return asWrapper(
       ctx,
-      { operation: 'render run', render: input.mode, claim: 'drawn' },
+      { operation: 'render run', render: input.mode, timed: input.timed, claim: 'drawn' },
       async (held) =>
         requireSuccess(
           await runOnDisplay(
