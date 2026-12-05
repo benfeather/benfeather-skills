@@ -6,10 +6,13 @@
 import {
   assertFloorReachable,
   availableBytes,
+  claimStepGB,
   type Engine,
   gib,
   gigabytes,
+  learnedClaimGB,
   memoryPool,
+  peakHeadroom,
   repositoryPool,
   scopeSupport,
   type MemoryFloor,
@@ -63,18 +66,11 @@ export function memoryFloor(ws: Workspace): MemoryFloor {
  */
 export type ClaimBasis = 'headless' | 'drawn' | Readonly<{ peakGB: number }>
 
-/** The headroom a learned peak is claimed with, as the scope's MemoryMax sits over the limit. */
-const peakHeadroom = 1.25
-/** The step in GB a learned claim is rounded up to. */
-const claimStepGB = 0.5
-
 /** A claim's GB a process; undefined for the whole limit. */
 function claimGB(ws: Workspace, claim: ClaimBasis): number | undefined {
   if (claim === 'drawn') return undefined
   if (claim === 'headless') return config(ws).engine.headlessClaimGB
-  // Two decimals first, so float noise (2.4 * 1.25) never rounds a step up.
-  const wanted = Math.round(claim.peakGB * peakHeadroom * 100) / 100
-  return Math.max(claimStepGB, Math.ceil(wanted / claimStepGB) * claimStepGB)
+  return learnedClaimGB(claim.peakGB)
 }
 
 /**
