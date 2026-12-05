@@ -138,7 +138,8 @@ function fits(
     free >= state.me.slots &&
     // At a size of 0 nothing is free, so a capped claim runs alone only with no holder beside it.
     (!seen.capped || entry.size > 0 || holders.length === 0) &&
-    (entry.pool.strict !== true || ahead.length === 0)
+    (entry.pool.strict !== true || ahead.length === 0) &&
+    (holders.length === 0 || entry.pool.single?.() !== true)
   )
 }
 

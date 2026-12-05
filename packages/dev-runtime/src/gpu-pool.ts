@@ -1,9 +1,10 @@
 // The machine's GPU pool and how many runs it admits at once: GODOT_DEV_GPU_SLOTS, else
-// as many drawn runs as the card's memory holds at one run's budget, else two where the card can't
-// be read.
+// as many drawn runs as the card's memory holds at one run's budget beside the desktop, else two
+// where the card can't be read. While the player has a game open, they draw one at a time.
 
 import { join } from 'node:path'
 
+import { gameOpen } from './game-open.ts'
 import { probeCardSync, type GpuCard } from './gpu-card.ts'
 import { gib, gigabytes } from './memory.ts'
 import { refusalError } from './refusal.ts'
@@ -13,10 +14,13 @@ import { poolsRoot, type Pool } from './slot-pool.ts'
 export const gpuSlotsVariable = 'GODOT_DEV_GPU_SLOTS'
 
 /**
- * The card memory one drawn run is budgeted: a pests-included scenario's drawn Godot peaked at 3.8
- * GiB (#230), and the rest is headroom for heavier scenes, a Blender EEVEE render and the desktop.
+ * The card memory one drawn run is budgeted: the pests-included Hotel's drawn Godot peaked at 5.0
+ * GiB in an agent's 1800x1013 window (#434).
  */
 export const runVramBytes = 5 * gib
+
+/** The card memory drawn runs leave free for the desktop and the driver, which took 2.3 GiB (#434). */
+export const reserveVramBytes = 3 * gib
 
 /** The lease's size where the card can't be read. */
 const fallbackSlots = 2
@@ -45,7 +49,8 @@ const memoryText = (bytes: number): string => `${String(Math.round(gigabytes(byt
 
 /**
  * The GPU lease's size: GODOT_DEV_GPU_SLOTS (a whole number of at least 1), else the card's memory
- * over runVramBytes (at least 1), else two. `memory` reads the card (once a process by default).
+ * past reserveVramBytes over runVramBytes, and at least 1; two where the card can't be read.
+ * `memory` reads the card (once a process by default).
  */
 export function gpuSize(
   env: Readonly<Record<string, string | undefined>> = process.env,
@@ -72,8 +77,8 @@ export function gpuSize(
       source: `two drawn runs, as nvidia-smi can't read the card (${gpuSlotsVariable} sets it)`,
     }
   return {
-    size: Math.max(1, Math.floor(bytes / runVramBytes)),
-    source: `the card's ${memoryText(bytes)} at ${memoryText(runVramBytes)} a drawn run (${gpuSlotsVariable} sets it)`,
+    size: Math.max(1, Math.floor((bytes - reserveVramBytes) / runVramBytes)),
+    source: `the card's ${memoryText(bytes)}, less ${memoryText(reserveVramBytes)} for the desktop, at ${memoryText(runVramBytes)} a drawn run, at least one (${gpuSlotsVariable} sets it)`,
   }
 }
 
@@ -89,7 +94,8 @@ export const timedSize = (sized: GpuSize): GpuSize =>
  * The machine's GPU pool, which every repository and tool shares (admission-gpu.ts takes it), sized
  * to the card (gpuSize). Builds before #230 sized it 2 and named no size in their records. It is
  * strictly first come first served: launches judge it by different sizes, so one that backfilled by
- * its own size could take the slot an earlier waiter needs by its smaller one, and starve it.
+ * its own size could take the slot an earlier waiter needs by its smaller one, and starve it. While
+ * a game is open (gameOpen) it admits one run at a time, at any size.
  */
 export function gpuPool(sized: GpuSize = gpuSize(), root: string = poolsRoot()): Pool {
   const { size, source } = sized
@@ -98,9 +104,11 @@ export function gpuPool(sized: GpuSize = gpuSize(), root: string = poolsRoot()):
     size,
     source,
     unsized: 2,
-    wanted: () => 'the GPU',
+    wanted: () =>
+      gameOpen(root) ? 'the GPU (one drawn run at a time while a game is open)' : 'the GPU',
     amount: String,
     kind: 'gpu',
     strict: true,
+    single: () => gameOpen(root),
   }
 }

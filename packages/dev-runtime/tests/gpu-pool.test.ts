@@ -1,11 +1,11 @@
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { parseCardMemory } from '../src/gpu-card.ts'
-import { gpuSize, runVramBytes } from '../src/gpu-pool.ts'
-import { gpuPool, poolStatus, type Caller } from '../src/index.ts'
+import { gpuSize, reserveVramBytes, runVramBytes } from '../src/gpu-pool.ts'
+import { gpuPool, poolStatus, poolsRoot, type Caller } from '../src/index.ts'
 import { processIdentity } from '../src/process-identity.ts'
 import type { SlotHolder } from '../src/slot-holder.ts'
 import { caller, hold, type Holding } from './admission-support.ts'
@@ -71,16 +71,20 @@ const holdPicture = (ws: ReturnType<typeof repo>): Holding => turn(ws, 'scene sh
 /** A picture's turn that takes a free slot or fails at once. */
 const tryPicture = (ws: ReturnType<typeof repo>): Holding => turn(ws, 'scene shot', { waitMs: 0 })
 
-it("the lease holds as many drawn runs as the card's memory does at a run's budget, at least one", () => {
+it('the lease admits only the drawn runs that fit beside the reserve', () => {
   const sized = (bytes: number) => gpuSize({}, () => bytes).size
-  expect(sized(16376 * mib)).toBe(3)
-  expect(sized(24564 * mib)).toBe(4)
-  expect(sized(4 * runVramBytes)).toBe(4)
-  expect(sized(8192 * mib)).toBe(1)
-  expect(sized(2048 * mib)).toBe(1)
-  expect(gpuSize({}, () => 16376 * mib).source).toBe(
-    "the card's 16 GB at 5 GB a drawn run (GODOT_DEV_GPU_SLOTS sets it)",
-  )
+  const threeFit = reserveVramBytes + 3 * runVramBytes
+  expect(sized(threeFit)).toBe(3)
+  expect(sized(threeFit - mib)).toBe(2)
+})
+
+it('a card no larger than the reserve still admits one drawn run', () => {
+  expect(gpuSize({}, () => reserveVramBytes).size).toBe(1)
+  expect(gpuSize({}, () => 2048 * mib).size).toBe(1)
+})
+
+it("a card that can't be read admits two drawn runs", () => {
+  expect(gpuSize({}, () => parseCardMemory('')).size).toBe(2)
 })
 
 it('GODOT_DEV_GPU_SLOTS overrides the card, and a bad value fails naming it', () => {
@@ -91,18 +95,38 @@ it('GODOT_DEV_GPU_SLOTS overrides the card, and a bad value fails naming it', ()
     size: 6,
     source: 'GODOT_DEV_GPU_SLOTS',
   })
-  expect(gpuSize({ GODOT_DEV_GPU_SLOTS: '' }, () => 24564 * mib).size).toBe(4)
+  const twoFit = reserveVramBytes + 2 * runVramBytes
+  expect(gpuSize({ GODOT_DEV_GPU_SLOTS: '' }, () => twoFit).size).toBe(2)
   for (const bad of ['0', '2.5', 'four', '-1'])
     expect(() => gpuSize({ GODOT_DEV_GPU_SLOTS: bad }, unread)).toThrow(
       expect.objectContaining({ code: 'INVALID_ARGUMENT' }),
     )
 })
 
-it("two drawn runs share the card where it can't be read", () => {
-  expect(gpuSize({}, () => parseCardMemory(''))).toEqual({
-    size: 2,
-    source: "two drawn runs, as nvidia-smi can't read the card (GODOT_DEV_GPU_SLOTS sets it)",
+it('a 16 GB card admits two drawn runs', () => {
+  expect(gpuSize({}, () => parseCardMemory('16376')).size).toBe(2)
+})
+
+it('while a game is open, drawn runs take the card one at a time, whatever the size', async () => {
+  vi.stubEnv('GODOT_DEV_GPU_SLOTS', '4')
+  const ws = repo()
+  const playing = join(poolsRoot(), 'playing')
+  closing.push(() => {
+    rmSync(playing, { force: true })
   })
+  mkdirSync(poolsRoot(), { recursive: true })
+  writeFileSync(playing, `${String(process.pid)} ${processIdentity(process.pid)}\n`)
+  const first = tryPicture(ws)
+  await first.ready
+  await expect(tryPicture(ws).ready).rejects.toMatchObject({
+    code: 'RESOURCE_BUSY',
+    message: expect.stringContaining('while a game is open') as unknown,
+  })
+  // The same pid with another start time is a later process: the game has closed.
+  writeFileSync(playing, `${String(process.pid)} 1\n`)
+  const second = tryPicture(ws)
+  await second.ready
+  await Promise.all([first.release(), second.release()])
 })
 
 it('a lease of 4 draws four pictures at once, and a timed run waits for them all and then draws alone', async () => {

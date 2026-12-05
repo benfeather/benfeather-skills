@@ -87,6 +87,8 @@ export interface Pool {
    * none starts before an earlier one even when it would fit (memory).
    */
   readonly strict?: true
+  /** Whether, just now, only one launch may hold the pool at a time (the GPU, a game open). */
+  readonly single?: () => boolean
   /**
    * Every launch must judge the pool by one budget, this launch's own: each record carries the one
    * its launch judges by, settled under the pool's lock (pool-budget.ts) (memory).
