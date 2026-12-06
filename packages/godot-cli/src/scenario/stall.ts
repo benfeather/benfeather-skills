@@ -1,6 +1,6 @@
 import { softwareStallLimits } from './software-stall-limits.ts'
 
-// The driver contract's two line formats (scenario run's description, the README):
+// The driver contract's two line formats (scenario run's description):
 // "Scenario: a hitch of N ms, at T s" for a frame of N ms, and a step done, a check
 // ("Scenario: PASS ..." or "Scenario: FAIL ...") or a wait met ("Scenario: X, at T s").
 const hitch = /^Scenario: a hitch of (\d+(?:\.\d+)?) ms\b(?:.*, at (\d+(?:\.\d+)?) s)?/u
