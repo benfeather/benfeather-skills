@@ -15,7 +15,7 @@ static func looking(direction: Vector3) -> Basis:
 	var up := Vector3(
 		-direction.x * direction.y, level.length_squared(), -direction.z * direction.y
 	)
-	if level.is_zero_approx():
+	if level.length() < VERTICAL_EPSILON:
 		up = Vector3.FORWARD
 	var back := -direction
 	var y := up.normalized()
