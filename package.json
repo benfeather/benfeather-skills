@@ -1,0 +1,16 @@
+{
+  "name": "benfeather-skills",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Ben Feather's agent skills, packaged as a Claude Code and Codex plugin.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "check": "bun run fmt",
+    "fmt": "oxfmt --check",
+    "fmt:fix": "oxfmt"
+  },
+  "devDependencies": {
+    "oxfmt": "^0.81.0"
+  }
+}

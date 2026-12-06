@@ -1,0 +1,11 @@
+{
+  "name": "benfeather-skills",
+  "version": "0.1.0",
+  "description": "Ben Feather's agent skills for his engineering and game-dev workflow.",
+  "author": {
+    "name": "Ben Feather"
+  },
+  "repository": "https://github.com/benfeather/benfeather-skills",
+  "license": "MIT",
+  "keywords": ["skills", "workflow", "engineering", "game-dev"]
+}
