@@ -30,9 +30,9 @@ const playerVariable = 'DEV_RUNTIME_PLAYER'
 
 /**
  * The admission of `run` in `scope`: its job (from the caller's environment), how long it waits
- * (the caller's, else GODOT_DEV_SLOT_WAIT, else however long in a job and 90 s outside one),
- * whether it is the player's (playerVariable), and what stops it (the caller's signal and the job's
- * cancellation).
+ * without its queue moving (the caller's, else GODOT_DEV_SLOT_WAIT, else however long in a job and
+ * 90 s outside one), whether it is the player's (playerVariable), and what stops it (the caller's
+ * signal and the job's cancellation).
  */
 export function admissionStep(ws: Workspace, run: Run, scope: Scope): AdmissionStep {
   const { caller, parent } = scope

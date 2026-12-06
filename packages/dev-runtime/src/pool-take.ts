@@ -11,7 +11,15 @@ import { poolFolder, type PoolFolder } from './pool-folder.ts'
 import { queuedBefore } from './queued-before.ts'
 import { capNote, claimUnderLock, holderRecord, ownedBy, type SlotHolder } from './slot-holder.ts'
 import type { Pool } from './slot-pool.ts'
-import { giveUpIfLate, waitReporter, type WaitReporter, type Waiter } from './slot-wait.ts'
+import {
+  giveUpIfLate,
+  lookAtQueue,
+  startWait,
+  waitReporter,
+  type WaitClock,
+  type WaitReporter,
+  type Waiter,
+} from './slot-wait.ts'
 import { totalHeld } from './total-held.ts'
 import type { Workspace } from './workspace.ts'
 
@@ -32,7 +40,10 @@ export type GrantRequest = Readonly<{
    * once, whatever the pool holds and whoever queues, its record counted against the pool.
    */
   player?: boolean | undefined
-  /** How long it waits in the queue before RESOURCE_BUSY (Infinity for however long). */
+  /**
+   * How long it waits in the queue without the queue ahead moving before RESOURCE_BUSY (Infinity
+   * for however long); while it moves, up to a cap (slot-wait.ts).
+   */
   waitMs: number
   /** The job marked waiting while it waits, and the log its wait notices go to. */
   job: Job | undefined
@@ -77,9 +88,9 @@ type QueueState = Readonly<{
   granted: boolean
   waiting: boolean
   doneWaiting?: (() => void) | undefined
-  /** When the wait began, and when it gives up (Infinity for never), by performance.now. */
+  /** When the wait began, by performance.now, and when it gives up. */
   started: number
-  deadline: number
+  clock: WaitClock
   /** Why it took less than it wants, once granted: it wants more than the whole pool. */
   note?: string | undefined
 }>
@@ -90,7 +101,8 @@ const waiter = (entry: Entry, state: QueueState): Waiter => ({
   me: state.me,
   wanted: entry.pool.wanted(state.me.slots),
   measure: { size: entry.size, amount: entry.pool.amount },
-  deadline: state.deadline,
+  waitMs: entry.waitMs,
+  clock: state.clock,
   inClaim: entry.inClaim,
 })
 
@@ -155,9 +167,10 @@ function fits(
 
 /**
  * One try under the pool's lock: granted when the launch fits (fits), on the first try at any wait
- * and later only before the deadline; a refusal past the deadline fails RESOURCE_BUSY, and the
- * first other refusal puts the launch in the queue and marks its job. The lock itself is waited for
- * no later than the deadline.
+ * and later only before the deadline, which a move of the queue ahead seen before it puts off
+ * (lookAtQueue); a refusal past the deadline fails RESOURCE_BUSY, and the first other refusal puts
+ * the launch in the queue and marks its job. The lock itself is waited for no later than the
+ * deadline.
  */
 async function tryOnce(
   given: Entry,
@@ -166,7 +179,7 @@ async function tryOnce(
 ): Promise<QueueState> {
   const { folder } = given
   const lock = join(given.pool.directory, 'lock')
-  const unlock = await mutex(lock, state.me.operation, signal, state.deadline)
+  const unlock = await mutex(lock, state.me.operation, signal, state.clock.deadline)
   try {
     const holders = folder.live('holders')
     const queue = folder.live('waiting')
@@ -182,9 +195,10 @@ async function tryOnce(
       (w) => w.token !== claim.me.token && (!state.waiting || queuedBefore(w, claim.me)),
     )
     const now = performance.now()
-    const at = { ...state, me: claim.me }
+    const clock = lookAtQueue(state.clock, { holders, ahead }, now, given.waitMs)
+    const at = { ...state, me: claim.me, clock }
     if (fits(entry, at, { holders, ahead, capped: claim.capped !== undefined })) {
-      if (state.waiting && now >= state.deadline)
+      if (state.waiting && now >= clock.deadline)
         giveUpIfLate(waiter(entry, at), holders, ahead, { now, ms: now - state.started })
       const since = new Date().toISOString()
       folder.write('holders', { ...claim.me, since })
@@ -212,14 +226,14 @@ async function queueFor(
     granted: false,
     waiting: false,
     started,
-    deadline: started + entry.waitMs,
+    clock: startWait(started, entry.waitMs),
   }
   try {
     for (;;) {
       state = await tryOnce(entry, state, signal)
       if (state.granted) break
       // Wake at the deadline rather than a poll past it, so a short wait fails on time.
-      await Bun.sleep(Math.max(1, Math.min(pollMs, state.deadline - performance.now())))
+      await Bun.sleep(Math.max(1, Math.min(pollMs, state.clock.deadline - performance.now())))
     }
   } finally {
     if (state.waiting) entry.folder.remove('waiting', entry.me.token)
