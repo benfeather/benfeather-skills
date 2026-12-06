@@ -5,5 +5,5 @@
   "singleQuote": true,
   "trailingComma": "all",
   "proseWrap": "preserve",
-  "ignorePatterns": [".library/**"]
+  "ignorePatterns": [".library/**", "skills/start/scripts/**"]
 }

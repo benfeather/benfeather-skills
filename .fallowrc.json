@@ -20,5 +20,6 @@
     "unused-class-members": "error",
     "private-type-leaks": "error",
     "coverage-gaps": "error"
-  }
+  },
+  "ignorePatterns": ["skills/start/scripts/**"]
 }
