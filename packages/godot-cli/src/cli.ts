@@ -143,7 +143,9 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   assertBun()
   const flags = globals(argv)
   const [first] = flags.args
-  if (first === 'hook') {
+  // A help or schema request takes the operation path, which answers it before reading stdin.
+  const describes = flags.args.some((arg) => arg === '--help' || arg === '--schema')
+  if (first === 'hook' && !describes) {
     await runHook(flags.args[1] ?? '')
     return
   }
