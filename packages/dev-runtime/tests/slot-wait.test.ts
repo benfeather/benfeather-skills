@@ -131,8 +131,55 @@ it('a foreground launch fails RESOURCE_BUSY at its limit, naming the holders, an
   expect(code).toBe('RESOURCE_BUSY')
   expect(message).toContain(`scenario run (pid ${String(process.pid)}, since`)
   expect(message).toContain(slotWaitVariable)
+  expect(message).toContain('job start')
   expect(poolStatus(pool).waiting).toEqual([])
   await scenario.release()
+})
+
+/**
+ * A pool of one slot held by `first`, with `second` queued behind it, then `third` waiting
+ * `waitMs`.
+ */
+async function queueOfThree(waitMs: number) {
+  const made = setup(1)
+  const first = await held(made.ws, engines('first', 1, root(1, 0)))
+  const second = hold(made.ws, engines('second', 1, root(1, 600_000)))
+  await until(() => made.notices('second').length === 1)
+  const third = hold(made.ws, engines('third', 1, root(1, waitMs)))
+  const outcome = settled(third.ready)
+  await until(() => made.notices('third').length === 1)
+  /** Hands the slot from `first` to `second`, once `third` has seen it move. */
+  const move = async (): Promise<void> => {
+    await first.release()
+    await second.ready
+    await until(() => made.notices('third').length === 2)
+  }
+  return { ...made, second, third, outcome, move }
+}
+
+it('a foreground launch keeps its place past its wait while the queue ahead of it moves', async () => {
+  const { notices, second, third, outcome, move } = await queueOfThree(60_000)
+  expect(notices('third')[0]).toContain('job start')
+  later(50_000)
+  await move()
+  later(50_000)
+  await second.release()
+  expect(await outcome).not.toBeInstanceOf(ToolError)
+  await third.release()
+})
+
+it('a foreground launch whose queue keeps moving gives up at its cap, naming job start', async () => {
+  const { pool, notices, second, outcome, move } = await queueOfThree(200_000)
+  later(150_000)
+  await move()
+  expect(notices('third')[0]).toMatch(/longer while the queue moves \(\d+ s at most\)/u)
+  later(151_000)
+  const error = await outcome
+  expect(error).toMatchObject({ code: 'RESOURCE_BUSY' })
+  expect((error as ToolError).message).toContain('however the queue moves')
+  expect((error as ToolError).message).toContain('job start')
+  expect(poolStatus(pool).waiting).toEqual([])
+  await second.release()
 })
 
 it('a launch inside a job waits its turn past the foreground limit', async () => {

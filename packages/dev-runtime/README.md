@@ -25,7 +25,7 @@ The settings keep their godot-dev names, whichever tool reads them:
 
 - `GODOT_DEV_SLOTS`: the engine pool's size, else `engine.slots` in the repository's `godot-dev.json`, else half the cores.
 - `GODOT_DEV_SLOTS_DIR`: where the pools live, `~/.cache/godot-dev/slots/` by default.
-- `GODOT_DEV_SLOT_WAIT`: seconds a foreground launch waits for the GPU or a slot before `RESOURCE_BUSY` (90 by default; a job waits however long).
+- `GODOT_DEV_SLOT_WAIT`: seconds a foreground launch waits for the GPU or a slot without the queue ahead of it moving before `RESOURCE_BUSY` (90 by default; a job waits however long). While that queue moves it keeps its place, up to 5 minutes in all (or the setting, if longer).
 - `GODOT_DEV_GPU_SLOTS`: the GPU lease's size, else sized to the card's memory; `doctor` names it.
 - `GODOT_DEV_MEMORY_BUDGET_GB`: the engine memory pool, else RAM less 4 GB; 0 turns admission off. Every run judges by one budget, so a run whose value differs from the running claims' fails `BUDGET_CONFLICT`.
 - `DEV_RUNTIME_PLAYER=1` marks a person's launch, which a game's play script sets: it never waits for agents, and is granted at once whatever the pools hold.
