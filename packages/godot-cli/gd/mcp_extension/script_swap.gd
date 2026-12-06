@@ -28,25 +28,25 @@ static func probe(resource: Object, script: Variant) -> Object:
 ## default, whose value is lost.
 static func swap(resource: Object, script: Variant, asked: Dictionary) -> PackedStringArray:
 	var old: Script = resource.get_script()
-	var stored := _stored(resource)
+	var held := stored(resource)
 	resource.set_script(script)
 	var lost := PackedStringArray()
-	for name: String in stored:
+	for name: String in held:
 		if name == SCRIPT or asked.has(name):
 			continue
-		resource.set(name, stored[name])
-		if GodotDevSavedValues.same(stored[name], resource.get(name)):
+		resource.set(name, held[name])
+		if GodotDevSavedValues.same(held[name], resource.get(name)):
 			continue
 		if (
 			old == null
-			or not GodotDevSavedValues.same(stored[name], old.get_property_default_value(name))
+			or not GodotDevSavedValues.same(held[name], old.get_property_default_value(name))
 		):
 			lost.append(name)
 	return lost
 
 
 ## Each property [param resource] saves, with its value.
-static func _stored(resource: Object) -> Dictionary[String, Variant]:
+static func stored(resource: Object) -> Dictionary[String, Variant]:
 	var values: Dictionary[String, Variant] = {}
 	for entry: Dictionary in resource.get_property_list():
 		if int(entry["usage"]) & PROPERTY_USAGE_STORAGE:

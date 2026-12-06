@@ -23,7 +23,7 @@ const GodotDevToolkitReaders := preload("toolkit_readers.gd")
 ## The bundle's version: godot-dev overwrites a project's bundle only when its copy of this script
 ## has a lower one. Bump it with every change to any script of the bundle: an installed copy with
 ## another body at the same version reads as newer.
-const VERSION := 14
+const VERSION := 15
 ## The toolkit's scripts resource_write reads values, fits them and indexes the file through.
 const COERCE := "res://addons/godot_mcp_toolkit/contract/coerce.gd"
 const FITTER := "res://addons/godot_mcp_toolkit/contract/declared_type_fitter.gd"

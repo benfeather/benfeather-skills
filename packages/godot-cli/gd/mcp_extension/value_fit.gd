@@ -6,6 +6,7 @@ extends RefCounted
 ## then saves the uniform's default in its place.
 
 const GodotDevToolkitReaders := preload("toolkit_readers.gd")
+const GodotDevLiteralRead := preload("literal_read.gd")
 const GodotDevValueChecks := preload("value_checks.gd")
 
 ## The usage of an inspector header, which names no property.
@@ -13,17 +14,6 @@ const HEADERS := PROPERTY_USAGE_CATEGORY | PROPERTY_USAGE_GROUP | PROPERTY_USAGE
 ## The toolkit's wrapper types that make a new resource of a class when they name no path.
 const NEW_RESOURCE: Array[String] = ["Resource", "ResourceRef", "NewResource"]
 
-## The components an untagged dictionary gives for each type, in constructor order.
-const COMPONENTS: Dictionary[int, Array] = {
-	TYPE_VECTOR2: ["x", "y"],
-	TYPE_VECTOR2I: ["x", "y"],
-	TYPE_VECTOR3: ["x", "y", "z"],
-	TYPE_VECTOR3I: ["x", "y", "z"],
-	TYPE_VECTOR4: ["x", "y", "z", "w"],
-	TYPE_VECTOR4I: ["x", "y", "z", "w"],
-	TYPE_QUATERNION: ["x", "y", "z", "w"],
-	TYPE_COLOR: ["r", "g", "b", "a"],
-}
 ## The types a string stays as.
 const TEXT_TYPES: Array[int] = [
 	TYPE_NIL, TYPE_STRING, TYPE_STRING_NAME, TYPE_NODE_PATH, TYPE_OBJECT
@@ -46,13 +36,11 @@ const INT_RANGES: Dictionary[int, Vector2i] = {
 	TYPE_PACKED_BYTE_ARRAY: Vector2i(0, 255),
 	TYPE_PACKED_INT32_ARRAY: Vector2i(-2147483648, 2147483647),
 }
-## What a Color string that names no colour turns into, so a miss can be told from a colour.
-const NO_COLOUR := Color(-1, -1, -1, -1)
 
 
 ## {"value", "error", "warning"}: [param raw] fitted to [param target]'s property [param key]: to
-## the type, class and enum values it declares, a typed array element by element, then by the
-## toolkit's fitter, which types the array.
+## the type, class and enum values it declares, a typed array element by element and a typed
+## dictionary key by key, then by the toolkit's fitter, which types the array.
 static func fit_property(
 	target: Object, key: String, raw: Variant, readers: GodotDevToolkitReaders
 ) -> Dictionary:
@@ -66,6 +54,8 @@ static func fit_property(
 	var fitted: Dictionary
 	if raw is Array and current is Array and (current as Array).is_typed():
 		fitted = _typed(raw, current, readers)
+	elif raw is Dictionary and current is Dictionary and (current as Dictionary).is_typed():
+		fitted = _typed_dictionary(raw, current, readers)
 	else:
 		fitted = fit_entry(raw, entry, readers)
 	if not str(fitted["error"]).is_empty():
@@ -109,7 +99,7 @@ static func fit(raw: Variant, type: int, readers: GodotDevToolkitReaders) -> Dic
 	var read := _read(raw, type, readers)
 	if not str(read["error"]).is_empty():
 		return read
-	var fitted := _as_type(read["value"], type)
+	var fitted := GodotDevLiteralRead.as_type(read["value"], type)
 	if fitted.size() == 1:
 		return {"value": fitted[0], "error": ""}
 	return _refused(
@@ -119,16 +109,9 @@ static func fit(raw: Variant, type: int, readers: GodotDevToolkitReaders) -> Dic
 
 ## {"value", "error"}: each element fitted to the typed array's element type and class.
 static func _typed(raw: Array, current: Array, readers: GodotDevToolkitReaders) -> Dictionary:
-	var element := {"type": current.get_typed_builtin(), "hint": PROPERTY_HINT_NONE}
-	if current.get_typed_builtin() == TYPE_OBJECT:
-		var script: Script = current.get_typed_script()
-		element["hint"] = PROPERTY_HINT_RESOURCE_TYPE
-		element["hint_string"] = (
-			current.get_typed_class_name() if script == null else script.get_global_name()
-		)
-		# A script with no class_name (a preloaded const) is known by itself, not by a name.
-		if script != null and script.get_global_name().is_empty():
-			element["script"] = script
+	var element := _slot(
+		current.get_typed_builtin(), current.get_typed_class_name(), current.get_typed_script()
+	)
 	var elements: Array = []
 	for index in raw.size():
 		var fitted := fit_entry(raw[index], element, readers)
@@ -138,14 +121,66 @@ static func _typed(raw: Array, current: Array, readers: GodotDevToolkitReaders) 
 	return {"value": elements, "error": ""}
 
 
+## {"value", "error"}: a dictionary typed as [param current] is, each key and value fitted to its
+## declared type and class. A JSON key is always text, so "3" fits an int key as a literal does.
+static func _typed_dictionary(
+	raw: Dictionary, current: Dictionary, readers: GodotDevToolkitReaders
+) -> Dictionary:
+	var key_slot := _slot(
+		current.get_typed_key_builtin(),
+		current.get_typed_key_class_name(),
+		current.get_typed_key_script()
+	)
+	var value_slot := _slot(
+		current.get_typed_value_builtin(),
+		current.get_typed_value_class_name(),
+		current.get_typed_value_script()
+	)
+	var typed := Dictionary(
+		{},
+		current.get_typed_key_builtin(),
+		current.get_typed_key_class_name(),
+		current.get_typed_key_script(),
+		current.get_typed_value_builtin(),
+		current.get_typed_value_class_name(),
+		current.get_typed_value_script()
+	)
+	for key: Variant in raw:
+		var fitted_key := fit_entry(key, key_slot, readers)
+		if not str(fitted_key["error"]).is_empty():
+			return _refused("key %s: %s" % [JSON.stringify(key), fitted_key["error"]])
+		var fitted := fit_entry(raw[key], value_slot, readers)
+		if not str(fitted["error"]).is_empty():
+			return _refused("key %s: %s" % [JSON.stringify(key), fitted["error"]])
+		typed[fitted_key["value"]] = fitted["value"]
+	return {"value": typed, "error": ""}
+
+
+## The property list entry a typed collection's element, key or value slot declares.
+static func _slot(builtin: int, named_class: StringName, script: Variant) -> Dictionary:
+	var slot := {"type": builtin, "hint": PROPERTY_HINT_NONE}
+	if builtin != TYPE_OBJECT:
+		return slot
+	slot["hint"] = PROPERTY_HINT_RESOURCE_TYPE
+	slot["hint_string"] = named_class if script == null else (script as Script).get_global_name()
+	# A script with no class_name (a preloaded const) is known by itself, not by a name.
+	if script != null and (script as Script).get_global_name().is_empty():
+		slot["script"] = script
+	return slot
+
+
 ## {"value", "error"}: the value a dictionary, array or text reads as before it is fitted.
 static func _read(raw: Variant, type: int, readers: GodotDevToolkitReaders) -> Dictionary:
-	if raw is Dictionary and not (raw as Dictionary).has("type") and COMPONENTS.has(type):
-		return {"value": _from_components(raw, type), "error": ""}
+	if (
+		raw is Dictionary
+		and not (raw as Dictionary).has("type")
+		and GodotDevLiteralRead.COMPONENTS.has(type)
+	):
+		return {"value": GodotDevLiteralRead.from_components(raw, type), "error": ""}
 	if raw is Dictionary or raw is Array:
 		return _coerced(raw, readers)
 	if raw is String and not type in TEXT_TYPES:
-		return {"value": _from_text(raw, type), "error": ""}
+		return {"value": GodotDevLiteralRead.from_text(raw, type), "error": ""}
 	return {"value": raw, "error": ""}
 
 
@@ -241,48 +276,6 @@ static func _out_of_range(value: Variant, type: int) -> String:
 	if number < bounds.x or number > bounds.y:
 		return "%d is outside %d to %d" % [number, bounds.x, bounds.y]
 	return ""
-
-
-## The value an untagged dictionary of components builds, or the dictionary when one is missing.
-static func _from_components(raw: Dictionary, type: int) -> Variant:
-	var given := raw.duplicate()
-	if type == TYPE_COLOR and not given.has("a"):
-		given["a"] = 1.0
-	var parts: Array[String] = []
-	for component: String in COMPONENTS[type]:
-		var part: Variant = given.get(component)
-		if not (part is float or part is int):
-			return raw
-		parts.append(var_to_str(float(part)))
-	# str_to_var builds the integer vectors from whole components and refuses the rest.
-	return str_to_var("%s(%s)" % [type_string(type), ", ".join(parts)])
-
-
-## The value a Godot literal ("Vector3(1, 2, 3)") or a colour name or code reads as, or the text.
-static func _from_text(text: String, type: int) -> Variant:
-	var read: Variant = str_to_var(text)
-	if typeof(read) == type or (type == TYPE_FLOAT and read is int):
-		return read
-	if type == TYPE_COLOR and Color.from_string(text, NO_COLOUR) != NO_COLOUR:
-		return Color.from_string(text, NO_COLOUR)
-	return text
-
-
-## [the value as the type] when it is one or converts to it without loss, else [].
-static func _as_type(value: Variant, type: int) -> Array:
-	var given := typeof(value)
-	if type == TYPE_NIL or given == type:
-		return [value]
-	if type == TYPE_OBJECT:
-		return [value] if value == null or value is Object else []
-	if type == TYPE_INT and value is float and value == roundf(value):
-		return [int(value)]
-	if type == TYPE_FLOAT and value is int:
-		return [float(value)]
-	var text := given in [TYPE_STRING, TYPE_STRING_NAME]
-	if text and type in [TYPE_STRING, TYPE_STRING_NAME, TYPE_NODE_PATH]:
-		return [type_convert(value, type)]
-	return []
 
 
 static func _refused(problem: String) -> Dictionary:
