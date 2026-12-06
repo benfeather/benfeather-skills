@@ -45,7 +45,7 @@ function withoutSession(env: Environment): Environment {
 }
 
 /** Fails, saying where it comes from, when sway, the private Wayland display, isn't on PATH. */
-export function requireSway(env: Environment): void {
+function requireSway(env: Environment): void {
   if (Bun.which('sway', { PATH: env['PATH'] ?? '' }) === null)
     throw new ToolError(
       'DISPLAY_UNAVAILABLE',
