@@ -5,9 +5,9 @@ extends RefCounted
 ## editor holds with saved properties the file on disk no longer has, and a value that doesn't fit
 ## the type its property or shader uniform declares; keeps a .tres ShaderMaterial's saved parameters
 ## to those it held, those set and those that aren't the shader's default (shader_pins.gd); then
-## reloads the saved file past the cache and fails naming each property it doesn't hold as asked. A
-## new script is set first and keeps the stored properties it also holds (script_swap.gd); the rest
-## are fitted to it.
+## reloads the saved file past the cache and fails naming each property it doesn't hold as asked,
+## the file and the editor's copy put back as they were. A new script is set first and keeps the
+## stored properties it also holds (script_swap.gd); the rest are fitted to it.
 
 const GodotDevSavedValues := preload("saved_values.gd")
 const GodotDevScriptSwap := preload("script_swap.gd")
@@ -120,10 +120,13 @@ static func _fit_uniform(
 	return GodotDevValueFit.fit_entry(raw, declared, readers)
 
 
-## Sets the fitted values, saves, unpins and checks what the saved file holds.
+## Sets the fitted values, saves, unpins and checks what the saved file holds; a save that fails
+## the check puts the file and the editor's copy back as they were.
 static func _save(resource: Resource, path: String, values: Dictionary) -> Dictionary:
 	var text := path.get_extension().to_lower() == "tres"
-	var before := FileAccess.get_file_as_string(path) if text else ""
+	var original := FileAccess.get_file_as_bytes(path)
+	var before := original.get_string_from_utf8() if text else ""
+	var held := GodotDevScriptSwap.stored(resource)
 	var warnings := _set_all(resource, values)
 	var materials := GodotDevShaderPins.materials(resource)
 	var was := GodotDevShaderPins.ids(materials, resource)
@@ -144,13 +147,30 @@ static func _save(resource: Resource, path: String, values: Dictionary) -> Dicti
 	ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_REPLACE)
 	var problems := _unsaved(path, values)
 	if not problems.is_empty():
+		_restore(resource, path, original, held)
 		var said := "; ".join(problems)
-		var message := "%s was saved without what was asked: %s." % [path, said]
+		var message := "%s was saved without what was asked, and was put back: %s." % [path, said]
 		return _failure("SAVE_FAILED", message, said)
 	var data := {"path": path, "resource_class": resource.get_class(), "written": values.keys()}
 	data["unpinned"] = dropped
 	data["warnings"] = warnings
 	return {"ok": true, "data": data}
+
+
+## Writes the file's bytes back, and gives the editor's copy back the script and stored properties
+## it [param held], so the two agree as they did.
+static func _restore(
+	resource: Resource, path: String, original: PackedByteArray, held: Dictionary
+) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_buffer(original)
+	file.close()
+	var script := GodotDevScriptSwap.SCRIPT
+	if resource.get_script() != held.get(script):
+		resource.set_script(held.get(script))
+	for name: String in held:
+		if name != script:
+			resource.set(name, held[name])
 
 
 ## Sets the fitted values, a new script first so it keeps the stored properties it holds; warns

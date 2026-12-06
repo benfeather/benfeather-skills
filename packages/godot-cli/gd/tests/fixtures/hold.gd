@@ -30,6 +30,10 @@ const Loose := preload("loose.gd")
 @export var bag: Array = []
 ## A dictionary, whose inline resources are fitted as at the top.
 @export var table: Dictionary = {}
+## A typed dictionary, whose JSON numbers are held as ints.
+@export var counts: Dictionary[String, int] = {}
+## A typed dictionary of resources by int, whose JSON keys are text.
+@export var shelves: Dictionary[int, Texture2D] = {}
 ## A typed array of a script with no class_name.
 @export var looses: Array[Loose] = []
 ## A value the file never saves.

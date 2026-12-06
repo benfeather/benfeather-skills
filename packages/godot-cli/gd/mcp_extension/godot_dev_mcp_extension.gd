@@ -15,23 +15,37 @@ extends MCPToolkitExtension
 ## godot_dev_editor.clear_property clears an Object-typed node property to null, undoably, as the
 ## inspector's Clear does, where the toolkit's node_set_property refuses null (node_clear.gd);
 ## godot-dev's mcp call routes a node_set_property of null to it.
+##
+## godot_dev_editor.set_property checks each value of a node_set_property, single or batch, for a
+## property holding a struct type, then hands the call to the toolkit's own node.set_property: a
+## Godot literal string goes on in tagged form, and a value the toolkit would set as a zero is
+## refused before any set (node_set.gd). godot-dev's mcp call routes every other node_set_property
+## to it.
 
 const GodotDevNodeClear := preload("node_clear.gd")
+const GodotDevNodeSet := preload("node_set.gd")
 const GodotDevResourceWrite := preload("resource_write.gd")
 const GodotDevToolkitReaders := preload("toolkit_readers.gd")
 
 ## The bundle's version: godot-dev overwrites a project's bundle only when its copy of this script
 ## has a lower one. Bump it with every change to any script of the bundle: an installed copy with
 ## another body at the same version reads as newer.
-const VERSION := 14
-## The toolkit's scripts resource_write reads values, fits them and indexes the file through.
+const VERSION := 15
+## The toolkit's scripts resource_write and set_property read values, fit and judge them, and index
+## the file through.
 const COERCE := "res://addons/godot_mcp_toolkit/contract/coerce.gd"
 const FITTER := "res://addons/godot_mcp_toolkit/contract/declared_type_fitter.gd"
 const HELPERS := "res://addons/godot_mcp_toolkit/commands/editor_helpers.gd"
+const SET_CHECK := "res://addons/godot_mcp_toolkit/contract/property_set_check.gd"
+
+## The registry the extension registered with, whose node.set_property set_property hands on to.
+var _registry: MCPToolkitCommandRegistry
 
 
-## Registers the extension's commands with the toolkit: resource_write and clear_property.
+## Registers the extension's commands with the toolkit: resource_write, clear_property and
+## set_property.
 func register(registry: MCPToolkitCommandRegistry, _server: Node) -> void:
+	_registry = registry
 	var write_about := (
 		"Set and save an existing .tres or .res resource's properties, each fitted to the type its "
 		+ "property or shader uniform declares, keeping a ShaderMaterial's saved parameters to "
@@ -67,6 +81,27 @@ func register(registry: MCPToolkitCommandRegistry, _server: Node) -> void:
 		{"type": "object", "properties": clear_properties, "required": clear_properties.keys()}
 	)
 	registry.add("godot_dev_editor.clear_property", _clear_property, clear)
+	var set_about := (
+		"node_set_property, single or batch, with each value for a property holding a struct type "
+		+ "checked first: a Godot literal string is read as one, and a value that would be set as "
+		+ "a zero is refused with SET_FAILED before any set."
+	)
+	var setter := MCPToolkitExtensionOptions.new(set_about)
+	var set_properties := {
+		"node_path": {"type": "string", "description": "The node, as node_set_property takes it."},
+		"property":
+		{"type": "string", "description": "The property, as node_set_property takes it."},
+		"value": {"description": "The value, as node_set_property takes it."},
+		"make_unique": {"type": "boolean", "description": "As node_set_property takes it."},
+		"batch":
+		{
+			"type": "array",
+			"description":
+			"Entries of node_path, property and value, as node_set_property takes them."
+		},
+	}
+	setter.with_input_schema({"type": "object", "properties": set_properties})
+	registry.add("godot_dev_editor.set_property", _set_property, setter)
 
 
 ## Writes a resource's properties (resource_write.gd) and has the editor's file index pick it up.
@@ -93,6 +128,26 @@ func _resource_write(params: Dictionary) -> Dictionary:
 func _clear_property(params: Dictionary) -> Dictionary:
 	var root := EditorInterface.get_edited_scene_root()
 	return GodotDevNodeClear.clear(root, params, Callable(GodotDevNodeClear, &"record_in_editor"))
+
+
+## Checks node_set_property's values (node_set.gd), then hands the call to the toolkit's own.
+func _set_property(params: Dictionary) -> Dictionary:
+	var coerce := load(COERCE)
+	var readers := (
+		GodotDevNodeSet
+		. GodotDevSetReaders
+		. new(
+			Callable(coerce, &"coerce_value"),
+			Callable(coerce, &"serialize_value"),
+			Callable(load(SET_CHECK), &"describe_set_drop"),
+			Callable(load(HELPERS), &"normalize_editor_path"),
+		)
+	)
+	var root := EditorInterface.get_edited_scene_root()
+	var checked := GodotDevNodeSet.checked(root, params, readers)
+	if checked.has("error"):
+		return _failed("SET_FAILED", checked["error"], "")
+	return await _registry.call_command("node.set_property", checked["params"])
 
 
 # Error codes come from MCPToolkitError.CODES: fail() asserts it, and a failed assert in the editor
