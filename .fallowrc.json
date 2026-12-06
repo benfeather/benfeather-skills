@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/fallow/schema.json",
+  "health": {
+    "coverage": "packages/skill-lint/.tmp/coverage",
+    "maxCyclomatic": 12,
+    "maxCognitive": 12,
+    "maxCrap": 20,
+    "maxUnitSize": 60
+  },
+  "rules": {
+    "circular-dependencies": "error",
+    "unresolved-imports": "error",
+    "unlisted-dependencies": "error",
+    "duplicate-exports": "error",
+    "unused-dev-dependencies": "error",
+    "dev-dependencies-in-production": "error",
+    "type-only-dependencies": "error",
+    "stale-suppressions": "error",
+    "require-suppression-reason": "error",
+    "unused-class-members": "error",
+    "private-type-leaks": "error",
+    "coverage-gaps": "error"
+  }
+}

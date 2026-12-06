@@ -1,0 +1,24 @@
+{
+  "name": "@benfeather-skills/skill-lint",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Checks every skill against the agentskills.io spec and the house rules.",
+  "type": "module",
+  "exports": {
+    ".": "./src/cli.ts"
+  },
+  "scripts": {
+    "test": "bun --bun vitest run --coverage",
+    "test:fast": "bun --bun vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/bun": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
