@@ -5,5 +5,9 @@
   "singleQuote": true,
   "trailingComma": "all",
   "proseWrap": "preserve",
-  "ignorePatterns": [".library/**", "skills/start/scripts/**"]
+  "ignorePatterns": [
+    ".library/**",
+    "skills/start/scripts/**",
+    "skills/writing-for-humans/references/unslop.md"
+  ]
 }
