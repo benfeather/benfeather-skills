@@ -1,0 +1,19 @@
+# <Upstream> <version>: <the symptom, plainly>
+
+- **Upstream:** <name and the version it was first seen on, e.g. Godot 4.7.2>
+- **Last seen:** <the newest version still showing it>
+- **Why no report:** <the policy that forbids it, linked>
+
+## Symptom
+
+<How to recognise it: the error line or behaviour, and the command or action that shows it.>
+
+## Workarounds
+
+- <What avoids it, where that lives (file and function), and when it can go.>
+
+## Log
+
+<!-- Each agent that meets this appends one line, and raises Last seen when its version is newer. -->
+
+- <YYYY-MM-DD> <upstream version> <task or ticket>: <what happened, which workaround held>
