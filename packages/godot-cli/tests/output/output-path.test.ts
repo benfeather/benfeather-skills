@@ -1,5 +1,5 @@
 // An output's path: where it may lie (this checkout, or another checkout's .tmp from a worktree),
-// what a folder asked for a file writes, and whether an existing output is replaced (ADR 0004).
+// what a folder asked for a file writes, and whether an existing output is replaced.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 

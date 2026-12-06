@@ -3,7 +3,7 @@
 export { z, type Context } from './core/operations.ts'
 export { defineProjectOperation as define } from './core/project-operation.ts'
 export { localPath, readablePath } from './core/context.ts'
-// An extension's file outputs resolve, and take --overwrite, as the toolkit's own do (ADR 0004).
+// An extension's file outputs resolve, and take --overwrite, as the toolkit's own do.
 export { outputPath, overwriteField, type OutputRequest } from './output/output-path.ts'
 export { defineVerifyStep, type VerifyStep } from './verify/verify-steps.ts'
 export {

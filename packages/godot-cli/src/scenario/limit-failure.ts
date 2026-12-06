@@ -1,5 +1,5 @@
 // The limit that stopped a scenario run (its budget, its timeout, a software stall) as its case's
-// failure: measured against its bound, and when (GLOSSARY.md: case).
+// failure: measured against its bound, and when.
 import type { Failure } from '../verdict/case.ts'
 import type { CopyStall } from './copies.ts'
 import type { ScenarioRun } from './iteration.ts'

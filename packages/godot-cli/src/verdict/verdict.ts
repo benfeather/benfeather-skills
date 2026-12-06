@@ -1,5 +1,5 @@
 // A run's verdict from its cases: the one place pass or fail, the tally line and the failure text
-// are decided (GLOSSARY.md: case, verdict, empty run; ADR 0001).
+// are decided.
 import { ToolError } from 'dev-runtime'
 
 import type { Case, Run, Verdict, Outcome } from './case.ts'

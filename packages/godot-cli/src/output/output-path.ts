@@ -1,6 +1,6 @@
-// An output: the file or folder an operation writes where its caller asked (GLOSSARY.md). The one
+// An output: the file or folder an operation writes where its caller asked. The one
 // place that decides which checkouts may be written and whether an existing output is replaced
-// (ADR 0004: freely under a .tmp/ folder, elsewhere only with --overwrite).
+// (freely under a .tmp/ folder, elsewhere only with --overwrite).
 import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 

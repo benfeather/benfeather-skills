@@ -85,7 +85,7 @@ export async function playWork(file: string, signal: AbortSignal): Promise<boole
     }
     const cases = data.copies.map((copy, i) => ({ name: `copy ${i + 1}`, ok: copy.ok }))
     const passed = !('error' in data) && verdictOf({ noun: 'copy', cases }).outcome === 'passed'
-    // A run whose copies all passed having checked nothing checked nothing: not a pass (ADR 0001).
+    // A run whose copies all passed having checked nothing checked nothing: not a pass.
     const unchecked = passed && data.copies.every((copy) => (copy.checks ?? 0) === 0)
     const ok = passed && !unchecked
     atomicJson(join(work.directory, 'result.json'), {

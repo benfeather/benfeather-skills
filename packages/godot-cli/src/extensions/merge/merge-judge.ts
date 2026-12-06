@@ -1,4 +1,4 @@
-// merge's checks as the verdict module reads them: a case each check that ran (GLOSSARY.md: case).
+// merge's checks as the verdict module reads them: a case each check that ran.
 
 import { ToolError } from 'dev-runtime'
 

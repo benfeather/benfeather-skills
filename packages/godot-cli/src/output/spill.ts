@@ -1,4 +1,4 @@
-// An operation's spill (GLOSSARY.md): the files it changed beyond the outputs it was asked to
+// An operation's spill: the files it changed beyond the outputs it was asked to
 // write, from a change set between the checkout's marks before and after it. Saving one scene,
 // Godot's editor also saves each resource it holds as edited, a newer one in its own format, and an
 // import rewrites sidecars, so mcp call, import and setup name each such file rather than leave an

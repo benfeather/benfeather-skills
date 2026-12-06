@@ -1,4 +1,4 @@
-// The shapes the verdict module takes and gives (GLOSSARY.md: case, verdict).
+// The shapes the verdict module takes and gives.
 
 /** Why a case failed: its point, the measured value against its bound, when, and the engine's lines. */
 export type Failure = {
@@ -45,7 +45,7 @@ export type Run = {
   readonly nothingToRun?: string
 }
 
-/** A run's outcome over its cases (ADR 0001). */
+/** A run's outcome over its cases. */
 export type Outcome = 'passed' | 'failed' | 'nothing ran'
 
 /** A run's verdict: its outcome, its tally line, its failed cases and their text. */

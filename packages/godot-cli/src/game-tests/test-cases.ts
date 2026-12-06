@@ -1,5 +1,5 @@
 // A GUT run as the verdict module reads it: a case a test file, and an uncounted one for what
-// failed the run as a whole (GLOSSARY.md: case, run-wide problem).
+// failed the run as a whole.
 
 import { basename } from 'node:path'
 
