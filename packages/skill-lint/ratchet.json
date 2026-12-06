@@ -18,6 +18,12 @@
   "improve-codebase-architecture": {
     "harness-names": ["Skill tool", "Skill tool", "Skill tool"]
   },
+  "no-comments": {
+    "harness-names": ["subagent_type"]
+  },
+  "no-prose": {
+    "relative-links": ["SKILL.md -> ../start/references/playbooks/eval.md"]
+  },
   "orchestrator": {
     "model-names": ["claude-opus-5-5", "gpt-6.2-sol"],
     "skill-md-size": ["SKILL.md"]
