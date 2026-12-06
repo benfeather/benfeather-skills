@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  describeConnection,
-  nodeDepth,
-  sceneTree,
-  shotCameras,
-  shotData,
-} from '../../src/scene/scene.ts'
+import { describeConnection, nodeDepth, sceneTree, shotData } from '../../src/scene/scene.ts'
+import { shotCameras } from '../../src/scene/shot-cameras.ts'
 import { staged } from '../support/scene-staged.ts'
 
 const node = {

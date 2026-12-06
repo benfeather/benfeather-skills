@@ -10,6 +10,7 @@ import { define, type Context, jobOf } from '../core/operations.ts'
 import { contactSheet } from '../engine/visuals.ts'
 import { outputPath, overwriteField } from '../output/output-path.ts'
 import { drawnRender, folderRule, resolution, resolutionArgs } from './options.ts'
+import { cameraFields, shotCameras } from './shot-cameras.ts'
 import {
   rendererFact,
   requireStage,
@@ -27,11 +28,6 @@ const shownLines = 400
 const connectPersist = 2
 /** A shot whose luminance spread is under this is likely blank. */
 const blankSpread = 1
-const point = z.string().regex(/^-?[\d.]+,-?[\d.]+,-?[\d.]+$/u, 'x,y,z, such as 0,4,8')
-
-/** X,y,z as three numbers. */
-const coordinates = (text: string) => text.split(',').map(Number)
-
 export interface InspectedNode {
   readonly path: string
   readonly name: string
@@ -183,24 +179,6 @@ export interface Shot {
   readonly error?: string
 }
 
-/** The cameras to shoot from: each named one, then a temporary one per at/look pair. */
-export function shotCameras(
-  cameras: readonly string[],
-  at: readonly string[],
-  look: readonly string[],
-): Record<string, unknown>[] {
-  if (at.length !== look.length)
-    throw new ToolError('INVALID_ARGUMENT', 'Each --at needs a --look, in the same order.')
-  return [
-    ...cameras.map((path) => ({ label: path, path })),
-    ...at.map((from, index) => ({
-      label: `at ${from} look ${look[index]}`,
-      at: coordinates(from),
-      look: coordinates(look[index] ?? ''),
-    })),
-  ]
-}
-
 /** A shot's line: its PNG, size and luminance, or its error. */
 function describeShot(shot: Shot): string {
   if (shot.error !== undefined) return `${shot.label}: ERROR ${shot.error}`
@@ -260,22 +238,7 @@ define({
   schema: z
     .object({
       ...sceneFields,
-      camera: z
-        .array(z.string())
-        .default([])
-        .describe(
-          'An existing Camera3D or Camera2D, by its path from the scene root (repeatable).',
-        ),
-      at: z
-        .array(point)
-        .default([])
-        .describe('A temporary Camera3D at x,y,z (repeatable; pair each with a look).'),
-      look: z
-        .array(point)
-        .default([])
-        .describe(
-          "The x,y,z the matching at camera looks at. The camera stays upright, so the top of the shot leans the way the look leans, however near vertical (a look straight down nudged toward -z puts -z at the top); a look straight up or down puts -z (north) at the top.",
-        ),
+      ...cameraFields,
       resolution,
       settleFrames: z.coerce
         .number()
