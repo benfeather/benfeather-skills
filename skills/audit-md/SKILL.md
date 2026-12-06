@@ -1,6 +1,6 @@
 ---
 name: audit-md
-description: "Audit all unstructured agent-facing text in this repo."
+description: 'Audit all unstructured agent-facing text in this repo.'
 disable-model-invocation: true
 ---
 
