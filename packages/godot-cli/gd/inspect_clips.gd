@@ -2,12 +2,14 @@ extends SceneTree
 ## godot-dev's runner for `scene clips`: loads the scene, AnimationLibrary or Animation named in the
 ## job file at $GODOT_DEV_JOB and writes each clip's length, loop mode, tracks by type and its root
 ## bone's travel; with `detail`, every track (path, type, key count, first and last key); with
+## `samples` or `times`, the `bone` bones' poses through each clip (bone_sampler.gd); with
 ## `other`, a comparison of its clips with the other's (clip_diff.gd). Scenes are instanced but
 ## not added to the tree, so no node's _ready runs.
 
 const GodotDevCommon := preload("res://godot_dev_tools/rig_common.gd")
 const GodotDevFootHeight := preload("res://godot_dev_tools/foot_height.gd")
 const GodotDevClipDiff := preload("res://godot_dev_tools/clip_diff.gd")
+const GodotDevBoneSampler := preload("res://godot_dev_tools/bone_sampler.gd")
 
 ## Bones taken as a clip's root, in order, when the job names none (matched without case).
 const ROOT_BONES: Array[String] = ["root", "hips", "pelvis", "mixamorig:hips", "mixamorig_hips"]
@@ -30,12 +32,7 @@ func _run() -> void:
 		result.error = "%s holds no animation clips" % file
 	else:
 		result.merge(
-			{
-				"ok": true,
-				"clips": _report(clips, job, GodotDevCommon.root_bones(target)),
-				"names": clips.keys()
-			},
-			true
+			{"ok": true, "clips": _report(clips, job, target), "names": clips.keys()}, true
 		)
 		if not String(job.get("other", "")).is_empty():
 			_compare(result, clips, job)
@@ -67,12 +64,16 @@ func _chosen(clips: Dictionary, job: Dictionary) -> Dictionary:
 	return kept
 
 
-func _report(clips: Dictionary, job: Dictionary, skeleton_roots: Array[String]) -> Array:
+func _report(clips: Dictionary, job: Dictionary, target: Object) -> Array:
 	var found: Array = []
+	var skeleton_roots := GodotDevCommon.root_bones(target)
 	var body := String(job.get("body", ""))
-	var feet: RefCounted
+	var feet: GodotDevFootHeight
 	if not body.is_empty():
 		feet = GodotDevFootHeight.new(body, String(job.get("footBone", "*foot*,*toe*")))
+	var sampler: GodotDevBoneSampler
+	if int(job.get("samples", 0)) > 0 or not (job.get("times", []) as Array).is_empty():
+		sampler = GodotDevBoneSampler.new(target, job)
 	var chosen := _chosen(clips, job)
 	for key: String in chosen:
 		var animation: Animation = chosen[key]
@@ -102,6 +103,8 @@ func _report(clips: Dictionary, job: Dictionary, skeleton_roots: Array[String]) 
 			clip.trackList = tracks
 		if feet != null:
 			clip.footHeight = feet.measure(animation)
+		if sampler != null:
+			clip.bonePoses = sampler.sample(animation)
 		found.append(clip)
 	return found
 

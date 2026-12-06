@@ -1,6 +1,7 @@
 // The scene rig and scene clips commands: a character's skeletons, meshes and players, and its
 // animation clips' tracks and root travel, read headless by gd/inspect_rig.gd and
 // gd/inspect_clips.gd without adding the scene to the tree.
+import { ToolError } from 'dev-runtime'
 import { z } from 'zod'
 
 import { define } from '../core/operations.ts'
@@ -19,23 +20,55 @@ export type ClipsJob = Readonly<{
   top: number
   body?: string
   footBone?: string
+  samples?: number
+  times?: readonly number[]
+  frame?: string
 }>
+
+/** What clipsJob reads from the command's input. */
+type ClipsInput = Readonly<{
+  clip?: string | undefined
+  bone?: string | undefined
+  rootBone?: string | undefined
+  top: number
+  samples?: number | undefined
+  times?: string | undefined
+  frame?: string | undefined
+}>
+
+const invalid = (message: string) => new ToolError('INVALID_ARGUMENT', message)
+
+/** The seconds in a comma-separated --times list. */
+function parseTimes(text: string): number[] {
+  const times = text.split(',').map((part) => Number(part.trim()))
+  if (times.some((time) => !Number.isFinite(time) || time < 0) || text.trim() === '')
+    throw invalid(`--times ${text} is not a comma-separated list of seconds.`)
+  return times
+}
+
+/** The job's sampling fields: none, or the times or count with the frame, once checked. */
+function sampleFields(input: ClipsInput): Pick<ClipsJob, 'samples' | 'times' | 'frame'> {
+  const sampling = input.samples !== undefined || input.times !== undefined
+  if (input.samples !== undefined && input.times !== undefined)
+    throw invalid('Give --samples or --times, not both.')
+  if (!sampling && input.frame !== undefined) throw invalid('--frame needs --samples or --times.')
+  if (!sampling) return {}
+  if (input.bone === undefined) throw invalid('--samples and --times need --bone.')
+  return {
+    ...(input.samples === undefined ? {} : { samples: input.samples }),
+    ...(input.times === undefined ? {} : { times: parseTimes(input.times) }),
+    frame: input.frame ?? '',
+  }
+}
 
 /**
  * The job for gd/inspect_clips.gd: the clips of scene, compared with other unless it is '',
- * filtered as asked; a clip or bone filter also asks for each clip's tracks.
+ * filtered as asked; a clip or bone filter also asks for each clip's tracks, and samples or times
+ * for the bone filter's poses through each clip. Throws INVALID_ARGUMENT on a bad mix.
  */
-export function clipsJob(
-  scene: string,
-  other: string,
-  input: Readonly<{
-    clip?: string | undefined
-    bone?: string | undefined
-    rootBone?: string | undefined
-    top: number
-  }>,
-): ClipsJob {
+export function clipsJob(scene: string, other: string, input: ClipsInput): ClipsJob {
   return {
+    ...sampleFields(input),
     mode: 'clips',
     scene,
     clip: input.clip ?? '',
@@ -83,7 +116,7 @@ define({
 
 define({
   name: 'scene clips',
-  description: `List the animation clips of a scene (each AnimationPlayer's libraries), an AnimationLibrary or an Animation: per clip its length, loop mode, step, tracks by type, and its root bone's travel (start, end, ground distance, farthest from start, turn about Y), the root bone being rootBone, else the first of root, hips, pelvis or the skeleton's parentless bone with a position track. clip keeps the clips whose name (library/clip) matches a glob; with clip or bone, it also lists each track (path, type, keys, interpolation, first and last key time and value, rotations in Euler degrees), bone keeping the tracks on matching bones. Each listed rotation track reports swingDegrees, the maximum shortest-arc angle from its first key to any stored key. body samples each foot’s lowest skinned mesh vertex at 31 evenly spaced times, using raw bone transform tracks and the supplied body scene. diff compares with another scene or library: clips paired by name (or the only clip of each), the tracks only one side has, and the top transform tracks that differ most (metres, or degrees for rotation) and when. Use it instead of a script that reads tracks or compares clips. ${loadNote}`,
+  description: `List the animation clips of a scene (each AnimationPlayer's libraries), an AnimationLibrary or an Animation: per clip its length, loop mode, step, tracks by type, and its root bone's travel (start, end, ground distance, farthest from start, turn about Y), the root bone being rootBone, else the first of root, hips, pelvis or the skeleton's parentless bone with a position track. clip keeps the clips whose name (library/clip) matches a glob; with clip or bone, it also lists each track (path, type, keys, interpolation, first and last key time and value, rotations in Euler degrees), bone keeping the tracks on matching bones. Each listed rotation track reports swingDegrees, the maximum shortest-arc angle from its first key to any stored key. body samples each foot’s lowest skinned mesh vertex at 31 evenly spaced times, using raw bone transform tracks and the supplied body scene. samples (N evenly spaced times, a looping clip's end left out as it repeats its start) or times (seconds, wrapped into a looping clip, else clamped) samples each bone matching bone through each clip, on the scene's one Skeleton3D, else body's: per bone and time its rotation (quaternion x, y, z, w and Euler degrees YXZ), the +Y axis it points along, and its origin, all in frame's bone's space (usually an ancestor; the skeleton's unless given), then their mean (the proper rotation mean, the chordal L2 mean of the quaternions, not averaged Euler angles; the origins' average) and spreadDegrees, the largest angle of a sample from the mean rotation. diff compares with another scene or library: clips paired by name (or the only clip of each), the tracks only one side has, and the top transform tracks that differ most (metres, or degrees for rotation) and when. Use it instead of a script that reads tracks or compares clips. ${loadNote}`,
   schema: z
     .object({
       scene: z
@@ -107,6 +140,21 @@ define({
         .min(1)
         .optional()
         .describe('Foot bone globs for --body. Defaults to *foot*,*toe*.'),
+      samples: z.coerce
+        .number()
+        .int()
+        .positive()
+        .optional()
+        .describe("Sample the --bone bones' poses at this many evenly spaced times per clip."),
+      times: z
+        .string()
+        .optional()
+        .describe("Sample the --bone bones' poses at these comma-separated seconds."),
+      frame: z
+        .string()
+        .min(1)
+        .optional()
+        .describe('The bone whose space sampled poses are given in; the skeleton unless given.'),
       diff: z.string().optional().describe('Another scene or library to compare the clips with.'),
       top: z.coerce
         .number()

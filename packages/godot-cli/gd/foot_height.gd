@@ -2,10 +2,12 @@ extends RefCounted
 ## Measures raw bone animation on the base vertices of a supplied skinned body, off-tree.
 
 const GodotDevCommon := preload("res://godot_dev_tools/rig_common.gd")
+const GodotDevClipPose := preload("res://godot_dev_tools/clip_pose.gd")
 const INTERVALS := 30
 
 var _body: Node
 var _skeleton: Skeleton3D
+var _poser: GodotDevClipPose
 var _surfaces: Array[GodotDevFootSurface] = []
 var _error: String
 
@@ -23,6 +25,7 @@ func _init(path: String, filter: String) -> void:
 		_error = "body must have exactly one Skeleton3D"
 		return
 	_skeleton = skeletons[0]
+	_poser = GodotDevClipPose.new(_skeleton)
 	for node: Node in _body.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
 		if mesh.mesh == null or mesh.get_node_or_null(mesh.skeleton) != _skeleton:
@@ -43,15 +46,13 @@ func _notification(what: int) -> void:
 func measure(animation: Animation) -> Dictionary:
 	if not _error.is_empty():
 		return {"unavailable": _error}
-	var tracks := _bone_tracks(animation)
+	var tracks := _poser.tracks_of(animation)
 	if tracks.is_empty():
 		return {"unavailable": "no unambiguous set of bone transform tracks matches the body"}
-	_skeleton.reset_bone_poses()
 	var ranges: Dictionary[int, GodotDevFootRange] = {}
 	for index: int in INTERVALS + 1:
 		var time := animation.length * index / INTERVALS
-		_pose(animation, tracks, time)
-		var poses := _global_poses()
+		var poses := _poser.poses_at(animation, tracks, time)
 		var lowest: Dictionary[int, float] = {}
 		for surface: GodotDevFootSurface in _surfaces:
 			surface.sample(poses, lowest)
@@ -65,21 +66,6 @@ func measure(animation: Animation) -> Dictionary:
 	for foot: int in foot_bones:
 		feet.append(ranges[foot].report(_skeleton.get_bone_name(foot)))
 	return {"feet": feet, "samples": INTERVALS + 1}
-
-
-## Off-tree pose setters leave Skeleton3D's global pose cache stale.
-func _global_poses() -> Array[Transform3D]:
-	var poses: Array[Transform3D] = []
-	poses.resize(_skeleton.get_bone_count())
-	var pending := _skeleton.get_parentless_bones()
-	while not pending.is_empty():
-		var bone: int = pending[pending.size() - 1]
-		pending.resize(pending.size() - 1)
-		var parent := _skeleton.get_bone_parent(bone)
-		var local := _skeleton.get_bone_pose(bone)
-		poses[bone] = local if parent < 0 else poses[parent] * local
-		pending.append_array(_skeleton.get_bone_children(bone))
-	return poses
 
 
 func _add_mesh(mesh: MeshInstance3D, filter: String) -> bool:
@@ -131,49 +117,6 @@ func _scene_transform(node: Node3D) -> Transform3D:
 		current = current.get_parent()
 		result = current.transform * result
 	return result
-
-
-func _bone_tracks(animation: Animation) -> Dictionary[int, int]:
-	var tracks: Dictionary[int, int] = {}
-	var seen: Dictionary[Vector2i, bool] = {}
-	var source_path := ""
-	for track: int in animation.get_track_count():
-		if not animation.track_is_enabled(track) or animation.track_get_key_count(track) == 0:
-			continue
-		var type := animation.track_get_type(track)
-		if (
-			type
-			not in [Animation.TYPE_POSITION_3D, Animation.TYPE_ROTATION_3D, Animation.TYPE_SCALE_3D]
-		):
-			continue
-		var path := animation.track_get_path(track)
-		var bone := _skeleton.find_bone(path.get_concatenated_subnames())
-		var channel := Vector2i(bone, type)
-		if bone < 0 or seen.has(channel):
-			return {}
-		var node_path := String(path.get_concatenated_names())
-		if not tracks.is_empty() and node_path != source_path:
-			return {}
-		source_path = node_path
-		seen[channel] = true
-		tracks[track] = bone
-	return tracks
-
-
-func _pose(animation: Animation, tracks: Dictionary[int, int], time: float) -> void:
-	for track: int in tracks:
-		var bone := tracks[track]
-		match animation.track_get_type(track):
-			Animation.TYPE_POSITION_3D:
-				_skeleton.set_bone_pose_position(
-					bone, animation.position_track_interpolate(track, time)
-				)
-			Animation.TYPE_ROTATION_3D:
-				_skeleton.set_bone_pose_rotation(
-					bone, animation.rotation_track_interpolate(track, time)
-				)
-			Animation.TYPE_SCALE_3D:
-				_skeleton.set_bone_pose_scale(bone, animation.scale_track_interpolate(track, time))
 
 
 class GodotDevFootRange:
