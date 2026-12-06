@@ -26,7 +26,7 @@ export type ClipsJob = Readonly<{
 }>
 
 /** What clipsJob reads from the command's input. */
-type ClipsInput = Readonly<{
+export type ClipsInput = Readonly<{
   clip?: string | undefined
   bone?: string | undefined
   rootBone?: string | undefined

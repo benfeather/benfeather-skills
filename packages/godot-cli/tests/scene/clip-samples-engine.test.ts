@@ -23,7 +23,7 @@ tracks/0/path = NodePath("Skeleton3D:Upper")
 tracks/0/keys = PackedFloat32Array(0, 1, 0, 0, 0.70710678, 0.70710678)
 `
 
-async function sampled(input: Record<string, unknown>): Promise<Map<string, BonePoses>> {
+async function sampled(input: Readonly<Record<string, unknown>>): Promise<Map<string, BonePoses>> {
   const f = fixtures({
     'project.godot': 'config_version=5\n',
     'rig.tscn': rig,
@@ -39,6 +39,17 @@ function posed(poses: BonePoses | undefined) {
   if (poses === undefined || 'unavailable' in poses) throw new Error('no poses were sampled')
   return poses
 }
+
+/** The mean pose of a bone sampled through a clip. */
+function meanOf(byClip: ReadonlyMap<string, BonePoses>, clip: string, bone: string) {
+  const found = posed(byClip.get(clip)).bones.find((sampled) => sampled.bone === bone)
+  if (found === undefined) throw new Error(`${bone} was not sampled in ${clip}`)
+  return found.mean
+}
+
+/** A vector to 3 decimals, without a negative zero. */
+const near = (values: readonly number[]) =>
+  values.map((value) => Math.round(value * 1000) / 1000 + 0)
 
 describe.skipIf(!canRun)('scene clips --samples', () => {
   let byClip = new Map<string, BonePoses>()
@@ -56,10 +67,10 @@ describe.skipIf(!canRun)('scene clips --samples', () => {
   })
 
   it('means rotations across the ±180 degree wrap, where averaged Euler angles fail', () => {
-    const root = posed(byClip.get('turn')).bones.find((bone) => bone.bone === 'Root')
+    const root = meanOf(byClip, 'turn', 'Root')
     // The quaternion of a half turn about Y is ±(0, 1, 0, 0).
-    expect(Math.abs(root?.mean.rotation[1] ?? 0)).toBeCloseTo(1, 3)
-    expect(root?.mean.spreadDegrees).toBeCloseTo(10, 1)
+    expect(Math.abs(root.rotation[1])).toBeCloseTo(1, 3)
+    expect(root.spreadDegrees).toBeCloseTo(10, 1)
   })
 })
 
@@ -76,11 +87,8 @@ it.skipIf(!canRun).each([
       times: '0.5',
       ...frame,
     })
-    const [lower] = posed(byClip.get('reach')).bones
-    for (const [axis, value] of expected.yAxis.entries())
-      expect(lower?.mean.yAxis[axis]).toBeCloseTo(value, 3)
-    for (const [axis, value] of expected.origin.entries())
-      expect(lower?.mean.origin[axis]).toBeCloseTo(value, 3)
+    const lower = meanOf(byClip, 'reach', 'Lower')
+    expect({ yAxis: near(lower.yAxis), origin: near(lower.origin) }).toEqual(expected)
   },
   120_000,
 )

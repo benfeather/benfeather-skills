@@ -122,21 +122,6 @@ describe('scene clips text', () => {
     expect(text).toMatch(/^idle .*\n {2}Skeleton3D:Hips rotation_3d compressed: 2 keys/mu)
   })
 
-  it("names a sampled bone's frame and its mean, or why it couldn't be sampled", () => {
-    const pose = {
-      rotation: [0, 0, 0, 1] as const,
-      degrees: [0, 0, 0] as const,
-      yAxis: [0, 1, 0] as const,
-      origin: [0, 0, 0] as const,
-    }
-    const bones = [{ bone: 'Hand', samples: [pose], mean: { ...pose, spreadDegrees: 4 } }]
-    const sampled = { ...idle, bonePoses: { frame: 'Arm', times: [0], bones } }
-    const missing = { ...idle, name: 'run', bonePoses: { unavailable: 'no skeleton' } }
-    const text = clipsText({ scene: 'res://a.glb', other: '', clips: [sampled, missing] })
-    expect(text).toMatch(/Arm.*\n {4}Hand: .*spread 4 deg/u)
-    expect(text).toContain('no skeleton')
-  })
-
   it('lists for a compared pair the tracks one side lacks and the largest differences', () => {
     const text = clipsText({
       scene: 'res://a.glb',
@@ -160,5 +145,32 @@ describe('scene clips text', () => {
     expect(text).toContain('only here: Skeleton3D:Hips (rotation)')
     expect(text).toContain('Skeleton3D:Hips (position): up to 1 at 1 s')
     expect(text).toContain('only in the other: run')
+  })
+})
+
+describe('scene clips sampled poses text', () => {
+  const clip = {
+    name: 'idle',
+    length: 1,
+    loop: 'linear',
+    step: 0.03,
+    tracks: 0,
+    types: {},
+    root: null,
+  }
+
+  it("names a sampled bone's frame and its mean, or why it couldn't be sampled", () => {
+    const pose = {
+      rotation: [0, 0, 0, 1] as const,
+      degrees: [0, 0, 0] as const,
+      yAxis: [0, 1, 0] as const,
+      origin: [0, 0, 0] as const,
+    }
+    const bones = [{ bone: 'Hand', samples: [pose], mean: { ...pose, spreadDegrees: 4 } }]
+    const sampled = { ...clip, bonePoses: { frame: 'Arm', times: [0], bones } }
+    const missing = { ...clip, name: 'run', bonePoses: { unavailable: 'no skeleton' } }
+    const text = clipsText({ scene: 'res://a.glb', other: '', clips: [sampled, missing] })
+    expect(text).toMatch(/Arm.*\n {4}Hand: .*spread 4 deg/u)
+    expect(text).toContain('no skeleton')
   })
 })
