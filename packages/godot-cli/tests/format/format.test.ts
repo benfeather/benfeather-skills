@@ -6,8 +6,11 @@ import { afterEach, expect, it } from 'vitest'
 import { execute, operations } from '../../src/core/operations.ts'
 import { jsonSort } from '../../src/format/format.ts'
 import '../../src/registry.ts'
+import type { LintConfig } from '../../src/format/line-limit.ts'
 import { rewrapComments } from '../../src/format/rewrap.ts'
 import { fixture, defined } from '../support/fixtures.ts'
+
+const lint: LintConfig = { 'max-line-length': 100, 'tab-characters': 1, 'disable': [] }
 
 const fixtures: ReturnType<typeof fixture>[] = []
 afterEach(() => {
@@ -50,11 +53,11 @@ it('long comments rewrap without modifying runner directives or code examples', 
   const prose = '## ' + 'words '.repeat(30).trim()
   const directive = '## two_copies.sh: TWO_COPIES_LATE=' + 'x'.repeat(120)
   const code = '## [codeblock]\n## ' + 'code '.repeat(35) + '\n## [/codeblock]'
-  const result = rewrapComments(`${prose}\n${directive}\n${code}\n`)
+  const result = rewrapComments(`${prose}\n${directive}\n${code}\n`, lint)
   expect(result).toContain(directive)
   expect(result).toContain(code)
   expect(defined(result.split('\n')[0]).length).toBeLessThanOrEqual(100)
-  expect(rewrapComments(result)).toBe(result)
+  expect(rewrapComments(result, lint)).toBe(result)
 })
 it('a long list item rewraps whole, its continuation lines included', () => {
   for (const [marker, next] of [
@@ -72,7 +75,7 @@ it('a long list item rewraps whole, its continuation lines included', () => {
       example,
       '',
     ].join('\n')
-    const result = rewrapComments(text)
+    const result = rewrapComments(text, lint)
     const lines = result.split('\n')
     const end = lines.indexOf(`## ${next} short item`)
     const item = lines.slice(1, end)
@@ -85,7 +88,7 @@ it('a long list item rewraps whole, its continuation lines included', () => {
     expect(item.slice(1).every((l) => hangsUnder(l, hang))).toBe(true)
     expect(item).toHaveLength(2)
     expect(lines.slice(end)).toEqual([`## ${next} short item`, '##', example, ''])
-    expect(rewrapComments(result)).toBe(result)
+    expect(rewrapComments(result, lint)).toBe(result)
   }
 })
 
@@ -111,6 +114,45 @@ it('format --check fails naming the script whose long comment format would rewra
   expect(result.error?.message).toContain('game/a.gd')
   expect(result.error?.message).not.toContain('game/b.gd')
   expect(readFileSync(join(f.ws.root, 'game/a.gd'), 'utf8')).toBe(long)
+})
+
+it("format wraps comments to the project's gdlint limit and reports each line it can't fix", async () => {
+  const url = `https://example.com/${'path/'.repeat(20)}`
+  const trailing = `var speed := 1.0 # ${'a trailing comment after code '.repeat(3).trim()}`
+  const source = [
+    `## ${'words '.repeat(20).trim()}`,
+    `## ${url}`,
+    'extends Node',
+    trailing,
+    '',
+  ].join('\n')
+  const f = setup({
+    'game/a.gd': source,
+    'game/b.gd': '## Short.\nextends Node\n',
+    'gdlintrc': 'max-line-length: 80\n',
+    'fmt.sh': '#!/bin/sh\nexit 0\n',
+  })
+  chmodSync(join(f.ws.root, 'fmt.sh'), 0o755)
+  f.write(
+    'godot-dev.json',
+    JSON.stringify({
+      version: 1,
+      devShell: 'none',
+      format: { gdscript: [join(f.ws.root, 'fmt.sh')] },
+    }),
+  )
+  const result = await execute('format', { files: ['game/a.gd', 'game/b.gd'] }, f.ws.root)
+  expect(result.error).toBeNull()
+  const lines = readFileSync(join(f.ws.root, 'game/a.gd'), 'utf8').split('\n')
+  const long = [lines.indexOf(`## ${url}`) + 1, lines.indexOf(trailing) + 1]
+  expect(lines.filter((text) => text.length > 80)).toEqual([`## ${url}`, trailing])
+  const { overLong } = result.data as {
+    overLong: { path: string; line: number; columns: number }[]
+  }
+  expect(overLong.map(({ path, line }) => `${path}:${line}`)).toEqual(
+    long.map((line) => `game/a.gd:${line}`),
+  )
+  expect(overLong.every(({ columns }) => columns > 80)).toBe(true)
 })
 
 it('format runs the GDScript formatter again until a line it splits has settled', async () => {

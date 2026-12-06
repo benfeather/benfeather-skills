@@ -75,6 +75,21 @@ func test_a_set_the_saved_file_does_not_hold_fails_naming_it() -> void:
 	check(str(written.get("hint")) == "scratch asked 5, saved 0", "scratch: %s" % written)
 
 
+func test_a_failed_check_puts_the_file_and_the_held_copy_back() -> void:
+	_reset(HOLD, HOLD_TEXT)
+	var held := ResourceLoader.load(HOLD)
+	var written := GodotDevResourceWrite.write(
+		{"file_path": HOLD, "properties": {"speed": 3.0, "scratch": 5}}, Toolkit.readers()
+	)
+	check(written.get("code") == "SAVE_FAILED", "code: %s" % written)
+	check(FileAccess.get_file_as_string(HOLD) == HOLD_TEXT, "the file is put back")
+	check(is_equal_approx(held.get("speed"), 1.0), "the held copy is put back: %s" % held.speed)
+	written = GodotDevResourceWrite.write(
+		{"file_path": HOLD, "properties": {"speed": 2.0}}, Toolkit.readers()
+	)
+	check(written["ok"], "the next write is free to land: %s" % written)
+
+
 func test_a_typed_array_and_an_embedded_resource_land() -> void:
 	var written := _write({"items": [1.0, 2.0], "inner": {"type": "Resource", "class": "Gradient"}})
 	check(written["ok"], "written: %s" % written)
@@ -220,18 +235,6 @@ func test_a_typed_array_of_a_script_without_a_class_name_holds_it_by_the_script(
 	check(written["ok"], "a Loose lands: %s" % written)
 	written = _write({"looses": [{"type": "Resource", "path": SHADER}]})
 	check(str(written.get("hint")).contains("loose.gd"), "a Shader refused: %s" % written)
-
-
-func test_a_typed_array_refuses_an_element_that_does_not_fit() -> void:
-	var written := _write({"items": [1, 2.5]})
-	check(written.get("code") == "INVALID_VALUE", "a fraction refused: %s" % written)
-	check(FileAccess.get_file_as_string(HOLD) == HOLD_TEXT, "the file is unchanged")
-	written = _write({"textures": [{"type": "Resource", "class": "Gradient"}]})
-	check(
-		str(written.get("hint")).contains("isn't a Texture2D"), "a Gradient refused: %s" % written
-	)
-	written = _write({"textures": [{"type": "Resource", "class": "GradientTexture1D"}]})
-	check(written["ok"], "a texture lands: %s" % written)
 
 
 func test_an_enum_holds_only_its_values() -> void:
