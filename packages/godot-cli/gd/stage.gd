@@ -7,6 +7,7 @@ extends SceneTree
 ## Jobs and results are JSON, so their Dictionaries and Arrays stay untyped.
 
 const SAMPLER_PRIORITY := 1 << 30
+const GodotDevShotCamera := preload("res://godot_dev_tools/shot_camera.gd")
 
 ## The job read from $GODOT_DEV_JOB.
 var job: Dictionary = {}
@@ -126,8 +127,7 @@ func _temporary_camera(at: Vector3, look: Vector3) -> Camera3D:
 	camera.global_position = at
 	var direction := (look - at).normalized()
 	if not direction.is_zero_approx():
-		var up := Vector3.BACK if absf(direction.dot(Vector3.UP)) > 0.999 else Vector3.UP
-		camera.look_at(look, up)
+		camera.global_basis = GodotDevShotCamera.looking(direction)
 	camera.make_current()
 	return camera
 

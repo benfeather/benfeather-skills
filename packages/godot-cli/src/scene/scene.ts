@@ -270,7 +270,12 @@ define({
         .array(point)
         .default([])
         .describe('A temporary Camera3D at x,y,z (repeatable; pair each with a look).'),
-      look: z.array(point).default([]).describe('The x,y,z the matching at camera looks at.'),
+      look: z
+        .array(point)
+        .default([])
+        .describe(
+          "The x,y,z the matching at camera looks at. The camera stays upright, so the top of the shot leans the way the look leans, however near vertical (a look straight down nudged toward -z puts -z at the top); a look straight up or down puts -z (north) at the top.",
+        ),
       resolution,
       settleFrames: z.coerce
         .number()
