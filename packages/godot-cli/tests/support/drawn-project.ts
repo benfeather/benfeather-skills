@@ -1,4 +1,5 @@
-// A project whose drawn engine runs need no display or card: a fake engine, Xvfb and Vulkan driver.
+// A project whose drawn engine runs need no display or card: a fake engine, Xvfb, sway and Vulkan
+// driver.
 
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -25,8 +26,8 @@ export function setEnv(vars: Readonly<Record<string, string>>): void {
 }
 
 /**
- * A project on the fake engine, with a stand-in Xvfb on PATH that gives display :99 and a software
- * Vulkan driver to pin.
+ * A project on the fake engine, with stand-ins on PATH for Xvfb, giving display :99, and sway,
+ * giving socket wayland-9, and a software Vulkan driver to pin.
  */
 export function drawnProject(): ReturnType<typeof fixture> {
   const f = fixture({
@@ -38,6 +39,8 @@ export function drawnProject(): ReturnType<typeof fixture> {
   mkdirSync(bin, { recursive: true })
   writeFileSync(join(bin, 'Xvfb'), '#!/bin/sh\necho 99\nexec sleep 30\n')
   chmodSync(join(bin, 'Xvfb'), 0o755)
+  writeFileSync(join(bin, 'sway'), '#!/bin/sh\necho wayland-9\nexec sleep 30\n')
+  chmodSync(join(bin, 'sway'), 0o755)
   writeFileSync(join(bin, 'lvp.json'), '{}')
   setEnv({
     GODOT: fakeEngine(f.ws.root),

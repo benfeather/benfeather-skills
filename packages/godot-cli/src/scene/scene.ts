@@ -9,7 +9,7 @@ import { z } from 'zod'
 import { define, type Context, jobOf } from '../core/operations.ts'
 import { contactSheet } from '../engine/visuals.ts'
 import { outputPath, overwriteField } from '../output/output-path.ts'
-import { drawnRender, folderRule, resolution, resolutionArgs } from './options.ts'
+import { displayField, drawnRender, folderRule, resolution, resolutionArgs } from './options.ts'
 import { cameraFields, shotCameras } from './shot-cameras.ts'
 import { shotMemoryLimit } from './shot-memory-limit.ts'
 import {
@@ -235,7 +235,7 @@ export function shotData(
 define({
   name: 'scene shot',
   description:
-    "Draw a scene and save a PNG per camera: each camera names an existing Camera3D or Camera2D (its path from the scene root), each at/look pair places a temporary Camera3D at a point looking at another (x,y,z each); with neither, the scene's current camera. Each waits settleFrames, then saves the frame after it is drawn. It draws on a private Xvfb display started for the run (Linux), so nothing opens on the desktop. Gives each PNG with its size and luminance mean and spread (a spread near 0 means a blank image), and the renderer the engine reports; sheet also tiles the shots, labelled, into one PNG, to view instead of each. Drawn in software, llvmpipe keeps the scene's compiled pipelines and textures in RAM, so a large scene with many materials can fail MEMORY_LIMIT at any resolution, saying so: shoot it with --render gpu.",
+    "Draw a scene and save a PNG per camera: each camera names an existing Camera3D or Camera2D (its path from the scene root), each at/look pair places a temporary Camera3D at a point looking at another (x,y,z each); with neither, the scene's current camera. Each waits settleFrames, then saves the frame after it is drawn. It draws on a private display started for the run (Linux), an Xvfb or with display wayland a headless Wayland compositor, so nothing opens on the desktop. Gives each PNG with its size and luminance mean and spread (a spread near 0 means a blank image), and the renderer the engine reports; sheet also tiles the shots, labelled, into one PNG, to view instead of each. Drawn in software, llvmpipe keeps the scene's compiled pipelines and textures in RAM, so a large scene with many materials can fail MEMORY_LIMIT at any resolution, saying so: shoot it with --render gpu.",
   schema: z
     .object({
       ...sceneFields,
@@ -248,6 +248,7 @@ define({
         .default(60)
         .describe('Frames to wait before each capture; default 60.'),
       render: drawnRender,
+      display: displayField,
       out: z
         .string()
         .optional()
@@ -283,6 +284,7 @@ define({
     }
     const staged = await runStage(ctx, input, job, {
       render: input.render,
+      display: input.display,
       timeout: input.timeout,
       allowErrors: input.allowErrors,
       extra: resolutionArgs(input.resolution),

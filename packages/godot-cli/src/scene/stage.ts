@@ -16,7 +16,7 @@ import { z } from 'zod'
 
 import { localPath } from '../core/context.ts'
 import type { Context } from '../core/operations.ts'
-import { withEngineTurn } from '../engine/engine-turn.ts'
+import { withEngineTurn, type Drawing } from '../engine/engine-turn.ts'
 import {
   ensureImportCache,
   importCacheNote,
@@ -45,6 +45,8 @@ export interface Staged {
  */
 export interface StageRun {
   readonly render: Render
+  /** The display server a drawn run asks for; x11 unless given. */
+  readonly display?: Drawing['display']
   readonly timeout: number
   readonly allowErrors: boolean
   readonly extra?: readonly string[]
@@ -122,7 +124,8 @@ export function runJob(
   if (!owner) throw new ToolError('INTERNAL_ERROR', 'Scene commands require a job.')
   // A trace records every frame, so contention would change what it records; a shot or a movie
   // settles or steps its frames, and shares the card.
-  return withEngineTurn(ctx, run.render, job.mode === 'trace', async (turn, draw) => {
+  const drawing = { render: run.render, display: run.display, timed: job.mode === 'trace' }
+  return withEngineTurn(ctx, drawing, async (turn, draw) => {
     const importCache = await ensureImportCache(turn)
     const jobFile = join(owner.directory, `${job.mode}.job.json`)
     const resultFile = join(owner.directory, `${job.mode}.result.json`)

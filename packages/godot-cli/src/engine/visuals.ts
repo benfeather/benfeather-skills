@@ -8,6 +8,7 @@ import { define, type Context } from '../core/operations.ts'
 import { sheetFont } from '../image/sheet-font.ts'
 import { sheetImages, type SheetImage } from '../image/sheet-images.ts'
 import { outputPath, overwriteField } from '../output/output-path.ts'
+import { displays } from './display-server.ts'
 
 /** How copies of the engine draw: headless, or on a private display with software Vulkan or the GPU. */
 export const renders = ['headless', 'software', 'gpu'] as const
@@ -21,6 +22,17 @@ const icdDirectories = [
   '/usr/share/vulkan/icd.d',
   '/etc/vulkan/icd.d',
 ]
+
+/**
+ * The option that picks a drawn run's private display, as engine run and the scene commands give
+ * it.
+ */
+export const displayField = z
+  .enum(displays)
+  .default('x11')
+  .describe(
+    'The private display a drawn run opens (Linux): x11 (the default), an Xvfb; or wayland, a headless sway compositor in a runtime folder of its own, with no session bus or portal, and Godot on its Wayland driver, for a run that needs a real Wayland window. Either is started for the run and removed after it; never build a Wayland session by hand.',
+  )
 
 /** What a drawn run's options say of its Vulkan driver, which withDisplay pins. */
 export const vulkanPinning =

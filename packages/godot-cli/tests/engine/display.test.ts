@@ -1,9 +1,19 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 
-// withDisplay starts Xvfb by name, so a stand-in first on PATH plays it: one that prints a display
-// number and waits, as Xvfb -displayfd does, or one that exits first.
+// withDisplay starts Xvfb or sway by name, so a stand-in first on PATH plays it: one that prints its
+// display (a number, as Xvfb -displayfd does, or a socket's name, as sway's configured exec does)
+// and waits, or one that exits first.
 import { afterEach, expect, it } from 'vitest'
 
 import { withDisplay } from '../../src/engine/private-display.ts'
@@ -14,12 +24,12 @@ afterEach(() => {
   for (const dir of cleanup.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-function standIn(script: string): Record<string, string | undefined> {
+function standIn(script: string, program = 'Xvfb'): Record<string, string | undefined> {
   const dir = mkdtempSync(join(tmpdir(), 'display-'))
   cleanup.push(dir)
   mkdirSync(join(dir, 'bin'))
-  writeFileSync(join(dir, 'bin/Xvfb'), `#!/bin/sh\n${script}\n`)
-  chmodSync(join(dir, 'bin/Xvfb'), 0o755)
+  writeFileSync(join(dir, 'bin', program), `#!/bin/sh\n${script}\n`)
+  chmodSync(join(dir, 'bin', program), 0o755)
   writeFileSync(join(dir, 'lvp.json'), '{}')
   return {
     PATH: `${join(dir, 'bin')}:${process.env['PATH']}`,
@@ -31,12 +41,17 @@ const signal = new AbortController().signal
 
 it('a headless run gets its environment as it is', async () => {
   const env = { A: '1' }
-  expect(await withDisplay('headless', env, signal, (given) => Promise.resolve(given))).toBe(env)
+  const given = await withDisplay({ render: 'headless', env, signal }, (shown) =>
+    Promise.resolve(shown),
+  )
+  expect(given).toBe(env)
 })
 
 it('a drawn run plays on the display Xvfb gives, with the chosen Vulkan driver', async () => {
   const env = standIn('echo 99\nexec sleep 30')
-  const given = await withDisplay('software', env, signal, (display) => Promise.resolve(display))
+  const given = await withDisplay({ render: 'software', env, signal }, (display) =>
+    Promise.resolve(display),
+  )
   expect(given).toMatchObject({
     DISPLAY: ':99',
     VK_ICD_FILENAMES: env['GODOT_DEV_VULKAN_SOFTWARE'],
@@ -48,14 +63,14 @@ it('a drawn run plays on the display Xvfb gives, with the chosen Vulkan driver',
 it('an Xvfb that exits before it is ready fails the run', async () => {
   const env = standIn('exit 1')
   await expect(
-    withDisplay('software', env, signal, () => Promise.resolve('played')),
+    withDisplay({ render: 'software', env, signal }, () => Promise.resolve('played')),
   ).rejects.toThrow('Xvfb exited before becoming ready.')
 })
 
 it('a drawn run without Xvfb on PATH fails saying where it comes from', async () => {
   const env = { ...standIn('exit 1'), PATH: '/nonexistent' }
   await expect(
-    withDisplay('software', env, signal, () => Promise.resolve('played')),
+    withDisplay({ render: 'software', env, signal }, () => Promise.resolve('played')),
   ).rejects.toMatchObject({
     code: 'DISPLAY_UNAVAILABLE',
     message: expect.stringContaining('xorg-server') as unknown,
@@ -73,7 +88,7 @@ it('an abort once the display is up leaves it to the action, and stops it after'
   const pidFile = `${env['GODOT_DEV_VULKAN_SOFTWARE']}.pid`
   const controller = new AbortController()
   let pid = 0
-  await withDisplay('software', env, controller.signal, async () => {
+  await withDisplay({ render: 'software', env, signal: controller.signal }, async () => {
     pid = Number(readFileSync(pidFile, 'utf8'))
     controller.abort()
     await Bun.sleep(200)
@@ -92,3 +107,74 @@ function alive(pid: number): boolean {
     return false
   }
 }
+
+// A stand-in sway records its own environment beside the driver it was given, then serves as asked.
+const sway = (serve: string) => `env > "$GODOT_DEV_VULKAN_SOFTWARE.sway-env"\n${serve}`
+
+/** The user's session, as an agent's shell inherits it. */
+const session = {
+  DISPLAY: ':0',
+  WAYLAND_DISPLAY: 'wayland-0',
+  XDG_RUNTIME_DIR: '/run/user/1000',
+  DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/user/1000/bus',
+}
+
+/** The user's session, with a stand-in sway that serves as `serve` says on PATH. */
+function swaySession(serve: string): Record<string, string | undefined> {
+  return { ...standIn(sway(serve), 'sway'), ...session }
+}
+
+it('display wayland draws on a headless sway in a runtime folder of its own, which no bus reaches, removed after', async () => {
+  const env = swaySession('echo wayland-7\nexec sleep 30')
+  let mode = 0
+  const given = await withDisplay(
+    { render: 'software', display: 'wayland', env, signal },
+    (display) => {
+      mode = statSync(dirname(String(display['WAYLAND_DISPLAY']))).mode & 0o777
+      return Promise.resolve(display)
+    },
+  )
+  const socket = String(given['WAYLAND_DISPLAY'])
+  const runtime = dirname(socket)
+  expect(basename(socket)).toBe('wayland-7')
+  expect(given['DISPLAY']).toBeUndefined()
+  expect(runtime).not.toBe(session.XDG_RUNTIME_DIR)
+  expect(mode).toBe(0o700)
+  expect(existsSync(runtime)).toBe(false)
+  // The client keeps the user's own session, as on Xvfb, for its memory scope's manager and audio.
+  expect(given).toMatchObject({
+    XDG_RUNTIME_DIR: session.XDG_RUNTIME_DIR,
+    DBUS_SESSION_BUS_ADDRESS: session.DBUS_SESSION_BUS_ADDRESS,
+  })
+  const server = readFileSync(`${env['GODOT_DEV_VULKAN_SOFTWARE']}.sway-env`, 'utf8')
+  expect(server).toContain(`XDG_RUNTIME_DIR=${runtime}\n`)
+  expect(server).toContain('WLR_BACKENDS=headless\n')
+  expect(server).not.toContain('DBUS_SESSION_BUS_ADDRESS=')
+  // Software draws on the CPU alone: sway's renderer touches no card either.
+  expect(server).toContain('WLR_RENDERER=pixman\n')
+})
+
+it('a sway that exits before it is ready fails the run and leaves no runtime folder', async () => {
+  const env = swaySession('exit 1')
+  await expect(
+    withDisplay({ render: 'software', display: 'wayland', env, signal }, () =>
+      Promise.resolve('played'),
+    ),
+  ).rejects.toThrow('sway exited before becoming ready.')
+  const server = readFileSync(`${env['GODOT_DEV_VULKAN_SOFTWARE']}.sway-env`, 'utf8')
+  const runtime = server.replace(/^[\s\S]*?^XDG_RUNTIME_DIR=(.+)$[\s\S]*$/mu, '$1')
+  expect(runtime).toMatch(/godot-dev-wayland-[^/\n]+$/u)
+  expect(existsSync(runtime)).toBe(false)
+})
+
+it('display wayland without sway on PATH fails saying where it comes from', async () => {
+  const env = { ...standIn('exit 1', 'sway'), PATH: '/nonexistent' }
+  await expect(
+    withDisplay({ render: 'software', display: 'wayland', env, signal }, () =>
+      Promise.resolve('played'),
+    ),
+  ).rejects.toMatchObject({
+    code: 'DISPLAY_UNAVAILABLE',
+    message: expect.stringContaining('sway') as unknown,
+  })
+})

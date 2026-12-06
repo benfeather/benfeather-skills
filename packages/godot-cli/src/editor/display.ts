@@ -12,8 +12,8 @@ import { alive, waitForLog } from 'dev-runtime'
 import { desktopEnvironment } from '../core/environment.ts'
 import { worktreeEditorEnvironment } from '../core/godot-data.ts'
 import type { Context } from '../core/operations.ts'
-import { requireXvfb } from '../engine/private-display.ts'
 import { vulkanDriver } from '../engine/visuals.ts'
+import { requireXvfb } from '../engine/xvfb.ts'
 import { managedProcesses, startProcess, stopProcess } from './processes.ts'
 
 /** The managed process that holds a worktree editor's private display. */

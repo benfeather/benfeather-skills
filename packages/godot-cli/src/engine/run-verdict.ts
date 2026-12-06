@@ -65,7 +65,7 @@ export function requireEngineRun({ result, text, allowErrors, note, grep }: Engi
   if (display !== undefined)
     throw new ToolError(
       'DISPLAY_UNAVAILABLE',
-      `Godot found no display to draw on: ${display} Leave render unset, or pass --headless, when the run needn't draw, as a -s probe seldom does; to draw, give render software or gpu, which draws on a private Xvfb display.${log}`,
+      `Godot found no display to draw on: ${display} Leave render unset, or pass --headless, when the run needn't draw, as a -s probe seldom does; to draw, give render software or gpu, which draws on a private display (an Xvfb, or a headless Wayland compositor with display wayland).${log}`,
       result,
     )
   const errors = allowErrors ? [] : engineErrorLines(text)

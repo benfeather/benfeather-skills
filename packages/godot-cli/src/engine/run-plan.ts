@@ -1,8 +1,11 @@
 import { join } from 'node:path'
 
+import { ToolError } from 'dev-runtime'
+
 import { helperRoot } from '../core/config.ts'
 import type { GodotArgs } from '../core/godot-args.ts'
 import type { Context } from '../core/operations.ts'
+import type { Display } from './display-server.ts'
 import { onProvidedDisplay } from './provided-display.ts'
 import type { Render } from './visuals.ts'
 
@@ -28,11 +31,29 @@ export type DisplayPlan = Readonly<{
 }>
 
 /**
- * Where a run draws: on a private Xvfb display when render asks for software or gpu; on render
- * run's display when render is unset inside one; otherwise nowhere, made headless unless Godot's
- * own arguments already are. A desktop's display in the environment is never drawn on.
+ * Where a run draws: on a private display (Xvfb, or a headless sway for display wayland) when
+ * render asks for software or gpu; on render run's display when render is unset inside one;
+ * otherwise nowhere, made headless unless Godot's own arguments already are. A desktop's display in
+ * the environment is never drawn on.
+ *
+ * @throws ToolError INVALID_ARGUMENT for display wayland on a run that opens no private display
  */
-export function displayPlan(godot: GodotArgs, env: Context['env'], render?: Render): DisplayPlan {
+export function displayPlan(
+  godot: GodotArgs,
+  env: Context['env'],
+  render?: Render,
+  display?: Display,
+): DisplayPlan {
+  const plan = plannedRender(godot, env, render)
+  if (display === 'wayland' && plan.render === 'headless')
+    throw new ToolError(
+      'INVALID_ARGUMENT',
+      "display wayland opens a private Wayland display only for a drawn run: give render software or gpu, and no --headless among Godot's arguments.",
+    )
+  return plan
+}
+
+function plannedRender(godot: GodotArgs, env: Context['env'], render?: Render): DisplayPlan {
   if (godot.headless) return { godot, render: 'headless' }
   if (render !== undefined && render !== 'headless') return { godot, render }
   if (render === undefined && onProvidedDisplay(env)) return { godot, render: 'headless' }

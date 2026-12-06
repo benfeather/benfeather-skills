@@ -48,7 +48,7 @@ export async function capabilities(ctx: Context): Promise<Record<string, unknown
   ]
   for (const [name, command, floor] of checks) found[name] = await probeVersion(ctx, command, floor)
   Object.assign(found, await gateTools(ctx))
-  for (const name of ['unshare', 'ip', 'Xvfb', 'magick', 'ffmpeg'])
+  for (const name of ['unshare', 'ip', 'Xvfb', 'sway', 'magick', 'ffmpeg'])
     found[name] = { available: Bun.which(name, { PATH: ctx.env['PATH'] ?? '' }) !== null }
   const font = await sheetFont(ctx)
   found['sheetFont'] =

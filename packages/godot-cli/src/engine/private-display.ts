@@ -1,19 +1,23 @@
 import { spawn, type ChildProcess } from 'node:child_process'
+import { once } from 'node:events'
 import { basename } from 'node:path'
 
 import { ToolError, gpuDriverProblem, stopGroup } from 'dev-runtime'
 
+import type { Display, DisplayServer } from './display-server.ts'
 import { vulkanDriver, type Environment, type Render } from './visuals.ts'
+import { swayServer } from './wayland-display.ts'
+import { xvfbServer } from './xvfb.ts'
 
-/** The display number Xvfb prints once it is ready; fails if it exits, or can't start, first. */
-function displayNumber(child: ChildProcess): Promise<string> {
+/** The line a display server prints once it is ready; fails if it exits, or can't start, first. */
+function readyLine(child: ChildProcess, name: string): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     const timer = setTimeout(() => {
-      reject(new ToolError('DISPLAY_TIMEOUT', 'Xvfb did not provide a display.'))
+      reject(new ToolError('DISPLAY_TIMEOUT', `${name} did not provide a display.`))
     }, 10000)
     child.stdout?.once('data', (data: Buffer) => {
       clearTimeout(timer)
-      resolve(data.toString().trim())
+      resolve(data.toString().trim().split('\n')[0] ?? '')
     })
     child.once('error', (error) => {
       clearTimeout(timer)
@@ -21,59 +25,77 @@ function displayNumber(child: ChildProcess): Promise<string> {
     })
     child.once('exit', () => {
       clearTimeout(timer)
-      reject(new ToolError('DISPLAY_UNAVAILABLE', 'Xvfb exited before becoming ready.'))
+      reject(new ToolError('DISPLAY_UNAVAILABLE', `${name} exited before becoming ready.`))
     })
   })
 }
 
-/**
- * Fails, saying where it comes from, when Xvfb, the private display a drawn run needs, isn't on
- * PATH.
- */
-export function requireXvfb(env: Environment): void {
-  if (Bun.which('Xvfb', { PATH: env['PATH'] ?? '' }) === null)
-    throw new ToolError(
-      'DISPLAY_UNAVAILABLE',
-      "Xvfb is not on PATH, and a drawn run or a worktree's editor needs it. godot-dev's Nix package puts it on its PATH on Linux, as a project's dev shell may; otherwise install xorg-server (Xvfb) on the machine.",
-    )
+/** Kills the server's process group and waits for the server to end. */
+async function stopServer(child: ChildProcess): Promise<void> {
+  const ended = child.exitCode !== null || child.signalCode !== null || child.pid === undefined
+  const exited = ended ? Promise.resolve() : once(child, 'exit')
+  stopGroup(child, 'SIGKILL')
+  await exited
 }
 
+/** Where a drawn run draws: its render, and for software or gpu, the display server it asks for. */
+export type DisplayOptions = Readonly<{
+  render: Render
+  /** X11 unless given. */
+  display?: Display | undefined
+  env: Environment
+  signal: AbortSignal
+}>
+
+/** Fails before any server starts when the GPU's driver can't draw. */
+function requireGpuDriver(render: Render, driver: string): void {
+  if (render !== 'gpu' || !/nvidia/iu.test(basename(driver))) return
+  const problem = gpuDriverProblem()
+  if (problem !== undefined) throw new ToolError('RENDERER_UNAVAILABLE', problem)
+}
+
+/**
+ * Runs `action` headless in `env` as it is, or for software or gpu on a private display started for
+ * it (an Xvfb, or a headless sway for display wayland) with the render's Vulkan driver pinned, then
+ * stops the display and removes what it ran in.
+ */
 export async function withDisplay<T>(
-  mode: Render,
-  env: Environment,
-  signal: AbortSignal,
+  options: DisplayOptions,
   action: (env: Environment) => Promise<T>,
 ): Promise<T> {
-  if (mode === 'headless') return action(env)
-  const driver = vulkanDriver(mode, env)
-  if (mode === 'gpu' && /nvidia/iu.test(basename(driver))) {
-    const problem = gpuDriverProblem()
-    if (problem !== undefined) throw new ToolError('RENDERER_UNAVAILABLE', problem)
-  }
-  requireXvfb(env)
-  const child = spawn(
-    'Xvfb',
-    ['-displayfd', '1', '-screen', '0', '1920x1080x24', '-nolisten', 'tcp'],
-    { env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] },
-  )
-  // An abort while Xvfb starts stops it; once the display is up, the action's own run stops its
-  // process, and the display outlives it, so a copy stopped never first loses its display.
-  const stop = () => {
-    stopGroup(child)
-  }
-  signal.addEventListener('abort', stop, { once: true })
+  const { render, env, signal } = options
+  if (render === 'headless') return action(env)
+  const driver = vulkanDriver(render, env)
+  requireGpuDriver(render, driver)
+  const server: DisplayServer =
+    options.display === 'wayland' ? swayServer(render, env) : xvfbServer(env)
   try {
-    const number = await displayNumber(child)
-    signal.removeEventListener('abort', stop)
-    return await action({
-      ...env,
-      DISPLAY: `:${number}`,
-      WAYLAND_DISPLAY: undefined,
-      VK_DRIVER_FILES: driver,
-      VK_ICD_FILENAMES: driver,
+    const [program = '', ...args] = server.command
+    const child = spawn(program, args, {
+      env: server.env,
+      detached: true,
+      stdio: ['ignore', 'pipe', 'ignore'],
     })
+    // An abort while the server starts stops it; once the display is up, the action's own run
+    // stops its process, and the display outlives it, so a copy stopped never first loses it.
+    const stop = () => {
+      stopGroup(child)
+    }
+    signal.addEventListener('abort', stop, { once: true })
+    try {
+      const ready = await readyLine(child, server.name)
+      signal.removeEventListener('abort', stop)
+      return await action({
+        ...env,
+        ...server.client(ready),
+        VK_DRIVER_FILES: driver,
+        VK_ICD_FILENAMES: driver,
+      })
+    } finally {
+      signal.removeEventListener('abort', stop)
+      await stopServer(child)
+    }
   } finally {
-    stopGroup(child, 'SIGKILL')
-    signal.removeEventListener('abort', stop)
+    server.close?.()
   }
 }

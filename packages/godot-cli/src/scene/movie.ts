@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { define, type Context, jobOf } from '../core/operations.ts'
 import { outputPath, overwriteField } from '../output/output-path.ts'
 import { recordVideo, type VideoReport } from '../scenario/video.ts'
-import { drawnRender, folderRule, resolution, resolutionArgs } from './options.ts'
+import { displayField, drawnRender, folderRule, resolution, resolutionArgs } from './options.ts'
 import {
   rendererFact,
   requireStage,
@@ -95,7 +95,7 @@ export interface MovieData {
 define({
   name: 'scene movie',
   description:
-    "Record a scene with Godot's movie writer at fixed fps (--write-movie, --fixed-fps, --quit-after seconds*fps), so the game runs at exactly fps frames per game second however slow the drawing is, on a private Xvfb display (Linux). With ffmpeg on PATH the AVI becomes an H.264 mp4 with contact sheets of its frames; without it the AVI stays, and the result says so. strip START:END (seconds) also tiles every frame of that window, 8 to a row, into one PNG: the way to judge motion frame by frame (a hitch, a pop, a one-frame flash) that stills or a played video hide. It takes at most 240 frames, so keep it short. The setup script's frames are recorded too; frame 0 is the first drawn frame.",
+    "Record a scene with Godot's movie writer at fixed fps (--write-movie, --fixed-fps, --quit-after seconds*fps), so the game runs at exactly fps frames per game second however slow the drawing is, on a private display (Linux): an Xvfb, or a headless Wayland compositor with display wayland. With ffmpeg on PATH the AVI becomes an H.264 mp4 with contact sheets of its frames; without it the AVI stays, and the result says so. strip START:END (seconds) also tiles every frame of that window, 8 to a row, into one PNG: the way to judge motion frame by frame (a hitch, a pop, a one-frame flash) that stills or a played video hide. It takes at most 240 frames, so keep it short. The setup script's frames are recorded too; frame 0 is the first drawn frame.",
   schema: z
     .object({
       ...sceneFields,
@@ -107,6 +107,7 @@ define({
         .describe('START:END in seconds: also tile every frame of this window into one PNG.'),
       resolution,
       render: drawnRender,
+      display: displayField,
       out: z
         .string()
         .optional()
@@ -136,7 +137,13 @@ define({
       ctx,
       input,
       { mode: 'movie' },
-      { render: input.render, timeout: input.timeout, allowErrors: input.allowErrors, extra },
+      {
+        render: input.render,
+        display: input.display,
+        timeout: input.timeout,
+        allowErrors: input.allowErrors,
+        extra,
+      },
     )
     requireStage(staged, 'SCENE_MOVIE_FAILED', 'scene movie')
     requireAvi(avi, staged)
