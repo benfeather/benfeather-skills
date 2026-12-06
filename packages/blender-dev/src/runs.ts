@@ -19,7 +19,7 @@ import {
 
 import { blenderCommand, findBlender, type ScriptRun } from './blender.ts'
 import { blenderCaller, blenderEngine, threadEnv } from './limits.ts'
-import { recentPeakGB, recordPeak } from './peaks.ts'
+import { learnedPeak, recentPeakGB, recordPeak } from './peaks.ts'
 
 /** A run to make: what it is for messages, its script, and whether it draws on the GPU. */
 export interface RunRequest extends ScriptRun {
@@ -134,9 +134,8 @@ export async function runBlender(
       usage: true,
     })
   })
-  const peak = result.usage?.peakProcessBytes
-  if (peak !== undefined && peak > 0 && result.exitCode === 0 && !result.timedOut)
-    recordPeak(ctx.ws, request, peak)
+  const peak = learnedPeak(result)
+  if (peak !== undefined) recordPeak(ctx.ws, request, peak)
   const done = report(request, result, Math.round((Date.now() - started) / 100) / 10)
   if (result.timedOut)
     throw new ToolError('PROCESS_TIMEOUT', `Blender ran past ${request.timeoutMs / 1000} s.`, done)

@@ -4,7 +4,7 @@
 
 import { join } from 'node:path'
 
-import { atomicJson, gigabytes, readJson, type Workspace } from 'dev-runtime'
+import { atomicJson, gigabytes, readJson, type ProcessResult, type Workspace } from 'dev-runtime'
 
 import type { RunRequest } from './runs.ts'
 
@@ -35,6 +35,21 @@ function readPeaks(ws: Workspace): Peaks {
 export function recentPeakGB(ws: Workspace, kind: Kind): number | undefined {
   const peaks = readPeaks(ws)[runKey(kind)]
   return peaks === undefined || peaks.length === 0 ? undefined : Math.max(...peaks)
+}
+
+/**
+ * The peak a finished run teaches its kind's claim, in bytes: a clean run's only, as a crash or a
+ * timeout says nothing about what the work needs.
+ */
+export function learnedPeak(
+  result: Pick<ProcessResult, 'exitCode' | 'timedOut'> & {
+    readonly usage?: { readonly peakProcessBytes: number } | undefined
+  },
+): number | undefined {
+  const peak = result.usage?.peakProcessBytes
+  return peak !== undefined && peak > 0 && result.exitCode === 0 && !result.timedOut
+    ? peak
+    : undefined
 }
 
 /**

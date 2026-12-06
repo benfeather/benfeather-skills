@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { checkout } from '../src/checkout.ts'
 import { blenderRun, runLog, runRequest } from '../src/execute.ts'
 import { blenderEngine } from '../src/limits.ts'
-import { recentPeakGB, recordPeak } from '../src/peaks.ts'
+import { learnedPeak, recentPeakGB, recordPeak } from '../src/peaks.ts'
 import { fakeBlender, session } from './fake.ts'
 
 describe("a run's claim (#437)", () => {
@@ -38,5 +38,11 @@ describe("a run's claim (#437)", () => {
     expect(blenderEngine(env, 6).memory.claimBytes).toBe(4 * gib)
     expect(blenderEngine(env).memory.claimBytes).toBe(4 * gib)
     expect(blenderEngine(env, 1).memory.claimBytes).toBe(1.5 * gib)
+  })
+  it('learns only from a clean run: a crash or a timeout never sets a claim', () => {
+    const usage = { peakProcessBytes: 2 * gib }
+    expect(learnedPeak({ exitCode: 0, timedOut: false, usage })).toBe(2 * gib)
+    expect(learnedPeak({ exitCode: 3, timedOut: false, usage })).toBeUndefined()
+    expect(learnedPeak({ exitCode: 0, timedOut: true, usage })).toBeUndefined()
   })
 })
