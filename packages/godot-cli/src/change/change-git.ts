@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path'
 
 import { cleanEnv, privatePath, ToolError, type Workspace } from 'dev-runtime'
 
+import { sourceOf } from '../game-tests/reference-graph.ts'
 import { entryOf, type EntryKind, type PathChange } from './path-change.ts'
 
 /** Git's empty tree: the before side of a checkout with no commit yet. */
@@ -138,7 +139,37 @@ const diffOptions = ['--relative', '--raw', '-z', '--ignore-submodules=none']
  * @throws ToolError GIT_FAILED when git fails.
  */
 export function diffChanges(ws: Workspace, args: readonly string[], index = false): PathChange[] {
-  return rawChanges(gitOut(ws, ['diff', ...diffOptions, ...args], index))
+  return confirmedMoves(rawChanges(gitOut(ws, ['diff', ...diffOptions, ...args], index)))
+}
+
+/**
+ * The changes with each sidecar rename (.import, .uid) whose source file didn't move the same way
+ * read as a deletion and an addition: unrelated sidecars share their importer's boilerplate, so
+ * git's similarity guess pairs them though nothing moved.
+ */
+function confirmedMoves(changes: readonly PathChange[]): PathChange[] {
+  const movedTo = new Map(
+    changes.flatMap(({ from, path }): [string, string][] =>
+      from === undefined ? [] : [[from, path]],
+    ),
+  )
+  return changes.flatMap((change): PathChange[] => {
+    const {
+      from,
+      path,
+      entry: { before, after },
+    } = change
+    if (from === undefined || before === undefined || after === undefined) return [change]
+    const oldSource = sourceOf(from)
+    const newSource = sourceOf(path)
+    if (oldSource === from && newSource === path) return [change]
+    const sameSidecar = from.slice(oldSource.length) === path.slice(newSource.length)
+    if (sameSidecar && movedTo.get(oldSource) === newSource) return [change]
+    return [
+      { path: from, difference: 'deleted', entry: { before } },
+      { path, difference: 'added', entry: { after } },
+    ]
+  })
 }
 
 /** The path changes in `git diff --raw -z` output. */
