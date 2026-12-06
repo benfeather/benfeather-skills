@@ -17,7 +17,8 @@ rig crouched by its action, which must measure at rest; a standing and a hung bo
 pivot), checks repair keeps a fold's and an open dish's winding and turns an inside-out copy, unfolds a
 decimated thin plate's folds and crossings to a clean audit (and refuses a tube through the
 body), normalizes an import, checks an
-unmeasured coplanar_overlaps reads SKIP, reduces a mesh both ways, remeshes past QuadriFlow's
+unmeasured coplanar_overlaps reads SKIP, reduces a mesh both ways (decimating a shuffled copy in a
+second Blender to the same element order), remeshes past QuadriFlow's
 short-edge refusal, renders a small sheet and a close-up (--focus) sheet. Prints PASS/FAIL per check; exits 1 if any fail.
 
 examples:
@@ -434,7 +435,7 @@ def _bladed_ball(name, half, tube=False):
     -X and out through +X: crossings too gross to unfold."""
     import bmesh
     import bpy
-    from blendkit import materials, scene
+    from blendkit import materials, order, scene
     from mathutils import noise
 
     bm = bmesh.new()
@@ -479,20 +480,13 @@ def _bladed_ball(name, half, tube=False):
         for v in {g for g in ext["geom"] if isinstance(g, bmesh.types.BMVert)}:
             v.co.x += 1.1
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    # extrude numbers its new elements in no fixed order, and decimation breaks ties by index.
-    for seq, at in (
-        (bm.verts, lambda v: v.co),
-        (bm.faces, bmesh.types.BMFace.calc_center_median),
-    ):
-        rank = {
-            e: i for i, e in enumerate(sorted(seq, key=lambda e: at(e).to_tuple(6)))
-        }
-        seq.sort(key=lambda e: rank[e])
     low = min(v.co.z for v in bm.verts)
     bmesh.ops.translate(bm, verts=bm.verts[:], vec=(0.0, 0.0, -low))
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()
+    # extrude numbers its new elements in no fixed order, and decimation breaks ties by index.
+    order.by_position(me)
     for poly in me.polygons:
         poly.use_smooth = True
     me.materials.append(materials.principled(name, "#6a8f8a", 0.0, 0.5))
@@ -869,6 +863,141 @@ def test_reduce():
     return "decimate steps %s; remesh %d faces" % (report["steps"], remesh["faces"])
 
 
+def _order_hash(mesh):
+    """A hash of mesh's elements in index order: positions, edges, and each face's corners."""
+    import hashlib
+
+    import numpy as np
+
+    h = hashlib.sha256()
+    for seq, field, count in (
+        (mesh.vertices, "co", 3),
+        (mesh.edges, "vertices", 2),
+        (mesh.polygons, "loop_total", 1),
+        (mesh.loops, "vertex_index", 1),
+    ):
+        data = np.empty(len(seq) * count, np.float32 if field == "co" else np.int32)
+        seq.foreach_get(field, data)
+        h.update(data.tobytes())
+    return h.hexdigest()[:16]
+
+
+def decimated_order(seed=None):
+    """The order hash of the unfold fixture decimated to 1500 triangles; with seed, its vertices,
+    edges and faces are shuffled first, as an upstream step numbering by pointer would
+    (test_decimate_order runs this in a second Blender)."""
+    import random
+
+    from blendkit import reduce, scene
+
+    scene.reset()
+    obj = _bladed_ball("order", 0.0005)
+    if seed is not None:
+        _shuffle(obj, random.Random(seed))
+    reduce.decimate_to(obj, 1500)
+    return _order_hash(obj.data)
+
+
+def _shuffle(obj, rng):
+    """Renumbers obj's vertices, edges and faces at random."""
+    _edit(
+        obj,
+        lambda bm: [
+            seq.sort(key=lambda _: rng.random())
+            for seq in (bm.verts, bm.edges, bm.faces)
+        ],
+    )
+
+
+def _attached(obj):
+    """obj's per-vertex and per-corner data keyed by position: an order-free fingerprint."""
+    me = obj.data
+    co = [v.co.to_tuple() for v in me.vertices]
+    weights = sorted(
+        (co[v.index], tuple((g.group, g.weight) for g in v.groups)) for v in me.vertices
+    )
+    keys = sorted(
+        (k.name, co[i], d.co.to_tuple())
+        for k in me.shape_keys.key_blocks
+        for i, d in enumerate(k.data)
+    )
+    uv = me.uv_layers[0].data
+    uvs = sorted(
+        (
+            p.material_index,
+            sorted(
+                (co[me.loops[li].vertex_index], uv[li].uv.to_tuple())
+                for li in p.loop_indices
+            ),
+        )
+        for p in me.polygons
+    )
+    return weights, keys, uvs
+
+
+def test_decimate_order():
+    """decimate_to numbers its result the same in a second Blender process from a shuffled copy
+    of its input (the collapse passes its input's numbering on); order.by_position gives two
+    shufflings of one mesh one order, keeping UVs, vertex groups, shape keys and materials on
+    their elements."""
+    import random
+    import re
+    import subprocess
+
+    import bpy
+    from blendkit import order, scene, uv
+
+    here = decimated_order()
+    # This Blender's own path: binary_path skips the wrapper that adds numpy, and blender-dev
+    # adds blendkit.
+    path = [os.path.dirname(os.path.abspath(__file__)), *sys.path]
+    expr = (
+        "import sys; sys.path[:0] = %r; import selftest; "
+        "print('ORDER', selftest.decimated_order(seed=1))" % path
+    )
+    run = subprocess.run(
+        [bpy.app.binary_path, "-b", "--factory-startup", "--python-expr", expr],
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+    )
+    there = re.search(r"^ORDER (\w+)$", run.stdout, re.M)
+    assert there, "the second Blender printed no order (exit %d): %s" % (
+        run.returncode,
+        run.stderr[-500:],
+    )
+    assert here == there.group(1), (
+        "decimate_to's order differs by process: %s vs %s"
+        % (
+            here,
+            there.group(1),
+        )
+    )
+
+    scene.reset()
+    obj = sphere("shuffled", 24, 12, bpy.data.materials.new("a"))
+    obj.data.materials.append(bpy.data.materials.new("b"))
+    uv.unwrap(obj, 256)
+    group = obj.vertex_groups.new(name="height")
+    for v in obj.data.vertices:
+        group.add([v.index], v.co.z, "REPLACE")
+    obj.shape_key_add(name="Basis")
+    for d in obj.shape_key_add(name="swell").data:
+        d.co *= 1.2
+    for p in obj.data.polygons:
+        p.material_index = int(p.center.x > 0)
+    before = _attached(obj)
+    hashes = []
+    for seed in (1, 2):
+        _shuffle(obj, random.Random(seed))
+        order.by_position(obj.data)
+        assert _attached(obj) == before, "by_position moved data off its elements"
+        hashes.append(_order_hash(obj.data))
+    assert hashes[0] == hashes[1], "two shufflings sort differently: %s" % hashes
+    return "order %s in both processes, shuffled or not; data kept" % here
+
+
 def test_quadriflow_short_edges():
     """A manifold sphere with one 0.05 mm edge: QuadriFlow itself rejects it, quadriflow_problems
     says why, and remesh_quads gets through it; so does a 1 cm sphere."""
@@ -1035,6 +1164,7 @@ def main():
         ("repair winding", test_repair_winding),
         ("unfold", test_unfold),
         ("reduce", test_reduce),
+        ("decimate order", test_decimate_order),
         ("QuadriFlow short edges", test_quadriflow_short_edges),
         ("sheet", lambda: test_sheet(out)),
         ("focus sheet", lambda: test_focus(out)),

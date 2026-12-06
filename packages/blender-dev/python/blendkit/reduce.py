@@ -10,7 +10,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix
 
-from . import scene
+from . import order, scene
 
 # Blender's QuadriFlow rejects an edge whose ends are within this on every axis (object space).
 QUADRIFLOW_TOL = 1e-4
@@ -20,7 +20,10 @@ def decimate_to(
     obj, target_tris, protect_group=None, protect_factor=10.0, max_steps=12
 ):
     """Collapses obj to at most target_tris triangles, at most halving per step so the
-    silhouette survives; vertices in protect_group (thin tips) collapse last. Returns a report."""
+    silhouette survives; vertices in protect_group (thin tips) collapse last. The collapse numbers
+    its result by its input's numbering, which upstream steps can vary by process (bmesh's
+    extrude numbers by pointer), so the result is renumbered by position (order.by_position)
+    and a rerun exports the same bytes. Returns a report."""
     if protect_group and protect_group not in obj.vertex_groups:
         raise KeyError("%s has no vertex group %r" % (obj.name, protect_group))
     counts = [scene.triangles(obj, evaluated_mesh=False)]
@@ -41,6 +44,7 @@ def decimate_to(
         counts.append(scene.triangles(obj, evaluated_mesh=False))
         if counts[-1] >= now:
             break
+    order.by_position(obj.data)
     return {
         "method": "decimate",
         "steps": counts,
