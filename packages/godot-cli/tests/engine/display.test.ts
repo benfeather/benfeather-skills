@@ -6,7 +6,8 @@ import { join } from 'node:path'
 // number and waits, as Xvfb -displayfd does, or one that exits first.
 import { afterEach, expect, it } from 'vitest'
 
-import { vulkanDriver, withDisplay } from '../../src/engine/visuals.ts'
+import { withDisplay } from '../../src/engine/private-display.ts'
+import { vulkanDriver } from '../../src/engine/visuals.ts'
 
 const cleanup: string[] = []
 afterEach(() => {

@@ -1,6 +1,7 @@
 import { fullOutput, ToolError, type ProcessResult } from 'dev-runtime'
 
-import { withDisplay, type Environment, type Render } from './visuals.ts'
+import { withDisplay } from './private-display.ts'
+import type { Environment, Render } from './visuals.ts'
 
 export type { Environment, Render } from './visuals.ts'
 
