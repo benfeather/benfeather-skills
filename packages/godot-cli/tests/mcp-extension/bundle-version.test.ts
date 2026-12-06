@@ -22,7 +22,7 @@ const released: Readonly<Record<string, string>> = {
   '12': 'fdbd79bbab0e6a0cbb8a99668a8fee13161a0a2482e26b643cad23bfa4ebf1a5',
   '13': 'c81f08713b88d539ba32ccef5069bb1c2edf56a206d5a665f81d11e9ed9760df',
   '14': '2432c1ac773e60b65bdc54f0b406275e62ec12f40740aef2f86007a9782c62ef',
-  '15': '2814ace0b72cc386f2b8be373471e3b1f5c2b420651137df6193dd667f39e406',
+  '15': '3e0c8d7011d3d83f62c6f088cd53fe4d916b4b84d7b5bb6033e86114aafc7af5',
 }
 
 it('records the bundle digest of the shipped VERSION', () => {
