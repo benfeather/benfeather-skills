@@ -30,10 +30,8 @@ const summary = (reach: Reach) =>
 
 it('a deleted script a kept file names reaches its own path, judged by the graph before it went', () => {
   const reach = reachAfter({ git: [['rm', '-q', 'items/clock.gd']] })
+  // tests/clock_test.gd names its class; select.test.ts shows it alone is picked.
   expect(said(reach)).toEqual({ kind: 'paths', loaded: ['items/clock.gd'] })
-  expect(reach.kind === 'paths' && reach.before?.get('tests/clock_test.gd')).toContain(
-    'items/clock.gd',
-  )
 })
 
 it('a deleted file under a .gdignore or a deleted page of docs reaches nothing, naming them', () => {
