@@ -192,6 +192,26 @@ it('a hook prints its verdict and never fails its tool call', async () => {
   expect(out.error()).toMatch(/^godot-dev hook guard: /u)
 })
 
+it.each([
+  ['hook', '--help'],
+  ['hook', 'bash-before', '--help'],
+  ['--json', 'hook', '--help'],
+])('godot-dev %s %s prints help without waiting on an open stdin', async (...args) => {
+  const proc = Bun.spawn(['bun', cliPath, ...args], {
+    cwd: setup().ws.root,
+    stdin: 'pipe',
+    stdout: 'pipe',
+  })
+  // The pipe stays open, as an agent's shell leaves it: a read of stdin would never return.
+  const timer = setTimeout(() => {
+    proc.kill()
+  }, 5000)
+  const [code, text] = await Promise.all([proc.exited, new Response(proc.stdout).text()])
+  clearTimeout(timer)
+  expect(code).toBe(0)
+  expect(text).toContain('hook')
+})
+
 it('verify --input - takes its input from piped JSON in a root-level project', () => {
   const f = fixture({
     'godot-dev.json': `${JSON.stringify({ version: 1, devShell: 'none' }, null, 2)}\n`,
