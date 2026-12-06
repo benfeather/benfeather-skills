@@ -1,18 +1,18 @@
-/** A comment line: the line itself, its marker with the space after it, and the text after that. */
 import { present } from '../core/narrow.ts'
-interface CommentLine {
-  readonly line: string
-  readonly prefix: string
-  readonly body: string
-}
+import { lineWidth, type LintConfig } from './line-limit.ts'
 
-const COLUMNS = 100
+/** A comment line: the line itself, its marker with the space after it, and the text after that. */
+type CommentLine = Readonly<{ line: string; prefix: string; body: string }>
+
 const listMarker = /^([-*]|\d+\.) /u
 
-/** The line's width with tabs as four columns. */
-function width(text: string): number {
-  return text.replaceAll('\t', '    ').length
-}
+// Lines kept as they are: a runner directive (`## two_copies.sh: …`), a gdlint or gdformat
+// directive, and a doc comment tag (`## @tutorial(…): url`), which must stay on one line.
+const keptLine = /^[\w.-]+\.sh: |^gd(?:lint|format)\s*:|^@\w/u
+
+// A word the rewrap never splits: a run of text outside spaces, where a `[code]` span, a backtick
+// span or a BBCode tag with arguments (`[method foo]`, `[url=…]`) counts as text whatever its spaces.
+const word = /(?:\[code\].*?\[\/code\]|`[^`]*`|\[[^\][]*\]|\S)+/gu
 
 /**
  * Whether a comment line continues the list item the paragraph holds (`## - ` or `## 1. `): it is
@@ -27,30 +27,57 @@ function continuesItem(paragraph: readonly CommentLine[], prefix: string, body: 
   return hanging !== undefined && indent === hanging && /^\S/u.test(body.slice(indent))
 }
 
-/** The paragraph as it is when it fits, else its words refilled under its first line's marker. */
-function reflow(paragraph: readonly CommentLine[]): string[] {
-  if (paragraph.every((p) => width(p.line) <= COLUMNS)) return paragraph.map((p) => p.line)
-  const { prefix, body } = present(paragraph[0], 'a line')
-  const hanging = listMarker.exec(body)?.[0].length ?? 0
-  const words = paragraph
-    .map((p) => p.body.trim())
-    .join(' ')
-    .split(/\s+/u)
-  const lines: string[] = []
-  let line = prefix
-  for (const word of words) {
-    if (line !== prefix && width(`${line} ${word}`) > COLUMNS) {
-      lines.push(line)
-      line = prefix + ' '.repeat(hanging) + word
-    } else line += (line.endsWith(' ') ? '' : ' ') + word
+/** The longest run of `words` from the front that fits after `lead`, at least one, and the rest. */
+function fill(
+  lead: string,
+  words: readonly string[],
+  lint: LintConfig,
+): readonly [line: string, rest: readonly string[]] {
+  let line = lead + (words[0] ?? '')
+  let taken = 1
+  for (const next of words.slice(1)) {
+    if (lineWidth(`${line} ${next}`, lint) > lint['max-line-length']) break
+    line += ` ${next}`
+    taken++
   }
-  lines.push(line)
+  return [line, words.slice(taken)]
+}
+
+/**
+ * The paragraph with each over-long line's overflow carried onto the start of the next, hanging
+ * under a list item's marker, and new lines only past its end. Lines before the first over-long
+ * one, and lines after the carry runs out, stay as they are, so the diff is the lines that had to
+ * move. A word longer than the line (a URL) keeps a line of its own, past the limit.
+ */
+function reflow(paragraph: readonly CommentLine[], lint: LintConfig): string[] {
+  const { prefix, body } = present(paragraph[0], 'a line')
+  const hang = prefix + ' '.repeat(listMarker.exec(body)?.[0].length ?? 0)
+  const lines: string[] = []
+  let carry: readonly string[] = []
+  for (const [index, p] of paragraph.entries()) {
+    if (carry.length === 0 && lineWidth(p.line, lint) <= lint['max-line-length']) {
+      lines.push(p.line)
+      continue
+    }
+    const [line, rest] = fill(
+      index === 0 ? prefix : hang,
+      [...carry, ...(p.body.match(word) ?? [])],
+      lint,
+    )
+    lines.push(line)
+    carry = rest
+  }
+  while (carry.length > 0) {
+    const [line, rest] = fill(hang, carry, lint)
+    lines.push(line)
+    carry = rest
+  }
   return lines
 }
 
 /**
  * What a line is to the rewrap: inside or opening a codeblock, a list item's continuation, a line
- * kept as it is (not a comment, blank, indented code, a runner directive), or prose to reflow.
+ * kept as it is (not a comment, blank, indented code, a directive or doc tag), or prose to reflow.
  */
 function lineKind(
   inCode: boolean,
@@ -61,7 +88,7 @@ function lineKind(
   if (inCode || body.startsWith('[codeblock]')) return 'code'
   if (marker === undefined) return 'kept'
   if (continuesItem(paragraph, marker + ' ', body)) return 'continuation'
-  if (body.trim() === '' || /^\s|^[\w.-]+(?:\.sh)?: /u.test(body)) return 'kept'
+  if (body.trim() === '' || /^\s/u.test(body) || keptLine.test(body)) return 'kept'
   return 'prose'
 }
 
@@ -76,13 +103,21 @@ function startsParagraph(paragraph: readonly CommentLine[], prefix: string, body
   return paragraph[0]?.prefix !== prefix || listMarker.test(body)
 }
 
-// Reflow only long comment paragraphs. Preserve code examples, list items and runner directives.
-export function rewrapComments(text: string): string {
+/**
+ * The text with each own-line comment that runs past gdlint's max-line-length wrapped within it,
+ * keeping its marker and indentation. Code examples, codeblocks, directives, doc tags and comments
+ * after code stay as they are.
+ *
+ * @param text - A GDScript file's text.
+ * @param lint - The project's gdlint settings, which set the limit and a tab's width.
+ * @returns The rewrapped text, or `text` itself when nothing ran past the limit.
+ */
+export function rewrapComments(text: string, lint: LintConfig): string {
   const result: string[] = []
   let paragraph: CommentLine[] = []
   let inCode = false
   const flush = () => {
-    result.push(...reflow(paragraph))
+    if (paragraph.length > 0) result.push(...reflow(paragraph, lint))
     paragraph = []
   }
   for (const line of text.split('\n')) {

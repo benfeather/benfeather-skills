@@ -1,39 +1,20 @@
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { basename, dirname, join } from 'node:path'
+import { basename, join } from 'node:path'
 
 import { ToolError, type ProcessResult, requireSuccess, run } from 'dev-runtime'
-import { z } from 'zod'
 
 import { config } from '../core/config.ts'
 import { localPath } from '../core/context.ts'
 import type { Context } from '../core/operations.ts'
+import { lineWidth, lintSettings, type LintConfig } from './line-limit.ts'
+import { overLongLines, type OverLongLine } from './over-long-lines.ts'
 import { rewrapFiles } from './rewrap-files.ts'
 
 // gdscript-formatter can take more than one pass to settle a line (a long ternary split with a
 // backslash on the first, put in parentheses on the second), and a rewrapped comment can move code
 // it reformats: format until the check passes, a few passes at most.
 const FORMAT_PASSES = 3
-
-const lintConfig = z.object({
-  'max-line-length': z.number().int().positive().default(100),
-  'tab-characters': z.number().int().nonnegative().default(1),
-  'disable': z.array(z.string()).readonly().default([]),
-})
-
-type LintConfig = Readonly<z.infer<typeof lintConfig>>
-
-function lintSettings(root: string): LintConfig {
-  // gdlint searches upward from its working directory, preferring gdlintrc at each level.
-  for (let dir = root; dir !== dirname(dir); dir = dirname(dir)) {
-    const path = ['gdlintrc', '.gdlintrc']
-      .map((name) => join(dir, name))
-      .find((candidate) => statSync(candidate, { throwIfNoEntry: false })?.isFile() === true)
-    if (path === undefined) continue
-    return lintConfig.parse(Bun.YAML.parse(readFileSync(path, 'utf8')))
-  }
-  return lintConfig.parse({})
-}
 
 const constructorDeclaration = /^[\t ]*func[\t ]+_init[\t ]*\(/mu
 
@@ -71,35 +52,24 @@ async function overflowingConstructor(
   // The normal batch handles formatter failures and exclusions.
   if (preview.exitCode !== 0 || preview.timedOut) return false
 
-  const tab = ' '.repeat(lint['tab-characters'])
   return readFileSync(output, 'utf8')
     .split(/\r?\n/u)
     .some(
       (line) =>
-        constructorDeclaration.test(line) &&
-        Array.from(line.replaceAll('\t', tab)).length > lint['max-line-length'],
+        constructorDeclaration.test(line) && lineWidth(line, lint) > lint['max-line-length'],
     )
 }
 
-/**
- * Formats the scripts at `paths` with the project's GDScript formatter, sized to its gdlint line
- * limit, rewrapping long comments and formatting again until the output settles; with `check` only
- * runs the formatter's check.
- *
- * @throws ToolError FORMAT_UNSETTLED when the formatter keeps changing a file.
- */
-export async function formatGdscript(
+async function runFormatter(
   ctx: Context,
   paths: readonly string[],
-  check: boolean,
+  { check, lint }: Readonly<{ check: boolean; lint: LintConfig }>,
 ): Promise<void> {
   const { gdscript: command, lint: linter } = config(ctx.ws).format
-  const lint =
+  const sized =
     basename(command[0] ?? '') === 'gdscript-formatter' && basename(linter[0] ?? '') === 'gdlint'
-      ? lintSettings(ctx.ws.root)
-      : undefined
-  if (lint === undefined || lint.disable.includes('max-line-length'))
-    return formatBatch(ctx, paths, check, { command })
+  if (!sized || lint.disable.includes('max-line-length'))
+    return formatBatch(ctx, paths, check, { command, lint })
   const width = lint['max-line-length']
   const widthFlag = command.findLastIndex(
     (arg) => arg === '--max-line-length' || arg.startsWith('--max-line-length='),
@@ -109,7 +79,11 @@ export async function formatGdscript(
   const fullWidth = Math.max(1, Math.min(configured, width - listItemMiss))
   const narrowWidth = Math.max(1, width - constructorMiss)
   if (narrowWidth >= fullWidth)
-    return formatBatch(ctx, paths, check, { command, batchesFor: (files) => [[fullWidth, files]] })
+    return formatBatch(ctx, paths, check, {
+      command,
+      lint,
+      batchesFor: (files) => [[fullWidth, files]],
+    })
 
   const full = [...command, ...widthArgs(fullWidth)]
   const directory = mkdtempSync(join(tmpdir(), 'godot-dev-format-'))
@@ -127,7 +101,7 @@ export async function formatGdscript(
         [narrowWidth, overflow],
       ]
     }
-    await formatBatch(ctx, paths, check, { command, batchesFor })
+    await formatBatch(ctx, paths, check, { command, lint, batchesFor })
   } finally {
     rmSync(directory, { recursive: true, force: true })
   }
@@ -139,9 +113,11 @@ async function formatBatch(
   check: boolean,
   {
     command,
+    lint,
     batchesFor = (files) => [[undefined, files]],
   }: Readonly<{
     command: readonly string[]
+    lint: LintConfig
     batchesFor?: WidthBatches
   }>,
 ): Promise<void> {
@@ -171,7 +147,7 @@ async function formatBatch(
   for (let pass = 1; pass <= FORMAT_PASSES; pass++) {
     const failed = await failure(gd, [], `_${pass}`)
     if (failed) requireSuccess(failed)
-    rewrapFiles(ctx.ws, gd, false)
+    rewrapFiles(ctx.ws, gd, { check: false, lint })
     if (!(await failure(gd, ['--check']))) return
   }
   const unsettled: string[] = []
@@ -182,4 +158,31 @@ async function formatBatch(
     `The GDScript formatter kept changing ${files.join(', ')} through ${FORMAT_PASSES} passes without settling. Reshape the lines it rewrites on each pass (git diff shows them), such as a long expression split by hand, and format again.`,
     { files },
   )
+}
+
+/**
+ * Formats the scripts at `paths` with the project's GDScript formatter, sized to its gdlint line
+ * limit, wrapping the comments past that limit and formatting again until the output settles; with
+ * `check` only reports.
+ *
+ * @returns The lines still past the limit, which only a hand edit fixes.
+ * @throws ToolError FORMAT_FAILED when `check` finds comments format would wrap, FORMAT_UNSETTLED
+ *   when the formatter keeps changing a file.
+ */
+export async function formatGdscript(
+  ctx: Context,
+  paths: readonly string[],
+  check: boolean,
+): Promise<OverLongLine[]> {
+  const lint = lintSettings(ctx.ws.root)
+  // format wraps long comments, which the GDScript formatter's own check never measures.
+  const unwrapped = check ? rewrapFiles(ctx.ws, paths, { check: true, lint }) : []
+  if (unwrapped.length > 0)
+    throw new ToolError(
+      'FORMAT_FAILED',
+      `${unwrapped.join(', ')} hold long comment lines that format rewraps: run format on them.`,
+      { files: unwrapped },
+    )
+  await runFormatter(ctx, paths, { check, lint })
+  return overLongLines(ctx.ws, paths, lint)
 }

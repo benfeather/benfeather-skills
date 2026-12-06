@@ -8,6 +8,7 @@ import { config, toolBin } from '../core/config.ts'
 import { localPath } from '../core/context.ts'
 import { define, type Context } from '../core/operations.ts'
 import { formatGdscript } from './format-gdscript.ts'
+import { lintSettings } from './line-limit.ts'
 import { rewrapFiles } from './rewrap-files.ts'
 
 function sortedJson(value: unknown): unknown {
@@ -92,15 +93,7 @@ export async function formatPaths(
   const profile = config(ctx.ws)
   const errors = profile.format.sortJson ? jsonSort(ctx.ws, paths, check) : []
   if (errors.length > 0) throw new ToolError('FORMAT_FAILED', 'JSON keys are not sorted.', errors)
-  // format rewraps long comments, which the GDScript formatter's own check never measures.
-  const unwrapped = check ? rewrapFiles(ctx.ws, gd, true) : []
-  if (unwrapped.length > 0)
-    throw new ToolError(
-      'FORMAT_FAILED',
-      `${unwrapped.join(', ')} hold long comment lines that format rewraps: run format on them.`,
-      { files: unwrapped },
-    )
-  if (gd.length > 0) await formatGdscript(ctx, gd, check)
+  const overLong = gd.length > 0 ? await formatGdscript(ctx, gd, check) : []
   if (text.length > 0)
     requireSuccess(
       await run([toolBin('oxfmt'), ...(check ? ['--check'] : []), ...text], {
@@ -110,13 +103,13 @@ export async function formatPaths(
         ...(ctx.job ? { log: ctx.job.log('oxfmt') } : {}),
       }),
     )
-  return { files: paths.length, check }
+  return { files: paths.length, check, ...(overLong.length > 0 ? { overLong } : {}) }
 }
 
 define({
   name: 'format',
   description:
-    'Format GDScript (rewrapping long comments), Markdown, JSON, YAML, TOML, CSS and TypeScript, and sort JSON keys. Run it on the files you changed before committing; check:true only reports, as the gate does, failing FORMAT_FAILED naming each script whose comments format would rewrap. It waits its turn while another job holds the checkout (1800 s by default, the length of a scenario run; wait sets it), then fails with RESOURCE_BUSY naming that job. After writing GDScript it formats again until the output settles, and fails naming the file when the formatter keeps changing it (FORMAT_UNSETTLED). It refuses, changing nothing, while a file holds git conflict markers or is unmerged (FORMAT_CONFLICTED).',
+    "Format GDScript (wrapping own-line # and ## comments past the project's gdlint max-line-length), Markdown, JSON, YAML, TOML, CSS and TypeScript, and sort JSON keys. Run it on the files you changed before committing; check:true only reports, as the gate does, failing FORMAT_FAILED naming each script whose comments format would rewrap. Its result lists in overLong, by path and line, each script line still past that limit (a long URL, a trailing comment, code, a doc tag), which gdlint fails at the gate: reshape those by hand. It waits its turn while another job holds the checkout (1800 s by default, the length of a scenario run; wait sets it), then fails with RESOURCE_BUSY naming that job. After writing GDScript it formats again until the output settles, and fails naming the file when the formatter keeps changing it (FORMAT_UNSETTLED). It refuses, changing nothing, while a file holds git conflict markers or is unmerged (FORMAT_CONFLICTED).",
   schema: z
     .object({
       ...describedFiles,
@@ -143,7 +136,7 @@ define({
 define({
   name: 'format comments',
   description:
-    'Rewrap the GDScript comment paragraphs that run past 100 columns, which the formatter leaves alone, keeping code examples, runner directives and codeblocks as they are and each list item (## - or ## 1. with its continuation lines, indented under the marker) whole, hanging under its marker; format already does this for the scripts it formats.',
+    "Wrap the own-line GDScript comments that run past the project's gdlint max-line-length (100 by default), which the formatter leaves alone: each long line's overflow moves onto the next, keeping the marker and indentation, a list item (## - or ## 1.) hanging under its marker, and code spans, BBCode tags and URLs whole. Code examples, codeblocks, runner and gdlint directives, doc tags (## @tutorial) and comments after code stay as they are. format already does this for the scripts it formats.",
   schema: z
     .object({
       files: z
@@ -155,7 +148,7 @@ define({
   positional: ['files'],
   exclusive: true,
   handler: (ctx, input) => {
-    rewrapFiles(ctx.ws, input.files, false)
+    rewrapFiles(ctx.ws, input.files, { check: false, lint: lintSettings(ctx.ws.root) })
     return { files: input.files }
   },
 })
