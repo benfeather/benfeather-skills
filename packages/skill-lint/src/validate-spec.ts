@@ -4,6 +4,7 @@ import type { Exec } from './exec.ts'
 import type { Finding } from './finding.ts'
 import { SKILL_MD } from './skill.ts'
 import { SkillLintError } from './skill-lint-error.ts'
+import { withSpecView } from './with-spec-view.ts'
 
 /**
  * The official validator, pinned to a commit of agentskills/agentskills. Its `pyproject.toml`
@@ -21,8 +22,8 @@ const SKILLS_REF = [
 const ERROR_LINE = '  - '
 
 /**
- * Runs `skills-ref validate` on one skill folder, turning each error it prints into a `spec`
- * finding.
+ * Runs `skills-ref validate` on one skill folder, without the harness fields in
+ * `harness-fields.ts`, turning each error it prints into a `spec` finding.
  *
  * @param skillDir - Path to the skill folder.
  * @param exec - Runs the validator.
@@ -30,7 +31,9 @@ const ERROR_LINE = '  - '
  * @throws SkillLintError `validator-failed` when skills-ref exits non-zero without listing errors.
  */
 export async function validateSpec(skillDir: string, exec: Exec): Promise<Finding[]> {
-  const { exitCode, output } = await exec([...SKILLS_REF, 'validate', skillDir])
+  const { exitCode, output } = await withSpecView(skillDir, (dir) =>
+    exec([...SKILLS_REF, 'validate', dir]),
+  )
   if (exitCode === 0) return []
   const errors = output
     .split('\n')

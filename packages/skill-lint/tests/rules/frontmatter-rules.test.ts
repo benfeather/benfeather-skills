@@ -32,6 +32,14 @@ describe('frontmatter rules', () => {
   ])('accept the trigger clause in "%s"', (description) => {
     expect(descriptionTrigger(withFrontmatter({ description }))).toEqual([])
   })
+
+  it('exempt a user-invoked skill from the trigger clause, since no model matches it', () => {
+    const description = 'Stops a run cleanly.'
+    expect(descriptionTrigger(withFrontmatter({ description }))).toHaveLength(1)
+    expect(
+      descriptionTrigger(withFrontmatter({ description, disableModelInvocation: true })),
+    ).toEqual([])
+  })
 })
 
 describe('skillMdSize', () => {

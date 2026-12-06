@@ -20,6 +20,14 @@ describe('parseFrontmatter', () => {
     expect(parseFrontmatter(text)).toEqual({})
   })
 
+  it('reads disable-model-invocation only when it is a boolean', () => {
+    expect(parseFrontmatter('---\nname: a\ndisable-model-invocation: true\n---\n')).toEqual({
+      name: 'a',
+      disableModelInvocation: true,
+    })
+    expect(parseFrontmatter('---\ndisable-model-invocation: "yes"\n---\n')).toEqual({})
+  })
+
   it('drops a mistyped field and keeps the rest', () => {
     expect(parseFrontmatter('---\nname: 42\ndescription: Hi.\n---\n')).toEqual({
       description: 'Hi.',

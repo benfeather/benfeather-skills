@@ -12,8 +12,8 @@ const validExec = async () => ({ exitCode: 0, output: '' })
 const HOUSE_RULE_IDS = RULE_IDS.filter((rule) => rule !== 'spec')
 
 describe('house rules', () => {
-  it('passes a skill that breaks none of them', async () => {
-    const skill = await loadFixture('clean', 'clean-skill')
+  it.each(['clean-skill', 'user-invoked'])('passes the clean %s fixture', async (folder) => {
+    const skill = await loadFixture('clean', folder)
     expect(houseRules.flatMap((rule) => rule(skill))).toEqual([])
   })
 

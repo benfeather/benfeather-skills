@@ -14,6 +14,8 @@ export type Skill = {
 export type Frontmatter = {
   readonly name?: string | undefined
   readonly description?: string | undefined
+  /** Claude Code's flag for a skill only the user invokes; see `harness-fields.ts`. */
+  readonly disableModelInvocation?: boolean | undefined
 }
 
 /** The file every skill is defined by. */

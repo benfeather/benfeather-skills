@@ -1,8 +1,1 @@
-{
-  "audit-md": {
-    "description-trigger": ["description"],
-    "spec": [
-      "Unexpected fields in frontmatter: disable-model-invocation. Only ['allowed-tools', 'compatibility', 'description', 'license', 'metadata', 'name'] are allowed."
-    ]
-  }
-}
+{}
