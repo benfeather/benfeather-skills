@@ -1,9 +1,11 @@
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { resolve } from 'node:path'
+import { basename, resolve } from 'node:path'
+
+import { type ShellSegment, shellSegments } from './shell-segments.ts'
 
 // What the shell hooks read from a command: the operations that keep the editor current themselves,
-// the ones that write changes to keep, and the directory the command runs in.
+// the ones that write changes to keep, the directory the command runs in, and whether it may run.
 
 // These toolkit operations write through the editor (the bridge) or refresh it themselves (merge,
 // editor refresh), so the files they change need no reminder. The operation is the first word after
@@ -47,4 +49,107 @@ export function commandDirectory(command: string, cwd: string): string {
     target.replace(/^(['"])(.*)\1$/u, '$2').replace(/^~(?=\/|$)/u, homedir()),
   )
   return existsSync(dir) ? dir : cwd
+}
+
+/** What the shell hook says of a command before it runs: refuse it, or let it run with a note. */
+export type ShellVerdict = Readonly<{ kind: 'block' | 'warn'; reason: string }>
+
+// Words before the program that leave it the program run: shell keywords, `VAR=value`
+// assignments, redirections, and launchers whose own options and arguments come first.
+const keywords = new Set(['!', '{', 'if', 'then', 'else', 'elif', 'do', 'while', 'until', 'time'])
+const launchers = new Set([
+  'builtin',
+  'command',
+  'env',
+  'exec',
+  'nice',
+  'nohup',
+  'setsid',
+  'stdbuf',
+  'sudo',
+  'timeout',
+  'xvfb-run',
+])
+const assignment = /^[A-Za-z_]\w*=/u
+const redirection = /^\d*[<>]/u
+// A launcher's option, `env`'s assignment, or `timeout`'s and `nice`'s number.
+const launcherArgument = /^(?:-.*|[A-Za-z_]\w*=.*|\d+(?:\.\d+)?[smhd]?)$/u
+
+// The engines' binaries, versioned or not (`godot4`, `Godot_v4.3-stable_linux.x86_64`), but not
+// their tools (`godot-dev`).
+const engineBinary = /^(godot|blender)(?:[._-]?v?\d[\w.-]*)?$/iu
+
+const engineAdvice = {
+  godot:
+    'Run Godot through godot-dev: `godot-dev engine run` for a script or headless check, `godot-dev render run` for a drawn run, `godot-dev editor start` for the editor, `godot-dev export` for builds, `godot-dev engine run -- --help` for its options; `godot-dev help` lists the rest.',
+  blender:
+    'Run Blender through blender-dev: `blender-dev run [--gpu] [--blend FILE] SCRIPT` for a script, `blender-dev gui` for the GUI; `blender-dev --help` lists the rest.',
+} as const
+
+/** The index of the program a command's words run, or -1 when they run none. */
+function programIndex(words: readonly string[]): number {
+  let launched = false
+  for (const [index, word] of words.entries()) {
+    const skipped =
+      keywords.has(word) ||
+      assignment.test(word) ||
+      redirection.test(word) ||
+      (launched && launcherArgument.test(word))
+    if (launchers.has(word)) launched = true
+    else if (!skipped) return index
+  }
+  return -1
+}
+
+/** The git subcommand a command's words run after `git` at `index`, skipping git's own options. */
+function gitSubcommand(words: readonly string[], index: number): string | undefined {
+  const rest = words.slice(index + 1)
+  const at = rest.findIndex(
+    (word, i) => !word.startsWith('-') && !/^-[Cc]$/u.test(rest[i - 1] ?? ''),
+  )
+  return rest[at]
+}
+
+/** The engine a bare engine call runs, as the key of its advice, or null. */
+function bareEngine(segment: ShellSegment): keyof typeof engineAdvice | null {
+  const program = segment.words[programIndex(segment.words)]
+  const match = program === undefined ? null : engineBinary.exec(basename(program))
+  if (match === null) return null
+  return match[1]?.toLowerCase() === 'godot' ? 'godot' : 'blender'
+}
+
+function pipedCommit(segment: ShellSegment): boolean {
+  const index = programIndex(segment.words)
+  return (
+    segment.piped &&
+    segment.words[index] === 'git' &&
+    gitSubcommand(segment.words, index) === 'commit'
+  )
+}
+
+/**
+ * Checks a shell command before it runs: a bare `godot` or `blender` call is refused, since it
+ * skips the engine pool, memory claim and GPU lease the dev tools hold, and a `git commit` piped on
+ * draws a warning, since the pipe hides the commit gate's exit status.
+ *
+ * @param command - The shell line the agent is about to run.
+ * @returns The verdict, or null when the command is fine.
+ */
+export function shellGuard(command: string): ShellVerdict | null {
+  const segments = shellSegments(command)
+  for (const segment of segments) {
+    const engine = bareEngine(segment)
+    if (engine !== null)
+      return {
+        kind: 'block',
+        reason: `A bare \`${engine}\` call skips the engine pool, memory claim and GPU lease that agents share. ${engineAdvice[engine]}`,
+      }
+  }
+  return segments.some((segment) => pipedCommit(segment))
+    ? {
+        kind: 'warn',
+        reason:
+          "This pipes `git commit`'s output, so the shell reports the last command's exit status and a failed commit gate reads as a pass. Check the commit landed (`git log -1`), or run it unpiped.",
+      }
+    : null
 }

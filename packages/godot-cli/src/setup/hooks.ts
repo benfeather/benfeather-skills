@@ -9,7 +9,13 @@ import { editorWriteStamp, workspace } from '../core/context.ts'
 import { checkoutEditors } from '../core/editors.ts'
 import { define, z } from '../core/operations.ts'
 import { conflicted, jsonSort } from '../format/format.ts'
-import { bridgeCommand, commandDirectory, formatterCommand, gitCommand } from './hook-commands.ts'
+import {
+  bridgeCommand,
+  commandDirectory,
+  formatterCommand,
+  gitCommand,
+  shellGuard,
+} from './hook-commands.ts'
 
 // Provider hooks run around every tool call. They must fail open: an error here that blocked the
 // call would also block the edit that fixes it. The CLI catches anything thrown and exits 0.
@@ -73,16 +79,17 @@ function snapshot(ws: Workspace): Record<string, string> {
   )
 }
 
+const preToolUse = (output: Readonly<Record<string, string>>) => ({
+  hookSpecificOutput: { hookEventName: 'PreToolUse', ...output },
+})
+
 function guard(input: HookInput, cwd: string): unknown {
   const target = writeTarget(input, cwd)
   if (!target || !isSource(target.file) || !editorOwns(target.ws)) return null
-  return {
-    hookSpecificOutput: {
-      hookEventName: 'PreToolUse',
-      permissionDecision: 'deny',
-      permissionDecisionReason: `${target.file} belongs to the open editor. Use its script and scene tools through the editor MCP bridge.`,
-    },
-  }
+  return preToolUse({
+    permissionDecision: 'deny',
+    permissionDecisionReason: `${target.file} belongs to the open editor. Use its script and scene tools through the editor MCP bridge.`,
+  })
 }
 
 function changedSince(ws: Workspace, old: Snapshot) {
@@ -152,6 +159,15 @@ function bashHook(kind: string, input: HookInput, cwd: string): unknown {
   return null
 }
 
+/** The before half: refuse a bare engine call; otherwise snapshot, and pass on any warning. */
+function bashBefore(input: HookInput, cwd: string): unknown {
+  const verdict = shellGuard(input.tool_input?.command ?? '')
+  if (verdict?.kind === 'block')
+    return preToolUse({ permissionDecision: 'deny', permissionDecisionReason: verdict.reason })
+  bashHook('bash-before', input, cwd)
+  return verdict === null ? null : preToolUse({ additionalContext: verdict.reason })
+}
+
 export function hook(
   kind: string,
   input: HookInput,
@@ -159,19 +175,22 @@ export function hook(
 ): Promise<unknown> {
   const cwd = input.cwd ?? process.cwd()
   if (kind === 'format') return format(input, cwd, signal)
-  return Promise.resolve(kind === 'guard' ? guard(input, cwd) : bashHook(kind, input, cwd))
+  if (kind === 'guard') return Promise.resolve(guard(input, cwd))
+  return Promise.resolve(
+    kind === 'bash-before' ? bashBefore(input, cwd) : bashHook(kind, input, cwd),
+  )
 }
 
 define({
   name: 'hook',
   description:
-    "Run one of the agent host's tool hooks on its JSON input; the host's settings call it, agents don't.",
+    "Run one of the agent host's tool hooks: `godot-dev hook KIND` reads the host's JSON input on stdin. The host's settings call it; agents don't.",
   schema: z
     .object({
       kind: z
         .enum(['format', 'guard', 'bash-before', 'bash-after'])
         .describe(
-          'format: format a written file, leaving one with git conflict markers or unmerged; guard: refuse a write the open editor owns; bash-before and bash-after: snapshot sources around a shell command and flag what it changed.',
+          "format: format a written file, leaving one with git conflict markers or unmerged; guard: refuse a write the open editor owns; bash-before and bash-after: snapshot sources around a shell command and flag what it changed; bash-before also refuses a bare godot or blender call, naming the godot-dev or blender-dev command to use, and warns when a git commit is piped, which hides the commit gate's exit status.",
         ),
       input: z
         .record(z.string(), z.unknown())
