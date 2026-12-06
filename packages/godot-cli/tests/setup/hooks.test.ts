@@ -80,6 +80,22 @@ it('editor-bridge and refresh commands are recognised with global flags and eith
   expect(formatterCommand.test('sed -i s/a/b/ game/a.gd')).toBe(false)
 })
 
+it('bash-before refuses a bare engine call and passes a piped commit on with a note', async () => {
+  const f = fixture()
+  cleanup.push(f.close)
+  const before = (command: string) =>
+    hook('bash-before', { cwd: f.ws.root, tool_use_id: 't', tool_input: { command } })
+  expect(await before('cd game && godot --headless')).toMatchObject({
+    hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny' },
+  })
+  const note = (await before('git commit -m x | tee log')) as {
+    hookSpecificOutput: Record<string, unknown>
+  }
+  expect(note.hookSpecificOutput).not.toHaveProperty('permissionDecision')
+  expect(note.hookSpecificOutput['additionalContext']).toContain('git commit')
+  expect(await before('godot-dev engine run t.gd')).toBeNull()
+})
+
 // ---- The Bash write guard beside an open editor (master's guard_bash_writes_test.sh) ----
 
 /** Opens a stand-in editor on a checkout until the test ends. */
