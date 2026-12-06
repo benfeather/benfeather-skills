@@ -5,7 +5,7 @@ import { expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import '../../src/registry.ts'
-import { isolation, packageRoot, useFixtures } from '../support/fixtures.ts'
+import { defined, isolation, packageRoot, useFixtures } from '../support/fixtures.ts'
 
 // The real engine runs gd/shot_camera.gd headless, so this skips where no Godot is on PATH; the
 // toolset's check in nix flake check gives it one.
@@ -37,22 +37,34 @@ async function cameras(): Promise<ReadonlyMap<string, Camera>> {
   return new Map(parsed.map((camera) => [camera.name, camera]))
 }
 
+/** The camera the probe gave for the named look. */
+function camera(shots: ReadonlyMap<string, Camera>, name: string): Camera {
+  return defined(shots.get(name))
+}
+
+/** How far each look off vertical rolls from Basis.looking_at(look, UP), by name. */
+function rollFromReference(shots: ReadonlyMap<string, Camera>): Record<string, number> {
+  const leaning = [...shots.values()].filter((shot) => shot.reference !== undefined)
+  return Object.fromEntries(
+    leaning.map((shot) => [shot.name, distance(shot.y, defined(shot.reference))]),
+  )
+}
+
 it.skipIf(!canRun)(
   "a shot camera's screen top leans the way its look leans, and points north looking straight",
   async () => {
     const shots = await cameras()
-    const top = (name: string): Vector => shots.get(name)?.y ?? [0, 0, 0]
     // Nudged off vertical, the top points along the nudge, as Basis.looking_at(look, UP) has it.
-    expect(top('down nudged north')[2]).toBeLessThan(-0.9)
-    expect(top('down nudged south')[2]).toBeGreaterThan(0.9)
-    expect(top('down nudged east')[0]).toBeGreaterThan(0.9)
-    for (const camera of shots.values())
-      if (camera.reference !== undefined)
-        expect(distance(camera.y, camera.reference), camera.name).toBeLessThan(1e-4)
+    expect(camera(shots, 'down nudged north').y[2]).toBeLessThan(-0.9)
+    expect(camera(shots, 'down nudged south').y[2]).toBeGreaterThan(0.9)
+    expect(camera(shots, 'down nudged east').y[0]).toBeGreaterThan(0.9)
+    const rolls = rollFromReference(shots)
+    expect(Object.keys(rolls).length).toBeGreaterThan(3)
+    expect(Math.max(...Object.values(rolls))).toBeLessThan(1e-4)
     // Straight down or up there is no lean: north is at the top, and looking down east is right.
-    expect(distance(top('straight down'), north)).toBeLessThan(1e-6)
-    expect(distance(top('straight up'), north)).toBeLessThan(1e-6)
-    expect(shots.get('straight down')?.x[0]).toBeCloseTo(1)
+    expect(distance(camera(shots, 'straight down').y, north)).toBeLessThan(1e-6)
+    expect(distance(camera(shots, 'straight up').y, north)).toBeLessThan(1e-6)
+    expect(camera(shots, 'straight down').x[0]).toBeCloseTo(1)
   },
   120_000,
 )
