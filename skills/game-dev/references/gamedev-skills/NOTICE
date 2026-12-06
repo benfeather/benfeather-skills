@@ -1,0 +1,36 @@
+awesome-gamedev-agent-skills
+Copyright 2026 Abhishek Barali and the awesome-gamedev-agent-skills contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+All skills in this repository are original works. They were authored from primary
+documentation (engine and framework docs, language references, and platform
+specifications). Third-party sources and other skill collections were studied for
+general patterns only; no text or code was copied from them.
+
+Game engine, framework, and platform names referenced in this repository
+(including but not limited to Godot, Unity, Unreal Engine, Phaser, PixiJS,
+three.js, Babylon.js, Bevy, GameMaker, LÖVE, and MonoGame) are trademarks of
+their respective owners and are used for identification and descriptive purposes
+only. Their use does not imply any affiliation with or endorsement by those owners.
+
+---
+
+The folders here are skills from awesome-gamedev-agent-skills
+(https://github.com/gamedev-skills/awesome-gamedev-agent-skills), licensed under the
+Apache License, Version 2.0 (LICENSES/Apache-2.0.txt at the root of benfeather-skills, or
+http://www.apache.org/licenses/LICENSE-2.0). Each is the copy Ben Feather's pests-included
+project installed, from these upstream revisions:
+
+- router: router at e86bec9
+- procedural-gen: skills/disciplines/procedural-gen at c11e51a
+- level-design: skills/disciplines/level-design at 5dea243
+- game-ai: skills/disciplines/game-ai at 1765915
+- ai-behavior-trees-utility-ai: skills/disciplines/ai-behavior-trees-utility-ai at 0c871ea
+- puzzle: skills/genres/puzzle at 3727d02
+- game-feel: skills/disciplines/game-feel at 1b71e63
+- create-game-assets: skills/disciplines/create-game-assets at 1cd4f96
+
+Changes: each SKILL.md is renamed to <name>.md with its YAML frontmatter removed, and the
+agents/openai.yaml files are dropped, so the folders read as references rather than skills.
+The text is otherwise unchanged, apart from layout changes by the repo's formatter (oxfmt).
