@@ -147,3 +147,30 @@ describe('scene clips text', () => {
     expect(text).toContain('only in the other: run')
   })
 })
+
+describe('scene clips sampled poses text', () => {
+  const clip = {
+    name: 'idle',
+    length: 1,
+    loop: 'linear',
+    step: 0.03,
+    tracks: 0,
+    types: {},
+    root: null,
+  }
+
+  it("names a sampled bone's frame and its mean, or why it couldn't be sampled", () => {
+    const pose = {
+      rotation: [0, 0, 0, 1] as const,
+      degrees: [0, 0, 0] as const,
+      yAxis: [0, 1, 0] as const,
+      origin: [0, 0, 0] as const,
+    }
+    const bones = [{ bone: 'Hand', samples: [pose], mean: { ...pose, spreadDegrees: 4 } }]
+    const sampled = { ...clip, bonePoses: { frame: 'Arm', times: [0], bones } }
+    const missing = { ...clip, name: 'run', bonePoses: { unavailable: 'no skeleton' } }
+    const text = clipsText({ scene: 'res://a.glb', other: '', clips: [sampled, missing] })
+    expect(text).toMatch(/Arm.*\n {4}Hand: .*spread 4 deg/u)
+    expect(text).toContain('no skeleton')
+  })
+})

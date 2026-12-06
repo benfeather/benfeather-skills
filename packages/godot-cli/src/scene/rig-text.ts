@@ -60,6 +60,28 @@ export type Track = Readonly<{
   swingDegrees?: number
 }>
 
+/** A bone's pose at a sampled time, or their mean, in the sampling's frame. */
+export type SampledPose = Readonly<{
+  rotation: readonly [number, number, number, number]
+  degrees: Vector
+  yAxis: Vector
+  origin: Vector
+}>
+
+/** A clip's bone poses, sampled by scene clips --samples or --times (gd/bone_sampler.gd). */
+export type BonePoses = Readonly<
+  | { unavailable: string }
+  | {
+      frame: string
+      times: readonly number[]
+      bones: readonly Readonly<{
+        bone: string
+        samples: readonly SampledPose[]
+        mean: SampledPose & Readonly<{ spreadDegrees: number }>
+      }>[]
+    }
+>
+
 /** One pair of clips scene clips --diff compared, or a clip only one side has. */
 export type ClipPair = Readonly<{
   clip: string
@@ -95,6 +117,7 @@ export type ClipsOutcome = Readonly<{
           samples: number
         }
     >
+    bonePoses?: BonePoses
   }>[]
   diff?: readonly ClipPair[]
   /** Every clip's name, whether or not the clip filter kept it. */
@@ -212,12 +235,26 @@ function footHeightLines(height: NonNullable<Clip['footHeight']>): string[] {
   )
 }
 
+/** The sampling's frame, then each bone's mean pose and spread; the samples are --json's. */
+function bonePoseLines(poses: BonePoses): string[] {
+  if ('unavailable' in poses) return [`  bone poses unavailable (${poses.unavailable})`]
+  const space = poses.frame === 'skeleton' ? 'skeleton space' : `${poses.frame}'s space`
+  return [
+    `  ${poses.times.length} samples, ${poses.times[0] ?? 0} to ${poses.times.at(-1) ?? 0} s, in ${space}; mean:`,
+    ...poses.bones.map(
+      ({ bone, mean }) =>
+        `    ${bone}: rot (${list(mean.degrees)}) deg, +Y (${list(mean.yAxis)}), at (${list(mean.origin)}), spread ${mean.spreadDegrees} deg`,
+    ),
+  ]
+}
+
 /** A clip's line and root travel, then its tracks when they are listed. */
 function clipLines(clip: Clip): string[] {
   const types = Object.entries(clip.types).map(([type, count]) => `${type} ${count}`)
   return [
     `${clip.name}  ${clip.length} s, loop ${clip.loop}, ${clip.tracks} tracks (${types.join(', ')}); ${travelText(clip.root)}`,
     ...(clip.footHeight === undefined ? [] : footHeightLines(clip.footHeight)),
+    ...(clip.bonePoses === undefined ? [] : bonePoseLines(clip.bonePoses)),
     ...(clip.trackList ?? []).map((track) => trackLine(track)),
   ]
 }
