@@ -28,6 +28,7 @@ godot-dev selftest        # godot-dev's own commands against this machine's Godo
 - **GLBs** aren't godot-dev's to read or edit ([#359](https://github.com/benfeather/dotfiles/issues/359)): `blender-dev inspect` reads one, and the godot skill's `scripts/glb_json.py` rewrites its glTF JSON.
 - **MCP**: agents run godot-dev through this CLI; it serves no MCP tools of its own ([#360](https://github.com/benfeather/dotfiles/issues/360)). Its one MCP server is the editor bridge, `mcp serve godot`, which `mcp call` drives.
 - **A project in a subfolder** of its repository is out of scope: run plain `godot` there.
+- **Drawn runs** (`engine run --render software|gpu`, `scene shot`, `scene movie`) draw on a private display started for the run: an Xvfb, or with `--display wayland` a headless sway in a runtime folder of its own, where no session bus starts, with Godot on its Wayland driver. The folder is removed by unmounting what is under it, then `rm -rf --one-file-system`, so a hand-made session's cleanup can't delete the user's files through the document portal's mount ([#435](https://github.com/benfeather/dotfiles/issues/435)). Godot 4.7 can hang at quit on an idle headless compositor, so the sway flips its output's subpixel layout twice a second to keep Godot's Wayland event thread waking.
 
 ## The editor
 
@@ -49,7 +50,7 @@ A `godot-dev.json` beside `project.godot` is optional; `godot-dev init` writes o
 
 The engine pool's settings, shared with blender-dev, are listed in [dev-runtime](../dev-runtime/README.md#settings); each command's `--help` names the others it reads.
 
-The Nix package puts gdtoolkit, ffmpeg, ImageMagick, fontconfig, Git, Node (for the MCP bridge) and, on Linux, Xvfb after the user's own PATH, so a project's dev shell wins.
+The Nix package puts gdtoolkit, ffmpeg, ImageMagick, fontconfig, Git, Node (for the MCP bridge) and, on Linux, Xvfb and sway after the user's own PATH, so a project's dev shell wins.
 
 ## Extensions
 
