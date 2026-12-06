@@ -38,14 +38,11 @@ def spread(candidates, diag, k=LOCATIONS):
     return [(round(float(s), 4), [round(float(c), 3) for c in p]) for s, p in kept]
 
 
-def folds(bm, angle=FOLD_ANGLE):
-    """Edges of a welded world-space bmesh between two consistently wound faces whose normals
-    differ by more than angle degrees: a face folded back onto its neighbour. Edges marked sharp
-    are excused (an intended knife edge) and counted apart; flipped faces are inconsistent_normals'
-    to find, and edges with other than two faces non_manifold's. Returns {count, max_deg,
-    sharp_excused, locations [(degrees, [x, y, z])]}."""
+def fold_edges(bm, angle=FOLD_ANGLE):
+    """The edges folds counts, as [(edge, bend in radians)], and how many sharp edges it
+    excused (see folds)."""
     limit = math.radians(angle)
-    count, excused, worst, cands = 0, 0, 0.0, []
+    found, excused = [], 0
     for edge in bm.edges:
         if len(edge.link_faces) != 2 or not edge.is_contiguous:
             continue
@@ -58,15 +55,60 @@ def folds(bm, angle=FOLD_ANGLE):
         if not edge.smooth:
             excused += 1
             continue
-        count += 1
-        worst = max(worst, bend)
-        cands.append((math.degrees(bend), (edge.verts[0].co + edge.verts[1].co) / 2))
+        found.append((edge, bend))
+    return found, excused
+
+
+def folds(bm, angle=FOLD_ANGLE):
+    """Edges of a welded world-space bmesh between two consistently wound faces whose normals
+    differ by more than angle degrees: a face folded back onto its neighbour. Edges marked sharp
+    are excused (an intended knife edge) and counted apart; flipped faces are inconsistent_normals'
+    to find, and edges with other than two faces non_manifold's. Returns {count, max_deg,
+    sharp_excused, locations [(degrees, [x, y, z])]}."""
+    found, excused = fold_edges(bm, angle)
+    worst = max((bend for _, bend in found), default=0.0)
+    cands = [
+        (math.degrees(bend), (edge.verts[0].co + edge.verts[1].co) / 2)
+        for edge, bend in found
+    ]
     return {
-        "count": count,
+        "count": len(found),
         "max_deg": round(math.degrees(worst), 1),
         "sharp_excused": excused,
         "locations": spread(cands, measure.diagonal(bm)),
     }
+
+
+def crossing_pairs(bm, islands):
+    """The pairs of faces self_intersections counts, as [(face, face, a point where they
+    cross)], and how many crossing pairs lie between islands (see self_intersections). islands
+    is measure.islands(bm)."""
+    bm.verts.index_update()
+    bm.faces.index_update()
+    bm.faces.ensure_lookup_table()
+    island_of = {f.index: i for i, group in enumerate(islands) for f in group}
+    tris, owner = [], []
+    for loops in bm.calc_loop_triangles():
+        tris.append([lp.vert.index for lp in loops])
+        owner.append(loops[0].face.index)
+    cos = [v.co.copy() for v in bm.verts]
+    tree = BVHTree.FromPolygons(cos, tris, all_triangles=True)
+    face_verts = [{v.index for v in f.verts} for f in bm.faces]
+    seen, pairs, between = set(), [], 0
+    for i, j in tree.overlap(tree):
+        fi, fj = owner[i], owner[j]
+        if fi == fj or face_verts[fi] & face_verts[fj]:
+            continue
+        key = (min(fi, fj), max(fi, fj))
+        if key in seen:
+            continue
+        seen.add(key)
+        if island_of[fi] != island_of[fj]:
+            between += 1
+            continue
+        point = _crossing([cos[k] for k in tris[i]], [cos[k] for k in tris[j]])
+        pairs.append((bm.faces[fi], bm.faces[fj], point))
+    return pairs, between
 
 
 def self_intersections(bm, islands, limit=SELF_INTERSECTION_FACES):
@@ -84,30 +126,9 @@ def self_intersections(bm, islands, limit=SELF_INTERSECTION_FACES):
     }
     if out["skipped"] or not bm.faces:
         return out
-    bm.verts.index_update()
-    bm.faces.index_update()
-    island_of = {f.index: i for i, group in enumerate(islands) for f in group}
-    tris, owner = [], []
-    for loops in bm.calc_loop_triangles():
-        tris.append([lp.vert.index for lp in loops])
-        owner.append(loops[0].face.index)
-    cos = [v.co.copy() for v in bm.verts]
-    tree = BVHTree.FromPolygons(cos, tris, all_triangles=True)
-    face_verts = [{v.index for v in f.verts} for f in bm.faces]
-    seen, points = set(), []
-    for i, j in tree.overlap(tree):
-        fi, fj = owner[i], owner[j]
-        if fi == fj or face_verts[fi] & face_verts[fj]:
-            continue
-        key = (min(fi, fj), max(fi, fj))
-        if key in seen:
-            continue
-        seen.add(key)
-        if island_of[fi] != island_of[fj]:
-            out["between_islands"] += 1
-            continue
-        out["pairs"] += 1
-        points.append(_crossing([cos[k] for k in tris[i]], [cos[k] for k in tris[j]]))
+    pairs, out["between_islands"] = crossing_pairs(bm, islands)
+    out["pairs"] = len(pairs)
+    points = [point for _, _, point in pairs]
     gap = SPREAD * measure.diagonal(bm)
     near = [sum(1 for q in points if (q - p).length < gap) for p in points]
     out["locations"] = spread(

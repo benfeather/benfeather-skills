@@ -14,8 +14,9 @@ surface through itself, a black or a transparent texture patch, a lopsided box u
 --symmetric) must fail exactly their gate and report a location near the break. Then bakes a high
 sphere onto a low one and checks the images aren't black, exports and re-imports a GLB (and a
 rig crouched by its action, which must measure at rest; a standing and a hung box under each
-pivot), checks repair keeps a fold's and an open dish's winding and turns an inside-out copy,
-normalizes an import, checks an
+pivot), checks repair keeps a fold's and an open dish's winding and turns an inside-out copy, unfolds a
+decimated thin plate's folds and crossings to a clean audit (and refuses a tube through the
+body), normalizes an import, checks an
 unmeasured coplanar_overlaps reads SKIP, reduces a mesh both ways, remeshes past QuadriFlow's
 short-edge refusal, renders a small sheet and a close-up (--focus) sheet. Prints PASS/FAIL per check; exits 1 if any fail.
 
@@ -424,6 +425,152 @@ def test_repair_winding():
             out["inward_patches"],
         )
     )
+
+
+def _bladed_ball(name, half, tube=False):
+    """A Tripo-like fault source: a noisy ball standing on z 0 with a thin plate (2 * half m
+    thick, 0.3 m long) out of its +X side, one vertex of the plate's +Y sheet pushed through its
+    -Y sheet. Decimated, the plate's edge folds and its sheets cross. tube drives a tube in from
+    -X and out through +X: crossings too gross to unfold."""
+    import bmesh
+    import bpy
+    from blendkit import materials, scene
+    from mathutils import noise
+
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=96, v_segments=48, radius=0.5)
+    for v in bm.verts:
+        v.co *= 1.0 + 0.08 * noise.noise(v.co * 6.0)
+
+    def strip(x_min, y, z):
+        """The faces whose centres lie past x_min, within y and z of the x axis (z about z0)."""
+        out = []
+        for f in bm.faces:
+            c = f.calc_center_median()
+            if c.x > x_min and 0.0 < c.y < y and abs(c.z) < z:
+                out.append(f)
+        return out
+
+    region = strip(0.3, 0.017, 0.15)
+    mid = sum(f.calc_center_median().y for f in region) / len(region)
+    rings = []
+    for _ in range(3):
+        ext = bmesh.ops.extrude_face_region(bm, geom=region)
+        bmesh.ops.delete(bm, geom=region, context="FACES_ONLY")
+        region = [g for g in ext["geom"] if isinstance(g, bmesh.types.BMFace)]
+        ring = {v for f in region for v in f.verts}
+        for v in ring:
+            v.co.x += 0.1
+            v.co.y = mid + (half if v.co.y > mid else -half)
+        rings.append(ring)
+    sheet = sorted((v.co.z, v.co.x, v.index) for v in rings[1] if v.co.y > mid)
+    bm.verts.ensure_lookup_table()
+    bm.verts[sheet[len(sheet) // 2][2]].co.y = mid - 3 * half
+    if tube:
+        patch = [
+            f
+            for f in bm.faces
+            if f.calc_center_median().x < -0.4
+            and abs(f.calc_center_median().y) < 0.06
+            and abs(f.calc_center_median().z - 0.2) < 0.06
+        ]
+        ext = bmesh.ops.extrude_face_region(bm, geom=patch)
+        bmesh.ops.delete(bm, geom=patch, context="FACES_ONLY")
+        for v in {g for g in ext["geom"] if isinstance(g, bmesh.types.BMVert)}:
+            v.co.x += 1.1
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    # extrude numbers its new elements in no fixed order, and decimation breaks ties by index.
+    for seq, at in (
+        (bm.verts, lambda v: v.co),
+        (bm.faces, bmesh.types.BMFace.calc_center_median),
+    ):
+        rank = {
+            e: i for i, e in enumerate(sorted(seq, key=lambda e: at(e).to_tuple(6)))
+        }
+        seq.sort(key=lambda e: rank[e])
+    low = min(v.co.z for v in bm.verts)
+    bmesh.ops.translate(bm, verts=bm.verts[:], vec=(0.0, 0.0, -low))
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    for poly in me.polygons:
+        poly.use_smooth = True
+    me.materials.append(materials.principled(name, "#6a8f8a", 0.0, 0.5))
+    return scene.link(bpy.data.objects.new(name, me))
+
+
+def test_unfold():
+    """repair, unfold, repair clears the folds and crossings a decimated thin plate keeps (by
+    collapses) and an undecimated one's crossing sheets (cut out and filled), leaving the audit
+    clean; refuses a tube through the body, leaving it as it was; leaves an open dish's border
+    open."""
+    from blendkit import reduce, repair, scene, uv
+
+    def audited(obj):
+        uv.unwrap(obj, 512)
+        return failing(obj)
+
+    scene.reset()
+    lines = []
+    for name, half, budget, path in (
+        ("decimated", 0.0005, 1500, "collapsed"),
+        ("crossing", 0.005, None, "crossing_faces"),
+    ):
+        obj = _bladed_ball(name, half)
+        if budget:
+            reduce.decimate_to(obj, budget)
+        repair.repair(obj)
+        found = audited(obj)
+        assert found == {"folds", "self_intersections"} - (
+            set() if budget else {"folds"}
+        ), "%s fixture fails %s: it no longer tests unfold" % (name, sorted(found))
+        report = repair.unfold(obj)
+        repair.repair(obj)
+        left = audited(obj)
+        assert not left, "%s still fails %s after unfold: %s" % (
+            name,
+            sorted(left),
+            repair.summary(report),
+        )
+        assert report[path], "%s took no %s: %s" % (name, path, repair.summary(report))
+        lines.append(
+            "%s: folds %d -> 0, crossings %d -> 0 (%s %d)"
+            % (
+                name,
+                report["folds_before"],
+                report["crossings_before"],
+                path,
+                report[path],
+            )
+        )
+    tube = _bladed_ball("tube", 0.0005, tube=True)
+    reduce.decimate_to(tube, 1500)
+    repair.repair(tube)
+    faces = len(tube.data.polygons)
+    try:
+        repair.unfold(tube)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("unfold took the tube through the body")
+    assert len(tube.data.polygons) == faces, "refused unfold changed the mesh"
+    dish = _dish("open")
+    opened = _open_edges(dish)
+    repair.unfold(dish)
+    assert _open_edges(dish) == opened, "unfold changed the dish's open border"
+    return "; ".join(lines) + "; tube refused"
+
+
+def _open_edges(obj):
+    """How many of obj's edges have one face."""
+    import bmesh
+
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    try:
+        return sum(1 for e in bm.edges if e.is_boundary)
+    finally:
+        bm.free()
 
 
 STATE = {}  # objects one test hands to the next
@@ -886,6 +1033,7 @@ def main():
         ("import + normalize", lambda: test_normalize(out)),
         ("coplanar_overlaps skipped", test_coplanar_skip),
         ("repair winding", test_repair_winding),
+        ("unfold", test_unfold),
         ("reduce", test_reduce),
         ("QuadriFlow short edges", test_quadriflow_short_edges),
         ("sheet", lambda: test_sheet(out)),
