@@ -72,14 +72,14 @@ interface Found {
 }
 
 /** Adds what one file's text gives to what the scan found. */
-function scanFile(ws: Workspace, path: string, found: Found): void {
+function scanFile(tree: Tree, path: string, found: Found): void {
   const source = sourceOf(path)
   if (path.endsWith('.uid')) {
-    found.uids.set(readFileSync(join(ws.root, path), 'utf8').trim(), source)
+    found.uids.set(tree.text(path).trim(), source)
     return
   }
   if (!scanned.test(path)) return
-  const text = readFileSync(join(ws.root, path), 'utf8')
+  const text = tree.text(path)
   const uid = (path.endsWith('.import') ? importedUid : ownUid).exec(text)?.[1]
   if (uid !== undefined) found.uids.set(uid, source)
   const declared = path.endsWith('.gd') ? classDeclaration.exec(text)?.[1] : undefined
@@ -121,11 +121,26 @@ function edgesOf(
   return [...edges].filter((to) => !intoGame(node, to))
 }
 
-/** The reference graph of the checkout's files outside hidden folders, from their text. */
-export function referenceGraph(ws: Workspace): ReferenceGraph {
-  const paths = files(ws).filter((path) => visible(path))
+/** The files a reference graph is drawn from, and how to read each one's text. */
+export interface Tree {
+  readonly paths: readonly string[]
+  text(path: string): string
+}
+
+/** The checkout as it is, a tree to draw a graph from. */
+const checkoutTree = (ws: Workspace): Tree => ({
+  paths: files(ws),
+  text: (path) => readFileSync(join(ws.root, path), 'utf8'),
+})
+
+/**
+ * The reference graph of the tree's files outside hidden folders, from their text: the checkout's
+ * by default.
+ */
+export function referenceGraph(ws: Workspace, tree: Tree = checkoutTree(ws)): ReferenceGraph {
+  const paths = tree.paths.filter((path) => visible(path))
   const found: Found = { uids: new Map(), classes: new Map(), names: new Map() }
-  for (const path of paths) scanFile(ws, path, found)
+  for (const path of paths) scanFile(tree, path, found)
   // A sidecar's names and uid are its source's, so the sidecar is no file of the graph's own.
   const nodes = paths.filter((path) => sourceOf(path) === path)
   const under = pathResolver(nodes)

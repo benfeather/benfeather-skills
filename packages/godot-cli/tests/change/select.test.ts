@@ -37,10 +37,10 @@ it('a file the autoloads load runs every test', () => {
   expect(names?.reason).toMatch(/game\/names\.gd/u)
 })
 
-it('a deleted script runs every test; a deleted page or ignored file runs none, naming them', () => {
+it('a deleted script runs the tests that loaded it; a deleted page or ignored file runs none', () => {
   const gone = selected({ git: [['rm', '-q', 'items/clock.gd']] })
-  expect(gone?.names).toEqual(projectTests)
-  expect(gone?.line).toMatch(/^all 2 tests: items\/clock\.gd was deleted/u)
+  expect(gone?.names).toEqual(['tests/clock_test.gd'])
+  expect(gone?.line).toMatch(/^1 of 2 tests: .*items\/clock\.gd/u)
   const page = selected({ git: [['rm', '-q', 'notes.md', 'docs/concept.gd']] })
   expect(page?.names).toEqual([])
   expect(page?.reason).toMatch(/Godot loads none of: .*notes\.md/u)

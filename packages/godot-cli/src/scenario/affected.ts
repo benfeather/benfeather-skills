@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 import { changeSet } from '../change/change-set.ts'
 import { changeSourceOf, refuseNamedWith } from '../change/flags.ts'
-import { reachOf, type Reach } from '../change/reach.ts'
+import { reachOf, readBefore, type Reach } from '../change/reach.ts'
 import { nothingReason } from '../change/select.ts'
 import { define, type Context } from '../core/operations.ts'
 import {
@@ -55,11 +55,13 @@ export type ReachAffected = Affected & { readonly reason?: string }
 
 /**
  * What scenario affected says of a change's reach by these recipes: the checks its loaded paths
- * select, with the paths Godot doesn't load in noScenario; every check for a reach of everything,
- * and none for a reach of nothing, with `reason` saying why.
+ * select (a deleted one by what loaded it before the change), with the paths Godot doesn't load in
+ * noScenario; every check for a reach of everything, and none for a reach of nothing, with `reason`
+ * saying why.
  */
 function affectedByRecipes(ctx: Context, reach: Reach, recipes: RecipeViews): ReachAffected {
-  const loading = (checks: RecipeViews) => scenarioLoads(ctx.ws, checks)
+  const loading = (checks: RecipeViews) =>
+    scenarioLoads(ctx.ws, checks, (roots) => readBefore(reach, roots))
   const apart = apartIn(ctx.ws, (path) => reach.set.text(path, 'before'))
   if (reach.kind === 'paths') {
     const found = affectedScenarios(

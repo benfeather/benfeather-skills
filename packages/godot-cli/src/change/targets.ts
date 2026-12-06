@@ -7,7 +7,7 @@ import { reached, referenceGraph, sourceOf } from '../game-tests/reference-graph
 import { selectTests } from '../game-tests/select.ts'
 import { affectedByReach } from '../scenario/affected.ts'
 import { checksOf, scenarioRecipes } from '../scenario/recipes.ts'
-import type { Reach } from './reach.ts'
+import { readBefore, type Reach } from './reach.ts'
 import type { Scope, Targets } from './select.ts'
 
 /** Work done once per reach, shared by every candidate asked within it. */
@@ -30,7 +30,8 @@ const testGraph = perReach(({ ctx }) => {
 
 /**
  * The GUT tests: each reads what it loads (res:// paths, uids and class_names, transitively) and
- * what the autoloads and project settings load, which every test does.
+ * what the autoloads and project settings load, which every test does, and of the files the change
+ * deleted, those it or they loaded before the change (readBefore).
  */
 const tests: Targets<string> = {
   noun: 'test',
@@ -38,7 +39,10 @@ const tests: Targets<string> = {
   reads: (test, scope) => {
     const { graph, autoloads } = testGraph(scope)
     const loads = reached(graph, [test])
-    return { has: (path) => loads.has(sourceOf(path)) || autoloads.has(sourceOf(path)) }
+    const lost = readBefore(scope.reach, ['project.godot', test])
+    return {
+      has: (path) => [loads, autoloads, lost].some((read) => read.has(sourceOf(path))),
+    }
   },
 }
 
@@ -59,14 +63,18 @@ const checkScenarios: Targets<string> = {
 }
 
 /**
- * The first-party GDScript files: each reads only itself, whether Godot loads it or not, since
- * format and lint read every one a full check does.
+ * The first-party GDScript files: each reads itself, whether Godot loads it or not, since format
+ * and lint read every one a full check does, and the deleted files it loaded before the change,
+ * whose class or path it may still name (readBefore).
  */
 const scripts: Targets<string> = {
   noun: 'script',
   paths: 'kept',
   candidates: ({ ctx }) => files(ctx.ws).filter((path) => firstParty(path) && path.endsWith('.gd')),
-  reads: (script) => ({ has: (path) => path === script }),
+  reads: (script, { reach }) => {
+    const lost = readBefore(reach, [script])
+    return { has: (path) => path === script || lost.has(sourceOf(path)) }
+  },
 }
 
 /** The targets godot-dev's own operations select by change. */

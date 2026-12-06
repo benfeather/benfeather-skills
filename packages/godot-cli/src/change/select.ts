@@ -16,7 +16,8 @@ export interface Targets<T> {
   readonly noun: string
   /**
    * Which changed paths select a candidate: those Godot loads (the default), or with 'kept' every
-   * path the change keeps, for targets read without Godot (a formatter, a linter).
+   * path the change keeps and each deleted one a kept file named, for targets read without Godot (a
+   * formatter, a linter).
    */
   readonly paths?: 'loaded' | 'kept'
   candidates(scope: Scope): readonly T[]
@@ -45,14 +46,18 @@ export function nothingReason(
     : reach.reason
 }
 
-/** The changed paths that select the targets' candidates: those Godot loads, or every one kept. */
+/**
+ * The changed paths that select the targets' candidates: those Godot loads, or every one kept and
+ * each deleted one Godot loads (one a kept file named).
+ */
 function askedPaths<T>({ reach }: Scope, targets: Targets<T>): string[] {
+  const loaded = reach.kind === 'paths' ? reach.loaded : []
   const changes =
     targets.paths === 'kept'
-      ? reach.set.paths.filter((change) => change.difference !== 'deleted')
-      : reach.kind === 'paths'
-        ? reach.loaded
-        : []
+      ? reach.set.paths.filter(
+          (change) => change.difference !== 'deleted' || loaded.includes(change),
+        )
+      : loaded
   return changes.map((change) => change.path)
 }
 

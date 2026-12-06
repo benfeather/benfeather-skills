@@ -288,21 +288,36 @@ it('a bare scenario affected refuses, naming --changed and --since, rather than 
   expect(empty.error?.code).toBe('INVALID_ARGUMENT')
 })
 
-it('a deleted script Godot loads affects every check, and scenario run --changed plays them', async () => {
-  const f = setup({ ...reachingAll, 'game/old.gd': 'extends Node\n', 'notes.md': '# Notes\n' })
-  git(f.ws.root, ['rm', '-q', 'game/old.gd'])
-  const affected = await execute('scenario affected', { changed: true }, f.ws.root)
-  const everything = { files: [], why: ['everything'] }
-  expect(affected.data).toMatchObject({
-    names: 'hive nest',
-    scenarios: [
-      { name: 'hive', ...everything },
-      { name: 'nest', ...everything },
-    ],
+it('a deleted asset affects the checks whose run loaded it before, and scenario run --changed plays them (#454)', async () => {
+  const f = setup({
+    ...reachingAll,
+    // A driver naming no bare res://, which would reach every file from every check.
+    'tests/scenarios/drive.gd': 'extends SceneTree\n',
+    'tests/scenarios/hive.gd': 'extends Node\nconst Hall := preload("res://levels/hall.tscn")\n',
+    'levels/hall.tscn':
+      '[gd_scene format=3]\n\n[ext_resource type="Texture2D" path="res://art/wall.png" id="1"]\n',
+    'art/wall.png': 'png',
+    'art/wall.png.import': '[remap]\n',
+    'game/old.gd': 'extends Node\n',
+    'notes.md': '# Notes\n',
   })
-  expect((affected.data as { note: string }).note).toMatch(/game\/old\.gd was deleted/u)
+  git(f.ws.root, ['rm', '-q', 'art/wall.png', 'art/wall.png.import'])
+  const affected = await execute('scenario affected', { changed: true }, f.ws.root)
+  expect(affected.data).toMatchObject({
+    names: 'hive',
+    scenarios: [{ name: 'hive', files: ['art/wall.png', 'art/wall.png.import'], why: ['loads'] }],
+    noScenario: [],
+  })
   const plans = await execute('scenario run', { changed: true, plan: true }, f.ws.root)
-  expect((plans.data as { name: string }[]).map((plan) => plan.name)).toEqual(['hive', 'nest'])
+  expect((plans.data as { name: string }[]).map((plan) => plan.name)).toEqual(['hive'])
+  // A deleted script nothing named reaches none, and says so.
+  git(f.ws.root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'Drop the wall'])
+  git(f.ws.root, ['rm', '-q', 'game/old.gd'])
+  const old = await execute('scenario affected', { changed: true }, f.ws.root)
+  expect(old.data).toMatchObject({ names: '', noScenario: ['game/old.gd'] })
+  expect((old.data as { note: string }).note).toMatch(
+    /game\/old\.gd was deleted, and no remaining file referenced it before the change/u,
+  )
   // A deleted page reaches none, and says Godot loads none of it.
   git(f.ws.root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'Drop old.gd'])
   git(f.ws.root, ['rm', '-q', 'notes.md'])

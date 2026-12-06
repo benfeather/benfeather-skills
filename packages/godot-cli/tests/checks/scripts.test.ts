@@ -29,7 +29,8 @@ it('reports lint failures with the file and line reported by the linter', async 
 
 it('--since checks the scripts changed since the ref, committed or not, new or ignored by Godot', async () => {
   const f = fixture({
-    'game/kept.gd': 'extends Node\n',
+    'game/kept.gd': 'class_name Kept\nextends Node\n',
+    'game/user.gd': 'extends Node\nvar kept: Kept\n',
     'game/committed.gd': '',
     'game/edited.gd': '',
     'docs/.gdignore': '',
@@ -60,13 +61,13 @@ it('--since checks the scripts changed since the ref, committed or not, new or i
     'game/edited.gd',
     'game/new.gd',
   ])
-  // A deleted script may leave others naming its class: every script is checked.
+  // A deleted script may leave others naming its class: those that loaded it are checked.
   git(f.ws.root, ['rm', '-q', 'game/kept.gd'])
   expect(await checked({ changed: true })).toEqual([
     'docs/sketch.gd',
-    'game/committed.gd',
     'game/edited.gd',
     'game/new.gd',
+    'game/user.gd',
   ])
 })
 

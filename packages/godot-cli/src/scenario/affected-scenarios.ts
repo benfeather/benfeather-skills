@@ -192,19 +192,23 @@ export function affectedScenarios(
 
 /**
  * What each scenario's run loads, from the reference graph `test --changed` reads: the autoloads,
- * the runner and the driver, and all they load, less what Godot can't load.
+ * the runner and the driver, and all they load, less what Godot can't load; with `before`, also
+ * what a run from those roots loaded before the change of the files it deleted (readBefore).
  */
-export function scenarioLoads(ws: Workspace, recipes: RecipeViews): Loads {
+export function scenarioLoads(
+  ws: Workspace,
+  recipes: RecipeViews,
+  before: (roots: readonly string[]) => Iterable<string> = () => [],
+): Loads {
   const graph = referenceGraph(ws)
   const runner = config(ws).scenarios?.runner
   const memo = new Map<string, boolean>()
   const starts = ['project.godot', ...(runner === undefined ? [] : [runner])]
   return new Map(
-    Object.entries(recipes).map(([name, recipe]) => [
-      name,
-      new Set(
-        [...reached(graph, [...starts, recipe.script])].filter((path) => loadable(ws, path, memo)),
-      ),
-    ]),
+    Object.entries(recipes).map(([name, recipe]) => {
+      const roots = [...starts, recipe.script]
+      const now = [...reached(graph, roots)].filter((path) => loadable(ws, path, memo))
+      return [name, new Set([...now, ...before(roots)])]
+    }),
   )
 }

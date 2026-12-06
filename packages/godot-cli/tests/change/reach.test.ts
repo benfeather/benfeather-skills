@@ -28,9 +28,12 @@ const summary = (reach: Reach) =>
     ? `paths: ${reach.loaded.map((change) => change.path).join(', ')}`
     : `${reach.kind}: ${reach.reason}`
 
-it('a deleted script Godot could load reaches everything, naming it', () => {
+it('a deleted script a kept file names reaches its own path, judged by the graph before it went', () => {
   const reach = reachAfter({ git: [['rm', '-q', 'items/clock.gd']] })
-  expect(summary(reach)).toMatch(/^everything: .*items\/clock\.gd.*deleted/u)
+  expect(said(reach)).toEqual({ kind: 'paths', loaded: ['items/clock.gd'] })
+  expect(reach.kind === 'paths' && reach.before?.get('tests/clock_test.gd')).toContain(
+    'items/clock.gd',
+  )
 })
 
 it('a deleted file under a .gdignore or a deleted page of docs reaches nothing, naming them', () => {
@@ -160,10 +163,57 @@ it('an empty change set reaches nothing, giving the set its reason', () => {
   expect(said(reachOf(f.ws, set))).toEqual({ kind: 'empty', reason: set.emptyReason })
 })
 
-it('a deleted imported file or its sidecar reaches everything, as a path may load it', () => {
-  const files = { ...godotProject, 'art/wall.png': 'png', 'art/wall.png.import': '[remap]\n' }
+/** The project with an imported image, named by a level's scene when `named`. */
+const withArt = (named: boolean) => ({
+  ...godotProject,
+  'art/wall.png': 'png',
+  'art/wall.png.import': '[remap]\n',
+  ...(named
+    ? {
+        'levels/hall.tscn':
+          '[gd_scene format=3]\n\n[ext_resource type="Texture2D" path="res://art/wall.png" id="1"]\n',
+      }
+    : {}),
+})
+
+it('a deleted imported file, or its sidecar, a kept scene named reaches its own path (#454)', () => {
+  const files = withArt(true)
+  const image = reachAfter({ git: [['rm', '-q', 'art/wall.png', 'art/wall.png.import']] }, files)
+  expect(said(image)).toEqual({ kind: 'paths', loaded: ['art/wall.png', 'art/wall.png.import'] })
+  // The sidecar follows its source, which the scene names.
   const sidecar = reachAfter({ git: [['rm', '-q', 'art/wall.png.import']] }, files)
-  expect(summary(sidecar)).toMatch(/^everything: .*deleted/u)
-  const image = reachAfter({ git: [['rm', '-q', 'art/wall.png']] }, files)
-  expect(summary(image)).toMatch(/^everything: .*deleted/u)
+  expect(said(sidecar)).toEqual({ kind: 'paths', loaded: ['art/wall.png.import'] })
+})
+
+it('a deleted imported file no remaining file named reaches nothing, saying so (#454)', () => {
+  const lone = reachAfter(
+    { git: [['rm', '-q', 'art/wall.png', 'art/wall.png.import']] },
+    withArt(false),
+  )
+  expect(said(lone)).toEqual({
+    kind: 'empty',
+    reason:
+      'art/wall.png, art/wall.png.import were deleted, and no remaining file referenced them before the change; change a file it loads, or name what to run',
+  })
+  // Deleted with the only scene naming it, it is named by no file that stays.
+  const both = reachAfter(
+    { git: [['rm', '-q', 'art/wall.png', 'levels/hall.tscn', 'notes.md']] },
+    withArt(true),
+  )
+  expect(summary(both)).toBe(
+    'empty: Godot loads none of: notes.md; art/wall.png, levels/hall.tscn were deleted, and no remaining file referenced them before the change; change a file it loads, or name what to run',
+  )
+})
+
+it('a moved imported file still reaches everything, as a path may load it', () => {
+  const moved = reachAfter(
+    {
+      git: [
+        ['mv', 'art/wall.png', 'art/brick.png'],
+        ['mv', 'art/wall.png.import', 'art/brick.png.import'],
+      ],
+    },
+    withArt(true),
+  )
+  expect(summary(moved)).toMatch(/^everything: art\/wall\.png.* was moved to art\/brick\.png/u)
 })
