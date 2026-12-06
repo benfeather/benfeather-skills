@@ -15,13 +15,14 @@ from mathutils import Matrix, Vector
 from . import materials, scene
 from .tiles import GAP, compose, fit, label, load_pixels, save_canvas
 
-# Direction from the object to the camera, and whether the view is orthographic. The asset
-# faces -Y, so "front" looks at its face; left and right are Blender's own Left/Right views.
+# Direction from the object to the camera, and whether the view is orthographic. Names are the
+# subject's own sides, as a turnaround's and Tripo's are: it faces -Y with +Z up, so its own left
+# is +X ("left" looks at it from +X, Blender's Right view) and 3q_front sees its front and left.
 VIEWS = {
     "front": ((0, -1, 0), True),
     "back": ((0, 1, 0), True),
-    "left": ((-1, 0, 0), True),
-    "right": ((1, 0, 0), True),
+    "left": ((1, 0, 0), True),
+    "right": ((-1, 0, 0), True),
     "3q_front": ((1, -1, 0.6), False),
     "3q_back": ((-1, 1, 0.6), False),
     "top": ((0, 0, 1), True),
@@ -31,7 +32,7 @@ MODES = ("material", "clay", "wireframe", "uv", "silhouette")
 FILL = 0.9  # share of the tile the object's projected bounds span
 FOCUS_VIEWS = (
     "front",
-    "right",
+    "left",
     "top",
     "3q_front",
     "3q_back",
@@ -42,13 +43,13 @@ FOCUS_RADIUS = (
 FOCUS_SHARE = 0.35  # a named region is the outer share of the bounds on its side
 FOCUS_MAX = 6  # close-ups made from an audit report at most
 SIDES = {
-    "left": (0, -1),
-    "right": (0, 1),
+    "left": (0, 1),
+    "right": (0, -1),
     "front": (1, -1),
     "back": (1, 1),
     "bottom": (2, -1),
     "top": (2, 1),
-}  # name: (axis, side); the asset faces -Y
+}  # name: (axis, side); the subject's own sides, as in VIEWS
 
 
 def _aim(obj, direction):
@@ -374,8 +375,8 @@ def sheet(
 
 def region(spec, lo, hi):
     """A focus {name, centre [x, y, z], radius} from spec, within the bounds lo..hi (world, m).
-    spec is a named region: sides joined by "-" among left (-X), right (+X), front (-Y), back (+Y),
-    bottom, top (the outer FOCUS_SHARE of the bounds on each named side; the rest of the axes
+    spec is a named region: sides joined by "-" among the subject's own left (+X), right (-X),
+    front (-Y), back (+Y), bottom, top (the outer FOCUS_SHARE of the bounds on each named side; the rest of the axes
     whole; "top-front-left" is a corner) or "centre"; or "x,y,z" (a point, FOCUS_RADIUS of the
     diagonal around it); or "x0,y0,z0,x1,y1,z1" (a box, world metres)."""
     lo, hi = Vector(lo), Vector(hi)

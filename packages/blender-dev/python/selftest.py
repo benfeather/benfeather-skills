@@ -19,7 +19,7 @@ decimated thin plate's folds and crossings to a clean audit (and refuses a tube 
 body), normalizes an import, checks an
 unmeasured coplanar_overlaps reads SKIP, reduces a mesh both ways (decimating a shuffled copy in a
 second Blender to the same element order), remeshes past QuadriFlow's
-short-edge refusal, renders a small sheet and a close-up (--focus) sheet. Prints PASS/FAIL per check; exits 1 if any fail.
+short-edge refusal, checks the sheet views and focus sides are named as a turnaround names them, renders a small sheet and a close-up (--focus) sheet. Prints PASS/FAIL per check; exits 1 if any fail.
 
 examples:
   blender-dev selftest
@@ -1077,6 +1077,45 @@ def test_sheet(out):
     )
 
 
+def test_sheet_sides():
+    """Views and focus regions are named for the subject's own sides, as a turnaround is: facing
+    -Y, its own left (+X) is on the image's right from the front and left from the back, and the
+    left view shows that side with the front toward the image's left."""
+    from blendkit import render, scene
+    from mathutils import Vector
+
+    obj = base()
+    left, front, up = Vector((1, 0, 0)), Vector((0, -1, 0)), Vector((0, 0, 1))
+    # view: (a direction, the camera axis it lies along, which way): axes are right, up, back.
+    expect = {
+        "front": [(left, 0, 1), (front, 2, 1)],
+        "back": [(left, 0, -1), (front, 2, -1)],
+        "left": [(front, 0, -1), (left, 2, 1)],
+        "right": [(front, 0, 1), (left, 2, -1)],
+        "3q_front": [(front, 2, 1), (left, 2, 1)],
+        "3q_back": [(front, 2, -1), (left, 2, -1)],
+    }
+    rig = render.Rig([obj], 64)
+    wrong = []
+    try:
+        for view, checks in expect.items():
+            rig.view(view)
+            rot = rig.cam.matrix_world.to_3x3()
+            axes = [rot.col[k] for k in range(3)]
+            for direction, k, sign in [*checks, (up, 1, 1)]:
+                if axes[k].dot(direction) * sign <= 0.1:
+                    wrong.append("%s: %s along camera axis %d" % (view, direction, k))
+    finally:
+        rig.cleanup()
+    lo, hi = scene.bounds([obj])
+    for side, k, sign in [("left", 0, 1), ("right", 0, -1), ("front", 1, -1)]:
+        if render.region(side, lo, hi)["centre"][k] * sign <= 0:
+            wrong.append("focus %s: centre on the wrong side" % side)
+    assert not wrong, "; ".join(wrong)
+    assert not scene.asset_objects()[1:], "the rig left objects behind"
+    return "%d views and 3 focus sides face as a turnaround names them" % len(expect)
+
+
 def test_focus(out):
     """Renders close-ups of a corner of the box, given directly and from an audit report."""
     from blendkit import render, scene
@@ -1166,6 +1205,7 @@ def main():
         ("reduce", test_reduce),
         ("decimate order", test_decimate_order),
         ("QuadriFlow short edges", test_quadriflow_short_edges),
+        ("sheet sides", test_sheet_sides),
         ("sheet", lambda: test_sheet(out)),
         ("focus sheet", lambda: test_focus(out)),
         ("ownership", test_ownership),

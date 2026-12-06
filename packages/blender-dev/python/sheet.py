@@ -8,7 +8,7 @@ from blendkit import cli
 
 FOCUS_VIEWS = (
     "front",
-    "right",
+    "left",
     "top",
     "3q_front",
     "3q_back",
@@ -19,12 +19,17 @@ HELP = """\
 Renders the asset's mesh objects (every mesh outside SRC, or --objects) headless and tiles the
 renders into one PNG: one row per mode, one column per view, in the order given, with 2 px grey
 gaps. A --reference image (a concept or turnaround) takes the first row, fitted to the sheet's
-width and at most two tiles high. The tile order is printed, since tiles carry no labels.
+width and at most two tiles high. Each tile is labelled with its view (and the first with its
+mode), and the tile order is printed.
 
-views (camera framing the objects' bounds; the asset faces -Y):
-  front back left right   orthographic, to match a concept turnaround (left = from -X)
+views (camera framing the objects' bounds), named for the subject's own sides as a turnaround
+and Tripo name them, for an asset facing -Y with +Z up (as blendkit.normalize leaves it):
+  front back left right   orthographic, to match a concept turnaround: left is the subject's own
+                          left side (seen from +X, its front toward the tile's left), right its
+                          own right (from -X)
   top                     orthographic, front at the bottom of the tile
-  3q_front 3q_back        perspective three-quarter views from above
+  3q_front 3q_back        perspective three-quarter views from above: 3q_front the front and its
+                          own left (from +X -Y), 3q_back the back and its own right (from -X +Y)
   low                     perspective from below the front, where bake artifacts hide
 
 modes:
@@ -38,15 +43,16 @@ Renders with EEVEE (BLENDER_EEVEE), falling back to Cycles at 16 samples if EEVE
 are tiles of width / views px; keep the sheet near 1600 px wide so it stays readable.
 
 close-ups: --focus REGION... renders a sheet around each region after the full one, written beside
-OUT as OUT_focus1.png, OUT_focus2.png... (rows modes, columns --views, default front right top
+OUT as OUT_focus1.png, OUT_focus2.png... (rows modes, columns --views, default front left top
 3q_front 3q_back; --focus-only skips the full sheet). A region is
-  top-front-left   a named part: sides joined by "-" among left (-X) right (+X) front (-Y) back
-                   (+Y) bottom top, each the outer 35% of the bounds on that side; or centre
+  top-front-left   a named part: sides joined by "-" among left (+X) right (-X) front (-Y) back
+                   (+Y) bottom top, the subject's own sides as the views name them, each the
+                   outer 35% of the bounds on that side; or centre
   0.5,0.4,0.6      a world point (m): the frame spans 10% of the asset's diagonal either side
   -.2,0,.5,.2,.1,.7  a world box x0,y0,z0,x1,y1,z1 (m)
 --focus-from-audit audit.json takes the worst locations of the failing gates in a report
 blender-dev audit --json wrote (at most 6 close-ups, the worst of each gate first), named for their gate.
-Orthographic views (front, right...) can be hidden behind other parts; the three-quarter and
+Orthographic views (front, left...) can be hidden behind other parts; the three-quarter and
 low views come in close, so look from several. Each close-up's centre is printed.
 
 examples:
