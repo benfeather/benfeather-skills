@@ -4,7 +4,11 @@
 // inside (benfeather/dotfiles#442). So mcp call sends each node_set_property to godot-dev's
 // extension, which reads a struct property's literal into the toolkit's tagged form and refuses,
 // with the toolkit's own SET_FAILED message, a value it would set as a zero, before it hands the
-// call to the toolkit's own node.set_property.
+// call to the toolkit's own node.set_property. The zero left on a sub-resource path is upstream
+// https://github.com/NPGameDev/godot-mcp-toolkit/issues/159, its fix:
+// https://github.com/NPGameDev/godot-mcp-toolkit/pull/160; once the pinned release has it, the
+// extension's refusal before the set can go, though its literal reading stays. Batch success with
+// failed entries is upstream's intent (callers read `failed`), so a batch is checked whole here.
 import type { ProbeCall } from '../mcp-extension/protocol-matches.ts'
 import type { Call } from '../workers/mcp.ts'
 
