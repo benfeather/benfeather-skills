@@ -1,0 +1,133 @@
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+
+import { git, pidNamespace, type Workspace } from 'dev-runtime'
+import { afterEach } from 'vitest'
+
+import { workspace } from '../../src/core/context.ts'
+
+/** The godot-dev package, and its command line. */
+/** The value, or a thrown error when it is missing: a test's narrowing for what must be there. */
+export function defined<T>(value: T, what = 'value'): NonNullable<T> {
+  if (value === undefined || value === null) throw new Error(`expected ${what} to be defined`)
+  return value
+}
+
+/** Sets an environment variable, or deletes it when `value` is undefined: a test's restore. */
+export function restoreEnv(name: string, value: string | undefined): void {
+  if (value === undefined) delete process.env[name]
+  else process.env[name] = value
+}
+
+/**
+ * Waits until `done` holds, checking every few milliseconds, and fails once `timeoutMs` passes
+ * without it. The cap is generous, so a loaded host only slows the wait (#100).
+ */
+export async function poll(done: () => boolean, timeoutMs = 60_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  while (!done()) {
+    if (Date.now() > deadline) throw new Error(`poll: the condition never held in ${timeoutMs} ms`)
+    await Bun.sleep(10)
+  }
+}
+
+export const packageRoot = resolve(import.meta.dirname, '../..')
+export const cliPath = join(packageRoot, 'src/cli.ts')
+/** Where tests make their fixtures, fakes and pools. */
+export const scratch = join(tmpdir(), 'godot-dev-tests')
+// Engine runs start in a private network namespace; some runners (Ubuntu 24.04's AppArmor) forbid
+// unprivileged ones, and macOS has none, so the tests that start an engine, even a fake one, skip
+// there. Nix's Linux sandbox allows them, and the toolset's check gives it unshare and ip.
+export const isolation =
+  process.platform === 'linux' &&
+  Bun.which('unshare') !== null &&
+  Bun.which('ip') !== null &&
+  Bun.spawnSync(['unshare', '-rn', 'sh', '-c', 'ip link set lo up']).exitCode === 0
+// godot-dev finds a checkout's open editors in /proc (core/editors.ts), which macOS has none of, so
+// the tests of an open editor, a fake one included, skip there.
+export const procfs = existsSync('/proc/self/cmdline')
+// A record from another pid namespace is told apart only where this process reads its own (Linux):
+// elsewhere every record is observable, and the tests of foreign ones skip.
+export const namespaces = pidNamespace() !== ''
+/**
+ * A committed Git checkout holding the initial files, as setup leaves one: with an import cache (an
+ * empty .godot/) unless `setUp` is false, since the operations that start Godot refuse a checkout
+ * without one. It lies in `under`, the tests' scratch folder unless a test names another.
+ */
+export function fixture(
+  initial: Readonly<Record<string, string>> = {},
+  { setUp = true, under = scratch } = {},
+): {
+  ws: Workspace
+  write: (path: string, text: string) => void
+  /** The fixture's changed and new files, as `git status --porcelain` lists them. */
+  changes: () => string[]
+  close: () => void
+} {
+  mkdirSync(under, { recursive: true })
+  const root = mkdtempSync(join(under, 'fixture-'))
+  const write = (path: string, text: string) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true })
+    writeFileSync(join(root, path), text)
+  }
+  Bun.spawnSync(['git', 'init', '--quiet', root])
+  git(root, ['config', 'user.name', 'Tool tests'])
+  git(root, ['config', 'user.email', 'tools@example.test'])
+  write('.gitignore', '.tmp/\n')
+  write(
+    'godot-dev.json',
+    JSON.stringify({
+      version: 1,
+      devShell: 'none',
+      policies: { names: true },
+      editor: { mainCheckoutOnly: true },
+      scenarios: { manifest: 'tests/scenarios/recipes.json', runner: 'tests/scenarios/drive.gd' },
+    }),
+  )
+  write('README.md', '# Fixture\n')
+  for (const [path, text] of Object.entries(initial)) write(path, text)
+  git(root, ['add', '.'])
+  git(root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'Fixture'])
+  if (setUp) mkdirSync(join(root, '.godot'), { recursive: true })
+  return {
+    ws: workspace(root),
+    write,
+    changes: () => git(root, ['status', '--porcelain']).split('\n'),
+    close: () => {
+      rmSync(root, { recursive: true, force: true })
+    },
+  }
+}
+
+/** The folder of its repository a subfolder fixture's project lies in. */
+export const projectFolderName = 'game'
+
+/**
+ * A fixture's files for a project in a subfolder of its repository: `files` and project.godot in
+ * {@link projectFolderName}, beside a folder of the repository's own.
+ */
+export function inSubfolder(files: Readonly<Record<string, string>> = {}): Record<string, string> {
+  return {
+    'tools/notes.md': '# Notes\n',
+    [`${projectFolderName}/project.godot`]: 'config_version=5\n',
+    ...Object.fromEntries(
+      Object.entries(files).map(([path, text]) => [`${projectFolderName}/${path}`, text]),
+    ),
+  }
+}
+
+/** Sets up fixtures for a test file's tests; each is removed after the test that made it. */
+export function useFixtures(): (
+  files?: Readonly<Record<string, string>>,
+) => ReturnType<typeof fixture> {
+  const made: ReturnType<typeof fixture>[] = []
+  afterEach(() => {
+    for (const f of made.splice(0)) f.close()
+  })
+  return (files = {}) => {
+    const f = fixture(files)
+    made.push(f)
+    return f
+  }
+}

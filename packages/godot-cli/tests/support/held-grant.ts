@@ -1,0 +1,44 @@
+// What a stand-in engine's process holds, read from the admission its environment names
+// (DEV_RUNTIME_ADMISSION) in the test's pools: `held-grant.ts gpu` (or slots, or memory) prints the
+// holder token of its grant of that pool, empty for none; `held-grant.ts gpu slots` (or memory
+// slots) prints the amount that grant's holder record holds, as `"slots": N`. Fake engines run it through heldGrant's shell words.
+
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { gpuPool, memoryPool, poolsRoot } from 'dev-runtime'
+
+/** The shell words that print what the process running them holds of `pool` (see the header). */
+export const heldGrant = (pool: 'gpu' | 'slots' | 'memory', amount = false): string =>
+  `"$(${process.execPath} ${import.meta.filename} ${pool}${amount ? ' slots' : ''})"`
+
+/** The parsed JSON at `path`, or undefined when it is gone. */
+function readJson(path: string): Record<string, unknown> | undefined {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>
+  } catch {
+    return undefined
+  }
+}
+
+/** The holder token of `pool`'s grant in the admission the environment names, if any. */
+function grantToken(pool: string): string | undefined {
+  const token = process.env['DEV_RUNTIME_ADMISSION'] ?? ''
+  if (token === '') return undefined
+  const record = readJson(join(poolsRoot(), 'admissions', `${token}.json`))
+  const grant = record?.[pool]
+  if (typeof grant === 'string') return grant
+  const nested = (grant as { token?: unknown } | undefined)?.token
+  return typeof nested === 'string' ? nested : undefined
+}
+
+if (import.meta.main) {
+  const [pool = '', field] = process.argv.slice(2)
+  const token = grantToken(pool)
+  if (token !== undefined && field === undefined) console.log(token)
+  if (token !== undefined && field === 'slots' && pool !== 'slots') {
+    const directory = pool === 'gpu' ? gpuPool().directory : memoryPool().directory
+    const holder = readJson(join(directory, 'holders', `${token}.json`))
+    console.log(`"slots": ${String(holder?.['slots'])}`)
+  }
+}

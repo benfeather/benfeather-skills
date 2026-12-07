@@ -1,0 +1,128 @@
+import { expect, it } from 'vitest'
+
+import { godotArgs } from '../../src/core/godot-args.ts'
+import { execute } from '../../src/core/operations.ts'
+import '../../src/registry.ts'
+import { markProvidedDisplay } from '../../src/engine/provided-display.ts'
+import { displayPlan } from '../../src/engine/run-plan.ts'
+import type { Render } from '../../src/engine/visuals.ts'
+import { drawnProject, setEnv } from '../support/drawn-project.ts'
+import { isolation } from '../support/fixtures.ts'
+
+const desktop = { DISPLAY: ':0', WAYLAND_DISPLAY: 'wayland-0' }
+
+/** What the fake engine saw of its arguments and display under engine run with `input`. */
+async function shown(root: string, input: Readonly<Record<string, unknown>> = {}) {
+  const forward = ['--path', '.', '-s', 'res://shows_display.gd']
+  const result = await execute('engine run', { forward, ...input }, root)
+  expect(result.error).toBeNull()
+  const output = (result.data as { output: string }).output
+  return {
+    headless: /^args: .*--headless/mu.test(output),
+    wayland: /^args: .*--display-driver wayland/mu.test(output),
+    display: /^display: (.*)$/mu.exec(output)?.[1],
+  }
+}
+
+it('engine run is headless unless render or render run gives it a display', () => {
+  const plain = godotArgs(['--path', '.'])
+  const marked = markProvidedDisplay({ DISPLAY: ':7' })
+  const drawn = (render?: Render, env = {}) => displayPlan(plain, env, render)
+  expect(drawn(undefined, desktop)).toMatchObject({ godot: { headless: true }, render: 'headless' })
+  expect(drawn('headless', marked).godot.headless).toBe(true)
+  // --headless after the script's -- is the script's own argument, not Godot's.
+  expect(displayPlan(godotArgs(['-s', 'x.gd', '--', '--headless']), {}).godot.headless).toBe(true)
+  expect(displayPlan(godotArgs(['--headless', '--path', '.']), {}, 'software').render).toBe(
+    'headless',
+  )
+  expect(drawn('software', desktop)).toEqual({ godot: plain, render: 'software' })
+  expect(drawn('gpu', desktop)).toEqual({ godot: plain, render: 'gpu' })
+  expect(drawn(undefined, marked)).toEqual({ godot: plain, render: 'headless' })
+  // A marker left behind by a render run whose DISPLAY was since replaced marks nothing.
+  expect(drawn(undefined, { ...marked, DISPLAY: ':0' }).godot.headless).toBe(true)
+})
+
+it.skipIf(!isolation)(
+  "engine run runs headless by default, even with the desktop's display in its environment",
+  async () => {
+    const f = drawnProject()
+    setEnv(desktop)
+    expect((await shown(f.ws.root)).headless).toBe(true)
+  },
+  60_000,
+)
+
+it.skipIf(!isolation)(
+  "engine run's software render draws on a private Xvfb display, never the desktop's",
+  async () => {
+    const f = drawnProject()
+    setEnv(desktop)
+    expect(await shown(f.ws.root, { render: 'software' })).toEqual({
+      headless: false,
+      wayland: false,
+      display: ':99 none',
+    })
+  },
+  60_000,
+)
+
+it.skipIf(!isolation)(
+  "engine run inside render run draws on render run's display",
+  async () => {
+    const f = drawnProject()
+    const marked = await execute(
+      'render run',
+      { forward: ['sh', '-c', 'echo "marked: $DISPLAY $GODOT_DEV_DISPLAY"'] },
+      f.ws.root,
+    )
+    expect((marked.data as { output: string }).output).toContain('marked: :99 :99')
+    setEnv({ ...desktop, DISPLAY: ':99', GODOT_DEV_DISPLAY: ':99' })
+    expect(await shown(f.ws.root)).toEqual({
+      headless: false,
+      wayland: false,
+      display: ':99 wayland-0',
+    })
+  },
+  60_000,
+)
+
+it.skipIf(!isolation)(
+  "engine run's display wayland draws on a private Wayland display, Godot on its Wayland driver",
+  async () => {
+    const f = drawnProject()
+    setEnv(desktop)
+    expect(await shown(f.ws.root, { render: 'software', display: 'wayland' })).toEqual({
+      headless: false,
+      wayland: true,
+      display: expect.stringMatching(/^none \/.*\/wayland-9$/u) as unknown,
+    })
+  },
+  60_000,
+)
+
+it('display wayland on a run that draws nothing is refused, not run headless', async () => {
+  const f = drawnProject()
+  const forward = ['--path', '.', '-s', 'res://shows_display.gd']
+  for (const input of [{}, { render: 'headless' }]) {
+    const result = await execute('engine run', { forward, display: 'wayland', ...input }, f.ws.root)
+    expect(result.error).toMatchObject({ code: 'INVALID_ARGUMENT' })
+  }
+})
+
+it('an explicit GPU render stops at a software fallback and reports the renderer', async () => {
+  const f = drawnProject()
+  const line = 'OpenGL API 4.5 - Compatibility - Using Device: Mesa - llvmpipe'
+  const result = await execute(
+    'render run',
+    { mode: 'gpu', forward: ['sh', '-c', `echo '${line}'; exec sleep 30`], timeout: 5 },
+    f.ws.root,
+  )
+  expect(result.error).toMatchObject({ code: 'RENDERER_UNAVAILABLE' })
+  expect(result.error?.message).toContain(line)
+  const software = await execute(
+    'render run',
+    { mode: 'software', forward: ['sh', '-c', `echo '${line}'`], timeout: 5 },
+    f.ws.root,
+  )
+  expect(software.ok).toBe(true)
+})

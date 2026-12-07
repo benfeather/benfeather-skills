@@ -1,0 +1,33 @@
+{
+  "name": "godot-dev",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Runs any Godot 4 project's workflows: setup, checks, tests, scenarios, captures, the editor and its MCP bridge.",
+  "bin": {
+    "godot-dev": "src/cli.ts"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/extension.ts"
+  },
+  "scripts": {
+    "test": "bun --bun ../../node_modules/vitest/vitest.mjs run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "catalog:",
+    "@npgamedev/godot-mcp-server": "catalog:",
+    "citty": "catalog:",
+    "dev-runtime": "workspace:*",
+    "github-slugger": "2.0.0",
+    "oxfmt": "catalog:",
+    "remark-gfm": "catalog:",
+    "remark-parse": "catalog:",
+    "unified": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/bun": "catalog:",
+    "@types/mdast": "catalog:"
+  }
+}

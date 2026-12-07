@@ -1,0 +1,22 @@
+// A stage run as a scene command's runner leaves it, for tests of what the commands make of one.
+import type { ProcessResult } from 'dev-runtime'
+
+import type { Staged } from '../../src/scene/stage.ts'
+
+/**
+ * A stage run that ended as given: by default Godot exited 0, the runner wrote outcome and logged
+ * errors fail it.
+ */
+export function staged(
+  outcome: Readonly<Record<string, unknown>>,
+  result: Partial<ProcessResult> = {},
+  allowErrors = false,
+): Staged {
+  return {
+    result: { command: [], exitCode: 0, output: '', timedOut: false, log: null, ...result },
+    outcome,
+    render: 'software',
+    importCache: null,
+    allowErrors,
+  }
+}

@@ -1,0 +1,10 @@
+args: --path . -s res://drive.gd -- --local --port 25000 --seed 1 --auto-start
+Godot Engine v4.5.1.stable.official.f62fdbde1 - https://godotengine.org
+Vulkan 1.3.278 - Forward+ - Using Device #0: Mesa - llvmpipe (LLVM 18.1.8, 256 bits)
+
+Scenario: res://.tmp/window_probe.gd starts
+Scenario: debug auto_start()
+Scenario: a hitch of 16590 ms, at 21.4 s
+Scenario: a hitch of 27914 ms, at 52.0 s
+Scenario: a hitch of 100866 ms, at 332.8 s
+Scenario: a hitch of 93392 ms, at 515.8 s

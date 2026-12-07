@@ -1,0 +1,118 @@
+// merge check's repositories: a main checkout and a locked agent worktree outside it, as under
+// ~/.t3/worktrees/.
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { type Result, git } from 'dev-runtime'
+
+import { fakes, stopEditors, type Fakes } from './fakes.ts'
+import { fixture } from './fixtures.ts'
+import { inProcess } from './in-process.ts'
+
+/** Undoes each repos() on the test's end, newest first. */
+export const cleanup: (() => void)[] = []
+
+export interface Repos {
+  readonly root: string
+  readonly wt: string
+  readonly into: string
+  readonly f: Readonly<Fakes>
+  readonly env: (extra?: Readonly<Record<string, string>>) => Record<string, string | undefined>
+}
+
+/** The parts of merge check's report these tests read. */
+export interface MergeData {
+  update: { state: string; from: string; to: string; target: string } | null
+  checked: string | null
+  jobs: readonly string[]
+  evidence: readonly { item: string; kind: string; copiedTo: string }[]
+}
+
+/** A main checkout and a locked agent worktree on branch agent, set up as merge check needs. */
+export function repos(): Repos {
+  const f = fakes()
+  const repo = fixture({
+    'project.godot': 'config_version=5\n',
+    'game/a.gd': 'extends Node\n',
+  })
+  const root = repo.ws.root
+  cleanup.push(f.close, repo.close, () => {
+    stopEditors(root)
+  })
+  // The godot-dev merge runs in the worktree, for its gate, its GUT tests and its scenarios: logs
+  // its arguments. The gate exits FAKE_GATE_EXIT and the scenarios FAKE_SMOKE_EXIT; each first
+  // runs FAKE_GATE_DOES, FAKE_TEST_DOES or FAKE_SMOKE_DOES, a shell command, in the worktree,
+  // failing when it does. merge-tests runs through the real CLI given REAL_GODOT_DEV, prints
+  // FAKE_TEST_RESULT and fails given that, and else passes having picked no test.
+  repo.write(
+    'godot-dev',
+    [
+      '#!/bin/sh',
+      'echo "$*" >> "$FAKE_GATE_LOG"',
+      'case "$1" in',
+      '  verify) does=$FAKE_GATE_DOES; code=${FAKE_GATE_EXIT:-0} ;;',
+      '  scenario) does=$FAKE_SMOKE_DOES; code=${FAKE_SMOKE_EXIT:-0} ;;',
+      '  merge-tests)',
+      '    [ -n "$FAKE_TEST_RESULT" ] && { echo "$FAKE_TEST_RESULT"; exit 1; }',
+      '    [ -n "$REAL_GODOT_DEV" ] && exec $REAL_GODOT_DEV "$@"',
+      '    does=$FAKE_TEST_DOES; code=0',
+      `    echo '${JSON.stringify({ version: 1, ok: true, operation: 'merge-tests', jobId: null, data: { tests: [], reason: 'the stand-in picks none' }, error: null })}' ;;`,
+      'esac',
+      '[ -z "$does" ] || sh -c "$does" || exit 1',
+      'exit "$code"',
+      '',
+    ].join('\n'),
+  )
+  chmodSync(join(root, 'godot-dev'), 0o755)
+  // Merge is an extension the profile turns on, so a CLI run in the checkout has it too.
+  const profile = JSON.parse(readFileSync(join(root, 'godot-dev.json'), 'utf8')) as object
+  repo.write('godot-dev.json', JSON.stringify({ ...profile, extensions: ['godot-dev/merge'] }))
+  git(root, ['add', 'godot-dev', 'godot-dev.json'])
+  git(root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'Fake gate'])
+  const into = git(root, ['branch', '--show-current'])
+  const wt = join(f.dir, 'worktrees/agent')
+  git(root, ['worktree', 'add', '-q', '-b', 'agent', wt])
+  git(root, ['worktree', 'lock', wt])
+  // Set up, as merge requires: no LFS pointers, and an import cache.
+  mkdirSync(join(wt, '.godot'))
+  const gate = { FAKE_GATE_LOG: join(f.dir, 'verify.log'), GODOT_DEV_SELF: join(wt, 'godot-dev') }
+  return { root, wt, into, f, env: (extra) => f.env({ ...gate, ...extra }) }
+}
+
+export function commit(dir: string, path: string, text: string, message = `Change ${path}`): void {
+  mkdirSync(join(dir, path, '..'), { recursive: true })
+  writeFileSync(join(dir, path), text)
+  git(dir, ['add', path])
+  git(dir, ['commit', '-qm', message])
+}
+
+/** Commits on the main checkout's branch, as another landing would. */
+export function land(r: Repos, path: string, text: string): void {
+  commit(r.root, path, text)
+}
+
+/**
+ * Checks branch agent (or input's branch) for landing on the main checkout's branch, with `extra`
+ * in its environment; a variable given as undefined is left out of it.
+ */
+export const merge = (
+  r: Repos,
+  input: Readonly<Record<string, unknown>> = {},
+  extra: Readonly<Record<string, string | undefined>> = {},
+): Promise<Result> => {
+  const set = Object.fromEntries(
+    Object.entries(extra).flatMap(([name, value]) => (value === undefined ? [] : [[name, value]])),
+  )
+  return inProcess(
+    r.root,
+    'merge check',
+    { branch: 'agent', ...input },
+    { ...r.env(set), ...extra },
+  )
+}
+/** Each run of the worktree's godot-dev but its GUT step, as its arguments. */
+export const gateRuns = (r: Repos): string[] => {
+  const log = join(r.f.dir, 'verify.log')
+  const runs = existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []
+  return runs.filter((run) => !run.startsWith('merge-tests '))
+}

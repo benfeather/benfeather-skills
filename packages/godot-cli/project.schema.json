@@ -1,0 +1,385 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "default": 1,
+      "type": "number",
+      "const": 1
+    },
+    "devShell": {
+      "default": "auto",
+      "description": "Whether operations that run the project's tools (Godot, the formatter, the linter) enter its Nix dev shell: nix always, none never, auto when devShellFlake holds a flake.nix. Default auto.",
+      "type": "string",
+      "enum": ["auto", "nix", "none"]
+    },
+    "devShellFlake": {
+      "description": "The folder holding the project's flake.nix, relative to the root. A flake in its own folder keeps Nix from copying every tracked file (LFS assets included) to the store on each entry. Default nix when nix/flake.nix exists, else the root.",
+      "type": "string"
+    },
+    "engine": {
+      "default": {
+        "executable": "godot",
+        "minimumVersion": "4.5.0",
+        "environment": {},
+        "memoryGB": 4,
+        "headlessClaimGB": 3,
+        "memoryFloorGB": 4
+      },
+      "type": "object",
+      "properties": {
+        "executable": {
+          "default": "godot",
+          "type": "string"
+        },
+        "minimumVersion": {
+          "default": "4.5.0",
+          "type": "string"
+        },
+        "environment": {
+          "default": {},
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "slots": {
+          "description": "How many Godot processes every checkout of this repository on the machine may run at once, together: tests, scenario copies, renders, imports, engine runs and the editor each take a slot a process and wait for one when none is free; Waiters are served first come, first served, so a launch needing several slots is not starved by single ones; a launch inside another's admission (DEV_RUNTIME_ADMISSION) takes what its parent holds, and the slots it lacks only when free, failing RESOURCE_BUSY at once otherwise. Each checkout admits by its own profile's size, so checkouts whose profiles differ share the pool unevenly. GODOT_DEV_SLOTS overrides it for one run. Default: half the machine's cores, at least 2.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256
+        },
+        "memoryGB": {
+          "default": 4,
+          "description": "The resident memory in GB one Godot process may hold: tests, scenario copies, sweeps, engine runs and the editor. A watchdog measures each run's processes every 250 ms and stops a run with one over it, or all over it times the copies, failing MEMORY_LIMIT; on Linux with a systemd user manager the run also goes in a scope whose MemoryMax, a quarter higher, the kernel enforces without swap. Render run's and network run's own commands run under no cap, each claiming one engine, while each godot-dev launch inside them is capped as its own. A scenario recipe's memoryGB takes its place for that scenario's copies, and GODOT_DEV_MEMORY_GB overrides both for one run; 0 turns it off. Each capped run claims what it is expected to hold of the machine's engine memory while it runs (RAM less 4 GB, or GODOT_DEV_MEMORY_BUDGET_GB), waiting its turn when the claims would not fit: engine.headlessClaimGB a headless process, a scenario's recent peak with a quarter's headroom, a drawn process its whole limit; the limit stays what stops it. Default 4: a GUT run of every test peaked at 2.4 GB, a headless scenario copy at 1 GB, and a runaway copy reached 9 GB in 45 s.",
+          "type": "number",
+          "minimum": 0
+        },
+        "headlessClaimGB": {
+          "default": 3,
+          "description": "The memory in GB a headless Godot process (a GUT run, a headless engine run or sweep, a headless scenario copy with no recent peak) claims of the machine's engine memory while it runs: what it is expected to hold, not its limit (engine.memoryGB), which still stops it. A scenario with recent plays claims its peak a process a quarter higher instead, rounded up to half a GB; a drawn process claims its whole limit until it has plays. Never more than the limit. Default 3: headless scenario copies peaked at 2.2 to 2.8 GB over 54 runs, a GUT run of every test at 2.4 GB.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "memoryFloorGB": {
+          "default": 4,
+          "description": "The memory available (MemAvailable) in GB an engine run (scenario run, test, verify and the other engine operations) needs to start, rather than start a run the machine can only feed by swapping. Under it a launch waits for memory to free, holding no engine slots, as long as a slot wait (90 s, or 5 minutes in a job), then fails LOW_MEMORY, retryable; a launch inside a capped engine run fails so at once. While a run holds more than its claim (engine.headlessClaimGB, a scenario's learned peak), the watchdog stops it LOW_MEMORY, retryable, when the machine's MemAvailable falls under it. A floor over the machine's RAM fails MEMORY_FLOOR_UNREACHABLE. 0 turns it off; GODOT_DEV_MEMORY_FLOOR_GB sets it for one run. Default 4.",
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "format": {
+      "default": {
+        "gdscript": ["gdformat"],
+        "lint": ["gdlint"],
+        "sortJson": false
+      },
+      "type": "object",
+      "properties": {
+        "gdscript": {
+          "default": ["gdformat"],
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "lint": {
+          "default": ["gdlint"],
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sortJson": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "policies": {
+      "default": {
+        "names": false,
+        "links": true,
+        "assets": true
+      },
+      "type": "object",
+      "properties": {
+        "names": {
+          "default": false,
+          "type": "boolean"
+        },
+        "links": {
+          "default": true,
+          "description": "Run the Markdown link check during verify.",
+          "type": "boolean"
+        },
+        "assets": {
+          "default": true,
+          "description": "Run the 3D texture import audit during verify.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "tests": {
+      "default": {
+        "directory": "tests",
+        "suffix": "_test.gd",
+        "testBudget": 30,
+        "shards": 4
+      },
+      "type": "object",
+      "properties": {
+        "directory": {
+          "default": "tests",
+          "description": "The folder whose GUT tests, at any depth, `test` runs. Default tests.",
+          "type": "string"
+        },
+        "suffix": {
+          "default": "_test.gd",
+          "description": "The ending of a test file's name. Default _test.gd.",
+          "type": "string"
+        },
+        "testBudget": {
+          "default": 30,
+          "description": "The seconds of wall time one GUT test function may take, from GUT starting it to its next (its before_each and after_each, and its script's after_all after the last; a script's before_all is its own): a test function past it stops the run, which fails naming it. Default 30.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "shards": {
+          "default": 4,
+          "description": "The most GUT processes one run splits its test files across, played at once, each a shard of at least 10 files in its own private project, engine slot and memory claim; no more than the machine's Godot pool and engine memory budget hold, whatever is free, as a shard the machine can't start yet queues like any launch; one process inside an engine slot or memory claim the run inherits. Shards are balanced by each file's recent seconds (.tmp/godot-dev/gut-times.jsonl in the main checkout). 1 plays every run in one process. Default 4.",
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "command": {
+          "description": "A test runner to run in place of GUT: {project} is the job-private project's path, {toolkit} this toolkit's and the element {names} the tests named.",
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "scenarios": {
+      "type": "object",
+      "properties": {
+        "manifest": {
+          "type": "string"
+        },
+        "runner": {
+          "type": "string"
+        },
+        "hostReadyPattern": {
+          "default": "Hosting",
+          "type": "string"
+        },
+        "commonArgs": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "portFlag": {
+          "default": "--port",
+          "type": "string"
+        },
+        "peersFlag": {
+          "type": "string"
+        },
+        "roleEnvironment": {
+          "default": "GODOT_DEV_ROLE",
+          "description": "The environment variable that gives each copy of a scenario run its role: host, client, or early for each extra client that joins first. A driver reads it to play its copy's part. Default GODOT_DEV_ROLE.",
+          "type": "string"
+        },
+        "suites": {
+          "default": {},
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "smokeWhen": {
+          "default": ["**"],
+          "description": "Globs of the paths whose change makes merge play the whole smoke suite, as affected-scenario discovery can't see what they reach: the main scene, the autoloads, networking and spawning, the scenarios and the tools. A branch changing none of them plays the scenarios scenario affected names for its diff, or none when it names none (a docs-only branch). Default ['**']: every branch plays the suite.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "checkBudget": {
+          "default": 30,
+          "description": "The seconds of wall time a check scenario's run may take, counted from the host's ready line (from launch for a run played alone), so a start the machine's load slows isn't billed to it, as a check must not take minutes: its copies are stopped there and the run fails, saying to play it faster (--speed 8, a timer shortened through the game's debug commands) or mark its recipe a sweep. A sweep, or a run given --timeout or --out, isn't held to it. Default 30.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "shotBudget": {
+          "default": 90,
+          "description": "The seconds of wall time a run of a shot scenario (a recipe marked shots, not sweep) may take, as a drawn run holds the machine's GPU while it plays and every other drawn run waits: its copies are stopped there and the run fails, saying to split it or play it faster. A sweep, a recording (--video) or a run given --timeout isn't held to it. Default 90.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "pacing": {
+          "description": "Play scenarios faster than real time. A recipe played alone, neither timed nor realTime, with no fixedFps of its own, steps its copy with Godot's --fixed-fps: drawnFps when it draws, headlessFps headless. Each frame then plays 1/fps s of game time however long it takes, so the game and its driver must keep time by the game's clock, not the wall clock. Default: none, every recipe at real time unless its own fixedFps steps it.",
+          "type": "object",
+          "properties": {
+            "drawnFps": {
+              "default": 20,
+              "description": "The --fixed-fps a drawn run of a recipe played alone steps at. Keep it under the frame rate the card draws the game at: stepped above it, game time runs slower than real time. Default 20.",
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 1000
+            },
+            "headlessFps": {
+              "default": 60,
+              "description": "The --fixed-fps a headless run of a recipe played alone steps at, its physics rate as a rule. Default 60.",
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 1000
+            },
+            "speedFlag": {
+              "description": "The game option that plays every copy K times faster than real time (--speed K), its time scale and physics rate raised together. Given, a recipe the pipeline plays (not a sweep) with copies over a network must pass it in its args, or say realTime: true, else the manifest fails SCENARIO_INVALID. Default: none, and no such rule.",
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "seedPattern": {
+          "description": "A regular expression a copy logs with the seed it played, the number its first group, so a run whose options pin no seed shows it in its tally and a failure says how to replay it. Default: none, no seed shown.",
+          "type": "string"
+        },
+        "seedFlag": {
+          "default": "--seed",
+          "description": "The game option that pins the seed: scenario run passes its --seed N to the game as this option and N, after the recipe's own options. A run given --seed, or whose recipe passes this option, shows no seed. Default --seed.",
+          "type": "string"
+        },
+        "outFlag": {
+          "default": "--out",
+          "description": "The game option scenario run passes its shot folder as (--out DIR, or the default .tmp/scenarios/NAME/STAMP/), after the recipe's own options. Default --out.",
+          "type": "string"
+        }
+      },
+      "required": ["manifest", "runner"],
+      "additionalProperties": false
+    },
+    "extensions": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "jobs": {
+      "default": {
+        "keep": 20,
+        "prune": true,
+        "adoptedDays": 14,
+        "maxGB": 8,
+        "evidenceDays": 14
+      },
+      "description": "Retention of job folders under .tmp/godot-dev/jobs/ and evidence under .tmp/evidence/.",
+      "type": "object",
+      "properties": {
+        "keep": {
+          "default": 20,
+          "description": "How many of the newest jobs of each operation to keep; older finished jobs that no evidence pins are removed when a job starts. Default 20.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "prune": {
+          "default": true,
+          "description": "Whether to remove old jobs and evidence copies at all; false keeps every one, as GODOT_DEV_KEEP_JOBS=1 does for one run. Default true.",
+          "type": "boolean"
+        },
+        "adoptedDays": {
+          "default": 14,
+          "description": "How many days to keep the jobs merge and worktree remove copy from a removed worktree, which keep does not count. Default 14.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "maxGB": {
+          "default": 8,
+          "description": "The job store's size cap in GB (apparent size), which merge and job prune enforce by removing the oldest finished jobs first, never a running or evidence-pinned one or this checkout's newest of an operation. Default 8: about 4 days of the main checkout's adopted jobs at November 2026's rate, well inside disk.warnGB.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "evidenceDays": {
+          "default": 14,
+          "description": "How many days merge and job prune keep a copy under .tmp/evidence/ (merge's --evidence), counted from its newest change. Default 14, as adoptedDays: ticket comments and PRs cite these paths while their work is live.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "disk": {
+      "default": {
+        "warnGB": 20,
+        "floorGB": 3
+      },
+      "description": "Free disk space thresholds.",
+      "type": "object",
+      "properties": {
+        "warnGB": {
+          "default": 20,
+          "description": "Free disk space in GB under which doctor warns and names what uses it. Default 20: a worktree takes 2 to 6 GB and a run up to 2 GB, so several agents fill it within a session.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "floorGB": {
+          "default": 3,
+          "description": "Free disk space in GB under which scenario run, test and verify fail LOW_DISK before starting, rather than failing half-written. Default 3: the largest run seen wrote 1.9 GB.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "sweep": {
+      "type": "object",
+      "properties": {
+        "script": {
+          "type": "string"
+        }
+      },
+      "required": ["script"],
+      "additionalProperties": false
+    },
+    "editor": {
+      "default": {
+        "mainCheckoutOnly": false
+      },
+      "type": "object",
+      "properties": {
+        "mainCheckoutOnly": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

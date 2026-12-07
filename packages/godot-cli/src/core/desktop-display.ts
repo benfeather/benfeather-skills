@@ -1,0 +1,94 @@
+import { readdirSync, readFileSync, statSync, type Stats } from 'node:fs'
+import { createConnection } from 'node:net'
+import { dirname, join } from 'node:path'
+
+/** A socket file found in a folder, with its stat. */
+type Socket = Readonly<{ name: string; stat: Stats }>
+
+// How long a socket may take to accept: a live compositor accepts at once.
+const CONNECT_MS = 1_000
+
+/** The sockets in `folder` whose names `pattern` matches, each with its stat; none if it's gone. */
+function socketsIn(folder: string, pattern: RegExp): Socket[] {
+  let names: string[]
+  try {
+    names = readdirSync(folder)
+  } catch {
+    return []
+  }
+  return names
+    .filter((name) => pattern.test(name))
+    .map((name) => ({ name, stat: statSync(join(folder, name), { throwIfNoEntry: false }) }))
+    .filter((entry): entry is Socket => entry.stat?.isSocket() === true)
+}
+
+/** Whether something listens on the socket at `path`: a compositor that died leaves its file. */
+function accepts(path: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = createConnection(path)
+    const settle = (live: boolean) => {
+      socket.destroy()
+      resolve(live)
+    }
+    socket.once('connect', () => {
+      settle(true)
+    })
+    socket.once('error', () => {
+      settle(false)
+    })
+    socket.setTimeout(CONNECT_MS, () => {
+      settle(false)
+    })
+  })
+}
+
+/**
+ * Whether X display `number` is an Xvfb's, as its lock file names the server's pid. Under a /proc
+ * mounted hidepid, another user's Xvfb can't be read, so it counts as a desktop.
+ */
+function virtual(x11: string, number: number): boolean {
+  try {
+    const pid = readFileSync(join(dirname(x11), `.X${number}-lock`), 'utf8').trim()
+    return readFileSync(`/proc/${pid}/comm`, 'utf8').trim() === 'Xvfb'
+  } catch {
+    return false
+  }
+}
+
+/** The first of `names` in `folder` whose socket accepts a connection, if any. */
+async function firstLive(folder: string, names: readonly string[]): Promise<string | undefined> {
+  for (const name of names) if (await accepts(join(folder, name))) return name
+  return undefined
+}
+
+/**
+ * The desktop session's display, found from its sockets, for a caller whose environment names none
+ * (an agent's shell or an MCP server started outside the session): the newest Wayland socket in the
+ * runtime folder that accepts a connection, as a compositor started later replaces an older
+ * session's, else the lowest X display that accepts and no Xvfb holds (godot-dev's private displays
+ * are Xvfb's). The X fallback sets no XAUTHORITY: a plain X session's default `~/.Xauthority`
+ * applies, and an Xwayland desktop is reached through its Wayland socket first.
+ *
+ * @param runtime - The session's XDG_RUNTIME_DIR
+ * @param x11 - The folder holding X's sockets; X's lock files sit in its parent
+ * @returns The variables that select it, or none when no display is there
+ */
+export async function desktopDisplay(
+  runtime: string,
+  x11 = '/tmp/.X11-unix',
+): Promise<Readonly<Record<string, string>>> {
+  const newestFirst = socketsIn(runtime, /^wayland-\d+$/u)
+    .toSorted((a, b) => b.stat.mtimeMs - a.stat.mtimeMs)
+    .map((socket) => socket.name)
+  const wayland = await firstLive(runtime, newestFirst)
+  if (wayland !== undefined) return { XDG_RUNTIME_DIR: runtime, WAYLAND_DISPLAY: wayland }
+  const lowestFirst = socketsIn(x11, /^X\d+$/u)
+    .map((socket) => Number(socket.name.slice(1)))
+    .filter((number) => !virtual(x11, number))
+    .toSorted((a, b) => a - b)
+  const x = await firstLive(
+    x11,
+    lowestFirst.map((number) => `X${number}`),
+  )
+  return x === undefined ? {} : { DISPLAY: `:${x.slice(1)}` }
+}
