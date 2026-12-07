@@ -1,0 +1,5 @@
+interface:
+  display_name: 'Start'
+  short_description: "Entry point to Ben's workflow"
+policy:
+  allow_implicit_invocation: false

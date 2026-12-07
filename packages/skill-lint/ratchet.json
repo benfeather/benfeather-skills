@@ -66,9 +66,6 @@
     "unslop-31": ["leverage", "leverage", "leverage"],
     "unslop-33": ["e.g.", "e.g.", "e.g."]
   },
-  "no-prose": {
-    "relative-links": ["SKILL.md -> ../start/references/playbooks/eval.md"]
-  },
   "orchestrator": {
     "unslop-26": ["harness"]
   },
@@ -90,55 +87,6 @@
   },
   "setup": {
     "unslop-33": ["etc.", "e.g."]
-  },
-  "start": {
-    "harness-names": ["subagent_type", "subagent_type", "run_in_background", "Task tool"],
-    "model-names": [
-      "Opus",
-      "claude-opus-5-5-xhigh-fast",
-      "claude-opus-5-5-high-fast",
-      "claude-fable-5-2-high",
-      "claude-opus-5-5-high-fast",
-      "gemini-4-neon-xhigh",
-      "Fable",
-      "Opus",
-      "claude-opus-5-5-high-fast",
-      "gemini-4-neon-xhigh",
-      "Opus",
-      "Gemini",
-      "claude-opus-5-5-xhigh-fast",
-      "claude-opus-5-5-medium-fast",
-      "claude-opus-5-5-xhigh-fast",
-      "claude-opus-5-5-xhigh-fast",
-      "claude-opus-5-5-xhigh-fast",
-      "claude-opus-5-5-xhigh-fast"
-    ],
-    "skill-md-size": ["SKILL.md"],
-    "unslop-13": ["—", "—"],
-    "unslop-33": [
-      "→",
-      "→",
-      "→",
-      "→",
-      "→",
-      "→",
-      "→",
-      "→",
-      "→",
-      "→",
-      "→",
-      "→",
-      "→",
-      "→",
-      "→",
-      "→",
-      "→",
-      "→",
-      "→",
-      "→",
-      "→",
-      "→"
-    ]
   },
   "tdd": {
     "harness-names": ["Skill tool"],
