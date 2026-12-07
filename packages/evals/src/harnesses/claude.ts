@@ -1,6 +1,12 @@
 import type { Harness } from '../harness.ts'
 import { parseClaudeTranscript } from './claude-transcript.ts'
 
+/**
+ * Turns off the skills Claude Code bundles, so the condition's are the only ones, and every
+ * MCP server, including any a wrapper script passes with `--mcp-config`.
+ */
+const SETTINGS = `${JSON.stringify({ disableBundledSkills: true, allowedMcpServers: [] }, undefined, 2)}\n`
+
 /** Claude Code, driven through `claude -p`. */
 export const claude: Harness = {
   name: 'claude',
@@ -10,7 +16,7 @@ export const claude: Harness = {
     configDir: '.claude',
     skillsDir: '.claude/skills',
     instructionsFile: '.claude/CLAUDE.md',
-    files: {},
+    files: { '.claude/settings.json': SETTINGS },
   },
   // A fresh config dir has no login: the keychain entry is keyed to the dir.
   credentialVars: ['CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_API_KEY'],

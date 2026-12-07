@@ -20,7 +20,7 @@ async function transcript(name: string): Promise<string> {
 }
 
 describe('claude.parseTranscript', () => {
-  it('reads turns, tokens, cost and the skills the session started with', async () => {
+  it('reads turns, tokens, cost and the skills and MCP servers the session started with', async () => {
     const parsed = claude.parseTranscript(
       await transcript('claude.jsonl'),
       join(HOME, claude.home.skillsDir),
@@ -31,6 +31,7 @@ describe('claude.parseTranscript', () => {
       costUsd: 0.0123,
       tokens: { input: 12, output: 345, cacheRead: 6789, cacheWrite: 1011 },
       visibleSkills: ['shell-style'],
+      mcpServers: ['context7'],
     })
   })
 
@@ -59,7 +60,10 @@ describe('claude.parseTranscript', () => {
       '{"type":"result","subtype":"success","is_error":true,"num_turns":1,"total_cost_usd":0,' +
       '"usage":{"input_tokens":0,"output_tokens":0,"cache_read_input_tokens":0,"cache_creation_input_tokens":0},' +
       '"result":"Not logged in"}'
-    expect(claude.parseTranscript(notLoggedIn, '').visibleSkills).toBeNull()
+    expect(claude.parseTranscript(notLoggedIn, '')).toMatchObject({
+      visibleSkills: null,
+      mcpServers: null,
+    })
   })
 })
 

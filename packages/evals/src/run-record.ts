@@ -40,6 +40,8 @@ export interface RunRecord {
   readonly costUsd: number | null
   /** The skills the harness reported loading at start, or null when it doesn't say. */
   readonly visibleSkills: readonly string[] | null
+  /** The MCP servers the harness reported loading at start, or null when it doesn't say. */
+  readonly mcpServers: readonly string[] | null
 }
 
 /** Everything a run folder holds. */

@@ -24,6 +24,8 @@ export interface Transcript {
   readonly costUsd: number | null
   /** The skills the harness said it loaded at start, or null when it doesn't say. */
   readonly visibleSkills: readonly string[] | null
+  /** The MCP servers the harness said it loaded at start, or null when it doesn't say. */
+  readonly mcpServers: readonly string[] | null
   readonly toolCalls: readonly ToolCall[]
 }
 
@@ -34,6 +36,7 @@ export const EMPTY_TRANSCRIPT: Transcript = {
   tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
   costUsd: null,
   visibleSkills: null,
+  mcpServers: null,
   toolCalls: [],
 }
 

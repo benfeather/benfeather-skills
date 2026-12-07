@@ -8,6 +8,7 @@ const INIT = z.object({
   type: z.literal('system'),
   subtype: z.literal('init'),
   skills: z.array(z.string()),
+  mcp_servers: z.array(z.object({ name: z.string() })),
 })
 
 const TOOL_USE = z.object({
@@ -79,7 +80,10 @@ export function parseClaudeTranscript(text: string, skillsRoot: string): Transcr
   const init = events.map((event) => INIT.safeParse(event)).find(({ success }) => success)
   const result = events.map((event) => RESULT.safeParse(event)).findLast(({ success }) => success)
   const visibleSkills = init?.data?.skills ?? null
-  if (result?.data === undefined) return { ...EMPTY_TRANSCRIPT, visibleSkills, toolCalls }
+  const mcpServers = init?.data?.mcp_servers.map(({ name }) => name) ?? null
+  if (result?.data === undefined) {
+    return { ...EMPTY_TRANSCRIPT, visibleSkills, mcpServers, toolCalls }
+  }
   const { num_turns: turns, total_cost_usd: costUsd, usage } = result.data
   return {
     completed: true,
@@ -92,6 +96,7 @@ export function parseClaudeTranscript(text: string, skillsRoot: string): Transcr
       cacheWrite: usage.cache_creation_input_tokens,
     },
     visibleSkills,
+    mcpServers,
     toolCalls,
   }
 }
