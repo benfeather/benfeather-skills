@@ -10,8 +10,12 @@ import {
   type Machine,
   type Run,
   type Workspace,
-} from 'engine-runtime'
-import { fakeMachine, heldLaunch, type FakeMachineOptions } from 'engine-runtime/testing'
+} from '@benfeather-skills/engine-runtime'
+import {
+  fakeMachine,
+  heldLaunch,
+  type FakeMachineOptions,
+} from '@benfeather-skills/engine-runtime/testing'
 
 import { blenderCaller, blenderPool } from '../src/limits.ts'
 

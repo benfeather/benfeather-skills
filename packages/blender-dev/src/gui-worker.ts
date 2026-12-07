@@ -17,7 +17,7 @@ import {
   type Admission,
   type Machine,
   type ProcessResult,
-} from 'engine-runtime'
+} from '@benfeather-skills/engine-runtime'
 
 import { pythonDir } from './blender.ts'
 import { checkout } from './checkout.ts'

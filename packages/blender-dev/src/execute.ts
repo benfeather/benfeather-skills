@@ -4,7 +4,7 @@
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-import { asToolError, type Result, type Workspace } from 'engine-runtime'
+import { asToolError, type Result, type Workspace } from '@benfeather-skills/engine-runtime'
 
 import type { Command } from './args.ts'
 import { pythonDir } from './blender.ts'

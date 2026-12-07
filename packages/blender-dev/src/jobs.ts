@@ -16,7 +16,7 @@ import {
   unsettled,
   type JobRecord,
   type Workspace,
-} from 'engine-runtime'
+} from '@benfeather-skills/engine-runtime'
 
 import { parseCommand } from './args.ts'
 import type { Session } from './execute.ts'

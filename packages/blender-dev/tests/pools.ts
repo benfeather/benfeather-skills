@@ -1,6 +1,6 @@
 // Each test takes engine slots and the GPU lease in pools of its own (GODOT_DEV_SLOTS_DIR), never
 // the machine's nor another test's, and keeps loose runs' jobs in a cache of its own (XDG_CACHE_HOME).
-import { isolateTests } from 'engine-runtime/testing'
+import { isolateTests } from '@benfeather-skills/engine-runtime/testing'
 import { afterAll, afterEach, beforeEach } from 'vitest'
 
 delete process.env['DEV_RUNTIME_ADMISSION']

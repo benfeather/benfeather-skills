@@ -20,7 +20,7 @@
         "blender-dev": "src/cli.ts",
       },
       "dependencies": {
-        "engine-runtime": "workspace:*",
+        "@benfeather-skills/engine-runtime": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "catalog:",
@@ -30,7 +30,7 @@
       },
     },
     "packages/engine-runtime": {
-      "name": "engine-runtime",
+      "name": "@benfeather-skills/engine-runtime",
       "version": "0.0.0",
       "dependencies": {
         "zod": "catalog:",
@@ -87,6 +87,8 @@
     "@babel/types": ["@babel/types@7.29.17", "", { "dependencies": { "@babel/helper-string-parser": "^7.29.17", "@babel/helper-validator-identifier": "^7.29.17" } }, "sha512-kzo3lZUbI0gARA4QvhmOTH/aws2SrZ880ECQRIjPPSrdfBM0bZCkj1U7UN2fB0GNeXayqCiLVXa2+1jAhn377Q=="],
 
     "@bcoe/v8-coverage": ["@bcoe/v8-coverage@1.0.2", "", {}, "sha512-6zABk/ECA/QYSCQ1NGiVwwbQerUCZ+TQbp64Q3AgmfNvurHH0j8TtXa1qbShXA6qqkpAj4V5W8pP6mLe1mcMqA=="],
+
+    "@benfeather-skills/engine-runtime": ["@benfeather-skills/engine-runtime@workspace:packages/engine-runtime"],
 
     "@benfeather-skills/skill-lint": ["@benfeather-skills/skill-lint@workspace:packages/skill-lint"],
 
@@ -367,8 +369,6 @@
     "deep-is": ["deep-is@0.1.4", "", {}, "sha512-oIPzksmTg4/MriiaYGO+okXDT7ztn/w3Eptv/+gSIdMdKsJo0u4CfYNFJPy+4SKMuCqGw2wxnA+URMg3t8a/bQ=="],
 
     "detect-libc": ["detect-libc@2.1.2", "", {}, "sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ=="],
-
-    "engine-runtime": ["engine-runtime@workspace:packages/engine-runtime"],
 
     "es-module-lexer": ["es-module-lexer@2.3.2", "", {}, "sha512-poHGpORABojJJucnV9KbOavETW8lBVnphkW77ER5/BQ5Fz7oXSoCNek7IH3vR5nRjdsEz926ibFYX8KtLQmdyw=="],
 

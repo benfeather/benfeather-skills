@@ -7,7 +7,7 @@
 
 import { closeSync, openSync } from 'node:fs'
 
-import { ToolError } from 'engine-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 
 /** How long Xvfb has to name its display. */
 const startMs = 10_000

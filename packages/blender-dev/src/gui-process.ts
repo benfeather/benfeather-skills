@@ -5,7 +5,13 @@ import { spawn, type SpawnOptions } from 'node:child_process'
 import { closeSync, existsSync, mkdirSync, openSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 
-import { alive, readJson, scopeSupport, ToolError, type Workspace } from 'engine-runtime'
+import {
+  alive,
+  readJson,
+  scopeSupport,
+  ToolError,
+  type Workspace,
+} from '@benfeather-skills/engine-runtime'
 
 import type { Session } from './execute.ts'
 import { disown, ownedOn, type OwnedGui } from './gui-owned.ts'

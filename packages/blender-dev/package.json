@@ -14,7 +14,7 @@
     "python": "scripts/check-python.sh"
   },
   "dependencies": {
-    "engine-runtime": "workspace:*"
+    "@benfeather-skills/engine-runtime": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "catalog:",

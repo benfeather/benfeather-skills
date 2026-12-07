@@ -6,7 +6,7 @@ import { mkdirSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-import { git, gitPlace, type Workspace } from 'engine-runtime'
+import { git, gitPlace, type Workspace } from '@benfeather-skills/engine-runtime'
 
 /** The folder of a checkout's blender-dev state: its jobs and run logs. */
 const stateOf = (root: string) => join(root, '.tmp', 'blender-dev')

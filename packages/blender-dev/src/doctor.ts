@@ -11,7 +11,7 @@ import {
   scopeSupport,
   unsettled,
   type Workspace,
-} from 'engine-runtime'
+} from '@benfeather-skills/engine-runtime'
 
 import { findBlender, pythonDir } from './blender.ts'
 import type { Session } from './execute.ts'

@@ -4,7 +4,13 @@
 
 import { join } from 'node:path'
 
-import { atomicJson, gigabytes, readJson, type ProcessResult, type Workspace } from 'engine-runtime'
+import {
+  atomicJson,
+  gigabytes,
+  readJson,
+  type ProcessResult,
+  type Workspace,
+} from '@benfeather-skills/engine-runtime'
 
 import type { RunRequest } from './runs.ts'
 

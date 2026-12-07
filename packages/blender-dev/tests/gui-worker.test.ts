@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { gib, memoryPool, poolStatus } from 'engine-runtime'
+import { gib, memoryPool, poolStatus } from '@benfeather-skills/engine-runtime'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { GuiRequest } from '../src/gui-request.ts'

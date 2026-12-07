@@ -1,4 +1,4 @@
-import { processIdentity } from 'engine-runtime'
+import { processIdentity } from '@benfeather-skills/engine-runtime'
 import { describe, expect, it } from 'vitest'
 
 import { checkout } from '../src/checkout.ts'

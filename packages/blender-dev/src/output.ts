@@ -1,7 +1,7 @@
 // How a result reads on a terminal: a run's own output, then a line of what it took; a failure's
 // code and message; anything else as indented JSON.
 
-import type { Result } from 'engine-runtime'
+import type { Result } from '@benfeather-skills/engine-runtime'
 
 import type { RunReport } from './runs.ts'
 

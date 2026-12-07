@@ -1,6 +1,6 @@
 # engine-runtime
 
-The machine's engine controls, shared by godot-dev and blender-dev so their runs count against one budget: the repository's engine slot pool, the machine's GPU lease, the machine's engine memory, memory limits and their systemd scopes, process control, and detached jobs. It is a workspace package, not a tool: the tools import it as `engine-runtime`, and it is never published on its own.
+The machine's engine controls, shared by godot-dev and blender-dev so their runs count against one budget: the repository's engine slot pool, the machine's GPU lease, the machine's engine memory, memory limits and their systemd scopes, process control, and detached jobs. It is a workspace package, not a tool: the tools import it as `@benfeather-skills/engine-runtime`, and it is never published on its own.
 
 Each module's doc comments are its contract; this table says where to look.
 

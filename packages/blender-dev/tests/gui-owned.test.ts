@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { processIdentity } from 'engine-runtime'
+import { processIdentity } from '@benfeather-skills/engine-runtime'
 import { describe, expect, it } from 'vitest'
 
 import { disown, lockPort, own, ownedAll, ownedOn, type OwnedGui } from '../src/gui-owned.ts'
