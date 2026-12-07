@@ -3,11 +3,13 @@
 #
 #   land.sh <branch> [--into <base>] [--title <title>] [--body-file <file>] [--closes <n>]...
 #           [--check '<cmd>'] [--before-cleanup '<cmd>'] [--after-land '<cmd>'] [--rebase] [--allow-default]
+#           [--ci-timeout <seconds>] [--no-ci]
 #
 # In order: bring the base into the branch in its worktree (a merge, or a rebase with --rebase), and
 # pin the commit that comes of it and the base's tip; run --check there on that commit; push the
-# branch; open its PR, or reuse the open one; push the pinned commit to the remote base, leased on
-# the remote tip it fetched; fast-forward the base's checkout to it; run --after-land there; close
+# branch; open its PR, or reuse the open one; wait for every check on the pinned commit to pass
+# (--ci-timeout, 1800 by default; --no-ci skips it, for a repository without CI); push the pinned
+# commit to the remote base, leased on the remote tip it fetched; fast-forward the base's checkout to it; run --after-land there; close
 # each --closes issue when the base isn't the default branch; then run --before-cleanup in the
 # worktree and remove the worktree and the branch, locally and on the remote. Each command runs in
 # bash with LAND_BRANCH, LAND_BASE, LAND_COMMIT (the pinned commit) and LAND_FROM (the base's tip
@@ -31,6 +33,7 @@ usage() {
 }
 
 branch='' base='' title='' body_file='' check='' before_cleanup='' after_land='' rebase=0 allow_default=0
+ci=1 ci_timeout=1800
 closes=()
 while (($# > 0)); do
   case $1 in
@@ -43,6 +46,8 @@ while (($# > 0)); do
   --after-land) after_land=${2:?--after-land takes a command}; shift 2 ;;
   --rebase) rebase=1; shift ;;
   --allow-default) allow_default=1; shift ;;
+  --ci-timeout) ci_timeout=${2:?--ci-timeout takes seconds}; shift 2 ;;
+  --no-ci) ci=0; shift ;;
   -h | --help) usage ;;
   -*) die USAGE "unknown flag $1" ;;
   *)
@@ -56,6 +61,7 @@ done
 for n in "${closes[@]}"; do
   [[ $n =~ ^[0-9]+$ ]] || die USAGE "--closes takes an issue number, not $n"
 done
+[[ $ci_timeout =~ ^[0-9]+$ ]] || die USAGE "--ci-timeout takes whole seconds, not $ci_timeout"
 [[ -z $body_file || -f $body_file ]] || die USAGE "no body file $body_file"
 [[ -z $body_file ]] || body_file=$(realpath "$body_file")
 
@@ -210,7 +216,44 @@ else
   fi
 fi
 
-# ---- 5. Publish the checked commit on the remote base, leased on the tip fetched ----
+# ---- 5. Wait for the PR's CI on the pinned commit ----
+
+# Every check on the pinned commit, one `<bucket>\t<name>` line each, the bucket pass, fail or
+# pending: GitHub's check runs (the latest of each name) and commit statuses (the latest of each
+# context). Not only the required ones: a repository without branch protection requires none.
+ci_checks() {
+  gh api --paginate "repos/$repo/commits/$checked/check-runs?per_page=100" --jq '.check_runs[] |
+    (if .status != "completed" then "pending"
+     elif (.conclusion | IN("success", "neutral", "skipped")) then "pass" else "fail" end)
+    + "\t" + .name' &&
+    gh api --paginate "repos/$repo/commits/$checked/status?per_page=100" --jq '.statuses[] |
+      ({success: "pass", pending: "pending"}[.state] // "fail") + "\t" + .context'
+}
+# The names in bucket $1 of $checks, comma-separated.
+ci_named() { awk -F '\t' -v b="$1" '$1 == b { printf "%s%s", sep, $2; sep = ", " }' <<<"$checks"; }
+
+if ((ci)); then
+  # Checks appear a few seconds after the push: none after this long means the repository has no CI.
+  ci_appear=$((ci_timeout < 120 ? ci_timeout : 120)) ci_poll=15 waited=0
+  say "waiting up to ${ci_timeout}s for PR #$pr's checks on ${checked:0:9}"
+  while :; do
+    checks=$(ci_checks) || die GH_FAILED "reading the checks on ${checked:0:9} failed: nothing landed, land again"
+    if [[ -n $(ci_named fail) ]]; then
+      die CI_FAILED "PR #$pr's check failed on ${checked:0:9}: $(ci_named fail). Nothing landed: fix it in $wt, then land again"
+    elif [[ -z $checks ]] && ((waited >= ci_appear)); then
+      die NO_CHECKS "no check ran on ${checked:0:9} within ${waited}s of the push. Nothing landed: land again once PR #$pr's CI has started, or pass --no-ci if $repo has no CI"
+    elif [[ -n $checks && -z $(ci_named pending) ]]; then
+      say "PR #$pr's checks passed on ${checked:0:9}: $(ci_named pass)"
+      break
+    elif ((waited >= ci_timeout)); then
+      die CI_TIMEOUT "PR #$pr's checks were still pending on ${checked:0:9} after ${ci_timeout}s: $(ci_named pending). Nothing landed: land again once they finish, or raise --ci-timeout"
+    fi
+    sleep "$ci_poll"
+    waited=$((waited + ci_poll))
+  done
+fi
+
+# ---- 6. Publish the checked commit on the remote base, leased on the tip fetched ----
 
 [[ $(tip "$base") == "$base_tip" ]] ||
   die TARGET_MOVED "$base moved past ${base_tip:0:9} after the check; nothing landed. Land again: it brings the new tip in and checks again"
@@ -222,7 +265,7 @@ git -C "$main" push -q "--force-with-lease=refs/heads/$base:$remote_tip" "$remot
   die BASE_PUSH_FAILED "pushing ${checked:0:9} to $remote/$base failed ($remote moved past ${remote_tip:0:9}, or the hook refused); nothing landed: fetch, then land again"
 say "pushed ${checked:0:9} to $remote/$base"
 
-# ---- 6. Close the issues GitHub won't ----
+# ---- 7. Close the issues GitHub won't ----
 
 if [[ $base != "$default" ]]; then
   for n in "${closes[@]}"; do
@@ -238,7 +281,7 @@ if [[ $base != "$default" ]]; then
   done
 fi
 
-# ---- 7. Bring the base's checkout up to the landed commit ----
+# ---- 8. Bring the base's checkout up to the landed commit ----
 
 if [[ -n $base_wt ]]; then
   git -C "$base_wt" merge -q --ff-only "$checked" ||
@@ -253,7 +296,7 @@ else
   [[ -z $after_land ]] || warn "$base has no checkout, so --after-land didn't run"
 fi
 
-# ---- 8. Clean up, keeping work newer than the landed commit: a failure here warns ----
+# ---- 9. Clean up, keeping work newer than the landed commit: a failure here warns ----
 
 moved() { [[ $(tip "$branch") != "$checked" ]]; }
 moved_warning="$branch moved past the landed ${checked:0:9}: kept $wt and $branch with the newer work; land it again or remove them"

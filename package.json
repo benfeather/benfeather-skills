@@ -9,11 +9,12 @@
   ],
   "type": "module",
   "scripts": {
-    "check": "bun run fmt && bun run lint && bun run typecheck && bun run python && bun run test && bun run fallow && bun run skills && bun run release && bun run tarball",
+    "check": "bun run fmt && bun run lint && bun run typecheck && bun run python && bun run test && bun run fallow && bun run skills && bun run release && bun run land-test && bun run tarball",
     "evals": "bun packages/evals/src/cli.ts",
     "fallow": "scripts/merge-coverage.sh && fallow audit --gate all",
     "fmt": "oxfmt --check",
     "fmt:fix": "oxfmt",
+    "land-test": "bash skills/orchestrator/scripts/land_test.sh",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "python": "bun run --filter @benfeather/blender-dev python",
