@@ -7,6 +7,7 @@ import { expect, it, vi } from 'vitest'
 import { availableBytes } from '../src/memory.ts'
 import { darwinAvailableBytes, vmStatAvailableBytes } from '../src/vm-stat.ts'
 import { checkout } from './fixtures.ts'
+import { freshLoad } from './fresh-load.ts'
 import { onPlatform } from './platform.ts'
 
 const recorded = readFileSync(new URL('fixtures/vm-stat-arm64.txt', import.meta.url), 'utf8')
@@ -36,13 +37,15 @@ it("reads Linux's MemAvailable, and the runtime's free memory where it can't", a
 })
 
 it("reads a Mac's through vm_stat, and the runtime's free memory where vm_stat can't run", async () => {
-  vi.resetModules()
-  vi.doMock('../src/vm-stat.ts', () => ({ darwinAvailableBytes: () => 7 }))
-  const withVmStat = await import('../src/memory.ts')
+  const withVmStat = await freshLoad(() => {
+    vi.doMock('../src/vm-stat.ts', () => ({ darwinAvailableBytes: () => 7 }))
+    return import('../src/memory.ts')
+  })
   expect(await onPlatform('darwin', () => withVmStat.availableBytes())).toBe(7)
-  vi.resetModules()
-  vi.doMock('../src/vm-stat.ts', () => ({ darwinAvailableBytes: () => undefined }))
-  const without = await import('../src/memory.ts')
+  const without = await freshLoad(() => {
+    vi.doMock('../src/vm-stat.ts', () => ({ darwinAvailableBytes: () => undefined }))
+    return import('../src/memory.ts')
+  })
   const free = await onPlatform('darwin', () => without.availableBytes())
   expect(Math.abs(free - freemem())).toBeLessThan(2 ** 30)
   vi.doUnmock('../src/vm-stat.ts')

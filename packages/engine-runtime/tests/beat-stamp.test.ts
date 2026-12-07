@@ -6,6 +6,7 @@ import { expect, it, vi } from 'vitest'
 
 import { bootIdAt, parseStamp } from '../src/beat-stamp.ts'
 import { checkout } from './fixtures.ts'
+import { freshLoad } from './fresh-load.ts'
 
 it("reads the kernel's boot id, and none from a file that is missing or empty", () => {
   const { ws, close } = checkout()
@@ -31,13 +32,14 @@ it("stamps a beat with this boot and CLOCK_MONOTONIC, and with nothing where the
     [null, 5, ''],
     ['b', null, ''],
   ] as const) {
-    vi.resetModules()
-    vi.doMock('../src/libc-clock.ts', () => ({ clockMs: () => monotonic }))
-    vi.doMock('node:fs', async (original) => ({
-      ...(await original<typeof Fs>()),
-      readFileSync: () => boot ?? '',
-    }))
-    const { stampText } = await import('../src/beat-stamp.ts')
+    const { stampText } = await freshLoad(() => {
+      vi.doMock('../src/libc-clock.ts', () => ({ clockMs: () => monotonic }))
+      vi.doMock('node:fs', async (original) => ({
+        ...(await original<typeof Fs>()),
+        readFileSync: () => boot ?? '',
+      }))
+      return import('../src/beat-stamp.ts')
+    })
     expect(stampText()).toBe(text)
   }
   vi.doUnmock('../src/libc-clock.ts')

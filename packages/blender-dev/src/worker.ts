@@ -8,6 +8,7 @@ import {
   Job,
   jobVariable,
   markerVariable,
+  ownEnv,
   readJson,
   slotWaitVariable,
   ToolError,
@@ -59,7 +60,7 @@ export async function runJob(request: Readonly<JobRequest>, marker: string): Pro
   announceJob(job)
   // Detached, the job waits its turn for the GPU lease, engine slots and memory however long, whatever
   // GODOT_DEV_SLOT_WAIT its caller had.
-  const env = { ...process.env, [jobVariable]: job.directory, [slotWaitVariable]: 'Infinity' }
+  const env = { ...ownEnv(), [jobVariable]: job.directory, [slotWaitVariable]: 'Infinity' }
   const session = { cwd: request.cwd, env, signal: job.signal }
   const result = await asResult(
     run.operation,
@@ -75,7 +76,7 @@ if (import.meta.main) {
   const [request, marker] = process.argv.slice(2)
   if (request === undefined || marker === undefined)
     throw new Error('usage: worker.ts REQUEST MARKER')
-  process.env[markerVariable] = marker
+  ownEnv()[markerVariable] = marker
   // This process runs the one job alone, so `job cancel` may SIGTERM it; the handler cancels it.
   dedicateToJob()
   const cancel = () => {

@@ -130,5 +130,5 @@ export function grantAdmission(step: AdmissionStep, taken: Taken): Granted {
 }
 
 /** `{ [key]: value }`, or nothing for an undefined value. */
-const optional = <K extends string, V>(key: K, value: V | undefined) =>
+const optional = <V>(key: string, value: V | undefined) =>
   value === undefined ? {} : { [key]: value }

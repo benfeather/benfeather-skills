@@ -122,18 +122,18 @@ export async function superviseGui(
   })
   const supervision: Supervision = {
     stop: stop.signal,
-    opened: (stop) => {
-      stopDisplay = stop
+    opened: (stopOpened) => {
+      stopDisplay = stopOpened
     },
   }
   try {
-    const run = {
+    const guiRun = {
       operation: 'blender-dev gui',
       engines: [guiEngine(env)],
       holder: 'started',
       inside: caller,
     } as const
-    const gui = await admit(ws, run, (held) => {
+    const gui = await admit(ws, guiRun, (held) => {
       admitted = true
       return startGui(request, held, supervision)
     })

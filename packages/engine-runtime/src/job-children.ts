@@ -38,10 +38,9 @@ function storedChildren(directory: string): StoredChild[] {
 /** The process groups a job started, with any nested jobs they registered. */
 export function readJobChildren(job: string): ChildRecord[] {
   const directory = join(job, 'children')
-  return storedChildren(directory).map(({ marker, ...child }) => ({
-    ...child,
-    ...readJobLink(directory, marker),
-  }))
+  return storedChildren(directory).map(({ marker, ...child }) =>
+    Object.assign(child, readJobLink(directory, marker)),
+  )
 }
 
 /** Signals a live child's process group; false when it had already exited. */

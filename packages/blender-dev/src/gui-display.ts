@@ -35,6 +35,7 @@ async function firstLine(stream: ReadableStream<Uint8Array>, ms: number): Promis
   const timer = setTimeout(() => void reader.cancel(), ms)
   try {
     while (!text.includes('\n')) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- a stream reads one chunk after another
       const { done, value } = await reader.read()
       if (done) break
       text += decoder.decode(value, { stream: true })

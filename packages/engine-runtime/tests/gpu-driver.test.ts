@@ -1,16 +1,14 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 
 import type { GpuCard } from '../src/gpu-card.ts'
+import { freshLoad } from './fresh-load.ts'
 
 // nvidia-smi is the boundary: the card this machine reports.
 const card = vi.hoisted(() => ({ reported: { memoryBytes: undefined } as GpuCard }))
 vi.mock('../src/gpu-card.ts', () => ({ probeCardSync: () => card.reported }))
 
 /** gpu-pool.ts as a new process loads it, its card not yet probed. */
-async function fresh() {
-  vi.resetModules()
-  return import('../src/gpu-pool.ts')
-}
+const fresh = () => freshLoad(() => import('../src/gpu-pool.ts'))
 
 beforeEach(() => {
   card.reported = { memoryBytes: undefined }

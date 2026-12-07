@@ -1,11 +1,12 @@
 import { chmodSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import type * as Memory from '../src/memory.ts'
 import type { MemoryLimit } from '../src/memory.ts'
 import { checkout } from './fixtures.ts'
+import { freshLoad } from './fresh-load.ts'
 import { onPlatform } from './platform.ts'
 
 const closing: (() => void)[] = []
@@ -30,10 +31,7 @@ function systemd(probe: string, shown = ''): Record<string, string> {
 }
 
 /** memory.ts as a new process loads it, its systemd unprobed. */
-async function fresh(): Promise<typeof Memory> {
-  vi.resetModules()
-  return import('../src/memory.ts')
-}
+const fresh = (): Promise<typeof Memory> => freshLoad(() => import('../src/memory.ts'))
 
 const gib = 2 ** 30
 const limit: MemoryLimit = {

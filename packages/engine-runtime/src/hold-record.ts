@@ -5,7 +5,7 @@ import { beatRecord } from './beat-record.ts'
 import { atomicJson } from './json-file.ts'
 
 /** Writes `record`, which names its holder's `token`, to `path`, and beats it until it is removed. */
-export function holdRecord<T extends Readonly<{ token: string }>>(path: string, record: T): void {
+export function holdRecord(path: string, record: Readonly<{ token: string }>): void {
   atomicJson(path, record)
   beatRecord(path, record.token)
 }

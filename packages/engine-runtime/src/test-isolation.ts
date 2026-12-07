@@ -5,6 +5,13 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { ownEnv } from './own-env.ts'
+
+/** Removes the scratch directories `dirs`. */
+function remove(dirs: readonly string[]): void {
+  for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
+}
+
 /** A test file's private directories: made before each test, and removed after it and the file. */
 export type TestIsolation = {
   readonly fresh: () => void
@@ -29,12 +36,9 @@ export function isolateTests(suite: string, variables: readonly string[]): TestI
     mkdirSync(scratch, { recursive: true })
     return variables.map((variable) => {
       const dir = mkdtempSync(join(scratch, `${variable.toLowerCase()}-`))
-      process.env[variable] = dir
+      ownEnv()[variable] = dir
       return dir
     })
-  }
-  const remove = (dirs: readonly string[]): void => {
-    for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
   }
   const file = point()
   let test: string[] = []

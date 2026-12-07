@@ -7,6 +7,7 @@ import { Job, readJson, type JobRecord } from '../src/index.ts'
 import { ShutdownError } from '../src/job-cancellation.ts'
 import { runningJob } from '../src/jobs.ts'
 import { checkout } from './fixtures.ts'
+import { freshLoad } from './fresh-load.ts'
 
 const closing: (() => void)[] = []
 afterEach(() => {
@@ -124,8 +125,7 @@ it("a job stopped by its process's shutdown records the shutdown as its cancella
 })
 
 it("a dedicated job worker's jobs say so, for job cancel to signal it", async () => {
-  vi.resetModules()
-  const fresh = await import('../src/jobs.ts')
+  const fresh = await freshLoad(() => import('../src/jobs.ts'))
   fresh.dedicateToJob()
   const job = new fresh.Job(scratch(), 'render', {})
   expect(saved(job).dedicated).toBe(true)

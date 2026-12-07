@@ -7,7 +7,7 @@ import type { Caller, Run } from './admission-types.ts'
 import { jobVariable, runningJob } from './jobs.ts'
 import type { GrantRequest } from './pool-take.ts'
 import type { PoolPlace } from './slot-pool.ts'
-import { slotWaitMs } from './slot-wait.ts'
+import { slotWaitMs } from './slot-wait-limit.ts'
 import { stopSignal, waitLog } from './slots.ts'
 import type { Workspace } from './workspace.ts'
 

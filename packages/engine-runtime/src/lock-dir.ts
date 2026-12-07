@@ -3,45 +3,16 @@
 // checkout lease is built on the same primitives.
 
 import { randomUUID } from 'node:crypto'
-import {
-  linkSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs'
+import { linkSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { beatRecord } from './beat-record.ts'
 import { errorCode } from './error-code.ts'
 import { heartbeatWatches } from './heartbeat-watches.ts'
 import { holderGone } from './holder-gone.ts'
-import { processRecord } from './process-record.ts'
+import { newOwner, readOwner, type LockOwner } from './lock-owner.ts'
 import { abandonedMs, enterRecovery } from './recovery-guard.ts'
 import { ownerOf, refusalError } from './refusal.ts'
-
-/** Who holds a lock: its process, a token for this take, its command and when it took it. */
-export interface LockOwner {
-  readonly pid: number
-  readonly identity: string
-  /** The pid namespace `pid` was recorded in; absent in records written before it. */
-  readonly namespace?: string
-  readonly token: string
-  readonly command: string
-  readonly startedAt: string
-}
-
-/** This process as the owner of a new take, for `command`. */
-export function newOwner(command: string): LockOwner {
-  return {
-    ...processRecord(process.pid),
-    token: randomUUID(),
-    command,
-    startedAt: new Date().toISOString(),
-  }
-}
 
 /** The beats of the locks this process has taken, by directory and token, each with its stop. */
 const beats = new Map<string, () => void>()
@@ -52,8 +23,7 @@ export function releaseLock(directory: string, token: string): void {
   beats.get(`${directory}\0${token}`)?.()
   beats.delete(`${directory}\0${token}`)
   try {
-    const current = JSON.parse(readFileSync(join(directory, 'owner.json'), 'utf8')) as LockOwner
-    if (current.token !== token) return
+    if (readOwner(directory)?.token !== token) return
     rmSync(directory, { recursive: true, force: true })
     heartbeatWatches.delete(join(directory, 'owner.json'))
   } catch {
@@ -151,16 +121,6 @@ function claimLock(directory: string, owner: LockOwner, lost: (() => void) | und
   }
 }
 
-/** The owner recorded in `file` of a lock directory, or undefined while it is being written. */
-export function readOwner(directory: string, file = 'owner.json'): LockOwner | undefined {
-  try {
-    return JSON.parse(readFileSync(join(directory, file), 'utf8')) as LockOwner
-  } catch {
-    // The writer may still be creating owner.json.
-    return undefined
-  }
-}
-
 /**
  * A lock held for moments, such as the slot pool's admission: waits silently, taking it over from a
  * holder that died. Returns its release. Past `deadline` (performance.now; by default never) it
@@ -191,6 +151,7 @@ export async function mutex(
     // Checked after a recovery too: one a competing recovery keeps from finishing would otherwise
     // spin past the deadline until that recovery's guard is abandoned.
     if (performance.now() >= deadline) throw busyLock(directory, command, holder)
+    // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
     await Bun.sleep(stale ? 1 : 10)
   }
 }

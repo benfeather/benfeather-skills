@@ -4,7 +4,7 @@ import { followLog } from './log-follow.ts'
 import { watchMemory, type MemoryWatch, type ProcessMemory } from './memory-watch.ts'
 import { scopeVerdict } from './memory.ts'
 import type { ProcessOptions, RunUsage } from './process.ts'
-import { ToolError } from './tool-error.ts'
+import { detailsObject, ToolError } from './tool-error.ts'
 
 type Stop = (kind?: NodeJS.Signals) => void
 
@@ -69,7 +69,7 @@ function overMemory(
   const error =
     watch?.error() ?? (scoped ? scopeVerdict(child.spawnargs, options.memory) : undefined)
   if (!error) return undefined
-  const details = { ...(error.details as object), log: options.log ?? null }
+  const details = { ...detailsObject(error.details), log: options.log ?? null }
   return new ToolError(error.code, error.message, details, { retryable: error.retryable })
 }
 

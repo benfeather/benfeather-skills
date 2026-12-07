@@ -91,6 +91,15 @@ function stopScopes(env: Session['env'], record: Readonly<OwnedGui>): void {
 /** How long a stopped GUI Blender and its supervisor have to exit before they are killed. */
 const stopGraceMs = 10_000
 
+/** Sends `name` to `pid`, if it still runs. */
+function signal(pid: number, name: NodeJS.Signals): void {
+  try {
+    process.kill(pid, name)
+  } catch {
+    // Gone already.
+  }
+}
+
 /**
  * Stops the GUI Blender `record` names, and forgets it: SIGTERM to its supervisor, which stops
  * Blender with it (or gives up its slot wait), then SIGKILL to what still runs `graceMs` (ten
@@ -104,16 +113,10 @@ export async function stopOwned(
   const blender = () =>
     record.pid !== null && record.identity !== null && alive(record.pid, record.identity)
   const supervisor = () => alive(record.supervisor, record.supervisorIdentity)
-  const signal = (pid: number, name: NodeJS.Signals) => {
-    try {
-      process.kill(pid, name)
-    } catch {
-      // Gone already.
-    }
-  }
   if (supervisor()) signal(record.supervisor, 'SIGTERM')
   else if (blender() && record.pid !== null) signal(record.pid, 'SIGTERM')
   const deadline = performance.now() + graceMs
+  // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
   while (performance.now() < deadline && (supervisor() || blender())) await Bun.sleep(100)
   if (blender() && record.pid !== null) signal(record.pid, 'SIGKILL')
   if (supervisor()) signal(record.supervisor, 'SIGKILL')

@@ -161,6 +161,7 @@ async function awaitReady(
 ): Promise<Ready> {
   const { record, request, started } = start
   for (;;) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
     const done = await answered(env, record, request, !started)
     if (done !== null) return done
     if (!alive(record.supervisor, record.supervisorIdentity))
@@ -169,6 +170,7 @@ async function awaitReady(
         `GUI Blender exited before its MCP add-on answered on port ${record.port}. Its log (${record.log}) ends:\n${tail(record.log)}`,
       )
     if (Date.now() > deadline) throw timeoutError(record, request, timeoutS, started)
+    // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
     await Bun.sleep(200)
   }
 }

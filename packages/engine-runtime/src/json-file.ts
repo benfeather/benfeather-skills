@@ -14,9 +14,14 @@ export function atomicJson(path: string, value: unknown): void {
   renameSync(temp, path)
 }
 
-/** The JSON at `path`, or INVALID_JSON naming it. */
+/**
+ * The JSON at `path`, or INVALID_JSON naming it. Its shape is the caller's word: the runtime's own
+ * records, written by atomicJson, which a caller that may meet another's narrows itself.
+ */
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- the caller names the record's shape
 export function readJson<T>(path: string): T {
   try {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the one trusted read of a record (above)
     return JSON.parse(readFileSync(path, 'utf8')) as T
   } catch (error) {
     throw new ToolError('INVALID_JSON', `Cannot read JSON at ${path}`, String(error))

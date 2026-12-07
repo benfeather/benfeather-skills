@@ -9,6 +9,7 @@ import { z } from 'zod'
 
 import { holdRecord } from './hold-record.ts'
 import { holderGone } from './holder-gone.ts'
+import { ownEnv } from './own-env.ts'
 import { processRecord } from './process-record.ts'
 import { poolsRoot } from './slot-pool.ts'
 
@@ -86,4 +87,4 @@ export function liveAdmission(
 
 /** Whether this process runs inside an admission, on the machine's pools, that holds engine memory. */
 export const inMemoryClaim = (): boolean =>
-  liveAdmission(poolsRoot(), process.env)?.memory !== undefined
+  liveAdmission(poolsRoot(), ownEnv())?.memory !== undefined

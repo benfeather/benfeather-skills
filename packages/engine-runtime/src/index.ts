@@ -19,12 +19,13 @@ export type { JobRecord } from './job-store.ts'
 export { announceJob, launchWorker, markerVariable, startedJob } from './job-worker.ts'
 export type { Result } from './result.ts'
 
-export { memoryPool, poolDirectory, poolsRoot, poolSize, repositoryPool } from './slot-pool.ts'
+export { memoryPool } from './memory-pool.ts'
+export { poolDirectory, poolsRoot, poolSize, repositoryPool } from './slot-pool.ts'
 export { poolReport } from './pool-report.ts'
 export { poolStatus } from './pool-status.ts'
 export { removePool } from './pool-remove.ts'
 export type { Pool, SizeSetting } from './slot-pool.ts'
-export { parseSlotWait, slotWaitVariable } from './slot-wait.ts'
+export { parseSlotWait, slotWaitVariable } from './slot-wait-limit.ts'
 export { gpuDriverProblem, gpuPool } from './gpu-pool.ts'
 export { describeWait } from './wait-description.ts'
 export { admit } from './admission.ts'
@@ -62,6 +63,7 @@ export {
 export type { MemoryFloor, MemoryLimit } from './memory.ts'
 export { memoryVerdict, runMemory } from './memory-watch.ts'
 export type { ProcessMemory } from './memory-watch.ts'
+export { ownEnv } from './own-env.ts'
 
 export { fullOutput, requireSuccess, run, shortCommand, waitForLog } from './process.ts'
 export type { ProcessOptions, ProcessResult } from './process.ts'
@@ -82,15 +84,7 @@ export { gitPlace } from './git-place.ts'
 export type { Workspace } from './workspace.ts'
 export { alive, processIdentity } from './process-identity.ts'
 export { pidNamespace } from './pid-namespace.ts'
-export {
-  isAbandoned,
-  isStale,
-  mutex,
-  newOwner,
-  readOwner,
-  recoverLock,
-  releaseLock,
-  takeLock,
-} from './lock-dir.ts'
-export type { LockOwner } from './lock-dir.ts'
+export { isAbandoned, isStale, mutex, recoverLock, releaseLock, takeLock } from './lock-dir.ts'
+export { newOwner, readOwner } from './lock-owner.ts'
+export type { LockOwner } from './lock-owner.ts'
 export { followLog } from './log-follow.ts'

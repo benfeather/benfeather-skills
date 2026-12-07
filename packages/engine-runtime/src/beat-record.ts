@@ -50,6 +50,7 @@ function beat(): void {
       lost?.()
     } catch (error) {
       // A notice that throws must not end the process, nor stop the other records' beats.
+      // oxlint-disable-next-line eslint/no-console -- stderr is all a lost record's failed notice has left
       console.error(`A lost record's notice failed: ${String(error)}`)
     }
   }

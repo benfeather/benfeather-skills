@@ -65,6 +65,7 @@ export async function cancelJob(ws: Workspace, id: string, waitMs = 10_000): Pro
   const deadline = Date.now() + (observable(job) ? waitMs : Math.max(waitMs, staleMs + beatMs))
   let current = inspectJob(ws, id)
   while (unsettled(current) && Date.now() < deadline) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
     await new Promise<void>((resolve) => {
       setTimeout(resolve, 100)
     })

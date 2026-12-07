@@ -1,6 +1,7 @@
 // Git, run without the variables a hook or a job worker sets, which a child would answer in.
 
 import { childJobMarkerVariable } from './job-link.ts'
+import { ownEnv } from './own-env.ts'
 import { ToolError } from './tool-error.ts'
 
 /**
@@ -8,7 +9,7 @@ import { ToolError } from './tool-error.ts'
  * run from one watches its parent, since a killed commit sends its hook no signal
  * (runCancellation).
  */
-export const inCommitHook = (): boolean => Boolean(process.env['GIT_INDEX_FILE'])
+export const inCommitHook = (): boolean => Boolean(ownEnv()['GIT_INDEX_FILE'])
 
 /**
  * This process's environment with `extra`, less the repository and index variables git hooks inject
@@ -17,7 +18,7 @@ export const inCommitHook = (): boolean => Boolean(process.env['GIT_INDEX_FILE']
 export function cleanEnv(
   extra: Readonly<Record<string, string | undefined>> = {},
 ): Record<string, string | undefined> {
-  const env = { ...process.env, ...extra }
+  const env = { ...ownEnv(), ...extra }
   for (const key of [
     'GIT_DIR',
     'GIT_WORK_TREE',

@@ -10,22 +10,13 @@ import { appendFileSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 import { describeHolders } from './describe-holders.ts'
-import type { Job } from './jobs.ts'
 import { holderOf, refusalError } from './refusal.ts'
 import type { SlotHolder } from './slot-holder.ts'
 import type { Measure } from './slot-pool.ts'
+import { slotWaitVariable } from './slot-wait-limit.ts'
 import type { ToolError } from './tool-error.ts'
 import { totalHeld } from './total-held.ts'
 import type { Workspace } from './workspace.ts'
-
-/** The variable that sets, in seconds, how long a launch and those it starts wait for slots. */
-export const slotWaitVariable = 'GODOT_DEV_SLOT_WAIT'
-
-/**
- * How long a foreground launch waits for slots without the queue ahead of it moving, unless told
- * otherwise; the checkout lease's wait.
- */
-const defaultSlotWaitMs = 90_000
 
 /**
  * How long a launch whose queue keeps moving waits in all, unless its wait is longer: half a
@@ -35,32 +26,6 @@ const movingQueueCapMs = 300_000
 
 /** How often a launch still waiting says so again, when its holders stay the same. */
 const sayEveryMs = 60_000
-
-/**
- * A GODOT_DEV_SLOT_WAIT setting in milliseconds: its seconds, or Infinity for `Infinity`; undefined
- * when it is unset, blank or not a number of seconds, which leaves the caller's default.
- */
-export function parseSlotWait(setting: string | undefined): number | undefined {
-  if (setting === undefined || setting.trim() === '') return undefined
-  const seconds = Number(setting)
-  return seconds >= 0 ? seconds * 1000 : undefined
-}
-
-/**
- * How long a launch waits for slots without the queue ahead of it moving: `waitMs` when the caller
- * gives it, else GODOT_DEV_SLOT_WAIT (seconds; Infinity waits however long), else however long
- * inside a job and 90 s outside one.
- */
-export function slotWaitMs(
-  waitMs: number | undefined,
-  env: Readonly<Record<string, string | undefined>> | undefined,
-  job: Job | undefined,
-): number {
-  if (waitMs !== undefined) return waitMs
-  const setting = parseSlotWait(env?.[slotWaitVariable] ?? process.env[slotWaitVariable])
-  if (setting !== undefined) return setting
-  return job ? Number.POSITIVE_INFINITY : defaultSlotWaitMs
-}
 
 /**
  * Where a launch's wait stands, on the monotonic clock (performance.now): the queue ahead of it as
@@ -165,6 +130,7 @@ export function waitReporter(log: () => string | undefined): WaitReporter {
 
 /** Says `notice` on stderr, and in the log `file` when there is one, as wait notices are said. */
 export function sayTo(file: string | undefined, notice: string): void {
+  // oxlint-disable-next-line eslint/no-console -- a wait notice goes to stderr, which callers and tests read
   console.error(notice)
   if (file === undefined) return
   mkdirSync(dirname(file), { recursive: true })

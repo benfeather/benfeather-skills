@@ -51,17 +51,17 @@
     {
       "files": ["packages/engine-runtime/**", "packages/blender-dev/**"],
       "rules": {
-        "eslint/no-await-in-loop": "off",
-        "eslint/no-console": "off",
-        "eslint/no-shadow": "off",
-        "import/no-unassigned-import": "off",
         "jsdoc/require-param": "off",
-        "jsdoc/require-returns": "off",
+        "jsdoc/require-returns": "off"
+      }
+    },
+    {
+      "files": ["packages/engine-runtime/tests/**", "packages/blender-dev/tests/**"],
+      "rules": {
+        "eslint/no-await-in-loop": "off",
+        "import/no-unassigned-import": "off",
         "node/no-process-env": "off",
-        "oxc/no-map-spread": "off",
-        "typescript/no-unnecessary-type-parameters": "off",
         "typescript/no-unsafe-type-assertion": "off",
-        "unicorn/consistent-function-scoping": "off",
         "vitest/prefer-strict-boolean-matchers": "off"
       }
     }

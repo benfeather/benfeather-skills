@@ -2,7 +2,7 @@
 // godot-dev's runs take), a memory claim and limit, and the memory the machine must have free to
 // start one; and the caller blender-dev admits its runs as.
 
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 import {
@@ -10,6 +10,7 @@ import {
   learnedClaimGB,
   localMachine,
   memoryLimit,
+  readJson,
   repositoryPool,
   ToolError,
   type Caller,
@@ -54,8 +55,7 @@ function profileSlots(ws: Workspace): SizeSetting | undefined {
   const file = join(ws.root, 'godot-dev.json')
   if (!existsSync(file)) return undefined
   try {
-    const slots = (JSON.parse(readFileSync(file, 'utf8')) as { engine?: { slots?: unknown } })
-      .engine?.slots
+    const slots = readJson<{ engine?: { slots?: unknown } } | null>(file)?.engine?.slots
     return typeof slots === 'number' ? { slots, source: 'godot-dev.json engine.slots' } : undefined
   } catch {
     return undefined

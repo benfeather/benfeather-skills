@@ -3,7 +3,8 @@
 import { existsSync, readdirSync, rmdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { newOwner, releaseLock, takeLock } from './lock-dir.ts'
+import { releaseLock, takeLock } from './lock-dir.ts'
+import { newOwner } from './lock-owner.ts'
 import { poolFolder } from './pool-folder.ts'
 import type { Pool } from './slot-pool.ts'
 

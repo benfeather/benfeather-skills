@@ -7,5 +7,5 @@ shift
 cd "$(git rev-parse --show-toplevel)"
 cp .oxlintrc.json .tmp-oxlintrc.json
 trap 'mv .tmp-oxlintrc.json .oxlintrc.json' EXIT
-jq '.overrides |= map(select((.files | index("packages/engine-runtime/**")) | not))' .tmp-oxlintrc.json >.oxlintrc.json
+jq '.overrides |= map(select(any(.files[]; startswith("packages/engine-runtime/")) | not))' .tmp-oxlintrc.json >.oxlintrc.json
 bunx oxlint -f json "$@" >"$out" || true

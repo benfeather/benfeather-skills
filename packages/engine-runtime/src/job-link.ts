@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { atomicJson, readJson } from './json-file.ts'
+import { ownEnv } from './own-env.ts'
 
 /** The per-spawn marker a nested job uses to register with its parent process group. */
 export const childJobMarkerVariable = 'DEV_RUNTIME_CHILD_JOB_MARKER'
@@ -14,7 +15,7 @@ export type ChildJobLink = {
 
 /** Publishes a nested job's link without modifying the parent's process ownership record. */
 export function publishJobLink(jobId: string, artifacts: readonly string[]): void {
-  const marker = process.env[childJobMarkerVariable]
+  const marker = ownEnv()[childJobMarkerVariable]
   if (marker === undefined || marker === '') return
   atomicJson(marker, { jobId, logPaths: artifacts.filter((path) => path.endsWith('.log')) })
 }

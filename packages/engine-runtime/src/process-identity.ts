@@ -3,6 +3,8 @@
 
 import { readFileSync } from 'node:fs'
 
+import { errorCode } from './error-code.ts'
+
 /** The fields of /proc/<pid>/stat a record's holder is judged by. */
 export interface ProcessStat {
   /** The state letter: `Z` for a zombie. */
@@ -52,7 +54,7 @@ export function alive(pid: number, identity?: string, proc = '/proc'): boolean {
   try {
     process.kill(pid, 0)
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM'
+    return errorCode(error) === 'EPERM'
   }
   if (process.platform === 'linux' && readStat(pid, proc)?.state === 'Z') return false
   return identity === undefined || identity === '' || identity === processIdentity(pid, proc)

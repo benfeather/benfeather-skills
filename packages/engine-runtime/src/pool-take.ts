@@ -230,9 +230,11 @@ async function queueFor(
   }
   try {
     for (;;) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
       state = await tryOnce(entry, state, signal)
       if (state.granted) break
       // Wake at the deadline rather than a poll past it, so a short wait fails on time.
+      // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
       await Bun.sleep(Math.max(1, Math.min(pollMs, state.clock.deadline - performance.now())))
     }
   } finally {

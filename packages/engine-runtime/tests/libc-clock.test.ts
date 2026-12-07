@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest'
 
 import { libcClock } from '../src/libc.ts'
+import { freshLoad } from './fresh-load.ts'
 import { onPlatform } from './platform.ts'
 
 // This OS's libc, and its CLOCK_MONOTONIC's id.
@@ -18,12 +19,10 @@ it("reads libc's clocks in milliseconds, and none it doesn't have", () => {
 it("reads the machine's clocks on Linux once a process, and none elsewhere", async () => {
   const read = vi.fn<(id: number) => number | null>((id) => id * 10)
   vi.doMock('../src/libc.ts', () => ({ libcClock: () => read }))
-  vi.resetModules()
-  const linux = await import('../src/libc-clock.ts')
+  const linux = await freshLoad(() => import('../src/libc-clock.ts'))
   expect(await onPlatform('linux', () => linux.clockMs('monotonic'))).toBe(10)
   expect(linux.clockMs('boottime')).toBe(70)
-  vi.resetModules()
-  const darwin = await import('../src/libc-clock.ts')
+  const darwin = await freshLoad(() => import('../src/libc-clock.ts'))
   expect(await onPlatform('darwin', () => darwin.clockMs('monotonic'))).toBeNull()
   vi.doUnmock('../src/libc.ts')
 })

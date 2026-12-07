@@ -6,7 +6,8 @@ import { gpuPool } from './gpu-pool.ts'
 import type { FloorWaiting } from './job-store.ts'
 import { availableBytes, gigabytes } from './memory.ts'
 import { poolStatus } from './pool-status.ts'
-import { memoryPool, type Pool } from './slot-pool.ts'
+import { memoryPool } from './memory-pool.ts'
+import type { Pool } from './slot-pool.ts'
 import type { Workspace } from './workspace.ts'
 
 /** What a pool's live holders and waiters are, for a message: `X hold (3 of 8 held, ...)`. */

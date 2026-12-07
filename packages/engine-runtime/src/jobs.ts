@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { readCancelRequest, ShutdownError } from './job-cancellation.ts'
 import { jobPoll } from './job-poll.ts'
 import { listJobs, saveJob, type FloorWaiting, type JobRecord } from './job-store.ts'
+import { ownEnv } from './own-env.ts'
 import type { PoolKind } from './pool-kind.ts'
 import { processRecord } from './process-record.ts'
 import { ToolError } from './tool-error.ts'
@@ -68,7 +69,7 @@ export class Job {
   private readonly poll: ReturnType<typeof setInterval>
   /** Whether the job should cancel: asked to, or the job it was started inside has ended. */
   private due: ReturnType<typeof jobPoll>
-  private readonly wrapper = process.env[jobVariable]
+  private readonly wrapper = ownEnv()[jobVariable]
   private removedProvenance: unknown
   private readonly hooks: Pick<JobOptions, 'provenance' | 'seal'>
   /** A queued job waits for its tool's lease, cancellable by its ID, until `begin()`. */

@@ -7,6 +7,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 
+import { z } from 'zod'
+
 import { holdsGpu } from './gpu-use.ts'
 import { availableBytes, gib, gigabytes, type MemoryLimit } from './memory.ts'
 import { ToolError } from './tool-error.ts'
@@ -215,10 +217,13 @@ const memoryPollMs = 250
 /** Every how many measures it looks for GPU devices, which reads every process's open files. */
 const gpuEvery = 4
 
+/** The process a memory verdict's details name: the biggest, which it kills. */
+const verdictPid = z.object({ pid: z.number() })
+
 /** Kills the process a verdict names at once. */
 function killBiggest(error: Readonly<ToolError>): void {
   try {
-    process.kill((error.details as { pid: number }).pid, 'SIGKILL')
+    process.kill(verdictPid.parse(error.details).pid, 'SIGKILL')
   } catch {
     /* Already gone. */
   }

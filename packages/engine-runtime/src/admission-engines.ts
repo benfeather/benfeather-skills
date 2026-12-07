@@ -5,9 +5,10 @@
 
 import { passFloor, recheckFloor, type FloorPassed } from './admission-floor.ts'
 import type { AdmissionStep } from './admission-step.ts'
+import { memoryPool } from './memory-pool.ts'
 import { takeGrant, type PoolGrant } from './pool-take.ts'
 import { liveGrant } from './slot-holder.ts'
-import { memoryPool, repositoryPool, type Pool } from './slot-pool.ts'
+import { repositoryPool, type Pool } from './slot-pool.ts'
 
 /** The engine step's outcome: its slots and memory grants, if taken, and its waits. */
 export type EngineGrants = Readonly<{

@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { freemem, totalmem } from 'node:os'
 
+import { ownEnv } from './own-env.ts'
 import { ToolError } from './tool-error.ts'
 import { darwinAvailableBytes } from './vm-stat.ts'
 
@@ -140,7 +141,7 @@ export const scopeCeiling = (ram: number = totalmem()): number =>
 export function memoryScope(
   command: readonly string[],
   limit?: Readonly<MemoryLimit>,
-  env: Readonly<Record<string, string | undefined>> = process.env,
+  env: Readonly<Record<string, string | undefined>> = ownEnv(),
 ): string[] {
   const flags = limit ? systemdScope(env) : null
   if (!limit || flags === null) return [...command]
@@ -202,7 +203,7 @@ function endedScope(
 export function scopeVerdict(
   command: readonly string[],
   limit: Readonly<MemoryLimit>,
-  env: Readonly<Record<string, string | undefined>> = process.env,
+  env: Readonly<Record<string, string | undefined>> = ownEnv(),
 ): ToolError | undefined {
   const unit = command.find((arg) => arg.startsWith('--unit='))?.slice('--unit='.length)
   if (command[0] !== 'systemd-run' || unit === undefined) return undefined

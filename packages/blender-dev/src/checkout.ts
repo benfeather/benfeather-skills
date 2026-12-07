@@ -6,14 +6,14 @@ import { mkdirSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-import { git, gitPlace, type Workspace } from '@benfeather-skills/engine-runtime'
+import { git, gitPlace, ownEnv, type Workspace } from '@benfeather-skills/engine-runtime'
 
 /** The folder of a checkout's blender-dev state: its jobs and run logs. */
 const stateOf = (root: string) => join(root, '.tmp', 'blender-dev')
 
 /** The workspace of runs started outside any git checkout. */
 function looseWorkspace(): Workspace {
-  const cache = process.env['XDG_CACHE_HOME'] ?? join(homedir(), '.cache')
+  const cache = ownEnv()['XDG_CACHE_HOME'] ?? join(homedir(), '.cache')
   const root = join(cache, 'blender-dev', 'loose')
   mkdirSync(root, { recursive: true })
   return {

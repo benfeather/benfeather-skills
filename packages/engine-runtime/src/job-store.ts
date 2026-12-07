@@ -157,6 +157,7 @@ export async function settledJob(
     )
   while (unsettled(job) && Date.now() < deadline) {
     signal?.throwIfAborted()
+    // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
     await Bun.sleep(Math.min(JOB_POLL_MS, deadline - Date.now()))
     job = inspectJob(ws, id)
   }

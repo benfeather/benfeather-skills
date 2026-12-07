@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { gameOpen } from './game-open.ts'
 import { probeCardSync, type GpuCard } from './gpu-card.ts'
 import { gib, gigabytes } from './memory.ts'
+import { ownEnv } from './own-env.ts'
 import { refusalError } from './refusal.ts'
 import { poolsRoot, type Pool } from './slot-pool.ts'
 
@@ -53,7 +54,7 @@ const memoryText = (bytes: number): string => `${String(Math.round(gigabytes(byt
  * `memory` reads the card (once a process by default).
  */
 export function gpuSize(
-  env: Readonly<Record<string, string | undefined>> = process.env,
+  env: Readonly<Record<string, string | undefined>> = ownEnv(),
   memory: () => number | undefined = () => localGpuCard().memoryBytes,
 ): GpuSize {
   const value = env[gpuSlotsVariable]

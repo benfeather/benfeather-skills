@@ -141,6 +141,7 @@ export async function waitOutFloor(
       }
       signal?.throwIfAborted()
       slept = true
+      // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
       await machine.sleep(Math.min(pollMs, waitMs - waited))
       signal?.throwIfAborted()
     }

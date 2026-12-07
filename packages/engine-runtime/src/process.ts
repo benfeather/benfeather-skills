@@ -187,10 +187,12 @@ export async function run(
   }
 }
 
+/** `text` less its ANSI colour escapes, which engines write. */
+// oxlint-disable-next-line no-control-regex -- the escape is the character being stripped
+const strip = (text: string): string => text.replaceAll(/\u001B\[[0-9;]*m/gu, '')
+
 /** The whole of a process's output: its log when it had one, which `output` only tails. */
 export function fullOutput(result: Readonly<ProcessResult>): string {
-  // oxlint-disable-next-line no-control-regex -- Strip ANSI colour escapes from engine output.
-  const strip = (text: string) => text.replaceAll(/\u001B\[[0-9;]*m/gu, '')
   try {
     if (result.log !== null && result.log !== '') return strip(readFileSync(result.log, 'utf8'))
   } catch {
@@ -225,8 +227,8 @@ export function requireSuccess(result: Readonly<ProcessResult>): ProcessResult {
  * Reads a log as it grows: each call returns its text and the lines from `after` on, or from the
  * start once the log is rewritten or shorter than that.
  */
-function logReader(path: string, start: number): () => { text: string; lines: string[] } {
-  let after = start
+function logReader(path: string, from: number): () => { text: string; lines: string[] } {
+  let after = from
   let previous = ''
   return () => {
     let text = ''
@@ -278,6 +280,7 @@ export async function waitForLog(
         text.slice(-2000),
         { retryable: true },
       )
+    // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
     await Bun.sleep(100)
   }
 }

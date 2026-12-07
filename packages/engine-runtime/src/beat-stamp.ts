@@ -41,11 +41,11 @@ export function parseStamp(text: string): BeatStamp | undefined {
   try {
     const value: unknown = JSON.parse(text)
     if (typeof value !== 'object' || value === null) return undefined
-    const { boot, monotonicMs } = value as Partial<Record<keyof BeatStamp, unknown>>
-    return typeof boot === 'string' &&
+    const { boot: bootId, monotonicMs } = value as Partial<Record<keyof BeatStamp, unknown>>
+    return typeof bootId === 'string' &&
       typeof monotonicMs === 'number' &&
       Number.isFinite(monotonicMs)
-      ? { boot, monotonicMs }
+      ? { boot: bootId, monotonicMs }
       : undefined
   } catch {
     return undefined

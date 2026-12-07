@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { admissionVariable } from './admission-record.ts'
 import { jobVariable, type Job } from './jobs.ts'
 import { atomicJson, readJson } from './json-file.ts'
+import { ownEnv } from './own-env.ts'
 import type { Result } from './result.ts'
 import { ToolError } from './tool-error.ts'
 import type { Workspace } from './workspace.ts'
@@ -24,7 +25,7 @@ export interface Started {
 
 /** Writes the marker of the job this process's worker runs, when it is a worker (markerVariable). */
 export function announceJob(job: Job): void {
-  const marker = process.env[markerVariable]
+  const marker = ownEnv()[markerVariable]
   if (marker !== undefined && marker !== '')
     atomicJson(marker, { version: 1, jobId: job.record.id, state: job.record.state })
 }
@@ -46,6 +47,7 @@ async function markerOf(marker: string, child: ChildProcess): Promise<Started | 
   for (let i = 0; i < 100; i++) {
     if (existsSync(marker)) return startedJob(marker)
     if (child.exitCode !== null) return null
+    // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
     await Bun.sleep(100)
   }
   return null
