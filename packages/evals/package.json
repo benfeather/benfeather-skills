@@ -3,6 +3,11 @@
   "version": "0.0.0",
   "description": "Runs a task fixture under a condition in a headless agent harness and records what happened.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/benfeather/benfeather-skills",
+    "directory": "packages/evals"
+  },
   "bin": {
     "skill-evals": "dist/cli.js"
   },

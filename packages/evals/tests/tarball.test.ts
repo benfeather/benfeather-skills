@@ -9,8 +9,8 @@ import { loadFixture } from '../src/load-fixture.ts'
 import { writeFakeRuns } from './fake-runs.ts'
 import { git, makeRepo, skillFile, writeFiles } from './git-repo.ts'
 import { GREET_FIX } from './harness-fixtures.ts'
-
-/** This package's folder, which `bun pm pack` packs. */
+/** This package's folder, packed here unless PACKED_TARBALL names a tarball packed already. */
+/** This package's folder, which `bun pm pack` packs unless PACKED_TARBALL names a tarball packed already. */
 const PACKAGE = join(import.meta.dirname, '..')
 
 const NAME = '@benfeather/skill-evals'
@@ -50,8 +50,12 @@ beforeAll(async () => {
   project = join(scratch, 'project')
   await mkdir(project)
   await mkdir(join(scratch, 'home'))
-  const packed = await mustRun(['bun', 'pm', 'pack', '--quiet', '--destination', scratch], PACKAGE)
-  const tarball = packed.split('\n').at(-1) ?? ''
+  const tarball =
+    Bun.env['PACKED_TARBALL'] ??
+    (await mustRun(['bun', 'pm', 'pack', '--quiet', '--destination', scratch], PACKAGE))
+      .split('\n')
+      .at(-1) ??
+    ''
   const manifest = { name: 'scratch', private: true, dependencies: { [NAME]: `file:${tarball}` } }
   await writeFile(join(project, 'package.json'), JSON.stringify(manifest))
   await mustRun(['bun', 'install', '--silent'], project)
