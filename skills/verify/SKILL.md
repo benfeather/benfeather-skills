@@ -35,7 +35,7 @@ Do non-trivial work, and every proof, through a tool you can rerun: a codemod, a
 
    Done when each claim has a committed command that reruns its check, is marked as a question for Ben's senses, or is marked unverified with the reason.
 
-4. **Hand off.** Write the ready-to-test handoff below. It is the last thing you give Ben.
+4. **Hand off.** End every task, however small, on the ready-to-test handoff below, under its four headings. It is the last thing you give Ben.
 
 ## The ready-to-test handoff
 
