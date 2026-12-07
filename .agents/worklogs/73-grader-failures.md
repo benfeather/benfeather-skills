@@ -23,3 +23,7 @@
 
 - A real grader killed by the timeout whose children keep its stdout pipe open would still block `spawnExec` (Bun's timeout kills only the direct child). The fake uses `exec sleep`. Not seen in the pilot.
 - No paid run: the usage-limit text is modelled on Codex's message, not captured from a real run.
+
+## Checkpoint
+
+Done: all six criteria, tests, README; `bun run check` exits 0 at this commit. Next: orchestrator lands it; after Codex resets, the pilot reruns `bun run evals scorecard` on each fixture (resumes from `judgements.jsonl`). Tried and failed: nothing.
