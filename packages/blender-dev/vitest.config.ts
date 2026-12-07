@@ -1,12 +1,13 @@
 import { realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 
 // Run through Bun (`bun --bun vitest`): the package calls Bun's APIs.
 export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
+    exclude: [...configDefaults.exclude, 'tests/tarball.test.ts'],
     // pools.ts gives each test pools of its own, away from the machine's.
     setupFiles: ['tests/pools.ts'],
     pool: 'forks',

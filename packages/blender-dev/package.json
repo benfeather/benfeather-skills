@@ -1,25 +1,42 @@
 {
-  "name": "blender-dev",
+  "name": "@benfeather/blender-dev",
   "version": "0.0.0",
-  "private": true,
   "description": "Runs headless Blender under the machine's engine controls: a slot of the repository's pool, a memory limit, and the GPU lease for runs that draw.",
-  "bin": {
-    "blender-dev": "src/cli.ts"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/benfeather/benfeather-skills",
+    "directory": "packages/blender-dev"
   },
+  "bin": {
+    "blender-dev": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "python/**/*.py"
+  ],
+  "os": [
+    "linux",
+    "darwin"
+  ],
   "type": "module",
   "scripts": {
+    "build": "bun build src/cli.ts src/worker.ts src/gui-worker.ts --target bun --outdir dist",
+    "prepack": "bun run build",
     "test": "bun --bun vitest run --coverage",
     "test:fast": "bun --bun vitest run",
+    "test:tarball": "bun --bun vitest run --config vitest.tarball.config.ts",
     "typecheck": "tsc --noEmit",
     "python": "scripts/check-python.sh"
-  },
-  "dependencies": {
-    "engine-runtime": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "catalog:",
     "@vitest/coverage-v8": "catalog:",
+    "engine-runtime": "workspace:*",
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "engines": {
+    "bun": ">=1.4"
   }
 }
