@@ -7,16 +7,20 @@ import { statSync } from 'node:fs'
 let namespace: string | undefined
 
 /**
- * This process's pid namespace as namespaces(7) identifies one, the device and inode of
- * /proc/self/ns/pid (`4:4026531836`); empty where it can't be read.
+ * The namespace the file at `path` identifies, as namespaces(7) does: its device and inode
+ * (`4:4026531836`); empty where it can't be read.
  */
+export function namespaceAt(path: string): string {
+  try {
+    const { dev, ino } = statSync(path)
+    return `${dev}:${ino}`
+  } catch {
+    return ''
+  }
+}
+
+/** This process's pid namespace, /proc/self/ns/pid's (namespaceAt), read once a process. */
 export function pidNamespace(): string {
-  if (namespace === undefined)
-    try {
-      const { dev, ino } = statSync('/proc/self/ns/pid')
-      namespace = `${dev}:${ino}`
-    } catch {
-      namespace = ''
-    }
+  namespace ??= namespaceAt('/proc/self/ns/pid')
   return namespace
 }

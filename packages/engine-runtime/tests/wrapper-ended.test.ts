@@ -7,7 +7,7 @@ import { atomicJson, Job, readJson, type JobRecord } from '../src/index.ts'
 import { cancelRequest } from '../src/job-cancellation.ts'
 import { wrapperEnded } from '../src/wrapper-ended.ts'
 import { checkout } from './fixtures.ts'
-import { beatAgo, foreignJob, namespaces, staleLater } from './foreign-job.ts'
+import { beatAgo, foreignJob, staleLater } from './foreign-job.ts'
 
 const closing: (() => void)[] = []
 afterEach(() => {
@@ -49,16 +49,13 @@ it('a wrapper rewritten as settled within the same mtime has ended', () => {
   expect(ended()).toBe(true)
 })
 
-it.skipIf(!namespaces)(
-  'a wrapper whose owner, in another pid namespace, stopped its heartbeat has ended',
-  () => {
-    const { ws, close } = checkout()
-    closing.push(close)
-    const { directory } = foreignJob(ws)
-    const ended = wrapperEnded(directory)
-    expect(ended()).toBe(false)
-    beatAgo(directory, 10 * 60_000)
-    expect(ended()).toBe(false)
-    expect(staleLater(ended)).toBe(true)
-  },
-)
+it('a wrapper whose owner, in another pid namespace, stopped its heartbeat has ended', () => {
+  const { ws, close } = checkout()
+  closing.push(close)
+  const { directory } = foreignJob(ws)
+  const ended = wrapperEnded(directory)
+  expect(ended()).toBe(false)
+  beatAgo(directory, 10 * 60_000)
+  expect(ended()).toBe(false)
+  expect(staleLater(ended)).toBe(true)
+})

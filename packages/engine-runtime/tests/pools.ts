@@ -1,8 +1,17 @@
 // Each test takes engine slots and the GPU lease in pools of its own (GODOT_DEV_SLOTS_DIR), never
 // the machine's nor another test's.
-import { afterAll, afterEach, beforeEach } from 'vitest'
+import { afterAll, afterEach, beforeEach, vi } from 'vitest'
 
+import type * as Namespace from '../src/pid-namespace.ts'
 import { isolateTests } from '../src/testing.ts'
+
+// Where no pid namespace can be read (macOS), this process stands in one of its own, so the
+// suite's records carry one, as on Linux, and a record from another reads as foreign there too.
+// Its child processes read none, and their records stay observable from either side.
+vi.mock('../src/pid-namespace.ts', async (original) => {
+  const actual = await original<typeof Namespace>()
+  return { ...actual, pidNamespace: () => actual.pidNamespace() || '0:0' }
+})
 
 delete process.env['DEV_RUNTIME_ADMISSION']
 delete process.env['GODOT_DEV_SLOTS']

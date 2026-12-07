@@ -14,7 +14,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 
 import { heartbeatTiming } from '../src/heartbeat.ts'
 import { isStale, newOwner, readOwner, releaseLock, takeLock } from '../src/index.ts'
-import { elsewhere, namespaces, staleLater } from './foreign-job.ts'
+import { elsewhere, staleLater } from './foreign-job.ts'
 
 const made: string[] = []
 afterEach(() => {
@@ -33,14 +33,11 @@ function foreignLock(ageMs: number): string {
   return directory
 }
 
-it.skipIf(!namespaces)(
-  'a lock whose holder, in another pid namespace, stopped beating is stale once watched for staleMs',
-  () => {
-    const directory = foreignLock(10 * 60_000)
-    expect(isStale(directory, readOwner(directory))).toBe(false)
-    expect(staleLater(() => isStale(directory, readOwner(directory)))).toBe(true)
-  },
-)
+it('a lock whose holder, in another pid namespace, stopped beating is stale once watched for staleMs', () => {
+  const directory = foreignLock(10 * 60_000)
+  expect(isStale(directory, readOwner(directory))).toBe(false)
+  expect(staleLater(() => isStale(directory, readOwner(directory)))).toBe(true)
+})
 
 it('a lock whose holder, in another pid namespace, still beats is held', () => {
   const directory = foreignLock(0)

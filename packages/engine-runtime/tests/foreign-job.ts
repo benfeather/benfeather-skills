@@ -8,16 +8,9 @@ import { beatStamp } from '../src/beat-stamp.ts'
 import { heartbeatTiming } from '../src/heartbeat.ts'
 import { Job, type Workspace } from '../src/index.ts'
 import { jobHeartbeat } from '../src/job-heartbeat.ts'
-import { pidNamespace } from '../src/pid-namespace.ts'
 
 /** A pid namespace other than this process's. */
 export const elsewhere = '0:1'
-
-/**
- * Whether this process reads its pid namespace (Linux's /proc), so a record from another one is
- * told apart. Elsewhere (macOS) every record is observable, and the tests of foreign ones skip.
- */
-export const namespaces = pidNamespace() !== ''
 
 /**
  * A running job whose owner, a pid this namespace can't see, runs in another pid namespace, its
