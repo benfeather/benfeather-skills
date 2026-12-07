@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Cuts release v<version>: prepends a CHANGELOG.md section listing the commits since the previous
-# v* tag (every commit, for the first release), commits it, tags it, and pushes the commit and tag
-# to origin's default branch in one atomic push. The tag starts .github/workflows/release.yml,
-# which publishes every public package at <version>. Run it on an up-to-date, clean checkout of
-# the default branch.
+# v* tag (every commit, for the first release), stamps <version> into every tracked pin (a line
+# `version=<semver> # scripts/release.sh stamps ...`, like no-prose's launcher, so the tagged
+# skills run the packages published from that tag), commits both, tags it, and pushes the commit
+# and tag to origin's default branch in one atomic push. The tag starts
+# .github/workflows/release.yml, which publishes every public package at <version>. Run it on an
+# up-to-date, clean checkout of the default branch.
 #
 # Refuses a version that isn't semver, a tag or changelog section that exists already (so a second
 # run for one version fails), a version below the latest release, and an empty release. When the
@@ -67,6 +69,14 @@ entries=$(git log --no-merges --format='- %s (%h)' "$range")
   fi
 } >CHANGELOG.md.new
 mv CHANGELOG.md.new CHANGELOG.md
+
+pin_line='^version=[^ ]* (# scripts/release\.sh stamps)'
+while IFS= read -r pin; do
+  sed -E "s|$pin_line|version=$version \\1|" "$pin" >"$pin.new"
+  cat "$pin.new" >"$pin" # cat, not mv, keeps the pin's mode
+  rm "$pin.new"
+  git add "$pin"
+done < <(git grep -l -E "$pin_line" || true)
 
 start=$(git rev-parse HEAD)
 git add CHANGELOG.md

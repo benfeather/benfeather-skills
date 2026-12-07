@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# release_test.sh: release.sh's changelog, tag and push against a throwaway repository whose
+# release_test.sh: release.sh's changelog, pins, tag and push against a throwaway repository whose
 # origin is a local bare repository, each of its refusals (a second run for one version among
 # them), and pack-release.sh's choice of packages and its refusals, on a throwaway packages/ tree.
+# Then that this repository's pins name its latest release, so a pin can't lag the packages.
 # Offline. The gate runs it as `bun run release`.
 #
 #   bash scripts/release_test.sh
@@ -22,14 +23,22 @@ fail() {
 }
 expect_output() { grep -qF -- "$1" <<<"$out" || fail "the output lacks \"$1\""; }
 
+# A pin release.sh stamps, and a line beside it that it leaves alone.
+stamp='# scripts/release.sh stamps each release'"'"'s version here'
+pinned() { printf 'version=%s %s\nversion=9.9.9 # not a pin\n' "$1" "$stamp"; }
+
 # A fresh repository in $tmp/$1 ($main), its origin a bare repository ($remote) on master, with
-# two pushed commits.
+# two pushed commits, the first adding the executable pin skills/s/scripts/run.sh.
 setup() {
   local dir=$tmp/$1
   remote=$dir/remote.git main=$dir/main
   git init -q --bare -b master "$remote"
   git init -q -b master "$main"
   git -C "$main" remote add origin "$remote"
+  mkdir -p "$main/skills/s/scripts"
+  pinned 0.0.0 >"$main/skills/s/scripts/run.sh"
+  chmod +x "$main/skills/s/scripts/run.sh"
+  git -C "$main" add skills
   commit 'First change'
   commit 'Second change'
   git -C "$main" push -q -u origin master
@@ -45,6 +54,13 @@ refuses() {
   if release "$1"; then fail "release.sh $1 succeeded"; fi
   expect_output "$2"
   [[ $(git -C "$main" rev-parse HEAD) == "$before" ]] || fail "release.sh $1 moved HEAD"
+}
+# Fails unless the pin on origin's master stamps version $1 and is still executable.
+expect_pin() {
+  [[ $(git -C "$remote" show master:skills/s/scripts/run.sh) == "$(pinned "$1")" ]] ||
+    fail "the pin isn't stamped $1: $(git -C "$remote" show master:skills/s/scripts/run.sh)"
+  [[ $(git -C "$remote" ls-tree master skills/s/scripts/run.sh | cut -d' ' -f1) == 100755 ]] ||
+    fail "the pin lost its executable mode"
 }
 # The section of origin's CHANGELOG.md for tag $1.
 section() {
@@ -65,6 +81,7 @@ releases 0.1.0
 ## v0.1.0 ($(date -u +%Y-%m-%d))" ]] || fail "the changelog doesn't start with v0.1.0's heading"
 grep -q '^- First change ([0-9a-f]*)$' <<<"$(section v0.1.0)" || fail "First change isn't listed"
 grep -q '^- Second change ([0-9a-f]*)$' <<<"$(section v0.1.0)" || fail "Second change isn't listed"
+expect_pin 0.1.0
 
 case='the same version again'
 refuses 0.1.0 'tag v0.1.0 exists already'
@@ -85,6 +102,7 @@ releases v0.2.0
 [[ $(section v0.2.0 | grep '^- ' | cut -d' ' -f2-3) == 'Third change' ]] ||
   fail "v0.2.0 should list only Third change"
 grep -q '^- First change' <<<"$(section v0.1.0)" || fail "v0.1.0's section is lost"
+expect_pin 0.2.0
 [[ $(git -C "$remote" show master:CHANGELOG.md | grep -c '^# Changelog$') == 1 ]] ||
   fail "the title repeats"
 
@@ -120,6 +138,7 @@ git -C "$main" rev-parse -q --verify refs/tags/v0.4.0 >/dev/null && fail "the lo
 [[ -z $(git -C "$main" status --porcelain) ]] || fail "the checkout is dirty"
 rm "$remote/hooks/pre-receive"
 releases 0.4.0
+expect_pin 0.4.0
 
 # A throwaway repository root ($root) with pack-release.sh and the packages $@, each one
 # name:private:test, where test is the package's test:tarball script or empty for none.
@@ -171,6 +190,21 @@ expect_output 'no public packages under packages/'
 case='a version that is not semver'
 pack_refuses 1.2 "$tmp/out"
 expect_output "'1.2' is not a semver version"
+
+case='this repository'"'"'s pins'
+repo=$(git -C "$here" rev-parse --show-toplevel)
+if latest=$(git -C "$repo" describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null); then
+  out=$(git -C "$repo" grep -E "^version=[^ ]* $stamp" || true)
+  [[ -n $out ]] || fail "no file holds a pin (version=<semver> $stamp)"
+  while IFS= read -r pin; do
+    pinned_version=${pin#*:version=}
+    pinned_version=${pinned_version%% *}
+    [[ -z $pin || $pinned_version == "${latest#v}" ]] ||
+      fail "${pin%%:*} pins $pinned_version, not the latest release, ${latest#v}: set it to ${latest#v}"
+  done <<<"$out"
+else
+  fail "no v* tag is reachable from HEAD: fetch the tags (git fetch --tags) and rerun"
+fi
 
 if ((failures > 0)); then
   echo "release_test: $failures failed" >&2

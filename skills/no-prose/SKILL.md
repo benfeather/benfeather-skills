@@ -26,20 +26,21 @@ If zero prose survives Step 2, or if you are reviewing a single short file whose
 
 ## 3. Run a blinded ablation eval on surviving prose
 
-Follow the [evals README](https://github.com/benfeather/benfeather-skills/blob/master/packages/evals/README.md) for blinding and grading hygiene whenever surviving prose remains to justify.
+Run every eval through [`scripts/evals.sh`](scripts/evals.sh), from any repository: it runs `@benfeather/skill-evals` at the version released with this skill, and `bash <this skill's directory>/scripts/evals.sh --help` lists its commands. Its [README](https://github.com/benfeather/benfeather-skills/blob/master/packages/evals/README.md) defines fixtures, conditions and the scorecard.
 
-1. Pick 1 or 2 representative real tasks from the repository, each with an objective rubric and automated stress or probe tests.
-2. Pre-register the prune rule before running any arm. For example, drop the larger text set unless its median beats the smaller set by at least 2 points with no probe regressions.
-3. Run 3 fresh isolated replicates per condition on clean commits that differ only in the text under test:
+1. Pick 1 or 2 representative real tasks from the repository, and write each as a fixture: the repository and commit, the prompt, an objective rubric, and checks that run automated stress or probe tests.
+2. Pre-register the prune rule as the fixture's `keep` rule before running any condition, with the smallest condition as its baseline. `skill-evals` refuses to grade runs made under another rubric, keep rule or checks.
+3. Build three condition folders that differ only in the text under test:
    - Condition A has the full current instructions and skills.
    - Condition B has domain-only instructions.
    - Condition C has minimal root instructions only, with zero skills and zero extra docs.
-4. Audit every run's raw transcript for actual file opens and leaks. Distinguish files the agent actually opened from files merely sitting in the system prompt, and flag any cross-condition read of git history, sibling branches, or other runs.
-5. Grade blinded diffs and built artifacts only. Strip branch names, commit SHAs, and agent notes before grading. Score with automated probe tests plus a separate judge model from another vendor, counterbalancing order for pairwise comparisons.
+4. Run each condition 3 times: `evals.sh run --fixture <fixture> --condition <folder> --harness <claude|codex> --runs <runs>`.
+5. Audit every run folder: `activation.json` lists the files the agent actually opened, and `transcript.jsonl` shows any cross-condition read of git history, sibling branches, or other runs. Count a run with a leak as a blinding defect.
+6. Grade with `evals.sh scorecard --fixture <fixture> --runs <runs>`: it replays the checks on each run's diff and has the other vendor's model judge each pair of blinded diffs in both orders.
 
 ## 4. Report, prune by the rule, and encode failures
 
-1. Report the scorecard across Conditions A, B, and C with medians, replicate spreads, probe pass rates, and byte sizes before and after.
+1. Report `scorecard.md` across Conditions A, B, and C (medians, spreads, check pass rates and keep verdicts), with byte sizes before and after.
 2. List every doc and skill that was never opened, every leak or blinding defect found in transcripts or artifacts, and every case where extra text helped or hurt.
 3. Delete every doc, rule, or skill that fails the pre-registered prune rule. Never rationalize keeping prose that missed the bar.
 4. Convert every recurring failure mode seen across replicates into a test, type, or lint instead of adding new prose.
