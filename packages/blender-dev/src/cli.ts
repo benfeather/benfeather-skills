@@ -41,8 +41,10 @@ ${checkLines().join('\n')}
                 10-minute shell call), then print its result
   job status [ID]     a job's state and result, or every job's state
   job cancel ID       stop a job's Blender
-  doctor [--port N]   Blender, the memory limits, the slot pool and GPU lease and who holds them,
-                and whether a GUI session's MCP add-on answers on port N (default 9876)
+  doctor [--port N]   Blender, on Linux Xvfb, the memory limits, the slot pool and GPU lease and
+                who holds them, and whether a GUI session's MCP add-on answers on port N (default
+                9876). A binary it can't find is reported with the commands that install it on
+                this OS (it installs nothing); a missing Blender fails BLENDER_NOT_FOUND
   gui [--port N] [FILE]   a live GUI Blender for the MCP add-on, only for what a headless run
                 can't give: screenshots of its editors and window, and the user's open session.
                 Ready once the add-on answers on port N (default 9876): reuses the session already

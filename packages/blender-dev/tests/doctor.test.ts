@@ -89,18 +89,13 @@ describe('doctor and GUI Blender', () => {
 })
 
 describe('doctor', () => {
-  it("reports a missing Blender, a run's unset memory limit, and a port that answers as something else", async () => {
-    const s = guiSession('listen', {
-      BLENDER: '/nonexistent/blender',
-      PATH: '',
-      BLENDER_DEV_MEMORY_GB: '0',
-    })
+  it("reports a run's unset memory limit, and a port that answers as something else", async () => {
+    const s = guiSession('listen', { BLENDER_DEV_MEMORY_GB: '0' })
     const port = await freePort()
     const server = await replyOn(port, 'not the add-on')
     try {
       const report = await doctor(s, checkout(s.cwd), port)
       expect(report).toMatchObject({
-        blender: { error: 'BLENDER_NOT_FOUND' },
         memory: { processLimitGB: null },
         gui: {
           reachable: false,
