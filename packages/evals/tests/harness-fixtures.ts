@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 
+import { spawnExec } from '../src/exec.ts'
 import { type Condition, loadCondition } from '../src/load-condition.ts'
 import { type Fixture, loadFixture } from '../src/load-fixture.ts'
 
@@ -19,7 +20,7 @@ export const CONDITIONS = join(FIXTURES, 'conditions')
  */
 export async function loadGreet(): Promise<{ fixture: Fixture; condition: Condition }> {
   const [fixture, condition] = await Promise.all([
-    loadFixture(join(TASKS, 'synthetic-greet')),
+    loadFixture(join(TASKS, 'synthetic-greet'), spawnExec),
     loadCondition(join(CONDITIONS, 'greeting-style')),
   ])
   return { fixture, condition }

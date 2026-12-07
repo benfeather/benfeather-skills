@@ -81,12 +81,16 @@ try {
     if (values.fixture === undefined || values.runs === undefined) {
       throw new UsageError('--fixture and --runs are required')
     }
-    const { report } = await gradeFixture(await loadFixture(values.fixture), values.runs, {
-      exec: spawnExec,
-      now: () => new Date(),
-      parentEnv: process.env,
-      graderFor,
-    })
+    const { report } = await gradeFixture(
+      await loadFixture(values.fixture, spawnExec),
+      values.runs,
+      {
+        exec: spawnExec,
+        now: () => new Date(),
+        parentEnv: process.env,
+        graderFor,
+      },
+    )
     console.log(report)
   } else {
     if (positionals[0] !== 'run') throw new UsageError('the commands are run and scorecard')
@@ -100,7 +104,7 @@ try {
     const harness = HARNESSES.get(values.harness ?? '')
     if (harness === undefined)
       throw new UsageError(`--harness must be one of ${[...HARNESSES.keys()].join(', ')}`)
-    const fixture = await loadFixture(values.fixture)
+    const fixture = await loadFixture(values.fixture, spawnExec)
     const tier = oneOf<Tier>('tier', values.tier, TIERS)
     const effort = oneOf<Effort>('effort', values.effort, EFFORTS)
     const { runs, skills } = values

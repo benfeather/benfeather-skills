@@ -28,7 +28,7 @@ async function registeredCopy(name: string): Promise<{ fixtureDir: string; runsD
   await mkdir(join(fixtureDir, 'checks'))
   await writeFile(join(fixtureDir, 'checks', 'greets.sh'), 'sh greet.sh | grep -q Hello\n')
   const { condition } = await loadGreet()
-  const fixture = await loadFixture(fixtureDir)
+  const fixture = await loadFixture(fixtureDir, context.exec)
   await runFixture(
     { fixture, condition, harness: fakeHarness, tier: 'standard', effort: 'medium', runsDir },
     context,
@@ -47,7 +47,11 @@ afterAll(async () => {
 describe('pre-registration', () => {
   it('grades runs made under the fixture’s rubric and checks', async () => {
     const { fixtureDir, runsDir } = await registeredCopy('unchanged')
-    const { scorecard } = await gradeFixture(await loadFixture(fixtureDir), runsDir, context)
+    const { scorecard } = await gradeFixture(
+      await loadFixture(fixtureDir, context.exec),
+      runsDir,
+      context,
+    )
     expect(scorecard.cohorts.length).toBeGreaterThan(0)
   })
 
@@ -60,7 +64,7 @@ describe('pre-registration', () => {
     await mkdir(join(fixtureDir, file, '..'), { recursive: true })
     await writeFile(join(fixtureDir, file), 'exit 0\n')
     await expect(
-      gradeFixture(await loadFixture(fixtureDir), runsDir, context),
+      gradeFixture(await loadFixture(fixtureDir, context.exec), runsDir, context),
     ).rejects.toMatchObject({ reason: 'not-registered' })
   })
 })

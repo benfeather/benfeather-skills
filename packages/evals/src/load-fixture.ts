@@ -1,10 +1,11 @@
-import { createHash } from 'node:crypto'
-import { readdir, readFile, stat } from 'node:fs/promises'
-import { basename, join, relative, resolve } from 'node:path'
+import { readFile } from 'node:fs/promises'
+import { basename, join, resolve } from 'node:path'
 
 import { z } from 'zod'
 
+import { digestFiles, isDir } from './check-files.ts'
 import { EvalsError } from './evals-error.ts'
+import type { Exec } from './exec.ts'
 import { KEEP_RULE_SCHEMA, type KeepRule } from './keep-rule.ts'
 
 /** The fixture's folders, by role. */
@@ -36,7 +37,7 @@ export interface Fixture {
   /** The fixture's stub tools folder, or undefined when it ships none. */
   readonly bin: string | undefined
   readonly checks: readonly Check[]
-  /** A SHA-256 hex digest of each file in the checks folder, by path relative to it. */
+  /** A SHA-256 hex digest of each file in the checks folder that git doesn't ignore, by path relative to it. */
   readonly checkFiles: Readonly<Record<string, string>>
   /** What the grader judges by, verbatim; fixed before the first run. */
   readonly rubric: string
@@ -52,52 +53,16 @@ const SCHEMA = z.strictObject({
 })
 
 /**
- * Tells whether a path is a folder.
- *
- * @param path - The path.
- * @returns True for a folder; false for anything else or nothing.
- */
-function isDir(path: string): Promise<boolean> {
-  return stat(path).then(
-    (found) => found.isDirectory(),
-    () => false,
-  )
-}
-
-/**
- * Digests every file under a folder, at any depth.
- *
- * @param dir - The folder; a missing one holds no files.
- * @returns Each file's SHA-256 hex digest, by path relative to the folder, in path order.
- */
-async function digestFiles(dir: string): Promise<Record<string, string>> {
-  if (!(await isDir(dir))) return {}
-  const entries = await readdir(dir, { recursive: true, withFileTypes: true })
-  const files = entries
-    .filter((entry) => entry.isFile())
-    .map((entry) => relative(dir, join(entry.parentPath, entry.name)))
-    .toSorted()
-  const digests = await Promise.all(
-    files.map(async (file) => {
-      const digest = createHash('sha256')
-        .update(await readFile(join(dir, file)))
-        .digest('hex')
-      return [file, digest] as const
-    }),
-  )
-  return Object.fromEntries(digests)
-}
-
-/**
  * Reads a fixture folder: `fixture.json` (repo, commit, checks, keep rule), `prompt.md`,
  * `rubric.md`, and the optional `bin/` and `checks/` folders.
  * The repo path is resolved against the folder.
  *
  * @param dir - The fixture folder.
+ * @param exec - Runs git, to leave out the files it ignores in the checks folder.
  * @returns The fixture.
  * @throws EvalsError `bad-fixture` when a file is missing or `fixture.json` is invalid.
  */
-export async function loadFixture(dir: string): Promise<Fixture> {
+export async function loadFixture(dir: string, exec: Exec): Promise<Fixture> {
   const root = resolve(dir)
   try {
     const [json, prompt, rubric, hasBin, checkFiles] = await Promise.all([
@@ -105,7 +70,7 @@ export async function loadFixture(dir: string): Promise<Fixture> {
       readFile(join(root, 'prompt.md'), 'utf8'),
       readFile(join(root, 'rubric.md'), 'utf8'),
       isDir(join(root, FIXTURE_DIRS.bin)),
-      digestFiles(join(root, FIXTURE_DIRS.checks)),
+      digestFiles(join(root, FIXTURE_DIRS.checks), exec),
     ])
     const { repo, commit, checks, keep } = SCHEMA.parse(JSON.parse(json))
     return {
