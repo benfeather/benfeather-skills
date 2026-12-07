@@ -19,3 +19,4 @@ Worktree `.agents/worktrees/85-blender-cli`, branch `85-blender-cli`, from maste
 
 ## Checkpoints
 
+Done: rename committed (lint, typecheck, python green). Next: package tests, tarball, fmt:fix, full gate. Tried and failed: markerVariable move (max-dependencies).
