@@ -30,20 +30,20 @@ Each skill is still the verbatim text of its source (see [Credits](#credits)), m
 
 ## Layout
 
-| Path                       | Holds                                                   |
-| -------------------------- | ------------------------------------------------------- |
-| `skills/<name>/SKILL.md`   | One skill per folder                                    |
-| `packages/skill-lint/`     | The skill checks `bun run skills` runs                  |
-| `packages/evals/`          | skill-evals, the eval harness                           |
-| `packages/blender-cli/`    | Headless Blender under the machine's engine controls    |
+| Path                       | Holds                                                     |
+| -------------------------- | --------------------------------------------------------- |
+| `skills/<name>/SKILL.md`   | One skill per folder                                      |
+| `packages/skill-lint/`     | The skill checks `bun run skills` runs                    |
+| `packages/evals/`          | skill-evals, the eval harness                             |
+| `packages/blender-cli/`    | Headless Blender under the machine's engine controls      |
 | `packages/godot-cli/`      | godot-dev: Godot 4 projects' workflows, on engine-runtime |
-| `packages/engine-runtime/` | The engine controls godot-dev and blender-cli share     |
-| `packages/vitest-setup/`   | The test setup the engine packages share                |
-| `LICENSES/`                | Licence texts and notices for the sources absorbed here |
-| `plugin.json`              | Portable plugin manifest                                |
-| `.claude-plugin/`          | Claude Code manifest and marketplace                    |
-| `.codex-plugin/`           | Codex manifest                                          |
-| `.agents/plugins/`         | Codex marketplace                                       |
+| `packages/engine-runtime/` | The engine controls godot-dev and blender-cli share       |
+| `packages/vitest-setup/`   | The test setup the engine packages share                  |
+| `LICENSES/`                | Licence texts and notices for the sources absorbed here   |
+| `plugin.json`              | Portable plugin manifest                                  |
+| `.claude-plugin/`          | Claude Code manifest and marketplace                      |
+| `.codex-plugin/`           | Codex manifest                                            |
+| `.agents/plugins/`         | Codex marketplace                                         |
 
 ## Development
 

@@ -1,5 +1,5 @@
 // doctor reports the format and lint commands the gate can use, resolved where the gate runs them.
-import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
@@ -17,6 +17,13 @@ function stub(path: string, body = 'exit 0'): void {
   writeFileSync(path, `#!/bin/sh\n${body}\n`)
   chmodSync(path, 0o755)
 }
+
+// The machine's PATH without gdtoolkit (CI installs it, as a dev shell does), so only a test's own
+// folders give gdformat and gdlint
+const machinePath = (process.env['PATH'] ?? '')
+  .split(':')
+  .filter((dir) => !existsSync(join(dir, 'gdlint')) && !existsSync(join(dir, 'gdformat')))
+  .join(':')
 
 // What `nix develop` does with an unbuilt shell when told it may not build: it fails.
 const refuseBuild = `case " $* " in *" --offline "*) echo "error: cannot build nix-shell-env (max-jobs = 0)" >&2; exit 1 ;; esac\n`
@@ -43,8 +50,8 @@ function devShellTools({ built = true } = {}) {
     join(nixBin, 'nix'),
     `${built ? '' : refuseBuild}while [ "$#" -gt 0 ] && [ "$1" != --command ]; do shift; done\nshift\nPATH="${shellBin}:$PATH" GODOT_DEV_SHELL=1 exec "$@"`,
   )
-  const env = fake.env({ PATH: `${nixBin}:${process.env['PATH'] ?? ''}` })
-  return { f, env, shellBin, path: `${nixBin}:${process.env['PATH'] ?? ''}` }
+  const env = fake.env({ PATH: `${nixBin}:${machinePath}` })
+  return { f, env, shellBin, path: `${nixBin}:${machinePath}` }
 }
 
 it('doctor finds the format and lint commands in the dev shell, as the gate does', () => {

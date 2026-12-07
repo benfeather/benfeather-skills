@@ -1,14 +1,7 @@
 {
   "$schema": "node_modules/fallow/schema.json",
-  "ignoreBinaries": [
-    "nix",
-    "systemd-run",
-    "unshare",
-    "Xvfb"
-  ],
-  "ignoreDependencies": [
-    "@npgamedev/godot-mcp-server"
-  ],
+  "ignoreBinaries": ["nix", "systemd-run", "unshare", "Xvfb"],
+  "ignoreDependencies": ["@npgamedev/godot-mcp-server"],
   "dynamicallyLoaded": [
     "packages/*/tests/pools.ts",
     "packages/godot-cli/tests/support/matchers.ts",
@@ -17,40 +10,28 @@
     "packages/vitest-setup/src/coverage-module.ts",
     "packages/vitest-setup/tests/fixtures/style/plain.css"
   ],
-  "rulePacks": [
-    ".fallow-rules.json"
-  ],
+  "rulePacks": [".fallow-rules.json"],
   "boundaries": {
     "zones": [
       {
         "name": "engine-runtime",
-        "patterns": [
-          "packages/engine-runtime/**"
-        ]
+        "patterns": ["packages/engine-runtime/**"]
       },
       {
         "name": "blender-cli",
-        "patterns": [
-          "packages/blender-cli/**"
-        ]
+        "patterns": ["packages/blender-cli/**"]
       },
       {
         "name": "godot-cli",
-        "patterns": [
-          "packages/godot-cli/**"
-        ]
+        "patterns": ["packages/godot-cli/**"]
       },
       {
         "name": "evals",
-        "patterns": [
-          "packages/evals/**"
-        ]
+        "patterns": ["packages/evals/**"]
       },
       {
         "name": "skill-lint",
-        "patterns": [
-          "packages/skill-lint/**"
-        ]
+        "patterns": ["packages/skill-lint/**"]
       }
     ],
     "rules": [
@@ -60,15 +41,11 @@
       },
       {
         "from": "blender-cli",
-        "allow": [
-          "engine-runtime"
-        ]
+        "allow": ["engine-runtime"]
       },
       {
         "from": "godot-cli",
-        "allow": [
-          "engine-runtime"
-        ]
+        "allow": ["engine-runtime"]
       }
     ]
   },

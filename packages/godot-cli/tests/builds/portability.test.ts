@@ -83,8 +83,10 @@ it("engine.slots, which moved to engine-runtime's machine config, is named there
   } finally {
     spy.mockRestore()
   }
-  expect(warnings.join('\n')).toContain("engine.slots is slots in the engine-runtime config")
-  expect(() => config(workspace(root), true)).toThrow("engine.slots is slots in the engine-runtime config")
+  expect(warnings.join('\n')).toContain('engine.slots is slots in the engine-runtime config')
+  expect(() => config(workspace(root), true)).toThrow(
+    'engine.slots is slots in the engine-runtime config',
+  )
 })
 it('initialization is explicit and refuses to overwrite project configuration', async () => {
   const root = game()
