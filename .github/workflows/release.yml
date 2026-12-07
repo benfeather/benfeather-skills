@@ -77,6 +77,6 @@ jobs:
           [[ $VERSION == *-* ]] && flags+=(--tag next)
           [[ $EVENT == push ]] || flags+=(--dry-run)
           echo "npm $(npm --version)"
-          for tarball in tarballs/*.tgz; do
+          for tarball in ./tarballs/*.tgz; do # without ./ npm reads tarballs/x.tgz as a GitHub repo
             npm publish "$tarball" "${flags[@]}"
           done
