@@ -53,7 +53,8 @@ export function packageConfig(tests: PackageTests): ViteUserConfig {
         customProviderModule: here('./coverage-module.ts'),
         include: ['src/**/*.ts'],
         exclude: [...(tests.unmeasured ?? [])],
-        reporter: ['text-summary', 'json'],
+        // A gap names its file and lines in the run's output; a full file prints nothing
+        reporter: ['text-summary', ['text', { skipFull: true }], 'json'],
         reportsDirectory: './.tmp/coverage',
         thresholds: { statements: 100, branches: 100, functions: 100, lines: 100 },
       },
