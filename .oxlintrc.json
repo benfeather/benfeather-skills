@@ -190,6 +190,7 @@
           "withGodot",
           "withProcfs",
           "withRecording",
+          "withReflinks",
           "withShm",
           "withSway",
           "withXvfb",
@@ -200,6 +201,7 @@
           "withGodot.each",
           "withProcfs.each",
           "withRecording.each",
+          "withReflinks.each",
           "withShm.each",
           "withSway.each",
           "withXvfb.each"

@@ -180,8 +180,10 @@ it("a worktree's editor without Xvfb on PATH fails saying where Xvfb comes from"
     .filter((dir) => !existsSync(join(dir, 'Xvfb')))
     .join(':')
   const result = await inProcess(wt, 'editor start', { timeout: 20 }, f.env({ PATH: path }))
-  expect(result.error).toMatchObject({ code: 'DISPLAY_UNAVAILABLE' })
-  expect(result.error?.message).toContain('xorg-server')
+  expect(result.error).toMatchObject({
+    code: 'DISPLAY_UNAVAILABLE',
+    message: expect.stringContaining('xorg-server'),
+  })
   expect(godotLog(f)).toEqual([])
 })
 

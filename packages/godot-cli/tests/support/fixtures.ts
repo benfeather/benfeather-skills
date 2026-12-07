@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import {
+  constants,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  writeFileSync,
+  rmSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
@@ -47,6 +55,21 @@ export const isolation =
 // godot-dev finds a checkout's open editors in /proc (core/editors.ts), which macOS has none of, so
 // the tests of an open editor, a fake one included, skip there.
 export const procfs = existsSync('/proc/self/cmdline')
+// A pinned project copies its sources by reflink, and falls back to links where the filesystem has
+// none (ext4, GitHub's runners): the tests of the copies skip there.
+const reflinks = ((): boolean => {
+  mkdirSync(scratch, { recursive: true })
+  const probe = mkdtempSync(join(scratch, 'reflink-'))
+  try {
+    writeFileSync(join(probe, 'a'), 'a')
+    copyFileSync(join(probe, 'a'), join(probe, 'b'), constants.COPYFILE_FICLONE_FORCE)
+    return true
+  } catch {
+    return false
+  } finally {
+    rmSync(probe, { recursive: true, force: true })
+  }
+})()
 // A record from another pid namespace is told apart only where this process reads its own (Linux):
 // elsewhere every record is observable, and the tests of foreign ones skip.
 const namespaces = pidNamespace() !== ''
@@ -146,23 +169,39 @@ const linuxJob = 'engine-tests'
 export const linuxNote = (needs: string): string => `needs ${needs}; CI's ${linuxJob} job runs it`
 
 /**
- * Vitest's `it` for tests that need `needs`, which `available` says this machine has: where it is
- * missing, each test skips, noting what it needs and that CI's Linux job runs it.
+ * Vitest's `it` for tests that need what `available` says this machine has: where it is missing,
+ * each test skips with `note`.
  * @param available - Whether this machine has what the tests need.
- * @param needs - What they need, for the note.
+ * @param note - Why they skip.
  * @returns The `it` to declare them with.
  */
-export function onLinux(available: boolean, needs: string): typeof it {
-  return it.extend<{ linux: undefined }>({
-    linux: [
+function needing(available: boolean, note: string): typeof it {
+  return it.extend<{ needs: undefined }>({
+    needs: [
       async ({ skip }, use) => {
-        skip(!available, linuxNote(needs))
+        skip(!available, note)
         await use(undefined)
       },
       { auto: true },
     ],
   })
 }
+
+/**
+ * Vitest's `it` for tests that need `needs`, which `available` says this machine has: where it is
+ * missing, each test skips, noting what it needs and that CI's Linux job runs it.
+ * @param available - Whether this machine has what the tests need.
+ * @param needs - What they need, for the note.
+ * @returns The `it` to declare them with.
+ */
+export const onLinux = (available: boolean, needs: string): typeof it =>
+  needing(available, linuxNote(needs))
+
+/** Tests of a pinned project's reflink copies, which the tests' scratch folder must take. */
+export const withReflinks = needing(
+  reflinks,
+  "needs reflinks (btrfs, XFS, APFS) in the tests' scratch folder",
+)
 
 /** Whether `tool` is on PATH. */
 const has = (tool: string): boolean => Bun.which(tool) !== null

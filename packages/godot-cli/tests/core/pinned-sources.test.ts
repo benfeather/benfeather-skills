@@ -18,7 +18,7 @@ import type { Context } from '../../src/core/operations.ts'
 import { pinnedEnv, pinnedTree } from '../../src/core/pinned-sources.ts'
 import { engineProject } from '../../src/engine/godot.ts'
 import { earlierPass, keepPass, passKey } from '../../src/verify/passes.ts'
-import { defined, useFixtures } from '../support/fixtures.ts'
+import { defined, useFixtures, withReflinks } from '../support/fixtures.ts'
 
 const setup = useFixtures()
 
@@ -68,16 +68,19 @@ it("a pinned project holds the tree's files, and nothing git ignores or never co
   expect(existsSync(join(project, '.git'))).toBe(false)
 })
 
-it("a pinned project's sources are reflinks: a file Godot rewrites there leaves the checkout's", () => {
-  const { f, onTree } = committed()
-  const project = engineProject(onTree)
-  expect(lstatSync(join(project, 'game/deep/b.gd')).isFile()).toBe(true)
-  // Godot rewrites an .import file in place, and adds a .uid beside a script: neither reaches it.
-  writeFileSync(join(project, 'icon.svg.import'), '[remap]\nvalid=false\n')
-  writeFileSync(join(project, 'game/deep/b.gd.uid'), 'uid://b\n')
-  writeFileSync(join(project, 'game/a.gd'), 'saved\n')
-  expect(git(f.ws.root, ['status', '--porcelain'])).toBe('')
-})
+withReflinks(
+  "a pinned project's sources are reflinks: a file Godot rewrites there leaves the checkout's",
+  () => {
+    const { f, onTree } = committed()
+    const project = engineProject(onTree)
+    expect(lstatSync(join(project, 'game/deep/b.gd')).isFile()).toBe(true)
+    // Godot rewrites an .import file in place, and adds a .uid beside a script: neither reaches it.
+    writeFileSync(join(project, 'icon.svg.import'), '[remap]\nvalid=false\n')
+    writeFileSync(join(project, 'game/deep/b.gd.uid'), 'uid://b\n')
+    writeFileSync(join(project, 'game/a.gd'), 'saved\n')
+    expect(git(f.ws.root, ['status', '--porcelain'])).toBe('')
+  },
+)
 
 it('a tracked symbolic link stays a link in the pinned project, not the file it names', () => {
   const { f, onHead } = committed()

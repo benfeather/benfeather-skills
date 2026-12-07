@@ -10,7 +10,7 @@ import { Job } from '../../src/core/jobs.ts'
 import { pinnedEnv } from '../../src/core/pinned-sources.ts'
 import { engineProject } from '../../src/engine/godot.ts'
 import { fillPinned, pinnedSources } from '../../src/engine/pinned-project.ts'
-import { onLinux, useFixtures } from '../support/fixtures.ts'
+import { onLinux, useFixtures, withReflinks } from '../support/fixtures.ts'
 
 const setup = useFixtures()
 const made: string[] = []
@@ -71,12 +71,15 @@ function withSubmodule() {
   return { f, sub: join(f.ws.root, 'lib'), commit, project }
 }
 
-it("a submodule at its gitlink's commit, clean, gives the project its tracked files", () => {
-  const { project } = withSubmodule()
-  const at = project()
-  expect(lstatSync(join(at, 'lib/lib.gd')).isFile()).toBe(true)
-  expect(existsSync(join(at, 'lib/.git'))).toBe(false)
-})
+withReflinks(
+  "a submodule at its gitlink's commit, clean, gives the project its tracked files",
+  () => {
+    const { project } = withSubmodule()
+    const at = project()
+    expect(lstatSync(join(at, 'lib/lib.gd')).isFile()).toBe(true)
+    expect(existsSync(join(at, 'lib/.git'))).toBe(false)
+  },
+)
 
 it('a submodule with files its commit lacks is refused, SUBMODULE_DIRTY', () => {
   const { sub, project } = withSubmodule()
