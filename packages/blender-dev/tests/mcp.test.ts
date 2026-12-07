@@ -59,4 +59,19 @@ describe("the MCP add-on's answers", () => {
       reason: 'no answer within 0.2 s',
     })
   })
+
+  it('takes a connection the port resets as other, with the reason', async () => {
+    const port = await freePort()
+    const resetting = createServer((socket) => {
+      socket.resetAndDestroy()
+    })
+    servers.push(resetting)
+    await new Promise<void>((done) => {
+      resetting.listen(port, '127.0.0.1', done)
+    })
+    expect(await execute(port, 'x')).toEqual({
+      kind: 'other',
+      reason: expect.stringMatching(/ECONNRESET/u),
+    })
+  })
 })

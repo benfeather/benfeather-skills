@@ -1,3 +1,5 @@
+import { dirname } from 'node:path'
+
 import { describe, expect, it } from 'vitest'
 
 import { blenderCommand, findBlender, pythonDir } from '../src/blender.ts'
@@ -11,6 +13,17 @@ describe('Blender', () => {
 
   it('one older than 5.1 fails BLENDER_TOO_OLD', () => {
     expect(() => findBlender({ BLENDER: fakeBlender('4.5.3') })).toThrow(/4\.5\.3 .* too old/u)
+  })
+
+  it('one that prints no version fails BLENDER_TOO_OLD, its version unknown', () => {
+    expect(() => findBlender({ BLENDER: fakeBlender('') })).toThrow(
+      /of unknown version .* too old/u,
+    )
+  })
+
+  it('an empty $BLENDER looks for blender on PATH', () => {
+    const path = fakeBlender('6.0')
+    expect(findBlender({ BLENDER: '', PATH: dirname(path) })).toEqual({ path, version: '6.0' })
   })
 
   it('none fails BLENDER_NOT_FOUND', () => {

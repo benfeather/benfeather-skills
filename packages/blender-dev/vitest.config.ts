@@ -6,5 +6,5 @@ export default packageConfig({
   setupFiles: ['tests/pools.ts'],
   // The floor macOS reached when the suite moved from Dotfiles, which set none; a ratchet
   // towards the repo's 100%, never lowered
-  floor: { statements: 90, branches: 76, functions: 95, lines: 91 },
+  floor: { statements: 96, branches: 90, functions: 98, lines: 97 },
 })

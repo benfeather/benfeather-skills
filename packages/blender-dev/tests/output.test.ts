@@ -83,4 +83,25 @@ describe('text output', () => {
       /held the GPU lease; log \/l\.log\njob J \(blender-dev sheet\): passed$/u,
     )
   })
+
+  it('a run that waited for a slot, and drew on the GPU without the lease, says so', () => {
+    const waited = { ...run, slotWaitMs: 3000, gpu: { lease: false, used: true } }
+    expect(renderResult(ok(waited)).stderr).toMatch(/, waited 3 s for a slot, used the GPU; log /u)
+  })
+
+  it('a failure without a run prints its details as JSON', () => {
+    const failed = {
+      ...ok(null),
+      ok: false,
+      error: { code: 'LOW_MEMORY', message: 'No room.', details: { free: 1 }, retryable: true },
+    }
+    const { stderr } = renderResult(failed)
+    expect(stderr.split('\n')[0]).toBe('error LOW_MEMORY: No room.')
+    expect(JSON.parse(stderr.slice(stderr.indexOf('\n') + 1))).toEqual({ free: 1 })
+  })
+
+  it('text data prints as is, other data as JSON', () => {
+    expect(renderResult(ok('ready'))).toEqual({ stdout: 'ready', stderr: '' })
+    expect(JSON.parse(renderResult(ok({ port: 9876 })).stdout)).toEqual({ port: 9876 })
+  })
 })

@@ -36,21 +36,22 @@ function blenderPath(env: Readonly<Record<string, string | undefined>>): string 
   return Bun.which('blender', { PATH: env['PATH'] ?? '' }) ?? (existsSync(macApp) ? macApp : null)
 }
 
-/** Whether `version` is 5.1 or newer, which blendkit needs; an unknown version is not. */
-function supported(version: string | undefined): boolean {
-  const [major = 0, minor = 0] = (version ?? '0.0').split('.').map(Number)
-  return major > 5 || (major === 5 && minor >= 1)
+/** Whether `version` (5.1.1) is 5.1 or newer, which blendkit needs. */
+function supported(version: string): boolean {
+  // A version of no digits reads as NaN, which no comparison passes
+  const [major, minor] = version.split('.').map(Number)
+  return Number(major) > 5 || (major === 5 && Number(minor) >= 1)
 }
 
 /** The Blender at `path`, probed for its version; BLENDER_TOO_OLD under 5.1. */
 function probeBlender(path: string): Blender {
   const version = versionOf(path)
-  if (!supported(version))
+  if (version === undefined || !supported(version))
     throw new ToolError(
       'BLENDER_TOO_OLD',
       `Blender ${version ?? 'of unknown version'} at ${path} is too old: this work needs 5.1 or newer.`,
     )
-  return { path, version: version ?? '' }
+  return { path, version }
 }
 
 /**

@@ -64,6 +64,21 @@ describe('the command line', () => {
     expect(() => parseArguments(['run'])).toThrow(/needs a script/u)
     expect(() => parseArguments(['--timeout', 'soon', 'doctor'])).toThrow(/number of seconds/u)
   })
+
+  it('job status takes an optional ID, cancel a required one', () => {
+    expect(parseArguments(['job', 'status', 'J']).command).toEqual({ kind: 'job status', id: 'J' })
+    expect(parseArguments(['job', 'cancel', 'J']).command).toEqual({ kind: 'job cancel', id: 'J' })
+  })
+
+  it.each([
+    [['job', 'start'], /needs a command/u],
+    [['job', 'wait'], /job wait needs a job ID/u],
+    [['job'], /job {2}needs a job ID/u],
+    [['job', 'pause', 'J'], /takes start, wait, status or cancel/u],
+    [['doctor', 'extra'], /doctor takes only --port/u],
+  ])('refuses %j', (argv, message) => {
+    expect(() => parseArguments(argv)).toThrow(message)
+  })
 })
 
 describe("gui's command line", () => {
