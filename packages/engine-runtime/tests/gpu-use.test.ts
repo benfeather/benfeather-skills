@@ -37,7 +37,7 @@ it.skipIf(renderNode === undefined)(
   },
 )
 
-it("on Linux a process's open device files say whether it holds the GPU; one /proc can't show holds none", async () => {
+it("on Linux a process's open device files say whether it holds the GPU; one /proc can't show, or any off Linux, holds none", async () => {
   const proc = mkdtempSync(join(tmpdir(), 'gpu-use-'))
   onTestFinished(() => {
     rmSync(proc, { recursive: true, force: true })
@@ -54,4 +54,5 @@ it("on Linux a process's open device files say whether it holds the GPU; one /pr
   expect(await onPlatform('linux', () => holdsGpu([1], proc))).toBe(false)
   expect(await onPlatform('linux', () => holdsGpu([1, 2], proc))).toBe(true)
   expect(await onPlatform('linux', () => holdsGpu([3], proc))).toBe(false)
+  expect(await onPlatform('darwin', () => holdsGpu([2], proc))).toBe(false)
 })

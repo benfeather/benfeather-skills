@@ -91,6 +91,13 @@ describe('blender-dev', () => {
     expect(json(printed)).toMatchObject({ ok: false, error: { code: 'INVALID_ARGUMENT' } })
   })
 
+  it('a failure with no run output prints its error on stderr and leaves stdout empty', async () => {
+    const printed = await cli(['bake'])
+    expect(printed.code).toBe(1)
+    expect(printed.stdout).toBe('')
+    expect(printed.stderr).toMatch(/^error INVALID_ARGUMENT: /u)
+  })
+
   it('doctor reports the Blender a run would get', async () => {
     const printed = await cli(['--json', 'doctor'])
     expect(json(printed)).toMatchObject({ ok: true, data: { blender: { version: '5.1.1' } } })
