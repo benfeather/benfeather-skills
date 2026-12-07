@@ -56,6 +56,12 @@ bun run fmt:fix   # format in place
 4. `test`: Vitest in every workspace package, with full coverage.
 5. `fallow`: dead code, complexity and duplication.
 6. `skills`: skill-lint, which runs `skills-ref validate` and the house rules on every skill, held to the ratchet allowlist. See [packages/skill-lint/README.md](packages/skill-lint/README.md).
+7. `release`: `scripts/release_test.sh`, which runs the release scripts against throwaway repositories.
+8. `tarball`: `scripts/pack-release.sh`, which packs every public package and runs its tarball test on the tarball it packed.
+
+### Releasing
+
+`scripts/release.sh <version>`, on an up-to-date and clean `master`, adds the commits since the previous tag to `CHANGELOG.md`, commits that, tags it `v<version>` and pushes both. The tag starts [`.github/workflows/release.yml`](.github/workflows/release.yml), which packs every package not marked `private` at that version, runs each one's tarball test, and publishes them to npm through trusted publishing, with provenance and no token. A version can be released once: a second run for it fails. Pull requests that change the release path, and manual runs of the workflow, dry-run the publish.
 
 ## Credits
 
