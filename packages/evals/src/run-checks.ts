@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import type { Exec } from './exec.ts'
+import { inSequence } from './in-sequence.ts'
 import type { Fixture } from './load-fixture.ts'
 import { applyDiff, checkoutFixture } from './worktree.ts'
 
@@ -17,7 +18,7 @@ export interface CheckResult {
 
 /**
  * Replays a run's diff on a fresh clone of the fixture at its pinned commit and runs each of
- * the fixture's checks there, in order, with `sh -c`. The clone is deleted afterwards.
+ * the fixture's checks there, one at a time and in order, with `sh -c`. The clone is deleted afterwards.
  *
  * @param fixture - The fixture whose checks to run.
  * @param diff - The run's diff against the pinned commit.
@@ -35,13 +36,10 @@ export async function runChecks(
     const cwd = join(work, 'repo')
     await checkoutFixture(fixture, cwd, exec)
     await applyDiff(cwd, diff, work, exec)
-    const results: CheckResult[] = []
-    for (const { name, run } of fixture.checks) {
-      // oxlint-disable-next-line eslint/no-await-in-loop -- each check may change files the next reads
+    return await inSequence(fixture.checks, async ({ name, run }) => {
       const { exitCode } = await exec(['sh', '-c', run], { cwd, timeoutMs: CHECK_TIMEOUT_MS })
-      results.push({ name, passed: exitCode === 0 })
-    }
-    return results
+      return { name, passed: exitCode === 0 }
+    })
   } finally {
     await rm(work, { recursive: true, force: true })
   }
