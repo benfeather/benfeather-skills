@@ -7,7 +7,7 @@ import {
   runAdmitted,
   type ProcessResult,
   type Render,
-} from 'dev-runtime'
+} from '@benfeather-skills/engine-runtime'
 
 import { config } from '../core/config.ts'
 import { holderName, insideOf } from '../core/engine-admission.ts'

@@ -1,7 +1,7 @@
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { newOwner, readOwner } from 'dev-runtime'
+import { newOwner, readOwner } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { claim } from '../../src/core/claim.ts'
@@ -34,7 +34,7 @@ it('a lease set down frees the checkout and is taken back under its owner; a han
   expect(readOwner(directory)?.token).toBe(token)
   try {
     await withTurn(rootContext(f.ws, { checkout: outer }), { operation: 'merge' }, async (now) => {
-      vi.stubEnv('DEV_RUNTIME_ADMISSION', now.env['DEV_RUNTIME_ADMISSION'])
+      vi.stubEnv('ENGINE_RUNTIME_ADMISSION', now.env['ENGINE_RUNTIME_ADMISSION'])
       // A handed-over lease is the parent's: the child never lets it go.
       const inner = await claim(directory, 'scenario run')
       inner.setDown()
@@ -114,7 +114,7 @@ it('inside an engine memory claim the lease is taken when free, and otherwise re
     operation: 'blender run',
     engines: headlessEngine(f.ws),
   })
-  vi.stubEnv('DEV_RUNTIME_ADMISSION', memory.held.env['DEV_RUNTIME_ADMISSION'])
+  vi.stubEnv('ENGINE_RUNTIME_ADMISSION', memory.held.env['ENGINE_RUNTIME_ADMISSION'])
   mkdirSync(`${directory}.queue`, { recursive: true })
   try {
     const holder = await claim(directory, 'test', undefined, 3000)

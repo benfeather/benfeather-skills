@@ -1,6 +1,6 @@
 // evidence pin: the artifacts of passed jobs kept past job retention.
 
-import { ToolError, type Workspace, listJobs } from 'dev-runtime'
+import { ToolError, type Workspace, listJobs } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { present } from '../core/narrow.ts'

@@ -4,7 +4,7 @@
 // others beside it. It keys the pass here, in the run that plays them, as only this process sees
 // the settings it plays them with (the checkout's .env, which Bun loads).
 
-import { git, ToolError } from 'dev-runtime'
+import { git, ToolError } from '@benfeather-skills/engine-runtime'
 
 import { assertHolds } from '../core/held-commit.ts'
 import type { Context } from '../core/operations.ts'

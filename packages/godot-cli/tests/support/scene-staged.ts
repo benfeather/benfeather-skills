@@ -1,5 +1,5 @@
 // A stage run as a scene command's runner leaves it, for tests of what the commands make of one.
-import type { ProcessResult } from 'dev-runtime'
+import type { ProcessResult } from '@benfeather-skills/engine-runtime'
 
 import type { Staged } from '../../src/scene/stage.ts'
 

@@ -1,4 +1,4 @@
-import type { ProcessOptions, ProcessResult } from 'dev-runtime'
+import type { ProcessOptions, ProcessResult } from '@benfeather-skills/engine-runtime'
 
 import { holderName, withTurn } from '../core/engine-admission.ts'
 import { engine } from '../core/environment.ts'

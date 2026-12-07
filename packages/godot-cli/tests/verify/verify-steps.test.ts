@@ -2,7 +2,7 @@
 import { chmodSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git, jobDirectory } from 'dev-runtime'
+import { git, jobDirectory } from '@benfeather-skills/engine-runtime'
 import { afterAll, expect, it } from 'vitest'
 
 import type { StepResult } from '../../src/verify/step-cases.ts'

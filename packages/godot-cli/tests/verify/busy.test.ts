@@ -1,5 +1,5 @@
 // A gate whose steps only gave up waiting for engine slots is busy, not failed.
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { throwIfOnlyBusy, type StepResult } from '../../src/verify/step-cases.ts'

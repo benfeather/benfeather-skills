@@ -2,7 +2,7 @@
 import { chmodSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { folderOf, plainFolder, refusal, repo } from 'dev-runtime/testing'
+import { folderOf, plainFolder, refusal, repo } from '@benfeather-skills/engine-runtime/testing'
 import { expect, it } from 'vitest'
 
 import { changeSet, type ChangeSet } from '../../src/change/change-set.ts'

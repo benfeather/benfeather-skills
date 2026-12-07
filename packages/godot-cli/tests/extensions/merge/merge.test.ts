@@ -3,7 +3,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
-import { git } from 'dev-runtime'
+import { git } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { workspace } from '../../../src/core/context.ts'

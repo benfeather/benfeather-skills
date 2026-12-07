@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 
-import type { Workspace } from 'dev-runtime'
+import type { Workspace } from '@benfeather-skills/engine-runtime'
 
 import { gitPath } from '../core/context.ts'
 

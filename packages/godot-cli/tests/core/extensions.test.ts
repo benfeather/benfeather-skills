@@ -10,7 +10,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 
-import { listJobs } from 'dev-runtime'
+import { listJobs } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { toolRoot } from '../../src/core/config.ts'
@@ -127,7 +127,7 @@ define({
   description: 'Extension fixture: a job whose engine runs are godot-dev children',
   schema: z.object({}).strict(),
   job: true,
-  handler: (ctx) => ctx.env['DEV_RUNTIME_ADMISSION'] !== undefined,
+  handler: (ctx) => ctx.env['ENGINE_RUNTIME_ADMISSION'] !== undefined,
 })
 define({
   name: 'fixture sheet',

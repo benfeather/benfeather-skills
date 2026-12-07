@@ -1,6 +1,6 @@
 // A project's operations: one holding the checkout lease takes --mode gpu, so the GPU captures it
 // starts inherit the GPU lease rather than fail GPU_NOT_INHERITED.
-import { gpuPool, poolStatus } from 'dev-runtime'
+import { gpuPool, poolStatus } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { withTurn } from '../../src/core/engine-admission.ts'

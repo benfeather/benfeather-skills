@@ -1,5 +1,5 @@
 import '../../src/registry.ts'
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { parseArguments } from '../../src/core/command.ts'

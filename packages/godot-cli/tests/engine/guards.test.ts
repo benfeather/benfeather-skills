@@ -120,7 +120,7 @@ it.skipIf(!isolation)('a stale class cache is imported before the run and report
   })
   const ctx = {
     ws: f.ws,
-    env: { ...process.env, GODOT: godot, GODOT_DEV_JOB_DIR: job.directory },
+    env: { ...process.env, GODOT: godot, ENGINE_RUNTIME_JOB_DIR: job.directory },
     signal: new AbortController().signal,
     job,
   }

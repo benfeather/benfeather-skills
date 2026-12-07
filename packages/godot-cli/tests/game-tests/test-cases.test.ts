@@ -1,5 +1,5 @@
 // A GUT run's verdict over its test files: what passes, what fails, and what reported nothing.
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { requireTestsPassed } from '../../src/game-tests/report.ts'

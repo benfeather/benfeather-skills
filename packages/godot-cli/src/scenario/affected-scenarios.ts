@@ -3,7 +3,7 @@
 
 import { isDeepStrictEqual } from 'node:util'
 
-import { readJson, type Workspace } from 'dev-runtime'
+import { readJson, type Workspace } from '@benfeather-skills/engine-runtime'
 
 import { loadable } from '../change/place.ts'
 import { config } from '../core/config.ts'

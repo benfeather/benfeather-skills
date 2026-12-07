@@ -1,9 +1,9 @@
-// A godot-dev job's record: dev-runtime's, with the evidence and merge bookkeeping godot-dev keeps.
+// A godot-dev job's record: engine-runtime's, with the evidence and merge bookkeeping godot-dev keeps.
 
-import type { JobRecord as RuntimeRecord } from 'dev-runtime'
+import type { JobRecord as RuntimeRecord } from '@benfeather-skills/engine-runtime'
 
 /**
- * A godot-dev job's record: dev-runtime's, its provenance the checkout's mark (`readMark` reads
+ * A godot-dev job's record: engine-runtime's, its provenance the checkout's mark (`readMark` reads
  * it), with what godot-dev's evidence and merge read. Each field is absent in records from before
  * it.
  */

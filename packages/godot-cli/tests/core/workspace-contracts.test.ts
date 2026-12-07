@@ -1,7 +1,7 @@
 import { symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { cleanEnv, git } from 'dev-runtime'
+import { cleanEnv, git } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { selectFiles } from '../../src/checks/checks.ts'

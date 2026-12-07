@@ -1,6 +1,6 @@
 // The gate steps project extensions add to verify, by name, in the order they were defined.
 
-import { type ProcessResult, ToolError } from 'dev-runtime'
+import { type ProcessResult, ToolError } from '@benfeather-skills/engine-runtime'
 
 import type { Context } from '../core/operations.ts'
 import { stagedExtensionScope } from '../core/staged-extension-scope.ts'

@@ -11,8 +11,8 @@ import {
   scopeCeiling,
   scopeVerdict,
   run,
-} from 'dev-runtime'
-import { memoryReadable } from 'dev-runtime/testing'
+} from '@benfeather-skills/engine-runtime'
+import { memoryReadable } from '@benfeather-skills/engine-runtime/testing'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import '../../src/registry.ts'

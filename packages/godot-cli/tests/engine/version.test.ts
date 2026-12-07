@@ -1,7 +1,7 @@
 import { chmodSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { checkEngine } from '../../src/core/environment.ts'

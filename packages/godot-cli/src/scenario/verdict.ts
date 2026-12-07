@@ -1,4 +1,4 @@
-import { fullOutput, type ProcessResult } from 'dev-runtime'
+import { fullOutput, type ProcessResult } from '@benfeather-skills/engine-runtime'
 
 import { engineErrors } from '../core/engine-errors.ts'
 import { compileErrors } from '../engine/godot.ts'

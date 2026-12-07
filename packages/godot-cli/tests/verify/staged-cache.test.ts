@@ -5,7 +5,7 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { git, type Workspace } from 'dev-runtime'
+import { git, type Workspace } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import type { ContentTime } from '../../src/verify/content-time.ts'

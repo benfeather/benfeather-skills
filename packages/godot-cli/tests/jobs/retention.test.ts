@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, readdirSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { atomicJson, type Workspace, inspectJob } from 'dev-runtime'
+import { atomicJson, type Workspace, inspectJob } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { startJob } from '../../src/core/jobs.ts'

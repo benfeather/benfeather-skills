@@ -9,7 +9,7 @@ import {
   type Workspace,
   alive,
   processIdentity,
-} from 'dev-runtime'
+} from '@benfeather-skills/engine-runtime'
 
 import type { Context } from '../core/operations.ts'
 

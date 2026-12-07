@@ -1,7 +1,7 @@
 import { copyFileSync, existsSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-import { cleanEnv, type Workspace } from 'dev-runtime'
+import { cleanEnv, type Workspace } from '@benfeather-skills/engine-runtime'
 
 import { type CheckoutTree, checkoutTree } from './checkout-tree.ts'
 import { initStagedRepo } from './init-staged-repo.ts'

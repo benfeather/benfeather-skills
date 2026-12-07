@@ -11,7 +11,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { cleanEnv, git } from 'dev-runtime'
+import { cleanEnv, git } from '@benfeather-skills/engine-runtime'
 import { afterAll, expect, it } from 'vitest'
 
 import { cliPath, fixture, useFixtures } from '../support/fixtures.ts'

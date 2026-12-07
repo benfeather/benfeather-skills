@@ -1,4 +1,4 @@
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import type { ScenarioRun } from '../../src/scenario/iteration.ts'

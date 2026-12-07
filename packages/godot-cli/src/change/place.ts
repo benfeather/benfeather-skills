@@ -4,7 +4,7 @@
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import type { Workspace } from 'dev-runtime'
+import type { Workspace } from '@benfeather-skills/engine-runtime'
 
 /** Whether a tree holds a path: the checkout, a change set's before side, a commit's tree. */
 export type Holds = (path: string) => boolean

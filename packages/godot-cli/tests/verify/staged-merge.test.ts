@@ -2,7 +2,7 @@
 import { chmodSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git } from 'dev-runtime'
+import { git } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { concludingMergeVariable } from '../../src/setup/concluding-merge.ts'

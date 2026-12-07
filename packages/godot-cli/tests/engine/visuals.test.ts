@@ -10,7 +10,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { git } from 'dev-runtime'
+import { git } from '@benfeather-skills/engine-runtime'
 // image sheet reads screenshots where agents leave them: in its checkout, or, from a worktree, in
 // the main checkout, where a coordinator or another agent keeps its shots, or in the project's
 // user:// folder, where scenarios save them by default. It writes in its own checkout or the main

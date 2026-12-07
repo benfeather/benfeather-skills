@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git } from 'dev-runtime'
+import { git } from '@benfeather-skills/engine-runtime'
 import { expect, it, vi } from 'vitest'
 
 import { reachOf, type Reach } from '../../src/change/reach.ts'

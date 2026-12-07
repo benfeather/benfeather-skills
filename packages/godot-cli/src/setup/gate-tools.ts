@@ -1,4 +1,4 @@
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 
 import { config } from '../core/config.ts'
 import { devEnvironment, usesNix } from '../core/environment.ts'

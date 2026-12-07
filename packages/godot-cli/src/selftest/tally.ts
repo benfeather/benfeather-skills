@@ -2,7 +2,7 @@
 // fixture.
 import { join } from 'node:path'
 
-import type { Result } from 'dev-runtime'
+import type { Result } from '@benfeather-skills/engine-runtime'
 
 import { verdictData, verdictOf, type Case, type Verdict } from '../verdict/verdict.ts'
 

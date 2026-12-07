@@ -9,7 +9,7 @@ import {
 } from 'node:fs'
 import { join, relative } from 'node:path'
 
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 
 import { assertContained } from './assert-contained.ts'
 

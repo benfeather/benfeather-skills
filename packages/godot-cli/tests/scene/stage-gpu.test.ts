@@ -97,8 +97,8 @@ it.skipIf(!isolation)(
     const directory = join(f.ws.state, 'locks/workspace')
     const parent = await holdTurn(f.ws, directory)
     try {
-      const admission = defined(parent.held.env['DEV_RUNTIME_ADMISSION'])
-      const result = await shoot({ DEV_RUNTIME_ADMISSION: admission })
+      const admission = defined(parent.held.env['ENGINE_RUNTIME_ADMISSION'])
+      const result = await shoot({ ENGINE_RUNTIME_ADMISSION: admission })
       expect(result.error?.code).toBe('GPU_NOT_INHERITED')
       expect(existsSync(mark)).toBe(false)
     } finally {

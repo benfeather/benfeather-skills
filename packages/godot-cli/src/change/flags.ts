@@ -1,6 +1,6 @@
 // The change flags every operation that selects by change takes: --changed and --since REF.
 
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 
 import { type ChangeSource } from './change-set.ts'
 

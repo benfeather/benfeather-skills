@@ -2,7 +2,7 @@
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { folderOf, plainFolder, refusal, repo, type Repo } from 'dev-runtime/testing'
+import { folderOf, plainFolder, refusal, repo, type Repo } from '@benfeather-skills/engine-runtime/testing'
 import { expect, it, vi } from 'vitest'
 
 import { changeSet, type ChangeSet, type ChangeSource } from '../../src/change/change-set.ts'
@@ -221,7 +221,7 @@ it('an empty set says why and how to get a change, for each source', () => {
 
 it('private execution files never enter a change set, even without a root gitignore', () => {
   const r = repo({ '.gitignore': '' })
-  r.write('.tmp/dev-runtime/logs/job.log', 'private output')
+  r.write('.tmp/engine-runtime/logs/job.log', 'private output')
   expect(changeSet(r.ws, { kind: 'uncommitted' }).paths).toEqual([])
 })
 

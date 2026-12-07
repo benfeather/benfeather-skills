@@ -13,7 +13,7 @@ import {
 } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { alive, processIdentity, type Workspace } from 'dev-runtime'
+import { alive, processIdentity, type Workspace } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { copyImportCache } from '../import/copy-import-cache.ts'

@@ -1,4 +1,4 @@
-// Admissions a test holds through dev-runtime's admit, standing in for another run: a render run
+// Admissions a test holds through engine-runtime's admit, standing in for another run: a render run
 // holding the GPU, a wrapper holding engine slots, an exclusive operation's turn holding the
 // checkout lease. Their pools are the test's own (pools.ts), never the machine's.
 
@@ -9,15 +9,15 @@ import {
   type Engine,
   type Run,
   type Workspace,
-} from 'dev-runtime'
-import { fakeMachine, heldLaunch, type FakeMachineOptions } from 'dev-runtime/testing'
+} from '@benfeather-skills/engine-runtime'
+import { fakeMachine, heldLaunch, type FakeMachineOptions } from '@benfeather-skills/engine-runtime/testing'
 
 import { claim } from '../../src/core/claim.ts'
 import { engineCaller, withTurn, type AdmissionContext } from '../../src/core/engine-admission.ts'
 import { engineClaims } from '../../src/core/engine-limits.ts'
 
-/** The test's own pools folder (pools.ts points GODOT_DEV_SLOTS_DIR at one a test). */
-export const testPools = (): string => process.env['GODOT_DEV_SLOTS_DIR'] ?? ''
+/** The test's own pools folder (pools.ts points ENGINE_RUNTIME_STATE_DIR at one a test). */
+export const testPools = (): string => process.env['ENGINE_RUNTIME_STATE_DIR'] ?? ''
 
 /** A root context in `ws`: the process's environment and a signal nothing aborts. */
 export const rootContext = (

@@ -1,4 +1,4 @@
-import { git, ToolError } from 'dev-runtime'
+import { git, ToolError } from '@benfeather-skills/engine-runtime'
 
 import { uncommittedFiles } from './uncommitted.ts'
 

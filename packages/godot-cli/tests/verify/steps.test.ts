@@ -1,4 +1,4 @@
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { renderError } from '../../src/core/render.ts'

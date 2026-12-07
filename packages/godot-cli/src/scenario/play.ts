@@ -1,6 +1,6 @@
 import { rmSync } from 'node:fs'
 
-import type { Render } from 'dev-runtime'
+import type { Render } from '@benfeather-skills/engine-runtime'
 
 import type { Context } from '../core/operations.ts'
 import { engineProject, ensureImportCache, type ImportCacheReport } from '../engine/godot.ts'

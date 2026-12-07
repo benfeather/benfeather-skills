@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { files, type Workspace } from 'dev-runtime'
+import { files, type Workspace } from '@benfeather-skills/engine-runtime'
 
 import { visible } from '../change/place.ts'
 import { present } from '../core/narrow.ts'

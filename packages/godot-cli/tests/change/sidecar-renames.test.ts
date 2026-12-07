@@ -1,5 +1,5 @@
 // Git's rename guess on Godot's sidecars (.import, .uid), which share their importer's boilerplate.
-import { repo, type Repo } from 'dev-runtime/testing'
+import { repo, type Repo } from '@benfeather-skills/engine-runtime/testing'
 import { expect, it } from 'vitest'
 
 import { changeSet } from '../../src/change/change-set.ts'

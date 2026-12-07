@@ -11,7 +11,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 
-import { git, ToolError } from 'dev-runtime'
+import { git, ToolError } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { changeSet } from '../../src/change/change-set.ts'

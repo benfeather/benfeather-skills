@@ -1,7 +1,7 @@
 import { lstatSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git, type Workspace } from 'dev-runtime'
+import { git, type Workspace } from '@benfeather-skills/engine-runtime'
 
 import { workspace } from '../core/context.ts'
 import { classCacheDrift } from './class-cache.ts'

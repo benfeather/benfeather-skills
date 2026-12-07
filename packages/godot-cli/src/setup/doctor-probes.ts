@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { run } from 'dev-runtime'
+import { run } from '@benfeather-skills/engine-runtime'
 
 import { config } from '../core/config.ts'
 import { memoryReport } from '../core/engine-limits.ts'

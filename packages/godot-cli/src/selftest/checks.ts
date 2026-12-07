@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git } from 'dev-runtime'
+import { git } from '@benfeather-skills/engine-runtime'
 
 import { negatives, write } from './fixture.ts'
 import type { Checker } from './tally.ts'

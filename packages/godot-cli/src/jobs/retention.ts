@@ -4,7 +4,7 @@
 import { cpSync, existsSync, lstatSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
-import { atomicJson, readJson, type Workspace, listJobs, unsettled } from 'dev-runtime'
+import { atomicJson, readJson, type Workspace, listJobs, unsettled } from '@benfeather-skills/engine-runtime'
 
 import { config } from '../core/config.ts'
 import { inGB, treeBytes } from '../core/disk.ts'

@@ -2,7 +2,7 @@
 // coverage sees the operation's code; a CLI child process hides it.
 import '../../src/registry.ts'
 import '../../src/extensions/merge/index.ts'
-import type { Result } from 'dev-runtime'
+import type { Result } from '@benfeather-skills/engine-runtime'
 
 import { execute } from '../../src/core/operations.ts'
 

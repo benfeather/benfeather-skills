@@ -2,7 +2,7 @@ import '../../src/registry.ts'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { listJobs, alive } from 'dev-runtime'
+import { listJobs, alive } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 import { z } from 'zod'
 

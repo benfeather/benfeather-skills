@@ -1,5 +1,5 @@
 // What a refusal table needs: the message an act refuses with, and what counts as naming its fix.
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 
 /** The message a refusal gives; fails the test when the act refuses nothing. */
 export function refusal(act: () => unknown): string {

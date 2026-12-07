@@ -2,7 +2,7 @@
 
 import { basename } from 'node:path'
 
-import { files, ToolError } from 'dev-runtime'
+import { files, ToolError } from '@benfeather-skills/engine-runtime'
 
 import { config } from '../core/config.ts'
 import type { Context } from '../core/operations.ts'

@@ -12,7 +12,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 
-import { cleanEnv, type Result } from 'dev-runtime'
+import { cleanEnv, type Result } from '@benfeather-skills/engine-runtime'
 
 import { checkoutEditors } from '../../src/core/editors.ts'
 import { cliPath, scratch } from './fixtures.ts'
@@ -170,9 +170,9 @@ export function fakes(): Fakes {
       delete env['IN_NIX_SHELL']
       delete env['GODOT_DEV_SHELL']
       delete env['GODOT_DEV_NO_NIX']
-      delete env['GODOT_DEV_JOB_DIR']
+      delete env['ENGINE_RUNTIME_JOB_DIR']
       // The test's own admission, never one this process runs inside; `extra` may name one.
-      delete env['DEV_RUNTIME_ADMISSION']
+      delete env['ENGINE_RUNTIME_ADMISSION']
       return { ...env, ...extra }
     },
     close: () => {

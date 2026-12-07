@@ -1,4 +1,4 @@
-import { readJson, atomicJson, processIdentity, run } from 'dev-runtime'
+import { readJson, atomicJson, processIdentity, run } from '@benfeather-skills/engine-runtime'
 
 import { present } from '../core/narrow.ts'
 

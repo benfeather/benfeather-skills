@@ -1,7 +1,7 @@
 // Plain-text rendering of operation results for agents and people. JSON stays the machine
 // contract (`--json`, MCP structuredContent); this is what a reader's context window receives.
 
-import type { Result } from 'dev-runtime'
+import type { Result } from '@benfeather-skills/engine-runtime'
 
 import { splitSpill } from '../output/spill.ts'
 import { carriedVerdict } from '../verdict/verdict-line.ts'

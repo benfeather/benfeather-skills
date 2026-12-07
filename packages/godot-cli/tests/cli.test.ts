@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { type Result, ToolError } from 'dev-runtime'
+import { type Result, ToolError } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { globals, main, printResult, reportFailure, runHook, runOperation } from '../src/cli.ts'

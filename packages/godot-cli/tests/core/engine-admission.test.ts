@@ -3,7 +3,7 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { admit, gpuPool, readOwner } from 'dev-runtime'
+import { admit, gpuPool, readOwner } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { claim } from '../../src/core/claim.ts'
@@ -109,7 +109,7 @@ it('an exclusive child given the checkout lease by its parent (engine run under 
   const parent = await kept(holdTurn(f.ws, directory))
   const token = readOwner(directory)?.token
   await kept(holdGpu(fixture().ws))
-  vi.stubEnv('DEV_RUNTIME_ADMISSION', parent.held.env['DEV_RUNTIME_ADMISSION'])
+  vi.stubEnv('ENGINE_RUNTIME_ADMISSION', parent.held.env['ENGINE_RUNTIME_ADMISSION'])
   const child = await claim(directory, 'engine run')
   vi.unstubAllEnvs()
   expect(child.handedOver).toBe(true)
@@ -127,7 +127,7 @@ it('an exclusive child given the checkout lease by its parent (engine run under 
 it('a child given the checkout lease by its parent, whose admission ends before it starts, is refused while another agent holds the checkout (INVALID_ARGUMENT)', async () => {
   const { f, directory } = setup()
   const parent = await holdTurn(f.ws, directory)
-  vi.stubEnv('DEV_RUNTIME_ADMISSION', parent.held.env['DEV_RUNTIME_ADMISSION'])
+  vi.stubEnv('ENGINE_RUNTIME_ADMISSION', parent.held.env['ENGINE_RUNTIME_ADMISSION'])
   const child = await claim(directory, 'engine run')
   vi.unstubAllEnvs()
   expect(child.handedOver).toBe(true)

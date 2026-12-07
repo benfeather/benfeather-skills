@@ -7,7 +7,7 @@
 // under the checkout's own path, which is how the server finds it.
 import { readFileSync } from 'node:fs'
 
-import { alive, waitForLog } from 'dev-runtime'
+import { alive, waitForLog } from '@benfeather-skills/engine-runtime'
 
 import { desktopEnvironment } from '../core/environment.ts'
 import { worktreeEditorEnvironment } from '../core/godot-data.ts'

@@ -1,4 +1,4 @@
-import type { ProcessResult } from 'dev-runtime'
+import type { ProcessResult } from '@benfeather-skills/engine-runtime'
 
 import { godotWords, type GodotArgs } from '../core/godot-args.ts'
 import { type Context, jobOf } from '../core/operations.ts'

@@ -2,8 +2,8 @@
 // naming it; software and headless runs, and launches inside the holder's admission, go at once.
 import { join } from 'node:path'
 
-import { admit, type Admission, type Render, type Workspace } from 'dev-runtime'
-import { fakeMachine } from 'dev-runtime/testing'
+import { admit, type Admission, type Render, type Workspace } from '@benfeather-skills/engine-runtime'
+import { fakeMachine } from '@benfeather-skills/engine-runtime/testing'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { engineCaller } from '../../src/core/engine-admission.ts'
@@ -46,7 +46,7 @@ it('a GPU run waits while another repository’s job draws on the card, says whi
   const other = setup()
   const job = new Job(other.ws, 'scenario run', {})
   const said = vi.spyOn(console, 'error').mockImplementation(() => {})
-  const env = { ...process.env, GODOT_DEV_JOB_DIR: job.directory }
+  const env = { ...process.env, ENGINE_RUNTIME_JOB_DIR: job.directory }
   const holder = await holdAdmission(other.ws, {
     operation: 'scenario run',
     render: 'gpu',

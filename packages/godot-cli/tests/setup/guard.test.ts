@@ -5,7 +5,7 @@
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { type Result } from 'dev-runtime'
+import { type Result } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { Job } from '../../src/core/jobs.ts'
@@ -125,7 +125,7 @@ function importContext(extra: Readonly<Record<string, string>> = {}) {
     f,
     ctx: {
       ws: f.ws,
-      env: { ...process.env, GODOT: godot, GODOT_DEV_JOB_DIR: job.directory, ...extra },
+      env: { ...process.env, GODOT: godot, ENGINE_RUNTIME_JOB_DIR: job.directory, ...extra },
       signal: new AbortController().signal,
       job,
     },

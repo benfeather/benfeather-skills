@@ -1,5 +1,5 @@
-// godot-dev's settings of the machine's shared run controls (dev-runtime), from godot-dev.json: the
-// engine slot pool's size (engine.slots), what a Godot process may hold (engine.memoryGB) and what
+// godot-dev's settings of the machine's shared run controls (engine-runtime), from godot-dev.json: the
+// repository's engine slot pool, what a Godot process may hold (engine.memoryGB) and what
 // it claims of the machine's engine memory (engine.headlessClaimGB, a scenario's learned peak), the
 // memory and disk floors an operation's job needs, and doctor's memory section.
 
@@ -19,14 +19,14 @@ import {
   type Pool,
   ToolError,
   type Workspace,
-} from 'dev-runtime'
+} from '@benfeather-skills/engine-runtime'
 
 import { config, defaultHeadlessClaimGB, defaultMemoryFloorGB, defaultMemoryGB } from './config.ts'
 import { assertDiskRoom } from './disk.ts'
 
-/** The repository's engine slot pool, sized by engine.slots: Godot and Blender runs share it. */
+/** The repository's engine slot pool, sized by the machine config: Godot and Blender runs share it. */
 export function godotPool(ws: Workspace): Pool {
-  return repositoryPool(ws, { slots: config(ws).engine.slots, source: 'engine.slots' })
+  return repositoryPool(ws)
 }
 
 /**
@@ -161,7 +161,7 @@ export function refuseOversizeClaim(
 /** An operation's description, with what holds of its memory when it runs Godot (needs.memory). */
 export function withMemoryNote(description: string, needs?: Readonly<RoomNeeds>): string {
   if (needs?.memory !== true) return description
-  return `${description} Each Godot process may hold engine.memoryGB resident (default ${defaultMemoryGB}; a scenario recipe's memoryGB for its copies; GODOT_DEV_MEMORY_GB for one run), a scenario run that times its copies: past it the run is stopped and fails MEMORY_LIMIT, naming the process and its memory. While Godot runs it claims what it is expected to hold of the machine's engine memory (RAM less 4 GB, or GODOT_DEV_MEMORY_BUDGET_GB): engine.headlessClaimGB a headless process (default ${defaultHeadlessClaimGB}), a scenario's copy its recent peak drawn its way a quarter higher, a drawn process its whole limit; a run past its claim while the machine is under engine.memoryFloorGB available is stopped and fails LOW_MEMORY, retryable; a run whose claim does not fit waits its turn, naming the runs that hold it, as it does for engine slots, and a scenario's copies that claim more than the whole budget fail MEMORY_OVER_BUDGET at once. Under engine.memoryFloorGB of memory available (default ${defaultMemoryFloorGB}; GODOT_DEV_MEMORY_FLOOR_GB for one run) a launch waits for memory to free, holding no engine slots, its job showing the wait, as long as a slot wait (5 minutes in a job), then fails LOW_MEMORY, retryable. Inside another run's claim (render run's, a gate's) nothing waits: a launch that claim covers starts at once, whatever the floor, and one that needs more fails LOW_MEMORY at once under the floor, naming that run, or RESOURCE_BUSY when the slots or memory it lacks are taken.`
+  return `${description} Each Godot process may hold engine.memoryGB resident (default ${defaultMemoryGB}; a scenario recipe's memoryGB for its copies; GODOT_DEV_MEMORY_GB for one run), a scenario run that times its copies: past it the run is stopped and fails MEMORY_LIMIT, naming the process and its memory. While Godot runs it claims what it is expected to hold of the machine's engine memory (RAM less 4 GB, or ENGINE_RUNTIME_MEMORY_BUDGET_GB): engine.headlessClaimGB a headless process (default ${defaultHeadlessClaimGB}), a scenario's copy its recent peak drawn its way a quarter higher, a drawn process its whole limit; a run past its claim while the machine is under engine.memoryFloorGB available is stopped and fails LOW_MEMORY, retryable; a run whose claim does not fit waits its turn, naming the runs that hold it, as it does for engine slots, and a scenario's copies that claim more than the whole budget fail MEMORY_OVER_BUDGET at once. Under engine.memoryFloorGB of memory available (default ${defaultMemoryFloorGB}; GODOT_DEV_MEMORY_FLOOR_GB for one run) a launch waits for memory to free, holding no engine slots, its job showing the wait, as long as a slot wait (5 minutes in a job), then fails LOW_MEMORY, retryable. Inside another run's claim (render run's, a gate's) nothing waits: a launch that claim covers starts at once, whatever the floor, and one that needs more fails LOW_MEMORY at once under the floor, naming that run, or RESOURCE_BUSY when the slots or memory it lacks are taken.`
 }
 
 /** What an operation's job needs free before it starts. */

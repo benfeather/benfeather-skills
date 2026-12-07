@@ -1,5 +1,5 @@
 // What a scene shot's MEMORY_LIMIT says took the memory, and the cheaper way to draw it.
-import { detailsObject, ToolError } from 'dev-runtime'
+import { detailsObject, ToolError } from '@benfeather-skills/engine-runtime'
 
 const reasons = {
   software:

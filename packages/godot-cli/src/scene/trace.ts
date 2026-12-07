@@ -1,7 +1,7 @@
 // The scene trace command: node properties sampled every frame into a CSV, with its spikes.
 import { readFileSync } from 'node:fs'
 
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { define, jobOf } from '../core/operations.ts'

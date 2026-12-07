@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { mutex } from 'dev-runtime'
+import { mutex } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { appendHistory, historyLock } from '../../src/core/history-file.ts'

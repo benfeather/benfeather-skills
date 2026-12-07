@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
 import { basename } from 'node:path'
 
-import { ToolError, gpuDriverProblem, stopGroup } from 'dev-runtime'
+import { ToolError, gpuDriverProblem, stopGroup } from '@benfeather-skills/engine-runtime'
 
 import type { Display, DisplayServer } from './display-server.ts'
 import { vulkanDriver, type Environment, type Render } from './visuals.ts'

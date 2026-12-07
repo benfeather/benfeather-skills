@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { atomicJson, ToolError, requireSuccess, run, type ProcessOptions } from 'dev-runtime'
+import { atomicJson, ToolError, requireSuccess, run, type ProcessOptions } from '@benfeather-skills/engine-runtime'
 
 import { config, dependencyFile, toolRoot } from '../core/config.ts'
 import { editorWriteStamp } from '../core/context.ts'

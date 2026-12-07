@@ -1,5 +1,5 @@
 // Taking the checkout lease: one exclusive operation at a time per checkout, its waiters served in
-// the order they asked, each wait saying what it waits behind. Built on dev-runtime's lock
+// the order they asked, each wait saying what it waits behind. Built on engine-runtime's lock
 // directories.
 
 import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
@@ -22,7 +22,7 @@ import {
   takeLock,
   ToolError,
   type LockOwner,
-} from 'dev-runtime'
+} from '@benfeather-skills/engine-runtime'
 
 import { stateFolder } from './context.ts'
 import type { HeldLease } from './held-lease.ts'
@@ -88,7 +88,7 @@ const keepHeld = () => {}
 const takeBackWaitMs = 30 * 60_000
 
 /**
- * What this process runs inside, as its parent handed it down (DEV_RUNTIME_ADMISSION): whether that
+ * What this process runs inside, as its parent handed it down (ENGINE_RUNTIME_ADMISSION): whether that
  * admission holds the lease at `directory` (its checkout's), and whether it holds engine slots or
  * memory, which wait for nothing.
  */

@@ -1,6 +1,6 @@
 // The paths that differ between two marks of one checkout.
 
-import { ToolError, type Workspace } from 'dev-runtime'
+import { ToolError, type Workspace } from '@benfeather-skills/engine-runtime'
 
 import { diffChanges, emptyTree, gitOut, gitRun, kindOf } from './change-git.ts'
 import { digestKind, type Mark } from './mark.ts'

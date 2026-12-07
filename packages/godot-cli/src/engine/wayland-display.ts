@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 
 import type { Display, DisplayServer } from './display-server.ts'
 import { makeRuntimeFolder, removeRuntimeFolder } from './runtime-folder.ts'

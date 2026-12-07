@@ -1,6 +1,6 @@
 // test's report: a run's verdict over its test files, and the failure naming each failed test.
 
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 
 import { importCacheNote, type ImportCacheReport } from '../engine/godot.ts'
 import { runLinesText } from '../engine/run-output.ts'

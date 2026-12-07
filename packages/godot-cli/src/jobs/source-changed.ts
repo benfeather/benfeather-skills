@@ -1,7 +1,7 @@
 // A job's sources changing while it ran: the paths its begin and end marks differ on that it could
 // have read, which keep its artifacts from standing as evidence of the final tree.
 
-import { ToolError, type Workspace } from 'dev-runtime'
+import { ToolError, type Workspace } from '@benfeather-skills/engine-runtime'
 
 import { changeSet } from '../change/change-set.ts'
 import { readMark } from '../change/mark.ts'

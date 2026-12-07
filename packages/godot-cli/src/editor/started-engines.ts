@@ -7,7 +7,7 @@ import {
   type AdmittedCommand,
   type CommandOptions,
   type StartedProcess,
-} from 'dev-runtime'
+} from '@benfeather-skills/engine-runtime'
 
 import { engineCaller } from '../core/engine-admission.ts'
 import { engineClaims } from '../core/engine-limits.ts'

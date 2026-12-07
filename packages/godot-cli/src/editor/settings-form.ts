@@ -4,7 +4,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import type { Workspace } from 'dev-runtime'
+import type { Workspace } from '@benfeather-skills/engine-runtime'
 
 const settingsFile = 'project.godot'
 // Godot writes strings with escapes inside double quotes; nothing inside one is normalised.

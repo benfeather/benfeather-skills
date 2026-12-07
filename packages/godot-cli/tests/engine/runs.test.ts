@@ -88,7 +88,7 @@ it.skipIf(!isolation)(
     fixtures.push(f)
     vi.stubEnv('GODOT', fakeEngine(f.ws.root))
     // Under a shard's headless claim, so it takes the whole budget and runs alone.
-    vi.stubEnv('GODOT_DEV_MEMORY_BUDGET_GB', '0.5')
+    vi.stubEnv('ENGINE_RUNTIME_MEMORY_BUDGET_GB', '0.5')
     const input = { first: 0, count: 2, shards: 1, script: 'sweep_quiet.gd' }
     const passed = await execute('seed sweep', input, f.ws.root)
     expect(passed.error).toBeNull()

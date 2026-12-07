@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { constants, copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 
-import { atomicJson, ToolError, type Workspace, inspectJob } from 'dev-runtime'
+import { atomicJson, ToolError, type Workspace, inspectJob } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { present } from '../core/narrow.ts'

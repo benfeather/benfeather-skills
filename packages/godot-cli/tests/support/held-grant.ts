@@ -1,12 +1,12 @@
 // What a stand-in engine's process holds, read from the admission its environment names
-// (DEV_RUNTIME_ADMISSION) in the test's pools: `held-grant.ts gpu` (or slots, or memory) prints the
+// (ENGINE_RUNTIME_ADMISSION) in the test's pools: `held-grant.ts gpu` (or slots, or memory) prints the
 // holder token of its grant of that pool, empty for none; `held-grant.ts gpu slots` (or memory
 // slots) prints the amount that grant's holder record holds, as `"slots": N`. Fake engines run it through heldGrant's shell words.
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { gpuPool, memoryPool, poolsRoot } from 'dev-runtime'
+import { gpuPool, memoryPool, poolsRoot } from '@benfeather-skills/engine-runtime'
 
 /** The shell words that print what the process running them holds of `pool` (see the header). */
 export const heldGrant = (pool: 'gpu' | 'slots' | 'memory', amount = false): string =>
@@ -23,7 +23,7 @@ function readJson(path: string): Record<string, unknown> | undefined {
 
 /** The holder token of `pool`'s grant in the admission the environment names, if any. */
 function grantToken(pool: string): string | undefined {
-  const token = process.env['DEV_RUNTIME_ADMISSION'] ?? ''
+  const token = process.env['ENGINE_RUNTIME_ADMISSION'] ?? ''
   if (token === '') return undefined
   const record = readJson(join(poolsRoot(), 'admissions', `${token}.json`))
   const grant = record?.[pool]

@@ -1,6 +1,6 @@
 // A scenario's copies whose memory claim tops the machine's whole engine memory budget: refused up
 // front, as taking all of it they would still not fit (#213).
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { engineClaims, refuseOversizeClaim } from '../../src/core/engine-limits.ts'
@@ -28,7 +28,7 @@ function drawnRun(copies: number, memoryGB: number) {
   const f = fixture({ 'godot-dev.json': JSON.stringify({ version: 1 }) })
   cleanup.push(f.close)
   vi.stubEnv('GODOT_DEV_MEMORY_GB', '')
-  vi.stubEnv('GODOT_DEV_MEMORY_BUDGET_GB', '26.51')
+  vi.stubEnv('ENGINE_RUNTIME_MEMORY_BUDGET_GB', '26.51')
   return engineClaims(f.ws, copies, { recipe: { memoryGB }, claim: 'drawn' })
 }
 
@@ -70,7 +70,7 @@ it('lets a claim that fits, a single process over the budget and a run with admi
     }),
   ).toBeNull()
   const over = drawnRun(4, 8)
-  vi.stubEnv('GODOT_DEV_MEMORY_BUDGET_GB', '0')
+  vi.stubEnv('ENGINE_RUNTIME_MEMORY_BUDGET_GB', '0')
   expect(
     refusalOf(() => {
       refuseOversizeClaim(over, { headlessClients: false })

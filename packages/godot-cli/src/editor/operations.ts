@@ -1,4 +1,4 @@
-import type { Workspace } from 'dev-runtime'
+import type { Workspace } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { changeSet } from '../change/change-set.ts'

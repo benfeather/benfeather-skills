@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git } from 'dev-runtime'
+import { git } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
@@ -17,7 +17,7 @@ const setup = useFixtures()
 afterEach(() => {
   delete process.env['GODOT']
   delete process.env['CHECK_TEST_LIMIT']
-  delete process.env['GODOT_DEV_MEMORY_BUDGET_GB']
+  delete process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB']
 })
 /** A fixture with the stand-in engine as GODOT. */
 function withEngine(initial: Readonly<Record<string, string>>) {
@@ -100,7 +100,7 @@ it.skipIf(!isolation)(
   "a configured tests.command's result says when its claim took the machine's whole engine memory budget (#213)",
   async () => {
     const f = withEngine({})
-    process.env['GODOT_DEV_MEMORY_BUDGET_GB'] = '0.5'
+    process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '0.5'
     const tests = { command: ['true'] }
     f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', tests }))
     const run = await execute('test', {}, f.ws.root)
@@ -116,7 +116,7 @@ it.skipIf(!isolation)(
   "a configured tests.command that fails says in its failure when its claim took the machine's whole engine memory budget (#291)",
   async () => {
     const f = withEngine({})
-    process.env['GODOT_DEV_MEMORY_BUDGET_GB'] = '0.5'
+    process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '0.5'
     const tests = { command: ['false'] }
     f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', tests }))
     const run = await execute('test', {}, f.ws.root)

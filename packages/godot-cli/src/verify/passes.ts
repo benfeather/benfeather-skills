@@ -24,7 +24,7 @@ import {
   ToolError,
   type Workspace,
   jobDirectory,
-} from 'dev-runtime'
+} from '@benfeather-skills/engine-runtime'
 
 import { config, toolRoot } from '../core/config.ts'
 import type { Context } from '../core/operations.ts'

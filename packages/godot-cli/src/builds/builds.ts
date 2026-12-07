@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
-import { admit, requireSuccess, runAdmitted, ToolError } from 'dev-runtime'
+import { admit, requireSuccess, runAdmitted, ToolError } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { config } from '../core/config.ts'

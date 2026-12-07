@@ -1,7 +1,7 @@
 // scenario run --since picks by the change alone: an earlier pass changes what it plays, never what
 // it picks, and the result names each pick's reason and each pass it reused (#300).
 import '../../src/registry.ts'
-import { git } from 'dev-runtime'
+import { git } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'

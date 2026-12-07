@@ -3,7 +3,7 @@
 import { mkdirSync, renameSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
-import { ToolError, requireSuccess, run } from 'dev-runtime'
+import { ToolError, requireSuccess, run } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { define, jobOf, type Context } from '../core/operations.ts'

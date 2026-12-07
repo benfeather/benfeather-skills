@@ -2,7 +2,7 @@
 import { cpSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { git } from 'dev-runtime'
+import { git } from '@benfeather-skills/engine-runtime'
 
 /** The fixture project: an autoload, a class reaching it, scenes, and -s scripts that misbehave. */
 const projectFiles: Readonly<Record<string, string>> = {

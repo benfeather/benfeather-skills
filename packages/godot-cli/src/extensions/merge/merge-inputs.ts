@@ -7,7 +7,7 @@
 import { existsSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
-import { git, ToolError, type Workspace } from 'dev-runtime'
+import { git, ToolError, type Workspace } from '@benfeather-skills/engine-runtime'
 
 import { config } from '../../core/config.ts'
 import { localPath, workspace } from '../../core/context.ts'

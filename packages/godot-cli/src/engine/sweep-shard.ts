@@ -1,4 +1,4 @@
-import type { ProcessResult } from 'dev-runtime'
+import type { ProcessResult } from '@benfeather-skills/engine-runtime'
 
 import { engine } from '../core/environment.ts'
 import { type Context, jobOf } from '../core/operations.ts'

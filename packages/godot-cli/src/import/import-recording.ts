@@ -1,7 +1,7 @@
 import { constants, cpSync } from 'node:fs'
 import { join } from 'node:path'
 
-import type { Workspace } from 'dev-runtime'
+import type { Workspace } from '@benfeather-skills/engine-runtime'
 
 import { freshImport, snapshotImports, type ImportSnapshot } from './import-output.ts'
 import {

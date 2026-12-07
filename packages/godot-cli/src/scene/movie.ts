@@ -2,7 +2,7 @@
 import { existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { ToolError, run } from 'dev-runtime'
+import { ToolError, run } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { define, type Context, jobOf } from '../core/operations.ts'

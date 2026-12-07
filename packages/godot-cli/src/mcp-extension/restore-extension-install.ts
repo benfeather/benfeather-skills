@@ -1,6 +1,6 @@
 import { lstatSync, readdirSync, rmSync, rmdirSync, writeFileSync } from 'node:fs'
 
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 
 import { normaliseExtension } from './normalise-extension.ts'
 import { readExtensionCopy } from './read-extension-copy.ts'

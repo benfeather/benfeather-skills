@@ -1,4 +1,4 @@
-import { fullOutput, ToolError, type ProcessResult } from 'dev-runtime'
+import { fullOutput, ToolError, type ProcessResult } from '@benfeather-skills/engine-runtime'
 
 import { engine } from '../core/environment.ts'
 import { type Context, jobOf } from '../core/operations.ts'

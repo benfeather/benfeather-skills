@@ -3,7 +3,7 @@
 
 import { closeSync, fstatSync, openSync, readSync } from 'node:fs'
 
-import { fullOutput, type ProcessResult } from 'dev-runtime'
+import { fullOutput, type ProcessResult } from '@benfeather-skills/engine-runtime'
 
 /** The most lines of its own output an engine run's result shows; the rest stay in its log. */
 const SHOWN_LINES = 80

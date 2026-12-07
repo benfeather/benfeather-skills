@@ -1,4 +1,4 @@
-import { type Result, type ToolError, requireSuccess } from 'dev-runtime'
+import { type Result, type ToolError, requireSuccess } from '@benfeather-skills/engine-runtime'
 
 import '../../src/registry.ts'
 import { afterEach, expect, it } from 'vitest'

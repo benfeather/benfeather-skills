@@ -1,7 +1,7 @@
 // A call by an unknown name names the operations ending in the same word; a call by an operation's
 // own name with bad arguments gets no such hint.
 import '../../src/registry.ts'
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { parseArguments, runCommandLine } from '../../src/core/command.ts'

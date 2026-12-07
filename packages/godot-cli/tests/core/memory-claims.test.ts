@@ -4,7 +4,7 @@ import '../../src/registry.ts'
 import { chmodSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { memoryPool, poolStatus } from 'dev-runtime'
+import { memoryPool, poolStatus } from '@benfeather-skills/engine-runtime'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 
 import { engineClaims, type ClaimBasis, type ClaimRun } from '../../src/core/engine-limits.ts'
@@ -26,11 +26,11 @@ function claimOf(ws: Parameters<typeof engineClaims>[0], copies = 1, run: ClaimR
 const fixtures: ReturnType<typeof fixture>[] = []
 beforeEach(() => {
   // Room for a 4-copy scenario at the default cap on any machine.
-  process.env['GODOT_DEV_MEMORY_BUDGET_GB'] = '64'
+  process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '64'
 })
 afterEach(() => {
   delete process.env['GODOT']
-  delete process.env['GODOT_DEV_MEMORY_BUDGET_GB']
+  delete process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB']
   for (const f of fixtures.splice(0)) f.close()
 })
 
@@ -51,7 +51,7 @@ function claimingCheckout(files: Readonly<Record<string, string>>, launch: strin
     engine,
     `#!/bin/sh
 case "$*" in *--version*) echo 4.7.0.stable; exit 0 ;; esac
-held=$(sed -n 's/.*"memory": *"\\([^"]*\\)".*/\\1/p' "${admissions}/$DEV_RUNTIME_ADMISSION.json")
+held=$(sed -n 's/.*"memory": *"\\([^"]*\\)".*/\\1/p' "${admissions}/$ENGINE_RUNTIME_ADMISSION.json")
 case "$*" in ${launch}) echo "claim $(grep -ho '"slots": [0-9]*' "${holders}/$held.json")" >> ${seen} ;; esac
 ${then}
 `,
@@ -195,7 +195,7 @@ it.skipIf(!isolation)(
     const forward = [
       'sh',
       '-c',
-      `held=$(sed -n 's/.*"memory": *"\\([^"]*\\)".*/\\1/p' "${admissions}/$DEV_RUNTIME_ADMISSION.json"); grep -ho '"slots": [0-9]*' "${holders}/$held.json"`,
+      `held=$(sed -n 's/.*"memory": *"\\([^"]*\\)".*/\\1/p' "${admissions}/$ENGINE_RUNTIME_ADMISSION.json"); grep -ho '"slots": [0-9]*' "${holders}/$held.json"`,
     ]
     const wrapped = await execute('render run', { forward }, f.ws.root)
     const drawn = claimOf(f.ws, 1, { claim: 'drawn' }).claimBytes
@@ -212,7 +212,7 @@ it.skipIf(!isolation)(
     fixtures.push(f)
     const holders = join(memoryPool().directory, 'holders')
     const admissions = join(testPools(), 'admissions')
-    const show = `held=$(sed -n 's/.*"memory": *"\\([^"]*\\)".*/\\1/p' "${admissions}/$DEV_RUNTIME_ADMISSION.json"); grep -ho '"slots": [0-9]*' "${holders}/$held.json"`
+    const show = `held=$(sed -n 's/.*"memory": *"\\([^"]*\\)".*/\\1/p' "${admissions}/$ENGINE_RUNTIME_ADMISSION.json"); grep -ho '"slots": [0-9]*' "${holders}/$held.json"`
     const tests = { command: ['sh', '-c', show] }
     f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', tests }))
     const run = await execute('test', {}, f.ws.root)

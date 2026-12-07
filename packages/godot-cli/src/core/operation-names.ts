@@ -1,7 +1,7 @@
 // How a call reaches an operation: by its name, with its arguments parsed by the operation's
 // schema; and the hint a call by a name not an operation's own gets when another operation's name
 // ends in the same word.
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 import type { z } from 'zod'
 
 import { schemaProblems } from './schema-problems.ts'

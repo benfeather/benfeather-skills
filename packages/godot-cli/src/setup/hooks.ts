@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 
-import { atomicJson, files, readJson, type Workspace, run } from 'dev-runtime'
+import { atomicJson, files, readJson, type Workspace, run } from '@benfeather-skills/engine-runtime'
 
 import { toolBin } from '../core/config.ts'
 import { editorWriteStamp, workspace } from '../core/context.ts'

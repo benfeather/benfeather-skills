@@ -1,4 +1,4 @@
-import { git, ToolError, type Workspace } from 'dev-runtime'
+import { git, ToolError, type Workspace } from '@benfeather-skills/engine-runtime'
 
 import { subfolderRefusal } from '../../core/context.ts'
 import type { TestVerdict } from '../../game-tests/test-verdict.ts'

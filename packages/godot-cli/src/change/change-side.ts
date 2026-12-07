@@ -4,7 +4,7 @@
 import { lstatSync, readFileSync, readlinkSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { ToolError, type Workspace } from 'dev-runtime'
+import { ToolError, type Workspace } from '@benfeather-skills/engine-runtime'
 
 import { gitRun } from './change-git.ts'
 import { deletedDigest, type Mark } from './mark.ts'

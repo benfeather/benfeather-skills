@@ -47,7 +47,7 @@ export async function until(ready: () => boolean): Promise<void> {
 
 /** Whether anyone waits in the machine's GPU queue. */
 export async function gpuQueued(): Promise<() => boolean> {
-  const { gpuPool } = await import('dev-runtime')
+  const { gpuPool } = await import('@benfeather-skills/engine-runtime')
   const waiting = join(gpuPool().directory, 'waiting')
   return () => existsSync(waiting) && readdirSync(waiting).length > 0
 }

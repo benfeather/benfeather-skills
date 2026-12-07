@@ -10,7 +10,7 @@ import {
 } from 'node:fs'
 import { basename, join } from 'node:path'
 
-import { ToolError, fullOutput, type ProcessResult } from 'dev-runtime'
+import { ToolError, fullOutput, type ProcessResult } from '@benfeather-skills/engine-runtime'
 
 import { config } from '../core/config.ts'
 import { engine } from '../core/environment.ts'

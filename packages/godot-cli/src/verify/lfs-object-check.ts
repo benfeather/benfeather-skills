@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { closeSync, openSync, readSync } from 'node:fs'
 
-import { cleanEnv, ToolError } from 'dev-runtime'
+import { cleanEnv, ToolError } from '@benfeather-skills/engine-runtime'
 
 /**
  * The blobs HEAD's tree records in a repository, none before its first commit. An LFS pointer among

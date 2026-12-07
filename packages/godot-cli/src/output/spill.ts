@@ -5,7 +5,7 @@
 // agent to find it with git.
 import { relative } from 'node:path'
 
-import { ToolError, type Workspace } from 'dev-runtime'
+import { ToolError, type Workspace } from '@benfeather-skills/engine-runtime'
 
 import { inRepository } from '../change/change-git.ts'
 import { changeSet } from '../change/change-set.ts'

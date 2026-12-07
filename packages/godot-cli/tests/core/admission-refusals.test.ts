@@ -2,7 +2,7 @@
 // meets it at: each names what was refused, who holds it when anyone does, and what to run instead.
 import { join } from 'node:path'
 
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { claim } from '../../src/core/claim.ts'
@@ -82,7 +82,7 @@ const cases: Readonly<Record<string, { code: string; busy: boolean; refuse: () =
       const memory = await kept(
         holdAdmission(ws, { operation: 'engine run', engines: headlessEngine(ws) }),
       )
-      vi.stubEnv('DEV_RUNTIME_ADMISSION', memory.held.env['DEV_RUNTIME_ADMISSION'])
+      vi.stubEnv('ENGINE_RUNTIME_ADMISSION', memory.held.env['ENGINE_RUNTIME_ADMISSION'])
       return claim(directory, 'import', undefined, 3000)
     },
   },
@@ -91,7 +91,7 @@ const cases: Readonly<Record<string, { code: string; busy: boolean; refuse: () =
     busy: true,
     refuse: async () => {
       const { ws } = checkout()
-      vi.stubEnv('GODOT_DEV_SLOTS', '2')
+      vi.stubEnv('ENGINE_RUNTIME_SLOTS', '2')
       const wrapper = await kept(holdSlots(ws, 1, 'render run'))
       await kept(holdSlots(ws, 1, 'render run'))
       return holdSlots(ws, 2, 'scenario run', wrapper.held.env).then((held) => held.release())
@@ -141,7 +141,7 @@ const cases: Readonly<Record<string, { code: string; busy: boolean; refuse: () =
     busy: false,
     refuse: () => {
       const { ws } = checkout()
-      vi.stubEnv('GODOT_DEV_MEMORY_BUDGET_GB', '1')
+      vi.stubEnv('ENGINE_RUNTIME_MEMORY_BUDGET_GB', '1')
       refuseOversizeClaim(engineClaims(ws, 4, { claim: 'drawn' }), { headlessClients: false })
     },
   },

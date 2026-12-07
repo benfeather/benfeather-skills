@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { files, ToolError, type Workspace } from 'dev-runtime'
+import { files, ToolError, type Workspace } from '@benfeather-skills/engine-runtime'
 
 import { editorPids } from '../core/editors.ts'
 import type { Context } from '../core/operations.ts'

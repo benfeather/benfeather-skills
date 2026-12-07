@@ -1,4 +1,4 @@
-import { ToolError, fullOutput } from 'dev-runtime'
+import { ToolError, fullOutput } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { engine } from '../core/environment.ts'

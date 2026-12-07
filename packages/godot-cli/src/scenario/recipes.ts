@@ -1,6 +1,6 @@
 import { relative } from 'node:path'
 
-import { readJson, ToolError } from 'dev-runtime'
+import { readJson, ToolError } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { config } from '../core/config.ts'

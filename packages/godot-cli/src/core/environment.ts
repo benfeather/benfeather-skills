@@ -11,7 +11,7 @@ import {
   type ProcessOptions,
   type ProcessResult,
   type Workspace,
-} from 'dev-runtime'
+} from '@benfeather-skills/engine-runtime'
 
 import { config } from './config.ts'
 import { desktopDisplay } from './desktop-display.ts'

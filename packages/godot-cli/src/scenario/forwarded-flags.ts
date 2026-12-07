@@ -1,4 +1,4 @@
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 
 /** What a scenario run passes after its --, and the game options its own flags become. */
 export type ForwardedRun = Readonly<{

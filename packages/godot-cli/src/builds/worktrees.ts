@@ -1,7 +1,7 @@
 import { constants, cpSync, existsSync, mkdirSync, readFileSync, rmdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { atomicJson, git, ToolError, requireSuccess, run } from 'dev-runtime'
+import { atomicJson, git, ToolError, requireSuccess, run } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { localPath, subfolderRefusal, workspace } from '../core/context.ts'

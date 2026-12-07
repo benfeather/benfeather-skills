@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { alive, memoryPool, poolStatus } from 'dev-runtime'
+import { alive, memoryPool, poolStatus } from '@benfeather-skills/engine-runtime'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { workspace } from '../../src/core/context.ts'

@@ -1,5 +1,5 @@
 import '../../src/registry.ts'
-import { git } from 'dev-runtime'
+import { git } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'

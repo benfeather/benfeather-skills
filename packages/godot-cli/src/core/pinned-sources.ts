@@ -4,7 +4,7 @@
 // the checkout holds that tree, clean, before and after each check, so each path there is the
 // tree's file as git checks it out (an LFS file whole, where git's objects hold its pointer).
 
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 const treeVariable = 'GODOT_DEV_PINNED_TREE'

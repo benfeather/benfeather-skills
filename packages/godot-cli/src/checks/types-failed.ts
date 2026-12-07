@@ -1,4 +1,4 @@
-import { fullOutput, ToolError, type ProcessResult } from 'dev-runtime'
+import { fullOutput, ToolError, type ProcessResult } from '@benfeather-skills/engine-runtime'
 
 import { scriptErrors } from './bare-load.ts'
 

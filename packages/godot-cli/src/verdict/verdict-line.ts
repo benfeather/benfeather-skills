@@ -1,6 +1,6 @@
 // What a result carries of its verdict (verdictData), read back by the job views, verify's steps
 // and the commit hook's text, whichever operation gave it.
-import type { Result } from 'dev-runtime'
+import type { Result } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import type { Outcome } from './case.ts'

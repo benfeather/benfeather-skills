@@ -1,6 +1,6 @@
 // Which scenarios scenario run plays: those it names, or the checks a change affects, with why.
 
-import { detailsObject, ToolError } from 'dev-runtime'
+import { detailsObject, ToolError } from '@benfeather-skills/engine-runtime'
 
 import { selectBesideNames } from '../change/select.ts'
 import { targets } from '../change/targets.ts'

@@ -1,7 +1,7 @@
 // Every refusal an editor route gives before it reaches the editor names its fix: an agent reading
 // one alone knows what to run instead.
 import '../../src/registry.ts'
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { operations } from '../../src/core/operations.ts'

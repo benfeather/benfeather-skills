@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 
-import { ToolError, readJson, type Workspace } from 'dev-runtime'
+import { ToolError, readJson, type Workspace } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { diskSchema, jobsSchema } from './config-retention.ts'
@@ -39,21 +39,12 @@ export const projectConfigSchema = z
         executable: z.string().default('godot'),
         minimumVersion: z.string().default('4.5.0'),
         environment: z.record(z.string(), z.string()).default({}),
-        slots: z
-          .number()
-          .int()
-          .min(1)
-          .max(256)
-          .optional()
-          .describe(
-            "How many Godot processes every checkout of this repository on the machine may run at once, together: tests, scenario copies, renders, imports, engine runs and the editor each take a slot a process and wait for one when none is free; Waiters are served first come, first served, so a launch needing several slots is not starved by single ones; a launch inside another's admission (DEV_RUNTIME_ADMISSION) takes what its parent holds, and the slots it lacks only when free, failing RESOURCE_BUSY at once otherwise. Each checkout admits by its own profile's size, so checkouts whose profiles differ share the pool unevenly. GODOT_DEV_SLOTS overrides it for one run. Default: half the machine's cores, at least 2.",
-          ),
         memoryGB: z
           .number()
           .min(0)
           .default(defaultMemoryGB)
           .describe(
-            `The resident memory in GB one Godot process may hold: tests, scenario copies, sweeps, engine runs and the editor. A watchdog measures each run's processes every 250 ms and stops a run with one over it, or all over it times the copies, failing MEMORY_LIMIT; on Linux with a systemd user manager the run also goes in a scope whose MemoryMax, a quarter higher, the kernel enforces without swap. Render run's and network run's own commands run under no cap, each claiming one engine, while each godot-dev launch inside them is capped as its own. A scenario recipe's memoryGB takes its place for that scenario's copies, and GODOT_DEV_MEMORY_GB overrides both for one run; 0 turns it off. Each capped run claims what it is expected to hold of the machine's engine memory while it runs (RAM less 4 GB, or GODOT_DEV_MEMORY_BUDGET_GB), waiting its turn when the claims would not fit: engine.headlessClaimGB a headless process, a scenario's recent peak with a quarter's headroom, a drawn process its whole limit; the limit stays what stops it. Default ${defaultMemoryGB}: a GUT run of every test peaked at 2.4 GB, a headless scenario copy at 1 GB, and a runaway copy reached 9 GB in 45 s.`,
+            `The resident memory in GB one Godot process may hold: tests, scenario copies, sweeps, engine runs and the editor. A watchdog measures each run's processes every 250 ms and stops a run with one over it, or all over it times the copies, failing MEMORY_LIMIT; on Linux with a systemd user manager the run also goes in a scope whose MemoryMax, a quarter higher, the kernel enforces without swap. Render run's and network run's own commands run under no cap, each claiming one engine, while each godot-dev launch inside them is capped as its own. A scenario recipe's memoryGB takes its place for that scenario's copies, and GODOT_DEV_MEMORY_GB overrides both for one run; 0 turns it off. Each capped run claims what it is expected to hold of the machine's engine memory while it runs (RAM less 4 GB, or ENGINE_RUNTIME_MEMORY_BUDGET_GB), waiting its turn when the claims would not fit: engine.headlessClaimGB a headless process, a scenario's recent peak with a quarter's headroom, a drawn process its whole limit; the limit stays what stops it. Default ${defaultMemoryGB}: a GUT run of every test peaked at 2.4 GB, a headless scenario copy at 1 GB, and a runaway copy reached 9 GB in 45 s.`,
           ),
         headlessClaimGB: z
           .number()

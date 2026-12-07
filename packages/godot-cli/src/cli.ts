@@ -3,7 +3,7 @@ import './registry.ts'
 import { readFileSync } from 'node:fs'
 
 import { renderUsage } from 'citty'
-import { inCommitHook, type Result, runCancellation, ToolError } from 'dev-runtime'
+import { inCommitHook, type Result, runCancellation, ToolError } from '@benfeather-skills/engine-runtime'
 
 import { commandTree, parseArguments, runCommandLine, schemaText } from './core/command.ts'
 import { workspace } from './core/context.ts'

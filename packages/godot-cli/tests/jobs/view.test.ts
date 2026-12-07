@@ -2,7 +2,7 @@ import '../../src/registry.ts'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { atomicJson, readJson, run, type Result } from 'dev-runtime'
+import { atomicJson, readJson, run, type Result } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { Job } from '../../src/core/jobs.ts'

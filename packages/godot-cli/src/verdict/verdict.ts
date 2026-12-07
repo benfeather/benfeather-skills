@@ -1,6 +1,6 @@
 // A run's verdict from its cases: the one place pass or fail, the tally line and the failure text
 // are decided.
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 
 import type { Case, Run, Verdict, Outcome } from './case.ts'
 import { failureText, tallyOf } from './verdict-text.ts'

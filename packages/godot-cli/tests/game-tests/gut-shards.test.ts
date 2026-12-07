@@ -15,7 +15,7 @@ import { caseNames, passedTests } from '../support/gut-run.ts'
 
 /**
  * The launch, by its log's name, whose admission waits for `ready` and then admits with no wait
- * (GODOT_DEV_SLOT_WAIT 0, as a root caller inside the admission it ran in), so a busy pool refuses
+ * (ENGINE_RUNTIME_SLOT_WAIT 0, as a root caller inside the admission it ran in), so a busy pool refuses
  * it at once: a hold at the boundary to the machine's pool.
  */
 const admission = vi.hoisted(() => ({
@@ -33,7 +33,7 @@ vi.mock('../../src/core/environment.ts', async (importOriginal) => {
       await refused.ready()
       // A root caller inside the same admission, so the wait it sets is its own.
       const { admission: turn, ...root } = ctx
-      const env = { ...(turn?.env ?? ctx.env), GODOT_DEV_SLOT_WAIT: '0' }
+      const env = { ...(turn?.env ?? ctx.env), ENGINE_RUNTIME_SLOT_WAIT: '0' }
       return real.engine({ ...root, env }, engineArgs, { ...options, env: options.env ?? ctx.env })
     },
   }
@@ -43,7 +43,7 @@ const setup = useFixtures()
 afterEach(() => {
   admission.refused = undefined
   delete process.env['GODOT']
-  delete process.env['GODOT_DEV_SLOTS']
+  delete process.env['ENGINE_RUNTIME_SLOTS']
   delete process.env['CHECK_TEST_LIMIT']
 })
 
@@ -63,7 +63,7 @@ function wideRun(count: number, shards: number, extra: Readonly<Record<string, s
   })
   process.env['GODOT'] = fakeEngine(f.ws.root)
   f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', tests: { shards } }))
-  process.env['GODOT_DEV_SLOTS'] = '4'
+  process.env['ENGINE_RUNTIME_SLOTS'] = '4'
   return f
 }
 
@@ -118,7 +118,7 @@ it.skipIf(!isolation)(
   async () => {
     const f = wideRun(24, 2)
     const parent = await holdSlots(f.ws, 1, 'verify')
-    vi.stubEnv('DEV_RUNTIME_ADMISSION', parent.held.env['DEV_RUNTIME_ADMISSION'])
+    vi.stubEnv('ENGINE_RUNTIME_ADMISSION', parent.held.env['ENGINE_RUNTIME_ADMISSION'])
     let inside: Awaited<ReturnType<typeof execute>>
     try {
       inside = await execute('test', {}, f.ws.root)
@@ -214,7 +214,7 @@ it.skipIf(!isolation)(
       Array.from({ length: 3 }, (_, i) => [`tests/z${i}_gated_test.gd`, 'extends GutTest\n']),
     )
     const f = wideRun(27, 3, gated)
-    process.env['GODOT_DEV_SLOTS'] = '3'
+    process.env['ENGINE_RUNTIME_SLOTS'] = '3'
     admission.refused = {
       log: 'gut-3.log',
       ready: async () => {

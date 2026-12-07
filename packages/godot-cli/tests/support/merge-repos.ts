@@ -3,7 +3,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { type Result, git } from 'dev-runtime'
+import { type Result, git } from '@benfeather-skills/engine-runtime'
 
 import { fakes, stopEditors, type Fakes } from './fakes.ts'
 import { fixture } from './fixtures.ts'

@@ -12,7 +12,7 @@ import {
 } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
 
-import { run, ToolError } from 'dev-runtime'
+import { run, ToolError } from '@benfeather-skills/engine-runtime'
 
 import { present } from '../core/narrow.ts'
 import { type Context, jobOf } from '../core/operations.ts'

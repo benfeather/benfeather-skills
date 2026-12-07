@@ -1,5 +1,5 @@
 // A checkout whose assets import through a post-import script, as the post-import tests share it.
-import { type Workspace } from 'dev-runtime'
+import { type Workspace } from '@benfeather-skills/engine-runtime'
 
 import { workspace } from '../../src/core/context.ts'
 import { Job } from '../../src/core/jobs.ts'
@@ -60,7 +60,7 @@ export function importContext(
   onClose(() => {
     job.finish('passed', null)
   })
-  const env = { ...process.env, GODOT: fakeEngine(f.ws.root), GODOT_DEV_JOB_DIR: job.directory }
+  const env = { ...process.env, GODOT: fakeEngine(f.ws.root), ENGINE_RUNTIME_JOB_DIR: job.directory }
   return { ws: f.ws, env, signal: new AbortController().signal, job }
 }
 

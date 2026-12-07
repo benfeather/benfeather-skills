@@ -3,7 +3,7 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 
-import type { Workspace } from 'dev-runtime'
+import type { Workspace } from '@benfeather-skills/engine-runtime'
 
 import { reached, sourceOf, type ReferenceGraph } from '../game-tests/reference-graph.ts'
 import { gutAddon } from '../game-tests/run.ts'

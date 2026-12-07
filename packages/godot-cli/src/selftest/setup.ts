@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync }
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
-import { poolDirectory, removePool } from 'dev-runtime'
+import { poolDirectory, removePool } from '@benfeather-skills/engine-runtime'
 
 import { stateFolder } from '../core/context.ts'
 

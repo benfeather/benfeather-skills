@@ -4,7 +4,7 @@
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git } from 'dev-runtime'
+import { git } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { assertInputsCommitted } from '../../../src/extensions/merge/merge-inputs.ts'

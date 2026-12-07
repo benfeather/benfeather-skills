@@ -1,7 +1,7 @@
 import '../../src/registry.ts'
 import { join } from 'node:path'
 
-import { atomicJson, type ToolError } from 'dev-runtime'
+import { atomicJson, type ToolError } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { Job } from '../../src/core/jobs.ts'

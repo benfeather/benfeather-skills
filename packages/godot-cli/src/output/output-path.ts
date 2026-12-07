@@ -4,7 +4,7 @@
 import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
-import { ToolError, type Workspace } from 'dev-runtime'
+import { ToolError, type Workspace } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { checkoutRoots, requireUnder } from '../core/context.ts'

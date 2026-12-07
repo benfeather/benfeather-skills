@@ -1,6 +1,6 @@
 // The image stats and image diff commands: a screenshot's colour, or its change from another, per
 // named region, measured instead of judged by eye.
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { define, jobOf, type Context } from '../core/operations.ts'

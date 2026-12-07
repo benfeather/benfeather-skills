@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 
-import { atomicJson, readJson } from 'dev-runtime'
+import { atomicJson, readJson } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { superviseProcess } from '../../src/workers/process.ts'

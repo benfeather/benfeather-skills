@@ -1,6 +1,6 @@
 import { relative } from 'node:path'
 
-import type { Workspace } from 'dev-runtime'
+import type { Workspace } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { assertContained } from '../verify/assert-contained.ts'

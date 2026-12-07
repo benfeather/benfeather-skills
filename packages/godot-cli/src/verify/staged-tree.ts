@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
-import { alive, processIdentity, type Workspace } from 'dev-runtime'
+import { alive, processIdentity, type Workspace } from '@benfeather-skills/engine-runtime'
 
 import { subfolderRefusal, workspace } from '../core/context.ts'
 import type { Context } from '../core/operations.ts'

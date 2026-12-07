@@ -1,4 +1,4 @@
-import { git } from 'dev-runtime'
+import { git } from '@benfeather-skills/engine-runtime'
 // merge's choice of the scenarios a branch plays before it lands: those its diff affects, with the
 // whole smoke suite added where discovery is blind and the sweeps it reaches given --sweeps.
 import { afterEach, expect, it } from 'vitest'

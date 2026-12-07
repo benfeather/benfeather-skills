@@ -1,4 +1,4 @@
-import { parseSlotWait, slotWaitVariable, type Workspace } from 'dev-runtime'
+import { parseSlotWait, slotWaitVariable, type Workspace } from '@benfeather-skills/engine-runtime'
 
 import type { HeldLease } from './checkout-lease.ts'
 import { withTurn } from './engine-admission.ts'
@@ -38,7 +38,7 @@ async function operationContext(
     env: {
       ...env,
       [slotWaitVariable]: slotWait,
-      ...(job ? { GODOT_DEV_JOB_DIR: job.directory } : {}),
+      ...(job ? { ENGINE_RUNTIME_JOB_DIR: job.directory } : {}),
     },
     ...(job ? { job } : {}),
     ...(checkout ? { checkout } : {}),

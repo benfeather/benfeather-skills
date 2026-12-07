@@ -13,7 +13,7 @@ import {
   unsettled,
   type ChildRecord,
   shortCommand,
-} from 'dev-runtime'
+} from '@benfeather-skills/engine-runtime'
 
 import { type ResultView, verdictLine } from '../verdict/verdict-line.ts'
 import { type JobRecord } from './record.ts'

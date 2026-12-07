@@ -1,7 +1,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 
-import { inspectJob, ToolError, type Workspace } from 'dev-runtime'
+import { inspectJob, ToolError, type Workspace } from '@benfeather-skills/engine-runtime'
 
 import { readablePath, workspace } from '../../core/context.ts'
 import { present } from '../../core/narrow.ts'

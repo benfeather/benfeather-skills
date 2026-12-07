@@ -15,7 +15,7 @@ import {
   alive,
   mutex,
   poolDirectory,
-} from 'dev-runtime'
+} from '@benfeather-skills/engine-runtime'
 
 import type { Context } from '../core/operations.ts'
 
@@ -58,7 +58,7 @@ interface Reservation {
 
 /**
  * Where worktree editors reserve their port sets, one `<first port>.json` each: machine-wide,
- * beside the Godot slot pools (GODOT_DEV_SLOTS_DIR moves both).
+ * beside the Godot slot pools (ENGINE_RUNTIME_STATE_DIR moves both).
  */
 function reservationDirectory(ws: Workspace): string {
   return join(dirname(poolDirectory(ws)), 'editor-ports')

@@ -1,4 +1,4 @@
-import { admit, runAdmitted } from 'dev-runtime'
+import { admit, runAdmitted } from '@benfeather-skills/engine-runtime'
 
 import { config, helperRoot } from '../core/config.ts'
 import { holderName, insideOf } from '../core/engine-admission.ts'

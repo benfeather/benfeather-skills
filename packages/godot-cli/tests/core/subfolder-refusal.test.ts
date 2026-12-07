@@ -4,7 +4,7 @@
 import { existsSync, readFileSync, realpathSync, utimesSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git } from 'dev-runtime'
+import { git } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { fakes } from '../support/fakes.ts'

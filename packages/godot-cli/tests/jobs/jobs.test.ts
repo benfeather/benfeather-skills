@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-import { atomicJson, readJson, inspectJob, alive } from 'dev-runtime'
+import { atomicJson, readJson, inspectJob, alive } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { Job } from '../../src/core/jobs.ts'
@@ -134,7 +134,7 @@ it.skipIf(!isolation)('job cancel stops a detached worker’s job and its childr
   const [sleeper] = await until(() => startedPids(started))
   const id = await markedJobId(marker)
   expect(inspectJob(f.ws, id).dedicated).toBe(true)
-  const { cancelJob } = await import('dev-runtime')
+  const { cancelJob } = await import('@benfeather-skills/engine-runtime')
   expect((await cancelJob(f.ws, id)).state).toBe('cancelled')
   await until(() => gone(defined(sleeper)), 5000)
   await until(() => gone(defined(child.pid)), 5000)

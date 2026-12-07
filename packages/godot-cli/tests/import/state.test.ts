@@ -4,7 +4,7 @@
 import { existsSync, rmSync, statSync, utimesSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
-import { type Workspace } from 'dev-runtime'
+import { type Workspace } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { Job } from '../../src/core/jobs.ts'
@@ -215,7 +215,7 @@ function runContext(ws: Workspace) {
   })
   return {
     ws,
-    env: { ...process.env, GODOT: fakeEngine(ws.root), GODOT_DEV_JOB_DIR: job.directory },
+    env: { ...process.env, GODOT: fakeEngine(ws.root), ENGINE_RUNTIME_JOB_DIR: job.directory },
     signal: new AbortController().signal,
     job,
   }

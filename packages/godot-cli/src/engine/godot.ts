@@ -11,7 +11,7 @@ import {
 } from 'node:fs'
 import { join, sep } from 'node:path'
 
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 
 import { helperRoot } from '../core/config.ts'
 import type { Context } from '../core/operations.ts'

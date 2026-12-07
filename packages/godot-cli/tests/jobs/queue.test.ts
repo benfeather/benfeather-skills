@@ -2,7 +2,7 @@
 import '../../src/registry.ts'
 import { join } from 'node:path'
 
-import { listJobs } from 'dev-runtime'
+import { listJobs } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { Job } from '../../src/core/jobs.ts'

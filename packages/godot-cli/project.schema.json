@@ -14,7 +14,11 @@
       "default": "auto",
       "description": "Whether operations that run the project's tools (Godot, the formatter, the linter) enter its Nix dev shell: nix always, none never, auto when devShellFlake holds a flake.nix. Default auto.",
       "type": "string",
-      "enum": ["auto", "nix", "none"]
+      "enum": [
+        "auto",
+        "nix",
+        "none"
+      ]
     },
     "devShellFlake": {
       "description": "The folder holding the project's flake.nix, relative to the root. A flake in its own folder keeps Nix from copying every tracked file (LFS assets included) to the store on each entry. Default nix when nix/flake.nix exists, else the root.",
@@ -49,15 +53,9 @@
             "type": "string"
           }
         },
-        "slots": {
-          "description": "How many Godot processes every checkout of this repository on the machine may run at once, together: tests, scenario copies, renders, imports, engine runs and the editor each take a slot a process and wait for one when none is free; Waiters are served first come, first served, so a launch needing several slots is not starved by single ones; a launch inside another's admission (DEV_RUNTIME_ADMISSION) takes what its parent holds, and the slots it lacks only when free, failing RESOURCE_BUSY at once otherwise. Each checkout admits by its own profile's size, so checkouts whose profiles differ share the pool unevenly. GODOT_DEV_SLOTS overrides it for one run. Default: half the machine's cores, at least 2.",
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 256
-        },
         "memoryGB": {
           "default": 4,
-          "description": "The resident memory in GB one Godot process may hold: tests, scenario copies, sweeps, engine runs and the editor. A watchdog measures each run's processes every 250 ms and stops a run with one over it, or all over it times the copies, failing MEMORY_LIMIT; on Linux with a systemd user manager the run also goes in a scope whose MemoryMax, a quarter higher, the kernel enforces without swap. Render run's and network run's own commands run under no cap, each claiming one engine, while each godot-dev launch inside them is capped as its own. A scenario recipe's memoryGB takes its place for that scenario's copies, and GODOT_DEV_MEMORY_GB overrides both for one run; 0 turns it off. Each capped run claims what it is expected to hold of the machine's engine memory while it runs (RAM less 4 GB, or GODOT_DEV_MEMORY_BUDGET_GB), waiting its turn when the claims would not fit: engine.headlessClaimGB a headless process, a scenario's recent peak with a quarter's headroom, a drawn process its whole limit; the limit stays what stops it. Default 4: a GUT run of every test peaked at 2.4 GB, a headless scenario copy at 1 GB, and a runaway copy reached 9 GB in 45 s.",
+          "description": "The resident memory in GB one Godot process may hold: tests, scenario copies, sweeps, engine runs and the editor. A watchdog measures each run's processes every 250 ms and stops a run with one over it, or all over it times the copies, failing MEMORY_LIMIT; on Linux with a systemd user manager the run also goes in a scope whose MemoryMax, a quarter higher, the kernel enforces without swap. Render run's and network run's own commands run under no cap, each claiming one engine, while each godot-dev launch inside them is capped as its own. A scenario recipe's memoryGB takes its place for that scenario's copies, and GODOT_DEV_MEMORY_GB overrides both for one run; 0 turns it off. Each capped run claims what it is expected to hold of the machine's engine memory while it runs (RAM less 4 GB, or ENGINE_RUNTIME_MEMORY_BUDGET_GB), waiting its turn when the claims would not fit: engine.headlessClaimGB a headless process, a scenario's recent peak with a quarter's headroom, a drawn process its whole limit; the limit stays what stops it. Default 4: a GUT run of every test peaked at 2.4 GB, a headless scenario copy at 1 GB, and a runaway copy reached 9 GB in 45 s.",
           "type": "number",
           "minimum": 0
         },
@@ -78,14 +76,20 @@
     },
     "format": {
       "default": {
-        "gdscript": ["gdformat"],
-        "lint": ["gdlint"],
+        "gdscript": [
+          "gdformat"
+        ],
+        "lint": [
+          "gdlint"
+        ],
         "sortJson": false
       },
       "type": "object",
       "properties": {
         "gdscript": {
-          "default": ["gdformat"],
+          "default": [
+            "gdformat"
+          ],
           "minItems": 1,
           "type": "array",
           "items": {
@@ -93,7 +97,9 @@
           }
         },
         "lint": {
-          "default": ["gdlint"],
+          "default": [
+            "gdlint"
+          ],
           "minItems": 1,
           "type": "array",
           "items": {
@@ -221,7 +227,9 @@
           }
         },
         "smokeWhen": {
-          "default": ["**"],
+          "default": [
+            "**"
+          ],
           "description": "Globs of the paths whose change makes merge play the whole smoke suite, as affected-scenario discovery can't see what they reach: the main scene, the autoloads, networking and spawning, the scenarios and the tools. A branch changing none of them plays the scenarios scenario affected names for its diff, or none when it names none (a docs-only branch). Default ['**']: every branch plays the suite.",
           "type": "array",
           "items": {
@@ -280,7 +288,10 @@
           "type": "string"
         }
       },
-      "required": ["manifest", "runner"],
+      "required": [
+        "manifest",
+        "runner"
+      ],
       "additionalProperties": false
     },
     "extensions": {
@@ -364,7 +375,9 @@
           "type": "string"
         }
       },
-      "required": ["script"],
+      "required": [
+        "script"
+      ],
       "additionalProperties": false
     },
     "editor": {

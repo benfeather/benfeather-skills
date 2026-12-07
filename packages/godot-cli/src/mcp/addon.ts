@@ -9,7 +9,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 
-import { ToolError, requireSuccess, run } from 'dev-runtime'
+import { ToolError, requireSuccess, run } from '@benfeather-skills/engine-runtime'
 
 import { dependencyVersion } from '../core/config.ts'
 import { editorPids } from '../core/editors.ts'

@@ -256,7 +256,7 @@ it.skipIf(!isolation)(
   async () => {
     const { execute } = await import('../../src/core/operations.ts')
     const { fixture } = await import('../support/fixtures.ts')
-    const { poolStatus } = await import('dev-runtime')
+    const { poolStatus } = await import('@benfeather-skills/engine-runtime')
     const { godotPool } = await import('../../src/core/engine-limits.ts')
     const f = fixture({
       'project.godot': '[application]\n',
@@ -272,7 +272,7 @@ it.skipIf(!isolation)(
     )
     chmodSync(engine, 0o755)
     process.env['GODOT'] = engine
-    process.env['GODOT_DEV_SLOTS'] = '2'
+    process.env['ENGINE_RUNTIME_SLOTS'] = '2'
     try {
       // A host, an early peer and a client: three copies on a pool of two.
       const running = execute('scenario run', { names: ['.tmp/draft.gd'], early: 1 }, f.ws.root)
@@ -289,7 +289,7 @@ it.skipIf(!isolation)(
       expect(poolStatus(godotPool(f.ws)).held).toBe(0)
     } finally {
       delete process.env['GODOT']
-      delete process.env['GODOT_DEV_SLOTS']
+      delete process.env['ENGINE_RUNTIME_SLOTS']
     }
   },
 )

@@ -1,6 +1,6 @@
 // Every refusal and empty reason a change listing gives names its fix: an agent reading one
 // alone knows what to run or do next.
-import type { Workspace } from 'dev-runtime'
+import type { Workspace } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { changeSet } from '../../src/change/change-set.ts'

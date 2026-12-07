@@ -1,4 +1,4 @@
-import { ToolError, type ProcessResult } from 'dev-runtime'
+import { ToolError, type ProcessResult } from '@benfeather-skills/engine-runtime'
 
 import { engineErrors } from '../core/engine-errors.ts'
 import { noDisplay } from './no-display.ts'

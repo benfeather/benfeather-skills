@@ -1,7 +1,7 @@
 // mcp call when the relay ends without a full report: each way it can be cut short is
 // MCP_TRANSPORT_FAILED, naming why. The relay's process is faked at run, as a fake editor can't
 // host the toolkit: it ends as the real process does, so godotCall's own error codes reach the call.
-import { ToolError, type ProcessResult } from 'dev-runtime'
+import { ToolError, type ProcessResult } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { editorProject } from '../support/editor-project.ts'
@@ -20,7 +20,7 @@ function fakeRelay(command: readonly string[]): ProcessResult {
   throw new DOMException('This operation was aborted', 'AbortError')
 }
 
-vi.mock(import('dev-runtime'), async (original) => {
+vi.mock(import('@benfeather-skills/engine-runtime'), async (original) => {
   const actual = await original()
   return {
     ...actual,

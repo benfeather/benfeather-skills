@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 
 import { helperRoot } from '../core/config.ts'
 import type { GodotArgs } from '../core/godot-args.ts'

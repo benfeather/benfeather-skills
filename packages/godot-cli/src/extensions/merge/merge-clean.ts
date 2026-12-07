@@ -1,7 +1,7 @@
 // Whether the branch's worktree holds only what its HEAD does before merge's checks run there
 // (core/held-commit.ts checks it after each), so their verdict is on the commit a landing pushes.
 
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 
 import { uncommittedFiles } from '../../core/uncommitted.ts'
 

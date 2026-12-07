@@ -1,6 +1,6 @@
 // A GUT run's shard plan: how many shards the machine has room for, and their files.
 
-import { enclosingAdmission, memoryPool, poolStatus } from 'dev-runtime'
+import { enclosingAdmission, memoryPool, poolStatus } from '@benfeather-skills/engine-runtime'
 
 import { config, minShardFiles } from '../core/config.ts'
 import { insideOf } from '../core/engine-admission.ts'

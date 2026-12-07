@@ -11,7 +11,7 @@ import {
   pidNamespace,
   processIdentity,
   type Workspace,
-} from 'dev-runtime'
+} from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { Job } from '../../src/core/jobs.ts'

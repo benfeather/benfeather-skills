@@ -1,4 +1,4 @@
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 
 import { renderValue } from '../core/render.ts'
 import { describeStale, importCacheNote, type ImportCacheReport } from '../engine/godot.ts'

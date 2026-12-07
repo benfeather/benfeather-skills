@@ -3,7 +3,7 @@ import { appendFileSync, existsSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 
-import { ToolError, type Workspace, stopGroup } from 'dev-runtime'
+import { ToolError, type Workspace, stopGroup } from '@benfeather-skills/engine-runtime'
 
 import { config, dependencyFile } from '../core/config.ts'
 import { workspace } from '../core/context.ts'

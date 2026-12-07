@@ -1,4 +1,4 @@
-import { files, type Workspace } from 'dev-runtime'
+import { files, type Workspace } from '@benfeather-skills/engine-runtime'
 
 import { firstParty } from '../core/context.ts'
 import { present } from '../core/narrow.ts'

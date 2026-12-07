@@ -1,7 +1,7 @@
 import { statSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { ToolError, type Workspace, alive, processIdentity } from 'dev-runtime'
+import { ToolError, type Workspace, alive, processIdentity } from '@benfeather-skills/engine-runtime'
 
 import { registryEditors } from '../core/editors.ts'
 import type { Context } from '../core/operations.ts'

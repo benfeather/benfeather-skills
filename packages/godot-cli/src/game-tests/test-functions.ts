@@ -3,7 +3,7 @@
 
 import { basename } from 'node:path'
 
-import type { Workspace } from 'dev-runtime'
+import type { Workspace } from '@benfeather-skills/engine-runtime'
 
 import { localPath } from '../core/context.ts'
 import { requireVerdict } from '../verdict/verdict.ts'

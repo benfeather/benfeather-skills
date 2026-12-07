@@ -3,7 +3,7 @@
 import { existsSync, lstatSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-import { cleanEnv, privatePath, ToolError, type Workspace } from 'dev-runtime'
+import { cleanEnv, privatePath, ToolError, type Workspace } from '@benfeather-skills/engine-runtime'
 
 import { sourceOf } from '../game-tests/reference-graph.ts'
 import { entryOf, type EntryKind, type PathChange } from './path-change.ts'

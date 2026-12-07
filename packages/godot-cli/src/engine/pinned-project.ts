@@ -9,7 +9,7 @@
 import { copyFileSync, constants, existsSync, mkdirSync, readlinkSync, symlinkSync } from 'node:fs'
 import { dirname, join, posix } from 'node:path'
 
-import { errorCode, git, ToolError } from 'dev-runtime'
+import { errorCode, git, ToolError } from '@benfeather-skills/engine-runtime'
 
 import { importedIn } from '../change/place.ts'
 import { pinnedTree } from '../core/pinned-sources.ts'

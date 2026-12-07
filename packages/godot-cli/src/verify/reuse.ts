@@ -3,7 +3,7 @@
 
 import { relative } from 'node:path'
 
-import { type Workspace } from 'dev-runtime'
+import { type Workspace } from '@benfeather-skills/engine-runtime'
 
 import { changeSet } from '../change/change-set.ts'
 import { localPath } from '../core/context.ts'

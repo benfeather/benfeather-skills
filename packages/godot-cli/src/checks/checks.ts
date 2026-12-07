@@ -1,4 +1,4 @@
-import { files, ToolError, type Workspace } from 'dev-runtime'
+import { files, ToolError, type Workspace } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { changeSet, type ChangeSource } from '../change/change-set.ts'

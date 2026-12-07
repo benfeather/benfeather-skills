@@ -2,7 +2,7 @@
 
 import { existsSync } from 'node:fs'
 
-import { readOwner } from 'dev-runtime'
+import { readOwner } from '@benfeather-skills/engine-runtime'
 
 import { claim } from './claim.ts'
 import { ownerNotice } from './lease-owner.ts'

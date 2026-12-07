@@ -13,7 +13,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 
-import { files, privatePath, ToolError, type Workspace } from 'dev-runtime'
+import { files, privatePath, ToolError, type Workspace } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import {

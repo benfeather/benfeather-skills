@@ -11,7 +11,7 @@ import {
   launchWorker,
   readJson,
   startedJob,
-} from 'dev-runtime'
+} from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { lease } from '../../src/core/locks.ts'
@@ -90,7 +90,7 @@ it("a job's children, a nested job start or job among them, leave its worker's m
   const marker = join(f.ws.state, 'requests/parent.started.json')
   atomicJson(marker, { version: 1, jobId: 'parent-job', state: 'running' })
   // A job worker sets its marker in its environment, from which run() makes its children's.
-  const env = cleanEnv({ GODOT_DEV_JOB_MARKER: marker })
+  const env = cleanEnv({ ENGINE_RUNTIME_JOB_MARKER: marker })
   const cli = cliPath
   for (const args of [
     ['job', 'start', 'scenario run', '--', 'nope'],

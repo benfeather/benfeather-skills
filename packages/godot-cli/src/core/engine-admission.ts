@@ -1,4 +1,4 @@
-// godot-dev's side of admission (dev-runtime's admit): the caller a context admits as, what its
+// godot-dev's side of admission (engine-runtime's admit): the caller a context admits as, what its
 // launches admit inside, and a turn, an admission of no engines that holds the GPU or the checkout
 // lease alone for what runs in it.
 
@@ -9,9 +9,8 @@ import {
   type Caller,
   type Machine,
   type Render,
-} from 'dev-runtime'
+} from '@benfeather-skills/engine-runtime'
 
-import { config } from './config.ts'
 import { memoryFloor } from './engine-limits.ts'
 import type { Context } from './operations.ts'
 
@@ -27,7 +26,7 @@ export const holderName = (ctx: AdmissionContext, fallback: string): string =>
 
 /**
  * Godot-dev's caller for a context: its environment and signal, this machine (else `machine`),
- * engine.slots, its memory floor, and the checkout lease it holds itself (never one a parent handed
+ * its memory floor, and the checkout lease it holds itself (never one a parent handed
  * it, which it cannot set down). Its launches read the import cache under that lease, which their
  * admissions hand down to the godot-dev commands they start, and a GPU wait sets down. A lease
  * handed over makes it a caller that inherits one, refused once the parent's admission has ended.
@@ -39,7 +38,6 @@ export function engineCaller(ctx: AdmissionContext, machine: Machine = localMach
     signal: ctx.signal,
     machine,
     owner: 'godot-dev',
-    slots: { slots: config(ctx.ws).engine.slots, source: 'engine.slots' },
     floor: memoryFloor(ctx.ws),
     ...(checkout === undefined ? {} : checkout.handedOver ? { inheritsLease: true } : { checkout }),
   }

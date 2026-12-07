@@ -1,4 +1,4 @@
-import type { Workspace } from 'dev-runtime'
+import type { Workspace } from '@benfeather-skills/engine-runtime'
 
 import { loadExtensions } from './extensions.ts'
 import { stagedExtensionRegistry } from './staged-extension-registry.ts'

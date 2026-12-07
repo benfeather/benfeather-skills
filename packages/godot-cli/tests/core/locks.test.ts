@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { atomicJson, isAbandoned, mutex } from 'dev-runtime'
+import { atomicJson, isAbandoned, mutex, stamped } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { claim } from '../../src/core/claim.ts'
@@ -63,7 +63,7 @@ it("a child handed its parent's lease takes it at once, and leaves it held", asy
   const parent = await claim(directory, 'merge')
   try {
     await withTurn(rootContext(f.ws, { checkout: parent }), { operation: 'merge' }, async (now) => {
-      vi.stubEnv('DEV_RUNTIME_ADMISSION', now.env['DEV_RUNTIME_ADMISSION'])
+      vi.stubEnv('ENGINE_RUNTIME_ADMISSION', now.env['ENGINE_RUNTIME_ADMISSION'])
       const inner = await lease(directory, 'import')
       inner()
       expect(existsSync(directory)).toBe(true)
@@ -103,13 +103,10 @@ it('waiters take a lease in the order they asked, past a waiter that died in lin
   const directory = join(f.ws.state, 'locks/workspace')
   const dead = Bun.spawnSync(['true']).pid
   mkdirSync(`${directory}.queue`, { recursive: true })
-  atomicJson(join(`${directory}.queue`, '000000000000001-dead.json'), {
-    pid: dead,
-    identity: '',
-    token: 'dead',
-    command: 'gone',
-    startedAt: '',
-  })
+  atomicJson(
+    join(`${directory}.queue`, '000000000000001-dead.json'),
+    stamped({ pid: dead, identity: '', token: 'dead', command: 'gone', startedAt: '' }),
+  )
   const release = await lease(directory, 'verify', undefined, 10_000)
   const order: string[] = []
   // Each polls every 50 ms from when it asks, so after the release at 105 ms the later waiters'

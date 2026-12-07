@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { ToolError, type Result } from 'dev-runtime'
+import { ToolError, type Result } from '@benfeather-skills/engine-runtime'
 import { expect, it, onTestFinished } from 'vitest'
 
 import { workspace } from '../../src/core/context.ts'

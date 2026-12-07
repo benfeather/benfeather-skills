@@ -3,7 +3,7 @@
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { Job } from '../../src/core/jobs.ts'
@@ -62,7 +62,7 @@ exit ${exitCode}
   })
   return {
     ws: f.ws,
-    env: { ...process.env, GODOT: godot, GODOT_DEV_JOB_DIR: job.directory },
+    env: { ...process.env, GODOT: godot, ENGINE_RUNTIME_JOB_DIR: job.directory },
     signal: new AbortController().signal,
     job,
   }

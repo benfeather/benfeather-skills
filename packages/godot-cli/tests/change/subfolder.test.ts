@@ -1,7 +1,7 @@
 // Change selection for a project in a subfolder of its repository: its own folder's change alone.
 import { join } from 'node:path'
 
-import { git, type Workspace } from 'dev-runtime'
+import { git, type Workspace } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { selectByChange } from '../../src/change/select.ts'

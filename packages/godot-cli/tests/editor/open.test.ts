@@ -3,7 +3,7 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { atomicJson, processIdentity, type Workspace } from 'dev-runtime'
+import { atomicJson, processIdentity, type Workspace } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { editorName } from '../../src/editor/name.ts'

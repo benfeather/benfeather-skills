@@ -2,7 +2,7 @@
 // checks would refuse on its tree is refused first, under its own code, rather than after the
 // hooks' gate has run on a tree that can't land.
 
-import { git, ToolError } from 'dev-runtime'
+import { git, ToolError } from '@benfeather-skills/engine-runtime'
 
 import { pinnedSources } from '../../engine/pinned-project.ts'
 import { assertInputsCommitted } from './merge-inputs.ts'

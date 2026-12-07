@@ -1,4 +1,4 @@
-import { listJobs, type Workspace } from 'dev-runtime'
+import { listJobs, type Workspace } from '@benfeather-skills/engine-runtime'
 
 import { pruneJobs } from '../jobs/retention.ts'
 import { rehomeStagedLogs } from '../verify/rehome-staged-logs.ts'

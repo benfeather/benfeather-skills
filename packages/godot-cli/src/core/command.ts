@@ -1,6 +1,6 @@
 // The command line's words routed to an operation, and the command tree citty renders usage from.
 import { defineCommand, renderUsage, type ArgsDef, type CommandDef } from 'citty'
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { type Field, fields, fieldType, flag, INPUT_HELP } from './arguments.ts'

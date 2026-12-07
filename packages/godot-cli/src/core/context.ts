@@ -4,7 +4,7 @@
 import { existsSync, realpathSync, statSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
-import { files, git, gitPlace, ToolError, type Workspace } from 'dev-runtime'
+import { files, git, gitPlace, ToolError, type Workspace } from '@benfeather-skills/engine-runtime'
 
 /** The path git gives `name` in the checkout's git directory (a worktree's own, or the shared one). */
 export const gitPath = (root: string, name: string): string =>

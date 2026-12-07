@@ -1,7 +1,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git } from 'dev-runtime'
+import { git } from '@benfeather-skills/engine-runtime'
 // Scratch worktrees of older commits, and export, the operation that builds in one. Each runs in
 // this process; the engine is the fake one, under the private namespace.
 import { afterEach, expect, it } from 'vitest'

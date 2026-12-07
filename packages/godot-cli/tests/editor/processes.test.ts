@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { atomicJson, ToolError, alive, requireSuccess, run, waitForLog } from 'dev-runtime'
+import { atomicJson, stamped, ToolError, alive, requireSuccess, run, waitForLog } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { lease } from '../../src/core/locks.ts'
@@ -36,12 +36,10 @@ it('stale leases are recovered using owner process identity', async () => {
   const f = setup()
   const directory = join(f.ws.state, 'locks/editor')
   mkdirSync(directory, { recursive: true })
-  atomicJson(join(directory, 'owner.json'), {
-    pid: process.pid,
-    identity: 'wrong-start-time',
-    token: 'old',
-    command: 'dead',
-  })
+  atomicJson(
+    join(directory, 'owner.json'),
+    stamped({ pid: process.pid, identity: 'wrong-start-time', token: 'old', command: 'dead' }),
+  )
   const release = await lease(directory, 'new')
   expect(
     (JSON.parse(readFileSync(join(directory, 'owner.json'), 'utf8')) as { command: string })

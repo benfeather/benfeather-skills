@@ -1,6 +1,6 @@
 // The selftest's rig checks: scene rig and scene clips on a two-bone figure whose walk moves its
 // hips 2 m and turns them 90 degrees, and a library whose walk moves them 3 m.
-import { git } from 'dev-runtime'
+import { git } from '@benfeather-skills/engine-runtime'
 
 import { write } from './fixture.ts'
 import type { Checker } from './tally.ts'

@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, relative } from 'node:path'
 
-import { ToolError, requireSuccess, run } from 'dev-runtime'
+import { ToolError, requireSuccess, run } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { localPath } from '../core/context.ts'

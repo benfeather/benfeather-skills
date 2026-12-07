@@ -1,8 +1,8 @@
 // A godot-dev engine launch under engine.memoryFloorGB waits for it holding no engine slots, and once
 // its slots are granted checks the floor again, giving up rather than wait holding them. Its
 // admission counts every wait, so a run's time leaves them out.
-import { admit, memoryPool, poolStatus, type Machine, type MemoryMachine } from 'dev-runtime'
-import { fakeMachine } from 'dev-runtime/testing'
+import { admit, memoryPool, poolStatus, type Machine, type MemoryMachine } from '@benfeather-skills/engine-runtime'
+import { fakeMachine } from '@benfeather-skills/engine-runtime/testing'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 
 import { engineCaller } from '../../src/core/engine-admission.ts'
@@ -17,10 +17,10 @@ beforeEach(() => {
   project = fixture()
   floorBefore = process.env['GODOT_DEV_MEMORY_FLOOR_GB']
   process.env['GODOT_DEV_MEMORY_FLOOR_GB'] = '4'
-  process.env['GODOT_DEV_MEMORY_BUDGET_GB'] = '64'
+  process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '64'
 })
 afterEach(() => {
-  delete process.env['GODOT_DEV_MEMORY_BUDGET_GB']
+  delete process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB']
   if (floorBefore === undefined) delete process.env['GODOT_DEV_MEMORY_FLOOR_GB']
   else process.env['GODOT_DEV_MEMORY_FLOOR_GB'] = floorBefore
   project.close()

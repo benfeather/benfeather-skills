@@ -1,6 +1,6 @@
 // The cameras a scene shot draws from: the scene's own by path, or temporary ones placed by
 // --at and aimed by --look (gd/shot_camera.gd rolls them).
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 const point = z.string().regex(/^-?[\d.]+,-?[\d.]+,-?[\d.]+$/u, 'x,y,z, such as 0,4,8')

@@ -1,6 +1,6 @@
 import { lstatSync, readFileSync } from 'node:fs'
 
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 
 /**
  * Reads an installed script without following a symlink at its path.

@@ -1,4 +1,4 @@
-import { files } from 'dev-runtime'
+import { files } from '@benfeather-skills/engine-runtime'
 
 import { advice, failOn } from '../checks/checks.ts'
 import { checkLinks } from '../checks/links.ts'

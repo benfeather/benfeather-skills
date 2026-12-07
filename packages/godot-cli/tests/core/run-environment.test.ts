@@ -14,8 +14,8 @@ it('a session variable or a per-run one leaves the key; a listed one or a loaded
   const { ws } = fixture({ 'project.godot': '[application]\n', '.env': 'DEBUG_SPAWNS=1\n' })
   const key = (env: Readonly<Record<string, string>>) =>
     environmentKey(ws.root, { ...base, ...env })
-  const first = key({ DEBUG_SPAWNS: '1', TERM_SESSION_ID: 'a', GODOT_DEV_JOB_DIR: '/jobs/a' })
-  expect(key({ DEBUG_SPAWNS: '1', TERM_SESSION_ID: 'b', GODOT_DEV_JOB_DIR: '/jobs/b' })).toBe(first)
+  const first = key({ DEBUG_SPAWNS: '1', TERM_SESSION_ID: 'a', ENGINE_RUNTIME_JOB_DIR: '/jobs/a' })
+  expect(key({ DEBUG_SPAWNS: '1', TERM_SESSION_ID: 'b', ENGINE_RUNTIME_JOB_DIR: '/jobs/b' })).toBe(first)
   expect(key({ DEBUG_SPAWNS: '1', TERM_SESSION_ID: 'a', GODOT: '/other' })).not.toBe(first)
   expect(key({ DEBUG_SPAWNS: '1', GODOT_DEV_VULKAN_SOFTWARE: '1' })).not.toBe(first)
   // A key a .env file sets is in the key at its effective value.

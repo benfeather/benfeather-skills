@@ -2,7 +2,7 @@
 // the extension as setup installs it, since a call never writes it into the working tree.
 import { dirname } from 'node:path'
 
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 
 import type { Context } from '../core/operations.ts'
 import { godotCall } from '../mcp/mcp.ts'

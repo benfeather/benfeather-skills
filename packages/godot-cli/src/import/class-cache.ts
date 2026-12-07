@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { files, type Workspace } from 'dev-runtime'
+import { files, type Workspace } from '@benfeather-skills/engine-runtime'
 
 import { importedIn, inCheckout } from '../change/place.ts'
 import { firstParty } from '../core/context.ts'

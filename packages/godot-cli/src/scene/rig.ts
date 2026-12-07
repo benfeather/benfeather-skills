@@ -1,7 +1,7 @@
 // The scene rig and scene clips commands: a character's skeletons, meshes and players, and its
 // animation clips' tracks and root travel, read headless by gd/inspect_rig.gd and
 // gd/inspect_clips.gd without adding the scene to the tree.
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { define } from '../core/operations.ts'

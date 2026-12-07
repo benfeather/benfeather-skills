@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { run, requireSuccess } from 'dev-runtime'
+import { run, requireSuccess } from '@benfeather-skills/engine-runtime'
 
 import { define, type Context, jobOf, z } from '../core/operations.ts'
 import { importProject, ignoreGenerated } from '../engine/godot.ts'

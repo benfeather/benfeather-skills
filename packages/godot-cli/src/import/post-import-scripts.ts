@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { files, type Workspace } from 'dev-runtime'
+import { files, type Workspace } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { hiddenFromImport } from '../change/place.ts'

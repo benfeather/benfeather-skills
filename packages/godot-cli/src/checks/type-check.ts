@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { files, fullOutput, ToolError, requireSuccess } from 'dev-runtime'
+import { files, fullOutput, ToolError, requireSuccess } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { firstParty } from '../core/context.ts'

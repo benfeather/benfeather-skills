@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { cleanEnv, ToolError, type Workspace } from 'dev-runtime'
+import { cleanEnv, ToolError, type Workspace } from '@benfeather-skills/engine-runtime'
 
 import { editorLspPort } from '../core/editors.ts'
 import { usesNix } from '../core/environment.ts'

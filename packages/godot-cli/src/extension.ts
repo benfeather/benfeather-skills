@@ -1,5 +1,5 @@
 // What a project extension imports from 'godot-dev': its operations' and gate steps' definitions, the checkout's
-// paths and the process runner (dev-runtime's). godot-dev links node_modules/godot-dev in the project to itself.
+// paths and the process runner (engine-runtime's). godot-dev links node_modules/godot-dev in the project to itself.
 export { z, type Context } from './core/operations.ts'
 export { defineProjectOperation as define } from './core/project-operation.ts'
 export { localPath, readablePath } from './core/context.ts'
@@ -13,7 +13,7 @@ export {
   ToolError,
   type ProcessResult,
   type Workspace,
-} from 'dev-runtime'
+} from '@benfeather-skills/engine-runtime'
 export { changeSet, type ChangeSet, type ChangeSource } from './change/change-set.ts'
 export type { PathChange } from './change/path-change.ts'
 // What a change reaches, and selection by it: an extension's own Targets select as test does.

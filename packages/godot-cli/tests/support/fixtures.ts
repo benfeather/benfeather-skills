@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
-import { git, pidNamespace, type Workspace } from 'dev-runtime'
+import { git, pidNamespace, type Workspace } from '@benfeather-skills/engine-runtime'
 import { afterEach } from 'vitest'
 
 import { workspace } from '../../src/core/context.ts'

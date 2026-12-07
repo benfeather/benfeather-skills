@@ -1,7 +1,7 @@
 // What a scenario run's memory came to, measured as it ran: its biggest process's peak, a mixed
 // play's drawn host and headless clients apart, and the limit it ran under.
 
-import { gigabytes, type ProcessResult } from 'dev-runtime'
+import { gigabytes, type ProcessResult } from '@benfeather-skills/engine-runtime'
 
 import { godotArgs } from '../core/godot-args.ts'
 import type { ScenarioWork } from '../scenario/copies.ts'

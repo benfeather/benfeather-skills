@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 
-import { ToolError, run, waitForLog, type ProcessResult } from 'dev-runtime'
+import { ToolError, run, waitForLog, type ProcessResult } from '@benfeather-skills/engine-runtime'
 
 import type { ProjectConfig } from '../core/config.ts'
 import { runOnDisplay, type Environment, type Render } from '../engine/display-process.ts'

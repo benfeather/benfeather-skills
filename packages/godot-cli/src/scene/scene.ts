@@ -3,7 +3,7 @@
 // Godot on one scene in a private engine project, through gd/stage.gd or gd/inspect_scene.gd.
 import { join } from 'node:path'
 
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { define, type Context, jobOf } from '../core/operations.ts'

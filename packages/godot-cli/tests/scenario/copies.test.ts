@@ -128,7 +128,7 @@ it('copies stopped because another failed say so, not that they were aborted', a
 })
 
 it('the worker plays a work record and writes its result beside it', async () => {
-  const { atomicJson } = await import('dev-runtime')
+  const { atomicJson } = await import('@benfeather-skills/engine-runtime')
   const { playWork } = await import('../../src/workers/scenario.ts')
   const w = work('echo "Scenario: 1 checks, 0 failures"', { alone: true })
   const file = join(w.directory, 'input.json')

@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { ToolError, files, type Workspace } from 'dev-runtime'
+import { ToolError, files, type Workspace } from '@benfeather-skills/engine-runtime'
 
 import { referenceGraph, sourceOf, type ReferenceGraph } from '../game-tests/reference-graph.ts'
 import { type ChangeSet } from './change-set.ts'

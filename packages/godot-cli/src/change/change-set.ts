@@ -1,6 +1,6 @@
 // A change set: the paths that differ between two states of a checkout, listed from git.
 
-import { ToolError, type Workspace } from 'dev-runtime'
+import { ToolError, type Workspace } from '@benfeather-skills/engine-runtime'
 
 import {
   commitOf,

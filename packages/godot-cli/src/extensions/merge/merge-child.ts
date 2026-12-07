@@ -5,7 +5,7 @@
 
 import { join } from 'node:path'
 
-import { run, ToolError } from 'dev-runtime'
+import { run, ToolError } from '@benfeather-skills/engine-runtime'
 import type { z } from 'zod'
 
 import { toolRoot } from '../../core/config.ts'

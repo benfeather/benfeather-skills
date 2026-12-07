@@ -1,7 +1,7 @@
 // A drawn run started inside a wrapper job, as network run starts render run: the wrapper's
 // cancel must stop it before it starts its process.
 
-import { run, type Workspace } from 'dev-runtime'
+import { run, type Workspace } from '@benfeather-skills/engine-runtime'
 import { vi } from 'vitest'
 import { z } from 'zod'
 
@@ -31,6 +31,6 @@ export function innerDrawnRun(ws: Readonly<Workspace>): {
   readonly inner: ReturnType<typeof execute>
 } {
   const wrapper = new Job(ws, 'network run', {})
-  vi.stubEnv('GODOT_DEV_JOB_DIR', wrapper.directory)
+  vi.stubEnv('ENGINE_RUNTIME_JOB_DIR', wrapper.directory)
   return { wrapper, inner: execute('fixture drawn run', {}, ws.root) }
 }

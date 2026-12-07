@@ -1,6 +1,6 @@
 // The boxes the image commands take: x0,y0,x1,y1 in pixels or percentages of the image's size,
 // named for stats and diff as NAME=x0,y0,x1,y1.
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 
 /** A box in pixels: x0 and y0 inclusive, x1 and y1 exclusive, inside its image. */
 export type Box = Readonly<{ x0: number; y0: number; x1: number; y1: number }>

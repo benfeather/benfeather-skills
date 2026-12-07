@@ -1,4 +1,4 @@
-import { git } from 'dev-runtime'
+import { git } from '@benfeather-skills/engine-runtime'
 
 import type { ScenarioInput } from '../../src/scenario/plan.ts'
 import type { useFixtures } from './fixtures.ts'

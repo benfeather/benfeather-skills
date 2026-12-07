@@ -2,7 +2,7 @@
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { refusal, repo } from 'dev-runtime/testing'
+import { refusal, repo } from '@benfeather-skills/engine-runtime/testing'
 import { expect, it } from 'vitest'
 
 import { changeSet } from '../../src/change/change-set.ts'

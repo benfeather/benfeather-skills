@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 
-import { inCommitHook, listJobs, type Workspace } from 'dev-runtime'
+import { inCommitHook, listJobs, type Workspace } from '@benfeather-skills/engine-runtime'
 
 import { claim } from './claim.ts'
 import type { HeldLease } from './held-lease.ts'

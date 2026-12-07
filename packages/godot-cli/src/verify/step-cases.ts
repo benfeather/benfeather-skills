@@ -1,7 +1,7 @@
 // A step runner's steps as the verdict module reads them, a case a step, and
 // the refusal of a run whose steps only gave up on the machine.
 
-import { ToolError } from 'dev-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 
 import { isSteps, renderError, renderSteps } from '../core/render.ts'
 import { verdictLine } from '../verdict/verdict-line.ts'

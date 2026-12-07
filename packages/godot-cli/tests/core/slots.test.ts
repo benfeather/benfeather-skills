@@ -1,8 +1,8 @@
 import '../../src/registry.ts'
-import { chmodSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { admit, Job, poolReport, poolStatus } from 'dev-runtime'
+import { admit, Job, poolReport, poolStatus } from '@benfeather-skills/engine-runtime'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 
 import { engineCaller } from '../../src/core/engine-admission.ts'
@@ -15,11 +15,11 @@ import { defined, fixture, isolation } from '../support/fixtures.ts'
 let project: ReturnType<typeof fixture>
 beforeEach(() => {
   project = fixture()
-  process.env['GODOT_DEV_SLOTS'] = '3'
+  process.env['ENGINE_RUNTIME_SLOTS'] = '3'
 })
 afterEach(() => {
-  delete process.env['GODOT_DEV_SLOTS']
-  delete process.env['GODOT_DEV_SLOT_WAIT']
+  delete process.env['ENGINE_RUNTIME_SLOTS']
+  delete process.env['ENGINE_RUNTIME_SLOT_WAIT']
   project.close()
 })
 
@@ -53,25 +53,21 @@ it('slots are taken and given back, one holder a grant with its checkout and com
     ['scenario run', 2, project.ws.root],
     ['test', 1, project.ws.root],
   ])
-  expect(one.held.env['DEV_RUNTIME_ADMISSION']).toBeTruthy()
+  expect(one.held.env['ENGINE_RUNTIME_ADMISSION']).toBeTruthy()
   expect(one.held.waitedMs).toBe(0)
   await one.release()
   await two.release()
   expect(poolStatus(godotPool(project.ws)).held).toBe(0)
 })
 
-it('a run needing more slots than the pool holds is capped to it, with a note', async () => {
-  delete process.env['GODOT_DEV_SLOTS']
-  project.write(
-    'godot-dev.json',
-    JSON.stringify({ version: 1, devShell: 'none', engine: { slots: 2 } }),
-  )
+it("a run needing more slots than the machine config's pool holds is capped to it, with a note", async () => {
+  delete process.env['ENGINE_RUNTIME_SLOTS']
+  const config = join(defined(process.env['XDG_CONFIG_HOME']), 'engine-runtime')
+  mkdirSync(config, { recursive: true })
+  writeFileSync(join(config, 'config.json'), JSON.stringify({ slots: 2 }))
   const grant = await take(5, 'scenario run')
-  expect(poolStatus(godotPool(project.ws))).toMatchObject({
-    size: 2,
-    source: 'engine.slots',
-    held: 2,
-  })
+  expect(poolStatus(godotPool(project.ws))).toMatchObject({ size: 2, held: 2 })
+  expect(poolStatus(godotPool(project.ws)).source).toContain(config)
   expect(grant.held.note).toContain('more than the pool')
   await grant.release()
 })
@@ -79,7 +75,7 @@ it('a run needing more slots than the pool holds is capped to it, with a note', 
 it('a waiting job says so in job list, job wait and doctor, and gets the slots once freed', async () => {
   const holder = await take(3, 'verify')
   const job = new Job(project.ws, 'test', {})
-  const queued = take(2, 'test', { ...process.env, GODOT_DEV_JOB_DIR: job.directory })
+  const queued = take(2, 'test', { ...process.env, ENGINE_RUNTIME_JOB_DIR: job.directory })
   await until(() => job.record.waiting !== undefined)
   expect(job.record.waiting?.slots).toBe(2)
 
@@ -93,14 +89,11 @@ it('a waiting job says so in job list, job wait and doctor, and gets the slots o
     `for 2 engine slots, which verify (pid ${String(process.pid)}, since`,
   )
   expect(wait.error?.message).toContain('in the main checkout: 3 hold')
-  const report = poolReport(project.ws, godotPool(project.ws)) as {
-    summary: string
-    waiting: { operation: string }[]
-  }
+  const report = poolReport(project.ws, godotPool(project.ws))
   expect(report.summary).toMatch(
     /^3 of 3 held by verify \(pid \d+, since .+\) in the main checkout: 3; 1 launches waiting$/u,
   )
-  expect(report.waiting.map((w) => w.operation)).toEqual(['test'])
+  expect(report.waiting.map((w) => w['operation'])).toEqual(['test'])
   const doctor = await execute('doctor', {}, project.ws.root)
   expect(doctor.data).toMatchObject({
     jobs: [{ id: job.record.id, waiting: { slots: 2 } }],
@@ -139,7 +132,7 @@ it('the queue is first come, first served: a later single slot waits behind thre
 it('cancelling a waiting job ends its wait and leaves the queue', async () => {
   const holder = await take(3)
   const job = new Job(project.ws, 'scenario run', {})
-  const queued = take(1, 'scenario run', { ...process.env, GODOT_DEV_JOB_DIR: job.directory })
+  const queued = take(1, 'scenario run', { ...process.env, ENGINE_RUNTIME_JOB_DIR: job.directory })
   await until(() => job.record.waiting !== undefined)
   job.cancel()
   await expect(queued).rejects.toThrow('was cancelled')
@@ -162,7 +155,7 @@ it("a launch inside another's processes takes only the slots its parent's grant 
 })
 
 it('a launch inside a wrapper that needs more than is free fails RESOURCE_BUSY at once, naming the holder, rather than queue', async () => {
-  process.env['GODOT_DEV_SLOTS'] = '2'
+  process.env['ENGINE_RUNTIME_SLOTS'] = '2'
   // Two render runs hold a slot each; one starts a scenario run wanting two: no chain can deadlock.
   const renderA = await take(1, 'render run')
   const renderB = await take(1, 'render run')
@@ -192,7 +185,7 @@ it('an admission gives its slots back when its launch fails, and hands its grant
       inside: engineCaller(rootContext(project.ws)),
     },
     (held) => {
-      expect(held.env['DEV_RUNTIME_ADMISSION']).toBeTruthy()
+      expect(held.env['ENGINE_RUNTIME_ADMISSION']).toBeTruthy()
       expect(poolStatus(godotPool(project.ws)).held).toBe(2)
       return Promise.reject(new Error('engine failed'))
     },
@@ -211,7 +204,7 @@ it.skipIf(!isolation)(
     )
     chmodSync(godot, 0o755)
     writeFileSync(join(project.ws.root, '.tmp/.keep'), '')
-    process.env['GODOT_DEV_SLOTS'] = '1'
+    process.env['ENGINE_RUNTIME_SLOTS'] = '1'
     const holder = await take(1, 'verify')
     const run = engine(rootContext(project.ws), ['--headless'], {
       env: { ...process.env, GODOT: godot },
@@ -229,7 +222,7 @@ it.skipIf(!isolation)(
 )
 
 it.each(['', 'soon'])(
-  'a foreground scenario run, which records a job, waits only its wait when GODOT_DEV_SLOT_WAIT is %j',
+  'a foreground scenario run, which records a job, waits only its wait when ENGINE_RUNTIME_SLOT_WAIT is %j',
   async (setting) => {
     const scenario = defined(operations.get('scenario run'))
     // The real operation's job, lease and wait, with a handler that only takes its slot.
@@ -245,7 +238,7 @@ it.each(['', 'soon'])(
         return null
       },
     })
-    process.env['GODOT_DEV_SLOT_WAIT'] = setting
+    process.env['ENGINE_RUNTIME_SLOT_WAIT'] = setting
     const holder = await take(3, 'verify')
     try {
       const outcome = await Promise.race([
@@ -263,12 +256,12 @@ it.each(['', 'soon'])(
 
 it('doctor reports the GPU lease, its size and where that comes from', async () => {
   const project = fixture()
-  process.env['GODOT_DEV_GPU_SLOTS'] = '3'
+  process.env['ENGINE_RUNTIME_GPU_SLOTS'] = '3'
   try {
     const doctor = await execute('doctor', {}, project.ws.root)
     expect(doctor.data).toMatchObject({ gpu: { size: 3, held: 0, free: 3 } })
-    expect(JSON.stringify(doctor.data)).toContain('GODOT_DEV_GPU_SLOTS')
+    expect(JSON.stringify(doctor.data)).toContain('ENGINE_RUNTIME_GPU_SLOTS')
   } finally {
-    delete process.env['GODOT_DEV_GPU_SLOTS']
+    delete process.env['ENGINE_RUNTIME_GPU_SLOTS']
   }
 })

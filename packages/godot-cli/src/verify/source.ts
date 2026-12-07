@@ -1,4 +1,4 @@
-import { requireSuccess, run } from 'dev-runtime'
+import { requireSuccess, run } from '@benfeather-skills/engine-runtime'
 
 import { config } from '../core/config.ts'
 import { type Context, jobOf } from '../core/operations.ts'

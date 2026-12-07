@@ -1,4 +1,4 @@
-import { alive, type Workspace } from 'dev-runtime'
+import { alive, type Workspace } from '@benfeather-skills/engine-runtime'
 
 import { editorPids } from '../core/editors.ts'
 import { editorName } from './name.ts'
