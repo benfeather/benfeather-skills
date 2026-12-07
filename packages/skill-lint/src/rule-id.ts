@@ -39,3 +39,6 @@ export const RULE_IDS = [
 
 /** One of {@link RULE_IDS}. */
 export type RuleId = (typeof RULE_IDS)[number]
+
+/** CI probe: a deliberate type error. Never merge. */
+export const CI_PROBE: number = 'not a number'
