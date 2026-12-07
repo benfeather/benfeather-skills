@@ -11,6 +11,13 @@ const INIT = z.object({
   mcp_servers: z.array(z.object({ name: z.string() })),
 })
 
+const BUILTINS = z.object({
+  type: z.literal('system'),
+  subtype: z.literal('init'),
+  skills: z.array(z.string()),
+  plugins: z.array(z.object({ source: z.string() })),
+})
+
 const TOOL_USE = z.object({
   type: z.literal('tool_use'),
   name: z.string(),
@@ -99,4 +106,25 @@ export function parseClaudeTranscript(text: string, skillsRoot: string): Transcr
     mcpServers,
     toolCalls,
   }
+}
+
+/** What Claude Code reported loading at start, beyond the condition. */
+export interface ClaudeBuiltins {
+  readonly skills: readonly string[]
+  /** Plugin ids, such as `cc-plugin-verbs@builtin`. */
+  readonly plugins: readonly string[]
+}
+
+/**
+ * Reads the skills and plugins a `--output-format stream-json` transcript's init event lists.
+ *
+ * @param text - The transcript.
+ * @returns Them, or undefined when the transcript has no init event.
+ */
+export function parseClaudeBuiltins(text: string): ClaudeBuiltins | undefined {
+  const init = parseJsonLines(text)
+    .map((event) => BUILTINS.safeParse(event))
+    .find(({ success }) => success)?.data
+  if (init === undefined) return undefined
+  return { skills: init.skills, plugins: init.plugins.map(({ source }) => source) }
 }

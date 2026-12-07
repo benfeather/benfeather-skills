@@ -1,3 +1,4 @@
+import type { ExecResult } from './exec.ts'
 import type { Transcript } from './transcript.ts'
 
 /** A model tier, as skills name them; each harness maps it to a model. */
@@ -29,6 +30,9 @@ export interface AgentRequest {
   readonly effort: Effort
 }
 
+/** Runs a command in a scratch HOME holding only the harness's fixed files, with no credential. */
+export type Probe = (command: readonly string[]) => Promise<ExecResult>
+
 /** A headless agent CLI, as the runner drives it. One adapter per harness. */
 export interface Harness {
   readonly name: string
@@ -43,6 +47,11 @@ export interface Harness {
   readonly loginFile?: string
   /** A variable naming a script the CLI sources before each shell command, such as `CLAUDE_ENV_FILE`. */
   readonly envFileVar?: string
+  /**
+   * Asks the installed CLI what it switches on by default that the fixed files leave on, and
+   * returns the fixed files with it switched off. Absent when the fixed files are enough.
+   */
+  settle?(probe: Probe): Promise<Readonly<Record<string, string>>>
   /** The command line that runs the request headlessly in the current folder, printing a JSON Lines transcript. */
   command(request: AgentRequest): readonly string[]
   /**

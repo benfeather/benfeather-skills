@@ -242,6 +242,23 @@ describe('buildSandbox with a symlinked skill', () => {
   })
 })
 
+describe('buildSandbox with settled files', () => {
+  it('gives the sandbox the settled files in place of the fixed ones', async () => {
+    const { condition } = await loadGreet()
+    const sandbox = await buildSandbox({
+      shell: NO_SHELL,
+      condition,
+      harness: codex,
+      dir: join(root, 'settled'),
+      parentEnv,
+      files: { '.codex/config.toml': 'settled = true\n' },
+    })
+    expect(await readFile(join(sandbox.home, '.codex', 'config.toml'), 'utf8')).toBe(
+      'settled = true\n',
+    )
+  })
+})
+
 describe('loadCondition', () => {
   it('reads an empty folder as the condition with no skills and no instructions', async () => {
     const empty = join(root, 'no-skills')

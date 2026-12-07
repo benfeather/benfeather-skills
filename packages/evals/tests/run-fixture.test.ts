@@ -1,4 +1,4 @@
-import { access, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { access, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -124,5 +124,62 @@ describe('runFixture with a fixture that ships stub tools', () => {
   it('leaves the agent no remote, reflog, setting or variable that names the fixture', () => {
     expect(probe).not.toMatch(/^origin\s/mu)
     expect(probe).not.toContain(STUB_GH)
+  })
+})
+
+describe('runFixture with skills the condition doesn’t hold', () => {
+  /**
+   * The fake harness, reporting the skills it saw at start.
+   *
+   * @param visibleSkills - What it reports.
+   * @returns The harness.
+   */
+  function seeing(visibleSkills: readonly string[]): typeof fakeHarness {
+    return {
+      ...fakeHarness,
+      parseTranscript: (text, skillsRoot) => ({
+        ...fakeHarness.parseTranscript(text, skillsRoot),
+        visibleSkills,
+      }),
+    }
+  }
+
+  it('refuses to record a no-skills run that saw a skill', async () => {
+    const condition = { ...request!.condition, name: 'none', skills: [] }
+    const dir = await mkdtemp(join(tmpdir(), 'evals-runs-'))
+    try {
+      const refused = runFixture(
+        { ...request!, condition, harness: seeing(['design']), runsDir: dir },
+        context,
+      )
+      await expect(refused).rejects.toMatchObject({
+        reason: 'stray-skills',
+        message: expect.stringContaining('none run saw skills its condition doesn’t hold: design'),
+      })
+      expect(await readdir(dir)).toEqual([])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('refuses a run that saw a skill beside its condition’s', async () => {
+    const harness = seeing(['shell-style', 'doctor'])
+    await expect(runFixture({ ...request!, harness }, context)).rejects.toMatchObject({
+      reason: 'stray-skills',
+      message: expect.stringMatching(/: doctor$/u),
+    })
+  })
+
+  it('records a run that saw only its condition’s skills', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'evals-runs-'))
+    try {
+      const { run } = await runFixture(
+        { ...request!, harness: seeing(['shell-style']), runsDir: dir },
+        context,
+      )
+      expect(run.record.visibleSkills).toEqual(['shell-style'])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 })

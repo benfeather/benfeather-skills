@@ -1,5 +1,5 @@
 import { type Activation, activationLog } from './activation-log.ts'
-import { buildSandbox } from './build-sandbox.ts'
+import { buildSandbox, settleFiles } from './build-sandbox.ts'
 import { EVALS_VARS } from './evals-vars.ts'
 import type { Exec, ExecResult } from './exec.ts'
 import type { AgentRequest, Harness } from './harness.ts'
@@ -39,20 +39,24 @@ export interface AgentContext {
 }
 
 /**
- * Runs one headless agent session in a sandbox HOME built from the condition, then reads
- * its transcript and which skill files it opened.
+ * Runs one headless agent session in a sandbox HOME built from the condition, with what the
+ * harness switches on by default switched off, then reads its transcript and which skill files
+ * it opened.
  *
  * @param session - Harness, condition, request and folders.
  * @param context - Commands, clock and parent environment.
  * @returns What happened; a failing agent is an outcome, not an error.
- * @throws EvalsError `no-credential` when the parent has no credential for the harness.
+ * @throws EvalsError `no-credential` when the parent has no credential for the harness, or
+ * `command-failed` when the harness's settle probe fails.
  */
 export async function runAgent(
   session: AgentSession,
   context: AgentContext,
 ): Promise<AgentOutcome> {
   const { harness, condition, request, cwd, bin, homeDir } = session
+  const files = await settleFiles(harness, context.parentEnv, context.exec)
   const sandbox = await buildSandbox({
+    files,
     condition,
     harness,
     dir: homeDir,
