@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync, utimesSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, symlinkSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -40,4 +40,18 @@ it('a recovery that stalled past its guard leaves the guard another recovery too
   expect(existsSync(guard)).toBe(true)
   fresh?.leave()
   expect(existsSync(guard)).toBe(false)
+})
+
+it('a recovery whose guard was cleared under it owns it no more', () => {
+  const guard = guardPath()
+  const recovery = enterRecovery(guard)
+  rmSync(guard, { recursive: true })
+  expect(recovery?.owns()).toBe(false)
+})
+
+it('a guard that vanishes as it is looked at is not abandoned, and one that cannot be made is an error', () => {
+  const guard = guardPath()
+  symlinkSync(join(guard, '..', 'gone'), guard)
+  expect(enterRecovery(guard)).toBeUndefined()
+  expect(() => enterRecovery(join(`${guard}.missing`, 'guard'))).toThrow(/ENOENT/u)
 })

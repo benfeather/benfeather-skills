@@ -69,7 +69,7 @@ export function releaseLock(directory: string, token: string): void {
 export function recoverLock(directory: string, stale: LockOwner | undefined): void {
   const recovery = enterRecovery(`${directory}.recovering`)
   if (recovery === undefined) return
-  let tombstone: string | undefined
+  let tombstone: string
   try {
     // A take judged abandoned (no owner yet) must still be ownerless and abandoned: a fresh taker
     // may be between its mkdir and its owner write.
@@ -83,11 +83,12 @@ export function recoverLock(directory: string, stale: LockOwner | undefined): vo
   } catch (error) {
     // Its holder, judged dead wrongly, released it meanwhile.
     if (errorCode(error) !== 'ENOENT') throw error
+    return
   } finally {
     recovery.leave()
   }
   // Outside the guard, which the rename alone needs, so it is held for moments.
-  if (tombstone !== undefined) rmSync(tombstone, { recursive: true, force: true })
+  rmSync(tombstone, { recursive: true, force: true })
 }
 
 /**

@@ -1,8 +1,8 @@
 // gitPlace: the checkout tracking a folder and its copy in the main checkout.
-import { realpathSync } from 'node:fs'
+import { chmodSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 
 import { gitPlace } from '../src/index.ts'
 import { plainFolder, repo } from '../src/testing.ts'
@@ -47,4 +47,25 @@ it('a folder with no git, or one its repository ignores, has no git root and is 
   const ignored = join(realpathSync(r.ws.root), 'build')
   for (const root of [plain, ignored])
     expect(gitPlace(root)).toMatchObject({ gitRoot: null, mainRoot: root, isWorktree: false })
+})
+
+it('a git that names the checkout but answers nothing else places the folder as its own repository', () => {
+  const root = realpathSync(plainFolder().root)
+  mkdirSync(join(root, '.git'))
+  const bin = join(root, 'bin')
+  mkdirSync(bin)
+  const stand = '#!/bin/sh\n[ "$*" = "rev-parse --show-toplevel" ] && pwd && exit 0\nexit 1\n'
+  writeFileSync(join(bin, 'git'), stand)
+  chmodSync(join(bin, 'git'), 0o755)
+  vi.stubEnv('PATH', `${bin}:${process.env['PATH'] ?? ''}`)
+  try {
+    expect(gitPlace(root)).toEqual({
+      gitRoot: root,
+      commonDir: join(root, '.git'),
+      mainRoot: root,
+      isWorktree: false,
+    })
+  } finally {
+    vi.unstubAllEnvs()
+  }
 })
