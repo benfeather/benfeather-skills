@@ -5,12 +5,7 @@ import { stripCode } from './strip-code.ts'
 const DESCRIPTION = /^description:\s*(?<quote>["']?)(?<value>.*)\k<quote>\s*$/u
 
 /** Text a reader never sees as prose: HTML comments, link targets, URLs and quoted mentions. */
-const NOT_PROSE = [
-  /<!--.*?-->/gu,
-  /(?<=\])\([^)]*\)/gu,
-  /<?https?:\/\/[^\s>)]+>?/gu,
-  /"[^"]*"/gu,
-]
+const NOT_PROSE = [/<!--.*?-->/gu, /(?<=\])\([^)]*\)/gu, /<?https?:\/\/[^\s>)]+>?/gu, /"[^"]*"/gu]
 
 /**
  * The prose in a frontmatter line: the description's value, unquoted, and nothing else.
@@ -19,7 +14,7 @@ const NOT_PROSE = [
  * @returns The description, or an empty line.
  */
 function frontmatterProse(line: string): string {
-  return DESCRIPTION.exec(line)?.groups?.value ?? ''
+  return DESCRIPTION.exec(line)?.groups?.['value'] ?? ''
 }
 
 /**

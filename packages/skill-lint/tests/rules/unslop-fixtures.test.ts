@@ -35,7 +35,9 @@ describe.each(UNSLOP_RULE_IDS)('the %s fixture', (rule) => {
         .filter((finding) => finding.rule === rule)
         .map((finding) => finding.where),
     )
-    expect(lines.map((_, index) => `${VIOLATIONS}:${index + 1}`).filter((where) => !flagged.has(where))).toEqual([])
+    expect(
+      lines.map((_, index) => `${VIOLATIONS}:${index + 1}`).filter((where) => !flagged.has(where)),
+    ).toEqual([])
   })
 
   it('violates every pattern the rule checks', async () => {
@@ -51,7 +53,7 @@ describe('the unslop catalog', () => {
   it('marks exactly the rules skill-lint enforces', async () => {
     const catalog = await readFile(CATALOG, 'utf8')
     const marked = [...catalog.matchAll(/^(?<rule>\d+)\. .*\[lint\]$/gmu)].map(
-      (match) => `unslop-${match.groups?.rule ?? ''}`,
+      (match) => `unslop-${match.groups?.['rule'] ?? ''}`,
     )
     expect(marked.toSorted()).toEqual([...UNSLOP_RULE_IDS].toSorted())
   })

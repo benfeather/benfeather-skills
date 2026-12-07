@@ -1,6 +1,6 @@
 import type { Finding } from '../finding.ts'
 import { proseLines } from '../prose-lines.ts'
-import { UNSLOP_RULE_IDS } from '../rule-id.ts'
+import { UNSLOP_RULE_IDS, type UnslopRuleId } from '../rule-id.ts'
 import type { Rule } from '../rule.ts'
 import type { Skill } from '../skill.ts'
 import { UNSLOP_CHECKS } from './unslop-checks.ts'
@@ -9,6 +9,11 @@ import { UNSLOP_CHECKS } from './unslop-checks.ts'
 const LINTED = /^(?:SKILL\.md|references\/[^/]+\.md)$/u
 /** The unslop catalog itself, which quotes every pattern it bans. */
 const CATALOG = 'references/unslop.md'
+
+/** Every enforced pattern, with the unslop rule it checks and that rule's fix. */
+const CHECKS = UNSLOP_RULE_IDS.flatMap((rule) =>
+  UNSLOP_CHECKS[rule].patterns.map((pattern) => ({ rule, pattern, fix: UNSLOP_CHECKS[rule].fix })),
+)
 
 /** A stretch of a line, from `start` up to `end`. */
 type Span = { readonly start: number; readonly end: number }
@@ -35,16 +40,17 @@ function termPattern(glossary: readonly string[]): RegExp | undefined {
 function lineFindings(
   line: string,
   terms: RegExp | undefined,
-): Pick<Finding, 'rule' | 'subject' | 'detail'>[] {
+): { readonly rule: UnslopRuleId; readonly subject: string; readonly detail: string }[] {
   const covered: Span[] = terms
-    ? [...line.matchAll(terms)].map(({ index, 0: text }) => ({ start: index, end: index + text.length }))
+    ? [...line.matchAll(terms)].map(({ index, 0: text }) => ({
+        start: index,
+        end: index + text.length,
+      }))
     : []
-  return UNSLOP_RULE_IDS.flatMap((rule) =>
-    UNSLOP_CHECKS[rule].patterns.flatMap((pattern) =>
-      [...line.matchAll(pattern)]
-        .filter(({ index }) => !covered.some(({ start, end }) => index >= start && index < end))
-        .map(([subject]) => ({ rule, subject, detail: UNSLOP_CHECKS[rule].fix })),
-    ),
+  return CHECKS.flatMap(({ rule, pattern, fix }) =>
+    [...line.matchAll(pattern)]
+      .filter(({ index }) => !covered.some(({ start, end }) => index >= start && index < end))
+      .map(([subject]) => ({ rule, subject, detail: fix })),
   )
 }
 
@@ -73,10 +79,12 @@ export function prose(glossary: readonly string[]): Rule {
       .filter(([path]) => isLinted(path))
       .flatMap(([path, text]) =>
         proseLines(text).flatMap((line, index) =>
-          lineFindings(line, terms).map((finding) => ({
+          lineFindings(line, terms).map(({ rule, subject, detail }) => ({
             skill: skill.folder,
-            ...finding,
+            rule,
+            subject,
             where: `${path}:${index + 1}`,
+            detail,
           })),
         ),
       )
