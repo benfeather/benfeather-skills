@@ -1,12 +1,12 @@
 import { relative } from 'node:path'
 import { parseArgs } from 'node:util'
 
+import { BUILT_CONDITIONS, withCondition } from './build-condition.ts'
 import { EvalsError } from './evals-error.ts'
 import { spawnExec } from './exec.ts'
 import { gradeFixture } from './grade-fixture.ts'
 import type { Effort, Tier } from './harness.ts'
 import { graderFor, HARNESSES } from './harnesses/all.ts'
-import { loadCondition } from './load-condition.ts'
 import { loadFixture } from './load-fixture.ts'
 import { runFixture } from './run-fixture.ts'
 
@@ -14,15 +14,19 @@ const TIERS: readonly Tier[] = ['fast', 'standard', 'deep']
 
 const EFFORTS: readonly Effort[] = ['low', 'medium', 'high']
 
-const USAGE = `Usage: evals run --fixture <dir> --condition <dir> --harness <${[...HARNESSES.keys()].join('|')}>
-                 --runs <dir> [--tier <${TIERS.join('|')}>] [--effort <${EFFORTS.join('|')}>]
+const USAGE = `Usage: evals run --fixture <dir> --condition <${BUILT_CONDITIONS.join('|')}|dir>
+                 --harness <${[...HARNESSES.keys()].join('|')}> --runs <dir>
+                 [--plant <skill-dir>]... [--tier <${TIERS.join('|')}>] [--effort <${EFFORTS.join('|')}>]
 
 Runs the fixture's prompt once, headlessly, in a clone of its repo at the pinned
 commit, with a HOME holding only the condition's skills and instructions. Writes
 a run folder under <runs>/<fixture>/ and prints its path. Tier defaults to
-standard, effort to medium. The harness's credential comes from the environment:
-CLAUDE_CODE_OAUTH_TOKEN (claude setup-token) or ANTHROPIC_API_KEY for claude,
-CODEX_API_KEY or CODEX_ACCESS_TOKEN for codex.
+standard, effort to medium. none, upstream and ours are built from the pinned
+sources in packages/evals/conditions/ (ours from this repo's HEAD), and --plant
+adds a skill folder to one; any other --condition is a condition folder. The
+harness's credential comes from the environment: CLAUDE_CODE_OAUTH_TOKEN
+(claude setup-token) or ANTHROPIC_API_KEY for claude, CODEX_API_KEY or
+CODEX_ACCESS_TOKEN for codex.
 
        evals scorecard --fixture <dir> --runs <dir>
 
@@ -60,6 +64,7 @@ const { values, positionals } = parseArgs({
     condition: { type: 'string' },
     harness: { type: 'string' },
     runs: { type: 'string' },
+    plant: { type: 'string', multiple: true, default: [] },
     tier: { type: 'string', default: 'standard' },
     effort: { type: 'string', default: 'medium' },
     help: { type: 'boolean', default: false },
@@ -92,16 +97,24 @@ try {
     const harness = HARNESSES.get(values.harness ?? '')
     if (harness === undefined)
       throw new UsageError(`--harness must be one of ${[...HARNESSES.keys()].join(', ')}`)
-    const { dir, run } = await runFixture(
-      {
-        fixture: await loadFixture(values.fixture),
-        condition: await loadCondition(values.condition),
-        harness,
-        tier: oneOf<Tier>('tier', values.tier, TIERS),
-        effort: oneOf<Effort>('effort', values.effort, EFFORTS),
-        runsDir: values.runs,
-      },
-      { exec: spawnExec, now: () => new Date(), parentEnv: process.env },
+    const fixture = await loadFixture(values.fixture)
+    const tier = oneOf<Tier>('tier', values.tier, TIERS)
+    const effort = oneOf<Effort>('effort', values.effort, EFFORTS)
+    const { runs } = values
+    const { dir, run } = await withCondition(
+      { condition: values.condition, plant: values.plant },
+      (condition) =>
+        runFixture(
+          {
+            fixture,
+            condition,
+            harness,
+            tier,
+            effort,
+            runsDir: runs,
+          },
+          { exec: spawnExec, now: () => new Date(), parentEnv: process.env },
+        ),
     )
     const { record, activation } = run
     console.log(relative(process.cwd(), dir))

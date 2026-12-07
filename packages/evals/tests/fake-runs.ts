@@ -38,6 +38,7 @@ export async function writeFakeRuns(
         fixture: fixture.name,
         commit: fixture.commit,
         condition,
+        revisions: {},
         skills,
         harness,
         tier: 'standard',

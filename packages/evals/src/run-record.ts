@@ -25,6 +25,8 @@ export interface RunRecord {
   readonly condition: string
   /** The condition's skills. */
   readonly skills: readonly string[]
+  /** The commit each of the condition's skill sources was built from, by source. */
+  readonly revisions: Readonly<Record<string, string>>
   readonly harness: string
   readonly tier: Tier
   readonly model: string

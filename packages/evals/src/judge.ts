@@ -64,6 +64,7 @@ export async function judge(
           skillsDir: join(work, 'skills'),
           skills: [],
           instructions: '',
+          revisions: {},
         },
         request: { prompt: input, model: grader.models.standard, effort: 'medium' },
         cwd,

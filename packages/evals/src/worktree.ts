@@ -1,28 +1,9 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { EvalsError } from './evals-error.ts'
 import type { Exec } from './exec.ts'
+import { git } from './git.ts'
 import type { Fixture } from './load-fixture.ts'
-
-/**
- * Runs git, failing loudly.
- *
- * @param exec - Runs commands.
- * @param args - git's arguments.
- * @returns git's stdout.
- * @throws EvalsError `command-failed` when git exits non-zero.
- */
-async function git(exec: Exec, args: readonly string[]): Promise<string> {
-  const { exitCode, stdout, stderr } = await exec(['git', ...args])
-  if (exitCode !== 0) {
-    throw new EvalsError(
-      'command-failed',
-      `git ${args.join(' ')} exited ${exitCode}: ${stderr.trim()}`,
-    )
-  }
-  return stdout
-}
 
 /**
  * Clones the fixture's repo into a new folder and checks out its pinned commit, detached.
