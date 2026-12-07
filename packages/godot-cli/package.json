@@ -13,7 +13,8 @@
   "scripts": {
     "test": "bun --bun vitest run --coverage",
     "test:fast": "bun --bun vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "gdscript": "scripts/check-gdscript.sh"
   },
   "dependencies": {
     "@benfeather-skills/engine-runtime": "workspace:*",
