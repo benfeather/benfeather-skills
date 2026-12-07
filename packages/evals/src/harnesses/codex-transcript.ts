@@ -1,6 +1,12 @@
 import { z } from 'zod'
 
-import { EMPTY_TRANSCRIPT, parseJsonLines, type ToolCall, type Transcript } from '../transcript.ts'
+import {
+  EMPTY_TRANSCRIPT,
+  parseJsonLines,
+  type Tokens,
+  type ToolCall,
+  type Transcript,
+} from '../transcript.ts'
 
 const ITEM = z.looseObject({ type: z.string(), command: z.string().optional() })
 
@@ -37,6 +43,24 @@ function toToolCall(item: z.infer<typeof ITEM>): ToolCall {
 }
 
 /**
+ * Adds up the token counts of every completed turn, splitting cached input out.
+ *
+ * @param usages - Each turn's usage.
+ * @returns The run's tokens.
+ */
+function sumTokens(usages: readonly z.infer<typeof TURN_COMPLETED>['usage'][]): Tokens {
+  return usages.reduce<Tokens>(
+    (sum, usage) => ({
+      input: sum.input + usage.input_tokens - usage.cached_input_tokens,
+      output: sum.output + usage.output_tokens,
+      cacheRead: sum.cacheRead + usage.cached_input_tokens,
+      cacheWrite: sum.cacheWrite + usage.cache_write_input_tokens,
+    }),
+    EMPTY_TRANSCRIPT.tokens,
+  )
+}
+
+/**
  * Reads `codex exec --json`'s transcript. Codex reports neither a cost nor its request
  * count, so turns are the tool calls and messages it made.
  *
@@ -44,26 +68,22 @@ function toToolCall(item: z.infer<typeof ITEM>): ToolCall {
  * @returns What it says happened.
  */
 export function parseCodexTranscript(text: string): Transcript {
-  let { tokens, completed, turns } = EMPTY_TRANSCRIPT
-  const toolCalls: ToolCall[] = []
-  for (const event of parseJsonLines(text)) {
-    const item = ITEM_COMPLETED.safeParse(event)
+  const events = parseJsonLines(text)
+  const steps = events.flatMap((event) => {
+    const completed = ITEM_COMPLETED.safeParse(event)
+    return completed.success && !NOT_STEPS.has(completed.data.item.type)
+      ? [completed.data.item]
+      : []
+  })
+  const usages = events.flatMap((event) => {
     const turn = TURN_COMPLETED.safeParse(event)
-    const type =
-      item.success && !NOT_STEPS.has(item.data.item.type) ? item.data.item.type : undefined
-    if (type !== undefined) turns += 1
-    if (item.success && type !== undefined && !MESSAGES.has(type))
-      toolCalls.push(toToolCall(item.data.item))
-    if (turn.success) {
-      const { usage } = turn.data
-      completed = true
-      tokens = {
-        input: tokens.input + usage.input_tokens - usage.cached_input_tokens,
-        output: tokens.output + usage.output_tokens,
-        cacheRead: tokens.cacheRead + usage.cached_input_tokens,
-        cacheWrite: tokens.cacheWrite + usage.cache_write_input_tokens,
-      }
-    }
+    return turn.success ? [turn.data.usage] : []
+  })
+  return {
+    ...EMPTY_TRANSCRIPT,
+    completed: usages.length > 0,
+    turns: steps.length,
+    tokens: sumTokens(usages),
+    toolCalls: steps.filter(({ type }) => !MESSAGES.has(type)).map((item) => toToolCall(item)),
   }
-  return { ...EMPTY_TRANSCRIPT, completed, turns, tokens, toolCalls }
 }

@@ -20,7 +20,8 @@ export const codex: Harness = {
     instructionsFile: '.codex/AGENTS.md',
     files: { '.codex/config.toml': CONFIG_TOML },
   },
-  // A ChatGPT login lives in `$CODEX_HOME/auth.json`, which a sandbox never holds.
+  // A ChatGPT login lives only in `$CODEX_HOME/auth.json`, which a sandbox never holds, and
+  // CODEX_ACCESS_TOKEN takes a personal access token or agent identity JWT, not its session token.
   credentialVars: ['CODEX_API_KEY', 'CODEX_ACCESS_TOKEN'],
   command: ({ prompt, model, effort }) => [
     'codex',
