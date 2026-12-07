@@ -1,11 +1,8 @@
 import type { Harness } from '../harness.ts'
 import { parseClaudeTranscript } from './claude-transcript.ts'
 
-/**
- * Turns off the skills Claude Code bundles, so the condition's are the only ones, and every
- * MCP server, including any a wrapper script passes with `--mcp-config`.
- */
-const SETTINGS = `${JSON.stringify({ disableBundledSkills: true, allowedMcpServers: [] }, undefined, 2)}\n`
+/** Turns off the skills Claude Code bundles, so the condition's are the only ones. */
+const SETTINGS = `${JSON.stringify({ disableBundledSkills: true }, undefined, 2)}\n`
 
 /** Claude Code, driven through `claude -p`. */
 export const claude: Harness = {
