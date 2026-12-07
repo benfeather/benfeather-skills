@@ -5,6 +5,7 @@ Next: none; orchestrator lands it.
 Tried and failed: nothing.
 
 Decisions:
+
 - All checks, not only required: master has no branch protection (`gh api .../branches/master/protection` → 404), so required checks would be empty.
 - Checks read by commit SHA (`gh api repos/<repo>/commits/<sha>/check-runs` and `/status`), not `gh pr checks`, which reads whatever the PR head is at that moment.
 - NO_CHECKS after min(120s, --ci-timeout) of no checks: checks appear seconds after the push, so empty at first is pending.
