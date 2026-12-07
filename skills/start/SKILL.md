@@ -23,22 +23,24 @@ New work runs down this line. Join it at the step the work has reached: a change
 
 ## Side paths
 
-- A bug, a failure or a slowdown → **diagnosing-bugs**. Build or fix test-first → **tdd**.
-- Code that's hard to change or test → **improve-codebase-architecture**.
-- Editing a skill, `AGENTS.md` or `CLAUDE.md` → **writing-for-agents**. Auditing agent-facing prose → **no-prose**.
-- A failure in a third-party tool or package → **upstream-bug**.
-- A PR body → **pr**.
-- A session must end or a usage limit is near → **wrap-up**.
+- A bug, a failure or a slowdown: **diagnosing-bugs**. Build or fix test-first: **tdd**.
+- Code that's hard to change or test: **improve-codebase-architecture**.
+- Editing a skill, `AGENTS.md` or `CLAUDE.md`: **writing-for-agents**. Auditing agent-facing prose: **no-prose**.
+- A failure in a third-party tool or package: **upstream-bug**.
+- A PR body: **pr**.
+- A session must end or a usage limit is near: **wrap-up**.
 
 ## Non-negotiables
 
-- The repo has no `docs/agents/` → run **setup** before any other skill.
-- A fork running something could settle → prototype or measure it, and bring Ben the result.
-- A decision that depends on feel → a `ready-for-human` ticket for an early playable slice, blocking its dependents.
-- Two fixes sharing one premise fail the same gate → write the premise down and test it before a third fix.
-- Ben corrects the same mistake twice → **correct**, so a check catches it next time.
-- Ben asks whether to do something, or shows an approach → give your real judgement; "no" and "this doesn't earn its place" are answers.
-- A task ends, however small → **verify**'s ready-to-test handoff, each claim with its evidence and the committed check that reruns it.
+Each line is a trigger, then the action it demands.
+
+- The repo has no `docs/agents/`: run **setup** before any other skill.
+- A fork running something could settle: prototype or measure it, and bring Ben the result.
+- A decision that depends on feel: a `ready-for-human` ticket for an early playable slice, blocking its dependents.
+- Two fixes sharing one premise fail the same gate: write the premise down and test it before a third fix.
+- Ben corrects the same mistake twice: **correct**, so a check catches it next time.
+- Ben asks whether to do something, or shows an approach: give your real judgement; "no" and "this doesn't earn its place" are answers.
+- A task ends, however small: **verify**'s ready-to-test handoff, each claim with its evidence and the committed check that reruns it.
 
 ## Principles
 

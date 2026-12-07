@@ -77,7 +77,11 @@ Each suppression (lint, type or warning) names its rule and carries a reason, an
 - One **gate** command runs every check in order (format, lint, typecheck, test, dead code), stops at the first failure, and exits non-zero. A pre-commit hook runs its fast part.
 - The gate's test step runs only the tests affected by the change; the full suite runs in CI or before merge. Test runs use every core, and the runner reports slow tests and fails any test over a time budget.
 - Mechanical rules live in tool config. `CODING_STANDARDS.md` holds only the judgement calls tools cannot check, and opens with: "Baseline: the `coding-standards` skill. These rules are this project's own, and win where they differ."
-- An unused suppression fails the gate.
+- A suppression that is unused, or lacks its rule or its reason, fails the gate. The reason follows `--` (`// oxlint-disable-next-line eslint/no-console -- the CLI's output`). For TypeScript with oxlint and fallow, turn on:
+  - oxlint's `reportUnusedDisableDirectives` and `unicorn/no-abusive-eslint-disable`;
+  - `typescript/ban-ts-comment`, allowing `@ts-expect-error` with a description and banning `@ts-ignore` and `@ts-nocheck`;
+  - `require-description` from `@eslint-community/eslint-plugin-eslint-comments`, loaded through `jsPlugins` as `{ "name": "eslint-comments", "specifier": "@eslint-community/eslint-plugin-eslint-comments" }`, with `oxlint-disable`, `oxlint-disable-line`, `oxlint-disable-next-line` and `oxlint-enable` in its `additionalDirectives`;
+  - fallow's `stale-suppressions` and `require-suppression-reason`.
 - Check output is short and structured, so an agent reads a failure without scrolling a log.
 - Use the standard tool; build tooling only for what no standard tool does.
 

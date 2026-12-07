@@ -49,6 +49,12 @@
       }
     }
   ],
+  "jsPlugins": [
+    {
+      "name": "eslint-comments",
+      "specifier": "@eslint-community/eslint-plugin-eslint-comments"
+    }
+  ],
   "plugins": [
     "eslint",
     "import",
@@ -147,6 +153,17 @@
       "error",
       {
         "max": 10
+      }
+    ],
+    "eslint-comments/require-description": [
+      "error",
+      {
+        "additionalDirectives": [
+          "oxlint-disable",
+          "oxlint-disable-line",
+          "oxlint-disable-next-line",
+          "oxlint-enable"
+        ]
       }
     ]
   }

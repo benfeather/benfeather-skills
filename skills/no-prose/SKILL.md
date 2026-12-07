@@ -26,7 +26,7 @@ If zero prose survives Step 2, or if you are reviewing a single short file whose
 
 ## 3. Run a blinded ablation eval on surviving prose
 
-Follow the [eval harness](https://github.com/benfeather/benfeather-skills/blob/master/packages/evals/README.md) for blinding and grading hygiene whenever surviving prose remains to justify.
+Follow the [evals README](https://github.com/benfeather/benfeather-skills/blob/master/packages/evals/README.md) for blinding and grading hygiene whenever surviving prose remains to justify.
 
 1. Pick 1 or 2 representative real tasks from the repository, each with an objective rubric and automated stress or probe tests.
 2. Pre-register the prune rule before running any arm. For example, drop the larger text set unless its median beats the smaller set by at least 2 points with no probe regressions.

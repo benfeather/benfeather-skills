@@ -1,41 +1,160 @@
 {
+  "asset-pipeline": {
+    "unslop-26": ["harness"]
+  },
+  "blender": {
+    "unslop-33": ["→", "→", "→", "→", "→", "→", "→"]
+  },
   "code-review": {
-    "description-budget": ["description"]
+    "description-budget": ["description"],
+    "unslop-33": [
+      "etc.",
+      "etc.",
+      "→",
+      "→",
+      "→",
+      "→",
+      "→",
+      "→",
+      "→",
+      "→",
+      "→",
+      "→",
+      "→",
+      "→",
+      "→",
+      "→",
+      "→"
+    ]
   },
   "codebase-design": {
-    "description-budget": ["description"]
+    "description-budget": ["description"],
+    "unslop-31": [
+      "leverage",
+      "leverage",
+      "Leverage",
+      "Leverage",
+      "leverage",
+      "leverage",
+      "leverage",
+      "leverage"
+    ],
+    "unslop-33": ["vs", "etc.", "vs"]
+  },
+  "coding-standards": {
+    "unslop-33": ["→"]
   },
   "correct": {
     "description-budget": ["description"]
+  },
+  "diagnosing-bugs": {
+    "unslop-26": ["harness", "harness", "harness"],
+    "unslop-33": ["vs", "e.g."]
+  },
+  "domain-modeling": {
+    "unslop-33": ["etc.", "vs"]
+  },
+  "game-dev": {
+    "unslop-33": ["→", "→", "→"]
   },
   "godot": {
     "description-budget": ["description"],
     "description-trigger": ["description"]
   },
+  "grilling": {
+    "unslop-33": ["etc."]
+  },
   "implement-spec": {
-    "harness-names": ["Skill tool", "Skill tool"]
+    "harness-names": ["Skill tool"],
+    "unslop-13": ["-", "-"]
   },
   "improve-codebase-architecture": {
-    "harness-names": ["Skill tool", "Skill tool", "Skill tool"]
+    "harness-names": ["Skill tool", "Skill tool", "Skill tool"],
+    "unslop-31": ["leverage", "leverage", "leverage"],
+    "unslop-33": ["e.g.", "e.g.", "e.g."]
   },
-  "no-comments": {
-    "harness-names": ["subagent_type"]
+  "orchestrator": {
+    "unslop-26": ["harness"]
+  },
+  "pr": {
+    "unslop-13": ["-"],
+    "unslop-33": ["etc."]
+  },
+  "prototype": {
+    "unslop-33": ["→", "→", "→", "→", "etc.", "e.g.", "e.g.", "e.g.", "e.g.", "e.g.", "e.g."]
   },
   "researcher": {
     "description-budget": ["description"],
-    "model-names": ["claude-sonnet-5-5", "gpt-6.1-terra"]
+    "model-names": ["claude-sonnet-5-5", "gpt-6.1-terra"],
+    "unslop-26": ["harness"]
   },
   "scout": {
     "description-budget": ["description"],
     "model-names": ["claude-haiku-5-5", "gpt-6-luna"]
   },
+  "setup": {
+    "unslop-33": ["etc.", "e.g."]
+  },
   "tdd": {
-    "harness-names": ["Skill tool"]
+    "harness-names": ["Skill tool"],
+    "unslop-13": ["-"],
+    "unslop-31": ["leverage"],
+    "unslop-33": ["→", "→", "→", "→", "etc."]
+  },
+  "to-spec": {
+    "unslop-13": ["-", "-"],
+    "unslop-33": ["i.e."]
+  },
+  "to-tickets": {
+    "unslop-13": ["–"],
+    "unslop-33": ["→", "→"]
   },
   "triage": {
-    "harness-names": ["Skill tool"]
+    "harness-names": ["Skill tool"],
+    "unslop-33": ["vs"]
+  },
+  "verify": {
+    "unslop-26": [
+      "harness",
+      "harness",
+      "harness",
+      "harness",
+      "harness",
+      "harness",
+      "harness",
+      "harnesses",
+      "harness",
+      "harness",
+      "harness",
+      "harness",
+      "harness",
+      "harness",
+      "harness",
+      "harness",
+      "harness",
+      "harness",
+      "harness",
+      "harness",
+      "harness",
+      "harness",
+      "harness",
+      "harness",
+      "harnesses",
+      "harness",
+      "harness",
+      "harness",
+      "scaffolding",
+      "harness",
+      "harness",
+      "harness",
+      "harness",
+      "harness",
+      "harness",
+      "harness"
+    ]
   },
   "writing-for-agents": {
-    "skill-md-size": ["SKILL.md"]
+    "skill-md-size": ["SKILL.md"],
+    "unslop-33": ["→", "→"]
   }
 }
