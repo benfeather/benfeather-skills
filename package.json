@@ -21,6 +21,7 @@
     "typecheck": "bun run --filter '*' typecheck"
   },
   "devDependencies": {
+    "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
     "fallow": "^3.54.0",
     "oxfmt": "^0.81.0",
     "oxlint": "^1.96.0",
