@@ -1,4 +1,13 @@
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 
 import { alive, memoryPool, poolStatus } from '@benfeather-skills/engine-runtime'
@@ -15,7 +24,7 @@ import {
   recordedCalls,
   recordedServers,
 } from '../support/fakes.ts'
-import { defined, linuxNote } from '../support/fixtures.ts'
+import { defined, linuxNote, scratch } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 
 // All but three of these tests open an editor, which godot-dev finds in /proc (fixtures.ts), so the
@@ -172,14 +181,33 @@ it("a worktree's editor opens on a private display with ports of its own, and st
   expect(cli(wt, ['editor', 'status'], f.env()).data).toMatchObject({ pids: [], registry: [] })
 }, 60_000)
 
+/**
+ * PATH without `tool` and with every other command kept: each folder holding it (on Ubuntu,
+ * /usr/bin, with git and sh beside it) gives way to a folder in `into` of links to its other entries.
+ */
+function pathWithout(tool: string, into: string): string {
+  return defined(process.env['PATH'])
+    .split(':')
+    .map((dir, index) => {
+      if (!existsSync(join(dir, tool))) return dir
+      const links = join(into, String(index))
+      mkdirSync(links)
+      for (const entry of readdirSync(dir))
+        if (entry !== tool) symlinkSync(join(dir, entry), join(links, entry))
+      return links
+    })
+    .join(':')
+}
+
 it("a worktree's editor without Xvfb on PATH fails saying where Xvfb comes from", async () => {
   const { root, f } = project()
   const wt = worktree(root, 'side')
-  const path = defined(process.env['PATH'])
-    .split(':')
-    .filter((dir) => !existsSync(join(dir, 'Xvfb')))
-    .join(':')
-  const result = await inProcess(wt, 'editor start', { timeout: 20 }, f.env({ PATH: path }))
+  const result = await inProcess(
+    wt,
+    'editor start',
+    { timeout: 20 },
+    f.env({ PATH: pathWithout('Xvfb', mkdtempSync(join(scratch, 'path-'))) }),
+  )
   expect(result.error).toMatchObject({
     code: 'DISPLAY_UNAVAILABLE',
     message: expect.stringContaining('xorg-server'),
