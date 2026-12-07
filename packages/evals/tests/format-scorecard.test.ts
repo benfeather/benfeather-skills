@@ -22,6 +22,7 @@ function summary(condition: string, medianScore: number | null): ConditionSummar
     medianTurns: 4,
     medianTokens: { input: 1000, output: 100 },
     activationRate: condition === 'none' ? null : 1,
+    judgements: { readable: medianScore === null ? 0 : 12, total: 12 },
   }
 }
 
@@ -38,7 +39,13 @@ const SCORECARD: Scorecard = {
       conditions: [summary('none', 0.4), summary('mine', 0.6), summary('theirs', null)],
       verdicts: [
         { condition: 'mine', baseline: 'none', margin: 0.2, keep: true },
-        { condition: 'theirs', baseline: 'none', margin: null, keep: false },
+        {
+          condition: 'theirs',
+          baseline: 'none',
+          margin: null,
+          keep: null,
+          withheld: 'too few readable judgements',
+        },
       ],
       judgements: [],
     },
@@ -56,6 +63,6 @@ describe('formatScorecard', () => {
 
   it('states each verdict', () => {
     expect(text).toMatch(/^- mine: \*\*keep\*\*/mu)
-    expect(text).toMatch(/^- theirs: \*\*cut\*\* \(unscored/mu)
+    expect(text).toMatch(/^- theirs: \*\*no verdict\*\*: too few readable/mu)
   })
 })

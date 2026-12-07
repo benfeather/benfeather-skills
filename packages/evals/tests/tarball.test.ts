@@ -78,7 +78,7 @@ describe('the packed tarball, installed in a project outside this repo', () => {
 
   it('scores prepared runs of the shipped synthetic fixture without a grader', async () => {
     const fixtureDir = join(installed, 'fixtures', 'tasks', 'synthetic-greet')
-    const fixture = await loadFixture(fixtureDir)
+    const fixture = await loadFixture(fixtureDir, spawnExec)
     const runs = join(scratch, 'runs')
     await writeFakeRuns(runs, fixture, [
       { condition: 'none', harness: 'claude', diff: GREET_FIX },

@@ -13,6 +13,12 @@ export const PROJECT_SKILL_DIRS: readonly string[] = [...HARNESSES.values()].fla
   (harness) => harness.projectSkillDirs,
 )
 
+/**
+ * How long a grader session may run before its judgement fails. The pilot's judgements took
+ * about 25 s each, so this is over ten times that, and a sixth of an agent run's 30 minutes.
+ */
+export const GRADER_TIMEOUT_MS = 5 * 60 * 1000
+
 /** Each harness's grader: the other provider's. */
 const GRADERS: ReadonlyMap<string, Harness> = new Map([
   [claude.name, codex],

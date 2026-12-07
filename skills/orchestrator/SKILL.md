@@ -22,7 +22,7 @@ The record is the run's single source of truth, kept so any agent can pick the r
    - **Done**: read its diff ([review](#review)), then land. When it was a spec's last task, review the spec.
    - **Blocker**: settle it ([questions](#questions), or an environment fix), then launch a fresh worker.
    - **Environment issues**: [references/environment.md](references/environment.md), at once.
-   - **Usage limit**: T3 Code pauses the delegate and resumes it at the reset; wait for its report. The notice arrives as `[failed]` with "rate limit", while `task_status` shows `hasPendingChildRuns: true`: the delegate is paused, not dead, so launch nothing in its place.
+   - **Usage limit**: the notice arrives as `[failed]` with "rate limit". Read the delegate's `task_status` first: `hasPendingChildRuns: true` means T3 Code queued a limit-resume for the reset: wait for its report and launch nothing in its place. To rebrief it, `task_cancel` the original, then launch fresh.
    - **Crash or cancelled delegate**: run the [liveness check](#liveness), then launch a fresh worker in the same worktree. Never nudge a stalled agent to "continue".
    - **A new version of the same work** (a failed check or spec review, "still looks wrong"): count it in the record's attempt ledger by [references/attempts.md](references/attempts.md) before relaunching.
 5. **Finish.** The run is done when every task is landed or waits on the user. Report what landed, what is open and what the user must do.

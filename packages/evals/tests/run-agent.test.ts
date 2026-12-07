@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { spawnExec } from '../src/exec.ts'
-import { type AgentOutcome, runAgent } from '../src/run-agent.ts'
+import { AGENT_TIMEOUT_MS, type AgentOutcome, runAgent } from '../src/run-agent.ts'
 import { fakeHarness } from './fake-harness.ts'
 import { loadGreet } from './harness-fixtures.ts'
 
@@ -34,6 +34,8 @@ async function runPrompt(prompt: string): Promise<AgentOutcome> {
       cwd,
       bin: undefined,
       homeDir: join(work, 'home'),
+      timeoutMs: AGENT_TIMEOUT_MS,
+      listSkillsFirst: true,
     },
     {
       exec: spawnExec,

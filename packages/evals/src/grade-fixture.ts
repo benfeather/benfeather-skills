@@ -1,10 +1,10 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { EvalsError } from './evals-error.ts'
 import { formatScorecard } from './format-scorecard.ts'
 import { type CohortRuns, gradeCohort, type GradingContext } from './grade-cohort.ts'
 import { inSequence } from './in-sequence.ts'
+import { JUDGEMENT_LOG_FILE, openJudgementLog } from './judgement-log.ts'
 import type { Fixture } from './load-fixture.ts'
 import { readRuns, type StoredRun } from './read-runs.ts'
 import { assertRegistered, registrationOf } from './registration.ts'
@@ -57,14 +57,17 @@ function labelsOf(runs: readonly StoredRun[]): string[] {
  * `scorecard.md`.
  * Runs are graded in cohorts of one harness, model and effort; within each, every run's checks
  * are replayed on its diff, and a grader from the other provider judges each cross-condition
- * pair of runs, blinded, in both orders.
+ * pair of runs, blinded, in both orders. Each judgement goes to the fixture's judgement log as it
+ * is made, and a rerun reuses those that didn't fail.
  *
  * @param fixture - The fixture as it stands.
  * @param runsDir - Where run folders go, one subfolder per fixture.
  * @param context - Commands, clock, parent environment and graders.
  * @returns The scorecard and its Markdown report.
  * @throws EvalsError `no-runs` when the fixture has none, `bad-run` when a run folder is
- *   malformed, and `not-registered` when a run was made under another rubric, keep rule, checks or check scripts.
+ *   malformed, `not-registered` when a run was made under another rubric, keep rule, checks or
+ *   check scripts, and `grader-failed`, writing no scorecard, when a grader failed too many
+ *   judgements in a row.
  */
 export async function gradeFixture(
   fixture: Fixture,
@@ -73,18 +76,19 @@ export async function gradeFixture(
 ): Promise<GradedFixture> {
   const dir = join(runsDir, fixture.name)
   const runs = await readRuns(dir)
-  if (runs.length === 0) throw new EvalsError('no-runs', `${dir} holds no runs`)
   assertRegistered(
     fixture,
     runs.map(({ dir: runDir, record }) => ({ dir: runDir, registration: record.registration })),
   )
   const labels = labelsOf(runs)
+  const registration = registrationOf(fixture)
+  const log = await openJudgementLog(join(dir, JUDGEMENT_LOG_FILE), registration)
   const scorecard: Scorecard = {
     fixture: fixture.name,
-    registration: registrationOf(fixture),
+    registration,
     keep: fixture.keep,
     cohorts: await inSequence(cohortsOf(runs), (cohort) =>
-      gradeCohort(cohort, { fixture, labels, context }),
+      gradeCohort(cohort, { fixture, labels, log, context }),
     ),
   }
   const report = formatScorecard(scorecard)

@@ -4,51 +4,123 @@ import { join } from 'node:path'
 
 import { z } from 'zod'
 
+import { EvalsError } from './evals-error.ts'
 import { VERDICT_FILE } from './grader-input.ts'
+import type { ExecResult } from './exec.ts'
 import type { Harness } from './harness.ts'
-import { type AgentContext, runAgent } from './run-agent.ts'
+import { type AgentContext, type AgentOutcome, runAgent } from './run-agent.ts'
 import { initRepo } from './worktree.ts'
 
-/** Which change the grader found better, or null when its verdict was unreadable. */
-export type Better = 'A' | 'B' | 'tie' | null
+/** Which change a grader found better. */
+export type Choice = 'A' | 'B' | 'tie'
 
-/** One pairwise verdict. */
-export interface Verdict {
-  readonly better: Better
-  /** The grader's reason, or why its verdict could not be read. */
-  readonly reason: string
+/** Which change the grader found better, or null when it gave no readable verdict. */
+export type Better = Choice | null
+
+/**
+ * Why a judgement has no verdict: `failed` when the grader failed to give one (it exited
+ * non-zero, timed out, couldn't start or wrote none), `malformed` when it finished and wrote one
+ * that can't be read.
+ */
+export type Unreadable = 'failed' | 'malformed'
+
+/** One pairwise verdict, or why there is none. */
+export type Verdict =
+  | { readonly better: Choice; readonly reason: string }
+  | {
+      readonly better: null
+      readonly unreadable: Unreadable
+      /** The cause: for a failed grader, its exit code and the tail of its output. */
+      readonly reason: string
+    }
+
+/** What judging reaches outside itself: an agent's context, and how long a grader may run. */
+export interface JudgeContext extends AgentContext {
+  /** How long a grader may run before it is killed and its judgement failed. */
+  readonly graderTimeoutMs: number
 }
+
+/** How much of a failed grader's output its judgement keeps. */
+const OUTPUT_TAIL_CHARS = 500
+
+/** How much of a malformed verdict its judgement keeps. */
+const VERDICT_HEAD_CHARS = 200
 
 const VERDICT_SCHEMA = z.object({ better: z.enum(['A', 'B', 'tie']), reason: z.string() })
 
 /**
- * Reads the verdict the grader wrote.
+ * The tail of what a failed grader printed: its stderr, or its stdout when stderr is empty, as
+ * a CLI that reports errors in its JSON transcript does.
  *
- * @param text - The verdict file's text; empty when the grader wrote none.
- * @returns The verdict, or a null one saying why it could not be read.
+ * @param result - The grader's process.
+ * @returns The stream's name and its tail, quoted.
  */
-function parseVerdict(text: string): Verdict {
+function outputTail(result: ExecResult): string {
+  const stderr = result.stderr.trim()
+  const [stream, text] = stderr === '' ? ['stdout', result.stdout.trim()] : ['stderr', stderr]
+  return `${stream} ${JSON.stringify(text.slice(-OUTPUT_TAIL_CHARS))}`
+}
+
+/**
+ * Parses JSON.
+ *
+ * @param text - The text.
+ * @returns Its value, or undefined when it isn't JSON.
+ */
+function parseJson(text: string): unknown {
   try {
-    return VERDICT_SCHEMA.parse(JSON.parse(text))
+    return JSON.parse(text) as unknown
   } catch {
-    return { better: null, reason: `unreadable verdict: ${JSON.stringify(text.slice(0, 200))}` }
+    return undefined
+  }
+}
+
+/**
+ * Reads the verdict a grader left: readable when it parses, whatever the exit code; failed when
+ * the grader exited non-zero or wrote none; otherwise malformed.
+ *
+ * @param text - The verdict file's text, or undefined when the grader wrote none.
+ * @param outcome - The grader's session.
+ * @returns The verdict.
+ */
+function readVerdict(text: string | undefined, outcome: AgentOutcome): Verdict {
+  const parsed = VERDICT_SCHEMA.safeParse(parseJson(text ?? ''))
+  if (parsed.success) return parsed.data
+  const { exitCode } = outcome.result
+  if (text === undefined || exitCode !== 0) {
+    const seconds = Math.round(outcome.durationMs / 1000)
+    const wrote = text === undefined ? 'no verdict' : 'an unreadable verdict'
+    return {
+      better: null,
+      unreadable: 'failed',
+      reason: `grader exited ${exitCode} after ${seconds} s and wrote ${wrote}; ${outputTail(outcome.result)}`,
+    }
+  }
+  return {
+    better: null,
+    unreadable: 'malformed',
+    reason: `unreadable verdict: ${JSON.stringify(text.slice(0, VERDICT_HEAD_CHARS))}`,
   }
 }
 
 /**
  * Asks a grader for one pairwise verdict: it runs headlessly on its standard tier with no
- * skills or instructions, in an empty repo, and writes its verdict there.
+ * skills or instructions, in an empty repo, and writes its verdict there. The harness's
+ * skills listing is skipped: it guards a run against skills its condition lacks before an agent
+ * is paid for, and a grader's empty repo holds none, so it would only add a CLI start and its
+ * timeout to every judgement.
  *
  * @param input - The grader's whole input, from `graderInput`.
  * @param grader - The grader's harness.
- * @param context - Commands, clock and parent environment.
- * @returns The verdict; a grader that fails or writes nonsense gives a null one.
+ * @param context - Commands, clock, parent environment and the grader's timeout.
+ * @returns The verdict; a grader that fails, hangs, can't start or writes nonsense gives an
+ *   unreadable one saying why.
  * @throws EvalsError `no-credential` when the parent has no credential for the grader.
  */
 export async function judge(
   input: string,
   grader: Harness,
-  context: AgentContext,
+  context: JudgeContext,
 ): Promise<Verdict> {
   const work = await realpath(await mkdtemp(join(tmpdir(), 'evals-judge-')))
   try {
@@ -56,7 +128,7 @@ export async function judge(
     await mkdir(cwd)
     // Codex refuses to run outside a git repo.
     await initRepo(cwd, context.exec)
-    await runAgent(
+    const outcome = await runAgent(
       {
         harness: grader,
         condition: {
@@ -70,10 +142,20 @@ export async function judge(
         cwd,
         bin: undefined,
         homeDir: join(work, 'home'),
+        timeoutMs: context.graderTimeoutMs,
+        listSkillsFirst: false,
       },
       context,
     )
-    return parseVerdict(await readFile(join(cwd, VERDICT_FILE), 'utf8').catch(() => ''))
+    const text = await readFile(join(cwd, VERDICT_FILE), 'utf8').catch(() => undefined)
+    return readVerdict(text, outcome)
+  } catch (error) {
+    if (!(error instanceof EvalsError) || error.reason !== 'command-failed') throw error
+    return {
+      better: null,
+      unreadable: 'failed',
+      reason: `grader could not start: ${error.message}`,
+    }
   } finally {
     await rm(work, { recursive: true, force: true })
   }

@@ -6,7 +6,7 @@ import type { Effort, Harness, Tier } from './harness.ts'
 import { assertSawCondition, type Condition } from './load-condition.ts'
 import type { Fixture } from './load-fixture.ts'
 import { registrationOf } from './registration.ts'
-import { type AgentContext, runAgent } from './run-agent.ts'
+import { AGENT_TIMEOUT_MS, type AgentContext, runAgent } from './run-agent.ts'
 import { type Run, RUN_WORK_PREFIX, writeRun } from './run-record.ts'
 import { diffSince, prepareRunClone } from './worktree.ts'
 
@@ -54,6 +54,8 @@ export async function runFixture(
         cwd,
         bin: fixture.bin,
         homeDir: join(work, 'home'),
+        timeoutMs: AGENT_TIMEOUT_MS,
+        listSkillsFirst: true,
       },
       context,
     )
