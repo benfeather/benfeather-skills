@@ -32,7 +32,11 @@ export type RefusalCode =
   | 'MEMORY_FLOOR_UNREACHABLE'
   | 'INVALID_ARGUMENT'
 
-/** A pool record as a refusal names its holder. */
+/**
+ * A pool record as a refusal names its holder.
+ * @param record - The holder's record.
+ * @returns The holder.
+ */
 export const holderOf = (record: SlotHolder): Holder => ({
   operation: record.operation,
   pid: record.pid,
@@ -41,7 +45,12 @@ export const holderOf = (record: SlotHolder): Holder => ({
   since: record.since,
 })
 
-/** A lock's owner as a refusal names its holder, the lock standing for its checkout. */
+/**
+ * A lock's owner as a refusal names its holder, the lock standing for its checkout.
+ * @param owner - The lock's owner.
+ * @param lock - The lock.
+ * @returns The holder.
+ */
 export const ownerOf = (
   owner: Readonly<{ command: string; pid: number; startedAt: string }>,
   lock: string,
@@ -56,6 +65,11 @@ export const ownerOf = (
 /**
  * The ToolError of a refusal: its details are `refusal`, beside `legacy`, the fields its readers
  * before admission read.
+ * @param code - The error's code.
+ * @param message - Its message.
+ * @param refusal - The refusal.
+ * @param options - Any older fields to keep, and whether a retry can help.
+ * @returns The error.
  */
 export function refusalError(
   code: RefusalCode,

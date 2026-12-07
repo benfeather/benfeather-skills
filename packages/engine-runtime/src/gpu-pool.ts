@@ -31,13 +31,19 @@ export type GpuSize = Readonly<{ size: number; source: string }>
 
 let localCard: GpuCard | undefined
 
-/** The machine's GPU probe, shared by pool sizing and startup diagnostics. */
+/**
+ * The machine's GPU probe, shared by pool sizing and startup diagnostics.
+ * @returns The card, probed once a process.
+ */
 function localGpuCard(): GpuCard {
   localCard ??= probeCardSync()
   return localCard
 }
 
-/** An actionable NVIDIA mismatch message, where the local probe reported one. */
+/**
+ * An actionable NVIDIA mismatch message, where the local probe reported one.
+ * @returns The message, or undefined.
+ */
 export function gpuDriverProblem(): string | undefined {
   const mismatch = localGpuCard().driverMismatch
   return mismatch === undefined
@@ -45,13 +51,20 @@ export function gpuDriverProblem(): string | undefined {
     : `${mismatch.trim()}. Reboot to load the matching NVIDIA driver.`
 }
 
-/** Memory as the lease's source names it: `16 GB`. */
+/**
+ * Memory as the lease's source names it: `16 GB`.
+ * @param bytes - The memory.
+ * @returns The text.
+ */
 const memoryText = (bytes: number): string => `${String(Math.round(gigabytes(bytes)))} GB`
 
 /**
  * The GPU lease's size: GODOT_DEV_GPU_SLOTS (a whole number of at least 1), else the card's memory
  * past reserveVramBytes over runVramBytes, and at least 1; two where the card can't be read.
  * `memory` reads the card (once a process by default).
+ * @param env - The environment that may set GODOT_DEV_GPU_SLOTS.
+ * @param memory - Reads the card's memory in bytes.
+ * @returns The size and its source.
  */
 export function gpuSize(
   env: Readonly<Record<string, string | undefined>> = ownEnv(),
@@ -87,6 +100,8 @@ export function gpuSize(
  * The size a timed run takes the whole lease at: its own, or two for a lease of one, so a build
  * before #230, which judges the lease by two and ignores a record's `of`, reads the grant as the
  * whole lease and admits no picture beside it.
+ * @param sized - The lease's size.
+ * @returns The size the timed run takes.
  */
 export const timedSize = (sized: GpuSize): GpuSize =>
   sized.size >= 2 ? sized : { ...sized, size: 2 }
@@ -97,6 +112,9 @@ export const timedSize = (sized: GpuSize): GpuSize =>
  * strictly first come first served: launches judge it by different sizes, so one that backfilled by
  * its own size could take the slot an earlier waiter needs by its smaller one, and starve it. While
  * a game is open (gameOpen) it admits one run at a time, at any size.
+ * @param sized - The lease's size.
+ * @param root - The pools folder.
+ * @returns The pool.
  */
 export function gpuPool(sized: GpuSize = gpuSize(), root: string = poolsRoot()): Pool {
   const { size, source } = sized

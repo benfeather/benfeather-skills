@@ -35,7 +35,11 @@ function storedChildren(directory: string): StoredChild[] {
     })
 }
 
-/** The process groups a job started, with any nested jobs they registered. */
+/**
+ * The process groups a job started, with any nested jobs they registered.
+ * @param job - The job's folder.
+ * @returns Its children.
+ */
 export function readJobChildren(job: string): ChildRecord[] {
   const directory = join(job, 'children')
   return storedChildren(directory).map(({ marker, ...child }) =>
@@ -43,7 +47,12 @@ export function readJobChildren(job: string): ChildRecord[] {
   )
 }
 
-/** Signals a live child's process group; false when it had already exited. */
+/**
+ * Signals a live child's process group; false when it had already exited.
+ * @param child - The child's record.
+ * @param signal - The signal.
+ * @returns Whether the group was there to signal.
+ */
 function signalGroup(child: ChildRecord, signal: NodeJS.Signals): boolean {
   if (!alive(child.pid, child.identity)) return false
   try {
@@ -58,6 +67,9 @@ function signalGroup(child: ChildRecord, signal: NodeJS.Signals): boolean {
 /**
  * Signals each live process group the job still owns; SIGKILL also retires their records. Groups
  * this process can't observe are left, records and all, for a cancel from where they run.
+ * @param job - The job's folder.
+ * @param signal - The signal.
+ * @returns How many groups were signalled.
  */
 export function signalChildren(job: string, signal: NodeJS.Signals): number {
   let signalled = 0

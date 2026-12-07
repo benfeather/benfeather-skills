@@ -19,14 +19,21 @@ afterEach(() => {
   for (const close of closing.splice(0)) close()
 })
 
-/** A checkout closed after the test. */
+/**
+ * A checkout closed after the test.
+ * @returns The checkout.
+ */
 function repo() {
   const made = checkout()
   closing.push(made.close)
   return made.ws
 }
 
-/** A live GPU holder, or waiter, as a build before #230 wrote it: no `of`, its slots of a lease of 2. */
+/**
+ * A live GPU holder, or waiter, as a build before #230 wrote it: no `of`, its slots of a lease of 2.
+ * @param slots - The slots it holds.
+ * @param folder - Whether it holds or waits.
+ */
 function olderHolder(slots: number, folder: 'holders' | 'waiting' = 'holders'): void {
   const holders = join(gpuPool().directory, folder)
   mkdirSync(holders, { recursive: true })
@@ -44,13 +51,23 @@ function olderHolder(slots: number, folder: 'holders' | 'waiting' = 'holders'): 
   writeFileSync(join(holders, `${holder.token}.json`), JSON.stringify(holder))
 }
 
-/** A root caller sizing the GPU lease by the process's GODOT_DEV_GPU_SLOTS, waiting `waitMs`. */
+/**
+ * A root caller sizing the GPU lease by the process's GODOT_DEV_GPU_SLOTS, waiting `waitMs`.
+ * @param waitMs - Its wait's limit.
+ * @returns The caller.
+ */
 const root = (waitMs: number): Caller => ({
   ...caller({ rest: { waitMs } }),
   env: { ...ownEnv() },
 })
 
-/** A turn on the GPU for `operation`, held until released: the whole lease when timed. */
+/**
+ * A turn on the GPU for `operation`, held until released: the whole lease when timed.
+ * @param ws - The checkout.
+ * @param operation - The run's operation.
+ * @param options - Whether it waits a bounded time, and its wait's limit.
+ * @returns The holding.
+ */
 const turn = (
   ws: ReturnType<typeof repo>,
   operation: string,
@@ -64,10 +81,18 @@ const turn = (
     inside: root(options.waitMs ?? 60_000),
   })
 
-/** A picture run that holds its slot until released. */
+/**
+ * A picture run that holds its slot until released.
+ * @param ws - The checkout.
+ * @returns The holding.
+ */
 const holdPicture = (ws: ReturnType<typeof repo>): Holding => turn(ws, 'scene shot')
 
-/** A picture's turn that takes a free slot or fails at once. */
+/**
+ * A picture's turn that takes a free slot or fails at once.
+ * @param ws - The checkout.
+ * @returns The holding.
+ */
 const tryPicture = (ws: ReturnType<typeof repo>): Holding => turn(ws, 'scene shot', { waitMs: 0 })
 
 it('the lease admits only the drawn runs that fit beside the reserve', () => {

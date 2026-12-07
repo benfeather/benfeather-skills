@@ -13,7 +13,11 @@ import { here, type Pool, type PoolPlace } from './slot-pool.ts'
 /** The variable that sets the memory pool's size in gigabytes; 0 turns memory admission off. */
 const memoryBudgetVariable = 'GODOT_DEV_MEMORY_BUDGET_GB'
 
-/** An amount of memory for messages: `24 GB`. */
+/**
+ * An amount of memory for messages: `24 GB`.
+ * @param bytes - The memory.
+ * @returns The text.
+ */
 const memoryAmount = (bytes: number): string => `${gigabytes(bytes)} GB`
 
 /**
@@ -21,6 +25,8 @@ const memoryAmount = (bytes: number): string => `${gigabytes(bytes)} GB`
  * number of gigabytes of at least 0 (0 turns admission off), else RAM less 4 GB; 0 usable bytes on
  * a host with no more RAM than the reserve, so every capped run there takes all of it and runs
  * alone.
+ * @param env - The environment that may set GODOT_DEV_MEMORY_BUDGET_GB.
+ * @returns The budget, its source and whether the setting forces it.
  */
 function ownBudget(env: PoolPlace['env']): OwnBudget {
   const given = env[memoryBudgetVariable]
@@ -50,7 +56,11 @@ function ownBudget(env: PoolPlace['env']): OwnBudget {
   }
 }
 
-/** The refusal of a budget setting that is no whole number of bytes of at least 0. */
+/**
+ * The refusal of a budget setting that is no whole number of bytes of at least 0.
+ * @param value - The setting.
+ * @returns INVALID_ARGUMENT.
+ */
 function badBudget(value: string) {
   const instead = `Set ${memoryBudgetVariable} to a number of gigabytes of at least 0 that the machine could hold (0 turns memory admission off), or unset it for RAM less ${memoryAmount(reserveBytes)}.`
   return refusalError(
@@ -64,6 +74,9 @@ function badBudget(value: string) {
 /**
  * The budget the memory pool is judged by, for reports: its live holders' and waiters' while it has
  * any, unless this process sets its own, else its own. Admission settles it again under the lock.
+ * @param directory - The pool's folder.
+ * @param own - This process's own budget.
+ * @returns The size and its source.
  */
 function memoryBudget(directory: string, own: OwnBudget): { size: number; source: string } {
   if (own.forced) return own
@@ -79,6 +92,9 @@ function memoryBudget(directory: string, own: OwnBudget): { size: number; source
  * are bytes, and a capped engine run claims what it is expected to use of them while it runs, its
  * record carrying its cap, `limitBytes`, beside. Every launch judges it by one size and only the
  * first in its queue is admitted.
+ * @param limitBytes - The launch's cap, for its wait's message.
+ * @param place - The pools folder and the environment that sizes the pool.
+ * @returns The pool.
  */
 export function memoryPool(limitBytes?: number, place: PoolPlace = here()): Pool {
   const directory = join(place.root, 'memory')

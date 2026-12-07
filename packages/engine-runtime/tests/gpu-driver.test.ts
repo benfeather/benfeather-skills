@@ -7,7 +7,10 @@ import { freshLoad } from './fresh-load.ts'
 const card = vi.hoisted(() => ({ reported: { memoryBytes: undefined } as GpuCard }))
 vi.mock('../src/gpu-card.ts', () => ({ probeCardSync: () => card.reported }))
 
-/** gpu-pool.ts as a new process loads it, its card not yet probed. */
+/**
+ * gpu-pool.ts as a new process loads it, its card not yet probed.
+ * @returns The module.
+ */
 const fresh = () => freshLoad(() => import('../src/gpu-pool.ts'))
 
 beforeEach(() => {

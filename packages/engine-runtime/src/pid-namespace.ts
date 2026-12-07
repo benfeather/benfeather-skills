@@ -9,6 +9,8 @@ let namespace: string | undefined
 /**
  * The namespace the file at `path` identifies, as namespaces(7) does: its device and inode
  * (`4:4026531836`); empty where it can't be read.
+ * @param path - The namespace's file.
+ * @returns Its device and inode, or an empty string.
  */
 export function namespaceAt(path: string): string {
   try {
@@ -19,7 +21,10 @@ export function namespaceAt(path: string): string {
   }
 }
 
-/** This process's pid namespace, /proc/self/ns/pid's (namespaceAt), read once a process. */
+/**
+ * This process's pid namespace, /proc/self/ns/pid's (namespaceAt), read once a process.
+ * @returns The namespace.
+ */
 export function pidNamespace(): string {
   namespace ??= namespaceAt('/proc/self/ns/pid')
   return namespace

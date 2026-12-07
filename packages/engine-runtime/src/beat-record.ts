@@ -18,6 +18,8 @@ let timer: ReturnType<typeof setInterval> | undefined
 /**
  * Whether the file's beat, failing again, has now failed for about staleMs, as long as a waiter
  * takes to judge it dead: its holder must then count it lost.
+ * @param file - The record.
+ * @returns Whether its holder must count it lost.
  */
 function failedTooLong(file: string): boolean {
   const failed = (failures.get(file) ?? 0) + 1
@@ -63,6 +65,10 @@ function beat(): void {
 /**
  * Beats `file`, which names `token`, until the returned stop. Should another take replace or remove
  * it first, the beat ends and calls `lost`.
+ * @param file - The record.
+ * @param token - The take it names.
+ * @param lost - What to call should the record be lost.
+ * @returns The beat's stop.
  */
 export function beatRecord(file: string, token: string, lost?: () => void): () => void {
   const entry: Beat = { token, lost }

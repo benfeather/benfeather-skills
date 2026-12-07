@@ -17,6 +17,9 @@ afterEach(() => {
 /**
  * An environment whose PATH holds a stand-in systemd-run that runs `probe` for a scope probe (its
  * arguments in $@), and a stand-in systemctl that shows `shown` for any unit.
+ * @param probe - What the probe prints.
+ * @param shown - What systemctl show prints.
+ * @returns The environment.
  */
 function systemd(probe: string, shown = ''): Record<string, string> {
   const { ws, close } = checkout()
@@ -30,7 +33,10 @@ function systemd(probe: string, shown = ''): Record<string, string> {
   return { PATH: `${ws.root}:/usr/bin:/bin` }
 }
 
-/** memory.ts as a new process loads it, its systemd unprobed. */
+/**
+ * memory.ts as a new process loads it, its systemd unprobed.
+ * @returns The module.
+ */
 const fresh = (): Promise<typeof Memory> => freshLoad(() => import('../src/memory.ts'))
 
 const gib = 2 ** 30

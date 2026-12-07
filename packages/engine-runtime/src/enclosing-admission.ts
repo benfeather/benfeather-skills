@@ -17,6 +17,8 @@ export type Enclosing = Readonly<{ checkout: string; lease: boolean; engines: bo
  * caller inside none.
  *
  * @throws ToolError INVALID_ARGUMENT for an admission already released.
+ * @param inside - An admission, or a root caller's environment and machine.
+ * @returns What encloses it: its checkout lease, engines and GPU, or undefined.
  */
 export function enclosingAdmission(
   inside: Admission | Pick<Caller, 'env' | 'machine'>,

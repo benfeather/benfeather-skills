@@ -30,13 +30,20 @@ const jobFloorWaitMs = 300_000
 const pollMs = 1000
 const sayEveryMs = 60_000
 
-/** The floor's state as a message gives it. */
+/**
+ * The floor's state as a message gives it.
+ * @param floor - The floor.
+ * @param available - The bytes available.
+ * @returns The text.
+ */
 const state = (floor: Readonly<MemoryFloor>, available: number): string =>
   `${gigabytes(available)} GB of memory available, under the ${floor.floorGB} GB an engine run needs to start (${floor.setting})`
 
 /**
  * Fails LOW_MEMORY, retryable, when the machine has under the floor available now: for a check made
  * holding engine slots or a memory claim, which may not wait. A floor of 0 turns it off.
+ * @param floor - The floor.
+ * @param machine - The machine's memory.
  */
 export function assertMemoryRoom(
   floor: Readonly<MemoryFloor>,
@@ -56,13 +63,19 @@ export function assertMemoryRoom(
   )
 }
 
-/** What a launch under the floor is refused: its start. */
+/**
+ * What a launch under the floor is refused: its start.
+ * @param floor - The floor.
+ * @returns The text.
+ */
 const floorRefused = (floor: Readonly<MemoryFloor>): string =>
   `an engine run's start under the ${floor.floorGB} GB memory floor (${floor.setting})`
 
 /**
  * Fails MEMORY_FLOOR_UNREACHABLE when the floor is over the machine's whole memory, which no wait
  * could meet.
+ * @param floor - The floor.
+ * @param machine - The machine's memory.
  */
 export function assertFloorReachable(
   floor: Readonly<MemoryFloor>,
@@ -99,6 +112,8 @@ export type FloorWaiter = Readonly<{
 /**
  * How long a launch waits for the floor, given its slot wait: that, or 5 minutes where it has no
  * bound.
+ * @param slotWait - The launch's slot wait, in milliseconds.
+ * @returns The floor wait, in milliseconds.
  */
 export const floorWaitMs = (slotWait: number): number =>
   Number.isFinite(slotWait) ? slotWait : jobFloorWaitMs
@@ -109,6 +124,10 @@ export const floorWaitMs = (slotWait: number): number =>
  * already available.
  *
  * @throws ToolError MEMORY_FLOOR_UNREACHABLE, or LOW_MEMORY once `waiter.waitMs` passes.
+ * @param floor - The floor.
+ * @param waiter - The launch: its name, wait, job and where it says so.
+ * @param machine - The machine's memory and clock.
+ * @returns The milliseconds waited.
  */
 export async function waitOutFloor(
   floor: Readonly<MemoryFloor>,
@@ -150,7 +169,12 @@ export async function waitOutFloor(
   }
 }
 
-/** The LOW_MEMORY of a launch that waited its bound under the floor. */
+/**
+ * The LOW_MEMORY of a launch that waited its bound under the floor.
+ * @param floor - The floor.
+ * @param at - The launch's name, the bytes available and how long it waited.
+ * @returns LOW_MEMORY.
+ */
 function gaveUp(
   floor: Readonly<MemoryFloor>,
   at: Readonly<{ operation: string; available: number; waited: number }>,

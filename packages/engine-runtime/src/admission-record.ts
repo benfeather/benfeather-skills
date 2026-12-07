@@ -39,11 +39,21 @@ export type AdmissionRecord = z.infer<typeof recordSchema>
 
 const tokenPattern = /^[\w-]+$/u
 
-/** Where admission `token`'s record lives in the pools folder `pools`. */
+/**
+ * Where admission `token`'s record lives in the pools folder `pools`.
+ * @param pools - The machine's pools folder.
+ * @param token - The admission's token.
+ * @returns The record's path.
+ */
 const recordPath = (pools: string, token: string): string =>
   join(pools, 'admissions', `${token}.json`)
 
-/** Writes `record` where a child finds it, beaten while held; returns its removal. */
+/**
+ * Writes `record` where a child finds it, beaten while held; returns its removal.
+ * @param pools - The machine's pools folder.
+ * @param record - The admission's record.
+ * @returns Its removal.
+ */
 export function writeAdmission(pools: string, record: AdmissionRecord): () => void {
   const path = recordPath(pools, record.token)
   holdRecord(path, record)
@@ -55,6 +65,10 @@ export function writeAdmission(pools: string, record: AdmissionRecord): () => vo
 /**
  * Gives the admission to process `pid`: its record names that process, held until it exits. Returns
  * the record's file.
+ * @param pools - The machine's pools folder.
+ * @param record - The admission's record.
+ * @param pid - The process it passes to.
+ * @returns The record's path.
  */
 export function reownAdmission(pools: string, record: AdmissionRecord, pid: number): string {
   const path = recordPath(pools, record.token)
@@ -65,6 +79,9 @@ export function reownAdmission(pools: string, record: AdmissionRecord, pid: numb
 /**
  * The live admission `env` names (admissionVariable), or undefined when it names none, or one whose
  * record is gone, unreadable, or whose holder has exited.
+ * @param pools - The machine's pools folder.
+ * @param env - The environment that may name an admission.
+ * @returns The live record, or undefined.
  */
 export function liveAdmission(
   pools: string,
@@ -85,6 +102,9 @@ export function liveAdmission(
   return holderGone(path, parsed.data) ? undefined : parsed.data
 }
 
-/** Whether this process runs inside an admission, on the machine's pools, that holds engine memory. */
+/**
+ * Whether this process runs inside an admission, on the machine's pools, that holds engine memory.
+ * @returns Whether it does.
+ */
 export const inMemoryClaim = (): boolean =>
   liveAdmission(poolsRoot(), ownEnv())?.memory !== undefined

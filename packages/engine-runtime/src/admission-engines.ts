@@ -17,7 +17,11 @@ export type EngineGrants = Readonly<{
   waitedMs: number
 }>
 
-/** The engines' caps together, or undefined when one of them has none. */
+/**
+ * The engines' caps together, or undefined when one of them has none.
+ * @param engines - The run's engines.
+ * @returns The sum of their limits in bytes, or undefined.
+ */
 function limitOf(engines: AdmissionStep['run']['engines']): number | undefined {
   let total = 0
   for (const { memory } of engines) {
@@ -27,7 +31,14 @@ function limitOf(engines: AdmissionStep['run']['engines']): number | undefined {
   return total
 }
 
-/** Takes `count` of `pool`, the enclosing admission's grant of it (`token`) covering what it can. */
+/**
+ * Takes `count` of `pool`, the enclosing admission's grant of it (`token`) covering what it can.
+ * @param step - The admission.
+ * @param pool - The pool to take of.
+ * @param count - How much of it.
+ * @param token - The enclosing admission's grant of the pool, if any.
+ * @returns The grant.
+ */
 const takeOf = (
   step: AdmissionStep,
   pool: Pool,
@@ -42,6 +53,8 @@ const takeOf = (
  *
  * @throws ToolError LOW_MEMORY, MEMORY_FLOOR_UNREACHABLE, RESOURCE_BUSY, BUDGET_CONFLICT or
  *   INVALID_ARGUMENT (the budget's setting).
+ * @param step - The admission.
+ * @returns The slots and memory grants, each given back on failure.
  */
 export async function takeEngines(step: AdmissionStep): Promise<EngineGrants> {
   const { engines } = step.run
@@ -66,6 +79,9 @@ export async function takeEngines(step: AdmissionStep): Promise<EngineGrants> {
 /**
  * Checks the floor again holding the claim, if its floor step asks, giving the claim back should it
  * fail.
+ * @param step - The admission.
+ * @param floor - What the floor step asks of it.
+ * @param memory - The memory claim, given back should the check fail.
  */
 function recheckOrRelease(step: AdmissionStep, floor: FloorPassed, memory: PoolGrant): void {
   try {

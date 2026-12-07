@@ -20,6 +20,8 @@ export type FakeMachineOptions = Readonly<{
 /**
  * A machine whose pools are `options.pools`, with 32 GB of RAM, all but 1 GB available, a 16 GB
  * card, and a started process's real keeper, beating fast enough for a test to see it.
+ * @param options - The pools folder, and any of the machine's parts to replace.
+ * @returns The machine.
  */
 export function fakeMachine(options: FakeMachineOptions): Machine {
   const readings = options.availableGB ?? [31]

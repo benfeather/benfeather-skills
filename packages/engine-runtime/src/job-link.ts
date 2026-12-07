@@ -13,14 +13,23 @@ export type ChildJobLink = {
   readonly logPaths: readonly string[]
 }
 
-/** Publishes a nested job's link without modifying the parent's process ownership record. */
+/**
+ * Publishes a nested job's link without modifying the parent's process ownership record.
+ * @param jobId - The nested job's ID.
+ * @param artifacts - Where its artifacts are.
+ */
 export function publishJobLink(jobId: string, artifacts: readonly string[]): void {
   const marker = ownEnv()[childJobMarkerVariable]
   if (marker === undefined || marker === '') return
   atomicJson(marker, { jobId, logPaths: artifacts.filter((path) => path.endsWith('.log')) })
 }
 
-/** Reads a nested job's link when the child has published it. */
+/**
+ * Reads a nested job's link when the child has published it.
+ * @param directory - The parent job's children folder.
+ * @param marker - The child's link marker, if it has one.
+ * @returns The link, or undefined before it is published.
+ */
 export function readJobLink(
   directory: string,
   marker: string | undefined,

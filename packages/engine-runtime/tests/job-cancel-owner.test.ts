@@ -21,7 +21,10 @@ function scratch() {
   return ws
 }
 
-/** A job recorded as run by a dedicated job worker, which `sleep` stands in for. */
+/**
+ * A job recorded as run by a dedicated job worker, which `sleep` stands in for.
+ * @returns The job.
+ */
 function dedicatedJob() {
   const ws = scratch()
   const worker = Bun.spawn(['sleep', '30'])
@@ -37,7 +40,10 @@ function dedicatedJob() {
   return { ws, id: job.record.id, worker }
 }
 
-/** process.kill, but SIGTERM fails with `code`. */
+/**
+ * process.kill, but SIGTERM fails with `code`.
+ * @param code - The error's code.
+ */
 function termFails(code: string) {
   const kill = process.kill.bind(process)
   vi.spyOn(process, 'kill').mockImplementation((pid, signal) => {

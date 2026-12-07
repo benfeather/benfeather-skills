@@ -24,7 +24,11 @@ const budgetSchema = z.object({
   off: z.literal(true).optional(),
 })
 
-/** An amount of the pool as a record holds it: NaN when malformed, which holds counts as the whole. */
+/**
+ * An amount of the pool as a record holds it: NaN when malformed, which holds counts as the whole.
+ * @param value - The record's amount.
+ * @returns The amount, or 0.
+ */
 const amountOf = (value: unknown): number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : Number.NaN
 const textOf = (value: unknown, otherwise: string): string =>
@@ -33,6 +37,9 @@ const textOf = (value: unknown, otherwise: string): string =>
 /**
  * A record read back from `raw`, or undefined when it has no whole process identity; its token is
  * its file's name (`named`) when it carries none, so a live holder still counts.
+ * @param raw - The parsed file.
+ * @param named - The file's name.
+ * @returns The record, or undefined.
  */
 function recordOf(raw: unknown, named: string): SlotHolder | undefined {
   const parsed = identitySchema.safeParse(raw)

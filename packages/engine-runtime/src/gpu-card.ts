@@ -26,13 +26,21 @@ const probeTimeoutMs = 5000
 /**
  * The first card's total memory in bytes from `nvidia-smi --query-gpu=memory.total
  * --format=csv,noheader,nounits` (MiB a line), or undefined when it gives none.
+ * @param stdout - nvidia-smi's output.
+ * @returns The memory, or undefined.
  */
 export function parseCardMemory(stdout: string): number | undefined {
   const mib = Number(stdout.trim().split('\n')[0]?.trim())
   return Number.isFinite(mib) && mib > 0 ? mib * 2 ** 20 : undefined
 }
 
-/** Preserve actionable evidence from a failed NVIDIA probe. */
+/**
+ * Preserve actionable evidence from a failed NVIDIA probe.
+ * @param ok - Whether the probe exited 0.
+ * @param stdout - Its output.
+ * @param stderr - Its errors.
+ * @returns The card, with the probe's error when it failed.
+ */
 function cardResult(ok: boolean, stdout: string, stderr: string): GpuCard {
   const driverMismatch = /[^\r\n]*driver\s*\/\s*library version mismatch[^\r\n]*/iu.exec(
     `${stdout}\n${stderr}`,
@@ -46,6 +54,9 @@ function cardResult(ok: boolean, stdout: string, stderr: string): GpuCard {
 /**
  * The card `command` reports (nvidia-smi by default), killed with SIGKILL at `timeoutMs`; a card of
  * unknown memory when it fails or overruns.
+ * @param command - The probe's command line.
+ * @param timeoutMs - How long the probe may run.
+ * @returns The card.
  */
 export function probeCard(
   command: ProbeCommand = nvidiaSmi,
@@ -64,7 +75,12 @@ export function probeCard(
   })
 }
 
-/** ProbeCard for a synchronous reader, blocking until the probe exits or is killed. */
+/**
+ * ProbeCard for a synchronous reader, blocking until the probe exits or is killed.
+ * @param command - The probe's command line.
+ * @param timeoutMs - How long the probe may run.
+ * @returns The card.
+ */
 export function probeCardSync(
   command: ProbeCommand = nvidiaSmi,
   timeoutMs = probeTimeoutMs,

@@ -27,7 +27,11 @@ interface ProcessEntry {
   readonly pgid: number
 }
 
-/** Every process on Linux, from `proc`/<pid>/stat: its parent and process group. */
+/**
+ * Every process on Linux, from `proc`/<pid>/stat: its parent and process group.
+ * @param proc - The proc filesystem.
+ * @returns The processes.
+ */
 function linuxProcesses(proc: string): ProcessEntry[] {
   const entries: ProcessEntry[] = []
   for (const name of readdirSync(proc)) {
@@ -45,7 +49,12 @@ function linuxProcesses(proc: string): ProcessEntry[] {
   return entries
 }
 
-/** A Linux process's resident memory (VmRSS) and command line; undefined once it has exited. */
+/**
+ * A Linux process's resident memory (VmRSS) and command line; undefined once it has exited.
+ * @param entry - The process.
+ * @param proc - The proc filesystem.
+ * @returns Its memory and command, or undefined.
+ */
 function linuxMemory(entry: Readonly<ProcessEntry>, proc: string): ProcessMemory | undefined {
   try {
     const status = readFileSync(`${proc}/${entry.pid}/status`, 'utf8')
@@ -57,7 +66,10 @@ function linuxMemory(entry: Readonly<ProcessEntry>, proc: string): ProcessMemory
   }
 }
 
-/** Every process elsewhere, from ps: its parent, group, resident memory and command. */
+/**
+ * Every process elsewhere, from ps: its parent, group, resident memory and command.
+ * @returns The processes.
+ */
 function psProcesses(): (ProcessEntry & ProcessMemory)[] {
   const ps = Bun.spawnSync(['ps', '-A', '-o', 'pid=,ppid=,pgid=,rss=,command='], {
     stdout: 'pipe',
@@ -82,7 +94,12 @@ function psProcesses(): (ProcessEntry & ProcessMemory)[] {
     })
 }
 
-/** The entries in `leader`'s process group or descended from `leader`. */
+/**
+ * The entries in `leader`'s process group or descended from `leader`.
+ * @param entries - Every process.
+ * @param leader - The run's leader.
+ * @returns The run's processes.
+ */
 function runMembers<T extends ProcessEntry>(entries: readonly T[], leader: number): T[] {
   const children = new Map<number, T[]>()
   for (const entry of entries)
@@ -101,6 +118,9 @@ function runMembers<T extends ProcessEntry>(entries: readonly T[], leader: numbe
  * The processes of the run whose leader is `leader`: its process group and every descendant, as a
  * scenario's copies lead groups of their own, each with its resident memory: on Linux from the
  * process folder `proc` (/proc), elsewhere from ps.
+ * @param leader - The run's leader.
+ * @param proc - The proc filesystem.
+ * @returns The run's processes and their memory.
  */
 export function runMemory(leader: number, proc = '/proc'): ProcessMemory[] {
   if (process.platform === 'linux')
@@ -110,7 +130,11 @@ export function runMemory(leader: number, proc = '/proc'): ProcessMemory[] {
   return runMembers(psProcesses(), leader)
 }
 
-/** A program's name, and the log file a Godot copy writes, which names its role. */
+/**
+ * A program's name, and the log file a Godot copy writes, which names its role.
+ * @param entry - The process.
+ * @returns Its description.
+ */
 function describe(entry: Readonly<ProcessMemory>): string {
   const program = basename(entry.command[0] ?? '?')
   const flag = entry.command.indexOf('--log-file')
@@ -122,6 +146,10 @@ function describe(entry: Readonly<ProcessMemory>): string {
  * The error of a run whose processes hold too much, or undefined: MEMORY_LIMIT past `limit`;
  * LOW_MEMORY, retryable, past its claim while the machine has under the limit's floor `available`
  * (read only then). A run at or under its claim is never stopped for the machine's state.
+ * @param processes - The run's processes.
+ * @param limit - The run's limit and claim.
+ * @param available - Reads the bytes the machine has available.
+ * @returns The error, or undefined.
  */
 export function memoryVerdict(
   processes: readonly ProcessMemory[],
@@ -137,7 +165,14 @@ export function memoryVerdict(
   )
 }
 
-/** The MEMORY_LIMIT error of a run past its limit, a process's or its processes' `total`. */
+/**
+ * The MEMORY_LIMIT error of a run past its limit, a process's or its processes' `total`.
+ * @param biggest - The run's biggest process.
+ * @param total - What its processes hold.
+ * @param count - How many there are.
+ * @param limit - The run's limit.
+ * @returns MEMORY_LIMIT, or undefined within the limit.
+ */
 function limitVerdict(
   biggest: Readonly<ProcessMemory>,
   total: number,
@@ -167,6 +202,11 @@ function limitVerdict(
  * The LOW_MEMORY error of a run whose processes hold `total`, over its claim, while the machine has
  * under the limit's floor available: the run's claim let other runs start, so it is the one to
  * stop.
+ * @param biggest - The run's biggest process.
+ * @param total - What its processes hold.
+ * @param limit - The run's limit, claim and floor.
+ * @param available - Reads the bytes the machine has available.
+ * @returns LOW_MEMORY, or undefined.
  */
 function pressureVerdict(
   biggest: Readonly<ProcessMemory>,
@@ -220,7 +260,10 @@ const gpuEvery = 4
 /** The process a memory verdict's details name: the biggest, which it kills. */
 const verdictPid = z.object({ pid: z.number() })
 
-/** Kills the process a verdict names at once. */
+/**
+ * Kills the process a verdict names at once.
+ * @param error - The verdict, whose details name the process.
+ */
 function killBiggest(error: Readonly<ToolError>): void {
   try {
     process.kill(verdictPid.parse(error.details).pid, 'SIGKILL')
@@ -236,6 +279,11 @@ function killBiggest(error: Readonly<ToolError>): void {
  * processes to `exceeded` to stop the rest. It reads the machine's available memory from
  * `options.available` (availableBytes unless given); with `options.lookForGpu`, it also notes
  * whether the run holds a GPU device open, once a second.
+ * @param leader - The run's leader.
+ * @param limit - The run's limit and claim.
+ * @param exceeded - Told the run's processes once it is stopped.
+ * @param options - Whether to look for the GPU, and how to read the memory available.
+ * @returns The watch: its error, peaks and stop.
  */
 export function watchMemory(
   leader: number,

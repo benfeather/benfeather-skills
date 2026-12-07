@@ -16,6 +16,8 @@ export const elsewhere = '0:1'
 /**
  * A running job whose owner, a pid this namespace can't see, runs in another pid namespace, its
  * heartbeat fresh. Returns its ID and folder.
+ * @param ws - The checkout.
+ * @returns The job's id and folder.
  */
 export function foreignJob(ws: Readonly<Workspace>): { id: string; directory: string } {
   const job = new Job(ws, 'render', {})
@@ -27,7 +29,11 @@ export function foreignJob(ws: Readonly<Workspace>): { id: string; directory: st
   return { id: job.record.id, directory: job.directory }
 }
 
-/** Sets the heartbeat of the job in `directory` as last beaten `ageMs` ago, stamp and mtime. */
+/**
+ * Sets the heartbeat of the job in `directory` as last beaten `ageMs` ago, stamp and mtime.
+ * @param directory - The job's folder.
+ * @param ageMs - How old the beat is.
+ */
 export function beatAgo(directory: string, ageMs: number): void {
   const now = beatStamp()
   const stamp = now === null ? '' : JSON.stringify({ ...now, monotonicMs: now.monotonicMs - ageMs })
@@ -36,7 +42,11 @@ export function beatAgo(directory: string, ageMs: number): void {
   utimesSync(jobHeartbeat(directory), at, at)
 }
 
-/** What `look` sees once this process has watched the heartbeats it saw go untouched for staleMs. */
+/**
+ * What `look` sees once this process has watched the heartbeats it saw go untouched for staleMs.
+ * @param look - The look.
+ * @returns What it returns.
+ */
 export function staleLater<T>(look: () => T): T {
   const now = performance.now()
   const clock = vi.spyOn(performance, 'now').mockReturnValue(now + heartbeatTiming.staleMs + 1)

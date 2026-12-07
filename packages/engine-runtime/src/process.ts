@@ -101,7 +101,12 @@ function start(
   })
 }
 
-/** How the child ended: its exit code (1 when a signal ended it) and that signal, if one did. */
+/**
+ * How the child ended: its exit code (1 when a signal ended it) and that signal, if one did.
+ * @param child - The child.
+ * @param program - Its program, for the error should it not start.
+ * @returns Its exit code and signal.
+ */
 function ending(
   child: ChildProcess,
   program: string,
@@ -127,6 +132,16 @@ interface EndedRun {
 /**
  * The result of a run whose process has ended with `output`, or the error that stopped it: over its
  * memory limit, or aborted when the caller wants no result then.
+ * @param run - The ended run.
+ * @param run.command - Its command.
+ * @param run.options - Its options.
+ * @param run.signal - What could cancel it.
+ * @param run.control - Its control.
+ * @param ended - Its exit code and signal.
+ * @param output - Its output's tail.
+ * @param output.text - The tail's text.
+ * @param output.truncated - Whether the tail lost its start.
+ * @returns The result.
  */
 function settle(
   { command, options, signal, control }: EndedRun,
@@ -151,6 +166,9 @@ function settle(
 /**
  * Runs `command` in its own process group, its output captured and logged, stopped at its timeout,
  * its signal or its memory limit; recorded in its job when it runs in one.
+ * @param command - The command.
+ * @param options - How it runs.
+ * @returns The result.
  */
 export async function run(
   command: readonly string[],
@@ -187,11 +205,19 @@ export async function run(
   }
 }
 
-/** `text` less its ANSI colour escapes, which engines write. */
+/**
+ * `text` less its ANSI colour escapes, which engines write.
+ * @param text - The text.
+ * @returns It, less its escapes.
+ */
 // oxlint-disable-next-line no-control-regex -- the escape is the character being stripped
 const strip = (text: string): string => text.replaceAll(/\u001B\[[0-9;]*m/gu, '')
 
-/** The whole of a process's output: its log when it had one, which `output` only tails. */
+/**
+ * The whole of a process's output: its log when it had one, which `output` only tails.
+ * @param result - The process's result.
+ * @returns The output.
+ */
 export function fullOutput(result: Readonly<ProcessResult>): string {
   try {
     if (result.log !== null && result.log !== '') return strip(readFileSync(result.log, 'utf8'))
@@ -203,7 +229,11 @@ export function fullOutput(result: Readonly<ProcessResult>): string {
 
 const SHOWN_ARGUMENTS = 8
 
-/** A command's first and last arguments: the program and wrappers, then what it ran on. */
+/**
+ * A command's first and last arguments: the program and wrappers, then what it ran on.
+ * @param command - The command.
+ * @returns The shortened command.
+ */
 export function shortCommand(command: readonly string[]): string[] {
   if (command.length <= SHOWN_ARGUMENTS + 1) return [...command]
   const half = SHOWN_ARGUMENTS / 2
@@ -211,7 +241,11 @@ export function shortCommand(command: readonly string[]): string[] {
   return [...command.slice(0, half), `… ${rest} more arguments`, ...command.slice(-half)]
 }
 
-/** The result of a run that exited 0 in time, else PROCESS_FAILED or PROCESS_TIMEOUT with it. */
+/**
+ * The result of a run that exited 0 in time, else PROCESS_FAILED or PROCESS_TIMEOUT with it.
+ * @param result - The process's result.
+ * @returns The result, if it succeeded.
+ */
 export function requireSuccess(result: Readonly<ProcessResult>): ProcessResult {
   // The command is cut short: a formatter given every file in the checkout passes thousands.
   if (result.exitCode !== 0 || result.timedOut)
@@ -226,6 +260,9 @@ export function requireSuccess(result: Readonly<ProcessResult>): ProcessResult {
 /**
  * Reads a log as it grows: each call returns its text and the lines from `after` on, or from the
  * start once the log is rewritten or shorter than that.
+ * @param path - The log.
+ * @param from - The offset to read from.
+ * @returns Reads the lines written since the last read.
  */
 function logReader(path: string, from: number): () => { text: string; lines: string[] } {
   let after = from
@@ -247,6 +284,10 @@ function logReader(path: string, from: number): () => { text: string; lines: str
 /**
  * Waits for a line of the log at `path` to match `pattern`, and returns that line; fails with
  * PROCESS_ENDED once `ended` says its writer has ended, or WAIT_TIMEOUT at the deadline.
+ * @param path - The log.
+ * @param pattern - What the line must match.
+ * @param options - What ends the wait, its timeout, the offset to read from and whether the writer has ended.
+ * @returns The matching line.
  */
 export async function waitForLog(
   path: string,

@@ -7,7 +7,13 @@ import { expect, it, onTestFinished } from 'vitest'
 import { alive, parseStat, processIdentity } from '../src/process-identity.ts'
 import { onPlatform } from './platform.ts'
 
-/** A /proc/<pid>/stat line for a process named `comm`, in state `state`, started at tick `start`. */
+/**
+ * A /proc/<pid>/stat line for a process named `comm`, in state `state`, started at tick `start`.
+ * @param comm - The command name.
+ * @param state - The state.
+ * @param start - The start time.
+ * @returns The line.
+ */
 function statLine(comm: string, state: string, start: string): string {
   // Fields 4 to 21 (ppid to itrealvalue), then 22, the start time, then a few of the rest.
   const between = ['1', '2', '2', '0', '-1', ...Array.from({ length: 13 }, () => '0')]
@@ -30,7 +36,11 @@ it('reads nothing from a line with no command name, or one cut short of its star
   expect(parseStat('42 (bun) S 1 42')).toBeUndefined()
 })
 
-/** A /proc whose stat for this process says `state`, started at tick 4242. */
+/**
+ * A /proc whose stat for this process says `state`, started at tick 4242.
+ * @param state - The process's state.
+ * @returns The proc folder.
+ */
 function procWith(state: string): string {
   const proc = mkdtempSync(join(tmpdir(), 'proc-'))
   onTestFinished(() => {

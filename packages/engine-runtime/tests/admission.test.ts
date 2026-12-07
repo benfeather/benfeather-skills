@@ -22,13 +22,22 @@ import {
 /** A GPU holder record as a build before #230 read it: its slots alone. */
 const legacyRecord = z.looseObject({ slots: z.number() })
 
-/** An environment's set variables. */
+/**
+ * An environment's set variables.
+ * @param env - The environment.
+ * @returns Its set variables.
+ */
 const stringsOf = (env: Readonly<Record<string, string | undefined>>): Record<string, string> =>
   Object.fromEntries(
     Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined),
   )
 
-/** A run of one headless engine, inside `inside`. */
+/**
+ * A run of one headless engine, inside `inside`.
+ * @param inside - The caller or admission it runs inside.
+ * @param extra - Any other fields of the run.
+ * @returns The run.
+ */
 const engineRun = (inside: Run['inside'], extra: Partial<CallRun> = {}): CallRun => ({
   operation: 'test',
   engines: [headless()],
@@ -36,7 +45,12 @@ const engineRun = (inside: Run['inside'], extra: Partial<CallRun> = {}): CallRun
   ...extra,
 })
 
-/** A drawn turn on the GPU with no engine of its own, inside `inside`. */
+/**
+ * A drawn turn on the GPU with no engine of its own, inside `inside`.
+ * @param inside - The caller or admission it runs inside.
+ * @param timed - Whether it waits a bounded time.
+ * @returns The run.
+ */
 const gpuTurn = (inside: Run['inside'], timed: boolean): CallRun => ({
   operation: timed ? 'frame timing' : 'scene shot',
   render: 'gpu',

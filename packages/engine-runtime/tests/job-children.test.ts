@@ -15,7 +15,10 @@ afterEach(() => {
   for (const close of closing.splice(0)) close()
 })
 
-/** A running job in a scratch checkout, finished when the test ends. */
+/**
+ * A running job in a scratch checkout, finished when the test ends.
+ * @returns The job.
+ */
 function runningJob(): Job {
   const { ws, close } = checkout()
   const job = new Job(ws, 'render', {})
@@ -62,7 +65,11 @@ publishJobLink('inner', [])`
   expect(read.find((c) => c.pid === process.pid)?.pgid).toBe(process.pid)
 })
 
-/** A job running `sleep` in its own process group, its run settling once the group is signalled. */
+/**
+ * A job running `sleep` in its own process group, its run settling once the group is signalled.
+ * @param job - The job.
+ * @returns What settles once the run ends.
+ */
 async function sleeping(job: Job) {
   const env = { [jobVariable]: job.directory }
   const settled = Promise.allSettled([run(['sleep', '30'], { cwd: job.directory, env })])

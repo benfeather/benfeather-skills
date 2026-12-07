@@ -22,7 +22,11 @@ export type GrantedEntry = Readonly<{
 
 const granted = new WeakMap<Admission | Caller, GrantedEntry>()
 
-/** Remembers `admission` as granted, so a run nested in it finds its caller and what it covers. */
+/**
+ * Remembers `admission` as granted, so a run nested in it finds its caller and what it covers.
+ * @param admission - The admission granted.
+ * @param entry - Its caller, record and what it covers.
+ */
 export function rememberAdmission(admission: Admission, entry: GrantedEntry): void {
   granted.set(admission, entry)
 }
@@ -31,6 +35,8 @@ export function rememberAdmission(admission: Admission, entry: GrantedEntry): vo
  * The entry of `admission`, held now.
  *
  * @throws ToolError INVALID_ARGUMENT for an admission already released, or not one admit gave.
+ * @param admission - An admission admit gave.
+ * @returns Its entry.
  */
 export function heldEntry(admission: Admission): GrantedEntry {
   const entry = granted.get(admission)
@@ -44,6 +50,8 @@ export function heldEntry(admission: Admission): GrantedEntry {
  * admission its environment names (a process started inside one) covers what it can.
  *
  * @throws ToolError INVALID_ARGUMENT for an admission already released, or not one admit gave.
+ * @param inside - The admission a run nests in, or a root caller.
+ * @returns The run's caller, and the enclosing admission's record if any.
  */
 export function scopeOf(inside: Admission | Caller): Scope {
   if (!('machine' in inside)) {
@@ -53,7 +61,11 @@ export function scopeOf(inside: Admission | Caller): Scope {
   return { caller: inside, parent: liveAdmission(inside.machine.pools, inside.env) }
 }
 
-/** The refusal of a run nested in something that holds nothing. */
+/**
+ * The refusal of a run nested in something that holds nothing.
+ * @param what - What the run is nested in.
+ * @returns INVALID_ARGUMENT.
+ */
 function outside(what: string) {
   const instead = 'Admit it inside the admission its launch was given, while that launch runs.'
   return refusalError(

@@ -6,7 +6,11 @@ import { dirname } from 'node:path'
 
 import { ToolError } from './tool-error.ts'
 
-/** Writes `value` to `path` through a temporary file and a rename, so no reader sees half of it. */
+/**
+ * Writes `value` to `path` through a temporary file and a rename, so no reader sees half of it.
+ * @param path - The file.
+ * @param value - What to write, as JSON.
+ */
 export function atomicJson(path: string, value: unknown): void {
   mkdirSync(dirname(path), { recursive: true })
   const temp = `${path}.${randomUUID()}.tmp`
@@ -17,6 +21,8 @@ export function atomicJson(path: string, value: unknown): void {
 /**
  * The JSON at `path`, or INVALID_JSON naming it. Its shape is the caller's word: the runtime's own
  * records, written by atomicJson, which a caller that may meet another's narrows itself.
+ * @param path - The file.
+ * @returns The JSON, as the caller says it is.
  */
 // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- the caller names the record's shape
 export function readJson<T>(path: string): T {

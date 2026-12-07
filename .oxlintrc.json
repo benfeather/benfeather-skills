@@ -47,13 +47,6 @@
         "unicorn/new-for-builtins": "off",
         "vitest/no-conditional-in-test": "off"
       }
-    },
-    {
-      "files": ["packages/engine-runtime/**", "packages/blender-dev/**"],
-      "rules": {
-        "jsdoc/require-param": "off",
-        "jsdoc/require-returns": "off"
-      }
     }
   ],
   "jsPlugins": [

@@ -11,7 +11,10 @@ afterEach(() => {
   for (const close of cleanup.splice(0)) close()
 })
 
-/** A log path in a scratch folder, not yet written. */
+/**
+ * A log path in a scratch folder, not yet written.
+ * @returns The log's path.
+ */
 function logPath(): string {
   const f = checkout('log-follow')
   cleanup.push(f.close)

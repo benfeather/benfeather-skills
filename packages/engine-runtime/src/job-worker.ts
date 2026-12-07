@@ -23,14 +23,21 @@ export interface Started {
   readonly jobId?: string | null
 }
 
-/** Writes the marker of the job this process's worker runs, when it is a worker (markerVariable). */
+/**
+ * Writes the marker of the job this process's worker runs, when it is a worker (markerVariable).
+ * @param job - The job the worker runs.
+ */
 export function announceJob(job: Job): void {
   const marker = ownEnv()[markerVariable]
   if (marker !== undefined && marker !== '')
     atomicJson(marker, { version: 1, jobId: job.record.id, state: job.record.state })
 }
 
-/** What a worker's marker says: a running job's ID, or the error of a job that failed to start. */
+/**
+ * What a worker's marker says: a running job's ID, or the error of a job that failed to start.
+ * @param marker - The marker's path.
+ * @returns The job's ID, or the error.
+ */
 export function startedJob(marker: string): Started {
   const started = readJson<Started & { error?: Result['error'] }>(marker)
   const error = started.ok === false ? started.error : undefined
@@ -42,7 +49,12 @@ export function startedJob(marker: string): Started {
   return started
 }
 
-/** The worker's marker once it appears, or null when the worker exits or ten seconds pass. */
+/**
+ * The worker's marker once it appears, or null when the worker exits or ten seconds pass.
+ * @param marker - The marker's path.
+ * @param child - The worker.
+ * @returns What the marker says, or null.
+ */
 async function markerOf(marker: string, child: ChildProcess): Promise<Started | null> {
   for (let i = 0; i < 100; i++) {
     if (existsSync(marker)) return startedJob(marker)
@@ -66,6 +78,8 @@ export interface WorkerLaunch {
  * (`bun script REQUEST MARKER`), in the checkout's root, outside any job `env` names. Returns the
  * worker, the request's path and what its marker said within ten seconds, or null when it said
  * nothing yet.
+ * @param launch - The checkout, script, request and environment.
+ * @returns The worker, the request's path and what its marker said.
  */
 export async function launchWorker(
   launch: Readonly<WorkerLaunch>,

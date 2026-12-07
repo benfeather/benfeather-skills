@@ -13,7 +13,12 @@ import { caller, headless, scratch, type CallRun } from './admission-support.ts'
 // The cap test skips where ps reads no memory (the Nix darwin sandbox)
 const readable = memoryReadable()
 
-/** A run of one engine, capped at `limitBytes`, inside `inside`. */
+/**
+ * A run of one engine, capped at `limitBytes`, inside `inside`.
+ * @param inside - The caller or admission it runs inside.
+ * @param limitBytes - The engine's limit.
+ * @returns The run.
+ */
 const capped = (inside: CallRun['inside'], limitBytes: number): CallRun => ({
   operation: 'agent run',
   engines: [{ render: 'headless', memory: { claimBytes: 1, limitBytes, setting: 'the test' } }],
@@ -85,7 +90,10 @@ it('refuses to start a process in an admission whose launch has ended', async ()
   })
 })
 
-/** A checkout lease that counts its set-downs and take-backs. */
+/**
+ * A checkout lease that counts its set-downs and take-backs.
+ * @returns The lease, and the moves it logs.
+ */
 function countedLease(): CheckoutLease & { readonly moves: string[] } {
   const moves: string[] = []
   return {

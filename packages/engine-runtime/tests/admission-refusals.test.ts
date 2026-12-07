@@ -25,7 +25,12 @@ import {
   type CallRun,
 } from './admission-support.ts'
 
-/** A run of `engines` headless engines inside `inside`. */
+/**
+ * A run of `engines` headless engines inside `inside`.
+ * @param inside - The caller or admission it runs inside.
+ * @param engines - How many headless engines.
+ * @returns The run.
+ */
 const engineRun = (inside: Run['inside'], engines = 1): CallRun => ({
   operation: 'test',
   engines: Array.from({ length: engines }, () => headless()),
@@ -39,11 +44,21 @@ const gpu = (inside: Run['inside'], timed = false): CallRun => ({
   timed,
 })
 
-/** How many holders `ws`'s engine slot pool has. */
+/**
+ * How many holders `ws`'s engine slot pool has.
+ * @param ws - The checkout.
+ * @returns How many slots are held.
+ */
 const holding = (ws: Workspace): number =>
   readdirSync(join(poolDirectory(ws, pools()), 'holders')).length
 
-/** Runs `refused` while `holder` holds a run of `engines` of the pool, parked until it settles. */
+/**
+ * Runs `refused` while `holder` holds a run of `engines` of the pool, parked until it settles.
+ * @param ws - The checkout.
+ * @param holder - The holder's caller and its engines.
+ * @param refused - The launch to refuse.
+ * @returns What it failed with.
+ */
 async function whileHeld(
   ws: Workspace,
   holder: Readonly<{ root: Caller; engines: number }>,
@@ -64,7 +79,11 @@ async function whileHeld(
   }
 }
 
-/** What `refuse` fails with; undefined when it succeeds. */
+/**
+ * What `refuse` fails with; undefined when it succeeds.
+ * @param refuse - The launch to refuse.
+ * @returns What it failed with.
+ */
 async function failureOf(refuse: () => Promise<unknown>): Promise<unknown> {
   try {
     await refuse()

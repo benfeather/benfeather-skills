@@ -15,6 +15,8 @@ export type HeldLaunch = Readonly<{
 /**
  * Holds what `start` admits until released: `start` runs the admission (admit, or a tool's own
  * wrapper of it), handing `launch` its grant, whose promise ends at release.
+ * @param start - Runs the admission, handing `launch` its grant.
+ * @returns The grant once ready, and its release.
  */
 export function heldLaunch(
   start: (launch: (held: Admission) => Promise<void>) => Promise<unknown>,

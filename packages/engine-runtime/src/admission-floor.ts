@@ -14,7 +14,11 @@ import { sayNote } from './slots.ts'
 /** How a run meets the floor: it waited `waitedMs` for it, and whether it checks it again held. */
 export type FloorPassed = Readonly<{ waitedMs: number; recheck: boolean }>
 
-/** Waits out a dip under the memory floor, bounded, holding nothing. */
+/**
+ * Waits out a dip under the memory floor, bounded, holding nothing.
+ * @param step - The admission.
+ * @returns How long it waited, in milliseconds.
+ */
 function waitForFloor(step: AdmissionStep): Promise<number> {
   const { caller, request } = step
   return waitOutFloor(
@@ -32,7 +36,12 @@ function waitForFloor(step: AdmissionStep): Promise<number> {
   )
 }
 
-/** Fails LOW_MEMORY when the machine is under the floor now, naming the claim `run` outgrew. */
+/**
+ * Fails LOW_MEMORY when the machine is under the floor now, naming the claim `run` outgrew.
+ * @param step - The admission.
+ * @param parent - The enclosing claim's holder.
+ * @param claimBytes - What the run claims.
+ */
 function checkInsideClaim(step: AdmissionStep, parent: SlotHolder, claimBytes: number): void {
   const { caller, request } = step
   const { floor } = caller
@@ -61,6 +70,10 @@ function checkInsideClaim(step: AdmissionStep, parent: SlotHolder, claimBytes: n
  * checked again once its grants are held.
  *
  * @throws ToolError LOW_MEMORY, retryable; MEMORY_FLOOR_UNREACHABLE.
+ * @param step - The admission.
+ * @param pool - The memory pool.
+ * @param claimBytes - What the run claims.
+ * @returns What it waited, and whether to check again once its grants are held.
  */
 export async function passFloor(
   step: AdmissionStep,
@@ -73,7 +86,11 @@ export async function passFloor(
   return { waitedMs: 0, recheck: false }
 }
 
-/** Checks the floor again holding the run's grants, for a run whose floor step asks it. */
+/**
+ * Checks the floor again holding the run's grants, for a run whose floor step asks it.
+ * @param step - The admission.
+ * @param passed - What its floor step asked.
+ */
 export function recheckFloor(step: AdmissionStep, passed: FloorPassed): void {
   if (passed.recheck) assertMemoryRoom(step.caller.floor, step.caller.machine.memory)
 }

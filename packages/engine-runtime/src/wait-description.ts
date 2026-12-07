@@ -10,7 +10,12 @@ import { memoryPool } from './memory-pool.ts'
 import type { Pool } from './slot-pool.ts'
 import type { Workspace } from './workspace.ts'
 
-/** What a pool's live holders and waiters are, for a message: `X hold (3 of 8 held, ...)`. */
+/**
+ * What a pool's live holders and waiters are, for a message: `X hold (3 of 8 held, ...)`.
+ * @param ws - The checkout, against which holders' checkouts are named.
+ * @param given - The pool.
+ * @returns The text.
+ */
 function describeHeld(ws: Workspace, given: Pool): string {
   const pool = poolStatus(given)
   return `${describeHolders(
@@ -24,6 +29,10 @@ function describeHeld(ws: Workspace, given: Pool): string {
  * Why a job waits, for a message: `waiting since T for 3 engine slots, which X hold (pool of 8)`,
  * and for the GPU lease or engine memory, which Y hold, or the memory floor, while a launch of it
  * waits for that.
+ * @param ws - The checkout, against which holders' checkouts are named.
+ * @param given - The engine slots' pool.
+ * @param waiting - What the job waits for, and since when.
+ * @returns The text.
  */
 export function describeWait(
   ws: Workspace,

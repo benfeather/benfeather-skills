@@ -20,7 +20,11 @@ export type {
   StartedProcess,
 } from './admission-types.ts'
 
-/** Whether a launch's result names the process its grants pass to. */
+/**
+ * Whether a launch's result names the process its grants pass to.
+ * @param value - The launch's result.
+ * @returns Whether it names a started process.
+ */
 const isStarted = (value: unknown): value is StartedProcess =>
   typeof value === 'object' && value !== null && 'pid' in value && typeof value.pid === 'number'
 

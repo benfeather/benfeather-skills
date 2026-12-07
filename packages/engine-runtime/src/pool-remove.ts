@@ -14,6 +14,7 @@ import type { Pool } from './slot-pool.ts'
  * holder or waiter, and one a launch wrote to after the lock was given up are kept.
  *
  * @returns Whether the folder is gone.
+ * @param pool - The pool's folder, and what an unsized record judges it by.
  */
 export function removePool(pool: Pick<Pool, 'directory' | 'unsized'>): boolean {
   if (!existsSync(pool.directory)) return true

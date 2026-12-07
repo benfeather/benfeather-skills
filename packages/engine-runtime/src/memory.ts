@@ -16,7 +16,11 @@ export const gib = 2 ** 30
 /** What the machine keeps outside engine runs by default: the desktop, the tools, the rest. */
 export const memoryReserveBytes = 4 * gib
 
-/** Gigabytes, to two decimal places: a limit in tests is a fraction of one. */
+/**
+ * Gigabytes, to two decimal places: a limit in tests is a fraction of one.
+ * @param bytes - The memory.
+ * @returns The gigabytes.
+ */
 export const gigabytes = (bytes: number): number => Math.round((bytes / gib) * 100) / 100
 
 /** The headroom a learned peak is claimed with, as the scope's MemoryMax sits over the limit. */
@@ -28,6 +32,8 @@ export const claimStepGB = 0.5
 /**
  * What a process whose recent runs peaked at `peakGB` claims, in GB: that peak with peakHeadroom,
  * rounded up to claimStepGB, and at least one step.
+ * @param peakGB - The recent peak.
+ * @returns The claim.
  */
 export function learnedClaimGB(peakGB: number): number {
   // Two decimals first, so float noise (2.4 * 1.25) never rounds a step up.
@@ -65,6 +71,10 @@ export type MemoryLimitOptions = Readonly<
  * The limit of a run of `copies` processes, each held to `gb` resident, the run to their sum;
  * undefined when `gb` is 0, which turns the limit off. Each process claims its `options.claimGB`
  * (one number for all, or one a process; a positive number, at most `gb`), else the whole limit.
+ * @param gb - Each process's limit.
+ * @param copies - How many processes.
+ * @param options - Their claims, the setting's name, the tool and the floor.
+ * @returns The limit, or undefined.
  */
 export function memoryLimit(
   gb: number,
@@ -95,6 +105,8 @@ let scopeFlags: readonly string[] | null | undefined
  * (systemd 254+), else in the user manager's default one; null without systemd-run, a reachable
  * user manager or cgroup memory control. The run's environment must reach the user bus
  * (XDG_RUNTIME_DIR or DBUS_SESSION_BUS_ADDRESS), as `unshare -r` cannot: the scope goes outermost.
+ * @param env - The environment the probe runs in.
+ * @returns The flags, or null.
  */
 function systemdScope(env: Readonly<Record<string, string | undefined>>): readonly string[] | null {
   if (scopeFlags !== undefined) return scopeFlags
@@ -117,7 +129,11 @@ function systemdScope(env: Readonly<Record<string, string | undefined>>): readon
   return scopeFlags
 }
 
-/** Whether systemd backs a memory limit with a scope here, for doctor: `systemd` or `watchdog only`. */
+/**
+ * Whether systemd backs a memory limit with a scope here, for doctor: `systemd` or `watchdog only`.
+ * @param env - The environment the probe runs in.
+ * @returns The support.
+ */
 export function scopeSupport(env: Readonly<Record<string, string | undefined>>): string {
   return systemdScope(env) === null ? 'watchdog only' : 'systemd'
 }
@@ -128,6 +144,8 @@ let scopes = 0
  * The most a scope's MemoryMax may be on a machine of `ram` bytes: its RAM less the reserve (half
  * its RAM on one under twice the reserve), so a run that outgrows it is killed at its own scope,
  * not by the system's OOM killer, which may pick another agent's run.
+ * @param ram - The machine's RAM.
+ * @returns The ceiling in bytes.
  */
 export const scopeCeiling = (ram: number = totalmem()): number =>
   Math.max(ram - memoryReserveBytes, Math.round(ram / 2))
@@ -137,6 +155,10 @@ export const scopeCeiling = (ram: number = totalmem()): number =>
  * total limit, at most scopeCeiling, and which may not swap, so a run that outgrows its limit
  * faster than the watchdog looks is killed by the kernel, not left to thrash the machine. The
  * command alone where systemd cannot give one: the watchdog still stands.
+ * @param command - The command.
+ * @param limit - The run's limit, if any.
+ * @param env - The environment the probe runs in.
+ * @returns The command in its scope, or as it was.
  */
 export function memoryScope(
   command: readonly string[],
@@ -169,6 +191,9 @@ const reachedShare = 0.98
 /**
  * A failed scope's Result and MemoryPeak in bytes (undefined where this systemd keeps none), read
  * and then cleared off the user manager.
+ * @param scope - The scope's unit.
+ * @param env - The environment that reaches the user manager.
+ * @returns The result and the peak.
  */
 function endedScope(
   scope: string,
@@ -199,6 +224,10 @@ function endedScope(
  * watchdog measures; under it the machine ran out first and the system's OOM killer chose the run.
  * Without a MemoryPeak (an older systemd) the message names both. `env` is where systemctl is
  * found.
+ * @param command - The run's command, from memoryScope.
+ * @param limit - The run's limit.
+ * @param env - The environment that reaches the user manager.
+ * @returns MEMORY_LIMIT, or undefined.
  */
 export function scopeVerdict(
   command: readonly string[],
@@ -232,6 +261,8 @@ export function scopeVerdict(
  * Bytes of memory the machine can give a new run without swapping: MemAvailable on Linux (from
  * `meminfo`, /proc/meminfo), free and reclaimable pages on macOS (vm_stat), else the runtime's free
  * memory.
+ * @param meminfo - The meminfo file.
+ * @returns The bytes.
  */
 export function availableBytes(meminfo = '/proc/meminfo'): number {
   if (process.platform === 'linux') {

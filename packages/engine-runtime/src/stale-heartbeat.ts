@@ -7,7 +7,11 @@ import { statSync } from 'node:fs'
 import { heartbeatWatches as watched } from './heartbeat-watches.ts'
 import { heartbeatTiming } from './heartbeat.ts'
 
-/** The mtime of `path`, or undefined when it is missing or unreadable. */
+/**
+ * The mtime of `path`, or undefined when it is missing or unreadable.
+ * @param path - The file.
+ * @returns Its modification time, or undefined.
+ */
 function mtimeOf(path: string): number | undefined {
   try {
     return statSync(path, { throwIfNoEntry: false })?.mtimeMs
@@ -21,6 +25,9 @@ function mtimeOf(path: string): number | undefined {
  * heartbeatTiming.staleMs, `now` and the watch both on performance.now. Its first sight, or a beat
  * since, starts the watch. A missing or unreadable one (a record written before heartbeats were)
  * proves nothing, so it is never stale.
+ * @param path - The heartbeat.
+ * @param now - The time, on performance.now's clock.
+ * @returns Whether it is stale.
  */
 export function staleHeartbeat(path: string, now = performance.now()): boolean {
   const mtimeMs = mtimeOf(path)

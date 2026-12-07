@@ -21,7 +21,10 @@ afterEach(() => {
   for (const close of closing.splice(0)) close()
 })
 
-/** A scratch folder for one test. */
+/**
+ * A scratch folder for one test.
+ * @returns The folder.
+ */
 function folder(): string {
   const { ws, close } = checkout()
   closing.push(close)

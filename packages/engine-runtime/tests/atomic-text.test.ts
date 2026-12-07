@@ -20,7 +20,12 @@ afterEach(() => {
   for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true })
 })
 
-/** A file holding `before` with the mode, and an empty scratch folder beside it. */
+/**
+ * A file holding `before` with the mode, and an empty scratch folder beside it.
+ * @param mode - The file's mode.
+ * @param before - The file's text.
+ * @returns The file's path, and the temporary file a write would leave.
+ */
 function setup(mode: number, before = 'before\n') {
   const folder = mkdtempSync(join(tmpdir(), 'atomic-text-'))
   folders.push(folder)

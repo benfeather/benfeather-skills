@@ -6,6 +6,7 @@ import { clockMs } from './libc-clock.ts'
 /**
  * The milliseconds this machine has spent suspended since boot, or null off Linux or where libc's
  * clocks can't be read.
+ * @returns The milliseconds, or null.
  */
 export function sleptMs(): number | null {
   const monotonic = clockMs('monotonic')

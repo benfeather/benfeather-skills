@@ -19,7 +19,11 @@ export interface PoolStatus {
   waiting: PoolRecord[]
 }
 
-/** The pool as it stands; read-only, so a dead holder is shown stale, not removed. */
+/**
+ * The pool as it stands; read-only, so a dead holder is shown stale, not removed.
+ * @param pool - The pool.
+ * @returns Its holders, waiters, and what is held and free.
+ */
 export function poolStatus(pool: Pool): PoolStatus {
   const { directory, size, source } = pool
   const holders = readRecords(join(directory, 'holders'), pool.unsized)

@@ -21,14 +21,20 @@ afterEach(async () => {
   }
 })
 
-/** An editor, as a started holder: a process that runs until it is killed. */
+/**
+ * An editor, as a started holder: a process that runs until it is killed.
+ * @returns The game.
+ */
 function startGame(): Bun.Subprocess {
   const game = Bun.spawn(['sleep', '30'])
   games.push(game)
   return game
 }
 
-/** An editor's run: one engine, held by the process its launch starts. */
+/**
+ * An editor's run: one engine, held by the process its launch starts.
+ * @returns The run.
+ */
 const editorRun = (): Run & Readonly<{ holder: 'started' }> => ({
   operation: 'editor',
   engines: [headless()],
@@ -36,18 +42,29 @@ const editorRun = (): Run & Readonly<{ holder: 'started' }> => ({
   inside: caller(),
 })
 
-/** The folders a started holder's records live in: its slots, its memory claim, its admission. */
+/**
+ * The folders a started holder's records live in: its slots, its memory claim, its admission.
+ * @param ws - The checkout.
+ * @returns The folders.
+ */
 const folders = (ws: Workspace): string[] => [
   join(poolDirectory(ws, pools()), 'holders'),
   join(pools(), 'memory', 'holders'),
   join(pools(), 'admissions'),
 ]
 
-/** Every record file a started holder keeps. */
+/**
+ * Every record file a started holder keeps.
+ * @param ws - The checkout.
+ * @returns The record files.
+ */
 const recordFiles = (ws: Workspace): string[] =>
   folders(ws).flatMap((folder) => readdirSync(folder).map((name) => join(folder, name)))
 
-/** Rewrites each record as a process in another pid namespace recorded it, whose pid none sees. */
+/**
+ * Rewrites each record as a process in another pid namespace recorded it, whose pid none sees.
+ * @param files - The record files.
+ */
 function seenFromElsewhere(files: readonly string[]): void {
   for (const file of files) {
     const record = readJson<object>(file)

@@ -13,7 +13,11 @@ import type { OwnBudget } from './pool-budget.ts'
 import type { PoolKind } from './pool-kind.ts'
 import type { Workspace } from './workspace.ts'
 
-/** An environment variable's value, when it is set to something. */
+/**
+ * An environment variable's value, when it is set to something.
+ * @param name - The variable.
+ * @returns Its value, or undefined.
+ */
 function setting(name: string): string | undefined {
   const value = ownEnv()[name]
   return value === undefined || value === '' ? undefined : value
@@ -22,6 +26,7 @@ function setting(name: string): string | undefined {
 /**
  * Where the machine's pools live: GODOT_DEV_SLOTS_DIR, else the user's cache. The folder keeps the
  * name it had when godot-dev alone used it, so a godot-dev built before blender-dev shares it.
+ * @returns The folder.
  */
 export function poolsRoot(): string {
   return (
@@ -33,6 +38,9 @@ export function poolsRoot(): string {
 /**
  * The pool every checkout of this repository shares, keyed by the main checkout's path: the same
  * for a tool at the repository's root and one in a project subfolder of it.
+ * @param ws - The checkout.
+ * @param base - The pools folder.
+ * @returns The pool's folder.
  */
 export function poolDirectory(ws: Workspace, base: string = poolsRoot()): string {
   const main = mainCheckout(ws)
@@ -52,10 +60,18 @@ export type PoolPlace = Readonly<{
   env: Readonly<Record<string, string | undefined>>
 }>
 
-/** This process's place: poolsRoot and its own environment. */
+/**
+ * This process's place: poolsRoot and its own environment.
+ * @returns The place.
+ */
 export const here = (): PoolPlace => ({ root: poolsRoot(), env: ownEnv() })
 
-/** The pool's size and where it came from: GODOT_DEV_SLOTS, the tool's setting, or half the cores. */
+/**
+ * The pool's size and where it came from: GODOT_DEV_SLOTS, the tool's setting, or half the cores.
+ * @param configured - The tool's setting, if any.
+ * @param env - The environment that may set GODOT_DEV_SLOTS.
+ * @returns The size and its source.
+ */
 export function poolSize(
   configured?: Readonly<SizeSetting>,
   env: PoolPlace['env'] = ownEnv(),
@@ -109,6 +125,10 @@ export interface Pool {
  * The repository's engine slot pool, which every checkout and every tool shares: each headless
  * Godot or Blender process takes a slot. Its size is `configured`, the calling tool's setting,
  * unless GODOT_DEV_SLOTS overrides it; each caller admits by its own size.
+ * @param ws - The checkout.
+ * @param configured - The tool's setting, if any.
+ * @param place - The pools folder and the environment.
+ * @returns The pool.
  */
 export function repositoryPool(
   ws: Workspace,

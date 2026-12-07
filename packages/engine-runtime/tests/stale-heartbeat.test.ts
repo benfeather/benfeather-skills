@@ -14,7 +14,11 @@ afterEach(() => {
   for (const path of made.splice(0)) rmSync(path, { recursive: true, force: true })
 })
 
-/** A heartbeat file last touched `ageMs` ago by the wall clock. */
+/**
+ * A heartbeat file last touched `ageMs` ago by the wall clock.
+ * @param ageMs - How old it is.
+ * @returns Its path.
+ */
 function beatFile(ageMs: number): string {
   const directory = mkdtempSync(join(tmpdir(), 'stale-heartbeat-'))
   made.push(directory)
@@ -29,7 +33,10 @@ function touch(file: string, ageMs: number): void {
   utimesSync(file, at, at)
 }
 
-/** A performance.now reading staleMs and a little longer ago. */
+/**
+ * A performance.now reading staleMs and a little longer ago.
+ * @returns The time.
+ */
 const longAgo = () => performance.now() - heartbeatTiming.staleMs - 1
 
 it('a heartbeat old by the wall clock is not stale at first sight: a suspend stops its beat too', () => {

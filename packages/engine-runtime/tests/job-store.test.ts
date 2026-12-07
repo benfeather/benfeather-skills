@@ -24,7 +24,11 @@ function scratch() {
   return ws
 }
 
-/** A worktree of `main`'s checkout, inside it. */
+/**
+ * A worktree of `main`'s checkout, inside it.
+ * @param main - The main checkout.
+ * @returns The worktree.
+ */
 function worktreeOf(main: Workspace): Workspace {
   const root = join(main.root, 'worktree')
   return { ...main, root, isWorktree: true, state: join(root, '.tmp/engine-runtime') }

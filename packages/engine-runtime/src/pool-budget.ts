@@ -20,6 +20,10 @@ const differs = (a: Budget, b: Budget): boolean =>
  * The budget a launch admits by, read under the pool's lock: the one it joined the queue by while
  * it waits; else, when it sets none of its own, its live holders' and waiters'; else its own, which
  * fails BUDGET_CONFLICT (retryable) when theirs differs, so every run at once shares one budget.
+ * @param entry - The launch: its pool's measure, checkout, own budget and whether it waits.
+ * @param me - The launch's record.
+ * @param others - The pool's other live records.
+ * @returns The budget.
  */
 export function settleBudget(
   entry: Readonly<Measure & { ws: Workspace; own: OwnBudget; waiting: boolean }>,

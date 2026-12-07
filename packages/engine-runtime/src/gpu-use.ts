@@ -6,7 +6,12 @@ import { readdirSync, readlinkSync } from 'node:fs'
 
 const gpuDevice = /^\/dev\/(?:nvidia\d|dri\/renderD\d|kfd$)/u
 
-/** Whether any of `pids` holds a GPU device open, as `proc` (/proc) shows; false where it can't tell. */
+/**
+ * Whether any of `pids` holds a GPU device open, as `proc` (/proc) shows; false where it can't tell.
+ * @param pids - The processes.
+ * @param proc - The proc filesystem.
+ * @returns Whether one holds a GPU.
+ */
 export function holdsGpu(pids: readonly number[], proc = '/proc'): boolean {
   if (process.platform !== 'linux') return false
   return pids.some((pid) => {

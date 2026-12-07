@@ -21,7 +21,10 @@ afterEach(() => {
   for (const close of closing.splice(0)) close()
 })
 
-/** A checkout closed after the test. */
+/**
+ * A checkout closed after the test.
+ * @returns The checkout.
+ */
 function repo() {
   const made = checkout()
   closing.push(made.close)
@@ -31,6 +34,11 @@ function repo() {
 /**
  * An engine claiming `gb` held until released, judged by `budget` gigabytes (unset: none of its
  * own), waiting `waitMs`.
+ * @param ws - The checkout.
+ * @param gb - The engine's claim, in GB.
+ * @param budget - The memory budget, if one is set.
+ * @param waitMs - Its wait's limit.
+ * @returns The holding.
  */
 function claim(ws: ReturnType<typeof repo>, gb: number, budget?: string, waitMs = 0): Holding {
   const env = budget === undefined ? {} : { GODOT_DEV_MEMORY_BUDGET_GB: budget }
@@ -38,7 +46,13 @@ function claim(ws: ReturnType<typeof repo>, gb: number, budget?: string, waitMs 
   return admitHeld(ws, rootRun('scenario run', [headless(gb)], root))
 }
 
-/** `claim`'s admission once granted, and its release. */
+/**
+ * `claim`'s admission once granted, and its release.
+ * @param ws - The checkout.
+ * @param gb - The engine's claim, in GB.
+ * @param budget - The memory budget, if one is set.
+ * @returns The holding, granted.
+ */
 async function hold(ws: ReturnType<typeof repo>, gb: number, budget?: string) {
   const holding = claim(ws, gb, budget)
   const held: Admission = await holding.ready

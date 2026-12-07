@@ -8,7 +8,11 @@ import { runMemory, watchMemory } from '../src/memory-watch.ts'
 import { checkout } from './fixtures.ts'
 import { onPlatform } from './platform.ts'
 
-/** A process folder as Linux's /proc keeps one: each process's stat, status and cmdline. */
+/**
+ * A process folder as Linux's /proc keeps one: each process's stat, status and cmdline.
+ * @param root - The folder to make it in.
+ * @returns The proc folder.
+ */
 function procFolder(root: string): string {
   const proc = join(root, 'proc')
   const add = (pid: number, files: Readonly<Record<string, string>>) => {

@@ -7,7 +7,11 @@ import { beatStamp, parseStamp, type BeatStamp } from './beat-stamp.ts'
 import { heartbeatTiming } from './heartbeat.ts'
 import { sleptMs } from './slept-ms.ts'
 
-/** The heartbeat at `path`: its mtime and its text, or undefined when it is missing or unreadable. */
+/**
+ * The heartbeat at `path`: its mtime and its text, or undefined when it is missing or unreadable.
+ * @param path - The heartbeat.
+ * @returns Its modification time and text, or undefined.
+ */
 function readBeat(path: string): { mtimeMs: number; text: string } | undefined {
   try {
     const mtimeMs = statSync(path, { throwIfNoEntry: false })?.mtimeMs
@@ -22,9 +26,11 @@ function readBeat(path: string): { mtimeMs: number; text: string } | undefined {
  * staleMs old on CLOCK_MONOTONIC, or an unstamped one whose wall-clock age, less all the time the
  * machine has slept since boot, is over staleMs. A missing file or unreadable clocks prove
  * nothing.
- *
- * @param clocks - `slept`, the time the machine has slept since boot (default sleptMs), and `now`,
- *   this moment as a beat's stamp (default beatStamp).
+ * @param path - The heartbeat.
+ * @param clocks - The machine's clocks.
+ * @param clocks.slept - The time the machine has slept since boot (default sleptMs).
+ * @param clocks.now - This moment as a beat's stamp (default beatStamp).
+ * @returns Whether it reads stale.
  */
 export function staleOnSight(
   path: string,

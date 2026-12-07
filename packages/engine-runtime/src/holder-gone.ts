@@ -11,6 +11,11 @@ import { staleOnSight } from './stale-on-sight.ts'
  * with its command) is judged by the file `heartbeat` it touches as it holds, once watched stale
  * (staleHeartbeat), or, for a reader that looks only once (`glance`), also once stale at one look
  * (staleOnSight); a record with none, written before heartbeats were, never reads dead from there.
+ * @param heartbeat - The holder's heartbeat file.
+ * @param holder - The holder's pid, identity and namespace.
+ * @param options - How the reader looks.
+ * @param options.glance - Whether it looks only once.
+ * @returns Whether the holder has died.
  */
 export function holderGone(
   heartbeat: string,

@@ -8,7 +8,11 @@ import { darwinAvailableBytes, vmStatAvailableBytes } from '../src/vm-stat.ts'
 
 const recorded = readFileSync(new URL('fixtures/vm-stat-arm64.txt', import.meta.url), 'utf8')
 
-/** The count on the recorded output's line `Pages <name>:`. */
+/**
+ * The count on the recorded output's line `Pages <name>:`.
+ * @param name - The count's name.
+ * @returns The page count.
+ */
 const pages = (name: string): number =>
   Number(new RegExp(`^Pages ${name}:\\s+(\\d+)`, 'mu').exec(recorded)?.[1])
 

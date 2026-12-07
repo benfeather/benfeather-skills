@@ -27,7 +27,10 @@ afterEach(() => {
   for (const close of closing.splice(0)) close()
 })
 
-/** A checkout's engine slot pool, closed after the test. */
+/**
+ * A checkout's engine slot pool, closed after the test.
+ * @returns The checkout and its pool.
+ */
 function pool() {
   const made = checkout()
   closing.push(made.close)

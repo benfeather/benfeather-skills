@@ -38,14 +38,21 @@ function runGit(root: string, args: readonly string[], env: Readonly<Record<stri
   return proc.stdout.toString().trim()
 }
 
-/** A folder that is no git checkout, removed after the test. */
+/**
+ * A folder that is no git checkout, removed after the test.
+ * @returns The folder's workspace.
+ */
 export function plainFolder(): Workspace {
   const made = checkout('plain')
   closers.push(made.close)
   return made.ws
 }
 
-/** A repository on `main` whose first commit holds `files`, removed after the test. */
+/**
+ * A repository on `main` whose first commit holds `files`, removed after the test.
+ * @param files - The first commit's files, by path.
+ * @returns The repository.
+ */
 export function repo(files?: Readonly<Record<string, string>>): Repo {
   const made = checkout('git')
   closers.push(made.close)
@@ -83,13 +90,22 @@ export function repo(files?: Readonly<Record<string, string>>): Repo {
   }
 }
 
-/** The workspace of the repository's folder at `path`, its git facts as git gives them. */
+/**
+ * The workspace of the repository's folder at `path`, its git facts as git gives them.
+ * @param r - The repository.
+ * @param path - The folder, relative to the repository's root.
+ * @returns The folder's workspace.
+ */
 export function folderOf(r: Repo, path: string): Workspace {
   const root = join(r.ws.root, path)
   return { ...r.ws, root, ...gitPlace(root) }
 }
 
-/** The ToolError `act` throws; fails the test when it throws none. */
+/**
+ * The ToolError `act` throws; fails the test when it throws none.
+ * @param act - What should throw.
+ * @returns The ToolError it threw.
+ */
 export function refusal(act: () => unknown): ToolError {
   try {
     act()

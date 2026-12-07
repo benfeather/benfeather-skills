@@ -6,7 +6,11 @@ import { alive, processIdentity } from './process-identity.ts'
 
 const parentPollMs = 250
 
-/** Aborts `controller` once the process that started this one exits; returns the stop. */
+/**
+ * Aborts `controller` once the process that started this one exits; returns the stop.
+ * @param controller - The controller to abort.
+ * @returns The watch's stop.
+ */
 function abortWithParent(controller: AbortController): () => void {
   const parent = process.ppid
   // The identity tells a reused pid from the parent.
@@ -25,6 +29,8 @@ function abortWithParent(controller: AbortController): () => void {
  * A run's cancellation: SIGTERM, SIGINT and SIGHUP abort it, and with `withParent` so does the end
  * of the process that started this one (git, for a commit hook that execs the tool). Call the
  * returned stop when the run ends.
+ * @param withParent - Whether the parent's exit cancels the run too.
+ * @returns The run's signal, and the stop that removes its handlers.
  */
 export function runCancellation(withParent = false): { signal: AbortSignal; stop: () => void } {
   const controller = new AbortController()

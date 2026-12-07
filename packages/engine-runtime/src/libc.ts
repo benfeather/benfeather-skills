@@ -5,7 +5,11 @@ import { dlopen, ptr } from 'bun:ffi'
 /** A libc clock by its id, read in milliseconds; null where libc can't read it. */
 export type Clock = (clock: number) => number | null
 
-/** The clock_gettime of the libc at `library`, or null where it can't be loaded. */
+/**
+ * The clock_gettime of the libc at `library`, or null where it can't be loaded.
+ * @param library - The libc's path.
+ * @returns The clock, or null.
+ */
 export function libcClock(library: string): Clock | null {
   try {
     const { symbols } = dlopen(library, {

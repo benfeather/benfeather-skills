@@ -72,22 +72,37 @@ export interface FloorWaiting {
   readonly availableGB?: number
 }
 
-/** Writes a job's record to its folder, and the link its artifacts are found by. */
+/**
+ * Writes a job's record to its folder, and the link its artifacts are found by.
+ * @param directory - The job's folder.
+ * @param record - Its record.
+ */
 export function saveJob(directory: string, record: Readonly<JobRecord>): void {
   atomicJson(join(directory, 'job.json'), record)
   publishJobLink(record.id, record.artifacts)
 }
 
-/** Whether a job has yet to finish: queued for the checkout lease, or running. */
+/**
+ * Whether a job has yet to finish: queued for the checkout lease, or running.
+ * @param job - The job, by its state.
+ * @returns Whether it is queued or running.
+ */
 export const unsettled = (job: Readonly<Pick<JobRecord, 'state'>>): boolean =>
   job.state === 'queued' || job.state === 'running'
 
-/** The main checkout's jobs folder, which keeps the jobs of worktrees since removed. */
+/**
+ * The main checkout's jobs folder, which keeps the jobs of worktrees since removed.
+ * @param ws - The checkout.
+ * @returns The folder.
+ */
 const mainJobs = (ws: Workspace) => join(ws.mainRoot, relative(ws.root, ws.state), 'jobs')
 
 /**
  * A job's folder: this checkout's, or in a worktree the main checkout's when only it has the job,
  * as for a job adopted from a worktree since removed.
+ * @param ws - The checkout.
+ * @param id - The job's ID.
+ * @returns The folder.
  */
 export function jobDirectory(ws: Workspace, id: string): string {
   const own = join(ws.state, 'jobs', id)
@@ -96,7 +111,12 @@ export function jobDirectory(ws: Workspace, id: string): string {
   return existsSync(join(main, 'job.json')) ? main : own
 }
 
-/** The process groups a job started, with any nested jobs they registered. */
+/**
+ * The process groups a job started, with any nested jobs they registered.
+ * @param ws - The checkout.
+ * @param id - The job's ID.
+ * @returns Its children.
+ */
 export function jobChildren(ws: Workspace, id: string): ChildRecord[] {
   return readJobChildren(jobDirectory(ws, id))
 }
@@ -105,6 +125,9 @@ export function jobChildren(ws: Workspace, id: string): ChildRecord[] {
  * The job `id`'s record; one whose owner died unsettled (ownerGone, at a glance) reads interrupted,
  * and its copies are reaped. An owner saves its last record before it exits, so the record is read
  * again once the owner is seen gone: one that settled in between keeps its state and result.
+ * @param ws - The checkout.
+ * @param id - The job's ID.
+ * @returns The record.
  */
 export function inspectJob(ws: Workspace, id: string): JobRecord {
   if (!/^[a-zA-Z0-9_.-]+$/u.test(id)) throw new ToolError('INVALID_JOB_ID', 'Invalid job ID.')
@@ -139,6 +162,11 @@ export const JOB_POLL_MS = 2_000
  * live memory claim (the admission DEV_RUNTIME_ADMISSION names holds one), an unsettled one fails
  * RESOURCE_BUSY (retryable) rather than wait, since the job may be queued for the very memory the
  * waiter holds.
+ * @param ws - The checkout.
+ * @param id - The job's ID.
+ * @param timeoutMs - How long to wait.
+ * @param signal - What ends the wait early.
+ * @returns The record, settled or as it stands at the deadline.
  */
 export async function settledJob(
   ws: Workspace,
@@ -164,7 +192,11 @@ export async function settledJob(
   return job
 }
 
-/** The checkout's jobs, newest first. */
+/**
+ * The checkout's jobs, newest first.
+ * @param ws - The checkout.
+ * @returns Its jobs' records.
+ */
 export function listJobs(ws: Workspace): JobRecord[] {
   const path = join(ws.state, 'jobs')
   if (!existsSync(path)) return []

@@ -8,7 +8,11 @@ import { detailsObject, ToolError } from './tool-error.ts'
 
 type Stop = (kind?: NodeJS.Signals) => void
 
-/** Sends `signal` to the child's process group (the child alone on Windows); quiet once it is gone. */
+/**
+ * Sends `signal` to the child's process group (the child alone on Windows); quiet once it is gone.
+ * @param child - The group's leader.
+ * @param signal - The signal.
+ */
 export function stopGroup(child: ChildProcess, signal: NodeJS.Signals = 'SIGTERM'): void {
   // No pid (a start that failed) names no group, and 0 would name this process's own.
   const pid = child.pid ?? 0
@@ -20,7 +24,11 @@ export function stopGroup(child: ChildProcess, signal: NodeJS.Signals = 'SIGTERM
   }
 }
 
-/** Signals each of `processes`, which may lead groups of their own, as a scenario's copies do. */
+/**
+ * Signals each of `processes`, which may lead groups of their own, as a scenario's copies do.
+ * @param processes - The processes.
+ * @param signal - The signal.
+ */
 function signalEach(processes: readonly ProcessMemory[], signal: NodeJS.Signals): void {
   for (const { pid } of processes)
     try {
@@ -33,6 +41,10 @@ function signalEach(processes: readonly ProcessMemory[], signal: NodeJS.Signals)
 /**
  * Watches the child's memory when the run has a limit: past it, the watchdog has killed its biggest
  * process, and the rest of its group and descendants are stopped as at a timeout.
+ * @param child - The run's leader.
+ * @param options - The run's options, which may set its memory limit.
+ * @param stop - Stops the run.
+ * @returns The watch, or undefined with no limit.
  */
 function monitorMemory(
   child: ChildProcess,
@@ -58,6 +70,11 @@ function monitorMemory(
  * The MEMORY_LIMIT error of a run that exited `code` past its limit, stopped by the watchdog or by
  * the kernel at its systemd scope's MemoryMax; or the watchdog's LOW_MEMORY of a run past its claim
  * under the machine's floor.
+ * @param child - The run's leader.
+ * @param options - The run's options, which may set its memory limit.
+ * @param watch - The run's memory watch, if any.
+ * @param code - The run's exit code.
+ * @returns MEMORY_LIMIT or LOW_MEMORY, or undefined.
  */
 function overMemory(
   child: ChildProcess,
@@ -121,6 +138,10 @@ export interface ProcessControl {
  * Stops a running child's group when `signal` aborts, its log matches the fail pattern, its time
  * runs out or its processes outgrow their memory limit, then kills what is left after the grace.
  * Dispose of it once the child has exited.
+ * @param child - The run's leader.
+ * @param options - The run's options.
+ * @param signal - What cancels the run, if anything.
+ * @returns The run's control.
  */
 export function controlProcess(
   child: ChildProcess,

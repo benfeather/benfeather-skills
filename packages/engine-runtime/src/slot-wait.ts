@@ -34,7 +34,12 @@ const sayEveryMs = 60_000
  */
 export type WaitClock = Readonly<{ seen: string | undefined; deadline: number; cap: number }>
 
-/** The clock of a launch that starts waiting `waitMs` at `started`. */
+/**
+ * The clock of a launch that starts waiting `waitMs` at `started`.
+ * @param started - When the wait started.
+ * @param waitMs - Its limit.
+ * @returns The clock.
+ */
 export const startWait = (started: number, waitMs: number): WaitClock => ({
   seen: undefined,
   deadline: started + waitMs,
@@ -45,6 +50,11 @@ export const startWait = (started: number, waitMs: number): WaitClock => ({
  * The clock after a look at the queue at `now`: when the holders or the launches queued before it
  * changed since the last look, and its deadline has not passed, the deadline restarts `waitMs` from
  * now, never past the cap.
+ * @param clock - The clock.
+ * @param queue - The holders and the waiters ahead.
+ * @param now - The time.
+ * @param waitMs - The wait's limit.
+ * @returns The clock after the look.
  */
 export function lookAtQueue(
   clock: WaitClock,
@@ -74,10 +84,20 @@ export interface Waiter {
   readonly inClaim: boolean
 }
 
-/** Whole seconds in `ms`, rounded up, never below 0. */
+/**
+ * Whole seconds in `ms`, rounded up, never below 0.
+ * @param ms - The milliseconds.
+ * @returns The seconds.
+ */
 const seconds = (ms: number): number => Math.ceil(Math.max(0, ms) / 1000)
 
-/** How long a waiter says it will still wait, from `now`. */
+/**
+ * How long a waiter says it will still wait, from `now`.
+ * @param waiter - The waiter.
+ * @param waiter.clock - Its clock.
+ * @param now - The time.
+ * @returns The text.
+ */
 function limitAt({ clock }: Waiter, now: number): string {
   if (!Number.isFinite(clock.deadline)) return 'its turn, however long,'
   const longer =
@@ -90,7 +110,11 @@ function limitAt({ clock }: Waiter, now: number): string {
 /** What a launch with a bounded wait is told when it joins the queue. */
 const jobHint = ' A run started with job start keeps its place however long the wait.'
 
-/** Who holds the slots, by process, operation, job and checkout: a change of these is news. */
+/**
+ * Who holds the slots, by process, operation, job and checkout: a change of these is news.
+ * @param holders - The holders.
+ * @returns The key.
+ */
 const holderKey = (holders: readonly SlotHolder[]): string =>
   [...new Set(holders.map((h) => `${h.pid}|${h.operation}|${h.job ?? ''}|${h.checkout}`))]
     .toSorted()
@@ -114,6 +138,8 @@ export type WaitReporter = (
  * it will wait, when it joins (with how a job waits, when its own wait is bounded) and again once a
  * minute passes or its holders change. Each goes to stderr, and to the file `log` gives (its job's
  * slot-wait log) when there is one.
+ * @param log - Reads the launch's log path, if any.
+ * @returns The reporter.
  */
 export function waitReporter(log: () => string | undefined): WaitReporter {
   let last: { readonly at: number; readonly who: string } | undefined
@@ -128,7 +154,11 @@ export function waitReporter(log: () => string | undefined): WaitReporter {
   }
 }
 
-/** Says `notice` on stderr, and in the log `file` when there is one, as wait notices are said. */
+/**
+ * Says `notice` on stderr, and in the log `file` when there is one, as wait notices are said.
+ * @param file - The log, or undefined for stderr.
+ * @param notice - The notice.
+ */
 export function sayTo(file: string | undefined, notice: string): void {
   // oxlint-disable-next-line eslint/no-console -- a wait notice goes to stderr, which callers and tests read
   console.error(notice)
@@ -140,6 +170,10 @@ export function sayTo(file: string | undefined, notice: string): void {
 /**
  * Fails the launch RESOURCE_BUSY, naming the holders and how to wait its turn, once its deadline
  * has passed.
+ * @param waiter - The waiter.
+ * @param holders - The pool's holders.
+ * @param ahead - The waiters ahead of it.
+ * @param waited - The time, and how long it has waited.
  */
 export function giveUpIfLate(
   waiter: Waiter,
@@ -150,14 +184,29 @@ export function giveUpIfLate(
   if (waited.now >= waiter.clock.deadline) throw gaveUp(waiter, holders, ahead, waited)
 }
 
-/** Why a launch's wait ran out at `now`: its whole limit, or a queue that stood still. */
+/**
+ * Why a launch's wait ran out at `now`: its whole limit, or a queue that stood still.
+ * @param waiter - The waiter.
+ * @param waiter.clock - Its clock.
+ * @param waiter.waitMs - Its wait's limit.
+ * @param waiter.inClaim - Whether it runs inside an engine's memory claim.
+ * @param now - The time.
+ * @returns The text.
+ */
 function ranOut({ clock, waitMs, inClaim }: Waiter, now: number): string {
   if (inClaim || waitMs === 0) return ''
   if (now >= clock.cap) return ', the longest it waits however the queue moves'
   return `; the queue had not moved for ${seconds(waitMs)} s`
 }
 
-/** The RESOURCE_BUSY of a launch whose wait ran out, naming the holders and how to wait its turn. */
+/**
+ * The RESOURCE_BUSY of a launch whose wait ran out, naming the holders and how to wait its turn.
+ * @param waiter - The waiter.
+ * @param holders - The pool's holders.
+ * @param ahead - The waiters ahead of it.
+ * @param waited - The time, and how long it has waited.
+ * @returns RESOURCE_BUSY.
+ */
 function gaveUp(
   waiter: Waiter,
   holders: readonly SlotHolder[],

@@ -14,7 +14,10 @@ afterEach(() => {
   for (const close of closing.splice(0)) close()
 })
 
-/** A wrapper job this process runs, unsettled, and its folder. */
+/**
+ * A wrapper job this process runs, unsettled, and its folder.
+ * @returns The job.
+ */
 function wrapper(): Job {
   const { ws, close } = checkout()
   const job = new Job(ws, 'network run', {})
@@ -60,7 +63,11 @@ it('a wrapper whose owner, in another pid namespace, stopped its heartbeat has e
   expect(staleLater(ended)).toBe(true)
 })
 
-/** Replaces the job's record with `text`, a new file renamed into place as a writer does. */
+/**
+ * Replaces the job's record with `text`, a new file renamed into place as a writer does.
+ * @param job - The job.
+ * @param text - The wrapper's new text.
+ */
 function rewrite(job: Job, text: string): void {
   const path = join(job.directory, 'job.json')
   writeFileSync(`${path}.tmp`, text)

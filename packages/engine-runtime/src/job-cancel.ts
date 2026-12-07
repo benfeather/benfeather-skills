@@ -27,7 +27,12 @@ export interface UnverifiedCancel {
 /** A cancelled job's record, and what the cancel could not confirm, when it could not. */
 export type CancelledJob = JobRecord & { readonly unverified?: UnverifiedCancel }
 
-/** What a cancel of `job` could not confirm, if anything. */
+/**
+ * What a cancel of `job` could not confirm, if anything.
+ * @param ws - The checkout the job belongs to.
+ * @param job - The job's record.
+ * @returns What could not be confirmed, or undefined.
+ */
 function unverified(ws: Workspace, job: Readonly<JobRecord>): UnverifiedCancel | undefined {
   const owner = unsettled(job) && !observable(job)
   const children = jobChildren(ws, job.id)
@@ -48,6 +53,10 @@ function unverified(ws: Workspace, job: Readonly<JobRecord>): UnverifiedCancel |
  * process can't observe is waited for at least until its heartbeat, should it have died, reads
  * stale (staleMs and a beat). A job whose owner or groups this process can't observe is left as it
  * is, saying so (unverified), for a retry.
+ * @param ws - The checkout the job belongs to.
+ * @param id - The job's ID.
+ * @param waitMs - How long its owner has to settle it.
+ * @returns The job once settled, with what could not be confirmed.
  */
 export async function cancelJob(ws: Workspace, id: string, waitMs = 10_000): Promise<CancelledJob> {
   const job = inspectJob(ws, id)

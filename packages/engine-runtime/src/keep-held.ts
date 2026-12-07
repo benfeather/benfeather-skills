@@ -40,6 +40,9 @@ rm -f -- "$@"
  * Starts the keeper of `records`, held by the started process `pid`: it beats them every `beatMs`
  * while that process runs and removes them once it has exited. It runs detached, holding none of
  * this process's output, so it outlives this process and its process group.
+ * @param pid - The started process.
+ * @param records - The records it holds.
+ * @param beatMs - How often to beat them.
  */
 export function keepHeld(pid: number, records: readonly string[], beatMs: number): void {
   if (records.length === 0) return

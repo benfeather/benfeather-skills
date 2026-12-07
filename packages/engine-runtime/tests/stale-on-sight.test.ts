@@ -12,7 +12,12 @@ afterEach(() => {
   for (const path of made.splice(0)) rmSync(path, { recursive: true, force: true })
 })
 
-/** A heartbeat file holding `text`, last touched `ageMs` ago. */
+/**
+ * A heartbeat file holding `text`, last touched `ageMs` ago.
+ * @param ageMs - How old it is.
+ * @param text - Its text.
+ * @returns Its path.
+ */
 function beatFile(ageMs: number, text = ''): string {
   const root = mkdtempSync(join(tmpdir(), 'stale-on-sight-'))
   made.push(root)
@@ -36,9 +41,18 @@ it('a missing heartbeat, or a machine whose sleep is unknown, proves nothing', (
   expect(staleOnSight(beatFile(10 * 60_000), { slept: () => null })).toBe(false)
 })
 
-/** A beat stamped on this boot at monotonic time `monotonicMs`. */
+/**
+ * A beat stamped on this boot at monotonic time `monotonicMs`.
+ * @param monotonicMs - The stamp's monotonic time.
+ * @param boot - The stamp's boot.
+ * @returns The stamp's text.
+ */
 const stamp = (monotonicMs: number, boot = 'this boot') => JSON.stringify({ boot, monotonicMs })
-/** The clocks of a reader on this boot at monotonic time `monotonicMs`. */
+/**
+ * The clocks of a reader on this boot at monotonic time `monotonicMs`.
+ * @param monotonicMs - The reader's monotonic time.
+ * @returns The reader's clock.
+ */
 const readerAt = (monotonicMs: number) => () => ({ boot: 'this boot', monotonicMs })
 
 it('a stamped beat older than staleMs in monotonic time reads stale, however long the machine slept before it', () => {

@@ -9,7 +9,11 @@ import { readRecord } from './read-record.ts'
 import { reapRecord } from './reap-record.ts'
 import type { SlotHolder } from './slot-holder.ts'
 
-/** Whether the file at `path` has stood past the 5 s a record may take to be written whole. */
+/**
+ * Whether the file at `path` has stood past the 5 s a record may take to be written whole.
+ * @param path - The file.
+ * @returns Whether it is old.
+ */
 function isOld(path: string): boolean {
   try {
     return Date.now() - statSync(path).mtimeMs > 5000
@@ -24,6 +28,9 @@ function isOld(path: string): boolean {
  *
  * @param directory - The folder of records (a pool's `holders` or `waiting`).
  * @param unsized - The size a record that names none judged its pool by (Pool.unsized), if any.
+ * @param directory - The pool's folder.
+ * @param unsized - What an unsized record judges the pool by, if anything.
+ * @returns The live holders.
  */
 export function reap(directory: string, unsized?: number): SlotHolder[] {
   mkdirSync(directory, { recursive: true })

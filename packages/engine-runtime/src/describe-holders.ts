@@ -16,7 +16,14 @@ type HolderGroup = Readonly<{
   label: (since: string) => string
 }>
 
-/** `group` with `holder`'s grant added: its amount and limit summed, the earlier since kept. */
+/**
+ * `group` with `holder`'s grant added: its amount and limit summed, the earlier since kept.
+ * @param group - The group so far, if any.
+ * @param holder - The holder to add.
+ * @param measure - The pool's size and how it writes an amount.
+ * @param label - The group's label.
+ * @returns The group with the holder in it.
+ */
 function joinGroup(
   group: HolderGroup | undefined,
   holder: SlotHolder,
@@ -32,13 +39,22 @@ function joinGroup(
   }
 }
 
-/** A group as describeHolders writes it: `<label>: 9 GB (limit 24 GB)`. */
+/**
+ * A group as describeHolders writes it: `<label>: 9 GB (limit 24 GB)`.
+ * @param g - The group.
+ * @param measure - The pool's size and how it writes an amount.
+ * @returns The text.
+ */
 const groupText = (g: HolderGroup, measure: Measure): string =>
   `${g.label(g.since)}: ${measure.amount(g.slots)}${g.limit === undefined ? '' : ` (limit ${measure.amount(g.limit)})`}`
 
 /**
  * Who holds the pool, one entry a process and job, since its first grant: `verify (job ID, pid 42,
  * since T) in the main checkout: 4`, or `: 6 GB (limit 8 GB)` of memory.
+ * @param ws - The checkout, against which holders' checkouts are named.
+ * @param holders - The pool's holders.
+ * @param measure - The pool's size and how it writes an amount.
+ * @returns The description.
  */
 export function describeHolders(
   ws: Workspace,

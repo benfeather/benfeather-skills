@@ -28,6 +28,9 @@ afterEach(() => {
 /**
  * A checkout and its pool of `slots`, closed after the test, and what the waiters say; the clocks
  * faked unless `realClock`.
+ * @param slots - The pool's size.
+ * @param realClock - Whether it keeps the real clock.
+ * @returns The checkout, its pool, and the notices each operation was given.
  */
 function setup(slots: number, realClock = false) {
   const made = checkout()
@@ -43,7 +46,13 @@ function setup(slots: number, realClock = false) {
   }
 }
 
-/** A root caller of a pool of `slots`, waiting `waitMs` (else as its environment says). */
+/**
+ * A root caller of a pool of `slots`, waiting `waitMs` (else as its environment says).
+ * @param slots - The pool's size.
+ * @param waitMs - Its wait's limit, if any.
+ * @param env - The rest of its environment.
+ * @returns The caller.
+ */
 const root = (
   slots: number,
   waitMs: number | undefined,
@@ -53,7 +62,13 @@ const root = (
   env: { GODOT_DEV_GPU_SLOTS: '2', GODOT_DEV_MEMORY_BUDGET_GB: '8', ...env },
 })
 
-/** `operation`'s run of `count` engines in a pool of `slots`, waiting `waitMs`. */
+/**
+ * `operation`'s run of `count` engines in a pool of `slots`, waiting `waitMs`.
+ * @param operation - The run's operation.
+ * @param count - How many engines.
+ * @param inside - The caller.
+ * @returns The run.
+ */
 const engines = (operation: string, count: number, inside: Caller): CallRun =>
   rootRun(
     operation,
@@ -61,14 +76,23 @@ const engines = (operation: string, count: number, inside: Caller): CallRun =>
     inside,
   )
 
-/** Holds `run` in `ws` once granted. */
+/**
+ * Holds `run` in `ws` once granted.
+ * @param ws - The checkout.
+ * @param run - The run.
+ * @returns The holding, granted.
+ */
 async function held(ws: Workspace, run: CallRun): Promise<Holding> {
   const holding = hold(ws, run)
   await holding.ready
   return holding
 }
 
-/** The seconds a notice says the launch will still wait. */
+/**
+ * The seconds a notice says the launch will still wait.
+ * @param notice - The notice.
+ * @returns The seconds.
+ */
 const secondsLeft = (notice: string | undefined): number =>
   Number(/up to (\d+) s more/u.exec(notice ?? '')?.[1])
 
@@ -76,7 +100,11 @@ const later = (ms: number): void => {
   vi.advanceTimersByTime(ms)
 }
 
-/** What a promise settles to: its value, or the error it rejects with. */
+/**
+ * What a promise settles to: its value, or the error it rejects with.
+ * @param promise - The promise.
+ * @returns What it settled with.
+ */
 const settled = async (promise: Promise<unknown>): Promise<unknown> => {
   try {
     return await promise
@@ -139,6 +167,8 @@ it('a foreground launch fails RESOURCE_BUSY at its limit, naming the holders, an
 /**
  * A pool of one slot held by `first`, with `second` queued behind it, then `third` waiting
  * `waitMs`.
+ * @param waitMs - The third's wait's limit.
+ * @returns The queue's notices, its second and third waiters, the third's outcome, and what moves the queue.
  */
 async function queueOfThree(waitMs: number) {
   const made = setup(1)

@@ -7,7 +7,12 @@ import { join, relative, resolve } from 'node:path'
 import { cleanEnv } from './git.ts'
 import type { Workspace } from './workspace.ts'
 
-/** Git's trimmed output for `args` in `cwd`, or null when it fails. */
+/**
+ * Git's trimmed output for `args` in `cwd`, or null when it fails.
+ * @param cwd - The folder git runs in.
+ * @param args - Git's arguments.
+ * @returns The output, or null.
+ */
 function gitIn(cwd: string, args: readonly string[]): string | null {
   const proc = Bun.spawnSync(['git', ...args], {
     cwd,
@@ -22,6 +27,8 @@ function gitIn(cwd: string, args: readonly string[]): string | null {
  * The git facts of the folder at `root` (a real path): the checkout that tracks it, which is the
  * folder itself or one holding it, and the folder's copy in the main checkout. A folder git doesn't
  * track (no repository, or one that ignores it) has no git root and is its own main copy.
+ * @param root - The folder's real path.
+ * @returns Its git root, common directory, main copy and whether it is in a worktree.
  */
 export function gitPlace(
   root: string,

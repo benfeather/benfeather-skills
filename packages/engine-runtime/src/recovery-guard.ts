@@ -13,7 +13,11 @@ export const abandonedMs = 5000
 /** A recovery holding its guard: whether it still does, and its release. */
 export type Recovery = Readonly<{ owns: () => boolean; leave: () => void }>
 
-/** Whether the guard has stood abandonedMs, so the recovery holding it died or stalled. */
+/**
+ * Whether the guard has stood abandonedMs, so the recovery holding it died or stalled.
+ * @param guard - The guard's folder.
+ * @returns Whether it is abandoned.
+ */
 function abandoned(guard: string): boolean {
   try {
     return Date.now() - statSync(guard).mtimeMs > abandonedMs
@@ -34,6 +38,8 @@ function tokenOf(guard: string): string | undefined {
  * Takes the recovery guard `guard`, held for moments; undefined when another recovery holds it. One
  * abandoned by a recovery that died or stalled is cleared for the next look, and the release of a
  * recovery whose guard was cleared leaves the guard another took since.
+ * @param guard - The guard's folder.
+ * @returns The recovery, or undefined.
  */
 export function enterRecovery(guard: string): Recovery | undefined {
   try {

@@ -27,6 +27,8 @@ export type PoolFolder = Readonly<{
 /**
  * The record operations of `pool`'s folder; a record without the size it judged the pool by reads
  * as judging it by Pool.unsized.
+ * @param pool - The pool's folder, and what an unsized record judges it by.
+ * @returns The operations.
  */
 export function poolFolder(pool: Pick<Pool, 'directory' | 'unsized'>): PoolFolder {
   const path = (side: RecordSide, token: string) => join(pool.directory, side, `${token}.json`)

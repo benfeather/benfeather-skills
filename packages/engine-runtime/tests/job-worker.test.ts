@@ -13,7 +13,11 @@ afterEach(() => {
   for (const close of closing.splice(0)) close()
 })
 
-/** Starts a worker whose script is `body`, run with its request and marker paths in argv. */
+/**
+ * Starts a worker whose script is `body`, run with its request and marker paths in argv.
+ * @param body - The script's body.
+ * @returns The worker, its request and how it started.
+ */
 function launch(body: string) {
   const { ws, close } = checkout()
   closing.push(close)

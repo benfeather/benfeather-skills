@@ -11,6 +11,9 @@ import { readRecord } from './read-record.ts'
 /**
  * The records in one of the pool's folders, each marked stale when its process is gone; one without
  * the size it judged the pool by judged it by `unsized`, when given (Pool.unsized).
+ * @param directory - The pool's folder.
+ * @param unsized - What an unsized record judges the pool by, if anything.
+ * @returns The records.
  */
 export function readRecords(directory: string, unsized?: number): PoolRecord[] {
   if (!existsSync(directory)) return []

@@ -4,7 +4,14 @@ import type { Scope } from './admission-scope.ts'
 import type { Run } from './admission-types.ts'
 import { refusalError } from './refusal.ts'
 
-/** The INVALID_ARGUMENT of a run whose declaration admission refuses. */
+/**
+ * The INVALID_ARGUMENT of a run whose declaration admission refuses.
+ * @param run - The run refused.
+ * @param refused - What admission refused.
+ * @param why - Why.
+ * @param instead - What to do instead.
+ * @returns INVALID_ARGUMENT.
+ */
 function invalid(run: Run, refused: string, why: string, instead: string) {
   return refusalError('INVALID_ARGUMENT', `${run.operation} ${why}. ${instead}`, {
     refused,
@@ -20,6 +27,8 @@ function invalid(run: Run, refused: string, why: string, instead: string) {
  * covers it.
  *
  * @throws ToolError INVALID_ARGUMENT naming the field to change.
+ * @param run - The run's declaration.
+ * @param scope - Its caller, and what encloses it.
  */
 export function checkRun(run: Run, scope: Scope): void {
   const bad = run.engines.find(

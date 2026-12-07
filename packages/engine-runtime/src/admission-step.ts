@@ -33,6 +33,10 @@ const playerVariable = 'DEV_RUNTIME_PLAYER'
  * without its queue moving (the caller's, else GODOT_DEV_SLOT_WAIT, else however long in a job and
  * 90 s outside one), whether it is the player's (playerVariable), and what stops it (the caller's
  * signal and the job's cancellation).
+ * @param ws - The checkout the run belongs to.
+ * @param run - The run.
+ * @param scope - Its caller, and what encloses it.
+ * @returns The admission step.
  */
 export function admissionStep(ws: Workspace, run: Run, scope: Scope): AdmissionStep {
   const { caller, parent } = scope

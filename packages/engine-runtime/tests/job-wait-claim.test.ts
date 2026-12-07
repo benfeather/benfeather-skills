@@ -16,7 +16,11 @@ afterEach(() => {
   for (const close of closing.splice(0)) close()
 })
 
-/** A checkout with a job `state` owned by this process, as a detached job's worker owns one. */
+/**
+ * A checkout with a job `state` owned by this process, as a detached job's worker owns one.
+ * @param state - The job's state.
+ * @returns The checkout.
+ */
 function withJob(state: JobRecord['state']) {
   const { ws, close } = checkout()
   closing.push(close)
@@ -42,7 +46,12 @@ function withJob(state: JobRecord['state']) {
   return ws
 }
 
-/** Runs `wait` inside an admitted engine's memory claim, as a capped test command's process does. */
+/**
+ * Runs `wait` inside an admitted engine's memory claim, as a capped test command's process does.
+ * @param ws - The checkout.
+ * @param wait - The wait.
+ * @returns What the wait returns.
+ */
 function insideClaim<T>(ws: ReturnType<typeof withJob>, wait: () => Promise<T>): Promise<T> {
   const run = {
     operation: 'test',

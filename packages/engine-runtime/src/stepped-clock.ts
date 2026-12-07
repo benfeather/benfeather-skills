@@ -5,6 +5,7 @@ import { vi } from 'vitest'
 /**
  * Fakes the clock and timers, Bun.sleep included, until the returned restore runs. Create anything
  * that keeps a real interval (a Job) before calling it.
+ * @returns Undoes the stepping.
  */
 export function steppedClock(): () => void {
   vi.useFakeTimers()

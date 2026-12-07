@@ -9,6 +9,8 @@ import { alive } from './process-identity.ts'
 /**
  * Whether the process recorded in `playing` under the pools' folder still runs: its pid, then its
  * start time in clock ticks (field 22 of /proc/<pid>/stat), which tells it from a later process.
+ * @param root - The pools folder.
+ * @returns Whether the game still runs.
  */
 export function gameOpen(root: string): boolean {
   try {

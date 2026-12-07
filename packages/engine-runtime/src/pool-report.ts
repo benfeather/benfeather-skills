@@ -22,7 +22,12 @@ export type PoolReport = Readonly<{
   waiting: readonly Readonly<Record<string, unknown>>[]
 }>
 
-/** The pool for `doctor`: its size, who holds it and who waits, by checkout, command and job. */
+/**
+ * The pool for `doctor`: its size, who holds it and who waits, by checkout, command and job.
+ * @param ws - The checkout, against which holders' checkouts are named.
+ * @param given - The pool.
+ * @returns The report.
+ */
 export function poolReport(ws: Workspace, given: Pool): PoolReport {
   const pool = poolStatus(given)
   const entry = (r: PoolRecord) => ({

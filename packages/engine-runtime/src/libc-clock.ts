@@ -10,6 +10,8 @@ let clock: Clock | null | undefined
 /**
  * The milliseconds since boot on `which` clock: CLOCK_MONOTONIC, which stops while the machine
  * sleeps, or CLOCK_BOOTTIME, which runs on. Null off Linux or where libc's clocks can't be read.
+ * @param which - The clock.
+ * @returns Its milliseconds, or null.
  */
 export function clockMs(which: keyof typeof clockIds): number | null {
   // Loaded once: a libc that can't give the clocks (null) isn't asked again. A libc that isn't

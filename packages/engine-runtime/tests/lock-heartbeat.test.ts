@@ -22,7 +22,11 @@ afterEach(() => {
   for (const path of made.splice(0)) rmSync(path, { recursive: true, force: true })
 })
 
-/** A lock directory held by an owner in another pid namespace, its owner.json `ageMs` old. */
+/**
+ * A lock directory held by an owner in another pid namespace, its owner.json `ageMs` old.
+ * @param ageMs - How old its heartbeat is.
+ * @returns The lock.
+ */
 function foreignLock(ageMs: number): string {
   const directory = join(mkdtempSync(join(tmpdir(), 'lock-heartbeat-')), 'lease')
   made.push(join(directory, '..'))
@@ -45,7 +49,10 @@ it('a lock whose holder, in another pid namespace, still beats is held', () => {
   expect(isStale(directory, readOwner(directory))).toBe(false)
 })
 
-/** A lock taken here, its owner.json, and how many ms ago it was last touched. */
+/**
+ * A lock taken here, its owner.json, and how many ms ago it was last touched.
+ * @returns The heartbeat's file, and its age.
+ */
 function heldHere(): { file: string; ageMs: () => number } {
   const directory = join(mkdtempSync(join(tmpdir(), 'lock-heartbeat-')), 'lease')
   made.push(join(directory, '..'))
@@ -54,7 +61,10 @@ function heldHere(): { file: string; ageMs: () => number } {
   return { file, ageMs: () => Date.now() - statSync(file).mtimeMs }
 }
 
-/** A lock directory not yet taken. */
+/**
+ * A lock directory not yet taken.
+ * @returns The lock.
+ */
 function lockHere(): string {
   const directory = join(mkdtempSync(join(tmpdir(), 'lock-heartbeat-')), 'lease')
   made.push(join(directory, '..'))

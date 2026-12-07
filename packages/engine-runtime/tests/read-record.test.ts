@@ -12,7 +12,11 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
 
-/** A holders folder holding one record of this live process, written with `token` as given. */
+/**
+ * A holders folder holding one record of this live process, written with `token` as given.
+ * @param token - The record's token.
+ * @returns The holders folder.
+ */
 function holdersWith(token: unknown): string {
   const root = mkdtempSync(join(tmpdir(), 'pool-record-'))
   roots.push(root)

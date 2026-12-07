@@ -13,7 +13,10 @@ afterEach(() => {
   for (const close of closing.splice(0)) close()
 })
 
-/** A scratch checkout and its engine pool of 2, with its folders made. */
+/**
+ * A scratch checkout and its engine pool of 2, with its folders made.
+ * @returns The checkout and its pool.
+ */
 function aPool() {
   const { ws, close } = checkout()
   closing.push(close)
@@ -26,7 +29,13 @@ function aPool() {
 const since = '2026-01-01T00:00:00.000Z'
 const dead = { pid: 2_147_483_647, identity: 'absent' }
 
-/** Writes `fields` as the record `token` on `side` of `directory`. */
+/**
+ * Writes `fields` as the record `token` on `side` of `directory`.
+ * @param directory - The pool's folder.
+ * @param side - Whether it holds or waits.
+ * @param token - The record's token.
+ * @param fields - The record's fields.
+ */
 function write(directory: string, side: string, token: string, fields: object): void {
   const record = {
     token,

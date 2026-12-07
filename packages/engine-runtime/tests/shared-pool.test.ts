@@ -15,28 +15,48 @@ afterEach(() => {
   for (const close of closing.splice(0)) close()
 })
 
-/** A checkout closed after the test. */
+/**
+ * A checkout closed after the test.
+ * @param name - The checkout folder's name.
+ * @returns The checkout.
+ */
 function repo(name?: string) {
   const made = checkout(name)
   closing.push(made.close)
   return made.ws
 }
 
-/** A tool's root caller sizing the pool by `source`'s two slots, waiting `waitMs`. */
+/**
+ * A tool's root caller sizing the pool by `source`'s two slots, waiting `waitMs`.
+ * @param source - Where its pool's size comes from.
+ * @param waitMs - Its wait's limit.
+ * @returns The caller.
+ */
 const tool = (source: string, waitMs = 60_000): Caller => ({
   ...caller({ rest: { waitMs } }),
   env: { GODOT_DEV_GPU_SLOTS: '2', GODOT_DEV_MEMORY_BUDGET_GB: '8' },
   slots: { slots: 2, source },
 })
 
-/** A turn on the GPU for `operation` in `inside`: the whole lease when timed. */
+/**
+ * A turn on the GPU for `operation` in `inside`: the whole lease when timed.
+ * @param operation - The run's operation.
+ * @param inside - The caller or admission it runs inside.
+ * @param timed - Whether it waits a bounded time.
+ * @returns The run.
+ */
 const gpuTurn = (operation: string, inside: CallRun['inside'], timed = false): CallRun => ({
   ...rootRun(operation, [], inside),
   render: 'gpu',
   timed,
 })
 
-/** Holds `run` in `ws` until released, once granted. */
+/**
+ * Holds `run` in `ws` until released, once granted.
+ * @param ws - The checkout.
+ * @param run - The run.
+ * @returns The holding, granted.
+ */
 async function held(ws: Workspace, run: CallRun) {
   const holding = hold(ws, run)
   await holding.ready

@@ -29,6 +29,8 @@ export interface Workspace {
 /**
  * Whether `path` lies in a folder of git's, an engine's cache, a tool's state or a dependency
  * store: never source, whatever the checkout's gitignore says.
+ * @param path - The path, relative to the checkout.
+ * @returns Whether it is private.
  */
 export function privatePath(path: string): boolean {
   return path
@@ -36,7 +38,12 @@ export function privatePath(path: string): boolean {
     .some((part) => ['.git', '.godot', '.tmp', '.fallow', 'node_modules', '.direnv'].includes(part))
 }
 
-/** The checkout's files, tracked and untracked but not ignored, under any of `prefixes`. */
+/**
+ * The checkout's files, tracked and untracked but not ignored, under any of `prefixes`.
+ * @param ws - The checkout.
+ * @param prefixes - The paths to keep to, or none for all.
+ * @returns The files.
+ */
 export function files(ws: Workspace, prefixes: readonly string[] = []): string[] {
   const ignored = privatePath
   const entries: string[] = []

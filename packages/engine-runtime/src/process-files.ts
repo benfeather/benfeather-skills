@@ -5,7 +5,11 @@ import { closeSync, mkdirSync, mkdtempSync, openSync, rmSync, writeFileSync } fr
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-/** Opens `log` to write a run's output to, its folder made first; none for no log (''). */
+/**
+ * Opens `log` to write a run's output to, its folder made first; none for no log ('').
+ * @param log - The log's path.
+ * @returns The file's descriptor, or undefined.
+ */
 export function openLog(log: string): number | undefined {
   if (log === '') return undefined
   mkdirSync(dirname(log), { recursive: true })
@@ -18,7 +22,11 @@ export interface StaticInput {
   inputFd: number
 }
 
-/** Writes `input` to a private file and opens it, as a run's stdin. */
+/**
+ * Writes `input` to a private file and opens it, as a run's stdin.
+ * @param input - The stdin's text.
+ * @returns The opened file.
+ */
 export function readInput(input: string): StaticInput {
   // Static stdin uses a file descriptor: Bun's pipe writer can return EPERM in restricted
   // Linux environments. No shell quoting or transient global input file is involved.
@@ -28,7 +36,11 @@ export function readInput(input: string): StaticInput {
   return { inputDir, inputFd: openSync(path, 'r') }
 }
 
-/** Closes a run's log and stdin, removing the stdin's folder. */
+/**
+ * Closes a run's log and stdin, removing the stdin's folder.
+ * @param fd - The log's descriptor, if the run had one.
+ * @param input - The stdin's file, if the run had one.
+ */
 export function closeFiles(fd: number | undefined, input: Readonly<StaticInput> | undefined): void {
   if (fd !== undefined) closeSync(fd)
   if (!input) return

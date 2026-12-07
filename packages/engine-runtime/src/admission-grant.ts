@@ -20,7 +20,11 @@ import { sayNote } from './slots.ts'
 /** The grants an admission took, oldest first, and its waits and notes. */
 export type Taken = Readonly<{ gpu: GpuTurn; engines: EngineGrants }>
 
-/** Every grant in order; each taken grant is given back should a later one fail. */
+/**
+ * Every grant in order; each taken grant is given back should a later one fail.
+ * @param step - The admission.
+ * @returns Each grant taken.
+ */
 export async function takeAll(step: AdmissionStep): Promise<Taken> {
   const gpu = await takeGpu(step)
   try {
@@ -31,7 +35,13 @@ export async function takeAll(step: AdmissionStep): Promise<Taken> {
   }
 }
 
-/** The grants this admission took of its own, which it releases or hands to its process. */
+/**
+ * The grants this admission took of its own, which it releases or hands to its process.
+ * @param taken - Each grant taken.
+ * @param taken.gpu - The GPU's turn.
+ * @param taken.engines - The engines' grants.
+ * @returns The grants this admission owns.
+ */
 const ownGrants = ({ gpu, engines }: Taken): PoolGrant[] =>
   [gpu.grant, engines.slots, engines.memory].filter((grant) => grant !== undefined)
 
@@ -50,11 +60,21 @@ export type Granted = Readonly<{
 /**
  * Whether the admission holds a checkout lease for what runs inside it: its caller's, except for a
  * started process, which outlives the call, or the one its enclosing admission holds.
+ * @param step - The admission.
+ * @param step.caller - Its caller, which may hold a lease.
+ * @param step.run - The run, which may start a process.
+ * @param step.parent - The enclosing admission, which may hold one.
+ * @returns Whether it holds a lease.
  */
 const holdsLease = ({ caller, run, parent }: AdmissionStep): boolean =>
   (caller.checkout !== undefined && run.holder !== 'started') || parent?.lease === true
 
-/** What the admission covers, as a process started inside it reads it back. */
+/**
+ * What the admission covers, as a process started inside it reads it back.
+ * @param step - The admission.
+ * @param taken - Its grants.
+ * @returns The record.
+ */
 function recordOf(step: AdmissionStep, taken: Taken): AdmissionRecord {
   const { run, parent } = step
   const { gpu, engines } = taken
@@ -73,13 +93,25 @@ function recordOf(step: AdmissionStep, taken: Taken): AdmissionRecord {
   }
 }
 
-/** The notes of every grant capped to its pool, as one. */
+/**
+ * The notes of every grant capped to its pool, as one.
+ * @param taken - Each grant taken.
+ * @param taken.gpu - The GPU's turn.
+ * @param taken.engines - The engines' grants.
+ * @returns The notes, or an empty string for none.
+ */
 const noteOf = ({ gpu, engines }: Taken): string =>
   [gpu.grant?.note, engines.slots?.note, engines.memory?.note]
     .filter((each) => each !== undefined)
     .join(' ')
 
-/** What the launch is given: the environment naming `record`, its grant, waits and note. */
+/**
+ * What the launch is given: the environment naming `record`, its grant, waits and note.
+ * @param step - The admission.
+ * @param taken - Its grants.
+ * @param record - Its record, which the environment names.
+ * @returns The admission.
+ */
 function admissionOf(step: AdmissionStep, taken: Taken, record: AdmissionRecord): Admission {
   const { run, caller } = step
   const note = noteOf(taken)
@@ -95,6 +127,9 @@ function admissionOf(step: AdmissionStep, taken: Taken, record: AdmissionRecord)
 /**
  * The admission a launch is given, recorded where a process started inside it finds it, its note
  * said to the caller's job log.
+ * @param step - The admission.
+ * @param taken - Its grants.
+ * @returns The admission and its release.
  */
 export function grantAdmission(step: AdmissionStep, taken: Taken): Granted {
   const { machine } = step.caller
@@ -129,6 +164,11 @@ export function grantAdmission(step: AdmissionStep, taken: Taken): Granted {
   }
 }
 
-/** `{ [key]: value }`, or nothing for an undefined value. */
+/**
+ * `{ [key]: value }`, or nothing for an undefined value.
+ * @param key - The field's name.
+ * @param value - Its value, if any.
+ * @returns The one-field object, or an empty one.
+ */
 const optional = <V>(key: string, value: V | undefined) =>
   value === undefined ? {} : { [key]: value }

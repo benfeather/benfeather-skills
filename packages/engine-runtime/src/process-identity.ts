@@ -19,6 +19,8 @@ const START_TIME_AFTER_STATE = 19
 /**
  * The state and start time in a /proc/<pid>/stat line, or undefined if it has none. The command
  * name, in parentheses, may itself hold `) `, so the last one ends it (proc(5)).
+ * @param stat - The stat line.
+ * @returns The state and start time, or undefined.
  */
 export function parseStat(stat: string): ProcessStat | undefined {
   const end = stat.lastIndexOf(') ')
@@ -29,7 +31,12 @@ export function parseStat(stat: string): ProcessStat | undefined {
   return state === undefined || startTime === undefined ? undefined : { state, startTime }
 }
 
-/** A Linux process's parsed stat in `proc`; undefined once it has exited, or off Linux. */
+/**
+ * A Linux process's parsed stat in `proc`; undefined once it has exited, or off Linux.
+ * @param pid - The process.
+ * @param proc - Where /proc is.
+ * @returns Its stat, or undefined.
+ */
 function readStat(pid: number, proc: string): ProcessStat | undefined {
   try {
     return parseStat(readFileSync(`${proc}/${pid}/stat`, 'utf8'))
@@ -41,6 +48,9 @@ function readStat(pid: number, proc: string): ProcessStat | undefined {
 /**
  * A process's start time in clock ticks (Linux), which tells it from a later one with its pid.
  * `proc` is where /proc is.
+ * @param pid - The process.
+ * @param proc - Where /proc is.
+ * @returns Its start time, or an empty string where none is read.
  */
 export function processIdentity(pid: number, proc = '/proc'): string {
   return readStat(pid, proc)?.startTime ?? String(pid)
@@ -49,6 +59,10 @@ export function processIdentity(pid: number, proc = '/proc'): string {
 /**
  * Whether `pid` runs and, given its identity, is still the process that recorded it; on Linux, not
  * a zombie, as `proc` (/proc) shows.
+ * @param pid - The process.
+ * @param identity - The identity it recorded, if any.
+ * @param proc - Where /proc is.
+ * @returns Whether it runs and is still that process.
  */
 export function alive(pid: number, identity?: string, proc = '/proc'): boolean {
   try {

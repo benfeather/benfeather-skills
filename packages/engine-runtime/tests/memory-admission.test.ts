@@ -31,32 +31,60 @@ afterEach(() => {
   for (const close of closing.splice(0)) close()
 })
 
-/** A checkout closed after the test. */
+/**
+ * A checkout closed after the test.
+ * @param name - The checkout folder's name.
+ * @returns The checkout.
+ */
 function repo(name?: string) {
   const made = checkout(name)
   closing.push(made.close)
   return made.ws
 }
 
-/** A root caller with the process's budget as it stands, slots to spare, waiting `waitMs`. */
+/**
+ * A root caller with the process's budget as it stands, slots to spare, waiting `waitMs`.
+ * @param waitMs - Its wait's limit.
+ * @returns The caller.
+ */
 const root = (waitMs = 60_000): Caller => ({
   ...caller({ rest: { waitMs } }),
   env: { ...ownEnv(), GODOT_DEV_SLOTS: '16', GODOT_DEV_GPU_SLOTS: '2' },
 })
 
-/** `copies` engines claiming `gb` each. */
+/**
+ * `copies` engines claiming `gb` each.
+ * @param gb - Each engine's claim, in GB.
+ * @param copies - How many engines.
+ * @returns The engines.
+ */
 const engines = (gb: number, copies = 1): Engine[] =>
   Array.from({ length: copies }, () => headless(gb))
 
-/** A run of `copies` engines of `gb` each for `operation`, held until released. */
+/**
+ * A run of `copies` engines of `gb` each for `operation`, held until released.
+ * @param ws - The checkout.
+ * @param gb - Each engine's claim, in GB.
+ * @param operation - The run's operation.
+ * @param copies - How many engines.
+ * @returns The holding.
+ */
 const claim = (ws: ReturnType<typeof repo>, gb: number, operation = 'test', copies = 1) =>
   hold(ws, rootRun(operation, engines(gb, copies), root()))
 
-/** A run of one `gb` engine that takes what is free or fails at once. */
+/**
+ * A run of one `gb` engine that takes what is free or fails at once.
+ * @param ws - The checkout.
+ * @param gb - The engine's claim, in GB.
+ * @returns The holding.
+ */
 const tryClaim = (ws: ReturnType<typeof repo>, gb: number) =>
   hold(ws, rootRun('test', engines(gb), root(0)))
 
-/** A holder record of the memory pool, written as another process would. */
+/**
+ * A holder record of the memory pool, written as another process would.
+ * @param record - The record's fields.
+ */
 function writeHolder(
   record: { readonly [K in keyof SlotHolder]?: unknown } & Pick<SlotHolder, 'pid' | 'identity'>,
 ) {

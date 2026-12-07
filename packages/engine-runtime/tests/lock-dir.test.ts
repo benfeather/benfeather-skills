@@ -65,7 +65,10 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
 
-/** Back-dates `lock` past the 5 s a take may go without its owner. */
+/**
+ * Back-dates `lock` past the 5 s a take may go without its owner.
+ * @param lock - The lock.
+ */
 function abandon(lock: string): void {
   const long = new Date(Date.now() - 60_000)
   utimesSync(lock, long, long)
@@ -184,10 +187,17 @@ it('a mutex wait behind a dead holder whose recovery another waiter holds still 
   })
 })
 
-/** An error as the file system gives it, with its `code`. */
+/**
+ * An error as the file system gives it, with its `code`.
+ * @param code - The error's code.
+ * @returns The error.
+ */
 const fsError = (code: string) => Object.assign(new Error(`${code}: refused`), { code })
 
-/** A lock taken by a holder since dead. */
+/**
+ * A lock taken by a holder since dead.
+ * @param lock - The lock.
+ */
 function deadTake(lock: string) {
   expect(takeLock(lock, { ...newOwner('dead holder'), pid: 2147483647 })).toBe(true)
 }

@@ -95,7 +95,12 @@ type QueueState = Readonly<{
   note?: string | undefined
 }>
 
-/** The launch as its wait notices name it. */
+/**
+ * The launch as its wait notices name it.
+ * @param entry - The launch.
+ * @param state - Its place in the queue.
+ * @returns The waiter.
+ */
 const waiter = (entry: Entry, state: QueueState): Waiter => ({
   ws: entry.ws,
   me: state.me,
@@ -109,6 +114,8 @@ const waiter = (entry: Entry, state: QueueState): Waiter => ({
 /**
  * When a launch joins the queue, under the pool's lock: now, or just after the latest waiter when
  * the clock has not moved past it, so the queue's order is the order launches joined it.
+ * @param queue - The waiters.
+ * @returns The join time.
  */
 function joinTime(queue: readonly SlotHolder[]): string {
   const latest = Math.max(
@@ -118,7 +125,14 @@ function joinTime(queue: readonly SlotHolder[]): string {
   return new Date(Math.max(Date.now(), latest + 1)).toISOString()
 }
 
-/** The first refusal: the launch joins the queue, marks its job and says what it waits behind. */
+/**
+ * The first refusal: the launch joins the queue, marks its job and says what it waits behind.
+ * @param entry - The launch.
+ * @param state - Its place in the queue.
+ * @param holders - The pool's holders.
+ * @param ahead - The waiters ahead of it.
+ * @returns Its place, now waiting.
+ */
 function startWaiting(
   entry: Entry,
   state: QueueState,
@@ -133,7 +147,14 @@ function startWaiting(
   return joined
 }
 
-/** A later refusal: the launch says again what it waits behind when that is news. */
+/**
+ * A later refusal: the launch says again what it waits behind when that is news.
+ * @param entry - The launch.
+ * @param state - Its place in the queue.
+ * @param holders - The pool's holders.
+ * @param ahead - The waiters ahead of it.
+ * @returns Its place.
+ */
 function keepWaiting(
   entry: Entry,
   state: QueueState,
@@ -147,6 +168,10 @@ function keepWaiting(
 /**
  * Whether the free part of the pool, less what earlier waiters need, admits the launch now; the
  * player's launch always.
+ * @param entry - The launch.
+ * @param state - Its place in the queue.
+ * @param seen - The holders, the waiters ahead and whether its count was capped.
+ * @returns Whether it fits.
  */
 function fits(
   entry: Entry,
@@ -171,6 +196,10 @@ function fits(
  * (lookAtQueue); a refusal past the deadline fails RESOURCE_BUSY, and the first other refusal puts
  * the launch in the queue and marks its job. The lock itself is waited for no later than the
  * deadline.
+ * @param given - The launch.
+ * @param state - Its place in the queue.
+ * @param signal - What ends the wait.
+ * @returns Its place after the try.
  */
 async function tryOnce(
   given: Entry,
@@ -215,6 +244,9 @@ async function tryOnce(
 /**
  * Tries until the launch is granted, leaving the queue however it ends; its granted record, how
  * long it waited, and its grant's note.
+ * @param entry - The launch.
+ * @param signal - What ends the wait.
+ * @returns The grant's record, the wait and the note.
  */
 async function queueFor(
   entry: Entry,
@@ -245,7 +277,12 @@ async function queueFor(
   return { me: state.me, waitedMs, note: state.note }
 }
 
-/** The grant of a launch its parent's grant covers whole: no record of its own. */
+/**
+ * The grant of a launch its parent's grant covers whole: no record of its own.
+ * @param parent - The parent's grant.
+ * @param note - The grant's note, if any.
+ * @returns The grant.
+ */
 const coveredGrant = (parent: SlotHolder, note: string | undefined): PoolGrant => ({
   token: parent.token,
   waitedMs: 0,
@@ -260,6 +297,9 @@ const coveredGrant = (parent: SlotHolder, note: string | undefined): PoolGrant =
  * while too few are free, unless it runs inside a memory claim (fails RESOURCE_BUSY at once) or
  * registers whatever the pool holds (`never`). A launch inside a parent's grant takes only what
  * that grant does not cover.
+ * @param ws - The checkout the launch belongs to.
+ * @param request - The pool, the count, and how the launch waits.
+ * @returns The grant.
  */
 export async function takeGrant(ws: Workspace, request: GrantRequest): Promise<PoolGrant> {
   const { pool, count, parent, job } = request

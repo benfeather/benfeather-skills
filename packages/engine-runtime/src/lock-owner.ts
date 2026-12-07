@@ -17,7 +17,11 @@ export interface LockOwner {
   readonly startedAt: string
 }
 
-/** This process as the owner of a new take, for `command`. */
+/**
+ * This process as the owner of a new take, for `command`.
+ * @param command - The taker's command.
+ * @returns The owner.
+ */
 export function newOwner(command: string): LockOwner {
   return {
     ...processRecord(process.pid),
@@ -27,7 +31,12 @@ export function newOwner(command: string): LockOwner {
   }
 }
 
-/** The owner recorded in `file` of a lock directory, or undefined while it is being written. */
+/**
+ * The owner recorded in `file` of a lock directory, or undefined while it is being written.
+ * @param directory - The lock.
+ * @param file - The owner's file in it.
+ * @returns The owner, or undefined.
+ */
 export function readOwner(directory: string, file = 'owner.json'): LockOwner | undefined {
   try {
     return readJson<LockOwner>(join(directory, file))

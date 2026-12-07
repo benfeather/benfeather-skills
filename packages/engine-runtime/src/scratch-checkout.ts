@@ -5,7 +5,11 @@ import { join } from 'node:path'
 
 import type { Workspace } from './workspace.ts'
 
-/** A scratch checkout of its own, and the removal of it. */
+/**
+ * A scratch checkout of its own, and the removal of it.
+ * @param name - The checkout folder's name.
+ * @returns The checkout, and what removes it.
+ */
 export function checkout(name = 'repo'): { ws: Workspace; close: () => void } {
   const base = join(tmpdir(), 'engine-runtime-tests')
   mkdirSync(base, { recursive: true })

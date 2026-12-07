@@ -16,7 +16,11 @@ export type GpuHeld = NonNullable<AdmissionRecord['gpu']>
 /** The GPU step's outcome: what the admission holds of the GPU, and the grant it took, if any. */
 export type GpuTurn = Readonly<{ held: GpuHeld | undefined; grant: PoolGrant | undefined }>
 
-/** The enclosing admission's holder, as a refusal names it. */
+/**
+ * The enclosing admission's holder, as a refusal names it.
+ * @param record - The enclosing admission's record.
+ * @returns Its holder.
+ */
 const holderOfRecord = (record: AdmissionRecord): Holder => ({
   operation: record.operation,
   pid: record.pid,
@@ -25,7 +29,11 @@ const holderOfRecord = (record: AdmissionRecord): Holder => ({
   since: record.since,
 })
 
-/** The GPU lease's size: GODOT_DEV_GPU_SLOTS, else the card's memory, read only when needed. */
+/**
+ * The GPU lease's size: GODOT_DEV_GPU_SLOTS, else the card's memory, read only when needed.
+ * @param step - The admission, whose caller sets the size or reads the card.
+ * @returns The size and its source.
+ */
 async function leaseSize(step: AdmissionStep): Promise<GpuSize> {
   const { env, machine } = step.caller
   const forced = env[gpuSlotsVariable]
@@ -34,7 +42,12 @@ async function leaseSize(step: AdmissionStep): Promise<GpuSize> {
   return gpuSize(env, () => card.memoryBytes)
 }
 
-/** The refusal of a timed run inside an admission that shares the card. */
+/**
+ * The refusal of a timed run inside an admission that shares the card.
+ * @param step - The timed run's admission.
+ * @param parent - The admission it runs inside.
+ * @returns GPU_NOT_EXCLUSIVE.
+ */
 function notExclusive(step: AdmissionStep, parent: AdmissionRecord) {
   const instead = `Admit the enclosing run (${parent.operation}) timed, so it takes the whole GPU lease and hands it down, or run ${step.run.operation} on its own, outside it.`
   return refusalError(
@@ -44,7 +57,12 @@ function notExclusive(step: AdmissionStep, parent: AdmissionRecord) {
   )
 }
 
-/** The refusal of a GPU wait inside an admission that holds other grants but not the GPU. */
+/**
+ * The refusal of a GPU wait inside an admission that holds other grants but not the GPU.
+ * @param step - The GPU run's admission.
+ * @param parent - The admission it runs inside.
+ * @returns GPU_NOT_INHERITED.
+ */
 function notInherited(step: AdmissionStep, parent: AdmissionRecord) {
   const instead = `Admit the enclosing run (${parent.operation}) with render gpu (render run --mode gpu, network run --mode gpu, blender-dev run --gpu, or an extension operation's --mode gpu), which takes the GPU before the rest and hands it down, or run ${step.run.operation} on its own, outside it.`
   return refusalError(
@@ -57,6 +75,9 @@ function notInherited(step: AdmissionStep, parent: AdmissionRecord) {
 /**
  * Whether an enclosing admission holds anything the GPU's holder may wait on that a wait for the
  * GPU would keep: its checkout lease counts only when the caller cannot set it down meanwhile.
+ * @param step - The GPU run's admission.
+ * @param parent - The admission it runs inside.
+ * @returns Whether a wait for the GPU there could deadlock.
  */
 const holdsBelowGpu = (step: AdmissionStep, parent: AdmissionRecord): boolean =>
   parent.slots !== undefined ||
@@ -69,6 +90,8 @@ const holdsBelowGpu = (step: AdmissionStep, parent: AdmissionRecord): boolean =>
  * before the next grant. Nothing for a run that does not draw on the card.
  *
  * @throws ToolError GPU_NOT_EXCLUSIVE, GPU_NOT_INHERITED, or the lease's RESOURCE_BUSY.
+ * @param step - The admission.
+ * @returns The GPU's grant and how long it waited, or none.
  */
 export async function takeGpu(step: AdmissionStep): Promise<GpuTurn> {
   const { run, parent } = step

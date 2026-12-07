@@ -30,7 +30,10 @@ afterEach(() => {
   for (const close of closing.splice(0)) close()
 })
 
-/** A scratch checkout's engine slot pool, its folder made, closed after the test. */
+/**
+ * A scratch checkout's engine slot pool, its folder made, closed after the test.
+ * @returns The pool.
+ */
 function pool() {
   const made = checkout()
   closing.push(made.close)
@@ -40,7 +43,12 @@ function pool() {
   return engine
 }
 
-/** Writes a record on `side` of `pool`'s folder for process `pid`. */
+/**
+ * Writes a record on `side` of `pool`'s folder for process `pid`.
+ * @param engine - The pool.
+ * @param side - Whether it holds or waits.
+ * @param pid - Its process.
+ */
 function record(engine: ReturnType<typeof pool>, side: RecordSide, pid: number): void {
   poolFolder(engine).write(side, {
     token: crypto.randomUUID(),
@@ -54,7 +62,10 @@ function record(engine: ReturnType<typeof pool>, side: RecordSide, pid: number):
   })
 }
 
-/** The pid of a process that has exited. */
+/**
+ * The pid of a process that has exited.
+ * @returns The pid.
+ */
 const deadPid = (): number => Bun.spawnSync(['true']).pid
 
 it("removes a pool's folder that no live process holds or waits for, with its dead records", () => {

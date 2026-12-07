@@ -47,12 +47,20 @@ export function dedicateToJob(): void {
 }
 
 const running = new Map<string, Job>()
-/** The cancellation signal of the job that owns `directory`, when it runs in this process. */
+/**
+ * The cancellation signal of the job that owns `directory`, when it runs in this process.
+ * @param directory - The job's folder, if any.
+ * @returns Its signal, or undefined.
+ */
 export function jobSignal(directory: string | undefined): AbortSignal | undefined {
   return runningJob(directory)?.signal
 }
 
-/** The job that owns `directory`, when it runs in this process. */
+/**
+ * The job that owns `directory`, when it runs in this process.
+ * @param directory - The job's folder, if any.
+ * @returns The job, or undefined.
+ */
 export function runningJob(directory: string | undefined): Job | undefined {
   return directory !== undefined && directory !== '' ? running.get(directory) : undefined
 }
@@ -60,7 +68,10 @@ export function runningJob(directory: string | undefined): Job | undefined {
 /** A running job: its folder and record, kept as it goes, and its cancellation. */
 export class Job {
   private storeDirectory: string
-  /** The folder holding the running job and its logs. */
+  /**
+   * The folder holding the running job and its logs.
+   * @returns The folder.
+   */
   get directory(): string {
     return this.storeDirectory
   }
@@ -131,7 +142,10 @@ export class Job {
     this.record.provenance = this.hooks.provenance?.() ?? null
     this.save()
   }
-  /** Aborted when the job is cancelled; every `run()` the job starts stops with it. */
+  /**
+   * Aborted when the job is cancelled; every `run()` the job starts stops with it.
+   * @returns The signal.
+   */
   get signal(): AbortSignal {
     return this.controller.signal
   }
@@ -144,6 +158,9 @@ export class Job {
    * Marks the job as waiting for `amount` more of a `kind` pool: engine slots, the GPU lease, or
    * bytes of engine memory, beside whatever its other launches wait for, until the returned
    * function is called.
+   * @param amount - How much more it waits for.
+   * @param kind - The pool.
+   * @returns The function that ends the wait.
    */
   // fallow-ignore-next-line unused-class-member -- godot-dev's Job calls it; godot-dev joins this workspace in M3 (#42)
   waitFor(amount: number, kind: PoolKind = 'engine'): () => void {
@@ -168,6 +185,8 @@ export class Job {
   /**
    * Marks the job as waiting for the machine's available memory to reach `floor`, until the
    * returned function is called.
+   * @param floor - The floor it waits for.
+   * @returns The function that ends the wait.
    */
   // fallow-ignore-next-line unused-class-member -- memory-floor.ts calls it through FloorWaiter.job, which Fallow misses once godot-dev subclasses Job
   waitForFloor(floor: Readonly<FloorWaiting>): () => void {
@@ -212,6 +231,9 @@ export class Job {
    * final provenance read before the checkout goes, and `adoption` (the tool's fields saying where
    * it came from) in the record the copy is first saved with. A failed removal leaves the job
    * writing in its original store.
+   * @param directory - The copy's folder.
+   * @param removeOriginal - Removes the original checkout.
+   * @param adoption - The tool's fields saying where the job came from.
    */
   // fallow-ignore-next-line unused-class-member -- godot-dev's Job calls it; godot-dev joins this workspace in M3 (#42)
   followCopy(

@@ -30,7 +30,12 @@ const oneEngine = (inside: CallRun['inside']): CallRun => ({
   inside,
 })
 
-/** How many holders and waiters `ws`'s engine slot pool has. */
+/**
+ * How many holders and waiters `ws`'s engine slot pool has.
+ * @param ws - The checkout.
+ * @param folder - Which records to count.
+ * @returns How many records the folder holds.
+ */
 const pool = (ws: Workspace, folder: 'holders' | 'waiting'): number => {
   try {
     return readdirSync(join(poolDirectory(ws, pools()), folder)).length

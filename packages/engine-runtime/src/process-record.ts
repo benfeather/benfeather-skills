@@ -10,7 +10,11 @@ export type RecordedProcess = Readonly<{
   namespace: string
 }>
 
-/** Process `pid` as this process sees it, for a job or child record. */
+/**
+ * Process `pid` as this process sees it, for a job or child record.
+ * @param pid - The process.
+ * @returns Its record.
+ */
 export function processRecord(pid: number): RecordedProcess {
   return { pid, identity: processIdentity(pid), namespace: pidNamespace() }
 }

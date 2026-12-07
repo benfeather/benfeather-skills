@@ -49,6 +49,9 @@ function writeTemp(temp: string, text: string, mode: number): void {
  *
  * @throws The file's EACCES when it isn't writable, the rename's EXDEV when `scratch` is on another
  *   filesystem, and whatever `precondition` throws.
+ * @param path - The file to replace.
+ * @param text - Its new text.
+ * @param options - The scratch folder, and the check that runs before the rename.
  */
 export function atomicText(
   path: string,

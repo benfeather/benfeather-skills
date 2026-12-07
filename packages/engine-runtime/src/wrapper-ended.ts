@@ -20,7 +20,11 @@ function readOwner(path: string): Owner | undefined {
   }
 }
 
-/** The version of the file at `path`: a write renames a new file into place, so a new inode. */
+/**
+ * The version of the file at `path`: a write renames a new file into place, so a new inode.
+ * @param path - The wrapper's file.
+ * @returns Its version, or undefined.
+ */
 function version(path: string): string | undefined {
   try {
     const stat = statSync(path, { throwIfNoEntry: false })
@@ -35,6 +39,8 @@ function version(path: string): string | undefined {
  * A check of whether the wrapper job in `directory` has ended: settled, asked to cancel, or its
  * owner gone (ownerGone). Its record, which can run to hundreds of kilobytes, is read again only
  * when it changes.
+ * @param directory - The job's folder.
+ * @returns Whether the wrapper has ended.
  */
 export function wrapperEnded(directory: string): () => boolean {
   const path = join(directory, 'job.json')

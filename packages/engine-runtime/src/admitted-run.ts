@@ -16,6 +16,10 @@ export type AdmittedOptions = Omit<ProcessOptions, 'env' | 'memory' | 'available
  * none for a wrapper. Its result carries `held`'s waits and note.
  *
  * @throws ToolError INVALID_ARGUMENT for an admission whose launch has ended; else as `run` does.
+ * @param held - The admission the command runs inside.
+ * @param command - The command.
+ * @param options - The process's folder, log, timeout and the rest.
+ * @returns The process's result.
  */
 export async function runAdmitted(
   held: Admission,

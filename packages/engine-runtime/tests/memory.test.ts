@@ -17,7 +17,12 @@ const readable = memoryReadable()
 
 const names = { setting: 'BLENDER_DEV_MEMORY_GB', owner: 'blender-dev' }
 
-/** A Bun script that holds `mb` more MB every 50 ms, up to `cap` MB, then sleeps. */
+/**
+ * A Bun script that holds `mb` more MB every 50 ms, up to `cap` MB, then sleeps.
+ * @param mb - How much it grows each step, in MB.
+ * @param cap - Where it stops, in MB.
+ * @returns The command.
+ */
 function grower(mb: number, cap: number): string[] {
   const script = `const held = []; for (let i = 0; i < ${cap / mb}; i++) { held.push(Buffer.alloc(${mb} * 2 ** 20, 1)); await Bun.sleep(50) } await Bun.sleep(10000)`
   return [process.execPath, '-e', script]

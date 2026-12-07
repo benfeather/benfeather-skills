@@ -17,7 +17,11 @@ import { ownerOf, refusalError } from './refusal.ts'
 /** The beats of the locks this process has taken, by directory and token, each with its stop. */
 const beats = new Map<string, () => void>()
 
-/** Gives the lock up, only while the take `token` still holds it. */
+/**
+ * Gives the lock up, only while the take `token` still holds it.
+ * @param directory - The lock.
+ * @param token - The take.
+ */
 export function releaseLock(directory: string, token: string): void {
   // Its beat first: once it is gone, another's take is no loss of this one.
   beats.get(`${directory}\0${token}`)?.()
@@ -35,6 +39,8 @@ export function releaseLock(directory: string, token: string): void {
  * Removes the lock taken as `stale` (or, undefined, one with no owner yet), judged dead. Recovery
  * runs under a short mutex of its own, which re-reads the owner: another waiter may have recovered
  * that take and taken the lock afresh since this one judged it, and a fresh take is never moved.
+ * @param directory - The lock.
+ * @param stale - The owner judged dead, or undefined for none.
  */
 export function recoverLock(directory: string, stale: LockOwner | undefined): void {
   const recovery = enterRecovery(`${directory}.recovering`)
@@ -65,6 +71,8 @@ export function recoverLock(directory: string, stale: LockOwner | undefined): vo
  * Whether a lock has had no owner.json for 5 s, so its taker died writing it. A lock its holder
  * releases while this looks (as the slot pool's is, many times a second) is gone, not abandoned:
  * the next take has it.
+ * @param directory - The lock.
+ * @returns Whether it is abandoned.
  */
 export function isAbandoned(directory: string): boolean {
   try {
@@ -78,6 +86,9 @@ export function isAbandoned(directory: string): boolean {
 /**
  * Whether a lock's holder is gone: dead, or never wrote its owner.json. A holder in a pid namespace
  * this process can't see is dead once its owner.json, which it touches while it holds, goes stale.
+ * @param directory - The lock.
+ * @param current - Its owner, if it has one yet.
+ * @returns Whether the holder is gone.
  */
 export function isStale(directory: string, current: LockOwner | undefined): boolean {
   if (current === undefined) return isAbandoned(directory)
@@ -87,6 +98,10 @@ export function isStale(directory: string, current: LockOwner | undefined): bool
 /**
  * Takes the lock for `owner` when it is free; false when another holds it. Should another take it
  * from this holder before it is released (a waiter that judged it dead), `lost` is called.
+ * @param directory - The lock.
+ * @param owner - The taker.
+ * @param lost - What to call should the lock be lost.
+ * @returns Whether it was taken.
  */
 export function takeLock(directory: string, owner: LockOwner, lost?: () => void): boolean {
   try {
@@ -102,6 +117,10 @@ export function takeLock(directory: string, owner: LockOwner, lost?: () => void)
  * Writes `owner` into the lock directory just made, unless the take was lost: a slow taker's
  * directory can pass for abandoned, so a waiter may recover it (ENOENT) and another take it before
  * this write lands (EEXIST). The hard link never replaces an owner.json, so one take holds.
+ * @param directory - The lock just made.
+ * @param owner - The taker.
+ * @param lost - What to call should the lock be lost.
+ * @returns Whether the take holds.
  */
 function claimLock(directory: string, owner: LockOwner, lost: (() => void) | undefined): boolean {
   const file = join(directory, 'owner.json')
@@ -126,6 +145,11 @@ function claimLock(directory: string, owner: LockOwner, lost: (() => void) | und
  * holder that died. Returns its release. Past `deadline` (performance.now; by default never) it
  * fails RESOURCE_BUSY naming the holder, after one try, so a deadline already passed still takes a
  * free lock.
+ * @param directory - The lock.
+ * @param command - The taker's command, for the holder's name.
+ * @param signal - What ends the wait.
+ * @param deadline - When to give up, on performance.now's clock.
+ * @returns The release.
  */
 export async function mutex(
   directory: string,
@@ -156,7 +180,13 @@ export async function mutex(
   }
 }
 
-/** The RESOURCE_BUSY of a mutex its holder kept past the waiter's deadline. */
+/**
+ * The RESOURCE_BUSY of a mutex its holder kept past the waiter's deadline.
+ * @param directory - The lock.
+ * @param command - The waiter's command.
+ * @param holder - The lock's owner, if known.
+ * @returns RESOURCE_BUSY.
+ */
 function busyLock(directory: string, command: string, holder: LockOwner | undefined) {
   const by = holder ? `${holder.command} (pid ${String(holder.pid)})` : 'a process starting'
   const instead = 'Run it again once the holder lets it go; doctor lists who holds the pools.'

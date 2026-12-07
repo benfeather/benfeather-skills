@@ -11,7 +11,11 @@ afterEach(() => {
   for (const close of cleanup.splice(0)) close()
 })
 
-/** A file in a scratch folder holding `text`. */
+/**
+ * A file in a scratch folder holding `text`.
+ * @param text - The text.
+ * @returns The file's path.
+ */
 function file(text: string): string {
   const f = checkout('log-tail')
   cleanup.push(f.close)

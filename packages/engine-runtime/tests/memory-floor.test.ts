@@ -28,7 +28,10 @@ const floor = {
   advice: 'See doctor.',
 }
 
-/** A job in a fresh checkout, finished after the test. */
+/**
+ * A job in a fresh checkout, finished after the test.
+ * @returns The job.
+ */
 function aJob() {
   const made = checkout()
   closing.push(made.close)
@@ -42,6 +45,10 @@ function aJob() {
 /**
  * A root caller in `env` with `floor`, on a 32 GB machine whose available memory reads `readings`
  * in GB, one a sleep, the last held; its clock moves only as it sleeps, and `onSleep` sees each.
+ * @param env - The caller's environment.
+ * @param readings - The memory available, one reading a look.
+ * @param options - The wait's limit, what each sleep does and the floor.
+ * @returns The caller, and how long it has slept.
  */
 function onMachine(
   env: Readonly<Record<string, string>>,
@@ -62,7 +69,12 @@ function onMachine(
   return { root, slept: () => machine.memory.now() }
 }
 
-/** One engine admitted in `ws` inside `root`, its admission given back at once. */
+/**
+ * One engine admitted in `ws` inside `root`, its admission given back at once.
+ * @param ws - The checkout.
+ * @param root - The caller.
+ * @returns The admission.
+ */
 const admitted = (ws: Workspace, root: Caller): Promise<Admission> =>
   admit(ws, rootRun('test', [headless()], root), (held) => Promise.resolve(held))
 

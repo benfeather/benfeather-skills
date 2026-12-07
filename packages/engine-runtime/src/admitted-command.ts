@@ -35,6 +35,9 @@ export type AdmittedCommand = Readonly<{
  * The cap of a process running `engines`: each held to the largest engine's limit, all to their
  * sum, claiming their claims; undefined for none, or when one has no cap (its tool's setting is
  * 0).
+ * @param engines - The engines the process runs.
+ * @param names - The tool that owns the cap, and the floor runs fail under.
+ * @returns The cap, or undefined.
  */
 function capOf(
   engines: readonly Engine[],
@@ -61,6 +64,10 @@ function capOf(
  * wrapper.
  *
  * @throws ToolError INVALID_ARGUMENT for an admission whose launch has ended.
+ * @param held - The admission the command runs inside.
+ * @param command - The command.
+ * @param options - More environment, and how to wrap the command.
+ * @returns The command line, its environment and its cap.
  */
 export function admittedCommand(
   held: Admission,

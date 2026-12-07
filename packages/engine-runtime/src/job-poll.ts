@@ -13,6 +13,10 @@ import { wrapperEnded } from './wrapper-ended.ts'
  * Starts the job in `directory`'s heartbeat, and returns the check its owner polls: the cause once
  * a cancel request waits, or the job `wrapper` (the folder of the job it was started inside, if
  * any) has ended. Each check also beats the heartbeat when one is due, stamping it (beatStamp).
+ * @param directory - The job's folder.
+ * @param wrapper - The folder of the job it was started inside, if any.
+ * @param now - The clock beats are timed by.
+ * @returns The check, which gives the cause to cancel, if any.
  */
 export function jobPoll(
   directory: string,

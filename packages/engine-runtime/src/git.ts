@@ -8,12 +8,15 @@ import { ToolError } from './tool-error.ts'
  * Whether git runs this process as a commit hook: git gives its commit hooks GIT_INDEX_FILE. A tool
  * run from one watches its parent, since a killed commit sends its hook no signal
  * (runCancellation).
+ * @returns Whether it does.
  */
 export const inCommitHook = (): boolean => Boolean(ownEnv()['GIT_INDEX_FILE'])
 
 /**
  * This process's environment with `extra`, less the repository and index variables git hooks inject
  * and job registration markers. Launchers set the markers a child should answer in.
+ * @param extra - The variables to add.
+ * @returns The environment.
  */
 export function cleanEnv(
   extra: Readonly<Record<string, string | undefined>> = {},
@@ -34,7 +37,12 @@ export function cleanEnv(
   return env
 }
 
-/** Git's output for `args` in `root`, or GIT_FAILED with its error. */
+/**
+ * Git's output for `args` in `root`, or GIT_FAILED with its error.
+ * @param root - The folder git runs in.
+ * @param args - Git's arguments.
+ * @returns The output.
+ */
 export function git(root: string, args: readonly string[]): string {
   const proc = Bun.spawnSync(['git', ...args], {
     cwd: root,

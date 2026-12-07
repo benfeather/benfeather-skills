@@ -4,7 +4,12 @@
 /** The vm_stat counts that make up available memory: free pages, and those reclaimed on demand. */
 const availablePages = ['free', 'inactive', 'purgeable', 'speculative'] as const
 
-/** The count on `output`'s line `Pages <name>:`, or undefined where it has none. */
+/**
+ * The count on `output`'s line `Pages <name>:`, or undefined where it has none.
+ * @param output - vm_stat's output.
+ * @param name - The count's name.
+ * @returns The page count, or undefined.
+ */
 const pageCount = (output: string, name: string): number | undefined => {
   const count = new RegExp(`^Pages ${name}:\\s+(\\d+)\\.$`, 'mu').exec(output)?.[1]
   return count === undefined ? undefined : Number(count)
@@ -13,6 +18,8 @@ const pageCount = (output: string, name: string): number | undefined => {
 /**
  * The bytes available in vm_stat's `output`: its free, inactive, purgeable and speculative pages
  * at its page size; undefined for output that lacks the page size or any of those counts.
+ * @param output - vm_stat's output.
+ * @returns The bytes, or undefined.
  */
 export function vmStatAvailableBytes(output: string): number | undefined {
   const pageSize = /page size of (\d+) bytes/u.exec(output)?.[1]
@@ -28,6 +35,8 @@ export function vmStatAvailableBytes(output: string): number | undefined {
 
 /**
  * This Mac's available memory, as vm_stat (`command`) reports it; undefined where it cannot run.
+ * @param command - The vm_stat command.
+ * @returns The bytes, or undefined.
  */
 export function darwinAvailableBytes(command = ['/usr/bin/vm_stat']): number | undefined {
   try {

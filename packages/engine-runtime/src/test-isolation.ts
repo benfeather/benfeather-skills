@@ -7,7 +7,10 @@ import { join } from 'node:path'
 
 import { ownEnv } from './own-env.ts'
 
-/** Removes the scratch directories `dirs`. */
+/**
+ * Removes the scratch directories `dirs`.
+ * @param dirs - The folders.
+ */
 function remove(dirs: readonly string[]): void {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
 }

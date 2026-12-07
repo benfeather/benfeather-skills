@@ -9,7 +9,11 @@ import { admit, admittedCommand, enclosingAdmission } from '../src/index.ts'
 import { readJson } from '../src/json-file.ts'
 import { caller, headless, pools, rootRun, scratch, type CallRun } from './admission-support.ts'
 
-/** The error `admit` refuses `run` with. */
+/**
+ * The error `admit` refuses `run` with.
+ * @param run - The run.
+ * @returns What it failed with.
+ */
 async function refusedWith(run: CallRun): Promise<unknown> {
   try {
     await admit(scratch(), run, () => Promise.resolve())

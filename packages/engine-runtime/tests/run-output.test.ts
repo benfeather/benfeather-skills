@@ -12,7 +12,11 @@ afterEach(() => {
   for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true })
 })
 
-/** A command that prints `count` numbered lines. */
+/**
+ * A command that prints `count` numbered lines.
+ * @param count - How many lines.
+ * @returns The lines.
+ */
 function lines(count: number): string[] {
   return ['sh', '-c', `seq 1 ${count}`]
 }

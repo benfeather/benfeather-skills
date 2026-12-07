@@ -12,6 +12,7 @@ let card: Promise<GpuCard> | undefined
 /**
  * This machine: poolsRoot, availableBytes and performance.now, nvidia-smi read once a process, and a
  * started process's keeper beating at the heartbeat's rhythm.
+ * @returns The machine.
  */
 export function localMachine(): Machine {
   return {

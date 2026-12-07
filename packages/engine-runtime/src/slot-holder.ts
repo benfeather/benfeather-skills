@@ -44,7 +44,12 @@ export interface SlotHolder {
   readonly of?: number
 }
 
-/** The live holder record `token` names in the pool at `directory`, if any. */
+/**
+ * The live holder record `token` names in the pool at `directory`, if any.
+ * @param directory - The pool's folder.
+ * @param token - The grant's token, if any.
+ * @returns The holder, or undefined.
+ */
 export function liveGrant(directory: string, token: string | undefined): SlotHolder | undefined {
   if (token === undefined || !/^[\w-]+$/u.test(token)) return undefined
   const path = join(directory, 'holders', `${token}.json`)
@@ -52,7 +57,13 @@ export function liveGrant(directory: string, token: string | undefined): SlotHol
   return holder !== undefined && !holderGone(path, holder) ? holder : undefined
 }
 
-/** A launch's grant record, before it is granted. */
+/**
+ * A launch's grant record, before it is granted.
+ * @param ws - The checkout.
+ * @param operation - The launch's operation.
+ * @param slots - What the launch wants, its job and how it is held.
+ * @returns The record.
+ */
 export function holderRecord(
   ws: Workspace,
   operation: string,
@@ -77,13 +88,26 @@ export function holderRecord(
   }
 }
 
-/** `record` given to process `pid`: it names that process, so it is held until that one exits. */
+/**
+ * `record` given to process `pid`: it names that process, so it is held until that one exits.
+ * @param record - The record.
+ * @param pid - The process.
+ * @returns The record, held by that process.
+ */
 export const ownedBy = (record: SlotHolder, pid: number): SlotHolder => ({
   ...record,
   ...processRecord(pid),
 })
 
-/** The note of a launch that wants more than the whole pool. */
+/**
+ * The note of a launch that wants more than the whole pool.
+ * @param operation - The launch's operation.
+ * @param count - What it wants.
+ * @param measure - The pool's measure.
+ * @param measure.size - The pool's size.
+ * @param measure.amount - Names an amount.
+ * @returns The note.
+ */
 export const capNote = (operation: string, count: number, { size, amount }: Measure): string =>
   `${operation} wants ${amount(count)}, more than the pool's ${amount(size)}: it took all of it, so it runs alone.`
 
@@ -92,6 +116,11 @@ export const capNote = (operation: string, count: number, { size, amount }: Meas
  * and its record capped at that size with a note, so a run that wants more than the whole pool
  * takes all of it and runs alone (with no holder beside it, even at a size of 0); a claim of
  * nothing with admission off.
+ * @param pool - The pool and the launch's want.
+ * @param me - The launch's record.
+ * @param waiting - Whether it waits.
+ * @param others - The pool's other live records.
+ * @returns The size, its source, the record and any cap's note.
  */
 export function claimUnderLock(
   pool: Readonly<

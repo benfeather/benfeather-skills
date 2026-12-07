@@ -14,7 +14,12 @@ afterEach(() => {
 
 const module = join(import.meta.dirname, '../src/cancellation.ts')
 
-/** A Bun script that runs cancellably (with its parent, when asked) and writes why it stopped. */
+/**
+ * A Bun script that runs cancellably (with its parent, when asked) and writes why it stopped.
+ * @param out - Where the script writes.
+ * @param withParent - Whether it runs under a parent.
+ * @returns The script.
+ */
 const script = (out: string, withParent: boolean) =>
   `import { writeFileSync } from 'node:fs'
 import { runCancellation } from '${module}'
