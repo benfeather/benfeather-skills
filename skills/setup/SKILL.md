@@ -1,7 +1,6 @@
 ---
 name: setup
-description: 'Configure this repo for the engineering skills: set up its issue tracker, triage label vocabulary, and domain doc layout. Run once before first use of the other engineering skills.'
-disable-model-invocation: true
+description: 'Configure a repo for these skills: its issue tracker, triage labels and domain doc layout. Use when a repo has no docs/agents/ yet, or before the first workflow skill runs in it.'
 ---
 
 # Setup Matt Pocock's Skills

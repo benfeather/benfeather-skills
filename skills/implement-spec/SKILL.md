@@ -1,7 +1,6 @@
 ---
 name: implement-spec
-description: 'Implement the result of /to-spec and /to-tickets in code.'
-disable-model-invocation: true
+description: "Implement a published spec's tickets in code through the orchestrator. Use when a spec and its tickets exist and the next step is building them."
 ---
 
 You have been provided a spec. This spec should have tickets associated with it, describing how to implement the spec.
