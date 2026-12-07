@@ -40,3 +40,23 @@ export async function loadCondition(dir: string): Promise<Condition> {
   const instructions = await readFile(join(dir, 'AGENTS.md'), 'utf8').catch(() => '')
   return { name: basename(dir), skillsDir, skills, instructions, revisions: {} }
 }
+
+/**
+ * Refuses a run that saw skills its condition doesn't hold, such as ones the harness ships: its
+ * verdict would not be the condition's.
+ *
+ * @param condition - The condition the run was under.
+ * @param visibleSkills - The skills the harness reported loading, or null when it doesn't say.
+ * @throws EvalsError `stray-skills` naming the skills the condition doesn't hold.
+ */
+export function assertOnlyConditionSkills(
+  condition: Condition,
+  visibleSkills: readonly string[] | null,
+): void {
+  const stray = (visibleSkills ?? []).filter((skill) => !condition.skills.includes(skill))
+  if (stray.length === 0) return
+  throw new EvalsError(
+    'stray-skills',
+    `the ${condition.name} run saw skills its condition doesn’t hold: ${stray.join(', ')}`,
+  )
+}
