@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.0 (2026-12-07)
+
+- #85: worklog checkpoint (d87397d)
+- #85: worklog checkpoint (6e743ae)
+- #85: rename blender-dev to blender-cli, and engine-runtime's GODOT_DEV_* variables to ENGINE_RUNTIME_* (7d8dca4)
+
 ## v0.2.0 (2026-12-07)
 
 - #62: worklog checkpoint (292e7a4)
