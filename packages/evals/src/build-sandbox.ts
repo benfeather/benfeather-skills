@@ -118,12 +118,15 @@ async function writeHomeFiles(home: string, files: HomeFiles): Promise<void> {
  * @param parentEnv - The environment the harness would otherwise inherit.
  * @param exec - Runs the probe.
  * @returns The fixed files a sandbox gets; `home.files` when the harness has no `settle`.
+ * @throws EvalsError `no-credential` when the parent has no credential for the harness, before
+ * any probe runs.
  */
 export async function settleFiles(
   harness: Harness,
   parentEnv: SandboxRequest['parentEnv'],
   exec: Exec,
 ): Promise<HomeFiles> {
+  await findCredential(harness, parentEnv)
   if (harness.settle === undefined) return harness.home.files
   const home = await realpath(await mkdtemp(join(tmpdir(), 'evals-probe-')))
   try {

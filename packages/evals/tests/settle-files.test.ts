@@ -1,10 +1,10 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { settleFiles } from '../src/build-sandbox.ts'
-import { spawnExec } from '../src/exec.ts'
+import { type Exec, spawnExec } from '../src/exec.ts'
 import type { Harness, Probe } from '../src/harness.ts'
 import { claude } from '../src/harnesses/claude.ts'
 import { codex } from '../src/harnesses/codex.ts'
@@ -33,6 +33,15 @@ const probing: Harness = {
 describe('settleFiles', () => {
   it('keeps the harness’s fixed files when it has no settle probe', async () => {
     expect(await settleFiles(codex, PARENT_ENV, spawnExec)).toBe(codex.home.files)
+  })
+
+  it('refuses a parent with no credential before running the probe', async () => {
+    const { CODEX_API_KEY: _key, ...uncredentialed } = PARENT_ENV
+    const exec = vi.fn<Exec>(spawnExec)
+    await expect(
+      settleFiles(probing, { ...uncredentialed, HOME: '/nonexistent' }, exec),
+    ).rejects.toMatchObject({ reason: 'no-credential' })
+    expect(exec).not.toHaveBeenCalled()
   })
 
   it('probes in a scratch HOME holding only the fixed files, with no credential, removed afterwards', async () => {
