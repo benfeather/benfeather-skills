@@ -50,7 +50,16 @@ export interface Ready {
   readonly note?: string
 }
 
-/** The session answering on `port` as Ready. */
+/**
+ * The session answering on `port` as Ready.
+ * @param session - The session that answered.
+ * @param port - Its port.
+ * @param how - How the call came by it.
+ * @param how.reused - Whether it was there before this call.
+ * @param how.owned - Whether blender-dev started it.
+ * @param how.note - What to tell the caller, if anything.
+ * @returns The gui command's answer.
+ */
 function ready(
   session: Readonly<BlenderSession>,
   port: number,
@@ -73,7 +82,11 @@ function ready(
   }
 }
 
-/** The last lines of `log`, or a note that it is empty. */
+/**
+ * The last lines of `log`, or a note that it is empty.
+ * @param log - The log's path.
+ * @returns Its last lines, or the note.
+ */
 function tail(log: string): string {
   const text = existsSync(log) ? readFileSync(log, 'utf8').trim() : ''
   return text === '' ? '(the log is empty)' : text.split('\n').slice(-15).join('\n')
@@ -87,13 +100,22 @@ interface Status {
   readonly message?: string
 }
 
-/** What `request`'s gui_start.py wrote, or null before it has. */
+/**
+ * What `request`'s gui_start.py wrote, or null before it has.
+ * @param request - The GUI request.
+ * @returns gui_start.py's status, or null.
+ */
 const statusOf = (request: Readonly<GuiRequest>) =>
   existsSync(request.status) ? readJson<Status>(request.status) : null
 
 /**
  * Why `record`'s Blender isn't ready by its deadline: the phase it is stuck in. `closed` says this
  * call closes it; a call that joined another's start leaves it to that call.
+ * @param record - The GUI Blender's record.
+ * @param request - Its request, whose status names the phase.
+ * @param s - The seconds the call waited.
+ * @param closed - Whether this call closes the Blender.
+ * @returns GUI_TIMEOUT, or the error of the phase it is stuck in.
  */
 function timeoutError(
   record: Readonly<OwnedGui>,
@@ -120,7 +142,13 @@ function timeoutError(
   )
 }
 
-/** `record` with Blender's pid, from its status file, recorded. */
+/**
+ * `record` with Blender's pid, from its status file, recorded.
+ * @param env - The environment that places the records.
+ * @param record - The GUI Blender's record.
+ * @param pid - Blender's pid.
+ * @returns The record as written.
+ */
 function withBlender(env: Session['env'], record: Readonly<OwnedGui>, pid: number): OwnedGui {
   const known = { ...record, pid, identity: processIdentity(pid) }
   own(env, known)
@@ -130,6 +158,11 @@ function withBlender(env: Session['env'], record: Readonly<OwnedGui>, pid: numbe
 /**
  * Ready once gui_start.py says the add-on listens and it answers as that Blender; else null. A
  * startup that failed records Blender's pid, so the stop that follows can close it.
+ * @param env - The environment that places the records.
+ * @param record - The GUI Blender's record.
+ * @param request - Its request.
+ * @param reused - Whether this call reuses a start already there.
+ * @returns The answer, or null while it isn't ready.
  */
 async function answered(
   env: Session['env'],
@@ -153,6 +186,12 @@ async function answered(
 /**
  * Waits until the add-on of the Blender `record` names answers, recording Blender's pid. `started`
  * says this call started it, rather than joining another call's start.
+ * @param env - The environment that places the records.
+ * @param start - The start: its record, request and whether this call made it.
+ * @param timing - How long to wait and until when.
+ * @param timing.timeoutS - The seconds the call waits, for its error.
+ * @param timing.deadline - When it stops waiting, on Date.now's clock.
+ * @returns The answer once ready.
  */
 async function awaitReady(
   env: Session['env'],
@@ -178,6 +217,10 @@ async function awaitReady(
 /**
  * Whether `owned` is the Blender `found` answers as, recording its pid when its start hadn't yet: a
  * session another call started, reused before that call saw it answer.
+ * @param env - The environment that places the records.
+ * @param found - The session answering on the port.
+ * @param owned - blender-dev's record of the port, if any.
+ * @returns Whether blender-dev started the session.
  */
 function ownedSession(
   env: Session['env'],
@@ -192,7 +235,14 @@ function ownedSession(
   return true
 }
 
-/** The session answering on the port, reused as it is: FILE is never opened over its work. */
+/**
+ * The session answering on the port, reused as it is: FILE is never opened over its work.
+ * @param session - The caller's environment.
+ * @param found - The session answering on the port.
+ * @param options - The gui call's options, whose FILE goes unopened.
+ * @param owned - blender-dev's record of the port, if any.
+ * @returns The answer.
+ */
 function reuse(
   session: Readonly<Session>,
   found: Readonly<BlenderSession>,
@@ -230,6 +280,10 @@ interface Start {
  * started on `options.file` (or none) that this records as blender-dev's. A call that finds another
  * call's start in flight there waits on it. Fails with what stopped it: no Blender, no display, the
  * add-on missing or not answering, Blender exiting, or the wait.
+ * @param session - The caller's folder, environment and Blender.
+ * @param ws - The checkout the session runs in.
+ * @param options - The port, the file and the wait.
+ * @returns The answer once the session is ready.
  */
 export async function launchGui(
   session: Readonly<Session>,
@@ -258,6 +312,10 @@ export async function launchGui(
 /**
  * Under the port's lock: the session answering there as Ready, the start in flight there, or a
  * start of this call's own, recorded before the lock is let go.
+ * @param session - The caller's folder, environment and Blender.
+ * @param ws - The checkout the session runs in.
+ * @param options - The port, the file and the wait.
+ * @returns The answer, or the start to wait on.
  */
 async function claim(
   session: Readonly<Session>,
@@ -288,10 +346,19 @@ async function claim(
   return { record, request, started: true }
 }
 
-/** This process, as the `gui` call a start's record names to close it. */
+/**
+ * This process, as the `gui` call a start's record names to close it.
+ * @returns The caller's pid and identity.
+ */
 const thisCaller = () => ({ caller: process.pid, callerIdentity: processIdentity(process.pid) })
 
-/** Starts GUI Blender's supervisor on `options`, and records it. */
+/**
+ * Starts GUI Blender's supervisor on `options`, and records it.
+ * @param session - The caller's folder, environment and Blender.
+ * @param ws - The checkout the session runs in.
+ * @param options - The port, the file and the wait.
+ * @returns The start this call made.
+ */
 function startOn(session: Readonly<Session>, ws: Workspace, options: Readonly<GuiOptions>): Start {
   const { port } = options
   const blender = findBlender(session.env)
@@ -333,7 +400,13 @@ function startOn(session: Readonly<Session>, ws: Workspace, options: Readonly<Gu
   return { record, request, started: true }
 }
 
-/** Waits for the Blender this call started to answer, closing it when it doesn't. */
+/**
+ * Waits for the Blender this call started to answer, closing it when it doesn't.
+ * @param env - The environment that places the records.
+ * @param start - The start this call made.
+ * @param timing - How long to wait and until when.
+ * @returns The answer once ready.
+ */
 async function readyOrStop(env: Session['env'], start: Readonly<Start>, timing: Readonly<Timing>) {
   try {
     return await awaitReady(env, start, timing)

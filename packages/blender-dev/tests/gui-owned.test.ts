@@ -9,7 +9,10 @@ import { freePort, ownedRecord } from './fake.ts'
 
 const env = ownEnv()
 
-/** The pid of a process that has exited. */
+/**
+ * The pid of a process that has exited.
+ * @returns The pid.
+ */
 function exited(): number {
   return Bun.spawnSync(['true']).pid
 }

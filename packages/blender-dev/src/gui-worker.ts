@@ -32,6 +32,8 @@ const openMs = 7 * 24 * 3600 * 1000
  * GUI Blender's command line: the file, then the startup script with its port and status file. It
  * logs at info, which names its window system and GPU, so a Blender stuck before its window still
  * leaves a log. On the private display it draws with Vulkan, which reaches the GPU from Xvfb.
+ * @param request - The GUI request: its file, port and status file.
+ * @returns The command line.
  */
 export function guiCommand(request: Readonly<GuiRequest>): string[] {
   return [
@@ -59,6 +61,10 @@ type Supervision = Readonly<{ stop: AbortSignal; opened: (stopDisplay: () => voi
  * one, under no memory cap; its marker written as it starts. Resolves once Blender is spawned.
  *
  * @throws ToolError as the display fails; the stop's reason once stopped before Blender starts.
+ * @param request - The GUI request.
+ * @param held - The admission Blender runs inside.
+ * @param supervision - The supervisor's stop, and where it hears of the display's.
+ * @returns The started Blender.
  */
 async function startGui(
   request: Readonly<GuiRequest>,
@@ -101,6 +107,9 @@ async function startGui(
  * Blender until it quits, and writes its marker once it starts. A failure before Blender starts
  * answers in the status file. Returns Blender's exit code: 1 for that failure, 143 when stopped
  * before Blender.
+ * @param request - The GUI request.
+ * @param machine - The machine admission reads.
+ * @returns The supervisor's exit code.
  */
 export async function superviseGui(
   request: Readonly<GuiRequest>,

@@ -15,7 +15,10 @@ import { findBlender } from '../src/blender.ts'
 import { execute, probe } from '../src/mcp.ts'
 import { freePort } from './fake.ts'
 
-/** Whether Blender is found on this machine. */
+/**
+ * Whether Blender is found on this machine.
+ * @returns Whether findBlender finds one.
+ */
 function hasBlender(): boolean {
   try {
     findBlender(ownEnv())
@@ -36,6 +39,9 @@ const cli = join(import.meta.dirname, '..', 'src', 'cli.ts')
 /**
  * The checkout's CLI's `--json` result for `args`, under the machine's own engine pools and cache
  * rather than the ones pools.ts gives each test: the live Blender shares the machine like any run.
+ * @param cwd - The folder the CLI runs in.
+ * @param args - Its command line, after `--json`.
+ * @returns The printed result.
  */
 function blenderDev(cwd: string, args: readonly string[]): unknown {
   const env: Record<string, string | undefined> = {

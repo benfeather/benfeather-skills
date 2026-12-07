@@ -67,7 +67,12 @@ describe('a job', () => {
   })
 })
 
-/** A Bun preload that holds a worker for `ms` before it exits `code`, never making its job. */
+/**
+ * A Bun preload that holds a worker for `ms` before it exits `code`, never making its job.
+ * @param ms - How long it holds the worker.
+ * @param code - The code it exits with.
+ * @returns The preload's source.
+ */
 function stalled(ms: number, code: number): string {
   const file = join(scratch(), 'stall.ts')
   writeFileSync(

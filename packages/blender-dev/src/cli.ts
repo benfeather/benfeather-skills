@@ -61,7 +61,14 @@ const isJob = (command: Command): command is JobCommand => command.kind.startsWi
 const isGui = (command: Command): command is GuiCommand =>
   command.kind === 'gui' || command.kind.startsWith('gui ')
 
-/** A `job` command's data, run in `ws`. */
+/**
+ * A `job` command's data, run in `ws`.
+ * @param inv - The command line, for its options.
+ * @param command - The job command.
+ * @param session - The caller's folder, environment and Blender.
+ * @param ws - The checkout the job belongs to.
+ * @returns The command's data.
+ */
 function dispatchJob(
   inv: Readonly<Invocation>,
   command: JobCommand,
@@ -75,7 +82,13 @@ function dispatchJob(
   return stopJob(ws, command.id)
 }
 
-/** The command's data, run in `ws`. */
+/**
+ * The command's data, run in `ws`.
+ * @param inv - The command line.
+ * @param session - The caller's folder, environment and Blender.
+ * @param ws - The checkout the command runs in.
+ * @returns The command's data.
+ */
 function dispatch(
   inv: Readonly<Invocation>,
   session: Readonly<Session>,
@@ -99,7 +112,11 @@ function dispatch(
   }
 }
 
-/** Prints `result`: one line of JSON with --json, else as text, each part ending in a newline. */
+/**
+ * Prints `result`: one line of JSON with --json, else as text, each part ending in a newline.
+ * @param result - The command's result.
+ * @param json - Whether --json asked for JSON.
+ */
 function print(result: Readonly<Result>, json: boolean): void {
   if (json) {
     process.stdout.write(`${JSON.stringify(result)}\n`)
@@ -111,7 +128,12 @@ function print(result: Readonly<Result>, json: boolean): void {
   if (text.stderr !== '') process.stderr.write(`${text.stderr}\n`)
 }
 
-/** Runs the command line `argv` and prints its result; returns the exit code. */
+/**
+ * Runs the command line `argv` and prints its result; returns the exit code.
+ * @param argv - The words after the program.
+ * @param session - The caller's folder, environment and Blender.
+ * @returns The process's exit code: 0 when the command succeeded.
+ */
 export async function main(argv: readonly string[], session: Readonly<Session>): Promise<number> {
   // A command line that doesn't parse still answers in JSON when --json comes first.
   let json = argv[0] === '--json'

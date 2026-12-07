@@ -5,11 +5,19 @@ import type { Result } from '@benfeather-skills/engine-runtime'
 
 import type { RunReport } from './runs.ts'
 
-/** Whether `data` is a Blender run's report. */
+/**
+ * Whether `data` is a Blender run's report.
+ * @param data - A result's data.
+ * @returns Whether it is a run's report.
+ */
 const isRun = (data: unknown): data is RunReport =>
   typeof data === 'object' && data !== null && 'script' in data && 'output' in data
 
-/** The line after a run: its time, peak memory, wait and GPU, and its log. */
+/**
+ * The line after a run: its time, peak memory, wait and GPU, and its log.
+ * @param run - The run's report.
+ * @returns The line.
+ */
 function runLine(run: Readonly<RunReport>): string {
   const peak = run.peakMemoryGB === null ? '' : `, peak ${run.peakMemoryGB} GB`
   const wait =
@@ -18,7 +26,11 @@ function runLine(run: Readonly<RunReport>): string {
   return `blender-dev ${run.operation}: exit ${run.exitCode} in ${run.seconds} s${peak}${wait}${gpu}; log ${run.log}`
 }
 
-/** A run's line, then its note (a claim capped to the budget, the GPU used without the lease). */
+/**
+ * A run's line, then its note (a claim capped to the budget, the GPU used without the lease).
+ * @param run - The run's report.
+ * @returns Its line, then its note when it has one.
+ */
 const runLines = (run: Readonly<RunReport>): string[] => [
   runLine(run),
   ...(run.note === undefined ? [] : [run.note]),
@@ -32,7 +44,11 @@ interface SettledJob {
   readonly result: Result
 }
 
-/** Whether `data` is a job with a result. */
+/**
+ * Whether `data` is a job with a result.
+ * @param data - A result's data.
+ * @returns Whether it is a settled job.
+ */
 const isSettledJob = (data: unknown): data is SettledJob =>
   typeof data === 'object' &&
   data !== null &&
@@ -47,7 +63,11 @@ interface Rendered {
   stderr: string
 }
 
-/** A failure: its run's output and line when it has one, its code and message, else its details. */
+/**
+ * A failure: its run's output and line when it has one, its code and message, else its details.
+ * @param error - The result's error.
+ * @returns The text for stdout and stderr.
+ */
 function renderError(error: NonNullable<Result['error']>): Rendered {
   const details = error.details
   const run = isRun(details) ? details : undefined
@@ -61,7 +81,11 @@ function renderError(error: NonNullable<Result['error']>): Rendered {
   }
 }
 
-/** A success's data: a run's output and line, a string as is, anything else as JSON. */
+/**
+ * A success's data: a run's output and line, a string as is, anything else as JSON.
+ * @param data - The result's data.
+ * @returns The text for stdout and stderr.
+ */
 function renderData(data: unknown): Rendered {
   if (isRun(data))
     return {
@@ -72,7 +96,11 @@ function renderData(data: unknown): Rendered {
   return { stdout: JSON.stringify(data, null, 2), stderr: '' }
 }
 
-/** The result as text: stdout's part and stderr's. A settled job reads as its run, then its state. */
+/**
+ * The result as text: stdout's part and stderr's. A settled job reads as its run, then its state.
+ * @param result - The command's result.
+ * @returns The text for stdout and stderr.
+ */
 export function renderResult(result: Readonly<Result>): { stdout: string; stderr: string } {
   if (isSettledJob(result.data)) {
     const job = result.data

@@ -16,7 +16,10 @@ vi.mock('@benfeather-skills/engine-runtime', async (original) => ({
   scopeSupport: () => 'watchdog only',
 }))
 
-/** A GUI session with a stand-in systemctl first on PATH, and the file it logs any stop to. */
+/**
+ * A GUI session with a stand-in systemctl first on PATH, and the file it logs any stop to.
+ * @returns The session and the stop log's path.
+ */
 function scopelessSession(): { s: ReturnType<typeof guiSession>; stops: string } {
   const bin = scratch()
   const stops = join(bin, 'stops.log')

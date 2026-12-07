@@ -11,7 +11,11 @@ afterEach(() => {
   for (const server of servers.splice(0)) server.close()
 })
 
-/** What `probe` finds on a port whose server answers each request with `reply`. */
+/**
+ * What `probe` finds on a port whose server answers each request with `reply`.
+ * @param reply - The server's answer.
+ * @returns What probe finds.
+ */
 async function probed(reply: string) {
   const port = await freePort()
   servers.push(await replyOn(port, reply))

@@ -17,7 +17,12 @@ interface Printed {
   readonly stderr: string
 }
 
-/** Runs blender-dev's command line `argv` in `s`, catching what it prints. */
+/**
+ * Runs blender-dev's command line `argv` in `s`, catching what it prints.
+ * @param argv - The command line, without the program.
+ * @param s - The session it runs in.
+ * @returns What it printed, and its exit code.
+ */
 async function cli(argv: readonly string[], s: Session = session(fakeBlender())): Promise<Printed> {
   const out: string[] = []
   const err: string[] = []
@@ -38,7 +43,11 @@ async function cli(argv: readonly string[], s: Session = session(fakeBlender()))
   }
 }
 
-/** The one line of JSON `--json` printed, parsed. */
+/**
+ * The one line of JSON `--json` printed, parsed.
+ * @param printed - What the command printed.
+ * @returns The JSON.
+ */
 const json = (printed: Printed): unknown => {
   expect(printed.stdout.split('\n')).toHaveLength(2)
   return JSON.parse(printed.stdout)

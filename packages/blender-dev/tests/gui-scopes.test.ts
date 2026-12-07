@@ -18,7 +18,10 @@ vi.mock('@benfeather-skills/engine-runtime', async (original) => ({
   scopeSupport: () => 'systemd',
 }))
 
-/** A GUI session on Linux with the stand-in systemd first on PATH, and the file systemctl logs to. */
+/**
+ * A GUI session on Linux with the stand-in systemd first on PATH, and the file systemctl logs to.
+ * @returns The session and the stop log's path.
+ */
 function systemdSession(): { s: ReturnType<typeof guiSession>; stops: string } {
   const bin = scratch()
   const stops = join(bin, 'stops.log')
@@ -41,7 +44,10 @@ function systemdSession(): { s: ReturnType<typeof guiSession>; stops: string } {
   return { s, stops }
 }
 
-/** A process that ignores SIGTERM, running once it says so. */
+/**
+ * A process that ignores SIGTERM, running once it says so.
+ * @returns The process.
+ */
 async function stubborn(): Promise<Bun.Subprocess<'ignore', 'pipe'>> {
   const child = Bun.spawn(
     [
@@ -55,7 +61,11 @@ async function stubborn(): Promise<Bun.Subprocess<'ignore', 'pipe'>> {
   return child
 }
 
-/** Blender's pid and identity in a record. */
+/**
+ * Blender's pid and identity in a record.
+ * @param pid - Blender's pid.
+ * @returns The record's pid and identity fields.
+ */
 const withPid = (pid: number) => ({ pid, identity: processIdentity(pid) })
 
 const exited = (): number => Bun.spawnSync(['true']).pid

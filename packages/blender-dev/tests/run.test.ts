@@ -99,6 +99,8 @@ describe('a run', () => {
  * The cycle a GPU run must not join: a software render run holds the pool's one slot, and the GPU's
  * holder, holding the whole GPU, waits for that slot. Gives the wrapper's admission and the holder,
  * which draws once the wrapper lets its slot go.
+ * @param ws - The checkout the runs belong to.
+ * @returns The wrapper's admission and the GPU's holder.
  */
 async function slotHeldUnderGpuWait(ws: Workspace) {
   const wrapper = await hold(ws, { operation: 'render run', engines: [slotsEngine(1)] })

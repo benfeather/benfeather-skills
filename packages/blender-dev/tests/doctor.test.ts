@@ -8,7 +8,12 @@ import { stopGui } from '../src/gui-process.ts'
 import { launchGui } from '../src/gui.ts'
 import { freePort, guiSession, replyOn } from './fake.ts'
 
-/** Doctor's gui section for `port`. */
+/**
+ * Doctor's gui section for `port`.
+ * @param s - The GUI session doctor reports on.
+ * @param port - The port the add-on is asked on.
+ * @returns The gui section.
+ */
 async function guiReport(s: ReturnType<typeof guiSession>, port: number) {
   return (await doctor(s, checkout(s.cwd), port)).gui
 }

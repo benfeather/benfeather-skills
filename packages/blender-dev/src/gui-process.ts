@@ -28,6 +28,11 @@ export interface Supervisor {
  * it and Blender outlive the call (and the cgroup) that started them, and stopping the scope stops
  * it and its Xvfb. Its own errors go to `log`, Blender's log, so a supervisor that fails leaves its
  * reason there.
+ * @param ws - The checkout the supervisor runs in.
+ * @param path - The GUI request the supervisor carries out.
+ * @param log - Blender's log, which takes the supervisor's errors too.
+ * @param env - The environment the supervisor runs with.
+ * @returns The supervisor's pid and scope.
  */
 export function startSupervisor(
   ws: Workspace,
@@ -62,7 +67,11 @@ export function startSupervisor(
   }
 }
 
-/** The systemd scope Blender runs in, from its supervisor's marker, once it has started. */
+/**
+ * The systemd scope Blender runs in, from its supervisor's marker, once it has started.
+ * @param record - The GUI Blender's record.
+ * @returns Blender's scope, or null before it starts or outside one.
+ */
 function blenderUnit(record: Readonly<OwnedGui>): string | null {
   const { marker } = readJson<GuiRequest>(record.request)
   if (!existsSync(marker)) return null
@@ -75,6 +84,8 @@ function blenderUnit(record: Readonly<OwnedGui>): string | null {
  * Stops the systemd scopes of `record`'s supervisor and Blender, which it named: whatever the
  * signals left, such as a Blender whose pid was never recorded or an Xvfb whose supervisor was
  * killed. Scopes that are gone are skipped.
+ * @param env - The environment that reaches the user's systemd.
+ * @param record - The GUI Blender's record.
  */
 function stopScopes(env: Session['env'], record: Readonly<OwnedGui>): void {
   const units = [record.unit, existsSync(record.request) ? blenderUnit(record) : null].filter(
@@ -91,7 +102,11 @@ function stopScopes(env: Session['env'], record: Readonly<OwnedGui>): void {
 /** How long a stopped GUI Blender and its supervisor have to exit before they are killed. */
 const stopGraceMs = 10_000
 
-/** Sends `name` to `pid`, if it still runs. */
+/**
+ * Sends `name` to `pid`, if it still runs.
+ * @param pid - The process.
+ * @param name - The signal.
+ */
 function signal(pid: number, name: NodeJS.Signals): void {
   try {
     process.kill(pid, name)
@@ -104,6 +119,9 @@ function signal(pid: number, name: NodeJS.Signals): void {
  * Stops the GUI Blender `record` names, and forgets it: SIGTERM to its supervisor, which stops
  * Blender with it (or gives up its slot wait), then SIGKILL to what still runs `graceMs` (ten
  * seconds) on, then the scopes they ran in.
+ * @param env - The environment that places the records and reaches systemd.
+ * @param record - The GUI Blender's record.
+ * @param graceMs - How long SIGTERM has before SIGKILL.
  */
 export async function stopOwned(
   env: Session['env'],
@@ -124,7 +142,12 @@ export async function stopOwned(
   await disown(env, record)
 }
 
-/** Closes the GUI Blender blender-dev started on `port`; never one it didn't start. */
+/**
+ * Closes the GUI Blender blender-dev started on `port`; never one it didn't start.
+ * @param session - The caller's environment.
+ * @param port - The add-on's port.
+ * @returns What was stopped, or that nothing blender-dev started was there.
+ */
 export async function stopGui(session: Readonly<Session>, port: number): Promise<unknown> {
   const record = ownedOn(session.env, port)
   if (record === null)

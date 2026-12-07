@@ -30,7 +30,11 @@ export interface OwnedGui {
   readonly startedAt: string
 }
 
-/** The folder of the records: $XDG_CACHE_HOME/blender-dev/gui, else ~/.cache's. */
+/**
+ * The folder of the records: $XDG_CACHE_HOME/blender-dev/gui, else ~/.cache's.
+ * @param env - The environment that names $XDG_CACHE_HOME.
+ * @returns The records' folder.
+ */
 function directory(env: Readonly<Record<string, string | undefined>>): string {
   const cache = env['XDG_CACHE_HOME'] ?? ''
   return join(cache === '' ? join(homedir(), '.cache') : cache, 'blender-dev', 'gui')
@@ -39,13 +43,22 @@ function directory(env: Readonly<Record<string, string | undefined>>): string {
 const recordPath = (env: Readonly<Record<string, string | undefined>>, port: number) =>
   join(directory(env), `port-${port}.json`)
 
-/** Whether the GUI Blender `record` names still runs: Blender, or its supervisor before it. */
+/**
+ * Whether the GUI Blender `record` names still runs: Blender, or its supervisor before it.
+ * @param record - The GUI Blender's record.
+ * @returns Whether Blender or its supervisor still runs.
+ */
 function running(record: Readonly<OwnedGui>): boolean {
   if (record.pid !== null && record.identity !== null) return alive(record.pid, record.identity)
   return alive(record.supervisor, record.supervisorIdentity)
 }
 
-/** The record of the GUI Blender blender-dev started on `port`, or null; drops a dead one's. */
+/**
+ * The record of the GUI Blender blender-dev started on `port`, or null; drops a dead one's.
+ * @param env - The environment that places the records.
+ * @param port - The add-on's port.
+ * @returns The live record, or null.
+ */
 export function ownedOn(
   env: Readonly<Record<string, string | undefined>>,
   port: number,
@@ -59,7 +72,11 @@ export function ownedOn(
   return null
 }
 
-/** Every live GUI Blender blender-dev started, by port. */
+/**
+ * Every live GUI Blender blender-dev started, by port.
+ * @param env - The environment that places the records.
+ * @returns Each live record.
+ */
 export function ownedAll(env: Readonly<Record<string, string | undefined>>): OwnedGui[] {
   const dir = directory(env)
   if (!existsSync(dir)) return []
@@ -70,7 +87,11 @@ export function ownedAll(env: Readonly<Record<string, string | undefined>>): Own
     .filter((record) => record !== null)
 }
 
-/** Records `record` as the GUI Blender blender-dev runs on its port. */
+/**
+ * Records `record` as the GUI Blender blender-dev runs on its port.
+ * @param env - The environment that places the records.
+ * @param record - The GUI Blender's record.
+ */
 export function own(env: Readonly<Record<string, string | undefined>>, record: OwnedGui): void {
   mkdirSync(directory(env), { recursive: true })
   atomicJson(recordPath(env, record.port), record)
@@ -79,6 +100,10 @@ export function own(env: Readonly<Record<string, string | undefined>>, record: O
 /**
  * Holds `port`'s lock until the returned release, waiting until `deadline` (performance.now) for a
  * holder: another `gui` call between its probe and its record. RESOURCE_BUSY past it.
+ * @param env - The environment that places the locks.
+ * @param port - The port to lock.
+ * @param deadline - When to stop waiting, on performance.now's clock.
+ * @returns The lock's release.
  */
 export function lockPort(
   env: Readonly<Record<string, string | undefined>>,
@@ -88,11 +113,20 @@ export function lockPort(
   return mutex(join(directory(env), `port-${port}.lock`), 'blender-dev gui', undefined, deadline)
 }
 
-/** Whether `a` and `b` record one start: the same supervisor process. */
+/**
+ * Whether `a` and `b` record one start: the same supervisor process.
+ * @param a - One record.
+ * @param b - The other.
+ * @returns Whether they are of one start.
+ */
 export const sameStart = (a: Readonly<OwnedGui>, b: Readonly<OwnedGui>): boolean =>
   a.supervisor === b.supervisor && a.supervisorIdentity === b.supervisorIdentity
 
-/** Forgets `record`'s GUI Blender, unless its port's record is already another start's. */
+/**
+ * Forgets `record`'s GUI Blender, unless its port's record is already another start's.
+ * @param env - The environment that places the records.
+ * @param record - The record of the GUI Blender to forget.
+ */
 export async function disown(
   env: Readonly<Record<string, string | undefined>>,
   record: Readonly<OwnedGui>,

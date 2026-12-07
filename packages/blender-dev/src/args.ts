@@ -35,7 +35,12 @@ export interface Invocation {
 const usage = (message: string) =>
   new ToolError('INVALID_ARGUMENT', `${message} See blender-dev --help.`)
 
-/** A number of seconds an option gives, or INVALID_ARGUMENT. */
+/**
+ * A number of seconds an option gives, or INVALID_ARGUMENT.
+ * @param option - The option's name, for the error.
+ * @param value - The word after the option, if any.
+ * @returns The seconds, a finite number of at least 0.
+ */
 function seconds(option: string, value: string | undefined): number {
   const parsed = Number(value)
   if (value === undefined || !Number.isFinite(parsed) || parsed <= 0)
@@ -50,7 +55,11 @@ interface RunOptions {
   readonly positional: readonly string[]
 }
 
-/** `run`'s part before `--`: --gpu, --blend FILE, and the script with its first arguments. */
+/**
+ * `run`'s part before `--`: --gpu, --blend FILE, and the script with its first arguments.
+ * @param own - The words of `run` before `--`.
+ * @returns Its flags, script and the script's first arguments.
+ */
 function runOptions(own: readonly string[]): RunOptions {
   let gpu = false
   let blend: string | undefined
@@ -66,7 +75,11 @@ function runOptions(own: readonly string[]): RunOptions {
   return { gpu, blend, positional }
 }
 
-/** `run`'s options and script, before `--`, and the script's arguments after it. */
+/**
+ * `run`'s options and script, before `--`, and the script's arguments after it.
+ * @param rest - The words after `run`.
+ * @returns The run command.
+ */
 function parseRun(rest: readonly string[]): Command {
   const end = rest.indexOf('--')
   const own = end === -1 ? rest : rest.slice(0, end)
@@ -111,7 +124,11 @@ function parseJob(rest: readonly string[]): Command {
   }
 }
 
-/** `--port N` among `args` and the words around it; the add-on's default port without one. */
+/**
+ * `--port N` among `args` and the words around it; the add-on's default port without one.
+ * @param args - The command's words.
+ * @returns The port, if `--port` gave one, and the words left.
+ */
 function portOption(args: readonly string[]): { port: number | undefined; rest: string[] } {
   const at = args.indexOf('--port')
   if (at === -1) return { port: undefined, rest: [...args] }
@@ -121,7 +138,11 @@ function portOption(args: readonly string[]): { port: number | undefined; rest: 
   return { port, rest: [...args.slice(0, at), ...args.slice(at + 2)] }
 }
 
-/** `gui [--port N] [FILE]` and `gui stop [--port N]`. */
+/**
+ * `gui [--port N] [FILE]` and `gui stop [--port N]`.
+ * @param args - The words after `gui`.
+ * @returns The gui or gui stop command.
+ */
 function parseGui(args: readonly string[]): Command {
   const { port, rest } = portOption(args)
   const [first, ...more] = rest
@@ -134,7 +155,12 @@ function parseGui(args: readonly string[]): Command {
   return { kind: 'gui', port: port ?? defaultPort, ...(first === undefined ? {} : { file: first }) }
 }
 
-/** The command `name` with the arguments after it. */
+/**
+ * The command `name` with the arguments after it.
+ * @param name - The command's name, if the line had one.
+ * @param rest - The words after it.
+ * @returns The command, or INVALID_ARGUMENT naming what is wrong.
+ */
 export function parseCommand(name: string | undefined, rest: readonly string[]): Command {
   if (name === undefined || name === 'help' || name === '--help' || name === '-h')
     return { kind: 'help' }
@@ -150,7 +176,11 @@ export function parseCommand(name: string | undefined, rest: readonly string[]):
   throw usage(`blender-dev has no command ${name}.`)
 }
 
-/** The command line `argv` (without the program): blender-dev's options, then the command. */
+/**
+ * The command line `argv` (without the program): blender-dev's options, then the command.
+ * @param argv - The words after the program.
+ * @returns The options and the command.
+ */
 export function parseArguments(argv: readonly string[]): Invocation {
   let json = false
   let timeoutS: number | undefined

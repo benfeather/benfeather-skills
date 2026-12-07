@@ -188,6 +188,8 @@ describe('GUI Blender that fails after it starts', () => {
  * What a call left running while the test goes on settles to: its value, or the error it rejects
  * with, handled from the start so a rejection that comes before the test looks at it is never
  * unhandled, which fails the run.
+ * @param call - The call.
+ * @returns Its value or its error.
  */
 async function settled(call: Promise<unknown>): Promise<unknown> {
   try {
@@ -197,7 +199,13 @@ async function settled(call: Promise<unknown>): Promise<unknown> {
   }
 }
 
-/** A record of a start on `port` by `pid`: Blender itself without `unit`, else its scope's. */
+/**
+ * A record of a start on `port` by `pid`: Blender itself without `unit`, else its scope's.
+ * @param port - The add-on's port.
+ * @param pid - The pid that started it.
+ * @param unit - The supervisor's scope, if any.
+ * @returns The record.
+ */
 const startRecord = (port: number, pid: number, unit: string | null = null): OwnedGui =>
   ownedRecord(port, pid, unit === null ? { pid, identity: processIdentity(pid) } : { unit })
 

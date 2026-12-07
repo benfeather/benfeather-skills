@@ -23,14 +23,25 @@ export interface Session {
 /** A Blender run's default timeout, in seconds: a long bake's. */
 const runTimeoutS = 3600
 
-/** A script `run` names: as given from the caller's folder, else one of blender-dev's own. */
+/**
+ * A script `run` names: as given from the caller's folder, else one of blender-dev's own.
+ * @param cwd - The caller's folder.
+ * @param script - The script as the command named it.
+ * @returns The script's path.
+ */
 function scriptPath(cwd: string, script: string): string {
   const given = resolve(cwd, script)
   const own = join(pythonDir, script)
   return existsSync(given) || !existsSync(own) ? given : own
 }
 
-/** The run a `run` or check command makes, its timeout `timeoutS` when given. */
+/**
+ * The run a `run` or check command makes, its timeout `timeoutS` when given.
+ * @param command - The run or check command.
+ * @param cwd - The caller's folder, which a relative script resolves from.
+ * @param timeoutS - How long the run may take, when the caller set it.
+ * @returns The run's request.
+ */
 export function runRequest(
   command: Extract<Command, { kind: 'run' | 'check' }>,
   cwd: string,
@@ -57,13 +68,25 @@ export function runRequest(
   }
 }
 
-/** A log for a run outside a job, in the checkout's state. */
+/**
+ * A log for a run outside a job, in the checkout's state.
+ * @param ws - The checkout whose state holds the log.
+ * @param operation - The run's name, which names the log.
+ * @returns The log's path.
+ */
 export function runLog(ws: Workspace, operation: string): string {
   const stamp = new Date().toISOString().replaceAll(/[:.]/gu, '-')
   return join(ws.state, 'logs', `${operation}-${stamp}-${process.pid}.log`)
 }
 
-/** A failure as a result of `operation`: CANCELLED when its run was aborted. */
+/**
+ * A failure as a result of `operation`: CANCELLED when its run was aborted.
+ * @param operation - The run's name.
+ * @param jobId - The run's job, if any.
+ * @param caught - What the run threw.
+ * @param aborted - Whether the run was cancelled.
+ * @returns The failed result.
+ */
 export function failureResult(
   operation: string,
   jobId: string | null,
@@ -86,7 +109,14 @@ export function failureResult(
   }
 }
 
-/** `action`'s data as a result of `operation`, or its failure as one. */
+/**
+ * `action`'s data as a result of `operation`, or its failure as one.
+ * @param operation - The run's name.
+ * @param jobId - The run's job, if any.
+ * @param action - The run itself.
+ * @param signal - The signal that cancels the run.
+ * @returns The result, ok or failed.
+ */
 export async function asResult(
   operation: string,
   jobId: string | null,
@@ -100,7 +130,14 @@ export async function asResult(
   }
 }
 
-/** Runs a `run` or check command in `ws` here and now, logging to `log`. */
+/**
+ * Runs a `run` or check command in `ws` here and now, logging to `log`.
+ * @param session - The caller's environment and Blender.
+ * @param ws - The checkout the run belongs to.
+ * @param request - The run.
+ * @param log - Where Blender's output goes.
+ * @returns What the run printed and held.
+ */
 export function blenderRun(
   session: Readonly<Session>,
   ws: Workspace,

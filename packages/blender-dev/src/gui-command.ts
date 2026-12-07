@@ -8,7 +8,14 @@ import { launchGui } from './gui.ts'
 /** A `gui` command line, parsed: `gui` or `gui stop`. */
 export type GuiCommand = Extract<Command, { kind: 'gui' | `gui ${string}` }>
 
-/** A `gui` command's data, run in `ws`, waiting `timeoutS` for the add-on. */
+/**
+ * A `gui` command's data, run in `ws`, waiting `timeoutS` for the add-on.
+ * @param command - The gui command.
+ * @param timeoutS - How long to wait for the add-on to answer.
+ * @param session - The caller's folder, environment and Blender.
+ * @param ws - The checkout the GUI session runs in.
+ * @returns The command's data.
+ */
 export function dispatchGui(
   command: GuiCommand,
   timeoutS: number,

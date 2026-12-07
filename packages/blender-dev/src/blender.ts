@@ -21,7 +21,11 @@ export interface Blender {
 /** Each Blender found, by the path it was found at: its version is probed once. */
 const found = new Map<string, Blender>()
 
-/** The version `--version` prints (5.1.1), or undefined when it prints none. */
+/**
+ * The version `--version` prints (5.1.1), or undefined when it prints none.
+ * @param path - The Blender executable.
+ * @returns Its version, if it printed one.
+ */
 function versionOf(path: string): string | undefined {
   const probe = Bun.spawnSync([path, '--factory-startup', '--version'], {
     stdout: 'pipe',
@@ -30,7 +34,12 @@ function versionOf(path: string): string | undefined {
   return /^Blender (\d+\.\d+(?:\.\d+)?)/mu.exec(probe.stdout.toString())?.[1]
 }
 
-/** Where Blender should be: $BLENDER, else `blender` on PATH, else the macOS app, else null. */
+/**
+ * Where Blender should be: $BLENDER, else `blender` on PATH, else the macOS app, else null.
+ * @param env - The environment that names $BLENDER and PATH.
+ * @param macApp - The macOS app's executable.
+ * @returns The path, or null where none is found.
+ */
 function blenderPath(
   env: Readonly<Record<string, string | undefined>>,
   macApp: string,
@@ -40,14 +49,22 @@ function blenderPath(
   return Bun.which('blender', { PATH: env['PATH'] ?? '' }) ?? (existsSync(macApp) ? macApp : null)
 }
 
-/** Whether `version` (5.1.1) is 5.1 or newer, which blendkit needs. */
+/**
+ * Whether `version` (5.1.1) is 5.1 or newer, which blendkit needs.
+ * @param version - A Blender version, as `--version` prints it.
+ * @returns Whether blendkit runs on it.
+ */
 function supported(version: string): boolean {
   // A version of no digits reads as NaN, which no comparison passes
   const [major, minor] = version.split('.').map(Number)
   return Number(major) > 5 || (major === 5 && Number(minor) >= 1)
 }
 
-/** The Blender at `path`, probed for its version; BLENDER_TOO_OLD under 5.1. */
+/**
+ * The Blender at `path`, probed for its version; BLENDER_TOO_OLD under 5.1.
+ * @param path - The Blender executable.
+ * @returns Blender at `path` with its version.
+ */
 function probeBlender(path: string): Blender {
   const version = versionOf(path)
   if (version === undefined || !supported(version))
@@ -61,6 +78,9 @@ function probeBlender(path: string): Blender {
 /**
  * Blender: $BLENDER, else `blender` on PATH, else the macOS app's executable at `macApp`;
  * BLENDER_NOT_FOUND without one, and BLENDER_TOO_OLD under 5.1, which blendkit needs.
+ * @param env - The environment that names $BLENDER and PATH.
+ * @param macApp - The macOS app's executable, where the app is looked for.
+ * @returns The Blender runs use.
  */
 export function findBlender(
   env: Readonly<Record<string, string | undefined>>,
@@ -87,6 +107,9 @@ export interface ScriptRun {
 /**
  * The command that runs `run.script` in headless Blender with factory settings, blendkit
  * importable, exiting 1 on a Python error; the script's arguments follow Blender's `--`.
+ * @param blender - The Blender to run.
+ * @param run - The script, its arguments and the .blend it opens.
+ * @returns The command line.
  */
 export function blenderCommand(blender: Readonly<Blender>, run: Readonly<ScriptRun>): string[] {
   return [

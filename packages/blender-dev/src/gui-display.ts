@@ -12,7 +12,10 @@ import { ToolError } from '@benfeather-skills/engine-runtime'
 /** How long Xvfb has to name its display, unless a caller gives its own. */
 const defaultStartMs = 10_000
 
-/** DISPLAY_UNAVAILABLE unless Xvfb is on `env`'s PATH. */
+/**
+ * DISPLAY_UNAVAILABLE unless Xvfb is on `env`'s PATH.
+ * @param env - The environment whose PATH is searched.
+ */
 export function requireXvfb(env: Readonly<Record<string, string | undefined>>): void {
   if (Bun.which('Xvfb', { PATH: env['PATH'] ?? '' }) === null)
     throw new ToolError(
@@ -27,7 +30,12 @@ export interface PrivateDisplay {
   readonly stop: () => void
 }
 
-/** The first line `stream` gives, or '' when it ends or `ms` pass first. */
+/**
+ * The first line `stream` gives, or '' when it ends or `ms` pass first.
+ * @param stream - The stream to read.
+ * @param ms - How long to wait for the line.
+ * @returns The line, or ''.
+ */
 async function firstLine(stream: ReadableStream<Uint8Array>, ms: number): Promise<string> {
   const reader = stream.getReader()
   const decoder = new TextDecoder()
@@ -51,6 +59,10 @@ async function firstLine(stream: ReadableStream<Uint8Array>, ms: number): Promis
  * Starts Xvfb on a free display, its errors in `log`, and returns `env` set to draw there: X11 with
  * no Wayland, so nothing reaches the desktop. Xvfb quits once its last client (Blender) leaves, and
  * on `stop`. Fails DISPLAY_UNAVAILABLE when Xvfb names no display within `startMs` (ten seconds).
+ * @param env - The environment Blender would draw from.
+ * @param log - Where Xvfb's errors go.
+ * @param startMs - How long Xvfb has to name its display.
+ * @returns The display's environment and its stop.
  */
 export async function startDisplay(
   env: Readonly<Record<string, string | undefined>>,

@@ -19,7 +19,11 @@ import { ownedAll, ownedOn } from './gui-owned.ts'
 import { blenderFloor, blenderMemory, blenderPool, guiEngine } from './limits.ts'
 import { probe } from './mcp.ts'
 
-/** Blender's path and version, or why there is none. */
+/**
+ * Blender's path and version, or why there is none.
+ * @param session - The caller's environment, which finds Blender.
+ * @returns Blender's path and version, or the error that finding it gave.
+ */
 function blenderFound(session: Readonly<Session>): unknown {
   try {
     return findBlender(session.env)
@@ -29,7 +33,12 @@ function blenderFound(session: Readonly<Session>): unknown {
   }
 }
 
-/** Whether a GUI Blender's MCP add-on answers on `port`, whose it is, and the ones blender-dev runs. */
+/**
+ * Whether a GUI Blender's MCP add-on answers on `port`, whose it is, and the ones blender-dev runs.
+ * @param session - The caller's environment, which keys the GUI records.
+ * @param port - The port the add-on is asked on.
+ * @returns The add-on's answer, and each GUI Blender blender-dev started.
+ */
 async function guiReport(session: Readonly<Session>, port: number): Promise<unknown> {
   const answer = await probe(port)
   const owned = ownedOn(session.env, port)
@@ -63,6 +72,10 @@ async function guiReport(session: Readonly<Session>, port: number): Promise<unkn
  * their holders and waiters; this checkout's running jobs; and whether a GUI session answers on
  * `port`. It changes nothing but the records of GUI Blenders blender-dev started that have since
  * exited, which it forgets.
+ * @param session - The caller's folder and environment.
+ * @param ws - The checkout the report is for.
+ * @param port - The port the GUI add-on is asked on.
+ * @returns The report.
  */
 export async function doctor(
   session: Readonly<Session>,

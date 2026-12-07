@@ -74,7 +74,11 @@ setInterval(() => {
 }, 1000)
 `
 
-/** Writes a fake Blender of `version` in a folder of its own; returns its path. */
+/**
+ * Writes a fake Blender of `version` in a folder of its own; returns its path.
+ * @param version - The version it prints.
+ * @returns The fake's path.
+ */
 export function fakeBlender(version = '5.1.1'): string {
   const dir = mkdtempSync(join(tmpdir(), 'blender-dev-tests', 'fake-'))
   const path = join(dir, 'blender')
@@ -105,6 +109,9 @@ exec ${process.execPath} ${join(dir, 'addon.ts')} "$@"
 /**
  * A session in a scratch folder outside git, with `blender` as its Blender, the folder it is in
  * first on PATH (for the stand-in Xvfb beside a fake Blender) and no memory floor.
+ * @param blender - The Blender the session runs.
+ * @param signal - The signal that cancels its runs.
+ * @returns The session.
  */
 export function session(blender: string, signal = new AbortController().signal): Session {
   const cwd = mkdtempSync(join(tmpdir(), 'blender-dev-tests', 'cwd-'))
@@ -116,7 +123,10 @@ export function session(blender: string, signal = new AbortController().signal):
   }
 }
 
-/** A port nothing listens on. */
+/**
+ * A port nothing listens on.
+ * @returns The port.
+ */
 export async function freePort(): Promise<number> {
   const server = createServer()
   await new Promise<void>((done) => {
@@ -131,7 +141,12 @@ export async function freePort(): Promise<number> {
   return typeof address === 'object' && address !== null ? address.port : 0
 }
 
-/** A server on `port` that answers each connection with `reply`, until closed. */
+/**
+ * A server on `port` that answers each connection with `reply`, until closed.
+ * @param port - The port to listen on.
+ * @param reply - What each connection is answered with.
+ * @returns The server, to close.
+ */
 export async function replyOn(port: number, reply: string): Promise<Server> {
   const server = createServer((socket) => {
     socket.on('data', () => {
@@ -144,7 +159,12 @@ export async function replyOn(port: number, reply: string): Promise<Server> {
   return server
 }
 
-/** A session whose fake GUI Blender acts as `mode` says, claiming 1 GB. */
+/**
+ * A session whose fake GUI Blender acts as `mode` says, claiming 1 GB.
+ * @param mode - How the fake GUI Blender acts: listen, hang, exit and the rest.
+ * @param extra - More of the session's environment.
+ * @returns The session.
+ */
 export function guiSession(
   mode: string,
   extra: Readonly<Record<string, string | undefined>> = {},
@@ -156,10 +176,18 @@ export function guiSession(
   }
 }
 
-/** A scratch folder for one test's files. */
+/**
+ * A scratch folder for one test's files.
+ * @returns The folder's path.
+ */
 export const scratch = (): string => mkdtempSync(join(tmpdir(), 'blender-dev-tests', 'scratch-'))
 
-/** An environment with the stand-in Xvfb beside `blender` first on PATH. */
+/**
+ * An environment with the stand-in Xvfb beside `blender` first on PATH.
+ * @param blender - The fake Blender, beside which the stand-in Xvfb is.
+ * @param extra - More of the environment.
+ * @returns The environment.
+ */
 export const withFakes = (
   blender: string,
   extra: Readonly<Record<string, string>> = {},
@@ -172,6 +200,10 @@ export const withFakes = (
 /**
  * A record on `port` of a start whose supervisor is `supervisor`, Blender not yet known, called
  * by this process; `more` sets the rest.
+ * @param port - The add-on's port.
+ * @param supervisor - The supervisor's pid.
+ * @param more - The record's other fields.
+ * @returns The record.
  */
 export function ownedRecord(
   port: number,

@@ -28,7 +28,11 @@ const runKey = ({ operation, script, blend }: Kind): string =>
 
 const peaksFile = (ws: Workspace): string => join(ws.state, 'run-peaks.json')
 
-/** The record, or none when it is missing or unreadable: a lost record only costs a full claim. */
+/**
+ * The record, or none when it is missing or unreadable: a lost record only costs a full claim.
+ * @param ws - The checkout whose state holds the record.
+ * @returns Each kind's recent peaks.
+ */
 function readPeaks(ws: Workspace): Peaks {
   try {
     return readJson<Peaks>(peaksFile(ws))
@@ -37,7 +41,12 @@ function readPeaks(ws: Workspace): Peaks {
   }
 }
 
-/** The most a run of this kind held resident over its latest runs, in GB; undefined for none. */
+/**
+ * The most a run of this kind held resident over its latest runs, in GB; undefined for none.
+ * @param ws - The checkout whose state holds the record.
+ * @param kind - The kind of run.
+ * @returns The peak in GB, or undefined.
+ */
 export function recentPeakGB(ws: Workspace, kind: Kind): number | undefined {
   const peaks = readPeaks(ws)[runKey(kind)]
   return peaks === undefined || peaks.length === 0 ? undefined : Math.max(...peaks)
@@ -46,6 +55,8 @@ export function recentPeakGB(ws: Workspace, kind: Kind): number | undefined {
 /**
  * The peak a finished run teaches its kind's claim, in bytes: a clean run's only, as a crash or a
  * timeout says nothing about what the work needs.
+ * @param result - How the run ended, and what it held.
+ * @returns The peak in bytes, or undefined for a run that teaches nothing.
  */
 export function learnedPeak(
   result: Pick<ProcessResult, 'exitCode' | 'timedOut'> & {
@@ -61,6 +72,9 @@ export function learnedPeak(
 /**
  * Records that a run of this kind held `peakBytes` at most, keeping its latest `kept`. Two runs
  * finishing at once may lose one's peak, which costs only a later run's tighter estimate.
+ * @param ws - The checkout whose state holds the record.
+ * @param kind - The kind of run.
+ * @param peakBytes - The most the run held resident.
  */
 export function recordPeak(ws: Workspace, kind: Kind, peakBytes: number): void {
   const peaks = readPeaks(ws)

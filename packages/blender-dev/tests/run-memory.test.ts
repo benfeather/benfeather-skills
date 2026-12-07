@@ -6,7 +6,13 @@ import { runBlender } from '../src/runs.ts'
 import { fakeBlender, session } from './fake.ts'
 import { testMachine } from './held.ts'
 
-/** `s`'s run of the script `name`, admitted on `machine`, its report or its failure's code. */
+/**
+ * `s`'s run of the script `name`, admitted on `machine`, its report or its failure's code.
+ * @param s - The session.
+ * @param name - The script.
+ * @param machine - The machine admission reads.
+ * @returns The report, or the failure's code.
+ */
 function runOn(s: Readonly<Session>, name: string, machine = testMachine()) {
   const ws = checkout(s.cwd)
   const request = runRequest({ kind: 'run', script: name, args: [], gpu: false }, s.cwd)

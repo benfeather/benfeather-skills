@@ -49,19 +49,33 @@ const table = {
 /** A check's name, as its subcommand. */
 export type CheckName = keyof typeof table
 
-/** Every check's subcommand. */
+/**
+ * Every check's subcommand.
+ * @returns The subcommands, in the table's order.
+ */
 export const checkNames = (): CheckName[] => Object.keys(table).filter((name) => isCheck(name))
 
-/** Whether `name` is a check's subcommand. */
+/**
+ * Whether `name` is a check's subcommand.
+ * @param name - A command's name.
+ * @returns Whether a check has that name.
+ */
 export const isCheck = (name: string): name is CheckName => Object.hasOwn(table, name)
 
-/** The check `name`, its script's path resolved. */
+/**
+ * The check `name`, its script's path resolved.
+ * @param name - The check's subcommand.
+ * @returns The check, with its script's full path.
+ */
 export function check(name: CheckName): Check {
   const found: Check = table[name]
   return { ...found, script: join(pythonDir, found.script) }
 }
 
-/** Each check's subcommand and summary, for --help. */
+/**
+ * Each check's subcommand and summary, for --help.
+ * @returns One help line per check.
+ */
 export const checkLines = (): string[] =>
   Object.entries(table).map(
     ([name, c]) => `  ${name.padEnd(14)}${c.summary}${c.gpu ? ' (GPU)' : ''}`,

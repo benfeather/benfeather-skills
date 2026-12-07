@@ -17,7 +17,12 @@ vi.mock('@benfeather-skills/engine-runtime', async (original) => {
   return { ...actual, run: vi.fn<typeof actual.run>(actual.run) }
 })
 
-/** A supervisor request for the fake Blender `blender` on a free port, its files in `dir`. */
+/**
+ * A supervisor request for the fake Blender `blender` on a free port, its files in `dir`.
+ * @param blender - The fake Blender.
+ * @param dir - The folder of the request's files.
+ * @returns The request.
+ */
 async function request(blender: string, dir: string): Promise<GuiRequest> {
   return {
     cwd: dir,

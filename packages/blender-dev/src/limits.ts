@@ -40,7 +40,13 @@ const defaultFloorGB = 4
 
 export type Env = Readonly<Record<string, string | undefined>>
 
-/** A number of GB a variable sets, or the default; INVALID_ARGUMENT for one that isn't. */
+/**
+ * A number of GB a variable sets, or the default; INVALID_ARGUMENT for one that isn't.
+ * @param env - The environment that may set it.
+ * @param name - The variable.
+ * @param fallback - The GB without one.
+ * @returns The GB.
+ */
 function gbSetting(env: Env, name: string, fallback: number): number {
   const value = env[name]
   if (value === undefined || value === '') return fallback
@@ -50,7 +56,11 @@ function gbSetting(env: Env, name: string, fallback: number): number {
   return gb
 }
 
-/** Godot-dev.json's engine.slots in the checkout, so both tools admit runs by one pool size. */
+/**
+ * Godot-dev.json's engine.slots in the checkout, so both tools admit runs by one pool size.
+ * @param ws - The checkout.
+ * @returns The size and its source, or undefined without one.
+ */
 function profileSlots(ws: Workspace): SizeSetting | undefined {
   const file = join(ws.root, 'godot-dev.json')
   if (!existsSync(file)) return undefined
@@ -65,10 +75,16 @@ function profileSlots(ws: Workspace): SizeSetting | undefined {
 /**
  * The repository's engine slot pool: the folder godot-dev's runs take slots of, sized by
  * GODOT_DEV_SLOTS, else godot-dev.json's engine.slots, else half the cores.
+ * @param ws - The checkout, whose repository keys the pool.
+ * @returns The pool.
  */
 export const blenderPool = (ws: Workspace): Pool => repositoryPool(ws, profileSlots(ws))
 
-/** One Blender process's memory limit: BLENDER_DEV_MEMORY_GB, else defaultMemoryGB; 0 is none. */
+/**
+ * One Blender process's memory limit: BLENDER_DEV_MEMORY_GB, else defaultMemoryGB; 0 is none.
+ * @param env - The environment that may set it.
+ * @returns The limit, or undefined for none.
+ */
 export function blenderMemory(env: Env): MemoryLimit | undefined {
   return memoryLimit(gbSetting(env, 'BLENDER_DEV_MEMORY_GB', defaultMemoryGB), 1, {
     setting: 'BLENDER_DEV_MEMORY_GB',
@@ -80,6 +96,9 @@ export function blenderMemory(env: Env): MemoryLimit | undefined {
  * One headless Blender process as admission claims it: held to BLENDER_DEV_MEMORY_GB, and claiming
  * the recent peak of runs like it (`peakGB`) with headroom, at most that limit; with no recent run,
  * all of the limit, or defaultMemoryGB at 0, which caps nothing.
+ * @param env - The environment that may set BLENDER_DEV_MEMORY_GB.
+ * @param peakGB - The recent peak of runs like it, if any.
+ * @returns The engine admission claims.
  */
 export function blenderEngine(env: Env, peakGB?: number): Engine {
   const limit = blenderMemory(env)
@@ -100,6 +119,8 @@ export function blenderEngine(env: Env, peakGB?: number): Engine {
  * than 0), held to no cap, since a cap's kill would lose a person's unsaved work.
  *
  * @throws ToolError INVALID_ARGUMENT for a setting that is not a number of GB over 0.
+ * @param env - The environment that may set BLENDER_DEV_GUI_MEMORY_GB.
+ * @returns The engine admission claims.
  */
 export function guiEngine(env: Env): Engine {
   const gb = gbSetting(env, 'BLENDER_DEV_GUI_MEMORY_GB', defaultGuiMemoryGB)
@@ -126,6 +147,9 @@ export type CallerOptions = Readonly<{
 /**
  * Blender-dev's caller in `ws`: its runs' scopes named blender-dev, its pool sized as godot-dev's
  * (blenderPool), its floor BLENDER_DEV_MEMORY_FLOOR_GB, on this machine unless `options.machine`.
+ * @param ws - The checkout the runs belong to.
+ * @param options - The caller's environment, and the machine when not this one.
+ * @returns The caller admission takes.
  */
 export function blenderCaller(ws: Workspace, options: CallerOptions): Caller {
   const { env, signal, waitMs } = options
@@ -140,7 +164,11 @@ export function blenderCaller(ws: Workspace, options: CallerOptions): Caller {
   }
 }
 
-/** The memory the machine must have available for a run to start. */
+/**
+ * The memory the machine must have available for a run to start.
+ * @param env - The environment that may set BLENDER_DEV_MEMORY_FLOOR_GB.
+ * @returns The floor and the setting that sets it.
+ */
 export function blenderFloor(env: Env): MemoryFloor {
   return {
     floorGB: gbSetting(env, 'BLENDER_DEV_MEMORY_FLOOR_GB', defaultFloorGB),
@@ -156,7 +184,11 @@ export function blenderFloor(env: Env): MemoryFloor {
  */
 const threadVariables = ['OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS'] as const
 
-/** `env` with each thread-pool variable it leaves unset at 1, so the caller's value overrides. */
+/**
+ * `env` with each thread-pool variable it leaves unset at 1, so the caller's value overrides.
+ * @param env - The run's environment.
+ * @returns The environment with the thread pools set.
+ */
 export function threadEnv(env: Env): Env {
   const defaults = Object.fromEntries(
     threadVariables.filter((name) => (env[name] ?? '') === '').map((name) => [name, '1']),

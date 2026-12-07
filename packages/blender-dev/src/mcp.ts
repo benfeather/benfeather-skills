@@ -14,7 +14,13 @@ export type Answer =
   | { readonly kind: 'error'; readonly message: string }
   | { readonly kind: 'other'; readonly reason: string }
 
-/** Runs `code` through the add-on on `port`, waiting at most `timeoutMs` for its answer. */
+/**
+ * Runs `code` through the add-on on `port`, waiting at most `timeoutMs` for its answer.
+ * @param port - The add-on's port.
+ * @param code - The Python to run.
+ * @param timeoutMs - How long to wait for the answer.
+ * @returns The add-on's answer.
+ */
 export function execute(port: number, code: string, timeoutMs = 3000): Promise<Answer> {
   return new Promise((done) => {
     const socket = connect({ host: '127.0.0.1', port })
@@ -47,11 +53,19 @@ export function execute(port: number, code: string, timeoutMs = 3000): Promise<A
   })
 }
 
-/** Whether `value` is a JSON object, whose fields can be read. */
+/**
+ * Whether `value` is a JSON object, whose fields can be read.
+ * @param value - Any value.
+ * @returns Whether it is a non-null, non-array object.
+ */
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** The answer in `bytes`, up to the first NUL. */
+/**
+ * The answer in `bytes`, up to the first NUL.
+ * @param bytes - What the add-on sent.
+ * @returns The answer.
+ */
 function parsed(bytes: Buffer): Answer {
   const end = bytes.indexOf(0)
   let answer: unknown
@@ -80,7 +94,11 @@ const sessionCode = [
   'result = {"pid": os.getpid(), "file": bpy.data.filepath, "objects": len(bpy.data.objects), "version": bpy.app.version_string}',
 ].join('\n')
 
-/** `result` as a BlenderSession, or null when it isn't shaped as sessionCode's. */
+/**
+ * `result` as a BlenderSession, or null when it isn't shaped as sessionCode's.
+ * @param result - What sessionCode returned.
+ * @returns The session, or null.
+ */
 function asSession(result: unknown): BlenderSession | null {
   if (!isRecord(result)) return null
   const { pid, file, objects, version } = result
@@ -96,6 +114,9 @@ function asSession(result: unknown): BlenderSession | null {
 /**
  * What answers on `port`: nothing, a Blender session, or something else: another program, or a
  * Blender too busy to answer in time, or answering with an error.
+ * @param port - The port to ask on.
+ * @param timeoutMs - How long to wait for an answer.
+ * @returns What answers there.
  */
 export async function probe(
   port: number,

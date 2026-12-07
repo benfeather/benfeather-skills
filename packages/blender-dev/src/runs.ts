@@ -65,6 +65,11 @@ export interface RunReport {
 /**
  * The report of a finished run, with a note when its memory claim was capped to the budget or it
  * drew on the GPU without the lease.
+ * @param request - The run.
+ * @param result - How its process ended, and what it held.
+ * @param seconds - How long it took.
+ * @param log - Its log.
+ * @returns The report.
  */
 export function runReport(
   request: Readonly<RunRequest>,
@@ -106,6 +111,9 @@ export function runReport(
  *
  * @throws ToolError as admit refuses (RESOURCE_BUSY, LOW_MEMORY, GPU_NOT_INHERITED and the rest);
  *   PROCESS_TIMEOUT; `request.failure` for a non-zero exit.
+ * @param ctx - The run's session, checkout, log and signal.
+ * @param request - The run.
+ * @returns The run's report.
  */
 export async function runBlender(
   ctx: Readonly<RunContext>,

@@ -25,7 +25,12 @@ import type { RunRequest } from './runs.ts'
 /** The job this worker runs, which SIGTERM cancels. */
 let current: Job | undefined
 
-/** The job `request` asks for, made in `ws`, and the run it makes. */
+/**
+ * The job `request` asks for, made in `ws`, and the run it makes.
+ * @param ws - The checkout the job belongs to.
+ * @param request - The job's command line and folder.
+ * @returns The job and its run.
+ */
 function makeJob(ws: Workspace, request: Readonly<JobRequest>): { job: Job; run: RunRequest } {
   const command = parseCommand(request.argv[0], request.argv.slice(1))
   if (command.kind !== 'run' && command.kind !== 'check')
@@ -44,7 +49,12 @@ function makeJob(ws: Workspace, request: Readonly<JobRequest>): { job: Job; run:
   return { job, run }
 }
 
-/** Runs the job `request` asks for, answering in `marker`; returns its result. */
+/**
+ * Runs the job `request` asks for, answering in `marker`; returns its result.
+ * @param request - The job's command line and folder.
+ * @param marker - The file the worker answers its job's ID in.
+ * @returns The job's result.
+ */
 export async function runJob(request: Readonly<JobRequest>, marker: string): Promise<Result> {
   const ws = checkout(request.cwd)
   let made: { job: Job; run: RunRequest }
