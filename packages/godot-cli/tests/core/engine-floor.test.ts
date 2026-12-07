@@ -1,7 +1,13 @@
 // A godot-dev engine launch under engine.memoryFloorGB waits for it holding no engine slots, and once
 // its slots are granted checks the floor again, giving up rather than wait holding them. Its
 // admission counts every wait, so a run's time leaves them out.
-import { admit, memoryPool, poolStatus, type Machine, type MemoryMachine } from '@benfeather-skills/engine-runtime'
+import {
+  admit,
+  memoryPool,
+  poolStatus,
+  type Machine,
+  type MemoryMachine,
+} from '@benfeather-skills/engine-runtime'
 import { fakeMachine } from '@benfeather-skills/engine-runtime/testing'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 

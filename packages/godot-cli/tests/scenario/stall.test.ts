@@ -13,7 +13,6 @@ afterEach(() => {
   delete process.env['GODOT_DEV_VULKAN_SOFTWARE']
 })
 
-
 const stalled = readFileSync(
   new URL('../support/fixtures/software-stall-host.log', import.meta.url),
   'utf8',

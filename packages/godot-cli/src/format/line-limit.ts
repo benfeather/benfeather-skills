@@ -6,7 +6,7 @@ import { z } from 'zod'
 const lintConfig = z.object({
   'max-line-length': z.number().int().positive().default(100),
   'tab-characters': z.number().int().nonnegative().default(1),
-  'disable': z.array(z.string()).readonly().default([]),
+  disable: z.array(z.string()).readonly().default([]),
 })
 
 /** The gdlint settings format honours: the line limit, a tab's width in it, and disabled checks. */

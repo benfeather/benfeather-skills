@@ -60,7 +60,11 @@ export function importContext(
   onClose(() => {
     job.finish('passed', null)
   })
-  const env = { ...process.env, GODOT: fakeEngine(f.ws.root), ENGINE_RUNTIME_JOB_DIR: job.directory }
+  const env = {
+    ...process.env,
+    GODOT: fakeEngine(f.ws.root),
+    ENGINE_RUNTIME_JOB_DIR: job.directory,
+  }
   return { ws: f.ws, env, signal: new AbortController().signal, job }
 }
 

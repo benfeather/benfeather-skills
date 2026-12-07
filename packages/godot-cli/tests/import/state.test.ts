@@ -193,19 +193,16 @@ it('doctor names what readies a checkout: setup for LFS pointers, import for sta
   expect(nextStep(pointers)).toContain('godot-dev setup')
 })
 
-withProcfs(
-  'stale assets fail fast, naming them, while an editor owns the cache',
-  async () => {
-    const f = checkoutImporting(hornet)
-    f.write('hornet.glb', 'hornet v2')
-    cleanup.push(await fakeEditor(f.ws.root))
-    const ctx = { ws: f.ws, env: process.env, signal: new AbortController().signal }
-    const error = await ensureImportCache(ctx).catch((e: unknown) => e)
-    expect(error).toMatchObject({ code: 'STALE_IMPORTS' })
-    expect(String(error)).toContain('hornet.glb')
-    expect(String(error)).toContain('godot-dev editor refresh')
-  },
-)
+withProcfs('stale assets fail fast, naming them, while an editor owns the cache', async () => {
+  const f = checkoutImporting(hornet)
+  f.write('hornet.glb', 'hornet v2')
+  cleanup.push(await fakeEditor(f.ws.root))
+  const ctx = { ws: f.ws, env: process.env, signal: new AbortController().signal }
+  const error = await ensureImportCache(ctx).catch((e: unknown) => e)
+  expect(error).toMatchObject({ code: 'STALE_IMPORTS' })
+  expect(String(error)).toContain('hornet.glb')
+  expect(String(error)).toContain('godot-dev editor refresh')
+})
 
 /** An engine run's context on the checkout, with the fake engine and a job of its own. */
 function runContext(ws: Workspace) {

@@ -14,11 +14,7 @@
       "default": "auto",
       "description": "Whether operations that run the project's tools (Godot, the formatter, the linter) enter its Nix dev shell: nix always, none never, auto when devShellFlake holds a flake.nix. Default auto.",
       "type": "string",
-      "enum": [
-        "auto",
-        "nix",
-        "none"
-      ]
+      "enum": ["auto", "nix", "none"]
     },
     "devShellFlake": {
       "description": "The folder holding the project's flake.nix, relative to the root. A flake in its own folder keeps Nix from copying every tracked file (LFS assets included) to the store on each entry. Default nix when nix/flake.nix exists, else the root.",
@@ -76,20 +72,14 @@
     },
     "format": {
       "default": {
-        "gdscript": [
-          "gdformat"
-        ],
-        "lint": [
-          "gdlint"
-        ],
+        "gdscript": ["gdformat"],
+        "lint": ["gdlint"],
         "sortJson": false
       },
       "type": "object",
       "properties": {
         "gdscript": {
-          "default": [
-            "gdformat"
-          ],
+          "default": ["gdformat"],
           "minItems": 1,
           "type": "array",
           "items": {
@@ -97,9 +87,7 @@
           }
         },
         "lint": {
-          "default": [
-            "gdlint"
-          ],
+          "default": ["gdlint"],
           "minItems": 1,
           "type": "array",
           "items": {
@@ -227,9 +215,7 @@
           }
         },
         "smokeWhen": {
-          "default": [
-            "**"
-          ],
+          "default": ["**"],
           "description": "Globs of the paths whose change makes merge play the whole smoke suite, as affected-scenario discovery can't see what they reach: the main scene, the autoloads, networking and spawning, the scenarios and the tools. A branch changing none of them plays the scenarios scenario affected names for its diff, or none when it names none (a docs-only branch). Default ['**']: every branch plays the suite.",
           "type": "array",
           "items": {
@@ -288,10 +274,7 @@
           "type": "string"
         }
       },
-      "required": [
-        "manifest",
-        "runner"
-      ],
+      "required": ["manifest", "runner"],
       "additionalProperties": false
     },
     "extensions": {
@@ -375,9 +358,7 @@
           "type": "string"
         }
       },
-      "required": [
-        "script"
-      ],
+      "required": ["script"],
       "additionalProperties": false
     },
     "editor": {

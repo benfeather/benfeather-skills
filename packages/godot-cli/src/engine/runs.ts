@@ -1,4 +1,10 @@
-import { admit, requireSuccess, runAdmitted, type Admission, type Render } from '@benfeather-skills/engine-runtime'
+import {
+  admit,
+  requireSuccess,
+  runAdmitted,
+  type Admission,
+  type Render,
+} from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { config } from '../core/config.ts'

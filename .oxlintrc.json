@@ -10,13 +10,7 @@
     "builtins": true,
     "node": true
   },
-  "ignorePatterns": [
-    ".agents",
-    ".library",
-    ".tmp",
-    "**/.tmp",
-    "node_modules"
-  ],
+  "ignorePatterns": [".agents", ".library", ".tmp", "**/.tmp", "node_modules"],
   "options": {
     "reportUnusedDisableDirectives": "error",
     "typeAware": true,
@@ -24,28 +18,20 @@
   },
   "overrides": [
     {
-      "files": [
-        "**/src/cli.ts"
-      ],
+      "files": ["**/src/cli.ts"],
       "rules": {
         "eslint/no-console": "off",
         "node/no-process-env": "off"
       }
     },
     {
-      "files": [
-        "**/*.config.ts",
-        "**/*.config.js"
-      ],
+      "files": ["**/*.config.ts", "**/*.config.js"],
       "rules": {
         "import/no-default-export": "off"
       }
     },
     {
-      "files": [
-        "**/*.test.ts",
-        "**/*.test-d.ts"
-      ],
+      "files": ["**/*.test.ts", "**/*.test-d.ts"],
       "rules": {
         "eslint/max-lines": "off",
         "eslint/max-lines-per-function": "off",
@@ -63,9 +49,7 @@
       }
     },
     {
-      "files": [
-        "packages/godot-cli/**"
-      ],
+      "files": ["packages/godot-cli/**"],
       "rules": {
         "eslint/no-await-in-loop": "off",
         "eslint/no-shadow": "off",

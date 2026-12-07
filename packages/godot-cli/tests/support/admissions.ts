@@ -10,7 +10,11 @@ import {
   type Run,
   type Workspace,
 } from '@benfeather-skills/engine-runtime'
-import { fakeMachine, heldLaunch, type FakeMachineOptions } from '@benfeather-skills/engine-runtime/testing'
+import {
+  fakeMachine,
+  heldLaunch,
+  type FakeMachineOptions,
+} from '@benfeather-skills/engine-runtime/testing'
 
 import { claim } from '../../src/core/claim.ts'
 import { engineCaller, withTurn, type AdmissionContext } from '../../src/core/engine-admission.ts'

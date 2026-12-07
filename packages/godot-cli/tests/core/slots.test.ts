@@ -194,32 +194,29 @@ it('an admission gives its slots back when its launch fails, and hands its grant
   expect(poolStatus(godotPool(project.ws)).held).toBe(0)
 })
 
-inNamespace(
-  'an engine run queues for a slot, and its timeout starts once it has one',
-  async () => {
-    const godot = join(project.ws.root, '.tmp/godot')
-    project.write(
-      '.tmp/godot',
-      '#!/bin/sh\n[ "$1" = --version ] && echo 4.7.0 && exit 0\nsleep 0.5\n',
-    )
-    chmodSync(godot, 0o755)
-    writeFileSync(join(project.ws.root, '.tmp/.keep'), '')
-    process.env['ENGINE_RUNTIME_SLOTS'] = '1'
-    const holder = await take(1, 'verify')
-    const run = engine(rootContext(project.ws), ['--headless'], {
-      env: { ...process.env, GODOT: godot },
-      timeoutMs: 1500,
-    })
-    await until(() => poolStatus(godotPool(project.ws)).waiting.length === 1)
-    await Bun.sleep(1200)
-    await holder.release()
-    const result = await run
-    // It queued for longer than its limit, yet ran to its end.
-    expect(result).toMatchObject({ exitCode: 0, timedOut: false })
-    expect(result.slotWaitMs).toBeGreaterThan(1000)
-    expect(poolStatus(godotPool(project.ws)).held).toBe(0)
-  },
-)
+inNamespace('an engine run queues for a slot, and its timeout starts once it has one', async () => {
+  const godot = join(project.ws.root, '.tmp/godot')
+  project.write(
+    '.tmp/godot',
+    '#!/bin/sh\n[ "$1" = --version ] && echo 4.7.0 && exit 0\nsleep 0.5\n',
+  )
+  chmodSync(godot, 0o755)
+  writeFileSync(join(project.ws.root, '.tmp/.keep'), '')
+  process.env['ENGINE_RUNTIME_SLOTS'] = '1'
+  const holder = await take(1, 'verify')
+  const run = engine(rootContext(project.ws), ['--headless'], {
+    env: { ...process.env, GODOT: godot },
+    timeoutMs: 1500,
+  })
+  await until(() => poolStatus(godotPool(project.ws)).waiting.length === 1)
+  await Bun.sleep(1200)
+  await holder.release()
+  const result = await run
+  // It queued for longer than its limit, yet ran to its end.
+  expect(result).toMatchObject({ exitCode: 0, timedOut: false })
+  expect(result.slotWaitMs).toBeGreaterThan(1000)
+  expect(poolStatus(godotPool(project.ws)).held).toBe(0)
+})
 
 it.each(['', 'soon'])(
   'a foreground scenario run, which records a job, waits only its wait when ENGINE_RUNTIME_SLOT_WAIT is %j',

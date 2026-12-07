@@ -205,7 +205,7 @@ function formatCommands(root: string) {
 async function checkScripts(source: string, gdlintrc: string): Promise<string> {
   const f = fixture({
     'a.gd': source,
-    'gdlintrc': gdlintrc,
+    gdlintrc: gdlintrc,
     'project.godot': '[application]\n',
     'fresh_cache.cfg': '',
   })
@@ -248,7 +248,7 @@ it('leaves a fitting constructor file with near-limit lines byte-for-byte unchan
   const f = fixture({
     'a.gd': fittingFile,
     'b.gd': joinedConstructor,
-    'gdlintrc': 'max-line-length: 100\n',
+    gdlintrc: 'max-line-length: 100\n',
   })
   f.write(
     'godot-dev.json',

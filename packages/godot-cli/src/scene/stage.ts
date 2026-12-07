@@ -11,7 +11,12 @@ import {
 } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
 
-import { ToolError, fullOutput, type ProcessResult, type Workspace } from '@benfeather-skills/engine-runtime'
+import {
+  ToolError,
+  fullOutput,
+  type ProcessResult,
+  type Workspace,
+} from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { localPath } from '../core/context.ts'

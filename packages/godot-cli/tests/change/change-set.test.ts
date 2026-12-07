@@ -2,7 +2,13 @@
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { folderOf, plainFolder, refusal, repo, type Repo } from '@benfeather-skills/engine-runtime/testing'
+import {
+  folderOf,
+  plainFolder,
+  refusal,
+  repo,
+  type Repo,
+} from '@benfeather-skills/engine-runtime/testing'
 import { expect, it, vi } from 'vitest'
 
 import { changeSet, type ChangeSet, type ChangeSource } from '../../src/change/change-set.ts'

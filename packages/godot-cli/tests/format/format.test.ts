@@ -10,7 +10,7 @@ import type { LintConfig } from '../../src/format/line-limit.ts'
 import { rewrapComments } from '../../src/format/rewrap.ts'
 import { fixture, defined } from '../support/fixtures.ts'
 
-const lint: LintConfig = { 'max-line-length': 100, 'tab-characters': 1, 'disable': [] }
+const lint: LintConfig = { 'max-line-length': 100, 'tab-characters': 1, disable: [] }
 
 const fixtures: ReturnType<typeof fixture>[] = []
 afterEach(() => {
@@ -129,7 +129,7 @@ it("format wraps comments to the project's gdlint limit and reports each line it
   const f = setup({
     'game/a.gd': source,
     'game/b.gd': '## Short.\nextends Node\n',
-    'gdlintrc': 'max-line-length: 80\n',
+    gdlintrc: 'max-line-length: 80\n',
     'fmt.sh': '#!/bin/sh\nexit 0\n',
   })
   chmodSync(join(f.ws.root, 'fmt.sh'), 0o755)

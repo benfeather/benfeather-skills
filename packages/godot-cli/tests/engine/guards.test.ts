@@ -83,19 +83,16 @@ it('a cache left with only deleted classes is what a rescan keeps and a restart 
   ).toBe('lacks New')
 })
 
-withProcfs(
-  'a stale class cache fails fast while an editor has the checkout open',
-  async () => {
-    const f = setup({ 'a.gd': 'class_name HivePlanner\n' })
-    // Any process whose command line reads as an editor on this checkout counts as one.
-    cleanup.push(await fakeEditor(f.ws.root))
-    const ctx = { ws: f.ws, env: process.env, signal: new AbortController().signal }
-    const error = await ensureImportCache(ctx).catch((e: unknown) => e)
-    expect(error).toMatchObject({ code: 'STALE_CLASS_CACHE' })
-    expect(String(error)).toContain('HivePlanner')
-    expect(String(error)).toContain('godot-dev editor refresh')
-  },
-)
+withProcfs('a stale class cache fails fast while an editor has the checkout open', async () => {
+  const f = setup({ 'a.gd': 'class_name HivePlanner\n' })
+  // Any process whose command line reads as an editor on this checkout counts as one.
+  cleanup.push(await fakeEditor(f.ws.root))
+  const ctx = { ws: f.ws, env: process.env, signal: new AbortController().signal }
+  const error = await ensureImportCache(ctx).catch((e: unknown) => e)
+  expect(error).toMatchObject({ code: 'STALE_CLASS_CACHE' })
+  expect(String(error)).toContain('HivePlanner')
+  expect(String(error)).toContain('godot-dev editor refresh')
+})
 
 withProcfs(
   'import with an editor open only checks that the editor imported every asset',

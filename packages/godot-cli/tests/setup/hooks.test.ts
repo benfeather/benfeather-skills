@@ -180,19 +180,16 @@ it('a bridge call passes', async () => {
   ).toBeNull()
 })
 
-withProcfs(
-  'a script that called the bridge itself passes, by the bridge stamp',
-  async () => {
-    const root = editorRepo()
-    const stamp = join(root, '.tmp/godot-dev/hooks/editor-write')
-    const answer = await around(root, 'bash .tmp/push.sh', () => {
-      writeFileSync(stamp, '{}')
-      const later = new Date(Date.now() + 2000)
-      utimesSync(stamp, later, later)
-    })
-    expect(answer).toBeNull()
-  },
-)
+withProcfs('a script that called the bridge itself passes, by the bridge stamp', async () => {
+  const root = editorRepo()
+  const stamp = join(root, '.tmp/godot-dev/hooks/editor-write')
+  const answer = await around(root, 'bash .tmp/push.sh', () => {
+    writeFileSync(stamp, '{}')
+    const later = new Date(Date.now() + 2000)
+    utimesSync(stamp, later, later)
+  })
+  expect(answer).toBeNull()
+})
 
 withProcfs('a bridge stamp older than the command does not pass', async () => {
   const root = editorRepo()

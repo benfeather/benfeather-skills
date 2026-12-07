@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { lineWidth, type LintConfig } from '../../src/format/line-limit.ts'
 import { rewrapComments } from '../../src/format/rewrap.ts'
 
-const lint: LintConfig = { 'max-line-length': 80, 'tab-characters': 4, 'disable': [] }
+const lint: LintConfig = { 'max-line-length': 80, 'tab-characters': 4, disable: [] }
 const fits = (line: string) => lineWidth(line, lint) <= lint['max-line-length']
 const words = (lines: readonly string[], prefix: string) =>
   lines.map((line) => line.slice(prefix.length).trim()).join(' ')

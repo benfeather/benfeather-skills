@@ -1,4 +1,9 @@
-import { fullOutput, requireSuccess, ToolError, type ProcessResult } from '@benfeather-skills/engine-runtime'
+import {
+  fullOutput,
+  requireSuccess,
+  ToolError,
+  type ProcessResult,
+} from '@benfeather-skills/engine-runtime'
 
 /**
  * The lines of Godot's output that fail an engine run: engine, script and shader errors, and leaks

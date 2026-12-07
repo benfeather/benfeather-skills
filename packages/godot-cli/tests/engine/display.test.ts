@@ -125,48 +125,54 @@ function swaySession(serve: string): Record<string, string | undefined> {
   return { ...standIn(sway(serve), 'sway'), ...session }
 }
 
-withGnuRm('display wayland draws on a headless sway in a runtime folder of its own, which no bus reaches, removed after', async () => {
-  const env = swaySession('echo wayland-7\nexec sleep 30')
-  let mode = 0
-  const given = await withDisplay(
-    { render: 'software', display: 'wayland', env, signal },
-    (display) => {
-      mode = statSync(dirname(String(display['WAYLAND_DISPLAY']))).mode & 0o777
-      return Promise.resolve(display)
-    },
-  )
-  const socket = String(given['WAYLAND_DISPLAY'])
-  const runtime = dirname(socket)
-  expect(basename(socket)).toBe('wayland-7')
-  expect(given['DISPLAY']).toBeUndefined()
-  expect(runtime).not.toBe(session.XDG_RUNTIME_DIR)
-  expect(mode).toBe(0o700)
-  expect(existsSync(runtime)).toBe(false)
-  // The client keeps the user's own session, as on Xvfb, for its memory scope's manager and audio.
-  expect(given).toMatchObject({
-    XDG_RUNTIME_DIR: session.XDG_RUNTIME_DIR,
-    DBUS_SESSION_BUS_ADDRESS: session.DBUS_SESSION_BUS_ADDRESS,
-  })
-  const server = readFileSync(`${env['GODOT_DEV_VULKAN_SOFTWARE']}.sway-env`, 'utf8')
-  expect(server).toContain(`XDG_RUNTIME_DIR=${runtime}\n`)
-  expect(server).toContain('WLR_BACKENDS=headless\n')
-  expect(server).not.toContain('DBUS_SESSION_BUS_ADDRESS=')
-  // Software draws on the CPU alone: sway's renderer touches no card either.
-  expect(server).toContain('WLR_RENDERER=pixman\n')
-})
+withGnuRm(
+  'display wayland draws on a headless sway in a runtime folder of its own, which no bus reaches, removed after',
+  async () => {
+    const env = swaySession('echo wayland-7\nexec sleep 30')
+    let mode = 0
+    const given = await withDisplay(
+      { render: 'software', display: 'wayland', env, signal },
+      (display) => {
+        mode = statSync(dirname(String(display['WAYLAND_DISPLAY']))).mode & 0o777
+        return Promise.resolve(display)
+      },
+    )
+    const socket = String(given['WAYLAND_DISPLAY'])
+    const runtime = dirname(socket)
+    expect(basename(socket)).toBe('wayland-7')
+    expect(given['DISPLAY']).toBeUndefined()
+    expect(runtime).not.toBe(session.XDG_RUNTIME_DIR)
+    expect(mode).toBe(0o700)
+    expect(existsSync(runtime)).toBe(false)
+    // The client keeps the user's own session, as on Xvfb, for its memory scope's manager and audio.
+    expect(given).toMatchObject({
+      XDG_RUNTIME_DIR: session.XDG_RUNTIME_DIR,
+      DBUS_SESSION_BUS_ADDRESS: session.DBUS_SESSION_BUS_ADDRESS,
+    })
+    const server = readFileSync(`${env['GODOT_DEV_VULKAN_SOFTWARE']}.sway-env`, 'utf8')
+    expect(server).toContain(`XDG_RUNTIME_DIR=${runtime}\n`)
+    expect(server).toContain('WLR_BACKENDS=headless\n')
+    expect(server).not.toContain('DBUS_SESSION_BUS_ADDRESS=')
+    // Software draws on the CPU alone: sway's renderer touches no card either.
+    expect(server).toContain('WLR_RENDERER=pixman\n')
+  },
+)
 
-withGnuRm('a sway that exits before it is ready fails the run and leaves no runtime folder', async () => {
-  const env = swaySession('exit 1')
-  await expect(
-    withDisplay({ render: 'software', display: 'wayland', env, signal }, () =>
-      Promise.resolve('played'),
-    ),
-  ).rejects.toThrow('sway exited before becoming ready.')
-  const server = readFileSync(`${env['GODOT_DEV_VULKAN_SOFTWARE']}.sway-env`, 'utf8')
-  const runtime = server.replace(/^[\s\S]*?^XDG_RUNTIME_DIR=(.+)$[\s\S]*$/mu, '$1')
-  expect(runtime).toMatch(/godot-dev-wayland-[^/\n]+$/u)
-  expect(existsSync(runtime)).toBe(false)
-})
+withGnuRm(
+  'a sway that exits before it is ready fails the run and leaves no runtime folder',
+  async () => {
+    const env = swaySession('exit 1')
+    await expect(
+      withDisplay({ render: 'software', display: 'wayland', env, signal }, () =>
+        Promise.resolve('played'),
+      ),
+    ).rejects.toThrow('sway exited before becoming ready.')
+    const server = readFileSync(`${env['GODOT_DEV_VULKAN_SOFTWARE']}.sway-env`, 'utf8')
+    const runtime = server.replace(/^[\s\S]*?^XDG_RUNTIME_DIR=(.+)$[\s\S]*$/mu, '$1')
+    expect(runtime).toMatch(/godot-dev-wayland-[^/\n]+$/u)
+    expect(existsSync(runtime)).toBe(false)
+  },
+)
 
 it('display wayland without sway on PATH fails saying where it comes from', async () => {
   const env = { ...standIn('exit 1', 'sway'), PATH: '/nonexistent' }

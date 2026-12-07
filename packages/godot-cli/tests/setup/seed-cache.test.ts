@@ -57,30 +57,27 @@ function worktrees() {
   }
 }
 
-inNamespace(
-  'setup revalidates a same-commit worktree cache on its first import',
-  async () => {
-    const { donor, root, setup, importLog } = worktrees()
-    expect(await setup()).toMatchObject({
-      error: null,
-      data: { import: { seededFrom: donor.ws.root, attempts: 1 } },
-    })
-    expect(readFileSync(importLog, 'utf8').trim()).toBe('import')
-    for (const path of [
-      entry,
-      `${importBase(asset.source)}.scn`,
-      '.godot/global_script_class_cache.cfg',
-      '.godot/uid_cache.bin',
-      '.godot/editor/filesystem_cache10',
-    ])
-      expect(readFileSync(join(root, path), 'utf8')).toBe(
-        readFileSync(join(donor.ws.root, path), 'utf8'),
-      )
-    expect(existsSync(join(root, '.godot/editor/editor_layout.cfg'))).toBe(false)
-    writeFileSync(join(root, '.godot/uid_cache.bin'), 'revalidated uids')
-    expect(readFileSync(join(donor.ws.root, '.godot/uid_cache.bin'), 'utf8')).toBe('cached uids')
-  },
-)
+inNamespace('setup revalidates a same-commit worktree cache on its first import', async () => {
+  const { donor, root, setup, importLog } = worktrees()
+  expect(await setup()).toMatchObject({
+    error: null,
+    data: { import: { seededFrom: donor.ws.root, attempts: 1 } },
+  })
+  expect(readFileSync(importLog, 'utf8').trim()).toBe('import')
+  for (const path of [
+    entry,
+    `${importBase(asset.source)}.scn`,
+    '.godot/global_script_class_cache.cfg',
+    '.godot/uid_cache.bin',
+    '.godot/editor/filesystem_cache10',
+  ])
+    expect(readFileSync(join(root, path), 'utf8')).toBe(
+      readFileSync(join(donor.ws.root, path), 'utf8'),
+    )
+  expect(existsSync(join(root, '.godot/editor/editor_layout.cfg'))).toBe(false)
+  writeFileSync(join(root, '.godot/uid_cache.bin'), 'revalidated uids')
+  expect(readFileSync(join(donor.ws.root, '.godot/uid_cache.bin'), 'utf8')).toBe('cached uids')
+})
 
 // A seed's .md5 times are another checkout's, so they never stand in for a hash (#410).
 inNamespace(
