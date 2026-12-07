@@ -1,9 +1,9 @@
 import { renameSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
-import { atomicJson, Job, readJson, type JobRecord } from '../src/index.ts'
+import { atomicJson, Job, jobVariable, readJson, type JobRecord } from '../src/index.ts'
 import { cancelRequest } from '../src/job-cancellation.ts'
 import { wrapperEnded } from '../src/wrapper-ended.ts'
 import { checkout } from './fixtures.ts'
@@ -88,4 +88,18 @@ it("a wrapper with no record, or whose folder can't be looked in, hasn't ended",
   const file = join(job.directory, 'file')
   writeFileSync(file, '')
   expect(wrapperEnded(join(file, 'job'))()).toBe(false)
+})
+
+it('a job started inside another is cancelled once that wrapper ends, saying so', () => {
+  const outer = wrapper()
+  vi.stubEnv(jobVariable, outer.directory)
+  try {
+    const inner = wrapper()
+    outer.finish('passed', null)
+    inner.refresh()
+    expect(inner.signal.aborted).toBe(true)
+    expect(inner.record.cancellation).toEqual({ kind: 'wrapper-ended' })
+  } finally {
+    vi.unstubAllEnvs()
+  }
 })

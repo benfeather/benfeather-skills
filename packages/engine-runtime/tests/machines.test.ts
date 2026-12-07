@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { expect, it } from 'vitest'
 
-import { gib, localMachine } from '../src/index.ts'
+import { gib, localMachine, memoryPool } from '../src/index.ts'
 import { fakeMachine } from '../src/testing.ts'
 import { checkout, until } from './fixtures.ts'
 
@@ -31,4 +31,10 @@ it('a fake machine with no readings has no memory available, and the card it is 
   const machine = fakeMachine({ pools: '/pools', availableGB: [], cardGB: 8 })
   expect(machine.memory.available()).toBe(0)
   expect((await machine.card()).memoryBytes).toBe(8 * gib)
+})
+
+it("a fake machine's card is 16 GB unless given, and a memory claim with no limit names none", async () => {
+  expect((await fakeMachine({ pools: '/pools' }).card()).memoryBytes).toBe(16 * gib)
+  const pool = memoryPool(undefined, { root: '/pools', env: { GODOT_DEV_MEMORY_BUDGET_GB: '8' } })
+  expect(pool.wanted(gib)).not.toContain('its limit')
 })

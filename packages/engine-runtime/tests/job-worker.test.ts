@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { announceJob, Job, jobVariable, launchWorker, markerVariable } from '../src/index.ts'
+import { steppedClock } from '../src/testing.ts'
 import { checkout } from './fixtures.ts'
 
 const closing: (() => void)[] = []
@@ -58,7 +59,7 @@ it('a process that is no worker announces nothing', () => {
 })
 
 it('a worker silent for ten seconds says nothing yet', async () => {
-  vi.useFakeTimers({ toFake: ['setTimeout'] })
+  const restore = steppedClock()
   try {
     const launching = launch('await Bun.sleep(30_000)')
     await vi.advanceTimersByTimeAsync(10_000)
@@ -66,7 +67,7 @@ it('a worker silent for ten seconds says nothing yet', async () => {
     expect(launched.started).toBeNull()
     launched.child.kill('SIGKILL')
   } finally {
-    vi.useRealTimers()
+    restore()
   }
 })
 

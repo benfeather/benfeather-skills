@@ -43,25 +43,7 @@
     "maxCyclomatic": 12,
     "maxCognitive": 12,
     "maxCrap": 20,
-    "maxUnitSize": 60,
-    "thresholdOverrides": [
-      {
-        "files": [
-          "packages/engine-runtime/src/job-cancel.ts",
-          "packages/engine-runtime/src/job-children.ts",
-          "packages/engine-runtime/src/job-link.ts",
-          "packages/engine-runtime/src/jobs.ts",
-          "packages/engine-runtime/src/memory-watch.ts",
-          "packages/engine-runtime/src/memory.ts",
-          "packages/engine-runtime/src/process-stop.ts",
-          "packages/engine-runtime/src/process.ts",
-          "packages/engine-runtime/src/tool-error.ts",
-          "packages/engine-runtime/src/workspace.ts"
-        ],
-        "maxCrap": 80,
-        "reason": "Code the package's own suite runs only in spawned processes or on Linux, or that blender-dev's suite covers; moved from Dotfiles (#65), which measured it across every suite. Lower as coverage rises."
-      }
-    ]
+    "maxUnitSize": 60
   },
   "rules": {
     "circular-dependencies": "error",

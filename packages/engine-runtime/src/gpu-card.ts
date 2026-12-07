@@ -11,7 +11,7 @@ export type GpuCard = Readonly<{
 }>
 
 /** A probe's command line: its program, then its arguments. */
-type ProbeCommand = readonly [program: string, ...args: string[]]
+export type ProbeCommand = readonly [program: string, ...args: string[]]
 
 /** The probe that reads the first card's memory, MiB a line. */
 const nvidiaSmi: ProbeCommand = [

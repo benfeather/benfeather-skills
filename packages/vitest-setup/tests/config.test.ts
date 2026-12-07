@@ -15,11 +15,9 @@ const coverageOf = (config: ReturnType<typeof packageConfig>) => {
   return coverage
 }
 
-it('holds a suite to 100% on every measure unless it names a floor', () => {
+it('holds a suite to 100% on every measure', () => {
   const full = coverageOf(packageConfig({ setupFiles: [] })).thresholds
   expect(full).toEqual({ statements: 100, branches: 100, functions: 100, lines: 100 })
-  const floor = { statements: 1, branches: 2, functions: 3, lines: 4 }
-  expect(coverageOf(packageConfig({ setupFiles: [], floor })).thresholds).toEqual(floor)
 })
 
 it('leaves out of coverage only the files a package names', () => {

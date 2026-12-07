@@ -27,27 +27,33 @@ export function parseStat(stat: string): ProcessStat | undefined {
   return state === undefined || startTime === undefined ? undefined : { state, startTime }
 }
 
-/** A Linux process's parsed stat; undefined once it has exited, or off Linux. */
-function readStat(pid: number): ProcessStat | undefined {
+/** A Linux process's parsed stat in `proc`; undefined once it has exited, or off Linux. */
+function readStat(pid: number, proc: string): ProcessStat | undefined {
   try {
-    return parseStat(readFileSync(`/proc/${pid}/stat`, 'utf8'))
+    return parseStat(readFileSync(`${proc}/${pid}/stat`, 'utf8'))
   } catch {
     return undefined
   }
 }
 
-/** A process's start time in clock ticks (Linux), which tells it from a later one with its pid. */
-export function processIdentity(pid: number): string {
-  return readStat(pid)?.startTime ?? String(pid)
+/**
+ * A process's start time in clock ticks (Linux), which tells it from a later one with its pid.
+ * `proc` is where /proc is.
+ */
+export function processIdentity(pid: number, proc = '/proc'): string {
+  return readStat(pid, proc)?.startTime ?? String(pid)
 }
 
-/** Whether `pid` runs and, given its identity, is still the process that recorded it. */
-export function alive(pid: number, identity?: string): boolean {
+/**
+ * Whether `pid` runs and, given its identity, is still the process that recorded it; on Linux, not
+ * a zombie, as `proc` (/proc) shows.
+ */
+export function alive(pid: number, identity?: string, proc = '/proc'): boolean {
   try {
     process.kill(pid, 0)
   } catch (error) {
     return (error as NodeJS.ErrnoException).code === 'EPERM'
   }
-  if (process.platform === 'linux' && readStat(pid)?.state === 'Z') return false
-  return identity === undefined || identity === '' || identity === processIdentity(pid)
+  if (process.platform === 'linux' && readStat(pid, proc)?.state === 'Z') return false
+  return identity === undefined || identity === '' || identity === processIdentity(pid, proc)
 }

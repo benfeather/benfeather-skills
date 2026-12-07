@@ -12,6 +12,7 @@ import { join } from 'node:path'
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { beatRecord } from '../src/beat-record.ts'
 import { heartbeatTiming } from '../src/heartbeat.ts'
 import { isStale, newOwner, readOwner, releaseLock, takeLock } from '../src/index.ts'
 import { elsewhere, staleLater } from './foreign-job.ts'
@@ -122,5 +123,37 @@ describe('beating', () => {
     utimesSync(file, long, long)
     vi.advanceTimersByTime(10_000)
     expect(ageMs()).toBeLessThan(10_000)
+  })
+
+  it("a holder's notice that throws is reported, and doesn't stop the beat", () => {
+    const directory = lockHere()
+    expect(
+      takeLock(directory, newOwner('engine run'), () => {
+        throw new Error('notice failed')
+      }),
+    ).toBe(true)
+    writeFileSync(join(directory, 'owner.json'), JSON.stringify(newOwner('engine run')))
+    const reported = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      vi.advanceTimersByTime(heartbeatTiming.beatMs)
+      expect(reported).toHaveBeenCalledWith(expect.stringContaining('notice failed'))
+    } finally {
+      reported.mockRestore()
+    }
+  })
+
+  it("an earlier take's stop leaves the beat of the take that replaced it", () => {
+    const directory = lockHere()
+    mkdirSync(directory)
+    const file = join(directory, 'owner.json')
+    writeFileSync(file, 'second')
+    const stopFirst = beatRecord(file, 'first')
+    const stopSecond = beatRecord(file, 'second')
+    stopFirst()
+    const long = new Date(Date.now() - 10 * 60_000)
+    utimesSync(file, long, long)
+    vi.advanceTimersByTime(heartbeatTiming.beatMs)
+    expect(Date.now() - statSync(file).mtimeMs).toBeLessThan(10 * 60_000)
+    stopSecond()
   })
 })

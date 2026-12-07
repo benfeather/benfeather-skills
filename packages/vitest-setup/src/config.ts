@@ -16,8 +16,6 @@ export interface PackageTests {
   readonly setupFiles: readonly string[]
   /** Each test file a run of its own takes instead, such as the packed tarball's test. */
   readonly exclude?: readonly string[]
-  /** The coverage the suite must reach, until it reaches 100% on every measure. */
-  readonly floor?: { statements: number; branches: number; functions: number; lines: number }
   /** Each source file no suite can measure, with the reason beside it in the config. */
   readonly unmeasured?: readonly string[]
 }
@@ -57,7 +55,7 @@ export function packageConfig(tests: PackageTests): ViteUserConfig {
         exclude: [...(tests.unmeasured ?? [])],
         reporter: ['text-summary', 'json'],
         reportsDirectory: './.tmp/coverage',
-        thresholds: tests.floor ?? { statements: 100, branches: 100, functions: 100, lines: 100 },
+        thresholds: { statements: 100, branches: 100, functions: 100, lines: 100 },
       },
     },
   })

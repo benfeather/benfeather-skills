@@ -1,12 +1,29 @@
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, symlinkSync } from 'node:fs'
+import type * as Fs from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
 import { newOwner, releaseLock, removePool, repositoryPool, takeLock } from '../src/index.ts'
 import { poolFolder, type RecordSide } from '../src/pool-folder.ts'
 import { processRecord } from '../src/process-record.ts'
+import { reap } from '../src/reap.ts'
 import { checkout } from './fixtures.ts'
+
+// The file system is the seam: a launch writes to the pool just as its removal gives the lock up.
+const race = vi.hoisted(() => ({ beforeRmdir: undefined as (() => void) | undefined }))
+vi.mock('node:fs', async (importOriginal) => {
+  const fs = await importOriginal<typeof Fs>()
+  return {
+    ...fs,
+    rmdirSync: (path: string) => {
+      const before = race.beforeRmdir
+      race.beforeRmdir = undefined
+      before?.()
+      fs.rmdirSync(path)
+    },
+  }
+})
 
 const closing: (() => void)[] = []
 afterEach(() => {
@@ -75,4 +92,22 @@ it('leaves the other pools beside it alone', () => {
   const other = pool()
   removePool(engine)
   expect(existsSync(join(other.directory, 'holders'))).toBe(true)
+})
+
+it('keeps a pool a launch writes to just after its removal gives the lock up', () => {
+  const engine = pool()
+  record(engine, 'holders', deadPid())
+  race.beforeRmdir = () => {
+    mkdirSync(join(engine.directory, 'holders'))
+  }
+  expect(removePool(engine)).toBe(false)
+  expect(existsSync(engine.directory)).toBe(true)
+})
+
+it('a reap keeps a fresh entry it cannot read, as one still being written', () => {
+  const engine = pool()
+  const holders = join(engine.directory, 'holders')
+  symlinkSync(join(holders, 'nowhere'), join(holders, 'dangling.json'))
+  expect(reap(holders)).toEqual([])
+  expect(lstatSync(join(holders, 'dangling.json')).isSymbolicLink()).toBe(true)
 })

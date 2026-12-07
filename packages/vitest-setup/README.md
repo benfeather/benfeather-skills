@@ -1,6 +1,6 @@
 # vitest-setup
 
-The Vitest config engine-runtime and blender-dev share (`packageConfig` in `src/config.ts`): Vitest through Bun, forks, the real temp path, and coverage held at 100%, where a package's config names only its own setup files and, until it reaches 100%, a floor.
+The Vitest config engine-runtime and blender-dev share (`packageConfig` in `src/config.ts`): Vitest through Bun, forks, the real temp path, and coverage held at 100%, where a package's config names only its own setup files.
 
 Their tests start Bun processes, and Bun records no coverage for them: it ignores `NODE_V8_COVERAGE`. The setup records it:
 

@@ -1,6 +1,11 @@
-import { expect, it } from 'vitest'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
-import { parseStat } from '../src/process-identity.ts'
+import { expect, it, onTestFinished } from 'vitest'
+
+import { alive, parseStat, processIdentity } from '../src/process-identity.ts'
+import { onPlatform } from './platform.ts'
 
 /** A /proc/<pid>/stat line for a process named `comm`, in state `state`, started at tick `start`. */
 function statLine(comm: string, state: string, start: string): string {
@@ -20,6 +25,27 @@ it('reads past a command name that itself holds `) `', () => {
   })
 })
 
-it('reads nothing from a line with no command name', () => {
+it('reads nothing from a line with no command name, or one cut short of its start time', () => {
   expect(parseStat('')).toBeUndefined()
+  expect(parseStat('42 (bun) S 1 42')).toBeUndefined()
+})
+
+/** A /proc whose stat for this process says `state`, started at tick 4242. */
+function procWith(state: string): string {
+  const proc = mkdtempSync(join(tmpdir(), 'proc-'))
+  onTestFinished(() => {
+    rmSync(proc, { recursive: true, force: true })
+  })
+  mkdirSync(join(proc, String(process.pid)))
+  writeFileSync(join(proc, String(process.pid), 'stat'), statLine('bun', state, '4242'))
+  return proc
+}
+
+it('on Linux a zombie is not alive, and a live process is the one its start time names', async () => {
+  const zombie = procWith('Z')
+  expect(await onPlatform('linux', () => alive(process.pid, undefined, zombie))).toBe(false)
+  const running = procWith('S')
+  expect(processIdentity(process.pid, running)).toBe('4242')
+  expect(await onPlatform('linux', () => alive(process.pid, '4242', running))).toBe(true)
+  expect(await onPlatform('linux', () => alive(process.pid, '4243', running))).toBe(false)
 })

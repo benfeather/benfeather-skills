@@ -5,7 +5,6 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { setTimeout as sleep } from 'node:timers/promises'
 
 import { admissionVariable } from './admission-record.ts'
 import { jobVariable, type Job } from './jobs.ts'
@@ -47,7 +46,7 @@ async function markerOf(marker: string, child: ChildProcess): Promise<Started | 
   for (let i = 0; i < 100; i++) {
     if (existsSync(marker)) return startedJob(marker)
     if (child.exitCode !== null) return null
-    await sleep(100)
+    await Bun.sleep(100)
   }
   return null
 }
