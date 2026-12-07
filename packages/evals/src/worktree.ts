@@ -3,7 +3,9 @@ import { join } from 'node:path'
 
 import type { Exec } from './exec.ts'
 import { git } from './git.ts'
+import { PROJECT_SKILL_DIRS } from './harnesses/all.ts'
 import type { Fixture } from './load-fixture.ts'
+import { stripRepoSkills } from './strip-repo-skills.ts'
 
 /**
  * Clones the fixture's repo into a new folder and checks out its pinned commit, detached.
@@ -28,6 +30,27 @@ export async function checkoutFixture(fixture: Fixture, dir: string, exec: Exec)
  */
 export async function detachFromFixture(dir: string, exec: Exec): Promise<void> {
   await git(exec, ['-C', dir, 'remote', 'remove', 'origin'])
+}
+
+/**
+ * Makes the clone an agent runs in: the fixture's repo at its pinned commit, cut loose from the
+ * fixture by {@link detachFromFixture}, with every folder a supported harness loads a repo's
+ * own skills from removed, so the agent sees only its condition's.
+ *
+ * @param fixture - The fixture.
+ * @param dir - The folder to clone into; it must not exist.
+ * @param exec - Runs commands.
+ * @returns The skill folders removed, relative to the clone's root.
+ * @throws EvalsError `command-failed` when git fails.
+ */
+export async function prepareRunClone(
+  fixture: Fixture,
+  dir: string,
+  exec: Exec,
+): Promise<readonly string[]> {
+  await checkoutFixture(fixture, dir, exec)
+  await detachFromFixture(dir, exec)
+  return stripRepoSkills(dir, PROJECT_SKILL_DIRS, exec)
 }
 
 /**

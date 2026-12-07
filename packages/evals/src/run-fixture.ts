@@ -7,8 +7,8 @@ import { assertSawCondition, type Condition } from './load-condition.ts'
 import type { Fixture } from './load-fixture.ts'
 import { registrationOf } from './registration.ts'
 import { type AgentContext, runAgent } from './run-agent.ts'
-import { type Run, writeRun } from './run-record.ts'
-import { checkoutFixture, detachFromFixture, diffSince } from './worktree.ts'
+import { type Run, RUN_WORK_PREFIX, writeRun } from './run-record.ts'
+import { diffSince, prepareRunClone } from './worktree.ts'
 
 /** One replicate: a fixture under a condition, in a harness, on a tier and effort. */
 export interface RunRequest {
@@ -23,16 +23,17 @@ export interface RunRequest {
 
 /**
  * Runs a fixture once: clones its repo at the pinned commit into a temporary folder outside
- * any repo, cut loose from the fixture, runs the harness there in a sandbox HOME built from
- * the condition with the fixture's stub tools, and writes the run folder. The clone and
- * sandbox are deleted afterwards.
+ * any repo, cut loose from the fixture and stripped of the repo's own skills, runs the harness
+ * there in a sandbox HOME built from the condition with the fixture's stub tools, and writes
+ * the run folder. The clone and sandbox are deleted afterwards.
  *
  * @param request - What to run.
  * @param context - Commands, clock and parent environment.
  * @returns The run folder (`<runsDir>/<fixture>/<startedAt>-<harness>-<condition>`) and what it holds.
- * @throws EvalsError when there is no credential, git fails, or the agent saw skills its condition
- * doesn't hold (`stray-skills`) or didn't see one it does (`missing-skills`); an agent that fails
- * is recorded, not thrown.
+ * @throws EvalsError when there is no credential, git fails, or the harness would load or did load
+ * skills its condition doesn't hold (`stray-skills`) or lack one it does (`missing-skills`),
+ * checked before the agent starts where the harness can list them and again after; an agent that
+ * fails is recorded, not thrown.
  */
 export async function runFixture(
   request: RunRequest,
@@ -41,11 +42,10 @@ export async function runFixture(
   const { fixture, condition, harness, tier, effort, runsDir } = request
   const startedAt = context.now().toISOString()
   const model = harness.models[tier]
-  const work = await realpath(await mkdtemp(join(tmpdir(), 'evals-run-')))
+  const work = await realpath(await mkdtemp(join(tmpdir(), RUN_WORK_PREFIX)))
   try {
     const cwd = join(work, 'repo')
-    await checkoutFixture(fixture, cwd, context.exec)
-    await detachFromFixture(cwd, context.exec)
+    const strippedSkillDirs = await prepareRunClone(fixture, cwd, context.exec)
     const { result, durationMs, transcript, activation } = await runAgent(
       {
         harness,
@@ -72,6 +72,7 @@ export async function runFixture(
         startedAt,
         durationMs,
         exitCode: result.exitCode,
+        strippedSkillDirs,
         ...transcript,
         registration: registrationOf(fixture),
       },

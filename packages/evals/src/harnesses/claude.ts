@@ -1,4 +1,5 @@
 import { EvalsError } from '../evals-error.ts'
+import type { ExecResult } from '../exec.ts'
 import type { AgentRequest, Harness, Probe } from '../harness.ts'
 import {
   type ClaudeBuiltins,
@@ -65,9 +66,31 @@ function command(request: AgentRequest): readonly string[] {
 }
 
 /**
+ * A run that stops at its init event: without a login, the CLI prints it and stops before calling a model.
+ */
+const PROBE_COMMAND = command({ prompt: 'Reply with OK.', model: MODELS.fast, effort: 'low' })
+
+/**
+ * Reads what an uncredentialed run of {@link PROBE_COMMAND} reported loading.
+ *
+ * @param result - The run's result.
+ * @returns The skills and plugins its init event lists.
+ * @throws EvalsError `command-failed` when the CLI printed no init event.
+ */
+function initBuiltins(result: ExecResult): ClaudeBuiltins {
+  const builtins = parseClaudeBuiltins(result.stdout)
+  if (builtins === undefined) {
+    throw new EvalsError(
+      'command-failed',
+      `claude printed no init event (exit ${result.exitCode}): ${result.stderr.trim()}`,
+    )
+  }
+  return builtins
+}
+
+/**
  * Asks Claude Code which plugins and skills it loads with only the base settings, and turns
- * each one off. Without a login the CLI prints its init event and stops before calling a model.
- * `skillOverrides` goes by name, so it refuses a condition skill named like a builtin.
+ * each one off. `skillOverrides` goes by name, so it refuses a condition skill named like a builtin.
  *
  * @param probe - Runs a command in a scratch HOME holding the base settings.
  * @param skills - The condition's skills.
@@ -79,16 +102,7 @@ async function settle(
   probe: Probe,
   skills: readonly string[],
 ): Promise<Readonly<Record<string, string>>> {
-  const result = await probe(
-    command({ prompt: 'Reply with OK.', model: MODELS.fast, effort: 'low' }),
-  )
-  const builtins = parseClaudeBuiltins(result.stdout)
-  if (builtins === undefined) {
-    throw new EvalsError(
-      'command-failed',
-      `claude printed no init event (exit ${result.exitCode}): ${result.stderr.trim()}`,
-    )
-  }
+  const builtins = initBuiltins(await probe(PROBE_COMMAND))
   const shadowed = builtins.skills.filter((name) => skills.includes(name))
   if (shadowed.length > 0) {
     throw new EvalsError(
@@ -112,11 +126,16 @@ export const claude: Harness = {
   },
   // A prompt starting `/<skill>` runs the skill as a slash command.
   skillMention: { sigil: '/', anywhere: false },
+  // An init event lists skills from `.claude/skills` in the agent's folder and each folder up to
+  // the repo's root, and slash commands from `.claude/commands` there (`scripts/probe-project-skills.sh`).
+  projectSkillDirs: ['.claude/skills', '.claude/commands'],
   // A fresh config dir has no login: the keychain entry is keyed to the dir.
   credentialVars: ['CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_API_KEY'],
   // The Bash tool runs commands from a snapshot of a login shell; this file is sourced after it.
   envFileVar: 'CLAUDE_ENV_FILE',
   settle,
+  // The sandbox's settings already turn the builtins off, so the init event lists what the agent will see.
+  skillsListing: { command: PROBE_COMMAND, parse: (result) => initBuiltins(result).skills },
   command,
   parseTranscript: parseClaudeTranscript,
 }

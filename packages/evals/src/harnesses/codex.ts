@@ -27,6 +27,9 @@ export const codex: Harness = {
   },
   // `$<skill>` anywhere in the prompt loads the skill (`scripts/probe-prompt-invocation.sh`).
   skillMention: { sigil: '$', anywhere: true },
+  // `skills/list` in a repo's folder lists skills from these in it and each folder up to the
+  // repo's root (`scripts/probe-project-skills.sh`).
+  projectSkillDirs: ['.agents/skills', '.codex/skills'],
   // CODEX_ACCESS_TOKEN takes a personal access token or agent identity JWT, not a ChatGPT
   // session token, so a ChatGPT login comes in as `auth.json`. Codex saves a refresh by
   // renaming a temp file over the link's resolved target, so the link survives

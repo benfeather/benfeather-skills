@@ -40,6 +40,7 @@ export async function writeFakeRuns(
         condition,
         revisions: {},
         skills,
+        strippedSkillDirs: [],
         harness,
         tier: 'standard',
         model: `${harness}-standard`,

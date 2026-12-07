@@ -1,4 +1,5 @@
 import { escapeRegExp } from './escape-regexp.ts'
+import { RUN_WORK_PREFIX } from './run-record.ts'
 
 /** What the grader is told about the task: the prompt both runs got, and the rubric. */
 export interface GraderTask {
@@ -21,9 +22,19 @@ const REF = /\brefs\/(?:heads|remotes|tags)\/\S+/gu
 /** A commit or blob id, full or abbreviated: 7 to 40 hex digits holding a digit and a letter. */
 const SHA = /\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b/gu
 
+/** A run's temporary folder, from the filesystem root: it differs from run to run, and names evals. */
+const RUN_WORK_PATH = new RegExp(
+  String.raw`(?:/[\w.+@~-]+)*/${escapeRegExp(RUN_WORK_PREFIX)}[\w-]+`,
+  'gu',
+)
+
+/** What a run's temporary folder reads as in every grader input. */
+const RUN_WORK_PLACEHOLDER = '<workdir>'
+
 /**
  * Strips from a diff everything that could tell the grader which run made it: the agent's
- * notes, blob ids, refs, commit ids and the given labels, matched case-insensitively.
+ * notes, blob ids, refs, commit ids, its temporary folder's path and the given labels, matched
+ * case-insensitively.
  *
  * @param diff - The run's diff.
  * @param labels - Condition names, skill names, harness and model names, and run folder names.
@@ -35,6 +46,7 @@ function blind(diff: string, labels: readonly string[]): string {
     .filter((file) => !NOTES_PATH.test(file))
     .join('')
     .replaceAll(INDEX_LINE, '')
+    .replaceAll(RUN_WORK_PATH, RUN_WORK_PLACEHOLDER)
     .replaceAll(REF, '<ref>')
     .replaceAll(SHA, '<sha>')
   return labels

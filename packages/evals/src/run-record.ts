@@ -5,6 +5,12 @@ import type { Activation } from './activation-log.ts'
 import type { Effort, Tier } from './harness.ts'
 import type { Tokens } from './transcript.ts'
 
+/**
+ * How a run's temporary folder, holding its clone and sandbox HOME, is named: this, then
+ * `mkdtemp`'s random suffix.
+ */
+export const RUN_WORK_PREFIX = 'evals-run-'
+
 /** The files of a run folder, by role. */
 export const RUN_FILES = {
   /** The run's facts: {@link RunRecord} as JSON. */
@@ -40,6 +46,11 @@ export interface RunRecord {
   readonly turns: number
   readonly tokens: Tokens
   readonly costUsd: number | null
+  /**
+   * The folders removed from the clone before the agent started, relative to its root: each
+   * place a supported harness loads a repo's own skills from.
+   */
+  readonly strippedSkillDirs: readonly string[]
   /** The skills the harness reported loading at start, or null when it doesn't say. */
   readonly visibleSkills: readonly string[] | null
   /** The MCP servers the harness reported loading at start, or null when it doesn't say. */

@@ -30,6 +30,22 @@ index 0000000..e69de29
 +Checkpoint: done on 14-grading at 5e69e3e under 2026-12-07T01-02-03.004Z-codex-useless-skill.
 `
 
+/**
+ * A diff of a call log that records the run's clone path, as a fixture's stub `gh` writes it.
+ *
+ * @param clone - Where the run's clone sat.
+ * @returns The diff.
+ */
+function logOf(clone: string): string {
+  return `diff --git a/calls.log b/calls.log
+new file mode 100644
+--- /dev/null
++++ b/calls.log
+@@ -0,0 +1 @@
++gh issue create --repo acme/app (cwd ${clone}/sub)
+`
+}
+
 const PLAIN = `diff --git a/greet.sh b/greet.sh
 --- a/greet.sh
 +++ b/greet.sh
@@ -67,5 +83,16 @@ describe('graderInput', () => {
     expect(input).toContain(TASK.rubric)
     expect(first).toBeGreaterThan(-1)
     expect(second).toBeGreaterThan(first)
+  })
+
+  it('reads every run’s temporary folder as the same placeholder', () => {
+    const macos = logOf('/private/var/folders/x9/a_b-c/T/evals-run-Ab12Cd/repo')
+    const linux = logOf('/tmp/evals-run-zY9x8W/repo')
+    const scrubbed = graderInput(TASK, [macos, linux], [])
+    expect(scrubbed).not.toContain('evals-run-')
+    expect(scrubbed).not.toContain('/T/')
+    const calls = scrubbed.split('\n').filter((line) => line.startsWith('+gh '))
+    expect(calls).toHaveLength(2)
+    expect(new Set(calls).size).toBe(1)
   })
 })
