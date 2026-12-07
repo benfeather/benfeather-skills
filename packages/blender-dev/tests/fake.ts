@@ -1,7 +1,7 @@
 // A stand-in Blender: a shell script that answers --version, and otherwise prints its arguments.
-// Headless (-b), it exits 3 when its script's name holds "fail", runs 5 s when it holds "slow",
-// and prints the thread-pool variables when it holds "threads"; as the GUI, it runs fakeAddon,
-// which acts as FAKE_GUI_MODE says.
+// Headless (-b), it exits 3 when its script's name holds "fail", runs 5 s when it holds "slow"
+// and 0.6 s, past a memory measure, when it holds "steady", and prints the thread-pool variables
+// when it holds "threads"; as the GUI, it runs fakeAddon, which acts as FAKE_GUI_MODE says.
 import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -78,7 +78,7 @@ export function fakeBlender(version = '5.1.1'): string {
     `#!/bin/sh
 case "$*" in *--version*) echo "Blender ${version}"; echo "build: test"; exit 0;; esac
 case "$1" in
-  -b) echo "ARGS: $*"; case "$*" in *threads.py*) echo "THREADS: $OMP_NUM_THREADS $OPENBLAS_NUM_THREADS $MKL_NUM_THREADS";; esac; case "$*" in *fail.py*) exit 3;; *slow.py*) exec sleep 5;; esac; case "$*" in *memory.py*) claim=$(grep -o '"memory": *"[^"]*"' "$GODOT_DEV_SLOTS_DIR/admissions/$DEV_RUNTIME_ADMISSION.json" | cut -d'"' -f4); grep -ho '"slots": [0-9]*' "$GODOT_DEV_SLOTS_DIR/memory/holders/$claim.json";; esac; exit 0;;
+  -b) echo "ARGS: $*"; case "$*" in *threads.py*) echo "THREADS: $OMP_NUM_THREADS $OPENBLAS_NUM_THREADS $MKL_NUM_THREADS";; esac; case "$*" in *fail.py*) exit 3;; *slow.py*) exec sleep 5;; *steady.py*) sleep 0.6;; esac; case "$*" in *memory.py*) claim=$(grep -o '"memory": *"[^"]*"' "$GODOT_DEV_SLOTS_DIR/admissions/$DEV_RUNTIME_ADMISSION.json" | cut -d'"' -f4); grep -ho '"slots": [0-9]*' "$GODOT_DEV_SLOTS_DIR/memory/holders/$claim.json";; esac; exit 0;;
 esac
 exec ${process.execPath} ${join(dir, 'addon.ts')} "$@"
 `,

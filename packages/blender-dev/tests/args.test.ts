@@ -62,6 +62,7 @@ describe('the command line', () => {
     expect(() => parseArguments(['bake'])).toThrow(/no command bake/u)
     expect(() => parseArguments(['run', '--size', '2', 'x.py'])).toThrow(/no option --size/u)
     expect(() => parseArguments(['run'])).toThrow(/needs a script/u)
+    expect(() => parseArguments(['run', 'x.py', '--blend'])).toThrow(/--blend needs a file/u)
     expect(() => parseArguments(['--timeout', 'soon', 'doctor'])).toThrow(/number of seconds/u)
   })
 

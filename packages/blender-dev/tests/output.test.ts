@@ -32,6 +32,10 @@ describe('text output', () => {
     })
   })
 
+  it('a run nothing measured names no peak', () => {
+    expect(renderResult(ok({ ...run, peakMemoryGB: null })).stderr).not.toMatch(/peak/u)
+  })
+
   it('an inspect run preserves the animation section from Python', () => {
     const output = `animation 'Rig': active action 'Pose' (frames 1..24)
   NLA track 'Base' (mute=no, solo=no)

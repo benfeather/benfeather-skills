@@ -66,7 +66,7 @@ export interface RunReport {
  * The report of a finished run, with a note when its memory claim was capped to the budget or it
  * drew on the GPU without the lease.
  */
-function report(
+export function runReport(
   request: Readonly<RunRequest>,
   result: Readonly<ProcessResult>,
   seconds: number,
@@ -137,7 +137,7 @@ export async function runBlender(
   })
   const peak = learnedPeak(result)
   if (peak !== undefined) recordPeak(ctx.ws, request, peak)
-  const done = report(request, result, Math.round((Date.now() - started) / 100) / 10, ctx.log)
+  const done = runReport(request, result, Math.round((Date.now() - started) / 100) / 10, ctx.log)
   if (result.timedOut)
     throw new ToolError('PROCESS_TIMEOUT', `Blender ran past ${request.timeoutMs / 1000} s.`, done)
   if (result.exitCode !== 0)

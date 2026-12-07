@@ -1,12 +1,14 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { atomicJson, Job } from '@benfeather-skills/engine-runtime'
+import { atomicJson, Job, listJobs, readJson } from '@benfeather-skills/engine-runtime'
 import { steppedClock } from '@benfeather-skills/engine-runtime/testing'
 import { describe, expect, it, vi } from 'vitest'
 
 import { checkout } from '../src/checkout.ts'
-import { jobStatus, startJob, stopJob, waitJob } from '../src/jobs.ts'
+import { entryPointPath } from '../src/entry-point.ts'
+import { jobStatus, pruneJobs, startJob, stopJob, waitJob } from '../src/jobs.ts'
+import { runJob } from '../src/worker.ts'
 import { fakeBlender, scratch, session } from './fake.ts'
 
 describe('a job', () => {
@@ -110,6 +112,47 @@ describe('a job that never starts', () => {
     } finally {
       restore()
     }
+  })
+})
+
+describe("a checkout's jobs", () => {
+  it('keep the newest settled ones as a new one starts, and every running one', () => {
+    const s = session(fakeBlender())
+    const ws = checkout(s.cwd)
+    const running = new Job(ws, 'blender-dev run', {})
+    const settled = Array.from({ length: 40 }, () => {
+      const job = new Job(ws, 'blender-dev run', {})
+      job.finish('passed', null)
+      return job.record.id
+    })
+    try {
+      pruneJobs(ws, listJobs(ws))
+      const kept = new Set(listJobs(ws).map((job) => job.id))
+      expect(kept.has(running.record.id)).toBe(true)
+      expect(kept.has(settled.at(-1) ?? '')).toBe(true)
+      expect(kept.has(settled[0] ?? '')).toBe(false)
+    } finally {
+      running.finish('passed', null)
+    }
+  })
+})
+
+describe('the job worker', () => {
+  it('answers a request for anything but a run or a check with its failure, in the marker', async () => {
+    const s = session(fakeBlender())
+    const marker = join(scratch(), 'started.json')
+    const result = await runJob({ argv: ['doctor'], cwd: s.cwd }, marker)
+    expect(result).toMatchObject({ ok: false, error: { code: 'INVALID_ARGUMENT' } })
+    expect(readJson(marker)).toEqual(result)
+  })
+
+  it('started without its request and marker, exits non-zero naming its usage', async () => {
+    const worker = Bun.spawn([process.execPath, entryPointPath('worker')], {
+      stdout: 'ignore',
+      stderr: 'pipe',
+    })
+    expect(await worker.exited).not.toBe(0)
+    expect(await new Response(worker.stderr).text()).toMatch(/usage: worker\.ts REQUEST MARKER/u)
   })
 })
 

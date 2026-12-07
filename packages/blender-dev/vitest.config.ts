@@ -8,5 +8,5 @@ export default packageConfig({
   exclude: ['tests/tarball.test.ts'],
   // The floor macOS reaches, measured with every child's offsets aligned; a ratchet towards
   // the repo's 100%, never lowered
-  floor: { statements: 95, branches: 87, functions: 98, lines: 97 },
+  floor: { statements: 97, branches: 90, functions: 99, lines: 99 },
 })

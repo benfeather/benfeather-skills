@@ -6,7 +6,7 @@ import { gib } from '@benfeather-skills/engine-runtime'
 import { describe, expect, it, vi } from 'vitest'
 
 import { checkout } from '../src/checkout.ts'
-import { blenderEngine, blenderPool } from '../src/limits.ts'
+import { blenderEngine, blenderMemory, blenderPool, guiEngine } from '../src/limits.ts'
 import { fakeBlender, session } from './fake.ts'
 
 describe("the pool's size", () => {
@@ -37,4 +37,21 @@ it("claims a run's recent peak with headroom when BLENDER_DEV_MEMORY_GB caps not
   expect(capped.limitBytes).toBeUndefined()
   expect(capped.claimBytes).toBeGreaterThan(gib)
   expect(capped.claimBytes).toBeLessThan(2 * gib)
+})
+
+describe('memory settings', () => {
+  it.each(['lots', '-1', 'Infinity'])('refuse %s GB as INVALID_ARGUMENT', (value) => {
+    expect(() => blenderMemory({ BLENDER_DEV_MEMORY_GB: value })).toThrow(
+      expect.objectContaining({ code: 'INVALID_ARGUMENT' }),
+    )
+  })
+
+  it('refuse a GUI claim of 0 GB: GUI Blender always claims engine memory', () => {
+    expect(() => guiEngine({ BLENDER_DEV_GUI_MEMORY_GB: '0' })).toThrow(
+      expect.objectContaining({
+        code: 'INVALID_ARGUMENT',
+        message: expect.stringMatching(/over 0/u),
+      }),
+    )
+  })
 })

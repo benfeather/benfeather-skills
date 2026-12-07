@@ -55,10 +55,11 @@ function runOptions(own: readonly string[]): RunOptions {
   let gpu = false
   let blend: string | undefined
   const positional: string[] = []
-  for (let i = 0; i < own.length; i++) {
-    const arg = own[i] ?? ''
+  const args = own[Symbol.iterator]()
+  for (const arg of args) {
     if (arg === '--gpu') gpu = true
-    else if (arg === '--blend') blend = own[++i] ?? ''
+    // --blend takes the next argument, or none at the end
+    else if (arg === '--blend') blend = args.next().value ?? ''
     else if (arg.startsWith('-')) throw usage(`run has no option ${arg}; the script's go after --.`)
     else positional.push(arg)
   }
