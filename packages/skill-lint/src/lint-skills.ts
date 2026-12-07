@@ -26,7 +26,7 @@ async function readGlossary(skillsDir: string): Promise<string[]> {
  * the prose rule.
  *
  * @param skillsDir - The directory holding one folder per skill.
- * @param exec - Runs `skills-ref`.
+ * @param exec - Runs `skills-ref` and git.
  * @returns How many skills it checked, and every finding, grouped by skill in folder order.
  * @throws SkillLintError `validator-failed` when skills-ref breaks.
  */
@@ -38,7 +38,7 @@ export async function lintSkills(
   const rules = houseRules(glossary)
   const perSkill = await Promise.all(
     dirs.map(async (dir) => {
-      const [skill, spec] = await Promise.all([loadSkill(dir), validateSpec(dir, exec)])
+      const [skill, spec] = await Promise.all([loadSkill(dir, exec), validateSpec(dir, exec)])
       return [...spec, ...rules.flatMap((rule) => rule(skill))]
     }),
   )

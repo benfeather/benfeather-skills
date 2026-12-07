@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { lintSkills } from '../src/lint-skills.ts'
 
-const validExec = async () => ({ exitCode: 0, output: '' })
+import { passingExec } from './fixtures.ts'
+
 let root = ''
 
 beforeEach(async () => {
@@ -25,7 +26,7 @@ afterEach(async () => {
  * @returns Each prose finding's subject.
  */
 async function proseSubjects(): Promise<string[]> {
-  const { findings } = await lintSkills(join(root, 'skills'), validExec)
+  const { findings } = await lintSkills(join(root, 'skills'), passingExec)
   return findings
     .filter((finding) => finding.rule.startsWith('unslop-'))
     .map((finding) => finding.subject)

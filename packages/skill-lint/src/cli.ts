@@ -2,7 +2,7 @@ import { join, relative } from 'node:path'
 import { parseArgs } from 'node:util'
 
 import { applyRatchet } from './apply-ratchet.ts'
-import type { Exec } from './exec.ts'
+import { spawnExec } from './exec.ts'
 import { formatReport } from './format-report.ts'
 import { lintSkills } from './lint-skills.ts'
 import { parseRatchet } from './parse-ratchet.ts'
@@ -14,16 +14,6 @@ const USAGE = `Usage: skill-lint [--skills <dir>] [--ratchet <file>] [--write-ra
 Checks each skill folder with skills-ref validate and the house rules, then
 holds the findings to the ratchet allowlist. --write-ratchet records the
 current findings as the allowlist instead (a baseline; review its diff).`
-
-const exec: Exec = async (command) => {
-  const child = Bun.spawn([...command], { stdout: 'pipe', stderr: 'pipe' })
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ])
-  return { exitCode, output: stdout + stderr }
-}
 
 /**
  * Reads a file's text, or nothing if it does not exist.
@@ -49,7 +39,7 @@ try {
   if (values.help) {
     console.log(USAGE)
   } else {
-    const { skills, findings } = await lintSkills(values.skills, exec)
+    const { skills, findings } = await lintSkills(values.skills, spawnExec)
     if (values['write-ratchet']) {
       await Bun.write(values.ratchet, `${JSON.stringify(toRatchet(findings), undefined, 2)}\n`)
       console.log(
