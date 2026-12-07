@@ -97,6 +97,8 @@ export const claude: Harness = {
     instructionsFile: '.claude/CLAUDE.md',
     files: { [SETTINGS_FILE]: settingsJson(BASE_SETTINGS) },
   },
+  // A prompt starting `/<skill>` runs the skill as a slash command.
+  skillMention: { sigil: '/', anywhere: false },
   // A fresh config dir has no login: the keychain entry is keyed to the dir.
   credentialVars: ['CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_API_KEY'],
   // The Bash tool runs commands from a snapshot of a login shell; this file is sourced after it.

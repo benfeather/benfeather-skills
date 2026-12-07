@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { activationLog } from '../src/activation-log.ts'
+import { activationLog, invokedSkills } from '../src/activation-log.ts'
 import { claude } from '../src/harnesses/claude.ts'
 import { codex } from '../src/harnesses/codex.ts'
 
@@ -80,6 +80,19 @@ describe('codex.parseTranscript', () => {
       tokens: { input: 7068, output: 40, cacheRead: 20_000, cacheWrite: 100 },
     })
     expect(parsed.turns).toBeGreaterThan(0)
+  })
+
+  it('logs a skill the prompt invoked, which a recorded run loaded with no tool call', async () => {
+    const parsed = codex.parseTranscript(
+      await transcript('codex-prompt-invocation.jsonl'),
+      join(HOME, codex.home.skillsDir),
+    )
+    const skill = 'prompt-probe-3f9a'
+    const invoked = invokedSkills(`$${skill} Say hello.`, codex.skillMention, [skill])
+    expect(parsed.toolCalls).toEqual([])
+    expect(
+      activationLog(parsed.toolCalls, { home: HOME, skillsDir: codex.home.skillsDir }, invoked),
+    ).toEqual([{ skill, file: 'SKILL.md', tool: 'prompt' }])
   })
 
   it('logs a skill file a shell command read', async () => {

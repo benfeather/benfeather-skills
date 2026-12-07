@@ -28,6 +28,7 @@ export const fakeHarness: Harness = {
     instructionsFile: '.fake/AGENTS.md',
     files: {},
   },
+  skillMention: { sigil: '/', anywhere: false },
   credentialVars: ['FAKE_TOKEN'],
   command: ({ model, effort }) => ['sh', '-c', AGENT, 'fake', model, effort],
   parseTranscript: (text) => {

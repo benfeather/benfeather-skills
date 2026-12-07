@@ -1,4 +1,4 @@
-import { type Activation, activationLog } from './activation-log.ts'
+import { type Activation, activationLog, invokedSkills } from './activation-log.ts'
 import { buildSandbox, settleFiles } from './build-sandbox.ts'
 import { EVALS_VARS } from './evals-vars.ts'
 import type { Exec, ExecResult } from './exec.ts'
@@ -41,7 +41,7 @@ export interface AgentContext {
 /**
  * Runs one headless agent session in a sandbox HOME built from the condition, with what the
  * harness switches on by default switched off, then reads its transcript and which skill files
- * it opened.
+ * it opened, the prompt's invoked skills among them.
  *
  * @param session - Harness, condition, request and folders.
  * @param context - Commands, clock and parent environment.
@@ -71,9 +71,10 @@ export async function runAgent(
   })
   const durationMs = context.now().getTime() - started
   const { toolCalls, ...transcript } = harness.parseTranscript(result.stdout, sandbox.skillsRoot)
-  const activation = activationLog(toolCalls, {
-    home: sandbox.home,
-    skillsDir: harness.home.skillsDir,
-  })
+  const activation = activationLog(
+    toolCalls,
+    { home: sandbox.home, skillsDir: harness.home.skillsDir },
+    invokedSkills(request.prompt, harness.skillMention, condition.skills),
+  )
   return { result, durationMs, transcript, activation }
 }

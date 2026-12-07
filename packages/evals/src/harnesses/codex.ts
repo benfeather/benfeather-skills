@@ -24,6 +24,8 @@ export const codex: Harness = {
     instructionsFile: '.codex/AGENTS.md',
     files: { '.codex/config.toml': CONFIG_TOML },
   },
+  // `$<skill>` anywhere in the prompt loads the skill (`scripts/probe-prompt-invocation.sh`).
+  skillMention: { sigil: '$', anywhere: true },
   // CODEX_ACCESS_TOKEN takes a personal access token or agent identity JWT, not a ChatGPT
   // session token, so a ChatGPT login comes in as `auth.json`. Codex saves a refresh by
   // renaming a temp file over the link's resolved target, so the link survives

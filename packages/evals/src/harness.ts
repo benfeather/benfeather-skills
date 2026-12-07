@@ -23,6 +23,17 @@ export interface HomeLayout {
   readonly files: Readonly<Record<string, string>>
 }
 
+/**
+ * How a prompt invokes a skill by name, which loads it with no tool call, so no tool call names
+ * its path.
+ */
+export interface SkillMention {
+  /** The character before the skill's name, such as `/`. */
+  readonly sigil: string
+  /** Whether a mention anywhere in the prompt loads the skill, rather than only one starting it. */
+  readonly anywhere: boolean
+}
+
 /** One headless invocation: what to ask and on which model. */
 export interface AgentRequest {
   readonly prompt: string
@@ -38,6 +49,7 @@ export interface Harness {
   readonly name: string
   readonly models: Readonly<Record<Tier, string>>
   readonly home: HomeLayout
+  readonly skillMention: SkillMention
   /** Variables that authenticate the CLI, any one of which is enough; passed through from the parent. */
   readonly credentialVars: readonly string[]
   /**

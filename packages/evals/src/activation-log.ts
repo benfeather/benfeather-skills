@@ -1,11 +1,48 @@
 import { escapeRegExp } from './escape-regexp.ts'
+import type { SkillMention } from './harness.ts'
 import type { ToolCall } from './transcript.ts'
 
-/** One skill file the agent opened: which skill, the file's path inside it, and the tool that opened it. */
+/**
+ * One skill file the agent opened: which skill, the file's path inside it, and the tool that
+ * opened it, or {@link PROMPT} when the prompt invoked the skill by name.
+ */
 export interface Activation {
   readonly skill: string
   readonly file: string
   readonly tool: string
+}
+
+/** The {@link Activation} tool of a skill the prompt invoked by name, which loaded its SKILL.md. */
+const PROMPT = 'prompt'
+
+/** Characters a skill's name may hold, so a mention followed by one names a longer skill. */
+const NAME_CHAR = String.raw`[\w:-]`
+
+/**
+ * Lists the skills a prompt invokes by name, which the harness loads with no tool call.
+ *
+ * @param prompt - The prompt.
+ * @param mention - How the harness's prompts invoke a skill.
+ * @param skills - The condition's skills; a mention of any other loads nothing.
+ * @returns The invoked skills, in the order the prompt first names them.
+ */
+export function invokedSkills(
+  prompt: string,
+  mention: SkillMention,
+  skills: readonly string[],
+): string[] {
+  const at = (skill: string): number => {
+    const name = escapeRegExp(`${mention.sigil}${skill}`)
+    const pattern = mention.anywhere
+      ? new RegExp(`(?<!${NAME_CHAR})${name}(?!${NAME_CHAR})`, 'u')
+      : new RegExp(`^\\s*${name}(?=\\s|$)`, 'u')
+    return prompt.search(pattern)
+  }
+  return skills
+    .map((skill) => ({ skill, index: at(skill) }))
+    .filter(({ index }) => index >= 0)
+    .toSorted((a, b) => a.index - b.index)
+    .map(({ skill }) => skill)
 }
 
 /** Where the skills sit: the sandbox HOME and the skills folder relative to it. */
@@ -31,17 +68,25 @@ function skillPathPattern(location: SkillsLocation): RegExp {
 }
 
 /**
- * Lists the skill files the agent opened, read from what its tool calls named rather than
- * from what its system prompt held. A path counts when it names a file (its last segment
- * has an extension) without glob characters; each file is listed once, at its first open.
+ * Lists the skill files the agent opened, read from what its prompt invoked and its tool calls
+ * named rather than from what its system prompt held. A path counts when it names a file (its
+ * last segment has an extension) without glob characters; each file is listed once, at its
+ * first open, and the prompt's skills open first.
  *
  * @param calls - The run's tool calls, in order.
  * @param location - Where the condition's skills sit in the sandbox.
+ * @param invoked - The skills the prompt invoked by name, from {@link invokedSkills}.
  * @returns The activation log.
  */
-export function activationLog(calls: readonly ToolCall[], location: SkillsLocation): Activation[] {
+export function activationLog(
+  calls: readonly ToolCall[],
+  location: SkillsLocation,
+  invoked: readonly string[] = [],
+): Activation[] {
   const pattern = skillPathPattern(location)
-  const seen = new Map<string, Activation>()
+  const seen = new Map<string, Activation>(
+    invoked.map((skill) => [`${skill}/SKILL.md`, { skill, file: 'SKILL.md', tool: PROMPT }]),
+  )
   for (const { tool, text } of calls) {
     for (const [path] of text.matchAll(pattern)) {
       const slash = path.indexOf('/')
