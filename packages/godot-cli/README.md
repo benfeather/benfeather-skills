@@ -1,6 +1,6 @@
 # godot-dev
 
-Runs any Godot 4 project's workflows: setup, checks, GUT tests, scenarios, scene captures, the editor and its MCP bridge. It is a member of the Dotfiles TypeScript toolset (`tools/`), built by Nix and installed on PATH by Home Manager.
+Runs any Godot 4 project's workflows: setup, checks, GUT tests, scenarios, scene captures, the editor and its MCP bridge. It runs under the machine's engine controls, [engine-runtime](../engine-runtime/README.md), which it shares with blender-cli.
 
 ## Use
 
@@ -48,9 +48,9 @@ A `godot-dev.json` beside `project.godot` is optional; `godot-dev init` writes o
 
 ## Settings
 
-The engine pool's settings, shared with blender-dev, are listed in [dev-runtime](../dev-runtime/README.md#settings); each command's `--help` names the others it reads.
+The machine's limits (the engine slot pool's size, the GPU lease, the engine memory budget) are engine-runtime's [machine config](../engine-runtime/README.md#machine-config), shared with blender-cli, and its other settings are listed under [Settings](../engine-runtime/README.md#settings); `godot-dev.json` holds only what is the project's own. Each command's `--help` names the settings it reads.
 
-The Nix package puts gdtoolkit, ffmpeg, ImageMagick, fontconfig, Git, Node (for the MCP bridge) and, on Linux, Xvfb and sway after the user's own PATH, so a project's dev shell wins.
+godot-dev runs gdtoolkit, ffmpeg, ImageMagick, fontconfig, Git, Node (for the MCP bridge) and, on Linux, Xvfb and sway from PATH, so a project's dev shell gives them.
 
 ## Extensions
 
@@ -71,11 +71,13 @@ What an extension may import, and each export's contract, is [src/extension.ts](
 
 ## Develop
 
-From the Dotfiles root, after `bun install --frozen-lockfile`:
+From the repo root, after `bun install --frozen-lockfile`:
 
 ```sh
-bun run check                                   # format, lint, typecheck, tests
-cd tools/godot-dev && bun --bun ../../node_modules/.bin/vitest run tests/scene/scene.test.ts
+bun run check                                   # format, lint, typecheck, GDScript checks, tests
+cd packages/godot-cli && bun run test:fast tests/scene/scene.test.ts
 ```
+
+`bun run check` runs gdformat and gdlint on `gd/` (against [gdlintrc](gdlintrc)); without gdtoolkit on PATH it fails naming the missing tool, and `nix shell nixpkgs#gdtoolkit_4 --command bun run check` gives it. The tests that need Linux (a network namespace, `/proc`, Xvfb, sway, Godot) skip elsewhere, each noting what it needs and the CI job that runs them; `bun run test:fast --reporter=verbose` shows the notes.
 
 The unit tests use a fake engine; `godot-dev selftest` is the check against a real Godot (`--gut DIR` adds the GUT checks). Operations register in `src/registry.ts`; `gd/` holds the GDScript runners the engine loads as `res://godot_dev_tools/`.
