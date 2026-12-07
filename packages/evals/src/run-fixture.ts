@@ -57,6 +57,7 @@ export async function runFixture(
         commit: fixture.commit,
         condition: condition.name,
         skills: condition.skills,
+        revisions: condition.revisions,
         harness: harness.name,
         tier,
         model,

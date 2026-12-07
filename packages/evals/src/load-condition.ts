@@ -13,6 +13,8 @@ export interface Condition {
   readonly skills: readonly string[]
   /** The user-level instructions, verbatim; empty when the condition has none. */
   readonly instructions: string
+  /** The commit each of its skill sources was built from, by source; empty for a condition folder. */
+  readonly revisions: Readonly<Record<string, string>>
 }
 
 /**
@@ -36,5 +38,5 @@ export async function loadCondition(dir: string): Promise<Condition> {
     .map((entry) => entry.name)
     .toSorted()
   const instructions = await readFile(join(dir, 'AGENTS.md'), 'utf8').catch(() => '')
-  return { name: basename(dir), skillsDir, skills, instructions }
+  return { name: basename(dir), skillsDir, skills, instructions, revisions: {} }
 }
