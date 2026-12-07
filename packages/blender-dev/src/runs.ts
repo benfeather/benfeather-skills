@@ -70,6 +70,7 @@ function report(
   request: Readonly<RunRequest>,
   result: Readonly<ProcessResult>,
   seconds: number,
+  log: string,
 ): RunReport {
   const used = result.usage?.gpuSeen ?? false
   const peak = result.usage?.peakMemoryBytes
@@ -91,7 +92,7 @@ function report(
     peakMemoryGB: peak === undefined ? null : gigabytes(peak),
     gpu: { lease: request.gpu, used },
     slotWaitMs: result.slotWaitMs ?? 0,
-    log: result.log ?? '',
+    log,
     output: result.output,
     ...(result.truncated ? { truncated: result.truncated } : {}),
     ...(notes.length > 0 ? { note: notes.join(' ') } : {}),
@@ -136,7 +137,7 @@ export async function runBlender(
   })
   const peak = learnedPeak(result)
   if (peak !== undefined) recordPeak(ctx.ws, request, peak)
-  const done = report(request, result, Math.round((Date.now() - started) / 100) / 10)
+  const done = report(request, result, Math.round((Date.now() - started) / 100) / 10, ctx.log)
   if (result.timedOut)
     throw new ToolError('PROCESS_TIMEOUT', `Blender ran past ${request.timeoutMs / 1000} s.`, done)
   if (result.exitCode !== 0)

@@ -49,6 +49,21 @@ describe('a run', () => {
     expect(result.error).toMatchObject({ code: 'CHECK_FAILED', details: { exitCode: 3 } })
   })
 
+  it('a run past its time fails PROCESS_TIMEOUT, its report naming the log', async () => {
+    const s = session(fakeBlender())
+    const ws = checkout(s.cwd)
+    const request = {
+      ...runRequest({ kind: 'run', script: 'slow.py', args: [], gpu: false }, s.cwd),
+      timeoutMs: 200,
+    }
+    const log = runLog(ws, 'run')
+    const result = await asResult('run', null, () => blenderRun(s, ws, request, log), s.signal)
+    expect(result.error).toMatchObject({
+      code: 'PROCESS_TIMEOUT',
+      details: { timedOut: true, log },
+    })
+  })
+
   it("a check finds its script among blender-dev's own", () => {
     const request = runRequest({ kind: 'check', name: 'sheet', args: [] }, '/')
     expect(existsSync(request.script)).toBe(true)

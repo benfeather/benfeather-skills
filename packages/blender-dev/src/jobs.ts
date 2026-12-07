@@ -103,9 +103,12 @@ export function jobStatus(ws: Workspace, id?: string): unknown {
   return listJobs(ws).map((job) => jobRow(ws, job))
 }
 
-/** Cancels the job, stopping its Blender, and returns its row once it settles. */
+/**
+ * Cancels the job, stopping its Blender, and returns its row once it settles, with what the
+ * cancel could not confirm.
+ */
 export async function stopJob(ws: Workspace, id: string): Promise<unknown> {
   const job = await cancelJob(ws, id)
-  const row = jobRow(ws, job)
-  return job.unverified === undefined ? row : { ...row, unverified: job.unverified }
+  // An unverified that is undefined drops out of the JSON every result is read as
+  return { ...jobRow(ws, job), unverified: job.unverified }
 }

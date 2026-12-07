@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { atomicJson, Job } from '@benfeather-skills/engine-runtime'
@@ -6,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { checkout } from '../src/checkout.ts'
 import { jobStatus, startJob, waitJob } from '../src/jobs.ts'
-import { fakeBlender, session } from './fake.ts'
+import { fakeBlender, scratch, session } from './fake.ts'
 
 describe('a job', () => {
   it('runs a command in a worker, and job wait gives its result', async () => {
@@ -49,6 +50,77 @@ describe('a job', () => {
     await expect(startJob(s, checkout(s.cwd), { argv: ['doctor'], cwd: s.cwd })).rejects.toThrow(
       /run or a check/u,
     )
+  })
+})
+
+/** A Bun preload that holds a worker for `ms` before it exits `code`, never making its job. */
+function stalled(ms: number, code: number): string {
+  const file = join(scratch(), 'stall.ts')
+  writeFileSync(
+    file,
+    `Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ${ms}); process.exit(${code})\n`,
+  )
+  return file
+}
+
+describe('a job that never starts', () => {
+  it('fails JOB_NOT_STARTED with the exit of a worker that exits first', async () => {
+    const s = session(fakeBlender())
+    const env = { ...s.env, BUN_OPTIONS: `--preload ${stalled(0, 7)}` }
+    await expect(
+      startJob({ ...s, env }, checkout(s.cwd), { argv: ['run', 'job.py'], cwd: s.cwd }),
+    ).rejects.toMatchObject({ code: 'JOB_NOT_STARTED', message: /exited 7/u })
+  })
+
+  it('fails JOB_NOT_STARTED, naming its request, when the worker is silent past the wait', async () => {
+    const s = session(fakeBlender())
+    const env = { ...s.env, BUN_OPTIONS: `--preload ${stalled(2000, 0)}` }
+    const restore = steppedClock()
+    try {
+      const starting = startJob({ ...s, env }, checkout(s.cwd), {
+        argv: ['run', 'job.py'],
+        cwd: s.cwd,
+      })
+      const [failure] = await Promise.allSettled([starting, vi.runAllTimersAsync()])
+      expect(failure).toMatchObject({
+        status: 'rejected',
+        reason: {
+          code: 'JOB_NOT_STARTED',
+          message: expect.not.stringMatching(/exited/u),
+        },
+      })
+    } finally {
+      restore()
+    }
+  })
+})
+
+describe('a running job', () => {
+  it('reads as waiting while it waits its turn, and a wait past the timeout says what for', async () => {
+    const s = session(fakeBlender())
+    const ws = checkout(s.cwd)
+    const job = new Job(ws, 'blender-dev run', {})
+    const done = job.waitFor(1, 'gpu')
+    try {
+      expect(jobStatus(ws, job.record.id)).toMatchObject({
+        id: job.record.id,
+        state: 'running',
+        waiting: expect.stringMatching(/GPU lease/u),
+        result: null,
+      })
+      await expect(waitJob(s, ws, job.record.id, 0)).rejects.toMatchObject({
+        code: 'JOB_WAIT_TIMEOUT',
+        message: /GPU lease/u,
+        retryable: true,
+      })
+      done()
+      await expect(waitJob(s, ws, job.record.id, 0)).rejects.toMatchObject({
+        code: 'JOB_WAIT_TIMEOUT',
+        message: expect.not.stringMatching(/waiting/u),
+      })
+    } finally {
+      job.finish('passed', null)
+    }
   })
 })
 
