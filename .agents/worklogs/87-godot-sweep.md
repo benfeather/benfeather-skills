@@ -42,4 +42,4 @@ Not flagged by the script, accepted:
 - The private game project's name (5 commit messages: 68ee6a7 2da7d64 8342e54 08494a0 4b9434f; one has an issue ref `<project>#N`; no blob): this repo already names it 162 times, in skills and engine-runtime.
 - GPU model names (2: `tests/support/probe-log.ts`'s Godot log fixture, commit message abe73ce): hardware models, not personal; master already has one.
 
-Done: sweep, replace list, rerun clean of all but accepted kinds. Next: comment on #87; #88 applies steps 1 to 3. Tried and failed: none.
+Done: sweep, replace list, rerun clean of all but accepted kinds, comment on #87. Next: #88 applies steps 1 to 3. Tried and failed: none.
