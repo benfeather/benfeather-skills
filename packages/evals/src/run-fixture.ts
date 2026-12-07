@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import type { Effort, Harness, Tier } from './harness.ts'
 import type { Condition } from './load-condition.ts'
 import type { Fixture } from './load-fixture.ts'
+import { registrationOf } from './registration.ts'
 import { type AgentContext, runAgent } from './run-agent.ts'
 import { type Run, writeRun } from './run-record.ts'
 import { checkoutFixture, diffSince } from './worktree.ts'
@@ -66,6 +67,7 @@ export async function runFixture(
         durationMs,
         exitCode: result.exitCode,
         ...transcript,
+        registration: registrationOf(fixture),
       },
       activation,
       transcript: result.stdout,

@@ -1,0 +1,204 @@
+import type { Better } from './judge.ts'
+import type { KeepRule } from './keep-rule.ts'
+import type { StoredRun } from './read-runs.ts'
+import type { CheckResult } from './run-checks.ts'
+
+/** The files a fixture's scorecard is written to, beside its run folders. */
+export const SCORECARD_FILES = {
+  /** {@link Scorecard} as JSON. */
+  json: 'scorecard.json',
+  /** The scorecard as Markdown tables, for a reader. */
+  report: 'scorecard.md',
+} as const
+
+/** One pairwise verdict: run `a` shown as change A, run `b` as change B. */
+export interface Judgement {
+  readonly a: string
+  readonly b: string
+  readonly better: Better
+  readonly reason: string
+  /** The grader's whole input, kept so anyone can check what it saw. */
+  readonly input: string
+}
+
+/** A condition's results in one cohort. */
+export interface ConditionSummary {
+  readonly condition: string
+  readonly runs: number
+  /** Each scored run's grader score: its share of pairwise wins, ties counting half. */
+  readonly scores: readonly number[]
+  /** The median score, or null when no run has a readable verdict. */
+  readonly medianScore: number | null
+  /** The highest score less the lowest, or null when none. */
+  readonly spread: number | null
+  /** The share of check runs that passed, or null when the fixture has no checks. */
+  readonly checkPassRate: number | null
+  readonly medianTurns: number
+  /** Median input tokens, cached or not, and median output tokens. */
+  readonly medianTokens: { readonly input: number; readonly output: number }
+  /** The share of runs that opened a skill file, or null when the condition has no skills. */
+  readonly activationRate: number | null
+}
+
+/** Whether a condition's skills are kept, by the fixture's keep rule. */
+export interface KeepVerdict {
+  readonly condition: string
+  readonly baseline: string
+  /** The condition's median score less the baseline's, or null when either is unscored. */
+  readonly margin: number | null
+  readonly keep: boolean
+}
+
+/** The runs of one harness, model and effort, graded against each other. */
+export interface Cohort {
+  readonly harness: string
+  readonly model: string
+  readonly effort: string
+  /** The grader's harness and model. */
+  readonly grader: string
+  readonly conditions: readonly ConditionSummary[]
+  readonly verdicts: readonly KeepVerdict[]
+  readonly judgements: readonly Judgement[]
+}
+
+/** A fixture's graded runs. */
+export interface Scorecard {
+  readonly fixture: string
+  /** The rubric, keep rule and checks the runs were graded under, as `registrationOf` digests them. */
+  readonly registration: string
+  readonly keep: KeepRule
+  readonly cohorts: readonly Cohort[]
+}
+
+/** A run with its check results. */
+export interface CheckedRun {
+  readonly run: StoredRun
+  readonly checks: readonly CheckResult[]
+}
+
+/**
+ * The arithmetic mean.
+ *
+ * @param values - At least one number.
+ * @returns Their mean.
+ */
+function mean(values: readonly number[]): number {
+  return values.reduce((sum, value) => sum + value, 0) / values.length
+}
+
+/**
+ * The middle value, or the mean of the two middle values.
+ *
+ * @param values - At least one number.
+ * @returns The median.
+ */
+function median(values: readonly number[]): number {
+  const sorted = values.toSorted((a, b) => a - b)
+  return mean(sorted.slice(Math.floor((sorted.length - 1) / 2), Math.floor(sorted.length / 2) + 1))
+}
+
+/**
+ * The share of items that pass a test.
+ *
+ * @param items - The items.
+ * @param test - The test.
+ * @returns The share, or null for no items.
+ */
+function share<T>(items: readonly T[], test: (item: T) => boolean): number | null {
+  return items.length === 0 ? null : items.filter((item) => test(item)).length / items.length
+}
+
+/** What a verdict scores for change A; change B scores one less this. */
+const A_POINTS: Readonly<Record<Exclude<Better, null>, number>> = { A: 1, B: 0, tie: 0.5 }
+
+/**
+ * Scores each run by its share of pairwise wins, ties counting half; unreadable verdicts don't count.
+ *
+ * @param judgements - The cohort's verdicts.
+ * @returns Each run's points, by run id.
+ */
+function pointsByRun(judgements: readonly Judgement[]): Map<string, number[]> {
+  const points = new Map<string, number[]>()
+  const add = (id: string, value: number): void => {
+    points.set(id, [...(points.get(id) ?? []), value])
+  }
+  for (const { a, b, better } of judgements) {
+    if (better === null) continue
+    add(a, A_POINTS[better])
+    add(b, 1 - A_POINTS[better])
+  }
+  return points
+}
+
+/**
+ * Summarises a cohort's runs per condition, in the order conditions first ran.
+ *
+ * @param runs - The cohort's runs with their check results.
+ * @param judgements - The cohort's pairwise verdicts.
+ * @returns One summary per condition.
+ */
+export function summarise(
+  runs: readonly CheckedRun[],
+  judgements: readonly Judgement[],
+): ConditionSummary[] {
+  const points = pointsByRun(judgements)
+  const byCondition = Map.groupBy(runs, ({ run }) => run.record.condition)
+  return [...byCondition].map(([condition, group]) => {
+    const scores = group.flatMap(({ run }) => {
+      const mine = points.get(run.id) ?? []
+      return mine.length === 0 ? [] : [mean(mine)]
+    })
+    const records = group.map(({ run }) => run.record)
+    const withSkills = group.filter(({ run }) => run.record.skills.length > 0)
+    return {
+      condition,
+      runs: group.length,
+      scores,
+      medianScore: scores.length === 0 ? null : median(scores),
+      spread: scores.length === 0 ? null : Math.max(...scores) - Math.min(...scores),
+      checkPassRate: share(
+        group.flatMap(({ checks }) => checks),
+        ({ passed }) => passed,
+      ),
+      medianTurns: median(records.map(({ turns }) => turns)),
+      medianTokens: {
+        input: median(
+          records.map(({ tokens }) => tokens.input + tokens.cacheRead + tokens.cacheWrite),
+        ),
+        output: median(records.map(({ tokens }) => tokens.output)),
+      },
+      activationRate: share(withSkills, ({ run }) => run.activations > 0),
+    }
+  })
+}
+
+/**
+ * Applies the keep rule to each condition but the baseline: kept when it passes at least as
+ * large a share of checks as the baseline and its median score beats the baseline's by the margin.
+ *
+ * @param conditions - A cohort's summaries.
+ * @param rule - The fixture's keep rule.
+ * @returns One verdict per condition but the baseline; none when the baseline did not run.
+ */
+export function keepVerdicts(
+  conditions: readonly ConditionSummary[],
+  rule: KeepRule,
+): KeepVerdict[] {
+  const baseline = conditions.find(({ condition }) => condition === rule.baseline)
+  if (baseline === undefined) return []
+  return conditions
+    .filter((summary) => summary !== baseline)
+    .map((summary) => {
+      const margin =
+        summary.medianScore === null || baseline.medianScore === null
+          ? null
+          : summary.medianScore - baseline.medianScore
+      const checksHold = (summary.checkPassRate ?? 0) >= (baseline.checkPassRate ?? 0)
+      return {
+        condition: summary.condition,
+        baseline: rule.baseline,
+        margin,
+        keep: margin !== null && checksHold && margin >= rule.margin,
+      }
+    })
+}

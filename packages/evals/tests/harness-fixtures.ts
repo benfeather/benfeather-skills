@@ -24,3 +24,14 @@ export async function loadGreet(): Promise<{ fixture: Fixture; condition: Condit
   ])
   return { fixture, condition }
 }
+
+/** A diff that does the synthetic greet task, as a run would record it. */
+export const GREET_FIX = `diff --git a/greet.sh b/greet.sh
+--- a/greet.sh
++++ b/greet.sh
+@@ -1,3 +1,3 @@
+ #!/bin/sh
+ # Prints a greeting.
+-echo "Hello, world!"
++echo "Hello, \${1:-world}!"
+`

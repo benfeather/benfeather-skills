@@ -1,0 +1,153 @@
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+import { gradeFixture, type GradedFixture } from '../src/grade-fixture.ts'
+import type { Fixture } from '../src/load-fixture.ts'
+import { fakeGrader, fakeGradingContext, PREFERRED } from './fake-grader.ts'
+import { writeFakeRuns } from './fake-runs.ts'
+import { GREET_FIX, loadGreet } from './harness-fixtures.ts'
+
+let work = ''
+let fixture: Fixture | undefined
+let graded: GradedFixture | undefined
+
+/** A harness whose grader writes no verdict. */
+const BROKEN_HARNESS = 'broken'
+
+/** Real commands, and fake graders; the broken harness's grader writes no verdict. */
+const context = fakeGradingContext((harness) =>
+  harness === BROKEN_HARNESS ? fakeGrader(() => undefined) : fakeGrader(),
+)
+
+/** The fix, marked as the one the fake grader prefers. */
+const PREFERRED_FIX = GREET_FIX.replace('world}!"\n', `world}!" ${PREFERRED}\n`)
+
+beforeAll(async () => {
+  work = await mkdtemp(join(tmpdir(), 'evals-grade-'))
+  ;({ fixture } = await loadGreet())
+  await writeFakeRuns(join(work, 'runs'), fixture, [
+    { condition: 'none', diff: GREET_FIX, turns: 4 },
+    { condition: 'none', diff: '', turns: 2 },
+    { condition: 'good-skill', skills: ['tidy-shell'], diff: PREFERRED_FIX },
+    { condition: 'good-skill', skills: ['tidy-shell'], diff: PREFERRED_FIX },
+    { condition: 'none', harness: 'other', diff: GREET_FIX },
+    { condition: 'useless-skill', harness: 'other', skills: ['useless'], diff: GREET_FIX },
+    { condition: 'none', harness: BROKEN_HARNESS, diff: GREET_FIX },
+    { condition: 'good-skill', harness: BROKEN_HARNESS, diff: PREFERRED_FIX },
+  ])
+  graded = await gradeFixture(fixture, join(work, 'runs'), context)
+}, 10_000)
+
+afterAll(async () => {
+  await rm(work, { recursive: true, force: true })
+})
+
+/**
+ * Finds the cohort of a harness's runs.
+ *
+ * @param harness - The harness.
+ * @returns Its cohort.
+ */
+function cohort(harness: string) {
+  return graded!.scorecard.cohorts.find((each) => each.harness === harness)!
+}
+
+/**
+ * Finds a cohort's summary for a condition.
+ *
+ * @param harness - The cohort's harness.
+ * @param condition - The condition.
+ * @returns Its summary.
+ */
+function summary(harness: string, condition: string) {
+  return cohort(harness).conditions.find((each) => each.condition === condition)!
+}
+
+/**
+ * Reads a run's condition from its folder name.
+ *
+ * @param run - The run folder's name.
+ * @returns The condition.
+ */
+function conditionOf(run: string): string | undefined {
+  return ['none', 'good-skill', 'useless-skill'].find((condition) => run.endsWith(`-${condition}`))
+}
+
+describe('gradeFixture', () => {
+  it('scores the run the grader prefers above the baseline, and keeps its skill', () => {
+    expect(summary('fake', 'good-skill').medianScore).toBeGreaterThan(
+      summary('fake', 'none').medianScore!,
+    )
+    expect(cohort('fake').verdicts).toEqual([
+      { condition: 'good-skill', baseline: 'none', margin: expect.any(Number), keep: true },
+    ])
+  })
+
+  it('cuts a skill whose runs the grader can’t tell from the baseline', () => {
+    expect(cohort('other').verdicts).toEqual([
+      { condition: 'useless-skill', baseline: 'none', margin: 0, keep: false },
+    ])
+  })
+
+  it('counts the checks each condition’s runs pass', () => {
+    expect(summary('fake', 'none').checkPassRate).toBeLessThan(1)
+    expect(summary('fake', 'good-skill').checkPassRate).toBe(1)
+  })
+
+  it('judges each pair of runs from different conditions in both orders, within a cohort', () => {
+    for (const { judgements } of graded!.scorecard.cohorts) {
+      const pairs = judgements.map(({ a, b }) => `${a} ${b}`)
+      expect(judgements.length).toBeGreaterThan(0)
+      for (const { a, b } of judgements) {
+        expect(pairs).toContain(`${b} ${a}`)
+        expect(conditionOf(a)).not.toBe(conditionOf(b))
+      }
+    }
+  })
+
+  it('shows the grader no condition or skill name', () => {
+    for (const { input } of cohort('fake').judgements) {
+      expect(input).not.toContain('good-skill')
+      expect(input).not.toContain('tidy-shell')
+    }
+  })
+
+  it('reports the spread, turns, tokens and activation of each condition', () => {
+    const none = summary('fake', 'none')
+    expect(none).toMatchObject({ runs: 2, activationRate: null })
+    expect(none.spread).toBeGreaterThanOrEqual(0)
+    expect(none.medianTurns).toBeGreaterThan(2)
+    expect(none.medianTurns).toBeLessThan(4)
+    expect(none.medianTokens.input).toBeGreaterThan(none.medianTokens.output)
+    expect(summary('fake', 'good-skill').activationRate).toBe(1)
+  })
+
+  it('leaves a condition unscored when the grader writes no verdict', () => {
+    expect(summary(BROKEN_HARNESS, 'good-skill').medianScore).toBeNull()
+    expect(cohort(BROKEN_HARNESS).verdicts[0]).toMatchObject({ margin: null, keep: false })
+    expect(cohort(BROKEN_HARNESS).judgements.every(({ better }) => better === null)).toBe(true)
+  })
+
+  it('writes the scorecard and its report beside the runs', async () => {
+    const dir = join(work, 'runs', fixture!.name)
+    const json = await readFile(join(dir, 'scorecard.json'), 'utf8')
+    expect(JSON.parse(json)).toEqual(graded!.scorecard)
+    expect(await readFile(join(dir, 'scorecard.md'), 'utf8')).toBe(graded!.report)
+  })
+
+  it('refuses a runs folder holding something that is not a run', async () => {
+    await mkdir(join(work, 'stray', fixture!.name, 'not-a-run'), { recursive: true })
+    await expect(gradeFixture(fixture!, join(work, 'stray'), context)).rejects.toMatchObject({
+      reason: 'bad-run',
+    })
+  })
+
+  it('refuses a fixture with no runs', async () => {
+    await expect(gradeFixture(fixture!, join(work, 'empty'), context)).rejects.toMatchObject({
+      reason: 'no-runs',
+    })
+  })
+})
