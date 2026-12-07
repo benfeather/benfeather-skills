@@ -19,7 +19,7 @@ Building an asset from scratch, or fitting and kitbashing pack models. Agents bu
 ## Building
 
 - **Shapes**: `blendkit.shapes` builds the common parts (its docstrings list them). Lathe what turns (bottles, lamp bases, finials), extrude a profile for what runs (mouldings, trims, rails), sweep a section along a path for tubes and frames.
-- **Modifiers** stay live on the build and are applied at export. The stack order is Mirror → Array → Solidify → Boolean → Bevel → Weighted Normal, with Triangulate last at export.
+- **Modifiers** stay live on the build and are applied at export. The stack runs Mirror, Array, Solidify, Boolean, Bevel, then Weighted Normal, with Triangulate last at export.
 - **Apply scale** before bevel, boolean or solidify: non-uniform scale skews them.
 - **Mirror** about the asset's centre, not a part's own origin, with clipping on.
 - **Booleans**: the cutter is closed and reaches past the surface on both sides; use the Exact solver; cutters live hidden in their own collection.

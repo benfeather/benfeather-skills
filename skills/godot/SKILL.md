@@ -1,6 +1,6 @@
 ---
 name: godot
-description: 'Builds games in Godot 4. Load first, before reading or editing files, on any ticket, fix or feature in a Godot project (a `project.godot`, `.gd` or `.tscn` file): GDScript, scenes and resources, imports, export, running the engine, or the editor through godot_mcp_toolkit.'
+description: 'Builds games in Godot 4. Load when working in a Godot project (a `project.godot`, `.gd` or `.tscn` file), before reading or editing files: GDScript, scenes and resources, imports, export, running the engine, or the editor.'
 ---
 
 # Godot
@@ -14,7 +14,9 @@ Games made in Godot 4.7 with GDScript, 3D first, with separate 2D docs. A fact m
 
   Its commands cover the engine, imports, type checks, tests, scenes (`inspect`, `shot`, `movie`, `trace`, `rig`, `clips`) and images (`stats`, `diff`, `crop`, `sheet`): reach for one before writing a script, and when one falls short, say what it lacked in the report. A GLB's contents are `blender-dev inspect`'s.
 
-- **Drawn runs share the GPU**, a few at a time, in the order they queued, so keep the queue moving: draw only for a picture or a frame time (logic, physics and parse checks run headless); take every shot, angle and variant in one run that quits as soon as it has them; pass `--timed` only when the result is a frame time, as it takes the whole card; queue a drawn run as a job (`job start`, then `job wait`), which keeps its place however long the wait; and leave `GODOT_DEV_GPU_SLOTS` unset, as a lower value holds up every run behind yours.
+- **Every run holds leases** from pools that every agent on the machine shares with `blender-dev`: a slot of the checkout's engine pool, a claim on the engine memory, and, for a drawn run, a slot of the GPU lease. `godot-dev doctor` prints each pool, who holds it and who waits. A run queues until its leases are free, and one that grows past its claim while the machine is under the memory floor is stopped `LOW_MEMORY`. Keep the queue moving: draw only for a picture or a frame time (logic, physics and parse checks run headless); take every shot, angle and variant in one run that quits as soon as it has them; pass `--timed` only when the result is a frame time, as it takes the whole card; and leave `GODOT_DEV_GPU_SLOTS` unset, as a lower value holds up every run behind yours.
+- **A drawn run, or one that may outlast the shell's time limit, is a job**: `godot-dev job start "<operation>" -- <its arguments>` returns an ID at once and holds the run's place in the queue however long it waits, then `godot-dev job wait ID` blocks until it settles. A wait gives up after 540 s with `JOB_WAIT_TIMEOUT`, so set the shell's timeout above that and wait again.
+- **Code that runs inside Godot is GDScript**, a one-off probe included. The rules for scripts and tools cover only code outside the engine.
 - **The editor runs godot_mcp_toolkit** in every project: [references/editing.md](references/editing.md).
 - **Neighbouring skills**: design questions (rules, levels, feel, specs) go to `game-dev`, GDScript style to `coding-standards`, and model authoring up to the GLB to `blender`.
 

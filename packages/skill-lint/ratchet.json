@@ -2,9 +2,6 @@
   "asset-pipeline": {
     "unslop-26": ["harness"]
   },
-  "blender": {
-    "unslop-33": ["→", "→", "→", "→", "→", "→", "→"]
-  },
   "code-review": {
     "description-budget": ["description"],
     "unslop-33": [
@@ -56,10 +53,6 @@
   },
   "game-dev": {
     "unslop-33": ["→", "→", "→"]
-  },
-  "godot": {
-    "description-budget": ["description"],
-    "description-trigger": ["description"]
   },
   "grilling": {
     "unslop-33": ["etc."]
