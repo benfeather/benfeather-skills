@@ -9,7 +9,8 @@ import { ToolError } from '@benfeather-skills/engine-runtime'
 /** The folder of blendkit and the check scripts, which every run puts on Blender's sys.path. */
 export const pythonDir = resolve(import.meta.dirname, '../python')
 
-const macApp = '/Applications/Blender.app/Contents/MacOS/Blender'
+/** Where Blender's macOS app keeps its executable. */
+const macAppPath = '/Applications/Blender.app/Contents/MacOS/Blender'
 
 /** Blender's executable and version. */
 export interface Blender {
@@ -30,7 +31,10 @@ function versionOf(path: string): string | undefined {
 }
 
 /** Where Blender should be: $BLENDER, else `blender` on PATH, else the macOS app, else null. */
-function blenderPath(env: Readonly<Record<string, string | undefined>>): string | null {
+function blenderPath(
+  env: Readonly<Record<string, string | undefined>>,
+  macApp: string,
+): string | null {
   const given = env['BLENDER']
   if (given !== undefined && given !== '') return Bun.which(given) ?? given
   return Bun.which('blender', { PATH: env['PATH'] ?? '' }) ?? (existsSync(macApp) ? macApp : null)
@@ -55,11 +59,14 @@ function probeBlender(path: string): Blender {
 }
 
 /**
- * Blender: $BLENDER, else `blender` on PATH, else the macOS app; BLENDER_NOT_FOUND without one, and
- * BLENDER_TOO_OLD under 5.1, which blendkit needs.
+ * Blender: $BLENDER, else `blender` on PATH, else the macOS app's executable at `macApp`;
+ * BLENDER_NOT_FOUND without one, and BLENDER_TOO_OLD under 5.1, which blendkit needs.
  */
-export function findBlender(env: Readonly<Record<string, string | undefined>>): Blender {
-  const path = blenderPath(env)
+export function findBlender(
+  env: Readonly<Record<string, string | undefined>>,
+  macApp = macAppPath,
+): Blender {
+  const path = blenderPath(env, macApp)
   if (path === null || !existsSync(path))
     throw new ToolError(
       'BLENDER_NOT_FOUND',

@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { alive, processIdentity, readJson, scopeSupport } from '@benfeather-skills/engine-runtime'
@@ -9,7 +8,7 @@ import { disown, own, ownedOn, type OwnedGui } from '../src/gui-owned.ts'
 import { stopGui } from '../src/gui-process.ts'
 import { launchGui } from '../src/gui.ts'
 import { execute, probe } from '../src/mcp.ts'
-import { freePort, guiSession as gui, replyOn } from './fake.ts'
+import { freePort, guiSession as gui, replyOn, ownedRecord, userSession } from './fake.ts'
 import { holdPool, slotsHeld as pool } from './held.ts'
 
 type Session = ReturnType<typeof gui>
@@ -18,13 +17,8 @@ type Session = ReturnType<typeof gui>
 // its OS, so each test runs either way on any machine, with the stand-in Xvfb.
 const onLinux = (s: Session): Session => ({ ...s, platform: 'linux' })
 
-// Blender's macOS app, which findBlender falls back to past $BLENDER and PATH.
-const macBlender = existsSync('/Applications/Blender.app/Contents/MacOS/Blender')
-
 const servers: Awaited<ReturnType<typeof replyOn>>[] = []
 
-/** What a person's own Blender session answers. */
-const userSession = `${JSON.stringify({ status: 'ok', result: { pid: 1, file: '', objects: 3, version: '5.1.1' } })}\0`
 const started: { s: Session; port: number }[] = []
 
 afterEach(async () => {
@@ -88,6 +82,7 @@ describe('GUI Blender beside other sessions, and failing', () => {
     ['exit', 'GUI_EXITED', /Unable to open a display/u],
     ['hang', 'GUI_TIMEOUT', /hadn't opened its window.*so it was closed/u],
     ['deaf', 'ADDON_NOT_CONNECTING', /said it listens.*so it was closed/u],
+    ['broken', 'ADDON_NOT_LISTENING', /^$/u],
   ])('fails %s as %s, closing what it started', async (mode, code, message) => {
     const s = gui(mode)
     const ws = checkout(s.cwd)
@@ -98,15 +93,6 @@ describe('GUI Blender beside other sessions, and failing', () => {
     })
     expect(ownedOn(s.env, port)).toBeNull()
     expect(pool(ws).held).toBe(0)
-  })
-
-  it.skipIf(macBlender)('fails BLENDER_NOT_FOUND without Blender', async () => {
-    const s = gui('listen')
-    const port = await freePort()
-    const none = { ...s, env: { ...s.env, BLENDER: join(s.cwd, 'no-blender'), PATH: '' } }
-    await expect(launchGui(none, checkout(s.cwd), { port, timeoutS: 2 })).rejects.toMatchObject({
-      code: 'BLENDER_NOT_FOUND',
-    })
   })
 })
 
@@ -178,7 +164,7 @@ describe('GUI Blender that fails after it starts', () => {
   it('fails ADDON_NOT_CONNECTING when the Blender it started stops answering', async () => {
     const s = gui('listen')
     const port = await freePort()
-    const record = ownedRecord(port, process.pid)
+    const record = startRecord(port, process.pid)
     own(s.env, record)
     try {
       await expect(launchGui(s, checkout(s.cwd), { port, timeoutS: 2 })).rejects.toMatchObject({
@@ -204,26 +190,9 @@ async function settled(call: Promise<unknown>): Promise<unknown> {
   }
 }
 
-/** A record of a start on `port` whose supervisor and Blender are `pid`. */
-function ownedRecord(port: number, pid: number, unit: string | null = null): OwnedGui {
-  const identity = processIdentity(pid)
-  return {
-    version: 1,
-    port,
-    supervisor: pid,
-    supervisorIdentity: identity,
-    pid: unit === null ? pid : null,
-    identity: unit === null ? identity : null,
-    unit,
-    caller: process.pid,
-    callerIdentity: processIdentity(process.pid),
-    checkout: '/',
-    file: null,
-    request: '/nonexistent/request.json',
-    log: '/dev/null',
-    startedAt: new Date().toISOString(),
-  }
-}
+/** A record of a start on `port` by `pid`: Blender itself without `unit`, else its scope's. */
+const startRecord = (port: number, pid: number, unit: string | null = null): OwnedGui =>
+  ownedRecord(port, pid, unit === null ? { pid, identity: processIdentity(pid) } : { unit })
 
 describe('two gui calls on one port', () => {
   it('start one Blender, both ready with it, the second joining the first', async () => {
@@ -318,7 +287,7 @@ describe.skipIf(scopeSupport(process.env) !== 'systemd')('gui stop and systemd s
     ])
     await Bun.sleep(500)
     const supervisor = Bun.spawn(['sleep', '300'])
-    own(s.env, ownedRecord(port, supervisor.pid, unit))
+    own(s.env, startRecord(port, supervisor.pid, unit))
     expect(await stopGui(s, port)).toMatchObject({ stopped: true })
     await Promise.race([held.exited, Bun.sleep(3000)])
     expect(held.signalCode).toBe('SIGTERM')

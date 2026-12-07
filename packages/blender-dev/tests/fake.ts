@@ -7,7 +7,10 @@ import { createServer, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
+import { processIdentity } from '@benfeather-skills/engine-runtime'
+
 import type { Session } from '../src/execute.ts'
+import type { OwnedGui } from '../src/gui-owned.ts'
 
 // fakeAddon: a stand-in for GUI Blender with the MCP add-on, which the fake Blender runs as the GUI: FILE?
 // --python gui_start.py -- PORT STATUS. FAKE_GUI_MODE picks what it does: `listen` answers the
@@ -48,6 +51,8 @@ if (mode === 'exit') {
   process.exit(1)
 }
 if (mode === 'missing') answer({ state: 'failed', error: 'ADDON_MISSING', message: 'no add-on' })
+if (mode === 'broken') answer({ state: 'failed' })
+if (mode === 'hang') console.log('hanging')
 if (mode === 'deaf') answer({ state: 'listening', port: Number(port) })
 if (mode === 'listen') await Bun.sleep(Number(process.env['FAKE_GUI_DELAY_MS'] ?? '0'))
 if (mode === 'listen') {
@@ -86,11 +91,12 @@ exec ${process.execPath} ${join(dir, 'addon.ts')} "$@"
   writeFileSync(join(dir, 'addon.ts'), fakeAddon)
   chmodSync(path, 0o755)
   // A stand-in Xvfb beside it: names display 99 on -displayfd 1, as Xvfb does, and stays up until
-  // stopped; with FAKE_XVFB=fail it exits first, naming none.
+  // stopped; with FAKE_XVFB=fail it exits first, naming none, and with FAKE_XVFB=hang it names
+  // none and stays up; with FAKE_XVFB=slow it names its display a second late.
   const xvfb = join(dir, 'Xvfb')
   writeFileSync(
     xvfb,
-    '#!/bin/sh\n[ "$FAKE_XVFB" = fail ] && { echo "Fatal server error" >&2; exit 1; }\necho 99\nexec sleep 300\n',
+    '#!/bin/sh\n[ "$FAKE_XVFB" = fail ] && { echo "Fatal server error" >&2; exit 1; }\n[ "$FAKE_XVFB" = hang ] && exec sleep 300\n[ "$FAKE_XVFB" = slow ] && sleep 1\necho 99\nexec sleep 300\n',
   )
   chmodSync(xvfb, 0o755)
   return path
@@ -162,3 +168,34 @@ export const withFakes = (
   PATH: `${dirname(blender)}:${process.env['PATH'] ?? ''}`,
   ...extra,
 })
+
+/**
+ * A record on `port` of a start whose supervisor is `supervisor`, Blender not yet known, called
+ * by this process; `more` sets the rest.
+ */
+export function ownedRecord(
+  port: number,
+  supervisor: number,
+  more: Partial<OwnedGui> = {},
+): OwnedGui {
+  return {
+    version: 1,
+    port,
+    supervisor,
+    supervisorIdentity: processIdentity(supervisor),
+    pid: null,
+    identity: null,
+    unit: null,
+    caller: process.pid,
+    callerIdentity: processIdentity(process.pid),
+    checkout: '/',
+    file: null,
+    request: '/nonexistent/request.json',
+    log: '/dev/null',
+    startedAt: new Date().toISOString(),
+    ...more,
+  }
+}
+
+/** What a person's own Blender session answers. */
+export const userSession = `${JSON.stringify({ status: 'ok', result: { pid: 1, file: '', objects: 3, version: '5.1.1' } })}\0`

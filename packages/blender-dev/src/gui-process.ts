@@ -1,7 +1,6 @@
 // The GUI supervisor's process, from gui.ts's side: starting it detached in a scope of its own, and
 // stopping it with the Blender and Xvfb it runs, by signal and then by their systemd scopes.
 
-import { spawn, type SpawnOptions } from 'node:child_process'
 import { closeSync, existsSync, mkdirSync, openSync } from 'node:fs'
 import { dirname } from 'node:path'
 
@@ -38,37 +37,29 @@ export function startSupervisor(
 ): Supervisor {
   const worker = [entryPointPath('gui-worker'), path]
   mkdirSync(dirname(log), { recursive: true })
-  const out = openSync(log, 'a', 0o600)
-  const options: SpawnOptions = {
-    cwd: ws.root,
-    env: { ...env },
-    detached: true,
-    stdio: ['ignore', out, out],
-  }
   const unit =
     scopeSupport(env) === 'systemd'
       ? `blender-dev-gui-supervisor-${process.pid}-${Date.now()}.scope`
       : null
-  const argv =
+  const scope =
     unit === null
-      ? [process.execPath, ...worker]
-      : [
-          'systemd-run',
-          '--user',
-          '--scope',
-          '--quiet',
-          '--collect',
-          `--unit=${unit}`,
-          '--',
-          process.execPath,
-          ...worker,
-        ]
-  const child = spawn(argv[0] ?? process.execPath, argv.slice(1), options)
-  closeSync(out)
-  child.unref()
-  if (child.pid === undefined)
+      ? []
+      : ['systemd-run', '--user', '--scope', '--quiet', '--collect', `--unit=${unit}`, '--']
+  const out = openSync(log, 'a', 0o600)
+  try {
+    const child = Bun.spawn([...scope, process.execPath, ...worker], {
+      cwd: ws.root,
+      env: { ...env },
+      detached: true,
+      stdio: ['ignore', out, out],
+    })
+    child.unref()
+    return { pid: child.pid, unit }
+  } catch {
     throw new ToolError('GUI_NOT_STARTED', 'The GUI supervisor could not be started.')
-  return { pid: child.pid, unit }
+  } finally {
+    closeSync(out)
+  }
 }
 
 /** The systemd scope Blender runs in, from its supervisor's marker, once it has started. */
@@ -97,12 +88,19 @@ function stopScopes(env: Session['env'], record: Readonly<OwnedGui>): void {
   })
 }
 
+/** How long a stopped GUI Blender and its supervisor have to exit before they are killed. */
+const stopGraceMs = 10_000
+
 /**
  * Stops the GUI Blender `record` names, and forgets it: SIGTERM to its supervisor, which stops
- * Blender with it (or gives up its slot wait), then SIGKILL to what still runs ten seconds on, then
- * the scopes they ran in.
+ * Blender with it (or gives up its slot wait), then SIGKILL to what still runs `graceMs` (ten
+ * seconds) on, then the scopes they ran in.
  */
-export async function stopOwned(env: Session['env'], record: Readonly<OwnedGui>): Promise<void> {
+export async function stopOwned(
+  env: Session['env'],
+  record: Readonly<OwnedGui>,
+  graceMs = stopGraceMs,
+): Promise<void> {
   const blender = () =>
     record.pid !== null && record.identity !== null && alive(record.pid, record.identity)
   const supervisor = () => alive(record.supervisor, record.supervisorIdentity)
@@ -115,7 +113,8 @@ export async function stopOwned(env: Session['env'], record: Readonly<OwnedGui>)
   }
   if (supervisor()) signal(record.supervisor, 'SIGTERM')
   else if (blender() && record.pid !== null) signal(record.pid, 'SIGTERM')
-  for (let i = 0; i < 100 && (supervisor() || blender()); i++) await Bun.sleep(100)
+  const deadline = performance.now() + graceMs
+  while (performance.now() < deadline && (supervisor() || blender())) await Bun.sleep(100)
   if (blender() && record.pid !== null) signal(record.pid, 'SIGKILL')
   if (supervisor()) signal(record.supervisor, 'SIGKILL')
   stopScopes(env, record)

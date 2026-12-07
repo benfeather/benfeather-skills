@@ -26,8 +26,16 @@ describe('Blender', () => {
     expect(findBlender({ BLENDER: '', PATH: dirname(path) })).toEqual({ path, version: '6.0' })
   })
 
+  it("with none on PATH, the macOS app's is found", () => {
+    const path = fakeBlender()
+    expect(findBlender({ PATH: '' }, path)).toEqual({ path, version: '5.1.1' })
+  })
+
   it('none fails BLENDER_NOT_FOUND', () => {
-    expect(() => findBlender({ BLENDER: '/nonexistent/blender', PATH: '' })).toThrow(/not found/u)
+    expect(() =>
+      findBlender({ BLENDER: '/nonexistent/blender', PATH: '' }, '/nonexistent/app'),
+    ).toThrow(/not found/u)
+    expect(() => findBlender({}, '/nonexistent/app')).toThrow(/not found/u)
   })
 
   it('a run is headless, factory, blendkit first on sys.path, its arguments after --', () => {

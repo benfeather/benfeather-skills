@@ -21,5 +21,15 @@ describe('the private display', () => {
     expect(() => {
       requireXvfb({ PATH: '' })
     }).toThrow(/Xvfb is not on PATH/u)
+    expect(() => {
+      requireXvfb({})
+    }).toThrow(/Xvfb is not on PATH/u)
+  })
+
+  it('fails DISPLAY_UNAVAILABLE when Xvfb names none in time', async () => {
+    const env = withFakes(fakeBlender(), { FAKE_XVFB: 'hang' })
+    await expect(startDisplay(env, join(scratch(), 'xvfb.log'), 50)).rejects.toMatchObject({
+      code: 'DISPLAY_UNAVAILABLE',
+    })
   })
 })

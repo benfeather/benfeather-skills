@@ -9,8 +9,8 @@ import { closeSync, openSync } from 'node:fs'
 
 import { ToolError } from '@benfeather-skills/engine-runtime'
 
-/** How long Xvfb has to name its display. */
-const startMs = 10_000
+/** How long Xvfb has to name its display, unless a caller gives its own. */
+const defaultStartMs = 10_000
 
 /** DISPLAY_UNAVAILABLE unless Xvfb is on `env`'s PATH. */
 export function requireXvfb(env: Readonly<Record<string, string | undefined>>): void {
@@ -43,17 +43,18 @@ async function firstLine(stream: ReadableStream<Uint8Array>, ms: number): Promis
     clearTimeout(timer)
     reader.releaseLock()
   }
-  return text.split('\n')[0]?.trim() ?? ''
+  return text.replace(/\n[\s\S]*$/u, '').trim()
 }
 
 /**
  * Starts Xvfb on a free display, its errors in `log`, and returns `env` set to draw there: X11 with
  * no Wayland, so nothing reaches the desktop. Xvfb quits once its last client (Blender) leaves, and
- * on `stop`. Fails DISPLAY_UNAVAILABLE when Xvfb names no display within ten seconds.
+ * on `stop`. Fails DISPLAY_UNAVAILABLE when Xvfb names no display within `startMs` (ten seconds).
  */
 export async function startDisplay(
   env: Readonly<Record<string, string | undefined>>,
   log: string,
+  startMs = defaultStartMs,
 ): Promise<PrivateDisplay> {
   requireXvfb(env)
   const errors = openSync(log, 'a', 0o600)

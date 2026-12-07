@@ -6,7 +6,4 @@ export default packageConfig({
   setupFiles: ['tests/pools.ts'],
   // The tarball's own run (test:tarball) tests the packed package, not this checkout
   exclude: ['tests/tarball.test.ts'],
-  // The floor macOS reaches, measured with every child's offsets aligned; a ratchet towards
-  // the repo's 100%, never lowered
-  floor: { statements: 97, branches: 90, functions: 99, lines: 99 },
 })
