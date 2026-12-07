@@ -36,14 +36,18 @@ async function loadedUnder(
   condition: Condition,
   name: string,
 ): Promise<ReturnType<typeof parseClaudeBuiltins>> {
-  const parentEnv = { PATH: Bun.env['PATH'], TMPDIR: Bun.env['TMPDIR'] }
+  const parentEnv = {
+    PATH: Bun.env['PATH'],
+    TMPDIR: Bun.env['TMPDIR'],
+    ANTHROPIC_API_KEY: 'unused',
+  }
   const files = await settleFiles(claude, condition.skills, parentEnv, spawnExec)
   const sandbox = await buildSandbox({
     files,
     condition,
     harness: claude,
     dir: join(root, name, 'home'),
-    parentEnv: { ...parentEnv, ANTHROPIC_API_KEY: 'unused' },
+    parentEnv,
     shell: { bin: undefined, vars: {} },
   })
   const { ANTHROPIC_API_KEY: _unused, ...env } = sandbox.env

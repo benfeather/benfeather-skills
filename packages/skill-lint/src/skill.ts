@@ -2,7 +2,7 @@
 export type Skill = {
   /** The folder's name, which the frontmatter `name` must match. */
   readonly folder: string
-  /** Every file in the folder, as sorted POSIX paths relative to it. */
+  /** Every file in the folder that ships (none git ignores), as sorted POSIX paths relative to it. */
   readonly files: readonly string[]
   /** The text of each Markdown file, keyed by its path in `files`. */
   readonly markdown: ReadonlyMap<string, string>

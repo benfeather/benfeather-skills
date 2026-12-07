@@ -6,9 +6,8 @@ import { describe, expect, it } from 'vitest'
 import { houseRules } from '../src/house-rules.ts'
 import { lintSkills } from '../src/lint-skills.ts'
 import { RULE_IDS } from '../src/rule-id.ts'
-import { FIXTURES, loadFixture } from './fixtures.ts'
+import { FIXTURES, loadFixture, passingExec } from './fixtures.ts'
 
-const validExec = async () => ({ exitCode: 0, output: '' })
 const HOUSE_RULE_IDS = RULE_IDS.filter((rule) => rule !== 'spec')
 
 describe('house rules', () => {
@@ -18,7 +17,7 @@ describe('house rules', () => {
   })
 
   it.each(HOUSE_RULE_IDS)('catches the %s fixture', async (rule) => {
-    const { findings } = await lintSkills(join(FIXTURES, rule), validExec)
+    const { findings } = await lintSkills(join(FIXTURES, rule), passingExec)
     expect(findings.map((finding) => finding.rule)).toContain(rule)
   })
 

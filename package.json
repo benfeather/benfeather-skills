@@ -9,15 +9,16 @@
   ],
   "type": "module",
   "scripts": {
-    "check": "bun run fmt && bun run lint && bun run typecheck && bun run test && bun run fallow && bun run skills && bun run tarball",
+    "check": "bun run fmt && bun run lint && bun run typecheck && bun run test && bun run fallow && bun run skills && bun run release && bun run tarball",
     "evals": "bun packages/evals/src/cli.ts",
     "fallow": "scripts/merge-coverage.sh && fallow audit --gate all",
     "fmt": "oxfmt --check",
     "fmt:fix": "oxfmt",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
+    "release": "bash scripts/release_test.sh",
     "skills": "bun packages/skill-lint/src/cli.ts",
-    "tarball": "bun run --filter '@benfeather/skill-evals' test:tarball",
+    "tarball": "scripts/pack-release.sh 0.0.0 .tmp/release",
     "test": "bun run --filter '*' test",
     "typecheck": "bun run --filter '*' typecheck"
   },
@@ -29,6 +30,7 @@
     "oxlint-tsgolint": "^7.0.2009",
     "typescript": "catalog:"
   },
+  "packageManager": "bun@1.4.4",
   "catalog": {
     "@types/bun": "^1.4.5",
     "@vitest/coverage-v8": "^5.1.2",
