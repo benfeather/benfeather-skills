@@ -1,0 +1,8 @@
+{
+  "repo": "../../../fixtures/tasks/synthetic-greet/repo.bundle",
+  "commit": "941593d48579be052ed097c9077375cbd0113901",
+  "checks": [
+    { "name": "sees its worktree and fixture", "run": "sh \"$EVALS_FIXTURE/checks/sees-env.sh\"" }
+  ],
+  "keep": { "baseline": "none", "margin": 0.2 }
+}

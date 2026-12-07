@@ -97,6 +97,20 @@ describe('gradeFixture', () => {
     expect(summary('fake', 'good-skill').checkPassRate).toBe(1)
   })
 
+  it('traces a failing run to the checks that failed it, with their exit codes', () => {
+    const { checks, runs } = summary('fake', 'none')
+    expect(checks).toHaveLength(runs)
+    const failing = checks.filter(({ results }) => results.some(({ passed }) => !passed))
+    expect(failing.length).toBeGreaterThan(0)
+    for (const { run, results } of failing) {
+      expect(conditionOf(run)).toBe('none')
+      for (const { name, passed, exitCode } of results) {
+        expect(fixture!.checks.map((check) => check.name)).toContain(name)
+        expect(passed).toBe(exitCode === 0)
+      }
+    }
+  })
+
   it('judges each pair of runs from different conditions in both orders, within a cohort', () => {
     for (const { judgements } of graded!.scorecard.cohorts) {
       const pairs = judgements.map(({ a, b }) => `${a} ${b}`)

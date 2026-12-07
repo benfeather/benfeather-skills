@@ -1,6 +1,7 @@
 import { access, cp, mkdir, realpath, symlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
+import { type AgentShell, writeAgentShell } from './agent-shell.ts'
 import { EvalsError } from './evals-error.ts'
 import type { Harness } from './harness.ts'
 import type { Condition } from './load-condition.ts'
@@ -36,6 +37,8 @@ export interface SandboxRequest {
   readonly dir: string
   /** The environment the harness would otherwise inherit. */
   readonly parentEnv: Readonly<Record<string, string | undefined>>
+  /** The stub tools and variables the agent's shell gets. */
+  readonly shell: AgentShell
 }
 
 /** A parent's login file, and the name the harness reads it by in its config directory. */
@@ -116,14 +119,16 @@ async function findCredential(
  * harness reads them, and an environment that keeps the parent's tools and credential but
  * none of its config, session or HOME. Skills are copied with symlinks resolved, so every
  * path the agent opens lies inside the sandbox. With no credential variable set, the parent's
- * login file is linked into the config directory, so a refresh writes back to it.
+ * login file is linked into the config directory, so a refresh writes back to it. The agent's
+ * shell gets the stub tools first on `PATH` and the variables, through the login files and the
+ * harness's env file variable.
  *
  * @param request - The condition, harness, folder and parent environment.
  * @returns The sandbox.
  * @throws EvalsError `no-credential` when the parent has no credential variable or login file.
  */
 export async function buildSandbox(request: SandboxRequest): Promise<Sandbox> {
-  const { condition, harness, dir, parentEnv } = request
+  const { condition, harness, dir, parentEnv, shell } = request
   const credential = await findCredential(harness, parentEnv)
   await mkdir(dir, { recursive: true })
   const home = await realpath(dir)
@@ -153,10 +158,13 @@ export async function buildSandbox(request: SandboxRequest): Promise<Sandbox> {
     const value = parentEnv[name]
     return value === undefined ? [] : [[name, value] as const]
   })
+  const setup = await writeAgentShell(home, shell, parentEnv['PATH'])
   const env = {
     ...Object.fromEntries(kept),
+    ...setup.env,
     HOME: home,
     [layout.configVar]: join(home, layout.configDir),
+    ...(harness.envFileVar === undefined ? {} : { [harness.envFileVar]: setup.envFile }),
   }
   return { home, skillsRoot, env }
 }

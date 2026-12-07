@@ -19,6 +19,18 @@ export async function checkoutFixture(fixture: Fixture, dir: string, exec: Exec)
 }
 
 /**
+ * Cuts a clone made by {@link checkoutFixture} loose from the fixture it came from: removes
+ * its `origin`, the one place such a clone records its source's path.
+ *
+ * @param dir - The clone.
+ * @param exec - Runs commands.
+ * @throws EvalsError `command-failed` when git fails.
+ */
+export async function detachFromFixture(dir: string, exec: Exec): Promise<void> {
+  await git(exec, ['-C', dir, 'remote', 'remove', 'origin'])
+}
+
+/**
  * Diffs a worktree against a commit: committed, staged, unstaged and untracked changes
  * alike. Stages everything to do so.
  *

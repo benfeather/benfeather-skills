@@ -17,6 +17,8 @@ export const claude: Harness = {
   },
   // A fresh config dir has no login: the keychain entry is keyed to the dir.
   credentialVars: ['CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_API_KEY'],
+  // The Bash tool runs commands from a snapshot of a login shell; this file is sourced after it.
+  envFileVar: 'CLAUDE_ENV_FILE',
   command: ({ prompt, model, effort }) => [
     'claude',
     '--print',

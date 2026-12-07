@@ -68,6 +68,7 @@ export async function judge(
         },
         request: { prompt: input, model: grader.models.standard, effort: 'medium' },
         cwd,
+        bin: undefined,
         homeDir: join(work, 'home'),
       },
       context,

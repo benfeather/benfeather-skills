@@ -64,7 +64,7 @@ function labelsOf(runs: readonly StoredRun[]): string[] {
  * @param context - Commands, clock, parent environment and graders.
  * @returns The scorecard and its Markdown report.
  * @throws EvalsError `no-runs` when the fixture has none, `bad-run` when a run folder is
- *   malformed, and `not-registered` when a run was made under another rubric, keep rule or checks.
+ *   malformed, and `not-registered` when a run was made under another rubric, keep rule, checks or check scripts.
  */
 export async function gradeFixture(
   fixture: Fixture,

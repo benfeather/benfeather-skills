@@ -36,7 +36,7 @@ Grades every run of the fixture under <runs>/<fixture>/: replays the fixture's
 checks on each run's diff, has the other provider's standard-tier model judge
 each cross-condition pair of runs blind, in both orders, and writes
 scorecard.json and scorecard.md there. Prints the scorecard. Refuses runs made
-under another rubric, keep rule or checks. Needs the grader's credential.`
+under another rubric, keep rule, checks or check scripts. Needs the grader's credential.`
 
 /**
  * Checks a flag's value against its allowed values.

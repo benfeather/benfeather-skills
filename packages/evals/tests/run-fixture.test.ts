@@ -5,10 +5,11 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { spawnExec } from '../src/exec.ts'
+import { loadFixture } from '../src/load-fixture.ts'
 import { runFixture, type RunRequest } from '../src/run-fixture.ts'
 import { RUN_FILES } from '../src/run-record.ts'
 import { fakeHarness } from './fake-harness.ts'
-import { loadGreet } from './harness-fixtures.ts'
+import { loadGreet, STUB_GH } from './harness-fixtures.ts'
 
 let runsDir = ''
 let runDir = ''
@@ -94,5 +95,34 @@ describe('runFixture', () => {
     await expect(runFixture({ ...request!, fixture }, context)).rejects.toMatchObject({
       reason: 'command-failed',
     })
+  })
+})
+
+describe('runFixture with a fixture that ships stub tools', () => {
+  let probe = ''
+  let agentHome = ''
+
+  beforeAll(async () => {
+    const fixture = await loadFixture(STUB_GH)
+    const { run } = await runFixture({ ...request!, fixture }, context)
+    const { toolCalls } = fakeHarness.parseTranscript(run.transcript, '')
+    const text = (tool: string): string => toolCalls.find((call) => call.tool === tool)?.text ?? ''
+    probe = Buffer.from(text('probe'), 'base64').toString('utf8')
+    agentHome = text('env')
+  })
+
+  it('puts the fixture’s stub gh first on the agent’s PATH, from a copy in its sandbox', () => {
+    const ghPath = probe.trimEnd().split('\n').at(-1) ?? ''
+    expect(ghPath.startsWith(agentHome)).toBe(true)
+    expect(ghPath.endsWith('/gh')).toBe(true)
+  })
+
+  it('tells the agent its worktree', () => {
+    expect(probe).toMatch(/^EVALS_WORKTREE=\//mu)
+  })
+
+  it('leaves the agent no remote, reflog, setting or variable that names the fixture', () => {
+    expect(probe).not.toMatch(/^origin\s/mu)
+    expect(probe).not.toContain(STUB_GH)
   })
 })

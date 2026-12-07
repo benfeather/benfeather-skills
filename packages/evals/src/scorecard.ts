@@ -21,6 +21,13 @@ export interface Judgement {
   readonly input: string
 }
 
+/** One run's check results, in the fixture's order. */
+export interface RunChecks {
+  /** The run folder's name. */
+  readonly run: string
+  readonly results: readonly CheckResult[]
+}
+
 /** A condition's results in one cohort. */
 export interface ConditionSummary {
   readonly condition: string
@@ -33,6 +40,8 @@ export interface ConditionSummary {
   readonly spread: number | null
   /** The share of check runs that passed, or null when the fixture has no checks. */
   readonly checkPassRate: number | null
+  /** Each run's check results, so a failed run traces to the checks that failed it. */
+  readonly checks: readonly RunChecks[]
   readonly medianTurns: number
   /** Median input tokens, cached or not, and median output tokens. */
   readonly medianTokens: { readonly input: number; readonly output: number }
@@ -64,7 +73,7 @@ export interface Cohort {
 /** A fixture's graded runs. */
 export interface Scorecard {
   readonly fixture: string
-  /** The rubric, keep rule and checks the runs were graded under, as `registrationOf` digests them. */
+  /** The rubric, keep rule, checks and check scripts the runs were graded under, as `registrationOf` digests them. */
   readonly registration: string
   readonly keep: KeepRule
   readonly cohorts: readonly Cohort[]
@@ -160,6 +169,7 @@ export function summarise(
         group.flatMap(({ checks }) => checks),
         ({ passed }) => passed,
       ),
+      checks: group.map(({ run, checks }) => ({ run: run.id, results: checks })),
       medianTurns: median(records.map(({ turns }) => turns)),
       medianTokens: {
         input: median(

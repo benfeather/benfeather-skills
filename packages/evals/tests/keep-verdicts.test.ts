@@ -24,6 +24,7 @@ function summary(
     medianScore,
     spread: 0,
     checkPassRate,
+    checks: [],
     medianTurns: 1,
     medianTokens: { input: 1, output: 1 },
     activationRate: null,

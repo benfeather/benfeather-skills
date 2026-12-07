@@ -41,6 +41,8 @@ export interface Harness {
    * variable is set, so a token refresh writes back to the parent's login.
    */
   readonly loginFile?: string
+  /** A variable naming a script the CLI sources before each shell command, such as `CLAUDE_ENV_FILE`. */
+  readonly envFileVar?: string
   /** The command line that runs the request headlessly in the current folder, printing a JSON Lines transcript. */
   command(request: AgentRequest): readonly string[]
   /**

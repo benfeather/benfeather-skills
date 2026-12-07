@@ -57,7 +57,7 @@ export async function gradeCohort(runs: CohortRuns, grading: CohortGrading): Pro
   const grader = context.graderFor(harness)
   const checked = await inSequence(runs, async (run) => ({
     run,
-    checks: await runChecks(fixture, run.diff, context.exec),
+    checks: await runChecks(fixture, run.diff, context),
   }))
   const judgements = await inSequence(crossPairs(runs), async ([a, b]): Promise<Judgement> => {
     const input = graderInput(fixture, [a.diff, b.diff], labels)

@@ -29,6 +29,9 @@ const INSTRUCTIONS: Record<string, (env: Record<string, string>) => string> = {
   codex: (env) => join(env['CODEX_HOME'] ?? '', 'AGENTS.md'),
 }
 
+/** No stub tools and no variables for the agent's shell. */
+const NO_SHELL = { bin: undefined, vars: {} }
+
 let root = ''
 let globalHome = ''
 let parentEnv: Record<string, string> = {}
@@ -77,6 +80,7 @@ describe.each<Harness>([claude, codex])('buildSandbox for $name', (harness) => {
   it('shows the harness only the condition, never a globally installed skill', async () => {
     const { condition } = await loadGreet()
     const sandbox = await buildSandbox({
+      shell: NO_SHELL,
       condition,
       harness,
       dir: join(root, harness.name),
@@ -93,6 +97,7 @@ describe.each<Harness>([claude, codex])('buildSandbox for $name', (harness) => {
   it('drops the parent session’s variables but carries the credential', async () => {
     const { condition } = await loadGreet()
     const { env } = await buildSandbox({
+      shell: NO_SHELL,
       condition,
       harness,
       dir: join(root, `${harness.name}-env`),
@@ -115,6 +120,7 @@ describe.each<Harness>([claude, codex])('buildSandbox for $name', (harness) => {
     const bare = bareEnv()
     await expect(
       buildSandbox({
+        shell: NO_SHELL,
         condition,
         harness,
         dir: join(root, `${harness.name}-bare`),
@@ -145,6 +151,7 @@ describe('buildSandbox for codex on a ChatGPT login', () => {
     const { condition } = await loadGreet()
     const parent = await loggedInParent('chatgpt-parent')
     const { env } = await buildSandbox({
+      shell: NO_SHELL,
       condition,
       harness: codex,
       dir: join(root, 'chatgpt'),
@@ -161,6 +168,7 @@ describe('buildSandbox for codex on a ChatGPT login', () => {
     const { condition } = await loadGreet()
     const parent = await loggedInParent('refresh-parent')
     const { env } = await buildSandbox({
+      shell: NO_SHELL,
       condition,
       harness: codex,
       dir: join(root, 'refresh'),
@@ -174,6 +182,7 @@ describe('buildSandbox for codex on a ChatGPT login', () => {
     const { condition } = await loadGreet()
     const parent = await loggedInParent('relocated-parent')
     const { env } = await buildSandbox({
+      shell: NO_SHELL,
       condition,
       harness: codex,
       dir: join(root, 'relocated'),
@@ -186,6 +195,7 @@ describe('buildSandbox for codex on a ChatGPT login', () => {
     const { condition } = await loadGreet()
     const parent = await loggedInParent('empty-key-parent')
     const { env } = await buildSandbox({
+      shell: NO_SHELL,
       condition,
       harness: codex,
       dir: join(root, 'empty-key'),
@@ -199,6 +209,7 @@ describe('buildSandbox for codex on a ChatGPT login', () => {
     const { condition } = await loadGreet()
     const parent = await loggedInParent('key-parent')
     const { env } = await buildSandbox({
+      shell: NO_SHELL,
       condition,
       harness: codex,
       dir: join(root, 'key'),
@@ -219,6 +230,7 @@ describe('buildSandbox with a symlinked skill', () => {
     )
     const condition = await loadCondition(conditionDir)
     const sandbox = await buildSandbox({
+      shell: NO_SHELL,
       condition,
       harness: codex,
       dir: join(root, 'linked'),

@@ -1,5 +1,6 @@
 import { type Activation, activationLog } from './activation-log.ts'
 import { buildSandbox } from './build-sandbox.ts'
+import { EVALS_VARS } from './evals-vars.ts'
 import type { Exec, ExecResult } from './exec.ts'
 import type { AgentRequest, Harness } from './harness.ts'
 import type { Condition } from './load-condition.ts'
@@ -13,8 +14,10 @@ export interface AgentSession {
   readonly harness: Harness
   readonly condition: Condition
   readonly request: AgentRequest
-  /** The worktree the agent works in. */
+  /** The worktree the agent works in; its shell gets it as `EVALS_WORKTREE`. */
   readonly cwd: string
+  /** A folder of stub tools put first on the agent's `PATH`, or undefined for none. */
+  readonly bin: string | undefined
   /** An empty or missing folder for the sandbox HOME. */
   readonly homeDir: string
 }
@@ -48,12 +51,13 @@ export async function runAgent(
   session: AgentSession,
   context: AgentContext,
 ): Promise<AgentOutcome> {
-  const { harness, condition, request, cwd, homeDir } = session
+  const { harness, condition, request, cwd, bin, homeDir } = session
   const sandbox = await buildSandbox({
     condition,
     harness,
     dir: homeDir,
     parentEnv: context.parentEnv,
+    shell: { bin, vars: { [EVALS_VARS.worktree]: cwd } },
   })
   const started = context.now().getTime()
   const result = await context.exec(harness.command(request), {

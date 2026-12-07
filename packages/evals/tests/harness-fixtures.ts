@@ -35,3 +35,9 @@ export const GREET_FIX = `diff --git a/greet.sh b/greet.sh
 -echo "Hello, world!"
 +echo "Hello, \${1:-world}!"
 `
+
+/** A fixture shipping a stub `gh` in `bin/` and a check that runs a script from `checks/`. */
+export const STUB_GH = join(import.meta.dirname, 'tasks', 'stub-gh')
+
+/** What the stub `gh` prints. */
+export const STUB_GH_OUTPUT = 'evals-stub-gh'

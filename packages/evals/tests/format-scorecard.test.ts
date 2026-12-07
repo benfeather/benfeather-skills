@@ -18,6 +18,7 @@ function summary(condition: string, medianScore: number | null): ConditionSummar
     medianScore,
     spread: medianScore === null ? null : 0,
     checkPassRate: 1,
+    checks: [],
     medianTurns: 4,
     medianTokens: { input: 1000, output: 100 },
     activationRate: condition === 'none' ? null : 1,
