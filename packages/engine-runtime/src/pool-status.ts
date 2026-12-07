@@ -34,8 +34,8 @@ export function poolStatus(pool: Pool): PoolStatus {
     held,
     free: Math.max(0, size - held),
     holders,
-    waiting: readRecords(join(directory, 'waiting'), pool.unsized).toSorted((a, b) =>
-      queuedBefore(a, b) ? -1 : 1,
+    waiting: readRecords(join(directory, 'waiting'), pool.unsized).toSorted(
+      (a, b) => Number(queuedBefore(b, a)) - Number(queuedBefore(a, b)),
     ),
   }
 }

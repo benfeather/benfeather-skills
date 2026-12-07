@@ -10,8 +10,15 @@ export type GpuCard = Readonly<{
   driverMismatch?: string
 }>
 
+/** A probe's command line: its program, then its arguments. */
+type ProbeCommand = readonly [program: string, ...args: string[]]
+
 /** The probe that reads the first card's memory, MiB a line. */
-const nvidiaSmi = ['nvidia-smi', '--query-gpu=memory.total', '--format=csv,noheader,nounits']
+const nvidiaSmi: ProbeCommand = [
+  'nvidia-smi',
+  '--query-gpu=memory.total',
+  '--format=csv,noheader,nounits',
+]
 
 /** How long the probe may run before it is killed. */
 const probeTimeoutMs = 5000
@@ -41,10 +48,10 @@ function cardResult(ok: boolean, stdout: string, stderr: string): GpuCard {
  * unknown memory when it fails or overruns.
  */
 export function probeCard(
-  command: readonly string[] = nvidiaSmi,
+  command: ProbeCommand = nvidiaSmi,
   timeoutMs = probeTimeoutMs,
 ): Promise<GpuCard> {
-  const [program = '', ...args] = command
+  const [program, ...args] = command
   return new Promise((resolve) => {
     execFile(
       program,
@@ -59,10 +66,10 @@ export function probeCard(
 
 /** ProbeCard for a synchronous reader, blocking until the probe exits or is killed. */
 export function probeCardSync(
-  command: readonly string[] = nvidiaSmi,
+  command: ProbeCommand = nvidiaSmi,
   timeoutMs = probeTimeoutMs,
 ): GpuCard {
-  const [program = '', ...args] = command
+  const [program, ...args] = command
   const run = spawnSync(program, args, {
     encoding: 'utf8',
     timeout: timeoutMs,

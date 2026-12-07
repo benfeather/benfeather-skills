@@ -1,9 +1,9 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
-import { jobVariable, launchWorker } from '../src/index.ts'
+import { announceJob, Job, jobVariable, launchWorker, markerVariable } from '../src/index.ts'
 import { checkout } from './fixtures.ts'
 
 const closing: (() => void)[] = []
@@ -26,6 +26,48 @@ it("a worker that starts its job answers with the job's ID", async () => {
 await Bun.write(marker, JSON.stringify({ version: 1, jobId: input.operation + '-1', state: 'running' }))`,
   )
   expect(launched.started?.jobId).toBe('sheet-1')
+})
+
+it('a worker announces the job it runs in its marker, as the job starts', async () => {
+  const runtime = JSON.stringify(join(import.meta.dirname, '../src/index.ts'))
+  const launched = await launch(
+    `const { announceJob, Job } = await import(${runtime})
+const root = process.cwd()
+const ws = { root, gitRoot: null, commonDir: root + '/.git', mainRoot: root, isWorktree: false, state: root + '/.tmp' }
+process.env.${markerVariable} = marker
+const job = new Job(ws, 'sheet', {})
+announceJob(job)
+job.finish('passed', null)`,
+  )
+  expect(launched.started).toMatchObject({ jobId: expect.any(String), state: 'running' })
+})
+
+it('a process that is no worker announces nothing', () => {
+  const { ws, close } = checkout()
+  closing.push(close)
+  vi.stubEnv(markerVariable, '')
+  const job = new Job(ws, 'sheet', {})
+  try {
+    expect(() => {
+      announceJob(job)
+    }).not.toThrow()
+  } finally {
+    job.finish('passed', null)
+    vi.unstubAllEnvs()
+  }
+})
+
+it('a worker silent for ten seconds says nothing yet', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout'] })
+  try {
+    const launching = launch('await Bun.sleep(30_000)')
+    await vi.advanceTimersByTimeAsync(10_000)
+    const launched = await launching
+    expect(launched.started).toBeNull()
+    launched.child.kill('SIGKILL')
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 it('a worker that exits without answering says nothing', async () => {

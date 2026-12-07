@@ -1,4 +1,4 @@
-import { utimesSync } from 'node:fs'
+import { renameSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
@@ -58,4 +58,34 @@ it('a wrapper whose owner, in another pid namespace, stopped its heartbeat has e
   beatAgo(directory, 10 * 60_000)
   expect(ended()).toBe(false)
   expect(staleLater(ended)).toBe(true)
+})
+
+/** Replaces the job's record with `text`, a new file renamed into place as a writer does. */
+function rewrite(job: Job, text: string): void {
+  const path = join(job.directory, 'job.json')
+  writeFileSync(`${path}.tmp`, text)
+  renameSync(`${path}.tmp`, path)
+}
+
+it("a wrapper whose record is torn as it is read keeps the owner it last read, and one never read hasn't ended", () => {
+  const job = wrapper()
+  const { namespace: _namespace, ...older } = readJson<JobRecord>(join(job.directory, 'job.json'))
+  rewrite(job, '{')
+  const ended = wrapperEnded(job.directory)
+  expect(ended()).toBe(false)
+  // A record written before records named their pid namespace.
+  rewrite(job, JSON.stringify(older))
+  expect(ended()).toBe(false)
+  rewrite(job, '{')
+  expect(ended()).toBe(false)
+  rewrite(job, JSON.stringify({ ...older, state: 'passed' }))
+  expect(ended()).toBe(true)
+})
+
+it("a wrapper with no record, or whose folder can't be looked in, hasn't ended", () => {
+  const job = wrapper()
+  expect(wrapperEnded(join(job.directory, 'logs'))()).toBe(false)
+  const file = join(job.directory, 'file')
+  writeFileSync(file, '')
+  expect(wrapperEnded(join(file, 'job'))()).toBe(false)
 })
