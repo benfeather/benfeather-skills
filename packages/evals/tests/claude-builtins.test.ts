@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -25,8 +25,9 @@ afterAll(async () => {
 })
 
 /**
- * Starts the installed `claude` in a sandbox built from the condition, with its builtins
- * settled, and reads what its init event lists. With no credential it stops before a model call.
+ * Starts the installed `claude`'s skills listing in a sandbox built from the condition, with its
+ * builtins settled, and reads what its init event lists. With no credential it stops before a
+ * model call.
  *
  * @param condition - The condition.
  * @param name - A folder name for the sandbox.
@@ -53,14 +54,34 @@ async function loadedUnder(
   const { ANTHROPIC_API_KEY: _unused, ...env } = sandbox.env
   const cwd = join(root, name, 'repo')
   await mkdir(cwd, { recursive: true })
-  const command = claude.command({
-    prompt: 'Reply with OK.',
-    model: claude.models.fast,
-    effort: 'low',
-  })
+  const command = claude.skillsListing?.command ?? []
   const { stdout } = await spawnExec(command, { cwd, env, timeoutMs: REAL_CLAUDE_TIMEOUT_MS })
   return parseClaudeBuiltins(stdout)
 }
+
+/** An init event listing three builtin skills, as an uncredentialed `claude -p` prints it. */
+const BUILTINS_TRANSCRIPT = join(import.meta.dirname, 'transcripts', 'claude-builtins.jsonl')
+
+describe('claude.skillsListing.parse', () => {
+  it('reads the skills its init event lists, though the run exits non-zero without a login', async () => {
+    const stdout = await readFile(BUILTINS_TRANSCRIPT, 'utf8')
+    expect(claude.skillsListing?.parse({ exitCode: 1, stdout, stderr: '' })).toEqual([
+      'design',
+      'doctor',
+      'plugin-authoring',
+    ])
+  })
+
+  it('fails with a command error naming the CLI’s complaint when there is no init event', () => {
+    const result = { exitCode: 2, stdout: '', stderr: 'unknown option --effort\n' }
+    expect(() => claude.skillsListing?.parse(result)).toThrow(
+      expect.objectContaining({
+        reason: 'command-failed',
+        message: expect.stringContaining('unknown option --effort'),
+      }),
+    )
+  })
+})
 
 describe.skipIf(Bun.which('claude') === null)('the installed claude in a settled sandbox', () => {
   it(

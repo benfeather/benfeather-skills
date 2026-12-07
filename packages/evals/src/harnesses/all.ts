@@ -8,6 +8,11 @@ export const HARNESSES: ReadonlyMap<string, Harness> = new Map(
   [claude, codex].map((harness) => [harness.name, harness]),
 )
 
+/** Where any supported harness loads a repo's own skills from, so every run's clone lacks them all. */
+export const PROJECT_SKILL_DIRS: readonly string[] = [...HARNESSES.values()].flatMap(
+  (harness) => harness.projectSkillDirs,
+)
+
 /** Each harness's grader: the other provider's. */
 const GRADERS: ReadonlyMap<string, Harness> = new Map([
   [claude.name, codex],

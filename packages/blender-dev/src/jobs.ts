@@ -2,8 +2,6 @@
 // for, read or cancelled by that ID. They live in the checkout's .tmp/blender-dev/jobs/.
 
 import { rmSync } from 'node:fs'
-import { resolve } from 'node:path'
-
 import {
   cancelJob,
   describeWait,
@@ -19,6 +17,7 @@ import {
 } from '@benfeather-skills/engine-runtime'
 
 import { parseCommand } from './args.ts'
+import { entryPointPath } from './entry-point.ts'
 import type { Session } from './execute.ts'
 import { blenderPool } from './limits.ts'
 
@@ -52,7 +51,7 @@ export async function startJob(
     throw new ToolError('INVALID_ARGUMENT', 'job start runs run or a check, as sheet or selftest.')
   const launched = await launchWorker({
     ws,
-    script: resolve(import.meta.dirname, 'worker.ts'),
+    script: entryPointPath('worker'),
     request,
     env: session.env,
   })

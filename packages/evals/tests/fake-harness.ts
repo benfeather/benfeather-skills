@@ -4,7 +4,7 @@ import { parseJsonLines, EMPTY_TRANSCRIPT } from '../src/transcript.ts'
 /**
  * A harness whose agent is a shell script: it reads the condition's skill, edits the repo,
  * and prints one JSON line per command it ran, plus one recording its HOME and one holding,
- * base64-encoded, what it could see of its environment and its clone.
+ * base64-encoded, what it could see of its environment and its clone, its files and status included.
  */
 const AGENT = `
 set -eu
@@ -12,7 +12,7 @@ cat "$HOME/.agents/skills/shell-style/SKILL.md" >/dev/null
 printf '{"tool":"sh","text":"cat %s/.agents/skills/shell-style/SKILL.md"}\\n' "$HOME"
 printf '#!/bin/sh\\necho "Hello, \${1:-world}!"\\n' > greet.sh
 printf '{"tool":"env","text":"%s"}\\n' "$HOME"
-seen=$({ env; git remote -v; git reflog; git config --list --local; command -v gh || true; } | base64 | tr -d '\\n')
+seen=$({ env; git remote -v; git reflog; git config --list --local; git status --porcelain; find . -path ./.git -prune -o -type f -print; command -v gh || true; } | base64 | tr -d '\\n')
 printf '{"tool":"probe","text":"%s"}\\n' "$seen"
 echo "model=$1 effort=$2" >&2
 `
@@ -29,6 +29,7 @@ export const fakeHarness: Harness = {
     files: {},
   },
   skillMention: { sigil: '/', anywhere: false },
+  projectSkillDirs: [],
   credentialVars: ['FAKE_TOKEN'],
   command: ({ model, effort }) => ['sh', '-c', AGENT, 'fake', model, effort],
   parseTranscript: (text) => {

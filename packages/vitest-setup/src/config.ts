@@ -3,7 +3,7 @@ import { realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 import type { ViteUserConfig } from 'vitest/config'
 
 import { childCoverageDirectory, childCoverageVariable } from './child-files.ts'
@@ -14,6 +14,8 @@ const here = (file: string): string => fileURLToPath(new URL(file, import.meta.u
 export interface PackageTests {
   /** Each file run before every test file, such as the package's pool isolation. */
   readonly setupFiles: readonly string[]
+  /** Each test file a run of its own takes instead, such as the packed tarball's test. */
+  readonly exclude?: readonly string[]
   /** The coverage the suite must reach, until it reaches 100% on every measure. */
   readonly floor?: { statements: number; branches: number; functions: number; lines: number }
   /** Each source file no suite can measure, with the reason beside it in the config. */
@@ -33,7 +35,7 @@ export function packageConfig(tests: PackageTests): ViteUserConfig {
     test: {
       include: ['tests/**/*.test.ts'],
       // A fixture may be a package with a suite of its own, which its own test runs
-      exclude: ['tests/fixtures/**'],
+      exclude: [...configDefaults.exclude, 'tests/fixtures/**', ...(tests.exclude ?? [])],
       setupFiles: [...tests.setupFiles],
       pool: 'forks',
       env: {

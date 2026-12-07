@@ -44,10 +44,18 @@ export interface AgentRequest {
 /** Runs a command in a scratch HOME holding only the harness's fixed files, with no credential. */
 export type Probe = (command: readonly string[]) => Promise<ExecResult>
 
-/** A command that prints the skills a CLI loads, and how to read them from its stdout. */
+/**
+ * A command that prints the skills a CLI loads without a model call, and how to read them. It
+ * runs where the agent will run, with the agent's environment less its credential variables.
+ */
 export interface SkillsListing {
   readonly command: readonly string[]
-  parse(stdout: string): readonly string[]
+  /**
+   * Reads the skills from the command's result.
+   *
+   * @throws EvalsError `command-failed` when the result names none, such as when the command failed.
+   */
+  parse(result: ExecResult): readonly string[]
 }
 
 /** A headless agent CLI, as the runner drives it. One adapter per harness. */
@@ -56,6 +64,11 @@ export interface Harness {
   readonly models: Readonly<Record<Tier, string>>
   readonly home: HomeLayout
   readonly skillMention: SkillMention
+  /**
+   * Folders, relative to the agent's folder or any folder above it in the repo, that the CLI
+   * loads skills from, as `scripts/probe-project-skills.sh` finds them.
+   */
+  readonly projectSkillDirs: readonly string[]
   /** Variables that authenticate the CLI, any one of which is enough; passed through from the parent. */
   readonly credentialVars: readonly string[]
   /**
@@ -74,10 +87,7 @@ export interface Harness {
    * @throws EvalsError `bad-condition` when switching the defaults off would switch one of them off.
    */
   settle?(probe: Probe, skills: readonly string[]): Promise<Readonly<Record<string, string>>>
-  /**
-   * For a CLI whose transcript doesn't name the skills it loads: a command, run where the agent
-   * will run, that prints them without a model call, and how to read them from its output.
-   */
+  /** Lists the skills the CLI will load before the agent starts, so a run that would see the wrong ones costs nothing. */
   readonly skillsListing?: SkillsListing
   /** The command line that runs the request headlessly in the current folder, printing a JSON Lines transcript. */
   command(request: AgentRequest): readonly string[]

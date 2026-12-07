@@ -39,3 +39,10 @@ it('gives the children only the preload when the suite started with no Bun optio
   const options = packageConfig({ setupFiles: [] }).test?.env?.['BUN_OPTIONS'] ?? ''
   expect(options).toMatch(/^--preload \S+child-coverage\.ts$/u)
 })
+
+it("leaves out the test files a package names, and Vitest's own defaults", () => {
+  const excluded = packageConfig({ setupFiles: [], exclude: ['tests/tarball.test.ts'] }).test
+    ?.exclude
+  expect(excluded).toEqual(expect.arrayContaining(['tests/tarball.test.ts', '**/node_modules/**']))
+  expect(packageConfig({ setupFiles: [] }).test?.exclude).not.toContain('tests/tarball.test.ts')
+})

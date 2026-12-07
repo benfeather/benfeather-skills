@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { buildSandbox } from '../src/build-sandbox.ts'
-import { spawnExec } from '../src/exec.ts'
+import { type ExecResult, spawnExec } from '../src/exec.ts'
 import { codex } from '../src/harnesses/codex.ts'
 import { codexSkillsListing } from '../src/harnesses/codex-skills.ts'
 import { loadCondition } from '../src/load-condition.ts'
@@ -17,29 +17,53 @@ const SKILLS_LIST = join(import.meta.dirname, 'transcripts', 'codex-skills-list.
 /** How long a real `codex app-server` start may take. */
 const REAL_CODEX_TIMEOUT_MS = 60 * 1000
 
+/**
+ * A listing's result that exited 0 with the given stdout.
+ *
+ * @param stdout - What it printed.
+ * @returns The result.
+ */
+function replied(stdout: string): ExecResult {
+  return { exitCode: 0, stdout, stderr: '' }
+}
+
 describe('codexSkillsListing.parse', () => {
   it('lists every enabled skill, user-only ones and names with a colon included', async () => {
     const stdout = await readFile(SKILLS_LIST, 'utf8')
-    expect(codexSkillsListing.parse(stdout)).toEqual(['shell-style', 'src:with-paths', 'user-only'])
+    expect(codexSkillsListing.parse(replied(stdout))).toEqual([
+      'shell-style',
+      'src:with-paths',
+      'user-only',
+    ])
   })
 
   it('leaves out the skills Codex has disabled', async () => {
     const reply = JSON.parse(await readFile(SKILLS_LIST, 'utf8'), (key, value: unknown) =>
       key === 'enabled' ? false : value,
     ) as unknown
-    expect(codexSkillsListing.parse(JSON.stringify(reply))).toEqual([])
+    expect(codexSkillsListing.parse(replied(JSON.stringify(reply)))).toEqual([])
   })
 
   it('fails with a command error on an error reply or none', () => {
     const error = JSON.stringify({ id: 2, error: { code: -32_600, message: 'unknown method' } })
-    expect(() => codexSkillsListing.parse(error)).toThrow(
+    expect(() => codexSkillsListing.parse(replied(error))).toThrow(
       expect.objectContaining({
         reason: 'command-failed',
         message: expect.stringContaining('unknown method'),
       }),
     )
-    expect(() => codexSkillsListing.parse('')).toThrow(
+    expect(() => codexSkillsListing.parse(replied(''))).toThrow(
       expect.objectContaining({ reason: 'command-failed' }),
+    )
+  })
+
+  it('fails with a command error naming the server’s complaint when the listing exits non-zero', () => {
+    const result = { exitCode: 1, stdout: '', stderr: 'codex: config.toml is invalid\n' }
+    expect(() => codexSkillsListing.parse(result)).toThrow(
+      expect.objectContaining({
+        reason: 'command-failed',
+        message: expect.stringContaining('config.toml is invalid'),
+      }),
     )
   })
 })
@@ -74,7 +98,7 @@ describe.skipIf(Bun.which('codex') === null)('codexSkillsListing with the instal
         timeoutMs: REAL_CODEX_TIMEOUT_MS,
       })
       expect(result).toMatchObject({ exitCode: 0 })
-      expect(codexSkillsListing.parse(result.stdout)).toEqual(condition.skills)
+      expect(codexSkillsListing.parse(result)).toEqual(condition.skills)
     },
     REAL_CODEX_TIMEOUT_MS,
   )

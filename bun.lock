@@ -14,15 +14,13 @@
       },
     },
     "packages/blender-dev": {
-      "name": "blender-dev",
+      "name": "@benfeather/blender-dev",
       "version": "0.0.0",
       "bin": {
-        "blender-dev": "src/cli.ts",
-      },
-      "dependencies": {
-        "@benfeather-skills/engine-runtime": "workspace:*",
+        "blender-dev": "dist/cli.js",
       },
       "devDependencies": {
+        "@benfeather-skills/engine-runtime": "workspace:*",
         "@benfeather-skills/vitest-setup": "workspace:*",
         "@types/bun": "catalog:",
         "@vitest/coverage-v8": "catalog:",
@@ -110,6 +108,8 @@
     "@benfeather-skills/skill-lint": ["@benfeather-skills/skill-lint@workspace:packages/skill-lint"],
 
     "@benfeather-skills/vitest-setup": ["@benfeather-skills/vitest-setup@workspace:packages/vitest-setup"],
+
+    "@benfeather/blender-dev": ["@benfeather/blender-dev@workspace:packages/blender-dev"],
 
     "@benfeather/skill-evals": ["@benfeather/skill-evals@workspace:packages/evals"],
 
@@ -370,8 +370,6 @@
     "ast-v8-to-istanbul": ["ast-v8-to-istanbul@1.0.8", "", { "dependencies": { "@jridgewell/trace-mapping": "^0.3.31", "estree-walker": "^3.0.3", "js-tokens": "^10.0.0" } }, "sha512-lPdpagk13ANXV+HClJEpCZM7kUsl5XcvgqKzZhaj6Ve1ZFICcY2sGhAN1n1vT0tML6EclT7bfVgTxqL57Gkpow=="],
 
     "balanced-match": ["balanced-match@4.0.4", "", {}, "sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA=="],
-
-    "blender-dev": ["blender-dev@workspace:packages/blender-dev"],
 
     "brace-expansion": ["brace-expansion@5.1.2", "", { "dependencies": { "balanced-match": "^4.0.2" } }, "sha512-ELhY3JEerIBbhgW+rh0/8glkZAaMqn1x3BAvp3yTULSEGozMK/5PT6WTdBgsdvJqwwmv7MAQNOydfYbvK1Vgfw=="],
 

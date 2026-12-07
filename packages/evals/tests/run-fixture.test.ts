@@ -198,46 +198,74 @@ describe('runFixture with skills other than the condition’s', () => {
   })
 })
 
-describe('runFixture with a harness that lists its skills apart from its transcript', () => {
+describe('runFixture with a harness that lists its skills before the agent starts', () => {
   /**
-   * The fake harness, listing its skills with a shell command, one per line.
+   * The fake harness, listing its skills with a shell command, one per line, and leaving a
+   * marker file when its agent starts.
    *
-   * @param script - The command's script.
+   * @param script - The listing's script.
+   * @param marker - The file the agent creates.
    * @returns The harness.
    */
-  function listing(script: string): typeof fakeHarness {
+  function listing(script: string, marker: string): typeof fakeHarness {
     return {
       ...fakeHarness,
       skillsListing: {
         command: ['sh', '-c', script],
-        parse: (stdout) => stdout.split('\n').filter((line) => line !== ''),
+        parse: ({ stdout }) => stdout.split('\n').filter((line) => line !== ''),
       },
+      command: (agentRequest) => [
+        'sh',
+        '-c',
+        'touch "$0" && exec "$@"',
+        marker,
+        ...fakeHarness.command(agentRequest),
+      ],
     }
   }
 
+  let scratch = ''
+  let marker = ''
+
+  beforeAll(async () => {
+    scratch = await mkdtemp(join(tmpdir(), 'evals-listing-'))
+    marker = join(scratch, 'agent-started')
+  })
+
+  afterAll(async () => {
+    await rm(scratch, { recursive: true, force: true })
+  })
+
   it('records the skills the listing finds in the sandbox as the ones the run saw', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'evals-runs-'))
-    try {
-      const harness = listing('ls "$HOME/.agents/skills"')
-      const { run } = await runFixture({ ...request!, harness, runsDir: dir }, context)
-      expect(run.record.visibleSkills).toEqual(['shell-style'])
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
+    const harness = listing('ls "$HOME/.agents/skills"', marker)
+    const { run } = await runFixture({ ...request!, harness, runsDir: scratch }, context)
+    expect(run.record.visibleSkills).toEqual(['shell-style'])
   })
 
-  it('refuses a run whose listing misses one of its condition’s skills', async () => {
-    const harness = listing('true')
-    await expect(runFixture({ ...request!, harness }, context)).rejects.toMatchObject({
-      reason: 'missing-skills',
-    })
+  it('lists the skills without the run’s credential, so the listing can’t call a model', async () => {
+    const script = '[ -z "${FAKE_TOKEN-}" ] && ls "$HOME/.agents/skills"'
+    const { run } = await runFixture(
+      { ...request!, harness: listing(script, marker), runsDir: join(scratch, 'uncredentialed') },
+      context,
+    )
+    expect(run.record.visibleSkills).toEqual(['shell-style'])
   })
 
-  it('fails with a command error when the listing fails', async () => {
-    const harness = listing('echo no such command >&2; exit 2')
+  it('refuses a run that would see a stray skill before its agent starts', async () => {
+    await rm(marker, { force: true })
+    const harness = listing('ls "$HOME/.agents/skills"; echo design', marker)
     await expect(runFixture({ ...request!, harness }, context)).rejects.toMatchObject({
-      reason: 'command-failed',
-      message: expect.stringContaining('no such command'),
+      reason: 'stray-skills',
+      message: expect.stringMatching(/: design$/u),
     })
+    await expect(access(marker)).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('refuses a run that would miss one of its condition’s skills before its agent starts', async () => {
+    await rm(marker, { force: true })
+    await expect(
+      runFixture({ ...request!, harness: listing('true', marker) }, context),
+    ).rejects.toMatchObject({ reason: 'missing-skills' })
+    await expect(access(marker)).rejects.toMatchObject({ code: 'ENOENT' })
   })
 })

@@ -1,10 +1,9 @@
 import { type Activation, activationLog, invokedSkills } from './activation-log.ts'
 import { buildSandbox, settleFiles } from './build-sandbox.ts'
-import { EvalsError } from './evals-error.ts'
 import { EVALS_VARS } from './evals-vars.ts'
 import type { Exec, ExecResult } from './exec.ts'
-import type { AgentRequest, Harness, SkillsListing } from './harness.ts'
-import type { Condition } from './load-condition.ts'
+import type { AgentRequest, Harness } from './harness.ts'
+import { assertSawCondition, type Condition } from './load-condition.ts'
 import type { Transcript } from './transcript.ts'
 
 /** How long an agent may run before it is killed and the run recorded as it stands. */
@@ -43,38 +42,49 @@ export interface AgentContext {
 }
 
 /**
- * Runs a harness's skills listing where the agent will run.
+ * Lists the skills the harness will load where the agent will run, with the agent's environment
+ * less its credential variables, so the listing can't call a model.
  *
- * @param listing - The listing.
- * @param run - Runs a command in the agent's folder and environment.
- * @returns The skills it lists.
- * @throws EvalsError `command-failed` when the command fails.
+ * @param harness - The harness.
+ * @param cwd - The agent's folder.
+ * @param env - The agent's environment.
+ * @param exec - Runs the listing.
+ * @returns The skills it lists, or null when the harness has no listing.
+ * @throws EvalsError `command-failed` when the listing names none.
  */
 async function listSkills(
-  listing: SkillsListing,
-  run: (command: readonly string[]) => Promise<ExecResult>,
-): Promise<readonly string[]> {
-  const result = await run(listing.command)
-  if (result.exitCode !== 0) {
-    throw new EvalsError(
-      'command-failed',
-      `${listing.command.join(' ')} exited ${result.exitCode}: ${result.stderr.trim()}`,
-    )
-  }
-  return listing.parse(result.stdout)
+  harness: Harness,
+  cwd: string,
+  env: Readonly<Record<string, string>>,
+  exec: Exec,
+): Promise<readonly string[] | null> {
+  const listing = harness.skillsListing
+  if (listing === undefined) return null
+  const uncredentialed = Object.fromEntries(
+    Object.entries(env).filter(([name]) => !harness.credentialVars.includes(name)),
+  )
+  const result = await exec(listing.command, {
+    cwd,
+    env: uncredentialed,
+    timeoutMs: LISTING_TIMEOUT_MS,
+  })
+  return listing.parse(result)
 }
 
 /**
  * Runs one headless agent session in a sandbox HOME built from the condition, with what the
  * harness switches on by default switched off, then reads its transcript and which skill files
- * it opened, the prompt's invoked skills among them.
+ * it opened, the prompt's invoked skills among them. A harness with a skills listing is asked
+ * first which skills it will load, and the session is refused before the agent starts unless
+ * they are exactly the condition's.
  *
  * @param session - Harness, condition, request and folders.
  * @param context - Commands, clock and parent environment.
  * @returns What happened; a failing agent is an outcome, not an error.
  * @throws EvalsError `no-credential` when the parent has no credential for the harness,
- * `bad-condition` when its settle probe can't isolate the condition, or `command-failed` when its
- * settle probe or skills listing fails.
+ * `bad-condition` when its settle probe can't isolate the condition, `command-failed` when its
+ * settle probe or skills listing fails, or `stray-skills` or `missing-skills`, before the agent
+ * starts, when its skills listing shows skills other than the condition's.
  */
 export async function runAgent(
   session: AgentSession,
@@ -90,12 +100,8 @@ export async function runAgent(
     parentEnv: context.parentEnv,
     shell: { bin, vars: { [EVALS_VARS.worktree]: cwd } },
   })
-  const listed =
-    harness.skillsListing === undefined
-      ? null
-      : await listSkills(harness.skillsListing, (command) =>
-          context.exec(command, { cwd, env: sandbox.env, timeoutMs: LISTING_TIMEOUT_MS }),
-        )
+  const listed = await listSkills(harness, cwd, sandbox.env, context.exec)
+  assertSawCondition(condition, listed)
   const started = context.now().getTime()
   const result = await context.exec(harness.command(request), {
     cwd,
@@ -112,7 +118,7 @@ export async function runAgent(
   return {
     result,
     durationMs,
-    transcript: { ...transcript, visibleSkills: listed ?? transcript.visibleSkills },
+    transcript: { ...transcript, visibleSkills: transcript.visibleSkills ?? listed },
     activation,
   }
 }

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { EvalsError } from '../evals-error.ts'
+import type { ExecResult } from '../exec.ts'
 import type { SkillsListing } from '../harness.ts'
 
 /** The id of the `skills/list` request, which its reply carries. */
@@ -47,11 +48,15 @@ const REPLY = z.union([
 /**
  * Reads the enabled skills from Codex's `skills/list` reply.
  *
- * @param stdout - The reply, one JSON line.
+ * @param result - The listing's result; its stdout is the reply, one JSON line.
  * @returns The names of the skills Codex loads and has enabled, in the order listed.
- * @throws EvalsError `command-failed` when there is no reply or it is an error.
+ * @throws EvalsError `command-failed` when the listing failed, or its reply is missing or an error.
  */
-function parseCodexSkills(stdout: string): readonly string[] {
+function parseCodexSkills(result: ExecResult): readonly string[] {
+  const { exitCode, stdout, stderr } = result
+  if (exitCode !== 0) {
+    throw new EvalsError('command-failed', `codex skills/list exited ${exitCode}: ${stderr.trim()}`)
+  }
   let reply: z.infer<typeof REPLY>
   try {
     reply = REPLY.parse(JSON.parse(stdout))
