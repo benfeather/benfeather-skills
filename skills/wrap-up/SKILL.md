@@ -1,7 +1,6 @@
 ---
 name: wrap-up
-description: Has an orchestrator stop its run cleanly, with every worker checkpointed and the record resumable. Takes an optional deadline (default 5m).
-disable-model-invocation: true
+description: "Stop an orchestrator's run cleanly, with every worker checkpointed and the record resumable. Takes an optional deadline (default 5m). Use when a session must end or a usage limit is near."
 argument-hint: '[deadline, e.g. 10m]'
 ---
 
