@@ -23,6 +23,17 @@ blender-dev --help
 - **Threads.** Each run sets `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS` and `MKL_NUM_THREADS` to 1 unless the caller's environment sets them, so numpy in a script doesn't fight Blender and the other runs for every core. Set one to override it: `OMP_NUM_THREADS=8 blender-dev run …`.
 - **Engine pool settings** shared with godot-dev (`GODOT_DEV_SLOTS`, `GODOT_DEV_SLOT_WAIT`, `GODOT_DEV_MEMORY_BUDGET_GB`) are listed in [engine-runtime](../engine-runtime/README.md#settings).
 
+## Missing binaries
+
+`doctor` finds Blender as runs do: `BLENDER`, then `blender` on PATH, then the macOS app. On Linux it also reports `xvfb`, the path of the Xvfb that `gui` opens on. A binary it can't find carries an `install` list of commands, each enough alone, and `doctor` never runs them. A missing Blender fails `doctor` with `BLENDER_NOT_FOUND`, its message naming the commands and its details the whole report; a missing Xvfb blocks only `gui`, so `doctor` still passes.
+
+| Binary  | macOS                         | Linux                                                           |
+| ------- | ----------------------------- | --------------------------------------------------------------- |
+| Blender | `brew install --cask blender` | `sudo apt install blender` or `nix profile add nixpkgs#blender` |
+| Xvfb    | not used                      | `sudo apt install xvfb` or `nix profile add nixpkgs#xvfb`       |
+
+Blender is a Homebrew cask, not a formula. apt's `blender` is 5.1 or newer only from Debian forky and Ubuntu 27.04 on (5.0 in Ubuntu 26.10, 4.3 in Debian trixie); elsewhere it installs a Blender that fails `BLENDER_TOO_OLD`, and nixpkgs' is current.
+
 ## GUI Blender
 
 `blender-dev gui` is only for what a headless run can't give: screenshots of Blender's editors and window, and the user's open session with its unsaved state. Everything else runs headless: code through `run`, a file's scene through `inspect` and `audit`, and pictures of the model through `sheet` or `run --gpu`.

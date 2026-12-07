@@ -103,6 +103,18 @@ describe('blender-dev', () => {
     expect(json(printed)).toMatchObject({ ok: true, data: { blender: { version: '5.1.1' } } })
   })
 
+  it('doctor with Blender missing exits 1, printing the commands that install it', async () => {
+    const base = session(fakeBlender())
+    const s: Session = {
+      ...base,
+      platform: 'darwin',
+      env: { ...base.env, BLENDER: '/nonexistent/blender' },
+    }
+    const printed = await cli(['doctor'], s)
+    expect(printed.code).toBe(1)
+    expect(printed.stderr).toMatch(/^error BLENDER_NOT_FOUND: .* Install it with `brew install /u)
+  })
+
   it('a job starts, is waited on, and its status and cancel give its row', async () => {
     const s = session(fakeBlender())
     const started = jobStarted.parse(

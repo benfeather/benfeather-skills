@@ -9,19 +9,24 @@ import { closeSync, openSync } from 'node:fs'
 
 import { ToolError } from '@benfeather-skills/engine-runtime'
 
+import { anyOf, xvfbInstall } from './install.ts'
+
 /** How long Xvfb has to name its display, unless a caller gives its own. */
 const defaultStartMs = 10_000
 
 /**
- * DISPLAY_UNAVAILABLE unless Xvfb is on `env`'s PATH.
+ * Xvfb on `env`'s PATH; DISPLAY_UNAVAILABLE without it.
  * @param env - The environment whose PATH is searched.
+ * @returns Xvfb's path.
  */
-export function requireXvfb(env: Readonly<Record<string, string | undefined>>): void {
-  if (Bun.which('Xvfb', { PATH: env['PATH'] ?? '' }) === null)
+export function requireXvfb(env: Readonly<Record<string, string | undefined>>): string {
+  const path = Bun.which('Xvfb', { PATH: env['PATH'] ?? '' })
+  if (path === null)
     throw new ToolError(
       'DISPLAY_UNAVAILABLE',
-      "Xvfb is not on PATH, and GUI Blender opens on a private Xvfb display. blender-dev's Nix package puts it on its PATH on Linux; otherwise install xorg-server (Xvfb), or render headless with `blender-dev run --gpu script.py`.",
+      `Xvfb is not on PATH, and GUI Blender opens on a private Xvfb display. blender-dev's Nix package puts it on its PATH on Linux; otherwise install it with ${anyOf(xvfbInstall)}, or render headless with \`blender-dev run --gpu script.py\`.`,
     )
+  return path
 }
 
 /** A private display that runs until `stop`, and the environment that opens a window on it. */
