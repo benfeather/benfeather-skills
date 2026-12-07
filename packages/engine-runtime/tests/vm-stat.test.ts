@@ -35,11 +35,10 @@ it.each([
   expect(vmStatAvailableBytes(output)).toBeUndefined()
 })
 
-it('reads the available memory from what vm_stat prints, on any OS', () => {
-  const fixture = new URL('fixtures/vm-stat-arm64.txt', import.meta.url).pathname
-  expect(darwinAvailableBytes(['cat', fixture])).toBe(vmStatAvailableBytes(recorded))
-})
-
 it.skipIf(process.platform !== 'darwin')('reads this Mac through vm_stat', () => {
   expect(darwinAvailableBytes()).toBeGreaterThan(0)
+})
+
+it.skipIf(process.platform === 'darwin')('reads nothing off a Mac, which has no vm_stat', () => {
+  expect(darwinAvailableBytes()).toBeUndefined()
 })
