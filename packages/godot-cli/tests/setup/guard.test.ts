@@ -12,9 +12,10 @@ import { Job } from '../../src/core/jobs.ts'
 import { execute } from '../../src/core/operations.ts'
 import '../../src/registry.ts'
 import { importProject } from '../../src/engine/godot.ts'
-import { fixture, isolation } from '../support/fixtures.ts'
+import { fixture } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 import { cleanup as mergeCleanup, commit, gateRuns, merge, repos } from '../support/merge-repos.ts'
+import { inNamespace } from '../support/linux.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -132,7 +133,7 @@ function importContext(extra: Readonly<Record<string, string>> = {}) {
   }
 }
 
-it.skipIf(!isolation)(
+inNamespace(
   'an import puts back the .import files an earlier failed import invalidated',
   async () => {
     const { f, ctx } = importContext()
@@ -143,7 +144,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'a failed import leaves no .import file it invalidated behind',
   async () => {
     const { f, ctx } = importContext({ FAKE_INVALIDATE: '1' })

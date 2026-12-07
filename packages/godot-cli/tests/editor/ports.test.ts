@@ -4,12 +4,13 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path'
 
 import { processIdentity } from '@benfeather-skills/engine-runtime'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect } from 'vitest'
 
 import { editorLspPort } from '../../src/core/editors.ts'
 import { editorProject, editorWorktree } from '../support/editor-project.ts'
-import { defined, poll, procfs } from '../support/fixtures.ts'
+import { defined, poll } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
+import { withProcfs } from '../support/linux.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -34,7 +35,7 @@ function reservationRoot(path: string): string | null {
   return existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as { root: string }).root : null
 }
 
-it.skipIf(!procfs)(
+withProcfs(
   "a worktree's editor skips a port set another editor has reserved before binding it, and a dead editor's reservation lapses",
   async () => {
     const { root, f } = editorProject(onClose)
@@ -72,7 +73,7 @@ it.skipIf(!procfs)(
   60_000,
 )
 
-it.skipIf(!procfs)(
+withProcfs(
   "the language server port is read from the checkout's open editor's --lsp-port",
   async () => {
     const { root } = editorProject(onClose)

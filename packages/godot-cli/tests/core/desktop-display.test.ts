@@ -13,7 +13,8 @@ import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 
 import { desktopDisplay } from '../../src/core/desktop-display.ts'
-import { poll, procfs, scratch } from '../support/fixtures.ts'
+import { poll, scratch } from '../support/fixtures.ts'
+import { withProcfs } from '../support/linux.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -104,7 +105,7 @@ it('skips an X socket nothing listens on, as a killed Xvfb leaves', async () => 
   expect(await desktopDisplay(runtime, xDir)).toEqual({ DISPLAY: ':4' })
 })
 
-it.skipIf(!procfs)(
+withProcfs(
   "skips an X display an Xvfb holds: godot-dev's private displays are never the desktop",
   async () => {
     const { root, runtime, xDir } = sockets([], ['X1', 'X5'])

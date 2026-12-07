@@ -5,15 +5,14 @@ import { afterEach, expect, it } from 'vitest'
 import { scenarioWorker } from '../../src/scenario/copies.ts'
 import { softwareStallLimits } from '../../src/scenario/software-stall-limits.ts'
 import { softwareStall } from '../../src/scenario/stall.ts'
-import { isolation } from '../support/fixtures.ts'
 import { removeWork, work } from '../support/scenario-work.ts'
+import { withXvfb } from '../support/linux.ts'
 
 afterEach(() => {
   removeWork()
   delete process.env['GODOT_DEV_VULKAN_SOFTWARE']
 })
 
-const canDraw = isolation && Bun.which('Xvfb') !== null
 
 const stalled = readFileSync(
   new URL('../support/fixtures/software-stall-host.log', import.meta.url),
@@ -52,7 +51,7 @@ it('one long frame, such as a shader compile, is no stall; a second over the cap
   })
 })
 
-it.skipIf(!canDraw)(
+withXvfb(
   'a software run that stalls before its first step stops, naming the copy and its stall',
   async () => {
     const w = {

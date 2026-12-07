@@ -4,8 +4,9 @@ import { execute } from '../../src/core/operations.ts'
 import { renderResult } from '../../src/core/render.ts'
 import '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { fixture, isolation, restoreEnv } from '../support/fixtures.ts'
+import { fixture, restoreEnv } from '../support/fixtures.ts'
 import { probeLines, probeLog } from '../support/probe-log.ts'
+import { inNamespace } from '../support/linux.ts'
 
 const forward = ['--path', '.', '-s', 'res://prints_log.gd']
 const grip = probeLines.filter((line) => line.startsWith('[FK-grip]'))
@@ -31,7 +32,7 @@ function project(fail = false) {
   return f
 }
 
-it.skipIf(!isolation)(
+inNamespace(
   "a passing engine run shows its own lines, without the engine's boilerplate",
   async () => {
     const f = project()
@@ -45,7 +46,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'engine run with grep returns the lines it matches',
   async () => {
     const f = project()
@@ -56,7 +57,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   "a failed engine run's error shows the lines its grep matched",
   async () => {
     const f = project(true)

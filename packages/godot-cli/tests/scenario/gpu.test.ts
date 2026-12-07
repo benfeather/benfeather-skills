@@ -1,13 +1,13 @@
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { expect, it } from 'vitest'
+import { expect } from 'vitest'
 
 import '../../src/engine/runs.ts'
 import '../../src/scenario/scenarios.ts'
-import { isolation } from '../support/fixtures.ts'
 import { cleanLater, gpuQueued, holdGpu, soloCheckout, until } from '../support/gpu-runs.ts'
 import { heldGrant } from '../support/held-grant.ts'
+import { withXvfb } from '../support/linux.ts'
 
 /** Starts `launch` while another job holds the GPU, checks it starts only once that job ends. */
 async function behindGpu(launch: () => Promise<unknown>, started: string): Promise<unknown> {
@@ -25,9 +25,8 @@ async function behindGpu(launch: () => Promise<unknown>, started: string): Promi
   }
 }
 
-const hasXvfb = isolation && Bun.which('Xvfb') !== null
 
-it.skipIf(!hasXvfb)(
+withXvfb(
   "a scenario or render run drawn on the GPU waits for the machine's GPU lease another job holds",
   async () => {
     const { execute } = await import('../../src/core/operations.ts')
@@ -62,7 +61,7 @@ it.skipIf(!hasXvfb)(
   },
 )
 
-it.skipIf(!hasXvfb)(
+withXvfb(
   'a drawn scenario run waits for the GPU lease without the checkout lease, and holds both once it plays',
   async () => {
     const { execute } = await import('../../src/core/operations.ts')
@@ -104,7 +103,7 @@ it.skipIf(!hasXvfb)(
   },
 )
 
-it.skipIf(!hasXvfb)(
+withXvfb(
   'a drawn run takes the GPU for each repeat in turn, holding the checkout lease through each play',
   async () => {
     const { execute } = await import('../../src/core/operations.ts')
@@ -127,7 +126,7 @@ it.skipIf(!hasXvfb)(
   },
 )
 
-it.skipIf(!hasXvfb)(
+withXvfb(
   'a drawn run keys its pass on the tree it plays once it has the GPU, not the one it queued on',
   async () => {
     const { execute } = await import('../../src/core/operations.ts')
@@ -152,7 +151,7 @@ it.skipIf(!hasXvfb)(
   },
 )
 
-it.skipIf(!hasXvfb)(
+withXvfb(
   'a drawn run plays the recipe as it is once it has the GPU, not as it was when it queued',
   async () => {
     const { execute } = await import('../../src/core/operations.ts')
@@ -182,7 +181,7 @@ it.skipIf(!hasXvfb)(
   },
 )
 
-it.skipIf(!hasXvfb)(
+withXvfb(
   'a drawn run takes one slot of the GPU lease, and a timed one takes the whole lease',
   async () => {
     const { execute } = await import('../../src/core/operations.ts')

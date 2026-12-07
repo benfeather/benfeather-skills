@@ -9,8 +9,9 @@ import { Job } from '../../src/core/jobs.ts'
 import { refreshEditor } from '../../src/editor/editor.ts'
 import { currentImportCache, refreshStaleImports } from '../../src/import/cache-refresh.ts'
 import { editorProject } from '../support/editor-project.ts'
-import { humanEditor, procfs, recordedCalls } from '../support/fakes.ts'
+import { humanEditor, recordedCalls } from '../support/fakes.ts'
 import { ageSources, importBase, importedAssets, md5Entry } from '../support/import-fixture.ts'
+import { withProcfs } from '../support/linux.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -28,7 +29,7 @@ function restoreDataHome(value: string | undefined): void {
   else process.env['XDG_DATA_HOME'] = value
 }
 
-it.skipIf(!procfs)(
+withProcfs(
   'the gate has an open editor rescan a class cache git left stale, as after a merge conflict',
   async () => {
     const { root, f } = project({ 'game/a.gd': 'class_name LootNumbers\nextends Resource\n' })
@@ -60,7 +61,7 @@ it.skipIf(!procfs)(
   },
 )
 
-it.skipIf(!procfs)(
+withProcfs(
   'the gate restarts an open editor whose rescan keeps deleted classes, as a real one does',
   async () => {
     const { root, f } = project({ 'game/a.gd': 'class_name LootNumbers\nextends Resource\n' })
@@ -96,7 +97,7 @@ it.skipIf(!procfs)(
   60_000,
 )
 
-it.skipIf(!procfs)(
+withProcfs(
   'a refresh that leaves a deleted class says the cache still lists it, and to restart',
   async () => {
     const { root, f } = project({ 'game/a.gd': 'class_name LootNumbers\nextends Resource\n' })
@@ -125,7 +126,7 @@ it('without an open editor the gate leaves the class cache to its import step', 
   expect(await refreshStaleImports(ctx)).toBeNull()
 })
 
-it.skipIf(!procfs)(
+withProcfs(
   'play has an open editor rescan a stale class cache rather than import over it',
   async () => {
     const { root, f } = project({ 'game/a.gd': 'class_name LootNumbers\nextends Resource\n' })
@@ -147,7 +148,7 @@ it.skipIf(!procfs)(
   },
 )
 
-it.skipIf(!procfs)(
+withProcfs(
   'the gate has an open editor rescan assets a merge changed, and fails on those it leaves',
   async () => {
     const hornet = { source: 'hornet.glb', ext: 'scn', bytes: 'hornet v1', cached: 'hornet v1' }

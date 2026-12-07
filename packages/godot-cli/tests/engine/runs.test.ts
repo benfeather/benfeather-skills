@@ -3,8 +3,9 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { fixture, isolation, restoreEnv } from '../support/fixtures.ts'
+import { fixture, restoreEnv } from '../support/fixtures.ts'
 import { heldGrant } from '../support/held-grant.ts'
+import { inNamespace } from '../support/linux.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
 afterEach(() => {
@@ -24,7 +25,7 @@ it('seed sweep needs a script, given or configured, and one that exists', async 
   ).toBe('FILE_NOT_FOUND')
 })
 
-it.skipIf(!isolation)(
+inNamespace(
   "seed sweep stops a shard at its script's error and fails, naming the error and its line",
   async () => {
     const f = fixture({
@@ -53,7 +54,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'seed sweep fails a shard that exits 0 having reported none of its seeds',
   async () => {
     const f = fixture({
@@ -78,7 +79,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   "seed sweep's result says when a shard's claim took the machine's whole engine memory budget (#213)",
   async () => {
     const f = fixture({
@@ -99,7 +100,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'network run --mode gpu holds the GPU lease and its Godot slot for its command, whose admission names both',
   async () => {
     const f = fixture()

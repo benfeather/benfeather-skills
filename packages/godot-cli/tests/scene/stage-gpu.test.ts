@@ -3,12 +3,13 @@
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, expect, vi } from 'vitest'
 
 import { holdGpu, holdTurn } from '../support/admissions.ts'
 import { fakes } from '../support/fakes.ts'
-import { defined, isolation, useFixtures } from '../support/fixtures.ts'
+import { defined, useFixtures } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
+import { inNamespace } from '../support/linux.ts'
 
 const fixture = useFixtures()
 afterEach(() => {
@@ -66,7 +67,7 @@ async function until(ready: () => boolean): Promise<void> {
   expect(ready()).toBe(true)
 }
 
-it.skipIf(!isolation)(
+inNamespace(
   'scene shot --render gpu waits for the GPU while another run holds it, then shoots the project as it is after the wait',
   async () => {
     const { f, mark, display, shoot } = project()
@@ -90,7 +91,7 @@ it.skipIf(!isolation)(
   },
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'scene shot --render gpu under an operation that handed it the checkout lease without --mode gpu fails GPU_NOT_INHERITED, never starting Godot',
   async () => {
     const { f, mark, display, shoot } = project()

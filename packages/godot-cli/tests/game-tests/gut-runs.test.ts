@@ -3,15 +3,16 @@ import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { git } from '@benfeather-skills/engine-runtime'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import { renderResult } from '../../src/core/render.ts'
 import { stacksHeading } from '../../src/game-tests/run.ts'
 import '../../src/registry.ts'
 import { fakeEngine, loggedEngine } from '../support/fake-engine.ts'
-import { isolation, useFixtures, defined } from '../support/fixtures.ts'
+import { useFixtures, defined } from '../support/fixtures.ts'
 import { caseNames, passedTests } from '../support/gut-run.ts'
+import { inNamespace } from '../support/linux.ts'
 
 const setup = useFixtures()
 afterEach(() => {
@@ -34,7 +35,7 @@ const gateTests = {
   'tests/net/broken_test.gd': 'extends GutTest\n',
 }
 
-it.skipIf(!isolation)(
+inNamespace(
   'runs the GUT tests under tests/, nested ones too, with a line and seconds each',
   async () => {
     const f = withEngine(gateTests)
@@ -61,7 +62,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'runs every test under a folder named under tests/, and refuses a name no test matches',
   async () => {
     const f = withEngine({
@@ -82,7 +83,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   "a configured tests.command gets the names as given, which GUT's selection doesn't check",
   async () => {
     const f = withEngine({})
@@ -96,7 +97,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   "a configured tests.command's result says when its claim took the machine's whole engine memory budget (#213)",
   async () => {
     const f = withEngine({})
@@ -112,7 +113,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   "a configured tests.command that fails says in its failure when its claim took the machine's whole engine memory budget (#291)",
   async () => {
     const f = withEngine({})
@@ -126,7 +127,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   "a failed assertion fails test with the test's name and assertion, as does a test GUT can't load",
   async () => {
     const f = withEngine(gateTests)
@@ -145,7 +146,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'a leak at exit fails test, and a test needs GUT in addons/gut',
   async () => {
     const f = withEngine({ ...gateTests, 'tests/leak_test.gd': 'extends GutTest\n' })
@@ -162,7 +163,7 @@ it.skipIf(!isolation)(
 // gdb's stacks are there only when the dev shell has gdb.
 const gdbStacks = Bun.which('gdb') === null ? /^/u : /^Thread 1 .*\n#0 /mu
 
-it.skipIf(!isolation)(
+inNamespace(
   'a hung test run keeps its log, stacks and all, beyond the job',
   async () => {
     const f = withEngine({ ...gateTests, 'tests/clock/early_test.gd': 'extends GutTest\n' })
@@ -191,7 +192,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   "--since runs the tests a clean checkout's commits reach, which --changed misses",
   async () => {
     const f = withEngine({
@@ -213,7 +214,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'a plain test run twice on the same tree plays its tests twice, reusing no pass',
   async () => {
     const f = setup({
@@ -230,7 +231,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   "keeps a test's print() in the log, returns the lines grep matches, and keeps its res://.tmp scratch in the job",
   async () => {
     const f = withEngine({

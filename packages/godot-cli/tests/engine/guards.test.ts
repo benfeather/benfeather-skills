@@ -6,7 +6,8 @@ import { importProject, ensureImportCache } from '../../src/engine/godot.ts'
 import '../../src/registry.ts'
 import { classCacheDrift, describeDrift, onlyRemoved } from '../../src/import/class-cache.ts'
 import { cache, fakeEngine, fakeEditor } from '../support/fake-engine.ts'
-import { defined, fixture, isolation, procfs } from '../support/fixtures.ts'
+import { defined, fixture } from '../support/fixtures.ts'
+import { inNamespace, withProcfs } from '../support/linux.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -83,7 +84,7 @@ it('a cache left with only deleted classes is what a rescan keeps and a restart 
   ).toBe('lacks New')
 })
 
-it.skipIf(!procfs)(
+withProcfs(
   'a stale class cache fails fast while an editor has the checkout open',
   async () => {
     const f = setup({ 'a.gd': 'class_name HivePlanner\n' })
@@ -97,7 +98,7 @@ it.skipIf(!procfs)(
   },
 )
 
-it.skipIf(!procfs)(
+withProcfs(
   'import with an editor open only checks that the editor imported every asset',
   async () => {
     const f = setup({ 'icon.png.import': 'dest_files=["res://.godot/imported/icon.ctex"]\n' })
@@ -110,7 +111,7 @@ it.skipIf(!procfs)(
   },
 )
 
-it.skipIf(!isolation)('a stale class cache is imported before the run and reported', async () => {
+inNamespace('a stale class cache is imported before the run and reported', async () => {
   const f = setup({ 'a.gd': 'class_name HivePlanner\n' })
   f.write('fresh_cache.cfg', cache([['HivePlanner', 'a.gd']]))
   const godot = fakeEngine(f.ws.root)
@@ -139,7 +140,7 @@ function withEngine(initial: Readonly<Record<string, string>>) {
   return f
 }
 
-it.skipIf(!isolation)(
+inNamespace(
   'engine run fails on a script error Godot exits 0 after, unless errors are allowed',
   async () => {
     const f = withEngine({ 'script_error.gd': 'extends SceneTree\n' })
@@ -154,7 +155,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'engine run stops at a script error rather than wait out its timeout',
   async () => {
     const f = withEngine({ 'error_then_hang.gd': 'extends SceneTree\n' })
@@ -166,7 +167,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'engine run stops a run that finds no display, naming --headless as the way out',
   async () => {
     // The fake logs the failed display whatever its arguments; --headless keeps the test off Xvfb.
@@ -184,7 +185,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'engine run loads a -s script once the autoloads are up, so a class naming one compiles',
   async () => {
     const f = withEngine({ 'reads_autoload.gd': 'extends SceneTree\n' })
@@ -198,7 +199,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'engine run runs Godot on the checkout itself, so its saves change the checkout',
   async () => {
     const f = withEngine({

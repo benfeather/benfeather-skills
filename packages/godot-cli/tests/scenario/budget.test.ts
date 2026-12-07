@@ -8,7 +8,8 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
-import { isolation, useFixtures, defined } from '../support/fixtures.ts'
+import { useFixtures, defined } from '../support/fixtures.ts'
+import { inNamespace } from '../support/linux.ts'
 
 const setup = useFixtures()
 
@@ -84,7 +85,7 @@ it("the profile's scenarios.checkBudget and shotBudget set the budgets", async (
   expect((plans.data as { budget?: true }[])[1]?.budget).toBeUndefined()
 })
 
-it.skipIf(!isolation)(
+inNamespace(
   'a check stopped at its budget fails, saying to play it faster or mark it a sweep',
   async () => {
     const f = budgeted({ checkBudget: 1 })

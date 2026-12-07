@@ -8,9 +8,10 @@ import { z } from 'zod'
 import { extensionPath } from '../../src/mcp-extension/mcp-extension.ts'
 import { addonVersion, serverVersion } from '../../src/mcp/addon.ts'
 import { editorProject } from '../support/editor-project.ts'
-import { type Fakes, humanEditor, procfs } from '../support/fakes.ts'
+import { type Fakes, humanEditor } from '../support/fakes.ts'
 import { packageRoot } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
+import { withProcfs } from '../support/linux.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -142,7 +143,7 @@ it('mcp addon of a version with no release changes nothing', async () => {
   expect(read(root, `${addon}/plugin.cfg`)).toBe('version="1.1.0"\n')
 })
 
-it.skipIf(!procfs)(
+withProcfs(
   'mcp addon is refused while an editor has the main checkout open, even from a worktree',
   async () => {
     const { root, f } = project()
@@ -156,7 +157,7 @@ it.skipIf(!procfs)(
   },
 )
 
-it.skipIf(!procfs)(
+withProcfs(
   'mcp addon --extension-only installs the extension alone, with an editor open, and no release',
   async () => {
     const { root, f } = project()

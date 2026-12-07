@@ -1,9 +1,10 @@
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { fixture, isolation } from '../support/fixtures.ts'
+import { fixture } from '../support/fixtures.ts'
+import { inNamespace } from '../support/linux.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -26,7 +27,7 @@ function withEngine() {
   return f
 }
 
-it.skipIf(!isolation)(
+inNamespace(
   'check types compiles the scripts and their subclasses, then fails unknown members',
   async () => {
     const f = withEngine()
@@ -43,7 +44,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)('check types fails a script that does not compile', async () => {
+inNamespace('check types fails a script that does not compile', async () => {
   const f = withEngine()
   f.write('compile_fail', '')
   const failed = await execute('check types', { files: ['game/child.gd'] }, f.ws.root)
@@ -54,7 +55,7 @@ it.skipIf(!isolation)('check types fails a script that does not compile', async 
   expect(details.output).not.toContain('leaked at exit')
 })
 
-it.skipIf(!isolation)(
+inNamespace(
   'check types compiles a draft in a folder the private project leaves out, by its own path',
   async () => {
     const f = withEngine()

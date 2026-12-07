@@ -8,7 +8,8 @@ import { afterEach, expect, it } from 'vitest'
 import { execute } from '../../src/core/operations.ts'
 import '../../src/registry.ts'
 import { loggedEngine } from '../support/fake-engine.ts'
-import { isolation, useFixtures } from '../support/fixtures.ts'
+import { useFixtures } from '../support/fixtures.ts'
+import { inNamespace } from '../support/linux.ts'
 
 const setup = useFixtures()
 const variables = ['GODOT', 'FAKE_ENGINE_FAILS', 'GODOT_DEV_PINNED_TREE']
@@ -54,7 +55,7 @@ function withTests() {
 
 const reusedOf = (data: unknown) => (data as { reused?: string }).reused
 
-it.skipIf(!isolation)(
+inNamespace(
   "a second run on the commit returns the first's pass, naming its job, and plays nothing",
   async () => {
     const { engine, run } = withTests()
@@ -69,7 +70,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'a resource git ignores in the checkout is no part of the commit: a test that needs it fails',
   async () => {
     const { root, commitAll, run } = withTests()
@@ -90,7 +91,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'a checkout that no longer holds the commit is refused before an earlier pass is returned',
   async () => {
     const { root, engine, commit, commitAll, run } = withTests()

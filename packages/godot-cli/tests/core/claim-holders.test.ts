@@ -10,7 +10,8 @@ import { z } from 'zod'
 import { claim } from '../../src/core/claim.ts'
 import { define, execute } from '../../src/core/operations.ts'
 import { holdTurn } from '../support/admissions.ts'
-import { fixture, namespaces } from '../support/fixtures.ts'
+import { fixture } from '../support/fixtures.ts'
+import { inPidNamespaces } from '../support/linux.ts'
 
 // One fake clock for every beat, the ticket's and the lease's: the beat's interval outlives a test,
 // so it must keep its clock.
@@ -30,7 +31,7 @@ function lease(): string {
   return join(f.ws.state, 'locks/workspace')
 }
 
-it.skipIf(!namespaces)(
+inPidNamespaces(
   'a ticket ahead in line from a pid namespace that died is dropped once it goes unbeaten for 30 s',
   async () => {
     const directory = lease()
@@ -55,7 +56,7 @@ it.skipIf(!namespaces)(
   },
 )
 
-it.skipIf(!namespaces)(
+inPidNamespaces(
   'a ticket ahead in line that its waiter withdrew is watched no more once the line moves on',
   async () => {
     const directory = lease()

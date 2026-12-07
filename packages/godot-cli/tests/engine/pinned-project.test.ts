@@ -11,6 +11,7 @@ import { pinnedEnv } from '../../src/core/pinned-sources.ts'
 import { engineProject } from '../../src/engine/godot.ts'
 import { fillPinned, pinnedSources } from '../../src/engine/pinned-project.ts'
 import { useFixtures } from '../support/fixtures.ts'
+import { onLinux } from '../support/linux.ts'
 
 const setup = useFixtures()
 const made: string[] = []
@@ -28,7 +29,7 @@ const committed = () =>
     'game/deep/b.gd': 'extends Node\n',
   })
 
-it.skipIf(!existsSync(shm))(
+onLinux(existsSync(shm), shm)(
   'where the filesystem has no reflinks, sources are links to the checkout, warned of once',
   () => {
     const f = committed()

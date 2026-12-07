@@ -1,16 +1,16 @@
 // On the real engine: editing a post-import script has import reimport its scene, which Godot's own
 // staleness check never would, and an unchanged script reimports nothing; a script that returns
 // null or throws leaves the old scene and the script pending.
-import { expect, it } from 'vitest'
+import { expect } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import { changedPostImportScripts } from '../../src/import/post-import-scripts.ts'
 import { importReadiness } from '../../src/import/state.ts'
 import '../../src/registry.ts'
-import { isolation, useFixtures } from '../support/fixtures.ts'
+import { useFixtures } from '../support/fixtures.ts'
 import { importedSceneBytes } from '../support/imported-scene.ts'
+import { withGodot } from '../support/linux.ts'
 
-const canRun = isolation && Bun.which(process.env['GODOT'] ?? 'godot') !== null
 const fixtures = useFixtures()
 
 const importScript = 'res://legs_import.gd'
@@ -48,7 +48,7 @@ function importedTags(root: string): string[] {
   return ['first_tag', 'second_tag'].filter((tag) => scene.includes(tag))
 }
 
-it.skipIf(!canRun)(
+withGodot(
   'editing the post-import script reimports its scene with the new value, and an unchanged one nothing',
   async () => {
     const f = fixtures(project)
@@ -70,7 +70,7 @@ it.skipIf(!canRun)(
   120_000,
 )
 
-it.skipIf(!canRun)(
+withGodot(
   'a post-import script that returns null or throws keeps the old scene, and the script pending',
   async () => {
     const f = fixtures(project)

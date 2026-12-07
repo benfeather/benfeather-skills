@@ -6,8 +6,9 @@ import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import { fakes } from '../support/fakes.ts'
-import { defined, fixture, isolation } from '../support/fixtures.ts'
+import { defined, fixture } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
+import { inNamespace } from '../support/linux.ts'
 
 const fixtures: { close: () => void }[] = []
 // Bun's vitest shim stubs no environment, so the cloud session's variable is set here and put back.
@@ -84,7 +85,7 @@ function freshCheckout() {
   return { root: f.ws.root, calls, env }
 }
 
-it.skipIf(!isolation)(
+inNamespace(
   'setup installs packages from a binary bun.lockb, before an LFS pull that can fail',
   async () => {
     const { root, calls, env } = freshCheckout()

@@ -7,9 +7,9 @@ import { expect, it } from 'vitest'
 
 import '../../src/scenario/scenarios.ts'
 import { godotRendered } from '../../src/scenario/godot-rendered.ts'
-import { isolation } from '../support/fixtures.ts'
 import { soloCheckout } from '../support/gpu-runs.ts'
 import { heldGrant } from '../support/held-grant.ts'
+import { inNamespace } from '../support/linux.ts'
 
 it("--headless among Godot's own --godot-args makes the run headless; after Godot's -- it is the script's", () => {
   const drawn = { render: 'gpu' as const, godotArgs: ['--verbose', '--headless'] }
@@ -18,7 +18,7 @@ it("--headless among Godot's own --godot-args makes the run headless; after Godo
   expect(godotRendered(scripts)).toEqual(scripts)
 })
 
-it.skipIf(!isolation)(
+inNamespace(
   'a drawn recipe played with --godot-args --headless plays without the GPU and is recorded headless (#235)',
   async () => {
     const { execute } = await import('../../src/core/operations.ts')

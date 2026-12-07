@@ -10,8 +10,9 @@ import { toolRoot } from '../../../src/core/config.ts'
 import { workspace } from '../../../src/core/context.ts'
 import { mergeText } from '../../../src/extensions/merge/merge-text.ts'
 import { loggedEngine } from '../../support/fake-engine.ts'
-import { defined, isolation } from '../../support/fixtures.ts'
+import { defined } from '../../support/fixtures.ts'
 import { cleanup, commit, land, merge, repos } from '../../support/merge-repos.ts'
+import { inNamespace } from '../../support/linux.ts'
 
 afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
@@ -51,7 +52,7 @@ const testsOf = (data: unknown): TestStep => defined((data as { tests: TestStep 
 const testJob = (r: ReturnType<typeof repos>) =>
   defined(listJobs(workspace(r.wt)).find((job) => job.operation === 'merge-tests')).id
 
-it.skipIf(!isolation)(
+inNamespace(
   'a branch whose diff reaches a failing GUT test is refused, naming the test',
   async () => {
     const { r, env } = withTests()
@@ -68,7 +69,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'a rerun on the same merged tree returns the pass its tests gave, in one GUT run, naming its job',
   async () => {
     const { r, env, gutRuns } = withTests()
@@ -91,7 +92,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   "a whole-run cap or an engine from the worktree's own .env is another verdict, so the tests run again",
   async () => {
     const { r, env, gutRuns } = withTests()
@@ -121,7 +122,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   "the worktree's .env outranks the merge's environment; its keys are in the pass's key, a session's variables aren't",
   async () => {
     const { r, env, gutRuns } = withTests()
@@ -154,7 +155,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'imported assets committed without their .import files are refused before any check runs',
   async () => {
     const { r, env, gutRuns } = withTests()
@@ -170,7 +171,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'a target that moved since a pass makes another merged tree, whose tests run again',
   async () => {
     const { r, env, gutRuns } = withTests()
@@ -185,7 +186,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'files a GUT run leaves behind stop the merge, and keep no pass for a rerun to return',
   async () => {
     const { r, env, gutRuns } = withTests()
@@ -203,7 +204,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   "a give-up on the machine keeps the run's code, details and retryable, and asks for a rerun",
   async () => {
     const { r, env } = withTests()
@@ -234,7 +235,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   "a branch behind its target tests the merged tree, for the branch's changes alone",
   async () => {
     const { r, env } = withTests()

@@ -7,7 +7,7 @@ import { markProvidedDisplay } from '../../src/engine/provided-display.ts'
 import { displayPlan } from '../../src/engine/run-plan.ts'
 import type { Render } from '../../src/engine/visuals.ts'
 import { drawnProject, setEnv } from '../support/drawn-project.ts'
-import { isolation } from '../support/fixtures.ts'
+import { inNamespace } from '../support/linux.ts'
 
 const desktop = { DISPLAY: ':0', WAYLAND_DISPLAY: 'wayland-0' }
 
@@ -42,7 +42,7 @@ it('engine run is headless unless render or render run gives it a display', () =
   expect(drawn(undefined, { ...marked, DISPLAY: ':0' }).godot.headless).toBe(true)
 })
 
-it.skipIf(!isolation)(
+inNamespace(
   "engine run runs headless by default, even with the desktop's display in its environment",
   async () => {
     const f = drawnProject()
@@ -52,7 +52,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   "engine run's software render draws on a private Xvfb display, never the desktop's",
   async () => {
     const f = drawnProject()
@@ -66,7 +66,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   "engine run inside render run draws on render run's display",
   async () => {
     const f = drawnProject()
@@ -86,7 +86,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   "engine run's display wayland draws on a private Wayland display, Godot on its Wayland driver",
   async () => {
     const f = drawnProject()

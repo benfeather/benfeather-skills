@@ -12,7 +12,8 @@ import {
   gitCommand,
 } from '../../src/setup/hook-commands.ts'
 import { hook } from '../../src/setup/hooks.ts'
-import { cliPath, fixture, packageRoot, procfs } from '../support/fixtures.ts'
+import { cliPath, fixture, packageRoot } from '../support/fixtures.ts'
+import { withProcfs } from '../support/linux.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -142,33 +143,33 @@ async function around(root: string, command: string, between = () => {}) {
   return bashHook(root, 'bash-after', command)
 }
 
-it.skipIf(!procfs)('a plain write beside the editor says to undo it', async () => {
+withProcfs('a plain write beside the editor says to undo it', async () => {
   const answer = await around(editorRepo(), 'python3 .tmp/edit.py')
   expect(answer?.decision).toBe('block')
   expect(answer?.reason).toContain('game/a.gd')
   expect(answer?.reason).toContain('undo the change')
 })
 
-it.skipIf(!procfs)('a git merge says only to refresh, through editor refresh', async () => {
+withProcfs('a git merge says only to refresh, through editor refresh', async () => {
   const answer = await around(editorRepo(), 'git merge --ff-only worktree-agent-x')
   expect(answer?.reason).toContain('Git wrote them, so keep them')
   expect(answer?.reason).toContain('godot-dev editor refresh game/a.gd')
   expect(answer?.reason).not.toContain('undo')
 })
 
-it.skipIf(!procfs)('a git pull after cd says only to refresh', async () => {
+withProcfs('a git pull after cd says only to refresh', async () => {
   expect((await around(editorRepo(), 'cd /x && git pull --rebase'))?.reason).toContain(
     'Git wrote them',
   )
 })
 
-it.skipIf(!procfs)('a formatter says only to refresh', async () => {
+withProcfs('a formatter says only to refresh', async () => {
   const answer = await around(editorRepo(), 'godot-dev check scripts game/a.gd')
   expect(answer?.reason).toContain('A formatter wrote them')
   expect(answer?.reason).toContain('godot-dev editor refresh')
 })
 
-it.skipIf(!procfs)('a git log is not a git write', async () => {
+withProcfs('a git log is not a git write', async () => {
   expect((await around(editorRepo(), 'git log -1 && python3 x.py'))?.reason).toContain(
     'undo the change',
   )
@@ -180,7 +181,7 @@ it('a bridge call passes', async () => {
   ).toBeNull()
 })
 
-it.skipIf(!procfs)(
+withProcfs(
   'a script that called the bridge itself passes, by the bridge stamp',
   async () => {
     const root = editorRepo()
@@ -194,7 +195,7 @@ it.skipIf(!procfs)(
   },
 )
 
-it.skipIf(!procfs)('a bridge stamp older than the command does not pass', async () => {
+withProcfs('a bridge stamp older than the command does not pass', async () => {
   const root = editorRepo()
   const stamp = join(root, '.tmp/godot-dev/hooks/editor-write')
   mkdirSync(join(root, '.tmp/godot-dev/hooks'), { recursive: true })
@@ -221,7 +222,7 @@ it('a shell command without a tool use id, or with no before half, passes', asyn
   expect(await bashHook(root, 'bash-after', 'python3 .tmp/edit.py')).toBeNull()
 })
 
-it.skipIf(!procfs)(
+withProcfs(
   'a command run in another checkout, by a leading cd or git -C, is not blamed for this one',
   async () => {
     const root = editorRepo()
@@ -259,7 +260,7 @@ it('without an open editor nothing is flagged', async () => {
   expect(await around(f.ws.root, 'python3 .tmp/edit.py')).toBeNull()
 })
 
-it.skipIf(!procfs)(
+withProcfs(
   'the write guard refuses an editor-owned script beside an open editor, and only that',
   async () => {
     const root = editorRepo()
@@ -274,7 +275,7 @@ it.skipIf(!procfs)(
   },
 )
 
-it.skipIf(!procfs)(
+withProcfs(
   "a worktree's open editor owns that worktree's sources, and only that worktree's",
   async () => {
     const { main, worktree } = editorRepo(true)

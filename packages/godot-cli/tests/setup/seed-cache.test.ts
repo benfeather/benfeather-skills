@@ -10,12 +10,13 @@ import {
 import { join } from 'node:path'
 
 import { git } from '@benfeather-skills/engine-runtime'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect } from 'vitest'
 
 import { fakes } from '../support/fakes.ts'
-import { isolation, useFixtures } from '../support/fixtures.ts'
+import { useFixtures } from '../support/fixtures.ts'
 import { ageSources, importBase, importFile, importedAssets } from '../support/import-fixture.ts'
 import { inProcess } from '../support/in-process.ts'
+import { inNamespace } from '../support/linux.ts'
 
 const fixture = useFixtures()
 const cleanup: (() => void)[] = []
@@ -57,7 +58,7 @@ function worktrees() {
   }
 }
 
-it.skipIf(!isolation)(
+inNamespace(
   'setup revalidates a same-commit worktree cache on its first import',
   async () => {
     const { donor, root, setup, importLog } = worktrees()
@@ -83,7 +84,7 @@ it.skipIf(!isolation)(
 )
 
 // A seed's .md5 times are another checkout's, so they never stand in for a hash (#410).
-it.skipIf(!isolation)(
+inNamespace(
   "setup reimports a seeded source changed before the seed's import, as the seed's times show nothing",
   async () => {
     const { donor, root, setup } = worktrees()
@@ -99,7 +100,7 @@ it.skipIf(!isolation)(
   },
 )
 
-it.skipIf(!isolation)('setup seeds an existing empty cache from a sibling worktree', async () => {
+inNamespace('setup seeds an existing empty cache from a sibling worktree', async () => {
   const { donor, root, setup } = worktrees()
   const sibling = join(donor.ws.state, 'sibling worktree')
   git(donor.ws.root, ['worktree', 'add', '--quiet', '--detach', sibling, 'HEAD'])
@@ -108,7 +109,7 @@ it.skipIf(!isolation)('setup seeds an existing empty cache from a sibling worktr
   expect(await setup()).toMatchObject({ error: null, data: { import: { seededFrom: sibling } } })
 })
 
-it.skipIf(!isolation)(
+inNamespace(
   'setup does a cold import when the complete cache is at a different commit',
   async () => {
     const { donor, root, setup } = worktrees()
@@ -121,7 +122,7 @@ it.skipIf(!isolation)(
   },
 )
 
-it.skipIf(!isolation).each(['.godot/editor/filesystem_cache10', `${importBase(asset.source)}.scn`])(
+inNamespace.each(['.godot/editor/filesystem_cache10', `${importBase(asset.source)}.scn`])(
   'setup skips a donor cache missing %s',
   async (missing) => {
     const { donor, root, setup } = worktrees()
@@ -133,7 +134,7 @@ it.skipIf(!isolation).each(['.godot/editor/filesystem_cache10', `${importBase(as
   },
 )
 
-it.skipIf(!isolation)('setup keeps an existing non-empty .godot cache', async () => {
+inNamespace('setup keeps an existing non-empty .godot cache', async () => {
   const { root, setup } = worktrees()
   mkdirSync(join(root, '.godot'))
   const uid = join(root, '.godot/uid_cache.bin')
@@ -145,7 +146,7 @@ it.skipIf(!isolation)('setup keeps an existing non-empty .godot cache', async ()
   expect(existsSync(join(root, '.godot/editor/filesystem_cache10'))).toBe(false)
 })
 
-it.skipIf(!isolation)(
+inNamespace(
   'worktree add revalidates a same-commit seed when the scratch cache is empty',
   async () => {
     const { donor, root, env } = worktrees()

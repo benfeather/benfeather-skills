@@ -1,12 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { fixture, isolation, restoreEnv } from '../support/fixtures.ts'
+import { fixture, restoreEnv } from '../support/fixtures.ts'
+import { inNamespace } from '../support/linux.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -37,7 +38,7 @@ function alive(pid: number): boolean {
   }
 }
 
-it.skipIf(!isolation)(
+inNamespace(
   "engine run stops a -s script that doesn't compile at once, failing on its compile error",
   async () => {
     const timeout = 20
@@ -49,7 +50,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'engine run ends a script that floods its output at its timeout, with its children',
   async () => {
     const timeout = 1

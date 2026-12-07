@@ -1,12 +1,12 @@
-import { expect, it } from 'vitest'
+import { expect } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import '../../src/registry.ts'
-import { isolation, useFixtures } from '../support/fixtures.ts'
+import { useFixtures } from '../support/fixtures.ts'
+import { withGodot } from '../support/linux.ts'
 
 // The real engine runs gd/inspect_clips.gd headless, so this skips where no Godot is on PATH; the
 // toolset's check in nix flake check gives it one.
-const canRun = isolation && Bun.which(process.env['GODOT'] ?? 'godot') !== null
 const fixtures = useFixtures()
 
 // A clip whose Hips bone moves 2 m along X: no bone named, so the runner tries its root bones.
@@ -29,7 +29,7 @@ tracks/2/path = NodePath("Skeleton3D:RightFoot")
 tracks/2/keys = PackedFloat32Array(0, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0, -1)
 `
 
-it.skipIf(!canRun).each([{}, { rootBone: 'Hips' }])(
+withGodot.each([{}, { rootBone: 'Hips' }])(
   "scene clips finds a clip's root bone on the real engine without a script error (%o)",
   async (given) => {
     const f = fixtures({ 'project.godot': 'config_version=5\n', 'walk.tres': walk })
@@ -40,7 +40,7 @@ it.skipIf(!canRun).each([{}, { rootBone: 'Hips' }])(
   120_000,
 )
 
-it.skipIf(!canRun)(
+withGodot(
   'measures selected rotation tracks across all keys regardless of quaternion sign',
   async () => {
     const f = fixtures({ 'project.godot': 'config_version=5\n', 'walk.tres': walk })
@@ -75,7 +75,7 @@ tracks/0/path = NodePath("SourceSkeleton:LeftFoot")
 tracks/0/keys = PackedFloat32Array(0, 1, 0, 1, 0, 1, 1, 0, 3, 0)
 `
 
-it.skipIf(!canRun).each([
+withGodot.each([
   [
     {},
     {

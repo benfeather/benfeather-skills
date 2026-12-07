@@ -10,6 +10,7 @@ import { exportPresets, selectPresets } from '../../src/builds/builds.ts'
 import { fakes } from '../support/fakes.ts'
 import { fixture, isolation, defined } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
+import { inNamespace } from '../support/linux.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -59,7 +60,7 @@ it.skipIf(!hasLfs)(
   },
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'a clean scratch worktree is reused, a dirty one refused, and remove keeps its jobs',
   async () => {
     const { f, root } = project()
@@ -84,7 +85,7 @@ it.skipIf(!isolation)(
   },
 )
 
-it.skipIf(!isolation)("worktree add installs the project's packages as setup does", async () => {
+inNamespace("worktree add installs the project's packages as setup does", async () => {
   const { f, root } = project({
     'bun.lock': '{}',
     'tsconfig.json': '{}',
@@ -127,7 +128,7 @@ it('worktree remove prunes registered worktrees whose folder is empty; doctor li
   expect(git(root, ['branch', '--list', 'emptied'])).toContain('emptied')
 })
 
-it.skipIf(!isolation)(
+inNamespace(
   'export builds each preset of the committed HEAD into build/ from a scratch worktree',
   async () => {
     const { f, root } = project({

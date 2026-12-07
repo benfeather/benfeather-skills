@@ -1,15 +1,15 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { expect, it } from 'vitest'
+import { expect } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import '../../src/registry.ts'
-import { defined, isolation, packageRoot, useFixtures } from '../support/fixtures.ts'
+import { defined, packageRoot, useFixtures } from '../support/fixtures.ts'
+import { withGodot } from '../support/linux.ts'
 
 // The real engine runs gd/shot_camera.gd headless, so this skips where no Godot is on PATH; the
 // toolset's check in nix flake check gives it one.
-const canRun = isolation && Bun.which(process.env['GODOT'] ?? 'godot') !== null
 const fixtures = useFixtures()
 
 type Vector = readonly [number, number, number]
@@ -50,7 +50,7 @@ function rollFromReference(shots: ReadonlyMap<string, Camera>): Record<string, n
   )
 }
 
-it.skipIf(!canRun)(
+withGodot(
   "a shot camera's screen top leans the way its look leans, and points north looking straight",
   async () => {
     const shots = await cameras()

@@ -7,8 +7,9 @@ import { renderChoice, runRender } from '../../src/scenario/plan.ts'
 import { scenarioEngines } from '../../src/workers/scenario-engines.ts'
 import '../../src/engine/runs.ts'
 import '../../src/scenario/scenarios.ts'
-import { isolation, defined, poll } from '../support/fixtures.ts'
+import { defined, poll } from '../support/fixtures.ts'
 import { removeWork, work } from '../support/scenario-work.ts'
+import { inNamespace } from '../support/linux.ts'
 
 const cleanup: string[] = []
 afterEach(() => {
@@ -211,7 +212,7 @@ it('an unregistered driver path plays with default options, or the ones given', 
   expect(helper.error?.code).toBe('SCENARIO_NOT_FOUND')
 })
 
-it.skipIf(!isolation)(
+inNamespace(
   'a draft driver outside the private project is linked into it for the copies',
   async () => {
     const { execute } = await import('../../src/core/operations.ts')
@@ -251,7 +252,7 @@ it.skipIf(!isolation)(
   },
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   "a run takes a slot of the machine's pool a copy, capped at the pool's size with a note",
   async () => {
     const { execute } = await import('../../src/core/operations.ts')

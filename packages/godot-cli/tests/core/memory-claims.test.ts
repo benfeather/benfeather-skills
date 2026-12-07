@@ -12,7 +12,8 @@ import { execute } from '../../src/core/operations.ts'
 import { recentPeaks, recordPlayTime } from '../../src/scenario/play-times.ts'
 import { scenarioClaims } from '../../src/workers/scenario-engines.ts'
 import { testPools } from '../support/admissions.ts'
-import { defined, fixture, isolation } from '../support/fixtures.ts'
+import { defined, fixture } from '../support/fixtures.ts'
+import { inNamespace } from '../support/linux.ts'
 
 /** What `copies` engines of `run` in `ws` claim together, and their caps together. */
 function claimOf(ws: Parameters<typeof engineClaims>[0], copies = 1, run: ClaimRun = {}) {
@@ -61,7 +62,7 @@ ${then}
   return { f, claims: () => readFileSync(seen, 'utf8').trim().split('\n') }
 }
 
-it.skipIf(!isolation)(
+inNamespace(
   'test claims a headless process, less than its cap, while its engine runs, and nothing after',
   async () => {
     const { f, claims } = claimingCheckout(
@@ -78,7 +79,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   "a 4-copy headless scenario without plays claims its copies' headless claims together while it plays, and nothing after",
   async () => {
     const { f, claims } = claimingCheckout(
@@ -99,7 +100,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   "the issue's smoke run: a 3-copy headless scenario that peaked at 2.4 GB claims about 9 GB of its 24 GB limit",
   async () => {
     const recipe = { script: 'tests/scenarios/a.gd', args: [], alone: false, early: 1 }
@@ -185,7 +186,7 @@ it("a headlessClients run claims each copy by how it draws: frame_siege's drawn 
   expect(claimed(drawnOnly)).toBe(apart({ peakGB: 3.6 }, 'headless'))
 })
 
-it.skipIf(!isolation)(
+inNamespace(
   'render run claims the one engine it expects while its command runs, and nothing after',
   async () => {
     const f = fixture()
@@ -205,7 +206,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'a configured tests.command runs inside one headless claim, given back once it ends',
   async () => {
     const f = fixture({ 'project.godot': '[application]\n' })

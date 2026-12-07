@@ -7,7 +7,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import '../../src/checks/scripts.ts'
 import { execute } from '../../src/core/operations.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { defined, isolation, useFixtures } from '../support/fixtures.ts'
+import { defined, useFixtures } from '../support/fixtures.ts'
+import { inNamespace } from '../support/linux.ts'
 
 const fixture = useFixtures()
 afterEach(() => vi.unstubAllEnvs())
@@ -221,7 +222,7 @@ async function checkScripts(source: string, gdlintrc: string): Promise<string> {
   return readFileSync(join(f.ws.root, 'a.gd'), 'utf8')
 }
 
-it.skipIf(!isolation).each([
+inNamespace.each([
   { limit: 101, expected: splitConstructor },
   { limit: oneLine.length - 1, expected: splitConstructor },
   { limit: oneLine.length, expected: joinedConstructor },
@@ -232,7 +233,7 @@ it.skipIf(!isolation).each([
   },
 )
 
-it.skipIf(!isolation).each([
+inNamespace.each([
   { limit: columns(joinedItem) - 1, expected: splitList },
   { limit: columns(joinedItem), expected: joinedList },
 ])(

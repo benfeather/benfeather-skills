@@ -7,7 +7,8 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
-import { isolation, useFixtures, defined } from '../support/fixtures.ts'
+import { useFixtures, defined } from '../support/fixtures.ts'
+import { inNamespace } from '../support/linux.ts'
 
 const setup = useFixtures()
 
@@ -40,7 +41,7 @@ it('a run named to play scenarios of which none played fails as nothing ran', as
   expect(result.error?.message).toMatch(/^nothing ran/u)
 })
 
-it.skipIf(!isolation)('a copy that reports 0 checks fails its run: no check ran', async () => {
+inNamespace('a copy that reports 0 checks fails its run: no check ran', async () => {
   const f = project()
   f.write('.tmp/godot', '#!/bin/sh\necho "Scenario: 0 checks, 0 failures"\n')
   chmodSync(join(f.ws.root, '.tmp/godot'), 0o755)

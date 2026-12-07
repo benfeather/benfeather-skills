@@ -2,11 +2,12 @@
 // MCP_TRANSPORT_FAILED, naming why. The relay's process is faked at run, as a fake editor can't
 // host the toolkit: it ends as the real process does, so godotCall's own error codes reach the call.
 import { ToolError, type ProcessResult } from '@benfeather-skills/engine-runtime'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, expect, vi } from 'vitest'
 
 import { editorProject } from '../support/editor-project.ts'
-import { humanEditor, procfs } from '../support/fakes.ts'
+import { humanEditor } from '../support/fakes.ts'
 import { inProcess } from '../support/in-process.ts'
+import { withProcfs } from '../support/linux.ts'
 
 /** How the fake relay's process ends: killed before it reports, cancelled, or out of memory. */
 type ProcessEnd = 'killed' | 'aborted' | 'over-memory'
@@ -39,7 +40,7 @@ afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
 })
 
-it.skipIf(!procfs).each<[ProcessEnd, string]>([
+withProcfs.each<[ProcessEnd, string]>([
   ['killed', 'wrote no report'],
   ['aborted', 'aborted'],
   ['over-memory', 'too much memory'],

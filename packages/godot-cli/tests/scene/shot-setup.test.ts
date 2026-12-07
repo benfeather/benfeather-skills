@@ -4,8 +4,9 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 
 import { fakes } from '../support/fakes.ts'
-import { isolation, useFixtures } from '../support/fixtures.ts'
+import { useFixtures } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
+import { inNamespace } from '../support/linux.ts'
 
 const fixture = useFixtures()
 const setup = '.tmp/shot/setup.gd'
@@ -37,7 +38,7 @@ writeFileSync(path, 'fake png')
 writeFileSync(job.result, JSON.stringify({ ok: true, shots: [{ label: 'current', path }] }))
 `
 
-it.skipIf(!isolation).each([
+inNamespace.each([
   ['resource', () => `res://${setup}`],
   ['absolute', (root: string) => join(root, setup)],
 ] as const)(

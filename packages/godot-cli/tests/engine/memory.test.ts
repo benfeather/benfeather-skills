@@ -18,7 +18,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import '../../src/registry.ts'
 import { execute } from '../../src/core/operations.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { fixture, isolation, defined } from '../support/fixtures.ts'
+import { fixture, defined } from '../support/fixtures.ts'
+import { inNamespace } from '../support/linux.ts'
 
 const mb = 2 ** 20
 // The watchdog test skips where ps reads no memory (the Nix darwin sandbox)
@@ -53,7 +54,7 @@ function realFloor(): void {
 
 const forward = (script: string) => ['--headless', '--path', '.', '-s', `res://${script}`]
 
-it.skipIf(!isolation)(
+inNamespace(
   'an engine run that grows past engine.memoryGB is stopped and fails MEMORY_LIMIT naming it',
   async () => {
     const f = withEngine('1')
@@ -68,7 +69,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'an engine run that stays under engine.memoryGB passes',
   async () => {
     const f = withEngine('0.25')

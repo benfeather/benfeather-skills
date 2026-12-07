@@ -12,11 +12,12 @@ import {
   processIdentity,
   type Workspace,
 } from '@benfeather-skills/engine-runtime'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, expect, vi } from 'vitest'
 
 import { Job } from '../../src/core/jobs.ts'
 import { execute } from '../../src/core/operations.ts'
-import { defined, namespaces, useFixtures } from '../support/fixtures.ts'
+import { defined, useFixtures } from '../support/fixtures.ts'
+import { inPidNamespaces } from '../support/linux.ts'
 
 const setup = useFixtures()
 const stray: number[] = []
@@ -97,7 +98,7 @@ function record(directory: string, namespace: string, child: number): void {
   )
 }
 
-it.skipIf(!namespaces)(
+inPidNamespaces(
   "a cancel that can't observe a job's child says so, and keeps its records for a retry that stops it",
   async () => {
     const f = setup()

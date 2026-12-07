@@ -18,6 +18,7 @@ import { afterEach, expect, it } from 'vitest'
 
 import { withDisplay } from '../../src/engine/private-display.ts'
 import { vulkanDriver } from '../../src/engine/visuals.ts'
+import { withGnuRm } from '../support/linux.ts'
 
 const cleanup: string[] = []
 afterEach(() => {
@@ -124,7 +125,7 @@ function swaySession(serve: string): Record<string, string | undefined> {
   return { ...standIn(sway(serve), 'sway'), ...session }
 }
 
-it('display wayland draws on a headless sway in a runtime folder of its own, which no bus reaches, removed after', async () => {
+withGnuRm('display wayland draws on a headless sway in a runtime folder of its own, which no bus reaches, removed after', async () => {
   const env = swaySession('echo wayland-7\nexec sleep 30')
   let mode = 0
   const given = await withDisplay(
@@ -154,7 +155,7 @@ it('display wayland draws on a headless sway in a runtime folder of its own, whi
   expect(server).toContain('WLR_RENDERER=pixman\n')
 })
 
-it('a sway that exits before it is ready fails the run and leaves no runtime folder', async () => {
+withGnuRm('a sway that exits before it is ready fails the run and leaves no runtime folder', async () => {
   const env = swaySession('exit 1')
   await expect(
     withDisplay({ render: 'software', display: 'wayland', env, signal }, () =>

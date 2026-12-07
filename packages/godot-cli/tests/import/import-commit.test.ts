@@ -4,17 +4,17 @@
 import { chmodSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect } from 'vitest'
 
 import type { Context } from '../../src/core/operations.ts'
 import { importProject } from '../../src/engine/godot.ts'
 import { changedPostImportScripts } from '../../src/import/post-import-scripts.ts'
-import { isolation } from '../support/fixtures.ts'
 import {
   importContext as contextOf,
   postImportCheckout,
   postImportScript as script,
 } from '../support/post-import-fixture.ts'
+import { inNamespace } from '../support/linux.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -37,7 +37,7 @@ function engineThat(f: Readonly<ReturnType<typeof checkout>>, ctx: Context, line
   return { ...ctx, env: { ...ctx.env, GODOT: engine } }
 }
 
-it.skipIf(!isolation)(
+inNamespace(
   'an import records the script as planned, so an edit made while it runs stays pending',
   async () => {
     const f = checkout()
@@ -50,7 +50,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'an import that leaves a source invalid keeps its script pending, and says so',
   async () => {
     const f = checkout()
@@ -66,7 +66,7 @@ it.skipIf(!isolation)(
 const scriptReturning = (body: string) =>
   `@tool\nextends EditorScenePostImport\n\n\nfunc _post_import(scene: Node) -> Object:\n${body}`
 
-it.skipIf(!isolation)(
+inNamespace(
   'an import whose post-import script returns null keeps the script pending, though Godot marks the import valid',
   async () => {
     const f = checkout()
@@ -80,7 +80,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'an import whose post-import script throws fails, and keeps the script pending',
   async () => {
     const f = checkout()
@@ -93,7 +93,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'an import that never reaches one source of a script keeps the script pending',
   async () => {
     const f = checkout()
@@ -106,7 +106,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'a rewritten .md5 with no import destinations leaves the post-import script pending',
   async () => {
     const f = checkout()

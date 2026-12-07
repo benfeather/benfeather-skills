@@ -10,10 +10,10 @@ import { expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import '../../src/registry.ts'
-import { isolation, packageRoot, useFixtures } from '../support/fixtures.ts'
+import { packageRoot, useFixtures } from '../support/fixtures.ts'
+import { withGodot } from '../support/linux.ts'
 
 const gd = join(packageRoot, 'gd')
-const canRun = isolation && Bun.which(process.env['GODOT'] ?? 'godot') !== null
 const fixtures = useFixtures()
 
 /** The scripts under a folder that Godot's scan reaches, by path under it. */
@@ -31,7 +31,7 @@ it("Godot's scan reaches no script under the mounted helpers", () => {
   expect(scanned(gd)).toEqual([])
 })
 
-it.skipIf(!canRun)("an import leaves the helpers out of the checkout's caches", async () => {
+withGodot("an import leaves the helpers out of the checkout's caches", async () => {
   const f = fixtures({
     'project.godot': 'config_version=5\n',
     'own.gd': 'class_name OwnClass\nextends RefCounted\n',

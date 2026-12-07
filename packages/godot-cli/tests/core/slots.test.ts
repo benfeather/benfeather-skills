@@ -10,7 +10,8 @@ import { godotPool } from '../../src/core/engine-limits.ts'
 import { engine } from '../../src/core/environment.ts'
 import { execute, operations } from '../../src/core/operations.ts'
 import { holdAdmission, holdSlots, rootContext, slotsEngine } from '../support/admissions.ts'
-import { defined, fixture, isolation } from '../support/fixtures.ts'
+import { defined, fixture } from '../support/fixtures.ts'
+import { inNamespace } from '../support/linux.ts'
 
 let project: ReturnType<typeof fixture>
 beforeEach(() => {
@@ -194,7 +195,7 @@ it('an admission gives its slots back when its launch fails, and hands its grant
   expect(poolStatus(godotPool(project.ws)).held).toBe(0)
 })
 
-it.skipIf(!isolation)(
+inNamespace(
   'an engine run queues for a slot, and its timeout starts once it has one',
   async () => {
     const godot = join(project.ws.root, '.tmp/godot')

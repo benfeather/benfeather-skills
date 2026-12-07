@@ -11,8 +11,9 @@ import { execute } from '../../src/core/operations.ts'
 import { capWatch, printedVerdicts, runningTest } from '../../src/game-tests/cap.ts'
 import { testLimit } from '../../src/game-tests/run.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { isolation, useFixtures } from '../support/fixtures.ts'
+import { useFixtures } from '../support/fixtures.ts'
 import { passedTests } from '../support/gut-run.ts'
+import { inNamespace } from '../support/linux.ts'
 
 const setup = useFixtures()
 
@@ -53,7 +54,7 @@ it('the whole run cap grows with its test files, unless CHECK_TEST_LIMIT sets it
   }
 })
 
-it.skipIf(!isolation)(
+inNamespace(
   'a test function past the profile tests.testBudget fails the run, named; quicker ones may sum past it',
   async () => {
     const f = setup({

@@ -1,9 +1,10 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import '../../src/registry.ts'
 import type { BonePoses, ClipsOutcome } from '../../src/scene/rig-text.ts'
 import { isolation, useFixtures } from '../support/fixtures.ts'
+import { withGodot } from '../support/linux.ts'
 
 // The real engine runs gd/bone_sampler.gd headless, so this skips where no Godot is on PATH; the
 // toolset's check in nix flake check gives it one.
@@ -51,13 +52,14 @@ function meanOf(byClip: ReadonlyMap<string, BonePoses>, clip: string, bone: stri
 const near = (values: readonly number[]) =>
   values.map((value) => Math.round(value * 1000) / 1000 + 0)
 
-describe.skipIf(!canRun)('scene clips --samples', () => {
+describe('scene clips --samples', () => {
   let byClip = new Map<string, BonePoses>()
+  // The engine samples once for the block's tests, each of which skips with a note without one
   beforeAll(async () => {
-    byClip = await sampled({ bone: 'Root,Lower', samples: 4 })
+    if (canRun) byClip = await sampled({ bone: 'Root,Lower', samples: 4 })
   }, 120_000)
 
-  it("spreads samples over a clip, leaving out a looping clip's repeated end", () => {
+  withGodot("spreads samples over a clip, leaving out a looping clip's repeated end", () => {
     const once = posed(byClip.get('reach'))
     const looping = posed(byClip.get('turn'))
     expect(once.times).toHaveLength(4)
@@ -66,7 +68,7 @@ describe.skipIf(!canRun)('scene clips --samples', () => {
     expect(looping.times.at(-1)).toBeLessThan(2)
   })
 
-  it('means rotations across the ±180 degree wrap, where averaged Euler angles fail', () => {
+  withGodot('means rotations across the ±180 degree wrap, where averaged Euler angles fail', () => {
     const root = meanOf(byClip, 'turn', 'Root')
     // The quaternion of a half turn about Y is ±(0, 1, 0, 0).
     expect(Math.abs(root.rotation[1])).toBeCloseTo(1, 3)
@@ -74,7 +76,7 @@ describe.skipIf(!canRun)('scene clips --samples', () => {
   })
 })
 
-it.skipIf(!canRun).each([
+withGodot.each([
   [{}, { yAxis: [-1, 0, 0], origin: [-1, 1, 0] }],
   [{ frame: 'Upper' }, { yAxis: [0, 1, 0], origin: [0, 1, 0] }],
 ])(

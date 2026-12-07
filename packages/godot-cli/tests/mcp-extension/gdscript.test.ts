@@ -7,6 +7,7 @@ import { execute } from '../../src/core/operations.ts'
 import { serverVersion } from '../../src/mcp/addon.ts'
 import '../../src/registry.ts'
 import { isolation, packageRoot, useFixtures } from '../support/fixtures.ts'
+import { onLinux } from '../support/linux.ts'
 
 const gd = join(packageRoot, 'gd')
 // The toolkit's own value readers, copied from the release matching the pinned MCP server, so
@@ -19,7 +20,7 @@ const missing = [
   ...(isolation ? [] : ['a network namespace']),
   ...[process.env['GODOT'] ?? 'godot', 'Xvfb'].filter((tool) => Bun.which(tool) === null),
 ]
-const canRun = missing.length === 0
+const withEngine = onLinux(missing.length === 0, missing.join(', '))
 // The toolset's check in nix flake check (the pre-push gate) gives them Godot, Xvfb and lavapipe,
 // and sets this so a sandbox that loses one fails here rather than skipping them quietly.
 const required = process.env['GODOT_DEV_ENGINE_TESTS'] === 'required'
@@ -49,7 +50,7 @@ it.runIf(required)('the engine tests run where GODOT_DEV_ENGINE_TESTS requires t
   expect(missing).toEqual([])
 })
 
-it.skipIf(!canRun)("the extension bundle's GDScript tests pass on the real engine", async () => {
+withEngine("the extension bundle's GDScript tests pass on the real engine", async () => {
   const f = fixtures({
     'project.godot': project,
     ...filesUnder(join(gd, 'mcp_extension'), 'addons/godot_dev_mcp'),

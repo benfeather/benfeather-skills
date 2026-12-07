@@ -6,7 +6,8 @@ import { afterEach, expect, it } from 'vitest'
 
 import { bareLoad, parseBareLoad } from '../../src/checks/bare-load.ts'
 import { Job } from '../../src/core/jobs.ts'
-import { fixture, isolation } from '../support/fixtures.ts'
+import { fixture } from '../support/fixtures.ts'
+import { inNamespace } from '../support/linux.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
 afterEach(() => {
@@ -70,7 +71,7 @@ function engineFixture(output: string, exitCode = 0) {
   return { f, ctx, args: () => readFileSync(join(f.ws.root, 'args.txt'), 'utf8') }
 }
 
-it.skipIf(!isolation)(
+inNamespace(
   'bare-load loads the named scripts and passes on a clean tally, and with none skips',
   async () => {
     const { ctx, args } = engineFixture('2 scripts loaded bare.\n')
@@ -84,7 +85,7 @@ it.skipIf(!isolation)(
     expect(await bareLoad(ctx, [])).toMatchObject({ skipped: true })
   },
 )
-it.skipIf(!isolation)('bare-load fails naming the root error and the fix', async () => {
+inNamespace('bare-load fails naming the root error and the fix', async () => {
   const { ctx } = engineFixture(broken)
   const error = (await bareLoad(ctx, ['tests/a_test.gd']).catch((e: unknown) => e)) as ToolError
   expect(error).toBeInstanceOf(ToolError)
@@ -94,7 +95,7 @@ it.skipIf(!isolation)('bare-load fails naming the root error and the fix', async
     errors: ['game/run/run.gd:12: Compile Error: Identifier not found: Lobby'],
   })
 })
-it.skipIf(!isolation)('bare-load fails when the engine exits early with no tally', async () => {
+inNamespace('bare-load fails when the engine exits early with no tally', async () => {
   const { ctx } = engineFixture('Segmentation fault\n', 139)
   const error = (await bareLoad(ctx, ['tests/a_test.gd']).catch((e: unknown) => e)) as ToolError
   expect(error.code).toBe('BARE_LOAD_FAILED')

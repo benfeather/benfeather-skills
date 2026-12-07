@@ -5,8 +5,9 @@ import { parseArguments } from '../../src/core/command.ts'
 import { execute, operations } from '../../src/core/operations.ts'
 import '../../src/registry.ts'
 import { loggedEngine } from '../support/fake-engine.ts'
-import { defined, isolation, useFixtures } from '../support/fixtures.ts'
+import { defined, useFixtures } from '../support/fixtures.ts'
 import { caseNames } from '../support/gut-run.ts'
+import { inNamespace } from '../support/linux.ts'
 
 const setup = useFixtures()
 
@@ -32,7 +33,7 @@ it('--test is a flag of test, before its --', () => {
   expect(input).toMatchObject({ names: ['fine'], test: 'test_one' })
 })
 
-it.skipIf(!isolation)(
+inNamespace(
   'runs the matching function of the files that declare one, passing its name to GUT',
   async () => {
     const { f, gutRuns } = withTests()
@@ -46,7 +47,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'runs a file whose matching function is inherited from a base script',
   async () => {
     const { f, gutRuns } = withTests()
@@ -60,7 +61,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'a name no function of the files matches fails before any run, naming the functions there are',
   async () => {
     const { f, gutRuns } = withTests()
@@ -73,7 +74,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   "a failed function's replay names it",
   async () => {
     const { f } = withTests()

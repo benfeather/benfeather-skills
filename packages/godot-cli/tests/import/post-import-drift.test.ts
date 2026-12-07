@@ -11,13 +11,13 @@ import { refreshStaleImports } from '../../src/import/cache-refresh.ts'
 import { changedPostImportScripts } from '../../src/import/post-import-scripts.ts'
 import { importReadiness } from '../../src/import/state.ts'
 import { fakeEditor } from '../support/fake-engine.ts'
-import { isolation, procfs } from '../support/fixtures.ts'
 import {
   importContext as contextOf,
   postImportCheckout,
   postImportEditor,
   postImportScript as script,
 } from '../support/post-import-fixture.ts'
+import { inNamespace, withProcfs } from '../support/linux.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -43,7 +43,7 @@ it("doctor's imports name a changed post-import script, with its sources among t
   )
 })
 
-it.skipIf(!procfs)(
+withProcfs(
   'with an editor open, STALE_IMPORTS names a changed post-import script and the headless import that clears it',
   async () => {
     const f = checkout()
@@ -61,7 +61,7 @@ it.skipIf(!procfs)(
   },
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'a run imports the sources of a changed post-import script first, though no asset is stale',
   async () => {
     const f = checkout()
@@ -91,7 +91,7 @@ function importFiles(root: string): Record<string, string> {
   )
 }
 
-it.skipIf(!procfs)(
+withProcfs(
   'with an editor open, import leaves a changed post-import script pending, naming the headless import, and edits no import file',
   async () => {
     const { root, ws, ctx } = await postImportEditor(onClose)
@@ -104,7 +104,7 @@ it.skipIf(!procfs)(
   },
 )
 
-it.skipIf(!procfs)(
+withProcfs(
   'with an unreachable open editor, the gate reports known hook drift before calling MCP',
   async () => {
     const { root, ws, f, ctx } = await postImportEditor(onClose)

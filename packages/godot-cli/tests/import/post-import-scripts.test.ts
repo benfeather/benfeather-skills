@@ -6,12 +6,12 @@ import type { Context } from '../../src/core/operations.ts'
 import { importProject } from '../../src/engine/godot.ts'
 import { changedPostImportScripts } from '../../src/import/post-import-scripts.ts'
 import { planImport } from '../../src/import/run.ts'
-import { isolation } from '../support/fixtures.ts'
 import {
   importContext as contextOf,
   postImportCheckout,
   postImportScript as script,
 } from '../support/post-import-fixture.ts'
+import { inNamespace } from '../support/linux.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -37,7 +37,7 @@ it("a warm cache's import plan reimports the sources of a changed script, and no
   expect(scripts.map((change) => change.script)).toEqual([script])
 })
 
-it.skipIf(!isolation)(
+inNamespace(
   'import reports the sources it reimported for a changed script, until the script changes again',
   async () => {
     const f = checkout()

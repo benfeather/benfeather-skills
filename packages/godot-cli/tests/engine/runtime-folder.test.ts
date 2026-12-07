@@ -7,7 +7,9 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 
 import { mountsUnder, removeRuntimeFolder } from '../../src/engine/runtime-folder.ts'
-import { isolation, packageRoot } from '../support/fixtures.ts'
+import { packageRoot } from '../support/fixtures.ts'
+import { inNamespace } from '../support/linux.ts'
+import { withGnuRm } from '../support/linux.ts'
 
 /** A mountinfo line for a mount at `point`, its path escaped as the kernel writes it. */
 const mount = (id: number, point: string) =>
@@ -27,7 +29,7 @@ it('finds every mount under a runtime folder, each before the one holding it', (
   expect(found.indexOf('/tmp/run/doc/by-app')).toBeLessThan(found.indexOf('/tmp/run/doc'))
 })
 
-it('removes a runtime folder with what the compositor left in it', () => {
+withGnuRm('removes a runtime folder with what the compositor left in it', () => {
   const folder = mkdtempSync(join(tmpdir(), 'runtime-'))
   mkdirSync(join(folder, 'nested'))
   writeFileSync(join(folder, 'nested/wayland-1.lock'), '')
@@ -37,7 +39,7 @@ it('removes a runtime folder with what the compositor left in it', () => {
 
 // A mount namespace of its own lets the test mount a folder as the portal would, unprivileged; a
 // process holding it open keeps it busy, so it stands for a mount that would not come off.
-it.skipIf(!isolation)('never deletes through a mount that stays: its files are kept', () => {
+inNamespace('never deletes through a mount that stays: its files are kept', () => {
   const module = join(packageRoot, 'src/engine/runtime-folder.ts')
   const script = [
     'set -e',

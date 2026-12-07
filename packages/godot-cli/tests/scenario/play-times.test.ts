@@ -13,7 +13,8 @@ import {
   recordPlayTime,
   type PlayTime,
 } from '../../src/scenario/play-times.ts'
-import { defined, isolation, useFixtures } from '../support/fixtures.ts'
+import { defined, useFixtures } from '../support/fixtures.ts'
+import { inNamespace } from '../support/linux.ts'
 
 const setup = useFixtures()
 
@@ -108,7 +109,7 @@ it('scenario list and scenario affected say what the scenarios cost to play', as
   expect(affected.data).toMatchObject({ playSeconds: 40, unplayed: ['fresh'] })
 })
 
-it.skipIf(!isolation)(
+inNamespace(
   'a scenario run gives the most one of its processes held and its limit, and the history keeps them',
   async () => {
     const recipe = { args: [], alone: true, early: 0, late: null, lateWait: 1, memoryGB: 7 }

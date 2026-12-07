@@ -4,12 +4,13 @@ import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { ToolError } from '@benfeather-skills/engine-runtime'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect } from 'vitest'
 
 import { Job } from '../../src/core/jobs.ts'
 import { importProject } from '../../src/engine/godot.ts'
 import type { ImportMessage } from '../../src/import/log.ts'
-import { fixture, isolation } from '../support/fixtures.ts'
+import { fixture } from '../support/fixtures.ts'
+import { inNamespace } from '../support/linux.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -68,7 +69,7 @@ exit ${exitCode}
   }
 }
 
-it.skipIf(!isolation)(
+inNamespace(
   'an import whose Godot exits 0 but logs a script error fails naming the line and its file',
   async () => {
     const error = await importProject(importing(missingTextures + parseError)).then(
@@ -85,7 +86,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   "an import that logs only a model's missing textures passes, warning of them and the model",
   async () => {
     const result = (await importProject(importing(missingTextures))) as {
@@ -101,7 +102,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   'an import whose Godot exits non-zero fails naming the exit, with the end of its output',
   async () => {
     const error = await importProject(importing('Godot crashed here.\n', 3)).then(
@@ -118,7 +119,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   "an import passes when a model's only engine errors are its missing textures and empty meshes",
   async () => {
     const result = (await importProject(importing(missingTextures))) as {
@@ -133,7 +134,7 @@ it.skipIf(!isolation)(
   60_000,
 )
 
-it.skipIf(!isolation)(
+inNamespace(
   "under a staged gate, an import that fails drops the tree's cache, and a clean one keeps it",
   async () => {
     const dropped: boolean[] = []

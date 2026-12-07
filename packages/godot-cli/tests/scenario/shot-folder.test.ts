@@ -1,14 +1,15 @@
 import { chmodSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { expect, it, vi } from 'vitest'
+import { expect, vi } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import '../../src/engine/runs.ts'
 import '../../src/scenario/scenarios.ts'
-import { fixture, isolation } from '../support/fixtures.ts'
+import { fixture } from '../support/fixtures.ts'
+import { inNamespace } from '../support/linux.ts'
 
-it.skipIf(!isolation).each([
+inNamespace.each([
   {
     names: ['look', 'aim'],
     out: { out: '.tmp/shots' },

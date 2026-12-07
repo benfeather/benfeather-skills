@@ -10,6 +10,7 @@ import { recordVideo, sheetMoments, videoMarks, videoOutput } from '../../src/sc
 import '../../src/scenario/scenarios.ts'
 import { fixture, isolation, scratch, defined } from '../support/fixtures.ts'
 import { removeWork, work } from '../support/scenario-work.ts'
+import { onLinux } from '../support/linux.ts'
 
 const cleanup: string[] = []
 afterEach(() => {
@@ -190,9 +191,12 @@ function codec(path: string): string {
     .trim()
 }
 
-const canRecord = isolation && tools
+const withRecording = onLinux(
+  isolation && tools,
+  'ffmpeg, ffprobe, ImageMagick and Xvfb in a private network namespace',
+)
 
-it.skipIf(!canRecord)(
+withRecording(
   "a two-copy run records the host's video as an H.264 mp4 and its sheet, as evidence of the job",
   async () => {
     const { execute } = await import('../../src/core/operations.ts')
