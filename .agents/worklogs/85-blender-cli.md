@@ -20,3 +20,4 @@ Worktree `.agents/worktrees/85-blender-cli`, branch `85-blender-cli`, from maste
 ## Checkpoints
 
 Done: rename committed (lint, typecheck, python green). Next: package tests, tarball, fmt:fix, full gate. Tried and failed: markerVariable move (max-dependencies).
+Done: fmt:fix (no changes) and bun run check exit 0 on 6e743ae; engine-runtime and blender-cli at 100% on every measure; tarball packs @benfeather/blender-cli and its test passes. Next: none, report. Tried and failed: none further.
