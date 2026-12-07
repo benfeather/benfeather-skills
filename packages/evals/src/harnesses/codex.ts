@@ -1,0 +1,24 @@
+import type { Harness } from '../harness.ts'
+
+/** Turns off the skills Codex bundles, so the condition's are the only ones. */
+const CONFIG_TOML = `check_for_update_on_startup = false
+
+[skills.bundled]
+enabled = false
+`
+
+/** The Codex CLI, driven through `codex exec`. */
+export const codex: Harness = {
+  name: 'codex',
+  models: { fast: 'gpt-6-luna', standard: 'gpt-6.1-terra', deep: 'gpt-6.2-sol' },
+  home: {
+    configVar: 'CODEX_HOME',
+    configDir: '.codex',
+    // Codex reads `$HOME/.agents/skills` whatever CODEX_HOME says; `$CODEX_HOME/skills` is deprecated.
+    skillsDir: '.agents/skills',
+    instructionsFile: '.codex/AGENTS.md',
+    files: { '.codex/config.toml': CONFIG_TOML },
+  },
+  // A ChatGPT login lives in `$CODEX_HOME/auth.json`, which a sandbox never holds.
+  credentialVars: ['CODEX_API_KEY', 'CODEX_ACCESS_TOKEN'],
+}
