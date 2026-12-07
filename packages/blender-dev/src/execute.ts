@@ -11,11 +11,13 @@ import { pythonDir } from './blender.ts'
 import { check } from './checks.ts'
 import { runBlender, type RunReport, type RunRequest } from './runs.ts'
 
-/** Where a command runs: the caller's folder and environment, and what cancels it. */
+/** Where a command runs: the caller's folder, environment and OS, and what cancels it. */
 export interface Session {
   readonly cwd: string
   readonly env: Readonly<Record<string, string | undefined>>
   readonly signal: AbortSignal
+  /** The OS, which picks GUI Blender's display: this process's unless given. */
+  readonly platform?: NodeJS.Platform
 }
 
 /** A Blender run's default timeout, in seconds: a long bake's. */

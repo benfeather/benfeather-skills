@@ -294,7 +294,7 @@ function startOn(session: Readonly<Session>, ws: Workspace, options: Readonly<Gu
   const { port } = options
   const blender = findBlender(session.env)
   // Xvfb is Linux's: elsewhere Blender opens on the login session's own display.
-  const nativeDisplay = process.platform !== 'linux'
+  const nativeDisplay = (session.platform ?? process.platform) !== 'linux'
   if (!nativeDisplay) requireXvfb(session.env)
   const dir = join(ws.state, 'gui')
   mkdirSync(dir, { recursive: true })
