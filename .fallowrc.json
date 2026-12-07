@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/fallow/schema.json",
   "health": {
-    "coverage": "packages/skill-lint/.tmp/coverage",
+    "coverage": ".tmp/coverage/coverage-final.json",
     "maxCyclomatic": 12,
     "maxCognitive": 12,
     "maxCrap": 20,
