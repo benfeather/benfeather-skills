@@ -3,6 +3,7 @@
 Done: protocol 1 on every shared record (src/protocol.ts: `stamped` on write via holdRecord and newOwner; `assertProtocol` on read in readRecord, liveAdmission, readOwner, gameOpen; PROTOCOL_MISMATCH names both protocols and `bun update --latest @benfeather/godot-dev @benfeather/blender-dev`). State at ${XDG_STATE_HOME:-~/.local/state}/engine-runtime or ENGINE_RUNTIME_STATE_DIR. DEV_RUNTIME_* -> ENGINE_RUNTIME_*, GODOT_DEV_SLOTS_DIR -> ENGINE_RUNTIME_STATE_DIR. READMEs updated. `bun run check` exit 0. Next: none. Tried and failed: none.
 
 Decisions:
+
 - JSON that is no object (null, a list) is no record: left to the reader's leniency, not refused (memory-admission test keeps them ignored). An object without `protocol` is refused.
 - Game-open record `playing` is now JSON {protocol, pid, identity}; no writer exists in this repo, so the format is documented in engine-runtime's README. Unparseable text (the old "pid identity" form) reads as no game open.
 - A refused record is never reaped or taken over (reap and mutex throw before removing).
