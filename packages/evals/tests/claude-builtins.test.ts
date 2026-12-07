@@ -37,7 +37,7 @@ async function loadedUnder(
   name: string,
 ): Promise<ReturnType<typeof parseClaudeBuiltins>> {
   const parentEnv = { PATH: Bun.env['PATH'], TMPDIR: Bun.env['TMPDIR'] }
-  const files = await settleFiles(claude, parentEnv, spawnExec)
+  const files = await settleFiles(claude, condition.skills, parentEnv, spawnExec)
   const sandbox = await buildSandbox({
     files,
     condition,

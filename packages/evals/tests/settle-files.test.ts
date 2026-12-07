@@ -32,11 +32,11 @@ const probing: Harness = {
 
 describe('settleFiles', () => {
   it('keeps the harness’s fixed files when it has no settle probe', async () => {
-    expect(await settleFiles(codex, PARENT_ENV, spawnExec)).toBe(codex.home.files)
+    expect(await settleFiles(codex, [], PARENT_ENV, spawnExec)).toBe(codex.home.files)
   })
 
   it('probes in a scratch HOME holding only the fixed files, with no credential, removed afterwards', async () => {
-    const files = await settleFiles(probing, PARENT_ENV, spawnExec)
+    const files = await settleFiles(probing, [], PARENT_ENV, spawnExec)
     const report = files['probe.txt'] ?? ''
     const [scratch = ''] = report.split('\n')
     expect(scratch).not.toBe(PARENT_ENV.HOME)
@@ -52,7 +52,7 @@ describe('claude.settle', () => {
   it('turns off each plugin and skill the probe reports', async () => {
     const stdout = await readFile(BUILTINS_TRANSCRIPT, 'utf8')
     const probe: Probe = async () => ({ exitCode: 1, stdout, stderr: '' })
-    const files = (await claude.settle?.(probe)) ?? {}
+    const files = (await claude.settle?.(probe, ['shell-style'])) ?? {}
     expect(JSON.parse(files['.claude/settings.json'] ?? '')).toEqual({
       disableBundledSkills: true,
       enabledPlugins: {
@@ -66,9 +66,18 @@ describe('claude.settle', () => {
     })
   })
 
+  it('refuses a condition skill named like a builtin it would turn off', async () => {
+    const stdout = await readFile(BUILTINS_TRANSCRIPT, 'utf8')
+    const probe: Probe = async () => ({ exitCode: 1, stdout, stderr: '' })
+    await expect(claude.settle?.(probe, ['shell-style', 'doctor'])).rejects.toMatchObject({
+      reason: 'bad-condition',
+      message: expect.stringMatching(/: doctor$/u),
+    })
+  })
+
   it('fails with a command error when the probe prints no init event', async () => {
     const probe: Probe = async () => ({ exitCode: 127, stdout: '', stderr: 'claude: not found\n' })
-    await expect(claude.settle?.(probe)).rejects.toMatchObject({
+    await expect(claude.settle?.(probe, [])).rejects.toMatchObject({
       reason: 'command-failed',
       message: expect.stringContaining('claude: not found'),
     })

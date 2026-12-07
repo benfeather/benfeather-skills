@@ -115,12 +115,15 @@ async function writeHomeFiles(home: string, files: HomeFiles): Promise<void> {
  * CLI reports loading there is its own.
  *
  * @param harness - The harness.
+ * @param skills - The condition's skills, which must stay on.
  * @param parentEnv - The environment the harness would otherwise inherit.
  * @param exec - Runs the probe.
  * @returns The fixed files a sandbox gets; `home.files` when the harness has no `settle`.
+ * @throws EvalsError `bad-condition` when the defaults can't be switched off without one of the skills.
  */
 export async function settleFiles(
   harness: Harness,
+  skills: readonly string[],
   parentEnv: SandboxRequest['parentEnv'],
   exec: Exec,
 ): Promise<HomeFiles> {
@@ -135,8 +138,9 @@ export async function settleFiles(
       HOME: home,
       [layout.configVar]: join(home, layout.configDir),
     }
-    return await harness.settle((command) =>
-      exec(command, { cwd: home, env, timeoutMs: PROBE_TIMEOUT_MS }),
+    return await harness.settle(
+      (command) => exec(command, { cwd: home, env, timeoutMs: PROBE_TIMEOUT_MS }),
+      skills,
     )
   } finally {
     await rm(home, { recursive: true, force: true })

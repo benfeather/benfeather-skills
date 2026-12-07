@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import type { Effort, Harness, Tier } from './harness.ts'
-import { assertOnlyConditionSkills, type Condition } from './load-condition.ts'
+import { assertSawCondition, type Condition } from './load-condition.ts'
 import type { Fixture } from './load-fixture.ts'
 import { registrationOf } from './registration.ts'
 import { type AgentContext, runAgent } from './run-agent.ts'
@@ -31,7 +31,8 @@ export interface RunRequest {
  * @param context - Commands, clock and parent environment.
  * @returns The run folder (`<runsDir>/<fixture>/<startedAt>-<harness>-<condition>`) and what it holds.
  * @throws EvalsError when there is no credential, git fails, or the agent saw skills its condition
- * doesn't hold (`stray-skills`); an agent that fails is recorded, not thrown.
+ * doesn't hold (`stray-skills`) or didn't see one it does (`missing-skills`); an agent that fails
+ * is recorded, not thrown.
  */
 export async function runFixture(
   request: RunRequest,
@@ -56,7 +57,7 @@ export async function runFixture(
       },
       context,
     )
-    assertOnlyConditionSkills(condition, transcript.visibleSkills)
+    assertSawCondition(condition, transcript.visibleSkills)
     const run: Run = {
       record: {
         fixture: fixture.name,

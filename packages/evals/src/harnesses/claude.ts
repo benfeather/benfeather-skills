@@ -67,12 +67,18 @@ function command(request: AgentRequest): readonly string[] {
 /**
  * Asks Claude Code which plugins and skills it loads with only the base settings, and turns
  * each one off. Without a login the CLI prints its init event and stops before calling a model.
+ * `skillOverrides` goes by name, so it refuses a condition skill named like a builtin.
  *
  * @param probe - Runs a command in a scratch HOME holding the base settings.
+ * @param skills - The condition's skills.
  * @returns The fixed files, with the builtins off.
- * @throws EvalsError `command-failed` when the CLI prints no init event.
+ * @throws EvalsError `command-failed` when the CLI prints no init event, `bad-condition` when a
+ *   condition skill shares a builtin's name.
  */
-async function settle(probe: Probe): Promise<Readonly<Record<string, string>>> {
+async function settle(
+  probe: Probe,
+  skills: readonly string[],
+): Promise<Readonly<Record<string, string>>> {
   const result = await probe(
     command({ prompt: 'Reply with OK.', model: MODELS.fast, effort: 'low' }),
   )
@@ -81,6 +87,13 @@ async function settle(probe: Probe): Promise<Readonly<Record<string, string>>> {
     throw new EvalsError(
       'command-failed',
       `claude printed no init event (exit ${result.exitCode}): ${result.stderr.trim()}`,
+    )
+  }
+  const shadowed = builtins.skills.filter((name) => skills.includes(name))
+  if (shadowed.length > 0) {
+    throw new EvalsError(
+      'bad-condition',
+      `turning off Claude Code’s builtin skills by name would turn off the condition’s: ${shadowed.join(', ')}`,
     )
   }
   return { [SETTINGS_FILE]: settingsJson(builtinsOffSettings(builtins)) }

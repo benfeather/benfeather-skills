@@ -42,21 +42,32 @@ export async function loadCondition(dir: string): Promise<Condition> {
 }
 
 /**
- * Refuses a run that saw skills its condition doesn't hold, such as ones the harness ships: its
- * verdict would not be the condition's.
+ * Refuses a run that didn't see exactly its condition's skills: a skill it doesn't hold, such as
+ * one the harness ships, or one of its own the harness didn't load. Either way the verdict would
+ * not be the condition's.
  *
  * @param condition - The condition the run was under.
  * @param visibleSkills - The skills the harness reported loading, or null when it doesn't say.
- * @throws EvalsError `stray-skills` naming the skills the condition doesn't hold.
+ * @throws EvalsError `stray-skills` naming the skills the condition doesn't hold, or
+ *   `missing-skills` naming the condition's skills the run didn't see.
  */
-export function assertOnlyConditionSkills(
+export function assertSawCondition(
   condition: Condition,
   visibleSkills: readonly string[] | null,
 ): void {
-  const stray = (visibleSkills ?? []).filter((skill) => !condition.skills.includes(skill))
-  if (stray.length === 0) return
-  throw new EvalsError(
-    'stray-skills',
-    `the ${condition.name} run saw skills its condition doesn’t hold: ${stray.join(', ')}`,
-  )
+  if (visibleSkills === null) return
+  const stray = visibleSkills.filter((skill) => !condition.skills.includes(skill))
+  if (stray.length > 0) {
+    throw new EvalsError(
+      'stray-skills',
+      `the ${condition.name} run saw skills its condition doesn’t hold: ${stray.join(', ')}`,
+    )
+  }
+  const missing = condition.skills.filter((skill) => !visibleSkills.includes(skill))
+  if (missing.length > 0) {
+    throw new EvalsError(
+      'missing-skills',
+      `the ${condition.name} run didn’t see its condition’s skills: ${missing.join(', ')}`,
+    )
+  }
 }
