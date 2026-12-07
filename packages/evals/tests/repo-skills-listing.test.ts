@@ -31,10 +31,10 @@ afterAll(async () => {
   await rm(root, { recursive: true, force: true })
 })
 
-describe.each(CASES.filter(({ harness }) => Bun.which(harness) !== null))(
+describe.each(CASES)(
   'the installed $harness’s skills listing in a repo shipping $dir',
   ({ harness: name, dir }) => {
-    it(
+    it.skipIf(Bun.which(name) === null)(
       'names the repo’s skill beside the condition’s, before any agent starts',
       async () => {
         const harness = HARNESSES.get(name)!
