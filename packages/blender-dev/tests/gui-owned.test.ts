@@ -1,3 +1,4 @@
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -6,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { disown, lockPort, own, ownedAll, ownedOn } from '../src/gui-owned.ts'
 import { freePort, ownedRecord } from './fake.ts'
 
-const env = process.env
+const env = ownEnv()
 
 /** The pid of a process that has exited. */
 function exited(): number {

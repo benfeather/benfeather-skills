@@ -16,6 +16,7 @@ const parents: Bun.Subprocess[] = []
 afterEach(async () => {
   for (const parent of parents.splice(0)) {
     parent.kill('SIGKILL')
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
     await parent.exited
   }
   for (const path of pidFiles.splice(0))

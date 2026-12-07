@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
 
 import { gitPlace } from '../src/index.ts'
+import { ownEnv } from '../src/own-env.ts'
 import { plainFolder, repo } from '../src/testing.ts'
 
 it("a repository's root is its own git root and main copy", () => {
@@ -57,7 +58,7 @@ it('a git that names the checkout but answers nothing else places the folder as 
   const stand = '#!/bin/sh\n[ "$*" = "rev-parse --show-toplevel" ] && pwd && exit 0\nexit 1\n'
   writeFileSync(join(bin, 'git'), stand)
   chmodSync(join(bin, 'git'), 0o755)
-  vi.stubEnv('PATH', `${bin}:${process.env['PATH'] ?? ''}`)
+  vi.stubEnv('PATH', `${bin}:${ownEnv()['PATH'] ?? ''}`)
   try {
     expect(gitPlace(root)).toEqual({
       gitRoot: root,

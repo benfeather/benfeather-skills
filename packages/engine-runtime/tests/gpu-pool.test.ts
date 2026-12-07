@@ -1,16 +1,15 @@
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { parseCardMemory } from '../src/gpu-card.ts'
 import { gpuSize, reserveVramBytes, runVramBytes } from '../src/gpu-pool.ts'
-import { gpuPool, poolStatus, poolsRoot, type Caller } from '../src/index.ts'
+import { gpuPool, ownEnv, poolStatus, poolsRoot, readJson, type Caller } from '../src/index.ts'
 import { processIdentity } from '../src/process-identity.ts'
 import type { SlotHolder } from '../src/slot-holder.ts'
 import { caller, hold, type Holding } from './admission-support.ts'
 import { checkout, until } from './fixtures.ts'
-import './pools.ts'
 
 const mib = 2 ** 20
 const closing: (() => void)[] = []
@@ -48,7 +47,7 @@ function olderHolder(slots: number, folder: 'holders' | 'waiting' = 'holders'): 
 /** A root caller sizing the GPU lease by the process's GODOT_DEV_GPU_SLOTS, waiting `waitMs`. */
 const root = (waitMs: number): Caller => ({
   ...caller({ rest: { waitMs } }),
-  env: { ...process.env },
+  env: { ...ownEnv() },
 })
 
 /** A turn on the GPU for `operation`, held until released: the whole lease when timed. */
@@ -153,7 +152,7 @@ it("a timed run's record holds the whole lease for a launch that sizes it otherw
   await timed.ready
   const holders = join(gpuPool().directory, 'holders')
   const [file] = readdirSync(holders)
-  const written = JSON.parse(readFileSync(join(holders, String(file)), 'utf8')) as SlotHolder
+  const written = readJson<SlotHolder>(join(holders, String(file)))
   // An older build counts slots alone: 3 fill its lease of 2.
   expect(written).toMatchObject({ slots: 3, of: 3 })
   vi.stubEnv('GODOT_DEV_GPU_SLOTS', '5')
@@ -179,6 +178,7 @@ it("an older build's picture takes one slot of a larger lease, so three more dra
   // One at a time: a launch that may not wait may not wait for another's lock either.
   for (let picture = 0; picture < 3; picture += 1) {
     const grant = tryPicture(ws)
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time, as the comment above says
     await grant.ready
     grants.push(grant)
   }
@@ -195,6 +195,7 @@ it("a launch sized 3 queues behind an older build's waiter rather than take the 
   olderHolder(1, 'waiting')
   // A slot of 3 is free beside the waiter's, but by the waiter's count of 2 one more holder fills it.
   for (let round = 0; round < 4; round += 1)
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time, as the comment above says
     await expect(tryPicture(ws).ready).rejects.toMatchObject({ code: 'RESOURCE_BUSY' })
   expect(poolStatus(gpuPool()).held).toBe(1)
   await held.release()

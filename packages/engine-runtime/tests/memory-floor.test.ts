@@ -80,7 +80,7 @@ it('a launch under the floor waits for memory to free, its job marked waiting fo
   expect(held.waitedMs).toBeGreaterThanOrEqual(slept())
   expect(seen.length).toBeGreaterThan(0)
   expect(seen.every((w) => w?.floor?.floorGB === floor.floorGB)).toBe(true)
-  const said = describeWait(ws, repositoryPool(ws), seen[0] as NonNullable<(typeof seen)[0]>)
+  const said = describeWait(ws, repositoryPool(ws), seen[0]!)
   expect(said).toContain(floor.setting)
   expect(said).toMatch(/GB available/u)
   expect(job.record.waiting).toBeUndefined()

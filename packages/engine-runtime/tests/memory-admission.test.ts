@@ -14,6 +14,7 @@ import {
   type Engine,
 } from '../src/index.ts'
 import { gib } from '../src/memory.ts'
+import { ownEnv } from '../src/own-env.ts'
 import { processRecord } from '../src/process-record.ts'
 import type { SlotHolder } from '../src/slot-holder.ts'
 import { caller, headless, hold, rootRun } from './admission-support.ts'
@@ -22,10 +23,10 @@ import { checkout, until } from './fixtures.ts'
 const closing: (() => void)[] = []
 beforeEach(() => {
   // The incident's host: 30.5 GB of RAM less the 4 GB reserve.
-  process.env['GODOT_DEV_MEMORY_BUDGET_GB'] = '26.5'
+  ownEnv()['GODOT_DEV_MEMORY_BUDGET_GB'] = '26.5'
 })
 afterEach(() => {
-  delete process.env['GODOT_DEV_MEMORY_BUDGET_GB']
+  delete ownEnv()['GODOT_DEV_MEMORY_BUDGET_GB']
   vi.restoreAllMocks()
   for (const close of closing.splice(0)) close()
 })
@@ -40,7 +41,7 @@ function repo(name?: string) {
 /** A root caller with the process's budget as it stands, slots to spare, waiting `waitMs`. */
 const root = (waitMs = 60_000): Caller => ({
   ...caller({ rest: { waitMs } }),
-  env: { ...process.env, GODOT_DEV_SLOTS: '16', GODOT_DEV_GPU_SLOTS: '2' },
+  env: { ...ownEnv(), GODOT_DEV_SLOTS: '16', GODOT_DEV_GPU_SLOTS: '2' },
 })
 
 /** `copies` engines claiming `gb` each. */
@@ -56,7 +57,9 @@ const tryClaim = (ws: ReturnType<typeof repo>, gb: number) =>
   hold(ws, rootRun('test', engines(gb), root(0)))
 
 /** A holder record of the memory pool, written as another process would. */
-function writeHolder(record: Partial<SlotHolder> & Pick<SlotHolder, 'pid' | 'identity'>) {
+function writeHolder(
+  record: { readonly [K in keyof SlotHolder]?: unknown } & Pick<SlotHolder, 'pid' | 'identity'>,
+) {
   const holders = join(memoryPool().directory, 'holders')
   mkdirSync(holders, { recursive: true })
   const full = { token: 'other', covers: 0, operation: 'engine run', checkout: '/elsewhere' }
@@ -124,7 +127,7 @@ it("a dead holder's memory is free at the next try", async () => {
 
 it('a live holder with a malformed amount holds the whole budget, and doctor shows it', async () => {
   const ws = repo()
-  writeHolder({ ...processRecord(process.pid), slots: 'lots' as unknown as number })
+  writeHolder({ ...processRecord(process.pid), slots: 'lots' })
   await expect(tryClaim(ws, 1).ready).rejects.toMatchObject({ code: 'RESOURCE_BUSY' })
   expect(poolReport(ws, memoryPool())).toMatchObject({
     held: memoryPool().size,
@@ -160,7 +163,7 @@ it('a claim over the whole budget takes all of it, with a note, and runs alone',
 
 it('a budget of 0 turns admission off: a run claims no memory, its record saying so', async () => {
   const ws = repo()
-  process.env['GODOT_DEV_MEMORY_BUDGET_GB'] = '0'
+  ownEnv()['GODOT_DEV_MEMORY_BUDGET_GB'] = '0'
   const run = claim(ws, 6)
   await run.ready
   expect(poolStatus(memoryPool()).holders).toMatchObject([
@@ -191,10 +194,10 @@ it('strict FIFO: once memory frees, a new claim that fits waits for the queued h
 
 it("a caller without a budget of its own judges the pool by its live holders' budget", async () => {
   const ws = repo()
-  process.env['GODOT_DEV_MEMORY_BUDGET_GB'] = '16'
+  ownEnv()['GODOT_DEV_MEMORY_BUDGET_GB'] = '16'
   const held = claim(ws, 16, 'scenario run')
   await held.ready
-  delete process.env['GODOT_DEV_MEMORY_BUDGET_GB']
+  delete ownEnv()['GODOT_DEV_MEMORY_BUDGET_GB']
   expect(memoryPool().size).toBe(16 * gib)
   await expect(tryClaim(ws, 6).ready).rejects.toMatchObject({ code: 'RESOURCE_BUSY' })
   await held.release()
@@ -202,10 +205,10 @@ it("a caller without a budget of its own judges the pool by its live holders' bu
 
 it('a caller whose budget differs from the live holders’ fails BUDGET_CONFLICT', async () => {
   const ws = repo()
-  process.env['GODOT_DEV_MEMORY_BUDGET_GB'] = '16'
+  ownEnv()['GODOT_DEV_MEMORY_BUDGET_GB'] = '16'
   const held = claim(ws, 6, 'scenario run')
   await held.ready
-  process.env['GODOT_DEV_MEMORY_BUDGET_GB'] = '26.5'
+  ownEnv()['GODOT_DEV_MEMORY_BUDGET_GB'] = '26.5'
   await expect(tryClaim(ws, 6).ready).rejects.toMatchObject({
     code: 'BUDGET_CONFLICT',
     message: /16 GB.*26\.5 GB|26\.5 GB.*16 GB/u,
@@ -218,7 +221,7 @@ it('a caller whose budget differs from the live holders’ fails BUDGET_CONFLICT
 
 it('a budget that is not a finite number of gigabytes of at least 0 is refused', () => {
   for (const value of ['Infinity', '-1', 'lots']) {
-    process.env['GODOT_DEV_MEMORY_BUDGET_GB'] = value
+    ownEnv()['GODOT_DEV_MEMORY_BUDGET_GB'] = value
     expect(() => memoryPool()).toThrow(expect.objectContaining({ code: 'INVALID_ARGUMENT' }))
   }
 })
@@ -236,7 +239,7 @@ it('a record that is valid JSON but no record is ignored, not thrown on', async 
 
 it('a live holder whose record lacks its amount entirely still holds the whole budget', async () => {
   const ws = repo()
-  writeHolder({ ...processRecord(process.pid), slots: undefined as unknown as number })
+  writeHolder({ ...processRecord(process.pid), slots: undefined })
   await expect(tryClaim(ws, 1).ready).rejects.toMatchObject({ code: 'RESOURCE_BUSY' })
 })
 
@@ -289,6 +292,7 @@ it("the player's launch passes a full pool and its queue at once, and counts aga
   expect(poolStatus(memoryPool()).held).toBe(28 * gib)
   expect(queued.granted()).toBe(false)
   await play.release()
+  // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
   for (const h of held) await h.release()
   await queued.ready
   await queued.release()

@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, assert, expect, it, vi } from 'vitest'
 
 import {
   Job,
@@ -126,8 +126,8 @@ it('a foreground launch fails RESOURCE_BUSY at its limit, naming the holders, an
   expect(secondsLeft(notices('bounded')[0])).toBeGreaterThan(0)
   later(61_000)
   const error = await outcome
-  expect(error).toBeInstanceOf(ToolError)
-  const { code, message } = error as ToolError
+  assert(error instanceof ToolError)
+  const { code, message } = error
   expect(code).toBe('RESOURCE_BUSY')
   expect(message).toContain(`scenario run (pid ${String(process.pid)}, since`)
   expect(message).toContain(slotWaitVariable)
@@ -176,8 +176,8 @@ it('a foreground launch whose queue keeps moving gives up at its cap, naming job
   later(151_000)
   const error = await outcome
   expect(error).toMatchObject({ code: 'RESOURCE_BUSY' })
-  expect((error as ToolError).message).toContain('however the queue moves')
-  expect((error as ToolError).message).toContain('job start')
+  expect(error).toHaveProperty('message', expect.stringContaining('however the queue moves'))
+  expect(error).toHaveProperty('message', expect.stringContaining('job start'))
   expect(poolStatus(pool).waiting).toEqual([])
   await second.release()
 })
@@ -230,7 +230,7 @@ it('a launch waits for the admission lock no later than its deadline', async () 
   ])
   releaseLock(lock, owner.token)
   expect(outcome).toMatchObject({ code: 'RESOURCE_BUSY' })
-  expect((outcome as ToolError).message).toContain('stuck admission')
+  expect(outcome).toHaveProperty('message', expect.stringContaining('stuck admission'))
   expect(performance.now() - start).toBeLessThan(500)
 })
 

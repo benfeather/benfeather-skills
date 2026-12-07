@@ -15,6 +15,7 @@ import {
   type Workspace,
 } from '../src/index.ts'
 import { gib } from '../src/memory.ts'
+import { ownEnv } from '../src/own-env.ts'
 import { fakeMachine, heldLaunch, type FakeMachineOptions } from '../src/testing.ts'
 import { checkout } from './fixtures.ts'
 
@@ -24,7 +25,7 @@ afterEach(() => {
 })
 
 /** The test's own pools folder (tests/pools.ts makes one a test). */
-export const pools = (): string => process.env['GODOT_DEV_SLOTS_DIR'] ?? ''
+export const pools = (): string => ownEnv()['GODOT_DEV_SLOTS_DIR'] ?? ''
 
 /** A scratch checkout, removed after the test. */
 export function scratch(): Workspace {
@@ -45,7 +46,7 @@ const floor = { floorGB: 1, setting: 'engine.memoryFloorGB', advice: 'See doctor
  */
 export function caller(
   options: Readonly<{
-    env?: Readonly<Record<string, string>>
+    env?: Readonly<Record<string, string | undefined>>
     rest?: Partial<Omit<Caller, 'env' | 'machine'>>
     machine?: Omit<FakeMachineOptions, 'pools'>
   }> = {},

@@ -1,9 +1,10 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { cancelJob, Job } from '../src/index.ts'
+import { readJson } from '../src/json-file.ts'
 import { processRecord } from '../src/process-record.ts'
 import { checkout } from './fixtures.ts'
 import { elsewhere } from './foreign-job.ts'
@@ -30,7 +31,7 @@ function dedicatedJob() {
   const job = new Job(ws, 'render', {})
   job.finish('passed', null)
   const path = join(job.directory, 'job.json')
-  const record = JSON.parse(readFileSync(path, 'utf8')) as object
+  const record = readJson<object>(path)
   const owner = { ...processRecord(worker.pid), dedicated: true }
   writeFileSync(path, JSON.stringify({ ...record, ...owner, state: 'running', finishedAt: null }))
   return { ws, id: job.record.id, worker }

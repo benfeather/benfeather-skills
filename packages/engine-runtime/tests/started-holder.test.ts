@@ -1,12 +1,13 @@
 // A started holder (an editor, Blender's GUI) as a reader in another pid namespace
 // sees it once the tool that admitted it has stopped beating its records: live while it runs, and
 // given back once it exits.
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
 import { admit, poolDirectory, type Run, type Workspace } from '../src/index.ts'
+import { readJson } from '../src/json-file.ts'
 import { reap } from '../src/reap.ts'
 import { caller, headless, pools, scratch } from './admission-support.ts'
 import { elsewhere, staleLater } from './foreign-job.ts'
@@ -15,6 +16,7 @@ const games: Bun.Subprocess[] = []
 afterEach(async () => {
   for (const game of games.splice(0)) {
     game.kill()
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
     await game.exited
   }
 })
@@ -48,7 +50,7 @@ const recordFiles = (ws: Workspace): string[] =>
 /** Rewrites each record as a process in another pid namespace recorded it, whose pid none sees. */
 function seenFromElsewhere(files: readonly string[]): void {
   for (const file of files) {
-    const record = JSON.parse(readFileSync(file, 'utf8')) as object
+    const record = readJson<object>(file)
     writeFileSync(file, JSON.stringify({ ...record, namespace: elsewhere }))
   }
 }

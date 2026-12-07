@@ -3,8 +3,12 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { fakeBlender, freePort } from './fake.ts'
+
+/** A started job's printed result, which names the job. */
+const jobStarted = z.object({ data: z.object({ jobId: z.string() }) })
 
 /** This package's folder, which `bun pm pack` packs unless PACKED_TARBALL names a tarball packed already. */
 const PACKAGE = join(import.meta.dirname, '..')
@@ -131,7 +135,7 @@ describe('the packed tarball, installed in a project outside this repo', () => {
   it("runs a job in the bundle's job worker", async () => {
     const started = await blenderDev('job', 'start', 'run', 'job.py')
     expect(started).toMatchObject({ exitCode: 0, result: { data: { jobId: expect.any(String) } } })
-    const { data } = started.result as { data: { jobId: string } }
+    const { data } = jobStarted.parse(started.result)
     const settled = await blenderDev('job', 'wait', data.jobId, '--timeout', '20')
     expect(settled.result).toMatchObject({ ok: true, data: { state: 'passed' } })
   })

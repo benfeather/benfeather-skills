@@ -2,6 +2,7 @@
 // the machine's nor another test's.
 import { afterAll, afterEach, beforeEach, vi } from 'vitest'
 
+import { ownEnv } from '../src/own-env.ts'
 import type * as Namespace from '../src/pid-namespace.ts'
 import { isolateTests } from '../src/testing.ts'
 
@@ -13,10 +14,10 @@ vi.mock('../src/pid-namespace.ts', async (original) => {
   return { ...actual, pidNamespace: () => actual.pidNamespace() || '0:0' }
 })
 
-delete process.env['DEV_RUNTIME_ADMISSION']
-delete process.env['GODOT_DEV_SLOTS']
+delete ownEnv()['DEV_RUNTIME_ADMISSION']
+delete ownEnv()['GODOT_DEV_SLOTS']
 // The GPU lease at its size before #230, so no test reads the card.
-process.env['GODOT_DEV_GPU_SLOTS'] = '2'
+ownEnv()['GODOT_DEV_GPU_SLOTS'] = '2'
 
 const isolation = isolateTests('engine-runtime', ['GODOT_DEV_SLOTS_DIR'])
 beforeEach(isolation.fresh)

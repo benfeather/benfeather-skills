@@ -72,7 +72,9 @@ it('leaves a run to the watchdog where systemd gives no scope, or is not there o
     ['linux', {}],
     ['darwin', systemd('exit 0')],
   ] as const) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each case loads the module afresh, which resets the last case's
     const memory = await fresh()
+    // oxlint-disable-next-line eslint/no-await-in-loop -- onPlatform swaps the platform for one call at a time
     expect(await onPlatform(platform, () => memory.scopeSupport(env))).toBe('watchdog only')
     expect(memory.memoryScope(['godot'], limit, env)).toEqual(['godot'])
   }

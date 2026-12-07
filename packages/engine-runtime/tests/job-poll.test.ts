@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
-import { beatStamp, type BeatStamp } from '../src/beat-stamp.ts'
+import { beatStamp } from '../src/beat-stamp.ts'
 import { heartbeatTiming } from '../src/heartbeat.ts'
 import { jobHeartbeat } from '../src/job-heartbeat.ts'
 import { jobPoll } from '../src/job-poll.ts'
@@ -21,7 +21,7 @@ it.skipIf(process.platform !== 'linux')(
     const directory = mkdtempSync(join(tmpdir(), 'job-poll-'))
     made.push(directory)
     jobPoll(directory, '')
-    const now = beatStamp() as BeatStamp
+    const now = beatStamp()!
     const later = { ...now, monotonicMs: now.monotonicMs + heartbeatTiming.staleMs + 1 }
     expect(staleOnSight(jobHeartbeat(directory), { now: () => now })).toBe(false)
     expect(staleOnSight(jobHeartbeat(directory), { now: () => later })).toBe(true)

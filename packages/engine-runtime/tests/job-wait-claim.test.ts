@@ -4,14 +4,15 @@ import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 
 import { admit, settledJob, type JobRecord } from '../src/index.ts'
+import { ownEnv } from '../src/own-env.ts'
 import { processRecord } from '../src/process-record.ts'
 import { caller, headless } from './admission-support.ts'
 import { checkout } from './fixtures.ts'
 
 const closing: (() => void)[] = []
-const saved = { ...process.env }
+const saved = { ...ownEnv() }
 afterEach(() => {
-  for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key]
+  for (const key of Object.keys(ownEnv())) if (!(key in saved)) delete ownEnv()[key]
   for (const close of closing.splice(0)) close()
 })
 
@@ -48,7 +49,7 @@ function insideClaim<T>(ws: ReturnType<typeof withJob>, wait: () => Promise<T>):
     engines: [headless()],
   } as const
   return admit(ws, { ...run, inside: caller() }, (held) => {
-    Object.assign(process.env, held.env)
+    Object.assign(ownEnv(), held.env)
     return wait()
   })
 }

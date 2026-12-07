@@ -32,6 +32,7 @@ it("stamps a beat with this boot and CLOCK_MONOTONIC, and with nothing where the
     [null, 5, ''],
     ['b', null, ''],
   ] as const) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each case loads the module afresh, which resets the last case's
     const { stampText } = await freshLoad(() => {
       vi.doMock('../src/libc-clock.ts', () => ({ clockMs: () => monotonic }))
       vi.doMock('node:fs', async (original) => ({

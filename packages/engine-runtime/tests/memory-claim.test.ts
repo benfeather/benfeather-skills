@@ -3,16 +3,17 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { memoryPool, poolReport, poolStatus, type Engine } from '../src/index.ts'
 import { gib } from '../src/memory.ts'
+import { ownEnv } from '../src/own-env.ts'
 import { caller, hold, rootRun } from './admission-support.ts'
 import { checkout, until } from './fixtures.ts'
 
 const made = checkout()
 beforeEach(() => {
   // The issue's host: 30.5 GB of RAM less the 4 GB reserve.
-  process.env['GODOT_DEV_MEMORY_BUDGET_GB'] = '26.5'
+  ownEnv()['GODOT_DEV_MEMORY_BUDGET_GB'] = '26.5'
 })
 afterEach(() => {
-  delete process.env['GODOT_DEV_MEMORY_BUDGET_GB']
+  delete ownEnv()['GODOT_DEV_MEMORY_BUDGET_GB']
   vi.restoreAllMocks()
   made.close()
 })

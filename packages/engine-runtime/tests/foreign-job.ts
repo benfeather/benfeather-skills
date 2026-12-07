@@ -1,5 +1,5 @@
 // A job as a run in another pid namespace (a sandbox, or a run escalated out of one) records it.
-import { readFileSync, utimesSync, writeFileSync } from 'node:fs'
+import { utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { vi } from 'vitest'
@@ -8,6 +8,7 @@ import { beatStamp } from '../src/beat-stamp.ts'
 import { heartbeatTiming } from '../src/heartbeat.ts'
 import { Job, type Workspace } from '../src/index.ts'
 import { jobHeartbeat } from '../src/job-heartbeat.ts'
+import { readJson } from '../src/json-file.ts'
 
 /** A pid namespace other than this process's. */
 export const elsewhere = '0:1'
@@ -20,7 +21,7 @@ export function foreignJob(ws: Readonly<Workspace>): { id: string; directory: st
   const job = new Job(ws, 'render', {})
   job.finish('passed', null)
   const path = join(job.directory, 'job.json')
-  const record = JSON.parse(readFileSync(path, 'utf8')) as object
+  const record = readJson<object>(path)
   const owner = { pid: 2147483647, identity: 'absent', namespace: elsewhere }
   writeFileSync(path, JSON.stringify({ ...record, ...owner, state: 'running', finishedAt: null }))
   return { id: job.record.id, directory: job.directory }

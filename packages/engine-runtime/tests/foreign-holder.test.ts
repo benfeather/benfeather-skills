@@ -13,7 +13,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 
 import { heartbeatWatches } from '../src/heartbeat-watches.ts'
 import { heartbeatTiming } from '../src/heartbeat.ts'
-import { processIdentity, repositoryPool } from '../src/index.ts'
+import { processIdentity, readJson, repositoryPool } from '../src/index.ts'
 import { reap } from '../src/reap.ts'
 import { engineHeld } from './admission-support.ts'
 import { checkout } from './fixtures.ts'
@@ -69,8 +69,8 @@ describe('beating', () => {
     try {
       const [name] = readdirSync(join(slots.directory, 'holders'))
       const file = join(slots.directory, 'holders', String(name))
-      const record = JSON.parse(await Bun.file(file).text()) as { namespace?: string }
-      expect(record.namespace).toBeTruthy()
+      const record = readJson<{ namespace?: string }>(file)
+      expect(record.namespace).toMatch(/./u)
       const long = new Date(Date.now() - 10 * 60_000)
       utimesSync(file, long, long)
       vi.advanceTimersByTime(heartbeatTiming.beatMs)

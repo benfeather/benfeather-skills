@@ -54,16 +54,6 @@
         "jsdoc/require-param": "off",
         "jsdoc/require-returns": "off"
       }
-    },
-    {
-      "files": ["packages/engine-runtime/tests/**", "packages/blender-dev/tests/**"],
-      "rules": {
-        "eslint/no-await-in-loop": "off",
-        "import/no-unassigned-import": "off",
-        "node/no-process-env": "off",
-        "typescript/no-unsafe-type-assertion": "off",
-        "vitest/prefer-strict-boolean-matchers": "off"
-      }
     }
   ],
   "jsPlugins": [

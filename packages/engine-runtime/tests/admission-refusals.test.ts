@@ -3,7 +3,8 @@
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { expect, it } from 'vitest'
+import { assert, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import {
   admit,
@@ -136,13 +137,22 @@ const cases = {
   },
 } satisfies Record<RefusalCode, Readonly<{ busy: boolean; refuse: () => Promise<unknown> }>>
 
+/** The details every refusal carries: what it refused, who holds what it waits for, and what to do. */
+const refusalDetails = z.object({
+  refused: z.string(),
+  heldBy: z.array(z.unknown()),
+  instead: z.string(),
+})
+
 it.for(Object.entries(cases))(
   '%s names what to run instead, and when busy who holds it',
   async ([code, { busy, refuse }]) => {
     const error = await failureOf(refuse)
-    expect(error).toBeInstanceOf(ToolError)
-    const refusal = error as ToolError & {
-      details: { refused: string; heldBy: unknown[]; instead: string }
+    assert(error instanceof ToolError)
+    const refusal = {
+      code: error.code,
+      message: error.message,
+      details: refusalDetails.parse(error.details),
     }
     expect(refusal.code).toBe(code)
     expect(refusal.details.refused).not.toBe('')

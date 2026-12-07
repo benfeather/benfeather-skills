@@ -3,11 +3,13 @@
 // window on Xvfb and draws on the GPU, so it runs only on request:
 // `BLENDER_DEV_LIVE=1 bun run test tests/gui-live.test.ts`, with Blender and Xvfb on PATH.
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { findBlender } from '../src/blender.ts'
 import { execute, probe } from '../src/mcp.ts'
@@ -16,7 +18,7 @@ import { freePort } from './fake.ts'
 /** Whether Blender is found on this machine. */
 function hasBlender(): boolean {
   try {
-    findBlender(process.env)
+    findBlender(ownEnv())
     return true
   } catch {
     return false
@@ -24,7 +26,7 @@ function hasBlender(): boolean {
 }
 
 const live =
-  process.env['BLENDER_DEV_LIVE'] === '1' &&
+  ownEnv()['BLENDER_DEV_LIVE'] === '1' &&
   process.platform === 'linux' &&
   Bun.which('Xvfb') !== null &&
   hasBlender()
@@ -37,7 +39,7 @@ const cli = join(import.meta.dirname, '..', 'src', 'cli.ts')
  */
 function blenderDev(cwd: string, args: readonly string[]): unknown {
   const env: Record<string, string | undefined> = {
-    ...process.env,
+    ...ownEnv(),
     BLENDER_DEV_MEMORY_FLOOR_GB: '0',
     GODOT_DEV_SLOTS_DIR: undefined,
     XDG_CACHE_HOME: undefined,
@@ -55,7 +57,7 @@ describe.runIf(live)('a live GUI Blender', () => {
     try {
       const first = blenderDev(cwd, ['gui', '--port', port])
       expect(first).toMatchObject({ ok: true, data: { reused: false, owned: true } })
-      const pid = (first as { data: { pid: number } }).data.pid
+      const { pid } = z.object({ data: z.object({ pid: z.number() }) }).parse(first).data
 
       const add = `import bpy\nbpy.context.scene.collection.objects.link(bpy.data.objects.new("${marker}", None))\nresult = {}`
       expect(await execute(Number(port), add, 10_000)).toMatchObject({ kind: 'mcp' })

@@ -45,7 +45,7 @@ export async function startJob(
   session: Readonly<Session>,
   ws: Workspace,
   request: Readonly<JobRequest>,
-): Promise<unknown> {
+): Promise<{ jobId: string; next: string }> {
   const command = parseCommand(request.argv[0], request.argv.slice(1))
   if (command.kind !== 'run' && command.kind !== 'check')
     throw new ToolError('INVALID_ARGUMENT', 'job start runs run or a check, as sheet or selftest.')

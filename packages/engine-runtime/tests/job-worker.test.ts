@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { announceJob, Job, jobVariable, launchWorker, markerVariable } from '../src/index.ts'
+import { ownEnv } from '../src/own-env.ts'
 import { steppedClock } from '../src/testing.ts'
 import { checkout } from './fixtures.ts'
 
@@ -18,7 +19,7 @@ function launch(body: string) {
   closing.push(close)
   const script = join(ws.root, 'worker.ts')
   writeFileSync(script, `const [request, marker] = process.argv.slice(2)\n${body}\n`)
-  return launchWorker({ ws, script, request: { operation: 'sheet' }, env: process.env })
+  return launchWorker({ ws, script, request: { operation: 'sheet' }, env: ownEnv() })
 }
 
 it("a worker that starts its job answers with the job's ID", async () => {
@@ -94,7 +95,7 @@ it('a worker started inside a job runs apart from it and holds none of its grant
 const seen = ${JSON.stringify(inherited)}.filter((name) => process.env[name] !== undefined)
 await Bun.write(marker, JSON.stringify({ version: 1, jobId: seen.join(',') || 'apart', state: 'running' }))\n`,
   )
-  const env = { ...process.env, ...Object.fromEntries(inherited.map((name) => [name, 'wrapper'])) }
+  const env = { ...ownEnv(), ...Object.fromEntries(inherited.map((name) => [name, 'wrapper'])) }
   const launched = await launchWorker({ ws, script, request: {}, env })
   expect(launched.started?.jobId).toBe('apart')
 })

@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { memoryPool, poolStatus, type Admission } from '../src/index.ts'
 import { gib } from '../src/memory.ts'
+import { ownEnv } from '../src/own-env.ts'
 import { caller, hold as admitHeld, headless, rootRun, type Holding } from './admission-support.ts'
 import { checkout, until } from './fixtures.ts'
 
@@ -15,7 +16,7 @@ vi.mock('node:os', async (original) => ({
 
 const closing: (() => void)[] = []
 afterEach(() => {
-  delete process.env['GODOT_DEV_MEMORY_BUDGET_GB']
+  delete ownEnv()['GODOT_DEV_MEMORY_BUDGET_GB']
   vi.restoreAllMocks()
   for (const close of closing.splice(0)) close()
 })

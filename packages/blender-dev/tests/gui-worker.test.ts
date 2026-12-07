@@ -121,6 +121,7 @@ describe('the GUI supervisor, failing', () => {
     writeFileSync(path, JSON.stringify(stopped))
     const env = { ...withFakes(blender, { FAKE_XVFB: 'slow', BLENDER_DEV_GUI_MEMORY_GB: '1' }) }
     const worker = Bun.spawn([process.execPath, entryPointPath('gui-worker'), path], { env })
+    // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
     while (!existsSync(`${stopped.log}.xvfb`)) await Bun.sleep(10)
     worker.kill('SIGTERM')
     expect(await worker.exited).toBe(143)

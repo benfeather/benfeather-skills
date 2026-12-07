@@ -44,6 +44,7 @@ describe("the MCP add-on's answers", () => {
       reason: 'an error answer: busy',
     })
     for (const reply of ['[1]\0', 'null\0', 'HTTP/1.1 400\r\n\r\n'])
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one reply at a time on the one stand-in server
       expect(await probed(reply)).toMatchObject({ kind: 'other' })
   })
 

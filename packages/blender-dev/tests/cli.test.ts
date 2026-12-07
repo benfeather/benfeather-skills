@@ -1,10 +1,14 @@
 import { join } from 'node:path'
 
 import { describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 
 import { main } from '../src/cli.ts'
 import type { Session } from '../src/execute.ts'
 import { fakeBlender, freePort, session } from './fake.ts'
+
+/** A started job's printed result, which names the job. */
+const jobStarted = z.object({ data: z.object({ jobId: z.string() }) })
 
 /** What a blender-dev command line returned and printed. */
 interface Printed {
@@ -85,9 +89,9 @@ describe('blender-dev', () => {
 
   it('a job starts, is waited on, and its status and cancel give its row', async () => {
     const s = session(fakeBlender())
-    const started = json(await cli(['--json', 'job', 'start', 'run', 'job.py'], s)) as {
-      data: { jobId: string }
-    }
+    const started = jobStarted.parse(
+      json(await cli(['--json', 'job', 'start', 'run', 'job.py'], s)),
+    )
     const id = started.data.jobId
     expect((await cli(['job', 'wait', id], s)).stderr).toMatch(
       new RegExp(`\\njob ${id} \\(blender-dev run\\): passed\\n$`, 'u'),

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 
 import { checkout } from '../src/checkout.ts'
-import { disown, own, ownedOn, type OwnedGui } from '../src/gui-owned.ts'
+import { disown, own, ownedOn } from '../src/gui-owned.ts'
 import { launchGui } from '../src/gui.ts'
 import { freePort, guiSession as gui, replyOn, ownedRecord, userSession } from './fake.ts'
 
@@ -37,7 +37,7 @@ it("reuses, not owning, a session that isn't the one another call is starting", 
     reused: true,
     owned: false,
   })
-  await disown(s.env, ownedOn(s.env, port) as OwnedGui)
+  await disown(s.env, ownedOn(s.env, port)!)
 })
 
 it('says so when its log is gone', async () => {
@@ -47,6 +47,7 @@ it('says so when its log is gone', async () => {
   // Blender has its log open once it says it hangs there.
   let log = ''
   while (!(existsSync(log) && readFileSync(log, 'utf8').includes('hanging'))) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
     await Bun.sleep(10)
     log = ownedOn(s.env, port)?.log ?? ''
   }

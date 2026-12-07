@@ -10,8 +10,20 @@ import { poolStatus } from './pool-status.ts'
 import type { Pool } from './slot-pool.ts'
 import type { Workspace } from './workspace.ts'
 
+/** A pool as doctor reports it: its size, what is held and free, and each holder and waiter. */
+export type PoolReport = Readonly<{
+  directory: string
+  size: number
+  source: string
+  held: number
+  free: number
+  summary: string
+  holders: readonly Readonly<Record<string, unknown>>[]
+  waiting: readonly Readonly<Record<string, unknown>>[]
+}>
+
 /** The pool for `doctor`: its size, who holds it and who waits, by checkout, command and job. */
-export function poolReport(ws: Workspace, given: Pool): unknown {
+export function poolReport(ws: Workspace, given: Pool): PoolReport {
   const pool = poolStatus(given)
   const entry = (r: PoolRecord) => ({
     checkout: relative(mainCheckout(ws), r.checkout) || '.',

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 
 import { runCancellation } from '../src/index.ts'
+import { ownEnv } from '../src/own-env.ts'
 import { checkout, until } from './fixtures.ts'
 
 const closing: (() => void)[] = []
@@ -39,7 +40,7 @@ it('cancels a run whose parent exits, when it watches its parent', async () => {
   const out = join(ws.root, 'why')
   const runner = `${process.execPath} -e "$SCRIPT" & sleep 0.3`
   const parent = Bun.spawn(['sh', '-c', runner], {
-    env: { ...process.env, SCRIPT: script(out, true) },
+    env: { ...ownEnv(), SCRIPT: script(out, true) },
   })
   await parent.exited
   await until(() => existsSync(out))

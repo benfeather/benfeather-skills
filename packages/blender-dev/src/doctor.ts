@@ -68,7 +68,7 @@ export async function doctor(
   session: Readonly<Session>,
   ws: Workspace,
   port: number,
-): Promise<unknown> {
+): Promise<Readonly<Record<string, unknown> & { gui: unknown }>> {
   const limit = blenderMemory(session.env)
   return {
     checkout: ws,

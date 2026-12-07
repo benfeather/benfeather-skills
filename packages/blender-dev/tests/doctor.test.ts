@@ -10,7 +10,7 @@ import { freePort, guiSession, replyOn } from './fake.ts'
 
 /** Doctor's gui section for `port`. */
 async function guiReport(s: ReturnType<typeof guiSession>, port: number) {
-  return ((await doctor(s, checkout(s.cwd), port)) as { gui: object }).gui
+  return (await doctor(s, checkout(s.cwd), port)).gui
 }
 
 describe('doctor and GUI Blender', () => {

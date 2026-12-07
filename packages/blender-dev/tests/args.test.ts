@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { assert, describe, expect, it } from 'vitest'
 
 import { parseArguments } from '../src/args.ts'
 
@@ -52,8 +52,9 @@ describe('the command line', () => {
 
   it('job wait without --timeout waits minutes, yet ends inside a 10-minute shell call', () => {
     const { command } = parseArguments(['job', 'wait', 'J'])
-    expect(command).toMatchObject({ kind: 'job wait', id: 'J' })
-    const { timeoutS } = command as { timeoutS: number }
+    assert(command.kind === 'job wait')
+    expect(command.id).toBe('J')
+    const { timeoutS } = command
     expect(timeoutS).toBeGreaterThan(5 * 60)
     expect(timeoutS).toBeLessThan(10 * 60)
   })

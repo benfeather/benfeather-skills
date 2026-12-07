@@ -1,6 +1,12 @@
 import { join } from 'node:path'
 
-import { alive, processIdentity, readJson, scopeSupport } from '@benfeather-skills/engine-runtime'
+import {
+  alive,
+  ownEnv,
+  processIdentity,
+  readJson,
+  scopeSupport,
+} from '@benfeather-skills/engine-runtime'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { checkout } from '../src/checkout.ts'
@@ -22,6 +28,7 @@ const servers: Awaited<ReturnType<typeof replyOn>>[] = []
 const started: { s: Session; port: number }[] = []
 
 afterEach(async () => {
+  // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
   for (const { s, port } of started.splice(0)) await stopGui(s, port)
   for (const server of servers.splice(0)) server.close()
 })
@@ -238,7 +245,7 @@ describe('two gui calls on one port', () => {
     const port = await freePort()
     started.push({ s, port })
     const first = await launchGui(s, ws, { port, timeoutS: 20 })
-    own(s.env, { ...(ownedOn(s.env, port) as OwnedGui), pid: null, identity: null })
+    own(s.env, { ...ownedOn(s.env, port)!, pid: null, identity: null })
     expect(await launchGui(s, ws, { port, timeoutS: 5 })).toMatchObject({
       reused: true,
       owned: true,
@@ -255,10 +262,11 @@ describe('a start whose calling gui was killed', () => {
     // It fails once the takeover closes its Blender, which can come before the takeover's own
     // failure is checked (#398).
     const first = settled(launchGui(s, ws, { port, timeoutS: 30 }))
+    // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
     while (ownedOn(s.env, port) === null) await Bun.sleep(20)
     // The call that started it is gone, as when its shell's timeout kills it.
     const gone = Bun.spawnSync(['true']).pid
-    const record = ownedOn(s.env, port) as OwnedGui
+    const record = ownedOn(s.env, port)!
     own(s.env, { ...record, caller: gone, callerIdentity: processIdentity(gone) })
     await expect(launchGui(s, ws, { port, timeoutS: 1 })).rejects.toMatchObject({
       code: 'GUI_TIMEOUT',
@@ -271,7 +279,7 @@ describe('a start whose calling gui was killed', () => {
   })
 })
 
-describe.skipIf(scopeSupport(process.env) !== 'systemd')('gui stop and systemd scopes', () => {
+describe.skipIf(scopeSupport(ownEnv()) !== 'systemd')('gui stop and systemd scopes', () => {
   it("stops its supervisor's scope, and what it holds, when Blender's pid is unknown", async () => {
     const s = gui('listen')
     const port = await freePort()

@@ -128,7 +128,7 @@ it('refuses a GPU wait inside a checkout lease a parent process handed down (GPU
   const root = caller({ rest: { checkout: countedLease() } })
   const refused = admit(ws, leaseTurn(root), (turn) => {
     // A child process: its caller sees the turn only through its environment, and holds no lease.
-    const child = caller({ env: { ...turn.env } as Record<string, string> })
+    const child = caller({ env: { ...turn.env } })
     expect(enclosingAdmission(child)).toMatchObject({ lease: true, checkout: ws.root })
     return admit(ws, { ...drawn, inside: child }, () => Promise.resolve())
   })
@@ -139,11 +139,11 @@ it('refuses a run under an inherited checkout lease once the admission that hand
   const ws = scratch()
   const root = caller({ rest: { checkout: countedLease() } })
   const handed = await admit(ws, leaseTurn(root), (turn) => {
-    const child = caller({ env: { ...turn.env } as Record<string, string> })
+    const child = caller({ env: { ...turn.env } })
     expect(enclosingAdmission(child)).toMatchObject({ lease: true })
     return Promise.resolve(child.env)
   })
-  const child = caller({ env: handed as Record<string, string>, rest: { inheritsLease: true } })
+  const child = caller({ env: handed, rest: { inheritsLease: true } })
   expect(enclosingAdmission(child)).toBeUndefined()
   const launch = vi.fn<() => Promise<void>>(() => Promise.resolve())
   await expect(admit(ws, leaseTurn(child), launch)).rejects.toMatchObject({
@@ -157,7 +157,7 @@ it('admits a run under an inherited checkout lease while the admission that hand
   const root = caller({ rest: { checkout: countedLease() } })
   const ran = await admit(ws, leaseTurn(root), (turn) => {
     const child = caller({
-      env: { ...turn.env } as Record<string, string>,
+      env: { ...turn.env },
       rest: { inheritsLease: true },
     })
     return admit(ws, leaseTurn(child), () => Promise.resolve('ran'))

@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { expect, it } from 'vitest'
@@ -6,6 +6,7 @@ import { expect, it } from 'vitest'
 import { admissionVariable, liveAdmission } from '../src/admission-record.ts'
 import type { Admission, Engine } from '../src/admission-types.ts'
 import { admit, admittedCommand, enclosingAdmission } from '../src/index.ts'
+import { readJson } from '../src/json-file.ts'
 import { caller, headless, pools, rootRun, scratch, type CallRun } from './admission-support.ts'
 
 /** The error `admit` refuses `run` with. */
@@ -69,7 +70,7 @@ it("an admission held here encloses what it launches; another token's record, or
     expect(enclosingAdmission(held)).toMatchObject({ engines: true })
     const token = held.env[admissionVariable] ?? ''
     const path = join(pools(), 'admissions', `${token}.json`)
-    const record = JSON.parse(readFileSync(path, 'utf8')) as object
+    const record = readJson<object>(path)
     writeFileSync(join(pools(), 'admissions', 'other.json'), JSON.stringify(record))
     expect(liveAdmission(pools(), { [admissionVariable]: 'other' })).toBeUndefined()
     writeFileSync(path, JSON.stringify({ ...record, pid: 2_147_483_647, identity: 'absent' }))

@@ -15,13 +15,11 @@ describe('a job', () => {
   it('runs a command in a worker, and job wait gives its result', async () => {
     const s = session(fakeBlender())
     const ws = checkout(s.cwd)
-    const started = (await startJob(s, ws, {
+    const started = await startJob(s, ws, {
       argv: ['run', 'job.py'],
       cwd: s.cwd,
       timeoutS: undefined,
-    })) as {
-      jobId: string
-    }
+    })
     const settled = await waitJob(s, ws, started.jobId, 30)
     expect(settled).toMatchObject({
       operation: 'blender-dev run',
@@ -34,13 +32,11 @@ describe('a job', () => {
   it('a failing run settles failed', async () => {
     const s = session(fakeBlender())
     const ws = checkout(s.cwd)
-    const started = (await startJob(s, ws, {
+    const started = await startJob(s, ws, {
       argv: ['run', 'fail.py'],
       cwd: s.cwd,
       timeoutS: undefined,
-    })) as {
-      jobId: string
-    }
+    })
     expect(await waitJob(s, ws, started.jobId, 30)).toMatchObject({
       state: 'failed',
       result: { error: { code: 'BLENDER_FAILED' } },
@@ -50,9 +46,7 @@ describe('a job', () => {
   it('job cancel stops a running job through its worker, which settles it', async () => {
     const s = session(fakeBlender())
     const ws = checkout(s.cwd)
-    const { jobId } = (await startJob(s, ws, { argv: ['run', 'slow.py'], cwd: s.cwd })) as {
-      jobId: string
-    }
+    const { jobId } = await startJob(s, ws, { argv: ['run', 'slow.py'], cwd: s.cwd })
     await expect
       .poll(() => jobStatus(ws, jobId), { timeout: 10_000, interval: 50 })
       .toMatchObject({

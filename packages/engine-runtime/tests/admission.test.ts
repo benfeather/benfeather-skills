@@ -211,7 +211,7 @@ it("the floor wait's GB figure is the machine's (#213)", async () => {
     rest: { waitMs: 60_000 },
   })
   await admit(ws, engineRun(root), () => Promise.resolve())
-  const waiting = seen[0] as NonNullable<(typeof seen)[0]>
+  const waiting = seen[0]!
   expect(describeWait(ws, repositoryPool(ws), waiting)).toContain('with 0.25 GB available')
 })
 

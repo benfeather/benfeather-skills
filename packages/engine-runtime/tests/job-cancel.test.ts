@@ -45,6 +45,7 @@ it('a cancel of a job whose owner runs in another pid namespace says it is unver
     // Its owner beats on, unseen from here.
     for (let waited = 0; waited <= heartbeatTiming.staleMs; waited += heartbeatTiming.beatMs) {
       beatAgo(directory, 0)
+      // oxlint-disable-next-line eslint/no-await-in-loop -- the clock steps a beat at a time
       await vi.advanceTimersByTimeAsync(heartbeatTiming.beatMs)
     }
     const cancelled = await cancelling

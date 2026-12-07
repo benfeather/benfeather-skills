@@ -135,11 +135,7 @@ it.skipIf(!readable)(
       expect(result.exitCode).toBe(0)
       expect(result.usage?.peakMemoryBytes).toBeGreaterThan(200 * 2 ** 20)
       expect(result.usage?.peakProcessBytes).toBeGreaterThan(200 * 2 ** 20)
-      expect(result.usage).toMatchObject({
-        peakProcessBytes: expect.any(Number) as number,
-      })
-      const usage = result.usage as { peakProcessBytes: number; peakMemoryBytes: number }
-      expect(usage.peakProcessBytes).toBeLessThanOrEqual(usage.peakMemoryBytes)
+      expect(result.usage?.peakProcessBytes).toBeLessThanOrEqual(result.usage?.peakMemoryBytes ?? 0)
       expect(result.usage?.gpuSeen).toBe(false)
     } finally {
       close()

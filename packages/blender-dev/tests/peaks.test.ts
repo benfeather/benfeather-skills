@@ -1,6 +1,6 @@
 // A Blender run's claim of the machine's engine memory: the recent peak of runs like it, with
 // headroom, at most its cap (#437).
-import { gib } from '@benfeather-skills/engine-runtime'
+import { gib, ownEnv } from '@benfeather-skills/engine-runtime'
 import { describe, expect, it } from 'vitest'
 
 import { checkout } from '../src/checkout.ts'
@@ -13,14 +13,14 @@ describe("a run's claim (#437)", () => {
   it('claims the recent peak of runs like it with headroom, not its whole cap', async () => {
     const s = session(fakeBlender())
     const ws = checkout(s.cwd)
-    process.env['GODOT_DEV_MEMORY_BUDGET_GB'] = '64'
+    ownEnv()['GODOT_DEV_MEMORY_BUDGET_GB'] = '64'
     try {
       const request = runRequest({ kind: 'run', script: 'memory.py', args: [], gpu: false }, s.cwd)
       recordPeak(ws, request, 2 * gib)
       const report = await blenderRun(s, ws, request, runLog(ws, 'run'))
       expect(report.output).toContain(`"slots": ${String(2.5 * gib)}`)
     } finally {
-      delete process.env['GODOT_DEV_MEMORY_BUDGET_GB']
+      delete ownEnv()['GODOT_DEV_MEMORY_BUDGET_GB']
     }
   })
 

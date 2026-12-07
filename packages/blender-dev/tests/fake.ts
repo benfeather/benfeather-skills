@@ -7,7 +7,7 @@ import { createServer, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-import { processIdentity } from '@benfeather-skills/engine-runtime'
+import { ownEnv, processIdentity } from '@benfeather-skills/engine-runtime'
 
 import type { Session } from '../src/execute.ts'
 import type { OwnedGui } from '../src/gui-owned.ts'
@@ -108,10 +108,10 @@ exec ${process.execPath} ${join(dir, 'addon.ts')} "$@"
  */
 export function session(blender: string, signal = new AbortController().signal): Session {
   const cwd = mkdtempSync(join(tmpdir(), 'blender-dev-tests', 'cwd-'))
-  const path = `${dirname(blender)}:${process.env['PATH'] ?? ''}`
+  const path = `${dirname(blender)}:${ownEnv()['PATH'] ?? ''}`
   return {
     cwd,
-    env: { ...process.env, PATH: path, BLENDER: blender, BLENDER_DEV_MEMORY_FLOOR_GB: '0' },
+    env: { ...ownEnv(), PATH: path, BLENDER: blender, BLENDER_DEV_MEMORY_FLOOR_GB: '0' },
     signal,
   }
 }
@@ -164,8 +164,8 @@ export const withFakes = (
   blender: string,
   extra: Readonly<Record<string, string>> = {},
 ): Record<string, string | undefined> => ({
-  ...process.env,
-  PATH: `${dirname(blender)}:${process.env['PATH'] ?? ''}`,
+  ...ownEnv(),
+  PATH: `${dirname(blender)}:${ownEnv()['PATH'] ?? ''}`,
   ...extra,
 })
 

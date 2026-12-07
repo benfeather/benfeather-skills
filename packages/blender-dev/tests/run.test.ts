@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import {
   gpuPool,
   memoryPool,
+  ownEnv,
   poolReport,
   poolStatus,
   slotWaitVariable,
@@ -90,7 +91,7 @@ describe('a run', () => {
     const request = runRequest({ kind: 'run', script: 'r.py', args: [], gpu: true }, s.cwd)
     const report = await blenderRun(s, ws, request, runLog(ws, 'run'))
     expect(report).toMatchObject({ gpu: { lease: true } })
-    expect((poolReport(ws, gpuPool()) as { held: number }).held).toBe(0)
+    expect(poolReport(ws, gpuPool()).held).toBe(0)
   })
 })
 
@@ -136,12 +137,9 @@ describe('a detached job', () => {
   it('waits its turn for engine slots, whatever GODOT_DEV_SLOT_WAIT its caller had', async () => {
     const s = session(fakeBlender())
     const ws = checkout(s.cwd)
-    const saved = { ...process.env }
-    Object.assign(process.env, {
-      BLENDER: s.env['BLENDER'],
-      BLENDER_DEV_MEMORY_FLOOR_GB: '0',
-      [slotWaitVariable]: '0',
-    })
+    vi.stubEnv('BLENDER', s.env['BLENDER'])
+    vi.stubEnv('BLENDER_DEV_MEMORY_FLOOR_GB', '0')
+    vi.stubEnv(slotWaitVariable, '0')
     const holder = await holdPool(ws, 'bake')
     setTimeout(() => {
       void holder.release()
@@ -151,7 +149,7 @@ describe('a detached job', () => {
       expect(result.error).toBeNull()
     } finally {
       await holder.release()
-      process.env = saved
+      vi.unstubAllEnvs()
     }
   })
 })
@@ -159,7 +157,7 @@ describe('a detached job', () => {
 it("a run claims its memory of the machine's engine memory while Blender runs, and nothing after", async () => {
   const s = session(fakeBlender())
   const ws = checkout(s.cwd)
-  process.env['GODOT_DEV_MEMORY_BUDGET_GB'] = '64'
+  ownEnv()['GODOT_DEV_MEMORY_BUDGET_GB'] = '64'
   try {
     const request = runRequest({ kind: 'run', script: 'memory.py', args: [], gpu: false }, s.cwd)
     const report = await blenderRun(s, ws, request, runLog(ws, 'run'))
@@ -167,6 +165,6 @@ it("a run claims its memory of the machine's engine memory while Blender runs, a
     expect(report.output).toContain(`"slots": ${String(claim)}`)
     expect(poolStatus(memoryPool()).held).toBe(0)
   } finally {
-    delete process.env['GODOT_DEV_MEMORY_BUDGET_GB']
+    delete ownEnv()['GODOT_DEV_MEMORY_BUDGET_GB']
   }
 })

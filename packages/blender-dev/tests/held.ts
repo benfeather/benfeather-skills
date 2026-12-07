@@ -3,11 +3,13 @@
 
 import {
   admit,
+  ownEnv,
   poolReport,
   poolsRoot,
   type Admission,
   type Engine,
   type Machine,
+  type PoolReport,
   type Run,
   type Workspace,
 } from '@benfeather-skills/engine-runtime'
@@ -24,8 +26,7 @@ export const testMachine = (options: Omit<FakeMachineOptions, 'pools'> = {}): Ma
   fakeMachine({ pools: poolsRoot(), ...options })
 
 /** The repository's engine slot pool, its holders and how many slots they hold, as doctor says. */
-export const slotsHeld = (ws: Workspace): { held: number; holders: readonly object[] } =>
-  poolReport(ws, blenderPool(ws)) as { held: number; holders: readonly object[] }
+export const slotsHeld = (ws: Workspace): PoolReport => poolReport(ws, blenderPool(ws))
 
 /** An admission held until `release`, as another run holds it. */
 export type Held = Readonly<{ held: Admission; release: () => Promise<void> }>
@@ -41,7 +42,7 @@ export async function hold(ws: Workspace, run: HeldRun, inside?: Admission): Pro
   const declared = {
     engines: [],
     ...run,
-    inside: inside ?? blenderCaller(ws, { env: process.env, machine: testMachine() }),
+    inside: inside ?? blenderCaller(ws, { env: ownEnv(), machine: testMachine() }),
   } as const
   const launch = heldLaunch((held) => admit(ws, declared, held))
   return { held: await launch.ready, release: launch.release }
