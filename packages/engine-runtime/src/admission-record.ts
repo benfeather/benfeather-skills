@@ -11,10 +11,11 @@ import { holdRecord } from './hold-record.ts'
 import { holderGone } from './holder-gone.ts'
 import { ownEnv } from './own-env.ts'
 import { processRecord } from './process-record.ts'
+import { assertProtocol } from './protocol.ts'
 import { poolsRoot } from './slot-pool.ts'
 
 /** The variable naming the admission a process runs inside: the one grant handover. */
-export const admissionVariable = 'DEV_RUNTIME_ADMISSION'
+export const admissionVariable = 'ENGINE_RUNTIME_ADMISSION'
 
 const recordSchema = z.object({
   token: z.string(),
@@ -78,7 +79,8 @@ export function reownAdmission(pools: string, record: AdmissionRecord, pid: numb
 
 /**
  * The live admission `env` names (admissionVariable), or undefined when it names none, or one whose
- * record is gone, unreadable, or whose holder has exited.
+ * record is gone, unreadable, or whose holder has exited. One of another protocol fails
+ * PROTOCOL_MISMATCH (assertProtocol).
  * @param pools - The machine's pools folder.
  * @param env - The environment that may name an admission.
  * @returns The live record, or undefined.
@@ -97,6 +99,7 @@ export function liveAdmission(
     // Released, or mid-write.
     return undefined
   }
+  assertProtocol(path, raw)
   const parsed = recordSchema.safeParse(raw)
   if (!parsed.success || parsed.data.token !== token) return undefined
   return holderGone(path, parsed.data) ? undefined : parsed.data

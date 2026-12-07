@@ -10,18 +10,19 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-it("the pools live in GODOT_DEV_SLOTS_DIR, else the user's cache, where XDG_CACHE_HOME puts it", () => {
-  vi.stubEnv('GODOT_DEV_SLOTS_DIR', '/pools')
+it("the pools live in ENGINE_RUNTIME_STATE_DIR, else the user's state folder, never the cache", () => {
+  vi.stubEnv('ENGINE_RUNTIME_STATE_DIR', '/pools')
   expect(poolsRoot()).toBe('/pools')
-  vi.stubEnv('GODOT_DEV_SLOTS_DIR', '')
+  vi.stubEnv('ENGINE_RUNTIME_STATE_DIR', '')
   vi.stubEnv('XDG_CACHE_HOME', '/cache')
-  expect(poolsRoot()).toBe('/cache/godot-dev/slots')
-  vi.stubEnv('XDG_CACHE_HOME', '')
-  expect(poolsRoot()).toBe(join(homedir(), '.cache', 'godot-dev', 'slots'))
+  vi.stubEnv('XDG_STATE_HOME', '/state')
+  expect(poolsRoot()).toBe('/state/engine-runtime')
+  vi.stubEnv('XDG_STATE_HOME', '')
+  expect(poolsRoot()).toBe(join(homedir(), '.local', 'state', 'engine-runtime'))
 })
 
 it("a repository's pool lies in this process's pools folder, sized by its own environment", () => {
-  vi.stubEnv('GODOT_DEV_SLOTS_DIR', '/pools')
+  vi.stubEnv('ENGINE_RUNTIME_STATE_DIR', '/pools')
   vi.stubEnv('GODOT_DEV_SLOTS', '3')
   const { ws, close } = checkout()
   try {

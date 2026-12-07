@@ -47,7 +47,7 @@ function blenderDev(cwd: string, args: readonly string[]): unknown {
   const env: Record<string, string | undefined> = {
     ...ownEnv(),
     BLENDER_DEV_MEMORY_FLOOR_GB: '0',
-    GODOT_DEV_SLOTS_DIR: undefined,
+    ENGINE_RUNTIME_STATE_DIR: undefined,
     XDG_CACHE_HOME: undefined,
   }
   const done = Bun.spawnSync(['bun', cli, '--json', ...args], { cwd, env })

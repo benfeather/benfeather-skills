@@ -92,7 +92,7 @@ it('a worker started inside a job runs apart from it and holds none of its grant
   const { ws, close } = checkout()
   closing.push(close)
   const script = join(ws.root, 'worker.ts')
-  const inherited = [jobVariable, 'DEV_RUNTIME_ADMISSION']
+  const inherited = [jobVariable, 'ENGINE_RUNTIME_ADMISSION']
   writeFileSync(
     script,
     `const [, marker] = process.argv.slice(2)

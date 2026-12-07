@@ -1,7 +1,7 @@
 // Admission: everything an engine launch holds before its process starts, taken in one call and in
 // one order: its turn on the GPU, the checkout lease (set down while it queues for the GPU), the
 // memory floor's wait, an engine slot a process, and their memory claim. A launch nested in an
-// admission (`inside`), or started as a process inside one (DEV_RUNTIME_ADMISSION), takes only
+// admission (`inside`), or started as a process inside one (ENGINE_RUNTIME_ADMISSION), takes only
 // what that one lacks. Every refusal names what was refused, who holds it and what to run instead.
 
 import { grantAdmission, takeAll } from './admission-grant.ts'

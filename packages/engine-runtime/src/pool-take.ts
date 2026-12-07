@@ -36,7 +36,7 @@ export type GrantRequest = Readonly<{
   /** It runs inside an engine's memory claim, which waits for nothing: it may not queue. */
   inClaim: boolean
   /**
-   * It is the player's launch (DEV_RUNTIME_PLAYER=1), which never waits for agents: granted at
+   * It is the player's launch (ENGINE_RUNTIME_PLAYER=1), which never waits for agents: granted at
    * once, whatever the pool holds and whoever queues, its record counted against the pool.
    */
   player?: boolean | undefined

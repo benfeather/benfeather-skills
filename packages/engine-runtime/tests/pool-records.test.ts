@@ -6,6 +6,7 @@ import { afterEach, expect, it } from 'vitest'
 import { describeWait, poolReport, poolStatus, repositoryPool } from '../src/index.ts'
 import { processRecord } from '../src/process-record.ts'
 import { liveGrant } from '../src/slot-holder.ts'
+import { stamped } from '../src/protocol.ts'
 import { checkout } from './fixtures.ts'
 
 const closing: (() => void)[] = []
@@ -47,7 +48,7 @@ function write(directory: string, side: string, token: string, fields: object): 
     since,
     ...fields,
   }
-  writeFileSync(join(directory, side, `${token}.json`), JSON.stringify(record))
+  writeFileSync(join(directory, side, `${token}.json`), JSON.stringify(stamped(record)))
 }
 
 it("a pool's records read whole, a torn one skipped and a dead holder's marked stale", () => {

@@ -83,7 +83,7 @@ async function blenderDev(...args: string[]): Promise<{ exitCode: number; result
       BLENDER_DEV_GUI_MEMORY_GB: '1',
       FAKE_GUI_MODE: 'listen',
       GODOT_DEV_GPU_SLOTS: '2',
-      GODOT_DEV_SLOTS_DIR: join(scratch, 'slots'),
+      ENGINE_RUNTIME_STATE_DIR: join(scratch, 'slots'),
       XDG_CACHE_HOME: join(scratch, 'cache'),
     },
   )

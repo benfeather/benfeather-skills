@@ -13,7 +13,7 @@ export type Enclosing = Readonly<{ checkout: string; lease: boolean; engines: bo
 
 /**
  * What `inside` holds: an admission this process granted, or the live one a root caller's
- * environment names (DEV_RUNTIME_ADMISSION, handed down by a parent process); undefined for a root
+ * environment names (ENGINE_RUNTIME_ADMISSION, handed down by a parent process); undefined for a root
  * caller inside none.
  *
  * @throws ToolError INVALID_ARGUMENT for an admission already released.

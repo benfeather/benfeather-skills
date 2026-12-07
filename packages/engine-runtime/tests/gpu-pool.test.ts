@@ -5,8 +5,17 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { parseCardMemory } from '../src/gpu-card.ts'
 import { gpuSize, reserveVramBytes, runVramBytes } from '../src/gpu-pool.ts'
-import { gpuPool, ownEnv, poolStatus, poolsRoot, readJson, type Caller } from '../src/index.ts'
-import { processIdentity } from '../src/process-identity.ts'
+import {
+  gpuPool,
+  ownEnv,
+  poolStatus,
+  poolsRoot,
+  readJson,
+  type Caller,
+  processIdentity,
+  protocol,
+  stamped,
+} from '../src/index.ts'
 import type { SlotHolder } from '../src/slot-holder.ts'
 import { caller, hold, type Holding } from './admission-support.ts'
 import { checkout, until } from './fixtures.ts'
@@ -48,7 +57,7 @@ function olderHolder(slots: number, folder: 'holders' | 'waiting' = 'holders'): 
     job: null,
     since: new Date().toISOString(),
   }
-  writeFileSync(join(holders, `${holder.token}.json`), JSON.stringify(holder))
+  writeFileSync(join(holders, `${holder.token}.json`), JSON.stringify(stamped(holder)))
 }
 
 /**
@@ -139,7 +148,10 @@ it('while a game is open, drawn runs take the card one at a time, whatever the s
     rmSync(playing, { force: true })
   })
   mkdirSync(poolsRoot(), { recursive: true })
-  writeFileSync(playing, `${String(process.pid)} ${processIdentity(process.pid)}\n`)
+  writeFileSync(
+    playing,
+    JSON.stringify({ protocol, pid: process.pid, identity: processIdentity(process.pid) }),
+  )
   const first = tryPicture(ws)
   await first.ready
   await expect(tryPicture(ws).ready).rejects.toMatchObject({
@@ -147,7 +159,7 @@ it('while a game is open, drawn runs take the card one at a time, whatever the s
     message: expect.stringContaining('while a game is open') as unknown,
   })
   // The same pid with another start time is a later process: the game has closed.
-  writeFileSync(playing, `${String(process.pid)} 1\n`)
+  writeFileSync(playing, JSON.stringify({ protocol, pid: process.pid, identity: '1' }))
   const second = tryPicture(ws)
   await second.ready
   await Promise.all([first.release(), second.release()])

@@ -33,8 +33,8 @@ const mode = process.env['FAKE_GUI_MODE']
 // The memory claim of the admission it runs inside, once passed to this process: its size, and
 // whether this process holds it.
 const claimed = async () => {
-  const pools = process.env['GODOT_DEV_SLOTS_DIR'] ?? ''
-  const token = process.env['DEV_RUNTIME_ADMISSION'] ?? ''
+  const pools = process.env['ENGINE_RUNTIME_STATE_DIR'] ?? ''
+  const token = process.env['ENGINE_RUNTIME_ADMISSION'] ?? ''
   for (let tries = 0; tries < 100; tries++) {
     try {
       const { memory } = JSON.parse(readFileSync(\`\${pools}/admissions/\${token}.json\`, 'utf8'))
@@ -87,7 +87,7 @@ export function fakeBlender(version = '5.1.1'): string {
     `#!/bin/sh
 case "$*" in *--version*) echo "Blender ${version}"; echo "build: test"; exit 0;; esac
 case "$1" in
-  -b) echo "ARGS: $*"; case "$*" in *threads.py*) echo "THREADS: $OMP_NUM_THREADS $OPENBLAS_NUM_THREADS $MKL_NUM_THREADS";; esac; case "$*" in *fail.py*) exit 3;; *slow.py*) exec sleep 5;; *steady.py*) sleep 0.6;; esac; case "$*" in *memory.py*) claim=$(grep -o '"memory": *"[^"]*"' "$GODOT_DEV_SLOTS_DIR/admissions/$DEV_RUNTIME_ADMISSION.json" | cut -d'"' -f4); grep -ho '"slots": [0-9]*' "$GODOT_DEV_SLOTS_DIR/memory/holders/$claim.json";; esac; exit 0;;
+  -b) echo "ARGS: $*"; case "$*" in *threads.py*) echo "THREADS: $OMP_NUM_THREADS $OPENBLAS_NUM_THREADS $MKL_NUM_THREADS";; esac; case "$*" in *fail.py*) exit 3;; *slow.py*) exec sleep 5;; *steady.py*) sleep 0.6;; esac; case "$*" in *memory.py*) claim=$(grep -o '"memory": *"[^"]*"' "$ENGINE_RUNTIME_STATE_DIR/admissions/$ENGINE_RUNTIME_ADMISSION.json" | cut -d'"' -f4); grep -ho '"slots": [0-9]*' "$ENGINE_RUNTIME_STATE_DIR/memory/holders/$claim.json";; esac; exit 0;;
 esac
 exec ${process.execPath} ${join(dir, 'addon.ts')} "$@"
 `,

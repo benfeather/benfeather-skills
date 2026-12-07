@@ -6,6 +6,7 @@ import { basename } from 'node:path'
 
 import { z } from 'zod'
 
+import { assertProtocol } from './protocol.ts'
 import type { SlotHolder } from './slot-holder.ts'
 
 /**
@@ -74,6 +75,7 @@ function recordOf(raw: unknown, named: string): SlotHolder | undefined {
 
 /**
  * Reads one holder or waiter record; undefined mid-write, once removed, or without an identity.
+ * One of another protocol fails PROTOCOL_MISMATCH (assertProtocol), so it is never reaped.
  *
  * @param path - The record's file.
  * @param unsized - The size a record that names none judged its pool by (Pool.unsized), if any.
@@ -88,6 +90,7 @@ export function readRecord(path: string, unsized?: number): SlotHolder | undefin
     // Mid-write, or removed as it was read.
     return undefined
   }
+  assertProtocol(path, raw)
   const record = recordOf(raw, basename(path, '.json'))
   if (record === undefined || unsized === undefined || record.of !== undefined) return record
   return { ...record, of: unsized }

@@ -6,6 +6,7 @@ import { afterEach, expect, it } from 'vitest'
 
 import { processIdentity } from '../src/index.ts'
 import { reap } from '../src/reap.ts'
+import { stamped } from '../src/protocol.ts'
 
 const roots: string[] = []
 afterEach(() => {
@@ -33,7 +34,7 @@ function holdersWith(token: unknown): string {
     job: null,
     since: new Date().toISOString(),
   }
-  writeFileSync(join(holders, 'from-its-name.json'), JSON.stringify(record))
+  writeFileSync(join(holders, 'from-its-name.json'), JSON.stringify(stamped(record)))
   return holders
 }
 

@@ -5,7 +5,7 @@ import { atomicJson, readJson } from './json-file.ts'
 import { ownEnv } from './own-env.ts'
 
 /** The per-spawn marker a nested job uses to register with its parent process group. */
-export const childJobMarkerVariable = 'DEV_RUNTIME_CHILD_JOB_MARKER'
+export const childJobMarkerVariable = 'ENGINE_RUNTIME_CHILD_JOB_MARKER'
 
 /** A nested job and the logs it has registered so far. */
 export type ChildJobLink = {

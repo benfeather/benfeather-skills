@@ -24,14 +24,15 @@ function setting(name: string): string | undefined {
 }
 
 /**
- * Where the machine's pools live: GODOT_DEV_SLOTS_DIR, else the user's cache. The folder keeps the
- * name it had when godot-dev alone used it, so a godot-dev built before blender-dev shares it.
+ * Where the machine's pools live, its engine-runtime state: ENGINE_RUNTIME_STATE_DIR, else
+ * engine-runtime in the user's state folder (XDG_STATE_HOME, else ~/.local/state), which no cache
+ * cleaner wipes from under a live lease.
  * @returns The folder.
  */
 export function poolsRoot(): string {
   return (
-    setting('GODOT_DEV_SLOTS_DIR') ??
-    join(setting('XDG_CACHE_HOME') ?? join(homedir(), '.cache'), 'godot-dev', 'slots')
+    setting('ENGINE_RUNTIME_STATE_DIR') ??
+    join(setting('XDG_STATE_HOME') ?? join(homedir(), '.local', 'state'), 'engine-runtime')
   )
 }
 

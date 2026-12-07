@@ -9,6 +9,7 @@ import { z } from 'zod'
 import { admit, describeWait, poolDirectory, repositoryPool, type Run } from '../src/index.ts'
 import { processIdentity } from '../src/process-identity.ts'
 import { abandonedMs } from '../src/recovery-guard.ts'
+import { protocol, stamped } from '../src/protocol.ts'
 import {
   aJob,
   caller,
@@ -130,7 +131,10 @@ it('a tokenless holder record still counts (#213)', async () => {
   const holders = join(poolDirectory(ws, pools()), 'holders')
   mkdirSync(holders, { recursive: true })
   const record = { pid: process.pid, identity: processIdentity(process.pid), slots: 1, covers: 1 }
-  writeFileSync(join(holders, 'old-build.json'), JSON.stringify({ ...record, operation: 'bake' }))
+  writeFileSync(
+    join(holders, 'old-build.json'),
+    JSON.stringify(stamped({ ...record, operation: 'bake' })),
+  )
   const root = caller({ env: { GODOT_DEV_SLOTS: '1' } })
   await expect(admit(ws, engineRun(root), () => Promise.resolve())).rejects.toMatchObject({
     code: 'RESOURCE_BUSY',
@@ -143,7 +147,14 @@ it('a stale pool lock whose recovery another holds fails by the wait, not the gu
   const lock = join(poolDirectory(ws, pools()), 'lock')
   mkdirSync(lock, { recursive: true })
   const gone = Bun.spawnSync(['true']).pid
-  const owner = { pid: gone, identity: 'gone', token: 'gone', command: 'bake', startedAt: '' }
+  const owner = {
+    protocol,
+    pid: gone,
+    identity: 'gone',
+    token: 'gone',
+    command: 'bake',
+    startedAt: '',
+  }
   writeFileSync(join(lock, 'owner.json'), JSON.stringify(owner))
   mkdirSync(`${lock}.recovering`)
   writeFileSync(join(`${lock}.recovering`, 'token'), 'another recovery')

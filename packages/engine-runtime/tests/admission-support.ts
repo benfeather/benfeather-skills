@@ -28,7 +28,7 @@ afterEach(() => {
  * The test's own pools folder (tests/pools.ts makes one a test).
  * @returns The folder.
  */
-export const pools = (): string => ownEnv()['GODOT_DEV_SLOTS_DIR'] ?? ''
+export const pools = (): string => ownEnv()['ENGINE_RUNTIME_STATE_DIR'] ?? ''
 
 /**
  * A scratch checkout, removed after the test.

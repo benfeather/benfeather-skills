@@ -159,7 +159,7 @@ export const JOB_POLL_MS = 2_000
 /**
  * The job once it settles: finished, or interrupted when its owner died. At the deadline it returns
  * the job as it stands, still queued or running. A settled job returns at once; inside an engine's
- * live memory claim (the admission DEV_RUNTIME_ADMISSION names holds one), an unsettled one fails
+ * live memory claim (the admission ENGINE_RUNTIME_ADMISSION names holds one), an unsettled one fails
  * RESOURCE_BUSY (retryable) rather than wait, since the job may be queued for the very memory the
  * waiter holds.
  * @param ws - The checkout.

@@ -12,9 +12,11 @@ import {
   poolStatus,
   type Caller,
   type Engine,
+  gib,
+  ownEnv,
+  protocol,
+  stamped,
 } from '../src/index.ts'
-import { gib } from '../src/memory.ts'
-import { ownEnv } from '../src/own-env.ts'
 import { processRecord } from '../src/process-record.ts'
 import type { SlotHolder } from '../src/slot-holder.ts'
 import { caller, headless, hold, rootRun } from './admission-support.ts'
@@ -93,7 +95,7 @@ function writeHolder(
   const full = { token: 'other', covers: 0, operation: 'engine run', checkout: '/elsewhere' }
   writeFileSync(
     join(holders, 'other.json'),
-    JSON.stringify({ ...full, job: null, since: new Date().toISOString(), ...record }),
+    JSON.stringify(stamped({ ...full, job: null, since: new Date().toISOString(), ...record })),
   )
 }
 
@@ -283,6 +285,7 @@ it('a launch joins the queue after every waiter already in it, whatever their cl
   writeFileSync(
     early,
     JSON.stringify({
+      protocol,
       ...processRecord(process.pid),
       token: 'early',
       slots: 10 * gib,
@@ -314,7 +317,10 @@ it("the player's launch passes a full pool and its queue at once, and counts aga
   const player = root(0)
   const play = hold(
     ws,
-    rootRun('import', engines(3), { ...player, env: { ...player.env, DEV_RUNTIME_PLAYER: '1' } }),
+    rootRun('import', engines(3), {
+      ...player,
+      env: { ...player.env, ENGINE_RUNTIME_PLAYER: '1' },
+    }),
   )
   await play.ready
   expect(poolStatus(memoryPool()).held).toBe(28 * gib)

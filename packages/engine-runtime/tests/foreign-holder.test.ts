@@ -13,7 +13,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 
 import { heartbeatWatches } from '../src/heartbeat-watches.ts'
 import { heartbeatTiming } from '../src/heartbeat.ts'
-import { processIdentity, readJson, repositoryPool } from '../src/index.ts'
+import { processIdentity, readJson, repositoryPool, stamped } from '../src/index.ts'
 import { reap } from '../src/reap.ts'
 import { engineHeld } from './admission-support.ts'
 import { checkout } from './fixtures.ts'
@@ -54,7 +54,7 @@ it('a slot holder in a pid namespace that died is reaped once its record goes un
     since: new Date().toISOString(),
   }
   const file = join(holders, 'foreign.json')
-  writeFileSync(file, JSON.stringify(holder))
+  writeFileSync(file, JSON.stringify(stamped(holder)))
   expect(reap(holders)).toHaveLength(1)
   expect(staleLater(() => reap(holders))).toHaveLength(0)
   expect(existsSync(file)).toBe(false)
@@ -100,7 +100,7 @@ it('a foreign slot record its owner removed is watched no more once the folder i
     since: new Date().toISOString(),
   }
   const file = join(holders, 'foreign.json')
-  writeFileSync(file, JSON.stringify(holder))
+  writeFileSync(file, JSON.stringify(stamped(holder)))
   reap(holders)
   expect(heartbeatWatches.has(file)).toBe(true)
   // A watch in another folder, which this listing says nothing about, stays.

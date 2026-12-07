@@ -26,7 +26,7 @@ export type AdmissionStep = Readonly<{
  * The variable a person's launcher (a game's play script) sets to 1, so its runs never wait for
  * agents' grants: each pool admits them at once (pool-take.ts). The memory floor still holds.
  */
-const playerVariable = 'DEV_RUNTIME_PLAYER'
+const playerVariable = 'ENGINE_RUNTIME_PLAYER'
 
 /**
  * The admission of `run` in `scope`: its job (from the caller's environment), how long it waits
