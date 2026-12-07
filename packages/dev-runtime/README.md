@@ -1,0 +1,35 @@
+# dev-runtime
+
+The machine's engine controls, shared by godot-dev and blender-dev so their runs count against one budget: the repository's engine slot pool, the machine's GPU lease, the machine's engine memory, memory limits and their systemd scopes, process control, and detached jobs. It is a workspace package, not a tool: the tools import it as `dev-runtime`, and Nix copies it beside each tool that does.
+
+Each module's doc comments are its contract; this table says where to look.
+
+| Module | What it gives |
+| --- | --- |
+| `slot-pool.ts`, `slots.ts`, `slot-wait.ts`, `pool-take.ts`, `pool-report.ts` | `repositoryPool`, `poolReport`: the repository's engine slots, keyed by its main checkout, and the waits and holder notices for every pool |
+| `pool-remove.ts` | `removePool`: removes a throwaway checkout's pool once its runs have ended |
+| `admission.ts` and `admission-*.ts`, `check-run.ts`, `refusal.ts`, `admitted-run.ts`, `local-machine.ts`, `gpu-card.ts`, `keep-held.ts` | `admit`, `runAdmitted`, `localMachine`, `probeCard`: an engine launch's whole admission in one call (GPU, checkout lease, memory floor, slots, memory claim, in that order), and the `Refusal` every refusal carries |
+| `gpu-pool.ts`, `game-open.ts`, `gpu-use.ts` | `gpuPool`: the machine's one GPU lease, sized to the card |
+| `slot-pool.ts` | `memoryPool`: the machine's engine memory, the claims every Godot and Blender process takes |
+| `memory.ts` | `memoryLimit`, `memoryScope`, `scopeVerdict`: per-process limits and the systemd scope that backs them |
+| `memory-floor.ts`, `admission-floor.ts` | `assertFloorReachable`: the floor of available memory an engine run waits for |
+| `process.ts` | `run`, `started`: a process group with a timeout, a log, cancellation and the memory watchdog |
+| `git-place.ts` | `gitPlace`: a folder's git root, shared git directory and main-checkout copy |
+| `jobs.ts`, `job-store.ts`, `job-worker.ts` | `Job`, `launchWorker`, `settledJob`, `cancelJob`: detached workers whose state lives in the checkout |
+
+Nothing removes a repository's pool folder once its checkout is gone: remove abandoned ones (named `<repository>-<12 hex>`) by hand from `~/.cache/godot-dev/slots/` (or `GODOT_DEV_SLOTS_DIR`) while no engines run; the folders named otherwise are shared by every repository.
+
+## Settings
+
+The settings keep their godot-dev names, whichever tool reads them:
+
+- `GODOT_DEV_SLOTS`: the engine pool's size, else `engine.slots` in the repository's `godot-dev.json`, else half the cores.
+- `GODOT_DEV_SLOTS_DIR`: where the pools live, `~/.cache/godot-dev/slots/` by default.
+- `GODOT_DEV_SLOT_WAIT`: seconds a foreground launch waits for the GPU or a slot without the queue ahead of it moving before `RESOURCE_BUSY` (90 by default; a job waits however long). While that queue moves it keeps its place, up to 5 minutes in all (or the setting, if longer).
+- `GODOT_DEV_GPU_SLOTS`: the GPU lease's size, else sized to the card's memory; `doctor` names it.
+- `GODOT_DEV_MEMORY_BUDGET_GB`: the engine memory pool, else RAM less 4 GB; 0 turns admission off. Every run judges by one budget, so a run whose value differs from the running claims' fails `BUDGET_CONFLICT`.
+- `DEV_RUNTIME_PLAYER=1` marks a person's launch, which a game's play script sets: it never waits for agents, and is granted at once whatever the pools hold.
+
+The tools set `DEV_RUNTIME_ADMISSION` (an admission) and `GODOT_DEV_JOB_DIR` (a job's folder) for the processes they start; callers never do.
+
+`bun run test` here runs its tests, among them a Blender-named and a Godot-named run contending for one pool and one lease.

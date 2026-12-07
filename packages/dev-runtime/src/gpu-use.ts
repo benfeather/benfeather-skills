@@ -1,0 +1,27 @@
+// Whether a run draws on the graphics card, seen from the device files its processes hold open:
+// a headless Blender rendering through EEVEE or Workbench opens /dev/nvidia0 and a DRI render node,
+// while one rendering through Cycles on the CPU opens neither. Linux only.
+
+import { readdirSync, readlinkSync } from 'node:fs'
+
+const gpuDevice = /^\/dev\/(?:nvidia\d|dri\/renderD\d|kfd$)/u
+
+/** Whether any of `pids` holds a GPU device open; false where /proc can't tell. */
+export function holdsGpu(pids: readonly number[]): boolean {
+  if (process.platform !== 'linux') return false
+  return pids.some((pid) => {
+    try {
+      return readdirSync(`/proc/${pid}/fd`).some((fd) => {
+        try {
+          return gpuDevice.test(readlinkSync(`/proc/${pid}/fd/${fd}`))
+        } catch {
+          // Closed while it was read.
+          return false
+        }
+      })
+    } catch {
+      // Exited, or another user's.
+      return false
+    }
+  })
+}

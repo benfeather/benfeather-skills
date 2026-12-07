@@ -1,0 +1,163 @@
+// A stand-in Blender: a shell script that answers --version, and otherwise prints its arguments.
+// Headless (-b), it exits 3 when its script's name holds "fail", and prints the thread-pool
+// variables when it holds "threads"; as the GUI, it runs fakeAddon, which acts as FAKE_GUI_MODE says.
+import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { createServer, type Server } from 'node:net'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+
+import type { Session } from '../src/execute.ts'
+
+// fakeAddon: a stand-in for GUI Blender with the MCP add-on, which the fake Blender runs as the GUI: FILE?
+// --python gui_start.py -- PORT STATUS. FAKE_GUI_MODE picks what it does: `listen` answers the
+// add-on's protocol on PORT (a request whose code makes a mesh adds an object), `missing` reports
+// the add-on missing, `exit` fails to open a display, `hang` never runs its startup script, and
+// `deaf` says it listens but doesn't. FAKE_GUI_DELAY_MS delays `listen`. As the session answers,
+// `display` is the DISPLAY and WAYLAND_DISPLAY it was given: `:99|`.
+const fakeAddon = `import { readFileSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:net'
+
+const args = process.argv.slice(2)
+const [port = '0', status = ''] = args.slice(args.indexOf('--') + 1)
+const file = args.find((arg) => arg.endsWith('.blend')) ?? ''
+const answer = (state: object) => {
+  writeFileSync(status, JSON.stringify({ version: 1, pid: process.pid, ...state }))
+}
+let objects = 3
+
+const mode = process.env['FAKE_GUI_MODE']
+// The memory claim of the admission it runs inside, once passed to this process: its size, and
+// whether this process holds it.
+const claimed = async () => {
+  const pools = process.env['GODOT_DEV_SLOTS_DIR'] ?? ''
+  const token = process.env['DEV_RUNTIME_ADMISSION'] ?? ''
+  for (let tries = 0; tries < 100; tries++) {
+    try {
+      const { memory } = JSON.parse(readFileSync(\`\${pools}/admissions/\${token}.json\`, 'utf8'))
+      const claim = JSON.parse(readFileSync(\`\${pools}/memory/holders/\${memory}.json\`, 'utf8'))
+      if (claim.pid === process.pid) return \`\${claim.slots} held by Blender\`
+    } catch {}
+    await Bun.sleep(20)
+  }
+  return 'none'
+}
+if (mode === 'exit') {
+  console.error('memory claim: ' + (await claimed()))
+  console.error('Unable to open a display')
+  process.exit(1)
+}
+if (mode === 'missing') answer({ state: 'failed', error: 'ADDON_MISSING', message: 'no add-on' })
+if (mode === 'deaf') answer({ state: 'listening', port: Number(port) })
+if (mode === 'listen') await Bun.sleep(Number(process.env['FAKE_GUI_DELAY_MS'] ?? '0'))
+if (mode === 'listen') {
+  createServer((socket) => {
+    socket.on('data', (data) => {
+      const request = JSON.parse(data.toString('utf8').split('\\0')[0] ?? '{}') as { code: string }
+      if (request.code.includes('meshes.new')) objects += 1
+      const display = \`\${process.env['DISPLAY'] ?? ''}|\${process.env['WAYLAND_DISPLAY'] ?? 'unset'}\`
+      const result = { pid: process.pid, file, objects, version: '5.1.1', found: objects > 3, display }
+      socket.end(\`\${JSON.stringify({ status: 'ok', result })}\\0\`)
+    })
+  }).listen(Number(port), '127.0.0.1', () => {
+    answer({ state: 'listening', port: Number(port) })
+  })
+}
+// Stay open, as Blender does, until stopped.
+setInterval(() => {
+  process.title = 'fake-blender'
+}, 1000)
+`
+
+/** Writes a fake Blender of `version` in a folder of its own; returns its path. */
+export function fakeBlender(version = '5.1.1'): string {
+  const dir = mkdtempSync(join(tmpdir(), 'blender-dev-tests', 'fake-'))
+  const path = join(dir, 'blender')
+  writeFileSync(
+    path,
+    `#!/bin/sh
+case "$*" in *--version*) echo "Blender ${version}"; echo "build: test"; exit 0;; esac
+case "$1" in
+  -b) echo "ARGS: $*"; case "$*" in *threads.py*) echo "THREADS: $OMP_NUM_THREADS $OPENBLAS_NUM_THREADS $MKL_NUM_THREADS";; esac; case "$*" in *fail.py*) exit 3;; esac; case "$*" in *memory.py*) claim=$(grep -o '"memory": *"[^"]*"' "$GODOT_DEV_SLOTS_DIR/admissions/$DEV_RUNTIME_ADMISSION.json" | cut -d'"' -f4); grep -ho '"slots": [0-9]*' "$GODOT_DEV_SLOTS_DIR/memory/holders/$claim.json";; esac; exit 0;;
+esac
+exec ${process.execPath} ${join(dir, 'addon.ts')} "$@"
+`,
+  )
+  writeFileSync(join(dir, 'addon.ts'), fakeAddon)
+  chmodSync(path, 0o755)
+  // A stand-in Xvfb beside it: names display 99 on -displayfd 1, as Xvfb does, and stays up until
+  // stopped; with FAKE_XVFB=fail it exits first, naming none.
+  const xvfb = join(dir, 'Xvfb')
+  writeFileSync(
+    xvfb,
+    '#!/bin/sh\n[ "$FAKE_XVFB" = fail ] && { echo "Fatal server error" >&2; exit 1; }\necho 99\nexec sleep 300\n',
+  )
+  chmodSync(xvfb, 0o755)
+  return path
+}
+
+/**
+ * A session in a scratch folder outside git, with `blender` as its Blender, the folder it is in
+ * first on PATH (for the stand-in Xvfb beside a fake Blender) and no memory floor.
+ */
+export function session(blender: string, signal = new AbortController().signal): Session {
+  const cwd = mkdtempSync(join(tmpdir(), 'blender-dev-tests', 'cwd-'))
+  const path = `${dirname(blender)}:${process.env['PATH'] ?? ''}`
+  return {
+    cwd,
+    env: { ...process.env, PATH: path, BLENDER: blender, BLENDER_DEV_MEMORY_FLOOR_GB: '0' },
+    signal,
+  }
+}
+
+/** A port nothing listens on. */
+export async function freePort(): Promise<number> {
+  const server = createServer()
+  await new Promise<void>((done) => {
+    server.listen(0, '127.0.0.1', done)
+  })
+  const address = server.address()
+  await new Promise<void>((done) => {
+    server.close(() => {
+      done()
+    })
+  })
+  return typeof address === 'object' && address !== null ? address.port : 0
+}
+
+/** A server on `port` that answers each connection with `reply`, until closed. */
+export async function replyOn(port: number, reply: string): Promise<Server> {
+  const server = createServer((socket) => {
+    socket.on('data', () => {
+      socket.end(reply)
+    })
+  })
+  await new Promise<void>((done) => {
+    server.listen(port, '127.0.0.1', done)
+  })
+  return server
+}
+
+/** A session whose fake GUI Blender acts as `mode` says, claiming 1 GB. */
+export function guiSession(
+  mode: string,
+  extra: Readonly<Record<string, string | undefined>> = {},
+): Session {
+  const base = session(fakeBlender())
+  return {
+    ...base,
+    env: { ...base.env, FAKE_GUI_MODE: mode, BLENDER_DEV_GUI_MEMORY_GB: '1', ...extra },
+  }
+}
+
+/** A scratch folder for one test's files. */
+export const scratch = (): string => mkdtempSync(join(tmpdir(), 'blender-dev-tests', 'scratch-'))
+
+/** An environment with the stand-in Xvfb beside `blender` first on PATH. */
+export const withFakes = (
+  blender: string,
+  extra: Readonly<Record<string, string>> = {},
+): Record<string, string | undefined> => ({
+  ...process.env,
+  PATH: `${dirname(blender)}:${process.env['PATH'] ?? ''}`,
+  ...extra,
+})

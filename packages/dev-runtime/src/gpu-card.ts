@@ -1,0 +1,72 @@
+// The machine's graphics card as admission reads it: its memory, from nvidia-smi, bounded and
+// killed with SIGKILL at the bound, as a hung probe may trap SIGTERM, so a hung driver costs a
+// drawn run's admission seconds, not forever.
+
+import { execFile, spawnSync } from 'node:child_process'
+
+/** A graphics card: its memory in bytes, undefined without one or where it can't be read. */
+export type GpuCard = Readonly<{
+  memoryBytes: number | undefined
+  driverMismatch?: string
+}>
+
+/** The probe that reads the first card's memory, MiB a line. */
+const nvidiaSmi = ['nvidia-smi', '--query-gpu=memory.total', '--format=csv,noheader,nounits']
+
+/** How long the probe may run before it is killed. */
+const probeTimeoutMs = 5000
+
+/**
+ * The first card's total memory in bytes from `nvidia-smi --query-gpu=memory.total
+ * --format=csv,noheader,nounits` (MiB a line), or undefined when it gives none.
+ */
+export function parseCardMemory(stdout: string): number | undefined {
+  const mib = Number(stdout.trim().split('\n')[0]?.trim())
+  return Number.isFinite(mib) && mib > 0 ? mib * 2 ** 20 : undefined
+}
+
+/** Preserve actionable evidence from a failed NVIDIA probe. */
+function cardResult(ok: boolean, stdout: string, stderr: string): GpuCard {
+  const driverMismatch = /[^\r\n]*driver\s*\/\s*library version mismatch[^\r\n]*/iu.exec(
+    `${stdout}\n${stderr}`,
+  )?.[0]
+  return {
+    memoryBytes: ok ? parseCardMemory(stdout) : undefined,
+    ...(driverMismatch === undefined ? {} : { driverMismatch }),
+  }
+}
+
+/**
+ * The card `command` reports (nvidia-smi by default), killed with SIGKILL at `timeoutMs`; a card of
+ * unknown memory when it fails or overruns.
+ */
+export function probeCard(
+  command: readonly string[] = nvidiaSmi,
+  timeoutMs = probeTimeoutMs,
+): Promise<GpuCard> {
+  const [program = '', ...args] = command
+  return new Promise((resolve) => {
+    execFile(
+      program,
+      args,
+      { timeout: timeoutMs, killSignal: 'SIGKILL' },
+      (error, stdout, stderr) => {
+        resolve(cardResult(error === null, stdout, stderr))
+      },
+    )
+  })
+}
+
+/** ProbeCard for a synchronous reader, blocking until the probe exits or is killed. */
+export function probeCardSync(
+  command: readonly string[] = nvidiaSmi,
+  timeoutMs = probeTimeoutMs,
+): GpuCard {
+  const [program = '', ...args] = command
+  const run = spawnSync(program, args, {
+    encoding: 'utf8',
+    timeout: timeoutMs,
+    killSignal: 'SIGKILL',
+  })
+  return cardResult(run.status === 0, run.stdout, run.stderr)
+}

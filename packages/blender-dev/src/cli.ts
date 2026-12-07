@@ -1,0 +1,139 @@
+#!/usr/bin/env bun
+// blender-dev: headless Blender under the machine's engine controls. Every run takes a slot of the
+// repository's engine pool (the one godot-dev's runs take) and a memory limit; one that draws on the
+// GPU takes the machine's GPU lease first. --json prints godot-dev's result shape.
+
+import { inCommitHook, runCancellation, type Result, type Workspace } from 'dev-runtime'
+
+import { DEFAULT_WAIT_SECONDS, parseArguments, type Command, type Invocation } from './args.ts'
+import { checkout } from './checkout.ts'
+import { checkLines } from './checks.ts'
+import { doctor } from './doctor.ts'
+import { asResult, blenderRun, failureResult, runLog, runRequest, type Session } from './execute.ts'
+import { dispatchGui, type GuiCommand } from './gui-command.ts'
+import { defaultGuiTimeoutS } from './gui.ts'
+import { jobStatus, startJob, stopJob, waitJob } from './jobs.ts'
+import { renderResult } from './output.ts'
+
+const help = `usage: blender-dev [--json] [--timeout SECONDS] COMMAND
+
+Runs Blender headless, one process a slot of the repository's engine pool (shared with godot-dev),
+claiming and held to a memory limit (BLENDER_DEV_MEMORY_GB, default 8; at 0 no cap, claiming 8) in a
+systemd scope, after waiting for BLENDER_DEV_MEMORY_FLOOR_GB to be available. A run
+that draws on the GPU first takes one slot of the machine's GPU lease, which every tool shares and
+which is sized to the card (GODOT_DEV_GPU_SLOTS overrides it); inside a command admitted without the
+GPU (godot-dev render run in software), it fails GPU_NOT_INHERITED rather than wait for the GPU
+holding that command's slots and memory.
+Every run has blendkit on its sys.path.
+
+commands:
+  run [--gpu] [--blend FILE] SCRIPT [-- ARGS]
+                any Python script; --gpu when it renders or bakes on the GPU, --blend to open FILE
+${checkLines().join('\n')}
+                (a check's arguments all go to its script: blender-dev audit --help)
+  job start COMMAND   run COMMAND (run or a check) as a job; prints its ID
+  job wait ID [--timeout S]   wait for the job to settle (default ${DEFAULT_WAIT_SECONDS} s, inside a
+                10-minute shell call), then print its result
+  job status [ID]     a job's state and result, or every job's state
+  job cancel ID       stop a job's Blender
+  doctor [--port N]   Blender, the memory limits, the slot pool and GPU lease and who holds them,
+                and whether a GUI session's MCP add-on answers on port N (default 9876)
+  gui [--port N] [FILE]   a live GUI Blender for the MCP add-on, only for what a headless run
+                can't give: screenshots of its editors and window, and the user's open session.
+                Ready once the add-on answers on port N (default 9876): reuses the session already
+                answering there, else starts one on FILE holding a slot and a claim of
+                BLENDER_DEV_GUI_MEMORY_GB (default 12) of the engine memory under no cap, on a
+                private Xvfb display drawn by the GPU through Vulkan (--timeout: ${defaultGuiTimeoutS} s)
+  gui stop [--port N]     close the GUI Blender blender-dev started on port N, never another
+
+options:
+  --json              print the result as JSON: {version, ok, operation, jobId, data, error}
+  --timeout SECONDS   a run's limit (run: 3600; checks: 600 to 900)`
+
+type JobCommand = Extract<Command, { kind: `job ${string}` }>
+
+const isJob = (command: Command): command is JobCommand => command.kind.startsWith('job ')
+const isGui = (command: Command): command is GuiCommand =>
+  command.kind === 'gui' || command.kind.startsWith('gui ')
+
+/** A `job` command's data, run in `ws`. */
+function dispatchJob(
+  inv: Readonly<Invocation>,
+  command: JobCommand,
+  session: Readonly<Session>,
+  ws: Workspace,
+): Promise<unknown> {
+  if (command.kind === 'job start')
+    return startJob(session, ws, { argv: command.argv, cwd: session.cwd, timeoutS: inv.timeoutS })
+  if (command.kind === 'job wait') return waitJob(session, ws, command.id, command.timeoutS)
+  if (command.kind === 'job status') return Promise.resolve(jobStatus(ws, command.id))
+  return stopJob(ws, command.id)
+}
+
+/** The command's data, run in `ws`. */
+function dispatch(
+  inv: Readonly<Invocation>,
+  session: Readonly<Session>,
+  ws: Workspace,
+): Promise<unknown> {
+  const command = inv.command
+  if (isJob(command)) return dispatchJob(inv, command, session, ws)
+  if (isGui(command)) return dispatchGui(command, inv.timeoutS ?? defaultGuiTimeoutS, session, ws)
+  switch (command.kind) {
+    case 'help':
+      return Promise.resolve(help)
+    case 'run':
+    case 'check': {
+      const request = runRequest(command, session.cwd, inv.timeoutS)
+      return blenderRun(session, ws, request, runLog(ws, request.operation))
+    }
+    case 'doctor':
+      return doctor(session, ws, command.port)
+    default:
+      return Promise.reject(new Error(`Unhandled command ${String(command satisfies never)}.`))
+  }
+}
+
+/** Prints `result`: one line of JSON with --json, else as text, each part ending in a newline. */
+function print(result: Readonly<Result>, json: boolean): void {
+  if (json) {
+    process.stdout.write(`${JSON.stringify(result)}\n`)
+    return
+  }
+  const text = renderResult(result)
+  if (text.stdout !== '')
+    process.stdout.write(text.stdout.endsWith('\n') ? text.stdout : `${text.stdout}\n`)
+  if (text.stderr !== '') process.stderr.write(`${text.stderr}\n`)
+}
+
+/** Runs the command line `argv` and prints its result; returns the exit code. */
+export async function main(argv: readonly string[], session: Readonly<Session>): Promise<number> {
+  // A command line that doesn't parse still answers in JSON when --json comes first.
+  let json = argv[0] === '--json'
+  let result: Result
+  try {
+    const inv = parseArguments(argv)
+    json = inv.json
+    const name = inv.command.kind === 'check' ? inv.command.name : inv.command.kind
+    result = await asResult(
+      name,
+      null,
+      () => dispatch(inv, session, checkout(session.cwd)),
+      session.signal,
+    )
+  } catch (error) {
+    result = failureResult('blender-dev', null, error, false)
+  }
+  print(result, json)
+  return result.ok ? 0 : 1
+}
+
+if (import.meta.main) {
+  const cancellation = runCancellation(inCommitHook())
+  process.exitCode = await main(process.argv.slice(2), {
+    cwd: process.cwd(),
+    env: process.env,
+    signal: cancellation.signal,
+  })
+  cancellation.stop()
+}

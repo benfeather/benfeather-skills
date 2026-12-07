@@ -1,0 +1,49 @@
+# blender-dev
+
+Runs Blender headless under the machine's engine controls, so agents' Blender runs share the machine with their Godot runs. It carries blendkit, the Python library the `blender` skill builds and checks models with, and the skill's check scripts, and manages a live GUI Blender over MCP for what headless can't give. It is a member of the Dotfiles TypeScript toolset (`tools/`), built by Nix and installed on PATH by Home Manager; Blender itself comes from `dotfiles.blender`.
+
+## Use
+
+```sh
+blender-dev run build.py -- --out model.glb    # any script; blendkit is importable
+blender-dev run --gpu render.py                # a script that renders or bakes on the GPU
+blender-dev run --blend scene.blend fix.py     # open a .blend first
+blender-dev audit model.glb --json             # the skill's checks: audit, sheet, export-check, inspect
+blender-dev selftest                           # blendkit against this machine's Blender
+blender-dev job start sheet model.glb          # a long run as a job, then job wait ID
+blender-dev doctor                             # Blender, the limits, who holds the slots and GPU, and the GUI session on 9876
+blender-dev gui --port 9877 scene.blend        # GUI Blender, ready once its MCP add-on answers
+blender-dev gui stop --port 9877               # close it: only one blender-dev started
+blender-dev --help
+```
+
+`blender-dev --help` documents the commands, limits and settings; a check's own flags are `blender-dev <check> --help` (`run`'s options come before the script, the script's after `--`). This README holds only what `--help` can't say.
+
+- **`--gpu`** is for a run that renders or bakes on the GPU. Cycles bakes and renders run on the CPU and need no `--gpu`.
+- **Threads.** Each run sets `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS` and `MKL_NUM_THREADS` to 1 unless the caller's environment sets them, so numpy in a script doesn't fight Blender and the other runs for every core. Set one to override it: `OMP_NUM_THREADS=8 blender-dev run …`.
+- **Engine pool settings** shared with godot-dev (`GODOT_DEV_SLOTS`, `GODOT_DEV_SLOT_WAIT`, `GODOT_DEV_MEMORY_BUDGET_GB`) are listed in [dev-runtime](../dev-runtime/README.md#settings).
+
+## GUI Blender
+
+`blender-dev gui` is only for what a headless run can't give: screenshots of Blender's editors and window, and the user's open session with its unsaved state. Everything else runs headless: code through `run`, a file's scene through `inspect` and `audit`, and pictures of the model through `sheet` or `run --gpu`.
+
+When the MCP add-on already answers on the port, `gui` reuses that session and opens nothing, FILE included, so the session's own work is never replaced. `gui stop` closes only a Blender that blender-dev started. GUI Blender runs under no memory cap, since a kill would lose unsaved work, and takes no GPU lease, since it would hold it for hours.
+
+It opens on a private Xvfb display drawn by the GPU, because on a locked desktop whose monitors sleep the compositor offers no output and a desktop Blender never finishes starting.
+
+`blender-mcp-call --port N` (or `BLENDER_MCP_PORT`) reaches a session on a port other than 9876.
+
+The desktop's Blender launcher stays unconstrained: a kill there loses a person's work, so capping it is the user's choice.
+
+## Develop
+
+From the Dotfiles root, after `bun install --frozen-lockfile`:
+
+```sh
+bun run check                                   # format, lint, typecheck, tests
+cd tools/blender-dev && bun run test
+```
+
+The `blender-dev` on PATH is the installed build, not this checkout's. To try a change before it is installed, run the checkout's CLI: `bun tools/blender-dev/src/cli.ts doctor`.
+
+The unit tests use a fake Blender (and, for `gui`, a fake MCP add-on); `blender-dev selftest` is the check against a real one. `tests/gui-live.test.ts` starts, reuses and stops a real GUI Blender on Xvfb, so it runs only on request: `BLENDER_DEV_LIVE=1 bun run test tests/gui-live.test.ts` from `tools/blender-dev`. `python/` holds blendkit and the check scripts, which `nix flake check` lints with ruff and types with basedpyright. The engine controls (slots, GPU lease, memory, jobs) live in [dev-runtime](../dev-runtime/README.md), shared with godot-dev.
