@@ -1,0 +1,82 @@
+import { readdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
+import { z } from 'zod'
+
+import { EvalsError } from './evals-error.ts'
+import { RUN_FILES } from './run-record.ts'
+
+/** What grading reads from a run folder. */
+export interface StoredRun {
+  /** The run folder's name, unique within its fixture. */
+  readonly id: string
+  readonly dir: string
+  readonly record: StoredRecord
+  /** How many skill files the agent opened. */
+  readonly activations: number
+  readonly diff: string
+}
+
+/** The fields of `run.json` grading uses; a run recorded before registration existed has none. */
+export type StoredRecord = z.infer<typeof RECORD_SCHEMA>
+
+const RECORD_SCHEMA = z.object({
+  condition: z.string(),
+  skills: z.array(z.string()),
+  harness: z.string(),
+  model: z.string(),
+  effort: z.string(),
+  startedAt: z.string(),
+  turns: z.number(),
+  tokens: z.object({
+    input: z.number(),
+    output: z.number(),
+    cacheRead: z.number(),
+    cacheWrite: z.number(),
+  }),
+  registration: z.string().optional(),
+})
+
+/**
+ * Reads one run folder.
+ *
+ * @param dir - The run folder.
+ * @param id - Its name.
+ * @returns The run.
+ * @throws EvalsError `bad-run` when a file is missing or malformed.
+ */
+async function readRun(dir: string, id: string): Promise<StoredRun> {
+  try {
+    const [record, activation, diff] = await Promise.all([
+      readFile(join(dir, RUN_FILES.record), 'utf8'),
+      readFile(join(dir, RUN_FILES.activation), 'utf8'),
+      readFile(join(dir, RUN_FILES.diff), 'utf8'),
+    ])
+    return {
+      id,
+      dir,
+      record: RECORD_SCHEMA.parse(JSON.parse(record)),
+      activations: z.array(z.unknown()).parse(JSON.parse(activation)).length,
+      diff,
+    }
+  } catch (error) {
+    throw new EvalsError('bad-run', `${dir} is not a run folder`, { cause: error })
+  }
+}
+
+/**
+ * Reads every run folder of a fixture, in the order they started.
+ *
+ * @param dir - The fixture's folder of runs, `<runs>/<fixture>`.
+ * @returns Its runs; none when the folder does not exist.
+ * @throws EvalsError `bad-run` when a subfolder is not a run folder.
+ */
+export async function readRuns(dir: string): Promise<StoredRun[]> {
+  const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
+  const runs = await Promise.all(
+    entries
+      .filter((entry) => entry.isDirectory())
+      .map(({ name }) => readRun(join(dir, name), name)),
+  )
+  return runs.toSorted((a, b) => a.record.startedAt.localeCompare(b.record.startedAt))
+}

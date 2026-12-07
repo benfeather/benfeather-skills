@@ -4,19 +4,15 @@ import { parseArgs } from 'node:util'
 import { BUILT_CONDITIONS, withCondition } from './build-condition.ts'
 import { EvalsError } from './evals-error.ts'
 import { spawnExec } from './exec.ts'
-import type { Effort, Harness, Tier } from './harness.ts'
-import { claude } from './harnesses/claude.ts'
-import { codex } from './harnesses/codex.ts'
+import { gradeFixture } from './grade-fixture.ts'
+import type { Effort, Tier } from './harness.ts'
+import { graderFor, HARNESSES } from './harnesses/all.ts'
 import { loadFixture } from './load-fixture.ts'
 import { runFixture } from './run-fixture.ts'
 
 const TIERS: readonly Tier[] = ['fast', 'standard', 'deep']
 
 const EFFORTS: readonly Effort[] = ['low', 'medium', 'high']
-
-const HARNESSES = new Map<string, Harness>(
-  [claude, codex].map((harness) => [harness.name, harness]),
-)
 
 const USAGE = `Usage: evals run --fixture <dir> --condition <${BUILT_CONDITIONS.join('|')}|dir>
                  --harness <${[...HARNESSES.keys()].join('|')}> --runs <dir>
@@ -30,7 +26,15 @@ sources in packages/evals/conditions/ (ours from this repo's HEAD), and --plant
 adds a skill folder to one; any other --condition is a condition folder. The
 harness's credential comes from the environment: CLAUDE_CODE_OAUTH_TOKEN
 (claude setup-token) or ANTHROPIC_API_KEY for claude, CODEX_API_KEY or
-CODEX_ACCESS_TOKEN for codex.`
+CODEX_ACCESS_TOKEN for codex.
+
+       evals scorecard --fixture <dir> --runs <dir>
+
+Grades every run of the fixture under <runs>/<fixture>/: replays the fixture's
+checks on each run's diff, has the other provider's standard-tier model judge
+each cross-condition pair of runs blind, in both orders, and writes
+scorecard.json and scorecard.md there. Prints the scorecard. Refuses runs made
+under another rubric, keep rule or checks. Needs the grader's credential.`
 
 /**
  * Checks a flag's value against its allowed values.
@@ -70,8 +74,19 @@ const { values, positionals } = parseArgs({
 try {
   if (values.help) {
     console.log(USAGE)
+  } else if (positionals[0] === 'scorecard') {
+    if (values.fixture === undefined || values.runs === undefined) {
+      throw new UsageError('--fixture and --runs are required')
+    }
+    const { report } = await gradeFixture(await loadFixture(values.fixture), values.runs, {
+      exec: spawnExec,
+      now: () => new Date(),
+      parentEnv: process.env,
+      graderFor,
+    })
+    console.log(report)
   } else {
-    if (positionals[0] !== 'run') throw new UsageError('the only command is run')
+    if (positionals[0] !== 'run') throw new UsageError('the commands are run and scorecard')
     if (
       values.fixture === undefined ||
       values.condition === undefined ||

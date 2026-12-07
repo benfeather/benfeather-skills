@@ -1,5 +1,12 @@
 /** Why the harness could not run, as opposed to a run that went badly. */
-export type EvalsReason = 'bad-fixture' | 'bad-condition' | 'no-credential' | 'command-failed'
+export type EvalsReason =
+  | 'bad-fixture'
+  | 'bad-condition'
+  | 'no-credential'
+  | 'command-failed'
+  | 'no-runs'
+  | 'bad-run'
+  | 'not-registered'
 
 /** The harness could not run: an input is unreadable, a credential is missing, or git failed. */
 export class EvalsError extends Error {
