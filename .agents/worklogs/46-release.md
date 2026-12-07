@@ -9,3 +9,7 @@ Done: CI restored. Next: repository field, release.yml, scripts/release.sh + tes
 - CI caught: `npm publish tarballs/x.tgz` is read as GitHub shorthand; fixed with ./ (7a59402). Release run 47738098424 green: dry-run `+ @benfeather/skill-evals@0.0.0-dry-run`.
 
 Done: all but the real release. PR #52. Next (Ben, #45): first hand publish, trusted publisher for release.yml, then scripts/release.sh 0.1.0 and `bunx @benfeather/skill-evals@0.1.0 --help` on a clean machine. Tried and failed: none.
+
+- Blocker (base, not this branch): CI on 0b80724 fails in tarball.test.ts "stopping only for want of a credential" because the PR's merge with master pulls in a79463d (#31), whose runAgent spawns `claude` (settleFiles) before the credential check; master's own tarball test fails the same way with no `claude` on PATH (reproduced locally). 7a59402's runs predate a79463d and are green. master has no CI since c18d72e, so nothing caught it.
+
+Done: as above. Next: fix #31's claude spawn order (or skip without claude) on master, then re-run PR #52's checks. Tried and failed: none.
