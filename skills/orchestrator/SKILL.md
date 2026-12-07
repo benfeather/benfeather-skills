@@ -24,26 +24,19 @@ The record is the run's single source of truth, kept so any agent can pick the r
    - **Environment issues**: [references/environment.md](references/environment.md), at once.
    - **Usage limit**: T3 Code pauses the delegate and resumes it at the reset; wait for its report. The notice arrives as `[failed]` with "rate limit", while `task_status` shows `hasPendingChildRuns: true`: the delegate is paused, not dead, so launch nothing in its place.
    - **Crash or cancelled delegate**: run the [liveness check](#liveness), then launch a fresh worker in the same worktree. Never nudge a stalled agent to "continue".
-   - **A new version of the same work** (a failed check or spec review, "still looks wrong"): count it in the [attempt ledger](#attempts) before relaunching.
+   - **A new version of the same work** (a failed check or spec review, "still looks wrong"): count it in the record's attempt ledger by [references/attempts.md](references/attempts.md) before relaunching.
 5. **Finish.** The run is done when every task is landed or waits on the user. Report what landed, what is open and what the user must do.
-
-Every task gets a fresh agent, never one you resume yourself: the brief and the record carry everything it needs.
 
 ## Delegates
 
-Every agent you start is a T3 Code delegate (`delegate_task`), so it shows in the user's sidebar and survives a usage limit. Its brief's first line has it load its skill: `worker`, or `scout` and `researcher` for lookups, whose descriptions name their models.
+Every agent you start, for a run or a single lookup, is a T3 Code delegate (`delegate_task`): it shows in the user's sidebar, T3 Code resumes it after a usage limit, and you can cancel it. Its brief's first line has it load its skill: `worker`, or `scout` and `researcher` for lookups.
 
-- **Worker**: `role: "implementation"`, on `claude-opus-5-5` at effort high; on `gpt-6.2-sol` at reasoning effort high when Claude's usage is near its limit.
-- **Waiting**: `mode: "wait"` for a delegate whose result your next step needs. Start the rest async and follow each one's `next` until it reports. End your turn only when no delegate you started is running.
-
-## Attempts
-
-Fresh workers each start counting at one, so a loop of small fixes can run forever without any of them being stuck. The record's **attempt ledger** counts for them: one line per version of an asset, a look or a fix, with what changed and its verdict.
-
-- **Two failed versions** of a task's work (rejected by its checks, the spec review or the user): brief its next version with the ledger and each failure, so the worker fixes the class of defect that keeps recurring, not the last reproduction.
-- **Three failures on the same complaint** (the same region, defect or user note) stop the approach. The fourth version takes a different path (remodel instead of repair, regenerate, a pack asset, a different concept) or ask the user, with the ledger and your recommendation.
-- **Look work** follows the project's visual review rules. Where the human owns visual judgment, run the measured gates and hand off for human review by the project's procedure. Include images only when the project permits them and the handoff calls for them. Where the project allows agent visual review, look work gets three rounds judged by agents. Then the user gets one sheet of the latest round beside the concept and the first round, labelled for their review; round four waits on their word. Their notes from play outrank any agent's match to the concept.
-- **Open-ended asks** ("keep iterating until it passes") still run on the ledger: report at each stop.
+- **Role and tier**: a worker is `role: "implementation"` on the `deep` tier at effort `high`; a scout or researcher is `role: "research"` at the tier and effort its skill names.
+- **Target**: call `orchestrator_capabilities` once per thread, before the first `delegate_task`. Look the tier up in the Model tiers table of the user's global instructions (a project's `docs/agents/` may override it), take that model's ID from `orchestrator_capabilities` for your own provider, and pass it as `target.model` with `target.providerInstanceId`, and the effort under the effort option that model lists, in `target.options`. When your provider's usage is near its limit, use the other provider's model for the same tier. A provider or model that isn't listed is a question for the user, not a substitution.
+- **Checkout**: you made the task's worktree, so leave `isolation` at its default and name the worktree's path in the brief.
+- **Waiting**: `mode: "wait"` only for a delegate whose result your next step needs; a wait that times out leaves it running, so follow its `next`. Start the rest async and follow each one's `next` until it reports. Never poll: no `task_status` loop, sleep or watcher. End your turn only when no delegate you started is running.
+- **Stopping**: `task_cancel` a delegate you replace or no longer need, never `t3_thread_interrupt` on its thread.
+- **Fresh**: every task, retry, fix round, review or re-check is a new `delegate_task`, briefed with the original brief, each later directive, and the prior report and branch; never resume a delegate with `t3_thread_send`. A second opinion is the same brief on the other provider at the same tier.
 
 ## Liveness
 
@@ -70,18 +63,8 @@ Record each task's seams in the task table, and the settlement as a decision.
 The main checkout stays on its branch, the **base**. Never switch it or commit task work in it: the user works there.
 
 - **Make**: `git worktree add -b <task-slug> .agents/worktrees/<task-slug> <base>`, then `git worktree lock` it, so a host can't delete a stopped agent's worktree. Install its dependencies there (`bun install --frozen-lockfile` for a Bun lockfile, or the project's setup command), so the worker starts with a working gate. Add `.agents/worktrees/` to `.gitignore` if it isn't.
-- **Land** with [scripts/land.sh](scripts/land.sh), from any checkout: `land.sh <task-slug> --into <base> --title <title> --body-file <file> --closes <n> --check '<command>'`. Write the body with the `pr` skill. It brings the base into the branch in its worktree (`--rebase` to rebase instead) and pins the commit that comes of it and the base's tip, runs the check there on that commit, pushes the branch, opens its PR or reuses the open one (adding any missing `Closes #n`), pushes the pinned commit to the remote base leased on the tip it fetched, fast-forwards the base's checkout to it, closes the issues GitHub leaves open off the default branch, then removes the worktree and the branch, locally and on the remote. Work a worker commits after the pin is never pushed: during the check it refuses the landing, and after it the worktree and branch are kept. Each refusal is a `land: <CODE>: <what to do>` line: UNCHECKED_HEAD when the branch or base moved during the check, TARGET_MOVED or BASE_PUSH_FAILED when the base moved after it, PR_CLOSED when someone closed the PR (read just before the base push, so a PR closed during the push itself still lands), MERGE_CONFLICT, HOOK_FAILED when a commit hook refused the merge or rebase (undone, with the hook's last lines), CHECK_FAILED. LOCAL_SYNC_FAILED means it landed on the remote but the base's checkout couldn't fast-forward: fix that checkout by hand, then remove the kept worktree. Run it again once you've acted on any other. Record a second race of the same landing as a blocker.
-  - **Check**: the project's check command, run in the worktree with `LAND_BRANCH`, `LAND_BASE` and `LAND_COMMIT` (the pinned commit) set. A check that prints a `Checked: <sha>` line must name the pinned commit. In Dotfiles, the pre-push hook's `nix flake check` is the gate, so omit `--check`.
-  - **Hooks**: `--before-cleanup '<command>'` runs in the worktree before its removal, and `--after-land '<command>'` in the base's checkout after its fast-forward, with `LAND_FROM` set to the base's tip before the landing.
-  - **Godot**: `merge check` runs the gate, the GUT tests and the scenarios the diff reaches (add `--sweeps`, or `--suite <name>` for a base's always-run set), and keeps their evidence in the main checkout's `.tmp/evidence/`. Stop the worktree's editor before removal, and refresh the base's editor (or import, with none open) after the land:
-
-    ```
-    land.sh <task-slug> --into <base> … --check 'godot-dev merge check "$LAND_BRANCH" --into "$LAND_BASE"' \
-      --before-cleanup 'godot-dev editor stop' --after-land 'godot-dev editor refresh --since "$LAND_FROM" || godot-dev import'
-    ```
-
-  - **Default branch**: landing on `main` or `master` pushes it, so the script refuses without `--allow-default`. Pass it only with the user's explicit consent for that push.
-- Afterwards, delete the task's scratch output outside the repo (renders, builds, logs): worktrees and renders fill disks within days. Workers commit and leave pushing to you.
+- **Land** with [scripts/land.sh](scripts/land.sh), by [references/landing.md](references/landing.md): its options, its refusals, and projects that land through a PR's own checks.
+- Afterwards, delete the task's scratch output outside the repo (renders, builds, logs): worktrees and renders fill disks within days.
 
 ## Review
 

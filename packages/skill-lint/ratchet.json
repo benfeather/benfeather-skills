@@ -24,10 +24,6 @@
   "no-prose": {
     "relative-links": ["SKILL.md -> ../start/references/playbooks/eval.md"]
   },
-  "orchestrator": {
-    "model-names": ["claude-opus-5-5", "gpt-6.2-sol"],
-    "skill-md-size": ["SKILL.md"]
-  },
   "researcher": {
     "description-budget": ["description"],
     "model-names": ["claude-sonnet-5-5", "gpt-6.1-terra"]
