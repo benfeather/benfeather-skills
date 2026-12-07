@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs'
 import { freemem, totalmem } from 'node:os'
 
 import { ToolError } from './tool-error.ts'
+import { darwinAvailableBytes } from './vm-stat.ts'
 
 /** Bytes in a gigabyte (GiB), the unit of every memory setting. */
 export const gib = 2 ** 30
@@ -226,7 +227,10 @@ export function scopeVerdict(
   return new ToolError('MEMORY_LIMIT', message, details)
 }
 
-/** Bytes of memory the machine can give a new run without swapping: MemAvailable on Linux. */
+/**
+ * Bytes of memory the machine can give a new run without swapping: MemAvailable on Linux, free and
+ * reclaimable pages on macOS (vm_stat), else the runtime's free memory.
+ */
 export function availableBytes(): number {
   if (process.platform === 'linux') {
     try {
@@ -236,6 +240,7 @@ export function availableBytes(): number {
       /* No /proc: fall back on the runtime's figure. */
     }
   }
+  if (process.platform === 'darwin') return darwinAvailableBytes() ?? freemem()
   return freemem()
 }
 

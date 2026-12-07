@@ -48,7 +48,7 @@ function monitorMemory(
         signalEach(processes, 'SIGKILL')
       }, options.killGraceMs ?? 1500).unref()
     },
-    options.usage === true,
+    { lookForGpu: options.usage === true, available: options.available },
   )
 }
 

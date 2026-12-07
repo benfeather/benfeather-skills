@@ -17,7 +17,7 @@ export interface MemoryMachine {
   readonly sleep: (ms: number) => Promise<void>
 }
 
-/** This machine: MemAvailable, its RAM, performance.now and Bun.sleep. */
+/** This machine: availableBytes, its RAM, performance.now and Bun.sleep. */
 export const thisMachine: MemoryMachine = {
   available: availableBytes,
   total: totalmem,

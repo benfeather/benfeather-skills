@@ -1,11 +1,12 @@
-// The spawner: a process runs under the cap its admission's engines declared, inside that admission
-// only while it is held; and a GPU wait inside a run holding the checkout lease sets it down when
+// The spawner: a process runs under the cap its admission's engines declared, its watchdog reading
+// the admission's machine, inside that admission only while it is held; and a GPU wait inside a run holding the checkout lease sets it down when
 // the caller holds that lease itself, but is refused for a lease a parent process handed down; and a
 // run under a handed-down lease is refused once the admission that held it has ended.
 import { expect, it, vi } from 'vitest'
 
 import type { CheckoutLease } from '../src/admission-types.ts'
 import { admit, enclosingAdmission, runAdmitted } from '../src/index.ts'
+import { gib } from '../src/memory.ts'
 import { memoryReadable } from '../src/testing.ts'
 import { caller, headless, scratch, type CallRun } from './admission-support.ts'
 
@@ -46,6 +47,24 @@ it('runs the same process to its end under a cap it fits', async () => {
   )
   expect(result.exitCode).toBe(0)
 })
+
+it.skipIf(!readable)(
+  "stops a run past its claim LOW_MEMORY once its admission's machine falls under the floor",
+  async () => {
+    const ws = scratch()
+    const fake = caller()
+    let availableBytes = 31 * gib
+    const machine = {
+      ...fake.machine,
+      memory: { ...fake.machine.memory, available: () => availableBytes },
+    }
+    const run = admit(ws, capped({ ...fake, machine }, 2 ** 31), (held) => {
+      availableBytes = 0
+      return runAdmitted(held, hog, { cwd: ws.root, env: { PATH: '' } })
+    })
+    await expect(run).rejects.toMatchObject({ code: 'LOW_MEMORY' })
+  },
+)
 
 it("runs a wrapper's command under no cap, though its engine claims one", async () => {
   const ws = scratch()

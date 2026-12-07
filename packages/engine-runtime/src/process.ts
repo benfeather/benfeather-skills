@@ -78,6 +78,8 @@ export interface ProcessOptions {
   readonly deadline?: () => number | undefined
   /** What the run's group and descendants may hold resident (memoryLimit), else MEMORY_LIMIT. */
   readonly memory?: MemoryLimit
+  /** Where the watchdog reads the machine's available memory against `memory`'s floor. */
+  readonly available?: (() => number) | undefined
   /** Record the run's peak memory and whether it drew on the GPU, in the result's `usage`. */
   readonly usage?: boolean
   /** Given the process's pid once it is spawned: a launch whose grants pass to its process. */

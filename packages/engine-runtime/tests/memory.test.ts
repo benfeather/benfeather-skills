@@ -1,6 +1,14 @@
+import { totalmem } from 'node:os'
+
 import { expect, it } from 'vitest'
 
-import { memoryLimit, memoryVerdict, run, type ProcessMemory } from '../src/index.ts'
+import {
+  availableBytes,
+  memoryLimit,
+  memoryVerdict,
+  run,
+  type ProcessMemory,
+} from '../src/index.ts'
 import { memoryReadable } from '../src/testing.ts'
 import { checkout } from './fixtures.ts'
 
@@ -14,6 +22,12 @@ function grower(mb: number, cap: number): string[] {
   const script = `const held = []; for (let i = 0; i < ${cap / mb}; i++) { held.push(Buffer.alloc(${mb} * 2 ** 20, 1)); await Bun.sleep(50) } await Bun.sleep(10000)`
   return [process.execPath, '-e', script]
 }
+
+it("reads the machine's available memory in bytes, within its RAM", () => {
+  const available = availableBytes()
+  expect(available).toBeGreaterThan(0)
+  expect(available).toBeLessThanOrEqual(totalmem())
+})
 
 it('a limit of 0 GB is none, and a run of copies may hold their sum and claims it all', () => {
   expect(memoryLimit(0, 2, names)).toBeUndefined()

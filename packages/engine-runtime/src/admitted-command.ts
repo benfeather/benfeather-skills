@@ -20,11 +20,15 @@ export type CommandOptions = Readonly<{
   wrapper?: boolean | undefined
 }>
 
-/** An admitted process: its command, in its memory scope; its environment; and its cap. */
+/**
+ * An admitted process: its command, in its memory scope; its environment; its cap; and its
+ * admission's machine's reading of available memory, which the cap's floor is checked against.
+ */
 export type AdmittedCommand = Readonly<{
   command: string[]
   env: Env
   memory: MemoryLimit | undefined
+  available: () => number
 }>
 
 /**
@@ -67,5 +71,10 @@ export function admittedCommand(
   const env = { ...held.env, ...options.env, [admissionVariable]: held.env[admissionVariable] }
   const memory = options.wrapper === true ? undefined : capOf(engines, caller)
   const inner = options.wrap === undefined ? command : options.wrap(command)
-  return { command: memoryScope(inner, memory, env), env, memory }
+  return {
+    command: memoryScope(inner, memory, env),
+    env,
+    memory,
+    available: caller.machine.memory.available,
+  }
 }

@@ -227,15 +227,17 @@ function killBiggest(error: Readonly<ToolError>): void {
  * Measures the run led by `leader` every 250 ms and, the first time it holds more than `limit`, or
  * more than its claim while the machine is under the limit's floor (memoryVerdict), kills its
  * biggest process at once, as each moment it grows on costs the machine, and gives the run's
- * processes to `exceeded` to stop the rest. With `lookForGpu`, it also notes whether the run holds
- * a GPU device open, once a second.
+ * processes to `exceeded` to stop the rest. It reads the machine's available memory from
+ * `options.available` (availableBytes unless given); with `options.lookForGpu`, it also notes
+ * whether the run holds a GPU device open, once a second.
  */
 export function watchMemory(
   leader: number,
   limit: Readonly<MemoryLimit>,
   exceeded: (processes: readonly ProcessMemory[]) => void,
-  lookForGpu = false,
+  options: Readonly<{ lookForGpu?: boolean; available?: (() => number) | undefined }> = {},
 ): MemoryWatch {
+  const { lookForGpu = false, available = availableBytes } = options
   let error: ToolError | undefined
   let peak = 0
   let peakProcess = 0
@@ -255,7 +257,7 @@ export function watchMemory(
     }
     ticks += 1
     if (lookForGpu && !gpu && ticks % gpuEvery === 1) gpu = holdsGpu(processes.map((p) => p.pid))
-    error = memoryVerdict(processes, limit)
+    error = memoryVerdict(processes, limit, available)
     if (!error) return
     clearInterval(timer)
     killBiggest(error)
