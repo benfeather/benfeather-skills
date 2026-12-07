@@ -41,7 +41,7 @@ async function loadedUnder(
     TMPDIR: Bun.env['TMPDIR'],
     ANTHROPIC_API_KEY: 'unused',
   }
-  const files = await settleFiles(claude, parentEnv, spawnExec)
+  const files = await settleFiles(claude, condition.skills, parentEnv, spawnExec)
   const sandbox = await buildSandbox({
     files,
     condition,

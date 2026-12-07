@@ -132,6 +132,27 @@ async function skillPaths(gitDir: string, source: SkillSource, exec: Exec): Prom
 }
 
 /**
+ * Leaves out the skill folders a source excludes.
+ *
+ * @param paths - The source's skill folders, as repo paths.
+ * @param source - The source.
+ * @returns The folders it keeps.
+ * @throws EvalsError `bad-condition` when it excludes a skill it doesn't have.
+ */
+function withoutExcluded(paths: readonly string[], source: SkillSource): string[] {
+  const excluded = Object.keys(source.exclude ?? {})
+  const names = new Set(paths.map((path) => posix.basename(path)))
+  const unknown = excluded.filter((name) => !names.has(name))
+  if (unknown.length > 0) {
+    throw new EvalsError(
+      'bad-condition',
+      `${source.name} excludes skills it doesn’t have at ${source.commit}: ${unknown.join(', ')}`,
+    )
+  }
+  return paths.filter((path) => !excluded.includes(posix.basename(path)))
+}
+
+/**
  * Gives a SKILL.md's frontmatter the namespaced name.
  *
  * @param text - The SKILL.md.
@@ -170,7 +191,7 @@ async function addSource(
     source.repo,
     source.commit,
   ])
-  const paths = await skillPaths(gitDir, source, exec)
+  const paths = withoutExcluded(await skillPaths(gitDir, source, exec), source)
   await git(exec, [
     '--git-dir',
     gitDir,
@@ -193,14 +214,15 @@ async function addSource(
 }
 
 /**
- * Builds a condition folder from its pinned sources: each source's skills namespaced
- * `<source>:<skill>`, the planted skills as they are, and the shared instructions. `ours` is
+ * Builds a condition folder from its pinned sources: each source's skills but those it excludes,
+ * namespaced `<source>:<skill>`, the planted skills as they are, and the shared instructions. `ours` is
  * its skills folder at its repo's HEAD. Every condition built from the same config and commits is the same.
  *
  * @param request - The condition, the skills to plant, the folder, and `ours`' skills folder.
  * @param context - The config, git and the folder it is run in.
  * @returns The condition, named `<name>+<planted>…`, with the commit of each source it used.
- * @throws EvalsError `bad-condition` when `ours` has uncommitted skills, `command-failed` when a fetch fails.
+ * @throws EvalsError `bad-condition` when `ours` has uncommitted skills or a source excludes a skill
+ *   it doesn't have, `command-failed` when a fetch fails.
  */
 export async function buildCondition(
   request: BuildRequest,

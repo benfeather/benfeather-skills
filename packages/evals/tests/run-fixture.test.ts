@@ -127,7 +127,7 @@ describe('runFixture with a fixture that ships stub tools', () => {
   })
 })
 
-describe('runFixture with skills the condition doesn’t hold', () => {
+describe('runFixture with skills other than the condition’s', () => {
   /**
    * The fake harness, reporting the skills it saw at start.
    *
@@ -170,6 +170,20 @@ describe('runFixture with skills the condition doesn’t hold', () => {
     })
   })
 
+  it('refuses to record a run that missed one of its condition’s skills', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'evals-runs-'))
+    try {
+      const refused = runFixture({ ...request!, harness: seeing([]), runsDir: dir }, context)
+      await expect(refused).rejects.toMatchObject({
+        reason: 'missing-skills',
+        message: expect.stringMatching(/: shell-style$/u),
+      })
+      expect(await readdir(dir)).toEqual([])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   it('records a run that saw only its condition’s skills', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'evals-runs-'))
     try {
@@ -181,5 +195,49 @@ describe('runFixture with skills the condition doesn’t hold', () => {
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
+  })
+})
+
+describe('runFixture with a harness that lists its skills apart from its transcript', () => {
+  /**
+   * The fake harness, listing its skills with a shell command, one per line.
+   *
+   * @param script - The command's script.
+   * @returns The harness.
+   */
+  function listing(script: string): typeof fakeHarness {
+    return {
+      ...fakeHarness,
+      skillsListing: {
+        command: ['sh', '-c', script],
+        parse: (stdout) => stdout.split('\n').filter((line) => line !== ''),
+      },
+    }
+  }
+
+  it('records the skills the listing finds in the sandbox as the ones the run saw', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'evals-runs-'))
+    try {
+      const harness = listing('ls "$HOME/.agents/skills"')
+      const { run } = await runFixture({ ...request!, harness, runsDir: dir }, context)
+      expect(run.record.visibleSkills).toEqual(['shell-style'])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('refuses a run whose listing misses one of its condition’s skills', async () => {
+    const harness = listing('true')
+    await expect(runFixture({ ...request!, harness }, context)).rejects.toMatchObject({
+      reason: 'missing-skills',
+    })
+  })
+
+  it('fails with a command error when the listing fails', async () => {
+    const harness = listing('echo no such command >&2; exit 2')
+    await expect(runFixture({ ...request!, harness }, context)).rejects.toMatchObject({
+      reason: 'command-failed',
+      message: expect.stringContaining('no such command'),
+    })
   })
 })

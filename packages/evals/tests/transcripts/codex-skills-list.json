@@ -1,0 +1,37 @@
+{
+  "id": 2,
+  "result": {
+    "data": [
+      {
+        "cwd": "/sandbox/home/repo",
+        "skills": [
+          {
+            "name": "shell-style",
+            "description": "Shell style: POSIX sh only.",
+            "path": "/sandbox/home/.agents/skills/shell-style/SKILL.md",
+            "scope": "user",
+            "enabled": true,
+            "pluginId": null
+          },
+          {
+            "name": "src:with-paths",
+            "description": "TypeScript rules.",
+            "path": "/sandbox/home/.agents/skills/src:with-paths/SKILL.md",
+            "scope": "user",
+            "enabled": true,
+            "pluginId": null
+          },
+          {
+            "name": "user-only",
+            "description": "Only when asked.",
+            "path": "/sandbox/home/.agents/skills/user-only/SKILL.md",
+            "scope": "user",
+            "enabled": true,
+            "pluginId": null
+          }
+        ],
+        "errors": []
+      }
+    ]
+  }
+}

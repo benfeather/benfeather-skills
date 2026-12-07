@@ -19,6 +19,8 @@ export interface SkillSource {
   readonly repo: string
   readonly commit: string
   readonly skills: SkillSelection
+  /** Skill folders left out, each with the reason, such as one a harness doesn't load as written. */
+  readonly exclude?: Readonly<Record<string, string>>
 }
 
 /** What the built conditions are made of. */
@@ -42,6 +44,7 @@ const SCHEMA = z.strictObject({
       repo: z.string().min(1),
       commit: z.string().regex(/^[0-9a-f]{40}$/u, 'a full commit id'),
       skills: z.union([DIR, z.strictObject({ plugin: z.string().min(1) })]),
+      exclude: z.record(z.string().min(1), z.string().min(1)).exactOptional(),
     }),
   ),
   ours: z.strictObject({ name: NAME }),

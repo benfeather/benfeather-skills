@@ -113,6 +113,30 @@ describe('buildCondition', () => {
     expect(await readFile(reference, 'utf8')).toBe('More.\n')
   })
 
+  it('leaves out the skills a source excludes', async () => {
+    const [plugin, folder] = context!.config.upstream
+    const upstream = [plugin!, { ...folder!, exclude: { teach: 'not loaded as written' } }]
+    const condition = await buildCondition(
+      { name: 'upstream', plant: [], dir: join(root, 'excluding') },
+      { ...context!, config: { ...context!.config, upstream } },
+    )
+    expect(condition.skills).toContain('folder-source:tdd')
+    expect(condition.skills).not.toContain('folder-source:teach')
+  })
+
+  it('refuses a source that excludes a skill it doesn’t have', async () => {
+    const [plugin, folder] = context!.config.upstream
+    const upstream = [plugin!, { ...folder!, exclude: { unlisted: 'stale' } }]
+    const building = buildCondition(
+      { name: 'upstream', plant: [], dir: join(root, 'stale-exclude') },
+      { ...context!, config: { ...context!.config, upstream } },
+    )
+    await expect(building).rejects.toMatchObject({
+      reason: 'bad-condition',
+      message: expect.stringMatching(/: unlisted$/u),
+    })
+  })
+
   it('records the commit each source was built from', async () => {
     expect(built!.upstream.revisions).toEqual({
       'plugin-source': pluginCommit,

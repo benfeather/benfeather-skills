@@ -1,4 +1,5 @@
 import type { Harness } from '../harness.ts'
+import { codexSkillsListing } from './codex-skills.ts'
 import { parseCodexTranscript } from './codex-transcript.ts'
 
 /**
@@ -32,6 +33,8 @@ export const codex: Harness = {
   // (`scripts/probe-auth-link.sh`).
   credentialVars: ['CODEX_API_KEY', 'CODEX_ACCESS_TOKEN'],
   loginFile: 'auth.json',
+  // `codex exec --json` doesn't name the skills it loads.
+  skillsListing: codexSkillsListing,
   command: ({ prompt, model, effort }) => [
     'codex',
     'exec',

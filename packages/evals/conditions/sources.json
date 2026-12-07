@@ -10,7 +10,10 @@
       "name": "pstack",
       "repo": "https://github.com/cursor/plugins.git",
       "commit": "ab87fbc2134ca71833bfb23e44ac4cb398960053",
-      "skills": { "dir": "pstack/skills" }
+      "skills": { "dir": "pstack/skills" },
+      "exclude": {
+        "typescript-best-practices": "Its paths frontmatter keeps it out of the skills Claude Code 2.1.337 starts with (scripts/probe-paths-skill.sh), so it is left out on both harnesses to keep their upstream baselines alike (#53)."
+      }
     }
   ],
   "ours": { "name": "benfeather-skills" }

@@ -44,6 +44,12 @@ export interface AgentRequest {
 /** Runs a command in a scratch HOME holding only the harness's fixed files, with no credential. */
 export type Probe = (command: readonly string[]) => Promise<ExecResult>
 
+/** A command that prints the skills a CLI loads, and how to read them from its stdout. */
+export interface SkillsListing {
+  readonly command: readonly string[]
+  parse(stdout: string): readonly string[]
+}
+
 /** A headless agent CLI, as the runner drives it. One adapter per harness. */
 export interface Harness {
   readonly name: string
@@ -62,8 +68,17 @@ export interface Harness {
   /**
    * Asks the installed CLI what it switches on by default that the fixed files leave on, and
    * returns the fixed files with it switched off. Absent when the fixed files are enough.
+   *
+   * @param probe - Runs a command in a scratch HOME.
+   * @param skills - The condition's skills, which must stay on.
+   * @throws EvalsError `bad-condition` when switching the defaults off would switch one of them off.
    */
-  settle?(probe: Probe): Promise<Readonly<Record<string, string>>>
+  settle?(probe: Probe, skills: readonly string[]): Promise<Readonly<Record<string, string>>>
+  /**
+   * For a CLI whose transcript doesn't name the skills it loads: a command, run where the agent
+   * will run, that prints them without a model call, and how to read them from its output.
+   */
+  readonly skillsListing?: SkillsListing
   /** The command line that runs the request headlessly in the current folder, printing a JSON Lines transcript. */
   command(request: AgentRequest): readonly string[]
   /**
