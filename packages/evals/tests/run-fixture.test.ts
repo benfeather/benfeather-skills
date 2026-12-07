@@ -32,8 +32,10 @@ async function runFile(name: string): Promise<string> {
 
 beforeAll(async () => {
   runsDir = await mkdtemp(join(tmpdir(), 'evals-runs-'))
+  const { fixture, condition } = await loadGreet()
   request = {
-    ...(await loadGreet()),
+    fixture,
+    condition: { ...condition, revisions: { 'greeting-source': 'f'.repeat(40) } },
     harness: fakeHarness,
     tier: 'standard',
     effort: 'medium',
@@ -58,6 +60,7 @@ describe('runFixture', () => {
       commit: request?.fixture.commit,
       condition: 'greeting-style',
       skills: ['shell-style'],
+      revisions: { 'greeting-source': 'f'.repeat(40) },
       harness: 'fake',
       tier: 'standard',
       model: 'fake-standard',

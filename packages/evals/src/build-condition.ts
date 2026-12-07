@@ -1,0 +1,253 @@
+import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { basename, join, posix } from 'node:path'
+
+import { z } from 'zod'
+
+import {
+  CONDITIONS_DIR,
+  type ConditionsConfig,
+  loadConditionsConfig,
+  type SkillSource,
+} from './conditions-config.ts'
+import { EvalsError } from './evals-error.ts'
+import { type Exec, spawnExec } from './exec.ts'
+import { git } from './git.ts'
+import { type Condition, loadCondition } from './load-condition.ts'
+
+/** The conditions every skill is judged against: no skills, the pinned third-party skills, and this repo's. */
+export const BUILT_CONDITIONS = ['none', 'upstream', 'ours'] as const
+
+/** One of {@link BUILT_CONDITIONS}. */
+export type BuiltCondition = (typeof BUILT_CONDITIONS)[number]
+
+/** Which condition to build, where, and any skills to plant in it. */
+export interface BuildRequest {
+  readonly name: BuiltCondition
+  /** Skill folders added as they are, unprefixed, such as the canary. */
+  readonly plant: readonly string[]
+  /** An empty or missing folder to build the condition in. */
+  readonly dir: string
+}
+
+/** What a build reads: the config, this repo, and git. */
+export interface BuildContext {
+  readonly exec: Exec
+  readonly config: ConditionsConfig
+  /** This repo's root, whose HEAD `ours` is built from. */
+  readonly repoRoot: string
+}
+
+/** This repo's root, whose HEAD `ours` is built from. */
+const REPO_ROOT = join(import.meta.dirname, '../../..')
+
+/** The part of a plugin manifest that lists its skill folders. */
+const PLUGIN = z.object({ skills: z.array(z.string()) })
+
+/**
+ * Resolves `ours` to this repo's HEAD, refusing a skills folder with uncommitted changes, so
+ * the recorded commit is what ran.
+ *
+ * @param context - The config, repo and git.
+ * @returns The source.
+ * @throws EvalsError `bad-condition` when the skills folder has uncommitted or untracked changes.
+ */
+async function oursAtHead(context: BuildContext): Promise<SkillSource> {
+  const { exec, repoRoot, config } = context
+  const { dir } = config.ours.skills
+  const dirty = await git(exec, ['-C', repoRoot, 'status', '--porcelain', '--', dir])
+  if (dirty !== '') {
+    throw new EvalsError(
+      'bad-condition',
+      `commit the changes to ${dir}/ before building ours:\n${dirty}`,
+    )
+  }
+  const commit = (await git(exec, ['-C', repoRoot, 'rev-parse', 'HEAD'])).trim()
+  return { ...config.ours, repo: repoRoot, commit }
+}
+
+/**
+ * Lists the condition's sources.
+ *
+ * @param name - The condition.
+ * @param context - The config, repo and git.
+ * @returns Its sources, pinned.
+ */
+async function sourcesOf(
+  name: BuiltCondition,
+  context: BuildContext,
+): Promise<readonly SkillSource[]> {
+  if (name === 'none') return []
+  if (name === 'upstream') return context.config.upstream
+  return [await oursAtHead(context)]
+}
+
+/**
+ * Lists a source's skill folders at its commit, as repo paths.
+ *
+ * @param gitDir - A repo holding the commit.
+ * @param source - The source.
+ * @param exec - Runs commands.
+ * @returns The folders.
+ */
+async function skillPaths(gitDir: string, source: SkillSource, exec: Exec): Promise<string[]> {
+  const { commit, skills } = source
+  if ('plugin' in skills) {
+    const manifest = await git(exec, ['--git-dir', gitDir, 'show', `${commit}:${skills.plugin}`])
+    return PLUGIN.parse(JSON.parse(manifest)).skills.map((path) => posix.normalize(path))
+  }
+  const listing = await git(exec, [
+    '--git-dir',
+    gitDir,
+    'ls-tree',
+    '-d',
+    '--name-only',
+    commit,
+    `${skills.dir}/`,
+  ])
+  return listing.split('\n').filter((path) => path !== '')
+}
+
+/**
+ * Gives a SKILL.md's frontmatter the namespaced name.
+ *
+ * @param text - The SKILL.md.
+ * @param name - The name it gets.
+ * @returns The text with its frontmatter `name` replaced.
+ */
+function withName(text: string, name: string): string {
+  return text.replace(/^(---\n(?:(?!---\n).*\n)*?)name:.*/u, `$1name: ${JSON.stringify(name)}`)
+}
+
+/**
+ * Fetches a source at its commit and copies its skills into the condition as `<source>:<skill>`.
+ *
+ * @param source - The source.
+ * @param scratch - A missing folder to fetch into.
+ * @param skillsDir - The condition's skills folder.
+ * @param exec - Runs commands.
+ */
+async function addSource(
+  source: SkillSource,
+  scratch: string,
+  skillsDir: string,
+  exec: Exec,
+): Promise<void> {
+  const gitDir = join(scratch, 'repo.git')
+  const tree = join(scratch, 'tree')
+  await mkdir(tree, { recursive: true })
+  await git(exec, ['init', '--quiet', '--bare', gitDir])
+  await git(exec, [
+    '--git-dir',
+    gitDir,
+    'fetch',
+    '--quiet',
+    '--depth',
+    '1',
+    source.repo,
+    source.commit,
+  ])
+  const paths = await skillPaths(gitDir, source, exec)
+  await git(exec, [
+    '--git-dir',
+    gitDir,
+    '--work-tree',
+    tree,
+    'checkout',
+    source.commit,
+    '--',
+    ...paths,
+  ])
+  await Promise.all(
+    paths.map(async (path) => {
+      const name = `${source.name}:${posix.basename(path)}`
+      const target = join(skillsDir, name)
+      await rename(join(tree, path), target)
+      const skillFile = join(target, 'SKILL.md')
+      await writeFile(skillFile, withName(await readFile(skillFile, 'utf8'), name))
+    }),
+  )
+}
+
+/**
+ * Builds a condition folder from its pinned sources: each source's skills namespaced
+ * `<source>:<skill>`, the planted skills as they are, and the shared instructions. `ours` is
+ * this repo's HEAD. Every condition built from the same config and commits is the same.
+ *
+ * @param request - The condition, the skills to plant, and the folder.
+ * @param context - The config, repo and git.
+ * @returns The condition, named `<name>+<planted>…`, with the commit of each source it used.
+ * @throws EvalsError `bad-condition` when `ours` has uncommitted skills, `command-failed` when a fetch fails.
+ */
+export async function buildCondition(
+  request: BuildRequest,
+  context: BuildContext,
+): Promise<Condition> {
+  const { name, plant, dir } = request
+  const sources = await sourcesOf(name, context)
+  const skillsDir = join(dir, 'skills')
+  const scratch = join(dir, 'sources')
+  await mkdir(skillsDir, { recursive: true })
+  await Promise.all(
+    sources.map((source) => addSource(source, join(scratch, source.name), skillsDir, context.exec)),
+  )
+  await rm(scratch, { recursive: true, force: true })
+  await Promise.all(
+    plant.map((skill) =>
+      cp(skill, join(skillsDir, basename(skill)), {
+        recursive: true,
+        force: false,
+        errorOnExist: true,
+      }),
+    ),
+  )
+  await writeFile(join(dir, 'AGENTS.md'), context.config.instructions)
+  const condition = await loadCondition(dir)
+  return {
+    ...condition,
+    name: [name, ...plant.map((skill) => basename(skill))].join('+'),
+    revisions: Object.fromEntries(sources.map((source) => [source.name, source.commit])),
+  }
+}
+
+/** A condition as the command line names it: built, with skills to plant, or a condition folder. */
+export interface ConditionChoice {
+  /** One of {@link BUILT_CONDITIONS}, or a condition folder. */
+  readonly condition: string
+  /** Skill folders to plant; only a built condition takes them. */
+  readonly plant: readonly string[]
+}
+
+/**
+ * Builds the chosen condition from the shipped config and this repo in a temporary folder, or
+ * reads a condition folder, and hands it to `use`. A built condition is deleted afterwards.
+ *
+ * @param choice - The condition and the skills to plant.
+ * @param use - What to do with it.
+ * @returns What `use` returns.
+ * @throws EvalsError `bad-condition` when skills are planted in a condition folder, or the build fails.
+ */
+export async function withCondition<T>(
+  choice: ConditionChoice,
+  use: (condition: Condition) => Promise<T>,
+): Promise<T> {
+  const { condition, plant } = choice
+  const name = BUILT_CONDITIONS.find((built) => built === condition)
+  if (name === undefined) {
+    if (plant.length > 0) {
+      throw new EvalsError(
+        'bad-condition',
+        `only ${BUILT_CONDITIONS.join(', ')} take planted skills, not ${condition}`,
+      )
+    }
+    return use(await loadCondition(condition))
+  }
+  const dir = await mkdtemp(join(tmpdir(), 'evals-condition-'))
+  try {
+    const config = await loadConditionsConfig(CONDITIONS_DIR)
+    const context = { exec: spawnExec, config, repoRoot: REPO_ROOT }
+    return await use(await buildCondition({ name, plant, dir }, context))
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}

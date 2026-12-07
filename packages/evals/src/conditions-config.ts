@@ -1,0 +1,69 @@
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
+import { z } from 'zod'
+
+import { EvalsError } from './evals-error.ts'
+
+/** The folder holding the pinned sources (`sources.json`) and the shared instructions (`AGENTS.md`). */
+export const CONDITIONS_DIR = join(import.meta.dirname, '../conditions')
+
+/** Which of a repo's folders are skills: every folder in `dir`, or those a plugin manifest lists. */
+export type SkillSelection = { readonly dir: string } | { readonly plugin: string }
+
+/** A repo whose skills a condition includes, at a pinned commit. */
+export interface SkillSource {
+  /** The prefix its skills get, as `<name>:<skill>`. */
+  readonly name: string
+  /** Anything `git fetch` accepts. */
+  readonly repo: string
+  readonly commit: string
+  readonly skills: SkillSelection
+}
+
+/** What the built conditions are made of. */
+export interface ConditionsConfig {
+  /** The user-level instructions every built condition gets, verbatim. */
+  readonly instructions: string
+  /** The third-party skills, pinned. */
+  readonly upstream: readonly SkillSource[]
+  /** This repo's skills, built from HEAD. */
+  readonly ours: { readonly name: string; readonly skills: { readonly dir: string } }
+}
+
+const NAME = z.string().regex(/^[a-z0-9-]+$/u, 'lowercase letters, digits and hyphens')
+
+const DIR = z.strictObject({ dir: z.string().min(1) })
+
+const SCHEMA = z.strictObject({
+  upstream: z.array(
+    z.strictObject({
+      name: NAME,
+      repo: z.string().min(1),
+      commit: z.string().regex(/^[0-9a-f]{40}$/u, 'a full commit id'),
+      skills: z.union([DIR, z.strictObject({ plugin: z.string().min(1) })]),
+    }),
+  ),
+  ours: z.strictObject({ name: NAME, skills: DIR }),
+})
+
+/**
+ * Reads the conditions' config: `sources.json` and `AGENTS.md`.
+ *
+ * @param dir - The folder holding them.
+ * @returns The config.
+ * @throws EvalsError `bad-condition` when a file is missing or `sources.json` is invalid.
+ */
+export async function loadConditionsConfig(dir: string): Promise<ConditionsConfig> {
+  try {
+    const [json, instructions] = await Promise.all([
+      readFile(join(dir, 'sources.json'), 'utf8'),
+      readFile(join(dir, 'AGENTS.md'), 'utf8'),
+    ])
+    return { ...SCHEMA.parse(JSON.parse(json)), instructions }
+  } catch (error) {
+    throw new EvalsError('bad-condition', `${dir} holds no valid conditions config`, {
+      cause: error,
+    })
+  }
+}
