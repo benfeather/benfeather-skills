@@ -228,13 +228,14 @@ export function scopeVerdict(
 }
 
 /**
- * Bytes of memory the machine can give a new run without swapping: MemAvailable on Linux, free and
- * reclaimable pages on macOS (vm_stat), else the runtime's free memory.
+ * Bytes of memory the machine can give a new run without swapping: MemAvailable on Linux (from
+ * `meminfo`, /proc/meminfo), free and reclaimable pages on macOS (vm_stat), else the runtime's free
+ * memory.
  */
-export function availableBytes(): number {
+export function availableBytes(meminfo = '/proc/meminfo'): number {
   if (process.platform === 'linux') {
     try {
-      const kb = /^MemAvailable:\s+(\d+)/mu.exec(readFileSync('/proc/meminfo', 'utf8'))?.[1]
+      const kb = /^MemAvailable:\s+(\d+)/mu.exec(readFileSync(meminfo, 'utf8'))?.[1]
       if (kb !== undefined) return Number(kb) * 1024
     } catch {
       /* No /proc: fall back on the runtime's figure. */

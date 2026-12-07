@@ -25,14 +25,14 @@ interface ProcessEntry {
   readonly pgid: number
 }
 
-/** Every process on Linux, from /proc/<pid>/stat: its parent and process group. */
-function linuxProcesses(): ProcessEntry[] {
+/** Every process on Linux, from `proc`/<pid>/stat: its parent and process group. */
+function linuxProcesses(proc: string): ProcessEntry[] {
   const entries: ProcessEntry[] = []
-  for (const name of readdirSync('/proc')) {
+  for (const name of readdirSync(proc)) {
     const pid = Number(name)
     if (!Number.isInteger(pid)) continue
     try {
-      const stat = readFileSync(`/proc/${name}/stat`, 'utf8')
+      const stat = readFileSync(`${proc}/${name}/stat`, 'utf8')
       // The command name, in parentheses, may itself hold spaces and parentheses.
       const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ')
       entries.push({ pid, ppid: Number(fields[1]), pgid: Number(fields[2]) })
@@ -44,11 +44,11 @@ function linuxProcesses(): ProcessEntry[] {
 }
 
 /** A Linux process's resident memory (VmRSS) and command line; undefined once it has exited. */
-function linuxMemory(entry: Readonly<ProcessEntry>): ProcessMemory | undefined {
+function linuxMemory(entry: Readonly<ProcessEntry>, proc: string): ProcessMemory | undefined {
   try {
-    const status = readFileSync(`/proc/${entry.pid}/status`, 'utf8')
+    const status = readFileSync(`${proc}/${entry.pid}/status`, 'utf8')
     const kb = Number(/^VmRSS:\s+(\d+)/mu.exec(status)?.[1] ?? 0)
-    const command = readFileSync(`/proc/${entry.pid}/cmdline`, 'utf8').split('\0').slice(0, -1)
+    const command = readFileSync(`${proc}/${entry.pid}/cmdline`, 'utf8').split('\0').slice(0, -1)
     return { ...entry, rssBytes: kb * 1024, command }
   } catch {
     return undefined
@@ -67,7 +67,7 @@ function psProcesses(): (ProcessEntry & ProcessMemory)[] {
     .flatMap((line) => {
       const match = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/u.exec(line)
       if (!match) return []
-      const command = (match[5] ?? '').split(' ')
+      const command = String(match[5]).split(' ')
       return [
         {
           pid: Number(match[1]),
@@ -87,9 +87,7 @@ function runMembers<T extends ProcessEntry>(entries: readonly T[], leader: numbe
     children.set(entry.ppid, [...(children.get(entry.ppid) ?? []), entry])
   const members = new Map<number, T>()
   const queue = entries.filter((entry) => entry.pid === leader || entry.pgid === leader)
-  while (queue.length > 0) {
-    const entry = queue.pop()
-    if (entry === undefined) break
+  for (let entry = queue.pop(); entry !== undefined; entry = queue.pop()) {
     if (members.has(entry.pid)) continue
     members.set(entry.pid, entry)
     queue.push(...(children.get(entry.pid) ?? []))
@@ -99,11 +97,14 @@ function runMembers<T extends ProcessEntry>(entries: readonly T[], leader: numbe
 
 /**
  * The processes of the run whose leader is `leader`: its process group and every descendant, as a
- * scenario's copies lead groups of their own, each with its resident memory.
+ * scenario's copies lead groups of their own, each with its resident memory: on Linux from the
+ * process folder `proc` (/proc), elsewhere from ps.
  */
-export function runMemory(leader: number): ProcessMemory[] {
+export function runMemory(leader: number, proc = '/proc'): ProcessMemory[] {
   if (process.platform === 'linux')
-    return runMembers(linuxProcesses(), leader).flatMap((entry) => linuxMemory(entry) ?? [])
+    return runMembers(linuxProcesses(proc), leader).flatMap(
+      (entry) => linuxMemory(entry, proc) ?? [],
+    )
   return runMembers(psProcesses(), leader)
 }
 
