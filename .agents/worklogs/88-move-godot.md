@@ -18,3 +18,11 @@ Done: filtered history merged (1410b3f). Next: fit packages/godot-cli to engine-
   - fallow ignoreDependencies @npgamedev/godot-mcp-server (resolved by path at runtime); ignoreBinaries nix, unshare.
 
 Done: engine-runtime fit, Linux skips, lint/fallow/coverage fit, GDScript gate, docs. Next: fmt:fix, full gate under `nix shell nixpkgs#gdtoolkit_4`, privacy sweep of master..HEAD, comment on #93. Tried and failed: `git checkout -- packages/godot-cli/tests` to redo a codemod reverted earlier test edits; redone from /tmp/88-filter/redo-tests.py.
+
+- Fix: tests/setup/gate-tools.test.ts assumed no gdtoolkit on the machine's PATH; its fixture now strips gdtoolkit's folders, so it holds in CI (which installs gdtoolkit) and under `nix shell`.
+- Gate: `nix shell nixpkgs#gdtoolkit_4 --command bun run check` exit 0 (a337b6e). Without gdtoolkit on PATH, `bun run check` stops at `gdscript` naming gdformat and gdlint, by design.
+- History: `git log -- packages/godot-cli` shows 576 commits; `--follow` on src/core/claim.ts reaches Dotfiles' history.
+- Privacy: 87-privacy-sweep.sh over master..HEAD: every match text is in the accepted set of #87's rerun on the filtered clone; this branch's own commits (1410b3f..HEAD) add only accepted kinds (the repo/package name, "Ben Feather" in existing README/package text, "Dotfiles", Ben's identity, loopback addresses, `token:` fields, example.test).
+- Posted the pay-down list on #93 (issuecomment-7476880914).
+
+Done: #88's criteria; gate green. Next: orchestrator pushes, opens the PR (body lists the pay-down above), #90 adds CI's `engine-tests` job. Tried and failed: none further.
