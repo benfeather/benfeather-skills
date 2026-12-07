@@ -1,5 +1,5 @@
 // Admission through its interface: a run's grants taken in order, nested runs covered, and the
-// follow-ups of #213, #235 and #237 that lie in dev-runtime, each a case.
+// follow-ups of #213, #235 and #237 that lie in engine-runtime, each a case.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 

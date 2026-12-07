@@ -8,7 +8,7 @@ import {
   poolStatus,
   slotWaitVariable,
   type Workspace,
-} from 'dev-runtime'
+} from 'engine-runtime'
 import { describe, expect, it, vi } from 'vitest'
 
 import { checkout } from '../src/checkout.ts'

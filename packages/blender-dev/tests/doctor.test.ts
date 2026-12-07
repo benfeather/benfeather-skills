@@ -1,4 +1,4 @@
-import { processIdentity } from 'dev-runtime'
+import { processIdentity } from 'engine-runtime'
 import { describe, expect, it } from 'vitest'
 
 import { checkout } from '../src/checkout.ts'

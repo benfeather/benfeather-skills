@@ -1,0 +1,8 @@
+# Lint and format for blendkit and the check scripts. scripts/check-python.sh runs
+# `ruff format --check` and `ruff check` with this file.
+target-version = "py311"
+
+[lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF"]
+# E501: the formatter wraps what it can. UP031: printf-style formatting is fine.
+ignore = ["E501", "UP031"]

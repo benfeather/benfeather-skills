@@ -3,7 +3,7 @@
 // repository's engine pool (the one godot-dev's runs take) and a memory limit; one that draws on the
 // GPU takes the machine's GPU lease first. --json prints godot-dev's result shape.
 
-import { inCommitHook, runCancellation, type Result, type Workspace } from 'dev-runtime'
+import { inCommitHook, runCancellation, type Result, type Workspace } from 'engine-runtime'
 
 import { DEFAULT_WAIT_SECONDS, parseArguments, type Command, type Invocation } from './args.ts'
 import { checkout } from './checkout.ts'

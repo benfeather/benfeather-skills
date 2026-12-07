@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 
-import { atomicJson, Job } from 'dev-runtime'
-import { steppedClock } from 'dev-runtime/testing'
+import { atomicJson, Job } from 'engine-runtime'
+import { steppedClock } from 'engine-runtime/testing'
 import { describe, expect, it, vi } from 'vitest'
 
 import { checkout } from '../src/checkout.ts'

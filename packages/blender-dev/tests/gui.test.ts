@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 
-import { alive, processIdentity, readJson, scopeSupport } from 'dev-runtime'
+import { alive, processIdentity, readJson, scopeSupport } from 'engine-runtime'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { checkout } from '../src/checkout.ts'

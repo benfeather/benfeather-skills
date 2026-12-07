@@ -17,7 +17,7 @@ import {
   readJson,
   ToolError,
   type Workspace,
-} from 'dev-runtime'
+} from 'engine-runtime'
 
 import { findBlender } from './blender.ts'
 import { runLog, type Session } from './execute.ts'

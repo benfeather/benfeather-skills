@@ -1,6 +1,6 @@
 // A Blender run's claim of the machine's engine memory: the recent peak of runs like it, with
 // headroom, at most its cap (#437).
-import { gib } from 'dev-runtime'
+import { gib } from 'engine-runtime'
 import { describe, expect, it } from 'vitest'
 
 import { checkout } from '../src/checkout.ts'

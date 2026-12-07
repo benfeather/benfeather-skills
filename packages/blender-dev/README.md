@@ -1,6 +1,6 @@
 # blender-dev
 
-Runs Blender headless under the machine's engine controls, so agents' Blender runs share the machine with their Godot runs. It carries blendkit, the Python library the `blender` skill builds and checks models with, and the skill's check scripts, and manages a live GUI Blender over MCP for what headless can't give. It is a member of the Dotfiles TypeScript toolset (`tools/`), built by Nix and installed on PATH by Home Manager; Blender itself comes from `dotfiles.blender`.
+Runs Blender headless under the machine's engine controls, so agents' Blender runs share the machine with their Godot runs. It carries blendkit, the Python library the `blender` skill builds and checks models with, and the skill's check scripts, and manages a live GUI Blender over MCP for what headless can't give. It is a package of this repo's Bun workspace; until the Dotfiles cutover, Dotfiles still builds its own copy with Nix and installs it on PATH. Blender itself comes from `dotfiles.blender`.
 
 ## Use
 
@@ -21,7 +21,7 @@ blender-dev --help
 
 - **`--gpu`** is for a run that renders or bakes on the GPU. Cycles bakes and renders run on the CPU and need no `--gpu`.
 - **Threads.** Each run sets `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS` and `MKL_NUM_THREADS` to 1 unless the caller's environment sets them, so numpy in a script doesn't fight Blender and the other runs for every core. Set one to override it: `OMP_NUM_THREADS=8 blender-dev run …`.
-- **Engine pool settings** shared with godot-dev (`GODOT_DEV_SLOTS`, `GODOT_DEV_SLOT_WAIT`, `GODOT_DEV_MEMORY_BUDGET_GB`) are listed in [dev-runtime](../dev-runtime/README.md#settings).
+- **Engine pool settings** shared with godot-dev (`GODOT_DEV_SLOTS`, `GODOT_DEV_SLOT_WAIT`, `GODOT_DEV_MEMORY_BUDGET_GB`) are listed in [engine-runtime](../engine-runtime/README.md#settings).
 
 ## GUI Blender
 
@@ -37,13 +37,13 @@ The desktop's Blender launcher stays unconstrained: a kill there loses a person'
 
 ## Develop
 
-From the Dotfiles root, after `bun install --frozen-lockfile`:
+From the repo root, after `bun install --frozen-lockfile`:
 
 ```sh
-bun run check                                   # format, lint, typecheck, tests
-cd tools/blender-dev && bun run test
+bun run check                                   # format, lint, typecheck, tests, Python checks
+cd packages/blender-dev && bun run test
 ```
 
-The `blender-dev` on PATH is the installed build, not this checkout's. To try a change before it is installed, run the checkout's CLI: `bun tools/blender-dev/src/cli.ts doctor`.
+The `blender-dev` on PATH is the installed build, not this checkout's. To try a change before it is installed, run the checkout's CLI: `bun packages/blender-dev/src/cli.ts doctor`.
 
-The unit tests use a fake Blender (and, for `gui`, a fake MCP add-on); `blender-dev selftest` is the check against a real one. `tests/gui-live.test.ts` starts, reuses and stops a real GUI Blender on Xvfb, so it runs only on request: `BLENDER_DEV_LIVE=1 bun run test tests/gui-live.test.ts` from `tools/blender-dev`. `python/` holds blendkit and the check scripts, which `nix flake check` lints with ruff and types with basedpyright. The engine controls (slots, GPU lease, memory, jobs) live in [dev-runtime](../dev-runtime/README.md), shared with godot-dev.
+The unit tests use a fake Blender (and, for `gui`, a fake MCP add-on); `blender-dev selftest` is the check against a real one. `tests/gui-live.test.ts` starts, reuses and stops a real GUI Blender on Xvfb, so it runs only on request: `BLENDER_DEV_LIVE=1 bun run test tests/gui-live.test.ts` from `packages/blender-dev`. `python/` holds blendkit and the check scripts, which `bun run check` lints with ruff and types with basedpyright. The engine controls (slots, GPU lease, memory, jobs) live in [engine-runtime](../engine-runtime/README.md), shared with godot-dev.

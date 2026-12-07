@@ -4,7 +4,7 @@
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-import { ToolError } from 'dev-runtime'
+import { ToolError } from 'engine-runtime'
 
 /** The folder of blendkit and the check scripts, which every run puts on Blender's sys.path. */
 export const pythonDir = resolve(import.meta.dirname, '../python')

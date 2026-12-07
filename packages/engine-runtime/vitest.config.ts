@@ -1,20 +1,30 @@
+import { realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 
 import { defineConfig } from 'vitest/config'
 
 // Run through Bun (`bun --bun vitest`): the package calls Bun's APIs.
 export default defineConfig({
-  // node_modules is read-only where Nix builds the check
-  cacheDir: join(tmpdir(), 'dev-runtime-vitest-cache'),
   test: {
-    fsModuleCachePath: join(tmpdir(), 'dev-runtime-vitest-cache', 'modules'),
     include: ['tests/**/*.test.ts'],
     // pools.ts gives each test pools of its own, away from the machine's.
     setupFiles: ['tests/pools.ts'],
     pool: 'forks',
+    // The temp folder by its real path: macOS's /var/folders is a link to /private/var, which git
+    // reports for a checkout made there, so a fixture's path and the path the package resolves
+    // for it would differ only by the link
+    env: { TMPDIR: realpathSync(tmpdir()) },
     environment: 'node',
     slowTestThreshold: 100,
     testTimeout: 60_000,
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.ts'],
+      reporter: ['text-summary', 'json'],
+      reportsDirectory: './.tmp/coverage',
+      // The floor macOS reached when the suite moved from Dotfiles, which set none; a ratchet
+      // towards the repo's 100%, never lowered
+      thresholds: { statements: 78, branches: 69, functions: 80, lines: 80 },
+    },
   },
 })

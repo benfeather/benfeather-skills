@@ -7,7 +7,7 @@ import type { Workspace } from './workspace.ts'
 
 /** A scratch checkout of its own, and the removal of it. */
 export function checkout(name = 'repo'): { ws: Workspace; close: () => void } {
-  const base = join(tmpdir(), 'dev-runtime-tests')
+  const base = join(tmpdir(), 'engine-runtime-tests')
   mkdirSync(base, { recursive: true })
   const root = mkdtempSync(join(base, `${name}-`))
   const ws: Workspace = {
@@ -16,7 +16,7 @@ export function checkout(name = 'repo'): { ws: Workspace; close: () => void } {
     commonDir: join(root, '.git'),
     mainRoot: root,
     isWorktree: false,
-    state: join(root, '.tmp/dev-runtime'),
+    state: join(root, '.tmp/engine-runtime'),
   }
   return {
     ws,

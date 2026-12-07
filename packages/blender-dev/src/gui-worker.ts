@@ -17,7 +17,7 @@ import {
   type Admission,
   type Machine,
   type ProcessResult,
-} from 'dev-runtime'
+} from 'engine-runtime'
 
 import { pythonDir } from './blender.ts'
 import { checkout } from './checkout.ts'

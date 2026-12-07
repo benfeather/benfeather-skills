@@ -1,0 +1,12 @@
+{
+  // Type checking for blendkit and the check scripts. scripts/check-python.sh runs basedpyright
+  // with this file, from a Python that has numpy, which the scripts import.
+  "pythonVersion": "3.11",
+  "typeCheckingMode": "standard",
+  "include": ["python", "typings"],
+  // Stubs for Blender's bpy, bmesh and mathutils, which exist only inside Blender
+  "stubPath": "typings",
+  "reportMissingModuleSource": "none",
+  // The check scripts import blendkit, the package beside them
+  "executionEnvironments": [{ "root": "python" }]
+}

@@ -1,4 +1,4 @@
-import type { Workspace } from 'dev-runtime'
+import type { Workspace } from 'engine-runtime'
 
 import type { Command } from './args.ts'
 import type { Session } from './execute.ts'

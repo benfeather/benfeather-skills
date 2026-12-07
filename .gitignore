@@ -22,3 +22,6 @@ research/
 
 # Tool output
 .tmp/
+
+# Python bytecode
+__pycache__/

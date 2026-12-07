@@ -1,21 +1,21 @@
-# dev-runtime
+# engine-runtime
 
-The machine's engine controls, shared by godot-dev and blender-dev so their runs count against one budget: the repository's engine slot pool, the machine's GPU lease, the machine's engine memory, memory limits and their systemd scopes, process control, and detached jobs. It is a workspace package, not a tool: the tools import it as `dev-runtime`, and Nix copies it beside each tool that does.
+The machine's engine controls, shared by godot-dev and blender-dev so their runs count against one budget: the repository's engine slot pool, the machine's GPU lease, the machine's engine memory, memory limits and their systemd scopes, process control, and detached jobs. It is a workspace package, not a tool: the tools import it as `engine-runtime`, and it is never published on its own.
 
 Each module's doc comments are its contract; this table says where to look.
 
-| Module | What it gives |
-| --- | --- |
-| `slot-pool.ts`, `slots.ts`, `slot-wait.ts`, `pool-take.ts`, `pool-report.ts` | `repositoryPool`, `poolReport`: the repository's engine slots, keyed by its main checkout, and the waits and holder notices for every pool |
-| `pool-remove.ts` | `removePool`: removes a throwaway checkout's pool once its runs have ended |
+| Module                                                                                                                                  | What it gives                                                                                                                                                                                                        |
+| --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `slot-pool.ts`, `slots.ts`, `slot-wait.ts`, `pool-take.ts`, `pool-report.ts`                                                            | `repositoryPool`, `poolReport`: the repository's engine slots, keyed by its main checkout, and the waits and holder notices for every pool                                                                           |
+| `pool-remove.ts`                                                                                                                        | `removePool`: removes a throwaway checkout's pool once its runs have ended                                                                                                                                           |
 | `admission.ts` and `admission-*.ts`, `check-run.ts`, `refusal.ts`, `admitted-run.ts`, `local-machine.ts`, `gpu-card.ts`, `keep-held.ts` | `admit`, `runAdmitted`, `localMachine`, `probeCard`: an engine launch's whole admission in one call (GPU, checkout lease, memory floor, slots, memory claim, in that order), and the `Refusal` every refusal carries |
-| `gpu-pool.ts`, `game-open.ts`, `gpu-use.ts` | `gpuPool`: the machine's one GPU lease, sized to the card |
-| `slot-pool.ts` | `memoryPool`: the machine's engine memory, the claims every Godot and Blender process takes |
-| `memory.ts` | `memoryLimit`, `memoryScope`, `scopeVerdict`: per-process limits and the systemd scope that backs them |
-| `memory-floor.ts`, `admission-floor.ts` | `assertFloorReachable`: the floor of available memory an engine run waits for |
-| `process.ts` | `run`, `started`: a process group with a timeout, a log, cancellation and the memory watchdog |
-| `git-place.ts` | `gitPlace`: a folder's git root, shared git directory and main-checkout copy |
-| `jobs.ts`, `job-store.ts`, `job-worker.ts` | `Job`, `launchWorker`, `settledJob`, `cancelJob`: detached workers whose state lives in the checkout |
+| `gpu-pool.ts`, `game-open.ts`, `gpu-use.ts`                                                                                             | `gpuPool`: the machine's one GPU lease, sized to the card                                                                                                                                                            |
+| `slot-pool.ts`                                                                                                                          | `memoryPool`: the machine's engine memory, the claims every Godot and Blender process takes                                                                                                                          |
+| `memory.ts`                                                                                                                             | `memoryLimit`, `memoryScope`, `scopeVerdict`: per-process limits and the systemd scope that backs them                                                                                                               |
+| `memory-floor.ts`, `admission-floor.ts`                                                                                                 | `assertFloorReachable`: the floor of available memory an engine run waits for                                                                                                                                        |
+| `process.ts`                                                                                                                            | `run`, `started`: a process group with a timeout, a log, cancellation and the memory watchdog                                                                                                                        |
+| `git-place.ts`                                                                                                                          | `gitPlace`: a folder's git root, shared git directory and main-checkout copy                                                                                                                                         |
+| `jobs.ts`, `job-store.ts`, `job-worker.ts`                                                                                              | `Job`, `launchWorker`, `settledJob`, `cancelJob`: detached workers whose state lives in the checkout                                                                                                                 |
 
 Nothing removes a repository's pool folder once its checkout is gone: remove abandoned ones (named `<repository>-<12 hex>`) by hand from `~/.cache/godot-dev/slots/` (or `GODOT_DEV_SLOTS_DIR`) while no engines run; the folders named otherwise are shared by every repository.
 

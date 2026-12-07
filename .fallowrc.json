@@ -1,11 +1,61 @@
 {
   "$schema": "node_modules/fallow/schema.json",
+  "ignoreBinaries": ["systemd-run", "Xvfb"],
+  "rulePacks": [".fallow-rules.json"],
+  "boundaries": {
+    "zones": [
+      {
+        "name": "engine-runtime",
+        "patterns": ["packages/engine-runtime/**"]
+      },
+      {
+        "name": "blender-dev",
+        "patterns": ["packages/blender-dev/**"]
+      },
+      {
+        "name": "evals",
+        "patterns": ["packages/evals/**"]
+      },
+      {
+        "name": "skill-lint",
+        "patterns": ["packages/skill-lint/**"]
+      }
+    ],
+    "rules": [
+      {
+        "from": "engine-runtime",
+        "allow": []
+      },
+      {
+        "from": "blender-dev",
+        "allow": ["engine-runtime"]
+      }
+    ]
+  },
   "health": {
     "coverage": ".tmp/coverage/coverage-final.json",
     "maxCyclomatic": 12,
     "maxCognitive": 12,
     "maxCrap": 20,
-    "maxUnitSize": 60
+    "maxUnitSize": 60,
+    "thresholdOverrides": [
+      {
+        "files": [
+          "packages/engine-runtime/src/job-cancel.ts",
+          "packages/engine-runtime/src/job-children.ts",
+          "packages/engine-runtime/src/job-link.ts",
+          "packages/engine-runtime/src/jobs.ts",
+          "packages/engine-runtime/src/memory-watch.ts",
+          "packages/engine-runtime/src/memory.ts",
+          "packages/engine-runtime/src/process-stop.ts",
+          "packages/engine-runtime/src/process.ts",
+          "packages/engine-runtime/src/tool-error.ts",
+          "packages/engine-runtime/src/workspace.ts"
+        ],
+        "maxCrap": 80,
+        "reason": "Code the package's own suite runs only in spawned processes or on Linux, or that blender-dev's suite covers; moved from Dotfiles (#65), which measured it across every suite. Lower as coverage rises."
+      }
+    ]
   },
   "rules": {
     "circular-dependencies": "error",
@@ -19,6 +69,8 @@
     "require-suppression-reason": "error",
     "unused-class-members": "error",
     "private-type-leaks": "error",
-    "coverage-gaps": "error"
+    "coverage-gaps": "error",
+    "boundary-violation": "error",
+    "policy-violation": "error"
   }
 }

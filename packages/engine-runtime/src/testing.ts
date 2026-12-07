@@ -1,4 +1,4 @@
-// dev-runtime's helpers for the tools' test suites.
+// engine-runtime's helpers for the tools' test suites.
 
 export { isolateTests } from './test-isolation.ts'
 export { steppedClock } from './stepped-clock.ts'

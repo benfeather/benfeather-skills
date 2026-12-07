@@ -1,4 +1,4 @@
-// Admissions a test holds through dev-runtime's admit, standing in for another run: a render run
+// Admissions a test holds through engine-runtime's admit, standing in for another run: a render run
 // holding the GPU, a bake holding engine slots. Their pools are the test's own (pools.ts).
 
 import {
@@ -10,8 +10,8 @@ import {
   type Machine,
   type Run,
   type Workspace,
-} from 'dev-runtime'
-import { fakeMachine, heldLaunch, type FakeMachineOptions } from 'dev-runtime/testing'
+} from 'engine-runtime'
+import { fakeMachine, heldLaunch, type FakeMachineOptions } from 'engine-runtime/testing'
 
 import { blenderCaller, blenderPool } from '../src/limits.ts'
 

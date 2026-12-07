@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/fallow/rule-pack-schema.json",
+  "version": 1,
+  "name": "house-rules",
+  "description": "Repo-wide design policy that lint rules cannot express",
+  "rules": [
+    {
+      "id": "no-deep-package-imports",
+      "kind": "banned-import",
+      "specifiers": [
+        "engine-runtime/src",
+        "engine-runtime/tests",
+        "../../engine-runtime",
+        "../../../engine-runtime"
+      ],
+      "message": "Import a package by its name, through an entry its exports map names, not by path into its internals.",
+      "severity": "error"
+    }
+  ]
+}

@@ -20,7 +20,7 @@ export const jobVariable = 'GODOT_DEV_JOB_DIR'
 
 /**
  * How a job starts: queued for its tool's lease, the tool's pruning of older jobs, and the tool's
- * hooks into its record, which dev-runtime writes but never reads.
+ * hooks into its record, which engine-runtime writes but never reads.
  */
 export interface JobOptions {
   /** Queued: it waits (for its tool's lease) until `begin()`. */
@@ -122,6 +122,7 @@ export class Job {
     this.cancel()
   }
   /** The job holds its tool's lease: it runs from now, on the sources as they are now. */
+  // fallow-ignore-next-line unused-class-member -- godot-dev's Job calls it; godot-dev joins this workspace in M3 (#42)
   begin(): void {
     if (this.record.state !== 'queued') return
     this.record.state = 'running'
@@ -143,6 +144,7 @@ export class Job {
    * bytes of engine memory, beside whatever its other launches wait for, until the returned
    * function is called.
    */
+  // fallow-ignore-next-line unused-class-member -- godot-dev's Job calls it; godot-dev joins this workspace in M3 (#42)
   waitFor(amount: number, kind: PoolKind = 'engine'): () => void {
     const add = (sign: 1 | -1) => {
       const { queued } = this
@@ -210,6 +212,7 @@ export class Job {
    * it came from) in the record the copy is first saved with. A failed removal leaves the job
    * writing in its original store.
    */
+  // fallow-ignore-next-line unused-class-member -- godot-dev's Job calls it; godot-dev joins this workspace in M3 (#42)
   followCopy(
     directory: string,
     removeOriginal: () => void,

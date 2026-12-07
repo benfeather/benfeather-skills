@@ -22,7 +22,7 @@ export interface StaticInput {
 export function readInput(input: string): StaticInput {
   // Static stdin uses a file descriptor: Bun's pipe writer can return EPERM in restricted
   // Linux environments. No shell quoting or transient global input file is involved.
-  const inputDir = mkdtempSync(join(tmpdir(), 'dev-runtime-input-'))
+  const inputDir = mkdtempSync(join(tmpdir(), 'engine-runtime-input-'))
   const path = join(inputDir, 'stdin')
   writeFileSync(path, input, { mode: 0o600 })
   return { inputDir, inputFd: openSync(path, 'r') }

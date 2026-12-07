@@ -3,7 +3,7 @@
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { alive } from 'dev-runtime'
+import { alive } from 'engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { scratch, session } from './fake.ts'

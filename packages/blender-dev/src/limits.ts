@@ -20,7 +20,7 @@ import {
   type Pool,
   type SizeSetting,
   type Workspace,
-} from 'dev-runtime'
+} from 'engine-runtime'
 
 /**
  * One Blender process's resident limit, in GB, when BLENDER_DEV_MEMORY_GB doesn't set one. Measured

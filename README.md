@@ -30,15 +30,18 @@ Each skill is still the verbatim text of its source (see [Credits](#credits)), m
 
 ## Layout
 
-| Path                     | Holds                                                   |
-| ------------------------ | ------------------------------------------------------- |
-| `skills/<name>/SKILL.md` | One skill per folder                                    |
-| `packages/skill-lint/`   | The skill checks `bun run skills` runs                  |
-| `LICENSES/`              | Licence texts and notices for the sources absorbed here |
-| `plugin.json`            | Portable plugin manifest                                |
-| `.claude-plugin/`        | Claude Code manifest and marketplace                    |
-| `.codex-plugin/`         | Codex manifest                                          |
-| `.agents/plugins/`       | Codex marketplace                                       |
+| Path                       | Holds                                                   |
+| -------------------------- | ------------------------------------------------------- |
+| `skills/<name>/SKILL.md`   | One skill per folder                                    |
+| `packages/skill-lint/`     | The skill checks `bun run skills` runs                  |
+| `packages/evals/`          | skill-evals, the eval harness                           |
+| `packages/blender-dev/`    | Headless Blender under the machine's engine controls    |
+| `packages/engine-runtime/` | The engine controls godot-dev and blender-dev share     |
+| `LICENSES/`                | Licence texts and notices for the sources absorbed here |
+| `plugin.json`              | Portable plugin manifest                                |
+| `.claude-plugin/`          | Claude Code manifest and marketplace                    |
+| `.codex-plugin/`           | Codex manifest                                          |
+| `.agents/plugins/`         | Codex marketplace                                       |
 
 ## Development
 
@@ -53,11 +56,12 @@ bun run fmt:fix   # format in place
 1. `fmt`: oxfmt, in check mode.
 2. `lint`: oxlint.
 3. `typecheck`: tsc in every workspace package.
-4. `test`: Vitest in every workspace package, with full coverage.
-5. `fallow`: dead code, complexity and duplication.
-6. `skills`: skill-lint, which runs `skills-ref validate` and the house rules on every skill, held to the ratchet allowlist. See [packages/skill-lint/README.md](packages/skill-lint/README.md).
-7. `release`: `scripts/release_test.sh`, which runs the release scripts against throwaway repositories.
-8. `tarball`: `scripts/pack-release.sh`, which packs every public package and runs its tarball test on the tarball it packed.
+4. `python`: ruff and basedpyright on blender-dev's Python, through `packages/blender-dev/scripts/check-python.sh`. A missing tool fails it with the command that installs it.
+5. `test`: Vitest in every workspace package, with coverage held at each package's thresholds.
+6. `fallow`: dead code, complexity, duplication, and the import boundaries: engine-runtime imports none of this repo's packages, and blender-dev only engine-runtime's entry.
+7. `skills`: skill-lint, which runs `skills-ref validate` and the house rules on every skill, held to the ratchet allowlist. See [packages/skill-lint/README.md](packages/skill-lint/README.md).
+8. `release`: `scripts/release_test.sh`, which runs the release scripts against throwaway repositories.
+9. `tarball`: `scripts/pack-release.sh`, which packs every public package and runs its tarball test on the tarball it packed.
 
 ### Releasing
 

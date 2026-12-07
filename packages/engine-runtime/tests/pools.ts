@@ -9,7 +9,7 @@ delete process.env['GODOT_DEV_SLOTS']
 // The GPU lease at its size before #230, so no test reads the card.
 process.env['GODOT_DEV_GPU_SLOTS'] = '2'
 
-const isolation = isolateTests('dev-runtime', ['GODOT_DEV_SLOTS_DIR'])
+const isolation = isolateTests('engine-runtime', ['GODOT_DEV_SLOTS_DIR'])
 beforeEach(isolation.fresh)
 afterEach(isolation.clean)
 afterAll(isolation.close)

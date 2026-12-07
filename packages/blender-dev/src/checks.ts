@@ -14,13 +14,13 @@ export interface Check {
 }
 
 const table = {
-  'audit': {
+  audit: {
     script: 'audit.py',
     gpu: false,
     timeoutS: 900,
     summary: 'numeric QA of an asset, PASS/FAIL per gate',
   },
-  'sheet': {
+  sheet: {
     script: 'sheet.py',
     gpu: true,
     timeoutS: 900,
@@ -32,13 +32,13 @@ const table = {
     timeoutS: 600,
     summary: 'reimport a GLB and check what Godot gets',
   },
-  'inspect': {
+  inspect: {
     script: 'inspect_scene.py',
     gpu: false,
     timeoutS: 600,
     summary: 'print a scene summary of a .blend or model file',
   },
-  'selftest': {
+  selftest: {
     script: 'selftest.py',
     gpu: true,
     timeoutS: 900,

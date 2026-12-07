@@ -28,6 +28,13 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: 0.13.10
-          cache-dependency-glob: packages/skill-lint/src/validate-spec.ts
+          cache-dependency-glob: |
+            packages/skill-lint/src/validate-spec.ts
+            packages/blender-dev/scripts/check-python.sh
+      # blender-dev's Python checks; locally they come from the machine's PATH
+      - run: |
+          uv tool install ruff@0.17.4
+          uv tool install basedpyright@1.40.2
+          uv tool dir --bin >>"$GITHUB_PATH"
       - run: bun install --frozen-lockfile
       - run: bun run check

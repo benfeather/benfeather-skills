@@ -1,7 +1,7 @@
 // blender-dev's command line: its own options before the command, then the command. A check's
 // arguments all go to its script; run's options sit before `--`, the script's after it.
 
-import { ToolError } from 'dev-runtime'
+import { ToolError } from 'engine-runtime'
 
 import { isCheck, type CheckName } from './checks.ts'
 import { defaultPort } from './mcp.ts'

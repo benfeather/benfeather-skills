@@ -13,7 +13,7 @@ import {
   ToolError,
   type Result,
   type Workspace,
-} from 'dev-runtime'
+} from 'engine-runtime'
 
 import { parseCommand } from './args.ts'
 import { checkout } from './checkout.ts'

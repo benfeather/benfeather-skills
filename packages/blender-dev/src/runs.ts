@@ -15,7 +15,7 @@ import {
   type ProcessResult,
   type Run,
   type Workspace,
-} from 'dev-runtime'
+} from 'engine-runtime'
 
 import { blenderCommand, findBlender, type ScriptRun } from './blender.ts'
 import { blenderCaller, blenderEngine, threadEnv } from './limits.ts'
