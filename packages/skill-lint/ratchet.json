@@ -13,13 +13,10 @@
     "description-trigger": ["description"]
   },
   "implement-spec": {
-    "harness-names": ["Skill tool", "Skill tool"]
+    "harness-names": ["Skill tool"]
   },
   "improve-codebase-architecture": {
     "harness-names": ["Skill tool", "Skill tool", "Skill tool"]
-  },
-  "no-comments": {
-    "harness-names": ["subagent_type"]
   },
   "no-prose": {
     "relative-links": ["SKILL.md -> ../start/references/playbooks/eval.md"]
