@@ -49,7 +49,7 @@ export const isolation =
 export const procfs = existsSync('/proc/self/cmdline')
 // A record from another pid namespace is told apart only where this process reads its own (Linux):
 // elsewhere every record is observable, and the tests of foreign ones skip.
-export const namespaces = pidNamespace() !== ''
+const namespaces = pidNamespace() !== ''
 /**
  * A committed Git checkout holding the initial files, as setup leaves one: with an import cache (an
  * empty .godot/) unless `setUp` is false, since the operations that start Godot refuse a checkout
@@ -136,7 +136,7 @@ export function useFixtures(): (
 // is missing, each with a note naming what it needs and the CI job that runs it.
 
 /** The CI job that runs the tests needing Linux, with everything they use installed (#90). */
-export const linuxJob = 'engine-tests'
+const linuxJob = 'engine-tests'
 
 /**
  * A skipped Linux test's note: what it needs, and the CI job that runs it.
