@@ -1,0 +1,71 @@
+import { type Activation, activationLog } from './activation-log.ts'
+import { buildSandbox } from './build-sandbox.ts'
+import type { Exec, ExecResult } from './exec.ts'
+import type { AgentRequest, Harness } from './harness.ts'
+import type { Condition } from './load-condition.ts'
+import type { Transcript } from './transcript.ts'
+
+/** How long an agent may run before it is killed and the run recorded as it stands. */
+const AGENT_TIMEOUT_MS = 30 * 60 * 1000
+
+/** One headless session: the harness, the condition it sees, and where it works. */
+export interface AgentSession {
+  readonly harness: Harness
+  readonly condition: Condition
+  readonly request: AgentRequest
+  /** The worktree the agent works in. */
+  readonly cwd: string
+  /** An empty or missing folder for the sandbox HOME. */
+  readonly homeDir: string
+}
+
+/** What a session's process and transcript showed. */
+export interface AgentOutcome {
+  readonly result: ExecResult
+  readonly durationMs: number
+  readonly transcript: Omit<Transcript, 'toolCalls'>
+  readonly activation: readonly Activation[]
+}
+
+/** What a session reaches outside itself. */
+export interface AgentContext {
+  readonly exec: Exec
+  readonly now: () => Date
+  /** The environment the harness would otherwise inherit; only its tools and credential carry over. */
+  readonly parentEnv: Readonly<Record<string, string | undefined>>
+}
+
+/**
+ * Runs one headless agent session in a sandbox HOME built from the condition, then reads
+ * its transcript and which skill files it opened.
+ *
+ * @param session - Harness, condition, request and folders.
+ * @param context - Commands, clock and parent environment.
+ * @returns What happened; a failing agent is an outcome, not an error.
+ * @throws EvalsError `no-credential` when the parent has no credential for the harness.
+ */
+export async function runAgent(
+  session: AgentSession,
+  context: AgentContext,
+): Promise<AgentOutcome> {
+  const { harness, condition, request, cwd, homeDir } = session
+  const sandbox = await buildSandbox({
+    condition,
+    harness,
+    dir: homeDir,
+    parentEnv: context.parentEnv,
+  })
+  const started = context.now().getTime()
+  const result = await context.exec(harness.command(request), {
+    cwd,
+    env: sandbox.env,
+    timeoutMs: AGENT_TIMEOUT_MS,
+  })
+  const durationMs = context.now().getTime() - started
+  const { toolCalls, ...transcript } = harness.parseTranscript(result.stdout, sandbox.skillsRoot)
+  const activation = activationLog(toolCalls, {
+    home: sandbox.home,
+    skillsDir: harness.home.skillsDir,
+  })
+  return { result, durationMs, transcript, activation }
+}

@@ -1,0 +1,26 @@
+import { join } from 'node:path'
+
+import { type Condition, loadCondition } from '../src/load-condition.ts'
+import { type Fixture, loadFixture } from '../src/load-fixture.ts'
+
+/** The harness fixtures this package ships: task fixtures and conditions. */
+const FIXTURES = join(import.meta.dirname, '../fixtures')
+
+/** Task fixtures, one folder each. */
+export const TASKS = join(FIXTURES, 'tasks')
+
+/** Conditions, one folder each. */
+export const CONDITIONS = join(FIXTURES, 'conditions')
+
+/**
+ * Loads the synthetic greet task and the one-skill condition it is run under.
+ *
+ * @returns The fixture and condition.
+ */
+export async function loadGreet(): Promise<{ fixture: Fixture; condition: Condition }> {
+  const [fixture, condition] = await Promise.all([
+    loadFixture(join(TASKS, 'synthetic-greet')),
+    loadCondition(join(CONDITIONS, 'greeting-style')),
+  ])
+  return { fixture, condition }
+}

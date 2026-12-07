@@ -4,9 +4,8 @@ import { join } from 'node:path'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { EvalsError } from '../src/evals-error.ts'
 import { loadFixture } from '../src/load-fixture.ts'
-import { TASKS } from './paths.ts'
+import { TASKS } from './harness-fixtures.ts'
 
 let broken = ''
 
@@ -35,10 +34,12 @@ describe('loadFixture', () => {
   })
 
   it('rejects a fixture without a pinned commit', async () => {
-    await expect(loadFixture(broken)).rejects.toThrow(EvalsError)
+    await expect(loadFixture(broken)).rejects.toMatchObject({ reason: 'bad-fixture' })
   })
 
   it('rejects a folder with no fixture', async () => {
-    await expect(loadFixture(join(broken, 'missing'))).rejects.toThrow(EvalsError)
+    await expect(loadFixture(join(broken, 'missing'))).rejects.toMatchObject({
+      reason: 'bad-fixture',
+    })
   })
 })

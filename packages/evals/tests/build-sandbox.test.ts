@@ -1,16 +1,15 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { buildSandbox } from '../src/build-sandbox.ts'
-import { EvalsError } from '../src/evals-error.ts'
 import type { Harness } from '../src/harness.ts'
 import { claude } from '../src/harnesses/claude.ts'
 import { codex } from '../src/harnesses/codex.ts'
 import { loadCondition } from '../src/load-condition.ts'
-import { CONDITIONS } from './paths.ts'
+import { CONDITIONS, loadGreet } from './harness-fixtures.ts'
 
 /**
  * Where each harness looks for user-level skills, per its docs and source, given the
@@ -48,10 +47,15 @@ async function skillsIn(roots: readonly string[]): Promise<string[]> {
 beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), 'evals-sandbox-'))
   globalHome = join(root, 'global-home')
-  for (const dir of ['.claude/skills/global-skill', '.agents/skills/global-skill', '.codex/skills/global-skill']) {
-    await mkdir(join(globalHome, dir), { recursive: true })
-    await writeFile(join(globalHome, dir, 'SKILL.md'), '---\nname: global-skill\n---\n')
-  }
+  const globalSkills = ['.claude/skills', '.agents/skills', '.codex/skills'].map((dir) =>
+    join(globalHome, dir, 'global-skill'),
+  )
+  await Promise.all(
+    globalSkills.map(async (dir) => {
+      await mkdir(dir, { recursive: true })
+      await writeFile(join(dir, 'SKILL.md'), '---\nname: global-skill\n---\n')
+    }),
+  )
   await writeFile(join(globalHome, '.claude', 'CLAUDE.md'), 'Global instructions.\n')
   parentEnv = {
     PATH: '/usr/bin:/bin',
@@ -71,7 +75,7 @@ afterAll(async () => {
 
 describe.each<Harness>([claude, codex])('buildSandbox for $name', (harness) => {
   it('shows the harness only the condition, never a globally installed skill', async () => {
-    const condition = await loadCondition(join(CONDITIONS, 'greeting-style'))
+    const { condition } = await loadGreet()
     const sandbox = await buildSandbox({
       condition,
       harness,
@@ -80,13 +84,20 @@ describe.each<Harness>([claude, codex])('buildSandbox for $name', (harness) => {
     })
     const roots = SKILL_ROOTS[harness.name]!(sandbox.env)
     expect(await skillsIn(roots)).toEqual(condition.skills)
-    expect(await readFile(INSTRUCTIONS[harness.name]!(sandbox.env), 'utf8')).toBe(condition.instructions)
+    expect(await readFile(INSTRUCTIONS[harness.name]!(sandbox.env), 'utf8')).toBe(
+      condition.instructions,
+    )
     for (const value of Object.values(sandbox.env)) expect(value).not.toContain(globalHome)
   })
 
   it('drops the parent session’s variables but carries the credential', async () => {
-    const condition = await loadCondition(join(CONDITIONS, 'greeting-style'))
-    const { env } = await buildSandbox({ condition, harness, dir: join(root, `${harness.name}-env`), parentEnv })
+    const { condition } = await loadGreet()
+    const { env } = await buildSandbox({
+      condition,
+      harness,
+      dir: join(root, `${harness.name}-env`),
+      parentEnv,
+    })
     expect(env['CLAUDECODE']).toBeUndefined()
     expect(env['CLAUDE_CODE_SESSION_ID']).toBeUndefined()
     expect(env['PATH']).toBe(parentEnv['PATH'])
@@ -94,16 +105,54 @@ describe.each<Harness>([claude, codex])('buildSandbox for $name', (harness) => {
   })
 
   it('refuses to run without a credential for the harness', async () => {
-    const condition = await loadCondition(join(CONDITIONS, 'greeting-style'))
+    const { condition } = await loadGreet()
     const bare = { PATH: '/usr/bin', HOME: globalHome }
     await expect(
-      buildSandbox({ condition, harness, dir: join(root, `${harness.name}-bare`), parentEnv: bare }),
-    ).rejects.toThrow(EvalsError)
+      buildSandbox({
+        condition,
+        harness,
+        dir: join(root, `${harness.name}-bare`),
+        parentEnv: bare,
+      }),
+    ).rejects.toMatchObject({ reason: 'no-credential' })
+  })
+})
+
+describe('buildSandbox with a symlinked skill', () => {
+  it('copies the skill’s files, so every path the agent opens lies inside the sandbox', async () => {
+    const conditionDir = join(root, 'linked-condition')
+    await mkdir(join(conditionDir, 'skills'), { recursive: true })
+    await symlink(
+      join(globalHome, '.agents', 'skills', 'global-skill'),
+      join(conditionDir, 'skills', 'linked'),
+    )
+    const condition = await loadCondition(conditionDir)
+    const sandbox = await buildSandbox({
+      condition,
+      harness: codex,
+      dir: join(root, 'linked'),
+      parentEnv,
+    })
+    const skill = join(sandbox.skillsRoot, 'linked')
+    expect((await lstat(skill)).isSymbolicLink()).toBe(false)
+    expect(await readdir(skill)).toEqual(['SKILL.md'])
   })
 })
 
 describe('loadCondition', () => {
+  it('reads an empty folder as the condition with no skills and no instructions', async () => {
+    const empty = join(root, 'no-skills')
+    await mkdir(empty)
+    expect(await loadCondition(empty)).toMatchObject({
+      name: 'no-skills',
+      skills: [],
+      instructions: '',
+    })
+  })
+
   it('rejects a folder that does not exist', async () => {
-    await expect(loadCondition(join(root, 'nowhere'))).rejects.toThrow(EvalsError)
+    await expect(loadCondition(join(CONDITIONS, 'nowhere'))).rejects.toMatchObject({
+      reason: 'bad-condition',
+    })
   })
 })

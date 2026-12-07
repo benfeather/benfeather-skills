@@ -52,7 +52,10 @@ export async function buildSandbox(request: SandboxRequest): Promise<Sandbox> {
   const { condition, harness, dir, parentEnv } = request
   const credentials = harness.credentialVars.filter((name) => (parentEnv[name] ?? '') !== '')
   if (credentials.length === 0) {
-    throw new EvalsError('no-credential', `${harness.name} needs one of ${harness.credentialVars.join(', ')}`)
+    throw new EvalsError(
+      'no-credential',
+      `${harness.name} needs one of ${harness.credentialVars.join(', ')}`,
+    )
   }
   await mkdir(dir, { recursive: true })
   const home = await realpath(dir)
@@ -60,14 +63,22 @@ export async function buildSandbox(request: SandboxRequest): Promise<Sandbox> {
   const skillsRoot = join(home, layout.skillsDir)
   await mkdir(join(home, layout.configDir), { recursive: true })
   await mkdir(skillsRoot, { recursive: true })
-  for (const skill of condition.skills) {
-    await cp(join(condition.skillsDir, skill), join(skillsRoot, skill), { recursive: true, dereference: true })
-  }
-  const files = { ...layout.files, [layout.instructionsFile]: condition.instructions }
-  for (const [path, text] of Object.entries(files)) {
-    await mkdir(dirname(join(home, path)), { recursive: true })
-    await writeFile(join(home, path), text)
-  }
+  const files = Object.entries({
+    ...layout.files,
+    [layout.instructionsFile]: condition.instructions,
+  })
+  await Promise.all([
+    ...condition.skills.map((skill) =>
+      cp(join(condition.skillsDir, skill), join(skillsRoot, skill), {
+        recursive: true,
+        dereference: true,
+      }),
+    ),
+    ...files.map(async ([path, text]) => {
+      await mkdir(dirname(join(home, path)), { recursive: true })
+      await writeFile(join(home, path), text)
+    }),
+  ])
   const kept = [...KEPT_VARS, ...credentials].flatMap((name) => {
     const value = parentEnv[name]
     return value === undefined ? [] : [[name, value] as const]

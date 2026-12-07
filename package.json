@@ -10,6 +10,7 @@
   "type": "module",
   "scripts": {
     "check": "bun run fmt && bun run lint && bun run typecheck && bun run test && bun run fallow && bun run skills",
+    "evals": "bun packages/evals/src/cli.ts",
     "fallow": "fallow audit --gate all",
     "fmt": "oxfmt --check",
     "fmt:fix": "oxfmt",

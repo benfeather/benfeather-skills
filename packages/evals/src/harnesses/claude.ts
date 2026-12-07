@@ -1,4 +1,5 @@
 import type { Harness } from '../harness.ts'
+import { parseClaudeTranscript } from './claude-transcript.ts'
 
 /** Claude Code, driven through `claude -p`. */
 export const claude: Harness = {
@@ -13,4 +14,21 @@ export const claude: Harness = {
   },
   // A fresh config dir has no login: the keychain entry is keyed to the dir.
   credentialVars: ['CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_API_KEY'],
+  command: ({ prompt, model, effort }) => [
+    'claude',
+    '--print',
+    '--model',
+    model,
+    '--effort',
+    effort,
+    '--output-format',
+    'stream-json',
+    '--verbose',
+    '--no-session-persistence',
+    '--dangerously-skip-permissions',
+    '--strict-mcp-config',
+    '--',
+    prompt,
+  ],
+  parseTranscript: parseClaudeTranscript,
 }

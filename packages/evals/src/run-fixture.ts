@@ -1,0 +1,85 @@
+import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import type { Effort, Harness, Tier } from './harness.ts'
+import type { Condition } from './load-condition.ts'
+import type { Fixture } from './load-fixture.ts'
+import { type AgentContext, runAgent } from './run-agent.ts'
+import { type Run, writeRun } from './run-record.ts'
+import { checkoutFixture, diffSince } from './worktree.ts'
+
+/** One replicate: a fixture under a condition, in a harness, on a tier and effort. */
+export interface RunRequest {
+  readonly fixture: Fixture
+  readonly condition: Condition
+  readonly harness: Harness
+  readonly tier: Tier
+  readonly effort: Effort
+  /** Where run folders go, one subfolder per fixture. */
+  readonly runsDir: string
+}
+
+/**
+ * Runs a fixture once: clones its repo at the pinned commit into a temporary folder outside
+ * any repo, runs the harness there in a sandbox HOME built from the condition, and writes
+ * the run folder. The clone and sandbox are deleted afterwards.
+ *
+ * @param request - What to run.
+ * @param context - Commands, clock and parent environment.
+ * @returns The run folder (`<runsDir>/<fixture>/<startedAt>-<harness>-<condition>`) and what it holds.
+ * @throws EvalsError when there is no credential or git fails; an agent that fails is recorded, not thrown.
+ */
+export async function runFixture(
+  request: RunRequest,
+  context: AgentContext,
+): Promise<{ readonly dir: string; readonly run: Run }> {
+  const { fixture, condition, harness, tier, effort, runsDir } = request
+  const startedAt = context.now().toISOString()
+  const model = harness.models[tier]
+  const work = await realpath(await mkdtemp(join(tmpdir(), 'evals-run-')))
+  try {
+    const cwd = join(work, 'repo')
+    await checkoutFixture(fixture, cwd, context.exec)
+    const { result, durationMs, transcript, activation } = await runAgent(
+      {
+        harness,
+        condition,
+        request: { prompt: fixture.prompt, model, effort },
+        cwd,
+        homeDir: join(work, 'home'),
+      },
+      context,
+    )
+    const run: Run = {
+      record: {
+        fixture: fixture.name,
+        commit: fixture.commit,
+        condition: condition.name,
+        skills: condition.skills,
+        harness: harness.name,
+        tier,
+        model,
+        effort,
+        startedAt,
+        durationMs,
+        exitCode: result.exitCode,
+        ...transcript,
+      },
+      activation,
+      transcript: result.stdout,
+      stderr: result.stderr,
+      diff: await diffSince(cwd, fixture.commit, context.exec),
+    }
+    const dir = join(
+      runsDir,
+      fixture.name,
+      `${startedAt.replaceAll(':', '-')}-${harness.name}-${condition.name}`,
+    )
+    await mkdir(join(runsDir, fixture.name), { recursive: true })
+    await writeRun(dir, run)
+    return { dir, run }
+  } finally {
+    await rm(work, { recursive: true, force: true })
+  }
+}

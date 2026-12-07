@@ -1,0 +1,109 @@
+import { relative } from 'node:path'
+import { parseArgs } from 'node:util'
+
+import { EvalsError } from './evals-error.ts'
+import { spawnExec } from './exec.ts'
+import type { Effort, Harness, Tier } from './harness.ts'
+import { claude } from './harnesses/claude.ts'
+import { codex } from './harnesses/codex.ts'
+import { loadCondition } from './load-condition.ts'
+import { loadFixture } from './load-fixture.ts'
+import { runFixture } from './run-fixture.ts'
+
+const TIERS: readonly Tier[] = ['fast', 'standard', 'deep']
+
+const EFFORTS: readonly Effort[] = ['low', 'medium', 'high']
+
+const HARNESSES = new Map<string, Harness>(
+  [claude, codex].map((harness) => [harness.name, harness]),
+)
+
+const USAGE = `Usage: evals run --fixture <dir> --condition <dir> --harness <${[...HARNESSES.keys()].join('|')}>
+                 --runs <dir> [--tier <${TIERS.join('|')}>] [--effort <${EFFORTS.join('|')}>]
+
+Runs the fixture's prompt once, headlessly, in a clone of its repo at the pinned
+commit, with a HOME holding only the condition's skills and instructions. Writes
+a run folder under <runs>/<fixture>/ and prints its path. Tier defaults to
+standard, effort to medium. The harness's credential comes from the environment:
+CLAUDE_CODE_OAUTH_TOKEN (claude setup-token) or ANTHROPIC_API_KEY for claude,
+CODEX_API_KEY or CODEX_ACCESS_TOKEN for codex.`
+
+/**
+ * Checks a flag's value against its allowed values.
+ *
+ * @param name - The flag.
+ * @param value - Its value.
+ * @param allowed - The values it may take.
+ * @returns The value, narrowed.
+ */
+function oneOf<T extends string>(
+  name: string,
+  value: string | undefined,
+  allowed: readonly T[],
+): T {
+  const match = allowed.find((option) => option === value)
+  if (match === undefined) throw new UsageError(`--${name} must be one of ${allowed.join(', ')}`)
+  return match
+}
+
+/** The command line is wrong. */
+class UsageError extends Error {}
+
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    fixture: { type: 'string' },
+    condition: { type: 'string' },
+    harness: { type: 'string' },
+    runs: { type: 'string' },
+    tier: { type: 'string', default: 'standard' },
+    effort: { type: 'string', default: 'medium' },
+    help: { type: 'boolean', default: false },
+  },
+})
+
+try {
+  if (values.help) {
+    console.log(USAGE)
+  } else {
+    if (positionals[0] !== 'run') throw new UsageError('the only command is run')
+    if (
+      values.fixture === undefined ||
+      values.condition === undefined ||
+      values.runs === undefined
+    ) {
+      throw new UsageError('--fixture, --condition and --runs are required')
+    }
+    const harness = HARNESSES.get(values.harness ?? '')
+    if (harness === undefined)
+      throw new UsageError(`--harness must be one of ${[...HARNESSES.keys()].join(', ')}`)
+    const { dir, run } = await runFixture(
+      {
+        fixture: await loadFixture(values.fixture),
+        condition: await loadCondition(values.condition),
+        harness,
+        tier: oneOf<Tier>('tier', values.tier, TIERS),
+        effort: oneOf<Effort>('effort', values.effort, EFFORTS),
+        runsDir: values.runs,
+      },
+      { exec: spawnExec, now: () => new Date(), parentEnv: process.env },
+    )
+    const { record, activation } = run
+    console.log(relative(process.cwd(), dir))
+    console.log(
+      `exit ${record.exitCode}, ${record.completed ? 'completed' : 'incomplete'}, ${record.turns} turns, ` +
+        `${record.tokens.output} output tokens, cost ${record.costUsd ?? 'n/a'}, ${activation.length} skill files opened`,
+    )
+    process.exitCode = record.exitCode === 0 && record.completed ? 0 : 1
+  }
+} catch (error) {
+  if (error instanceof UsageError) {
+    console.error(`${error.message}\n\n${USAGE}`)
+    process.exitCode = 2
+  } else if (error instanceof EvalsError) {
+    console.error(`evals could not run (${error.reason}): ${error.message}`, error.cause ?? '')
+    process.exitCode = 2
+  } else {
+    throw error
+  }
+}

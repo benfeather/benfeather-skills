@@ -32,7 +32,7 @@ export async function loadCondition(dir: string): Promise<Condition> {
   const skillsDir = join(dir, 'skills')
   const entries = await readdir(skillsDir, { withFileTypes: true }).catch(() => [])
   const skills = entries
-    .filter((entry) => !entry.name.startsWith('.') && (entry.isDirectory() || entry.isSymbolicLink()))
+    .filter((entry) => entry.isDirectory() || entry.isSymbolicLink())
     .map((entry) => entry.name)
     .toSorted()
   const instructions = await readFile(join(dir, 'AGENTS.md'), 'utf8').catch(() => '')

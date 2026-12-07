@@ -1,4 +1,5 @@
 import type { Harness } from '../harness.ts'
+import { parseCodexTranscript } from './codex-transcript.ts'
 
 /** Turns off the skills Codex bundles, so the condition's are the only ones. */
 const CONFIG_TOML = `check_for_update_on_startup = false
@@ -21,4 +22,18 @@ export const codex: Harness = {
   },
   // A ChatGPT login lives in `$CODEX_HOME/auth.json`, which a sandbox never holds.
   credentialVars: ['CODEX_API_KEY', 'CODEX_ACCESS_TOKEN'],
+  command: ({ prompt, model, effort }) => [
+    'codex',
+    'exec',
+    '--json',
+    '--ephemeral',
+    '--model',
+    model,
+    '--config',
+    `model_reasoning_effort="${effort}"`,
+    '--dangerously-bypass-approvals-and-sandbox',
+    '--',
+    prompt,
+  ],
+  parseTranscript: (text) => parseCodexTranscript(text),
 }

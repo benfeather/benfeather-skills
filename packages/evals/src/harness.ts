@@ -1,14 +1,10 @@
+import type { Transcript } from './transcript.ts'
+
 /** A model tier, as skills name them; each harness maps it to a model. */
 export type Tier = 'fast' | 'standard' | 'deep'
 
 /** Reasoning effort, in the levels every supported harness accepts. */
 export type Effort = 'low' | 'medium' | 'high'
-
-/** Every tier, in order. */
-export const TIERS: readonly Tier[] = ['fast', 'standard', 'deep']
-
-/** Every effort, in order. */
-export const EFFORTS: readonly Effort[] = ['low', 'medium', 'high']
 
 /**
  * Where a harness keeps its user-level state, as paths relative to the sandbox's HOME.
@@ -26,6 +22,13 @@ export interface HomeLayout {
   readonly files: Readonly<Record<string, string>>
 }
 
+/** One headless invocation: what to ask and on which model. */
+export interface AgentRequest {
+  readonly prompt: string
+  readonly model: string
+  readonly effort: Effort
+}
+
 /** A headless agent CLI, as the runner drives it. One adapter per harness. */
 export interface Harness {
   readonly name: string
@@ -33,4 +36,13 @@ export interface Harness {
   readonly home: HomeLayout
   /** Variables that authenticate the CLI, any one of which is enough; passed through from the parent. */
   readonly credentialVars: readonly string[]
+  /** The command line that runs the request headlessly in the current folder, printing a JSON Lines transcript. */
+  command(request: AgentRequest): readonly string[]
+  /**
+   * Reads the transcript the command printed.
+   *
+   * @param text - The command's stdout.
+   * @param skillsRoot - Where the condition's skills sit, for tools that name a skill rather than a path.
+   */
+  parseTranscript(text: string, skillsRoot: string): Transcript
 }

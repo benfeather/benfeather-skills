@@ -1,0 +1,36 @@
+import type { Harness } from '../src/harness.ts'
+import { parseJsonLines, EMPTY_TRANSCRIPT } from '../src/transcript.ts'
+
+/**
+ * A harness whose agent is a shell script: it reads the condition's skill, edits the repo,
+ * and prints one JSON line per command it ran, plus one recording its HOME.
+ */
+const AGENT = `
+set -eu
+cat "$HOME/.agents/skills/shell-style/SKILL.md" >/dev/null
+printf '{"tool":"sh","text":"cat %s/.agents/skills/shell-style/SKILL.md"}\\n' "$HOME"
+printf '#!/bin/sh\\necho "Hello, \${1:-world}!"\\n' > greet.sh
+printf '{"tool":"env","text":"%s"}\\n' "$HOME"
+echo "model=$1 effort=$2" >&2
+`
+
+/** The fake agent's harness: Codex's layout, a script for a CLI, and its JSON lines for a transcript. */
+export const fakeHarness: Harness = {
+  name: 'fake',
+  models: { fast: 'fake-fast', standard: 'fake-standard', deep: 'fake-deep' },
+  home: {
+    configVar: 'FAKE_HOME',
+    configDir: '.fake',
+    skillsDir: '.agents/skills',
+    instructionsFile: '.fake/AGENTS.md',
+    files: {},
+  },
+  credentialVars: ['FAKE_TOKEN'],
+  command: ({ model, effort }) => ['sh', '-c', AGENT, 'fake', model, effort],
+  parseTranscript: (text) => {
+    const toolCalls = parseJsonLines(text).filter(
+      (line): line is { tool: string; text: string } => typeof line === 'object' && line !== null,
+    )
+    return { ...EMPTY_TRANSCRIPT, completed: true, turns: toolCalls.length, toolCalls }
+  },
+}
