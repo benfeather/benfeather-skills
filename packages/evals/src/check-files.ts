@@ -37,9 +37,8 @@ async function gitIgnored(
   files: readonly string[],
   exec: Exec,
 ): Promise<ReadonlySet<string>> {
-  if (files.length === 0) return new Set()
   const inside = await exec(['git', '-C', dir, 'rev-parse', '--is-inside-work-tree'])
-  if (inside.exitCode !== 0 || inside.stdout.trim() !== 'true') return new Set()
+  if (inside.exitCode !== 0) return new Set()
   const result = await exec([
     'git',
     '-C',

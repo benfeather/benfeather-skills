@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { digestFiles } from '../src/check-files.ts'
-import { spawnExec } from '../src/exec.ts'
+import { type Exec, spawnExec } from '../src/exec.ts'
 import { makeRepo, writeFiles } from './git-repo.ts'
 
 let work = ''
@@ -49,6 +49,15 @@ describe('digestFiles', () => {
     const before = await digestFiles(checks, spawnExec)
     await writeFiles(join(checks, '..'), CACHE)
     expect(await digestFiles(checks, spawnExec)).not.toEqual(before)
+  })
+
+  it('refuses to guess when git can’t tell which files it ignores', async () => {
+    const checks = await checksIn('broken', '')
+    const failing: Exec = (command, options) =>
+      command.includes('check-ignore')
+        ? Promise.resolve({ exitCode: 128, stdout: '', stderr: 'fatal: index file corrupt' })
+        : spawnExec(command, options)
+    await expect(digestFiles(checks, failing)).rejects.toMatchObject({ reason: 'command-failed' })
   })
 
   it('counts every file outside a git work tree', async () => {

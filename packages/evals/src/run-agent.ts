@@ -7,7 +7,7 @@ import { assertSawCondition, type Condition } from './load-condition.ts'
 import type { Transcript } from './transcript.ts'
 
 /** How long an agent may run before it is killed and the run recorded as it stands. */
-const AGENT_TIMEOUT_MS = 30 * 60 * 1000
+export const AGENT_TIMEOUT_MS = 30 * 60 * 1000
 
 /** How long a harness's skills listing may run. */
 const LISTING_TIMEOUT_MS = 60 * 1000
@@ -23,6 +23,10 @@ export interface AgentSession {
   readonly bin: string | undefined
   /** An empty or missing folder for the sandbox HOME. */
   readonly homeDir: string
+  /** How long the agent may run before it is killed and the session ends as it stands. */
+  readonly timeoutMs: number
+  /** Whether to ask the harness which skills it will load, and refuse a mismatch, before the agent starts. */
+  readonly listSkillsFirst: boolean
 }
 
 /** What a session's process and transcript showed. */
@@ -74,9 +78,9 @@ async function listSkills(
 /**
  * Runs one headless agent session in a sandbox HOME built from the condition, with what the
  * harness switches on by default switched off, then reads its transcript and which skill files
- * it opened, the prompt's invoked skills among them. A harness with a skills listing is asked
- * first which skills it will load, and the session is refused before the agent starts unless
- * they are exactly the condition's.
+ * it opened, the prompt's invoked skills among them. When the session asks, a harness with a
+ * skills listing is asked first which skills it will load, and the session is refused before the
+ * agent starts unless they are exactly the condition's.
  *
  * @param session - Harness, condition, request and folders.
  * @param context - Commands, clock and parent environment.
@@ -90,7 +94,7 @@ export async function runAgent(
   session: AgentSession,
   context: AgentContext,
 ): Promise<AgentOutcome> {
-  const { harness, condition, request, cwd, bin, homeDir } = session
+  const { harness, condition, request, cwd, bin, homeDir, timeoutMs } = session
   const files = await settleFiles(harness, condition.skills, context.parentEnv, context.exec)
   const sandbox = await buildSandbox({
     files,
@@ -100,13 +104,15 @@ export async function runAgent(
     parentEnv: context.parentEnv,
     shell: { bin, vars: { [EVALS_VARS.worktree]: cwd } },
   })
-  const listed = await listSkills(harness, cwd, sandbox.env, context.exec)
+  const listed = session.listSkillsFirst
+    ? await listSkills(harness, cwd, sandbox.env, context.exec)
+    : null
   assertSawCondition(condition, listed)
   const started = context.now().getTime()
   const result = await context.exec(harness.command(request), {
     cwd,
     env: sandbox.env,
-    timeoutMs: AGENT_TIMEOUT_MS,
+    timeoutMs,
   })
   const durationMs = context.now().getTime() - started
   const { toolCalls, ...transcript } = harness.parseTranscript(result.stdout, sandbox.skillsRoot)

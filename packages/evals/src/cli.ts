@@ -7,7 +7,7 @@ import { EvalsError } from './evals-error.ts'
 import { spawnExec } from './exec.ts'
 import { gradeFixture } from './grade-fixture.ts'
 import type { Effort, Tier } from './harness.ts'
-import { graderFor, HARNESSES } from './harnesses/all.ts'
+import { GRADER_TIMEOUT_MS, graderFor, HARNESSES } from './harnesses/all.ts'
 import { loadFixture } from './load-fixture.ts'
 import { runFixture } from './run-fixture.ts'
 
@@ -89,6 +89,7 @@ try {
         now: () => new Date(),
         parentEnv: process.env,
         graderFor,
+        graderTimeoutMs: GRADER_TIMEOUT_MS,
       },
     )
     console.log(report)

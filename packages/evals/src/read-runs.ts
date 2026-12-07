@@ -68,8 +68,9 @@ async function readRun(dir: string, id: string): Promise<StoredRun> {
  * Reads every run folder of a fixture, in the order they started.
  *
  * @param dir - The fixture's folder of runs, `<runs>/<fixture>`.
- * @returns Its runs; none when the folder does not exist.
- * @throws EvalsError `bad-run` when a subfolder is not a run folder.
+ * @returns Its runs, at least one.
+ * @throws EvalsError `no-runs` when it holds none or doesn't exist, and `bad-run` when a
+ *   subfolder is not a run folder.
  */
 export async function readRuns(dir: string): Promise<StoredRun[]> {
   const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
@@ -78,5 +79,6 @@ export async function readRuns(dir: string): Promise<StoredRun[]> {
       .filter((entry) => entry.isDirectory())
       .map(({ name }) => readRun(join(dir, name), name)),
   )
+  if (runs.length === 0) throw new EvalsError('no-runs', `${dir} holds no runs`)
   return runs.toSorted((a, b) => a.record.startedAt.localeCompare(b.record.startedAt))
 }
