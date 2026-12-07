@@ -21,17 +21,18 @@ for condition in ours none upstream; do
   plant=()
   [[ $condition == ours ]] && plant=(--plant "$canary")
   # A run that ends badly still leaves a run folder to check, so its exit status is not fatal.
-  output=$(bun run evals run --fixture "$evals/fixtures/tasks/synthetic-greet" \
+  output=$(bun --silent run evals run --fixture "$evals/fixtures/tasks/synthetic-greet" \
     --condition "$condition" ${plant[@]+"${plant[@]}"} --harness "$harness" \
     --tier "$tier" --effort "$effort" --runs "$runs") || true
   dir=$(head -n 1 <<<"$output")
   [[ -f $dir/run.json ]] || { echo "$condition: no run folder: $output" >&2; exit 2; }
-  hits=$(grep -c -F "$name" "$dir/activation.json" "$dir/transcript.jsonl" | paste -sd ' ' -) || true
-  if grep -q -F "$name" "$dir/activation.json" "$dir/transcript.jsonl"; then seen=yes; else seen=no; fi
+  activation=$(grep -c -F "$name" "$dir/activation.json") || true
+  transcript=$(grep -c -F "$name" "$dir/transcript.jsonl") || true
+  if ((activation + transcript > 0)); then seen=yes; else seen=no; fi
   if [[ $condition == ours && $seen == no ]] || [[ $condition != ours && $seen == yes ]]; then
     verdict=fail
   fi
-  echo "$condition: canary seen=$seen ($hits) in $dir"
+  echo "$condition: canary seen=$seen (activation $activation, transcript $transcript lines) in $dir"
 done
 echo "canary on $harness: $verdict"
 [[ $verdict == pass ]]

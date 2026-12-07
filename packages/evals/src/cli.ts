@@ -27,9 +27,10 @@ commit, with a HOME holding only the condition's skills and instructions. Writes
 a run folder under <runs>/<fixture>/ and prints its path. Tier defaults to
 standard, effort to medium. none, upstream and ours are built from the pinned
 sources in packages/evals/conditions/ (ours from this repo's HEAD), and --plant
-adds a skill folder to one; any other --condition is a condition folder. The harness's credential comes from the environment:
-CLAUDE_CODE_OAUTH_TOKEN (claude setup-token) or ANTHROPIC_API_KEY for claude,
-CODEX_API_KEY or CODEX_ACCESS_TOKEN for codex.`
+adds a skill folder to one; any other --condition is a condition folder. The
+harness's credential comes from the environment: CLAUDE_CODE_OAUTH_TOKEN
+(claude setup-token) or ANTHROPIC_API_KEY for claude, CODEX_API_KEY or
+CODEX_ACCESS_TOKEN for codex.`
 
 /**
  * Checks a flag's value against its allowed values.
@@ -82,6 +83,8 @@ try {
     if (harness === undefined)
       throw new UsageError(`--harness must be one of ${[...HARNESSES.keys()].join(', ')}`)
     const fixture = await loadFixture(values.fixture)
+    const tier = oneOf<Tier>('tier', values.tier, TIERS)
+    const effort = oneOf<Effort>('effort', values.effort, EFFORTS)
     const { runs } = values
     const { dir, run } = await withCondition(
       { condition: values.condition, plant: values.plant },
@@ -91,8 +94,8 @@ try {
             fixture,
             condition,
             harness,
-            tier: oneOf<Tier>('tier', values.tier, TIERS),
-            effort: oneOf<Effort>('effort', values.effort, EFFORTS),
+            tier,
+            effort,
             runsDir: runs,
           },
           { exec: spawnExec, now: () => new Date(), parentEnv: process.env },
