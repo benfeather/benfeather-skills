@@ -1,4 +1,4 @@
-// The machine's GPU pool and how many runs it admits at once: GODOT_DEV_GPU_SLOTS, else
+// The machine's GPU pool and how many runs it admits at once: the machine's gpuSlots limit, else
 // as many drawn runs as the card's memory holds at one run's budget beside the desktop, else two
 // where the card can't be read. While the player has a game open, they draw one at a time.
 
@@ -6,13 +6,9 @@ import { join } from 'node:path'
 
 import { gameOpen } from './game-open.ts'
 import { probeCardSync, type GpuCard } from './gpu-card.ts'
+import { limitSetting, type MachineLimits } from './machine-config.ts'
 import { gib, gigabytes } from './memory.ts'
-import { ownEnv } from './own-env.ts'
-import { refusalError } from './refusal.ts'
-import { poolsRoot, type Pool } from './slot-pool.ts'
-
-/** The variable that sets the GPU lease's size: how many drawn runs share the card. */
-export const gpuSlotsVariable = 'GODOT_DEV_GPU_SLOTS'
+import { here, poolsRoot, type Pool } from './slot-pool.ts'
 
 /**
  * The card memory one drawn run is budgeted: the pests-included Hotel's drawn Godot peaked at 5.0
@@ -59,40 +55,28 @@ export function gpuDriverProblem(): string | undefined {
 const memoryText = (bytes: number): string => `${String(Math.round(gigabytes(bytes)))} GB`
 
 /**
- * The GPU lease's size: GODOT_DEV_GPU_SLOTS (a whole number of at least 1), else the card's memory
- * past reserveVramBytes over runVramBytes, and at least 1; two where the card can't be read.
- * `memory` reads the card (once a process by default).
- * @param env - The environment that may set GODOT_DEV_GPU_SLOTS.
+ * The GPU lease's size: the machine's gpuSlots limit, else the card's memory past reserveVramBytes
+ * over runVramBytes, and at least 1; two where the card can't be read. `memory` reads the card
+ * (once a process by default), only without the limit.
+ * @param limits - The machine's limits.
  * @param memory - Reads the card's memory in bytes.
  * @returns The size and its source.
  */
 export function gpuSize(
-  env: Readonly<Record<string, string | undefined>> = ownEnv(),
+  limits: MachineLimits = here().limits,
   memory: () => number | undefined = () => localGpuCard().memoryBytes,
 ): GpuSize {
-  const value = env[gpuSlotsVariable]
-  if (value !== undefined && value !== '') {
-    const forced = Number(value)
-    if (!Number.isInteger(forced) || forced < 1) {
-      const instead = `Set ${gpuSlotsVariable} to a whole number of drawn runs that share the card, at least 1, or unset it to size the GPU lease to the card's memory.`
-      throw refusalError(
-        'INVALID_ARGUMENT',
-        `${gpuSlotsVariable} is ${value}, which is no size of the GPU lease. ${instead}`,
-        { refused: `the GPU lease's size ${gpuSlotsVariable}=${value}`, heldBy: [], instead },
-        { legacy: { [gpuSlotsVariable]: value } },
-      )
-    }
-    return { size: forced, source: gpuSlotsVariable }
-  }
+  if (limits.gpuSlots !== undefined)
+    return { size: limits.gpuSlots.value, source: limits.gpuSlots.source }
   const bytes = memory()
   if (bytes === undefined)
     return {
       size: fallbackSlots,
-      source: `two drawn runs, as nvidia-smi can't read the card (${gpuSlotsVariable} sets it)`,
+      source: `two drawn runs, as nvidia-smi can't read the card (${limitSetting('gpuSlots')} sets it)`,
     }
   return {
     size: Math.max(1, Math.floor((bytes - reserveVramBytes) / runVramBytes)),
-    source: `the card's ${memoryText(bytes)}, less ${memoryText(reserveVramBytes)} for the desktop, at ${memoryText(runVramBytes)} a drawn run, at least one (${gpuSlotsVariable} sets it)`,
+    source: `the card's ${memoryText(bytes)}, less ${memoryText(reserveVramBytes)} for the desktop, at ${memoryText(runVramBytes)} a drawn run, at least one (${limitSetting('gpuSlots')} sets it)`,
   }
 }
 

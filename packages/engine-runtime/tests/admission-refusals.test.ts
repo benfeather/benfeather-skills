@@ -99,7 +99,7 @@ const cases = {
     busy: true,
     refuse: () => {
       const ws = scratch()
-      const root = caller({ env: { GODOT_DEV_SLOTS: '1' } })
+      const root = caller({ env: { ENGINE_RUNTIME_SLOTS: '1' } })
       return whileHeld(ws, { root, engines: 1 }, () =>
         admit(ws, engineRun(root), () => Promise.resolve()),
       )
@@ -110,7 +110,7 @@ const cases = {
     refuse: () => {
       const ws = scratch()
       const root = caller()
-      const other = caller({ env: { GODOT_DEV_MEMORY_BUDGET_GB: '16' } })
+      const other = caller({ env: { ENGINE_RUNTIME_MEMORY_BUDGET_GB: '16' } })
       return whileHeld(ws, { root, engines: 1 }, () =>
         admit(ws, engineRun(other), () => Promise.resolve()),
       )

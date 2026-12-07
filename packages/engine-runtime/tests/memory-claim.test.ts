@@ -10,10 +10,10 @@ import { checkout, until } from './fixtures.ts'
 const made = checkout()
 beforeEach(() => {
   // The issue's host: 30.5 GB of RAM less the 4 GB reserve.
-  ownEnv()['GODOT_DEV_MEMORY_BUDGET_GB'] = '26.5'
+  ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '26.5'
 })
 afterEach(() => {
-  delete ownEnv()['GODOT_DEV_MEMORY_BUDGET_GB']
+  delete ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB']
   vi.restoreAllMocks()
   made.close()
 })
@@ -28,7 +28,7 @@ it('runs claim what they are expected to use, so two whose limits pass the budge
   }
   const root = {
     ...caller({ rest: { waitMs: 60_000 } }),
-    env: { GODOT_DEV_SLOTS: '16', GODOT_DEV_MEMORY_BUDGET_GB: '26.5' },
+    env: { ENGINE_RUNTIME_SLOTS: '16', ENGINE_RUNTIME_MEMORY_BUDGET_GB: '26.5' },
   }
   const runs = [1, 2, 3].map(() => hold(made.ws, rootRun('scenario run', [copy, copy, copy], root)))
   try {

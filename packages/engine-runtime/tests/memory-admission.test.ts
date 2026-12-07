@@ -25,10 +25,10 @@ import { checkout, until } from './fixtures.ts'
 const closing: (() => void)[] = []
 beforeEach(() => {
   // The incident's host: 30.5 GB of RAM less the 4 GB reserve.
-  ownEnv()['GODOT_DEV_MEMORY_BUDGET_GB'] = '26.5'
+  ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '26.5'
 })
 afterEach(() => {
-  delete ownEnv()['GODOT_DEV_MEMORY_BUDGET_GB']
+  delete ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB']
   vi.restoreAllMocks()
   for (const close of closing.splice(0)) close()
 })
@@ -51,7 +51,7 @@ function repo(name?: string) {
  */
 const root = (waitMs = 60_000): Caller => ({
   ...caller({ rest: { waitMs } }),
-  env: { ...ownEnv(), GODOT_DEV_SLOTS: '16', GODOT_DEV_GPU_SLOTS: '2' },
+  env: { ...ownEnv(), ENGINE_RUNTIME_SLOTS: '16', ENGINE_RUNTIME_GPU_SLOTS: '2' },
 })
 
 /**
@@ -193,7 +193,7 @@ it('a claim over the whole budget takes all of it, with a note, and runs alone',
 
 it('a budget of 0 turns admission off: a run claims no memory, its record saying so', async () => {
   const ws = repo()
-  ownEnv()['GODOT_DEV_MEMORY_BUDGET_GB'] = '0'
+  ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '0'
   const run = claim(ws, 6)
   await run.ready
   expect(poolStatus(memoryPool()).holders).toMatchObject([
@@ -224,10 +224,10 @@ it('strict FIFO: once memory frees, a new claim that fits waits for the queued h
 
 it("a caller without a budget of its own judges the pool by its live holders' budget", async () => {
   const ws = repo()
-  ownEnv()['GODOT_DEV_MEMORY_BUDGET_GB'] = '16'
+  ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '16'
   const held = claim(ws, 16, 'scenario run')
   await held.ready
-  delete ownEnv()['GODOT_DEV_MEMORY_BUDGET_GB']
+  delete ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB']
   expect(memoryPool().size).toBe(16 * gib)
   await expect(tryClaim(ws, 6).ready).rejects.toMatchObject({ code: 'RESOURCE_BUSY' })
   await held.release()
@@ -235,10 +235,10 @@ it("a caller without a budget of its own judges the pool by its live holders' bu
 
 it('a caller whose budget differs from the live holders’ fails BUDGET_CONFLICT', async () => {
   const ws = repo()
-  ownEnv()['GODOT_DEV_MEMORY_BUDGET_GB'] = '16'
+  ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '16'
   const held = claim(ws, 6, 'scenario run')
   await held.ready
-  ownEnv()['GODOT_DEV_MEMORY_BUDGET_GB'] = '26.5'
+  ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '26.5'
   await expect(tryClaim(ws, 6).ready).rejects.toMatchObject({
     code: 'BUDGET_CONFLICT',
     message: /16 GB.*26\.5 GB|26\.5 GB.*16 GB/u,
@@ -251,7 +251,7 @@ it('a caller whose budget differs from the live holders’ fails BUDGET_CONFLICT
 
 it('a budget that is not a finite number of gigabytes of at least 0 is refused', () => {
   for (const value of ['Infinity', '-1', 'lots']) {
-    ownEnv()['GODOT_DEV_MEMORY_BUDGET_GB'] = value
+    ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = value
     expect(() => memoryPool()).toThrow(expect.objectContaining({ code: 'INVALID_ARGUMENT' }))
   }
 })

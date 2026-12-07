@@ -1,5 +1,5 @@
-// Each test takes engine slots and the GPU lease in pools of its own (ENGINE_RUNTIME_STATE_DIR), never
-// the machine's nor another test's.
+// Each test takes engine slots and the GPU lease in pools of its own (ENGINE_RUNTIME_STATE_DIR), and
+// reads a machine config of its own (XDG_CONFIG_HOME), never the machine's nor another test's.
 import { afterAll, afterEach, beforeEach, vi } from 'vitest'
 
 import { ownEnv } from '../src/own-env.ts'
@@ -15,11 +15,11 @@ vi.mock('../src/pid-namespace.ts', async (original) => {
 })
 
 delete ownEnv()['ENGINE_RUNTIME_ADMISSION']
-delete ownEnv()['GODOT_DEV_SLOTS']
+delete ownEnv()['ENGINE_RUNTIME_SLOTS']
 // The GPU lease at its size before #230, so no test reads the card.
-ownEnv()['GODOT_DEV_GPU_SLOTS'] = '2'
+ownEnv()['ENGINE_RUNTIME_GPU_SLOTS'] = '2'
 
-const isolation = isolateTests('engine-runtime', ['ENGINE_RUNTIME_STATE_DIR'])
+const isolation = isolateTests('engine-runtime', ['ENGINE_RUNTIME_STATE_DIR', 'XDG_CONFIG_HOME'])
 beforeEach(isolation.fresh)
 afterEach(isolation.clean)
 afterAll(isolation.close)

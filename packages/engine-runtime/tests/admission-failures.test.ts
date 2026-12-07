@@ -13,6 +13,7 @@ import {
   repositoryPool,
   runAdmitted,
 } from '../src/index.ts'
+import { machineLimits } from '../src/machine-config.ts'
 import { fakeMachine } from '../src/testing.ts'
 import { caller, headless, hold, pools, rootRun, scratch } from './admission-support.ts'
 
@@ -48,7 +49,7 @@ it('a launch whose memory falls back under the floor as its grants are taken giv
   const root: Caller = { ...caller({ rest: { waitMs: 60_000 } }), machine }
   const refused = admit(ws, rootRun('engine run', [headless()], root), () => Promise.resolve())
   await expect(refused).rejects.toMatchObject({ code: 'LOW_MEMORY' })
-  expect(held(memoryPool(undefined, { root: pools(), env: root.env }))).toBe(0)
+  expect(held(memoryPool(undefined, { root: pools(), limits: machineLimits(root.env) }))).toBe(0)
 })
 
 it("an admission whose record can't be written gives its grants back", async () => {
@@ -59,7 +60,7 @@ it("an admission whose record can't be written gives its grants back", async () 
   await expect(
     admit(ws, rootRun('engine run', [headless()], root), () => Promise.resolve()),
   ).rejects.toThrow(/admissions/u)
-  expect(held(repositoryPool(ws, undefined, { root: pools(), env: root.env }))).toBe(0)
+  expect(held(repositoryPool(ws, { root: pools(), limits: machineLimits(root.env) }))).toBe(0)
 })
 
 it('a process started inside an admission that covers it whole keeps only the admission', async () => {
@@ -78,7 +79,7 @@ it('a process started inside an admission that covers it whole keeps only the ad
 
 it('a run that waited for its slot, or holds less than it claimed, says so in its result', async () => {
   const ws = scratch()
-  const root = caller({ env: { GODOT_DEV_SLOTS: '1' }, rest: { waitMs: 10_000 } })
+  const root = caller({ env: { ENGINE_RUNTIME_SLOTS: '1' }, rest: { waitMs: 10_000 } })
   const first = hold(ws, rootRun('first', [headless()], root))
   await first.ready
   setTimeout(() => {
@@ -96,11 +97,11 @@ it('a run that waited for its slot, or holds less than it claimed, says so in it
 
 it('a waiter whose deadline has passed by the time it fits gives up rather than take', async () => {
   const ws = scratch()
-  const root = caller({ env: { GODOT_DEV_SLOTS: '1' }, rest: { waitMs: 1000 } })
+  const root = caller({ env: { ENGINE_RUNTIME_SLOTS: '1' }, rest: { waitMs: 1000 } })
   const first = hold(ws, rootRun('first', [headless()], root))
   await first.ready
   const late = admit(ws, rootRun('late', [headless()], root), () => Promise.resolve())
-  const pool = repositoryPool(ws, undefined, { root: pools(), env: root.env })
+  const pool = repositoryPool(ws, { root: pools(), limits: machineLimits(root.env) })
   await vi.waitFor(() => {
     expect(poolStatus(pool).waiting).toHaveLength(1)
   })

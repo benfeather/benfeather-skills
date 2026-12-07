@@ -59,11 +59,11 @@ const takeOf = (
 export async function takeEngines(step: AdmissionStep): Promise<EngineGrants> {
   const { engines } = step.run
   if (engines.length === 0) return { waitedMs: 0 }
-  const { caller, parent, place } = step
+  const { parent, place } = step
   const claim = engines.reduce((sum, engine) => sum + engine.memory.claimBytes, 0)
   const memoryOf = memoryPool(limitOf(engines), place)
   const floor = await passFloor(step, memoryOf, claim)
-  const slotPool = repositoryPool(step.ws, caller.slots, place)
+  const slotPool = repositoryPool(step.ws, place)
   const count = engines.reduce((sum, engine) => sum + (engine.slots ?? 1), 0)
   const slots = await takeOf(step, slotPool, count, parent?.slots)
   try {

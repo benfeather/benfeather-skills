@@ -8,7 +8,7 @@ import { newOwner, releaseLock, removePool, repositoryPool, takeLock } from '../
 import { poolFolder, type RecordSide } from '../src/pool-folder.ts'
 import { processRecord } from '../src/process-record.ts'
 import { reap } from '../src/reap.ts'
-import { checkout } from './fixtures.ts'
+import { checkout, sized } from './fixtures.ts'
 
 // The file system is the seam: a launch writes to the pool just as its removal gives the lock up.
 const race = vi.hoisted(() => ({ beforeRmdir: undefined as (() => void) | undefined }))
@@ -37,7 +37,7 @@ afterEach(() => {
 function pool() {
   const made = checkout()
   closing.push(made.close)
-  const engine = repositoryPool(made.ws, { slots: 2, source: 'engine.slots' })
+  const engine = repositoryPool(made.ws, sized(2))
   for (const side of ['holders', 'waiting'])
     mkdirSync(join(engine.directory, side), { recursive: true })
   return engine

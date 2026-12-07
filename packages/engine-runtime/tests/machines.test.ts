@@ -35,6 +35,9 @@ it('a fake machine with no readings has no memory available, and the card it is 
 
 it("a fake machine's card is 16 GB unless given, and a memory claim with no limit names none", async () => {
   expect((await fakeMachine({ pools: '/pools' }).card()).memoryBytes).toBe(16 * gib)
-  const pool = memoryPool(undefined, { root: '/pools', env: { GODOT_DEV_MEMORY_BUDGET_GB: '8' } })
+  const pool = memoryPool(undefined, {
+    root: '/pools',
+    limits: { memoryBudgetGB: { value: 8, source: 'memoryBudgetGB in the test config' } },
+  })
   expect(pool.wanted(gib)).not.toContain('its limit')
 })

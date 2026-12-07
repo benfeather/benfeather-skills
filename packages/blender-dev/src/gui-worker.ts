@@ -118,7 +118,7 @@ export async function superviseGui(
   const ws = checkout(request.cwd)
   const env = cleanEnv()
   // Detached, it waits however long; `gui` gives it up at its own deadline.
-  const caller = blenderCaller(ws, { env, machine, waitMs: Number.POSITIVE_INFINITY })
+  const caller = blenderCaller({ env, machine, waitMs: Number.POSITIVE_INFINITY })
   const stop = new AbortController()
   let stopDisplay: (() => void) | undefined
   let admitted = false

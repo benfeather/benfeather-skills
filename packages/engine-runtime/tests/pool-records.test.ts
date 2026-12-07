@@ -7,7 +7,7 @@ import { describeWait, poolReport, poolStatus, repositoryPool } from '../src/ind
 import { processRecord } from '../src/process-record.ts'
 import { liveGrant } from '../src/slot-holder.ts'
 import { stamped } from '../src/protocol.ts'
-import { checkout } from './fixtures.ts'
+import { checkout, sized } from './fixtures.ts'
 
 const closing: (() => void)[] = []
 afterEach(() => {
@@ -21,7 +21,7 @@ afterEach(() => {
 function aPool() {
   const { ws, close } = checkout()
   closing.push(close)
-  const pool = repositoryPool(ws, { slots: 2, source: 'engine.slots' })
+  const pool = repositoryPool(ws, sized(2))
   for (const side of ['holders', 'waiting'])
     mkdirSync(join(pool.directory, side), { recursive: true })
   return { ws, pool }

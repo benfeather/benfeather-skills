@@ -69,7 +69,7 @@ describe('the GUI supervisor', () => {
     const blender = fakeBlender()
     vi.stubEnv('PATH', withFakes(blender)['PATH'])
     vi.stubEnv('BLENDER_DEV_GUI_MEMORY_GB', '1')
-    vi.stubEnv('GODOT_DEV_MEMORY_BUDGET_GB', '64')
+    vi.stubEnv('ENGINE_RUNTIME_MEMORY_BUDGET_GB', '64')
     vi.stubEnv('FAKE_GUI_MODE', 'exit')
     const exits = await request(blender, scratch())
     expect(await superviseGui(exits, testMachine())).toBe(1)

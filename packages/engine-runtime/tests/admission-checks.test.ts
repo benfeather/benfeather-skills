@@ -39,7 +39,7 @@ it('a run whose engine claims no whole number of bytes, or timed off the GPU, is
 })
 
 it('a GPU lease with no size set is sized by the card', async () => {
-  const root = caller({ env: { GODOT_DEV_GPU_SLOTS: '' } })
+  const root = caller({ env: { ENGINE_RUNTIME_GPU_SLOTS: '' } })
   const run = { operation: 'scene shot', render: 'gpu', engines: [], inside: root } as const
   expect(await admit(scratch(), run, (held) => Promise.resolve(held.granted.render))).toBe('gpu')
 })

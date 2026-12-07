@@ -5,13 +5,14 @@ import type { AdmissionRecord } from './admission-record.ts'
 import type { Scope } from './admission-scope.ts'
 import type { Caller, Run } from './admission-types.ts'
 import { jobVariable, runningJob } from './jobs.ts'
+import { machineLimits } from './machine-config.ts'
 import type { GrantRequest } from './pool-take.ts'
 import type { PoolPlace } from './slot-pool.ts'
 import { slotWaitMs } from './slot-wait-limit.ts'
 import { stopSignal, waitLog } from './slots.ts'
 import type { Workspace } from './workspace.ts'
 
-/** One admission in progress. */
+/** One admission in progress, its pools sized by the machine's limits as its caller's environment sets them. */
 export type AdmissionStep = Readonly<{
   ws: Workspace
   run: Run
@@ -47,7 +48,7 @@ export function admissionStep(ws: Workspace, run: Run, scope: Scope): AdmissionS
     run,
     caller,
     parent,
-    place: { root: caller.machine.pools, env: caller.env },
+    place: { root: caller.machine.pools, limits: machineLimits(caller.env) },
     request: {
       operation: run.operation,
       parent: undefined,

@@ -123,7 +123,7 @@ export async function runBlender(
   const env = threadEnv(ctx.env)
   mkdirSync(dirname(ctx.log), { recursive: true })
   const operation = `blender-dev ${request.operation}`
-  const caller = blenderCaller(ctx.ws, { env, signal: ctx.signal, machine: ctx.machine })
+  const caller = blenderCaller({ env, signal: ctx.signal, machine: ctx.machine })
   const admission: Run & Readonly<{ holder?: undefined }> = {
     operation,
     render: request.gpu ? 'gpu' : 'headless',

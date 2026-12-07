@@ -54,7 +54,7 @@ export async function hold(ws: Workspace, run: HeldRun, inside?: Admission): Pro
   const declared = {
     engines: [],
     ...run,
-    inside: inside ?? blenderCaller(ws, { env: ownEnv(), machine: testMachine() }),
+    inside: inside ?? blenderCaller({ env: ownEnv(), machine: testMachine() }),
   } as const
   const launch = heldLaunch((held) => admit(ws, declared, held))
   return { held: await launch.ready, release: launch.release }

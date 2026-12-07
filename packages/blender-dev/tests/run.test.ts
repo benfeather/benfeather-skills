@@ -113,7 +113,7 @@ async function slotHeldUnderGpuWait(ws: Workspace) {
 }
 
 it('a GPU run inside a command holding an engine slot but not the GPU fails GPU_NOT_INHERITED rather than queue', async () => {
-  vi.stubEnv('GODOT_DEV_SLOTS', '1')
+  vi.stubEnv('ENGINE_RUNTIME_SLOTS', '1')
   vi.stubEnv('GODOT_DEV_SLOT_WAIT', '60')
   const s = session(fakeBlender(), AbortSignal.timeout(5000))
   const ws = checkout(s.cwd)
@@ -159,7 +159,7 @@ describe('a detached job', () => {
 it("a run claims its memory of the machine's engine memory while Blender runs, and nothing after", async () => {
   const s = session(fakeBlender())
   const ws = checkout(s.cwd)
-  ownEnv()['GODOT_DEV_MEMORY_BUDGET_GB'] = '64'
+  ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '64'
   try {
     const request = runRequest({ kind: 'run', script: 'memory.py', args: [], gpu: false }, s.cwd)
     const report = await blenderRun(s, ws, request, runLog(ws, 'run'))
@@ -167,6 +167,6 @@ it("a run claims its memory of the machine's engine memory while Blender runs, a
     expect(report.output).toContain(`"slots": ${String(claim)}`)
     expect(poolStatus(memoryPool()).held).toBe(0)
   } finally {
-    delete ownEnv()['GODOT_DEV_MEMORY_BUDGET_GB']
+    delete ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB']
   }
 })

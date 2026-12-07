@@ -39,8 +39,14 @@ describe("a run's memory", () => {
 
   it("notes a claim over the machine's whole engine memory in its report (#213)", async () => {
     const s = session(fakeBlender())
-    const fits = await runOn({ ...s, env: { ...s.env, GODOT_DEV_MEMORY_BUDGET_GB: '64' } }, 'a.py')
-    const over = await runOn({ ...s, env: { ...s.env, GODOT_DEV_MEMORY_BUDGET_GB: '1' } }, 'a.py')
+    const fits = await runOn(
+      { ...s, env: { ...s.env, ENGINE_RUNTIME_MEMORY_BUDGET_GB: '64' } },
+      'a.py',
+    )
+    const over = await runOn(
+      { ...s, env: { ...s.env, ENGINE_RUNTIME_MEMORY_BUDGET_GB: '1' } },
+      'a.py',
+    )
     expect(fits.note).toBeUndefined()
     expect(over.note).toEqual(expect.any(String))
   })

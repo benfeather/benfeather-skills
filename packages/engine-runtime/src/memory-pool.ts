@@ -1,17 +1,14 @@
 // The machine's engine memory pool (memory-lease.ts): its slots are bytes, and it is judged by one
-// budget, GODOT_DEV_MEMORY_BUDGET_GB or the machine's RAM less a reserve, that every launch shares.
+// budget, the machine's memoryBudgetGB limit or its RAM less a reserve, that every launch shares.
 
 import { totalmem } from 'node:os'
 import { join } from 'node:path'
 
+import { limitSetting, type MachineLimits } from './machine-config.ts'
 import { gigabytes, gib, memoryReserveBytes as reserveBytes } from './memory.ts'
 import type { OwnBudget } from './pool-budget.ts'
 import { readRecords } from './read-records.ts'
-import { refusalError } from './refusal.ts'
 import { here, type Pool, type PoolPlace } from './slot-pool.ts'
-
-/** The variable that sets the memory pool's size in gigabytes; 0 turns memory admission off. */
-const memoryBudgetVariable = 'GODOT_DEV_MEMORY_BUDGET_GB'
 
 /**
  * An amount of memory for messages: `24 GB`.
@@ -21,54 +18,32 @@ const memoryBudgetVariable = 'GODOT_DEV_MEMORY_BUDGET_GB'
 const memoryAmount = (bytes: number): string => `${gigabytes(bytes)} GB`
 
 /**
- * The memory pool's budget in bytes as this process sets it: GODOT_DEV_MEMORY_BUDGET_GB, a finite
- * number of gigabytes of at least 0 (0 turns admission off), else RAM less 4 GB; 0 usable bytes on
- * a host with no more RAM than the reserve, so every capped run there takes all of it and runs
- * alone.
- * @param env - The environment that may set GODOT_DEV_MEMORY_BUDGET_GB.
- * @returns The budget, its source and whether the setting forces it.
+ * The memory pool's budget in bytes as this process sets it: the machine's memoryBudgetGB limit (0
+ * turns admission off), else RAM less 4 GB; 0 usable bytes on a host with no more RAM than the
+ * reserve, so every capped run there takes all of it and runs alone.
+ * @param limits - The machine's limits.
+ * @returns The budget, its source and whether the limit forces it.
  */
-function ownBudget(env: PoolPlace['env']): OwnBudget {
-  const given = env[memoryBudgetVariable]
-  const value = given === '' ? undefined : given
-  if (value !== undefined) {
-    const forced = Number(value)
-    // A count of bytes past the safe integers (1e300 GB) is no budget: it reads Infinity, and
-    // serialises to null in the records every launch judges the pool by.
-    if (!(forced >= 0) || !Number.isSafeInteger(Math.round(forced * gib))) throw badBudget(value)
-    if (forced === 0)
-      return {
-        size: 0,
-        source: `${memoryBudgetVariable}=0, memory admission off`,
-        off: true,
-        forced: true,
-      }
-    return { size: Math.round(forced * gib), source: memoryBudgetVariable, forced: true }
-  }
+function ownBudget(limits: MachineLimits): OwnBudget {
+  const forced = limits.memoryBudgetGB
+  if (forced?.value === 0)
+    return {
+      size: 0,
+      source: `${forced.source} is 0, memory admission off`,
+      off: true,
+      forced: true,
+    }
+  if (forced !== undefined)
+    return { size: Math.round(forced.value * gib), source: forced.source, forced: true }
   const ram = totalmem()
   return {
     size: Math.max(0, ram - reserveBytes),
     source:
       ram <= reserveBytes
-        ? `${memoryAmount(ram)} of RAM, no more than the ${memoryAmount(reserveBytes)} reserve, so every capped run runs alone (${memoryBudgetVariable} sets a budget)`
+        ? `${memoryAmount(ram)} of RAM, no more than the ${memoryAmount(reserveBytes)} reserve, so every capped run runs alone (${limitSetting('memoryBudgetGB')} sets a budget)`
         : `${memoryAmount(ram)} of RAM less ${memoryAmount(reserveBytes)}`,
     forced: false,
   }
-}
-
-/**
- * The refusal of a budget setting that is no whole number of bytes of at least 0.
- * @param value - The setting.
- * @returns INVALID_ARGUMENT.
- */
-function badBudget(value: string) {
-  const instead = `Set ${memoryBudgetVariable} to a number of gigabytes of at least 0 that the machine could hold (0 turns memory admission off), or unset it for RAM less ${memoryAmount(reserveBytes)}.`
-  return refusalError(
-    'INVALID_ARGUMENT',
-    `${memoryBudgetVariable} is ${value}, which is no budget of engine memory. ${instead}`,
-    { refused: `the engine memory budget ${memoryBudgetVariable}=${value}`, heldBy: [], instead },
-    { legacy: { [memoryBudgetVariable]: value } },
-  )
 }
 
 /**
@@ -93,12 +68,12 @@ function memoryBudget(directory: string, own: OwnBudget): { size: number; source
  * record carrying its cap, `limitBytes`, beside. Every launch judges it by one size and only the
  * first in its queue is admitted.
  * @param limitBytes - The launch's cap, for its wait's message.
- * @param place - The pools folder and the environment that sizes the pool.
+ * @param place - The pools folder and the machine's limits, which size the pool.
  * @returns The pool.
  */
 export function memoryPool(limitBytes?: number, place: PoolPlace = here()): Pool {
   const directory = join(place.root, 'memory')
-  const own = ownBudget(place.env)
+  const own = ownBudget(place.limits)
   const { size, source } = memoryBudget(directory, own)
   return {
     directory,

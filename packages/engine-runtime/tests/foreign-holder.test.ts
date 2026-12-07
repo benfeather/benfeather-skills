@@ -16,7 +16,7 @@ import { heartbeatTiming } from '../src/heartbeat.ts'
 import { processIdentity, readJson, repositoryPool, stamped } from '../src/index.ts'
 import { reap } from '../src/reap.ts'
 import { engineHeld } from './admission-support.ts'
-import { checkout } from './fixtures.ts'
+import { checkout, sized } from './fixtures.ts'
 import { elsewhere, staleLater } from './foreign-job.ts'
 
 /** A slot's holder as its pool record keeps it. */
@@ -34,7 +34,7 @@ afterEach(() => {
 function pool() {
   const made = checkout()
   closing.push(made.close)
-  return { ws: made.ws, pool: repositoryPool(made.ws, { slots: 2, source: 'engine.slots' }) }
+  return { ws: made.ws, pool: repositoryPool(made.ws, sized(2)) }
 }
 
 it('a slot holder in a pid namespace that died is reaped once its record goes unbeaten for staleMs', () => {

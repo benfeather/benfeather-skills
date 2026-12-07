@@ -48,7 +48,7 @@ it("a process started through the spawner admits inside its parent's admission, 
   const ws = scratch()
   const script = join(ws.root, 'child.ts')
   writeFileSync(script, child)
-  const root = caller({ env: { GODOT_DEV_SLOTS: '1' } })
+  const root = caller({ env: { ENGINE_RUNTIME_SLOTS: '1' } })
   const result = await admit(ws, oneEngine(root), (held) =>
     runAdmitted(held, [process.execPath, script, ws.root], { cwd: ws.root }),
   )
@@ -58,7 +58,7 @@ it("a process started through the spawner admits inside its parent's admission, 
 
 it('a started holder keeps its slot after its launch returns, and later runs wait until its process exits', async () => {
   const ws = scratch()
-  const root = caller({ env: { GODOT_DEV_SLOTS: '1' }, rest: { waitMs: 60_000 } })
+  const root = caller({ env: { ENGINE_RUNTIME_SLOTS: '1' }, rest: { waitMs: 60_000 } })
   const game = Bun.spawn(['sleep', '30'])
   const started = { ...oneEngine(root), operation: 'editor', holder: 'started' } as const
   await admit(ws, started, () => Promise.resolve({ pid: game.pid }))

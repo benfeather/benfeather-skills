@@ -16,7 +16,7 @@ vi.mock('node:os', async (original) => ({
 
 const closing: (() => void)[] = []
 afterEach(() => {
-  delete ownEnv()['GODOT_DEV_MEMORY_BUDGET_GB']
+  delete ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB']
   vi.restoreAllMocks()
   for (const close of closing.splice(0)) close()
 })
@@ -41,8 +41,8 @@ function repo() {
  * @returns The holding.
  */
 function claim(ws: ReturnType<typeof repo>, gb: number, budget?: string, waitMs = 0): Holding {
-  const env = budget === undefined ? {} : { GODOT_DEV_MEMORY_BUDGET_GB: budget }
-  const root = { ...caller({ rest: { waitMs } }), env: { GODOT_DEV_SLOTS: '16', ...env } }
+  const env = budget === undefined ? {} : { ENGINE_RUNTIME_MEMORY_BUDGET_GB: budget }
+  const root = { ...caller({ rest: { waitMs } }), env: { ENGINE_RUNTIME_SLOTS: '16', ...env } }
   return admitHeld(ws, rootRun('scenario run', [headless(gb)], root))
 }
 

@@ -6,7 +6,7 @@
 
 import type { AdmissionRecord } from './admission-record.ts'
 import type { AdmissionStep } from './admission-step.ts'
-import { gpuPool, gpuSize, gpuSlotsVariable, timedSize, type GpuSize } from './gpu-pool.ts'
+import { gpuPool, gpuSize, timedSize, type GpuSize } from './gpu-pool.ts'
 import { takeGrant, type PoolGrant } from './pool-take.ts'
 import { refusalError, type Holder } from './refusal.ts'
 
@@ -30,16 +30,15 @@ const holderOfRecord = (record: AdmissionRecord): Holder => ({
 })
 
 /**
- * The GPU lease's size: GODOT_DEV_GPU_SLOTS, else the card's memory, read only when needed.
- * @param step - The admission, whose caller sets the size or reads the card.
+ * The GPU lease's size: the machine's gpuSlots limit, else the card's memory, read only when needed.
+ * @param step - The admission, whose limits set the size and whose caller's machine reads the card.
  * @returns The size and its source.
  */
 async function leaseSize(step: AdmissionStep): Promise<GpuSize> {
-  const { env, machine } = step.caller
-  const forced = env[gpuSlotsVariable]
-  if (forced !== undefined && forced !== '') return gpuSize(env)
-  const card = await machine.card()
-  return gpuSize(env, () => card.memoryBytes)
+  const { limits } = step.place
+  if (limits.gpuSlots !== undefined) return gpuSize(limits)
+  const card = await step.caller.machine.card()
+  return gpuSize(limits, () => card.memoryBytes)
 }
 
 /**

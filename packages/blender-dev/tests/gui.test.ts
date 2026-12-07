@@ -151,7 +151,7 @@ describe('GUI Blender that fails after it starts', () => {
   it('fails GUI_TIMEOUT while it waits for a slot, giving the wait up', async () => {
     // The pool's size is pinned: Bun counts cores by a CPU quota, so in a quota scope this test
     // would hold fewer slots than the supervisor, in a scope of its own, counts (#398).
-    vi.stubEnv('GODOT_DEV_SLOTS', '2')
+    vi.stubEnv('ENGINE_RUNTIME_SLOTS', '2')
     const s = gui('listen')
     const ws = checkout(s.cwd)
     const port = await freePort()

@@ -7,7 +7,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { gpuPool, poolStatus, repositoryPool, type Caller, type Workspace } from '../src/index.ts'
 import { folderOf, repo as gitRepo } from '../src/testing.ts'
 import { caller, headless, hold, rootRun, type CallRun } from './admission-support.ts'
-import { checkout, until } from './fixtures.ts'
+import { checkout, sized, until } from './fixtures.ts'
 
 const closing: (() => void)[] = []
 afterEach(() => {
@@ -27,15 +27,17 @@ function repo(name?: string) {
 }
 
 /**
- * A tool's root caller sizing the pool by `source`'s two slots, waiting `waitMs`.
- * @param source - Where its pool's size comes from.
+ * A tool's root caller of a pool of two slots, waiting `waitMs`.
  * @param waitMs - Its wait's limit.
  * @returns The caller.
  */
-const tool = (source: string, waitMs = 60_000): Caller => ({
+const tool = (waitMs = 60_000): Caller => ({
   ...caller({ rest: { waitMs } }),
-  env: { GODOT_DEV_GPU_SLOTS: '2', GODOT_DEV_MEMORY_BUDGET_GB: '8' },
-  slots: { slots: 2, source },
+  env: {
+    ENGINE_RUNTIME_SLOTS: '2',
+    ENGINE_RUNTIME_GPU_SLOTS: '2',
+    ENGINE_RUNTIME_MEMORY_BUDGET_GB: '8',
+  },
 })
 
 /**
@@ -65,12 +67,12 @@ async function held(ws: Workspace, run: CallRun) {
 
 it("two tools' pools of one repository are one pool: a Blender run waits behind a Godot run", async () => {
   const ws = repo()
-  const godot = repositoryPool(ws, { slots: 2, source: 'engine.slots' })
-  const blender = repositoryPool(ws, { slots: 2, source: 'BLENDER_DEV_SLOTS' })
+  const godot = repositoryPool(ws, sized(2))
+  const blender = repositoryPool(ws, sized(2))
   expect(blender.directory).toBe(godot.directory)
   const said = vi.spyOn(console, 'error').mockImplementation(() => {})
-  const test = await held(ws, rootRun('test', [headless(), headless()], tool('engine.slots')))
-  const waiting = hold(ws, rootRun('blender-dev run', [headless()], tool('BLENDER_DEV_SLOTS')))
+  const test = await held(ws, rootRun('test', [headless(), headless()], tool()))
+  const waiting = hold(ws, rootRun('blender-dev run', [headless()], tool()))
   await until(() => poolStatus(godot).waiting.length === 1)
   expect(waiting.granted()).toBe(false)
   const notice = String(said.mock.calls[0]?.[0])
@@ -88,9 +90,9 @@ it("two tools' pools of one repository are one pool: a Blender run waits behind 
 it("a project in a subfolder shares its repository's pool with a tool at the root, in every checkout", () => {
   const r = gitRepo({ 'game/project.godot': '' })
   r.git(['worktree', 'add', '-q', '-b', 'side', '.tmp/side'])
-  const blender = repositoryPool(folderOf(r, '.'), { slots: 2, source: 'BLENDER_DEV_SLOTS' })
+  const blender = repositoryPool(folderOf(r, '.'), sized(2))
   for (const godot of [folderOf(r, 'game'), folderOf(r, '.tmp/side/game')]) {
-    const pool = repositoryPool(godot, { slots: 2, source: 'engine.slots' })
+    const pool = repositoryPool(godot, sized(2))
     expect(pool.directory).toBe(blender.directory)
   }
 })
@@ -99,8 +101,8 @@ it('the GPU lease is one across repositories and tools: a timed run waits behind
   const pests = repo('pests')
   const other = repo('other')
   const said = vi.spyOn(console, 'error').mockImplementation(() => {})
-  const sheet = await held(pests, gpuTurn('blender-dev sheet', tool('BLENDER_DEV_SLOTS')))
-  const scenario = hold(other, gpuTurn('scenario run', tool('engine.slots'), true))
+  const sheet = await held(pests, gpuTurn('blender-dev sheet', tool()))
+  const scenario = hold(other, gpuTurn('scenario run', tool(), true))
   await until(() => poolStatus(gpuPool()).waiting.length === 1)
   expect(scenario.granted()).toBe(false)
   const message = String(said.mock.calls.at(-1)?.[0])
@@ -114,15 +116,15 @@ it('the GPU lease is one across repositories and tools: a timed run waits behind
 it('two runs that make pictures draw on the card at once', async () => {
   const pests = repo('pests')
   const other = repo('other')
-  const sheet = await held(pests, gpuTurn('blender-dev sheet', tool('BLENDER_DEV_SLOTS')))
-  const shot = await held(other, gpuTurn('scene shot', tool('engine.slots', 0)))
+  const sheet = await held(pests, gpuTurn('blender-dev sheet', tool()))
+  const shot = await held(other, gpuTurn('scene shot', tool(0)))
   expect(poolStatus(gpuPool()).held).toBe(2)
   await Promise.all([shot.release(), sheet.release()])
 })
 
 it('a GPU run inside an engine slot without the GPU fails GPU_NOT_INHERITED at once, naming the slot holder', async () => {
   const ws = repo()
-  const wrapper = await held(ws, rootRun('render run', [headless()], tool('engine.slots')))
+  const wrapper = await held(ws, rootRun('render run', [headless()], tool()))
   const nested = hold(ws, gpuTurn('blender-dev run', await wrapper.ready))
   await expect(nested.ready).rejects.toMatchObject({
     code: 'GPU_NOT_INHERITED',
@@ -137,7 +139,7 @@ it('a GPU run inside an engine slot without the GPU fails GPU_NOT_INHERITED at o
 
 it('a GPU run inside an engine slot taken under the GPU inherits the GPU', async () => {
   const ws = repo()
-  const gpu = await held(ws, gpuTurn('render run', tool('engine.slots')))
+  const gpu = await held(ws, gpuTurn('render run', tool()))
   const slot = await held(ws, rootRun('render run', [headless()], await gpu.ready))
   const nested = await held(ws, gpuTurn('engine run', await slot.ready))
   expect(poolStatus(gpuPool()).held).toBe(1)
@@ -148,7 +150,7 @@ it('a GPU run inside an engine slot taken under the GPU inherits the GPU', async
 
 it('a run that does not draw on the card takes no lease', async () => {
   const ws = repo()
-  const run = await held(ws, rootRun('engine run', [headless()], tool('engine.slots')))
+  const run = await held(ws, rootRun('engine run', [headless()], tool()))
   expect(poolStatus(gpuPool()).held).toBe(0)
   await run.release()
 })

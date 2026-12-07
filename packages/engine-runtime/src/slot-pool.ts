@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto'
 import { availableParallelism, homedir } from 'node:os'
 import { basename, join } from 'node:path'
 
+import { limitSetting, machineLimits, type MachineLimits } from './machine-config.ts'
 import { mainCheckout } from './main-checkout.ts'
 import { ownEnv } from './own-env.ts'
 import type { OwnBudget } from './pool-budget.ts'
@@ -49,39 +50,30 @@ export function poolDirectory(ws: Workspace, base: string = poolsRoot()): string
   return join(base, `${basename(main)}-${key}`)
 }
 
-/** A tool's own setting of the pool's size, and its name for messages (`engine.slots`). */
-export interface SizeSetting {
-  readonly slots: number | undefined
-  readonly source: string
-}
-
-/** Where a pool is built from: the machine's pools folder and the environment that sizes it. */
+/** Where a pool is built from: the machine's pools folder and the limits that size it. */
 export type PoolPlace = Readonly<{
   root: string
-  env: Readonly<Record<string, string | undefined>>
+  limits: MachineLimits
 }>
 
 /**
- * This process's place: poolsRoot and its own environment.
+ * This process's place: poolsRoot and the machine's limits as its own environment sets them.
  * @returns The place.
  */
-export const here = (): PoolPlace => ({ root: poolsRoot(), env: ownEnv() })
+export const here = (): PoolPlace => ({ root: poolsRoot(), limits: machineLimits(ownEnv()) })
 
 /**
- * The pool's size and where it came from: GODOT_DEV_SLOTS, the tool's setting, or half the cores.
- * @param configured - The tool's setting, if any.
- * @param env - The environment that may set GODOT_DEV_SLOTS.
+ * The pool's size and where it came from: the machine's slots limit, else half the cores.
+ * @param limits - The machine's limits.
  * @returns The size and its source.
  */
-export function poolSize(
-  configured?: Readonly<SizeSetting>,
-  env: PoolPlace['env'] = ownEnv(),
-): { size: number; source: string } {
-  const forced = Number(env['GODOT_DEV_SLOTS'])
-  if (Number.isInteger(forced) && forced >= 1) return { size: forced, source: 'GODOT_DEV_SLOTS' }
-  if (configured?.slots !== undefined) return { size: configured.slots, source: configured.source }
+export function poolSize(limits: MachineLimits = here().limits): { size: number; source: string } {
+  if (limits.slots !== undefined) return { size: limits.slots.value, source: limits.slots.source }
   const cores = availableParallelism()
-  return { size: Math.max(2, Math.floor(cores / 2)), source: `half of ${cores} cores` }
+  return {
+    size: Math.max(2, Math.floor(cores / 2)),
+    source: `half of ${cores} cores (${limitSetting('slots')} sets it)`,
+  }
 }
 
 /**
@@ -124,19 +116,14 @@ export interface Pool {
 
 /**
  * The repository's engine slot pool, which every checkout and every tool shares: each headless
- * Godot or Blender process takes a slot. Its size is `configured`, the calling tool's setting,
- * unless GODOT_DEV_SLOTS overrides it; each caller admits by its own size.
+ * Godot or Blender process takes a slot. Its size is the machine's slots limit (poolSize); each
+ * caller admits by its own size.
  * @param ws - The checkout.
- * @param configured - The tool's setting, if any.
- * @param place - The pools folder and the environment.
+ * @param place - The pools folder and the machine's limits.
  * @returns The pool.
  */
-export function repositoryPool(
-  ws: Workspace,
-  configured?: Readonly<SizeSetting>,
-  place: PoolPlace = here(),
-): Pool {
-  const { size, source } = poolSize(configured, place.env)
+export function repositoryPool(ws: Workspace, place: PoolPlace = here()): Pool {
+  const { size, source } = poolSize(place.limits)
   return {
     directory: poolDirectory(ws, place.root),
     size,

@@ -62,7 +62,7 @@ const gpuTurn = (inside: Run['inside'], timed: boolean): CallRun => ({
 
 it('a run nested in an admission takes only what that one lacks, waiting for nothing', async () => {
   const ws = scratch()
-  const root = caller({ env: { GODOT_DEV_SLOTS: '1' } })
+  const root = caller({ env: { ENGINE_RUNTIME_SLOTS: '1' } })
   const nested = await admit(ws, engineRun(root), (held) =>
     admit(ws, engineRun(held), (inner) => Promise.resolve(inner.waitedMs)),
   )
@@ -71,9 +71,9 @@ it('a run nested in an admission takes only what that one lacks, waiting for not
 
 it('a root caller whose environment names a live admission takes only what it lacks', async () => {
   const ws = scratch()
-  const root = caller({ env: { GODOT_DEV_SLOTS: '1' } })
+  const root = caller({ env: { ENGINE_RUNTIME_SLOTS: '1' } })
   const waited = await admit(ws, engineRun(root), (held) => {
-    const child = caller({ env: { GODOT_DEV_SLOTS: '1', ...stringsOf(held.env) } })
+    const child = caller({ env: { ENGINE_RUNTIME_SLOTS: '1', ...stringsOf(held.env) } })
     return admit(ws, engineRun(child), (inner) => Promise.resolve(inner.waitedMs))
   })
   expect(waited).toBe(0)
@@ -81,9 +81,9 @@ it('a root caller whose environment names a live admission takes only what it la
 
 it('a root caller whose environment names an ended admission takes its own', async () => {
   const ws = scratch()
-  const root = caller({ env: { GODOT_DEV_SLOTS: '1' } })
+  const root = caller({ env: { ENGINE_RUNTIME_SLOTS: '1' } })
   const ended = await admit(ws, engineRun(root), (held) => Promise.resolve(held.env))
-  const after = caller({ env: { GODOT_DEV_SLOTS: '1', ...stringsOf(ended) } })
+  const after = caller({ env: { ENGINE_RUNTIME_SLOTS: '1', ...stringsOf(ended) } })
   const other = parked()
   const holding = admit(ws, { ...engineRun(root), operation: 'bake' }, () => other.wait)
   await expect.poll(() => readdirSync(join(poolDirectory(ws, pools()), 'holders'))).toHaveLength(1)
@@ -96,7 +96,7 @@ it('a root caller whose environment names an ended admission takes its own', asy
 
 it('a run is refused while another holds the pool, naming it, and admitted once it ends', async () => {
   const ws = scratch()
-  const root = caller({ env: { GODOT_DEV_SLOTS: '1' } })
+  const root = caller({ env: { ENGINE_RUNTIME_SLOTS: '1' } })
   const other = parked()
   const holding = admit(ws, { ...engineRun(root), operation: 'bake' }, () => other.wait)
   await expect.poll(() => readdirSync(join(poolDirectory(ws, pools()), 'holders'))).toHaveLength(1)
@@ -111,7 +111,7 @@ it('a run is refused while another holds the pool, naming it, and admitted once 
 
 it('two chains each holding a slot refuse their nested runs at once rather than queue into a deadlock (#291)', async () => {
   const ws = scratch()
-  const root = caller({ env: { GODOT_DEV_SLOTS: '2' }, rest: { waitMs: 60_000 } })
+  const root = caller({ env: { ENGINE_RUNTIME_SLOTS: '2' }, rest: { waitMs: 60_000 } })
   const wider = (held: Run['inside']) => engineRun(held, { engines: [headless(), headless()] })
   // Each chain starts its nested run only once both hold their slot.
   const arrived = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
@@ -135,7 +135,7 @@ it('a tokenless holder record still counts (#213)', async () => {
     join(holders, 'old-build.json'),
     JSON.stringify(stamped({ ...record, operation: 'bake' })),
   )
-  const root = caller({ env: { GODOT_DEV_SLOTS: '1' } })
+  const root = caller({ env: { ENGINE_RUNTIME_SLOTS: '1' } })
   await expect(admit(ws, engineRun(root), () => Promise.resolve())).rejects.toMatchObject({
     code: 'RESOURCE_BUSY',
     details: { heldBy: [{ operation: 'bake' }] },
@@ -167,11 +167,11 @@ it('a stale pool lock whose recovery another holds fails by the wait, not the gu
 })
 
 it('a 1e300 GB budget is refused naming its setting (#213)', async () => {
-  const root = caller({ env: { GODOT_DEV_MEMORY_BUDGET_GB: '1e300' } })
+  const root = caller({ env: { ENGINE_RUNTIME_MEMORY_BUDGET_GB: '1e300' } })
   const refused = admit(scratch(), engineRun(root), () => Promise.resolve())
   await expect(refused).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' })
   await expect(refused).rejects.toSatisfy((error: unknown) =>
-    JSON.stringify(error).includes('GODOT_DEV_MEMORY_BUDGET_GB'),
+    JSON.stringify(error).includes('ENGINE_RUNTIME_MEMORY_BUDGET_GB'),
   )
 })
 
@@ -255,7 +255,7 @@ it('a replan to timed reports granted.timed (#235)', async () => {
 })
 
 it('a size-1 timed GPU grant reads as full to the record format before #230 (#237)', async () => {
-  const root = caller({ env: { GODOT_DEV_GPU_SLOTS: '1' } })
+  const root = caller({ env: { ENGINE_RUNTIME_GPU_SLOTS: '1' } })
   const held = await admit(scratch(), gpuTurn(root, true), () => {
     const folder = join(pools(), 'gpu', 'holders')
     const records = readdirSync(folder).map((name) =>

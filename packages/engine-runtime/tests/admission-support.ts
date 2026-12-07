@@ -61,9 +61,9 @@ export function caller(
 ): Caller {
   return {
     env: {
-      GODOT_DEV_SLOTS: '2',
-      GODOT_DEV_GPU_SLOTS: '2',
-      GODOT_DEV_MEMORY_BUDGET_GB: '8',
+      ENGINE_RUNTIME_SLOTS: '2',
+      ENGINE_RUNTIME_GPU_SLOTS: '2',
+      ENGINE_RUNTIME_MEMORY_BUDGET_GB: '8',
       ...options.env,
     },
     machine: fakeMachine({ pools: pools(), ...options.machine }),
@@ -135,23 +135,13 @@ export const rootRun = (
 ): CallRun => ({ operation, engines, inside })
 
 /**
- * A root caller of `ws`'s pool of 2, as godot-dev's engine.slots sizes it.
- * @returns The caller.
- */
-const slotsCaller = (): Caller => ({
-  ...caller(),
-  env: { GODOT_DEV_GPU_SLOTS: '2', GODOT_DEV_MEMORY_BUDGET_GB: '8' },
-  slots: { slots: 2, source: 'engine.slots' },
-})
-
-/**
  * One headless engine run in `ws` held until released, once granted.
  * @param ws - The checkout.
  * @param operation - The run's operation.
  * @returns The holding, granted.
  */
 export async function engineHeld(ws: Workspace, operation = 'test'): Promise<Holding> {
-  const holding = hold(ws, rootRun(operation, [headless()], slotsCaller()))
+  const holding = hold(ws, rootRun(operation, [headless()], caller()))
   await holding.ready
   return holding
 }

@@ -26,7 +26,7 @@ Runs Blender headless, one process a slot of the repository's engine pool (share
 claiming and held to a memory limit (BLENDER_DEV_MEMORY_GB, default 8; at 0 no cap, claiming 8) in a
 systemd scope, after waiting for BLENDER_DEV_MEMORY_FLOOR_GB to be available. A run
 that draws on the GPU first takes one slot of the machine's GPU lease, which every tool shares and
-which is sized to the card (GODOT_DEV_GPU_SLOTS overrides it); inside a command admitted without the
+which is sized to the card (ENGINE_RUNTIME_GPU_SLOTS overrides it); inside a command admitted without the
 GPU (godot-dev render run in software), it fails GPU_NOT_INHERITED rather than wait for the GPU
 holding that command's slots and memory.
 Every run has blendkit on its sys.path.

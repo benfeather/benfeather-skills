@@ -2,15 +2,11 @@
 // godot-dev's runs take), a memory claim and limit, and the memory the machine must have free to
 // start one; and the caller blender-dev admits its runs as.
 
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
-
 import {
   gib,
   learnedClaimGB,
   localMachine,
   memoryLimit,
-  readJson,
   repositoryPool,
   ToolError,
   type Caller,
@@ -19,7 +15,6 @@ import {
   type MemoryFloor,
   type MemoryLimit,
   type Pool,
-  type SizeSetting,
   type Workspace,
 } from '@benfeather-skills/engine-runtime'
 
@@ -57,28 +52,12 @@ function gbSetting(env: Env, name: string, fallback: number): number {
 }
 
 /**
- * Godot-dev.json's engine.slots in the checkout, so both tools admit runs by one pool size.
- * @param ws - The checkout.
- * @returns The size and its source, or undefined without one.
- */
-function profileSlots(ws: Workspace): SizeSetting | undefined {
-  const file = join(ws.root, 'godot-dev.json')
-  if (!existsSync(file)) return undefined
-  try {
-    const slots = readJson<{ engine?: { slots?: unknown } } | null>(file)?.engine?.slots
-    return typeof slots === 'number' ? { slots, source: 'godot-dev.json engine.slots' } : undefined
-  } catch {
-    return undefined
-  }
-}
-
-/**
- * The repository's engine slot pool: the folder godot-dev's runs take slots of, sized by
- * GODOT_DEV_SLOTS, else godot-dev.json's engine.slots, else half the cores.
+ * The repository's engine slot pool: the folder godot-dev's runs take slots of, sized by the
+ * machine's slots limit (engine-runtime's config), else half the cores.
  * @param ws - The checkout, whose repository keys the pool.
  * @returns The pool.
  */
-export const blenderPool = (ws: Workspace): Pool => repositoryPool(ws, profileSlots(ws))
+export const blenderPool = (ws: Workspace): Pool => repositoryPool(ws)
 
 /**
  * One Blender process's memory limit: BLENDER_DEV_MEMORY_GB, else defaultMemoryGB; 0 is none.
@@ -145,20 +124,18 @@ export type CallerOptions = Readonly<{
 }>
 
 /**
- * Blender-dev's caller in `ws`: its runs' scopes named blender-dev, its pool sized as godot-dev's
+ * Blender-dev's caller: its runs' scopes named blender-dev, its pool sized by the machine's limits
  * (blenderPool), its floor BLENDER_DEV_MEMORY_FLOOR_GB, on this machine unless `options.machine`.
- * @param ws - The checkout the runs belong to.
  * @param options - The caller's environment, and the machine when not this one.
  * @returns The caller admission takes.
  */
-export function blenderCaller(ws: Workspace, options: CallerOptions): Caller {
+export function blenderCaller(options: CallerOptions): Caller {
   const { env, signal, waitMs } = options
   return {
     env,
     signal,
     machine: options.machine ?? localMachine(),
     owner: 'blender-dev',
-    slots: profileSlots(ws),
     floor: blenderFloor(env),
     waitMs,
   }

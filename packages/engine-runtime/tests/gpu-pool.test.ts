@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { parseCardMemory } from '../src/gpu-card.ts'
 import { gpuSize, reserveVramBytes, runVramBytes } from '../src/gpu-pool.ts'
+import { machineLimits } from '../src/machine-config.ts'
 import {
   gpuPool,
   ownEnv,
@@ -61,7 +62,7 @@ function olderHolder(slots: number, folder: 'holders' | 'waiting' = 'holders'): 
 }
 
 /**
- * A root caller sizing the GPU lease by the process's GODOT_DEV_GPU_SLOTS, waiting `waitMs`.
+ * A root caller sizing the GPU lease by the process's ENGINE_RUNTIME_GPU_SLOTS, waiting `waitMs`.
  * @param waitMs - Its wait's limit.
  * @returns The caller.
  */
@@ -120,20 +121,16 @@ it("a card that can't be read admits two drawn runs", () => {
   expect(gpuSize({}, () => parseCardMemory('')).size).toBe(2)
 })
 
-it('GODOT_DEV_GPU_SLOTS overrides the card, and a bad value fails naming it', () => {
+it("the machine's gpuSlots limit sizes the lease without reading the card", () => {
   const unread = () => {
     throw new Error('the card was read')
   }
-  expect(gpuSize({ GODOT_DEV_GPU_SLOTS: '6' }, unread)).toEqual({
+  expect(gpuSize(machineLimits({ ENGINE_RUNTIME_GPU_SLOTS: '6' }), unread)).toEqual({
     size: 6,
-    source: 'GODOT_DEV_GPU_SLOTS',
+    source: 'ENGINE_RUNTIME_GPU_SLOTS',
   })
   const twoFit = reserveVramBytes + 2 * runVramBytes
-  expect(gpuSize({ GODOT_DEV_GPU_SLOTS: '' }, () => twoFit).size).toBe(2)
-  for (const bad of ['0', '2.5', 'four', '-1'])
-    expect(() => gpuSize({ GODOT_DEV_GPU_SLOTS: bad }, unread)).toThrow(
-      expect.objectContaining({ code: 'INVALID_ARGUMENT' }),
-    )
+  expect(gpuSize(machineLimits({ ENGINE_RUNTIME_GPU_SLOTS: '' }), () => twoFit).size).toBe(2)
 })
 
 it('a 16 GB card admits two drawn runs', () => {
@@ -141,7 +138,7 @@ it('a 16 GB card admits two drawn runs', () => {
 })
 
 it('while a game is open, drawn runs take the card one at a time, whatever the size', async () => {
-  vi.stubEnv('GODOT_DEV_GPU_SLOTS', '4')
+  vi.stubEnv('ENGINE_RUNTIME_GPU_SLOTS', '4')
   const ws = repo()
   const playing = join(poolsRoot(), 'playing')
   closing.push(() => {
@@ -166,7 +163,7 @@ it('while a game is open, drawn runs take the card one at a time, whatever the s
 })
 
 it('a lease of 4 draws four pictures at once, and a timed run waits for them all and then draws alone', async () => {
-  vi.stubEnv('GODOT_DEV_GPU_SLOTS', '4')
+  vi.stubEnv('ENGINE_RUNTIME_GPU_SLOTS', '4')
   vi.spyOn(console, 'error').mockImplementation(() => {})
   const ws = repo()
   const pictures = [holdPicture(ws), holdPicture(ws), holdPicture(ws), holdPicture(ws)]
@@ -183,7 +180,7 @@ it('a lease of 4 draws four pictures at once, and a timed run waits for them all
 })
 
 it("a timed run's record holds the whole lease for a launch that sizes it otherwise, and an older build's sees it full", async () => {
-  vi.stubEnv('GODOT_DEV_GPU_SLOTS', '3')
+  vi.stubEnv('ENGINE_RUNTIME_GPU_SLOTS', '3')
   const ws = repo()
   const timed = turn(ws, 'scenario run', { timed: true })
   await timed.ready
@@ -192,7 +189,7 @@ it("a timed run's record holds the whole lease for a launch that sizes it otherw
   const written = readJson<SlotHolder>(join(holders, String(file)))
   // An older build counts slots alone: 3 fill its lease of 2.
   expect(written).toMatchObject({ slots: 3, of: 3 })
-  vi.stubEnv('GODOT_DEV_GPU_SLOTS', '5')
+  vi.stubEnv('ENGINE_RUNTIME_GPU_SLOTS', '5')
   expect(poolStatus(gpuPool()).free).toBe(0)
   await expect(tryPicture(ws).ready).rejects.toMatchObject({ code: 'RESOURCE_BUSY' })
   await timed.release()
@@ -200,7 +197,7 @@ it("a timed run's record holds the whole lease for a launch that sizes it otherw
 })
 
 it("an older build's timed run, both of its lease of 2, still keeps a larger lease's pictures out", async () => {
-  vi.stubEnv('GODOT_DEV_GPU_SLOTS', '4')
+  vi.stubEnv('ENGINE_RUNTIME_GPU_SLOTS', '4')
   const ws = repo()
   olderHolder(2)
   expect(poolStatus(gpuPool()).held).toBe(4)
@@ -208,7 +205,7 @@ it("an older build's timed run, both of its lease of 2, still keeps a larger lea
 })
 
 it("an older build's picture takes one slot of a larger lease, so three more draw beside it", async () => {
-  vi.stubEnv('GODOT_DEV_GPU_SLOTS', '4')
+  vi.stubEnv('ENGINE_RUNTIME_GPU_SLOTS', '4')
   const ws = repo()
   olderHolder(1)
   const grants: Holding[] = []
@@ -225,7 +222,7 @@ it("an older build's picture takes one slot of a larger lease, so three more dra
 })
 
 it("a launch sized 3 queues behind an older build's waiter rather than take the slot that waiter needs of its 2", async () => {
-  vi.stubEnv('GODOT_DEV_GPU_SLOTS', '3')
+  vi.stubEnv('ENGINE_RUNTIME_GPU_SLOTS', '3')
   const ws = repo()
   const held = tryPicture(ws)
   await held.ready

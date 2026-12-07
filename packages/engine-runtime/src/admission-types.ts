@@ -4,7 +4,6 @@
 import type { GpuCard } from './gpu-card.ts'
 import type { MemoryMachine } from './memory-floor.ts'
 import type { MemoryFloor } from './memory.ts'
-import type { SizeSetting } from './slot-pool.ts'
 
 /** An environment as processes inherit it. */
 export type Env = Readonly<Record<string, string | undefined>>
@@ -63,18 +62,17 @@ export type CheckoutLease = Readonly<{
 /**
  * A root admission's caller: its processes' environment, what cancels its waits, the machine, and
  * the calling tool's settings, which every admission nested in it shares: the tool's name (its
- * processes' systemd scopes carry it), its engine slot pool's size, its memory floor, how long a
- * launch waits without its queue moving (else GODOT_DEV_SLOT_WAIT, else 90 s outside a job), and
- * the checkout lease it holds itself, if any (never one a parent handed it, which it cannot set
- * down). With `inheritsLease` it runs under the checkout lease a parent process handed down
- * instead, which the live admission its environment names must still hold.
+ * processes' systemd scopes carry it), its memory floor, how long a launch waits without its queue
+ * moving (else GODOT_DEV_SLOT_WAIT, else 90 s outside a job), and the checkout lease it holds
+ * itself, if any (never one a parent handed it, which it cannot set down). With `inheritsLease` it
+ * runs under the checkout lease a parent process handed down instead, which the live admission its
+ * environment names must still hold.
  */
 export type Caller = Readonly<{
   env: Env
   signal?: AbortSignal | undefined
   machine: Machine
   owner: string
-  slots?: SizeSetting | undefined
   floor: MemoryFloor
   waitMs?: number | undefined
   checkout?: CheckoutLease | undefined

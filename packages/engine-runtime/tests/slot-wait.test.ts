@@ -16,7 +16,7 @@ import {
   type Workspace,
 } from '../src/index.ts'
 import { caller, headless, hold, rootRun, type CallRun, type Holding } from './admission-support.ts'
-import { checkout, until } from './fixtures.ts'
+import { checkout, sized, until } from './fixtures.ts'
 
 const closing: (() => void)[] = []
 afterEach(() => {
@@ -40,7 +40,7 @@ function setup(slots: number, realClock = false) {
   if (!realClock) vi.useFakeTimers({ toFake: ['Date', 'performance'] })
   return {
     ws: made.ws,
-    pool: repositoryPool(made.ws, { slots, source: 'engine.slots' }),
+    pool: repositoryPool(made.ws, sized(slots)),
     notices: (operation: string) =>
       said.mock.calls.map((call) => String(call[0])).filter((m) => m.startsWith(`${operation}:`)),
   }
@@ -58,8 +58,13 @@ const root = (
   waitMs: number | undefined,
   env: Readonly<Record<string, string>> = {},
 ): Caller => ({
-  ...caller({ rest: { waitMs, slots: { slots, source: 'engine.slots' } } }),
-  env: { GODOT_DEV_GPU_SLOTS: '2', GODOT_DEV_MEMORY_BUDGET_GB: '8', ...env },
+  ...caller({ rest: { waitMs } }),
+  env: {
+    ENGINE_RUNTIME_SLOTS: String(slots),
+    ENGINE_RUNTIME_GPU_SLOTS: '2',
+    ENGINE_RUNTIME_MEMORY_BUDGET_GB: '8',
+    ...env,
+  },
 })
 
 /**
