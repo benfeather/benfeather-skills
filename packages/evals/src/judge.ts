@@ -76,6 +76,23 @@ function parseJson(text: string): unknown {
 }
 
 /**
+ * The verdict a grader wrote: the whole text, else the outermost object that ends it, since a
+ * grader can write stray text before its JSON (a mis-quoted `printf` left `%s`).
+ *
+ * @param text - The verdict file's text.
+ * @returns The verdict's fields when one parses.
+ */
+function findVerdict(text: string): ReturnType<typeof VERDICT_SCHEMA.safeParse> {
+  const whole = VERDICT_SCHEMA.safeParse(parseJson(text))
+  if (whole.success) return whole
+  for (let start = text.indexOf('{', 1); start !== -1; start = text.indexOf('{', start + 1)) {
+    const tail = VERDICT_SCHEMA.safeParse(parseJson(text.slice(start)))
+    if (tail.success) return tail
+  }
+  return whole
+}
+
+/**
  * Reads the verdict a grader left: readable when it parses, whatever the exit code; failed when
  * the grader exited non-zero or wrote none; otherwise malformed.
  *
@@ -84,7 +101,7 @@ function parseJson(text: string): unknown {
  * @returns The verdict.
  */
 function readVerdict(text: string | undefined, outcome: AgentOutcome): Verdict {
-  const parsed = VERDICT_SCHEMA.safeParse(parseJson(text ?? ''))
+  const parsed = findVerdict(text ?? '')
   if (parsed.success) return parsed.data
   const { exitCode } = outcome.result
   if (text === undefined || exitCode !== 0) {
