@@ -12,6 +12,19 @@
         "typescript": "catalog:",
       },
     },
+    "packages/evals": {
+      "name": "@benfeather-skills/evals",
+      "version": "0.0.0",
+      "dependencies": {
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@types/bun": "catalog:",
+        "@vitest/coverage-v8": "catalog:",
+        "typescript": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/skill-lint": {
       "name": "@benfeather-skills/skill-lint",
       "version": "0.0.0",
@@ -43,6 +56,8 @@
     "@babel/types": ["@babel/types@7.29.17", "", { "dependencies": { "@babel/helper-string-parser": "^7.29.17", "@babel/helper-validator-identifier": "^7.29.17" } }, "sha512-kzo3lZUbI0gARA4QvhmOTH/aws2SrZ880ECQRIjPPSrdfBM0bZCkj1U7UN2fB0GNeXayqCiLVXa2+1jAhn377Q=="],
 
     "@bcoe/v8-coverage": ["@bcoe/v8-coverage@1.0.2", "", {}, "sha512-6zABk/ECA/QYSCQ1NGiVwwbQerUCZ+TQbp64Q3AgmfNvurHH0j8TtXa1qbShXA6qqkpAj4V5W8pP6mLe1mcMqA=="],
+
+    "@benfeather-skills/evals": ["@benfeather-skills/evals@workspace:packages/evals"],
 
     "@benfeather-skills/skill-lint": ["@benfeather-skills/skill-lint@workspace:packages/skill-lint"],
 

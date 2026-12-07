@@ -1,0 +1,8 @@
+{
+  "repo": "repo.bundle",
+  "commit": "941593d48579be052ed097c9077375cbd0113901",
+  "checks": [
+    { "name": "greets by name", "run": "test \"$(sh greet.sh Ada)\" = 'Hello, Ada!'" },
+    { "name": "greets the world by default", "run": "test \"$(sh greet.sh)\" = 'Hello, world!'" }
+  ]
+}
