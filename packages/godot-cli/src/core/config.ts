@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 
-import { ToolError, readJson, type Workspace } from '@benfeather-skills/engine-runtime'
+import { limitSetting, ToolError, readJson, type Workspace } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { diskSchema, jobsSchema } from './config-retention.ts'
@@ -140,12 +140,24 @@ export type ProjectConfig = z.output<typeof projectConfigSchema>
 /** A schema issue as the profile's loading reads it: an unknown key's issue names its keys. */
 type Issue = Readonly<{ code: string; path: readonly PropertyKey[]; keys?: readonly string[] }>
 
-function invalid(issues: unknown): ToolError {
+function invalid(issues: unknown, note = ''): ToolError {
   return new ToolError(
     'PROJECT_CONFIG_INVALID',
-    'godot-dev.json does not match the project schema.',
+    `godot-dev.json does not match the project schema.${note}`,
     issues,
   )
+}
+
+/** Profile keys that left godot-dev.json for engine-runtime's machine config, by the limit each is. */
+const movedKeys: Readonly<Record<string, string>> = { 'engine.slots': limitSetting('slots') }
+
+/** Where each moved key among a profile's unknown `names` is set now, for its message. */
+function movedNote(names: readonly string[]): string {
+  const moved = names.flatMap((name) => {
+    const setting = movedKeys[name]
+    return setting === undefined ? [] : [`${name} is ${setting}`]
+  })
+  return moved.length === 0 ? '' : ` ${moved.join('; ')}, not godot-dev.json's.`
 }
 
 /** The profile with the keys an issue names unknown left out, and those keys' dotted names. */
@@ -181,8 +193,13 @@ export function config(ws: Workspace, strict = false): ProjectConfig {
   const parsed = projectConfigSchema.safeParse(profile)
   if (parsed.success) return parsed.data
   const { issues } = parsed.error
-  if (strict || issues.some((issue) => issue.code !== 'unrecognized_keys')) throw invalid(issues)
-  const known = withoutUnknown(profile, issues)
+  const known = withoutUnknown(
+    profile,
+    issues.filter((issue) => issue.code === 'unrecognized_keys'),
+  )
+  const note = movedNote(known.unknown)
+  if (strict || issues.some((issue) => issue.code !== 'unrecognized_keys'))
+    throw invalid(issues, note)
   const again = projectConfigSchema.safeParse(known.profile)
   if (!again.success) throw invalid(again.error.issues)
   const names = known.unknown.join(', ')
@@ -190,7 +207,7 @@ export function config(ws: Workspace, strict = false): ProjectConfig {
     warned.add(`${path} ${names}`)
     // oxlint-disable-next-line eslint/no-console -- a profile's unknown keys are a warning on stderr, once a process
     console.error(
-      `godot-dev.json: ignoring ${names}, which this toolkit doesn't know: a newer toolkit's key (rebuild godot-dev, or reconnect a long-running MCP server) or a typo.`,
+      `godot-dev.json: ignoring ${names}, which this toolkit doesn't know: a newer toolkit's key (rebuild godot-dev, or reconnect a long-running MCP server) or a typo.${note}`,
     )
   }
   return again.data

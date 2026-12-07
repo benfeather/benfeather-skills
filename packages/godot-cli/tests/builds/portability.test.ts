@@ -71,6 +71,21 @@ it("a key this toolkit doesn't know is ignored with a warning, and fails a stric
   expect(warnings[0]).toContain('ignoring tests.laterKey, newer')
   expect(() => config(workspace(root), true)).toThrow('schema')
 })
+it("engine.slots, which moved to engine-runtime's machine config, is named there when a profile still sets it", () => {
+  const root = game()
+  writeJson(join(root, 'godot-dev.json'), { engine: { slots: 4 } })
+  const warnings: string[] = []
+  const spy = vi.spyOn(console, 'error').mockImplementation((line: string) => {
+    warnings.push(line)
+  })
+  try {
+    config(workspace(root))
+  } finally {
+    spy.mockRestore()
+  }
+  expect(warnings.join('\n')).toContain("engine.slots is slots in the engine-runtime config")
+  expect(() => config(workspace(root), true)).toThrow("engine.slots is slots in the engine-runtime config")
+})
 it('initialization is explicit and refuses to overwrite project configuration', async () => {
   const root = game()
   expect((await execute('init', {}, root)).ok).toBe(true)
