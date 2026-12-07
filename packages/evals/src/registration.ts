@@ -12,9 +12,7 @@ import type { Fixture } from './load-fixture.ts'
  */
 export function registrationOf(fixture: Fixture): string {
   const { rubric, keep, checks } = fixture
-  return createHash('sha256')
-    .update(JSON.stringify({ rubric, keep, checks }))
-    .digest('hex')
+  return createHash('sha256').update(JSON.stringify({ rubric, keep, checks })).digest('hex')
 }
 
 /** A run as pre-registration sees it: where it is and the registration it was run under. */

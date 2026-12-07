@@ -52,6 +52,17 @@ export async function diffSince(dir: string, commit: string, exec: Exec): Promis
 }
 
 /**
+ * Makes a folder an empty git repo.
+ *
+ * @param dir - The folder.
+ * @param exec - Runs commands.
+ * @throws EvalsError `command-failed` when git fails.
+ */
+export async function initRepo(dir: string, exec: Exec): Promise<void> {
+  await git(exec, ['init', '--quiet', dir])
+}
+
+/**
  * Applies a diff made by {@link diffSince} to a worktree; an empty diff changes nothing.
  *
  * @param dir - The worktree.

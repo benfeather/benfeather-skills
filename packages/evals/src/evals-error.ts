@@ -5,6 +5,7 @@ export type EvalsReason =
   | 'no-credential'
   | 'command-failed'
   | 'no-runs'
+  | 'bad-run'
   | 'not-registered'
 
 /** The harness could not run: an input is unreadable, a credential is missing, or git failed. */

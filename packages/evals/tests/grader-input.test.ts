@@ -5,7 +5,12 @@ import { graderInput } from '../src/grader-input.ts'
 const TASK = { prompt: 'Make greet.sh greet by name.', rubric: 'Prefer the correct change.' }
 
 /** Labels that would tell the grader which run is which. */
-const LABELS = ['useless-skill', 'shell-style', 'codex', '2026-12-07T01-02-03.004Z-codex-useless-skill']
+const LABELS = [
+  'useless-skill',
+  'shell-style',
+  'codex',
+  '2026-12-07T01-02-03.004Z-codex-useless-skill',
+]
 
 /** A run's diff, leaking its condition, skill, branch and SHAs in every place a diff can. */
 const LEAKY = `diff --git a/greet.sh b/greet.sh

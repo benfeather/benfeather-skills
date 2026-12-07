@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest'
+
+import { formatScorecard } from '../src/format-scorecard.ts'
+import type { ConditionSummary, Scorecard } from '../src/scorecard.ts'
+
+/**
+ * A condition's summary.
+ *
+ * @param condition - The condition.
+ * @param medianScore - Its median score, or null when unscored.
+ * @returns The summary.
+ */
+function summary(condition: string, medianScore: number | null): ConditionSummary {
+  return {
+    condition,
+    runs: 3,
+    scores: medianScore === null ? [] : [medianScore],
+    medianScore,
+    spread: medianScore === null ? null : 0,
+    checkPassRate: 1,
+    medianTurns: 4,
+    medianTokens: { input: 1000, output: 100 },
+    activationRate: condition === 'none' ? null : 1,
+  }
+}
+
+const SCORECARD: Scorecard = {
+  fixture: 'synthetic-greet',
+  registration: 'digest',
+  keep: { baseline: 'none', margin: 0.2 },
+  cohorts: [
+    {
+      harness: 'codex',
+      model: 'gpt-6.1-terra',
+      effort: 'medium',
+      grader: 'claude claude-sonnet-5-5',
+      conditions: [summary('none', 0.4), summary('mine', 0.6), summary('theirs', null)],
+      verdicts: [
+        { condition: 'mine', baseline: 'none', margin: 0.2, keep: true },
+        { condition: 'theirs', baseline: 'none', margin: null, keep: false },
+      ],
+      judgements: [],
+    },
+  ],
+}
+
+describe('formatScorecard', () => {
+  const text = formatScorecard(SCORECARD)
+
+  it('gives each condition a row', () => {
+    for (const { condition } of SCORECARD.cohorts[0]!.conditions) {
+      expect(text).toMatch(new RegExp(`^\\| ${condition} \\|`, 'mu'))
+    }
+  })
+
+  it('states each verdict', () => {
+    expect(text).toMatch(/^- mine: \*\*keep\*\*/mu)
+    expect(text).toMatch(/^- theirs: \*\*cut\*\* \(unscored/mu)
+  })
+})
