@@ -14,7 +14,7 @@ const HOUSE_RULE_IDS = RULE_IDS.filter((rule) => rule !== 'spec')
 describe('house rules', () => {
   it.each(['clean-skill', 'user-invoked'])('passes the clean %s fixture', async (folder) => {
     const skill = await loadFixture('clean', folder)
-    expect(houseRules.flatMap((rule) => rule(skill))).toEqual([])
+    expect(houseRules([]).flatMap((rule) => rule(skill))).toEqual([])
   })
 
   it.each(HOUSE_RULE_IDS)('catches the %s fixture', async (rule) => {
@@ -23,7 +23,8 @@ describe('house rules', () => {
   })
 
   it('has a fixture folder for every rule and no fixture without a rule', async () => {
-    const folders = await readdir(FIXTURES)
+    const entries = await readdir(FIXTURES, { withFileTypes: true })
+    const folders = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name)
     expect(folders.toSorted()).toEqual([...RULE_IDS, 'clean'].toSorted())
   })
 })
