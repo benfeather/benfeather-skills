@@ -36,6 +36,11 @@ export interface Harness {
   readonly home: HomeLayout
   /** Variables that authenticate the CLI, any one of which is enough; passed through from the parent. */
   readonly credentialVars: readonly string[]
+  /**
+   * A login file in the parent's config directory, linked into the sandbox's when no credential
+   * variable is set, so a token refresh writes back to the parent's login.
+   */
+  readonly loginFile?: string
   /** The command line that runs the request headlessly in the current folder, printing a JSON Lines transcript. */
   command(request: AgentRequest): readonly string[]
   /**

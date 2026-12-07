@@ -1,8 +1,12 @@
 import type { Harness } from '../harness.ts'
 import { parseCodexTranscript } from './codex-transcript.ts'
 
-/** Turns off the skills Codex bundles, so the condition's are the only ones. */
+/**
+ * Turns off the skills Codex bundles, so the condition's are the only ones, and keeps the login
+ * in `auth.json`: a keyring store deletes that file after saving, which would orphan the link.
+ */
 const CONFIG_TOML = `check_for_update_on_startup = false
+cli_auth_credentials_store = "file"
 
 [skills.bundled]
 enabled = false
@@ -20,9 +24,12 @@ export const codex: Harness = {
     instructionsFile: '.codex/AGENTS.md',
     files: { '.codex/config.toml': CONFIG_TOML },
   },
-  // A ChatGPT login lives only in `$CODEX_HOME/auth.json`, which a sandbox never holds, and
-  // CODEX_ACCESS_TOKEN takes a personal access token or agent identity JWT, not its session token.
+  // CODEX_ACCESS_TOKEN takes a personal access token or agent identity JWT, not a ChatGPT
+  // session token, so a ChatGPT login comes in as `auth.json`. Codex saves a refresh by
+  // renaming a temp file over the link's resolved target, so the link survives
+  // (`scripts/probe-auth-link.sh`).
   credentialVars: ['CODEX_API_KEY', 'CODEX_ACCESS_TOKEN'],
+  loginFile: 'auth.json',
   command: ({ prompt, model, effort }) => [
     'codex',
     'exec',

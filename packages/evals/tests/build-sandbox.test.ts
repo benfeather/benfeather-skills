@@ -1,6 +1,6 @@
 import { lstat, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
@@ -104,9 +104,15 @@ describe.each<Harness>([claude, codex])('buildSandbox for $name', (harness) => {
     expect(harness.credentialVars.some((name) => env[name] === parentEnv[name])).toBe(true)
   })
 
-  it('refuses to run without a credential for the harness', async () => {
+  it.each([
+    [
+      'a HOME with no login',
+      (): Record<string, string> => ({ PATH: '/usr/bin', HOME: globalHome }),
+    ],
+    ['no HOME', (): Record<string, string> => ({ PATH: '/usr/bin' })],
+  ])('refuses to run without a credential, given %s', async (_, bareEnv) => {
     const { condition } = await loadGreet()
-    const bare = { PATH: '/usr/bin', HOME: globalHome }
+    const bare = bareEnv()
     await expect(
       buildSandbox({
         condition,
@@ -115,6 +121,91 @@ describe.each<Harness>([claude, codex])('buildSandbox for $name', (harness) => {
         parentEnv: bare,
       }),
     ).rejects.toMatchObject({ reason: 'no-credential' })
+  })
+})
+
+describe('buildSandbox for codex on a ChatGPT login', () => {
+  /**
+   * Makes a parent HOME whose Codex config dir holds a login and a global skill.
+   *
+   * @param name - The folder to make it in, under the test root.
+   * @returns The parent's `auth.json` and an environment with no credential variable.
+   */
+  async function loggedInParent(
+    name: string,
+  ): Promise<{ authFile: string; env: Record<string, string> }> {
+    const home = join(root, name)
+    const authFile = join(home, '.codex', 'auth.json')
+    await mkdir(join(home, '.codex', 'skills', 'global-skill'), { recursive: true })
+    await writeFile(authFile, '{"auth_mode":"chatgpt"}\n')
+    return { authFile, env: { PATH: '/usr/bin', HOME: home } }
+  }
+
+  it('links the parent’s auth.json, and nothing else of its config', async () => {
+    const { condition } = await loadGreet()
+    const parent = await loggedInParent('chatgpt-parent')
+    const { env } = await buildSandbox({
+      condition,
+      harness: codex,
+      dir: join(root, 'chatgpt'),
+      parentEnv: parent.env,
+    })
+    expect((await readdir(env['CODEX_HOME'] ?? '')).toSorted()).toEqual([
+      'AGENTS.md',
+      'auth.json',
+      'config.toml',
+    ])
+  })
+
+  it('writes a refreshed login through to the parent’s auth.json', async () => {
+    const { condition } = await loadGreet()
+    const parent = await loggedInParent('refresh-parent')
+    const { env } = await buildSandbox({
+      condition,
+      harness: codex,
+      dir: join(root, 'refresh'),
+      parentEnv: parent.env,
+    })
+    await writeFile(join(env['CODEX_HOME'] ?? '', 'auth.json'), 'refreshed\n')
+    expect(await readFile(parent.authFile, 'utf8')).toBe('refreshed\n')
+  })
+
+  it('finds the login where the parent’s CODEX_HOME points', async () => {
+    const { condition } = await loadGreet()
+    const parent = await loggedInParent('relocated-parent')
+    const { env } = await buildSandbox({
+      condition,
+      harness: codex,
+      dir: join(root, 'relocated'),
+      parentEnv: { PATH: '/usr/bin', HOME: globalHome, CODEX_HOME: dirname(parent.authFile) },
+    })
+    expect(await readdir(env['CODEX_HOME'] ?? '')).toContain('auth.json')
+  })
+
+  it('counts an empty credential variable as unset and uses the login', async () => {
+    const { condition } = await loadGreet()
+    const parent = await loggedInParent('empty-key-parent')
+    const { env } = await buildSandbox({
+      condition,
+      harness: codex,
+      dir: join(root, 'empty-key'),
+      parentEnv: { ...parent.env, CODEX_API_KEY: '' },
+    })
+    expect(await readdir(env['CODEX_HOME'] ?? '')).toContain('auth.json')
+    expect(env['CODEX_API_KEY']).toBeUndefined()
+  })
+
+  it('prefers a credential variable over the login', async () => {
+    const { condition } = await loadGreet()
+    const parent = await loggedInParent('key-parent')
+    const { env } = await buildSandbox({
+      condition,
+      harness: codex,
+      dir: join(root, 'key'),
+      parentEnv: { ...parent.env, CODEX_API_KEY: 'codex-key' },
+    })
+    expect(await readdir(env['CODEX_HOME'] ?? '')).not.toContain('auth.json')
+    expect(env['CODEX_API_KEY']).toBe('codex-key')
   })
 })
 
