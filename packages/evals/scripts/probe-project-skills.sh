@@ -60,6 +60,7 @@ codex_skills() {
 {"id":2,"method":"skills/list","params":{}}'
   local fifo=$work/in
   rm -f "$fifo" && mkfifo "$fifo"
+  # shellcheck disable=SC2094 # the FIFO holds codex's stdin open until sed has read its reply
   (cd "$1" && env -i PATH="$PATH" HOME="$work/codex-user" CODEX_HOME="$home" codex app-server <"$fifo" 2>/dev/null |
     { printf '%s\n' "$requests" >&3; sed -n '/^{"id":2,/{p;q;}'; } 3>"$fifo") |
     python3 -I -c 'import json,sys
