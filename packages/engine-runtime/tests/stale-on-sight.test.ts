@@ -66,3 +66,8 @@ it("a stamp the reader can't match with clocks of its own falls back to its mtim
     staleOnSight(beatFile(10 * 60_000, '{"boot":1}'), { slept: () => 0, now: readerAt(0) }),
   ).toBe(true)
 })
+
+it("a heartbeat that can't be read, or read by this machine's own clocks, proves nothing at once", () => {
+  expect(staleOnSight(tmpdir(), { slept: () => 0 })).toBe(false)
+  expect(staleOnSight(beatFile(0))).toBe(false)
+})
