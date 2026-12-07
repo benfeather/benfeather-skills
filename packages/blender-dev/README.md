@@ -21,7 +21,7 @@ blender-dev --help
 
 - **`--gpu`** is for a run that renders or bakes on the GPU. Cycles bakes and renders run on the CPU and need no `--gpu`.
 - **Threads.** Each run sets `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS` and `MKL_NUM_THREADS` to 1 unless the caller's environment sets them, so numpy in a script doesn't fight Blender and the other runs for every core. Set one to override it: `OMP_NUM_THREADS=8 blender-dev run …`.
-- **Engine pool settings** shared with godot-dev (`GODOT_DEV_SLOTS`, `GODOT_DEV_SLOT_WAIT`, `GODOT_DEV_MEMORY_BUDGET_GB`, and `ENGINE_RUNTIME_STATE_DIR` for the shared state in `${XDG_STATE_HOME:-~/.local/state}/engine-runtime/`) are listed in [engine-runtime](../engine-runtime/README.md#settings).
+- **Machine limits** shared with godot-dev (the engine slots, the GPU lease and the engine memory) live in engine-runtime's config, `${XDG_CONFIG_HOME:-~/.config}/engine-runtime/config.json`, as `slots`, `gpuSlots` and `memoryBudgetGB`; `ENGINE_RUNTIME_SLOTS`, `ENGINE_RUNTIME_GPU_SLOTS` and `ENGINE_RUNTIME_MEMORY_BUDGET_GB` override them. blender-dev never reads a project's `godot-dev.json`. The config, and the other shared settings (`GODOT_DEV_SLOT_WAIT`, and `ENGINE_RUNTIME_STATE_DIR` for the shared state in `${XDG_STATE_HOME:-~/.local/state}/engine-runtime/`), are described in [engine-runtime](../engine-runtime/README.md#machine-config).
 
 ## Missing binaries
 
