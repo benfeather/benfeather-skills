@@ -6,7 +6,7 @@ import { steppedClock } from '@benfeather-skills/engine-runtime/testing'
 import { describe, expect, it, vi } from 'vitest'
 
 import { checkout } from '../src/checkout.ts'
-import { jobStatus, startJob, waitJob } from '../src/jobs.ts'
+import { jobStatus, startJob, stopJob, waitJob } from '../src/jobs.ts'
 import { fakeBlender, scratch, session } from './fake.ts'
 
 describe('a job', () => {
@@ -42,6 +42,24 @@ describe('a job', () => {
     expect(await waitJob(s, ws, started.jobId, 30)).toMatchObject({
       state: 'failed',
       result: { error: { code: 'BLENDER_FAILED' } },
+    })
+  })
+
+  it('job cancel stops a running job through its worker, which settles it', async () => {
+    const s = session(fakeBlender())
+    const ws = checkout(s.cwd)
+    const { jobId } = (await startJob(s, ws, { argv: ['run', 'slow.py'], cwd: s.cwd })) as {
+      jobId: string
+    }
+    await expect
+      .poll(() => jobStatus(ws, jobId), { timeout: 10_000, interval: 50 })
+      .toMatchObject({
+        state: 'running',
+      })
+    const stopped = await stopJob(ws, jobId)
+    expect(stopped).toMatchObject({
+      id: jobId,
+      state: expect.not.stringMatching(/running|queued/u),
     })
   })
 

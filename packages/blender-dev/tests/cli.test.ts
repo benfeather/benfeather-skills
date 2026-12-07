@@ -1,3 +1,5 @@
+import { join } from 'node:path'
+
 import { describe, expect, it, vi } from 'vitest'
 
 import { main } from '../src/cli.ts'
@@ -95,6 +97,19 @@ describe('blender-dev', () => {
     })
     expect(json(await cli(['--json', 'job', 'cancel', id], s))).toMatchObject({
       data: { id, state: 'passed' },
+    })
+  })
+
+  it('run as a command, exits with its result: 1 for a command line that does not parse', async () => {
+    const s = session(fakeBlender())
+    const command = Bun.spawn(
+      [process.execPath, join(import.meta.dirname, '../src/cli.ts'), '--json', 'bake'],
+      { cwd: s.cwd, env: s.env, stdout: 'pipe', stderr: 'ignore' },
+    )
+    expect(await command.exited).toBe(1)
+    expect(JSON.parse(await new Response(command.stdout).text())).toMatchObject({
+      ok: false,
+      error: { code: 'INVALID_ARGUMENT' },
     })
   })
 })

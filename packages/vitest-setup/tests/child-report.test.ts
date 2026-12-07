@@ -23,9 +23,10 @@ afterEach(() => {
 })
 
 // The child gets only this test's preload and folder, none of the suite's environment
-const runChild = (value: string): string => {
+const runChild = (value: string, cwd = process.cwd()): string => {
   const child = Bun.spawnSync([process.execPath, '--preload', preload, cli, value], {
     env: { BUN_CHILD_COVERAGE: directory },
+    cwd,
   })
   return child.stdout.toString()
 }
@@ -33,6 +34,14 @@ const runChild = (value: string): string => {
 describe('childReport', () => {
   it('reads the arm a child ran as hit and the arm it skipped as missed', async () => {
     expect(runChild('3')).toBe('odd')
+    const report = await childReport(directory, () => true)
+    const counts = report.fileCoverageFor(parity).getLineCoverage()
+    expect(counts[10]).toBeGreaterThan(0)
+    expect(counts[8]).toBe(0)
+  })
+
+  it('reads a child run from another folder at the same lines', async () => {
+    expect(runChild('3', tmpdir())).toBe('odd')
     const report = await childReport(directory, () => true)
     const counts = report.fileCoverageFor(parity).getLineCoverage()
     expect(counts[10]).toBeGreaterThan(0)

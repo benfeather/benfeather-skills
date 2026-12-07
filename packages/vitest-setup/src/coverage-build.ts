@@ -47,7 +47,11 @@ export async function buildForCoverage(path: string): Promise<CoverageBuild> {
   if (script?.sourcemap === undefined || script.sourcemap === null) {
     throw new Error(`coverage build of ${path} produced no script with a source map`)
   }
-  return { code: await script.text(), map: sourceMap(path, await script.sourcemap.json()) }
+  // The build's second line names the file relative to the working folder, so the child and the
+  // provider, in different folders, would count different offsets: the line is emptied to `//`,
+  // which keeps the map's lines, and a comment has no mappings
+  const code = (await script.text()).replace(/^(\/\/ @bun\n)\/\/ [^\n]*\n/u, '$1//\n')
+  return { code, map: sourceMap(path, await script.sourcemap.json()) }
 }
 
 /**
