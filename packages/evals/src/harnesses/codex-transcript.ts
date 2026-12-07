@@ -16,8 +16,11 @@ const TURN_COMPLETED = z.object({
   }),
 })
 
-/** Items that are the model thinking or talking, not calling a tool. */
-const NOT_TOOLS = new Set(['reasoning', 'agent_message'])
+/** Items that are the model talking, not calling a tool. */
+const MESSAGES = new Set(['agent_message'])
+
+/** Items that are neither a tool call nor a message: the model thinking, or the harness failing. */
+const NOT_STEPS = new Set(['reasoning', 'error'])
 
 /** Item fields that hold what a tool returned rather than what it was asked, so name no file it opened. */
 const OUTPUT_FIELDS = new Set(['aggregated_output', 'result', 'output', 'error'])
@@ -46,8 +49,10 @@ export function parseCodexTranscript(text: string): Transcript {
   for (const event of parseJsonLines(text)) {
     const item = ITEM_COMPLETED.safeParse(event)
     const turn = TURN_COMPLETED.safeParse(event)
-    if (item.success && item.data.item.type !== 'reasoning') turns += 1
-    if (item.success && !NOT_TOOLS.has(item.data.item.type))
+    const type =
+      item.success && !NOT_STEPS.has(item.data.item.type) ? item.data.item.type : undefined
+    if (type !== undefined) turns += 1
+    if (item.success && type !== undefined && !MESSAGES.has(type))
       toolCalls.push(toToolCall(item.data.item))
     if (turn.success) {
       const { usage } = turn.data

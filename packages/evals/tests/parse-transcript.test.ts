@@ -92,6 +92,14 @@ describe('codex.parseTranscript', () => {
     ).toEqual([{ skill: 'shell-style', file: 'SKILL.md', tool: 'command_execution' }])
   })
 
+  it('counts no turn or tool call for reasoning or a harness error', () => {
+    const text = [
+      '{"type":"item.completed","item":{"id":"item_0","type":"error","message":"401 Unauthorized"}}',
+      '{"type":"item.completed","item":{"id":"item_1","type":"reasoning","text":"Thinking."}}',
+    ].join('\n')
+    expect(codex.parseTranscript(text, '')).toMatchObject({ turns: 0, toolCalls: [] })
+  })
+
   it('marks a run without a completed turn as incomplete', async () => {
     const text = (await transcript('codex.jsonl')).split('\n').slice(0, 5).join('\n')
     expect(codex.parseTranscript(text, join(HOME, codex.home.skillsDir)).completed).toBe(false)
