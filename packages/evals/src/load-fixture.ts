@@ -4,6 +4,7 @@ import { basename, join, resolve } from 'node:path'
 import { z } from 'zod'
 
 import { EvalsError } from './evals-error.ts'
+import { KEEP_RULE_SCHEMA, type KeepRule } from './keep-rule.ts'
 
 /** A command run in the worktree after the agent finishes; exit 0 passes. */
 export interface Check {
@@ -22,16 +23,22 @@ export interface Fixture {
   /** The prompt the agent gets, verbatim. */
   readonly prompt: string
   readonly checks: readonly Check[]
+  /** What the grader judges by, verbatim; fixed before the first run. */
+  readonly rubric: string
+  /** How the scorecard decides keep or cut; fixed before the first run. */
+  readonly keep: KeepRule
 }
 
 const SCHEMA = z.strictObject({
   repo: z.string().min(1),
   commit: z.string().regex(/^[0-9a-f]{40}$/u, 'a full commit id'),
   checks: z.array(z.strictObject({ name: z.string().min(1), run: z.string().min(1) })),
+  keep: KEEP_RULE_SCHEMA,
 })
 
 /**
- * Reads a fixture folder: `fixture.json` (repo, commit, checks) and `prompt.md`.
+ * Reads a fixture folder: `fixture.json` (repo, commit, checks, keep rule), `prompt.md` and
+ * `rubric.md`.
  * The repo path is resolved against the folder.
  *
  * @param dir - The fixture folder.
@@ -40,12 +47,13 @@ const SCHEMA = z.strictObject({
  */
 export async function loadFixture(dir: string): Promise<Fixture> {
   try {
-    const [json, prompt] = await Promise.all([
+    const [json, prompt, rubric] = await Promise.all([
       readFile(join(dir, 'fixture.json'), 'utf8'),
       readFile(join(dir, 'prompt.md'), 'utf8'),
+      readFile(join(dir, 'rubric.md'), 'utf8'),
     ])
-    const { repo, commit, checks } = SCHEMA.parse(JSON.parse(json))
-    return { name: basename(dir), repo: resolve(dir, repo), commit, prompt, checks }
+    const { repo, commit, checks, keep } = SCHEMA.parse(JSON.parse(json))
+    return { name: basename(dir), repo: resolve(dir, repo), commit, prompt, checks, rubric, keep }
   } catch (error) {
     throw new EvalsError('bad-fixture', `${dir} is not a valid fixture`, { cause: error })
   }

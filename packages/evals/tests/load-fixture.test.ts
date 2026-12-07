@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -31,6 +31,24 @@ describe('loadFixture', () => {
     for (const check of fixture.checks) {
       expect(check).toEqual({ name: expect.any(String), run: expect.any(String) })
     }
+  })
+
+  it('reads the pre-registered rubric and keep rule', async () => {
+    const fixture = await loadFixture(join(TASKS, 'synthetic-greet'))
+    expect(fixture.rubric.trim()).not.toBe('')
+    expect(fixture.keep).toEqual({ baseline: expect.any(String), margin: expect.any(Number) })
+  })
+
+  it('rejects a fixture without a rubric', async () => {
+    const dir = join(TASKS, 'synthetic-greet')
+    const noRubric = join(broken, 'no-rubric')
+    await mkdir(noRubric)
+    await Promise.all(
+      ['fixture.json', 'prompt.md'].map(async (file) =>
+        writeFile(join(noRubric, file), await readFile(join(dir, file))),
+      ),
+    )
+    await expect(loadFixture(noRubric)).rejects.toMatchObject({ reason: 'bad-fixture' })
   })
 
   it('rejects a fixture without a pinned commit', async () => {

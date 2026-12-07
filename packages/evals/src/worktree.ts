@@ -1,3 +1,6 @@
+import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
 import { EvalsError } from './evals-error.ts'
 import type { Exec } from './exec.ts'
 import type { Fixture } from './load-fixture.ts'
@@ -46,4 +49,25 @@ export async function checkoutFixture(fixture: Fixture, dir: string, exec: Exec)
 export async function diffSince(dir: string, commit: string, exec: Exec): Promise<string> {
   await git(exec, ['-C', dir, 'add', '--all'])
   return git(exec, ['-C', dir, 'diff', '--cached', '--binary', commit])
+}
+
+/**
+ * Applies a diff made by {@link diffSince} to a worktree; an empty diff changes nothing.
+ *
+ * @param dir - The worktree.
+ * @param diff - The diff.
+ * @param scratch - A folder outside the worktree to hold the diff while git reads it.
+ * @param exec - Runs commands.
+ * @throws EvalsError `command-failed` when the diff does not apply.
+ */
+export async function applyDiff(
+  dir: string,
+  diff: string,
+  scratch: string,
+  exec: Exec,
+): Promise<void> {
+  if (diff === '') return
+  const patch = join(scratch, 'run.patch')
+  await writeFile(patch, diff)
+  await git(exec, ['-C', dir, 'apply', '--binary', patch])
 }

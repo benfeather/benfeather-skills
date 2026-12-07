@@ -1,3 +1,4 @@
+import { escapeRegExp } from './escape-regexp.ts'
 import type { ToolCall } from './transcript.ts'
 
 /** One skill file the agent opened: which skill, the file's path inside it, and the tool that opened it. */
@@ -17,16 +18,6 @@ export interface SkillsLocation {
 const PATH_TAIL = '[^\\s\'"`;|&<>()]+'
 
 /**
- * Escapes text for use inside a regular expression.
- *
- * @param text - Literal text.
- * @returns The pattern matching it.
- */
-function escape(text: string): string {
-  return text.replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`)
-}
-
-/**
  * Builds the pattern for skill-file paths, matching the skills folder however the agent
  * spelled HOME: absolute, `~`, `$HOME` or `${HOME}`.
  *
@@ -35,7 +26,7 @@ function escape(text: string): string {
  */
 function skillPathPattern(location: SkillsLocation): RegExp {
   const { home, skillsDir } = location
-  const roots = [home, '~', '$HOME', '${HOME}'].map((root) => escape(`${root}/${skillsDir}/`))
+  const roots = [home, '~', '$HOME', '${HOME}'].map((root) => escapeRegExp(`${root}/${skillsDir}/`))
   return new RegExp(`(?<=${roots.join('|')})${PATH_TAIL}`, 'gu')
 }
 

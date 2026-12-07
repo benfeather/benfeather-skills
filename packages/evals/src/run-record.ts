@@ -42,6 +42,8 @@ export interface RunRecord {
   readonly visibleSkills: readonly string[] | null
   /** The MCP servers the harness reported loading at start, or null when it doesn't say. */
   readonly mcpServers: readonly string[] | null
+  /** The fixture's rubric, keep rule and checks when it ran, as `registrationOf` digests them. */
+  readonly registration: string
 }
 
 /** Everything a run folder holds. */

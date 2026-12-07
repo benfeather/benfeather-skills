@@ -4,5 +4,6 @@
   "checks": [
     { "name": "greets by name", "run": "test \"$(sh greet.sh Ada)\" = 'Hello, Ada!'" },
     { "name": "greets the world by default", "run": "test \"$(sh greet.sh)\" = 'Hello, world!'" }
-  ]
+  ],
+  "keep": { "baseline": "none", "margin": 0.2 }
 }
