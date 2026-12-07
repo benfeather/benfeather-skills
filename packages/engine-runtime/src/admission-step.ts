@@ -31,7 +31,7 @@ const playerVariable = 'ENGINE_RUNTIME_PLAYER'
 
 /**
  * The admission of `run` in `scope`: its job (from the caller's environment), how long it waits
- * without its queue moving (the caller's, else GODOT_DEV_SLOT_WAIT, else however long in a job and
+ * without its queue moving (the caller's, else ENGINE_RUNTIME_SLOT_WAIT, else however long in a job and
  * 90 s outside one), whether it is the player's (playerVariable), and what stops it (the caller's
  * signal and the job's cancellation).
  * @param ws - The checkout the run belongs to.

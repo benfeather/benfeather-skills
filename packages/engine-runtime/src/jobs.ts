@@ -1,5 +1,5 @@
 // Jobs as they run: a job's record kept as it goes, its cancellation, and the jobs this process
-// runs, which a launch inside one (by GODOT_DEV_JOB_DIR) finds to mark it waiting or stop with it.
+// runs, which a launch inside one (by ENGINE_RUNTIME_JOB_DIR) finds to mark it waiting or stop with it.
 
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
@@ -15,9 +15,9 @@ import type { Workspace } from './workspace.ts'
 
 /**
  * The variable that tells a job's processes, and the launches inside them, which job they run for:
- * its folder. The name predates blender-dev, which shares it.
+ * its folder.
  */
-export const jobVariable = 'GODOT_DEV_JOB_DIR'
+export const jobVariable = 'ENGINE_RUNTIME_JOB_DIR'
 
 /**
  * How a job starts: queued for its tool's lease, the tool's pruning of older jobs, and the tool's

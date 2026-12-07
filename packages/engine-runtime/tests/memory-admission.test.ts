@@ -310,7 +310,7 @@ it("the player's launch passes a full pool and its queue at once, and counts aga
   const ws = repo()
   vi.spyOn(console, 'error').mockImplementation(() => {})
   // The incident: 25 of the 26.5 GB claimed, an agent's 3 GB queued.
-  const held = [claim(ws, 3), claim(ws, 3), claim(ws, 16, 'blender-dev run'), claim(ws, 3)]
+  const held = [claim(ws, 3), claim(ws, 3), claim(ws, 16, 'blender-cli run'), claim(ws, 3)]
   await Promise.all(held.map((h) => h.ready))
   const queued = claim(ws, 3, 'setup')
   await until(() => poolStatus(memoryPool()).waiting.length === 1)

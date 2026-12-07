@@ -18,7 +18,7 @@ const since = '2026-01-01T00:00:00.000Z'
 
 it('a wait names each thing it waits for, and who holds each', () => {
   const ws = scratch()
-  const floor = { floorGB: 4, setting: 'GODOT_DEV_MEMORY_FLOOR_GB' }
+  const floor = { floorGB: 4, setting: 'BLENDER_CLI_MEMORY_FLOOR_GB' }
   const said = describeWait(ws, repositoryPool(ws), {
     slots: 3,
     since,
@@ -30,7 +30,7 @@ it('a wait names each thing it waits for, and who holds each', () => {
   expect(said).toMatch(/, and for the GPU lease, which .* hold \(/u)
   expect(said).toMatch(/, and for \S+ GB of engine memory, which .* hold \(/u)
   expect(said).toMatch(
-    /, and for the 4 GB of available memory .*GODOT_DEV_MEMORY_FLOOR_GB.*, with [\d.]+ GB available$/u,
+    /, and for the 4 GB of available memory .*BLENDER_CLI_MEMORY_FLOOR_GB.*, with [\d.]+ GB available$/u,
   )
 })
 

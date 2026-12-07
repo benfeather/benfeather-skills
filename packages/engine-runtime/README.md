@@ -1,6 +1,6 @@
 # engine-runtime
 
-The machine's engine controls, shared by godot-dev and blender-dev so their runs count against one budget: the repository's engine slot pool, the machine's GPU lease, the machine's engine memory, memory limits and their systemd scopes, process control, and detached jobs. It is a workspace package, not a tool: the tools import it as `@benfeather-skills/engine-runtime`, and it is never published on its own.
+The machine's engine controls, shared by godot-dev and blender-cli so their runs count against one budget: the repository's engine slot pool, the machine's GPU lease, the machine's engine memory, memory limits and their systemd scopes, process control, and detached jobs. It is a workspace package, not a tool: the tools import it as `@benfeather-skills/engine-runtime`, and it is never published on its own.
 
 Each module's doc comments are its contract; this table says where to look.
 
@@ -47,9 +47,9 @@ A variable set to something overrides its key in the file, for one run or a test
 The other settings each tool reads from its environment:
 
 - `ENGINE_RUNTIME_STATE_DIR`: the state folder, `${XDG_STATE_HOME:-~/.local/state}/engine-runtime/` by default.
-- `GODOT_DEV_SLOT_WAIT`: seconds a foreground launch waits for the GPU or a slot without the queue ahead of it moving before `RESOURCE_BUSY` (90 by default; a job waits however long). While that queue moves it keeps its place, up to 5 minutes in all (or the setting, if longer).
+- `ENGINE_RUNTIME_SLOT_WAIT`: seconds a foreground launch waits for the GPU or a slot without the queue ahead of it moving before `RESOURCE_BUSY` (90 by default; a job waits however long). While that queue moves it keeps its place, up to 5 minutes in all (or the setting, if longer).
 - `ENGINE_RUNTIME_PLAYER=1` marks a person's launch, which a game's play script sets: it never waits for agents, and is granted at once whatever the pools hold.
 
-The tools set `ENGINE_RUNTIME_ADMISSION` (an admission) and `GODOT_DEV_JOB_DIR` (a job's folder) for the processes they start; callers never do.
+The tools set `ENGINE_RUNTIME_ADMISSION` (an admission) and `ENGINE_RUNTIME_JOB_DIR` (a job's folder) for the processes they start; callers never do.
 
 `bun run test` here runs its tests, among them a Blender-named and a Godot-named run contending for one pool and one lease.

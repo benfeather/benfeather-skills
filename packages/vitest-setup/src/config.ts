@@ -1,4 +1,4 @@
-// The Vitest setup engine-runtime and blender-dev share; each config passes only what is its own.
+// The Vitest setup engine-runtime and blender-cli share; each config passes only what is its own.
 import { realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'

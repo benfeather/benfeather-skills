@@ -2,7 +2,7 @@
   "name": "@benfeather-skills/vitest-setup",
   "version": "0.0.0",
   "private": true,
-  "description": "The Vitest setup engine-runtime and blender-dev share, with coverage of the Bun processes their tests start.",
+  "description": "The Vitest setup engine-runtime and blender-cli share, with coverage of the Bun processes their tests start.",
   "type": "module",
   "exports": {
     ".": "./src/config.ts"

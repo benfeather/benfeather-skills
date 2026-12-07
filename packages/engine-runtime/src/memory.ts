@@ -1,7 +1,7 @@
 // Engine memory: what an engine run may hold, the systemd scope that backs the watchdog
 // (memory-watch.ts) with the kernel, and the floor of available memory an engine run needs to start
-// (memory-floor.ts waits for it). Each tool sets the numbers (godot-dev's engine.memoryGB, blender-dev's
-// BLENDER_DEV_MEMORY_GB); the machine's memory is one, so the floor is checked against it all.
+// (memory-floor.ts waits for it). Each tool sets the numbers (godot-dev's engine.memoryGB, blender-cli's
+// BLENDER_CLI_MEMORY_GB); the machine's memory is one, so the floor is checked against it all.
 
 import { readFileSync } from 'node:fs'
 import { freemem, totalmem } from 'node:os'

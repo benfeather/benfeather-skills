@@ -221,7 +221,7 @@ it('a launch inside a job waits its turn past the foreground limit', async () =>
   const { ws, pool, notices } = setup(1)
   const verify = await held(ws, engines('verify', 1, root(1, 0)))
   const job = new Job(ws, 'unbounded', {})
-  const inJob = root(1, undefined, { GODOT_DEV_JOB_DIR: job.directory })
+  const inJob = root(1, undefined, { ENGINE_RUNTIME_JOB_DIR: job.directory })
   const waiting = hold(ws, engines('unbounded', 1, inJob))
   await until(() => notices('unbounded').length === 1)
   expect(notices('unbounded')[0]).toContain('however long')
@@ -294,7 +294,7 @@ it("a job's wait notices go to its slot-wait log, and a GPU wait marks the job w
   const job = new Job(ws, 'drawn', {})
   const waiting = hold(
     ws,
-    gpuTurn('drawn', root(1, undefined, { GODOT_DEV_JOB_DIR: job.directory }), false),
+    gpuTurn('drawn', root(1, undefined, { ENGINE_RUNTIME_JOB_DIR: job.directory }), false),
   )
   const log = join(job.directory, 'logs', 'slot-wait.log')
   await until(() => existsSync(log))

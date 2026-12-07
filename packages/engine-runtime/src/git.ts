@@ -30,7 +30,7 @@ export function cleanEnv(
     'GIT_PREFIX',
     'GIT_OBJECT_DIRECTORY',
     'GIT_ALTERNATE_OBJECT_DIRECTORIES',
-    'GODOT_DEV_JOB_MARKER',
+    'ENGINE_RUNTIME_JOB_MARKER',
     childJobMarkerVariable,
   ])
     delete env[key]

@@ -30,8 +30,8 @@ jobs:
           version: 0.13.10
           cache-dependency-glob: |
             packages/skill-lint/src/validate-spec.ts
-            packages/blender-dev/scripts/check-python.sh
-      # blender-dev's Python checks; locally they come from the machine's PATH
+            packages/blender-cli/scripts/check-python.sh
+      # blender-cli's Python checks; locally they come from the machine's PATH
       - run: |
           uv tool install ruff@0.17.4
           uv tool install basedpyright@1.40.2

@@ -1,6 +1,6 @@
 /**
  * What a tool's operation prints with --json and a job records as its result, in godot-dev's and
- * blender-dev's shared shape: `error` is null on success.
+ * blender-cli's shared shape: `error` is null on success.
  */
 export interface Result {
   readonly version: 1

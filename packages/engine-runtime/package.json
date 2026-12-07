@@ -2,7 +2,7 @@
   "name": "@benfeather-skills/engine-runtime",
   "version": "0.0.0",
   "private": true,
-  "description": "The machine's shared controls for engine runs: the slot pool, the GPU lease, memory limits, processes and jobs, which godot-dev and blender-dev both run under.",
+  "description": "The machine's shared controls for engine runs: the slot pool, the GPU lease, memory limits, processes and jobs, which godot-dev and blender-cli both run under.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

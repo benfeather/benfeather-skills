@@ -17,7 +17,7 @@
     "land-test": "bash skills/orchestrator/scripts/land_test.sh",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
-    "python": "bun run --filter @benfeather/blender-dev python",
+    "python": "bun run --filter @benfeather/blender-cli python",
     "release": "bash scripts/release_test.sh",
     "skills": "bun packages/skill-lint/src/cli.ts",
     "tarball": "scripts/pack-release.sh 0.0.0 .tmp/release",

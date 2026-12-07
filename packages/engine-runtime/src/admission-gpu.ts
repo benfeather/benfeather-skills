@@ -63,7 +63,7 @@ function notExclusive(step: AdmissionStep, parent: AdmissionRecord) {
  * @returns GPU_NOT_INHERITED.
  */
 function notInherited(step: AdmissionStep, parent: AdmissionRecord) {
-  const instead = `Admit the enclosing run (${parent.operation}) with render gpu (render run --mode gpu, network run --mode gpu, blender-dev run --gpu, or an extension operation's --mode gpu), which takes the GPU before the rest and hands it down, or run ${step.run.operation} on its own, outside it.`
+  const instead = `Admit the enclosing run (${parent.operation}) with render gpu (render run --mode gpu, network run --mode gpu, blender-cli run --gpu, or an extension operation's --mode gpu), which takes the GPU before the rest and hands it down, or run ${step.run.operation} on its own, outside it.`
   return refusalError(
     'GPU_NOT_INHERITED',
     `${step.run.operation} draws on the GPU inside ${parent.operation}, which holds engine slots, engine memory or the checkout lease but not the GPU lease, so its wait for the GPU would hold them, which the GPU's holder may be waiting on. ${instead}`,

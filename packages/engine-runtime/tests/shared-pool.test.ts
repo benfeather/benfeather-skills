@@ -72,11 +72,11 @@ it("two tools' pools of one repository are one pool: a Blender run waits behind 
   expect(blender.directory).toBe(godot.directory)
   const said = vi.spyOn(console, 'error').mockImplementation(() => {})
   const test = await held(ws, rootRun('test', [headless(), headless()], tool()))
-  const waiting = hold(ws, rootRun('blender-dev run', [headless()], tool()))
+  const waiting = hold(ws, rootRun('blender-cli run', [headless()], tool()))
   await until(() => poolStatus(godot).waiting.length === 1)
   expect(waiting.granted()).toBe(false)
   const notice = String(said.mock.calls[0]?.[0])
-  expect(notice).toContain('blender-dev run: waiting up to')
+  expect(notice).toContain('blender-cli run: waiting up to')
   expect(notice).toContain(
     `for 1 of the 2 engine slots, which test (pid ${String(process.pid)}, since`,
   )
@@ -101,12 +101,12 @@ it('the GPU lease is one across repositories and tools: a timed run waits behind
   const pests = repo('pests')
   const other = repo('other')
   const said = vi.spyOn(console, 'error').mockImplementation(() => {})
-  const sheet = await held(pests, gpuTurn('blender-dev sheet', tool()))
+  const sheet = await held(pests, gpuTurn('blender-cli sheet', tool()))
   const scenario = hold(other, gpuTurn('scenario run', tool(), true))
   await until(() => poolStatus(gpuPool()).waiting.length === 1)
   expect(scenario.granted()).toBe(false)
   const message = String(said.mock.calls.at(-1)?.[0])
-  expect(message).toMatch(/^scenario run: waiting .* for the GPU, which blender-dev sheet \(pid/u)
+  expect(message).toMatch(/^scenario run: waiting .* for the GPU, which blender-cli sheet \(pid/u)
   expect(message).toContain(basename(pests.root))
   await sheet.release()
   await scenario.ready
@@ -116,7 +116,7 @@ it('the GPU lease is one across repositories and tools: a timed run waits behind
 it('two runs that make pictures draw on the card at once', async () => {
   const pests = repo('pests')
   const other = repo('other')
-  const sheet = await held(pests, gpuTurn('blender-dev sheet', tool()))
+  const sheet = await held(pests, gpuTurn('blender-cli sheet', tool()))
   const shot = await held(other, gpuTurn('scene shot', tool(0)))
   expect(poolStatus(gpuPool()).held).toBe(2)
   await Promise.all([shot.release(), sheet.release()])
@@ -125,11 +125,11 @@ it('two runs that make pictures draw on the card at once', async () => {
 it('a GPU run inside an engine slot without the GPU fails GPU_NOT_INHERITED at once, naming the slot holder', async () => {
   const ws = repo()
   const wrapper = await held(ws, rootRun('render run', [headless()], tool()))
-  const nested = hold(ws, gpuTurn('blender-dev run', await wrapper.ready))
+  const nested = hold(ws, gpuTurn('blender-cli run', await wrapper.ready))
   await expect(nested.ready).rejects.toMatchObject({
     code: 'GPU_NOT_INHERITED',
     message: expect.stringMatching(
-      /^blender-dev run draws on the GPU inside render run/u,
+      /^blender-cli run draws on the GPU inside render run/u,
     ) as unknown,
     details: { heldBy: [{ operation: 'render run' }] },
   })

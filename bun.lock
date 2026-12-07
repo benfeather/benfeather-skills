@@ -13,11 +13,11 @@
         "typescript": "catalog:",
       },
     },
-    "packages/blender-dev": {
-      "name": "@benfeather/blender-dev",
+    "packages/blender-cli": {
+      "name": "@benfeather/blender-cli",
       "version": "0.0.0",
       "bin": {
-        "blender-dev": "dist/cli.js",
+        "blender-cli": "dist/cli.js",
       },
       "devDependencies": {
         "@benfeather-skills/engine-runtime": "workspace:*",
@@ -110,7 +110,7 @@
 
     "@benfeather-skills/vitest-setup": ["@benfeather-skills/vitest-setup@workspace:packages/vitest-setup"],
 
-    "@benfeather/blender-dev": ["@benfeather/blender-dev@workspace:packages/blender-dev"],
+    "@benfeather/blender-cli": ["@benfeather/blender-cli@workspace:packages/blender-cli"],
 
     "@benfeather/skill-evals": ["@benfeather/skill-evals@workspace:packages/evals"],
 

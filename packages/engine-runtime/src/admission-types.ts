@@ -63,7 +63,7 @@ export type CheckoutLease = Readonly<{
  * A root admission's caller: its processes' environment, what cancels its waits, the machine, and
  * the calling tool's settings, which every admission nested in it shares: the tool's name (its
  * processes' systemd scopes carry it), its memory floor, how long a launch waits without its queue
- * moving (else GODOT_DEV_SLOT_WAIT, else 90 s outside a job), and the checkout lease it holds
+ * moving (else ENGINE_RUNTIME_SLOT_WAIT, else 90 s outside a job), and the checkout lease it holds
  * itself, if any (never one a parent handed it, which it cannot set down). With `inheritsLease` it
  * runs under the checkout lease a parent process handed down instead, which the live admission its
  * environment names must still hold.

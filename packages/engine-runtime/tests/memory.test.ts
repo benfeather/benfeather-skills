@@ -15,7 +15,7 @@ import { checkout } from './fixtures.ts'
 // The tests that watch a real run skip where ps reads no memory (the Nix darwin sandbox)
 const readable = memoryReadable()
 
-const names = { setting: 'BLENDER_DEV_MEMORY_GB', owner: 'blender-dev' }
+const names = { setting: 'BLENDER_CLI_MEMORY_GB', owner: 'blender-cli' }
 
 /**
  * A Bun script that holds `mb` more MB every 50 ms, up to `cap` MB, then sleeps.
@@ -116,7 +116,7 @@ it.skipIf(!readable)(
       }
       const running = run(grower(50, 4000), { cwd: ws.root, memory, timeoutMs: 30_000 })
       await expect(running).rejects.toMatchObject({ code: 'MEMORY_LIMIT' })
-      await expect(running).rejects.toThrow('(BLENDER_DEV_MEMORY_GB)')
+      await expect(running).rejects.toThrow('(BLENDER_CLI_MEMORY_GB)')
     } finally {
       close()
     }

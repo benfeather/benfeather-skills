@@ -15,7 +15,7 @@ import { ToolError } from './tool-error.ts'
 import type { Workspace } from './workspace.ts'
 
 /** The variable naming the marker a worker answers in; cleanEnv keeps it from nested jobs. */
-export const markerVariable = 'GODOT_DEV_JOB_MARKER'
+export const markerVariable = 'ENGINE_RUNTIME_JOB_MARKER'
 
 /** What a worker's marker says once its job exists. */
 export interface Started {

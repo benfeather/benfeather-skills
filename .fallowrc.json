@@ -15,8 +15,8 @@
         "patterns": ["packages/engine-runtime/**"]
       },
       {
-        "name": "blender-dev",
-        "patterns": ["packages/blender-dev/**"]
+        "name": "blender-cli",
+        "patterns": ["packages/blender-cli/**"]
       },
       {
         "name": "evals",
@@ -33,7 +33,7 @@
         "allow": []
       },
       {
-        "from": "blender-dev",
+        "from": "blender-cli",
         "allow": ["engine-runtime"]
       }
     ]
