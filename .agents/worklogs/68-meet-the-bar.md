@@ -24,3 +24,12 @@ Done: chunk 1 (rename), chunk 2 (shared vitest setup with child-process coverage
 - Decision: `gui-display.ts` firstLine reads the first line by regex, not `split()[0] ?? ''`, whose `''` arm could never run.
 - Linux CI not yet run on 0ce7e9a: Linux-only arms (`gui stop and systemd scopes` with a real user manager) add coverage there, none should be lost.
 - `bun run check` green at 0ce7e9a.
+
+## Chunk 4 (second worker, after compaction)
+
+- Done: engine-runtime at 100% on every measure on macOS (e68c4ab); its floor, vitest-setup's `floor` option and `.fallowrc.json`'s CRAP `thresholdOverrides` removed. Merged master (0995332); `bun run check` exits 0 on macOS. Pushed for Linux CI.
+- Seams added (default parameters callers don't pass): `namespaceAt(path)`, `libcClock(library)`, `bootIdAt(path)`, `runMemory(leader, proc)`, `availableBytes(meminfo)`, `darwinAvailableBytes(command)`, `holdsGpu(pids, proc)`, `alive(pid, identity, proc)`, `processIdentity(pid, proc)`. Each OS's arms run on either OS with `onPlatform` (tests/platform.ts) and a fake /proc. `vi.mock` only at the boundary: pid-namespace, libc, gpu-card's nvidia-smi, `node:fs` races (lock-dir, pool-remove), process.kill for ESRCH/EPERM.
+- Decision: arms that could never run were removed rather than tested: `stopGroup`'s `?? 0` read once; recoverLock's `tombstone !== undefined`; gpu-card's `program = ''` (the command is a non-empty tuple, `ProbeCommand`); pool-status's sort comparator made branch-free (`Number(b<a) - Number(a<b)`), whose arms the folder's listing order decided run to run.
+- Decision: a worker's marker wait keeps `Bun.sleep`; blender-dev's tests step it with `steppedClock`, and engine-runtime's silent-worker test does the same. (`node:timers/promises` broke blender-dev's JOB_NOT_STARTED test: vitest doesn't fake it.)
+- Watch: twice in ~25 full coverage runs, memory.ts lost exactly the lines tests/memory-scope.test.ts covers (it re-imports memory.ts with `vi.resetModules`). Not reproduced on a cold cache or under CPU load. If CI shows it, replace the module re-import with a probe seam on `systemdScope`.
+- Next: check Linux CI on 0995332; chunk 3, the lint override (1041 findings without it: 450 require-returns, 443 require-param, 63 no-process-env, 43 no-unsafe-type-assertion, 27 no-await-in-loop, 15 others; probe `68-lint-without-override.sh OUT.json PATHS`).
