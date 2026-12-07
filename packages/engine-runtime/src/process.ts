@@ -161,7 +161,8 @@ export async function run(
     throw new ToolError('INVALID_ARGUMENT', 'A command is required.')
   const signal = stopSignal(options)
   signal?.throwIfAborted()
-  const fd = openLog(options.log)
+  const log = options.log ?? ''
+  const fd = openLog(log)
   const input = options.input === undefined ? undefined : readInput(options.input)
   const env = childEnvironment(options.env)
   const child = start(program, command, { cwd: options.cwd, env }, [input?.inputFd, fd])
@@ -176,7 +177,7 @@ export async function run(
     // The group may contain descendants even after its leader exits.
     stopGroup(child)
     await drain()
-    const output = fd === undefined ? captured() : logTail(options.log ?? '', limit)
+    const output = fd === undefined ? captured() : logTail(log, limit)
     return settle({ command, options, signal, control }, ended, output)
   } finally {
     control.dispose()

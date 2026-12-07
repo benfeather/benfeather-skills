@@ -10,9 +10,11 @@ type Stop = (kind?: NodeJS.Signals) => void
 
 /** Sends `signal` to the child's process group (the child alone on Windows); quiet once it is gone. */
 export function stopGroup(child: ChildProcess, signal: NodeJS.Signals = 'SIGTERM'): void {
-  if (child.pid === undefined || child.pid === 0) return
+  // No pid (a start that failed) names no group, and 0 would name this process's own.
+  const pid = child.pid ?? 0
+  if (pid === 0) return
   try {
-    process.kill(process.platform === 'win32' ? child.pid : -child.pid, signal)
+    process.kill(process.platform === 'win32' ? pid : -pid, signal)
   } catch {
     /* Already gone. */
   }

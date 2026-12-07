@@ -5,9 +5,9 @@ import { closeSync, mkdirSync, mkdtempSync, openSync, rmSync, writeFileSync } fr
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-/** Opens `log` to write a run's output to, its folder made first; none for no log. */
-export function openLog(log: string | undefined): number | undefined {
-  if (log === undefined || log === '') return undefined
+/** Opens `log` to write a run's output to, its folder made first; none for no log (''). */
+export function openLog(log: string): number | undefined {
+  if (log === '') return undefined
   mkdirSync(dirname(log), { recursive: true })
   return openSync(log, 'w', 0o600)
 }
