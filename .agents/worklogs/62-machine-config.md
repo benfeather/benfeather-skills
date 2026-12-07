@@ -1,6 +1,6 @@
 # 62-machine-config
 
-Done: engine-runtime reads machine limits from `${XDG_CONFIG_HOME:-~/.config}/engine-runtime/config.json` (src/machine-config.ts, zod-checked), ENGINE_RUNTIME_* variables override it; pools sized through `PoolPlace.limits`; blender-dev no longer reads godot-dev.json; both suites 100%. Docs: engine-runtime README gains a Machine config section (keys, variables, defaults, errors); blender-dev README, `--help` and skills/blender describe the file and its variables. Next: `bun run check` on the final commit. Tried and failed: none.
+Done: engine-runtime reads machine limits from `${XDG_CONFIG_HOME:-~/.config}/engine-runtime/config.json` (src/machine-config.ts, zod-checked), ENGINE_RUNTIME_* variables override it; pools sized through `PoolPlace.limits`; blender-dev no longer reads godot-dev.json; both suites 100%. Docs: engine-runtime README gains a Machine config section (keys, variables, defaults, errors); blender-dev README, `--help` and skills/blender describe the file and its variables. Next: `bun run check` on the final commit. Tried and failed: first gate failed on fallow's private-type-leak (a local `Env` in machine-config.ts); fixed by importing admission-types' `Env`.
 
 Decisions:
 

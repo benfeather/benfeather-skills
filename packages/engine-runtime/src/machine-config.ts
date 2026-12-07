@@ -8,11 +8,10 @@ import { join } from 'node:path'
 
 import { z } from 'zod'
 
+import type { Env } from './admission-types.ts'
 import { gib, gigabytes, memoryReserveBytes } from './memory.ts'
 import { ownEnv } from './own-env.ts'
 import { refusalError } from './refusal.ts'
-
-type Env = Readonly<Record<string, string | undefined>>
 
 /** How many runs take a pool at once: a whole number of at least 1. */
 const runCount = z.int().min(1)
