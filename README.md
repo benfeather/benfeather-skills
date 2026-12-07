@@ -37,6 +37,7 @@ Each skill is still the verbatim text of its source (see [Credits](#credits)), m
 | `packages/evals/`          | skill-evals, the eval harness                           |
 | `packages/blender-dev/`    | Headless Blender under the machine's engine controls    |
 | `packages/engine-runtime/` | The engine controls godot-dev and blender-dev share     |
+| `packages/vitest-setup/`   | The test setup engine-runtime and blender-dev share     |
 | `LICENSES/`                | Licence texts and notices for the sources absorbed here |
 | `plugin.json`              | Portable plugin manifest                                |
 | `.claude-plugin/`          | Claude Code manifest and marketplace                    |
@@ -57,7 +58,7 @@ bun run fmt:fix   # format in place
 2. `lint`: oxlint.
 3. `typecheck`: tsc in every workspace package.
 4. `python`: ruff and basedpyright on blender-dev's Python, through `packages/blender-dev/scripts/check-python.sh`. A missing tool fails it with the command that installs it.
-5. `test`: Vitest in every workspace package, with coverage held at each package's thresholds.
+5. `test`: Vitest in every workspace package, with coverage held at each package's thresholds. For the packages on [vitest-setup](packages/vitest-setup/README.md), coverage counts what their tests' Bun child processes run.
 6. `fallow`: dead code, complexity, duplication, and the import boundaries: engine-runtime imports none of this repo's packages, and blender-dev only engine-runtime's entry.
 7. `skills`: skill-lint, which runs `skills-ref validate` and the house rules on every skill, held to the ratchet allowlist. See [packages/skill-lint/README.md](packages/skill-lint/README.md).
 8. `release`: `scripts/release_test.sh`, which runs the release scripts against throwaway repositories.

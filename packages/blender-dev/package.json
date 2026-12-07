@@ -17,6 +17,7 @@
     "@benfeather-skills/engine-runtime": "workspace:*"
   },
   "devDependencies": {
+    "@benfeather-skills/vitest-setup": "workspace:*",
     "@types/bun": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "typescript": "catalog:",

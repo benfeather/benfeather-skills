@@ -1,6 +1,12 @@
 {
   "$schema": "node_modules/fallow/schema.json",
   "ignoreBinaries": ["systemd-run", "Xvfb"],
+  "dynamicallyLoaded": [
+    "packages/*/tests/pools.ts",
+    "packages/vitest-setup/src/child-coverage.ts",
+    "packages/vitest-setup/src/coverage-module.ts",
+    "packages/vitest-setup/tests/fixtures/style/plain.css"
+  ],
   "rulePacks": [".fallow-rules.json"],
   "boundaries": {
     "zones": [

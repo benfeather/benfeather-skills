@@ -1,0 +1,62 @@
+// The Vitest setup engine-runtime and blender-dev share; each config passes only what is its own.
+import { realpathSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { fileURLToPath } from 'node:url'
+
+import { defineConfig } from 'vitest/config'
+import type { ViteUserConfig } from 'vitest/config'
+
+import { childCoverageDirectory, childCoverageVariable } from './child-files.ts'
+
+const here = (file: string): string => fileURLToPath(new URL(file, import.meta.url))
+
+/** What a package's config says for itself. */
+export interface PackageTests {
+  /** Each file run before every test file, such as the package's pool isolation. */
+  readonly setupFiles: readonly string[]
+  /** The coverage the suite must reach, until it reaches 100% on every measure. */
+  readonly floor?: { statements: number; branches: number; functions: number; lines: number }
+  /** Each source file no suite can measure, with the reason beside it in the config. */
+  readonly unmeasured?: readonly string[]
+}
+
+/**
+ * The config of a package whose suite runs through Bun (`bun --bun vitest`), calls Bun's APIs, and
+ * starts Bun processes: its coverage counts what those processes run, held at 100%.
+ * @param tests - The package's own part of the config.
+ * @returns The Vitest config for the package.
+ */
+export function packageConfig(tests: PackageTests): ViteUserConfig {
+  // oxlint-disable-next-line node/no-process-env -- keeps the options the suite was started with
+  const options = process.env['BUN_OPTIONS'] ?? ''
+  return defineConfig({
+    test: {
+      include: ['tests/**/*.test.ts'],
+      // A fixture may be a package with a suite of its own, which its own test runs
+      exclude: ['tests/fixtures/**'],
+      setupFiles: [...tests.setupFiles],
+      pool: 'forks',
+      env: {
+        // The temp folder by its real path: macOS's /var/folders is a link to /private/var, which
+        // git reports for a checkout made there, so a fixture's path and the path the package
+        // resolves for it would differ only by the link
+        TMPDIR: realpathSync(tmpdir()),
+        BUN_OPTIONS: `${options} --preload ${here('./child-coverage.ts')}`.trim(),
+        // Vitest's root, as the provider reads it: the folder the suite starts in
+        [childCoverageVariable]: childCoverageDirectory(process.cwd()),
+      },
+      environment: 'node',
+      slowTestThreshold: 100,
+      testTimeout: 60_000,
+      coverage: {
+        provider: 'custom',
+        customProviderModule: here('./coverage-module.ts'),
+        include: ['src/**/*.ts'],
+        exclude: [...(tests.unmeasured ?? [])],
+        reporter: ['text-summary', 'json'],
+        reportsDirectory: './.tmp/coverage',
+        thresholds: tests.floor ?? { statements: 100, branches: 100, functions: 100, lines: 100 },
+      },
+    },
+  })
+}
