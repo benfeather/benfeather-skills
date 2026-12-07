@@ -9,7 +9,7 @@
   ],
   "type": "module",
   "scripts": {
-    "check": "bun run fmt && bun run lint && bun run typecheck && bun run test && bun run fallow && bun run skills",
+    "check": "bun run fmt && bun run lint && bun run typecheck && bun run test && bun run fallow && bun run skills && bun run tarball",
     "evals": "bun packages/evals/src/cli.ts",
     "fallow": "scripts/merge-coverage.sh && fallow audit --gate all",
     "fmt": "oxfmt --check",
@@ -17,6 +17,7 @@
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "skills": "bun packages/skill-lint/src/cli.ts",
+    "tarball": "bun run --filter '@benfeather/skill-evals' test:tarball",
     "test": "bun run --filter '*' test",
     "typecheck": "bun run --filter '*' typecheck"
   },

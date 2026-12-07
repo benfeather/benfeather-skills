@@ -1,24 +1,37 @@
 {
-  "name": "@benfeather-skills/evals",
+  "name": "@benfeather/skill-evals",
   "version": "0.0.0",
-  "private": true,
   "description": "Runs a task fixture under a condition in a headless agent harness and records what happened.",
-  "type": "module",
-  "exports": {
-    ".": "./src/cli.ts"
+  "license": "MIT",
+  "bin": {
+    "skill-evals": "dist/cli.js"
   },
+  "files": [
+    "dist",
+    "conditions",
+    "fixtures"
+  ],
+  "os": [
+    "linux",
+    "darwin"
+  ],
+  "type": "module",
   "scripts": {
+    "build": "bun build src/cli.ts --target bun --outdir dist",
+    "prepack": "bun run build",
     "test": "bun --bun vitest run --coverage",
     "test:fast": "bun --bun vitest run",
+    "test:tarball": "bun --bun vitest run --config vitest.tarball.config.ts",
     "typecheck": "tsc --noEmit"
-  },
-  "dependencies": {
-    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/bun": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "zod": "catalog:"
+  },
+  "engines": {
+    "bun": ">=1.4"
   }
 }

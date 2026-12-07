@@ -14,16 +14,17 @@
       },
     },
     "packages/evals": {
-      "name": "@benfeather-skills/evals",
+      "name": "@benfeather/skill-evals",
       "version": "0.0.0",
-      "dependencies": {
-        "zod": "catalog:",
+      "bin": {
+        "skill-evals": "dist/cli.js",
       },
       "devDependencies": {
         "@types/bun": "catalog:",
         "@vitest/coverage-v8": "catalog:",
         "typescript": "catalog:",
         "vitest": "catalog:",
+        "zod": "catalog:",
       },
     },
     "packages/skill-lint": {
@@ -58,9 +59,9 @@
 
     "@bcoe/v8-coverage": ["@bcoe/v8-coverage@1.0.2", "", {}, "sha512-6zABk/ECA/QYSCQ1NGiVwwbQerUCZ+TQbp64Q3AgmfNvurHH0j8TtXa1qbShXA6qqkpAj4V5W8pP6mLe1mcMqA=="],
 
-    "@benfeather-skills/evals": ["@benfeather-skills/evals@workspace:packages/evals"],
-
     "@benfeather-skills/skill-lint": ["@benfeather-skills/skill-lint@workspace:packages/skill-lint"],
+
+    "@benfeather/skill-evals": ["@benfeather/skill-evals@workspace:packages/evals"],
 
     "@cacheable/memory": ["@cacheable/memory@2.2.0", "", { "dependencies": { "@cacheable/utils": "^2.5.0", "@keyv/bigmap": "^1.3.1", "hookified": "^1.15.1", "keyv": "^5.6.0" } }, "sha512-CTLKqLItRCEixEAewD3/j9DB3/o96gpTPD4eJ1v+DGOlxZRZncRQkGYqqnAGCscYd6RNeXfGeiuCphsPtqyIfQ=="],
 

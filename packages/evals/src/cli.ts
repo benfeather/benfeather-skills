@@ -136,7 +136,10 @@ try {
     console.error(`${error.message}\n\n${USAGE}`)
     process.exitCode = 2
   } else if (error instanceof EvalsError) {
-    console.error(`evals could not run (${error.reason}): ${error.message}`, error.cause ?? '')
+    console.error(
+      `skill-evals could not run (${error.reason}): ${error.message}`,
+      error.cause ?? '',
+    )
     process.exitCode = 2
   } else {
     throw error
