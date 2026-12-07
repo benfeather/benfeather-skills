@@ -21,9 +21,6 @@
   "no-comments": {
     "harness-names": ["subagent_type"]
   },
-  "no-prose": {
-    "relative-links": ["SKILL.md -> ../start/references/playbooks/eval.md"]
-  },
   "researcher": {
     "description-budget": ["description"],
     "model-names": ["claude-sonnet-5-5", "gpt-6.1-terra"]
@@ -31,30 +28,6 @@
   "scout": {
     "description-budget": ["description"],
     "model-names": ["claude-haiku-5-5", "gpt-6-luna"]
-  },
-  "start": {
-    "harness-names": ["subagent_type", "subagent_type", "run_in_background", "Task tool"],
-    "model-names": [
-      "Opus",
-      "claude-opus-5-5-xhigh-fast",
-      "claude-opus-5-5-high-fast",
-      "claude-fable-5-2-high",
-      "claude-opus-5-5-high-fast",
-      "gemini-4-neon-xhigh",
-      "Fable",
-      "Opus",
-      "claude-opus-5-5-high-fast",
-      "gemini-4-neon-xhigh",
-      "Opus",
-      "Gemini",
-      "claude-opus-5-5-xhigh-fast",
-      "claude-opus-5-5-medium-fast",
-      "claude-opus-5-5-xhigh-fast",
-      "claude-opus-5-5-xhigh-fast",
-      "claude-opus-5-5-xhigh-fast",
-      "claude-opus-5-5-xhigh-fast"
-    ],
-    "skill-md-size": ["SKILL.md"]
   },
   "tdd": {
     "harness-names": ["Skill tool"]
