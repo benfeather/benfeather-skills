@@ -13,5 +13,5 @@
       "skills": { "dir": "pstack/skills" }
     }
   ],
-  "ours": { "name": "benfeather-skills", "skills": { "dir": "skills" } }
+  "ours": { "name": "benfeather-skills" }
 }

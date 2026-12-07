@@ -64,7 +64,7 @@ beforeAll(async () => {
   await writeFiles(root, { 'canary-1234/SKILL.md': skillFile('canary-1234') })
   context = {
     exec: spawnExec,
-    repoRoot: join(root, 'ours-repo'),
+    cwd: join(root, 'ours-repo', 'skills', 'start'),
     config: {
       instructions: 'Minimal instructions.\n',
       upstream: [
@@ -81,7 +81,7 @@ beforeAll(async () => {
           skills: { dir: 'pkg/skills' },
         },
       ],
-      ours: { name: 'ours-source', skills: { dir: 'skills' } },
+      ours: { name: 'ours-source' },
     },
   }
   const [none, upstream, ours] = await Promise.all([
@@ -130,9 +130,23 @@ describe('buildCondition', () => {
     expect(built!.none.revisions).toEqual({})
   })
 
-  it('builds ours from this repo’s skills at HEAD', async () => {
+  it('builds ours from the skills folder of the repo it is run in, at HEAD', async () => {
     expect(built!.ours.skills).toEqual(['ours-source:start'])
     expect(built!.ours.revisions).toEqual({ 'ours-source': oursCommit })
+  })
+
+  it('builds ours from a named skills folder, relative to where it is run', async () => {
+    const condition = await buildCondition(
+      {
+        name: 'ours',
+        plant: [],
+        dir: join(root, 'named'),
+        skills: '../../../folder-repo/pkg/skills',
+      },
+      context!,
+    )
+    expect(condition.skills).toEqual(['ours-source:tdd', 'ours-source:teach'])
+    expect(condition.revisions).toEqual({ 'ours-source': folderCommit })
   })
 
   it('refuses to build ours while its skills have uncommitted changes', async () => {
@@ -172,6 +186,15 @@ describe('withCondition', () => {
     })
     expect(seen.skills).toEqual(['canary-7c1e'])
     await expect(access(seen.skillsDir)).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('builds ours from the skills folder it is given', async () => {
+    const skills = join(root, 'folder-repo', 'pkg', 'skills')
+    const seen = await withCondition(
+      { condition: 'ours', plant: [], skills },
+      async (condition) => condition,
+    )
+    expect(Object.values(seen.revisions)).toEqual([folderCommit])
   })
 
   it('reads any other condition as a folder', async () => {

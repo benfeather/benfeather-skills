@@ -27,8 +27,8 @@ export interface ConditionsConfig {
   readonly instructions: string
   /** The third-party skills, pinned. */
   readonly upstream: readonly SkillSource[]
-  /** This repo's skills, built from HEAD. */
-  readonly ours: { readonly name: string; readonly skills: { readonly dir: string } }
+  /** The prefix `ours`' skills get; the caller names the folder they come from. */
+  readonly ours: { readonly name: string }
 }
 
 const NAME = z.string().regex(/^[a-z0-9-]+$/u, 'lowercase letters, digits and hyphens')
@@ -44,7 +44,7 @@ const SCHEMA = z.strictObject({
       skills: z.union([DIR, z.strictObject({ plugin: z.string().min(1) })]),
     }),
   ),
-  ours: z.strictObject({ name: NAME, skills: DIR }),
+  ours: z.strictObject({ name: NAME }),
 })
 
 /**
