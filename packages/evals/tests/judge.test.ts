@@ -15,6 +15,21 @@ describe('judge', () => {
     expect(await judge('input', grader, context)).toEqual({ better: 'B', reason: 'tidier' })
   })
 
+  it('reads a verdict that ends the file after a stray prefix', async () => {
+    const grader = fakeGrader(() => ({
+      writes: '%s\n {"better": "A", "reason": "kept {braces}"}\n',
+    }))
+    expect(await judge('input', grader, context)).toEqual({ better: 'A', reason: 'kept {braces}' })
+  })
+
+  it('calls a verdict malformed when no object ending the file is a verdict', async () => {
+    const grader = fakeGrader(() => ({ writes: '%s {"better": "maybe", "reason": "x"}' }))
+    expect(await judge('input', grader, context)).toMatchObject({
+      better: null,
+      unreadable: 'malformed',
+    })
+  })
+
   it('fails a judgement whose grader exits non-zero, keeping its exit code and stderr', async () => {
     const verdict = await judge(
       'input',
