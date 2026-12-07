@@ -6,8 +6,7 @@ import { afterEach, expect, it } from 'vitest'
 
 import { bareLoad, parseBareLoad } from '../../src/checks/bare-load.ts'
 import { Job } from '../../src/core/jobs.ts'
-import { fixture } from '../support/fixtures.ts'
-import { inNamespace } from '../support/linux.ts'
+import { fixture, inNamespace } from '../support/fixtures.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
 afterEach(() => {

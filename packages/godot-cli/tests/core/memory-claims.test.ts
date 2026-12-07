@@ -12,8 +12,7 @@ import { execute } from '../../src/core/operations.ts'
 import { recentPeaks, recordPlayTime } from '../../src/scenario/play-times.ts'
 import { scenarioClaims } from '../../src/workers/scenario-engines.ts'
 import { testPools } from '../support/admissions.ts'
-import { defined, fixture } from '../support/fixtures.ts'
-import { inNamespace } from '../support/linux.ts'
+import { defined, fixture, inNamespace } from '../support/fixtures.ts'
 
 /** What `copies` engines of `run` in `ws` claim together, and their caps together. */
 function claimOf(ws: Parameters<typeof engineClaims>[0], copies = 1, run: ClaimRun = {}) {

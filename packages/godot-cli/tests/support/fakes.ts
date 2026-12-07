@@ -18,7 +18,7 @@ import { checkoutEditors } from '../../src/core/editors.ts'
 import { cliPath, scratch } from './fixtures.ts'
 
 // The tests that start a fake editor skip without /proc, where godot-dev finds it (fixtures.ts)
-export { procfs } from './fixtures.ts'
+export { procfs, withProcfs } from './fixtures.ts'
 
 // Nix's build sandbox has no /usr/bin/env, so the fakes name bash by its path.
 const shell = Bun.which('bash') ?? '/bin/bash'
@@ -132,16 +132,18 @@ export interface Fakes {
   readonly close: () => void
 }
 
+/** Writes `text` to `path`, with `mode`. */
+function write(path: string, text: string, mode = 0o644): void {
+  writeFileSync(path, text)
+  chmodSync(path, mode)
+}
+
 /** A folder holding a fake godot, nix and MCP server, and the environment that selects them. */
 export function fakes(): Fakes {
   mkdirSync(scratch, { recursive: true })
   const dir = mkdtempSync(join(scratch, 'fakes-'))
   const bin = join(dir, 'bin')
   mkdirSync(bin)
-  const write = (path: string, text: string, mode = 0o644) => {
-    writeFileSync(path, text)
-    chmodSync(path, mode)
-  }
   write(join(bin, 'godot'), fakeGodot, 0o755)
   write(join(bin, 'nix'), fakeNix, 0o755)
   // Xvfb has a folder of its own, on every fake environment's PATH; nix is only on a test's own.

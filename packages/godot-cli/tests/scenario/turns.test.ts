@@ -6,7 +6,7 @@ import { expect } from 'vitest'
 import '../../src/scenario/scenarios.ts'
 import { gpuQueued, holdGpu, soloCheckout, until } from '../support/gpu-runs.ts'
 import { heldGrant } from '../support/held-grant.ts'
-import { withXvfb } from '../support/linux.ts'
+import { withXvfb } from '../support/fixtures.ts'
 
 const base = { script: 'tests/a.gd', alone: true, early: 0, late: null, lateWait: 1 }
 

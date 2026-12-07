@@ -3,9 +3,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { fixture, restoreEnv } from '../support/fixtures.ts'
+import { fixture, inNamespace, restoreEnv } from '../support/fixtures.ts'
 import { heldGrant } from '../support/held-grant.ts'
-import { inNamespace } from '../support/linux.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
 afterEach(() => {

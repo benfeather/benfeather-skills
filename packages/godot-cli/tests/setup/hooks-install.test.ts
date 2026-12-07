@@ -55,7 +55,7 @@ it('with no hook, install writes ours, executable and marked', () => {
   const { root, hook } = hooksRepo()
   expect(install(root)).toMatchObject({ ok: true, data: { preCommit: { installed: true } } })
   expect(readFileSync(hook, 'utf8')).toContain('# Installed by godot-dev hooks install.')
-  expect(statSync(hook).mode & 0o111).toBeTruthy()
+  expect(statSync(hook).mode & 0o111).not.toBe(0)
 })
 
 it('our hook runs the staged gate of the godot-dev on PATH, and fails the commit without one', () => {
@@ -102,7 +102,7 @@ it('upgrades a checkout with only an older pre-commit hook and can be run again'
   const script = readFileSync(hook, 'utf8')
   expect(script).not.toContain('old/dev')
   expect(readFileSync(mergeHook, 'utf8')).toBe(script)
-  expect(statSync(mergeHook).mode & 0o111).toBeTruthy()
+  expect(statSync(mergeHook).mode & 0o111).not.toBe(0)
 
   expect(install(root)).toEqual(result)
   expect(readFileSync(hook, 'utf8')).toBe(script)

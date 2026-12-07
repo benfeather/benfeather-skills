@@ -6,9 +6,8 @@ import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import { fakes } from '../support/fakes.ts'
-import { defined, fixture } from '../support/fixtures.ts'
+import { defined, fixture, inNamespace } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
-import { inNamespace } from '../support/linux.ts'
 
 const fixtures: { close: () => void }[] = []
 // Bun's vitest shim stubs no environment, so the cloud session's variable is set here and put back.

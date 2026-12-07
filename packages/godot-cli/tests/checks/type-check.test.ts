@@ -3,8 +3,7 @@ import { afterEach, expect } from 'vitest'
 import { execute } from '../../src/core/operations.ts'
 import '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { fixture } from '../support/fixtures.ts'
-import { inNamespace } from '../support/linux.ts'
+import { fixture, inNamespace } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {

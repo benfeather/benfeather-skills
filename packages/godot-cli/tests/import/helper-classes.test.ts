@@ -10,8 +10,7 @@ import { expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import '../../src/registry.ts'
-import { packageRoot, useFixtures } from '../support/fixtures.ts'
-import { withGodot } from '../support/linux.ts'
+import { packageRoot, useFixtures, withGodot } from '../support/fixtures.ts'
 
 const gd = join(packageRoot, 'gd')
 const fixtures = useFixtures()

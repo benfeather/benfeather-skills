@@ -6,8 +6,7 @@ import { expect, it } from 'vitest'
 import { execute } from '../../src/core/operations.ts'
 import { serverVersion } from '../../src/mcp/addon.ts'
 import '../../src/registry.ts'
-import { isolation, packageRoot, useFixtures } from '../support/fixtures.ts'
-import { onLinux } from '../support/linux.ts'
+import { isolation, onLinux, packageRoot, useFixtures } from '../support/fixtures.ts'
 
 const gd = join(packageRoot, 'gd')
 // The toolkit's own value readers, copied from the release matching the pinned MCP server, so

@@ -8,9 +8,8 @@ import { copyCommand } from '../../src/scenario/copies.ts'
 import { runRender } from '../../src/scenario/plan.ts'
 import { recordVideo, sheetMoments, videoMarks, videoOutput } from '../../src/scenario/video.ts'
 import '../../src/scenario/scenarios.ts'
-import { fixture, isolation, scratch, defined } from '../support/fixtures.ts'
+import { defined, fixture, isolation, onLinux, scratch } from '../support/fixtures.ts'
 import { removeWork, work } from '../support/scenario-work.ts'
-import { onLinux } from '../support/linux.ts'
 
 const cleanup: string[] = []
 afterEach(() => {

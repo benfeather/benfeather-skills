@@ -13,10 +13,9 @@ import { git } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect } from 'vitest'
 
 import { fakes } from '../support/fakes.ts'
-import { useFixtures } from '../support/fixtures.ts'
+import { inNamespace, useFixtures } from '../support/fixtures.ts'
 import { ageSources, importBase, importFile, importedAssets } from '../support/import-fixture.ts'
 import { inProcess } from '../support/in-process.ts'
-import { inNamespace } from '../support/linux.ts'
 
 const fixture = useFixtures()
 const cleanup: (() => void)[] = []

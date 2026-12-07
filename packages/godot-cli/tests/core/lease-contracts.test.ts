@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { listJobs, alive } from '@benfeather-skills/engine-runtime'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
 import { Job } from '../../src/core/jobs.ts'
@@ -29,17 +29,16 @@ it('an exclusive operation waits for a held lease as long as it says, naming the
     expect(busy.error).toMatchObject({ code: 'RESOURCE_BUSY' })
     expect(defined(busy.error).message).toContain('scenario run (pid ')
     const said: string[] = []
-    const error = console.error
-    console.error = (line: string) => {
+    const error = vi.spyOn(console, 'error').mockImplementation((line: string) => {
       said.push(line)
-    }
+    })
     try {
       const waiting = execute('fixture waiter', { wait: 10 }, f.ws.root)
       await Bun.sleep(300)
       release()
       expect((await waiting).data).toBe('done')
     } finally {
-      console.error = error
+      error.mockRestore()
     }
     expect(said.join('\n')).toContain('fixture waiter: waiting up to')
     expect(said.join('\n')).toContain('which scenario run (pid ')

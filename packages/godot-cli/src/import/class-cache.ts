@@ -73,12 +73,15 @@ export function onlyRemoved(drift: ClassDrift): boolean {
   return drift.missing.length === 0 && drift.removed.length > 0
 }
 
+/** The names in `list`, joined with commas. */
+const names = (list: readonly { readonly name: string }[]): string =>
+  list.map((d) => d.name).join(', ')
+
 /**
  * What a stale cache gets wrong, by direction, for messages: it "still lists deleted A, B" (their
  * scripts are gone), "lists C at its old path" (moved), "lacks D" (new), joined with "and".
  */
 export function describeDrift(drift: ClassDrift): string {
-  const names = (list: readonly { readonly name: string }[]) => list.map((d) => d.name).join(', ')
   const moved = drift.missing.filter((d) => d.cached !== null)
   const lacking = drift.missing.filter((d) => d.cached === null)
   return [

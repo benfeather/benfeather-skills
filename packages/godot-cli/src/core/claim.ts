@@ -74,6 +74,7 @@ function announce(
     ? `up to ${Math.max(0, Math.round((deadline - Date.now()) / 1000))} s more`
     : 'its turn'
   const idle = meanwhile === undefined ? '' : `; ${meanwhile}`
+  // oxlint-disable-next-line eslint/no-console -- a lease wait's notice goes to stderr, which callers and tests read
   console.error(`${command}: waiting ${more} for the checkout lease, which ${holder} holds${idle}`)
   return owner.token
 }

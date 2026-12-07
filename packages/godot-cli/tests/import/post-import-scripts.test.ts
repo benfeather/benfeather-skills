@@ -11,7 +11,7 @@ import {
   postImportCheckout,
   postImportScript as script,
 } from '../support/post-import-fixture.ts'
-import { inNamespace } from '../support/linux.ts'
+import { inNamespace } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {

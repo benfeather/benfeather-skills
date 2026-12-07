@@ -10,9 +10,8 @@ import { type ChildRun, type ChildStep, childPass } from '../../src/extensions/m
 import '../../src/registry.ts'
 import { holdSlots } from '../support/admissions.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { defined, useFixtures } from '../support/fixtures.ts'
+import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
 import { caseNames, passedTests } from '../support/gut-run.ts'
-import { inNamespace } from '../support/linux.ts'
 
 /**
  * The launch, by its log's name, whose admission waits for `ready` and then admits with no wait

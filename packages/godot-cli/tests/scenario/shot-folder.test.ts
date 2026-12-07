@@ -6,8 +6,7 @@ import { expect, vi } from 'vitest'
 import { execute } from '../../src/core/operations.ts'
 import '../../src/engine/runs.ts'
 import '../../src/scenario/scenarios.ts'
-import { fixture } from '../support/fixtures.ts'
-import { inNamespace } from '../support/linux.ts'
+import { fixture, inNamespace } from '../support/fixtures.ts'
 
 inNamespace.each([
   {

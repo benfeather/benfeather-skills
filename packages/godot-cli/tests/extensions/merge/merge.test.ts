@@ -9,7 +9,7 @@ import { afterEach, expect, it } from 'vitest'
 import { workspace } from '../../../src/core/context.ts'
 import { Job } from '../../../src/core/jobs.ts'
 import { mergeText } from '../../../src/extensions/merge/merge-text.ts'
-import { cliPath, defined } from '../../support/fixtures.ts'
+import { cliPath, defined, inNamespace } from '../../support/fixtures.ts'
 import {
   cleanup,
   commit,
@@ -19,7 +19,6 @@ import {
   type MergeData,
   repos,
 } from '../../support/merge-repos.ts'
-import { inNamespace } from '../../support/linux.ts'
 
 afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()

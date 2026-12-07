@@ -18,8 +18,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest'
 import { workspace } from '../../src/core/context.ts'
 import { godotPool } from '../../src/core/engine-limits.ts'
 import { holdSlots } from '../support/admissions.ts'
-import { fixture, defined } from '../support/fixtures.ts'
-import { withProcfs } from '../support/linux.ts'
+import { defined, fixture, withProcfs } from '../support/fixtures.ts'
 
 let project: ReturnType<typeof fixture>
 beforeEach(() => {

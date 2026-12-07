@@ -8,9 +8,8 @@ import { afterEach, expect } from 'vitest'
 
 import { editorLspPort } from '../../src/core/editors.ts'
 import { editorProject, editorWorktree } from '../support/editor-project.ts'
-import { defined, poll } from '../support/fixtures.ts'
+import { defined, poll, withProcfs } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
-import { withProcfs } from '../support/linux.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {

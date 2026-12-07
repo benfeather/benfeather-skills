@@ -5,8 +5,7 @@ import { expect } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import '../../src/registry.ts'
-import { defined, packageRoot, useFixtures } from '../support/fixtures.ts'
-import { withGodot } from '../support/linux.ts'
+import { defined, packageRoot, useFixtures, withGodot } from '../support/fixtures.ts'
 
 // The real engine runs gd/shot_camera.gd headless, so this skips where no Godot is on PATH; the
 // toolset's check in nix flake check gives it one.

@@ -3,8 +3,7 @@ import { beforeAll, describe, expect } from 'vitest'
 import { execute } from '../../src/core/operations.ts'
 import '../../src/registry.ts'
 import type { BonePoses, ClipsOutcome } from '../../src/scene/rig-text.ts'
-import { isolation, useFixtures } from '../support/fixtures.ts'
-import { withGodot } from '../support/linux.ts'
+import { isolation, useFixtures, withGodot } from '../support/fixtures.ts'
 
 // The real engine runs gd/bone_sampler.gd headless, so this skips where no Godot is on PATH; the
 // toolset's check in nix flake check gives it one.

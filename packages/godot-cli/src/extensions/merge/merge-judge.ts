@@ -21,11 +21,13 @@ export type ChecksJudge = Readonly<{
   verdict: () => VerdictData
 }>
 
+/** The verdict of the checks `all`. */
+const verdictOver = (all: readonly Case[]): VerdictData =>
+  verdictData(verdictOf({ noun: 'check', cases: all }), all)
+
 /** A judge of merge's checks, holding no case yet. */
 export function checksJudge(): ChecksJudge {
   const cases: Case[] = []
-  const verdictOver = (all: readonly Case[]) =>
-    verdictData(verdictOf({ noun: 'check', cases: all }), all)
   return {
     judged: async (name, check, ran = () => true) => {
       try {

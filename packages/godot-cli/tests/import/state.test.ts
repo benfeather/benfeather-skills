@@ -17,7 +17,7 @@ import {
   staleImports,
 } from '../../src/import/state.ts'
 import { cache, fakeEditor, fakeEngine } from '../support/fake-engine.ts'
-import { fixture } from '../support/fixtures.ts'
+import { fixture, inNamespace, withProcfs } from '../support/fixtures.ts'
 import {
   ageSources,
   importBase,
@@ -26,7 +26,6 @@ import {
   md5Entry,
   type Asset,
 } from '../support/import-fixture.ts'
-import { inNamespace, withProcfs } from '../support/linux.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {

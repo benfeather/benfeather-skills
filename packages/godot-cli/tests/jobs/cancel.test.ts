@@ -16,8 +16,7 @@ import { afterEach, expect, vi } from 'vitest'
 
 import { Job } from '../../src/core/jobs.ts'
 import { execute } from '../../src/core/operations.ts'
-import { defined, useFixtures } from '../support/fixtures.ts'
-import { inPidNamespaces } from '../support/linux.ts'
+import { defined, inPidNamespaces, useFixtures } from '../support/fixtures.ts'
 
 const setup = useFixtures()
 const stray: number[] = []

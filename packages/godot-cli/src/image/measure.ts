@@ -41,7 +41,10 @@ const colour = (r: number, g: number, b: number): Colour => ({
   luma: round(luma(r, g, b)),
 })
 
-/** Each pixel offset into the raster's data inside the box, row by row. */
+/**
+ * Each pixel offset into the raster's data inside the box, row by row.
+ * @yields The pixel's offset, column and row.
+ */
 function* offsets(raster: Raster, box: Box): Generator<readonly [number, number, number]> {
   for (let y = box.y0; y < box.y1; y++)
     for (let x = box.x0; x < box.x1; x++) yield [(y * raster.width + x) * 3, x, y]

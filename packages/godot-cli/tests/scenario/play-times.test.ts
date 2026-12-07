@@ -13,8 +13,7 @@ import {
   recordPlayTime,
   type PlayTime,
 } from '../../src/scenario/play-times.ts'
-import { defined, useFixtures } from '../support/fixtures.ts'
-import { inNamespace } from '../support/linux.ts'
+import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
 
 const setup = useFixtures()
 

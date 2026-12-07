@@ -3,8 +3,7 @@ import { afterEach, expect } from 'vitest'
 import { execute } from '../../src/core/operations.ts'
 import '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { restoreEnv, useFixtures } from '../support/fixtures.ts'
-import { inNamespace } from '../support/linux.ts'
+import { inNamespace, restoreEnv, useFixtures } from '../support/fixtures.ts'
 
 const fixtures = useFixtures()
 const before = process.env['GODOT']

@@ -10,9 +10,8 @@ import { toolRoot } from '../../../src/core/config.ts'
 import { workspace } from '../../../src/core/context.ts'
 import { mergeText } from '../../../src/extensions/merge/merge-text.ts'
 import { loggedEngine } from '../../support/fake-engine.ts'
-import { defined } from '../../support/fixtures.ts'
+import { defined, inNamespace } from '../../support/fixtures.ts'
 import { cleanup, commit, land, merge, repos } from '../../support/merge-repos.ts'
-import { inNamespace } from '../../support/linux.ts'
 
 afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()

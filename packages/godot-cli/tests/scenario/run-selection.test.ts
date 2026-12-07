@@ -10,9 +10,8 @@ import type { Plan } from '../../src/scenario/plan.ts'
 import { scenarioReuse } from '../../src/scenario/reuse.ts'
 import { scenariosToPlay } from '../../src/scenario/run-selection.ts'
 import { changedPair, sinceInput } from '../support/changed-pair.ts'
-import { defined, useFixtures } from '../support/fixtures.ts'
+import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
-import { inNamespace } from '../support/linux.ts'
 
 const setup = useFixtures()
 

@@ -15,13 +15,13 @@ import {
   recordedCalls,
   recordedServers,
 } from '../support/fakes.ts'
-import { defined } from '../support/fixtures.ts'
+import { defined, linuxNote } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 
 // All but three of these tests open an editor, which godot-dev finds in /proc (fixtures.ts), so the
 // file skips where there is none (macOS)
 beforeEach(({ skip }) => {
-  skip(!procfs, 'godot-dev finds open editors in /proc')
+  skip(!procfs, linuxNote('/proc, where godot-dev finds open editors'))
 })
 
 const cleanup: (() => void)[] = []

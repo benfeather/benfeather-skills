@@ -13,8 +13,7 @@ import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 
 import { desktopDisplay } from '../../src/core/desktop-display.ts'
-import { poll, scratch } from '../support/fixtures.ts'
-import { withProcfs } from '../support/linux.ts'
+import { poll, scratch, withProcfs } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {

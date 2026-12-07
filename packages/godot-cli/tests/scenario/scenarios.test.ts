@@ -7,9 +7,8 @@ import { renderChoice, runRender } from '../../src/scenario/plan.ts'
 import { scenarioEngines } from '../../src/workers/scenario-engines.ts'
 import '../../src/engine/runs.ts'
 import '../../src/scenario/scenarios.ts'
-import { defined, poll } from '../support/fixtures.ts'
+import { defined, inNamespace, poll } from '../support/fixtures.ts'
 import { removeWork, work } from '../support/scenario-work.ts'
-import { inNamespace } from '../support/linux.ts'
 
 const cleanup: string[] = []
 afterEach(() => {

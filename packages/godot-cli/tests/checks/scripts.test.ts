@@ -7,8 +7,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import '../../src/checks/scripts.ts'
 import { execute } from '../../src/core/operations.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { defined, useFixtures } from '../support/fixtures.ts'
-import { inNamespace } from '../support/linux.ts'
+import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
 
 const fixture = useFixtures()
 afterEach(() => vi.unstubAllEnvs())

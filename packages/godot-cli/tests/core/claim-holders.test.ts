@@ -10,8 +10,7 @@ import { z } from 'zod'
 import { claim } from '../../src/core/claim.ts'
 import { define, execute } from '../../src/core/operations.ts'
 import { holdTurn } from '../support/admissions.ts'
-import { fixture } from '../support/fixtures.ts'
-import { inPidNamespaces } from '../support/linux.ts'
+import { fixture, inPidNamespaces } from '../support/fixtures.ts'
 
 // One fake clock for every beat, the ticket's and the lease's: the beat's interval outlives a test,
 // so it must keep its clock.

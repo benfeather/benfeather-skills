@@ -188,6 +188,7 @@ export function config(ws: Workspace, strict = false): ProjectConfig {
   const names = known.unknown.join(', ')
   if (!warned.has(`${path} ${names}`)) {
     warned.add(`${path} ${names}`)
+    // oxlint-disable-next-line eslint/no-console -- a profile's unknown keys are a warning on stderr, once a process
     console.error(
       `godot-dev.json: ignoring ${names}, which this toolkit doesn't know: a newer toolkit's key (rebuild godot-dev, or reconnect a long-running MCP server) or a typo.`,
     )

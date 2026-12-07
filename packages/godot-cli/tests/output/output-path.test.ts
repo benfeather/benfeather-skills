@@ -7,7 +7,7 @@ import { git, type Workspace } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { workspace } from '../../src/core/context.ts'
-import { type Job } from '../../src/core/jobs.ts'
+import { Job } from '../../src/core/jobs.ts'
 import { outputPath, type OutputRequest } from '../../src/output/output-path.ts'
 import { fixture, scratch, useFixtures } from '../support/fixtures.ts'
 
@@ -97,13 +97,17 @@ it('a folder asked for a file takes the default name inside it', () => {
 
 it("none asked writes the default name in the job's folder", () => {
   const f = make()
-  const job = { directory: join(f.ws.state, 'jobs/one') } as Job
-  const own = outputPath(
-    { ws: f.ws, job },
-    { asked: undefined, name: 'shots', kind: 'folder', overwrite: false },
-  )
-  expect(own).toBe(join(f.ws.state, 'jobs/one/shots'))
-  expect(existsSync(own)).toBe(true)
+  const job = new Job(f.ws, 'scene shot', {})
+  try {
+    const own = outputPath(
+      { ws: f.ws, job },
+      { asked: undefined, name: 'shots', kind: 'folder', overwrite: false },
+    )
+    expect(own).toBe(join(job.directory, 'shots'))
+    expect(existsSync(own)).toBe(true)
+  } finally {
+    job.finish('passed', null)
+  }
 })
 
 it('replaces an existing file under .tmp/, and elsewhere only with overwrite', () => {

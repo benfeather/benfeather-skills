@@ -18,8 +18,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import '../../src/registry.ts'
 import { execute } from '../../src/core/operations.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { fixture, defined } from '../support/fixtures.ts'
-import { inNamespace } from '../support/linux.ts'
+import { defined, fixture, inNamespace } from '../support/fixtures.ts'
 
 const mb = 2 ** 20
 // The watchdog test skips where ps reads no memory (the Nix darwin sandbox)

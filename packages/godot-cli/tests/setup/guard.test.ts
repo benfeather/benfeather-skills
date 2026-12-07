@@ -12,10 +12,9 @@ import { Job } from '../../src/core/jobs.ts'
 import { execute } from '../../src/core/operations.ts'
 import '../../src/registry.ts'
 import { importProject } from '../../src/engine/godot.ts'
-import { fixture } from '../support/fixtures.ts'
+import { fixture, inNamespace } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 import { cleanup as mergeCleanup, commit, gateRuns, merge, repos } from '../support/merge-repos.ts'
-import { inNamespace } from '../support/linux.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {

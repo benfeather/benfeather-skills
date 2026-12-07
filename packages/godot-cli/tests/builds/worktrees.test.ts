@@ -8,9 +8,8 @@ import { afterEach, expect, it } from 'vitest'
 
 import { exportPresets, selectPresets } from '../../src/builds/builds.ts'
 import { fakes } from '../support/fakes.ts'
-import { fixture, isolation, defined } from '../support/fixtures.ts'
+import { defined, fixture, inNamespace, isolation } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
-import { inNamespace } from '../support/linux.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {

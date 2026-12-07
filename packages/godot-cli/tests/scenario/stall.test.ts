@@ -6,7 +6,7 @@ import { scenarioWorker } from '../../src/scenario/copies.ts'
 import { softwareStallLimits } from '../../src/scenario/software-stall-limits.ts'
 import { softwareStall } from '../../src/scenario/stall.ts'
 import { removeWork, work } from '../support/scenario-work.ts'
-import { withXvfb } from '../support/linux.ts'
+import { withXvfb } from '../support/fixtures.ts'
 
 afterEach(() => {
   removeWork()

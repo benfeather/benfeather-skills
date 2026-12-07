@@ -8,8 +8,7 @@ import { afterEach, expect, it } from 'vitest'
 import { execute } from '../../src/core/operations.ts'
 import '../../src/registry.ts'
 import { loggedEngine } from '../support/fake-engine.ts'
-import { useFixtures } from '../support/fixtures.ts'
-import { inNamespace } from '../support/linux.ts'
+import { inNamespace, useFixtures } from '../support/fixtures.ts'
 
 const setup = useFixtures()
 const variables = ['GODOT', 'FAKE_ENGINE_FAILS', 'GODOT_DEV_PINNED_TREE']

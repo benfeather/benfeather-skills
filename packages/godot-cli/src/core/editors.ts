@@ -75,14 +75,14 @@ export function editorLspPort(root: string): number | null {
   )
 }
 
-const displayKeys = [
+const displayKeys: ReadonlySet<string> = new Set([
   'DISPLAY',
   'WAYLAND_DISPLAY',
   'XDG_RUNTIME_DIR',
   'XAUTHORITY',
   'XDG_SESSION_TYPE',
   'DBUS_SESSION_BUS_ADDRESS',
-]
+])
 
 /** The display variables a running process was started with, so its replacement opens there. */
 export function displayOf(pid: number): Record<string, string> {
@@ -91,7 +91,7 @@ export function displayOf(pid: number): Record<string, string> {
     return Object.fromEntries(
       entries
         .map((entry) => [entry.slice(0, entry.indexOf('=')), entry.slice(entry.indexOf('=') + 1)])
-        .filter(([key]) => key !== undefined && displayKeys.includes(key)),
+        .filter(([key]) => key !== undefined && displayKeys.has(key)),
     ) as Record<string, string>
   } catch {
     return {}
@@ -122,6 +122,7 @@ export function registryEditors(ws: Workspace): { pid: number; port: number }[] 
         pid: number
         port: number
       }
+      // oxlint-disable-next-line eslint/no-underscore-dangle -- the toolkit registry's own field name
       if (entry._key !== ws.root || entry.port <= 0) return []
       process.kill(entry.pid, 0)
       return [{ pid: entry.pid, port: entry.port }]

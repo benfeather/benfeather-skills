@@ -10,8 +10,7 @@ import { godotPool } from '../../src/core/engine-limits.ts'
 import { engine } from '../../src/core/environment.ts'
 import { execute, operations } from '../../src/core/operations.ts'
 import { holdAdmission, holdSlots, rootContext, slotsEngine } from '../support/admissions.ts'
-import { defined, fixture } from '../support/fixtures.ts'
-import { inNamespace } from '../support/linux.ts'
+import { defined, fixture, inNamespace } from '../support/fixtures.ts'
 
 let project: ReturnType<typeof fixture>
 beforeEach(() => {
@@ -54,7 +53,7 @@ it('slots are taken and given back, one holder a grant with its checkout and com
     ['scenario run', 2, project.ws.root],
     ['test', 1, project.ws.root],
   ])
-  expect(one.held.env['ENGINE_RUNTIME_ADMISSION']).toBeTruthy()
+  expect(one.held.env['ENGINE_RUNTIME_ADMISSION']).toMatch(/./u)
   expect(one.held.waitedMs).toBe(0)
   await one.release()
   await two.release()
@@ -186,7 +185,7 @@ it('an admission gives its slots back when its launch fails, and hands its grant
       inside: engineCaller(rootContext(project.ws)),
     },
     (held) => {
-      expect(held.env['ENGINE_RUNTIME_ADMISSION']).toBeTruthy()
+      expect(held.env['ENGINE_RUNTIME_ADMISSION']).toMatch(/./u)
       expect(poolStatus(godotPool(project.ws)).held).toBe(2)
       return Promise.reject(new Error('engine failed'))
     },
@@ -246,7 +245,7 @@ it.each(['', 'soon'])(
         execute('scenario run', { names: ['nope'], wait: 1 }, project.ws.root),
         Bun.sleep(5000).then(() => null),
       ])
-      expect(outcome?.jobId).toBeTruthy()
+      expect(outcome?.jobId).toMatch(/./u)
       expect(outcome?.error).toMatchObject({ code: 'RESOURCE_BUSY', retryable: true })
     } finally {
       await holder.release()

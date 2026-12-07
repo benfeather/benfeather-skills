@@ -7,7 +7,7 @@ import { markProvidedDisplay } from '../../src/engine/provided-display.ts'
 import { displayPlan } from '../../src/engine/run-plan.ts'
 import type { Render } from '../../src/engine/visuals.ts'
 import { drawnProject, setEnv } from '../support/drawn-project.ts'
-import { inNamespace } from '../support/linux.ts'
+import { inNamespace } from '../support/fixtures.ts'
 
 const desktop = { DISPLAY: ':0', WAYLAND_DISPLAY: 'wayland-0' }
 

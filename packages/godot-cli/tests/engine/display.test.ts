@@ -18,7 +18,7 @@ import { afterEach, expect, it } from 'vitest'
 
 import { withDisplay } from '../../src/engine/private-display.ts'
 import { vulkanDriver } from '../../src/engine/visuals.ts'
-import { withGnuRm } from '../support/linux.ts'
+import { withGnuRm } from '../support/fixtures.ts'
 
 const cleanup: string[] = []
 afterEach(() => {

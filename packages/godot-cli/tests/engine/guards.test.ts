@@ -6,8 +6,7 @@ import { importProject, ensureImportCache } from '../../src/engine/godot.ts'
 import '../../src/registry.ts'
 import { classCacheDrift, describeDrift, onlyRemoved } from '../../src/import/class-cache.ts'
 import { cache, fakeEngine, fakeEditor } from '../support/fake-engine.ts'
-import { defined, fixture } from '../support/fixtures.ts'
-import { inNamespace, withProcfs } from '../support/linux.ts'
+import { defined, fixture, inNamespace, withProcfs } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {

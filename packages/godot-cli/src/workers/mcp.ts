@@ -89,6 +89,7 @@ async function discover(callTool: CallTool, groups: readonly string[]): Promise<
   if (groups.length === 0) return
   const discovered = await callTool({ name: 'discover_tools', arguments: { request: groups } })
   if (discovered.isError === true)
+    // oxlint-disable-next-line unicorn/prefer-type-error -- isError is the call's failure, not a type check
     throw new Error(`Discovery failed: ${JSON.stringify(discovered)}`)
 }
 
@@ -119,7 +120,10 @@ class Unanswered extends Error {
 }
 
 /** The JSON-RPC error codes the SDK gives a call that got no answer. */
-const unansweredCodes: readonly number[] = [ErrorCode.RequestTimeout, ErrorCode.ConnectionClosed]
+const unansweredCodes: ReadonlySet<number> = new Set([
+  ErrorCode.RequestTimeout,
+  ErrorCode.ConnectionClosed,
+])
 
 /** How long a listing of the server's tools, made while waiting out its discovery, may take. */
 const listTimeoutMs = 5000
@@ -129,7 +133,7 @@ const listTimeoutMs = 5000
  * other error is the server's answer that the call didn't run.
  */
 function unanswered(error: unknown): boolean {
-  if (error instanceof McpError) return unansweredCodes.includes(error.code)
+  if (error instanceof McpError) return unansweredCodes.has(error.code)
   return error instanceof Error && error.name === 'AbortError'
 }
 

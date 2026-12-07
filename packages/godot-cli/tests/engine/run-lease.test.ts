@@ -8,7 +8,7 @@ import '../../src/registry.ts'
 import { drawnProject, setEnv } from '../support/drawn-project.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
 import { heldGrant } from '../support/held-grant.ts'
-import { inNamespace } from '../support/linux.ts'
+import { inNamespace } from '../support/fixtures.ts'
 
 inNamespace(
   'an engine run on the GPU takes one slot of the GPU lease, and a timed one takes all of it',

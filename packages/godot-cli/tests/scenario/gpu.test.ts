@@ -7,7 +7,7 @@ import '../../src/engine/runs.ts'
 import '../../src/scenario/scenarios.ts'
 import { cleanLater, gpuQueued, holdGpu, soloCheckout, until } from '../support/gpu-runs.ts'
 import { heldGrant } from '../support/held-grant.ts'
-import { withXvfb } from '../support/linux.ts'
+import { withXvfb } from '../support/fixtures.ts'
 
 /** Starts `launch` while another job holds the GPU, checks it starts only once that job ends. */
 async function behindGpu(launch: () => Promise<unknown>, started: string): Promise<unknown> {

@@ -11,9 +11,8 @@ import { execute } from '../../src/core/operations.ts'
 import { capWatch, printedVerdicts, runningTest } from '../../src/game-tests/cap.ts'
 import { testLimit } from '../../src/game-tests/run.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { useFixtures } from '../support/fixtures.ts'
+import { inNamespace, useFixtures } from '../support/fixtures.ts'
 import { passedTests } from '../support/gut-run.ts'
-import { inNamespace } from '../support/linux.ts'
 
 const setup = useFixtures()
 

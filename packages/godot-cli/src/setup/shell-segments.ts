@@ -36,7 +36,10 @@ function afterHeredocs(text: string, from: number, delimiters: readonly string[]
   return at
 }
 
-/** The line's words and operators, comments and heredoc bodies left out. */
+/**
+ * The line's words and operators, comments and heredoc bodies left out.
+ * @yields Each lexeme, in order.
+ */
 function* lexemes(text: string): Generator<Lexeme> {
   const pattern = new RegExp(lexeme.source, lexeme.flags)
   const heredocs: string[] = []

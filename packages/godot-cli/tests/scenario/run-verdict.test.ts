@@ -7,8 +7,7 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
-import { useFixtures, defined } from '../support/fixtures.ts'
-import { inNamespace } from '../support/linux.ts'
+import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
 
 const setup = useFixtures()
 

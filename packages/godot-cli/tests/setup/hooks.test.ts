@@ -12,8 +12,7 @@ import {
   gitCommand,
 } from '../../src/setup/hook-commands.ts'
 import { hook } from '../../src/setup/hooks.ts'
-import { cliPath, fixture, packageRoot } from '../support/fixtures.ts'
-import { withProcfs } from '../support/linux.ts'
+import { cliPath, fixture, packageRoot, withProcfs } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {

@@ -5,9 +5,8 @@ import { parseArguments } from '../../src/core/command.ts'
 import { execute, operations } from '../../src/core/operations.ts'
 import '../../src/registry.ts'
 import { loggedEngine } from '../support/fake-engine.ts'
-import { defined, useFixtures } from '../support/fixtures.ts'
+import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
 import { caseNames } from '../support/gut-run.ts'
-import { inNamespace } from '../support/linux.ts'
 
 const setup = useFixtures()
 

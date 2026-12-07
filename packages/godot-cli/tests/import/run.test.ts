@@ -9,8 +9,7 @@ import { afterEach, expect } from 'vitest'
 import { Job } from '../../src/core/jobs.ts'
 import { importProject } from '../../src/engine/godot.ts'
 import type { ImportMessage } from '../../src/import/log.ts'
-import { fixture } from '../support/fixtures.ts'
-import { inNamespace } from '../support/linux.ts'
+import { fixture, inNamespace } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {

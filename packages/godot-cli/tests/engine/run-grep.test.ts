@@ -4,9 +4,8 @@ import { execute } from '../../src/core/operations.ts'
 import { renderResult } from '../../src/core/render.ts'
 import '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { fixture, restoreEnv } from '../support/fixtures.ts'
+import { fixture, inNamespace, restoreEnv } from '../support/fixtures.ts'
 import { probeLines, probeLog } from '../support/probe-log.ts'
-import { inNamespace } from '../support/linux.ts'
 
 const forward = ['--path', '.', '-s', 'res://prints_log.gd']
 const grip = probeLines.filter((line) => line.startsWith('[FK-grip]'))

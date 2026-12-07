@@ -7,9 +7,7 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 
 import { mountsUnder, removeRuntimeFolder } from '../../src/engine/runtime-folder.ts'
-import { packageRoot } from '../support/fixtures.ts'
-import { inNamespace } from '../support/linux.ts'
-import { withGnuRm } from '../support/linux.ts'
+import { inNamespace, packageRoot, withGnuRm } from '../support/fixtures.ts'
 
 /** A mountinfo line for a mount at `point`, its path escaped as the kernel writes it. */
 const mount = (id: number, point: string) =>

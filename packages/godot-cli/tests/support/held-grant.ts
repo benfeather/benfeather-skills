@@ -35,10 +35,10 @@ function grantToken(pool: string): string | undefined {
 if (import.meta.main) {
   const [pool = '', field] = process.argv.slice(2)
   const token = grantToken(pool)
-  if (token !== undefined && field === undefined) console.log(token)
+  if (token !== undefined && field === undefined) process.stdout.write(`${token}\n`)
   if (token !== undefined && field === 'slots' && pool !== 'slots') {
     const directory = pool === 'gpu' ? gpuPool().directory : memoryPool().directory
     const holder = readJson(join(directory, 'holders', `${token}.json`))
-    console.log(`"slots": ${String(holder?.['slots'])}`)
+    process.stdout.write(`"slots": ${String(holder?.['slots'])}\n`)
   }
 }

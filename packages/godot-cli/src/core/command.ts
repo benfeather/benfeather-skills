@@ -139,7 +139,10 @@ export async function runCommandLine(argv: readonly string[], run: RunOperation)
       new ToolError('INVALID_ARGUMENT', `Unknown command ${name}. Use godot-dev help.`),
       name,
     )
-  } else console.log(await renderUsage(cmd))
+  } else {
+    // oxlint-disable-next-line eslint/no-console -- usage is the command line's output
+    console.log(await renderUsage(cmd))
+  }
 }
 
 /** An operation's contract as `--schema` prints it: its input's JSON Schema and how it runs. */

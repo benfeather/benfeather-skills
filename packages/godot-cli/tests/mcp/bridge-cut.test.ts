@@ -7,7 +7,7 @@ import { afterEach, expect, vi } from 'vitest'
 import { editorProject } from '../support/editor-project.ts'
 import { humanEditor } from '../support/fakes.ts'
 import { inProcess } from '../support/in-process.ts'
-import { withProcfs } from '../support/linux.ts'
+import { withProcfs } from '../support/fixtures.ts'
 
 /** How the fake relay's process ends: killed before it reports, cancelled, or out of memory. */
 type ProcessEnd = 'killed' | 'aborted' | 'over-memory'

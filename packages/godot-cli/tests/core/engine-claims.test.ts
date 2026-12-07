@@ -9,9 +9,8 @@ import { engineCaller } from '../../src/core/engine-admission.ts'
 import { engineClaims, type ClaimBasis } from '../../src/core/engine-limits.ts'
 import { engine } from '../../src/core/environment.ts'
 import { rootContext } from '../support/admissions.ts'
-import { defined, fixture } from '../support/fixtures.ts'
+import { defined, fixture, inNamespace } from '../support/fixtures.ts'
 import { heldGrant } from '../support/held-grant.ts'
-import { inNamespace } from '../support/linux.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
 afterEach(() => {

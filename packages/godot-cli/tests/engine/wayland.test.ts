@@ -2,8 +2,7 @@ import { expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import '../../src/registry.ts'
-import { isolation, useFixtures } from '../support/fixtures.ts'
-import { onLinux } from '../support/linux.ts'
+import { isolation, onLinux, useFixtures } from '../support/fixtures.ts'
 
 // The real engine on a real headless sway: Godot's Wayland driver opens its window on the private
 // display. It skips where no Godot or sway is on PATH; the toolset's check in nix flake check gives
@@ -12,6 +11,7 @@ const missing = [
   ...(isolation ? [] : ['a network namespace']),
   ...[process.env['GODOT'] ?? 'godot', 'sway'].filter((tool) => Bun.which(tool) === null),
 ]
+const withSway = onLinux(missing.length === 0, missing.join(', '))
 const required = process.env['GODOT_DEV_ENGINE_TESTS'] === 'required'
 const fixtures = useFixtures()
 
@@ -32,7 +32,7 @@ it.runIf(required)('the Wayland engine test runs where GODOT_DEV_ENGINE_TESTS re
   expect(missing).toEqual([])
 })
 
-onLinux(missing.length === 0, missing.join(', '))(
+withSway(
   'a software run with display wayland opens a Wayland window at the size it asks for',
   async () => {
     const f = fixtures({ 'project.godot': 'config_version=5\n', 'probe.gd': probe })

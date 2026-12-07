@@ -9,9 +9,8 @@ import { Job } from '../../src/core/jobs.ts'
 import { refreshEditor } from '../../src/editor/editor.ts'
 import { currentImportCache, refreshStaleImports } from '../../src/import/cache-refresh.ts'
 import { editorProject } from '../support/editor-project.ts'
-import { humanEditor, recordedCalls } from '../support/fakes.ts'
+import { humanEditor, recordedCalls, withProcfs } from '../support/fakes.ts'
 import { ageSources, importBase, importedAssets, md5Entry } from '../support/import-fixture.ts'
-import { withProcfs } from '../support/linux.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {

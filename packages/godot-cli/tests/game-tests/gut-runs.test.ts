@@ -10,9 +10,8 @@ import { renderResult } from '../../src/core/render.ts'
 import { stacksHeading } from '../../src/game-tests/run.ts'
 import '../../src/registry.ts'
 import { fakeEngine, loggedEngine } from '../support/fake-engine.ts'
-import { useFixtures, defined } from '../support/fixtures.ts'
+import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
 import { caseNames, passedTests } from '../support/gut-run.ts'
-import { inNamespace } from '../support/linux.ts'
 
 const setup = useFixtures()
 afterEach(() => {

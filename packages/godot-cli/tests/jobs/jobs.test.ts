@@ -6,8 +6,7 @@ import { atomicJson, readJson, inspectJob, alive } from '@benfeather-skills/engi
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { Job } from '../../src/core/jobs.ts'
-import { fixture, defined } from '../support/fixtures.ts'
-import { inNamespace } from '../support/linux.ts'
+import { defined, fixture, inNamespace } from '../support/fixtures.ts'
 
 const tools = resolve(import.meta.dirname, '../../src')
 const cleanup: (() => void)[] = []

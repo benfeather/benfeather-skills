@@ -7,9 +7,8 @@ import { afterEach, expect, vi } from 'vitest'
 
 import { holdGpu, holdTurn } from '../support/admissions.ts'
 import { fakes } from '../support/fakes.ts'
-import { defined, useFixtures } from '../support/fixtures.ts'
+import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
-import { inNamespace } from '../support/linux.ts'
 
 const fixture = useFixtures()
 afterEach(() => {

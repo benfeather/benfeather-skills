@@ -23,6 +23,7 @@ check; exits 1 on any FAIL. --keep builds the fixture in DIR (new or empty) and 
 /** Runs every check and prints the verdict, then each check; returns the exit status. */
 export function selftest(args: readonly string[], json: boolean): number {
   if (args.includes('--help')) {
+    // oxlint-disable-next-line eslint/no-console -- selftest's usage is its output
     console.log(selftestUsage)
     return 0
   }
@@ -39,6 +40,7 @@ export function selftest(args: readonly string[], json: boolean): number {
   } finally {
     tearDown(setup)
   }
+  // oxlint-disable-next-line eslint/no-console -- the verdict is selftest's output
   console.log(json ? tally.json() : tally.text(fixtureNote(setup, engineVersion())))
   return tally.verdict().outcome === 'passed' ? 0 : 1
 }
