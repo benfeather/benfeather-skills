@@ -16,7 +16,7 @@
     "fmt:fix": "oxfmt",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
-    "python": "bun run --filter blender-dev python",
+    "python": "bun run --filter @benfeather/blender-dev python",
     "release": "bash scripts/release_test.sh",
     "skills": "bun packages/skill-lint/src/cli.ts",
     "tarball": "scripts/pack-release.sh 0.0.0 .tmp/release",

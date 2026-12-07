@@ -3,10 +3,11 @@
 
 import { spawn, type SpawnOptions } from 'node:child_process'
 import { closeSync, existsSync, mkdirSync, openSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { dirname } from 'node:path'
 
 import { alive, readJson, scopeSupport, ToolError, type Workspace } from 'engine-runtime'
 
+import { entryPointPath } from './entry-point.ts'
 import type { Session } from './execute.ts'
 import { disown, ownedOn, type OwnedGui } from './gui-owned.ts'
 import type { GuiRequest } from './gui-request.ts'
@@ -29,7 +30,7 @@ export function startSupervisor(
   log: string,
   env: Session['env'],
 ): Supervisor {
-  const worker = [resolve(import.meta.dirname, 'gui-worker.ts'), path]
+  const worker = [entryPointPath('gui-worker'), path]
   mkdirSync(dirname(log), { recursive: true })
   const out = openSync(log, 'a', 0o600)
   const options: SpawnOptions = {
