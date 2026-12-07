@@ -30,7 +30,7 @@ describe('runChecks', () => {
   })
 
   it('runs a check script from the fixture, telling it the worktree and the fixture', async () => {
-    const results = await runChecks(await loadFixture(STUB_GH), '', CONTEXT)
+    const results = await runChecks(await loadFixture(STUB_GH, spawnExec), '', CONTEXT)
     expect(results.every(({ passed }) => passed)).toBe(true)
   })
 })

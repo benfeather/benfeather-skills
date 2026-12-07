@@ -14,12 +14,12 @@ let work = ''
 let fixture: Fixture | undefined
 let graded: GradedFixture | undefined
 
-/** A harness whose grader writes no verdict. */
+/** A harness whose grader writes a verdict that can't be read. */
 const BROKEN_HARNESS = 'broken'
 
-/** Real commands, and fake graders; the broken harness's grader writes no verdict. */
+/** Real commands, and fake graders; the broken harness's grader writes nonsense. */
 const context = fakeGradingContext((harness) =>
-  harness === BROKEN_HARNESS ? fakeGrader(() => undefined) : fakeGrader(),
+  harness === BROKEN_HARNESS ? fakeGrader(() => ({ writes: 'not json' })) : fakeGrader(),
 )
 
 /** The fix, marked as the one the fake grader prefers. */
@@ -139,10 +139,12 @@ describe('gradeFixture', () => {
     expect(summary('fake', 'good-skill').activationRate).toBe(1)
   })
 
-  it('leaves a condition unscored when the grader writes no verdict', () => {
+  it('leaves a condition unscored, with no verdict, when the grader’s verdicts can’t be read', () => {
     expect(summary(BROKEN_HARNESS, 'good-skill').medianScore).toBeNull()
-    expect(cohort(BROKEN_HARNESS).verdicts[0]).toMatchObject({ margin: null, keep: false })
-    expect(cohort(BROKEN_HARNESS).judgements.every(({ better }) => better === null)).toBe(true)
+    expect(cohort(BROKEN_HARNESS).verdicts[0]).toMatchObject({ margin: null, keep: null })
+    for (const judgement of cohort(BROKEN_HARNESS).judgements) {
+      expect(judgement).toMatchObject({ better: null, unreadable: 'malformed' })
+    }
   })
 
   it('writes the scorecard and its report beside the runs', async () => {

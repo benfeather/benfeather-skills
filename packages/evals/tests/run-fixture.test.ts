@@ -103,7 +103,7 @@ describe('runFixture with a fixture that ships stub tools', () => {
   let agentHome = ''
 
   beforeAll(async () => {
-    const fixture = await loadFixture(STUB_GH)
+    const fixture = await loadFixture(STUB_GH, spawnExec)
     const { run } = await runFixture({ ...request!, fixture }, context)
     const { toolCalls } = fakeHarness.parseTranscript(run.transcript, '')
     const text = (tool: string): string => toolCalls.find((call) => call.tool === tool)?.text ?? ''

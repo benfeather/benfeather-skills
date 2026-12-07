@@ -4,6 +4,7 @@ import { join } from 'node:path'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
+import { spawnExec } from '../src/exec.ts'
 import { loadFixture } from '../src/load-fixture.ts'
 import { TASKS } from './harness-fixtures.ts'
 
@@ -22,7 +23,7 @@ afterAll(async () => {
 describe('loadFixture', () => {
   it('reads the task, resolving its repo beside the fixture', async () => {
     const dir = join(TASKS, 'synthetic-greet')
-    const fixture = await loadFixture(dir)
+    const fixture = await loadFixture(dir, spawnExec)
     expect(fixture.name).toBe('synthetic-greet')
     expect(fixture.repo).toBe(join(dir, 'repo.bundle'))
     expect(fixture.commit).toMatch(/^[0-9a-f]{40}$/u)
@@ -34,7 +35,7 @@ describe('loadFixture', () => {
   })
 
   it('reads the pre-registered rubric and keep rule', async () => {
-    const fixture = await loadFixture(join(TASKS, 'synthetic-greet'))
+    const fixture = await loadFixture(join(TASKS, 'synthetic-greet'), spawnExec)
     expect(fixture.rubric.trim()).not.toBe('')
     expect(fixture.keep).toEqual({ baseline: expect.any(String), margin: expect.any(Number) })
   })
@@ -48,15 +49,15 @@ describe('loadFixture', () => {
         writeFile(join(noRubric, file), await readFile(join(dir, file))),
       ),
     )
-    await expect(loadFixture(noRubric)).rejects.toMatchObject({ reason: 'bad-fixture' })
+    await expect(loadFixture(noRubric, spawnExec)).rejects.toMatchObject({ reason: 'bad-fixture' })
   })
 
   it('rejects a fixture without a pinned commit', async () => {
-    await expect(loadFixture(broken)).rejects.toMatchObject({ reason: 'bad-fixture' })
+    await expect(loadFixture(broken, spawnExec)).rejects.toMatchObject({ reason: 'bad-fixture' })
   })
 
   it('rejects a folder with no fixture', async () => {
-    await expect(loadFixture(join(broken, 'missing'))).rejects.toMatchObject({
+    await expect(loadFixture(join(broken, 'missing'), spawnExec)).rejects.toMatchObject({
       reason: 'bad-fixture',
     })
   })

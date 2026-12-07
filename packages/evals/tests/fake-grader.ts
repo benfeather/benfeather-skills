@@ -18,36 +18,59 @@ function change(prompt: string, tag: string): string {
   return prompt.slice(prompt.indexOf(`<${tag}>`), prompt.indexOf(`</${tag}>`))
 }
 
+/** What a fake grader does with one input. */
+export type GraderAct =
+  /** Writes this as its verdict file and exits with `exitCode`, 0 by default. */
+  | { readonly writes: string; readonly exitCode?: number }
+  /** Prints this to stderr and exits 1, writing no verdict. */
+  | { readonly fails: string }
+  /** Sleeps past any timeout a test sets. */
+  | { readonly hangs: true }
+
+/** What Codex printed when its usage limit hit, as the pilot's graders met it. */
+export const USAGE_LIMIT =
+  "ERROR: You've hit your usage limit. Upgrade to Pro or try again at 8:59 PM."
+
 /**
  * Decides like a grader with one taste: the change carrying {@link PREFERRED} is better, and
  * two changes alike in that are tied.
  *
  * @param prompt - The grader's input.
- * @returns The verdict as the grader would write it.
+ * @returns The verdict, written.
  */
-function prefer(prompt: string): string {
+export function prefer(prompt: string): GraderAct {
   const a = change(prompt, 'change-a').includes(PREFERRED)
   const b = change(prompt, 'change-b').includes(PREFERRED)
   const better = a === b ? 'tie' : a ? 'A' : 'B'
-  return JSON.stringify({ better, reason: 'fake' })
+  return { writes: JSON.stringify({ better, reason: 'fake' }) }
 }
 
 /**
- * A grader whose agent is a shell script writing the verdict `decide` returns.
+ * The command a fake grader runs for an act.
  *
- * @param decide - Turns the grader's input into the verdict file's text, or undefined to write none.
+ * @param act - What it does.
+ * @returns The command line.
+ */
+function actCommand(act: GraderAct): readonly string[] {
+  if ('writes' in act) {
+    const script = 'printf %s "$1" > verdict.json; exit "$2"'
+    return ['sh', '-c', script, 'grader', act.writes, String(act.exitCode ?? 0)]
+  }
+  if ('fails' in act) return ['sh', '-c', 'printf %s "$1" >&2; exit 1', 'grader', act.fails]
+  return ['sh', '-c', 'exec sleep 30']
+}
+
+/**
+ * A grader whose agent is a shell script doing what `decide` says.
+ *
+ * @param decide - Turns the grader's input into what it does.
  * @returns The grader's harness.
  */
-export function fakeGrader(decide: (prompt: string) => string | undefined = prefer): Harness {
+export function fakeGrader(decide: (prompt: string) => GraderAct = prefer): Harness {
   return {
     ...fakeHarness,
     name: 'fake-grader',
-    command: ({ prompt }) => {
-      const verdict = decide(prompt)
-      return verdict === undefined
-        ? ['true']
-        : ['sh', '-c', 'printf %s "$1" > verdict.json', 'grader', verdict]
-    },
+    command: ({ prompt }) => actCommand(decide(prompt)),
     parseTranscript: () => ({ ...EMPTY_TRANSCRIPT, completed: true }),
   }
 }
@@ -56,15 +79,18 @@ export function fakeGrader(decide: (prompt: string) => string | undefined = pref
  * A grading context of real commands, a fixed clock, the fake harness's credential, and fake graders.
  *
  * @param graderFor - Picks a harness's grader; the preferring fake grader by default.
+ * @param graderTimeoutMs - How long a grader may run.
  * @returns The context.
  */
 export function fakeGradingContext(
   graderFor: (harness: string) => Harness = () => fakeGrader(),
+  graderTimeoutMs = 10_000,
 ): GradingContext {
   return {
     exec: spawnExec,
     now: () => new Date('2026-12-07T01:02:03.004Z'),
     parentEnv: { PATH: Bun.env['PATH'], FAKE_TOKEN: 'token' },
     graderFor,
+    graderTimeoutMs,
   }
 }

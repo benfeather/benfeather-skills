@@ -1,3 +1,4 @@
+import type { Unreadable } from './judge.ts'
 import type { Cohort, ConditionSummary, KeepVerdict, Scorecard } from './scorecard.ts'
 
 /** What a table shows for a value that does not apply. */
@@ -51,8 +52,10 @@ function row(summary: ConditionSummary): string {
  * @returns A Markdown list item.
  */
 function verdictLine(verdict: KeepVerdict): string {
-  const margin = verdict.margin === null ? 'unscored' : `margin ${score(verdict.margin)}`
-  return `- ${verdict.condition}: **${verdict.keep ? 'keep' : 'cut'}** (${margin} over ${verdict.baseline})`
+  if (verdict.keep === null) {
+    return `- ${verdict.condition}: **no verdict**: ${verdict.withheld}`
+  }
+  return `- ${verdict.condition}: **${verdict.keep ? 'keep' : 'cut'}** (margin ${score(verdict.margin)} over ${verdict.baseline})`
 }
 
 /**
@@ -62,7 +65,9 @@ function verdictLine(verdict: KeepVerdict): string {
  * @returns Markdown.
  */
 function section(cohort: Cohort): string {
-  const unreadable = cohort.judgements.filter(({ better }) => better === null).length
+  const count = (unreadable: Unreadable): number =>
+    cohort.judgements.filter((each) => each.better === null && each.unreadable === unreadable)
+      .length
   return [
     `## ${cohort.harness} ${cohort.model} (${cohort.effort}), graded by ${cohort.grader}`,
     '',
@@ -71,7 +76,7 @@ function section(cohort: Cohort): string {
     ...cohort.conditions.map(row),
     '',
     ...cohort.verdicts.map(verdictLine),
-    `- ${cohort.judgements.length} pairwise judgements, ${unreadable} unreadable`,
+    `- ${cohort.judgements.length} pairwise judgements: ${count('failed')} failed (the grader gave no verdict), ${count('malformed')} malformed`,
   ].join('\n')
 }
 

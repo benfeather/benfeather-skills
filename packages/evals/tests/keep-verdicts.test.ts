@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import { type ConditionSummary, keepVerdicts } from '../src/scorecard.ts'
+import { type ConditionSummary, keepVerdicts, MIN_READABLE_SHARE } from '../src/scorecard.ts'
 
 const RULE = { baseline: 'none', margin: 0.2 }
+
+/** A condition's judgements, as in a cohort of 3 conditions of 3 runs. */
+const JUDGEMENTS = 36
+
+/** The most readable judgements a condition can have and still fall short. */
+const SHORT = Math.ceil(JUDGEMENTS * MIN_READABLE_SHARE) - 1
 
 /**
  * A condition's summary with the fields the keep rule reads.
@@ -10,12 +16,14 @@ const RULE = { baseline: 'none', margin: 0.2 }
  * @param condition - The condition.
  * @param medianScore - Its median grader score.
  * @param checkPassRate - Its check pass rate.
+ * @param readable - How many of its judgements gave a verdict; all by default.
  * @returns The summary.
  */
 function summary(
   condition: string,
   medianScore: number | null,
   checkPassRate: number | null,
+  readable = JUDGEMENTS,
 ): ConditionSummary {
   return {
     condition,
@@ -28,6 +36,7 @@ function summary(
     medianTurns: 1,
     medianTokens: { input: 1, output: 1 },
     activationRate: null,
+    judgements: { readable, total: JUDGEMENTS },
   }
 }
 
@@ -53,9 +62,24 @@ describe('keepVerdicts', () => {
     expect(verdict?.keep).toBe(true)
   })
 
-  it('cuts a skill when the baseline went unscored', () => {
-    const [verdict] = keepVerdicts([summary('none', null, 1), summary('mine', 1, 1)], RULE)
-    expect(verdict).toMatchObject({ margin: null, keep: false })
+  it('gives no verdict when the baseline went unscored', () => {
+    const [verdict] = keepVerdicts([summary('none', null, 1, 0), summary('mine', 1, 1)], RULE)
+    expect(verdict).toMatchObject({ margin: null, keep: null })
+  })
+
+  it('gives no verdict, naming the shortfall, when too few of a skill’s judgements are readable', () => {
+    const [verdict] = keepVerdicts([summary('none', 0, 1), summary('mine', 1, 1, SHORT)], RULE)
+    expect(verdict).toMatchObject({ keep: null, withheld: expect.stringContaining('mine') })
+  })
+
+  it('gives no verdict when too few of the baseline’s judgements are readable', () => {
+    const [verdict] = keepVerdicts([summary('none', 0, 1, SHORT), summary('mine', 1, 1)], RULE)
+    expect(verdict).toMatchObject({ keep: null, withheld: expect.stringContaining('none') })
+  })
+
+  it('judges a skill when a few of its judgements are unreadable', () => {
+    const [verdict] = keepVerdicts([summary('none', 0, 1), summary('mine', 1, 1, SHORT + 1)], RULE)
+    expect(verdict?.keep).toBe(true)
   })
 
   it('gives no verdict when the baseline did not run', () => {

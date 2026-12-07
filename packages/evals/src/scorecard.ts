@@ -1,4 +1,4 @@
-import type { Better } from './judge.ts'
+import type { Better, Verdict } from './judge.ts'
 import type { KeepRule } from './keep-rule.ts'
 import type { StoredRun } from './read-runs.ts'
 import type { CheckResult } from './run-checks.ts'
@@ -12,14 +12,12 @@ export const SCORECARD_FILES = {
 } as const
 
 /** One pairwise verdict: run `a` shown as change A, run `b` as change B. */
-export interface Judgement {
+export type Judgement = {
   readonly a: string
   readonly b: string
-  readonly better: Better
-  readonly reason: string
   /** The grader's whole input, kept so anyone can check what it saw. */
   readonly input: string
-}
+} & Verdict
 
 /** One run's check results, in the fixture's order. */
 export interface RunChecks {
@@ -47,16 +45,38 @@ export interface ConditionSummary {
   readonly medianTokens: { readonly input: number; readonly output: number }
   /** The share of runs that opened a skill file, or null when the condition has no skills. */
   readonly activationRate: number | null
+  /** The judgements of this condition's runs: how many were asked, and how many gave a verdict. */
+  readonly judgements: { readonly readable: number; readonly total: number }
 }
 
-/** Whether a condition's skills are kept, by the fixture's keep rule. */
-export interface KeepVerdict {
+/**
+ * The share of a condition's judgements, and of its baseline's, that must give a verdict before
+ * the keep rule is applied. The pilot's healthy scorecards lost 1 judgement in 108; the one a
+ * usage limit hit kept 5 and 11 of 54. A condition of 3 runs in a cohort of 3 conditions has 36
+ * judgements, so this allows 3 unreadable, several times the healthy rate, and refuses scraps.
+ */
+export const MIN_READABLE_SHARE = 0.9
+
+/**
+ * Whether a condition's skills are kept, by the fixture's keep rule; or no verdict, when too
+ * few of its or its baseline's judgements could be read.
+ */
+export type KeepVerdict = {
   readonly condition: string
   readonly baseline: string
-  /** The condition's median score less the baseline's, or null when either is unscored. */
-  readonly margin: number | null
-  readonly keep: boolean
-}
+} & (
+  | {
+      /** The condition's median score less the baseline's. */
+      readonly margin: number
+      readonly keep: boolean
+    }
+  | {
+      readonly margin: null
+      readonly keep: null
+      /** Why there is no verdict: whose judgements fell short, and by how much. */
+      readonly withheld: string
+    }
+)
 
 /** The runs of one harness, model and effort, graded against each other. */
 export interface Cohort {
@@ -151,6 +171,7 @@ export function summarise(
   judgements: readonly Judgement[],
 ): ConditionSummary[] {
   const points = pointsByRun(judgements)
+  const conditionOf = new Map(runs.map(({ run }) => [run.id, run.record.condition]))
   const byCondition = Map.groupBy(runs, ({ run }) => run.record.condition)
   return [...byCondition].map(([condition, group]) => {
     const scores = group.flatMap(({ run }) => {
@@ -178,13 +199,55 @@ export function summarise(
         output: median(records.map(({ tokens }) => tokens.output)),
       },
       activationRate: share(withSkills, ({ run }) => run.activations > 0),
+      judgements: countReadable(
+        judgements.filter(
+          ({ a, b }) => conditionOf.get(a) === condition || conditionOf.get(b) === condition,
+        ),
+      ),
     }
   })
 }
 
 /**
+ * Counts judgements, and those that gave a verdict.
+ *
+ * @param judgements - The judgements.
+ * @returns How many there are, and how many are readable.
+ */
+function countReadable(judgements: readonly Judgement[]): ConditionSummary['judgements'] {
+  const readable = judgements.filter(({ better }) => better !== null).length
+  return { readable, total: judgements.length }
+}
+
+/**
+ * Tells whether enough of a condition's judgements gave a verdict to judge it by.
+ *
+ * @param summary - The condition's summary.
+ * @returns True when its readable share reaches {@link MIN_READABLE_SHARE}.
+ */
+function readableEnough(summary: ConditionSummary): boolean {
+  const { judgements } = summary
+  return judgements.total > 0 && judgements.readable / judgements.total >= MIN_READABLE_SHARE
+}
+
+/**
+ * Says why a verdict is withheld.
+ *
+ * @param short - The summaries with too few readable judgements.
+ * @returns The reason.
+ */
+function withheldReason(short: readonly ConditionSummary[]): string {
+  const counts = short.map(
+    ({ condition, judgements }) => `${condition} ${judgements.readable} of ${judgements.total}`,
+  )
+  return `too few readable judgements (${counts.join(', ')}); needs ${MIN_READABLE_SHARE * 100}%`
+}
+
+/**
  * Applies the keep rule to each condition but the baseline: kept when it passes at least as
- * large a share of checks as the baseline and its median score beats the baseline's by the margin.
+ * large a share of checks as the baseline and its median score beats the baseline's by the
+ * margin. No verdict is given when fewer than {@link MIN_READABLE_SHARE} of its or the
+ * baseline's judgements could be read.
  *
  * @param conditions - A cohort's summaries.
  * @param rule - The fixture's keep rule.
@@ -198,17 +261,20 @@ export function keepVerdicts(
   if (baseline === undefined) return []
   return conditions
     .filter((summary) => summary !== baseline)
-    .map((summary) => {
-      const margin =
-        summary.medianScore === null || baseline.medianScore === null
-          ? null
-          : summary.medianScore - baseline.medianScore
+    .map((summary): KeepVerdict => {
+      const { condition } = summary
+      const short = [summary, baseline].filter((each) => !readableEnough(each))
+      if (short.length > 0 || summary.medianScore === null || baseline.medianScore === null) {
+        const withheld = withheldReason(short)
+        return { condition, baseline: rule.baseline, margin: null, keep: null, withheld }
+      }
+      const margin = summary.medianScore - baseline.medianScore
       const checksHold = (summary.checkPassRate ?? 0) >= (baseline.checkPassRate ?? 0)
       return {
-        condition: summary.condition,
+        condition,
         baseline: rule.baseline,
         margin,
-        keep: margin !== null && checksHold && margin >= rule.margin,
+        keep: checksHold && margin >= rule.margin,
       }
     })
 }

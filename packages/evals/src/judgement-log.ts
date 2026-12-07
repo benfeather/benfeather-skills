@@ -1,0 +1,107 @@
+import { createHash } from 'node:crypto'
+import { appendFile, readFile } from 'node:fs/promises'
+
+import { z } from 'zod'
+
+import type { Verdict } from './judge.ts'
+import { parseJsonLines } from './transcript.ts'
+
+/** The judgement log's file, beside a fixture's run folders. */
+export const JUDGEMENT_LOG_FILE = 'judgements.jsonl'
+
+/** What a judgement was asked: who graded which runs, as changes A and B, on what input. */
+export interface JudgementKey {
+  /** The grader's harness and model. */
+  readonly grader: string
+  readonly a: string
+  readonly b: string
+  /** The grader's whole input. */
+  readonly input: string
+}
+
+/**
+ * Every judgement a fixture's grading has asked for, kept as it is made, so grading that stops
+ * resumes where it left off.
+ */
+export interface JudgementLog {
+  /** The log's file. */
+  readonly file: string
+  /**
+   * Finds a verdict to reuse: one recorded under the same registration, for the same key, that
+   * didn't fail. A failed judgement is asked again.
+   */
+  recall(key: JudgementKey): Verdict | undefined
+  /** Appends a judgement, failed or not. */
+  record(key: JudgementKey, verdict: Verdict): Promise<void>
+}
+
+const VERDICT_SCHEMA = z.union([
+  z.object({ better: z.enum(['A', 'B', 'tie']), reason: z.string() }),
+  z.object({
+    better: z.null(),
+    unreadable: z.enum(['failed', 'malformed']),
+    reason: z.string(),
+  }),
+])
+
+const ENTRY_SCHEMA = z.object({
+  registration: z.string(),
+  grader: z.string(),
+  a: z.string(),
+  b: z.string(),
+  inputDigest: z.string(),
+  verdict: VERDICT_SCHEMA,
+})
+
+/** A judgement's key as the log records it: its input as a digest. */
+type LoggedKey = Omit<JudgementKey, 'input'> & { readonly inputDigest: string }
+
+/**
+ * Digests a key's input, as the log records it.
+ *
+ * @param key - The key.
+ * @returns The key with its input digested.
+ */
+function logged(key: JudgementKey): LoggedKey {
+  const { grader, a, b, input } = key
+  return { grader, a, b, inputDigest: createHash('sha256').update(input).digest('hex') }
+}
+
+/**
+ * Identifies a judgement.
+ *
+ * @param key - Its key, as the log records it.
+ * @returns A string unique to the key.
+ */
+function identify(key: LoggedKey): string {
+  return JSON.stringify([key.grader, key.a, key.b, key.inputDigest])
+}
+
+/**
+ * Opens a fixture's judgement log, reading what it holds; a missing file holds nothing, and a
+ * line cut short by a crash is skipped.
+ *
+ * @param file - The log's file.
+ * @param registration - The fixture's registration digest; entries under any other are ignored.
+ * @returns The log.
+ */
+export async function openJudgementLog(file: string, registration: string): Promise<JudgementLog> {
+  const text = await readFile(file, 'utf8').catch(() => '')
+  const reusable = new Map<string, Verdict>()
+  for (const line of parseJsonLines(text)) {
+    const entry = ENTRY_SCHEMA.safeParse(line)
+    if (!entry.success || entry.data.registration !== registration) continue
+    const { verdict } = entry.data
+    if (verdict.better !== null || verdict.unreadable !== 'failed') {
+      reusable.set(identify(entry.data), verdict)
+    }
+  }
+  return {
+    file,
+    recall: (key) => reusable.get(identify(logged(key))),
+    record: async (key, verdict) => {
+      const entry = { registration, ...logged(key), verdict }
+      await appendFile(file, `${JSON.stringify(entry)}\n`)
+    },
+  }
+}
