@@ -235,7 +235,6 @@ export class Job {
    * @param removeOriginal - Removes the original checkout.
    * @param adoption - The tool's fields saying where the job came from.
    */
-  // fallow-ignore-next-line unused-class-member -- godot-cli's Job calls it; godot-cli joins this workspace in M3 (#42)
   followCopy(
     directory: string,
     removeOriginal: () => void,
