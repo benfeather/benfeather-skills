@@ -17,3 +17,5 @@ Worktree `.agents/worktrees/89-rename-godot-cli`, branch `89-rename-godot-cli`, 
 - hook-commands test's Dotfiles path `bun tools/godot-dev/src/cli.ts` → `bun packages/godot-cli/src/cli.ts`.
 
 ## Checkpoints
+
+Done: rename committed; fmt, lint, typecheck, python, gdscript (in nix shell gdtoolkit_4) green. Next: godot-cli tests, full gate. Tried and failed: none.
