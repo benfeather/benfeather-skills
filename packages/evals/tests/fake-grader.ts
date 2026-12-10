@@ -1,5 +1,9 @@
-import { spawnExec } from '../src/exec.ts'
+import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
+import { type Exec, type ExecResult, spawnExec } from '../src/exec.ts'
 import type { GradingContext } from '../src/grade-cohort.ts'
+import { VERDICT_FILE } from '../src/grader-input.ts'
 import type { Harness } from '../src/harness.ts'
 import { EMPTY_TRANSCRIPT } from '../src/transcript.ts'
 import { fakeHarness } from './fake-harness.ts'
@@ -45,6 +49,13 @@ export function prefer(prompt: string): GraderAct {
   return { writes: JSON.stringify({ better, reason: 'fake' }) }
 }
 
+/** The script a fake grader's shell runs for each kind of act; its arguments follow `$0`. */
+const ACT_SCRIPTS = {
+  writes: `printf %s "$1" > ${VERDICT_FILE}; exit "$2"`,
+  fails: 'printf %s "$1" >&2; exit 1',
+  hangs: 'exec sleep 30',
+} as const
+
 /**
  * The command a fake grader runs for an act.
  *
@@ -53,11 +64,53 @@ export function prefer(prompt: string): GraderAct {
  */
 function actCommand(act: GraderAct): readonly string[] {
   if ('writes' in act) {
-    const script = 'printf %s "$1" > verdict.json; exit "$2"'
-    return ['sh', '-c', script, 'grader', act.writes, String(act.exitCode ?? 0)]
+    return ['sh', '-c', ACT_SCRIPTS.writes, 'grader', act.writes, String(act.exitCode ?? 0)]
   }
-  if ('fails' in act) return ['sh', '-c', 'printf %s "$1" >&2; exit 1', 'grader', act.fails]
-  return ['sh', '-c', 'exec sleep 30']
+  if ('fails' in act) return ['sh', '-c', ACT_SCRIPTS.fails, 'grader', act.fails]
+  return ['sh', '-c', ACT_SCRIPTS.hangs]
+}
+
+/**
+ * Reads back the act a fake grader's command line carries.
+ *
+ * @param command - A command line.
+ * @returns The act, or `undefined` when the command is no fake grader's.
+ */
+function actOf(command: readonly string[]): GraderAct | undefined {
+  const [program, flag, script, , first = '', second] = command
+  if (program !== 'sh' || flag !== '-c') return undefined
+  if (script === ACT_SCRIPTS.writes) return { writes: first, exitCode: Number(second) }
+  if (script === ACT_SCRIPTS.fails) return { fails: first }
+  if (script === ACT_SCRIPTS.hangs) return { hangs: true }
+  return undefined
+}
+
+/** What a command that a timeout killed leaves behind: SIGTERM's exit status, and no output. */
+const TIMED_OUT: ExecResult = { exitCode: 143, stdout: '', stderr: '' }
+
+/** What a command that did nothing and succeeded leaves behind. */
+const SUCCEEDED: ExecResult = { exitCode: 0, stdout: '', stderr: '' }
+
+/**
+ * Commands for grading without spawning a process: a fake grader's act is done in process,
+ * and git and the fixture's checks succeed without touching the disk, as they do for a run of
+ * the greet fixture that applied its fix. A hang returns at once with a timeout's exit status.
+ *
+ * @param command - The program and its arguments.
+ * @param options - The folder a grader writes its verdict in.
+ * @returns The outcome.
+ * @throws Error when the command is neither git, `sh -c` nor a fake grader's.
+ */
+export const inProcessExec: Exec = async (command, options = {}) => {
+  const act = actOf(command)
+  if (act === undefined) {
+    if (command[0] === 'git' || (command[0] === 'sh' && command[1] === '-c')) return SUCCEEDED
+    throw new Error(`no in-process stand-in for: ${command.join(' ')}`)
+  }
+  if ('hangs' in act) return TIMED_OUT
+  if ('fails' in act) return { exitCode: 1, stdout: '', stderr: act.fails }
+  await writeFile(join(options.cwd ?? '.', VERDICT_FILE), act.writes)
+  return { ...SUCCEEDED, exitCode: act.exitCode ?? 0 }
 }
 
 /**
@@ -76,18 +129,20 @@ export function fakeGrader(decide: (prompt: string) => GraderAct = prefer): Harn
 }
 
 /**
- * A grading context of real commands, a fixed clock, the fake harness's credential, and fake graders.
+ * A grading context of a fixed clock, the fake harness's credential, and fake graders.
  *
  * @param graderFor - Picks a harness's grader; the preferring fake grader by default.
  * @param graderTimeoutMs - How long a grader may run.
+ * @param exec - Runs commands; real processes by default, {@link inProcessExec} for none.
  * @returns The context.
  */
 export function fakeGradingContext(
   graderFor: (harness: string) => Harness = () => fakeGrader(),
   graderTimeoutMs = 10_000,
+  exec: Exec = spawnExec,
 ): GradingContext {
   return {
-    exec: spawnExec,
+    exec,
     now: () => new Date('2026-12-07T01:02:03.004Z'),
     parentEnv: { PATH: Bun.env['PATH'], FAKE_TOKEN: 'token' },
     graderFor,

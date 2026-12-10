@@ -44,6 +44,7 @@ afterEach(() => {
   admission.refused = undefined
   delete process.env['GODOT']
   delete process.env['ENGINE_RUNTIME_SLOTS']
+  delete process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB']
   delete process.env['CHECK_TEST_LIMIT']
 })
 
@@ -64,6 +65,8 @@ function wideRun(count: number, shards: number, extra: Readonly<Record<string, s
   process.env['GODOT'] = fakeEngine(f.ws.root)
   f.write('godot-cli.json', JSON.stringify({ version: 1, devShell: 'none', tests: { shards } }))
   process.env['ENGINE_RUNTIME_SLOTS'] = '4'
+  // Room for every shard's memory claim on any machine, so slots and the profile bound the count.
+  process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '64'
   return f
 }
 

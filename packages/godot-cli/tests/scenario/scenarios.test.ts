@@ -273,6 +273,8 @@ inNamespace(
     chmodSync(engine, 0o755)
     process.env['GODOT'] = engine
     process.env['ENGINE_RUNTIME_SLOTS'] = '2'
+    // Room for every copy's memory claim on any machine, so the slots alone cap the run.
+    process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '64'
     try {
       // A host, an early peer and a client: three copies on a pool of two.
       const running = execute('scenario run', { names: ['.tmp/draft.gd'], early: 1 }, f.ws.root)
@@ -290,6 +292,7 @@ inNamespace(
     } finally {
       delete process.env['GODOT']
       delete process.env['ENGINE_RUNTIME_SLOTS']
+      delete process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB']
     }
   },
 )
