@@ -6,7 +6,8 @@
 #           [--ci-timeout <seconds>] [--no-ci]
 #
 # In order: bring the base into the branch in its worktree (a merge, or a rebase with --rebase), and
-# pin the commit that comes of it and the base's tip; run --check there on that commit; push the
+# pin the commit that comes of it and the base's tip; run the frozen install of each lockfile (Bun,
+# npm, pnpm) that the base changed, in its folder; run --check there on that commit; push the
 # branch; open its PR, or reuse the open one; wait for every check on the pinned commit to pass
 # (--ci-timeout, 1800 by default; --no-ci skips it, for a repository without CI); push the pinned
 # commit to the remote base, leased on the remote tip it fetched; fast-forward the base's checkout to it; run --after-land there; close
@@ -143,6 +144,7 @@ refuse_bring() {
 out=$(mktemp)
 trap 'rm -f "$out"' EXIT
 base_tip=$(tip "$base")
+before=$(git -C "$wt" rev-parse HEAD)
 if ! git -C "$wt" merge-base --is-ancestor "$base_tip" HEAD; then
   bring=(merge -q --no-edit -m "Merge branch '$base' into $branch" "$base_tip")
   ((rebase == 0)) || bring=(rebase -q "$base_tip")
@@ -155,7 +157,29 @@ git -C "$wt" merge-base --is-ancestor "$base_tip" "$checked" ||
   die UNCHECKED_HEAD "$branch's HEAD ${checked:0:9} lacks $base's tip ${base_tip:0:9}: land again"
 export LAND_BRANCH=$branch LAND_BASE=$base LAND_COMMIT=$checked LAND_FROM=$base_tip
 
-# ---- 2. Check the pinned commit ----
+# ---- 2. Install the dependencies of each lockfile the base changed ----
+
+# The branch before the base came in: its HEAD before this landing, or that HEAD's first parent
+# when it is a merge, as a hand-resolved MERGE_CONFLICT or a landing refused after its merge leaves it.
+own=$before
+if git -C "$wt" rev-parse -q --verify "$before^2" >/dev/null; then own=$(git -C "$wt" rev-parse "$before^1"); fi
+changed=$(git -C "$wt" diff --name-only --diff-filter=d "$own" "$checked")
+while IFS= read -r lockfile; do
+  case ${lockfile##*/} in
+  bun.lock | bun.lockb) install=(bun install --frozen-lockfile) ;;
+  package-lock.json) install=(npm ci) ;;
+  pnpm-lock.yaml) install=(pnpm install --frozen-lockfile) ;;
+  *) continue ;;
+  esac
+  dir=$(dirname "$lockfile")
+  say "$lockfile changed: ${install[*]} in $dir"
+  if ! (cd "$wt/$dir" && "${install[@]}") >"$out" 2>&1; then
+    tail -n 20 "$out" | sed 's/^/  | /' >&2
+    die INSTALL_FAILED "${install[*]} failed in $wt/$dir after bringing $base in: fix the cause its last lines above name (a lockfile out of step with its manifests needs a fresh install, committed), then land again"
+  fi
+done <<<"$changed"
+
+# ---- 3. Check the pinned commit ----
 
 if [[ -n $check ]]; then
   say "check: $check"
@@ -172,14 +196,14 @@ fi
 [[ -z $(git -C "$wt" status --porcelain) ]] ||
   die DIRTY "the check left changes in $wt, which the commit lacks: commit or remove them, then land again"
 
-# ---- 3. Push the branch (the project's pre-push hook is its gate there) ----
+# ---- 4. Push the branch (the project's pre-push hook is its gate there) ----
 
 push_flags=()
 ((rebase == 0)) || push_flags=("--force-with-lease=refs/heads/$branch:$remote_branch")
 git -C "$wt" push -q "${push_flags[@]}" "$remote" "$checked:refs/heads/$branch" ||
   die PUSH_FAILED "the push of $branch failed: read its output above, fix in $wt, then land again"
 
-# ---- 4. Open the PR, or reuse the open one, its body closing each --closes issue ----
+# ---- 5. Open the PR, or reuse the open one, its body closing each --closes issue ----
 
 # The body given, with a `Closes #n` line for each --closes issue it doesn't close already.
 with_closes() {
@@ -216,7 +240,7 @@ else
   fi
 fi
 
-# ---- 5. Wait for the PR's CI on the pinned commit ----
+# ---- 6. Wait for the PR's CI on the pinned commit ----
 
 # Every check on the pinned commit, one `<bucket>\t<name>` line each, the bucket pass, fail or
 # pending: GitHub's check runs (the latest of each name) and commit statuses (the latest of each
@@ -253,7 +277,7 @@ if ((ci)); then
   done
 fi
 
-# ---- 6. Publish the checked commit on the remote base, leased on the tip fetched ----
+# ---- 7. Publish the checked commit on the remote base, leased on the tip fetched ----
 
 [[ $(tip "$base") == "$base_tip" ]] ||
   die TARGET_MOVED "$base moved past ${base_tip:0:9} after the check; nothing landed. Land again: it brings the new tip in and checks again"
@@ -265,7 +289,7 @@ git -C "$main" push -q "--force-with-lease=refs/heads/$base:$remote_tip" "$remot
   die BASE_PUSH_FAILED "pushing ${checked:0:9} to $remote/$base failed ($remote moved past ${remote_tip:0:9}, or the hook refused); nothing landed: fetch, then land again"
 say "pushed ${checked:0:9} to $remote/$base"
 
-# ---- 7. Close the issues GitHub won't ----
+# ---- 8. Close the issues GitHub won't ----
 
 if [[ $base != "$default" ]]; then
   for n in "${closes[@]}"; do
@@ -281,7 +305,7 @@ if [[ $base != "$default" ]]; then
   done
 fi
 
-# ---- 8. Bring the base's checkout up to the landed commit ----
+# ---- 9. Bring the base's checkout up to the landed commit ----
 
 if [[ -n $base_wt ]]; then
   git -C "$base_wt" merge -q --ff-only "$checked" ||
@@ -296,7 +320,7 @@ else
   [[ -z $after_land ]] || warn "$base has no checkout, so --after-land didn't run"
 fi
 
-# ---- 9. Clean up, keeping work newer than the landed commit: a failure here warns ----
+# ---- 10. Clean up, keeping work newer than the landed commit: a failure here warns ----
 
 moved() { [[ $(tip "$branch") != "$checked" ]]; }
 moved_warning="$branch moved past the landed ${checked:0:9}: kept $wt and $branch with the newer work; land it again or remove them"

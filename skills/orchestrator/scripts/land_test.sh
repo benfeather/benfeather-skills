@@ -2,9 +2,10 @@
 # land_test.sh: land.sh's refusals when bringing the base in fails, a conflict told apart from a
 # git hook refusing the merge or rebase, and the state each leaves the worktree in; and its wait for
 # the PR's CI on the pinned commit: passing, failing, pending past --ci-timeout, no checks at all,
-# and skipped with --no-ci. Offline: the remote is a local bare repository, a stub `gh` names
-# another default branch and an open PR and serves each case's checks, and a stub `sleep` returns
-# at once, logging each wait.
+# and skipped with --no-ci; and the frozen install of each lockfile the base changed, before the
+# check. Offline: the remote is a local bare repository, a stub `gh` names another default branch
+# and an open PR and serves each case's checks, a stub `sleep` returns at once, logging each wait,
+# and stub `bun`, `npm` and `pnpm` log each install and copy the lockfile into node_modules.
 #
 #   bash land_test.sh
 set -euo pipefail
@@ -40,7 +41,21 @@ esac
 STUB
 # shellcheck disable=SC2016 # the stub expands them, not this script
 printf '#!/bin/sh\necho "$1" >>"$GH_CI/slept"\n' >"$tmp/bin/sleep"
-chmod +x "$tmp/bin/gh" "$tmp/bin/sleep"
+# Fails when $GH_CI/install-fails exists, as a frozen install of a stale lockfile does.
+cat >"$tmp/bin/bun" <<'STUB'
+#!/usr/bin/env bash
+set -euo pipefail
+dir=${PWD#"$WT"}
+dir=${dir#/}
+echo "${0##*/} $* in ${dir:-.}" >>"$GH_CI/installed"
+[[ ! -e $GH_CI/install-fails ]] || { echo "lockfile had changes, but lockfile is frozen"; exit 1; }
+declare -A lock=([bun]=bun.lock [npm]=package-lock.json [pnpm]=pnpm-lock.yaml)
+mkdir -p node_modules
+cp "${lock[${0##*/}]}" node_modules/.lock
+STUB
+ln -s bun "$tmp/bin/npm"
+ln -s bun "$tmp/bin/pnpm"
+chmod +x "$tmp/bin/gh" "$tmp/bin/sleep" "$tmp/bin/bun"
 export PATH="$tmp/bin:$PATH" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 failures=0 shown=''
@@ -54,7 +69,8 @@ setup() {
   main=$dir/main wt=$dir/wt
   git init -q -b master "$main"
   git -C "$main" remote add origin "$dir/remote.git"
-  echo base >"$main/f" && git -C "$main" add f && git -C "$main" commit -qm base
+  echo base >"$main/f" && echo node_modules/ >"$main/.gitignore"
+  git -C "$main" add f .gitignore && git -C "$main" commit -qm base
   git -C "$main" worktree add -q -b task "$wt"
   echo task >"$wt/$shared" && git -C "$wt" add . && git -C "$wt" commit -qm task
   echo master >"$main/f" && git -C "$main" commit -qam master
@@ -62,10 +78,26 @@ setup() {
   task_tip=$(git -C "$wt" rev-parse HEAD)
   remote=$dir/remote.git
   remote_master=$(git -C "$remote" rev-parse master)
-  export GH_CI=$dir/ci
+  export GH_CI=$dir/ci WT=$wt
   mkdir "$GH_CI"
   checks check-runs '[]'
   checks status '[]'
+}
+
+# Adds each lockfile path on master, pushed, as #103's master gained a workspace package.
+base_locks() {
+  local path
+  for path; do
+    mkdir -p "$main/$(dirname "$path")"
+    echo "$case" >"$main/$path"
+    git -C "$main" add "$path"
+  done
+  git -C "$main" commit -qm locks
+  git -C "$main" push -q origin master
+  remote_master=$(git -C "$remote" rev-parse master)
+}
+expect_installs() {
+  [[ $(paste -sd ';' - 2>/dev/null <"$GH_CI/installed") == "$1" ]] || fail "the installs weren't \"$1\""
 }
 
 # Serves the JSON array $2 as the check runs, or statuses, in $GH_CI/$1.json (check-runs2: the
@@ -91,18 +123,19 @@ land_refuses() {
   fi
 }
 
-# Lands the task branch, keeping what it printed in $out; land.sh must land it.
+# Lands the task branch, keeping what it printed in $out; land.sh must land it, merged or rebased.
 lands() {
   out=$(cd "$main" && bash "$land" task --into master "$@" 2>&1) || fail "land.sh $* refused"
   grep -q '^landed ' <<<"$out" || fail "no landed line"
-  git -C "$remote" merge-base --is-ancestor "$task_tip" master || fail "the remote master lacks the task"
+  ! git -C "$main" cherry "$(git -C "$remote" rev-parse master)" "$task_tip" | grep -q '^+' ||
+    fail "the remote master lacks the task"
 }
 expect_unlanded() {
   [[ $(git -C "$remote" rev-parse master) == "$remote_master" ]] || fail "the remote master moved"
   [[ -d $wt ]] || fail "the worktree was removed"
 }
 expect_waits() {
-  [[ $(paste -sd ' ' - <"$GH_CI/slept" 2>/dev/null) == "$1" ]] || fail "the waits weren't \"$1\""
+  [[ $(paste -sd ' ' - 2>/dev/null <"$GH_CI/slept") == "$1" ]] || fail "the waits weren't \"$1\""
 }
 
 # Reports a failed expectation, with land.sh's output once per case.
@@ -129,6 +162,7 @@ land_refuses --check 'echo "checked $LAND_COMMIT"; false'
 expect_code CHECK_FAILED
 expect_output "checked $(git -C "$wt" rev-parse HEAD)"
 git -C "$wt" merge-base --is-ancestor master HEAD || fail "master wasn't merged in"
+expect_installs ''
 
 case='merge conflict'
 setup merge-conflict conflict
@@ -197,6 +231,38 @@ case='--no-ci'
 setup ci-skipped clean
 lands --no-ci
 [[ ! -e $GH_CI/reads ]] || fail "it read the checks"
+
+# #103: merging master changed bun.lock, so the check ran on the dependencies installed before.
+case='lockfile merged'
+setup lock-merge clean
+base_locks bun.lock web/package-lock.json app/pnpm-lock.yaml
+lands --no-ci --check 'cmp bun.lock node_modules/.lock && cmp web/package-lock.json web/node_modules/.lock'
+expect_installs 'pnpm install --frozen-lockfile in app;bun install --frozen-lockfile in .;npm ci in web'
+
+case='lockfile rebased'
+setup lock-rebase clean
+base_locks web/package-lock.json
+lands --no-ci --rebase --check 'cmp web/package-lock.json web/node_modules/.lock'
+expect_installs 'npm ci in web'
+
+case='lockfile merged by hand after a conflict'
+setup lock-conflict conflict
+base_locks bun.lock
+land_refuses
+expect_code MERGE_CONFLICT
+echo resolved >"$wt/f" && git -C "$wt" add f && git -C "$wt" commit -q --no-edit
+task_tip=$(git -C "$wt" rev-parse HEAD)
+lands --no-ci --check 'cmp bun.lock node_modules/.lock'
+expect_installs 'bun install --frozen-lockfile in .'
+
+case='install failing'
+setup lock-fail clean
+base_locks bun.lock
+touch "$GH_CI/install-fails"
+land_refuses --no-ci --check true
+expect_code INSTALL_FAILED
+expect_output 'lockfile is frozen'
+expect_unlanded
 
 ((failures == 0)) || exit 1
 echo "land_test: ok"
