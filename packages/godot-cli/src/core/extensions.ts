@@ -1,70 +1,96 @@
-import {
-  existsSync,
-  lstatSync,
-  mkdirSync,
-  readlinkSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs'
+import { lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import { ToolError, type Workspace } from '@benfeather-skills/engine-runtime'
 
-import { config, toolRoot } from './config.ts'
+import { entryPointPath, entryPoints } from '../entry-point.ts'
+import { config } from './config.ts'
 import { localPath } from './context.ts'
 
-// An extension godot-cli ships: `godot-cli/<name>` loads src/extensions/<name>/index.ts.
+// An extension godot-cli ships: `godot-cli/<name>` loads its extensions/<name>/index entry point.
 const bundledPrefix = 'godot-cli/'
+
+/** The extensions godot-cli ships, by the name a project's godot-cli.json lists. */
+const shipped = entryPoints.flatMap((entry) => {
+  const name = /^extensions\/([a-z-]+)\/index$/u.exec(entry)?.[1]
+  return name === undefined ? [] : [{ name: `${bundledPrefix}${name}`, entry }]
+})
 
 /** The file an extension entry names: a bundled extension, or a module in the project. */
 function extensionPath(ws: Workspace, entry: string): string {
   if (!entry.startsWith(bundledPrefix)) return localPath(ws, entry, true)
-  const name = entry.slice(bundledPrefix.length)
-  const path = join(toolRoot, 'src', 'extensions', name, 'index.ts')
-  if (!/^[a-z][a-z-]*$/u.test(name) || !existsSync(path))
+  const extension = shipped.find((candidate) => candidate.name === entry)
+  if (extension === undefined)
     throw new ToolError(
       'UNKNOWN_EXTENSION',
-      `godot-cli ships no extension ${entry}. Its extensions are under ${join(toolRoot, 'src', 'extensions')}.`,
+      `godot-cli ships no extension ${entry}. It ships ${shipped.map(({ name }) => name).join(', ')}.`,
     )
-  return path
+  return entryPointPath(extension.entry)
+}
+
+/** The package.json of the godot-cli link: no npm package has this name. */
+const linkManifest = JSON.stringify({
+  name: 'godot-cli-link',
+  private: true,
+  type: 'module',
+  exports: './index.ts',
+})
+
+/**
+ * Whether `link`, a project's node_modules/godot-cli, is godot-cli's link to a tool: one it wrote,
+ * or the symlink an older godot-cli made. False for a real package there, or nothing.
+ */
+export function isToolLink(link: string): boolean {
+  const stat = lstatSync(link, { throwIfNoEntry: false })
+  if (stat === undefined) return false
+  if (stat.isSymbolicLink()) return true
+  return readText(join(link, 'package.json')) === linkManifest
+}
+
+/** A file's text, or '' when there is none. */
+function readText(path: string): string {
+  try {
+    return readFileSync(path, 'utf8')
+  } catch {
+    return ''
+  }
 }
 
 /**
- * Links node_modules/godot-cli in the project to this install, so a project extension's `import {
- * define } from 'godot-cli'` reaches the running tool, and its type-check finds the types. Leaves a
- * real package there alone.
+ * The godot-cli link's module: the running tool's extension entry point, by absolute path (the
+ * project's tsc and type-aware lint resolve only paths, not file:// URLs). A staged load binds
+ * define and defineVerifyStep to the staged tree, without giving tools a writable link back to the
+ * running tool's registry.
+ */
+function linkModule(ws: Workspace, staged: boolean): string {
+  const entry = `export * from ${JSON.stringify(entryPointPath('extension'))}\n`
+  if (!staged) return entry
+  const bindings = JSON.stringify(entryPointPath('core/staged-definitions'))
+  return `${entry}import { stagedDefinitions } from ${bindings}
+export const { define, defineVerifyStep } = stagedDefinitions(${JSON.stringify(ws.root)})
+`
+}
+
+/**
+ * Links node_modules/godot-cli in the project to the running tool, so a project extension's `import
+ * { define } from 'godot-cli'` reaches its registry, and its type-check finds the types. The link
+ * is a package re-exporting the tool's own entry point, which the tool's package.json can't name:
+ * src/ in the workspace, dist/ installed. Leaves a real package there alone.
  */
 function linkTool(ws: Workspace, staged: boolean): void {
   const modules = join(ws.root, 'node_modules')
   const link = join(modules, 'godot-cli')
-  const stat = lstatSync(link, { throwIfNoEntry: false })
-  if (stat !== undefined) {
-    if (!stat.isSymbolicLink() || readlinkSync(link) === toolRoot) return
+  const module = linkModule(ws, staged)
+  if (lstatSync(link, { throwIfNoEntry: false }) !== undefined) {
+    if (!isToolLink(link) || readText(join(link, 'index.ts')) === module) return
     // Vitest's transforms can still refer to the old build when the lockfile is unchanged.
     rmSync(join(modules, '.vitest-cache'), { recursive: true, force: true })
-    rmSync(link)
+    rmSync(link, { recursive: true, force: true })
   }
-  mkdirSync(modules, { recursive: true })
-  if (staged) {
-    // Import the running toolkit's registry without giving tools a writable link back to it.
-    mkdirSync(link)
-    writeFileSync(
-      join(link, 'package.json'),
-      JSON.stringify({ type: 'module', exports: './index.ts' }),
-    )
-    // Absolute paths, not file:// URLs: the project's tsc and type-aware lint resolve only paths.
-    const entry = join(toolRoot, 'src/extension.ts')
-    const bindings = join(import.meta.dirname, 'staged-definitions.ts')
-    writeFileSync(
-      join(link, 'index.ts'),
-      `export * from ${JSON.stringify(entry)}
-import { stagedDefinitions } from ${JSON.stringify(bindings)}
-export const { define, defineVerifyStep } = stagedDefinitions(${JSON.stringify(ws.root)})
-`,
-    )
-  } else symlinkSync(toolRoot, link)
+  mkdirSync(link, { recursive: true })
+  writeFileSync(join(link, 'package.json'), linkManifest)
+  writeFileSync(join(link, 'index.ts'), module)
   forgetFolder(ws.root)
 }
 

@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 
 import {
   atomicJson,
@@ -12,6 +12,7 @@ import {
 } from '@benfeather-skills/engine-runtime'
 
 import type { Context } from '../core/operations.ts'
+import { entryPointPath } from '../entry-point.ts'
 
 export interface ManagedProcess {
   readonly name: string
@@ -56,11 +57,12 @@ export function startProcess(
     log,
     record: join(directory, `${name}.json`),
   })
-  const child = spawn(
-    process.execPath,
-    [resolve(import.meta.dirname, '../workers/process.ts'), request],
-    { cwd: ctx.ws.root, env, detached: true, stdio: 'ignore' },
-  )
+  const child = spawn(process.execPath, [entryPointPath('workers/process'), request], {
+    cwd: ctx.ws.root,
+    env,
+    detached: true,
+    stdio: 'ignore',
+  })
   const pid = child.pid ?? 0
   if (pid === 0) throw new ToolError('PROCESS_START_FAILED', `Could not start ${name}.`)
   child.unref()

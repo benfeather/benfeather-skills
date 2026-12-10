@@ -3,7 +3,6 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  readlinkSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -13,13 +12,17 @@ import { join } from 'node:path'
 import { listJobs } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
-import { toolRoot } from '../../src/core/config.ts'
 import { loadExtensions } from '../../src/core/extensions.ts'
 import { lease } from '../../src/core/locks.ts'
 import { execute, operations, z } from '../../src/core/operations.ts'
+import { entryPointPath } from '../../src/entry-point.ts'
 import { cliPath, defined, fixture, scratch } from '../support/fixtures.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
+
+/** The module a godot-cli link at `link` re-exports. */
+const linkedEntry = (link: string) =>
+  /^export \* from "([^"]+)"/u.exec(readFileSync(join(link, 'index.ts'), 'utf8'))?.[1]
 afterEach(() => {
   for (const f of fixtures.splice(0)) f.close()
 })
@@ -47,7 +50,7 @@ define({
     ok: true,
     data: 'EARWIG',
   })
-  expect(readlinkSync(join(f.ws.root, 'node_modules/godot-cli'))).toBe(toolRoot)
+  expect(linkedEntry(join(f.ws.root, 'node_modules/godot-cli'))).toBe(entryPointPath('extension'))
 })
 
 it('repointing the tool link clears stale Vitest transforms and reusing it keeps the cache', async () => {
@@ -63,13 +66,26 @@ it('repointing the tool link clears stale Vitest transforms and reusing it keeps
   symlinkSync('old-build', link)
   writeFileSync(transform, 'stale')
   await loadExtensions(f.ws)
-  expect(readlinkSync(link)).toBe(toolRoot)
+  expect(linkedEntry(link)).toBe(entryPointPath('extension'))
   expect(existsSync(transform)).toBe(false)
 
   mkdirSync(cache, { recursive: true })
   writeFileSync(transform, 'current')
   await loadExtensions(f.ws)
   expect(readFileSync(transform, 'utf8')).toBe('current')
+})
+
+it('leaves a real godot-cli package in node_modules alone', async () => {
+  const f = fixture({
+    'extension.ts': 'export {}',
+    'godot-cli.json': JSON.stringify({ devShell: 'none', extensions: ['extension.ts'] }),
+    'node_modules/godot-cli/package.json': JSON.stringify({ name: 'godot-cli', version: '1.0.0' }),
+  })
+  fixtures.push(f)
+  await loadExtensions(f.ws)
+  expect(readFileSync(join(f.ws.root, 'node_modules/godot-cli/package.json'), 'utf8')).toContain(
+    '"version":"1.0.0"',
+  )
 })
 
 it("a fresh checkout's first run loads its extension against the running tool, not a parent folder's stale link", () => {

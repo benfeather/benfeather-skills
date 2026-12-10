@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join } from 'node:path'
 
 import {
   limitSetting,
@@ -9,11 +9,10 @@ import {
 } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
+import { toolRoot } from '../entry-point.ts'
 import { diskSchema, jobsSchema } from './config-retention.ts'
 import { scenariosSchema } from './config-scenarios.ts'
 
-/** The godot-cli package: its src/, its Godot helpers in gd/ and its schema, wherever installed. */
-export const toolRoot = resolve(import.meta.dirname, '../..')
 /** The folder of the GDScript helpers engine runs load, as res://godot_cli_tools/ (engineProject). */
 export const helperRoot = join(toolRoot, 'gd')
 /** Engine.memoryGB's default: see its description for the measurements behind it. */

@@ -1,7 +1,7 @@
 // job start: a job-backed operation run in a detached worker, its job ID returned at once.
 
 import type { ChildProcess } from 'node:child_process'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 
 import {
   launchWorker,
@@ -13,6 +13,7 @@ import {
 import { z } from 'zod'
 
 import { parseArguments } from '../core/command.ts'
+import { entryPointPath } from '../entry-point.ts'
 import { leaseHolder } from '../core/locks.ts'
 import { define, operations } from '../core/operations.ts'
 
@@ -147,7 +148,7 @@ define({
     if (same !== null) return { version: 1, ...same, alreadyStarted: true }
     const { child, request, started } = await launchWorker({
       ws: ctx.ws,
-      script: resolve(import.meta.dirname, '../workers/job.ts'),
+      script: entryPointPath('workers/job'),
       request: job,
       env: ctx.env,
     })
