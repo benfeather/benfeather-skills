@@ -14,7 +14,7 @@
     "fallow": "scripts/merge-coverage.sh && fallow audit --gate all",
     "fmt": "oxfmt --check",
     "fmt:fix": "oxfmt",
-    "gdscript": "bun run --filter godot-cli gdscript",
+    "gdscript": "bun run --filter @benfeather/godot-cli gdscript",
     "hooks": "bash scripts/pre_commit_test.sh",
     "land-test": "bash skills/orchestrator/scripts/land_test.sh",
     "lint": "oxlint",

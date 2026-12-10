@@ -17,6 +17,8 @@ import type { ScenarioWork } from '../scenario/copies.ts'
 import { runMemory, type RunMemory } from './run-memory.ts'
 import { admissibleEngines } from './scenario-engines.ts'
 
+export type { RunMemory } from './run-memory.ts'
+
 /**
  * Starts the scenario worker (workers/scenario.ts) on the work record at `file`, in a namespace of its own, admitted as an engine
  * a copy (admissibleEngines), after the machine's GPU lease for a run drawn on the card (scenario

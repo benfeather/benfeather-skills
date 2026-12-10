@@ -5,8 +5,7 @@ import { atomicJson, readJson, type Render } from '@benfeather-skills/engine-run
 
 import { config } from '../core/config.ts'
 import { type Context, jobOf } from '../core/operations.ts'
-import type { RunMemory } from '../workers/run-memory.ts'
-import { launchWork } from '../workers/scenario-launch.ts'
+import { launchWork, type RunMemory } from '../workers/scenario-launch.ts'
 import type { CopyStall, NetworkView, ScenarioWork } from './copies.ts'
 import {
   copyRoles,

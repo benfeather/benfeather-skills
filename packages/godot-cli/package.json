@@ -1,39 +1,59 @@
 {
-  "name": "godot-cli",
-  "version": "1.0.0",
-  "private": true,
+  "name": "@benfeather/godot-cli",
+  "version": "0.0.0",
   "description": "Runs any Godot 4 project's workflows: setup, checks, tests, scenarios, captures, the editor and its MCP bridge.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/benfeather/benfeather-skills",
+    "directory": "packages/godot-cli"
+  },
   "bin": {
-    "godot-cli": "src/cli.ts"
+    "godot-cli": "dist/cli.js"
   },
+  "files": [
+    "dist",
+    "gd/.gdignore",
+    "gd/*.gd",
+    "gd/*.gd.uid",
+    "gd/mcp_extension",
+    "project.schema.json"
+  ],
+  "os": [
+    "linux",
+    "darwin"
+  ],
   "type": "module",
-  "exports": {
-    ".": "./src/extension.ts"
-  },
   "scripts": {
+    "build": "bun build.ts",
+    "prepack": "bun run build",
     "test": "bun --bun vitest run --coverage",
     "test:fast": "bun --bun vitest run",
+    "test:tarball": "bun --bun vitest run --config vitest.tarball.config.ts",
     "typecheck": "tsc --noEmit",
     "gdscript": "scripts/check-gdscript.sh"
   },
   "dependencies": {
-    "@benfeather-skills/engine-runtime": "workspace:*",
-    "@modelcontextprotocol/sdk": "catalog:",
     "@npgamedev/godot-mcp-server": "catalog:",
-    "citty": "catalog:",
-    "github-slugger": "catalog:",
-    "oxfmt": "catalog:",
-    "remark-gfm": "catalog:",
-    "remark-parse": "catalog:",
-    "unified": "catalog:",
-    "zod": "catalog:"
+    "oxfmt": "catalog:"
   },
   "devDependencies": {
+    "@benfeather-skills/engine-runtime": "workspace:*",
     "@benfeather-skills/vitest-setup": "workspace:*",
+    "@modelcontextprotocol/sdk": "catalog:",
     "@types/bun": "catalog:",
     "@types/mdast": "catalog:",
     "@vitest/coverage-v8": "catalog:",
+    "citty": "catalog:",
+    "github-slugger": "catalog:",
+    "remark-gfm": "catalog:",
+    "remark-parse": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "unified": "catalog:",
+    "vitest": "catalog:",
+    "zod": "catalog:"
+  },
+  "engines": {
+    "bun": ">=1.4"
   }
 }

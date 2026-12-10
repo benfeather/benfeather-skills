@@ -3,15 +3,15 @@
 # npm token exists. scripts/release.sh cuts the tag. npm binds the trusted publisher to this
 # file's name, so it stays release.yml.
 #
-# A pull request that changes the release path, or a manual run, packs and tests the same way and
-# dry-runs the publish.
+# A pull request that changes the release path or a package's manifest, or a manual run, packs and
+# tests the same way and dry-runs the publish.
 name: Release
 
 on:
   push:
     tags: ['v*']
   pull_request:
-    paths: [.github/workflows/release.yml, scripts/pack-release.sh]
+    paths: [.github/workflows/release.yml, scripts/pack-release.sh, packages/*/package.json]
   workflow_dispatch:
     inputs:
       version:
