@@ -6,7 +6,7 @@ import type { BonePoses, ClipsOutcome } from '../../src/scene/rig-text.ts'
 import { isolation, useFixtures, withGodot } from '../support/fixtures.ts'
 
 // The real engine runs gd/bone_sampler.gd headless, so this skips where no Godot is on PATH; the
-// toolset's check in nix flake check gives it one.
+// dev shell, where CI's engine-tests job runs, gives it one.
 const canRun = isolation && Bun.which(process.env['GODOT'] ?? 'godot') !== null
 const fixtures = useFixtures()
 

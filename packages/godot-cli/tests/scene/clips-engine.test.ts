@@ -5,7 +5,7 @@ import '../../src/registry.ts'
 import { useFixtures, withGodot } from '../support/fixtures.ts'
 
 // The real engine runs gd/inspect_clips.gd headless, so this skips where no Godot is on PATH; the
-// toolset's check in nix flake check gives it one.
+// dev shell, where CI's engine-tests job runs, gives it one.
 const fixtures = useFixtures()
 
 // A clip whose Hips bone moves 2 m along X: no bone named, so the runner tries its root bones.

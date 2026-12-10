@@ -5,8 +5,8 @@ import '../../src/registry.ts'
 import { isolation, onLinux, useFixtures } from '../support/fixtures.ts'
 
 // The real engine on a real headless sway: Godot's Wayland driver opens its window on the private
-// display. It skips where no Godot or sway is on PATH; the toolset's check in nix flake check gives
-// it both, with lavapipe, and sets GODOT_CLI_ENGINE_TESTS so a sandbox that loses one fails here.
+// display. It skips where no Godot or sway is on PATH; the dev shell, where CI's engine-tests job
+// runs, gives it both, with lavapipe, and CI sets GODOT_CLI_ENGINE_TESTS so a sandbox that loses one fails here.
 const missing = [
   ...(isolation ? [] : ['a network namespace']),
   ...[process.env['GODOT'] ?? 'godot', 'sway'].filter((tool) => Bun.which(tool) === null),

@@ -8,7 +8,7 @@ import '../../src/registry.ts'
 import { defined, packageRoot, useFixtures, withGodot } from '../support/fixtures.ts'
 
 // The real engine runs gd/shot_camera.gd headless, so this skips where no Godot is on PATH; the
-// toolset's check in nix flake check gives it one.
+// dev shell, where CI's engine-tests job runs, gives it one.
 const fixtures = useFixtures()
 
 type Vector = readonly [number, number, number]

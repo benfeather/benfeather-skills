@@ -20,8 +20,8 @@ const missing = [
   ...[process.env['GODOT'] ?? 'godot', 'Xvfb'].filter((tool) => Bun.which(tool) === null),
 ]
 const withEngine = onLinux(missing.length === 0, missing.join(', '))
-// The toolset's check in nix flake check (the pre-push gate) gives them Godot, Xvfb and lavapipe,
-// and sets this so a sandbox that loses one fails here rather than skipping them quietly.
+// The dev shell, where CI's engine-tests job runs, gives them Godot, Xvfb and lavapipe, and CI
+// sets this so a sandbox that loses one fails here rather than skipping them quietly.
 const required = process.env['GODOT_CLI_ENGINE_TESTS'] === 'required'
 const fixtures = useFixtures()
 
