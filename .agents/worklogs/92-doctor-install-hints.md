@@ -17,3 +17,5 @@
 - Tests that run doctor without Godot (disk, operation-contracts via tests/support/doctor-run.ts; slots via a local stub, its imports at the max-dependencies cap; tarball via GODOT stub) now give it a stub Godot.
 
 ## Checkpoints
+
+Done: install hints, doctor's install lists and GODOT_NOT_FOUND, tests, README and --help (cfdfe6b; 5f51b09 exports Runtime for fallow). Gate: fmt, lint, typecheck, python, gdscript (in `nix shell nixpkgs#gdtoolkit_4`), fallow (--base merge-base, coverage via reportOnFailure), skills, release, land-test, hooks, tarball and test:tarball pass. test: godot-cli fails only #108's files (engine-claims, memory-claims, editor, gut-shards, scenarios); engine/memory.test.ts and evals grade-resume.test.ts failed once under the full gate's load and pass alone. Next: none (no push/PR per brief). Tried and failed: nothing.
