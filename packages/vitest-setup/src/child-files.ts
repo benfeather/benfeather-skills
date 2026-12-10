@@ -4,6 +4,8 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Profiler } from 'node:inspector'
 
+import type { CoverageBuild } from './coverage-build.ts'
+
 /** The variable that tells child-coverage.ts where to write; unset, it writes nothing. */
 export const childCoverageVariable = 'BUN_CHILD_COVERAGE'
 
@@ -17,20 +19,36 @@ export const measured = /^(?!.*\/node_modules\/).*\/src\/.+\.ts$/u
  */
 export const childCoverageDirectory = (root: string): string => join(root, '.tmp', 'child-coverage')
 
+/**
+ * A child's coverage of one source file, with the build it ran: the coverage's offsets are offsets
+ * into that build's code, which differs from a build made elsewhere (Bun names the file in it
+ * relative to the working folder).
+ */
+export interface ChildRun {
+  readonly coverage: Profiler.ScriptCoverage
+  readonly code: string
+  /** The build's source map, as parsed JSON; coverage-build.ts's sourceMap reads it. */
+  readonly map: unknown
+}
+
+const field = (value: unknown, name: string): unknown =>
+  typeof value === 'object' && value !== null ? Reflect.get(value, name) : undefined
+
 const isScript = (value: unknown): value is Profiler.ScriptCoverage =>
-  typeof value === 'object' &&
-  value !== null &&
-  typeof Reflect.get(value, 'url') === 'string' &&
-  Array.isArray(Reflect.get(value, 'functions'))
+  typeof field(value, 'url') === 'string' && Array.isArray(field(value, 'functions'))
+
+const isRun = (value: unknown): value is ChildRun =>
+  isScript(field(value, 'coverage')) &&
+  typeof field(value, 'code') === 'string' &&
+  field(value, 'map') !== undefined
 
 /**
- * Reads the scripts out of a `Profiler.takePreciseCoverage` result, or a child's file of one.
- * @param taken - The result, parsed.
+ * Reads the scripts out of a `Profiler.takePreciseCoverage` result.
+ * @param taken - The result.
  * @returns Its script coverages.
  */
 export function scriptsOf(taken: unknown): Profiler.ScriptCoverage[] {
-  const result: unknown =
-    typeof taken === 'object' && taken !== null ? Reflect.get(taken, 'result') : undefined
+  const result = field(taken, 'result')
   if (!Array.isArray(result) || !result.every((script) => isScript(script))) {
     throw new TypeError('a coverage result holds no list of script coverages')
   }
@@ -38,21 +56,34 @@ export function scriptsOf(taken: unknown): Profiler.ScriptCoverage[] {
 }
 
 /**
+ * Reads the runs out of a child's coverage file.
+ * @param written - The file's contents, parsed.
+ * @returns Each source file's coverage with the build it ran.
+ */
+export function runsOf(written: unknown): ChildRun[] {
+  const runs = field(written, 'runs')
+  if (!Array.isArray(runs) || !runs.every((run) => isRun(run))) {
+    throw new TypeError('a child coverage file holds no list of runs')
+  }
+  return runs
+}
+
+/**
  * Writes a child's coverage of the files it ran as their coverage builds into the run's folder, a
- * file per child. Any other script's offsets would not match the build the provider maps through.
+ * file per child, each with its build. Any other script's offsets would match no build.
  * @param directory - The run's folder.
  * @param taken - The child's `Profiler.takePreciseCoverage` result.
- * @param built - The URL of each file the child ran as its coverage build.
+ * @param built - The build of each file the child ran as one, by the file's URL.
  */
 export function writeChildCoverage(
   directory: string,
   taken: unknown,
-  built: ReadonlySet<string>,
+  built: ReadonlyMap<string, CoverageBuild>,
 ): void {
-  const own = scriptsOf(taken).filter((script) => built.has(script.url))
+  const runs = scriptsOf(taken).flatMap((coverage): ChildRun[] => {
+    const build = built.get(coverage.url)
+    return build === undefined ? [] : [{ coverage, code: build.code, map: build.map }]
+  })
   mkdirSync(directory, { recursive: true })
-  writeFileSync(
-    join(directory, `${process.pid}-${Date.now()}.json`),
-    JSON.stringify({ result: own }),
-  )
+  writeFileSync(join(directory, `${process.pid}-${Date.now()}.json`), JSON.stringify({ runs }))
 }

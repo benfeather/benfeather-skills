@@ -1,26 +1,27 @@
 // A Bun preload that records the coverage of a test's child processes, which neither Vitest nor
 // Bun records: the shared config passes it to every Bun child through BUN_OPTIONS. Each measured
-// file runs as its coverage build, and at exit the child writes its coverage to the folder
-// BUN_CHILD_COVERAGE names. Without that variable it does nothing. Bun loads a preload before any
-// plugin, so this file is the one the suites cannot measure; tests/coverage-run.test.ts runs it.
+// file runs as its coverage build, and at exit the child writes its coverage, with each build it
+// ran, to the folder BUN_CHILD_COVERAGE names. Without that variable it does nothing. Bun loads a
+// preload before any plugin, so this file is the one the suites cannot measure;
+// tests/coverage-run.test.ts runs it.
 import { Session } from 'node:inspector'
 import { pathToFileURL } from 'node:url'
 
 import { childCoverageVariable, measured, writeChildCoverage } from './child-files.ts'
-import { buildForCoverage } from './coverage-build.ts'
+import { buildForCoverage, type CoverageBuild } from './coverage-build.ts'
 
 // oxlint-disable-next-line node/no-process-env -- the variable is how the run asks a child for coverage
 const directory = process.env[childCoverageVariable]
 
 if (directory !== undefined && directory !== '') {
-  const built = new Set<string>()
+  const built = new Map<string, CoverageBuild>()
   Bun.plugin({
     name: 'child-coverage',
     setup(build) {
       build.onLoad({ filter: measured }, async (args) => {
-        const { code } = await buildForCoverage(args.path)
-        built.add(pathToFileURL(args.path).href)
-        return { contents: code, loader: 'js' }
+        const coverageBuild = await buildForCoverage(args.path)
+        built.set(pathToFileURL(args.path).href, coverageBuild)
+        return { contents: coverageBuild.code, loader: 'js' }
       })
     },
   })

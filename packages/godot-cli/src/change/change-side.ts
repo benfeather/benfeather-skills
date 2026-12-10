@@ -18,21 +18,14 @@ export type Side =
 
 /** Whether `side` holds `path`. */
 export function sideHolds(ws: Workspace, side: Side, path: string): boolean {
-  switch (side.kind) {
-    case 'tree':
-      return side.commit !== null && gitRun(ws, ['cat-file', '-e', `${side.commit}:./${path}`]).ok
-    case 'index':
-      return gitRun(ws, ['ls-files', '-z', '--', path], true).out !== ''
-    case 'worktree':
-      return lstatSync(join(ws.root, path), { throwIfNoEntry: false }) !== undefined
-    case 'mark': {
-      const digest = side.mark.digests[path]
-      if (digest !== undefined) return digest !== deletedDigest
-      return sideHolds(ws, { kind: 'tree', commit: side.mark.head }, path)
-    }
-    default:
-      return side satisfies never
-  }
+  if (side.kind === 'tree')
+    return side.commit !== null && gitRun(ws, ['cat-file', '-e', `${side.commit}:./${path}`]).ok
+  if (side.kind === 'index') return gitRun(ws, ['ls-files', '-z', '--', path], true).out !== ''
+  if (side.kind === 'worktree')
+    return lstatSync(join(ws.root, path), { throwIfNoEntry: false }) !== undefined
+  const digest = side.mark.digests[path]
+  if (digest !== undefined) return digest !== deletedDigest
+  return sideHolds(ws, { kind: 'tree', commit: side.mark.head }, path)
 }
 
 /** Git's text of `object` (`<commit>:./<path>`, or `:./<path>` in the index); none when absent. */
@@ -55,22 +48,15 @@ function worktreeText(ws: Workspace, path: string): string | undefined {
  * @throws ToolError MARK_TEXT_UNKNOWN for a path a mark holds only a digest of.
  */
 export function sideText(ws: Workspace, side: Side, path: string): string | undefined {
-  switch (side.kind) {
-    case 'tree':
-      return side.commit === null ? undefined : gitText(ws, `${side.commit}:./${path}`)
-    case 'index':
-      return gitText(ws, `:./${path}`, true)
-    case 'worktree':
-      return worktreeText(ws, path)
-    case 'mark':
-      if (side.mark.digests[path] === undefined)
-        return sideText(ws, { kind: 'tree', commit: side.mark.head }, path)
-      throw new ToolError(
-        'MARK_TEXT_UNKNOWN',
-        `A mark keeps a digest of ${path}, not its text, so its text then cannot be read; compare commits or the working tree to read it.`,
-        { path },
-      )
-    default:
-      return side satisfies never
-  }
+  if (side.kind === 'tree')
+    return side.commit === null ? undefined : gitText(ws, `${side.commit}:./${path}`)
+  if (side.kind === 'index') return gitText(ws, `:./${path}`, true)
+  if (side.kind === 'worktree') return worktreeText(ws, path)
+  if (side.mark.digests[path] === undefined)
+    return sideText(ws, { kind: 'tree', commit: side.mark.head }, path)
+  throw new ToolError(
+    'MARK_TEXT_UNKNOWN',
+    `A mark keeps a digest of ${path}, not its text, so its text then cannot be read; compare commits or the working tree to read it.`,
+    { path },
+  )
 }
