@@ -13,31 +13,28 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  check:
-    name: bun run check
+  # The gate in the flake's dev shell, which holds every program the tests run, so the engine tests
+  # that skip on macOS run here and count towards coverage. The tests' skip notes name this job.
+  engine-tests:
+    name: bun run check with the engine tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: nix develop --command bash -euo pipefail {0}
+    env:
+      # The engine tests fail, rather than skip, where the shell lacks Godot, Xvfb, sway or a
+      # network namespace
+      GODOT_DEV_ENGINE_TESTS: required
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # fallow audit diffs against the merge-base with origin/master
           persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: package.json
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: 0.13.10
-          cache-dependency-glob: |
-            packages/skill-lint/src/validate-spec.ts
-            packages/blender-cli/scripts/check-python.sh
-            packages/godot-cli/scripts/check-gdscript.sh
-      # blender-cli's Python checks and godot-cli's GDScript checks; locally they come from the
-      # machine's PATH or nixpkgs' gdtoolkit_4
-      - run: |
-          uv tool install ruff@0.17.4
-          uv tool install basedpyright@1.40.2
-          uv tool install gdtoolkit@4.5.0
-          uv tool dir --bin >>"$GITHUB_PATH"
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      # Ubuntu's AppArmor forbids unprivileged user namespaces, where each engine test starts
+      - shell: bash
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: scripts/dev-shell-check.sh
       - run: bun install --frozen-lockfile
       - run: bun run check
