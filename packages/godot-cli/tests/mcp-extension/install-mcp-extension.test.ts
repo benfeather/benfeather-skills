@@ -13,7 +13,7 @@ import {
   readCopy,
   shipped,
   stamp,
-  unversioned,
+  withVersion,
 } from '../support/extension-project.ts'
 
 afterEach(cleanProjects)
@@ -55,8 +55,8 @@ it.each([
   },
 )
 
-it('upgrades a legacy copy with CRLF and no final newline', async () => {
-  const { root, file } = project(unversioned.trimEnd().replaceAll('\n', '\r\n'))
+it('upgrades an older copy with CRLF and no final newline', async () => {
+  const { root, file } = project(stamp(withVersion(1)).trimEnd().replaceAll('\n', '\r\n'))
   await expect(installMcpExtension(root, addon)).resolves.toContainEqual(
     expect.objectContaining({ found: 'older', installed: true }),
   )

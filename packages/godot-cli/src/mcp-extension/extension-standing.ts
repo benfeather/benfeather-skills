@@ -47,8 +47,6 @@ function stateOf(match: Inspected['match'], relation: Relation): ExtensionState 
     absent: 'absent',
     current: 'current',
     edited: 'edited',
-    // Every pre-trailer release is in the frozen list, below every stamped one.
-    legacy: 'older',
     // A stamped copy with another body at the shipped version came from a newer godot-cli: the
     // extension's VERSION is bumped with every change to it.
     stamped: relation === 'behind' ? 'older' : 'newer',

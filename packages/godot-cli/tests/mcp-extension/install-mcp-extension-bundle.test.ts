@@ -28,14 +28,11 @@ import {
   seed,
   shipped,
   stamp,
-  unversioned,
+  withVersion,
+  shippedVersion,
 } from '../support/extension-project.ts'
 
 afterEach(cleanProjects)
-
-const withVersion = (version: number) =>
-  shipped.replace(/^const VERSION := \d+$/mu, `const VERSION := ${version}`)
-const shippedVersion = Number(/^const VERSION := (\d+)$/mu.exec(shipped)?.[1])
 
 it.each([
   ['as stamped', stamp(shipped)],
@@ -88,7 +85,8 @@ it.each([
 it.skipIf(process.getuid?.() === 0)(
   'puts back the scripts already written when an offline write fails partway',
   async () => {
-    const { root, file } = project(unversioned)
+    const older = stamp(withVersion(shippedVersion - 1))
+    const { root, file } = project(older)
     const { bundle, helperPath } = bundleWithHelper()
     // The helpers are written in name order, so the first is in place when the second fails.
     const firstHelper = join(dirname(helperPath), 'a_helper.gd')
@@ -101,7 +99,7 @@ it.skipIf(process.getuid?.() === 0)(
       code: 'EACCES',
     })
     expect(readCopy(join(root, firstHelper))).toBeNull()
-    expect(readCopy(file)).toBe(unversioned)
+    expect(readCopy(file)).toBe(older)
     expect(readCopy(helperFile)).toBe(helperCopy)
   },
 )

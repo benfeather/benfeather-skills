@@ -31,11 +31,12 @@ const helperPaths = readdirSync(bundleDir)
   .filter((name) => name.endsWith('.gd') && name !== basename(extensionPath))
   .toSorted()
   .map((name) => join(dirname(extensionPath), name))
-/** A frozen pre-trailer release of the main script, which godot-cli must still recognise. */
-export const unversioned = readFileSync(
-  join(import.meta.dirname, 'fixtures/mcp-extension-unversioned.gd.txt'),
-  'utf8',
-)
+/** The shipped main script's VERSION. */
+export const shippedVersion = Number(/^const VERSION := (\d+)$/mu.exec(shipped)?.[1])
+
+/** The shipped main script with its VERSION set to the one given. */
+export const withVersion = (version: number): string =>
+  shipped.replace(/^const VERSION := \d+$/mu, `const VERSION := ${version}`)
 
 /** Every temporary project and bundle the tests made, for cleanProjects to remove. */
 export const roots: string[] = []

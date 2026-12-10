@@ -16,7 +16,7 @@ import {
   registryReply,
   shipped,
   stamp,
-  unversioned,
+  withVersion,
 } from '../support/extension-project.ts'
 
 /** The commands the fake editor's extensions_refresh lists. */
@@ -37,11 +37,12 @@ afterEach(() => {
 const check = (root: string, tools: readonly ProbeCall[] = [clearCall]) =>
   requireEditorExtension({ ws: { root } } as unknown as Context, tools)
 
+const older = stamp(withVersion(1))
 const newer = stamp(shipped.replace(/^const VERSION := \d+$/mu, 'const VERSION := 999'))
 
 it.each([
   ['lacks it', null],
-  ['holds an older copy', unversioned],
+  ['holds an older copy', older],
 ])(
   'refuses a checkout that %s, naming the extension-only install, and writes nothing',
   async (_case, copy) => {
@@ -61,7 +62,7 @@ it('passes a current copy without asking the editor', async () => {
 
 it.each([
   ['an unrecognised file', 'extends Node\n'],
-  ['an edited older shipped copy', `${unversioned}\n# local change\n`],
+  ['an edited older shipped copy', `${older}# local change\n`],
   ['an edited current copy', `# local change\n${stamp(shipped)}`],
   ['an edited stamped copy claiming a higher version', `const VERSION := 999\n${stamp(shipped)}`],
   ['an unmarked copy claiming a higher version', `const VERSION := 999\n${shipped}`],

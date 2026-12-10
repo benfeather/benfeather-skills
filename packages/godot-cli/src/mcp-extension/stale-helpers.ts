@@ -26,7 +26,7 @@ export function staleHelpers(
       const file = join(folder, name)
       const copy = readFileSync(file)
       // Matched against an empty body, a copy with a valid trailer reads as stamped, and one with a
-      // broken trailer or none as edited (or legacy, a main script's frozen release).
+      // broken trailer or none as edited.
       if (extensionSource(Buffer.alloc(0), copy).match !== 'stamped') return []
       return [{ file, copy, uid: readExtensionCopy(`${file}.uid`) }]
     })

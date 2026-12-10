@@ -11,8 +11,9 @@ import {
   cleanProjects,
   project,
   readCopy,
-  shipped,
   stamp,
+  shippedVersion,
+  withVersion,
 } from '../support/extension-project.ts'
 
 // The file system is the seam: rmSync throws for the paths the test names, as a read-only or busy
@@ -36,10 +37,6 @@ afterEach(() => {
   removal.fails = () => false
   cleanProjects()
 })
-
-const shippedVersion = Number(/^const VERSION := (\d+)$/mu.exec(shipped)?.[1])
-const withVersion = (version: number) =>
-  shipped.replace(/^const VERSION := \d+$/mu, `const VERSION := ${version}`)
 
 /** Fails the removal of the scripts given after the first of them is gone, in whatever order. */
 function failsAfterFirst(scripts: readonly string[]): (path: string) => boolean {
