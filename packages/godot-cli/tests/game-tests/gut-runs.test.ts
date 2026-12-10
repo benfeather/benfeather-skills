@@ -1,5 +1,14 @@
 // The test operation on the stand-in engine's GUT runs (fake-engine.ts).
-import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 
 import { git } from '@benfeather-skills/engine-runtime'
@@ -14,7 +23,9 @@ import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
 import { caseNames, passedTests } from '../support/gut-run.ts'
 
 const setup = useFixtures()
+const path = process.env['PATH']
 afterEach(() => {
+  process.env['PATH'] = path
   delete process.env['GODOT']
   delete process.env['CHECK_TEST_LIMIT']
   delete process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB']
@@ -159,14 +170,30 @@ inNamespace(
   60_000,
 )
 
-// gdb's stacks are there only when the dev shell has gdb.
-const gdbStacks = Bun.which('gdb') === null ? /^/u : /^Thread 1 .*\n#0 /mu
+/** The stand-in gdb's folder: it prints a main thread's stack, as gdb attached to a hung run does. */
+function fakeGdb(root: string): string {
+  const bin = join(root, '.tmp/gdb-bin')
+  mkdirSync(bin, { recursive: true })
+  writeFileSync(
+    join(bin, 'gdb'),
+    '#!/bin/sh\necho "Thread 1 (LWP $4):"\necho "#0 wait_for_child ()"\n',
+  )
+  chmodSync(join(bin, 'gdb'), 0o755)
+  return bin
+}
 
 inNamespace(
-  'a hung test run keeps its log, stacks and all, beyond the job',
+  'a hung test run keeps its log, stacks and all, beyond the job, and the newest 20 such logs',
   async () => {
     const f = withEngine({ ...gateTests, 'tests/clock/early_test.gd': 'extends GutTest\n' })
+    const timeouts = join(f.ws.state, 'timeouts')
+    mkdirSync(timeouts, { recursive: true })
+    for (let i = 0; i < 20; i++) {
+      writeFileSync(join(timeouts, `old-${i}.log`), '')
+      utimesSync(join(timeouts, `old-${i}.log`), i + 1, i + 1)
+    }
     process.env['CHECK_TEST_LIMIT'] = '1'
+    process.env['PATH'] = `${fakeGdb(f.ws.root)}:${path}`
     const tests = await execute('test', { names: ['early', 'hang', 'fine'] }, f.ws.root)
     expect(tests.error?.code).toBe('TESTS_FAILED')
     // The cap names itself and where GUT was, and the file GUT finished keeps its passes.
@@ -176,20 +203,31 @@ inNamespace(
     expect(tests.error?.message).toContain("hang_test: stopped by the run's cap")
     expect(tests.error?.message).toContain("fine_test: not reached before the run's cap")
     expect(caseNames(tests.error?.details, true)).toEqual(['early_test'])
-    const kept = readdirSync(join(f.ws.state, 'timeouts'))
-    expect(kept).toHaveLength(1)
-    expect(tests.error?.message).toContain(join(f.ws.state, 'timeouts', defined(kept[0])))
-    const log = readFileSync(join(f.ws.state, 'timeouts', defined(kept[0])), 'utf8')
+    expect(JSON.stringify(tests.error)).toContain('Main thread when it hung:\\nThread 1 ')
+    const kept = readdirSync(timeouts)
+    expect(kept).toHaveLength(20)
+    expect(kept).not.toContain('old-0.log')
+    const hungLog = defined(kept.find((name) => name.startsWith('hang_test-')))
+    expect(tests.error?.message).toContain(join(timeouts, hungLog))
+    const log = readFileSync(join(timeouts, hungLog), 'utf8')
     expect(log).toContain('Dumping the backtrace')
-    // The stacks were taken while it hung: its threads from /proc, and gdb's stacks when the dev
-    // shell has it. The hung script waits on its sleep.
+    // The stacks were taken while it hung: its threads from /proc, and gdb's stacks. The hung
+    // script waits on its sleep.
     expect(log).toContain(stacksHeading)
     expect(log).toMatch(/Threads:\n {2}\d+ \S+ state=S/u)
-    expect(log).toMatch(gdbStacks)
+    expect(log).toMatch(/^Thread 1 .*\n#0 /mu)
     expect(existsSync(join(f.ws.state, 'jobs', defined(tests.jobId)))).toBe(true)
   },
   60_000,
 )
+
+inNamespace('a run that hangs before GUT names a test file says it hung between them', async () => {
+  const f = withEngine({ ...gateTests, 'tests/stall_test.gd': 'extends GutTest\n' })
+  process.env['CHECK_TEST_LIMIT'] = '0.3'
+  const tests = await execute('test', { names: ['stall'] }, f.ws.root)
+  expect(tests.error?.message).toContain('between test files')
+  expect(readdirSync(join(f.ws.state, 'timeouts'))).toEqual([expect.stringMatching(/^tests-/u)])
+})
 
 inNamespace(
   "--since runs the tests a clean checkout's commits reach, which --changed misses",

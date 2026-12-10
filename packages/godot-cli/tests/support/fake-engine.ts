@@ -14,7 +14,8 @@ export function cache(classes: readonly (readonly [string, string])[]): string {
 
 // The stand-in for GUT's CLI (addons/gut/gut_cmdln.gd): each test in -gtest as a JUnit suite in
 // -gjunit_xml_file, its behaviour picked by its name, under GUT's heading of its path and a line
-// as each test function starts. hang_test.gd ignores everything but SIGSEGV as its script loads,
+// as each test function starts. stall_test.gd ignores everything but SIGSEGV before GUT names it,
+// hang_test.gd as its script loads,
 // slow_test.gd in its test_slow, broken_test.gd doesn't parse (GUT leaves it out), fail_test.gd
 // fails an assertion, leak_test.gd leaks at exit, paced_test.gd takes 0.7 s in each of its two
 // tests and 0.7 s after its summary, needs_test.gd fails unless the project holds
@@ -27,6 +28,7 @@ const gutBranch = `  *gut_cmdln.gd)
     IFS=','
     for test in $gut_tests; do
       name=\${test#res://}
+      case "$test" in *stall_test.gd) trap 'echo "Dumping the backtrace."; exit 139' SEGV; sleep 30 & wait; exit 0 ;; esac
       printf '\\n\\n%s\\n' "$test"
       case "$test" in
         *slow_test.gd) echo '* test_slow'; trap 'echo "Dumping the backtrace."; exit 139' SEGV; sleep 30 & wait; exit 0 ;;

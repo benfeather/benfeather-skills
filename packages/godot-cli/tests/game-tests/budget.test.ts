@@ -43,14 +43,9 @@ it("GUT's printed summaries give each file's tests run and passed, an inner clas
 })
 
 it('the whole run cap grows with its test files, unless CHECK_TEST_LIMIT sets it', () => {
-  expect(testLimit(1)).toBe(60)
-  expect(testLimit(91)).toBe(960)
-  process.env['CHECK_TEST_LIMIT'] = '5'
-  try {
-    expect(testLimit(91)).toBe(5)
-  } finally {
-    delete process.env['CHECK_TEST_LIMIT']
-  }
+  expect(testLimit(1, {})).toBe(60)
+  expect(testLimit(91, {})).toBe(960)
+  expect(testLimit(91, { CHECK_TEST_LIMIT: '5' })).toBe(5)
 })
 
 inNamespace(

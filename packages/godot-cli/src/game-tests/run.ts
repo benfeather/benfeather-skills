@@ -41,7 +41,7 @@ import { captureStacks } from './stacks.ts'
  */
 export function testLimit(
   files: number,
-  env: Readonly<Record<string, string | undefined>> = process.env,
+  env: Readonly<Record<string, string | undefined>>,
 ): number {
   const set = env['CHECK_TEST_LIMIT']
   return set === undefined ? 60 + 10 * Math.max(0, files - 1) : Number(set)
@@ -107,6 +107,8 @@ export interface GutRun {
 /** How a GUT process ended. */
 interface GutEnd {
   readonly result: ProcessResult
+  /** The run's log. */
+  readonly log: string
   readonly text: string
   readonly stacks: string | undefined
   readonly junit: string
@@ -220,21 +222,23 @@ function gutRun(
     junit,
     hasBacktrace: text.includes('Dumping the backtrace'),
     hasStacks: stacks !== undefined,
-    ...(result.timedOut ? hung(ctx, tests, end) : {}),
+    ...(result.timedOut ? hung(ctx, end) : {}),
     ...(grep === undefined ? {} : { lines: runLines(text, grep) }),
   }
 }
 
-/** A hung run's last lines and stacks, and where its log is kept beyond the job. */
-function hung(
-  ctx: Context,
-  tests: readonly string[],
-  end: Readonly<GutEnd>,
-): { backtrace: string; kept?: string } {
+/**
+ * A hung run's last lines and stacks, and where its log is kept beyond the job, named for the test
+ * file it hung in.
+ *
+ * @param ctx - The operation's context.
+ * @param end - How the run ended.
+ * @returns The backtrace, and the kept log's path.
+ */
+function hung(ctx: Context, end: Readonly<GutEnd>): { backtrace: string; kept: string } {
   const backtrace = lastLines(end.text, end.stacks)
-  const log = end.result.log
-  if (log === null || log === '') return { backtrace }
-  return { backtrace, kept: keepTimeoutLog(ctx, basename(tests[0] ?? 'tests', '.gd'), log) }
+  const name = basename(runningTest(end.text)?.file ?? 'tests', '.gd')
+  return { backtrace, kept: keepTimeoutLog(ctx, name, end.log) }
 }
 
 /**
@@ -302,7 +306,7 @@ export async function runGut(
     timeoutMs: limit * 1000,
     timeoutSignal: 'SIGSEGV',
     beforeTimeout: async (pid) => {
-      stacks = await captureStacks(pid, ctx.env, ctx.ws.root)
+      stacks = await captureStacks(pid, { env: ctx.env, root: ctx.ws.root })
     },
     maxOutput: 1000000,
     deadline: watch.deadline,
@@ -312,6 +316,7 @@ export async function runGut(
   const text = fullOutput(result)
   const end = {
     result,
+    log,
     text,
     stacks,
     junit,
