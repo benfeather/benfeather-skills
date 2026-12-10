@@ -10,7 +10,7 @@ Write the body with the `pr` skill.
 
 ## What it does
 
-It brings the base into the branch in its worktree (`--rebase` to rebase instead) and pins the commit that comes of it and the base's tip, runs the check there on that commit, pushes the branch, opens its PR or reuses the open one (adding any missing `Closes #n`), waits for every check on the pinned commit to pass, pushes the pinned commit to the remote base leased on the tip it fetched, fast-forwards the base's checkout to it, closes the issues GitHub leaves open off the default branch, then removes the worktree and the branch, locally and on the remote.
+It brings the base into the branch in its worktree (`--rebase` to rebase instead) and pins the commit that comes of it and the base's tip, runs the frozen install of each lockfile the base changed, runs the check there on that commit, pushes the branch, opens its PR or reuses the open one (adding any missing `Closes #n`), waits for every check on the pinned commit to pass, pushes the pinned commit to the remote base leased on the tip it fetched, fast-forwards the base's checkout to it, closes the issues GitHub leaves open off the default branch, then removes the worktree and the branch, locally and on the remote.
 
 Work a worker commits after the pin is never pushed: during the check it refuses the landing, and after it the worktree and branch are kept.
 
@@ -19,6 +19,7 @@ Work a worker commits after the pin is never pushed: during the check it refuses
 - **Check**: the project's check command, run in the worktree with `LAND_BRANCH`, `LAND_BASE` and `LAND_COMMIT` (the pinned commit) set. A check that prints a `Checked: <sha>` line must name the pinned commit. In Dotfiles, the pre-push hook's `nix flake check` is the gate, so omit `--check`.
 - **CI**: the PR's CI must pass on the pinned commit, the exact commit that lands: every GitHub check run and commit status on it, required or not. It waits up to `--ci-timeout <seconds>` (1800 by default). Pass `--no-ci` for a repository with no CI on its PRs.
 - **Hooks**: `--before-cleanup '<command>'` runs in the worktree before its removal, and `--after-land '<command>'` in the base's checkout after its fast-forward, with `LAND_FROM` set to the base's tip before the landing.
+- **Dependencies**: no option. For each `bun.lock`, `bun.lockb`, `package-lock.json` or `pnpm-lock.yaml` that differs from the branch before the base came in (its HEAD, or that HEAD's first parent when it is a merge, so a merge resolved by hand counts), it runs `bun install --frozen-lockfile`, `npm ci` or `pnpm install --frozen-lockfile` in that lockfile's folder before the check.
 - **Default branch**: landing on `main` or `master` pushes it, so the script refuses without `--allow-default`. Pass it only with the user's explicit consent for that push.
 - **Godot**: `merge check` runs the gate, the GUT tests and the scenarios the diff reaches (add `--sweeps`, or `--suite <name>` for a base's always-run set), and keeps their evidence in the main checkout's `.tmp/evidence/`. Stop the worktree's editor before removal, and refresh the base's editor (or import, with none open) after the land:
 
@@ -36,6 +37,7 @@ Each refusal is a `land: <CODE>: <what to do>` line. Act on it, then run the scr
 - **PR_CLOSED**: someone closed the PR (read just before the base push, so a PR closed during the push itself still lands).
 - **MERGE_CONFLICT**.
 - **HOOK_FAILED**: a commit hook refused the merge or rebase (undone, with the hook's last lines).
+- **INSTALL_FAILED**: a lockfile's frozen install failed, with its last lines. A lockfile out of step with its manifests after the merge needs a fresh install, committed in the worktree.
 - **CHECK_FAILED**.
 - **CI_FAILED**: a check failed on the pinned commit; it names each one. Fix it in the worktree, then land again.
 - **CI_TIMEOUT**: a check was still pending at `--ci-timeout`; it names each one. Land again once they finish.
