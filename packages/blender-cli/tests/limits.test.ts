@@ -9,10 +9,10 @@ import { checkout } from '../src/checkout.ts'
 import { blenderEngine, blenderMemory, blenderPool, guiEngine } from '../src/limits.ts'
 import { fakeBlender, session } from './fake.ts'
 
-it("sizes the pool by the machine's config, not by a project's godot-dev.json", () => {
+it("sizes the pool by the machine's config, not by a project's godot-cli.json", () => {
   vi.stubEnv('ENGINE_RUNTIME_SLOTS', '')
   const ws = checkout(session(fakeBlender()).cwd)
-  writeFileSync(join(ws.root, 'godot-dev.json'), '{"engine":{"slots":3}}')
+  writeFileSync(join(ws.root, 'godot-cli.json'), '{"engine":{"slots":3}}')
   const config = join(String(ownEnv()['XDG_CONFIG_HOME']), 'engine-runtime', 'config.json')
   mkdirSync(dirname(config), { recursive: true })
   writeFileSync(config, '{"slots":5}')

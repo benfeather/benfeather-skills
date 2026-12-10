@@ -24,7 +24,7 @@ afterEach(() => {
 
 const floor = {
   floorGB: 4,
-  setting: 'engine.memoryFloorGB in godot-dev.json',
+  setting: 'engine.memoryFloorGB in godot-cli.json',
   advice: 'See doctor.',
 }
 
