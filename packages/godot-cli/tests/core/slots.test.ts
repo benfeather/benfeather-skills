@@ -10,7 +10,25 @@ import { godotPool } from '../../src/core/engine-limits.ts'
 import { engine } from '../../src/core/environment.ts'
 import { execute, operations } from '../../src/core/operations.ts'
 import { holdAdmission, holdSlots, rootContext, slotsEngine } from '../support/admissions.ts'
-import { defined, fixture, inNamespace } from '../support/fixtures.ts'
+import { defined, fixture, inNamespace, restoreEnv } from '../support/fixtures.ts'
+
+/**
+ * doctor's result on `root`, with GODOT naming a stub there that answers --version, as doctor fails
+ * without a Godot.
+ */
+async function doctorOn(root: string): ReturnType<typeof execute> {
+  const godot = join(root, '.tmp/godot')
+  mkdirSync(join(root, '.tmp'), { recursive: true })
+  writeFileSync(godot, '#!/bin/sh\necho 4.7.0\n')
+  chmodSync(godot, 0o755)
+  const saved = process.env['GODOT']
+  process.env['GODOT'] = godot
+  try {
+    return await execute('doctor', {}, root)
+  } finally {
+    restoreEnv('GODOT', saved)
+  }
+}
 
 let project: ReturnType<typeof fixture>
 beforeEach(() => {
@@ -94,7 +112,7 @@ it('a waiting job says so in job list, job wait and doctor, and gets the slots o
     /^3 of 3 held by verify \(pid \d+, since .+\) in the main checkout: 3; 1 launches waiting$/u,
   )
   expect(report.waiting.map((w) => w['operation'])).toEqual(['test'])
-  const doctor = await execute('doctor', {}, project.ws.root)
+  const doctor = await doctorOn(project.ws.root)
   expect(doctor.data).toMatchObject({
     jobs: [{ id: job.record.id, waiting: { slots: 2 } }],
     slots: { held: 3, waiting: [{ operation: 'test', job: job.record.id }] },
@@ -255,7 +273,7 @@ it('doctor reports the GPU lease, its size and where that comes from', async () 
   const project = fixture()
   process.env['ENGINE_RUNTIME_GPU_SLOTS'] = '3'
   try {
-    const doctor = await execute('doctor', {}, project.ws.root)
+    const doctor = await doctorOn(project.ws.root)
     expect(doctor.data).toMatchObject({ gpu: { size: 3, held: 0, free: 3 } })
     expect(JSON.stringify(doctor.data)).toContain('ENGINE_RUNTIME_GPU_SLOTS')
   } finally {

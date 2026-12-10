@@ -175,9 +175,12 @@ echo "Scenario: 1 checks, 0 failures"
   chmodSync(engine, 0o755)
   process.env['GODOT'] = engine
   process.env['GODOT_CLI_VULKAN_SOFTWARE'] = join(f.ws.root, '.tmp/lvp.json')
+  // Room for every copy's drawn claim on any machine.
+  process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '64'
   const restore = () => {
     delete process.env['GODOT']
     delete process.env['GODOT_CLI_VULKAN_SOFTWARE']
+    delete process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB']
   }
   return { f, restore }
 }

@@ -11,6 +11,7 @@ import {
   fakeGrader,
   fakeGradingContext,
   type GraderAct,
+  inProcessExec,
   prefer,
   USAGE_LIMIT,
 } from './fake-grader.ts'
@@ -19,7 +20,7 @@ import { GREET_FIX, TASKS } from './harness-fixtures.ts'
 
 let work = ''
 
-/** A grader timeout short enough for a test, long enough for a shell to start. */
+/** A grader timeout short enough for a test, long enough for a real shell to start. */
 const SHORT_TIMEOUT_MS = 200
 
 /** Two runs of the baseline and one of a skill: each meets the other condition's, in both orders. */
@@ -91,8 +92,8 @@ async function writeCohorts(fixture: Fixture, runsDir: string): Promise<void> {
  *
  * @param act - What the grader does in its nth session, from 1.
  * @param name - The grader's harness name, which names it in the judgement log.
- * @returns The grader, a grading context where it grades every harness, and how many sessions
- *   it has run so far.
+ * @returns The grader, an in-process grading context where it grades every harness, and how
+ *   many sessions it has run so far.
  */
 function counting(act: (session: number) => GraderAct = () => prefer(''), name = 'fake-grader') {
   let sessions = 0
@@ -105,7 +106,7 @@ function counting(act: (session: number) => GraderAct = () => prefer(''), name =
   }
   return {
     grader,
-    context: fakeGradingContext(() => grader, SHORT_TIMEOUT_MS),
+    context: fakeGradingContext(() => grader, SHORT_TIMEOUT_MS, inProcessExec),
     sessions: () => sessions,
   }
 }
@@ -114,7 +115,8 @@ function counting(act: (session: number) => GraderAct = () => prefer(''), name =
 type Counting = ReturnType<typeof counting>
 
 /**
- * A grading context where harness `two` has one grader and every other harness another.
+ * An in-process grading context where harness `two` has one grader and every other harness
+ * another.
  *
  * @param others - The grader for `one` and `three`.
  * @param two - The grader for `two`.
@@ -124,14 +126,16 @@ function split(others: Counting, two: Counting) {
   return fakeGradingContext(
     (harness) => (harness === 'two' ? two.grader : others.grader),
     SHORT_TIMEOUT_MS,
+    inProcessExec,
   )
 }
 
 describe('grading through grader failures', () => {
-  it('fails only the judgement a hung grader was on, recording why', async () => {
+  it('fails only the judgement a hung grader process was on, recording why', async () => {
     const { fixture, runsDir } = await recorded('hangs')
-    const { context } = counting((session) => (session === 1 ? { hangs: true } : prefer('')))
-    const { scorecard } = await gradeFixture(fixture, runsDir, context)
+    const { grader } = counting((session) => (session === 1 ? { hangs: true } : prefer('')))
+    const spawning = fakeGradingContext(() => grader, SHORT_TIMEOUT_MS)
+    const { scorecard } = await gradeFixture(fixture, runsDir, spawning)
     const judgements = scorecard.cohorts.flatMap((cohort) => cohort.judgements)
     const failed = judgements.filter((each) => each.better === null)
     expect(failed).toEqual([expect.objectContaining({ unreadable: 'failed' })])

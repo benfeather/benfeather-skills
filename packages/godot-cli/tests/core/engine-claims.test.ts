@@ -28,7 +28,10 @@ inNamespace(
       `#!/bin/sh\ncase "$*" in *--version*) echo 4.7.0.stable; exit 0 ;; esac\necho ${heldGrant('memory', true)}\n`,
     )
     chmodSync(godot, 0o755)
-    const ctx = rootContext(f.ws, { env: { ...process.env, GODOT: godot } })
+    // Admission reads the budget from the run's env: room for a whole drawn claim on any machine.
+    const ctx = rootContext(f.ws, {
+      env: { ...process.env, GODOT: godot, ENGINE_RUNTIME_MEMORY_BUDGET_GB: '64' },
+    })
     const claimed = async (args: readonly string[]) =>
       (await engine(ctx, ['--path', f.ws.root, '-s', 'res://x.gd', ...args])).output.trim()
     const claim = (basis: ClaimBasis) =>

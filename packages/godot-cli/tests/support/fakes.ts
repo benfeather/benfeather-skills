@@ -173,6 +173,8 @@ export function fakes(): Fakes {
       delete env['GODOT_CLI_SHELL']
       delete env['GODOT_CLI_NO_NIX']
       delete env['ENGINE_RUNTIME_JOB_DIR']
+      // The fakes are bash scripts: a host's BASH_ENV runs in each, and may unset a fake DISPLAY.
+      delete env['BASH_ENV']
       // The test's own admission, never one this process runs inside; `extra` may name one.
       delete env['ENGINE_RUNTIME_ADMISSION']
       return { ...env, ...extra }

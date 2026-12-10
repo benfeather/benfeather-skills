@@ -9,6 +9,7 @@ import { parseArguments } from '../../src/core/command.ts'
 import { versionAtLeast } from '../../src/core/environment.ts'
 import { execute, operations } from '../../src/core/operations.ts'
 import { jobRequest } from '../../src/jobs/start.ts'
+import { runDoctor } from '../support/doctor-run.ts'
 import { cliPath, useFixtures, defined } from '../support/fixtures.ts'
 
 const setup = useFixtures()
@@ -285,7 +286,7 @@ it('runtime floors reject older major/minor versions', () => {
 })
 it('read-only doctor creates no job or source changes', async () => {
   const f = setup()
-  const result = await execute('doctor', {}, f.ws.root)
+  const result = await runDoctor(f.ws.root)
   expect(result.ok).toBe(true)
   expect(result.jobId).toBeNull()
   expect(git(f.ws.root, ['status', '--porcelain'])).toBe('')

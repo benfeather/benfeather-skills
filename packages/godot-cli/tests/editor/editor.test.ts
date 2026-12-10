@@ -218,8 +218,10 @@ it("a worktree's editor without Xvfb on PATH fails saying where Xvfb comes from"
 it("two worktrees' editors run at once, and each worktree's calls reach only its own", () => {
   const { root, f } = project()
   const [a, b] = [worktree(root, 'a'), worktree(root, 'b')]
-  const startA = cli(a, ['editor', 'start', '--timeout', '20'], f.env()).data as Started
-  const startB = cli(b, ['editor', 'start', '--timeout', '20'], f.env()).data as Started
+  // Room for both editors' drawn claims on any machine.
+  const env = f.env({ ENGINE_RUNTIME_MEMORY_BUDGET_GB: '64' })
+  const startA = cli(a, ['editor', 'start', '--timeout', '20'], env).data as Started
+  const startB = cli(b, ['editor', 'start', '--timeout', '20'], env).data as Started
   expect(startA.registry.pid).not.toBe(startB.registry.pid)
   expect(startA.started.display).not.toBe(startB.started.display)
   expect(startA.started.ports.debug).not.toBe(startB.started.ports.debug)

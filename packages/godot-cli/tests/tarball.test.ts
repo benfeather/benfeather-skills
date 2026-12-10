@@ -92,6 +92,8 @@ async function godotCli(...args: string[]): Promise<{ exitCode: number; result: 
     project,
     {
       PATH: Bun.env['PATH'],
+      // A Godot that only answers --version: doctor fails without one, and none of these runs one
+      GODOT: join(scratch, 'godot'),
       HOME: join(scratch, 'home'),
       TMPDIR: tmpdir(),
       ENGINE_RUNTIME_STATE_DIR: join(scratch, 'state'),
@@ -139,6 +141,7 @@ beforeAll(async () => {
   await mkdir(join(project, 'addons', 'godot_mcp_toolkit'), { recursive: true })
   const extensions = ['extension.ts', 'godot-cli/merge']
   await writeFile(join(project, 'godot-cli.json'), JSON.stringify({ devShell: 'none', extensions }))
+  await writeFile(join(scratch, 'godot'), '#!/bin/sh\necho 4.7.0.stable\n', { mode: 0o755 })
   await mustRun(['bun', 'install', '--silent'], project)
   installed = await realpath(join(project, 'node_modules', NAME))
 }, 60_000)
