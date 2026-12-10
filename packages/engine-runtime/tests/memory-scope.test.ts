@@ -52,7 +52,8 @@ it("gives a run a scope beside the caller's where systemd takes --slice-inherit"
   const memory = await fresh()
   const env = systemd('exit 0')
   expect(await onPlatform('linux', () => memory.scopeSupport(env))).toBe('systemd')
-  const scoped = memory.memoryScope(['godot'], limit, env)
+  // A limit below any machine's scopeCeiling, so the MemoryMax shows the headroom, not this host's RAM.
+  const scoped = memory.memoryScope(['godot'], { ...limit, totalBytes: gib }, env)
   expect(scoped.slice(0, 5)).toEqual([
     'systemd-run',
     '--user',
@@ -60,7 +61,7 @@ it("gives a run a scope beside the caller's where systemd takes --slice-inherit"
     '--quiet',
     '--slice-inherit',
   ])
-  expect(scoped).toContain(`MemoryMax=${String(5 * gib)}`)
+  expect(scoped).toContain(`MemoryMax=${String(1.25 * gib)}`)
   expect(scoped.at(-1)).toBe('godot')
   expect(memory.memoryScope(['godot'], undefined, env)).toEqual(['godot'])
 })

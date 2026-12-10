@@ -4,7 +4,6 @@ import { join } from 'node:path'
 import {
   gpuPool,
   memoryPool,
-  ownEnv,
   poolReport,
   poolStatus,
   slotWaitVariable,
@@ -157,16 +156,12 @@ describe('a detached job', () => {
 })
 
 it("a run claims its memory of the machine's engine memory while Blender runs, and nothing after", async () => {
-  const s = session(fakeBlender())
+  const base = session(fakeBlender())
+  const s = { ...base, env: { ...base.env, ENGINE_RUNTIME_MEMORY_BUDGET_GB: '64' } }
   const ws = checkout(s.cwd)
-  ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '64'
-  try {
-    const request = runRequest({ kind: 'run', script: 'memory.py', args: [], gpu: false }, s.cwd)
-    const report = await blenderRun(s, ws, request, runLog(ws, 'run'))
-    const claim = blenderEngine(s.env).memory.claimBytes
-    expect(report.output).toContain(`"slots": ${String(claim)}`)
-    expect(poolStatus(memoryPool()).held).toBe(0)
-  } finally {
-    delete ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB']
-  }
+  const request = runRequest({ kind: 'run', script: 'memory.py', args: [], gpu: false }, s.cwd)
+  const report = await blenderRun(s, ws, request, runLog(ws, 'run'))
+  const claim = blenderEngine(s.env).memory.claimBytes
+  expect(report.output).toContain(`"slots": ${String(claim)}`)
+  expect(poolStatus(memoryPool()).held).toBe(0)
 })

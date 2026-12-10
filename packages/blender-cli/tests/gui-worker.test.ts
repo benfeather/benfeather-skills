@@ -124,10 +124,16 @@ describe('the GUI supervisor, failing', () => {
     const stopped = await request(blender, dir)
     const path = join(dir, 'request.json')
     writeFileSync(path, JSON.stringify(stopped))
-    const env = { ...withFakes(blender, { FAKE_XVFB: 'slow', BLENDER_CLI_GUI_MEMORY_GB: '1' }) }
+    // A real process reads the machine's free memory, so no floor: else it waits on the host's load.
+    const env = withFakes(blender, {
+      FAKE_XVFB: 'slow',
+      BLENDER_CLI_GUI_MEMORY_GB: '1',
+      BLENDER_CLI_MEMORY_FLOOR_GB: '0',
+    })
     const worker = Bun.spawn([process.execPath, entryPointPath('gui-worker'), path], { env })
-    // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
-    while (!existsSync(`${stopped.log}.xvfb`)) await Bun.sleep(10)
+    while (!existsSync(`${stopped.log}.xvfb`) && worker.exitCode === null)
+      // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
+      await Bun.sleep(10)
     worker.kill('SIGTERM')
     expect(await worker.exited).toBe(143)
 
