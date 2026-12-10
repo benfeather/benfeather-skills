@@ -67,7 +67,7 @@ define({
 })
 ```
 
-What an extension may import, and each export's contract, is [src/extension.ts](src/extension.ts) and the doc comments it re-exports: `define`, `defineVerifyStep`, `selectByChange` to select by `--changed`/`--since`, `requireVerdict` and `verdictData` to report a run's cases, and `outputPath` for a file written where the caller asks. godot-cli links itself into the project's `node_modules/` on first load.
+What an extension may import, and each export's contract, is [src/extension.ts](src/extension.ts) and the doc comments it re-exports: `define`, `defineVerifyStep`, `selectByChange` to select by `--changed`/`--since`, `requireVerdict` and `verdictData` to report a run's cases, and `outputPath` for a file written where the caller asks. On first load godot-cli writes `node_modules/godot-cli`, a package re-exporting the running tool's own extension entry, so the extension reaches the tool that loaded it, whether the workspace's source or the installed bundle. Installed from npm, the bundle has no type declarations yet, so an extension type-checks only against the workspace's source.
 
 ## Develop
 
@@ -79,5 +79,7 @@ cd packages/godot-cli && bun run test:fast tests/scene/scene.test.ts
 ```
 
 `bun run check` runs gdformat and gdlint on `gd/` (against [gdlintrc](gdlintrc)); without gdtoolkit on PATH it fails naming the missing tool, and `nix shell nixpkgs#gdtoolkit_4 --command bun run check` gives it. The tests that need Linux (a network namespace, `/proc`, Xvfb, sway, Godot) skip elsewhere, each noting what it needs and the CI job that runs them; `bun run test:fast --reporter=verbose` shows the notes.
+
+`bun pm pack` bundles each entry point [src/entry-point.ts](src/entry-point.ts) lists (the CLI, the extension entry, the bundled extensions and each worker) with [build.ts](build.ts) into `dist/`, at the paths they have under `src/`, with engine-runtime and the other pure-JS dependencies bundled. The bundle splits the code its entries share into chunks, so a project's extension loaded by path reaches the CLI's own registry. A worker entry is never imported by other code, so its main block stays in its own bundle. `gd/` (but its tests) and `project.schema.json` ship beside `dist/`, where the bundle finds them as the source does; a project points its `$schema` at `node_modules/@benfeather/godot-cli/project.schema.json`. `bun run test:tarball` (part of `bun run check`) packs the package, installs the tarball into a scratch project outside the repo, and runs `doctor`, the editor extension's install, a project extension and a bundled one, a job, and each worker's entry.
 
 The unit tests use a fake engine; `godot-cli selftest` is the check against a real Godot (`--gut DIR` adds the GUT checks). Operations register in `src/registry.ts`; `gd/` holds the GDScript runners the engine loads as `res://godot_cli_tools/`.

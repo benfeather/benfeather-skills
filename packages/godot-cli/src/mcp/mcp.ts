@@ -9,9 +9,10 @@ import {
   type ProcessOptions,
 } from '@benfeather-skills/engine-runtime'
 
-import { config, dependencyFile, toolRoot } from '../core/config.ts'
+import { config, dependencyFile } from '../core/config.ts'
 import { editorWriteStamp } from '../core/context.ts'
 import { define, z, type Context, jobOf } from '../core/operations.ts'
+import { entryPointPath } from '../entry-point.ts'
 import type { Call, Report, Request } from '../workers/mcp.ts'
 
 export type { Call } from '../workers/mcp.ts'
@@ -151,23 +152,20 @@ export async function godotCall(ctx: Context, calls: readonly Call[]): Promise<u
     command: process.execPath,
     // --project binds the server to this checkout: without it, a toolkit run from another checkout
     // of the repository would serve the toolkit's own checkout, and reach that checkout's editor.
-    args: [join(toolRoot, 'src/cli.ts'), '--project', ctx.ws.root, 'mcp', 'serve', 'godot'],
+    args: [entryPointPath('cli'), '--project', ctx.ws.root, 'mcp', 'serve', 'godot'],
     cwd: ctx.ws.root,
     groups: callGroups(catalog.groups, calls),
     calls: [...calls],
     callTimeoutMs,
   } satisfies Request)
-  const cut = await relayRun(
-    [process.execPath, join(toolRoot, 'src/workers/mcp.ts'), request, output],
-    {
-      cwd: ctx.ws.root,
-      env: ctx.env,
-      signal: ctx.signal,
-      log,
-      // Discovery and each call may take the whole call timeout.
-      timeoutMs: 90_000 + (calls.length + 1) * callTimeoutMs,
-    },
-  )
+  const cut = await relayRun([process.execPath, entryPointPath('workers/mcp'), request, output], {
+    cwd: ctx.ws.root,
+    env: ctx.env,
+    signal: ctx.signal,
+    log,
+    // Discovery and each call may take the whole call timeout.
+    timeoutMs: 90_000 + (calls.length + 1) * callTimeoutMs,
+  })
   const report = readReport(output)
   if (report !== undefined) jobOf(ctx).artifact(output)
   return bridgeResults(report, cut, log)

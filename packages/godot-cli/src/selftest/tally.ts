@@ -1,12 +1,11 @@
 // The selftest's tally: each check a case of its verdict, and the command a check runs in the
 // fixture.
-import { join } from 'node:path'
-
 import type { Result } from '@benfeather-skills/engine-runtime'
 
+import { entryPointPath } from '../entry-point.ts'
 import { verdictData, verdictOf, type Case, type Verdict } from '../verdict/verdict.ts'
 
-const cli = join(import.meta.dirname, '../cli.ts')
+const cli = entryPointPath('cli')
 const childTimeoutMs = 900_000
 
 /** What the checks use of the tally: where the fixture is, and how to run and record a check. */

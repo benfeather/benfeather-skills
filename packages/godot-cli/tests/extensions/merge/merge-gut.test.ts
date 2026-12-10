@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { git, listJobs } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
-import { toolRoot } from '../../../src/core/config.ts'
+import { entryPointPath } from '../../../src/entry-point.ts'
 import { workspace } from '../../../src/core/context.ts'
 import { mergeText } from '../../../src/extensions/merge/merge-text.ts'
 import { loggedEngine } from '../../support/fake-engine.ts'
@@ -38,7 +38,7 @@ function withTests() {
   const engine = loggedEngine(r.f.dir)
   const env = {
     GODOT: engine.path,
-    REAL_GODOT_CLI: `${process.execPath} ${join(toolRoot, 'src/cli.ts')}`,
+    REAL_GODOT_CLI: `${process.execPath} ${entryPointPath('cli')}`,
   }
   return { r, env, gutRuns: engine.gutRuns }
 }

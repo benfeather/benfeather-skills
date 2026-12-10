@@ -26,7 +26,8 @@ import {
   jobDirectory,
 } from '@benfeather-skills/engine-runtime'
 
-import { config, toolRoot } from '../core/config.ts'
+import { config } from '../core/config.ts'
+import { toolRoot } from '../entry-point.ts'
 import type { Context } from '../core/operations.ts'
 import { pinnedTree } from '../core/pinned-sources.ts'
 

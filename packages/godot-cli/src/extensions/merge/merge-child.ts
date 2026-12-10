@@ -3,12 +3,10 @@
 // decoded, beside what the process did (exit, timeout, signal). Its output is its log; the result
 // travels with --json as that output's last line, which only this file knows.
 
-import { join } from 'node:path'
-
 import { run, ToolError } from '@benfeather-skills/engine-runtime'
 import type { z } from 'zod'
 
-import { toolRoot } from '../../core/config.ts'
+import { entryPointPath } from '../../entry-point.ts'
 import { type Context, jobOf, resultSchema } from '../../core/operations.ts'
 import { pinnedEnv } from '../../core/pinned-sources.ts'
 import { checkoutEnv } from '../../core/run-environment.ts'
@@ -80,7 +78,7 @@ export type ChildStep = Readonly<{
 function selfCommand(ctx: Context): string[] {
   const replaced = ctx.env['GODOT_CLI_SELF']
   return replaced === undefined || replaced === ''
-    ? [process.execPath, join(toolRoot, 'src/cli.ts')]
+    ? [process.execPath, entryPointPath('cli')]
     : [replaced]
 }
 
