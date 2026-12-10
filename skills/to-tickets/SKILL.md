@@ -78,22 +78,28 @@ Do NOT close or modify any parent issue.
 - [ ] Acceptance criterion 1
 - [ ] Acceptance criterion 2
 
+**How to check:** the procedure, as in the issue template.
+
 </local-ticket-template>
 
 <issue-template>
 
 ## Parent (optional)
 
-The parent's title and reference, then the parent's user stories and decisions this ticket delivers, named or quoted, so the ticket stands alone.
+The parent's title and reference, the user stories this ticket delivers, and the deciding choices behind it: each decision the parent settled that shapes this ticket, with its reason, named or quoted, so the ticket stands alone.
 
 ## What to build
 
-The end-to-end behaviour this ticket makes work, from the user's perspective, not layer-by-layer implementation.
+The end-to-end behaviour this ticket makes work, from the user's perspective, not layer-by-layer implementation. Name the file, module or doc a worker starts from.
 
 ## Acceptance criteria
 
 - [ ] Criterion 1
 - [ ] Criterion 2
+
+## How to check
+
+The procedure that proves this ticket done, written out in full: the commands to run and what they print, or for anything played or seen, the play steps (where to start, what to do, what to see). Each ticket carries its own.
 
 ## Blocked by
 
@@ -101,4 +107,4 @@ The end-to-end behaviour this ticket makes work, from the user's perspective, no
 
 </issue-template>
 
-In either form, avoid specific file paths or code snippets: they go stale fast. Exception: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it and note briefly that it came from a prototype. Trim to the decision-rich parts, not a working demo, just the important bits.
+In either form, name files and modules but leave out code snippets: they go stale fast. Exception: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it and note briefly that it came from a prototype. Trim to the decision-rich parts, not a working demo, just the important bits.
