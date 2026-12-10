@@ -6,13 +6,21 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { scriptsOf, writeChildCoverage } from '../src/child-files.ts'
+import { runsOf, scriptsOf, writeChildCoverage } from '../src/child-files.ts'
 import { childReport } from '../src/child-report.ts'
+import { buildForCoverage } from '../src/coverage-build.ts'
 
 const source = (file: string): string => fileURLToPath(new URL(file, import.meta.url))
 const preload = source('../src/child-coverage.ts')
 const cli = source('fixtures/demo/src/cli.ts')
 const parity = source('fixtures/demo/src/parity.ts')
+// The lines of parity.ts's two arms, found by their text
+const lineOf = (text: string): number =>
+  readFileSync(parity, 'utf8')
+    .split('\n')
+    .findIndex((line) => line.includes(text)) + 1
+const even = lineOf("return 'even'")
+const odd = lineOf("return 'odd'")
 
 let directory: string
 beforeEach(() => {
@@ -36,16 +44,16 @@ describe('childReport', () => {
     expect(runChild('3')).toBe('odd')
     const report = await childReport(directory, () => true)
     const counts = report.fileCoverageFor(parity).getLineCoverage()
-    expect(counts[10]).toBeGreaterThan(0)
-    expect(counts[8]).toBe(0)
+    expect(counts[odd]).toBeGreaterThan(0)
+    expect(counts[even]).toBe(0)
   })
 
   it('reads a child run from another folder at the same lines', async () => {
     expect(runChild('3', tmpdir())).toBe('odd')
     const report = await childReport(directory, () => true)
     const counts = report.fileCoverageFor(parity).getLineCoverage()
-    expect(counts[10]).toBeGreaterThan(0)
-    expect(counts[8]).toBe(0)
+    expect(counts[odd]).toBeGreaterThan(0)
+    expect(counts[even]).toBe(0)
   })
 
   it("adds up every child's runs of a file", async () => {
@@ -53,8 +61,8 @@ describe('childReport', () => {
     runChild('4')
     const report = await childReport(directory, () => true)
     const counts = report.fileCoverageFor(parity).getLineCoverage()
-    expect(counts[8]).toBeGreaterThan(0)
-    expect(counts[10]).toBeGreaterThan(0)
+    expect(counts[even]).toBeGreaterThan(0)
+    expect(counts[odd]).toBeGreaterThan(0)
   })
 
   it('leaves out a file the package does not count', async () => {
@@ -77,17 +85,20 @@ describe('childReport', () => {
 })
 
 describe('writeChildCoverage', () => {
-  it('keeps only the scripts the child ran as their coverage builds', () => {
+  it('keeps only the scripts the child ran as their coverage builds, each with its build', async () => {
     const built = pathToFileURL(parity).href
     const script = (url: string) => ({ scriptId: '1', url, functions: [] })
+    const build = await buildForCoverage(parity)
     writeChildCoverage(
       directory,
       { result: [script(built), script('file:///other/src/b.ts')] },
-      new Set([built]),
+      new Map([[built, build]]),
     )
     const [written] = readdirSync(directory)
-    const kept = scriptsOf(JSON.parse(readFileSync(join(directory, written ?? ''), 'utf8')))
-    expect(kept.map((each) => each.url)).toEqual([built])
+    const runs = runsOf(JSON.parse(readFileSync(join(directory, written ?? ''), 'utf8')))
+    expect(runs).toEqual([
+      { coverage: script(built), code: build.code, map: JSON.parse(build.map.toString()) },
+    ])
   })
 })
 
@@ -98,6 +109,19 @@ describe('scriptsOf', () => {
       expect(() => scriptsOf(taken)).toThrow(TypeError)
     },
   )
+})
+
+describe('runsOf', () => {
+  const coverage = { scriptId: '1', url: 'file:///p/src/a.ts', functions: [] }
+  it.each([
+    {},
+    { runs: 'none' },
+    { runs: [{ coverage: { url: 1 }, code: '', map: {} }] },
+    { runs: [{ coverage, map: {} }] },
+    { runs: [{ coverage, code: '' }] },
+  ])('refuses %j as a child coverage file', (written) => {
+    expect(() => runsOf(written)).toThrow(TypeError)
+  })
 })
 
 it('rejects a child file that is not a coverage result', async () => {

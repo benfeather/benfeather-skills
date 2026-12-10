@@ -10,10 +10,9 @@ import {
 } from '@vitest/istanbul-lib-coverage'
 import astV8ToIstanbul from 'ast-v8-to-istanbul'
 import { parseSync } from 'rolldown/utils'
-import type { Profiler } from 'node:inspector'
 
-import { scriptsOf } from './child-files.ts'
-import { buildForCoverage, type CoverageBuild } from './coverage-build.ts'
+import { runsOf, type ChildRun } from './child-files.ts'
+import { sourceMap } from './coverage-build.ts'
 
 /**
  * Reads every child's coverage in `directory`, each script mapped through the build it ran.
@@ -27,23 +26,17 @@ export async function childReport(
 ): Promise<CoverageMap> {
   const files = await readdir(directory).catch(() => [])
   const texts = await Promise.all(files.map((file) => readFile(join(directory, file), 'utf8')))
-  const scripts = texts
-    .flatMap((text): Profiler.ScriptCoverage[] => scriptsOf(JSON.parse(text)))
-    .filter((script) => included(fileURLToPath(script.url)))
-  const builds = new Map<string, Promise<CoverageBuild>>()
-  const buildOf = (path: string): Promise<CoverageBuild> => {
-    const build = builds.get(path) ?? buildForCoverage(path)
-    builds.set(path, build)
-    return build
-  }
+  const runs = texts
+    .flatMap((text): ChildRun[] => runsOf(JSON.parse(text)))
+    .filter((run) => included(fileURLToPath(run.coverage.url)))
   const converted = await Promise.all(
-    scripts.map(async (script) => {
-      const { code, map } = await buildOf(fileURLToPath(script.url))
+    runs.map(async ({ coverage, code, map }) => {
+      const path = fileURLToPath(coverage.url)
       return astV8ToIstanbul({
         code,
-        sourceMap: map,
-        ast: parseSync(fileURLToPath(script.url), code).program,
-        coverage: { url: script.url, functions: script.functions },
+        sourceMap: sourceMap(path, map),
+        ast: parseSync(path, code).program,
+        coverage: { url: coverage.url, functions: coverage.functions },
       })
     }),
   )

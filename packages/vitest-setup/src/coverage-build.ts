@@ -1,5 +1,5 @@
-// The one build both sides of child-process coverage share: the child runs a source file as this
-// build's code, and the coverage provider maps the child's offsets back through this build's map.
+// The build a child runs a source file as. Its code names the file relative to the working folder,
+// so the child writes the build beside its coverage, and the provider maps through that copy.
 import { pathToFileURL } from 'node:url'
 
 /** A source file as the child ran it, with the source map back to the original. */
@@ -30,8 +30,9 @@ const external: Bun.BunPlugin = {
 }
 
 /**
- * Builds one TypeScript file on its own, every import left as written. The output opens with
- * `// @bun`, so Bun runs it without reprinting it, and a coverage offset is an offset into `code`.
+ * Builds one TypeScript file on its own, every import left as written. The output's `// @bun`
+ * header (after any shebang) makes Bun run it without reprinting it, so a coverage offset is an
+ * offset into `code`.
  * @param path - The source file's absolute path.
  * @returns The built code and its source map, whose one source is `path`.
  */
@@ -47,11 +48,7 @@ export async function buildForCoverage(path: string): Promise<CoverageBuild> {
   if (script?.sourcemap === undefined || script.sourcemap === null) {
     throw new Error(`coverage build of ${path} produced no script with a source map`)
   }
-  // The build's second line names the file relative to the working folder, so the child and the
-  // provider, in different folders, would count different offsets: the line is emptied to `//`,
-  // which keeps the map's lines, and a comment has no mappings
-  const code = (await script.text()).replace(/^(\/\/ @bun\n)\/\/ [^\n]*\n/u, '$1//\n')
-  return { code, map: sourceMap(path, await script.sourcemap.json()) }
+  return { code: await script.text(), map: sourceMap(path, await script.sourcemap.json()) }
 }
 
 /**
