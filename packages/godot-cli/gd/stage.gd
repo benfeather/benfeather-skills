@@ -1,15 +1,15 @@
 extends SceneTree
-## godot-dev's stage runner for `scene shot`, `scene movie` and `scene trace`. Reads a JSON job
-## from the file in $GODOT_DEV_JOB, instances its scene as the current scene once the autoloads are
+## godot-cli's stage runner for `scene shot`, `scene movie` and `scene trace`. Reads a JSON job
+## from the file in $GODOT_CLI_JOB, instances its scene as the current scene once the autoloads are
 ## up, runs the job's setup script (`func setup(root: Node)`, may await) and then the job's mode.
 ## Writes what it did as JSON to the job's `result` path and quits (`movie` at --quit-after).
 
 ## Jobs and results are JSON, so their Dictionaries and Arrays stay untyped.
 
 const SAMPLER_PRIORITY := 1 << 30
-const GodotDevShotCamera := preload("res://godot_dev_tools/shot_camera.gd")
+const GodotCliShotCamera := preload("res://godot_cli_tools/shot_camera.gd")
 
-## The job read from $GODOT_DEV_JOB.
+## The job read from $GODOT_CLI_JOB.
 var job: Dictionary = {}
 ## What the run did, written as JSON to the job's `result` path.
 var result: Dictionary = {"ok": false, "error": ""}
@@ -29,10 +29,10 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var text := FileAccess.get_file_as_string(OS.get_environment("GODOT_DEV_JOB"))
+	var text := FileAccess.get_file_as_string(OS.get_environment("GODOT_CLI_JOB"))
 	var parsed: Variant = JSON.parse_string(text)
 	if not parsed is Dictionary:
-		printerr("ERROR: godot-dev can't read the job in $GODOT_DEV_JOB.")
+		printerr("ERROR: godot-cli can't read the job in $GODOT_CLI_JOB.")
 		quit(2)
 		return
 	job = parsed
@@ -122,12 +122,12 @@ func _shoot() -> void:
 
 func _temporary_camera(at: Vector3, look: Vector3) -> Camera3D:
 	var camera := Camera3D.new()
-	camera.name = "GodotDevCamera"
+	camera.name = "GodotCliCamera"
 	scene.add_child(camera)
 	camera.global_position = at
 	var direction := (look - at).normalized()
 	if not direction.is_zero_approx():
-		camera.global_basis = GodotDevShotCamera.looking(direction)
+		camera.global_basis = GodotCliShotCamera.looking(direction)
 	camera.make_current()
 	return camera
 
@@ -162,7 +162,7 @@ func _trace() -> void:
 		_fail("can't write %s" % job.csv)
 		return
 	_frames = int(job.frames)
-	var sampler := GodotDevSampler.new()
+	var sampler := GodotCliSampler.new()
 	sampler.physics = bool(job.physics)
 	sampler.process_priority = SAMPLER_PRIORITY
 	sampler.process_physics_priority = SAMPLER_PRIORITY
@@ -271,7 +271,7 @@ func _scene_alive() -> bool:
 
 
 func _fail(message: String) -> void:
-	printerr("ERROR: godot-dev: " + message)
+	printerr("ERROR: godot-cli: " + message)
 	result["error"] = message
 	_write_result()
 	quit(1)
@@ -285,7 +285,7 @@ func _write_result() -> void:
 
 ## Calls on_tick each process frame, or each physics tick when `physics` is set, after every
 ## other node (its priority is set high by the stage).
-class GodotDevSampler:
+class GodotCliSampler:
 	extends Node
 	var physics := false
 	var on_tick: Callable

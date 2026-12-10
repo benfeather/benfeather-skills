@@ -1,4 +1,4 @@
-// The selftest's checks: godot-dev's commands run on the fixture, each against its verdict.
+// The selftest's checks: godot-cli's commands run on the fixture, each against its verdict.
 import { existsSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -11,7 +11,7 @@ import { drawnOnGpu, drawnShots, oneJump } from './verdicts.ts'
 const hasGpu = () =>
   ['/run/opengl-driver/share/vulkan/icd.d', '/usr/share/vulkan/icd.d', '/etc/vulkan/icd.d'].some(
     (dir) => existsSync(dir) && readdirSync(dir).some((file) => /nvidia.*json$/u.test(file)),
-  ) || (process.env['GODOT_DEV_VULKAN_GPU'] ?? '') !== ''
+  ) || (process.env['GODOT_CLI_VULKAN_GPU'] ?? '') !== ''
 
 export function engineChecks(tally: Checker): void {
   tally.expect('import builds the import cache', ['import'], { ok: true })
@@ -74,7 +74,7 @@ export function gutChecks(tally: Checker, gut: boolean): void {
     tally.record(
       'SKIP',
       'test (GUT)',
-      'pass --gut DIR or set GODOT_DEV_GUT to an addons/gut folder',
+      'pass --gut DIR or set GODOT_CLI_GUT to an addons/gut folder',
     )
     return
   }
@@ -117,7 +117,7 @@ function gpuShotCheck(tally: Checker): void {
     tally.record(
       'SKIP',
       'scene shot on the GPU',
-      'no NVIDIA Vulkan driver (set GODOT_DEV_VULKAN_GPU)',
+      'no NVIDIA Vulkan driver (set GODOT_CLI_VULKAN_GPU)',
     )
 }
 

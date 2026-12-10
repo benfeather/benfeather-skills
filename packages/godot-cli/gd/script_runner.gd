@@ -3,12 +3,12 @@ extends SceneTree
 ## scripts to compile against (Main::start loads it, then the autoloads), so a script reaching a
 ## class that names one logs `Identifier not found: <Autoload>` and
 ## `Compilation failed`. engine run gives Godot this script, which names nothing, and the one asked
-## for in GODOT_DEV_SCRIPT: once the autoloads are up, it loads that script and becomes it, then
+## for in GODOT_CLI_SCRIPT: once the autoloads are up, it loads that script and becomes it, then
 ## calls its _initialize(), a frame after Godot would have.
 
 
 func _initialize() -> void:
-	var path := OS.get_environment("GODOT_DEV_SCRIPT")
+	var path := OS.get_environment("GODOT_CLI_SCRIPT")
 	var script := load(path) as Script
 	if script == null or not script.can_instantiate():
 		printerr("Can't load the -s script %s." % path)

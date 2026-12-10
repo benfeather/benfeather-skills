@@ -34,7 +34,7 @@ it('a commit touching what Godot reads runs them', () => {
   expect(staged({ 'tools/a.ts': '1', 'game/main.gd': 'extends Node' })).toBe(false)
   expect(staged({ 'tests/a_test.gd': 'extends Node' })).toBe(false)
   expect(staged({ 'project.godot': '' })).toBe(false)
-  expect(staged({ 'godot-dev.json': '{}' })).toBe(false)
+  expect(staged({ 'godot-cli.json': '{}' })).toBe(false)
 })
 
 it('nothing staged runs them', () => {

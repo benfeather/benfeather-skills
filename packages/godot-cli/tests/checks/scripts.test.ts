@@ -17,7 +17,7 @@ it('reports lint failures with the file and line reported by the linter', async 
   const report = 'a.gd:1: Error: line too long (max-line-length)'
   const lint = ['sh', '-c', `printf '%s\\n' '${report}'; exit 1`, 'lint']
   f.write(
-    'godot-dev.json',
+    'godot-cli.json',
     JSON.stringify({ version: 1, devShell: 'none', format: { gdscript: ['true'], lint } }),
   )
   const result = await execute('check scripts', { files: ['a.gd'] }, f.ws.root)
@@ -39,7 +39,7 @@ it('--since checks the scripts changed since the ref, committed or not, new or i
   // A lint that fails listing the files it was given, so the error shows which were checked.
   const lint = ['sh', '-c', 'printf "%s\\n" "$@"; exit 1', 'lint']
   f.write(
-    'godot-dev.json',
+    'godot-cli.json',
     JSON.stringify({ version: 1, devShell: 'none', format: { gdscript: ['true'], lint } }),
   )
   git(f.ws.root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qam', 'Profile'])
@@ -210,7 +210,7 @@ async function checkScripts(source: string, gdlintrc: string): Promise<string> {
     'fresh_cache.cfg': '',
   })
   f.write(
-    'godot-dev.json',
+    'godot-cli.json',
     JSON.stringify({ version: 1, devShell: 'none', format: formatCommands(f.ws.root) }),
   )
   vi.stubEnv('GODOT', fakeEngine(f.ws.root))
@@ -251,7 +251,7 @@ it('leaves a fitting constructor file with near-limit lines byte-for-byte unchan
     gdlintrc: 'max-line-length: 100\n',
   })
   f.write(
-    'godot-dev.json',
+    'godot-cli.json',
     JSON.stringify({ version: 1, devShell: 'none', format: formatCommands(f.ws.root) }),
   )
   const check = { files: ['a.gd'], check: true }

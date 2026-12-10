@@ -1,5 +1,5 @@
 // A post-import script changed since the cache's import is stale like a changed asset: doctor and
-// the runs before Godot starts name it, and with an editor open, which owns the cache, godot-dev
+// the runs before Godot starts name it, and with an editor open, which owns the cache, godot-cli
 // edits none of its files and leaves the script pending, naming the fix.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -52,7 +52,7 @@ withProcfs(
     const error = await ensureImportCache(ctx).catch((e: unknown) => e)
     expect(error).toMatchObject({ code: 'STALE_IMPORTS' })
     expect(String(error)).toContain(script)
-    expect(String(error)).toContain('godot-dev import')
+    expect(String(error)).toContain('godot-cli import')
     // Nothing records the script while the editor is open, so the retry still finds them stale.
     expect(await ensureImportCache(ctx).catch((e: unknown) => e)).toMatchObject({
       code: 'STALE_IMPORTS',
@@ -98,7 +98,7 @@ withProcfs(
     const before = importFiles(root)
     const report = await importProject(ctx)
     expect(report).toMatchObject({ skipped: true, pendingPostImportScripts: [script] })
-    expect(report).toHaveProperty('next', expect.stringContaining('godot-dev import') as unknown)
+    expect(report).toHaveProperty('next', expect.stringContaining('godot-cli import') as unknown)
     expect(importFiles(root)).toEqual(before)
     expect(changedPostImportScripts(ws).map((change) => change.script)).toEqual([script])
   },
@@ -118,7 +118,7 @@ withProcfs(
         postImportScripts: [script],
       },
     })
-    expect(String(error)).toContain('godot-dev import')
+    expect(String(error)).toContain('godot-cli import')
     expect(existsSync(f.mcpLog)).toBe(false)
     expect(importFiles(root)).toEqual(before)
     expect(changedPostImportScripts(ws)).not.toEqual([])

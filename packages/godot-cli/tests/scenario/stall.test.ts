@@ -10,7 +10,7 @@ import { withXvfb } from '../support/fixtures.ts'
 
 afterEach(() => {
   removeWork()
-  delete process.env['GODOT_DEV_VULKAN_SOFTWARE']
+  delete process.env['GODOT_CLI_VULKAN_SOFTWARE']
 })
 
 const stalled = readFileSync(
@@ -60,7 +60,7 @@ withXvfb(
       ),
       render: 'software' as const,
     }
-    process.env['GODOT_DEV_VULKAN_SOFTWARE'] = w.executable
+    process.env['GODOT_CLI_VULKAN_SOFTWARE'] = w.executable
     const result = (await scenarioWorker(w, process.env, new AbortController().signal)) as {
       copies: { role: string; ok: boolean }[]
       stall?: unknown

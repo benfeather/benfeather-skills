@@ -84,7 +84,7 @@ const adopted = (job: Readonly<JobRecord>) =>
  * newest first), and the jobs adopted from removed worktrees once they are `jobs.adoptedDays` old;
  * adopted jobs don't count towards `keep`, so this checkout's own runs never push them out. Running
  * and evidence-pinned jobs always stay. `jobs.prune: false` in the project profile, or
- * GODOT_DEV_KEEP_JOBS=1, keeps every job.
+ * GODOT_CLI_KEEP_JOBS=1, keeps every job.
  */
 export function pruneJobs(
   ws: Workspace,
@@ -93,7 +93,7 @@ export function pruneJobs(
   profile = ws,
 ): string[] {
   const policy = config(profile).jobs
-  if (!policy.prune || process.env['GODOT_DEV_KEEP_JOBS'] === '1') return []
+  if (!policy.prune || process.env['GODOT_CLI_KEEP_JOBS'] === '1') return []
   const pinned = pinnedJobs(ws)
   const removed: string[] = []
   const cutoff = Date.now() - policy.adoptedDays * 86_400_000
@@ -203,10 +203,10 @@ const freed = (removed: readonly { readonly bytes: number }[]) =>
 /**
  * Prunes the whole job store and the evidence copies merge makes, as merge does once a branch lands
  * and job prune does on demand; a dry run only lists them. `jobs.prune: false`, or
- * GODOT_DEV_KEEP_JOBS=1, keeps everything.
+ * GODOT_CLI_KEEP_JOBS=1, keeps everything.
  */
 export function pruneStore(ws: Workspace, dryRun = false, now = Date.now()): StorePrune {
-  const keepAll = !config(ws).jobs.prune || process.env['GODOT_DEV_KEEP_JOBS'] === '1'
+  const keepAll = !config(ws).jobs.prune || process.env['GODOT_CLI_KEEP_JOBS'] === '1'
   const jobs = keepAll ? { removed: [], keptBytes: 0, all: 0 } : retiredJobs(ws, now)
   const evidence = keepAll ? [] : retiredEvidence(ws, now)
   if (!dryRun) {

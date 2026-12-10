@@ -33,7 +33,7 @@ function soleFailedFunction(result: Readonly<GateTestResult>): string | undefine
 /** The command that replays a failed test file: its one failed function alone, else all of it. */
 function replayOf(result: Readonly<GateTestResult>): string {
   const only = soleFailedFunction(result)
-  return `godot-dev test ${testName(result.test)}${only === undefined ? '' : ` --test ${only}`}`
+  return `godot-cli test ${testName(result.test)}${only === undefined ? '' : ` --test ${only}`}`
 }
 
 /** A test file's case: its seconds, and when it failed, each failed function with its assertion. */

@@ -14,7 +14,7 @@ const BUILTINS_TRANSCRIPT = join(import.meta.dirname, 'transcripts', 'claude-bui
 
 /** A parent environment with a session, a config folder and a credential the probe must not see. */
 const PARENT_ENV = {
-  PATH: '/usr/bin:/bin',
+  PATH: Bun.env['PATH'] ?? '',
   HOME: '/parent-home',
   CODEX_HOME: '/parent-home/.codex',
   CLAUDE_CODE_SESSION_ID: 'parent-session',

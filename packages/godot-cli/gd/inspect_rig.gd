@@ -1,10 +1,10 @@
 extends SceneTree
-## godot-dev's runner for `scene rig`: instances the scene named in the job file at $GODOT_DEV_JOB,
+## godot-cli's runner for `scene rig`: instances the scene named in the job file at $GODOT_CLI_JOB,
 ## without adding it to the tree (so no node's _ready runs), and writes its skeletons (bones,
 ## parents, rest poses), mesh instances (skins, skeletons, materials), bone attachments and
 ## AnimationPlayers (libraries and clips) as JSON to the job's `result` path.
 
-const GodotDevCommon := preload("res://godot_dev_tools/rig_common.gd")
+const GodotCliCommon := preload("res://godot_cli_tools/rig_common.gd")
 
 
 func _initialize() -> void:
@@ -12,12 +12,12 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var job := GodotDevCommon.read_job()
+	var job := GodotCliCommon.read_job()
 	var result := {"ok": false, "error": ""}
-	var target := GodotDevCommon.load_target(String(job.get("scene", "")))
+	var target := GodotCliCommon.load_target(String(job.get("scene", "")))
 	if not target is Node:
 		result.error = "can't instance %s as a scene" % job.get("scene", "")
-		printerr("ERROR: godot-dev: " + result.error)
+		printerr("ERROR: godot-cli: " + result.error)
 	else:
 		var root := target as Node
 		var fields := {
@@ -28,8 +28,8 @@ func _run() -> void:
 			"players": _players(root),
 		}
 		result.merge(fields, true)
-	GodotDevCommon.release(target)
-	GodotDevCommon.write_result(job, result)
+	GodotCliCommon.release(target)
+	GodotCliCommon.write_result(job, result)
 	quit(0 if result.ok else 1)
 
 
@@ -49,10 +49,10 @@ func _skeletons(root: Node) -> Array:
 				"name": skeleton.get_bone_name(bone),
 				"parent": skeleton.get_bone_name(parent) if parent >= 0 else "",
 				"depth": _depth(skeleton, bone),
-				"origin": GodotDevCommon.vector(rest.origin),
-				"rotation": GodotDevCommon.degrees(rest.basis.get_rotation_quaternion()),
-				"scale": GodotDevCommon.vector(rest.basis.get_scale()),
-				"global": GodotDevCommon.vector(globals[bone].origin),
+				"origin": GodotCliCommon.vector(rest.origin),
+				"rotation": GodotCliCommon.degrees(rest.basis.get_rotation_quaternion()),
+				"scale": GodotCliCommon.vector(rest.basis.get_scale()),
+				"global": GodotCliCommon.vector(globals[bone].origin),
 			}
 			bones.append(bone_info)
 		var entry := {
@@ -131,7 +131,7 @@ func _players(root: Node) -> Array:
 				var clip_entry := {
 					"name": String(clip),
 					"length": snappedf(animation.length, 0.001),
-					"loop": GodotDevCommon.LOOP_MODES[animation.loop_mode],
+					"loop": GodotCliCommon.LOOP_MODES[animation.loop_mode],
 					"tracks": animation.get_track_count(),
 				}
 				clips.append(clip_entry)

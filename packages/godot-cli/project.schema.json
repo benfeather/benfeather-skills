@@ -51,7 +51,7 @@
         },
         "memoryGB": {
           "default": 4,
-          "description": "The resident memory in GB one Godot process may hold: tests, scenario copies, sweeps, engine runs and the editor. A watchdog measures each run's processes every 250 ms and stops a run with one over it, or all over it times the copies, failing MEMORY_LIMIT; on Linux with a systemd user manager the run also goes in a scope whose MemoryMax, a quarter higher, the kernel enforces without swap. Render run's and network run's own commands run under no cap, each claiming one engine, while each godot-dev launch inside them is capped as its own. A scenario recipe's memoryGB takes its place for that scenario's copies, and GODOT_DEV_MEMORY_GB overrides both for one run; 0 turns it off. Each capped run claims what it is expected to hold of the machine's engine memory while it runs (RAM less 4 GB, or ENGINE_RUNTIME_MEMORY_BUDGET_GB), waiting its turn when the claims would not fit: engine.headlessClaimGB a headless process, a scenario's recent peak with a quarter's headroom, a drawn process its whole limit; the limit stays what stops it. Default 4: a GUT run of every test peaked at 2.4 GB, a headless scenario copy at 1 GB, and a runaway copy reached 9 GB in 45 s.",
+          "description": "The resident memory in GB one Godot process may hold: tests, scenario copies, sweeps, engine runs and the editor. A watchdog measures each run's processes every 250 ms and stops a run with one over it, or all over it times the copies, failing MEMORY_LIMIT; on Linux with a systemd user manager the run also goes in a scope whose MemoryMax, a quarter higher, the kernel enforces without swap. Render run's and network run's own commands run under no cap, each claiming one engine, while each godot-cli launch inside them is capped as its own. A scenario recipe's memoryGB takes its place for that scenario's copies, and GODOT_CLI_MEMORY_GB overrides both for one run; 0 turns it off. Each capped run claims what it is expected to hold of the machine's engine memory while it runs (RAM less 4 GB, or ENGINE_RUNTIME_MEMORY_BUDGET_GB), waiting its turn when the claims would not fit: engine.headlessClaimGB a headless process, a scenario's recent peak with a quarter's headroom, a drawn process its whole limit; the limit stays what stops it. Default 4: a GUT run of every test peaked at 2.4 GB, a headless scenario copy at 1 GB, and a runaway copy reached 9 GB in 45 s.",
           "type": "number",
           "minimum": 0
         },
@@ -63,7 +63,7 @@
         },
         "memoryFloorGB": {
           "default": 4,
-          "description": "The memory available (MemAvailable) in GB an engine run (scenario run, test, verify and the other engine operations) needs to start, rather than start a run the machine can only feed by swapping. Under it a launch waits for memory to free, holding no engine slots, as long as a slot wait (90 s, or 5 minutes in a job), then fails LOW_MEMORY, retryable; a launch inside a capped engine run fails so at once. While a run holds more than its claim (engine.headlessClaimGB, a scenario's learned peak), the watchdog stops it LOW_MEMORY, retryable, when the machine's MemAvailable falls under it. A floor over the machine's RAM fails MEMORY_FLOOR_UNREACHABLE. 0 turns it off; GODOT_DEV_MEMORY_FLOOR_GB sets it for one run. Default 4.",
+          "description": "The memory available (MemAvailable) in GB an engine run (scenario run, test, verify and the other engine operations) needs to start, rather than start a run the machine can only feed by swapping. Under it a launch waits for memory to free, holding no engine slots, as long as a slot wait (90 s, or 5 minutes in a job), then fails LOW_MEMORY, retryable; a launch inside a capped engine run fails so at once. While a run holds more than its claim (engine.headlessClaimGB, a scenario's learned peak), the watchdog stops it LOW_MEMORY, retryable, when the machine's MemAvailable falls under it. A floor over the machine's RAM fails MEMORY_FLOOR_UNREACHABLE. 0 turns it off; GODOT_CLI_MEMORY_FLOOR_GB sets it for one run. Default 4.",
           "type": "number",
           "minimum": 0
         }
@@ -153,7 +153,7 @@
         },
         "shards": {
           "default": 4,
-          "description": "The most GUT processes one run splits its test files across, played at once, each a shard of at least 10 files in its own private project, engine slot and memory claim; no more than the machine's Godot pool and engine memory budget hold, whatever is free, as a shard the machine can't start yet queues like any launch; one process inside an engine slot or memory claim the run inherits. Shards are balanced by each file's recent seconds (.tmp/godot-dev/gut-times.jsonl in the main checkout). 1 plays every run in one process. Default 4.",
+          "description": "The most GUT processes one run splits its test files across, played at once, each a shard of at least 10 files in its own private project, engine slot and memory claim; no more than the machine's Godot pool and engine memory budget hold, whatever is free, as a shard the machine can't start yet queues like any launch; one process inside an engine slot or memory claim the run inherits. Shards are balanced by each file's recent seconds (.tmp/godot-cli/gut-times.jsonl in the main checkout). 1 plays every run in one process. Default 4.",
           "type": "integer",
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991
@@ -197,8 +197,8 @@
           "type": "string"
         },
         "roleEnvironment": {
-          "default": "GODOT_DEV_ROLE",
-          "description": "The environment variable that gives each copy of a scenario run its role: host, client, or early for each extra client that joins first. A driver reads it to play its copy's part. Default GODOT_DEV_ROLE.",
+          "default": "GODOT_CLI_ROLE",
+          "description": "The environment variable that gives each copy of a scenario run its role: host, client, or early for each extra client that joins first. A driver reads it to play its copy's part. Default GODOT_CLI_ROLE.",
           "type": "string"
         },
         "suites": {
@@ -292,7 +292,7 @@
         "maxGB": 8,
         "evidenceDays": 14
       },
-      "description": "Retention of job folders under .tmp/godot-dev/jobs/ and evidence under .tmp/evidence/.",
+      "description": "Retention of job folders under .tmp/godot-cli/jobs/ and evidence under .tmp/evidence/.",
       "type": "object",
       "properties": {
         "keep": {
@@ -304,7 +304,7 @@
         },
         "prune": {
           "default": true,
-          "description": "Whether to remove old jobs and evidence copies at all; false keeps every one, as GODOT_DEV_KEEP_JOBS=1 does for one run. Default true.",
+          "description": "Whether to remove old jobs and evidence copies at all; false keeps every one, as GODOT_CLI_KEEP_JOBS=1 does for one run. Default true.",
           "type": "boolean"
         },
         "adoptedDays": {

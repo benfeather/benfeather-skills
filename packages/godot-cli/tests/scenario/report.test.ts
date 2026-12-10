@@ -39,7 +39,7 @@ it('a run that played a random seed names it, and its failure says how to replay
   expect(error.code).toBe('SCENARIOS_FAILED')
   expect(error.message).toMatch(/^1 of 2 scenario runs passed; FAIL hive #2 \(seed 3845876234\)/u)
   expect(error.message).toContain('hive (seed 7)')
-  expect(error.message).toContain('replay: godot-dev scenario run hive --seed 3845876234')
+  expect(error.message).toContain('replay: godot-cli scenario run hive --seed 3845876234')
 })
 
 function copy(role: string, ok: boolean) {
@@ -50,7 +50,7 @@ function copy(role: string, ok: boolean) {
     timedOut: false,
     checks: 10,
     failures: ok ? 0 : 1,
-    log: `/somewhere/long/.tmp/godot-dev/jobs/job-id/scenarios/${role}.log`,
+    log: `/somewhere/long/.tmp/godot-cli/jobs/job-id/scenarios/${role}.log`,
     errors: ok ? [] : ['Scenario: FAIL the thing happens'],
   }
 }
@@ -86,7 +86,7 @@ it("a failed batch's failure gives each failed run in full and each pass by name
   const error = failure([...passed, broken])
   expect(error.message).toContain('FAIL broken: host: Scenario: FAIL the thing happens')
   expect(error.message).toContain('host.log')
-  expect(error.message).toContain('replay: godot-dev scenario run broken')
+  expect(error.message).toContain('replay: godot-cli scenario run broken')
   expect(error.message).not.toContain('client.log')
   expect(error.details).toMatchObject({ verdict: { outcome: 'failed' } })
   expect(error.message.length).toBeLessThan(1500)

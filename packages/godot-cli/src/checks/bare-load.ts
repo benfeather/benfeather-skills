@@ -78,7 +78,7 @@ function loadBare(ctx: Context, project: string, scripts: readonly string[]) {
       '--path',
       project,
       '-s',
-      'res://godot_dev_tools/bare_load.gd',
+      'res://godot_cli_tools/bare_load.gd',
       '--',
       ...scripts.map((p) => `res://${p}`),
     ],

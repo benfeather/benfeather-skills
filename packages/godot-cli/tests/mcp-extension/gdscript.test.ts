@@ -22,7 +22,7 @@ const missing = [
 const withEngine = onLinux(missing.length === 0, missing.join(', '))
 // The toolset's check in nix flake check (the pre-push gate) gives them Godot, Xvfb and lavapipe,
 // and sets this so a sandbox that loses one fails here rather than skipping them quietly.
-const required = process.env['GODOT_DEV_ENGINE_TESTS'] === 'required'
+const required = process.env['GODOT_CLI_ENGINE_TESTS'] === 'required'
 const fixtures = useFixtures()
 
 // gd/tests runs without the rest of godot_mcp_toolkit: its stubs stand in for the toolkit's classes as
@@ -45,14 +45,14 @@ function filesUnder(dir: string, to: string): Record<string, string> {
   )
 }
 
-it.runIf(required)('the engine tests run where GODOT_DEV_ENGINE_TESTS requires them', () => {
+it.runIf(required)('the engine tests run where GODOT_CLI_ENGINE_TESTS requires them', () => {
   expect(missing).toEqual([])
 })
 
 withEngine("the extension bundle's GDScript tests pass on the real engine", async () => {
   const f = fixtures({
     'project.godot': project,
-    ...filesUnder(join(gd, 'mcp_extension'), 'addons/godot_dev_mcp'),
+    ...filesUnder(join(gd, 'mcp_extension'), 'addons/godot_cli_mcp'),
     ...filesUnder(join(gd, 'tests'), 'tests'),
     ...filesUnder(toolkit, 'addons/godot_mcp_toolkit'),
   })

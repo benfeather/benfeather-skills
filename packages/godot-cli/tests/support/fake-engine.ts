@@ -94,7 +94,7 @@ const sweepBranch = `  *sweep_error.gd)
 // as Godot keeps the old output then, or calls missing.call, where Godot logs the SCRIPT ERROR it
 // throws, and its .md5 entry written for its current bytes; a source the
 // project's import_skips lists is left as it was, as one Godot fails to import.
-const reimportBranch = `    (cd "$project" && find -L . -name '*.import' -not -path './.godot/*' -not -path './.tmp/*' -not -path './godot_dev_tools/*' 2>/dev/null) | while IFS= read -r imp; do
+const reimportBranch = `    (cd "$project" && find -L . -name '*.import' -not -path './.godot/*' -not -path './.tmp/*' -not -path './godot_cli_tools/*' 2>/dev/null) | while IFS= read -r imp; do
       src=\${imp#./}; src=\${src%.import}
       base="$project/.godot/imported/\${src##*/}-$(printf 'res://%s' "$src" | md5sum | cut -d' ' -f1)"
       [ -e "$base.md5" ] && continue
@@ -123,7 +123,7 @@ const reimportBranch = `    (cd "$project" && find -L . -name '*.import' -not -p
  * headless, the settings, a cache file and resources at the project's root and in data/, and
  * reads_autoload.gd, which reaches a class naming an autoload: Godot loading it as the -s script,
  * before the autoloads, logs the compile error that leaves, and engine run's runner
- * (GODOT_DEV_SCRIPT) doesn't; compile_error.gd logs a compile error and idles, as Godot does on a
+ * (GODOT_CLI_SCRIPT) doesn't; compile_error.gd logs a compile error and idles, as Godot does on a
  * -s script that doesn't compile; floods.gd and a child it starts, whose pid it writes to
  * flood.pid, print without end; error_then_hang.gd logs a SCRIPT ERROR and no_display.gd Godot's
  * failed display, each then never exiting, as Godot doesn't; sweep_error.gd and sweep_quiet.gd are
@@ -131,7 +131,7 @@ const reimportBranch = `    (cd "$project" && find -L . -name '*.import' -not -p
  * prints_log.gd prints the project's printed.log, exiting 1 when the project holds fail; steady.gd
  * holds 64 MB resident for a second and grows.gd grows to 2 GB, 32 MB each 100 ms: a quarter of the
  * watchdog's poll, so the watchdog, not a systemd scope, stops it past 1 GB; any other of
- * godot-dev's runners (res://godot_dev_tools/) whose job names hangs_on_error logs a SCRIPT ERROR
+ * godot-cli's runners (res://godot_cli_tools/) whose job names hangs_on_error logs a SCRIPT ERROR
  * and never exits, as a -s runner whose function it aborted never reaches quit().
  */
 export function fakeEngine(root: string): string {
@@ -152,7 +152,7 @@ while [ $# -gt 0 ]; do
 done
 # engine run's runner loads the script it names once the autoloads are up.
 runner=
-case "$script" in *script_runner.gd) runner=1; script=$GODOT_DEV_SCRIPT ;; esac
+case "$script" in *script_runner.gd) runner=1; script=$GODOT_CLI_SCRIPT ;; esac
 case "$script" in
   "")
     mkdir -p "$project/.godot/imported"; cp "$project/fresh_cache.cfg" "$project/.godot/global_script_class_cache.cfg"
@@ -184,8 +184,8 @@ ${reimportBranch}    exit 0 ;;
       echo saved > "$project/$path"
     done
     exit 0 ;;
-${memoryBranch}${sweepBranch}${gutBranch}  *godot_dev_tools/*.gd)
-    if grep -q hangs_on_error "\${GODOT_DEV_JOB:-/dev/null}"; then echo 'SCRIPT ERROR: Trying to assign an array of type "Array" to a variable of type "Array[String]".'; sleep 30 & wait; fi
+${memoryBranch}${sweepBranch}${gutBranch}  *godot_cli_tools/*.gd)
+    if grep -q hangs_on_error "\${GODOT_CLI_JOB:-/dev/null}"; then echo 'SCRIPT ERROR: Trying to assign an array of type "Array" to a variable of type "Array[String]".'; sleep 30 & wait; fi
     exit 0 ;;
   *) exit 0 ;;
 esac

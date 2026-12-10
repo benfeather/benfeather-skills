@@ -65,7 +65,7 @@ it('a long list item rewraps whole, its continuation lines included', () => {
     ['1.', '2.'],
   ] as const) {
     const hang = ' '.repeat(marker.length + 1)
-    const example = '##   godot-dev example --stays ' + 'x'.repeat(80)
+    const example = '##   godot-cli example --stays ' + 'x'.repeat(80)
     const text = [
       '## Intro.',
       `## ${marker} ${'word '.repeat(22).trim()}`,
@@ -101,7 +101,7 @@ it('format --check fails naming the script whose long comment format would rewra
   })
   chmodSync(join(f.ws.root, 'fmt.sh'), 0o755)
   f.write(
-    'godot-dev.json',
+    'godot-cli.json',
     JSON.stringify({
       version: 1,
       devShell: 'none',
@@ -134,7 +134,7 @@ it("format wraps comments to the project's gdlint limit and reports each line it
   })
   chmodSync(join(f.ws.root, 'fmt.sh'), 0o755)
   f.write(
-    'godot-dev.json',
+    'godot-cli.json',
     JSON.stringify({
       version: 1,
       devShell: 'none',
@@ -168,7 +168,7 @@ it('format runs the GDScript formatter again until a line it splits has settled'
   })
   chmodSync(join(f.ws.root, 'fmt.sh'), 0o755)
   f.write(
-    'godot-dev.json',
+    'godot-cli.json',
     JSON.stringify({
       version: 1,
       devShell: 'none',
@@ -194,7 +194,7 @@ it('format fails naming the file whose formatter output never settles', async ()
   })
   chmodSync(join(f.ws.root, 'fmt.sh'), 0o755)
   f.write(
-    'godot-dev.json',
+    'godot-cli.json',
     JSON.stringify({
       version: 1,
       devShell: 'none',
@@ -236,7 +236,7 @@ function markingFormatter(files: Readonly<Record<string, string>>) {
   })
   chmodSync(join(f.ws.root, 'fmt.sh'), 0o755)
   f.write(
-    'godot-dev.json',
+    'godot-cli.json',
     JSON.stringify({
       version: 1,
       devShell: 'none',

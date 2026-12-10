@@ -41,6 +41,6 @@ define({
           `res://${relative(ctx.ws.root, to)}`,
         ),
       )
-    return { from: input.from, to: input.to, next: 'Run godot-dev import to refresh references.' }
+    return { from: input.from, to: input.to, next: 'Run godot-cli import to refresh references.' }
   },
 })

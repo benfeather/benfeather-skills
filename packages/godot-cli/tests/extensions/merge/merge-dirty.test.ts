@@ -35,12 +35,12 @@ it('an untracked file stops the merge before its gate, named', async () => {
 it("an edit to a tracked input of merge's checks (the profile) stops it before its gate, named as uncommitted", async () => {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')
-  writeFileSync(join(r.wt, 'godot-dev.json'), '{"version":1}\n')
+  writeFileSync(join(r.wt, 'godot-cli.json'), '{"version":1}\n')
   const result = await merge(r)
   // The clean check covers every tracked file, inputs among them; INPUT_NOT_COMMITTED is for the
   // inputs it can't see, which git ignores or a sparse checkout leaves out.
   expect(result.error?.code).toBe('UNCOMMITTED_CHANGES')
-  expect(result.error?.details).toMatchObject({ files: ['godot-dev.json'] })
+  expect(result.error?.details).toMatchObject({ files: ['godot-cli.json'] })
   expect(gateRuns(r)).toEqual([])
 })
 
@@ -106,7 +106,7 @@ it('a commit hook that amends the merge into a commit the gate fails stops it', 
   writeFileSync(hook, `#!/bin/sh\n[ -e game/broken.gd ] || { ${amend}; }\n`)
   chmodSync(hook, 0o755)
   // The stand-in gate fails the tree it is started on when that holds the file.
-  const fails = '! git cat-file -e "$GODOT_DEV_PINNED_TREE:game/broken.gd" 2>/dev/null'
+  const fails = '! git cat-file -e "$GODOT_CLI_PINNED_TREE:game/broken.gd" 2>/dev/null'
   const result = await merge(r, {}, { FAKE_GATE_DOES: fails })
   expect(git(r.wt, ['status', '--porcelain'])).toBe('')
   expect(git(r.wt, ['show', 'HEAD:game/broken.gd'])).toBe('broken')

@@ -91,7 +91,7 @@ withProcfs('a stale class cache fails fast while an editor has the checkout open
   const error = await ensureImportCache(ctx).catch((e: unknown) => e)
   expect(error).toMatchObject({ code: 'STALE_CLASS_CACHE' })
   expect(String(error)).toContain('HivePlanner')
-  expect(String(error)).toContain('godot-dev editor refresh')
+  expect(String(error)).toContain('godot-cli editor refresh')
 })
 
 withProcfs(

@@ -138,7 +138,7 @@ function profiled() {
       shot: { ...recipe, script: 'shot.gd', shots: true },
     }),
   )
-  land(r, 'godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', scenarios }))
+  land(r, 'godot-cli.json', JSON.stringify({ version: 1, devShell: 'none', scenarios }))
   return r
 }
 

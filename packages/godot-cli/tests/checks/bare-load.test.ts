@@ -78,7 +78,7 @@ inNamespace(
       scripts: 2,
       summary: '2 scripts loaded bare.',
     })
-    expect(args()).toContain('-s res://godot_dev_tools/bare_load.gd -- ')
+    expect(args()).toContain('-s res://godot_cli_tools/bare_load.gd -- ')
     expect(args()).toContain('res://tests/a_test.gd res://tests/b_test.gd')
     // GUT loads the tests once the autoloads are up.
     expect(await bareLoad(ctx, [])).toMatchObject({ skipped: true })

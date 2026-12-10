@@ -11,7 +11,7 @@ import type { Render } from './visuals.ts'
 
 /**
  * Godot's command line and environment with its -s script run through gd/script_runner.gd, which
- * loads it, named in GODOT_DEV_SCRIPT, once the autoloads are up; unchanged without one, or with
+ * loads it, named in GODOT_CLI_SCRIPT, once the autoloads are up; unchanged without one, or with
  * --check-only.
  */
 export function throughRunner(
@@ -20,7 +20,7 @@ export function throughRunner(
 ): Readonly<{ godot: GodotArgs; env: Context['env'] }> {
   if (godot.script === undefined || godot.checkOnly) return { godot, env }
   const runner = join(helperRoot, 'script_runner.gd')
-  return { godot: { ...godot, script: runner }, env: { ...env, GODOT_DEV_SCRIPT: godot.script } }
+  return { godot: { ...godot, script: runner }, env: { ...env, GODOT_CLI_SCRIPT: godot.script } }
 }
 
 /** Where an engine run draws: Godot's command line, and the render withDisplay gives it. */

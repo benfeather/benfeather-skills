@@ -33,7 +33,7 @@ interface RejectedEvidence {
 
 /**
  * An item as the worktree reads it: a path the main checkout names inside the worktree (such as
- * .agents/worktrees/x/.tmp/godot-dev/evidence/ID, which evidence pin prints) becomes absolute.
+ * .agents/worktrees/x/.tmp/godot-cli/evidence/ID, which evidence pin prints) becomes absolute.
  */
 function inSource(ws: Workspace, source: Workspace | null, item: string): string {
   const full = resolve(ws.root, item)

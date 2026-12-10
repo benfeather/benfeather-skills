@@ -4,19 +4,19 @@ import { shellGuard } from '../../src/setup/hook-commands.ts'
 
 describe('a bare engine call is refused, naming the dev tool to use', () => {
   it.each([
-    ['godot --headless --quit', 'godot-dev'],
-    ['blender -b x.blend', 'blender-dev'],
-    ['cd game && godot --headless -s t.gd', 'godot-dev'],
-    ['env DISPLAY=:0 godot', 'godot-dev'],
-    ['timeout 60 godot4 --headless', 'godot-dev'],
-    ['ls; godot --version', 'godot-dev'],
-    ['echo start | godot --headless', 'godot-dev'],
-    ['/nix/store/abc-godot-4.3/bin/godot --headless', 'godot-dev'],
-    ['./Godot_v4.3-stable_linux.x86_64 -e', 'godot-dev'],
-    ['GODOT_X=1 blender --background', 'blender-dev'],
-    ['"godot" --headless', 'godot-dev'],
-    ['x=$(godot --version)', 'godot-dev'],
-    ['cat <<EOF\nhello\nEOF\ngodot', 'godot-dev'],
+    ['godot --headless --quit', 'godot-cli'],
+    ['blender -b x.blend', 'blender-cli'],
+    ['cd game && godot --headless -s t.gd', 'godot-cli'],
+    ['env DISPLAY=:0 godot', 'godot-cli'],
+    ['timeout 60 godot4 --headless', 'godot-cli'],
+    ['ls; godot --version', 'godot-cli'],
+    ['echo start | godot --headless', 'godot-cli'],
+    ['/nix/store/abc-godot-4.3/bin/godot --headless', 'godot-cli'],
+    ['./Godot_v4.3-stable_linux.x86_64 -e', 'godot-cli'],
+    ['GODOT_X=1 blender --background', 'blender-cli'],
+    ['"godot" --headless', 'godot-cli'],
+    ['x=$(godot --version)', 'godot-cli'],
+    ['cat <<EOF\nhello\nEOF\ngodot', 'godot-cli'],
   ])('%s', (command, tool) => {
     const verdict = shellGuard(command)
     expect(verdict?.kind).toBe('block')
@@ -26,9 +26,9 @@ describe('a bare engine call is refused, naming the dev tool to use', () => {
 
 describe('a command that only mentions an engine runs', () => {
   it.each([
-    'godot-dev engine run t.gd',
-    'blender-dev run script.py',
-    'bun tools/godot-dev/src/cli.ts help',
+    'godot-cli engine run t.gd',
+    'blender-cli run script.py',
+    'bun packages/godot-cli/src/cli.ts help',
     'rg godot .',
     'git commit -m "godot: fix the import"',
     "echo 'cd x && godot'",

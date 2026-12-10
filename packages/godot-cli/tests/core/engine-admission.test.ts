@@ -1,4 +1,4 @@
-// A godot-dev turn on the GPU (withTurn) against what it runs inside: a parent holding the GPU, one
+// A godot-cli turn on the GPU (withTurn) against what it runs inside: a parent holding the GPU, one
 // holding engine slots or the checkout lease without it, and cancels while it waits.
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'

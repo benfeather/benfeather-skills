@@ -1,5 +1,5 @@
 // The install's bundle rule: the main script's VERSION dates every script, a trailer proves a copy
-// is godot-dev's, and no script is written while any copy is newer.
+// is godot-cli's, and no script is written while any copy is newer.
 import {
   chmodSync,
   lstatSync,
@@ -58,7 +58,7 @@ it('upgrades a stamped copy at a lower VERSION', async () => {
 })
 
 it('treats a stamped copy at the shipped VERSION with another body as newer', async () => {
-  const copy = stamp(`${shipped}# a newer godot-dev's change\n`)
+  const copy = stamp(`${shipped}# a newer godot-cli's change\n`)
   const { root, file } = project(copy)
   const offline = mainOutcome(await installMcpExtension(root, addon))
   expect(offline).toMatchObject({ found: 'newer', installed: false })
@@ -68,7 +68,7 @@ it('treats a stamped copy at the shipped VERSION with another body as newer', as
 
 it.each([
   ['absent', null, `held by ${extensionPath} (newer)`],
-  ['an unversioned newer', stamp("extends RefCounted\n# a newer godot-dev's helper\n"), '(newer)'],
+  ['an unversioned newer', stamp("extends RefCounted\n# a newer godot-cli's helper\n"), '(newer)'],
 ])(
   'writes no script of a bundle whose main script is newer, with the helper %s',
   async (_case, helperCopy, helperNote) => {
@@ -110,7 +110,7 @@ it.each(['addons', dirname(extensionPath)])(
   'installs through a symlinked %s folder',
   async (folder) => {
     const { root, file } = project(null)
-    const elsewhere = mkdtempSync(join(tmpdir(), 'godot-dev-linked-folder-'))
+    const elsewhere = mkdtempSync(join(tmpdir(), 'godot-cli-linked-folder-'))
     roots.push(elsewhere)
     mkdirSync(dirname(join(root, folder)), { recursive: true })
     symlinkSync(elsewhere, join(root, folder))

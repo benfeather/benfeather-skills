@@ -39,13 +39,13 @@ export function repos(): Repos {
   cleanup.push(f.close, repo.close, () => {
     stopEditors(root)
   })
-  // The godot-dev merge runs in the worktree, for its gate, its GUT tests and its scenarios: logs
+  // The godot-cli merge runs in the worktree, for its gate, its GUT tests and its scenarios: logs
   // its arguments. The gate exits FAKE_GATE_EXIT and the scenarios FAKE_SMOKE_EXIT; each first
   // runs FAKE_GATE_DOES, FAKE_TEST_DOES or FAKE_SMOKE_DOES, a shell command, in the worktree,
-  // failing when it does. merge-tests runs through the real CLI given REAL_GODOT_DEV, prints
+  // failing when it does. merge-tests runs through the real CLI given REAL_GODOT_CLI, prints
   // FAKE_TEST_RESULT and fails given that, and else passes having picked no test.
   repo.write(
-    'godot-dev',
+    'godot-cli',
     [
       '#!/bin/sh',
       'echo "$*" >> "$FAKE_GATE_LOG"',
@@ -54,7 +54,7 @@ export function repos(): Repos {
       '  scenario) does=$FAKE_SMOKE_DOES; code=${FAKE_SMOKE_EXIT:-0} ;;',
       '  merge-tests)',
       '    [ -n "$FAKE_TEST_RESULT" ] && { echo "$FAKE_TEST_RESULT"; exit 1; }',
-      '    [ -n "$REAL_GODOT_DEV" ] && exec $REAL_GODOT_DEV "$@"',
+      '    [ -n "$REAL_GODOT_CLI" ] && exec $REAL_GODOT_CLI "$@"',
       '    does=$FAKE_TEST_DOES; code=0',
       `    echo '${JSON.stringify({ version: 1, ok: true, operation: 'merge-tests', jobId: null, data: { tests: [], reason: 'the stand-in picks none' }, error: null })}' ;;`,
       'esac',
@@ -63,11 +63,11 @@ export function repos(): Repos {
       '',
     ].join('\n'),
   )
-  chmodSync(join(root, 'godot-dev'), 0o755)
+  chmodSync(join(root, 'godot-cli'), 0o755)
   // Merge is an extension the profile turns on, so a CLI run in the checkout has it too.
-  const profile = JSON.parse(readFileSync(join(root, 'godot-dev.json'), 'utf8')) as object
-  repo.write('godot-dev.json', JSON.stringify({ ...profile, extensions: ['godot-dev/merge'] }))
-  git(root, ['add', 'godot-dev', 'godot-dev.json'])
+  const profile = JSON.parse(readFileSync(join(root, 'godot-cli.json'), 'utf8')) as object
+  repo.write('godot-cli.json', JSON.stringify({ ...profile, extensions: ['godot-cli/merge'] }))
+  git(root, ['add', 'godot-cli', 'godot-cli.json'])
   git(root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'Fake gate'])
   const into = git(root, ['branch', '--show-current'])
   const wt = join(f.dir, 'worktrees/agent')
@@ -75,7 +75,7 @@ export function repos(): Repos {
   git(root, ['worktree', 'lock', wt])
   // Set up, as merge requires: no LFS pointers, and an import cache.
   mkdirSync(join(wt, '.godot'))
-  const gate = { FAKE_GATE_LOG: join(f.dir, 'verify.log'), GODOT_DEV_SELF: join(wt, 'godot-dev') }
+  const gate = { FAKE_GATE_LOG: join(f.dir, 'verify.log'), GODOT_CLI_SELF: join(wt, 'godot-cli') }
   return { root, wt, into, f, env: (extra) => f.env({ ...gate, ...extra }) }
 }
 
@@ -110,7 +110,7 @@ export const merge = (
     { ...r.env(set), ...extra },
   )
 }
-/** Each run of the worktree's godot-dev but its GUT step, as its arguments. */
+/** Each run of the worktree's godot-cli but its GUT step, as its arguments. */
 export const gateRuns = (r: Repos): string[] => {
   const log = join(r.f.dir, 'verify.log')
   const runs = existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []

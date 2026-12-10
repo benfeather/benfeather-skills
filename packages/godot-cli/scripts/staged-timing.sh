@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Times godot-dev's gate on a one-texture change in an lfs-fixture.py project, staged (isolated
+# Times godot-cli's gate on a one-texture change in an lfs-fixture.py project, staged (isolated
 # tree) and in place, printing each run's total and import-step seconds.
 # Usage: staged-timing.sh FIXTURE RUNS [CLI...]
-#   CLI: the godot-dev command and its arguments to time (default: this checkout's, through bun).
+#   CLI: the godot-cli command and its arguments to time (default: this checkout's, through bun).
 set -euo pipefail
 fixture=$1
 runs=$2

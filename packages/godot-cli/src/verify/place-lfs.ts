@@ -15,7 +15,7 @@ import { type LfsPointer, lfsPointerLimit, parseLfsPointer } from './lfs-pointer
 import { stagedGit } from './staged-git.ts'
 
 const fix =
-  'Fix what git reports: for an LFS object the store lacks, run `git lfs fetch` (godot-dev setup pulls them), then commit again.'
+  'Fix what git reports: for an LFS object the store lacks, run `git lfs fetch` (godot-cli setup pulls them), then commit again.'
 
 /** Where a store keeps an LFS object. */
 const objectPath = (store: string, oid: string): string =>

@@ -19,7 +19,7 @@ it('a session variable or a per-run one leaves the key; a listed one or a loaded
     first,
   )
   expect(key({ DEBUG_SPAWNS: '1', TERM_SESSION_ID: 'a', GODOT: '/other' })).not.toBe(first)
-  expect(key({ DEBUG_SPAWNS: '1', GODOT_DEV_VULKAN_SOFTWARE: '1' })).not.toBe(first)
+  expect(key({ DEBUG_SPAWNS: '1', GODOT_CLI_VULKAN_SOFTWARE: '1' })).not.toBe(first)
   // A key a .env file sets is in the key at its effective value.
   expect(key({ DEBUG_SPAWNS: '2' })).not.toBe(key({ DEBUG_SPAWNS: '1' }))
   // An inactive .env.production keys nothing; once NODE_ENV loads it, it does.

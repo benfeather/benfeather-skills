@@ -48,7 +48,7 @@ it.each([
     const { root, file } = project(copy)
     const refused = check(root)
     await expect(refused).rejects.toMatchObject({ code: 'SETUP_REQUIRED' })
-    await expect(refused).rejects.toThrow('`godot-dev mcp addon --extension-only`')
+    await expect(refused).rejects.toThrow('`godot-cli mcp addon --extension-only`')
     expect(readCopy(file)).toBe(copy)
   },
 )
@@ -74,7 +74,7 @@ it.each([
   expect(readCopy(file)).toBe(copy)
 })
 
-const inspect = { method: 'godot_dev_editor.inspect_scene' }
+const inspect = { method: 'godot_cli_editor.inspect_scene' }
 
 it('reuses a newer copy with compatible required and optional arguments for different tools', async () => {
   const { root, file } = project(newer)

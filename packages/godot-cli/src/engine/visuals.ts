@@ -36,11 +36,11 @@ export const displayField = z
 
 /** What a drawn run's options say of its Vulkan driver, which withDisplay pins. */
 export const vulkanPinning =
-  "A drawn run pins its Vulkan driver itself (VK_ICD_FILENAMES and VK_DRIVER_FILES), so setting either has no effect, and Godot's --gpu-index chooses only among that driver's devices: GODOT_DEV_VULKAN_GPU (gpu) or GODOT_DEV_VULKAN_SOFTWARE (software) names the ICD JSON to draw with instead."
+  "A drawn run pins its Vulkan driver itself (VK_ICD_FILENAMES and VK_DRIVER_FILES), so setting either has no effect, and Godot's --gpu-index chooses only among that driver's devices: GODOT_CLI_VULKAN_GPU (gpu) or GODOT_CLI_VULKAN_SOFTWARE (software) names the ICD JSON to draw with instead."
 
 /** The Vulkan driver (its ICD JSON) a mode draws with: the override's, else the first installed. */
 export function vulkanDriver(mode: Exclude<Render, 'headless'>, env: Environment): string {
-  const override = mode === 'gpu' ? env['GODOT_DEV_VULKAN_GPU'] : env['GODOT_DEV_VULKAN_SOFTWARE']
+  const override = mode === 'gpu' ? env['GODOT_CLI_VULKAN_GPU'] : env['GODOT_CLI_VULKAN_SOFTWARE']
   const pattern = mode === 'gpu' ? /nvidia.*json$/u : /lvp.*json$/u
   const driver =
     override ??
@@ -54,7 +54,7 @@ export function vulkanDriver(mode: Exclude<Render, 'headless'>, env: Environment
   if (driver === undefined || driver === '' || !existsSync(driver))
     throw new ToolError(
       'RENDERER_UNAVAILABLE',
-      'No matching Vulkan ICD. Set GODOT_DEV_VULKAN_SOFTWARE or GODOT_DEV_VULKAN_GPU to its JSON path.',
+      'No matching Vulkan ICD. Set GODOT_CLI_VULKAN_SOFTWARE or GODOT_CLI_VULKAN_GPU to its JSON path.',
     )
   return driver
 }

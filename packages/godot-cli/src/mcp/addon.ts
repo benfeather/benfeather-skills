@@ -19,9 +19,9 @@ import { extensionPath, toolkitAddon } from '../mcp-extension/mcp-extension.ts'
 import { setupExtension, type ExtensionSetup } from '../setup/setup-extension.ts'
 
 const server = '@npgamedev/godot-mcp-server'
-// GODOT_DEV_MCP_RELEASES replaces GitHub's release downloads, as tests do with a local server.
+// GODOT_CLI_MCP_RELEASES replaces GitHub's release downloads, as tests do with a local server.
 const releases = () =>
-  process.env['GODOT_DEV_MCP_RELEASES'] ??
+  process.env['GODOT_CLI_MCP_RELEASES'] ??
   'https://github.com/NPGameDev/godot-mcp-toolkit/releases/download'
 
 /** The release's zip, extracted into folder; fails before anything in the checkout changes. */
@@ -65,7 +65,7 @@ function replaceAddon(root: string, copy: string): void {
       writeFileSync(join(target, kept.path), kept.text)
 }
 
-/** The version of the Godot MCP server godot-dev runs, whose add-on release a project needs. */
+/** The version of the Godot MCP server godot-cli runs, whose add-on release a project needs. */
 export function serverVersion(): string {
   const version = dependencyVersion(server)
   if (version === '') throw new ToolError('MCP_SERVER_INVALID', `${server} names no version.`)
@@ -121,14 +121,14 @@ function installExtensionOnly(
   if (version !== undefined)
     throw new ToolError(
       'INVALID_ARGUMENT',
-      `--extension-only installs godot-dev's own extension, which has no release version; drop ${version}, or drop --extension-only to install that add-on release.`,
+      `--extension-only installs godot-cli's own extension, which has no release version; drop ${version}, or drop --extension-only to install that add-on release.`,
     )
   return setupExtension(ctx.ws, { replace })
 }
 
 define({
   name: 'mcp addon',
-  description: `Install the Godot MCP add-on, addons/godot_mcp_toolkit/, from the release matching the MCP server godot-dev runs (or the version given), replacing any copy there but keeping its .import files, and godot-dev's toolkit extension, ${extensionPath}, if absent or a recognised older copy. Pass --replace-extension to overwrite a newer or edited copy. Pass --extension-only to install or update the extension alone, without the add-on release, its download or setup's LFS pull and import, with an editor open too (its next bridge reloads it); it answers as setup's extension step does (installed, notes, health with the next step, such as gitignoring the folder). The editor's add-on and the server must be one release: run it after godot-dev's server is upgraded, which happens by rebuilding godot-dev. Without --extension-only it is refused while an editor has the main checkout open. Afterwards commit addons/godot_mcp_toolkit/ (the extension stays gitignored) and reconnect the MCP server (/mcp).`,
+  description: `Install the Godot MCP add-on, addons/godot_mcp_toolkit/, from the release matching the MCP server godot-cli runs (or the version given), replacing any copy there but keeping its .import files, and godot-cli's toolkit extension, ${extensionPath}, if absent or a recognised older copy. Pass --replace-extension to overwrite a newer or edited copy. Pass --extension-only to install or update the extension alone, without the add-on release, its download or setup's LFS pull and import, with an editor open too (its next bridge reloads it); it answers as setup's extension step does (installed, notes, health with the next step, such as gitignoring the folder). The editor's add-on and the server must be one release: run it after godot-cli's server is upgraded, which happens by rebuilding godot-cli. Without --extension-only it is refused while an editor has the main checkout open. Afterwards commit addons/godot_mcp_toolkit/ (the extension stays gitignored) and reconnect the MCP server (/mcp).`,
   schema: z
     .object({
       version: z
@@ -141,12 +141,12 @@ define({
       replaceExtension: z
         .boolean()
         .default(false)
-        .describe('Overwrite a newer or edited copy of the godot-dev extension.'),
+        .describe('Overwrite a newer or edited copy of the godot-cli extension.'),
       extensionOnly: z
         .boolean()
         .default(false)
         .describe(
-          "Install or update godot-dev's extension alone, leaving the add-on as it is; takes no version.",
+          "Install or update godot-cli's extension alone, leaving the add-on as it is; takes no version.",
         ),
     })
     .strict(),

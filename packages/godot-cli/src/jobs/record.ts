@@ -1,10 +1,10 @@
-// A godot-dev job's record: engine-runtime's, with the evidence and merge bookkeeping godot-dev keeps.
+// A godot-cli job's record: engine-runtime's, with the evidence and merge bookkeeping godot-cli keeps.
 
 import type { JobRecord as RuntimeRecord } from '@benfeather-skills/engine-runtime'
 
 /**
- * A godot-dev job's record: engine-runtime's, its provenance the checkout's mark (`readMark` reads
- * it), with what godot-dev's evidence and merge read. Each field is absent in records from before
+ * A godot-cli job's record: engine-runtime's, its provenance the checkout's mark (`readMark` reads
+ * it), with what godot-cli's evidence and merge read. Each field is absent in records from before
  * it.
  */
 export type JobRecord = RuntimeRecord & {

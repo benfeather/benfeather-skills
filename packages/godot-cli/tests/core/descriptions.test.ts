@@ -41,7 +41,7 @@ it('each check operation says when to use it and describes every field', () => {
   }
 })
 
-it("godot-dev help states what holds for every operation's call", async () => {
+it("godot-cli help states what holds for every operation's call", async () => {
   const text = await renderUsage(commandTree())
   for (const fact of [
     'Exit status: 0 when the operation succeeded, 1 when it failed, 2 when the command line was invalid',
@@ -51,7 +51,7 @@ it("godot-dev help states what holds for every operation's call", async () => {
     'waits 90 s for the checkout lease',
     'RESOURCE_BUSY',
     'in the order they asked',
-    'godot-dev://workspace',
+    'godot-cli://workspace',
   ])
     expect(text).toContain(fact)
 })

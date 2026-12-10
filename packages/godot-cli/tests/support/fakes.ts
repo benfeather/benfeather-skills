@@ -17,7 +17,7 @@ import { cleanEnv, type Result } from '@benfeather-skills/engine-runtime'
 import { checkoutEditors } from '../../src/core/editors.ts'
 import { cliPath, scratch } from './fixtures.ts'
 
-// The tests that start a fake editor skip without /proc, where godot-dev finds it (fixtures.ts)
+// The tests that start a fake editor skip without /proc, where godot-cli finds it (fixtures.ts)
 export { procfs, withProcfs } from './fixtures.ts'
 
 // Nix's build sandbox has no /usr/bin/env, so the fakes name bash by its path.
@@ -163,15 +163,15 @@ export function fakes(): Fakes {
       const env = cleanEnv({
         GODOT: f.godot,
         XDG_DATA_HOME: join(dir, 'data'),
-        GODOT_DEV_GODOT_MCP_SERVER: f.server,
+        GODOT_CLI_GODOT_MCP_SERVER: f.server,
         FAKE_GODOT_LOG: f.godotLog,
         FAKE_MCP_LOG: f.mcpLog,
-        GODOT_DEV_VULKAN_SOFTWARE: join(dir, 'lvp_icd.json'),
+        GODOT_CLI_VULKAN_SOFTWARE: join(dir, 'lvp_icd.json'),
         PATH: `${join(dir, 'xbin')}:${process.env['PATH'] ?? ''}`,
       })
       delete env['IN_NIX_SHELL']
-      delete env['GODOT_DEV_SHELL']
-      delete env['GODOT_DEV_NO_NIX']
+      delete env['GODOT_CLI_SHELL']
+      delete env['GODOT_CLI_NO_NIX']
       delete env['ENGINE_RUNTIME_JOB_DIR']
       // The test's own admission, never one this process runs inside; `extra` may name one.
       delete env['ENGINE_RUNTIME_ADMISSION']
@@ -230,7 +230,7 @@ export async function humanEditor(
 export function stopEditors(root: string): void {
   for (const pid of checkoutEditors(root)) process.kill(pid, 'SIGKILL')
   for (const name of ['editor', 'editor-display']) {
-    const record = join(root, `.tmp/godot-dev/processes/${name}.json`)
+    const record = join(root, `.tmp/godot-cli/processes/${name}.json`)
     if (!existsSync(record)) continue
     const { pid } = JSON.parse(readFileSync(record, 'utf8')) as { pid: number }
     try {

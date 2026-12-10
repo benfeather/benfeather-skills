@@ -24,7 +24,7 @@ define({
 
 /**
  * Starts the fixture drawn run in `ws` inside a wrapper job, its process environment naming the
- * wrapper's job as a godot-dev command the wrapper started sees it; unstub the env afterwards.
+ * wrapper's job as a godot-cli command the wrapper started sees it; unstub the env afterwards.
  */
 export function innerDrawnRun(ws: Readonly<Workspace>): {
   readonly wrapper: Job

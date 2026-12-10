@@ -32,7 +32,7 @@ export function runOnDisplay(
     if (fallback !== undefined)
       throw new ToolError(
         'RENDERER_UNAVAILABLE',
-        `Godot could not use the requested GPU: ${fallback}. Check the Vulkan driver with godot-dev doctor.`,
+        `Godot could not use the requested GPU: ${fallback}. Check the Vulkan driver with godot-cli doctor.`,
         { log: result.log },
       )
     return result

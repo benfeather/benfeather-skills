@@ -7,11 +7,11 @@
 import { ToolError } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
-const treeVariable = 'GODOT_DEV_PINNED_TREE'
+const treeVariable = 'GODOT_CLI_PINNED_TREE'
 
 const treeSchema = z.string().regex(/^[0-9a-f]{40,64}$/u)
 
-/** The variables that start a godot-dev run on the tree's files as pinned sources. */
+/** The variables that start a godot-cli run on the tree's files as pinned sources. */
 export const pinnedEnv = (tree: string): Record<string, string> => ({ [treeVariable]: tree })
 
 /**

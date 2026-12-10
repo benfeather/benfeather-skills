@@ -206,7 +206,7 @@ it('each drawing copy plays on a virtual display of its own; a headless client s
   const env = {
     ...process.env,
     PATH: `${bin}:${process.env['PATH']}`,
-    GODOT_DEV_VULKAN_SOFTWARE: join(bin, 'lvp.json'),
+    GODOT_CLI_VULKAN_SOFTWARE: join(bin, 'lvp.json'),
   }
   const script = 'echo "display: $DISPLAY"; echo Hosting; echo "Scenario: 1 checks, 0 failures"'
   const display = (w: ScenarioWork, role: string) =>

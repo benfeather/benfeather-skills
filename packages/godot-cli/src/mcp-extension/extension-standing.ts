@@ -1,4 +1,4 @@
-// Where a project's copy of godot-dev's toolkit extension stands against the shipped bundle, read
+// Where a project's copy of godot-cli's toolkit extension stands against the shipped bundle, read
 // without changing anything: what the install writes, and what the editor routes require.
 import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -28,7 +28,7 @@ export type ExtensionStanding = {
   readonly names: ReadonlySet<string>
 }
 
-/** The bundle folder godot-dev ships. */
+/** The bundle folder godot-cli ships. */
 export const shippedBundle = join(helperRoot, 'mcp_extension')
 
 const versionOf = (bytes: Buffer | null | undefined) =>
@@ -51,7 +51,7 @@ function stateOf(match: Inspected['match'], relation: Relation): ExtensionState 
     // Every pre-trailer release is in the frozen list, below every stamped one.
     case 'legacy':
       return 'older'
-    // A stamped copy with another body at the shipped version came from a newer godot-dev: the
+    // A stamped copy with another body at the shipped version came from a newer godot-cli: the
     // extension's VERSION is bumped with every change to it.
     case 'stamped':
       return relation === 'behind' ? 'older' : 'newer'

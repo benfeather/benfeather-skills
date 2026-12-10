@@ -35,7 +35,7 @@ type Merge = Readonly<{
 function merging({ incoming, own }: Merge) {
   const f = fixture({ 'game/base.gd': 'extends Node\n' })
   const fmt = join(f.ws.root, 'fmt.sh')
-  f.write('godot-dev.json', JSON.stringify(profile(fmt)))
+  f.write('godot-cli.json', JSON.stringify(profile(fmt)))
   f.write('fmt.sh', lenient)
   chmodSync(fmt, 0o755)
   commit(f.ws.root, 'Lenient formatter')
@@ -82,7 +82,7 @@ it("a merge commit's gate fails a branch file the incoming formatter rejects", a
 
 it("a merge bringing a format rule fails FORMAT_FAILED on the branch's own untouched file", async () => {
   const f = merging({
-    incoming: (fmt) => ({ 'godot-dev.json': JSON.stringify(profile(fmt, true)) }),
+    incoming: (fmt) => ({ 'godot-cli.json': JSON.stringify(profile(fmt, true)) }),
     own: { 'data/own.json': '{"b":1,"a":2}\n' },
   })
   const error = await stagedGate(f.ws.root)

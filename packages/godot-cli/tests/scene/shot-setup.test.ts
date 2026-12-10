@@ -21,7 +21,7 @@ if (args.includes('--version')) {
   console.log('4.7.0.stable')
   process.exit(0)
 }
-const job = JSON.parse(readFileSync(process.env.GODOT_DEV_JOB, 'utf8'))
+const job = JSON.parse(readFileSync(process.env.GODOT_CLI_JOB, 'utf8'))
 const project = args[args.indexOf('--path') + 1]
 const readResource = (path) => readFileSync(join(project, path.replace(/^res:\\/\\//u, '')), 'utf8')
 try {

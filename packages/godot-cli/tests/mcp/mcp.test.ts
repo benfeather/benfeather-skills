@@ -50,8 +50,8 @@ it('an unknown tool is named', async () => {
   expect(message).toMatch(/editor_refesh.*mcp catalog/u)
 })
 
-it("a call the catalog accepts, or one to godot-dev's extension, goes on to the bridge", async () => {
-  for (const name of ['editor_refresh', 'godot_dev_editor_clear_property']) {
+it("a call the catalog accepts, or one to godot-cli's extension, goes on to the bridge", async () => {
+  for (const name of ['editor_refresh', 'godot_cli_editor_clear_property']) {
     const { code } = await refusal([{ name, arguments: {} }])
     expect(code).not.toBe('INVALID_ARGUMENT')
   }

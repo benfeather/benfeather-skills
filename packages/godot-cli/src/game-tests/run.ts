@@ -55,7 +55,7 @@ const gutRunner = `${gutAddon}gut_cmdln.gd`
 
 const keptTimeouts = 20
 /**
- * Copies a hung test run's log, its stacks and backtrace and all, to .tmp/godot-dev/timeouts/,
+ * Copies a hung test run's log, its stacks and backtrace and all, to .tmp/godot-cli/timeouts/,
  * which job retention leaves alone; the newest 20 copies stay. Returns the copy's path.
  */
 function keepTimeoutLog(ctx: Context, name: string, log: string): string {
@@ -131,12 +131,12 @@ function runProblem(end: Readonly<GutEnd>, hasReport: boolean): string | undefin
 
 /**
  * What fails a run its whole-run cap stopped: the cap, where GUT was, and that the SIGSEGV and its
- * backtrace are godot-dev's kill rather than an engine crash.
+ * backtrace are godot-cli's kill rather than an engine crash.
  */
 function limitProblem(end: Readonly<GutEnd>): string {
   const running = runningTest(end.text)
   const where = running === undefined ? 'between test files' : `in ${running.name}`
-  return `it reached the run's cap of ${end.limit} s (CHECK_TEST_LIMIT; by default 60 s and 10 s for each test file past the first) ${where}, so godot-dev took its stacks and killed it with SIGSEGV: the backtrace is that kill's, not an engine crash`
+  return `it reached the run's cap of ${end.limit} s (CHECK_TEST_LIMIT; by default 60 s and 10 s for each test file past the first) ${where}, so godot-cli took its stacks and killed it with SIGSEGV: the backtrace is that kill's, not an engine crash`
 }
 
 /** A test file's verdict from the summary GUT printed for it: `passed` of its `ran` tests. */
@@ -155,7 +155,7 @@ export function printedVerdict(
 }
 
 /**
- * The verdicts of a run godot-dev stopped, which wrote no report: at a test function past the cap
+ * The verdicts of a run godot-cli stopped, which wrote no report: at a test function past the cap
  * (`over`) or at the run's cap. Each file GUT printed a summary for keeps it; the one it was in and
  * those it never reached fail as such.
  */
@@ -182,7 +182,7 @@ function verdictFailure(test: string, failure: string): GateTestResult {
   return { test, ok: false, ran: 0, passed: 0, seconds: 0, failures: [failure] }
 }
 
-/** Each test file's verdict: from the report, or from GUT's output when godot-dev stopped the run. */
+/** Each test file's verdict: from the report, or from GUT's output when godot-cli stopped the run. */
 function verdicts(
   tests: readonly string[],
   end: Readonly<GutEnd>,

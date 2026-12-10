@@ -1,8 +1,8 @@
 extends "case.gd"
-## godot_dev_editor.resource_write on a resource with several stored properties: a write of one
+## godot_cli_editor.resource_write on a resource with several stored properties: a write of one
 ## property, the script among them, keeps the rest as saved (#302).
 
-const GodotDevResourceWrite := preload("res://addons/godot_dev_mcp/resource_write.gd")
+const GodotCliResourceWrite := preload("res://addons/godot_cli_mcp/resource_write.gd")
 const Toolkit := preload("toolkit.gd")
 const STORED := "res://tests/stored_written.tres"
 const STORED_TEXT := """[gd_resource type="Resource" format=3]
@@ -68,7 +68,7 @@ func _write(properties: Dictionary) -> Dictionary:
 	var file := FileAccess.open(STORED, FileAccess.WRITE)
 	file.store_string(STORED_TEXT)
 	file.close()
-	return GodotDevResourceWrite.write(
+	return GodotCliResourceWrite.write(
 		{"file_path": STORED, "properties": properties}, Toolkit.readers()
 	)
 

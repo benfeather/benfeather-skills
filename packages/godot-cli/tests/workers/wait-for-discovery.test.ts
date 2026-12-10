@@ -8,7 +8,7 @@ import { relay, type Report, type Request, type ToolResult } from '../../src/wor
 import { waitForDiscovery } from '../../src/workers/wait-for-discovery.ts'
 
 const text = (value: string) => ({ type: 'text', text: value })
-const call = { name: 'godot_dev_editor_resource_write', arguments: {} }
+const call = { name: 'godot_cli_editor_resource_write', arguments: {} }
 const passed: ToolResult = { content: [text('{"success":true}')] }
 /** The SDK's answer to a call for a tool the server hasn't registered (yet). */
 const missing = (name: string): ToolResult => ({
@@ -46,7 +46,7 @@ it('a tool that never appears fails with the original "not found", naming the up
   const callTool = vi.fn<() => Promise<ToolResult>>().mockResolvedValue(missing(call.name))
   const listNames = vi.fn<() => Promise<readonly string[]>>().mockResolvedValue(['discover_tools'])
   await expect(waitForDiscovery(callTool, listNames, steppedClock())(call)).rejects.toThrow(
-    /Tool godot_dev_editor_resource_write not found.*NPGameDev\/godot-mcp-server#81/u,
+    /Tool godot_cli_editor_resource_write not found.*NPGameDev\/godot-mcp-server#81/u,
   )
   expect(callTool).toHaveBeenCalledOnce()
   expect(listNames).toHaveBeenCalledTimes(5)
@@ -57,7 +57,7 @@ it('a listing that fails throws the original "not found", caused by the failure'
   const failure = new Error('Request timed out')
   const listNames = vi.fn<() => Promise<readonly string[]>>().mockRejectedValue(failure)
   const waiting = waitForDiscovery(callTool, listNames, steppedClock())(call)
-  await expect(waiting).rejects.toThrow(/Tool godot_dev_editor_resource_write not found.*listing/u)
+  await expect(waiting).rejects.toThrow(/Tool godot_cli_editor_resource_write not found.*listing/u)
   await expect(waiting).rejects.toHaveProperty('cause', failure)
   expect(callTool).toHaveBeenCalledOnce()
 })

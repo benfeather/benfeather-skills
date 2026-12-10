@@ -53,7 +53,7 @@ it('hooks fail open when a project extension cannot load', () => {
   const f = fixture({ 'extension.ts': 'this is not TypeScript (' })
   cleanup.push(f.close)
   f.write(
-    'godot-dev.json',
+    'godot-cli.json',
     JSON.stringify({ version: 1, devShell: 'none', extensions: ['extension.ts'] }),
   )
   const result = runHook(
@@ -65,16 +65,16 @@ it('hooks fail open when a project extension cannot load', () => {
 })
 
 it('editor-bridge and refresh commands are recognised with global flags and either entry', () => {
-  expect(bridgeCommand.test('godot-dev mcp call --input .tmp/calls.json')).toBe(true)
-  expect(bridgeCommand.test('godot-dev --json mcp script-write a.gd res://a.gd')).toBe(true)
-  expect(bridgeCommand.test('"$CLAUDE_PROJECT_DIR/godot-dev" merge --as 7 agent')).toBe(true)
-  expect(bridgeCommand.test('godot-dev --project /x editor refresh game/a.gd')).toBe(true)
-  expect(bridgeCommand.test('bun godot-dev merge agent')).toBe(true)
-  expect(bridgeCommand.test('godot-dev check scripts merge.gd')).toBe(false)
-  expect(bridgeCommand.test('godot-dev editor restart')).toBe(false)
+  expect(bridgeCommand.test('godot-cli mcp call --input .tmp/calls.json')).toBe(true)
+  expect(bridgeCommand.test('godot-cli --json mcp script-write a.gd res://a.gd')).toBe(true)
+  expect(bridgeCommand.test('"$CLAUDE_PROJECT_DIR/godot-cli" merge --as 7 agent')).toBe(true)
+  expect(bridgeCommand.test('godot-cli --project /x editor refresh game/a.gd')).toBe(true)
+  expect(bridgeCommand.test('bun godot-cli merge agent')).toBe(true)
+  expect(bridgeCommand.test('godot-cli check scripts merge.gd')).toBe(false)
+  expect(bridgeCommand.test('godot-cli editor restart')).toBe(false)
   expect(bridgeCommand.test('echo tools/dev; mcp call')).toBe(false)
   expect(gitCommand.test('git stash pop')).toBe(true)
-  expect(formatterCommand.test('godot-dev check scripts --changed')).toBe(true)
+  expect(formatterCommand.test('godot-cli check scripts --changed')).toBe(true)
   expect(formatterCommand.test('gdscript-formatter game/a.gd')).toBe(true)
   expect(gitCommand.test('sed -i s/a/b/ game/a.gd')).toBe(false)
   expect(formatterCommand.test('sed -i s/a/b/ game/a.gd')).toBe(false)
@@ -93,7 +93,7 @@ it('bash-before refuses a bare engine call and passes a piped commit on with a n
   }
   expect(note.hookSpecificOutput).not.toHaveProperty('permissionDecision')
   expect(note.hookSpecificOutput['additionalContext']).toContain('git commit')
-  expect(await before('godot-dev engine run t.gd')).toBeNull()
+  expect(await before('godot-cli engine run t.gd')).toBeNull()
 })
 
 // ---- The Bash write guard beside an open editor (master's guard_bash_writes_test.sh) ----
@@ -152,7 +152,7 @@ withProcfs('a plain write beside the editor says to undo it', async () => {
 withProcfs('a git merge says only to refresh, through editor refresh', async () => {
   const answer = await around(editorRepo(), 'git merge --ff-only worktree-agent-x')
   expect(answer?.reason).toContain('Git wrote them, so keep them')
-  expect(answer?.reason).toContain('godot-dev editor refresh game/a.gd')
+  expect(answer?.reason).toContain('godot-cli editor refresh game/a.gd')
   expect(answer?.reason).not.toContain('undo')
 })
 
@@ -163,9 +163,9 @@ withProcfs('a git pull after cd says only to refresh', async () => {
 })
 
 withProcfs('a formatter says only to refresh', async () => {
-  const answer = await around(editorRepo(), 'godot-dev check scripts game/a.gd')
+  const answer = await around(editorRepo(), 'godot-cli check scripts game/a.gd')
   expect(answer?.reason).toContain('A formatter wrote them')
-  expect(answer?.reason).toContain('godot-dev editor refresh')
+  expect(answer?.reason).toContain('godot-cli editor refresh')
 })
 
 withProcfs('a git log is not a git write', async () => {
@@ -176,13 +176,13 @@ withProcfs('a git log is not a git write', async () => {
 
 it('a bridge call passes', async () => {
   expect(
-    await around(editorRepo(), 'godot-dev mcp script-write .tmp/a.gd res://game/a.gd'),
+    await around(editorRepo(), 'godot-cli mcp script-write .tmp/a.gd res://game/a.gd'),
   ).toBeNull()
 })
 
 withProcfs('a script that called the bridge itself passes, by the bridge stamp', async () => {
   const root = editorRepo()
-  const stamp = join(root, '.tmp/godot-dev/hooks/editor-write')
+  const stamp = join(root, '.tmp/godot-cli/hooks/editor-write')
   const answer = await around(root, 'bash .tmp/push.sh', () => {
     writeFileSync(stamp, '{}')
     const later = new Date(Date.now() + 2000)
@@ -193,8 +193,8 @@ withProcfs('a script that called the bridge itself passes, by the bridge stamp',
 
 withProcfs('a bridge stamp older than the command does not pass', async () => {
   const root = editorRepo()
-  const stamp = join(root, '.tmp/godot-dev/hooks/editor-write')
-  mkdirSync(join(root, '.tmp/godot-dev/hooks'), { recursive: true })
+  const stamp = join(root, '.tmp/godot-cli/hooks/editor-write')
+  mkdirSync(join(root, '.tmp/godot-cli/hooks'), { recursive: true })
   writeFileSync(stamp, '{}')
   const earlier = new Date(Date.now() - 60_000)
   utimesSync(stamp, earlier, earlier)
@@ -202,8 +202,8 @@ withProcfs('a bridge stamp older than the command does not pass', async () => {
 })
 
 it('merge and editor refresh pass, since they refresh the editor themselves', async () => {
-  expect(await around(editorRepo(), 'godot-dev merge worktree-agent-x')).toBeNull()
-  expect(await around(editorRepo(), 'godot-dev editor refresh --since HEAD~1')).toBeNull()
+  expect(await around(editorRepo(), 'godot-cli merge worktree-agent-x')).toBeNull()
+  expect(await around(editorRepo(), 'godot-cli editor refresh --since HEAD~1')).toBeNull()
 })
 
 it('an unchanged tree passes', async () => {
@@ -286,7 +286,7 @@ withProcfs(
     const answer = await around(worktree, 'python3 .tmp/edit.py')
     expect(answer?.decision).toBe('block')
     expect(answer?.reason).toContain('game/a.gd')
-    expect(await around(worktree, 'godot-dev mcp call --input .tmp/calls.json')).toBeNull()
+    expect(await around(worktree, 'godot-cli mcp call --input .tmp/calls.json')).toBeNull()
   },
 )
 

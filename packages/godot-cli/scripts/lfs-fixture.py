@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Builds a Godot project of incompressible LFS PNGs, committed, for timing godot-dev's gate.
+"""Builds a Godot project of incompressible LFS PNGs, committed, for timing godot-cli's gate.
 
 Usage: lfs-fixture.py DIR [COUNT] [SIDE]
        lfs-fixture.py --replace PNG [SIDE]
 
 DIR gets a git repository whose COUNT PNGs (default 2100) each hold SIDE x SIDE random RGB pixels
-(default DEFAULT_SIDE, about 1 MB), tracked by Git LFS. Import it with `godot-dev setup` afterwards.
+(default DEFAULT_SIDE, about 1 MB), tracked by Git LFS. Import it with `godot-cli setup` afterwards.
 --replace overwrites one PNG with new random pixels, for a one-texture commit.
 """
 

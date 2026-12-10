@@ -73,8 +73,8 @@ async function enterShell(ws: Workspace, offline: boolean, capMs: number): Promi
   return shellOutcome(code, stdout, stderr)
 }
 
-/** How long the offline try may take: 10 s, or GODOT_DEV_OFFLINE_SHELL_MS, which tests shorten. */
-const offlineCapMs = () => Number(process.env['GODOT_DEV_OFFLINE_SHELL_MS'] ?? '') || 10_000
+/** How long the offline try may take: 10 s, or GODOT_CLI_OFFLINE_SHELL_MS, which tests shorten. */
+const offlineCapMs = () => Number(process.env['GODOT_CLI_OFFLINE_SHELL_MS'] ?? '') || 10_000
 
 // Claude Code gives a server 30 s to start. A cold `nix develop` that asks the binary caches can
 // outlast that, so the shell is entered offline first, capped (one try just after boot hung for the

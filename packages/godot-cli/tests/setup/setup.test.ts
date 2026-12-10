@@ -31,7 +31,7 @@ function repo(hook?: string): string {
 }
 
 it("hooks install keeps another installer's hook, warning when only a comment names the gate", async () => {
-  const root = repo('#!/bin/sh\n# godot-dev verify\nexec lefthook run pre-commit\n')
+  const root = repo('#!/bin/sh\n# godot-cli verify\nexec lefthook run pre-commit\n')
   const data = (await execute('hooks install', {}, root)).data
   expect(data).toHaveProperty('preCommit.installed', false)
   expect(data).toHaveProperty(
@@ -41,7 +41,7 @@ it("hooks install keeps another installer's hook, warning when only a comment na
 })
 
 it("hooks install keeps another installer's hook that runs the gate, without a warning", async () => {
-  const root = repo('#!/bin/sh\nexec godot-dev verify --quiet --staged\n')
+  const root = repo('#!/bin/sh\nexec godot-cli verify --quiet --staged\n')
   expect((await execute('hooks install', {}, root)).data).toMatchObject({
     preCommit: {
       installed: false,

@@ -13,7 +13,7 @@ const base = { script: 'tests/a.gd', alone: true, early: 0, late: null, lateWait
 /** Clears the stand-in engine soloCheckout set. */
 function unsetEngine(): void {
   delete process.env['GODOT']
-  delete process.env['GODOT_DEV_VULKAN_GPU']
+  delete process.env['GODOT_CLI_VULKAN_GPU']
 }
 
 withXvfb(

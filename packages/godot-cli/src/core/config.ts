@@ -12,9 +12,9 @@ import { z } from 'zod'
 import { diskSchema, jobsSchema } from './config-retention.ts'
 import { scenariosSchema } from './config-scenarios.ts'
 
-/** The godot-dev package: its src/, its Godot helpers in gd/ and its schema, wherever installed. */
+/** The godot-cli package: its src/, its Godot helpers in gd/ and its schema, wherever installed. */
 export const toolRoot = resolve(import.meta.dirname, '../..')
-/** The folder of the GDScript helpers engine runs load, as res://godot_dev_tools/ (engineProject). */
+/** The folder of the GDScript helpers engine runs load, as res://godot_cli_tools/ (engineProject). */
 export const helperRoot = join(toolRoot, 'gd')
 /** Engine.memoryGB's default: see its description for the measurements behind it. */
 export const defaultMemoryGB = 4
@@ -49,7 +49,7 @@ export const projectConfigSchema = z
           .min(0)
           .default(defaultMemoryGB)
           .describe(
-            `The resident memory in GB one Godot process may hold: tests, scenario copies, sweeps, engine runs and the editor. A watchdog measures each run's processes every 250 ms and stops a run with one over it, or all over it times the copies, failing MEMORY_LIMIT; on Linux with a systemd user manager the run also goes in a scope whose MemoryMax, a quarter higher, the kernel enforces without swap. Render run's and network run's own commands run under no cap, each claiming one engine, while each godot-dev launch inside them is capped as its own. A scenario recipe's memoryGB takes its place for that scenario's copies, and GODOT_DEV_MEMORY_GB overrides both for one run; 0 turns it off. Each capped run claims what it is expected to hold of the machine's engine memory while it runs (RAM less 4 GB, or ENGINE_RUNTIME_MEMORY_BUDGET_GB), waiting its turn when the claims would not fit: engine.headlessClaimGB a headless process, a scenario's recent peak with a quarter's headroom, a drawn process its whole limit; the limit stays what stops it. Default ${defaultMemoryGB}: a GUT run of every test peaked at 2.4 GB, a headless scenario copy at 1 GB, and a runaway copy reached 9 GB in 45 s.`,
+            `The resident memory in GB one Godot process may hold: tests, scenario copies, sweeps, engine runs and the editor. A watchdog measures each run's processes every 250 ms and stops a run with one over it, or all over it times the copies, failing MEMORY_LIMIT; on Linux with a systemd user manager the run also goes in a scope whose MemoryMax, a quarter higher, the kernel enforces without swap. Render run's and network run's own commands run under no cap, each claiming one engine, while each godot-cli launch inside them is capped as its own. A scenario recipe's memoryGB takes its place for that scenario's copies, and GODOT_CLI_MEMORY_GB overrides both for one run; 0 turns it off. Each capped run claims what it is expected to hold of the machine's engine memory while it runs (RAM less 4 GB, or ENGINE_RUNTIME_MEMORY_BUDGET_GB), waiting its turn when the claims would not fit: engine.headlessClaimGB a headless process, a scenario's recent peak with a quarter's headroom, a drawn process its whole limit; the limit stays what stops it. Default ${defaultMemoryGB}: a GUT run of every test peaked at 2.4 GB, a headless scenario copy at 1 GB, and a runaway copy reached 9 GB in 45 s.`,
           ),
         headlessClaimGB: z
           .number()
@@ -63,7 +63,7 @@ export const projectConfigSchema = z
           .min(0)
           .default(defaultMemoryFloorGB)
           .describe(
-            `The memory available (MemAvailable) in GB an engine run (scenario run, test, verify and the other engine operations) needs to start, rather than start a run the machine can only feed by swapping. Under it a launch waits for memory to free, holding no engine slots, as long as a slot wait (90 s, or 5 minutes in a job), then fails LOW_MEMORY, retryable; a launch inside a capped engine run fails so at once. While a run holds more than its claim (engine.headlessClaimGB, a scenario's learned peak), the watchdog stops it LOW_MEMORY, retryable, when the machine's MemAvailable falls under it. A floor over the machine's RAM fails MEMORY_FLOOR_UNREACHABLE. 0 turns it off; GODOT_DEV_MEMORY_FLOOR_GB sets it for one run. Default ${defaultMemoryFloorGB}.`,
+            `The memory available (MemAvailable) in GB an engine run (scenario run, test, verify and the other engine operations) needs to start, rather than start a run the machine can only feed by swapping. Under it a launch waits for memory to free, holding no engine slots, as long as a slot wait (90 s, or 5 minutes in a job), then fails LOW_MEMORY, retryable; a launch inside a capped engine run fails so at once. While a run holds more than its claim (engine.headlessClaimGB, a scenario's learned peak), the watchdog stops it LOW_MEMORY, retryable, when the machine's MemAvailable falls under it. A floor over the machine's RAM fails MEMORY_FLOOR_UNREACHABLE. 0 turns it off; GODOT_CLI_MEMORY_FLOOR_GB sets it for one run. Default ${defaultMemoryFloorGB}.`,
           ),
       })
       .strict()
@@ -117,7 +117,7 @@ export const projectConfigSchema = z
           .positive()
           .default(4)
           .describe(
-            `The most GUT processes one run splits its test files across, played at once, each a shard of at least ${minShardFiles} files in its own private project, engine slot and memory claim; no more than the machine's Godot pool and engine memory budget hold, whatever is free, as a shard the machine can't start yet queues like any launch; one process inside an engine slot or memory claim the run inherits. Shards are balanced by each file's recent seconds (.tmp/godot-dev/gut-times.jsonl in the main checkout). 1 plays every run in one process. Default 4.`,
+            `The most GUT processes one run splits its test files across, played at once, each a shard of at least ${minShardFiles} files in its own private project, engine slot and memory claim; no more than the machine's Godot pool and engine memory budget hold, whatever is free, as a shard the machine can't start yet queues like any launch; one process inside an engine slot or memory claim the run inherits. Shards are balanced by each file's recent seconds (.tmp/godot-cli/gut-times.jsonl in the main checkout). 1 plays every run in one process. Default 4.`,
           ),
         command: z
           .array(z.string())
@@ -148,12 +148,12 @@ type Issue = Readonly<{ code: string; path: readonly PropertyKey[]; keys?: reado
 function invalid(issues: unknown, note = ''): ToolError {
   return new ToolError(
     'PROJECT_CONFIG_INVALID',
-    `godot-dev.json does not match the project schema.${note}`,
+    `godot-cli.json does not match the project schema.${note}`,
     issues,
   )
 }
 
-/** Profile keys that left godot-dev.json for engine-runtime's machine config, by the limit each is. */
+/** Profile keys that left godot-cli.json for engine-runtime's machine config, by the limit each is. */
 const movedKeys: Readonly<Record<string, string>> = { 'engine.slots': limitSetting('slots') }
 
 /** Where each moved key among a profile's unknown `names` is set now, for its message. */
@@ -162,7 +162,7 @@ function movedNote(names: readonly string[]): string {
     const setting = movedKeys[name]
     return setting === undefined ? [] : [`${name} is ${setting}`]
   })
-  return moved.length === 0 ? '' : ` ${moved.join('; ')}, not godot-dev.json's.`
+  return moved.length === 0 ? '' : ` ${moved.join('; ')}, not godot-cli.json's.`
 }
 
 /** The profile with the keys an issue names unknown left out, and those keys' dotted names. */
@@ -188,12 +188,12 @@ function withoutUnknown(
 const warned = new Set<string>()
 
 /**
- * The project profile, godot-dev.json. A key this toolkit doesn't know (one a newer toolkit added,
+ * The project profile, godot-cli.json. A key this toolkit doesn't know (one a newer toolkit added,
  * which a merge brings while an older process runs) is left out with a warning on stderr, once a
  * process; any other mismatch fails. `strict` fails on unknown keys too, as the gate does.
  */
 export function config(ws: Workspace, strict = false): ProjectConfig {
-  const path = join(ws.root, 'godot-dev.json')
+  const path = join(ws.root, 'godot-cli.json')
   const profile: unknown = existsSync(path) ? readJson(path) : {}
   const parsed = projectConfigSchema.safeParse(profile)
   if (parsed.success) return parsed.data
@@ -212,14 +212,14 @@ export function config(ws: Workspace, strict = false): ProjectConfig {
     warned.add(`${path} ${names}`)
     // oxlint-disable-next-line eslint/no-console -- a profile's unknown keys are a warning on stderr, once a process
     console.error(
-      `godot-dev.json: ignoring ${names}, which this toolkit doesn't know: a newer toolkit's key (rebuild godot-dev, or reconnect a long-running MCP server) or a typo.${note}`,
+      `godot-cli.json: ignoring ${names}, which this toolkit doesn't know: a newer toolkit's key (rebuild godot-cli, or reconnect a long-running MCP server) or a typo.${note}`,
     )
   }
   return again.data
 }
 
 /**
- * The executable a dependency of godot-dev ships as `bin`, from godot-dev's own packages, never the
+ * The executable a dependency of godot-cli ships as `bin`, from godot-cli's own packages, never the
  * project's.
  */
 export function toolBin(packageName: string, bin = packageName): string {
@@ -233,12 +233,12 @@ export function toolBin(packageName: string, bin = packageName): string {
   return join(dirname(manifest), path)
 }
 
-/** A file of one of godot-dev's dependencies, resolved from its own packages, never the project's. */
+/** A file of one of godot-cli's dependencies, resolved from its own packages, never the project's. */
 export function dependencyFile(packageName: string, path: string): string {
   return join(dirname(Bun.resolveSync(packageName, toolRoot)), path)
 }
 
-/** The version of one of godot-dev's dependencies, from its own packages. */
+/** The version of one of godot-cli's dependencies, from its own packages. */
 export function dependencyVersion(packageName: string): string {
   const manifest = Bun.resolveSync(`${packageName}/package.json`, toolRoot)
   return (JSON.parse(readFileSync(manifest, 'utf8')) as { version?: string }).version ?? ''

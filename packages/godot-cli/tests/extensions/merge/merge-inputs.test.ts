@@ -1,4 +1,4 @@
-// The files godot-dev reads from the worktree to run merge's checks (the profile, the scenario
+// The files godot-cli reads from the worktree to run merge's checks (the profile, the scenario
 // manifest, its runner and drivers) must be the checked commit's own: never one git ignores there,
 // nor one that differs from the commit's.
 import { rmSync } from 'node:fs'
@@ -48,23 +48,23 @@ it("the commit's own profile, manifest, runner and drivers pass", () => {
 
 it('a profile git ignores, which could swap GUT for a tests.command, is refused', () => {
   const { f, tree } = committed()
-  const profile = git(f.ws.root, ['show', 'HEAD:godot-dev.json'])
-  git(f.ws.root, ['rm', '-q', '--cached', 'godot-dev.json'])
-  f.write('.gitignore', '.tmp/\ngodot-dev.json\n')
+  const profile = git(f.ws.root, ['show', 'HEAD:godot-cli.json'])
+  git(f.ws.root, ['rm', '-q', '--cached', 'godot-cli.json'])
+  f.write('.gitignore', '.tmp/\ngodot-cli.json\n')
   git(f.ws.root, ['commit', '-qam', 'Profile kept local'])
-  f.write('godot-dev.json', JSON.stringify({ ...JSON.parse(profile), tests: { command: 'true' } }))
+  f.write('godot-cli.json', JSON.stringify({ ...JSON.parse(profile), tests: { command: 'true' } }))
   expect(() => {
     assertInputsCommitted(f.ws.root, tree())
-  }).toThrow(refused(['godot-dev.json (not in the commit: ignored or untracked)']))
+  }).toThrow(refused(['godot-cli.json (not in the commit: ignored or untracked)']))
 })
 
 it("a profile that differs from the commit's is refused", () => {
   const { f, tree } = committed()
   const pinned = tree()
-  f.write('godot-dev.json', '{"version":1}\n')
+  f.write('godot-cli.json', '{"version":1}\n')
   expect(() => {
     assertInputsCommitted(f.ws.root, pinned)
-  }).toThrow(refused(["godot-dev.json (differs from the commit's)"]))
+  }).toThrow(refused(["godot-cli.json (differs from the commit's)"]))
 })
 
 it('a recipe whose driver git ignores is refused, naming it', () => {
@@ -112,11 +112,11 @@ it('a committed driver missing from disk, where git sees no change (skip-worktre
 
 it('a res:// manifest resolves as the loader resolves it, so an uncommitted edit is refused', () => {
   const { f, tree } = committed()
-  const profile = JSON.parse(git(f.ws.root, ['show', 'HEAD:godot-dev.json'])) as {
+  const profile = JSON.parse(git(f.ws.root, ['show', 'HEAD:godot-cli.json'])) as {
     scenarios: { manifest: string }
   }
   profile.scenarios.manifest = `res://${profile.scenarios.manifest}`
-  f.write('godot-dev.json', JSON.stringify(profile))
+  f.write('godot-cli.json', JSON.stringify(profile))
   git(f.ws.root, ['commit', '-qam', 'res:// manifest'])
   const pinned = tree()
   f.write('tests/scenarios/recipes.json', JSON.stringify({ hive: recipe, other: recipe }))

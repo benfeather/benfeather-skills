@@ -5,9 +5,9 @@ extends RefCounted
 ## untagged {r, g, b, a} as it came: a typed property refuses it, and a ShaderMaterial caches it,
 ## then saves the uniform's default in its place.
 
-const GodotDevToolkitReaders := preload("toolkit_readers.gd")
-const GodotDevLiteralRead := preload("literal_read.gd")
-const GodotDevValueChecks := preload("value_checks.gd")
+const GodotCliToolkitReaders := preload("toolkit_readers.gd")
+const GodotCliLiteralRead := preload("literal_read.gd")
+const GodotCliValueChecks := preload("value_checks.gd")
 
 ## The usage of an inspector header, which names no property.
 const HEADERS := PROPERTY_USAGE_CATEGORY | PROPERTY_USAGE_GROUP | PROPERTY_USAGE_SUBGROUP
@@ -42,7 +42,7 @@ const INT_RANGES: Dictionary[int, Vector2i] = {
 ## the type, class and enum values it declares, a typed array element by element and a typed
 ## dictionary key by key, then by the toolkit's fitter, which types the array.
 static func fit_property(
-	target: Object, key: String, raw: Variant, readers: GodotDevToolkitReaders
+	target: Object, key: String, raw: Variant, readers: GodotCliToolkitReaders
 ) -> Dictionary:
 	var entry := declared(target.get_property_list(), key)
 	if entry.is_empty():
@@ -66,7 +66,7 @@ static func fit_property(
 ## {"value", "error"}: [param raw] fitted to a property list entry's type, then held to the
 ## classes a resource hint names and the values an enum hint lists.
 static func fit_entry(
-	raw: Variant, entry: Dictionary, readers: GodotDevToolkitReaders
+	raw: Variant, entry: Dictionary, readers: GodotCliToolkitReaders
 ) -> Dictionary:
 	var fitted := fit(raw, int(entry["type"]), readers)
 	if not str(fitted["error"]).is_empty():
@@ -76,9 +76,9 @@ static func fit_entry(
 	var value: Variant = fitted["value"]
 	var problem := ""
 	if hint == PROPERTY_HINT_RESOURCE_TYPE and value is Object:
-		problem = GodotDevValueChecks.kind_problem(value, listed, entry.get("script"))
+		problem = GodotCliValueChecks.kind_problem(value, listed, entry.get("script"))
 	elif hint == PROPERTY_HINT_ENUM and value is int:
-		problem = GodotDevValueChecks.enum_problem(value, listed)
+		problem = GodotCliValueChecks.enum_problem(value, listed)
 	return fitted if problem.is_empty() else _refused(problem)
 
 
@@ -93,22 +93,22 @@ static func declared(list: Array, name: String) -> Dictionary:
 ## {"value": the value as [param type], "error": ""}, or an error saying why it can't be one.
 ## TYPE_NIL takes any value. [param readers] turn the toolkit's tagged wrappers and arrays into
 ## values, refusing a Resource path that doesn't load; a packed array fits element by element.
-static func fit(raw: Variant, type: int, readers: GodotDevToolkitReaders) -> Dictionary:
+static func fit(raw: Variant, type: int, readers: GodotCliToolkitReaders) -> Dictionary:
 	if raw is Array and ELEMENTS.has(type):
 		return _packed(raw, type, readers)
 	var read := _read(raw, type, readers)
 	if not str(read["error"]).is_empty():
 		return read
-	var fitted := GodotDevLiteralRead.as_type(read["value"], type)
+	var fitted := GodotCliLiteralRead.as_type(read["value"], type)
 	if fitted.size() == 1:
 		return {"value": fitted[0], "error": ""}
 	return _refused(
-		"%s isn't %s" % [JSON.stringify(raw), GodotDevValueChecks.with_article(type_string(type))]
+		"%s isn't %s" % [JSON.stringify(raw), GodotCliValueChecks.with_article(type_string(type))]
 	)
 
 
 ## {"value", "error"}: each element fitted to the typed array's element type and class.
-static func _typed(raw: Array, current: Array, readers: GodotDevToolkitReaders) -> Dictionary:
+static func _typed(raw: Array, current: Array, readers: GodotCliToolkitReaders) -> Dictionary:
 	var element := _slot(
 		current.get_typed_builtin(), current.get_typed_class_name(), current.get_typed_script()
 	)
@@ -124,7 +124,7 @@ static func _typed(raw: Array, current: Array, readers: GodotDevToolkitReaders) 
 ## {"value", "error"}: a dictionary typed as [param current] is, each key and value fitted to its
 ## declared type and class. A JSON key is always text, so "3" fits an int key as a literal does.
 static func _typed_dictionary(
-	raw: Dictionary, current: Dictionary, readers: GodotDevToolkitReaders
+	raw: Dictionary, current: Dictionary, readers: GodotCliToolkitReaders
 ) -> Dictionary:
 	var key_slot := _slot(
 		current.get_typed_key_builtin(),
@@ -170,22 +170,22 @@ static func _slot(builtin: int, named_class: StringName, script: Variant) -> Dic
 
 
 ## {"value", "error"}: the value a dictionary, array or text reads as before it is fitted.
-static func _read(raw: Variant, type: int, readers: GodotDevToolkitReaders) -> Dictionary:
+static func _read(raw: Variant, type: int, readers: GodotCliToolkitReaders) -> Dictionary:
 	if (
 		raw is Dictionary
 		and not (raw as Dictionary).has("type")
-		and GodotDevLiteralRead.COMPONENTS.has(type)
+		and GodotCliLiteralRead.COMPONENTS.has(type)
 	):
-		return {"value": GodotDevLiteralRead.from_components(raw, type), "error": ""}
+		return {"value": GodotCliLiteralRead.from_components(raw, type), "error": ""}
 	if raw is Dictionary or raw is Array:
 		return _coerced(raw, readers)
 	if raw is String and not type in TEXT_TYPES:
-		return {"value": GodotDevLiteralRead.from_text(raw, type), "error": ""}
+		return {"value": GodotCliLiteralRead.from_text(raw, type), "error": ""}
 	return {"value": raw, "error": ""}
 
 
 ## {"value", "error"}: what the toolkit reads a wrapper or array as, or why it reads as nothing.
-static func _coerced(raw: Variant, readers: GodotDevToolkitReaders) -> Dictionary:
+static func _coerced(raw: Variant, readers: GodotCliToolkitReaders) -> Dictionary:
 	if raw is Array or (raw is Dictionary and not (raw as Dictionary).has("type")):
 		return _each(raw, readers)
 	var missing := str(readers.missing_resource.call(raw))
@@ -210,7 +210,7 @@ static func _coerced(raw: Variant, readers: GodotDevToolkitReaders) -> Dictionar
 
 ## {"value", "error"}: an untagged array or dictionary read element by element, so an inline
 ## resource inside one is fitted as it is at the top.
-static func _each(raw: Variant, readers: GodotDevToolkitReaders) -> Dictionary:
+static func _each(raw: Variant, readers: GodotCliToolkitReaders) -> Dictionary:
 	var held: Variant = [] if raw is Array else {}
 	var keys: Array = range((raw as Array).size()) if raw is Array else (raw as Dictionary).keys()
 	for key: Variant in keys:
@@ -238,7 +238,7 @@ static func _inline_properties(raw: Variant) -> Dictionary:
 
 ## {"value", "error"}: the new resource with each property fitted to its own declared type and set.
 static func _filled(
-	resource: Object, properties: Dictionary, readers: GodotDevToolkitReaders
+	resource: Object, properties: Dictionary, readers: GodotCliToolkitReaders
 ) -> Dictionary:
 	for key: Variant in properties:
 		var fitted := fit_property(resource, str(key), properties[key], readers)
@@ -249,7 +249,7 @@ static func _filled(
 
 
 ## {"value", "error"}: the array as the packed type, each element fitted to its element type.
-static func _packed(raw: Array, type: int, readers: GodotDevToolkitReaders) -> Dictionary:
+static func _packed(raw: Array, type: int, readers: GodotCliToolkitReaders) -> Dictionary:
 	var elements: Array = []
 	for index in raw.size():
 		var element := fit(raw[index], ELEMENTS[type], readers)
@@ -259,7 +259,7 @@ static func _packed(raw: Array, type: int, readers: GodotDevToolkitReaders) -> D
 		if not problem.is_empty():
 			var whole := (
 				"%s isn't %s"
-				% [JSON.stringify(raw), GodotDevValueChecks.with_article(type_string(type))]
+				% [JSON.stringify(raw), GodotCliValueChecks.with_article(type_string(type))]
 			)
 			return {"value": null, "error": "%s: element %d: %s" % [whole, index, problem]}
 		elements.append(element["value"])

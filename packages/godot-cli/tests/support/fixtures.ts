@@ -15,7 +15,7 @@ import { afterEach, it } from 'vitest'
 
 import { workspace } from '../../src/core/context.ts'
 
-/** The godot-dev package, and its command line. */
+/** The godot-cli package, and its command line. */
 /** The value, or a thrown error when it is missing: a test's narrowing for what must be there. */
 export function defined<T>(value: T, what = 'value'): NonNullable<T> {
   if (value === undefined || value === null) throw new Error(`expected ${what} to be defined`)
@@ -43,7 +43,7 @@ export async function poll(done: () => boolean, timeoutMs = 60_000): Promise<voi
 export const packageRoot = resolve(import.meta.dirname, '../..')
 export const cliPath = join(packageRoot, 'src/cli.ts')
 /** Where tests make their fixtures, fakes and pools. */
-export const scratch = join(tmpdir(), 'godot-dev-tests')
+export const scratch = join(tmpdir(), 'godot-cli-tests')
 // Engine runs start in a private network namespace; some runners (Ubuntu 24.04's AppArmor) forbid
 // unprivileged ones, and macOS has none, so the tests that start an engine, even a fake one, skip
 // there. Nix's Linux sandbox allows them, and the toolset's check gives it unshare and ip.
@@ -52,7 +52,7 @@ export const isolation =
   Bun.which('unshare') !== null &&
   Bun.which('ip') !== null &&
   Bun.spawnSync(['unshare', '-rn', 'sh', '-c', 'ip link set lo up']).exitCode === 0
-// godot-dev finds a checkout's open editors in /proc (core/editors.ts), which macOS has none of, so
+// godot-cli finds a checkout's open editors in /proc (core/editors.ts), which macOS has none of, so
 // the tests of an open editor, a fake one included, skip there.
 export const procfs = existsSync('/proc/self/cmdline')
 // A pinned project copies its sources by reflink, and falls back to links where the filesystem has
@@ -99,7 +99,7 @@ export function fixture(
   git(root, ['config', 'user.email', 'tools@example.test'])
   write('.gitignore', '.tmp/\n')
   write(
-    'godot-dev.json',
+    'godot-cli.json',
     JSON.stringify({
       version: 1,
       devShell: 'none',
@@ -208,7 +208,7 @@ const has = (tool: string): boolean => Bun.which(tool) !== null
 
 /** Tests that start an engine, a fake one included, in a private network namespace. */
 export const inNamespace = onLinux(isolation, 'a private network namespace (unshare and ip)')
-/** Tests of what godot-dev reads in /proc: open editors, process command lines. */
+/** Tests of what godot-cli reads in /proc: open editors, process command lines. */
 export const withProcfs = onLinux(procfs, '/proc')
 /** Tests that tell a record from another pid namespace apart. */
 export const inPidNamespaces = onLinux(namespaces, 'pid namespaces')

@@ -1,6 +1,6 @@
 extends SceneTree
-## godot-dev's runner for `scene inspect`: loads the PackedScene named in the job file at
-## $GODOT_DEV_JOB and writes its SceneState (nodes, their stored properties, connections) as JSON
+## godot-cli's runner for `scene inspect`: loads the PackedScene named in the job file at
+## $GODOT_CLI_JOB and writes its SceneState (nodes, their stored properties, connections) as JSON
 ## to the job's `result` path. Instances nothing, so no node's code runs; loading compiles the
 ## scripts, which runs their `static var` initialisers and `_static_init`. Jobs and results are
 ## JSON, so their Dictionaries and Arrays stay untyped.
@@ -14,17 +14,17 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var job: Variant = JSON.parse_string(
-		FileAccess.get_file_as_string(OS.get_environment("GODOT_DEV_JOB"))
+		FileAccess.get_file_as_string(OS.get_environment("GODOT_CLI_JOB"))
 	)
 	if not job is Dictionary:
-		printerr("ERROR: godot-dev can't read the job in $GODOT_DEV_JOB.")
+		printerr("ERROR: godot-cli can't read the job in $GODOT_CLI_JOB.")
 		quit(2)
 		return
 	var result := {"ok": false, "error": ""}
 	var packed := load(String(job.scene)) as PackedScene
 	if packed == null:
 		result.error = "can't load %s as a PackedScene" % job.scene
-		printerr("ERROR: godot-dev: " + result.error)
+		printerr("ERROR: godot-cli: " + result.error)
 	else:
 		var state := packed.get_state()
 		result.merge({"ok": true, "nodes": _nodes(state), "connections": _connections(state)}, true)

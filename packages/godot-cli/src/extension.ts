@@ -1,5 +1,5 @@
-// What a project extension imports from 'godot-dev': its operations' and gate steps' definitions, the checkout's
-// paths and the process runner (engine-runtime's). godot-dev links node_modules/godot-dev in the project to itself.
+// What a project extension imports from 'godot-cli': its operations' and gate steps' definitions, the checkout's
+// paths and the process runner (engine-runtime's). godot-cli links node_modules/godot-cli in the project to itself.
 export { z, type Context } from './core/operations.ts'
 export { defineProjectOperation as define } from './core/project-operation.ts'
 export { localPath, readablePath } from './core/context.ts'

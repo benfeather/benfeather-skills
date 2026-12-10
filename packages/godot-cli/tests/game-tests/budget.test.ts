@@ -62,7 +62,7 @@ inNamespace(
       'tests/fine_test.gd': 'extends GutTest\n',
       'tests/paced_test.gd': 'extends GutTest\n',
       'tests/slow_test.gd': 'extends GutTest\n',
-      'godot-dev.json': JSON.stringify({ version: 1, devShell: 'none', tests: { testBudget: 1 } }),
+      'godot-cli.json': JSON.stringify({ version: 1, devShell: 'none', tests: { testBudget: 1 } }),
     })
     process.env['GODOT'] = fakeEngine(f.ws.root)
     try {

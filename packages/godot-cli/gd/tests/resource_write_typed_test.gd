@@ -1,8 +1,8 @@
 extends "case.gd"
-## godot_dev_editor.resource_write on a typed array, which it fits element by element, and a typed
+## godot_cli_editor.resource_write on a typed array, which it fits element by element, and a typed
 ## dictionary, which it fits key by key and value by value (#439).
 
-const GodotDevResourceWrite := preload("res://addons/godot_dev_mcp/resource_write.gd")
+const GodotCliResourceWrite := preload("res://addons/godot_cli_mcp/resource_write.gd")
 const Toolkit := preload("toolkit.gd")
 const HOLD := "res://tests/typed_written.tres"
 const HOLD_TEXT := """[gd_resource type="Resource" format=3]
@@ -60,6 +60,6 @@ func _write(properties: Dictionary) -> Dictionary:
 	var file := FileAccess.open(HOLD, FileAccess.WRITE)
 	file.store_string(HOLD_TEXT)
 	file.close()
-	return GodotDevResourceWrite.write(
+	return GodotCliResourceWrite.write(
 		{"file_path": HOLD, "properties": properties}, Toolkit.readers()
 	)

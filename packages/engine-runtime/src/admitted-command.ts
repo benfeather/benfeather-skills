@@ -9,7 +9,7 @@ import { memoryScope, type MemoryFloor, type MemoryLimit } from './memory.ts'
 
 /**
  * How an admitted process runs: environment extra to its admission's; `wrap`, what the command runs
- * inside within its memory scope (godot-dev's private network); and `wrapper`, a command that may
+ * inside within its memory scope (godot-cli's private network); and `wrapper`, a command that may
  * start several engines itself (render run's), which runs under no cap: its admission's claim
  * counts against the budget, and each engine it starts through a tool is admitted, and capped,
  * inside it.

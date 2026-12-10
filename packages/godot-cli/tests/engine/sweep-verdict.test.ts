@@ -9,7 +9,7 @@ const shard = (start: number, n: number, output: string): SweepShard => ({
   result: { command: ['godot'], exitCode: 0, timedOut: false, output, log: 'shard.log' },
 })
 
-const replay = (seed: number) => `godot-dev seed sweep ${seed} 1`
+const replay = (seed: number) => `godot-cli seed sweep ${seed} 1`
 
 it('a shard that logs only its summary passed every seed it was given', () => {
   const cases = sweepCases([shard(4, 3, 'Sweep: 3 seeds, 0 failed\n')], replay)

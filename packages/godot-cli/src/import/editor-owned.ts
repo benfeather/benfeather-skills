@@ -1,5 +1,5 @@
-// With an editor open on the checkout, the editor owns its import cache: godot-dev edits none of its
-// import files, an import reports what godot-dev tracks beyond Godot's own check as pending, and a
+// With an editor open on the checkout, the editor owns its import cache: godot-cli edits none of its
+// import files, an import reports what godot-cli tracks beyond Godot's own check as pending, and a
 // run refuses a stale cache, naming the fix, since importing headless beside the editor would race
 // it.
 import { existsSync, readFileSync } from 'node:fs'
@@ -87,13 +87,13 @@ export function refuseEditorOwnedCache(ws: Workspace, drift: ImportDrift): void 
   if (classes.length > 0)
     throw new ToolError(
       'STALE_CLASS_CACHE',
-      `The class cache is stale for ${classes.join(', ')}, and the open editor owns it. Run godot-dev editor refresh, then retry.`,
+      `The class cache is stale for ${classes.join(', ')}, and the open editor owns it. Run godot-cli editor refresh, then retry.`,
       classDrift,
       { retryable: true },
     )
   throw new ToolError(
     'STALE_IMPORTS',
-    `${assets.length} assets changed since their import (${firstNames(assets)}), and the open editor owns the import cache. Run godot-dev editor refresh, then retry.`,
+    `${assets.length} assets changed since their import (${firstNames(assets)}), and the open editor owns the import cache. Run godot-cli editor refresh, then retry.`,
     { assets },
     { retryable: true },
   )

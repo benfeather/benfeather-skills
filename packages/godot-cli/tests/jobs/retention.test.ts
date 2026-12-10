@@ -23,7 +23,7 @@ function setup() {
 
 it('retention keeps the newest jobs of each operation, running ones and pinned ones', () => {
   const f = setup()
-  f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', jobs: { keep: 2 } }))
+  f.write('godot-cli.json', JSON.stringify({ version: 1, devShell: 'none', jobs: { keep: 2 } }))
   const finished = (operation: string) => {
     const job = startJob(f.ws, operation, {})
     job.finish('passed', null)
@@ -42,14 +42,14 @@ it('retention keeps the newest jobs of each operation, running ones and pinned o
   expect(left).not.toContain(old)
   runningJob.finish('passed', null)
 
-  process.env['GODOT_DEV_KEEP_JOBS'] = '1'
+  process.env['GODOT_CLI_KEEP_JOBS'] = '1'
   try {
     expect(pruneJobs(f.ws, 'scenario run')).toEqual([])
   } finally {
-    delete process.env['GODOT_DEV_KEEP_JOBS']
+    delete process.env['GODOT_CLI_KEEP_JOBS']
   }
   f.write(
-    'godot-dev.json',
+    'godot-cli.json',
     JSON.stringify({ version: 1, devShell: 'none', jobs: { keep: 1, prune: false } }),
   )
   expect(pruneJobs(f.ws, 'scenario run')).toEqual([])
@@ -57,7 +57,7 @@ it('retention keeps the newest jobs of each operation, running ones and pinned o
 
 it("adopted jobs don't count towards keep, and go once jobs.adoptedDays old", () => {
   const f = setup()
-  f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', jobs: { keep: 1 } }))
+  f.write('godot-cli.json', JSON.stringify({ version: 1, devShell: 'none', jobs: { keep: 1 } }))
   const adopted = (finishedAt: string) => {
     const job = startJob(f.ws, 'verify', {})
     job.finish('failed', null)
@@ -130,7 +130,7 @@ function aged(
 it('the store past jobs.maxGB loses its oldest finished jobs, never running, pinned or the newest own of an operation', async () => {
   const f = setup()
   f.write(
-    'godot-dev.json',
+    'godot-cli.json',
     JSON.stringify({ version: 1, devShell: 'none', jobs: { maxGB: 450_000 / 2 ** 30 } }),
   )
   const from = { bytes: 100_000, adoptedFrom: '/gone/worktree' }

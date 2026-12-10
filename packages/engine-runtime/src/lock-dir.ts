@@ -1,5 +1,5 @@
 // Locks as directories: taking one is an atomic mkdir, its owner.json names the holder, and a lock
-// whose holder died is taken over. The slot pool's admission lock (mutex) is one; godot-dev's
+// whose holder died is taken over. The slot pool's admission lock (mutex) is one; godot-cli's
 // checkout lease is built on the same primitives.
 
 import { randomUUID } from 'node:crypto'

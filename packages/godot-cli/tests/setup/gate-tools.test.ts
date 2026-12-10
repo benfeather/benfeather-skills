@@ -35,7 +35,7 @@ const refuseBuild = `case " $* " in *" --offline "*) echo "error: cannot build n
 function devShellTools({ built = true } = {}) {
   const f = fixture({
     'project.godot': '[application]\n',
-    'godot-dev.json': JSON.stringify({ version: 1, devShell: 'nix' }),
+    'godot-cli.json': JSON.stringify({ version: 1, devShell: 'nix' }),
   })
   cleanup.push(f.close)
   const fake = fakes()
@@ -48,7 +48,7 @@ function devShellTools({ built = true } = {}) {
   stub(join(shellBin, 'gdlint'))
   stub(
     join(nixBin, 'nix'),
-    `${built ? '' : refuseBuild}while [ "$#" -gt 0 ] && [ "$1" != --command ]; do shift; done\nshift\nPATH="${shellBin}:$PATH" GODOT_DEV_SHELL=1 exec "$@"`,
+    `${built ? '' : refuseBuild}while [ "$#" -gt 0 ] && [ "$1" != --command ]; do shift; done\nshift\nPATH="${shellBin}:$PATH" GODOT_CLI_SHELL=1 exec "$@"`,
   )
   const env = fake.env({ PATH: `${nixBin}:${machinePath}` })
   return { f, env, shellBin, path: `${nixBin}:${machinePath}` }
@@ -67,7 +67,7 @@ it('doctor finds the format and lint commands in the dev shell, as the gate does
 
 it('doctor finds them on PATH when the checkout has no dev shell', () => {
   const { f, env, shellBin, path } = devShellTools()
-  f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none' }))
+  f.write('godot-cli.json', JSON.stringify({ version: 1, devShell: 'none' }))
   const onPath = cli(f.ws.root, ['doctor'], { ...env, PATH: `${shellBin}:${path}` })
   expect(onPath.data).toMatchObject({
     capabilities: { gdlint: { available: true, from: 'PATH', path: join(shellBin, 'gdlint') } },

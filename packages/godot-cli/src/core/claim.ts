@@ -102,7 +102,7 @@ function inherited(directory: string): { handedOver: boolean; inClaim: boolean }
 
 /**
  * Takes the checkout lease as `lease` does, returning it whole (HeldLease). A lease the admission
- * this process runs inside holds (an exclusive operation's, handed to the godot-dev commands it
+ * this process runs inside holds (an exclusive operation's, handed to the godot-cli commands it
  * starts) is taken as handed over, and never let go. Inside an engine's memory claim, which waits
  * for nothing, it takes a free lease with nobody in line or fails RESOURCE_BUSY at once, joining no
  * queue, so a claim never waits on a lease.

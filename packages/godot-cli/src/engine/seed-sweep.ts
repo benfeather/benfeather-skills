@@ -29,7 +29,7 @@ function shardRanges(first: number, count: number, shards: number): [number, num
 /** The command that sweeps one seed alone, with the same script and arguments. */
 function seedReplay(script: string, forward: readonly string[]): (seed: number) => string {
   const after = forward.length === 0 ? '' : ` -- ${forward.join(' ')}`
-  return (seed) => `godot-dev seed sweep ${seed} 1 --script ${script}${after}`
+  return (seed) => `godot-cli seed sweep ${seed} 1 --script ${script}${after}`
 }
 
 /** A sweep that stood: its tally line, then each shard's log and summary lines. */

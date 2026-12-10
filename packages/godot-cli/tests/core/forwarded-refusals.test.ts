@@ -51,7 +51,7 @@ const messages: Readonly<Record<string, () => string>> = {
     'look',
   ]),
   'jobRequest: a pasted command after --': () =>
-    refusal(() => jobRequest(undefined, {}, ['godot-dev', 'scenario', 'run', 'look'])),
+    refusal(() => jobRequest(undefined, {}, ['godot-cli', 'scenario', 'run', 'look'])),
   'jobRequest: no operation at all': () => refusal(() => jobRequest(undefined, {}, ['look'])),
   'jobRequest: an operation with no durable job': () =>
     refusal(() => jobRequest('job list', {}, [])),

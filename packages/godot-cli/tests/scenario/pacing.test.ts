@@ -19,7 +19,7 @@ function paced(recipes: Readonly<Record<string, unknown>>, profile: Readonly<obj
     'tests/scenarios/drive.gd': 'extends SceneTree\n',
     'tests/scenarios/a.gd': 'extends Node\n',
     'tests/scenarios/recipes.json': JSON.stringify(recipes),
-    'godot-dev.json': JSON.stringify({
+    'godot-cli.json': JSON.stringify({
       version: 1,
       devShell: 'none',
       scenarios: {

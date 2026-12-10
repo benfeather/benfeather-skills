@@ -31,8 +31,8 @@ const ephemeral: ReadonlySet<string> = new Set([
 
 /** Whether a private project leaves out the checkout's top-level entry: its own or a tool's. */
 export function leftOut(entry: string): boolean {
-  if (entry === 'godot_dev_tools')
-    throw new ToolError('RESERVED_PATH', 'godot_dev_tools is reserved for engine verification.')
+  if (entry === 'godot_cli_tools')
+    throw new ToolError('RESERVED_PATH', 'godot_cli_tools is reserved for engine verification.')
   return ephemeral.has(entry) || entry.startsWith('.')
 }
 
@@ -201,7 +201,7 @@ export function pinnedSources(checkout: string, tree: string): Source[] {
   if (missing.length > 0)
     throw new ToolError(
       'IMPORT_FILE_MISSING',
-      `The commit holds ${missing.join(', ')} without ${missing.length === 1 ? 'its' : 'their'} .import file, so a check on it would import ${missing.length === 1 ? 'it' : 'them'} with default settings: run godot-dev import in the worktree, commit the .import files it writes, then run merge check, or land.sh, again.`,
+      `The commit holds ${missing.join(', ')} without ${missing.length === 1 ? 'its' : 'their'} .import file, so a check on it would import ${missing.length === 1 ? 'it' : 'them'} with default settings: run godot-cli import in the worktree, commit the .import files it writes, then run merge check, or land.sh, again.`,
       { files: missing },
     )
   const links = strayLinks(sources)

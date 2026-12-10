@@ -53,7 +53,7 @@ function completeCache(root: string): boolean {
  * the result to the checkout only after Godot validates it.
  */
 export function seedImportCache(ws: Workspace, project: string): string | undefined {
-  // A project in a subfolder of its repository is never seeded: godot-dev doesn't support one yet.
+  // A project in a subfolder of its repository is never seeded: godot-cli doesn't support one yet.
   if (ws.gitRoot !== ws.root) return undefined
   for (const root of sameCommitWorktrees(ws)) {
     try {

@@ -37,7 +37,7 @@ it('a failed file fails the run, naming its failed functions and how to replay i
   expect(error.code).toBe('TESTS_FAILED')
   expect(error.message).toMatch(/^1 of 2 tests passed; FAIL b_test/u)
   expect(error.message).toContain('tests/b_test.gd: x')
-  expect(error.message).toContain('godot-dev test b_test')
+  expect(error.message).toContain('godot-cli test b_test')
   expect(error.details).toMatchObject({ verdict: { outcome: 'failed' }, log: gut.log })
 })
 
@@ -86,7 +86,7 @@ it("a failed file's replay runs its one failed function alone, and the whole fil
   const tests = ['tests/a_test.gd', 'tests/b_test.gd']
   const { cases } = testRun(tests, run(tests, { results: [one, two] }))
   expect(cases.map((c) => c.replay)).toEqual([
-    'godot-dev test a_test --test test_jump',
-    'godot-dev test b_test',
+    'godot-cli test a_test --test test_jump',
+    'godot-cli test b_test',
   ])
 })

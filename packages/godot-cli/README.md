@@ -1,4 +1,4 @@
-# godot-dev
+# godot-cli
 
 Runs any Godot 4 project's workflows: setup, checks, GUT tests, scenarios, scene captures, the editor and its MCP bridge. It runs under the machine's engine controls, [engine-runtime](../engine-runtime/README.md), which it shares with blender-cli.
 
@@ -7,26 +7,26 @@ Runs any Godot 4 project's workflows: setup, checks, GUT tests, scenarios, scene
 Run it from anywhere inside a Godot project: it finds the project from the current directory (the nearest `project.godot`, else the Git root), or from `--project PATH`.
 
 ```sh
-godot-dev doctor          # the engine, tools, import cache, editor and machine pools
-godot-dev setup           # Bun packages, LFS, hooks, the editor extension, then a headless import
-godot-dev verify          # the gate
-godot-dev check scripts player.gd
-godot-dev check scripts --since master                          # the scripts the change since master reaches
-godot-dev test player_movement --test test_jump                 # the test functions named like test_jump
-godot-dev job start "scenario run" -- --since master            # play what scenario affected names
-godot-dev scene shot levels/arena.tscn --camera Camera --sheet
-godot-dev scene clips player/rig.glb --clip walk --bone Hips   # a clip's tracks and root travel
-godot-dev image stats shot.png --region lamp=400,300,500,360    # a region's colour, by numbers
-godot-dev help            # every command, and what holds for every call
-godot-dev selftest        # godot-dev's own commands against this machine's Godot
+godot-cli doctor          # the engine, tools, import cache, editor and machine pools
+godot-cli setup           # Bun packages, LFS, hooks, the editor extension, then a headless import
+godot-cli verify          # the gate
+godot-cli check scripts player.gd
+godot-cli check scripts --since master                          # the scripts the change since master reaches
+godot-cli test player_movement --test test_jump                 # the test functions named like test_jump
+godot-cli job start "scenario run" -- --since master            # play what scenario affected names
+godot-cli scene shot levels/arena.tscn --camera Camera --sheet
+godot-cli scene clips player/rig.glb --clip walk --bone Hips   # a clip's tracks and root travel
+godot-cli image stats shot.png --region lamp=400,300,500,360    # a region's colour, by numbers
+godot-cli help            # every command, and what holds for every call
+godot-cli selftest        # godot-cli's own commands against this machine's Godot
 ```
 
-`godot-dev <command> --help` is each command's documentation: its flags, outputs, error codes, waits and limits. This README holds only what `--help` can't say.
+`godot-cli <command> --help` is each command's documentation: its flags, outputs, error codes, waits and limits. This README holds only what `--help` can't say.
 
-- **Long work** goes through `godot-dev job start "<operation>" -- <its command line>`, then `godot-dev job wait ID` in the foreground until the job is terminal; read the job's state for its verdict. The job runs in a detached worker: ending the command that started it, or the agent pausing at a usage limit, doesn't cancel it, so resume with the same job ID.
-- **Logs** stay under `.tmp/godot-dev/jobs/<id>/logs/`. `.tmp/` holds a `.gitignore` of `*`, so `rg` searches them only with `-uu`.
-- **GLBs** aren't godot-dev's to read or edit ([#359](https://github.com/benfeather/dotfiles/issues/359)): `blender-dev inspect` reads one, and the godot skill's `scripts/glb_json.py` rewrites its glTF JSON.
-- **MCP**: agents run godot-dev through this CLI; it serves no MCP tools of its own ([#360](https://github.com/benfeather/dotfiles/issues/360)). Its one MCP server is the editor bridge, `mcp serve godot`, which `mcp call` drives.
+- **Long work** goes through `godot-cli job start "<operation>" -- <its command line>`, then `godot-cli job wait ID` in the foreground until the job is terminal; read the job's state for its verdict. The job runs in a detached worker: ending the command that started it, or the agent pausing at a usage limit, doesn't cancel it, so resume with the same job ID.
+- **Logs** stay under `.tmp/godot-cli/jobs/<id>/logs/`. `.tmp/` holds a `.gitignore` of `*`, so `rg` searches them only with `-uu`.
+- **GLBs** aren't godot-cli's to read or edit ([#359](https://github.com/benfeather/dotfiles/issues/359)): `blender-cli inspect` reads one, and the godot skill's `scripts/glb_json.py` rewrites its glTF JSON.
+- **MCP**: agents run godot-cli through this CLI; it serves no MCP tools of its own ([#360](https://github.com/benfeather/dotfiles/issues/360)). Its one MCP server is the editor bridge, `mcp serve godot`, which `mcp call` drives.
 - **A project in a subfolder** of its repository is out of scope: run plain `godot` there.
 - **Drawn runs** (`engine run --render software|gpu`, `scene shot`, `scene movie`) draw on a private display started for the run: an Xvfb, or with `--display wayland` a headless sway in a runtime folder of its own, where no session bus starts, with Godot on its Wayland driver. The folder is removed by unmounting what is under it, then `rm -rf --one-file-system`, so a hand-made session's cleanup can't delete the user's files through the document portal's mount ([#435](https://github.com/benfeather/dotfiles/issues/435)). Godot 4.7 can hang at quit on an idle headless compositor, so the sway flips its output's subpixel layout twice a second to keep Godot's Wayland event thread waking.
 
@@ -34,30 +34,30 @@ godot-dev selftest        # godot-dev's own commands against this machine's Godo
 
 An open editor owns its checkout's `.tscn` and `.tres` files, so change them through it: `editor start`, then `mcp call` (`mcp catalog TOOL` lists a tool's arguments), then `editor stop`. Saving one scene can rewrite resources the change never touched; `mcp call` lists them as its spill, so check each with `git diff` and restore those the change doesn't need.
 
-Projects add `/addons/godot_dev_mcp` to `.gitignore` rather than commit godot-dev's editor extension: `setup` writes it in each checkout. Leave off the trailing slash, so the line also ignores a symlink in the folder's place.
+Projects add `/addons/godot_cli_mcp` to `.gitignore` rather than commit godot-cli's editor extension: `setup` writes it in each checkout. Leave off the trailing slash, so the line also ignores a symlink in the folder's place.
 
 ## Landing
 
-`godot-dev merge check <branch> --into <base>` is the Godot half of a landing. The rest (push, PR, merge, clean-up) is the `orchestrator` skill's `scripts/land.sh`, which runs `merge check` as its `--check`.
+`godot-cli merge check <branch> --into <base>` is the Godot half of a landing. The rest (push, PR, merge, clean-up) is the `orchestrator` skill's `scripts/land.sh`, which runs `merge check` as its `--check`.
 
-A commit hook in a godot-dev project checks what is staged and never changes it: `merge` commits through the hooks, so whatever a hook stages lands in the merge commit unchecked ([#210](https://github.com/benfeather/dotfiles/issues/210)).
+A commit hook in a godot-cli project checks what is staged and never changes it: `merge` commits through the hooks, so whatever a hook stages lands in the merge commit unchecked ([#210](https://github.com/benfeather/dotfiles/issues/210)).
 
 ## Project profile
 
-A `godot-dev.json` beside `project.godot` is optional; `godot-dev init` writes one with the defaults, and [project.schema.json](project.schema.json) describes every field. Scenarios, the naming policy and the editor ownership rules are opt-in fields.
+A `godot-cli.json` beside `project.godot` is optional; `godot-cli init` writes one with the defaults, and [project.schema.json](project.schema.json) describes every field. Scenarios, the naming policy and the editor ownership rules are opt-in fields.
 
 ## Settings
 
-The machine's limits (the engine slot pool's size, the GPU lease, the engine memory budget) are engine-runtime's [machine config](../engine-runtime/README.md#machine-config), shared with blender-cli, and its other settings are listed under [Settings](../engine-runtime/README.md#settings); `godot-dev.json` holds only what is the project's own. Each command's `--help` names the settings it reads.
+The machine's limits (the engine slot pool's size, the GPU lease, the engine memory budget) are engine-runtime's [machine config](../engine-runtime/README.md#machine-config), shared with blender-cli, and its other settings are listed under [Settings](../engine-runtime/README.md#settings); `godot-cli.json` holds only what is the project's own. Each command's `--help` names the settings it reads.
 
-godot-dev runs gdtoolkit, ffmpeg, ImageMagick, fontconfig, Git, Node (for the MCP bridge) and, on Linux, Xvfb and sway from PATH, so a project's dev shell gives them.
+godot-cli runs gdtoolkit, ffmpeg, ImageMagick, fontconfig, Git, Node (for the MCP bridge) and, on Linux, Xvfb and sway from PATH, so a project's dev shell gives them.
 
 ## Extensions
 
-The profile's `extensions` lists modules that add operations and gate steps: `godot-dev/merge` (bundled; adds `merge check`), or a path to one of the project's own TypeScript modules. A project's own checks (its asset credits, a lint of its conventions, its TypeScript tools) go in its extension as `defineVerifyStep` steps, not in godot-dev.
+The profile's `extensions` lists modules that add operations and gate steps: `godot-cli/merge` (bundled; adds `merge check`), or a path to one of the project's own TypeScript modules. A project's own checks (its asset credits, a lint of its conventions, its TypeScript tools) go in its extension as `defineVerifyStep` steps, not in godot-cli.
 
 ```ts
-import { define, z } from 'godot-dev'
+import { define, z } from 'godot-cli'
 
 define({
   name: 'hive census',
@@ -67,7 +67,7 @@ define({
 })
 ```
 
-What an extension may import, and each export's contract, is [src/extension.ts](src/extension.ts) and the doc comments it re-exports: `define`, `defineVerifyStep`, `selectByChange` to select by `--changed`/`--since`, `requireVerdict` and `verdictData` to report a run's cases, and `outputPath` for a file written where the caller asks. godot-dev links itself into the project's `node_modules/` on first load.
+What an extension may import, and each export's contract, is [src/extension.ts](src/extension.ts) and the doc comments it re-exports: `define`, `defineVerifyStep`, `selectByChange` to select by `--changed`/`--since`, `requireVerdict` and `verdictData` to report a run's cases, and `outputPath` for a file written where the caller asks. godot-cli links itself into the project's `node_modules/` on first load.
 
 ## Develop
 
@@ -80,4 +80,4 @@ cd packages/godot-cli && bun run test:fast tests/scene/scene.test.ts
 
 `bun run check` runs gdformat and gdlint on `gd/` (against [gdlintrc](gdlintrc)); without gdtoolkit on PATH it fails naming the missing tool, and `nix shell nixpkgs#gdtoolkit_4 --command bun run check` gives it. The tests that need Linux (a network namespace, `/proc`, Xvfb, sway, Godot) skip elsewhere, each noting what it needs and the CI job that runs them; `bun run test:fast --reporter=verbose` shows the notes.
 
-The unit tests use a fake engine; `godot-dev selftest` is the check against a real Godot (`--gut DIR` adds the GUT checks). Operations register in `src/registry.ts`; `gd/` holds the GDScript runners the engine loads as `res://godot_dev_tools/`.
+The unit tests use a fake engine; `godot-cli selftest` is the check against a real Godot (`--gut DIR` adds the GUT checks). Operations register in `src/registry.ts`; `gd/` holds the GDScript runners the engine loads as `res://godot_cli_tools/`.

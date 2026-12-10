@@ -20,7 +20,7 @@ export function reachedTests(
   if (policy.command !== undefined)
     return {
       tests: [],
-      reason: `the profile's tests.command picks its own tests, so merge runs none: run godot-dev test in ${ctx.ws.root}`,
+      reason: `the profile's tests.command picks its own tests, so merge runs none: run godot-cli test in ${ctx.ws.root}`,
     }
   if (selectTests(ctx, []).length === 0)
     return { tests: [], reason: `no *${policy.suffix} under ${policy.directory}/` }

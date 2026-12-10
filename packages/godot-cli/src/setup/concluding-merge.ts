@@ -8,7 +8,7 @@ import { gitPath } from '../core/context.ts'
  * The variable the pre-merge-commit hook sets for the gate: git runs that hook before it writes
  * MERGE_HEAD, so the hook itself is what says a merge is concluding.
  */
-export const concludingMergeVariable = 'GODOT_DEV_CONCLUDING_MERGE'
+export const concludingMergeVariable = 'GODOT_CLI_CONCLUDING_MERGE'
 
 /**
  * Whether the checkout is concluding a merge: git keeps MERGE_HEAD until the merge's commit, and

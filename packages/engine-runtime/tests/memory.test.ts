@@ -69,7 +69,7 @@ const copy = (pid: number, rssGB: number): ProcessMemory => ({
 const floor = {
   floorGB: 4,
   setting: 'engine.memoryFloorGB',
-  advice: 'godot-dev doctor names them.',
+  advice: 'godot-cli doctor names them.',
 }
 // Three copies under 8 GB a copy, which claimed 3 GB a copy.
 const claimed = { ...names, processBytes: 8 * gb, totalBytes: 24 * gb, claimBytes: 9 * gb, floor }

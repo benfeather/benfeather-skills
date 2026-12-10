@@ -11,7 +11,7 @@ import { loggedEngine } from '../support/fake-engine.ts'
 import { inNamespace, useFixtures } from '../support/fixtures.ts'
 
 const setup = useFixtures()
-const variables = ['GODOT', 'FAKE_ENGINE_FAILS', 'GODOT_DEV_PINNED_TREE']
+const variables = ['GODOT', 'FAKE_ENGINE_FAILS', 'GODOT_CLI_PINNED_TREE']
 afterEach(() => {
   for (const name of variables) delete process.env[name]
 })
@@ -43,7 +43,7 @@ function withTests() {
   const commit = commitAll('Count peers')
   /** Starts the run on the commit's tree as pinned sources, as merge does. */
   const pin = (sha: string) => {
-    process.env['GODOT_DEV_PINNED_TREE'] = git(root, ['rev-parse', `${sha}^{tree}`])
+    process.env['GODOT_CLI_PINNED_TREE'] = git(root, ['rev-parse', `${sha}^{tree}`])
   }
   const run = (sha = commit, extra: Readonly<Record<string, unknown>> = {}) => {
     pin(sha)

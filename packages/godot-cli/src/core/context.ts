@@ -1,4 +1,4 @@
-// The godot-dev checkout: finding it from a directory (a Godot project or a git checkout), and the
+// The godot-cli checkout: finding it from a directory (a Godot project or a git checkout), and the
 // paths in it an operation may read (src/output decides those it may write).
 
 import { existsSync, realpathSync, statSync } from 'node:fs'
@@ -10,8 +10,8 @@ import { files, git, gitPlace, ToolError, type Workspace } from '@benfeather-ski
 export const gitPath = (root: string, name: string): string =>
   resolve(root, git(root, ['rev-parse', '--git-path', name]))
 
-/** The folder godot-dev keeps a checkout's jobs, logs and locks in. */
-export const stateFolder = (root: string): string => join(root, '.tmp', 'godot-dev')
+/** The folder godot-cli keeps a checkout's jobs, logs and locks in. */
+export const stateFolder = (root: string): string => join(root, '.tmp', 'godot-cli')
 
 /** The roots of the repository's checkouts, as git lists them from `root`: the main checkout first. */
 export function checkoutPaths(root: string): string[] {
@@ -59,7 +59,7 @@ const projectFolder = (ws: Workspace): string =>
 
 /**
  * The PROJECT_IN_SUBFOLDER refusal of `what` for a project in a subfolder of its repository, which
- * godot-dev doesn't support yet; undefined for a project at its repository's root or outside git.
+ * godot-cli doesn't support yet; undefined for a project at its repository's root or outside git.
  *
  * @param what - The operation or step refused, as the message names it.
  * @param instead - What to do instead, appended to the message.
@@ -68,7 +68,7 @@ export function subfolderRefusal(ws: Workspace, what: string, instead = ''): Too
   if (ws.gitRoot === null || ws.gitRoot === ws.root) return undefined
   return new ToolError(
     'PROJECT_IN_SUBFOLDER',
-    `${what} needs the project at its repository's root, and this one lies in ${projectFolder(ws)}/ of ${ws.gitRoot}: godot-dev does not support a project in a subfolder of its repository; run plain godot there.${instead === '' ? '' : ` ${instead}`}`,
+    `${what} needs the project at its repository's root, and this one lies in ${projectFolder(ws)}/ of ${ws.gitRoot}: godot-cli does not support a project in a subfolder of its repository; run plain godot there.${instead === '' ? '' : ` ${instead}`}`,
     { gitRoot: ws.gitRoot, projectFolder: projectFolder(ws) },
   )
 }

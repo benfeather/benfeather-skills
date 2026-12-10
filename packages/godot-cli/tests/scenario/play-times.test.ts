@@ -67,7 +67,7 @@ it('a mixed play keeps its drawn host’s peak and its headless clients’ apart
 
 it('the history lives in the main checkout and keeps its newest lines once it grows past 1 MB', async () => {
   const f = setup({})
-  expect(playTimesFile(f.ws)).toBe(`${f.ws.mainRoot}/.tmp/godot-dev/scenario-times.jsonl`)
+  expect(playTimesFile(f.ws)).toBe(`${f.ws.mainRoot}/.tmp/godot-cli/scenario-times.jsonl`)
   const line = `${JSON.stringify(play('filler', 1))}\n`
   await recordPlayTime(f.ws, play('oldest', 1))
   appendFileSync(playTimesFile(f.ws), line.repeat(Math.ceil(1_000_000 / line.length)))
@@ -89,7 +89,7 @@ it('scenario list and scenario affected say what the scenarios cost to play', as
       timedOne: { ...recipe, script: 'tests/scenarios/a.gd', covers: ['game/'] },
       fresh: { ...recipe, script: 'tests/scenarios/a.gd', covers: ['game/'] },
     }),
-    'godot-dev.json': JSON.stringify({
+    'godot-cli.json': JSON.stringify({
       version: 1,
       devShell: 'none',
       scenarios: { manifest: 'tests/scenarios/recipes.json', runner: 'tests/scenarios/drive.gd' },
@@ -125,7 +125,7 @@ inNamespace(
     f.write('.tmp/godot', '#!/bin/sh\nsleep 0.8\necho "Scenario: 1 checks, 0 failures"\n')
     chmodSync(engine, 0o755)
     vi.stubEnv('GODOT', engine)
-    vi.stubEnv('GODOT_DEV_MEMORY_GB', '')
+    vi.stubEnv('GODOT_CLI_MEMORY_GB', '')
     try {
       const result = await execute('scenario run', { names: ['roomy'] }, f.ws.root)
       expect(result.error).toBeNull()

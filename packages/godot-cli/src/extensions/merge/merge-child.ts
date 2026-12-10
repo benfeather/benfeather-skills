@@ -1,4 +1,4 @@
-// The godot-dev runs merge starts in the worktree (its gate, its GUT tests, its scenarios): one way
+// The godot-cli runs merge starts in the worktree (its gate, its GUT tests, its scenarios): one way
 // to start one, on the pinned tree's sources, and one reading of how it ended: its own result,
 // decoded, beside what the process did (exit, timeout, signal). Its output is its log; the result
 // travels with --json as that output's last line, which only this file knows.
@@ -22,7 +22,7 @@ const busyCodes = new Set(['RESOURCE_BUSY', 'LOW_MEMORY', 'GATE_BUSY'])
 /** The error a run reported for itself. */
 type ChildError = NonNullable<z.infer<typeof resultSchema>['error']>
 
-/** A run for merge to start: godot-dev with args in the worktree, judging the tree's files. */
+/** A run for merge to start: godot-cli with args in the worktree, judging the tree's files. */
 export type ChildCall<T> = Readonly<{
   worktree: string
   /** The git tree its Godot sees, in place of the worktree's folders (core/pinned-sources.ts). */
@@ -74,11 +74,11 @@ export type ChildStep = Readonly<{
 }>
 
 /**
- * This godot-dev's command line, which merge runs in a worktree; GODOT_DEV_SELF replaces it, as
+ * This godot-cli's command line, which merge runs in a worktree; GODOT_CLI_SELF replaces it, as
  * tests do with a fake gate.
  */
 function selfCommand(ctx: Context): string[] {
-  const replaced = ctx.env['GODOT_DEV_SELF']
+  const replaced = ctx.env['GODOT_CLI_SELF']
   return replaced === undefined || replaced === ''
     ? [process.execPath, join(toolRoot, 'src/cli.ts')]
     : [replaced]
@@ -112,7 +112,7 @@ function decoded<T>(output: string, parse: ChildCall<T>['parse']): ChildRun<T>['
 }
 
 /**
- * Runs godot-dev with the call's args in its worktree, on the call's tree as pinned sources, its
+ * Runs godot-cli with the call's args in its worktree, on the call's tree as pinned sources, its
  * output in the merge job's log.
  */
 export async function runChild<T>(ctx: Context, call: ChildCall<T>): Promise<ChildRun<T>> {

@@ -109,7 +109,7 @@ it('a run that failed and reported nothing fails with the step code and its outp
 
 it("a run merge starts reads the worktree's .env over the merge's own environment", async () => {
   const f = fixture({ 'project.godot': '[application]\n', '.env': 'CHECK_TEST_LIMIT=500\n' })
-  // A stand-in godot-dev, run by Bun as the real one is, reporting the cap it sees.
+  // A stand-in godot-cli, run by Bun as the real one is, reporting the cap it sees.
   const self = join(f.ws.root, '.git', 'self.ts')
   writeFileSync(
     self,
@@ -118,7 +118,7 @@ it("a run merge starts reads the worktree's .env over the merge's own environmen
   chmodSync(self, 0o755)
   const ctx: Context = {
     ws: f.ws,
-    env: { ...process.env, GODOT_DEV_SELF: self, CHECK_TEST_LIMIT: '999', GAME_FLAG: 'on' },
+    env: { ...process.env, GODOT_CLI_SELF: self, CHECK_TEST_LIMIT: '999', GAME_FLAG: 'on' },
     signal: new AbortController().signal,
     job: new Job(f.ws, 'merge', {}),
   }
@@ -145,7 +145,7 @@ it("a .env file Bun doesn't load for the run's NODE_ENV leaves the merge's own v
   chmodSync(self, 0o755)
   const ctx: Context = {
     ws: f.ws,
-    env: { ...process.env, GODOT_DEV_SELF: self, CHECK_TEST_LIMIT: '999', NODE_ENV: 'development' },
+    env: { ...process.env, GODOT_CLI_SELF: self, CHECK_TEST_LIMIT: '999', NODE_ENV: 'development' },
     signal: new AbortController().signal,
     job: new Job(f.ws, 'merge', {}),
   }

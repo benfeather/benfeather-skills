@@ -10,21 +10,21 @@ import { define } from '../core/operations.ts'
 define({
   name: 'init',
   description:
-    'Write a godot-dev.json project profile holding the portable defaults, for a project that has none; it never overwrites one.',
+    'Write a godot-cli.json project profile holding the portable defaults, for a project that has none; it never overwrites one.',
   schema: z.object({}).strict(),
   exclusive: true,
   handler: (ctx) => {
-    const path = join(ctx.ws.root, 'godot-dev.json')
+    const path = join(ctx.ws.root, 'godot-cli.json')
     if (existsSync(path))
       throw new ToolError(
         'DESTINATION_EXISTS',
-        'godot-dev.json already exists; edit it using the published schema.',
+        'godot-cli.json already exists; edit it using the published schema.',
       )
     const profile = projectConfigSchema.parse({})
     atomicJson(path, profile)
     return {
       profile: path,
-      next: 'Run godot-dev doctor. Configure optional scenarios, and asset pipelines when needed.',
+      next: 'Run godot-cli doctor. Configure optional scenarios, and asset pipelines when needed.',
     }
   },
 })

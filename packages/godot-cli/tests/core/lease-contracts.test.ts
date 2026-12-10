@@ -67,7 +67,7 @@ it("a commit's gate that can't get the lease names the holder's job and says no 
     expect(err).toContain(`git commit's gate (verify): waiting up to 6 s more`)
     expect(err).toContain(`job ${job.record.id}`)
     expect(out).toContain('RESOURCE_BUSY')
-    expect(out).toContain(`godot-dev job wait ${job.record.id}`)
+    expect(out).toContain(`godot-cli job wait ${job.record.id}`)
     expect(out.trim().split('\n').at(-1)).toBe('The commit did not happen.')
   } finally {
     release()

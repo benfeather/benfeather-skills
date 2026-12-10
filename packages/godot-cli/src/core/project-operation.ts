@@ -45,7 +45,7 @@ function withGpuMode(operation: Operation): Operation {
 }
 
 /**
- * `define` as a project's extension imports it from 'godot-dev': its job-backed operation is
+ * `define` as a project's extension imports it from 'godot-cli': its job-backed operation is
  * exclusive unless it says `exclusive: false`, so job start queues it for the checkout lease as it
  * does the built-in ones, and the engine runs it starts take the lease it holds.
  *

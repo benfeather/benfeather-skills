@@ -108,7 +108,7 @@ function keptWriter(command: string): string | null {
 }
 
 function staleReason(changed: readonly string[], command: string): string {
-  const refresh = `godot-dev editor refresh ${changed.join(' ')}`
+  const refresh = `godot-cli editor refresh ${changed.join(' ')}`
   const writer = keptWriter(command)
   const advice =
     writer === null
@@ -122,7 +122,7 @@ function reconcile(ws: Workspace, input: HookInput, stamp: string): unknown {
   rmSync(stamp, { force: true })
   const command = input.tool_input?.command ?? ''
   const bridge = editorWriteStamp(ws)
-  // A script that ran `godot-dev mcp call` itself leaves the stamp newer than this command.
+  // A script that ran `godot-cli mcp call` itself leaves the stamp newer than this command.
   const editorWrote = existsSync(bridge) && statSync(bridge).mtimeMs >= old.at
   if (bridgeCommand.test(command) || editorWrote) return null
   const changed = changedSince(ws, old)
@@ -139,7 +139,7 @@ async function format(input: HookInput, cwd: string, signal: AbortSignal): Promi
     return {
       hookSpecificOutput: {
         hookEventName: 'PostToolUse',
-        additionalContext: `Left ${target.file} unformatted: it holds git conflict markers or is unmerged, and formatting would rewrite the markers. Resolve it, then run \`godot-dev format ${target.file}\`.`,
+        additionalContext: `Left ${target.file} unformatted: it holds git conflict markers or is unmerged, and formatting would rewrite the markers. Resolve it, then run \`godot-cli format ${target.file}\`.`,
       },
     }
   if (target.file.endsWith('.json')) jsonSort(target.ws, [target.file], false)
@@ -184,13 +184,13 @@ export function hook(
 define({
   name: 'hook',
   description:
-    "Run one of the agent host's tool hooks: `godot-dev hook KIND` reads the host's JSON input on stdin. The host's settings call it; agents don't.",
+    "Run one of the agent host's tool hooks: `godot-cli hook KIND` reads the host's JSON input on stdin. The host's settings call it; agents don't.",
   schema: z
     .object({
       kind: z
         .enum(['format', 'guard', 'bash-before', 'bash-after'])
         .describe(
-          "format: format a written file, leaving one with git conflict markers or unmerged; guard: refuse a write the open editor owns; bash-before and bash-after: snapshot sources around a shell command and flag what it changed; bash-before also refuses a bare godot or blender call, naming the godot-dev or blender-dev command to use, and warns when a git commit is piped, which hides the commit gate's exit status.",
+          "format: format a written file, leaving one with git conflict markers or unmerged; guard: refuse a write the open editor owns; bash-before and bash-after: snapshot sources around a shell command and flag what it changed; bash-before also refuses a bare godot or blender call, naming the godot-cli or blender-cli command to use, and warns when a git commit is piped, which hides the commit gate's exit status.",
         ),
       input: z
         .record(z.string(), z.unknown())

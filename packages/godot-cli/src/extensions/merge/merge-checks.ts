@@ -23,7 +23,7 @@ export type Checked = Readonly<{
   keep: (jobId: string) => void
 }>
 
-/** One check: the godot-dev run it starts, and how its failure reads. */
+/** One check: the godot-cli run it starts, and how its failure reads. */
 type Step<T> = Pick<ChildCall<T>, 'args' | 'log' | 'parse'> &
   Pick<ChildStep, 'what' | 'code' | 'state' | 'ownCode'>
 
@@ -49,7 +49,7 @@ function reusedJobs(data: unknown): string[] {
 }
 
 /**
- * Runs one check (godot-dev with the step's args) in the worktree on the checked commit's tree, and
+ * Runs one check (godot-cli with the step's args) in the worktree on the checked commit's tree, and
  * keeps the jobs that gave its verdict: its own, and each earlier one whose pass it reused.
  *
  * @returns The data of its pass, as the step parses it.
@@ -70,7 +70,7 @@ async function runStep<T>(
   return passed
 }
 
-/** Runs the gate (godot-dev verify) in the worktree, on the commit the branch holds. */
+/** Runs the gate (godot-cli verify) in the worktree, on the commit the branch holds. */
 const runGate = (ctx: Context, report: MergeReport, at: Checked) =>
   runStep(ctx, report, at, {
     args: ['verify'],

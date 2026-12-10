@@ -48,7 +48,7 @@ function importedSettings(root: string): Map<string, string> {
  * The file in a private project's `.godot` naming the checkout whose import cache it holds, copied
  * with its times kept. It never goes back to a checkout (bringBackImport).
  */
-export const cacheOriginPath = '.godot/godot_dev_cache_origin'
+export const cacheOriginPath = '.godot/godot_cli_cache_origin'
 
 /** Records `checkout` as the origin of the import cache just copied into `project`. */
 export function recordCacheOrigin(project: string, checkout: string): void {
@@ -228,10 +228,10 @@ export function importReadiness(ws: Workspace): ImportReadiness {
     return {
       ready: false,
       lfsPointers: pointers.slice(0, pathsInReport),
-      next: 'Run godot-dev setup: it pulls the LFS files, then imports them.',
+      next: 'Run godot-cli setup: it pulls the LFS files, then imports them.',
     }
   if (!existsSync(join(ws.root, '.godot')))
-    return { ready: false, next: 'Run godot-dev setup: the checkout has no import cache.' }
+    return { ready: false, next: 'Run godot-cli setup: the checkout has no import cache.' }
   const scripts = changedPostImportScripts(ws)
   const stale = withScriptSources(staleImports(ws), scripts)
   if (stale.length === 0) return { ready: true }
@@ -241,7 +241,7 @@ export function importReadiness(ws: Workspace): ImportReadiness {
     ...(scripts.length > 0 ? { postImportScripts: scripts.map(({ script }) => script) } : {}),
     next:
       scripts.length > 0
-        ? `Run godot-dev import; scenario run, test and engine run import them first. With an editor open: ${editorPostImportFix}`
-        : 'Run godot-dev import (godot-dev editor refresh with an editor open); scenario run, test and engine run import them first.',
+        ? `Run godot-cli import; scenario run, test and engine run import them first. With an editor open: ${editorPostImportFix}`
+        : 'Run godot-cli import (godot-cli editor refresh with an editor open); scenario run, test and engine run import them first.',
   }
 }

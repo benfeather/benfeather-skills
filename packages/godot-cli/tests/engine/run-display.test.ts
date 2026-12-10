@@ -72,11 +72,11 @@ inNamespace(
     const f = drawnProject()
     const marked = await execute(
       'render run',
-      { forward: ['sh', '-c', 'echo "marked: $DISPLAY $GODOT_DEV_DISPLAY"'] },
+      { forward: ['sh', '-c', 'echo "marked: $DISPLAY $GODOT_CLI_DISPLAY"'] },
       f.ws.root,
     )
     expect((marked.data as { output: string }).output).toContain('marked: :99 :99')
-    setEnv({ ...desktop, DISPLAY: ':99', GODOT_DEV_DISPLAY: ':99' })
+    setEnv({ ...desktop, DISPLAY: ':99', GODOT_CLI_DISPLAY: ':99' })
     expect(await shown(f.ws.root)).toEqual({
       headless: false,
       wayland: false,

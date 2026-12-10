@@ -43,7 +43,7 @@ export function copyPackages(from: string, to: string): void {
   }
   // The extension loader recreates the runtime bridge when the staged profile requests it, so the
   // copied link goes whatever it names: after a rebuild it still names the old store path.
-  const loaderLink = join(target, 'godot-dev')
+  const loaderLink = join(target, 'godot-cli')
   if (lstatSync(loaderLink, { throwIfNoEntry: false })?.isSymbolicLink() === true)
     rmSync(loaderLink)
   checkLinks(to, target)

@@ -1,36 +1,36 @@
 @tool
-class_name GodotDevMcpExtension
+class_name GodotCliMcpExtension
 extends MCPToolkitExtension
-## godot-dev's tools for the godot-mcp-toolkit editor bridge. godot-dev copies this folder's scripts
-## into a project's addons/godot_dev_mcp/ as one bundle, replacing only a bundle with an older
+## godot-cli's tools for the godot-mcp-toolkit editor bridge. godot-cli copies this folder's scripts
+## into a project's addons/godot_cli_mcp/ as one bundle, replacing only a bundle with an older
 ## VERSION; the toolkit discovers this script by its base class. The helpers beside it have no
 ## class_name, so the toolkit never takes one for an extension, and nothing of theirs is global.
-## Every type name the bundle declares, inner class or preloaded const, starts GodotDev: the
+## Every type name the bundle declares, inner class or preloaded const, starts GodotCli: the
 ## project's global classes win over both, so a project's own Holder would break a plain one.
 ##
-## godot_dev_editor.resource_write sets and saves a resource's properties as the toolkit's
+## godot_cli_editor.resource_write sets and saves a resource's properties as the toolkit's
 ## resource_write does, but answers success only for a write that landed (resource_write.gd);
-## godot-dev's mcp call routes resource_write to it.
+## godot-cli's mcp call routes resource_write to it.
 ##
-## godot_dev_editor.clear_property clears an Object-typed node property to null, undoably, as the
+## godot_cli_editor.clear_property clears an Object-typed node property to null, undoably, as the
 ## inspector's Clear does, where the toolkit's node_set_property refuses null (node_clear.gd);
-## godot-dev's mcp call routes a node_set_property of null to it.
+## godot-cli's mcp call routes a node_set_property of null to it.
 ##
-## godot_dev_editor.set_property checks each value of a node_set_property, single or batch, for a
+## godot_cli_editor.set_property checks each value of a node_set_property, single or batch, for a
 ## property holding a struct type, then hands the call to the toolkit's own node.set_property: a
 ## Godot literal string goes on in tagged form, and a value the toolkit would set as a zero is
-## refused before any set (node_set.gd). godot-dev's mcp call routes every other node_set_property
+## refused before any set (node_set.gd). godot-cli's mcp call routes every other node_set_property
 ## to it.
 
-const GodotDevNodeClear := preload("node_clear.gd")
-const GodotDevNodeSet := preload("node_set.gd")
-const GodotDevResourceWrite := preload("resource_write.gd")
-const GodotDevToolkitReaders := preload("toolkit_readers.gd")
+const GodotCliNodeClear := preload("node_clear.gd")
+const GodotCliNodeSet := preload("node_set.gd")
+const GodotCliResourceWrite := preload("resource_write.gd")
+const GodotCliToolkitReaders := preload("toolkit_readers.gd")
 
-## The bundle's version: godot-dev overwrites a project's bundle only when its copy of this script
+## The bundle's version: godot-cli overwrites a project's bundle only when its copy of this script
 ## has a lower one. Bump it with every change to any script of the bundle: an installed copy with
 ## another body at the same version reads as newer.
-const VERSION := 15
+const VERSION := 16
 ## The toolkit's scripts resource_write and set_property read values, fit and judge them, and index
 ## the file through.
 const COERCE := "res://addons/godot_mcp_toolkit/contract/coerce.gd"
@@ -67,7 +67,7 @@ func register(registry: MCPToolkitCommandRegistry, _server: Node) -> void:
 		{"type": "object", "properties": write_properties, "required": ["file_path", "properties"]}
 	)
 	write.mark_destructive().with_timeout_ms(120_000)
-	registry.add("godot_dev_editor.resource_write", _resource_write, write)
+	registry.add("godot_cli_editor.resource_write", _resource_write, write)
 	var clear_about := (
 		"Clear an Object-typed property of a node in the edited scene to null, undoably, as the "
 		+ "inspector's Clear does; save the scene afterwards."
@@ -80,7 +80,7 @@ func register(registry: MCPToolkitCommandRegistry, _server: Node) -> void:
 	clear.with_input_schema(
 		{"type": "object", "properties": clear_properties, "required": clear_properties.keys()}
 	)
-	registry.add("godot_dev_editor.clear_property", _clear_property, clear)
+	registry.add("godot_cli_editor.clear_property", _clear_property, clear)
 	var set_about := (
 		"node_set_property, single or batch, with each value for a property holding a struct type "
 		+ "checked first: a Godot literal string is read as one, and a value that would be set as "
@@ -101,21 +101,21 @@ func register(registry: MCPToolkitCommandRegistry, _server: Node) -> void:
 		},
 	}
 	setter.with_input_schema({"type": "object", "properties": set_properties})
-	registry.add("godot_dev_editor.set_property", _set_property, setter)
+	registry.add("godot_cli_editor.set_property", _set_property, setter)
 
 
 ## Writes a resource's properties (resource_write.gd) and has the editor's file index pick it up.
 func _resource_write(params: Dictionary) -> Dictionary:
 	var coerce := load(COERCE)
 	var readers := (
-		GodotDevToolkitReaders
+		GodotCliToolkitReaders
 		. new(
 			Callable(coerce, &"coerce_value"),
 			Callable(coerce, &"check_resource_paths"),
 			Callable(load(FITTER), &"fit"),
 		)
 	)
-	var written := GodotDevResourceWrite.write(params, readers)
+	var written := GodotCliResourceWrite.write(params, readers)
 	if not written["ok"]:
 		return _failed(written["code"], written["message"], written["hint"])
 	var data: Dictionary = written["data"]
@@ -127,15 +127,15 @@ func _resource_write(params: Dictionary) -> Dictionary:
 ## Clears a node property in the edited scene to null (node_clear.gd).
 func _clear_property(params: Dictionary) -> Dictionary:
 	var root := EditorInterface.get_edited_scene_root()
-	return GodotDevNodeClear.clear(root, params, Callable(GodotDevNodeClear, &"record_in_editor"))
+	return GodotCliNodeClear.clear(root, params, Callable(GodotCliNodeClear, &"record_in_editor"))
 
 
 ## Checks node_set_property's values (node_set.gd), then hands the call to the toolkit's own.
 func _set_property(params: Dictionary) -> Dictionary:
 	var coerce := load(COERCE)
 	var readers := (
-		GodotDevNodeSet
-		. GodotDevSetReaders
+		GodotCliNodeSet
+		. GodotCliSetReaders
 		. new(
 			Callable(coerce, &"coerce_value"),
 			Callable(coerce, &"serialize_value"),
@@ -144,7 +144,7 @@ func _set_property(params: Dictionary) -> Dictionary:
 		)
 	)
 	var root := EditorInterface.get_edited_scene_root()
-	var checked := GodotDevNodeSet.checked(root, params, readers)
+	var checked := GodotCliNodeSet.checked(root, params, readers)
 	if checked.has("error"):
 		return _failed("SET_FAILED", checked["error"], "")
 	return await _registry.call_command("node.set_property", checked["params"])

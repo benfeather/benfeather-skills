@@ -58,10 +58,10 @@
       },
     },
     "packages/godot-cli": {
-      "name": "godot-dev",
+      "name": "godot-cli",
       "version": "1.0.0",
       "bin": {
-        "godot-dev": "src/cli.ts",
+        "godot-cli": "src/cli.ts",
       },
       "dependencies": {
         "@benfeather-skills/engine-runtime": "workspace:*",
@@ -564,7 +564,7 @@
 
     "glob-parent": ["glob-parent@6.0.2", "", { "dependencies": { "is-glob": "^4.0.3" } }, "sha512-XxwI8EOhVQgWp6iDL+3b0r86f4d6AX6zSU55HfB4ydCEuXLXc5FcYeOu+nnGftS4TEju/11rt4KJPTMgbfmv4A=="],
 
-    "godot-dev": ["godot-dev@workspace:packages/godot-cli"],
+    "godot-cli": ["godot-cli@workspace:packages/godot-cli"],
 
     "gopd": ["gopd@1.2.0", "", {}, "sha512-ZUKRh6/kUFoAiTAtTYPZJ3hw9wNxx+BIBOijnlG9PnrJsCcSjs1wyyD6vJpaYtgnzDrKYRSqf3OO6Rfa93xsRg=="],
 

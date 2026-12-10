@@ -1,10 +1,10 @@
 extends "case.gd"
-## godot_dev_editor.resource_write, which answers success only for what the saved file holds, with
+## godot_cli_editor.resource_write, which answers success only for what the saved file holds, with
 ## the toolkit's own readers.
 
-const GodotDevResourceWrite := preload("res://addons/godot_dev_mcp/resource_write.gd")
+const GodotCliResourceWrite := preload("res://addons/godot_cli_mcp/resource_write.gd")
 const Toolkit := preload("toolkit.gd")
-const GodotDevValueFit := preload("res://addons/godot_dev_mcp/value_fit.gd")
+const GodotCliValueFit := preload("res://addons/godot_cli_mcp/value_fit.gd")
 const HOLD := "res://tests/hold_written.tres"
 const HOLD_TEXT := """[gd_resource type="Resource" format=3]
 
@@ -78,13 +78,13 @@ func test_a_set_the_saved_file_does_not_hold_fails_naming_it() -> void:
 func test_a_failed_check_puts_the_file_and_the_held_copy_back() -> void:
 	_reset(HOLD, HOLD_TEXT)
 	var held := ResourceLoader.load(HOLD)
-	var written := GodotDevResourceWrite.write(
+	var written := GodotCliResourceWrite.write(
 		{"file_path": HOLD, "properties": {"speed": 3.0, "scratch": 5}}, Toolkit.readers()
 	)
 	check(written.get("code") == "SAVE_FAILED", "code: %s" % written)
 	check(FileAccess.get_file_as_string(HOLD) == HOLD_TEXT, "the file is put back")
 	check(is_equal_approx(held.get("speed"), 1.0), "the held copy is put back: %s" % held.speed)
-	written = GodotDevResourceWrite.write(
+	written = GodotCliResourceWrite.write(
 		{"file_path": HOLD, "properties": {"speed": 2.0}}, Toolkit.readers()
 	)
 	check(written["ok"], "the next write is free to land: %s" % written)
@@ -103,7 +103,7 @@ func test_a_held_copy_the_file_has_moved_past_is_refused() -> void:
 	var held := ResourceLoader.load(HOLD)
 	var edited := HOLD_TEXT + "speed = 7.0\n"
 	_reset(HOLD, edited)
-	var written := GodotDevResourceWrite.write(
+	var written := GodotCliResourceWrite.write(
 		{"file_path": HOLD, "properties": {"hip": TRANSFORM}}, Toolkit.readers()
 	)
 	check(written.get("code") == "INVALID_STATE", "code: %s (holding %s)" % [written, held])
@@ -114,7 +114,7 @@ func test_a_held_copy_that_differs_only_in_what_is_not_saved_is_written() -> voi
 	_reset(HOLD, HOLD_TEXT)
 	var held := ResourceLoader.load(HOLD)
 	held.set("scratch", 3)
-	var written := GodotDevResourceWrite.write(
+	var written := GodotCliResourceWrite.write(
 		{"file_path": HOLD, "properties": {"speed": 2.0}}, Toolkit.readers()
 	)
 	check(written["ok"], "written: %s" % written)
@@ -151,12 +151,12 @@ func test_a_held_material_that_only_listed_its_defaults_is_written() -> void:
 	var held := ResourceLoader.load(MATERIAL)
 	# Listing the parameters pins every default in memory, as an open scene's inspector does.
 	held.get_property_list()
-	var written := GodotDevResourceWrite.write(
+	var written := GodotCliResourceWrite.write(
 		{"file_path": MATERIAL, "properties": {TINT: "red"}}, Toolkit.readers()
 	)
 	check(written["ok"], "written: %s" % written)
 	held.set("shader_parameter/puddles", 0.9)
-	written = GodotDevResourceWrite.write(
+	written = GodotCliResourceWrite.write(
 		{"file_path": MATERIAL, "properties": {TINT: "blue"}}, Toolkit.readers()
 	)
 	check(written.get("code") == "INVALID_STATE", "a real edit is refused: %s" % written)
@@ -200,12 +200,12 @@ func test_a_resource_of_another_class_is_refused() -> void:
 	_reset(HOLD, HOLD_TEXT)
 	var scripted := {"type": TYPE_OBJECT, "hint": PROPERTY_HINT_RESOURCE_TYPE}
 	scripted["hint_string"] = "Texture2D,HoldFixture"
-	var held := GodotDevValueFit.fit_entry(
+	var held := GodotCliValueFit.fit_entry(
 		{"type": "Resource", "path": HOLD}, scripted, Toolkit.readers()
 	)
 	check(held["error"] == "", "a HoldFixture fits: %s" % held)
 	scripted["hint_string"] = "Texture2D"
-	held = GodotDevValueFit.fit_entry(
+	held = GodotCliValueFit.fit_entry(
 		{"type": "Resource", "path": HOLD}, scripted, Toolkit.readers()
 	)
 	check(held["error"] == "Resource(%s) isn't a Texture2D" % HOLD, "refused: %s" % held)
@@ -246,7 +246,7 @@ func test_an_enum_holds_only_its_values() -> void:
 func test_a_type_for_an_existing_file_is_ignored_with_a_warning() -> void:
 	_reset(HOLD, HOLD_TEXT)
 	var params := {"file_path": HOLD, "type": "Resource", "properties": {"speed": 2.0}}
-	var written := GodotDevResourceWrite.write(params, Toolkit.readers())
+	var written := GodotCliResourceWrite.write(params, Toolkit.readers())
 	var warnings: Array = written["data"]["warnings"] if written["ok"] else []
 	check("\n".join(warnings).contains("ignored type 'Resource'"), "warned: %s" % written)
 
@@ -254,7 +254,7 @@ func test_a_type_for_an_existing_file_is_ignored_with_a_warning() -> void:
 ## Writes the properties to a fresh copy of the hold resource.
 func _write(properties: Dictionary) -> Dictionary:
 	_reset(HOLD, HOLD_TEXT)
-	return GodotDevResourceWrite.write(
+	return GodotCliResourceWrite.write(
 		{"file_path": HOLD, "properties": properties}, Toolkit.readers()
 	)
 
@@ -262,7 +262,7 @@ func _write(properties: Dictionary) -> Dictionary:
 ## Writes the properties to a fresh material holding the text.
 func _write_material(text: String, properties: Dictionary) -> Dictionary:
 	_reset(MATERIAL, text)
-	return GodotDevResourceWrite.write(
+	return GodotCliResourceWrite.write(
 		{"file_path": MATERIAL, "properties": properties}, Toolkit.readers()
 	)
 

@@ -3,7 +3,7 @@ import { detailsObject, ToolError } from '@benfeather-skills/engine-runtime'
 
 const reasons = {
   software:
-    "Drawn in software, the renderer's memory is this process's: llvmpipe keeps every pipeline it compiles (one per material and pass, as each first draws) and every texture in RAM, so a large scene with many materials can outgrow the limit at any resolution while it builds well within it headless. Shoot it with --render gpu, or raise GODOT_DEV_MEMORY_GB for this run.",
+    "Drawn in software, the renderer's memory is this process's: llvmpipe keeps every pipeline it compiles (one per material and pass, as each first draws) and every texture in RAM, so a large scene with many materials can outgrow the limit at any resolution while it builds well within it headless. Shoot it with --render gpu, or raise GODOT_CLI_MEMORY_GB for this run.",
   gpu: "Drawn on the GPU, the textures and pipelines sit on the card, so the scene's own build likely took it: measure that with a headless engine run that instances the scene.",
 } as const
 

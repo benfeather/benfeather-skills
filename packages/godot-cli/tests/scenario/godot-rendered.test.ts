@@ -42,7 +42,7 @@ inNamespace(
       expect(recorded).toEqual([expect.objectContaining({ name: 'drawn', render: 'headless' })])
     } finally {
       delete process.env['GODOT']
-      delete process.env['GODOT_DEV_VULKAN_GPU']
+      delete process.env['GODOT_CLI_VULKAN_GPU']
     }
   },
   60_000,

@@ -92,7 +92,7 @@ inNamespace(
     })
     // Invalidated for the reimport, which the fake engine never writes back.
     expect(existsSync(join(root, entry))).toBe(false)
-    expect(existsSync(join(root, '.godot/godot_dev_cache_origin'))).toBe(false)
+    expect(existsSync(join(root, '.godot/godot_cli_cache_origin'))).toBe(false)
   },
 )
 

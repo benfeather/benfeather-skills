@@ -10,10 +10,10 @@ export type ToolInput = Readonly<{
 }>
 
 /**
- * The prefix of the tools godot-dev's editor extension adds, such as
- * godot_dev_editor_clear_property.
+ * The prefix of the tools godot-cli's editor extension adds, such as
+ * godot_cli_editor_clear_property.
  */
-const extensionPrefix = 'godot_dev_'
+const extensionPrefix = 'godot_cli_'
 
 const listed = (names: readonly string[]) => (names.length === 0 ? 'none' : names.join(', '))
 
@@ -42,7 +42,7 @@ function keyProblem(tool: ToolInput, given: readonly string[]): string | null {
 export function checkCalls(tools: readonly ToolInput[], calls: readonly Call[]): void {
   const problems = calls.map((call) => {
     const tool = tools.find((candidate) => candidate.name === call.name)
-    // godot-dev's own editor extension adds these tools at run time; the catalogue lacks them.
+    // godot-cli's own editor extension adds these tools at run time; the catalogue lacks them.
     if (tool === undefined && call.name.startsWith(extensionPrefix)) return null
     if (tool === undefined) return `No Godot MCP tool ${call.name}; mcp catalog lists them.`
     return keyProblem(tool, Object.keys(call.arguments))

@@ -28,26 +28,26 @@ afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
 })
 
-/** A fixture with the stand-in engine as GODOT and engine.memoryGB set by GODOT_DEV_MEMORY_GB. */
+/** A fixture with the stand-in engine as GODOT and engine.memoryGB set by GODOT_CLI_MEMORY_GB. */
 function withEngine(memoryGB: string, profile: object = {}) {
   const f = fixture({ 'steady.gd': 'extends SceneTree\n', 'grows.gd': 'extends SceneTree\n' })
   cleanup.push(f.close)
-  f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', ...profile }))
+  f.write('godot-cli.json', JSON.stringify({ version: 1, devShell: 'none', ...profile }))
   process.env['GODOT'] = fakeEngine(f.ws.root)
-  process.env['GODOT_DEV_MEMORY_GB'] = memoryGB
+  process.env['GODOT_CLI_MEMORY_GB'] = memoryGB
   cleanup.push(() => {
     delete process.env['GODOT']
-    delete process.env['GODOT_DEV_MEMORY_GB']
+    delete process.env['GODOT_CLI_MEMORY_GB']
   })
   return f
 }
 
 /** The machine's real memory floor, which the test setup turns off, for the tests of the floor. */
 function realFloor(): void {
-  const off = process.env['GODOT_DEV_MEMORY_FLOOR_GB']
-  delete process.env['GODOT_DEV_MEMORY_FLOOR_GB']
+  const off = process.env['GODOT_CLI_MEMORY_FLOOR_GB']
+  delete process.env['GODOT_CLI_MEMORY_FLOOR_GB']
   cleanup.push(() => {
-    if (off !== undefined) process.env['GODOT_DEV_MEMORY_FLOOR_GB'] = off
+    if (off !== undefined) process.env['GODOT_CLI_MEMORY_FLOOR_GB'] = off
   })
 }
 
@@ -84,19 +84,19 @@ it('an engine.memoryFloorGB over the machine’s RAM fails before the run starts
   const f = withEngine('6', { engine: { memoryFloorGB: 1_000_000 } })
   const result = await execute('engine run', { forward: forward('steady.gd') }, f.ws.root)
   expect(result.error).toMatchObject({ code: 'MEMORY_FLOOR_UNREACHABLE', retryable: false })
-  expect(result.error?.message).toContain('engine.memoryFloorGB in godot-dev.json')
+  expect(result.error?.message).toContain('engine.memoryFloorGB in godot-cli.json')
   expect(result.jobId).toBeNull()
 })
 
-it('GODOT_DEV_MEMORY_FLOOR_GB sets the floor for one run over engine.memoryFloorGB', async () => {
+it('GODOT_CLI_MEMORY_FLOOR_GB sets the floor for one run over engine.memoryFloorGB', async () => {
   const f = withEngine('6', { engine: { memoryFloorGB: 0 } })
-  process.env['GODOT_DEV_MEMORY_FLOOR_GB'] = '1000000'
+  process.env['GODOT_CLI_MEMORY_FLOOR_GB'] = '1000000'
   cleanup.push(() => {
-    process.env['GODOT_DEV_MEMORY_FLOOR_GB'] = '0'
+    process.env['GODOT_CLI_MEMORY_FLOOR_GB'] = '0'
   })
   const result = await execute('engine run', { forward: forward('steady.gd') }, f.ws.root)
   expect(result.error).toMatchObject({ code: 'MEMORY_FLOOR_UNREACHABLE', retryable: false })
-  expect(result.error?.message).toContain('GODOT_DEV_MEMORY_FLOOR_GB in the environment')
+  expect(result.error?.message).toContain('GODOT_CLI_MEMORY_FLOOR_GB in the environment')
 })
 
 it('doctor reports the memory available, its floor and the limit with its source', async () => {
@@ -104,7 +104,7 @@ it('doctor reports the memory available, its floor and the limit with its source
   const f = withEngine('3.5')
   const result = await execute('doctor', {}, f.ws.root)
   const { memory } = (result.data as { safeguards: { memory: Record<string, unknown> } }).safeguards
-  expect(memory).toMatchObject({ floorGB: 4, processLimitGB: 3.5, source: 'GODOT_DEV_MEMORY_GB' })
+  expect(memory).toMatchObject({ floorGB: 4, processLimitGB: 3.5, source: 'GODOT_CLI_MEMORY_GB' })
   expect(memory['availableGB']).toBeGreaterThan(0)
   expect(['systemd', 'watchdog only']).toContain(memory['scope'])
 })
@@ -122,7 +122,7 @@ it('the verdict names the biggest process, past its own limit or the run’s tot
     totalBytes: 1000 * mb,
     claimBytes: 1000 * mb,
     setting: 'engine.memoryGB',
-    owner: 'godot-dev',
+    owner: 'godot-cli',
   }
   expect(memoryVerdict([entry(1, 400), entry(2, 450)], limit)).toBeUndefined()
   const one = memoryVerdict([entry(1, 400), entry(2, 600)], limit)
@@ -155,7 +155,7 @@ it.skipIf(!readable)(
         totalBytes: 150 * mb,
         claimBytes: 150 * mb,
         setting: 'engine.memoryGB',
-        owner: 'godot-dev',
+        owner: 'godot-cli',
       },
     })
     // Note the children while they live, to check they're gone after.
@@ -185,7 +185,7 @@ const scoped =
     totalBytes: mb,
     claimBytes: mb,
     setting: 'engine.memoryGB',
-    owner: 'godot-dev',
+    owner: 'godot-cli',
   })[0] === 'systemd-run'
 
 it('without a limit a command goes in no scope', () => {
@@ -197,7 +197,7 @@ const scopeLimit = {
   totalBytes: 64 * mb,
   claimBytes: 64 * mb,
   setting: 'engine.memoryGB',
-  owner: 'godot-dev',
+  owner: 'godot-cli',
 }
 
 /**
@@ -216,7 +216,7 @@ function verdictOf(shown: string) {
     { mode: 0o755 },
   )
   const env = { ...process.env, PATH: `${bin}:${defined(process.env['PATH'])}` }
-  const unit = 'godot-dev-test-1'
+  const unit = 'godot-cli-test-1'
   const command = [
     'systemd-run',
     '--user',
@@ -264,7 +264,7 @@ it("caps a scope's MemoryMax at RAM less the reserve, half the RAM on a small ma
 
 // The real kernel kill, opt-in: every scope that ends in oom-kill makes GNOME's
 // gnome-settings-daemon show an "Application Stopped" warning on the desktop (#114).
-const kernelOom = scoped && process.env['GODOT_DEV_KERNEL_OOM_TEST'] === '1'
+const kernelOom = scoped && process.env['GODOT_CLI_KERNEL_OOM_TEST'] === '1'
 
 it.skipIf(!kernelOom)(
   "a run that outgrows its scope's MemoryMax faster than the watchdog looks fails MEMORY_LIMIT",
@@ -288,7 +288,7 @@ it.skipIf(!kernelOom)(
   },
 )
 
-it("a scenario recipe's memoryGB takes engine.memoryGB's place for its copies, under GODOT_DEV_MEMORY_GB", async () => {
+it("a scenario recipe's memoryGB takes engine.memoryGB's place for its copies, under GODOT_CLI_MEMORY_GB", async () => {
   const { engineClaims } = await import('../../src/core/engine-limits.ts')
   /** The engines' largest cap and caps together, and the setting that raises them. */
   const capOf = (engines: Readonly<ReturnType<typeof engineClaims>>) => ({
@@ -296,19 +296,19 @@ it("a scenario recipe's memoryGB takes engine.memoryGB's place for its copies, u
     totalBytes: engines.reduce((sum, { memory: { limitBytes = 0 } }) => sum + limitBytes, 0),
     setting: engines[0]?.memory.setting,
   })
-  const f = fixture({ 'godot-dev.json': JSON.stringify({ version: 1, engine: { memoryGB: 6 } }) })
+  const f = fixture({ 'godot-cli.json': JSON.stringify({ version: 1, engine: { memoryGB: 6 } }) })
   const gib = 2 ** 30
-  vi.stubEnv('GODOT_DEV_MEMORY_GB', '')
+  vi.stubEnv('GODOT_CLI_MEMORY_GB', '')
   try {
     expect(capOf(engineClaims(f.ws, 2, { recipe: {} }))).toMatchObject({
       processBytes: 6 * gib,
-      setting: "the recipe's memoryGB, else engine.memoryGB, GODOT_DEV_MEMORY_GB for one run",
+      setting: "the recipe's memoryGB, else engine.memoryGB, GODOT_CLI_MEMORY_GB for one run",
     })
     expect(capOf(engineClaims(f.ws, 2, { recipe: { memoryGB: 8 } }))).toMatchObject({
       processBytes: 8 * gib,
       totalBytes: 16 * gib,
     })
-    vi.stubEnv('GODOT_DEV_MEMORY_GB', '3')
+    vi.stubEnv('GODOT_CLI_MEMORY_GB', '3')
     expect(capOf(engineClaims(f.ws, 1, { recipe: { memoryGB: 8 } })).processBytes).toBe(3 * gib)
   } finally {
     vi.unstubAllEnvs()

@@ -29,7 +29,7 @@ const keptLines = 10_000
 
 /** The history's file, in the main checkout's state, shared by its worktrees. */
 export const gutTimesFile = (ws: Pick<Workspace, 'mainRoot'>): string =>
-  join(ws.mainRoot, '.tmp/godot-dev/gut-times.jsonl')
+  join(ws.mainRoot, '.tmp/godot-cli/gut-times.jsonl')
 
 /** Appends the seconds of each file the run played any test of, trimming the history past its size. */
 export async function recordGutTimes(

@@ -74,7 +74,7 @@ describe("Tally.expect's failure lines", () => {
     expect(tally.expect('import', ['import', '--force'], { ok: true })).toBeNull()
     expect(tally.lines.slice(0, 2)).toEqual([
       'FAIL import: no JSON result',
-      '  $ godot-dev import --force',
+      '  $ godot-cli import --force',
     ])
     expect(tally.lines).toEqual(
       expect.arrayContaining(['  | Segmentation fault', '  | core dumped']),
@@ -84,7 +84,7 @@ describe("Tally.expect's failure lines", () => {
   it("shows a failed command's error rather than its output", () => {
     const tally = tallyOf(failed)
     tally.expect('engine run passes', ['engine', 'run'], { ok: true })
-    expect(tally.lines.slice(1)).toEqual(['  $ godot-dev engine run', '  | ENGINE_ERROR: boom'])
+    expect(tally.lines.slice(1)).toEqual(['  $ godot-cli engine run', '  | ENGINE_ERROR: boom'])
   })
 
   it('cuts a long failure short', () => {

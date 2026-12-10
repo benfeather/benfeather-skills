@@ -15,7 +15,7 @@ afterEach(() => {
 function setup(disk?: object) {
   const f = fixture()
   cleanup.push(f.close)
-  if (disk) f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', disk }))
+  if (disk) f.write('godot-cli.json', JSON.stringify({ version: 1, devShell: 'none', disk }))
   return f
 }
 
@@ -30,7 +30,7 @@ it('doctor reports free disk space, and no warning above disk.warnGB', async () 
 
 it('under disk.warnGB doctor warns, naming the jobs store, evidence and worktrees with sizes', async () => {
   const f = setup({ warnGB: 1_000_000 })
-  f.write('.tmp/godot-dev/jobs/a/job.json', 'x'.repeat(5000))
+  f.write('.tmp/godot-cli/jobs/a/job.json', 'x'.repeat(5000))
   f.write('.tmp/evidence/b/sheet.png', 'x'.repeat(3000))
   const result = await execute('doctor', {}, f.ws.root)
   const disk = (result.data as { disk: Record<string, unknown> }).disk

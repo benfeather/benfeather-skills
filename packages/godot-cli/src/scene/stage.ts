@@ -72,7 +72,7 @@ export const sceneFields = {
     .boolean()
     .default(false)
     .describe(
-      "Pass even though Godot logs errors (SCRIPT ERROR, ERROR: lines, leaks), for a scene expected to log them. Default false: a logged error fails the run, and the first SCRIPT ERROR, from the scene's scripts or godot-dev's own runner, stops Godot at once.",
+      "Pass even though Godot logs errors (SCRIPT ERROR, ERROR: lines, leaks), for a scene expected to log them. Default false: a logged error fails the run, and the first SCRIPT ERROR, from the scene's scripts or godot-cli's own runner, stops Godot at once.",
     ),
 }
 
@@ -145,10 +145,10 @@ export function runJob(
           '--path',
           project,
           '-s',
-          `res://godot_dev_tools/${runner}`,
+          `res://godot_cli_tools/${runner}`,
         ],
         {
-          env: { ...turn.env, GODOT_DEV_JOB: jobFile },
+          env: { ...turn.env, GODOT_CLI_JOB: jobFile },
           log: owner.log(job.mode),
           timeoutMs: run.timeout * 1000,
           maxOutput: 2_000_000,

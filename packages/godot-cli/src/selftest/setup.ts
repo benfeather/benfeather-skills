@@ -14,15 +14,15 @@ export interface Setup {
   readonly gut: string | null
 }
 
-/** Reads --keep DIR and --gut DIR (or $GODOT_DEV_GUT), then makes the fixture's folder. */
+/** Reads --keep DIR and --gut DIR (or $GODOT_CLI_GUT), then makes the fixture's folder. */
 export function setUp(
   args: readonly string[],
   env: Readonly<NodeJS.ProcessEnv> = process.env,
 ): Setup {
   const keep = option(args, '--keep')
-  const gut = gutSource(option(args, '--gut') ?? env['GODOT_DEV_GUT'])
+  const gut = gutSource(option(args, '--gut') ?? env['GODOT_CLI_GUT'])
   if (keep === undefined)
-    return { root: mkdtempSync(join(tmpdir(), 'godot-dev-selftest-')), kept: false, gut }
+    return { root: mkdtempSync(join(tmpdir(), 'godot-cli-selftest-')), kept: false, gut }
   return { root: emptyFolder(resolve(keep)), kept: true, gut }
 }
 

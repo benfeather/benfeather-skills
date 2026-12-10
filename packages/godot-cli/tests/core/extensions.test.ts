@@ -29,7 +29,7 @@ it("a project's extension defines operations with the toolkit's zod, loaded once
   fixtures.push(f)
   f.write(
     'extension.ts',
-    `import { define, z } from 'godot-dev'
+    `import { define, z } from 'godot-cli'
 define({
   name: 'fixture shout',
   description: 'Extension fixture',
@@ -38,7 +38,7 @@ define({
 })
 `,
   )
-  f.write('godot-dev.json', JSON.stringify({ devShell: 'none', extensions: ['extension.ts'] }))
+  f.write('godot-cli.json', JSON.stringify({ devShell: 'none', extensions: ['extension.ts'] }))
   await loadExtensions(f.ws)
   await loadExtensions(f.ws)
   const op = defined(operations.get('fixture shout'))
@@ -47,16 +47,16 @@ define({
     ok: true,
     data: 'EARWIG',
   })
-  expect(readlinkSync(join(f.ws.root, 'node_modules/godot-dev'))).toBe(toolRoot)
+  expect(readlinkSync(join(f.ws.root, 'node_modules/godot-cli'))).toBe(toolRoot)
 })
 
 it('repointing the tool link clears stale Vitest transforms and reusing it keeps the cache', async () => {
   const f = fixture({
     'extension.ts': 'export {}',
-    'godot-dev.json': JSON.stringify({ devShell: 'none', extensions: ['extension.ts'] }),
+    'godot-cli.json': JSON.stringify({ devShell: 'none', extensions: ['extension.ts'] }),
   })
   fixtures.push(f)
-  const link = join(f.ws.root, 'node_modules/godot-dev')
+  const link = join(f.ws.root, 'node_modules/godot-cli')
   const cache = join(f.ws.root, 'node_modules/.vitest-cache')
   const transform = join(cache, 'transform.js')
   mkdirSync(cache, { recursive: true })
@@ -76,7 +76,7 @@ it("a fresh checkout's first run loads its extension against the running tool, n
   // A worktree inside the main checkout: the main checkout's link is to an older build (#374).
   mkdirSync(scratch, { recursive: true })
   const parent = mkdtempSync(join(scratch, 'parent-'))
-  const stale = join(parent, 'node_modules/godot-dev')
+  const stale = join(parent, 'node_modules/godot-cli')
   mkdirSync(stale, { recursive: true })
   writeFileSync(
     join(stale, 'package.json'),
@@ -85,10 +85,10 @@ it("a fresh checkout's first run loads its extension against the running tool, n
   writeFileSync(join(stale, 'index.ts'), 'export const build = "stale"\n')
   const f = fixture(
     {
-      'extension.ts': `import { define, z } from 'godot-dev'
+      'extension.ts': `import { define, z } from 'godot-cli'
 define({ name: 'fixture fresh', description: 'Extension fixture', schema: z.object({}).strict(), handler: () => null })
 `,
-      'godot-dev.json': JSON.stringify({ devShell: 'none', extensions: ['extension.ts'] }),
+      'godot-cli.json': JSON.stringify({ devShell: 'none', extensions: ['extension.ts'] }),
     },
     { under: parent },
   )
@@ -106,13 +106,13 @@ define({ name: 'fixture fresh', description: 'Extension fixture', schema: z.obje
   }
 })
 
-it('a bundled extension loads by its godot-dev/ name; an unknown one is refused', async () => {
+it('a bundled extension loads by its godot-cli/ name; an unknown one is refused', async () => {
   const f = fixture()
   fixtures.push(f)
-  f.write('godot-dev.json', JSON.stringify({ devShell: 'none', extensions: ['godot-dev/merge'] }))
+  f.write('godot-cli.json', JSON.stringify({ devShell: 'none', extensions: ['godot-cli/merge'] }))
   await loadExtensions(f.ws)
   expect(operations.has('merge check')).toBe(true)
-  f.write('godot-dev.json', JSON.stringify({ devShell: 'none', extensions: ['godot-dev/nope'] }))
+  f.write('godot-cli.json', JSON.stringify({ devShell: 'none', extensions: ['godot-cli/nope'] }))
   await expect(loadExtensions(f.ws)).rejects.toMatchObject({ code: 'UNKNOWN_EXTENSION' })
 })
 
@@ -121,10 +121,10 @@ it("a project's job-backed operation queues for the checkout lease and hands it 
   fixtures.push(f)
   f.write(
     'extension.ts',
-    `import { define, z } from 'godot-dev'
+    `import { define, z } from 'godot-cli'
 define({
   name: 'fixture sweep',
-  description: 'Extension fixture: a job whose engine runs are godot-dev children',
+  description: 'Extension fixture: a job whose engine runs are godot-cli children',
   schema: z.object({}).strict(),
   job: true,
   handler: (ctx) => ctx.env['ENGINE_RUNTIME_ADMISSION'] !== undefined,
@@ -139,7 +139,7 @@ define({
 })
 `,
   )
-  f.write('godot-dev.json', JSON.stringify({ devShell: 'none', extensions: ['extension.ts'] }))
+  f.write('godot-cli.json', JSON.stringify({ devShell: 'none', extensions: ['extension.ts'] }))
   const release = await lease(join(f.ws.state, 'locks/workspace'), 'scenario run')
   const running = execute('fixture sweep', {}, f.ws.root, { inLine: true })
   let queued = listJobs(f.ws)[0]

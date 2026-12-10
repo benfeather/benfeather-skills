@@ -1,11 +1,11 @@
-// mcp call sends every node_set_property but a null's clear through godot-dev's extension, which
+// mcp call sends every node_set_property but a null's clear through godot-cli's extension, which
 // checks a struct property's value before the toolkit's own sets it, in single and batch mode alike.
 import { expect, it } from 'vitest'
 
 import { extensionRoutes } from '../../src/mcp/extension-routes.ts'
 import { nodeSetRoute } from '../../src/mcp/node-set-route.ts'
 
-const setTool = 'godot_dev_editor_set_property'
+const setTool = 'godot_cli_editor_set_property'
 const literal = 'Vector3(2.3, 2.2, 1.08)'
 
 it("a single or batch node_set_property goes to the extension's set, its arguments as they came", () => {
@@ -33,5 +33,5 @@ it("a null for one property still goes to the extension's clear", () => {
     arguments: { node_path: 'A', property: 'stream', value: null },
   }
   const { calls } = extensionRoutes([call], () => true)
-  expect(calls.map(({ name }) => name)).toEqual(['godot_dev_editor_clear_property'])
+  expect(calls.map(({ name }) => name)).toEqual(['godot_cli_editor_clear_property'])
 })

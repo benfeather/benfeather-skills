@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 // blender-cli: headless Blender under the machine's engine controls. Every run takes a slot of the
-// repository's engine pool (the one godot-dev's runs take) and a memory limit; one that draws on the
-// GPU takes the machine's GPU lease first. --json prints godot-dev's result shape.
+// repository's engine pool (the one godot-cli's runs take) and a memory limit; one that draws on the
+// GPU takes the machine's GPU lease first. --json prints godot-cli's result shape.
 
 import {
   inCommitHook,
@@ -22,11 +22,11 @@ import { renderResult } from './output.ts'
 
 const help = `usage: blender-cli [--json] [--timeout SECONDS] COMMAND
 
-Runs Blender headless, one process a slot of the repository's engine pool (shared with godot-dev),
+Runs Blender headless, one process a slot of the repository's engine pool (shared with godot-cli),
 claiming and held to a memory limit (BLENDER_CLI_MEMORY_GB, default 8; at 0 no cap, claiming 8) in a
 systemd scope, after waiting for BLENDER_CLI_MEMORY_FLOOR_GB to be available. A run that draws on
 the GPU first takes one slot of the machine's GPU lease, which every tool shares and which is sized
-to the card; inside a command admitted without the GPU (godot-dev render run in software), it fails
+to the card; inside a command admitted without the GPU (godot-cli render run in software), it fails
 GPU_NOT_INHERITED rather than wait for the GPU holding that command's slots and memory.
 Every run has blendkit on its sys.path.
 

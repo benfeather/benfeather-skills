@@ -1,15 +1,15 @@
 extends SceneTree
-## godot-dev's runner for `scene clips`: loads the scene, AnimationLibrary or Animation named in the
-## job file at $GODOT_DEV_JOB and writes each clip's length, loop mode, tracks by type and its root
+## godot-cli's runner for `scene clips`: loads the scene, AnimationLibrary or Animation named in the
+## job file at $GODOT_CLI_JOB and writes each clip's length, loop mode, tracks by type and its root
 ## bone's travel; with `detail`, every track (path, type, key count, first and last key); with
 ## `samples` or `times`, the `bone` bones' poses through each clip (bone_sampler.gd); with
 ## `other`, a comparison of its clips with the other's (clip_diff.gd). Scenes are instanced but
 ## not added to the tree, so no node's _ready runs.
 
-const GodotDevCommon := preload("res://godot_dev_tools/rig_common.gd")
-const GodotDevFootHeight := preload("res://godot_dev_tools/foot_height.gd")
-const GodotDevClipDiff := preload("res://godot_dev_tools/clip_diff.gd")
-const GodotDevBoneSampler := preload("res://godot_dev_tools/bone_sampler.gd")
+const GodotCliCommon := preload("res://godot_cli_tools/rig_common.gd")
+const GodotCliFootHeight := preload("res://godot_cli_tools/foot_height.gd")
+const GodotCliClipDiff := preload("res://godot_cli_tools/clip_diff.gd")
+const GodotCliBoneSampler := preload("res://godot_cli_tools/bone_sampler.gd")
 
 ## Bones taken as a clip's root, in order, when the job names none (matched without case).
 const ROOT_BONES: Array[String] = ["root", "hips", "pelvis", "mixamorig:hips", "mixamorig_hips"]
@@ -21,11 +21,11 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var job := GodotDevCommon.read_job()
+	var job := GodotCliCommon.read_job()
 	var result := {"ok": false, "error": ""}
 	var file := String(job.get("scene", ""))
-	var target := GodotDevCommon.load_target(file)
-	var clips := GodotDevCommon.clips_of(target, file)
+	var target := GodotCliCommon.load_target(file)
+	var clips := GodotCliCommon.clips_of(target, file)
 	if target == null:
 		result.error = "can't load %s" % file
 	elif clips.is_empty():
@@ -38,49 +38,49 @@ func _run() -> void:
 			_compare(result, clips, job)
 	if not String(result.error).is_empty():
 		result.ok = false
-		printerr("ERROR: godot-dev: " + String(result.error))
-	GodotDevCommon.release(target)
-	GodotDevCommon.write_result(job, result)
+		printerr("ERROR: godot-cli: " + String(result.error))
+	GodotCliCommon.release(target)
+	GodotCliCommon.write_result(job, result)
 	quit(0 if result.ok else 1)
 
 
 func _compare(result: Dictionary, clips: Dictionary, job: Dictionary) -> void:
 	var file := String(job.other)
-	var other := GodotDevCommon.load_target(file)
-	var theirs := GodotDevCommon.clips_of(other, file)
+	var other := GodotCliCommon.load_target(file)
+	var theirs := GodotCliCommon.clips_of(other, file)
 	if theirs.is_empty():
 		result.error = "%s holds no animation clips to compare" % file
 	else:
-		result.diff = GodotDevClipDiff.compare(_chosen(clips, job), theirs, job)
-	GodotDevCommon.release(other)
+		result.diff = GodotCliClipDiff.compare(_chosen(clips, job), theirs, job)
+	GodotCliCommon.release(other)
 
 
 ## The clips the job's clip filter keeps.
 func _chosen(clips: Dictionary, job: Dictionary) -> Dictionary:
 	var kept := {}
 	for key: String in clips:
-		if GodotDevCommon.matches(key, String(job.get("clip", ""))):
+		if GodotCliCommon.matches(key, String(job.get("clip", ""))):
 			kept[key] = clips[key]
 	return kept
 
 
 func _report(clips: Dictionary, job: Dictionary, target: Object) -> Array:
 	var found: Array = []
-	var skeleton_roots := GodotDevCommon.root_bones(target)
+	var skeleton_roots := GodotCliCommon.root_bones(target)
 	var body := String(job.get("body", ""))
-	var feet: GodotDevFootHeight
+	var feet: GodotCliFootHeight
 	if not body.is_empty():
-		feet = GodotDevFootHeight.new(body, String(job.get("footBone", "*foot*,*toe*")))
-	var sampler: GodotDevBoneSampler
+		feet = GodotCliFootHeight.new(body, String(job.get("footBone", "*foot*,*toe*")))
+	var sampler: GodotCliBoneSampler
 	if int(job.get("samples", 0)) > 0 or not (job.get("times", []) as Array).is_empty():
-		sampler = GodotDevBoneSampler.new(target, job)
+		sampler = GodotCliBoneSampler.new(target, job)
 	var chosen := _chosen(clips, job)
 	for key: String in chosen:
 		var animation: Animation = chosen[key]
 		var types := {}
 		var tracks: Array = []
 		for track: int in animation.get_track_count():
-			var type := GodotDevCommon.TRACK_TYPES[animation.track_get_type(track)]
+			var type := GodotCliCommon.TRACK_TYPES[animation.track_get_type(track)]
 			types[type] = int(types.get(type, 0)) + 1
 			if (
 				bool(job.get("detail", false))
@@ -90,7 +90,7 @@ func _report(clips: Dictionary, job: Dictionary, target: Object) -> Array:
 		var clip := {
 			"name": key,
 			"length": snappedf(animation.length, 0.001),
-			"loop": GodotDevCommon.LOOP_MODES[animation.loop_mode],
+			"loop": GodotCliCommon.LOOP_MODES[animation.loop_mode],
 			"step": snappedf(animation.step, 0.0001),
 			"tracks": animation.get_track_count(),
 			"types": types,
@@ -115,7 +115,7 @@ func _bone_matches(animation: Animation, track: int, filter: String) -> bool:
 	var subject: String = (
 		path.get_concatenated_subnames() if path.get_subname_count() > 0 else String(path)
 	)
-	return GodotDevCommon.matches_bone(subject, filter)
+	return GodotCliCommon.matches_bone(subject, filter)
 
 
 func _track(animation: Animation, track: int) -> Dictionary:
@@ -124,7 +124,7 @@ func _track(animation: Animation, track: int) -> Dictionary:
 	var last: float = animation.track_get_key_time(track, keys - 1) if keys > 0 else 0.0
 	var report := {
 		"path": String(animation.track_get_path(track)),
-		"type": GodotDevCommon.TRACK_TYPES[animation.track_get_type(track)],
+		"type": GodotCliCommon.TRACK_TYPES[animation.track_get_type(track)],
 		"keys": keys,
 		"interpolation": animation.track_get_interpolation_type(track),
 		"compressed": animation.track_is_compressed(track),
@@ -173,7 +173,7 @@ func _value(animation: Animation, track: int, time: float) -> String:
 			)
 		_:
 			return ""
-	return GodotDevCommon.show(value)
+	return GodotCliCommon.show(value)
 
 
 ## The track of a type on the named bone, else -1.
@@ -225,9 +225,9 @@ func _travel(animation: Animation, bone: String) -> Variant:
 	var moved := end - start
 	return {
 		"bone": bone,
-		"start": GodotDevCommon.vector(start),
-		"end": GodotDevCommon.vector(end),
-		"travel": GodotDevCommon.vector(moved),
+		"start": GodotCliCommon.vector(start),
+		"end": GodotCliCommon.vector(end),
+		"travel": GodotCliCommon.vector(moved),
 		"ground": snappedf(Vector2(moved.x, moved.z).length(), 0.0001),
 		"farthest": snappedf(most, 0.0001),
 		"turn": snappedf(turn, 0.01),

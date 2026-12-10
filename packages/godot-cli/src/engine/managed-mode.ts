@@ -4,10 +4,10 @@ import type { GodotArgs, GodotMode } from '../core/godot-args.ts'
 
 /** Each mode engine run refuses: the operation that runs it, and what that operation holds for it. */
 const managed: Readonly<Record<Exclude<GodotMode, 'run'>, { run: string; holds: string }>> = {
-  editor: { run: 'godot-dev editor start', holds: "the editor's ports and its registry entry" },
-  import: { run: 'godot-dev import', holds: "the checkout's import cache, refreshed in place" },
+  editor: { run: 'godot-cli editor start', holds: "the editor's ports and its registry entry" },
+  import: { run: 'godot-cli import', holds: "the checkout's import cache, refreshed in place" },
   export: {
-    run: 'godot-dev export (--release for release builds)',
+    run: 'godot-cli export (--release for release builds)',
     holds: 'a scratch worktree of HEAD with private editor settings',
   },
 }

@@ -36,8 +36,8 @@ Each skill is still the verbatim text of its source (see [Credits](#credits)), m
 | `packages/skill-lint/`     | The skill checks `bun run skills` runs                    |
 | `packages/evals/`          | skill-evals, the eval harness                             |
 | `packages/blender-cli/`    | Headless Blender under the machine's engine controls      |
-| `packages/godot-cli/`      | godot-dev: Godot 4 projects' workflows, on engine-runtime |
-| `packages/engine-runtime/` | The engine controls godot-dev and blender-cli share       |
+| `packages/godot-cli/`      | godot-cli: Godot 4 projects' workflows, on engine-runtime |
+| `packages/engine-runtime/` | The engine controls godot-cli and blender-cli share       |
 | `packages/vitest-setup/`   | The test setup the engine packages share                  |
 | `LICENSES/`                | Licence texts and notices for the sources absorbed here   |
 | `plugin.json`              | Portable plugin manifest                                  |

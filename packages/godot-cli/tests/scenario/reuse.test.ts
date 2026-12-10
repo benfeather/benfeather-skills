@@ -51,7 +51,7 @@ it('a scenario passed on this tree with the same options is reused; stress runs 
 it('scenario run returns the earlier passes of the scenarios it would play, starting no Godot', async () => {
   const { f, ctx, env, id } = passCheckout(fixture)
   const scenarios = { manifest: 'tests/scenarios/recipes.json', runner: 'tests/scenarios/drive.gd' }
-  f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', scenarios }))
+  f.write('godot-cli.json', JSON.stringify({ version: 1, devShell: 'none', scenarios }))
   f.write('project.godot', '[application]\n')
   f.write('tests/scenarios/drive.gd', 'extends SceneTree\n')
   f.write('tests/a.gd', 'extends Node\n')

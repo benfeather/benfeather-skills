@@ -1,4 +1,4 @@
-// The MCP SDK's stdio client, run under Bun like the rest of godot-dev: Node refuses to strip the
+// The MCP SDK's stdio client, run under Bun like the rest of godot-cli: Node refuses to strip the
 // types of engine-runtime's .ts sources under the store's node_modules. Keep this adapter limited to the
 // wire session; validated operation policy and project ownership remain in the application.
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -174,7 +174,7 @@ function stopOnSignals(close: () => Promise<void>): AbortSignal {
 export async function relay(argv: readonly string[]): Promise<void> {
   const [requestPath, resultPath] = adapterPaths(argv)
   const request = JSON.parse(readFileSync(requestPath, 'utf8')) as Request
-  const client = new Client({ name: 'godot-dev', version: '1.0.0' })
+  const client = new Client({ name: 'godot-cli', version: '1.0.0' })
   const transport = new StdioClientTransport({
     command: request.command,
     args: request.args,

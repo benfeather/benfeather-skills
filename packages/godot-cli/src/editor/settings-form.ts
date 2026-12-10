@@ -78,7 +78,7 @@ export function sameSettings(a: string, b: string): boolean {
   return left.size === right.size && [...left].every(([key, value]) => right.get(key) === value)
 }
 
-/** Where a checkout keeps project.godot's bytes as they were when godot-dev opened its editor. */
+/** Where a checkout keeps project.godot's bytes as they were when godot-cli opened its editor. */
 const recordPath = (ws: Workspace) => join(ws.state, 'editor-project.godot')
 
 /**

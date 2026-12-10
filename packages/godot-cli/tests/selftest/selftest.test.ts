@@ -58,17 +58,17 @@ describe('setUp', () => {
     expect(() => setUp(['--keep', root], {})).toThrow(/not empty/u)
   })
 
-  it('takes GUT from --gut before $GODOT_DEV_GUT', () => {
+  it('takes GUT from --gut before $GODOT_CLI_GUT', () => {
     const given = gutFolder()
-    const setup = setUp(['--gut', given], { GODOT_DEV_GUT: gutFolder() })
+    const setup = setUp(['--gut', given], { GODOT_CLI_GUT: gutFolder() })
     tearDown(setup)
     expect(setup.gut).toBe(given)
   })
 
-  it('takes GUT from $GODOT_DEV_GUT, and treats an empty one as unset', () => {
+  it('takes GUT from $GODOT_CLI_GUT, and treats an empty one as unset', () => {
     const gut = gutFolder()
-    const set = setUp([], { GODOT_DEV_GUT: gut })
-    const empty = setUp([], { GODOT_DEV_GUT: '' })
+    const set = setUp([], { GODOT_CLI_GUT: gut })
+    const empty = setUp([], { GODOT_CLI_GUT: '' })
     for (const setup of [set, empty]) tearDown(setup)
     expect([set.gut, empty.gut]).toEqual([gut, null])
   })
@@ -79,7 +79,7 @@ describe('setUp', () => {
 })
 
 describe('tearDown', () => {
-  /** The pool folder godot-dev's own runs in `root`, a git checkout, take slots of, made. */
+  /** The pool folder godot-cli's own runs in `root`, a git checkout, take slots of, made. */
   function poolOf(root: string): string {
     Bun.spawnSync(['git', 'init', '--quiet', root])
     const { directory } = godotPool(workspace(root))

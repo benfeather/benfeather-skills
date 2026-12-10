@@ -9,7 +9,7 @@ import { join } from 'node:path'
 
 /** A new, empty runtime folder that only its owner may enter (mkdtemp makes it 0700). */
 export function makeRuntimeFolder(): string {
-  return realpathSync(mkdtempSync(join(tmpdir(), 'godot-dev-wayland-')))
+  return realpathSync(mkdtempSync(join(tmpdir(), 'godot-cli-wayland-')))
 }
 
 /** A mountinfo path field with its octal escapes (\040 for a space) decoded. */

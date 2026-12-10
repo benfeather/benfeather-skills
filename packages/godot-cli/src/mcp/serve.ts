@@ -44,14 +44,14 @@ function startLog(ws: Workspace): (line: string) => void {
 /** Starts the pinned Godot MCP server in the dev shell and resolves with its exit code. */
 async function runGodotServer(ws: Workspace, note: (line: string) => void): Promise<number> {
   const env = await godotServerEnvironment(ws, note)
-  // GODOT_DEV_GODOT_MCP_SERVER replaces the pinned server's entry file, as tests do.
+  // GODOT_CLI_GODOT_MCP_SERVER replaces the pinned server's entry file, as tests do.
   const server =
-    process.env['GODOT_DEV_GODOT_MCP_SERVER'] ??
+    process.env['GODOT_CLI_GODOT_MCP_SERVER'] ??
     dependencyFile('@npgamedev/godot-mcp-server', 'index.js')
   if (!existsSync(server))
     throw new ToolError(
       'MCP_SERVER_MISSING',
-      `No ${server}: the godot-dev install is incomplete; rebuild it.`,
+      `No ${server}: the godot-cli install is incomplete; rebuild it.`,
     )
   // Only the server writes to stdout, which carries the MCP stream; its stderr goes to the log.
   const child = spawn('node', [server], {
@@ -86,7 +86,7 @@ async function serveGodot(ws: Workspace): Promise<void> {
   }
 }
 
-/** Serves the Godot editor bridge, the one MCP server godot-dev runs. */
+/** Serves the Godot editor bridge, the one MCP server godot-cli runs. */
 export async function serve(kind: string | undefined, ws: Workspace = workspace()): Promise<void> {
   if (kind !== 'godot')
     throw new ToolError(

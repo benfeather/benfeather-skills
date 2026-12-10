@@ -95,12 +95,12 @@ it("the tree's import cache is seeded from the checkout's, and its packages copi
   })
 })
 
-it("drops the copied godot-dev link whatever it points at, so a rebuild's old store path doesn't fail the gate", async () => {
+it("drops the copied godot-cli link whatever it points at, so a rebuild's old store path doesn't fail the gate", async () => {
   const f = fixture()
   const old = fixture()
   f.write('node_modules/left-pad/index.js', 'pad')
-  symlinkSync(old.ws.root, join(f.ws.root, 'node_modules/godot-dev'))
-  const link = await seen(f.ws, (tree) => existsSync(join(tree.root, 'node_modules/godot-dev')))
+  symlinkSync(old.ws.root, join(f.ws.root, 'node_modules/godot-cli'))
+  const link = await seen(f.ws, (tree) => existsSync(join(tree.root, 'node_modules/godot-cli')))
   expect(link).toBe(false)
 })
 

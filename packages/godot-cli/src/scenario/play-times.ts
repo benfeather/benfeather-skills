@@ -51,7 +51,7 @@ const keptLines = 4000
 
 /** The history's file, in the main checkout's state, shared by its worktrees. */
 export const playTimesFile = (ws: Pick<Workspace, 'mainRoot'>): string =>
-  join(ws.mainRoot, '.tmp/godot-dev/scenario-times.jsonl')
+  join(ws.mainRoot, '.tmp/godot-cli/scenario-times.jsonl')
 
 /** Appends one play to the history, trimming it once it grows past its size. */
 export async function recordPlayTime(

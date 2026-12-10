@@ -1,5 +1,5 @@
 extends RefCounted
-## What godot-dev's rig runners share: reading the job, loading a scene or animation resource
+## What godot-cli's rig runners share: reading the job, loading a scene or animation resource
 ## without adding it to the tree, naming its clips, and showing values short. Jobs and results are
 ## JSON, so their Dictionaries and Arrays stay untyped.
 
@@ -18,10 +18,10 @@ const TRACK_TYPES: Array[String] = [
 const LOOP_MODES: Array[String] = ["none", "linear", "pingpong"]
 
 
-## The job file named by $GODOT_DEV_JOB, or an empty Dictionary when it can't be read.
+## The job file named by $GODOT_CLI_JOB, or an empty Dictionary when it can't be read.
 static func read_job() -> Dictionary:
 	var job: Variant = JSON.parse_string(
-		FileAccess.get_file_as_string(OS.get_environment("GODOT_DEV_JOB"))
+		FileAccess.get_file_as_string(OS.get_environment("GODOT_CLI_JOB"))
 	)
 	return job if job is Dictionary else {}
 

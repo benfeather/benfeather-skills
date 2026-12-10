@@ -61,7 +61,7 @@ it('a recipe that misses a field fails SCENARIO_INVALID naming its entry and fie
   try {
     writeFileSync(join(root, 'project.godot'), 'config_version=5\n')
     writeFileSync(
-      join(root, 'godot-dev.json'),
+      join(root, 'godot-cli.json'),
       JSON.stringify({ scenarios: { manifest: 'recipes.json', runner: 'driver.gd' } }),
     )
     writeFileSync(join(root, 'recipes.json'), JSON.stringify({ broken: { args: [] } }))
