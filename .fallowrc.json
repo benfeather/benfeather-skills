@@ -96,6 +96,14 @@
         ],
         "maxCrap": 91,
         "reason": "godot-dev's code its suite runs only on Linux (a network namespace, /proc, Xvfb, Godot) or in spawned processes, which macOS skips; moved from Dotfiles (#88). #90's Linux job and #93 lower it."
+      },
+      {
+        "files": [
+          "packages/godot-cli/src/image/crop.ts",
+          "packages/godot-cli/src/image/numbers.ts"
+        ],
+        "maxCrap": 73,
+        "reason": "godot-dev's image commands its suite runs only where ImageMagick 7's `magick` is on PATH, which CI's Ubuntu runner lacks (it ships IM6); moved from Dotfiles (#88). #90's dev shell brings magick to CI and #93 removes this."
       }
     ]
   },
