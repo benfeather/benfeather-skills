@@ -6,13 +6,13 @@ import { isolation, onLinux, useFixtures } from '../support/fixtures.ts'
 
 // The real engine on a real headless sway: Godot's Wayland driver opens its window on the private
 // display. It skips where no Godot or sway is on PATH; the toolset's check in nix flake check gives
-// it both, with lavapipe, and sets GODOT_DEV_ENGINE_TESTS so a sandbox that loses one fails here.
+// it both, with lavapipe, and sets GODOT_CLI_ENGINE_TESTS so a sandbox that loses one fails here.
 const missing = [
   ...(isolation ? [] : ['a network namespace']),
   ...[process.env['GODOT'] ?? 'godot', 'sway'].filter((tool) => Bun.which(tool) === null),
 ]
 const withSway = onLinux(missing.length === 0, missing.join(', '))
-const required = process.env['GODOT_DEV_ENGINE_TESTS'] === 'required'
+const required = process.env['GODOT_CLI_ENGINE_TESTS'] === 'required'
 const fixtures = useFixtures()
 
 // Prints the display server and the window's size once a frame has drawn, then quits.
@@ -28,7 +28,7 @@ func _process(_delta: float) -> bool:
 	return false
 `
 
-it.runIf(required)('the Wayland engine test runs where GODOT_DEV_ENGINE_TESTS requires it', () => {
+it.runIf(required)('the Wayland engine test runs where GODOT_CLI_ENGINE_TESTS requires it', () => {
   expect(missing).toEqual([])
 })
 

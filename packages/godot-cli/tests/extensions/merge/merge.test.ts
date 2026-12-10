@@ -93,7 +93,7 @@ it('the passed checks’ jobs are copied into the main checkout’s evidence, be
   commit(r.wt, 'game/b.gd', 'extends Node\n')
   mkdirSync(join(r.wt, '.tmp'), { recursive: true })
   writeFileSync(join(r.wt, '.tmp/shot.png'), 'png')
-  // The gate's job, as the worktree's godot-dev verify keeps it and names it in its result.
+  // The gate's job, as the worktree's godot-cli verify keeps it and names it in its result.
   const gate = new Job(workspace(r.wt), 'verify', {})
   gate.finish('passed', {})
   const id = gate.record.id
@@ -171,10 +171,10 @@ it("evidence in the main checkout's .tmp is found by relative or absolute path",
   expect(readFileSync(join(evidence, 'research/sheet.png'), 'utf8')).toBe('png')
   expect(readFileSync(join(evidence, 'notes.md'), 'utf8')).toBe('notes')
   // A worktree's pinned evidence, named from the main checkout, as evidence pin there prints it.
-  mkdirSync(join(r.wt, '.tmp/godot-dev/evidence/pin'), { recursive: true })
-  writeFileSync(join(r.wt, '.tmp/godot-dev/evidence/pin/manifest.json'), '{}')
+  mkdirSync(join(r.wt, '.tmp/godot-cli/evidence/pin'), { recursive: true })
+  writeFileSync(join(r.wt, '.tmp/godot-cli/evidence/pin/manifest.json'), '{}')
   const pinned = await merge(r, {
-    evidence: [relative(r.root, join(r.wt, '.tmp/godot-dev/evidence/pin'))],
+    evidence: [relative(r.root, join(r.wt, '.tmp/godot-cli/evidence/pin'))],
     as: 'pinned',
   })
   expect(pinned.error).toBeNull()

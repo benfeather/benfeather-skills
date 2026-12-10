@@ -1,4 +1,4 @@
-// setup installs godot-dev's toolkit extension where the project has the toolkit add-on, and says
+// setup installs godot-cli's toolkit extension where the project has the toolkit add-on, and says
 // to gitignore it until git does, as setup writes it in each checkout; doctor's health names the
 // fix for a missing, unignored or tracked copy.
 import { existsSync, mkdirSync, renameSync, symlinkSync } from 'node:fs'
@@ -15,7 +15,7 @@ import { useFixtures } from '../support/fixtures.ts'
 const make = useFixtures()
 const toolkit = { 'addons/godot_mcp_toolkit/plugin.cfg': '[plugin]\n' }
 const folder = dirname(extensionPath)
-const ignoreLine = '.tmp/\n/addons/godot_dev_mcp\n'
+const ignoreLine = '.tmp/\n/addons/godot_cli_mcp\n'
 
 it('installs the extension and says to gitignore it until git does', async () => {
   const { ws, write } = make(toolkit)
@@ -24,7 +24,7 @@ it('installs the extension and says to gitignore it until git does', async () =>
   expect(done.health).toMatchObject({ needed: true, standing: 'current', ignored: false })
   expect(done.health).toHaveProperty(
     'next',
-    expect.stringMatching(/^Add `\/addons\/godot_dev_mcp` to \.gitignore/u),
+    expect.stringMatching(/^Add `\/addons\/godot_cli_mcp` to \.gitignore/u),
   )
   write('.gitignore', ignoreLine)
   expect(extensionHealth(ws)).toEqual({ needed: true, standing: 'current', ignored: true })
@@ -45,7 +45,7 @@ it('says to untrack a committed copy, and to ignore it while .gitignore lacks th
   git(ws.root, ['commit', '-qm', 'extension'])
   expect(extensionHealth(ws)).toMatchObject({
     ignored: false,
-    next: /^Untrack addons\/godot_dev_mcp\/ \(`git rm -r --cached addons\/godot_dev_mcp`\) and add `\/addons\/godot_dev_mcp` to \.gitignore/u,
+    next: /^Untrack addons\/godot_cli_mcp\/ \(`git rm -r --cached addons\/godot_cli_mcp`\) and add `\/addons\/godot_cli_mcp` to \.gitignore/u,
   })
   write('.gitignore', ignoreLine)
   expect(extensionHealth(ws)).toMatchObject({ ignored: false, next: /^Untrack [^:]+: setup/u })
@@ -58,8 +58,8 @@ it('reads a symlinked folder as ignored by the line without its trailing slash',
   const { root } = ws
   await setupExtension(ws)
   mkdirSync(join(root, 'shared'))
-  renameSync(join(root, folder), join(root, 'shared/godot_dev_mcp'))
-  symlinkSync('../shared/godot_dev_mcp', join(root, folder))
+  renameSync(join(root, folder), join(root, 'shared/godot_cli_mcp'))
+  symlinkSync('../shared/godot_cli_mcp', join(root, folder))
   write('.gitignore', `.tmp/\nshared/\n/${folder}/\n`)
   expect(extensionHealth(ws)).toMatchObject({ standing: 'current', ignored: false })
   write('.gitignore', `.tmp/\nshared/\n/${folder}\n`)
@@ -77,12 +77,12 @@ it("names the extension-only install as the fix for a checkout that lacks the ex
   const { ws, write } = make(toolkit)
   expect(extensionHealth(ws)).toMatchObject({
     standing: 'absent',
-    next: /`godot-dev mcp addon --extension-only`.+ Add `\/addons\/godot_dev_mcp` to \.gitignore/u,
+    next: /`godot-cli mcp addon --extension-only`.+ Add `\/addons\/godot_cli_mcp` to \.gitignore/u,
   })
   write('.gitignore', ignoreLine)
   expect(extensionHealth(ws)).toMatchObject({
     standing: 'absent',
     ignored: true,
-    next: /^Run `godot-dev mcp addon --extension-only`[^.]+\.$/u,
+    next: /^Run `godot-cli mcp addon --extension-only`[^.]+\.$/u,
   })
 })

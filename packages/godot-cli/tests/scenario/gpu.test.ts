@@ -44,7 +44,7 @@ withXvfb(
     chmodSync(engine, 0o755)
     process.env['GODOT'] = engine
     // A stand-in for the card's driver: the stand-in engine draws nothing.
-    process.env['GODOT_DEV_VULKAN_GPU'] = join(f.ws.root, '.tmp/nvidia.json')
+    process.env['GODOT_CLI_VULKAN_GPU'] = join(f.ws.root, '.tmp/nvidia.json')
     try {
       const run = { names: ['.tmp/draft.gd'], alone: true, render: 'gpu' }
       const played = await behindGpu(() => execute('scenario run', run, f.ws.root), started)
@@ -55,7 +55,7 @@ withXvfb(
       expect(drawn).toMatchObject({ error: null })
     } finally {
       delete process.env['GODOT']
-      delete process.env['GODOT_DEV_VULKAN_GPU']
+      delete process.env['GODOT_CLI_VULKAN_GPU']
     }
   },
 )
@@ -83,7 +83,7 @@ withXvfb(
     )
     chmodSync(engine, 0o755)
     process.env['GODOT'] = engine
-    process.env['GODOT_DEV_VULKAN_GPU'] = join(f.ws.root, '.tmp/nvidia.json')
+    process.env['GODOT_CLI_VULKAN_GPU'] = join(f.ws.root, '.tmp/nvidia.json')
     const gpu = await holdGpu()
     try {
       const run = { names: ['.tmp/draft.gd'], alone: true, render: 'gpu' }
@@ -97,7 +97,7 @@ withXvfb(
     } finally {
       await gpu.release()
       delete process.env['GODOT']
-      delete process.env['GODOT_DEV_VULKAN_GPU']
+      delete process.env['GODOT_CLI_VULKAN_GPU']
     }
   },
 )
@@ -120,7 +120,7 @@ withXvfb(
       expect(new Set(held).size).toBe(2)
     } finally {
       delete process.env['GODOT']
-      delete process.env['GODOT_DEV_VULKAN_GPU']
+      delete process.env['GODOT_CLI_VULKAN_GPU']
     }
   },
 )
@@ -145,7 +145,7 @@ withXvfb(
     } finally {
       await gpu.release()
       delete process.env['GODOT']
-      delete process.env['GODOT_DEV_VULKAN_GPU']
+      delete process.env['GODOT_CLI_VULKAN_GPU']
     }
   },
 )
@@ -175,7 +175,7 @@ withXvfb(
     } finally {
       await gpu.release()
       delete process.env['GODOT']
-      delete process.env['GODOT_DEV_VULKAN_GPU']
+      delete process.env['GODOT_CLI_VULKAN_GPU']
     }
   },
 )
@@ -197,7 +197,7 @@ withXvfb(
       expect(readFileSync(seen, 'utf8').trim().split('\n')).toEqual(['"slots": 1', '"slots": 2'])
     } finally {
       delete process.env['GODOT']
-      delete process.env['GODOT_DEV_VULKAN_GPU']
+      delete process.env['GODOT_CLI_VULKAN_GPU']
     }
   },
 )

@@ -51,7 +51,7 @@ function describeOwner(owner: Owner | undefined, directory: string): string {
 function waitAdvice(owner: Owner | undefined, directory: string): string {
   const job = owner === undefined ? null : holderJob(directory, owner)
   return job !== null && job !== ''
-    ? `Wait for it with godot-dev job wait ${job}`
+    ? `Wait for it with godot-cli job wait ${job}`
     : 'Wait for that to finish (job list shows a running job; job wait waits on it)'
 }
 

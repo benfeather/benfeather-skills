@@ -10,7 +10,7 @@ import { packageRoot, useFixtures, withGodot } from '../support/fixtures.ts'
 // A project's global class wins over a script's own names: an inner class of the same name fails
 // to compile ("hides a global script class"), and a type annotation naming a preloaded const takes
 // the global class instead. The extension bundle and the helpers engine runs load run inside the
-// user's project, so every type name they declare carries the GodotDev prefix (#164).
+// user's project, so every type name they declare carries the GodotCli prefix (#164).
 const gd = join(packageRoot, 'gd')
 const extension = join(gd, 'mcp_extension')
 const toolkit = join(packageRoot, 'tests', 'fixtures', 'godot-mcp-toolkit')
@@ -93,19 +93,19 @@ func with_timeout_ms(_ms: int) -> MCPToolkitExtensionOptions:
 `,
 }
 
-// The bundle as installed, and the helpers engine runs mount as res://godot_dev_tools/. Engine run
+// The bundle as installed, and the helpers engine runs mount as res://godot_cli_tools/. Engine run
 // reserves that folder, so they go under helpers/, with their preloads pointed there.
 const files = {
   ...Object.fromEntries(
     Object.entries(scripts(extension)).map(([name, text]) => [
-      `addons/godot_dev_mcp/${name}`,
+      `addons/godot_cli_mcp/${name}`,
       text,
     ]),
   ),
   ...Object.fromEntries(
     Object.entries(scripts(gd)).map(([name, text]) => [
       `helpers/${name}`,
-      text.replaceAll('res://godot_dev_tools/', 'res://helpers/'),
+      text.replaceAll('res://godot_cli_tools/', 'res://helpers/'),
     ]),
   ),
 }
@@ -160,11 +160,11 @@ withGodot(
   },
 )
 
-it('every type name the bundle and helpers declare carries the GodotDev prefix', () => {
+it('every type name the bundle and helpers declare carries the GodotCli prefix', () => {
   const declaration = /^\s*(?:class|const|enum)\s+([A-Z]\w*[a-z]\w*)\b/gmu
   const names = [scripts(extension), scripts(gd)]
     .flatMap((files) => Object.values(files))
     .flatMap((text) => [...text.matchAll(declaration)].map((match) => match[1]))
   expect(names.length).toBeGreaterThan(0)
-  expect(names.filter((name) => name?.startsWith('GodotDev') !== true)).toEqual([])
+  expect(names.filter((name) => name?.startsWith('GodotCli') !== true)).toEqual([])
 })

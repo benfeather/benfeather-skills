@@ -53,7 +53,7 @@ function withDetails(error: Readonly<ToolError>, spill: readonly string[]): Tool
 /**
  * Runs `act` and adds its spill to what it answers: each file that changed while it ran, a file
  * restored to its committed state among them, beyond the targets, their .uid and .import sidecars,
- * anything under a target folder and godot-dev's own state. Nothing spilled adds nothing; a failure
+ * anything under a target folder and godot-cli's own state. Nothing spilled adds nothing; a failure
  * it throws carries a spill in its details.
  *
  * @param ws - The checkout `act` changes: one in a subfolder of its repository lists its spill from

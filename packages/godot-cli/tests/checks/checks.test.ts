@@ -82,7 +82,7 @@ it('a code span outside a tracked, visible top-level folder, or naming no path, 
     'tools/tools/nested.ts': '',
     'tools/README.md': [
       'Under its page: `tools/nested.ts`.',
-      'Feature-relative: `operations/kept.ts`, `art/deck.glb`. Words: `godot-dev verify`, `x.md`.',
+      'Feature-relative: `operations/kept.ts`, `art/deck.glb`. Words: `godot-cli verify`, `x.md`.',
       'Scratch and saves: `.tmp/gone.md`, `user://save.json`, `https://example.test/tools/a.md`.',
       'Patterns: `tools/*.md`, `tools/<n>.md`, `res://tools/%s.png`, `tools/{a,b}.ts`.',
       'Ignored or hidden: `build/notes.md`, `res://assets/library`, `.vscode/mcp.json`.',

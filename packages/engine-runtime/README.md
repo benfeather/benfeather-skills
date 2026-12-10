@@ -1,6 +1,6 @@
 # engine-runtime
 
-The machine's engine controls, shared by godot-dev and blender-cli so their runs count against one budget: the repository's engine slot pool, the machine's GPU lease, the machine's engine memory, memory limits and their systemd scopes, process control, and detached jobs. It is a workspace package, not a tool: the tools import it as `@benfeather-skills/engine-runtime`, and it is never published on its own.
+The machine's engine controls, shared by godot-cli and blender-cli so their runs count against one budget: the repository's engine slot pool, the machine's GPU lease, the machine's engine memory, memory limits and their systemd scopes, process control, and detached jobs. It is a workspace package, not a tool: the tools import it as `@benfeather-skills/engine-runtime`, and it is never published on its own.
 
 Each module's doc comments are its contract; this table says where to look.
 
@@ -22,7 +22,7 @@ Nothing removes a repository's pool folder once its checkout is gone: remove aba
 
 ## State and protocol
 
-The machine's engine state (the pools, admissions, locks and the open game's record) lives in `${XDG_STATE_HOME:-~/.local/state}/engine-runtime/`, or `ENGINE_RUNTIME_STATE_DIR` when set. Every shared record carries `"protocol": 1`. A tool that meets a record of another protocol, or one with none, refuses with `PROTOCOL_MISMATCH`, naming both protocols and the upgrade to run, and never reaps or takes over that record. State from before protocols, under `~/.cache/godot-dev/slots/`, is neither read nor moved: delete it once no older tool runs.
+The machine's engine state (the pools, admissions, locks and the open game's record) lives in `${XDG_STATE_HOME:-~/.local/state}/engine-runtime/`, or `ENGINE_RUNTIME_STATE_DIR` when set. Every shared record carries `"protocol": 1`. A tool that meets a record of another protocol, or one with none, refuses with `PROTOCOL_MISMATCH`, naming both protocols and the upgrade to run, and never reaps or takes over that record. State from before protocols, under `~/.cache/godot-cli/slots/`, is neither read nor moved: delete it once no older tool runs.
 
 A game's play script marks the game open by writing `playing` in the state folder: `{"protocol": 1, "pid": <its pid>, "identity": "<its start time: on Linux, field 22 of /proc/<pid>/stat>"}`.
 
@@ -40,7 +40,7 @@ The machine's limits live in engine-runtime's own config, `${XDG_CONFIG_HOME:-~/
 | `gpuSlots`       | `ENGINE_RUNTIME_GPU_SLOTS`        | Sized to the card's memory | The GPU lease's size, a whole number of at least 1; `doctor` names it                                                                                                                  |
 | `memoryBudgetGB` | `ENGINE_RUNTIME_MEMORY_BUDGET_GB` | RAM less 4 GB              | The engine memory pool in GB, at least 0; 0 turns memory admission off. Every run judges by one budget, so a run whose budget differs from the running claims' fails `BUDGET_CONFLICT` |
 
-A variable set to something overrides its key in the file, for one run or a test. A file that is not one JSON object, a key that is not a limit, or a value of the wrong kind fails `INVALID_ARGUMENT`, naming the file and the key; a bad variable fails the same way, naming the variable. A project's `godot-dev.json` sets none of these.
+A variable set to something overrides its key in the file, for one run or a test. A file that is not one JSON object, a key that is not a limit, or a value of the wrong kind fails `INVALID_ARGUMENT`, naming the file and the key; a bad variable fails the same way, naming the variable. A project's `godot-cli.json` sets none of these.
 
 ## Settings
 

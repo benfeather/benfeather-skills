@@ -21,7 +21,7 @@ const failed = (name: string): Case => ({
   name,
   ok: false,
   failure: { point: `${name} broke`, measured: '41 ms', bound: '33 ms', at: '2.4 s' },
-  replay: `godot-dev scenario run ${name}`,
+  replay: `godot-cli scenario run ${name}`,
 })
 
 it('a run whose cases all passed passes, naming them', () => {
@@ -40,7 +40,7 @@ it('a failed case fails the run, its point measured against its bound, its time 
   expect(verdict.outcome).toBe('failed')
   expect(verdict.failures.map((c) => c.name)).toEqual(['b'])
   expect(verdict.line).toMatch(/^1 of 2 tests passed; FAIL b/u)
-  for (const part of ['b broke', '41 ms', '33 ms', '2.4 s', 'godot-dev scenario run b'])
+  for (const part of ['b broke', '41 ms', '33 ms', '2.4 s', 'godot-cli scenario run b'])
     expect(verdict.text).toContain(part)
 })
 

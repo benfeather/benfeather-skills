@@ -1,5 +1,5 @@
 // The checkout a Blender run belongs to: the git checkout around the current directory, whose
-// repository's slot pool godot-dev's runs there share. Outside any checkout, runs share a loose
+// repository's slot pool godot-cli's runs there share. Outside any checkout, runs share a loose
 // workspace in the user's cache, so a job never hashes a home folder's files.
 
 import { mkdirSync, realpathSync } from 'node:fs'

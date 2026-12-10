@@ -62,7 +62,7 @@ function wideRun(count: number, shards: number, extra: Readonly<Record<string, s
     ...extra,
   })
   process.env['GODOT'] = fakeEngine(f.ws.root)
-  f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', tests: { shards } }))
+  f.write('godot-cli.json', JSON.stringify({ version: 1, devShell: 'none', tests: { shards } }))
   process.env['ENGINE_RUNTIME_SLOTS'] = '4'
   return f
 }
@@ -87,7 +87,7 @@ inNamespace(
     expect(data).not.toHaveProperty('scratch')
     expect(readFileSync(data.junit, 'utf8').match(/<testsuite /gu)).toHaveLength(24)
     // Each file's seconds are kept for the next run's balance.
-    const times = readFileSync(join(f.ws.root, '.tmp/godot-dev/gut-times.jsonl'), 'utf8')
+    const times = readFileSync(join(f.ws.root, '.tmp/godot-cli/gut-times.jsonl'), 'utf8')
     expect(times.trimEnd().split('\n')).toHaveLength(24)
     // A run under twice the fewest files a shard plays stays one process.
     const narrow = await execute('test', { names: ['p01', 'p02'] }, f.ws.root)
@@ -108,7 +108,7 @@ inNamespace(
     expect(caseNames(details, false)).toContain('hang_test')
     expect(caseNames(details, true).length).toBeGreaterThanOrEqual(11)
     // A run with a problem keeps no seconds.
-    expect(existsSync(join(f.ws.root, '.tmp/godot-dev/gut-times.jsonl'))).toBe(false)
+    expect(existsSync(join(f.ws.root, '.tmp/godot-cli/gut-times.jsonl'))).toBe(false)
   },
   60_000,
 )

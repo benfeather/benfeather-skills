@@ -86,7 +86,7 @@ it('job wait fails at its timeout naming the job and its state, and returns an o
   expect(result.ok).toBe(false)
   const error = defined(result.error)
   expect(error).toMatchObject({ code: 'JOB_WAIT_TIMEOUT', retryable: true })
-  const retryCommand = `godot-dev job wait ${job.record.id}`
+  const retryCommand = `godot-cli job wait ${job.record.id}`
   expect(error.message).toMatch(/timed out/iu)
   expect(error.message).toContain(`Job ${job.record.id} (scenario run) is still running`)
   expect(error.message).toContain(retryCommand)

@@ -7,7 +7,7 @@ import { extensionSource } from './source.ts'
 
 /**
  * The scripts an older bundle left in its folder that the shipped bundle no longer has: each .gd
- * godot-dev stamped with a valid trailer and the bundle lacks, with its .uid. An edited or
+ * godot-cli stamped with a valid trailer and the bundle lacks, with its .uid. An edited or
  * unstamped script is the project's, so it stays.
  *
  * @param folder - The project's bundle folder.

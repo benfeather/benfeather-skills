@@ -27,10 +27,10 @@ import {
 import { defined, linuxNote, scratch } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 
-// All but three of these tests open an editor, which godot-dev finds in /proc (fixtures.ts), so the
+// All but three of these tests open an editor, which godot-cli finds in /proc (fixtures.ts), so the
 // file skips where there is none (macOS)
 beforeEach(({ skip }) => {
-  skip(!procfs, linuxNote('/proc, where godot-dev finds open editors'))
+  skip(!procfs, linuxNote('/proc, where godot-cli finds open editors'))
 })
 
 const cleanup: (() => void)[] = []
@@ -224,7 +224,7 @@ it("two worktrees' editors run at once, and each worktree's calls reach only its
   expect(startA.started.display).not.toBe(startB.started.display)
   expect(startA.started.ports.debug).not.toBe(startB.started.ports.debug)
   for (const wt of [a, b]) {
-    const registry = join(wt, '.tmp/godot-dev/data/godot-mcp-toolkit')
+    const registry = join(wt, '.tmp/godot-cli/data/godot-mcp-toolkit')
     expect(realpathSync(registry)).toBe(
       realpathSync(join(defined(f.env()['XDG_DATA_HOME']), 'godot-mcp-toolkit')),
     )
@@ -344,12 +344,12 @@ it('the Godot server gives up on an offline dev shell after its cap and enters i
   const { root, f } = project()
   // The profile asks for Nix; the fake one hangs offline and answers online.
   writeFileSync(
-    join(root, 'godot-dev.json'),
+    join(root, 'godot-cli.json'),
     JSON.stringify({ version: 1, devShell: 'nix', editor: { mainCheckoutOnly: true } }),
   )
   await humanEditor(f, root)
   // The cap is 10 s; a second keeps the test short.
-  const env = f.env({ PATH: `${f.bin}:${process.env['PATH']}`, GODOT_DEV_OFFLINE_SHELL_MS: '1000' })
+  const env = f.env({ PATH: `${f.bin}:${process.env['PATH']}`, GODOT_CLI_OFFLINE_SHELL_MS: '1000' })
   const calls = join(f.dir, 'calls.json')
   writeFileSync(calls, JSON.stringify({ calls: [{ name: 'editor_get_console' }] }))
   const started = Date.now()

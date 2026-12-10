@@ -11,9 +11,9 @@ export const scenariosSchema = z
     peersFlag: z.string().optional(),
     roleEnvironment: z
       .string()
-      .default('GODOT_DEV_ROLE')
+      .default('GODOT_CLI_ROLE')
       .describe(
-        "The environment variable that gives each copy of a scenario run its role: host, client, or early for each extra client that joins first. A driver reads it to play its copy's part. Default GODOT_DEV_ROLE.",
+        "The environment variable that gives each copy of a scenario run its role: host, client, or early for each extra client that joins first. A driver reads it to play its copy's part. Default GODOT_CLI_ROLE.",
       ),
     suites: z.record(z.string(), z.array(z.string())).default({}),
     smokeWhen: z

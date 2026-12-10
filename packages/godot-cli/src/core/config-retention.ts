@@ -16,7 +16,7 @@ export const jobsSchema = z
       .boolean()
       .default(true)
       .describe(
-        'Whether to remove old jobs and evidence copies at all; false keeps every one, as GODOT_DEV_KEEP_JOBS=1 does for one run. Default true.',
+        'Whether to remove old jobs and evidence copies at all; false keeps every one, as GODOT_CLI_KEEP_JOBS=1 does for one run. Default true.',
       ),
     adoptedDays: z
       .number()
@@ -43,7 +43,7 @@ export const jobsSchema = z
   .strict()
   .default({ keep: 20, prune: true, adoptedDays: 14, maxGB: 8, evidenceDays: 14 })
   .describe(
-    'Retention of job folders under .tmp/godot-dev/jobs/ and evidence under .tmp/evidence/.',
+    'Retention of job folders under .tmp/godot-cli/jobs/ and evidence under .tmp/evidence/.',
   )
 
 export const diskSchema = z

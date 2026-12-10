@@ -33,7 +33,7 @@ export function snapshotRecording(
 }
 
 const invalidAfterImport =
-  'Godot did not write fresh valid output for every source. Check the import log and make the post-import script return the scene, then run godot-dev import again.'
+  'Godot did not write fresh valid output for every source. Check the import log and make the post-import script return the scene, then run godot-cli import again.'
 
 /**
  * Copies a passed private import's cache back into the checkout, then records each planned

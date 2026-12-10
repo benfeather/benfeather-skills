@@ -33,7 +33,7 @@ const bad = '# Fixture\n\nSee [the notes](missing.md).\n'
 /** The commit hook's gate on README.md staged as one text with the other left unstaged. */
 async function gate(staged: string, unstaged: string) {
   const f = fixture({
-    'godot-dev.json': JSON.stringify({ version: 1, devShell: 'none' }),
+    'godot-cli.json': JSON.stringify({ version: 1, devShell: 'none' }),
     'notes.md': '# Notes\n',
   })
   f.write('README.md', staged)
@@ -60,7 +60,7 @@ it('an unstaged fix does not pass a bad staged change, naming the checkout path'
 
 it('pass recording and reuse leave the real index and object store unchanged', async () => {
   const f = fixture({
-    'godot-dev.json': JSON.stringify({ version: 1, devShell: 'none' }),
+    'godot-cli.json': JSON.stringify({ version: 1, devShell: 'none' }),
   })
   f.write('README.md', '# Staged\n')
   git(f.ws.root, ['add', 'README.md'])

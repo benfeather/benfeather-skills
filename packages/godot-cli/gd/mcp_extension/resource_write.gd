@@ -1,6 +1,6 @@
 @tool
 extends RefCounted
-## godot_dev_editor.resource_write: sets and saves an existing .tres or .res resource's properties,
+## godot_cli_editor.resource_write: sets and saves an existing .tres or .res resource's properties,
 ## and answers success only for a write that landed. It refuses, before any change, a resource the
 ## editor holds with saved properties the file on disk no longer has, and a value that doesn't fit
 ## the type its property or shader uniform declares; keeps a .tres ShaderMaterial's saved parameters
@@ -9,11 +9,11 @@ extends RefCounted
 ## the file and the editor's copy put back as they were. A new script is set first and keeps the
 ## stored properties it also holds (script_swap.gd); the rest are fitted to it.
 
-const GodotDevSavedValues := preload("saved_values.gd")
-const GodotDevScriptSwap := preload("script_swap.gd")
-const GodotDevShaderPins := preload("shader_pins.gd")
-const GodotDevToolkitReaders := preload("toolkit_readers.gd")
-const GodotDevValueFit := preload("value_fit.gd")
+const GodotCliSavedValues := preload("saved_values.gd")
+const GodotCliScriptSwap := preload("script_swap.gd")
+const GodotCliShaderPins := preload("shader_pins.gd")
+const GodotCliToolkitReaders := preload("toolkit_readers.gd")
+const GodotCliValueFit := preload("value_fit.gd")
 
 ## What to do when the editor's copy and the file disagree; editor_refresh doesn't reload a held
 ## resource, and saving the editor's copy would lose the file's change and, on a ShaderMaterial,
@@ -26,7 +26,7 @@ const REFRESH := (
 
 ## {"ok": true, "data": the success's fields}, or {"ok": false, "code", "message", "hint"}.
 ## [param params] holds file_path, properties and, optionally, the type a new file would take.
-static func write(params: Dictionary, readers: GodotDevToolkitReaders) -> Dictionary:
+static func write(params: Dictionary, readers: GodotCliToolkitReaders) -> Dictionary:
 	var path := str(params.get("file_path", ""))
 	var refusal := _path_problem(path)
 	if not refusal.is_empty():
@@ -63,7 +63,7 @@ static func _stale(path: String) -> String:
 	var on_disk := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
 	if on_disk == null:
 		return ""
-	var differs := GodotDevSavedValues.first_difference(ResourceLoader.load(path), on_disk)
+	var differs := GodotCliSavedValues.first_difference(ResourceLoader.load(path), on_disk)
 	if differs.is_empty():
 		return ""
 	return (
@@ -74,12 +74,12 @@ static func _stale(path: String) -> String:
 
 ## {"values": each fitted value, the script and shader first; "problems"; "warnings"}.
 static func _fit_all(
-	resource: Resource, given: Dictionary, readers: GodotDevToolkitReaders
+	resource: Resource, given: Dictionary, readers: GodotCliToolkitReaders
 ) -> Dictionary:
 	var keys: Array = given.keys()
 	# A uniform is looked up on the shader the call sets, and a property on the script it sets, so
 	# those are fitted first.
-	for first: String in ["shader", GodotDevScriptSwap.SCRIPT]:
+	for first: String in ["shader", GodotCliScriptSwap.SCRIPT]:
 		if keys.has(first):
 			keys.erase(first)
 			keys.push_front(first)
@@ -89,19 +89,19 @@ static func _fit_all(
 	var warnings: Array[String] = []
 	for key: String in keys:
 		var fit: Dictionary
-		if resource is ShaderMaterial and key.begins_with(GodotDevSavedValues.PARAMETER):
+		if resource is ShaderMaterial and key.begins_with(GodotCliSavedValues.PARAMETER):
 			var shader: Variant = values.get("shader", (resource as ShaderMaterial).shader)
 			fit = _fit_uniform(
-				shader, key.trim_prefix(GodotDevSavedValues.PARAMETER), given[key], readers
+				shader, key.trim_prefix(GodotCliSavedValues.PARAMETER), given[key], readers
 			)
 		else:
-			fit = GodotDevValueFit.fit_property(target, key, given[key], readers)
+			fit = GodotCliValueFit.fit_property(target, key, given[key], readers)
 		if not str(fit["error"]).is_empty():
 			problems.append("%s: %s" % [key, fit["error"]])
 			continue
 		values[key] = fit["value"]
-		if key == GodotDevScriptSwap.SCRIPT and GodotDevScriptSwap.changes(resource, fit["value"]):
-			target = GodotDevScriptSwap.probe(resource, fit["value"])
+		if key == GodotCliScriptSwap.SCRIPT and GodotCliScriptSwap.changes(resource, fit["value"]):
+			target = GodotCliScriptSwap.probe(resource, fit["value"])
 		if not str(fit.get("warning", "")).is_empty():
 			warnings.append(str(fit["warning"]))
 	return {"values": values, "problems": problems, "warnings": warnings}
@@ -109,15 +109,15 @@ static func _fit_all(
 
 ## {"value", "error"}: the value fitted to the uniform's type; null un-pins the parameter.
 static func _fit_uniform(
-	shader: Variant, uniform: String, raw: Variant, readers: GodotDevToolkitReaders
+	shader: Variant, uniform: String, raw: Variant, readers: GodotCliToolkitReaders
 ) -> Dictionary:
 	var list: Array = (shader as Shader).get_shader_uniform_list() if shader is Shader else []
-	var declared := GodotDevValueFit.declared(list, uniform)
+	var declared := GodotCliValueFit.declared(list, uniform)
 	if declared.is_empty():
 		return {"value": null, "error": "the material's shader has no uniform %s" % uniform}
 	if raw == null:
 		return {"value": null, "error": ""}
-	return GodotDevValueFit.fit_entry(raw, declared, readers)
+	return GodotCliValueFit.fit_entry(raw, declared, readers)
 
 
 ## Sets the fitted values, saves, unpins and checks what the saved file holds; a save that fails
@@ -126,19 +126,19 @@ static func _save(resource: Resource, path: String, values: Dictionary) -> Dicti
 	var text := path.get_extension().to_lower() == "tres"
 	var original := FileAccess.get_file_as_bytes(path)
 	var before := original.get_string_from_utf8() if text else ""
-	var held := GodotDevScriptSwap.stored(resource)
+	var held := GodotCliScriptSwap.stored(resource)
 	var warnings := _set_all(resource, values)
-	var materials := GodotDevShaderPins.materials(resource)
-	var was := GodotDevShaderPins.ids(materials, resource)
+	var materials := GodotCliShaderPins.materials(resource)
+	var was := GodotCliShaderPins.ids(materials, resource)
 	var saved := ResourceSaver.save(resource, path)
 	if saved != OK:
 		var said := "ResourceSaver.save returned %s" % error_string(saved)
 		return _failure("SAVE_FAILED", "%s: %s." % [path, said], said)
 	var dropped := PackedStringArray()
 	if text:
-		var sections := GodotDevShaderPins.sections(materials, was, resource)
+		var sections := GodotCliShaderPins.sections(materials, was, resource)
 		var after := FileAccess.get_file_as_string(path)
-		var unpinned := GodotDevShaderPins.strip(before, after, sections, values)
+		var unpinned := GodotCliShaderPins.strip(before, after, sections, values)
 		dropped = unpinned["dropped"]
 		if not dropped.is_empty():
 			var file := FileAccess.open(path, FileAccess.WRITE)
@@ -165,7 +165,7 @@ static func _restore(
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_buffer(original)
 	file.close()
-	var script := GodotDevScriptSwap.SCRIPT
+	var script := GodotCliScriptSwap.SCRIPT
 	if resource.get_script() != held.get(script):
 		resource.set_script(held.get(script))
 	for name: String in held:
@@ -177,9 +177,9 @@ static func _restore(
 ## naming those it doesn't.
 static func _set_all(resource: Resource, values: Dictionary) -> Array[String]:
 	var warnings: Array[String] = []
-	var script := GodotDevScriptSwap.SCRIPT
-	if values.has(script) and GodotDevScriptSwap.changes(resource, values[script]):
-		var lost := GodotDevScriptSwap.swap(resource, values[script], values)
+	var script := GodotCliScriptSwap.SCRIPT
+	if values.has(script) and GodotCliScriptSwap.changes(resource, values[script]):
+		var lost := GodotCliScriptSwap.swap(resource, values[script], values)
 		if not lost.is_empty():
 			var said := "the new script doesn't hold %s, so their saved values were dropped"
 			warnings.append(said % ", ".join(lost))
@@ -199,15 +199,15 @@ static func _unsaved(path: String, values: Dictionary) -> PackedStringArray:
 	fresh.get_property_list()
 	var defaults: Dictionary = {}
 	if fresh is ShaderMaterial:
-		defaults = GodotDevSavedValues.shader_defaults(fresh)
+		defaults = GodotCliSavedValues.shader_defaults(fresh)
 	var problems := PackedStringArray()
 	for key: String in values:
 		var asked: Variant = values[key]
 		if asked == null and defaults.has(key):
 			asked = defaults[key]
 		var saved: Variant = fresh.get(key)
-		if not GodotDevSavedValues.same(asked, saved):
-			var shown := [key, GodotDevSavedValues.shown(asked), GodotDevSavedValues.shown(saved)]
+		if not GodotCliSavedValues.same(asked, saved):
+			var shown := [key, GodotCliSavedValues.shown(asked), GodotCliSavedValues.shown(saved)]
 			problems.append("%s asked %s, saved %s" % shown)
 	return problems
 
@@ -217,7 +217,7 @@ static func _path_problem(path: String) -> String:
 	if not path.begins_with("res://") or ".." in path:
 		return "file_path must be a res:// path inside the project (got '%s')." % path
 	if not path.get_extension().to_lower() in ["tres", "res"]:
-		return "godot_dev_editor.resource_write writes .tres and .res files (got %s)." % path
+		return "godot_cli_editor.resource_write writes .tres and .res files (got %s)." % path
 	if not FileAccess.file_exists(path):
 		return "%s doesn't exist; resource_write with a type creates it." % path
 	return ""

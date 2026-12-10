@@ -1,2 +1,2 @@
-// merge check, an optional extension: `extensions: ["godot-dev/merge"]` in godot-dev.json.
+// merge check, an optional extension: `extensions: ["godot-cli/merge"]` in godot-cli.json.
 import './merge.ts'

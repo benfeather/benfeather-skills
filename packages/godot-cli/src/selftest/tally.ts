@@ -28,19 +28,19 @@ export interface Expectation {
   readonly data?: (data: unknown) => string | null
 }
 
-/** A godot-dev command's output, as run in the fixture. */
+/** A godot-cli command's output, as run in the fixture. */
 export interface Output {
   readonly stdout: string
   readonly stderr: string
 }
 
-/** Runs godot-dev ARGS in the fixture at `root`. */
+/** Runs godot-cli ARGS in the fixture at `root`. */
 export type Run = (root: string, args: readonly string[]) => Output
 
 function runCli(root: string, args: readonly string[]): Output {
   const child = Bun.spawnSync([process.execPath, cli, ...args], {
     cwd: root,
-    env: { ...process.env, GODOT_DEV_SELF: undefined },
+    env: { ...process.env, GODOT_CLI_SELF: undefined },
     stdin: 'ignore',
     timeout: childTimeoutMs,
   })
@@ -73,7 +73,7 @@ export class Tally implements Checker {
     this.lines.push(`${status} ${name}${detail === '' ? '' : `: ${detail}`}`)
   }
 
-  /** Runs godot-dev ARGS --json in the fixture and checks its result against `want`. */
+  /** Runs godot-cli ARGS --json in the fixture and checks its result against `want`. */
   expect(name: string, args: readonly string[], want: Expectation): Result | null {
     const output = this.#run(this.root, ['--json', ...args])
     const result = lastJson(output.stdout)
@@ -124,7 +124,7 @@ function lastJson(stdout: string): Result | null {
 function failure(args: readonly string[], result: Result | null, output: Output): string[] {
   const shown = result?.error ? `${result.error.code}: ${result.error.message}` : output.stdout
   const lines = `${shown}\n${output.stderr}`.trim().split('\n').slice(0, 14)
-  return [`  $ godot-dev ${args.join(' ')}`, ...lines.map((line) => `  | ${line}`)]
+  return [`  $ godot-cli ${args.join(' ')}`, ...lines.map((line) => `  | ${line}`)]
 }
 
 function problems(result: Result | null, want: Expectation): string[] {

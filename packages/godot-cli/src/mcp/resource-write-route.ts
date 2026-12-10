@@ -1,14 +1,14 @@
 // The toolkit's resource_write answers success for a value it never wrote: a Godot literal string
 // or an untagged {r, g, b, a} reaches set() as it came, which a typed property refuses and a
 // ShaderMaterial replaces with the uniform's default at save (benfeather/dotfiles#121, #139). So
-// mcp call sends each property write to godot-dev's extension, which fits each value to its type,
+// mcp call sends each property write to godot-cli's extension, which fits each value to its type,
 // keeps a ShaderMaterial's saved parameters to those it held and those set, and fails naming each
 // property the saved file doesn't hold as asked.
 import type { ProbeCall } from '../mcp-extension/protocol-matches.ts'
 import type { Call } from '../workers/mcp.ts'
 
-/** The extension's command godot_dev_editor.resource_write, its dot made an underscore. */
-const writeTool = 'godot_dev_editor_resource_write'
+/** The extension's command godot_cli_editor.resource_write, its dot made an underscore. */
+const writeTool = 'godot_cli_editor_resource_write'
 
 /** What the extension's write is checked against when a newer copy is installed. */
 const probe: ProbeCall = { name: writeTool, arguments: { file_path: '', properties: {} } }

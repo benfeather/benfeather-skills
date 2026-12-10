@@ -34,7 +34,7 @@ function standIn(script: string, program = 'Xvfb'): Record<string, string | unde
   writeFileSync(join(dir, 'lvp.json'), '{}')
   return {
     PATH: `${join(dir, 'bin')}:${process.env['PATH']}`,
-    GODOT_DEV_VULKAN_SOFTWARE: join(dir, 'lvp.json'),
+    GODOT_CLI_VULKAN_SOFTWARE: join(dir, 'lvp.json'),
   }
 }
 
@@ -55,8 +55,8 @@ it('a drawn run plays on the display Xvfb gives, with the chosen Vulkan driver',
   )
   expect(given).toMatchObject({
     DISPLAY: ':99',
-    VK_ICD_FILENAMES: env['GODOT_DEV_VULKAN_SOFTWARE'],
-    VK_DRIVER_FILES: env['GODOT_DEV_VULKAN_SOFTWARE'],
+    VK_ICD_FILENAMES: env['GODOT_CLI_VULKAN_SOFTWARE'],
+    VK_DRIVER_FILES: env['GODOT_CLI_VULKAN_SOFTWARE'],
   })
   expect(given['WAYLAND_DISPLAY']).toBeUndefined()
 })
@@ -79,14 +79,14 @@ it('a drawn run without Xvfb on PATH fails saying where it comes from', async ()
 })
 
 it('a driver override that names no file fails with RENDERER_UNAVAILABLE', () => {
-  expect(() => vulkanDriver('gpu', { GODOT_DEV_VULKAN_GPU: '/nonexistent/nvidia.json' })).toThrow(
+  expect(() => vulkanDriver('gpu', { GODOT_CLI_VULKAN_GPU: '/nonexistent/nvidia.json' })).toThrow(
     'No matching Vulkan ICD',
   )
 })
 
 it('an abort once the display is up leaves it to the action, and stops it after', async () => {
-  const env = standIn('echo $$ > "$GODOT_DEV_VULKAN_SOFTWARE.pid"\necho 99\nexec sleep 30')
-  const pidFile = `${env['GODOT_DEV_VULKAN_SOFTWARE']}.pid`
+  const env = standIn('echo $$ > "$GODOT_CLI_VULKAN_SOFTWARE.pid"\necho 99\nexec sleep 30')
+  const pidFile = `${env['GODOT_CLI_VULKAN_SOFTWARE']}.pid`
   const controller = new AbortController()
   let pid = 0
   await withDisplay({ render: 'software', env, signal: controller.signal }, async () => {
@@ -110,7 +110,7 @@ function alive(pid: number): boolean {
 }
 
 // A stand-in sway records its own environment beside the driver it was given, then serves as asked.
-const sway = (serve: string) => `env > "$GODOT_DEV_VULKAN_SOFTWARE.sway-env"\n${serve}`
+const sway = (serve: string) => `env > "$GODOT_CLI_VULKAN_SOFTWARE.sway-env"\n${serve}`
 
 /** The user's session, as an agent's shell inherits it. */
 const session = {
@@ -149,7 +149,7 @@ withGnuRm(
       XDG_RUNTIME_DIR: session.XDG_RUNTIME_DIR,
       DBUS_SESSION_BUS_ADDRESS: session.DBUS_SESSION_BUS_ADDRESS,
     })
-    const server = readFileSync(`${env['GODOT_DEV_VULKAN_SOFTWARE']}.sway-env`, 'utf8')
+    const server = readFileSync(`${env['GODOT_CLI_VULKAN_SOFTWARE']}.sway-env`, 'utf8')
     expect(server).toContain(`XDG_RUNTIME_DIR=${runtime}\n`)
     expect(server).toContain('WLR_BACKENDS=headless\n')
     expect(server).not.toContain('DBUS_SESSION_BUS_ADDRESS=')
@@ -167,9 +167,9 @@ withGnuRm(
         Promise.resolve('played'),
       ),
     ).rejects.toThrow('sway exited before becoming ready.')
-    const server = readFileSync(`${env['GODOT_DEV_VULKAN_SOFTWARE']}.sway-env`, 'utf8')
+    const server = readFileSync(`${env['GODOT_CLI_VULKAN_SOFTWARE']}.sway-env`, 'utf8')
     const runtime = server.replace(/^[\s\S]*?^XDG_RUNTIME_DIR=(.+)$[\s\S]*$/mu, '$1')
-    expect(runtime).toMatch(/godot-dev-wayland-[^/\n]+$/u)
+    expect(runtime).toMatch(/godot-cli-wayland-[^/\n]+$/u)
     expect(existsSync(runtime)).toBe(false)
   },
 )

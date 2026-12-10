@@ -1,4 +1,4 @@
-// The machine's GPU lease as godot-dev admits it: a drawn run waits for another repository's job,
+// The machine's GPU lease as godot-cli admits it: a drawn run waits for another repository's job,
 // naming it; software and headless runs, and launches inside the holder's admission, go at once.
 import { join } from 'node:path'
 

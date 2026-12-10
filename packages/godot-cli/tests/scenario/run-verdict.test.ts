@@ -21,7 +21,7 @@ function project() {
     'tests/scenarios/recipes.json': JSON.stringify({
       check: { ...recipe, script: 'tests/scenarios/a.gd' },
     }),
-    'godot-dev.json': JSON.stringify({
+    'godot-cli.json': JSON.stringify({
       version: 1,
       devShell: 'none',
       scenarios: {

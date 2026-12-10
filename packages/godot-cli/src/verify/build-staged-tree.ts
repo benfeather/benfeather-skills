@@ -87,7 +87,7 @@ export function buildStagedTree(
     target: dir,
     tree,
     settle,
-    fix: 'Fix what git reports: for an LFS object the store lacks, run `git lfs fetch` (godot-dev setup pulls them), then commit again.',
+    fix: 'Fix what git reports: for an LFS object the store lacks, run `git lfs fetch` (godot-cli setup pulls them), then commit again.',
   })
   populateStagedSubmodules(ws.root, dir)
   return tree

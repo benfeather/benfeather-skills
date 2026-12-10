@@ -1,9 +1,9 @@
 extends "case.gd"
-## godot_dev_editor.clear_property, which clears an Object-typed node property to null as the
+## godot_cli_editor.clear_property, which clears an Object-typed node property to null as the
 ## inspector's Clear does, where the toolkit's node_set_property refuses null. speaker.tscn's Player
 ## plays tone.tres and its Other plays hum.tres.
 
-const GodotDevNodeClear := preload("res://addons/godot_dev_mcp/node_clear.gd")
+const GodotCliNodeClear := preload("res://addons/godot_cli_mcp/node_clear.gd")
 const PropertySetCheck := preload("res://addons/godot_mcp_toolkit/contract/property_set_check.gd")
 const FIXTURES := "res://tests/fixtures/"
 const SPEAKER := FIXTURES + "speaker.tscn"
@@ -76,7 +76,7 @@ func test_a_missing_node_or_property_changes_nothing() -> void:
 
 
 func test_no_edited_scene_is_refused() -> void:
-	var refused := GodotDevNodeClear.clear(
+	var refused := GodotCliNodeClear.clear(
 		null, {"node_path": "Player", "property": "stream"}, _record
 	)
 	check(refused.get("code") == "NO_SCENE", "refused: %s" % refused)
@@ -86,7 +86,7 @@ func test_no_edited_scene_is_refused() -> void:
 func _clear(params: Dictionary) -> Dictionary:
 	if _root == null:
 		_root = (load(SPEAKER) as PackedScene).instantiate(PackedScene.GEN_EDIT_STATE_MAIN)
-	return GodotDevNodeClear.clear(_root, params, _record)
+	return GodotCliNodeClear.clear(_root, params, _record)
 
 
 func _record(node: Node, property: String, previous: Variant) -> void:

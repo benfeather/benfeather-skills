@@ -1,4 +1,4 @@
-// The install of godot-dev's toolkit extension by setup and mcp addon --extension-only, the places
+// The install of godot-cli's toolkit extension by setup and mcp addon --extension-only, the places
 // it is written into a checkout: editor routes only check it, and the project gitignores it, as each
 // checkout gets its own copy.
 import type { Workspace } from '@benfeather-skills/engine-runtime'
@@ -17,7 +17,7 @@ export type ExtensionSetup = Readonly<{
 }>
 
 /**
- * Installs godot-dev's toolkit extension in a checkout that has the toolkit add-on, over an absent
+ * Installs godot-cli's toolkit extension in a checkout that has the toolkit add-on, over an absent
  * or recognised older copy, keeping a newer or edited one unless told to replace it.
  *
  * @param ws - The checkout.

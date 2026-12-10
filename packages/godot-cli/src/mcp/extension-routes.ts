@@ -1,4 +1,4 @@
-// The editor calls godot-dev's toolkit extension takes over from the toolkit's own tools, where
+// The editor calls godot-cli's toolkit extension takes over from the toolkit's own tools, where
 // those answer wrongly: a resource_write that sets properties, a node_set_property of null, and
 // every other node_set_property.
 import type { ProbeCall } from '../mcp-extension/protocol-matches.ts'

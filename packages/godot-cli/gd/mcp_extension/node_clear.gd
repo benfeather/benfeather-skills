@@ -1,6 +1,6 @@
 @tool
 extends RefCounted
-## godot_dev_editor.clear_property: clears an Object-typed property of a node in the edited scene to
+## godot_cli_editor.clear_property: clears an Object-typed property of a node in the edited scene to
 ## null, as the inspector's Clear does. The toolkit's node_set_property refuses null there: Godot
 ## reads a cleared Object property back as a null Object, not Nil, which its set check
 ## (property_set_check.gd, describe_set_drop) takes for a dropped value. Upstream issue:

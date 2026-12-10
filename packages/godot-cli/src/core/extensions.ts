@@ -15,8 +15,8 @@ import { ToolError, type Workspace } from '@benfeather-skills/engine-runtime'
 import { config, toolRoot } from './config.ts'
 import { localPath } from './context.ts'
 
-// An extension godot-dev ships: `godot-dev/<name>` loads src/extensions/<name>/index.ts.
-const bundledPrefix = 'godot-dev/'
+// An extension godot-cli ships: `godot-cli/<name>` loads src/extensions/<name>/index.ts.
+const bundledPrefix = 'godot-cli/'
 
 /** The file an extension entry names: a bundled extension, or a module in the project. */
 function extensionPath(ws: Workspace, entry: string): string {
@@ -26,19 +26,19 @@ function extensionPath(ws: Workspace, entry: string): string {
   if (!/^[a-z][a-z-]*$/u.test(name) || !existsSync(path))
     throw new ToolError(
       'UNKNOWN_EXTENSION',
-      `godot-dev ships no extension ${entry}. Its extensions are under ${join(toolRoot, 'src', 'extensions')}.`,
+      `godot-cli ships no extension ${entry}. Its extensions are under ${join(toolRoot, 'src', 'extensions')}.`,
     )
   return path
 }
 
 /**
- * Links node_modules/godot-dev in the project to this install, so a project extension's `import {
- * define } from 'godot-dev'` reaches the running tool, and its type-check finds the types. Leaves a
+ * Links node_modules/godot-cli in the project to this install, so a project extension's `import {
+ * define } from 'godot-cli'` reaches the running tool, and its type-check finds the types. Leaves a
  * real package there alone.
  */
 function linkTool(ws: Workspace, staged: boolean): void {
   const modules = join(ws.root, 'node_modules')
-  const link = join(modules, 'godot-dev')
+  const link = join(modules, 'godot-cli')
   const stat = lstatSync(link, { throwIfNoEntry: false })
   if (stat !== undefined) {
     if (!stat.isSymbolicLink() || readlinkSync(link) === toolRoot) return
@@ -71,13 +71,13 @@ export const { define, defineVerifyStep } = stagedDefinitions(${JSON.stringify(w
 /**
  * Makes Bun read the folder afresh. Its resolver caches what a folder holds when it first looks,
  * and it looks at the working directory at startup, so a node_modules made after that stays unseen
- * and `godot-dev` resolves up the tree, to a parent checkout's link to an older build (#374). Bun
+ * and `godot-cli` resolves up the tree, to a parent checkout's link to an older build (#374). Bun
  * drops a folder's entry when a resolve finds nothing there. An absolute path misses without the
  * npm lookup a missing package name could set off.
  */
 function forgetFolder(folder: string): void {
   try {
-    Bun.resolveSync(join(folder, '.godot-dev-no-such-module'), folder)
+    Bun.resolveSync(join(folder, '.godot-cli-no-such-module'), folder)
   } catch {
     /* Missing by design. */
   }
@@ -85,7 +85,7 @@ function forgetFolder(folder: string): void {
 
 const loaded = new Map<string, Promise<unknown>>()
 
-/** Imports the extensions godot-dev.json lists, once each, so their operations are defined. */
+/** Imports the extensions godot-cli.json lists, once each, so their operations are defined. */
 export async function loadExtensions(
   ws: Workspace,
   { staged = false, bundledOnly = false } = {},

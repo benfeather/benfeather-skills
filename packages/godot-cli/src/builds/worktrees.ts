@@ -91,8 +91,8 @@ function preserveScratch(ctx: Context, full: string): string {
     `${Date.now()}-${full.split('/').at(-1)}`,
   )
   for (const dir of [
-    '.tmp/godot-dev/jobs',
-    '.tmp/godot-dev/evidence',
+    '.tmp/godot-cli/jobs',
+    '.tmp/godot-cli/evidence',
     '.tmp/evidence',
     '.tmp/logs',
   ])
@@ -152,7 +152,7 @@ export async function scratchRemove(ctx: Context, path?: string): Promise<unknow
 define({
   name: 'worktree add',
   description:
-    "Make a detached, imported scratch worktree of a commit under .tmp/godot-dev/scratch/, with the project's own Bun packages installed as setup installs them (when it has a bun.lock), to run older code and its gate beside the tree; reuses a clean one of the same commit. Refuses a project in a subfolder of its repository (PROJECT_IN_SUBFOLDER).",
+    "Make a detached, imported scratch worktree of a commit under .tmp/godot-cli/scratch/, with the project's own Bun packages installed as setup installs them (when it has a bun.lock), to run older code and its gate beside the tree; reuses a clean one of the same commit. Refuses a project in a subfolder of its repository (PROJECT_IN_SUBFOLDER).",
   schema: z
     .object({ ref: z.string().describe('The commit, branch or tag to check out.') })
     .strict(),

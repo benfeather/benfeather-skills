@@ -25,9 +25,9 @@ function refusalOf(action: () => void): ToolError | null {
 
 /** A run of `copies` drawn copies of `memoryGB` each, on a budget of 26.51 GB. */
 function drawnRun(copies: number, memoryGB: number) {
-  const f = fixture({ 'godot-dev.json': JSON.stringify({ version: 1 }) })
+  const f = fixture({ 'godot-cli.json': JSON.stringify({ version: 1 }) })
   cleanup.push(f.close)
-  vi.stubEnv('GODOT_DEV_MEMORY_GB', '')
+  vi.stubEnv('GODOT_CLI_MEMORY_GB', '')
   vi.stubEnv('ENGINE_RUNTIME_MEMORY_BUDGET_GB', '26.51')
   return engineClaims(f.ws, copies, { recipe: { memoryGB }, claim: 'drawn' })
 }

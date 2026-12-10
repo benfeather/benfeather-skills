@@ -5,7 +5,7 @@ import { git, ToolError, type Workspace } from '@benfeather-skills/engine-runtim
 
 /**
  * Whether the project keeps files in Git LFS: its .gitattributes names the lfs filter. Never for a
- * project in a subfolder of its repository, whose LFS godot-dev doesn't handle yet.
+ * project in a subfolder of its repository, whose LFS godot-cli doesn't handle yet.
  */
 export function usesLfs(ws: Workspace): boolean {
   const attributes = join(ws.root, '.gitattributes')
@@ -62,7 +62,7 @@ export function lfsPointers(ws: Workspace): string[] {
 const shownPointers = 3
 
 /**
- * Refuses, with SETUP_REQUIRED naming godot-dev setup, a Godot run on a checkout setup hasn't
+ * Refuses, with SETUP_REQUIRED naming godot-cli setup, a Godot run on a checkout setup hasn't
  * readied: LFS files still pointers (importing one rewrites its tracked .import file to
  * valid=false, and Godot then skips that asset on every later import), or no import cache (.godot/)
  * unless this run is the import that makes one.
@@ -72,12 +72,12 @@ export function requireSetup(ws: Workspace, { importing = false } = {}): void {
   if (pointers.length > 0)
     throw new ToolError(
       'SETUP_REQUIRED',
-      `${pointers.length} LFS files are still pointers (${pointers.slice(0, shownPointers).join(', ')}${pointers.length > shownPointers ? ', ...' : ''}), so Godot would import them as broken assets: run godot-dev setup, which pulls them, then retry.`,
+      `${pointers.length} LFS files are still pointers (${pointers.slice(0, shownPointers).join(', ')}${pointers.length > shownPointers ? ', ...' : ''}), so Godot would import them as broken assets: run godot-cli setup, which pulls them, then retry.`,
       { count: pointers.length, pointers: pointers.slice(0, 20) },
     )
   if (!importing && !existsSync(join(ws.root, '.godot')))
     throw new ToolError(
       'SETUP_REQUIRED',
-      'The checkout has no import cache (.godot/), so setup never ran here: run godot-dev setup, then retry.',
+      'The checkout has no import cache (.godot/), so setup never ran here: run godot-cli setup, then retry.',
     )
 }

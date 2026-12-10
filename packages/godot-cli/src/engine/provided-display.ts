@@ -2,7 +2,7 @@ import type { Environment } from './visuals.ts'
 
 // Names the display render run gives its command, so a run inside it can tell that display from
 // a desktop's DISPLAY inherited from the agent's shell.
-const marker = 'GODOT_DEV_DISPLAY'
+const marker = 'GODOT_CLI_DISPLAY'
 
 /** The environment with its DISPLAY marked as one render run provides. */
 export function markProvidedDisplay(env: Environment): Environment {

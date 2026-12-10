@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks godot-dev's GDScript helpers (gd/): gdformat's check, then gdlint against gdlintrc. A missing
+# Checks godot-cli's GDScript helpers (gd/): gdformat's check, then gdlint against gdlintrc. A missing
 # tool fails the check with its name and the command that gives it. The gate runs it as
 # `bun run gdscript`.
 set -euo pipefail

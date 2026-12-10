@@ -11,7 +11,7 @@ export function requireXvfb(env: Environment): void {
   if (Bun.which('Xvfb', { PATH: env['PATH'] ?? '' }) === null)
     throw new ToolError(
       'DISPLAY_UNAVAILABLE',
-      "Xvfb is not on PATH, and a drawn run or a worktree's editor needs it. godot-dev's Nix package puts it on its PATH on Linux, as a project's dev shell may; otherwise install xorg-server (Xvfb) on the machine.",
+      "Xvfb is not on PATH, and a drawn run or a worktree's editor needs it. godot-cli's Nix package puts it on its PATH on Linux, as a project's dev shell may; otherwise install xorg-server (Xvfb) on the machine.",
     )
 }
 

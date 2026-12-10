@@ -84,7 +84,7 @@ function startWorker(
   input: unknown,
   env: Readonly<Record<string, string>> = {},
 ): { child: ChildProcess; marker: string } {
-  const request = join(root, '.tmp/godot-dev/requests', `${crypto.randomUUID()}.json`)
+  const request = join(root, '.tmp/godot-cli/requests', `${crypto.randomUUID()}.json`)
   atomicJson(request, { operation, input })
   const marker = `${request}.started.json`
   const child = owned(
@@ -159,7 +159,7 @@ it('a spec or script edited while a job runs changes its sources', () => {
 it('a job whose profile turns invalid mid-run still records its end, its sources changed', () => {
   const f = setup()
   const job = new Job(f.ws, 'scenario run', {})
-  f.write('godot-dev.json', '{ "scenarios": { "unknownKey": 1 } }\n')
+  f.write('godot-cli.json', '{ "scenarios": { "unknownKey": 1 } }\n')
   job.finish('passed', null)
   expect(job.record.state).toBe('passed')
   expect(job.record.sourceChanged).toBe(true)

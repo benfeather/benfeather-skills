@@ -1,4 +1,4 @@
-// Which godot-dev launches claim the machine's engine memory, and how much: an engine run claims
+// Which godot-cli launches claim the machine's engine memory, and how much: an engine run claims
 // what it is expected to hold while it runs, a wrapper the one engine it expects.
 import '../../src/registry.ts'
 import { chmodSync, readFileSync, writeFileSync } from 'node:fs'
@@ -110,7 +110,7 @@ inNamespace(
         'tests/scenarios/recipes.json': JSON.stringify({
           smoke: { ...recipe, late: null, lateWait: 1 },
         }),
-        'godot-dev.json': JSON.stringify({
+        'godot-cli.json': JSON.stringify({
           version: 1,
           devShell: 'none',
           // A headless claim apart from the learned one, so the test sees which it took.
@@ -143,7 +143,7 @@ inNamespace(
 )
 
 it('a drawn run claims its whole limit, a learned peak its headroom, and neither more than the limit', () => {
-  const f = fixture({ 'godot-dev.json': JSON.stringify({ version: 1, engine: { memoryGB: 8 } }) })
+  const f = fixture({ 'godot-cli.json': JSON.stringify({ version: 1, engine: { memoryGB: 8 } }) })
   fixtures.push(f)
   const drawn = claimOf(f.ws, 2, { claim: 'drawn' })
   expect(drawn.claimBytes).toBe(drawn.totalBytes)
@@ -157,7 +157,7 @@ it('a drawn run claims its whole limit, a learned peak its headroom, and neither
 })
 
 it("a headlessClients run claims each copy by how it draws: frame_siege's drawn host and three headless clients", async () => {
-  const f = fixture({ 'godot-dev.json': JSON.stringify({ version: 1, engine: { memoryGB: 8 } }) })
+  const f = fixture({ 'godot-cli.json': JSON.stringify({ version: 1, engine: { memoryGB: 8 } }) })
   fixtures.push(f)
   const siege = {
     recipe: { alone: false, early: 2 },
@@ -214,7 +214,7 @@ inNamespace(
     const admissions = join(testPools(), 'admissions')
     const show = `held=$(sed -n 's/.*"memory": *"\\([^"]*\\)".*/\\1/p' "${admissions}/$ENGINE_RUNTIME_ADMISSION.json"); grep -ho '"slots": [0-9]*' "${holders}/$held.json"`
     const tests = { command: ['sh', '-c', show] }
-    f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', tests }))
+    f.write('godot-cli.json', JSON.stringify({ version: 1, devShell: 'none', tests }))
     const run = await execute('test', {}, f.ws.root)
     const claim = defined(engineClaims(f.ws)[0]).memory.claimBytes
     expect(readFileSync((run.data as { log: string }).log, 'utf8')).toContain(

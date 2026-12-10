@@ -1,4 +1,4 @@
-// godot-dev selftest: builds a small Godot project in a temporary folder and runs godot-dev's own
+// godot-cli selftest: builds a small Godot project in a temporary folder and runs godot-cli's own
 // commands on it against the real Godot on PATH, one Godot at a time, checking each verdict. It
 // needs no project of its own, so the command line runs it before looking for one.
 import { checkChecks, engineChecks, gutChecks, leftNothing, sceneChecks } from './checks.ts'
@@ -7,9 +7,9 @@ import { rigChecks } from './rig.ts'
 import { fixtureNote, setUp, tearDown } from './setup.ts'
 import { Tally } from './tally.ts'
 
-const selftestUsage = `godot-dev selftest [--keep DIR] [--gut DIR]
+const selftestUsage = `godot-cli selftest [--keep DIR] [--gut DIR]
 
-Builds a small Godot project in a temporary folder and runs godot-dev's own commands on it against
+Builds a small Godot project in a temporary folder and runs godot-cli's own commands on it against
 the Godot on PATH (or $GODOT), one Godot at a time: import and doctor run; engine run fails a script
 error despite exit 0, a nonzero exit and a hung run, and loads a -s script after the autoloads;
 check types fails a broken and a warning-only script and passes clean ones; scene inspect reads the
@@ -17,7 +17,7 @@ tree; scene shot draws non-blank PNGs (software, 2D, a setup script, the GPU whe
 scene movie writes an mp4 and a strip; scene trace catches the fixture's one-frame jump; scene rig reads a two-bone rig and scene clips
 its walk's root travel and its difference from another library; and no
 command leaves files outside .godot/ and .tmp/. The test checks need GUT, copied from --gut or
-$GODOT_DEV_GUT (an addons/gut folder); without it they SKIP. Prints the verdict first, then each
+$GODOT_CLI_GUT (an addons/gut folder); without it they SKIP. Prints the verdict first, then each
 check; exits 1 on any FAIL. --keep builds the fixture in DIR (new or empty) and keeps it.`
 
 /** Runs every check and prints the verdict, then each check; returns the exit status. */

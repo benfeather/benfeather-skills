@@ -31,7 +31,7 @@ function budgeted(profile: Readonly<Record<string, unknown>> = {}) {
       shot: { ...recipe, script, shots: true },
       shotSet: { ...recipe, script, shots: true, sweep: true },
     }),
-    'godot-dev.json': JSON.stringify({
+    'godot-cli.json': JSON.stringify({
       version: 1,
       devShell: 'none',
       scenarios: {
@@ -102,7 +102,7 @@ inNamespace(
       })
       expect(message).toContain('--speed 8')
       expect(message).toContain('sweep')
-      expect(message).toContain('replay: godot-dev scenario run check')
+      expect(message).toContain('replay: godot-cli scenario run check')
     } finally {
       delete process.env['GODOT']
     }

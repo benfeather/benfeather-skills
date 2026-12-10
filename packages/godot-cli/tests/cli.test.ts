@@ -89,12 +89,12 @@ it('a quiet pass names its job and its log, as a quiet failure names its job', (
   const { ws } = setup()
   process.chdir(ws.root)
   const out = output()
-  const log = join(ws.root, '.tmp/godot-dev/jobs/job-1/logs/gut.log')
+  const log = join(ws.root, '.tmp/godot-cli/jobs/job-1/logs/gut.log')
   printResult({ ...result(true), jobId: 'job-1', data: { log } }, false, true)
   const lines = out.log().split('\n')
   expect(lines[0]).toBe('PASS')
   expect(lines).toContain('job: job-1')
-  expect(lines).toContain('log: .tmp/godot-dev/jobs/job-1/logs/gut.log')
+  expect(lines).toContain('log: .tmp/godot-cli/jobs/job-1/logs/gut.log')
 })
 
 it("the commit hook's failure ends with the failing step's output tail and its name, not the job", () => {
@@ -151,7 +151,7 @@ it('the CLI lists its operations, prints usage and dispatches an operation', asy
   await main(['help', '--json'])
   expect(JSON.parse(out.log())).toMatchObject({ version: 1 })
   await main([])
-  expect(out.log()).toContain('godot-dev')
+  expect(out.log()).toContain('godot-cli')
   await main(['--json', 'job', 'list'])
   expect(out.log()).toContain('"operation":"job list","jobId":null')
 })
@@ -170,7 +170,7 @@ it('a call that fails before its operation reports as JSON only when asked for J
 })
 
 it("a project outside the toolkit's checkout keeps its own working directory", async () => {
-  const project = mkdtempSync(join(tmpdir(), 'godot-dev-cli-'))
+  const project = mkdtempSync(join(tmpdir(), 'godot-cli-cli-'))
   writeFileSync(join(project, 'project.godot'), '')
   try {
     process.chdir(project)
@@ -189,14 +189,14 @@ it('a hook prints its verdict and never fails its tool call', async () => {
   await runHook('guard', () => '')
   await runHook('guard', () => 'not JSON')
   expect(out.log()).toBe('')
-  expect(out.error()).toMatch(/^godot-dev hook guard: /u)
+  expect(out.error()).toMatch(/^godot-cli hook guard: /u)
 })
 
 it.each([
   ['hook', '--help'],
   ['hook', 'bash-before', '--help'],
   ['--json', 'hook', '--help'],
-])('godot-dev %s %s prints help without waiting on an open stdin', async (...args) => {
+])('godot-cli %s %s prints help without waiting on an open stdin', async (...args) => {
   const proc = Bun.spawn(['bun', cliPath, ...args], {
     cwd: setup().ws.root,
     stdin: 'pipe',
@@ -214,7 +214,7 @@ it.each([
 
 it('verify --input - takes its input from piped JSON in a root-level project', () => {
   const f = fixture({
-    'godot-dev.json': `${JSON.stringify({ version: 1, devShell: 'none' }, null, 2)}\n`,
+    'godot-cli.json': `${JSON.stringify({ version: 1, devShell: 'none' }, null, 2)}\n`,
   })
   fixtures.push(f)
   const proc = Bun.spawnSync(['bun', cliPath, '--json', 'verify', '--input', '-'], {

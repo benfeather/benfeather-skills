@@ -31,7 +31,7 @@ export function editorWorktree(
   const wt = join(root, `.tmp/${name}`)
   Bun.spawnSync(['git', 'worktree', 'add', '-q', '-b', name, wt], { cwd: root })
   writeFileSync(
-    join(wt, 'godot-dev.json'),
+    join(wt, 'godot-cli.json'),
     JSON.stringify({ version: 1, devShell: 'none', editor: { mainCheckoutOnly: false } }),
   )
   onClose(() => {

@@ -34,13 +34,13 @@ export const rootContext = (
   ...extra,
 })
 
-/** Godot-dev's caller for `ctx` on a fake machine whose pools are the test's own. */
+/** Godot-cli's caller for `ctx` on a fake machine whose pools are the test's own. */
 export const fakeCaller = (
   ctx: AdmissionContext,
   machine: Omit<FakeMachineOptions, 'pools'> = {},
 ): Caller => engineCaller(ctx, fakeMachine({ pools: testPools(), ...machine }))
 
-/** One headless engine as godot-dev claims it in `ws`. */
+/** One headless engine as godot-cli claims it in `ws`. */
 export const headlessEngine = (ws: Workspace): Engine[] =>
   engineClaims(ws, 1, { claim: 'headless' })
 
@@ -79,7 +79,7 @@ export const holdGpu = (ws: Workspace): Promise<Held> =>
 
 /**
  * Holds the checkout lease at `directory` (`ws`'s) in an exclusive operation's turn, as an
- * extension operation does: a godot-dev command started in `held.env` takes the lease as handed
+ * extension operation does: a godot-cli command started in `held.env` takes the lease as handed
  * over.
  */
 export async function holdTurn(

@@ -37,13 +37,13 @@ export function assertBun(): void {
 
 /**
  * Whether operations enter the checkout's Nix dev shell: the profile asks for it (nix, or auto with
- * a flake), GODOT_DEV_NO_NIX doesn't turn it off, and they are not in it already. The dev shell
- * marks itself with GODOT_DEV_SHELL; IN_NIX_SHELL alone may be another project's shell, nix shell
+ * a flake), GODOT_CLI_NO_NIX doesn't turn it off, and they are not in it already. The dev shell
+ * marks itself with GODOT_CLI_SHELL; IN_NIX_SHELL alone may be another project's shell, nix shell
  * or direnv's, without this flake's tools.
  */
 export function usesNix(ws: Workspace): boolean {
   const { devShell } = config(ws)
-  if ((process.env['GODOT_DEV_SHELL'] ?? '') !== '' || process.env['GODOT_DEV_NO_NIX'] === '1')
+  if ((process.env['GODOT_CLI_SHELL'] ?? '') !== '' || process.env['GODOT_CLI_NO_NIX'] === '1')
     return false
   if (devShell === 'none') return false
   return devShell === 'nix' || existsSync(join(flakeDir(ws), 'flake.nix'))
@@ -176,7 +176,7 @@ export function privateCommand(command: readonly string[]): string[] {
       'sh',
       '-c',
       'ip link set lo up && exec "$@"',
-      'godot-dev-private',
+      'godot-cli-private',
       ...command,
     ]
   throw new ToolError(

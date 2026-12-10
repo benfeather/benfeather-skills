@@ -1,4 +1,4 @@
-// engine-runtime: the machine's shared controls for engine runs, which godot-dev and blender-cli both
+// engine-runtime: the machine's shared controls for engine runs, which godot-cli and blender-cli both
 // run under. One slot pool per repository and one GPU lease for the machine, sized to the card, shared by every tool;
 // memory limits backed by a watchdog and a systemd scope; processes and the jobs that own them.
 

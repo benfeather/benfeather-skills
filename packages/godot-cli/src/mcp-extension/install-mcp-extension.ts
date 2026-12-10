@@ -20,7 +20,7 @@ import { staleHelpers } from './stale-helpers.ts'
 
 /** What reinstalls a newer or edited copy the install keeps. */
 export const extensionRecovery =
-  'Run godot-dev mcp addon --extension-only --replace-extension to reinstall it.'
+  'Run godot-cli mcp addon --extension-only --replace-extension to reinstall it.'
 const destination = dirname(extensionPath)
 
 /** Whether the install overwrites a newer or edited copy. */
@@ -97,12 +97,12 @@ function report(script: StandingScript, installed: boolean, holder?: StandingScr
  * Installs every script of the bundle folder over a recognised older bundle or at vacant paths, as
  * one unit, writing the files directly: while any copy is newer or edited, it writes none of them
  * unless replacing, and a skipped script's note names the copy that held it. Each script is written
- * after the scripts it preloads. Upgrading an older bundle removes the scripts godot-dev stamped
+ * after the scripts it preloads. Upgrading an older bundle removes the scripts godot-cli stamped
  * that the shipped bundle no longer has. The main script's VERSION dates the bundle.
  *
  * @param root - Project checkout holding the extension.
  * @param mode - Whether to overwrite a newer or edited copy.
- * @param bundle - Directory containing godot-dev's shipped extension scripts.
+ * @param bundle - Directory containing godot-cli's shipped extension scripts.
  * @returns Each script's previous state, whether it was installed, and any skip note, in install
  *   order, then each stale script removed.
  * @throws EXTENSION_PATH_BLOCKED when a non-directory or non-regular entry occupies the install

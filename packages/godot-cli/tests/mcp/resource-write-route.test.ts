@@ -1,10 +1,10 @@
-// mcp call sends resource_write through godot-dev's extension, which answers success only for a
+// mcp call sends resource_write through godot-cli's extension, which answers success only for a
 // write that landed; the toolkit's own resource_write creates a missing file first.
 import { expect, it } from 'vitest'
 
 import { resourceWriteRoute } from '../../src/mcp/resource-write-route.ts'
 
-const writeTool = 'godot_dev_editor_resource_write'
+const writeTool = 'godot_cli_editor_resource_write'
 const properties = { 'shader_parameter/tint': 'Color(0.86, 0.8, 0.71, 1)' }
 const existing = (path: string) => path === 'res://mat.tres'
 

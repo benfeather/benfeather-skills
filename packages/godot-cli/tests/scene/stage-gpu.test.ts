@@ -26,7 +26,7 @@ if (process.argv.includes('--version')) {
 }
 const project = process.argv[process.argv.indexOf('--path') + 1]
 writeFileSync(process.env.SHOT_MARK, readFileSync(join(project, 'project.godot')))
-const job = JSON.parse(readFileSync(process.env.GODOT_DEV_JOB, 'utf8'))
+const job = JSON.parse(readFileSync(process.env.GODOT_CLI_JOB, 'utf8'))
 const path = join(dirname(job.result), 'current.png')
 writeFileSync(path, 'fake png')
 writeFileSync(job.result, JSON.stringify({ ok: true, shots: [{ label: 'current', path }] }))
@@ -52,7 +52,7 @@ function project() {
       { scene: 'tiny.tscn', render: 'gpu' },
       display.env({
         GODOT: engine,
-        GODOT_DEV_VULKAN_GPU: join(f.ws.root, '.tmp/nvidia.json'),
+        GODOT_CLI_VULKAN_GPU: join(f.ws.root, '.tmp/nvidia.json'),
         SHOT_MARK: mark,
         ...extra,
       }),

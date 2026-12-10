@@ -1,4 +1,4 @@
-// What a godot-dev engine launch admits under: the claim its own arguments draw, and the memory
+// What a godot-cli engine launch admits under: the claim its own arguments draw, and the memory
 // floor its settings name.
 import { chmodSync } from 'node:fs'
 import { join } from 'node:path'
@@ -42,18 +42,18 @@ inNamespace(
   60_000,
 )
 
-it('a godot-dev launch admits under the memory floor its settings name', () => {
+it('a godot-cli launch admits under the memory floor its settings name', () => {
   const f = fixture()
   fixtures.push(f)
   // The suite's setup turns the floor off; this run sets one.
-  const before = process.env['GODOT_DEV_MEMORY_FLOOR_GB']
-  process.env['GODOT_DEV_MEMORY_FLOOR_GB'] = '5'
+  const before = process.env['GODOT_CLI_MEMORY_FLOOR_GB']
+  process.env['GODOT_CLI_MEMORY_FLOOR_GB'] = '5'
   try {
     expect(engineCaller(rootContext(f.ws)).floor).toMatchObject({
       floorGB: 5,
-      setting: 'GODOT_DEV_MEMORY_FLOOR_GB in the environment',
+      setting: 'GODOT_CLI_MEMORY_FLOOR_GB in the environment',
     })
   } finally {
-    process.env['GODOT_DEV_MEMORY_FLOOR_GB'] = before
+    process.env['GODOT_CLI_MEMORY_FLOOR_GB'] = before
   }
 })

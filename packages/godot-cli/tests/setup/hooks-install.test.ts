@@ -54,21 +54,21 @@ function foreign(hook: string, body: string): string {
 it('with no hook, install writes ours, executable and marked', () => {
   const { root, hook } = hooksRepo()
   expect(install(root)).toMatchObject({ ok: true, data: { preCommit: { installed: true } } })
-  expect(readFileSync(hook, 'utf8')).toContain('# Installed by godot-dev hooks install.')
+  expect(readFileSync(hook, 'utf8')).toContain('# Installed by godot-cli hooks install.')
   expect(statSync(hook).mode & 0o111).not.toBe(0)
 })
 
-it('our hook runs the staged gate of the godot-dev on PATH, and fails the commit without one', () => {
+it('our hook runs the staged gate of the godot-cli on PATH, and fails the commit without one', () => {
   const { root, hook } = hooksRepo()
   install(root)
   const text = readFileSync(hook, 'utf8')
   const dir = mkdtempSync(join(tmpdir(), 'hook-'))
   mkdirSync(join(dir, 'bin'))
   writeFileSync(
-    join(dir, 'bin/godot-dev'),
-    '#!/bin/sh\necho "merge=$GODOT_DEV_CONCLUDING_MERGE $*"\n',
+    join(dir, 'bin/godot-cli'),
+    '#!/bin/sh\necho "merge=$GODOT_CLI_CONCLUDING_MERGE $*"\n',
   )
-  chmodSync(join(dir, 'bin/godot-dev'), 0o755)
+  chmodSync(join(dir, 'bin/godot-cli'), 0o755)
   writeFileSync(join(dir, 'hook'), text)
   writeFileSync(join(dir, 'pre-merge-commit'), text)
   const ran = (name: string) =>
@@ -87,13 +87,13 @@ it('our hook runs the staged gate of the godot-dev on PATH, and fails the commit
     stderr: 'pipe',
   })
   expect(missing.exitCode).toBe(1)
-  expect(missing.stderr.toString()).toContain('godot-dev is not on PATH')
+  expect(missing.stderr.toString()).toContain('godot-cli is not on PATH')
   rmSync(dir, { recursive: true, force: true })
 })
 
 it('upgrades a checkout with only an older pre-commit hook and can be run again', () => {
   const { root, hook, mergeHook } = hooksRepo()
-  writeFileSync(hook, '#!/bin/sh\n# Installed by godot-dev hooks install.\nexec old/dev verify\n')
+  writeFileSync(hook, '#!/bin/sh\n# Installed by godot-cli hooks install.\nexec old/dev verify\n')
   const result = install(root)
   expect(result.data).toMatchObject({
     preCommit: { installed: true },
@@ -111,7 +111,7 @@ it('upgrades a checkout with only an older pre-commit hook and can be run again'
 
 it("another installer's hook that runs the gate is kept, without a warning", () => {
   const { root, hook } = hooksRepo()
-  const text = foreign(hook, 'exec godot-dev verify --quiet')
+  const text = foreign(hook, 'exec godot-cli verify --quiet')
   const result = install(root)
   expect(result.ok).toBe(true)
   expect(result.data).toMatchObject({ preCommit: { installed: false, kept: hook } })
@@ -122,7 +122,7 @@ it("another installer's hook that runs the gate is kept, without a warning", () 
 
 it('a hook naming the gate only in a comment is kept with a warning', () => {
   const { root, hook } = hooksRepo()
-  const text = foreign(hook, '# Unlike godot-dev verify, this lints only.\nexec lint')
+  const text = foreign(hook, '# Unlike godot-cli verify, this lints only.\nexec lint')
   const result = install(root)
   expect(result.ok).toBe(true)
   expect(result.data).toHaveProperty('preCommit.warning', expect.stringContaining('skip the gate'))
@@ -161,7 +161,7 @@ it('a cloud session installs nothing', () => {
 
 function mergeIncoming(doc: string) {
   const f = mergeFixtures({
-    'godot-dev.json': JSON.stringify({ version: 1, devShell: 'none' }),
+    'godot-cli.json': JSON.stringify({ version: 1, devShell: 'none' }),
   })
   const root = f.ws.root
   const base = git(root, ['branch', '--show-current'])
@@ -180,13 +180,13 @@ function mergeIncoming(doc: string) {
   expect(install(root).ok).toBe(true)
   const bin = join(root, '.git/bin')
   mkdirSync(bin)
-  const executable = join(bin, 'godot-dev')
-  writeFileSync(executable, '#!/bin/sh\nexec bun "$GODOT_DEV_TEST_CLI" "$@"\n', { mode: 0o755 })
+  const executable = join(bin, 'godot-cli')
+  writeFileSync(executable, '#!/bin/sh\nexec bun "$GODOT_CLI_TEST_CLI" "$@"\n', { mode: 0o755 })
   const merge = Bun.spawnSync(['git', 'merge', '--no-edit', 'incoming'], {
     cwd: root,
     env: {
       ...cleanEnv(),
-      GODOT_DEV_TEST_CLI: cliPath,
+      GODOT_CLI_TEST_CLI: cliPath,
       PATH: [bin, process.env['PATH']].join(':'),
     },
     stdout: 'pipe',

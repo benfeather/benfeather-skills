@@ -160,7 +160,7 @@ function runCase(run: ScenarioRun): Case {
     ok: false,
     ...seconds,
     failure: { ...limit, ...(text === '' ? {} : { text }) },
-    replay: `godot-dev scenario run ${run.name}${run.seed === undefined ? '' : ` --seed ${run.seed}`}`,
+    replay: `godot-cli scenario run ${run.name}${run.seed === undefined ? '' : ` --seed ${run.seed}`}`,
   }
 }
 

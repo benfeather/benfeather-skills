@@ -1,10 +1,10 @@
-// mcp call sends a node_set_property of null through godot-dev's extension, which clears the
+// mcp call sends a node_set_property of null through godot-cli's extension, which clears the
 // property as the inspector's Clear does; the toolkit's own refuses null with SET_FAILED.
 import { expect, it } from 'vitest'
 
 import { nodeClearRoute } from '../../src/mcp/node-clear-route.ts'
 
-const clearTool = 'godot_dev_editor_clear_property'
+const clearTool = 'godot_cli_editor_clear_property'
 
 it("a null for one property goes to the extension's clear", () => {
   const call = {

@@ -40,7 +40,7 @@ function usage(ws: Workspace) {
   const sizes = worktrees.map((path) => treeBytes(path))
   const worktreeBytes = sizes.reduce((sum, bytes) => sum + bytes, 0)
   return {
-    jobs: measured(join(ws.mainRoot, '.tmp/godot-dev/jobs')),
+    jobs: measured(join(ws.mainRoot, '.tmp/godot-cli/jobs')),
     evidence: measured(join(ws.mainRoot, '.tmp/evidence')),
     worktrees: { count: worktrees.length, bytes: worktreeBytes, gb: inGB(worktreeBytes) },
   }
@@ -67,7 +67,7 @@ export function diskReport(ws: Workspace): DiskReport {
   if (!low) return report
   return {
     ...report,
-    warning: `${inGB(free)} GB free, under ${warnGB} GB; under ${floorGB} GB scenario runs, tests and verify refuse to start. Free space: godot-dev job prune (--dry-run lists first) clears old jobs and evidence copies; godot-dev worktree remove clears a landed branch's worktree.`,
+    warning: `${inGB(free)} GB free, under ${warnGB} GB; under ${floorGB} GB scenario runs, tests and verify refuse to start. Free space: godot-cli job prune (--dry-run lists first) clears old jobs and evidence copies; godot-cli worktree remove clears a landed branch's worktree.`,
     usage: usage(ws),
   }
 }
@@ -79,7 +79,7 @@ export function assertDiskRoom(ws: Workspace): void {
   if (free >= floorGB * 2 ** 30) return
   throw new ToolError(
     'LOW_DISK',
-    `${inGB(free)} GB free on the disk holding ${ws.root}, under the ${floorGB} GB a run needs (disk.floorGB). Free space first: godot-dev job prune (--dry-run lists first) clears old jobs and evidence copies; godot-dev doctor names what uses the space.`,
+    `${inGB(free)} GB free on the disk holding ${ws.root}, under the ${floorGB} GB a run needs (disk.floorGB). Free space first: godot-cli job prune (--dry-run lists first) clears old jobs and evidence copies; godot-cli doctor names what uses the space.`,
     { freeGB: inGB(free), floorGB },
   )
 }

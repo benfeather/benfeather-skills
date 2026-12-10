@@ -1,19 +1,19 @@
 extends RefCounted
 ## Measures raw bone animation on the base vertices of a supplied skinned body, off-tree.
 
-const GodotDevCommon := preload("res://godot_dev_tools/rig_common.gd")
-const GodotDevClipPose := preload("res://godot_dev_tools/clip_pose.gd")
+const GodotCliCommon := preload("res://godot_cli_tools/rig_common.gd")
+const GodotCliClipPose := preload("res://godot_cli_tools/clip_pose.gd")
 const INTERVALS := 30
 
 var _body: Node
 var _skeleton: Skeleton3D
-var _poser: GodotDevClipPose
-var _surfaces: Array[GodotDevFootSurface] = []
+var _poser: GodotCliClipPose
+var _surfaces: Array[GodotCliFootSurface] = []
 var _error: String
 
 
 func _init(path: String, filter: String) -> void:
-	var target := GodotDevCommon.load_target(path)
+	var target := GodotCliCommon.load_target(path)
 	if not target is Node:
 		_error = "body must be a scene"
 		return
@@ -25,7 +25,7 @@ func _init(path: String, filter: String) -> void:
 		_error = "body must have exactly one Skeleton3D"
 		return
 	_skeleton = skeletons[0]
-	_poser = GodotDevClipPose.new(_skeleton)
+	_poser = GodotCliClipPose.new(_skeleton)
 	for node: Node in _body.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
 		if mesh.mesh == null or mesh.get_node_or_null(mesh.skeleton) != _skeleton:
@@ -49,16 +49,16 @@ func measure(animation: Animation) -> Dictionary:
 	var tracks := _poser.tracks_of(animation)
 	if tracks.is_empty():
 		return {"unavailable": "no unambiguous set of bone transform tracks matches the body"}
-	var ranges: Dictionary[int, GodotDevFootRange] = {}
+	var ranges: Dictionary[int, GodotCliFootRange] = {}
 	for index: int in INTERVALS + 1:
 		var time := animation.length * index / INTERVALS
 		var poses := _poser.poses_at(animation, tracks, time)
 		var lowest: Dictionary[int, float] = {}
-		for surface: GodotDevFootSurface in _surfaces:
+		for surface: GodotCliFootSurface in _surfaces:
 			surface.sample(poses, lowest)
 		for foot: int in lowest:
 			if not ranges.has(foot):
-				ranges[foot] = GodotDevFootRange.new()
+				ranges[foot] = GodotCliFootRange.new()
 			ranges[foot].include(lowest[foot], time)
 	var feet: Array[Dictionary] = []
 	var foot_bones := ranges.keys()
@@ -85,7 +85,7 @@ func _add_mesh(mesh: MeshInstance3D, filter: String) -> bool:
 		var arrays := mesh.mesh.surface_get_arrays(index)
 		if arrays.is_empty() or arrays[Mesh.ARRAY_BONES] == null:
 			continue
-		var surface := GodotDevFootSurface.new()
+		var surface := GodotCliFootSurface.new()
 		surface.skin = skin
 		surface.binds = binds
 		surface.scene_transform = _scene_transform(mesh)
@@ -98,12 +98,12 @@ func _add_mesh(mesh: MeshInstance3D, filter: String) -> bool:
 
 ## A matching bone owns its vertices together with any matching descendants.
 func _foot_group(bone: int, filter: String) -> int:
-	if not GodotDevCommon.matches_bone(_skeleton.get_bone_name(bone), filter):
+	if not GodotCliCommon.matches_bone(_skeleton.get_bone_name(bone), filter):
 		return -1
 	var foot := bone
 	var parent := _skeleton.get_bone_parent(bone)
 	while parent >= 0:
-		if GodotDevCommon.matches_bone(_skeleton.get_bone_name(parent), filter):
+		if GodotCliCommon.matches_bone(_skeleton.get_bone_name(parent), filter):
 			foot = parent
 		parent = _skeleton.get_bone_parent(parent)
 	return foot
@@ -119,7 +119,7 @@ func _scene_transform(node: Node3D) -> Transform3D:
 	return result
 
 
-class GodotDevFootRange:
+class GodotCliFootRange:
 	var _minimum := INF
 	var _maximum := -INF
 	var _minimum_at := 0.0
@@ -141,7 +141,7 @@ class GodotDevFootRange:
 		}
 
 
-class GodotDevFootSurface:
+class GodotCliFootSurface:
 	var skin: Skin
 	var binds: Array[int]
 	var scene_transform: Transform3D

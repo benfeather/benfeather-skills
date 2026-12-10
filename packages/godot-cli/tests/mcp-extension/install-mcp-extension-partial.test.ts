@@ -1,5 +1,5 @@
 // An offline write that fails partway, as a full disk does: the rollback puts the script back even
-// though its bytes are neither the prior copy nor godot-dev's.
+// though its bytes are neither the prior copy nor godot-cli's.
 import { basename } from 'node:path'
 
 import { afterEach, expect, it, vi } from 'vitest'

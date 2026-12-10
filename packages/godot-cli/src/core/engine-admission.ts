@@ -1,4 +1,4 @@
-// godot-dev's side of admission (engine-runtime's admit): the caller a context admits as, what its
+// godot-cli's side of admission (engine-runtime's admit): the caller a context admits as, what its
 // launches admit inside, and a turn, an admission of no engines that holds the GPU or the checkout
 // lease alone for what runs in it.
 
@@ -25,10 +25,10 @@ export const holderName = (ctx: AdmissionContext, fallback: string): string =>
   ctx.job?.record.operation ?? fallback
 
 /**
- * Godot-dev's caller for a context: its environment and signal, this machine (else `machine`),
+ * Godot-cli's caller for a context: its environment and signal, this machine (else `machine`),
  * its memory floor, and the checkout lease it holds itself (never one a parent handed
  * it, which it cannot set down). Its launches read the import cache under that lease, which their
- * admissions hand down to the godot-dev commands they start, and a GPU wait sets down. A lease
+ * admissions hand down to the godot-cli commands they start, and a GPU wait sets down. A lease
  * handed over makes it a caller that inherits one, refused once the parent's admission has ended.
  */
 export function engineCaller(ctx: AdmissionContext, machine: Machine = localMachine()): Caller {
@@ -37,7 +37,7 @@ export function engineCaller(ctx: AdmissionContext, machine: Machine = localMach
     env: ctx.env,
     signal: ctx.signal,
     machine,
-    owner: 'godot-dev',
+    owner: 'godot-cli',
     floor: memoryFloor(ctx.ws),
     ...(checkout === undefined ? {} : checkout.handedOver ? { inheritsLease: true } : { checkout }),
   }
@@ -60,7 +60,7 @@ export type Turn = Readonly<{ operation: string; render?: Render | undefined; ti
 /**
  * Runs `action` in a turn: an admission of no engines, holding the GPU when `turn.render` is gpu
  * (all of it when timed; the context's checkout lease set down while it waits and taken back at the
- * front of the line), and the checkout lease the context holds, so the godot-dev commands it starts
+ * front of the line), and the checkout lease the context holds, so the godot-cli commands it starts
  * take it as handed over. The action gets the context as the turn leaves it, whose launches nest in
  * it, and the turn's admission.
  *

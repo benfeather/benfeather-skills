@@ -28,16 +28,16 @@ function environment(values: Readonly<Record<string, string | undefined>>): void
   })
 }
 
-/** A checkout whose godot-dev.json picks a dev shell, and a server entry that exits at once. */
+/** A checkout whose godot-cli.json picks a dev shell, and a server entry that exits at once. */
 function godotCheckout(devShell: string) {
   const f = fixture({ 'server.mjs': "console.error('fake server up')\n" })
   cleanup.push(f.close)
-  f.write('godot-dev.json', JSON.stringify({ version: 1, devShell, editor: {} }))
+  f.write('godot-cli.json', JSON.stringify({ version: 1, devShell, editor: {} }))
   environment({
-    GODOT_DEV_GODOT_MCP_SERVER: join(f.ws.root, 'server.mjs'),
+    GODOT_CLI_GODOT_MCP_SERVER: join(f.ws.root, 'server.mjs'),
     IN_NIX_SHELL: undefined,
-    GODOT_DEV_SHELL: undefined,
-    GODOT_DEV_NO_NIX: undefined,
+    GODOT_CLI_SHELL: undefined,
+    GODOT_CLI_NO_NIX: undefined,
   })
   const exitCode = process.exitCode
   cleanup.push(() => {
@@ -76,7 +76,7 @@ it('the Godot server enters the dev shell online when the offline try fails', as
 
 it('a missing Godot server entry fails, and the start log says why', async () => {
   const { ws, log } = godotCheckout('none')
-  environment({ GODOT_DEV_GODOT_MCP_SERVER: join(ws.root, 'missing.mjs') })
+  environment({ GODOT_CLI_GODOT_MCP_SERVER: join(ws.root, 'missing.mjs') })
   await expect(serve('godot', ws)).rejects.toThrow('rebuild it')
   expect(log()).toContain(`failed: No ${join(ws.root, 'missing.mjs')}`)
 })
@@ -85,23 +85,23 @@ it('the dev shell is skipped inside it, when turned off or set to none, and othe
   const f = fixture()
   cleanup.push(f.close)
   const shell = (devShell: string) => {
-    f.write('godot-dev.json', JSON.stringify({ version: 1, devShell }))
+    f.write('godot-cli.json', JSON.stringify({ version: 1, devShell }))
     return usesNix(f.ws)
   }
-  environment({ IN_NIX_SHELL: undefined, GODOT_DEV_SHELL: undefined, GODOT_DEV_NO_NIX: undefined })
+  environment({ IN_NIX_SHELL: undefined, GODOT_CLI_SHELL: undefined, GODOT_CLI_NO_NIX: undefined })
   expect(shell('nix')).toBe(true)
   expect(shell('none')).toBe(false)
   expect(shell('auto')).toBe(false)
   mkdirSync(join(f.ws.root, 'nix'))
   writeFileSync(join(f.ws.root, 'nix/flake.nix'), '{}\n')
   expect(shell('auto')).toBe(true)
-  environment({ GODOT_DEV_NO_NIX: '1' })
+  environment({ GODOT_CLI_NO_NIX: '1' })
   expect(shell('nix')).toBe(false)
   // Another project's shell, nix shell or direnv's lacks this flake's tools.
-  environment({ GODOT_DEV_NO_NIX: undefined, IN_NIX_SHELL: 'impure' })
+  environment({ GODOT_CLI_NO_NIX: undefined, IN_NIX_SHELL: 'impure' })
   expect(shell('nix')).toBe(true)
   // The flake's own shell marks itself.
-  environment({ GODOT_DEV_SHELL: '1' })
+  environment({ GODOT_CLI_SHELL: '1' })
   expect(shell('nix')).toBe(false)
 })
 

@@ -35,6 +35,6 @@ export function passCheckout(
   fixture: typeof makeFixture,
   version = '4.7.2.stable',
 ): StandIn & { readonly f: ReturnType<typeof makeFixture> } {
-  const f = fixture({ 'godot-dev.json': JSON.stringify({ version: 1, devShell: 'none' }) })
+  const f = fixture({ 'godot-cli.json': JSON.stringify({ version: 1, devShell: 'none' }) })
   return { f, ...standInEngine(f, `echo ${version}`) }
 }

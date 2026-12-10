@@ -6,7 +6,7 @@ import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { isolateTests } from '@benfeather-skills/engine-runtime/testing'
 import { afterAll, afterEach, beforeEach } from 'vitest'
 
-// A run of the suite inside an admission (a godot-dev job's gate) must not hand it to the tests.
+// A run of the suite inside an admission (a godot-cli job's gate) must not hand it to the tests.
 delete ownEnv()['ENGINE_RUNTIME_ADMISSION']
 delete ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB']
 delete ownEnv()['ENGINE_RUNTIME_SLOTS']
@@ -14,9 +14,9 @@ delete ownEnv()['ENGINE_RUNTIME_SLOTS']
 ownEnv()['ENGINE_RUNTIME_GPU_SLOTS'] = '2'
 // Fake engines need no room: a busy machine under the floor would fail them LOW_MEMORY (#92). The
 // tests of the floor itself unset it.
-ownEnv()['GODOT_DEV_MEMORY_FLOOR_GB'] = '0'
+ownEnv()['GODOT_CLI_MEMORY_FLOOR_GB'] = '0'
 
-const isolation = isolateTests('godot-dev', [
+const isolation = isolateTests('godot-cli', [
   'ENGINE_RUNTIME_STATE_DIR',
   'XDG_CACHE_HOME',
   'XDG_CONFIG_HOME',

@@ -13,7 +13,7 @@ import { passCheckout } from '../support/pass-fixture.ts'
 
 // The step passes while its checked file says so, as a project's unit tests pass or fail.
 // Written as oxfmt's defaults lay it out, since the gate's format step checks it.
-const extension = `import { defineVerifyStep, run } from "godot-dev";
+const extension = `import { defineVerifyStep, run } from "godot-cli";
 defineVerifyStep({
   name: "fixture tests",
   when: ["checks/**/*.py"],
@@ -33,7 +33,7 @@ function project() {
   f.write('checks/.gdignore', '')
   f.write('checks/unit/case.py', '# passes\n')
   f.write(
-    'godot-dev.json',
+    'godot-cli.json',
     '{ "version": 1, "devShell": "none", "extensions": ["extension.ts"] }\n',
   )
   git(f.ws.root, ['add', '.'])
@@ -117,7 +117,7 @@ it('staged verify loads the staged extension even when the working version canno
   const { f: repo, env } = passCheckout(fixture)
   try {
     repo.write(
-      'godot-dev.json',
+      'godot-cli.json',
       JSON.stringify({
         version: 1,
         devShell: 'none',
@@ -126,7 +126,7 @@ it('staged verify loads the staged extension even when the working version canno
     )
     repo.write(
       'extension.ts',
-      `import { defineVerifyStep, run } from "godot-dev";
+      `import { defineVerifyStep, run } from "godot-cli";
 defineVerifyStep({
   name: "staged-only",
   when: ["README.md"],
@@ -174,7 +174,7 @@ defineVerifyStep({
 it('staged verify enters the dev shell selected by the staged profile and flake', async () => {
   const repo = fixture({
     'shell/flake.nix': '# staged flake\n',
-    'extension.ts': `import { defineVerifyStep } from "godot-dev";
+    'extension.ts': `import { defineVerifyStep } from "godot-cli";
 defineVerifyStep({
   name: "dev-shell-fixture",
   when: ["README.md"],
@@ -183,7 +183,7 @@ defineVerifyStep({
   },
 });
 `,
-    'godot-dev.json': JSON.stringify({
+    'godot-cli.json': JSON.stringify({
       version: 1,
       devShell: 'nix',
       devShellFlake: 'shell',
@@ -191,7 +191,7 @@ defineVerifyStep({
     }),
   })
   try {
-    repo.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'invalid' }))
+    repo.write('godot-cli.json', JSON.stringify({ version: 1, devShell: 'invalid' }))
     repo.write('shell/flake.nix', '# unstaged flake\n')
     repo.write('README.md', '# Changed\n')
     git(repo.ws.root, ['add', 'README.md'])
@@ -203,8 +203,8 @@ defineVerifyStep({
     const env = {
       ...process.env,
       PATH: `${join(repo.ws.root, '.tmp/bin')}:${String(process.env['PATH'])}`,
-      GODOT_DEV_NO_NIX: undefined,
-      GODOT_DEV_SHELL: undefined,
+      GODOT_CLI_NO_NIX: undefined,
+      GODOT_CLI_SHELL: undefined,
     }
     const result = await inProcess(
       repo.ws.root,

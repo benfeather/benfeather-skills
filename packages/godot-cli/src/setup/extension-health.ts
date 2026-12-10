@@ -1,4 +1,4 @@
-// Where a checkout's copy of godot-dev's toolkit extension stands for doctor and setup: whether the
+// Where a checkout's copy of godot-cli's toolkit extension stands for doctor and setup: whether the
 // project needs it, how its copy stands and whether git ignores it, with the fix when it falls
 // short. Setup writes the extension into each checkout, so the project ignores it rather than
 // committing it: an untracked copy stops merge check with UNCOMMITTED_CHANGES (#375).
@@ -64,7 +64,7 @@ function ignoreMatches(root: string): boolean {
 
 function installStep(standing: Standing): string | undefined {
   if (standing === 'absent' || standing === 'older')
-    return 'Run `godot-dev mcp addon --extension-only` (or `godot-dev setup`), which installs it.'
+    return 'Run `godot-cli mcp addon --extension-only` (or `godot-cli setup`), which installs it.'
   return standing === 'edited' ? extensionRecovery : undefined
 }
 
@@ -77,7 +77,7 @@ function ignoreStep({ tracked, matched }: InGit): string | undefined {
 }
 
 /**
- * Whether the checkout needs godot-dev's toolkit extension (it has the toolkit add-on), how its
+ * Whether the checkout needs godot-cli's toolkit extension (it has the toolkit add-on), how its
  * copy stands and whether git ignores it, with the next step when it falls short.
  *
  * @param ws - The checkout.

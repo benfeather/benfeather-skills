@@ -108,7 +108,7 @@ function command(
 
 /** The commands and their flags, for their usage: citty renders it, and routes nothing. */
 export function commandTree(): CommandDef {
-  const meta = { name: 'godot-dev', description: `Godot repository operations. ${callContract}` }
+  const meta = { name: 'godot-cli', description: `Godot repository operations. ${callContract}` }
   return command(meta, operationTree())
 }
 
@@ -136,7 +136,7 @@ export async function runCommandLine(argv: readonly string[], run: RunOperation)
   else if (next !== undefined && !next.startsWith('-')) {
     const name = [...argv.slice(0, depth), next].join(' ')
     throw withOperationHint(
-      new ToolError('INVALID_ARGUMENT', `Unknown command ${name}. Use godot-dev help.`),
+      new ToolError('INVALID_ARGUMENT', `Unknown command ${name}. Use godot-cli help.`),
       name,
     )
   } else {

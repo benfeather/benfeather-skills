@@ -56,7 +56,7 @@ withProcfs(
     )
     expect(error).toMatchObject({ code: 'STALE_CLASS_CACHE' })
     expect(String(error)).toContain('LostGear')
-    expect(String(error)).toContain('godot-dev editor refresh')
+    expect(String(error)).toContain('godot-cli editor refresh')
   },
 )
 
@@ -115,7 +115,7 @@ withProcfs(
     const error = await refreshEditor(ctx, [], 500).catch((e: unknown) => e)
     expect(error).toMatchObject({ code: 'CLASS_CACHE_INCOMPLETE' })
     expect(String(error)).toContain('still lists deleted Gone')
-    expect(String(error)).toContain('godot-dev editor restart')
+    expect(String(error)).toContain('godot-cli editor restart')
   },
 )
 

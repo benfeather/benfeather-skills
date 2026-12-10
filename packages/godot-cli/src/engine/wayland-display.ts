@@ -49,7 +49,7 @@ function requireSway(env: Environment): void {
   if (Bun.which('sway', { PATH: env['PATH'] ?? '' }) === null)
     throw new ToolError(
       'DISPLAY_UNAVAILABLE',
-      "sway is not on PATH, and a drawn run with display wayland needs it. godot-dev's Nix package puts it on its PATH on Linux; otherwise install sway on the machine, or draw on display x11.",
+      "sway is not on PATH, and a drawn run with display wayland needs it. godot-cli's Nix package puts it on its PATH on Linux; otherwise install sway on the machine, or draw on display x11.",
     )
 }
 

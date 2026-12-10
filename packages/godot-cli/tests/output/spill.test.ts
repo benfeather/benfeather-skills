@@ -49,7 +49,7 @@ it('lists each file changed beyond the targets, a draft rewritten or restored am
   })
 })
 
-it('adds nothing when only the targets, their sidecars and godot-dev state changed', async () => {
+it('adds nothing when only the targets, their sidecars and godot-cli state changed', async () => {
   const f = project()
   const targets = callTargets([
     { name: 'editor_save_scene', arguments: { scene_path: 'res://scenes/level.tscn' } },
@@ -59,7 +59,7 @@ it('adds nothing when only the targets, their sidecars and godot-dev state chang
     f.write('scenes/level.tscn', '[gd_scene format=3 uid="uid://a"]\n')
     f.write('scenes/hero.gd', 'extends Node2D\n')
     f.write('scenes/hero.gd.uid', 'uid://h\n')
-    f.write('.tmp/godot-dev/hooks/editor-write', '{}')
+    f.write('.tmp/godot-cli/hooks/editor-write', '{}')
     return Promise.resolve({ results: ['saved'] })
   })
   expect(answer).toEqual({ results: ['saved'] })

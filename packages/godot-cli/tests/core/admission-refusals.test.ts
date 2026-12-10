@@ -1,4 +1,4 @@
-// Every refusal godot-dev's admission gives an agent, each brought about through the interface it
+// Every refusal godot-cli's admission gives an agent, each brought about through the interface it
 // meets it at: each names what was refused, who holds it when anyone does, and what to run instead.
 import { join } from 'node:path'
 
@@ -127,7 +127,7 @@ const cases: Readonly<Record<string, { code: string; busy: boolean; refuse: () =
       const parent = await kept(
         holdAdmission(ws, { operation: 'render run', engines: headlessEngine(ws) }),
       )
-      vi.stubEnv('GODOT_DEV_MEMORY_FLOOR_GB', '2')
+      vi.stubEnv('GODOT_CLI_MEMORY_FLOOR_GB', '2')
       const inside = fakeCaller(rootContext(ws, { env: parent.held.env }), { availableGB: [0.5] })
       return holdAdmission(ws, {
         operation: 'scenario run',

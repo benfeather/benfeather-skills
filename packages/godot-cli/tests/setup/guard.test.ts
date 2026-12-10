@@ -46,9 +46,9 @@ function checkoutWith(icon: string, setUp = true) {
   return f
 }
 
-/** Whether the error is setup's refusal, naming godot-dev setup. */
+/** Whether the error is setup's refusal, naming godot-cli setup. */
 const refuses = (error: Result['error']) =>
-  error?.code === 'SETUP_REQUIRED' && error.message.includes('godot-dev setup')
+  error?.code === 'SETUP_REQUIRED' && error.message.includes('godot-cli setup')
 
 it('the operations that start Godot refuse a checkout whose LFS files are still pointers', async () => {
   const f = checkoutWith(pointer)

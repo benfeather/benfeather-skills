@@ -8,7 +8,7 @@ import { ToolError } from './tool-error.ts'
 export const protocol = 1
 
 /** The upgrade that brings every engine-runtime tool in a project to one protocol. */
-const upgrade = 'bun update --latest @benfeather/godot-dev @benfeather/blender-cli'
+const upgrade = 'bun update --latest @benfeather/godot-cli @benfeather/blender-cli'
 
 /**
  * `record` as it is written to shared state: stamped with this runtime's protocol.
@@ -42,7 +42,7 @@ export function assertProtocol(path: string, raw: unknown): void {
   const newer = typeof found === 'number' && found > protocol
   throw new ToolError(
     'PROTOCOL_MISMATCH',
-    `${path} speaks engine-runtime protocol ${named(found)}, and this tool speaks protocol ${String(protocol)}: tools of two protocols cannot share a machine's engine state. Upgrade ${newer ? 'this tool' : 'the tool that wrote it'}, and every godot-dev and blender-cli on the machine, to their latest releases (\`${upgrade}\` in each project that uses them).`,
+    `${path} speaks engine-runtime protocol ${named(found)}, and this tool speaks protocol ${String(protocol)}: tools of two protocols cannot share a machine's engine state. Upgrade ${newer ? 'this tool' : 'the tool that wrote it'}, and every godot-cli and blender-cli on the machine, to their latest releases (\`${upgrade}\` in each project that uses them).`,
     { path, protocol: found ?? null, expected: protocol, upgrade },
   )
 }

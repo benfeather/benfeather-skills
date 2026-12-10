@@ -174,10 +174,10 @@ echo "Scenario: 1 checks, 0 failures"
   )
   chmodSync(engine, 0o755)
   process.env['GODOT'] = engine
-  process.env['GODOT_DEV_VULKAN_SOFTWARE'] = join(f.ws.root, '.tmp/lvp.json')
+  process.env['GODOT_CLI_VULKAN_SOFTWARE'] = join(f.ws.root, '.tmp/lvp.json')
   const restore = () => {
     delete process.env['GODOT']
-    delete process.env['GODOT_DEV_VULKAN_SOFTWARE']
+    delete process.env['GODOT_CLI_VULKAN_SOFTWARE']
   }
   return { f, restore }
 }

@@ -1,5 +1,5 @@
 // Post-import scripts: an EditorScenePostImport a .import file names in import_script/path. Godot
-// keys a reimport on the source and its .import params, never the script's contents, so godot-dev
+// keys a reimport on the source and its .import params, never the script's contents, so godot-cli
 // records a hash of each script's own bytes. It records a hash only after an import writes fresh
 // output for every source. Files the script preloads or loads are not tracked.
 import { createHash } from 'node:crypto'
@@ -129,12 +129,12 @@ export function commitPostImportScripts(
 }
 
 /**
- * The fix for a changed post-import script while an editor owns the import cache. godot-dev records
+ * The fix for a changed post-import script while an editor owns the import cache. godot-cli records
  * a script only after its own headless import, since it can't tell which version of the script the
  * editor ran (an editor may keep an old one cached).
  */
 export const editorPostImportFix =
-  "Close the editor and run godot-dev import, which reimports their sources and records the scripts. Reimporting them in the editor (the Import dock's Reimport) updates its cache meanwhile, but godot-dev keeps naming them until its own import, as it can't tell which version of the script the editor ran."
+  "Close the editor and run godot-cli import, which reimports their sources and records the scripts. Reimporting them in the editor (the Import dock's Reimport) updates its cache meanwhile, but godot-cli keeps naming them until its own import, as it can't tell which version of the script the editor ran."
 
 /** The post-import scripts an import left pending and the fix, or nothing when none is. */
 export type PendingReport =

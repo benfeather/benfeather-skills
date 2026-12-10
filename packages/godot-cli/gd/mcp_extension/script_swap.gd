@@ -4,7 +4,7 @@ extends RefCounted
 ## instance with every value it held, so a resource saved after it keeps none of them (#302): this
 ## carries each stored property across that the new script also holds, and names those it can't.
 
-const GodotDevSavedValues := preload("saved_values.gd")
+const GodotCliSavedValues := preload("saved_values.gd")
 
 ## The resource's own property that holds its script.
 const SCRIPT := "script"
@@ -35,11 +35,11 @@ static func swap(resource: Object, script: Variant, asked: Dictionary) -> Packed
 		if name == SCRIPT or asked.has(name):
 			continue
 		resource.set(name, held[name])
-		if GodotDevSavedValues.same(held[name], resource.get(name)):
+		if GodotCliSavedValues.same(held[name], resource.get(name)):
 			continue
 		if (
 			old == null
-			or not GodotDevSavedValues.same(held[name], old.get_property_default_value(name))
+			or not GodotCliSavedValues.same(held[name], old.get_property_default_value(name))
 		):
 			lost.append(name)
 	return lost

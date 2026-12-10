@@ -133,7 +133,7 @@ function unknownOption(op: Operation, message: string, options: ParserOptions): 
       (flag) => option.startsWith('--') && (flag.startsWith(option) || option.startsWith(flag)),
     )
   return near.length === 0
-    ? `Unknown option '${option}' for ${op.name}: it takes no such flag. Run godot-dev ${op.name} --help for the flags it takes.`
+    ? `Unknown option '${option}' for ${op.name}: it takes no such flag. Run godot-cli ${op.name} --help for the flags it takes.`
     : `Unknown option '${option}' for ${op.name}: did you mean ${near.join(' or ')}?`
 }
 

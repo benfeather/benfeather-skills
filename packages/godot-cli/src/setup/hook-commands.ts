@@ -11,12 +11,12 @@ import { type ShellSegment, shellSegments } from './shell-segments.ts'
 // editor refresh), so the files they change need no reminder. The operation is the first word after
 // the launcher and its global flags, so a file named merge.gd in other arguments doesn't count.
 export const bridgeCommand =
-  /(?:\bgodot-dev|\bsrc\/cli\.ts)["']?(?:\s+(?:--json|--quiet|--project\s+\S+))*\s+(?:mcp\s+(?:call|script-write)|merge|editor\s+refresh)(?=\s|$|["';&|)])/u
+  /(?:\bgodot-cli|\bsrc\/cli\.ts)["']?(?:\s+(?:--json|--quiet|--project\s+\S+))*\s+(?:mcp\s+(?:call|script-write)|merge|editor\s+refresh)(?=\s|$|["';&|)])/u
 // Git and the formatters write changes to keep, which the editor only needs to reread.
 export const gitCommand =
   /\bgit\s+(?:merge|rebase|checkout|switch|restore|pull|reset|stash|cherry-pick|revert|am)\b/u
 export const formatterCommand =
-  /(?:\bgodot-dev|\bsrc\/cli\.ts)(?![\w.-])[^|;&\n]*\b(?:format|check\s+scripts)\b|\b(?:gdscript-formatter|gdformat|oxfmt)\b/u
+  /(?:\bgodot-cli|\bsrc\/cli\.ts)(?![\w.-])[^|;&\n]*\b(?:format|check\s+scripts)\b|\b(?:gdscript-formatter|gdformat|oxfmt)\b/u
 
 const shellWord = /("[^"]*"|'[^']*'|[^\s;&|]+)/u.source
 const leadingCd = new RegExp(`^cd\\s+${shellWord}$`, 'u')
@@ -76,14 +76,14 @@ const redirection = /^\d*[<>]/u
 const launcherArgument = /^(?:-.*|[A-Za-z_]\w*=.*|\d+(?:\.\d+)?[smhd]?)$/u
 
 // The engines' binaries, versioned or not (`godot4`, `Godot_v4.3-stable_linux.x86_64`), but not
-// their tools (`godot-dev`).
+// their tools (`godot-cli`).
 const engineBinary = /^(godot|blender)(?:[._-]?v?\d[\w.-]*)?$/iu
 
 const engineAdvice = {
   godot:
-    'Run Godot through godot-dev: `godot-dev engine run` for a script or headless check, `godot-dev render run` for a drawn run, `godot-dev editor start` for the editor, `godot-dev export` for builds, `godot-dev engine run -- --help` for its options; `godot-dev help` lists the rest.',
+    'Run Godot through godot-cli: `godot-cli engine run` for a script or headless check, `godot-cli render run` for a drawn run, `godot-cli editor start` for the editor, `godot-cli export` for builds, `godot-cli engine run -- --help` for its options; `godot-cli help` lists the rest.',
   blender:
-    'Run Blender through blender-dev: `blender-dev run [--gpu] [--blend FILE] SCRIPT` for a script, `blender-dev gui` for the GUI; `blender-dev --help` lists the rest.',
+    'Run Blender through blender-cli: `blender-cli run [--gpu] [--blend FILE] SCRIPT` for a script, `blender-cli gui` for the GUI; `blender-cli --help` lists the rest.',
 } as const
 
 /** The index of the program a command's words run, or -1 when they run none. */

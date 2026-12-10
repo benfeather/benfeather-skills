@@ -65,7 +65,7 @@ async function firstLive(folder: string, names: readonly string[]): Promise<stri
  * The desktop session's display, found from its sockets, for a caller whose environment names none
  * (an agent's shell or an MCP server started outside the session): the newest Wayland socket in the
  * runtime folder that accepts a connection, as a compositor started later replaces an older
- * session's, else the lowest X display that accepts and no Xvfb holds (godot-dev's private displays
+ * session's, else the lowest X display that accepts and no Xvfb holds (godot-cli's private displays
  * are Xvfb's). The X fallback sets no XAUTHORITY: a plain X session's default `~/.Xauthority`
  * applies, and an Xwayland desktop is reached through its Wayland socket first.
  *

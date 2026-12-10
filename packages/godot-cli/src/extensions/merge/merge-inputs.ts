@@ -1,5 +1,5 @@
-// The files godot-dev itself reads from the worktree, not from the private project, to decide what
-// merge's checks run and how: the profile (godot-dev.json, which can swap GUT for a tests.command),
+// The files godot-cli itself reads from the worktree, not from the private project, to decide what
+// merge's checks run and how: the profile (godot-cli.json, which can swap GUT for a tests.command),
 // the scenario manifest, its runner and each recipe's driver. A pinned project holds the commit's
 // files alone, but these are read where they stand, so each must be the commit's own: one git
 // ignores, or one that differs from the commit's, would decide a verdict on files a landing doesn't push.
@@ -25,7 +25,7 @@ function blob(worktree: string, tree: string, path: string): string {
 /**
  * Why the worktree's file at `path` isn't the tree's, or undefined when it is (or neither has it).
  * A committed file missing from disk where git sees no change (a sparse checkout, skip-worktree) is
- * one: godot-dev would decide without it.
+ * one: godot-cli would decide without it.
  */
 function stray(worktree: string, tree: string, path: string): string | undefined {
   const committed = blob(worktree, tree, path)
@@ -52,7 +52,7 @@ function assertCommitted(ws: Workspace, tree: string, paths: readonly string[]):
 }
 
 /**
- * Refuses unless the files godot-dev reads to run merge's checks in the worktree are the tree's
+ * Refuses unless the files godot-cli reads to run merge's checks in the worktree are the tree's
  * own: the profile first (it names the rest), then the scenario manifest, its runner and each
  * recipe's driver.
  *
@@ -61,7 +61,7 @@ function assertCommitted(ws: Workspace, tree: string, paths: readonly string[]):
  */
 export function assertInputsCommitted(worktree: string, tree: string): void {
   const ws = workspace(worktree)
-  assertCommitted(ws, tree, ['godot-dev.json'])
+  assertCommitted(ws, tree, ['godot-cli.json'])
   const scenarios = config(ws).scenarios
   if (scenarios === undefined) return
   assertCommitted(ws, tree, [scenarios.manifest, scenarios.runner])
@@ -73,7 +73,7 @@ export function assertInputsCommitted(worktree: string, tree: string): void {
 
 /**
  * Refuses unless the worktree still holds the checked commit, clean, after `step`, with the files
- * godot-dev reads there to run the checks the commit's own.
+ * godot-cli reads there to run the checks the commit's own.
  *
  * @throws ToolError HEAD_MOVED or UNCOMMITTED_CHANGES (held-commit.ts), INPUT_NOT_COMMITTED.
  */

@@ -1,5 +1,5 @@
 // The environment a check gives Godot, as a pass's key holds it: the .env files Bun loads in the
-// checkout (godot-dev runs there, so Bun loads them under what the caller already set), the values
+// checkout (godot-cli runs there, so Bun loads them under what the caller already set), the values
 // of the keys they set, and the variables that choose what Godot runs. Any other inherited
 // variable stays out of the key, so a pass is reused across agent sessions: a game that reads one
 // (OS.get_environment) must set it in a .env file for a change to rerun its tests.
@@ -18,14 +18,14 @@ const dotenvFiles = (env: Env): readonly string[] => {
   return ['.env', `.env.${mode}`, ...local, `.env.${mode}.local`]
 }
 
-/** Godot-dev's variables that differ each run: its job, display and pinned tree. */
-const perRun = /^GODOT_DEV_(?:JOB|JOB_DIR|JOB_MARKER|CONCLUDING_MERGE|PINNED_TREE|SCRIPT|DISPLAY)$/u
+/** Godot-cli's variables that differ each run: its job, display and pinned tree. */
+const perRun = /^GODOT_CLI_(?:JOB|JOB_DIR|JOB_MARKER|CONCLUDING_MERGE|PINNED_TREE|SCRIPT|DISPLAY)$/u
 
-/** The variables that choose what Godot runs: the engine, the whole-run cap and godot-dev's own. */
+/** The variables that choose what Godot runs: the engine, the whole-run cap and godot-cli's own. */
 const listed = (key: string) =>
   key === 'GODOT' ||
   key === 'CHECK_TEST_LIMIT' ||
-  (key.startsWith('GODOT_DEV_') && !perRun.test(key))
+  (key.startsWith('GODOT_CLI_') && !perRun.test(key))
 
 /** An assignment's key in a .env file: `KEY=value`, `export KEY=value` or `KEY: value`. */
 const assignment = /^\s*(?:export\s+)?([A-Za-z_][\w.-]*)\s*[=:]/gmu
@@ -45,7 +45,7 @@ const dotenvKeys = (root: string, env: Env): Set<string> =>
   )
 
 /**
- * The environment for a godot-dev run started in the checkout at `root`: `env` without what the
+ * The environment for a godot-cli run started in the checkout at `root`: `env` without what the
  * .env files Bun loads there set, so Bun loads their values rather than keeping the caller's.
  */
 export function checkoutEnv(

@@ -28,7 +28,7 @@ function judgedTree(ctx: Context, commit: string): string {
   if (pinnedTree(ctx.env) !== tree)
     throw new ToolError(
       'NOT_PINNED',
-      `merge-tests is merge's own step, started on the commit's tree as pinned sources: run godot-dev merge check, or godot-dev test --since for a run on the checkout as it stands.`,
+      `merge-tests is merge's own step, started on the commit's tree as pinned sources: run godot-cli merge check, or godot-cli test --since for a run on the checkout as it stands.`,
     )
   assertHolds(
     ctx.ws.root,
@@ -39,7 +39,7 @@ function judgedTree(ctx: Context, commit: string): string {
 }
 
 /**
- * Plays the GUT tests the commit reaches since `base`, as godot-dev test --since picks them, as a
+ * Plays the GUT tests the commit reaches since `base`, as godot-cli test --since picks them, as a
  * verdict on that commit: the pass an earlier run gave the same tests on its tree, by the same
  * engine, toolkit, caps (CHECK_TEST_LIMIT, tests.testBudget) and environment Godot gets (the
  * checkout's .env files and the listed variables: core/run-environment.ts), returns at once as

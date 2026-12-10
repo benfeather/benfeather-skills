@@ -45,15 +45,15 @@ it('a game without Git, a package, Nix or a profile uses portable defaults', asy
 })
 it('profiles reject typos and expose the same schema used by config loading', () => {
   const root = game()
-  writeJson(join(root, 'godot-dev.json'), { scenes: 'wrong-field' })
+  writeJson(join(root, 'godot-cli.json'), { scenes: 'wrong-field' })
   expect(() => config(workspace(root), true)).toThrow('schema')
-  writeJson(join(root, 'godot-dev.json'), { tests: { suffix: 4 } })
+  writeJson(join(root, 'godot-cli.json'), { tests: { suffix: 4 } })
   expect(() => config(workspace(root))).toThrow('schema')
   expect(projectConfigSchema.safeParse({ version: 2 }).success).toBe(false)
 })
 it("a key this toolkit doesn't know is ignored with a warning, and fails a strict load", () => {
   const root = game()
-  writeJson(join(root, 'godot-dev.json'), {
+  writeJson(join(root, 'godot-cli.json'), {
     tests: { suffix: '_spec.gd', laterKey: 1 },
     newer: true,
   })
@@ -73,7 +73,7 @@ it("a key this toolkit doesn't know is ignored with a warning, and fails a stric
 })
 it("engine.slots, which moved to engine-runtime's machine config, is named there when a profile still sets it", () => {
   const root = game()
-  writeJson(join(root, 'godot-dev.json'), { engine: { slots: 4 } })
+  writeJson(join(root, 'godot-cli.json'), { engine: { slots: 4 } })
   const warnings: string[] = []
   const spy = vi.spyOn(console, 'error').mockImplementation((line: string) => {
     warnings.push(line)

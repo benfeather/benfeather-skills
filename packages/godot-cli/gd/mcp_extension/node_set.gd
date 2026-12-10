@@ -1,13 +1,13 @@
 @tool
 extends RefCounted
-## godot_dev_editor.set_property's check: each value node_set_property is given, single or batch,
+## godot_cli_editor.set_property's check: each value node_set_property is given, single or batch,
 ## for a property holding a struct type (Vector3, Color and the like), before the toolkit's own
 ## node.set_property sets any. The toolkit sets a value first and reads it back after: one its check
 ## then calls dropped has already stored a zero on a sub-resource path ("shape:size"), which it
 ## leaves in place. So a Godot literal string ("Vector3(1, 2, 3)") goes on in the toolkit's tagged
 ## form, and a value its check would drop is refused, with that check's message, before any set.
 
-const GodotDevLiteralRead := preload("literal_read.gd")
+const GodotCliLiteralRead := preload("literal_read.gd")
 
 ## The types a string or a number can't be stored in: set() stores a zero, or keeps the old value.
 const STRUCTS: Array[int] = [
@@ -32,7 +32,7 @@ const STRUCTS: Array[int] = [
 
 ## The toolkit's readers the check reads values and judges them through, as callables so the tests
 ## can stand in for the editor.
-class GodotDevSetReaders:
+class GodotCliSetReaders:
 	## Reads a tagged value, as Coerce.coerce_value: (raw) -> Variant.
 	var coerce: Callable
 	## Writes a value in tagged form, as Coerce.serialize_value: (value) -> Variant.
@@ -55,7 +55,7 @@ class GodotDevSetReaders:
 ## {"params": [param params], each struct literal made the tagged form}, or {"error": why one is
 ## refused}. [param root] is the edited scene's; an entry this can't resolve goes on unchanged, for
 ## the toolkit to answer.
-static func checked(root: Node, params: Dictionary, toolkit: GodotDevSetReaders) -> Dictionary:
+static func checked(root: Node, params: Dictionary, toolkit: GodotCliSetReaders) -> Dictionary:
 	var batch: Variant = params.get("batch")
 	if not batch is Array or (batch as Array).is_empty():
 		var single := _entry(root, params, toolkit)
@@ -74,7 +74,7 @@ static func checked(root: Node, params: Dictionary, toolkit: GodotDevSetReaders)
 
 
 ## {"entry": the entry, its value in tagged form when it was a literal}, or {"error"}.
-static func _entry(root: Node, entry: Variant, toolkit: GodotDevSetReaders) -> Dictionary:
+static func _entry(root: Node, entry: Variant, toolkit: GodotCliSetReaders) -> Dictionary:
 	if not entry is Dictionary or not (entry as Dictionary).has("value") or root == null:
 		return {"entry": entry}
 	var property := str(entry.get("property", ""))
@@ -85,7 +85,7 @@ static func _entry(root: Node, entry: Variant, toolkit: GodotDevSetReaders) -> D
 		return {"entry": entry}
 	var raw: Variant = entry["value"]
 	var value: Variant = (
-		GodotDevLiteralRead.from_text(raw, typeof(before))
+		GodotCliLiteralRead.from_text(raw, typeof(before))
 		if raw is String
 		else toolkit.coerce.call(raw)
 	)

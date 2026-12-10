@@ -24,7 +24,7 @@ type GateEnvironment = Readonly<{ env: Context['env']; from: GateTool['from'] }>
  * has one (taken here only when built already, unless the caller is in it), else the caller's own.
  */
 async function gateEnvironment(ctx: Context): Promise<GateEnvironment> {
-  if ((ctx.env['GODOT_DEV_SHELL'] ?? '') !== '') return { env: ctx.env, from: 'dev shell' }
+  if ((ctx.env['GODOT_CLI_SHELL'] ?? '') !== '') return { env: ctx.env, from: 'dev shell' }
   if (!usesNix(ctx.ws)) return { env: ctx.env, from: 'PATH' }
   return { env: await devEnvironment(ctx.ws, { readOnly: true }), from: 'dev shell' }
 }

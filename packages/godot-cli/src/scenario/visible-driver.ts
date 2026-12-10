@@ -33,8 +33,8 @@ function visibleDriver(
       `${plan.name}'s driver ${plan.recipe.script} isn't in the commit merge checks: commit it (or point the recipe at a committed one), then run merge check, or land.sh, again.`,
       { scenario: plan.name, script: plan.recipe.script },
     )
-  const script = `godot_dev_drafts/${index}_${basename(plan.recipe.script)}`
-  mkdirSync(join(project, 'godot_dev_drafts'), { recursive: true })
+  const script = `godot_cli_drafts/${index}_${basename(plan.recipe.script)}`
+  mkdirSync(join(project, 'godot_cli_drafts'), { recursive: true })
   // Each repeat plays the same draft: its link is made once.
   if (!existsSync(join(project, script)))
     symlinkSync(join(ctx.ws.root, path), join(project, script))

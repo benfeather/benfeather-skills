@@ -185,12 +185,12 @@ it('doctor names what readies a checkout: setup for LFS pointers, import for sta
   f.write('hornet.glb', 'hornet v2')
   const stale = importReadiness(f.ws)
   expect(stale).toMatchObject({ ready: false, staleAssets: ['hornet.glb'] })
-  expect(nextStep(stale)).toContain('godot-dev import')
+  expect(nextStep(stale)).toContain('godot-cli import')
   f.write('.gitattributes', '*.glb filter=lfs diff=lfs merge=lfs -text\n')
   f.write('hornet.glb', 'version https://git-lfs.github.com/spec/v1\noid sha256:4d7a\nsize 15491\n')
   const pointers = importReadiness(f.ws)
   expect(pointers).toMatchObject({ ready: false, lfsPointers: ['hornet.glb'] })
-  expect(nextStep(pointers)).toContain('godot-dev setup')
+  expect(nextStep(pointers)).toContain('godot-cli setup')
 })
 
 withProcfs('stale assets fail fast, naming them, while an editor owns the cache', async () => {
@@ -201,7 +201,7 @@ withProcfs('stale assets fail fast, naming them, while an editor owns the cache'
   const error = await ensureImportCache(ctx).catch((e: unknown) => e)
   expect(error).toMatchObject({ code: 'STALE_IMPORTS' })
   expect(String(error)).toContain('hornet.glb')
-  expect(String(error)).toContain('godot-dev editor refresh')
+  expect(String(error)).toContain('godot-cli editor refresh')
 })
 
 /** An engine run's context on the checkout, with the fake engine and a job of its own. */

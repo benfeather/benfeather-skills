@@ -34,7 +34,7 @@ const shown = 5
 
 // Root files Godot reads; any other root file (package.json, a Markdown page) leaves the game as it is.
 const engineRootFile =
-  /\.(?:godot|cfg|gd|tscn|tres|res|import|gdshader|gdextension)$|^godot-dev\.json$/u
+  /\.(?:godot|cfg|gd|tscn|tres|res|import|gdshader|gdextension)$|^godot-cli\.json$/u
 
 /** The paths in words, the first few by name. */
 export function listed(paths: readonly string[]): string {

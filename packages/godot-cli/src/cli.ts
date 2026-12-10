@@ -119,7 +119,7 @@ export async function runHook(
     if (result !== null && result !== undefined) console.log(JSON.stringify(result))
   } catch (error) {
     console.error(
-      `godot-dev hook ${kind}: ${error instanceof Error ? error.message : String(error)}`,
+      `godot-cli hook ${kind}: ${error instanceof Error ? error.message : String(error)}`,
     )
   }
 }

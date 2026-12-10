@@ -102,7 +102,7 @@ it('verify and an extension’s own operation tally the verdict their result car
   expect(await tallyOf('verify', verdictResult(stepsRun(steps), 'VERIFY_FAILED'))).toBe(
     '2 of 3 steps passed; FAIL types; ok format, tests',
   )
-  // An operation godot-dev doesn't know carries its verdict the same way, through godot-dev/extension.
+  // An operation godot-cli doesn't know carries its verdict the same way, through godot-cli/extension.
   const levels = {
     noun: 'level',
     cases: [

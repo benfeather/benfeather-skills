@@ -134,7 +134,7 @@ export class Job {
     this.cancel()
   }
   /** The job holds its tool's lease: it runs from now, on the sources as they are now. */
-  // fallow-ignore-next-line unused-class-member -- godot-dev's Job calls it; godot-dev joins this workspace in M3 (#42)
+  // fallow-ignore-next-line unused-class-member -- godot-cli's Job calls it; godot-cli joins this workspace in M3 (#42)
   begin(): void {
     if (this.record.state !== 'queued') return
     this.record.state = 'running'
@@ -162,7 +162,7 @@ export class Job {
    * @param kind - The pool.
    * @returns The function that ends the wait.
    */
-  // fallow-ignore-next-line unused-class-member -- godot-dev's Job calls it; godot-dev joins this workspace in M3 (#42)
+  // fallow-ignore-next-line unused-class-member -- godot-cli's Job calls it; godot-cli joins this workspace in M3 (#42)
   waitFor(amount: number, kind: PoolKind = 'engine'): () => void {
     const add = (sign: 1 | -1) => {
       const { queued } = this
@@ -188,7 +188,7 @@ export class Job {
    * @param floor - The floor it waits for.
    * @returns The function that ends the wait.
    */
-  // fallow-ignore-next-line unused-class-member -- memory-floor.ts calls it through FloorWaiter.job, which Fallow misses once godot-dev subclasses Job
+  // fallow-ignore-next-line unused-class-member -- memory-floor.ts calls it through FloorWaiter.job, which Fallow misses once godot-cli subclasses Job
   waitForFloor(floor: Readonly<FloorWaiting>): () => void {
     this.floor = floor
     const since = this.record.waiting?.since ?? new Date().toISOString()
@@ -235,7 +235,7 @@ export class Job {
    * @param removeOriginal - Removes the original checkout.
    * @param adoption - The tool's fields saying where the job came from.
    */
-  // fallow-ignore-next-line unused-class-member -- godot-dev's Job calls it; godot-dev joins this workspace in M3 (#42)
+  // fallow-ignore-next-line unused-class-member -- godot-cli's Job calls it; godot-cli joins this workspace in M3 (#42)
   followCopy(
     directory: string,
     removeOriginal: () => void,

@@ -9,14 +9,14 @@ import { subfolderRefusal } from '../core/context.ts'
 import { define, z } from '../core/operations.ts'
 import { concludingMergeVariable } from './concluding-merge.ts'
 
-const hookMarker = '# Installed by godot-dev hooks install.'
+const hookMarker = '# Installed by godot-cli hooks install.'
 
 /** Whether a line of code in a hook, not a comment, runs the repository gate. */
 function runsGate(hook: string): boolean {
   return hook
     .split('\n')
     .filter((line) => !/^\s*#/u.test(line))
-    .some((line) => /godot-dev['"]?\s+verify\b/u.test(line))
+    .some((line) => /godot-cli['"]?\s+verify\b/u.test(line))
 }
 
 /** Another installer's hook, which is kept: with a warning unless it runs the gate too. */
@@ -31,20 +31,20 @@ function keptHook(path: string, existing: string) {
         installed: false,
         kept: path,
         warning:
-          'Another installer wrote it, and it does not run godot-dev verify, so commits through this hook skip the gate. Merge the two by hand.',
+          'Another installer wrote it, and it does not run godot-cli verify, so commits through this hook skip the gate. Merge the two by hand.',
       }
 }
 
 /**
- * The hook script, for both hooks: the gate through godot-dev on PATH, which every worktree shares.
+ * The hook script, for both hooks: the gate through godot-cli on PATH, which every worktree shares.
  * Git runs pre-merge-commit before it writes MERGE_HEAD, so that hook tells the gate it concludes a
  * merge.
  */
 const hookScript = `#!/bin/sh
 ${hookMarker}
 if [ "\${0##*/}" = pre-merge-commit ]; then export ${concludingMergeVariable}=1; fi
-if command -v godot-dev >/dev/null 2>&1; then exec godot-dev verify --quiet --staged; fi
-echo 'godot-dev is not on PATH, so the gate cannot run. Install it, or commit with --no-verify.' >&2
+if command -v godot-cli >/dev/null 2>&1; then exec godot-cli verify --quiet --staged; fi
+echo 'godot-cli is not on PATH, so the gate cannot run. Install it, or commit with --no-verify.' >&2
 exit 1
 `
 
@@ -83,7 +83,7 @@ export function setupHooks(ws: Workspace): unknown {
 define({
   name: 'hooks install',
   description:
-    'Install the pre-commit and pre-merge-commit hooks, shared by every worktree. Both run the staged gate (godot-dev verify --quiet --staged), which skips the Godot steps for a commit of only tools, docs and repository files; pre-merge-commit also tells it that it concludes a merge, as git writes MERGE_HEAD only after that hook. Refuses a project in a subfolder of its repository (PROJECT_IN_SUBFOLDER). Each hook from another installer is kept, with a warning unless it runs the gate too. Setup runs it.',
+    'Install the pre-commit and pre-merge-commit hooks, shared by every worktree. Both run the staged gate (godot-cli verify --quiet --staged), which skips the Godot steps for a commit of only tools, docs and repository files; pre-merge-commit also tells it that it concludes a merge, as git writes MERGE_HEAD only after that hook. Refuses a project in a subfolder of its repository (PROJECT_IN_SUBFOLDER). Each hook from another installer is kept, with a warning unless it runs the gate too. Setup runs it.',
   schema: z.object({}).strict(),
   handler: (ctx) => {
     const refusal = subfolderRefusal(ctx.ws, 'hooks install')

@@ -51,14 +51,14 @@ it('CLI handles arrays, booleans and literal passthrough arguments', () => {
 it('a command given without its -- names the stray arguments and where they go', () => {
   expect(() =>
     parseArguments(defined(operations.get('network run')), [
-      'godot-dev',
+      'godot-cli',
       'engine',
       'run',
       '--',
       '-s',
     ]),
   ).toThrow(
-    'Unexpected positional arguments for network run: godot-dev engine run. Its own arguments go after --; under job start, after a second --: job start "network run" -- -- ARGS.',
+    'Unexpected positional arguments for network run: godot-cli engine run. Its own arguments go after --; under job start, after a second --: job start "network run" -- -- ARGS.',
   )
 })
 it('job start given an unquoted operation says to quote it', () => {
@@ -123,9 +123,9 @@ it("job start forwards the operation's own command line after --", () => {
     input: { names: ['burrowing'], repeat: 2, forward: ['--skip-to', 'night'] },
   }
   expect(jobRequest(parsed.operation, parsed.input, parsed.forward)).toEqual(expected)
-  // A pasted godot-dev command after -- is refused, written out in job start's one form.
+  // A pasted godot-cli command after -- is refused, written out in job start's one form.
   expect(() =>
-    jobRequest(undefined, {}, ['godot-dev', 'scenario', 'run', 'burrowing', '--repeat', '2']),
+    jobRequest(undefined, {}, ['godot-cli', 'scenario', 'run', 'burrowing', '--repeat', '2']),
   ).toThrow('job start "scenario run" -- burrowing --repeat 2')
   // The input object still works alone, and forwarded flags win over it.
   expect(jobRequest('verify', { noGodot: true }, [])).toEqual({

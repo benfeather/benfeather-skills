@@ -1,6 +1,6 @@
 extends SceneTree
 ## Writes an override.cfg, at the path given after `--`, that raises every GDScript warning the
-## project leaves at Warn to Error. godot-dev verify uses it so the type check fails on warnings.
+## project leaves at Warn to Error. godot-cli verify uses it so the type check fails on warnings.
 
 const WARNINGS_PREFIX := "debug/gdscript/warnings/"
 const LEVEL_WARN := 1

@@ -45,7 +45,7 @@ inNamespace(
       expect(error?.message).toContain('at: run_seed (res://sweep_error.gd:12)')
       // The error is charged to the seed the shard was playing, which replays alone.
       expect(error?.message).toMatch(/^3 of 4 seeds passed; FAIL seed 1;/u)
-      expect(error?.message).toContain('replay: godot-dev seed sweep 1 1 --script sweep_error.gd')
+      expect(error?.message).toContain('replay: godot-cli seed sweep 1 1 --script sweep_error.gd')
     } finally {
       restoreEnv('GODOT', before)
     }

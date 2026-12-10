@@ -4,12 +4,12 @@ extends SceneTree
 ## it, then `Fails bare: <path>` for each that can't be instanced. A `-s` test compiles everything
 ## it names before the autoloads exist, so a class it reaches that names an autoload or a class
 ## leading to one fails it with `Identifier not found: <Autoload>`, which
-## `godot-dev check types`, registering the autoloads, passes. Each script loads deep, ignoring the
+## `godot-cli check types`, registering the autoloads, passes. Each script loads deep, ignoring the
 ## cache, as a plain load() compiles the scripts it names only as far as their interfaces and
-## misses those errors. `godot-dev check bare-load` runs it and reads its output, as the gate's
+## misses those errors. `godot-cli check bare-load` runs it and reads its output, as the gate's
 ## bare_load step does.
 ##
-##   godot-dev check bare-load [res://tests/scenarios/scenario.gd...]
+##   godot-cli check bare-load [res://tests/scenarios/scenario.gd...]
 
 
 func _init() -> void:

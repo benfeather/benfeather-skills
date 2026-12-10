@@ -1,7 +1,7 @@
 extends "case.gd"
 ## shader_pins.gd, which drops the uniform defaults Godot pins when it saves a ShaderMaterial.
 
-const GodotDevShaderPins := preload("res://addons/godot_dev_mcp/shader_pins.gd")
+const GodotCliShaderPins := preload("res://addons/godot_cli_mcp/shader_pins.gd")
 const TINT := "shader_parameter/tint"
 
 
@@ -28,10 +28,10 @@ func test_a_resave_drops_only_the_defaults_godot_pinned() -> void:
 	}
 	var sections := {
 		"ShaderMaterial_ab12c": {"was": "1", "defaults": zeros},
-		GodotDevShaderPins.MAIN: {"was": GodotDevShaderPins.MAIN, "defaults": defaults},
+		GodotCliShaderPins.MAIN: {"was": GodotCliShaderPins.MAIN, "defaults": defaults},
 	}
 	var asked := {TINT: Color(1, 0, 0, 1), "shader_parameter/puddles": null}
-	var stripped := GodotDevShaderPins.strip(before, after, sections, asked)
+	var stripped := GodotCliShaderPins.strip(before, after, sections, asked)
 	var expected := '[sub_resource type="ShaderMaterial" id="ShaderMaterial_ab12c"]\n'
 	expected += "shader_parameter/x = 0.0\nshader_parameter/z = 2.0\n\n"
 	expected += "[resource]\nshader_parameter/held = 0.0\n"

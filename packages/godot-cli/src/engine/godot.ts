@@ -52,7 +52,7 @@ export function engineProject(ctx: Context, name = 'project'): string {
   let pinned: boolean
   try {
     pinned = fillPinned(root, { checkout: ctx.ws.root, env: ctx.env }, (message) => {
-      process.stderr.write(`godot-dev: warning: ${message}\n`)
+      process.stderr.write(`godot-cli: warning: ${message}\n`)
     })
   } catch (error) {
     // A refused source leaves no half-filled project behind in the job.
@@ -65,7 +65,7 @@ export function engineProject(ctx: Context, name = 'project'): string {
       const target = join(root, entry)
       if (!existsSync(target)) symlinkSync(join(ctx.ws.root, entry), target)
     }
-  symlinkSync(helperRoot, join(root, 'godot_dev_tools'))
+  symlinkSync(helperRoot, join(root, 'godot_cli_tools'))
   writeFileSync(
     join(root, 'project.godot'),
     isolatedSettings(readFileSync(join(ctx.ws.root, 'project.godot'), 'utf8')),

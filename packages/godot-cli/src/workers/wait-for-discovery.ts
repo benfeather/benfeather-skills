@@ -2,7 +2,7 @@
 // its 8 s startup deadline, the server takes calls while discovery still runs, and a config reload
 // drops every extension tool until it ends (about 11.5 s after launch), so a session whose first
 // call is an extension tool gets "Tool X not found". Remove this, and its use in mcp.ts's relay,
-// when godot-dev's pin of @npgamedev/godot-mcp-server moves to a release with the fix (PR #82).
+// when godot-cli's pin of @npgamedev/godot-mcp-server moves to a release with the fix (PR #82).
 import { setTimeout } from 'node:timers/promises'
 
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'

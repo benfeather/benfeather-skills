@@ -1,9 +1,9 @@
 extends "case.gd"
-## godot_dev_editor.set_property's check, which reads a struct property's Godot literal before the
+## godot_cli_editor.set_property's check, which reads a struct property's Godot literal before the
 ## toolkit's node.set_property sets it, and refuses what that would set as a zero, in single and
 ## batch mode alike (#442), with the toolkit's own readers.
 
-const GodotDevNodeSet := preload("res://addons/godot_dev_mcp/node_set.gd")
+const GodotCliNodeSet := preload("res://addons/godot_cli_mcp/node_set.gd")
 const COERCE := preload("res://addons/godot_mcp_toolkit/contract/coerce.gd")
 const SET_CHECK := preload("res://addons/godot_mcp_toolkit/contract/property_set_check.gd")
 const SIZE := Vector3(2.3, 2.2, 1.08)
@@ -41,7 +41,7 @@ func test_a_misfit_is_refused_with_the_toolkits_own_message_in_both_modes() -> v
 	for misfit: Array in [["shape:size", "big"], ["shape:size", 4], ["position", "Vector2(1, 2)"]]:
 		var path := "Area/Shape" if misfit[0] == "shape:size" else "Screen"
 		var entry := {"node_path": path, "property": misfit[0], "value": misfit[1]}
-		var before: Variant = GodotDevNodeSet.held(_scene().get_node(path), misfit[0])
+		var before: Variant = GodotCliNodeSet.held(_scene().get_node(path), misfit[0])
 		var said: String = (
 			SET_CHECK.describe_set_drop(before, before, misfit[1], misfit[0])["error"]
 		)
@@ -86,13 +86,13 @@ func test_the_check_sets_nothing() -> void:
 
 ## The check's verdict on params, against the test scene.
 func _checked(params: Dictionary) -> Dictionary:
-	var readers := GodotDevNodeSet.GodotDevSetReaders.new(
+	var readers := GodotCliNodeSet.GodotCliSetReaders.new(
 		Callable(COERCE, &"coerce_value"),
 		Callable(COERCE, &"serialize_value"),
 		Callable(SET_CHECK, &"describe_set_drop"),
 		func(path: String) -> String: return path,
 	)
-	return GodotDevNodeSet.checked(_scene(), params, readers)
+	return GodotCliNodeSet.checked(_scene(), params, readers)
 
 
 ## A scene with a moved Node3D, a box shape and a light, made once per test.

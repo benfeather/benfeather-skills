@@ -69,7 +69,7 @@ function releaseServer(f: Readonly<Fakes>): string {
 }
 
 function addonCall(root: string, f: Readonly<Fakes>) {
-  const env = f.env({ GODOT_DEV_MCP_RELEASES: releaseServer(f) })
+  const env = f.env({ GODOT_CLI_MCP_RELEASES: releaseServer(f) })
   return (version?: string) =>
     inProcess(root, 'mcp addon', version === undefined ? {} : { version }, env)
 }
@@ -102,7 +102,7 @@ it.skipIf(Bun.which('python3') === null)(
 )
 
 it.skipIf(Bun.which('python3') === null)(
-  "mcp addon without a version installs the release of godot-dev's own server",
+  "mcp addon without a version installs the release of godot-cli's own server",
   async () => {
     const { root, f } = project()
     const version = serverVersion()
@@ -166,7 +166,7 @@ withProcfs(
       root,
       'mcp addon',
       { extensionOnly: true },
-      f.env({ GODOT_DEV_MCP_RELEASES: releaseServer(f) }),
+      f.env({ GODOT_CLI_MCP_RELEASES: releaseServer(f) }),
     )
     expect(result.error).toBeNull()
     expect(result.data).toHaveProperty(

@@ -1,4 +1,4 @@
-// A godot-dev engine launch under engine.memoryFloorGB waits for it holding no engine slots, and once
+// A godot-cli engine launch under engine.memoryFloorGB waits for it holding no engine slots, and once
 // its slots are granted checks the floor again, giving up rather than wait holding them. Its
 // admission counts every wait, so a run's time leaves them out.
 import {
@@ -21,14 +21,14 @@ let project: ReturnType<typeof fixture>
 let floorBefore: string | undefined
 beforeEach(() => {
   project = fixture()
-  floorBefore = process.env['GODOT_DEV_MEMORY_FLOOR_GB']
-  process.env['GODOT_DEV_MEMORY_FLOOR_GB'] = '4'
+  floorBefore = process.env['GODOT_CLI_MEMORY_FLOOR_GB']
+  process.env['GODOT_CLI_MEMORY_FLOOR_GB'] = '4'
   process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '64'
 })
 afterEach(() => {
   delete process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB']
-  if (floorBefore === undefined) delete process.env['GODOT_DEV_MEMORY_FLOOR_GB']
-  else process.env['GODOT_DEV_MEMORY_FLOOR_GB'] = floorBefore
+  if (floorBefore === undefined) delete process.env['GODOT_CLI_MEMORY_FLOOR_GB']
+  else process.env['GODOT_CLI_MEMORY_FLOOR_GB'] = floorBefore
   project.close()
 })
 
@@ -53,7 +53,7 @@ function scriptedMachine(readings: readonly number[], onSleep: () => void = () =
   return { machine, slept: () => now }
 }
 
-/** Admits one headless godot-dev engine on `machine`, running `launch` inside. */
+/** Admits one headless godot-cli engine on `machine`, running `launch` inside. */
 function launchOn<T>(machine: Machine, launch: (waitedMs: number) => Promise<T>): Promise<T> {
   const { ws } = project
   return admit(
@@ -86,12 +86,12 @@ it("a launch that queues for its memory claim counts that wait in its admission'
   const pool = memoryPool()
   const whole = { claimBytes: pool.size, limitBytes: pool.size, setting: 'engine.memoryGB' }
   // The holder's own launch reads this machine's memory, not the scripted one: no floor for it
-  process.env['GODOT_DEV_MEMORY_FLOOR_GB'] = '0'
+  process.env['GODOT_CLI_MEMORY_FLOOR_GB'] = '0'
   const holder = await holdAdmission(project.ws, {
     operation: 'scenario run',
     engines: [{ render: 'headless', memory: whole }],
   })
-  process.env['GODOT_DEV_MEMORY_FLOOR_GB'] = '4'
+  process.env['GODOT_CLI_MEMORY_FLOOR_GB'] = '4'
   const { machine } = scriptedMachine([8])
   const launch = launchOn(machine, (waitedMs) => Promise.resolve(waitedMs))
   await poll(() => poolStatus(memoryPool()).waiting.length > 0, 5000)

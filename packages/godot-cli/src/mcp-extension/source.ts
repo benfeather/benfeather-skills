@@ -5,13 +5,13 @@ import { normaliseExtension } from './normalise-extension.ts'
 
 /**
  * How a project's copy of one shipped script matches it, before the bundle's version is weighed: a
- * stamped copy is one godot-dev wrote with a valid trailer and another body, a legacy copy is a
+ * stamped copy is one godot-cli wrote with a valid trailer and another body, a legacy copy is a
  * frozen pre-trailer release (always older), and an edited one has a broken trailer or neither a
  * trailer nor a known hash: only a hand can have made it.
  */
 export type ExtensionMatch = 'absent' | 'current' | 'stamped' | 'legacy' | 'edited'
 
-const trailer = '# godot-dev-sha256: '
+const trailer = '# godot-cli-sha256: '
 const hash = (body: Buffer) => createHash('sha256').update(body).digest('hex')
 
 /**

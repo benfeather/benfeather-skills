@@ -50,7 +50,7 @@ export function resolveCall<T extends Callable>(
   const operation = operations.get(name)
   if (!operation)
     throw withNameHint(
-      new ToolError('UNKNOWN_OPERATION', `No operation ${name}. Use godot-dev help.`),
+      new ToolError('UNKNOWN_OPERATION', `No operation ${name}. Use godot-cli help.`),
       name,
       operations.keys(),
     )

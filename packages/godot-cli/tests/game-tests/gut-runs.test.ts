@@ -47,7 +47,7 @@ inNamespace(
     // A pass names its job and the log holding the tests' print() lines.
     const text = renderResult(named, f.ws.root)
     expect(text).toContain(`job: ${defined(named.jobId)}`)
-    expect(text).toMatch(/^log: \.tmp\/godot-dev\/jobs\/.+\/gut\.log$/mu)
+    expect(text).toMatch(/^log: \.tmp\/godot-cli\/jobs\/.+\/gut\.log$/mu)
     // With no names, every *_test.gd under tests/, in the order of their paths.
     const g = withEngine({
       'addons/gut/gut_cmdln.gd': 'extends SceneTree\n',
@@ -87,7 +87,7 @@ inNamespace(
   async () => {
     const f = withEngine({})
     const tests = { command: ['echo', 'names:', '{names}'] }
-    f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', tests }))
+    f.write('godot-cli.json', JSON.stringify({ version: 1, devShell: 'none', tests }))
     const run = await execute('test', { names: ['tests/net', 'rig'] }, f.ws.root)
     expect(readFileSync((run.data as { log: string }).log, 'utf8')).toContain(
       'names: tests/net rig',
@@ -102,7 +102,7 @@ inNamespace(
     const f = withEngine({})
     process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '0.5'
     const tests = { command: ['true'] }
-    f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', tests }))
+    f.write('godot-cli.json', JSON.stringify({ version: 1, devShell: 'none', tests }))
     const run = await execute('test', {}, f.ws.root)
     expect(run.error).toBeNull()
     expect(run.data).toMatchObject({
@@ -118,7 +118,7 @@ inNamespace(
     const f = withEngine({})
     process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '0.5'
     const tests = { command: ['false'] }
-    f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', tests }))
+    f.write('godot-cli.json', JSON.stringify({ version: 1, devShell: 'none', tests }))
     const run = await execute('test', {}, f.ws.root)
     expect(run.error?.code).toBe('PROCESS_FAILED')
     expect(renderResult(run, f.ws.root)).toMatch(/more than the pool/u)

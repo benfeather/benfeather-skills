@@ -91,7 +91,7 @@ async function runFormatter(
     })
 
   const full = [...command, ...widthArgs(fullWidth)]
-  const directory = mkdtempSync(join(tmpdir(), 'godot-dev-format-'))
+  const directory = mkdtempSync(join(tmpdir(), 'godot-cli-format-'))
   const output = join(directory, 'preview.gd')
   try {
     const batchesFor: WidthBatches = async (files) => {

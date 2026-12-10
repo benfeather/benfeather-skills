@@ -45,8 +45,8 @@ export function drawnProject(): ReturnType<typeof fixture> {
   setEnv({
     GODOT: fakeEngine(f.ws.root),
     PATH: `${bin}:${process.env['PATH'] ?? ''}`,
-    GODOT_DEV_VULKAN_SOFTWARE: join(bin, 'lvp.json'),
-    GODOT_DEV_VULKAN_GPU: join(bin, 'lvp.json'),
+    GODOT_CLI_VULKAN_SOFTWARE: join(bin, 'lvp.json'),
+    GODOT_CLI_VULKAN_GPU: join(bin, 'lvp.json'),
   })
   return f
 }

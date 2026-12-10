@@ -73,6 +73,6 @@ export function soloCheckout(
   )
   chmodSync(engine, 0o755)
   process.env['GODOT'] = engine
-  process.env['GODOT_DEV_VULKAN_GPU'] = join(f.ws.root, '.tmp/nvidia.json')
+  process.env['GODOT_CLI_VULKAN_GPU'] = join(f.ws.root, '.tmp/nvidia.json')
   return f
 }

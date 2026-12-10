@@ -84,7 +84,7 @@ it('a sweep is never named, by its covers or by what it loads: it is listed apar
 
 it('a file every scenario loads selects smoke and the recipes covering that file', async () => {
   const f = setup({
-    'godot-dev.json': JSON.stringify({
+    'godot-cli.json': JSON.stringify({
       version: 1,
       devShell: 'none',
       scenarios: {

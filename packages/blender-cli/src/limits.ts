@@ -1,5 +1,5 @@
 // What a Blender run may take of the machine: a slot of its repository's engine pool (the one
-// godot-dev's runs take), a memory claim and limit, and the memory the machine must have free to
+// godot-cli's runs take), a memory claim and limit, and the memory the machine must have free to
 // start one; and the caller blender-cli admits its runs as.
 
 import {
@@ -52,7 +52,7 @@ function gbSetting(env: Env, name: string, fallback: number): number {
 }
 
 /**
- * The repository's engine slot pool: the folder godot-dev's runs take slots of, sized by the
+ * The repository's engine slot pool: the folder godot-cli's runs take slots of, sized by the
  * machine's slots limit (engine-runtime's config), else half the cores.
  * @param ws - The checkout, whose repository keys the pool.
  * @returns The pool.

@@ -149,7 +149,7 @@ it('a merge being committed reaches everything', () => {
   writeFileSync(join(f.ws.root, '.git/MERGE_HEAD'), `${git(f.ws.root, ['rev-parse', 'HEAD'])}\n`)
   expect(summary(reachOf(f.ws, setOf(f)))).toMatch(/^everything: .*merge/u)
   // The pre-merge-commit hook runs before git writes MERGE_HEAD, so it signals the merge itself.
-  vi.stubEnv('GODOT_DEV_CONCLUDING_MERGE', '1')
+  vi.stubEnv('GODOT_CLI_CONCLUDING_MERGE', '1')
   const hooked = reachAfter({ write: body })
   vi.unstubAllEnvs()
   expect(summary(hooked)).toMatch(/^everything: .*merge/u)

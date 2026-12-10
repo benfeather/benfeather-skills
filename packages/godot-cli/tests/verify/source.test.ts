@@ -24,7 +24,7 @@ it("the gate's policy steps follow the profile", async () => {
 it('a profile without the name and scenario policies runs the profile, links and assets steps alone', () => {
   const f = fixture()
   fixtures.push(f)
-  f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none' }))
+  f.write('godot-cli.json', JSON.stringify({ version: 1, devShell: 'none' }))
   const ctx = { ws: f.ws, env: process.env, signal: new AbortController().signal }
   expect(policySteps(ctx).map((s) => s.name)).toEqual(['profile', 'links', 'assets'])
 })
@@ -36,7 +36,7 @@ it.each([
 ])('the gate honours policy overrides $policies', ({ policies, expected }) => {
   const f = fixture()
   fixtures.push(f)
-  f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', policies }))
+  f.write('godot-cli.json', JSON.stringify({ version: 1, devShell: 'none', policies }))
   const ctx = { ws: f.ws, env: process.env, signal: new AbortController().signal }
   const steps = policySteps(ctx)
   expect(steps.map((step) => step.name)).toEqual(expected)

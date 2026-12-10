@@ -1,15 +1,15 @@
 @tool
-class_name GodotDevMcpExtension
+class_name GodotCliMcpExtension
 extends MCPToolkitExtension
-## godot-dev's tools for the godot-mcp-toolkit editor bridge. godot-dev copies this file into a project
-## as addons/godot_dev_mcp/godot_dev_mcp_extension.gd; the toolkit discovers it by its base class.
+## godot-cli's tools for the godot-mcp-toolkit editor bridge. godot-cli copies this file into a project
+## as addons/godot_cli_mcp/godot_cli_mcp_extension.gd; the toolkit discovers it by its base class.
 ##
-## godot_dev_editor.replace_instance makes an instanced node in the edited scene instance another scene, as
+## godot_cli_editor.replace_instance makes an instanced node in the edited scene instance another scene, as
 ## the editor's Replace with Branch Scene does, keeping what the new scene can take: name, index,
 ## owner, groups, the instance root's transform, property overrides and editable children at paths
 ## the new scene also has, children added under the instance, and persistent signal connections.
 ## It leaves the scene unsaved: an await here would be cancelled when the toolkit's extension watcher
-## reloads this script during a save, so godot-dev saves with editor_save_scene next.
+## reloads this script during a save, so godot-cli saves with editor_save_scene next.
 
 const _TRANSFORM_PROPERTIES: Array[StringName] = [
 	&"transform", &"position", &"rotation", &"scale", &"skew", &"size",
@@ -29,7 +29,7 @@ func register(registry: MCPToolkitCommandRegistry, _server: Node) -> void:
 		},
 		"required": ["scene", "node_path", "new_scene"],
 	}).mark_destructive().with_timeout_ms(120_000)
-	registry.add("godot_dev_editor.replace_instance", _replace_instance, options)
+	registry.add("godot_cli_editor.replace_instance", _replace_instance, options)
 
 
 func _replace_instance(params: Dictionary) -> Dictionary:

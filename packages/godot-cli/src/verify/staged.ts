@@ -8,7 +8,7 @@ import { touchedPaths } from '../core/touched-paths.ts'
 
 // The files that pick the GDScript formatter's and linter's rules or version: the profile naming
 // their commands, gdlint's config and the flake whose dev shell provides them.
-const formatRuleFile = /(?:^|\/)(?:\.?gdlintrc|flake\.(?:nix|lock))$|^godot-dev\.json$/u
+const formatRuleFile = /(?:^|\/)(?:\.?gdlintrc|flake\.(?:nix|lock))$|^godot-cli\.json$/u
 
 /**
  * The paths changes name: with `kept`, those a commit adds or changes (a rename's new path); else

@@ -38,7 +38,7 @@ function withTests() {
   const engine = loggedEngine(r.f.dir)
   const env = {
     GODOT: engine.path,
-    REAL_GODOT_DEV: `${process.execPath} ${join(toolRoot, 'src/cli.ts')}`,
+    REAL_GODOT_CLI: `${process.execPath} ${join(toolRoot, 'src/cli.ts')}`,
   }
   return { r, env, gutRuns: engine.gutRuns }
 }
@@ -97,7 +97,7 @@ inNamespace(
     const { r, env, gutRuns } = withTests()
     commit(r.wt, 'game/net.gd', 'extends Node\nvar peers := 0\n')
     const other = loggedEngine(join(r.f.dir, 'other-engine'))
-    // godot-dev in the worktree loads its .env, which git ignores there: the engine comes from it
+    // godot-cli in the worktree loads its .env, which git ignores there: the engine comes from it
     // alone, as the merge's own environment names none.
     writeFileSync(join(r.root, '.git/info/exclude'), '.env\n')
     const held = (dotenv: string) => {

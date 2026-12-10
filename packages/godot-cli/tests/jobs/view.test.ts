@@ -78,10 +78,10 @@ it('job inspect summarises a busy job’s children and artifacts within a bounde
 
 it('job inspect links a failed nested CLI job to the log it wrote', async () => {
   const f = fixture({
-    'godot-dev.json': JSON.stringify({ devShell: 'none', extensions: ['nested.ts'] }),
+    'godot-cli.json': JSON.stringify({ devShell: 'none', extensions: ['nested.ts'] }),
     'nested.ts': `import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { define, run, z } from 'godot-dev'
+import { define, run, z } from 'godot-cli'
 
 define({
   name: 'fixture parent',

@@ -1,4 +1,4 @@
-// Whether the text route sees an editor on the checkout: godot-dev's own launch counts while its
+// Whether the text route sees an editor on the checkout: godot-cli's own launch counts while its
 // process lives.
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -16,7 +16,7 @@ afterEach(() => {
   for (const close of cleanup.splice(0)) close()
 })
 
-/** A checkout with godot-dev's editor launch recorded on this test's pid, under `identity`. */
+/** A checkout with godot-cli's editor launch recorded on this test's pid, under `identity`. */
 function launched(identity: string): Workspace {
   const f = fixture()
   cleanup.push(f.close)
@@ -32,7 +32,7 @@ function launched(identity: string): Workspace {
   return f.ws
 }
 
-it("counts godot-dev's editor launch while its process lives", () => {
+it("counts godot-cli's editor launch while its process lives", () => {
   expect(editorOpen(launched(processIdentity(process.pid)))).toBe(true)
 })
 

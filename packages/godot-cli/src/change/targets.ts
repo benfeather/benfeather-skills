@@ -1,4 +1,4 @@
-// The target sets godot-dev's own operations select by change: tests, check scenarios, scripts.
+// The target sets godot-cli's own operations select by change: tests, check scenarios, scripts.
 
 import { files } from '@benfeather-skills/engine-runtime'
 
@@ -77,5 +77,5 @@ const scripts: Targets<string> = {
   },
 }
 
-/** The targets godot-dev's own operations select by change. */
+/** The targets godot-cli's own operations select by change. */
 export const targets = { tests, checkScenarios, scripts } as const

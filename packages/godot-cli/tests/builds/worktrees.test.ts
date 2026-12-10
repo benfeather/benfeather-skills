@@ -89,7 +89,7 @@ inNamespace("worktree add installs the project's packages as setup does", async 
     'bun.lock': '{}',
     'tsconfig.json': '{}',
     'src/a.ts': '',
-    'godot-dev.json': JSON.stringify({
+    'godot-cli.json': JSON.stringify({
       version: 1,
       devShell: 'none',
     }),

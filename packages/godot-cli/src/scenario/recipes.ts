@@ -72,7 +72,7 @@ export const recipeSchema = z
       .boolean()
       .optional()
       .describe(
-        "The scenario is a sweep, not a check: a human-judged tuning sweep, shot set or performance measurement, whose verdict is read by eye or from its numbers, not from its tally. scenario affected and merge never pick one, by its covers or by what it loads; it plays only by name, and the check budget (scenarios.checkBudget) doesn't hold it. Its covers name what it shoots or measures, which scenario affected lists apart under sweeps. Default false: a check. (Not godot-dev seed sweep's seed sweeps.)",
+        "The scenario is a sweep, not a check: a human-judged tuning sweep, shot set or performance measurement, whose verdict is read by eye or from its numbers, not from its tally. scenario affected and merge never pick one, by its covers or by what it loads; it plays only by name, and the check budget (scenarios.checkBudget) doesn't hold it. Its covers name what it shoots or measures, which scenario affected lists apart under sweeps. Default false: a check. (Not godot-cli seed sweep's seed sweeps.)",
       ),
     timed: z
       .boolean()
@@ -92,7 +92,7 @@ export const recipeSchema = z
       .positive()
       .optional()
       .describe(
-        "The resident memory in GB each of its copies may hold, in place of the profile's engine.memoryGB, for a scenario that needs more: a drawn whole level holds Vulkan's shader cache in host RAM. Past it the run fails MEMORY_LIMIT; GODOT_DEV_MEMORY_GB still overrides it for one run. Default: engine.memoryGB.",
+        "The resident memory in GB each of its copies may hold, in place of the profile's engine.memoryGB, for a scenario that needs more: a drawn whole level holds Vulkan's shader cache in host RAM. Past it the run fails MEMORY_LIMIT; GODOT_CLI_MEMORY_GB still overrides it for one run. Default: engine.memoryGB.",
       ),
     realTime: z
       .boolean()

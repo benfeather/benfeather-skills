@@ -78,7 +78,7 @@ inNamespace(
   async () => {
     const { f } = withTests()
     const run = await execute('test', { names: ['fail'] }, f.ws.root)
-    expect(run.error?.message).toContain('godot-dev test fail_test --test test_breaks')
+    expect(run.error?.message).toContain('godot-cli test fail_test --test test_breaks')
   },
   60_000,
 )
@@ -86,7 +86,7 @@ inNamespace(
 it("--test is refused beside the profile's tests.command, which runs its own tests", async () => {
   const { f } = withTests()
   const tests = { command: ['echo', '{names}'] }
-  f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', tests }))
+  f.write('godot-cli.json', JSON.stringify({ version: 1, devShell: 'none', tests }))
   const run = await execute('test', { test: 'test_one' }, f.ws.root)
   expect(run.error?.code).toBe('INVALID_ARGUMENT')
   expect(run.error?.message).toContain('tests.command')

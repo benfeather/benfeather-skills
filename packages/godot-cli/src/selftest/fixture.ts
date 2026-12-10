@@ -1,4 +1,4 @@
-// The fixture project godot-dev's selftest builds: its files, GUT's tests and the broken scripts.
+// The fixture project godot-cli's selftest builds: its files, GUT's tests and the broken scripts.
 import { cpSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
@@ -7,12 +7,12 @@ import { git } from '@benfeather-skills/engine-runtime'
 /** The fixture project: an autoload, a class reaching it, scenes, and -s scripts that misbehave. */
 const projectFiles: Readonly<Record<string, string>> = {
   '.gitignore': '.tmp/\n.godot/\n',
-  'godot-dev.json': `${JSON.stringify({ version: 1, devShell: 'none' }, null, 2)}\n`,
+  'godot-cli.json': `${JSON.stringify({ version: 1, devShell: 'none' }, null, 2)}\n`,
   'project.godot': `config_version=5
 
 [application]
 
-config/name="godot-dev selftest"
+config/name="godot-cli selftest"
 config/features=PackedStringArray("{version}")
 run/main_scene="res://main.tscn"
 
@@ -125,7 +125,7 @@ export function engineVersion(): string {
 /** Writes and commits the fixture project, with GUT and its tests when given GUT's folder. */
 export function build(root: string, gut: string | null): void {
   Bun.spawnSync(['git', 'init', '--quiet', root])
-  git(root, ['config', 'user.name', 'godot-dev selftest'])
+  git(root, ['config', 'user.name', 'godot-cli selftest'])
   git(root, ['config', 'user.email', 'selftest@example.test'])
   write(root, projectFiles, engineVersion())
   if (gut !== null) {

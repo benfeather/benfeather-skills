@@ -24,7 +24,7 @@ function shot(path: string, colour: string): void {
 it('the CLI waits for a failed sheet and ends its output with that failure', async () => {
   const repo = fixture({ 'project.godot': 'config_version=5\n' })
   cleanup.push(repo.close)
-  repo.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none' }))
+  repo.write('godot-cli.json', JSON.stringify({ version: 1, devShell: 'none' }))
   const home = process.cwd()
   process.chdir(repo.ws.root)
   const error = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -78,7 +78,7 @@ it.skipIf(!canCaption)(
   async () => {
     const repo = fixture({ 'project.godot': 'config_version=5\n' })
     cleanup.push(repo.close)
-    repo.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none' }))
+    repo.write('godot-cli.json', JSON.stringify({ version: 1, devShell: 'none' }))
     const root = repo.ws.root
     shot(join(root, '.tmp/a.png'), 'red')
     shot(join(root, '.tmp/b.png'), 'blue')

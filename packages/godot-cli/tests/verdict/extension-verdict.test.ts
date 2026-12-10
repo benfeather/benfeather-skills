@@ -1,5 +1,5 @@
-// A project's own operation reports its cases through godot-dev/extension and stands or fails on
-// their verdict, as godot-dev's own runs do.
+// A project's own operation reports its cases through godot-cli/extension and stands or fails on
+// their verdict, as godot-cli's own runs do.
 import { afterEach, expect, it } from 'vitest'
 
 import { execute, operations } from '../../src/core/operations.ts'

@@ -105,7 +105,7 @@ it('skips an X socket nothing listens on, as a killed Xvfb leaves', async () => 
 })
 
 withProcfs(
-  "skips an X display an Xvfb holds: godot-dev's private displays are never the desktop",
+  "skips an X display an Xvfb holds: godot-cli's private displays are never the desktop",
   async () => {
     const { root, runtime, xDir } = sockets([], ['X1', 'X5'])
     const xvfb = join(root, 'Xvfb')

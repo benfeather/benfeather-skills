@@ -4,14 +4,14 @@ extends RefCounted
 ## of the summed quaternion outer products), which, unlike averaged Euler angles, is sign- and
 ## wrap-safe.
 
-const GodotDevCommon := preload("res://godot_dev_tools/rig_common.gd")
-const GodotDevClipPose := preload("res://godot_dev_tools/clip_pose.gd")
+const GodotCliCommon := preload("res://godot_cli_tools/rig_common.gd")
+const GodotCliClipPose := preload("res://godot_cli_tools/clip_pose.gd")
 ## Power iterations for the mean's eigenvector; the start near the answer needs few.
 const MEAN_ITERATIONS := 32
 
 var _owned: Node
 var _skeleton: Skeleton3D
-var _poser: GodotDevClipPose
+var _poser: GodotCliClipPose
 var _bones: Array[int] = []
 var _frame := -1
 var _count: int
@@ -25,19 +25,19 @@ func _init(target: Object, job: Dictionary) -> void:
 	_skeleton = _only_skeleton(target)
 	var body := String(job.get("body", ""))
 	if _skeleton == null and not body.is_empty():
-		var loaded := GodotDevCommon.load_target(body)
+		var loaded := GodotCliCommon.load_target(body)
 		if loaded is Node:
 			_owned = loaded
 		_skeleton = _only_skeleton(loaded)
 	if _skeleton == null:
 		_error = "sampling needs exactly one Skeleton3D in the scene, else in --body"
 		return
-	_poser = GodotDevClipPose.new(_skeleton)
+	_poser = GodotCliClipPose.new(_skeleton)
 	_count = int(job.get("samples", 0))
 	_times.assign(job.get("times", []))
 	var filter := String(job.get("bone", ""))
 	for bone: int in _skeleton.get_bone_count():
-		if GodotDevCommon.matches_bone(_skeleton.get_bone_name(bone), filter):
+		if GodotCliCommon.matches_bone(_skeleton.get_bone_name(bone), filter):
 			_bones.append(bone)
 	var frame := String(job.get("frame", ""))
 	if not frame.is_empty():
@@ -126,9 +126,9 @@ static func _pose_report(rotation: Quaternion, origin: Vector3) -> Dictionary:
 			snappedf(rotation.z, 0.0001),
 			snappedf(rotation.w, 0.0001),
 		],
-		"degrees": GodotDevCommon.degrees(rotation),
-		"yAxis": GodotDevCommon.vector(Basis(rotation) * Vector3.UP),
-		"origin": GodotDevCommon.vector(origin),
+		"degrees": GodotCliCommon.degrees(rotation),
+		"yAxis": GodotCliCommon.vector(Basis(rotation) * Vector3.UP),
+		"origin": GodotCliCommon.vector(origin),
 	}
 
 
