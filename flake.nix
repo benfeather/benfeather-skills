@@ -58,7 +58,7 @@
             // lib.optionalAttrs stdenv.hostPlatform.isLinux {
               # Software runs draw with lavapipe (Mesa's Vulkan on the CPU), which a machine with
               # no /run/opengl-driver (CI's runner) lacks
-              GODOT_DEV_VULKAN_SOFTWARE = "${pkgs.mesa}/share/vulkan/icd.d/lvp_icd.${stdenv.hostPlatform.parsed.cpu.name}.json";
+              GODOT_CLI_VULKAN_SOFTWARE = "${pkgs.mesa}/share/vulkan/icd.d/lvp_icd.${stdenv.hostPlatform.parsed.cpu.name}.json";
             }
           );
         }

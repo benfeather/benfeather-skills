@@ -25,7 +25,7 @@ jobs:
     env:
       # The engine tests fail, rather than skip, where the shell lacks Godot, Xvfb, sway or a
       # network namespace
-      GODOT_DEV_ENGINE_TESTS: required
+      GODOT_CLI_ENGINE_TESTS: required
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

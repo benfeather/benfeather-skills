@@ -24,7 +24,7 @@ if [[ $(bun --version) != "$pinned" ]]; then
 fi
 
 files=(CONTACT_SHEET_FONT)
-[[ $(uname -s) == Linux ]] && files+=(GODOT_DEV_VULKAN_SOFTWARE)
+[[ $(uname -s) == Linux ]] && files+=(GODOT_CLI_VULKAN_SOFTWARE)
 for name in "${files[@]}"; do
   [[ -f ${!name:-} ]] && continue
   echo "dev-shell-check: $name names no file: '${!name:-}'" >&2
