@@ -2,8 +2,8 @@
 # land_test.sh: land.sh's refusals when bringing the base in fails, a conflict told apart from a
 # git hook refusing the merge or rebase, and the state each leaves the worktree in; and its wait for
 # the PR's CI on the pinned commit: passing, failing, pending past --ci-timeout, no checks at all,
-# and skipped with --no-ci; and the frozen install of each lockfile the base changed, before the
-# check. Offline: the remote is a local bare repository, a stub `gh` names another default branch
+# and skipped with --no-ci; the frozen install of each lockfile the base changed, before the
+# check; and the cleanup of a T3 Code worktree, outside the repository on a branch T3 named. Offline: the remote is a local bare repository, a stub `gh` names another default branch
 # and an open PR and serves each case's checks, a stub `sleep` returns at once, logging each wait,
 # and stub `bun`, `npm` and `pnpm` log each install and copy the lockfile into node_modules.
 #
@@ -60,18 +60,19 @@ export PATH="$tmp/bin:$PATH" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 failures=0 shown=''
 
-# A fresh repository in $tmp/$1: master and a task branch `task` in its own worktree ($wt), each
-# with a commit the other lacks, both changing file f when $2 is "conflict".
+# A fresh repository in $tmp/$1: master and a task branch ($branch, `task` unless $4 names one) in
+# its own worktree ($wt, $3 or beside the main checkout), each with a commit the other lacks, both
+# changing file f when $2 is "conflict".
 setup() {
   local dir=$tmp/$1 shared=other
   [[ $2 == conflict ]] && shared=f
   git init -q --bare "$dir/remote.git"
-  main=$dir/main wt=$dir/wt
+  main=$dir/main wt=${3:-$dir/wt} branch=${4:-task}
   git init -q -b master "$main"
   git -C "$main" remote add origin "$dir/remote.git"
   echo base >"$main/f" && echo node_modules/ >"$main/.gitignore"
   git -C "$main" add f .gitignore && git -C "$main" commit -qm base
-  git -C "$main" worktree add -q -b task "$wt"
+  git -C "$main" worktree add -q -b "$branch" "$wt"
   echo task >"$wt/$shared" && git -C "$wt" add . && git -C "$wt" commit -qm task
   echo master >"$main/f" && git -C "$main" commit -qam master
   git -C "$main" push -q -u origin master
@@ -118,14 +119,14 @@ hook() {
 
 # Lands the task branch, keeping what it printed in $out; land.sh must refuse.
 land_refuses() {
-  if out=$(cd "$main" && bash "$land" task --into master "$@" 2>&1); then
+  if out=$(cd "$main" && bash "$land" "$branch" --into master "$@" 2>&1); then
     fail "land.sh $* succeeded"
   fi
 }
 
 # Lands the task branch, keeping what it printed in $out; land.sh must land it, merged or rebased.
 lands() {
-  out=$(cd "$main" && bash "$land" task --into master "$@" 2>&1) || fail "land.sh $* refused"
+  out=$(cd "$main" && bash "$land" "$branch" --into master "$@" 2>&1) || fail "land.sh $* refused"
   grep -q '^landed ' <<<"$out" || fail "no landed line"
   ! git -C "$main" cherry "$(git -C "$remote" rev-parse master)" "$task_tip" | grep -q '^+' ||
     fail "the remote master lacks the task"
@@ -263,6 +264,17 @@ land_refuses --no-ci --check true
 expect_code INSTALL_FAILED
 expect_output 'lockfile is frozen'
 expect_unlanded
+
+# #125: T3 Code makes a worker's worktree outside the repository, unlocked, on a branch it names,
+# and the orchestrator lands it from the main checkout.
+case='T3 worktree outside the repository'
+setup t3 clean "$tmp/t3/worktrees/project/t3-1a2b" chore/t3-1a2b
+mkdir "$wt/node_modules" && touch "$wt/node_modules/.installed"
+lands --no-ci
+[[ ! -e $wt ]] || fail "the T3 worktree is still on disk"
+! git -C "$main" worktree list --porcelain | grep -qF "$wt" || fail "git still lists the T3 worktree"
+! git -C "$main" rev-parse -q --verify "refs/heads/$branch" >/dev/null || fail "the local branch is kept"
+[[ -z $(git -C "$remote" branch --list "$branch") ]] || fail "the remote branch is kept"
 
 ((failures == 0)) || exit 1
 echo "land_test: ok"
