@@ -36,6 +36,7 @@ const SCORECARD: Scorecard = {
       model: 'gpt-6.1-terra',
       effort: 'medium',
       grader: 'claude claude-sonnet-5-5',
+      stopped: null,
       conditions: [summary('none', 0.4), summary('mine', 0.6), summary('theirs', null)],
       verdicts: [
         { condition: 'mine', baseline: 'none', margin: 0.2, keep: true },

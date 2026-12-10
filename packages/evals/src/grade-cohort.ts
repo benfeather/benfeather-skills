@@ -2,7 +2,7 @@ import { graderInput } from './grader-input.ts'
 import type { Harness } from './harness.ts'
 import { inSequence } from './in-sequence.ts'
 import type { JudgeContext } from './judge.ts'
-import { graderLabel, judgePairs } from './judge-pairs.ts'
+import { type GraderStops, graderLabel, judgePairs } from './judge-pairs.ts'
 import type { JudgementLog } from './judgement-log.ts'
 import type { Fixture } from './load-fixture.ts'
 import type { StoredRun } from './read-runs.ts'
@@ -28,6 +28,8 @@ export interface CohortGrading {
   readonly labels: readonly string[]
   /** The fixture's judgement log, to resume from and record to. */
   readonly log: JudgementLog
+  /** The fixture's stopped graders, to skip and to add to. */
+  readonly stops: GraderStops
   readonly context: GradingContext
 }
 
@@ -50,7 +52,8 @@ function crossPairs(runs: readonly StoredRun[]): (readonly [StoredRun, StoredRun
 
 /**
  * Grades one cohort: replays the fixture's checks on each run's diff, then has the grader for
- * the cohort's harness judge every cross-condition pair of runs, blinded, in both orders.
+ * the cohort's harness judge every cross-condition pair of runs, blinded, in both orders. A
+ * stopped grader's pairs are skipped.
  *
  * @param runs - The cohort's runs.
  * @param grading - The fixture, labels and context.
@@ -58,7 +61,7 @@ function crossPairs(runs: readonly StoredRun[]): (readonly [StoredRun, StoredRun
  * @throws EvalsError `command-failed` when a run's diff does not apply.
  */
 export async function gradeCohort(runs: CohortRuns, grading: CohortGrading): Promise<Cohort> {
-  const { fixture, labels, log, context } = grading
+  const { fixture, labels, log, stops, context } = grading
   const { harness, model, effort } = runs[0].record
   const grader = context.graderFor(harness)
   const checked = await inSequence(runs, async (run) => ({
@@ -70,13 +73,14 @@ export async function gradeCohort(runs: CohortRuns, grading: CohortGrading): Pro
     b: b.id,
     input: graderInput(fixture, [a.diff, b.diff], labels),
   }))
-  const judgements = await judgePairs(pairs, { grader, log, context })
+  const judgements = await judgePairs(pairs, { grader, log, stops, context })
   const conditions = summarise(checked, judgements)
   return {
     harness,
     model,
     effort,
     grader: graderLabel(grader),
+    stopped: stops.get(graderLabel(grader)) ?? null,
     conditions,
     verdicts: keepVerdicts(conditions, fixture.keep),
     judgements,

@@ -36,7 +36,10 @@ Grades every run of the fixture under <runs>/<fixture>/: replays the fixture's
 checks on each run's diff, has the other provider's standard-tier model judge
 each cross-condition pair of runs blind, in both orders, and writes
 scorecard.json and scorecard.md there. Prints the scorecard. Refuses runs made
-under another rubric, keep rule, checks or check scripts. Needs the grader's credential.`
+under another rubric, keep rule, checks or check scripts. Needs the grader's credential.
+A grader that fails 3 judgements in a row, as on a usage limit, is stopped and its
+remaining judgements skipped; the other grader's cohorts are still graded, and the
+command exits 1. Rerun it later to ask only for the skipped and failed judgements.`
 
 /**
  * Checks a flag's value against its allowed values.
@@ -81,7 +84,7 @@ try {
     if (values.fixture === undefined || values.runs === undefined) {
       throw new UsageError('--fixture and --runs are required')
     }
-    const { report } = await gradeFixture(
+    const { scorecard, report } = await gradeFixture(
       await loadFixture(values.fixture, spawnExec),
       values.runs,
       {
@@ -93,6 +96,7 @@ try {
       },
     )
     console.log(report)
+    process.exitCode = scorecard.cohorts.some(({ stopped }) => stopped !== null) ? 1 : 0
   } else {
     if (positionals[0] !== 'run') throw new UsageError('the commands are run and scorecard')
     if (

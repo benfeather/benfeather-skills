@@ -1,5 +1,5 @@
 import type { Unreadable } from './judge.ts'
-import type { Cohort, ConditionSummary, KeepVerdict, Scorecard } from './scorecard.ts'
+import type { Cohort, ConditionSummary, KeepVerdict, Scorecard, Skipped } from './scorecard.ts'
 
 /** What a table shows for a value that does not apply. */
 const NONE = '–'
@@ -65,7 +65,7 @@ function verdictLine(verdict: KeepVerdict): string {
  * @returns Markdown.
  */
 function section(cohort: Cohort): string {
-  const count = (unreadable: Unreadable): number =>
+  const count = (unreadable: Unreadable | Skipped['unreadable']): number =>
     cohort.judgements.filter((each) => each.better === null && each.unreadable === unreadable)
       .length
   return [
@@ -76,7 +76,12 @@ function section(cohort: Cohort): string {
     ...cohort.conditions.map(row),
     '',
     ...cohort.verdicts.map(verdictLine),
-    `- ${cohort.judgements.length} pairwise judgements: ${count('failed')} failed (the grader gave no verdict), ${count('malformed')} malformed`,
+    `- ${cohort.judgements.length} pairwise judgements: ${count('failed')} failed (the grader gave no verdict), ${count('malformed')} malformed, ${count('skipped')} skipped`,
+    ...(cohort.stopped === null
+      ? []
+      : [
+          `- ${cohort.grader} stopped: ${cohort.stopped}. Rerun the scorecard once it is back to ask for the skipped judgements`,
+        ]),
   ].join('\n')
 }
 
