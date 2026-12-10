@@ -43,21 +43,17 @@ function relationOf(scripts: readonly Inspected[]): Relation {
 }
 
 function stateOf(match: Inspected['match'], relation: Relation): ExtensionState {
-  switch (match) {
-    case 'absent':
-    case 'current':
-    case 'edited':
-      return match
+  const states: Record<Inspected['match'], ExtensionState> = {
+    absent: 'absent',
+    current: 'current',
+    edited: 'edited',
     // Every pre-trailer release is in the frozen list, below every stamped one.
-    case 'legacy':
-      return 'older'
+    legacy: 'older',
     // A stamped copy with another body at the shipped version came from a newer godot-cli: the
     // extension's VERSION is bumped with every change to it.
-    case 'stamped':
-      return relation === 'behind' ? 'older' : 'newer'
-    default:
-      return match satisfies never
+    stamped: relation === 'behind' ? 'older' : 'newer',
   }
+  return states[match]
 }
 
 /**
