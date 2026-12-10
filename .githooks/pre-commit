@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# pre-commit: refuses a commit when oxfmt would reformat any file it stages, so `bun run fmt` holds
+# for every commit. It checks the staged contents, not the working tree, through a copy of the
+# index. scripts/install-hooks.sh (run by `bun install`) points git's core.hooksPath here.
+set -euo pipefail
+
+root=$(git rev-parse --show-toplevel)
+oxfmt=$root/node_modules/.bin/oxfmt
+staged=()
+while IFS= read -r -d '' path; do staged+=("$path"); done \
+  < <(git diff --cached --name-only --diff-filter=ACMR -z)
+((${#staged[@]})) || exit 0
+if [[ ! -x $oxfmt ]]; then
+  echo "pre-commit: $oxfmt is missing: run \`bun install\`, then commit again" >&2
+  exit 1
+fi
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+# The formatter's config and ignore files come from the index too, so the commit is judged whole.
+settings=()
+for file in .oxfmtrc.json .gitignore; do
+  if git cat-file -e ":$file" 2>/dev/null; then settings+=("$file"); fi
+done
+printf '%s\0' "${staged[@]}" "${settings[@]}" | git checkout-index -f -z --stdin --prefix="$tmp/"
+
+if ! unformatted=$(cd "$tmp" &&
+  "$oxfmt" --list-different --no-error-on-unmatched-pattern -- "${staged[@]}"); then
+  [[ -n $unformatted ]] || exit 1
+  {
+    echo "pre-commit: oxfmt would reformat these staged files:"
+    mapfile -t files <<<"$unformatted"
+    printf '  %s\n' "${files[@]}"
+    echo "Run \`bun run fmt:fix\`, \`git add\` them, and commit again."
+  } >&2
+  exit 1
+fi

@@ -11,13 +11,20 @@ export const SCORECARD_FILES = {
   report: 'scorecard.md',
 } as const
 
+/** A judgement not asked for, because its grader had stopped; a rerun asks for it. */
+export interface Skipped {
+  readonly better: null
+  readonly unreadable: 'skipped'
+  readonly reason: string
+}
+
 /** One pairwise verdict: run `a` shown as change A, run `b` as change B. */
 export type Judgement = {
   readonly a: string
   readonly b: string
   /** The grader's whole input, kept so anyone can check what it saw. */
   readonly input: string
-} & Verdict
+} & (Verdict | Skipped)
 
 /** One run's check results, in the fixture's order. */
 export interface RunChecks {
@@ -85,6 +92,11 @@ export interface Cohort {
   readonly effort: string
   /** The grader's harness and model. */
   readonly grader: string
+  /**
+   * Why the grader stopped, when it had by the end of this cohort; its judgements from then on
+   * are skipped. Null when it hadn't.
+   */
+  readonly stopped: string | null
   readonly conditions: readonly ConditionSummary[]
   readonly verdicts: readonly KeepVerdict[]
   readonly judgements: readonly Judgement[]

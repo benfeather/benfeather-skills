@@ -58,16 +58,17 @@ function labelsOf(runs: readonly StoredRun[]): string[] {
  * Runs are graded in cohorts of one harness, model and effort; within each, every run's checks
  * are replayed on its diff, and a grader from the other provider judges each cross-condition
  * pair of runs, blinded, in both orders. Each judgement goes to the fixture's judgement log as it
- * is made, and a rerun reuses those that didn't fail.
+ * is made, and a rerun reuses those that didn't fail. A grader that fails too many judgements
+ * in a row, as on a usage limit, is stopped: its cohorts' remaining judgements are skipped, and
+ * the other grader's cohorts are graded.
  *
  * @param fixture - The fixture as it stands.
  * @param runsDir - Where run folders go, one subfolder per fixture.
  * @param context - Commands, clock, parent environment and graders.
  * @returns The scorecard and its Markdown report.
  * @throws EvalsError `no-runs` when the fixture has none, `bad-run` when a run folder is
- *   malformed, `not-registered` when a run was made under another rubric, keep rule, checks or
- *   check scripts, and `grader-failed`, writing no scorecard, when a grader failed too many
- *   judgements in a row.
+ *   malformed, and `not-registered` when a run was made under another rubric, keep rule,
+ *   checks or check scripts.
  */
 export async function gradeFixture(
   fixture: Fixture,
@@ -83,12 +84,13 @@ export async function gradeFixture(
   const labels = labelsOf(runs)
   const registration = registrationOf(fixture)
   const log = await openJudgementLog(join(dir, JUDGEMENT_LOG_FILE), registration)
+  const stops = new Map<string, string>()
   const scorecard: Scorecard = {
     fixture: fixture.name,
     registration,
     keep: fixture.keep,
     cohorts: await inSequence(cohortsOf(runs), (cohort) =>
-      gradeCohort(cohort, { fixture, labels, log, context }),
+      gradeCohort(cohort, { fixture, labels, log, stops, context }),
     ),
   }
   const report = formatScorecard(scorecard)
