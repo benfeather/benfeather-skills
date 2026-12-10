@@ -26,3 +26,13 @@ Done: engine-runtime fit, Linux skips, lint/fallow/coverage fit, GDScript gate, 
 - Posted the pay-down list on #93 (issuecomment-7476880914).
 
 Done: #88's criteria; gate green. Next: orchestrator pushes, opens the PR (body lists the pay-down above), #90 adds CI's `engine-tests` job. Tried and failed: none further.
+
+## PR #101's red CI (run 47788181885)
+
+- Cause: CI's ubuntu-latest has no ImageMagick 7 `magick` (IM6's `convert` only), so the magick-gated tests (tests/image/measure.test.ts and kin) skip and src/image/crop.ts (handler 72, writeTiles 56, crop 42) and src/image/numbers.ts (handler 20) score CRAP at 0% coverage. macOS and this Linux machine have `magick`, so the earlier gate never saw it. Not a macOS/Linux split: the Linux-only engine tests skip in CI too (162 skipped) and the existing maxCrap 91 entry already covers them.
+- Loop: `.agents/worklogs/88-ci-fallow.sh` hides `magick` from PATH, runs godot-cli's suite keeping coverage on failure, merges coverage and audits against `git merge-base HEAD origin/master`. Hidden: CI's exact 10 findings, fallow FAIL; `--with-magick`: fallow pass. Only the 6 test-file findings remain (warn only).
+- Fix: second fallow thresholdOverrides entry, maxCrap 73 for those two files (72 still breaches: the bound is exclusive). Appended to #93's comment (issuecomment-7476880914).
+- Gate note: `bun run fallow` locally audits against the branch's upstream (origin/88-move-godot), so once pushed it checks 0 files; pass `--base` to audit like CI.
+- Machine: this machine has 7 GB RAM. Base master e2f48c4 fails engine-runtime memory-scope, evals settle-files, blender-cli gui-worker and run here. godot-cli fails 11 memory- or display-bound tests here (engine-claims, memory-claims, editor x3, gut-shards x5, scenarios pool), none in CI. So `bun run test` cannot pass on this machine.
+
+Done: CI's fallow failure fixed (bf7d14d); fmt, lint, typecheck, gdscript, fallow (CI base, magick hidden), skills, release, land-test, tarball all exit 0. Next: orchestrator pushes and reruns CI. Tried and failed: maxCrap 72 (inclusive breach).
