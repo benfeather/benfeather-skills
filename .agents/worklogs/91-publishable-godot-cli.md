@@ -8,3 +8,15 @@ On branch 91-publishable-godot-cli, from master e714c69. Prior art: #60 (blender
 - A worker entry must not be imported as a value by other src modules: with splitting its `import.meta.main` block would land in a shared chunk (never main) and, without splitting, in cli.js (always main). workers/scenario.ts was imported by scenario/iteration.ts for launchWork; launchWork moves out.
 - toolRoot: the nearest folder above the running module holding a package.json (src/** in the workspace, dist/** installed), not `import.meta.dirname/../..`, which a bundle breaks.
 - Extensions: node_modules/godot-cli in a project becomes a shim (package.json + index.ts re-exporting the running tool's extension entry by absolute path) in both staged and unstaged loads, replacing the symlink to toolRoot: the package's own exports can't name src/ in the workspace and dist/ installed at once.
+
+## Progress
+
+- Decision: the package becomes `@benfeather/godot-cli` 0.0.0 (was private `godot-cli` 1.0.0), so the root `gdscript` script filters the new name (root package.json, outside the owned files, as #60 did for blender).
+- Decision: dependencies keep only what runs as files from node_modules (`@npgamedev/godot-mcp-server`, spawned and imported by path; `oxfmt`, a native bin). The rest, engine-runtime included, are bundled, so they move to devDependencies.
+- Decision: `files` lists gd/_.gd, gd/_.gd.uid, gd/.gdignore, gd/mcp_extension and project.schema.json, so gd/tests never ships.
+- Decision: release.yml's PR trigger adds `packages/*/package.json`, so a PR that changes a package's published shape dry-runs the publish.
+- Decision: bundled extensions are the `extensions/<name>/index` entries in entryPoints; UNKNOWN_EXTENSION now names the shipped ones rather than a folder.
+- Known gap (for the orchestrator): installed from npm, dist/ has no .d.ts, so a project's extension type-checks only against the workspace source. Ticket asks nothing of types; a follow-up would emit bundled declarations.
+- Evidence: tarball test 6/6 in ~1.3 s (bin is dist/cli.js, every entry in dist/, doctor ok, gd/ and schema match the repo and `mcp addon --extension-only` installs from them, project extension + godot-cli/merge load, job through dist/workers/job.js passes, each worker entry runs its own main block). Red checks: splitting off fails the extension and job tests; re-importing workers/scenario.ts from iteration.ts fails the worker test.
+
+Done: entry points, shim, build, manifest, tarball test, README, release trigger (ef1559f). Next: full `bun run test` (running), fallow with --base, pack-release + npm publish --dry-run, then `bun run check`. Tried and failed: none.
