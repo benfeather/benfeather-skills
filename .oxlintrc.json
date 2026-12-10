@@ -47,19 +47,6 @@
         "unicorn/new-for-builtins": "off",
         "vitest/no-conditional-in-test": "off"
       }
-    },
-    {
-      "files": ["packages/godot-cli/**"],
-      "rules": {
-        "eslint/no-await-in-loop": "off",
-        "eslint/no-shadow": "off",
-        "import/no-unassigned-import": "off",
-        "jsdoc/require-param": "off",
-        "jsdoc/require-returns": "off",
-        "node/no-process-env": "off",
-        "oxc/no-map-spread": "off",
-        "typescript/no-unsafe-type-assertion": "off"
-      }
     }
   ],
   "jsPlugins": [
