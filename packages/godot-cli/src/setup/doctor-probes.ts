@@ -9,13 +9,25 @@ import { versionAtLeast } from '../core/environment.ts'
 import type { Context } from '../core/operations.ts'
 import { sheetFont } from '../image/sheet-font.ts'
 import { gateTools } from './gate-tools.ts'
+import { anyOf, installCommands } from './install.ts'
+
+/** A runtime's version against its floor, or why it gave none. */
+export type Runtime = Readonly<{
+  available: boolean
+  version?: string
+  reason?: string
+  required: string
+}>
+
+/** A binary doctor didn't find, and the commands that install it, each one enough alone. */
+export type Missing = Readonly<{ available: false; reason: string; install: readonly string[] }>
 
 /** Whether a runtime answers with a version at least the floor. */
 async function probeVersion(
   ctx: Context,
   command: readonly string[],
   floor: string,
-): Promise<unknown> {
+): Promise<Runtime> {
   try {
     const result = await run([...command], {
       cwd: ctx.ws.root,
@@ -34,22 +46,53 @@ async function probeVersion(
   }
 }
 
-/** Each runtime doctor needs, with its version against the floor, and each tool's presence. */
-export async function capabilities(ctx: Context): Promise<Record<string, unknown>> {
-  const found: Record<string, unknown> = {}
-  const checks: [string, string[], string][] = [
-    ['bun', [process.execPath, '--version'], '1.4.0'],
-    ['node', ['node', '--version'], '24.0.0'],
-    [
-      'godot',
-      [ctx.env['GODOT'] ?? config(ctx.ws).engine.executable, '--version'],
-      config(ctx.ws).engine.minimumVersion,
-    ],
-  ]
-  for (const [name, command, floor] of checks) found[name] = await probeVersion(ctx, command, floor)
-  Object.assign(found, await gateTools(ctx))
-  for (const name of ['unshare', 'ip', 'Xvfb', 'sway', 'magick', 'ffmpeg'])
-    found[name] = { available: Bun.which(name, { PATH: ctx.env['PATH'] ?? '' }) !== null }
+/**
+ * Godot as `GODOT`, else the profile's executable, names it, with its version against the floor;
+ * a missing one names the commands that install it on `platform`, in its reason too.
+ */
+function probeGodot(ctx: Context, platform: NodeJS.Platform): Promise<Runtime | Missing> {
+  const { executable, minimumVersion } = config(ctx.ws).engine
+  const godot = ctx.env['GODOT'] ?? executable
+  if (Bun.which(godot, { PATH: ctx.env['PATH'] ?? '', cwd: ctx.ws.root }) !== null)
+    return probeVersion(ctx, [godot, '--version'], minimumVersion)
+  const install = installCommands('godot', platform)
+  return Promise.resolve({
+    available: false,
+    reason: `No Godot executable ${godot}. Install it with ${anyOf(install)}.`,
+    required: `>=${minimumVersion}`,
+    install,
+  })
+}
+
+/** `found` as doctor reports it, with the commands that install `name` on `platform` when missing. */
+function hinted<T extends Readonly<{ available: boolean }>>(
+  name: string,
+  found: T,
+  platform: NodeJS.Platform,
+): T | (T & { install: readonly string[] }) {
+  const install = installCommands(name, platform)
+  return found.available || install.length === 0 ? found : { ...found, install }
+}
+
+/**
+ * Each runtime doctor needs, with its version against the floor, and each tool's presence; a
+ * missing binary godot-cli runs names the commands that install it on `platform`.
+ */
+export async function capabilities(
+  ctx: Context,
+  platform: NodeJS.Platform,
+): Promise<Record<string, unknown> & { godot: Runtime | Missing }> {
+  const found: Record<string, unknown> & { godot: Runtime | Missing } = {
+    bun: await probeVersion(ctx, [process.execPath, '--version'], '1.4.0'),
+    node: await probeVersion(ctx, ['node', '--version'], '24.0.0'),
+    godot: await probeGodot(ctx, platform),
+  }
+  for (const [name, tool] of Object.entries(await gateTools(ctx)))
+    found[name] = tool.from === 'PATH' ? hinted(name, tool, platform) : tool
+  for (const name of ['unshare', 'ip', 'Xvfb', 'sway', 'magick', 'ffmpeg']) {
+    const available = Bun.which(name, { PATH: ctx.env['PATH'] ?? '' }) !== null
+    found[name] = hinted(name, { available }, platform)
+  }
   const font = await sheetFont(ctx)
   found['sheetFont'] =
     font === null
