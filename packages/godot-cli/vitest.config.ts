@@ -6,7 +6,4 @@ export default packageConfig({
   setupFiles: ['tests/support/matchers.ts', 'tests/support/pools.ts'],
   // The tarball's own run (test:tarball) tests the packed package, not this checkout.
   exclude: ['tests/tarball.test.ts'],
-  // Floors at the suite's macOS figures as godot-cli moved here, its Linux-only tests skipped: #93
-  // raises them to 100%.
-  floors: { statements: 80, branches: 75, functions: 82, lines: 81 },
 })
