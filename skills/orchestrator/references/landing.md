@@ -1,16 +1,16 @@
 # Landing a task
 
-Land with [scripts/land.sh](../scripts/land.sh), from any checkout:
+Land with [scripts/land.sh](../scripts/land.sh), from any checkout, by the task's branch (T3's name for it):
 
 ```sh
-land.sh <task-slug> --into <base> --title <title> --body-file <file> --closes <n> --check '<command>'
+land.sh <branch> --into <base> --title <title> --body-file <file> --closes <n> --check '<command>'
 ```
 
 Write the body with the `pr` skill.
 
 ## What it does
 
-It brings the base into the branch in its worktree (`--rebase` to rebase instead) and pins the commit that comes of it and the base's tip, runs the frozen install of each lockfile the base changed, runs the check there on that commit, pushes the branch, opens its PR or reuses the open one (adding any missing `Closes #n`), waits for every check on the pinned commit to pass, pushes the pinned commit to the remote base leased on the tip it fetched, fast-forwards the base's checkout to it, closes the issues GitHub leaves open off the default branch, then removes the worktree and the branch, locally and on the remote.
+It finds the branch's worktree through `git worktree list`, which lists T3's under `~/.t3/worktrees/`. It brings the base into the branch there (`--rebase` to rebase instead) and pins the commit that comes of it and the base's tip, runs the frozen install of each lockfile the base changed, runs the check there on that commit, pushes the branch, opens its PR or reuses the open one (adding any missing `Closes #n`), waits for every check on the pinned commit to pass, pushes the pinned commit to the remote base leased on the tip it fetched, fast-forwards the base's checkout to it, closes the issues GitHub leaves open off the default branch, then removes the worktree and the branch, locally and on the remote.
 
 Work a worker commits after the pin is never pushed: during the check it refuses the landing, and after it the worktree and branch are kept.
 
@@ -32,6 +32,7 @@ Work a worker commits after the pin is never pushed: during the check it refuses
 
 Each refusal is a `land: <CODE>: <what to do>` line. Act on it, then run the script again; record a second race of the same landing as a blocker.
 
+- **NO_WORKTREE**: the branch has no checkout, as when T3 cleaned its worktree up before the landing. Check it out in a scratch one (`git worktree add <path> <branch>`), then land again.
 - **UNCHECKED_HEAD**: the branch or base moved during the check.
 - **TARGET_MOVED**, **BASE_PUSH_FAILED**: the base moved after the check.
 - **PR_CLOSED**: someone closed the PR (read just before the base push, so a PR closed during the push itself still lands).

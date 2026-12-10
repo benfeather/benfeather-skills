@@ -5,7 +5,7 @@ Every token in a brief is paid again on each of the worker's turns, so it carrie
 Open with "Load the `worker` skill.", then name, in this order:
 
 - **Task**: its slug, its ticket if it has one, and the one concern it settles.
-- **Where**: the worktree's absolute path, its branch and the base. Where to checkpoint: the ticket, or `.agents/worklogs/<task-slug>.md` in the worktree.
+- **Where**: the base, and whether to reset onto it (a base other than the commit T3 branched the worktree from); the install to run first; for a relaunch, the predecessor's worktree path and branch. Where to checkpoint: the ticket, or `.agents/worklogs/<task-slug>.md` in the worktree.
 - **Owned files**: the files and directories it may change. Key files by path (and function or class), not by description.
 - **Seams**: each shared seam it touches, which task owns it, and the reconcile rule if both run at once.
 - **Skills**: the ones to load first, from the project's AGENTS.md mapping of work to skills, and `coding-standards` for any task that changes code.
