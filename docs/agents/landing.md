@@ -13,5 +13,5 @@ To run the gate as CI does, on Linux: `nix develop --command scripts/dev-shell-c
 ## Branches and worktrees
 
 - **One ticket, one branch, one PR to `master`.**
-- **Workers** do a ticket in their own git worktree under `.agents/worktrees/<branch>/` (gitignored), commit there, and never push.
+- **Workers** do a ticket in the worktree T3 Code makes for them (`delegate_task` with `isolation: "worktree"`), on the branch T3 names, commit there, and never push. The PR title carries the ticket number: `<summary> (#<n>)`.
 - **The orchestrator** pushes the branch, opens its PR to `master`, and merges it once `bun run check` is green on it.
