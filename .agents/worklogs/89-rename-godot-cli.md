@@ -19,3 +19,6 @@ Worktree `.agents/worktrees/89-rename-godot-cli`, branch `89-rename-godot-cli`, 
 ## Checkpoints
 
 Done: rename committed; fmt, lint, typecheck, python, gdscript (in nix shell gdtoolkit_4) green. Next: godot-cli tests, full gate. Tried and failed: none.
+
+- The MCP extension bundle's VERSION goes 15 → 16 with its digest recorded in bundle-version.test.ts, as that test's rule requires for any script change.
+- `tests/support/fixtures/mcp-extension-unversioned.gd.txt` keeps its frozen `godot-dev` bytes: it is a shipped legacy copy whose hash `legacy-extension-hashes.ts` records, so renaming it breaks the legacy tests. Open question for the orchestrator: after the clean break no legacy (untrailered) copy can sit at `addons/godot_cli_mcp`, so legacy recognition is unreachable; dropping it (and this fixture) would be a behaviour change beyond the rename, left for #93 or a follow-up.

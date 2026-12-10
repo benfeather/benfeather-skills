@@ -30,7 +30,7 @@ const GodotCliToolkitReaders := preload("toolkit_readers.gd")
 ## The bundle's version: godot-cli overwrites a project's bundle only when its copy of this script
 ## has a lower one. Bump it with every change to any script of the bundle: an installed copy with
 ## another body at the same version reads as newer.
-const VERSION := 15
+const VERSION := 16
 ## The toolkit's scripts resource_write and set_property read values, fit and judge them, and index
 ## the file through.
 const COERCE := "res://addons/godot_mcp_toolkit/contract/coerce.gd"
