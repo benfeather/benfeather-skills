@@ -9,10 +9,12 @@ import {
   walkDiff,
 } from '../../src/selftest/verdicts.ts'
 
-type Verdict = (data: unknown) => string | null
-
 /** Each verdict passes the data it describes and names what is wrong with each near miss. */
-function holds(verdict: Verdict, good: unknown, misses: Readonly<Record<string, unknown>>): void {
+function holds<D>(
+  verdict: (data: D) => string | null,
+  good: D,
+  misses: Readonly<Record<string, D>>,
+): void {
   it('passes the data it describes', () => {
     expect(verdict(good)).toBeNull()
   })
@@ -96,6 +98,7 @@ const travel = (bone: string, ground: number, turn: number) => ({
 
 describe('hipsWalk', () => {
   holds(hipsWalk, travel('Hips', 2, 90), {
+    'no clips': {},
     'a clip without root travel': { clips: [{ root: null }] },
     'travel on another bone': travel('Hand', 2, 90),
     'too short a walk': travel('Hips', 1, 90),

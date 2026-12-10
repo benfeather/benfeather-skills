@@ -1,26 +1,17 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { workspace } from '../../src/core/context.ts'
 import { godotPool } from '../../src/core/engine-limits.ts'
-import { engineVersion } from '../../src/selftest/fixture.ts'
-import { selftest } from '../../src/selftest/selftest.ts'
+import { selftest, type SelftestMachine } from '../../src/selftest/selftest.ts'
 import { fixtureNote, setUp, tearDown } from '../../src/selftest/setup.ts'
+import type { Run } from '../../src/selftest/tally.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { defined, restoreEnv, scratch } from '../support/fixtures.ts'
+import { useFolders } from '../support/temp-folders.ts'
 
-const folders: string[] = []
-afterEach(() => {
-  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true })
-})
-function folder(): string {
-  mkdirSync(scratch, { recursive: true })
-  const made = mkdtempSync(join(scratch, 'selftest-'))
-  folders.push(made)
-  return made
-}
+const folder = useFolders('selftest-')
 /** An addons/gut folder, as far as the selftest looks into one. */
 function gutFolder(): string {
   const gut = folder()
@@ -28,11 +19,76 @@ function gutFolder(): string {
   return gut
 }
 
-it('prints its usage for --help and runs nothing', () => {
+/** A godot-cli that fails every command it is given, as one whose engine is missing would. */
+const failing: Run = () => ({
+  stdout: `${JSON.stringify({
+    version: 1,
+    ok: false,
+    operation: null,
+    jobId: null,
+    data: null,
+    error: { code: 'STAND_IN', message: 'not run', details: null, retryable: false },
+  })}\n`,
+  stderr: '',
+})
+
+/** The machine the selftest runs on: a stand-in Godot and the given godot-cli. */
+function machine(run: Run, gpu: boolean): SelftestMachine {
+  return { env: { GODOT: fakeEngine(folder()) }, run, gpu }
+}
+
+/** The selftest's printed report, as it ran with `args` on `on`, and its exit status. */
+function report(args: readonly string[], json: boolean, on: SelftestMachine) {
   const log = vi.spyOn(console, 'log').mockImplementation(() => {})
-  expect(selftest(['--help'], false)).toBe(0)
-  expect(log.mock.calls.join('\n')).toContain('--keep DIR')
+  const status = selftest(args, json, on)
+  const printed = log.mock.calls.join('\n')
   log.mockRestore()
+  return { status, printed }
+}
+
+it('prints its usage for --help and runs nothing', () => {
+  const { status, printed } = report(['--help'], false, machine(failing, false))
+  expect(status).toBe(0)
+  expect(printed).toContain('--keep DIR')
+})
+
+it("runs each check through godot-cli in the fixture it builds, failing each command's failure", () => {
+  const roots = new Set<string>()
+  const run: Run = (root, args) => {
+    roots.add(root)
+    return failing(root, args)
+  }
+  const kept = join(folder(), 'kept')
+  const { status, printed } = report(
+    ['--keep', kept, '--gut', gutFolder()],
+    true,
+    machine(run, true),
+  )
+  expect(status).toBe(1)
+  expect(roots).toEqual(new Set([kept]))
+  expect(existsSync(join(kept, 'project.godot'))).toBe(true)
+  expect(JSON.parse(printed)).toMatchObject({
+    ok: false,
+    skipped: 0,
+    checks: expect.arrayContaining([
+      expect.stringMatching(/^FAIL test fails a failing GUT test: /u),
+      expect.stringMatching(/^FAIL scene shot draws on the GPU: /u),
+      'PASS no command leaves files outside .godot/ and .tmp/',
+    ]),
+  })
+})
+
+it('skips the GUT and GPU checks without them, and reports the files a command left', () => {
+  const run: Run = (root, args) => {
+    appendFileSync(join(root, 'stray.txt'), 'left behind\n')
+    return failing(root, args)
+  }
+  const { status, printed } = report([], false, machine(run, false))
+  expect(status).toBe(1)
+  expect(printed).toMatch(/^FAIL selftest: /u)
+  expect(printed).toContain('SKIP test (GUT)')
+  expect(printed).toContain('SKIP scene shot on the GPU')
+  expect(printed).toMatch(/^FAIL no command leaves files outside .*stray\.txt/mu)
 })
 
 describe('setUp', () => {
@@ -114,22 +170,5 @@ describe('fixtureNote', () => {
     const note = fixtureNote({ ...setup, kept: true, gut: '/gut' }, '4.7')
     expect(note).not.toContain('removed')
     expect(note).toContain('GUT')
-  })
-})
-
-describe('engineVersion', () => {
-  const godot = process.env['GODOT']
-  afterEach(() => {
-    restoreEnv('GODOT', godot)
-  })
-
-  it("reads $GODOT's major and minor version", () => {
-    process.env['GODOT'] = fakeEngine(folder())
-    expect(engineVersion()).toBe('4.7')
-  })
-
-  it('falls back to 4.0 when the engine prints no version', () => {
-    process.env['GODOT'] = defined(Bun.which('true'), 'true')
-    expect(engineVersion()).toBe('4.0')
   })
 })

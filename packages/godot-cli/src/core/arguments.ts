@@ -8,6 +8,7 @@ import { z } from 'zod'
 
 import { present } from './narrow.ts'
 import type { Operation } from './operations.ts'
+import { errorMessage } from './error-message.ts'
 
 export interface Field {
   readonly type?: string
@@ -40,7 +41,7 @@ function json(name: string, value: string, takes: string): unknown {
   } catch (error) {
     throw new ToolError(
       'INVALID_ARGUMENT',
-      `--${flag(name)} takes JSON, ${takes}, not ${value}: ${error instanceof Error ? error.message : String(error)}`,
+      `--${flag(name)} takes JSON, ${takes}, not ${value}: ${errorMessage(error)}`,
     )
   }
 }
@@ -157,10 +158,7 @@ function strictParse(op: Operation, args: readonly string[], options: ParserOpti
       tokens: true,
     })
   } catch (error) {
-    throw new ToolError(
-      'INVALID_ARGUMENT',
-      unknownOption(op, error instanceof Error ? error.message : String(error), options),
-    )
+    throw new ToolError('INVALID_ARGUMENT', unknownOption(op, errorMessage(error), options))
   }
 }
 type Token = Readonly<ReturnType<typeof strictParse>['tokens'][number]>
@@ -175,7 +173,7 @@ function structuredInput(op: Operation, source: unknown): Record<string, unknown
   } catch (error) {
     throw new ToolError(
       'INVALID_ARGUMENT',
-      `--input takes the path of a JSON file (or - for stdin), not the JSON itself: ${error instanceof Error ? error.message : String(error)}`,
+      `--input takes the path of a JSON file (or - for stdin), not the JSON itself: ${errorMessage(error)}`,
     )
   }
   const data: unknown = JSON.parse(text)

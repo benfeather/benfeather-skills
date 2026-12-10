@@ -116,7 +116,7 @@ export async function runHook(
     const { hook } = await import('./setup/hooks.ts')
     const input = JSON.parse(read() || '{}') as Record<string, unknown>
     const result = await hook(kind, input)
-    if (result !== null && result !== undefined) console.log(JSON.stringify(result))
+    if (result !== null) console.log(JSON.stringify(result))
   } catch (error) {
     console.error(
       `godot-cli hook ${kind}: ${error instanceof Error ? error.message : String(error)}`,
@@ -155,8 +155,8 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     return
   }
   if (first === 'selftest') {
-    const { selftest } = await import('./selftest/selftest.ts')
-    process.exitCode = selftest(flags.args.slice(1), flags.json)
+    const { ownMachine, selftest } = await import('./selftest/selftest.ts')
+    process.exitCode = selftest(flags.args.slice(1), flags.json, ownMachine())
     return
   }
   // Verify has a built-in schema and execute selects the tree its extensions come from.

@@ -12,19 +12,19 @@ const childTimeoutMs = 900_000
 export interface Checker {
   readonly root: string
   readonly record: (status: Status, name: string, detail?: string) => void
-  readonly expect: (name: string, args: readonly string[], want: Expectation) => Result | null
+  readonly expect: <D>(name: string, args: readonly string[], want: Expectation<D>) => Result | null
 }
 
 export type Status = 'PASS' | 'FAIL' | 'SKIP'
 
-/** What a check wants of a command's result. */
-export interface Expectation {
+/** What a check wants of a command's result, whose data the command returns as a D. */
+export interface Expectation<D = unknown> {
   readonly ok: boolean
   readonly code?: string
   /** Text the result's JSON must hold. */
   readonly has?: readonly string[]
   /** Further checks on the result's data, each returning what is wrong or null. */
-  readonly data?: (data: unknown) => string | null
+  readonly data?: (data: D) => string | null
 }
 
 /** A godot-cli command's output, as run in the fixture. */
@@ -36,15 +36,23 @@ export interface Output {
 /** Runs godot-cli ARGS in the fixture at `root`. */
 export type Run = (root: string, args: readonly string[]) => Output
 
-function runCli(root: string, args: readonly string[]): Output {
-  const child = Bun.spawnSync([process.execPath, cli, ...args], {
-    cwd: root,
-    env: { ...process.env, GODOT_CLI_SELF: undefined },
-    stdin: 'ignore',
-    timeout: childTimeoutMs,
-  })
-  return { stdout: child.stdout.toString(), stderr: child.stderr.toString() }
-}
+/**
+ * Runs this godot-cli in the fixture, in an environment of its own.
+ *
+ * @param env - The environment, less GODOT_CLI_SELF, which would run another godot-cli.
+ * @returns How to run godot-cli ARGS in the fixture at a root.
+ */
+export const cliRunner =
+  (env: Readonly<NodeJS.ProcessEnv>): Run =>
+  (root, args) => {
+    const child = Bun.spawnSync([process.execPath, cli, ...args], {
+      cwd: root,
+      env: { ...env, GODOT_CLI_SELF: undefined },
+      stdin: 'ignore',
+      timeout: childTimeoutMs,
+    })
+    return { stdout: child.stdout.toString(), stderr: child.stderr.toString() }
+  }
 
 /**
  * The checks so far, a case each that ran and a count of those skipped, and one line each, with a
@@ -58,7 +66,7 @@ export class Tally implements Checker {
   readonly root: string
   readonly #run: Run
 
-  constructor(root: string, run: Run = runCli) {
+  constructor(root: string, run: Run) {
     this.root = root
     this.#run = run
   }
@@ -73,7 +81,7 @@ export class Tally implements Checker {
   }
 
   /** Runs godot-cli ARGS --json in the fixture and checks its result against `want`. */
-  expect(name: string, args: readonly string[], want: Expectation): Result | null {
+  expect<D>(name: string, args: readonly string[], want: Expectation<D>): Result | null {
     const output = this.#run(this.root, ['--json', ...args])
     const result = lastJson(output.stdout)
     const wrong = problems(result, want)
@@ -85,6 +93,16 @@ export class Tally implements Checker {
   /** The checks' verdict: nothing ran when every check was skipped. */
   verdict(): Verdict {
     return verdictOf({ noun: 'check', cases: this.cases })
+  }
+
+  /** The exit status: 0 when the checks passed, else 1. */
+  status(): number {
+    return this.verdict().outcome === 'passed' ? 0 : 1
+  }
+
+  /** The report, as one JSON line or as text under the fixture's note. */
+  report(json: boolean, fixture: string): string {
+    return json ? this.json() : this.text(fixture)
   }
 
   /** The verdict and each check, as one JSON line. */
@@ -113,7 +131,9 @@ export class Tally implements Checker {
 /** The output's last line as a result, or null when it is no JSON. */
 function lastJson(stdout: string): Result | null {
   try {
-    return JSON.parse(stdout.trim().split('\n').at(-1) ?? '') as Result
+    const trimmed = stdout.trim()
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- godot-cli's own --json result line
+    return JSON.parse(trimmed.slice(trimmed.lastIndexOf('\n') + 1)) as Result
   } catch {
     return null
   }
@@ -126,7 +146,7 @@ function failure(args: readonly string[], result: Result | null, output: Output)
   return [`  $ godot-cli ${args.join(' ')}`, ...lines.map((line) => `  | ${line}`)]
 }
 
-function problems(result: Result | null, want: Expectation): string[] {
+function problems<D>(result: Result | null, want: Expectation<D>): string[] {
   if (result === null) return ['no JSON result']
   const text = JSON.stringify(result)
   const missing = (want.has ?? []).filter((part) => !text.includes(part))
@@ -134,15 +154,16 @@ function problems(result: Result | null, want: Expectation): string[] {
     okProblem(result, want),
     codeProblem(result, want),
     ...missing.map((part) => `no ${JSON.stringify(part)}`),
-    result.ok && want.data ? want.data(result.data) : null,
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the data of the command the check ran, which names its shape
+    result.ok && want.data ? want.data(result.data as D) : null,
   ].filter((problem) => problem !== null)
 }
 
-function okProblem(result: Result, want: Expectation): string | null {
+function okProblem(result: Result, want: Pick<Expectation, 'ok'>): string | null {
   return result.ok === want.ok ? null : `ok ${result.ok}, wanted ${want.ok}`
 }
 
-function codeProblem(result: Result, want: Expectation): string | null {
+function codeProblem(result: Result, want: Pick<Expectation, 'code'>): string | null {
   if (want.code === undefined || result.error?.code === want.code) return null
   return `error ${result.error?.code ?? 'none'}, wanted ${want.code}`
 }

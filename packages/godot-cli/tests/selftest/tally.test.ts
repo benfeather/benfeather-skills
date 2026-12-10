@@ -1,6 +1,11 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { describe, expect, it } from 'vitest'
 
-import { Tally } from '../../src/selftest/tally.ts'
+import { cliRunner, Tally } from '../../src/selftest/tally.ts'
 
 const passed = { version: 1, ok: true, operation: 'doctor', jobId: null, data: { shots: 2 } }
 const failed = {
@@ -112,10 +117,19 @@ describe('Tally reports', () => {
     expect(lines).toContain('SKIP test (GUT): no GUT')
   })
 
-  it('passes the text when nothing failed', () => {
+  it('passes the text and exits 0 when nothing failed', () => {
     const tally = tallyOf(passed)
     tally.expect('doctor reports', ['doctor'], { ok: true })
-    expect(tally.text('/tmp/fixture')).toMatch(/^PASS selftest/u)
+    tally.record('PASS', 'no files left')
+    expect(tally.report(false, '/tmp/fixture')).toMatch(/^PASS selftest/u)
+    expect(tally.lines).toContain('PASS no files left')
+    expect(tally.status()).toBe(0)
+  })
+
+  it('exits 1 when a check failed, and reports JSON when asked', () => {
+    const tally = mixed()
+    expect(tally.status()).toBe(1)
+    expect(JSON.parse(tally.report(true, '/tmp/fixture'))).toMatchObject({ ok: false })
   })
 
   it('gives JSON the same verdict, cases and checks', () => {
@@ -134,4 +148,15 @@ describe('Tally reports', () => {
     expect(tally.verdict().outcome).toBe('nothing ran')
     expect(tally.text('/tmp/fixture')).toMatch(/^FAIL selftest: nothing ran; 1 skipped/u)
   })
+})
+
+it('runs this godot-cli in the fixture, which answers as it does outside any project', () => {
+  const outside = mkdtempSync(join(tmpdir(), 'godot-cli-tally-'))
+  try {
+    const tally = new Tally(outside, cliRunner({ PATH: ownEnv()['PATH'] }))
+    tally.expect('doctor reports', ['doctor'], { ok: false, code: 'WORKSPACE_NOT_FOUND' })
+    expect(tally.lines).toEqual(['PASS doctor reports'])
+  } finally {
+    rmSync(outside, { recursive: true, force: true })
+  }
 })

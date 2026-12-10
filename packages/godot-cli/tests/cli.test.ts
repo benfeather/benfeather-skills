@@ -32,13 +32,15 @@ function output() {
 }
 /** A failed verify's result over `steps`, as requireSteps refuses them. */
 function failedGate(steps: readonly Readonly<StepResult>[]): Result {
+  let refusal: unknown = null
   try {
     requireSteps(steps, 'VERIFY_FAILED')
   } catch (thrown) {
-    const { code, message, details } = thrown as ToolError
-    return { ...result(false), error: { code, message, details, retryable: false } }
+    refusal = thrown
   }
-  throw new Error('the gate passed')
+  if (!(refusal instanceof ToolError)) throw new TypeError('the gate passed')
+  const { code, message, details } = refusal
+  return { ...result(false), error: { code, message, details, retryable: false } }
 }
 const result = (ok: boolean, details: unknown = null): Result => ({
   version: 1,
@@ -184,12 +186,29 @@ it("a project outside the toolkit's checkout keeps its own working directory", a
   }
 })
 
+it('selftest prints its usage before looking for a project', async () => {
+  process.chdir(tmpdir())
+  const out = output()
+  await main(['selftest', '--help'])
+  expect(out.log()).toContain('godot-cli selftest [--keep DIR] [--gut DIR]')
+  expect(process.exitCode).toBe(0)
+})
+
 it('a hook prints its verdict and never fails its tool call', async () => {
   const out = output()
   await runHook('guard', () => '')
   await runHook('guard', () => 'not JSON')
   expect(out.log()).toBe('')
   expect(out.error()).toMatch(/^godot-cli hook guard: /u)
+})
+
+it('a hook that fails with something other than an error prints it as text', async () => {
+  const out = output()
+  await runHook('guard', () => {
+    // oxlint-disable-next-line eslint/no-throw-literal, typescript/only-throw-error -- the case under test: a non-Error thrown
+    throw 'stdin gone'
+  })
+  expect(out.error()).toBe('godot-cli hook guard: stdin gone')
 })
 
 it.each([
@@ -210,6 +229,17 @@ it.each([
   clearTimeout(timer)
   expect(code).toBe(0)
   expect(text).toContain('hook')
+})
+
+it('godot-cli hook without a kind reads its input and answers nothing', () => {
+  const proc = Bun.spawnSync(['bun', cliPath, 'hook'], {
+    cwd: setup().ws.root,
+    stdin: new TextEncoder().encode('{}'),
+    stdout: 'pipe',
+    stderr: 'pipe',
+  })
+  expect(proc.exitCode).toBe(0)
+  expect(`${proc.stdout.toString()}${proc.stderr.toString()}`).toBe('')
 })
 
 it('verify --input - takes its input from piped JSON in a root-level project', () => {

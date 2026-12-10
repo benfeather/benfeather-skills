@@ -79,11 +79,14 @@ function snapshot(ws: Workspace): Record<string, string> {
   )
 }
 
+/** What a hook prints for the host, or null to print nothing. */
+export type HookReply = object | null
+
 const preToolUse = (output: Readonly<Record<string, string>>) => ({
   hookSpecificOutput: { hookEventName: 'PreToolUse', ...output },
 })
 
-function guard(input: HookInput, cwd: string): unknown {
+function guard(input: HookInput, cwd: string): HookReply {
   const target = writeTarget(input, cwd)
   if (!target || !isSource(target.file) || !editorOwns(target.ws)) return null
   return preToolUse({
@@ -117,7 +120,7 @@ function staleReason(changed: readonly string[], command: string): string {
   return `${changed.join(', ')} changed on disk beside the open editor. ${advice}`
 }
 
-function reconcile(ws: Workspace, input: HookInput, stamp: string): unknown {
+function reconcile(ws: Workspace, input: HookInput, stamp: string): HookReply {
   const old = readJson<Snapshot>(stamp)
   rmSync(stamp, { force: true })
   const command = input.tool_input?.command ?? ''
@@ -130,7 +133,7 @@ function reconcile(ws: Workspace, input: HookInput, stamp: string): unknown {
   return { decision: 'block', reason: staleReason(changed, command) }
 }
 
-async function format(input: HookInput, cwd: string, signal: AbortSignal): Promise<unknown> {
+async function format(input: HookInput, cwd: string, signal: AbortSignal): Promise<HookReply> {
   const target = writeTarget(input, cwd)
   if (!target || !/\.(md|json|ya?ml|toml|css|ts|js)$/u.test(target.file)) return null
   const full = join(target.ws.root, target.file)
@@ -148,7 +151,7 @@ async function format(input: HookInput, cwd: string, signal: AbortSignal): Promi
 }
 
 /** The bash halves: snapshot the sources before a command, and flag what it changed after. */
-function bashHook(kind: string, input: HookInput, cwd: string): unknown {
+function bashHook(kind: string, input: HookInput, cwd: string): HookReply {
   const ws = commandCheckout(input, cwd)
   if (!editorOwns(ws)) return null
   const id = input.tool_use_id?.replaceAll(/[^\w-]/gu, '_')
@@ -160,7 +163,7 @@ function bashHook(kind: string, input: HookInput, cwd: string): unknown {
 }
 
 /** The before half: refuse a bare engine call; otherwise snapshot, and pass on any warning. */
-function bashBefore(input: HookInput, cwd: string): unknown {
+function bashBefore(input: HookInput, cwd: string): HookReply {
   const verdict = shellGuard(input.tool_input?.command ?? '')
   if (verdict?.kind === 'block')
     return preToolUse({ permissionDecision: 'deny', permissionDecisionReason: verdict.reason })
@@ -172,7 +175,7 @@ export function hook(
   kind: string,
   input: HookInput,
   signal = new AbortController().signal,
-): Promise<unknown> {
+): Promise<HookReply> {
   const cwd = input.cwd ?? process.cwd()
   if (kind === 'format') return format(input, cwd, signal)
   if (kind === 'guard') return Promise.resolve(guard(input, cwd))

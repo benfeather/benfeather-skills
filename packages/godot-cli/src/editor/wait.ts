@@ -12,6 +12,7 @@ import { registryEditors } from '../core/editors.ts'
 import type { Context } from '../core/operations.ts'
 import { godotCall } from '../mcp/mcp.ts'
 import type { ManagedProcess } from './processes.ts'
+import { errorMessage } from '../core/error-message.ts'
 
 function signalPid(pid: number, signal: NodeJS.Signals): void {
   try {
@@ -125,7 +126,7 @@ export async function awaitFirstScan(
 }
 
 function lastFailure(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
+  return errorMessage(error)
 }
 
 /** Throws once another call can't help: the editor has exited, or the deadline has passed. */

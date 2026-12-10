@@ -4,6 +4,7 @@ import { ToolError } from '@benfeather-skills/engine-runtime'
 
 import { normaliseExtension } from './normalise-extension.ts'
 import { readExtensionCopy } from './read-extension-copy.ts'
+import { errorMessage } from '../core/error-message.ts'
 
 /**
  * A script the install wrote: its path, its prior bytes, what was written and its prior UID, and
@@ -94,7 +95,7 @@ function failureWith(failure: unknown, errors: readonly unknown[]): Error {
   const original = failure instanceof Error ? failure : new Error(String(failure))
   if (errors.length === 0) return original
   // The report shows only the message, so it carries the install's failure and each rollback's.
-  const rollback = errors.map((error) => (error instanceof Error ? error.message : String(error)))
+  const rollback = errors.map((error) => errorMessage(error))
   const message = `${original.message} Rolling the install back also failed: ${rollback.join('; ')}`
   const all = new AggregateError([original, ...errors], message)
   if (!(failure instanceof ToolError)) return all

@@ -12,6 +12,7 @@ import { type GateTestResult, mergeJunit } from './junit.ts'
 import { type GutPick, type GutRun, printedVerdict, runGut, testLimit } from './run.ts'
 import { scratchFolder, testScratch } from './scratch.ts'
 import { mergeRuns, settleShards, shardName, type ShardEnd, type ShardRun } from './shards.ts'
+import { errorMessage } from '../core/error-message.ts'
 
 /**
  * A played run: its verdicts merged from its shards, its scratch folder, and the launch failure
@@ -45,7 +46,7 @@ function playShard(
 /** Why a shard's launch was rejected, as its problem says it. */
 function launchProblem(error: unknown): string {
   if (error instanceof ToolError) return `could not start: ${error.code}: ${error.message}`
-  return `could not start: ${error instanceof Error ? error.message : String(error)}`
+  return `could not start: ${errorMessage(error)}`
 }
 
 /**

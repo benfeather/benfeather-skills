@@ -8,6 +8,7 @@ import { ToolError, type Workspace, stopGroup } from '@benfeather-skills/engine-
 import { config, dependencyFile } from '../core/config.ts'
 import { workspace } from '../core/context.ts'
 import { godotServerEnvironment } from './dev-shell.ts'
+import { errorMessage } from '../core/error-message.ts'
 
 /** Forwards termination to a server's process group and resolves with its exit code. */
 async function supervise(child: ChildProcess): Promise<number> {
@@ -81,7 +82,7 @@ async function serveGodot(ws: Workspace): Promise<void> {
   try {
     process.exitCode = await runGodotServer(ws, note)
   } catch (error) {
-    note(`failed: ${error instanceof Error ? error.message : String(error)}`)
+    note(`failed: ${errorMessage(error)}`)
     throw error
   }
 }

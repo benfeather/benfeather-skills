@@ -15,10 +15,7 @@ export interface Setup {
 }
 
 /** Reads --keep DIR and --gut DIR (or $GODOT_CLI_GUT), then makes the fixture's folder. */
-export function setUp(
-  args: readonly string[],
-  env: Readonly<NodeJS.ProcessEnv> = process.env,
-): Setup {
+export function setUp(args: readonly string[], env: Readonly<NodeJS.ProcessEnv>): Setup {
   const keep = option(args, '--keep')
   const gut = gutSource(option(args, '--gut') ?? env['GODOT_CLI_GUT'])
   if (keep === undefined)

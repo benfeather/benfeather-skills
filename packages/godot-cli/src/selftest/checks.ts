@@ -8,16 +8,32 @@ import { negatives, write } from './fixture.ts'
 import type { Checker } from './tally.ts'
 import { drawnOnGpu, drawnShots, oneJump } from './verdicts.ts'
 
-const hasGpu = () =>
-  ['/run/opengl-driver/share/vulkan/icd.d', '/usr/share/vulkan/icd.d', '/etc/vulkan/icd.d'].some(
+const vulkanDrivers = [
+  '/run/opengl-driver/share/vulkan/icd.d',
+  '/usr/share/vulkan/icd.d',
+  '/etc/vulkan/icd.d',
+]
+
+/**
+ * Whether the machine draws on a GPU: an NVIDIA Vulkan driver in one of the folders, or
+ * GODOT_CLI_VULKAN_GPU set.
+ *
+ * @param env - The environment.
+ * @param folders - The folders Vulkan reads its drivers from.
+ * @returns Whether to take the GPU shot.
+ */
+export function hasGpu(env: Readonly<NodeJS.ProcessEnv>, folders = vulkanDrivers): boolean {
+  if ((env['GODOT_CLI_VULKAN_GPU'] ?? '') !== '') return true
+  return folders.some(
     (dir) => existsSync(dir) && readdirSync(dir).some((file) => /nvidia.*json$/u.test(file)),
-  ) || (process.env['GODOT_CLI_VULKAN_GPU'] ?? '') !== ''
+  )
+}
 
 export function engineChecks(tally: Checker): void {
   tally.expect('import builds the import cache', ['import'], { ok: true })
   // The import gives each script its .uid, which a project commits.
   git(tally.root, ['add', '.'])
-  git(tally.root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'Import'])
+  git(tally.root, ['-c', 'core.hooksPath=/dev/null', 'commit', '--allow-empty', '-qm', 'Import'])
   tally.expect('doctor reports', ['doctor'], { ok: true })
   tally.expect(
     'engine run fails a script error despite exit 0',
@@ -106,8 +122,8 @@ function inspectChecks(tally: Checker): void {
 }
 
 /** The GPU shot, when the machine has a GPU's Vulkan driver; else a SKIP. */
-function gpuShotCheck(tally: Checker): void {
-  if (hasGpu())
+function gpuShotCheck(tally: Checker, gpu: boolean): void {
+  if (gpu)
     tally.expect(
       'scene shot draws on the GPU',
       ['scene', 'shot', 'world.tscn', '--render', 'gpu', '--resolution', '640x360'],
@@ -121,7 +137,7 @@ function gpuShotCheck(tally: Checker): void {
     )
 }
 
-function shotChecks(tally: Checker): void {
+function shotChecks(tally: Checker, gpu: boolean): void {
   tally.expect(
     'scene shot draws non-blank PNGs in software, with a sheet',
     [
@@ -165,12 +181,12 @@ function shotChecks(tally: Checker): void {
       has: ['no Camera3D or Camera2D at Nowhere'],
     },
   )
-  gpuShotCheck(tally)
+  gpuShotCheck(tally, gpu)
 }
 
-export function sceneChecks(tally: Checker): void {
+export function sceneChecks(tally: Checker, gpu: boolean): void {
   inspectChecks(tally)
-  shotChecks(tally)
+  shotChecks(tally, gpu)
   tally.expect(
     'scene movie writes an mp4 and a frame strip',
     [

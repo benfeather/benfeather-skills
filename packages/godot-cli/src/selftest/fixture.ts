@@ -116,18 +116,18 @@ export function write(root: string, files: Readonly<Record<string, string>>, ver
 }
 
 /** The engine's major.minor, as project.godot's features name it. */
-export function engineVersion(): string {
-  const godot = process.env['GODOT'] ?? 'godot'
-  const found = Bun.spawnSync([godot, '--version'], { stdin: 'ignore' }).stdout.toString()
+export function engineVersion(env: Readonly<NodeJS.ProcessEnv>): string {
+  const godot = env['GODOT'] ?? 'godot'
+  const found = Bun.spawnSync([godot, '--version'], { env, stdin: 'ignore' }).stdout.toString()
   return /^(\d+\.\d+)/u.exec(found)?.[1] ?? '4.0'
 }
 
 /** Writes and commits the fixture project, with GUT and its tests when given GUT's folder. */
-export function build(root: string, gut: string | null): void {
+export function build(root: string, gut: string | null, version: string): void {
   Bun.spawnSync(['git', 'init', '--quiet', root])
   git(root, ['config', 'user.name', 'godot-cli selftest'])
   git(root, ['config', 'user.email', 'selftest@example.test'])
-  write(root, projectFiles, engineVersion())
+  write(root, projectFiles, version)
   if (gut !== null) {
     cpSync(gut, join(root, 'addons/gut'), { recursive: true })
     write(root, gutTests)

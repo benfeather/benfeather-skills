@@ -8,6 +8,7 @@ import { describeDrift, driftNames } from './class-cache.ts'
 import { firstNames, refuseStalePostImportScripts } from './editor-owned.ts'
 import { changedPostImportScripts } from './post-import-scripts.ts'
 import { importCacheDrift, staleImports, withScriptSources, type ImportDrift } from './state.ts'
+import { errorMessage } from '../core/error-message.ts'
 
 /** What an open editor's rescan brought up to date: the classes and the assets it was stale for. */
 export interface EditorRescanReport {
@@ -32,7 +33,7 @@ async function rescan(
     if (!drift) throw error
     throw new ToolError(
       'STALE_CLASS_CACHE',
-      `The open editor's class cache ${describeDrift(drift)}, and its rescan failed (${error instanceof Error ? error.message : String(error)}), so the engine steps were skipped: each would fail on those classes. Run godot-cli editor refresh (godot-cli editor restart when the cache still lists deleted classes), then rerun the gate (or commit again).`,
+      `The open editor's class cache ${describeDrift(drift)}, and its rescan failed (${errorMessage(error)}), so the engine steps were skipped: each would fail on those classes. Run godot-cli editor refresh (godot-cli editor restart when the cache still lists deleted classes), then rerun the gate (or commit again).`,
       { classes: driftNames(drift), drift },
       { retryable: true },
     )
