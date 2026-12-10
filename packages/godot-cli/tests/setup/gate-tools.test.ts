@@ -74,7 +74,7 @@ it('doctor finds them on PATH when the checkout has no dev shell', () => {
   })
   const missing = cli(f.ws.root, ['doctor'], env)
   expect(missing.data).toMatchObject({
-    capabilities: { gdlint: { available: false, from: 'PATH' } },
+    capabilities: { gdlint: { available: false, from: 'PATH', install: expect.any(Array) } },
   })
 })
 
@@ -87,6 +87,8 @@ it('doctor never builds the dev shell: an unbuilt one reports the tools unavaila
     },
   })
   expect(JSON.stringify(result.data)).toMatch(/"gdlint":\{[^}]*"error":"[^"]+"/u)
+  // Building the dev shell is its fix, not installing gdtoolkit
+  expect(result.data).not.toHaveProperty(['capabilities', 'gdlint', 'install'])
   const dev = cli(f.ws.root, ['doctor', '--dev'], env)
   expect(dev.error).toMatchObject({ code: 'DEVSHELL_UNAVAILABLE' })
 })
