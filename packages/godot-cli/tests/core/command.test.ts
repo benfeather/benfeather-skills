@@ -1,0 +1,89 @@
+import '../../src/registry.ts'
+import '../../src/extensions/merge/index.ts'
+import { afterEach, expect, it, vi } from 'vitest'
+
+import {
+  commandTree,
+  parseArguments,
+  runCommandLine,
+  type RunOperation,
+} from '../../src/core/command.ts'
+import type { Operation } from '../../src/core/operations.ts'
+import { defined } from '../support/fixtures.ts'
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+/** Routes `argv` through the command tree; returns the operation it ran, its arguments and usage. */
+async function route(argv: readonly string[]) {
+  const calls: { op: Operation; name: string; args: readonly string[]; usage: string }[] = []
+  const run: RunOperation = async (op, args, usage) => {
+    calls.push({ op, name: op.name, args, usage: await usage() })
+  }
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+  await runCommandLine(argv, run)
+  return { calls, printed: log.mock.calls.map((call) => call.join(' ')).join('\n') }
+}
+
+it('an operation runs with its own arguments and can render its usage', async () => {
+  const { calls } = await route(['scenario', 'run', 'smoke', '--plan'])
+  expect(calls).toMatchObject([{ name: 'scenario run', args: ['smoke', '--plan'] }])
+  expect(defined(calls[0]).usage).toContain('--plan')
+})
+
+it('a command that owns a subcommand keeps its file arguments unless one is named', async () => {
+  expect((await route(['format', 'notes.md'])).calls).toMatchObject([
+    { name: 'format', args: ['notes.md'] },
+  ])
+  expect((await route(['format', 'comments', 'a.gd'])).calls).toMatchObject([
+    { name: 'format comments', args: ['a.gd'] },
+  ])
+})
+
+it('a group prints its usage, and its help line names its subcommands', async () => {
+  const { calls, printed } = await route(['check'])
+  expect(calls).toEqual([])
+  expect(printed).toContain('links')
+  const tree = commandTree()
+  const groups = tree.subCommands as Record<string, { meta: { description: string } }>
+  expect(defined(groups['check']).meta.description).toContain('links, names')
+})
+
+it("an operation's flags describe its fields; job start's input flag describes its file", () => {
+  const tree = commandTree()
+  const job = defined(
+    (tree.subCommands as Record<string, { subCommands: Record<string, unknown> }>)['job'],
+  )
+  const start = job.subCommands['start'] as { args: Record<string, { description: string }> }
+  expect(defined(start.args['input']).description).toContain(
+    'whole input, its input field inside it',
+  )
+  expect(defined(start.args['operation']).description).not.toBe('')
+})
+
+it('merge check takes the branch and its evidence as words, and no PR field', async () => {
+  const argv = ['merge', 'check', 'twin-268-woods', '.tmp/twin-268', '--into', 'spec', '--smoke']
+  const { calls } = await route(argv)
+  expect(calls).toMatchObject([{ name: 'merge check', args: argv.slice(2) }])
+  expect(parseArguments(defined(calls[0]).op, defined(calls[0]).args)).toEqual({
+    branch: 'twin-268-woods',
+    evidence: ['.tmp/twin-268'],
+    into: 'spec',
+    smoke: true,
+  })
+  const { usage } = defined((await route(['merge', 'check', '--help'])).calls[0])
+  expect(usage).not.toMatch(/--(summary|before|after|playtest|door|closes|title)\b/u)
+})
+
+it("a positional's usage names its flag, and forward shows as the words after --, not a flag", () => {
+  const tree = commandTree()
+  type Args = Record<string, { type: string; description: string }>
+  const group = (name: string) =>
+    defined((tree.subCommands as Record<string, { subCommands: Record<string, unknown> }>)[name])
+  const diff = (group('image').subCommands['diff'] as { args: Args }).args
+  expect(defined(diff['a']).description).toContain('--a')
+  const start = (group('job').subCommands['start'] as { args: Args }).args
+  expect(start['forward']).toBeUndefined()
+  expect(defined(start['-- args']).type).toBe('positional')
+})

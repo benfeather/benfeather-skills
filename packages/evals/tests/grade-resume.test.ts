@@ -37,14 +37,18 @@ afterAll(async () => {
  * Copies the synthetic greet fixture and records its runs.
  *
  * @param name - The copy's folder, under the test's work folder.
+ * @param write - Records the runs; {@link writeRuns} by default.
  * @returns The fixture and the folder its runs went to.
  */
-async function recorded(name: string): Promise<{ fixture: Fixture; runsDir: string }> {
+async function recorded(
+  name: string,
+  write: (fixture: Fixture, runsDir: string) => Promise<void> = writeRuns,
+): Promise<{ fixture: Fixture; runsDir: string }> {
   const fixtureDir = join(work, name, 'synthetic-greet')
   const runsDir = join(work, name, 'runs')
   await cp(join(TASKS, 'synthetic-greet'), fixtureDir, { recursive: true })
   const fixture = await loadFixture(fixtureDir, fakeGradingContext().exec)
-  await writeRuns(fixture, runsDir)
+  await write(fixture, runsDir)
   return { fixture, runsDir }
 }
 
@@ -63,35 +67,67 @@ async function writeRuns(fixture: Fixture, runsDir: string): Promise<void> {
 }
 
 /**
+ * Records three cohorts: harness `one` with {@link writeRuns}' runs, enough judgements for a
+ * failing grader to stop, then `two` and `three` with one run of each condition.
+ *
+ * @param fixture - The fixture.
+ * @param runsDir - Where run folders go.
+ */
+async function writeCohorts(fixture: Fixture, runsDir: string): Promise<void> {
+  const eachCondition = (harness: string) => [
+    { harness, condition: 'none', diff: GREET_FIX },
+    { harness, condition: 'mine', skills: ['tidy'], diff: GREET_FIX },
+  ]
+  await writeFakeRuns(runsDir, fixture, [
+    { harness: 'one', condition: 'none', diff: GREET_FIX },
+    ...eachCondition('one'),
+    ...eachCondition('two'),
+    ...eachCondition('three'),
+  ])
+}
+
+/**
  * A grader that counts its sessions and acts as `act` says for each.
  *
  * @param act - What the grader does in its nth session, from 1.
- * @returns The grading context, and how many sessions it has run so far.
+ * @param name - The grader's harness name, which names it in the judgement log.
+ * @returns The grader, a grading context where it grades every harness, and how many sessions
+ *   it has run so far.
  */
-function counting(act: (session: number) => GraderAct = () => prefer('')) {
+function counting(act: (session: number) => GraderAct = () => prefer(''), name = 'fake-grader') {
   let sessions = 0
-  const grader = fakeGrader(() => {
-    sessions += 1
-    return act(sessions)
-  })
+  const grader = {
+    ...fakeGrader(() => {
+      sessions += 1
+      return act(sessions)
+    }),
+    name,
+  }
   return {
+    grader,
     context: fakeGradingContext(() => grader, SHORT_TIMEOUT_MS),
     sessions: () => sessions,
   }
 }
 
-describe('grading through grader failures', () => {
-  it('stops after failures in a row, naming the cause, rather than grading on', async () => {
-    const { fixture, runsDir } = await recorded('stops')
-    const { context, sessions } = counting(() => ({ fails: USAGE_LIMIT }))
-    const grading = gradeFixture(fixture, runsDir, context)
-    await expect(grading).rejects.toMatchObject({
-      reason: 'grader-failed',
-      message: expect.stringContaining('usage limit'),
-    })
-    expect(sessions()).toBe(MAX_FAILURES_IN_A_ROW)
-  })
+/** A counting grader. */
+type Counting = ReturnType<typeof counting>
 
+/**
+ * A grading context where harness `two` has one grader and every other harness another.
+ *
+ * @param others - The grader for `one` and `three`.
+ * @param two - The grader for `two`.
+ * @returns The context.
+ */
+function split(others: Counting, two: Counting) {
+  return fakeGradingContext(
+    (harness) => (harness === 'two' ? two.grader : others.grader),
+    SHORT_TIMEOUT_MS,
+  )
+}
+
+describe('grading through grader failures', () => {
   it('fails only the judgement a hung grader was on, recording why', async () => {
     const { fixture, runsDir } = await recorded('hangs')
     const { context } = counting((session) => (session === 1 ? { hangs: true } : prefer('')))
@@ -109,9 +145,7 @@ describe('grading through grader failures', () => {
     const limited = counting((session) =>
       session <= readable ? prefer('') : { fails: USAGE_LIMIT },
     )
-    await expect(gradeFixture(fixture, runsDir, limited.context)).rejects.toMatchObject({
-      reason: 'grader-failed',
-    })
+    await gradeFixture(fixture, runsDir, limited.context)
     const resumed = counting()
     const { scorecard } = await gradeFixture(fixture, runsDir, resumed.context)
     expect(resumed.sessions()).toBe(JUDGEMENTS - readable)
@@ -138,5 +172,38 @@ describe('grading through grader failures', () => {
     const regraded = counting()
     await gradeFixture(changed, runsDir, regraded.context)
     expect(regraded.sessions()).toBe(JUDGEMENTS)
+  })
+
+  it('skips a limited grader’s cohorts, naming the cause, and grades the rest', async () => {
+    const { fixture, runsDir } = await recorded('limited', writeCohorts)
+    const limited = counting(() => ({ fails: USAGE_LIMIT }), 'limited')
+    const healthy = counting(undefined, 'healthy')
+    const { scorecard, report } = await gradeFixture(fixture, runsDir, split(limited, healthy))
+    expect(limited.sessions()).toBe(MAX_FAILURES_IN_A_ROW)
+    const [one, two, three] = scorecard.cohorts
+    expect(two?.judgements.every(({ better }) => better !== null)).toBe(true)
+    expect(two?.verdicts.every(({ keep }) => keep !== null)).toBe(true)
+    for (const skipped of [one, three]) {
+      expect(skipped?.stopped).toContain('usage limit')
+      expect(skipped?.judgements).toContainEqual(expect.objectContaining({ unreadable: 'skipped' }))
+      expect(skipped?.verdicts.every(({ keep }) => keep === null)).toBe(true)
+    }
+    expect(report).toContain('usage limit')
+  })
+
+  it('asks a limited grader, once it is back, only for the judgements it skipped', async () => {
+    const { fixture, runsDir } = await recorded('limited-resumes', writeCohorts)
+    const limited = counting(() => ({ fails: USAGE_LIMIT }), 'limited')
+    const healthy = counting(undefined, 'healthy')
+    const first = await gradeFixture(fixture, runsDir, split(limited, healthy))
+    const unread = first.scorecard.cohorts
+      .flatMap(({ judgements }) => judgements)
+      .filter(({ better }) => better === null)
+    const back = counting(undefined, 'limited')
+    const asked = healthy.sessions()
+    const { scorecard } = await gradeFixture(fixture, runsDir, split(back, healthy))
+    expect(back.sessions()).toBe(unread.length)
+    expect(healthy.sessions()).toBe(asked)
+    expect(scorecard.cohorts.every(({ stopped }) => stopped === null)).toBe(true)
   })
 })

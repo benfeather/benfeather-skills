@@ -1,0 +1,56 @@
+[gd_scene format=4]
+
+[sub_resource type="ArrayMesh" id="FootMesh"]
+_surfaces = [{
+"aabb": AABB(0, -2, 0, 1, 1.5, 1),
+"bone_aabbs": [AABB(0, -2, 0, 1, 1.00001, 1), AABB(0, -1, 0, 1, 1.001358e-05, 1e-05), AABB(0, -0.5, 0, 1, 1.001358e-05, 1)],
+"format": 34359741441,
+"primitive": 3,
+"skin_data": PackedByteArray("AQAAAAAAAAD/v/8/AAAAAAEAAAAAAAAA/7//PwAAAAAAAAEAAAAAAP//AAAAAAAAAgAAAAAAAAD//wAAAAAAAAIAAAAAAAAA//8AAAAAAAACAAAAAAAAAP//AAAAAAAA"),
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 6,
+"vertex_data": PackedByteArray("AAAAAAAAgL8AAAAAAACAPwAAgL8AAAAAAAAAAAAAAMAAAIA/AAAAAAAAAL8AAAAAAACAPwAAAL8AAAAAAAAAAAAAAL8AAIA/")
+}]
+
+[sub_resource type="Skin" id="FootSkin"]
+bind_count = 3
+bind/0/name = &""
+bind/0/bone = 0
+bind/0/pose = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+bind/1/name = &""
+bind/1/bone = 1
+bind/1/pose = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0)
+bind/2/name = &""
+bind/2/bone = 2
+bind/2/pose = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+
+[node name="Body" type="Node3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0)
+
+[node name="Skeleton3D" type="Skeleton3D" parent="."]
+bones/0/name = "Hips"
+bones/0/parent = -1
+bones/0/rest = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+bones/0/enabled = true
+bones/0/position = Vector3(0, 0, 0)
+bones/0/rotation = Quaternion(0, 0, 0, 1)
+bones/0/scale = Vector3(1, 1, 1)
+bones/1/name = "LeftFoot"
+bones/1/parent = 0
+bones/1/rest = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+bones/1/enabled = true
+bones/1/position = Vector3(0, 1, 0)
+bones/1/rotation = Quaternion(0, 0, 0, 1)
+bones/1/scale = Vector3(1, 1, 1)
+bones/2/name = "RightFoot"
+bones/2/parent = 0
+bones/2/rest = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+bones/2/enabled = true
+bones/2/position = Vector3(0, 0, 0)
+bones/2/rotation = Quaternion(0, 0, 0, 1)
+bones/2/scale = Vector3(1, 1, 1)
+
+[node name="Mesh" type="MeshInstance3D" parent="Skeleton3D"]
+mesh = SubResource("FootMesh")
+skin = SubResource("FootSkin")
+skeleton = NodePath("..")

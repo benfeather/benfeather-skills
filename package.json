@@ -9,11 +9,12 @@
   ],
   "type": "module",
   "scripts": {
-    "check": "bun run fmt && bun run lint && bun run typecheck && bun run python && bun run test && bun run fallow && bun run skills && bun run release && bun run land-test && bun run hooks && bun run tarball",
+    "check": "bun run fmt && bun run lint && bun run typecheck && bun run python && bun run gdscript && bun run test && bun run fallow && bun run skills && bun run release && bun run land-test && bun run hooks && bun run tarball",
     "evals": "bun packages/evals/src/cli.ts",
     "fallow": "scripts/merge-coverage.sh && fallow audit --gate all",
     "fmt": "oxfmt --check",
     "fmt:fix": "oxfmt",
+    "gdscript": "bun run --filter godot-dev gdscript",
     "hooks": "bash scripts/pre_commit_test.sh",
     "land-test": "bash skills/orchestrator/scripts/land_test.sh",
     "lint": "oxlint",
@@ -29,16 +30,25 @@
   "devDependencies": {
     "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
     "fallow": "^3.54.0",
-    "oxfmt": "^0.81.0",
+    "oxfmt": "catalog:",
     "oxlint": "^1.96.0",
     "oxlint-tsgolint": "^7.0.2009",
     "typescript": "catalog:"
   },
   "packageManager": "bun@1.4.4",
   "catalog": {
+    "@modelcontextprotocol/sdk": "1.32.1",
+    "@npgamedev/godot-mcp-server": "1.1.2",
     "@types/bun": "^1.4.5",
+    "@types/mdast": "4.0.4",
     "@vitest/coverage-v8": "^5.1.2",
+    "citty": "0.2.2",
+    "github-slugger": "2.0.0",
+    "oxfmt": "^0.81.0",
+    "remark-gfm": "4.0.1",
+    "remark-parse": "11.0.0",
     "typescript": "^7.0.2",
+    "unified": "11.0.5",
     "vitest": "^5.1.2",
     "zod": "^4.6.7"
   }

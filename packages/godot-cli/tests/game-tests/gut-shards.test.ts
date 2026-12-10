@@ -1,0 +1,274 @@
+// test's wide runs on the stand-in engine (fake-engine.ts): shards played at once, merged as one.
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { afterEach, expect, vi } from 'vitest'
+
+import type * as Environment from '../../src/core/environment.ts'
+import { execute } from '../../src/core/operations.ts'
+import { type ChildRun, type ChildStep, childPass } from '../../src/extensions/merge/merge-child.ts'
+import '../../src/registry.ts'
+import { holdSlots } from '../support/admissions.ts'
+import { fakeEngine } from '../support/fake-engine.ts'
+import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
+import { caseNames, passedTests } from '../support/gut-run.ts'
+
+/**
+ * The launch, by its log's name, whose admission waits for `ready` and then admits with no wait
+ * (ENGINE_RUNTIME_SLOT_WAIT 0, as a root caller inside the admission it ran in), so a busy pool refuses
+ * it at once: a hold at the boundary to the machine's pool.
+ */
+const admission = vi.hoisted(() => ({
+  refused: undefined as Readonly<{ log: string; ready: () => Promise<void> }> | undefined,
+}))
+vi.mock('../../src/core/environment.ts', async (importOriginal) => {
+  const real = await importOriginal<typeof Environment>()
+  return {
+    ...real,
+    engine: async (...args: Readonly<Parameters<typeof real.engine>>) => {
+      const [ctx, engineArgs, options] = args
+      const { refused } = admission
+      if (refused === undefined || options?.log?.endsWith(refused.log) !== true)
+        return real.engine(...args)
+      await refused.ready()
+      // A root caller inside the same admission, so the wait it sets is its own.
+      const { admission: turn, ...root } = ctx
+      const env = { ...(turn?.env ?? ctx.env), ENGINE_RUNTIME_SLOT_WAIT: '0' }
+      return real.engine({ ...root, env }, engineArgs, { ...options, env: options.env ?? ctx.env })
+    },
+  }
+})
+
+const setup = useFixtures()
+afterEach(() => {
+  admission.refused = undefined
+  delete process.env['GODOT']
+  delete process.env['ENGINE_RUNTIME_SLOTS']
+  delete process.env['CHECK_TEST_LIMIT']
+})
+
+/** A fixture of `count` passing test files and `extra` ones, sharded at most `shards` ways. */
+function wideRun(count: number, shards: number, extra: Readonly<Record<string, string>> = {}) {
+  const files = Object.fromEntries(
+    Array.from({ length: count }, (_, i) => [
+      `tests/p${String(i).padStart(2, '0')}_test.gd`,
+      'extends GutTest\n',
+    ]),
+  )
+  const f = setup({
+    'project.godot': '[application]\n',
+    'addons/gut/gut_cmdln.gd': 'extends SceneTree\n',
+    ...files,
+    ...extra,
+  })
+  process.env['GODOT'] = fakeEngine(f.ws.root)
+  f.write('godot-dev.json', JSON.stringify({ version: 1, devShell: 'none', tests: { shards } }))
+  process.env['ENGINE_RUNTIME_SLOTS'] = '4'
+  return f
+}
+
+inNamespace(
+  'splits a wide run into shards played at once and merges them into one result',
+  async () => {
+    const f = wideRun(24, 2)
+    const wide = await execute('test', { grep: 'p23_test' }, f.ws.root)
+    const data = wide.data as {
+      shards: number
+      log: string
+      junit: string
+      lines: string[]
+    }
+    expect(data).toMatchObject({ ...passedTests(24), shards: 2 })
+    const log = readFileSync(data.log, 'utf8')
+    expect(log).toContain('==== shard 1 of 2 (12 files)')
+    expect(log).toContain('==== shard 2 of 2 (12 files)')
+    expect(data.lines).toEqual(['res://tests/p23_test.gd'])
+    // Each shard's scratch folder is made, but a run whose tests wrote none names none.
+    expect(data).not.toHaveProperty('scratch')
+    expect(readFileSync(data.junit, 'utf8').match(/<testsuite /gu)).toHaveLength(24)
+    // Each file's seconds are kept for the next run's balance.
+    const times = readFileSync(join(f.ws.root, '.tmp/godot-dev/gut-times.jsonl'), 'utf8')
+    expect(times.trimEnd().split('\n')).toHaveLength(24)
+    // A run under twice the fewest files a shard plays stays one process.
+    const narrow = await execute('test', { names: ['p01', 'p02'] }, f.ws.root)
+    expect(narrow.data).not.toHaveProperty('shards')
+  },
+  60_000,
+)
+
+inNamespace(
+  'a hang in one shard fails the run naming the shard, and the other shard keeps its verdicts',
+  async () => {
+    const f = wideRun(21, 2, { 'tests/hang_test.gd': 'extends GutTest\n' })
+    process.env['CHECK_TEST_LIMIT'] = '2'
+    const wide = await execute('test', {}, f.ws.root)
+    expect(wide.error?.code).toBe('TESTS_FAILED')
+    const details = defined(wide.error).details as { problem: string }
+    expect(details.problem).toMatch(/^shard \d of 2 \(11 files\): it reached the run's cap of 2 s/u)
+    expect(caseNames(details, false)).toContain('hang_test')
+    expect(caseNames(details, true).length).toBeGreaterThanOrEqual(11)
+    // A run with a problem keeps no seconds.
+    expect(existsSync(join(f.ws.root, '.tmp/godot-dev/gut-times.jsonl'))).toBe(false)
+  },
+  60_000,
+)
+
+inNamespace(
+  'a run inside an engine slot it inherits plays in one process, not shards sharing the grant',
+  async () => {
+    const f = wideRun(24, 2)
+    const parent = await holdSlots(f.ws, 1, 'verify')
+    vi.stubEnv('ENGINE_RUNTIME_ADMISSION', parent.held.env['ENGINE_RUNTIME_ADMISSION'])
+    let inside: Awaited<ReturnType<typeof execute>>
+    try {
+      inside = await execute('test', {}, f.ws.root)
+    } finally {
+      vi.unstubAllEnvs()
+      await parent.release()
+    }
+    expect(inside.error).toBeNull()
+    expect(inside.data).toMatchObject(passedTests(24))
+    expect(inside.data).not.toHaveProperty('shards')
+  },
+  60_000,
+)
+
+inNamespace(
+  'gives each shard a scratch folder of its own, so sibling shards may write the same name',
+  async () => {
+    const f = wideRun(20, 2, {
+      'tests/x0_scratch_test.gd': 'extends GutTest\n',
+      'tests/x1_scratch_test.gd': 'extends GutTest\n',
+    })
+    const wide = await execute('test', {}, f.ws.root)
+    const data = wide.data as { shards: number; scratch: string }
+    expect(data).toMatchObject({ ...passedTests(22), shards: 2 })
+    const holding = readdirSync(data.scratch).filter((entry) =>
+      existsSync(join(data.scratch, entry, 'probe.txt')),
+    )
+    expect(holding).toHaveLength(2)
+  },
+  60_000,
+)
+
+/** How many shards a merged run's `problem` names as stopped, and as never started. */
+function shardEnds(problem: string): { stopped: number; unstarted: number } {
+  const [failed = '', stopped = ''] = problem.split('; stopped when it failed: ')
+  return {
+    stopped: [...stopped.matchAll(/shard \d of/gu)].length,
+    unstarted: [...failed.matchAll(/could not start/gu)].length,
+  }
+}
+
+/** Merge's failure for a GUT run that reported `error`. */
+function mergeFailure(error: unknown): unknown {
+  const step: ChildStep = {
+    branch: 'agent',
+    worktree: '/wt',
+    what: 'Its GUT tests',
+    code: 'TESTS_FAILED',
+    state: 'tests-failed',
+    ownCode: true,
+  }
+  const reported = {
+    exitCode: 1,
+    timedOut: false,
+    signal: null,
+    log: '/wt/gut.log',
+    output: '',
+    result: { ok: false, error },
+  } as ChildRun<unknown>
+  try {
+    childPass(reported, step)
+  } catch (failure) {
+    return failure
+  }
+  throw new Error('expected merge to fail the run')
+}
+
+/** The gated test files (fake-engine.ts) that have reached their gate, once at least `count` have. */
+function gatesReached(root: string, count: number): Promise<string[]> {
+  const gates = join(root, '.tmp/gut-gates')
+  // The gated files reach their gates as their engines start, which the test's own timeout bounds.
+  return vi.waitFor(
+    () => {
+      const reached = existsSync(gates)
+        ? readdirSync(gates)
+            .filter((entry) => entry.endsWith('.reached'))
+            .map((entry) => entry.slice(0, -'.reached'.length))
+        : []
+      if (reached.length < count) throw new Error(`${reached.length} of ${count} gates reached`)
+      return reached
+    },
+    { timeout: 60_000, interval: 10 },
+  )
+}
+
+inNamespace(
+  'a shard the busy machine never starts fails the run as the machine, with its siblings’ verdicts',
+  async () => {
+    // Each shard plays 9 files, then a gated one. With one slot free, the first shard to start
+    // passes its gate, and once the next stands at its own, the third asks for the slot it holds
+    // and is refused at once.
+    const gated = Object.fromEntries(
+      Array.from({ length: 3 }, (_, i) => [`tests/z${i}_gated_test.gd`, 'extends GutTest\n']),
+    )
+    const f = wideRun(27, 3, gated)
+    process.env['ENGINE_RUNTIME_SLOTS'] = '3'
+    admission.refused = {
+      log: 'gut-3.log',
+      ready: async () => {
+        const [first = ''] = await gatesReached(f.ws.root, 1)
+        writeFileSync(join(f.ws.root, '.tmp/gut-gates', `${first}.open`), '')
+        await gatesReached(f.ws.root, 2)
+      },
+    }
+    const holder = await holdSlots(f.ws, 2, 'verify')
+    let wide: Awaited<ReturnType<typeof execute>>
+    try {
+      wide = await execute('test', {}, f.ws.root)
+    } finally {
+      await holder.release()
+    }
+    expect(wide.error).toMatchObject({ code: 'RESOURCE_BUSY', retryable: true })
+    const details = defined(wide.error).details
+    const { run } = details as { run: { problem: string; log: string; junit: string } }
+    expect(run.problem).toMatch(/shard \d of 3 \(10 files\): could not start: RESOURCE_BUSY/u)
+    // Every file of a shard that finished passed, and so did the 9 the stopped one had printed.
+    const { stopped, unstarted } = shardEnds(run.problem)
+    expect(stopped).toBe(1)
+    expect(caseNames(details, true).length).toBeGreaterThanOrEqual(
+      (3 - stopped - unstarted) * 10 + 9,
+    )
+    expect(caseNames(details, false)).toEqual(['exit'])
+    expect(readFileSync(run.log, 'utf8')).toContain('==== shard 3 of 3 (10 files)')
+    expect(existsSync(run.junit)).toBe(true)
+    // merge reads it as the machine's, to run again, not as the branch's tests failing.
+    expect(mergeFailure(wide.error)).toMatchObject({
+      code: 'RESOURCE_BUSY',
+      retryable: true,
+      details: { state: 'gate-busy' },
+    })
+  },
+  60_000,
+)
+
+inNamespace(
+  'a wide run of one test function passes its name to every shard',
+  async () => {
+    const files = Object.fromEntries(
+      Array.from({ length: 24 }, (_, i) => [
+        `tests/f${String(i).padStart(2, '0')}_test.gd`,
+        'extends GutTest\n\nfunc test_one():\n\tpass\n\nfunc test_two():\n\tpass\n',
+      ]),
+    )
+    const f = wideRun(0, 2, files)
+    const run = await execute('test', { test: 'test_one' }, f.ws.root)
+    const data = run.data as { shards: number; junit: string }
+    expect(data).toMatchObject({ ...passedTests(24), shards: 2 })
+    const junit = readFileSync(data.junit, 'utf8')
+    expect(junit).toContain('name="test_one"')
+    expect(junit).not.toContain('name="test_two"')
+  },
+  60_000,
+)

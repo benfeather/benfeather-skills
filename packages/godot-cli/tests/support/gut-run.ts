@@ -1,0 +1,38 @@
+// A GUT run and its files' verdicts, as tests of merged and settled shards build them.
+import { expect } from 'vitest'
+
+import type { GateTestResult } from '../../src/game-tests/junit.ts'
+import type { GutRun } from '../../src/game-tests/run.ts'
+
+/** A file's verdict: passed, or failed with one failure. */
+export function verdict(test: string, ok = true): GateTestResult {
+  return { test, ok, ran: 2, passed: ok ? 2 : 1, seconds: 0.5, failures: ok ? [] : [`${test}: x`] }
+}
+
+/** A shard's run of `tests`, every one passing unless changed. */
+export function run(tests: readonly string[], changes: Partial<GutRun> = {}): GutRun {
+  return {
+    results: tests.map((test) => verdict(test)),
+    problem: undefined,
+    exitCode: 0,
+    timedOut: false,
+    seconds: 10,
+    log: '/job/logs/gut-x.log',
+    junit: '/job/logs/gut-x.junit.xml',
+    hasBacktrace: false,
+    hasStacks: false,
+    ...changes,
+  }
+}
+
+/** What a test run's data carries when every one of its `count` test files passed. */
+export function passedTests(count: number): Record<string, unknown> {
+  const line: unknown = expect.stringMatching(new RegExp(`^${count} of ${count} tests passed`, 'u'))
+  return { verdict: { outcome: 'passed', line } }
+}
+
+/** The names of the cases a result carries, those that passed or those that failed. */
+export function caseNames(carried: unknown, ok: boolean): string[] {
+  const { cases } = carried as { cases: readonly { name: string; ok: boolean }[] }
+  return cases.filter((c) => c.ok === ok).map((c) => c.name)
+}

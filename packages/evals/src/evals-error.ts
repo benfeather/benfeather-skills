@@ -9,7 +9,6 @@ export type EvalsReason =
   | 'not-registered'
   | 'stray-skills'
   | 'missing-skills'
-  | 'grader-failed'
 
 /** The harness could not run: an input is unreadable, a credential is missing, or git failed. */
 export class EvalsError extends Error {

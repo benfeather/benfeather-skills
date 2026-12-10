@@ -1,0 +1,12 @@
+# gdlint's deviations from its defaults, for every GDScript file in the repo.
+excluded_directories: !!set
+  .git: null
+  .godot: null
+  addons: null
+  node_modules: null
+function-name: (_on_([a-z0-9]+_)*[a-z0-9]+|_?[a-z][a-z0-9]*(_[a-z0-9]+)*)
+function-variable-name: _?[a-z][a-z0-9]*(_[a-z0-9]+)*
+max-file-lines: 300
+max-line-length: 101
+max-public-methods: 20
+tab-characters: 4

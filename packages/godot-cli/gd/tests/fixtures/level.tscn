@@ -1,0 +1,30 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://tests/fixtures/gun_a.tscn" id="1"]
+[ext_resource type="Script" path="res://tests/fixtures/holder.gd" id="2"]
+
+[node name="Level" type="Node3D"]
+
+[node name="Gun" parent="." instance=ExtResource("1")]
+path = NodePath("Inner/Added")
+
+[node name="Added" type="Node" parent="Gun/Inner"]
+script = ExtResource("2")
+path = NodePath("../../../Out")
+paths = Array[NodePath]([NodePath("Deep"), NodePath("../..")])
+
+[node name="Deep" type="Node" parent="Gun/Inner/Added"]
+script = ExtResource("2")
+path = NodePath("../../../../Out")
+
+[node name="Out" type="Node" parent="."]
+script = ExtResource("2")
+path = NodePath("../Gun/Inner/Added")
+paths = Array[NodePath]([NodePath("../Gun/Inner/Added/Deep"), NodePath("../Gun/Inner")])
+untyped = [NodePath("../Gun/Inner/Added"), 3]
+table = {"to": NodePath("../Gun/Inner/Added/Deep"), NodePath("../Gun/Inner/Added"): 1}
+typed_table = Dictionary[String, NodePath]({"to": NodePath("../Gun/Inner/Added")})
+metadata/link = NodePath("../Gun/Inner/Added")
+
+[connection signal="poked" from="Out" to="Gun/Inner/Added" method="_on_poked"]
+[connection signal="poked" from="Gun/Inner/Added/Deep" to="Out" method="_on_poked"]

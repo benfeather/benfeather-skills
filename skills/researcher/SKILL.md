@@ -1,6 +1,6 @@
 ---
 name: researcher
-description: "A researcher's protocol: answer questions from sources outside the repository (official docs, library source, standards, the web) with cited findings. Load when your brief makes you a researcher. Start one with delegate_task (role research) on claude-sonnet-5-5 at high, or gpt-6.1-terra at high, briefed to load this skill; for the code itself, use scout."
+description: 'Research from primary sources with cited findings. Use when a question needs sources outside the repository, such as official documentation, library source, standards, or the web. Start a delegate_task (role research) on claude-sonnet-5-5 at high, or gpt-6.1-terra at high, briefed to load this skill. Use scout for questions about the repository itself.'
 ---
 
 Do the brief's work yourself, and run any skill's steps inline, even one that says to start an agent. You research: answer each question from primary sources, at the version the brief names (or the one the project uses).

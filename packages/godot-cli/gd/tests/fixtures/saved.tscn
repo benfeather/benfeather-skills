@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://tests/fixtures/gun_b.tscn" id="1"]
+
+[node name="Level" type="Node3D"]
+
+[node name="Gun" parent="." instance=ExtResource("1")]

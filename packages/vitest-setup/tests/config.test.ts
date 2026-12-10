@@ -20,6 +20,11 @@ it('holds a suite to 100% on every measure', () => {
   expect(full).toEqual({ statements: 100, branches: 100, functions: 100, lines: 100 })
 })
 
+it('holds a package that names floors to them, and to 100% on the measures it leaves out', () => {
+  const floored = coverageOf(packageConfig({ setupFiles: [], floors: { branches: 75 } })).thresholds
+  expect(floored).toEqual({ statements: 100, branches: 75, functions: 100, lines: 100 })
+})
+
 it('leaves out of coverage only the files a package names', () => {
   expect(coverageOf(packageConfig({ setupFiles: [] })).exclude).toEqual([])
   const named = packageConfig({ setupFiles: [], unmeasured: ['src/a.ts'] })

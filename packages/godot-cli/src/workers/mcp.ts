@@ -1,0 +1,214 @@
+// The MCP SDK's stdio client, run under Bun like the rest of godot-dev: Node refuses to strip the
+// types of engine-runtime's .ts sources under the store's node_modules. Keep this adapter limited to the
+// wire session; validated operation policy and project ownership remain in the application.
+import { readFileSync, writeFileSync } from 'node:fs'
+import { setTimeout as sleep } from 'node:timers/promises'
+
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
+import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
+
+import { present } from '../core/narrow.ts'
+import { waitForDiscovery } from './wait-for-discovery.ts'
+
+/** A tool call the relay makes: the tool's name and its arguments. */
+export type Call = {
+  readonly name: string
+  readonly arguments: Readonly<Record<string, unknown>>
+}
+/** The session the relay runs, as its request file holds it. */
+export type Request = {
+  readonly command: string
+  readonly args: string[]
+  readonly cwd: string
+  readonly groups: string[]
+  readonly list?: boolean
+  readonly calls: Call[]
+  /** How long each call may take before the relay stops waiting for its result. */
+  readonly callTimeoutMs: number
+}
+/**
+ * The relay's report of a session, as its result file holds it. attempted names a call that was
+ * sent and may have run but returned no result.
+ */
+export type Report = {
+  readonly ok: boolean
+  readonly results: readonly { readonly name: string; readonly result: unknown }[]
+  readonly error?: string | undefined
+  readonly attempted?: string | undefined
+  /** The server's tools, for a request that lists them. */
+  readonly tools?: unknown
+}
+/** A tool call's result as the SDK validates it: isError a boolean, content an array of blocks. */
+export type ToolResult = {
+  readonly [key: string]: unknown
+  readonly isError?: unknown
+  readonly content?: unknown
+}
+/** A content block of a tool's result, as authFailed reads it. */
+type Block = {
+  readonly type: string
+  readonly text?: string
+}
+export type CallTool = (call: Call) => Promise<ToolResult>
+
+/** Whether the editor dropped the session during its auth handshake, before the call reached it. */
+export function authFailed(result: ToolResult): boolean {
+  return (
+    (result.content as readonly Block[] | undefined)?.some(
+      (block) => block.type === 'text' && block.text?.includes('"code":"AUTH_FAILED"') === true,
+    ) ?? false
+  )
+}
+
+/** Whether a text block holds a JSON object that reports success: false. */
+function reportsFailure(block: Block): boolean {
+  if (block.type !== 'text' || block.text?.trim().startsWith('{') !== true) return false
+  try {
+    return (JSON.parse(block.text) as { success?: boolean }).success === false
+  } catch {
+    return false
+  }
+}
+
+/** Whether a call failed: an error result, or a text block whose JSON reports a failure. */
+export function callFailed(result: ToolResult): boolean {
+  return (
+    result.isError === true ||
+    (result.content as readonly Block[]).some((block) => reportsFailure(block))
+  )
+}
+
+function adapterPaths(argv: readonly string[]): readonly [string, string] {
+  const paths = argv.slice(2, 4).filter((path) => path !== '')
+  if (paths.length < 2) throw new Error('MCP adapter requires request and result paths.')
+  return [present(paths[0], 'the source path'), present(paths[1], 'the target path')]
+}
+
+async function discover(callTool: CallTool, groups: readonly string[]): Promise<void> {
+  if (groups.length === 0) return
+  const discovered = await callTool({ name: 'discover_tools', arguments: { request: groups } })
+  if (discovered.isError === true)
+    // oxlint-disable-next-line unicorn/prefer-type-error -- isError is the call's failure, not a type check
+    throw new Error(`Discovery failed: ${JSON.stringify(discovered)}`)
+}
+
+// The editor drops some sessions during its auth handshake ("auth timeout"); such a call never
+// reached the editor, so sending it again is safe.
+async function callWithRetry(callTool: CallTool, call: Call): Promise<ToolResult> {
+  let result = await callTool(call)
+  for (let retry = 0; retry < 4 && authFailed(result); retry++) {
+    await sleep(3_000)
+    result = await callTool(call)
+  }
+  return result
+}
+
+/**
+ * A call the server was sent that returned no result (timed out, aborted or dropped), so what it
+ * did is unknown.
+ */
+class Unanswered extends Error {
+  readonly call: string
+  readonly reason: unknown
+
+  constructor(call: string, reason: unknown) {
+    super(`${call} returned no result: ${String(reason)}`, { cause: reason })
+    this.call = call
+    this.reason = reason
+  }
+}
+
+/** The JSON-RPC error codes the SDK gives a call that got no answer. */
+const unansweredCodes: ReadonlySet<number> = new Set([
+  ErrorCode.RequestTimeout,
+  ErrorCode.ConnectionClosed,
+])
+
+/** How long a listing of the server's tools, made while waiting out its discovery, may take. */
+const listTimeoutMs = 5000
+
+/**
+ * Whether a call's error leaves it unanswered: a timeout, a closed connection or an abort. Any
+ * other error is the server's answer that the call didn't run.
+ */
+function unanswered(error: unknown): boolean {
+  if (error instanceof McpError) return unansweredCodes.has(error.code)
+  return error instanceof Error && error.name === 'AbortError'
+}
+
+/**
+ * Makes the calls in order, recording each, and stops at the first that fails; one that returns no
+ * result throws an error whose call names it.
+ */
+export async function callAll(
+  callTool: CallTool,
+  calls: readonly Call[],
+  record: (name: string, result: ToolResult) => void,
+): Promise<void> {
+  for (const call of calls) {
+    let result: ToolResult
+    try {
+      result = await callWithRetry(callTool, call)
+    } catch (error) {
+      throw unanswered(error) ? new Unanswered(call.name, error) : error
+    }
+    record(call.name, result)
+    // Stop the sequence before any later editor mutation follows a failed operation.
+    if (callFailed(result)) throw new Error(`${call.name} failed`)
+  }
+}
+
+/** An abort signal for the session's calls, which SIGINT and SIGTERM fire before closing it. */
+function stopOnSignals(close: () => Promise<void>): AbortSignal {
+  const controller = new AbortController()
+  for (const signal of ['SIGINT', 'SIGTERM'] as const)
+    process.once(signal, () => {
+      controller.abort()
+      void close()
+    })
+  return controller.signal
+}
+
+/** Runs the request a file holds against its server and writes the outcome to the result file. */
+export async function relay(argv: readonly string[]): Promise<void> {
+  const [requestPath, resultPath] = adapterPaths(argv)
+  const request = JSON.parse(readFileSync(requestPath, 'utf8')) as Request
+  const client = new Client({ name: 'godot-dev', version: '1.0.0' })
+  const transport = new StdioClientTransport({
+    command: request.command,
+    args: request.args,
+    cwd: request.cwd,
+    env: process.env as Record<string, string>,
+    stderr: 'inherit',
+  })
+  const signal = stopOnSignals(() => client.close())
+  const send: CallTool = (call) =>
+    client.callTool(call, undefined, { timeout: request.callTimeoutMs, signal })
+  const listNames = async () =>
+    (await client.listTools(undefined, { signal, timeout: listTimeoutMs })).tools.map(
+      (tool) => tool.name,
+    )
+  // Until the server pin has NPGameDev/godot-mcp-server#82; wait-for-discovery.ts says why.
+  const callTool = waitForDiscovery(send, listNames)
+  const results: { name: string; result: unknown }[] = []
+  try {
+    await client.connect(transport)
+    const tools = request.list === true ? await client.listTools() : undefined
+    await discover(callTool, request.groups)
+    await callAll(callTool, request.calls, (name, result) => {
+      results.push({ name, result })
+    })
+    writeFileSync(resultPath, JSON.stringify({ ok: true, tools, results } satisfies Report))
+  } catch (error) {
+    // attempted names a call that was sent and may have run, apart from those with a result.
+    const attempted = error instanceof Unanswered ? error.call : undefined
+    const report: Report = { ok: false, error: String(error), results, attempted }
+    writeFileSync(resultPath, JSON.stringify(report))
+    process.exitCode = 1
+  } finally {
+    await client.close()
+  }
+}
+
+if (import.meta.main) await relay(process.argv)
