@@ -30,7 +30,7 @@ export async function childReport(
     .flatMap((text): ChildRun[] => runsOf(JSON.parse(text)))
     .filter((run) => included(fileURLToPath(run.coverage.url)))
   const converted = await Promise.all(
-    runs.map(async ({ coverage, code, map }) => {
+    runs.map(({ coverage, code, map }) => {
       const path = fileURLToPath(coverage.url)
       return astV8ToIstanbul({
         code,

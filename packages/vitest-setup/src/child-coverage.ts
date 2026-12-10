@@ -19,9 +19,9 @@ if (directory !== undefined && directory !== '') {
     name: 'child-coverage',
     setup(build) {
       build.onLoad({ filter: measured }, async (args) => {
-        const build = await buildForCoverage(args.path)
-        built.set(pathToFileURL(args.path).href, build)
-        return { contents: build.code, loader: 'js' }
+        const coverageBuild = await buildForCoverage(args.path)
+        built.set(pathToFileURL(args.path).href, coverageBuild)
+        return { contents: coverageBuild.code, loader: 'js' }
       })
     },
   })
