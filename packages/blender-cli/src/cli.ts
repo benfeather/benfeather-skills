@@ -113,8 +113,6 @@ function dispatch(
     }
     case 'doctor':
       return doctor(session, ws, command.port)
-    default:
-      return Promise.reject(new Error(`Unhandled command ${String(command satisfies never)}.`))
   }
 }
 
