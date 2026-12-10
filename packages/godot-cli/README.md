@@ -30,6 +30,21 @@ godot-cli selftest        # godot-cli's own commands against this machine's Godo
 - **A project in a subfolder** of its repository is out of scope: run plain `godot` there.
 - **Drawn runs** (`engine run --render software|gpu`, `scene shot`, `scene movie`) draw on a private display started for the run: an Xvfb, or with `--display wayland` a headless sway in a runtime folder of its own, where no session bus starts, with Godot on its Wayland driver. The folder is removed by unmounting what is under it, then `rm -rf --one-file-system`, so a hand-made session's cleanup can't delete the user's files through the document portal's mount ([#435](https://github.com/benfeather/dotfiles/issues/435)). Godot 4.7 can hang at quit on an idle headless compositor, so the sway flips its output's subpixel layout twice a second to keep Godot's Wayland event thread waking.
 
+## Install hints
+
+`doctor` finds Godot as runs do: `GODOT`, then the profile's `engine.executable`, on PATH. A binary it can't find carries an `install` list of commands, each enough alone, and `doctor` never runs them. A missing Godot fails `doctor` with `GODOT_NOT_FOUND`, its message naming the commands and its details the whole report. The others block only the commands that run them, so `doctor` still passes. gdformat and gdlint carry the list only when found on PATH: a dev shell that lacks them needs building, not an install.
+
+| Binary           | macOS                       | Linux                                                                    |
+| ---------------- | --------------------------- | ------------------------------------------------------------------------ |
+| Godot            | `brew install --cask godot` | `sudo apt install godot` or `nix profile add nixpkgs#godot_4_7`          |
+| ffmpeg           | `brew install ffmpeg`       | `sudo apt install ffmpeg` or `nix profile add nixpkgs#ffmpeg`            |
+| ImageMagick      | `brew install imagemagick`  | `sudo apt install imagemagick` or `nix profile add nixpkgs#imagemagick`  |
+| gdformat, gdlint | `brew install gdtoolkit`    | `pipx install "gdtoolkit==4.*"` or `nix profile add nixpkgs#gdtoolkit_4` |
+| Xvfb             | not used                    | `sudo apt install xvfb` or `nix profile add nixpkgs#xvfb`                |
+| sway             | not used                    | `sudo apt install sway` or `nix profile add nixpkgs#sway-unwrapped`      |
+
+The nix names are the ones the repository's dev shell uses. Godot is a Homebrew cask. apt's `godot` is 4.5 or newer only from Debian forky and Ubuntu 26.10 on (3.6 in Debian trixie); elsewhere it installs a Godot that doctor reports below `engine.minimumVersion`. No Debian or Ubuntu package ships gdtoolkit, so Linux installs it with pipx. Debian trixie's and Ubuntu 25.04's `imagemagick` and later are ImageMagick 7, which has `magick`.
+
 ## The editor
 
 An open editor owns its checkout's `.tscn` and `.tres` files, so change them through it: `editor start`, then `mcp call` (`mcp catalog TOOL` lists a tool's arguments), then `editor stop`. Saving one scene can rewrite resources the change never touched; `mcp call` lists them as its spill, so check each with `git diff` and restore those the change doesn't need.

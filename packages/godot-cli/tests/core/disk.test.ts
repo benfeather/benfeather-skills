@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
+import { runDoctor } from '../support/doctor-run.ts'
 import { fixture } from '../support/fixtures.ts'
 import '../../src/registry.ts'
 
@@ -21,7 +22,7 @@ function setup(disk?: object) {
 
 it('doctor reports free disk space, and no warning above disk.warnGB', async () => {
   const f = setup()
-  const result = await execute('doctor', {}, f.ws.root)
+  const result = await runDoctor(f.ws.root)
   const disk = (result.data as { disk: Record<string, unknown> }).disk
   expect(disk).toMatchObject({ warnGB: 20, floorGB: 3, low: false })
   expect(disk['freeGB']).toBeGreaterThan(0)
@@ -32,7 +33,7 @@ it('under disk.warnGB doctor warns, naming the jobs store, evidence and worktree
   const f = setup({ warnGB: 1_000_000 })
   f.write('.tmp/godot-cli/jobs/a/job.json', 'x'.repeat(5000))
   f.write('.tmp/evidence/b/sheet.png', 'x'.repeat(3000))
-  const result = await execute('doctor', {}, f.ws.root)
+  const result = await runDoctor(f.ws.root)
   const disk = (result.data as { disk: Record<string, unknown> }).disk
   expect(disk).toMatchObject({
     low: true,
