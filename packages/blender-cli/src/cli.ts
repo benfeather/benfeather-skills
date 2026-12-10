@@ -103,17 +103,10 @@ function dispatch(
   const command = inv.command
   if (isJob(command)) return dispatchJob(inv, command, session, ws)
   if (isGui(command)) return dispatchGui(command, inv.timeoutS ?? defaultGuiTimeoutS, session, ws)
-  switch (command.kind) {
-    case 'help':
-      return Promise.resolve(help)
-    case 'run':
-    case 'check': {
-      const request = runRequest(command, session.cwd, inv.timeoutS)
-      return blenderRun(session, ws, request, runLog(ws, request.operation))
-    }
-    case 'doctor':
-      return doctor(session, ws, command.port)
-  }
+  if (command.kind === 'help') return Promise.resolve(help)
+  if (command.kind === 'doctor') return doctor(session, ws, command.port)
+  const request = runRequest(command, session.cwd, inv.timeoutS)
+  return blenderRun(session, ws, request, runLog(ws, request.operation))
 }
 
 /**
