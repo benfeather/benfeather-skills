@@ -28,6 +28,7 @@ git -C "$tmp/main" worktree add -q -b 103-load-tests "$tmp/wt" 5ca7f39^1
 git init -q --bare "$tmp/remote/r.git"
 git -C "$tmp/main" remote set-url origin "$tmp/remote/r.git"
 git -C "$tmp/main" push -q -u origin master
+# shellcheck disable=SC2016 # the stub expands them, not this script
 printf '#!/bin/sh\ncase "$1 $2" in\n"repo view") echo trunk ;;\n"pr list") echo "7 OPEN https://github.com/o/r/pull/7" ;;\n"pr view") echo OPEN ;;\nesac\n' >"$tmp/bin/gh"
 chmod +x "$tmp/bin/gh"
 (cd "$tmp/main" && PATH="$tmp/bin:$PATH" bash "$land" 103-load-tests --into master --no-ci \
