@@ -12,7 +12,12 @@ import { gateTools } from './gate-tools.ts'
 import { anyOf, installCommands } from './install.ts'
 
 /** A runtime's version against its floor, or why it gave none. */
-type Runtime = Readonly<{ available: boolean; version?: string; reason?: string; required: string }>
+export type Runtime = Readonly<{
+  available: boolean
+  version?: string
+  reason?: string
+  required: string
+}>
 
 /** A binary doctor didn't find, and the commands that install it, each one enough alone. */
 export type Missing = Readonly<{ available: false; reason: string; install: readonly string[] }>
