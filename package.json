@@ -11,7 +11,7 @@
   "scripts": {
     "check": "bun run fmt && bun run lint && bun run typecheck && bun run python && bun run gdscript && bun run test && bun run fallow && bun run skills && bun run release && bun run land-test && bun run hooks && bun run tarball",
     "evals": "bun packages/evals/src/cli.ts",
-    "fallow": "scripts/merge-coverage.sh && fallow audit --gate all",
+    "fallow": "bash scripts/fallow_audit_test.sh && scripts/merge-coverage.sh && scripts/fallow-audit.sh",
     "fmt": "oxfmt --check",
     "fmt:fix": "oxfmt",
     "gdscript": "bun run --filter @benfeather/godot-cli gdscript",
