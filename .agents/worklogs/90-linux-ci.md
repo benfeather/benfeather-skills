@@ -28,3 +28,14 @@ Done: flake.nix + flake.lock (nixos-unstable f13cc22), scripts/dev-shell-check.s
 - Full gate in the shell: fmt, lint, typecheck, python, gdscript pass. test: godot-cli 1323 passed, 1 skipped, 11 failed (memory-pool 3.74 GB: engine-claims, video, gut-shards ×5, scenarios; editor ×3 display/time); #89's run outside the shell on its branch skipped 30. engine-runtime memory-scope and evals settle-files fail outside the shell too (base/machine). blender-cli gui-worker hung under load in the gate; alone in the shell it passes 7/7. After test: fallow (--base merge-base, #107) clean, skills, release, land-test, hooks, tarball pass.
   Next: the orchestrator pushes; the PR's engine-tests run is the judge (first run also says whether a Nix cache is worth adding).
   Tried and failed: none.
+
+### 2
+
+Attempt 2 on CI run 48658928489 (blender-cli 99.83%, cli.ts:117): dispatch's dead `default` arm removed; dispatch is now an if-chain (help, doctor, then run | check), verdict green locally.
+
+- Cause: the default arm never runs. Local and master-CI runs read 100% only because `tests/hook-parent.test.ts`'s child (`blender-cli run`, cancelled mid-run when its parent is killed) writes JSC block coverage that marks the whole switch hit, cli.ts:115 and :117 included; `projectCoverage` adds those hits to the workers' entry. In CI's Nix-shell job that child's false hit didn't land, so the honest 0 showed. Repro: `bun --bun vitest run --coverage --exclude tests/hook-parent.test.ts` in packages/blender-cli gave CI's exact 99.83%, cli.ts:117. Probes: `.agents/worklogs/90-probe-child117.ts` (one child coverage folder's entries near the switch), `90-probe-coverage117.py` (coverage-final.json entries at the line).
+- Not settled: why CI's run lost that child's hit (child not writing coverage at exit, or JSC reporting the block differently on that machine). It no longer matters: nothing depends on it.
+- Decision: an if-chain, not a switch without default: type-aware `consistent-return` rejects the latter. Exhaustiveness holds: deleting the doctor line fails typecheck at `runRequest` (TS2345).
+- Checks: `nix develop --command bun run --filter @benfeather/blender-cli test`: 153 passed, 1 skipped, 100% on all four. Without hook-parent: 100%. blender-cli typecheck, oxlint, oxfmt: pass. Full gate and fallow not run (memory-bound machine; #108); CI judges.
+  Next: the orchestrator pushes; PR #117's CI is the judge.
+  Tried and failed: a switch with no default (consistent-return lint error).
