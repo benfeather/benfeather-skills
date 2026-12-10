@@ -15,15 +15,15 @@ The record is the run's single source of truth, kept so any agent can pick the r
 
 ## Steps
 
-1. **Start or resume.** If the run has a record, you are resuming: read it and `git worktree list`, then relaunch fresh every task marked running whose agent is gone by the [liveness check](#liveness). Otherwise create the record, and ask the user once how many workers may run at a time (default 3): usage limits are theirs to spend. Record the answer as the run's **worker cap**, and change it only when they say.
+1. **Start or resume.** If the run has a record, you are resuming: read it and `git worktree list`, then relaunch fresh every task marked running whose agent is gone by the [liveness check](references/brief.md#liveness). Otherwise create the record, and ask the user once how many workers may run at a time (default 3): usage limits are theirs to spend. Record the answer as the run's **worker cap**, and change it only when they say.
 2. **Plan.** Split the work into tasks by concern, and a concern too big for one **session** at its **milestones**: states a worker can checkpoint and a successor resume from. Size each task to one session's work toward its end goal, and make that goal the whole problem it serves: a diagnosis runs to the cause fixed, not to the next cause found. Each task has an end goal with a checkable done criterion, its milestones and owned files. Group the tasks by **spec**, the issue or plan they serve, and record each spec's start: the base's tip when its first task launches. List the shared [seams](#seams) each is likely to change. Settle design gaps first ([questions](#questions)). Planning is done when every task in the record has those four, plus its dependencies and seams.
-3. **Launch** each ready task: its dependencies landed, fewer workers running than the worker cap, its exclusive resources (editor, a shared service) free, at most two running tasks whose checks draw on the GPU, each seam it shares with a running task settled. Put your checkout at its base ([worktrees](#worktrees-and-landing)), write its brief by [references/brief.md](references/brief.md), start its [delegate](#delegates), record it with the task ID and thread its launch returned, and tell the user. Its worker's first checkpoint names its worktree and branch: copy them into its row when it reports.
+3. **Launch** each ready task: its dependencies landed, fewer workers running than the worker cap, its exclusive resources (editor, a shared service) free, at most two running tasks whose checks draw on the GPU, each seam it shares with a running task settled. Put your checkout at its base ([worktrees](#worktrees-and-landing)), write its brief by [references/brief.md](references/brief.md), start its [delegate](#delegates), record it with the task ID and thread its launch returned (later, the worktree and branch its first checkpoint names), and tell the user.
 4. **Handle each report** as it arrives, following each delegate's `next`; never poll.
    - **Done**: read its diff ([review](#review)), then land. When it was a spec's last task, review the spec.
    - **Blocker**: settle it ([questions](#questions), or an environment fix), then launch a fresh worker.
    - **Environment issues**: [references/environment.md](references/environment.md), at once.
    - **Usage limit**: the notice arrives as `[failed]` with "rate limit". Read the delegate's `task_status` first: `hasPendingChildRuns: true` means T3 Code queued a limit-resume for the reset: wait for its report and launch nothing in its place. To rebrief it, `task_cancel` the original, then launch fresh.
-   - **Crash or cancelled delegate**: run the [liveness check](#liveness) on its worktree, then [relaunch](#worktrees-and-landing) it. Never nudge a stalled agent to "continue".
+   - **Crash or cancelled delegate**: run the [liveness check](references/brief.md#liveness) on its worktree, then relaunch it ([brief](references/brief.md#where)). Never nudge a stalled agent to "continue".
    - **A new version of the same work** (a failed check or spec review, "still looks wrong"): count it in the record's attempt ledger by [references/attempts.md](references/attempts.md) before relaunching.
 5. **Finish.** The run is done when every task is landed or waits on the user. Report what landed, what is open and what the user must do.
 
@@ -37,16 +37,6 @@ Every agent you start, for a run or a single lookup, is a T3 Code delegate (`del
 - **Waiting**: `mode: "wait"` only for a delegate whose result your next step needs; a wait that times out leaves it running, so follow its `next`. Start the rest async and follow each one's `next` until it reports. Never poll: no `task_status` loop, sleep or watcher. End your turn only when no delegate you started is running.
 - **Stopping**: `task_cancel` a delegate you replace or no longer need, never `t3_thread_interrupt` on its thread.
 - **Fresh**: every task, retry, fix round, review or re-check is a new `delegate_task`, briefed with the original brief, each later directive, and the prior report and branch; never resume a delegate with `t3_thread_send`. A second opinion is the same brief on the other provider at the same tier.
-
-## Liveness
-
-A harness can mark an agent failed while it is still working, and a successor that takes over its worktree overwrites the first's files. Before relaunching a task, look in its worktree for files changed in the last 10 minutes:
-
-```sh
-find <worktree> -mmin -10 -not -path '*/.git/*' -print -quit
-```
-
-A hit means the old agent may be alive: wait for its report or cancel it first, and check again.
 
 ## Seams
 
@@ -62,14 +52,12 @@ Record each task's seams in the task table, and the settlement as a decision.
 
 The main checkout stays on its branch, the **base**. Never switch it or commit task work in it: the user works there.
 
-T3 Code makes each worker's worktree under `~/.t3/worktrees/<project>/`, unlocked, on a branch it names, and cleans up old and unused ones. The worker keeps that branch, since T3 keeps reporting it after a rename, and its PR title carries the ticket number.
+T3 Code makes each worker's worktree (`~/.t3/worktrees/<project>/`) on a branch it names, from your checkout's commit, and cleans up old ones.
 
-- **Base**: T3 branches the worktree from your checkout's commit, so put that at the base's tip before each launch: fetch, then `git merge --ff-only <remote>/<base>` when your checkout is on the base, or `git checkout --detach <remote>/<base>` in a checkout of your own. When neither fits (the user's checkout on another branch), or the task builds on other work (a pushed branch, a non-default base), name that base in the brief: the worker resets its branch onto it first.
-- **Install**: T3 installs nothing unless the project has a setup script with `runOnWorktreeCreate`, so the brief's first step is the project's install (`bun install --frozen-lockfile` for a Bun lockfile, or its setup command).
-- **Machine**: a delegate on a linked machine gets no worktree; it runs in that machine's main checkout. Run the orchestrator on the machine its workers use, and to move a run, hand your thread off (`t3_thread_handoff`).
-- **Relaunch**: a fresh delegate gets a fresh worktree. After the [liveness check](#liveness), brief it with the old worktree's path and branch: it commits what is left there and takes that branch's work. T3 cleans up the old worktree.
-- **Land** each task's branch with [scripts/land.sh](scripts/land.sh), from your checkout, by [references/landing.md](references/landing.md): its options, its refusals, and projects that land through a PR's own checks. It removes the landed worktree and branch.
-- Afterwards, delete the task's scratch output outside the repo (renders, builds, logs): worktrees and renders fill disks within days.
+- **Base**: before each launch, fetch and put your checkout at the base's tip: `git merge --ff-only <remote>/<base>` on the base, or `git checkout --detach <remote>/<base>` in a checkout of your own. Any other base, the install and a relaunch go in the [brief](references/brief.md#where).
+- **Machine**: a linked machine's delegate gets no worktree, only that machine's main checkout: run on the machine your workers use, and move a run with `t3_thread_handoff`.
+- **Land** each task's branch with [scripts/land.sh](scripts/land.sh), by [references/landing.md](references/landing.md): its options, its refusals, and projects that land through a PR's own checks.
+- Afterwards, delete the task's scratch output outside the repo (renders, builds, logs): it fills disks within days.
 
 ## Review
 

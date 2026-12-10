@@ -6,7 +6,7 @@ Land with [scripts/land.sh](../scripts/land.sh), from any checkout, by the task'
 land.sh <branch> --into <base> --title <title> --body-file <file> --closes <n> --check '<command>'
 ```
 
-Write the body with the `pr` skill.
+Title it with the ticket number, since T3's branch name lacks it, and write the body with the `pr` skill.
 
 ## What it does
 
