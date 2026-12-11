@@ -15,7 +15,9 @@ afterEach(() => {
 withProcfs(
   "the language server port is read from the checkout's open editor's --lsp-port",
   async () => {
-    const { root } = editorProject((close) => cleanup.push(close))
+    const { root } = editorProject((close) => {
+      cleanup.push(close)
+    })
     expect(editorLspPort(root)).toBeNull()
     const editor = spawn(
       'sh',

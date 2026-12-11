@@ -6,7 +6,6 @@ import { ToolError } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
-import { claim } from '../../src/core/claim.ts'
 import { withTurn } from '../../src/core/engine-admission.ts'
 import { engineClaims, refuseOversizeClaim } from '../../src/core/engine-limits.ts'
 import { lease } from '../../src/core/locks.ts'
@@ -20,7 +19,6 @@ import {
 } from '../support/admissions.ts'
 import { fixture } from '../support/fixtures.ts'
 import { namesFix } from '../support/refusals.ts'
-import { instance } from '../support/shapes.ts'
 
 const cleanup: (() => Promise<void> | void)[] = []
 afterEach(async () => {
@@ -90,7 +88,7 @@ const cases: Readonly<Record<string, { code: string; busy: boolean; refuse: () =
     refuse: async () => {
       const { directory } = checkout()
       cleanup.push(await lease(directory, 'verify'))
-      return claim(directory, 'test', undefined, 0)
+      return lease(directory, 'test', undefined, 0)
     },
   },
   'the checkout lease, inside an engine run’s memory claim': {
@@ -103,7 +101,7 @@ const cases: Readonly<Record<string, { code: string; busy: boolean; refuse: () =
         holdAdmission(ws, { operation: 'engine run', engines: headlessEngine(ws) }),
       )
       vi.stubEnv('ENGINE_RUNTIME_ADMISSION', memory.held.env['ENGINE_RUNTIME_ADMISSION'])
-      return claim(directory, 'import', undefined, 3000)
+      return lease(directory, 'import', undefined, 3000)
     },
   },
   'engine slots, inside a wrapper holding fewer than it needs': {
@@ -171,8 +169,7 @@ it.for(Object.entries(cases))(
   '%s names what to run instead, and who holds it',
   async ([, { code, busy, refuse }]) => {
     const error = await failureOf(refuse)
-    expect(error).toBeInstanceOf(ToolError)
-    const refusal = instance(ToolError, error)
+    const refusal = z.instanceof(ToolError).parse(error)
     const details = z
       .looseObject({ refused: z.string(), heldBy: z.array(z.unknown()), instead: z.string() })
       .parse(refusal.details)

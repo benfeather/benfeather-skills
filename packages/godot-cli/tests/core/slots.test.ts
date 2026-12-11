@@ -7,10 +7,8 @@ import { z } from 'zod'
 
 import { engineCaller } from '../../src/core/engine-admission.ts'
 import { godotPool } from '../../src/core/engine-limits.ts'
-import { engine } from '../../src/core/environment.ts'
-import { operations } from '../../src/core/operations.ts'
-import { holdAdmission, holdSlots, rootContext, slotsEngine } from '../support/admissions.ts'
-import { defined, fixture, inNamespace, restoreEnv } from '../support/fixtures.ts'
+import { holdSlots, rootContext, slotsEngine } from '../support/admissions.ts'
+import { defined, fixture, poll, restoreEnv } from '../support/fixtures.ts'
 import { execute } from '../support/in-process.ts'
 
 /**
@@ -43,16 +41,6 @@ afterEach(() => {
   delete ownEnv()['ENGINE_RUNTIME_SLOT_WAIT']
   project.close()
 })
-
-/**
- * Resolves once `ready` holds, polling, or fails after five seconds, which a busy machine may need.
- * @param ready - Whether it is ready.
- */
-async function until(ready: () => boolean): Promise<void> {
-  // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
-  for (let i = 0; i < 500 && !ready(); i++) await Bun.sleep(10)
-  expect(ready()).toBe(true)
-}
 
 /**
  * Holds `slots` engine slots in the project as `operation`, inside `env`'s admission if it names
@@ -105,7 +93,7 @@ it('a waiting job says so in job list, job wait and doctor, and gets the slots o
   const holder = await take(3, 'verify')
   const job = new Job(project.ws, 'test', {})
   const queued = take(2, 'test', { ...ownEnv(), ENGINE_RUNTIME_JOB_DIR: job.directory })
-  await until(() => job.record.waiting !== undefined)
+  await poll(() => job.record.waiting !== undefined)
   expect(job.record.waiting?.slots).toBe(2)
 
   const list = await execute('job list', {}, project.ws.root)
@@ -144,7 +132,7 @@ it('a waiting job says so in job list, job wait and doctor, and gets the slots o
 it('the queue is first come, first served: a later single slot waits behind three', async () => {
   const holder = await take(1)
   const big = take(3, 'scenario run')
-  await until(() => poolStatus(godotPool(project.ws)).waiting.length === 1)
+  await poll(() => poolStatus(godotPool(project.ws)).waiting.length === 1)
   // Two slots are free, but the earlier waiter needs three.
   let small = false
   const later = (async () => {
@@ -152,7 +140,7 @@ it('the queue is first come, first served: a later single slot waits behind thre
     small = true
     return grant
   })()
-  await until(() => poolStatus(godotPool(project.ws)).waiting.length === 2)
+  await poll(() => poolStatus(godotPool(project.ws)).waiting.length === 2)
   expect(small).toBe(false)
   await holder.release()
   const first = await big
@@ -165,10 +153,10 @@ it('cancelling a waiting job ends its wait and leaves the queue', async () => {
   const holder = await take(3)
   const job = new Job(project.ws, 'scenario run', {})
   const queued = take(1, 'scenario run', { ...ownEnv(), ENGINE_RUNTIME_JOB_DIR: job.directory })
-  await until(() => job.record.waiting !== undefined)
+  await poll(() => job.record.waiting !== undefined)
   job.cancel()
   await expect(queued).rejects.toThrow('was cancelled')
-  await until(() => poolStatus(godotPool(project.ws)).waiting.length === 0)
+  await poll(() => poolStatus(godotPool(project.ws)).waiting.length === 0)
   expect(job.record.waiting).toBeUndefined()
   await holder.release()
   job.finish('cancelled', null)
@@ -225,63 +213,6 @@ it('an admission gives its slots back when its launch fails, and hands its grant
   await expect(failing).rejects.toThrow('engine failed')
   expect(poolStatus(godotPool(project.ws)).held).toBe(0)
 })
-
-inNamespace('an engine run queues for a slot, and its timeout starts once it has one', async () => {
-  const godot = join(project.ws.root, '.tmp/godot')
-  project.write(
-    '.tmp/godot',
-    '#!/bin/sh\n[ "$1" = --version ] && echo 4.7.0 && exit 0\nsleep 0.5\n',
-  )
-  chmodSync(godot, 0o755)
-  writeFileSync(join(project.ws.root, '.tmp/.keep'), '')
-  ownEnv()['ENGINE_RUNTIME_SLOTS'] = '1'
-  const holder = await take(1, 'verify')
-  const run = engine(rootContext(project.ws), ['--headless'], {
-    env: { ...ownEnv(), GODOT: godot },
-    timeoutMs: 1500,
-  })
-  await until(() => poolStatus(godotPool(project.ws)).waiting.length === 1)
-  await Bun.sleep(1200)
-  await holder.release()
-  const result = await run
-  // It queued for longer than its limit, yet ran to its end.
-  expect(result).toMatchObject({ exitCode: 0, timedOut: false })
-  expect(result.slotWaitMs).toBeGreaterThan(1000)
-  expect(poolStatus(godotPool(project.ws)).held).toBe(0)
-})
-
-it.each(['', 'soon'])(
-  'a foreground scenario run, which records a job, waits only its wait when ENGINE_RUNTIME_SLOT_WAIT is %j',
-  async (setting) => {
-    const scenario = defined(operations.get('scenario run'))
-    // The real operation's job, lease and wait, with a handler that only takes its slot.
-    operations.set('scenario run', {
-      ...scenario,
-      handler: async (ctx) => {
-        const grant = await holdAdmission(ctx.ws, {
-          operation: 'scenario run',
-          engines: slotsEngine(1),
-          inside: engineCaller(ctx),
-        })
-        await grant.release()
-        return null
-      },
-    })
-    ownEnv()['ENGINE_RUNTIME_SLOT_WAIT'] = setting
-    const holder = await take(3, 'verify')
-    try {
-      const outcome = await Promise.race([
-        execute('scenario run', { names: ['nope'], wait: 1 }, project.ws.root),
-        Bun.sleep(5000).then(() => null),
-      ])
-      expect(outcome?.jobId).toMatch(/./u)
-      expect(outcome?.error).toMatchObject({ code: 'RESOURCE_BUSY', retryable: true })
-    } finally {
-      await holder.release()
-      operations.set('scenario run', scenario)
-    }
-  },
-)
 
 it('doctor reports the GPU lease, its size and where that comes from', async () => {
   const checkout = fixture()

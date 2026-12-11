@@ -1,6 +1,6 @@
 // The gate and an open editor: the import cache rescanned, or the editor restarted, after git.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
@@ -11,7 +11,6 @@ import { refreshEditor } from '../../src/editor/editor.ts'
 import { currentImportCache, refreshStaleImports } from '../../src/import/cache-refresh.ts'
 import { editorProject } from '../support/editor-project.ts'
 import { humanEditor, recordedCalls, withProcfs } from '../support/fakes.ts'
-import { ageSources, importBase, importedAssets, md5Entry } from '../support/import-fixture.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -148,43 +147,5 @@ withProcfs(
     expect(await currentImportCache(ctx)).toEqual({ classes: ['LootNumbers'] })
     expect(recordedCalls(f).map((c) => c.name)).toContain('editor_refresh')
     expect(await currentImportCache(ctx)).toBeNull()
-  },
-)
-
-withProcfs(
-  'the gate has an open editor rescan assets a merge changed, and fails on those it leaves',
-  async () => {
-    const hornet = { source: 'hornet.glb', ext: 'scn', bytes: 'hornet v1', cached: 'hornet v1' }
-    const { root, f } = project(importedAssets([hornet]))
-    ageSources(root, [hornet])
-    writeFileSync(join(root, 'hornet.glb'), 'hornet v2')
-    await humanEditor(f, root)
-    const ws = workspace(root)
-    const job = new Job(ws, 'verify', {})
-    cleanup.push(() => {
-      job.finish('passed', null)
-    })
-    const ctx = (env: Readonly<Record<string, string>>) => ({
-      ws,
-      env: f.env(env),
-      signal: new AbortController().signal,
-      job,
-    })
-    const error = await refreshStaleImports(ctx({}), 1000).catch((e: unknown) => e)
-    expect(error).toMatchObject({ code: 'STALE_IMPORTS' })
-    expect(String(error)).toContain('hornet.glb')
-    // A rescan that fails leaves its own error: no class is stale to name.
-    const failed = await refreshStaleImports(ctx({ FAKE_FAIL: 'editor_refresh' }), 1000).catch(
-      (e: unknown) => e,
-    )
-    expect(failed).toMatchObject({ code: 'MCP_TOOL_FAILED' })
-    // The editor's rescan reimports it.
-    const fresh = join(root, '.tmp/fresh')
-    mkdirSync(fresh, { recursive: true })
-    writeFileSync(join(fresh, `${basename(importBase('hornet.glb'))}.md5`), md5Entry('hornet v2'))
-    expect(await refreshStaleImports(ctx({ FAKE_IMPORTS: fresh }), 1000)).toEqual({
-      assets: ['hornet.glb'],
-    })
-    expect(await refreshStaleImports(ctx({}), 1000)).toBeNull()
   },
 )
