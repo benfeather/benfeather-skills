@@ -146,12 +146,9 @@ it('scenario supervision preserves per-copy diagnostics on compile failure', asy
     startup: 60,
     render: 'headless',
   }
-  const result = (await scenarioWorker(work, ownEnv(), new AbortController().signal)) as {
-    copies: { ok: boolean; errors: string[] }[]
-    error?: string
-  }
+  const result = await scenarioWorker(work, ownEnv(), new AbortController().signal)
   expect(result.copies[0]?.ok).toBe(false)
-  expect(result.copies[0]?.errors[0]).toContain('Parse Error')
+  expect(result.copies[0]?.errors?.[0]).toContain('Parse Error')
   expect(result.error).toBeDefined()
   expect(readFileSync(join(directory, 'host.log'), 'utf8')).toContain('fixture')
 })

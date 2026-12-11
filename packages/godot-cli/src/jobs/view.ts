@@ -14,8 +14,9 @@ import {
   type ChildRecord,
   shortCommand,
 } from '@benfeather-skills/engine-runtime'
+import { z } from 'zod'
 
-import { type ResultView, verdictLine } from '../verdict/verdict-line.ts'
+import { verdictLine } from '../verdict/verdict-line.ts'
 import { type JobRecord } from './record.ts'
 
 const SHOWN_CHILDREN = 8
@@ -93,9 +94,7 @@ const sourceWarning =
  * @returns A finished job's verdicts on one line.
  */
 function jobTally(job: Readonly<JobRecord>): string | null {
-  const result = job.result as ResultView | null
-  if (typeof result !== 'object' || result === null) return null
-  return verdictLine(result)
+  return verdictLine(job.result)
 }
 
 /**
@@ -197,7 +196,7 @@ function boundedInput(value: unknown): unknown {
  * @returns One line of `job list`.
  */
 export function jobRow(job: Readonly<JobRecord>): Record<string, unknown> {
-  const result = job.result as { ok?: boolean; error?: { code?: string } | null } | null
+  const failed = z.object({ error: z.object({ code: z.string() }) }).safeParse(job.result)
   return {
     id: job.id,
     operation: job.operation,
@@ -205,7 +204,7 @@ export function jobRow(job: Readonly<JobRecord>): Record<string, unknown> {
     startedAt: job.startedAt,
     finishedAt: job.finishedAt,
     input: boundedInput(job.input),
-    error: result?.error?.code ?? null,
+    error: failed.success ? failed.data.error.code : null,
     ...(unsettled(job) && job.waiting !== undefined ? { waiting: job.waiting } : {}),
   }
 }

@@ -4,7 +4,6 @@ import { ToolError } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { type Field, fields, fieldType, flag, INPUT_HELP } from './arguments.ts'
-import { present } from './narrow.ts'
 import { callContract, operations, withOperationHint, type Operation } from './operations.ts'
 
 export { parseArguments } from './arguments.ts'
@@ -90,16 +89,18 @@ function command(
   node: Readonly<CommandNode>,
 ): CommandDef {
   const subCommands: Record<string, CommandDef> = Object.fromEntries(
-    [...node.children].map(([word, child]): [string, CommandDef] => {
-      const childMeta = { name: child.op?.name ?? word, description: description(child) }
-      return [word, command(childMeta, child)]
-    }),
+    [...node.children].map(([word, child]) => [word, childCommand(word, child)]),
   )
   return defineCommand({
     meta,
     ...(node.op ? { args: commandArgs(node.op) } : {}),
     ...(node.children.size > 0 ? { subCommands } : {}),
   })
+}
+
+// The command of a node under its parent, named by its operation or else by its word.
+function childCommand(word: string, node: Readonly<CommandNode>): CommandDef {
+  return command({ name: node.op?.name ?? word, description: description(node) }, node)
 }
 
 /**
@@ -109,6 +110,20 @@ function command(
 export function commandTree(): CommandDef {
   const meta = { name: 'godot-cli', description: `Godot repository operations. ${callContract}` }
   return command(meta, operationTree())
+}
+
+/**
+ * What help prints: the operations' names and descriptions as JSON, or the usage citty renders.
+ * @param json - Whether to give it as JSON.
+ * @returns What help prints.
+ */
+export function helpText(json: boolean): Promise<string> {
+  if (!json) return renderUsage(commandTree())
+  const list = [...operations.values()].map((op) => ({
+    name: op.name,
+    description: op.description,
+  }))
+  return Promise.resolve(JSON.stringify({ version: 1, operations: list }))
 }
 
 /**
@@ -128,7 +143,7 @@ export async function runCommandLine(argv: readonly string[], run: RunOperation)
     const child = node.children.get(word)
     if (child === undefined) break
     node = child
-    cmd = present((cmd.subCommands as Record<string, CommandDef>)[word], 'a subcommand')
+    cmd = childCommand(word, child)
     depth++
   }
   const [next] = argv.slice(depth)

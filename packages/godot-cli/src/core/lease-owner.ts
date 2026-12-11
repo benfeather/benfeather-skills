@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import type { LockOwner } from '@benfeather-skills/engine-runtime'
+import { z } from 'zod'
 
 type Owner = LockOwner
 
@@ -34,11 +35,9 @@ function holderJob(directory: string, owner: Owner): string | null {
  */
 function runsFor(path: string, owner: Owner): boolean {
   try {
-    const job = JSON.parse(readFileSync(path, 'utf8')) as {
-      operation: string
-      state: string
-      pid: number
-    }
+    const job = z
+      .object({ operation: z.string(), state: z.string(), pid: z.number() })
+      .parse(JSON.parse(readFileSync(path, 'utf8')))
     // A commit hook's gate holds it as "git commit's gate (verify)".
     const runs = [job.operation, `git commit's gate (${job.operation})`].includes(owner.command)
     return job.state === 'running' && job.pid === owner.pid && runs

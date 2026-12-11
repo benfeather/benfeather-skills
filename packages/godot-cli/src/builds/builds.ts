@@ -31,7 +31,7 @@ const presetKeys = /^\[preset\.\d+\]$((?:\n(?!\[).*)*)/gmu
 
 function presetValue(header: string, key: string): string {
   const raw = new RegExp(`^${key}="(.*)"$`, 'mu').exec(header)?.[1]
-  return raw !== undefined && raw !== '' ? (JSON.parse(`"${raw}"`) as string) : ''
+  return raw !== undefined && raw !== '' ? z.string().parse(JSON.parse(`"${raw}"`)) : ''
 }
 
 export function exportPresets(text: string): ExportPreset[] {

@@ -7,15 +7,14 @@ import {
   runCancellation,
   ToolError,
 } from '@benfeather-skills/engine-runtime'
-import { renderUsage } from 'citty'
 
-import { commandTree, parseArguments, runCommandLine, schemaText } from './core/command.ts'
+import { helpText, parseArguments, runCommandLine, schemaText } from './core/command.ts'
 import { workspace } from './core/context.ts'
 import { assertBun } from './core/environment.ts'
 import { loadExtensions } from './core/extensions.ts'
 import { present } from './core/narrow.ts'
-import { execute, operations, type Operation } from './core/operations.ts'
-import { failedCases, isSteps, jobLine, passedJob, renderResult, stepNotes } from './core/render.ts'
+import { execute, type Operation } from './core/operations.ts'
+import { resultOutput } from './core/result-output.ts'
 import { loadOperations } from './registry.ts'
 
 /** The command line's global flags, and the arguments left once they are taken out. */
@@ -54,34 +53,16 @@ function projectPath(path: string | undefined): string {
   return path
 }
 
-// The pre-commit hook prints this: a pass is one word, its job and log, and the notes its steps
-// give (which tests ran, and why the rest didn't). A failure shows why each failed step failed, without the steps
-// that passed, and ends naming them: read through tail, the last lines are the failing step's
-// output and its name, not a job id that sends the reader to the job's logs.
-function quietText(result: Result, root: string): string {
-  if (result.ok) {
-    const steps = (result.data as { steps?: unknown } | null)?.steps
-    const notes = isSteps(steps) ? stepNotes(steps) : ''
-    return ['PASS', passedJob(result, root), notes].filter((part) => part !== '').join('\n')
-  }
-  const error = present(result.error, 'an error')
-  // A failed verdict's message holds its failures in full; the last line names them again.
-  const failed = failedCases(error.details)
-  const job = jobLine(result)
-  const body = renderResult({ ...result, jobId: null }, root)
-  const named = failed.length === 0 ? '' : `Failed: ${failed.join(', ')}.`
-  // Piped through tail, a refused commit can look like a pass: say so in words.
-  const commit = inCommitHook() ? 'The commit did not happen.' : ''
-  const closing = [named, commit].filter((part) => part !== '').join(' ')
-  return ['FAIL', job, body, closing].filter((part) => part !== '').join('\n')
-}
-
+/**
+ * Prints an operation's result: as JSON, quiet as the commit hook shows it, or as its text.
+ * @param result - The result.
+ * @param json - Whether to print it as JSON.
+ * @param quiet - Whether to print the commit hook's short text.
+ */
 export function printResult(result: Result, json: boolean, quiet: boolean): void {
-  const root = workspace().root
-  if (json) console.log(JSON.stringify(result))
-  else if (quiet) console.log(quietText(result, root))
-  else if (result.ok) console.log(renderResult(result, root))
-  else console.error(renderResult(result, root))
+  const { text, stderr } = resultOutput(result, json, quiet)
+  if (stderr) console.error(text)
+  else console.log(text)
 }
 
 export async function runOperation(
@@ -127,15 +108,6 @@ export async function runHook(
   }
 }
 
-async function printHelp(json: boolean): Promise<void> {
-  const list = [...operations.values()].map((op) => ({
-    name: op.name,
-    description: op.description,
-  }))
-  if (json) console.log(JSON.stringify({ version: 1, operations: list }))
-  else console.log(await renderUsage(commandTree()))
-}
-
 async function dispatch({ args, json, quiet }: Globals): Promise<void> {
   if (args[0] === 'mcp' && args[1] === 'serve') {
     const { serve } = await import('./mcp/serve.ts')
@@ -165,7 +137,8 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   await loadOperations()
   // Verify has a built-in schema and execute selects the tree its extensions come from.
   if (first !== 'verify') await loadExtensions(workspace())
-  if (first === undefined || first === 'help' || first === '--help') await printHelp(flags.json)
+  if (first === undefined || first === 'help' || first === '--help')
+    console.log(await helpText(flags.json))
   else await dispatch(flags)
 }
 

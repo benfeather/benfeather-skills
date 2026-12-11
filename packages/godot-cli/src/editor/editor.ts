@@ -11,7 +11,8 @@ import {
   onlyRemoved,
 } from '../import/class-cache.ts'
 import { godotCall } from '../mcp/mcp.ts'
-import { startEditor, type EditorPorts } from './launch.ts'
+import { startEditor } from './launch.ts'
+import type { EditorPorts } from './ports.ts'
 import { stopProcess, type ManagedProcess } from './processes.ts'
 import { awaitAnswer, awaitFirstScan, awaitRegistration, quitEditors, scanMark } from './wait.ts'
 

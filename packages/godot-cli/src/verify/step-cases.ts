@@ -2,6 +2,7 @@
 // the refusal of a run whose steps only gave up on the machine.
 
 import { ToolError } from '@benfeather-skills/engine-runtime'
+import { z } from 'zod'
 
 import { present } from '../core/narrow.ts'
 import { isSteps, renderError, renderSteps } from '../core/render.ts'
@@ -88,7 +89,7 @@ export function requireSteps(results: readonly Readonly<StepResult>[], code: str
  * @returns A pass of steps as text.
  */
 export function stepsText(data: unknown): string {
-  const { steps } = data as { steps?: unknown }
+  const steps = z.object({ steps: z.unknown() }).safeParse(data).data?.steps
   const line = verdictLine({ ok: true, data, error: null }) ?? ''
   return [isSteps(steps) ? renderSteps(steps) : '', line].filter((part) => part !== '').join('\n')
 }

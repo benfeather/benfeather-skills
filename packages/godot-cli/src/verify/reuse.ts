@@ -4,6 +4,7 @@
 import { relative } from 'node:path'
 
 import { type Workspace } from '@benfeather-skills/engine-runtime'
+import { z } from 'zod'
 
 import { changeSet } from '../change/change-set.ts'
 import { localPath } from '../core/context.ts'
@@ -111,7 +112,9 @@ export function reusedPass(earlier: EarlierPass): VerdictData & {
  * @returns What verify prints.
  */
 export function gateText(data: unknown): string {
-  const { reused } = data as { reused?: EarlierPass }
+  const reused = z
+    .object({ reused: z.object({ job: z.string(), tree: z.string(), at: z.string() }) })
+    .safeParse(data).data?.reused
   if (reused)
     return `Reused job ${reused.job}'s pass on this tree (${reused.tree.slice(0, 9)}, ${reused.at}); --fresh runs the gate again.`
   return stepsText(data)

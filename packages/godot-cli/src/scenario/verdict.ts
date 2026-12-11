@@ -71,7 +71,10 @@ function playedSeed(text: string, seedPattern: string | undefined): { seed?: num
  * @param seedPattern - The seed pattern.
  * @returns A copy's verdict from its output.
  */
-export function analyzeCopy(result: ProcessView, seedPattern?: string): unknown {
+export function analyzeCopy(
+  result: ProcessView,
+  seedPattern?: string,
+): Omit<CopyReport, 'role' | 'stopped' | 'error'> {
   const text = outputOf(result)
   const { checks, failures } = copyTally(text)
   const clean = result.exitCode === 0 && !result.timedOut && !engineErrors.test(text)

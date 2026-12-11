@@ -18,9 +18,7 @@ afterEach(() => {
 
 it('an alone run passes no peers count, so its host does not wait for a client', async () => {
   const w = work('echo "Scenario: 1 checks, 0 failures"', { alone: true })
-  const result = (await scenarioWorker(w, ownEnv(), new AbortController().signal)) as {
-    copies: { role: string; ok: boolean }[]
-  }
+  const result = await scenarioWorker(w, ownEnv(), new AbortController().signal)
   expect(result.copies).toHaveLength(1)
   expect(result.copies[0]).toMatchObject({ role: 'host', ok: true })
   expect(readFileSync(join(w.directory, 'host.log'), 'utf8')).not.toContain('--peers')
@@ -31,9 +29,7 @@ it('each copy reports the seed it logged it played', async () => {
     'echo "Pit Stop: spawning hotel.tscn from seed 3845876234"; echo "Scenario: 1 checks, 0 failures"',
     { alone: true },
   )
-  const result = (await scenarioWorker(w, ownEnv(), new AbortController().signal)) as {
-    copies: { role: string; seed?: number }[]
-  }
+  const result = await scenarioWorker(w, ownEnv(), new AbortController().signal)
   expect(result.copies[0]).toMatchObject({ role: 'host', seed: 3845876234 })
   const pinned = (args: readonly string[]) =>
     seedPinned({ recipe: { ...w.recipe, args } }, '--seed')
@@ -49,9 +45,7 @@ it('a failed copy leaves the others time to report their own tallies', async () 
     'echo Hosting\nif [ "$ROLE" = host ]; then exit 3; fi\nsleep 1\necho "Scenario: 2 checks, 0 failures"',
     {},
   )
-  const result = (await scenarioWorker(w, ownEnv(), new AbortController().signal)) as {
-    copies: { role: string; ok: boolean; exitCode?: number; checks?: number | null }[]
-  }
+  const result = await scenarioWorker(w, ownEnv(), new AbortController().signal)
   expect(result.copies.find((c) => c.role === 'host')).toMatchObject({ ok: false, exitCode: 3 })
   expect(result.copies.find((c) => c.role === 'client')).toMatchObject({ ok: true, checks: 2 })
   expect(readFileSync(join(w.directory, 'client.log'), 'utf8')).toContain('--peers 1')
@@ -62,9 +56,7 @@ it('a late marker the host never logs says the host may be waiting for its Crew'
   const w = work('echo Hosting\nsleep 30', { late: 'Scenario: ready', lateWait: 1 }, [
     '--auto-start',
   ])
-  const result = (await scenarioWorker(w, ownEnv(), new AbortController().signal)) as {
-    error?: string
-  }
+  const result = await scenarioWorker(w, ownEnv(), new AbortController().signal)
   expect(result.error).toContain('never logged the late marker')
   expect(result.error).toContain('add --peers 0')
 })
@@ -78,10 +70,7 @@ it("a check's budget counts from the host's ready line, not from its launch", as
     ),
     timeout: 2,
   }
-  const result = (await scenarioWorker(w, ownEnv(), new AbortController().signal)) as {
-    copies: { role: string; ok: boolean; timedOut?: boolean }[]
-    error?: string
-  }
+  const result = await scenarioWorker(w, ownEnv(), new AbortController().signal)
   expect(result.error).toBeUndefined()
   expect(result.copies.map((c) => [c.role, c.ok])).toEqual([
     ['host', true],
@@ -91,9 +80,7 @@ it("a check's budget counts from the host's ready line, not from its launch", as
 
 it("a check's copies are still stopped at its budget once the host is ready", async () => {
   const w = { ...work('echo Hosting\nsleep 30', {}), timeout: 1 }
-  const result = (await scenarioWorker(w, ownEnv(), new AbortController().signal)) as {
-    copies: { role: string; timedOut?: boolean }[]
-  }
+  const result = await scenarioWorker(w, ownEnv(), new AbortController().signal)
   expect(result.copies.map((c) => [c.role, c.timedOut])).toEqual([
     ['host', true],
     ['client', true],
@@ -102,10 +89,7 @@ it("a check's copies are still stopped at its budget once the host is ready", as
 
 it('a host that never logs its ready line fails as not started, not at the budget', async () => {
   const w = { ...work('sleep 30', {}), startup: 1 }
-  const result = (await scenarioWorker(w, ownEnv(), new AbortController().signal)) as {
-    copies: { role: string; timedOut?: boolean }[]
-    error?: string
-  }
+  const result = await scenarioWorker(w, ownEnv(), new AbortController().signal)
   expect(result.error).toContain("host didn't start within 1 s")
   expect(result.copies).toEqual([expect.objectContaining({ role: 'host', ok: false })])
   // Not timed out, so the run's failure isn't read as stopped at its budget (limitFailure).
@@ -118,10 +102,7 @@ it('copies stopped because another failed say so, not that they were aborted', a
     'echo Hosting\nif [ "$ROLE" = host ]; then sleep 0.5; echo "SCRIPT ERROR: Parse Error: x"; exit 1; fi\nsleep 60',
     {},
   )
-  const result = (await scenarioWorker(w, ownEnv(), new AbortController().signal)) as {
-    copies: { role: string; ok: boolean; stopped?: string; error?: string }[]
-    error?: string
-  }
+  const result = await scenarioWorker(w, ownEnv(), new AbortController().signal)
   expect(result.copies.find((c) => c.role === 'host')).toMatchObject({ ok: false })
   expect(result.copies.find((c) => c.role === 'host')?.stopped).toBeUndefined()
   const client = result.copies.find((c) => c.role === 'client')

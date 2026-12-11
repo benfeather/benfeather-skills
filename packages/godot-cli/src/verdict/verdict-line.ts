@@ -1,14 +1,15 @@
 // What a result carries of its verdict (verdictData), read back by the job views, verify's steps
 // and the commit hook's text, whichever operation gave it.
-import type { Result } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import type { Outcome } from './case.ts'
 
-/** An operation's result, as the job views read it. */
-export type ResultView = Readonly<Pick<Result, 'ok' | 'data'>> & {
-  readonly error: Readonly<NonNullable<Result['error']>> | null
-}
+// The parts of an operation's result, live or as a job's record holds it, that carry a verdict.
+const resultShape = z.object({
+  ok: z.boolean(),
+  data: z.unknown(),
+  error: z.object({ details: z.unknown() }).nullish(),
+})
 
 /** The part of a value that carries a verdict (verdictData): a pass's data or a failure's details. */
 const carried = z.object({
@@ -40,13 +41,17 @@ export function carriedVerdict(value: unknown): CarriedVerdict | null {
 }
 
 /**
- * The verdict a result carries, from its data when it passed and its details when it failed.
+ * The verdict a result carries, from its data when it passed and its details when it failed, or
+ * null for a value that is no result (a running job's).
  * @param result - The result.
- * @returns The verdict a result carries, from its data when it passed and its details when it
- *   failed.
+ * @returns The verdict a result carries.
  */
-const resultVerdict = (result: ResultView): CarriedVerdict | null =>
-  carriedVerdict(result.ok ? result.data : result.error?.details)
+function resultVerdict(result: unknown): CarriedVerdict | null {
+  const parsed = resultShape.safeParse(result)
+  if (!parsed.success) return null
+  const { ok, data, error } = parsed.data
+  return carriedVerdict(ok ? data : error?.details)
+}
 
 /**
  * The tally line a result carries of its verdict, for the job views, or null for a result of an
@@ -54,7 +59,7 @@ const resultVerdict = (result: ResultView): CarriedVerdict | null =>
  * @param result - The result.
  * @returns The tally line a result carries of its verdict, for the job views.
  */
-export function verdictLine(result: ResultView): string | null {
+export function verdictLine(result: unknown): string | null {
   return resultVerdict(result)?.line ?? null
 }
 
@@ -64,7 +69,7 @@ export function verdictLine(result: ResultView): string | null {
  * @param result - The result.
  * @returns The tally line a failed result carries without the cases that passed.
  */
-export function failedLine(result: ResultView): string | null {
+export function failedLine(result: unknown): string | null {
   const line = verdictLine(result)
   if (line === null) return null
   // tallyOf lists the passed cases last, as `ok …`.

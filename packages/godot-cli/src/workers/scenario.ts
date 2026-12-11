@@ -16,9 +16,7 @@ import { verdictOf } from '../verdict/verdict.ts'
 export async function playWork(file: string, signal: AbortSignal): Promise<boolean> {
   const work = readJson<ScenarioWork>(file)
   try {
-    const data = (await scenarioWorker(work, ownEnv(), signal)) as {
-      copies: { ok: boolean; checks?: number | null }[]
-    }
+    const data = await scenarioWorker(work, ownEnv(), signal)
     const cases = data.copies.map((copy, i) => ({ name: `copy ${i + 1}`, ok: copy.ok }))
     const passed = !('error' in data) && verdictOf({ noun: 'copy', cases }).outcome === 'passed'
     // A run whose copies all passed having checked nothing checked nothing: not a pass.

@@ -14,7 +14,7 @@ import {
 import { z } from 'zod'
 
 import { present } from '../core/narrow.ts'
-import { failedLine, type ResultView } from '../verdict/verdict-line.ts'
+import { failedLine } from '../verdict/verdict-line.ts'
 import { fileHash } from './file-hash.ts'
 import { sealedHashes, type JobRecord } from './record.ts'
 import { sourceChangedError } from './source-changed.ts'
@@ -188,8 +188,7 @@ const failureSchema = z.object({ error: z.object({ code: z.string(), message: z.
  * @returns What a failed job failed on, for a reader of the evidence citing it.
  */
 export function failedChecks(job: Readonly<JobRecord>): string {
-  const result = job.result as ResultView | null
-  const verdicts = typeof result === 'object' && result !== null ? failedLine(result) : null
+  const verdicts = failedLine(job.result)
   if (verdicts !== null && verdicts !== '') return verdicts
   const failure = failureSchema.safeParse(job.result)
   if (!failure.success) return 'its result names no failure'

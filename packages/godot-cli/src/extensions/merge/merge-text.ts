@@ -35,11 +35,10 @@ function scenariosLine(choice: NonNullable<MergeReport['scenarios']>): string {
 
 /**
  * The text form of merge check's result.
- * @param data - The data.
+ * @param r - The merge report.
  * @returns The text form of merge check's result.
  */
-export function mergeText(data: unknown): string {
-  const r = data as MergeReport
+export function mergeText(r: MergeReport): string {
   const lines = [mergedLine(r)]
   if (r.verdict !== undefined) lines.push(`Checks: ${r.verdict.line}.`)
   if (r.tests !== null) lines.push(testsLine(r.tests))

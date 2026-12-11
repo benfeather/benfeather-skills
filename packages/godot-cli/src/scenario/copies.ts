@@ -7,7 +7,7 @@ import { runOnDisplay, type Environment, type Render } from '../engine/display-p
 import { compileErrors } from '../engine/godot.ts'
 import { lateMarkerMissed, type RecipeView } from './recipes.ts'
 import type { Stall } from './stall.ts'
-import { analyzeCopy, endStops, type ProcessView } from './verdict.ts'
+import { analyzeCopy, endStops, type CopyReport, type ProcessView } from './verdict.ts'
 import { copyFrames, type VideoWork } from './video.ts'
 import { watchStall } from './watch-stall.ts'
 
@@ -221,7 +221,7 @@ class CopyGroup {
     await Promise.allSettled(this.copies.map((copy) => copy.task))
   }
 
-  reports(): Promise<unknown[]> {
+  reports(): Promise<CopyReport[]> {
     return Promise.all(this.copies.map((copy) => this.report(copy)))
   }
 
@@ -233,12 +233,7 @@ class CopyGroup {
    */
   private start(role: string): Copy {
     const { work } = this
-    const copy: Copy = {
-      role,
-      task: Promise.resolve({} as ProcessResult),
-      ended: false,
-      endedAt: 0,
-    }
+    const ending = { role, ended: false, endedAt: 0 }
     const launch = runOnDisplay(
       {
         render: copyRender(work, role),
@@ -263,7 +258,7 @@ class CopyGroup {
           resultOnAbort: true,
         }),
     )
-    copy.task = (async () => {
+    const task = (async () => {
       let result: ProcessResult
       try {
         result = await launch
@@ -272,12 +267,13 @@ class CopyGroup {
           this.stopOthers(role)
         throw error
       } finally {
-        copy.ended = true
-        copy.endedAt = Date.now()
+        ending.ended = true
+        ending.endedAt = Date.now()
       }
       this.ended(role, result)
       return result
     })()
+    const copy: Copy = Object.assign(ending, { task })
     if (copyRender(work, role) === 'software')
       this.unwatch.push(
         watchStall(join(work.directory, `${role}.log`), (stall) => {
@@ -357,10 +353,10 @@ class CopyGroup {
     )
   }
 
-  private async report(copy: Readonly<Copy>): Promise<unknown> {
+  private async report(copy: Readonly<Copy>): Promise<CopyReport> {
     const stopped = `stopped after ${this.failed} failed`
     try {
-      const report = analyzeCopy(await copy.task, this.work.network.seedPattern) as { ok: boolean }
+      const report = analyzeCopy(await copy.task, this.work.network.seedPattern)
       return {
         role: copy.role,
         ...report,
@@ -380,12 +376,19 @@ class CopyGroup {
   }
 }
 
+/** What scenarioWorker returns: each copy's report, and why the run failed as a whole. */
+export interface CopiesOutcome {
+  readonly copies: readonly CopyReport[]
+  readonly error?: string
+  readonly stall?: CopyStall
+}
+
 // Runs inside one private namespace. Host and peers share loopback; other jobs cannot join them.
 export async function scenarioWorker(
   work: ScenarioWork,
   env: Environment,
   signal: AbortSignal,
-): Promise<unknown> {
+): Promise<CopiesOutcome> {
   const group = new CopyGroup(work, env)
   const abort = () => {
     group.controller.abort()

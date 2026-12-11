@@ -37,16 +37,33 @@ const callTimeoutMs = 130_000
 const configured = (value: string | undefined): value is string =>
   value !== undefined && value !== ''
 
+// The upstream's own zod copy builds its input schemas, so they are told by their shape, not class.
+const zodSchema = z.custom<z.ZodType>(
+  (value) => typeof value === 'object' && value !== null && '_zod' in value,
+)
+const upstreamCatalog = z.object({
+  ALL_TOOL_DEFS: z.array(
+    z.object({
+      name: z.string(),
+      description: z.string(),
+      inputSchema: z.record(z.string(), zodSchema),
+    }),
+  ),
+})
+const upstreamGroups = z.object({
+  GROUPS: z.array(z.object({ name: z.string(), tools: z.array(z.string()) })),
+})
+
 export async function godotCatalog(
   _root?: string,
 ): Promise<{ tools: UpstreamDefinition[]; groups: Group[] }> {
   // The pinned upstream publishes its catalogue. This also works when its tools/list conversion fails.
-  const catalog = (await import(
-    dependencyFile('@npgamedev/godot-mcp-server', 'registration/catalogue.js')
-  )) as { ALL_TOOL_DEFS: UpstreamDefinition[] }
-  const groups = (await import(
-    dependencyFile('@npgamedev/godot-mcp-server', 'groups/groupCatalogue.js')
-  )) as { GROUPS: Group[] }
+  const catalog = upstreamCatalog.parse(
+    await import(dependencyFile('@npgamedev/godot-mcp-server', 'registration/catalogue.js')),
+  )
+  const groups = upstreamGroups.parse(
+    await import(dependencyFile('@npgamedev/godot-mcp-server', 'groups/groupCatalogue.js')),
+  )
   return { tools: catalog.ALL_TOOL_DEFS, groups: groups.GROUPS }
 }
 

@@ -8,8 +8,8 @@ import { afterEach, expect, it } from 'vitest'
 
 import { workspace } from '../../../src/core/context.ts'
 import { Job } from '../../../src/core/jobs.ts'
-import { mergeText } from '../../../src/extensions/merge/merge-text.ts'
 import { cliPath, defined, inNamespace } from '../../support/fixtures.ts'
+import { textOf } from '../../support/text-of.ts'
 import {
   cleanup,
   commit,
@@ -39,7 +39,7 @@ it('a branch holding its target is checked as it stands, and only checked', asyn
   expect(git(r.root, ['rev-parse', 'HEAD'])).toBe(main)
   expect(git(r.root, ['rev-parse', 'agent'])).toBe(tip)
   expect(existsSync(r.wt)).toBe(true)
-  expect(mergeText(data)).toContain(`Checked: ${tip} (land exactly this commit).`)
+  expect(textOf('merge check', data)).toContain(`Checked: ${tip} (land exactly this commit).`)
 })
 
 it('a target that moved on is merged in through the commit hooks, and that merge is checked', async () => {
@@ -58,7 +58,9 @@ it('a target that moved on is merged in through the commit hooks, and that merge
   expect(checked).toBe(git(r.wt, ['rev-parse', 'HEAD']))
   expect(git(r.root, ['rev-list', '--parents', '-n', '1', checked]).split(' ')).toHaveLength(3)
   expect(git(r.root, ['show', `${checked}:game/c.gd`])).toBe('extends Node')
-  expect(mergeText(data)).toContain(`Merged ${r.into} into agent through the commit hooks`)
+  expect(textOf('merge check', data)).toContain(
+    `Merged ${r.into} into agent through the commit hooks`,
+  )
 })
 
 it('--into checks against a branch other than the main checkout’s', async () => {

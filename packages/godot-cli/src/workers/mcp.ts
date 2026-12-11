@@ -8,26 +8,28 @@ import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
+import { z } from 'zod'
 
 import { present } from '../core/narrow.ts'
 import { waitForDiscovery } from './wait-for-discovery.ts'
 
-/** A tool call the relay makes: the tool's name and its arguments. */
-export type Call = {
-  readonly name: string
-  readonly arguments: Readonly<Record<string, unknown>>
-}
-/** The session the relay runs, as its request file holds it. */
-export type Request = {
-  readonly command: string
-  readonly args: string[]
-  readonly cwd: string
-  readonly groups: string[]
-  readonly list?: boolean
-  readonly calls: Call[]
+// A tool call the relay makes: the tool's name and its arguments.
+const callSchema = z.object({ name: z.string(), arguments: z.record(z.string(), z.unknown()) })
+// The session the relay runs, as its request file holds it.
+const requestSchema = z.object({
+  command: z.string(),
+  args: z.array(z.string()),
+  cwd: z.string(),
+  groups: z.array(z.string()),
+  list: z.boolean().optional(),
+  calls: z.array(callSchema),
   /** How long each call may take before the relay stops waiting for its result. */
-  readonly callTimeoutMs: number
-}
+  callTimeoutMs: z.number(),
+})
+/** A tool call the relay makes: the tool's name and its arguments. */
+export type Call = Readonly<z.infer<typeof callSchema>>
+/** The session the relay runs, as its request file holds it. */
+export type Request = Readonly<z.infer<typeof requestSchema>>
 /**
  * The relay's report of a session, as its result file holds it. attempted names a call that was
  * sent and may have run but returned no result.
@@ -46,11 +48,9 @@ export type ToolResult = {
   readonly isError?: unknown
   readonly content?: unknown
 }
-/** A content block of a tool's result, as authFailed reads it. */
-type Block = {
-  readonly type: string
-  readonly text?: string
-}
+// A tool result's content blocks, as authFailed and callFailed read them.
+const blocks = z.array(z.object({ type: z.string(), text: z.string().optional() }))
+type Block = z.infer<typeof blocks>[number]
 export type CallTool = (call: Call) => Promise<ToolResult>
 
 /**
@@ -61,9 +61,12 @@ export type CallTool = (call: Call) => Promise<ToolResult>
  */
 export function authFailed(result: ToolResult): boolean {
   return (
-    (result.content as readonly Block[] | undefined)?.some(
-      (block) => block.type === 'text' && block.text?.includes('"code":"AUTH_FAILED"') === true,
-    ) ?? false
+    blocks
+      .optional()
+      .parse(result.content)
+      ?.some(
+        (block) => block.type === 'text' && block.text?.includes('"code":"AUTH_FAILED"') === true,
+      ) ?? false
   )
 }
 
@@ -75,7 +78,7 @@ export function authFailed(result: ToolResult): boolean {
 function reportsFailure(block: Block): boolean {
   if (block.type !== 'text' || block.text?.trim().startsWith('{') !== true) return false
   try {
-    return (JSON.parse(block.text) as { success?: boolean }).success === false
+    return z.object({ success: z.unknown() }).parse(JSON.parse(block.text)).success === false
   } catch {
     return false
   }
@@ -88,8 +91,7 @@ function reportsFailure(block: Block): boolean {
  */
 export function callFailed(result: ToolResult): boolean {
   return (
-    result.isError === true ||
-    (result.content as readonly Block[]).some((block) => reportsFailure(block))
+    result.isError === true || blocks.parse(result.content).some((block) => reportsFailure(block))
   )
 }
 
@@ -200,18 +202,20 @@ function stopOnSignals(close: () => Promise<void>): AbortSignal {
  */
 export async function relay(argv: readonly string[]): Promise<void> {
   const [requestPath, resultPath] = adapterPaths(argv)
-  const request = JSON.parse(readFileSync(requestPath, 'utf8')) as Request
+  const session = requestSchema.parse(JSON.parse(readFileSync(requestPath, 'utf8')))
   const client = new Client({ name: 'godot-cli', version: '1.0.0' })
   const transport = new StdioClientTransport({
-    command: request.command,
-    args: request.args,
-    cwd: request.cwd,
-    env: ownEnv() as Record<string, string>,
+    command: session.command,
+    args: session.args,
+    cwd: session.cwd,
+    env: Object.fromEntries(
+      Object.entries(ownEnv()).filter((entry): entry is [string, string] => entry[1] !== undefined),
+    ),
     stderr: 'inherit',
   })
   const signal = stopOnSignals(() => client.close())
   const send: CallTool = (call) =>
-    client.callTool(call, undefined, { timeout: request.callTimeoutMs, signal })
+    client.callTool(call, undefined, { timeout: session.callTimeoutMs, signal })
   const listNames = async () =>
     (await client.listTools(undefined, { signal, timeout: listTimeoutMs })).tools.map(
       (tool) => tool.name,
@@ -221,9 +225,9 @@ export async function relay(argv: readonly string[]): Promise<void> {
   const results: { name: string; result: unknown }[] = []
   try {
     await client.connect(transport)
-    const tools = request.list === true ? await client.listTools() : undefined
-    await discover(callTool, request.groups)
-    await callAll(callTool, request.calls, (name, result) => {
+    const tools = session.list === true ? await client.listTools() : undefined
+    await discover(callTool, session.groups)
+    await callAll(callTool, session.calls, (name, result) => {
       results.push({ name, result })
     })
     writeFileSync(resultPath, JSON.stringify({ ok: true, tools, results } satisfies Report))

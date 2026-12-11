@@ -211,7 +211,7 @@ withRecording(
   async () => {
     const { execute } = await import('../../src/core/operations.ts')
     const { copyEvidence } = await import('../../src/extensions/merge/merge-evidence.ts')
-    const { scenarioText } = await import('../../src/scenario/report.ts')
+    const { textOf } = await import('../support/text-of.ts')
     const { f, restore } = await recordingFixture()
     try {
       const staleSheets = ['.tmp/clip.sheet-1.png', '.tmp/clip.sheet-2.png']
@@ -242,7 +242,7 @@ withRecording(
       expect(readFileSync(join(folder, 'host.log'), 'utf8')).toContain('--write-movie')
       expect(readFileSync(join(folder, 'client.log'), 'utf8')).not.toContain('--write-movie')
       expect(existsSync(join(folder, 'host.avi'))).toBe(false)
-      expect(scenarioText(result.data)).toContain(`video (host): ${mp4}`)
+      expect(textOf('scenario run', result.data)).toContain(`video (host): ${mp4}`)
       const record = JSON.parse(readFileSync(join(job, 'job.json'), 'utf8')) as {
         artifacts: string[]
       }

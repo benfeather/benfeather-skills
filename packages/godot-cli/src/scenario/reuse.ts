@@ -2,6 +2,7 @@
 // smoke suite after the agent's own) plays only the rest.
 
 import { cleanEnv } from '@benfeather-skills/engine-runtime'
+import { z } from 'zod'
 
 import type { Context } from '../core/operations.ts'
 import { earlierPass, keepPass, passKey, type EarlierPass } from '../verify/passes.ts'
@@ -79,6 +80,13 @@ export interface ScenarioReuse {
   readonly keep: (runs: readonly ScenarioRun[], playedOn?: PlayedOn) => void
 }
 
+// A run a pass kept, as this checkout's own scenario run recorded it.
+const keptRun = z.custom<ScenarioRun>(
+  (value) =>
+    z.looseObject({ name: z.string(), iteration: z.number(), ok: z.boolean() }).safeParse(value)
+      .success,
+)
+
 /**
  * The run's scenarios split into those an earlier pass on this tree covers (their runs, marked with
  * its job) and those still to play, with `keep` to record the passes of the played ones.
@@ -103,7 +111,7 @@ export function scenarioReuse(
     keyed.set(plan.name, plan)
     const earlier: EarlierPass | undefined = input.fresh ? undefined : earlierPass(ctx.ws, [key])
     if (earlier?.data !== undefined)
-      reused.set(plan.name, { ...(earlier.data as ScenarioRun), reused: earlier.job })
+      reused.set(plan.name, { ...keptRun.parse(earlier.data), reused: earlier.job })
   }
   /**
    * The plan a played run's pass is kept under, if it passed and its pass may be kept.

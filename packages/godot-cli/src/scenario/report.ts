@@ -247,9 +247,9 @@ function passLine(run: ScenarioRun, why: readonly string[] | undefined): string 
  * @param data - The data.
  * @returns What scenario run prints.
  */
-export function scenarioText(data: unknown): string {
+export function scenarioText(data: ScenarioResults | unknown[]): string {
   if (Array.isArray(data)) return data.map((plan) => renderValue(plan)).join('\n')
-  const { verdict, runs, importCache, selected } = data as ScenarioResults
+  const { verdict, runs, importCache, selected } = data
   return [
     verdict.line,
     ...(selected === undefined ? [] : [`picked: ${selected.line}`]),

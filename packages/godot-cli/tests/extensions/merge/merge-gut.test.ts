@@ -8,10 +8,10 @@ import { afterEach, expect, it } from 'vitest'
 
 import { entryPointPath } from '../../../src/entry-point.ts'
 import { workspace } from '../../../src/core/context.ts'
-import { mergeText } from '../../../src/extensions/merge/merge-text.ts'
 import { loggedEngine } from '../../support/fake-engine.ts'
 import { defined, inNamespace } from '../../support/fixtures.ts'
 import { cleanup, commit, land, merge, repos } from '../../support/merge-repos.ts'
+import { textOf } from '../../support/text-of.ts'
 
 afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
@@ -89,7 +89,7 @@ inNamespace(
     expect(landed.error).toBeNull()
     expect(gutRuns()).toHaveLength(1)
     expect(testsOf(landed.data).reused).toBe(job)
-    expect(mergeText(landed.data).split('\n')).toContain(
+    expect(textOf('merge check', landed.data).split('\n')).toContain(
       `Ran no GUT tests: job ${job} passed the same ones (fine_test, peer_test) on this tree; the diff reaches 2 of 3 tests: the other 1 is picked by none of game/net.gd.`,
     )
   },
@@ -265,7 +265,7 @@ it('a branch whose diff reaches no test runs none, and says so', async () => {
   const result = await merge(r, {}, env)
   expect(result.data).toMatchObject({ tests: { tests: [] } })
   expect(gutRuns()).toHaveLength(0)
-  expect(mergeText(result.data).split('\n')).toContain(
+  expect(textOf('merge check', result.data).split('\n')).toContain(
     'Ran no GUT tests: the diff reaches 0 of 3 tests: Godot loads none of: docs/notes.md; change a file it loads, or name what to run.',
   )
 })

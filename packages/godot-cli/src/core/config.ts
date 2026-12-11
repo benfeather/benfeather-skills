@@ -171,6 +171,9 @@ function movedNote(names: readonly string[]): string {
   return moved.length === 0 ? '' : ` ${moved.join('; ')}, not godot-cli.json's.`
 }
 
+// An object as it is, not a copy: the keys an issue names are deleted from it in place.
+const anObject = z.custom<object>((value) => typeof value === 'object' && value !== null)
+
 /**
  * The profile with the keys an issue names unknown left out, and those keys' dotted names.
  * @param profile - The profile.
@@ -181,13 +184,10 @@ function withoutUnknown(
   profile: unknown,
   issues: readonly Issue[],
 ): { profile: unknown; unknown: string[] } {
-  const copy = structuredClone(profile) as Record<string, unknown>
+  const copy = anObject.parse(structuredClone(profile))
   const unknown: string[] = []
   for (const issue of issues) {
-    const owner = issue.path.reduce<unknown>(
-      (at, key) => (at as Record<PropertyKey, unknown>)[key],
-      copy,
-    ) as object
+    const owner = issue.path.reduce((at, key) => anObject.parse(Reflect.get(at, key)), copy)
     for (const key of issue.keys) {
       Reflect.deleteProperty(owner, key)
       unknown.push([...issue.path, key].join('.'))
@@ -241,7 +241,9 @@ export function config(ws: Workspace, strict = false): ProjectConfig {
  */
 export function toolBin(packageName: string): string {
   const manifest = Bun.resolveSync(`${packageName}/package.json`, toolRoot)
-  const { bin } = JSON.parse(readFileSync(manifest, 'utf8')) as { bin?: Record<string, string> }
+  const { bin } = z
+    .object({ bin: z.record(z.string(), z.string()).optional() })
+    .parse(JSON.parse(readFileSync(manifest, 'utf8')))
   return join(dirname(manifest), present(bin?.[packageName], `${packageName}'s executable`))
 }
 
@@ -263,6 +265,8 @@ export function dependencyFile(packageName: string, path: string): string {
  */
 export function dependencyVersion(packageName: string): string {
   const manifest = Bun.resolveSync(`${packageName}/package.json`, toolRoot)
-  const { version } = JSON.parse(readFileSync(manifest, 'utf8')) as { version?: string }
+  const { version } = z
+    .object({ version: z.string().optional() })
+    .parse(JSON.parse(readFileSync(manifest, 'utf8')))
   return present(version, `${packageName}'s version`)
 }

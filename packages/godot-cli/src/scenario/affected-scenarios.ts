@@ -4,6 +4,7 @@
 import { isDeepStrictEqual } from 'node:util'
 
 import { readJson, type Workspace } from '@benfeather-skills/engine-runtime'
+import { z } from 'zod'
 
 import { loadable } from '../change/place.ts'
 import { config } from '../core/config.ts'
@@ -138,7 +139,7 @@ function editedRecipes(ws: Workspace, before: BeforeText, manifest: string): str
   const now = readJson<Record<string, unknown>>(localPath(ws, manifest, true))
   const text = before(manifest)
   // New since the change began: every entry is.
-  const was = text === undefined ? {} : (JSON.parse(text) as Record<string, unknown>)
+  const was = text === undefined ? {} : z.record(z.string(), z.unknown()).parse(JSON.parse(text))
   return Object.keys(now).filter((name) => !isDeepStrictEqual(now[name], was[name]))
 }
 

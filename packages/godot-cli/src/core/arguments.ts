@@ -10,13 +10,19 @@ import { present } from './narrow.ts'
 import type { Operation } from './operations.ts'
 import { errorMessage } from './error-message.ts'
 
-export interface Field {
+// The parts of an input field's JSON Schema the command line reads.
+const fieldSchema = z.object({
   /** A JSON Schema type, or a list of them: a nullable field's type and null. */
-  readonly type?: string | readonly string[]
-  readonly anyOf?: readonly Field[]
-  readonly items?: Field
-  readonly description?: string
-}
+  type: z.union([z.string(), z.array(z.string())]).optional(),
+  get anyOf(): z.ZodOptional<z.ZodArray<typeof fieldSchema>> {
+    return z.array(fieldSchema).optional()
+  },
+  get items(): z.ZodOptional<typeof fieldSchema> {
+    return fieldSchema.optional()
+  },
+  description: z.string().optional(),
+})
+export type Field = z.infer<typeof fieldSchema>
 export type Fields = Readonly<Record<string, Field>>
 type Input = Readonly<Record<string, unknown>>
 type ParserOptions = Readonly<
@@ -24,7 +30,9 @@ type ParserOptions = Readonly<
 >
 
 export function fields(op: Operation): Fields {
-  return (z.toJSONSchema(op.schema, { io: 'input' }) as { properties: Fields }).properties
+  return z
+    .object({ properties: z.record(z.string(), fieldSchema) })
+    .parse(z.toJSONSchema(op.schema, { io: 'input' })).properties
 }
 const fieldTypes = (field: Field): readonly string[] =>
   field.type === undefined
@@ -182,15 +190,15 @@ function structuredInput(op: Operation, source: unknown): Record<string, unknown
       `--input takes the path of a JSON file (or - for stdin), not the JSON itself: ${errorMessage(error)}`,
     )
   }
-  const data: unknown = JSON.parse(text)
-  if (data === null || typeof data !== 'object' || Array.isArray(data))
-    throw new ToolError('INVALID_ARGUMENT', '--input must contain an object.')
+  const parsed = z.record(z.string(), z.unknown()).safeParse(JSON.parse(text))
+  if (!parsed.success) throw new ToolError('INVALID_ARGUMENT', '--input must contain an object.')
+  const { data } = parsed
   // An operation with an input field of its own (job start) takes the file as its whole input,
   // {operation, input, forward}; a file holding other keys is the inner operation's own input.
   const properties = fields(op)
   if ('input' in properties && Object.keys(data).some((key) => !(key in properties)))
     return { input: data }
-  return data as Record<string, unknown>
+  return data
 }
 
 // Arguments meant for after -- (network run's command, a game's options), most often through job

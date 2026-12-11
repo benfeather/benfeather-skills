@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
 import { isAbsolute, join, resolve } from 'node:path'
 
 import { ownEnv, type Workspace } from '@benfeather-skills/engine-runtime'
+import { z } from 'zod'
 
 import { godotArgs, type GodotArgs } from './godot-args.ts'
 import { godotDataRoot } from './godot-data.ts'
@@ -100,9 +101,12 @@ export function displayOf(pid: number): Record<string, string> {
     const entries = readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0')
     return Object.fromEntries(
       entries
-        .map((entry) => [entry.slice(0, entry.indexOf('=')), entry.slice(entry.indexOf('=') + 1)])
-        .filter(([key]) => key !== undefined && displayKeys.has(key)),
-    ) as Record<string, string>
+        .map((entry): [string, string] => [
+          entry.slice(0, entry.indexOf('=')),
+          entry.slice(entry.indexOf('=') + 1),
+        ])
+        .filter(([key]) => displayKeys.has(key)),
+    )
   } catch {
     return {}
   }
@@ -122,6 +126,8 @@ export function editorPids(ws: Workspace, windowed = false): number[] {
   return checkoutEditors(ws.root, windowed)
 }
 
+const registryEntry = z.object({ _key: z.string(), pid: z.number(), port: z.number() })
+
 /**
  * The checkout's editors the godot-mcp-toolkit registry lists, live, with their bridge ports.
  * @param ws - The checkout.
@@ -133,11 +139,7 @@ export function registryEditors(ws: Workspace): { pid: number; port: number }[] 
   if (!existsSync(dir)) return []
   return readdirSync(dir).flatMap((name) => {
     try {
-      const entry = JSON.parse(readFileSync(join(dir, name), 'utf8')) as {
-        _key: string
-        pid: number
-        port: number
-      }
+      const entry = registryEntry.parse(JSON.parse(readFileSync(join(dir, name), 'utf8')))
       // oxlint-disable-next-line eslint/no-underscore-dangle -- the toolkit registry's own field name
       if (entry._key !== ws.root || entry.port <= 0) return []
       process.kill(entry.pid, 0)

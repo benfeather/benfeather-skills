@@ -2,6 +2,7 @@ import { closeSync, existsSync, openSync, readFileSync, readSync } from 'node:fs
 import { join, posix } from 'node:path'
 
 import { files, type Workspace } from '@benfeather-skills/engine-runtime'
+import { z } from 'zod'
 
 import { importedIn, inCheckout } from '../change/place.ts'
 
@@ -59,6 +60,8 @@ function gltfText(path: string): string {
   }
 }
 
+const gltfImages = z.object({ images: z.array(z.object({ uri: z.unknown() })).optional() })
+
 /**
  * The files a model's images name by uri; none for a model git LFS hasn't fetched or can't parse.
  * @param ws - The checkout.
@@ -66,9 +69,9 @@ function gltfText(path: string): string {
  * @returns The files a model's images name by uri.
  */
 function modelImages(ws: Workspace, model: string): string[] {
-  let gltf: { images?: { uri?: unknown }[] }
+  let gltf: z.infer<typeof gltfImages>
   try {
-    gltf = JSON.parse(gltfText(join(ws.root, model))) as typeof gltf
+    gltf = gltfImages.parse(JSON.parse(gltfText(join(ws.root, model))))
   } catch {
     return []
   }

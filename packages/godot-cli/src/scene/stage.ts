@@ -117,7 +117,7 @@ function stageProblem(staged: Staged): string | null {
 function readOutcome(path: string): Record<string, unknown> {
   if (!existsSync(path)) return {}
   try {
-    return JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>
+    return z.record(z.string(), z.unknown()).parse(JSON.parse(readFileSync(path, 'utf8')))
   } catch (error) {
     return { error: `the runner's result is not JSON (${String(error)})` }
   }
@@ -229,9 +229,14 @@ export function runStage(
  * @returns The text.
  */
 export function rendererFact(staged: Staged): string {
-  const found = staged.outcome['renderer'] as
-    | Readonly<{ driver?: string; method?: string; adapter?: string }>
-    | undefined
+  const found = z
+    .object({
+      driver: z.string().optional(),
+      method: z.string().optional(),
+      adapter: z.string().optional(),
+    })
+    .optional()
+    .parse(staged.outcome['renderer'])
   if (found === undefined) return `unknown (no result); asked for ${staged.render}`
   return `${found.driver ?? '?'} ${found.method ?? '?'} on ${found.adapter ?? '?'}; asked for ${staged.render}`
 }

@@ -12,8 +12,6 @@ import type { ManagedProcess } from './processes.ts'
 import { seedDocCache } from './seed-doc-cache.ts'
 import { admitStarted } from './started-engines.ts'
 
-export type { EditorPorts } from './ports.ts'
-
 /**
  * Starts the checkout's editor: the main checkout's on the desktop (or the display a closed editor
  * used), a worktree's on its private display with ports reserved for it (withEditorPorts), beside
