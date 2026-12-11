@@ -38,9 +38,6 @@
     ],
     "unslop-33": ["vs", "etc.", "vs"]
   },
-  "coding-standards": {
-    "unslop-33": ["→"]
-  },
   "correct": {
     "description-budget": ["description"]
   },

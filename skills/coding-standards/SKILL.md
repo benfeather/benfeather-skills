@@ -1,6 +1,6 @@
 ---
 name: coding-standards
-description: Coding standards for TypeScript, JavaScript and GDScript. Load before writing, refactoring or reviewing any `.ts`, `.js` or `.gd` code, or creating a repo or changing its tooling.
+description: Coding standards for TypeScript, JavaScript and GDScript, and where scripts and tools live. Load before writing, refactoring or reviewing any `.ts`, `.js` or `.gd` code, writing a script or tool, or creating a repo or changing its tooling.
 ---
 
 # Coding standards
@@ -12,6 +12,14 @@ Load the rules for each language you touch, and apply every one:
 - GDScript: [references/godot-rules.md](references/godot-rules.md)
 
 Creating a repo, or changing its lint, format, typecheck, test or coverage setup: follow [Setup](#setup), then the language's setup file ([references/godot-setup.md](references/godot-setup.md) for GDScript).
+
+## Scripts and tools
+
+A **script** is one bash or Python file using only the standard library: glue, a wrapper, a one-off check. It passes shellcheck, or ruff and basedpyright, and lives in a `scripts/` folder beside the code that runs it. A skill's script lives in that skill's `scripts/`, so it ships with the skill.
+
+Anything bigger is a **tool**: several modules, third-party packages, subcommands, a server (MCP included), or state kept between runs. A tool is a package in benfeather-skills' Bun workspace (`packages/<name>`), held to that repo's strict TypeScript setup and published to npm under `@benfeather`. A project adds it as a devDependency (`bun add -d @benfeather/<name>`) and runs it with `bunx --no-install <bin>` or a `package.json` script. Plain `bunx` would fetch whatever npm package holds that name when the project's install is missing.
+
+A script that outgrows these bounds is ported to a package in benfeather-skills, and its callers switch to the package's command in the same change.
 
 ## Design
 
