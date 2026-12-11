@@ -1,6 +1,6 @@
 # vitest-setup
 
-The Vitest config engine-runtime, blender-cli and godot-cli share (`packageConfig` in `src/config.ts`): Vitest through Bun, forks, the real temp path, and coverage held at 100% unless a package names floors (godot-cli's, until #93 pays them down), where a package's config names only its own setup files.
+The Vitest config engine-runtime, blender-cli and godot-cli share (`packageConfig` in `src/config.ts`): Vitest through Bun, forks, the real temp path, and coverage held at 100% and written even when a test fails, so fallow scores a failing package on what ran, where a package's config names only its own setup files.
 
 Their tests start Bun processes, and Bun records no coverage for them: it ignores `NODE_V8_COVERAGE`. The setup records it:
 
