@@ -9,6 +9,7 @@ import { expect, it, vi } from 'vitest'
 
 import { workspace } from '../../src/core/context.ts'
 import { present } from '../../src/core/narrow.ts'
+import { headBlobs } from '../../src/verify/lfs-object-check.ts'
 import { useFixtures } from '../support/fixtures.ts'
 import { held, seen } from '../support/staged-fixture.ts'
 
@@ -61,4 +62,10 @@ it('without git-lfs on PATH the tree is checked out with no LFS store', async ()
   } finally {
     vi.unstubAllEnvs()
   }
+})
+
+it('before the first commit HEAD names no blob', () => {
+  const root = mkdtempSync(join(tmpdir(), 'staged-head-'))
+  git(root, ['init', '-q'])
+  expect(headBlobs(root).size).toBe(0)
 })

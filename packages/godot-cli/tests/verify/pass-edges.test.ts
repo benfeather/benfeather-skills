@@ -1,5 +1,5 @@
 // A pass key and record at their edges: no git, git failing, a pinned run, and the cap on passes.
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -8,10 +8,12 @@ import { expect, it } from 'vitest'
 
 import { workspace } from '../../src/core/context.ts'
 import { checkoutTree, gitTree, keepPass, passKey } from '../../src/verify/passes.ts'
+import { gateReuse } from '../../src/verify/reuse.ts'
 import { defined, useFixtures } from '../support/fixtures.ts'
 import { passCheckout } from '../support/pass-fixture.ts'
 
 const fixture = useFixtures()
+const gate = { files: [], changed: false, noGodot: true, staged: false, scenarios: [] }
 
 it('a project outside git has no tree, so no pass key', () => {
   const root = mkdtempSync(join(tmpdir(), 'passes-no-git-'))
@@ -65,4 +67,23 @@ it('with no PATH the engine is found only by its own path', () => {
   const { ctx } = passCheckout(fixture)
   const { GODOT: _godot, PATH: _path, ...bare } = ctx.env
   expect(defined(passKey({ ...ctx, env: bare }, 'verify', {})).engine).toBe('unavailable')
+})
+
+it('a gate outside git neither finds nor keeps a pass', () => {
+  const root = mkdtempSync(join(tmpdir(), 'reuse-no-git-'))
+  writeFileSync(join(root, 'project.godot'), 'config_version=5\n')
+  const ctx = { ws: workspace(root), env: {}, signal: new AbortController().signal }
+  const reuse = gateReuse(ctx, { ...gate, changed: true })
+  reuse.keep()
+  expect(reuse.earlier).toBeUndefined()
+  expect(existsSync(join(ctx.ws.state, 'passes'))).toBe(false)
+})
+
+it('a changed-files gate before the first commit keys on no HEAD', () => {
+  const root = mkdtempSync(join(tmpdir(), 'reuse-unborn-'))
+  writeFileSync(join(root, 'project.godot'), 'config_version=5\n')
+  git(root, ['init', '-q'])
+  const ctx = { ws: workspace(root), env: {}, signal: new AbortController().signal }
+  expect(passKey(ctx, 'verify', {})).toBeDefined()
+  expect(gateReuse(ctx, { ...gate, changed: true }).earlier).toBeUndefined()
 })
