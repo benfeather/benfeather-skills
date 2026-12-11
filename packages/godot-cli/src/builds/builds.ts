@@ -26,29 +26,28 @@ function platformSuffix(platform: string): string {
   return suffixes.find(([pattern]) => pattern.test(platform))?.[1] ?? '.x86_64'
 }
 
+/** A preset's own keys: the lines from its [preset.N] header to the next section's. */
+const presetKeys = /^\[preset\.\d+\]$((?:\n(?!\[).*)*)/gmu
+
 function presetValue(header: string, key: string): string {
   const raw = new RegExp(`^${key}="(.*)"$`, 'mu').exec(header)?.[1]
   return raw !== undefined && raw !== '' ? (JSON.parse(`"${raw}"`) as string) : ''
 }
 
 export function exportPresets(text: string): ExportPreset[] {
-  const result: ExportPreset[] = []
-  for (const section of text.match(
-    /^\[preset\.\d+\]$[\s\S]*?(?=^\[preset\.\d+\]$|$(?![\s\S]))/gmu,
-  ) ?? []) {
-    const header =
-      section.split(/^\[/mu)[0] === ''
-        ? (section.slice(section.indexOf(']') + 1).split(/^\[/mu)[0] ?? '')
-        : section
-    const get = (key: string) => presetValue(header, key)
-    const name = get('name')
-    const platform = get('platform')
-    const path = get('export_path')
-    if (!name) continue
-    const suffix = platformSuffix(platform)
-    result.push({ name, file: path ? basename(path) : 'game' + suffix })
-  }
-  return result
+  return [...text.matchAll(presetKeys)]
+    .flatMap((match) => match.slice(1))
+    .flatMap((keys) => {
+      const name = presetValue(keys, 'name')
+      if (!name) return []
+      const path = presetValue(keys, 'export_path')
+      return [
+        {
+          name,
+          file: path ? basename(path) : 'game' + platformSuffix(presetValue(keys, 'platform')),
+        },
+      ]
+    })
 }
 
 /** The named presets, in the order given, or every preset when none are named. */

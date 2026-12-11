@@ -75,12 +75,38 @@ inNamespace(
     expect((await remove(root)).error?.code).toBe('WORKTREE_NOT_OWNED')
     writeFileSync(join(path, 'notes.txt'), '')
     git(path, ['clean', '-qf'])
+    // A folder under scratch/ that git never registered is not one to remove.
+    const stray = join(path, '..', 'stray')
+    mkdirSync(stray)
+    expect((await remove(stray)).error?.message).toContain('not a registered scratch worktree')
+    mkdirSync(join(path, '.tmp/logs'), { recursive: true })
+    writeFileSync(join(path, '.tmp/logs/run.log'), 'ran')
     const removed = await remove(path)
     expect(removed.error).toBeNull()
     const data = removed.data as { removed: string; evidence: string }
     expect(data.removed).toBe(path)
     expect(existsSync(join(data.evidence, 'manifest.json'))).toBe(true)
+    expect(readFileSync(join(data.evidence, '.tmp/logs/run.log'), 'utf8')).toBe('ran')
     expect(existsSync(path)).toBe(false)
+  },
+)
+
+inNamespace(
+  'a scratch worktree moved to another commit is refused; outside git there is none',
+  async () => {
+    const { f, root } = project()
+    writeFileSync(join(root, 'later.txt'), 'later')
+    git(root, ['add', '.'])
+    git(root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'Later'])
+    const add = () => inProcess(root, 'worktree add', { ref: 'HEAD~1' }, f.env())
+    const path = ((await add()).data as { path: string }).path
+    git(path, ['checkout', '-q', '--detach', git(root, ['rev-parse', 'HEAD'])])
+    expect((await add()).error?.code).toBe('WORKTREE_MISMATCH')
+    const plain = join(root, '.tmp/plain')
+    mkdirSync(plain, { recursive: true })
+    writeFileSync(join(plain, 'project.godot'), 'config_version=5\n')
+    const outside = await inProcess(plain, 'worktree add', { ref: 'HEAD' }, f.env())
+    expect(outside.error?.code).toBe('GIT_REQUIRED')
   },
 )
 
@@ -164,3 +190,54 @@ it('the export presets named are chosen in order, and a missing one is named', (
   expect(() => selectPresets(presets, ['Mac'])).toThrow('Mac')
   expect(() => selectPresets([], [])).toThrow('No export presets are configured.')
 })
+
+it('a preset with no name is skipped, and an export path names its file', () => {
+  const presets = exportPresets(
+    '[preset.0]\nplatform="Web"\n[preset.1]\nname="Mac"\nexport_path="out/My Game.zip"\n[preset.1.options]\nname="not the preset"\n',
+  )
+  expect(presets).toEqual([{ name: 'Mac', file: 'My Game.zip' }])
+  expect(exportPresets('')).toEqual([])
+})
+
+inNamespace(
+  'export builds a release with the templates given, by the configured engine, in a scratch worktree it keeps',
+  async () => {
+    const { f, root } = project({
+      '.gitignore': '.tmp/\n.godot/\n',
+      'export_presets.cfg': [
+        '[preset.0]',
+        'name="Linux"',
+        'platform="Linux"',
+        'export_filter="all_resources"',
+        'include_filter=""',
+        'exclude_filter=""',
+        '[preset.0.options]',
+        'x=1',
+        '',
+      ].join('\n'),
+    })
+    // An export writes the templates' version and its arguments to its output file.
+    const engine = join(f.bin, 'exporting-godot')
+    writeFileSync(
+      engine,
+      `#!/bin/sh\nfor a; do last=$a; done\ncase " $* " in *" --export-"*) echo "$(cat "$XDG_DATA_HOME/godot/export_templates/version.txt") $*" >"$last"; exit 0 ;; esac\nexec ${f.godot} "$@"\n`,
+    )
+    chmodSync(engine, 0o755)
+    const templates = join(root, '.tmp/templates')
+    mkdirSync(templates, { recursive: true })
+    writeFileSync(join(templates, 'version.txt'), '4.7.stable')
+    writeFileSync(
+      join(root, 'godot-cli.json'),
+      JSON.stringify({ version: 1, devShell: 'none', engine: { executable: engine } }),
+    )
+    const env = { ...f.env(), GODOT: undefined, GODOT_EXPORT_TEMPLATES: templates }
+    const scratch = await inProcess(root, 'worktree add', { ref: 'HEAD' }, env)
+    const result = await inProcess(root, 'export', { release: true }, env)
+    expect(result.error).toBeNull()
+    const built = readFileSync(join(root, 'build/linux/game.x86_64'), 'utf8')
+    expect(built).toMatch(/^4\.7\.stable .*--export-release Linux /u)
+    expect(git(root, ['worktree', 'list', '--porcelain'])).toContain(
+      (scratch.data as { path: string }).path,
+    )
+  },
+)
