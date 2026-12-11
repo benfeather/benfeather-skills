@@ -31,6 +31,8 @@ it('a lease set down frees the checkout and is taken back under its owner; a han
   const format = await lease(directory, 'format')
   format()
   await outer.takeBack()
+  // Taking back a lease already held is a no-op.
+  await outer.takeBack()
   expect(readOwner(directory)?.token).toBe(token)
   try {
     await withTurn(rootContext(f.ws, { checkout: outer }), { operation: 'merge' }, async (now) => {
@@ -38,6 +40,7 @@ it('a lease set down frees the checkout and is taken back under its owner; a han
       // A handed-over lease is the parent's: the child never lets it go.
       const inner = await claim(directory, 'scenario run')
       inner.setDown()
+      await inner.takeBack()
       expect(readOwner(directory)?.token).toBe(token)
       inner.release()
       expect(readOwner(directory)?.token).toBe(token)
@@ -154,4 +157,29 @@ it('a wait behind a dead holder whose recovery another waiter holds still ends a
     message: /^test failed and did nothing: verify .*not freed within/u,
   })
   expect(performance.now() - started).toBeLessThan(3000)
+})
+
+it('inside an engine memory claim a free lease with launches queued for it is refused, naming the line', async () => {
+  const f = setup()
+  const directory = join(f.ws.state, 'locks/workspace')
+  const memory = await holdAdmission(f.ws, {
+    operation: 'blender run',
+    engines: headlessEngine(f.ws),
+  })
+  vi.stubEnv('ENGINE_RUNTIME_ADMISSION', memory.held.env['ENGINE_RUNTIME_ADMISSION'])
+  const line = `${directory}.queue`
+  mkdirSync(line, { recursive: true })
+  // A file in the line that is no waiter's ticket, and a live waiter's ticket.
+  writeFileSync(join(line, '0-note.txt'), '')
+  writeFileSync(join(line, '1-waiter.json'), JSON.stringify(newOwner('verify')))
+  try {
+    await expect(claim(directory, 'import')).rejects.toMatchObject({
+      code: 'RESOURCE_BUSY',
+      message: /other launches are queued for it/u,
+      details: { heldBy: [] },
+    })
+  } finally {
+    vi.unstubAllEnvs()
+    await memory.release()
+  }
 })

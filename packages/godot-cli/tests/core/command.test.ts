@@ -8,8 +8,9 @@ import {
   runCommandLine,
   type RunOperation,
 } from '../../src/core/command.ts'
-import type { Operation } from '../../src/core/operations.ts'
+import { type Operation, operations, z } from '../../src/core/operations.ts'
 import { defined } from '../support/fixtures.ts'
+import { probe } from '../support/probe-operation.ts'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -86,4 +87,20 @@ it("a positional's usage names its flag, and forward shows as the words after --
   const start = (group('job').subCommands['start'] as { args: Args }).args
   expect(start['forward']).toBeUndefined()
   expect(defined(start['-- args']).type).toBe('positional')
+})
+
+it('a field with neither description nor type is described as JSON, and so is an input field', () => {
+  operations.set('probe', probe('probe', { input: z.unknown(), anything: z.unknown() }))
+  try {
+    const tree = commandTree()
+    const { args } = defined(
+      (tree.subCommands as Record<string, { args: Record<string, { description: string }> }>)[
+        'probe'
+      ],
+    )
+    expect(defined(args['anything']).description).toBe('JSON')
+    expect(defined(args['input']).description).toMatch(/its input field inside it: $/u)
+  } finally {
+    operations.delete('probe')
+  }
 })

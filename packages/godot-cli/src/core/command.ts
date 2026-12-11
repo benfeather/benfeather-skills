@@ -79,10 +79,9 @@ function operationTree(): CommandNode {
 }
 
 // A group such as `check` has no operation of its own; its help line names its subcommands.
-function description(node: Readonly<CommandNode>): string | undefined {
-  const own = node.op?.description
-  if ((own !== undefined && own !== '') || node.children.size === 0) return own
-  return [...node.children.keys()].join(', ')
+function description(node: Readonly<CommandNode>): string {
+  const own = node.op?.description ?? ''
+  return own !== '' || node.children.size === 0 ? own : [...node.children.keys()].join(', ')
 }
 
 function command(
@@ -91,11 +90,7 @@ function command(
 ): CommandDef {
   const subCommands: Record<string, CommandDef> = Object.fromEntries(
     [...node.children].map(([word, child]): [string, CommandDef] => {
-      const about = description(child)
-      const childMeta = {
-        name: child.op?.name ?? word,
-        ...(about === undefined ? {} : { description: about }),
-      }
+      const childMeta = { name: child.op?.name ?? word, description: description(child) }
       return [word, command(childMeta, child)]
     }),
   )

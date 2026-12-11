@@ -11,7 +11,8 @@ import type { Operation } from './operations.ts'
 import { errorMessage } from './error-message.ts'
 
 export interface Field {
-  readonly type?: string
+  /** A JSON Schema type, or a list of them: a nullable field's type and null. */
+  readonly type?: string | readonly string[]
   readonly anyOf?: readonly Field[]
   readonly items?: Field
   readonly description?: string
@@ -25,9 +26,12 @@ type ParserOptions = Readonly<
 export function fields(op: Operation): Fields {
   return (z.toJSONSchema(op.schema, { io: 'input' }) as { properties: Fields }).properties
 }
-export function fieldType(field: Field): string | undefined {
-  return field.type ?? field.anyOf?.find((item) => item.type !== 'null')?.type
-}
+const fieldTypes = (field: Field): readonly string[] =>
+  field.type === undefined ? (field.anyOf ?? []).flatMap(fieldTypes) : [field.type].flat()
+
+/** A field's type, other than null: the first its type list or its union of schemas names. */
+export const fieldType = (field: Field): string | undefined =>
+  fieldTypes(field).find((type) => type !== 'null')
 export function flag(name: string): string {
   return name.replaceAll(/[A-Z]/gu, (char) => `-${char.toLowerCase()}`)
 }
@@ -52,8 +56,6 @@ function convert(name: string, field: Field, value: string): unknown {
       return Number(value)
     case 'object':
       return json(name, value, 'an object')
-    case undefined:
-      return value
     default:
       return value
   }

@@ -12,6 +12,7 @@ import { z } from 'zod'
 import { toolRoot } from '../entry-point.ts'
 import { diskSchema, jobsSchema } from './config-retention.ts'
 import { scenariosSchema } from './config-scenarios.ts'
+import { present } from './narrow.ts'
 
 /** The folder of the GDScript helpers engine runs load, as res://godot_cli_tools/ (engineProject). */
 export const helperRoot = join(toolRoot, 'gd')
@@ -142,9 +143,9 @@ export const projectConfigSchema = z
 export type ProjectConfig = z.output<typeof projectConfigSchema>
 
 /** A schema issue as the profile's loading reads it: an unknown key's issue names its keys. */
-type Issue = Readonly<{ code: string; path: readonly PropertyKey[]; keys?: readonly string[] }>
+type Issue = Readonly<{ path: readonly PropertyKey[]; keys: readonly string[] }>
 
-function invalid(issues: unknown, note = ''): ToolError {
+function invalid(issues: unknown, note: string): ToolError {
   return new ToolError(
     'PROJECT_CONFIG_INVALID',
     `godot-cli.json does not match the project schema.${note}`,
@@ -176,7 +177,7 @@ function withoutUnknown(
       (at, key) => (at as Record<PropertyKey, unknown>)[key],
       copy,
     ) as object
-    for (const key of issue.keys ?? []) {
+    for (const key of issue.keys) {
       Reflect.deleteProperty(owner, key)
       unknown.push([...issue.path, key].join('.'))
     }
@@ -199,13 +200,13 @@ export function config(ws: Workspace, strict = false): ProjectConfig {
   const { issues } = parsed.error
   const known = withoutUnknown(
     profile,
-    issues.filter((issue) => issue.code === 'unrecognized_keys'),
+    issues.flatMap((issue) => (issue.code === 'unrecognized_keys' ? [issue] : [])),
   )
   const note = movedNote(known.unknown)
   if (strict || issues.some((issue) => issue.code !== 'unrecognized_keys'))
     throw invalid(issues, note)
-  const again = projectConfigSchema.safeParse(known.profile)
-  if (!again.success) throw invalid(again.error.issues)
+  // Every issue left was an unknown key, so the profile without them parses.
+  const again = projectConfigSchema.parse(known.profile)
   const names = known.unknown.join(', ')
   if (!warned.has(`${path} ${names}`)) {
     warned.add(`${path} ${names}`)
@@ -214,22 +215,17 @@ export function config(ws: Workspace, strict = false): ProjectConfig {
       `godot-cli.json: ignoring ${names}, which this toolkit doesn't know: a newer toolkit's key (rebuild godot-cli, or reconnect a long-running MCP server) or a typo.${note}`,
     )
   }
-  return again.data
+  return again
 }
 
 /**
- * The executable a dependency of godot-cli ships as `bin`, from godot-cli's own packages, never the
- * project's.
+ * The executable a dependency of godot-cli ships under its own name, from godot-cli's own packages,
+ * never the project's.
  */
-export function toolBin(packageName: string, bin = packageName): string {
+export function toolBin(packageName: string): string {
   const manifest = Bun.resolveSync(`${packageName}/package.json`, toolRoot)
-  const field = (
-    JSON.parse(readFileSync(manifest, 'utf8')) as { bin?: string | Record<string, string> }
-  ).bin
-  const path = typeof field === 'string' ? field : field?.[bin]
-  if (path === undefined)
-    throw new ToolError('INTERNAL_ERROR', `${packageName} has no ${bin} executable.`)
-  return join(dirname(manifest), path)
+  const { bin } = JSON.parse(readFileSync(manifest, 'utf8')) as { bin?: Record<string, string> }
+  return join(dirname(manifest), present(bin?.[packageName], `${packageName}'s executable`))
 }
 
 /** A file of one of godot-cli's dependencies, resolved from its own packages, never the project's. */
@@ -240,5 +236,6 @@ export function dependencyFile(packageName: string, path: string): string {
 /** The version of one of godot-cli's dependencies, from its own packages. */
 export function dependencyVersion(packageName: string): string {
   const manifest = Bun.resolveSync(`${packageName}/package.json`, toolRoot)
-  return (JSON.parse(readFileSync(manifest, 'utf8')) as { version?: string }).version ?? ''
+  const { version } = JSON.parse(readFileSync(manifest, 'utf8')) as { version?: string }
+  return present(version, `${packageName}'s version`)
 }

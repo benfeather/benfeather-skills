@@ -174,7 +174,7 @@ function lost(directory: string, owner: Owner, lease: AbortController): () => vo
     const { command } = owner
     const taker = readOwner(directory)
     const why =
-      taker?.token === owner.token
+      taker === undefined || taker.token === owner.token
         ? 'its heartbeat could not be kept, so waiters may judge it dead and take it'
         : `another run judged it dead and took it: ${ownerNotice(taker, directory).holds}`
     lease.abort(
