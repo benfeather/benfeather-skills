@@ -37,10 +37,13 @@ withProcfs(
   'finds an editor started in the checkout with no project named, by its folder',
   async () => {
     const ws = checkout()
-    const editor = spawn('sh', ['-c', 'sleep 30; true', 'godot', '--editor'], {
+    // It never forks, since a child has its command line and folder until it execs: it waits on
+    // a builtin read of the pipe the test holds, and has no $BASH_ENV to source.
+    const editor = spawn('sh', ['-c', 'read -r _', 'godot', '--editor'], {
       argv0: 'godot',
       cwd: ws.root,
-      stdio: 'ignore',
+      env: {},
+      stdio: ['pipe', 'ignore', 'ignore'],
     })
     cleanup.push(() => {
       editor.kill('SIGKILL')

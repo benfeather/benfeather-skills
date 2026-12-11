@@ -17,12 +17,13 @@ for _ in $(seq "$busy"); do
   pids+=($!)
 done
 trap 'kill "${pids[@]}" 2>/dev/null' EXIT
+trap 'exit 143' TERM INT
 pass=0 fail=0
 for i in $(seq "$runs"); do
   if out=$(bun --bun vitest run "$file" 2>&1); then pass=$((pass + 1)); else
     fail=$((fail + 1))
     echo "--- run $i failed:"
-    grep -E "FAIL|Error|expected|Timeout|^\s*[-+] " <<<"$out" | head -20
+    grep -E "FAIL|Error|expected|Timeout|DEBUG|^\s*[-+] " <<<"$out" | head -20
   fi
 done
 echo "load: $(cut -d' ' -f1 /proc/loadavg); pass=$pass fail=$fail"
