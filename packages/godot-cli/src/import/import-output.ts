@@ -56,13 +56,13 @@ export function snapshotImports(project: string, sources: readonly string[]): Im
   const folder = join(project, importedFolder)
   const names = existsSync(folder) ? readdirSync(folder) : []
   const bases = sources.map((source) => `${basename(importBase(source))}.`)
+  // Each name was listed just now, so it is there to stat.
   const files = names
     .filter((name) => bases.some((base) => name.startsWith(base)))
-    .map((name) => [`${importedFolder}/${name}`, identity(join(folder, name))] as const)
-  return {
-    sources: new Set(sources),
-    files: new Map(files.flatMap(([path, id]) => (id === undefined ? [] : [[path, id] as const]))),
-  }
+    .map(
+      (name) => [`${importedFolder}/${name}`, present(identity(join(folder, name)), name)] as const,
+    )
+  return { sources: new Set(sources), files: new Map(files) }
 }
 
 /**
