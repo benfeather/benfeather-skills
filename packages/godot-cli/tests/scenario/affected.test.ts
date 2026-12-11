@@ -334,3 +334,19 @@ it('a manifest new since HEAD names every recipe in it', async () => {
     scenarios: [{ name: 'hive', why: ['manifest'] }],
   })
 })
+
+it('files every scenario loads are counted together, and a file Godot never loads is no scenario’s', async () => {
+  const f = setup(reachingAll)
+  f.write('game/lobby_two.gd', 'extends Node\n')
+  f.write(
+    'project.godot',
+    '[autoload]\nLobby="*res://game/lobby.gd"\nTwo="*res://game/lobby_two.gd"\n',
+  )
+  const files = ['game/lobby.gd', 'game/lobby_two.gd', 'README.md']
+  const result = await execute('scenario affected', { files }, f.ws.root)
+  expect(result.data).toMatchObject({
+    everyScenario: ['game/lobby.gd', 'game/lobby_two.gd'],
+    noScenario: ['README.md'],
+  })
+  expect(renderResult(result, f.ws.root).split('\n')[0]).toMatch(/2 changed files are loaded/u)
+})

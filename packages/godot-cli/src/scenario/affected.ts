@@ -37,11 +37,12 @@ function everyNote(
 function playEstimate(ctx: Context, recipes: RecipeViews, names: readonly string[]) {
   const costs = playCosts(ctx.ws)
   const known = new Map(
-    names.flatMap((name) => {
-      const recipe = recipes[name]
-      const cost = recipe === undefined ? undefined : recipeCost(costs, name, recipe)
-      return cost === undefined ? [] : [[name, cost.seconds] as const]
-    }),
+    Object.entries(recipes)
+      .filter(([name]) => names.includes(name))
+      .flatMap(([name, recipe]) => {
+        const cost = recipeCost(costs, name, recipe)
+        return cost === undefined ? [] : [[name, cost.seconds] as const]
+      }),
   )
   const unplayed = names.filter((name) => !known.has(name))
   return {
