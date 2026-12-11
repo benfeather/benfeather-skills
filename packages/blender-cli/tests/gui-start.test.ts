@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
 import { checkout } from '../src/checkout.ts'
 import { disown, own, ownedOn } from '../src/gui-owned.ts'
@@ -11,6 +11,7 @@ import { freePort, guiSession as gui, replyOn, ownedRecord, userSession } from '
 const servers: Awaited<ReturnType<typeof replyOn>>[] = []
 
 afterEach(() => {
+  vi.useRealTimers()
   for (const server of servers.splice(0)) server.close()
 })
 
@@ -41,6 +42,9 @@ it("reuses, not owning, a session that isn't the one another call is starting", 
 })
 
 it('says so when its log is gone', async () => {
+  // The call's deadline is on Date's clock, held still until the log is gone: a slow start can't
+  // reach it first.
+  vi.useFakeTimers({ toFake: ['Date'] })
   const s = gui('hang')
   const port = await freePort()
   const launched = launchGui(s, checkout(s.cwd), { port, timeoutS: 1 })
@@ -52,6 +56,7 @@ it('says so when its log is gone', async () => {
     log = ownedOn(s.env, port)?.log ?? ''
   }
   rmSync(log)
+  vi.setSystemTime(Date.now() + 2000)
   await expect(launched).rejects.toMatchObject({
     message: expect.stringMatching(/\(the log is empty\)/u) as unknown,
   })
