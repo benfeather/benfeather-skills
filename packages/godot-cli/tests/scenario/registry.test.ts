@@ -36,3 +36,12 @@ it('the helper mark counts only on a line of its own', () => {
   fixtures.push(f)
   expect(unregisteredScenarios(f.ws)).toHaveLength(1)
 })
+
+it('a profile that sets up no scenarios has none unregistered', () => {
+  const f = fixture({
+    'godot-cli.json': JSON.stringify({ version: 1, devShell: 'none' }),
+    'tests/scenarios/stray.gd': driver,
+  })
+  fixtures.push(f)
+  expect(unregisteredScenarios(f.ws)).toEqual([])
+})

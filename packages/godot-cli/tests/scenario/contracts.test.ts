@@ -172,6 +172,32 @@ it('scenario register fills the fields a recipe leaves out as a driver path play
   expect(resolveRecipe(ctx, 'example')).toEqual({ ...unregistered, ...recipe })
 })
 
+it('scenario register keeps the manifest in name order, and warns of a late joiner its host may never let in', async () => {
+  const solo = { script: 'tests/scenarios/example.gd', args: [], alone: true }
+  const f = setup({
+    'godot-cli.json': JSON.stringify({
+      version: 1,
+      devShell: 'none',
+      scenarios: {
+        manifest: 'tests/scenarios/recipes.json',
+        runner: 'tests/scenarios/drive.gd',
+        peersFlag: '--peers',
+      },
+    }),
+    'tests/scenarios/drive.gd': 'extends SceneTree\n',
+    'tests/scenarios/example.gd': 'extends Node\n',
+    'tests/scenarios/recipes.json': JSON.stringify({ zebra: solo }),
+  })
+  const late = { ...solo, alone: false, args: ['--auto-start'], late: 'Scenario: ready' }
+  const result = await execute('scenario register', { name: 'aardvark', recipe: late }, f.ws.root)
+  expect(result.data).toMatchObject({ registered: 'aardvark' })
+  expect(JSON.stringify(result.data)).toContain(
+    'Registered, but the host is told to wait for 1 peer',
+  )
+  const manifest = readFileSync(join(f.ws.root, 'tests/scenarios/recipes.json'), 'utf8')
+  expect(Object.keys(JSON.parse(manifest) as object)).toEqual(['aardvark', 'zebra'])
+})
+
 it("scenario register's refusal names the path of each recipe field it refuses", async () => {
   const f = setup({ 'tests/scenarios/recipes.json': '{}\n' })
   const recipe = { args: [], alone: false, lateWait: 'soon' }
