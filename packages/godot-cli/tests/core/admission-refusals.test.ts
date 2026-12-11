@@ -24,6 +24,7 @@ import { instance } from '../support/shapes.ts'
 
 const cleanup: (() => Promise<void> | void)[] = []
 afterEach(async () => {
+  // oxlint-disable-next-line eslint/no-await-in-loop -- cleanups run one at a time, newest first
   for (const close of cleanup.splice(0).toReversed()) await close()
   vi.unstubAllEnvs()
 })

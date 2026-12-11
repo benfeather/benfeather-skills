@@ -82,6 +82,7 @@ it('scenario run, test and verify fail LOW_DISK under disk.floorGB, before start
     ['test', {}],
     ['verify', {}],
   ] as const) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
     const result = await execute(name, input, f.ws.root)
     expect([name, result.error?.code]).toEqual([name, 'LOW_DISK'])
     expect(result.error?.message).toContain('job prune')

@@ -22,6 +22,7 @@ import { fixture } from '../support/fixtures.ts'
 
 const cleanup: (() => Promise<void> | void)[] = []
 afterEach(async () => {
+  // oxlint-disable-next-line eslint/no-await-in-loop -- cleanups run one at a time, newest first
   for (const close of cleanup.splice(0).toReversed()) await close()
   vi.restoreAllMocks()
   vi.unstubAllEnvs()
@@ -49,6 +50,7 @@ async function kept(holding: Promise<Held>): Promise<Held> {
  * @param ready - Whether it is ready.
  */
 async function until(ready: () => boolean): Promise<void> {
+  // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
   for (let i = 0; i < 500 && !ready(); i++) await Bun.sleep(10)
   expect(ready()).toBe(true)
 }

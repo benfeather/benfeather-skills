@@ -88,9 +88,11 @@ it('a lock its holder released as another looked is gone, not stale, and churn n
   await Promise.all(
     Array.from({ length: 8 }, async () => {
       for (let round = 0; round < 25; round++) {
+        // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each holds the lock before the next is looked at
         const unlock = await mutex(directory, 'test')
         held++
         most = Math.max(most, held)
+        // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
         await Bun.sleep(0)
         held--
         unlock()

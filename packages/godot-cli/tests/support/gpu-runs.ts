@@ -49,6 +49,7 @@ export async function holdGpu(): Promise<{ release: () => Promise<void> }> {
  * @param ready - Whether it is ready.
  */
 export async function until(ready: () => boolean): Promise<void> {
+  // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
   for (let i = 0; i < 1000 && !ready(); i++) await Bun.sleep(10)
   expect(ready()).toBe(true)
 }

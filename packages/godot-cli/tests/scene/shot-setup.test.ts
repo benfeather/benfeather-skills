@@ -130,6 +130,7 @@ async function shoot(
 
 inNamespace('scene shot takes a setup from anywhere in the project, or the job store', async () => {
   for (const script of ['setup.gd', '.tmp/godot-cli/scratch/setup.gd']) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
     const result = await shoot({ setup: script })
     expect(result.error).toBeNull()
   }

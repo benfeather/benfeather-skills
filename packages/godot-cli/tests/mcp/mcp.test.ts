@@ -54,6 +54,7 @@ it('an unknown tool is named', async () => {
 
 it("a call the catalog accepts, or one to godot-cli's extension, goes on to the bridge", async () => {
   for (const name of ['editor_refresh', 'godot_cli_editor_clear_property']) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
     const { code } = await refusal([{ name, arguments: {} }])
     expect(code).not.toBe('INVALID_ARGUMENT')
   }

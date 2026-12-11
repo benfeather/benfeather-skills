@@ -31,6 +31,7 @@ it('a job waiting for the checkout lease is queued, and job wait and job cancel 
   const running = execute('scenario run', { names: ['nope'], wait: 60 }, f.ws.root)
   let queued = listJobs(f.ws)[0]
   while (queued === undefined) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
     await Bun.sleep(20)
     queued = listJobs(f.ws)[0]
   }

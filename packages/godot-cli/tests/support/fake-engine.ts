@@ -221,6 +221,7 @@ export async function fakeEditor(root: string): Promise<() => void> {
   })
   // Until the shell execs, the child's command line is still this process's own.
   const cmdline = `/proc/${String(editor.pid)}/cmdline`
+  // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
   while (!readFileSync(cmdline, 'utf8').includes('--editor')) await Bun.sleep(1)
   return () => {
     editor.kill('SIGKILL')

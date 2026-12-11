@@ -84,6 +84,7 @@ it('a private display whose log no longer names it, or is gone, is replaced', as
   for (const spoil of spoils) {
     const old = display()
     spoil(old.log)
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
     const restarted = await inProcess(wt, 'editor restart', { timeout: 20, grace: 5 }, f.env())
     expect(restarted.error).toBeNull()
     expect(alive(old.pid, old.identity)).toBe(false)

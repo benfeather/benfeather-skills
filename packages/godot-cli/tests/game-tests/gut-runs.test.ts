@@ -94,6 +94,7 @@ inNamespace(
     const folder = await execute('test', { names: ['tests/net/', 'fine'] }, f.ws.root)
     expect(caseNames(folder.data, true)).toEqual(['fine_test', 'host_test'])
     for (const name of ['tests/scenarios', 'tests/entities/player/rig', 'rig']) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
       const none = await execute('test', { names: ['fine', name] }, f.ws.root)
       expect(none.error?.code).toBe('NO_TESTS')
       expect(none.error?.message).toContain(`${name} matches no *_test.gd under tests/`)
@@ -308,6 +309,7 @@ inNamespace(
     const engine = loggedEngine(f.ws.root)
     ownEnv()['GODOT'] = engine.path
     for (let run = 0; run < 2; run++)
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
       expect((await execute('test', {}, f.ws.root)).data).toMatchObject(passedTests(1))
     expect(engine.gutRuns()).toHaveLength(2)
   },

@@ -71,6 +71,7 @@ it('the operations that start Godot refuse a checkout whose LFS files are still 
     ['editor start', {}],
   ] as const) {
     // A Godot that does nothing, so an operation that failed to refuse starts no real editor.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
     const result = await inProcess(f.ws.root, name, input, { ...ownEnv(), GODOT: 'false' })
     expect([name, refuses(result.error)]).toEqual([name, true])
     expect([name, result.error?.message]).toEqual([name, expect.stringContaining('icon.png')])
@@ -94,6 +95,7 @@ it('the operations that start Godot refuse a checkout setup never imported, unle
     ['verify', {}],
     ['test', {}],
   ] as const)
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
     expect([name, refuses((await execute(name, input, f.ws.root)).error)]).toEqual([name, true])
   // A staged commit of files Godot never reads runs no engine step, so it needs no setup.
   f.write('NOTES.md', '# Notes\n')

@@ -72,6 +72,7 @@ function root(): string {
 it("a project's exclusive operation run with --mode gpu holds the GPU lease and hands it down", async () => {
   const seen = project('shots take', { job: true })
   for (const timed of [false, true])
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
     expect((await execute('shots take', { mode: 'gpu', timed }, root())).error).toBeNull()
   const drawn = { input: { level: 'arena' }, gpu: true }
   expect(seen).toEqual([drawn, drawn])

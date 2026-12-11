@@ -81,8 +81,10 @@ async function cancelWhileOwnerBeats<T>(directory: string, cancel: () => Promise
     while (!state.settled) {
       const now = new Date()
       utimesSync(join(directory, 'heartbeat'), now, now)
+      // oxlint-disable-next-line eslint/no-await-in-loop -- the clock steps a beat at a time
       await vi.advanceTimersByTimeAsync(1000)
       // Real I/O the cancel awaits runs on the event loop, which the fake clock doesn't turn.
+      // oxlint-disable-next-line eslint/no-await-in-loop -- the clock steps a beat at a time
       await new Promise<void>((resolve) => {
         setImmediate(resolve)
       })

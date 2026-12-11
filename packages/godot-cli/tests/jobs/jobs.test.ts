@@ -34,6 +34,7 @@ async function until<T>(probe: () => T | undefined | false, ms = 15_000): Promis
     const value = probe()
     if (value !== undefined && value !== false) return value
     if (Date.now() > deadline) throw new Error(`Timed out after ${ms} ms`)
+    // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
     await Bun.sleep(50)
   }
 }

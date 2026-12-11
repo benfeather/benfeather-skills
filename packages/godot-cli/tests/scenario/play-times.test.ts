@@ -30,7 +30,9 @@ const play = (name: string, seconds: number, render = 'gpu'): PlayTime => ({
 
 it('a scenario costs the median of its last 20 plays as it drew, failed ones too, skipping torn lines', async () => {
   const f = setup({})
+  // oxlint-disable-next-line eslint/no-await-in-loop -- each record adds to the ones before it
   for (const seconds of [500, 500, 500]) await recordPlayTime(f.ws, play('slow', seconds))
+  // oxlint-disable-next-line eslint/no-await-in-loop -- each record adds to the ones before it
   for (let i = 1; i <= 20; i++) await recordPlayTime(f.ws, { ...play('slow', i), ok: i % 2 === 0 })
   appendFileSync(playTimesFile(f.ws), '{"name": "torn"\nnot json\n')
   await recordPlayTime(f.ws, play('quick', 4, 'headless'))

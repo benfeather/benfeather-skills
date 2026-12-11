@@ -258,6 +258,7 @@ export async function humanEditor(
   for (let i = 0; i < 100; i++) {
     const pid = checkoutEditors(root).find((p) => !before.has(p))
     if (pid !== undefined && existsSync(join(f.registry, `fake-${pid}.json`))) return pid
+    // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
     await Bun.sleep(50)
   }
   throw new Error('The fake editor did not start.')

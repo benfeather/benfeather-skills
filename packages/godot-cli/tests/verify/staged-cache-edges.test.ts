@@ -31,6 +31,7 @@ it("a kept cache whose manifest can't be read vouches for nothing", async () => 
   const manifest = join(f.ws.state, 'staged-cache/current/content-times.json')
   for (const text of ['{"a.txt": 1}', '{']) {
     writeFileSync(manifest, text)
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
     expect(await seen(f.ws, (_tree, snapshot) => snapshot?.vouched.size)).toBe(0)
   }
 })

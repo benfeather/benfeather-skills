@@ -59,6 +59,7 @@ it('serve names the servers it knows, and the Godot bridge stays out of worktree
   const f = fixture()
   cleanup.push(f.close)
   for (const kind of ['repo', 'nope', undefined])
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
     await expect(serve(kind, f.ws)).rejects.toThrow('The MCP server is godot')
   await expect(serve('godot', { ...f.ws, isWorktree: true })).rejects.toThrow('main checkout')
 })

@@ -206,6 +206,7 @@ withXvfb(
     try {
       for (const timed of [false, true]) {
         const run = { names: ['solo'], render: 'gpu', fresh: true, timed }
+        // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
         expect(await execute('scenario run', run, f.ws.root)).toMatchObject({ error: null })
       }
       expect(readFileSync(seen, 'utf8').trim().split('\n')).toEqual(['"slots": 1', '"slots": 2'])

@@ -27,6 +27,7 @@ inNamespace(
     const forward = ['--path', '.', '-s', 'res://shows_display.gd']
     for (const timed of [false, true]) {
       const run = { forward, render: 'gpu', timed }
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
       expect(await execute('engine run', run, f.ws.root)).toMatchObject({ error: null })
     }
     expect(readFileSync(seen, 'utf8').trim().split('\n')).toEqual(['"slots": 1', '"slots": 2'])
@@ -41,6 +42,7 @@ inNamespace(
     const forward = ['sh', '-c', `echo ${heldGrant('gpu', true)} >> ${seen}`]
     for (const timed of [false, true]) {
       const run = { forward, mode: 'gpu', timed }
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
       expect(await execute('network run', run, f.ws.root)).toMatchObject({ error: null })
     }
     expect(readFileSync(seen, 'utf8').trim().split('\n')).toEqual(['"slots": 1', '"slots": 2'])

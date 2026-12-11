@@ -114,6 +114,7 @@ it('display wayland on a run that draws nothing is refused, not run headless', a
   const f = drawnProject()
   const forward = ['--path', '.', '-s', 'res://shows_display.gd']
   for (const input of [{}, { render: 'headless' }]) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
     const result = await execute('engine run', { forward, display: 'wayland', ...input }, f.ws.root)
     expect(result.error).toMatchObject({ code: 'INVALID_ARGUMENT' })
   }

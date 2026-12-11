@@ -55,6 +55,7 @@ it.skipIf(!magick)(
       join(root, '.tmp/research/b.png'),
       '.tmp/own.png',
     ]) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
       const result = await execute('image sheet', { out: '.tmp/sheet.png', images: [image] }, wt)
       expect(result.error).toBeNull()
     }
@@ -92,6 +93,7 @@ it.skipIf(!magick)(
     shot(join(root, 'art/a.png'), 'blue')
     const images = ['.tmp/a.png']
     for (const pass of ['first', 'again']) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
       const result = await execute('image sheet', { out: '.tmp/sheet.png', images }, root)
       expect({ pass, error: result.error }).toEqual({ pass, error: null })
     }

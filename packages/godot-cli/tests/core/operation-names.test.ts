@@ -84,6 +84,7 @@ it("an argument error under the operation's own name gets no hint", async () => 
     ['seed', 'sweep', '--nope'],
     ['animation', 'sweep', '--nope'],
   ]) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
     const refused = await refusal(argv)
     expect(refused).toMatch(/^INVALID_ARGUMENT: /u)
     expect(refused).not.toMatch(/did you mean/iu)

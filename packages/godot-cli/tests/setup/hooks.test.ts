@@ -336,6 +336,7 @@ it('the format hook leaves a file holding conflict markers or unmerged in git, a
     ['b.md', '# B\n\ntheirs   *x*\n'],
   ] as const) {
     const answer = JSON.stringify(
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
       await hook('format', { cwd: f.ws.root, tool_input: { file_path: path } }),
     )
     expect(answer).toContain(`Left ${path} unformatted`)

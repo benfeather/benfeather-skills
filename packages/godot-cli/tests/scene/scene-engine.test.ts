@@ -67,6 +67,7 @@ withGodot(
   async () => {
     const f = project()
     for (const given of [{}, { bone: '*Hand*' }]) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
       const result = await execute('scene rig', { scene: 'still.tscn', ...given }, f.ws.root)
       expect(result.error).toBeNull()
       expect(result.data).toMatchObject({ scene: 'res://still.tscn' })
@@ -81,6 +82,7 @@ withGodot(
     const f = project()
     const channel = ['.:position:x']
     for (const given of [{}, { physics: true, fixedFps: 30 }]) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
       const result = await execute(
         'scene trace',
         { scene: 'main.tscn', channel, frames: 8, ...given },

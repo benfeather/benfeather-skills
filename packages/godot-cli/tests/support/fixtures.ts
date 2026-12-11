@@ -47,6 +47,7 @@ export async function poll(done: () => boolean, timeoutMs = 60_000): Promise<voi
   const deadline = Date.now() + timeoutMs
   while (!done()) {
     if (Date.now() > deadline) throw new Error(`poll: the condition never held in ${timeoutMs} ms`)
+    // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
     await Bun.sleep(10)
   }
 }

@@ -159,6 +159,7 @@ inNamespace(
           drop = true
         },
       }
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time: each ends before the next is looked at
       await importProject({ ...ctx, snapshot }).catch(() => null)
       dropped.push(drop)
     }
