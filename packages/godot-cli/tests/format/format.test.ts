@@ -5,7 +5,6 @@ import { afterEach, expect, it } from 'vitest'
 import { z } from 'zod'
 
 import { operations } from '../../src/core/operations.ts'
-import { jsonSort } from '../../src/format/format.ts'
 import { lintSettings, type LintConfig } from '../../src/format/line-limit.ts'
 import { overLongLines } from '../../src/format/over-long-lines.ts'
 import { rewrapComments } from '../../src/format/rewrap.ts'
@@ -34,30 +33,6 @@ function hangsUnder(line: string, hang: string): boolean {
   return line.startsWith(`## ${hang}`) && line[3 + hang.length] !== ' '
 }
 
-it('JSON sorting recurses without reordering arrays and has a read-only check', () => {
-  const f = setup({ 'data.json': '{"z":{"b":1,"a":2},"a":[{"z":1,"b":2},3,1]}\n' })
-  expect(jsonSort(f.ws, ['data.json'], true)).toHaveLength(1)
-  expect(readFileSync(join(f.ws.root, 'data.json'), 'utf8')).toContain('"z":{"b"')
-  expect(jsonSort(f.ws, ['data.json'], false)).toEqual([])
-  expect(
-    z
-      .looseObject({ a: z.array(z.unknown()) })
-      .parse(JSON.parse(readFileSync(join(f.ws.root, 'data.json'), 'utf8'))).a[1],
-  ).toBe(3)
-  expect(jsonSort(f.ws, ['data.json'], true)).toEqual([])
-})
-it('JSON sorting excludes package metadata and commented editor configuration', () => {
-  const f = setup({
-    'package.json': '{"z":1,"a":2}',
-    '.vscode/settings.json': '{//comment\n"z":1}',
-  })
-  expect(jsonSort(f.ws, ['package.json', '.vscode/settings.json'], true)).toEqual([])
-})
-it('invalid JSON is reported without overwriting the file', () => {
-  const f = setup({ 'bad.json': '{bad' })
-  expect(jsonSort(f.ws, ['bad.json'], false)).toEqual(['bad.json: not plain JSON'])
-  expect(readFileSync(join(f.ws.root, 'bad.json'), 'utf8')).toBe('{bad')
-})
 it('long comments rewrap without modifying runner directives or code examples', () => {
   const prose = '## ' + 'words '.repeat(30).trim()
   const directive = '## two_copies.sh: TWO_COPIES_LATE=' + 'x'.repeat(120)

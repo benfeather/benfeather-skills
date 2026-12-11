@@ -5,7 +5,6 @@ import { afterEach, expect, it } from 'vitest'
 import { z } from 'zod'
 
 import { Job } from '../../src/core/jobs.ts'
-import type { ScenarioRun } from '../../src/scenario/iteration.ts'
 import { judgedPlay, passedRun } from '../../src/scenario/report.ts'
 import { requireVerdict, verdictData, type Run } from '../../src/verdict/verdict.ts'
 import { stepsRun } from '../../src/verify/step-cases.ts'
@@ -57,7 +56,9 @@ async function tallyOf(operation: string, result: Readonly<Record<string, unknow
  * @param runs - The runs.
  * @returns A scenario run's result over `runs`, as scenario run records it.
  */
-function scenarioResult(runs: readonly ScenarioRun[]): Readonly<Record<string, unknown>> {
+function scenarioResult(
+  runs: Parameters<typeof judgedPlay>[0]['runs'],
+): Readonly<Record<string, unknown>> {
   try {
     return { data: judgedPlay({ runs, reused: [] }) }
   } catch (error) {

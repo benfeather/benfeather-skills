@@ -58,3 +58,12 @@ export function caseNames(carried: unknown, ok: boolean): string[] {
     .parse(carried)
   return cases.filter((c) => c.ok === ok).map((c) => c.name)
 }
+
+/** A GUT checkout's test files, as the stand-in engine plays them: one hangs, one fails, one breaks. */
+export const gateTests: Readonly<Record<string, string>> = {
+  'addons/gut/gut_cmdln.gd': 'extends SceneTree\n',
+  'tests/hang_test.gd': 'extends GutTest\n',
+  'tests/net/fine_test.gd': 'extends GutTest\n',
+  'tests/clock/fail_test.gd': 'extends GutTest\n',
+  'tests/net/broken_test.gd': 'extends GutTest\n',
+}

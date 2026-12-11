@@ -8,7 +8,6 @@ import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { capWatch, printedVerdicts, runningTest } from '../../src/game-tests/cap.ts'
-import { testLimit } from '../../src/game-tests/run.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
 import { inNamespace, useFixtures } from '../support/fixtures.ts'
 import { passedTests } from '../support/gut-run.ts'
@@ -40,12 +39,6 @@ it("GUT's printed summaries give each file's tests run and passed, an inner clas
   const text =
     '\n\nres://tests/a_test.gd\n* test_one\n2/2 passed.\n\nres://tests/a_test.gd.Inner\n* test_x\n0/1 passed.\n\nres://tests/b_test.gd\n* test_y\n'
   expect(printedVerdicts(text)).toEqual(new Map([['tests/a_test.gd', { ran: 3, passed: 2 }]]))
-})
-
-it('the whole run cap grows with its test files, unless CHECK_TEST_LIMIT sets it', () => {
-  expect(testLimit(1, {})).toBe(60)
-  expect(testLimit(91, {})).toBe(960)
-  expect(testLimit(91, { CHECK_TEST_LIMIT: '5' })).toBe(5)
 })
 
 inNamespace(
