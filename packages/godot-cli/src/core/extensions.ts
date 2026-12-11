@@ -151,6 +151,7 @@ export async function loadExtensions(
       pending = import(pathToFileURL(path).href)
       if (!staged) loaded.set(path, pending)
     }
+    // oxlint-disable-next-line eslint/no-await-in-loop -- extensions load in the profile's order
     await pending
   }
 }

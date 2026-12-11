@@ -144,6 +144,7 @@ async function probeVersion(
 ): Promise<string> {
   const attempts: ProbeAttempt[] = []
   for (const timeoutMs of timeoutsMs) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each try follows a timed-out one, with a longer timeout
     const result = await run([executable, '--version'], {
       cwd: ws.root,
       env: options.env ?? ownEnv(),

@@ -171,6 +171,7 @@ async function attemptImport(
   for (let attempt = 1; attempt <= allowedAttempts; attempt++) {
     if (attempt > 1) restoreInvalidImports(ctx.ws)
     invalidatePrivateImports(project, plan.assets)
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each attempt follows a failed one
     const result = await engine(ctx, ['--headless', '--editor', '--path', project, '--quit'], {
       log: jobOf(ctx).log(`import_${attempt}`),
       timeoutMs: plan.timeoutMs,

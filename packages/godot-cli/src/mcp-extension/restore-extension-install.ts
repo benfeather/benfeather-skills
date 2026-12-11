@@ -91,6 +91,7 @@ async function attemptEach(steps: readonly (() => unknown)[]): Promise<unknown[]
   for (const step of steps) {
     try {
       // Steps run in order: a folder is removed only once the scripts in it are put back.
+      // oxlint-disable-next-line eslint/no-await-in-loop -- steps run in order, as the comment above says
       await step()
     } catch (error) {
       errors.push(error)

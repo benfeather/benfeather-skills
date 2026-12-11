@@ -351,6 +351,7 @@ async function waitInLine(
     if (Date.now() >= deadline) throw refusal(owner, directory, current, { waitMs, inClaim })
     if (waitMs > 5000 && current && announced !== current.token)
       announced = announce(command, deadline, { owner: current, directory, meanwhile })
+    // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
     await new Promise<void>((wake) => {
       setTimeout(wake, 50)
     })

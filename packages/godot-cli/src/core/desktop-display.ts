@@ -73,6 +73,7 @@ function virtual(x11: string, number: number): boolean {
  * @returns The first of `names` in `folder` whose socket accepts a connection, if any.
  */
 async function firstLive(folder: string, names: readonly string[]): Promise<string | undefined> {
+  // oxlint-disable-next-line eslint/no-await-in-loop -- the first live socket in order wins
   for (const name of names) if (await accepts(join(folder, name))) return name
   return undefined
 }

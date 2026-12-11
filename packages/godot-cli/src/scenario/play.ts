@@ -105,6 +105,7 @@ export async function playScenarios(
   try {
     for (let i = 0; i < input.repeat; i++)
       for (const [index, plan] of reuse.play.entries()) {
+        // oxlint-disable-next-line eslint/no-await-in-loop -- scenario runs play one at a time, in turn
         const played = await turn(plan, (turnCtx, now) => {
           // The tree changed while the play waited for its turn: copy its imports and settings again.
           if (now.moved) {
@@ -124,7 +125,9 @@ export async function playScenarios(
           })
         })
         // A recording is encoded after the play's turn, so the GPU goes to the next run meanwhile.
+        // oxlint-disable-next-line eslint/no-await-in-loop -- scenario runs play one at a time, in turn
         const finished = await finishIteration(ctx, input, played)
+        // oxlint-disable-next-line eslint/no-await-in-loop -- scenario runs play one at a time, in turn
         runs.push(await recorded(ctx, plan, played.granted, finished))
       }
   } finally {

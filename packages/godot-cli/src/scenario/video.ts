@@ -247,6 +247,7 @@ async function frameSheets(
     const frame = join(frames, `${String(i).padStart(4, '0')}.png`)
     // ffmpeg starts at the first frame from -ss: a millisecond early, so rounding up can't skip one.
     const from = String(Math.max(0, moment.at - 0.001))
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one image process at a time
     await ffmpeg(ctx, ['-ss', from, '-i', video, '-frames:v', '1', frame], directory)
     if (existsSync(frame)) images.push(`${frame}=${moment.label}`)
   }
@@ -257,6 +258,7 @@ async function frameSheets(
     const output = pages === 1 ? `${stem}.png` : `${stem}-${page + 1}.png`
     const tiles = images.slice(page * sheetTiles, (page + 1) * sheetTiles)
     // A video's sheets are part of its output, checked with it.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one image process at a time
     await contactSheet(ctx, {
       out: output,
       overwrite: true,

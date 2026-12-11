@@ -153,6 +153,7 @@ async function waitForClassCache(ctx: Context, classWaitMs: number, next: string
   let drift = classCacheDrift(ctx.ws)
   while (drift && Date.now() < deadline) {
     ctx.signal.throwIfAborted()
+    // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
     await Bun.sleep(250)
     drift = classCacheDrift(ctx.ws)
   }

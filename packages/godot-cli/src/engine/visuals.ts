@@ -225,6 +225,7 @@ export async function contactSheet(
   const font = await sheetFont(ctx)
   for (const [index, image] of images.entries()) {
     const target = join(tiles, `${String(index).padStart(4, '0')}.png`)
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one image process at a time
     await writeTile(ctx, input, image, { target, font })
     paths.push(target)
   }

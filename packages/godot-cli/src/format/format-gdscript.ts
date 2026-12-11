@@ -97,6 +97,7 @@ async function runFormatter(
       const normal: string[] = []
       const overflow: string[] = []
       for (const path of files) {
+        // oxlint-disable-next-line eslint/no-await-in-loop -- one formatter process at a time
         if (await overflowingConstructor(ctx, path, full, { output, lint })) overflow.push(path)
         else normal.push(path)
       }
@@ -135,6 +136,7 @@ async function formatBatch(
       if (paths.length === 0) continue
       const name = width === undefined ? 'gdscript_format' : `gdscript_format_${width}`
       const log = ctx.job && logSuffix !== undefined ? { log: ctx.job.log(name + logSuffix) } : {}
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one formatter run per width, in turn
       const result = await run([...command, ...widthArgs(width), ...flags, ...paths], {
         ...options,
         ...log,
@@ -149,12 +151,15 @@ async function formatBatch(
     return
   }
   for (let pass = 1; pass <= FORMAT_PASSES; pass++) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each pass formats the last pass's output
     const failed = await failure(gd, [], `_${pass}`)
     if (failed) requireSuccess(failed)
     rewrapFiles(ctx.ws, gd, { check: false, lint })
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each pass checks its own output
     if (!(await failure(gd, ['--check']))) return
   }
   const unsettled: string[] = []
+  // oxlint-disable-next-line eslint/no-await-in-loop -- one formatter process at a time
   for (const file of gd) if (await failure([file], ['--check'])) unsettled.push(file)
   const files = unsettled.length > 0 ? unsettled : gd
   throw new ToolError(

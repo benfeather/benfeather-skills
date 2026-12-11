@@ -65,6 +65,7 @@ export function eachInTurn(ctx: Context, input: ScenarioInput, replan: Replan): 
         render: 'gpu',
         timed: asked,
       } as const
+      // oxlint-disable-next-line eslint/no-await-in-loop -- scenario runs take their turns one at a time
       const played = await withTurn(ctx, turn, async (now) => {
         await ensureImportCache(now)
         const found = find(now, plan)

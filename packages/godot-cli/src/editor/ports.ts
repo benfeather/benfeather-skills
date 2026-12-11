@@ -37,6 +37,7 @@ const portSets = 100
  */
 async function portFree(port: number): Promise<boolean> {
   for (const host of ['127.0.0.1', '0.0.0.0']) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- binding one port on both hosts at once would collide
     const free = await new Promise<boolean>((resolve) => {
       const server = createServer()
       server.once('error', () => {
@@ -102,6 +103,7 @@ async function freeSet(ws: Workspace, reserved: ReadonlySet<number>): Promise<Ed
     const first = portBase + ((seed + i) % portSets) * 3
     if (reserved.has(first)) continue
     const ports = [first, first + 1, first + 2]
+    // oxlint-disable-next-line eslint/no-await-in-loop -- the first free set in order wins
     if ((await Promise.all(ports.map((port) => portFree(port)))).every(Boolean))
       return { debug: first, dap: first + 1, lsp: first + 2 }
   }

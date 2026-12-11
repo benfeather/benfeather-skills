@@ -36,9 +36,11 @@ async function closeEditors(
   const running = () => owned.filter((p) => alive(p.pid, p.identity))
   for (const { pid } of owned) signalPid(pid, 'SIGTERM')
   const deadline = Date.now() + graceMs
+  // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
   while (running().length > 0 && Date.now() < deadline) await Bun.sleep(100)
   const forced = running()
   for (const { pid } of forced) signalPid(pid, 'SIGKILL')
+  // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
   for (let i = 0; i < 50 && running().length > 0; i++) await Bun.sleep(100)
   if (running().length > 0)
     throw new ToolError('EDITOR_STOP_FAILED', 'An editor survived SIGKILL.', running())
@@ -70,6 +72,7 @@ export async function quitEditors(
     }
     const deadline = Date.now() + graceMs
     while (owned.some((p) => alive(p.pid, p.identity)) && Date.now() < deadline)
+      // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
       await Bun.sleep(100)
   }
   // The grace period is spent: one still running has two seconds to answer SIGTERM.
@@ -98,6 +101,7 @@ export async function awaitRegistration(
         log: launcher.log,
       })
     ctx.signal.throwIfAborted()
+    // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
     await Bun.sleep(250)
   }
   throw new ToolError('EDITOR_TIMEOUT', 'Editor did not register within the timeout.', {
@@ -149,6 +153,7 @@ export async function awaitFirstScan(
         log: launcher.log,
       })
     ctx.signal.throwIfAborted()
+    // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
     await Bun.sleep(250)
   }
 }
@@ -198,11 +203,13 @@ export async function awaitAnswer(
 ): Promise<number> {
   for (let tries = 1; ; tries++) {
     try {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
       await godotCall(ctx, [{ name: 'editor_get_console', arguments: { limit: 1 } }])
       return tries
     } catch (error) {
       assertRetryable(launcher, deadline, lastFailure(error), tries)
       ctx.signal.throwIfAborted()
+      // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
       await Bun.sleep(1000)
     }
   }

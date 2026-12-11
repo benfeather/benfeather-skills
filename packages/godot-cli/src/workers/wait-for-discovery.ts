@@ -80,11 +80,13 @@ export function waitForDiscovery<C extends { readonly name: string }, R extends 
     const answer = notFound(result, call.name)
     if (answer === undefined) return result
     const deadline = now() + waitMs
+    // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
     while (!(await listed(answer)).includes(call.name)) {
       if (now() >= deadline)
         throw new Error(
           `${answer}: it didn't appear within ${waitMs / 1000} s of waiting for the server's extension discovery (${upstream})`,
         )
+      // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
       await sleep(pollMs)
     }
     return callTool(call)

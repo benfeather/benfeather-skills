@@ -6,11 +6,13 @@ import type { Context } from '../core/operations.ts'
 import { ignoreGenerated } from '../engine/godot.ts'
 import { requireSetup } from '../setup/state.ts'
 import { editorEnvironment } from './display.ts'
-import { editorName } from './name.ts'
 import { portArguments, withEditorPorts, type EditorPorts } from './ports.ts'
 import type { ManagedProcess } from './processes.ts'
 import { seedDocCache } from './seed-doc-cache.ts'
 import { admitStarted } from './started-engines.ts'
+
+/** The managed process name godot-cli's editor launcher runs under. */
+const editorName = 'editor'
 
 /**
  * Starts the checkout's editor: the main checkout's on the desktop (or the display a closed editor

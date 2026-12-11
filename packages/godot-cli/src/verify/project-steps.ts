@@ -42,6 +42,7 @@ export async function projectSteps(
   picked: readonly VerifyStep[],
 ): Promise<void> {
   for (const { name, run } of picked)
+    // oxlint-disable-next-line eslint/no-await-in-loop -- the gate's steps run one at a time, in order
     await step(name, async () => {
       const result = await run(ctx)
       if (result !== undefined) requireSuccess(result)

@@ -114,7 +114,9 @@ async function discover(callTool: CallTool, groups: readonly string[]): Promise<
 async function callWithRetry(callTool: CallTool, call: Call): Promise<ToolResult> {
   let result = await callTool(call)
   for (let retry = 0; retry < 4 && authFailed(result); retry++) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- a retry follows the failed try
     await sleep(3_000)
+    // oxlint-disable-next-line eslint/no-await-in-loop -- a retry follows the failed try
     result = await callTool(call)
   }
   return result
@@ -170,6 +172,7 @@ export async function callAll(
   for (const call of calls) {
     let result: ToolResult
     try {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- calls run in the order the request lists them
       result = await callWithRetry(callTool, call)
     } catch (error) {
       throw unanswered(error) ? new Unanswered(call.name, error) : error

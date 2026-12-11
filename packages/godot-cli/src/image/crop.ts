@@ -105,11 +105,13 @@ async function writeTiles(
   const boxes: string[] = []
   for (const [index, argument] of input.images.entries()) {
     const { source, label } = imageArgument(ctx, argument)
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one image process at a time
     const [width, height] = input.box === undefined ? [0, 0] : await imageSize(ctx, source)
     const box = input.box === undefined ? null : resolveBox(input.box, width, height)
     const caption = label === '' ? (input.label ? basename(source) : '') : label
     const target = join(folder, `${String(index).padStart(4, '0')}.png`)
     requireSuccess(
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one image process at a time
       await run(
         tileCommand({ source, box, scale: input.scale, caption }, font, target),
         magickOptions(ctx),

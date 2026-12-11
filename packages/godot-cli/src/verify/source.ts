@@ -35,5 +35,6 @@ export async function sourceSteps(
   gd: readonly string[],
 ): Promise<void> {
   await step('lint', () => lintScripts(ctx, gd))
+  // oxlint-disable-next-line eslint/no-await-in-loop -- the gate's steps run one at a time, in order
   for (const { name, action } of policySteps(ctx)) await step(name, action)
 }

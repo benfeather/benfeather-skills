@@ -28,6 +28,7 @@ define({
     for (const suffix of ['', '.uid', '.import'])
       if (existsSync(from + suffix))
         requireSuccess(
+          // oxlint-disable-next-line eslint/no-await-in-loop -- git mv runs one at a time on the one index
           await run(['git', 'mv', '--', from + suffix, to + suffix], {
             cwd: ctx.ws.root,
             signal: ctx.signal,

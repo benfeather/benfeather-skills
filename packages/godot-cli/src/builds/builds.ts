@@ -177,6 +177,7 @@ define({
       const outputs: string[] = []
       for (const preset of selected)
         outputs.push(
+          // oxlint-disable-next-line eslint/no-await-in-loop -- presets export one at a time from the one isolated tree
           await exportPreset(ctx, { tree: tree.path, output, release: input.release, env }, preset),
         )
       return { revision: tree.sha, outputs }

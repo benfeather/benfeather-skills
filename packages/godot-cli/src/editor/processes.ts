@@ -81,6 +81,7 @@ export async function stopProcess(ctx: Context, name: string): Promise<unknown> 
   const record = managedProcesses(ctx.ws).find((p) => p.name === name)
   if (!record || !alive(record.pid, record.identity)) return { stopped: false, name }
   process.kill(record.pid, 'SIGTERM')
+  // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
   for (let i = 0; i < 40 && alive(record.pid, record.identity); i++) await Bun.sleep(100)
   if (alive(record.pid, record.identity))
     throw new ToolError(
