@@ -52,3 +52,13 @@ it("a diverged branch's input git ignores is refused before the commit hooks' ga
   expect(git(r.wt, ['rev-parse', '-q', '--verify', 'MERGE_HEAD'])).not.toBe('')
   expect(git(r.wt, ['diff', '--cached', '--name-only'])).toContain('game/c.gd')
 })
+
+it('a refusal with no details of its own names the worktree, the merge left staged', async () => {
+  const r = repos()
+  commit(r.wt, 'godot_cli_tools/x.gd', 'extends Node\n')
+  land(r, 'game/c.gd', 'extends Node\n')
+  const result = await merge(r)
+  expect(result.error?.code).toBe('RESERVED_PATH')
+  expect(result.error?.details).toEqual({ worktree: r.wt })
+  expect(git(r.wt, ['rev-parse', '-q', '--verify', 'MERGE_HEAD'])).not.toBe('')
+})

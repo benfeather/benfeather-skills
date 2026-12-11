@@ -2,7 +2,7 @@
 // checks would refuse on its tree is refused first, under its own code, rather than after the
 // hooks' gate has run on a tree that can't land.
 
-import { git, ToolError } from '@benfeather-skills/engine-runtime'
+import { asToolError, git, ToolError } from '@benfeather-skills/engine-runtime'
 
 import { pinnedSources } from '../../engine/pinned-project.ts'
 import { assertInputsCommitted } from './merge-inputs.ts'
@@ -26,8 +26,8 @@ export function assertStagedLands(report: MergeReport): void {
   try {
     assertInputsCommitted(worktree, tree)
     pinnedSources(worktree, tree)
-  } catch (error) {
-    if (!(error instanceof ToolError)) throw error
+  } catch (thrown) {
+    const error = asToolError(thrown, false)
     throw new ToolError(
       error.code,
       `${error.message} The merge of ${report.into} into ${report.branch} is still staged in ${worktree}, its commit hooks not run.`,

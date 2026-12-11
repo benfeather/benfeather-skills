@@ -47,6 +47,40 @@ it('a diff of docs alone plays no scenario, and says why', () => {
   expect(choice.reason).toContain('No scenario')
 })
 
+it('no changed path plays no scenario, asking discovery nothing', () => {
+  const choice = chooseScenarios({
+    paths: [],
+    smoke,
+    smokeWhen,
+    forced: false,
+    sweeps: false,
+    affected: () => {
+      throw new Error('asked')
+    },
+  })
+  expect(choice).toMatchObject({ suite: null, scenarios: [] })
+})
+
+it('a file every check loads, with no smoke suite to fall back on, names the paths and all checks', () => {
+  const choice = chooseScenarios({
+    paths: ['game/a.gd', 'game/b.gd'],
+    smoke,
+    smokeWhen,
+    forced: false,
+    sweeps: false,
+    affected: (paths) => ({
+      scenarios: [{ name: 'hive', files: paths, why: ['loads'] }],
+      everyScenario: paths,
+      everyScenarioFallback: 'all',
+      noScenario: [],
+      sweeps: [],
+    }),
+  })
+  expect(choice.scenarios).toEqual(['hive'])
+  expect(choice.reason).toContain('game/a.gd (and 1 more)')
+  expect(choice.reason).toContain('all check scenarios')
+})
+
 it('a feature script plays the checks scenario affected names for it, not the suite or a sweep', () => {
   const choice = choose(['game/hive/queen.gd', 'docs/hive.md'])
   expect(choice).toMatchObject({ suite: null, scenarios: ['hive'] })
@@ -168,6 +202,22 @@ it('the earlier runs a scenario pass reused are kept as evidence', async () => {
   )
   expect(result.error).toBeNull()
   expect(result.data).toMatchObject({ jobs: [id] })
+})
+
+it("merge check plays a recipe the branch's manifest edits", async () => {
+  const r = profiled()
+  const recipe = { args: ['--fast'], alone: false, early: 0, late: null, lateWait: 1 }
+  const manifest = {
+    a: { ...recipe, script: 'a.gd', covers: ['game/'] },
+    s: { ...recipe, script: 's.gd', covers: ['game/'], sweep: true },
+    shot: { ...recipe, args: [], script: 'shot.gd', shots: true },
+  }
+  // The branch starts from the profiled target, as one cut after it would.
+  git(r.wt, ['merge', '-q', '--ff-only', git(r.root, ['branch', '--show-current'])])
+  commit(r.wt, 'recipes.json', JSON.stringify(manifest))
+  const result = await merge(r, {})
+  expect(result.error).toBeNull()
+  expect(result.data).toMatchObject({ scenarios: { scenarios: ['a'] } })
 })
 
 it('merge check plays no scenario for a docs-only branch; --smoke plays the suite anyway', async () => {

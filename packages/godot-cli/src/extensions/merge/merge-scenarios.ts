@@ -46,7 +46,7 @@ const nothing: Affected = { scenarios: [], everyScenario: [], noScenario: [], sw
 const namesOf = (found: readonly { readonly name: string }[]) => found.map(({ name }) => name)
 
 const listed = (paths: readonly string[]) =>
-  paths.length > 1 ? `${paths[0]} (and ${paths.length - 1} more)` : (paths[0] ?? '')
+  `${paths.slice(0, 1).join('')}${paths.length > 1 ? ` (and ${paths.length - 1} more)` : ''}`
 
 /** The first path a smokeWhen glob matches, with its glob. */
 function blindSpot(paths: readonly string[], globs: readonly string[]) {

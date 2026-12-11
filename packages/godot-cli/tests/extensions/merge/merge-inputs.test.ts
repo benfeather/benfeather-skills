@@ -46,6 +46,16 @@ it("the commit's own profile, manifest, runner and drivers pass", () => {
   }).not.toThrow()
 })
 
+it('a committed profile with no scenarios checks the profile alone', () => {
+  const { f } = committed()
+  f.write('godot-cli.json', '{"version":1}\n')
+  git(f.ws.root, ['commit', '-qam', 'No scenarios'])
+  f.write('tests/scenarios/drive.gd', 'extends Node\n')
+  expect(() => {
+    assertInputsCommitted(f.ws.root, git(f.ws.root, ['rev-parse', 'HEAD^{tree}']))
+  }).not.toThrow()
+})
+
 it('a profile git ignores, which could swap GUT for a tests.command, is refused', () => {
   const { f, tree } = committed()
   const profile = git(f.ws.root, ['show', 'HEAD:godot-cli.json'])

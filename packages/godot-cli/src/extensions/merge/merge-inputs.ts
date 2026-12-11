@@ -11,15 +11,15 @@ import { git, ToolError, type Workspace } from '@benfeather-skills/engine-runtim
 
 import { config } from '../../core/config.ts'
 import { localPath, workspace } from '../../core/context.ts'
+import { present } from '../../core/narrow.ts'
 import { assertHolds } from '../../core/held-commit.ts'
 import { scenarioRecipes } from '../../scenario/recipes.ts'
 
 /** The tree's blob at exactly `path`, or '' when it holds none there (nothing, or a folder). */
 function blob(worktree: string, tree: string, path: string): string {
-  const entry =
-    git(worktree, ['ls-tree', '--full-tree', '-z', tree, '--', path]).split('\0')[0] ?? ''
-  const match = /^\d+ blob (\S+)\t(.*)$/su.exec(entry)
-  return match?.[2] === path ? (match[1] ?? '') : ''
+  const listed = git(worktree, ['ls-tree', '--full-tree', '-z', tree, '--', path])
+  const match = /^\d+ blob (\S+)\t([^\0]*)/su.exec(listed)
+  return match?.[2] === path ? present(match[1], 'the blob id') : ''
 }
 
 /**

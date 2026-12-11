@@ -36,7 +36,7 @@ export function checksJudge(): ChecksJudge {
         return value
       } catch (error) {
         if (!(error instanceof ToolError) || error.retryable) throw error
-        const point = `${error.code}: ${error.message.split('\n')[0] ?? ''}`
+        const point = `${error.code}: ${error.message.replace(/\n.*/su, '')}`
         const all = [...cases, { name, ok: false, failure: { point } }]
         throw new ToolError(
           error.code,
