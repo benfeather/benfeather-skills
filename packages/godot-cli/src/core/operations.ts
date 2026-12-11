@@ -180,9 +180,7 @@ function resolveOperation(
   name: string,
   input: unknown,
 ): { operation: Operation; data: unknown; inspectOnly: boolean } {
-  const scoped = stagedExtensionScope.getStore()?.operations
-  const registry = scoped === undefined ? operations : new Map([...operations, ...scoped])
-  const { operation, data } = resolveCall(registry, name, input)
+  const { operation, data } = resolveCall(operations, name, input)
   return { operation, data, inspectOnly: operation.inspectOnly(data) }
 }
 

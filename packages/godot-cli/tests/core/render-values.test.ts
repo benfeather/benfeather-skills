@@ -44,9 +44,12 @@ it('an empty record in a list is a bare dash', () => {
 it('a passed step gives its time and the files it changed; a failed one, its error', () => {
   const text = renderSteps([
     { step: 'format', ok: true, seconds: 2, data: { changed: ['a.gd', 'b.gd'] } },
+    { step: 'names', ok: true },
     { step: 'lint', ok: false, error: { code: 'LINT_FAILED', message: 'Two problems.' } },
   ])
-  expect(text).toBe('ok    format  2 s  changed a.gd, b.gd\nFAIL  lint  LINT_FAILED: Two problems.')
+  expect(text).toBe(
+    'ok    format  2 s  changed a.gd, b.gd\nok    names\nFAIL  lint  LINT_FAILED: Two problems.',
+  )
 })
 
 it('a passed result with nothing to show says the operation passed', () => {

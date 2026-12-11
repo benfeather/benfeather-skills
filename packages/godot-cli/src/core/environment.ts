@@ -22,10 +22,10 @@ import { godotDataEnvironment } from './godot-data.ts'
 import { present } from './narrow.ts'
 
 export function versionAtLeast(actual: string, minimum: string): boolean {
-  const a = actual.replace(/^v/u, '').split('.').map(Number)
-  const b = minimum.split('.').map(Number)
-  for (let i = 0; i < 3; i++) {
-    if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0)
+  const have = actual.replace(/^v/u, '').split('.').map(Number)
+  for (const [index, want] of minimum.split('.').map(Number).entries()) {
+    const part = have[index] ?? 0
+    if (part !== want) return part > want
   }
   return true
 }
