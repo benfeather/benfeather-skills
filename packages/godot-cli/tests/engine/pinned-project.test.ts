@@ -1,6 +1,14 @@
 // A pinned project's sources where reflinks can't serve (the fallback to links), and its
 // submodules, which it takes only as their gitlinks pin them.
-import { existsSync, lstatSync, mkdtempSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdtempSync,
+  readlinkSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 
 import { git } from '@benfeather-skills/engine-runtime'
@@ -69,6 +77,21 @@ withShm("a job's private project that can't reflink the checkout warns of it on 
   expect(written.join('')).toMatch(/^godot-cli: warning: the private project links its sources/mu)
 })
 
+it("a source the project can't be given fails the run as the filesystem refused it", () => {
+  const f = committed()
+  const project = mkdtempSync(join(f.ws.root, '..', 'locked-'))
+  made.push(project)
+  chmodSync(project, 0o555)
+  const tree = git(f.ws.root, ['rev-parse', 'HEAD^{tree}'])
+  try {
+    expect(() =>
+      fillPinned(project, { checkout: f.ws.root, env: pinnedEnv(tree) }, () => {}),
+    ).toThrow(expect.objectContaining({ code: 'EACCES' }))
+  } finally {
+    chmodSync(project, 0o755)
+  }
+})
+
 /** The fixture with a submodule at lib holding lib.gd, committed, and a pinned run on it. */
 function withSubmodule() {
   const f = committed()
@@ -115,6 +138,17 @@ it("a submodule not at its gitlink's commit is refused, SUBMODULE_MOVED", () => 
   writeFileSync(join(sub, 'lib.gd'), 'extends Node2D\n')
   commit(sub, 'Moved on')
   expect(() => project()).toThrow(expect.objectContaining({ code: 'SUBMODULE_MOVED' }))
+})
+
+it('a submodule never checked out holds nothing, so it is refused as moved', () => {
+  const { f, project } = withSubmodule()
+  git(f.ws.root, ['submodule', 'deinit', '-q', '-f', 'lib'])
+  expect(() => project()).toThrow(
+    expect.objectContaining({
+      code: 'SUBMODULE_MOVED',
+      details: expect.objectContaining({ head: 'nothing' }),
+    }),
+  )
 })
 
 it('a tracked path holding a tab, a newline or a leading dash is a source by its whole name', () => {

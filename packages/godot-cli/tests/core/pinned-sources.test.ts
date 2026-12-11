@@ -158,6 +158,9 @@ it('tracked links resolve through the tree, its folders and its other links, as 
   link('loop-b', 'game/loop-a')
   link('loop-a', 'game/loop-b')
   link('a.gd/x', 'game/under-file.gd')
+  link('a.gd', 'game/file-link')
+  link('file-link/x', 'game/past-file.gd')
+  link('game/a.gd', 'top.gd')
   git(f.ws.root, ['add', '-A'])
   git(f.ws.root, ['commit', '-qm', 'Links'])
   expect(() => engineProject(onHead())).toThrow(
@@ -169,6 +172,7 @@ it('tracked links resolve through the tree, its folders and its other links, as 
           'game/escape.gd -> up/../../outside.gd',
           'game/loop-a -> loop-b',
           'game/loop-b -> loop-a',
+          'game/past-file.gd -> file-link/x',
           'game/under-file.gd -> a.gd/x',
         ],
       },

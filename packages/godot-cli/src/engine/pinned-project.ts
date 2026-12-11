@@ -37,7 +37,14 @@ export function leftOut(entry: string): boolean {
 }
 
 /** The errors of a reflink the filesystem can't make: no copy-on-write, or another device. */
-const noReflink = new Set(['ENOTSUP', 'EOPNOTSUPP', 'EXDEV', 'EINVAL', 'ENOSYS', 'ENOTTY'])
+const noReflink: ReadonlySet<string | undefined> = new Set([
+  'ENOTSUP',
+  'EOPNOTSUPP',
+  'EXDEV',
+  'EINVAL',
+  'ENOSYS',
+  'ENOTTY',
+])
 
 /**
  * The extensions of the files Godot's default importers take (textures, sounds, scenes, fonts, CSV
@@ -67,8 +74,10 @@ function entries(repository: string, tree: string) {
     .map((line) => {
       // The path follows the first tab alone: a tracked path may hold a tab of its own.
       const tab = line.indexOf('\t')
-      const [mode = '', , object = ''] = line.slice(0, tab).split(' ')
-      return { mode, object, path: line.slice(tab + 1) }
+      // Before it: the mode, the object's type and its name, a space apart.
+      const meta = line.slice(0, tab)
+      const mode = meta.slice(0, meta.indexOf(' '))
+      return { mode, object: meta.slice(meta.lastIndexOf(' ') + 1), path: line.slice(tab + 1) }
     })
 }
 
@@ -100,7 +109,7 @@ function submodule(checkout: string, path: string, commit: string): string {
 /** The sources the tree at `tree` gives under `prefix`, each submodule's files among them. */
 function collect(checkout: string, tree: string, prefix: string): Source[] {
   return entries(checkout, tree).flatMap(({ mode, object, path }) => {
-    if (prefix === '' && leftOut(path.split('/', 1)[0] ?? path)) return []
+    if (prefix === '' && leftOut(path.replace(/\/.*/su, ''))) return []
     if (mode !== '160000') return [{ mode, path: `${prefix}${path}`, from: join(checkout, path) }]
     const root = submodule(checkout, path, object)
     return collect(root, `${object}^{tree}`, `${prefix}${path}/`)
@@ -226,7 +235,7 @@ function filePlacer(warn: (message: string) => void): PlaceFile {
         copyFileSync(from, to, constants.COPYFILE_FICLONE_FORCE)
         return
       } catch (error) {
-        const code = errorCode(error) ?? ''
+        const code = errorCode(error)
         if (!noReflink.has(code)) throw error
         linked = true
         warn(
