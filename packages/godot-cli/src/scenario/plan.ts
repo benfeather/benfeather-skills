@@ -235,8 +235,8 @@ export function scenarioPlan(
   const out = shotFolder(input, recipe, target)
   const shots = out === undefined || out === '' ? undefined : folder(out)
   const args = [...recipe.args, ...input.forward]
-  const peersFlag = network.peersFlag ?? ''
-  const at = peersFlag === '' ? -1 : recipe.args.lastIndexOf(peersFlag)
+  const { peersFlag } = network
+  const at = peersFlag === undefined ? -1 : recipe.args.lastIndexOf(peersFlag)
   if (at !== -1 && Number(recipe.args[at + 1]) > recipe.early + 1 && !recipe.alone)
     throw new ToolError(
       'SCENARIO_PEERS_MISMATCH',
