@@ -10,6 +10,7 @@ import { afterEach, expect, it } from 'vitest'
 import { workspace } from '../../src/core/context.ts'
 import { imageArgument } from '../../src/image/paths.ts'
 import { fixture, scratch } from '../support/fixtures.ts'
+import { onPlatform } from '../support/platform.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -81,4 +82,21 @@ it("a worker reads a coordinator's assets, when the coordinator is a worktree", 
   const ctx = { ws: workspace(wt), env: {}, signal: new AbortController().signal }
   const concept = join(coordinator, 'assets/concept.png')
   expect(imageArgument(ctx, concept).source).toBe(concept)
+})
+
+it("a user:// image is looked for in the project's own data folder, Godot's on macOS", async () => {
+  const repo = fixture({ 'project.godot': 'config/name="My: Game"\n' })
+  cleanup.push(repo.close)
+  const ctx = { ws: repo.ws, env: {}, signal: new AbortController().signal }
+  const looked = (platform: NodeJS.Platform) =>
+    onPlatform(platform, () => {
+      try {
+        imageArgument(ctx, 'user://shot.png')
+      } catch (error) {
+        return String(error)
+      }
+      return 'found'
+    })
+  expect(await looked('linux')).toContain('/godot/app_userdata/My_ Game/shot.png')
+  expect(await looked('darwin')).toContain('/Godot/app_userdata/My_ Game/shot.png')
 })

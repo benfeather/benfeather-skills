@@ -48,7 +48,7 @@ function userImage(ctx: Context, path: string): string | null {
  * Rethrows a PATH_OUTSIDE_WORKSPACE refusal, which names the roots it was checked against, with the
  * path as the shell gave it and anywhere else it was looked for.
  */
-function refused(ctx: Context, error: unknown, path: string, also = ''): never {
+function refused(ctx: Context, error: unknown, path: string, also: string): never {
   if (!(error instanceof ToolError) || error.code !== 'PATH_OUTSIDE_WORKSPACE') throw error
   throw new ToolError(error.code, `${error.message}${shellNote(ctx.ws, path)}${also}`)
 }

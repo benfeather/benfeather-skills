@@ -115,7 +115,7 @@ function realTarget(full: string): string {
  * checkout of the repository holding this one, as a coordinator's worktree holds the worktrees of
  * its workers. This checkout comes first.
  */
-export function checkoutRoots(ws: Workspace): readonly Root[] {
+export function checkoutRoots(ws: Workspace): readonly [Root, ...Root[]] {
   const here = { path: ws.root, name: 'this checkout' }
   const gitRoot = ws.gitRoot
   if (!ws.isWorktree || gitRoot === null) return [here]

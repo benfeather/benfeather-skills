@@ -75,6 +75,14 @@ it("adds the spill to a failure's details, keeping its own, and passes one with 
     code: 'MCP_TOOL_FAILED',
     details: { at: 1, alsoChanged: ['data/speed.tres'] },
   })
+  // Details that are no object are kept under their own key.
+  const plain = withSpill(f.ws, save, () => {
+    f.write('data/speed.tres', '[gd_resource format=3 uid="uid://c"]\n')
+    return Promise.reject(new ToolError('MCP_TOOL_FAILED', 'The save failed.', 'save 2'))
+  })
+  await expect(plain).rejects.toMatchObject({
+    details: { details: 'save 2', alsoChanged: ['data/speed.tres'] },
+  })
   const failure = new ToolError('MCP_TOOL_FAILED', 'The save failed.')
   await expect(withSpill(f.ws, save, () => Promise.reject(failure))).rejects.toBe(failure)
 })

@@ -68,7 +68,7 @@ function said(ws: Workspace, request: OutputRequest, asked: string): string {
 function writableRoots(ws: Workspace) {
   const [here, ...others] = checkoutRoots(ws)
   return [
-    ...(here === undefined ? [] : [here]),
+    here,
     ...others.map((root) => ({ path: join(root.path, '.tmp'), name: `${root.name}'s .tmp` })),
   ]
 }
