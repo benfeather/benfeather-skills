@@ -17,8 +17,8 @@ afterEach(() => {
 })
 
 /**
- * A project with one stepped check that takes shots and draws only its host, and a stand-in
- * engine that logs `script`'s lines.
+ * A project with one stepped check that takes shots and draws only its host, a stand-in engine
+ * that logs `script`'s lines, and a stand-in GPU driver.
  *
  * @param engine - The engine's settings in the profile.
  * @param script - What the stand-in prints.
@@ -54,6 +54,8 @@ function project(engine: object, script: string, seedPattern?: string) {
   f.write('.tmp/godot', `#!/bin/sh\n${script}\n`)
   chmodSync(join(f.ws.root, '.tmp/godot'), 0o755)
   vi.stubEnv('GODOT', join(f.ws.root, '.tmp/godot'))
+  f.write('.tmp/nvidia.json', '{}')
+  vi.stubEnv('GODOT_CLI_VULKAN_GPU', join(f.ws.root, '.tmp/nvidia.json'))
   return f
 }
 
