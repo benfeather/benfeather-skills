@@ -2,19 +2,11 @@
 import type { Result } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
+import { resultSchema } from '../../src/core/operations.ts'
 import type { Plan } from '../../src/scenario/plan.ts'
 
 /** An operation's result, as the command line prints it with --json. */
-export const resultShape: z.ZodType<Result> = z.object({
-  version: z.literal(1),
-  ok: z.boolean(),
-  operation: z.string().nullable(),
-  jobId: z.string().nullable(),
-  data: z.unknown(),
-  error: z
-    .object({ code: z.string(), message: z.string(), details: z.unknown(), retryable: z.boolean() })
-    .nullable(),
-})
+export const resultShape: z.ZodType<Result> = resultSchema
 
 /**
  * `value` as an instance of `type`, or a failure naming what it was instead.

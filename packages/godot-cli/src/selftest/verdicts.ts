@@ -42,14 +42,19 @@ export function oneJump({ spikes, shown }: Trace): string | null {
   return spikes === 1 ? null : `${spikes} spikes, wanted 1: ${shown.join(' | ')}`
 }
 
-type Shots = { readonly shots?: readonly string[] }
-type Trace = { readonly spikes: number; readonly shown: readonly string[] }
-type Rig = {
+/** The shots a command's data lists. */
+export type Shots = { readonly shots?: readonly string[] }
+/** A frame-time trace's spikes and the frames it shows. */
+export type Trace = { readonly spikes: number; readonly shown: readonly string[] }
+/** A rig inspection's skeletons and attachments. */
+export type Rig = {
   skeletons?: { bones: { name: string; parent: string; global: number[] }[] }[]
   attachments?: { bone: string }[]
 }
-type Diff = { diff?: { onlyOurs?: string[]; largest?: { track: string; max: number }[] }[] }
-type Clips = { clips?: { root: { bone: string; ground: number; turn: number } | null }[] }
+/** An animation diff: each clip's tracks only ours has and its largest differences. */
+export type Diff = { diff?: { onlyOurs?: string[]; largest?: { track: string; max: number }[] }[] }
+/** Each clip's root motion: its bone, how far off the ground it ends, and how far it turns. */
+export type Clips = { clips?: { root: { bone: string; ground: number; turn: number } | null }[] }
 
 const near = (value: number, want: number, within: number) => Math.abs(value - want) < within
 

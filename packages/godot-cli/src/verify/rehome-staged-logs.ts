@@ -2,7 +2,7 @@ import { lstatSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 /** What a job's logs are found by: its folder, and the artifacts its record lists. */
-type LoggedJob = Readonly<{
+export type LoggedJob = Readonly<{
   directory: string
   record: Readonly<{ artifacts: readonly string[] }>
 }>

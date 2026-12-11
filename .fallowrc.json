@@ -4,6 +4,7 @@
   "ignoreDependencies": ["@npgamedev/godot-mcp-server"],
   "dynamicallyLoaded": [
     "packages/*/tests/pools.ts",
+    "packages/godot-cli/src/extension.ts",
     "packages/godot-cli/tests/support/matchers.ts",
     "packages/godot-cli/tests/support/pools.ts",
     "packages/vitest-setup/src/child-coverage.ts",

@@ -30,9 +30,6 @@ export const mergeData = z.looseObject({
   jobs: z.array(z.string()),
   evidence: z.array(z.looseObject({ item: z.string(), kind: z.string(), copiedTo: z.string() })),
 })
-/** The parts of merge check's report these tests read. */
-export type MergeData = z.infer<typeof mergeData>
-
 /**
  * A main checkout and a locked agent worktree on branch agent, set up as merge check needs.
  * @returns A main checkout and a locked agent worktree on branch agent, set up as merge check
