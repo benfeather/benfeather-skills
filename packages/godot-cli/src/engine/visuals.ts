@@ -4,7 +4,7 @@ import { basename, join } from 'node:path'
 import { ToolError, run, requireSuccess } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
-import { define, type Context } from '../core/operations.ts'
+import { define, jobOf, type Context } from '../core/operations.ts'
 import { sheetFont } from '../image/sheet-font.ts'
 import { sheetImages, type SheetImage } from '../image/sheet-images.ts'
 import { outputPath, overwriteField } from '../output/output-path.ts'
@@ -191,8 +191,8 @@ export async function contactSheet(
     relativeTo: 'shell',
   })
   const images = sheetImages(ctx, input.images, output)
-  if (!ctx.job) throw new ToolError('INTERNAL_ERROR', 'Contact sheets require a job.')
-  const tiles = join(ctx.job.directory, 'tiles')
+  const job = jobOf(ctx)
+  const tiles = join(job.directory, 'tiles')
   mkdirSync(tiles, { recursive: true })
   const paths: string[] = []
   const font = await sheetFont(ctx)
@@ -205,7 +205,7 @@ export async function contactSheet(
   const [only] = paths
   if (paths.length === 1 && only !== undefined) copyFileSync(only, output)
   else requireSuccess(await run(sheetCommand(paths, input.columns, output), options))
-  ctx.job.artifact(output)
+  job.artifact(output)
   return { output, images: input.images.length }
 }
 
