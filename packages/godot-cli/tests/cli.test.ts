@@ -202,6 +202,20 @@ it('a hook prints its verdict and never fails its tool call', async () => {
   expect(out.error()).toMatch(/^godot-cli hook guard: /u)
 })
 
+it("a hook's reply is printed as JSON for its host", async () => {
+  const f = fixture()
+  const out = output()
+  try {
+    const input = { cwd: f.ws.root, tool_use_id: 't', tool_input: { command: 'godot --headless' } }
+    await runHook('bash-before', () => JSON.stringify(input))
+    expect(JSON.parse(out.log())).toMatchObject({
+      hookSpecificOutput: { permissionDecision: 'deny' },
+    })
+  } finally {
+    f.close()
+  }
+})
+
 it('a hook that fails with something other than an error prints it as text', async () => {
   const out = output()
   await runHook('guard', () => {
