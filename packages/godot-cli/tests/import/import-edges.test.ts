@@ -3,6 +3,7 @@ import { expect, it } from 'vitest'
 
 import { restoreInvalidImports } from '../../src/import/invalid-imports.ts'
 import { readImportLog } from '../../src/import/log.ts'
+import { attemptFailure } from '../../src/import/run.ts'
 import { planPostImportScripts } from '../../src/import/post-import-scripts.ts'
 import { useFixtures } from '../support/fixtures.ts'
 
@@ -31,4 +32,10 @@ it('a post-import script that is gone is reimported every time, with no hash pla
   const plan = planPostImportScripts(f.ws, f.ws.root)
   expect(plan.recording).toEqual([{ script: 'res://tools/missing.gd', sources: ['art/a.glb'] }])
   expect(plan.planned.size).toBe(0)
+})
+
+it('an import attempt that timed out says how long it had, and what it logged first', () => {
+  const result = { command: ['godot'], exitCode: 0, output: '', timedOut: true, log: null }
+  const logged = readImportLog('ERROR: Cannot load res://art/a.png.\n')
+  expect(attemptFailure(result, logged, 90_000)).toMatch(/^timed out after 90 s: .*art\/a\.png/u)
 })

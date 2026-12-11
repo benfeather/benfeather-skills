@@ -105,7 +105,11 @@ const listedMessages = 20
 const outputTail = 1500
 
 /** Why an attempt failed, from its exit, its timeout and its engine errors; null when it passed. */
-function attemptFailure(result: ProcessResult, found: ImportLog, timeoutMs: number): string | null {
+export function attemptFailure(
+  result: ProcessResult,
+  found: ImportLog,
+  timeoutMs: number,
+): string | null {
   const logged = found.errors.length === 0 ? '' : `: ${describeImportMessages(found.errors)}`
   if (result.timedOut) return `timed out after ${timeoutMs / 1000} s${logged}`
   if (result.exitCode !== 0) return `exited ${result.exitCode}${logged}`
@@ -150,6 +154,7 @@ async function attemptImport(
   plan: ImportPlan,
 ): Promise<ImportOutcome> {
   const failed: FailedAttempt[] = []
+  let last = ''
   for (let attempt = 1; attempt <= allowedAttempts; attempt++) {
     if (attempt > 1) restoreInvalidImports(ctx.ws)
     invalidatePrivateImports(project, plan.assets)
@@ -166,12 +171,13 @@ async function attemptImport(
         warnings: found.warnings.slice(0, listedMessages),
         warningCount: found.warnings.length,
       }
+    last = reason
     failed.push(failedAttempt(attempt, reason, result, found))
   }
   restoreInvalidImports(ctx.ws)
   throw new ToolError(
     'IMPORT_FAILED',
-    `Import failed after ${allowedAttempts} attempts; the last ${failed.at(-1)?.reason ?? 'failed'}.`,
+    `Import failed after ${allowedAttempts} attempts; the last ${last}.`,
     { attempts: failed },
   )
 }
