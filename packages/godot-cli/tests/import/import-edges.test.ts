@@ -1,9 +1,12 @@
 // Import's edges: a checkout outside git, an error logged last, a post-import script that's gone.
+import { join } from 'node:path'
+
 import { expect, it } from 'vitest'
 
 import { restoreInvalidImports } from '../../src/import/invalid-imports.ts'
 import { readImportLog } from '../../src/import/log.ts'
 import { attemptFailure } from '../../src/import/run.ts'
+import { seedImportCache } from '../../src/import/seed-import-cache.ts'
 import { planPostImportScripts } from '../../src/import/post-import-scripts.ts'
 import { useFixtures } from '../support/fixtures.ts'
 
@@ -38,4 +41,12 @@ it('an import attempt that timed out says how long it had, and what it logged fi
   const result = { command: ['godot'], exitCode: 0, output: '', timedOut: true, log: null }
   const logged = readImportLog('ERROR: Cannot load res://art/a.png.\n')
   expect(attemptFailure(result, logged, 90_000)).toMatch(/^timed out after 90 s: .*art\/a\.png/u)
+})
+
+it('a checkout git lists as no worktree seeds its import from none', () => {
+  const f = setup({ 'game/a.gd': 'extends Node\n' })
+  const folder = join(f.ws.root, 'game')
+  expect(
+    seedImportCache({ ...f.ws, root: folder, gitRoot: folder }, join(f.ws.root, '.tmp/p')),
+  ).toBeUndefined()
 })

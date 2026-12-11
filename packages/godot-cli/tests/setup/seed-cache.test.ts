@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -155,3 +156,17 @@ inNamespace(
     )
   },
 )
+
+inNamespace("setup does a cold import when it can't read the sibling's cache", async () => {
+  const { donor, root, setup } = worktrees()
+  const unreadable = join(donor.ws.root, '.godot/uid_cache.bin')
+  chmodSync(unreadable, 0o000)
+  try {
+    const result = await setup()
+    expect(result).toMatchObject({ error: null, data: { import: { imported: true } } })
+    expect(result.data).not.toHaveProperty('import.seededFrom')
+    expect(existsSync(join(root, '.godot/godot_cli_cache_origin'))).toBe(false)
+  } finally {
+    chmodSync(unreadable, 0o644)
+  }
+})

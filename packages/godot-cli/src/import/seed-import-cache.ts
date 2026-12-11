@@ -62,9 +62,9 @@ export function seedImportCache(ws: Workspace, project: string): string | undefi
       // Its times are the seed's, which show nothing of this checkout's sources (staleImports).
       recordCacheOrigin(project, root)
       return root
-    } catch (error) {
-      // Another worktree may be removed while setup reads it.
-      if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error
+    } catch {
+      // A cache setup can't read, as one whose worktree is removed while setup reads it, seeds
+      // nothing: the import runs cold instead.
       rmSync(join(project, '.godot'), { recursive: true, force: true })
     }
   }
