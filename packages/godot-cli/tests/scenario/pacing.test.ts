@@ -1,11 +1,13 @@
 // The profile's scenarios.pacing: a recipe played alone steps its copy with --fixed-fps, at
 // drawnFps when it draws and headlessFps headless; a recipe with copies that the pipeline plays
 // passes the game's speed flag or says it needs real time.
-import '../../src/registry.ts'
 import { expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { useFixtures } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const setup = useFixtures()
 

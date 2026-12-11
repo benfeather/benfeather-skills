@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { processIdentity } from '@benfeather-skills/engine-runtime'
+import { processIdentity, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import type { Context } from '../../src/core/operations.ts'
@@ -31,7 +31,7 @@ function recorded(pid: number): Context {
     state: 'running',
   }
   writeFileSync(join(directory, 'editor.json'), JSON.stringify(record))
-  return { ws: f.ws, env: process.env, signal: new AbortController().signal }
+  return { ws: f.ws, env: ownEnv(), signal: new AbortController().signal }
 }
 
 it('a second process of a name still running is refused', () => {

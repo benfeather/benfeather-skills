@@ -2,7 +2,7 @@
 import { chmodSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git } from '@benfeather-skills/engine-runtime'
+import { git, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { concludingMergeVariable } from '../../src/setup/concluding-merge.ts'
@@ -64,13 +64,13 @@ const strictMerge = () =>
   })
 
 const stagedGate = async (root: string) => {
-  const result = await inProcess(root, 'verify', { staged: true, noGodot: true }, process.env)
+  const result = await inProcess(root, 'verify', { staged: true, noGodot: true }, ownEnv())
   return JSON.stringify(result.error)
 }
 
 afterEach(() => {
-  for (const name of Object.keys(process.env))
-    if (name.startsWith('GITHEAD_') || name === concludingMergeVariable) delete process.env[name]
+  for (const name of Object.keys(ownEnv()))
+    if (name.startsWith('GITHEAD_') || name === concludingMergeVariable) delete ownEnv()[name]
 })
 
 it("a merge commit's gate fails a branch file the incoming formatter rejects", async () => {
@@ -97,7 +97,7 @@ it('a merge committing at once (pre-merge-commit, before MERGE_HEAD) checks the 
   rmSync(join(f.ws.root, '.git', 'MERGE_HEAD'))
   expect(commitPaths(f.ws, true)).toEqual(['fmt.sh'])
   // Git names each head it brings in to its hooks as GITHEAD_<commit>.
-  process.env[`GITHEAD_${head}`] = 'incoming'
+  ownEnv()[`GITHEAD_${head}`] = 'incoming'
   expect(commitPaths(f.ws, true)?.toSorted()).toEqual(during?.toSorted())
   expect(during).toContain('game/own.gd')
 })

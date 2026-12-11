@@ -4,10 +4,12 @@ import { join } from 'node:path'
 import { git } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import '../../src/checks/scripts.ts'
 import { execute } from '../../src/core/operations.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
 import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const fixture = useFixtures()
 afterEach(() => vi.unstubAllEnvs())

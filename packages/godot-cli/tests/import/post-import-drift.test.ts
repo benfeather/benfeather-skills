@@ -4,6 +4,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { ensureImportCache, importProject } from '../../src/engine/godot.ts'
@@ -11,13 +12,13 @@ import { refreshStaleImports } from '../../src/import/cache-refresh.ts'
 import { changedPostImportScripts } from '../../src/import/post-import-scripts.ts'
 import { importReadiness } from '../../src/import/state.ts'
 import { fakeEditor } from '../support/fake-engine.ts'
+import { inNamespace, withProcfs } from '../support/fixtures.ts'
 import {
   importContext as contextOf,
   postImportCheckout,
   postImportEditor,
   postImportScript as script,
 } from '../support/post-import-fixture.ts'
-import { inNamespace, withProcfs } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -48,7 +49,7 @@ withProcfs(
   async () => {
     const f = checkout()
     cleanup.push(await fakeEditor(f.ws.root))
-    const ctx = { ws: f.ws, env: process.env, signal: new AbortController().signal }
+    const ctx = { ws: f.ws, env: ownEnv(), signal: new AbortController().signal }
     const error = await ensureImportCache(ctx).catch((e: unknown) => e)
     expect(error).toMatchObject({ code: 'STALE_IMPORTS' })
     expect(String(error)).toContain(script)

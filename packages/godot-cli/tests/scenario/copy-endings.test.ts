@@ -4,6 +4,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { z } from '../../src/core/operations.ts'
@@ -28,14 +29,14 @@ const played = z.object({
 
 it('a run given a seed passes it to every copy', async () => {
   const w = { ...work('echo "Scenario: 1 checks, 0 failures"', { alone: true }), seed: 7 }
-  await scenarioWorker(w, process.env, new AbortController().signal)
+  await scenarioWorker(w, ownEnv(), new AbortController().signal)
   expect(readFileSync(join(w.directory, 'host.log'), 'utf8')).toContain('--seed 7')
 })
 
 it("a copy that can't start fails with why, and the others it stopped say so", async () => {
   const w = { ...work('echo Hosting; sleep 30', {}), executable: '/no/such/godot' }
   const { copies } = played.parse(
-    await scenarioWorker(w, { ...process.env, GODOT: undefined }, new AbortController().signal),
+    await scenarioWorker(w, { ...ownEnv(), GODOT: undefined }, new AbortController().signal),
   )
   expect(copies.every((copy) => !copy.ok)).toBe(true)
   expect(copies.some((copy) => copy.error !== undefined)).toBe(true)
@@ -44,9 +45,7 @@ it("a copy that can't start fails with why, and the others it stopped say so", a
 it("a failed host's grace runs out at the copies' budget, stopping the client", async () => {
   const script = 'echo Hosting\nif [ "$ROLE" = host ]; then exit 3; fi\nsleep 30'
   const w = { ...work(script, {}), timeout: 1 }
-  const { copies } = played.parse(
-    await scenarioWorker(w, process.env, new AbortController().signal),
-  )
+  const { copies } = played.parse(await scenarioWorker(w, ownEnv(), new AbortController().signal))
   expect(copies.find((copy) => copy.role === 'client')).toMatchObject({
     ok: false,
     stopped: 'stopped after host failed',
@@ -57,14 +56,14 @@ it('a run cancelled before or while it plays stops its copies', async () => {
   const before = new AbortController()
   before.abort()
   const w = work('echo Hosting; sleep 30', {})
-  const early = played.parse(await scenarioWorker(w, process.env, before.signal))
+  const early = played.parse(await scenarioWorker(w, ownEnv(), before.signal))
   expect(early.copies.every((copy) => !copy.ok)).toBe(true)
   const during = new AbortController()
   setTimeout(() => {
     during.abort()
   }, 300)
   const late = played.parse(
-    await scenarioWorker(work('echo Hosting; sleep 30', {}), process.env, during.signal),
+    await scenarioWorker(work('echo Hosting; sleep 30', {}), ownEnv(), during.signal),
   )
   expect(late.copies.every((copy) => !copy.ok)).toBe(true)
 })
@@ -76,8 +75,8 @@ it('the first copy whose GPU falls back to software fails, and stops the others'
   chmodSync(join(bin, 'Xvfb'), 0o755)
   writeFileSync(join(bin, 'gpu.json'), '{}')
   const env = {
-    ...process.env,
-    PATH: `${bin}:${process.env['PATH'] ?? ''}`,
+    ...ownEnv(),
+    PATH: `${bin}:${ownEnv()['PATH'] ?? ''}`,
     GODOT_CLI_VULKAN_GPU: join(bin, 'gpu.json'),
   }
   const script = 'echo Hosting\necho "Vulkan 1.3 - Forward+ - Using Device: llvmpipe"\nsleep 30'

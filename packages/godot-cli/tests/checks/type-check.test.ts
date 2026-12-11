@@ -1,9 +1,12 @@
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
-import '../../src/registry.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
 import { fixture, inNamespace } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -19,9 +22,9 @@ function withEngine() {
     'fresh_cache.cfg': '',
   })
   cleanup.push(f.close)
-  process.env['GODOT'] = fakeEngine(f.ws.root)
+  ownEnv()['GODOT'] = fakeEngine(f.ws.root)
   cleanup.push(() => {
-    delete process.env['GODOT']
+    delete ownEnv()['GODOT']
   })
   return f
 }

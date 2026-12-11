@@ -1,13 +1,15 @@
 // Every refusal an editor route gives before it reaches the editor names its fix: an agent reading
 // one alone knows what to run instead.
-import '../../src/registry.ts'
-import { ToolError } from '@benfeather-skills/engine-runtime'
+import { ToolError, ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { operations } from '../../src/core/operations.ts'
 import type { Call } from '../../src/mcp/mcp.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { defined, useFixtures } from '../support/fixtures.ts'
 import { namesFix } from '../support/refusals.ts'
+
+await loadOperations()
 
 const make = useFixtures()
 
@@ -18,7 +20,7 @@ async function refused(
   files: Readonly<Record<string, string>>,
 ): Promise<string> {
   const { ws } = make(files)
-  const ctx = { ws, env: process.env, signal: new AbortController().signal }
+  const ctx = { ws, env: ownEnv(), signal: new AbortController().signal }
   try {
     await defined(operations.get(operation)).handler(ctx, input)
   } catch (error) {
@@ -54,7 +56,7 @@ it.each(Object.entries(messages))('%s names its fix', async (_, message) => {
 
 it('mcp call refuses a write needing the extension with SETUP_REQUIRED and writes nothing', async () => {
   const { ws } = make({ 'tuning.tres': '[gd_resource format=3]\n' })
-  const ctx = { ws, env: process.env, signal: new AbortController().signal }
+  const ctx = { ws, env: ownEnv(), signal: new AbortController().signal }
   const call = defined(operations.get('mcp call')).handler(ctx, { calls: [write] })
   await expect(call).rejects.toMatchObject({ code: 'SETUP_REQUIRED' })
   await expect(call).rejects.toThrow('`godot-cli mcp addon --extension-only`')

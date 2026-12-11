@@ -1,15 +1,17 @@
 import { mkdirSync, readFileSync, readdirSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { atomicJson, type Workspace, inspectJob } from '@benfeather-skills/engine-runtime'
+import { atomicJson, type Workspace, inspectJob, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { startJob } from '../../src/core/jobs.ts'
 import { execute } from '../../src/core/operations.ts'
-import '../../src/registry.ts'
 import { type JobRecord } from '../../src/jobs/record.ts'
 import { adoptJobs, pruneJobs } from '../../src/jobs/retention.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { fixture } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -42,11 +44,11 @@ it('retention keeps the newest jobs of each operation, running ones and pinned o
   expect(left).not.toContain(old)
   runningJob.finish('passed', null)
 
-  process.env['GODOT_CLI_KEEP_JOBS'] = '1'
+  ownEnv()['GODOT_CLI_KEEP_JOBS'] = '1'
   try {
     expect(pruneJobs(f.ws, 'scenario run')).toEqual([])
   } finally {
-    delete process.env['GODOT_CLI_KEEP_JOBS']
+    delete ownEnv()['GODOT_CLI_KEEP_JOBS']
   }
   f.write(
     'godot-cli.json',

@@ -3,9 +3,11 @@
 import { afterEach, expect, vi } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
-import '../../src/registry.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
 import { inNamespace, useFixtures } from '../support/fixtures.ts'
+
+await loadOperations()
 
 vi.mock(import('../../src/core/environment.ts'), async (original) => {
   const actual = await original()

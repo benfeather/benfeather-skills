@@ -1,3 +1,4 @@
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { engineSteps } from '../../src/verify/engine.ts'
@@ -13,7 +14,7 @@ afterEach(() => {
 it("the gate's policy steps follow the profile", async () => {
   const f = fixture()
   fixtures.push(f)
-  const ctx = { ws: f.ws, env: process.env, signal: new AbortController().signal }
+  const ctx = { ws: f.ws, env: ownEnv(), signal: new AbortController().signal }
   const steps = policySteps(ctx)
   expect(steps.map((s) => s.name)).toEqual(['names', 'profile', 'links', 'scenarios', 'assets'])
   expect(defined(steps[1]).action()).toBeNull()
@@ -25,7 +26,7 @@ it('a profile without the name and scenario policies runs the profile, links and
   const f = fixture()
   fixtures.push(f)
   f.write('godot-cli.json', JSON.stringify({ version: 1, devShell: 'none' }))
-  const ctx = { ws: f.ws, env: process.env, signal: new AbortController().signal }
+  const ctx = { ws: f.ws, env: ownEnv(), signal: new AbortController().signal }
   expect(policySteps(ctx).map((s) => s.name)).toEqual(['profile', 'links', 'assets'])
 })
 
@@ -37,7 +38,7 @@ it.each([
   const f = fixture()
   fixtures.push(f)
   f.write('godot-cli.json', JSON.stringify({ version: 1, devShell: 'none', policies }))
-  const ctx = { ws: f.ws, env: process.env, signal: new AbortController().signal }
+  const ctx = { ws: f.ws, env: ownEnv(), signal: new AbortController().signal }
   const steps = policySteps(ctx)
   expect(steps.map((step) => step.name)).toEqual(expected)
   expect(defined(steps.find((step) => step.name === 'profile')).action()).toBeNull()
@@ -46,7 +47,7 @@ it.each([
 it("the gate's engine steps play no Godot test or scenario: those run on demand", async () => {
   const f = fixture()
   fixtures.push(f)
-  const ctx = { ws: f.ws, env: process.env, signal: new AbortController().signal }
+  const ctx = { ws: f.ws, env: ownEnv(), signal: new AbortController().signal }
   const names: string[] = []
   await engineSteps(ctx, (name) => (names.push(name), Promise.resolve(true)), [])
   expect(names).toEqual(['import_cache', 'import', 'types', 'bare_load'])

@@ -11,14 +11,17 @@ import {
   scopeCeiling,
   scopeVerdict,
   run,
+  ownEnv,
 } from '@benfeather-skills/engine-runtime'
 import { memoryReadable } from '@benfeather-skills/engine-runtime/testing'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import '../../src/registry.ts'
 import { execute } from '../../src/core/operations.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
 import { defined, fixture, inNamespace } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const mb = 2 ** 20
 // The watchdog test skips where ps reads no memory (the Nix darwin sandbox)
@@ -33,21 +36,21 @@ function withEngine(memoryGB: string, profile: object = {}) {
   const f = fixture({ 'steady.gd': 'extends SceneTree\n', 'grows.gd': 'extends SceneTree\n' })
   cleanup.push(f.close)
   f.write('godot-cli.json', JSON.stringify({ version: 1, devShell: 'none', ...profile }))
-  process.env['GODOT'] = fakeEngine(f.ws.root)
-  process.env['GODOT_CLI_MEMORY_GB'] = memoryGB
+  ownEnv()['GODOT'] = fakeEngine(f.ws.root)
+  ownEnv()['GODOT_CLI_MEMORY_GB'] = memoryGB
   cleanup.push(() => {
-    delete process.env['GODOT']
-    delete process.env['GODOT_CLI_MEMORY_GB']
+    delete ownEnv()['GODOT']
+    delete ownEnv()['GODOT_CLI_MEMORY_GB']
   })
   return f
 }
 
 /** The machine's real memory floor, which the test setup turns off, for the tests of the floor. */
 function realFloor(): void {
-  const off = process.env['GODOT_CLI_MEMORY_FLOOR_GB']
-  delete process.env['GODOT_CLI_MEMORY_FLOOR_GB']
+  const off = ownEnv()['GODOT_CLI_MEMORY_FLOOR_GB']
+  delete ownEnv()['GODOT_CLI_MEMORY_FLOOR_GB']
   cleanup.push(() => {
-    if (off !== undefined) process.env['GODOT_CLI_MEMORY_FLOOR_GB'] = off
+    if (off !== undefined) ownEnv()['GODOT_CLI_MEMORY_FLOOR_GB'] = off
   })
 }
 
@@ -90,9 +93,9 @@ it('an engine.memoryFloorGB over the machine’s RAM fails before the run starts
 
 it('GODOT_CLI_MEMORY_FLOOR_GB sets the floor for one run over engine.memoryFloorGB', async () => {
   const f = withEngine('6', { engine: { memoryFloorGB: 0 } })
-  process.env['GODOT_CLI_MEMORY_FLOOR_GB'] = '1000000'
+  ownEnv()['GODOT_CLI_MEMORY_FLOOR_GB'] = '1000000'
   cleanup.push(() => {
-    process.env['GODOT_CLI_MEMORY_FLOOR_GB'] = '0'
+    ownEnv()['GODOT_CLI_MEMORY_FLOOR_GB'] = '0'
   })
   const result = await execute('engine run', { forward: forward('steady.gd') }, f.ws.root)
   expect(result.error).toMatchObject({ code: 'MEMORY_FLOOR_UNREACHABLE', retryable: false })
@@ -215,7 +218,7 @@ function verdictOf(shown: string) {
     `#!/bin/sh\necho "$*" >> '${calls}'\nif [ "$2" = show ]; then printf '${shown}'; fi\n`,
     { mode: 0o755 },
   )
-  const env = { ...process.env, PATH: `${bin}:${defined(process.env['PATH'])}` }
+  const env = { ...ownEnv(), PATH: `${bin}:${defined(ownEnv()['PATH'])}` }
   const unit = 'godot-cli-test-1'
   const command = [
     'systemd-run',
@@ -264,7 +267,7 @@ it("caps a scope's MemoryMax at RAM less the reserve, half the RAM on a small ma
 
 // The real kernel kill, opt-in: every scope that ends in oom-kill makes GNOME's
 // gnome-settings-daemon show an "Application Stopped" warning on the desktop (#114).
-const kernelOom = scoped && process.env['GODOT_CLI_KERNEL_OOM_TEST'] === '1'
+const kernelOom = scoped && ownEnv()['GODOT_CLI_KERNEL_OOM_TEST'] === '1'
 
 it.skipIf(!kernelOom)(
   "a run that outgrows its scope's MemoryMax faster than the watchdog looks fails MEMORY_LIMIT",

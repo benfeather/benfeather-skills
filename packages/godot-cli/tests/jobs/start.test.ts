@@ -1,4 +1,3 @@
-import '../../src/registry.ts'
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -11,15 +10,19 @@ import {
   launchWorker,
   readJson,
   startedJob,
+  ownEnv,
 } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { lease } from '../../src/core/locks.ts'
 import { execute } from '../../src/core/operations.ts'
 import { pendingError } from '../../src/jobs/start.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { runWorker } from '../../src/workers/job.ts'
 import { cliPath, defined, fixture } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
+
+await loadOperations()
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -183,7 +186,7 @@ it('job start names an operation that does not exist', async () => {
 it('job start --again launches beside a running twin, and says so when its worker dies first', async () => {
   const f = setup()
   // A worker whose Bun can't start: it exits before it writes its marker.
-  const env = { ...process.env, BUN_OPTIONS: '--preload /nonexistent.ts' }
+  const env = { ...ownEnv(), BUN_OPTIONS: '--preload /nonexistent.ts' }
   const input = { operation: 'scenario run', input: { names: ['nope'] }, again: true }
   const result = await inProcess(f.ws.root, 'job start', input, env)
   expect(result.error).toMatchObject({ code: 'JOB_START_PENDING' })

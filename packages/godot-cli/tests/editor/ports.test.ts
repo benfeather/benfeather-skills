@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { processIdentity } from '@benfeather-skills/engine-runtime'
+import { processIdentity, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect } from 'vitest'
 
 import { editorLspPort } from '../../src/core/editors.ts'
@@ -39,7 +39,7 @@ withProcfs(
   async () => {
     const { root, f } = editorProject(onClose)
     const wt = editorWorktree(root, 'side', onClose)
-    const directory = join(defined(process.env['ENGINE_RUNTIME_STATE_DIR']), 'editor-ports')
+    const directory = join(defined(ownEnv()['ENGINE_RUNTIME_STATE_DIR']), 'editor-ports')
     mkdirSync(directory, { recursive: true })
     const first = seededSet(wt)
     // A live editor elsewhere that has reserved the set this worktree would try first, unbound yet.

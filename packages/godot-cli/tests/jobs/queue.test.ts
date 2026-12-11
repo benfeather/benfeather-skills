@@ -1,5 +1,4 @@
 // Jobs queued for the checkout lease, a start that would duplicate one, and evidence pin's default.
-import '../../src/registry.ts'
 import { join } from 'node:path'
 
 import { listJobs } from '@benfeather-skills/engine-runtime'
@@ -10,7 +9,10 @@ import { lease } from '../../src/core/locks.ts'
 import { execute, operations } from '../../src/core/operations.ts'
 import { latestEvidence } from '../../src/jobs/evidence.ts'
 import { sameJob } from '../../src/jobs/start.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { fixture, defined } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const cleanup: (() => void)[] = []
 afterEach(() => {

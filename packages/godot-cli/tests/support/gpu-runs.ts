@@ -4,6 +4,7 @@
 import { chmodSync, existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect } from 'vitest'
 
 import { fixture } from './fixtures.ts'
@@ -72,7 +73,7 @@ export function soloCheckout(
     `#!/bin/sh\n${script(join(f.ws.state, 'locks/workspace'))}\necho "Scenario: 1 checks, 0 failures"\n`,
   )
   chmodSync(engine, 0o755)
-  process.env['GODOT'] = engine
-  process.env['GODOT_CLI_VULKAN_GPU'] = join(f.ws.root, '.tmp/nvidia.json')
+  ownEnv()['GODOT'] = engine
+  ownEnv()['GODOT_CLI_VULKAN_GPU'] = join(f.ws.root, '.tmp/nvidia.json')
   return f
 }

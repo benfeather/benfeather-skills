@@ -11,29 +11,31 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 
-import { git } from '@benfeather-skills/engine-runtime'
+import { git, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import { renderResult } from '../../src/core/render.ts'
 import { stacksHeading } from '../../src/game-tests/run.ts'
-import '../../src/registry.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine, loggedEngine } from '../support/fake-engine.ts'
 import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
 import { caseNames, passedTests } from '../support/gut-run.ts'
 
+await loadOperations()
+
 const setup = useFixtures()
-const path = process.env['PATH']
+const path = ownEnv()['PATH']
 afterEach(() => {
-  process.env['PATH'] = path
-  delete process.env['GODOT']
-  delete process.env['CHECK_TEST_LIMIT']
-  delete process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB']
+  ownEnv()['PATH'] = path
+  delete ownEnv()['GODOT']
+  delete ownEnv()['CHECK_TEST_LIMIT']
+  delete ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB']
 })
 /** A fixture with the stand-in engine as GODOT. */
 function withEngine(initial: Readonly<Record<string, string>>) {
   const f = setup({ 'project.godot': '[application]\n', ...initial })
-  process.env['GODOT'] = fakeEngine(f.ws.root)
+  ownEnv()['GODOT'] = fakeEngine(f.ws.root)
   return f
 }
 
@@ -144,7 +146,7 @@ inNamespace(
   "a configured tests.command's result says when its claim took the machine's whole engine memory budget (#213)",
   async () => {
     const f = withEngine({})
-    process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '0.5'
+    ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '0.5'
     const tests = { command: ['true'] }
     f.write('godot-cli.json', JSON.stringify({ version: 1, devShell: 'none', tests }))
     const run = await execute('test', {}, f.ws.root)
@@ -160,7 +162,7 @@ inNamespace(
   "a configured tests.command that fails says in its failure when its claim took the machine's whole engine memory budget (#291)",
   async () => {
     const f = withEngine({})
-    process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '0.5'
+    ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '0.5'
     const tests = { command: ['false'] }
     f.write('godot-cli.json', JSON.stringify({ version: 1, devShell: 'none', tests }))
     const run = await execute('test', {}, f.ws.root)
@@ -225,8 +227,8 @@ inNamespace(
       writeFileSync(join(timeouts, `old-${i}.log`), '')
       utimesSync(join(timeouts, `old-${i}.log`), i + 1, i + 1)
     }
-    process.env['CHECK_TEST_LIMIT'] = '1'
-    process.env['PATH'] = `${fakeGdb(f.ws.root)}:${path}`
+    ownEnv()['CHECK_TEST_LIMIT'] = '1'
+    ownEnv()['PATH'] = `${fakeGdb(f.ws.root)}:${path}`
     const tests = await execute('test', { names: ['early', 'hang', 'fine'] }, f.ws.root)
     expect(tests.error?.code).toBe('TESTS_FAILED')
     // The cap names itself and where GUT was, and the file GUT finished keeps its passes.
@@ -256,7 +258,7 @@ inNamespace(
 
 inNamespace('a run that hangs before GUT names a test file says it hung between them', async () => {
   const f = withEngine({ ...gateTests, 'tests/stall_test.gd': 'extends GutTest\n' })
-  process.env['CHECK_TEST_LIMIT'] = '0.3'
+  ownEnv()['CHECK_TEST_LIMIT'] = '0.3'
   const tests = await execute('test', { names: ['stall'] }, f.ws.root)
   expect(tests.error?.message).toContain('between test files')
   expect(readdirSync(join(f.ws.state, 'timeouts'))).toEqual([expect.stringMatching(/^tests-/u)])
@@ -293,7 +295,7 @@ inNamespace(
       'tests/net/fine_test.gd': 'extends GutTest\n',
     })
     const engine = loggedEngine(f.ws.root)
-    process.env['GODOT'] = engine.path
+    ownEnv()['GODOT'] = engine.path
     for (let run = 0; run < 2; run++)
       expect((await execute('test', {}, f.ws.root)).data).toMatchObject(passedTests(1))
     expect(engine.gutRuns()).toHaveLength(2)

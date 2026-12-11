@@ -1,4 +1,3 @@
-import '../../src/registry.ts'
 import { join } from 'node:path'
 
 import { atomicJson, type ToolError } from '@benfeather-skills/engine-runtime'
@@ -6,11 +5,14 @@ import { afterEach, expect, it } from 'vitest'
 
 import { Job } from '../../src/core/jobs.ts'
 import { execute } from '../../src/core/operations.ts'
+import { loadOperations } from '../../src/registry.ts'
 import type { ScenarioRun } from '../../src/scenario/iteration.ts'
 import { judgedPlay, passedRun } from '../../src/scenario/report.ts'
 import { requireVerdict, verdictData, type Run } from '../../src/verdict/verdict.ts'
 import { stepsRun } from '../../src/verify/step-cases.ts'
 import { fixture } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const cleanup: (() => void)[] = []
 afterEach(() => {

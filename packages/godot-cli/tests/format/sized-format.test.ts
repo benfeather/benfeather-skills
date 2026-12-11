@@ -6,8 +6,10 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
-import '../../src/registry.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { useFixtures } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const setup = useFixtures()
 

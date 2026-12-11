@@ -2,7 +2,7 @@
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { ToolError } from '@benfeather-skills/engine-runtime'
+import { ToolError, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 
@@ -59,7 +59,7 @@ function checkout(env: Readonly<Record<string, string>> = {}): { ctx: Context; b
   mkdirSync(bin, { recursive: true })
   const ctx: Context = {
     ws: f.ws,
-    env: { HOME: process.env['HOME'], PATH: bin, GODOT: fakeEngine(f.ws.root), ...env },
+    env: { HOME: ownEnv()['HOME'], PATH: bin, GODOT: fakeEngine(f.ws.root), ...env },
     signal: new AbortController().signal,
   }
   return { ctx, bin }

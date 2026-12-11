@@ -1,12 +1,14 @@
-import '../../src/registry.ts'
 import { renderUsage } from 'citty'
 import { expect, it } from 'vitest'
 import { z } from 'zod'
 
 import { commandTree } from '../../src/core/command.ts'
 import { type Context, operations } from '../../src/core/operations.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { policySteps } from '../../src/verify/policies.ts'
 import { useFixtures, defined } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const fixture = useFixtures()
 

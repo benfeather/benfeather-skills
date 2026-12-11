@@ -2,7 +2,9 @@ import { rmSync } from 'node:fs'
 
 import { afterEach, expect, it } from 'vitest'
 
-import '../../src/scenario/scenarios.ts'
+import { loadOperations } from '../../src/registry.ts'
+
+await loadOperations()
 
 const cleanup: string[] = []
 afterEach(() => {

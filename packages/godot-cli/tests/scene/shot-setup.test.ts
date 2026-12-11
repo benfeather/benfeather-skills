@@ -1,6 +1,7 @@
 import { chmodSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { fakes } from '../support/fakes.ts'
@@ -89,7 +90,7 @@ it('scene shot tells the caller how to move an external setup into the project',
     f.ws.root,
     'scene shot',
     { scene: 'tiny.tscn', setup: join(other.ws.root, 'setup.gd') },
-    { ...process.env },
+    { ...ownEnv() },
   )
   expect(result.error?.code).toBe('PATH_OUTSIDE_WORKSPACE')
   expect(result.error?.message).toContain('--setup=res://.tmp/<dir>/<script>.gd')

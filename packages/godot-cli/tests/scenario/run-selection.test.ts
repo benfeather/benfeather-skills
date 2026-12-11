@@ -1,17 +1,19 @@
 // scenario run --since picks by the change alone: an earlier pass changes what it plays, never what
 // it picks, and the result names each pick's reason and each pass it reused (#300).
-import '../../src/registry.ts'
 import { git } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import { jobRequest } from '../../src/jobs/start.ts'
+import { loadOperations } from '../../src/registry.ts'
 import type { Plan } from '../../src/scenario/plan.ts'
 import { scenarioReuse } from '../../src/scenario/reuse.ts'
 import { scenariosToPlay } from '../../src/scenario/run-selection.ts'
 import { changedPair, sinceInput } from '../support/changed-pair.ts'
 import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
+
+await loadOperations()
 
 const setup = useFixtures()
 

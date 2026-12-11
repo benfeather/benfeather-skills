@@ -10,7 +10,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 
-import { alive, memoryPool, poolStatus } from '@benfeather-skills/engine-runtime'
+import { alive, memoryPool, poolStatus, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { workspace } from '../../src/core/context.ts'
@@ -186,7 +186,7 @@ it("a worktree's editor opens on a private display with ports of its own, and st
  * /usr/bin, with git and sh beside it) gives way to a folder in `into` of links to its other entries.
  */
 function pathWithout(tool: string, into: string): string {
-  return defined(process.env['PATH'])
+  return defined(ownEnv()['PATH'])
     .split(':')
     .map((dir, index) => {
       if (!existsSync(join(dir, tool))) return dir
@@ -351,7 +351,7 @@ it('the Godot server gives up on an offline dev shell after its cap and enters i
   )
   await humanEditor(f, root)
   // The cap is 10 s; a second keeps the test short.
-  const env = f.env({ PATH: `${f.bin}:${process.env['PATH']}`, GODOT_CLI_OFFLINE_SHELL_MS: '1000' })
+  const env = f.env({ PATH: `${f.bin}:${ownEnv()['PATH']}`, GODOT_CLI_OFFLINE_SHELL_MS: '1000' })
   const calls = join(f.dir, 'calls.json')
   writeFileSync(calls, JSON.stringify({ calls: [{ name: 'editor_get_console' }] }))
   const started = Date.now()

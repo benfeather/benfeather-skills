@@ -1,7 +1,7 @@
-import '../../src/registry.ts'
 import { chmodSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { exportPresets } from '../../src/builds/builds.ts'
@@ -9,8 +9,11 @@ import { mark } from '../../src/change/mark.ts'
 import { config, projectConfigSchema } from '../../src/core/config.ts'
 import { workspace } from '../../src/core/context.ts'
 import { execute } from '../../src/core/operations.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { scenarioWorker, type ScenarioWork } from '../../src/scenario/copies.ts'
 import { defined, scratch } from '../support/fixtures.ts'
+
+await loadOperations()
 
 /** Writes `value` to `path` as JSON, making its folder. */
 function writeJson(path: string, value: unknown): void {
@@ -139,7 +142,7 @@ it('scenario supervision preserves per-copy diagnostics on compile failure', asy
     startup: 60,
     render: 'headless',
   }
-  const result = (await scenarioWorker(work, process.env, new AbortController().signal)) as {
+  const result = (await scenarioWorker(work, ownEnv(), new AbortController().signal)) as {
     copies: { ok: boolean; errors: string[] }[]
     error?: string
   }

@@ -1,12 +1,15 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
-import '../../src/registry.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
 import { fixture, inNamespace, restoreEnv } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -16,8 +19,8 @@ afterEach(() => {
 /** A project whose fake engine runs `script`, with the time an engine run on it took. */
 async function runScript(script: string, timeout: number) {
   const f = fixture({ 'project.godot': '[application]\n', [script]: 'extends SceneTree\n' })
-  const before = process.env['GODOT']
-  process.env['GODOT'] = fakeEngine(f.ws.root)
+  const before = ownEnv()['GODOT']
+  ownEnv()['GODOT'] = fakeEngine(f.ws.root)
   cleanup.push(f.close, () => {
     restoreEnv('GODOT', before)
   })

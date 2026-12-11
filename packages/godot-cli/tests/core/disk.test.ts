@@ -1,6 +1,8 @@
 import { existsSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { loadOperations } from '../../src/registry.ts'
+
 // Free disk space: doctor's warning, with what uses it, and the floor runs refuse to start under.
 import { git } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
@@ -8,7 +10,8 @@ import { afterEach, expect, it } from 'vitest'
 import { execute } from '../../src/core/operations.ts'
 import { runDoctor } from '../support/doctor-run.ts'
 import { fixture } from '../support/fixtures.ts'
-import '../../src/registry.ts'
+
+await loadOperations()
 
 const cleanup: (() => void)[] = []
 afterEach(() => {

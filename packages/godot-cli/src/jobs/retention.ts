@@ -10,6 +10,7 @@ import {
   type Workspace,
   listJobs,
   unsettled,
+  ownEnv,
 } from '@benfeather-skills/engine-runtime'
 
 import { config } from '../core/config.ts'
@@ -94,7 +95,7 @@ export function pruneJobs(
   profile = ws,
 ): string[] {
   const policy = config(profile).jobs
-  if (!policy.prune || process.env['GODOT_CLI_KEEP_JOBS'] === '1') return []
+  if (!policy.prune || ownEnv()['GODOT_CLI_KEEP_JOBS'] === '1') return []
   const pinned = pinnedJobs(ws)
   const removed: string[] = []
   const cutoff = Date.now() - policy.adoptedDays * 86_400_000
@@ -207,7 +208,7 @@ const freed = (removed: readonly { readonly bytes: number }[]) =>
  * GODOT_CLI_KEEP_JOBS=1, keeps everything.
  */
 export function pruneStore(ws: Workspace, dryRun: boolean, now = Date.now()): StorePrune {
-  const keepAll = !config(ws).jobs.prune || process.env['GODOT_CLI_KEEP_JOBS'] === '1'
+  const keepAll = !config(ws).jobs.prune || ownEnv()['GODOT_CLI_KEEP_JOBS'] === '1'
   const jobs = keepAll ? { removed: [], keptBytes: 0, all: 0 } : retiredJobs(ws, now)
   const evidence = keepAll ? [] : retiredEvidence(ws, now)
   if (!dryRun) {

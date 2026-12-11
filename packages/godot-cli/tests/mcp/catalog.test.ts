@@ -1,9 +1,11 @@
 // mcp catalog, read from the pinned server without a bridge, and mcp script-write's refusals before one.
-import '../../src/registry.ts'
 import { expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { useFixtures } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const fixture = useFixtures()
 

@@ -1,12 +1,15 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import { serverVersion } from '../../src/mcp/addon.ts'
-import '../../src/registry.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { isolation, onLinux, packageRoot, useFixtures } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const gd = join(packageRoot, 'gd')
 // The toolkit's own value readers, copied from the release matching the pinned MCP server, so
@@ -17,12 +20,12 @@ const toolkit = join(packageRoot, 'tests', 'fixtures', 'godot-mcp-toolkit')
 // so a ShaderMaterial pins nothing and its tests would prove nothing.
 const missing = [
   ...(isolation ? [] : ['a network namespace']),
-  ...[process.env['GODOT'] ?? 'godot', 'Xvfb'].filter((tool) => Bun.which(tool) === null),
+  ...[ownEnv()['GODOT'] ?? 'godot', 'Xvfb'].filter((tool) => Bun.which(tool) === null),
 ]
 const withEngine = onLinux(missing.length === 0, missing.join(', '))
 // The dev shell, where CI's engine-tests job runs, gives them Godot, Xvfb and lavapipe, and CI
 // sets this so a sandbox that loses one fails here rather than skipping them quietly.
-const required = process.env['GODOT_CLI_ENGINE_TESTS'] === 'required'
+const required = ownEnv()['GODOT_CLI_ENGINE_TESTS'] === 'required'
 const fixtures = useFixtures()
 
 // gd/tests runs without the rest of godot_mcp_toolkit: its stubs stand in for the toolkit's classes as

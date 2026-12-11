@@ -3,13 +3,16 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
-import '../../src/scenario/scenarios.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { godotRendered } from '../../src/scenario/godot-rendered.ts'
+import { inNamespace } from '../support/fixtures.ts'
 import { soloCheckout } from '../support/gpu-runs.ts'
 import { heldGrant } from '../support/held-grant.ts'
-import { inNamespace } from '../support/fixtures.ts'
+
+await loadOperations()
 
 it("--headless among Godot's own --godot-args makes the run headless; after Godot's -- it is the script's", () => {
   const drawn = { render: 'gpu' as const, godotArgs: ['--verbose', '--headless'] }
@@ -41,8 +44,8 @@ inNamespace(
         .map((line) => JSON.parse(line) as { name: string; render: string })
       expect(recorded).toEqual([expect.objectContaining({ name: 'drawn', render: 'headless' })])
     } finally {
-      delete process.env['GODOT']
-      delete process.env['GODOT_CLI_VULKAN_GPU']
+      delete ownEnv()['GODOT']
+      delete ownEnv()['GODOT_CLI_VULKAN_GPU']
     }
   },
   60_000,

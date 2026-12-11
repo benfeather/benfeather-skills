@@ -1,4 +1,3 @@
-import '../../src/registry.ts'
 import { readFileSync } from 'node:fs'
 
 import { expect, it } from 'vitest'
@@ -6,8 +5,11 @@ import { z } from 'zod'
 
 import { projectConfigSchema } from '../../src/core/config.ts'
 import { operations } from '../../src/core/operations.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { softwareStallLimits } from '../../src/scenario/software-stall-limits.ts'
 import { defined } from '../support/fixtures.ts'
+
+await loadOperations()
 
 it('the profile schema file is the source schema, and says what the role variable is for', () => {
   const file = JSON.parse(

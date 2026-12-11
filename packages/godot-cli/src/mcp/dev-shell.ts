@@ -1,10 +1,10 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { cleanEnv, ToolError, type Workspace } from '@benfeather-skills/engine-runtime'
+import { cleanEnv, ToolError, type Workspace, ownEnv } from '@benfeather-skills/engine-runtime'
 
-import { editorLspPort } from '../core/editors.ts'
 import { usesNix } from '../core/dev-shell.ts'
+import { editorLspPort } from '../core/editors.ts'
 import { flakeDir, flakeRef } from '../core/flake.ts'
 
 /** A dev shell's environment, or why entering it failed. */
@@ -74,7 +74,7 @@ async function enterShell(ws: Workspace, offline: boolean, capMs: number): Promi
 }
 
 /** How long the offline try may take: 10 s, or GODOT_CLI_OFFLINE_SHELL_MS, which tests shorten. */
-const offlineCapMs = () => Number(process.env['GODOT_CLI_OFFLINE_SHELL_MS'] ?? '') || 10_000
+const offlineCapMs = () => Number(ownEnv()['GODOT_CLI_OFFLINE_SHELL_MS'] ?? '') || 10_000
 
 // Claude Code gives a server 30 s to start. A cold `nix develop` that asks the binary caches can
 // outlast that, so the shell is entered offline first, capped (one try just after boot hung for the

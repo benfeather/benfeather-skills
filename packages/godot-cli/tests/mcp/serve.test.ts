@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { usesNix } from '../../src/core/dev-shell.ts'
@@ -16,11 +17,11 @@ afterEach(() => {
 
 /** Sets environment variables (undefined removes one) until the test ends. */
 function environment(values: Readonly<Record<string, string | undefined>>): void {
-  const saved = Object.fromEntries(Object.keys(values).map((key) => [key, process.env[key]]))
+  const saved = Object.fromEntries(Object.keys(values).map((key) => [key, ownEnv()[key]]))
   const apply = (from: Readonly<Record<string, string | undefined>>) => {
     for (const [key, value] of Object.entries(from))
-      if (value === undefined) delete process.env[key]
-      else process.env[key] = value
+      if (value === undefined) delete ownEnv()[key]
+      else ownEnv()[key] = value
   }
   apply(values)
   cleanup.push(() => {
@@ -67,7 +68,7 @@ it('the Godot server enters the dev shell online when the offline try fails', as
   const fake = fakes()
   cleanup.push(fake.close)
   const { ws, log } = godotCheckout('nix')
-  environment({ PATH: `${fake.bin}:${process.env['PATH']}`, FAKE_NIX_OFFLINE_SLEEP: '0' })
+  environment({ PATH: `${fake.bin}:${ownEnv()['PATH']}`, FAKE_NIX_OFFLINE_SLEEP: '0' })
   await serve('godot', ws)
   expect(log()).toContain('dev shell not ready offline (exit 1); entering it online')
   expect(log()).toContain('dev shell ready online')
@@ -79,7 +80,7 @@ it('the Godot server enters the dev shell offline when it can, keeping an LSP po
   cleanup.push(fake.close)
   const { ws, log } = godotCheckout('nix')
   environment({
-    PATH: `${fake.bin}:${process.env['PATH']}`,
+    PATH: `${fake.bin}:${ownEnv()['PATH']}`,
     FAKE_NIX_OFFLINE_OK: '1',
     GODOT_MCP_LSP_PORT: '6123',
   })
@@ -91,7 +92,7 @@ it('the Godot server fails when the dev shell fails online too', async () => {
   const fake = fakes()
   cleanup.push(fake.close)
   const { ws, log } = godotCheckout('nix')
-  environment({ PATH: `${fake.bin}:${process.env['PATH']}`, FAKE_NIX_FAILS: '1' })
+  environment({ PATH: `${fake.bin}:${ownEnv()['PATH']}`, FAKE_NIX_FAILS: '1' })
   await expect(serve('godot', ws)).rejects.toThrow('Cannot enter the dev shell')
   expect(log()).toContain('no such flake')
 })

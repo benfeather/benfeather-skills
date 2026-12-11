@@ -1,4 +1,3 @@
-import '../../src/registry.ts'
 import { join } from 'node:path'
 
 import { atomicJson, run, type Result } from '@benfeather-skills/engine-runtime'
@@ -7,8 +6,11 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { Job } from '../../src/core/jobs.ts'
 import { execute } from '../../src/core/operations.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { stepsVerdict } from '../../src/verify/step-cases.ts'
 import { cliPath, defined, fixture } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const cleanup: (() => void)[] = []
 afterEach(() => {

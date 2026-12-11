@@ -1,6 +1,8 @@
 import { chmodSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
+
 import { Job } from '../../src/core/jobs.ts'
 import type { Context } from '../../src/core/operations.ts'
 import type { fixture as makeFixture } from './fixtures.ts'
@@ -21,7 +23,7 @@ export function standInEngine(
   const engine = join(f.ws.root, '.tmp/godot')
   f.write('.tmp/godot', `#!/bin/sh\n${script}\n`)
   chmodSync(engine, 0o755)
-  const env = { ...process.env, GODOT: engine }
+  const env = { ...ownEnv(), GODOT: engine }
   const job = new Job(f.ws, 'verify', {})
   const ctx: Context = { ws: f.ws, env, signal: new AbortController().signal, job }
   return { ctx, env, engine, id: job.record.id }

@@ -4,6 +4,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
@@ -179,7 +180,7 @@ export async function relay(argv: readonly string[]): Promise<void> {
     command: request.command,
     args: request.args,
     cwd: request.cwd,
-    env: process.env as Record<string, string>,
+    env: ownEnv() as Record<string, string>,
     stderr: 'inherit',
   })
   const signal = stopOnSignals(() => client.close())

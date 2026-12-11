@@ -1,12 +1,15 @@
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { Job } from '../../src/core/jobs.ts'
 import { execute } from '../../src/core/operations.ts'
 import { importProject, ensureImportCache } from '../../src/engine/godot.ts'
-import '../../src/registry.ts'
 import { classCacheDrift, describeDrift, onlyRemoved } from '../../src/import/class-cache.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { cache, fakeEngine, fakeEditor } from '../support/fake-engine.ts'
 import { defined, fixture, inNamespace, withProcfs } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -87,7 +90,7 @@ withProcfs('a stale class cache fails fast while an editor has the checkout open
   const f = setup({ 'a.gd': 'class_name HivePlanner\n' })
   // Any process whose command line reads as an editor on this checkout counts as one.
   cleanup.push(await fakeEditor(f.ws.root))
-  const ctx = { ws: f.ws, env: process.env, signal: new AbortController().signal }
+  const ctx = { ws: f.ws, env: ownEnv(), signal: new AbortController().signal }
   const error = await ensureImportCache(ctx).catch((e: unknown) => e)
   expect(error).toMatchObject({ code: 'STALE_CLASS_CACHE' })
   expect(String(error)).toContain('HivePlanner')
@@ -99,7 +102,7 @@ withProcfs(
   async () => {
     const f = setup({ 'icon.png.import': 'dest_files=["res://.godot/imported/icon.ctex"]\n' })
     cleanup.push(await fakeEditor(f.ws.root))
-    const ctx = { ws: f.ws, env: process.env, signal: new AbortController().signal }
+    const ctx = { ws: f.ws, env: ownEnv(), signal: new AbortController().signal }
     const error = await importProject(ctx).catch((e: unknown) => e)
     expect(error).toMatchObject({ code: 'EDITOR_IMPORT_PENDING', details: ['icon.png.import'] })
     f.write('.godot/imported/icon.ctex', '')
@@ -117,7 +120,7 @@ inNamespace('a stale class cache is imported before the run and reported', async
   })
   const ctx = {
     ws: f.ws,
-    env: { ...process.env, GODOT: godot, ENGINE_RUNTIME_JOB_DIR: job.directory },
+    env: { ...ownEnv(), GODOT: godot, ENGINE_RUNTIME_JOB_DIR: job.directory },
     signal: new AbortController().signal,
     job,
   }
@@ -129,9 +132,9 @@ inNamespace('a stale class cache is imported before the run and reported', async
 /** A fixture with the stand-in engine as GODOT, for operations that start it. */
 function withEngine(initial: Readonly<Record<string, string>>) {
   const f = setup(initial)
-  process.env['GODOT'] = fakeEngine(f.ws.root)
+  ownEnv()['GODOT'] = fakeEngine(f.ws.root)
   cleanup.push(() => {
-    delete process.env['GODOT']
+    delete ownEnv()['GODOT']
   })
   return f
 }

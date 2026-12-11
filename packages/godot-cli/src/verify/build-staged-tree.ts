@@ -1,7 +1,7 @@
 import { copyFileSync, existsSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-import { cleanEnv, type Workspace } from '@benfeather-skills/engine-runtime'
+import { cleanEnv, type Workspace, ownEnv } from '@benfeather-skills/engine-runtime'
 
 import { type CheckoutTree, checkoutTree } from './checkout-tree.ts'
 import { initStagedRepo } from './init-staged-repo.ts'
@@ -13,7 +13,7 @@ import { stagedGit } from './staged-git.ts'
  * own.
  */
 function commitIndex(ws: Workspace, root: string): string {
-  const hook = process.env['GIT_INDEX_FILE']
+  const hook = ownEnv()['GIT_INDEX_FILE']
   if (hook !== undefined && hook !== '') return resolve(root, hook)
   return stagedGit(
     ws.root,

@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { gpuPool, memoryPool, poolsRoot } from '@benfeather-skills/engine-runtime'
+import { gpuPool, memoryPool, poolsRoot, ownEnv } from '@benfeather-skills/engine-runtime'
 
 /** The shell words that print what the process running them holds of `pool` (see the header). */
 export const heldGrant = (pool: 'gpu' | 'slots' | 'memory', amount = false): string =>
@@ -23,7 +23,7 @@ function readJson(path: string): Record<string, unknown> | undefined {
 
 /** The holder token of `pool`'s grant in the admission the environment names, if any. */
 function grantToken(pool: string): string | undefined {
-  const token = process.env['ENGINE_RUNTIME_ADMISSION'] ?? ''
+  const token = ownEnv()['ENGINE_RUNTIME_ADMISSION'] ?? ''
   if (token === '') return undefined
   const record = readJson(join(poolsRoot(), 'admissions', `${token}.json`))
   const grant = record?.[pool]

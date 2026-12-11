@@ -1,12 +1,14 @@
 // The cases of master's tests/tools/check_links_test.sh, one test each, against check links.
-import '../../src/registry.ts'
 import { join } from 'node:path'
 
 import { expect, it } from 'vitest'
 
 import { checkLinks } from '../../src/checks/links.ts'
 import { execute } from '../../src/core/operations.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { useFixtures } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const setup = useFixtures()
 const lines = (...text: readonly string[]) => `${text.join('\n')}\n`

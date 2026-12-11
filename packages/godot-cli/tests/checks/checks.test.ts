@@ -1,3 +1,4 @@
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { checkLinks } from '../../src/checks/links.ts'
@@ -55,9 +56,9 @@ it('file name rules distinguish docs and tools', () => {
 })
 it('check names fails a misnamed file, and assets audit passes a project with no models', async () => {
   const f = setup({ 'docs/bad_name.md': '# Bad' })
-  const names = await inProcess(f.ws.root, 'check names', {}, process.env)
+  const names = await inProcess(f.ws.root, 'check names', {}, ownEnv())
   expect(names).toMatchObject({ ok: false, error: { code: 'NAMES_FAILED' } })
-  expect(await inProcess(f.ws.root, 'assets audit', {}, process.env)).toMatchObject({ ok: true })
+  expect(await inProcess(f.ws.root, 'assets audit', {}, ownEnv())).toMatchObject({ ok: true })
 })
 it('names GitHub requires (issue and PR templates) pass the naming rule', () => {
   const f = setup({

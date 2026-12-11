@@ -2,16 +2,16 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { git } from '@benfeather-skills/engine-runtime'
+import { git, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
+import { execute } from '../../src/core/operations.ts'
 import {
   bridgeCommand,
   commandDirectory,
   formatterCommand,
   gitCommand,
 } from '../../src/setup/hook-commands.ts'
-import { execute } from '../../src/core/operations.ts'
 import { hook } from '../../src/setup/hooks.ts'
 import { cliPath, fixture, packageRoot, withProcfs } from '../support/fixtures.ts'
 
@@ -23,7 +23,7 @@ afterEach(() => {
 function runHook(kind: string, input: unknown, cwd: string) {
   const proc = Bun.spawnSync(['bun', cliPath, 'hook', kind], {
     cwd,
-    env: process.env,
+    env: ownEnv(),
     stdin: Buffer.from(JSON.stringify(input)),
     stdout: 'pipe',
     stderr: 'pipe',

@@ -7,8 +7,11 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { globals, main, printResult, reportFailure, runHook, runOperation } from '../src/cli.ts'
 import { operations } from '../src/core/operations.ts'
+import { loadOperations } from '../src/registry.ts'
 import { requireSteps, type StepResult } from '../src/verify/step-cases.ts'
 import { cliPath, fixture, defined } from './support/fixtures.ts'
+
+await loadOperations()
 
 const home = process.cwd()
 const fixtures: ReturnType<typeof fixture>[] = []

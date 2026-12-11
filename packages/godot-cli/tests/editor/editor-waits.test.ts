@@ -1,6 +1,6 @@
 // How godot-cli waits on an editor it opened or closes, with the process table stood in for: a new
 // editor that exits before each milestone, one that never registers, and one that survives SIGKILL.
-import { alive, ToolError } from '@benfeather-skills/engine-runtime'
+import { alive, ToolError, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import type { Context } from '../../src/core/operations.ts'
@@ -37,7 +37,7 @@ afterEach(() => {
 /** A checkout no editor has registered for or scanned, and the new editor's launcher. */
 function opening(): { ctx: Context; launcher: ManagedProcess } {
   const f = fixture({ 'project.godot': '[application]\n' })
-  const ctx: Context = { ws: f.ws, env: process.env, signal: new AbortController().signal }
+  const ctx: Context = { ws: f.ws, env: ownEnv(), signal: new AbortController().signal }
   // A pid no process holds, so no signal reaches a real one.
   const gone = Bun.spawnSync(['true']).pid
   const launcher = {

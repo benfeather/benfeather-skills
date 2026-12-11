@@ -1,9 +1,11 @@
 // A scenario run's plan: the recipe with the run's overrides, refused where its peers can't come.
-import '../../src/registry.ts'
 import { expect, it } from 'vitest'
 
 import { execute, z } from '../../src/core/operations.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { useFixtures } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const setup = useFixtures()
 

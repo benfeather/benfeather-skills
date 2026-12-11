@@ -1,10 +1,12 @@
-import '../../src/registry.ts'
-import { ToolError } from '@benfeather-skills/engine-runtime'
+import { ToolError, ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { operations } from '../../src/core/operations.ts'
 import type { Call } from '../../src/mcp/mcp.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { defined, useFixtures } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const setup = useFixtures()
 
@@ -21,7 +23,7 @@ async function refusal(calls: readonly Call[]): Promise<{ code: string; message:
 // No job: a call that passes the catalog check stops at the bridge's job, not at the editor.
 function callWithoutBridge(calls: readonly Call[]): Promise<unknown> {
   return defined(operations.get('mcp call')).handler(
-    { ws: setup().ws, env: process.env, signal: new AbortController().signal },
+    { ws: setup().ws, env: ownEnv(), signal: new AbortController().signal },
     { calls },
   )
 }

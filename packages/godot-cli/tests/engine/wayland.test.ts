@@ -1,18 +1,21 @@
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
-import '../../src/registry.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { isolation, onLinux, useFixtures } from '../support/fixtures.ts'
+
+await loadOperations()
 
 // The real engine on a real headless sway: Godot's Wayland driver opens its window on the private
 // display. It skips where no Godot or sway is on PATH; the dev shell, where CI's engine-tests job
 // runs, gives it both, with lavapipe, and CI sets GODOT_CLI_ENGINE_TESTS so a sandbox that loses one fails here.
 const missing = [
   ...(isolation ? [] : ['a network namespace']),
-  ...[process.env['GODOT'] ?? 'godot', 'sway'].filter((tool) => Bun.which(tool) === null),
+  ...[ownEnv()['GODOT'] ?? 'godot', 'sway'].filter((tool) => Bun.which(tool) === null),
 ]
 const withSway = onLinux(missing.length === 0, missing.join(', '))
-const required = process.env['GODOT_CLI_ENGINE_TESTS'] === 'required'
+const required = ownEnv()['GODOT_CLI_ENGINE_TESTS'] === 'required'
 const fixtures = useFixtures()
 
 // Prints the display server and the window's size once a frame has drawn, then quits.

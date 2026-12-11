@@ -2,6 +2,7 @@
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { withDisplay } from '../../src/engine/private-display.ts'
@@ -27,7 +28,7 @@ function standIn(script: string): Record<string, string | undefined> {
   chmodSync(join(bin, 'Xvfb'), 0o755)
   writeFileSync(join(f.ws.root, '.tmp/lvp.json'), '{}')
   return {
-    PATH: `${bin}:${process.env['PATH'] ?? ''}`,
+    PATH: `${bin}:${ownEnv()['PATH'] ?? ''}`,
     GODOT_CLI_VULKAN_SOFTWARE: join(f.ws.root, '.tmp/lvp.json'),
   }
 }

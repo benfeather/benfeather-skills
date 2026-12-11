@@ -2,7 +2,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { cleanEnv, ToolError, type Workspace } from '@benfeather-skills/engine-runtime'
+import { cleanEnv, ToolError, type Workspace, ownEnv } from '@benfeather-skills/engine-runtime'
 
 import { config } from './config.ts'
 import { flakeDir, flakeRef } from './flake.ts'
@@ -16,7 +16,7 @@ import { onPath } from './on-path.ts'
  */
 export function usesNix(ws: Workspace): boolean {
   const { devShell } = config(ws)
-  if ((process.env['GODOT_CLI_SHELL'] ?? '') !== '' || process.env['GODOT_CLI_NO_NIX'] === '1')
+  if ((ownEnv()['GODOT_CLI_SHELL'] ?? '') !== '' || ownEnv()['GODOT_CLI_NO_NIX'] === '1')
     return false
   if (devShell === 'none') return false
   return devShell === 'nix' || existsSync(join(flakeDir(ws), 'flake.nix'))

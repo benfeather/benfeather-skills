@@ -2,6 +2,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { workspace } from '../../src/core/context.ts'
@@ -24,8 +25,8 @@ const project = (files: Readonly<Record<string, string>> = {}) =>
 
 /** Puts the registry's data directory variable back as it was, deleted when it was unset. */
 function restoreDataHome(value: string | undefined): void {
-  if (value === undefined) delete process.env['XDG_DATA_HOME']
-  else process.env['XDG_DATA_HOME'] = value
+  if (value === undefined) delete ownEnv()['XDG_DATA_HOME']
+  else ownEnv()['XDG_DATA_HOME'] = value
 }
 
 withProcfs(
@@ -71,8 +72,8 @@ withProcfs(
       job.finish('passed', null)
     })
     // The registry lookup reads this process's XDG_DATA_HOME, as the CLI's own environment.
-    const data = process.env['XDG_DATA_HOME']
-    process.env['XDG_DATA_HOME'] = f.env()['XDG_DATA_HOME']
+    const data = ownEnv()['XDG_DATA_HOME']
+    ownEnv()['XDG_DATA_HOME'] = f.env()['XDG_DATA_HOME']
     cleanup.push(() => {
       restoreDataHome(data)
     })

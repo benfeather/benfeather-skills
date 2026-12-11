@@ -1,11 +1,14 @@
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import { renderResult } from '../../src/core/render.ts'
-import '../../src/registry.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
 import { fixture, inNamespace, restoreEnv } from '../support/fixtures.ts'
 import { probeLines, probeLog } from '../support/probe-log.ts'
+
+await loadOperations()
 
 const forward = ['--path', '.', '-s', 'res://prints_log.gd']
 const grip = probeLines.filter((line) => line.startsWith('[FK-grip]'))
@@ -23,8 +26,8 @@ function project(fail = false) {
     'printed.log': probeLog,
     ...(fail ? { fail: '' } : {}),
   })
-  const before = process.env['GODOT']
-  process.env['GODOT'] = fakeEngine(f.ws.root)
+  const before = ownEnv()['GODOT']
+  ownEnv()['GODOT'] = fakeEngine(f.ws.root)
   cleanup.push(f.close, () => {
     restoreEnv('GODOT', before)
   })

@@ -1,13 +1,16 @@
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { beforeAll, describe, expect } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
-import '../../src/registry.ts'
+import { loadOperations } from '../../src/registry.ts'
 import type { BonePoses, ClipsOutcome } from '../../src/scene/rig-text.ts'
 import { isolation, useFixtures, withGodot } from '../support/fixtures.ts'
 
+await loadOperations()
+
 // The real engine runs gd/bone_sampler.gd headless, so this skips where no Godot is on PATH; the
 // dev shell, where CI's engine-tests job runs, gives it one.
-const canRun = isolation && Bun.which(process.env['GODOT'] ?? 'godot') !== null
+const canRun = isolation && Bun.which(ownEnv()['GODOT'] ?? 'godot') !== null
 const fixtures = useFixtures()
 
 // Root > Upper > Lower, each 1 m up its parent's +Y. reach holds Upper turned 90 degrees about Z

@@ -2,7 +2,7 @@
 import { chmodSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git, jobDirectory } from '@benfeather-skills/engine-runtime'
+import { git, jobDirectory, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterAll, expect, it } from 'vitest'
 
 import type { StepResult } from '../../src/verify/step-cases.ts'
@@ -201,8 +201,8 @@ defineVerifyStep({
     )
     chmodSync(join(repo.ws.root, '.tmp/bin/nix'), 0o755)
     const env = {
-      ...process.env,
-      PATH: `${join(repo.ws.root, '.tmp/bin')}:${String(process.env['PATH'])}`,
+      ...ownEnv(),
+      PATH: `${join(repo.ws.root, '.tmp/bin')}:${String(ownEnv()['PATH'])}`,
       GODOT_CLI_NO_NIX: undefined,
       GODOT_CLI_SHELL: undefined,
     }

@@ -1,5 +1,3 @@
-import '../../src/registry.ts'
-import '../../src/extensions/merge/index.ts'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import {
@@ -9,8 +7,12 @@ import {
   type RunOperation,
 } from '../../src/core/command.ts'
 import { type Operation, operations, z } from '../../src/core/operations.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { defined } from '../support/fixtures.ts'
 import { probe } from '../support/probe-operation.ts'
+
+await loadOperations()
+await import('../../src/extensions/merge/index.ts')
 
 afterEach(() => {
   vi.restoreAllMocks()

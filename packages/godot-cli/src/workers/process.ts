@@ -1,4 +1,10 @@
-import { readJson, atomicJson, processIdentity, run } from '@benfeather-skills/engine-runtime'
+import {
+  readJson,
+  atomicJson,
+  processIdentity,
+  run,
+  ownEnv,
+} from '@benfeather-skills/engine-runtime'
 
 import { present } from '../core/narrow.ts'
 
@@ -14,7 +20,7 @@ export async function superviseProcess(requestPath: string, signal: AbortSignal)
   try {
     const result = await run(request.command, {
       cwd: request.cwd,
-      env: process.env,
+      env: ownEnv(),
       signal,
       log: request.log,
       timeoutMs: 2147483647,

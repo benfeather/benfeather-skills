@@ -6,9 +6,11 @@ import { selectByChange, type Targets } from '../../src/change/select.ts'
 import { targets } from '../../src/change/targets.ts'
 import { execute } from '../../src/core/operations.ts'
 import { runTests } from '../../src/game-tests/run-tests.ts'
-import '../../src/registry.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { useFixtures } from '../support/fixtures.ts'
 import { editing, projectTests, type Edit } from './project.ts'
+
+await loadOperations()
 
 const edit = editing(useFixtures())
 

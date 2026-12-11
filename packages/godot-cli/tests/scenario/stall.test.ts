@@ -1,16 +1,17 @@
 import { readFileSync } from 'node:fs'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { scenarioWorker } from '../../src/scenario/copies.ts'
 import { softwareStallLimits } from '../../src/scenario/software-stall-limits.ts'
 import { softwareStall } from '../../src/scenario/stall.ts'
-import { removeWork, work } from '../support/scenario-work.ts'
 import { withXvfb } from '../support/fixtures.ts'
+import { removeWork, work } from '../support/scenario-work.ts'
 
 afterEach(() => {
   removeWork()
-  delete process.env['GODOT_CLI_VULKAN_SOFTWARE']
+  delete ownEnv()['GODOT_CLI_VULKAN_SOFTWARE']
 })
 
 const stalled = readFileSync(
@@ -60,8 +61,8 @@ withXvfb(
       ),
       render: 'software' as const,
     }
-    process.env['GODOT_CLI_VULKAN_SOFTWARE'] = w.executable
-    const result = (await scenarioWorker(w, process.env, new AbortController().signal)) as {
+    ownEnv()['GODOT_CLI_VULKAN_SOFTWARE'] = w.executable
+    const result = (await scenarioWorker(w, ownEnv(), new AbortController().signal)) as {
       copies: { role: string; ok: boolean }[]
       stall?: unknown
     }

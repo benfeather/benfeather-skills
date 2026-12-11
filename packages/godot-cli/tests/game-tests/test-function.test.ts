@@ -1,12 +1,15 @@
 // test --test: one test function, by GUT's -gunit_test_name, on the stand-in engine (fake-engine.ts).
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { parseArguments } from '../../src/core/command.ts'
 import { execute, operations } from '../../src/core/operations.ts'
-import '../../src/registry.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { loggedEngine } from '../support/fake-engine.ts'
 import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
 import { caseNames } from '../support/gut-run.ts'
+
+await loadOperations()
 
 const setup = useFixtures()
 
@@ -23,7 +26,7 @@ function withTests() {
     'tests/fail_test.gd': testFile('test_holds', 'test_breaks'),
   })
   const engine = loggedEngine(f.ws.root)
-  process.env['GODOT'] = engine.path
+  ownEnv()['GODOT'] = engine.path
   return { f, gutRuns: engine.gutRuns }
 }
 

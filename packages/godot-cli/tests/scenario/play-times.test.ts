@@ -3,8 +3,8 @@ import { join } from 'node:path'
 
 import { expect, it, vi } from 'vitest'
 
-import '../../src/registry.ts'
 import { execute } from '../../src/core/operations.ts'
+import { loadOperations } from '../../src/registry.ts'
 import {
   costText,
   playCosts,
@@ -14,6 +14,8 @@ import {
   type PlayTime,
 } from '../../src/scenario/play-times.ts'
 import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const setup = useFixtures()
 

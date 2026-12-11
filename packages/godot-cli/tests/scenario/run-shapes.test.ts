@@ -1,12 +1,14 @@
 // What a scenario run's result says of how it played: its seed, step, clients, shots and memory.
-import '../../src/registry.ts'
 import { chmodSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { afterEach, expect, vi } from 'vitest'
 
 import { execute, z } from '../../src/core/operations.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { inNamespace, useFixtures } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const setup = useFixtures()
 

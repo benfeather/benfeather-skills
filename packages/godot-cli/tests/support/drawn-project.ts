@@ -4,6 +4,7 @@
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach } from 'vitest'
 
 import { fakeEngine } from './fake-engine.ts'
@@ -17,8 +18,8 @@ afterEach(() => {
 /** Sets each variable for the test, restoring it after. */
 export function setEnv(vars: Readonly<Record<string, string>>): void {
   for (const [name, value] of Object.entries(vars)) {
-    const before = process.env[name]
-    process.env[name] = value
+    const before = ownEnv()[name]
+    ownEnv()[name] = value
     cleanup.push(() => {
       restoreEnv(name, before)
     })
@@ -44,7 +45,7 @@ export function drawnProject(): ReturnType<typeof fixture> {
   writeFileSync(join(bin, 'lvp.json'), '{}')
   setEnv({
     GODOT: fakeEngine(f.ws.root),
-    PATH: `${bin}:${process.env['PATH'] ?? ''}`,
+    PATH: `${bin}:${ownEnv()['PATH'] ?? ''}`,
     GODOT_CLI_VULKAN_SOFTWARE: join(bin, 'lvp.json'),
     GODOT_CLI_VULKAN_GPU: join(bin, 'lvp.json'),
   })

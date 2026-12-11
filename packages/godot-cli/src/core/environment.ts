@@ -8,6 +8,7 @@ import {
   type ProcessOptions,
   type ProcessResult,
   type Workspace,
+  ownEnv,
 } from '@benfeather-skills/engine-runtime'
 
 import { config } from './config.ts'
@@ -128,7 +129,7 @@ async function probeVersion(
   for (const timeoutMs of timeoutsMs) {
     const result = await run([executable, '--version'], {
       cwd: ws.root,
-      env: options.env ?? process.env,
+      env: options.env ?? ownEnv(),
       ...(options.signal ? { signal: options.signal } : {}),
       timeoutMs,
     })
@@ -178,7 +179,7 @@ export async function engine(
   const { ws } = ctx
   const profile = config(ws)
   const env = options.env ?? ctx.env
-  const executable = env['GODOT'] ?? process.env['GODOT'] ?? profile.engine.executable
+  const executable = env['GODOT'] ?? ownEnv()['GODOT'] ?? profile.engine.executable
   await checkEngine(ws, executable, { env, signal: ctx.signal })
   const command = [executable, ...engineLogArgs(ws, options.log), ...args]
   const claim = godotArgs(args).headless ? 'headless' : 'drawn'

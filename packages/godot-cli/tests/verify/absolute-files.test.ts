@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 
-import { git } from '@benfeather-skills/engine-runtime'
+import { git, ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { useFixtures } from '../support/fixtures.ts'
@@ -20,7 +20,7 @@ it("a staged gate given a file by its checkout path judges the tree's copy of it
     f.ws.root,
     'verify',
     { staged: true, noGodot: true, files },
-    process.env,
+    ownEnv(),
   )
   expect(result.ok).toBe(false)
   expect(JSON.stringify(result)).toContain('missing.md')

@@ -22,6 +22,7 @@ import {
   takeLock,
   ToolError,
   type LockOwner,
+  ownEnv,
 } from '@benfeather-skills/engine-runtime'
 
 import { stateFolder } from './context.ts'
@@ -94,7 +95,7 @@ const takeBackWaitMs = 30 * 60_000
  * memory, which wait for nothing.
  */
 function inherited(directory: string): { handedOver: boolean; inClaim: boolean } {
-  const enclosing = enclosingAdmission({ env: process.env, machine: localMachine() })
+  const enclosing = enclosingAdmission({ env: ownEnv(), machine: localMachine() })
   if (enclosing === undefined) return { handedOver: false, inClaim: false }
   const own = join(stateFolder(enclosing.checkout), 'locks', 'workspace')
   return { handedOver: enclosing.lease && own === resolve(directory), inClaim: enclosing.engines }

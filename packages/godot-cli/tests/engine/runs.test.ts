@@ -1,10 +1,13 @@
-import '../../src/registry.ts'
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
 import { fixture, inNamespace, restoreEnv } from '../support/fixtures.ts'
 import { heldGrant } from '../support/held-grant.ts'
+
+await loadOperations()
 
 const fixtures: ReturnType<typeof fixture>[] = []
 afterEach(() => {
@@ -32,8 +35,8 @@ inNamespace(
       'sweep_error.gd': 'extends SceneTree\n',
     })
     fixtures.push(f)
-    const before = process.env['GODOT']
-    process.env['GODOT'] = fakeEngine(f.ws.root)
+    const before = ownEnv()['GODOT']
+    ownEnv()['GODOT'] = fakeEngine(f.ws.root)
     try {
       const started = Date.now()
       const input = {
@@ -69,8 +72,8 @@ inNamespace(
       'sweep_quiet.gd': 'extends SceneTree\n',
     })
     fixtures.push(f)
-    const before = process.env['GODOT']
-    process.env['GODOT'] = fakeEngine(f.ws.root)
+    const before = ownEnv()['GODOT']
+    ownEnv()['GODOT'] = fakeEngine(f.ws.root)
     try {
       const input = { first: 0, count: 4, shards: 2, script: 'sweep_quiet.gd' }
       const { error } = await execute('seed sweep', input, f.ws.root)

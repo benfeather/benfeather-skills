@@ -1,15 +1,18 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import type { Context } from '../../src/core/operations.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { copyCommand } from '../../src/scenario/copies.ts'
 import { runRender } from '../../src/scenario/plan.ts'
 import { recordVideo, sheetMoments, videoMarks, videoOutput } from '../../src/scenario/video.ts'
-import '../../src/scenario/scenarios.ts'
 import { defined, fixture, isolation, onLinux, scratch } from '../support/fixtures.ts'
 import { removeWork, work } from '../support/scenario-work.ts'
+
+await loadOperations()
 
 const cleanup: string[] = []
 afterEach(() => {
@@ -173,14 +176,14 @@ echo "Scenario: 1 checks, 0 failures"
 `,
   )
   chmodSync(engine, 0o755)
-  process.env['GODOT'] = engine
-  process.env['GODOT_CLI_VULKAN_SOFTWARE'] = join(f.ws.root, '.tmp/lvp.json')
+  ownEnv()['GODOT'] = engine
+  ownEnv()['GODOT_CLI_VULKAN_SOFTWARE'] = join(f.ws.root, '.tmp/lvp.json')
   // Room for every copy's drawn claim on any machine.
-  process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '64'
+  ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '64'
   const restore = () => {
-    delete process.env['GODOT']
-    delete process.env['GODOT_CLI_VULKAN_SOFTWARE']
-    delete process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB']
+    delete ownEnv()['GODOT']
+    delete ownEnv()['GODOT_CLI_VULKAN_SOFTWARE']
+    delete ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB']
   }
   return { f, restore }
 }

@@ -5,10 +5,12 @@ import { join } from 'node:path'
 import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
-import '../../src/image/crop-operation.ts'
 import { execute } from '../../src/core/operations.ts'
 import { writePpm } from '../../src/image/raster.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { useFixtures } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const setup = useFixtures()
 const magick = Bun.which('magick') !== null

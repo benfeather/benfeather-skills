@@ -4,18 +4,18 @@
 import { existsSync, rmSync, statSync, utimesSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
-import { type Workspace } from '@benfeather-skills/engine-runtime'
+import { type Workspace, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { Job } from '../../src/core/jobs.ts'
 import { engineProject, ensureImportCache } from '../../src/engine/godot.ts'
-import '../../src/registry.ts'
 import {
   cacheOriginPath,
   importReadiness,
   recordCacheOrigin,
   staleImports,
 } from '../../src/import/state.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { cache, fakeEditor, fakeEngine } from '../support/fake-engine.ts'
 import { fixture, inNamespace, withProcfs } from '../support/fixtures.ts'
 import {
@@ -26,6 +26,8 @@ import {
   md5Entry,
   type Asset,
 } from '../support/import-fixture.ts'
+
+await loadOperations()
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -197,7 +199,7 @@ withProcfs('stale assets fail fast, naming them, while an editor owns the cache'
   const f = checkoutImporting(hornet)
   f.write('hornet.glb', 'hornet v2')
   cleanup.push(await fakeEditor(f.ws.root))
-  const ctx = { ws: f.ws, env: process.env, signal: new AbortController().signal }
+  const ctx = { ws: f.ws, env: ownEnv(), signal: new AbortController().signal }
   const error = await ensureImportCache(ctx).catch((e: unknown) => e)
   expect(error).toMatchObject({ code: 'STALE_IMPORTS' })
   expect(String(error)).toContain('hornet.glb')
@@ -212,7 +214,7 @@ function runContext(ws: Workspace) {
   })
   return {
     ws,
-    env: { ...process.env, GODOT: fakeEngine(ws.root), ENGINE_RUNTIME_JOB_DIR: job.directory },
+    env: { ...ownEnv(), GODOT: fakeEngine(ws.root), ENGINE_RUNTIME_JOB_DIR: job.directory },
     signal: new AbortController().signal,
     job,
   }

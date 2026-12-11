@@ -12,7 +12,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 
-import { cleanEnv, type Result } from '@benfeather-skills/engine-runtime'
+import { cleanEnv, type Result, ownEnv } from '@benfeather-skills/engine-runtime'
 
 import { checkoutEditors } from '../../src/core/editors.ts'
 import { cliPath, scratch } from './fixtures.ts'
@@ -179,7 +179,7 @@ export function fakes(): Fakes {
         FAKE_GODOT_LOG: f.godotLog,
         FAKE_MCP_LOG: f.mcpLog,
         GODOT_CLI_VULKAN_SOFTWARE: join(dir, 'lvp_icd.json'),
-        PATH: `${join(dir, 'xbin')}:${process.env['PATH'] ?? ''}`,
+        PATH: `${join(dir, 'xbin')}:${ownEnv()['PATH'] ?? ''}`,
       })
       delete env['IN_NIX_SHELL']
       delete env['GODOT_CLI_SHELL']

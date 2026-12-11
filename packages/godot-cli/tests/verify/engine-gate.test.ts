@@ -1,12 +1,14 @@
 // A gate that runs Godot: its engine steps after the import cache, and the scenarios it names.
-import '../../src/registry.ts'
 import { chmodSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { afterEach, expect, vi } from 'vitest'
 
 import { execute, z } from '../../src/core/operations.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { inNamespace, useFixtures } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const setup = useFixtures()
 

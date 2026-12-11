@@ -1,9 +1,14 @@
-import { parseSlotWait, slotWaitVariable, type Workspace } from '@benfeather-skills/engine-runtime'
+import {
+  parseSlotWait,
+  slotWaitVariable,
+  type Workspace,
+  ownEnv,
+} from '@benfeather-skills/engine-runtime'
 
 import type { HeldLease } from './checkout-lease.ts'
+import { devEnvironment } from './dev-shell.ts'
 import { withTurn } from './engine-admission.ts'
 import { assertRoom } from './engine-limits.ts'
-import { devEnvironment } from './dev-shell.ts'
 import { type Job } from './jobs.ts'
 import type { Context, Operation } from './operations.ts'
 
@@ -23,7 +28,7 @@ async function operationContext(
     waitMs,
   }: Readonly<{ dev: boolean; checkout: HeldLease | undefined; waitMs: number }>,
 ): Promise<Context> {
-  const env = dev ? await devEnvironment(ws) : process.env
+  const env = dev ? await devEnvironment(ws) : ownEnv()
   const outer = parseSlotWait(env[slotWaitVariable])
   const slotWait = String((Number.isFinite(waitMs) ? (outer ?? waitMs) : waitMs) / 1000)
   return {

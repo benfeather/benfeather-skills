@@ -3,6 +3,7 @@
 import { chmodSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { Job } from '../../../src/core/jobs.ts'
@@ -118,7 +119,7 @@ it("a run merge starts reads the worktree's .env over the merge's own environmen
   chmodSync(self, 0o755)
   const ctx: Context = {
     ws: f.ws,
-    env: { ...process.env, GODOT_CLI_SELF: self, CHECK_TEST_LIMIT: '999', GAME_FLAG: 'on' },
+    env: { ...ownEnv(), GODOT_CLI_SELF: self, CHECK_TEST_LIMIT: '999', GAME_FLAG: 'on' },
     signal: new AbortController().signal,
     job: new Job(f.ws, 'merge', {}),
   }
@@ -145,7 +146,7 @@ it("a .env file Bun doesn't load for the run's NODE_ENV leaves the merge's own v
   chmodSync(self, 0o755)
   const ctx: Context = {
     ws: f.ws,
-    env: { ...process.env, GODOT_CLI_SELF: self, CHECK_TEST_LIMIT: '999', NODE_ENV: 'development' },
+    env: { ...ownEnv(), GODOT_CLI_SELF: self, CHECK_TEST_LIMIT: '999', NODE_ENV: 'development' },
     signal: new AbortController().signal,
     job: new Job(f.ws, 'merge', {}),
   }
@@ -173,7 +174,7 @@ async function standIn(
   chmodSync(self, 0o755)
   const ctx: Context = {
     ws: f.ws,
-    env: { ...process.env, GODOT_CLI_SELF: self },
+    env: { ...ownEnv(), GODOT_CLI_SELF: self },
     signal: new AbortController().signal,
     job: new Job(f.ws, 'merge', {}),
   }
@@ -218,7 +219,7 @@ it('with no stand-in named, merge runs this godot-cli itself', async () => {
   const f = fixture({ 'project.godot': '[application]\n' })
   const ctx: Context = {
     ws: f.ws,
-    env: { ...process.env, GODOT_CLI_SELF: '' },
+    env: { ...ownEnv(), GODOT_CLI_SELF: '' },
     signal: new AbortController().signal,
     job: new Job(f.ws, 'merge', {}),
   }

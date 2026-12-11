@@ -5,10 +5,12 @@ import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
-import '../../src/registry.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { recipeLine } from '../../src/scenario/list.ts'
 import { lateJoinerRisk, lateMarkerMissed } from '../../src/scenario/recipes.ts'
 import { removeWork, work } from '../support/scenario-work.ts'
+
+await loadOperations()
 
 afterEach(() => {
   removeWork()

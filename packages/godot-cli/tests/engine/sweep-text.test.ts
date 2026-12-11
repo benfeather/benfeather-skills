@@ -1,9 +1,11 @@
 // What seed sweep prints of a sweep that stood: its tally, then each shard's log and summaries.
-import '../../src/registry.ts'
 import { expect, it } from 'vitest'
 
 import { operations } from '../../src/core/operations.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { defined } from '../support/fixtures.ts'
+
+await loadOperations()
 
 it("a sweep's text names each shard's log, or none, and the summaries it logged", () => {
   const text = defined(operations.get('seed sweep')?.text)

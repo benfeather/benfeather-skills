@@ -4,8 +4,10 @@ import { join } from 'node:path'
 import { expect } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
-import '../../src/registry.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { defined, packageRoot, useFixtures, withGodot } from '../support/fixtures.ts'
+
+await loadOperations()
 
 // The real engine runs gd/shot_camera.gd headless, so this skips where no Godot is on PATH; the
 // dev shell, where CI's engine-tests job runs, gives it one.

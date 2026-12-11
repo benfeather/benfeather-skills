@@ -4,11 +4,13 @@ import { join } from 'node:path'
 
 import { expect, it } from 'vitest'
 
-import '../../src/image/numbers.ts'
 import { execute } from '../../src/core/operations.ts'
 import { renderResult } from '../../src/core/render.ts'
 import { readPpm, writePpm } from '../../src/image/raster.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { useFixtures } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const setup = useFixtures()
 const magick = Bun.which('magick') !== null

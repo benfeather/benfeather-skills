@@ -19,6 +19,7 @@ import {
   type Pool,
   ToolError,
   type Workspace,
+  ownEnv,
 } from '@benfeather-skills/engine-runtime'
 
 import { config, defaultHeadlessClaimGB, defaultMemoryFloorGB, defaultMemoryGB } from './config.ts'
@@ -34,7 +35,7 @@ export function godotPool(ws: Workspace): Pool {
  * (a scenario recipe's memoryGB), else engine.memoryGB.
  */
 function memorySetting(ws: Workspace, own?: number): { gb: number; source: string } {
-  const forced = process.env['GODOT_CLI_MEMORY_GB'] ?? ''
+  const forced = ownEnv()['GODOT_CLI_MEMORY_GB'] ?? ''
   if (forced !== '' && Number.isFinite(Number(forced)) && Number(forced) >= 0)
     return { gb: Number(forced), source: 'GODOT_CLI_MEMORY_GB' }
   if (own !== undefined) return { gb: own, source: "the recipe's memoryGB" }
@@ -43,7 +44,7 @@ function memorySetting(ws: Workspace, own?: number): { gb: number; source: strin
 
 /** The memory floor in GB and where it came from: GODOT_CLI_MEMORY_FLOOR_GB or engine.memoryFloorGB. */
 function memoryFloorSetting(ws: Workspace): { gb: number; source: string } {
-  const forced = process.env['GODOT_CLI_MEMORY_FLOOR_GB'] ?? ''
+  const forced = ownEnv()['GODOT_CLI_MEMORY_FLOOR_GB'] ?? ''
   if (forced !== '' && Number.isFinite(Number(forced)) && Number(forced) >= 0)
     return { gb: Number(forced), source: 'GODOT_CLI_MEMORY_FLOOR_GB in the environment' }
   return { gb: config(ws).engine.memoryFloorGB, source: 'engine.memoryFloorGB in godot-cli.json' }

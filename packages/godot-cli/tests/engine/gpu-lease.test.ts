@@ -7,6 +7,7 @@ import {
   type Admission,
   type Render,
   type Workspace,
+  ownEnv,
 } from '@benfeather-skills/engine-runtime'
 import { fakeMachine } from '@benfeather-skills/engine-runtime/testing'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -51,7 +52,7 @@ it('a GPU run waits while another repository’s job draws on the card, says whi
   const other = setup()
   const job = new Job(other.ws, 'scenario run', {})
   const said = vi.spyOn(console, 'error').mockImplementation(() => {})
-  const env = { ...process.env, ENGINE_RUNTIME_JOB_DIR: job.directory }
+  const env = { ...ownEnv(), ENGINE_RUNTIME_JOB_DIR: job.directory }
   const holder = await holdAdmission(other.ws, {
     operation: 'scenario run',
     render: 'gpu',

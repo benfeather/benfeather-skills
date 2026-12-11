@@ -1,14 +1,13 @@
 #!/usr/bin/env bun
-import './registry.ts'
 import { readFileSync } from 'node:fs'
 
-import { renderUsage } from 'citty'
 import {
   inCommitHook,
   type Result,
   runCancellation,
   ToolError,
 } from '@benfeather-skills/engine-runtime'
+import { renderUsage } from 'citty'
 
 import { commandTree, parseArguments, runCommandLine, schemaText } from './core/command.ts'
 import { workspace } from './core/context.ts'
@@ -17,6 +16,7 @@ import { loadExtensions } from './core/extensions.ts'
 import { present } from './core/narrow.ts'
 import { execute, operations, type Operation } from './core/operations.ts'
 import { failedCases, isSteps, jobLine, passedJob, renderResult, stepNotes } from './core/render.ts'
+import { loadOperations } from './registry.ts'
 
 /** The command line's global flags, and the arguments left once they are taken out. */
 export interface Globals {
@@ -158,6 +158,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     process.exitCode = selftest(flags.args.slice(1), flags.json, ownMachine())
     return
   }
+  await loadOperations()
   // Verify has a built-in schema and execute selects the tree its extensions come from.
   if (first !== 'verify') await loadExtensions(workspace())
   if (first === undefined || first === 'help' || first === '--help') await printHelp(flags.json)

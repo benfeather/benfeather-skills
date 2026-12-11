@@ -11,7 +11,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { cleanEnv, git } from '@benfeather-skills/engine-runtime'
+import { cleanEnv, git, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterAll, expect, it } from 'vitest'
 
 import { cliPath, fixture, useFixtures } from '../support/fixtures.ts'
@@ -38,7 +38,7 @@ afterAll(() => installer?.close())
 function install(root: string, env: Readonly<Record<string, string | undefined>> = {}) {
   const proc = Bun.spawnSync(['bun', cliPath, '--json', 'hooks', 'install'], {
     cwd: root,
-    env: { ...process.env, CLAUDE_CODE_REMOTE: undefined, ...env },
+    env: { ...ownEnv(), CLAUDE_CODE_REMOTE: undefined, ...env },
     stdout: 'pipe',
   })
   return JSON.parse(proc.stdout.toString()) as { ok: boolean; data: Record<string, unknown> }
@@ -187,7 +187,7 @@ function mergeIncoming(doc: string) {
     env: {
       ...cleanEnv(),
       GODOT_CLI_TEST_CLI: cliPath,
-      PATH: [bin, process.env['PATH']].join(':'),
+      PATH: [bin, ownEnv()['PATH']].join(':'),
     },
     stdout: 'pipe',
     stderr: 'pipe',

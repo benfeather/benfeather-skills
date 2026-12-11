@@ -4,9 +4,11 @@ import { join } from 'node:path'
 
 import { expect, vi } from 'vitest'
 
-import '../../src/registry.ts'
 import { execute } from '../../src/core/operations.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { inNamespace, useFixtures } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const setup = useFixtures()
 

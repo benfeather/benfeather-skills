@@ -1,9 +1,11 @@
 // What scenario run refuses before it plays: no scenarios set up, the runner as a driver, one crowded --alone.
-import '../../src/registry.ts'
 import { expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { useFixtures } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const setup = useFixtures()
 

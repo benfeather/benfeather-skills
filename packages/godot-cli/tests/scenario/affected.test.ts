@@ -1,12 +1,14 @@
-import '../../src/registry.ts'
 import { git } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import { renderResult } from '../../src/core/render.ts'
 import { chooseScenarios } from '../../src/extensions/merge/merge-scenarios.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { affectedScenarios } from '../../src/scenario/affected-scenarios.ts'
 import { useFixtures } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const setup = useFixtures()
 const recipe = { args: [], alone: false, early: 0, late: null, lateWait: 1 }

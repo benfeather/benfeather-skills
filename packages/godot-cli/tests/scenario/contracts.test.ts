@@ -1,14 +1,16 @@
-import '../../src/registry.ts'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git } from '@benfeather-skills/engine-runtime'
+import { git, ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { resolveRecipe } from '../../src/scenario/recipes.ts'
 import { analyzeCopy } from '../../src/scenario/verdict.ts'
 import { useFixtures } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const setup = useFixtures()
 
@@ -18,7 +20,7 @@ it('scenarios are registered data, and helpers cannot be run accidentally', () =
     'tests/scenarios/helper.gd': 'extends RefCounted\n',
   })
   expect(() =>
-    resolveRecipe({ ws: f.ws, env: process.env, signal: new AbortController().signal }, 'helper'),
+    resolveRecipe({ ws: f.ws, env: ownEnv(), signal: new AbortController().signal }, 'helper'),
   ).toThrow('not a registered scenario')
 })
 it('passing assertions followed by a shutdown error fail the scenario', () => {
@@ -164,7 +166,7 @@ it('scenario register fills the fields a recipe leaves out as a driver path play
     'tests/scenarios/example.gd': 'extends Node\n',
     'tests/scenarios/recipes.json': '{}\n',
   })
-  const ctx = { ws: f.ws, env: process.env, signal: new AbortController().signal }
+  const ctx = { ws: f.ws, env: ownEnv(), signal: new AbortController().signal }
   const { adHoc: _, args: __, ...unregistered } = resolveRecipe(ctx, 'tests/scenarios/example.gd')
   const recipe = { script: 'tests/scenarios/example.gd', args: [], alone: false }
   const result = await execute('scenario register', { name: 'example', recipe }, f.ws.root)

@@ -1,10 +1,12 @@
-import '../../src/registry.ts'
 import { ToolError } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { parseArguments } from '../../src/core/command.ts'
 import { operations } from '../../src/core/operations.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { defined } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const sheet = defined(operations.get('image sheet'))
 

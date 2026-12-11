@@ -7,6 +7,7 @@ import {
   poolStatus,
   type Machine,
   type MemoryMachine,
+  ownEnv,
 } from '@benfeather-skills/engine-runtime'
 import { fakeMachine } from '@benfeather-skills/engine-runtime/testing'
 import { afterEach, beforeEach, expect, it } from 'vitest'
@@ -21,14 +22,14 @@ let project: ReturnType<typeof fixture>
 let floorBefore: string | undefined
 beforeEach(() => {
   project = fixture()
-  floorBefore = process.env['GODOT_CLI_MEMORY_FLOOR_GB']
-  process.env['GODOT_CLI_MEMORY_FLOOR_GB'] = '4'
-  process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '64'
+  floorBefore = ownEnv()['GODOT_CLI_MEMORY_FLOOR_GB']
+  ownEnv()['GODOT_CLI_MEMORY_FLOOR_GB'] = '4'
+  ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '64'
 })
 afterEach(() => {
-  delete process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB']
-  if (floorBefore === undefined) delete process.env['GODOT_CLI_MEMORY_FLOOR_GB']
-  else process.env['GODOT_CLI_MEMORY_FLOOR_GB'] = floorBefore
+  delete ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB']
+  if (floorBefore === undefined) delete ownEnv()['GODOT_CLI_MEMORY_FLOOR_GB']
+  else ownEnv()['GODOT_CLI_MEMORY_FLOOR_GB'] = floorBefore
   project.close()
 })
 
@@ -86,12 +87,12 @@ it("a launch that queues for its memory claim counts that wait in its admission'
   const pool = memoryPool()
   const whole = { claimBytes: pool.size, limitBytes: pool.size, setting: 'engine.memoryGB' }
   // The holder's own launch reads this machine's memory, not the scripted one: no floor for it
-  process.env['GODOT_CLI_MEMORY_FLOOR_GB'] = '0'
+  ownEnv()['GODOT_CLI_MEMORY_FLOOR_GB'] = '0'
   const holder = await holdAdmission(project.ws, {
     operation: 'scenario run',
     engines: [{ render: 'headless', memory: whole }],
   })
-  process.env['GODOT_CLI_MEMORY_FLOOR_GB'] = '4'
+  ownEnv()['GODOT_CLI_MEMORY_FLOOR_GB'] = '4'
   const { machine } = scriptedMachine([8])
   const launch = launchOn(machine, (waitedMs) => Promise.resolve(waitedMs))
   await poll(() => poolStatus(memoryPool()).waiting.length > 0, 5000)

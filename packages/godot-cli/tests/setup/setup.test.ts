@@ -1,27 +1,30 @@
-import '../../src/registry.ts'
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
 import { fakes } from '../support/fakes.ts'
 import { defined, fixture, inNamespace } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 
+await loadOperations()
+
 const fixtures: { close: () => void }[] = []
 // Bun's vitest shim stubs no environment, so the cloud session's variable is set here and put back.
-const remote = process.env['CLAUDE_CODE_REMOTE']
+const remote = ownEnv()['CLAUDE_CODE_REMOTE']
 afterEach(() => {
-  if (remote === undefined) delete process.env['CLAUDE_CODE_REMOTE']
-  else process.env['CLAUDE_CODE_REMOTE'] = remote
+  if (remote === undefined) delete ownEnv()['CLAUDE_CODE_REMOTE']
+  else ownEnv()['CLAUDE_CODE_REMOTE'] = remote
   for (const f of fixtures.splice(0)) f.close()
 })
 
 // A checkout outside a cloud session, with the given pre-commit hook if any.
 function repo(hook?: string): string {
-  process.env['CLAUDE_CODE_REMOTE'] = ''
+  ownEnv()['CLAUDE_CODE_REMOTE'] = ''
   const f = fixture()
   fixtures.push(f)
   if (hook !== undefined) {
@@ -54,7 +57,7 @@ it("hooks install keeps another installer's hook that runs the gate, without a w
 
 it('hooks install leaves a cloud session alone: the gate runs where its branch lands', async () => {
   const root = repo()
-  process.env['CLAUDE_CODE_REMOTE'] = 'true'
+  ownEnv()['CLAUDE_CODE_REMOTE'] = 'true'
   expect((await execute('hooks install', {}, root)).data).toEqual({
     installed: false,
     reason: 'Cloud session: the gate runs where its branch lands.',

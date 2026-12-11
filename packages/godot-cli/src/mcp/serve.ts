@@ -3,12 +3,12 @@ import { appendFileSync, existsSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 
-import { ToolError, type Workspace, stopGroup } from '@benfeather-skills/engine-runtime'
+import { ToolError, type Workspace, stopGroup, ownEnv } from '@benfeather-skills/engine-runtime'
 
 import { config, dependencyFile } from '../core/config.ts'
 import { workspace } from '../core/context.ts'
-import { godotServerEnvironment } from './dev-shell.ts'
 import { errorMessage } from '../core/error-message.ts'
+import { godotServerEnvironment } from './dev-shell.ts'
 
 /** Forwards termination to a server's process group and resolves with its exit code. */
 async function supervise(child: ChildProcess): Promise<number> {
@@ -49,7 +49,7 @@ export const serverEntry = (env: Readonly<Record<string, string | undefined>>): 
 /** Starts the pinned Godot MCP server in the dev shell and resolves with its exit code. */
 async function runGodotServer(ws: Workspace, note: (line: string) => void): Promise<number> {
   const env = await godotServerEnvironment(ws, note)
-  const server = serverEntry(process.env)
+  const server = serverEntry(ownEnv())
   if (!existsSync(server))
     throw new ToolError(
       'MCP_SERVER_MISSING',

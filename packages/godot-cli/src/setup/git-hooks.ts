@@ -4,6 +4,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'n
 import { join } from 'node:path'
 
 import type { Workspace } from '@benfeather-skills/engine-runtime'
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 
 import { subfolderRefusal } from '../core/context.ts'
 import { define, z } from '../core/operations.ts'
@@ -59,7 +60,7 @@ function installHook(path: string) {
 
 function installHooks(ws: Workspace): unknown {
   if (ws.gitRoot === null) return { installed: false, reason: 'Project has no Git repository.' }
-  if (process.env['CLAUDE_CODE_REMOTE'] === 'true')
+  if (ownEnv()['CLAUDE_CODE_REMOTE'] === 'true')
     return { installed: false, reason: 'Cloud session: the gate runs where its branch lands.' }
   const hooks = join(ws.commonDir, 'hooks')
   mkdirSync(hooks, { recursive: true })

@@ -1,5 +1,4 @@
 // A failed job cited as evidence: pinned only when the caller accepts it, and named by its failures.
-import '../../src/registry.ts'
 import { rmSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -9,7 +8,10 @@ import { expect, it } from 'vitest'
 import { Job } from '../../src/core/jobs.ts'
 import { define, execute, z } from '../../src/core/operations.ts'
 import { failedChecks, pinEvidence } from '../../src/jobs/job-evidence.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { useFixtures } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const setup = useFixtures()
 

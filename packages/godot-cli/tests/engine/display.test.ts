@@ -19,6 +19,7 @@ import { afterEach, expect, it } from 'vitest'
 import { withDisplay } from '../../src/engine/private-display.ts'
 import { vulkanDriver } from '../../src/engine/visuals.ts'
 import { withGnuRm } from '../support/fixtures.ts'
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 
 const cleanup: string[] = []
 afterEach(() => {
@@ -33,7 +34,7 @@ function standIn(script: string, program = 'Xvfb'): Record<string, string | unde
   chmodSync(join(dir, 'bin', program), 0o755)
   writeFileSync(join(dir, 'lvp.json'), '{}')
   return {
-    PATH: `${join(dir, 'bin')}:${process.env['PATH']}`,
+    PATH: `${join(dir, 'bin')}:${ownEnv()['PATH']}`,
     GODOT_CLI_VULKAN_SOFTWARE: join(dir, 'lvp.json'),
   }
 }

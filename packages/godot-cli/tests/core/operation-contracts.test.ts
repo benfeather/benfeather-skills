@@ -1,7 +1,6 @@
-import '../../src/registry.ts'
 import { join } from 'node:path'
 
-import { git } from '@benfeather-skills/engine-runtime'
+import { git, ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 import { z } from 'zod'
 
@@ -9,8 +8,11 @@ import { parseArguments } from '../../src/core/command.ts'
 import { versionAtLeast } from '../../src/core/environment.ts'
 import { execute, operations } from '../../src/core/operations.ts'
 import { jobRequest } from '../../src/jobs/start.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { runDoctor } from '../support/doctor-run.ts'
 import { cliPath, useFixtures, defined } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const setup = useFixtures()
 
@@ -205,7 +207,7 @@ it('CLI preserves repeated arrays, literal negative flags, explicit false and sc
 async function cliOutput(cwd: string, args: readonly string[]): Promise<string> {
   const child = Bun.spawn([process.execPath, cliPath, ...args], {
     cwd,
-    env: process.env,
+    env: ownEnv(),
     stdout: 'pipe',
     stderr: 'pipe',
   })
@@ -233,7 +235,7 @@ it('citty runs an operation with --json', async () => {
   const f = setup({ 'note.md': '# Example\n' })
   const child = Bun.spawn([process.execPath, cliPath, 'format', 'note.md', '--check', '--json'], {
     cwd: f.ws.root,
-    env: process.env,
+    env: ownEnv(),
     stdout: 'pipe',
     stderr: 'pipe',
   })
@@ -266,7 +268,7 @@ it('CLI JSON errors remain valid JSON with a nonzero exit status', async () => {
   const f = setup()
   const child = Bun.spawn([process.execPath, cliPath, 'scenario', 'run', 'x', '--typo', '--json'], {
     cwd: f.ws.root,
-    env: process.env,
+    env: ownEnv(),
     stdout: 'pipe',
     stderr: 'pipe',
   })

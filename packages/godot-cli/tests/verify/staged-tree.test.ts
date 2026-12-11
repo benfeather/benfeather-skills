@@ -11,7 +11,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 
-import { git, ToolError } from '@benfeather-skills/engine-runtime'
+import { git, ToolError, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { changeSet } from '../../src/change/change-set.ts'
@@ -39,7 +39,7 @@ async function gate(staged: string, unstaged: string) {
   f.write('README.md', staged)
   git(f.ws.root, ['add', 'README.md'])
   f.write('README.md', unstaged)
-  const result = await inProcess(f.ws.root, 'verify', { staged: true }, process.env)
+  const result = await inProcess(f.ws.root, 'verify', { staged: true }, ownEnv())
   return { result, after: readFileSync(join(f.ws.root, 'README.md'), 'utf8') }
 }
 
@@ -72,7 +72,7 @@ it('pass recording and reuse leave the real index and object store unchanged', a
       a.localeCompare(b),
     )
   const initial = stored()
-  const verify = () => inProcess(f.ws.root, 'verify', { staged: true, noGodot: true }, process.env)
+  const verify = () => inProcess(f.ws.root, 'verify', { staged: true, noGodot: true }, ownEnv())
   const first = await verify()
   expect(first).toMatchObject({ ok: true, error: null })
   expect(await verify()).toMatchObject({ ok: true, data: { reused: { job: first.jobId } } })
@@ -115,7 +115,7 @@ it("a partial commit's tree is the hook's index, and the checkout's index stays 
   git(f.ws.root, ['add', 'b.md'])
   f.write('a.md', '# A committed\n')
   const index = join(f.ws.root, '.git/next-index.lock')
-  const env = { ...process.env, GIT_INDEX_FILE: index }
+  const env = { ...ownEnv(), GIT_INDEX_FILE: index }
   for (const args of [
     ['read-tree', 'HEAD'],
     ['add', 'a.md'],
@@ -262,7 +262,7 @@ it('staged path selection keeps using the snapshot if the hook index changes dur
   const hookGit = (...args: readonly string[]) =>
     Bun.spawnSync(['git', ...args], {
       cwd: f.ws.root,
-      env: { ...process.env, GIT_INDEX_FILE: index },
+      env: { ...ownEnv(), GIT_INDEX_FILE: index },
     }).exitCode
   expect(hookGit('read-tree', 'HEAD')).toBe(0)
   expect(hookGit('add', 'a.md')).toBe(0)

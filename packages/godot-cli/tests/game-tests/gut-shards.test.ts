@@ -2,16 +2,19 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, vi } from 'vitest'
 
 import type * as Environment from '../../src/core/environment.ts'
 import { execute } from '../../src/core/operations.ts'
 import { type ChildRun, type ChildStep, childPass } from '../../src/extensions/merge/merge-child.ts'
-import '../../src/registry.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { holdSlots } from '../support/admissions.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
 import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
 import { caseNames, passedTests } from '../support/gut-run.ts'
+
+await loadOperations()
 
 /**
  * The launch, by its log's name, whose admission waits for `ready` and then admits with no wait
@@ -44,10 +47,10 @@ vi.mock('../../src/core/environment.ts', async (importOriginal) => {
 const setup = useFixtures()
 afterEach(() => {
   admission.refused = undefined
-  delete process.env['GODOT']
-  delete process.env['ENGINE_RUNTIME_SLOTS']
-  delete process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB']
-  delete process.env['CHECK_TEST_LIMIT']
+  delete ownEnv()['GODOT']
+  delete ownEnv()['ENGINE_RUNTIME_SLOTS']
+  delete ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB']
+  delete ownEnv()['CHECK_TEST_LIMIT']
 })
 
 /** A fixture of `count` passing test files and `extra` ones, sharded at most `shards` ways. */
@@ -64,11 +67,11 @@ function wideRun(count: number, shards: number, extra: Readonly<Record<string, s
     ...files,
     ...extra,
   })
-  process.env['GODOT'] = fakeEngine(f.ws.root)
+  ownEnv()['GODOT'] = fakeEngine(f.ws.root)
   f.write('godot-cli.json', JSON.stringify({ version: 1, devShell: 'none', tests: { shards } }))
-  process.env['ENGINE_RUNTIME_SLOTS'] = '4'
+  ownEnv()['ENGINE_RUNTIME_SLOTS'] = '4'
   // Room for every shard's memory claim on any machine, so slots and the profile bound the count.
-  process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '64'
+  ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '64'
   return f
 }
 
@@ -105,7 +108,7 @@ inNamespace(
   'a hang in one shard fails the run naming the shard, and the other shard keeps its verdicts',
   async () => {
     const f = wideRun(21, 2, { 'tests/hang_test.gd': 'extends GutTest\n' })
-    process.env['CHECK_TEST_LIMIT'] = '2'
+    ownEnv()['CHECK_TEST_LIMIT'] = '2'
     const wide = await execute('test', {}, f.ws.root)
     expect(wide.error?.code).toBe('TESTS_FAILED')
     const details = defined(wide.error).details as { problem: string }
@@ -219,7 +222,7 @@ inNamespace(
       Array.from({ length: 3 }, (_, i) => [`tests/z${i}_gated_test.gd`, 'extends GutTest\n']),
     )
     const f = wideRun(27, 3, gated)
-    process.env['ENGINE_RUNTIME_SLOTS'] = '3'
+    ownEnv()['ENGINE_RUNTIME_SLOTS'] = '3'
     admission.refused = {
       refuses: (log) => log.endsWith('gut-3.log'),
       ready: async () => {
@@ -262,7 +265,7 @@ inNamespace(
   'a wide run whose every shard is refused its launch fails as the launch did',
   async () => {
     const f = wideRun(24, 2)
-    process.env['ENGINE_RUNTIME_SLOTS'] = '2'
+    ownEnv()['ENGINE_RUNTIME_SLOTS'] = '2'
     admission.refused = {
       refuses: (log) => /gut-\d+\.log$/u.test(log),
       ready: () => Promise.resolve(),

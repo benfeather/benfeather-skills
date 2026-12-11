@@ -2,6 +2,7 @@
 import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { cli, fakes } from '../support/fakes.ts'
@@ -20,7 +21,7 @@ function stub(path: string, body = 'exit 0'): void {
 
 // The machine's PATH without gdtoolkit (CI installs it, as a dev shell does), so only a test's own
 // folders give gdformat and gdlint
-const machinePath = (process.env['PATH'] ?? '')
+const machinePath = (ownEnv()['PATH'] ?? '')
   .split(':')
   .filter((dir) => !existsSync(join(dir, 'gdlint')) && !existsSync(join(dir, 'gdformat')))
   .join(':')

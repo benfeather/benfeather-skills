@@ -1,4 +1,3 @@
-import '../../src/registry.ts'
 import { mkdirSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -15,8 +14,11 @@ import { z } from 'zod'
 
 import { claim } from '../../src/core/claim.ts'
 import { define, execute } from '../../src/core/operations.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { holdTurn } from '../support/admissions.ts'
 import { fixture, inPidNamespaces } from '../support/fixtures.ts'
+
+await loadOperations()
 
 // One fake clock for every beat, the ticket's and the lease's: the beat's interval outlives a test,
 // so it must keep its clock.

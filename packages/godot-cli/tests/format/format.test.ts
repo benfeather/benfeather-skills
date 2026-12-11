@@ -6,11 +6,13 @@ import { afterEach, expect, it } from 'vitest'
 import { execute, operations } from '../../src/core/operations.ts'
 import { jsonSort } from '../../src/format/format.ts'
 import { lintSettings } from '../../src/format/line-limit.ts'
-import { overLongLines } from '../../src/format/over-long-lines.ts'
-import '../../src/registry.ts'
 import type { LintConfig } from '../../src/format/line-limit.ts'
+import { overLongLines } from '../../src/format/over-long-lines.ts'
 import { rewrapComments } from '../../src/format/rewrap.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { fixture, defined } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const lint: LintConfig = { 'max-line-length': 100, 'tab-characters': 1, disable: [] }
 

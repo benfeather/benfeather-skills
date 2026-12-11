@@ -1,18 +1,20 @@
 // Which godot-cli launches claim the machine's engine memory, and how much: an engine run claims
 // what it is expected to hold while it runs, a wrapper the one engine it expects.
-import '../../src/registry.ts'
 import { chmodSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { memoryPool, poolStatus } from '@benfeather-skills/engine-runtime'
+import { memoryPool, poolStatus, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 
 import { engineClaims, type ClaimBasis, type ClaimRun } from '../../src/core/engine-limits.ts'
 import { execute } from '../../src/core/operations.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { recentPeaks, recordPlayTime } from '../../src/scenario/play-times.ts'
 import { scenarioClaims } from '../../src/workers/scenario-engines.ts'
 import { testPools } from '../support/admissions.ts'
 import { defined, fixture, inNamespace } from '../support/fixtures.ts'
+
+await loadOperations()
 
 /** What `copies` engines of `run` in `ws` claim together, and their caps together. */
 function claimOf(ws: Parameters<typeof engineClaims>[0], copies = 1, run: ClaimRun = {}) {
@@ -26,11 +28,11 @@ function claimOf(ws: Parameters<typeof engineClaims>[0], copies = 1, run: ClaimR
 const fixtures: ReturnType<typeof fixture>[] = []
 beforeEach(() => {
   // Room for a 4-copy scenario at the default cap on any machine.
-  process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '64'
+  ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '64'
 })
 afterEach(() => {
-  delete process.env['GODOT']
-  delete process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB']
+  delete ownEnv()['GODOT']
+  delete ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB']
   for (const f of fixtures.splice(0)) f.close()
 })
 
@@ -57,7 +59,7 @@ ${then}
 `,
   )
   chmodSync(engine, 0o755)
-  process.env['GODOT'] = engine
+  ownEnv()['GODOT'] = engine
   return { f, claims: () => readFileSync(seen, 'utf8').trim().split('\n') }
 }
 

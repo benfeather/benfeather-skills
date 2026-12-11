@@ -1,4 +1,3 @@
-import '../../src/registry.ts'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 
@@ -9,7 +8,10 @@ import { z } from 'zod'
 import { Job } from '../../src/core/jobs.ts'
 import { define, execute } from '../../src/core/operations.ts'
 import { pinEvidence, type PinReport } from '../../src/jobs/job-evidence.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { useFixtures, defined } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const setup = useFixtures()
 

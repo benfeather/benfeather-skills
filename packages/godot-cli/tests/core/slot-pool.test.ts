@@ -12,6 +12,7 @@ import {
   poolSize,
   poolStatus,
   stamped,
+  ownEnv,
 } from '@benfeather-skills/engine-runtime'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 
@@ -23,10 +24,10 @@ import { defined, fixture, withProcfs } from '../support/fixtures.ts'
 let project: ReturnType<typeof fixture>
 beforeEach(() => {
   project = fixture()
-  process.env['ENGINE_RUNTIME_SLOTS'] = '3'
+  ownEnv()['ENGINE_RUNTIME_SLOTS'] = '3'
 })
 afterEach(() => {
-  delete process.env['ENGINE_RUNTIME_SLOTS']
+  delete ownEnv()['ENGINE_RUNTIME_SLOTS']
   project.close()
 })
 
@@ -92,8 +93,8 @@ it('the main checkout and its worktrees share one pool', async () => {
 })
 
 it('the pool defaults to half the cores, at least 2', () => {
-  delete process.env['ENGINE_RUNTIME_SLOTS']
+  delete ownEnv()['ENGINE_RUNTIME_SLOTS']
   expect(poolSize().size).toBe(Math.max(2, Math.floor(availableParallelism() / 2)))
-  process.env['ENGINE_RUNTIME_SLOTS'] = '5'
+  ownEnv()['ENGINE_RUNTIME_SLOTS'] = '5'
   expect(poolSize()).toEqual({ size: 5, source: 'ENGINE_RUNTIME_SLOTS' })
 })

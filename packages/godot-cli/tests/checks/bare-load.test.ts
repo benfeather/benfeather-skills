@@ -1,7 +1,7 @@
 import { chmodSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { ToolError } from '@benfeather-skills/engine-runtime'
+import { ToolError, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { bareLoad, parseBareLoad } from '../../src/checks/bare-load.ts'
@@ -69,7 +69,7 @@ function engineFixture(output: string, exitCode = 0) {
     ws: f.ws,
     job,
     signal: new AbortController().signal,
-    env: { ...process.env, GODOT: join(f.ws.root, 'godot') },
+    env: { ...ownEnv(), GODOT: join(f.ws.root, 'godot') },
   }
   return { f, ctx, args: () => readFileSync(join(f.ws.root, 'args.txt'), 'utf8') }
 }

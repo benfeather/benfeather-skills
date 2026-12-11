@@ -10,7 +10,7 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
-import { git, pidNamespace, type Workspace } from '@benfeather-skills/engine-runtime'
+import { git, pidNamespace, type Workspace, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, it } from 'vitest'
 
 import { workspace } from '../../src/core/context.ts'
@@ -24,8 +24,8 @@ export function defined<T>(value: T, what = 'value'): NonNullable<T> {
 
 /** Sets an environment variable, or deletes it when `value` is undefined: a test's restore. */
 export function restoreEnv(name: string, value: string | undefined): void {
-  if (value === undefined) delete process.env[name]
-  else process.env[name] = value
+  if (value === undefined) delete ownEnv()[name]
+  else ownEnv()[name] = value
 }
 
 /**
@@ -214,7 +214,7 @@ export const withProcfs = onLinux(procfs, '/proc')
 export const inPidNamespaces = onLinux(namespaces, 'pid namespaces')
 /** Tests that run the real Godot, headless. */
 export const withGodot = onLinux(
-  isolation && has(process.env['GODOT'] ?? 'godot'),
+  isolation && has(ownEnv()['GODOT'] ?? 'godot'),
   'Godot in a private network namespace',
 )
 /** Tests that draw on a private Xvfb display. */

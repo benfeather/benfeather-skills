@@ -1,15 +1,17 @@
-import '../../src/registry.ts'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { listJobs, alive } from '@benfeather-skills/engine-runtime'
+import { listJobs, alive, ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
 import { Job } from '../../src/core/jobs.ts'
 import { lease } from '../../src/core/locks.ts'
 import { define, execute, operations } from '../../src/core/operations.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { cliPath, useFixtures, defined } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const setup = useFixtures()
 
@@ -55,7 +57,7 @@ it("a commit's gate that can't get the lease names the holder's job and says no 
   try {
     const proc = Bun.spawn(['bun', cliPath, '--quiet', 'verify', '--no-godot', '--wait', '6'], {
       cwd: f.ws.root,
-      env: { ...process.env, GIT_INDEX_FILE: join(f.ws.root, '.git/index.lock') },
+      env: { ...ownEnv(), GIT_INDEX_FILE: join(f.ws.root, '.git/index.lock') },
       stdout: 'pipe',
       stderr: 'pipe',
     })
@@ -95,7 +97,7 @@ it("a commit's gate stops, cancelling its job, when the commit that ran it dies"
     ['sh', '-c', `bun '${cliPath}' --quiet verify --no-godot --wait 60 & echo $! > gate.pid; wait`],
     {
       cwd: f.ws.root,
-      env: { ...process.env, GIT_INDEX_FILE: join(f.ws.root, '.git/index') },
+      env: { ...ownEnv(), GIT_INDEX_FILE: join(f.ws.root, '.git/index') },
       stdout: 'ignore',
       stderr: 'ignore',
     },

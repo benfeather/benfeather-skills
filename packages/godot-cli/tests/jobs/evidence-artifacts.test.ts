@@ -1,6 +1,5 @@
 // A job's artifacts as evidence pins them: each must still be there, sealed when the job ended and
 // unchanged since, or the job is left out whole, naming why.
-import '../../src/registry.ts'
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
@@ -9,7 +8,10 @@ import { expect, it } from 'vitest'
 import { Job } from '../../src/core/jobs.ts'
 import { execute } from '../../src/core/operations.ts'
 import { failedChecks, pinEvidence, pinPassed } from '../../src/jobs/job-evidence.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { useFixtures } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const setup = useFixtures()
 

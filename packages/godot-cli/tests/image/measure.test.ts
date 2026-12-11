@@ -3,14 +3,15 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import '../../src/image/crop-operation.ts'
-import '../../src/image/numbers.ts'
 import { execute } from '../../src/core/operations.ts'
 import { parseRegions, resolveBox } from '../../src/image/box.ts'
 import { tileCommand } from '../../src/image/crop.ts'
 import { heatmap, regionDiff, regionStats } from '../../src/image/measure.ts'
 import { readPpm, writePpm, type Raster } from '../../src/image/raster.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { fixture } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const cleanup: (() => void)[] = []
 afterEach(() => {

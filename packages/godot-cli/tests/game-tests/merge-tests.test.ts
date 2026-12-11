@@ -2,18 +2,20 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git } from '@benfeather-skills/engine-runtime'
+import { git, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
-import '../../src/registry.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { loggedEngine } from '../support/fake-engine.ts'
 import { inNamespace, useFixtures } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const setup = useFixtures()
 const variables = ['GODOT', 'FAKE_ENGINE_FAILS', 'GODOT_CLI_PINNED_TREE']
 afterEach(() => {
-  for (const name of variables) delete process.env[name]
+  for (const name of variables) delete ownEnv()[name]
 })
 
 /**
@@ -32,7 +34,7 @@ function withTests() {
   })
   const root = f.ws.root
   const engine = loggedEngine(root)
-  process.env['GODOT'] = engine.path
+  ownEnv()['GODOT'] = engine.path
   const base = git(root, ['rev-parse', 'HEAD'])
   const commitAll = (message: string) => {
     git(root, ['add', '-A'])
@@ -43,7 +45,7 @@ function withTests() {
   const commit = commitAll('Count peers')
   /** Starts the run on the commit's tree as pinned sources, as merge does. */
   const pin = (sha: string) => {
-    process.env['GODOT_CLI_PINNED_TREE'] = git(root, ['rev-parse', `${sha}^{tree}`])
+    ownEnv()['GODOT_CLI_PINNED_TREE'] = git(root, ['rev-parse', `${sha}^{tree}`])
   }
   const run = (sha = commit, extra: Readonly<Record<string, unknown>> = {}) => {
     pin(sha)

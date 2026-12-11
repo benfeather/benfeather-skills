@@ -3,8 +3,13 @@
 import { existsSync, lstatSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-import { cleanEnv, privatePath, ToolError, type Workspace } from '@benfeather-skills/engine-runtime'
-
+import {
+  cleanEnv,
+  privatePath,
+  ToolError,
+  type Workspace,
+  ownEnv,
+} from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { sourceOf } from '../game-tests/reference-graph.ts'
@@ -27,7 +32,7 @@ export type GitRun = {
  * GIT_INDEX_FILE (a hook's, or a partial commit's) rather than the checkout's own.
  */
 export function gitRun(ws: Workspace, args: readonly string[], index = false): GitRun {
-  const file = index && ws.ownIndex !== true ? process.env['GIT_INDEX_FILE'] : undefined
+  const file = index && ws.ownIndex !== true ? ownEnv()['GIT_INDEX_FILE'] : undefined
   const proc = Bun.spawnSync(['git', ...args], {
     cwd: ws.root,
     env: { ...cleanEnv(), ...(file === undefined ? {} : { GIT_INDEX_FILE: file }) },
@@ -115,7 +120,7 @@ const mergeHeadVariable = /^GITHEAD_([\da-f]{40}|[\da-f]{64})$/u
 export function mergeHeads(ws: Workspace): string[] {
   const file = resolve(ws.root, gitOut(ws, ['rev-parse', '--git-path', 'MERGE_HEAD']).trim())
   if (existsSync(file)) return readFileSync(file, 'utf8').split('\n').filter(Boolean)
-  return Object.keys(process.env).flatMap((name) => mergeHeadVariable.exec(name)?.[1] ?? [])
+  return Object.keys(ownEnv()).flatMap((name) => mergeHeadVariable.exec(name)?.[1] ?? [])
 }
 
 /** The entry a git mode names; none for the zero mode of a missing side. */

@@ -9,6 +9,7 @@ import {
   type Engine,
   type Run,
   type Workspace,
+  ownEnv,
 } from '@benfeather-skills/engine-runtime'
 import {
   fakeMachine,
@@ -21,7 +22,7 @@ import { engineCaller, withTurn, type AdmissionContext } from '../../src/core/en
 import { engineClaims } from '../../src/core/engine-limits.ts'
 
 /** The test's own pools folder (pools.ts points ENGINE_RUNTIME_STATE_DIR at one a test). */
-export const testPools = (): string => process.env['ENGINE_RUNTIME_STATE_DIR'] ?? ''
+export const testPools = (): string => ownEnv()['ENGINE_RUNTIME_STATE_DIR'] ?? ''
 
 /** A root context in `ws`: the process's environment and a signal nothing aborts. */
 export const rootContext = (
@@ -29,7 +30,7 @@ export const rootContext = (
   extra: Partial<AdmissionContext> = {},
 ): AdmissionContext => ({
   ws,
-  env: process.env,
+  env: ownEnv(),
   signal: new AbortController().signal,
   ...extra,
 })
@@ -117,7 +118,7 @@ export const holdSlots = (
   ws: Workspace,
   slots: number,
   operation = 'test',
-  env: Readonly<Record<string, string | undefined>> = process.env,
+  env: Readonly<Record<string, string | undefined>> = ownEnv(),
 ): Promise<Held> =>
   holdAdmission(ws, {
     operation,

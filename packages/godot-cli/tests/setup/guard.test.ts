@@ -5,16 +5,18 @@
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git, type Result } from '@benfeather-skills/engine-runtime'
+import { git, type Result, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { Job } from '../../src/core/jobs.ts'
 import { execute } from '../../src/core/operations.ts'
-import '../../src/registry.ts'
 import { importProject } from '../../src/engine/godot.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { fixture, inNamespace } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 import { cleanup as mergeCleanup, commit, gateRuns, merge, repos } from '../support/merge-repos.ts'
+
+await loadOperations()
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -60,7 +62,7 @@ it('the operations that start Godot refuse a checkout whose LFS files are still 
     ['editor start', {}],
   ] as const) {
     // A Godot that does nothing, so an operation that failed to refuse starts no real editor.
-    const result = await inProcess(f.ws.root, name, input, { ...process.env, GODOT: 'false' })
+    const result = await inProcess(f.ws.root, name, input, { ...ownEnv(), GODOT: 'false' })
     expect([name, refuses(result.error)]).toEqual([name, true])
     expect([name, result.error?.message]).toEqual([name, expect.stringContaining('icon.png')])
   }
@@ -73,7 +75,7 @@ it('a refusal over more pointers than it shows names the first and says there ar
   for (const name of ['a.png', 'b.png', 'c.png']) f.write(name, pointer)
   git(f.ws.root, ['add', '-A'])
   git(f.ws.root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'More pointers'])
-  const result = await inProcess(f.ws.root, 'import', {}, { ...process.env, GODOT: 'false' })
+  const result = await inProcess(f.ws.root, 'import', {}, { ...ownEnv(), GODOT: 'false' })
   expect(result.error?.message).toMatch(/^4 LFS files are still pointers \([^)]+, \.\.\.\)/u)
 })
 
@@ -134,7 +136,7 @@ function importContext(extra: Readonly<Record<string, string>> = {}) {
     f,
     ctx: {
       ws: f.ws,
-      env: { ...process.env, GODOT: godot, ENGINE_RUNTIME_JOB_DIR: job.directory, ...extra },
+      env: { ...ownEnv(), GODOT: godot, ENGINE_RUNTIME_JOB_DIR: job.directory, ...extra },
       signal: new AbortController().signal,
       job,
     },

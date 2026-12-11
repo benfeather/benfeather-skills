@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { git } from '@benfeather-skills/engine-runtime'
+import { git, ownEnv } from '@benfeather-skills/engine-runtime'
 // Asset moves, run in this process on a fixture repository.
 import { afterEach, expect, it } from 'vitest'
 
@@ -25,8 +25,7 @@ it('assets move takes the sidecars along and points the .import at the new path'
     'art/a.png.import': '[deps]\n\nsource_file="res://art/a.png"\n',
     'art/taken.png': 'png',
   })
-  const move = (to: string) =>
-    inProcess(root, 'assets move', { from: 'art/a.png', to }, process.env)
+  const move = (to: string) => inProcess(root, 'assets move', { from: 'art/a.png', to }, ownEnv())
   expect((await move('art/taken.png')).error?.code).toBe('DESTINATION_EXISTS')
   const result = await move('art/moved/b.png')
   expect(result.error).toBeNull()
@@ -44,7 +43,7 @@ it('assets move of a file Godot imports nothing for moves it alone', async () =>
     root,
     'assets move',
     { from: 'game/a.gd', to: 'game/b.gd' },
-    process.env,
+    ownEnv(),
   )
   expect(result.error).toBeNull()
   expect(readFileSync(join(root, 'game/b.gd'), 'utf8')).toBe('extends Node\n')

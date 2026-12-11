@@ -5,8 +5,10 @@ import { existsSync } from 'node:fs'
 import { expect } from 'vitest'
 
 import { execute, operations } from '../../src/core/operations.ts'
-import '../../src/registry.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { useFixtures, withGodot, withXvfb } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const fixtures = useFixtures()
 

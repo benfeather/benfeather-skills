@@ -2,6 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { copyCommand, scenarioWorker, type ScenarioWork } from '../../src/scenario/copies.ts'
@@ -17,7 +18,7 @@ afterEach(() => {
 
 it('an alone run passes no peers count, so its host does not wait for a client', async () => {
   const w = work('echo "Scenario: 1 checks, 0 failures"', { alone: true })
-  const result = (await scenarioWorker(w, process.env, new AbortController().signal)) as {
+  const result = (await scenarioWorker(w, ownEnv(), new AbortController().signal)) as {
     copies: { role: string; ok: boolean }[]
   }
   expect(result.copies).toHaveLength(1)
@@ -30,7 +31,7 @@ it('each copy reports the seed it logged it played', async () => {
     'echo "Pit Stop: spawning hotel.tscn from seed 3845876234"; echo "Scenario: 1 checks, 0 failures"',
     { alone: true },
   )
-  const result = (await scenarioWorker(w, process.env, new AbortController().signal)) as {
+  const result = (await scenarioWorker(w, ownEnv(), new AbortController().signal)) as {
     copies: { role: string; seed?: number }[]
   }
   expect(result.copies[0]).toMatchObject({ role: 'host', seed: 3845876234 })
@@ -48,7 +49,7 @@ it('a failed copy leaves the others time to report their own tallies', async () 
     'echo Hosting\nif [ "$ROLE" = host ]; then exit 3; fi\nsleep 1\necho "Scenario: 2 checks, 0 failures"',
     {},
   )
-  const result = (await scenarioWorker(w, process.env, new AbortController().signal)) as {
+  const result = (await scenarioWorker(w, ownEnv(), new AbortController().signal)) as {
     copies: { role: string; ok: boolean; exitCode?: number; checks?: number | null }[]
   }
   expect(result.copies.find((c) => c.role === 'host')).toMatchObject({ ok: false, exitCode: 3 })
@@ -61,7 +62,7 @@ it('a late marker the host never logs says the host may be waiting for its Crew'
   const w = work('echo Hosting\nsleep 30', { late: 'Scenario: ready', lateWait: 1 }, [
     '--auto-start',
   ])
-  const result = (await scenarioWorker(w, process.env, new AbortController().signal)) as {
+  const result = (await scenarioWorker(w, ownEnv(), new AbortController().signal)) as {
     error?: string
   }
   expect(result.error).toContain('never logged the late marker')
@@ -77,7 +78,7 @@ it("a check's budget counts from the host's ready line, not from its launch", as
     ),
     timeout: 2,
   }
-  const result = (await scenarioWorker(w, process.env, new AbortController().signal)) as {
+  const result = (await scenarioWorker(w, ownEnv(), new AbortController().signal)) as {
     copies: { role: string; ok: boolean; timedOut?: boolean }[]
     error?: string
   }
@@ -90,7 +91,7 @@ it("a check's budget counts from the host's ready line, not from its launch", as
 
 it("a check's copies are still stopped at its budget once the host is ready", async () => {
   const w = { ...work('echo Hosting\nsleep 30', {}), timeout: 1 }
-  const result = (await scenarioWorker(w, process.env, new AbortController().signal)) as {
+  const result = (await scenarioWorker(w, ownEnv(), new AbortController().signal)) as {
     copies: { role: string; timedOut?: boolean }[]
   }
   expect(result.copies.map((c) => [c.role, c.timedOut])).toEqual([
@@ -101,7 +102,7 @@ it("a check's copies are still stopped at its budget once the host is ready", as
 
 it('a host that never logs its ready line fails as not started, not at the budget', async () => {
   const w = { ...work('sleep 30', {}), startup: 1 }
-  const result = (await scenarioWorker(w, process.env, new AbortController().signal)) as {
+  const result = (await scenarioWorker(w, ownEnv(), new AbortController().signal)) as {
     copies: { role: string; timedOut?: boolean }[]
     error?: string
   }
@@ -117,7 +118,7 @@ it('copies stopped because another failed say so, not that they were aborted', a
     'echo Hosting\nif [ "$ROLE" = host ]; then sleep 0.5; echo "SCRIPT ERROR: Parse Error: x"; exit 1; fi\nsleep 60',
     {},
   )
-  const result = (await scenarioWorker(w, process.env, new AbortController().signal)) as {
+  const result = (await scenarioWorker(w, ownEnv(), new AbortController().signal)) as {
     copies: { role: string; ok: boolean; stopped?: string; error?: string }[]
     error?: string
   }
@@ -220,8 +221,8 @@ it('each drawing copy plays on a virtual display of its own; a headless client s
   chmodSync(join(bin, 'Xvfb'), 0o755)
   writeFileSync(join(bin, 'lvp.json'), '{}')
   const env = {
-    ...process.env,
-    PATH: `${bin}:${process.env['PATH']}`,
+    ...ownEnv(),
+    PATH: `${bin}:${ownEnv()['PATH']}`,
     GODOT_CLI_VULKAN_SOFTWARE: join(bin, 'lvp.json'),
   }
   const script = 'echo "display: $DISPLAY"; echo Hosting; echo "Scenario: 1 checks, 0 failures"'

@@ -2,12 +2,14 @@ import { expect, it } from 'vitest'
 
 import { godotArgs } from '../../src/core/godot-args.ts'
 import { execute } from '../../src/core/operations.ts'
-import '../../src/registry.ts'
 import { markProvidedDisplay } from '../../src/engine/provided-display.ts'
 import { displayPlan } from '../../src/engine/run-plan.ts'
 import type { Render } from '../../src/engine/visuals.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { drawnProject, setEnv } from '../support/drawn-project.ts'
 import { inNamespace } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const desktop = { DISPLAY: ':0', WAYLAND_DISPLAY: 'wayland-0' }
 

@@ -4,9 +4,10 @@ import { join } from 'node:path'
 import { expect, vi } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
-import '../../src/engine/runs.ts'
-import '../../src/scenario/scenarios.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { fixture, inNamespace } from '../support/fixtures.ts'
+
+await loadOperations()
 
 inNamespace.each([
   {

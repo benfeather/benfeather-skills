@@ -3,6 +3,7 @@
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it, vi } from 'vitest'
 
 import { withDisplay } from '../../src/engine/private-display.ts'
@@ -21,7 +22,7 @@ it('an NVIDIA driver/library version mismatch refuses a GPU run, saying to reboo
   chmodSync(join(bin, 'nvidia-smi'), 0o755)
   const driver = join(f.ws.root, '.tmp/nvidia_icd.json')
   writeFileSync(driver, '{}')
-  vi.stubEnv('PATH', `${bin}:${process.env['PATH'] ?? ''}`)
+  vi.stubEnv('PATH', `${bin}:${ownEnv()['PATH'] ?? ''}`)
   try {
     const env = { GODOT_CLI_VULKAN_GPU: driver }
     await expect(

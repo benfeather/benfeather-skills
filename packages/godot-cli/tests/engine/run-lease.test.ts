@@ -4,11 +4,13 @@ import { join } from 'node:path'
 import { expect } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
-import '../../src/registry.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { drawnProject, setEnv } from '../support/drawn-project.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
-import { heldGrant } from '../support/held-grant.ts'
 import { inNamespace } from '../support/fixtures.ts'
+import { heldGrant } from '../support/held-grant.ts'
+
+await loadOperations()
 
 inNamespace(
   'an engine run on the GPU takes one slot of the GPU lease, and a timed one takes all of it',

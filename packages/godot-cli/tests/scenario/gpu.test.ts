@@ -1,13 +1,15 @@
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect } from 'vitest'
 
-import '../../src/engine/runs.ts'
-import '../../src/scenario/scenarios.ts'
+import { loadOperations } from '../../src/registry.ts'
+import { withXvfb } from '../support/fixtures.ts'
 import { cleanLater, gpuQueued, holdGpu, soloCheckout, until } from '../support/gpu-runs.ts'
 import { heldGrant } from '../support/held-grant.ts'
-import { withXvfb } from '../support/fixtures.ts'
+
+await loadOperations()
 
 /** Starts `launch` while another job holds the GPU, checks it starts only once that job ends. */
 async function behindGpu(launch: () => Promise<unknown>, started: string): Promise<unknown> {
@@ -42,9 +44,9 @@ withXvfb(
     const engine = join(f.ws.root, '.tmp/godot')
     writeFileSync(engine, `#!/bin/sh\ntouch ${started}\necho "Scenario: 1 checks, 0 failures"\n`)
     chmodSync(engine, 0o755)
-    process.env['GODOT'] = engine
+    ownEnv()['GODOT'] = engine
     // A stand-in for the card's driver: the stand-in engine draws nothing.
-    process.env['GODOT_CLI_VULKAN_GPU'] = join(f.ws.root, '.tmp/nvidia.json')
+    ownEnv()['GODOT_CLI_VULKAN_GPU'] = join(f.ws.root, '.tmp/nvidia.json')
     try {
       const run = { names: ['.tmp/draft.gd'], alone: true, render: 'gpu' }
       const played = await behindGpu(() => execute('scenario run', run, f.ws.root), started)
@@ -54,8 +56,8 @@ withXvfb(
       const drawn = await behindGpu(() => execute('render run', render, f.ws.root), rendered)
       expect(drawn).toMatchObject({ error: null })
     } finally {
-      delete process.env['GODOT']
-      delete process.env['GODOT_CLI_VULKAN_GPU']
+      delete ownEnv()['GODOT']
+      delete ownEnv()['GODOT_CLI_VULKAN_GPU']
     }
   },
 )
@@ -82,8 +84,8 @@ withXvfb(
       `#!/bin/sh\n[ -d ${checkout} ] && [ -n ${heldGrant('gpu')} ] && touch ${held}\necho "Scenario: 1 checks, 0 failures"\n`,
     )
     chmodSync(engine, 0o755)
-    process.env['GODOT'] = engine
-    process.env['GODOT_CLI_VULKAN_GPU'] = join(f.ws.root, '.tmp/nvidia.json')
+    ownEnv()['GODOT'] = engine
+    ownEnv()['GODOT_CLI_VULKAN_GPU'] = join(f.ws.root, '.tmp/nvidia.json')
     const gpu = await holdGpu()
     try {
       const run = { names: ['.tmp/draft.gd'], alone: true, render: 'gpu' }
@@ -96,8 +98,8 @@ withXvfb(
       expect(leaseHolder(checkout)).toBeNull()
     } finally {
       await gpu.release()
-      delete process.env['GODOT']
-      delete process.env['GODOT_CLI_VULKAN_GPU']
+      delete ownEnv()['GODOT']
+      delete ownEnv()['GODOT_CLI_VULKAN_GPU']
     }
   },
 )
@@ -119,8 +121,8 @@ withXvfb(
       // A grant of its own each time: the card is given back between the repeats.
       expect(new Set(held).size).toBe(2)
     } finally {
-      delete process.env['GODOT']
-      delete process.env['GODOT_CLI_VULKAN_GPU']
+      delete ownEnv()['GODOT']
+      delete ownEnv()['GODOT_CLI_VULKAN_GPU']
     }
   },
 )
@@ -144,8 +146,8 @@ withXvfb(
       expect(data.runs.map((r) => [r.name, typeof r.reused])).toEqual([['solo', 'string']])
     } finally {
       await gpu.release()
-      delete process.env['GODOT']
-      delete process.env['GODOT_CLI_VULKAN_GPU']
+      delete ownEnv()['GODOT']
+      delete ownEnv()['GODOT_CLI_VULKAN_GPU']
     }
   },
 )
@@ -174,8 +176,8 @@ withXvfb(
       expect(readFileSync(argv, 'utf8')).toContain('--fresh-arg')
     } finally {
       await gpu.release()
-      delete process.env['GODOT']
-      delete process.env['GODOT_CLI_VULKAN_GPU']
+      delete ownEnv()['GODOT']
+      delete ownEnv()['GODOT_CLI_VULKAN_GPU']
     }
   },
 )
@@ -196,8 +198,8 @@ withXvfb(
       }
       expect(readFileSync(seen, 'utf8').trim().split('\n')).toEqual(['"slots": 1', '"slots": 2'])
     } finally {
-      delete process.env['GODOT']
-      delete process.env['GODOT_CLI_VULKAN_GPU']
+      delete ownEnv()['GODOT']
+      delete ownEnv()['GODOT_CLI_VULKAN_GPU']
     }
   },
 )

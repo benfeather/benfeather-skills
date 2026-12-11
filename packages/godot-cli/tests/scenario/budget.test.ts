@@ -1,14 +1,17 @@
 // The wall-time budgets: scenario run stops a check's copies at the profile's scenarios.checkBudget,
 // and a shot scenario's at its scenarios.shotBudget, and fails it, saying how to bring it under; a
 // sweep has none.
-import '../../src/registry.ts'
 import { chmodSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const setup = useFixtures()
 
@@ -91,7 +94,7 @@ inNamespace(
     const engine = join(f.ws.root, '.tmp/godot')
     f.write('.tmp/godot', '#!/bin/sh\nsleep 5\necho "Scenario: 1 checks, 0 failures"\n')
     chmodSync(engine, 0o755)
-    process.env['GODOT'] = engine
+    ownEnv()['GODOT'] = engine
     try {
       const result = await execute('scenario run', { names: ['check'] }, f.ws.root)
       expect(result.error?.code).toBe('SCENARIOS_FAILED')
@@ -104,7 +107,7 @@ inNamespace(
       expect(message).toContain('sweep')
       expect(message).toContain('replay: godot-cli scenario run check')
     } finally {
-      delete process.env['GODOT']
+      delete ownEnv()['GODOT']
     }
   },
 )

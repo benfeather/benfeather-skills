@@ -1,14 +1,16 @@
 // A call by an unknown name names the operations ending in the same word; a call by an operation's
 // own name with bad arguments gets no such hint.
-import '../../src/registry.ts'
 import { ToolError } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { parseArguments, runCommandLine } from '../../src/core/command.ts'
-import { execute, operations, z } from '../../src/core/operations.ts'
 import { withNameHint } from '../../src/core/operation-names.ts'
+import { execute, operations, z } from '../../src/core/operations.ts'
 import { defineProjectOperation } from '../../src/core/project-operation.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { fixture } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const fixtures: ReturnType<typeof fixture>[] = []
 const projectNames: string[] = []

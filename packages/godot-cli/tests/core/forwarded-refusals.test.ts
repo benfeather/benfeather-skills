@@ -1,6 +1,5 @@
 // Every refusal of a command line's words, before or after --, names its fix: an agent reading one
 // alone knows the command to give instead.
-import '../../src/registry.ts'
 import { expect, it } from 'vitest'
 
 import { parseArguments } from '../../src/core/command.ts'
@@ -8,9 +7,12 @@ import { godotArgs } from '../../src/core/godot-args.ts'
 import { operations } from '../../src/core/operations.ts'
 import { refuseManagedMode } from '../../src/engine/managed-mode.ts'
 import { jobRequest } from '../../src/jobs/start.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { refuseOwnFlagsAfterDash } from '../../src/scenario/forwarded-flags.ts'
 import { defined } from '../support/fixtures.ts'
 import { namesFix, refusal } from '../support/refusals.ts'
+
+await loadOperations()
 
 const parsed = (name: string, args: readonly string[]) => () =>
   refusal(() => parseArguments(defined(operations.get(name)), args))

@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-import { atomicJson, readJson, inspectJob, alive } from '@benfeather-skills/engine-runtime'
+import { atomicJson, readJson, inspectJob, alive, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { Job } from '../../src/core/jobs.ts'
@@ -90,7 +90,7 @@ function startWorker(
   const child = owned(
     spawn(process.execPath, [join(tools, 'workers/job.ts'), request, marker], {
       cwd: root,
-      env: { ...process.env, ...env },
+      env: { ...ownEnv(), ...env },
       detached: true,
       stdio: 'ignore',
     }),

@@ -1,12 +1,15 @@
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
-import '../../src/registry.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
 import { inNamespace, restoreEnv, useFixtures } from '../support/fixtures.ts'
 
+await loadOperations()
+
 const fixtures = useFixtures()
-const before = process.env['GODOT']
+const before = ownEnv()['GODOT']
 afterEach(() => {
   restoreEnv('GODOT', before)
 })
@@ -15,7 +18,7 @@ inNamespace(
   "a scene command stops at its runner's first SCRIPT ERROR, naming it, as engine run does",
   async () => {
     const f = fixtures({ 'project.godot': '[application]\n', 'hangs_on_error.tres': '' })
-    process.env['GODOT'] = fakeEngine(f.ws.root)
+    ownEnv()['GODOT'] = fakeEngine(f.ws.root)
     const timeout = 20
     const started = Date.now()
     const result = await execute(

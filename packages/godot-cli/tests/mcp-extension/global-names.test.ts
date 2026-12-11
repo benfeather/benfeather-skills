@@ -4,8 +4,10 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
-import '../../src/registry.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { packageRoot, useFixtures, withGodot } from '../support/fixtures.ts'
+
+await loadOperations()
 
 // A project's global class wins over a script's own names: an inner class of the same name fails
 // to compile ("hides a global script class"), and a type annotation naming a preloaded const takes

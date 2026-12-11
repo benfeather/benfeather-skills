@@ -6,9 +6,11 @@ import { expect } from 'vitest'
 import { execute } from '../../src/core/operations.ts'
 import { changedPostImportScripts } from '../../src/import/post-import-scripts.ts'
 import { importReadiness } from '../../src/import/state.ts'
-import '../../src/registry.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { useFixtures, withGodot } from '../support/fixtures.ts'
 import { importedSceneBytes } from '../support/imported-scene.ts'
+
+await loadOperations()
 
 const fixtures = useFixtures()
 

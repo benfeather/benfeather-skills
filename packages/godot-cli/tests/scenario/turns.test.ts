@@ -1,19 +1,22 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect } from 'vitest'
 
-import '../../src/scenario/scenarios.ts'
+import { loadOperations } from '../../src/registry.ts'
+import { withXvfb } from '../support/fixtures.ts'
 import { gpuQueued, holdGpu, soloCheckout, until } from '../support/gpu-runs.ts'
 import { heldGrant } from '../support/held-grant.ts'
-import { withXvfb } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const base = { script: 'tests/a.gd', alone: true, early: 0, late: null, lateWait: 1 }
 
 /** Clears the stand-in engine soloCheckout set. */
 function unsetEngine(): void {
-  delete process.env['GODOT']
-  delete process.env['GODOT_CLI_VULKAN_GPU']
+  delete ownEnv()['GODOT']
+  delete ownEnv()['GODOT_CLI_VULKAN_GPU']
 }
 
 withXvfb(

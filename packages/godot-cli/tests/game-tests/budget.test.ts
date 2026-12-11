@@ -1,18 +1,21 @@
 // The wall-time cap of one GUT test function: test stops a run whose test function runs past the
 // profile's tests.testBudget and fails it, naming the function; quicker ones may take longer together.
-import '../../src/registry.ts'
 import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import { capWatch, printedVerdicts, runningTest } from '../../src/game-tests/cap.ts'
 import { testLimit } from '../../src/game-tests/run.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
 import { inNamespace, useFixtures } from '../support/fixtures.ts'
 import { passedTests } from '../support/gut-run.ts'
+
+await loadOperations()
 
 const setup = useFixtures()
 
@@ -59,7 +62,7 @@ inNamespace(
       'tests/slow_test.gd': 'extends GutTest\n',
       'godot-cli.json': JSON.stringify({ version: 1, devShell: 'none', tests: { testBudget: 1 } }),
     })
-    process.env['GODOT'] = fakeEngine(f.ws.root)
+    ownEnv()['GODOT'] = fakeEngine(f.ws.root)
     try {
       // Two tests of 0.7 s and 0.7 s after them, each under the 1 s cap.
       const paced = await execute('test', { names: ['paced', 'fine'] }, f.ws.root)
@@ -78,7 +81,7 @@ inNamespace(
       // Stopped at the cap, not when the stand-in's 30 s sleep or the whole run's limit ends.
       expect(Date.now() - started).toBeLessThan(15_000)
     } finally {
-      delete process.env['GODOT']
+      delete ownEnv()['GODOT']
     }
   },
   60_000,

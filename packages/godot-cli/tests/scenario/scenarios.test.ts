@@ -1,14 +1,16 @@
 import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
+import { loadOperations } from '../../src/registry.ts'
 import { renderChoice, runRender } from '../../src/scenario/plan.ts'
 import { scenarioEngines } from '../../src/workers/scenario-engines.ts'
-import '../../src/engine/runs.ts'
-import '../../src/scenario/scenarios.ts'
 import { defined, inNamespace, poll } from '../support/fixtures.ts'
 import { removeWork, work } from '../support/scenario-work.ts'
+
+await loadOperations()
 
 const cleanup: string[] = []
 afterEach(() => {
@@ -230,7 +232,7 @@ inNamespace(
       '#!/bin/sh\nwhile [ $# -gt 0 ]; do case "$1" in --path) p=$2;; --driver) d=$2;; esac; shift; done\ntest -f "$p/${d#res://}" && echo "Scenario: 1 checks, 0 failures"\n',
     )
     chmodSync(engine, 0o755)
-    process.env['GODOT'] = engine
+    ownEnv()['GODOT'] = engine
     try {
       // A shot left under --out becomes an artifact of the job; headless, since --out draws.
       f.write('.tmp/shots/a.png', '')
@@ -246,7 +248,7 @@ inNamespace(
       ) as { artifacts: string[] }
       expect(job.artifacts).toContain(join(f.ws.root, '.tmp/shots/a.png'))
     } finally {
-      delete process.env['GODOT']
+      delete ownEnv()['GODOT']
     }
   },
 )
@@ -271,10 +273,10 @@ inNamespace(
       '#!/bin/sh\necho Hosting\nsleep 1\necho "Scenario: 1 checks, 0 failures"\n',
     )
     chmodSync(engine, 0o755)
-    process.env['GODOT'] = engine
-    process.env['ENGINE_RUNTIME_SLOTS'] = '2'
+    ownEnv()['GODOT'] = engine
+    ownEnv()['ENGINE_RUNTIME_SLOTS'] = '2'
     // Room for every copy's memory claim on any machine, so the slots alone cap the run.
-    process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '64'
+    ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB'] = '64'
     try {
       // A host, an early peer and a client: three copies on a pool of two.
       const running = execute('scenario run', { names: ['.tmp/draft.gd'], early: 1 }, f.ws.root)
@@ -290,9 +292,9 @@ inNamespace(
       expect(played?.note).toContain('more than the pool')
       expect(poolStatus(godotPool(f.ws)).held).toBe(0)
     } finally {
-      delete process.env['GODOT']
-      delete process.env['ENGINE_RUNTIME_SLOTS']
-      delete process.env['ENGINE_RUNTIME_MEMORY_BUDGET_GB']
+      delete ownEnv()['GODOT']
+      delete ownEnv()['ENGINE_RUNTIME_SLOTS']
+      delete ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB']
     }
   },
 )

@@ -2,12 +2,16 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { runOperation } from '../../src/cli.ts'
 import { operations } from '../../src/core/operations.ts'
 import { sheetFont } from '../../src/image/sheet-font.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { fixture, defined } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -48,7 +52,7 @@ it('the CLI waits for a failed sheet and ends its output with that failure', asy
 })
 
 const captionFont = await sheetFont({
-  env: process.env,
+  env: ownEnv(),
   ws: { root: process.cwd() },
   signal: AbortSignal.timeout(10_000),
 })

@@ -1,12 +1,14 @@
 // The words a limit's failure and a recipe's list line give, for each shape of run and recipe.
-import '../../src/registry.ts'
 import { expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
 import { renderResult } from '../../src/core/render.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { limitFailure } from '../../src/scenario/limit-failure.ts'
 import { recipeLine } from '../../src/scenario/list.ts'
 import { useFixtures } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const fixture = useFixtures()
 

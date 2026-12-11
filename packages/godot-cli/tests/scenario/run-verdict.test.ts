@@ -1,13 +1,16 @@
 // scenario run's verdict over what it played: a copy that ran no check fails, and so does a run
 // named to play scenarios of which none played.
-import '../../src/registry.ts'
 import { chmodSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const setup = useFixtures()
 
@@ -44,13 +47,13 @@ inNamespace('a copy that reports 0 checks fails its run: no check ran', async ()
   const f = project()
   f.write('.tmp/godot', '#!/bin/sh\necho "Scenario: 0 checks, 0 failures"\n')
   chmodSync(join(f.ws.root, '.tmp/godot'), 0o755)
-  process.env['GODOT'] = join(f.ws.root, '.tmp/godot')
+  ownEnv()['GODOT'] = join(f.ws.root, '.tmp/godot')
   try {
     const result = await execute('scenario run', { names: ['check'] }, f.ws.root)
     expect(result.error?.code).toBe('SCENARIOS_FAILED')
     expect(defined(result.error).message).toContain('FAIL check')
     expect(defined(result.error).message).toContain('no check ran')
   } finally {
-    delete process.env['GODOT']
+    delete ownEnv()['GODOT']
   }
 })

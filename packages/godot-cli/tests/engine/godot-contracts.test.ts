@@ -1,13 +1,16 @@
-import '../../src/registry.ts'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { subclasses } from '../../src/checks/type-check.ts'
 import { Job } from '../../src/core/jobs.ts'
 import { isolatedSettings, engineProject } from '../../src/engine/godot.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { useFixtures } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const setup = useFixtures()
 
@@ -25,7 +28,7 @@ it('private settings remove plugin/runtime entries without changing source setti
     ws: f.ws,
     job,
     signal: new AbortController().signal,
-    env: process.env,
+    env: ownEnv(),
   })
   expect(readFileSync(join(f.ws.root, 'project.godot'), 'utf8')).toBe(text)
   expect(readFileSync(join(path, 'project.godot'), 'utf8')).toBe(isolated)
@@ -42,7 +45,7 @@ it("a job's engine project keeps settings and cache private, but source saves re
     ws: f.ws,
     job: new Job(f.ws, 'test', {}),
     signal: new AbortController().signal,
-    env: process.env,
+    env: ownEnv(),
   })
   // As Godot saves headless: in place, through the project's links to the checkout.
   for (const path of [
@@ -64,7 +67,7 @@ it('subclass checking follows named and path-based inheritance', () => {
     'other.gd': 'extends Node\n',
   })
   expect(
-    subclasses({ ws: f.ws, env: process.env, signal: new AbortController().signal }, ['base.gd']),
+    subclasses({ ws: f.ws, env: ownEnv(), signal: new AbortController().signal }, ['base.gd']),
   ).toEqual(['base.gd', 'child.gd', 'grandchild.gd'])
 })
 it('worktree editor calls are rejected without starting a server', async () => {
@@ -72,7 +75,7 @@ it('worktree editor calls are rejected without starting a server', async () => {
   const f = setup()
   const ctx = {
     ws: { ...f.ws, isWorktree: true },
-    env: process.env,
+    env: ownEnv(),
     signal: new AbortController().signal,
   }
   const { godotCall } = await import('../../src/mcp/mcp.ts')

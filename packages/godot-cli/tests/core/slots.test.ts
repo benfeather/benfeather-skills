@@ -1,16 +1,18 @@
-import '../../src/registry.ts'
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { admit, Job, poolReport, poolStatus } from '@benfeather-skills/engine-runtime'
+import { admit, Job, poolReport, poolStatus, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 
 import { engineCaller } from '../../src/core/engine-admission.ts'
 import { godotPool } from '../../src/core/engine-limits.ts'
 import { engine } from '../../src/core/environment.ts'
 import { execute, operations } from '../../src/core/operations.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { holdAdmission, holdSlots, rootContext, slotsEngine } from '../support/admissions.ts'
 import { defined, fixture, inNamespace, restoreEnv } from '../support/fixtures.ts'
+
+await loadOperations()
 
 /**
  * doctor's result on `root`, with GODOT naming a stub there that answers --version, as doctor fails
@@ -21,8 +23,8 @@ async function doctorOn(root: string): ReturnType<typeof execute> {
   mkdirSync(join(root, '.tmp'), { recursive: true })
   writeFileSync(godot, '#!/bin/sh\necho 4.7.0\n')
   chmodSync(godot, 0o755)
-  const saved = process.env['GODOT']
-  process.env['GODOT'] = godot
+  const saved = ownEnv()['GODOT']
+  ownEnv()['GODOT'] = godot
   try {
     return await execute('doctor', {}, root)
   } finally {
@@ -33,11 +35,11 @@ async function doctorOn(root: string): ReturnType<typeof execute> {
 let project: ReturnType<typeof fixture>
 beforeEach(() => {
   project = fixture()
-  process.env['ENGINE_RUNTIME_SLOTS'] = '3'
+  ownEnv()['ENGINE_RUNTIME_SLOTS'] = '3'
 })
 afterEach(() => {
-  delete process.env['ENGINE_RUNTIME_SLOTS']
-  delete process.env['ENGINE_RUNTIME_SLOT_WAIT']
+  delete ownEnv()['ENGINE_RUNTIME_SLOTS']
+  delete ownEnv()['ENGINE_RUNTIME_SLOT_WAIT']
   project.close()
 })
 
@@ -79,8 +81,8 @@ it('slots are taken and given back, one holder a grant with its checkout and com
 })
 
 it("a run needing more slots than the machine config's pool holds is capped to it, with a note", async () => {
-  delete process.env['ENGINE_RUNTIME_SLOTS']
-  const config = join(defined(process.env['XDG_CONFIG_HOME']), 'engine-runtime')
+  delete ownEnv()['ENGINE_RUNTIME_SLOTS']
+  const config = join(defined(ownEnv()['XDG_CONFIG_HOME']), 'engine-runtime')
   mkdirSync(config, { recursive: true })
   writeFileSync(join(config, 'config.json'), JSON.stringify({ slots: 2 }))
   const grant = await take(5, 'scenario run')
@@ -93,7 +95,7 @@ it("a run needing more slots than the machine config's pool holds is capped to i
 it('a waiting job says so in job list, job wait and doctor, and gets the slots once freed', async () => {
   const holder = await take(3, 'verify')
   const job = new Job(project.ws, 'test', {})
-  const queued = take(2, 'test', { ...process.env, ENGINE_RUNTIME_JOB_DIR: job.directory })
+  const queued = take(2, 'test', { ...ownEnv(), ENGINE_RUNTIME_JOB_DIR: job.directory })
   await until(() => job.record.waiting !== undefined)
   expect(job.record.waiting?.slots).toBe(2)
 
@@ -150,7 +152,7 @@ it('the queue is first come, first served: a later single slot waits behind thre
 it('cancelling a waiting job ends its wait and leaves the queue', async () => {
   const holder = await take(3)
   const job = new Job(project.ws, 'scenario run', {})
-  const queued = take(1, 'scenario run', { ...process.env, ENGINE_RUNTIME_JOB_DIR: job.directory })
+  const queued = take(1, 'scenario run', { ...ownEnv(), ENGINE_RUNTIME_JOB_DIR: job.directory })
   await until(() => job.record.waiting !== undefined)
   job.cancel()
   await expect(queued).rejects.toThrow('was cancelled')
@@ -173,7 +175,7 @@ it("a launch inside another's processes takes only the slots its parent's grant 
 })
 
 it('a launch inside a wrapper that needs more than is free fails RESOURCE_BUSY at once, naming the holder, rather than queue', async () => {
-  process.env['ENGINE_RUNTIME_SLOTS'] = '2'
+  ownEnv()['ENGINE_RUNTIME_SLOTS'] = '2'
   // Two render runs hold a slot each; one starts a scenario run wanting two: no chain can deadlock.
   const renderA = await take(1, 'render run')
   const renderB = await take(1, 'render run')
@@ -220,10 +222,10 @@ inNamespace('an engine run queues for a slot, and its timeout starts once it has
   )
   chmodSync(godot, 0o755)
   writeFileSync(join(project.ws.root, '.tmp/.keep'), '')
-  process.env['ENGINE_RUNTIME_SLOTS'] = '1'
+  ownEnv()['ENGINE_RUNTIME_SLOTS'] = '1'
   const holder = await take(1, 'verify')
   const run = engine(rootContext(project.ws), ['--headless'], {
-    env: { ...process.env, GODOT: godot },
+    env: { ...ownEnv(), GODOT: godot },
     timeoutMs: 1500,
   })
   await until(() => poolStatus(godotPool(project.ws)).waiting.length === 1)
@@ -253,7 +255,7 @@ it.each(['', 'soon'])(
         return null
       },
     })
-    process.env['ENGINE_RUNTIME_SLOT_WAIT'] = setting
+    ownEnv()['ENGINE_RUNTIME_SLOT_WAIT'] = setting
     const holder = await take(3, 'verify')
     try {
       const outcome = await Promise.race([
@@ -271,12 +273,12 @@ it.each(['', 'soon'])(
 
 it('doctor reports the GPU lease, its size and where that comes from', async () => {
   const project = fixture()
-  process.env['ENGINE_RUNTIME_GPU_SLOTS'] = '3'
+  ownEnv()['ENGINE_RUNTIME_GPU_SLOTS'] = '3'
   try {
     const doctor = await doctorOn(project.ws.root)
     expect(doctor.data).toMatchObject({ gpu: { size: 3, held: 0, free: 3 } })
     expect(JSON.stringify(doctor.data)).toContain('ENGINE_RUNTIME_GPU_SLOTS')
   } finally {
-    delete process.env['ENGINE_RUNTIME_GPU_SLOTS']
+    delete ownEnv()['ENGINE_RUNTIME_GPU_SLOTS']
   }
 })

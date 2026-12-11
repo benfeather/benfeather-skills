@@ -1,6 +1,4 @@
 import { type Result, type ToolError, requireSuccess } from '@benfeather-skills/engine-runtime'
-
-import '../../src/registry.ts'
 import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
@@ -11,9 +9,12 @@ import {
   renderValue,
   stepNotes,
 } from '../../src/core/render.ts'
+import { loadOperations } from '../../src/registry.ts'
 import { verdictData, verdictOf } from '../../src/verdict/verdict.ts'
 import { requireSteps, type StepResult } from '../../src/verify/step-cases.ts'
 import { fixture } from '../support/fixtures.ts'
+
+await loadOperations()
 
 const fixtures: ReturnType<typeof fixture>[] = []
 afterEach(() => {
