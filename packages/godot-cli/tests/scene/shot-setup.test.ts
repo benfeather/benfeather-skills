@@ -23,6 +23,11 @@ if (args.includes('--version')) {
 }
 const job = JSON.parse(readFileSync(process.env.GODOT_CLI_JOB, 'utf8'))
 const project = args[args.indexOf('--path') + 1]
+// FAKE_SHOT_RESULT: the result the runner writes instead of a shot.
+if (process.env.FAKE_SHOT_RESULT !== undefined) {
+  writeFileSync(job.result, process.env.FAKE_SHOT_RESULT)
+  process.exit(0)
+}
 const readResource = (path) => readFileSync(join(project, path.replace(/^res:\\/\\//u, '')), 'utf8')
 try {
   const script = readResource(job.setup)
@@ -88,4 +93,58 @@ it('scene shot tells the caller how to move an external setup into the project',
   )
   expect(result.error?.code).toBe('PATH_OUTSIDE_WORKSPACE')
   expect(result.error?.message).toContain('--setup=res://.tmp/<dir>/<script>.gd')
+})
+
+/** A project with the stand-in shot engine, and a shot of tiny.tscn with `input` on it. */
+async function shoot(
+  input: Readonly<Record<string, unknown>>,
+  extra: Readonly<Record<string, string>> = {},
+) {
+  const f = fixture({
+    'project.godot': '[application]\n',
+    'tiny.tscn': '[gd_scene format=3]\n',
+    'setup.gd': 'extends RefCounted\n',
+    '.tmp/godot-cli/scratch/setup.gd': 'extends RefCounted\n',
+    '.tmp/shot-engine': shotEngine,
+  })
+  const engine = join(f.ws.root, '.tmp/shot-engine')
+  chmodSync(engine, 0o755)
+  const display = fakes()
+  try {
+    return await inProcess(
+      f.ws.root,
+      'scene shot',
+      { scene: 'tiny.tscn', ...input },
+      display.env({ GODOT: engine, ...extra }),
+    )
+  } finally {
+    display.close()
+  }
+}
+
+inNamespace('scene shot takes a setup from anywhere in the project, or the job store', async () => {
+  for (const setup of ['setup.gd', '.tmp/godot-cli/scratch/setup.gd']) {
+    const result = await shoot({ setup })
+    expect(result.error).toBeNull()
+  }
+})
+
+inNamespace('scene shot names a setup script that is not there', async () => {
+  const result = await shoot({ setup: 'missing.gd' })
+  expect(result.error?.code).toBe('FILE_NOT_FOUND')
+})
+
+inNamespace.each([
+  ['a result that is not JSON', '{', 'not JSON'],
+  ['no shots', '{"ok":true,"shots":[]}', 'saved no shots'],
+  ['shots godot-cli cannot read', '{"ok":true,"shots":[{"label":3}]}', "can't read"],
+] as const)('scene shot fails on %s', async (_what, written, said) => {
+  const result = await shoot({}, { FAKE_SHOT_RESULT: written })
+  expect(result.error?.message).toContain(said)
+})
+
+inNamespace('scene shot reports a shot the runner could not take, beside the rest', async () => {
+  const written = '{"ok":false,"error":"","shots":[{"label":"current","error":"no camera"}]}'
+  const result = await shoot({}, { FAKE_SHOT_RESULT: written })
+  expect(result.data).toMatchObject({ shots: ['current: ERROR no camera'] })
 })

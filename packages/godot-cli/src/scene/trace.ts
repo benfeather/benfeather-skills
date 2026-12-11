@@ -9,7 +9,14 @@ import { renders } from '../engine/visuals.ts'
 import { outputPath, overwriteField } from '../output/output-path.ts'
 import { describeSpike, readTrace, spikes, summary } from './motion.ts'
 import { resolution, resolutionArgs } from './options.ts'
-import { requireStage, runStage, sceneFields, timeoutField, type Staged } from './stage.ts'
+import {
+  outcomeOf,
+  requireStage,
+  runStage,
+  sceneFields,
+  timeoutField,
+  type Staged,
+} from './stage.ts'
 
 const shownSpikes = 20
 
@@ -132,6 +139,13 @@ define({
  * The trace report from the CSV the runner wrote: how it ran, each channel's summary and its
  * spikes, the first few described.
  */
+/** What gd/stage.gd writes of a trace: each angle column's wrap, none for a run that traced none. */
+const traceOutcome = z.object({
+  columns: z
+    .array(z.object({ name: z.string(), wrap: z.union([z.number(), z.string()]) }))
+    .default([]),
+})
+
 export function traceReport(
   staged: Staged,
   csv: Readonly<{ path: string; text: string }>,
@@ -142,7 +156,7 @@ export function traceReport(
     fixedFps?: number | undefined
   }>,
 ): TraceData {
-  const columns = (staged.outcome['columns'] ?? []) as { name: string; wrap: number | string }[]
+  const { columns } = outcomeOf(staged, traceOutcome, 'stage.gd')
   const wraps = Object.fromEntries(columns.map((column) => [column.name, Number(column.wrap)]))
   const { frames, channels } = readTrace(csv.text, wraps)
   const found = spikes(frames, channels, input.spike)

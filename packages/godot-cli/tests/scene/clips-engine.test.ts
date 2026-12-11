@@ -105,3 +105,22 @@ withGodot.each([
   },
   120_000,
 )
+
+withGodot(
+  'scene clips compares a clip with itself in another file, finding no difference',
+  async () => {
+    const f = fixtures({
+      'project.godot': 'config_version=5\n',
+      'walk.tres': walk,
+      'copy.tres': walk,
+    })
+    const result = await execute(
+      'scene clips',
+      { scene: 'walk.tres', diff: 'copy.tres' },
+      f.ws.root,
+    )
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({ other: 'res://copy.tres' })
+  },
+  120_000,
+)

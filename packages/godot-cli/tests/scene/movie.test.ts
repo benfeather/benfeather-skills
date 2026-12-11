@@ -70,6 +70,15 @@ describe('scene movie', () => {
     expect(check).not.toThrow()
   })
 
+  it('says so when the run kept no log', () => {
+    const avi = join(fixtures().ws.root, 'movie.avi')
+    expect(() => {
+      requireAvi(avi, staged({ ok: true }, { log: null }))
+    }).toThrow(
+      expect.objectContaining({ message: expect.stringContaining('Its log: none') as unknown }),
+    )
+  })
+
   it('reports the video and the strip when there is one, and fails when the video failed', () => {
     const video = { copy: 'mp4', marks: [] }
     const made = { frames: 60, fps: 30, video, strip: undefined }

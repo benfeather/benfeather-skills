@@ -3,6 +3,8 @@
 import { ToolError } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
+import { present } from '../core/narrow.ts'
+
 const point = z.string().regex(/^-?[\d.]+,-?[\d.]+,-?[\d.]+$/u, 'x,y,z, such as 0,4,8')
 
 /** X,y,z as three numbers. */
@@ -39,7 +41,7 @@ export function shotCameras(
     ...at.map((from, index) => ({
       label: `at ${from} look ${look[index]}`,
       at: coordinates(from),
-      look: coordinates(look[index] ?? ''),
+      look: coordinates(present(look[index], `--look for --at ${from}`)),
     })),
   ]
 }

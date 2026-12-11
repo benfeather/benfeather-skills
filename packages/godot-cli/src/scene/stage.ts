@@ -20,7 +20,7 @@ import {
 import { z } from 'zod'
 
 import { localPath } from '../core/context.ts'
-import type { Context } from '../core/operations.ts'
+import { jobOf, type Context } from '../core/operations.ts'
 import { withEngineTurn, type Drawing } from '../engine/engine-turn.ts'
 import {
   ensureImportCache,
@@ -112,6 +112,25 @@ function readOutcome(path: string): Record<string, unknown> {
 }
 
 /**
+ * The runner's outcome read as `schema` says it writes it.
+ *
+ * @throws ToolError INTERNAL_ERROR naming `runner` when it wrote something else.
+ */
+export function outcomeOf<T>(
+  staged: Pick<Staged, 'outcome'>,
+  schema: z.ZodType<T>,
+  runner: string,
+): T {
+  const parsed = schema.safeParse(staged.outcome)
+  if (!parsed.success)
+    throw new ToolError(
+      'INTERNAL_ERROR',
+      `${runner} wrote a result godot-cli can't read: ${z.prettifyError(parsed.error)}`,
+    )
+  return parsed.data
+}
+
+/**
  * Writes the job (with a result path added) into the job's folder, then runs the runner on it in a
  * private engine project, on a private display unless headless, and reads the result. Unless errors
  * are allowed, Godot stops at its first SCRIPT ERROR, as in engine run (engineRunStop). For gpu it
@@ -125,8 +144,7 @@ export function runJob(
   job: Readonly<Record<string, unknown> & { mode: string }>,
   run: StageRun,
 ): Promise<Staged> {
-  const owner = ctx.job
-  if (!owner) throw new ToolError('INTERNAL_ERROR', 'Scene commands require a job.')
+  const owner = jobOf(ctx)
   // A trace records every frame, so contention would change what it records; a shot or a movie
   // settles or steps its frames, and shares the card.
   const drawing = { render: run.render, display: run.display, timed: job.mode === 'trace' }

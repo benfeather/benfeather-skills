@@ -86,21 +86,22 @@ describe('scene rig text', () => {
   })
 })
 
+/** A clip of no tracks, as scene clips reports it. */
+const idle = {
+  name: 'idle',
+  length: 1,
+  loop: 'linear',
+  step: 0.03,
+  tracks: 0,
+  types: {},
+  root: null,
+}
+
 describe('scene clips text', () => {
   it('names the clips there are when the filter matches none', () => {
     const text = clipsText({ scene: 'res://a.glb', other: '', clips: [], names: ['walk', 'run'] })
     expect(text).toContain('walk, run')
   })
-
-  const idle = {
-    name: 'idle',
-    length: 1,
-    loop: 'linear',
-    step: 0.03,
-    tracks: 0,
-    types: {},
-    root: null,
-  }
 
   it('says how to name a root bone when a clip has no root track', () => {
     expect(clipsText({ scene: 'res://a.glb', other: '', clips: [idle] })).toContain('--root-bone')
@@ -136,7 +137,7 @@ describe('scene clips text', () => {
           lengths: [1, 1.2],
           tracks: [2, 1],
           onlyOurs: ['Skeleton3D:Hips (rotation)'],
-          onlyTheirs: [],
+          onlyTheirs: ['Skeleton3D:Spine (scale)'],
           largest: [{ track: 'Skeleton3D:Hips (position)', max: 1, at: 1, keys: [2, 2] }],
         },
         { clip: '', other: 'run', missing: true },
@@ -145,6 +146,7 @@ describe('scene clips text', () => {
     expect(text).toContain('only here: Skeleton3D:Hips (rotation)')
     expect(text).toContain('Skeleton3D:Hips (position): up to 1 at 1 s')
     expect(text).toContain('only in the other: run')
+    expect(text).toContain('only in the other: Skeleton3D:Spine (scale)')
   })
 })
 
@@ -172,5 +174,64 @@ describe('scene clips sampled poses text', () => {
     const text = clipsText({ scene: 'res://a.glb', other: '', clips: [sampled, missing] })
     expect(text).toMatch(/Arm.*\n {4}Hand: .*spread 4 deg/u)
     expect(text).toContain('no skeleton')
+  })
+
+  it("gives a clip's root travel, its feet's lowest points and its sampled poses in skeleton space", () => {
+    const zero = [0, 0, 0] as const
+    const root = {
+      bone: 'Hips',
+      start: zero,
+      end: zero,
+      travel: [2, 0, 0] as const,
+      ground: 2,
+      farthest: 2,
+      turn: 0,
+    }
+    const pose = {
+      rotation: [0, 0, 0, 1] as const,
+      degrees: zero,
+      yAxis: [0, 1, 0] as const,
+      origin: zero,
+    }
+    const track = {
+      path: 'Skeleton3D:LeftFoot',
+      type: 'rotation_3d',
+      keys: 2,
+      interpolation: 1,
+      compressed: false,
+      times: [0, 1] as const,
+      first: 'a',
+      last: 'b',
+      swingDegrees: 90,
+    }
+    const feet = { feet: [{ bone: 'LeftFoot', minY: 0, maxY: 0.2, minAt: 0.5 }], samples: 4 }
+    const bonePoses = {
+      frame: 'skeleton',
+      times: [],
+      bones: [{ bone: 'Hips', samples: [], mean: { ...pose, spreadDegrees: 0 } }],
+    }
+    const walk = { ...idle, name: 'walk', root, footHeight: feet, bonePoses, trackList: [track] }
+    const gone = { ...idle, footHeight: { unavailable: 'no mesh' } }
+    const text = clipsText({ scene: 'res://a.glb', other: '', clips: [walk, gone] })
+    expect(text).toContain('root Hips moves (2, 0, 0)')
+    expect(text).toContain('LeftFoot lowest mesh vertex: Y 0 to 0.2 units')
+    expect(text).toContain('foot mesh height unavailable (no mesh)')
+    expect(text).toContain('0 samples, 0 to 0 s, in skeleton space')
+    expect(text).toContain('rotation_3d: 2 keys 0..1 s, a -> b; swing 90 deg')
+  })
+
+  it('names a clip only this side has, and compares a pair the runner gave no detail of', () => {
+    const text = clipsText({
+      scene: 'res://a.glb',
+      other: 'res://b.tres',
+      diff: [
+        { clip: 'jump', other: '', missing: true },
+        { clip: 'walk', other: 'walk', missing: false },
+      ],
+    })
+    expect(text).toContain('no clip matches; its clips: ')
+    expect(text).toContain('only here: jump')
+    expect(text).toContain('walk vs walk: 0 s vs 0 s')
+    expect(clipsText({ scene: 'res://a.glb', other: 'res://b.tres' })).toContain('compared with')
   })
 })

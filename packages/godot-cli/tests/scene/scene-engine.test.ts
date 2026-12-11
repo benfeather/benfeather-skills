@@ -1,0 +1,114 @@
+// scene inspect, rig, trace and movie on the real engine, in this process: what each reports of a
+// small scene. The dev shell, where CI's engine-tests job runs, gives the engine, Xvfb and ffmpeg.
+import { existsSync } from 'node:fs'
+
+import { expect } from 'vitest'
+
+import { execute, operations } from '../../src/core/operations.ts'
+import '../../src/registry.ts'
+import { useFixtures, withGodot, withXvfb } from '../support/fixtures.ts'
+
+const fixtures = useFixtures()
+
+// A root that moves 4 px a frame, and a timer whose timeout it connects to.
+const mover = `extends Node2D
+func _process(_delta: float) -> void:
+\tposition.x += 4.0
+func _on_timeout() -> void:
+\tpass
+`
+const scene = `[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://mover.gd" id="1"]
+
+[node name="Mover" type="Node2D"]
+script = ExtResource("1")
+
+[node name="Timer" type="Timer" parent="."]
+
+[connection signal="timeout" from="Timer" to="." method="_on_timeout"]
+`
+
+const project = () =>
+  fixtures({
+    'project.godot': 'config_version=5\n',
+    'mover.gd': mover,
+    'main.tscn': scene,
+    'still.tscn': '[gd_scene format=3]\n\n[node name="Still" type="Node3D"]\n',
+  })
+
+/** The text an operation prints for its data. */
+const text = (name: string, data: unknown) => operations.get(name)?.text?.(data) ?? ''
+
+withGodot(
+  "scene inspect lists a scene's nodes and its connections, or says it has none",
+  async () => {
+    const f = project()
+    const main = await execute('scene inspect', { scene: 'main.tscn' }, f.ws.root)
+    expect(main.error).toBeNull()
+    expect(main.data).toMatchObject({ nodes: 2, connections: [expect.stringContaining('timeout')] })
+    expect(text('scene inspect', main.data)).toContain('connections (1):')
+    const still = await execute('scene inspect', { scene: 'still.tscn' }, f.ws.root)
+    expect(text('scene inspect', still.data)).not.toContain('connections (')
+  },
+  120_000,
+)
+
+withGodot(
+  'scene rig reports a scene with no skeleton, with or without a bone filter',
+  async () => {
+    const f = project()
+    for (const given of [{}, { bone: '*Hand*' }]) {
+      const result = await execute('scene rig', { scene: 'still.tscn', ...given }, f.ws.root)
+      expect(result.error).toBeNull()
+      expect(result.data).toMatchObject({ scene: 'res://still.tscn' })
+    }
+  },
+  120_000,
+)
+
+withGodot(
+  "scene trace records a channel's steps each frame, or each physics tick at a fixed rate",
+  async () => {
+    const f = project()
+    const channel = ['.:position:x']
+    for (const given of [{}, { physics: true, fixedFps: 30 }]) {
+      const result = await execute(
+        'scene trace',
+        { scene: 'main.tscn', channel, frames: 8, ...given },
+        f.ws.root,
+      )
+      expect(result.error).toBeNull()
+      expect(text('scene trace', result.data)).toContain('position:x')
+    }
+  },
+  120_000,
+)
+
+withXvfb(
+  'scene movie records the scene drawn into a video and a strip of its frames',
+  async () => {
+    const f = project()
+    const result = await execute(
+      'scene movie',
+      { scene: 'main.tscn', seconds: 0.5, fps: 10, strip: '0:0.3' },
+      f.ws.root,
+    )
+    expect(result.error).toBeNull()
+    const data = result.data as { video: { path?: string }; strip?: string }
+    expect(existsSync(data.video.path ?? '')).toBe(true)
+    expect(data.strip).toContain('strip.png')
+  },
+  180_000,
+)
+
+withXvfb(
+  'scene shot tiles its shots into a sheet when asked',
+  async () => {
+    const f = project()
+    const result = await execute('scene shot', { scene: 'main.tscn', sheet: true }, f.ws.root)
+    expect(result.error).toBeNull()
+    expect(existsSync((result.data as { sheet?: string }).sheet ?? '')).toBe(true)
+  },
+  180_000,
+)

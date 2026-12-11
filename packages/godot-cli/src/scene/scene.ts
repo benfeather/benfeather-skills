@@ -21,6 +21,7 @@ import {
   scenePath,
   timeoutField,
   type Staged,
+  outcomeOf,
 } from './stage.ts'
 
 /** Lines of a tree shown before the rest is cut. */
@@ -29,27 +30,39 @@ const shownLines = 400
 const connectPersist = 2
 /** A shot whose luminance spread is under this is likely blank. */
 const blankSpread = 1
-export interface InspectedNode {
-  readonly path: string
-  readonly name: string
-  readonly type: string
-  readonly groups: readonly string[]
-  readonly instance: string
-  readonly script: string
-  readonly unique: boolean
-  readonly placeholder: boolean
-  readonly props: readonly (readonly [string, string])[]
-}
+const inspectedNode = z.object({
+  path: z.string(),
+  name: z.string(),
+  type: z.string(),
+  groups: z.array(z.string()).readonly(),
+  instance: z.string(),
+  script: z.string(),
+  unique: z.boolean(),
+  placeholder: z.boolean(),
+  props: z.array(z.tuple([z.string(), z.string()]).readonly()).readonly(),
+})
 
-export interface InspectedConnection {
-  readonly source: string
-  readonly signal: string
-  readonly target: string
-  readonly method: string
-  readonly flags: number
-  readonly binds: number
-  readonly unbinds: number
-}
+/** A node as gd/inspect_scene.gd reports it from the scene's state. */
+export type InspectedNode = Readonly<z.infer<typeof inspectedNode>>
+
+const inspectedConnection = z.object({
+  source: z.string(),
+  signal: z.string(),
+  target: z.string(),
+  method: z.string(),
+  flags: z.number(),
+  binds: z.number(),
+  unbinds: z.number(),
+})
+
+/** A signal connection as gd/inspect_scene.gd reports it. */
+export type InspectedConnection = Readonly<z.infer<typeof inspectedConnection>>
+
+/** What gd/inspect_scene.gd writes on a pass. */
+const inspectOutcome = z.object({
+  nodes: z.array(inspectedNode),
+  connections: z.array(inspectedConnection),
+})
 
 /** 0 for the root ("."), 1 for "./Child", and so on. */
 export function nodeDepth(path: string): number {
@@ -147,8 +160,7 @@ define({
       { render: 'headless', timeout: input.timeout, allowErrors: input.allowErrors },
     )
     requireStage(staged, 'SCENE_INSPECT_FAILED', `scene inspect ${scene}`)
-    const nodes = (staged.outcome['nodes'] ?? []) as InspectedNode[]
-    const connections = (staged.outcome['connections'] ?? []) as InspectedConnection[]
+    const { nodes, connections } = outcomeOf(staged, inspectOutcome, 'inspect_scene.gd')
     return {
       scene,
       nodes: nodes.length,
@@ -170,14 +182,20 @@ define({
 })
 
 /** One shot the runner took: its label and saved PNG with size and luminance, or its error. */
-export interface Shot {
-  readonly label: string
-  readonly path?: string
-  readonly size?: readonly [number, number]
-  readonly mean?: number
-  readonly std?: number
-  readonly error?: string
-}
+const shotSchema = z.object({
+  label: z.string(),
+  path: z.string().optional(),
+  size: z.tuple([z.number(), z.number()]).readonly().optional(),
+  mean: z.number().optional(),
+  std: z.number().optional(),
+  error: z.string().optional(),
+})
+
+/** A shot as gd/stage.gd reports it: its PNG, size and luminance, or its error. */
+export type Shot = Readonly<z.infer<typeof shotSchema>>
+
+/** What gd/stage.gd writes of its shots: none when it failed before taking any. */
+const shotsOutcome = z.object({ shots: z.array(shotSchema).default([]) })
 
 /** A shot's line: its PNG, size and luminance, or its error. */
 function describeShot(shot: Shot): string {
@@ -199,7 +217,8 @@ export interface ShotData {
 }
 
 /** The shots the runner reports, saved or not. */
-const shotsOf = (staged: Staged): readonly Shot[] => (staged.outcome['shots'] ?? []) as Shot[]
+const shotsOf = (staged: Staged): readonly Shot[] =>
+  outcomeOf(staged, shotsOutcome, 'stage.gd').shots
 
 /** The shots that saved a PNG. */
 const savedShots = (shots: readonly Shot[]): SavedShot[] =>
@@ -302,13 +321,12 @@ define({
   },
 })
 
-/** Tiles the saved shots, labelled, into one PNG at `out`; undefined when none was saved. */
+/** Tiles the saved shots, labelled, into one PNG at `out`: a passed run saved every shot. */
 async function shotSheet(
   ctx: Context,
   shots: readonly SavedShot[],
   sheet: Readonly<{ out: string; overwrite: boolean }>,
-): Promise<string | undefined> {
-  if (shots.length === 0) return undefined
+): Promise<string> {
   const { output } = await contactSheet(ctx, {
     ...sheet,
     images: shots.map((shot) => `${shot.path}=${shot.label}`),

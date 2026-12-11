@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { describeSpike, readTrace, spikes, steps, summary } from '../../src/scene/motion.ts'
+import { operations } from '../../src/core/operations.ts'
+import { describeSpike, median, readTrace, spikes, steps, summary } from '../../src/scene/motion.ts'
 import { traceChannels, traceReport } from '../../src/scene/trace.ts'
 import { defined } from '../support/fixtures.ts'
 import { staged } from '../support/scene-staged.ts'
@@ -72,5 +73,42 @@ describe('scene trace', () => {
     const wrapped = staged({ columns: [{ name: 'r', wrap: '360' }] })
     expect(traceReport(staged({}), csv, asked).spikes).toBeGreaterThan(0)
     expect(traceReport(wrapped, csv, asked).spikes).toBe(0)
+  })
+})
+
+describe('scene trace numbers', () => {
+  it('takes the middle step, or the mean of the two either side of it, and 0 of none', () => {
+    expect(median([3, 1, 2])).toBe(2)
+    expect(median([4, 1, 3, 2])).toBe(2.5)
+    expect(median([])).toBe(0)
+  })
+
+  it('reads an empty cell or a short row as no value, and an empty CSV as no channels', () => {
+    const { channels } = readTrace('frame,time,x,y\n0,0,,1\n1,0.1,2\n', {})
+    expect(channels.map((channel) => channel.values)).toEqual([
+      [Number.NaN, 2],
+      [1, Number.NaN],
+    ])
+    expect(readTrace('', {})).toEqual({ frames: [], channels: [] })
+    expect(summary({ name: 'gone', values: [Number.NaN], wrap: 0 })).toBe('gone  no numeric values')
+  })
+
+  it('orders spikes on one frame by channel, skips a channel with no steps, and counts frames without numbers', () => {
+    const jump = (name: string) => ({ name, values: [0, 0, 0, 5], wrap: 0 })
+    const blank = { name: 'blank', values: [Number.NaN, Number.NaN], wrap: 0 }
+    const found = spikes([], [jump('b'), blank, jump('a')], 6)
+    expect(found.map((spike) => [spike.frame, spike.channel])).toEqual([
+      [3, 'a'],
+      [3, 'b'],
+    ])
+  })
+
+  it('says how many spikes there were when it shows only the first', () => {
+    const shown = Array.from({ length: 20 }, (_, index) => `frame ${index}`)
+    const data = { csv: 'trace.csv', run: 'r', channels: [], spikes: 25, shown }
+    const text = operations.get('scene trace')?.text?.(data) ?? ''
+    expect(text).toContain('spikes: 25, the first 20')
+    const all = operations.get('scene trace')?.text?.({ ...data, spikes: 20 }) ?? ''
+    expect(all).toContain('spikes: 20\n')
   })
 })

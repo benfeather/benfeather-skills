@@ -21,12 +21,13 @@ export interface Spike {
 
 /** The change from each frame to the next, the short way round for an angle. */
 export function steps(channel: Channel): number[] {
-  const found: number[] = []
-  for (let index = 1; index < channel.values.length; index++) {
-    const step = (channel.values[index] ?? Number.NaN) - (channel.values[index - 1] ?? Number.NaN)
-    found.push(channel.wrap === 0 ? step : wrapped(step, channel.wrap))
-  }
-  return found
+  let previous = Number.NaN
+  const changes = channel.values.map((value) => {
+    const step = value - previous
+    previous = value
+    return channel.wrap === 0 ? step : wrapped(step, channel.wrap)
+  })
+  return changes.slice(1)
 }
 
 /** A step folded into [-wrap/2, wrap/2), as Python's floored modulo does. */
@@ -40,9 +41,9 @@ export function median(values: readonly number[]): number {
   if (values.length === 0) return 0
   const sorted = values.toSorted((a, b) => a - b)
   const middle = Math.floor(sorted.length / 2)
-  return sorted.length % 2 === 1
-    ? (sorted[middle] ?? 0)
-    : ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2
+  // The middle value, or the two either side of the middle.
+  const centre = sorted.slice(sorted.length % 2 === 1 ? middle : middle - 1, middle + 1)
+  return centre.reduce((sum, value) => sum + value, 0) / centre.length
 }
 
 const sizes = (channel: Channel) =>
@@ -68,7 +69,6 @@ export function describeSpike(spike: Spike): string {
 
 /** A number to `digits` significant digits, without trailing zeros (as %g). */
 function precision(value: number, digits: number): string {
-  if (!Number.isFinite(value)) return String(value)
   return String(Number(value.toPrecision(digits)))
 }
 
@@ -84,7 +84,7 @@ export function readTrace(
   const [header, ...body] = rows
   if (header === undefined) return { frames: [], channels: [] }
   return {
-    frames: body.map((row) => Math.trunc(Number(row[0] ?? ''))),
+    frames: body.map((row) => Math.trunc(Number(row[0]))),
     channels: header.slice(2).map((name, index) => ({
       name,
       values: body.map((row) => number(row[index + 2])),
@@ -123,6 +123,6 @@ export function spikes(
         })
   }
   return found.toSorted(
-    (a, b) => a.frame - b.frame || (a.channel < b.channel ? -1 : a.channel > b.channel ? 1 : 0),
+    (a, b) => a.frame - b.frame || Number(a.channel > b.channel) - Number(a.channel < b.channel),
   )
 }
