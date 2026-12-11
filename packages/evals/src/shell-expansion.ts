@@ -70,7 +70,7 @@ function loopBindings(command: string): LoopBindings {
     const values = words
       .replaceAll(QUOTE, '')
       .split(/\s+/u)
-      .flatMap(expandBraces)
+      .flatMap((word) => expandBraces(word))
       .filter((value) => LITERAL.test(value))
     bindings.set(name, [...(bindings.get(name) ?? []), ...values])
   }
@@ -107,7 +107,7 @@ function substitute(word: string, bindings: LoopBindings): string[] {
 export function expandWords(command: string, words: readonly string[]): string[] {
   const bindings = loopBindings(command)
   return words
-    .flatMap(expandBraces)
+    .flatMap((word) => expandBraces(word))
     .flatMap((word) => substitute(word, bindings))
     .filter((word) => LITERAL.test(word))
 }
