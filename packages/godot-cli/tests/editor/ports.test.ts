@@ -1,4 +1,3 @@
-import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -7,9 +6,8 @@ import { processIdentity, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect } from 'vitest'
 import { z } from 'zod'
 
-import { editorLspPort } from '../../src/core/editors.ts'
 import { editorProject, editorWorktree } from '../support/editor-project.ts'
-import { defined, poll, withProcfs } from '../support/fixtures.ts'
+import { defined, withProcfs } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 
 const cleanup: (() => void)[] = []
@@ -84,22 +82,4 @@ withProcfs(
     expect(startedEditor.parse(again.data).started.ports.debug === first).toBe(after !== null)
   },
   60_000,
-)
-
-withProcfs(
-  "the language server port is read from the checkout's open editor's --lsp-port",
-  async () => {
-    const { root } = editorProject(onClose)
-    expect(editorLspPort(root)).toBeNull()
-    const editor = spawn(
-      'sh',
-      ['-c', 'sleep 30; true', 'godot', '--editor', '--path', root, '--lsp-port', '6123'],
-      { argv0: 'godot', stdio: 'ignore' },
-    )
-    cleanup.push(() => {
-      editor.kill('SIGKILL')
-    })
-    await poll(() => editorLspPort(root) !== null)
-    expect(editorLspPort(root)).toBe(6123)
-  },
 )

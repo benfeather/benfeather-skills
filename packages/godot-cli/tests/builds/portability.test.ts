@@ -1,15 +1,12 @@
-import { chmodSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { exportPresets } from '../../src/builds/builds.ts'
 import { mark } from '../../src/change/mark.ts'
 import { config, projectConfigSchema } from '../../src/core/config.ts'
 import { workspace } from '../../src/core/context.ts'
-import { scenarioWorker, type ScenarioWork } from '../../src/scenario/copies.ts'
-import { defined, scratch } from '../support/fixtures.ts'
+import { scratch } from '../support/fixtures.ts'
 import { execute } from '../support/in-process.ts'
 
 /**
@@ -96,56 +93,4 @@ it('initialization is explicit and refuses to overwrite project configuration', 
   const root = game()
   expect((await execute('init', {}, root)).ok).toBe(true)
   expect((await execute('init', {}, root)).error?.code).toBe('DESTINATION_EXISTS')
-})
-it('export names and outputs come from the Godot preset file', () => {
-  expect(
-    exportPresets(
-      '[preset.0]\nname="Windows Desktop"\nplatform="Windows Desktop"\nexport_path="../build/my_game.exe"\n[preset.0.options]\nname="not a preset"\n[preset.1]\nname="Browser"\nplatform="Web"\n',
-    ),
-  ).toEqual([
-    { name: 'Windows Desktop', file: 'my_game.exe' },
-    { name: 'Browser', file: 'game.html' },
-  ])
-})
-it('scenario supervision preserves per-copy diagnostics on compile failure', async () => {
-  const root = game()
-  const executable = join(root, 'fake-engine')
-  writeFileSync(
-    executable,
-    `#!${process.execPath}\nconsole.log('SCRIPT ERROR: Parse Error: fixture');process.exit(1)\n`,
-  )
-  chmodSync(executable, 0o755)
-  const directory = join(root, '.tmp/scenario')
-  mkdirSync(directory, { recursive: true })
-  const work: ScenarioWork = {
-    executable,
-    godotArgs: [],
-    project: root,
-    network: defined(
-      projectConfigSchema.parse({
-        scenarios: { manifest: 'recipes.json', runner: 'driver.gd' },
-      }).scenarios,
-    ),
-    recipe: {
-      script: 'case.gd',
-      args: [],
-      alone: false,
-      early: 0,
-      late: null,
-      lateWait: 1,
-      covers: [],
-    },
-    args: [],
-    directory,
-    port: 25000,
-    // The deadline every copy ends by: far above the fake's instant exit, so load only slows it.
-    timeout: 60,
-    startup: 60,
-    render: 'headless',
-  }
-  const result = await scenarioWorker(work, ownEnv(), new AbortController().signal)
-  expect(result.copies[0]?.ok).toBe(false)
-  expect(result.copies[0]?.errors?.[0]).toContain('Parse Error')
-  expect(result.error).toBeDefined()
-  expect(readFileSync(join(directory, 'host.log'), 'utf8')).toContain('fixture')
 })

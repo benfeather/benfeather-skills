@@ -1,4 +1,5 @@
-// What doctor reports of a checkout's hooks and of a job running unqueued.
+// What doctor reports of a checkout's hooks and of a job running unqueued, and that it changes nothing.
+import { git } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { Job } from '../../src/core/jobs.ts'
@@ -20,4 +21,12 @@ it("doctor names Claude's hooks where the checkout configures them, and a runnin
   } finally {
     job.finish('passed', null)
   }
+})
+
+it('read-only doctor creates no job or source changes', async () => {
+  const f = setup()
+  const result = await runDoctor(f.ws.root)
+  expect(result.ok).toBe(true)
+  expect(result.jobId).toBeNull()
+  expect(git(f.ws.root, ['status', '--porcelain'])).toBe('')
 })

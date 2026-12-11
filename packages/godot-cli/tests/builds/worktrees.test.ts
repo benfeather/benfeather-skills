@@ -244,3 +244,14 @@ inNamespace(
     )
   },
 )
+
+it('export names and outputs come from the Godot preset file', () => {
+  expect(
+    exportPresets(
+      '[preset.0]\nname="Windows Desktop"\nplatform="Windows Desktop"\nexport_path="../build/my_game.exe"\n[preset.0.options]\nname="not a preset"\n[preset.1]\nname="Browser"\nplatform="Web"\n',
+    ),
+  ).toEqual([
+    { name: 'Windows Desktop', file: 'my_game.exe' },
+    { name: 'Browser', file: 'game.html' },
+  ])
+})

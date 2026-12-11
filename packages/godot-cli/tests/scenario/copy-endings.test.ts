@@ -90,3 +90,12 @@ it('the first copy whose GPU falls back to software fails, and stops the others'
     rmSync(bin, { recursive: true, force: true })
   }
 })
+
+it("a copy whose script fails to compile fails with the engine's parse error, kept in its log", async () => {
+  const w = work("echo 'SCRIPT ERROR: Parse Error: fixture'; exit 1", {})
+  const result = await scenarioWorker(w, ownEnv(), new AbortController().signal)
+  expect(result.copies[0]?.ok).toBe(false)
+  expect(result.copies[0]?.errors?.[0]).toContain('Parse Error')
+  expect(result.error).toBeDefined()
+  expect(readFileSync(join(w.directory, 'host.log'), 'utf8')).toContain('fixture')
+})

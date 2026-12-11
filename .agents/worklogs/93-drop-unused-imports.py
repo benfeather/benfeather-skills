@@ -20,10 +20,10 @@ def local_name(spec):
 
 
 for path in set(unused) | set(whole):
-    text = open(path).read()
-    lines = text.split("\n")
-    for m in list(re.finditer(r"^import (?:(?!from ')[^;])*?from '[^']+'\n", text, re.M)):
-        start = text[: m.start()].count("\n") + 1
+    original = open(path).read()
+    text = original
+    for m in list(re.finditer(r"^import (?:(?!from ')[^;])*?from '[^']+'\n", original, re.M)):
+        start = original[: m.start()].count("\n") + 1
         end = start + m[0].count("\n") - 1
         statement = m[0]
         if any(start <= n <= end for n in whole[path]):

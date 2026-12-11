@@ -1,14 +1,12 @@
 import { join } from 'node:path'
 
-import { git, ownEnv } from '@benfeather-skills/engine-runtime'
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 import { z } from 'zod'
 
 import { parseArguments } from '../../src/core/command.ts'
-import { versionAtLeast } from '../../src/core/environment.ts'
 import { operations } from '../../src/core/operations.ts'
 import { jobRequest } from '../../src/jobs/start.ts'
-import { runDoctor } from '../support/doctor-run.ts'
 import { cliPath, useFixtures, defined } from '../support/fixtures.ts'
 import { execute } from '../support/in-process.ts'
 
@@ -282,17 +280,4 @@ it('CLI JSON errors remain valid JSON with a nonzero exit status', async () => {
   expect(await child.exited).not.toBe(0)
   expect(result.ok).toBe(false)
   expect(result.error.code).toBe('INVALID_ARGUMENT')
-})
-it('runtime floors reject older major/minor versions', () => {
-  expect(versionAtLeast('1.4.2', '1.4.0')).toBe(true)
-  expect(versionAtLeast('1.3.99', '1.4.0')).toBe(false)
-  expect(versionAtLeast('7.0.2', '7.0.0')).toBe(true)
-  expect(versionAtLeast('6.1.0', '7.0.0')).toBe(false)
-})
-it('read-only doctor creates no job or source changes', async () => {
-  const f = setup()
-  const result = await runDoctor(f.ws.root)
-  expect(result.ok).toBe(true)
-  expect(result.jobId).toBeNull()
-  expect(git(f.ws.root, ['status', '--porcelain'])).toBe('')
 })

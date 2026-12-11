@@ -23,6 +23,8 @@ it('compares versions part by part, a missing part counting as 0', () => {
   expect(versionAtLeast('v1.4', '1.4.0')).toBe(true)
   expect(versionAtLeast('1.4.1', '1.4')).toBe(true)
   expect(versionAtLeast('1.3.9', '1.4.0')).toBe(false)
+  expect(versionAtLeast('7.0.2', '7.0.0')).toBe(true)
+  expect(versionAtLeast('6.1.0', '7.0.0')).toBe(false)
 })
 
 it('refuses a Bun older than 1.4', () => {
