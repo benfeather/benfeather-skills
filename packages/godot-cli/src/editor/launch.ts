@@ -1,6 +1,7 @@
 // How an editor opens: the main checkout's on the desktop, a worktree's offscreen beside the rest,
 // each admitted as one drawn engine whose grants its process holds until it exits.
 import { config } from '../core/config.ts'
+import { present } from '../core/narrow.ts'
 import type { Context } from '../core/operations.ts'
 import { ignoreGenerated } from '../engine/godot.ts'
 import { requireSetup } from '../setup/state.ts'
@@ -53,6 +54,6 @@ export async function startEditor(
       ctx,
       (ports) => start(command(['--display-driver', 'x11', ...portArguments(ports)])).process,
     )
-    return { ...started, display: env['DISPLAY'] ?? '' }
+    return { ...started, display: present(env['DISPLAY'], 'the private display') }
   })
 }

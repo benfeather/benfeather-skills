@@ -53,7 +53,8 @@ fi
 # A real editor rewrites filesystem_update4 as its first filesystem scan ends.
 mkdir -p "$root/.godot/editor" && : >"$root/.godot/editor/filesystem_update4"
 if [ -n "\${FAKE_IGNORE_TERM:-}" ]; then trap '' TERM; else
-  trap 'sleep "\${FAKE_TERM_DELAY:-0}"; rm -f "$entry"; exit 0' TERM
+  # FAKE_RESPAWN: a launcher that opens the editor again as it closes, once.
+  trap 'sleep "\${FAKE_TERM_DELAY:-0}"; rm -f "$entry"; [ -z "\${FAKE_RESPAWN:-}" ] || FAKE_RESPAWN= FAKE_GODOT_INNER= "$0" "\${args[@]}" >/dev/null 2>&1 & exit 0' TERM
 fi
 while :; do sleep 0.1; done
 `

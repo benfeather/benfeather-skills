@@ -11,7 +11,6 @@ const settingsFile = 'project.godot'
 const stringLiteral = /("(?:[^"\\]|\\.)*")/u
 const wholeFloat = /(?<![\w.])(-?\d+)\.0+(?![\w.])/gu
 const sectionHeader = /^\[([^\]]+)\]$/u
-const assignment = /^([^=]+?)\s*=(.*)$/su
 
 /** Each piece of a value's text, flagged when it is a string literal. */
 function pieces(text: string): { text: string; quoted: boolean }[] {
@@ -62,10 +61,10 @@ function settings(text: string): Map<string, string> {
   const entries = new Map<string, string>()
   let section = ''
   for (const line of logicalLines(text)) {
-    const header = sectionHeader.exec(line)
-    const entry = assignment.exec(line)
-    if (header) section = header[1] ?? ''
-    else if (entry) entries.set(`${section}/${entry[1] ?? ''}`, canonicalValue(entry[2] ?? ''))
+    const at = line.indexOf('=')
+    if (sectionHeader.test(line)) section = line.slice(1, -1)
+    else if (at > 0)
+      entries.set(`${section}/${line.slice(0, at).trimEnd()}`, canonicalValue(line.slice(at + 1)))
     else entries.set(`${section}/${line}`, '')
   }
   return entries

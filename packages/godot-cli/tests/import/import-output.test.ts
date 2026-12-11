@@ -37,3 +37,12 @@ it('an import whose output lies outside its own import base is not fresh', () =>
   put(project, cacheEntry('art/a.png'), 'md5')
   expect(freshImport(project, 'art/a.png', before)).toBe(false)
 })
+
+it('an import whose output is missing after it ran is not fresh', () => {
+  const project = setup({ 'art/a.png': 'png' }).ws.root
+  const before = snapshotImports(project, ['art/a.png'])
+  const output = `${cacheEntry('art/a.png').replace(/\.md5$/u, '')}.ctex`
+  put(project, 'art/a.png.import', `[remap]\ndest_files=["res://${output}"]\n`)
+  put(project, cacheEntry('art/a.png'), 'md5')
+  expect(freshImport(project, 'art/a.png', before)).toBe(false)
+})

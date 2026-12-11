@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import type { Workspace } from '@benfeather-skills/engine-runtime'
@@ -79,6 +79,13 @@ describe('sameSettings', () => {
   })
 })
 
+describe('sameSettings, on a line that sets nothing', () => {
+  it('reads it as a setting of its own, by its whole text', () => {
+    expect(sameSettings('[a]\nbare\n', '[a]\nbare\n')).toBe(true)
+    expect(sameSettings('[a]\nbare\n', '[a]\n=bare\n')).toBe(false)
+  })
+})
+
 describe('restoreSettingsForm', () => {
   const repo = () => {
     const made = fixture({ 'project.godot': written })
@@ -116,6 +123,15 @@ describe('restoreSettingsForm', () => {
     save(ws, saved)
     expect(restoreSettingsForm(ws, true)).toBe(false)
     expect(settings(ws)).toBe(saved)
+  })
+
+  it('records no session for a checkout without project.godot, and restores nothing to one', () => {
+    const ws = repo()
+    recordSettingsForm(ws, true)
+    rmSync(join(ws.root, 'project.godot'))
+    expect(restoreSettingsForm(ws, false)).toBe(false)
+    recordSettingsForm(ws, true)
+    expect(restoreSettingsForm(ws, true)).toBe(false)
   })
 
   it("a restart keeps the session's record, so the quit's rewrite is undone too", () => {

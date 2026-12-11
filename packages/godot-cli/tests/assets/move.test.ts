@@ -37,3 +37,16 @@ it('assets move takes the sidecars along and points the .import at the new path'
   )
   expect(git(root, ['status', '--porcelain'])).toContain('R  art/a.png -> art/moved/b.png')
 })
+
+it('assets move of a file Godot imports nothing for moves it alone', async () => {
+  const root = setup({ 'game/a.gd': 'extends Node\n' })
+  const result = await inProcess(
+    root,
+    'assets move',
+    { from: 'game/a.gd', to: 'game/b.gd' },
+    process.env,
+  )
+  expect(result.error).toBeNull()
+  expect(readFileSync(join(root, 'game/b.gd'), 'utf8')).toBe('extends Node\n')
+  expect(existsSync(join(root, 'game/b.gd.import'))).toBe(false)
+})

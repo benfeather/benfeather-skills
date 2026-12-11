@@ -12,14 +12,14 @@ import {
 import { engineCaller } from '../core/engine-admission.ts'
 import { engineClaims } from '../core/engine-limits.ts'
 import type { Context } from '../core/operations.ts'
-import { startProcess, type ManagedProcess } from './processes.ts'
+import { startProcess, type ManagedProcess, type ProcessName } from './processes.ts'
 
 /** A process started under the admission, and the environment it was started in. */
 export type StartedEngine = Readonly<{ process: ManagedProcess; env: AdmittedCommand['env'] }>
 
 /** What is admitted: `copies` drawn engines for `operation`, also the process's name. */
 export type StartedRun = Readonly<{
-  operation: string
+  operation: ProcessName
   copies: number
   env: Readonly<Record<string, string | undefined>>
   command: Omit<CommandOptions, 'env'>

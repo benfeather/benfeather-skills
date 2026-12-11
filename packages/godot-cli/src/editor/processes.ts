@@ -11,8 +11,12 @@ import {
   processIdentity,
 } from '@benfeather-skills/engine-runtime'
 
+import { present } from '../core/narrow.ts'
 import type { Context } from '../core/operations.ts'
 import { entryPointPath } from '../entry-point.ts'
+
+/** The processes godot-cli manages in a checkout: the editor's launcher and its private display. */
+export type ProcessName = 'editor' | 'editor-display'
 
 export interface ManagedProcess {
   readonly name: string
@@ -34,15 +38,10 @@ export function managedProcesses(ws: Workspace): ManagedProcess[] {
 
 export function startProcess(
   ctx: Context,
-  name: string,
+  name: ProcessName,
   command: readonly string[],
   env = ctx.env,
 ): ManagedProcess {
-  if (!/^[a-zA-Z0-9_-]+$/u.test(name))
-    throw new ToolError(
-      'INVALID_ARGUMENT',
-      'Process name must contain only letters, digits, underscores and hyphens.',
-    )
   const old = managedProcesses(ctx.ws).find((p) => p.name === name)
   if (old && alive(old.pid, old.identity))
     throw new ToolError('PROCESS_ALREADY_RUNNING', `${name} is already running.`, old)
@@ -63,8 +62,8 @@ export function startProcess(
     detached: true,
     stdio: 'ignore',
   })
-  const pid = child.pid ?? 0
-  if (pid === 0) throw new ToolError('PROCESS_START_FAILED', `Could not start ${name}.`)
+  // Its own executable, which exists, so the spawn has a pid at once.
+  const pid = present(child.pid, `${name}'s process id`)
   child.unref()
   const record: ManagedProcess = {
     name,

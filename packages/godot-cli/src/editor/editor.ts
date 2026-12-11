@@ -26,7 +26,7 @@ function assertEditorLane(ctx: Context): void {
 
 function editorStart(
   ctx: Context,
-  display: Readonly<Record<string, string>> = {},
+  display: Readonly<Record<string, string>>,
 ): Promise<
   (ManagedProcess & { ports?: EditorPorts; display?: string }) | { running: true; pids: number[] }
 > {
@@ -153,16 +153,15 @@ async function waitForClassCache(ctx: Context, classWaitMs: number, next: string
 }
 
 /**
- * Has the open editor rescan, as refreshEditor does; when that leaves only classes whose scripts
+ * Has the open editor rescan everything, as refreshEditor does; when that leaves only classes whose scripts
  * are gone, which a rescan never drops, restarts the editor and waits for its cache again.
  */
 export async function refreshOrRestartEditor(
   ctx: Context,
-  paths: readonly string[],
   classWaitMs: number,
 ): Promise<Awaited<ReturnType<typeof refreshEditor>> & { restarted?: unknown }> {
   try {
-    return await refreshEditor(ctx, paths, classWaitMs)
+    return await refreshEditor(ctx, [], classWaitMs)
   } catch (error) {
     const drift = classCacheDrift(ctx.ws)
     if (!(error instanceof ToolError && error.code === 'CLASS_CACHE_INCOMPLETE')) throw error
@@ -171,7 +170,7 @@ export async function refreshOrRestartEditor(
     await waitForClassCache(ctx, classWaitMs, 'Even a restart left it so; read the editor log.')
     return {
       calls: ['extensions_refresh', 'editor_refresh', 'editor_wait_for_idle', 'editor restart'],
-      paths: paths.length > 0 ? paths : 'all',
+      paths: 'all',
       classes: declaredClasses(ctx.ws).size,
       restarted,
     }

@@ -28,7 +28,7 @@ async function rescan(
   classWaitMs: number,
 ): Promise<boolean> {
   try {
-    return Boolean((await refreshOrRestartEditor(ctx, [], classWaitMs)).restarted)
+    return Boolean((await refreshOrRestartEditor(ctx, classWaitMs)).restarted)
   } catch (error) {
     if (!drift) throw error
     throw new ToolError(
