@@ -2,7 +2,7 @@
 import { chmodSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { expect, it, vi } from 'vitest'
+import { expect, vi } from 'vitest'
 
 import '../../src/registry.ts'
 import { execute } from '../../src/core/operations.ts'
