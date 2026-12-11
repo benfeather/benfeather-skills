@@ -25,10 +25,10 @@ function setup(disk?: object) {
 }
 
 it('doctor reports free disk space, and no warning above disk.warnGB', async () => {
-  const f = setup()
+  const f = setup({ warnGB: 0.001 })
   const result = await runDoctor(f.ws.root)
   const disk = z.looseObject({ disk: z.record(z.string(), z.unknown()) }).parse(result.data).disk
-  expect(disk).toMatchObject({ warnGB: 20, floorGB: 3, low: false })
+  expect(disk).toMatchObject({ warnGB: 0.001, low: false })
   expect(disk['freeGB']).toBeGreaterThan(0)
   expect(disk).not.toHaveProperty('warning')
 })

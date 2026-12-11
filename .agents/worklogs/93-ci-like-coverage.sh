@@ -7,8 +7,6 @@
 #     tests' private XDG_CONFIG_HOME doesn't hide, as it hides this machine's ~/.config/git/config:
 #     git reads a system config holding it.
 # The relay's discovery race needs load instead: 93-discovery-race.sh.
-# The tmpfs holds 16 GB, under doctor's 20 GB warning, so disk.test.ts's "no warning" test fails here
-# and nowhere else: coverage still reports.
 # Usage (from anywhere in the checkout): 93-ci-like-coverage.sh [TEST-FILE...]
 set -uo pipefail
 root=$(git rev-parse --show-toplevel)
