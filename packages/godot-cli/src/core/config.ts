@@ -23,6 +23,8 @@ export const defaultMemoryFloorGB = 4
 export const defaultHeadlessClaimGB = 3
 /** The fewest test files one GUT shard plays: a run of fewer than twice this many is one process. */
 export const minShardFiles = 10
+/** A command line: its program, then its arguments. */
+const command = z.tuple([z.string()], z.string())
 export const projectConfigSchema = z
   .object({
     $schema: z.string().optional(),
@@ -77,8 +79,8 @@ export const projectConfigSchema = z
       }),
     format: z
       .object({
-        gdscript: z.array(z.string()).min(1).default(['gdformat']),
-        lint: z.array(z.string()).min(1).default(['gdlint']),
+        gdscript: command.default(['gdformat']),
+        lint: command.default(['gdlint']),
         sortJson: z.boolean().default(false),
       })
       .strict()

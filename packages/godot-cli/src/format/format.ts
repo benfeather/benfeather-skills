@@ -22,7 +22,7 @@ function sortedJson(value: unknown): unknown {
   if (typeof value === 'object' && value !== null)
     return Object.fromEntries(
       Object.entries(value)
-        .toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .toSorted(([a], [b]) => Number(a > b) - Number(a < b))
         .map(([key, v]) => [key, sortedJson(v)]),
     )
   return value

@@ -5,6 +5,8 @@ import { afterEach, expect, it } from 'vitest'
 
 import { execute, operations } from '../../src/core/operations.ts'
 import { jsonSort } from '../../src/format/format.ts'
+import { lintSettings } from '../../src/format/line-limit.ts'
+import { overLongLines } from '../../src/format/over-long-lines.ts'
 import '../../src/registry.ts'
 import type { LintConfig } from '../../src/format/line-limit.ts'
 import { rewrapComments } from '../../src/format/rewrap.ts'
@@ -280,4 +282,22 @@ it('format refuses a missing path, and a folder holding nothing it formats, nami
   expect(vendored.error?.code).toBe('NO_MATCHING_FILES')
   for (const path of ['game/a.gd', 'addons/x/d.gd'])
     expect(readFileSync(join(f.ws.root, path), 'utf8')).toBe('extends Node\n')
+})
+
+it('format comments rewraps the named scripts in place', async () => {
+  const long = `## ${'words '.repeat(30).trim()}\nextends Node\n`
+  const f = setup({ 'game/a.gd': long })
+  const result = await execute('format comments', { files: ['game/a.gd'] }, f.ws.root)
+  expect(result.data).toEqual({ files: ['game/a.gd'] })
+  const lines = readFileSync(join(f.ws.root, 'game/a.gd'), 'utf8').split('\n')
+  expect(lines.length).toBeGreaterThan(long.split('\n').length)
+})
+
+it("an empty gdlintrc is gdlint's defaults, and a disabled line limit reports no long lines", () => {
+  const f = setup({ gdlintrc: '', 'game/a.gd': `## ${'words '.repeat(30)}\n` })
+  const defaults = lintSettings(f.ws.root)
+  expect(defaults.disable).toEqual([])
+  expect(overLongLines(f.ws, ['game/a.gd'], defaults)).toHaveLength(1)
+  const off = { ...defaults, disable: ['max-line-length'] }
+  expect(overLongLines(f.ws, ['game/a.gd'], off)).toEqual([])
 })

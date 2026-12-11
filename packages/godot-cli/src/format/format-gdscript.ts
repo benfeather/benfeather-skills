@@ -71,8 +71,7 @@ async function runFormatter(
   { check, lint }: Readonly<{ check: boolean; lint: LintConfig }>,
 ): Promise<void> {
   const { gdscript: command, lint: linter } = config(ctx.ws).format
-  const sized =
-    basename(command[0] ?? '') === 'gdscript-formatter' && basename(linter[0] ?? '') === 'gdlint'
+  const sized = basename(command[0]) === 'gdscript-formatter' && basename(linter[0]) === 'gdlint'
   if (!sized || lint.disable.includes('max-line-length'))
     return formatBatch(ctx, paths, check, { command, lint })
   const width = lint['max-line-length']

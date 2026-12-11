@@ -23,7 +23,7 @@ function continuesItem(paragraph: readonly CommentLine[], prefix: string, body: 
   const head = paragraph[0]
   if (head === undefined || head.prefix !== prefix) return false
   const hanging = listMarker.exec(head.body)?.[0].length
-  const indent = (/^ */u.exec(body)?.[0] ?? '').length
+  const indent = body.length - body.replace(/^ +/u, '').length
   return hanging !== undefined && indent === hanging && /^\S/u.test(body.slice(indent))
 }
 
@@ -33,7 +33,7 @@ function fill(
   words: readonly string[],
   lint: LintConfig,
 ): readonly [line: string, rest: readonly string[]] {
-  let line = lead + (words[0] ?? '')
+  let line = lead + present(words[0], 'a word')
   let taken = 1
   for (const next of words.slice(1)) {
     if (lineWidth(`${line} ${next}`, lint) > lint['max-line-length']) break
@@ -61,7 +61,7 @@ function reflow(paragraph: readonly CommentLine[], lint: LintConfig): string[] {
     }
     const [line, rest] = fill(
       index === 0 ? prefix : hang,
-      [...carry, ...(p.body.match(word) ?? [])],
+      [...carry, ...present(p.body.match(word), "a paragraph line's words")],
       lint,
     )
     lines.push(line)
