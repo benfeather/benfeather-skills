@@ -41,7 +41,13 @@ const imageExtension = /.+\.(?:png|jpe?g|tga|bmp|webp|exr|hdr|dds|ktx2?|svg)$/iu
 const skippedImage =
   /^WARNING: (?:FBX: Image index '\d+' couldn't be loaded from path|glTF: Image index '\d+' couldn't be loaded as a buffer of MIME type '[^']*' from URI): (.+) because there was no data to load\. Skipping it\.$/u
 
-/** Whether a line only warns: a model-dependency error printed while a model source reimports. */
+/**
+ * Whether a line only warns: a model-dependency error printed while a model source reimports.
+ * @param line - The line.
+ * @param importing - The importing.
+ * @param following - The following.
+ * @returns Whether a line only warns.
+ */
 function onlyWarns(line: string, importing: string | undefined, following: string): boolean {
   if (importing === undefined || !model.test(importing)) return false
   if (dependencyErrors.some((pattern) => pattern.test(line))) return true
@@ -62,7 +68,11 @@ const resPath =
 
 type Draft = { line: string; count: number; files: Set<string>; importing: Set<string> }
 
-/** The res:// paths a line names, quoted, in parentheses or bare. */
+/**
+ * The res:// paths a line names, quoted, in parentheses or bare.
+ * @param line - The line.
+ * @returns The res:// paths a line names, quoted, in parentheses or bare.
+ */
 function namedFiles(line: string): string[] {
   return [...line.matchAll(resPath)].flatMap((match) => match.slice(1).filter(Boolean))
 }

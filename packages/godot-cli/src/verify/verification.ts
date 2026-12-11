@@ -13,6 +13,10 @@ import { stepRunner } from './steps.ts'
 /**
  * The options with each file named by its absolute path in the checkout named from its root
  * instead, so the name holds in the staged tree too.
+ * @param ws - The checkout.
+ * @param input - The input.
+ * @returns The options with each file named by its absolute path in the checkout named from its
+ *   root instead.
  */
 const inTree = (ws: Workspace, input: GateInput): GateInput => ({
   ...input,

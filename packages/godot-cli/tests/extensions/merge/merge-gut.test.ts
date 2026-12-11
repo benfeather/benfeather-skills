@@ -21,6 +21,7 @@ afterEach(() => {
  * Repos whose master holds GUT and three tests: fail_test (which the stand-in engine fails) loads
  * game/clock.gd, fine_test and peer_test load game/net.gd. Returns them with the env that runs test
  * for real, and the GUT runs its engine logged.
+ * @returns The test step.
  */
 function withTests() {
   const r = repos()
@@ -47,7 +48,11 @@ function withTests() {
 type TestStep = { readonly tests: readonly string[]; readonly reused?: string }
 const testsOf = (data: unknown): TestStep => defined((data as { tests: TestStep | null }).tests)
 
-/** The job merge's run of merge-tests kept in the worktree's store. */
+/**
+ * The job merge's run of merge-tests kept in the worktree's store.
+ * @param r - The repositories.
+ * @returns The job merge's run of merge-tests kept in the worktree's store.
+ */
 const testJob = (r: ReturnType<typeof repos>) =>
   defined(listJobs(workspace(r.wt)).find((job) => job.operation === 'merge-tests')).id
 

@@ -9,6 +9,10 @@ import { onPath } from '../core/on-path.ts'
 /**
  * The source's config entries whose keys match `pattern`, as git reads them there, every scope
  * included.
+ * @param source - The source.
+ * @param pattern - The pattern.
+ * @returns The source's config entries whose keys match `pattern`, as git reads them there, every
+ *   scope included.
  */
 function sourceConfig(source: string, pattern: string): readonly (readonly [string, string])[] {
   const proc = Bun.spawnSync(['git', 'config', '-z', '--get-regexp', pattern], {
@@ -30,6 +34,10 @@ function sourceConfig(source: string, pattern: string): readonly (readonly [stri
 /**
  * Points the snapshot's Git LFS at a private store, and returns the checkout's store, where the
  * snapshot's LFS content comes from; undefined when git-lfs isn't installed.
+ * @param source - The source.
+ * @param common - The common.
+ * @param target - The target.
+ * @returns The text, or none.
  */
 export function configureLfs(source: string, common: string, target: string): string | undefined {
   const fix = 'Run `git lfs fetch` in the checkout, then commit again.'

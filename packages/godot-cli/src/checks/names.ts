@@ -15,7 +15,12 @@ const allowedNames = new Set([
   'pull_request_template.md',
 ])
 
-/** The first segment of the path that breaks the naming rule for its place, as a path, or null. */
+/**
+ * The first segment of the path that breaks the naming rule for its place, as a path, or null.
+ * @param path - The path.
+ * @returns The first segment of the path that breaks the naming rule for its place, as a path, or
+ *   null.
+ */
 function misnamed(path: string): string | null {
   const parts = path.split('/')
   if (parts.length < 2) return null

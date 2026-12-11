@@ -56,7 +56,11 @@ it('a staged edit whose file is restored on disk stops the merge before its gate
   expect(gateRuns(r)).toEqual([])
 })
 
-/** A check of branch agent whose gate runs `does` in the worktree. */
+/**
+ * A check of branch agent whose gate runs `does` in the worktree.
+ * @param does - The does.
+ * @returns A check of branch agent whose gate runs `does` in the worktree.
+ */
 async function gateDoes(does: string) {
   const r = repos()
   commit(r.wt, 'game/b.gd', 'extends Node\n')

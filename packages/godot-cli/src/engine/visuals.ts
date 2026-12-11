@@ -38,7 +38,12 @@ export const displayField = z
 export const vulkanPinning =
   "A drawn run pins its Vulkan driver itself (VK_ICD_FILENAMES and VK_DRIVER_FILES), so setting either has no effect, and Godot's --gpu-index chooses only among that driver's devices: GODOT_CLI_VULKAN_GPU (gpu) or GODOT_CLI_VULKAN_SOFTWARE (software) names the ICD JSON to draw with instead."
 
-/** The Vulkan driver (its ICD JSON) a mode draws with: the override's, else the first installed. */
+/**
+ * The Vulkan driver (its ICD JSON) a mode draws with: the override's, else the first installed.
+ * @param mode - The mode.
+ * @param env - The environment it runs under.
+ * @returns The Vulkan driver.
+ */
 export function vulkanDriver(mode: Exclude<Render, 'headless'>, env: Environment): string {
   const override = mode === 'gpu' ? env['GODOT_CLI_VULKAN_GPU'] : env['GODOT_CLI_VULKAN_SOFTWARE']
   const pattern = mode === 'gpu' ? /nvidia.*json$/u : /lvp.*json$/u
@@ -59,7 +64,15 @@ export function vulkanDriver(mode: Exclude<Render, 'headless'>, env: Environment
   return driver
 }
 
-/** The magick arguments that size one of `count` tiles and caption it with `label` in `font`. */
+/**
+ * The magick arguments that size one of `count` tiles and caption it with `label` in `font`.
+ * @param native - Whether native.
+ * @param count - The count.
+ * @param label - The label.
+ * @param font - The font.
+ * @returns The magick arguments that size one of `count` tiles and caption it with `label` in
+ *   `font`.
+ */
 export function tileArguments(
   native: boolean,
   count: number,
@@ -97,14 +110,26 @@ export function tileArguments(
   ]
 }
 
-/** A tile's caption: its label, else its file's name when asked, escaped for magick's -annotate. */
+/**
+ * A tile's caption: its label, else its file's name when asked, escaped for magick's -annotate.
+ * @param label - The label.
+ * @param source - The source.
+ * @param names - Whether names.
+ * @returns A tile's caption.
+ */
 function caption(label: string, source: string, names: boolean): string {
   return (label === '' && names ? basename(source) : label)
     .replaceAll('%', '%%')
     .replace(/^@/u, '\\@')
 }
 
-/** The magick montage that lays tiles out in a grid at most `columns` wide. */
+/**
+ * The magick montage that lays tiles out in a grid at most `columns` wide.
+ * @param paths - The paths.
+ * @param columns - The columns.
+ * @param output - The output.
+ * @returns The magick montage that lays tiles out in a grid at most `columns` wide.
+ */
 export function sheetCommand(paths: readonly string[], columns: number, output: string): string[] {
   return [
     'magick',
@@ -176,6 +201,8 @@ async function writeTile(
  * job's folder), each tile shrunk unless native and captioned with its label, or its name when
  * asked.
  *
+ * @param ctx - The operation's context.
+ * @param input - The input.
  * @returns Where it wrote the sheet, and how many images it holds.
  * @throws ToolError from outputPath and sheetImages (OUTPUT_IS_IMAGE), before anything is drawn.
  */

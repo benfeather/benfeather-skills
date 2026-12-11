@@ -32,7 +32,10 @@ writeFileSync(path, 'fake png')
 writeFileSync(job.result, JSON.stringify({ ok: true, shots: [{ label: 'current', path }] }))
 `
 
-/** A project with a scene and the shot engine, and the environment a gpu shot runs under. */
+/**
+ * A project with a scene and the shot engine, and the environment a gpu shot runs under.
+ * @returns A project with a scene and the shot engine, and the environment a gpu shot runs under.
+ */
 function project() {
   const f = fixture({
     'project.godot': '[application]\n',
@@ -60,7 +63,10 @@ function project() {
   return { f, mark, display, shoot }
 }
 
-/** Resolves once `ready` holds, polling, or fails after five seconds. */
+/**
+ * Resolves once `ready` holds, polling, or fails after five seconds.
+ * @param ready - Whether it is ready.
+ */
 async function until(ready: () => boolean): Promise<void> {
   for (let i = 0; i < 500 && !ready(); i++) await Bun.sleep(10)
   expect(ready()).toBe(true)

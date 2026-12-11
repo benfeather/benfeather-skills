@@ -18,7 +18,11 @@ afterEach(() => {
   for (const close of cleanup.splice(0)) close()
 })
 
-/** A subfolder project's repository, its project folder, and a fake Godot's environment. */
+/**
+ * A subfolder project's repository, its project folder, and a fake Godot's environment.
+ * @param files - The files.
+ * @returns A subfolder project's repository, its project folder, and a fake Godot's environment.
+ */
 function subfolderProject(files: Readonly<Record<string, string>> = {}) {
   const f = fixture(inSubfolder({ '.gitignore': '.tmp/\n.godot/\n.mcp.json\n', ...files }))
   const fake = fakes()

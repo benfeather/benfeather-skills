@@ -9,7 +9,10 @@ import { useFolders } from '../support/temp-folders.ts'
 const folder = useFolders('selftest-checks-')
 
 describe('hasGpu', () => {
-  /** A Vulkan driver folder holding the files named. */
+  /**
+   * A Vulkan driver folder holding the files named.
+   * @returns A Vulkan driver folder holding the files named.
+   */
   function drivers(...files: readonly string[]): string {
     const made = folder()
     for (const file of files) writeFileSync(join(made, file), '{}\n')

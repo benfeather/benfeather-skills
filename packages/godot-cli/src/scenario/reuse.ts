@@ -9,7 +9,12 @@ import type { ScenarioRun } from './iteration.ts'
 import type { Plan, ScenarioInput } from './plan.ts'
 import { passedRun } from './report.ts'
 
-/** Whether git ignores a path: a draft in .tmp/ lies outside the tree a pass is keyed on. */
+/**
+ * Whether git ignores a path: a draft in .tmp/ lies outside the tree a pass is keyed on.
+ * @param ctx - The operation's context.
+ * @param path - The path.
+ * @returns Whether git ignores a path.
+ */
 function ignored(ctx: Context, path: string): boolean {
   const proc = Bun.spawnSync(['git', 'check-ignore', '-q', path], {
     cwd: ctx.ws.root,
@@ -21,6 +26,10 @@ function ignored(ctx: Context, path: string): boolean {
 /**
  * Whether a scenario's pass may be reused: one run of it (a stress run's repeats are the point), no
  * shots or video to take, and a driver the tree holds.
+ * @param ctx - The operation's context.
+ * @param input - The input.
+ * @param plan - The plan.
+ * @returns Whether a scenario's pass may be reused.
  */
 function reusable(ctx: Context, input: ScenarioInput, plan: Plan): boolean {
   return (
@@ -35,6 +44,9 @@ function reusable(ctx: Context, input: ScenarioInput, plan: Plan): boolean {
 /**
  * What a scenario's pass depends on beside the tree: its recipe as overridden, args and engine
  * options.
+ * @param input - The input.
+ * @param plan - The plan.
+ * @returns What a scenario's pass depends on beside the tree.
  */
 const scenarioOptions = (input: ScenarioInput, plan: Plan) => ({
   name: plan.name,
@@ -70,6 +82,10 @@ export interface ScenarioReuse {
 /**
  * The run's scenarios split into those an earlier pass on this tree covers (their runs, marked with
  * its job) and those still to play, with `keep` to record the passes of the played ones.
+ * @param ctx - The operation's context.
+ * @param input - The input.
+ * @param plans - The plans.
+ * @returns The run's scenarios split into those an earlier pass on this tree covers.
  */
 export function scenarioReuse(
   ctx: Context,
@@ -89,7 +105,12 @@ export function scenarioReuse(
     if (earlier?.data !== undefined)
       reused.set(plan.name, { ...(earlier.data as ScenarioRun), reused: earlier.job })
   }
-  /** The plan a played run's pass is kept under, if it passed and its pass may be kept. */
+  /**
+   * The plan a played run's pass is kept under, if it passed and its pass may be kept.
+   * @param run - The run.
+   * @param playedOn - The played on.
+   * @returns The plan a played run's pass is kept under, if it passed and its pass may be kept.
+   */
   const keptPlan = (run: ScenarioRun, playedOn: PlayedOn | undefined): Plan | undefined => {
     const planned = keyed.get(run.name)
     if (!run.ok || planned === undefined || reused.has(run.name)) return undefined

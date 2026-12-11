@@ -20,6 +20,10 @@ export const resolution = z
   .regex(/^\d+x\d+$/u, 'WIDTHxHEIGHT, such as 1280x720')
   .optional()
 
-/** The engine arguments that size the window, none when the project's own size is kept. */
+/**
+ * The engine arguments that size the window, none when the project's own size is kept.
+ * @param size - The size.
+ * @returns The engine arguments that size the window, none when the project's own size is kept.
+ */
 export const resolutionArgs = (size: string | undefined): string[] =>
   size === undefined ? [] : ['--resolution', size]

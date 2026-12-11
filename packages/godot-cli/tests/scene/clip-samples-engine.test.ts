@@ -43,14 +43,24 @@ function posed(poses: BonePoses | undefined) {
   return poses
 }
 
-/** The mean pose of a bone sampled through a clip. */
+/**
+ * The mean pose of a bone sampled through a clip.
+ * @param byClip - The by clip.
+ * @param clip - The clip.
+ * @param bone - The bone.
+ * @returns The mean pose of a bone sampled through a clip.
+ */
 function meanOf(byClip: ReadonlyMap<string, BonePoses>, clip: string, bone: string) {
   const found = posed(byClip.get(clip)).bones.find((sampled) => sampled.bone === bone)
   if (found === undefined) throw new Error(`${bone} was not sampled in ${clip}`)
   return found.mean
 }
 
-/** A vector to 3 decimals, without a negative zero. */
+/**
+ * A vector to 3 decimals, without a negative zero.
+ * @param values - The values.
+ * @returns A vector to 3 decimals, without a negative zero.
+ */
 const near = (values: readonly number[]) =>
   values.map((value) => Math.round(value * 1000) / 1000 + 0)
 

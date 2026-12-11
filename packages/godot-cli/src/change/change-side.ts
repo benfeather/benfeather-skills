@@ -16,7 +16,13 @@ export type Side =
   | { readonly kind: 'worktree' }
   | { readonly kind: 'mark'; readonly mark: Mark }
 
-/** Whether `side` holds `path`. */
+/**
+ * Whether `side` holds `path`.
+ * @param ws - The checkout.
+ * @param side - The side.
+ * @param path - The path.
+ * @returns Whether `side` holds `path`.
+ */
 export function sideHolds(ws: Workspace, side: Side, path: string): boolean {
   if (side.kind === 'tree')
     return side.commit !== null && gitRun(ws, ['cat-file', '-e', `${side.commit}:./${path}`]).ok
@@ -28,13 +34,24 @@ export function sideHolds(ws: Workspace, side: Side, path: string): boolean {
   return sideHolds(ws, { kind: 'tree', commit: side.mark.head }, path)
 }
 
-/** Git's text of `object` (`<commit>:./<path>`, or `:./<path>` in the index); none when absent. */
+/**
+ * Git's text of `object` (`<commit>:./<path>`, or `:./<path>` in the index); none when absent.
+ * @param ws - The checkout.
+ * @param object - The object.
+ * @param index - Whether it reads the index git was given.
+ * @returns Git's text of `object`.
+ */
 function gitText(ws: Workspace, object: string, index = false): string | undefined {
   const run = gitRun(ws, ['show', object], index)
   return run.ok ? run.out : undefined
 }
 
-/** The working tree's text of `path`: a file's content or a link's target; none otherwise. */
+/**
+ * The working tree's text of `path`: a file's content or a link's target; none otherwise.
+ * @param ws - The checkout.
+ * @param path - The path.
+ * @returns The working tree's text of `path`.
+ */
 function worktreeText(ws: Workspace, path: string): string | undefined {
   const full = join(ws.root, path)
   const stat = lstatSync(full, { throwIfNoEntry: false })
@@ -45,6 +62,10 @@ function worktreeText(ws: Workspace, path: string): string | undefined {
 /**
  * The text `side` holds at `path`; none when it holds no file there.
  *
+ * @param ws - The checkout.
+ * @param side - The side.
+ * @param path - The path.
+ * @returns The text `side` holds at `path`.
  * @throws ToolError MARK_TEXT_UNKNOWN for a path a mark holds only a digest of.
  */
 export function sideText(ws: Workspace, side: Side, path: string): string | undefined {

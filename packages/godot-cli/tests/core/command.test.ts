@@ -18,7 +18,11 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** Routes `argv` through the command tree; returns the operation it ran, its arguments and usage. */
+/**
+ * Routes `argv` through the command tree; returns the operation it ran, its arguments and usage.
+ * @param argv - The command line's arguments.
+ * @returns What it gives.
+ */
 async function route(argv: readonly string[]) {
   const calls: { op: Operation; name: string; args: readonly string[]; usage: string }[] = []
   const run: RunOperation = async (op, args, usage) => {

@@ -7,6 +7,13 @@ import { engineRunStop } from './run-verdict.ts'
 /**
  * One shard's engine run, admitted as one headless engine (engine), stopped at its first SCRIPT
  * ERROR: a -s script that errors before its quit() never exits.
+ * @param ctx - The operation's context.
+ * @param script - The script.
+ * @param options - Its options.
+ * @param options.start - The start.
+ * @param options.n - How many.
+ * @param options.forward - The forward.
+ * @returns One shard's engine run, admitted as one headless engine.
  */
 export function sweepShard(
   ctx: Context,

@@ -6,7 +6,11 @@ import { costText, playCosts, recipeCost, type PlayCost } from './play-times.ts'
 import { scenarioRecipes, type Recipe, type RecipeView } from './recipes.ts'
 import { defaultShotFolder } from './shot-folder.ts'
 
-/** Who plays a recipe: the host alone or with a client (so whether --alone applies), and joiners. */
+/**
+ * Who plays a recipe: the host alone or with a client (so whether --alone applies), and joiners.
+ * @param recipe - The recipe.
+ * @returns Who plays a recipe.
+ */
 function players(recipe: RecipeView): string[] {
   const late = recipe.late ?? ''
   return [
@@ -16,7 +20,12 @@ function players(recipe: RecipeView): string[] {
   ]
 }
 
-/** How a recipe plays: where its shots go by default, its kind, how it draws, and its limits. */
+/**
+ * How a recipe plays: where its shots go by default, its kind, how it draws, and its limits.
+ * @param name - The name.
+ * @param recipe - The recipe.
+ * @returns How a recipe plays.
+ */
 function playing(name: string, recipe: RecipeView): string[] {
   return [
     recipe.shots === true
@@ -35,6 +44,10 @@ function playing(name: string, recipe: RecipeView): string[] {
 /**
  * A recipe's line in scenario list: who plays, how it plays, its recent play time, and its game
  * options.
+ * @param name - The name.
+ * @param recipe - The recipe.
+ * @param cost - The cost.
+ * @returns A recipe's line in scenario list.
  */
 export function recipeLine(name: string, recipe: RecipeView, cost?: PlayCost): string {
   const notes = [

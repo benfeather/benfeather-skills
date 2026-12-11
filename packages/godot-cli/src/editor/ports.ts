@@ -30,7 +30,11 @@ export interface EditorPorts {
 const portBase = 6600
 const portSets = 100
 
-/** Whether nothing listens on the port, on the loopback address or on every address. */
+/**
+ * Whether nothing listens on the port, on the loopback address or on every address.
+ * @param port - The port.
+ * @returns Whether nothing listens on the port, on the loopback address or on every address.
+ */
 async function portFree(port: number): Promise<boolean> {
   for (const host of ['127.0.0.1', '0.0.0.0']) {
     const free = await new Promise<boolean>((resolve) => {
@@ -59,12 +63,18 @@ interface Reservation {
 /**
  * Where worktree editors reserve their port sets, one `<first port>.json` each: machine-wide,
  * beside the Godot slot pools (ENGINE_RUNTIME_STATE_DIR moves both).
+ * @param ws - The checkout.
+ * @returns Where worktree editors reserve their port sets, one `<first port>.json` each.
  */
 function reservationDirectory(ws: Workspace): string {
   return join(dirname(poolDirectory(ws)), 'editor-ports')
 }
 
-/** The first ports of the sets live editors reserve, dropping those whose editor has gone. */
+/**
+ * The first ports of the sets live editors reserve, dropping those whose editor has gone.
+ * @param directory - The directory.
+ * @returns The first ports of the sets live editors reserve, dropping those whose editor has gone.
+ */
 function reservedSets(directory: string): Set<number> {
   const held = new Set<number>()
   for (const name of readdirSync(directory).filter((n) => /^\d+\.json$/u.test(n))) {
@@ -80,7 +90,12 @@ function reservedSets(directory: string): Set<number> {
   return held
 }
 
-/** Three ports no reservation holds and nothing listens on, from a set chosen by the path. */
+/**
+ * Three ports no reservation holds and nothing listens on, from a set chosen by the path.
+ * @param ws - The checkout.
+ * @param reserved - The reserved.
+ * @returns The editor ports.
+ */
 async function freeSet(ws: Workspace, reserved: ReadonlySet<number>): Promise<EditorPorts> {
   const seed = createHash('sha256').update(ws.root).digest().readUInt32BE(0) % portSets
   for (let i = 0; i < portSets; i++) {
@@ -102,6 +117,9 @@ async function freeSet(ws: Workspace, reserved: ReadonlySet<number>): Promise<Ed
  * live editor has reserved and nothing listens on, starts the editor with `start`, and reserves the
  * set for that editor's process, so two worktrees starting at once never take the same set while
  * neither editor has bound its ports yet. A reservation lapses when its process ends.
+ * @param ctx - The operation's context.
+ * @param start - The start.
+ * @returns What it gives.
  */
 export async function withEditorPorts<T extends { pid: number; identity: string }>(
   ctx: Context,
@@ -125,7 +143,10 @@ export async function withEditorPorts<T extends { pid: number; identity: string 
   }
 }
 
-/** Drops the checkout's port reservations, once its editor has been stopped. */
+/**
+ * Drops the checkout's port reservations, once its editor has been stopped.
+ * @param ws - The checkout.
+ */
 export function releaseEditorPorts(ws: Workspace): void {
   const directory = reservationDirectory(ws)
   if (!existsSync(directory)) return
@@ -139,7 +160,12 @@ export function releaseEditorPorts(ws: Workspace): void {
   }
 }
 
-/** The arguments that bind an editor's debugger, debug adapter and language server to its ports. */
+/**
+ * The arguments that bind an editor's debugger, debug adapter and language server to its ports.
+ * @param ports - The ports.
+ * @returns The arguments that bind an editor's debugger, debug adapter and language server to its
+ *   ports.
+ */
 export function portArguments(ports: EditorPorts): string[] {
   return [
     '--debug-server',

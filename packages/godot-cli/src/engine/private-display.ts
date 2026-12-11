@@ -9,7 +9,12 @@ import { vulkanDriver, type Environment, type Render } from './visuals.ts'
 import { swayServer } from './wayland-display.ts'
 import { xvfbServer } from './xvfb.ts'
 
-/** The line a display server prints once it is ready; fails if it exits, or can't start, first. */
+/**
+ * The line a display server prints once it is ready; fails if it exits, or can't start, first.
+ * @param child - The child.
+ * @param name - The name.
+ * @returns The line a display server prints once it is ready.
+ */
 function readyLine(child: ChildProcess, name: string): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -30,7 +35,10 @@ function readyLine(child: ChildProcess, name: string): Promise<string> {
   })
 }
 
-/** Kills the server's process group and waits for the server to end. */
+/**
+ * Kills the server's process group and waits for the server to end.
+ * @param child - The child.
+ */
 async function stopServer(child: ChildProcess): Promise<void> {
   const ended = child.exitCode !== null || child.signalCode !== null || child.pid === undefined
   const exited = ended ? Promise.resolve() : once(child, 'exit')
@@ -47,7 +55,11 @@ export type DisplayOptions = Readonly<{
   signal: AbortSignal
 }>
 
-/** Fails before any server starts when the GPU's driver can't draw. */
+/**
+ * Fails before any server starts when the GPU's driver can't draw.
+ * @param render - The render.
+ * @param driver - The driver.
+ */
 function requireGpuDriver(render: Render, driver: string): void {
   if (render !== 'gpu' || !/nvidia/iu.test(basename(driver))) return
   const problem = gpuDriverProblem()
@@ -58,6 +70,9 @@ function requireGpuDriver(render: Render, driver: string): void {
  * Runs `action` headless in `env` as it is, or for software or gpu on a private display started for
  * it (an Xvfb, or a headless sway for display wayland) with the render's Vulkan driver pinned, then
  * stops the display and removes what it ran in.
+ * @param options - Its options.
+ * @param action - The action.
+ * @returns The t.
  */
 export async function withDisplay<T>(
   options: DisplayOptions,

@@ -9,7 +9,11 @@ import { firstParty } from '../core/context.ts'
 import type { Context } from '../core/operations.ts'
 import { unregisteredScenarios } from '../scenario/registry.ts'
 
-/** Every Markdown page's links. */
+/**
+ * Every Markdown page's links.
+ * @param ctx - The operation's context.
+ * @returns Every Markdown page's links.
+ */
 function links(ctx: Context): unknown {
   const problems = checkLinks(
     ctx.ws,
@@ -18,7 +22,11 @@ function links(ctx: Context): unknown {
   return failOn(problems, 'LINKS_FAILED', advice.links)
 }
 
-/** The gate's profile validation and the policy steps enabled by the profile. */
+/**
+ * The gate's profile validation and the policy steps enabled by the profile.
+ * @param ctx - The operation's context.
+ * @returns The gate's profile validation and the policy steps enabled by the profile.
+ */
 export function policySteps(ctx: Context): { name: string; action: () => unknown }[] {
   const { policies, scenarios } = config(ctx.ws)
   return [

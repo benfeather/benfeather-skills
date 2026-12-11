@@ -7,14 +7,22 @@ import { requireSteps, type StepResult } from '../../src/verify/step-cases.ts'
 import { stepRunner } from '../../src/verify/steps.ts'
 import { defined } from '../support/fixtures.ts'
 
-/** A step's data or its error, whichever it has. */
+/**
+ * A step's data or its error, whichever it has.
+ * @param result - The result.
+ * @returns A step's data or its error, whichever it has.
+ */
 function outcome(result: Readonly<StepResult>) {
   return 'data' in result ? { data: result.data } : { error: result.error }
 }
 
 const ctx = { ws: undefined as never, env: {}, signal: new AbortController().signal }
 
-/** The ToolError requireSteps refuses `results` with. */
+/**
+ * The ToolError requireSteps refuses `results` with.
+ * @param results - The results.
+ * @returns The ToolError requireSteps refuses `results` with.
+ */
 function refusal(results: readonly Readonly<StepResult>[]): ToolError {
   try {
     requireSteps(results, 'VERIFY_FAILED')

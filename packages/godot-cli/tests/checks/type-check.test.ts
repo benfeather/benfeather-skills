@@ -13,7 +13,10 @@ afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
 })
 
-/** A fixture with a script and its subclass, and the stand-in engine as GODOT. */
+/**
+ * A fixture with a script and its subclass, and the stand-in engine as GODOT.
+ * @returns A fixture with a script and its subclass, and the stand-in engine as GODOT.
+ */
 function withEngine() {
   const f = fixture({
     'project.godot': '[application]\n',

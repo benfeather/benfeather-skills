@@ -38,7 +38,11 @@ function standingOf(root: string): Standing {
   return found.has('absent') || found.has('older') ? 'older' : 'current'
 }
 
-/** Whether git's ignore rules match the folder, which setup writes when it is absent. */
+/**
+ * Whether git's ignore rules match the folder, which setup writes when it is absent.
+ * @param root - The root folder.
+ * @returns Whether git's ignore rules match the folder, which setup writes when it is absent.
+ */
 function ignoreMatches(root: string): boolean {
   const symlink = lstatSync(join(root, folder), { throwIfNoEntry: false })?.isSymbolicLink()
   // A trailing slash asks after a directory, as git can't stat an absent folder to know it is one;

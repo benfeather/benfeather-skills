@@ -19,7 +19,11 @@ export interface Spike {
   readonly median: number
 }
 
-/** The change from each frame to the next, the short way round for an angle. */
+/**
+ * The change from each frame to the next, the short way round for an angle.
+ * @param channel - The channel.
+ * @returns The change from each frame to the next, the short way round for an angle.
+ */
 export function steps(channel: Channel): number[] {
   let previous = Number.NaN
   const changes = channel.values.map((value) => {
@@ -30,13 +34,22 @@ export function steps(channel: Channel): number[] {
   return changes.slice(1)
 }
 
-/** A step folded into [-wrap/2, wrap/2), as Python's floored modulo does. */
+/**
+ * A step folded into [-wrap/2, wrap/2), as Python's floored modulo does.
+ * @param step - The step.
+ * @param wrap - The wrap.
+ * @returns A step folded into [-wrap/2, wrap/2), as Python's floored modulo does.
+ */
 function wrapped(step: number, wrap: number): number {
   const shifted = step + wrap / 2
   return shifted - Math.floor(shifted / wrap) * wrap - wrap / 2
 }
 
-/** The median of `values`, or 0 when there are none. */
+/**
+ * The median of `values`, or 0 when there are none.
+ * @param values - The values.
+ * @returns The median of `values`, or 0 when there are none.
+ */
 export function median(values: readonly number[]): number {
   if (values.length === 0) return 0
   const sorted = values.toSorted((a, b) => a - b)
@@ -51,7 +64,11 @@ const sizes = (channel: Channel) =>
     .filter((step) => Number.isFinite(step))
     .map((step) => Math.abs(step))
 
-/** `name min max mean median |step|`. */
+/**
+ * `name min max mean median |step|`.
+ * @param channel - The channel.
+ * @returns The text.
+ */
 export function summary(channel: Channel): string {
   const finite = channel.values.filter((value) => Number.isFinite(value))
   if (finite.length === 0) return `${channel.name}  no numeric values`
@@ -59,7 +76,11 @@ export function summary(channel: Channel): string {
   return `${channel.name}  min ${precision(Math.min(...finite), 4)}  max ${precision(Math.max(...finite), 4)}  mean ${precision(mean, 4)}  median |step| ${precision(median(sizes(channel)), 3)}`
 }
 
-/** The frame, channel, signed step and how far over the median it is. */
+/**
+ * The frame, channel, signed step and how far over the median it is.
+ * @param spike - The spike.
+ * @returns The frame, channel, signed step and how far over the median it is.
+ */
 export function describeSpike(spike: Spike): string {
   const ratio =
     spike.median > 0 ? `${(Math.abs(spike.step) / spike.median).toFixed(0)}x` : 'from still'
@@ -67,12 +88,22 @@ export function describeSpike(spike: Spike): string {
   return `frame ${spike.frame}  ${spike.channel}  step ${sign}${precision(spike.step, 4)} (${ratio} median |step| ${precision(spike.median, 3)})`
 }
 
-/** A number to `digits` significant digits, without trailing zeros (as %g). */
+/**
+ * A number to `digits` significant digits, without trailing zeros (as %g).
+ * @param value - The value.
+ * @param digits - The digits.
+ * @returns A number to `digits` significant digits, without trailing zeros.
+ */
 function precision(value: number, digits: number): string {
   return String(Number(value.toPrecision(digits)))
 }
 
-/** The frame numbers and one channel per value column of a trace CSV. */
+/**
+ * The frame numbers and one channel per value column of a trace CSV.
+ * @param text - The text.
+ * @param wraps - The wraps.
+ * @returns The frame numbers and one channel per value column of a trace CSV.
+ */
 export function readTrace(
   text: string,
   wraps: Readonly<Record<string, number>>,
@@ -101,6 +132,10 @@ function number(text: string | undefined): number {
 /**
  * Steps above `factor` times their channel's median |step|; for a channel that is usually still
  * (median 0), any step at all. In frame order.
+ * @param frames - The frames.
+ * @param channels - The channels.
+ * @param factor - The factor.
+ * @returns The spike list.
  */
 export function spikes(
   frames: readonly number[],

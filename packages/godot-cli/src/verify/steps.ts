@@ -11,7 +11,12 @@ export type StepRunner = (name: string, action: () => unknown) => Promise<boolea
 
 const secondsSince = (start: number) => Math.round((performance.now() - start) / 100) / 10
 
-/** A step runner that hands each step's result to `keep`. */
+/**
+ * A step runner that hands each step's result to `keep`.
+ * @param ctx - The operation's context.
+ * @param keep - The keep.
+ * @returns A step runner that hands each step's result to `keep`.
+ */
 function stepInto(
   ctx: Pick<Context, 'signal'>,
   keep: (result: Readonly<StepResult>) => void,
@@ -61,6 +66,8 @@ function stepInto(
  * machine's code when every failed step only gave up on it (throwIfOnlyBusy). `together` runs
  * independent branches of steps at once and keeps their results in the branches' order, as if each
  * had run after the one before.
+ * @param ctx - The operation's context.
+ * @returns What it gives.
  */
 export function stepRunner(ctx: Pick<Context, 'signal'>): {
   results: StepResult[]

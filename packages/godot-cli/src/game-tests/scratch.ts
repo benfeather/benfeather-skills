@@ -5,10 +5,18 @@ import { basename, join } from 'node:path'
 
 import { type Context, jobOf } from '../core/operations.ts'
 
-/** Where the job keeps its tests' scratch, made once a run's project links to it (testScratch). */
+/**
+ * Where the job keeps its tests' scratch, made once a run's project links to it (testScratch).
+ * @param ctx - The operation's context.
+ * @returns Where the job keeps its tests' scratch, made once a run's project links to it.
+ */
 export const scratchFolder = (ctx: Context): string => join(jobOf(ctx).directory, 'scratch')
 
-/** A shard's own folder in the job's scratch, named by its 1-based number. */
+/**
+ * A shard's own folder in the job's scratch, named by its 1-based number.
+ * @param shard - The shard.
+ * @returns A shard's own folder in the job's scratch, named by its 1-based number.
+ */
 const shardFolder = (shard: number): string => `shard-${String(shard)}`
 const isShardFolder = (entry: string): boolean => /^shard-\d+$/u.test(entry)
 
@@ -18,6 +26,10 @@ const isShardFolder = (entry: string): boolean => /^shard-\d+$/u.test(entry)
  * job's scratch/, kept with the job's logs, or to a folder of its own there for a `shard`, so tests
  * in sibling shards may write the same name at once. Godot's filesystem scan passes over it, as it
  * does the checkout's .tmp/.
+ * @param ctx - The operation's context.
+ * @param project - The project.
+ * @param shard - The shard.
+ * @returns The scratch folder a test reaches as res://.tmp/.
  */
 export function testScratch(ctx: Context, project: string, shard?: number): string {
   const scratch = scratchFolder(ctx)
@@ -32,6 +44,8 @@ export function testScratch(ctx: Context, project: string, shard?: number): stri
 /**
  * The scratch folder, for the result, when a test wrote to it (or, for a sharded run's, to a
  * shard's); none when no run reached it.
+ * @param scratch - The scratch.
+ * @returns The scratch folder, for the result, when a test wrote to it.
  */
 export function scratchWritten(scratch: string): { scratch?: string } {
   if (!existsSync(scratch)) return {}

@@ -15,7 +15,10 @@ afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
 })
 
-/** Sets each variable for the test, restoring it after. */
+/**
+ * Sets each variable for the test, restoring it after.
+ * @param vars - The vars.
+ */
 export function setEnv(vars: Readonly<Record<string, string>>): void {
   for (const [name, value] of Object.entries(vars)) {
     const before = ownEnv()[name]
@@ -29,6 +32,8 @@ export function setEnv(vars: Readonly<Record<string, string>>): void {
 /**
  * A project on the fake engine, with stand-ins on PATH for Xvfb, giving display :99, and sway,
  * giving socket wayland-9, and a software Vulkan driver to pin.
+ * @returns A project on the fake engine, with stand-ins on PATH for Xvfb, giving display :99, and
+ *   sway.
  */
 export function drawnProject(): ReturnType<typeof fixture> {
   const f = fixture({

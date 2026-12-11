@@ -14,7 +14,10 @@ await loadOperations()
 
 const setup = useFixtures()
 
-/** A fixture with one check a host plays alone, and an empty suite. */
+/**
+ * A fixture with one check a host plays alone, and an empty suite.
+ * @returns A fixture with one check a host plays alone, and an empty suite.
+ */
 function project() {
   const recipe = { args: [], alone: true, early: 0, late: null, lateWait: 1 }
   return setup({

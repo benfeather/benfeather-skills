@@ -9,7 +9,13 @@ import { installCommands } from './install.ts'
 import { probeGodot, probeVersion, type Missing, type Runtime } from './runtime-probes.ts'
 import { onPath } from '../core/on-path.ts'
 
-/** `found` as doctor reports it, with the commands that install `name` on `platform` when missing. */
+/**
+ * `found` as doctor reports it, with the commands that install `name` on `platform` when missing.
+ * @param name - The name.
+ * @param found - What was found.
+ * @param platform - The platform.
+ * @returns What it gives.
+ */
 function hinted<T extends Readonly<{ available: boolean }>>(
   name: string,
   found: T,
@@ -22,6 +28,9 @@ function hinted<T extends Readonly<{ available: boolean }>>(
 /**
  * Each runtime doctor needs, with its version against the floor, and each tool's presence; a
  * missing binary godot-cli runs names the commands that install it on `platform`.
+ * @param ctx - The operation's context.
+ * @param platform - The platform.
+ * @returns Each runtime doctor needs, with its version against the floor, and each tool's presence.
  */
 export async function capabilities(
   ctx: Context,
@@ -46,7 +55,11 @@ export async function capabilities(
   return found
 }
 
-/** The safeguards the checkout has in place: leases, private engine settings, hooks and memory. */
+/**
+ * The safeguards the checkout has in place: leases, private engine settings, hooks and memory.
+ * @param ctx - The operation's context.
+ * @returns The safeguards the checkout has in place.
+ */
 export function safeguards(ctx: Context): Record<string, unknown> {
   return {
     operationLeases: true,

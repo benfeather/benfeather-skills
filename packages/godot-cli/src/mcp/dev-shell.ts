@@ -10,7 +10,13 @@ import { flakeDir, flakeRef } from '../core/flake.ts'
 /** A dev shell's environment, or why entering it failed. */
 export type ShellOutcome = { env: Record<string, string> } | { error: string }
 
-/** What `env -0` printed in the dev shell, as its environment, or why the shell failed. */
+/**
+ * What `env -0` printed in the dev shell, as its environment, or why the shell failed.
+ * @param code - The code.
+ * @param stdout - The stdout.
+ * @param stderr - The stderr.
+ * @returns What `env -0` printed in the dev shell, as its environment, or why the shell failed.
+ */
 export function shellOutcome(code: number, stdout: string, stderr: string): ShellOutcome {
   if (code !== 0)
     return { error: stderr.trim().split('\n').slice(-2).join(' / ') || `exit ${code}` }
@@ -21,7 +27,12 @@ export function shellOutcome(code: number, stdout: string, stderr: string): Shel
   return { env: Object.fromEntries(pairs) }
 }
 
-/** Resolves with a promise's value, or with 'late' once the cap passes first. */
+/**
+ * Resolves with a promise's value, or with 'late' once the cap passes first.
+ * @param promise - The promise.
+ * @param capMs - The cap ms.
+ * @returns What it gives.
+ */
 async function withinCap<T>(promise: Promise<T>, capMs: number): Promise<T | 'late'> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const late = new Promise<'late'>((resolve) => {
@@ -36,7 +47,13 @@ async function withinCap<T>(promise: Promise<T>, capMs: number): Promise<T | 'la
   }
 }
 
-/** Enters the dev shell once, within a time cap; its environment, or why it failed. */
+/**
+ * Enters the dev shell once, within a time cap; its environment, or why it failed.
+ * @param ws - The checkout.
+ * @param offline - Whether offline.
+ * @param capMs - The cap ms.
+ * @returns The shell outcome.
+ */
 async function enterShell(ws: Workspace, offline: boolean, capMs: number): Promise<ShellOutcome> {
   mkdirSync(join(ws.state, 'devshell'), { recursive: true })
   // A profile keeps the shell's store paths from garbage collection between starts.
@@ -73,7 +90,10 @@ async function enterShell(ws: Workspace, offline: boolean, capMs: number): Promi
   return shellOutcome(code, stdout, stderr)
 }
 
-/** How long the offline try may take: 10 s, or GODOT_CLI_OFFLINE_SHELL_MS, which tests shorten. */
+/**
+ * How long the offline try may take: 10 s, or GODOT_CLI_OFFLINE_SHELL_MS, which tests shorten.
+ * @returns How long the offline try may take.
+ */
 const offlineCapMs = () => Number(ownEnv()['GODOT_CLI_OFFLINE_SHELL_MS'] ?? '') || 10_000
 
 // Claude Code gives a server 30 s to start. A cold `nix develop` that asks the binary caches can
@@ -92,6 +112,9 @@ export async function godotServerEnvironment(
  * worktree's editor), since the toolkit's plugin publishes the editor setting's port, 6005, which
  * that editor never binds. An editor opened after the server starts is not seen: `mcp call` starts
  * a server per call, and a session reconnects its server.
+ * @param ws - The checkout.
+ * @param env - The environment it runs under.
+ * @returns What it gives.
  */
 function lspPin(
   ws: Workspace,
@@ -102,7 +125,13 @@ function lspPin(
   return port === null ? {} : { GODOT_MCP_LSP_PORT: String(port) }
 }
 
-/** The dev shell's environment for the Godot server, entered offline first, or the clean one. */
+/**
+ * The dev shell's environment for the Godot server, entered offline first, or the clean one.
+ * @param ws - The checkout.
+ * @param note - The note.
+ * @returns The dev shell's environment for the Godot server, entered offline first, or the clean
+ *   one.
+ */
 async function shellEnvironment(
   ws: Workspace,
   note: (line: string) => void,

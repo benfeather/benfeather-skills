@@ -13,7 +13,14 @@ await loadOperations()
 
 const make = useFixtures()
 
-/** The message `operation` refuses `input` with in a checkout of `files`, which has no editor. */
+/**
+ * The message `operation` refuses `input` with in a checkout of `files`, which has no editor.
+ * @param operation - The operation.
+ * @param input - The input.
+ * @param files - The files.
+ * @returns The message `operation` refuses `input` with in a checkout of `files`, which has no
+ *   editor.
+ */
 async function refused(
   operation: string,
   input: Readonly<Record<string, unknown>>,

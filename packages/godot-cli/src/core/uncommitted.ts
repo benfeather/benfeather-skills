@@ -10,6 +10,9 @@ import { touchedPaths } from './touched-paths.ts'
  * disk differs from HEAD only in the index). During a merge, `pending` leaves out the edits, which
  * are the merge's resolution, keeping the files the index lacks.
  *
+ * @param root - The root folder.
+ * @param pending - Whether pending.
+ * @returns The files the checkout at root holds that its HEAD lacks.
  * @throws ToolError from changeSet: NOT_A_CHECKOUT, GIT_FAILED.
  */
 export function uncommittedFiles(root: string, pending = false): string[] {

@@ -6,13 +6,21 @@ import { basename, join } from 'node:path'
 
 import { present } from '../core/narrow.ts'
 
-/** A .import file's imported files, its dest_files list without the res:// prefix. */
+/**
+ * A .import file's imported files, its dest_files list without the res:// prefix.
+ * @param importText - The import text.
+ * @returns A .import file's imported files, its dest_files list without the res:// prefix.
+ */
 export function destinations(importText: string): string[] {
   const list = /^dest_files=\[(.*)\]/mu.exec(importText)?.[1] ?? ''
   return [...list.matchAll(/"res:\/\/([^"]+)"/gu)].map((match) => present(match[1], 'a path'))
 }
 
-/** The hex md5 of a text or bytes, as Godot's import files record them. */
+/**
+ * The hex md5 of a text or bytes, as Godot's import files record them.
+ * @param data - The data.
+ * @returns The hex md5 of a text or bytes, as Godot's import files record them.
+ */
 export const md5 = (data: string | Buffer): string => createHash('md5').update(data).digest('hex')
 
 const importedFolder = '.godot/imported'
@@ -20,6 +28,9 @@ const importedFolder = '.godot/imported'
 /**
  * A source's import base path, `<file name>-<md5 of its res:// path>`, which each import file
  * extends.
+ * @param source - The source.
+ * @returns A source's import base path, `<file name>-<md5 of its res:// path>`, which each import
+ *   file extends.
  */
 const importBase = (source: string): string =>
   `${importedFolder}/${basename(source)}-${md5(`res://${source}`)}`
@@ -27,6 +38,9 @@ const importBase = (source: string): string =>
 /**
  * The .md5 file Godot writes beside a source's imports, holding the source's md5 at its last
  * import: the import base path plus `.md5`.
+ * @param source - The source.
+ * @returns The .md5 file Godot writes beside a source's imports, holding the source's md5 at its
+ *   last import.
  */
 export const cacheEntry = (source: string): string => `${importBase(source)}.md5`
 
@@ -39,7 +53,11 @@ export type ImportSnapshot = {
   readonly files: ReadonlyMap<string, string>
 }
 
-/** A file's identity, which any rewrite moves on, or undefined when it is absent. */
+/**
+ * A file's identity, which any rewrite moves on, or undefined when it is absent.
+ * @param path - The path.
+ * @returns A file's identity, which any rewrite moves on, or undefined when it is absent.
+ */
 function identity(path: string): string | undefined {
   const stat = statSync(path, { bigint: true, throwIfNoEntry: false })
   return stat === undefined ? undefined : `${stat.ino}:${stat.mtimeNs}:${stat.size}`
@@ -51,6 +69,7 @@ function identity(path: string): string | undefined {
  *
  * @param project - The project the import runs in.
  * @param sources - The sources, by path in the project.
+ * @returns The import snapshot.
  */
 export function snapshotImports(project: string, sources: readonly string[]): ImportSnapshot {
   const folder = join(project, importedFolder)
@@ -74,6 +93,7 @@ export function snapshotImports(project: string, sources: readonly string[]): Im
  * @param project - The project the import ran in.
  * @param source - The source, by its path in the project.
  * @param before - The snapshot taken before the import (snapshotImports), which must cover source.
+ * @returns Whether the import run since the snapshot gave a source valid output of its own.
  */
 export function freshImport(project: string, source: string, before: ImportSnapshot): boolean {
   const settings = join(project, `${source}.import`)

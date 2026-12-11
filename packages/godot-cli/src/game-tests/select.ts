@@ -7,7 +7,11 @@ import { files, ToolError } from '@benfeather-skills/engine-runtime'
 import { config } from '../core/config.ts'
 import type { Context } from '../core/operations.ts'
 
-/** Every test: each file under the tests directory, at any depth, ending in the suffix. */
+/**
+ * Every test: each file under the tests directory, at any depth, ending in the suffix.
+ * @param ctx - The operation's context.
+ * @returns Every test.
+ */
 function everyTest(ctx: Context): string[] {
   const policy = config(ctx.ws).tests
   return files(ctx.ws)
@@ -19,6 +23,9 @@ function everyTest(ctx: Context): string[] {
  * The tests' paths: the named ones, once each, or every one. A name is a test's file name, with or
  * without its suffix (snapshot_buffer, snapshot_buffer_test.gd), its path, or a folder's path under
  * the tests directory for every test under it; one matching no test stops with NO_TESTS.
+ * @param ctx - The operation's context.
+ * @param names - The names.
+ * @returns The tests' paths.
  */
 export function selectTests(ctx: Context, names: readonly string[]): string[] {
   const policy = config(ctx.ws).tests

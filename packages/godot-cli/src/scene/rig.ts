@@ -38,7 +38,11 @@ export type ClipsInput = Readonly<{
 
 const invalid = (message: string) => new ToolError('INVALID_ARGUMENT', message)
 
-/** The seconds in a comma-separated --times list. */
+/**
+ * The seconds in a comma-separated --times list.
+ * @param text - The text.
+ * @returns The seconds in a comma-separated.
+ */
 function parseTimes(text: string): number[] {
   const times = text.split(',').map((part) => Number(part.trim()))
   if (times.some((time) => !Number.isFinite(time) || time < 0) || text.trim() === '')
@@ -46,7 +50,11 @@ function parseTimes(text: string): number[] {
   return times
 }
 
-/** The job's sampling fields: none, or the times or count with the frame, once checked. */
+/**
+ * The job's sampling fields: none, or the times or count with the frame, once checked.
+ * @param input - The input.
+ * @returns The job's sampling fields.
+ */
 function sampleFields(input: ClipsInput): Pick<ClipsJob, 'samples' | 'times' | 'frame'> {
   const sampling = input.samples !== undefined || input.times !== undefined
   if (input.samples !== undefined && input.times !== undefined)
@@ -65,6 +73,10 @@ function sampleFields(input: ClipsInput): Pick<ClipsJob, 'samples' | 'times' | '
  * The job for gd/inspect_clips.gd: the clips of scene, compared with other unless it is '',
  * filtered as asked; a clip or bone filter also asks for each clip's tracks, and samples or times
  * for the bone filter's poses through each clip. Throws INVALID_ARGUMENT on a bad mix.
+ * @param scene - The scene.
+ * @param other - The other.
+ * @param input - The input.
+ * @returns The job for gd/inspect_clips.gd.
  */
 export function clipsJob(scene: string, other: string, input: ClipsInput): ClipsJob {
   return {

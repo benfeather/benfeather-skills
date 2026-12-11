@@ -11,7 +11,10 @@ import { copyPackages } from './copy-packages.ts'
 import { rehomeStagedOutcome } from './rehome-staged-outcome.ts'
 import { type CacheTurn, stagedCacheTurn } from './staged-cache.ts'
 
-/** Removes a tree and its index copy, as far as it can: what stays, the next gate's sweep takes. */
+/**
+ * Removes a tree and its index copy, as far as it can: what stays, the next gate's sweep takes.
+ * @param dir - The folder.
+ */
 function removeTree(dir: string): void {
   try {
     rmSync(dir, { recursive: true, force: true })
@@ -21,7 +24,10 @@ function removeTree(dir: string): void {
   }
 }
 
-/** Removes the trees and index copies under `base` whose gate (`<pid>-<identity>-…`) has ended. */
+/**
+ * Removes the trees and index copies under `base` whose gate (`<pid>-<identity>-…`) has ended.
+ * @param base - The base.
+ */
 function sweepTrees(base: string): void {
   if (!existsSync(base)) return
   for (const name of readdirSync(base)) {
@@ -41,6 +47,9 @@ function sweepTrees(base: string): void {
  * published as the staged cache, unless the action dropped it (Context's `snapshot`), and the tree
  * goes; one a killed gate left goes at the next gate.
  *
+ * @param ws - The checkout.
+ * @param action - The action.
+ * @returns What it gives.
  * @throws ToolError PROJECT_IN_SUBFOLDER for a project in a subfolder of its repository (out of
  *   scope; see AGENTS.md), and GIT_FAILED naming git's words and the fix when the tree can't be
  *   built.

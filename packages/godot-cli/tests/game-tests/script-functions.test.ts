@@ -6,7 +6,13 @@ import { useFixtures } from '../support/fixtures.ts'
 
 const setup = useFixtures()
 
-/** A script extending `base`, declaring `functions`, with `head` above its extends. */
+/**
+ * A script extending `base`, declaring `functions`, with `head` above its extends.
+ * @param base - The base.
+ * @param functions - The functions.
+ * @param head - The head.
+ * @returns A script extending `base`, declaring `functions`, with `head` above its extends.
+ */
 const script = (base: string, functions: readonly string[], head = '') =>
   `${head}extends ${base}\n${functions.map((name) => `\nfunc ${name}():\n\tpass\n`).join('')}`
 

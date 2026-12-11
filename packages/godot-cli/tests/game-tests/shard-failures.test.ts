@@ -17,7 +17,10 @@ import { run, verdict } from '../support/gut-run.ts'
 /** A shard's play in a settleShards test: given the shared signal, its run. */
 type Play = (signal: AbortSignal) => Promise<Readonly<{ run: GutRun }>>
 
-/** A shard the test ends by hand: `gives` its run or `fails` its launch; `told` as stoppable's. */
+/**
+ * A shard the test ends by hand: `gives` its run or `fails` its launch; `told` as stoppable's.
+ * @returns A shard the test ends by hand.
+ */
 function held(): {
   play: Play
   gives: (gut: Readonly<GutRun>) => void
@@ -42,6 +45,7 @@ function held(): {
 /**
  * A shard that plays until told to stop, then cleans up until the test calls `release`: `told` is
  * whether the shared signal reached it.
+ * @returns A shard that plays until told to stop, then cleans up until the test calls `release`.
  */
 function stoppable(): { play: Play; told: () => boolean; release: () => void } {
   const cleanup = Promise.withResolvers<void>()
@@ -64,13 +68,21 @@ function stoppable(): { play: Play; told: () => boolean; release: () => void } {
   }
 }
 
-/** Every promise reaction queued so far has run: no clock, only the queue drained. */
+/**
+ * Every promise reaction queued so far has run: no clock, only the queue drained.
+ * @returns Every promise reaction queued so far has run.
+ */
 const drained = (): Promise<void> =>
   new Promise((resolve) => {
     setImmediate(resolve)
   })
 
-/** The shards played at once under `signal`: how each ended, and whether they have all ended yet. */
+/**
+ * The shards played at once under `signal`: how each ended, and whether they have all ended yet.
+ * @param shards - The shards.
+ * @param signal - Cancels it.
+ * @returns The shards played at once under `signal`.
+ */
 function settle(
   shards: readonly Play[],
   signal = new AbortController().signal,

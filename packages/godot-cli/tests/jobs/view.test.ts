@@ -23,6 +23,7 @@ const ARGUMENTS = 300,
 /**
  * A running job like a verify run: hundreds of process groups, each a formatter-style command over
  * hundreds of files, and a log per step. Two groups still run; none is a real process.
+ * @returns A running job like a verify run.
  */
 function busyJob() {
   const f = fixture()

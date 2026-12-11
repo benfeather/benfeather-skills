@@ -23,7 +23,13 @@ const resPath = (path: string) => path.replace(/^res:\/\//u, '')
 const attribute = (header: string, name: string) =>
   new RegExp(`\\b${name}="([^"]*)"`, 'u').exec(header)?.[1] ?? ''
 
-/** Each texture whose .import still waits on 3D detection, with whether a model's import made it. */
+/**
+ * Each texture whose .import still waits on 3D detection, with whether a model's import made it.
+ * @param ws - The checkout.
+ * @param paths - The paths.
+ * @returns Each texture whose .import still waits on 3D detection, with whether a model's import
+ *   made it.
+ */
 function waiting(ws: Workspace, paths: readonly string[]): Map<string, boolean> {
   const found = new Map<string, boolean>()
   for (const path of paths.filter((p) => p.endsWith('.import'))) {
@@ -34,7 +40,11 @@ function waiting(ws: Workspace, paths: readonly string[]): Map<string, boolean> 
   return found
 }
 
-/** A .glb's JSON chunk, read without the rest of the file, or a .gltf's JSON. */
+/**
+ * A .glb's JSON chunk, read without the rest of the file, or a .gltf's JSON.
+ * @param path - The path.
+ * @returns A .glb's JSON chunk, read without the rest of the file, or a .gltf's JSON.
+ */
 function gltfText(path: string): string {
   if (path.endsWith('.gltf')) return readFileSync(path, 'utf8')
   const fd = openSync(path, 'r')
@@ -49,7 +59,12 @@ function gltfText(path: string): string {
   }
 }
 
-/** The files a model's images name by uri; none for a model git LFS hasn't fetched or can't parse. */
+/**
+ * The files a model's images name by uri; none for a model git LFS hasn't fetched or can't parse.
+ * @param ws - The checkout.
+ * @param model - The model.
+ * @returns The files a model's images name by uri.
+ */
 function modelImages(ws: Workspace, model: string): string[] {
   let gltf: { images?: { uri?: unknown }[] }
   try {
@@ -64,7 +79,11 @@ function modelImages(ws: Workspace, model: string): string[] {
   )
 }
 
-/** A scene's or resource's sections, its [resource] taking the file's own type. */
+/**
+ * A scene's or resource's sections, its [resource] taking the file's own type.
+ * @param text - The text.
+ * @returns A scene's or resource's sections, its [resource] taking the file's own type.
+ */
 function sections(text: string): Section[] {
   const own = attribute(/^\[gd_resource [^\n]*/u.exec(text)?.[0] ?? '', 'type')
   return text.split(/^(?=\[)/mu).map((block) => {
@@ -74,7 +93,13 @@ function sections(text: string): Section[] {
   })
 }
 
-/** Whether a ShaderMaterial's shader, its own sub-resource or a file, is a spatial one. */
+/**
+ * Whether a ShaderMaterial's shader, its own sub-resource or a file, is a spatial one.
+ * @param ws - The checkout.
+ * @param material - The material.
+ * @param all - Every one.
+ * @returns Whether a ShaderMaterial's shader, its own sub-resource or a file, is a spatial one.
+ */
 function spatialShader(ws: Workspace, material: Section, all: readonly Section[]): boolean {
   const reference = /^shader = (Ext|Sub)Resource\("([^"]+)"\)/mu.exec(material.text)
   if (reference === null) return false
@@ -87,7 +112,12 @@ function spatialShader(ws: Workspace, material: Section, all: readonly Section[]
   return /shader_type\s+spatial/u.test(code)
 }
 
-/** The textures a scene's or resource's 3D materials use. */
+/**
+ * The textures a scene's or resource's 3D materials use.
+ * @param ws - The checkout.
+ * @param text - The text.
+ * @returns The textures a scene's or resource's 3D materials use.
+ */
 function materialTextures(ws: Workspace, text: string): string[] {
   const all = sections(text)
   const external = new Map(
@@ -103,7 +133,12 @@ function materialTextures(ws: Workspace, text: string): string[] {
     .flatMap((id) => external.get(id) ?? [])
 }
 
-/** The model whose import extracted a texture: the one beside it whose name starts its name. */
+/**
+ * The model whose import extracted a texture: the one beside it whose name starts its name.
+ * @param paths - The paths.
+ * @param texture - The texture.
+ * @returns The model whose import extracted a texture.
+ */
 function extractingModel(paths: readonly string[], texture: string): string | undefined {
   const dir = posix.dirname(texture)
   return paths
@@ -116,7 +151,12 @@ function extractingModel(paths: readonly string[], texture: string): string | un
     .toSorted((a, b) => b.length - a.length)[0]
 }
 
-/** The first model, scene or resource found using each texture in 3D. */
+/**
+ * The first model, scene or resource found using each texture in 3D.
+ * @param ws - The checkout.
+ * @param paths - The paths.
+ * @returns The first model, scene or resource found using each texture in 3D.
+ */
 function users(ws: Workspace, paths: readonly string[]): Map<string, string> {
   const used = new Map<string, string>()
   for (const path of paths) {
@@ -133,6 +173,9 @@ function users(ws: Workspace, paths: readonly string[]): Map<string, string> {
 /**
  * Each texture a model or a 3D material uses whose .import still waits on 3D detection, naming the
  * user and the settings an editor would write.
+ * @param ws - The checkout.
+ * @param paths - The paths.
+ * @returns Each texture a model or a 3D material uses whose .import still waits on 3D detection.
  */
 function texture3dProblems(ws: Workspace, paths: readonly string[]): string[] {
   const candidates = waiting(ws, paths)
@@ -158,6 +201,9 @@ function texture3dProblems(ws: Workspace, paths: readonly string[]): string[] {
  * Each texture in the checkout a model or 3D material uses whose .import still waits on 3D
  * detection, the .import files Godot never reads (under a hidden folder or a .gdignore) and the
  * add-ons' own, which are vendored, left out.
+ * @param ws - The checkout.
+ * @returns Each texture in the checkout a model or 3D material uses whose .import still waits on 3D
+ *   detection.
  */
 export function textureAudit(ws: Workspace): string[] {
   const holds = inCheckout(ws)

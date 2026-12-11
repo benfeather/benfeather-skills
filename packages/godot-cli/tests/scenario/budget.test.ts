@@ -18,6 +18,9 @@ const setup = useFixtures()
 /**
  * A fixture with a check and a sweep, each with and without its own timeout, a shot scenario, and a
  * profile.
+ * @param profile - The profile.
+ * @returns A fixture with a check and a sweep, each with and without its own timeout, a shot
+ *   scenario, and a profile.
  */
 function budgeted(profile: Readonly<Record<string, unknown>> = {}) {
   const recipe = { args: [], alone: true, early: 0, late: null, lateWait: 1 }

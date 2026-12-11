@@ -16,6 +16,10 @@ export type ChangedPair = StandIn & {
 /**
  * A checkout whose two checks, `a` and `b`, each cover a game script, both changed since `base`,
  * their recipes set `alone`; its stand-in engine's every copy runs no check, so each play fails.
+ * @param setup - The setup.
+ * @param alone - Whether alone.
+ * @returns A checkout whose two checks, `a` and `b`, each cover a game script, both changed since
+ *   `base`.
  */
 export function changedPair(setup: ReturnType<typeof useFixtures>, alone = true): ChangedPair {
   const recipe = { ...solo, alone }
@@ -39,7 +43,11 @@ export function changedPair(setup: ReturnType<typeof useFixtures>, alone = true)
   return { f, base, recipes, ...standInEngine(f, 'echo "Scenario: 0 checks, 0 failures"') }
 }
 
-/** The input of scenario run --since `since`, every other option at its default. */
+/**
+ * The input of scenario run --since `since`, every other option at its default.
+ * @param since - Where the change starts.
+ * @returns The input of scenario run.
+ */
 export const sinceInput = (since: string): ScenarioInput => ({
   names: [],
   since,

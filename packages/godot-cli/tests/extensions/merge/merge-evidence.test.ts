@@ -10,7 +10,14 @@ import { Job } from '../../../src/core/jobs.ts'
 import { defined } from '../../support/fixtures.ts'
 import { cleanup, commit, merge, repos, type MergeData } from '../../support/merge-repos.ts'
 
-/** A scenario run in the worktree that failed `failing` and passed `passing`, as its job records it. */
+/**
+ * A scenario run in the worktree that failed `failing` and passed `passing`, as its job records it.
+ * @param wt - The worktree.
+ * @param failing - The failing.
+ * @param passing - The passing.
+ * @returns A scenario run in the worktree that failed `failing` and passed `passing`, as its job
+ *   records it.
+ */
 function failedScenarioJob(wt: string, failing: string, passing: string): string {
   const job = new Job(workspace(wt), 'scenario run', {})
   const run = (name: string, ok: boolean) => ({ step: name, ok, name, iteration: 1 })

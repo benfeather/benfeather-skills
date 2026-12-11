@@ -16,13 +16,22 @@ import { afterEach, it } from 'vitest'
 import { workspace } from '../../src/core/context.ts'
 
 /** The godot-cli package, and its command line. */
-/** The value, or a thrown error when it is missing: a test's narrowing for what must be there. */
+/**
+ * The value, or a thrown error when it is missing: a test's narrowing for what must be there.
+ * @param value - The value.
+ * @param what - What it is, as a message names it.
+ * @returns The value, or a thrown error when it is missing.
+ */
 export function defined<T>(value: T, what = 'value'): NonNullable<T> {
   if (value === undefined || value === null) throw new Error(`expected ${what} to be defined`)
   return value
 }
 
-/** Sets an environment variable, or deletes it when `value` is undefined: a test's restore. */
+/**
+ * Sets an environment variable, or deletes it when `value` is undefined: a test's restore.
+ * @param name - The name.
+ * @param value - The value.
+ */
 export function restoreEnv(name: string, value: string | undefined): void {
   if (value === undefined) delete ownEnv()[name]
   else ownEnv()[name] = value
@@ -31,6 +40,8 @@ export function restoreEnv(name: string, value: string | undefined): void {
 /**
  * Waits until `done` holds, checking every few milliseconds, and fails once `timeoutMs` passes
  * without it. The cap is generous, so a loaded host only slows the wait (#100).
+ * @param done - Whether it is done.
+ * @param timeoutMs - The timeout ms.
  */
 export async function poll(done: () => boolean, timeoutMs = 60_000): Promise<void> {
   const deadline = Date.now() + timeoutMs
@@ -77,6 +88,11 @@ const namespaces = pidNamespace() !== ''
  * A committed Git checkout holding the initial files, as setup leaves one: with an import cache (an
  * empty .godot/) unless `setUp` is false, since the operations that start Godot refuse a checkout
  * without one. It lies in `under`, the tests' scratch folder unless a test names another.
+ * @param initial - The initial.
+ * @param options - Its options.
+ * @param options.setUp - The set up.
+ * @param options.under - The under.
+ * @returns A committed Git checkout holding the initial files, as setup leaves one.
  */
 export function fixture(
   initial: Readonly<Record<string, string>> = {},
@@ -129,6 +145,8 @@ export const projectFolderName = 'game'
 /**
  * A fixture's files for a project in a subfolder of its repository: `files` and project.godot in
  * {@link projectFolderName}, beside a folder of the repository's own.
+ * @param files - The files.
+ * @returns A fixture's files for a project in a subfolder of its repository.
  */
 export function inSubfolder(files: Readonly<Record<string, string>> = {}): Record<string, string> {
   return {
@@ -140,7 +158,10 @@ export function inSubfolder(files: Readonly<Record<string, string>> = {}): Recor
   }
 }
 
-/** Sets up fixtures for a test file's tests; each is removed after the test that made it. */
+/**
+ * Sets up fixtures for a test file's tests; each is removed after the test that made it.
+ * @returns What it gives.
+ */
 export function useFixtures(): (
   files?: Readonly<Record<string, string>>,
 ) => ReturnType<typeof fixture> {
@@ -203,7 +224,11 @@ export const withReflinks = needing(
   "needs reflinks (btrfs, XFS, APFS) in the tests' scratch folder",
 )
 
-/** Whether `tool` is on PATH. */
+/**
+ * Whether `tool` is on PATH.
+ * @param tool - The tool.
+ * @returns Whether `tool` is on PATH.
+ */
 const has = (tool: string): boolean => Bun.which(tool) !== null
 
 /** Tests that start an engine, a fake one included, in a private network namespace. */

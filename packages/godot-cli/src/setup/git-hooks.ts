@@ -12,7 +12,11 @@ import { concludingMergeVariable } from './concluding-merge.ts'
 
 const hookMarker = '# Installed by godot-cli hooks install.'
 
-/** Whether a line of code in a hook, not a comment, runs the repository gate. */
+/**
+ * Whether a line of code in a hook, not a comment, runs the repository gate.
+ * @param hook - The hook.
+ * @returns Whether a line of code in a hook, not a comment, runs the repository gate.
+ */
 function runsGate(hook: string): boolean {
   return hook
     .split('\n')
@@ -20,7 +24,12 @@ function runsGate(hook: string): boolean {
     .some((line) => /godot-cli['"]?\s+verify\b/u.test(line))
 }
 
-/** Another installer's hook, which is kept: with a warning unless it runs the gate too. */
+/**
+ * Another installer's hook, which is kept: with a warning unless it runs the gate too.
+ * @param path - The path.
+ * @param existing - The existing.
+ * @returns What it gives.
+ */
 function keptHook(path: string, existing: string) {
   return runsGate(existing)
     ? {
@@ -73,6 +82,8 @@ function installHooks(ws: Workspace): unknown {
 /**
  * Setup's hooks step: the hooks installed, or for a project in a subfolder of its repository none,
  * the refusal hooks install meets given as the reason, so the rest of setup goes on.
+ * @param ws - The checkout.
+ * @returns Setup's hooks step.
  */
 export function setupHooks(ws: Workspace): unknown {
   const refusal = subfolderRefusal(ws, 'hooks install')

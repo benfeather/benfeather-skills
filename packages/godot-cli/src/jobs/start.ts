@@ -24,6 +24,8 @@ const startShape =
  * Refuses a request that names no operation, writing the command out in job start's one form: when
  * the words after -- begin with an operation's name (a pasted godot-cli command), with it moved
  * before --.
+ * @param forward - The forward.
+ * @returns The tool error.
  */
 function unnamed(forward: readonly string[]): ToolError {
   const words = forward[0] === 'godot-cli' ? forward.slice(1) : forward
@@ -44,6 +46,10 @@ function unnamed(forward: readonly string[]): ToolError {
  * The operation and input a detached request runs. The arguments after `--` are the operation's own
  * command line, parsed as `godot-cli <operation>` parses it and merged over `input`.
  *
+ * @param given - What was given.
+ * @param input - The input.
+ * @param forward - The forward.
+ * @returns The operation and input a detached request runs.
  * @throws ToolError INVALID_OPERATION when no operation is named, or it runs no durable job.
  */
 export function jobRequest(
@@ -76,6 +82,9 @@ export function jobRequest(
 /**
  * A queued or running job of this checkout that runs the same operation on the same input, which a
  * second start would only duplicate.
+ * @param ws - The checkout.
+ * @param request - The request.
+ * @returns A queued or running job of this checkout that runs the same operation on the same input.
  */
 export function sameJob(
   ws: Workspace,
@@ -91,6 +100,10 @@ export function sameJob(
 /**
  * Why a job has not started. An exclusive operation waits for the checkout lease before its job
  * exists (verify up to 10 minutes), so job list shows nothing yet: name what it waits behind.
+ * @param ws - The checkout.
+ * @param request - The request.
+ * @param child - The child.
+ * @returns Why a job has not started.
  */
 export function pendingError(ws: Workspace, request: string, child: ChildProcess): ToolError {
   const holder = child.exitCode === null ? leaseHolder(join(ws.state, 'locks/workspace')) : null

@@ -21,6 +21,10 @@ export interface EditorRescanReport {
 /**
  * Has the open editor rescan (refreshOrRestartEditor), and reports whether it was restarted; a
  * failed rescan of a drifted class cache fails STALE_CLASS_CACHE, naming its classes.
+ * @param ctx - The operation's context.
+ * @param drift - The drift.
+ * @param classWaitMs - The class wait ms.
+ * @returns Whether it does.
  */
 async function rescan(
   ctx: Context,
@@ -44,6 +48,7 @@ async function rescan(
  * Fails STALE_IMPORTS, naming them, when assets are still stale after the editor's rescan, a
  * changed post-import script's sources among them, which a rescan never reimports, with that
  * script's fix.
+ * @param ctx - The operation's context.
  */
 function requireImported(ctx: Context): void {
   const scripts = changedPostImportScripts(ctx.ws)
@@ -68,6 +73,9 @@ function requireImported(ctx: Context): void {
  * file"). This has the editor rescan first. It returns null when the cache is current or no editor
  * is open (the import step rebuilds the cache then), and throws STALE_CLASS_CACHE or STALE_IMPORTS,
  * naming what is stale. A changed post-import script fails STALE_IMPORTS before the rescan.
+ * @param ctx - The operation's context.
+ * @param classWaitMs - The class wait ms.
+ * @returns The editor rescan report, or none.
  */
 export async function refreshStaleImports(
   ctx: Context,
@@ -92,6 +100,8 @@ export async function refreshStaleImports(
  * import_cache and import steps do: an open editor rescans (refreshStaleImports), otherwise a stale
  * cache is imported headless (ensureImportCache). Returns what it did, or null when it was
  * current.
+ * @param ctx - The operation's context.
+ * @returns What it gives, or none.
  */
 export async function currentImportCache(
   ctx: Context,

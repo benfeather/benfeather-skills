@@ -55,6 +55,9 @@ const conflictMarker = /^(<<<<<<<|=======|>>>>>>>)( |$)/mu
 /**
  * The paths git lists as unmerged or that hold a conflict-marker line: formatting one rewrites its
  * markers (Markdown nests `>>>>>>>` into blockquotes), so a half-resolved file passes as resolved.
+ * @param ws - The checkout.
+ * @param paths - The paths.
+ * @returns The paths git lists as unmerged or that hold a conflict-marker line.
  */
 export function conflicted(ws: Workspace, paths: readonly string[]): string[] {
   let listed = ''
@@ -81,7 +84,13 @@ export function formatFiles(
   return formatPaths(ctx, selected, input.check)
 }
 
-/** Format, or with `check` only report, exactly these first-party paths; none formats nothing. */
+/**
+ * Format, or with `check` only report, exactly these first-party paths; none formats nothing.
+ * @param ctx - The operation's context.
+ * @param paths - The paths.
+ * @param check - Whether only to check.
+ * @returns What it gives.
+ */
 export async function formatPaths(
   ctx: Context,
   paths: readonly string[],

@@ -48,7 +48,12 @@ const namesOf = (found: readonly { readonly name: string }[]) => found.map(({ na
 const listed = (paths: readonly string[]) =>
   `${paths.slice(0, 1).join('')}${paths.length > 1 ? ` (and ${paths.length - 1} more)` : ''}`
 
-/** The first path a smokeWhen glob matches, with its glob. */
+/**
+ * The first path a smokeWhen glob matches, with its glob.
+ * @param paths - The paths.
+ * @param globs - The globs.
+ * @returns The first path a smokeWhen glob matches, with its glob.
+ */
 function blindSpot(paths: readonly string[], globs: readonly string[]) {
   const matchers = globs.map((glob) => ({ glob, matcher: new Bun.Glob(glob) }))
   for (const path of paths) {
@@ -58,14 +63,24 @@ function blindSpot(paths: readonly string[], globs: readonly string[]) {
   return null
 }
 
-/** Why the whole smoke suite is added whatever discovery names, or null when nothing asks for it. */
+/**
+ * Why the whole smoke suite is added whatever discovery names, or null when nothing asks for it.
+ * @param input - The input.
+ * @returns Why the whole smoke suite is added whatever discovery names, or null when nothing asks
+ *   for it.
+ */
 function smokeCause(input: ChoiceInput): string | null {
   if (input.forced) return '--smoke given'
   const blind = blindSpot(input.paths, input.smokeWhen)
   return blind === null ? null : `${blind.path} matches scenarios.smokeWhen's ${blind.glob}`
 }
 
-/** What scenario affected names for the paths, as a sentence. */
+/**
+ * What scenario affected names for the paths, as a sentence.
+ * @param found - What was found.
+ * @param count - The count.
+ * @returns What scenario affected names for the paths, as a sentence.
+ */
 function affectedSentence(found: Affected, count: number): string {
   const names = namesOf(found.scenarios).join(', ')
   if (found.everyScenario.length > 0) {
@@ -77,7 +92,11 @@ function affectedSentence(found: Affected, count: number): string {
   return `scenario affected names ${names} for the ${count} changed files.`
 }
 
-/** What --sweeps adds, as a sentence. */
+/**
+ * What --sweeps adds, as a sentence.
+ * @param sweeps - The sweeps.
+ * @returns What.
+ */
 const sweepsSentence = (sweeps: readonly string[]) =>
   sweeps.length === 0
     ? '--sweeps: scenario affected names no sweep for them.'
@@ -88,6 +107,8 @@ const sweepsSentence = (sweeps: readonly string[]) =>
  * for a file every check loads), with the whole smoke suite added when forced or when a path
  * matches smokeWhen (what affected-scenario discovery can't see through), and with --sweeps the
  * sweeps it names.
+ * @param input - The input.
+ * @returns The scenarios a diff plays.
  */
 export function chooseScenarios(input: ChoiceInput): ScenarioChoice {
   const found = input.paths.length > 0 ? input.affected(input.paths) : nothing
@@ -109,7 +130,13 @@ export function chooseScenarios(input: ChoiceInput): ScenarioChoice {
   }
 }
 
-/** The choice with a profile suite played beside it, its shot scenarios included. */
+/**
+ * The choice with a profile suite played beside it, its shot scenarios included.
+ * @param choice - The choice.
+ * @param name - The name.
+ * @param scenarios - The scenarios.
+ * @returns The choice with a profile suite played beside it, its shot scenarios included.
+ */
 export function addSuite(
   choice: ScenarioChoice,
   name: string,
@@ -137,6 +164,12 @@ export interface ScenarioAsk {
  * The scenarios merge plays in the worktree, for the files its HEAD changed since it left
  * `upstream` (their merge base), by the worktree's own profile; null when that has no smoke suite.
  *
+ * @param ctx - The operation's context.
+ * @param worktree - The worktree.
+ * @param upstream - The upstream.
+ * @param ask - What is asked.
+ * @returns The scenarios merge plays in the worktree, for the files its HEAD changed since it left
+ *   `upstream`.
  * @throws ToolError UNKNOWN_SUITE when the profile has no suite by --suite's name.
  */
 export function mergeScenarios(

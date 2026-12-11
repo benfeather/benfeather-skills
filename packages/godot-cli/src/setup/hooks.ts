@@ -38,14 +38,24 @@ const isSource = (p: string) =>
   /\.(gd|tscn|tres)$/u.test(p) && !/^(tests|tools|\.tmp|addons)\//u.test(p)
 const hash = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex')
 
-/** The real path of a file that may not exist yet, through its nearest existing ancestor. */
+/**
+ * The real path of a file that may not exist yet, through its nearest existing ancestor.
+ * @param path - The path.
+ * @returns The real path of a file that may not exist yet, through its nearest existing ancestor.
+ */
 function realFile(path: string): string {
   let existing = path
   while (!existsSync(existing) && existing !== dirname(existing)) existing = dirname(existing)
   return join(realpathSync(existing), relative(existing, path))
 }
 
-/** The checkout that owns a file, and the file's path inside it, or null outside any checkout. */
+/**
+ * The checkout that owns a file, and the file's path inside it, or null outside any checkout.
+ * @param path - The path.
+ * @param cwd - The folder it runs in.
+ * @returns The checkout that owns a file, and the file's path inside it, or null outside any
+ *   checkout.
+ */
 function owner(path: string, cwd: string): { ws: Workspace; file: string } | null {
   const full = realFile(isAbsolute(path) ? path : resolve(cwd, path))
   let dir = dirname(full)
@@ -58,13 +68,24 @@ function owner(path: string, cwd: string): { ws: Workspace; file: string } | nul
   }
 }
 
-/** The owner of the file a write names, or null when it names none or one outside any checkout. */
+/**
+ * The owner of the file a write names, or null when it names none or one outside any checkout.
+ * @param input - The input.
+ * @param cwd - The folder it runs in.
+ * @returns The owner of the file a write names, or null when it names none or one outside any
+ *   checkout.
+ */
 function writeTarget(input: HookInput, cwd: string): { ws: Workspace; file: string } | null {
   const path = input.tool_input?.file_path
   return path === undefined || path === '' ? null : owner(path, cwd)
 }
 
-/** The checkout a shell command runs in, or the session's when it names none. */
+/**
+ * The checkout a shell command runs in, or the session's when it names none.
+ * @param input - The input.
+ * @param cwd - The folder it runs in.
+ * @returns The checkout a shell command runs in, or the session's when it names none.
+ */
 function commandCheckout(input: HookInput, cwd: string): Workspace {
   try {
     return workspace(commandDirectory(input.tool_input?.command ?? '', cwd))
@@ -109,7 +130,11 @@ function changedSince(ws: Workspace, old: Snapshot) {
     })
 }
 
-/** What wrote the changed files when it is a writer whose changes are kept, or null. */
+/**
+ * What wrote the changed files when it is a writer whose changes are kept, or null.
+ * @param command - The command.
+ * @returns What wrote the changed files when it is a writer whose changes are kept, or null.
+ */
 function keptWriter(command: string): string | null {
   if (gitCommand.test(command)) return 'Git wrote them'
   return formatterCommand.test(command) ? 'A formatter wrote them' : null
@@ -155,7 +180,13 @@ async function format(input: HookInput, cwd: string, signal: AbortSignal): Promi
   return null
 }
 
-/** The bash halves: snapshot the sources before a command, and flag what it changed after. */
+/**
+ * The bash halves: snapshot the sources before a command, and flag what it changed after.
+ * @param kind - The kind.
+ * @param input - The input.
+ * @param cwd - The folder it runs in.
+ * @returns The bash halves.
+ */
 function bashHook(kind: string, input: HookInput, cwd: string): HookReply {
   const ws = commandCheckout(input, cwd)
   if (!editorOwns(ws)) return null
@@ -167,7 +198,12 @@ function bashHook(kind: string, input: HookInput, cwd: string): HookReply {
   return null
 }
 
-/** The before half: refuse a bare engine call; otherwise snapshot, and pass on any warning. */
+/**
+ * The before half: refuse a bare engine call; otherwise snapshot, and pass on any warning.
+ * @param input - The input.
+ * @param cwd - The folder it runs in.
+ * @returns The before half.
+ */
 function bashBefore(input: HookInput, cwd: string): HookReply {
   const verdict = shellGuard(input.tool_input?.command ?? '')
   if (verdict?.kind === 'block')

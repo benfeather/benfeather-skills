@@ -10,6 +10,8 @@ import { config } from './config.ts'
  * root. Nix copies a flake's whole source to its store on each entry after any change to it, and at
  * the root that source is every tracked file, LFS assets included, which can fill a disk between
  * garbage collections; a flake in its own folder copies that folder alone.
+ * @param ws - The checkout.
+ * @returns The folder holding the project's flake.
  */
 export function flakeDir(ws: Workspace): string {
   const configured = config(ws).devShellFlake
@@ -18,7 +20,11 @@ export function flakeDir(ws: Workspace): string {
   return existsSync(join(nested, 'flake.nix')) ? nested : ws.root
 }
 
-/** How to name the flake in `dir` to Nix: as a path, so Nix copies that directory alone. */
+/**
+ * How to name the flake in `dir` to Nix: as a path, so Nix copies that directory alone.
+ * @param dir - The folder.
+ * @returns How to name the flake in `dir` to Nix.
+ */
 export function flakeRef(dir: string): string {
   return `path:${dir}`
 }

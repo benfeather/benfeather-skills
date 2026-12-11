@@ -25,6 +25,7 @@ defineVerifyStep({
 /**
  * A committed checkout whose profile loads the extension, with a passing checked file. One serves
  * every test: an extension's steps are defined once a process, as the CLI loads it.
+ * @returns A committed checkout whose profile loads the extension, with a passing checked file.
  */
 function project() {
   const { f, env } = passCheckout(fixture)

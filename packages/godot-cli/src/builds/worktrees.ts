@@ -18,7 +18,13 @@ export interface ScratchTree {
   readonly sha: string
 }
 
-/** An existing scratch worktree of the same commit, kept only while it holds nothing pending. */
+/**
+ * An existing scratch worktree of the same commit, kept only while it holds nothing pending.
+ * @param path - The path.
+ * @param sha - The commit.
+ * @returns An existing scratch worktree of the same commit, kept only while it holds nothing
+ *   pending.
+ */
 function reuseScratch(path: string, sha: string): ScratchTree {
   if (git(path, ['rev-parse', 'HEAD']) !== sha)
     throw new ToolError('WORKTREE_MISMATCH', 'Scratch path holds another revision.', { path })
@@ -82,7 +88,12 @@ export async function scratchAdd(ctx: Context, ref: string): Promise<ScratchTree
   return { path, reused: false, sha }
 }
 
-/** Copies a scratch worktree's jobs, evidence and logs into this checkout's evidence. */
+/**
+ * Copies a scratch worktree's jobs, evidence and logs into this checkout's evidence.
+ * @param ctx - The operation's context.
+ * @param full - The full path.
+ * @returns The text.
+ */
 function preserveScratch(ctx: Context, full: string): string {
   const evidence = join(
     ctx.ws.state,
@@ -107,7 +118,11 @@ function preserveScratch(ctx: Context, full: string): string {
   return evidence
 }
 
-/** Deregisters each registered worktree whose folder is empty, locked or not, and removes it. */
+/**
+ * Deregisters each registered worktree whose folder is empty, locked or not, and removes it.
+ * @param ctx - The operation's context.
+ * @returns The texts.
+ */
 function pruneEmpty(ctx: Context): string[] {
   const empty = emptyWorktrees(ctx.ws)
   for (const path of empty) {

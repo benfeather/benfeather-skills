@@ -21,6 +21,8 @@ type Seen = Readonly<{ input: unknown; gpu: boolean }>
 /**
  * Whether a GPU capture started in `ctx` draws under a GPU grant its operation holds, adding no
  * holder of its own; false when it takes the GPU itself, or is refused (GPU_NOT_INHERITED).
+ * @param ctx - The operation's context.
+ * @returns Whether a GPU capture started in `ctx` draws under a GPU grant its operation holds.
  */
 async function capturesInherit(ctx: Context): Promise<boolean> {
   try {
@@ -35,7 +37,12 @@ async function capturesInherit(ctx: Context): Promise<boolean> {
   }
 }
 
-/** Defines a project operation named `name` with `options`, recording what its handler saw. */
+/**
+ * Defines a project operation named `name` with `options`, recording what its handler saw.
+ * @param name - The name.
+ * @param options - Its options.
+ * @returns The seen list.
+ */
 function project(
   name: string,
   options: Readonly<{ job?: boolean; exclusive?: boolean; schema?: z.ZodObject }> = {},

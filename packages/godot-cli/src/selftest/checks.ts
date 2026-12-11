@@ -121,7 +121,11 @@ function inspectChecks(tally: Checker): void {
   )
 }
 
-/** The GPU shot, when the machine has a GPU's Vulkan driver; else a SKIP. */
+/**
+ * The GPU shot, when the machine has a GPU's Vulkan driver; else a SKIP.
+ * @param tally - The tally.
+ * @param gpu - Whether it uses the GPU.
+ */
 function gpuShotCheck(tally: Checker, gpu: boolean): void {
   if (gpu)
     tally.expect(
@@ -221,7 +225,10 @@ export function sceneChecks(tally: Checker, gpu: boolean): void {
   )
 }
 
-/** No command changed a tracked file or left an untracked one outside the ignored .godot and .tmp. */
+/**
+ * No command changed a tracked file or left an untracked one outside the ignored .godot and .tmp.
+ * @param tally - The tally.
+ */
 export function leftNothing(tally: Checker): void {
   const changed = git(tally.root, ['status', '--porcelain', '--untracked-files=all'])
     .split('\n')

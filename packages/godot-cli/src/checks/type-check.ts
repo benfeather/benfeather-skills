@@ -36,7 +36,12 @@ export function subclasses(ctx: Context, given: readonly string[]): string[] {
   return [...wanted].toSorted()
 }
 
-/** Writes the warnings-as-errors settings to the private project's override.cfg; returns its path. */
+/**
+ * Writes the warnings-as-errors settings to the private project's override.cfg; returns its path.
+ * @param ctx - The operation's context.
+ * @param project - The project.
+ * @returns The text.
+ */
 async function warningSettings(ctx: Context, project: string): Promise<string> {
   const override = join(project, 'override.cfg')
   requireSuccess(
@@ -62,6 +67,9 @@ async function warningSettings(ctx: Context, project: string): Promise<string> {
 /**
  * Links a script the private project leaves out (a draft in .tmp/, or another dot or generated
  * folder) into it at its own path, so Godot compiles it and names it as the checkout does.
+ * @param ctx - The operation's context.
+ * @param project - The project.
+ * @param path - The path.
  */
 function linkLeftOut(ctx: Context, project: string, path: string): void {
   const target = join(project, path)
@@ -70,7 +78,14 @@ function linkLeftOut(ctx: Context, project: string, path: string): void {
   symlinkSync(join(ctx.ws.root, path), target)
 }
 
-/** Godot compiling the scripts through gd/type_check.gd under the project's settings. */
+/**
+ * Godot compiling the scripts through gd/type_check.gd under the project's settings.
+ * @param ctx - The operation's context.
+ * @param project - The project.
+ * @param scripts - The scripts.
+ * @param log - The log file.
+ * @returns What it gives.
+ */
 function compile(ctx: Context, project: string, scripts: readonly string[], log: string) {
   return engine(
     ctx,
@@ -87,7 +102,13 @@ function compile(ctx: Context, project: string, scripts: readonly string[], log:
   )
 }
 
-/** Compiles again with unsafe member access as an error, failing each member no type provides. */
+/**
+ * Compiles again with unsafe member access as an error, failing each member no type provides.
+ * @param ctx - The operation's context.
+ * @param project - The project.
+ * @param override - The override.
+ * @param scripts - The scripts.
+ */
 async function checkMembers(
   ctx: Context,
   project: string,

@@ -7,11 +7,23 @@ import type { Selected } from '../../src/scenario/run-selection.ts'
 import { softwareStallLimits } from '../../src/scenario/software-stall-limits.ts'
 import { verdictLine } from '../../src/verdict/verdict-line.ts'
 
-/** The verdict of a run that played `runs`, as scenario run returns it. */
+/**
+ * The verdict of a run that played `runs`, as scenario run returns it.
+ * @param runs - The runs.
+ * @param extra - The extra.
+ * @returns The verdict of a run that played `runs`, as scenario run returns it.
+ */
 const judged = (runs: readonly ScenarioRun[], extra: object = {}) =>
   judgedPlay({ runs, reused: [], ...extra })
 
-/** The SCENARIOS_FAILED a run that played `runs`, and returned the passes `reused`, fails with. */
+/**
+ * The SCENARIOS_FAILED a run that played `runs`, and returned the passes `reused`, fails with.
+ * @param runs - The runs.
+ * @param reused - The reused.
+ * @param chosen - The chosen.
+ * @returns The SCENARIOS_FAILED a run that played `runs`, and returned the passes `reused`, fails
+ *   with.
+ */
 function failure(
   runs: readonly ScenarioRun[],
   reused: readonly ScenarioRun[] = [],
@@ -215,7 +227,11 @@ it('a run that played nothing it was named fails; one a change selected nothing 
   })
 })
 
-/** The failure of the one case a run that played `run` fails with. */
+/**
+ * The failure of the one case a run that played `run` fails with.
+ * @param run - The run.
+ * @returns The failure of the one case a run that played `run` fails with.
+ */
 function failed(run: ScenarioRun): { message: string; failure: Record<string, unknown> } {
   const error = failure([run])
   const { cases } = error.details as { cases: { failure: Record<string, unknown> }[] }

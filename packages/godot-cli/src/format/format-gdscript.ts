@@ -169,6 +169,9 @@ async function formatBatch(
  * limit, wrapping the comments past that limit and formatting again until the output settles; with
  * `check` only reports.
  *
+ * @param ctx - The operation's context.
+ * @param paths - The paths.
+ * @param check - Whether only to check.
  * @returns The lines still past the limit, which only a hand edit fixes.
  * @throws ToolError FORMAT_FAILED when `check` finds comments format would wrap, FORMAT_UNSETTLED
  *   when the formatter keeps changing a file.

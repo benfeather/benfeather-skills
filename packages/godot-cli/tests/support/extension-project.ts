@@ -18,7 +18,11 @@ import { extensionPath } from '../../src/mcp-extension/mcp-extension.ts'
 
 const bundleDir = join(import.meta.dirname, '../../gd/mcp_extension')
 
-/** The script names a bundle script's source preloads. */
+/**
+ * The script names a bundle script's source preloads.
+ * @param source - The source.
+ * @returns The script names a bundle script's source preloads.
+ */
 export const preloads = (source: string): readonly string[] =>
   [...source.matchAll(/preload\("(?<name>[^"]+)"\)/gu)].flatMap(
     ({ groups }) => groups?.['name'] ?? [],
@@ -34,7 +38,11 @@ export const helperPaths = readdirSync(bundleDir)
 /** The shipped main script's VERSION. */
 export const shippedVersion = Number(/^const VERSION := (\d+)$/mu.exec(shipped)?.[1])
 
-/** The shipped main script with its VERSION set to the one given. */
+/**
+ * The shipped main script with its VERSION set to the one given.
+ * @param version - The version.
+ * @returns The shipped main script with its VERSION set to the one given.
+ */
 export const withVersion = (version: number): string =>
   shipped.replace(/^const VERSION := \d+$/mu, `const VERSION := ${version}`)
 
@@ -50,7 +58,11 @@ export const clearCall = {
 export const inspectCall = { name: 'godot_cli_editor_inspect_scene', arguments: {} }
 /** The offline add-on install, which keeps a newer or edited copy. */
 export const addon = { replace: false } as const
-/** A file's text, or null when nothing is at the path. */
+/**
+ * A file's text, or null when nothing is at the path.
+ * @param file - The file.
+ * @returns A file's text, or null when nothing is at the path.
+ */
 export const readCopy = (file: string): string | null =>
   existsSync(file) ? readFileSync(file, 'utf8') : null
 
@@ -63,6 +75,9 @@ export type Project = {
 /**
  * A temporary project holding the bundle with the given copy of the main script and the shipped
  * helpers as godot-cli installs them, or no bundle folder for null.
+ * @param copy - The copy.
+ * @returns A temporary project holding the bundle with the given copy of the main script and the
+ *   shipped helpers as godot-cli installs them, or no bundle folder for null.
  */
 export function project(copy: string | null): Project {
   const root = mkdtempSync(join(tmpdir(), 'godot-cli-mcp-extension-'))
@@ -77,12 +92,21 @@ export function project(copy: string | null): Project {
   return { root, file }
 }
 
-/** A script as godot-cli installs it, ending in its checksum trailer. */
+/**
+ * A script as godot-cli installs it, ending in its checksum trailer.
+ * @param body - The body.
+ * @returns A script as godot-cli installs it, ending in its checksum trailer.
+ */
 export function stamp(body: string): string {
   return `${body}# godot-cli-sha256: ${createHash('sha256').update(body).digest('hex')}\n`
 }
 
-/** A temporary bundle of the given main script and one helper, and the helper's project path. */
+/**
+ * A temporary bundle of the given main script and one helper, and the helper's project path.
+ * @param main - The main.
+ * @returns A temporary bundle of the given main script and one helper, and the helper's project
+ *   path.
+ */
 export function bundleWithHelper(main = shipped): { bundle: string; helperPath: string } {
   const bundle = mkdtempSync(join(tmpdir(), 'godot-cli-extension-bundle-'))
   roots.push(bundle)
@@ -97,12 +121,20 @@ export function cleanProjects(): void {
   for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true })
 }
 
-/** Writes text at path, or nothing for null. */
+/**
+ * Writes text at path, or nothing for null.
+ * @param path - The path.
+ * @param text - The text.
+ */
 export function seed(path: string, text: string | null): void {
   if (text !== null) writeFileSync(path, text)
 }
 
-/** The editor's extensions_refresh reply listing the given commands. */
+/**
+ * The editor's extensions_refresh reply listing the given commands.
+ * @param commands - The commands.
+ * @returns The editor's extensions_refresh reply listing the given commands.
+ */
 export function registryReply(commands: readonly unknown[]): unknown {
   const text = JSON.stringify({ success: true, refreshed: true, commands })
   return [{ name: 'extensions_refresh', result: { content: [{ type: 'text', text }] } }]
@@ -120,6 +152,10 @@ export const clear = {
   },
 }
 
-/** The main script's outcome among an install's. */
+/**
+ * The main script's outcome among an install's.
+ * @param outcomes - The outcomes.
+ * @returns The main script's outcome among an install's.
+ */
 export const mainOutcome = (outcomes: readonly ExtensionOutcome[]): ExtensionOutcome | undefined =>
   outcomes.find(({ path }) => path === extensionPath)

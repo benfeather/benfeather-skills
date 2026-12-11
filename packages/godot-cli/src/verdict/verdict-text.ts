@@ -6,14 +6,22 @@ const SHOWN = 10
 /** How many characters of a run-wide problem's point a tally line shows; its block shows them all. */
 const POINT_SHOWN = 80
 
-/** Up to SHOWN of `cases`' names, and how many more. */
+/**
+ * Up to SHOWN of `cases`' names, and how many more.
+ * @param cases - The cases.
+ * @returns The text.
+ */
 function names(cases: readonly Case[]): string {
   const more = cases.length - SHOWN
   const shown = cases.slice(0, SHOWN).map((c) => c.name)
   return more > 0 ? `${shown.join(', ')} and ${more} more` : shown.join(', ')
 }
 
-/** Why nothing ran: the selection's reason, else the cases the run expected and never got. */
+/**
+ * Why nothing ran: the selection's reason, else the cases the run expected and never got.
+ * @param run - The run.
+ * @returns Why nothing ran.
+ */
 function nothingLine(run: Run): string {
   const why = run.nothingToRun ?? ''
   if (why !== '') return `nothing ran: ${why}`
@@ -23,7 +31,11 @@ function nothingLine(run: Run): string {
     : 'nothing ran'
 }
 
-/** A run-wide problem as the tally names it, its point cut at a word: `FAIL exit: hung`. */
+/**
+ * A run-wide problem as the tally names it, its point cut at a word: `FAIL exit: hung`.
+ * @param problem - The problem.
+ * @returns A run-wide problem as the tally names it, its point cut at a word.
+ */
 function problemPart(problem: Case): string {
   const point = problem.failure?.point.replace(/\n.*/su, '') ?? 'failed'
   if (point.length <= POINT_SHOWN) return `FAIL ${problem.name}: ${point}`
@@ -35,6 +47,9 @@ function problemPart(problem: Case): string {
  * A run's verdicts on one line, failures first: `2 of 3 tests passed; FAIL b; ok a, c`, with the
  * cases it expected and never got and each failed run-wide problem, which counts as no case (`1 of
  * 2 tests passed; FAIL exit: hung`), or `nothing ran: <why>`.
+ * @param run - The run.
+ * @param outcome - The outcome.
+ * @returns A run's verdicts on one line, failures first.
  */
 export function tallyOf(run: Run, outcome: Outcome): string {
   if (outcome === 'nothing ran') return nothingLine(run)
@@ -58,6 +73,8 @@ export function tallyOf(run: Run, outcome: Outcome): string {
 /**
  * A failed case's head: its name and point, measured against its bound, when, and how long it ran,
  * unless what it measured was that time, as a timed-out run's is.
+ * @param failed - The failed.
+ * @returns A failed case's head.
  */
 function failureHead(failed: Case): string {
   const failure = failed.failure
@@ -72,7 +89,11 @@ function failureHead(failed: Case): string {
   return `FAIL ${failed.name}: ${point}${against}${at}${seconds}`
 }
 
-/** A failed case in full: its head, then its engine lines and replay, indented. */
+/**
+ * A failed case in full: its head, then its engine lines and replay, indented.
+ * @param failed - The failed.
+ * @returns A failed case in full.
+ */
 function failureBlock(failed: Case): string {
   const text = failed.failure?.text ?? ''
   const below = [
@@ -82,7 +103,12 @@ function failureBlock(failed: Case): string {
   return [failureHead(failed), ...below.map((line) => `  ${line}`)].join('\n')
 }
 
-/** The line, then the first SHOWN failures in full, and how many more `--json` lists. */
+/**
+ * The line, then the first SHOWN failures in full, and how many more `--json` lists.
+ * @param line - The line.
+ * @param failures - The failures.
+ * @returns The line, then the first SHOWN failures in full, and how many more `--json` lists.
+ */
 export function failureText(line: string, failures: readonly Case[]): string {
   const more = failures.length - SHOWN
   return [

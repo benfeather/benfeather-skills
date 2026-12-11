@@ -13,7 +13,12 @@ const writeTool = 'godot_cli_editor_resource_write'
 /** What the extension's write is checked against when a newer copy is installed. */
 const probe: ProbeCall = { name: writeTool, arguments: { file_path: '', properties: {} } }
 
-/** The calls one resource_write becomes. */
+/**
+ * The calls one resource_write becomes.
+ * @param call - The call.
+ * @param exists - The exists.
+ * @returns The calls one resource_write becomes.
+ */
 function routeOne(call: Call, exists: (path: string) => boolean): Call[] {
   const { properties, ...rest } = call.arguments
   const path = call.arguments['file_path']

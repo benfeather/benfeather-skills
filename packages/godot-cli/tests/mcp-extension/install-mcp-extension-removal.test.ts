@@ -38,13 +38,23 @@ afterEach(() => {
   cleanProjects()
 })
 
-/** Fails the removal of the scripts given after the first of them is gone, in whatever order. */
+/**
+ * Fails the removal of the scripts given after the first of them is gone, in whatever order.
+ * @param scripts - The scripts.
+ * @returns What it gives.
+ */
 function failsAfterFirst(scripts: readonly string[]): (path: string) => boolean {
   let removed = 0
   return (path) => scripts.includes(path) && ++removed > 1
 }
 
-/** A project at the VERSION given, holding stamped helpers the shipped bundle lacks, with .uids. */
+/**
+ * A project at the VERSION given, holding stamped helpers the shipped bundle lacks, with .uids.
+ * @param version - The version.
+ * @param names - The names.
+ * @returns A project at the VERSION given, holding stamped helpers the shipped bundle lacks, with
+ *   .uids.
+ */
 function withStale(version: number, names: readonly string[]) {
   const { root, file } = project(stamp(withVersion(version)))
   const stale = names.map((name) => {

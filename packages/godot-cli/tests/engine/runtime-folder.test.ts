@@ -9,7 +9,12 @@ import { expect, it, vi } from 'vitest'
 import { mountsUnder, removeRuntimeFolder } from '../../src/engine/runtime-folder.ts'
 import { inNamespace, packageRoot, withGnuRm } from '../support/fixtures.ts'
 
-/** A mountinfo line for a mount at `point`, its path escaped as the kernel writes it. */
+/**
+ * A mountinfo line for a mount at `point`, its path escaped as the kernel writes it.
+ * @param id - The ID.
+ * @param point - The point.
+ * @returns A mountinfo line for a mount at `point`, its path escaped as the kernel writes it.
+ */
 const mount = (id: number, point: string) =>
   `${id} 1 0:${id} / ${point.replaceAll(' ', '\\040')} rw,nosuid - fuse.portal portal rw`
 

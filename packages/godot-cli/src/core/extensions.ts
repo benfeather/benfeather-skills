@@ -17,7 +17,12 @@ const shipped = entryPoints.flatMap((entry) => {
   return name === undefined ? [] : [{ name: `${bundledPrefix}${name}`, entry }]
 })
 
-/** The file an extension entry names: a bundled extension, or a module in the project. */
+/**
+ * The file an extension entry names: a bundled extension, or a module in the project.
+ * @param ws - The checkout.
+ * @param entry - The entry.
+ * @returns The file an extension entry names.
+ */
 function extensionPath(ws: Workspace, entry: string): string {
   if (!entry.startsWith(bundledPrefix)) return localPath(ws, entry, true)
   const extension = shipped.find((candidate) => candidate.name === entry)
@@ -40,6 +45,8 @@ const linkManifest = JSON.stringify({
 /**
  * Whether `link`, a project's node_modules/godot-cli, is godot-cli's link to a tool: one it wrote,
  * or the symlink an older godot-cli made. False for a real package there, or nothing.
+ * @param link - The link.
+ * @returns Whether `link`, a project's node_modules/godot-cli, is godot-cli's link to a tool.
  */
 export function isToolLink(link: string): boolean {
   const stat = lstatSync(link, { throwIfNoEntry: false })
@@ -48,7 +55,11 @@ export function isToolLink(link: string): boolean {
   return readText(join(link, 'package.json')) === linkManifest
 }
 
-/** A file's text, or '' when there is none. */
+/**
+ * A file's text, or '' when there is none.
+ * @param path - The path.
+ * @returns A file's text, or '' when there is none.
+ */
 function readText(path: string): string {
   try {
     return readFileSync(path, 'utf8')
@@ -62,6 +73,9 @@ function readText(path: string): string {
  * project's tsc and type-aware lint resolve only paths, not file:// URLs). A staged load binds
  * define and defineVerifyStep to the staged tree, without giving tools a writable link back to the
  * running tool's registry.
+ * @param ws - The checkout.
+ * @param staged - Whether it is staged.
+ * @returns The godot-cli link's module.
  */
 function linkModule(ws: Workspace, staged: boolean): string {
   const entry = `export * from ${JSON.stringify(entryPointPath('extension'))}\n`
@@ -77,6 +91,8 @@ export const { define, defineVerifyStep } = stagedDefinitions(${JSON.stringify(w
  * { define } from 'godot-cli'` reaches its registry, and its type-check finds the types. The link
  * is a package re-exporting the tool's own entry point, which the tool's package.json can't name:
  * src/ in the workspace, dist/ installed. Leaves a real package there alone.
+ * @param ws - The checkout.
+ * @param staged - Whether it is staged.
  */
 function linkTool(ws: Workspace, staged: boolean): void {
   const modules = join(ws.root, 'node_modules')
@@ -100,6 +116,7 @@ function linkTool(ws: Workspace, staged: boolean): void {
  * and `godot-cli` resolves up the tree, to a parent checkout's link to an older build (#374). Bun
  * drops a folder's entry when a resolve finds nothing there. An absolute path misses without the
  * npm lookup a missing package name could set off.
+ * @param folder - The folder.
  */
 function forgetFolder(folder: string): void {
   try {
@@ -111,7 +128,13 @@ function forgetFolder(folder: string): void {
 
 const loaded = new Map<string, Promise<unknown>>()
 
-/** Imports the extensions godot-cli.json lists, once each, so their operations are defined. */
+/**
+ * Imports the extensions godot-cli.json lists, once each, so their operations are defined.
+ * @param ws - The checkout.
+ * @param options - Its options.
+ * @param options.staged - The staged tree.
+ * @param options.bundledOnly - The bundled only.
+ */
 export async function loadExtensions(
   ws: Workspace,
   { staged = false, bundledOnly = false } = {},

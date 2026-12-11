@@ -8,11 +8,20 @@ import { join } from 'node:path'
 
 import { gpuPool, memoryPool, poolsRoot, ownEnv } from '@benfeather-skills/engine-runtime'
 
-/** The shell words that print what the process running them holds of `pool` (see the header). */
+/**
+ * The shell words that print what the process running them holds of `pool` (see the header).
+ * @param pool - The pool.
+ * @param amount - Whether amount.
+ * @returns The shell words that print what the process running them holds of `pool`.
+ */
 export const heldGrant = (pool: 'gpu' | 'slots' | 'memory', amount = false): string =>
   `"$(${process.execPath} ${import.meta.filename} ${pool}${amount ? ' slots' : ''})"`
 
-/** The parsed JSON at `path`, or undefined when it is gone. */
+/**
+ * The parsed JSON at `path`, or undefined when it is gone.
+ * @param path - The path.
+ * @returns The parsed JSON at `path`, or undefined when it is gone.
+ */
 function readJson(path: string): Record<string, unknown> | undefined {
   try {
     return JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>
@@ -21,7 +30,11 @@ function readJson(path: string): Record<string, unknown> | undefined {
   }
 }
 
-/** The holder token of `pool`'s grant in the admission the environment names, if any. */
+/**
+ * The holder token of `pool`'s grant in the admission the environment names, if any.
+ * @param pool - The pool.
+ * @returns The holder token of `pool`'s grant in the admission the environment names, if any.
+ */
 function grantToken(pool: string): string | undefined {
   const token = ownEnv()['ENGINE_RUNTIME_ADMISSION'] ?? ''
   if (token === '') return undefined

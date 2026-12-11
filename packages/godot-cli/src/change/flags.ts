@@ -12,6 +12,8 @@ export type ChangeFlags = Readonly<{ changed?: boolean | undefined; since?: stri
  * (their merge base to the working tree, uncommitted work included) for --since; none without
  * either, and an empty --since counts as none.
  *
+ * @param flags - The flags.
+ * @returns The change the flags name.
  * @throws ToolError INVALID_ARGUMENT for both.
  */
 export function changeSourceOf(flags: ChangeFlags): ChangeSource | undefined {
@@ -29,6 +31,9 @@ export function changeSourceOf(flags: ChangeFlags): ChangeSource | undefined {
  * Refuses names given beside a change flag, as the flags pick the names themselves; `what` says
  * what the names are ("files", "scenario names").
  *
+ * @param named - What it is named.
+ * @param flags - The flags.
+ * @param what - What it is, as a message names it.
  * @throws ToolError INVALID_ARGUMENT when both are given.
  */
 export function refuseNamedWith(named: boolean, flags: ChangeFlags, what: string): void {
@@ -39,6 +44,10 @@ export function refuseNamedWith(named: boolean, flags: ChangeFlags, what: string
     )
 }
 
-/** The words for an empty uncommitted change, naming --since for committed work. */
+/**
+ * The words for an empty uncommitted change, naming --since for committed work.
+ * @param root - The root folder.
+ * @returns The words for an empty uncommitted change, naming.
+ */
 export const noUncommitted = (root: string): string =>
   `no uncommitted changes in ${root}: use --since REF for the work committed since HEAD left REF (--since master)`

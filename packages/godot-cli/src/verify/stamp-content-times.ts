@@ -6,7 +6,11 @@ import { type ContentTime, contentTime } from './content-time.ts'
 import type { IndexEntry } from './index-entries.ts'
 import { recordedTimes } from './recorded-times.ts'
 
-/** The sha256 of a file's bytes, as hex. */
+/**
+ * The sha256 of a file's bytes, as hex.
+ * @param file - The file.
+ * @returns The sha256 of a file's bytes, as hex.
+ */
 const sha256 = (file: string): string =>
   createHash('sha256').update(readFileSync(file)).digest('hex')
 
@@ -23,6 +27,7 @@ const sha256 = (file: string): string =>
  *   content times of the run that left it.
  * @param entries - The tree's index entries.
  * @param placed - The OID of each LFS file placed from its object, by path.
+ * @returns What it gives.
  */
 export function stampContentTimes(
   tree: string,

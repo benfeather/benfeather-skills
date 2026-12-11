@@ -13,6 +13,9 @@ const formatRuleFile = /(?:^|\/)(?:\.?gdlintrc|flake\.(?:nix|lock))$|^godot-cli\
 /**
  * The paths changes name: with `kept`, those a commit adds or changes (a rename's new path); else
  * every path a change touches, deletions and a rename's old path included.
+ * @param changes - The changes.
+ * @param kept - What is kept.
+ * @returns The paths changes name.
  */
 const namedPaths = (changes: readonly PathChange[], kept: boolean): string[] =>
   changes.flatMap((change) => {
@@ -27,6 +30,10 @@ const namedPaths = (changes: readonly PathChange[], kept: boolean): string[] =>
  * rules), or the whole project when the merge changes those rules' files. The gate reads it in the
  * staged tree (onStagedTree), whose files hold the text the commit does.
  *
+ * @param ws - The checkout.
+ * @param kept - What is kept.
+ * @returns The paths a commit's gate judges file by file, or undefined when it judges the whole
+ *   project.
  * @throws ToolError from changeSet: NOT_A_CHECKOUT, GIT_FAILED.
  */
 export function commitPaths(ws: Workspace, kept = false): string[] | undefined {
@@ -47,6 +54,8 @@ export function commitPaths(ws: Workspace, kept = false): string[] | undefined {
  * reach is nothing (reachOfFiles). A merge being committed is judged by its staged files too,
  * though reachOf says it reaches everything: its staged change is what Godot would load anew.
  *
+ * @param ws - The checkout.
+ * @returns Whether the staged change leaves what Godot runs alone.
  * @throws ToolError from changeSet: NOT_A_CHECKOUT, GIT_FAILED.
  */
 export function stagedSkipsEngine(ws: Workspace): boolean {
@@ -58,6 +67,9 @@ export function stagedSkipsEngine(ws: Workspace): boolean {
  * The files the gate formats and lints: under the commit hook (staged, no files named), only the
  * commit's paths still present (commitPaths), since the files it leaves alone passed at their own
  * commits.
+ * @param ws - The checkout.
+ * @param input - The input.
+ * @returns The files the gate formats and lints.
  */
 export function checkedFiles(
   ws: Workspace,
@@ -69,7 +81,12 @@ export function checkedFiles(
   return selectFiles(ws, { changed: false }, (p) => set.has(p))
 }
 
-/** Whether the gate skips the steps that run Godot: told to, or a staged change Godot never reads. */
+/**
+ * Whether the gate skips the steps that run Godot: told to, or a staged change Godot never reads.
+ * @param ws - The checkout.
+ * @param input - The input.
+ * @returns Whether the gate skips the steps that run Godot.
+ */
 export function skipsEngine(
   ws: Workspace,
   input: Readonly<{ noGodot: boolean; staged: boolean }>,

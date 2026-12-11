@@ -12,16 +12,28 @@ import { present } from './narrow.ts'
 
 const gib = 2 ** 30
 
-/** Gigabytes, to one decimal place. */
+/**
+ * Gigabytes, to one decimal place.
+ * @param bytes - The bytes.
+ * @returns The number.
+ */
 export const inGB = (bytes: number): number => Math.round((bytes / gib) * 10) / 10
 
-/** Bytes free to this user on the disk holding `path`. */
+/**
+ * Bytes free to this user on the disk holding `path`.
+ * @param path - The path.
+ * @returns The number.
+ */
 function freeBytes(path: string): number {
   const stats = statfsSync(path)
   return stats.bavail * stats.bsize
 }
 
-/** The apparent size of every file under `path`, symlinks not followed; 0 when it is missing. */
+/**
+ * The apparent size of every file under `path`, symlinks not followed; 0 when it is missing.
+ * @param path - The path.
+ * @returns The apparent size of every file under `path`, symlinks not followed.
+ */
 export function treeBytes(path: string): number {
   if (!existsSync(path)) return 0
   const stats = lstatSync(path)
@@ -31,7 +43,11 @@ export function treeBytes(path: string): number {
   return total
 }
 
-/** The main checkout's job store, evidence copies and other worktrees, with their sizes. */
+/**
+ * The main checkout's job store, evidence copies and other worktrees, with their sizes.
+ * @param ws - The checkout.
+ * @returns The main checkout's job store, evidence copies and other worktrees, with their sizes.
+ */
 function usage(ws: Workspace) {
   const worktrees = checkoutPaths(ws.mainRoot).filter((path) => path !== ws.mainRoot)
   const measured = (path: string) => {
@@ -59,6 +75,8 @@ export interface DiskReport {
 /**
  * Doctor's disk section: the space free and the thresholds; under disk.warnGB, a warning and what
  * uses the space (measured only then, as walking an 11 GB store takes seconds).
+ * @param ws - The checkout.
+ * @returns Doctor's disk section.
  */
 export function diskReport(ws: Workspace): DiskReport {
   const { warnGB, floorGB } = config(ws).disk
@@ -73,7 +91,10 @@ export function diskReport(ws: Workspace): DiskReport {
   }
 }
 
-/** Fails LOW_DISK when the disk has under disk.floorGB free, before a run writes half its output. */
+/**
+ * Fails LOW_DISK when the disk has under disk.floorGB free, before a run writes half its output.
+ * @param ws - The checkout.
+ */
 export function assertDiskRoom(ws: Workspace): void {
   const { floorGB } = config(ws).disk
   const free = freeBytes(ws.root)
@@ -89,6 +110,8 @@ export function assertDiskRoom(ws: Workspace): void {
  * Registered worktrees whose folder is empty, as a host's cleanup can leave them: `git worktree
  * remove` fails on one, having no `.git` to validate. One `git worktree add` is still filling is
  * left out.
+ * @param ws - The checkout.
+ * @returns The texts.
  */
 export function emptyWorktrees(ws: Workspace): string[] {
   if (ws.gitRoot === null) return []

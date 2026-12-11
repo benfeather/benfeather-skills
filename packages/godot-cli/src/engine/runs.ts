@@ -20,6 +20,10 @@ import { vulkanPinning } from './visuals.ts'
  * inside it counts no other job's drawing. Its command runs uncapped (runAdmitted's `wrapper`), as
  * it may start several Godots. A godot-cli launch inside it takes what it holds; one needing more
  * takes what is free or fails RESOURCE_BUSY at once.
+ * @param ctx - The operation's context.
+ * @param wrapper - The wrapper.
+ * @param launch - The launch.
+ * @returns The t.
  */
 function asWrapper<T>(
   ctx: Context,

@@ -12,7 +12,12 @@ import { present } from '../core/narrow.ts'
 import { reached, referenceGraph, sourceOf } from '../game-tests/reference-graph.ts'
 import { checksOf, sweepsOf, type RecipeView, type RecipeViews } from './recipes.ts'
 
-/** Whether a recipe's script or declared coverage includes a path. */
+/**
+ * Whether a recipe's script or declared coverage includes a path.
+ * @param recipe - The recipe.
+ * @param path - The path.
+ * @returns Whether a recipe's script or declared coverage includes a path.
+ */
 const covers = (recipe: RecipeView, path: string) =>
   [recipe.script, ...recipe.covers].some(
     (prefix) => path === prefix || path.startsWith(prefix.replace(/\/$/u, '') + '/'),
@@ -55,6 +60,10 @@ const hitsBy = (names: readonly string[], by: PickedBy): Hit[] =>
 /**
  * Each check the paths pick, in the order `checks` names them (the manifest's, as scenario run
  * --since plays them), with the paths that picked it and how, each once in the order they came.
+ * @param checks - The checks.
+ * @param paths - The paths.
+ * @param matches - The matches.
+ * @returns Each check the paths pick, in the order `checks` names them.
  */
 function picked(
   checks: readonly string[],
@@ -75,7 +84,12 @@ function picked(
   })
 }
 
-/** Each name with the paths `matches` gives it, in the order the paths came. */
+/**
+ * Each name with the paths `matches` gives it, in the order the paths came.
+ * @param paths - The paths.
+ * @param matches - The matches.
+ * @returns Each name with the paths `matches` gives it, in the order the paths came.
+ */
 export function byName(
   paths: readonly string[],
   matches: (path: string) => readonly string[],
@@ -86,7 +100,12 @@ export function byName(
   return [...hits].map(([name, files]) => ({ name, files }))
 }
 
-/** The recipes' names whose script or covers include the path. */
+/**
+ * The recipes' names whose script or covers include the path.
+ * @param recipes - The recipes.
+ * @param path - The path.
+ * @returns The recipes' names whose script or covers include the path.
+ */
 export const covering = (recipes: RecipeViews, path: string): string[] =>
   Object.entries(recipes)
     .filter(([, recipe]) => covers(recipe, path))
@@ -107,7 +126,14 @@ export interface Apart {
 /** A file's text before the change; none where the change added it. */
 export type BeforeText = (path: string) => string | undefined
 
-/** The names of the manifest's entries that differ from, or are missing in, its text before. */
+/**
+ * The names of the manifest's entries that differ from, or are missing in, its text before.
+ * @param ws - The checkout.
+ * @param before - The state before.
+ * @param manifest - The manifest.
+ * @returns The names of the manifest's entries that differ from, or are missing in, its text
+ *   before.
+ */
 function editedRecipes(ws: Workspace, before: BeforeText, manifest: string): string[] {
   const now = readJson<Record<string, unknown>>(localPath(ws, manifest, true))
   const text = before(manifest)
@@ -119,6 +145,9 @@ function editedRecipes(ws: Workspace, before: BeforeText, manifest: string): str
 /**
  * The selection rules for this checkout: its GUT tests, its smoke suite and its scenario manifest,
  * whose entries changed since the text `before` gives are the recipes it affects.
+ * @param ws - The checkout.
+ * @param before - The state before.
+ * @returns The selection rules for this checkout.
  */
 export function apartIn(ws: Workspace, before: BeforeText): Apart {
   const { tests, scenarios } = config(ws)
@@ -132,7 +161,13 @@ export function apartIn(ws: Workspace, before: BeforeText): Apart {
   }
 }
 
-/** The recipes affected by a unit test or the manifest. Other paths use coverage and loads. */
+/**
+ * The recipes affected by a unit test or the manifest. Other paths use coverage and loads.
+ * @param group - The group.
+ * @param path - The path.
+ * @param apart - The apart.
+ * @returns The recipes affected by a unit test or the manifest.
+ */
 function apartFromLoads(group: RecipeViews, path: string, apart: Apart): string[] | undefined {
   if (apart.unitTest(path)) return []
   if (path === apart.manifest) return apart.edited(path).filter((name) => name in group)
@@ -142,7 +177,12 @@ function apartFromLoads(group: RecipeViews, path: string, apart: Apart): string[
 /** Each scenario's name with the files it loads: what Godot can load of its run's reach. */
 export type Loads = ReadonlyMap<string, ReadonlySet<string>>
 
-/** The scenarios that load a file, or `every` when they all do and there are several. */
+/**
+ * The scenarios that load a file, or `every` when they all do and there are several.
+ * @param path - The path.
+ * @param loads - The loads.
+ * @returns The scenarios that load a file, or `every` when they all do and there are several.
+ */
 function loaders(path: string, loads: Loads): string[] | 'every' {
   const names = [...loads].filter(([, files]) => files.has(sourceOf(path))).map(([name]) => name)
   return loads.size > 1 && names.length === loads.size ? 'every' : names
@@ -152,6 +192,11 @@ function loaders(path: string, loads: Loads): string[] | 'every' {
  * Select checks by declared coverage or by loads when no check covers the path. For a file every
  * check loads, add the smoke suite (or all checks) to its declared matches. Each pick says how it
  * was picked (PickedBy). Sweeps are listed separately by coverage.
+ * @param paths - The paths.
+ * @param recipes - The recipes.
+ * @param loading - The loading.
+ * @param apart - The apart.
+ * @returns The affected.
  */
 export function affectedScenarios(
   paths: readonly string[],
@@ -195,6 +240,10 @@ export function affectedScenarios(
  * What each scenario's run loads, from the reference graph `test --changed` reads: the autoloads,
  * the runner and the driver, and all they load, less what Godot can't load; with `before`, also
  * what a run from those roots loaded before the change of the files it deleted (readBefore).
+ * @param ws - The checkout.
+ * @param recipes - The recipes.
+ * @param before - The state before.
+ * @returns What each scenario's run loads, from the reference graph `test --changed` reads.
  */
 export function scenarioLoads(
   ws: Workspace,

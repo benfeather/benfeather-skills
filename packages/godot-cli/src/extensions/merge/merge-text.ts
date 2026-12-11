@@ -13,7 +13,11 @@ function mergedLine(r: MergeReport): string {
   return `Merged ${r.into} into ${r.branch} through the commit hooks: ${short(u.from)}..${short(u.to)}.`
 }
 
-/** The tests it ran, or the earlier run whose pass on this tree it returned, and why. */
+/**
+ * The tests it ran, or the earlier run whose pass on this tree it returned, and why.
+ * @param choice - The choice.
+ * @returns The tests it ran, or the earlier run whose pass on this tree it returned, and why.
+ */
 function testsLine(choice: NonNullable<MergeReport['tests']>): string {
   const names = choice.tests.map((test) => basename(test, '.gd')).join(', ')
   if (choice.tests.length === 0) return `Ran no GUT tests: ${choice.reason}.`
@@ -29,7 +33,11 @@ function scenariosLine(choice: NonNullable<MergeReport['scenarios']>): string {
   return `${played}: ${choice.reason}`
 }
 
-/** The text form of merge check's result. */
+/**
+ * The text form of merge check's result.
+ * @param data - The data.
+ * @returns The text form of merge check's result.
+ */
 export function mergeText(data: unknown): string {
   const r = data as MergeReport
   const lines = [mergedLine(r)]

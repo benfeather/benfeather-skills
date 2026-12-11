@@ -27,7 +27,11 @@ export type Checked = Readonly<{
 type Step<T> = Pick<ChildCall<T>, 'args' | 'log' | 'parse'> &
   Pick<ChildStep, 'what' | 'code' | 'state' | 'ownCode'>
 
-/** A check whose exit is its verdict: merge reads nothing from its data. */
+/**
+ * A check whose exit is its verdict: merge reads nothing from its data.
+ * @param data - The data.
+ * @returns A check whose exit is its verdict.
+ */
 const exitOnly = (data: unknown) => ({ success: true as const, data })
 
 /**
@@ -39,7 +43,11 @@ const reusedSchema = z.object({
   runs: z.array(z.object({ reused: z.string().optional() })).optional(),
 })
 
-/** The earlier jobs a pass's data names as the ones that gave its verdict. */
+/**
+ * The earlier jobs a pass's data names as the ones that gave its verdict.
+ * @param data - The data.
+ * @returns The earlier jobs a pass's data names as the ones that gave its verdict.
+ */
 function reusedJobs(data: unknown): string[] {
   const parsed = reusedSchema.safeParse(data)
   if (!parsed.success) return []
@@ -52,6 +60,10 @@ function reusedJobs(data: unknown): string[] {
  * Runs one check (godot-cli with the step's args) in the worktree on the checked commit's tree, and
  * keeps the jobs that gave its verdict: its own, and each earlier one whose pass it reused.
  *
+ * @param ctx - The operation's context.
+ * @param report - The report.
+ * @param at - Where it is.
+ * @param step - The step.
  * @returns The data of its pass, as the step parses it.
  * @throws ToolError as childPass does (merge-child.ts).
  */
@@ -73,7 +85,13 @@ async function runStep<T>(
   return data
 }
 
-/** Runs the gate (godot-cli verify) in the worktree, on the commit the branch holds. */
+/**
+ * Runs the gate (godot-cli verify) in the worktree, on the commit the branch holds.
+ * @param ctx - The operation's context.
+ * @param report - The report.
+ * @param at - Where it is.
+ * @returns The test verdict.
+ */
 const runGate = (ctx: Context, report: MergeReport, at: Checked) =>
   runStep(ctx, report, at, {
     args: ['verify'],
@@ -90,6 +108,10 @@ const runGate = (ctx: Context, report: MergeReport, at: Checked) =>
  * them, plays them on the commit's tree and keys the pass: when an earlier run passed them on that
  * tree, by the same engine and caps, the verdict names its job.
  *
+ * @param ctx - The operation's context.
+ * @param report - The report.
+ * @param at - Where it is.
+ * @returns The test verdict.
  * @throws ToolError with the run's own code, details and retryable (TESTS_FAILED for a failed test,
  *   state tests-failed), as childPass does.
  */
@@ -107,6 +129,11 @@ const runGutTests = (ctx: Context, report: MergeReport, at: Checked): Promise<Te
 /**
  * Plays the scenarios the branch's diff calls for in the worktree (merge-scenarios.ts), when its
  * profile has a smoke suite: the one Godot check a branch passes before it lands.
+ * @param ctx - The operation's context.
+ * @param input - The input.
+ * @param report - The report.
+ * @param at - Where it is.
+ * @returns The scenario choice, or none.
  */
 async function runScenarios(
   ctx: Context,
@@ -139,6 +166,10 @@ async function runScenarios(
  * GUT tests, then the scenarios, a pass on that tree reused. The sources a pinned project would
  * take (engine/pinned-project.ts) are refused first, before any pass is looked up.
  *
+ * @param ctx - The operation's context.
+ * @param input - The input.
+ * @param report - The report.
+ * @param at - Where it is.
  * @returns The tests it ran and the scenarios it played, and why, with the checks' verdict: a case
  *   each check that ran (the gate always; the tests and the scenarios when the commit reaches any);
  *   each passed check's job goes to `at.keep`.

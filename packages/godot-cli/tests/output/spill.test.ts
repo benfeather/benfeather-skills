@@ -15,7 +15,11 @@ import { useFixtures } from '../support/fixtures.ts'
 
 const fixture = useFixtures()
 
-/** A checkout with a scene to save and resources beside it, one already changed before the act. */
+/**
+ * A checkout with a scene to save and resources beside it, one already changed before the act.
+ * @returns A checkout with a scene to save and resources beside it, one already changed before the
+ *   act.
+ */
 function project() {
   const f = fixture({
     'scenes/level.tscn': '[gd_scene format=3]\n',
@@ -118,7 +122,12 @@ it('tells no spill for a project in no Git repository', async () => {
   expect(answer).toEqual({ results: ['saved'] })
 })
 
-/** A result of `data`, as an operation's run gives it. */
+/**
+ * A result of `data`, as an operation's run gives it.
+ * @param data - The data.
+ * @param ok - Whether it passed.
+ * @returns A result of `data`, as an operation's run gives it.
+ */
 const result = (data: unknown, ok = true): Result =>
   ({
     ok,

@@ -18,7 +18,11 @@ afterEach(() => {
 
 const tests = Array.from({ length: 40 }, (_, i) => `tests/t${i}_test.gd`)
 
-/** The shards a run of `tests` plays under a per-process memory limit of `memoryGB`. */
+/**
+ * The shards a run of `tests` plays under a per-process memory limit of `memoryGB`.
+ * @param memoryGB - The memory gb.
+ * @returns The shards a run of `tests` plays under a per-process memory limit of `memoryGB`.
+ */
 function shardsUnder(memoryGB: number): number {
   const f = setup({ 'project.godot': '' })
   const profile = { version: 1, devShell: 'none', tests: { shards: 4 }, engine: { memoryGB } }

@@ -20,10 +20,18 @@ const lfs = Bun.which('git-lfs') !== null
 
 const sha256 = (data: string): string => Bun.SHA256.hash(data, 'hex')
 
-/** A file's whole-second mtime. */
+/**
+ * A file's whole-second mtime.
+ * @param file - The file.
+ * @returns A file's whole-second mtime.
+ */
 const timeOf = (file: string): number => Math.floor(statSync(file).mtimeMs / 1000)
 
-/** Godot's file index recording each top-level file at a time, as its scan writes it. */
+/**
+ * Godot's file index recording each top-level file at a time, as its scan writes it.
+ * @param project - The project.
+ * @param times - The times.
+ */
 function writeIndex(project: string, times: Readonly<Record<string, number>>): void {
   const index = join(project, '.godot/editor/filesystem_cache10')
   mkdirSync(dirname(index), { recursive: true })
@@ -33,7 +41,11 @@ function writeIndex(project: string, times: Readonly<Record<string, number>>): v
   writeFileSync(index, `settings-hash\n::res://::0\n${lines.join('\n')}\n`)
 }
 
-/** Records what a scan of the tree would: each named file at its time now. */
+/**
+ * Records what a scan of the tree would: each named file at its time now.
+ * @param tree - The tree.
+ * @param names - The names.
+ */
 const scan = (tree: Workspace, ...names: readonly string[]): void => {
   writeIndex(
     tree.root,
@@ -41,10 +53,17 @@ const scan = (tree: Workspace, ...names: readonly string[]): void => {
   )
 }
 
-/** The published staged cache's folder in a checkout. */
+/**
+ * The published staged cache's folder in a checkout.
+ * @param ws - The checkout.
+ * @returns The published staged cache's folder in a checkout.
+ */
 const published = (ws: Workspace): string => join(ws.state, 'staged-cache/current')
 
-/** A checkout with `a.txt` and `b.txt` staged, after one gate whose scan recorded both. */
+/**
+ * A checkout with `a.txt` and `b.txt` staged, after one gate whose scan recorded both.
+ * @returns A checkout with `a.txt` and `b.txt` staged, after one gate whose scan recorded both.
+ */
 async function scanned(): Promise<ReturnType<typeof fixture>> {
   const f = fixture({ 'a.txt': 'one\n', 'b.txt': 'same\n' })
   git(f.ws.root, ['add', 'a.txt', 'b.txt'])

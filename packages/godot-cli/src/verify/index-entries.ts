@@ -4,7 +4,11 @@ import { stagedGit } from './staged-git.ts'
 /** One entry of an index: its mode, the object it records and its path. */
 export type IndexEntry = Readonly<{ mode: string; object: string; path: string }>
 
-/** The entries of a private index, including links and the commits gitlinks pin. */
+/**
+ * The entries of a private index, including links and the commits gitlinks pin.
+ * @param root - The root folder.
+ * @returns The entries of a private index, including links and the commits gitlinks pin.
+ */
 export function indexEntries(root: string): readonly IndexEntry[] {
   const output = stagedGit(
     root,

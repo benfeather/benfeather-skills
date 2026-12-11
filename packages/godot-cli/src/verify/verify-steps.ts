@@ -51,7 +51,10 @@ export function defineVerifyStep(step: VerifyStep): void {
   steps.set(step.name, step)
 }
 
-/** The project steps defined so far, in the order they were defined. */
+/**
+ * The project steps defined so far, in the order they were defined.
+ * @returns The project steps defined so far, in the order they were defined.
+ */
 export function verifySteps(): readonly VerifyStep[] {
   return [...stepRegistry().values()]
 }

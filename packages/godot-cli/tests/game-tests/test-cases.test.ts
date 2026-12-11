@@ -11,7 +11,12 @@ import { run, verdict } from '../support/gut-run.ts'
 
 const outputs = { log: '/job/logs/gut.log', junit: '/job/logs/gut.junit.xml', seconds: 12 }
 
-/** The ToolError requireTestsPassed fails `gut` with. */
+/**
+ * The ToolError requireTestsPassed fails `gut` with.
+ * @param tests - The tests.
+ * @param gut - GUT's run.
+ * @returns The ToolError requireTestsPassed fails `gut` with.
+ */
 function failure(tests: readonly string[], gut: GutRun): ToolError {
   try {
     requireTestsPassed(tests, gut, null, {})

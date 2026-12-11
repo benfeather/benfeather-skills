@@ -149,6 +149,7 @@ it("without ffmpeg Godot's AVI is kept at the video's path, and the report says 
 /**
  * A fixture whose stand-in engine writes 2 s of MJPEG AVI where --write-movie says, as Godot does,
  * and marks a moment a second in; GODOT and a software Vulkan driver point at it until `restore`.
+ * @returns A fixture whose stand-in engine writes 2 s of MJPEG AVI where.
  */
 async function recordingFixture() {
   const { fixture } = await import('../support/fixtures.ts')
@@ -188,7 +189,11 @@ echo "Scenario: 1 checks, 0 failures"
   return { f, restore }
 }
 
-/** A video's first stream's codec, by ffprobe. */
+/**
+ * A video's first stream's codec, by ffprobe.
+ * @param path - The path.
+ * @returns A video's first stream's codec, by ffprobe.
+ */
 function codec(path: string): string {
   const probe = ['-select_streams', 'v:0', '-show_entries', 'stream=codec_name', '-of', 'csv=p=0']
   return Bun.spawnSync(['ffprobe', '-v', 'error', ...probe, path])

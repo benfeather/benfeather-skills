@@ -15,7 +15,11 @@ export const testVerdictSchema = z.object({
 /** The GUT tests merge ran on a branch before it lands, and why. */
 export type TestVerdict = z.infer<typeof testVerdictSchema>
 
-/** The verdict of a merge-tests run that played no test, for `why`: nothing ran, standing. */
+/**
+ * The verdict of a merge-tests run that played no test, for `why`: nothing ran, standing.
+ * @param why - Why.
+ * @returns The verdict of a merge-tests run that played no test, for `why`.
+ */
 export function nothingRan(why: string): VerdictData {
   const run = { noun: 'test', cases: [], nothingToRun: why }
   return verdictData(verdictOf(run), run.cases)

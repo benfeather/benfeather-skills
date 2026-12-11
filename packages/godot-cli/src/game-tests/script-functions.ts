@@ -15,7 +15,11 @@ const extendsClause =
   /^\s*(?:(?:@\w+(?:\([^)\n]*\))?\s+)*class_name\s+\w+\s+|class\s+\w+\s+)?extends\s+(?:"([^"\n]+)"|'([^'\n]+)'|([A-Za-z_]\w*))/gmu
 const testFunction = /^\s*func\s+(test_\w*)\s*\(/gmu
 
-/** The `func test_…` names `source` declares, inner classes' too. */
+/**
+ * The `func test_…` names `source` declares, inner classes' too.
+ * @param source - The source.
+ * @returns The `func test_…` names `source` declares, inner classes' too.
+ */
 function declaredFunctions(source: string): string[] {
   return [...source.matchAll(testFunction)].map((match) => present(match[1], 'a test function'))
 }
@@ -23,6 +27,9 @@ function declaredFunctions(source: string): string[] {
 /**
  * The project path a quoted extends names from the script at `from`: a res:// path, or one relative
  * to the script's folder. Null when it lies outside the project or names a uid.
+ * @param from - Where it starts.
+ * @param quoted - The quoted.
+ * @returns The project path a quoted extends names from the script at `from`.
  */
 function extendedPath(from: string, quoted: string): string | null {
   if (quoted.startsWith('uid://')) return null

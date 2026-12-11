@@ -127,7 +127,12 @@ export type ClipsOutcome = Readonly<{
 /** Lines of a rig shown before the rest is cut. */
 const shownLines = 400
 
-/** Whether a name matches a glob (* and ?), ignoring case, as the runners' matchn does. */
+/**
+ * Whether a name matches a glob (* and ?), ignoring case, as the runners' matchn does.
+ * @param name - The name.
+ * @param glob - The glob.
+ * @returns Whether a name matches a glob.
+ */
 export function globMatches(name: string, glob: string): boolean {
   const pattern = glob
     .replaceAll(/[.+^${}()|[\]\\]/gu, '\\$&')
@@ -151,13 +156,23 @@ type Skeleton = NonNullable<RigOutcome['skeletons']>[number]
 type Mesh = NonNullable<RigOutcome['meshes']>[number]
 type Player = NonNullable<RigOutcome['players']>[number]
 
-/** A bone's line, indented by its depth, its scale shown only when it is not 1. */
+/**
+ * A bone's line, indented by its depth, its scale shown only when it is not 1.
+ * @param bone - The bone.
+ * @returns A bone's line, indented by its depth, its scale shown only when it is not 1.
+ */
 function boneLine(bone: Bone): string {
   const scale = bone.scale.every((axis) => axis === 1) ? '' : ` scale (${list(bone.scale)})`
   return `${'  '.repeat(bone.depth + 1)}[${bone.index}] ${bone.name}  rest (${list(bone.origin)}) rot (${list(bone.rotation)}) deg${scale}  at (${list(bone.global)})`
 }
 
-/** A skeleton's heading, then a line for each bone `glob` matches, or every bone with no glob. */
+/**
+ * A skeleton's heading, then a line for each bone `glob` matches, or every bone with no glob.
+ * @param skeleton - The skeleton.
+ * @param glob - The glob.
+ * @returns A skeleton's heading, then a line for each bone `glob` matches, or every bone with no
+ *   glob.
+ */
 function skeletonLines(skeleton: Skeleton, glob: string): string[] {
   const patterns = glob.replaceAll(/^\{|\}$/gu, '').split(',')
   const bones = skeleton.bones.filter(
@@ -176,7 +191,11 @@ function meshLine(mesh: Mesh): string {
   return `mesh ${mesh.path}: ${skin}, ${mesh.surfaces} surfaces [${mesh.materials.join(', ')}]${shapes}`
 }
 
-/** Each of a player's libraries, its clips listed under it. */
+/**
+ * Each of a player's libraries, its clips listed under it.
+ * @param player - The player.
+ * @returns Each of a player's libraries, its clips listed under it.
+ */
 function playerLines(player: Player): string[] {
   return player.libraries.flatMap((library) => [
     `player ${player.path} library "${library.name}": ${library.clips.length} clips`,
@@ -186,7 +205,11 @@ function playerLines(player: Player): string[] {
   ])
 }
 
-/** The rig as lines: each skeleton's bone tree, then meshes, attachments and players. */
+/**
+ * The rig as lines: each skeleton's bone tree, then meshes, attachments and players.
+ * @param rig - The rig.
+ * @returns The rig as lines.
+ */
 export function rigText(rig: RigOutcome & Readonly<{ scene: string; bone: string }>): string {
   return cut([
     `${rig.scene}:`,
@@ -235,7 +258,11 @@ function footHeightLines(height: NonNullable<Clip['footHeight']>): string[] {
   )
 }
 
-/** The sampling's frame, then each bone's mean pose and spread; the samples are --json's. */
+/**
+ * The sampling's frame, then each bone's mean pose and spread; the samples are --json's.
+ * @param poses - The poses.
+ * @returns The sampling's frame, then each bone's mean pose and spread.
+ */
 function bonePoseLines(poses: BonePoses): string[] {
   if ('unavailable' in poses) return [`  bone poses unavailable (${poses.unavailable})`]
   const space = poses.frame === 'skeleton' ? 'skeleton space' : `${poses.frame}'s space`
@@ -248,7 +275,11 @@ function bonePoseLines(poses: BonePoses): string[] {
   ]
 }
 
-/** A clip's line and root travel, then its tracks when they are listed. */
+/**
+ * A clip's line and root travel, then its tracks when they are listed.
+ * @param clip - The clip.
+ * @returns A clip's line and root travel, then its tracks when they are listed.
+ */
 function clipLines(clip: Clip): string[] {
   const types = Object.entries(clip.types).map(([type, count]) => `${type} ${count}`)
   return [
@@ -259,7 +290,11 @@ function clipLines(clip: Clip): string[] {
   ]
 }
 
-/** Each clip's line and travel, its tracks when listed, then any comparison. */
+/**
+ * Each clip's line and travel, its tracks when listed, then any comparison.
+ * @param found - What was found.
+ * @returns Each clip's line and travel, its tracks when listed, then any comparison.
+ */
 export function clipsText(
   found: ClipsOutcome & Readonly<{ scene: string; other: string }>,
 ): string {

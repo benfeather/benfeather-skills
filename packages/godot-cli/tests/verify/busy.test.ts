@@ -18,7 +18,11 @@ const busy: StepResult = {
 }
 const passed: StepResult = { step: 'format', ok: true, seconds: 1, data: null }
 
-/** What `throwIfOnlyBusy` throws for `results`, or undefined. */
+/**
+ * What `throwIfOnlyBusy` throws for `results`, or undefined.
+ * @param results - The results.
+ * @returns What `throwIfOnlyBusy` throws for `results`, or undefined.
+ */
 function thrown(results: readonly Readonly<StepResult>[]): ToolError | undefined {
   try {
     throwIfOnlyBusy(results)

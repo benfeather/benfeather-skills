@@ -13,7 +13,11 @@ import { ageSources, importedAssets, importFile, type Asset } from './import-fix
 /** The post-import script the fixture's scripted sources name. */
 export const postImportScript = 'res://legs_import.gd'
 
-/** A scene source whose .import names the post-import script, imported as it stands. */
+/**
+ * A scene source whose .import names the post-import script, imported as it stands.
+ * @param source - The source.
+ * @returns A scene source whose .import names the post-import script, imported as it stands.
+ */
 const scriptedAsset = (source: string): Asset => ({
   source,
   ext: 'scn',
@@ -31,7 +35,10 @@ const postImportAssets: readonly Asset[] = [
   plain,
 ]
 
-/** The fixture's files, but project.godot: the script, and each asset with its import. */
+/**
+ * The fixture's files, but project.godot: the script, and each asset with its import.
+ * @returns The fixture's files, but project.godot.
+ */
 const postImportFiles = (): Record<string, string> => ({
   'legs_import.gd': 'extends EditorScenePostImport\n',
   'fresh_cache.cfg': cache([]),
@@ -41,6 +48,8 @@ const postImportFiles = (): Record<string, string> => ({
 /**
  * A checkout whose cache holds each asset's import, walk.fbx and art/idle.fbx through the
  * post-import script and rock.glb without one; `onClose` gets what removes it.
+ * @param onClose - The on close.
+ * @returns A checkout whose cache holds each asset's import.
  */
 export function postImportCheckout(
   onClose: (close: () => void) => void,
@@ -51,7 +60,13 @@ export function postImportCheckout(
   return f
 }
 
-/** The context of an import on the checkout, with the fake engine and a job `onClose` finishes. */
+/**
+ * The context of an import on the checkout, with the fake engine and a job `onClose` finishes.
+ * @param f - The fixture.
+ * @param onClose - The on close.
+ * @returns The context of an import on the checkout, with the fake engine and a job `onClose`
+ *   finishes.
+ */
 export function importContext(
   f: Readonly<ReturnType<typeof postImportCheckout>>,
   onClose: (close: () => void) => void,
@@ -71,6 +86,9 @@ export function importContext(
 /**
  * The post-import checkout with a fake editor open on it, and the context of a gate run there;
  * `onClose` gets what removes it.
+ * @param onClose - The on close.
+ * @returns The post-import checkout with a fake editor open on it, and the context of a gate run
+ *   there.
  */
 export async function postImportEditor(onClose: (close: () => void) => void): Promise<{
   readonly root: string

@@ -11,12 +11,19 @@ const treeVariable = 'GODOT_CLI_PINNED_TREE'
 
 const treeSchema = z.string().regex(/^[0-9a-f]{40,64}$/u)
 
-/** The variables that start a godot-cli run on the tree's files as pinned sources. */
+/**
+ * The variables that start a godot-cli run on the tree's files as pinned sources.
+ * @param tree - The tree.
+ * @returns The variables that start a godot-cli run on the tree's files as pinned sources.
+ */
 export const pinnedEnv = (tree: string): Record<string, string> => ({ [treeVariable]: tree })
 
 /**
  * The git tree this run was started to judge, or undefined for a run on the checkout as it stands.
  *
+ * @param env - The environment it runs under.
+ * @returns The git tree this run was started to judge, or undefined for a run on the checkout as it
+ *   stands.
  * @throws ToolError INVALID_ARGUMENT when the environment names something other than a tree id.
  */
 export function pinnedTree(env: Readonly<Record<string, string | undefined>>): string | undefined {

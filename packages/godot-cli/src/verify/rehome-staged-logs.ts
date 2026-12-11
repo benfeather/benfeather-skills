@@ -7,7 +7,12 @@ type LoggedJob = Readonly<{
   record: Readonly<{ artifacts: readonly string[] }>
 }>
 
-/** Rehomes completed subprocess logs before the result points the reader at them. */
+/**
+ * Rehomes completed subprocess logs before the result points the reader at them.
+ * @param job - The job.
+ * @param tree - The tree.
+ * @param root - The root folder.
+ */
 export function rehomeStagedLogs(job: LoggedJob, tree: string, root: string): void {
   const logs = join(job.directory, 'logs')
   for (const path of job.record.artifacts) {

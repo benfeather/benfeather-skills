@@ -58,7 +58,12 @@ const captionFont = await sheetFont({
 })
 const canCaption = magick && captionFont !== null
 
-/** Runs image sheet as the CLI does in the fixture's root, and returns what it printed. */
+/**
+ * Runs image sheet as the CLI does in the fixture's root, and returns what it printed.
+ * @param root - The root folder.
+ * @param args - The arguments.
+ * @returns The text.
+ */
 async function sheetCli(root: string, args: readonly string[]): Promise<string> {
   const home = process.cwd()
   process.chdir(root)

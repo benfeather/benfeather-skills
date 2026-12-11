@@ -67,7 +67,10 @@ const sheetColumns = 4
  * <scenario>.mp4 in the folder it names. A path with another extension is refused, as most likely a
  * mistyped file.
  *
+ * @param ctx - The operation's context.
  * @param input - --video, and the run's --overwrite: true once its start has checked the path.
+ * @param scenario - The scenario.
+ * @returns The .mp4 a run of `scenario` records to.
  * @throws ToolError INVALID_ARGUMENT for another extension, and outputPath's refusals.
  */
 export function videoOutput(
@@ -85,10 +88,20 @@ export function videoOutput(
   return outputPath(ctx, { asked: video, name, kind: 'file', overwrite: input.overwrite })
 }
 
-/** The copy a run records: --video-copy, else the host. */
+/**
+ * The copy a run records: --video-copy, else the host.
+ * @param input - The input.
+ * @returns The copy a run records.
+ */
 const videoCopy = (input: VideoInput) => input.videoCopy ?? 'host'
 
-/** The run's recording: its copy, at the run's fps, else the recipe's, else 30. */
+/**
+ * The run's recording: its copy, at the run's fps, else the recipe's, else 30.
+ * @param input - The input.
+ * @param fixedFps - The fixed fps.
+ * @param directory - The directory.
+ * @returns The run's recording.
+ */
 export function videoWork(
   input: VideoInput,
   fixedFps: number | undefined,
@@ -101,6 +114,10 @@ export function videoWork(
 /**
  * How one copy's frames are stepped: the recorded copy writes its movie at the video's fps, any
  * other at the recipe's fixedFps, if it has one.
+ * @param video - The video.
+ * @param role - The role.
+ * @param fixedFps - The fixed fps.
+ * @returns How one copy's frames are stepped.
  */
 export function copyFrames(
   video: VideoWork | undefined,
@@ -111,7 +128,13 @@ export function copyFrames(
   return fixedFps === undefined ? [] : ['--fixed-fps', String(fixedFps)]
 }
 
-/** Each mark in a recorded copy's log, at its frame's time in a video of fps frames a second. */
+/**
+ * Each mark in a recorded copy's log, at its frame's time in a video of fps frames a second.
+ * @param log - The log file.
+ * @param fps - Frames per second.
+ * @returns Each mark in a recorded copy's log, at its frame's time in a video of fps frames a
+ *   second.
+ */
 export function videoMarks(log: string, fps: number): Mark[] {
   return [...log.matchAll(markLine)].map((match) => ({
     at: Math.round((Number(match[1]) / fps) * 1000) / 1000,
@@ -119,7 +142,13 @@ export function videoMarks(log: string, fps: number): Mark[] {
   }))
 }
 
-/** The moments a sheet shows, in order: one each 1/rate s from 0, labelled by time, and each mark. */
+/**
+ * The moments a sheet shows, in order: one each 1/rate s from 0, labelled by time, and each mark.
+ * @param duration - The duration.
+ * @param rate - The rate.
+ * @param marks - The marks.
+ * @returns The moments a sheet shows, in order.
+ */
 export function sheetMoments(duration: number, rate: number, marks: readonly Mark[]): Mark[] {
   const steady = Array.from({ length: Math.ceil(duration * rate) }, (_, i) => ({
     at: i / rate,
@@ -132,7 +161,13 @@ export function sheetMoments(duration: number, rate: number, marks: readonly Mar
   return [...steady, ...marked].toSorted((a, b) => a.at - b.at)
 }
 
-/** Runs ffmpeg quietly; returns its last lines on a failure, else ''. */
+/**
+ * Runs ffmpeg quietly; returns its last lines on a failure, else ''.
+ * @param ctx - The operation's context.
+ * @param args - The arguments.
+ * @param directory - The directory.
+ * @returns The text.
+ */
 async function ffmpeg(ctx: Context, args: readonly string[], directory: string): Promise<string> {
   const result = await run(['ffmpeg', '-v', 'error', '-y', ...args], {
     cwd: directory,
@@ -143,7 +178,12 @@ async function ffmpeg(ctx: Context, args: readonly string[], directory: string):
   return result.output.trim().split('\n').slice(-3).join(' ') || `exit ${result.exitCode}`
 }
 
-/** A video's length in seconds, by ffprobe. */
+/**
+ * A video's length in seconds, by ffprobe.
+ * @param ctx - The operation's context.
+ * @param path - The path.
+ * @returns A video's length in seconds, by ffprobe.
+ */
 async function duration(ctx: Context, path: string): Promise<number> {
   const result = await run(
     ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path],
@@ -153,7 +193,14 @@ async function duration(ctx: Context, path: string): Promise<number> {
   return Number.isFinite(seconds) ? Math.round(seconds * 100) / 100 : 0
 }
 
-/** Godot's AVI as an H.264 mp4 at output, for any player; returns why not, else ''. */
+/**
+ * Godot's AVI as an H.264 mp4 at output, for any player; returns why not, else ''.
+ * @param ctx - The operation's context.
+ * @param avi - The AVI file.
+ * @param output - The output.
+ * @param directory - The directory.
+ * @returns Godot's AVI as an H.264 mp4 at output, for any player.
+ */
 function encode(ctx: Context, avi: string, output: string, directory: string): Promise<string> {
   // Even sides, as yuv420p needs; CRF 23 keeps a 15 s clip near a megabyte.
   const video = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p']
@@ -162,7 +209,11 @@ function encode(ctx: Context, avi: string, output: string, directory: string): P
   return ffmpeg(ctx, ['-i', avi, ...scale, ...video, ...audio, output], directory)
 }
 
-/** Removes pages from a previous recording that this one did not replace. */
+/**
+ * Removes pages from a previous recording that this one did not replace.
+ * @param stem - The stem.
+ * @param sheets - The sheets.
+ */
 function removeStaleSheets(stem: string, sheets: readonly string[]): void {
   const directory = dirname(stem)
   const prefix = basename(stem)
@@ -175,7 +226,14 @@ function removeStaleSheets(stem: string, sheets: readonly string[]): void {
   }
 }
 
-/** The sheets of a video's moments, beside it: name.sheet.png, or name.sheet-N.png past one page. */
+/**
+ * The sheets of a video's moments, beside it: name.sheet.png, or name.sheet-N.png past one page.
+ * @param ctx - The operation's context.
+ * @param video - The video.
+ * @param directory - The directory.
+ * @param moments - The moments.
+ * @returns The sheets of a video's moments, beside it.
+ */
 async function frameSheets(
   ctx: Context,
   video: string,
@@ -217,6 +275,13 @@ async function frameSheets(
  * Encodes the recorded copy's AVI to output, an H.264 mp4, deletes the AVI and draws its sheets of
  * rate frames a second and each mark; without ffmpeg, keeps the AVI beside output instead. Every
  * file it leaves is an artifact of the job.
+ * @param ctx - The operation's context.
+ * @param video - The video.
+ * @param options - Its options.
+ * @param options.directory - The directory.
+ * @param options.output - The output.
+ * @param options.rate - The rate.
+ * @returns The video report.
  */
 export async function recordVideo(
   ctx: Context,
@@ -250,6 +315,10 @@ export async function recordVideo(
 /**
  * A run's recording, as its report adds it: none without --video, else what it left, and a failed
  * run when it left no video.
+ * @param ctx - The operation's context.
+ * @param input - The input.
+ * @param work - The work.
+ * @returns A run's recording, as its report adds it.
  */
 export async function runVideo(
   ctx: Context,

@@ -15,7 +15,13 @@ import { present } from '../../core/narrow.ts'
 import { assertHolds } from '../../core/held-commit.ts'
 import { scenarioRecipes } from '../../scenario/recipes.ts'
 
-/** The tree's blob at exactly `path`, or '' when it holds none there (nothing, or a folder). */
+/**
+ * The tree's blob at exactly `path`, or '' when it holds none there (nothing, or a folder).
+ * @param worktree - The worktree.
+ * @param tree - The tree.
+ * @param path - The path.
+ * @returns The tree's blob at exactly `path`, or '' when it holds none there.
+ */
 function blob(worktree: string, tree: string, path: string): string {
   const listed = git(worktree, ['ls-tree', '--full-tree', '-z', tree, '--', path])
   const match = /^\d+ blob (\S+)\t([^\0]*)/su.exec(listed)
@@ -26,6 +32,10 @@ function blob(worktree: string, tree: string, path: string): string {
  * Why the worktree's file at `path` isn't the tree's, or undefined when it is (or neither has it).
  * A committed file missing from disk where git sees no change (a sparse checkout, skip-worktree) is
  * one: godot-cli would decide without it.
+ * @param worktree - The worktree.
+ * @param tree - The tree.
+ * @param path - The path.
+ * @returns Why the worktree's file at `path` isn't the tree's, or undefined when it is.
  */
 function stray(worktree: string, tree: string, path: string): string | undefined {
   const committed = blob(worktree, tree, path)
@@ -38,7 +48,12 @@ function stray(worktree: string, tree: string, path: string): string | undefined
     : `${path} (differs from the commit's)`
 }
 
-/** Refuses the stray ones among `paths`, each resolved as the loader resolves it (res:// too). */
+/**
+ * Refuses the stray ones among `paths`, each resolved as the loader resolves it (res:// too).
+ * @param ws - The checkout.
+ * @param tree - The tree.
+ * @param paths - The paths.
+ */
 function assertCommitted(ws: Workspace, tree: string, paths: readonly string[]): void {
   const worktree = ws.root
   const resolved = paths.map((path) => relative(worktree, localPath(ws, path)))
@@ -56,6 +71,8 @@ function assertCommitted(ws: Workspace, tree: string, paths: readonly string[]):
  * own: the profile first (it names the rest), then the scenario manifest, its runner and each
  * recipe's driver.
  *
+ * @param worktree - The worktree.
+ * @param tree - The tree.
  * @throws ToolError INPUT_NOT_COMMITTED naming each one the tree lacks (an ignored or untracked
  *   file), holds otherwise, or holds where the worktree has none.
  */
@@ -75,6 +92,8 @@ export function assertInputsCommitted(worktree: string, tree: string): void {
  * Refuses unless the worktree still holds the checked commit, clean, after `step`, with the files
  * godot-cli reads there to run the checks the commit's own.
  *
+ * @param at - Where it is.
+ * @param step - The step.
  * @throws ToolError HEAD_MOVED or UNCOMMITTED_CHANGES (held-commit.ts), INPUT_NOT_COMMITTED.
  */
 export function assertHeld(

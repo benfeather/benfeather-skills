@@ -16,7 +16,12 @@ export type PathChange = {
   readonly entry: Entry
 }
 
-/** The entry holding `before` and `after`, leaving out a side that holds nothing. */
+/**
+ * The entry holding `before` and `after`, leaving out a side that holds nothing.
+ * @param before - The state before.
+ * @param after - The state after.
+ * @returns The entry holding `before` and `after`, leaving out a side that holds nothing.
+ */
 export function entryOf(before: EntryKind | undefined, after: EntryKind | undefined): Entry {
   return {
     ...(before === undefined ? {} : { before }),

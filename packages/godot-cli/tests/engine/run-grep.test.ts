@@ -18,7 +18,12 @@ afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
 })
 
-/** A project whose fake engine prints probeLog for prints_log.gd, failing when `fail` is set. */
+/**
+ * A project whose fake engine prints probeLog for prints_log.gd, failing when `fail` is set.
+ * @param fail - Whether fail.
+ * @returns A project whose fake engine prints probeLog for prints_log.gd, failing when `fail` is
+ *   set.
+ */
 function project(fail = false) {
   const f = fixture({
     'project.godot': '[application]\n',

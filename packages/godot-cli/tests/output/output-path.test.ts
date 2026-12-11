@@ -17,7 +17,13 @@ afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
 })
 
-/** A file output asked at `asked`, sheet.png inside a folder, refused when it exists elsewhere. */
+/**
+ * A file output asked at `asked`, sheet.png inside a folder, refused when it exists elsewhere.
+ * @param asked - What was asked for.
+ * @param more - More of the request.
+ * @returns A file output asked at `asked`, sheet.png inside a folder, refused when it exists
+ *   elsewhere.
+ */
 const sheet = (asked: string | undefined, more: Partial<OutputRequest> = {}): OutputRequest => ({
   asked,
   name: 'sheet.png',
@@ -28,7 +34,11 @@ const sheet = (asked: string | undefined, more: Partial<OutputRequest> = {}): Ou
 
 const at = (ws: Workspace, request: OutputRequest) => outputPath({ ws }, request)
 
-/** A main checkout and a worker's worktree inside it, under .agents/worktrees as orchestrators make. */
+/**
+ * A main checkout and a worker's worktree inside it, under .agents/worktrees as orchestrators make.
+ * @returns A main checkout and a worker's worktree inside it, under .agents/worktrees as
+ *   orchestrators make.
+ */
 function workerCheckout(): { main: string; wt: Workspace } {
   const repo = fixture({ 'project.godot': 'config_version=5\n' })
   cleanup.push(repo.close)

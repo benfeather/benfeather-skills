@@ -20,7 +20,12 @@ export type AdmissionContext = Pick<
   'ws' | 'env' | 'signal' | 'checkout' | 'admission' | 'job'
 >
 
-/** The name a launch in `ctx` holds and waits under: its job's operation, else `fallback`. */
+/**
+ * The name a launch in `ctx` holds and waits under: its job's operation, else `fallback`.
+ * @param ctx - The operation's context.
+ * @param fallback - The fallback.
+ * @returns The name a launch in `ctx` holds and waits under.
+ */
 export const holderName = (ctx: AdmissionContext, fallback: string): string =>
   ctx.job?.record.operation ?? fallback
 
@@ -30,6 +35,9 @@ export const holderName = (ctx: AdmissionContext, fallback: string): string =>
  * it, which it cannot set down). Its launches read the import cache under that lease, which their
  * admissions hand down to the godot-cli commands they start, and a GPU wait sets down. A lease
  * handed over makes it a caller that inherits one, refused once the parent's admission has ended.
+ * @param ctx - The operation's context.
+ * @param machine - The machine.
+ * @returns Godot-cli's caller for a context.
  */
 export function engineCaller(ctx: AdmissionContext, machine: Machine = localMachine()): Caller {
   const { checkout } = ctx
@@ -43,11 +51,20 @@ export function engineCaller(ctx: AdmissionContext, machine: Machine = localMach
   }
 }
 
-/** What a launch in `ctx` admits inside: the admission it runs in, else its caller. */
+/**
+ * What a launch in `ctx` admits inside: the admission it runs in, else its caller.
+ * @param ctx - The operation's context.
+ * @returns What a launch in `ctx` admits inside.
+ */
 export const insideOf = (ctx: AdmissionContext): Admission | Caller =>
   ctx.admission ?? engineCaller(ctx)
 
-/** `ctx` as a launch holding `held` sees it: its environment, and its admission to nest in. */
+/**
+ * `ctx` as a launch holding `held` sees it: its environment, and its admission to nest in.
+ * @param ctx - The operation's context.
+ * @param held - What is held.
+ * @returns The c.
+ */
 const within = <C extends AdmissionContext>(ctx: C, held: Admission): C => ({
   ...ctx,
   env: held.env,
@@ -64,6 +81,10 @@ export type Turn = Readonly<{ operation: string; render?: Render | undefined; ti
  * take it as handed over. The action gets the context as the turn leaves it, whose launches nest in
  * it, and the turn's admission.
  *
+ * @param ctx - The operation's context.
+ * @param turn - The turn.
+ * @param action - The action.
+ * @returns The t.
  * @throws ToolError as admit does: GPU_NOT_INHERITED, GPU_NOT_EXCLUSIVE, RESOURCE_BUSY and the
  *   rest.
  */

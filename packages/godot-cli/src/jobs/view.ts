@@ -44,7 +44,12 @@ function modified(path: string): number {
   }
 }
 
-/** The job's process groups: how many, how many still run, and the running then newest ones. */
+/**
+ * The job's process groups: how many, how many still run, and the running then newest ones.
+ * @param ws - The checkout.
+ * @param id - The ID.
+ * @returns The job's process groups.
+ */
 function childSummary(
   ws: Workspace,
   id: string,
@@ -82,6 +87,8 @@ const sourceWarning =
 /**
  * A finished job's verdicts on one line: the tally line its result carries (verdictData), whichever
  * operation gave it, a project extension's included.
+ * @param job - The job.
+ * @returns A finished job's verdicts on one line.
  */
 function jobTally(job: Readonly<JobRecord>): string | null {
   const result = job.result as ResultView | null
@@ -93,6 +100,9 @@ function jobTally(job: Readonly<JobRecord>): string | null {
  * A job's record with its lists bounded: the tally of its verdicts after its state, the newest
  * artifacts, the running then newest children with their commands cut short, and no artifact
  * digests (evidence pin reads those itself).
+ * @param ws - The checkout.
+ * @param job - The job.
+ * @returns A job's record with its lists bounded.
  */
 export function summarizeJob(ws: Workspace, job: Readonly<JobRecord>): JobSummary {
   const {
@@ -124,6 +134,8 @@ export function summarizeJob(ws: Workspace, job: Readonly<JobRecord>): JobSummar
  * What job wait returns for a job that passed with a tally: its verdict line and timing, since
  * twenty passing runs in full come to hundreds of lines. Null for any other job, which job wait
  * returns summarised whole.
+ * @param job - The job.
+ * @returns What job wait returns for a job that passed with a tally.
  */
 export function passedBrief(
   job: Readonly<Omit<JobSummary, 'children'>>,
@@ -142,7 +154,12 @@ export function passedBrief(
   }
 }
 
-/** The record as stored, with every process group the job started. */
+/**
+ * The record as stored, with every process group the job started.
+ * @param ws - The checkout.
+ * @param job - The job.
+ * @returns The record as stored, with every process group the job started.
+ */
 export function fullJob(
   ws: Workspace,
   job: Readonly<JobRecord>,
@@ -154,6 +171,8 @@ export function fullJob(
  * A job's input with what can grow cut short: each list past SHOWN_INPUT_ITEMS to a count and its
  * first entries, each string past SHOWN_INPUT_CHARACTERS to its start. `job inspect` shows it
  * whole.
+ * @param value - The value.
+ * @returns A job's input with what can grow cut short.
  */
 function boundedInput(value: unknown): unknown {
   if (Array.isArray(value))
@@ -170,7 +189,11 @@ function boundedInput(value: unknown): unknown {
   return value
 }
 
-/** One line of `job list`: enough to find a job and see how it ended, without its lists. */
+/**
+ * One line of `job list`: enough to find a job and see how it ended, without its lists.
+ * @param job - The job.
+ * @returns One line of `job list`.
+ */
 export function jobRow(job: Readonly<JobRecord>): Record<string, unknown> {
   const result = job.result as { ok?: boolean; error?: { code?: string } | null } | null
   return {
@@ -200,7 +223,12 @@ function logTail(path: string): LogTail {
   return { path, tail: text.split('\n').slice(-TAIL_LINES).join('\n') }
 }
 
-/** The last lines of each of the job's logs: all of them, or the most recently written few. */
+/**
+ * The last lines of each of the job's logs: all of them, or the most recently written few.
+ * @param job - The job.
+ * @param all - Every one.
+ * @returns The last lines of each of the job's logs.
+ */
 export function jobLogs(job: Readonly<JobRecord>, all: boolean): Bounded<LogTail> {
   const logs = job.artifacts.filter((path) => path.endsWith('.log') && modified(path) > 0)
   const newest = logs.toSorted((a, b) => modified(b) - modified(a))

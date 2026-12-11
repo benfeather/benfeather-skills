@@ -25,7 +25,11 @@ import {
 import { config, defaultHeadlessClaimGB, defaultMemoryFloorGB, defaultMemoryGB } from './config.ts'
 import { assertDiskRoom } from './disk.ts'
 
-/** The repository's engine slot pool, sized by the machine config: Godot and Blender runs share it. */
+/**
+ * The repository's engine slot pool, sized by the machine config: Godot and Blender runs share it.
+ * @param ws - The checkout.
+ * @returns The repository's engine slot pool, sized by the machine config.
+ */
 export function godotPool(ws: Workspace): Pool {
   return repositoryPool(ws)
 }
@@ -33,6 +37,9 @@ export function godotPool(ws: Workspace): Pool {
 /**
  * The per-process limit in GB and where it came from: GODOT_CLI_MEMORY_GB, else the run's own need
  * (a scenario recipe's memoryGB), else engine.memoryGB.
+ * @param ws - The checkout.
+ * @param own - Its own.
+ * @returns The per-process limit in GB and where it came from.
  */
 function memorySetting(ws: Workspace, own?: number): { gb: number; source: string } {
   const forced = ownEnv()['GODOT_CLI_MEMORY_GB'] ?? ''
@@ -42,7 +49,11 @@ function memorySetting(ws: Workspace, own?: number): { gb: number; source: strin
   return { gb: config(ws).engine.memoryGB, source: 'engine.memoryGB' }
 }
 
-/** The memory floor in GB and where it came from: GODOT_CLI_MEMORY_FLOOR_GB or engine.memoryFloorGB. */
+/**
+ * The memory floor in GB and where it came from: GODOT_CLI_MEMORY_FLOOR_GB or engine.memoryFloorGB.
+ * @param ws - The checkout.
+ * @returns The memory floor in GB and where it came from.
+ */
 function memoryFloorSetting(ws: Workspace): { gb: number; source: string } {
   const forced = ownEnv()['GODOT_CLI_MEMORY_FLOOR_GB'] ?? ''
   if (forced !== '' && Number.isFinite(Number(forced)) && Number(forced) >= 0)
@@ -50,7 +61,12 @@ function memoryFloorSetting(ws: Workspace): { gb: number; source: string } {
   return { gb: config(ws).engine.memoryFloorGB, source: 'engine.memoryFloorGB in godot-cli.json' }
 }
 
-/** The memory floor an engine run needs available to start, as admission's floor wait takes it. */
+/**
+ * The memory floor an engine run needs available to start, as admission's floor wait takes it.
+ * @param ws - The checkout.
+ * @returns The memory floor an engine run needs available to start, as admission's floor wait takes
+ *   it.
+ */
 export function memoryFloor(ws: Workspace): MemoryFloor {
   const { gb, source } = memoryFloorSetting(ws)
   return {
@@ -67,7 +83,12 @@ export function memoryFloor(ws: Workspace): MemoryFloor {
  */
 export type ClaimBasis = 'headless' | 'drawn' | Readonly<{ peakGB: number }>
 
-/** A claim's GB a process; undefined for the whole limit. */
+/**
+ * A claim's GB a process; undefined for the whole limit.
+ * @param ws - The checkout.
+ * @param claim - The claim.
+ * @returns A claim's GB a process.
+ */
 function claimGB(ws: Workspace, claim: ClaimBasis): number | undefined {
   if (claim === 'drawn') return undefined
   if (claim === 'headless') return config(ws).engine.headlessClaimGB
@@ -83,7 +104,12 @@ export type ClaimRun = Readonly<{
   claim?: ClaimBasis | readonly ClaimBasis[] | undefined
 }>
 
-/** The basis of process `index` of `run`. */
+/**
+ * The basis of process `index` of `run`.
+ * @param run - The run.
+ * @param index - The index.
+ * @returns The basis of process `index` of `run`.
+ */
 const basisOf = (run: ClaimRun, index: number): ClaimBasis => {
   const { claim } = run
   if (claim === undefined || typeof claim === 'string' || 'peakGB' in claim)
@@ -97,6 +123,10 @@ const basisOf = (run: ClaimRun, index: number): ClaimBasis => {
  * one run), whose failure names it; each claiming by its basis (headless by default), at most its
  * limit. A setting of 0 caps nothing, and each process claims engine.headlessClaimGB, or its
  * learned peak.
+ * @param ws - The checkout.
+ * @param copies - The copies.
+ * @param run - The run.
+ * @returns The engines of a run of `copies` Godot processes, as admission declares them.
  */
 export function engineClaims(ws: Workspace, copies = 1, run: ClaimRun = {}): Engine[] {
   const where =
@@ -117,7 +147,11 @@ export function engineClaims(ws: Workspace, copies = 1, run: ClaimRun = {}): Eng
   })
 }
 
-/** What `engines` claim together, and the most one of them may hold. */
+/**
+ * What `engines` claim together, and the most one of them may hold.
+ * @param engines - The engines.
+ * @returns What `engines` claim together, and the most one of them may hold.
+ */
 const totals = (engines: readonly Engine[]) => ({
   claimBytes: engines.reduce((sum, { memory }) => sum + memory.claimBytes, 0),
   processBytes: Math.max(0, ...engines.map(({ memory }) => memory.limitBytes ?? 0)),
@@ -130,6 +164,8 @@ const totals = (engines: readonly Engine[]) => ({
  * run the machine out of memory. A single process keeps the cap a claim over the budget gets,
  * running alone; a scenario lowers its recipe instead. Nothing with admission off.
  *
+ * @param engines - The engines.
+ * @param run - The run.
  * @throws ToolError MEMORY_OVER_BUDGET naming the recipe field that fits it.
  */
 export function refuseOversizeClaim(
@@ -159,7 +195,12 @@ export function refuseOversizeClaim(
   )
 }
 
-/** An operation's description, with what holds of its memory when it runs Godot (needs.memory). */
+/**
+ * An operation's description, with what holds of its memory when it runs Godot (needs.memory).
+ * @param description - The description.
+ * @param needs - The needs.
+ * @returns An operation's description, with what holds of its memory when it runs Godot.
+ */
 export function withMemoryNote(description: string, needs?: Readonly<RoomNeeds>): string {
   if (needs?.memory !== true) return description
   return `${description} Each Godot process may hold engine.memoryGB resident (default ${defaultMemoryGB}; a scenario recipe's memoryGB for its copies; GODOT_CLI_MEMORY_GB for one run), a scenario run that times its copies: past it the run is stopped and fails MEMORY_LIMIT, naming the process and its memory. While Godot runs it claims what it is expected to hold of the machine's engine memory (RAM less 4 GB, or ENGINE_RUNTIME_MEMORY_BUDGET_GB): engine.headlessClaimGB a headless process (default ${defaultHeadlessClaimGB}), a scenario's copy its recent peak drawn its way a quarter higher, a drawn process its whole limit; a run past its claim while the machine is under engine.memoryFloorGB available is stopped and fails LOW_MEMORY, retryable; a run whose claim does not fit waits its turn, naming the runs that hold it, as it does for engine slots, and a scenario's copies that claim more than the whole budget fail MEMORY_OVER_BUDGET at once. Under engine.memoryFloorGB of memory available (default ${defaultMemoryFloorGB}; GODOT_CLI_MEMORY_FLOOR_GB for one run) a launch waits for memory to free, holding no engine slots, its job showing the wait, as long as a slot wait (5 minutes in a job), then fails LOW_MEMORY, retryable. Inside another run's claim (render run's, a gate's) nothing waits: a launch that claim covers starts at once, whatever the floor, and one that needs more fails LOW_MEMORY at once under the floor, naming that run, or RESOURCE_BUSY when the slots or memory it lacks are taken.`
@@ -177,6 +218,8 @@ export interface RoomNeeds {
  * Fails LOW_DISK, or MEMORY_FLOOR_UNREACHABLE, when the machine lacks room an operation needs and
  * no wait could give it. A dip under the memory floor is left to each engine launch's admission,
  * which waits for it.
+ * @param ws - The checkout.
+ * @param needs - The needs.
  */
 export function assertRoom(ws: Workspace, needs: Readonly<RoomNeeds>): void {
   if (needs.disk === true) assertDiskRoom(ws)
@@ -200,6 +243,9 @@ export interface MemoryReport {
 /**
  * Doctor's memory section: the memory available and its floor, the limit of a Godot process and
  * where it came from, whether systemd backs it with a scope here, and what a run claims.
+ * @param ws - The checkout.
+ * @param env - The environment it runs under.
+ * @returns Doctor's memory section.
  */
 export function memoryReport(
   ws: Workspace,

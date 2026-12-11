@@ -2,7 +2,10 @@ import { expect, it } from 'vitest'
 
 import { importedIn, loadableIn, type Holds } from '../../src/change/place.ts'
 
-/** A tree of the given paths, as a commit or a change set's before side holds it. */
+/**
+ * A tree of the given paths, as a commit or a change set's before side holds it.
+ * @returns A tree of the given paths, as a commit or a change set's before side holds it.
+ */
 const tree =
   (...paths: readonly string[]): Holds =>
   (path) =>

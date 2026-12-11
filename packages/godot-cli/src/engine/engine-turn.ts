@@ -33,6 +33,10 @@ export type Drawing = Readonly<{
  * left it, whose env holds the grant, and `draw`, which runs Godot headless or on a private display
  * started for it, on that display's driver. Whatever the action reads from the tree (the import
  * cache, a project snapshot), it reads after the wait, on the tree it took back.
+ * @param ctx - The operation's context.
+ * @param drawing - The drawing.
+ * @param action - The action.
+ * @returns The t.
  */
 export function withEngineTurn<T>(
   ctx: Context,

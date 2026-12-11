@@ -99,7 +99,10 @@ it('bash-before refuses a bare engine call and passes a piped commit on with a n
 
 // ---- The Bash write guard beside an open editor (master's guard_bash_writes_test.sh) ----
 
-/** Opens a stand-in editor on a checkout until the test ends. */
+/**
+ * Opens a stand-in editor on a checkout until the test ends.
+ * @param root - The root folder.
+ */
 function openEditor(root: string): void {
   // Bash named godot, with an editor's command line. Its output goes nowhere and it leads a group
   // of its own, so its sleep neither holds the test's pipes nor outlives it.
@@ -132,7 +135,13 @@ async function bashHook(root: string, half: 'bash-before' | 'bash-after', comman
 }
 
 let edits = 0
-/** The after half's answer when the command changes game/a.gd between the halves. */
+/**
+ * The after half's answer when the command changes game/a.gd between the halves.
+ * @param root - The root folder.
+ * @param command - The command.
+ * @param between - The between.
+ * @returns The after half's answer when the command changes game/a.gd between the halves.
+ */
 async function around(root: string, command: string, between = () => {}) {
   await bashHook(root, 'bash-before', command)
   writeFileSync(join(root, 'game/a.gd'), `extends Node2D\n# Edit ${++edits}\n`)

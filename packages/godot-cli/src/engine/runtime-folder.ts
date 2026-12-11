@@ -7,12 +7,19 @@ import { mkdtempSync, readFileSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-/** A new, empty runtime folder that only its owner may enter (mkdtemp makes it 0700). */
+/**
+ * A new, empty runtime folder that only its owner may enter (mkdtemp makes it 0700).
+ * @returns A new, empty runtime folder that only its owner may enter.
+ */
 export function makeRuntimeFolder(): string {
   return realpathSync(mkdtempSync(join(tmpdir(), 'godot-cli-wayland-')))
 }
 
-/** A mountinfo path field with its octal escapes (\040 for a space) decoded. */
+/**
+ * A mountinfo path field with its octal escapes (\040 for a space) decoded.
+ * @param field - The field.
+ * @returns A mountinfo path field with its octal escapes.
+ */
 function unescapeMountPath(field: string): string {
   return field.replaceAll(/\\([0-7]{3})/gu, (_, octal: string) =>
     String.fromCodePoint(Number.parseInt(octal, 8)),
@@ -22,7 +29,10 @@ function unescapeMountPath(field: string): string {
 /**
  * The mount points strictly under `folder`, deepest first, so each unmounts before its parent.
  *
+ * @param folder - The folder.
  * @param mountinfo - A mount table in /proc/self/mountinfo's format, whose fifth field is the point
+ * @returns The mount points strictly under `folder`, deepest first, so each unmounts before its
+ *   parent.
  */
 export function mountsUnder(folder: string, mountinfo: string): string[] {
   const prefix = `${folder.replace(/\/+$/u, '')}/`
@@ -35,7 +45,10 @@ export function mountsUnder(folder: string, mountinfo: string): string[] {
     .toSorted((a, b) => b.length - a.length)
 }
 
-/** The process's own mount table: a Wayland display, and so its runtime folder, is Linux's alone. */
+/**
+ * The process's own mount table: a Wayland display, and so its runtime folder, is Linux's alone.
+ * @returns The process's own mount table.
+ */
 function readMountTable(): string {
   return readFileSync('/proc/self/mountinfo', 'utf8')
 }
@@ -43,6 +56,7 @@ function readMountTable(): string {
 /**
  * Unmounts a FUSE mount the user made, as the document portal's is, with whichever fusermount is
  * installed.
+ * @param point - The point.
  */
 function unmount(point: string): void {
   for (const program of ['fusermount3', 'fusermount']) {
@@ -56,6 +70,7 @@ function unmount(point: string): void {
  * deletes it with `rm -rf --one-file-system`, which skips whatever is still mounted there, so a
  * mount that would not come off keeps its files and the folder stays behind.
  *
+ * @param folder - The folder.
  * @param mountinfo - The mount table to read; the process's own unless given
  */
 export function removeRuntimeFolder(folder: string, mountinfo = readMountTable()): void {

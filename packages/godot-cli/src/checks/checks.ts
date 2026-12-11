@@ -9,7 +9,12 @@ import { checkLinks } from './links.ts'
 import { checkNames } from './names.ts'
 import { textureAudit } from './texture-imports.ts'
 
-/** The paths `source` changes that the checkout still holds. */
+/**
+ * The paths `source` changes that the checkout still holds.
+ * @param ws - The checkout.
+ * @param source - The source.
+ * @returns The paths `source` changes that the checkout still holds.
+ */
 function changedPaths(ws: Workspace, source: ChangeSource): string[] {
   return changeSet(ws, source)
     .paths.filter((change) => change.difference !== 'deleted')
@@ -20,6 +25,10 @@ function changedPaths(ws: Workspace, source: ChangeSource): string[] {
  * The first-party files a check covers among those given (a folder giving every file under it),
  * those the change the flags name still holds (change/flags.ts), or else every file. Files beside a
  * flag are refused, as is a named path that doesn't exist or holds nothing the check covers.
+ * @param ws - The checkout.
+ * @param input - The input.
+ * @param predicate - The predicate.
+ * @returns The first-party files a check covers among those given.
  */
 export function selectFiles(
   ws: Workspace,
@@ -50,7 +59,11 @@ export function selectFiles(
   return kept
 }
 
-/** The GDScript files among the paths. */
+/**
+ * The GDScript files among the paths.
+ * @param paths - The paths.
+ * @returns The GDScript files among the paths.
+ */
 export function projectScripts(paths: readonly string[]): string[] {
   return paths.filter((path) => path.endsWith('.gd'))
 }

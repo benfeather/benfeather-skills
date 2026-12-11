@@ -16,6 +16,10 @@ export const boxHelp =
 /**
  * The box a spec names in a width by height image, clamped to the image.
  *
+ * @param spec - The spec.
+ * @param width - The width.
+ * @param height - The height.
+ * @returns The box a spec names in a width by height image, clamped to the image.
  * @throws ToolError INVALID_ARGUMENT when the spec is not four coordinates or encloses nothing.
  */
 export function resolveBox(spec: string, width: number, height: number): Box {
@@ -42,7 +46,11 @@ export function resolveBox(spec: string, width: number, height: number): Box {
   return { x0, y0, x1, y1 }
 }
 
-/** Each NAME=x0,y0,x1,y1 as a region; one with no name is named by its box. */
+/**
+ * Each NAME=x0,y0,x1,y1 as a region; one with no name is named by its box.
+ * @param given - What was given.
+ * @returns Each NAME=x0,y0,x1,y1 as a region.
+ */
 export function parseRegions(given: readonly string[]): Region[] {
   const regions = given.map((text) => {
     const at = text.lastIndexOf('=')

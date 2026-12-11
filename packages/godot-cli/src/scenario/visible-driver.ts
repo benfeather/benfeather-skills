@@ -44,6 +44,11 @@ function visibleDriver(
 /**
  * The plan as one repeat plays it in the private project at `project`: its driver visible there
  * (visibleDriver), its shots in the repeat's own folder (scopeShotFolder).
+ * @param ctx - The operation's context.
+ * @param project - The project.
+ * @param plan - The plan.
+ * @param at - Where it is.
+ * @returns The plan as one repeat plays it in the private project at `project`.
  */
 export function sitedPlan(
   ctx: Pick<Context, 'ws' | 'env'>,

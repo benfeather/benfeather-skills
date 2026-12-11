@@ -36,6 +36,10 @@ export type ExtensionChanges<Write extends ExtensionWrite = ExtensionWrite> = {
 /**
  * Puts back a removed script and its .uid where nothing stands at their paths: one the install
  * hadn't reached yet is still there, and one written since is left alone.
+ * @param extensionRemoval - The extension removal.
+ * @param extensionRemoval.file - The file.
+ * @param extensionRemoval.copy - The copy.
+ * @param extensionRemoval.uid - The UID.
  */
 function restoreRemoval({ file, copy, uid }: ExtensionRemoval): void {
   if (readExtensionCopy(file) === null) writeFileSync(file, copy)
@@ -43,7 +47,11 @@ function restoreRemoval({ file, copy, uid }: ExtensionRemoval): void {
   if (uid !== null && readExtensionCopy(uidFile) === null) writeFileSync(uidFile, uid)
 }
 
-/** Puts back the script's prior bytes, or removes the script when it had none. */
+/**
+ * Puts back the script's prior bytes, or removes the script when it had none.
+ * @param file - The file.
+ * @param copy - The copy.
+ */
 function putBack(file: string, copy: Buffer | null): void {
   if (copy === null) rmSync(file, { force: true })
   else writeFileSync(file, copy)
@@ -73,7 +81,11 @@ function removeEmptyDirectory(dir: string): void {
   if (entry?.isDirectory() === true && readdirSync(dir).length === 0) rmdirSync(dir)
 }
 
-/** Runs each step, collecting what it throws rather than stopping at the first failure. */
+/**
+ * Runs each step, collecting what it throws rather than stopping at the first failure.
+ * @param steps - The steps.
+ * @returns The unknown list.
+ */
 async function attemptEach(steps: readonly (() => unknown)[]): Promise<unknown[]> {
   const errors: unknown[] = []
   for (const step of steps) {
@@ -90,6 +102,10 @@ async function attemptEach(steps: readonly (() => unknown)[]): Promise<unknown[]
 /**
  * The install's failure alone, or one error holding it and every rollback failure, keeping its
  * code.
+ * @param failure - The failure.
+ * @param errors - The errors.
+ * @returns The install's failure alone, or one error holding it and every rollback failure, keeping
+ *   its code.
  */
 function failureWith(failure: unknown, errors: readonly unknown[]): Error {
   const original = failure instanceof Error ? failure : new Error(String(failure))
@@ -109,9 +125,13 @@ function failureWith(failure: unknown, errors: readonly unknown[]): Error {
  * Restores each attempted write, puts back each removed script and removes the folders the install
  * created when they are empty.
  *
+ * @param extensionChanges - The extension changes.
+ * @param extensionChanges.writes - The writes.
+ * @param extensionChanges.removals - The removals.
+ * @param extensionChanges.missingDirs - The missing dirs.
+ * @param failure - What stopped the install.
  * @param changes - The scripts the install attempted to write, with their prior bytes and UID
  *   state, the stale scripts it planned to remove, and the folders it created.
- * @param failure - What stopped the install.
  * @throws The failure itself when the rollback succeeds. When a step of the rollback fails, a
  *   ToolError with the failure's code, or an AggregateError for any other failure, whose cause (or
  *   errors) holds the failure and every rollback error.

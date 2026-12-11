@@ -23,7 +23,12 @@ const stripColumns = 8
 const stripTileWidth = 320
 const stripMaxFrames = 240
 
-/** The strip's window in seconds, which must lie within the recording. */
+/**
+ * The strip's window in seconds, which must lie within the recording.
+ * @param text - The text.
+ * @param seconds - The seconds.
+ * @returns The strip's window in seconds, which must lie within the recording.
+ */
 export function stripWindow(text: string, seconds: number): readonly [number, number] {
   const parts = text.split(':').map(Number)
   const [start, end] = parts
@@ -39,7 +44,12 @@ export function stripWindow(text: string, seconds: number): readonly [number, nu
   return [start, end]
 }
 
-/** The ffmpeg filter that tiles every frame of a window, and what it holds. */
+/**
+ * The ffmpeg filter that tiles every frame of a window, and what it holds.
+ * @param window - The window.
+ * @param fps - Frames per second.
+ * @returns The ffmpeg filter that tiles every frame of a window, and what it holds.
+ */
 export function stripFilter(
   window: readonly [number, number],
   fps: number,
@@ -170,6 +180,9 @@ define({
 /**
  * What a recording takes: the strip window (checked before Godot starts), the frames to record and
  * the engine arguments that record them into avi.
+ * @param input - The input.
+ * @param avi - The AVI file.
+ * @returns What a recording takes.
  */
 export function movieRecording(
   input: Readonly<{
@@ -194,7 +207,11 @@ export function movieRecording(
   return { window, frames, extra }
 }
 
-/** Fails with SCENE_MOVIE_FAILED, naming the run's log, when the movie writer left no AVI. */
+/**
+ * Fails with SCENE_MOVIE_FAILED, naming the run's log, when the movie writer left no AVI.
+ * @param avi - The AVI file.
+ * @param staged - The staged tree.
+ */
 export function requireAvi(avi: string, staged: Staged): void {
   if (existsSync(avi) && statSync(avi).size > 0) return
   throw new ToolError(
@@ -203,7 +220,12 @@ export function requireAvi(avi: string, staged: Staged): void {
   )
 }
 
-/** The movie report; fails with SCENE_MOVIE_FAILED when the video could not be made. */
+/**
+ * The movie report; fails with SCENE_MOVIE_FAILED when the video could not be made.
+ * @param staged - The staged tree.
+ * @param made - The made.
+ * @returns The movie report.
+ */
 export function movieData(
   staged: Staged,
   made: Readonly<{ frames: number; fps: number; video: VideoReport; strip: string | undefined }>,
@@ -218,7 +240,16 @@ export function movieData(
   }
 }
 
-/** The strip's line: its PNG and what it holds, or why there is none; undefined when not asked. */
+/**
+ * The strip's line: its PNG and what it holds, or why there is none; undefined when not asked.
+ * @param ctx - The operation's context.
+ * @param options - Its options.
+ * @param options.avi - The AVI file.
+ * @param options.png - The PNG file.
+ * @param options.window - The window.
+ * @param options.fps - Frames per second.
+ * @returns The strip's line.
+ */
 export async function movieStrip(
   ctx: Context,
   {

@@ -14,6 +14,9 @@ export type FailOn = Readonly<{ failPattern?: RegExp }>
 /**
  * Runs a process on its requested display and stops GPU runs that fall back to software: `action`
  * runs it with the display's environment and the run options that stop it (FailOn).
+ * @param options - Its options.
+ * @param action - The action.
+ * @returns The process result.
  */
 export function runOnDisplay(
   options: Readonly<{

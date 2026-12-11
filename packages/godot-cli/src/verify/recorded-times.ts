@@ -7,6 +7,8 @@ import { fileIndexPath } from '../import/state.ts'
  * The times Godot's file index in a project records, by path: each file's own and, for an imported
  * file, its `.import` file's. A `::res://<dir>/::<time>` line opens each folder; a file's line
  * holds its name, then its time and its `.import` file's in the fourth and fifth fields.
+ * @param project - The project.
+ * @returns The times Godot's file index in a project records, by path.
  */
 export function recordedTimes(project: string): ReadonlyMap<string, number> {
   const times = new Map<string, number>()

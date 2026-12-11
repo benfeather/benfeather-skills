@@ -15,7 +15,10 @@ await loadOperations()
 const setup = useFixtures()
 const magick = Bun.which('magick') !== null
 
-/** A project holding flat grey shots of the sizes given, each named for its level. */
+/**
+ * A project holding flat grey shots of the sizes given, each named for its level.
+ * @returns A project holding flat grey shots of the sizes given, each named for its level.
+ */
 function shots(...sizes: readonly (readonly [number, number, number])[]): string {
   const f = setup({ 'project.godot': 'config_version=5\n' })
   mkdirSync(join(f.ws.root, 'shots'))

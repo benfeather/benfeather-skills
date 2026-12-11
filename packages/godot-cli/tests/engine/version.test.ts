@@ -12,7 +12,11 @@ const project = useFixtures()
 /** Checks the stand-in engine, one `--version` try per timeout. */
 type CheckEngine = (timeoutsMs: readonly number[]) => Promise<void>
 
-/** The ToolError a check rejects with. */
+/**
+ * The ToolError a check rejects with.
+ * @param check - Whether only to check.
+ * @returns The ToolError a check rejects with.
+ */
 async function failure(check: Promise<void>): Promise<ToolError> {
   const error: unknown = await check.then(
     () => null,
@@ -25,6 +29,9 @@ async function failure(check: Promise<void>): Promise<ToolError> {
 /**
  * A stand-in Godot whose `--version` runs `body` with $n set to its call count, and a reader of
  * that count.
+ * @param body - The body.
+ * @returns A stand-in Godot whose `--version` runs `body` with $n set to its call count, and a
+ *   reader of that count.
  */
 function fakeGodot(body: string): { path: string; calls: () => number; check: CheckEngine } {
   const f = project()

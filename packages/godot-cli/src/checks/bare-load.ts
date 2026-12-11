@@ -26,6 +26,8 @@ export interface BareLoadReport {
 /**
  * Reads gd/bare_load.gd's output: each script that failed, and the compile errors at their root in
  * first-party files, each once (the scripts a test reaches compile again for each test).
+ * @param output - The output.
+ * @returns The bare load report.
  */
 export function parseBareLoad(output: string): BareLoadReport {
   const lines = Bun.stripANSI(output).split('\n')
@@ -54,6 +56,8 @@ export function parseBareLoad(output: string): BareLoadReport {
 /**
  * Each compile error in first-party files a Godot run logs, as `path:line: error`, once: the root
  * errors, not those of the scripts that depend on them.
+ * @param output - The output.
+ * @returns Each compile error in first-party files a Godot run logs, as `path:line: error`, once.
  */
 export function scriptErrors(output: string): string[] {
   const lines = Bun.stripANSI(output).split('\n')
@@ -69,7 +73,13 @@ function rootError(line: string, next: string): string | null {
   return `${at[1]}:${at[2]}: ${line.replace(/^SCRIPT ERROR:\s*/u, '')}`
 }
 
-/** Godot loading each script bare, through gd/bare_load.gd, in the private project. */
+/**
+ * Godot loading each script bare, through gd/bare_load.gd, in the private project.
+ * @param ctx - The operation's context.
+ * @param project - The project.
+ * @param scripts - The scripts.
+ * @returns What it gives.
+ */
 function loadBare(ctx: Context, project: string, scripts: readonly string[]) {
   return engine(
     ctx,
@@ -90,7 +100,12 @@ function loadBare(ctx: Context, project: string, scripts: readonly string[]) {
   )
 }
 
-/** Compiles each script as a bare `-s` run does, before the autoloads exist. */
+/**
+ * Compiles each script as a bare `-s` run does, before the autoloads exist.
+ * @param ctx - The operation's context.
+ * @param paths - The paths.
+ * @returns What it gives.
+ */
 export async function bareLoad(ctx: Context, paths: readonly string[]): Promise<unknown> {
   if (paths.length === 0)
     return {

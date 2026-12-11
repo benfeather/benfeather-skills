@@ -76,7 +76,11 @@ export const sceneFields = {
     ),
 }
 
-/** A timeout field, in seconds, defaulting to `seconds`. */
+/**
+ * A timeout field, in seconds, defaulting to `seconds`.
+ * @param seconds - The seconds.
+ * @returns A timeout field, in seconds, defaulting to `seconds`.
+ */
 export const timeoutField = (seconds: number): z.ZodDefault<z.ZodCoercedNumber> =>
   z.coerce
     .number()
@@ -84,14 +88,23 @@ export const timeoutField = (seconds: number): z.ZodDefault<z.ZodCoercedNumber> 
     .default(seconds)
     .describe(`Seconds before Godot is stopped; default ${seconds}.`)
 
-/** The scene's res:// path; fails when the project has no such file. */
+/**
+ * The scene's res:// path; fails when the project has no such file.
+ * @param ctx - The operation's context.
+ * @param given - What was given.
+ * @returns The scene's res:// path.
+ */
 export function scenePath(ctx: Context, given: string): string {
   const full = localPath(ctx.ws, given, true)
   const relative = full.slice(ctx.ws.root.length + 1)
   return `res://${relative}`
 }
 
-/** Why the run failed as a whole: the process, the runner's own error, or no result. */
+/**
+ * Why the run failed as a whole: the process, the runner's own error, or no result.
+ * @param staged - The staged tree.
+ * @returns Why the run failed as a whole.
+ */
 function stageProblem(staged: Staged): string | null {
   const { result, outcome } = staged
   if (result.timedOut) return 'Godot timed out'
@@ -114,6 +127,10 @@ function readOutcome(path: string): Record<string, unknown> {
 /**
  * The runner's outcome read as `schema` says it writes it.
  *
+ * @param staged - The staged tree.
+ * @param schema - The schema.
+ * @param runner - The runner.
+ * @returns The runner's outcome read as `schema` says it writes it.
  * @throws ToolError INTERNAL_ERROR naming `runner` when it wrote something else.
  */
 export function outcomeOf<T>(
@@ -137,6 +154,11 @@ export function outcomeOf<T>(
  * first takes its GPU turn (withEngineTurn), then refreshes the import cache and snapshots the
  * project on the tree it took back: the checkout lease is set down while it waits, so the tree may
  * have changed.
+ * @param ctx - The operation's context.
+ * @param runner - The runner.
+ * @param job - The job.
+ * @param run - The run.
+ * @returns The staged.
  */
 export function runJob(
   ctx: Context,
@@ -179,7 +201,14 @@ export function runJob(
   })
 }
 
-/** Runs gd/stage.gd on the scene, with the setup script, as the job's mode says. */
+/**
+ * Runs gd/stage.gd on the scene, with the setup script, as the job's mode says.
+ * @param ctx - The operation's context.
+ * @param input - The input.
+ * @param job - The job.
+ * @param run - The run.
+ * @returns The staged.
+ */
 export function runStage(
   ctx: Context,
   input: Readonly<{ scene: string; setup?: string | undefined }>,
@@ -195,7 +224,11 @@ export function runStage(
   )
 }
 
-/** `vulkan forward_plus on <adapter>`, from what the engine said, and how it was asked to draw. */
+/**
+ * `vulkan forward_plus on <adapter>`, from what the engine said, and how it was asked to draw.
+ * @param staged - The staged tree.
+ * @returns The text.
+ */
 export function rendererFact(staged: Staged): string {
   const found = staged.outcome['renderer'] as
     | Readonly<{ driver?: string; method?: string; adapter?: string }>
@@ -208,6 +241,9 @@ export function rendererFact(staged: Staged): string {
  * Fails the run with code when it (unless allowed) logged an error or failed as a whole, naming the
  * first error, else the failure, and the log. An error comes first: the SCRIPT ERROR that stopped
  * Godot is why it wrote no result.
+ * @param staged - The staged tree.
+ * @param code - The code.
+ * @param what - What it is, as a message names it.
  */
 export function requireStage(staged: Staged, code: string, what: string): void {
   const problem = stageProblem(staged)

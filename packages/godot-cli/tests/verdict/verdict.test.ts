@@ -6,7 +6,12 @@ import { renderError } from '../../src/core/render.ts'
 import { carriedVerdict, failedLine, verdictLine } from '../../src/verdict/verdict-line.ts'
 import { requireVerdict, verdictOf, type Case, type Run } from '../../src/verdict/verdict.ts'
 
-/** The ToolError requireVerdict refuses `run` with. */
+/**
+ * The ToolError requireVerdict refuses `run` with.
+ * @param run - The run.
+ * @param code - The code.
+ * @returns The ToolError requireVerdict refuses `run` with.
+ */
 function refusal(run: Run, code: string): ToolError {
   try {
     requireVerdict(run, code)

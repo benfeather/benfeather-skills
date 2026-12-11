@@ -71,7 +71,12 @@ export function succeeds(root: string, args: readonly string[]): boolean {
   }
 }
 
-/** The root of the checkout that has `branch` checked out, the main one included; null for none. */
+/**
+ * The root of the checkout that has `branch` checked out, the main one included; null for none.
+ * @param ws - The checkout.
+ * @param branch - The branch.
+ * @returns The root of the checkout that has `branch` checked out, the main one included.
+ */
 function branchWorktree(ws: Workspace, branch: string): string | null {
   let path: string | null = null
   for (const line of git(ws.root, ['worktree', 'list', '--porcelain']).split('\n')) {
@@ -90,6 +95,10 @@ export interface MergeTarget {
  * What the branch is checked against: `into`, else the main checkout's current branch, and the
  * worktree that holds the branch, where its checks run.
  *
+ * @param ws - The checkout.
+ * @param branch - The branch.
+ * @param given - What was given.
+ * @returns What the branch is checked against.
  * @throws ToolError GIT_REQUIRED, PROJECT_IN_SUBFOLDER, DETACHED_HEAD, BRANCH_NOT_FOUND,
  *   INVALID_ARGUMENT for a branch that is its own target, or MERGE_NEEDS_WORKTREE, before anything
  *   runs.
@@ -130,7 +139,12 @@ export function unfinishedFiles(root: string): UnfinishedFiles {
   return { conflicts, unstaged }
 }
 
-/** The target's merge into the branch, left in progress: state conflicted, the files, what to do. */
+/**
+ * The target's merge into the branch, left in progress: state conflicted, the files, what to do.
+ * @param report - The report.
+ * @param files - The files.
+ * @returns The target's merge into the branch, left in progress.
+ */
 export function conflictError(report: MergeReport, files: UnfinishedFiles): ToolError {
   const { worktree } = report
   const all = [...files.conflicts, ...files.unstaged]

@@ -22,6 +22,9 @@ export type MergeTestsInput = Readonly<{ commit: string; base: string }>
 /**
  * Refuses unless this run can give a verdict on the commit: started on its tree as pinned sources,
  * in a checkout that holds it at HEAD with nothing uncommitted.
+ * @param ctx - The operation's context.
+ * @param commit - The commit.
+ * @returns The text.
  */
 function judgedTree(ctx: Context, commit: string): string {
   const tree = git(ctx.ws.root, ['rev-parse', '--verify', `${commit}^{tree}`])
@@ -46,6 +49,9 @@ function judgedTree(ctx: Context, commit: string): string {
  * `reused`, naming its job. The checkout must hold the commit, unchanged, before the pass is looked
  * up and after the tests play.
  *
+ * @param ctx - The operation's context.
+ * @param input - The input.
+ * @returns What it gives.
  * @throws ToolError NOT_PINNED outside merge, HEAD_MOVED or UNCOMMITTED_CHANGES on a checkout that
  *   doesn't hold the commit, else as test does.
  */

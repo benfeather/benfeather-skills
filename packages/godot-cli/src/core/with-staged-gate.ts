@@ -11,6 +11,10 @@ import { withStagedExtensions } from './with-staged-extensions.ts'
 /**
  * Runs the gate, always a job, in its snapshot and maps the finished job's log paths to its
  * checkout.
+ * @param source - The source.
+ * @param job - The job.
+ * @param invoke - The invoke.
+ * @returns What it gives.
  */
 export function withStagedGate(
   source: Workspace,

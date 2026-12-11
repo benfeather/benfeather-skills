@@ -20,7 +20,11 @@ const onClose = (close: () => void) => {
   cleanup.push(close)
 }
 
-/** The first port of the set a worktree's editor tries first, as ports.ts seeds it. */
+/**
+ * The first port of the set a worktree's editor tries first, as ports.ts seeds it.
+ * @param wt - The worktree.
+ * @returns The first port of the set a worktree's editor tries first, as ports.ts seeds it.
+ */
 function seededSet(wt: string): number {
   return 6600 + (createHash('sha256').update(wt).digest().readUInt32BE(0) % 100) * 3
 }
@@ -29,7 +33,11 @@ interface Started {
   started: { ports: { debug: number; dap: number; lsp: number } }
 }
 
-/** The root a port reservation file names, or null when there is no such file. */
+/**
+ * The root a port reservation file names, or null when there is no such file.
+ * @param path - The path.
+ * @returns The root a port reservation file names, or null when there is no such file.
+ */
 function reservationRoot(path: string): string | null {
   return existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as { root: string }).root : null
 }

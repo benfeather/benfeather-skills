@@ -26,6 +26,8 @@ const scriptSummary = /^(\d+)\/(\d+) passed\./u
 /**
  * Each test file GUT printed a summary for, with its tests run and passed (an inner class's adding
  * to its file's): what a run stopped before its report still tells.
+ * @param text - The text.
+ * @returns Each test file GUT printed a summary for, with its tests run and passed.
  */
 export function printedVerdicts(
   text: string,
@@ -55,7 +57,12 @@ interface Following {
   readonly line: number
 }
 
-/** What GUT is running once one more line of its output is read. */
+/**
+ * What GUT is running once one more line of its output is read.
+ * @param state - The state.
+ * @param line - The line.
+ * @returns What GUT is running once one more line of its output is read.
+ */
 function follow(state: Readonly<Following>, line: string): Following {
   const marker = state.line
   const next = { ...state, line: marker + 1 }
@@ -88,6 +95,8 @@ function follow(state: Readonly<Following>, line: string): Following {
  * What GUT is running, from its output: the test function it last started (its `* test_x` line), or
  * under a script's heading before its first, the script's before_all; none once the script's or the
  * run's summary follows.
+ * @param text - The text.
+ * @returns What GUT is running, from its output.
  */
 export function runningTest(text: string): RunningTest | undefined {
   return text.split('\n').reduce<Following>((state, line) => follow(state, line), { line: 0 })
@@ -97,6 +106,8 @@ export function runningTest(text: string): RunningTest | undefined {
 /**
  * The whole lines a growing file gained since the last call, so a long log is read once rather than
  * on every poll; a file that shrank (a new run) is read again from its start.
+ * @param path - The path.
+ * @returns The whole lines a growing file gained since the last call.
  */
 function lineFollower(path: string): () => string[] {
   let offset = 0
@@ -130,6 +141,10 @@ function lineFollower(path: string): () => string[] {
  * Watches a GUT run's log: its deadline is the running test function's start and the cap (Infinity
  * while none runs), and over() names the one that passed it before the run's own limit did. Each
  * poll reads only the lines the log gained.
+ * @param log - The log file.
+ * @param cap - The cap.
+ * @param limit - The limit.
+ * @returns What it gives.
  */
 export function capWatch(
   log: string,
@@ -160,12 +175,23 @@ export function capWatch(
   }
 }
 
-/** What fails a run stopped at the test function past the cap. */
+/**
+ * What fails a run stopped at the test function past the cap.
+ * @param over - What it is over.
+ * @param cap - The cap.
+ * @returns What fails a run stopped at the test function past the cap.
+ */
 export function capProblem(over: RunningTest, cap: number): string {
   return `${over.name} ran past the ${cap} s cap of a test function (tests.testBudget)`
 }
 
-/** The verdict of the test file whose test function ran past the cap, saying how to bring it under. */
+/**
+ * The verdict of the test file whose test function ran past the cap, saying how to bring it under.
+ * @param over - What it is over.
+ * @param cap - The cap.
+ * @returns The verdict of the test file whose test function ran past the cap, saying how to bring
+ *   it under.
+ */
 export function overCap(over: RunningTest, cap: number): GateTestResult {
   return {
     test: over.file,

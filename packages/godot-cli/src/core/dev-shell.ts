@@ -13,6 +13,8 @@ import { onPath } from './on-path.ts'
  * a flake), GODOT_CLI_NO_NIX doesn't turn it off, and they are not in it already. The dev shell
  * marks itself with GODOT_CLI_SHELL; IN_NIX_SHELL alone may be another project's shell, nix shell
  * or direnv's, without this flake's tools.
+ * @param ws - The checkout.
+ * @returns Whether operations enter the checkout's Nix dev shell.
  */
 export function usesNix(ws: Workspace): boolean {
   const { devShell } = config(ws)
@@ -95,8 +97,12 @@ async function nixEnvironment(
  * need external development tools (discovery, help, Markdown operations, job inspection and tests
  * work with Bun alone); the clean environment when the checkout uses no Nix.
  *
+ * @param ws - The checkout.
+ * @param options - Its options.
+ * @param options.readOnly - The read only.
  * @param readOnly - For a read-only caller (doctor): take the shell only when it is built already,
  *   never building it or updating flake.lock (builtOnly), failing DEVSHELL_UNAVAILABLE otherwise.
+ * @returns The environment of `ws`'s dev shell, entering Nix once per invocation.
  */
 export function devEnvironment(
   ws: Workspace,

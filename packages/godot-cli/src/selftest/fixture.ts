@@ -115,14 +115,23 @@ export function write(root: string, files: Readonly<Record<string, string>>, ver
   }
 }
 
-/** The engine's major.minor, as project.godot's features name it. */
+/**
+ * The engine's major.minor, as project.godot's features name it.
+ * @param env - The environment it runs under.
+ * @returns The engine's major.minor, as project.godot's features name it.
+ */
 export function engineVersion(env: Readonly<NodeJS.ProcessEnv>): string {
   const godot = env['GODOT'] ?? 'godot'
   const found = Bun.spawnSync([godot, '--version'], { env, stdin: 'ignore' }).stdout.toString()
   return /^(\d+\.\d+)/u.exec(found)?.[1] ?? '4.0'
 }
 
-/** Writes and commits the fixture project, with GUT and its tests when given GUT's folder. */
+/**
+ * Writes and commits the fixture project, with GUT and its tests when given GUT's folder.
+ * @param root - The root folder.
+ * @param gut - GUT's run.
+ * @param version - The version.
+ */
 export function build(root: string, gut: string | null, version: string): void {
   Bun.spawnSync(['git', 'init', '--quiet', root])
   git(root, ['config', 'user.name', 'godot-cli selftest'])

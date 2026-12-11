@@ -101,7 +101,10 @@ function command(
   })
 }
 
-/** The commands and their flags, for their usage: citty renders it, and routes nothing. */
+/**
+ * The commands and their flags, for their usage: citty renders it, and routes nothing.
+ * @returns The commands and their flags, for their usage.
+ */
 export function commandTree(): CommandDef {
   const meta = { name: 'godot-cli', description: `Godot repository operations. ${callContract}` }
   return command(meta, operationTree())
@@ -113,6 +116,8 @@ export function commandTree(): CommandDef {
  * comments file.gd` format comments. Citty's own parser never sees the arguments: it reads a value
  * starting with a dash, such as a Markdown list given to merge --after, as short flags, and throws
  * on some (`true is not iterable` for one holding an underscore).
+ * @param argv - The command line's arguments.
+ * @param run - The run.
  */
 export async function runCommandLine(argv: readonly string[], run: RunOperation): Promise<void> {
   let node = operationTree()
@@ -140,7 +145,11 @@ export async function runCommandLine(argv: readonly string[], run: RunOperation)
   }
 }
 
-/** An operation's contract as `--schema` prints it: its input's JSON Schema and how it runs. */
+/**
+ * An operation's contract as `--schema` prints it: its input's JSON Schema and how it runs.
+ * @param op - The operation.
+ * @returns An operation's contract as `--schema` prints it.
+ */
 export function schemaText(op: Operation): string {
   const schema = {
     name: op.name,

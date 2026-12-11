@@ -19,7 +19,12 @@ export type RecordingSnapshot = {
   readonly before: ImportSnapshot
 }
 
-/** Captures the import files that prove, after the import, that each source was reimported. */
+/**
+ * Captures the import files that prove, after the import, that each source was reimported.
+ * @param project - The project.
+ * @param scripts - The scripts.
+ * @returns The recording snapshot.
+ */
 export function snapshotRecording(
   project: string,
   scripts: readonly ScriptChange[],

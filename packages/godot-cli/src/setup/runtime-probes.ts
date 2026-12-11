@@ -18,7 +18,13 @@ export type Runtime = Readonly<{
 /** A binary doctor didn't find, and the commands that install it, each one enough alone. */
 export type Missing = Readonly<{ available: false; reason: string; install: readonly string[] }>
 
-/** Whether a runtime answers with a version at least the floor. */
+/**
+ * Whether a runtime answers with a version at least the floor.
+ * @param ctx - The operation's context.
+ * @param command - The command.
+ * @param floor - The floor.
+ * @returns Whether a runtime answers with a version at least the floor.
+ */
 export async function probeVersion(
   ctx: Context,
   command: readonly string[],
@@ -45,6 +51,9 @@ export async function probeVersion(
 /**
  * Godot as `GODOT`, else the profile's executable, names it, with its version against the floor;
  * a missing one names the commands that install it on `platform`, in its reason too.
+ * @param ctx - The operation's context.
+ * @param platform - The platform.
+ * @returns What it gives.
  */
 export function probeGodot(ctx: Context, platform: NodeJS.Platform): Promise<Runtime | Missing> {
   const { executable, minimumVersion } = config(ctx.ws).engine

@@ -15,7 +15,10 @@ afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
 })
 
-/** Sets environment variables (undefined removes one) until the test ends. */
+/**
+ * Sets environment variables (undefined removes one) until the test ends.
+ * @param values - The values.
+ */
 function environment(values: Readonly<Record<string, string | undefined>>): void {
   const saved = Object.fromEntries(Object.keys(values).map((key) => [key, ownEnv()[key]]))
   const apply = (from: Readonly<Record<string, string | undefined>>) => {
@@ -29,7 +32,12 @@ function environment(values: Readonly<Record<string, string | undefined>>): void
   })
 }
 
-/** A checkout whose godot-cli.json picks a dev shell, and a server entry that exits at once. */
+/**
+ * A checkout whose godot-cli.json picks a dev shell, and a server entry that exits at once.
+ * @param devShell - The dev shell.
+ * @returns A checkout whose godot-cli.json picks a dev shell, and a server entry that exits at
+ *   once.
+ */
 function godotCheckout(devShell: string) {
   const f = fixture({ 'server.mjs': "console.error('fake server up')\n" })
   cleanup.push(f.close)

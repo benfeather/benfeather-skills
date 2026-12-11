@@ -18,7 +18,12 @@ import { inGB, treeBytes } from '../core/disk.ts'
 import { present } from '../core/narrow.ts'
 import { sealedHashes, type JobRecord } from './record.ts'
 
-/** Rewrites an adopted record's paths under its old folder to the copy's, marking it interrupted. */
+/**
+ * Rewrites an adopted record's paths under its old folder to the copy's, marking it interrupted.
+ * @param from - Where it starts.
+ * @param old - The old one.
+ * @param copy - The copy.
+ */
 function adoptRecord(from: Workspace, old: string, copy: string): void {
   const record = readJson<JobRecord>(join(copy, 'job.json'))
   const moved = (path: string) =>
@@ -41,6 +46,10 @@ function adoptRecord(from: Workspace, old: string, copy: string): void {
  * the job's old folder (its logs) are pointed at the copy; artifacts elsewhere in the removed tree,
  * such as --out shots, go with it. A job still running there can't finish here: it is marked
  * interrupted, except `activeId`, whose writer follows its copy. Returns the adopted ids.
+ * @param from - Where it starts.
+ * @param into - Where it goes.
+ * @param activeId - The active id.
+ * @returns The texts.
  */
 export function adoptJobs(from: Workspace, into: Workspace, activeId?: string): string[] {
   const source = join(from.state, 'jobs')
@@ -61,7 +70,11 @@ export function adoptJobs(from: Workspace, into: Workspace, activeId?: string): 
   return adopted
 }
 
-/** IDs of the jobs evidence manifests preserve, which retention never removes. */
+/**
+ * IDs of the jobs evidence manifests preserve, which retention never removes.
+ * @param ws - The checkout.
+ * @returns What it gives.
+ */
 function pinnedJobs(ws: Workspace): Set<string> {
   const directory = join(ws.state, 'evidence')
   const ids = new Set<string>()
@@ -87,6 +100,11 @@ const adopted = (job: Readonly<JobRecord>) =>
  * adopted jobs don't count towards `keep`, so this checkout's own runs never push them out. Running
  * and evidence-pinned jobs always stay. `jobs.prune: false` in the project profile, or
  * GODOT_CLI_KEEP_JOBS=1, keeps every job.
+ * @param ws - The checkout.
+ * @param operation - The operation.
+ * @param jobs - The jobs.
+ * @param profile - The profile.
+ * @returns The texts.
  */
 export function pruneJobs(
   ws: Workspace,
@@ -133,7 +151,11 @@ export interface StorePrune {
   }
 }
 
-/** This checkout's newest job of each operation, which the size cap leaves for job inspect. */
+/**
+ * This checkout's newest job of each operation, which the size cap leaves for job inspect.
+ * @param jobs - The jobs.
+ * @returns This checkout's newest job of each operation, which the size cap leaves for job inspect.
+ */
 function newestOwn(jobs: readonly Readonly<JobRecord>[]): Set<string> {
   const newest = new Map<string, Readonly<JobRecord>>()
   for (const job of jobs)
@@ -147,6 +169,9 @@ function newestOwn(jobs: readonly Readonly<JobRecord>[]): Set<string> {
  * `adoptedDays`, then the oldest until the store fits in `maxGB`. Running and evidence-pinned jobs
  * always stay; so does this checkout's newest of each operation. A still-open branch's jobs are in
  * its own worktree's store, never here.
+ * @param ws - The checkout.
+ * @param now - The time now, in milliseconds since the epoch.
+ * @returns The jobs to remove, oldest first.
  */
 function retiredJobs(ws: Workspace, now: number) {
   const policy = config(ws).jobs
@@ -182,7 +207,12 @@ function retiredJobs(ws: Workspace, now: number) {
   }
 }
 
-/** Evidence copies under .tmp/evidence/ whose newest change is past `evidenceDays`. */
+/**
+ * Evidence copies under .tmp/evidence/ whose newest change is past `evidenceDays`.
+ * @param ws - The checkout.
+ * @param now - The time now, in milliseconds since the epoch.
+ * @returns The store prune.
+ */
 function retiredEvidence(ws: Workspace, now: number) {
   const directory = join(ws.root, '.tmp/evidence')
   if (!existsSync(directory)) return []
@@ -206,6 +236,10 @@ const freed = (removed: readonly { readonly bytes: number }[]) =>
  * Prunes the whole job store and the evidence copies merge makes, as merge does once a branch lands
  * and job prune does on demand; a dry run only lists them. `jobs.prune: false`, or
  * GODOT_CLI_KEEP_JOBS=1, keeps everything.
+ * @param ws - The checkout.
+ * @param dryRun - Whether dry run.
+ * @param now - The time now, in milliseconds since the epoch.
+ * @returns The store prune.
  */
 export function pruneStore(ws: Workspace, dryRun: boolean, now = Date.now()): StorePrune {
   const keepAll = !config(ws).jobs.prune || ownEnv()['GODOT_CLI_KEEP_JOBS'] === '1'

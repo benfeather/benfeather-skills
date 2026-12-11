@@ -28,6 +28,9 @@ function textOf(block: unknown): string | undefined {
 /**
  * The SDK's "not found" answer to a call for a tool the server hasn't registered, an error result
  * whose text is that McpError's message, or undefined for any other result.
+ * @param result - The result.
+ * @param name - The name.
+ * @returns The SDK's "not found" answer to a call for a tool the server hasn't registered.
  */
 function notFound(result: Answer, name: string): string | undefined {
   if (result.isError !== true || !Array.isArray(result.content)) return undefined
@@ -42,6 +45,11 @@ function notFound(result: Answer, name: string): string | undefined {
  *
  * @param callTool - Sends one tool call to the server.
  * @param listNames - Lists the names of the tools the server has registered.
+ * @param discoveryTiming - The discovery timing.
+ * @param discoveryTiming.waitMs - The wait ms.
+ * @param discoveryTiming.pollMs - The poll ms.
+ * @param discoveryTiming.now - The time now, in milliseconds since the epoch.
+ * @param discoveryTiming.sleep - The sleep.
  * @param timing - How long to wait for a missing tool, how often to list the tools meanwhile, and
  *   the clock to wait on.
  * @returns CallTool, waiting out the server's discovery on a "not found".

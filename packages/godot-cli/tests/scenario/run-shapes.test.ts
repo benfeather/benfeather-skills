@@ -22,6 +22,7 @@ afterEach(() => {
  *
  * @param engine - The engine's settings in the profile.
  * @param script - What the stand-in prints.
+ * @param seedPattern - The seed pattern.
  * @returns The fixture.
  */
 function project(engine: object, script: string, seedPattern?: string) {

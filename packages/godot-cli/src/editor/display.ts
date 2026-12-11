@@ -31,7 +31,12 @@ async function displayNumber(ctx: Context, log: string, ended: () => boolean): P
   return line.trim()
 }
 
-/** The display the checkout's running editor-display process serves, or null when none runs. */
+/**
+ * The display the checkout's running editor-display process serves, or null when none runs.
+ * @param ctx - The operation's context.
+ * @returns The display the checkout's running editor-display process serves, or null when none
+ *   runs.
+ */
 function runningDisplay(ctx: Context): string | null {
   const record = managedProcesses(ctx.ws).find((p) => p.name === displayProcess)
   if (record === undefined || !alive(record.pid, record.identity)) return null
@@ -48,6 +53,8 @@ function runningDisplay(ctx: Context): string | null {
 /**
  * The environment that opens an editor on the checkout's private display: the running one, or a new
  * Xvfb. It draws with software Vulkan and has no Wayland, so nothing reaches the human's screen.
+ * @param ctx - The operation's context.
+ * @returns The environment that opens an editor on the checkout's private display.
  */
 async function privateDisplay(ctx: Context): Promise<Record<string, string | undefined>> {
   const driver = vulkanDriver('software', ctx.env)
@@ -76,7 +83,12 @@ async function privateDisplay(ctx: Context): Promise<Record<string, string | und
   }
 }
 
-/** The environment an editor opens with, without the variables it must not inherit. */
+/**
+ * The environment an editor opens with, without the variables it must not inherit.
+ * @param ctx - The operation's context.
+ * @param display - The display.
+ * @returns The environment an editor opens with, without the variables it must not inherit.
+ */
 export async function editorEnvironment(
   ctx: Context,
   display: Readonly<Record<string, string>>,

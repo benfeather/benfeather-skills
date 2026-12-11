@@ -34,14 +34,23 @@ afterEach(() => {
 /** A pid namespace other than this process's, as an escalated sandbox's run records. */
 const elsewhere = '0:1'
 
-/** Whether `child` exits within a moment, as a signal it got would make it. */
+/**
+ * Whether `child` exits within a moment, as a signal it got would make it.
+ * @param child - The child.
+ * @returns Whether `child` exits within a moment, as a signal it got would make it.
+ */
 async function exitsSoon(child: ChildProcess): Promise<boolean> {
   const exited = once(child, 'exit')
   const moment = Bun.sleep(300)
   return (await Promise.race([exited, moment])) !== undefined
 }
 
-/** A running engine-run job, recorded by `record`. */
+/**
+ * A running engine-run job, recorded by `record`.
+ * @param ws - The checkout.
+ * @param child - The child.
+ * @returns A running engine-run job, recorded by `record`.
+ */
 function foreignJob(ws: Readonly<Workspace>, child: number): string {
   const job = new Job(ws, 'engine run', {})
   job.finish('passed', null)
@@ -53,6 +62,9 @@ function foreignJob(ws: Readonly<Workspace>, child: number): string {
  * Runs `cancel` on a fake clock while the unseen owner of the job in `directory` keeps beating, as
  * a live one in another pid namespace does: the cancel waits out a heartbeat's staleMs (30 s) and a
  * beat (5 s) before it gives up on an owner it can't see.
+ * @param directory - The directory.
+ * @param cancel - The cancel.
+ * @returns The t.
  */
 async function cancelWhileOwnerBeats<T>(directory: string, cancel: () => Promise<T>): Promise<T> {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] })
@@ -83,6 +95,9 @@ async function cancelWhileOwnerBeats<T>(directory: string, cancel: () => Promise
 /**
  * Writes the job in `directory` as a run in pid namespace `namespace` recorded it, its owner gone
  * from there, owning the live process group `child`.
+ * @param directory - The directory.
+ * @param namespace - The namespace.
+ * @param child - The child.
  */
 function record(directory: string, namespace: string, child: number): void {
   const job = JSON.parse(readFileSync(join(directory, 'job.json'), 'utf8')) as object

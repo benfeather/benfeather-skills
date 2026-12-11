@@ -12,7 +12,10 @@ afterEach(() => {
   for (const f of fixtures.splice(0)) f.close()
 })
 
-/** A project sweep over `levels`, each failing when its name is in `broken`. */
+/**
+ * A project sweep over `levels`, each failing when its name is in `broken`.
+ * @param broken - The broken.
+ */
 function defineSweep(broken: readonly string[]): void {
   define({
     name: 'level sweep',

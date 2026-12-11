@@ -25,7 +25,11 @@ function setup() {
   return f
 }
 
-/** The pid a child wrote to `file`, or 0 before it made the file or wrote into it. */
+/**
+ * The pid a child wrote to `file`, or 0 before it made the file or wrote into it.
+ * @param file - The file.
+ * @returns The pid a child wrote to `file`, or 0 before it made the file or wrote into it.
+ */
 function writtenPid(file: string): number {
   return existsSync(file) ? Number(readFileSync(file, 'utf8')) : 0
 }

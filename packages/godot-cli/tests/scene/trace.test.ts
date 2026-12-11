@@ -6,7 +6,11 @@ import { traceChannels, traceReport } from '../../src/scene/trace.ts'
 import { defined } from '../support/fixtures.ts'
 import { staged } from '../support/scene-staged.ts'
 
-/** A trace row: x runs smoothly but for a jump at frame 5, and `still` blips at frame 7. */
+/**
+ * A trace row: x runs smoothly but for a jump at frame 5, and `still` blips at frame 7.
+ * @param frame - The frame.
+ * @returns A trace row.
+ */
 function traceRow(frame: number): string {
   const x = frame * 0.1 + (frame >= 5 ? 1 : 0)
   return `${frame},${frame / 60},${x},${frame === 7 ? 1 : 0}`

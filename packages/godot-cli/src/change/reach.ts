@@ -36,17 +36,29 @@ const shown = 5
 const engineRootFile =
   /\.(?:godot|cfg|gd|tscn|tres|res|import|gdshader|gdextension)$|^godot-cli\.json$/u
 
-/** The paths in words, the first few by name. */
+/**
+ * The paths in words, the first few by name.
+ * @param paths - The paths.
+ * @returns The paths in words, the first few by name.
+ */
 export function listed(paths: readonly string[]): string {
   const more = paths.length > shown ? ` and ${paths.length - shown} more` : ''
   return `${paths.slice(0, shown).join(', ')}${more}`
 }
 
-/** The class a script declares in its text, if any. */
+/**
+ * The class a script declares in its text, if any.
+ * @param text - The text.
+ * @returns The class a script declares in its text, if any.
+ */
 const declared = (text: string | undefined) =>
   text === undefined ? undefined : classDeclaration.exec(text)?.[1]
 
-/** Why a path, on either side of a change, reaches everything by where it lies. */
+/**
+ * Why a path, on either side of a change, reaches everything by where it lies.
+ * @param path - The path.
+ * @returns Why a path, on either side of a change, reaches everything by where it lies.
+ */
 function placeReason(path: string): string | undefined {
   if (!path.includes('/') && engineRootFile.test(path))
     return `${path} is a project file every run reads`
@@ -54,7 +66,12 @@ function placeReason(path: string): string | undefined {
   return undefined
 }
 
-/** The files a folder holds in the checkout beside its own .gdignore, as checkout paths. */
+/**
+ * The files a folder holds in the checkout beside its own .gdignore, as checkout paths.
+ * @param ws - The checkout.
+ * @param folder - The folder.
+ * @returns The files a folder holds in the checkout beside its own .gdignore, as checkout paths.
+ */
 function filesBeside(ws: Workspace, folder: string): string[] {
   const root = join(ws.root, folder)
   if (!existsSync(root)) return []
@@ -68,6 +85,10 @@ function filesBeside(ws: Workspace, folder: string): string[] {
  * Why an added or deleted .gdignore reaches everything: it hides files Godot imported, or shows it
  * files it never did. A folder that comes or goes whole, its .gdignore with it, hides and shows
  * nothing, so a deleted folder of concept art reaches no test (#257).
+ * @param ws - The checkout.
+ * @param set - The change set.
+ * @param change - The change.
+ * @returns Why an added or deleted .gdignore reaches everything.
  */
 function ignoreReason(ws: Workspace, set: ChangeSet, change: PathChange): string | undefined {
   const { path, difference, from } = change
@@ -92,6 +113,10 @@ function ignoreReason(ws: Workspace, set: ChangeSet, change: PathChange): string
  * Why a change moves or retypes a file a run could have loaded. A submodule taken away is judged by
  * whether Godot saw it (submoduleSeen), never as a file; a deleted file reaches what loaded it
  * (deletedReach).
+ * @param ws - The checkout.
+ * @param set - The change set.
+ * @param change - The change.
+ * @returns Why a change moves or retypes a file a run could have loaded.
  */
 function goneReason(ws: Workspace, set: ChangeSet, change: PathChange): string | undefined {
   const { path, difference, entry, from } = change
@@ -111,6 +136,10 @@ function goneReason(ws: Workspace, set: ChangeSet, change: PathChange): string |
  * The deleted files a run could have loaded, and the before side's reference graph to judge them
  * by, drawn only when there are some; the graph is undefined when it can't be drawn, as a mark's
  * text is unknown.
+ * @param ws - The checkout.
+ * @param set - The change set.
+ * @returns The deleted files a run could have loaded, and the before side's reference graph to
+ *   judge them by.
  */
 function deletedLoads(ws: Workspace, set: ChangeSet) {
   const lost = set.paths.filter(
@@ -122,7 +151,12 @@ function deletedLoads(ws: Workspace, set: ChangeSet) {
   return { lost, graph: lost.length === 0 ? undefined : beforeGraph(ws, set) }
 }
 
-/** The files the graph's files name, less those the change deletes: what a run could still ask for. */
+/**
+ * The files the graph's files name, less those the change deletes: what a run could still ask for.
+ * @param graph - The graph.
+ * @param set - The change set.
+ * @returns The files the graph's files name, less those the change deletes.
+ */
 function namedByKept(graph: ReferenceGraph, set: ChangeSet): Set<string> {
   const deleted = new Set(
     set.paths.filter((change) => change.difference === 'deleted').map((change) => change.path),
@@ -133,7 +167,11 @@ function namedByKept(graph: ReferenceGraph, set: ChangeSet): Set<string> {
   return named
 }
 
-/** Why the deleted files reach nothing: no file that stays named them before the change. */
+/**
+ * Why the deleted files reach nothing: no file that stays named them before the change.
+ * @param dropped - The dropped.
+ * @returns Why the deleted files reach nothing.
+ */
 function unnamedReason(dropped: readonly PathChange[]): string {
   const one = dropped.length === 1
   return `${listed(dropped.map((change) => change.path))} ${one ? 'was' : 'were'} deleted, and no remaining file referenced ${one ? 'it' : 'them'} before the change`
@@ -142,6 +180,9 @@ function unnamedReason(dropped: readonly PathChange[]): string {
 /**
  * What a run from `roots` loaded, before the change, of the deleted paths the reach loads (their
  * sources, as a sidecar's run loads its source): none when it loads no deleted path.
+ * @param reach - The reach.
+ * @param roots - The roots.
+ * @returns What a run from `roots` loaded, before the change, of the deleted paths the reach loads.
  */
 export function readBefore(reach: Reach, roots: readonly string[]): Set<string> {
   if (reach.kind !== 'paths' || reach.before === undefined) return new Set()
@@ -153,7 +194,14 @@ export function readBefore(reach: Reach, roots: readonly string[]): Set<string> 
   return new Set([...reached(reach.before, roots)].filter((path) => gone.has(path)))
 }
 
-/** Why a modified file Godot loads reaches everything: a new uid or class_name. */
+/**
+ * Why a modified file Godot loads reaches everything: a new uid or class_name.
+ * @param set - The change set.
+ * @param pathChange - The path change.
+ * @param pathChange.path - The path.
+ * @param pathChange.difference - The difference.
+ * @returns Why a modified file Godot loads reaches everything.
+ */
 function renameReason(set: ChangeSet, { path, difference }: PathChange): string | undefined {
   if (difference !== 'modified') return undefined
   if (path.endsWith('.uid')) return `${path} gives a new uid`
@@ -163,7 +211,14 @@ function renameReason(set: ChangeSet, { path, difference }: PathChange): string 
     : undefined
 }
 
-/** Why one change reaches everything, if it does. */
+/**
+ * Why one change reaches everything, if it does.
+ * @param ws - The checkout.
+ * @param set - The change set.
+ * @param change - The change.
+ * @param memo - Each folder's answer, cached.
+ * @returns Why one change reaches everything, if it does.
+ */
 function everythingReason(
   ws: Workspace,
   set: ChangeSet,
@@ -184,7 +239,12 @@ function everythingReason(
   )
 }
 
-/** Whether a merge is being committed in the checkout the set lists. */
+/**
+ * Whether a merge is being committed in the checkout the set lists.
+ * @param ws - The checkout.
+ * @param set - The change set.
+ * @returns Whether a merge is being committed in the checkout the set lists.
+ */
 const merging = (ws: Workspace, set: ChangeSet) =>
   set.merging.length > 0 || (set.source.kind !== 'between' && concludingMerge(ws))
 
@@ -202,6 +262,10 @@ const merging = (ws: Workspace, set: ChangeSet) =>
  * nothing. A stale static reference still fails the gate's link and load checks, and a path built
  * at run time (a DirAccess scan, a load() of a built string) is caught by the full set at landing.
  * Where the before side's text is unknown (a mark), it reaches everything.
+ * @param ws - The checkout.
+ * @param set - The change set.
+ * @returns What the change set's files reach, judged without asking whether a merge is being
+ *   committed.
  */
 export function reachOfFiles(ws: Workspace, set: ChangeSet): Reach {
   if (set.emptyReason !== undefined) return { kind: 'empty', reason: set.emptyReason, set }
@@ -247,6 +311,9 @@ export function reachOfFiles(ws: Workspace, set: ChangeSet): Reach {
 /**
  * What the change set reaches: everything for a merge being committed, whose incoming side the
  * set's files don't settle, else what its files reach (reachOfFiles).
+ * @param ws - The checkout.
+ * @param set - The change set.
+ * @returns What the change set reaches.
  */
 export function reachOf(ws: Workspace, set: ChangeSet): Reach {
   return set.emptyReason === undefined && merging(ws, set)

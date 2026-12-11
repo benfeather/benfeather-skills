@@ -23,7 +23,10 @@ const project = (files: Readonly<Record<string, string>> = {}) =>
     cleanup.push(close)
   }, files)
 
-/** Puts the registry's data directory variable back as it was, deleted when it was unset. */
+/**
+ * Puts the registry's data directory variable back as it was, deleted when it was unset.
+ * @param value - The value.
+ */
 function restoreDataHome(value: string | undefined): void {
   if (value === undefined) delete ownEnv()['XDG_DATA_HOME']
   else ownEnv()['XDG_DATA_HOME'] = value

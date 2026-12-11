@@ -121,7 +121,11 @@ const session = {
   DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/user/1000/bus',
 }
 
-/** The user's session, with a stand-in sway that serves as `serve` says on PATH. */
+/**
+ * The user's session, with a stand-in sway that serves as `serve` says on PATH.
+ * @param serve - The serve.
+ * @returns The user's session, with a stand-in sway that serves as `serve` says on PATH.
+ */
 function swaySession(serve: string): Record<string, string | undefined> {
   return { ...standIn(sway(serve), 'sway'), ...session }
 }

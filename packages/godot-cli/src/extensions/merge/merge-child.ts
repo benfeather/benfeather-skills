@@ -72,6 +72,8 @@ export type ChildStep = Readonly<{
 /**
  * This godot-cli's command line, which merge runs in a worktree; GODOT_CLI_SELF replaces it, as
  * tests do with a fake gate.
+ * @param ctx - The operation's context.
+ * @returns This godot-cli's command line, which merge runs in a worktree.
  */
 function selfCommand(ctx: Context): string[] {
   const replaced = ctx.env['GODOT_CLI_SELF']
@@ -80,7 +82,11 @@ function selfCommand(ctx: Context): string[] {
     : [replaced]
 }
 
-/** The result a line of output holds, if it holds one. */
+/**
+ * The result a line of output holds, if it holds one.
+ * @param line - The line.
+ * @returns The result a line of output holds, if it holds one.
+ */
 function parsedResult(line: string) {
   if (!line.startsWith('{')) return null
   try {
@@ -92,7 +98,12 @@ function parsedResult(line: string) {
   }
 }
 
-/** The run's own result, decoded: the last line of its output that parses as one. */
+/**
+ * The run's own result, decoded: the last line of its output that parses as one.
+ * @param output - The output.
+ * @param parse - The parse.
+ * @returns The run's own result, decoded.
+ */
 function decoded<T>(output: string, parse: ChildCall<T>['parse']): ChildRun<T>['result'] {
   const reported = output
     .trimEnd()
@@ -110,6 +121,9 @@ function decoded<T>(output: string, parse: ChildCall<T>['parse']): ChildRun<T>['
 /**
  * Runs godot-cli with the call's args in its worktree, on the call's tree as pinned sources, its
  * output in the merge job's log.
+ * @param ctx - The operation's context.
+ * @param call - The call.
+ * @returns What it gives.
  */
 export async function runChild<T>(ctx: Context, call: ChildCall<T>): Promise<ChildRun<T>> {
   const job = jobOf(ctx)
@@ -132,7 +146,13 @@ export async function runChild<T>(ctx: Context, call: ChildCall<T>): Promise<Chi
   }
 }
 
-/** The failure of a run that reported its own error. */
+/**
+ * The failure of a run that reported its own error.
+ * @param run - The run.
+ * @param step - The step.
+ * @param error - The error.
+ * @returns The failure of a run that reported its own error.
+ */
 function reportedFailure(run: ChildRun<unknown>, step: ChildStep, error: ChildError): ToolError {
   const where = `${step.branch} in ${step.worktree}`
   const base = { worktree: step.worktree, log: run.log, details: error.details }
@@ -161,6 +181,9 @@ function reportedFailure(run: ChildRun<unknown>, step: ChildStep, error: ChildEr
 /**
  * The pass of a run that passed.
  *
+ * @param run - The run.
+ * @param step - The step.
+ * @returns The pass of a run that passed.
  * @throws ToolError for any other: PROCESS_TIMEOUT or PROCESS_KILLED (retryable, state gate-busy)
  *   for one merge's wait or a signal ended, which gave no verdict; the run's own code, details and
  *   `retryable` for one that reported an error, state gate-busy when it gave up on the machine

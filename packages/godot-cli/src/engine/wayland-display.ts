@@ -45,7 +45,10 @@ function withoutSession(env: Environment): Environment {
   return { ...env, ...Object.fromEntries(sessionVariables.map((name) => [name, undefined])) }
 }
 
-/** Fails, saying where it comes from, when sway, the private Wayland display, isn't on PATH. */
+/**
+ * Fails, saying where it comes from, when sway, the private Wayland display, isn't on PATH.
+ * @param env - The environment it runs under.
+ */
 function requireSway(env: Environment): void {
   if (onPath('sway', env) === null)
     throw new ToolError(
@@ -62,6 +65,9 @@ function requireSway(env: Environment): void {
  * there, and Godot the session bus and audio server. Software draws with sway's pixman renderer,
  * touching no card; gpu with its GLES one, which gives Godot's Vulkan the dmabuf presentation a GPU
  * driver needs.
+ * @param render - The render.
+ * @param env - The environment it runs under.
+ * @returns A private Wayland display.
  */
 export function swayServer(render: Exclude<Render, 'headless'>, env: Environment): DisplayServer {
   requireSway(env)
@@ -89,7 +95,11 @@ export function swayServer(render: Exclude<Render, 'headless'>, env: Environment
   }
 }
 
-/** The Godot arguments that open its window on `display`: Godot tries X11 first unless told. */
+/**
+ * The Godot arguments that open its window on `display`: Godot tries X11 first unless told.
+ * @param display - The display.
+ * @returns The Godot arguments that open its window on `display`.
+ */
 export function displayDriverArgs(display: Display | undefined): string[] {
   return display === 'wayland' ? ['--display-driver', 'wayland'] : []
 }

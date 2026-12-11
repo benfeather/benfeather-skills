@@ -116,12 +116,19 @@ it("a commit's gate stops, cancelling its job, when the commit that ran it dies"
   }
 })
 
-/** Kills the process unless it is unset or gone. */
+/**
+ * Kills the process unless it is unset or gone.
+ * @param pid - The process ID.
+ */
 function killIfAlive(pid: number): void {
   if (pid > 0 && alive(pid)) process.kill(pid, 'SIGKILL')
 }
 
-/** Resolves once `done` holds, polling; rejects after `timeoutMs`. */
+/**
+ * Resolves once `done` holds, polling; rejects after `timeoutMs`.
+ * @param done - Whether it is done.
+ * @param timeoutMs - The timeout ms.
+ */
 async function until(done: () => boolean, timeoutMs = 15_000): Promise<void> {
   const deadline = Date.now() + timeoutMs
   while (!done()) {

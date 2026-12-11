@@ -7,6 +7,9 @@ import { uncommittedFiles } from './uncommitted.ts'
  * check, or a hook it ran, may commit or write files): only then is their verdict on the commit
  * merge pushes.
  *
+ * @param root - The root folder.
+ * @param commit - The commit.
+ * @param step - The step.
  * @throws ToolError HEAD_MOVED when HEAD is another commit, UNCOMMITTED_CHANGES (details.files)
  *   when it holds staged or unstaged changes or untracked files git doesn't ignore.
  */

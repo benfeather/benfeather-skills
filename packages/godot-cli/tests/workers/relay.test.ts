@@ -23,7 +23,12 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-/** Runs one relay session of `calls` (after discovering `groups`), with `env` set; its report. */
+/**
+ * Runs one relay session of `calls` (after discovering `groups`), with `env` set; its report.
+ * @param calls - The calls.
+ * @param extra - The extra.
+ * @returns What it gives.
+ */
 async function session(
   calls: readonly string[],
   extra: Readonly<{ groups?: string[]; list?: boolean; env?: Record<string, string> }> = {},

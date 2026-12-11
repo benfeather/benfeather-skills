@@ -33,7 +33,12 @@ afterEach(() => {
   cleanProjects()
 })
 
-/** The check on the project at root, for the calls given. */
+/**
+ * The check on the project at root, for the calls given.
+ * @param root - The root folder.
+ * @param tools - The tools.
+ * @returns The check on the project at root, for the calls given.
+ */
 const check = (root: string, tools: readonly ProbeCall[] = [clearCall]) =>
   requireEditorExtension({ ws: { root } } as unknown as Context, tools)
 

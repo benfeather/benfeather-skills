@@ -21,7 +21,11 @@ afterEach(() => {
   for (const f of fixtures.splice(0)) f.close()
 })
 
-/** A failed verify's result over `steps`, as requireSteps refuses them, in job-1. */
+/**
+ * A failed verify's result over `steps`, as requireSteps refuses them, in job-1.
+ * @param steps - The steps.
+ * @returns A failed verify's result over `steps`, as requireSteps refuses them, in job-1.
+ */
 function failure(steps: readonly Readonly<StepResult>[]): Result {
   try {
     requireSteps(steps, 'VERIFY_FAILED')

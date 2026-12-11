@@ -12,6 +12,8 @@ import { fromShell, shellNote } from '../core/shell-path.ts'
 /**
  * The project's user:// folder, where its runs save user data (a scenario's shots, given no --out):
  * Godot's app_userdata folder for the project's config/name.
+ * @param ctx - The operation's context.
+ * @returns The project's user:// folder, where its runs save user data.
  */
 function userFolder(ctx: Context): string {
   const settings = join(ctx.ws.root, 'project.godot')
@@ -27,7 +29,13 @@ function userFolder(ctx: Context): string {
 
 const within = (folder: string, path: string) => path.startsWith(folder + sep)
 
-/** An existing image by user:// path or absolute path in the project's user:// folder, else null. */
+/**
+ * An existing image by user:// path or absolute path in the project's user:// folder, else null.
+ * @param ctx - The operation's context.
+ * @param path - The path.
+ * @returns An existing image by user:// path or absolute path in the project's user:// folder, else
+ *   null.
+ */
 function userImage(ctx: Context, path: string): string | null {
   const folder = userFolder(ctx)
   const user = path.startsWith('user://')
@@ -47,13 +55,22 @@ function userImage(ctx: Context, path: string): string | null {
 /**
  * Rethrows a PATH_OUTSIDE_WORKSPACE refusal, which names the roots it was checked against, with the
  * path as the shell gave it and anywhere else it was looked for.
+ * @param ctx - The operation's context.
+ * @param error - The error.
+ * @param path - The path.
+ * @param also - The also.
  */
 function refused(ctx: Context, error: unknown, path: string, also: string): never {
   if (!(error instanceof ToolError) || error.code !== 'PATH_OUTSIDE_WORKSPACE') throw error
   throw new ToolError(error.code, `${error.message}${shellNote(ctx.ws, path)}${also}`)
 }
 
-/** An image's file: in the project's user:// folder, or where readablePath reads. */
+/**
+ * An image's file: in the project's user:// folder, or where readablePath reads.
+ * @param ctx - The operation's context.
+ * @param path - The path.
+ * @returns An image's file.
+ */
 function imageSource(ctx: Context, path: string): string {
   const given = fromShell(ctx.ws, path)
   const user = userImage(ctx, given)
@@ -70,6 +87,9 @@ function imageSource(ctx: Context, path: string): string {
  * may lie in the project's user:// folder or where readablePath reads: this checkout or, from a
  * worktree, the main checkout or one holding it. A relative path is taken from the shell's
  * directory.
+ * @param ctx - The operation's context.
+ * @param argument - The argument.
+ * @returns An image argument's file and its tile label.
  */
 export function imageArgument(ctx: Context, argument: string): { source: string; label: string } {
   const find = (path: string) => {

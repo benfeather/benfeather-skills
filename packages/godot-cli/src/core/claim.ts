@@ -34,6 +34,9 @@ type Owner = LockOwner
 /**
  * A waiter's place in line for a lease: a file in `<lease>.queue/` named for when it joined, so the
  * lease goes to its waiters in the order they asked, not to whichever polls first.
+ * @param directory - The directory.
+ * @param owner - The owner.
+ * @returns A waiter's place in line for a lease.
  */
 function ticketFor(directory: string, owner: Owner): string {
   return join(`${directory}.queue`, `${String(Date.now()).padStart(15, '0')}-${owner.token}.json`)
@@ -43,6 +46,9 @@ function ticketFor(directory: string, owner: Owner): string {
  * Whether a ticket is first in line (for no ticket, whether the line is empty), dropping the
  * tickets of waiters that died waiting (holderGone, by the ticket's own heartbeat), and the watches
  * of tickets gone from the line.
+ * @param line - The line.
+ * @param ticket - The ticket.
+ * @returns Whether a ticket is first in line.
  */
 function isFirstInLine(line: string, ticket: string | undefined): boolean {
   if (!existsSync(line)) return true
@@ -93,6 +99,8 @@ const takeBackWaitMs = 30 * 60_000
  * What this process runs inside, as its parent handed it down (ENGINE_RUNTIME_ADMISSION): whether that
  * admission holds the lease at `directory` (its checkout's), and whether it holds engine slots or
  * memory, which wait for nothing.
+ * @param directory - The directory.
+ * @returns What this process runs inside, as its parent handed it down.
  */
 function inherited(directory: string): { handedOver: boolean; inClaim: boolean } {
   const enclosing = enclosingAdmission({ env: ownEnv(), machine: localMachine() })
@@ -107,6 +115,11 @@ function inherited(directory: string): { handedOver: boolean; inClaim: boolean }
  * starts) is taken as handed over, and never let go. Inside an engine's memory claim, which waits
  * for nothing, it takes a free lease with nobody in line or fails RESOURCE_BUSY at once, joining no
  * queue, so a claim never waits on a lease.
+ * @param directory - The directory.
+ * @param command - The command.
+ * @param signal - Cancels it.
+ * @param waitMs - The wait ms.
+ * @returns The held lease.
  */
 export async function claim(
   directory: string,
@@ -169,6 +182,10 @@ export async function claim(
  * unbeaten, as a stalled holder's can), or its beat fails for as long: aborts the lease's `lost`
  * signal with LEASE_LOST, naming the taker, so its run stops and two runs never share the
  * checkout.
+ * @param directory - The directory.
+ * @param owner - The owner.
+ * @param lease - The lease.
+ * @returns What a holder does when a waiter that judged it dead takes its lease.
  */
 function lost(directory: string, owner: Owner, lease: AbortController): () => void {
   return () => {
@@ -192,6 +209,10 @@ function lost(directory: string, owner: Owner, lease: AbortController): () => vo
 /**
  * Waits in line at `place` for the lease, leaving the line however it ends; inside a memory claim,
  * takes no place in line and tries once.
+ * @param directory - The directory.
+ * @param owner - The owner.
+ * @param place - The place.
+ * @param options - Its options.
  */
 async function queueAt(
   directory: string,
@@ -214,6 +235,13 @@ async function queueAt(
 /**
  * Why a launch could not take the lease: inside a memory claim, at once; otherwise once its wait
  * ran out, naming the holder.
+ * @param owner - The owner.
+ * @param directory - The directory.
+ * @param current - The current.
+ * @param options - Its options.
+ * @param options.waitMs - The wait ms.
+ * @param options.inClaim - The in claim.
+ * @returns Why a launch could not take the lease.
  */
 function refusal(
   owner: Owner,
@@ -239,6 +267,12 @@ function refusal(
 /**
  * The checkout lease refused, retryable: `why`, then `instead`, naming its holder `current` (with
  * its owner's fields, which readers before admission read).
+ * @param options - Its options.
+ * @param options.current - The current.
+ * @param options.directory - The directory.
+ * @param why - Why.
+ * @param instead - The instead.
+ * @returns The checkout lease refused, retryable.
  */
 function busy(
   { current, directory }: Readonly<{ current: Owner | undefined; directory: string }>,
@@ -267,6 +301,11 @@ type WaitOptions = Readonly<{
  * Takes the lease for `owner` when `ticket` is first in line and the lease is free, a stale
  * holder's recovered first and the lease tried again at once. A recovery another waiter holds
  * leaves it as it is, so a wait still ends at its deadline.
+ * @param directory - The directory.
+ * @param owner - The owner.
+ * @param ticket - The ticket.
+ * @param onLost - The on lost.
+ * @returns Whether it does.
  */
 function takeTurn(
   directory: string,
@@ -286,6 +325,15 @@ function takeTurn(
 /**
  * Takes the lease for `owner` once the ticket is first in line and the lease is free, within waitMs
  * (Infinity for a job queued to wait its turn).
+ * @param directory - The directory.
+ * @param owner - The owner.
+ * @param ticket - The ticket.
+ * @param waitOptions - The wait options.
+ * @param waitOptions.waitMs - The wait ms.
+ * @param waitOptions.signal - Cancels it.
+ * @param waitOptions.meanwhile - The meanwhile.
+ * @param waitOptions.onLost - The on lost.
+ * @param waitOptions.inClaim - The in claim.
  */
 async function waitInLine(
   directory: string,

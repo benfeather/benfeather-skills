@@ -27,7 +27,10 @@ afterEach(() => {
 const asset = { source: 'model.glb', ext: 'scn', bytes: 'model', cached: 'model' }
 const entry = `${importBase(asset.source)}.md5`
 
-/** A committed asset, its ignored import cache, and a fresh linked worktree. */
+/**
+ * A committed asset, its ignored import cache, and a fresh linked worktree.
+ * @returns A committed asset, its ignored import cache, and a fresh linked worktree.
+ */
 function worktrees() {
   const files = importedAssets([asset])
   const donor = fixture({

@@ -59,7 +59,11 @@ export interface Context {
    */
   readonly admission?: Admission
 }
-/** The context's job, for an operation defined with `job: true`; fails when it runs without one. */
+/**
+ * The context's job, for an operation defined with `job: true`; fails when it runs without one.
+ * @param ctx - The operation's context.
+ * @returns The context's job, for an operation defined with `job: true`.
+ */
 export function jobOf(ctx: Readonly<Pick<Context, 'job'>>): Job {
   if (ctx.job === undefined) throw new ToolError('INTERNAL_ERROR', 'This operation requires a job.')
   return ctx.job
@@ -93,7 +97,10 @@ export interface Operation {
 }
 export const operations = new Map<string, Operation>()
 
-/** The operations an extension can register during this invocation. */
+/**
+ * The operations an extension can register during this invocation.
+ * @returns The operations an extension can register during this invocation.
+ */
 export const operationRegistry = (): Map<string, Operation> =>
   stagedExtensionScope.getStore()?.operations ?? operations
 
@@ -171,11 +178,19 @@ export function define<S extends z.ZodRawShape, R>(options: Definition<S, R>): v
  * it is an argument or unknown-operation error: `godot-cli sweep` meant for a project's `animation
  * sweep`. Call it only where the caller's name isn't the operation's own (an unknown name), so a
  * bad value under the right name doesn't read as a wrong name.
+ * @param error - The error.
+ * @param name - The name.
+ * @returns What it gives.
  */
 export const withOperationHint = (error: unknown, name: string): unknown =>
   withNameHint(error, name, operations.keys())
 
-/** The operation `name` names and its parsed input, or why there is none. */
+/**
+ * The operation `name` names and its parsed input, or why there is none.
+ * @param name - The name.
+ * @param input - The input.
+ * @returns The operation `name` names and its parsed input, or why there is none.
+ */
 function resolveOperation(
   name: string,
   input: unknown,
@@ -187,6 +202,11 @@ function resolveOperation(
 /**
  * The job's record, written before it waits for the checkout lease, so job start returns its ID at
  * once and job list, job wait and job cancel find it while it is queued.
+ * @param ws - The checkout.
+ * @param operation - The operation.
+ * @param data - The data.
+ * @param staged - Whether it is staged.
+ * @returns The job's record, written before it waits for the checkout lease.
  */
 function recordJob(ws: Workspace, operation: Operation, data: unknown, staged: boolean): Job {
   const job = startJob(ws, operation.name, data, {
@@ -198,7 +218,13 @@ function recordJob(ws: Workspace, operation: Operation, data: unknown, staged: b
   return job
 }
 
-/** Checks room and records the job before it waits for the operation's lease. */
+/**
+ * Checks room and records the job before it waits for the operation's lease.
+ * @param ws - The checkout.
+ * @param resolved - The resolved.
+ * @param staged - Whether it is staged.
+ * @returns The job, or none.
+ */
 function prepareJob(
   ws: Workspace,
   resolved: Readonly<ReturnType<typeof resolveOperation>>,
@@ -210,7 +236,14 @@ function prepareJob(
   return operation.job ? recordJob(ws, operation, data, staged) : undefined
 }
 
-/** The result of `name`, recorded in its job when it ran as one. */
+/**
+ * The result of `name`, recorded in its job when it ran as one.
+ * @param name - The name.
+ * @param job - The job.
+ * @param outcome - The outcome.
+ * @param signal - Cancels it.
+ * @returns The result of `name`, recorded in its job when it ran as one.
+ */
 function settle(
   name: string,
   job: Job | undefined,
@@ -233,6 +266,9 @@ function settle(
  * What a run failed with: the loss of its lease (LEASE_LOST) when it lost it, else `error`. The
  * loss keeps the details of the error its handler threw (what a scenario run selected, say), over
  * the taker's fields where they share a name.
+ * @param error - The error.
+ * @param checkout - The checkout.
+ * @returns What a run failed with.
  */
 function failureOf(error: unknown, checkout: HeldLease | undefined): unknown {
   if (checkout?.lost.aborted !== true) return error

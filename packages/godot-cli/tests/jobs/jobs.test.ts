@@ -39,12 +39,20 @@ async function until<T>(probe: () => T | undefined | false, ms = 15_000): Promis
 }
 const pids = (path: string) =>
   existsSync(path) ? readFileSync(path, 'utf8').split('\n').filter(Boolean).map(Number) : []
-/** The PIDs a fixture has written so far, or false before it has written any. */
+/**
+ * The PIDs a fixture has written so far, or false before it has written any.
+ * @param path - The path.
+ * @returns The PIDs a fixture has written so far, or false before it has written any.
+ */
 function startedPids(path: string): number[] | false {
   const found = pids(path)
   return found.length > 0 && found
 }
-/** The ID of the job a worker has marked, once it has. */
+/**
+ * The ID of the job a worker has marked, once it has.
+ * @param marker - The marker.
+ * @returns The ID of the job a worker has marked, once it has.
+ */
 async function markedJobId(marker: string): Promise<string> {
   const job = await until(() => existsSync(marker) && readJson<{ jobId: string }>(marker))
   return job.jobId

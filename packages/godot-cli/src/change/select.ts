@@ -35,7 +35,12 @@ export interface Selection<T> {
   readonly reach: Reach
 }
 
-/** Why a reach of nothing selects nothing, in the flags' own words for an empty --changed. */
+/**
+ * Why a reach of nothing selects nothing, in the flags' own words for an empty --changed.
+ * @param ctx - The operation's context.
+ * @param reach - The reach.
+ * @returns Why a reach of nothing selects nothing, in the flags' own words for an empty.
+ */
 export function nothingReason(
   ctx: Context,
   reach: Extract<Reach, { readonly kind: 'empty' }>,
@@ -49,6 +54,10 @@ export function nothingReason(
 /**
  * The changed paths that select the targets' candidates: those Godot loads, or every one kept and
  * each deleted one Godot loads (one a kept file named).
+ * @param scope - The scope.
+ * @param scope.reach - The reach.
+ * @param targets - The targets.
+ * @returns The changed paths that select the targets' candidates.
  */
 function askedPaths<T>({ reach }: Scope, targets: Targets<T>): string[] {
   const loaded = reach.kind === 'paths' ? reach.loaded : []
@@ -64,6 +73,11 @@ function askedPaths<T>({ reach }: Scope, targets: Targets<T>): string[] {
 /**
  * The candidates one of the paths picks, and why the rest aren't picked: worded by selection, as a
  * path picks a check by its coverage or manifest entry as well as by what it loads.
+ * @param scope - The scope.
+ * @param targets - The targets.
+ * @param every - The every.
+ * @param paths - The paths.
+ * @returns The candidates one of the paths picks, and why the rest aren't picked.
  */
 function byPaths<T>(
   scope: Scope,
@@ -84,7 +98,12 @@ function byPaths<T>(
   return { names, reason }
 }
 
-/** What a reach selects among the targets' candidates, with its reason and line. */
+/**
+ * What a reach selects among the targets' candidates, with its reason and line.
+ * @param scope - The scope.
+ * @param targets - The targets.
+ * @returns What a reach selects among the targets' candidates, with its reason and line.
+ */
 function selectionOf<T>(scope: Scope, targets: Targets<T>): Selection<T> {
   const { reach } = scope
   const every = targets.candidates(scope)
@@ -109,6 +128,10 @@ function selectionOf<T>(scope: Scope, targets: Targets<T>): Selection<T> {
  * those reading a path it loads, or none, with why. Undefined when neither --changed nor --since
  * was given.
  *
+ * @param ctx - The operation's context.
+ * @param input - The input.
+ * @param targets - The targets.
+ * @returns The targets the change the flags name selects.
  * @throws ToolError INVALID_ARGUMENT for both flags or a ref naming no commit, NOT_A_CHECKOUT or
  *   GIT_FAILED when git can't list the change.
  */
@@ -127,6 +150,11 @@ export function selectByChange<T>(
  * SelectByChange for an operation that also takes names: names given beside a change flag are
  * refused, `what` saying what they are ("files", "scenario names").
  *
+ * @param ctx - The operation's context.
+ * @param input - The input.
+ * @param names - The names.
+ * @param targets - The targets.
+ * @returns What it gives, or none.
  * @throws ToolError INVALID_ARGUMENT for names beside a flag, else as selectByChange does.
  */
 export function selectBesideNames<T>(

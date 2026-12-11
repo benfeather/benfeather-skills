@@ -45,6 +45,7 @@ const bunLockfiles = ['bun.lock', 'bun.lockb'] as const
  * Installs the project's own Bun packages, as its lockfile pins them, so its tool checks find their
  * tools; nothing without a Bun lockfile. On a checkout already installed it is a quick no-op.
  *
+ * @param ctx - The operation's context.
  * @returns The lockfile it installed from, or why it installed nothing
  */
 export async function installPackages(

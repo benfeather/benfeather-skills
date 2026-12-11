@@ -48,6 +48,11 @@ export type OpenedEditor =
 /**
  * Opens the editor and returns once it has registered and answered a call, as start and restart
  * both do; an editor already open is returned as it is.
+ * @param ctx - The operation's context.
+ * @param closed - The closed.
+ * @param display - The display.
+ * @param deadline - The deadline.
+ * @returns The opened editor.
  */
 export async function openEditor(
   ctx: Context,
@@ -91,7 +96,13 @@ export async function editorRestart(
   return { closed, ...opened, seconds: Math.round((Date.now() - started) / 100) / 10 }
 }
 
-/** Has the open editor rescan after files changed on disk, then waits for its class cache. */
+/**
+ * Has the open editor rescan after files changed on disk, then waits for its class cache.
+ * @param ctx - The operation's context.
+ * @param paths - The paths.
+ * @param classWaitMs - The class wait ms.
+ * @returns What it gives.
+ */
 export async function refreshEditor(
   ctx: Context,
   paths: readonly string[],
@@ -130,7 +141,12 @@ export async function refreshEditor(
   }
 }
 
-/** Waits until the editor's class cache is current, or fails CLASS_CACHE_INCOMPLETE saying how. */
+/**
+ * Waits until the editor's class cache is current, or fails CLASS_CACHE_INCOMPLETE saying how.
+ * @param ctx - The operation's context.
+ * @param classWaitMs - The class wait ms.
+ * @param next - The next.
+ */
 async function waitForClassCache(ctx: Context, classWaitMs: number, next: string): Promise<void> {
   const deadline = Date.now() + classWaitMs
   let drift = classCacheDrift(ctx.ws)
@@ -155,6 +171,9 @@ async function waitForClassCache(ctx: Context, classWaitMs: number, next: string
 /**
  * Has the open editor rescan everything, as refreshEditor does; when that leaves only classes whose scripts
  * are gone, which a rescan never drops, restarts the editor and waits for its cache again.
+ * @param ctx - The operation's context.
+ * @param classWaitMs - The class wait ms.
+ * @returns What it gives.
  */
 export async function refreshOrRestartEditor(
   ctx: Context,

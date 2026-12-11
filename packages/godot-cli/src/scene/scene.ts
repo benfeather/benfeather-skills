@@ -64,19 +64,31 @@ const inspectOutcome = z.object({
   connections: z.array(inspectedConnection),
 })
 
-/** 0 for the root ("."), 1 for "./Child", and so on. */
+/**
+ * 0 for the root ("."), 1 for "./Child", and so on.
+ * @param path - The path.
+ * @returns The number.
+ */
 export function nodeDepth(path: string): number {
   const bare = path.replace(/^\.\//u, '')
   return bare === '.' || bare === '' ? 0 : bare.split('/').length
 }
 
-/** `<- scene` for an instanced scene, marked when it is a placeholder; nothing for any other node. */
+/**
+ * `<- scene` for an instanced scene, marked when it is a placeholder; nothing for any other node.
+ * @param node - The node.
+ * @returns The texts.
+ */
 function instancePart(node: InspectedNode): string[] {
   if (node.instance === '') return []
   return [`<- ${node.instance}${node.placeholder ? ' (placeholder)' : ''}`]
 }
 
-/** A node's line: % for a unique name, its name, (type), its script, instanced scene and groups. */
+/**
+ * A node's line: % for a unique name, its name, (type), its script, instanced scene and groups.
+ * @param node - The node.
+ * @returns A node's line.
+ */
 function nodeLine(node: InspectedNode): string {
   return [
     `${node.unique ? '%' : ''}${node.name}`,
@@ -87,7 +99,13 @@ function nodeLine(node: InspectedNode): string {
   ].join(' ')
 }
 
-/** A node's line indented by its depth, then its stored props when asked. */
+/**
+ * A node's line indented by its depth, then its stored props when asked.
+ * @param node - The node.
+ * @param depth - The depth.
+ * @param props - Whether props.
+ * @returns A node's line indented by its depth, then its stored props when asked.
+ */
 function nodeLines(node: InspectedNode, depth: number, props: boolean): string[] {
   const indent = '  '.repeat(depth)
   const own = indent + nodeLine(node)
@@ -95,7 +113,13 @@ function nodeLines(node: InspectedNode, depth: number, props: boolean): string[]
   return [own, ...node.props.map(([name, value]) => `${indent}    ${name} = ${value}`)]
 }
 
-/** One line per node down to maxDepth, indented by depth, with its stored props when asked. */
+/**
+ * One line per node down to maxDepth, indented by depth, with its stored props when asked.
+ * @param nodes - The nodes.
+ * @param maxDepth - The max depth.
+ * @param props - Whether props.
+ * @returns One line per node down to maxDepth, indented by depth, with its stored props when asked.
+ */
 export function sceneTree(
   nodes: readonly InspectedNode[],
   maxDepth: number | undefined,
@@ -110,7 +134,11 @@ export function sceneTree(
     : lines
 }
 
-/** `Source.signal -> Target.method`, with binds, unbinds and flags other than CONNECT_PERSIST. */
+/**
+ * `Source.signal -> Target.method`, with binds, unbinds and flags other than CONNECT_PERSIST.
+ * @param found - What was found.
+ * @returns The text.
+ */
 export function describeConnection(found: InspectedConnection): string {
   const extras: string[] = []
   if (found.binds > 0) extras.push(`binds ${found.binds}`)
@@ -197,7 +225,11 @@ export type Shot = Readonly<z.infer<typeof shotSchema>>
 /** What gd/stage.gd writes of its shots: none when it failed before taking any. */
 const shotsOutcome = z.object({ shots: z.array(shotSchema).default([]) })
 
-/** A shot's line: its PNG, size and luminance, or its error. */
+/**
+ * A shot's line: its PNG, size and luminance, or its error.
+ * @param shot - The shot.
+ * @returns A shot's line.
+ */
 function describeShot(shot: Shot): string {
   if (shot.error !== undefined) return `${shot.label}: ERROR ${shot.error}`
   const [width, height] = shot.size ?? [0, 0]
@@ -216,15 +248,27 @@ export interface ShotData {
   readonly warning?: string
 }
 
-/** The shots the runner reports, saved or not. */
+/**
+ * The shots the runner reports, saved or not.
+ * @param staged - The staged tree.
+ * @returns The shots the runner reports, saved or not.
+ */
 const shotsOf = (staged: Staged): readonly Shot[] =>
   outcomeOf(staged, shotsOutcome, 'stage.gd').shots
 
-/** The shots that saved a PNG. */
+/**
+ * The shots that saved a PNG.
+ * @param shots - The shots.
+ * @returns The shots that saved a PNG.
+ */
 const savedShots = (shots: readonly Shot[]): SavedShot[] =>
   shots.flatMap((shot) => (shot.path === undefined ? [] : [{ ...shot, path: shot.path }]))
 
-/** Fails with SCENE_SHOT_FAILED when the run failed, or logged errors not allowed, or shot nothing. */
+/**
+ * Fails with SCENE_SHOT_FAILED when the run failed, or logged errors not allowed, or shot nothing.
+ * @param staged - The staged tree.
+ * @param shots - The shots.
+ */
 function requireShots(staged: Staged, shots: readonly Shot[]): void {
   requireStage(staged, 'SCENE_SHOT_FAILED', 'scene shot')
   if (shots.length === 0) throw new ToolError('SCENE_SHOT_FAILED', 'The runner saved no shots.')
@@ -233,6 +277,9 @@ function requireShots(staged: Staged, shots: readonly Shot[]): void {
 /**
  * The shot report: the renderer, the output folder, each shot's line and the sheet when one was
  * made, with a warning when any shot looks blank.
+ * @param staged - The staged tree.
+ * @param found - What was found.
+ * @returns The shot report.
  */
 export function shotData(
   staged: Staged,
@@ -321,7 +368,13 @@ define({
   },
 })
 
-/** Tiles the saved shots, labelled, into one PNG at `out`: a passed run saved every shot. */
+/**
+ * Tiles the saved shots, labelled, into one PNG at `out`: a passed run saved every shot.
+ * @param ctx - The operation's context.
+ * @param shots - The shots.
+ * @param sheet - The sheet.
+ * @returns The text.
+ */
 async function shotSheet(
   ctx: Context,
   shots: readonly SavedShot[],

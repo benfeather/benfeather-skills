@@ -26,13 +26,21 @@ it('installs the current shipped source with a checksum trailer', async () => {
   expect(readCopy(target.file)).toBe(stamp(shipped))
 })
 
-/** Puts a folder at the script path. */
+/**
+ * Puts a folder at the script path.
+ * @param file - The file.
+ * @returns The text.
+ */
 function blockScript(file: string): string {
   mkdirSync(file, { recursive: true })
   return file
 }
 
-/** Puts a file at the script's folder path. */
+/**
+ * Puts a file at the script's folder path.
+ * @param file - The file.
+ * @returns The text.
+ */
 function blockFolder(file: string): string {
   const folder = dirname(file)
   mkdirSync(dirname(folder), { recursive: true })

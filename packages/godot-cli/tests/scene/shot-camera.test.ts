@@ -18,12 +18,20 @@ type Camera = Readonly<{ name: string; x: Vector; y: Vector; z: Vector; referenc
 
 const north: Vector = [0, 0, -1]
 
-/** The largest difference between two vectors' components. */
+/**
+ * The largest difference between two vectors' components.
+ * @param a - The first.
+ * @param b - The second.
+ * @returns The largest difference between two vectors' components.
+ */
 function distance(a: Vector, b: Vector): number {
   return Math.max(...a.map((value, index) => Math.abs(value - (b[index] ?? 0))))
 }
 
-/** Each look's camera basis, as gd/shot_camera.gd gives it on the real engine. */
+/**
+ * Each look's camera basis, as gd/shot_camera.gd gives it on the real engine.
+ * @returns Each look's camera basis, as gd/shot_camera.gd gives it on the real engine.
+ */
 async function cameras(): Promise<ReadonlyMap<string, Camera>> {
   const f = fixtures({
     'project.godot': 'config_version=5\n',
@@ -38,12 +46,21 @@ async function cameras(): Promise<ReadonlyMap<string, Camera>> {
   return new Map(parsed.map((camera) => [camera.name, camera]))
 }
 
-/** The camera the probe gave for the named look. */
+/**
+ * The camera the probe gave for the named look.
+ * @param shots - The shots.
+ * @param name - The name.
+ * @returns The camera the probe gave for the named look.
+ */
 function camera(shots: ReadonlyMap<string, Camera>, name: string): Camera {
   return defined(shots.get(name))
 }
 
-/** How far each look off vertical rolls from Basis.looking_at(look, UP), by name. */
+/**
+ * How far each look off vertical rolls from Basis.looking_at(look, UP), by name.
+ * @param shots - The shots.
+ * @returns How far each look off vertical rolls from Basis.looking_at(look, UP), by name.
+ */
 function rollFromReference(shots: ReadonlyMap<string, Camera>): Record<string, number> {
   const leaning = [...shots.values()].filter((shot) => shot.reference !== undefined)
   return Object.fromEntries(

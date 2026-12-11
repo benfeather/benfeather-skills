@@ -13,11 +13,17 @@ await loadOperations()
 
 const setup = useFixtures()
 
-/** A GUT test file declaring `functions`. */
+/**
+ * A GUT test file declaring `functions`.
+ * @returns A GUT test file declaring `functions`.
+ */
 const testFile = (...functions: readonly string[]) =>
   `extends GutTest\n${functions.map((name) => `\nfunc ${name}():\n\tpass\n`).join('')}`
 
-/** A fixture of two test files with the logged stand-in engine as GODOT. */
+/**
+ * A fixture of two test files with the logged stand-in engine as GODOT.
+ * @returns A fixture of two test files with the logged stand-in engine as GODOT.
+ */
 function withTests() {
   const f = setup({
     'project.godot': '[application]\n',

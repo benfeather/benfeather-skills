@@ -80,7 +80,13 @@ export class Tally implements Checker {
     this.lines.push(`${status} ${name}${detail === '' ? '' : `: ${detail}`}`)
   }
 
-  /** Runs godot-cli ARGS --json in the fixture and checks its result against `want`. */
+  /**
+   * Runs godot-cli ARGS --json in the fixture and checks its result against `want`.
+   * @param name - The name.
+   * @param args - The arguments.
+   * @param want - The want.
+   * @returns The result, or none.
+   */
   expect<D>(name: string, args: readonly string[], want: Expectation<D>): Result | null {
     const output = this.#run(this.root, ['--json', ...args])
     const result = lastJson(output.stdout)
@@ -90,22 +96,36 @@ export class Tally implements Checker {
     return result
   }
 
-  /** The checks' verdict: nothing ran when every check was skipped. */
+  /**
+   * The checks' verdict: nothing ran when every check was skipped.
+   * @returns The checks' verdict.
+   */
   verdict(): Verdict {
     return verdictOf({ noun: 'check', cases: this.cases })
   }
 
-  /** The exit status: 0 when the checks passed, else 1. */
+  /**
+   * The exit status: 0 when the checks passed, else 1.
+   * @returns The exit status.
+   */
   status(): number {
     return this.verdict().outcome === 'passed' ? 0 : 1
   }
 
-  /** The report, as one JSON line or as text under the fixture's note. */
+  /**
+   * The report, as one JSON line or as text under the fixture's note.
+   * @param json - Whether json.
+   * @param fixture - The fixture.
+   * @returns The report, as one JSON line or as text under the fixture's note.
+   */
   report(json: boolean, fixture: string): string {
     return json ? this.json() : this.text(fixture)
   }
 
-  /** The verdict and each check, as one JSON line. */
+  /**
+   * The verdict and each check, as one JSON line.
+   * @returns The verdict and each check, as one JSON line.
+   */
   json(): string {
     const verdict = this.verdict()
     return JSON.stringify({
@@ -117,7 +137,11 @@ export class Tally implements Checker {
     })
   }
 
-  /** The verdict first, then the fixture's note, then each check, as text. */
+  /**
+   * The verdict first, then the fixture's note, then each check, as text.
+   * @param fixture - The fixture.
+   * @returns The verdict first, then the fixture's note, then each check, as text.
+   */
   text(fixture: string): string {
     const verdict = this.verdict()
     return [
@@ -128,7 +152,11 @@ export class Tally implements Checker {
   }
 }
 
-/** The output's last line as a result, or null when it is no JSON. */
+/**
+ * The output's last line as a result, or null when it is no JSON.
+ * @param stdout - The stdout.
+ * @returns The output's last line as a result, or null when it is no JSON.
+ */
 function lastJson(stdout: string): Result | null {
   try {
     const trimmed = stdout.trim()
@@ -139,7 +167,13 @@ function lastJson(stdout: string): Result | null {
   }
 }
 
-/** A failed check's command, and its error or output, indented under its verdict. */
+/**
+ * A failed check's command, and its error or output, indented under its verdict.
+ * @param args - The arguments.
+ * @param result - The result.
+ * @param output - The output.
+ * @returns A failed check's command, and its error or output, indented under its verdict.
+ */
 function failure(args: readonly string[], result: Result | null, output: Output): string[] {
   const shown = result?.error ? `${result.error.code}: ${result.error.message}` : output.stdout
   const lines = `${shown}\n${output.stderr}`.trim().split('\n').slice(0, 14)

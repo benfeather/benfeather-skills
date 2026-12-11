@@ -46,13 +46,25 @@ export type OutputRequest = Readonly<{
 
 const isFolder = (path: string) => statSync(path, { throwIfNoEntry: false })?.isDirectory() === true
 
-/** The path a file output asked as a folder writes: its default name inside. */
+/**
+ * The path a file output asked as a folder writes: its default name inside.
+ * @param full - The full path.
+ * @param asked - What was asked for.
+ * @param name - The name.
+ * @returns The path a file output asked as a folder writes.
+ */
 function fileIn(full: string, asked: string, name: string): string {
   const folder = /[\\/]$/u.test(asked) || isFolder(full) || extname(full) === ''
   return folder ? join(full, name) : full
 }
 
-/** How a refusal names the asked path: as given, and where a relative one was taken from. */
+/**
+ * How a refusal names the asked path: as given, and where a relative one was taken from.
+ * @param ws - The checkout.
+ * @param request - The request.
+ * @param asked - What was asked for.
+ * @returns How a refusal names the asked path.
+ */
 function said(ws: Workspace, request: OutputRequest, asked: string): string {
   if (request.relativeTo === 'shell') return `${asked}${shellNote(ws, asked)}`
   return isAbsolute(asked)
@@ -64,6 +76,8 @@ function said(ws: Workspace, request: OutputRequest, asked: string): string {
  * The checkouts an output may lie in: this one anywhere and, from a worktree, the .tmp of the main
  * checkout or of a checkout holding this one, where a coordinator's brief asks for sheets and
  * shots. The rest of those checkouts is theirs to change.
+ * @param ws - The checkout.
+ * @returns The checkouts an output may lie in.
  */
 function writableRoots(ws: Workspace) {
   const [here, ...others] = checkoutRoots(ws)
@@ -73,7 +87,12 @@ function writableRoots(ws: Workspace) {
   ]
 }
 
-/** Whether something is at the output already: a file, or a folder holding anything. */
+/**
+ * Whether something is at the output already: a file, or a folder holding anything.
+ * @param full - The full path.
+ * @param kind - The kind.
+ * @returns Whether something is at the output already.
+ */
 function occupied(full: string, kind: OutputRequest['kind']): boolean {
   if (!existsSync(full)) return false
   return kind === 'file' || readdirSync(full).length > 0
@@ -82,6 +101,9 @@ function occupied(full: string, kind: OutputRequest['kind']): boolean {
 /**
  * Whether an output lies under a .tmp/ folder of its checkout: one in this checkout's tree, or any
  * in another checkout, where the checkout rule lets it lie only under that checkout's .tmp.
+ * @param ws - The checkout.
+ * @param full - The full path.
+ * @returns Whether an output lies under a .tmp/ folder of its checkout.
  */
 function underTmp(ws: Workspace, full: string): boolean {
   const inHere = relative(ws.root, full)
@@ -91,6 +113,10 @@ function underTmp(ws: Workspace, full: string): boolean {
 /**
  * Refuses to write over an existing output unless the rule allows it: one a record owns may be
  * replaced, else one under a .tmp/ folder, else one the call passed --overwrite for.
+ * @param ws - The checkout.
+ * @param full - The full path.
+ * @param request - The request.
+ * @param named - What it is named.
  */
 function requireReplaceable(
   ws: Workspace,

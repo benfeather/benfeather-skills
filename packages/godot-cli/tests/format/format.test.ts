@@ -26,7 +26,12 @@ function setup(files: Readonly<Record<string, string>> = {}) {
   return f
 }
 
-/** Whether a comment line hangs under the marker's text, with no extra space after it. */
+/**
+ * Whether a comment line hangs under the marker's text, with no extra space after it.
+ * @param line - The line.
+ * @param hang - The hang.
+ * @returns Whether a comment line hangs under the marker's text, with no extra space after it.
+ */
 function hangsUnder(line: string, hang: string): boolean {
   return line.startsWith(`## ${hang}`) && line[3 + hang.length] !== ' '
 }
@@ -227,7 +232,12 @@ it('format refuses a file holding conflict markers, leaving every file as it was
   expect(defined(operations.get('format')).description).toContain('FORMAT_CONFLICTED')
 })
 
-/** A fixture whose GDScript formatter marks each file it formats, and whose check wants the mark. */
+/**
+ * A fixture whose GDScript formatter marks each file it formats, and whose check wants the mark.
+ * @param files - The files.
+ * @returns A fixture whose GDScript formatter marks each file it formats, and whose check wants the
+ *   mark.
+ */
 function markingFormatter(files: Readonly<Record<string, string>>) {
   const f = setup({
     ...files,

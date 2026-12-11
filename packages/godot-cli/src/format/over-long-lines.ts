@@ -12,6 +12,11 @@ export type OverLongLine = Readonly<{ path: string; line: number; columns: numbe
  * The lines of the scripts at `paths` that gdlint's max-line-length would fail, measured as it
  * measures them, or none when the project disables that check: what format leaves for the agent to
  * reshape by hand before the gate's lint step finds it.
+ * @param ws - The checkout.
+ * @param paths - The paths.
+ * @param lint - The lint.
+ * @returns The lines of the scripts at `paths` that gdlint's max-line-length would fail, measured
+ *   as it measures them.
  */
 export function overLongLines(
   ws: Workspace,

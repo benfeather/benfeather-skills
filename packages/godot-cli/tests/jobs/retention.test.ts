@@ -112,7 +112,16 @@ it('a removed checkout’s jobs are adopted by id, their paths moved and a runni
   expect(adoptJobs(setup().ws, into.ws)).toEqual([])
 })
 
-/** A finished job of `operation`, `days` old, holding `bytes` of log. */
+/**
+ * A finished job of `operation`, `days` old, holding `bytes` of log.
+ * @param ws - The checkout.
+ * @param operation - The operation.
+ * @param days - The days.
+ * @param options - Its options.
+ * @param options.bytes - The bytes.
+ * @param options.adoptedFrom - The adopted from.
+ * @returns A finished job of `operation`, `days` old, holding `bytes` of log.
+ */
 function aged(
   ws: Workspace,
   operation: string,
@@ -174,7 +183,11 @@ it('evidence copies under .tmp/evidence/ go once jobs.evidenceDays old; job prun
   expect(readdirSync(join(f.ws.root, '.tmp/evidence'))).toEqual(['fresh-sheet'])
 })
 
-/** A record's finish, dropped, as a record from before every job kept one. */
+/**
+ * A record's finish, dropped, as a record from before every job kept one.
+ * @param ws - The checkout.
+ * @param id - The ID.
+ */
 function unfinished(ws: Workspace, id: string): void {
   const path = join(ws.state, 'jobs', id, 'job.json')
   const record = JSON.parse(readFileSync(path, 'utf8')) as JobRecord

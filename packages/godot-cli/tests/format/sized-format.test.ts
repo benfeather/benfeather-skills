@@ -15,7 +15,14 @@ const setup = useFixtures()
 
 const constructor = 'extends Node\n\n\nfunc _init() -> void:\n\tpass\n'
 
-/** A checkout whose formatter is `body` as bin/<name>, logging each call to calls.log, with `args`. */
+/**
+ * A checkout whose formatter is `body` as bin/<name>, logging each call to calls.log, with `args`.
+ * @param body - The body.
+ * @param args - The arguments.
+ * @param name - The name.
+ * @returns A checkout whose formatter is `body` as bin/<name>, logging each call to calls.log, with
+ *   `args`.
+ */
 function withFormatter(body: string, args: readonly string[] = [], name = 'gdscript-formatter') {
   const f = setup({
     'game/a.gd': constructor,

@@ -31,7 +31,13 @@ afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
 })
 
-/** A fixture with the stand-in engine as GODOT and engine.memoryGB set by GODOT_CLI_MEMORY_GB. */
+/**
+ * A fixture with the stand-in engine as GODOT and engine.memoryGB set by GODOT_CLI_MEMORY_GB.
+ * @param memoryGB - The memory gb.
+ * @param profile - The profile.
+ * @returns A fixture with the stand-in engine as GODOT and engine.memoryGB set by
+ *   GODOT_CLI_MEMORY_GB.
+ */
 function withEngine(memoryGB: string, profile: object = {}) {
   const f = fixture({ 'steady.gd': 'extends SceneTree\n', 'grows.gd': 'extends SceneTree\n' })
   cleanup.push(f.close)
@@ -136,7 +142,13 @@ it('the verdict names the biggest process, past its own limit or the run’s tot
   expect(total?.message).toContain("the run's 3 processes held 1.2 GB, over their limit of 0.98 GB")
 })
 
-/** A Bun script that starts `children` detached processes, each holding `each` MB, and waits. */
+/**
+ * A Bun script that starts `children` detached processes, each holding `each` MB, and waits.
+ * @param children - The children.
+ * @param each - Each one.
+ * @returns A Bun script that starts `children` detached processes, each holding `each` MB, and
+ *   waits.
+ */
 function parentOfHolders(children: number, each: number): string[] {
   const hold = `const b = Buffer.alloc(${each} * 2 ** 20, 1); await Bun.sleep(30000); b[0]`
   const spawn = `for (let i = 0; i < ${children}; i++) Bun.spawn([process.execPath, '-e', ${JSON.stringify(hold)}], { detached: true, stdio: ['ignore', 'ignore', 'ignore'] }); await Bun.sleep(30000)`
@@ -206,6 +218,8 @@ const scopeLimit = {
 /**
  * ScopeVerdict of a scope whose stand-in systemctl shows `shown` (its Result and MemoryPeak), with
  * a MemoryMax of 80 MB, and the calls it made.
+ * @param shown - The shown.
+ * @returns What it gives.
  */
 function verdictOf(shown: string) {
   const f = fixture()
@@ -293,7 +307,11 @@ it.skipIf(!kernelOom)(
 
 it("a scenario recipe's memoryGB takes engine.memoryGB's place for its copies, under GODOT_CLI_MEMORY_GB", async () => {
   const { engineClaims } = await import('../../src/core/engine-limits.ts')
-  /** The engines' largest cap and caps together, and the setting that raises them. */
+  /**
+   * The engines' largest cap and caps together, and the setting that raises them.
+   * @param engines - The engines.
+   * @returns The engines' largest cap and caps together, and the setting that raises them.
+   */
   const capOf = (engines: Readonly<ReturnType<typeof engineClaims>>) => ({
     processBytes: Math.max(...engines.map(({ memory: { limitBytes = 0 } }) => limitBytes)),
     totalBytes: engines.reduce((sum, { memory: { limitBytes = 0 } }) => sum + limitBytes, 0),

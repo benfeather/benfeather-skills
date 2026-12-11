@@ -63,7 +63,13 @@ export interface ScenarioTurn {
 /** The seconds a host that others join has to log the profile's ready line. */
 const hostStartup = 60
 
-/** The work record of a run's worker, in the run's own folder of the job. */
+/**
+ * The work record of a run's worker, in the run's own folder of the job.
+ * @param ctx - The operation's context.
+ * @param input - The input.
+ * @param turn - The turn.
+ * @returns The work record of a run's worker, in the run's own folder of the job.
+ */
 function scenarioWork(ctx: Context, input: ScenarioInput, turn: ScenarioTurn): ScenarioWork {
   const { network, project, plan, i } = turn
   const directory = join(jobOf(ctx).directory, 'scenarios', `${runStem(plan.name)}_${i + 1}`)
@@ -94,7 +100,11 @@ function scenarioWork(ctx: Context, input: ScenarioInput, turn: ScenarioTurn): S
   }
 }
 
-/** Each screenshot the copies wrote under --out, as an artifact of the job. */
+/**
+ * Each screenshot the copies wrote under --out, as an artifact of the job.
+ * @param ctx - The operation's context.
+ * @param shots - The shots.
+ */
 function shotArtifacts(ctx: Context, shots: string | undefined): void {
   if (shots === undefined || !existsSync(shots)) return
   for (const path of readdirSync(shots, { recursive: true, withFileTypes: true }).filter((item) =>
@@ -106,6 +116,9 @@ function shotArtifacts(ctx: Context, shots: string | undefined): void {
 /**
  * Whether a run's seed is pinned, so it replays as it is: by --seed, or by the profile's seed flag
  * among its recipe's own options (`--seed N` or `--seed=N`), never by the words after --.
+ * @param plan - The plan.
+ * @param flag - The flag.
+ * @returns Whether a run's seed is pinned, so it replays as it is.
  */
 export function seedPinned(plan: Pick<Plan, 'seed' | 'recipe'>, flag: string): boolean {
   if (plan.seed !== undefined) return true
@@ -115,6 +128,10 @@ export function seedPinned(plan: Pick<Plan, 'seed' | 'recipe'>, flag: string): b
 /**
  * What a run played, as its result names it: the scenario and repeat, how it drew, where it saved
  * its shots, and the seed it played when its options left it random.
+ * @param input - The input.
+ * @param turn - The turn.
+ * @param copies - The copies.
+ * @returns What a run played, as its result names it.
  */
 function playedAs(
   input: ScenarioInput,
@@ -147,6 +164,10 @@ export interface PlayedIteration {
 /**
  * Plays one iteration and reads its verdict. A recording stays as Godot wrote it: finishIteration
  * encodes it, after the play's GPU turn.
+ * @param ctx - The operation's context.
+ * @param input - The input.
+ * @param turn - The turn.
+ * @returns The played iteration.
  */
 export async function scenarioIteration(
   ctx: Context,
@@ -184,6 +205,12 @@ export async function scenarioIteration(
 /**
  * The played run with its recording encoded, if it made one: a recording that left no video fails
  * it.
+ * @param ctx - The operation's context.
+ * @param input - The input.
+ * @param playedIteration - The played iteration.
+ * @param playedIteration.run - The run.
+ * @param playedIteration.work - The work.
+ * @returns The played run with its recording encoded, if it made one.
  */
 export async function finishIteration(
   ctx: Context,

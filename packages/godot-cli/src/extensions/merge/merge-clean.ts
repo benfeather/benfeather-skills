@@ -9,6 +9,8 @@ import { uncommittedFiles } from '../../core/uncommitted.ts'
  * Refuses when the worktree holds files its HEAD lacks: untracked files git doesn't ignore, and,
  * unless a merge is pending (its changes are the merge's), staged or unstaged changes. Its checks
  * run on the files as they stand, so only then is the tree they pass the commit a landing pushes.
+ * @param worktree - The worktree.
+ * @param pending - Whether pending.
  */
 export function assertCommitted(worktree: string, pending: boolean): void {
   const files = uncommittedFiles(worktree, pending)

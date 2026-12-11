@@ -13,7 +13,11 @@ afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
 })
 
-/** An executable script at `path` that does nothing. */
+/**
+ * An executable script at `path` that does nothing.
+ * @param path - The path.
+ * @param body - The body.
+ */
 function stub(path: string, body = 'exit 0'): void {
   writeFileSync(path, `#!/bin/sh\n${body}\n`)
   chmodSync(path, 0o755)
@@ -32,6 +36,10 @@ const refuseBuild = `case " $* " in *" --offline "*) echo "error: cannot build n
 /**
  * A checkout whose profile enters Nix, and a nix whose shell alone has gdformat and gdlint; an
  * unbuilt shell enters only where nix may build it.
+ * @param options - Its options.
+ * @param options.built - The built.
+ * @returns A checkout whose profile enters Nix, and a nix whose shell alone has gdformat and
+ *   gdlint.
  */
 function devShellTools({ built = true } = {}) {
   const f = fixture({

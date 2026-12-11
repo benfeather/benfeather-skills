@@ -35,7 +35,12 @@ function project() {
   return { root, f }
 }
 
-/** A release zip of version, holding the add-on's files, in f's release folder. */
+/**
+ * A release zip of version, holding the add-on's files, in f's release folder.
+ * @param f - The fixture.
+ * @param version - The version.
+ * @param files - The files.
+ */
 function release(f: Readonly<Fakes>, version: string, files: Readonly<Record<string, string>>) {
   const folder = join(f.dir, 'release-src', version)
   for (const [path, text] of Object.entries(files)) {
@@ -50,7 +55,11 @@ function release(f: Readonly<Fakes>, version: string, files: Readonly<Record<str
   ).toBe(0)
 }
 
-/** A local HTTP server for f's release folder, answering 404 for a release it lacks. */
+/**
+ * A local HTTP server for f's release folder, answering 404 for a release it lacks.
+ * @param f - The fixture.
+ * @returns A local HTTP server for f's release folder, answering 404 for a release it lacks.
+ */
 function releaseServer(f: Readonly<Fakes>): string {
   const served = Bun.serve({
     hostname: '127.0.0.1',

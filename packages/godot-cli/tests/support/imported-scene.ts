@@ -14,6 +14,7 @@ const zstdMode = 2
  *
  * @param root - The checkout.
  * @param source - The source, by its path in the checkout.
+ * @returns The uncompressed bytes of the file Godot imported a source to.
  */
 export function importedSceneBytes(root: string, source: string): Buffer {
   const settings = readFileSync(join(root, `${source}.import`), 'utf8')

@@ -76,7 +76,11 @@ inNamespace(
   60_000,
 )
 
-/** Every import file of the checkout and its cache, by path, with its contents. */
+/**
+ * Every import file of the checkout and its cache, by path, with its contents.
+ * @param root - The root folder.
+ * @returns Every import file of the checkout and its cache, by path, with its contents.
+ */
 function importFiles(root: string): Record<string, string> {
   const paths = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter(
     (path) => path.endsWith('.import') || path.startsWith(join('.godot', 'imported') + '/'),

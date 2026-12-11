@@ -25,7 +25,11 @@ export interface ClassDrift {
 export const classDeclaration = /^(?:@\w+(?:\([^)\n]*\))?\s+)*class_name\s+([A-Za-z_]\w*)/mu
 const entry = /"class":\s*&?"([^"]+)"[\s\S]*?"path":\s*"res:\/\/([^"]+)"/gu
 
-/** Every first-party script Godot imports that declares a `class_name`, by class. */
+/**
+ * Every first-party script Godot imports that declares a `class_name`, by class.
+ * @param ws - The checkout.
+ * @returns Every first-party script Godot imports that declares a `class_name`, by class.
+ */
 export function declaredClasses(ws: Workspace): Map<string, string> {
   const holds = inCheckout(ws)
   const memo = new Map<string, boolean>()
@@ -38,7 +42,11 @@ export function declaredClasses(ws: Workspace): Map<string, string> {
   return declared
 }
 
-/** The classes the import cache registers, by class; null when there is no cache yet. */
+/**
+ * The classes the import cache registers, by class; null when there is no cache yet.
+ * @param ws - The checkout.
+ * @returns The classes the import cache registers, by class.
+ */
 function cachedClasses(ws: Workspace): Map<string, string> | null {
   const path = join(ws.root, classCachePath)
   if (!existsSync(path)) return null
@@ -51,6 +59,8 @@ function cachedClasses(ws: Workspace): Map<string, string> | null {
 /**
  * Compares first-party `class_name` declarations with the import cache by a text scan, without
  * starting the engine. Returns null when the cache is current.
+ * @param ws - The checkout.
+ * @returns The class drift, or none.
  */
 export function classCacheDrift(ws: Workspace): ClassDrift | null {
   const declared = declaredClasses(ws)
@@ -68,18 +78,26 @@ export function classCacheDrift(ws: Workspace): ClassDrift | null {
  * Whether the drift is only classes whose scripts are gone. An open editor's rescan keeps such
  * classes in its cache (it drops them only when it restarts), so a refresh that leaves them is
  * followed by a restart.
+ * @param drift - The drift.
+ * @returns Whether the drift is only classes whose scripts are gone.
  */
 export function onlyRemoved(drift: ClassDrift): boolean {
   return drift.missing.length === 0 && drift.removed.length > 0
 }
 
-/** The names in `list`, joined with commas. */
+/**
+ * The names in `list`, joined with commas.
+ * @param list - The list.
+ * @returns The names in `list`, joined with commas.
+ */
 const names = (list: readonly { readonly name: string }[]): string =>
   list.map((d) => d.name).join(', ')
 
 /**
  * What a stale cache gets wrong, by direction, for messages: it "still lists deleted A, B" (their
  * scripts are gone), "lists C at its old path" (moved), "lacks D" (new), joined with "and".
+ * @param drift - The drift.
+ * @returns What a stale cache gets wrong, by direction, for messages.
  */
 export function describeDrift(drift: ClassDrift): string {
   const moved = drift.missing.filter((d) => d.cached !== null)
@@ -95,7 +113,11 @@ export function describeDrift(drift: ClassDrift): string {
     .join(' and ')
 }
 
-/** The class names a drift report names, for messages. */
+/**
+ * The class names a drift report names, for messages.
+ * @param drift - The drift.
+ * @returns The class names a drift report names, for messages.
+ */
 export function driftNames(drift: ClassDrift): string[] {
   return [...new Set([...drift.missing, ...drift.removed].map((d) => d.name))].toSorted()
 }

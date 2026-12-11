@@ -27,11 +27,20 @@ const recentPlays = 5
 const trimBytes = 2_000_000
 const keptLines = 10_000
 
-/** The history's file, in the main checkout's state, shared by its worktrees. */
+/**
+ * The history's file, in the main checkout's state, shared by its worktrees.
+ * @param ws - The checkout.
+ * @returns The history's file, in the main checkout's state, shared by its worktrees.
+ */
 export const gutTimesFile = (ws: Pick<Workspace, 'mainRoot'>): string =>
   join(ws.mainRoot, '.tmp/godot-cli/gut-times.jsonl')
 
-/** Appends the seconds of each file the run played any test of, trimming the history past its size. */
+/**
+ * Appends the seconds of each file the run played any test of, trimming the history past its size.
+ * @param ws - The checkout.
+ * @param results - The results.
+ * @param at - Where it is.
+ */
 export async function recordGutTimes(
   ws: Pick<Workspace, 'mainRoot'>,
   results: readonly GateTestResult[],
@@ -43,7 +52,11 @@ export async function recordGutTimes(
   await appendHistory(gutTimesFile(ws), lines, { trimBytes, keptLines })
 }
 
-/** The play on a line, or undefined for a torn, foreign or invalid one. */
+/**
+ * The play on a line, or undefined for a torn, foreign or invalid one.
+ * @param line - The line.
+ * @returns The play on a line, or undefined for a torn, foreign or invalid one.
+ */
 function parseLine(line: string): GutTime | undefined {
   try {
     return gutTime.safeParse(JSON.parse(line)).data
@@ -52,7 +65,11 @@ function parseLine(line: string): GutTime | undefined {
   }
 }
 
-/** Each file's median seconds over its last plays, from the history. */
+/**
+ * Each file's median seconds over its last plays, from the history.
+ * @param ws - The checkout.
+ * @returns Each file's median seconds over its last plays, from the history.
+ */
 export function gutTimes(ws: Pick<Workspace, 'mainRoot'>): Map<string, number> {
   const file = gutTimesFile(ws)
   const plays = new Map<string, number[]>()

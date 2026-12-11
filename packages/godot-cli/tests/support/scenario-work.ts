@@ -14,6 +14,10 @@ export function removeWork(): void {
 /**
  * A scenario worker's work record whose engine is a stand-in: it logs its arguments, then runs
  * `script` (print the host's ready line, a tally, exit). removeWork deletes its folder.
+ * @param script - The script.
+ * @param recipe - The recipe.
+ * @param args - The arguments.
+ * @returns A scenario worker's work record whose engine is a stand-in.
  */
 export function work(
   script: string,

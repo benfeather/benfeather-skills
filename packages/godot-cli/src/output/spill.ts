@@ -17,7 +17,12 @@ const field = 'alsoChanged'
 /** Files Godot writes beside a target: a script's or shader's uid, an asset's import settings. */
 const sidecars = ['.uid', '.import']
 
-/** Whether a path is one asked for, its sidecar, or under an asked folder. */
+/**
+ * Whether a path is one asked for, its sidecar, or under an asked folder.
+ * @param path - The path.
+ * @param targets - The targets.
+ * @returns Whether a path is one asked for, its sidecar, or under an asked folder.
+ */
 function asked(path: string, targets: readonly string[]): boolean {
   return targets.some(
     (target) =>
@@ -27,7 +32,14 @@ function asked(path: string, targets: readonly string[]): boolean {
   )
 }
 
-/** The paths changed since `before`, by their place in the checkout, that no target accounts for. */
+/**
+ * The paths changed since `before`, by their place in the checkout, that no target accounts for.
+ * @param ws - The checkout.
+ * @param before - The state before.
+ * @param targets - The targets.
+ * @returns The paths changed since `before`, by their place in the checkout, that no target
+ *   accounts for.
+ */
 function spillSince(
   ws: Workspace,
   before: ReturnType<typeof mark>,
@@ -39,7 +51,12 @@ function spillSince(
     .filter((path) => !asked(path, own))
 }
 
-/** A failure that carries the spill in its details beside its own. */
+/**
+ * A failure that carries the spill in its details beside its own.
+ * @param error - The error.
+ * @param spill - The spill.
+ * @returns A failure that carries the spill in its details beside its own.
+ */
 function withDetails(error: Readonly<ToolError>, spill: readonly string[]): ToolError {
   const details = typeof error.details === 'object' ? error.details : { details: error.details }
   return new ToolError(
@@ -86,6 +103,8 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
 /**
  * A result or a failure's details split for text: the rest, and the spill's own lines ("also
  * changed: N files" and each path), none when nothing spilled.
+ * @param value - The value.
+ * @returns A result or a failure's details split for text.
  */
 export function splitSpill(value: unknown): { readonly rest: unknown; readonly lines: string[] } {
   const spill: unknown = isRecord(value) ? value[field] : undefined

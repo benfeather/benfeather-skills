@@ -151,7 +151,12 @@ it('an image argument is a file, or a file and the label after its =', () => {
   expect(() => imageArgument(ctx, 'shots/none.png=x')).toThrow('No file shots/none.png=x')
 })
 
-/** Runs `body` with the process in `directory`, as the CLI runs in the shell's. */
+/**
+ * Runs `body` with the process in `directory`, as the CLI runs in the shell's.
+ * @param directory - The directory.
+ * @param body - The body.
+ * @returns The t.
+ */
 function inDirectory<T>(directory: string, body: () => T): T {
   const home = process.cwd()
   process.chdir(directory)
@@ -189,6 +194,8 @@ it('a refused image path names where it resolved and the checkout it was checked
 /**
  * Godot's data folder put under `data`, and the environment that puts it there: XDG_DATA_HOME's on
  * Linux, the home's Library on macOS.
+ * @param data - The data.
+ * @returns Godot's data folder put under `data`, and the environment that puts it there.
  */
 function godotData(data: string): { folder: string; env: Record<string, string> } {
   return process.platform === 'darwin'

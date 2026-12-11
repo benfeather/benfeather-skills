@@ -21,6 +21,9 @@ export interface ShardRoom {
  * and no more than the pool's slots and engine memory budget hold, whatever is free, so a shard the
  * machine can't start yet queues like any launch rather than the run playing alone; 1 at the
  * least.
+ * @param files - The files.
+ * @param room - The room.
+ * @returns How many shards a run of `files` plays in.
  */
 export function shardCount(files: number, room: Readonly<ShardRoom>): number {
   const bounds = [room.most, Math.floor(files / room.fewest), room.slots]
@@ -38,6 +41,12 @@ type Filling = { seconds: number; files: { test: string; index: number }[] }
  * lightest still short of `fewest` once the files left are only enough to fill those. There are no
  * more shards than the files fill to `fewest` each, and each shard keeps its files in the run's
  * order.
+ * @param tests - The tests.
+ * @param times - The times.
+ * @param count - The count.
+ * @param fewest - The fewest.
+ * @returns The tests split into `count` shards of at least `fewest` files each and of even expected
+ *   seconds within that.
  */
 export function partition(
   tests: readonly string[],
@@ -85,6 +94,10 @@ export type ShardEnd<S, T> = Readonly<{ shard: S }> &
  * its siblings leave their queue or are stopped; a failing assertion is a verdict and stops none.
  * Waits for every shard to end, its cleanup and all, then says how each ended, or throws `signal`'s
  * reason when the run itself was cancelled.
+ * @param shards - The shards.
+ * @param signal - Cancels it.
+ * @param play - The play.
+ * @returns What it gives.
  */
 export async function settleShards<S, T extends Readonly<{ run: GutRun }>>(
   shards: readonly S[],
@@ -121,11 +134,23 @@ export type MergedOutputs = Readonly<{
   lines?: GutRun['lines']
 }>
 
-/** A shard's name in a merged message: `shard 2 of 4 (51 files)`. */
+/**
+ * A shard's name in a merged message: `shard 2 of 4 (51 files)`.
+ * @param index - The index.
+ * @param count - The count.
+ * @param files - The files.
+ * @returns A shard's name in a merged message.
+ */
 export const shardName = (index: number, count: number, files: number): string =>
   `shard ${index + 1} of ${count} (${files} files)`
 
-/** The shards' texts that are set, each under its shard's name, joined by `join`. */
+/**
+ * The shards' texts that are set, each under its shard's name, joined by `join`.
+ * @param shards - The shards.
+ * @param pick - The pick.
+ * @param join - The join.
+ * @returns The shards' texts that are set, each under its shard's name, joined by `join`.
+ */
 function named(
   shards: readonly ShardRun[],
   pick: (run: GutRun) => string | undefined,
@@ -143,6 +168,10 @@ function named(
  * order, each shard's problem under its name (a hang, leak at exit, exit no failure explains or
  * launch rejected in any fails the whole) followed by the shards that failure stopped, the first
  * failing exit, and the merged log and report.
+ * @param order - The order.
+ * @param shards - The shards.
+ * @param outputs - The outputs.
+ * @returns The shards' runs as one, as a single process's would read.
  */
 export function mergeRuns(
   order: readonly string[],

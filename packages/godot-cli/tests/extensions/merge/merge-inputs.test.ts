@@ -21,7 +21,10 @@ const recipe = {
   lateWait: 1,
 }
 
-/** A committed fixture with a manifest of one recipe, and its HEAD's tree then. */
+/**
+ * A committed fixture with a manifest of one recipe, and its HEAD's tree then.
+ * @returns A committed fixture with a manifest of one recipe, and its HEAD's tree then.
+ */
 function committed() {
   const f = setup({
     'project.godot': '[application]\n',

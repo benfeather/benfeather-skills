@@ -31,6 +31,10 @@ type Merge = Readonly<{
 /**
  * A checkout midway through `git merge --no-commit incoming`: from a base with the lenient
  * formatter, incoming writes its files and the branch commits its own, which the merge leaves be.
+ * @param merge - The merge.
+ * @param merge.incoming - The incoming.
+ * @param merge.own - Its own.
+ * @returns A checkout midway through `git merge --no-commit incoming`.
  */
 function merging({ incoming, own }: Merge) {
   const f = fixture({ 'game/base.gd': 'extends Node\n' })
@@ -56,7 +60,10 @@ const profile = (fmt: string, sortJson = false) => ({
   format: { gdscript: [fmt], lint: ['true'], sortJson },
 })
 
-/** The strict formatter coming in against the branch's own script it rejects. */
+/**
+ * The strict formatter coming in against the branch's own script it rejects.
+ * @returns The strict formatter coming in against the branch's own script it rejects.
+ */
 const strictMerge = () =>
   merging({
     incoming: () => ({ 'fmt.sh': strict }),

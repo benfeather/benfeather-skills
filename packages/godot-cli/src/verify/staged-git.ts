@@ -10,6 +10,14 @@ export type StagedGitOptions = Readonly<{
 /**
  * Git's output for `args` in `cwd`, trimmed unless `raw` (a `-z` listing keeps its edges).
  *
+ * @param cwd - The folder it runs in.
+ * @param args - The arguments.
+ * @param fix - The fix.
+ * @param stagedGitOptions - The staged git options.
+ * @param stagedGitOptions.env - The environment it runs under.
+ * @param stagedGitOptions.input - The input.
+ * @param stagedGitOptions.raw - The raw value.
+ * @returns Git's output for `args` in `cwd`, trimmed unless `raw`.
  * @throws ToolError GIT_FAILED naming git's own words and `fix`.
  */
 export function stagedGit(

@@ -20,6 +20,11 @@ export interface Pacing {
  * The --fixed-fps a run's copies step at, or none for real time: the recipe's own fixedFps, else
  * for a recipe played alone, neither timed nor real time, the profile's step for how it draws. The
  * run's own --fixed-fps among its engine options wins over both.
+ * @param pacing - The pacing.
+ * @param recipe - The recipe.
+ * @param render - The render.
+ * @param godotArgs - The godot args.
+ * @returns The.
  */
 export function stepFps(
   pacing: Pacing | undefined,
@@ -34,7 +39,12 @@ export function stepFps(
   return render === 'headless' ? pacing.headlessFps : pacing.drawnFps
 }
 
-/** The K the last `flag K` in `args` gives, or NaN when it gives none or no number. */
+/**
+ * The K the last `flag K` in `args` gives, or NaN when it gives none or no number.
+ * @param args - The arguments.
+ * @param flag - The flag.
+ * @returns The K the last `flag K` in `args` gives, or NaN when it gives none or no number.
+ */
 function speedOf(args: readonly string[], flag: string): number {
   const at = args.lastIndexOf(flag)
   const value = at === -1 ? undefined : args[at + 1]
@@ -45,6 +55,9 @@ function speedOf(args: readonly string[], flag: string): number {
  * Each recipe the pipeline plays (not a sweep) whose copies would play at real time with nothing
  * saying they must: one with copies, neither timed nor real time, whose args lack the profile's
  * speed flag. None when the profile names no speed flag.
+ * @param recipes - The recipes.
+ * @param pacing - The pacing.
+ * @returns Each recipe the pipeline plays.
  */
 export function unpaced(recipes: RecipeViews, pacing: Pacing | undefined): string[] {
   const flag = pacing?.speedFlag

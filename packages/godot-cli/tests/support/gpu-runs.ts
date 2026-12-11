@@ -17,7 +17,10 @@ afterEach(() => {
   for (const dir of cleanup.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-/** Registers a folder the current test made, removed after it. */
+/**
+ * Registers a folder the current test made, removed after it.
+ * @param dir - The folder.
+ */
 export function cleanLater(dir: string): void {
   cleanup.push(dir)
 }
@@ -25,6 +28,7 @@ export function cleanLater(dir: string): void {
 /**
  * Holds the machine's GPU lease from another repository's render run until `release`, which may be
  * called again.
+ * @returns What it gives.
  */
 export async function holdGpu(): Promise<{ release: () => Promise<void> }> {
   const { holdGpu: holdWhole } = await import('./admissions.ts')
@@ -40,20 +44,31 @@ export async function holdGpu(): Promise<{ release: () => Promise<void> }> {
   }
 }
 
-/** Resolves once `ready` holds, polling, or fails after ten seconds. */
+/**
+ * Resolves once `ready` holds, polling, or fails after ten seconds.
+ * @param ready - Whether it is ready.
+ */
 export async function until(ready: () => boolean): Promise<void> {
   for (let i = 0; i < 1000 && !ready(); i++) await Bun.sleep(10)
   expect(ready()).toBe(true)
 }
 
-/** Whether anyone waits in the machine's GPU queue. */
+/**
+ * Whether anyone waits in the machine's GPU queue.
+ * @returns Whether anyone waits in the machine's GPU queue.
+ */
 export async function gpuQueued(): Promise<() => boolean> {
   const { gpuPool } = await import('@benfeather-skills/engine-runtime')
   const waiting = join(gpuPool().directory, 'waiting')
   return () => existsSync(waiting) && readdirSync(waiting).length > 0
 }
 
-/** A checkout with the registered scenario solo and a stand-in engine running `script`. */
+/**
+ * A checkout with the registered scenario solo and a stand-in engine running `script`.
+ * @param script - The script.
+ * @param recipes - The recipes.
+ * @returns A checkout with the registered scenario solo and a stand-in engine running `script`.
+ */
 export function soloCheckout(
   script: (checkout: string) => string,
   recipes: Readonly<Record<string, object>> = {},

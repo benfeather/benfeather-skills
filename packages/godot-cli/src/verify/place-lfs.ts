@@ -17,11 +17,21 @@ import { stagedGit } from './staged-git.ts'
 const fix =
   'Fix what git reports: for an LFS object the store lacks, run `git lfs fetch` (godot-cli setup pulls them), then commit again.'
 
-/** Where a store keeps an LFS object. */
+/**
+ * Where a store keeps an LFS object.
+ * @param store - The store.
+ * @param oid - The object ID.
+ * @returns Where a store keeps an LFS object.
+ */
 const objectPath = (store: string, oid: string): string =>
   join(store, 'objects', oid.slice(0, 2), oid.slice(2, 4), oid)
 
-/** The tracked files the snapshot's attributes give to Git LFS. */
+/**
+ * The tracked files the snapshot's attributes give to Git LFS.
+ * @param target - The target.
+ * @param entries - The entries.
+ * @returns The tracked files the snapshot's attributes give to Git LFS.
+ */
 function lfsFiles(target: string, entries: readonly IndexEntry[]): readonly IndexEntry[] {
   const files = entries.filter(({ mode }) => mode === '100644' || mode === '100755')
   if (files.length === 0) return []
@@ -33,7 +43,11 @@ function lfsFiles(target: string, entries: readonly IndexEntry[]): readonly Inde
   return files.filter((_, at) => fields[at * 3 + 2] === 'lfs')
 }
 
-/** Replaces a checked-out pointer with its object's content, sharing its blocks where it can. */
+/**
+ * Replaces a checked-out pointer with its object's content, sharing its blocks where it can.
+ * @param file - The file.
+ * @param object - The object.
+ */
 function place(file: string, object: string): void {
   const { mode } = lstatSync(file)
   unlinkSync(file)
@@ -45,6 +59,12 @@ function place(file: string, object: string): void {
 /**
  * A pointer's object in the store when it has the pointer's size, hashed first when the commit adds
  * it; undefined when the store lacks it or its size differs.
+ * @param store - The store.
+ * @param pointer - The pointer.
+ * @param path - The path.
+ * @param added - Whether added.
+ * @returns A pointer's object in the store when it has the pointer's size, hashed first when the
+ *   commit adds it.
  */
 function storedObject(
   store: string,
@@ -59,7 +79,12 @@ function storedObject(
   return stat.size === pointer.size ? object : undefined
 }
 
-/** Copies the objects of pointers git-lfs will smudge into the private store, where it reads them. */
+/**
+ * Copies the objects of pointers git-lfs will smudge into the private store, where it reads them.
+ * @param target - The target.
+ * @param store - The store.
+ * @param texts - The texts.
+ */
 function seedPrivate(target: string, store: string, texts: readonly string[]): void {
   for (const text of texts) {
     const pointer = parseLfsPointer(text)
@@ -79,6 +104,9 @@ function seedPrivate(target: string, store: string, texts: readonly string[]): v
  * the commit adds, whose pointer HEAD lacks, is hashed first, at the cost of reading only what the
  * commit adds; an object HEAD records was there before the commit.
  *
+ * @param target - The target.
+ * @param store - The store.
+ * @param entries - The entries.
  * @returns The OID of each file placed from its object, by path.
  * @throws ToolError GIT_FAILED naming git's words and `git lfs fetch` when an object is missing,
  *   and LFS_OBJECT_CORRUPT when an added object's bytes don't match its OID.

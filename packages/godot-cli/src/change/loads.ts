@@ -14,6 +14,10 @@ import { ignoredIn, importedIn, inCheckout, loadable, loadableIn } from './place
  * Whether Godot saw the change's submodule on either side: its before entry imported on the set's
  * before side, or its after entry imported in the checkout. Each side is judged alone, as a
  * submodule never checked out leaves no files on disk for a .gdignore check to find.
+ * @param ws - The checkout.
+ * @param set - The change set.
+ * @param change - The change.
+ * @returns Whether Godot saw the change's submodule on either side.
  */
 export function submoduleSeen(ws: Workspace, set: ChangeSet, change: PathChange): boolean {
   const { entry, path } = change
@@ -29,6 +33,10 @@ export function submoduleSeen(ws: Workspace, set: ChangeSet, change: PathChange)
  * the set's before side: a test, run by its path, or a file outside the hidden and .gdignore'd
  * folders (in the checkout or before) that Godot imported (an .import beside it) or loads
  * natively.
+ * @param ws - The checkout.
+ * @param set - The change set.
+ * @param path - The path.
+ * @returns Whether a run could have loaded the path.
  */
 export function loadedBefore(ws: Workspace, set: ChangeSet, path: string): boolean {
   const source = sourceOf(path)
@@ -42,6 +50,10 @@ export function loadedBefore(ws: Workspace, set: ChangeSet, path: string): boole
 /**
  * Whether a run can load the path (or the file its sidecar belongs to) in the checkout as it is;
  * `memo` caches each folder's .gdignore.
+ * @param ws - The checkout.
+ * @param path - The path.
+ * @param memo - Each folder's answer, cached.
+ * @returns Whether a run can load the path.
  */
 export const loadedAfter = (ws: Workspace, path: string, memo: Map<string, boolean>): boolean =>
   loadable(ws, sourceOf(path), memo)
@@ -51,6 +63,9 @@ export const loadedAfter = (ws: Workspace, path: string, memo: Map<string, boole
  * set's changes taken back (what it added gone, what it deleted or moved back where it was, each
  * changed file read as it was). Undefined when the before side's text can't be read, as a mark
  * keeps only digests.
+ * @param ws - The checkout.
+ * @param set - The change set.
+ * @returns The reference graph as the tree stood on the set's before side.
  */
 export function beforeGraph(ws: Workspace, set: ChangeSet): ReferenceGraph | undefined {
   const after = new Set(set.paths.map((change) => change.path))

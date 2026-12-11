@@ -43,7 +43,11 @@ const project = {
   'legs_import.gd': tagging('first_tag'),
 }
 
-/** Which of the tags the imported scene's artifact holds. */
+/**
+ * Which of the tags the imported scene's artifact holds.
+ * @param root - The root folder.
+ * @returns Which of the tags the imported scene's artifact holds.
+ */
 function importedTags(root: string): string[] {
   const scene = importedSceneBytes(root, 'model.gltf')
   return ['first_tag', 'second_tag'].filter((tag) => scene.includes(tag))

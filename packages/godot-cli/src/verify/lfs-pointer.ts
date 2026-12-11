@@ -11,7 +11,11 @@ const version = 'version https://git-lfs.github.com/spec/v1'
 const body =
   /^((?:ext-\d+-[a-z0-9]+ sha256:[0-9a-f]{64}\n)*)oid sha256:([0-9a-f]{64})\nsize (\d+)\n$/u
 
-/** The object a Git LFS pointer names, or undefined for text that isn't one. */
+/**
+ * The object a Git LFS pointer names, or undefined for text that isn't one.
+ * @param text - The text.
+ * @returns The object a Git LFS pointer names, or undefined for text that isn't one.
+ */
 export function parseLfsPointer(text: string): LfsPointer | undefined {
   if (!text.startsWith(`${version}\n`)) return undefined
   const match = body.exec(text.slice(version.length + 1))

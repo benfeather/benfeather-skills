@@ -25,7 +25,18 @@ export type Played = Readonly<{ gut: GutRun; scratch: string; launch?: ToolError
  */
 type ShardSite = Readonly<{ project: string; log: string; pick: GutPick; shard?: number }>
 
-/** One shard's GUT run, on a private project and scratch folder of its own, logged as `log`. */
+/**
+ * One shard's GUT run, on a private project and scratch folder of its own, logged as `log`.
+ * @param ctx - The operation's context.
+ * @param tests - The tests.
+ * @param shardSite - The shard site.
+ * @param shardSite.project - The project.
+ * @param shardSite.log - The log file.
+ * @param shardSite.pick - The pick.
+ * @param shardSite.shard - The shard.
+ * @returns One shard's GUT run, on a private project and scratch folder of its own, logged as
+ *   `log`.
+ */
 function playShard(
   ctx: Context,
   tests: readonly string[],
@@ -42,7 +53,11 @@ function playShard(
   })
 }
 
-/** Why a shard's launch was rejected, as its problem says it. */
+/**
+ * Why a shard's launch was rejected, as its problem says it.
+ * @param error - The error.
+ * @returns Why a shard's launch was rejected, as its problem says it.
+ */
 function launchProblem(error: unknown): string {
   if (error instanceof ToolError) return `could not start: ${error.code}: ${error.message}`
   return `could not start: ${error instanceof Error ? error.message : String(error)}`
@@ -51,6 +66,9 @@ function launchProblem(error: unknown): string {
 /**
  * The verdicts in the log of a shard that ended without its run: each of its files GUT printed a
  * summary for and had left, and none for the one it was in or those it never reached.
+ * @param tests - The tests.
+ * @param log - The log file.
+ * @returns The verdicts in the log of a shard that ended without its run.
  */
 function printedResults(tests: readonly string[], log: string): GateTestResult[] {
   if (!existsSync(log)) return []
@@ -63,7 +81,13 @@ function printedResults(tests: readonly string[], log: string): GateTestResult[]
   })
 }
 
-/** The run of a shard that never gave one, logged (if at all) as `log`: the verdicts GUT printed. */
+/**
+ * The run of a shard that never gave one, logged (if at all) as `log`: the verdicts GUT printed.
+ * @param tests - The tests.
+ * @param log - The log file.
+ * @param problem - The problem.
+ * @returns The run of a shard that never gave one, logged.
+ */
 function unplayed(tests: readonly string[], log: string, problem?: string): GutRun {
   return {
     results: printedResults(tests, log),
@@ -105,6 +129,14 @@ export function shardRuns(
  * launch rejected, a crash, a cap) stops the others (settleShards), and the run reports the
  * verdicts the shards gave, a stopped one's as GUT printed them, failing with that shard's failure:
  * a rejected launch is the run's `launch`, and thrown as it is when no shard started.
+ * @param ctx - The operation's context.
+ * @param tests - The tests.
+ * @param shards - The shards.
+ * @param gutPick - The gut pick.
+ * @param gutPick.grep - The grep.
+ * @param gutPick.testFunction - The test function.
+ * @returns The shards played at once, each its own GUT process taking its own engine slot and
+ *   memory claim, then merged.
  */
 export async function playShards(
   ctx: Context,

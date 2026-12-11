@@ -25,7 +25,11 @@ export interface ScenarioResults {
 /** How a run came to play what it played: picked by a change, or a change that picked nothing. */
 export type Chosen = Readonly<{ selected?: Selected; nothingToRun?: string }>
 
-/** Why a copy failed: its failures, a timeout, its exit code, or a missing tally. */
+/**
+ * Why a copy failed: its failures, a timeout, its exit code, or a missing tally.
+ * @param copy - The copy.
+ * @returns Why a copy failed.
+ */
 function failureReasons(copy: CopyReport): string[] {
   const timedOut = copy.timedOut === true
   return [
@@ -48,6 +52,8 @@ function copySummary(copy: CopyReport): string {
 /**
  * A run's name, its repeat, and in brackets how it drew and its seed: two runs drawn differently
  * aren't like for like, so the label says so.
+ * @param run - The run.
+ * @returns A run's name, its repeat, and in brackets how it drew and its seed.
  */
 function runLabel(run: ScenarioRun): string {
   const notes = [run.render, run.seed === undefined ? undefined : `seed ${run.seed}`].filter(
@@ -56,12 +62,20 @@ function runLabel(run: ScenarioRun): string {
   return `${run.name}${run.iteration > 1 ? ` #${run.iteration}` : ''}${notes.length === 0 ? '' : ` (${notes.join(', ')})`}`
 }
 
-/** `host N checks, client M checks`, or why each copy failed or stopped. */
+/**
+ * `host N checks, client M checks`, or why each copy failed or stopped.
+ * @param run - The run.
+ * @returns The text.
+ */
 function runCopies(run: ScenarioRun): string {
   return (run.copies ?? []).map((copy) => copySummary(copy)).join(', ')
 }
 
-/** A video's line: its file with its length and size, or why it has none, and its sheets. */
+/**
+ * A video's line: its file with its length and size, or why it has none, and its sheets.
+ * @param video - The video.
+ * @returns A video's line.
+ */
 function videoLine(video: VideoReport): string {
   const sheets = video.sheets ?? []
   const facts = [
@@ -74,7 +88,12 @@ function videoLine(video: VideoReport): string {
   return `  video (${video.copy}): ${shown.filter(Boolean).join('; ')}`
 }
 
-/** A recorded run's lines: its video's line, its marks, and any note. */
+/**
+ * A recorded run's lines: its video's line, its marks, and any note.
+ * @param scenarioRun - The scenario run.
+ * @param scenarioRun.video - The video.
+ * @returns A recorded run's lines.
+ */
 function videoLines({ video }: ScenarioRun): string[] {
   if (video === undefined) return []
   const marks = video.marks.map((mark) => `${mark.at.toFixed(2)} s ${mark.label}`)
@@ -92,7 +111,11 @@ function shotLines(run: ScenarioRun): string[] {
   ]
 }
 
-/** A failing copy's lines below its run: its FAIL lines, first errors and log. */
+/**
+ * A failing copy's lines below its run: its FAIL lines, first errors and log.
+ * @param copy - The copy.
+ * @returns A failing copy's lines below its run.
+ */
 function copyFailure(copy: CopyReport): string[] {
   const error = copy.error ?? ''
   const log = copy.log ?? ''
@@ -106,7 +129,11 @@ function copyFailure(copy: CopyReport): string[] {
   ]
 }
 
-/** What a failed run adds below its line: each failing copy's lines, its error and its replay. */
+/**
+ * What a failed run adds below its line: each failing copy's lines, its error and its replay.
+ * @param run - The run.
+ * @returns What a failed run adds below its line.
+ */
 function runFailure(run: ScenarioRun): string {
   const failing = (run.copies ?? []).filter((copy) => !copy.ok && (copy.stopped ?? '') === '')
   const error = run.error ?? ''
@@ -121,6 +148,8 @@ function runFailure(run: ScenarioRun): string {
 /**
  * Why a copy failed, in a few words: no check ran, its first FAIL line, a timeout, its exit, or an
  * error.
+ * @param copy - The copy.
+ * @returns Why a copy failed, in a few words.
  */
 function copyPoint(copy: CopyReport): string {
   const errors = copy.errors ?? []
@@ -137,7 +166,11 @@ function copyPoint(copy: CopyReport): string {
   return `${copy.role}: ${reasons.find((reason) => reason !== undefined && reason !== '') ?? 'failed'}`
 }
 
-/** A failed run's point: its first failing copy's, else the first sentence of the run's error. */
+/**
+ * A failed run's point: its first failing copy's, else the first sentence of the run's error.
+ * @param run - The run.
+ * @returns A failed run's point.
+ */
 function runPoint(run: ScenarioRun): string {
   const copy = (run.copies ?? []).find((c) => !c.ok && (c.stopped ?? '') === '')
   if (copy !== undefined) return copyPoint(copy)
@@ -149,6 +182,8 @@ function runPoint(run: ScenarioRun): string {
  * (the limit that stopped it measured against its bound, and when), its copies' lines and errors as
  * the failure's text, and the command that replays it, with its seed when its options left that
  * random.
+ * @param run - The run.
+ * @returns A scenario run as a case of its run's verdict.
  */
 function runCase(run: ScenarioRun): Case {
   const seconds = run.seconds === undefined ? {} : { seconds: run.seconds }
@@ -168,6 +203,8 @@ function runCase(run: ScenarioRun): Case {
  * A passed run as a pass returns it: each copy's role, check count and log, without the error lines
  * and exit details a failure needs, so a long batch's result stays small; result.json in each run's
  * folder keeps the rest.
+ * @param run - The run.
+ * @returns A passed run as a pass returns it.
  */
 export function passedRun(run: ScenarioRun): ScenarioRun {
   return {
@@ -191,7 +228,12 @@ export function passedRun(run: ScenarioRun): ScenarioRun {
   }
 }
 
-/** A passed run's line: its copies, the earlier pass it returned, and how a change picked it. */
+/**
+ * A passed run's line: its copies, the earlier pass it returned, and how a change picked it.
+ * @param run - The run.
+ * @param why - Why.
+ * @returns A passed run's line.
+ */
 function passLine(run: ScenarioRun, why: readonly string[] | undefined): string {
   const reused =
     run.reused === undefined ? '' : `  (job ${run.reused}'s pass on this tree; --fresh plays it)`
@@ -202,6 +244,8 @@ function passLine(run: ScenarioRun, why: readonly string[] | undefined): string 
 /**
  * What scenario run prints: a plan's recipes, or each passed run with its copies' checks and what
  * it recorded.
+ * @param data - The data.
+ * @returns What scenario run prints.
  */
 export function scenarioText(data: unknown): string {
   if (Array.isArray(data)) return data.map((plan) => renderValue(plan)).join('\n')
@@ -216,7 +260,12 @@ export function scenarioText(data: unknown): string {
   ].join('\n')
 }
 
-/** `error` with the import the run ran first named after its message, when it ran one. */
+/**
+ * `error` with the import the run ran first named after its message, when it ran one.
+ * @param error - The error.
+ * @param importCache - The import cache.
+ * @returns What it gives.
+ */
 function withImportNote(error: unknown, importCache: ImportCacheReport | null): unknown {
   const note = importCacheNote(importCache)
   if (!(error instanceof ToolError) || note === '') return error
@@ -226,6 +275,8 @@ function withImportNote(error: unknown, importCache: ImportCacheReport | null): 
 /**
  * What a failure adds of the earlier passes a run returned: a note naming each with its job, as it
  * didn't play them, and `reused` (name to job) in its details.
+ * @param reused - The reused.
+ * @returns What a failure adds of the earlier passes a run returned.
  */
 function reusedRefusal(reused: readonly ScenarioRun[]) {
   if (reused.length === 0) return {}
@@ -244,6 +295,9 @@ function reusedRefusal(reused: readonly ScenarioRun[]) {
  * what it picked and why. Nothing played stands only for `chosen.nothingToRun`, the reason a
  * selection by change reached no scenario.
  *
+ * @param played - The played.
+ * @param chosen - The chosen.
+ * @returns What a scenario run returns of what it played.
  * @throws SCENARIOS_FAILED carrying the verdict and what was picked, for a failed run or one that
  *   played nothing it was named
  */

@@ -12,6 +12,8 @@ import { partition, shardCount, type ShardRoom } from './shards.ts'
 /**
  * What bounds this run's shards as it starts: the profile, and the machine's slots and memory
  * budget.
+ * @param ctx - The operation's context.
+ * @returns What bounds this run's shards as it starts.
  */
 function shardRoom(ctx: Context): ShardRoom {
   const [shard] = engineClaims(ctx.ws, 1, { claim: 'headless' })
@@ -31,6 +33,9 @@ function shardRoom(ctx: Context): ShardRoom {
  * The tests split into the shards this run plays: one for a small run, and one for a run inside an
  * admission holding engine slots or a memory claim (merge-tests inside a held grant), whose
  * processes would all share that one grant; else see shardCount and partition.
+ * @param ctx - The operation's context.
+ * @param tests - The tests.
+ * @returns The tests split into the shards this run plays.
  */
 export function planShards(ctx: Context, tests: readonly string[]): string[][] {
   if (enclosingAdmission(insideOf(ctx))?.engines === true) return [[...tests]]

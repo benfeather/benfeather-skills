@@ -18,6 +18,10 @@ const word = /(?:\[code\].*?\[\/code\]|`[^`]*`|\[[^\][]*\]|\S)+/gu
  * Whether a comment line continues the list item the paragraph holds (`## - ` or `## 1. `): it is
  * indented by exactly the item's marker, so the item reflows whole rather than leaving its
  * continuation behind as an orphan line. Other indented lines stay code examples.
+ * @param paragraph - The paragraph.
+ * @param prefix - The prefix.
+ * @param body - The body.
+ * @returns Whether a comment line continues the list item the paragraph holds.
  */
 function continuesItem(paragraph: readonly CommentLine[], prefix: string, body: string): boolean {
   const head = paragraph[0]
@@ -27,7 +31,14 @@ function continuesItem(paragraph: readonly CommentLine[], prefix: string, body: 
   return hanging !== undefined && indent === hanging && /^\S/u.test(body.slice(indent))
 }
 
-/** The longest run of `words` from the front that fits after `lead`, at least one, and the rest. */
+/**
+ * The longest run of `words` from the front that fits after `lead`, at least one, and the rest.
+ * @param lead - The lead.
+ * @param words - The words.
+ * @param lint - The lint.
+ * @returns The longest run of `words` from the front that fits after `lead`, at least one, and the
+ *   rest.
+ */
 function fill(
   lead: string,
   words: readonly string[],
@@ -48,6 +59,9 @@ function fill(
  * under a list item's marker, and new lines only past its end. Lines before the first over-long
  * one, and lines after the carry runs out, stay as they are, so the diff is the lines that had to
  * move. A word longer than the line (a URL) keeps a line of its own, past the limit.
+ * @param paragraph - The paragraph.
+ * @param lint - The lint.
+ * @returns The paragraph with each over-long line's overflow carried onto the start of the next.
  */
 function reflow(paragraph: readonly CommentLine[], lint: LintConfig): string[] {
   const { prefix, body } = present(paragraph[0], 'a line')
@@ -78,6 +92,11 @@ function reflow(paragraph: readonly CommentLine[], lint: LintConfig): string[] {
 /**
  * What a line is to the rewrap: inside or opening a codeblock, a list item's continuation, a line
  * kept as it is (not a comment, blank, indented code, a directive or doc tag), or prose to reflow.
+ * @param inCode - Whether in code.
+ * @param marker - The marker.
+ * @param body - The body.
+ * @param paragraph - The paragraph.
+ * @returns What a line is to the rewrap.
  */
 function lineKind(
   inCode: boolean,
@@ -92,13 +111,23 @@ function lineKind(
   return 'prose'
 }
 
-/** A line's comment marker (`#` or `##` after any tabs), if it is a comment, and the text after it. */
+/**
+ * A line's comment marker (`#` or `##` after any tabs), if it is a comment, and the text after it.
+ * @param line - The line.
+ * @returns A line's comment marker.
+ */
 function parseLine(line: string): { marker: string | undefined; body: string } {
   const match = /^(\t*##?)(?: (.*)|$)/u.exec(line)
   return { marker: match?.[1], body: match?.[2] ?? '' }
 }
 
-/** Whether a prose line starts a paragraph of its own: another marker's, or a list item. */
+/**
+ * Whether a prose line starts a paragraph of its own: another marker's, or a list item.
+ * @param paragraph - The paragraph.
+ * @param prefix - The prefix.
+ * @param body - The body.
+ * @returns Whether a prose line starts a paragraph of its own.
+ */
 function startsParagraph(paragraph: readonly CommentLine[], prefix: string, body: string): boolean {
   return paragraph[0]?.prefix !== prefix || listMarker.test(body)
 }

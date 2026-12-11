@@ -13,7 +13,11 @@ const testLine = /^- (\S+)$/u
 const entry = /^\s+\[\w+\]/u
 const failedEntry = /^\s+\[Failed\]:\s*(.*)$/u
 
-/** The lines of each Run Summary in the output, each up to its Totals. */
+/**
+ * The lines of each Run Summary in the output, each up to its Totals.
+ * @param text - The text.
+ * @returns The lines of each Run Summary in the output, each up to its Totals.
+ */
 function summaryLines(text: string): string[] {
   const lines: string[] = []
   let inSummary = false
@@ -25,7 +29,11 @@ function summaryLines(text: string): string[] {
   return lines
 }
 
-/** A test's first failure in its lines of the summary: its `[Failed]:` entry and the lines it spans. */
+/**
+ * A test's first failure in its lines of the summary: its `[Failed]:` entry and the lines it spans.
+ * @param lines - The lines.
+ * @returns A test's first failure in its lines of the summary.
+ */
 function firstFailure(lines: readonly string[]): string | undefined {
   const at = lines.findIndex((line) => failedEntry.test(line))
   if (at < 0) return undefined
@@ -38,7 +46,11 @@ function firstFailure(lines: readonly string[]): string | undefined {
     .trim()
 }
 
-/** Each test the summary lists, keyed `<suite>.<function>`, with the lines under it. */
+/**
+ * Each test the summary lists, keyed `<suite>.<function>`, with the lines under it.
+ * @param lines - The lines.
+ * @returns Each test the summary lists, keyed `<suite>.<function>`, with the lines under it.
+ */
 function testBlocks(lines: readonly string[]): (readonly [string, readonly string[]])[] {
   const blocks: (readonly [string, string[]])[] = []
   let suite = ''
@@ -58,6 +70,8 @@ function testBlocks(lines: readonly string[]): (readonly [string, readonly strin
  * Each test GUT's Run Summary lists with a failed assertion, keyed `<suite>.<function>` (the suite
  * as its JUnit report names it, `tests/a_test.gd` or `tests/a_test.gd.Inner`), to its first failure
  * with its whitespace collapsed, as its report gives one: `<assertion> at line <n>`.
+ * @param text - The text.
+ * @returns Each test GUT's Run Summary lists with a failed assertion, keyed `<suite>.<function>`.
  */
 export function summaryFailures(text: string): ReadonlyMap<string, string> {
   const failures = new Map<string, string>()

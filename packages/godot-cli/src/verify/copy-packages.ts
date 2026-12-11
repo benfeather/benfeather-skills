@@ -14,7 +14,11 @@ import { ToolError } from '@benfeather-skills/engine-runtime'
 import { isToolLink } from '../core/extensions.ts'
 import { assertContained } from './assert-contained.ts'
 
-/** Checks links in the copied dependency tree, without walking their targets. */
+/**
+ * Checks links in the copied dependency tree, without walking their targets.
+ * @param root - The root folder.
+ * @param folder - The folder.
+ */
 function checkLinks(root: string, folder: string): void {
   for (const entry of readdirSync(folder, { withFileTypes: true })) {
     const path = join(folder, entry.name)
@@ -23,7 +27,11 @@ function checkLinks(root: string, folder: string): void {
   }
 }
 
-/** Copies installed packages privately, keeping workspace links relative to the staged tree. */
+/**
+ * Copies installed packages privately, keeping workspace links relative to the staged tree.
+ * @param from - Where it starts.
+ * @param to - Where it ends.
+ */
 export function copyPackages(from: string, to: string): void {
   const source = join(from, 'node_modules')
   const target = join(to, 'node_modules')

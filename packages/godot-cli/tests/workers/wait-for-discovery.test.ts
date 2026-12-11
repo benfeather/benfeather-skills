@@ -10,12 +10,19 @@ import { waitForDiscovery } from '../../src/workers/wait-for-discovery.ts'
 const text = (value: string) => ({ type: 'text', text: value })
 const call = { name: 'godot_cli_editor_resource_write', arguments: {} }
 const passed: ToolResult = { content: [text('{"success":true}')] }
-/** The SDK's answer to a call for a tool the server hasn't registered (yet). */
+/**
+ * The SDK's answer to a call for a tool the server hasn't registered (yet).
+ * @param name - The name.
+ * @returns The SDK's answer to a call for a tool the server hasn't registered.
+ */
 const missing = (name: string): ToolResult => ({
   isError: true,
   content: [text(`MCP error -32602: Tool ${name} not found`)],
 })
-/** A clock that only moves when the wait sleeps on it. */
+/**
+ * A clock that only moves when the wait sleeps on it.
+ * @returns A clock that only moves when the wait sleeps on it.
+ */
 function steppedClock() {
   let time = 0
   return {

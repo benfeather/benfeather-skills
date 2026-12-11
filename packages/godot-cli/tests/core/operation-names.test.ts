@@ -19,7 +19,10 @@ afterEach(() => {
   for (const name of projectNames.splice(0)) operations.delete(name)
 })
 
-/** A project's operation called `name`, taking no arguments and returning its name. */
+/**
+ * A project's operation called `name`, taking no arguments and returning its name.
+ * @param name - The name.
+ */
 function projectOperation(name: string): void {
   defineProjectOperation({
     name,
@@ -30,7 +33,11 @@ function projectOperation(name: string): void {
   projectNames.push(name)
 }
 
-/** Routes `argv` through the command line, parsing the arguments of the operation it reaches. */
+/**
+ * Routes `argv` through the command line, parsing the arguments of the operation it reaches.
+ * @param argv - The command line's arguments.
+ * @returns The texts.
+ */
 async function routed(argv: readonly string[]): Promise<string[]> {
   const ran: string[] = []
   await runCommandLine(argv, async (op, args) => {
@@ -41,7 +48,11 @@ async function routed(argv: readonly string[]): Promise<string[]> {
   return ran
 }
 
-/** The argument error routing `argv` fails with, as its code and message. */
+/**
+ * The argument error routing `argv` fails with, as its code and message.
+ * @param argv - The command line's arguments.
+ * @returns The argument error routing `argv` fails with, as its code and message.
+ */
 async function refusal(argv: readonly string[]): Promise<string> {
   const error: unknown = await routed(argv).then(
     () => null,

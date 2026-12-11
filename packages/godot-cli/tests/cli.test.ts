@@ -33,7 +33,11 @@ function output() {
     calls.map((call) => call.join(' ')).join('\n')
   return { log: () => text(log.mock.calls), error: () => text(error.mock.calls) }
 }
-/** A failed verify's result over `steps`, as requireSteps refuses them. */
+/**
+ * A failed verify's result over `steps`, as requireSteps refuses them.
+ * @param steps - The steps.
+ * @returns A failed verify's result over `steps`, as requireSteps refuses them.
+ */
 function failedGate(steps: readonly Readonly<StepResult>[]): Result {
   let refusal: unknown = null
   try {

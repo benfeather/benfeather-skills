@@ -17,6 +17,14 @@ import type { Context, Operation } from './operations.ts'
  * and those of the commands it starts, wait `waitMs` for their slots; a finite wait yields to a
  * valid one an outer command already set, and a blank or invalid one is replaced, as a launch
  * inside the job this records would otherwise read it as waiting however long.
+ * @param ws - The checkout.
+ * @param signal - Cancels it.
+ * @param job - The job.
+ * @param options - Its options.
+ * @param options.dev - Whether it is a dev operation.
+ * @param options.checkout - The checkout.
+ * @param options.waitMs - The wait ms.
+ * @returns The context an operation's handler runs in, before its turn.
  */
 async function operationContext(
   ws: Workspace,
@@ -54,13 +62,24 @@ async function operationContext(
  * Runs `operation`'s handler in `ctx`: an exclusive one inside a turn holding its checkout lease,
  * so the godot-cli commands it starts (an extension's inner engine run) take the lease as handed
  * over rather than wait on it.
+ * @param operation - The operation.
+ * @param ctx - The operation's context.
+ * @param data - The data.
+ * @returns What it gives.
  */
 function runHandler(operation: Operation, ctx: Context, data: unknown): Promise<unknown> {
   if (ctx.checkout === undefined) return operation.handler(ctx, data)
   return withTurn(ctx, { operation: operation.name }, (turn) => operation.handler(turn, data))
 }
 
-/** Runs an operation with the selected workspace's environment and the source checkout's lease. */
+/**
+ * Runs an operation with the selected workspace's environment and the source checkout's lease.
+ * @param target - The target.
+ * @param operation - The operation.
+ * @param data - The data.
+ * @param run - The run.
+ * @returns What it gives.
+ */
 export async function runOperation(
   target: Workspace,
   operation: Operation,

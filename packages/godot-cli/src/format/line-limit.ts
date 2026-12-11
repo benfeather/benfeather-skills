@@ -15,6 +15,8 @@ export type LintConfig = Readonly<z.infer<typeof lintConfig>>
 /**
  * The project's gdlint settings, found as gdlint finds them (searching upward from `root`,
  * preferring `gdlintrc` at each level), or gdlint's defaults where there is no file.
+ * @param root - The root folder.
+ * @returns The project's gdlint settings, found as gdlint finds them.
  */
 export function lintSettings(root: string): LintConfig {
   for (let dir = root; dir !== dirname(dir); dir = dirname(dir)) {
@@ -27,7 +29,12 @@ export function lintSettings(root: string): LintConfig {
   return lintConfig.parse({})
 }
 
-/** A line's width as gdlint's max-line-length measures it: code points, a tab `tab-characters` wide. */
+/**
+ * A line's width as gdlint's max-line-length measures it: code points, a tab `tab-characters` wide.
+ * @param line - The line.
+ * @param lint - The lint.
+ * @returns A line's width as gdlint's max-line-length measures it.
+ */
 export function lineWidth(line: string, lint: LintConfig): number {
   return Array.from(line.replaceAll('\t', ' '.repeat(lint['tab-characters']))).length
 }

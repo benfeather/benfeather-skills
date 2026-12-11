@@ -10,7 +10,13 @@ import { loadExtensions } from './extensions.ts'
 
 const stagedGateInput = z.object({ staged: z.literal(true) })
 
-/** Resolves the source checkout, deferring extensions until a staged gate has its own tree. */
+/**
+ * Resolves the source checkout, deferring extensions until a staged gate has its own tree.
+ * @param cwd - The folder it runs in.
+ * @param name - The name.
+ * @param input - The input.
+ * @returns What it gives.
+ */
 export async function operationWorkspace(
   cwd: string,
   name: string,

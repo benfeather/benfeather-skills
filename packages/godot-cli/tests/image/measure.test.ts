@@ -18,7 +18,13 @@ afterEach(() => {
   for (const close of cleanup.splice(0)) close()
 })
 
-/** A width by height raster whose pixel at x,y is the colour `paint` gives. */
+/**
+ * A width by height raster whose pixel at x,y is the colour `paint` gives.
+ * @param width - The width.
+ * @param height - The height.
+ * @param paint - The paint.
+ * @returns A width by height raster whose pixel at x,y is the colour `paint` gives.
+ */
 function raster(
   width: number,
   height: number,

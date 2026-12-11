@@ -31,7 +31,11 @@ const project = {
   }),
 }
 
-/** What scenario affected and scenario run --changed plan say of the fixture's change. */
+/**
+ * What scenario affected and scenario run --changed plan say of the fixture's change.
+ * @param root - The root folder.
+ * @returns What scenario affected and scenario run.
+ */
 async function affectedBy(root: string) {
   const affected = await execute('scenario affected', { changed: true }, root)
   const plans = await execute('scenario run', { changed: true, plan: true }, root)

@@ -96,7 +96,12 @@ it('scene shot tells the caller how to move an external setup into the project',
   expect(result.error?.message).toContain('--setup=res://.tmp/<dir>/<script>.gd')
 })
 
-/** A project with the stand-in shot engine, and a shot of tiny.tscn with `input` on it. */
+/**
+ * A project with the stand-in shot engine, and a shot of tiny.tscn with `input` on it.
+ * @param input - The input.
+ * @param extra - The extra.
+ * @returns A project with the stand-in shot engine, and a shot of tiny.tscn with `input` on it.
+ */
 async function shoot(
   input: Readonly<Record<string, unknown>>,
   extra: Readonly<Record<string, string>> = {},

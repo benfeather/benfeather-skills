@@ -92,7 +92,10 @@ it("a source the project can't be given fails the run as the filesystem refused 
   }
 })
 
-/** The fixture with a submodule at lib holding lib.gd, committed, and a pinned run on it. */
+/**
+ * The fixture with a submodule at lib holding lib.gd, committed, and a pinned run on it.
+ * @returns The fixture with a submodule at lib holding lib.gd, committed, and a pinned run on it.
+ */
 function withSubmodule() {
   const f = committed()
   const library = mkdtempSync(join(f.ws.root, '..', 'library-'))

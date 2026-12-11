@@ -10,7 +10,14 @@ import { mark, readMark, type Mark } from '../../src/change/mark.ts'
 
 const paths = (set: ChangeSet) => set.paths.map((change) => change.path)
 
-/** The change between two marks taken from a stored, serialised form, as a job record keeps them. */
+/**
+ * The change between two marks taken from a stored, serialised form, as a job record keeps them.
+ * @param ws - The checkout.
+ * @param from - Where it starts.
+ * @param to - Where it ends.
+ * @returns The change between two marks taken from a stored, serialised form, as a job record keeps
+ *   them.
+ */
 const between = (ws: Parameters<typeof mark>[0], from: Mark, to: Mark) =>
   changeSet(ws, {
     kind: 'between',

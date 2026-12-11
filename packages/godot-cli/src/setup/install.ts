@@ -5,7 +5,12 @@
 /** The commands that install one package, by the OS they run on; an OS that doesn't need it has none. */
 type Install = Readonly<Partial<Record<NodeJS.Platform, readonly string[]>>>
 
-/** The Linux commands that install `apt`'s package `name`, or nixpkgs' `nix`. */
+/**
+ * The Linux commands that install `apt`'s package `name`, or nixpkgs' `nix`.
+ * @param apt - The apt command.
+ * @param nix - The Nix command.
+ * @returns The Linux commands that install `apt`'s package `name`, or nixpkgs' `nix`.
+ */
 const aptOrNix = (apt: string, nix: string): readonly string[] => [
   `sudo apt install ${apt}`,
   `nix profile add nixpkgs#${nix}`,

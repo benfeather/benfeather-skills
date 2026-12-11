@@ -16,7 +16,12 @@ const extendedFlag = 0x4000
 const longName = 0xfff
 const regularFile = 0o100000
 
-/** Writes a file's stat data over an index entry's, as Git's own 32-bit fields. */
+/**
+ * Writes a file's stat data over an index entry's, as Git's own 32-bit fields.
+ * @param index - Whether it reads the index git was given.
+ * @param at - Where it is.
+ * @param file - The file.
+ */
 function writeStat(index: Buffer, at: number, file: Buffer): void {
   const stat = lstatSync(file, { bigint: true })
   // Slot 6, the mode, stays the entry's own.
@@ -39,6 +44,7 @@ function writeStat(index: Buffer, at: number, file: Buffer): void {
  * after their content was placed, so Git counts each unchanged without reading it, as if the
  * checkout had written them.
  *
+ * @param target - The target.
  * @throws ToolError GIT_FAILED when the index has another layout.
  */
 export function restatIndex(target: string): void {

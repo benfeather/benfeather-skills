@@ -7,7 +7,11 @@ import { present } from '../core/narrow.ts'
 import { define } from '../core/operations.ts'
 import { pinPassed } from './job-evidence.ts'
 
-/** This checkout's latest passed verify, and the scenario runs that passed since it began. */
+/**
+ * This checkout's latest passed verify, and the scenario runs that passed since it began.
+ * @param ws - The checkout.
+ * @returns This checkout's latest passed verify, and the scenario runs that passed since it began.
+ */
 export function latestEvidence(ws: Workspace): string[] {
   const jobs = listJobs(ws).filter((job) => job.state === 'passed')
   const gate = jobs.find((job) => job.operation === 'verify')

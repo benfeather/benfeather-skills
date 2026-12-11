@@ -16,7 +16,13 @@ import { defined, fixture, inNamespace } from '../support/fixtures.ts'
 
 await loadOperations()
 
-/** What `copies` engines of `run` in `ws` claim together, and their caps together. */
+/**
+ * What `copies` engines of `run` in `ws` claim together, and their caps together.
+ * @param ws - The checkout.
+ * @param copies - The copies.
+ * @param run - The run.
+ * @returns What `copies` engines of `run` in `ws` claim together, and their caps together.
+ */
 function claimOf(ws: Parameters<typeof engineClaims>[0], copies = 1, run: ClaimRun = {}) {
   const engines = engineClaims(ws, copies, run)
   return {
@@ -40,6 +46,10 @@ afterEach(() => {
  * A checkout whose stand-in engine, when its arguments match `launch` (a shell case pattern),
  * appends the bytes of the memory claim it runs inside to a file, one line a process, then plays
  * `then`; and a reader of that file.
+ * @param files - The files.
+ * @param launch - The launch.
+ * @param then - What follows.
+ * @returns A checkout whose stand-in engine, when its arguments match `launch`.
  */
 function claimingCheckout(files: Readonly<Record<string, string>>, launch: string, then: string) {
   const f = fixture({ 'project.godot': '[application]\n', ...files })

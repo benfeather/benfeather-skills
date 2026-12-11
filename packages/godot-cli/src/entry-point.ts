@@ -22,6 +22,8 @@ export type EntryPoint = (typeof entryPoints)[number]
 /**
  * The nearest folder at or above `folder` that holds a package.json.
  *
+ * @param folder - The folder.
+ * @returns The nearest folder at or above `folder` that holds a package.json.
  * @throws Error when no folder up to the root holds one.
  */
 export function packageFolder(folder: string): string {
@@ -37,6 +39,10 @@ export const toolRoot = packageFolder(import.meta.dirname)
 /** The folder of the code running now: src/ in the workspace, dist/ in the built package. */
 const codeRoot = join(toolRoot, relative(toolRoot, import.meta.dirname).replace(/[\\/].*/su, ''))
 
-/** The file `entry` runs from, in the code running now and with its extension. */
+/**
+ * The file `entry` runs from, in the code running now and with its extension.
+ * @param entry - The entry.
+ * @returns The file `entry` runs from, in the code running now and with its extension.
+ */
 export const entryPointPath = (entry: EntryPoint): string =>
   join(codeRoot, `${entry}${extname(import.meta.filename)}`)

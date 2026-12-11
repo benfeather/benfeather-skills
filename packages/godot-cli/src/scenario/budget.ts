@@ -8,6 +8,11 @@ export type Budget = 'check' | 'shots'
  * the shot budget for a recipe that takes shots and the check budget for a check. A sweep, a
  * recording (--video) and a check drawn for --out are held to neither. budget names the one that
  * stops it.
+ * @param input - The input.
+ * @param recipe - The recipe.
+ * @param shots - The shots.
+ * @param budgets - The budgets.
+ * @returns How long a run's copies have.
  */
 export function runLimit(
   input: { readonly timeout?: number | undefined; readonly video?: string | undefined },

@@ -11,7 +11,11 @@ afterEach(() => {
   for (const dir of cleanup.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-/** A PATH holding only a fake fc-match that prints `file`. */
+/**
+ * A PATH holding only a fake fc-match that prints `file`.
+ * @param file - The file.
+ * @returns A PATH holding only a fake fc-match that prints `file`.
+ */
 function fontconfig(file: string): string {
   const bin = mkdtempSync(join(tmpdir(), 'sheet-font-'))
   cleanup.push(bin)

@@ -21,6 +21,9 @@ export interface RunMemory {
 /**
  * What a mixed run's Godot copies held at most, apart by how they drew: its drawn host's, and its
  * headless clients'. Undefined for a run whose copies all draw one way.
+ * @param work - The work.
+ * @param peaks - The peaks.
+ * @returns What a mixed run's Godot copies held at most, apart by how they drew.
  */
 export function mixedPeaks(
   work: Pick<ScenarioWork, 'render' | 'headlessClients'>,
@@ -37,7 +40,13 @@ export function mixedPeaks(
   return { drawn: most(false), headless: most(true) }
 }
 
-/** What `result` measured of the run's memory, under `limitBytes` a process. */
+/**
+ * What `result` measured of the run's memory, under `limitBytes` a process.
+ * @param work - The work.
+ * @param result - The result.
+ * @param limitBytes - The limit bytes.
+ * @returns What `result` measured of the run's memory, under `limitBytes` a process.
+ */
 export function runMemory(
   work: ScenarioWork,
   result: ProcessResult,

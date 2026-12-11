@@ -10,6 +10,12 @@ import { rewrapComments } from './rewrap.ts'
  * Rewraps the comments in the scripts at paths that run past the project's gdlint line limit, or
  * with `check` leaves them alone: either way returns the paths whose text the rewrap changes, so a
  * check fails on what format would rewrite.
+ * @param ws - The checkout.
+ * @param paths - The paths.
+ * @param options - Its options.
+ * @param options.check - Whether only to check.
+ * @param options.lint - The lint.
+ * @returns The texts.
  */
 export function rewrapFiles(
   ws: Workspace,

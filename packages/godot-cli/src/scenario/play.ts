@@ -50,6 +50,11 @@ export interface IterationTurns {
  * `run`, its play time and memory recorded in the history when its scenario is registered
  * (play-times.ts), under the render it was admitted to draw in (`granted`): a recipe changed while
  * the play waited for its turn plays, and is recorded, as its turn found it.
+ * @param ctx - The operation's context.
+ * @param plan - The plan.
+ * @param granted - The granted.
+ * @param run - The run.
+ * @returns The scenario run.
  */
 async function recorded(
   ctx: Context,
@@ -74,6 +79,15 @@ async function recorded(
  * own when given `turns` (else all in the run's), and keeps their passes: with turns, only on the
  * one tree they all played, as the checkout lease is set down between them. A turn that finds the
  * tree moved rebuilds the private project before its play.
+ * @param ctx - The operation's context.
+ * @param input - The input.
+ * @param scenarioPlay - The scenario play.
+ * @param scenarioPlay.plans - The plans.
+ * @param scenarioPlay.reuse - The reuse.
+ * @param scenarioPlay.network - The network.
+ * @param scenarioPlay.stems - The stems.
+ * @param turns - The turns.
+ * @returns The played.
  */
 export async function playScenarios(
   ctx: Context,

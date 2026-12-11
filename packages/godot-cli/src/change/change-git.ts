@@ -30,6 +30,10 @@ export type GitRun = {
 /**
  * Git's raw run of `args` in the checkout. With `index`, git reads the index it was given in
  * GIT_INDEX_FILE (a hook's, or a partial commit's) rather than the checkout's own.
+ * @param ws - The checkout.
+ * @param args - The arguments.
+ * @param index - Whether it reads the index git was given.
+ * @returns Git's raw run of `args` in the checkout.
  */
 export function gitRun(ws: Workspace, args: readonly string[], index = false): GitRun {
   const file = index && ws.ownIndex !== true ? ownEnv()['GIT_INDEX_FILE'] : undefined
@@ -50,6 +54,10 @@ export function gitRun(ws: Workspace, args: readonly string[], index = false): G
 /**
  * Git's output for `args`.
  *
+ * @param ws - The checkout.
+ * @param args - The arguments.
+ * @param index - Whether it reads the index git was given.
+ * @returns Git's output for `args`.
  * @throws ToolError GIT_FAILED naming the command, git's complaint and the fix.
  */
 export function gitOut(ws: Workspace, args: readonly string[], index = false): string {
@@ -58,7 +66,13 @@ export function gitOut(ws: Workspace, args: readonly string[], index = false): s
   return run.out
 }
 
-/** The GIT_FAILED error for a failed run of `args`: the command, git's complaint and the fix. */
+/**
+ * The GIT_FAILED error for a failed run of `args`: the command, git's complaint and the fix.
+ * @param ws - The checkout.
+ * @param args - The arguments.
+ * @param run - The run.
+ * @returns The GIT_FAILED error for a failed run of `args`.
+ */
 export const gitFailed = (ws: Workspace, args: readonly string[], run: GitRun): ToolError =>
   new ToolError(
     'GIT_FAILED',
@@ -69,6 +83,8 @@ export const gitFailed = (ws: Workspace, args: readonly string[], run: GitRun): 
 /**
  * Whether git tracks the workspace's folder: its repository's root, or a folder in a repository
  * that doesn't ignore it. A change set lists paths from that folder, and nothing outside it.
+ * @param ws - The checkout.
+ * @returns Whether git tracks the workspace's folder.
  */
 export function inRepository(ws: Workspace): boolean {
   return ws.gitRoot !== null
@@ -77,6 +93,7 @@ export function inRepository(ws: Workspace): boolean {
 /**
  * Refuses a folder git doesn't track: it has no change to list.
  *
+ * @param ws - The checkout.
  * @throws ToolError NOT_A_CHECKOUT naming the fix.
  */
 export function requireCheckout(ws: Workspace): void {
@@ -87,7 +104,11 @@ export function requireCheckout(ws: Workspace): void {
     )
 }
 
-/** The commit HEAD names, or null before the first commit. */
+/**
+ * The commit HEAD names, or null before the first commit.
+ * @param ws - The checkout.
+ * @returns The commit HEAD names, or null before the first commit.
+ */
 export function headOf(ws: Workspace): string | null {
   const run = gitRun(ws, ['rev-parse', '--verify', '--quiet', 'HEAD'])
   return run.ok ? run.out.trim() : null
@@ -96,6 +117,9 @@ export function headOf(ws: Workspace): string | null {
 /**
  * The commit `ref` names.
  *
+ * @param ws - The checkout.
+ * @param ref - The git reference.
+ * @returns The commit `ref` names.
  * @throws ToolError INVALID_ARGUMENT when it names none.
  */
 export function commitOf(ws: Workspace, ref: string): string {
@@ -116,6 +140,8 @@ const mergeHeadVariable = /^GITHEAD_([\da-f]{40}|[\da-f]{64})$/u
  * The heads a merge being committed brings in: MERGE_HEAD's, or under the pre-merge-commit hook,
  * which git runs before it writes MERGE_HEAD, those its GITHEAD_<commit> variables name. None
  * outside a merge.
+ * @param ws - The checkout.
+ * @returns The heads a merge being committed brings in.
  */
 export function mergeHeads(ws: Workspace): string[] {
   const file = resolve(ws.root, gitOut(ws, ['rev-parse', '--git-path', 'MERGE_HEAD']).trim())
@@ -123,14 +149,22 @@ export function mergeHeads(ws: Workspace): string[] {
   return Object.keys(ownEnv()).flatMap((name) => mergeHeadVariable.exec(name)?.[1] ?? [])
 }
 
-/** The entry a git mode names; none for the zero mode of a missing side. */
+/**
+ * The entry a git mode names; none for the zero mode of a missing side.
+ * @param mode - The mode.
+ * @returns The entry a git mode names.
+ */
 export function kindOf(mode: string): EntryKind | undefined {
   if (/^0+$/u.test(mode)) return undefined
   if (mode === '120000') return 'link'
   return mode === '160000' ? 'submodule' : 'file'
 }
 
-/** The difference a raw diff's status letter names; a copy or a retype reads as modified. */
+/**
+ * The difference a raw diff's status letter names; a copy or a retype reads as modified.
+ * @param status - The status.
+ * @returns The difference a raw diff's status letter names.
+ */
 function differenceOf(status: string): PathChange['difference'] {
   if (status === 'A') return 'added'
   return status === 'D' ? 'deleted' : 'modified'
@@ -143,6 +177,11 @@ const diffOptions = ['--relative', '--raw', '-z', '--ignore-submodules=none']
  * The path changes `git diff` gives for `args`, from the workspace's folder and none outside it. A
  * bumped gitlink is listed even where git's config (diff.ignoreSubmodules) would hide it.
  *
+ * @param ws - The checkout.
+ * @param args - The arguments.
+ * @param index - Whether it reads the index git was given.
+ * @returns The path changes `git diff` gives for `args`, from the workspace's folder and none
+ *   outside it.
  * @throws ToolError GIT_FAILED when git fails.
  */
 export function diffChanges(ws: Workspace, args: readonly string[], index = false): PathChange[] {
@@ -153,6 +192,8 @@ export function diffChanges(ws: Workspace, args: readonly string[], index = fals
  * The changes with each sidecar rename (.import, .uid) whose source file didn't move the same way
  * read as a deletion and an addition: unrelated sidecars share their importer's boilerplate, so
  * git's similarity guess pairs them though nothing moved.
+ * @param changes - The changes.
+ * @returns The changes with each sidecar rename.
  */
 function confirmedMoves(changes: readonly PathChange[]): PathChange[] {
   const movedTo = new Map(
@@ -188,7 +229,11 @@ const recordFields = z.union([
   z.object({ ...modes, status: z.string(), path: z.string() }),
 ])
 
-/** The path changes in `git diff --raw -z` output. */
+/**
+ * The path changes in `git diff --raw -z` output.
+ * @param output - The output.
+ * @returns The path changes in `git diff --raw -z` output.
+ */
 function rawChanges(output: string): PathChange[] {
   return [...output.matchAll(rawRecord)].map(({ groups }): PathChange => {
     const record = recordFields.parse(groups)
@@ -199,7 +244,12 @@ function rawChanges(output: string): PathChange[] {
   })
 }
 
-/** The gitlinks the index holds whose folder holds no checkout, each with the commit it pins. */
+/**
+ * The gitlinks the index holds whose folder holds no checkout, each with the commit it pins.
+ * @param ws - The checkout.
+ * @returns The gitlinks the index holds whose folder holds no checkout, each with the commit it
+ *   pins.
+ */
 export function unpopulatedGitlinks(ws: Workspace): ReadonlyMap<string, string> {
   const pinned = new Map<string, string>()
   for (const line of gitOut(ws, ['ls-files', '-s', '-z']).split('\0')) {
@@ -216,7 +266,10 @@ export function unpopulatedGitlinks(ws: Workspace): ReadonlyMap<string, string> 
  * The working tree's change from `base`, untracked files aside. An unpopulated submodule is as the
  * index pins it: git diffs one whose folder is gone as absent, missing a gitlink added or moved.
  *
+ * @param ws - The checkout.
+ * @param base - The base.
  * @param unpopulated - The index's unpopulated gitlinks, when the caller has read them.
+ * @returns The working tree's change from `base`, untracked files aside.
  */
 export function worktreeChanges(
   ws: Workspace,
@@ -232,7 +285,11 @@ export function worktreeChanges(
   ]
 }
 
-/** The untracked files git doesn't ignore, each added; a nested checkout as a submodule. */
+/**
+ * The untracked files git doesn't ignore, each added; a nested checkout as a submodule.
+ * @param ws - The checkout.
+ * @returns The untracked files git doesn't ignore, each added.
+ */
 export function untrackedChanges(ws: Workspace): PathChange[] {
   return gitOut(ws, ['ls-files', '-z', '--others', '--exclude-standard'])
     .split('\0')
@@ -250,6 +307,8 @@ export function untrackedChanges(ws: Workspace): PathChange[] {
 /**
  * The changes as one list sorted by path, each path once and none private to a tool: a path both
  * deleted and added (untracked after `git rm --cached`) is modified.
+ * @param changes - The changes.
+ * @returns The changes as one list sorted by path, each path once and none private to a tool.
  */
 export function settled(changes: readonly PathChange[]): PathChange[] {
   const byPath = new Map<string, PathChange>()

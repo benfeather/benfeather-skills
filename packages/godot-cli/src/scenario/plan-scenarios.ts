@@ -12,7 +12,13 @@ import {
 } from './refusals.ts'
 import { scopeShotFolder, shotFolderStems } from './shot-folder.ts'
 
-/** The plan with the step its copies take under `pacing` (pacing.ts), if they step. */
+/**
+ * The plan with the step its copies take under `pacing` (pacing.ts), if they step.
+ * @param plan - The plan.
+ * @param input - The input.
+ * @param pacing - The pacing.
+ * @returns The plan with the step its copies take under `pacing`.
+ */
 function pacedPlan(plan: Plan, input: ScenarioInput, pacing: Pacing | undefined): Plan {
   const fps = stepFps(pacing, plan.recipe, runRender(input, plan), input.godotArgs)
   return fps === undefined ? plan : { ...plan, stepFps: fps }
@@ -21,6 +27,10 @@ function pacedPlan(plan: Plan, input: ScenarioInput, pacing: Pacing | undefined)
 /**
  * The scenarios `input` names (a suite's each), planned on the checkout's tree as it is now, with
  * the network they share and their shot folder stems; a plan the run can't keep is refused.
+ * @param ctx - The operation's context.
+ * @param input - The input.
+ * @param started - The started.
+ * @returns The scenarios `input` names.
  */
 export function planScenarios(
   ctx: Context,
@@ -47,13 +57,24 @@ export function planScenarios(
   return { network, plans, stems: shotFolderStems(input, names) }
 }
 
-/** The plans of the scenarios `input` names, for --plan: each with its shot folder. */
+/**
+ * The plans of the scenarios `input` names, for --plan: each with its shot folder.
+ * @param ctx - The operation's context.
+ * @param input - The input.
+ * @returns The plans of the scenarios `input` names, for.
+ */
 export function scenarioPlans(ctx: Context, input: ScenarioInput): unknown[] {
   const { plans, stems } = planScenarios(ctx, input, Date.now())
   return plans.map((plan) => scopeShotFolder(plan, stems.get(plan.name), 0))
 }
 
-/** How a turn plans scenario `name` again on the tree it finds (turns.ts), paced as the run began. */
+/**
+ * How a turn plans scenario `name` again on the tree it finds (turns.ts), paced as the run began.
+ * @param input - The input.
+ * @param started - The started.
+ * @param pacing - The pacing.
+ * @returns How a turn plans scenario `name` again on the tree it finds.
+ */
 export function replanner(
   input: ScenarioInput,
   started: number,

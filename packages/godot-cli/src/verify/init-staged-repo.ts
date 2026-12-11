@@ -3,7 +3,12 @@ import { join } from 'node:path'
 
 import { stagedGit } from './staged-git.ts'
 
-/** Creates private Git metadata at target, with reads falling back to the source's objects. */
+/**
+ * Creates private Git metadata at target, with reads falling back to the source's objects.
+ * @param source - The source.
+ * @param target - The target.
+ * @returns The text.
+ */
 export function initStagedRepo(source: string, target: string): string {
   const fix =
     'Check the repository and that there is room for a temporary checkout, then commit again.'

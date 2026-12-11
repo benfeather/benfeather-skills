@@ -17,7 +17,12 @@ await loadOperations()
 const gd = join(packageRoot, 'gd')
 const fixtures = useFixtures()
 
-/** The scripts under a folder that Godot's scan reaches, by path under it. */
+/**
+ * The scripts under a folder that Godot's scan reaches, by path under it.
+ * @param dir - The folder.
+ * @param at - Where it is.
+ * @returns The scripts under a folder that Godot's scan reaches, by path under it.
+ */
 function scanned(dir: string, at = ''): string[] {
   if (existsSync(join(dir, '.gdignore'))) return []
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

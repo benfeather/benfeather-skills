@@ -14,7 +14,13 @@ const setup = useFixtures()
 const recipe = { args: [], alone: true, early: 0, late: null, lateWait: 1 }
 const script = 'tests/scenarios/a.gd'
 
-/** A checkout whose manifest holds `recipes`, its profile's scenarios block extended by `profile`. */
+/**
+ * A checkout whose manifest holds `recipes`, its profile's scenarios block extended by `profile`.
+ * @param recipes - The recipes.
+ * @param profile - The profile.
+ * @returns A checkout whose manifest holds `recipes`, its profile's scenarios block extended by
+ *   `profile`.
+ */
 function paced(recipes: Readonly<Record<string, unknown>>, profile: Readonly<object> = {}) {
   return setup({
     'project.godot': '[application]\n',
@@ -42,7 +48,13 @@ const alone = {
   copies: { ...recipe, script, alone: false, args: ['--speed', '8'] },
 }
 
-/** Each plan's step, by name, for a --plan run of `names`. */
+/**
+ * Each plan's step, by name, for a --plan run of `names`.
+ * @param root - The root folder.
+ * @param names - The names.
+ * @param extra - The extra.
+ * @returns Each plan's step, by name, for a.
+ */
 async function steps(root: string, names: readonly string[], extra: Readonly<object> = {}) {
   const planned = await execute('scenario run', { names, plan: true, ...extra }, root)
   expect(planned.error).toBeNull()

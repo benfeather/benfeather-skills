@@ -11,7 +11,12 @@ import { heldGrant } from '../support/held-grant.ts'
 
 await loadOperations()
 
-/** Starts `launch` while another job holds the GPU, checks it starts only once that job ends. */
+/**
+ * Starts `launch` while another job holds the GPU, checks it starts only once that job ends.
+ * @param launch - The launch.
+ * @param started - The started.
+ * @returns What it gives.
+ */
 async function behindGpu(launch: () => Promise<unknown>, started: string): Promise<unknown> {
   const gpu = await holdGpu()
   try {

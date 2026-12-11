@@ -15,12 +15,20 @@ const positioned = z.object({
   position: z.object({ start: z.object({ line: z.number(), offset: z.number() }) }),
 })
 
-/** Where a parsed node starts in its text. */
+/**
+ * Where a parsed node starts in its text.
+ * @param node - The node.
+ * @returns Where a parsed node starts in its text.
+ */
 function start(node: unknown): Readonly<{ line: number; offset: number }> {
   return positioned.parse(node).position.start
 }
 
-/** The text with each HTML comment's characters dropped but its line breaks kept. */
+/**
+ * The text with each HTML comment's characters dropped but its line breaks kept.
+ * @param text - The text.
+ * @returns The text with each HTML comment's characters dropped but its line breaks kept.
+ */
 function maskComments(text: string): string {
   const comments: { start: number; end: number }[] = []
   walk(markdown(text), (node) => {
@@ -38,7 +46,11 @@ function maskComments(text: string): string {
   return masked
 }
 
-/** Markdown heading IDs for one file, reused by all links to that file. */
+/**
+ * Markdown heading IDs for one file, reused by all links to that file.
+ * @param file - The file.
+ * @returns What it gives.
+ */
 function headings(file: string): Set<string> {
   const ids = new Set<string>()
   const slugger = new GithubSlugger()
@@ -53,7 +65,13 @@ function headings(file: string): Set<string> {
   return ids
 }
 
-/** Looks up a document link without following it outside the checkout. */
+/**
+ * Looks up a document link without following it outside the checkout.
+ * @param ws - The checkout.
+ * @param path - The path.
+ * @param target - The target.
+ * @returns What it gives.
+ */
 function resolveLink(
   ws: Workspace,
   path: string,
@@ -70,7 +88,11 @@ function resolveLink(
   }
 }
 
-/** Decodes a Markdown destination's path and heading, dropping its query. */
+/**
+ * Decodes a Markdown destination's path and heading, dropping its query.
+ * @param url - The URL.
+ * @returns What it gives.
+ */
 function linkDestination(url: string): { target: string; fragment: string } {
   const parts = present(/^([^?#]*)(?:\?[^#]*)?(?:#(.*))?$/su.exec(url), 'a destination')
   return {
@@ -79,7 +101,11 @@ function linkDestination(url: string): { target: string; fragment: string } {
   }
 }
 
-/** Validate a relative link and memoize Markdown targets' heading IDs across the check. */
+/**
+ * Validate a relative link and memoize Markdown targets' heading IDs across the check.
+ * @param ws - The checkout.
+ * @returns What it gives.
+ */
 function linkTargets(ws: Workspace): (path: string, url: string) => string | null {
   const cache = new Map<string, Set<string>>()
   return (path, url) => {
@@ -107,7 +133,12 @@ function linkTargets(ws: Workspace): (path: string, url: string) => string | nul
 // feature's `art/x.png`) has no fixed root to check it from.
 const notAPath = /[\s*?[\]{}<>%$|…]|^(?!res:\/\/)[a-z][\w+.-]*:/iu
 
-/** The root-relative path a code span names, or null when it names none. */
+/**
+ * The root-relative path a code span names, or null when it names none.
+ * @param value - The value.
+ * @param tops - The tops.
+ * @returns The root-relative path a code span names, or null when it names none.
+ */
 function spanPath(value: string, tops: ReadonlySet<string>): string | null {
   if (notAPath.test(value)) return null
   const path = value.replace(/^res:\/\//u, '').replace(/(?::\d+)+(?:-\d+)?$/u, '')
@@ -115,7 +146,12 @@ function spanPath(value: string, tops: ReadonlySet<string>): string | null {
   return slash > 0 && tops.has(path.slice(0, slash)) ? path : null
 }
 
-/** Whether a path exists, or, with no extension, begins the name of a file beside it. */
+/**
+ * Whether a path exists, or, with no extension, begins the name of a file beside it.
+ * @param ws - The checkout.
+ * @param path - The path.
+ * @returns Whether a path exists, or, with no extension, begins the name of a file beside it.
+ */
 function pathExists(ws: Workspace, path: string): boolean {
   const full = resolve(ws.root, path)
   if (existsSync(full)) return true
@@ -127,7 +163,12 @@ function pathExists(ws: Workspace, path: string): boolean {
   )
 }
 
-/** Whether git ignores a path, as a file or a folder: it exists on some machines, not others. */
+/**
+ * Whether git ignores a path, as a file or a folder: it exists on some machines, not others.
+ * @param ws - The checkout.
+ * @param path - The path.
+ * @returns Whether git ignores a path, as a file or a folder.
+ */
 function ignored(ws: Workspace, path: string): boolean {
   try {
     git(ws.root, ['check-ignore', '--no-index', path, `${path.replace(/\/$/u, '')}/`])
@@ -137,7 +178,14 @@ function ignored(ws: Workspace, path: string): boolean {
   }
 }
 
-/** A code span's problem when it names a repository path that is missing and not ignored. */
+/**
+ * A code span's problem when it names a repository path that is missing and not ignored.
+ * @param ws - The checkout.
+ * @param path - The path.
+ * @param node - The node.
+ * @param tops - The tops.
+ * @returns A code span's problem when it names a repository path that is missing and not ignored.
+ */
 function spanProblem(
   ws: Workspace,
   path: string,
@@ -154,7 +202,12 @@ function spanProblem(
   return `${path}:${line}: \`${node.value}\`: no such file or folder`
 }
 
-/** The top-level folders git tracks, but hidden ones, which a checked code span starts with. */
+/**
+ * The top-level folders git tracks, but hidden ones, which a checked code span starts with.
+ * @param ws - The checkout.
+ * @returns The top-level folders git tracks, but hidden ones, which a checked code span starts
+ *   with.
+ */
 function topFolders(ws: Workspace): Set<string> {
   const tracked = ws.gitRoot === null ? files(ws) : git(ws.root, ['ls-files', '-z']).split('\0')
   return new Set(
@@ -164,7 +217,13 @@ function topFolders(ws: Workspace): Set<string> {
   )
 }
 
-/** A broken link node's problem, or null for another node or a valid link. */
+/**
+ * A broken link node's problem, or null for another node or a valid link.
+ * @param targetError - The target error.
+ * @param path - The path.
+ * @param node - The node.
+ * @returns A broken link node's problem, or null for another node or a valid link.
+ */
 function linkProblem(
   targetError: ReturnType<typeof linkTargets>,
   path: string,
@@ -198,7 +257,13 @@ function checkDocumentLinks(
   return problems
 }
 
-/** Each Markdown page's relative links, and code spans naming repository paths, that are broken. */
+/**
+ * Each Markdown page's relative links, and code spans naming repository paths, that are broken.
+ * @param ws - The checkout.
+ * @param paths - The paths.
+ * @returns Each Markdown page's relative links, and code spans naming repository paths, that are
+ *   broken.
+ */
 export function checkLinks(ws: Workspace, paths: readonly string[]): string[] {
   const tops = topFolders(ws)
   const targetError = linkTargets(ws)

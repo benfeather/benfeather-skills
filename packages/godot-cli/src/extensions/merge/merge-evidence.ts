@@ -34,6 +34,10 @@ interface RejectedEvidence {
 /**
  * An item as the worktree reads it: a path the main checkout names inside the worktree (such as
  * .agents/worktrees/x/.tmp/godot-cli/evidence/ID, which evidence pin prints) becomes absolute.
+ * @param ws - The checkout.
+ * @param source - The source.
+ * @param item - The item.
+ * @returns An item as the worktree reads it.
  */
 function inSource(ws: Workspace, source: Workspace | null, item: string): string {
   const full = resolve(ws.root, item)
@@ -43,6 +47,10 @@ function inSource(ws: Workspace, source: Workspace | null, item: string): string
 /**
  * A job pinned in its own checkout, or a path in the worktree or the main checkout's .tmp. A failed
  * job is refused unless the item cites it as failed:<id>, which pins it with its failures named.
+ * @param ws - The checkout.
+ * @param source - The source.
+ * @param item - The item.
+ * @returns A job pinned in its own checkout, or a path in the worktree or the main checkout's .tmp.
  */
 function findEvidence(ws: Workspace, source: Workspace | null, item: string): FoundEvidence {
   const acceptFailed = item.startsWith(acceptedFailed)
@@ -68,7 +76,13 @@ function findEvidence(ws: Workspace, source: Workspace | null, item: string): Fo
     : { item: id, kind: 'job', from }
 }
 
-/** Each item found, or the reason it can't be used. */
+/**
+ * Each item found, or the reason it can't be used.
+ * @param ws - The checkout.
+ * @param source - The source.
+ * @param items - The items.
+ * @returns Each item found, or the reason it can't be used.
+ */
 function sortEvidence(ws: Workspace, source: Workspace | null, items: readonly string[]) {
   const found: FoundEvidence[] = []
   const failed: RejectedEvidence[] = []
@@ -85,6 +99,10 @@ function sortEvidence(ws: Workspace, source: Workspace | null, items: readonly s
 /**
  * Finds every evidence item, and pins each job, before anything is copied or merged: one error
  * names each item that can't be used, so a rerun needs dropping them only once.
+ * @param ws - The checkout.
+ * @param worktree - The worktree.
+ * @param items - The items.
+ * @returns The found evidence list.
  */
 function gatherEvidence(
   ws: Workspace,
@@ -105,6 +123,9 @@ function gatherEvidence(
 /**
  * The main checkout's .tmp/evidence/<as>/ for a run (--as, else the branch with / as -), which
  * outlives the branch's worktree.
+ * @param ws - The checkout.
+ * @param input - The input.
+ * @returns The main checkout's .tmp/evidence/<as>/ for a run.
  */
 export function evidenceFolder(ws: Workspace, input: Pick<MergeInput, 'as' | 'branch'>): string {
   const name = input.as ?? input.branch.replaceAll('/', '-')
@@ -113,7 +134,11 @@ export function evidenceFolder(ws: Workspace, input: Pick<MergeInput, 'as' | 'br
   return join(ws.mainRoot, '.tmp/evidence', name)
 }
 
-/** The deepest folder holding every one of `paths`, all absolute. */
+/**
+ * The deepest folder holding every one of `paths`, all absolute.
+ * @param paths - The paths.
+ * @returns The deepest folder holding every one of `paths`, all absolute.
+ */
 function sharedFolder(paths: readonly string[]): string {
   const [first = [], ...rest] = paths.map((p) => dirname(p).split(sep))
   const agree = (parts: readonly string[]) => {
@@ -136,6 +161,9 @@ interface Placed extends FoundEvidence {
  * run's paths share, so two items with one basename (holster/report.json, red/report.json) stay
  * two. A path already in the folder (an earlier run's copy, or the folder itself) stays where it
  * is, as does a job an earlier run kept there: a job's evidence never changes once it ends.
+ * @param folder - The folder.
+ * @param found - What was found.
+ * @returns Where each item goes in `folder`.
  */
 function place(folder: string, found: readonly FoundEvidence[]): Placed[] {
   const inFolder = (full: string) => full === folder || full.startsWith(folder + sep)
@@ -151,7 +179,12 @@ function place(folder: string, found: readonly FoundEvidence[]): Placed[] {
   })
 }
 
-/** Each copy that would overwrite another item's, this run's or one an earlier run kept. */
+/**
+ * Each copy that would overwrite another item's, this run's or one an earlier run kept.
+ * @param placed - What was placed.
+ * @param kept - What is kept.
+ * @returns Each copy that would overwrite another item's, this run's or one an earlier run kept.
+ */
 function clashes(placed: readonly Placed[], kept: MergeReport['evidence']): string[] {
   const owners = new Map(kept.map((k) => [k.copiedTo, { item: k.item, from: '' }]))
   const found: string[] = []
@@ -174,7 +207,12 @@ export interface EvidenceCopy {
   readonly kept?: MergeReport['evidence']
 }
 
-/** Whether `to` holds what `from` does: one file's bytes, or a folder's names and files, alike. */
+/**
+ * Whether `to` holds what `from` does: one file's bytes, or a folder's names and files, alike.
+ * @param from - Where it starts.
+ * @param to - Where it ends.
+ * @returns Whether `to` holds what `from` does.
+ */
 function sameContents(from: string, to: string): boolean {
   if (!existsSync(to)) return false
   const [a, b] = [statSync(from), statSync(to)]
@@ -192,6 +230,9 @@ function sameContents(from: string, to: string): boolean {
  * Checks each copy may be written (outputPath): it may replace only a copy an earlier run on the
  * branch kept, wherever the folder lies, or one that already holds the same contents, as after a
  * retry with the same evidence.
+ * @param ws - The checkout.
+ * @param placed - What was placed.
+ * @param kept - What is kept.
  */
 function requireCopiable(ws: Workspace, placed: readonly Placed[], kept: readonly string[]): void {
   const owned = { paths: kept, fix: 'pass a distinct --as, or delete it from the evidence folder' }
@@ -212,7 +253,10 @@ function requireCopiable(ws: Workspace, placed: readonly Placed[], kept: readonl
   }
 }
 
-/** Removes the jobs this run pinned for its evidence, when it fails before copying them. */
+/**
+ * Removes the jobs this run pinned for its evidence, when it fails before copying them.
+ * @param placed - What was placed.
+ */
 function unpin(placed: readonly Placed[]): void {
   for (const p of placed) if (p.kind === 'job') rmSync(p.from, { recursive: true, force: true })
 }
@@ -222,6 +266,9 @@ function unpin(placed: readonly Placed[]): void {
  * items that would land on one path (one an earlier run copied included) fail EVIDENCE_CLASH, and a
  * copy over a file no earlier run kept, and that holds other contents, OUTPUT_EXISTS, before
  * anything is copied or merged.
+ * @param ws - The checkout.
+ * @param run - The run.
+ * @returns What it gives.
  */
 export function copyEvidence(ws: Workspace, run: EvidenceCopy): MergeReport['evidence'] {
   if (run.items.length === 0) return []

@@ -22,7 +22,12 @@ function signalPid(pid: number, signal: NodeJS.Signals): void {
   }
 }
 
-/** Asks each editor to quit, then kills the ones still running after the grace period. */
+/**
+ * Asks each editor to quit, then kills the ones still running after the grace period.
+ * @param pids - The pids.
+ * @param graceMs - The grace ms.
+ * @returns What it gives.
+ */
 async function closeEditors(
   pids: readonly number[],
   graceMs: number,
@@ -45,6 +50,10 @@ async function closeEditors(
  * script documentation cache above all: without it the next start rebuilds every script's docs, and
  * the extensions_refresh a connecting MCP server sends crashes it), then closes any editor still
  * running after the grace period as closeEditors does.
+ * @param ctx - The operation's context.
+ * @param pids - The pids.
+ * @param graceMs - The grace ms.
+ * @returns What it gives.
  */
 export async function quitEditors(
   ctx: Context,
@@ -67,7 +76,14 @@ export async function quitEditors(
   return closeEditors(pids, Math.min(graceMs, 2000))
 }
 
-/** Waits for a registry entry from an editor other than the ones just closed. */
+/**
+ * Waits for a registry entry from an editor other than the ones just closed.
+ * @param ctx - The operation's context.
+ * @param closed - The closed.
+ * @param launcher - The launcher.
+ * @param deadline - The deadline.
+ * @returns What it gives.
+ */
 export async function awaitRegistration(
   ctx: Context,
   closed: readonly number[],
@@ -89,10 +105,18 @@ export async function awaitRegistration(
   })
 }
 
-/** The file the editor rewrites when a filesystem scan ends. */
+/**
+ * The file the editor rewrites when a filesystem scan ends.
+ * @param ws - The checkout.
+ * @returns The file the editor rewrites when a filesystem scan ends.
+ */
 const scanFile = (ws: Workspace) => join(ws.root, '.godot/editor/filesystem_update4')
 
-/** When the editor last finished a filesystem scan of the checkout, or 0. */
+/**
+ * When the editor last finished a filesystem scan of the checkout, or 0.
+ * @param ws - The checkout.
+ * @returns When the editor last finished a filesystem scan of the checkout, or 0.
+ */
 export function scanMark(ws: Workspace): number {
   try {
     return statSync(scanFile(ws)).mtimeMs
@@ -106,6 +130,10 @@ export function scanMark(ws: Workspace): number {
  * filesystem_update4), or for at most a minute; awaitAnswer then reports any failure. Every MCP
  * server's first act on connecting is extensions_refresh, a rescan; on an editor still on its first
  * scan of a fresh checkout, Godot crashes regenerating script documentation.
+ * @param ctx - The operation's context.
+ * @param launcher - The launcher.
+ * @param before - The state before.
+ * @param deadline - The deadline.
  */
 export async function awaitFirstScan(
   ctx: Context,
@@ -129,7 +157,13 @@ function lastFailure(error: unknown): string {
   return errorMessage(error)
 }
 
-/** Throws once another call can't help: the editor has exited, or the deadline has passed. */
+/**
+ * Throws once another call can't help: the editor has exited, or the deadline has passed.
+ * @param launcher - The launcher.
+ * @param deadline - The deadline.
+ * @param failure - The failure.
+ * @param tries - The tries.
+ */
 function assertRetryable(
   launcher: ManagedProcess,
   deadline: number,
@@ -152,6 +186,10 @@ function assertRetryable(
  * Waits until the editor answers a call. Its MCP plugin listens and registers before the editor has
  * loaded, and the add-on closes a session whose auth it hasn't read within 2 s of the connection,
  * so a call made while the editor loads fails AUTH_FAILED ("auth timeout").
+ * @param ctx - The operation's context.
+ * @param launcher - The launcher.
+ * @param deadline - The deadline.
+ * @returns The number.
  */
 export async function awaitAnswer(
   ctx: Context,

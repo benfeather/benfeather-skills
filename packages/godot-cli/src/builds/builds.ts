@@ -50,7 +50,12 @@ export function exportPresets(text: string): ExportPreset[] {
     })
 }
 
-/** The named presets, in the order given, or every preset when none are named. */
+/**
+ * The named presets, in the order given, or every preset when none are named.
+ * @param definitions - The definitions.
+ * @param names - The names.
+ * @returns The named presets, in the order given, or every preset when none are named.
+ */
 export function selectPresets(
   definitions: readonly ExportPreset[],
   names: readonly string[],
@@ -68,7 +73,13 @@ export function selectPresets(
   return selected
 }
 
-/** The engine's environment, with GODOT_EXPORT_TEMPLATES linked in as its data folder's templates. */
+/**
+ * The engine's environment, with GODOT_EXPORT_TEMPLATES linked in as its data folder's templates.
+ * @param ctx - The operation's context.
+ * @param data - The data.
+ * @returns The engine's environment, with GODOT_EXPORT_TEMPLATES linked in as its data folder's
+ *   templates.
+ */
 function exportEnv(ctx: Context, data: string): Record<string, string | undefined> {
   const templates = ctx.env['GODOT_EXPORT_TEMPLATES']
   const env: Record<string, string | undefined> = {

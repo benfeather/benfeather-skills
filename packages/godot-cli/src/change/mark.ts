@@ -49,12 +49,22 @@ export const deletedDigest = 'deleted'
 
 const entryKinds: readonly EntryKind[] = ['file', 'link', 'submodule']
 
-/** The entry a digest stands for; none for a deleted path. */
+/**
+ * The entry a digest stands for; none for a deleted path.
+ * @param digest - The digest.
+ * @returns The entry a digest stands for.
+ */
 export function digestKind(digest: string): EntryKind | undefined {
   return entryKinds.find((kind) => digest.startsWith(`${kind}:`))
 }
 
-/** The digest of `prefix`, then a file's execute bits (from `mode`) and content. */
+/**
+ * The digest of `prefix`, then a file's execute bits (from `mode`) and content.
+ * @param prefix - The prefix.
+ * @param mode - The mode.
+ * @param full - The full path.
+ * @returns The digest of `prefix`, then a file's execute bits.
+ */
 function fileDigest(prefix: string, mode: number, full: string): string {
   return createHash('sha256')
     .update(`${prefix}file\0${(mode & 0o111).toString(8)}\0`)
@@ -62,7 +72,11 @@ function fileDigest(prefix: string, mode: number, full: string): string {
     .digest('hex')
 }
 
-/** What a link's target is: none for one that doesn't resolve (dangling, looping), else its stat. */
+/**
+ * What a link's target is: none for one that doesn't resolve (dangling, looping), else its stat.
+ * @param full - The full path.
+ * @returns What a link's target is.
+ */
 function resolved(full: string): Stats | undefined {
   try {
     return statSync(full, { throwIfNoEntry: false })
@@ -71,7 +85,11 @@ function resolved(full: string): Stats | undefined {
   }
 }
 
-/** The sizes and times of the files under folder `real`, its own private folders aside. */
+/**
+ * The sizes and times of the files under folder `real`, its own private folders aside.
+ * @param real - The real.
+ * @returns The sizes and times of the files under folder `real`, its own private folders aside.
+ */
 function folderListing(real: string): string {
   return readdirSync(real, { recursive: true })
     .map(String)
@@ -90,6 +108,8 @@ function folderListing(real: string): string {
  * A link's digest: its target string, and what the target holds (a file's content, or each file's
  * size and time under a folder that doesn't hold the link), as git sees a link's target string only
  * (#272).
+ * @param full - The full path.
+ * @returns A link's digest.
  */
 function linkDigest(full: string): string {
   const prefix = `link\0${readlinkSync(full)}\0`
@@ -106,6 +126,10 @@ function linkDigest(full: string): string {
 /**
  * One path's digest as the checkout holds it now; `unpopulated` gives the commit each submodule
  * with no checkout is pinned to.
+ * @param ws - The checkout.
+ * @param path - The path.
+ * @param unpopulated - The unpopulated.
+ * @returns One path's digest as the checkout holds it now.
  */
 function pathDigest(ws: Workspace, path: string, unpopulated: ReadonlyMap<string, string>): string {
   const hash = createHash('sha256')
@@ -121,7 +145,13 @@ function pathDigest(ws: Workspace, path: string, unpopulated: ReadonlyMap<string
   return `submodule:${hash.update(diff.ok ? diff.out : '').digest('hex')}`
 }
 
-/** The paths a mark digests in a checkout: those differing from HEAD, untracked ones, and links. */
+/**
+ * The paths a mark digests in a checkout: those differing from HEAD, untracked ones, and links.
+ * @param ws - The checkout.
+ * @param head - The head.
+ * @param unpopulated - The unpopulated.
+ * @returns The paths a mark digests in a checkout.
+ */
 function markedPaths(
   ws: Workspace,
   head: string | null,
@@ -138,6 +168,8 @@ function markedPaths(
 /**
  * The checkout's mark now. A folder git doesn't track is marked by every file in it.
  *
+ * @param ws - The checkout.
+ * @returns The checkout's mark now.
  * @throws ToolError GIT_FAILED when git can't list the checkout.
  */
 export function mark(ws: Workspace): Mark {
@@ -156,6 +188,8 @@ export function mark(ws: Workspace): Mark {
 /**
  * The mark a stored value holds, as a job record keeps one.
  *
+ * @param value - The value.
+ * @returns The mark a stored value holds, as a job record keeps one.
  * @throws ToolError MARK_UNREADABLE for a value from before marks (an older record) or a damaged
  *   one.
  */

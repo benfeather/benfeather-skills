@@ -24,13 +24,19 @@ export interface CopyReport {
   readonly error?: string
 }
 
-/** FullOutput of a readonly result. */
+/**
+ * FullOutput of a readonly result.
+ * @param result - The result.
+ * @returns The text.
+ */
 const outputOf = (result: ProcessView): string =>
   fullOutput({ ...result, command: [...result.command] })
 
 /**
  * A copy's last tally line, `Scenario: N checks, M failures`: its counts, or null for each without
  * one.
+ * @param text - The text.
+ * @returns A copy's last tally line, `Scenario: N checks, M failures`.
  */
 function copyTally(text: string): { checks: number | null; failures: number | null } {
   const tally = [...text.matchAll(/(?:Scenario:|[^\n]+ tests:) (\d+) checks, (\d+) failures/gu)].at(
@@ -41,7 +47,12 @@ function copyTally(text: string): { checks: number | null; failures: number | nu
     : { checks: Number(tally[1]), failures: Number(tally[2]) }
 }
 
-/** The first seed `seedPattern` (its first group the number) finds in a copy's output, if any. */
+/**
+ * The first seed `seedPattern` (its first group the number) finds in a copy's output, if any.
+ * @param text - The text.
+ * @param seedPattern - The seed pattern.
+ * @returns The first seed `seedPattern`.
+ */
 function playedSeed(text: string, seedPattern: string | undefined): { seed?: number } {
   const seed =
     seedPattern === undefined || seedPattern === ''
@@ -56,6 +67,9 @@ function playedSeed(text: string, seedPattern: string | undefined): { seed?: num
  * the run fails when none of its copies checked anything (workers/scenario.ts). With `seedPattern`
  * (the profile's scenarios.seedPattern, its first group the number) it also gives the first seed
  * the copy logged it played.
+ * @param result - The result.
+ * @param seedPattern - The seed pattern.
+ * @returns A copy's verdict from its output.
  */
 export function analyzeCopy(result: ProcessView, seedPattern?: string): unknown {
   const text = outputOf(result)
@@ -83,6 +97,10 @@ export function analyzeCopy(result: ProcessView, seedPattern?: string): unknown 
  * after a grace that lets them print their own tallies and errors. A failed headless client of a
  * drawing host stops none, so the host plays on to its end and keeps its later shots and frames,
  * though the run still fails; a pass stops none.
+ * @param work - The work.
+ * @param role - The role.
+ * @param result - The result.
+ * @returns How a copy's end stops the others.
  */
 export function endStops(
   work: Pick<ScenarioWork, 'headlessClients' | 'render'>,

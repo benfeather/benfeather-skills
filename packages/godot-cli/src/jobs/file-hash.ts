@@ -1,7 +1,11 @@
 import { createHash } from 'node:crypto'
 import { closeSync, openSync, readSync } from 'node:fs'
 
-/** A file's SHA-256, read a megabyte at a time: a finished job seals its artifacts with it. */
+/**
+ * A file's SHA-256, read a megabyte at a time: a finished job seals its artifacts with it.
+ * @param path - The path.
+ * @returns A file's SHA-256, read a megabyte at a time.
+ */
 export function fileHash(path: string): string {
   const hash = createHash('sha256')
   const fd = openSync(path, 'r')

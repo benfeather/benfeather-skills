@@ -15,7 +15,12 @@ export type StandIn = {
   readonly id: string
 }
 
-/** Puts a stand-in engine running `script` at `.tmp/godot` in `f`, with the env and job to run it. */
+/**
+ * Puts a stand-in engine running `script` at `.tmp/godot` in `f`, with the env and job to run it.
+ * @param f - The fixture.
+ * @param script - The script.
+ * @returns The stand in.
+ */
 export function standInEngine(
   f: Readonly<ReturnType<typeof makeFixture>>,
   script: string,
@@ -32,6 +37,9 @@ export function standInEngine(
 /**
  * A fixture whose engine is a stand-in printing `version` (the GODOT a pass key reads), with a
  * context whose job keeps the passes it records.
+ * @param fixture - The fixture.
+ * @param version - The version.
+ * @returns A fixture whose engine is a stand-in printing `version`.
  */
 export function passCheckout(
   fixture: typeof makeFixture,

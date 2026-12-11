@@ -11,6 +11,9 @@ import { stagedGit } from './staged-git.ts'
 /**
  * The index the commit records: the hook's (GIT_INDEX_FILE, from the checkout's root), else git's
  * own.
+ * @param ws - The checkout.
+ * @param root - The root folder.
+ * @returns The index the commit records.
  */
 function commitIndex(ws: Workspace, root: string): string {
   const hook = ownEnv()['GIT_INDEX_FILE']
@@ -22,7 +25,11 @@ function commitIndex(ws: Workspace, root: string): string {
   )
 }
 
-/** What the tree's HEAD names: the checkout's commit, or its unborn branch before the first. */
+/**
+ * What the tree's HEAD names: the checkout's commit, or its unborn branch before the first.
+ * @param ws - The checkout.
+ * @returns What the tree's HEAD names.
+ */
 function headOf(ws: Workspace): string {
   const head = Bun.spawnSync(['git', 'rev-parse', '--verify', '--quiet', 'HEAD'], {
     cwd: ws.root,
@@ -38,7 +45,11 @@ function headOf(ws: Workspace): string {
   return `ref: ${branch}\n`
 }
 
-/** Copies the checkout's MERGE_HEAD into the tree's git folder, so the tree reads as the same merge. */
+/**
+ * Copies the checkout's MERGE_HEAD into the tree's git folder, so the tree reads as the same merge.
+ * @param ws - The checkout.
+ * @param gitFolder - The git folder.
+ */
 function copyMergeHead(ws: Workspace, gitFolder: string): void {
   const mergeHead = stagedGit(
     ws.root,
@@ -52,6 +63,10 @@ function copyMergeHead(ws: Workspace, gitFolder: string): void {
  * Builds a private checkout of the commit's index, its initialised submodules populated
  * (populateStagedSubmodules), and returns the tree it checked out; `settle` runs on its files
  * before its index records them (CheckoutTree).
+ * @param ws - The checkout.
+ * @param dir - The folder.
+ * @param settle - The settle.
+ * @returns The text.
  */
 export function buildStagedTree(
   ws: Workspace,

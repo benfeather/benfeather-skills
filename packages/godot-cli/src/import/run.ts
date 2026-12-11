@@ -104,7 +104,13 @@ const listedMessages = 20
 // How much of a failed exit's output its details keep: enough for Godot's last lines.
 const outputTail = 1500
 
-/** Why an attempt failed, from its exit, its timeout and its engine errors; null when it passed. */
+/**
+ * Why an attempt failed, from its exit, its timeout and its engine errors; null when it passed.
+ * @param result - The result.
+ * @param found - What was found.
+ * @param timeoutMs - The timeout ms.
+ * @returns Why an attempt failed, from its exit, its timeout and its engine errors.
+ */
 export function attemptFailure(
   result: ProcessResult,
   found: ImportLog,
@@ -118,7 +124,14 @@ export function attemptFailure(
   return null
 }
 
-/** A failed attempt's details, listing its errors only when it is the last. */
+/**
+ * A failed attempt's details, listing its errors only when it is the last.
+ * @param attempt - The attempt.
+ * @param reason - The reason.
+ * @param result - The result.
+ * @param found - What was found.
+ * @returns A failed attempt's details, listing its errors only when it is the last.
+ */
 function failedAttempt(
   attempt: number,
   reason: string,

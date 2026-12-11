@@ -33,7 +33,11 @@ export class Job extends RuntimeJob {
       this.save()
     }
   }
-  /** As engine-runtime's, recording the checkout the job ran in as the one it was adopted from. */
+  /**
+   * As engine-runtime's, recording the checkout the job ran in as the one it was adopted from.
+   * @param directory - The directory.
+   * @param removeOriginal - The remove original.
+   */
   override followCopy(directory: string, removeOriginal: () => void): void {
     super.followCopy(directory, removeOriginal, { adoptedFrom: this.ws.root })
   }
@@ -43,6 +47,11 @@ export class Job extends RuntimeJob {
  * Starts a job of `operation` in the checkout's store, queued for the checkout lease when `queued`
  * and recording `readsMarkdown: false`, removing older jobs of the operation past the profile's
  * retention.
+ * @param ws - The checkout.
+ * @param operation - The operation.
+ * @param input - The input.
+ * @param options - Its options.
+ * @returns The job.
  */
 export function startJob(
   ws: Workspace,

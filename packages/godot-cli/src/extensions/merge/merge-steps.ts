@@ -19,7 +19,14 @@ import {
   type MergeReport,
 } from './merge-target.ts'
 
-/** Runs git with args in the worktree, logged as `name`. */
+/**
+ * Runs git with args in the worktree, logged as `name`.
+ * @param ctx - The operation's context.
+ * @param cwd - The folder it runs in.
+ * @param args - The arguments.
+ * @param step - The step.
+ * @returns The process result.
+ */
 function gitStep(
   ctx: Context,
   cwd: string,
@@ -39,6 +46,8 @@ function gitStep(
 /**
  * Commits the merge in progress in the worktree; its pre-commit hook runs the gate there, once the
  * staged tree is one the checks would take (merge-preflight.ts).
+ * @param ctx - The operation's context.
+ * @param report - The report.
  */
 async function commitThroughGate(ctx: Context, report: MergeReport) {
   const { worktree } = report
@@ -57,7 +66,13 @@ async function commitThroughGate(ctx: Context, report: MergeReport) {
     )
 }
 
-/** Starts the target's merge (its tip) into the worktree's branch: true when it left one to commit. */
+/**
+ * Starts the target's merge (its tip) into the worktree's branch: true when it left one to commit.
+ * @param ctx - The operation's context.
+ * @param report - The report.
+ * @param target - The target.
+ * @returns Whether it does.
+ */
 async function startMerge(ctx: Context, report: MergeReport, target: string): Promise<boolean> {
   const { worktree } = report
   const message = `Merge branch '${report.into}' into ${report.branch}`
@@ -79,7 +94,12 @@ async function startMerge(ctx: Context, report: MergeReport, target: string): Pr
   return existsSync(gitPath(worktree, 'MERGE_HEAD'))
 }
 
-/** Commits a merge an earlier run left in the worktree, after checking it holds no other work. */
+/**
+ * Commits a merge an earlier run left in the worktree, after checking it holds no other work.
+ * @param ctx - The operation's context.
+ * @param report - The report.
+ * @returns What it gives.
+ */
 async function finishPending(ctx: Context, report: MergeReport) {
   const pending = existsSync(gitPath(report.worktree, 'MERGE_HEAD'))
   assertCommitted(report.worktree, pending)
@@ -96,6 +116,10 @@ async function finishPending(ctx: Context, report: MergeReport) {
  * for, a pass on that tree reused. The worktree must still hold that commit, clean, after each. A
  * merge an earlier run left in progress there (a conflict since resolved and added) is committed
  * first.
+ * @param ctx - The operation's context.
+ * @param input - The input.
+ * @param report - The report.
+ * @returns The merge report.
  */
 export async function updateBranch(
   ctx: Context,

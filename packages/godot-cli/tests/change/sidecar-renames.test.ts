@@ -4,15 +4,27 @@ import { expect, it } from 'vitest'
 
 import { changeSet } from '../../src/change/change-set.ts'
 
-/** A Git LFS pointer: what a checkout holds for a model it hasn't fetched. */
+/**
+ * A Git LFS pointer: what a checkout holds for a model it hasn't fetched.
+ * @param seed - The seed.
+ * @returns A Git LFS pointer.
+ */
 const pointer = (seed: string) =>
   `version https://git-lfs.github.com/spec/v1\noid sha256:${seed.repeat(64).slice(0, 64)}\nsize ${seed.length * 4096}\n`
 
-/** A scene's import settings: boilerplate but for the source it names. */
+/**
+ * A scene's import settings: boilerplate but for the source it names.
+ * @param source - The source.
+ * @returns A scene's import settings.
+ */
 const importOf = (source: string) =>
   `[remap]\n\nimporter="scene"\nimporter_version=1\ntype="PackedScene"\n\n[deps]\n\nsource_file="res://${source}"\n\n[params]\n\nnodes/root_type=""\nnodes/root_name=""\nnodes/apply_root_scale=true\nnodes/root_scale=1.0\nmeshes/ensure_tangents=true\nanimation/import=true\nanimation/fps=30\n`
 
-/** Each listed path with its difference, and a rename's old path. */
+/**
+ * Each listed path with its difference, and a rename's old path.
+ * @param r - The repositories.
+ * @returns Each listed path with its difference, and a rename's old path.
+ */
 const listed = (r: Repo) =>
   changeSet(r.ws, { kind: 'since', ref: 'HEAD^' }).paths.map((c) =>
     c.from === undefined ? `${c.difference} ${c.path}` : `${c.difference} ${c.from} -> ${c.path}`,

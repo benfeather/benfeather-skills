@@ -124,6 +124,9 @@ export type RecipeViews = Readonly<Record<string, RecipeView>>
  * (the recipe's own peers flag overrides it) and starts the client only once the late marker shows,
  * so a host that waits for its Crew before it logs the marker (with --auto-start or --dev) waits
  * for a client that never comes, and the run fails at lateWait with no tally.
+ * @param recipe - The recipe.
+ * @param peersFlag - The peers flag.
+ * @returns Why a late-joiner recipe may deadlock, or null.
  */
 export function lateJoinerRisk(recipe: RecipeView, peersFlag: string | undefined): string | null {
   const late = recipe.late ?? ''
@@ -135,7 +138,13 @@ export function lateJoinerRisk(recipe: RecipeView, peersFlag: string | undefined
   return `the host is told to wait for ${peers} peer${peers === 1 ? '' : 's'} (${told}) but only ${recipe.early} join${recipe.early === 1 ? 's' : ''} before the late marker, so a host that waits for its Crew before logging "${late}" never logs it; unless the driver starts the tour itself, add ${peersFlag} ${recipe.early} to the recipe's args`
 }
 
-/** The failure of a run whose host never logged the recipe's late marker, and why it may not have. */
+/**
+ * The failure of a run whose host never logged the recipe's late marker, and why it may not have.
+ * @param recipe - The recipe.
+ * @param peersFlag - The peers flag.
+ * @returns The failure of a run whose host never logged the recipe's late marker, and why it may
+ *   not have.
+ */
 export function lateMarkerMissed(
   recipe: RecipeView & Readonly<{ late: string }>,
   peersFlag: string | undefined,
@@ -150,6 +159,9 @@ export function lateMarkerMissed(
 /**
  * The manifest's recipes by name, parsed; none when the profile keeps no scenarios. An entry that
  * doesn't match the recipe schema fails SCENARIO_INVALID, naming each entry and its fields.
+ * @param context - The context.
+ * @param context.ws - The checkout.
+ * @returns The manifest's recipes by name, parsed.
  */
 export function scenarioRecipes({ ws }: Pick<Context, 'ws'>): Record<string, Recipe> {
   const profile = config(ws).scenarios
@@ -198,7 +210,12 @@ export function resolveRecipe(ctx: Context, name: string): Recipe & { adHoc?: tr
   )
 }
 
-/** The recipes `keep` holds, by name in manifest order. */
+/**
+ * The recipes `keep` holds, by name in manifest order.
+ * @param recipes - The recipes.
+ * @param keep - The keep.
+ * @returns The recipes `keep` holds, by name in manifest order.
+ */
 const recipesWhere = <R extends RecipeView>(
   recipes: Readonly<Record<string, R>>,
   keep: (recipe: R) => boolean,
@@ -207,12 +224,18 @@ const recipesWhere = <R extends RecipeView>(
 /**
  * The recipes that are checks (not marked sweep), in manifest order: the order scenario affected
  * and scenario run --since both list their picks in, so either list replays as the other.
+ * @param recipes - The recipes.
+ * @returns The recipes that are checks.
  */
 export const checksOf = <R extends RecipeView>(
   recipes: Readonly<Record<string, R>>,
 ): Record<string, R> => recipesWhere(recipes, (recipe) => recipe.sweep !== true)
 
-/** The recipes marked sweep, in manifest order. */
+/**
+ * The recipes marked sweep, in manifest order.
+ * @param recipes - The recipes.
+ * @returns The recipes marked sweep, in manifest order.
+ */
 export const sweepsOf = <R extends RecipeView>(
   recipes: Readonly<Record<string, R>>,
 ): Record<string, R> => recipesWhere(recipes, (recipe) => recipe.sweep === true)

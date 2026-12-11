@@ -4,6 +4,7 @@
  *
  * @param issues - The issues of a failed zod parse @returns One line an issue, its path first
  * unless it is the input's own
+ * @returns Each schema issue as one short line naming its field's dotted path.
  */
 export function schemaProblems(
   issues: readonly Readonly<{ message: string; path: readonly PropertyKey[] }>[],

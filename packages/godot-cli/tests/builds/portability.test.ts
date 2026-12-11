@@ -15,7 +15,11 @@ import { defined, scratch } from '../support/fixtures.ts'
 
 await loadOperations()
 
-/** Writes `value` to `path` as JSON, making its folder. */
+/**
+ * Writes `value` to `path` as JSON, making its folder.
+ * @param path - The path.
+ * @param value - The value.
+ */
 function writeJson(path: string, value: unknown): void {
   mkdirSync(dirname(path), { recursive: true })
   writeFileSync(path, JSON.stringify(value))

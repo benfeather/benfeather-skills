@@ -29,7 +29,11 @@ export function fields(op: Operation): Fields {
 const fieldTypes = (field: Field): readonly string[] =>
   field.type === undefined ? (field.anyOf ?? []).flatMap(fieldTypes) : [field.type].flat()
 
-/** A field's type, other than null: the first its type list or its union of schemas names. */
+/**
+ * A field's type, other than null: the first its type list or its union of schemas names.
+ * @param field - The field.
+ * @returns A field's type, other than null.
+ */
 export const fieldType = (field: Field): string | undefined =>
   fieldTypes(field).find((type) => type !== 'null')
 export function flag(name: string): string {
@@ -89,6 +93,10 @@ const flagShaped = (word: string) => /^--?[A-Za-z]/u.test(word)
  * Joins a flag to a value starting with a dash, such as a Markdown list given to merge --after,
  * which Node's strict parser refuses as ambiguous. A word shaped as a flag is never such a value:
  * one the operation doesn't take is refused as unknown, naming the --flag=-value form.
+ * @param op - The operation.
+ * @param args - The arguments.
+ * @param options - Its options.
+ * @returns The texts.
  */
 function joinDashValues(op: Operation, args: readonly string[], options: ParserOptions): string[] {
   const joined: string[] = []

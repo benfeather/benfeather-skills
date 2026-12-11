@@ -21,14 +21,24 @@ function outside(path: string): ToolError {
   )
 }
 
-/** Locates the starting point and components of a symlink target within the staged tree. */
+/**
+ * Locates the starting point and components of a symlink target within the staged tree.
+ * @param root - The root folder.
+ * @param target - The target.
+ * @param path - The path.
+ * @returns What it gives.
+ */
 function linkTarget(root: string, target: string, path: string) {
   if (!target.startsWith(sep)) return { absolute: false, parts: components(target) }
   if (target !== root && !target.startsWith(root + sep)) throw outside(path)
   return { absolute: true, parts: components(target.slice(root.length)) }
 }
 
-/** Refuses a path that leaves the staged tree, including via dangling or chained symlinks. */
+/**
+ * Refuses a path that leaves the staged tree, including via dangling or chained symlinks.
+ * @param root - The root folder.
+ * @param path - The path.
+ */
 export function assertContained(root: string, path: string): void {
   const resolved: string[] = []
   const pending = components(path)

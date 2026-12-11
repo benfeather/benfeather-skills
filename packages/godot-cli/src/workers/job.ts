@@ -11,7 +11,13 @@ import { present } from '../core/narrow.ts'
 import { execute } from '../core/operations.ts'
 import { loadOperations } from '../registry.ts'
 
-/** Runs the request at `request` in this checkout and answers with its result in `marker`. */
+/**
+ * Runs the request at `request` in this checkout and answers with its result in `marker`.
+ * @param request - The request.
+ * @param marker - The marker.
+ * @param signal - Cancels it.
+ * @returns The result.
+ */
 export async function runWorker(
   request: string,
   marker: string,

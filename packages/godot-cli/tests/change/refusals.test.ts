@@ -25,10 +25,16 @@ const tests: Targets<string> = {
   reads: () => ({ has: () => true }),
 }
 
-/** A committed fixture with nothing changed. */
+/**
+ * A committed fixture with nothing changed.
+ * @returns A committed fixture with nothing changed.
+ */
 const clean = () => make({ 'game/a.gd': 'extends Node\n' })
 
-/** The fixture's checkout as a folder git doesn't track. */
+/**
+ * The fixture's checkout as a folder git doesn't track.
+ * @returns The fixture's checkout as a folder git doesn't track.
+ */
 const untracked = (): Workspace => {
   const { ws } = clean()
   return { ...ws, root: `${ws.root}/untracked`, gitRoot: null }

@@ -29,6 +29,9 @@ export interface JunitCase {
  * GUT's JUnit XML: each test suite (a test file, or an inner class of one) with its cases. A case
  * the report gives as pending takes its failure from the run's output, GUT's Run Summary, when it
  * failed too, as the report leaves that out (#328).
+ * @param xml - The XML.
+ * @param output - The output.
+ * @returns GUT's JUnit XML.
  */
 export function parseJunit(xml: string, output = ''): Map<string, JunitCase[]> {
   const suites = new Map<string, JunitCase[]>()
@@ -71,7 +74,14 @@ function loadError(text: string, test: string): string | undefined {
     ?.trim()
 }
 
-/** Why a test file has no verdict in the report: the run's problem, or why GUT didn't load it. */
+/**
+ * Why a test file has no verdict in the report: the run's problem, or why GUT didn't load it.
+ * @param test - The test.
+ * @param hasReport - Whether it has report.
+ * @param text - The text.
+ * @param problem - The problem.
+ * @returns Why a test file has no verdict in the report.
+ */
 function missingReason(
   test: string,
   hasReport: boolean,
@@ -83,7 +93,14 @@ function missingReason(
   return `GUT ran none of its tests${error === undefined ? '; see the log' : `: ${error}`}`
 }
 
-/** A test file's verdict from its suites in the report. */
+/**
+ * A test file's verdict from its suites in the report.
+ * @param test - The test.
+ * @param suites - The suites.
+ * @param text - The text.
+ * @param problem - The problem.
+ * @returns A test file's verdict from its suites in the report.
+ */
 export function fileVerdict(
   test: string,
   suites: ReadonlyMap<string, readonly JunitCase[]> | null,
@@ -108,7 +125,12 @@ export function fileVerdict(
   }
 }
 
-/** A `<testsuites>` attribute's number, 0 when it is missing. */
+/**
+ * A `<testsuites>` attribute's number, 0 when it is missing.
+ * @param head - The head.
+ * @param name - The name.
+ * @returns A `<testsuites>` attribute's number, 0 when it is missing.
+ */
 const suitesCount = (head: string, name: string): number =>
   Number(new RegExp(`\\b${name}="(\\d+)"`, 'u').exec(head)?.[1] ?? 0)
 
@@ -116,6 +138,8 @@ const suitesCount = (head: string, name: string): number =>
  * GUT's JUnit reports of several processes as one: every report's suites in order, under one
  * `<testsuites>` whose tests and failures are their sums. A report with no `<testsuites>` adds
  * none.
+ * @param reports - The reports.
+ * @returns GUT's JUnit reports of several processes as one.
  */
 export function mergeJunit(reports: readonly string[]): string {
   let tests = 0

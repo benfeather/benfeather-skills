@@ -44,6 +44,8 @@ const colour = (r: number, g: number, b: number): Colour => ({
 
 /**
  * Each pixel offset into the raster's data inside the box, row by row.
+ * @param raster - The raster.
+ * @param box - The box.
  * @yields The pixel's offset, column and row.
  */
 function* offsets(raster: Raster, box: Box): Generator<readonly [number, number, number]> {
@@ -83,7 +85,11 @@ function channelTally() {
       bins[bin] = present(bins[bin], 'a histogram bin') + 1
     },
     mean: (pixels: number) => sum / pixels,
-    /** The level half the pixels lie at or below. */
+    /**
+     * The level half the pixels lie at or below.
+     * @param pixels - The pixels.
+     * @returns The level half the pixels lie at or below.
+     */
     median: (pixels: number) => {
       let seen = 0
       return bins.findIndex((count) => {
@@ -131,14 +137,26 @@ function regionTally(box: Box, hot: number) {
   return { add, stats }
 }
 
-/** A region's mean and median colour, luma spread, hot pixels and brightest point. */
+/**
+ * A region's mean and median colour, luma spread, hot pixels and brightest point.
+ * @param raster - The raster.
+ * @param box - The box.
+ * @param hot - How hot.
+ * @returns A region's mean and median colour, luma spread, hot pixels and brightest point.
+ */
 export function regionStats(raster: Raster, box: Box, hot: number): RegionStats {
   const tally = regionTally(box, hot)
   for (const [at, x, y] of offsets(raster, box)) tally.add(x, y, levels(raster, at))
   return tally.stats()
 }
 
-/** The largest absolute change of a pixel's three channels between A and B. */
+/**
+ * The largest absolute change of a pixel's three channels between A and B.
+ * @param a - The first.
+ * @param b - The second.
+ * @param at - Where it is.
+ * @returns The largest absolute change of a pixel's three channels between A and B.
+ */
 function change(a: Raster, b: Raster, at: number): number {
   const [ar, ag, ab] = levels(a, at)
   const [br, bg, bb] = levels(b, at)
@@ -162,7 +180,13 @@ function colourSum() {
   }
 }
 
-/** How a region changed from A to B, two rasters of one size. */
+/**
+ * How a region changed from A to B, two rasters of one size.
+ * @param images - The images.
+ * @param box - The box.
+ * @param threshold - The threshold.
+ * @returns How a region changed from A to B, two rasters of one size.
+ */
 export function regionDiff(
   images: Readonly<{ a: Raster; b: Raster }>,
   box: Box,
@@ -195,7 +219,12 @@ export function regionDiff(
   }
 }
 
-/** Draws the box's one-pixel outline in cyan. */
+/**
+ * Draws the box's one-pixel outline in cyan.
+ * @param data - The data.
+ * @param width - The width.
+ * @param box - The box.
+ */
 function outline(data: Buffer, width: number, box: Box): void {
   const paint = (x: number, y: number) => {
     data.set([0, 255, 255], (y * width + x) * 3)
@@ -213,6 +242,9 @@ function outline(data: Buffer, width: number, box: Box): void {
 /**
  * Where A and B differ: A's luma dimmed to grey, each changed pixel tinted red, then yellow as its
  * change nears full scale, and each region outlined in cyan.
+ * @param images - The images.
+ * @param boxes - The boxes.
+ * @returns Where A and B differ.
  */
 export function heatmap(images: Readonly<{ a: Raster; b: Raster }>, boxes: readonly Box[]): Raster {
   const { a, b } = images

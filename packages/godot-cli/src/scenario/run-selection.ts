@@ -33,6 +33,9 @@ export type ToPlay = {
  * scenario affected names for that change, with `selected` saying why each was picked (no pick, no
  * reason) and `none` when the change affects none.
  *
+ * @param ctx - The operation's context.
+ * @param input - The input.
+ * @returns The scenarios a run plays.
  * @throws ToolError INVALID_ARGUMENT for names beside a flag, or neither.
  */
 export function scenariosToPlay(ctx: Context, input: ScenarioInput): ToPlay {
@@ -60,6 +63,9 @@ export function scenariosToPlay(ctx: Context, input: ScenarioInput): ToPlay {
 /**
  * `error` with `selected` in its details, so a run by change that fails after selecting (refused in
  * planning, or failed in play) still says what it picked; its code, message and details stand.
+ * @param error - The error.
+ * @param selected - The selected.
+ * @returns What it gives.
  */
 export function withSelected(error: unknown, selected: Selected | undefined): unknown {
   if (selected === undefined || !(error instanceof ToolError)) return error

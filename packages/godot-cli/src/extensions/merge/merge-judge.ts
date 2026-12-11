@@ -4,7 +4,11 @@ import { ToolError } from '@benfeather-skills/engine-runtime'
 
 import { verdictData, verdictOf, type Case, type VerdictData } from '../../verdict/verdict.ts'
 
-/** A failure's details as an object, so the checks' verdict can sit beside them. */
+/**
+ * A failure's details as an object, so the checks' verdict can sit beside them.
+ * @param own - Its own.
+ * @returns A failure's details as an object, so the checks' verdict can sit beside them.
+ */
 const asObject = (own: unknown): object =>
   typeof own === 'object' && own !== null && !Array.isArray(own) ? own : { details: own }
 
@@ -21,11 +25,18 @@ export type ChecksJudge = Readonly<{
   verdict: () => VerdictData
 }>
 
-/** The verdict of the checks `all`. */
+/**
+ * The verdict of the checks `all`.
+ * @param all - Every one.
+ * @returns The verdict of the checks `all`.
+ */
 const verdictOver = (all: readonly Case[]): VerdictData =>
   verdictData(verdictOf({ noun: 'check', cases: all }), all)
 
-/** A judge of merge's checks, holding no case yet. */
+/**
+ * A judge of merge's checks, holding no case yet.
+ * @returns A judge of merge's checks, holding no case yet.
+ */
 export function checksJudge(): ChecksJudge {
   const cases: Case[] = []
   return {

@@ -6,7 +6,12 @@ import { type RunLines, runLinesText } from './run-output.ts'
 
 const SHOWN_ERRORS = 12
 
-/** The first lines of `text` that `pattern` matches line by line. */
+/**
+ * The first lines of `text` that `pattern` matches line by line.
+ * @param text - The text.
+ * @param pattern - The pattern.
+ * @returns The first lines of `text` that `pattern` matches line by line.
+ */
 function matchingLines(text: string, pattern: RegExp): string[] {
   const line = new RegExp(pattern.source, 'u')
   return text
@@ -15,7 +20,11 @@ function matchingLines(text: string, pattern: RegExp): string[] {
     .slice(0, SHOWN_ERRORS)
 }
 
-/** The first lines of Godot's output that engineErrors fails: errors and leaks at exit. */
+/**
+ * The first lines of Godot's output that engineErrors fails: errors and leaks at exit.
+ * @param text - The text.
+ * @returns The first lines of Godot's output that engineErrors fails.
+ */
 export function engineErrorLines(text: string): string[] {
   return matchingLines(text, engineErrors)
 }
@@ -26,6 +35,7 @@ export function engineErrorLines(text: string): string[] {
  * that never reaches quit() running.
  *
  * @param allowErrors - Whether logged errors leave the run's verdict to its exit status
+ * @returns The log line at which engine run stops Godot rather than wait out its timeout.
  */
 export function engineRunStop(allowErrors: boolean): RegExp {
   return allowErrors ? noDisplay : new RegExp(`${noDisplay.source}|^SCRIPT ERROR:`, 'mu')
@@ -43,7 +53,11 @@ export type EngineRun = {
   readonly grep?: Readonly<{ pattern: string; shown: RunLines }> | undefined
 }
 
-/** A failure's message and details with the grep's lines added, when the run had a grep. */
+/**
+ * A failure's message and details with the grep's lines added, when the run had a grep.
+ * @param grep - The grep.
+ * @returns A failure's message and details with the grep's lines added, when the run had a grep.
+ */
 function withGrep(grep: EngineRun['grep']) {
   if (grep === undefined) return { message: '', fields: {} }
   const text = runLinesText(grep.shown, grep.pattern).replaceAll(/^/gmu, '  ')
@@ -54,6 +68,12 @@ function withGrep(grep: EngineRun['grep']) {
  * Fails an engine run that found no display, timed out, logged an error (unless allowed) or exited
  * nonzero, naming the first error line, the log and the lines its grep matched.
  *
+ * @param engineRun - The engine run.
+ * @param engineRun.result - The result.
+ * @param engineRun.text - The text.
+ * @param engineRun.allowErrors - The allow errors.
+ * @param engineRun.note - The note.
+ * @param engineRun.grep - The grep.
  * @throws DISPLAY_UNAVAILABLE, PROCESS_TIMEOUT, ENGINE_ERROR or PROCESS_FAILED, with the result
  */
 export function requireEngineRun({ result, text, allowErrors, note, grep }: EngineRun): void {

@@ -16,7 +16,11 @@ type Lexeme = Readonly<{ kind: 'word' | 'operator'; text: string }>
 const lexeme =
   /([ \t]+)|(\n)|(#[^\n]*)|(\|\||\|&?|&&|&(?!>)|[;()`])|(<<-?(?!<))|((?:[<>]&|&>|<<<|<(?!<)|\\.|'[^']*'?|"(?:[^"\\]|\\.)*"?|[^\s'"\\|&;()`<])+)/gsu
 
-/** A word as the shell passes it on: quotes removed, escapes resolved. */
+/**
+ * A word as the shell passes it on: quotes removed, escapes resolved.
+ * @param word - The word.
+ * @returns A word as the shell passes it on.
+ */
 const unquote = (word: string): string =>
   word.replaceAll(
     /\\(.)|'([^']*)'?|"((?:[^"\\]|\\.)*)"?/gsu,
@@ -25,7 +29,14 @@ const unquote = (word: string): string =>
       escaped ?? single ?? double.replaceAll(/\\(.)/gsu, '$1'),
   )
 
-/** Where the line after `from` continues once each heredoc's body, up to its delimiter, is skipped. */
+/**
+ * Where the line after `from` continues once each heredoc's body, up to its delimiter, is skipped.
+ * @param text - The text.
+ * @param from - Where it starts.
+ * @param delimiters - The delimiters.
+ * @returns Where the line after `from` continues once each heredoc's body, up to its delimiter, is
+ *   skipped.
+ */
 function afterHeredocs(text: string, from: number, delimiters: readonly string[]): number {
   let at = from
   for (const delimiter of delimiters) {
@@ -39,6 +50,7 @@ function afterHeredocs(text: string, from: number, delimiters: readonly string[]
 
 /**
  * The line's words and operators, comments and heredoc bodies left out.
+ * @param text - The text.
  * @yields Each lexeme, in order.
  */
 function* lexemes(text: string): Generator<Lexeme> {

@@ -21,6 +21,9 @@ export type EngineRunInput = Readonly<{
 /**
  * Godot on the arguments, through the script runner, where displayPlan says (holding a slot of the
  * GPU lease for gpu, or all of it when `timed`), stopped at the first line engineRunStop names.
+ * @param ctx - The operation's context.
+ * @param input - The input.
+ * @returns The process result.
  */
 export function runEngine(ctx: Context, input: EngineRunInput): Promise<ProcessResult> {
   const plan = displayPlan(input.godot, ctx.env, input.render, input.display)

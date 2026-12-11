@@ -15,7 +15,12 @@ await loadOperations()
 
 const setup = useFixtures()
 
-/** A job of an operation with no tally, failed with `message`. */
+/**
+ * A job of an operation with no tally, failed with `message`.
+ * @param ws - The checkout.
+ * @param message - The message.
+ * @returns A job of an operation with no tally, failed with `message`.
+ */
 function failedJob(ws: ReturnType<typeof setup>['ws'], message: string): Job {
   const job = new Job(ws, 'fixture untallied', {})
   job.finish('failed', {
@@ -44,7 +49,14 @@ it("a failed job without a tally is named by its error's code and first line", (
   expect(checks).not.toContain('frame 12')
 })
 
-/** A passed job of `operation`, reading Markdown unless `readsMarkdown` is false, across `edit`. */
+/**
+ * A passed job of `operation`, reading Markdown unless `readsMarkdown` is false, across `edit`.
+ * @param ws - The checkout.
+ * @param options - Its options.
+ * @param edit - The edit.
+ * @returns A passed job of `operation`, reading Markdown unless `readsMarkdown` is false, across
+ *   `edit`.
+ */
 function passedAcross(
   ws: ReturnType<typeof setup>['ws'],
   options: Readonly<{ operation?: string; readsMarkdown?: boolean }>,

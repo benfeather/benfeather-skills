@@ -66,7 +66,11 @@ it("under disk.warnGB doctor sizes the checkout's other worktrees, and a store n
   })
 })
 
-/** A directory's entries, none when it does not exist. */
+/**
+ * A directory's entries, none when it does not exist.
+ * @param directory - The directory.
+ * @returns A directory's entries, none when it does not exist.
+ */
 function listed(directory: string): string[] {
   return existsSync(directory) ? readdirSync(directory) : []
 }

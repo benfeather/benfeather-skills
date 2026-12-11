@@ -17,7 +17,12 @@ import {
 import { playCosts, recipeCost } from './play-times.ts'
 import { checksOf, scenarioRecipes, sweepsOf, type RecipeViews } from './recipes.ts'
 
-/** The first line of the result when shared files expand the selection. */
+/**
+ * The first line of the result when shared files expand the selection.
+ * @param count - The count.
+ * @param fallback - The fallback.
+ * @returns The first line of the result when shared files expand the selection.
+ */
 function everyNote(
   count: number,
   fallback: NonNullable<Affected['everyScenarioFallback']>,
@@ -33,6 +38,10 @@ function everyNote(
 /**
  * What playing `names` costs by their recent plays: the seconds of those with a history, summed,
  * and the names that have none yet.
+ * @param ctx - The operation's context.
+ * @param recipes - The recipes.
+ * @param names - The names.
+ * @returns What playing `names` costs by their recent plays.
  */
 function playEstimate(ctx: Context, recipes: RecipeViews, names: readonly string[]) {
   const costs = playCosts(ctx.ws)
@@ -59,6 +68,10 @@ export type ReachAffected = Affected & { readonly reason?: string }
  * select (a deleted one by what loaded it before the change), with the paths Godot doesn't load in
  * noScenario; every check for a reach of everything, and none for a reach of nothing, with `reason`
  * saying why.
+ * @param ctx - The operation's context.
+ * @param reach - The reach.
+ * @param recipes - The recipes.
+ * @returns What scenario affected says of a change's reach by these recipes.
  */
 function affectedByRecipes(ctx: Context, reach: Reach, recipes: RecipeViews): ReachAffected {
   const loading = (checks: RecipeViews) =>
@@ -102,6 +115,9 @@ const byReach = new WeakMap<Reach, ReachAffected>()
  * What scenario affected says of a change's reach by the checkout's recipes (affectedByRecipes),
  * worked out once for each reach, so a run's picks and the reasons it gives for them are one
  * reading.
+ * @param ctx - The operation's context.
+ * @param reach - The reach.
+ * @returns What scenario affected says of a change's reach by the checkout's recipes.
  */
 export function affectedByReach(ctx: Context, reach: Reach): ReachAffected {
   let found = byReach.get(reach)
@@ -112,7 +128,13 @@ export function affectedByReach(ctx: Context, reach: Reach): ReachAffected {
   return found
 }
 
-/** What the given files, the checkout's change (--changed) or the change since a commit affect. */
+/**
+ * What the given files, the checkout's change (--changed) or the change since a commit affect.
+ * @param ctx - The operation's context.
+ * @param input - The input.
+ * @param recipes - The recipes.
+ * @returns What the given files, the checkout's change.
+ */
 async function changeAffects(
   ctx: Context,
   input: Readonly<{ files: readonly string[]; changed: boolean; since?: string | undefined }>,

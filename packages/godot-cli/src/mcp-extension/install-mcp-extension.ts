@@ -49,7 +49,12 @@ function missingDirectories(root: string): string[] {
   })
 }
 
-/** The scripts to write: none while a newer or edited copy holds the bundle, unless replacing. */
+/**
+ * The scripts to write: none while a newer or edited copy holds the bundle, unless replacing.
+ * @param scripts - The scripts.
+ * @param mode - The mode.
+ * @returns The scripts to write.
+ */
 function writesFor(
   scripts: readonly StandingScript[],
   mode: ExtensionInstallMode,
@@ -59,7 +64,10 @@ function writesFor(
   return holderOf(scripts) === undefined ? pending : []
 }
 
-/** Removes the stale scripts and their .uid files. */
+/**
+ * Removes the stale scripts and their .uid files.
+ * @param removals - The removals.
+ */
 function removeStale(removals: readonly ExtensionRemoval[]): void {
   for (const { file, uid } of removals) {
     rmSync(file)

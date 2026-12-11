@@ -28,6 +28,8 @@ export const fileIndexPath = '.godot/editor/filesystem_cache10'
 /**
  * Each imported source's .import file md5 at its last import, from Godot's file index: a
  * `::res://<dir>/::` line opens each folder, and a file's line holds the md5 in its eighth field.
+ * @param root - The root folder.
+ * @returns Each imported source's .import file md5 at its last import, from Godot's file index.
  */
 function importedSettings(root: string): Map<string, string> {
   const md5s = new Map<string, string>()
@@ -50,12 +52,20 @@ function importedSettings(root: string): Map<string, string> {
  */
 export const cacheOriginPath = '.godot/godot_cli_cache_origin'
 
-/** Records `checkout` as the origin of the import cache just copied into `project`. */
+/**
+ * Records `checkout` as the origin of the import cache just copied into `project`.
+ * @param project - The project.
+ * @param checkout - The checkout.
+ */
 export function recordCacheOrigin(project: string, checkout: string): void {
   writeFileSync(join(project, cacheOriginPath), checkout)
 }
 
-/** The checkout whose import cache, times kept, `project` holds; undefined when none is recorded. */
+/**
+ * The checkout whose import cache, times kept, `project` holds; undefined when none is recorded.
+ * @param project - The project.
+ * @returns The checkout whose import cache, times kept, `project` holds.
+ */
 function cacheOrigin(project: string): string | undefined {
   const path = join(project, cacheOriginPath)
   return existsSync(path) ? readFileSync(path, 'utf8') : undefined
@@ -78,6 +88,10 @@ type Scan = {
  * Whether the source's time alone shows its bytes are those imported at `imported`: in place, a
  * time before its import, when the cache's times are this checkout's (another checkout's show
  * nothing); in a staged tree, the time its content times vouch for (verify/content-time.ts).
+ * @param scan - The scan.
+ * @param source - The source.
+ * @param imported - The imported.
+ * @returns Whether the source's time alone shows its bytes are those imported at `imported`.
  */
 function timeShowsImported(scan: Scan, source: string, imported: number): boolean {
   const time = statSync(join(scan.root, source)).mtimeMs
@@ -86,7 +100,13 @@ function timeShowsImported(scan: Scan, source: string, imported: number): boolea
   return vouched !== undefined && time === vouched * 1000
 }
 
-/** Whether the cache has the outputs for the current sidecar and source bytes. */
+/**
+ * Whether the cache has the outputs for the current sidecar and source bytes.
+ * @param scan - The scan.
+ * @param source - The source.
+ * @param importText - The import text.
+ * @returns Whether the cache has the outputs for the current sidecar and source bytes.
+ */
 function isStale(scan: Scan, source: string, importText: string): boolean {
   if (destinations(importText).some((dest) => !existsSync(join(scan.cacheRoot, dest)))) return true
   const entry = join(scan.cacheRoot, cacheEntry(source))
@@ -113,6 +133,8 @@ function isStale(scan: Scan, source: string, importText: string): boolean {
  * Marks only the stale assets for reimport in the private project. Godot can skip its hash check
  * when a rewrite preserves the whole-second mtime. The update list drops those index entries and
  * the missing .md5 files make Godot rebuild the artifacts when it rescans them.
+ * @param project - The project.
+ * @param assets - The assets.
  */
 export function invalidatePrivateImports(project: string, assets: readonly string[]): void {
   if (assets.length === 0 || !existsSync(join(project, '.godot'))) return
@@ -134,8 +156,12 @@ export function invalidatePrivateImports(project: string, assets: readonly strin
  * content times don't vouch for.
  *
  * @param ws - The checkout scanned.
+ * @param options - Its options.
+ * @param options.cacheRoot - The cache root.
+ * @param options.vouched - The vouched.
  * @param against - The project whose import cache is compared, the checkout's own by default, and a
  *   staged tree's vouched files (Context's `snapshot`), which a checkout in place lacks.
+ * @returns The assets Godot would load from a stale import cache.
  */
 export function staleImports(
   ws: Workspace,
@@ -178,7 +204,12 @@ export interface ImportDrift {
   readonly assets: readonly string[]
 }
 
-/** The stale assets with every source of a changed post-import script added, once each. */
+/**
+ * The stale assets with every source of a changed post-import script added, once each.
+ * @param stale - The stale.
+ * @param scripts - The scripts.
+ * @returns The stale assets with every source of a changed post-import script added, once each.
+ */
 export const withScriptSources = (
   stale: readonly string[],
   scripts: readonly ScriptChange[],
@@ -188,6 +219,9 @@ export const withScriptSources = (
  * The class cache's drift (classCacheDrift), the changed post-import scripts
  * (changedPostImportScripts) and the stale assets (staleImports, given a staged tree's `vouched`)
  * in one scan.
+ * @param ws - The checkout.
+ * @param vouched - The vouched.
+ * @returns The class cache's drift.
  */
 export function importCacheDrift(
   ws: Workspace,
@@ -221,6 +255,8 @@ export type ImportReadiness =
  * What doctor reports of the import cache: the LFS files still pointers, no cache at all, or the
  * assets changed since their import (staleImports) or whose post-import script changed since
  * (changedPostImportScripts), each with the command that readies it.
+ * @param ws - The checkout.
+ * @returns What doctor reports of the import cache.
  */
 export function importReadiness(ws: Workspace): ImportReadiness {
   const pointers = lfsPointers(ws)

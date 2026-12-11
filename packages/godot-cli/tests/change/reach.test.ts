@@ -13,19 +13,32 @@ import { editing, godotProject, setOf, type Edit, type Fixture } from './project
 const make = useFixtures()
 const edit = editing(make)
 
-/** The reach of the fixture's uncommitted change after `change`. */
+/**
+ * The reach of the fixture's uncommitted change after `change`.
+ * @param change - The change.
+ * @param files - The files.
+ * @returns The reach of the fixture's uncommitted change after `change`.
+ */
 function reachAfter(change: Edit, files = godotProject): Reach {
   const f = edit(change, files)
   return reachOf(f.ws, setOf(f))
 }
 
-/** The reach's kind and its reason, or the paths Godot loads. */
+/**
+ * The reach's kind and its reason, or the paths Godot loads.
+ * @param reach - The reach.
+ * @returns The reach's kind and its reason, or the paths Godot loads.
+ */
 const said = (reach: Reach) =>
   reach.kind === 'paths'
     ? { kind: reach.kind, loaded: reach.loaded.map((change) => change.path) }
     : { kind: reach.kind, reason: reach.reason }
 
-/** The reach in one line: its kind, then its reason or the paths Godot loads. */
+/**
+ * The reach in one line: its kind, then its reason or the paths Godot loads.
+ * @param reach - The reach.
+ * @returns The reach in one line.
+ */
 const summary = (reach: Reach) =>
   reach.kind === 'paths'
     ? `paths: ${reach.loaded.map((change) => change.path).join(', ')}`
@@ -79,7 +92,12 @@ it('a project file and GUT reach everything', () => {
   expect(summary(gut)).toMatch(/^everything: .*GUT/u)
 })
 
-/** Commits a submodule at `path`, pointing at HEAD, and returns the commit that adds it. */
+/**
+ * Commits a submodule at `path`, pointing at HEAD, and returns the commit that adds it.
+ * @param f - The fixture.
+ * @param path - The path.
+ * @returns The text.
+ */
 function withSubmodule(f: Readonly<{ ws: Fixture['ws'] }>, path: string): string {
   const head = git(f.ws.root, ['rev-parse', 'HEAD'])
   git(f.ws.root, ['update-index', '--add', '--cacheinfo', `160000,${head},${path}`])
@@ -87,11 +105,22 @@ function withSubmodule(f: Readonly<{ ws: Fixture['ws'] }>, path: string): string
   return git(f.ws.root, ['rev-parse', 'HEAD'])
 }
 
-/** Stages the submodule at `path`, never checked out, moved to the commit `to`. */
+/**
+ * Stages the submodule at `path`, never checked out, moved to the commit `to`.
+ * @param f - The fixture.
+ * @param path - The path.
+ * @param to - Where it ends.
+ * @returns What it gives.
+ */
 const bump = (f: Readonly<{ ws: Fixture['ws'] }>, path: string, to: string) =>
   git(f.ws.root, ['update-index', '--cacheinfo', `160000,${to},${path}`])
 
-/** The staged reach and the reach since `ref` (the working tree's), each in one line. */
+/**
+ * The staged reach and the reach since `ref` (the working tree's), each in one line.
+ * @param f - The fixture.
+ * @param ref - The git reference.
+ * @returns The staged reach and the reach since `ref`.
+ */
 const stagedAndSince = (f: Readonly<{ ws: Fixture['ws'] }>, ref: string) =>
   [setOf(f, { kind: 'staged' }), setOf(f, { kind: 'since', ref })].map((set) =>
     summary(reachOf(f.ws, set)),
@@ -164,7 +193,11 @@ it('an empty change set reaches nothing, giving the set its reason', () => {
   expect(said(reachOf(f.ws, set))).toEqual({ kind: 'empty', reason: set.emptyReason })
 })
 
-/** The project with an imported image, named by a level's scene when `named`. */
+/**
+ * The project with an imported image, named by a level's scene when `named`.
+ * @param named - What it is named.
+ * @returns The project with an imported image, named by a level's scene when `named`.
+ */
 const withArt = (named: boolean) => ({
   ...godotProject,
   'art/wall.png': 'png',

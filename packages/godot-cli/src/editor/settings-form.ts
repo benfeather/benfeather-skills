@@ -12,12 +12,20 @@ const stringLiteral = /("(?:[^"\\]|\\.)*")/u
 const wholeFloat = /(?<![\w.])(-?\d+)\.0+(?![\w.])/gu
 const sectionHeader = /^\[([^\]]+)\]$/u
 
-/** Each piece of a value's text, flagged when it is a string literal. */
+/**
+ * Each piece of a value's text, flagged when it is a string literal.
+ * @param text - The text.
+ * @returns Each piece of a value's text, flagged when it is a string literal.
+ */
 function pieces(text: string): { text: string; quoted: boolean }[] {
   return text.split(stringLiteral).map((piece, i) => ({ text: piece, quoted: i % 2 === 1 }))
 }
 
-/** A value's text with Godot's formatting choices undone: spacing, and `.0` on a whole number. */
+/**
+ * A value's text with Godot's formatting choices undone: spacing, and `.0` on a whole number.
+ * @param value - The value.
+ * @returns A value's text with Godot's formatting choices undone.
+ */
 function canonicalValue(value: string): string {
   return pieces(value)
     .map((piece) =>
@@ -26,7 +34,11 @@ function canonicalValue(value: string): string {
     .join('')
 }
 
-/** How many brackets a line leaves open, outside its string literals. */
+/**
+ * How many brackets a line leaves open, outside its string literals.
+ * @param line - The line.
+ * @returns How many brackets a line leaves open, outside its string literals.
+ */
 function openBrackets(line: string): number {
   return pieces(line)
     .filter((piece) => !piece.quoted)
@@ -39,7 +51,11 @@ function openBrackets(line: string): number {
     )
 }
 
-/** The logical lines of a settings file: a value spanning lines (an input map) joined into one. */
+/**
+ * The logical lines of a settings file: a value spanning lines (an input map) joined into one.
+ * @param text - The text.
+ * @returns The logical lines of a settings file.
+ */
 function logicalLines(text: string): string[] {
   const lines: string[] = []
   let depth = 0
@@ -56,7 +72,12 @@ function logicalLines(text: string): string[] {
   return lines
 }
 
-/** A settings file's entries, `section/key` to canonical value, with comments and order ignored. */
+/**
+ * A settings file's entries, `section/key` to canonical value, with comments and order ignored.
+ * @param text - The text.
+ * @returns A settings file's entries, `section/key` to canonical value, with comments and order
+ *   ignored.
+ */
 function settings(text: string): Map<string, string> {
   const entries = new Map<string, string>()
   let section = ''
@@ -70,20 +91,33 @@ function settings(text: string): Map<string, string> {
   return entries
 }
 
-/** Whether two project.godot texts hold the same settings, differing at most in Godot's form. */
+/**
+ * Whether two project.godot texts hold the same settings, differing at most in Godot's form.
+ * @param a - The first.
+ * @param b - The second.
+ * @returns Whether two project.godot texts hold the same settings, differing at most in Godot's
+ *   form.
+ */
 export function sameSettings(a: string, b: string): boolean {
   const left = settings(a)
   const right = settings(b)
   return left.size === right.size && [...left].every(([key, value]) => right.get(key) === value)
 }
 
-/** Where a checkout keeps project.godot's bytes as they were when godot-cli opened its editor. */
+/**
+ * Where a checkout keeps project.godot's bytes as they were when godot-cli opened its editor.
+ * @param ws - The checkout.
+ * @returns Where a checkout keeps project.godot's bytes as they were when godot-cli opened its
+ *   editor.
+ */
 const recordPath = (ws: Workspace) => join(ws.state, 'editor-project.godot')
 
 /**
  * Records project.godot's bytes as the editor about to open finds them, so the restore undoes only
  * that editor session's rewrite. `fresh` starts a session; without it, a session's record stays (a
  * restart keeps the bytes its first start found).
+ * @param ws - The checkout.
+ * @param fresh - Whether fresh.
  */
 export function recordSettingsForm(ws: Workspace, fresh: boolean): void {
   const record = recordPath(ws)
@@ -101,6 +135,9 @@ export function recordSettingsForm(ws: Workspace, fresh: boolean): void {
  * Puts back project.godot as the editor session found it when the editor's saves changed only its
  * form, and says whether it did; a real settings change, or a file no recorded session saw, is left
  * alone. `end` closes the session, dropping its record.
+ * @param ws - The checkout.
+ * @param end - How it ended.
+ * @returns Whether it does.
  */
 export function restoreSettingsForm(ws: Workspace, end: boolean): boolean {
   const record = recordPath(ws)

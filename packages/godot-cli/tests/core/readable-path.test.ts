@@ -11,7 +11,10 @@ afterEach(() => {
   for (const f of fixtures.splice(0)) f.close()
 })
 
-/** A worktree's view: `here` is the checkout, `main` the main checkout holding the scratch. */
+/**
+ * A worktree's view: `here` is the checkout, `main` the main checkout holding the scratch.
+ * @returns A worktree's view.
+ */
 function checkouts() {
   const here = fixture({ 'notes.md': '# Notes\n' })
   const main = fixture()

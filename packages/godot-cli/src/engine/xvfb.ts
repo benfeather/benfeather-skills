@@ -7,6 +7,7 @@ import { onPath } from '../core/on-path.ts'
 /**
  * Fails, saying where it comes from, when Xvfb, the private display a drawn run needs, isn't on
  * PATH.
+ * @param env - The environment it runs under.
  */
 export function requireXvfb(env: Environment): void {
   if (onPath('Xvfb', env) === null)
@@ -16,7 +17,11 @@ export function requireXvfb(env: Environment): void {
     )
 }
 
-/** A private X11 display: an Xvfb that prints its display number once it listens. */
+/**
+ * A private X11 display: an Xvfb that prints its display number once it listens.
+ * @param env - The environment it runs under.
+ * @returns A private X11 display.
+ */
 export function xvfbServer(env: Environment): DisplayServer {
   requireXvfb(env)
   return {

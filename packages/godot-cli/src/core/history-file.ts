@@ -16,13 +16,21 @@ import { mutex } from '@benfeather-skills/engine-runtime'
 /** Past `trimBytes`, the history keeps only its newest `keptLines`. */
 export type HistorySize = Readonly<{ trimBytes: number; keptLines: number }>
 
-/** The lock every append and trim of `file` holds, so a trim's rewrite keeps a sibling's append. */
+/**
+ * The lock every append and trim of `file` holds, so a trim's rewrite keeps a sibling's append.
+ * @param file - The file.
+ * @returns The lock every append and trim of `file` holds, so a trim's rewrite keeps a sibling's
+ *   append.
+ */
 export const historyLock = (file: string): string => `${file}.lock`
 
 /**
  * Appends the lines in one write, trimming the history once it grows past its size. Runs in every
  * checkout of the project write the one file, so each append and trim holds its lock
  * (historyLock).
+ * @param file - The file.
+ * @param lines - The lines.
+ * @param size - The size.
  */
 export async function appendHistory(
   file: string,
@@ -40,7 +48,11 @@ export async function appendHistory(
   }
 }
 
-/** Rewrites the history as its newest `keptLines`, in one rename. */
+/**
+ * Rewrites the history as its newest `keptLines`, in one rename.
+ * @param file - The file.
+ * @param keptLines - The kept lines.
+ */
 function trim(file: string, keptLines: number): void {
   const kept = readFileSync(file, 'utf8').trimEnd().split('\n').slice(-keptLines)
   const scratch = `${file}.${String(process.pid)}`

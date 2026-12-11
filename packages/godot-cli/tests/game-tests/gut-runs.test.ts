@@ -32,7 +32,11 @@ afterEach(() => {
   delete ownEnv()['CHECK_TEST_LIMIT']
   delete ownEnv()['ENGINE_RUNTIME_MEMORY_BUDGET_GB']
 })
-/** A fixture with the stand-in engine as GODOT. */
+/**
+ * A fixture with the stand-in engine as GODOT.
+ * @param initial - The initial.
+ * @returns A fixture with the stand-in engine as GODOT.
+ */
 function withEngine(initial: Readonly<Record<string, string>>) {
   const f = setup({ 'project.godot': '[application]\n', ...initial })
   ownEnv()['GODOT'] = fakeEngine(f.ws.root)
@@ -205,7 +209,11 @@ inNamespace(
   60_000,
 )
 
-/** The stand-in gdb's folder: it prints a main thread's stack, as gdb attached to a hung run does. */
+/**
+ * The stand-in gdb's folder: it prints a main thread's stack, as gdb attached to a hung run does.
+ * @param root - The root folder.
+ * @returns The stand-in gdb's folder.
+ */
 function fakeGdb(root: string): string {
   const bin = join(root, '.tmp/gdb-bin')
   mkdirSync(bin, { recursive: true })

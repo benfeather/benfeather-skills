@@ -8,7 +8,11 @@ import { pinnedSources } from '../../engine/pinned-project.ts'
 import { assertInputsCommitted } from './merge-inputs.ts'
 import type { MergeReport } from './merge-target.ts'
 
-/** A refusal's details as an object, to name the worktree beside them. */
+/**
+ * A refusal's details as an object, to name the worktree beside them.
+ * @param details - The details.
+ * @returns A refusal's details as an object, to name the worktree beside them.
+ */
 const detailsOf = (details: unknown): object =>
   typeof details === 'object' && details !== null ? details : {}
 
@@ -17,6 +21,7 @@ const detailsOf = (details: unknown): object =>
  * input the tree doesn't hold as the worktree does (merge-inputs.ts), or a source a pinned project
  * can't take (engine/pinned-project.ts). The merge stays staged, its hooks not run.
  *
+ * @param report - The report.
  * @throws ToolError with the refusal's own code (INPUT_NOT_COMMITTED, IMPORT_FILE_MISSING,
  *   LINK_OUTSIDE_TREE, SUBMODULE_MOVED, SUBMODULE_DIRTY), its details naming the worktree.
  */

@@ -12,7 +12,11 @@ import { present } from './narrow.ts'
 
 type Env = Readonly<Record<string, string | undefined>>
 
-/** The .env files Bun loads for `env`'s NODE_ENV, lowest precedence first. */
+/**
+ * The .env files Bun loads for `env`'s NODE_ENV, lowest precedence first.
+ * @param env - The environment it runs under.
+ * @returns The .env files Bun loads for `env`'s NODE_ENV, lowest precedence first.
+ */
 const dotenvFiles = (env: Env): readonly string[] => {
   const mode =
     env['NODE_ENV'] === 'production' || env['NODE_ENV'] === 'test' ? env['NODE_ENV'] : 'development'
@@ -23,7 +27,11 @@ const dotenvFiles = (env: Env): readonly string[] => {
 /** Godot-cli's variables that differ each run: its job, display and pinned tree. */
 const perRun = /^GODOT_CLI_(?:JOB|JOB_DIR|JOB_MARKER|CONCLUDING_MERGE|PINNED_TREE|SCRIPT|DISPLAY)$/u
 
-/** The variables that choose what Godot runs: the engine, the whole-run cap and godot-cli's own. */
+/**
+ * The variables that choose what Godot runs: the engine, the whole-run cap and godot-cli's own.
+ * @param key - The key.
+ * @returns The variables that choose what Godot runs.
+ */
 const listed = (key: string) =>
   key === 'GODOT' ||
   key === 'CHECK_TEST_LIMIT' ||
@@ -32,13 +40,23 @@ const listed = (key: string) =>
 /** An assignment's key in a .env file: `KEY=value`, `export KEY=value` or `KEY: value`. */
 const assignment = /^\s*(?:export\s+)?([A-Za-z_][\w.-]*)\s*[=:]/gmu
 
-/** The .env files Bun loads in the checkout at `root`, and their text. */
+/**
+ * The .env files Bun loads in the checkout at `root`, and their text.
+ * @param root - The root folder.
+ * @param env - The environment it runs under.
+ * @returns The .env files Bun loads in the checkout at `root`, and their text.
+ */
 const dotenvTexts = (root: string, env: Env) =>
   dotenvFiles(env)
     .filter((name) => existsSync(join(root, name)))
     .map((name) => [name, readFileSync(join(root, name), 'utf8')] as const)
 
-/** The variables the .env files Bun loads in the checkout set. */
+/**
+ * The variables the .env files Bun loads in the checkout set.
+ * @param root - The root folder.
+ * @param env - The environment it runs under.
+ * @returns The variables the .env files Bun loads in the checkout set.
+ */
 const dotenvKeys = (root: string, env: Env): Set<string> =>
   new Set(
     dotenvTexts(root, env).flatMap(([, text]) =>
@@ -49,6 +67,9 @@ const dotenvKeys = (root: string, env: Env): Set<string> =>
 /**
  * The environment for a godot-cli run started in the checkout at `root`: `env` without what the
  * .env files Bun loads there set, so Bun loads their values rather than keeping the caller's.
+ * @param root - The root folder.
+ * @param env - The environment it runs under.
+ * @returns The environment for a godot-cli run started in the checkout at `root`.
  */
 export function checkoutEnv(
   root: string,
@@ -61,6 +82,10 @@ export function checkoutEnv(
 /**
  * The fingerprint of the environment Godot gets in a run in the checkout at `root`, for a pass's
  * key: the .env files Bun loads there, the values of the keys they set, and the listed variables.
+ * @param root - The root folder.
+ * @param env - The environment it runs under.
+ * @returns The fingerprint of the environment Godot gets in a run in the checkout at `root`, for a
+ *   pass's key.
  */
 export function environmentKey(
   root: string,

@@ -9,7 +9,12 @@ import {
   walkDiff,
 } from '../../src/selftest/verdicts.ts'
 
-/** Each verdict passes the data it describes and names what is wrong with each near miss. */
+/**
+ * Each verdict passes the data it describes and names what is wrong with each near miss.
+ * @param verdict - The verdict.
+ * @param good - The good.
+ * @param misses - The misses.
+ */
 function holds<D>(
   verdict: (data: D) => string | null,
   good: D,

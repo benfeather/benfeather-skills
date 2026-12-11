@@ -12,14 +12,24 @@ interface ScriptPair {
   readonly target: string
 }
 
-/** A script's res:// path, which must name a .gd file. */
+/**
+ * A script's res:// path, which must name a .gd file.
+ * @param target - The target.
+ * @returns A script's res:// path, which must name a .gd file.
+ */
 function scriptPath(target: string): string {
   if (!target.endsWith('.gd'))
     throw new ToolError('INVALID_ARGUMENT', `${target} is not a .gd script.`)
   return target.startsWith('res://') ? target : `res://${target}`
 }
 
-/** The bridge calls that push scripts one at a time, each a script with a new class_name first. */
+/**
+ * The bridge calls that push scripts one at a time, each a script with a new class_name first.
+ * @param ctx - The operation's context.
+ * @param scripts - The scripts.
+ * @returns The bridge calls that push scripts one at a time, each a script with a new class_name
+ *   first.
+ */
 function scriptWriteCalls(ctx: Context, scripts: readonly ScriptPair[]): Call[] {
   const planned = scripts.map(({ source, target }) => {
     const content = readFileSync(localPath(ctx.ws, source, true), 'utf8')
@@ -39,7 +49,11 @@ function scriptWriteCalls(ctx: Context, scripts: readonly ScriptPair[]): Call[] 
     ])
 }
 
-/** Source and target paths in turn, as pairs. */
+/**
+ * Source and target paths in turn, as pairs.
+ * @param paths - The paths.
+ * @returns The script pair list.
+ */
 function pairsOf(paths: readonly string[]): ScriptPair[] {
   if (paths.length % 2)
     throw new ToolError('INVALID_ARGUMENT', 'Give each script as a source and a target.')

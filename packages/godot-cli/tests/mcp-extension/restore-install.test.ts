@@ -14,7 +14,12 @@ const fixture = useFixtures()
 const stamped = Buffer.from('extends RefCounted # ours\n')
 const failed = new ToolError('EXTENSION_INSTALL_FAILED', 'The install failed.', { n: 1 })
 
-/** What the rollback throws. */
+/**
+ * What the rollback throws.
+ * @param changes - The changes.
+ * @param failure - The failure.
+ * @returns What the rollback throws.
+ */
 const rollback = (
   changes: Parameters<typeof restoreExtensionInstall>[0],
   failure: unknown = failed,

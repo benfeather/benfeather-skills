@@ -7,7 +7,11 @@ import { present } from '../core/narrow.ts'
 
 const point = z.string().regex(/^-?[\d.]+,-?[\d.]+,-?[\d.]+$/u, 'x,y,z, such as 0,4,8')
 
-/** X,y,z as three numbers. */
+/**
+ * X,y,z as three numbers.
+ * @param text - The text.
+ * @returns What it gives.
+ */
 const coordinates = (text: string) => text.split(',').map(Number)
 
 /** Scene shot's camera options: named cameras, and at/look pairs that place temporary ones. */
@@ -28,7 +32,13 @@ export const cameraFields = {
     ),
 }
 
-/** The cameras to shoot from: each named one, then a temporary one per at/look pair. */
+/**
+ * The cameras to shoot from: each named one, then a temporary one per at/look pair.
+ * @param cameras - The cameras.
+ * @param at - Where it is.
+ * @param look - The look.
+ * @returns The cameras to shoot from.
+ */
 export function shotCameras(
   cameras: readonly string[],
   at: readonly string[],

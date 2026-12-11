@@ -26,21 +26,32 @@ afterEach(async () => {
   vi.unstubAllEnvs()
 })
 
-/** A fresh checkout and its lease's folder, removed after the test. */
+/**
+ * A fresh checkout and its lease's folder, removed after the test.
+ * @returns A fresh checkout and its lease's folder, removed after the test.
+ */
 function checkout() {
   const f = fixture()
   cleanup.push(f.close)
   return { ws: f.ws, directory: join(f.ws.state, 'locks/workspace') }
 }
 
-/** Holds `holding` until the test ends. */
+/**
+ * Holds `holding` until the test ends.
+ * @param holding - The holding.
+ * @returns The held.
+ */
 async function kept(holding: Promise<Held>): Promise<Held> {
   const held = await holding
   cleanup.push(held.release)
   return held
 }
 
-/** What `refuse` fails with; undefined when it succeeds. */
+/**
+ * What `refuse` fails with; undefined when it succeeds.
+ * @param refuse - The refuse.
+ * @returns What `refuse` fails with.
+ */
 async function failureOf(refuse: () => unknown): Promise<unknown> {
   try {
     await refuse()
@@ -50,7 +61,13 @@ async function failureOf(refuse: () => unknown): Promise<unknown> {
   }
 }
 
-/** A turn of `operation` drawing on the GPU inside the admission `env` names, timed or not. */
+/**
+ * A turn of `operation` drawing on the GPU inside the admission `env` names, timed or not.
+ * @param ws - The checkout.
+ * @param env - The environment it runs under.
+ * @param timed - Whether timed.
+ * @returns A turn of `operation` drawing on the GPU inside the admission `env` names, timed or not.
+ */
 const drawIn = (
   ws: Parameters<typeof rootContext>[0],
   env: Readonly<Record<string, string | undefined>>,

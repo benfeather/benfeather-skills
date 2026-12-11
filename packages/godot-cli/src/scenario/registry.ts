@@ -18,6 +18,9 @@ const marked = new RegExp(`^${HELPER_MARK}$`, 'mu')
 /**
  * Each GDScript in the scenario manifest's folder that is neither a recipe's script, the runner, a
  * test (the tests suffix), nor marked a helper: a scenario nothing offers or runs by name.
+ * @param ws - The checkout.
+ * @returns Each GDScript in the scenario manifest's folder that is neither a recipe's script, the
+ *   runner, a test.
  */
 export function unregisteredScenarios(ws: Workspace): string[] {
   const profile = config(ws)

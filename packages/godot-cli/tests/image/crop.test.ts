@@ -16,7 +16,10 @@ const setup = useFixtures()
 const magick = Bun.which('magick') !== null
 const canCaption = magick && (ownEnv()['CONTACT_SHEET_FONT'] ?? '') !== ''
 
-/** A project holding two 8x4 shots, a.ppm and b.ppm, each one flat colour. */
+/**
+ * A project holding two 8x4 shots, a.ppm and b.ppm, each one flat colour.
+ * @returns A project holding two 8x4 shots, a.ppm and b.ppm, each one flat colour.
+ */
 function shots(): string {
   const f = setup({ 'project.godot': 'config_version=5\n' })
   mkdirSync(join(f.ws.root, 'shots'))

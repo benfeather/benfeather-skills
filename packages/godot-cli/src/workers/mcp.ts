@@ -53,7 +53,12 @@ type Block = {
 }
 export type CallTool = (call: Call) => Promise<ToolResult>
 
-/** Whether the editor dropped the session during its auth handshake, before the call reached it. */
+/**
+ * Whether the editor dropped the session during its auth handshake, before the call reached it.
+ * @param result - The result.
+ * @returns Whether the editor dropped the session during its auth handshake, before the call
+ *   reached it.
+ */
 export function authFailed(result: ToolResult): boolean {
   return (
     (result.content as readonly Block[] | undefined)?.some(
@@ -62,7 +67,11 @@ export function authFailed(result: ToolResult): boolean {
   )
 }
 
-/** Whether a text block holds a JSON object that reports success: false. */
+/**
+ * Whether a text block holds a JSON object that reports success: false.
+ * @param block - The block.
+ * @returns Whether a text block holds a JSON object that reports success.
+ */
 function reportsFailure(block: Block): boolean {
   if (block.type !== 'text' || block.text?.trim().startsWith('{') !== true) return false
   try {
@@ -72,7 +81,11 @@ function reportsFailure(block: Block): boolean {
   }
 }
 
-/** Whether a call failed: an error result, or a text block whose JSON reports a failure. */
+/**
+ * Whether a call failed: an error result, or a text block whose JSON reports a failure.
+ * @param result - The result.
+ * @returns Whether a call failed.
+ */
 export function callFailed(result: ToolResult): boolean {
   return (
     result.isError === true ||
@@ -132,6 +145,8 @@ const listTimeoutMs = 5000
 /**
  * Whether a call's error leaves it unanswered: a timeout, a closed connection or an abort. Any
  * other error is the server's answer that the call didn't run.
+ * @param error - The error.
+ * @returns Whether a call's error leaves it unanswered.
  */
 function unanswered(error: unknown): boolean {
   if (error instanceof McpError) return unansweredCodes.has(error.code)
@@ -141,6 +156,9 @@ function unanswered(error: unknown): boolean {
 /**
  * Makes the calls in order, recording each, and stops at the first that fails; one that returns no
  * result throws an error whose call names it.
+ * @param callTool - The call tool.
+ * @param calls - The calls.
+ * @param record - The record.
  */
 export async function callAll(
   callTool: CallTool,
@@ -160,7 +178,12 @@ export async function callAll(
   }
 }
 
-/** An abort signal for the session's calls, which SIGINT and SIGTERM fire before closing it. */
+/**
+ * An abort signal for the session's calls, which SIGINT and SIGTERM fire before closing it.
+ * @param close - The close.
+ * @returns An abort signal for the session's calls, which SIGINT and SIGTERM fire before closing
+ *   it.
+ */
 function stopOnSignals(close: () => Promise<void>): AbortSignal {
   const controller = new AbortController()
   for (const signal of ['SIGINT', 'SIGTERM'] as const)
@@ -171,7 +194,10 @@ function stopOnSignals(close: () => Promise<void>): AbortSignal {
   return controller.signal
 }
 
-/** Runs the request a file holds against its server and writes the outcome to the result file. */
+/**
+ * Runs the request a file holds against its server and writes the outcome to the result file.
+ * @param argv - The command line's arguments.
+ */
 export async function relay(argv: readonly string[]): Promise<void> {
   const [requestPath, resultPath] = adapterPaths(argv)
   const request = JSON.parse(readFileSync(requestPath, 'utf8')) as Request

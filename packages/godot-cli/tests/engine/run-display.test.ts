@@ -13,7 +13,12 @@ await loadOperations()
 
 const desktop = { DISPLAY: ':0', WAYLAND_DISPLAY: 'wayland-0' }
 
-/** What the fake engine saw of its arguments and display under engine run with `input`. */
+/**
+ * What the fake engine saw of its arguments and display under engine run with `input`.
+ * @param root - The root folder.
+ * @param input - The input.
+ * @returns What the fake engine saw of its arguments and display under engine run with `input`.
+ */
 async function shown(root: string, input: Readonly<Record<string, unknown>> = {}) {
   const forward = ['--path', '.', '-s', 'res://shows_display.gd']
   const result = await execute('engine run', { forward, ...input }, root)

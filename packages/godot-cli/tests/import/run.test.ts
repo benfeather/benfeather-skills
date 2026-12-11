@@ -37,6 +37,9 @@ const parseError = `SCRIPT ERROR: Parse Error: Cannot infer the type of "angle" 
 /**
  * A checkout setup has yet to import, and a context importing it with a Godot that prints `log` and
  * exits with `exitCode`.
+ * @param log - The log file.
+ * @param exitCode - The exit code.
+ * @returns A checkout setup has yet to import.
  */
 function importing(log: string, exitCode = 0) {
   const f = fixture({ 'project.godot': '[application]\n' }, { setUp: false })

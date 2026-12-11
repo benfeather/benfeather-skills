@@ -129,7 +129,11 @@ inNamespace('a stale class cache is imported before the run and reported', async
   expect(await ensureImportCache(ctx)).toBeNull()
 })
 
-/** A fixture with the stand-in engine as GODOT, for operations that start it. */
+/**
+ * A fixture with the stand-in engine as GODOT, for operations that start it.
+ * @param initial - The initial.
+ * @returns A fixture with the stand-in engine as GODOT, for operations that start it.
+ */
 function withEngine(initial: Readonly<Record<string, string>>) {
   const f = setup(initial)
   ownEnv()['GODOT'] = fakeEngine(f.ws.root)

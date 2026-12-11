@@ -5,7 +5,11 @@ import { expect, it } from 'vitest'
 
 import { checksJudge } from '../../../src/extensions/merge/merge-judge.ts'
 
-/** What judging a check that throws `error`, after one that passed, throws. */
+/**
+ * What judging a check that throws `error`, after one that passed, throws.
+ * @param error - The error.
+ * @returns What judging a check that throws `error`, after one that passed, throws.
+ */
 async function failed(error: ToolError) {
   const judge = checksJudge()
   await judge.judged('gate', () => Promise.resolve(1))

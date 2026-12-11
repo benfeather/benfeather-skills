@@ -9,7 +9,12 @@ import { ensureImportCache } from './godot.ts'
 import { sweepShard } from './sweep-shard.ts'
 import { sweepCases } from './sweep-verdict.ts'
 
-/** The sweep script: the one given, or the profile's. */
+/**
+ * The sweep script: the one given, or the profile's.
+ * @param ctx - The operation's context.
+ * @param given - What was given.
+ * @returns The sweep script.
+ */
 function sweepScript(ctx: Context, given: string | undefined): string {
   const script = given ?? config(ctx.ws).sweep?.script
   if (script === undefined || script === '')
@@ -17,7 +22,13 @@ function sweepScript(ctx: Context, given: string | undefined): string {
   return script
 }
 
-/** Each shard's first seed and how many seeds it runs. */
+/**
+ * Each shard's first seed and how many seeds it runs.
+ * @param first - The first.
+ * @param count - The count.
+ * @param shards - The shards.
+ * @returns Each shard's first seed and how many seeds it runs.
+ */
 function shardRanges(first: number, count: number, shards: number): [number, number][] {
   const size = Math.ceil(count / shards)
   const ranges: [number, number][] = []
@@ -26,7 +37,12 @@ function shardRanges(first: number, count: number, shards: number): [number, num
   return ranges
 }
 
-/** The command that sweeps one seed alone, with the same script and arguments. */
+/**
+ * The command that sweeps one seed alone, with the same script and arguments.
+ * @param script - The script.
+ * @param forward - The forward.
+ * @returns The command that sweeps one seed alone, with the same script and arguments.
+ */
 function seedReplay(script: string, forward: readonly string[]): (seed: number) => string {
   const after = forward.length === 0 ? '' : ` -- ${forward.join(' ')}`
   return (seed) => `godot-cli seed sweep ${seed} 1 --script ${script}${after}`
@@ -40,7 +56,11 @@ const sweepData = z.object({
   ),
 })
 
-/** A sweep that stood: its tally line, then each shard's log and summary lines. */
+/**
+ * A sweep that stood: its tally line, then each shard's log and summary lines.
+ * @param data - The data.
+ * @returns A sweep that stood.
+ */
 function sweepText(data: unknown): string {
   const { verdict, shards } = sweepData.parse(data)
   return [

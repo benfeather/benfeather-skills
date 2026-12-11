@@ -158,7 +158,11 @@ function invalid(issues: unknown, note: string): ToolError {
 /** Profile keys that left godot-cli.json for engine-runtime's machine config, by the limit each is. */
 const movedKeys: Readonly<Record<string, string>> = { 'engine.slots': limitSetting('slots') }
 
-/** Where each moved key among a profile's unknown `names` is set now, for its message. */
+/**
+ * Where each moved key among a profile's unknown `names` is set now, for its message.
+ * @param names - The names.
+ * @returns Where each moved key among a profile's unknown `names` is set now, for its message.
+ */
 function movedNote(names: readonly string[]): string {
   const moved = names.flatMap((name) => {
     const setting = movedKeys[name]
@@ -167,7 +171,12 @@ function movedNote(names: readonly string[]): string {
   return moved.length === 0 ? '' : ` ${moved.join('; ')}, not godot-cli.json's.`
 }
 
-/** The profile with the keys an issue names unknown left out, and those keys' dotted names. */
+/**
+ * The profile with the keys an issue names unknown left out, and those keys' dotted names.
+ * @param profile - The profile.
+ * @param issues - The issues.
+ * @returns The profile with the keys an issue names unknown left out, and those keys' dotted names.
+ */
 function withoutUnknown(
   profile: unknown,
   issues: readonly Issue[],
@@ -193,6 +202,9 @@ const warned = new Set<string>()
  * The project profile, godot-cli.json. A key this toolkit doesn't know (one a newer toolkit added,
  * which a merge brings while an older process runs) is left out with a warning on stderr, once a
  * process; any other mismatch fails. `strict` fails on unknown keys too, as the gate does.
+ * @param ws - The checkout.
+ * @param strict - Whether strict.
+ * @returns The project profile, godot-cli.json.
  */
 export function config(ws: Workspace, strict = false): ProjectConfig {
   const path = join(ws.root, 'godot-cli.json')
@@ -223,6 +235,9 @@ export function config(ws: Workspace, strict = false): ProjectConfig {
 /**
  * The executable a dependency of godot-cli ships under its own name, from godot-cli's own packages,
  * never the project's.
+ * @param packageName - The package name.
+ * @returns The executable a dependency of godot-cli ships under its own name, from godot-cli's own
+ *   packages.
  */
 export function toolBin(packageName: string): string {
   const manifest = Bun.resolveSync(`${packageName}/package.json`, toolRoot)
@@ -230,12 +245,22 @@ export function toolBin(packageName: string): string {
   return join(dirname(manifest), present(bin?.[packageName], `${packageName}'s executable`))
 }
 
-/** A file of one of godot-cli's dependencies, resolved from its own packages, never the project's. */
+/**
+ * A file of one of godot-cli's dependencies, resolved from its own packages, never the project's.
+ * @param packageName - The package name.
+ * @param path - The path.
+ * @returns A file of one of godot-cli's dependencies, resolved from its own packages, never the
+ *   project's.
+ */
 export function dependencyFile(packageName: string, path: string): string {
   return join(dirname(Bun.resolveSync(packageName, toolRoot)), path)
 }
 
-/** The version of one of godot-cli's dependencies, from its own packages. */
+/**
+ * The version of one of godot-cli's dependencies, from its own packages.
+ * @param packageName - The package name.
+ * @returns The version of one of godot-cli's dependencies, from its own packages.
+ */
 export function dependencyVersion(packageName: string): string {
   const manifest = Bun.resolveSync(`${packageName}/package.json`, toolRoot)
   const { version } = JSON.parse(readFileSync(manifest, 'utf8')) as { version?: string }

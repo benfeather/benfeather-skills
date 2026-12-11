@@ -9,7 +9,11 @@ import { useFixtures } from '../support/fixtures.ts'
 
 const setup = useFixtures()
 
-/** A set that deleted game/gone.gd, whose before text `before` gives. */
+/**
+ * A set that deleted game/gone.gd, whose before text `before` gives.
+ * @param before - The state before.
+ * @returns A set that deleted game/gone.gd, whose before text `before` gives.
+ */
 const deleting = (before: () => string | undefined): ChangeSet => ({
   source: { kind: 'uncommitted' },
   paths: [{ path: 'game/gone.gd', difference: 'deleted', entry: { before: 'file' } }],

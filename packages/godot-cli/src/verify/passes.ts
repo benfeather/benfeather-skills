@@ -61,7 +61,13 @@ export interface EarlierPass {
 /** At most this many passes are kept a checkout; the oldest go first. */
 const keptPasses = 500
 
-/** Git's output in the checkout, on the given index; undefined when it fails. */
+/**
+ * Git's output in the checkout, on the given index; undefined when it fails.
+ * @param ws - The checkout.
+ * @param args - The arguments.
+ * @param index - Whether it reads the index git was given.
+ * @returns Git's output in the checkout, on the given index.
+ */
 export function gitTree(
   ws: Workspace,
   args: readonly string[],
@@ -80,6 +86,8 @@ export function gitTree(
 /**
  * The git tree of what the checkout holds: every tracked and untracked file git doesn't ignore, as
  * they stand, written through a temporary index. Undefined without git.
+ * @param ws - The checkout.
+ * @returns The git tree of what the checkout holds.
  */
 export function checkoutTree(ws: Workspace): string | undefined {
   if (ws.gitRoot === null) return undefined
@@ -110,6 +118,9 @@ export function checkoutTree(ws: Workspace): string | undefined {
  * The engine's binary as it stands: its real path (a Nix store path names its version), size and
  * modification time, which a new Godot changes; `unavailable` when it isn't found. Godot itself is
  * not started, so a gate that runs none never does.
+ * @param ws - The checkout.
+ * @param env - The environment it runs under.
+ * @returns The engine's binary as it stands.
  */
 function engineIdentity(ws: Workspace, env: Readonly<Record<string, string | undefined>>) {
   const executable = env['GODOT'] ?? config(ws).engine.executable
@@ -120,7 +131,12 @@ function engineIdentity(ws: Workspace, env: Readonly<Record<string, string | und
   return `${real} ${size} ${mtimeMs}`
 }
 
-/** Every file under a folder, but node_modules and dot-folders, sorted. */
+/**
+ * Every file under a folder, but node_modules and dot-folders, sorted.
+ * @param root - The root folder.
+ * @param dir - The folder.
+ * @returns Every file under a folder, but node_modules and dot-folders, sorted.
+ */
 function walkFiles(root: string, dir = ''): string[] {
   return readdirSync(join(root, dir), { withFileTypes: true })
     .filter((entry) => entry.name !== 'node_modules' && !entry.name.startsWith('.'))
@@ -131,7 +147,12 @@ function walkFiles(root: string, dir = ''): string[] {
     .toSorted()
 }
 
-/** Null when the checkout holds the toolkit (its tree covers it), else a hash of its files. */
+/**
+ * Null when the checkout holds the toolkit (its tree covers it), else a hash of its files.
+ * @param root - The root folder.
+ * @param toolkit - The toolkit.
+ * @returns The text, or none.
+ */
 export function toolkitRevision(root: string, toolkit = toolRoot): string | null {
   if (toolkit === root || toolkit.startsWith(root + sep)) return null
   const hash = createHash('sha256')
@@ -142,6 +163,11 @@ export function toolkitRevision(root: string, toolkit = toolRoot): string | null
 /**
  * The key of the checkout as it stands, for an operation run with these options; undefined without
  * git.
+ * @param ctx - The operation's context.
+ * @param operation - The operation.
+ * @param options - Its options.
+ * @param tree - The tree.
+ * @returns The key of the checkout as it stands, for an operation run with these options.
  */
 export function passKey(
   ctx: Context,
@@ -160,7 +186,15 @@ export function passKey(
   return treePassKey(ctx, operation, tree, options)
 }
 
-/** The key of a given git tree, for an operation run with these options in the context's checkout. */
+/**
+ * The key of a given git tree, for an operation run with these options in the context's checkout.
+ * @param ctx - The operation's context.
+ * @param operation - The operation.
+ * @param tree - The tree.
+ * @param options - Its options.
+ * @returns The key of a given git tree, for an operation run with these options in the context's
+ *   checkout.
+ */
 export function treePassKey(
   ctx: Context,
   operation: string,
@@ -181,7 +215,12 @@ export function treePassKey(
 const passFile = (ws: Workspace, key: PassKey) =>
   join(ws.state, 'passes', `${createHash('sha256').update(JSON.stringify(key)).digest('hex')}.json`)
 
-/** The earlier pass on one of the keys, the first found, while its job is still kept. */
+/**
+ * The earlier pass on one of the keys, the first found, while its job is still kept.
+ * @param ws - The checkout.
+ * @param keys - The keys.
+ * @returns The earlier pass on one of the keys, the first found, while its job is still kept.
+ */
 export function earlierPass(ws: Workspace, keys: readonly PassKey[]): EarlierPass | undefined {
   for (const key of keys) {
     const path = passFile(ws, key)
@@ -196,7 +235,10 @@ export function earlierPass(ws: Workspace, keys: readonly PassKey[]): EarlierPas
   return undefined
 }
 
-/** Drops the oldest passes past the limit. */
+/**
+ * Drops the oldest passes past the limit.
+ * @param ws - The checkout.
+ */
 function prunePasses(ws: Workspace): void {
   const dir = join(ws.state, 'passes')
   const passes = readdirSync(dir)
@@ -210,6 +252,11 @@ function prunePasses(ws: Workspace): void {
 /**
  * Keeps a pass on the key, given by the context's job, unless the checkout's tree changed while it
  * ran: then the pass judged no one tree.
+ * @param ctx - The operation's context.
+ * @param key - The key.
+ * @param data - The data.
+ * @param judgedTree - The judged tree.
+ * @returns Whether it does.
  */
 export function keepPass(
   ctx: Context,

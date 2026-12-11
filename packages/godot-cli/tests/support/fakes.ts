@@ -144,13 +144,22 @@ export interface Fakes {
   readonly close: () => void
 }
 
-/** Writes `text` to `path`, with `mode`. */
+/**
+ * Writes `text` to `path`, with `mode`.
+ * @param path - The path.
+ * @param text - The text.
+ * @param mode - The mode.
+ */
 function write(path: string, text: string, mode = 0o644): void {
   writeFileSync(path, text)
   chmodSync(path, mode)
 }
 
-/** A folder holding a fake godot, nix and MCP server, and the environment that selects them. */
+/**
+ * A folder holding a fake godot, nix and MCP server, and the environment that selects them.
+ * @returns A folder holding a fake godot, nix and MCP server, and the environment that selects
+ *   them.
+ */
 export function fakes(): Fakes {
   mkdirSync(scratch, { recursive: true })
   const dir = mkdtempSync(join(scratch, 'fakes-'))
@@ -198,7 +207,13 @@ export function fakes(): Fakes {
   return f
 }
 
-/** Runs the CLI in a checkout with --json and returns its result. */
+/**
+ * Runs the CLI in a checkout with --json and returns its result.
+ * @param cwd - The folder it runs in.
+ * @param args - The arguments.
+ * @param env - The environment it runs under.
+ * @returns The result.
+ */
 export function cli(
   cwd: string,
   args: readonly string[],
@@ -220,7 +235,13 @@ export function cli(
   }
 }
 
-/** Starts the fake editor on a checkout as a human would, from a shell in its folder. */
+/**
+ * Starts the fake editor on a checkout as a human would, from a shell in its folder.
+ * @param f - The fixture.
+ * @param root - The root folder.
+ * @param extra - The extra.
+ * @returns The number.
+ */
 export async function humanEditor(
   f: Fakes,
   root: string,
@@ -240,7 +261,10 @@ export async function humanEditor(
   throw new Error('The fake editor did not start.')
 }
 
-/** Kills every editor on the checkout and the toolkit's own editor launcher and display there. */
+/**
+ * Kills every editor on the checkout and the toolkit's own editor launcher and display there.
+ * @param root - The root folder.
+ */
 export function stopEditors(root: string): void {
   for (const pid of checkoutEditors(root)) process.kill(pid, 'SIGKILL')
   for (const name of ['editor', 'editor-display']) {
@@ -255,7 +279,11 @@ export function stopEditors(root: string): void {
   }
 }
 
-/** The MCP calls the fake server recorded, in order. */
+/**
+ * The MCP calls the fake server recorded, in order.
+ * @param f - The fixture.
+ * @returns The MCP calls the fake server recorded, in order.
+ */
 export function recordedCalls(f: Fakes): { name: string; args: Record<string, unknown> }[] {
   return recordedServers(f).map(({ name, args }) => ({ name, args }))
 }
@@ -263,6 +291,8 @@ export function recordedCalls(f: Fakes): { name: string; args: Record<string, un
 /**
  * The MCP calls the fake server recorded, each with the project its server was started for and the
  * language server port it was pinned to (GODOT_MCP_LSP_PORT), if any.
+ * @param f - The fixture.
+ * @returns The MCP calls the fake server recorded.
  */
 export function recordedServers(
   f: Fakes,

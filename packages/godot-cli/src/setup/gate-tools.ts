@@ -23,6 +23,8 @@ type GateEnvironment = Readonly<{ env: Context['env']; from: GateTool['from'] }>
 /**
  * The environment format and check scripts run their commands in: the dev shell when the checkout
  * has one (taken here only when built already, unless the caller is in it), else the caller's own.
+ * @param ctx - The operation's context.
+ * @returns The environment format and check scripts run their commands in.
  */
 async function gateEnvironment(ctx: Context): Promise<GateEnvironment> {
   if ((ctx.env['GODOT_CLI_SHELL'] ?? '') !== '') return { env: ctx.env, from: 'dev shell' }

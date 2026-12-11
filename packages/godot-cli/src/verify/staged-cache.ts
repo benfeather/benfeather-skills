@@ -22,17 +22,28 @@ import type { CheckoutTree } from './checkout-tree.ts'
 import type { ContentTime } from './content-time.ts'
 import { stampContentTimes } from './stamp-content-times.ts'
 
-/** Where a checkout keeps its staged cache, under its state. */
+/**
+ * Where a checkout keeps its staged cache, under its state.
+ * @param ws - The checkout.
+ * @returns Where a checkout keeps its staged cache, under its state.
+ */
 const cacheBase = (ws: Workspace): string => join(ws.state, 'staged-cache')
 
 // The published cache; every other entry is one gate's, named `<pid>-<identity>-…`.
 const current = 'current'
 const manifestName = 'content-times.json'
 
-/** A name for this gate's own entry under the cache's folder. */
+/**
+ * A name for this gate's own entry under the cache's folder.
+ * @param role - The role.
+ * @returns A name for this gate's own entry under the cache's folder.
+ */
 const own = (role: string): string => `${process.pid}-${processIdentity(process.pid)}-${role}`
 
-/** Removes the entries under the cache's folder of gates that have ended. */
+/**
+ * Removes the entries under the cache's folder of gates that have ended.
+ * @param base - The base.
+ */
 function sweep(base: string): void {
   for (const name of readdirSync(base)) {
     if (name === current) continue
@@ -47,7 +58,11 @@ type ContentTimes = ReadonlyMap<string, ContentTime>
 // What publishStagedCache writes: each path's content time.
 const manifest = z.record(z.string(), z.object({ key: z.string(), time: z.number() }).readonly())
 
-/** The content times a manifest lists; none when it is missing or invalid, so nothing is reused. */
+/**
+ * The content times a manifest lists; none when it is missing or invalid, so nothing is reused.
+ * @param file - The file.
+ * @returns The content times a manifest lists.
+ */
 function readManifest(file: string): ContentTimes {
   try {
     const parsed = manifest.safeParse(JSON.parse(readFileSync(file, 'utf8')))
@@ -70,6 +85,8 @@ type HeldCache = Readonly<{
 /**
  * Takes the published staged cache for this gate alone, or else copies the reusable parts of the
  * checkout's (copyImportCache), so the records the tree's times are set against stay as read.
+ * @param ws - The checkout.
+ * @returns The held cache.
  */
 function holdCache(ws: Workspace): HeldCache {
   const base = cacheBase(ws)
@@ -89,7 +106,11 @@ function holdCache(ws: Workspace): HeldCache {
   }
 }
 
-/** Moves a held cache into the tree at `dir` as its `.godot`, copying it where a move can't go. */
+/**
+ * Moves a held cache into the tree at `dir` as its `.godot`, copying it where a move can't go.
+ * @param held - What is held.
+ * @param dir - The folder.
+ */
 function placeCache(held: HeldCache, dir: string): void {
   const from = join(held.root, '.godot')
   if (!existsSync(from)) return
@@ -105,6 +126,7 @@ function placeCache(held: HeldCache, dir: string): void {
 /**
  * Ends this gate's hold on a cache: a published one its tree never took goes back as it was, unless
  * another gate published meanwhile, and the rest goes.
+ * @param held - What is held.
  */
 function releaseCache(held: HeldCache): void {
   try {
@@ -120,6 +142,9 @@ function releaseCache(held: HeldCache): void {
  * Publishes the import cache in the tree at `dir` as the staged cache, with the content times its
  * files were given, moving each reusable part (importCachePaths) out of the tree. A cache another
  * gate published meanwhile stays, and this one goes with the tree.
+ * @param ws - The checkout.
+ * @param dir - The folder.
+ * @param times - The times.
  */
 function publishStagedCache(ws: Workspace, dir: string, times: ContentTimes): void {
   if (!existsSync(join(dir, '.godot'))) return
@@ -156,7 +181,12 @@ export type CacheTurn = Readonly<{
   end: () => void
 }>
 
-/** Holds the staged cache, or a copy of the checkout's, for the gate building its tree at `dir`. */
+/**
+ * Holds the staged cache, or a copy of the checkout's, for the gate building its tree at `dir`.
+ * @param ws - The checkout.
+ * @param dir - The folder.
+ * @returns The cache turn.
+ */
 export function stagedCacheTurn(ws: Workspace, dir: string): CacheTurn {
   const held = holdCache(ws)
   // Until every file has its time, no time vouches for any record.

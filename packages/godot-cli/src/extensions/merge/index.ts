@@ -12,6 +12,9 @@ import { mergeText } from './merge-text.ts'
 /**
  * Checks the branch for landing: copies the evidence given, merges the target in and runs the
  * checks on the commit that comes of it, then keeps the passed checks' jobs beside that evidence.
+ * @param ctx - The operation's context.
+ * @param input - The input.
+ * @returns The merge report.
  */
 async function checkBranch(ctx: Context, input: MergeInput): Promise<MergeReport> {
   const { into, worktree } = mergeTarget(ctx.ws, input.branch, input.into)

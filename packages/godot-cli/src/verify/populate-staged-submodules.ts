@@ -7,7 +7,13 @@ import { indexEntries } from './index-entries.ts'
 import { initStagedRepo } from './init-staged-repo.ts'
 import { stagedGit } from './staged-git.ts'
 
-/** Populates a gitlink from a local checkout's object store at the commit the index pins. */
+/**
+ * Populates a gitlink from a local checkout's object store at the commit the index pins.
+ * @param source - The source.
+ * @param target - The target.
+ * @param object - The object.
+ * @param path - The path.
+ */
 function checkoutPinned(source: string, target: string, object: string, path: string): void {
   const fix = `Run \`git submodule update --init --recursive\` to make the pinned commit for ${path} available, then commit again.`
   const common = stagedGit(source, ['rev-parse', '--path-format=absolute', '--git-common-dir'], fix)
@@ -19,7 +25,12 @@ function checkoutPinned(source: string, target: string, object: string, path: st
   checkoutTree({ source, common, target, tree: object, fix, settle: () => {} })
 }
 
-/** Walks each snapshot repository, checking its links and materialising initialised submodules. */
+/**
+ * Walks each snapshot repository, checking its links and materialising initialised submodules.
+ * @param source - The source.
+ * @param target - The target.
+ * @param root - The root folder.
+ */
 function populate(source: string, target: string, root: string): void {
   for (const { mode, object, path } of indexEntries(target)) {
     const dest = join(target, path)
@@ -35,7 +46,11 @@ function populate(source: string, target: string, root: string): void {
   }
 }
 
-/** Makes initialised submodules available in the snapshot and validates all tracked symlinks. */
+/**
+ * Makes initialised submodules available in the snapshot and validates all tracked symlinks.
+ * @param source - The source.
+ * @param target - The target.
+ */
 export function populateStagedSubmodules(source: string, target: string): void {
   populate(source, target, target)
 }

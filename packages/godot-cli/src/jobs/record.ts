@@ -19,7 +19,11 @@ export type JobRecord = RuntimeRecord & {
   adoptedFrom?: string
 }
 
-/** A job record's artifact hashes; a record written before they were sealed has none. */
+/**
+ * A job record's artifact hashes; a record written before they were sealed has none.
+ * @param record - The record.
+ * @returns A job record's artifact hashes.
+ */
 export function sealedHashes(
   record: Readonly<Pick<JobRecord, 'artifactHashes'>>,
 ): Readonly<Record<string, string>> {

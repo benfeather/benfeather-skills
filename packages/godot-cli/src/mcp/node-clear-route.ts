@@ -14,7 +14,11 @@ const clearTool = 'godot_cli_editor_clear_property'
 /** What the extension's clear is checked against when a newer copy is installed. */
 const probe: ProbeCall = { name: clearTool, arguments: { node_path: '', property: '' } }
 
-/** The clear one call becomes, or the call itself: a batch, a sub-property path or a value aside. */
+/**
+ * The clear one call becomes, or the call itself: a batch, a sub-property path or a value aside.
+ * @param call - The call.
+ * @returns The clear one call becomes, or the call itself.
+ */
 function routeOne(call: Call): Call {
   const { node_path: node, property, value, batch } = call.arguments
   const isClear =

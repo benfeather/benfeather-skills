@@ -17,7 +17,11 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** A checkout whose `editor` record names `pid` as running. */
+/**
+ * A checkout whose `editor` record names `pid` as running.
+ * @param pid - The process ID.
+ * @returns A checkout whose `editor` record names `pid` as running.
+ */
 function recorded(pid: number): Context {
   const f = fixture({ 'project.godot': '[application]\n' })
   const directory = join(f.ws.state, 'processes')

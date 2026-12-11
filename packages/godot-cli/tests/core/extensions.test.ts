@@ -20,7 +20,11 @@ import { cliPath, defined, fixture, scratch } from '../support/fixtures.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
 
-/** The module a godot-cli link at `link` re-exports. */
+/**
+ * The module a godot-cli link at `link` re-exports.
+ * @param link - The link.
+ * @returns The module a godot-cli link at `link` re-exports.
+ */
 const linkedEntry = (link: string) =>
   /^export \* from "([^"]+)"/u.exec(readFileSync(join(link, 'index.ts'), 'utf8'))?.[1]
 afterEach(() => {

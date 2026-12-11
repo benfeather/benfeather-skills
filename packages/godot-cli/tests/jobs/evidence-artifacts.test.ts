@@ -15,7 +15,11 @@ await loadOperations()
 
 const setup = useFixtures()
 
-/** A checkout and a passed job that kept `names` (files in .tmp/out/) as its artifacts. */
+/**
+ * A checkout and a passed job that kept `names` (files in .tmp/out/) as its artifacts.
+ * @param names - The names.
+ * @returns A checkout and a passed job that kept `names`.
+ */
 function passedWith(names: readonly string[]) {
   const f = setup()
   const job = new Job(f.ws, 'scenario run', {})
@@ -29,7 +33,11 @@ function passedWith(names: readonly string[]) {
   return { f, id: job.record.id, paths, record: join(job.directory, 'job.json') }
 }
 
-/** The code pinPassed leaves the job out with. */
+/**
+ * The code pinPassed leaves the job out with.
+ * @param run - The run.
+ * @returns The code pinPassed leaves the job out with.
+ */
 const leftOut = (run: ReturnType<typeof passedWith>) =>
   pinPassed(run.f.ws, [run.id]).failed.map((failure) => failure.code)
 

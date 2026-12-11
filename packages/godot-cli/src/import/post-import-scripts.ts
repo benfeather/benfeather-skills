@@ -30,10 +30,18 @@ const resourcePath = z.string().refine(
 )
 const record = z.record(resourcePath, z.string())
 
-/** Where a checkout keeps each post-import script's hash at its last import. */
+/**
+ * Where a checkout keeps each post-import script's hash at its last import.
+ * @param root - The root folder.
+ * @returns Where a checkout keeps each post-import script's hash at its last import.
+ */
 const recordPath = (root: string): string => join(stateFolder(root), 'post-import-scripts.json')
 
-/** Each post-import script the checkout's .import files name, with the sources naming it. */
+/**
+ * Each post-import script the checkout's .import files name, with the sources naming it.
+ * @param ws - The checkout.
+ * @returns Each post-import script the checkout's .import files name, with the sources naming it.
+ */
 function scriptUsers(ws: Workspace): Map<string, string[]> {
   const memo = new Map<string, boolean>()
   const users = new Map<string, string[]>()
@@ -50,7 +58,12 @@ function scriptUsers(ws: Workspace): Map<string, string[]> {
   return users
 }
 
-/** The hash of a script's bytes, or undefined when it is missing, which keeps it changed. */
+/**
+ * The hash of a script's bytes, or undefined when it is missing, which keeps it changed.
+ * @param root - The root folder.
+ * @param script - The script.
+ * @returns The hash of a script's bytes, or undefined when it is missing, which keeps it changed.
+ */
 function hashOf(root: string, script: string): string | undefined {
   try {
     return createHash('sha256')
@@ -61,7 +74,11 @@ function hashOf(root: string, script: string): string | undefined {
   }
 }
 
-/** The last import's hashes. An unreadable or older-format record counts every script changed. */
+/**
+ * The last import's hashes. An unreadable or older-format record counts every script changed.
+ * @param root - The root folder.
+ * @returns The last import's hashes.
+ */
 function recorded(root: string): Readonly<Record<string, string>> {
   try {
     return record.parse(JSON.parse(readFileSync(recordPath(root), 'utf8')))
@@ -80,7 +97,12 @@ export type ScriptRecordPlan = {
   readonly planned: ReadonlyMap<string, string>
 }
 
-/** Compares this checkout's scripts against the hashes that belong to the input cache. */
+/**
+ * Compares this checkout's scripts against the hashes that belong to the input cache.
+ * @param ws - The checkout.
+ * @param recordRoot - The record root.
+ * @returns The script record plan.
+ */
 export function planPostImportScripts(ws: Workspace, recordRoot: string): ScriptRecordPlan {
   const previous = recorded(recordRoot)
   const unchanged = new Map<string, string>()
@@ -97,7 +119,11 @@ export function planPostImportScripts(ws: Workspace, recordRoot: string): Script
   return { unchanged, recording, planned }
 }
 
-/** Lists the scripts with no recorded hash, or whose bytes differ from it. */
+/**
+ * Lists the scripts with no recorded hash, or whose bytes differ from it.
+ * @param ws - The checkout.
+ * @returns The script change list.
+ */
 export function changedPostImportScripts(ws: Workspace): readonly ScriptChange[] {
   return planPostImportScripts(ws, ws.root).recording
 }
@@ -109,6 +135,7 @@ export function changedPostImportScripts(ws: Workspace): readonly ScriptChange[]
  * @param ws - The checkout whose record to write.
  * @param plan - The hashes planned before the import (planPostImportScripts).
  * @param fresh - Whether the import wrote a source fresh valid output (freshImport).
+ * @returns The script change list.
  */
 export function commitPostImportScripts(
   ws: Workspace,
@@ -146,6 +173,7 @@ export type PendingReport =
  *
  * @param pending - The scripts left pending (commitPostImportScripts).
  * @param next - What fixes them.
+ * @returns A report of the scripts an import left pending, naming each and the fix.
  */
 export function pendingReport(pending: readonly ScriptChange[], next: string): PendingReport {
   return pending.length === 0

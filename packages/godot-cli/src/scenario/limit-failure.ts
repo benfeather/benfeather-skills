@@ -10,10 +10,18 @@ import { stallMessage } from './stall-message.ts'
 /** A failure as a limit gives it, with what to do about it; the text is the run's own. */
 export type LimitFailure = Omit<Failure, 'text'> & Readonly<{ advice?: string }>
 
-/** Milliseconds as seconds to a tenth: `45 s`, `12.3 s`. */
+/**
+ * Milliseconds as seconds to a tenth: `45 s`, `12.3 s`.
+ * @param ms - The milliseconds.
+ * @returns The text.
+ */
 const secondsOf = (ms: number): string => `${Math.round(ms / 100) / 10} s`
 
-/** A software stall: the second long frame, or the long frames' sum, against its limit. */
+/**
+ * A software stall: the second long frame, or the long frames' sum, against its limit.
+ * @param stall - The stall.
+ * @returns A software stall.
+ */
 function stallFailure(stall: CopyStall): LimitFailure {
   const { hitchMs, countsMs, totalMs } = softwareStallLimits
   const stalled = `${stall.role} stalled drawing in software before its first step`
@@ -36,7 +44,11 @@ function stallFailure(stall: CopyStall): LimitFailure {
       }
 }
 
-/** A copy that timed out: the run's wall time against its budget or timeout. */
+/**
+ * A copy that timed out: the run's wall time against its budget or timeout.
+ * @param run - The run.
+ * @returns A copy that timed out.
+ */
 function timeoutFailure(run: ScenarioRun): LimitFailure | undefined {
   const copy = run.copies?.find((c) => c.timedOut === true)
   if (copy === undefined || run.timeout === undefined) return undefined
@@ -57,6 +69,7 @@ function timeoutFailure(run: ScenarioRun): LimitFailure | undefined {
  * budget or timeout; undefined for a run no limit stopped.
  *
  * @param run - The failed run, with the limits it played under
+ * @returns The failure of a run a limit stopped.
  */
 export function limitFailure(run: ScenarioRun): LimitFailure | undefined {
   return run.stall === undefined ? timeoutFailure(run) : stallFailure(run.stall)

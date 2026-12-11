@@ -11,13 +11,21 @@ import { magickOptions } from './magick.ts'
 /** An image's pixels: width by height RGB triples, row by row from the top left. */
 export type Raster = Readonly<{ width: number; height: number; data: Buffer }>
 
-/** A pixel's luma (0-255) from its sRGB bytes, by Rec. 709's weights, as Godot's get_luminance. */
+/**
+ * A pixel's luma (0-255) from its sRGB bytes, by Rec. 709's weights, as Godot's get_luminance.
+ * @param r - The repositories.
+ * @param g - The green channel.
+ * @param b - The second.
+ * @returns A pixel's luma.
+ */
 export const luma = (r: number, g: number, b: number): number =>
   0.2126 * r + 0.7152 * g + 0.0722 * b
 
 /**
  * The raster a binary PPM (P6, maxval 255) holds.
  *
+ * @param bytes - The bytes.
+ * @returns The raster a binary PPM.
  * @throws ToolError INVALID_IMAGE when the bytes are not one.
  */
 export function readPpm(bytes: Buffer): Raster {
@@ -33,12 +41,22 @@ export function readPpm(bytes: Buffer): Raster {
   return { ...raster, data: Buffer.from(data) }
 }
 
-/** The raster as a binary PPM. */
+/**
+ * The raster as a binary PPM.
+ * @param raster - The raster.
+ * @returns The raster as a binary PPM.
+ */
 export function writePpm(raster: Raster): Buffer {
   return Buffer.concat([Buffer.from(`P6\n${raster.width} ${raster.height}\n255\n`), raster.data])
 }
 
-/** The image's first frame, alpha dropped, as 8-bit sRGB, by way of a PPM in the job's folder. */
+/**
+ * The image's first frame, alpha dropped, as 8-bit sRGB, by way of a PPM in the job's folder.
+ * @param ctx - The operation's context.
+ * @param source - The source.
+ * @returns The image's first frame, alpha dropped, as 8-bit sRGB, by way of a PPM in the job's
+ *   folder.
+ */
 export async function decodeImage(ctx: Context, source: string): Promise<Raster> {
   const ppm = join(jobOf(ctx).directory, `decoded-${process.hrtime.bigint()}.ppm`)
   try {
@@ -64,7 +82,12 @@ export async function decodeImage(ctx: Context, source: string): Promise<Raster>
   }
 }
 
-/** Writes the raster as the image `output` names by its extension (PNG, JPEG, ...). */
+/**
+ * Writes the raster as the image `output` names by its extension (PNG, JPEG, ...).
+ * @param ctx - The operation's context.
+ * @param raster - The raster.
+ * @param output - The output.
+ */
 export async function encodeImage(ctx: Context, raster: Raster, output: string): Promise<void> {
   const ppm = join(jobOf(ctx).directory, `encoded-${process.hrtime.bigint()}.ppm`)
   writeFileSync(ppm, writePpm(raster))

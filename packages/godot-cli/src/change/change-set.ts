@@ -68,7 +68,12 @@ type Listing = {
 
 const short = (commit: string | null) => (commit === null ? 'no commit' : commit.slice(0, 7))
 
-/** The working tree's change from `base`, untracked files included. */
+/**
+ * The working tree's change from `base`, untracked files included.
+ * @param ws - The checkout.
+ * @param base - The base.
+ * @returns The working tree's change from `base`, untracked files included.
+ */
 const fromBase = (ws: Workspace, base: string) => [
   ...worktreeChanges(ws, base),
   ...untrackedChanges(ws),
@@ -77,12 +82,21 @@ const fromBase = (ws: Workspace, base: string) => [
 /** A ref as the user named it, beside the commit it was resolved to once. */
 type Resolved = { readonly name: string; readonly commit: string }
 
-/** A ref resolved to its commit, keeping its name for messages. */
+/**
+ * A ref resolved to its commit, keeping its name for messages.
+ * @param ws - The checkout.
+ * @param name - The name.
+ * @returns A ref resolved to its commit, keeping its name for messages.
+ */
 const resolved = (ws: Workspace, name: string): Resolved => ({ name, commit: commitOf(ws, name) })
 
 /**
  * The commit `ref` and `to` last shared, where `to` left `ref`.
  *
+ * @param ws - The checkout.
+ * @param ref - The git reference.
+ * @param to - Where it ends.
+ * @returns The commit `ref` and `to` last shared, where `to` left `ref`.
  * @throws ToolError INVALID_ARGUMENT when the two share no history (git exits 1 and says nothing),
  *   as `to` never left `ref`; GIT_FAILED with git's words when git can't tell, as in a repository
  *   missing a commit.
@@ -102,6 +116,9 @@ function mergeBase(ws: Workspace, ref: Resolved, to: Resolved): string {
 /**
  * The working tree's change since HEAD left `ref`.
  *
+ * @param ws - The checkout.
+ * @param ref - The git reference.
+ * @returns The working tree's change since HEAD left `ref`.
  * @throws ToolError INVALID_ARGUMENT when HEAD shares no history with `ref`; GIT_FAILED when git
  *   can't find their merge base.
  */
@@ -123,6 +140,10 @@ function sinceListing(ws: Workspace, ref: string): Listing {
 /**
  * What `to` changed since it left `ref`, as git diff ref...to lists it.
  *
+ * @param ws - The checkout.
+ * @param ref - The git reference.
+ * @param to - Where it ends.
+ * @returns What `to` changed since it left `ref`, as git diff ref...to lists it.
  * @throws ToolError INVALID_ARGUMENT when the two share no history, as `to` never left `ref`;
  *   GIT_FAILED when git can't find their merge base.
  */
@@ -140,7 +161,11 @@ function branchListing(ws: Workspace, ref: string, to: string): Listing {
   }
 }
 
-/** A change seen from its other side: additions become deletions, and a rename runs back. */
+/**
+ * A change seen from its other side: additions become deletions, and a rename runs back.
+ * @param change - The change.
+ * @returns A change seen from its other side.
+ */
 const reversed = (change: PathChange): PathChange => ({
   path: change.from ?? change.path,
   difference:
@@ -168,6 +193,9 @@ const stateSaid = (state: State) =>
  * a mark digests what each link points at, which a commit's tree can't give, so every link would
  * read as changed.
  *
+ * @param ws - The checkout.
+ * @param state - The state.
+ * @returns A state compared with a mark, as a mark.
  * @throws ToolError INVALID_ARGUMENT for a commit, naming the states to compare instead.
  */
 function asMark(ws: Workspace, state: State): Mark {
@@ -180,16 +208,32 @@ function asMark(ws: Workspace, state: State): Mark {
   )
 }
 
-/** A state as a side; a commit is resolved, refusing a ref that names none. */
+/**
+ * A state as a side; a commit is resolved, refusing a ref that names none.
+ * @param ws - The checkout.
+ * @param state - The state.
+ * @returns A state as a side.
+ */
 function sideOf(ws: Workspace, state: State): Side {
   if (typeof state === 'object') return { kind: 'mark', mark: state }
   return state === 'worktree' ? { kind: 'worktree' } : { kind: 'tree', commit: commitOf(ws, state) }
 }
 
-/** The commit a tree side holds; none for any other side. */
+/**
+ * The commit a tree side holds; none for any other side.
+ * @param side - The side.
+ * @returns The commit a tree side holds.
+ */
 const treeCommit = (side: Side) => (side.kind === 'tree' ? side.commit : null)
 
-/** The paths between two states: marks by digest, otherwise as git diffs them. */
+/**
+ * The paths between two states: marks by digest, otherwise as git diffs them.
+ * @param ws - The checkout.
+ * @param from - Where it starts.
+ * @param to - Where it ends.
+ * @param sides - The sides.
+ * @returns The paths between two states.
+ */
 function betweenPaths(
   ws: Workspace,
   from: State,
@@ -252,6 +296,9 @@ function listingOf(ws: Workspace, source: ChangeSource): Listing {
  * The change `source` names in the checkout, listed from git. Never every file in place of a
  * change.
  *
+ * @param ws - The checkout.
+ * @param source - The source.
+ * @returns The change `source` names in the checkout, listed from git.
  * @throws ToolError NOT_A_CHECKOUT for a folder git doesn't track (two marks of it compare by
  *   digest alone), INVALID_ARGUMENT for a ref naming no commit or a mark beside a commit,
  *   GIT_FAILED when git fails, and MARK_INCOMPARABLE for a mark whose commit this repository

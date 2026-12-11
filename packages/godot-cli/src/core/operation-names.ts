@@ -15,6 +15,10 @@ const hintedCodes: ReadonlySet<string> = new Set(['INVALID_ARGUMENT', 'UNKNOWN_O
  * `error` with a hint naming the other `names` that end in the same word as `name` (`animation
  * sweep` for `seed sweep`), when it is an argument or unknown-operation error and there are any;
  * else `error` itself.
+ * @param error - The error.
+ * @param name - The name.
+ * @param names - The names.
+ * @returns What it gives.
  */
 export function withNameHint(error: unknown, name: string, names: Iterable<string>): unknown {
   if (!(error instanceof ToolError) || !hintedCodes.has(error.code)) return error

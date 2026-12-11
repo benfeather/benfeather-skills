@@ -7,6 +7,8 @@ import { importCachePaths } from './import-cache-paths.ts'
  * Copies the reusable parts of the import cache at `from` (importCachePaths) into the project at
  * `to`, as reflinks where the filesystem allows, keeping their times and skipping symlinks and the
  * parts `from` lacks.
+ * @param from - Where it starts.
+ * @param to - Where it ends.
  */
 export function copyImportCache(from: string, to: string): void {
   for (const path of [importCachePaths.directory, ...importCachePaths.files]) {

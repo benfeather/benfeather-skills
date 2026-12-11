@@ -31,7 +31,12 @@ const imported =
 const invalidated =
   '[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\nuid="uid://bvo0uao7deu0q"\nvalid=false\n\n[deps]\n\nsource_file="res://icon.png"\n'
 
-/** A checkout with a tracked LFS texture and its .import file; set up unless `setUp` is false. */
+/**
+ * A checkout with a tracked LFS texture and its .import file; set up unless `setUp` is false.
+ * @param icon - The icon.
+ * @param setUp - Whether set up.
+ * @returns A checkout with a tracked LFS texture and its .import file.
+ */
 function checkoutWith(icon: string, setUp = true) {
   const f = fixture(
     {
@@ -48,7 +53,11 @@ function checkoutWith(icon: string, setUp = true) {
   return f
 }
 
-/** Whether the error is setup's refusal, naming godot-cli setup. */
+/**
+ * Whether the error is setup's refusal, naming godot-cli setup.
+ * @param error - The error.
+ * @returns Whether the error is setup's refusal, naming godot-cli setup.
+ */
 const refuses = (error: Result['error']) =>
   error?.code === 'SETUP_REQUIRED' && error.message.includes('godot-cli setup')
 
@@ -105,6 +114,8 @@ it('merge check refuses a worktree setup never imported before it runs the gate 
  * A stand-in Godot import: like Godot, it skips a source whose .import file says valid=false and
  * fails to load it; with FAKE_INVALIDATE set it writes that .import file so, as a pointer's import
  * does, and fails.
+ * @param root - The root folder.
+ * @returns A stand-in Godot import.
  */
 function fakeImporter(root: string): string {
   const path = join(root, '.tmp/godot')
@@ -124,7 +135,11 @@ exit 0
   return path
 }
 
-/** A checkout setup has yet to import, and a context importing it with fakeImporter. */
+/**
+ * A checkout setup has yet to import, and a context importing it with fakeImporter.
+ * @param extra - The extra.
+ * @returns A checkout setup has yet to import, and a context importing it with fakeImporter.
+ */
 function importContext(extra: Readonly<Record<string, string>> = {}) {
   const f = checkoutWith('PNG', false)
   const godot = fakeImporter(f.ws.root)

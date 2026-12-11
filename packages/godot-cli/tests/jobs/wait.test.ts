@@ -115,6 +115,10 @@ it('job wait fails at its timeout naming the job and its state, and returns an o
 /**
  * Waits on `id` with the default timeout on a stepped clock while `end` settles it a minute in, and
  * returns the wait's result and how long it outlived the end.
+ * @param root - The root folder.
+ * @param id - The ID.
+ * @param end - How it ended.
+ * @returns What it gives.
  */
 async function waitThroughEnd(root: string, id: string, end: () => void) {
   cleanup.push(steppedClock())

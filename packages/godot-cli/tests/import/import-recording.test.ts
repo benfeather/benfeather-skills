@@ -12,7 +12,11 @@ import { useFixtures } from '../support/fixtures.ts'
 const fixture = useFixtures()
 
 const folders = new Set(['.godot', '.godot/editor', '.godot/imported'])
-/** Whether a path the copy visits is a file, not one of the folders it walks. */
+/**
+ * Whether a path the copy visits is a file, not one of the folders it walks.
+ * @param path - The path.
+ * @returns Whether a path the copy visits is a file, not one of the folders it walks.
+ */
 const isFile = (path: string): boolean => !folders.has(path)
 
 it("copies the private project's file index back after every other file", () => {

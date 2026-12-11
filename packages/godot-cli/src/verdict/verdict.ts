@@ -7,7 +7,11 @@ import { failureText, tallyOf } from './verdict-text.ts'
 
 export type { Case, Failure, Run, Verdict } from './case.ts'
 
-/** How many counted cases a run reported, the unnamed passes included. */
+/**
+ * How many counted cases a run reported, the unnamed passes included.
+ * @param run - The run.
+ * @returns How many counted cases a run reported, the unnamed passes included.
+ */
 const reported = (run: Run): number =>
   run.cases.filter((c) => c.counted !== false).length + (run.passedUnnamed ?? 0)
 
@@ -70,6 +74,9 @@ export type VerdictData = {
 /**
  * What a result carries of its verdict, in a pass's data and a failure's details alike: its outcome
  * and line, which the job views read, and every case.
+ * @param verdict - The verdict.
+ * @param cases - The cases.
+ * @returns What a result carries of its verdict, in a pass's data and a failure's details alike.
  */
 export function verdictData(verdict: Verdict, cases: readonly Case[]): VerdictData {
   return { verdict: { outcome: verdict.outcome, line: verdict.line }, cases }

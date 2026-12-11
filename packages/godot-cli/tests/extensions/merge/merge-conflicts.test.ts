@@ -15,7 +15,10 @@ afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
 })
 
-/** A branch and its target that each changed game/a.gd their own way. */
+/**
+ * A branch and its target that each changed game/a.gd their own way.
+ * @returns A branch and its target that each changed game/a.gd their own way.
+ */
 function conflicting() {
   const r = repos()
   commit(r.wt, 'game/a.gd', 'extends Node2D\n')

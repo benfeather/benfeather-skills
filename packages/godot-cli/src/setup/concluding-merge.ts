@@ -13,6 +13,8 @@ export const concludingMergeVariable = 'GODOT_CLI_CONCLUDING_MERGE'
 /**
  * Whether the checkout is concluding a merge: git keeps MERGE_HEAD until the merge's commit, and
  * the pre-merge-commit hook sets {@link concludingMergeVariable} for a merge that commits at once.
+ * @param ws - The checkout.
+ * @returns Whether the checkout is concluding a merge.
  */
 export function concludingMerge(ws: Workspace): boolean {
   if (ownEnv()[concludingMergeVariable] === '1') return true

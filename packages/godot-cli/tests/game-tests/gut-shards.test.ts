@@ -53,7 +53,13 @@ afterEach(() => {
   delete ownEnv()['CHECK_TEST_LIMIT']
 })
 
-/** A fixture of `count` passing test files and `extra` ones, sharded at most `shards` ways. */
+/**
+ * A fixture of `count` passing test files and `extra` ones, sharded at most `shards` ways.
+ * @param count - The count.
+ * @param shards - The shards.
+ * @param extra - The extra.
+ * @returns A fixture of `count` passing test files and `extra` ones, sharded at most `shards` ways.
+ */
 function wideRun(count: number, shards: number, extra: Readonly<Record<string, string>> = {}) {
   const files = Object.fromEntries(
     Array.from({ length: count }, (_, i) => [
@@ -159,7 +165,11 @@ inNamespace(
   60_000,
 )
 
-/** How many shards a merged run's `problem` names as stopped, and as never started. */
+/**
+ * How many shards a merged run's `problem` names as stopped, and as never started.
+ * @param problem - The problem.
+ * @returns How many shards a merged run's `problem` names as stopped, and as never started.
+ */
 function shardEnds(problem: string): { stopped: number; unstarted: number } {
   const [failed = '', stopped = ''] = problem.split('; stopped when it failed: ')
   return {
@@ -168,7 +178,11 @@ function shardEnds(problem: string): { stopped: number; unstarted: number } {
   }
 }
 
-/** Merge's failure for a GUT run that reported `error`. */
+/**
+ * Merge's failure for a GUT run that reported `error`.
+ * @param error - The error.
+ * @returns Merge's failure for a GUT run that reported `error`.
+ */
 function mergeFailure(error: unknown): unknown {
   const step: ChildStep = {
     branch: 'agent',
@@ -194,7 +208,12 @@ function mergeFailure(error: unknown): unknown {
   throw new Error('expected merge to fail the run')
 }
 
-/** The gated test files (fake-engine.ts) that have reached their gate, once at least `count` have. */
+/**
+ * The gated test files (fake-engine.ts) that have reached their gate, once at least `count` have.
+ * @param root - The root folder.
+ * @param count - The count.
+ * @returns The gated test files.
+ */
 function gatesReached(root: string, count: number): Promise<string[]> {
   const gates = join(root, '.tmp/gut-gates')
   // The gated files reach their gates as their engines start, which the test's own timeout bounds.

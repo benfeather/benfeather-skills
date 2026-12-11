@@ -203,6 +203,9 @@ it('CLI preserves repeated arrays, literal negative flags, explicit false and sc
  * What the CLI prints for the arguments, which it must exit 0 for. Each spawn passes process.env:
  * Bun.spawn's default is the environment the test process started with, before pools.ts isolated
  * the slot pools.
+ * @param cwd - The folder it runs in.
+ * @param args - The arguments.
+ * @returns What the CLI prints for the arguments, which it must exit 0 for.
  */
 async function cliOutput(cwd: string, args: readonly string[]): Promise<string> {
   const child = Bun.spawn([process.execPath, cliPath, ...args], {

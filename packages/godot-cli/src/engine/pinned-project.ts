@@ -29,7 +29,11 @@ const ephemeral: ReadonlySet<string> = new Set([
   'project.godot',
 ])
 
-/** Whether a private project leaves out the checkout's top-level entry: its own or a tool's. */
+/**
+ * Whether a private project leaves out the checkout's top-level entry: its own or a tool's.
+ * @param entry - The entry.
+ * @returns Whether a private project leaves out the checkout's top-level entry.
+ */
 export function leftOut(entry: string): boolean {
   if (entry === 'godot_cli_tools')
     throw new ToolError('RESERVED_PATH', 'godot_cli_tools is reserved for engine verification.')
@@ -66,7 +70,12 @@ export type Source = Readonly<{
 /** Places one source file at a path in the project. */
 type PlaceFile = (from: string, to: string) => void
 
-/** Each entry of the tree in the repository at `repository`, every folder walked. */
+/**
+ * Each entry of the tree in the repository at `repository`, every folder walked.
+ * @param repository - The repository.
+ * @param tree - The tree.
+ * @returns Each entry of the tree in the repository at `repository`, every folder walked.
+ */
 function entries(repository: string, tree: string) {
   return git(repository, ['ls-tree', '-r', '-z', '--full-tree', tree])
     .split('\0')
@@ -84,6 +93,11 @@ function entries(repository: string, tree: string) {
 /**
  * The submodule at `path` in the checkout at `checkout`, as its gitlink pins it to `commit`.
  *
+ * @param checkout - The checkout.
+ * @param path - The path.
+ * @param commit - The commit.
+ * @returns The submodule at `path` in the checkout at `checkout`, as its gitlink pins it to
+ *   `commit`.
  * @throws ToolError SUBMODULE_MOVED when it isn't checked out at the gitlink's commit,
  *   SUBMODULE_DIRTY when it holds changes or untracked files.
  */
@@ -106,7 +120,13 @@ function submodule(checkout: string, path: string, commit: string): string {
   return root
 }
 
-/** The sources the tree at `tree` gives under `prefix`, each submodule's files among them. */
+/**
+ * The sources the tree at `tree` gives under `prefix`, each submodule's files among them.
+ * @param checkout - The checkout.
+ * @param tree - The tree.
+ * @param prefix - The prefix.
+ * @returns The sources the tree at `tree` gives under `prefix`, each submodule's files among them.
+ */
 function collect(checkout: string, tree: string, prefix: string): Source[] {
   return entries(checkout, tree).flatMap(({ mode, object, path }) => {
     if (prefix === '' && leftOut(path.replace(/\/.*/su, ''))) return []
@@ -120,6 +140,8 @@ function collect(checkout: string, tree: string, prefix: string): Source[] {
  * The imported assets among the sources without their `.import` file: a pinned project holds the
  * tree's files alone, so Godot would import each afresh with default settings, and what loads it
  * would get none of the imports the commit relies on.
+ * @param sources - The sources.
+ * @returns The imported assets among the sources without their `.import` file.
  */
 function missingImports(sources: readonly Source[]): string[] {
   const paths = sources.map((source) => source.path)
@@ -136,6 +158,8 @@ function missingImports(sources: readonly Source[]): string[] {
  * component in turn, through the tree's folders and its other links. Undefined for an absolute
  * target, one that leaves the project, one that reaches nothing the tree holds (an ignored or
  * untracked file of the checkout) or one that loops.
+ * @param sources - The sources.
+ * @returns What it gives.
  */
 function linkResolver(sources: readonly Source[]): (link: Source) => string | undefined {
   const byPath = new Map(sources.map((source) => [source.path, source]))
@@ -148,7 +172,12 @@ function linkResolver(sources: readonly Source[]): (link: Source) => string | un
     ),
   )
   const following = new Set<string>()
-  /** The path `target` reaches from the folder `from` ('' the project's root). */
+  /**
+   * The path `target` reaches from the folder `from` ('' the project's root).
+   * @param from - Where it starts.
+   * @param target - The target.
+   * @returns The path `target` reaches from the folder `from`.
+   */
   function resolve(from: string, target: string): string | undefined {
     if (posix.isAbsolute(target)) return undefined
     let at: readonly string[] | undefined = from === '' ? [] : from.split('/')
@@ -161,7 +190,13 @@ function linkResolver(sources: readonly Source[]): (link: Source) => string | un
     }
     return at.join('/')
   }
-  /** The folder (or, `last`, the file) one component `part` reaches from `at`. */
+  /**
+   * The folder (or, `last`, the file) one component `part` reaches from `at`.
+   * @param at - Where it is.
+   * @param part - The part.
+   * @param last - The last.
+   * @returns The folder.
+   */
   function step(at: readonly string[], part: string, last: boolean): readonly string[] | undefined {
     if (part === '' || part === '.') return at
     if (part === '..') return at.length === 0 ? undefined : at.slice(0, -1)
@@ -170,7 +205,13 @@ function linkResolver(sources: readonly Source[]): (link: Source) => string | un
     if (source?.mode === '120000') return follow(at.join('/'), path, source.from)
     return folders.has(path) || (source !== undefined && last) ? [...at, part] : undefined
   }
-  /** Where the tracked link at `path` in the folder `from`, read from `file`, leads; once a chain. */
+  /**
+   * Where the tracked link at `path` in the folder `from`, read from `file`, leads; once a chain.
+   * @param from - Where it starts.
+   * @param path - The path.
+   * @param file - The file.
+   * @returns Where the tracked link at `path` in the folder `from`, read from `file`, leads.
+   */
   function follow(from: string, path: string, file: string): readonly string[] | undefined {
     if (following.has(path)) return undefined
     following.add(path)
@@ -186,6 +227,8 @@ function linkResolver(sources: readonly Source[]): (link: Source) => string | un
  * The tracked links that would show the project something the tree doesn't hold: an absolute
  * target, one outside the project, one naming no file or folder of the tree (an ignored or
  * untracked file of the checkout), or one that loops.
+ * @param sources - The sources.
+ * @returns The tracked links that would show the project something the tree doesn't hold.
  */
 function strayLinks(sources: readonly Source[]): string[] {
   const resolve = linkResolver(sources)
@@ -200,6 +243,10 @@ function strayLinks(sources: readonly Source[]): string[] {
  * top-level entries a private project leaves out. Checked whole, so merge can refuse them before
  * any check, a reused pass included.
  *
+ * @param checkout - The checkout.
+ * @param tree - The tree.
+ * @returns The sources a pinned project on the tree at `tree` takes from the checkout at
+ *   `checkout`.
  * @throws ToolError IMPORT_FILE_MISSING naming every imported asset committed without its .import
  *   file; LINK_OUTSIDE_TREE naming every tracked link that leaves the tree; SUBMODULE_MOVED or
  *   SUBMODULE_DIRTY for a submodule not as its gitlink pins it.
@@ -226,6 +273,8 @@ export function pinnedSources(checkout: string, tree: string): Source[] {
 /**
  * Places files as reflinks of the checkout's until the filesystem refuses one, then, warned once
  * through `warn`, as links to them.
+ * @param warn - The warn.
+ * @returns The place file.
  */
 function filePlacer(warn: (message: string) => void): PlaceFile {
   let linked = false
@@ -253,6 +302,9 @@ function filePlacer(warn: (message: string) => void): PlaceFile {
  * `warn`), a tracked symbolic link made again as a link. Ignored and untracked files never enter
  * it.
  *
+ * @param project - The project.
+ * @param run - The run.
+ * @param warn - The warn.
  * @returns False, having placed nothing, in a run on the checkout as it stands.
  * @throws ToolError as pinnedSources does.
  */

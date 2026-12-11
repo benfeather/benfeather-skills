@@ -16,7 +16,13 @@ const edit = editing(useFixtures())
 
 const contextOf = (ws: Workspace) => ({ ws, signal: new AbortController().signal, env: {} })
 
-/** What the flags select among the targets (the tests by default) after `change`. */
+/**
+ * What the flags select among the targets (the tests by default) after `change`.
+ * @param change - The change.
+ * @param flags - The flags.
+ * @param among - The among.
+ * @returns What the flags select among the targets.
+ */
 function selected(change: Edit, flags?: ChangeFlags, among = targets.tests) {
   return selectByChange(contextOf(edit(change).ws), flags ?? { changed: true }, among)
 }

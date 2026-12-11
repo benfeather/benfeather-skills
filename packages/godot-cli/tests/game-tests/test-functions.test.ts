@@ -7,7 +7,11 @@ import { useFixtures } from '../support/fixtures.ts'
 
 const setup = useFixtures()
 
-/** A GUT test file declaring `functions`. */
+/**
+ * A GUT test file declaring `functions`.
+ * @param functions - The functions.
+ * @returns A GUT test file declaring `functions`.
+ */
 const testFile = (functions: readonly string[]) =>
   `extends GutTest\n${functions.map((name) => `\nfunc ${name}():\n\tpass\n`).join('')}`
 

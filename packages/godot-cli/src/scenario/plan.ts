@@ -200,7 +200,13 @@ export interface Plan {
   readonly warning?: string
 }
 
-/** The recipe with the run's overrides; an unregistered driver's options after -- replace its own. */
+/**
+ * The recipe with the run's overrides; an unregistered driver's options after -- replace its own.
+ * @param ctx - The operation's context.
+ * @param input - The input.
+ * @param name - The name.
+ * @returns The recipe with the run's overrides.
+ */
 function overridden(ctx: Context, input: ScenarioInput, name: string): Recipe & { adHoc?: true } {
   const recipe = resolveRecipe(ctx, name)
   return {
@@ -220,6 +226,11 @@ function overridden(ctx: Context, input: ScenarioInput, name: string): Recipe & 
  * limit. A recipe that takes shots, run with nowhere to save them, saves them under
  * .tmp/scenarios/. Its shot folder is an output (outputPath): a run planning again once its shots
  * have begun passes overwrite.
+ * @param ctx - The operation's context.
+ * @param input - The input.
+ * @param network - The network.
+ * @param target - The target.
+ * @returns One scenario as it will play.
  */
 export function scenarioPlan(
   ctx: Context,
@@ -254,7 +265,13 @@ export function scenarioPlan(
   }
 }
 
-/** The warning a run of a recipe that takes shots carries when --no-shots plays it without them. */
+/**
+ * The warning a run of a recipe that takes shots carries when --no-shots plays it without them.
+ * @param input - The input.
+ * @param recipe - The recipe.
+ * @param name - The name.
+ * @returns The warning a run of a recipe that takes shots carries when.
+ */
 function lostShots(
   input: ScenarioInput,
   recipe: Pick<RecipeView, 'shots'>,
@@ -266,7 +283,11 @@ function lostShots(
   }
 }
 
-/** The roles of a recipe's copies: the host, and its early peers and client unless alone. */
+/**
+ * The roles of a recipe's copies: the host, and its early peers and client unless alone.
+ * @param recipe - The recipe.
+ * @returns The roles of a recipe's copies.
+ */
 export function copyRoles(recipe: Pick<RecipeView, 'alone' | 'early'>): string[] {
   return [
     'host',
@@ -279,6 +300,8 @@ export function copyRoles(recipe: Pick<RecipeView, 'alone' | 'early'>): string[]
 /**
  * A run's folder and log stem: its name with res:// dropped and each other character a path can't
  * hold as one segment an underscore, so tests/a/check.gd and tests/b/check.gd never share one.
+ * @param name - The name.
+ * @returns A run's folder and log stem.
  */
 export const runStem = (name: string): string =>
   name.replace(/^res:\/\//u, '').replaceAll(/[^\w-]/gu, '_')
@@ -287,6 +310,9 @@ export const runStem = (name: string): string =>
  * The run's own render, else headless for a recipe that takes shots run with --no-shots, else the
  * recipe's, else gpu for a recipe that takes shots or a recording, else headless, or software when
  * it shoots --out.
+ * @param input - The input.
+ * @param plan - The plan.
+ * @returns The run's own render, else headless for a recipe that takes shots run with.
  */
 export function runRender(
   input: Parameters<typeof renderChoice>[0],
@@ -295,7 +321,12 @@ export function runRender(
   return renderChoice(input, plan).render
 }
 
-/** How a run draws, as its result names it: `software for --out`, or `gpu` when pinned. */
+/**
+ * How a run draws, as its result names it: `software for --out`, or `gpu` when pinned.
+ * @param input - The input.
+ * @param plan - The plan.
+ * @returns How a run draws, as its result names it.
+ */
 export function renderLabel(
   input: Parameters<typeof renderChoice>[0],
   plan: Parameters<typeof renderChoice>[1],
@@ -308,6 +339,9 @@ export function renderLabel(
  * The run's render as runRender picks it, with what picked it when the run's options rather than
  * the run or the recipe did: --no-shots, a recording, or --out drawing a recipe that is otherwise
  * headless.
+ * @param input - The input.
+ * @param plan - The plan.
+ * @returns The run's render as runRender picks it.
  */
 export function renderChoice(
   input: {
@@ -326,7 +360,12 @@ export function renderChoice(
   return plan.shots === undefined ? { render: 'headless' } : { render: 'software', why: '--out' }
 }
 
-/** Why a run stopped at its budget failed, and how to bring it under. */
+/**
+ * Why a run stopped at its budget failed, and how to bring it under.
+ * @param name - The name.
+ * @param budget - The budget.
+ * @returns Why a run stopped at its budget failed, and how to bring it under.
+ */
 export function overBudget(name: string, budget: Budget): string {
   const lifted = '--timeout lifts the budget for one run.'
   if (budget === 'shots')

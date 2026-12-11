@@ -41,6 +41,9 @@ export function assertBun(version: string): void {
  * Godot's `--log-file` for an agent's run: its own log file beside `log`, the run's captured
  * output, or else the checkout's state folder. This keeps the run's engine log with its output and
  * prevents Godot's automatic user:// log rotation from replacing earlier logs.
+ * @param ws - The checkout.
+ * @param log - The log file.
+ * @returns Godot's `--log-file` for an agent's run.
  */
 export function engineLogArgs(ws: Workspace, log?: string): string[] {
   const file =
@@ -54,6 +57,8 @@ export function engineLogArgs(ws: Workspace, log?: string): string[] {
  * `command` on a private network of its own, as admittedCommand wraps it inside the run's memory
  * scope (`unshare -r` cannot reach the user bus, so the scope goes outermost).
  *
+ * @param command - The command.
+ * @returns The texts.
  * @throws ToolError ISOLATION_UNAVAILABLE off Linux.
  */
 export function privateCommand(command: readonly string[]): string[] {
@@ -90,6 +95,11 @@ const engineChecks = new Map<string, Promise<void>>()
  * out, fails or prints no version is retried with a longer timeout, then raises the retryable
  * ENGINE_VERSION_UNKNOWN; only a version read below the minimum is ENGINE_VERSION_UNSUPPORTED. A
  * failed check is forgotten, so the next call probes again.
+ * @param ws - The checkout.
+ * @param executable - The executable.
+ * @param options - Its options.
+ * @param timeoutsMs - The timeouts ms.
+ * @returns What it gives.
  */
 export async function checkEngine(
   ws: Workspace,
@@ -118,7 +128,14 @@ export async function checkEngine(
   }
 }
 
-/** The engine's version as `--version` prints it, trying once per timeout. */
+/**
+ * The engine's version as `--version` prints it, trying once per timeout.
+ * @param ws - The checkout.
+ * @param executable - The executable.
+ * @param options - Its options.
+ * @param timeoutsMs - The timeouts ms.
+ * @returns The engine's version as `--version` prints it, trying once per timeout.
+ */
 async function probeVersion(
   ws: Workspace,
   executable: string,
@@ -154,7 +171,11 @@ type ProbeAttempt = {
   readonly output: string
 }
 
-/** How a failed probe's last try ended, in words. */
+/**
+ * How a failed probe's last try ended, in words.
+ * @param last - The last.
+ * @returns How a failed probe's last try ended, in words.
+ */
 function probeOutcome(last: ProbeAttempt): string {
   if (last.timedOut) return `timed out after ${last.timeoutMs} ms`
   return last.exitCode === 0 ? 'printed no version' : `exited ${last.exitCode}`
@@ -169,7 +190,10 @@ export type EngineOptions = Omit<ProcessOptions, 'cwd' | 'memory' | 'signal'>
  * engine.headlessClaimGB headless or its whole limit drawn, and capped by it. Its timeout starts
  * once it is admitted, and its result's slotWaitMs is every admission wait before it.
  *
+ * @param ctx - The operation's context.
+ * @param args - The arguments.
  * @param options - How to run it; `env` replaces the context's under the engine's own variables.
+ * @returns The process result.
  */
 export async function engine(
   ctx: AdmissionContext,

@@ -23,7 +23,10 @@ export interface GateOptions {
   readonly fresh?: boolean
 }
 
-/** The project's steps as a pass key holds them: a step added or retargeted judges anew. */
+/**
+ * The project's steps as a pass key holds them: a step added or retargeted judges anew.
+ * @returns The project's steps as a pass key holds them.
+ */
 const projectSteps = () => verifySteps().map(({ name, when }) => ({ name, when }))
 
 // A full gate (every file, every step, no scenario) checks all any narrower gate checks.
@@ -37,7 +40,12 @@ const fullGate = () => ({
   steps: projectSteps(),
 })
 
-/** The gate's options that pick its steps: the files named, the changed set's base, and the rest. */
+/**
+ * The gate's options that pick its steps: the files named, the changed set's base, and the rest.
+ * @param ws - The checkout.
+ * @param input - The input.
+ * @returns The gate's options that pick its steps.
+ */
 function gateOptions(ws: Workspace, input: GateOptions) {
   const commit = input.staged && ws.gitRoot !== null ? changeSet(ws, { kind: 'staged' }) : undefined
   const head = input.changed || input.staged ? (gitTree(ws, ['rev-parse', 'HEAD']) ?? null) : null
@@ -56,6 +64,10 @@ function gateOptions(ws: Workspace, input: GateOptions) {
 /**
  * The gate's reuse: the earlier pass on this tree (its own options', or a full gate's, which covers
  * any gate that plays no scenario), unless `fresh`, and `keep` to record this run's pass.
+ * @param ctx - The operation's context.
+ * @param input - The input.
+ * @param snapshot - The snapshot.
+ * @returns The gate's reuse.
  */
 export function gateReuse(
   ctx: Context,
@@ -82,6 +94,8 @@ export function gateReuse(
 /**
  * A gate that returns an earlier pass on this tree: it ran no step, and its verdict says so and why
  * (nothing ran, standing on that pass).
+ * @param earlier - The earlier.
+ * @returns A gate that returns an earlier pass on this tree.
  */
 export function reusedPass(earlier: EarlierPass): VerdictData & {
   reused: EarlierPass
@@ -91,7 +105,11 @@ export function reusedPass(earlier: EarlierPass): VerdictData & {
   return { ...verdictData(verdictOf(run), run.cases), reused: earlier, steps: [] }
 }
 
-/** What verify prints: the earlier pass it reused, or each step, then the verdict's line. */
+/**
+ * What verify prints: the earlier pass it reused, or each step, then the verdict's line.
+ * @param data - The data.
+ * @returns What verify prints.
+ */
 export function gateText(data: unknown): string {
   const { reused } = data as { reused?: EarlierPass }
   if (reused)

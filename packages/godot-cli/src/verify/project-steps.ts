@@ -13,6 +13,9 @@ import { type VerifyStep, verifySteps } from './verify-steps.ts'
 /**
  * The project steps this verify runs: every one, unless files are named or a commit is staged, when
  * only those whose `when` matches one of those paths (the commit's, commitPaths).
+ * @param ws - The checkout.
+ * @param input - The input.
+ * @returns The project steps this verify runs.
  */
 export function pickedSteps(
   ws: Workspace,
@@ -27,7 +30,12 @@ export function pickedSteps(
   })
 }
 
-/** Runs the given project steps in order, each failing on a throw or an unsuccessful process. */
+/**
+ * Runs the given project steps in order, each failing on a throw or an unsuccessful process.
+ * @param ctx - The operation's context.
+ * @param step - The step.
+ * @param picked - What was picked.
+ */
 export async function projectSteps(
   ctx: Context,
   step: StepRunner,

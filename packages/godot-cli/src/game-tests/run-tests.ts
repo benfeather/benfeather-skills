@@ -15,6 +15,11 @@ import { selectTests } from './select.ts'
  * Runs the named tests, or every one, through GUT; a selection by change narrows every one to those
  * it names, `pick.testFunction` to those declaring a function whose name contains it, and the
  * result's note says how many ran and why.
+ * @param ctx - The operation's context.
+ * @param names - The names.
+ * @param selection - The selection.
+ * @param pick - The pick.
+ * @returns What it gives.
  */
 export async function runTests(
   ctx: Context,
@@ -57,7 +62,12 @@ export async function runTests(
   return { ...verdictData(verdict, []), note }
 }
 
-/** The caps a play of `count` tests runs under: the whole run's seconds, and each test function's. */
+/**
+ * The caps a play of `count` tests runs under: the whole run's seconds, and each test function's.
+ * @param ctx - The operation's context.
+ * @param count - The count.
+ * @returns The caps a play of `count` tests runs under.
+ */
 export const playCaps = (ctx: Context, count: number): { limit: number; testBudget: number } => ({
   limit: testLimit(count, ctx.env),
   testBudget: config(ctx.ws).tests.testBudget,

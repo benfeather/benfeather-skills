@@ -2,7 +2,11 @@ import { spawn } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-/** A global class cache listing each [class, path]. */
+/**
+ * A global class cache listing each [class, path].
+ * @param classes - The classes.
+ * @returns A global class cache listing each [class, path].
+ */
 export function cache(classes: readonly (readonly [string, string])[]): string {
   return `list=[${classes
     .map(
@@ -67,7 +71,13 @@ const gutBranch = `  *gut_cmdln.gd)
     exit $code ;;
 `
 
-/** A Bun script taking `mb` MB resident 32 MB at a time, `everyMs` apart, then holding it for 1 s. */
+/**
+ * A Bun script taking `mb` MB resident 32 MB at a time, `everyMs` apart, then holding it for 1 s.
+ * @param mb - The megabytes.
+ * @param everyMs - The every ms.
+ * @returns A Bun script taking `mb` MB resident 32 MB at a time, `everyMs` apart, then holding it
+ *   for 1 s.
+ */
 const holdMemory = (mb: number, everyMs: number) =>
   `const held = []; for (let i = 0; i < ${mb / 32}; i++) { held.push(Buffer.alloc(32 * 2 ** 20, 1)); await Bun.sleep(${everyMs}) } await Bun.sleep(1000); console.log('held', held.length * 32, 'MB')`
 
@@ -135,6 +145,8 @@ const reimportBranch = `    (cd "$project" && find -L . -name '*.import' -not -p
  * watchdog's poll, so the watchdog, not a systemd scope, stops it past 1 GB; any other of
  * godot-cli's runners (res://godot_cli_tools/) whose job names hangs_on_error logs a SCRIPT ERROR
  * and never exits, as a -s runner whose function it aborted never reaches quit().
+ * @param root - The root folder.
+ * @returns The text.
  */
 export function fakeEngine(root: string): string {
   const path = join(root, '.tmp/godot')
@@ -197,7 +209,11 @@ esac
   return path
 }
 
-/** A process whose command line reads as an editor open on root; returns its stop. */
+/**
+ * A process whose command line reads as an editor open on root; returns its stop.
+ * @param root - The root folder.
+ * @returns A process whose command line reads as an editor open on root.
+ */
 export async function fakeEditor(root: string): Promise<() => void> {
   const editor = spawn('sh', ['-c', 'sleep 30; true', 'godot', '--editor', '--path', root], {
     argv0: 'godot',
@@ -215,6 +231,9 @@ export async function fakeEditor(root: string): Promise<() => void> {
  * The stand-in engine behind a wrapper that logs each GUT run's arguments to gut.log beside it;
  * given FAKE_ENGINE_WRITES, a GUT run leaves that file behind, and given FAKE_ENGINE_FAILS, it
  * fails without a verdict. Returns its path and the runs logged so far.
+ * @param root - The root folder.
+ * @returns The stand-in engine behind a wrapper that logs each GUT run's arguments to gut.log
+ *   beside it.
  */
 export function loggedEngine(root: string): { path: string; gutRuns: () => string[] } {
   const engine = fakeEngine(root)

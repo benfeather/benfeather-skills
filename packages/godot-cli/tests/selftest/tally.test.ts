@@ -15,7 +15,12 @@ const failed = {
   error: { code: 'ENGINE_ERROR', message: 'boom', details: null, retryable: false },
 }
 
-/** A tally whose commands print `stdout` (as their last line, after any progress) and `stderr`. */
+/**
+ * A tally whose commands print `stdout` (as their last line, after any progress) and `stderr`.
+ * @param stdout - The stdout.
+ * @param stderr - The stderr.
+ * @returns A tally whose commands print `stdout`.
+ */
 function tallyOf(stdout: unknown, stderr = ''): Tally {
   const line = typeof stdout === 'string' ? stdout : JSON.stringify(stdout)
   return new Tally('/fixture', (_, args) => ({

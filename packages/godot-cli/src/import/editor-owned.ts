@@ -17,7 +17,10 @@ import {
 } from './post-import-scripts.ts'
 import type { ImportDrift } from './state.ts'
 
-/** Fails EDITOR_IMPORT_PENDING, naming them, for .import files whose imported files are missing. */
+/**
+ * Fails EDITOR_IMPORT_PENDING, naming them, for .import files whose imported files are missing.
+ * @param ctx - The operation's context.
+ */
 function assertEditorImports(ctx: Context): void {
   const missing = files(ctx.ws)
     .filter((path) => path.endsWith('.import'))
@@ -41,6 +44,7 @@ function assertEditorImports(ctx: Context): void {
  * editor hasn't imported yet. Null when no editor is open.
  *
  * @param ctx - The import's context.
+ * @returns The import with an editor open.
  */
 export function importInEditor(ctx: Context): object | null {
   if (editorPids(ctx.ws).length === 0) return null
@@ -56,12 +60,21 @@ export function importInEditor(ctx: Context): object | null {
 // How many of a list's names a message spells out.
 const namesInMessage = 5
 
-/** The first few names of a list, for a message. */
+/**
+ * The first few names of a list, for a message.
+ * @param names - The names.
+ * @returns The first few names of a list, for a message.
+ */
 export function firstNames(names: readonly string[]): string {
   return `${names.slice(0, namesInMessage).join(', ')}${names.length > namesInMessage ? ', ...' : ''}`
 }
 
-/** Fails STALE_IMPORTS for known post-import script drift while the editor owns the cache. */
+/**
+ * Fails STALE_IMPORTS for known post-import script drift while the editor owns the cache.
+ * @param importDrift - The import drift.
+ * @param importDrift.assets - The assets.
+ * @param importDrift.scripts - The scripts.
+ */
 export function refuseStalePostImportScripts({
   assets,
   scripts,
@@ -79,6 +92,8 @@ export function refuseStalePostImportScripts({
 /**
  * With an editor open, fails STALE_CLASS_CACHE or STALE_IMPORTS for the stale cache it owns, naming
  * the fix. Returns when no editor is open.
+ * @param ws - The checkout.
+ * @param drift - The drift.
  */
 export function refuseEditorOwnedCache(ws: Workspace, drift: ImportDrift): void {
   if (editorPids(ws).length === 0) return

@@ -12,7 +12,11 @@ afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
 })
 
-/** A pre-commit hook in the repository that logs each run; returns the log's path. */
+/**
+ * A pre-commit hook in the repository that logs each run; returns the log's path.
+ * @param r - The repositories.
+ * @returns A pre-commit hook in the repository that logs each run.
+ */
 function gateLog(r: ReturnType<typeof repos>): string {
   const gated = join(r.f.dir, 'gate.log')
   const hook = join(r.root, '.git/hooks/pre-commit')

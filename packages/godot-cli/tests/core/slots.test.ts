@@ -17,6 +17,8 @@ await loadOperations()
 /**
  * doctor's result on `root`, with GODOT naming a stub there that answers --version, as doctor fails
  * without a Godot.
+ * @param root - The root folder.
+ * @returns What it gives.
  */
 async function doctorOn(root: string): ReturnType<typeof execute> {
   const godot = join(root, '.tmp/godot')
@@ -43,7 +45,10 @@ afterEach(() => {
   project.close()
 })
 
-/** Resolves once `ready` holds, polling, or fails after five seconds, which a busy machine may need. */
+/**
+ * Resolves once `ready` holds, polling, or fails after five seconds, which a busy machine may need.
+ * @param ready - Whether it is ready.
+ */
 async function until(ready: () => boolean): Promise<void> {
   for (let i = 0; i < 500 && !ready(); i++) await Bun.sleep(10)
   expect(ready()).toBe(true)
@@ -52,6 +57,10 @@ async function until(ready: () => boolean): Promise<void> {
 /**
  * Holds `slots` engine slots in the project as `operation`, inside `env`'s admission if it names
  * one.
+ * @param slots - The slots.
+ * @param operation - The operation.
+ * @param env - The environment it runs under.
+ * @returns What it gives.
  */
 const take = (
   slots: number,

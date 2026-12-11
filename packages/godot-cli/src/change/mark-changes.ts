@@ -9,6 +9,10 @@ import { entryOf, type EntryKind, type PathChange } from './path-change.ts'
 /**
  * The paths commits changed between the marks' heads, by path.
  *
+ * @param ws - The checkout.
+ * @param from - Where it starts.
+ * @param to - Where it ends.
+ * @returns The paths commits changed between the marks' heads, by path.
  * @throws ToolError MARK_INCOMPARABLE when git has no history joining them.
  */
 function committedChanges(ws: Workspace, from: Mark, to: Mark): Map<string, PathChange> {
@@ -27,7 +31,13 @@ function committedChanges(ws: Workspace, from: Mark, to: Mark): Map<string, Path
   return new Map(diff.map((change) => [change.path, change]))
 }
 
-/** What `head`'s tree holds at each of `paths`, by path; none without a head. */
+/**
+ * What `head`'s tree holds at each of `paths`, by path; none without a head.
+ * @param ws - The checkout.
+ * @param head - The head.
+ * @param paths - The paths.
+ * @returns What `head`'s tree holds at each of `paths`, by path.
+ */
 function treeKinds(ws: Workspace, head: string | null, paths: readonly string[]) {
   const kinds = new Map<string, EntryKind | undefined>()
   if (head === null || paths.length === 0) return kinds
@@ -38,7 +48,13 @@ function treeKinds(ws: Workspace, head: string | null, paths: readonly string[])
   return kinds
 }
 
-/** A change from its two sides' entries; none when neither side holds the path. */
+/**
+ * A change from its two sides' entries; none when neither side holds the path.
+ * @param path - The path.
+ * @param before - The state before.
+ * @param after - The state after.
+ * @returns A change from its two sides' entries.
+ */
 function changeOf(path: string, before?: EntryKind, after?: EntryKind): PathChange[] {
   if (before === undefined && after === undefined) return []
   const difference = before === undefined ? 'added' : after === undefined ? 'deleted' : 'modified'
@@ -49,6 +65,10 @@ function changeOf(path: string, before?: EntryKind, after?: EntryKind): PathChan
  * The paths that differ between marks `from` and `to`: each whose digest differs, and each a commit
  * between their heads changed. A move is a deletion and an addition.
  *
+ * @param ws - The checkout.
+ * @param from - Where it starts.
+ * @param to - Where it ends.
+ * @returns The paths that differ between marks `from` and `to`.
  * @throws ToolError MARK_INCOMPARABLE when the heads can't be compared.
  */
 export function markChanges(ws: Workspace, from: Mark, to: Mark): PathChange[] {

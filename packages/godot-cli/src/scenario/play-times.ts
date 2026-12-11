@@ -54,11 +54,19 @@ const recentPlays = 20
 const trimBytes = 1_000_000
 const keptLines = 4000
 
-/** The history's file, in the main checkout's state, shared by its worktrees. */
+/**
+ * The history's file, in the main checkout's state, shared by its worktrees.
+ * @param ws - The checkout.
+ * @returns The history's file, in the main checkout's state, shared by its worktrees.
+ */
 export const playTimesFile = (ws: Pick<Workspace, 'mainRoot'>): string =>
   join(ws.mainRoot, '.tmp/godot-cli/scenario-times.jsonl')
 
-/** Appends one play to the history, trimming it once it grows past its size. */
+/**
+ * Appends one play to the history, trimming it once it grows past its size.
+ * @param ws - The checkout.
+ * @param play - The play.
+ */
 export async function recordPlayTime(
   ws: Pick<Workspace, 'mainRoot'>,
   play: PlayTime,
@@ -66,7 +74,11 @@ export async function recordPlayTime(
   await appendHistory(playTimesFile(ws), [JSON.stringify(play)], { trimBytes, keptLines })
 }
 
-/** A history line's play, or undefined for a torn or foreign line. */
+/**
+ * A history line's play, or undefined for a torn or foreign line.
+ * @param line - The line.
+ * @returns A history line's play, or undefined for a torn or foreign line.
+ */
 function parsePlay(line: string): PlayTime | undefined {
   try {
     return playSchema.safeParse(JSON.parse(line)).data
@@ -78,6 +90,8 @@ function parsePlay(line: string): PlayTime | undefined {
 /**
  * The most one process held over the plays that measured it, a limit's worth being the number
  * memoryGB is set by, and the limit the latest of them ran under.
+ * @param plays - The plays.
+ * @returns The most one process held over the plays that measured it.
  */
 function peakOf(
   plays: readonly PlayTime[],
@@ -103,6 +117,9 @@ export type PlayCosts = ReadonlyMap<string, ReadonlyMap<string, PlayCost>>
 /**
  * Each scenario's cost over its recent plays, passed or not, from the history, apart for each way
  * it drew: a headless play costs a fraction of a drawn one.
+ * @param ws - The checkout.
+ * @returns Each scenario's cost over its recent plays, passed or not, from the history, apart for
+ *   each way it drew.
  */
 export function playCosts(ws: Pick<Workspace, 'mainRoot'>): PlayCosts {
   const file = playTimesFile(ws)
@@ -136,6 +153,10 @@ export function playCosts(ws: Pick<Workspace, 'mainRoot'>): PlayCosts {
  * The most one process of `name` held over its recent plays, for each way it drew that measured
  * one, a mixed play's headless clients counting as headless: each copy of its next run claims its
  * own way's of the machine's engine memory with headroom.
+ * @param ws - The checkout.
+ * @param name - The name.
+ * @returns The most one process of `name` held over its recent plays, for each way it drew that
+ *   measured one.
  */
 export function recentPeaks(
   ws: Pick<Workspace, 'mainRoot'>,
@@ -150,7 +171,13 @@ export function recentPeaks(
   return peaks
 }
 
-/** What a registered recipe costs to play as it draws when the run doesn't say otherwise. */
+/**
+ * What a registered recipe costs to play as it draws when the run doesn't say otherwise.
+ * @param costs - The costs.
+ * @param name - The name.
+ * @param recipe - The recipe.
+ * @returns What a registered recipe costs to play as it draws when the run doesn't say otherwise.
+ */
 export function recipeCost(
   costs: PlayCosts,
   name: string,
@@ -162,6 +189,8 @@ export function recipeCost(
 /**
  * A cost as scenario list and affected show it: `~63 s gpu (median of 16), peak 5.9 GB of 6`, its
  * peak the most one process held.
+ * @param cost - The cost.
+ * @returns A cost as scenario list and affected show it.
  */
 export function costText(cost: PlayCost): string {
   const time = `~${String(cost.seconds)} s ${cost.render} (median of ${String(cost.plays)})`

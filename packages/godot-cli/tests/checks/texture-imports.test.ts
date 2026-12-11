@@ -16,7 +16,14 @@ const credits = JSON.stringify({
     items: { Kit: { files: ['res://kit/'], licence: 'CC0 1.0', origin: 'made' } },
   },
 })
-/** A texture's .import as a headless import writes it, or as the editor rewrites it. */
+/**
+ * A texture's .import as a headless import writes it, or as the editor rewrites it.
+ * @param path - The path.
+ * @param options - Its options.
+ * @param options.waiting - The waiting.
+ * @param options.extracted - The extracted.
+ * @returns A texture's .import as a headless import writes it, or as the editor rewrites it.
+ */
 function textureImport(path: string, { waiting = true, extracted = false } = {}): string {
   return [
     '[remap]',
@@ -39,7 +46,11 @@ function textureImport(path: string, { waiting = true, extracted = false } = {})
     '',
   ].join('\n')
 }
-/** A binary glTF holding only its JSON chunk. */
+/**
+ * A binary glTF holding only its JSON chunk.
+ * @param json - The json.
+ * @returns A binary glTF holding only its JSON chunk.
+ */
 function glb(json: unknown): Buffer {
   const text = Buffer.from(JSON.stringify(json))
   const chunk = Buffer.concat([text, Buffer.alloc((-text.length % 4) & 3, 0x20)])

@@ -31,7 +31,11 @@ export type RunLines = Readonly<{
   linesCut: number
 }>
 
-/** Whether each line is the engine's boilerplate; a continuation goes with the line it extends. */
+/**
+ * Whether each line is the engine's boilerplate; a continuation goes with the line it extends.
+ * @param all - Every one.
+ * @returns Whether each line is the engine's boilerplate.
+ */
 function boilerplateFlags(all: readonly string[]): boolean[] {
   let previous = false
   return all.map((line) => {
@@ -61,6 +65,7 @@ export function runLines(text: string, grep?: RegExp): RunLines {
  *
  * @param shown - The lines runLines kept
  * @param grep - The pattern they matched, if any, which the empty case names
+ * @returns The text.
  */
 export function runLinesText(shown: RunLines, grep?: string): string {
   if (shown.lines.length === 0)
@@ -69,7 +74,11 @@ export function runLinesText(shown: RunLines, grep?: string): string {
   return [...shown.lines, ...cut].join('\n')
 }
 
-/** `pattern` as the regular expression a grep matches lines with, or undefined if it isn't one. */
+/**
+ * `pattern` as the regular expression a grep matches lines with, or undefined if it isn't one.
+ * @param pattern - The pattern.
+ * @returns The reg exp, or none.
+ */
 export function grepPattern(pattern: string): RegExp | undefined {
   try {
     return new RegExp(pattern, 'u')
@@ -84,13 +93,23 @@ export function grepPattern(pattern: string): RegExp | undefined {
  */
 const END_BYTES = 4 * 2 ** 20
 
-/** `length` bytes of the file open as `fd` from `position`, as text. */
+/**
+ * `length` bytes of the file open as `fd` from `position`, as text.
+ * @param fd - The file descriptor.
+ * @param position - The position.
+ * @param length - The length.
+ * @returns The text.
+ */
 function readAt(fd: number, position: number, length: number): string {
   const buffer = Buffer.alloc(length)
   return buffer.toString('utf8', 0, readSync(fd, buffer, 0, length, position))
 }
 
-/** A log's start and end, cut at whole lines, around a line saying what was left out. */
+/**
+ * A log's start and end, cut at whole lines, around a line saying what was left out.
+ * @param log - The log file.
+ * @returns A log's start and end, cut at whole lines, around a line saying what was left out.
+ */
 function logEnds(log: string): string | undefined {
   const fd = openSync(log, 'r')
   try {
@@ -112,6 +131,7 @@ function logEnds(log: string): string | undefined {
  * end when it is too big to read back whole.
  *
  * @param result - The finished run
+ * @returns An engine run's output, as runLines and its verdict read it.
  */
 export function engineRunLog(result: ProcessResult): string {
   let ends: string | undefined

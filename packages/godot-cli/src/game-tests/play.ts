@@ -11,7 +11,11 @@ import { scratchWritten } from './scratch.ts'
 import { planShards } from './shard-plan.ts'
 import { chosenTests } from './test-functions.ts'
 
-/** Keeps each file's seconds from the shards that ran whole, for the next run's balance. */
+/**
+ * Keeps each file's seconds from the shards that ran whole, for the next run's balance.
+ * @param ctx - The operation's context.
+ * @param gut - GUT's run.
+ */
 async function recordTimes(ctx: Context, gut: Readonly<GutRun>): Promise<void> {
   if (gut.problem === undefined) await recordGutTimes(ctx.ws, gut.results)
 }
@@ -24,6 +28,12 @@ async function recordTimes(ctx: Context, gut: Readonly<GutRun>): Promise<void> {
  * (those whose names contain it). A test may write scratch under res://.tmp/, which stays in the
  * job (testScratch), a folder of its own for each shard.
  *
+ * @param ctx - The operation's context.
+ * @param picked - What was picked.
+ * @param options - Its options.
+ * @param options.note - The note.
+ * @param options.grep - The grep.
+ * @param options.testFunction - The test function.
  * @returns The run's verdict and cases (verdictData), its log and report, beside how it ran.
  * @throws ToolError NO_TESTS when no test declares `testFunction`, naming those they declare;
  *   TESTS_FAILED naming each failed test, or GUT's and the engine's own: a shard's rejected launch

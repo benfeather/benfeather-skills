@@ -21,7 +21,12 @@ function load(ctx: Context, image: string): Promise<Raster> {
   return decodeImage(ctx, imageArgument(ctx, image).source)
 }
 
-/** The regions given, the whole image when none, each resolved against the raster's size. */
+/**
+ * The regions given, the whole image when none, each resolved against the raster's size.
+ * @param regions - The regions.
+ * @param raster - The raster.
+ * @returns The regions given, the whole image when none, each resolved against the raster's size.
+ */
 function boxes(regions: readonly string[], raster: Raster) {
   const named: readonly Region[] = regions.length === 0 ? [wholeImage] : parseRegions(regions)
   return named.map((region) => ({

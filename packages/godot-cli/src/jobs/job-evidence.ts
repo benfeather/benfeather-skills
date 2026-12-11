@@ -87,7 +87,13 @@ function pinFailure(id: string, error: unknown): PinFailure {
     : { id, code: 'EVIDENCE_ERROR', message: String(error) }
 }
 
-/** One job's artifacts copied into `directory` after `pinned` others; it fails whole or not at all. */
+/**
+ * One job's artifacts copied into `directory` after `pinned` others; it fails whole or not at all.
+ * @param ws - The checkout.
+ * @param id - The ID.
+ * @param at - Where it is.
+ * @returns One job's artifacts copied into `directory` after `pinned` others.
+ */
 function pinJob(
   ws: Workspace,
   id: string,
@@ -112,6 +118,10 @@ function pinJob(
 /**
  * Pin each job that passed on unchanged sources with its artifacts intact into one evidence folder,
  * and name each other job with why it was left out; a job is pinned whole or not at all.
+ * @param ws - The checkout.
+ * @param jobIds - The job ids.
+ * @param options - Its options.
+ * @returns The pin report.
  */
 export function pinPassed(
   ws: Workspace,
@@ -147,7 +157,13 @@ export function pinPassed(
   return { manifest, pinned: jobs.map((job) => job.id), failed }
 }
 
-/** Pin every job or none: the first job left out fails it, with nothing kept. */
+/**
+ * Pin every job or none: the first job left out fails it, with nothing kept.
+ * @param ws - The checkout.
+ * @param jobIds - The job ids.
+ * @param options - Its options.
+ * @returns The text.
+ */
 export function pinEvidence(
   ws: Workspace,
   jobIds: readonly string[],
@@ -168,6 +184,8 @@ const failureSchema = z.object({ error: z.object({ code: z.string(), message: z.
 /**
  * What a failed job failed on, for a reader of the evidence citing it: its verdict's line without
  * the cases that passed, else its error's code and first line.
+ * @param job - The job.
+ * @returns What a failed job failed on, for a reader of the evidence citing it.
  */
 export function failedChecks(job: Readonly<JobRecord>): string {
   const result = job.result as ResultView | null

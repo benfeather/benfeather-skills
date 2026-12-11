@@ -14,11 +14,19 @@ import { namesFix, refusal } from '../support/refusals.ts'
 
 const make = useFixtures()
 
-/** A checkout holding a tracked image, a folder of shots and an evidence copy. */
+/**
+ * A checkout holding a tracked image, a folder of shots and an evidence copy.
+ * @returns A checkout holding a tracked image, a folder of shots and an evidence copy.
+ */
 const project = () =>
   make({ 'art/a.png': '', 'shots/a.png': '', '.tmp/evidence/a.png': '', 'notes.md': '' })
 
-/** The refusal of `request` in a fresh project. */
+/**
+ * The refusal of `request` in a fresh project.
+ * @param request - The request.
+ * @param prepare - The prepare.
+ * @returns The refusal of `request` in a fresh project.
+ */
 function refused(request: Partial<OutputRequest>, prepare?: (root: string) => void): string {
   const { ws } = project()
   prepare?.(ws.root)

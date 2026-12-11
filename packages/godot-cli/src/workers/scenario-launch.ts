@@ -25,6 +25,11 @@ export type { RunMemory } from './run-memory.ts'
  * run's turn holds it, so a drawn copy inherits it): the job's side of a run. Its seconds are the
  * play's wall time, after those waits; its render, the mode it was granted.
  *
+ * @param ctx - The operation's context.
+ * @param work - The work.
+ * @param file - The file.
+ * @param label - The label.
+ * @returns What it gives.
  * @throws ToolError MEMORY_OVER_BUDGET for copies that together claim more than the whole budget.
  */
 export async function launchWork(

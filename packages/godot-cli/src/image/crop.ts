@@ -32,7 +32,13 @@ function captionFont(font: string | null): string {
   return font
 }
 
-/** The magick arguments that cut, scale and caption one tile from `source` into `target`. */
+/**
+ * The magick arguments that cut, scale and caption one tile from `source` into `target`.
+ * @param tile - The tile.
+ * @param font - The font.
+ * @param target - The target.
+ * @returns The magick arguments that cut, scale and caption one tile from `source` into `target`.
+ */
 export function tileCommand(
   tile: Readonly<{ source: string; box: Box | null; scale: Scale; caption: string }>,
   font: string | null,
@@ -82,7 +88,12 @@ export type CropInput = Readonly<{
   quality: number
 }>
 
-/** Writes each image's tile into the job's folder, in order. */
+/**
+ * Writes each image's tile into the job's folder, in order.
+ * @param ctx - The operation's context.
+ * @param input - The input.
+ * @returns What it gives.
+ */
 async function writeTiles(
   ctx: Context,
   input: CropInput,

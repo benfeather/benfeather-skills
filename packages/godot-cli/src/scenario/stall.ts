@@ -13,7 +13,12 @@ const step = /^Scenario: (?:(?:PASS|FAIL) |(?!a hitch of ).*, at \d+(?:\.\d+)? s
  */
 export type Stall = Readonly<{ kind: 'frame' | 'sum'; ms: number; at?: number }>
 
-/** A hitch line's frame time in ms and the driver's time of it, or undefined for another line. */
+/**
+ * A hitch line's frame time in ms and the driver's time of it, or undefined for another line.
+ * @param line - The line.
+ * @returns A hitch line's frame time in ms and the driver's time of it, or undefined for another
+ *   line.
+ */
 function hitchOf(line: string): { ms: number; at?: number } | undefined {
   const found = hitch.exec(line)
   if (found === null) return undefined
@@ -25,13 +30,25 @@ function hitchOf(line: string): { ms: number; at?: number } | undefined {
 /** The hitches so far: the sum of those that count toward it, and how many were over hitchMs. */
 type Tally = Readonly<{ total: number; long: number }>
 
-/** `tally` with a hitch of `ms` added. */
+/**
+ * `tally` with a hitch of `ms` added.
+ * @param tally - The tally.
+ * @param tally.total - The total.
+ * @param tally.long - The long.
+ * @param ms - The milliseconds.
+ * @returns The tally.
+ */
 const counted = ({ total, long }: Tally, ms: number): Tally => ({
   total: ms >= softwareStallLimits.countsMs ? total + ms : total,
   long: ms > softwareStallLimits.hitchMs ? long + 1 : long,
 })
 
-/** The stall `tally` shows at the hitch `found`, if it broke a limit. */
+/**
+ * The stall `tally` shows at the hitch `found`, if it broke a limit.
+ * @param tally - The tally.
+ * @param found - What was found.
+ * @returns The stall `tally` shows at the hitch `found`, if it broke a limit.
+ */
 function brokenBy(tally: Tally, found: Readonly<{ ms: number; at?: number }>): Stall | undefined {
   if (tally.long > 1) return { kind: 'frame', ...found }
   return tally.total > softwareStallLimits.totalMs
@@ -44,6 +61,8 @@ function brokenBy(tally: Tally, found: Readonly<{ ms: number; at?: number }>): S
  * (softwareStallLimits): a second hitch over hitchMs, or hitches of countsMs or more summing over
  * totalMs. Null once a step comes first, as no later hitch counts; undefined while there is
  * neither.
+ * @param log - The log file.
+ * @returns The stall a software-drawn copy's log shows before the scenario's first step.
  */
 export function softwareStall(log: string): Stall | null | undefined {
   let tally = { total: 0, long: 0 }

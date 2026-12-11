@@ -146,7 +146,12 @@ describe('restoreSettingsForm', () => {
   })
 })
 
-/** A worktree of an editor project whose project.godot holds the text, closed after the test. */
+/**
+ * A worktree of an editor project whose project.godot holds the text, closed after the test.
+ * @param text - The text.
+ * @returns A worktree of an editor project whose project.godot holds the text, closed after the
+ *   test.
+ */
 function editorWorktreeOf(text: string) {
   const onClose = (close: () => void) => {
     cleanup.push(close)

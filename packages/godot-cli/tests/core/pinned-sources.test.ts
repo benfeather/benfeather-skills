@@ -22,7 +22,10 @@ import { defined, useFixtures, withReflinks } from '../support/fixtures.ts'
 
 const setup = useFixtures()
 
-/** A committed fixture, its tree, and a run started on that tree as pinned sources. */
+/**
+ * A committed fixture, its tree, and a run started on that tree as pinned sources.
+ * @returns A committed fixture, its tree, and a run started on that tree as pinned sources.
+ */
 function committed() {
   const f = setup({
     'project.godot': '[application]\n',

@@ -6,6 +6,10 @@ import type { Staged } from '../../src/scene/stage.ts'
 /**
  * A stage run that ended as given: by default Godot exited 0, the runner wrote outcome and logged
  * errors fail it.
+ * @param outcome - The outcome.
+ * @param result - The result.
+ * @param allowErrors - Whether allow errors.
+ * @returns A stage run that ended as given.
  */
 export function staged(
   outcome: Readonly<Record<string, unknown>>,

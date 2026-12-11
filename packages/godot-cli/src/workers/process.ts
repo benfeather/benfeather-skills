@@ -8,7 +8,11 @@ import {
 
 import { present } from '../core/narrow.ts'
 
-/** Runs the command a process start request names, then records how it ended. */
+/**
+ * Runs the command a process start request names, then records how it ended.
+ * @param requestPath - The request path.
+ * @param signal - Cancels it.
+ */
 export async function superviseProcess(requestPath: string, signal: AbortSignal): Promise<void> {
   const request = readJson<{
     name: string

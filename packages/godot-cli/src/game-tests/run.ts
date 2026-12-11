@@ -38,6 +38,10 @@ import { captureStacks } from './stacks.ts'
  * CHECK_TEST_LIMIT, or 60 s for one file and 10 s for each other. A hung test function is caught
  * sooner by tests.testBudget, so this cap is for a hang outside one, and grows with the run rather
  * than stopping a wide one that is only slow.
+ * @param files - The files.
+ * @param env - The environment it runs under.
+ * @returns The seconds a run of `files` test files may take before its stacks are taken and it gets
+ *   SIGSEGV.
  */
 export function testLimit(
   files: number,
@@ -57,6 +61,10 @@ const keptTimeouts = 20
 /**
  * Copies a hung test run's log, its stacks and backtrace and all, to .tmp/godot-cli/timeouts/,
  * which job retention leaves alone; the newest 20 copies stay. Returns the copy's path.
+ * @param ctx - The operation's context.
+ * @param name - The name.
+ * @param log - The log file.
+ * @returns The text.
  */
 function keepTimeoutLog(ctx: Context, name: string, log: string): string {
   const directory = join(ctx.ws.state, 'timeouts')
@@ -119,7 +127,12 @@ interface GutEnd {
   readonly cap: number
 }
 
-/** What fails the run as a whole, from how its process ended. */
+/**
+ * What fails the run as a whole, from how its process ended.
+ * @param end - How it ended.
+ * @param hasReport - Whether it has report.
+ * @returns What fails the run as a whole, from how its process ended.
+ */
 function runProblem(end: Readonly<GutEnd>, hasReport: boolean): string | undefined {
   if (end.over !== undefined) return capProblem(end.over, end.cap)
   if (end.result.timedOut) return limitProblem(end)
@@ -134,6 +147,8 @@ function runProblem(end: Readonly<GutEnd>, hasReport: boolean): string | undefin
 /**
  * What fails a run its whole-run cap stopped: the cap, where GUT was, and that the SIGSEGV and its
  * backtrace are godot-cli's kill rather than an engine crash.
+ * @param end - How it ended.
+ * @returns What fails a run its whole-run cap stopped.
  */
 function limitProblem(end: Readonly<GutEnd>): string {
   const running = runningTest(end.text)
@@ -141,7 +156,15 @@ function limitProblem(end: Readonly<GutEnd>): string {
   return `it reached the run's cap of ${end.limit} s (CHECK_TEST_LIMIT; by default 60 s and 10 s for each test file past the first) ${where}, so godot-cli took its stacks and killed it with SIGSEGV: the backtrace is that kill's, not an engine crash`
 }
 
-/** A test file's verdict from the summary GUT printed for it: `passed` of its `ran` tests. */
+/**
+ * A test file's verdict from the summary GUT printed for it: `passed` of its `ran` tests.
+ * @param test - The test.
+ * @param options - Its options.
+ * @param options.ran - How many ran.
+ * @param options.passed - The passed.
+ * @param stop - The stop.
+ * @returns A test file's verdict from the summary GUT printed for it.
+ */
 export function printedVerdict(
   test: string,
   { ran, passed }: Readonly<{ ran: number; passed: number }>,
@@ -160,6 +183,9 @@ export function printedVerdict(
  * The verdicts of a run godot-cli stopped, which wrote no report: at a test function past the cap
  * (`over`) or at the run's cap. Each file GUT printed a summary for keeps it; the one it was in and
  * those it never reached fail as such.
+ * @param tests - The tests.
+ * @param end - How it ended.
+ * @returns The verdicts of a run godot-cli stopped, which wrote no report.
  */
 function stoppedVerdicts(tests: readonly string[], end: Readonly<GutEnd>): GateTestResult[] {
   const printed = printedVerdicts(end.text)
@@ -179,12 +205,24 @@ function stoppedVerdicts(tests: readonly string[], end: Readonly<GutEnd>): GateT
   })
 }
 
-/** A test file's failure with no test run. */
+/**
+ * A test file's failure with no test run.
+ * @param test - The test.
+ * @param failure - The failure.
+ * @returns A test file's failure with no test run.
+ */
 function verdictFailure(test: string, failure: string): GateTestResult {
   return { test, ok: false, ran: 0, passed: 0, seconds: 0, failures: [failure] }
 }
 
-/** Each test file's verdict: from the report, or from GUT's output when godot-cli stopped the run. */
+/**
+ * Each test file's verdict: from the report, or from GUT's output when godot-cli stopped the run.
+ * @param tests - The tests.
+ * @param end - How it ended.
+ * @param suites - The suites.
+ * @param problem - The problem.
+ * @returns Each test file's verdict.
+ */
 function verdicts(
   tests: readonly string[],
   end: Readonly<GutEnd>,
@@ -196,7 +234,14 @@ function verdicts(
   return tests.map((test) => fileVerdict(test, suites, end.text, problem))
 }
 
-/** The run's verdicts from its report and how its process ended. */
+/**
+ * The run's verdicts from its report and how its process ended.
+ * @param ctx - The operation's context.
+ * @param tests - The tests.
+ * @param end - How it ended.
+ * @param grep - The grep.
+ * @returns The run's verdicts from its report and how its process ended.
+ */
 function gutRun(
   ctx: Context,
   tests: readonly string[],
@@ -244,6 +289,11 @@ function hung(ctx: Context, end: Readonly<GutEnd>): { backtrace: string; kept: s
 /**
  * GUT's CLI on the tests, writing its JUnit report to junit; given `testFunction`, only the test
  * functions whose names contain it run (GUT's -gunit_test_name).
+ * @param project - The project.
+ * @param tests - The tests.
+ * @param junit - The junit.
+ * @param testFunction - The test function.
+ * @returns GUT's CLI on the tests, writing its JUnit report to junit.
  */
 function gutArgs(
   project: string,
@@ -266,14 +316,22 @@ function gutArgs(
   ]
 }
 
-/** A hung run's last 25 lines of output and, when they were taken, its main thread's stack. */
+/**
+ * A hung run's last 25 lines of output and, when they were taken, its main thread's stack.
+ * @param text - The text.
+ * @param stacks - The stacks.
+ * @returns A hung run's last 25 lines of output and, when they were taken, its main thread's stack.
+ */
 function lastLines(text: string, stacks: string | undefined): string {
   const output = text.trimEnd().split('\n').slice(-25).join('\n')
   const main = stacks?.match(/^Thread 1 [^\n]*\n(?:#[^\n]*\n?)+/mu)?.[0]
   return main === undefined ? output : `${output}\n\nMain thread when it hung:\n${main.trimEnd()}`
 }
 
-/** Stops with GUT_MISSING unless the project vendors GUT's CLI. */
+/**
+ * Stops with GUT_MISSING unless the project vendors GUT's CLI.
+ * @param ctx - The operation's context.
+ */
 export function requireGut(ctx: Context): void {
   if (!existsSync(join(ctx.ws.root, gutRunner)))
     throw new ToolError(
@@ -289,6 +347,15 @@ export function requireGut(ctx: Context): void {
  * crash handler can log a backtrace too, and the log is kept beyond the job. The tests' own output,
  * print() and all, goes to the log with GUT's; given `grep`, the run returns the log's lines it
  * matches, and given `testFunction`, GUT runs only the test functions whose names contain it.
+ * @param ctx - The operation's context.
+ * @param project - The project.
+ * @param tests - The tests.
+ * @param options - Its options.
+ * @param options.log - The log file.
+ * @param options.limit - The limit.
+ * @param options.grep - The grep.
+ * @param options.testFunction - The test function.
+ * @returns The gut run.
  */
 export async function runGut(
   ctx: Context,

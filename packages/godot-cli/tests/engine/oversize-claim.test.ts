@@ -12,7 +12,11 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-/** The error `action` throws, or null when it throws none. */
+/**
+ * The error `action` throws, or null when it throws none.
+ * @param action - The action.
+ * @returns The error `action` throws, or null when it throws none.
+ */
 function refusalOf(action: () => void): ToolError | null {
   try {
     action()
@@ -23,7 +27,12 @@ function refusalOf(action: () => void): ToolError | null {
   return null
 }
 
-/** A run of `copies` drawn copies of `memoryGB` each, on a budget of 26.51 GB. */
+/**
+ * A run of `copies` drawn copies of `memoryGB` each, on a budget of 26.51 GB.
+ * @param copies - The copies.
+ * @param memoryGB - The memory gb.
+ * @returns A run of `copies` drawn copies of `memoryGB` each, on a budget of 26.51 GB.
+ */
 function drawnRun(copies: number, memoryGB: number) {
   const f = fixture({ 'godot-cli.json': JSON.stringify({ version: 1 }) })
   cleanup.push(f.close)

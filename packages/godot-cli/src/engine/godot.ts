@@ -76,7 +76,13 @@ export function engineProject(ctx: Context, name = 'project'): string {
   return root
 }
 
-/** Runs the action on a private engine project (see engineProject), removing the project after. */
+/**
+ * Runs the action on a private engine project (see engineProject), removing the project after.
+ * @param ctx - The operation's context.
+ * @param name - The name.
+ * @param action - The action.
+ * @returns The t.
+ */
 export async function inEngineProject<T>(
   ctx: Context,
   name: string,
@@ -96,7 +102,12 @@ function notEditorLayout(source: string): boolean {
   return !source.endsWith(`${sep}editor${sep}editor_layout.cfg`)
 }
 
-/** Refreshes the checkout's import cache from a private headless project. */
+/**
+ * Refreshes the checkout's import cache from a private headless project.
+ * @param ctx - The operation's context.
+ * @param staleAssets - The stale assets.
+ * @returns What it gives.
+ */
 export async function importProject(
   ctx: Context,
   staleAssets?: readonly string[],
@@ -152,6 +163,8 @@ export interface ImportCacheReport {
  * must match the one its sources were imported with. A stale cache is imported under the caller's
  * lease. With an editor open on the checkout, the editor owns the cache and this fails
  * (refuseEditorOwnedCache). Returns null for a current cache.
+ * @param ctx - The operation's context.
+ * @returns The import cache report, or none.
  */
 export async function ensureImportCache(ctx: Context): Promise<ImportCacheReport | null> {
   requireSetup(ctx.ws)
@@ -171,7 +184,11 @@ export async function ensureImportCache(ctx: Context): Promise<ImportCacheReport
   }
 }
 
-/** What a cache this run imported was stale for: its classes and assets. */
+/**
+ * What a cache this run imported was stale for: its classes and assets.
+ * @param report - The report.
+ * @returns What a cache this run imported was stale for.
+ */
 export function describeStale(report: ImportCacheReport): string {
   return [
     ...(report.classes ? [`classes ${report.classes.join(', ')}`] : []),
@@ -179,7 +196,11 @@ export function describeStale(report: ImportCacheReport): string {
   ].join('; ')
 }
 
-/** A sentence for an error message about a cache this run imported, or nothing. */
+/**
+ * A sentence for an error message about a cache this run imported, or nothing.
+ * @param report - The report.
+ * @returns A sentence for an error message about a cache this run imported, or nothing.
+ */
 export function importCacheNote(report: ImportCacheReport | null): string {
   if (!report) return ''
   const left = report.unresolved ? ` It left ${firstNames(report.unresolved)} stale.` : ''

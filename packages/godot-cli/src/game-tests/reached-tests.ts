@@ -11,6 +11,9 @@ import { selectTests } from './select.ts'
  * The tests the checkout's HEAD reaches since it left `base` (their merge base), as test --since
  * picks them, and why, in one line; `note`, how a run of them reads ("ran 2 of 3 tests: ..."). None
  * when the profile runs a tests.command, which picks its own tests, or holds no test.
+ * @param ctx - The operation's context.
+ * @param base - The base.
+ * @returns The tests the checkout's HEAD reaches since it left `base`.
  */
 export function reachedTests(
   ctx: Context,

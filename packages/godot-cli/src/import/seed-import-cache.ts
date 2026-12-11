@@ -9,7 +9,11 @@ import { copyImportCache } from './copy-import-cache.ts'
 import { importCachePaths } from './import-cache-paths.ts'
 import { importReadiness, recordCacheOrigin } from './state.ts'
 
-/** Whether the checkout has no Godot cache or only an empty directory. */
+/**
+ * Whether the checkout has no Godot cache or only an empty directory.
+ * @param root - The root folder.
+ * @returns Whether the checkout has no Godot cache or only an empty directory.
+ */
 export function emptyImportCache(root: string): boolean {
   const cache = join(root, '.godot')
   const stat = lstatSync(cache, { throwIfNoEntry: false })
@@ -51,6 +55,9 @@ function completeCache(root: string): boolean {
 /**
  * Seeds a private import project from a complete same-commit worktree. The normal import publishes
  * the result to the checkout only after Godot validates it.
+ * @param ws - The checkout.
+ * @param project - The project.
+ * @returns The text, or none.
  */
 export function seedImportCache(ws: Workspace, project: string): string | undefined {
   // A project in a subfolder of its repository is never seeded: godot-cli doesn't support one yet.

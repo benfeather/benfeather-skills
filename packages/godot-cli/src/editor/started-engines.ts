@@ -29,6 +29,10 @@ export type StartedRun = Readonly<{
  * Runs `launch` admitted as `run`'s drawn engines, each claiming its whole engine.memoryGB, held by
  * the process `launch` starts through the given start until it exits, which later launches wait
  * for. The start runs a command under the admission's memory scope, as `run.command` asks.
+ * @param ctx - The operation's context.
+ * @param run - The run.
+ * @param launch - The launch.
+ * @returns The t.
  */
 export function admitStarted<T extends StartedProcess>(
   ctx: Context,

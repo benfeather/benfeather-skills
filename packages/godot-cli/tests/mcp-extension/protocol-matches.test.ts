@@ -10,7 +10,11 @@ const call = {
   arguments: { node_path: '.', property: 'x' },
 }
 
-/** A reply whose extensions_refresh result is `result`. */
+/**
+ * A reply whose extensions_refresh result is `result`.
+ * @param result - The result.
+ * @returns A reply whose extensions_refresh result is `result`.
+ */
 const replied = (result: unknown) => [{ name: 'extensions_refresh', result }]
 
 it('a call with an argument the schema lacks does not match', () => {

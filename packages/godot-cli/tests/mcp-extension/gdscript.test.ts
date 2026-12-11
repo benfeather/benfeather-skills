@@ -38,7 +38,12 @@ MCPToolkitError="*res://tests/stubs/mcp_toolkit_error.gd"
 MCPToolkitSuccess="*res://tests/stubs/mcp_toolkit_success.gd"
 `
 
-/** Each file under a folder, keyed by its path under the project folder given. */
+/**
+ * Each file under a folder, keyed by its path under the project folder given.
+ * @param dir - The folder.
+ * @param to - Where it ends.
+ * @returns Each file under a folder, keyed by its path under the project folder given.
+ */
 function filesUnder(dir: string, to: string): Record<string, string> {
   const paths = readdirSync(dir, { recursive: true, encoding: 'utf8' })
   return Object.fromEntries(

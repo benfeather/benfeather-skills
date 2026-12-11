@@ -13,6 +13,10 @@ import type { Render } from './visuals.ts'
  * Godot's command line and environment with its -s script run through gd/script_runner.gd, which
  * loads it, named in GODOT_CLI_SCRIPT, once the autoloads are up; unchanged without one, or with
  * --check-only.
+ * @param godot - The godot.
+ * @param env - The environment it runs under.
+ * @returns Godot's command line and environment with its -s script run through gd/script_runner.gd,
+ *   which loads it.
  */
 export function throughRunner(
   godot: GodotArgs,
@@ -36,6 +40,11 @@ export type DisplayPlan = Readonly<{
  * otherwise nowhere, made headless unless Godot's own arguments already are. A desktop's display in
  * the environment is never drawn on.
  *
+ * @param godot - The godot.
+ * @param env - The environment it runs under.
+ * @param render - The render.
+ * @param display - The display.
+ * @returns Where a run draws.
  * @throws ToolError INVALID_ARGUMENT for display wayland on a run that opens no private display
  */
 export function displayPlan(

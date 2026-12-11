@@ -9,6 +9,10 @@ const exitNoise =
 /**
  * Reports the selected scripts' compiler and checker diagnostics first. Errors outside that
  * selection remain available in the details and lead when they are the only concrete cause.
+ * @param result - The result.
+ * @param note - The note.
+ * @param scripts - The scripts.
+ * @returns The tool error.
  */
 export function typesFailed(
   result: Readonly<ProcessResult>,

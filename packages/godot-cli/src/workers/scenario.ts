@@ -9,6 +9,9 @@ import { verdictOf } from '../verdict/verdict.ts'
 /**
  * Plays the work record at `file` and writes result.json beside it: the worker's side of a run.
  * Returns whether every copy passed and at least one of them checked something.
+ * @param file - The file.
+ * @param signal - Cancels it.
+ * @returns Whether it does.
  */
 export async function playWork(file: string, signal: AbortSignal): Promise<boolean> {
   const work = readJson<ScenarioWork>(file)

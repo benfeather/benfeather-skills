@@ -74,6 +74,10 @@ export function extensionStanding(root: string, bundle = shippedBundle): Extensi
   return { scripts, relation, names: new Set(names) }
 }
 
-/** The copy that holds the bundle back: the first that is newer or edited, if any. */
+/**
+ * The copy that holds the bundle back: the first that is newer or edited, if any.
+ * @param scripts - The scripts.
+ * @returns The copy that holds the bundle back.
+ */
 export const holderOf = (scripts: readonly StandingScript[]): StandingScript | undefined =>
   scripts.find(({ found }) => found === 'newer' || found === 'edited')

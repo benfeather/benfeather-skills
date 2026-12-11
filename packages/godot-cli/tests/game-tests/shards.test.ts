@@ -12,7 +12,12 @@ import { run, verdict } from '../support/gut-run.ts'
 
 const room = { most: 4, fewest: 10, slots: 8, claims: 8 }
 
-/** The seconds each shard is expected to take. */
+/**
+ * The seconds each shard is expected to take.
+ * @param shards - The shards.
+ * @param times - The times.
+ * @returns The seconds each shard is expected to take.
+ */
 const loads = (shards: readonly (readonly string[])[], times: ReadonlyMap<string, number>) =>
   shards.map((shard) => shard.reduce((sum, test) => sum + (times.get(test) ?? 0), 0))
 
@@ -98,7 +103,11 @@ describe('partition’s fewest files', () => {
   })
 })
 
-/** A seeded pseudo-random source in [0, 1), so a failing selection reproduces. */
+/**
+ * A seeded pseudo-random source in [0, 1), so a failing selection reproduces.
+ * @param seed - The seed.
+ * @returns A seeded pseudo-random source in [0, 1), so a failing selection reproduces.
+ */
 function seeded(seed: number): () => number {
   let state = seed
   return () => {

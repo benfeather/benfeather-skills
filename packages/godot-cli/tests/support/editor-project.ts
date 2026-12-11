@@ -4,7 +4,12 @@ import { join } from 'node:path'
 import { fakes, stopEditors, type Fakes } from './fakes.ts'
 import { fixture } from './fixtures.ts'
 
-/** A Godot project with fake engine tools; `onClose` gets what closes it (its editors stopped). */
+/**
+ * A Godot project with fake engine tools; `onClose` gets what closes it (its editors stopped).
+ * @param onClose - The on close.
+ * @param files - The files.
+ * @returns A Godot project with fake engine tools.
+ */
 export function editorProject(
   onClose: (close: () => void) => void,
   files: Readonly<Record<string, string>> = {},
@@ -22,6 +27,10 @@ export function editorProject(
 /**
  * A worktree of the project whose profile lets it open an editor of its own; `onClose` gets what
  * stops its editors.
+ * @param root - The root folder.
+ * @param name - The name.
+ * @param onClose - The on close.
+ * @returns A worktree of the project whose profile lets it open an editor of its own.
  */
 export function editorWorktree(
   root: string,

@@ -13,7 +13,12 @@ import { held, seen } from '../support/staged-fixture.ts'
 const fixture = useFixtures()
 const lfs = Bun.which('git-lfs') !== null
 
-/** What `git diff` in a tree finds unstaged, and its trace, which names each filter it starts. */
+/**
+ * What `git diff` in a tree finds unstaged, and its trace, which names each filter it starts.
+ * @param root - The root folder.
+ * @returns What `git diff` in a tree finds unstaged, and its trace, which names each filter it
+ *   starts.
+ */
 function diffTrace(root: string): Readonly<{ changes: string; trace: string }> {
   const proc = Bun.spawnSync(['git', 'diff', '--name-only'], {
     cwd: root,
@@ -29,6 +34,8 @@ function diffTrace(root: string): Readonly<{ changes: string; trace: string }> {
 /**
  * An LFS fixture whose `a.png` a rot13 extension, set only in the checkout's own config, reworks:
  * its pointer names the extension, and only that config can smudge it.
+ * @returns An LFS fixture whose `a.png` a rot13 extension, set only in the checkout's own config,
+ *   reworks.
  */
 function rotFixture(): ReturnType<typeof fixture> {
   const f = fixture()

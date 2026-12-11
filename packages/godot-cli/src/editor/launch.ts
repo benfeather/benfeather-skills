@@ -22,6 +22,9 @@ export type { EditorPorts } from './ports.ts'
  * claimed, held by the editor until it exits. It runs under no memory cap: a cap's kill would lose
  * the person's unsaved work.
  *
+ * @param ctx - The operation's context.
+ * @param display - The display.
+ * @returns What it gives.
  * @throws ToolError RESOURCE_BUSY when the machine's engine slots or memory stay held past its
  *   wait.
  */

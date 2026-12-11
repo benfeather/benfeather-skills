@@ -39,7 +39,11 @@ interface Names {
   readonly words: string[]
 }
 
-/** The file a sidecar (.import, .uid) belongs to, or the path itself. */
+/**
+ * The file a sidecar (.import, .uid) belongs to, or the path itself.
+ * @param path - The path.
+ * @returns The file a sidecar.
+ */
 export function sourceOf(path: string): string {
   return path.replace(/\.(?:import|uid)$/u, '')
 }
@@ -71,7 +75,12 @@ interface Found {
   readonly names: Map<string, Names[]>
 }
 
-/** Adds what one file's text gives to what the scan found. */
+/**
+ * Adds what one file's text gives to what the scan found.
+ * @param tree - The tree.
+ * @param path - The path.
+ * @param found - What was found.
+ */
 function scanFile(tree: Tree, path: string, found: Found): void {
   const source = sourceOf(path)
   if (path.endsWith('.uid')) {
@@ -87,7 +96,11 @@ function scanFile(tree: Tree, path: string, found: Found): void {
   found.names.set(source, [...(found.names.get(source) ?? []), namesIn(path, text)])
 }
 
-/** The files a res:// path names: the file itself, or every file under it. */
+/**
+ * The files a res:// path names: the file itself, or every file under it.
+ * @param nodes - The nodes.
+ * @returns The files a res:// path names.
+ */
 function pathResolver(nodes: readonly string[]): (path: string) => readonly string[] {
   const known = new Set(nodes)
   const cache = new Map<string, readonly string[]>()
@@ -102,7 +115,13 @@ function pathResolver(nodes: readonly string[]): (path: string) => readonly stri
   }
 }
 
-/** The files a file's names resolve to, less itself and, from an add-on, the game's. */
+/**
+ * The files a file's names resolve to, less itself and, from an add-on, the game's.
+ * @param node - The node.
+ * @param found - What was found.
+ * @param under - The under.
+ * @returns The files a file's names resolve to, less itself and, from an add-on, the game's.
+ */
 function edgesOf(
   node: string,
   found: Found,
@@ -127,7 +146,11 @@ export interface Tree {
   text(path: string): string
 }
 
-/** The checkout as it is, a tree to draw a graph from. */
+/**
+ * The checkout as it is, a tree to draw a graph from.
+ * @param ws - The checkout.
+ * @returns The checkout as it is, a tree to draw a graph from.
+ */
 const checkoutTree = (ws: Workspace): Tree => ({
   paths: files(ws),
   text: (path) => readFileSync(join(ws.root, path), 'utf8'),
@@ -136,6 +159,9 @@ const checkoutTree = (ws: Workspace): Tree => ({
 /**
  * The reference graph of the tree's files outside hidden folders, from their text: the checkout's
  * by default.
+ * @param ws - The checkout.
+ * @param tree - The tree.
+ * @returns The reference graph of the tree's files outside hidden folders, from their text.
  */
 export function referenceGraph(ws: Workspace, tree: Tree = checkoutTree(ws)): ReferenceGraph {
   const paths = tree.paths.filter((path) => visible(path))
@@ -147,7 +173,12 @@ export function referenceGraph(ws: Workspace, tree: Tree = checkoutTree(ws)): Re
   return new Map(nodes.map((node) => [node, edgesOf(node, found, under)]))
 }
 
-/** Every file the given ones can load, themselves included. */
+/**
+ * Every file the given ones can load, themselves included.
+ * @param graph - The graph.
+ * @param from - Where it starts.
+ * @returns Every file the given ones can load, themselves included.
+ */
 export function reached(graph: ReferenceGraph, from: readonly string[]): Set<string> {
   const seen = new Set<string>(from)
   const queue = [...from]

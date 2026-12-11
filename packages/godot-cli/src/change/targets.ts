@@ -10,7 +10,11 @@ import { checksOf, scenarioRecipes } from '../scenario/recipes.ts'
 import { readBefore, type Reach } from './reach.ts'
 import type { Scope, Targets } from './select.ts'
 
-/** Work done once per reach, shared by every candidate asked within it. */
+/**
+ * Work done once per reach, shared by every candidate asked within it.
+ * @param make - The make.
+ * @returns What it gives.
+ */
 function perReach<V>(make: (scope: Scope) => V): (scope: Scope) => V {
   const made = new WeakMap<Reach, V>()
   return (scope) => {

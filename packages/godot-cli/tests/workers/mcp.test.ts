@@ -34,7 +34,11 @@ const sent = [
   { name: 'replace', arguments: {} },
 ]
 
-/** CallAll over the sent calls, the second ending with the error. */
+/**
+ * CallAll over the sent calls, the second ending with the error.
+ * @param error - The error.
+ * @returns What it gives.
+ */
 async function secondFails(error: unknown): Promise<{ thrown: unknown; recorded: string[] }> {
   const recorded: string[] = []
   const callTool = vi

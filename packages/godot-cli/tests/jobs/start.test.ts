@@ -53,6 +53,9 @@ it('a job worker runs its request in its checkout and answers in its marker', as
 /**
  * How a job start that failed settled: the error code, and whether it did so as a job start must,
  * by returning the error with its job's ID or by the job's ID with the error in its row.
+ * @param result - The result.
+ * @param root - The root folder.
+ * @returns How a job start that failed settled.
  */
 async function startFailure(result: Result, root: string) {
   if (result.ok) {

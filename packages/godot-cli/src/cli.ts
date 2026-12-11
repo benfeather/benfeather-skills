@@ -26,7 +26,11 @@ export interface Globals {
   readonly project: boolean
 }
 
-/** Takes the global flags out of `argv`; --project PATH also changes into PATH. */
+/**
+ * Takes the global flags out of `argv`; --project PATH also changes into PATH.
+ * @param argv - The command line's arguments.
+ * @returns The globals.
+ */
 export function globals(argv: readonly string[]): Globals {
   const separator = argv.indexOf('--')
   const flags = separator < 0 ? argv : argv.slice(0, separator)
@@ -165,7 +169,11 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   else await dispatch(flags)
 }
 
-/** Reports a call that failed before an operation could: as JSON when `argv` asked for it. */
+/**
+ * Reports a call that failed before an operation could: as JSON when `argv` asked for it.
+ * @param error - The error.
+ * @param argv - The command line's arguments.
+ */
 export function reportFailure(error: unknown, argv: readonly string[]): void {
   const failure = {
     code: error instanceof ToolError ? error.code : 'INVALID_ARGUMENT',

@@ -46,7 +46,10 @@ it('a scenario that exists to take shots draws on the GPU unless the run or --no
   expect(runRender({ noShots: true, render: 'gpu' }, { recipe })).toBe('gpu')
 })
 
-/** A checkout whose one recipe, look, exists to take shots; returns its root. */
+/**
+ * A checkout whose one recipe, look, exists to take shots; returns its root.
+ * @returns A checkout whose one recipe, look, exists to take shots.
+ */
 async function shotsCheckout(): Promise<string> {
   const { fixture } = await import('../support/fixtures.ts')
   const recipe = { args: [], alone: true, early: 0, late: null, lateWait: 1 }

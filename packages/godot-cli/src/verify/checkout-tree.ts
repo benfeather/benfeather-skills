@@ -26,6 +26,13 @@ export type CheckoutTree = Readonly<{
  * files share their objects' blocks, and the private index records the result, so git in the
  * snapshot sees no change without reading a file.
  *
+ * @param checkoutTree - The checkout tree.
+ * @param checkoutTree.source - The source.
+ * @param checkoutTree.common - The common.
+ * @param checkoutTree.target - The target.
+ * @param checkoutTree.tree - The tree.
+ * @param checkoutTree.fix - The fix.
+ * @param checkoutTree.settle - The settle.
  * @throws ToolError GIT_FAILED naming git's words and `fix`, or `git lfs fetch` for a missing
  *   object.
  */

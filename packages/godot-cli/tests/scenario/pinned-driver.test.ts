@@ -30,7 +30,10 @@ const draft: Plan = {
   timeout: 120,
 }
 
-/** A checkout holding the draft, and an empty private project in its job folder. */
+/**
+ * A checkout holding the draft, and an empty private project in its job folder.
+ * @returns A checkout holding the draft, and an empty private project in its job folder.
+ */
 function site() {
   const f = fixture({ 'project.godot': '[application]\n', '.tmp/draft.gd': 'extends Node\n' })
   mkdirSync(join(f.ws.root, '.tmp/jobs'), { recursive: true })
@@ -61,10 +64,17 @@ it("a pinned run refuses a driver under .godot/, the checkout's import cache the
   ).toThrow(expect.objectContaining({ code: 'DRIVER_NOT_COMMITTED' }))
 })
 
-/** The draft plan with its driver at `script`. */
+/**
+ * The draft plan with its driver at `script`.
+ * @param script - The script.
+ * @returns The draft plan with its driver at `script`.
+ */
 const at = (script: string): Plan => ({ ...draft, recipe: { ...draft.recipe, script } })
 
-/** A pinned run's site whose private project holds game/driver.gd, as the tree supplies it. */
+/**
+ * A pinned run's site whose private project holds game/driver.gd, as the tree supplies it.
+ * @returns A pinned run's site whose private project holds game/driver.gd, as the tree supplies it.
+ */
 function pinnedSite() {
   const { f, project } = site()
   mkdirSync(join(project, 'game'))

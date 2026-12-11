@@ -10,7 +10,11 @@ import { workspace } from '../core/context.ts'
 import { errorMessage } from '../core/error-message.ts'
 import { godotServerEnvironment } from './dev-shell.ts'
 
-/** Forwards termination to a server's process group and resolves with its exit code. */
+/**
+ * Forwards termination to a server's process group and resolves with its exit code.
+ * @param child - The child.
+ * @returns The number.
+ */
 async function supervise(child: ChildProcess): Promise<number> {
   const stop = () => {
     stopGroup(child)
@@ -29,7 +33,11 @@ async function supervise(child: ChildProcess): Promise<number> {
   }
 }
 
-/** Appends timed lines to .tmp/logs/mcp.log: why a Godot server start was slow, or failed. */
+/**
+ * Appends timed lines to .tmp/logs/mcp.log: why a Godot server start was slow, or failed.
+ * @param ws - The checkout.
+ * @returns What it gives.
+ */
 function startLog(ws: Workspace): (line: string) => void {
   const path = join(ws.root, '.tmp/logs/mcp.log')
   mkdirSync(dirname(path), { recursive: true })
@@ -42,11 +50,20 @@ function startLog(ws: Workspace): (line: string) => void {
   }
 }
 
-/** The Godot MCP server's entry file: the pinned one, or GODOT_CLI_GODOT_MCP_SERVER, as tests give. */
+/**
+ * The Godot MCP server's entry file: the pinned one, or GODOT_CLI_GODOT_MCP_SERVER, as tests give.
+ * @param env - The environment it runs under.
+ * @returns The Godot MCP server's entry file.
+ */
 export const serverEntry = (env: Readonly<Record<string, string | undefined>>): string =>
   env['GODOT_CLI_GODOT_MCP_SERVER'] ?? dependencyFile('@npgamedev/godot-mcp-server', 'index.js')
 
-/** Starts the pinned Godot MCP server in the dev shell and resolves with its exit code. */
+/**
+ * Starts the pinned Godot MCP server in the dev shell and resolves with its exit code.
+ * @param ws - The checkout.
+ * @param note - The note.
+ * @returns The number.
+ */
 async function runGodotServer(ws: Workspace, note: (line: string) => void): Promise<number> {
   const env = await godotServerEnvironment(ws, note)
   const server = serverEntry(ownEnv())
@@ -88,7 +105,11 @@ async function serveGodot(ws: Workspace): Promise<void> {
   }
 }
 
-/** Serves the Godot editor bridge, the one MCP server godot-cli runs. */
+/**
+ * Serves the Godot editor bridge, the one MCP server godot-cli runs.
+ * @param kind - The kind.
+ * @param ws - The checkout.
+ */
 export async function serve(kind: string | undefined, ws: Workspace = workspace()): Promise<void> {
   if (kind !== 'godot')
     throw new ToolError(

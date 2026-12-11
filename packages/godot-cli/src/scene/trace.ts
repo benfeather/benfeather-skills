@@ -20,7 +20,11 @@ import {
 
 const shownSpikes = 20
 
-/** Each channel's node and property: NODE:PROP[,PROP...], the props split at commas. */
+/**
+ * Each channel's node and property: NODE:PROP[,PROP...], the props split at commas.
+ * @param given - What was given.
+ * @returns Each channel's node and property.
+ */
 export function traceChannels(given: readonly string[]): { node: string; prop: string }[] {
   return given.flatMap((channel) => {
     const colon = channel.indexOf(':')

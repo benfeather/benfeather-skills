@@ -10,7 +10,10 @@ import { inSubfolder, projectFolderName, useFixtures } from '../support/fixtures
 
 const fixture = useFixtures()
 
-/** A subfolder project's repository, and a linked worktree of it under .tmp. */
+/**
+ * A subfolder project's repository, and a linked worktree of it under .tmp.
+ * @returns A subfolder project's repository, and a linked worktree of it under .tmp.
+ */
 function repository() {
   const f = fixture(inSubfolder())
   const root = realpathSync(f.ws.root)

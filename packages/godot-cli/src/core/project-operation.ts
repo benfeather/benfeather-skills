@@ -21,7 +21,11 @@ const gpuTimed = z
 const gpuModeNote =
   "With --mode gpu it first takes the machine's GPU lease, ahead of its checkout lease, and hands it down, so a GPU capture it starts draws rather than fail GPU_NOT_INHERITED; that wait can outlast a shell's foreground timeout, so start it with job start and follow it with job wait."
 
-/** `operation` taking --mode gpu, under which its handler runs holding the GPU lease, and --timed. */
+/**
+ * `operation` taking --mode gpu, under which its handler runs holding the GPU lease, and --timed.
+ * @param operation - The operation.
+ * @returns The operation.
+ */
 function withGpuMode(operation: Operation): Operation {
   // safeExtend keeps the schema's strictness and any refinement of it.
   const schema = operation.schema.safeExtend({ mode: gpuMode, timed: gpuTimed })

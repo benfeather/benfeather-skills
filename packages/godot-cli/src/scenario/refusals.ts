@@ -12,6 +12,8 @@ import { videoOutput } from './video.ts'
  * Refuses a headless run of a scenario that exists to take shots, unless --no-shots asks for one:
  * it would draw none; and --no-shots with --out, which asks for both. A shot sweep can take many
  * minutes on the GPU, so it fails before any copy starts.
+ * @param input - The input.
+ * @param plan - The plan.
  */
 export function refuseLostShots(
   input: ScenarioInput,
@@ -33,6 +35,8 @@ export function refuseLostShots(
  * Refuses --out for a check scenario (a registered recipe marked neither shots nor sweep) that
  * won't draw on the GPU: headless it draws no shots, and drawn in software for --out it runs out of
  * memory.
+ * @param input - The input.
+ * @param plan - The plan.
  */
 export function refuseCheckOut(
   input: ScenarioInput,
@@ -56,6 +60,9 @@ export function refuseCheckOut(
 /**
  * Refuses --alone over registered scenarios whose recipes play with other copies, naming them:
  * their hosts would wait for peers that never start, and fail as if the game were broken.
+ * @param ctx - The operation's context.
+ * @param input - The input.
+ * @param names - The names.
  */
 export function refuseAlone(ctx: Context, input: ScenarioInput, names: readonly string[]): void {
   if (input.alone !== true) return
@@ -73,6 +80,8 @@ export function refuseAlone(ctx: Context, input: ScenarioInput, names: readonly 
 /**
  * The profile's scenario network, its runner a file in the checkout; FEATURE_NOT_CONFIGURED without
  * one.
+ * @param ctx - The operation's context.
+ * @returns The profile's scenario network, its runner a file in the checkout.
  */
 export function scenarioNetwork(ctx: Context): NonNullable<ProjectConfig['scenarios']> {
   const network = config(ctx.ws).scenarios
@@ -88,6 +97,9 @@ export function scenarioNetwork(ctx: Context): NonNullable<ProjectConfig['scenar
 /**
  * Refuses a recording that can't be played as asked: to a path it can't write, of more than one run
  * (each would write one file), of a copy the run doesn't start, or of a copy that draws nothing.
+ * @param ctx - The operation's context.
+ * @param input - The input.
+ * @param plans - The plans.
  */
 export function refuseVideo(ctx: Context, input: ScenarioInput, plans: readonly Plan[]): void {
   if (input.video === undefined) return

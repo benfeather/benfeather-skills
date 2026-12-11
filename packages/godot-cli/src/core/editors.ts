@@ -33,7 +33,12 @@ function editorArgs(cmdline: readonly string[], windowed: boolean): GodotArgs | 
   return args.mode.kind === 'editor' && !(windowed && args.headless) ? args : null
 }
 
-/** Each Godot editor process (Linux /proc) whose project is this checkout's root, parsed. */
+/**
+ * Each Godot editor process (Linux /proc) whose project is this checkout's root, parsed.
+ * @param root - The root folder.
+ * @param windowed - Whether windowed.
+ * @returns Each Godot editor process.
+ */
 function editorsOn(root: string, windowed: boolean): { pid: number; args: GodotArgs }[] {
   const want = real(root)
   if (want === null || process.platform !== 'linux') return []
@@ -52,7 +57,12 @@ function editorsOn(root: string, windowed: boolean): { pid: number; args: GodotA
     })
 }
 
-/** The pid of each Godot editor process (Linux /proc) whose project is this checkout's root. */
+/**
+ * The pid of each Godot editor process (Linux /proc) whose project is this checkout's root.
+ * @param root - The root folder.
+ * @param windowed - Whether windowed.
+ * @returns The pid of each Godot editor process.
+ */
 export function checkoutEditors(root: string, windowed = false): number[] {
   return editorsOn(root, windowed).map((editor) => editor.pid)
 }
@@ -61,6 +71,8 @@ export function checkoutEditors(root: string, windowed = false): number[] {
  * The language server port given by `--lsp-port` to this checkout's open editor, as a worktree's
  * editor is started; null when no open editor names one. The toolkit's plugin publishes the editor
  * setting's port (6005) instead, which a worktree's editor never binds.
+ * @param root - The root folder.
+ * @returns The language server port given by `--lsp-port` to this checkout's open editor.
  */
 export function editorLspPort(root: string): number | null {
   return (
@@ -77,7 +89,12 @@ const displayKeys: ReadonlySet<string> = new Set([
   'DBUS_SESSION_BUS_ADDRESS',
 ])
 
-/** The display variables a running process was started with, so its replacement opens there. */
+/**
+ * The display variables a running process was started with, so its replacement opens there.
+ * @param pid - The process ID.
+ * @returns The display variables a running process was started with, so its replacement opens
+ *   there.
+ */
 export function displayOf(pid: number): Record<string, string> {
   try {
     const entries = readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0')
@@ -91,7 +108,12 @@ export function displayOf(pid: number): Record<string, string> {
   }
 }
 
-/** The pids of the checkout's open editors: its registry's, and on Linux the processes found. */
+/**
+ * The pids of the checkout's open editors: its registry's, and on Linux the processes found.
+ * @param ws - The checkout.
+ * @param windowed - Whether windowed.
+ * @returns The pids of the checkout's open editors.
+ */
 export function editorPids(ws: Workspace, windowed = false): number[] {
   if (process.platform !== 'linux') {
     // Registry is the portable source; Linux additionally detects an editor with a lost registry.
@@ -100,7 +122,12 @@ export function editorPids(ws: Workspace, windowed = false): number[] {
   return checkoutEditors(ws.root, windowed)
 }
 
-/** The checkout's editors the godot-mcp-toolkit registry lists, live, with their bridge ports. */
+/**
+ * The checkout's editors the godot-mcp-toolkit registry lists, live, with their bridge ports.
+ * @param ws - The checkout.
+ * @returns The checkout's editors the godot-mcp-toolkit registry lists, live, with their bridge
+ *   ports.
+ */
 export function registryEditors(ws: Workspace): { pid: number; port: number }[] {
   const dir = join(godotDataRoot(ownEnv()), 'godot-mcp-toolkit/entries')
   if (!existsSync(dir)) return []

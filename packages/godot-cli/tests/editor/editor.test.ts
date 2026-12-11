@@ -47,7 +47,11 @@ function godotLog(f: Readonly<Fakes>): string[] {
   return existsSync(f.godotLog) ? readFileSync(f.godotLog, 'utf8').trim().split('\n') : []
 }
 
-/** The file or files a recorded call was for. */
+/**
+ * The file or files a recorded call was for.
+ * @param args - The arguments.
+ * @returns The file or files a recorded call was for.
+ */
 function callTarget(args: Readonly<Record<string, unknown>>): string {
   const target = (args['file_path'] ?? args['file_paths'] ?? '') as string | string[]
   return String(target)
@@ -184,6 +188,9 @@ it("a worktree's editor opens on a private display with ports of its own, and st
 /**
  * PATH without `tool` and with every other command kept: each folder holding it (on Ubuntu,
  * /usr/bin, with git and sh beside it) gives way to a folder in `into` of links to its other entries.
+ * @param tool - The tool.
+ * @param into - Where it goes.
+ * @returns The text.
  */
 function pathWithout(tool: string, into: string): string {
   return defined(ownEnv()['PATH'])

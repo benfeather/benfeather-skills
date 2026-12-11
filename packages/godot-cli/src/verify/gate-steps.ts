@@ -12,6 +12,9 @@ import type { StepRunner, stepRunner } from './steps.ts'
 /**
  * Runs the gate's steps in the context's checkout, keeping each result in the runner: format, then
  * lint and the policies, the project's steps and the engine's at once, then the scenarios named.
+ * @param ctx - The operation's context.
+ * @param runner - The runner.
+ * @param input - The input.
  */
 export async function gateSteps(
   ctx: Context,

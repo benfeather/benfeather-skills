@@ -30,7 +30,12 @@ afterEach(() => {
 const good = '# Fixture\n\nSee [the notes](notes.md).\n'
 const bad = '# Fixture\n\nSee [the notes](missing.md).\n'
 
-/** The commit hook's gate on README.md staged as one text with the other left unstaged. */
+/**
+ * The commit hook's gate on README.md staged as one text with the other left unstaged.
+ * @param staged - The staged tree.
+ * @param unstaged - The unstaged.
+ * @returns The commit hook's gate on README.md staged as one text with the other left unstaged.
+ */
 async function gate(staged: string, unstaged: string) {
   const f = fixture({
     'godot-cli.json': JSON.stringify({ version: 1, devShell: 'none' }),

@@ -22,6 +22,7 @@ afterEach(() => {
  * A fixture with GUT and two tests loading game/net.gd, which its second commit changes: fine_test
  * passes, and needs_test only where the project holds game/needed.tres, which git ignores. Returns
  * it with its engine's GUT runs and `run`, merge-tests on that commit as merge starts it.
+ * @returns A fixture with GUT and two tests loading game/net.gd, which its second commit changes.
  */
 function withTests() {
   const net = 'const N := preload("res://game/net.gd")\n'
@@ -43,7 +44,10 @@ function withTests() {
   }
   writeFileSync(join(root, 'game/net.gd'), 'extends Node\nvar peers := 0\n')
   const commit = commitAll('Count peers')
-  /** Starts the run on the commit's tree as pinned sources, as merge does. */
+  /**
+   * Starts the run on the commit's tree as pinned sources, as merge does.
+   * @param sha - The commit.
+   */
   const pin = (sha: string) => {
     ownEnv()['GODOT_CLI_PINNED_TREE'] = git(root, ['rev-parse', `${sha}^{tree}`])
   }

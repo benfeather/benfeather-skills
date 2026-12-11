@@ -19,7 +19,14 @@ function replaceEnv(env: Env): void {
     else ownEnv()[key] = value
 }
 
-/** The operation's result, run in cwd with process.env set to env for the run. */
+/**
+ * The operation's result, run in cwd with process.env set to env for the run.
+ * @param cwd - The folder it runs in.
+ * @param name - The name.
+ * @param input - The input.
+ * @param env - The environment it runs under.
+ * @returns The operation's result, run in cwd with process.env set to env for the run.
+ */
 export async function inProcess(
   cwd: string,
   name: string,

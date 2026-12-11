@@ -18,7 +18,11 @@ const extension = join(gd, 'mcp_extension')
 const toolkit = join(packageRoot, 'tests', 'fixtures', 'godot-mcp-toolkit')
 const fixtures = useFixtures()
 
-/** The scripts directly in a folder, by file name. */
+/**
+ * The scripts directly in a folder, by file name.
+ * @param dir - The folder.
+ * @returns The scripts directly in a folder, by file name.
+ */
 function scripts(dir: string): Record<string, string> {
   const names = readdirSync(dir).filter((name) => name.endsWith('.gd'))
   return Object.fromEntries(names.map((name) => [name, readFileSync(join(dir, name), 'utf8')]))

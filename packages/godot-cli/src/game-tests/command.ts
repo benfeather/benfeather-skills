@@ -10,6 +10,11 @@ import { type Context, jobOf } from '../core/operations.ts'
 /**
  * Runs the configured tests.command on the private project in place of GUT, as one engine: its log,
  * and its admission's note (a claim that took the whole budget), if any.
+ * @param ctx - The operation's context.
+ * @param project - The project.
+ * @param command - The command.
+ * @param names - The names.
+ * @returns What it gives.
  */
 export async function runConfiguredTests(
   ctx: Context,

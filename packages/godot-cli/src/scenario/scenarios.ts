@@ -12,6 +12,9 @@ import { eachInTurn } from './turns.ts'
  * Plays the scenarios `input` names, or returns each one's pass when this tree already passed it
  * (scenarioReuse). Each drawn play waits for a GPU turn of its own (turns.ts), its checkout lease
  * set down meanwhile; a headless play runs without one.
+ * @param ctx - The operation's context.
+ * @param input - The input.
+ * @returns The played.
  */
 function playNamed(ctx: Context, input: ScenarioInput): Promise<Played> {
   const started = Date.now()
@@ -31,6 +34,10 @@ function playNamed(ctx: Context, input: ScenarioInput): Promise<Played> {
 /**
  * Plays the scenarios `input` names and judges them (judgedPlay), as verify's scenarios step does.
  *
+ * @param ctx - The operation's context.
+ * @param input - The input.
+ * @param chosen - The chosen.
+ * @returns The scenario results.
  * @throws SCENARIOS_FAILED carrying the verdict, for a failed run or one that played nothing
  */
 export async function runScenarios(

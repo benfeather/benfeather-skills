@@ -39,7 +39,12 @@ const project = () =>
     'still.tscn': '[gd_scene format=3]\n\n[node name="Still" type="Node3D"]\n',
   })
 
-/** The text an operation prints for its data. */
+/**
+ * The text an operation prints for its data.
+ * @param name - The name.
+ * @param data - The data.
+ * @returns The text an operation prints for its data.
+ */
 const text = (name: string, data: unknown) => operations.get(name)?.text?.(data) ?? ''
 
 withGodot(

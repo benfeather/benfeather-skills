@@ -15,6 +15,7 @@ export type ContentTime = Readonly<{ key: string; time: number }>
  * @param key - The sha256 of the file's bytes.
  * @param last - What the last run whose cache this is gave the path.
  * @param recorded - The time Godot's file index records for the path, when it has one.
+ * @returns The time a tree file with content `key` gets.
  */
 export function contentTime(key: string, last: ContentTime | undefined, recorded?: number): number {
   if (last !== undefined && last.key === key && recorded === last.time) return last.time

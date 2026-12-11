@@ -26,7 +26,14 @@ const onClose = (close: () => void) => {
 const checkout = () => postImportCheckout(onClose)
 const importContext = (f: Readonly<ReturnType<typeof checkout>>) => contextOf(f, onClose)
 
-/** The fake engine behind a wrapper that runs a shell line as an import starts, in the checkout. */
+/**
+ * The fake engine behind a wrapper that runs a shell line as an import starts, in the checkout.
+ * @param f - The fixture.
+ * @param ctx - The operation's context.
+ * @param line - The line.
+ * @returns The fake engine behind a wrapper that runs a shell line as an import starts, in the
+ *   checkout.
+ */
 function engineThat(f: Readonly<ReturnType<typeof checkout>>, ctx: Context, line: string): Context {
   const engine = join(f.ws.root, '.tmp/acting-godot')
   f.write(

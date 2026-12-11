@@ -118,7 +118,11 @@ it.each(['addons', dirname(extensionPath)])(
   },
 )
 
-/** A project at the VERSION before the shipped one, holding a dropped stamped helper with a .uid. */
+/**
+ * A project at the VERSION before the shipped one, holding a dropped stamped helper with a .uid.
+ * @returns A project at the VERSION before the shipped one, holding a dropped stamped helper with a
+ *   .uid.
+ */
 function olderWithStale() {
   const target = project(stamp(withVersion(shippedVersion - 1)))
   const folder = dirname(target.file)

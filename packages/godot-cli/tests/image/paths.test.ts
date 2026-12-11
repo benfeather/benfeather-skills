@@ -23,7 +23,12 @@ function touch(path: string): string {
   return path
 }
 
-/** A worktree of `root`'s repository at `path`, removed after the test. */
+/**
+ * A worktree of `root`'s repository at `path`, removed after the test.
+ * @param root - The root folder.
+ * @param path - The path.
+ * @returns A worktree of `root`'s repository at `path`, removed after the test.
+ */
 function worktree(root: string, path: string): string {
   git(root, ['worktree', 'add', '-q', '--detach', path])
   cleanup.push(() => {
@@ -32,7 +37,10 @@ function worktree(root: string, path: string): string {
   return path
 }
 
-/** A folder outside every checkout, removed after the test. */
+/**
+ * A folder outside every checkout, removed after the test.
+ * @returns A folder outside every checkout, removed after the test.
+ */
 function outside(): string {
   mkdirSync(scratch, { recursive: true })
   const folder = mkdtempSync(join(scratch, 'outside-'))
@@ -42,7 +50,11 @@ function outside(): string {
   return folder
 }
 
-/** A main checkout, and a worker's worktree under its .agents/worktrees, as the orchestrator makes. */
+/**
+ * A main checkout, and a worker's worktree under its .agents/worktrees, as the orchestrator makes.
+ * @returns A main checkout, and a worker's worktree under its .agents/worktrees, as the
+ *   orchestrator makes.
+ */
 function workerCheckout() {
   const repo = fixture({ 'project.godot': 'config_version=5\n', 'assets/concept.png': '' })
   cleanup.push(repo.close)

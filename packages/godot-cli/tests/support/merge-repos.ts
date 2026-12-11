@@ -28,7 +28,11 @@ export interface MergeData {
   evidence: readonly { item: string; kind: string; copiedTo: string }[]
 }
 
-/** A main checkout and a locked agent worktree on branch agent, set up as merge check needs. */
+/**
+ * A main checkout and a locked agent worktree on branch agent, set up as merge check needs.
+ * @returns A main checkout and a locked agent worktree on branch agent, set up as merge check
+ *   needs.
+ */
 export function repos(): Repos {
   const f = fakes()
   const repo = fixture({
@@ -86,7 +90,12 @@ export function commit(dir: string, path: string, text: string, message = `Chang
   git(dir, ['commit', '-qm', message])
 }
 
-/** Commits on the main checkout's branch, as another landing would. */
+/**
+ * Commits on the main checkout's branch, as another landing would.
+ * @param r - The repositories.
+ * @param path - The path.
+ * @param text - The text.
+ */
 export function land(r: Repos, path: string, text: string): void {
   commit(r.root, path, text)
 }
@@ -94,6 +103,10 @@ export function land(r: Repos, path: string, text: string): void {
 /**
  * Checks branch agent (or input's branch) for landing on the main checkout's branch, with `extra`
  * in its environment; a variable given as undefined is left out of it.
+ * @param r - The repositories.
+ * @param input - The input.
+ * @param extra - The extra.
+ * @returns The result.
  */
 export const merge = (
   r: Repos,
@@ -110,7 +123,11 @@ export const merge = (
     { ...r.env(set), ...extra },
   )
 }
-/** Each run of the worktree's godot-cli but its GUT step, as its arguments. */
+/**
+ * Each run of the worktree's godot-cli but its GUT step, as its arguments.
+ * @param r - The repositories.
+ * @returns Each run of the worktree's godot-cli but its GUT step, as its arguments.
+ */
 export const gateRuns = (r: Repos): string[] => {
   const log = join(r.f.dir, 'verify.log')
   const runs = existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []

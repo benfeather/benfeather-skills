@@ -50,7 +50,12 @@ export async function godotCatalog(
   return { tools: catalog.ALL_TOOL_DEFS, groups: groups.GROUPS }
 }
 
-/** The groups that hold the tools the calls name. */
+/**
+ * The groups that hold the tools the calls name.
+ * @param groups - The groups.
+ * @param calls - The calls.
+ * @returns The groups that hold the tools the calls name.
+ */
 function callGroups(groups: readonly Group[], calls: readonly Call[]): string[] {
   return [
     ...new Set(
@@ -65,7 +70,11 @@ const bridgeLog = (ctx: Context) => ctx.job?.log('godot_mcp') ?? join(ctx.ws.sta
 const toolFailed = (report: Readonly<Report>) =>
   new ToolError('MCP_TOOL_FAILED', report.error ?? 'MCP call failed.', report)
 
-/** A session's request and result files, the first pair in the job not yet used. */
+/**
+ * A session's request and result files, the first pair in the job not yet used.
+ * @param directory - The directory.
+ * @returns A session's request and result files, the first pair in the job not yet used.
+ */
 function sessionFiles(directory: string): { request: string; output: string } {
   for (let session = 1; ; session++) {
     const request = join(directory, `mcp_request_${session}.json`)
@@ -86,6 +95,9 @@ const reportFile = z.object({
 /**
  * The relay's report, or undefined when it wrote none, was cut off while writing it or wrote
  * something else.
+ * @param output - The output.
+ * @returns The relay's report, or undefined when it wrote none, was cut off while writing it or
+ *   wrote something else.
  */
 function readReport(output: string): Report | undefined {
   if (!existsSync(output)) return undefined
@@ -96,7 +108,12 @@ function readReport(output: string): Report | undefined {
   }
 }
 
-/** What cut the relay short (what run threw, as an abort or MEMORY_LIMIT, or its timeout), if any. */
+/**
+ * What cut the relay short (what run threw, as an abort or MEMORY_LIMIT, or its timeout), if any.
+ * @param command - The command.
+ * @param options - Its options.
+ * @returns What cut the relay short.
+ */
 async function relayRun(command: readonly string[], options: ProcessOptions): Promise<unknown> {
   try {
     const result = await run(command, options)
@@ -107,7 +124,11 @@ async function relayRun(command: readonly string[], options: ProcessOptions): Pr
   }
 }
 
-/** A cause's code and message, as a failure's details carry it. */
+/**
+ * A cause's code and message, as a failure's details carry it.
+ * @param cut - Where to cut.
+ * @returns A cause's code and message, as a failure's details carry it.
+ */
 function causeOf(cut: unknown): { code: string; message: string } {
   if (cut === undefined) return { code: 'NO_REPORT', message: 'The relay wrote no report.' }
   if (cut instanceof ToolError) return { code: cut.code, message: cut.message }
@@ -120,6 +141,10 @@ function causeOf(cut: unknown): { code: string; message: string } {
  * The session's results when every call answered. Otherwise MCP_TOOL_FAILED when the relay reported
  * a failure and ended by itself, else MCP_TRANSPORT_FAILED; both carry the report's results and
  * attempted call when it wrote one.
+ * @param report - The report.
+ * @param cut - Where to cut.
+ * @param log - The log file.
+ * @returns The session's results when every call answered.
  */
 function bridgeResults(report: Report | undefined, cut: unknown, log: string): unknown {
   if (report?.ok === true) return report.results
@@ -135,6 +160,9 @@ function bridgeResults(report: Report | undefined, cut: unknown, log: string): u
 /**
  * Makes the calls in order in one bridge session. Once the relay starts, a failure is
  * MCP_TOOL_FAILED or MCP_TRANSPORT_FAILED, a cancel and the memory limit included.
+ * @param ctx - The operation's context.
+ * @param calls - The calls.
+ * @returns What it gives.
  */
 export async function godotCall(ctx: Context, calls: readonly Call[]): Promise<unknown> {
   if (config(ctx.ws).editor.mainCheckoutOnly && ctx.ws.isWorktree)

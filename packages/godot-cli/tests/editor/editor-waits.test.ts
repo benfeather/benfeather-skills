@@ -34,7 +34,10 @@ afterEach(() => {
   vi.mocked(alive).mockReturnValue(true)
 })
 
-/** A checkout no editor has registered for or scanned, and the new editor's launcher. */
+/**
+ * A checkout no editor has registered for or scanned, and the new editor's launcher.
+ * @returns A checkout no editor has registered for or scanned, and the new editor's launcher.
+ */
 function opening(): { ctx: Context; launcher: ManagedProcess } {
   const f = fixture({ 'project.godot': '[application]\n' })
   const ctx: Context = { ws: f.ws, env: ownEnv(), signal: new AbortController().signal }

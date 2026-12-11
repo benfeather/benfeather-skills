@@ -69,6 +69,9 @@ interface Copy {
  * The game options one copy gets: the run's as given, then its seed and shot folder under the
  * profile's flags, last so they override the recipe's; with ownShots, a copy but the host shoots
  * into <shots>/<role>.
+ * @param work - The work.
+ * @param role - The role.
+ * @returns The game options one copy gets.
  */
 function copyArgs(work: ScenarioWork, role: string): readonly string[] {
   const { seedFlag, outFlag } = work.network
@@ -86,6 +89,9 @@ function copyArgs(work: ScenarioWork, role: string): readonly string[] {
 /**
  * How one copy draws: as its run does, but headless for a copy other than the host with
  * headlessClients.
+ * @param work - The work.
+ * @param role - The role.
+ * @returns How one copy draws.
  */
 export function copyRender(
   work: Readonly<Pick<ScenarioWork, 'headlessClients' | 'render'>>,
@@ -97,6 +103,10 @@ export function copyRender(
 /**
  * The command line of one copy of a run, given the engine that plays it; Godot's own log file goes
  * beside the copy's captured output, `<role>.godot.log`, never into the shared user://logs.
+ * @param work - The work.
+ * @param executable - The executable.
+ * @param role - The role.
+ * @returns The command line of one copy of a run, given the engine that plays it.
  */
 export function copyCommand(work: ScenarioWork, executable: string, role = 'host'): string[] {
   const { network, recipe } = work
@@ -124,7 +134,12 @@ export function copyCommand(work: ScenarioWork, executable: string, role = 'host
   ]
 }
 
-/** A host that never logged its ready line: a start the machine's load starved, or a hung launch. */
+/**
+ * A host that never logged its ready line: a start the machine's load starved, or a hung launch.
+ * @param pattern - The pattern.
+ * @param seconds - The seconds.
+ * @returns A host that never logged its ready line.
+ */
 const notReady = (pattern: string, seconds: number): ToolError =>
   new ToolError(
     'HOST_NOT_READY',
@@ -159,7 +174,10 @@ class CopyGroup {
     this.cap = Date.now() + (startup + work.timeout) * 1000
     if (work.recipe.alone) this.deadline = this.cap
   }
-  /** The first copy drawn in software to stall, and how, if one did. */
+  /**
+   * The first copy drawn in software to stall, and how, if one did.
+   * @returns The first copy drawn in software to stall, and how, if one did.
+   */
   get stalled(): CopyStall | undefined {
     return this.stalledWith
   }
@@ -183,7 +201,11 @@ class CopyGroup {
     await Promise.all(this.copies.map((copy) => copy.task))
   }
 
-  /** Why the run stopped short: a wait cut short because a copy failed says nothing of its own. */
+  /**
+   * Why the run stopped short: a wait cut short because a copy failed says nothing of its own.
+   * @param error - The error.
+   * @returns Why the run stopped short.
+   */
   failure(error: unknown): string {
     const failed = this.failed ?? ''
     return failed !== '' && this.controller.signal.aborted
@@ -206,6 +228,8 @@ class CopyGroup {
   /**
    * Starts one copy; a drawing copy on a virtual display of its own, since copies presenting
    * through one Xvfb starve each other.
+   * @param role - The role.
+   * @returns The copy.
    */
   private start(role: string): Copy {
     const { work } = this
@@ -271,6 +295,8 @@ class CopyGroup {
   /**
    * Stops the others as the copy's end calls for (endStops): at once, or after a grace of 30 s that
    * leaves them time to report their own tallies, never longer than a copy's whole budget.
+   * @param role - The role.
+   * @param result - The result.
    */
   private ended(role: string, result: ProcessView): void {
     if (this.stoppedAt !== undefined) return
@@ -292,7 +318,13 @@ class CopyGroup {
     this.controller.abort()
   }
 
-  /** Waits for a line of the host's log to match `pattern`, failing as `missed` says past `seconds`. */
+  /**
+   * Waits for a line of the host's log to match `pattern`, failing as `missed` says past `seconds`.
+   * @param host - The host.
+   * @param pattern - The pattern.
+   * @param seconds - The seconds.
+   * @param missed - The missed.
+   */
   private async waitForHost(
     host: Readonly<Copy>,
     pattern: string,
@@ -311,7 +343,11 @@ class CopyGroup {
     }
   }
 
-  /** Whether the copy was stopped because another failed first. */
+  /**
+   * Whether the copy was stopped because another failed first.
+   * @param copy - The copy.
+   * @returns Whether the copy was stopped because another failed first.
+   */
   private stopped(copy: Readonly<Copy>): boolean {
     return (
       this.failed !== undefined &&

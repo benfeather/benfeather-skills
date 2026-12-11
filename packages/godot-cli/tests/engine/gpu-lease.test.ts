@@ -22,13 +22,23 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** Resolves once `ready` holds, polling, or fails after five seconds, which a busy machine may need. */
+/**
+ * Resolves once `ready` holds, polling, or fails after five seconds, which a busy machine may need.
+ * @param ready - Whether it is ready.
+ */
 async function until(ready: () => boolean): Promise<void> {
   for (let i = 0; i < 500 && !ready(); i++) await Bun.sleep(10)
   expect(ready()).toBe(true)
 }
 
-/** Admits a turn drawing as `render` in `ws` inside `inside`, resolving true once it runs. */
+/**
+ * Admits a turn drawing as `render` in `ws` inside `inside`, resolving true once it runs.
+ * @param ws - The checkout.
+ * @param render - The render.
+ * @param inside - The inside.
+ * @param operation - The operation.
+ * @returns Whether it does.
+ */
 const draw = (
   ws: Workspace,
   render: Render,

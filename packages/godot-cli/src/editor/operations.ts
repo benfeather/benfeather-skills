@@ -11,6 +11,9 @@ import { editorStop } from './stop.ts'
 /**
  * The files the working tree changes from a Git revision itself (no merge base), untracked ones
  * included; none without one.
+ * @param ws - The checkout.
+ * @param ref - The git reference.
+ * @returns The files the working tree changes from a Git revision itself.
  */
 function changedSince(ws: Workspace, ref: string | undefined): readonly string[] {
   return ref === undefined || ref === ''
@@ -24,6 +27,10 @@ function changedSince(ws: Workspace, ref: string | undefined): readonly string[]
  * An editor run's result, after putting back project.godot as the session's editor found it when
  * its saves changed only its form (it saves the file as it opens and quits), so a run that changed
  * no setting leaves no diff; `end` closes the session.
+ * @param ctx - The operation's context.
+ * @param result - The result.
+ * @param end - How it ended.
+ * @returns An editor run's result.
  */
 function keepSettingsForm<T extends object>(ctx: Context, result: T, end = false): T {
   return restoreSettingsForm(ctx.ws, end) ? { ...result, projectGodotRestored: true } : result

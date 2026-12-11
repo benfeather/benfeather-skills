@@ -8,6 +8,8 @@ import { onPath } from '../core/on-path.ts'
 /**
  * The font file sheets caption in: CONTACT_SHEET_FONT, else fontconfig's monospace match, else
  * null.
+ * @param ctx - The operation's context.
+ * @returns The font file sheets caption in.
  */
 export async function sheetFont(
   ctx: Readonly<{ env: Context['env']; ws: Pick<Context['ws'], 'root'>; signal: AbortSignal }>,

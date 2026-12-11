@@ -14,7 +14,12 @@ export interface Setup {
   readonly gut: string | null
 }
 
-/** Reads --keep DIR and --gut DIR (or $GODOT_CLI_GUT), then makes the fixture's folder. */
+/**
+ * Reads --keep DIR and --gut DIR (or $GODOT_CLI_GUT), then makes the fixture's folder.
+ * @param args - The arguments.
+ * @param env - The environment it runs under.
+ * @returns The setup.
+ */
 export function setUp(args: readonly string[], env: Readonly<NodeJS.ProcessEnv>): Setup {
   const keep = option(args, '--keep')
   const gut = gutSource(option(args, '--gut') ?? env['GODOT_CLI_GUT'])
@@ -26,6 +31,7 @@ export function setUp(args: readonly string[], env: Readonly<NodeJS.ProcessEnv>)
 /**
  * Removes the fixture's engine slot pool once its runs have ended, keeping it while a process still
  * holds or waits for it, then the fixture itself, unless --keep named its folder.
+ * @param setup - The setup.
  */
 export function tearDown(setup: Setup): void {
   removePool({ directory: fixturePool(setup.root) })
@@ -35,6 +41,8 @@ export function tearDown(setup: Setup): void {
 /**
  * The pool folder the fixture's runs share: the fixture is a repository of its own, its own main
  * checkout, so it is named after the fixture's folder alone, never one holding it.
+ * @param root - The root folder.
+ * @returns The pool folder the fixture's runs share.
  */
 function fixturePool(root: string): string {
   const real = realpathSync(root)
@@ -48,7 +56,12 @@ function fixturePool(root: string): string {
   })
 }
 
-/** The fixture's folder, whether it is gone, and what it ran on: Godot's version and GUT. */
+/**
+ * The fixture's folder, whether it is gone, and what it ran on: Godot's version and GUT.
+ * @param setup - The setup.
+ * @param version - The version.
+ * @returns The fixture's folder, whether it is gone, and what it ran on.
+ */
 export function fixtureNote(setup: Setup, version: string): string {
   const removed = setup.kept ? '' : ' (removed)'
   const gut = setup.gut === null ? '' : ', GUT'
@@ -68,7 +81,11 @@ function gutSource(source: string | undefined): string | null {
   return path
 }
 
-/** The folder, made when missing; one holding anything is refused, since the fixture fills it. */
+/**
+ * The folder, made when missing; one holding anything is refused, since the fixture fills it.
+ * @param root - The root folder.
+ * @returns The folder, made when missing.
+ */
 function emptyFolder(root: string): string {
   if (existsSync(root) && readdirSync(root).length > 0)
     throw new Error(`--keep ${root} is not empty`)

@@ -33,20 +33,30 @@ function setup() {
   return { f, directory: join(f.ws.state, 'locks/workspace') }
 }
 
-/** Holds `holding` until the test ends, released then if the test did not. */
+/**
+ * Holds `holding` until the test ends, released then if the test did not.
+ * @param holding - The holding.
+ * @returns The held.
+ */
 async function kept(holding: Promise<Held>): Promise<Held> {
   const held = await holding
   cleanup.push(held.release)
   return held
 }
 
-/** Resolves once `ready` holds, polling, or fails after five seconds. */
+/**
+ * Resolves once `ready` holds, polling, or fails after five seconds.
+ * @param ready - Whether it is ready.
+ */
 async function until(ready: () => boolean): Promise<void> {
   for (let i = 0; i < 500 && !ready(); i++) await Bun.sleep(10)
   expect(ready()).toBe(true)
 }
 
-/** Whether anyone waits in the machine's GPU queue. */
+/**
+ * Whether anyone waits in the machine's GPU queue.
+ * @returns Whether anyone waits in the machine's GPU queue.
+ */
 function gpuQueued(): boolean {
   const waiting = join(gpuPool().directory, 'waiting')
   return existsSync(waiting) && readdirSync(waiting).length > 0
@@ -55,6 +65,9 @@ function gpuQueued(): boolean {
 /**
  * Draws on the GPU in a turn of `ctx`, refusing to wait more than 300 ms for it: a run that waited
  * rather than fail fast is stopped, so its test fails on the abort, not on its own timeout.
+ * @param ctx - The operation's context.
+ * @param action - The action.
+ * @returns The t.
  */
 function drawBriefly<T>(ctx: AdmissionContext, action: () => Promise<T>): Promise<T> {
   return withTurn(
@@ -182,7 +195,10 @@ it('a run cancelled while it waits for the GPU ends holding neither lease', asyn
   expect(gpuQueued()).toBe(false)
 })
 
-/** Takes the whole GPU and an engine slot at once, failing if anyone still holds either. */
+/**
+ * Takes the whole GPU and an engine slot at once, failing if anyone still holds either.
+ * @returns What it gives.
+ */
 function free() {
   const { f } = setup()
   return admit(

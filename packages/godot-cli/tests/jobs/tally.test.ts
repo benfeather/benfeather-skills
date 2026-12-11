@@ -19,7 +19,12 @@ afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
 })
 
-/** A finished job of `operation` whose result is `result`, as the job's owner records it. */
+/**
+ * A finished job of `operation` whose result is `result`, as the job's owner records it.
+ * @param operation - The operation.
+ * @param result - The result.
+ * @returns A finished job of `operation` whose result is `result`, as the job's owner records it.
+ */
 function finished(operation: string, result: Readonly<Record<string, unknown>>) {
   const f = fixture()
   cleanup.push(f.close)
@@ -49,7 +54,11 @@ async function tallyOf(operation: string, result: Readonly<Record<string, unknow
   return data.tally
 }
 
-/** A scenario run's result over `runs`, as scenario run records it: its data, or its error. */
+/**
+ * A scenario run's result over `runs`, as scenario run records it: its data, or its error.
+ * @param runs - The runs.
+ * @returns A scenario run's result over `runs`, as scenario run records it.
+ */
 function scenarioResult(runs: readonly ScenarioRun[]): Readonly<Record<string, unknown>> {
   try {
     return { data: judgedPlay({ runs, reused: [] }) }
@@ -85,7 +94,12 @@ it('a scenario job’s tally lists each run with its iteration, failures first',
   expect(await tallyOf('scenario run', { data: { runs: seeded } })).toBeUndefined()
 })
 
-/** An operation's failure over `run`, as requireVerdict refuses it, or its pass. */
+/**
+ * An operation's failure over `run`, as requireVerdict refuses it, or its pass.
+ * @param run - The run.
+ * @param code - The code.
+ * @returns An operation's failure over `run`, as requireVerdict refuses it, or its pass.
+ */
 function verdictResult(run: Run, code: string): Readonly<Record<string, unknown>> {
   try {
     return { data: verdictData(requireVerdict(run, code), run.cases) }

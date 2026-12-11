@@ -1,6 +1,10 @@
 // The selftest's verdicts on a command's data: each returns what is wrong, or null when it holds.
 
-/** Shots each with a size and a luminance spread showing it is no blank image. */
+/**
+ * Shots each with a size and a luminance spread showing it is no blank image.
+ * @param count - The count.
+ * @returns The text, or none.
+ */
 export function drawnShots(count: number) {
   return (data: Shots): string | null => {
     const shots = data.shots ?? []
@@ -13,14 +17,24 @@ export function drawnShots(count: number) {
   }
 }
 
-/** One non-blank shot, drawn by a renderer other than the llvmpipe software one. */
+/**
+ * One non-blank shot, drawn by a renderer other than the llvmpipe software one.
+ * @param data - The data.
+ * @returns One non-blank shot, drawn by a renderer other than the llvmpipe software one.
+ */
 export function drawnOnGpu(data: Shots & { readonly renderer?: string }): string | null {
   return String(data.renderer).includes('llvmpipe')
     ? 'drew on llvmpipe, not the GPU'
     : drawnShots(1)(data)
 }
 
-/** The trace's spikes: exactly one, position.x's, at the box's jump. */
+/**
+ * The trace's spikes: exactly one, position.x's, at the box's jump.
+ * @param trace - The trace.
+ * @param trace.spikes - The spikes.
+ * @param trace.shown - The shown.
+ * @returns The trace's spikes.
+ */
 export function oneJump({ spikes, shown }: Trace): string | null {
   const jump = shown.find((line) => line.includes('Spinner.position.x'))
   if (jump === undefined || !/^frame 4[45] /u.test(jump))
@@ -39,7 +53,11 @@ type Clips = { clips?: { root: { bone: string; ground: number; turn: number } | 
 
 const near = (value: number, want: number, within: number) => Math.abs(value - want) < within
 
-/** The figure's hand, under its hips 0.5 m out and 1.25 m up, and the grip on it. */
+/**
+ * The figure's hand, under its hips 0.5 m out and 1.25 m up, and the grip on it.
+ * @param rig - The rig.
+ * @returns The figure's hand, under its hips 0.5 m out and 1.25 m up, and the grip on it.
+ */
 export function figureRig(rig: Rig): string | null {
   const hand = rig.skeletons?.[0]?.bones.find((bone) => bone.name === 'Hand')
   if (hand?.parent !== 'Hips') return `Hand's parent is ${hand?.parent ?? 'missing'}, wanted Hips`
@@ -48,7 +66,11 @@ export function figureRig(rig: Rig): string | null {
   return rig.attachments?.[0]?.bone === 'Hand' ? null : 'no attachment on Hand'
 }
 
-/** The walks' comparison: the hips' rotation only here, and their position 1 m apart at most. */
+/**
+ * The walks' comparison: the hips' rotation only here, and their position 1 m apart at most.
+ * @param data - The data.
+ * @returns The walks' comparison.
+ */
 export function walkDiff(data: Diff): string | null {
   const [pair] = data.diff ?? []
   if (pair?.onlyOurs?.join() !== 'Skeleton3D:Hips (rotation)')
@@ -59,7 +81,11 @@ export function walkDiff(data: Diff): string | null {
     : `largest difference ${JSON.stringify(largest)}, wanted the hips' position by 1 m`
 }
 
-/** The clips' first root travel, when it is the hips' 2 m walk turning 90 degrees. */
+/**
+ * The clips' first root travel, when it is the hips' 2 m walk turning 90 degrees.
+ * @param data - The data.
+ * @returns The clips' first root travel, when it is the hips' 2 m walk turning 90 degrees.
+ */
 export function hipsWalk(data: Clips): string | null {
   const [clip] = data.clips ?? []
   const root = clip?.root

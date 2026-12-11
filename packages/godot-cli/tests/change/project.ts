@@ -40,7 +40,11 @@ export type Fixture = ReturnType<typeof fixture>
 /** A fixture maker, as useFixtures gives one: each fixture is removed after its test. */
 export type Make = (files: Readonly<Record<string, string>>) => Fixture
 
-/** Makes a committed fixture of `files` (the project by default) with `edit` made to it. */
+/**
+ * Makes a committed fixture of `files` (the project by default) with `edit` made to it.
+ * @param make - The make.
+ * @returns What it gives.
+ */
 export const editing =
   (make: Make): ((edit: Edit, files?: Readonly<Record<string, string>>) => Fixture) =>
   (edit, files = godotProject) => {
@@ -50,6 +54,11 @@ export const editing =
     return f
   }
 
-/** The change set `source` lists in a fixture. */
+/**
+ * The change set `source` lists in a fixture.
+ * @param f - The fixture.
+ * @param source - The source.
+ * @returns The change set `source` lists in a fixture.
+ */
 export const setOf = (f: Readonly<{ ws: Fixture['ws'] }>, source?: ChangeSource): ChangeSet =>
   changeSet(f.ws, source ?? { kind: 'uncommitted' })

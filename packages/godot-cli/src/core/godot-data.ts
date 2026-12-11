@@ -4,14 +4,22 @@ import { join } from 'node:path'
 
 import type { Workspace } from '@benfeather-skills/engine-runtime'
 
-/** The private environment for an agent's Godot user data. */
+/**
+ * The private environment for an agent's Godot user data.
+ * @param ws - The checkout.
+ * @returns The private environment for an agent's Godot user data.
+ */
 export function godotDataEnvironment(ws: Workspace): Record<string, string> {
   return process.platform === 'darwin'
     ? { HOME: join(ws.state, 'home') }
     : { XDG_DATA_HOME: join(ws.state, 'data') }
 }
 
-/** The root that Godot and the editor bridge derive from their environment. */
+/**
+ * The root that Godot and the editor bridge derive from their environment.
+ * @param env - The environment it runs under.
+ * @returns The root that Godot and the editor bridge derive from their environment.
+ */
 export function godotDataRoot(env: Readonly<Record<string, string | undefined>>): string {
   const home = env['HOME'] ?? homedir()
   return process.platform === 'darwin'
@@ -19,7 +27,12 @@ export function godotDataRoot(env: Readonly<Record<string, string | undefined>>)
     : (env['XDG_DATA_HOME'] ?? join(home, '.local/share'))
 }
 
-/** Shares the editor discovery registry with its server while keeping Godot's data private. */
+/**
+ * Shares the editor discovery registry with its server while keeping Godot's data private.
+ * @param ws - The checkout.
+ * @param env - The environment it runs under.
+ * @returns What it gives.
+ */
 export function worktreeEditorEnvironment(
   ws: Workspace,
   env: Readonly<Record<string, string>>,

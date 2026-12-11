@@ -11,7 +11,10 @@ import { useFixtures } from '../../support/fixtures.ts'
 
 const fixture = useFixtures()
 
-/** A checkout with notes.md and a passed job, and the folder its evidence goes to. */
+/**
+ * A checkout with notes.md and a passed job, and the folder its evidence goes to.
+ * @returns A checkout with notes.md and a passed job, and the folder its evidence goes to.
+ */
 function checkout() {
   const f = fixture({ 'project.godot': '[application]\n', 'notes.md': 'notes', 'shot.png': 'png' })
   const job = new Job(f.ws, 'verify', {})
@@ -19,7 +22,11 @@ function checkout() {
   return { f, id: job.record.id, folder: join(f.ws.root, '.tmp/evidence/run') }
 }
 
-/** The evidence a job pin left in the checkout's state. */
+/**
+ * The evidence a job pin left in the checkout's state.
+ * @param state - The state.
+ * @returns The evidence a job pin left in the checkout's state.
+ */
 const pins = (state: string) =>
   existsSync(join(state, 'evidence')) ? readdirSync(join(state, 'evidence')) : []
 

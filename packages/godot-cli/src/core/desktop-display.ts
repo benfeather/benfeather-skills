@@ -10,7 +10,12 @@ type Socket = Readonly<{ name: string; stat: Stats }>
 /** Where X keeps its displays' sockets; their lock files sit in its parent. */
 export const x11Sockets = '/tmp/.X11-unix'
 
-/** The sockets in `folder` whose names `pattern` matches, each with its stat; none if it's gone. */
+/**
+ * The sockets in `folder` whose names `pattern` matches, each with its stat; none if it's gone.
+ * @param folder - The folder.
+ * @param pattern - The pattern.
+ * @returns The sockets in `folder` whose names `pattern` matches, each with its stat.
+ */
 function socketsIn(folder: string, pattern: RegExp): Socket[] {
   let names: string[]
   try {
@@ -24,7 +29,11 @@ function socketsIn(folder: string, pattern: RegExp): Socket[] {
     .filter((entry): entry is Socket => entry.stat?.isSocket() === true)
 }
 
-/** Whether something listens on the socket at `path`: a compositor that died leaves its file. */
+/**
+ * Whether something listens on the socket at `path`: a compositor that died leaves its file.
+ * @param path - The path.
+ * @returns Whether something listens on the socket at `path`.
+ */
 function accepts(path: string): Promise<boolean> {
   return new Promise((resolve) => {
     const socket = createConnection(path)
@@ -44,6 +53,9 @@ function accepts(path: string): Promise<boolean> {
 /**
  * Whether X display `number` is an Xvfb's, as its lock file names the server's pid. Under a /proc
  * mounted hidepid, another user's Xvfb can't be read, so it counts as a desktop.
+ * @param x11 - The X11 display.
+ * @param number - The number.
+ * @returns Whether X display `number` is an Xvfb's, as its lock file names the server's pid.
  */
 function virtual(x11: string, number: number): boolean {
   try {
@@ -54,7 +66,12 @@ function virtual(x11: string, number: number): boolean {
   }
 }
 
-/** The first of `names` in `folder` whose socket accepts a connection, if any. */
+/**
+ * The first of `names` in `folder` whose socket accepts a connection, if any.
+ * @param folder - The folder.
+ * @param names - The names.
+ * @returns The first of `names` in `folder` whose socket accepts a connection, if any.
+ */
 async function firstLive(folder: string, names: readonly string[]): Promise<string | undefined> {
   for (const name of names) if (await accepts(join(folder, name))) return name
   return undefined

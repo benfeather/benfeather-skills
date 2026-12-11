@@ -12,7 +12,12 @@ const summaryLine = /^Sweep: /mu
 // An engine or script error.
 const errorLine = /ERROR:/u
 
-/** An error line, with the script location Godot logs under it, the line after it. */
+/**
+ * An error line, with the script location Godot logs under it, the line after it.
+ * @param line - The line.
+ * @param next - The next.
+ * @returns An error line, with the script location Godot logs under it, the line after it.
+ */
 function withLocation(line: string, next: string | undefined): string {
   const location = next?.trim() ?? ''
   return location.startsWith('at:') ? `${line.trim()} ${location}` : line.trim()
@@ -24,6 +29,8 @@ type SeedReport = Readonly<{ seed: number; point: string | undefined }>
 /**
  * The seeds a shard's output reports, in order, each failed by its own FAILED status or by the
  * first error logged since the seed before it; and the error logged after its last seed, if any.
+ * @param output - The output.
+ * @returns The seeds a shard's output reports, in order.
  */
 function reportedSeeds(output: string): { reports: SeedReport[]; after?: string } {
   const lines = output.split('\n')
@@ -41,7 +48,11 @@ function reportedSeeds(output: string): { reports: SeedReport[]; after?: string 
   return pending === undefined ? { reports } : { reports, after: pending }
 }
 
-/** How a shard's process ended badly: a timeout or a nonzero exit, else undefined. */
+/**
+ * How a shard's process ended badly: a timeout or a nonzero exit, else undefined.
+ * @param result - The result.
+ * @returns How a shard's process ended badly.
+ */
 function exitFault(result: ProcessResult): string | undefined {
   if (result.timedOut) return 'timed out'
   return result.exitCode === 0 ? undefined : `exit ${result.exitCode}`
@@ -53,6 +64,8 @@ function exitFault(result: ProcessResult): string | undefined {
  * every seed reported is the shard's own, beside its seeds. A shard that logged no seed line, no
  * fault and a `Sweep:` summary passed all its seeds. Seeds it never reported otherwise are left to
  * the verdict's expected count.
+ * @param shard - The shard.
+ * @returns One shard's seeds.
  */
 function shardSeeds(shard: SweepShard): { seeds: readonly SeedReport[]; fault?: string } {
   const { reports, after } = reportedSeeds(fullOutput(shard.result))
@@ -70,7 +83,12 @@ function shardSeeds(shard: SweepShard): { seeds: readonly SeedReport[]; fault?: 
     : { seeds: [...reports, { seed: unreported, point: fault }] }
 }
 
-/** A shard's fault after every seed it reported: a run-wide problem, counted as no seed. */
+/**
+ * A shard's fault after every seed it reported: a run-wide problem, counted as no seed.
+ * @param shard - The shard.
+ * @param fault - The fault.
+ * @returns A shard's fault after every seed it reported.
+ */
 function shardFault(shard: SweepShard, fault: string): Case {
   return {
     name: `exit of seeds ${shard.start}-${shard.start + shard.n - 1}`,
@@ -87,6 +105,7 @@ function shardFault(shard: SweepShard, fault: string): Case {
  *
  * @param shards - Every shard of the sweep, in seed order
  * @param replay - The command that sweeps one seed alone
+ * @returns Every seed case of a sweep, in seed order.
  */
 export function sweepCases(
   shards: readonly SweepShard[],

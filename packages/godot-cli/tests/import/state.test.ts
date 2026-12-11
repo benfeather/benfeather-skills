@@ -38,7 +38,10 @@ const hornet = { source: 'hornet.glb', ext: 'scn', bytes: 'hornet v1', cached: '
 // A VRAM-compressed texture's imported file carries two extensions.
 const colormap = { source: 'art/colormap.png', ext: 's3tc.ctex', bytes: 'red', cached: 'red' }
 
-/** A checkout holding the assets, each with its import cached, and sources older than it. */
+/**
+ * A checkout holding the assets, each with its import cached, and sources older than it.
+ * @returns A checkout holding the assets, each with its import cached, and sources older than it.
+ */
 function checkoutImporting(...assets: readonly Asset[]) {
   const f = fixture({ 'project.godot': '[application]\n', ...importedAssets(assets) })
   cleanup.push(f.close)
@@ -46,7 +49,13 @@ function checkoutImporting(...assets: readonly Asset[]) {
   return f
 }
 
-/** A checkout whose asset a merge changed to `bytes`, and whose fake engine's import catches up. */
+/**
+ * A checkout whose asset a merge changed to `bytes`, and whose fake engine's import catches up.
+ * @param asset - The asset.
+ * @param bytes - The bytes.
+ * @returns A checkout whose asset a merge changed to `bytes`, and whose fake engine's import
+ *   catches up.
+ */
 function checkoutReimporting(asset: Asset, bytes: string) {
   const f = checkoutImporting(asset)
   const name = basename(importBase(asset.source))
@@ -57,7 +66,11 @@ function checkoutReimporting(asset: Asset, bytes: string) {
   return f
 }
 
-/** What doctor says to do next, empty when the checkout is ready. */
+/**
+ * What doctor says to do next, empty when the checkout is ready.
+ * @param readiness - The readiness.
+ * @returns What doctor says to do next, empty when the checkout is ready.
+ */
 function nextStep(readiness: ReturnType<typeof importReadiness>): string {
   return readiness.ready ? '' : readiness.next
 }
@@ -206,7 +219,11 @@ withProcfs('stale assets fail fast, naming them, while an editor owns the cache'
   expect(String(error)).toContain('godot-cli editor refresh')
 })
 
-/** An engine run's context on the checkout, with the fake engine and a job of its own. */
+/**
+ * An engine run's context on the checkout, with the fake engine and a job of its own.
+ * @param ws - The checkout.
+ * @returns An engine run's context on the checkout, with the fake engine and a job of its own.
+ */
 function runContext(ws: Workspace) {
   const job = new Job(ws, 'fixture', {})
   cleanup.push(() => {

@@ -21,7 +21,12 @@ afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
 })
 
-/** A runtime folder and an X socket folder, each holding a listening socket for every name. */
+/**
+ * A runtime folder and an X socket folder, each holding a listening socket for every name.
+ * @param wayland - The wayland.
+ * @param x11 - The X11 display.
+ * @returns A runtime folder and an X socket folder, each holding a listening socket for every name.
+ */
 function sockets(wayland: readonly string[], x11: readonly string[] = []) {
   mkdirSync(scratch, { recursive: true })
   const root = mkdtempSync(join(scratch, 'display-'))
@@ -79,7 +84,10 @@ it('finds nothing when neither folder holds a socket, or exists', async () => {
   expect(await desktopDisplay(join(runtime, 'gone'), join(xDir, 'gone'))).toEqual({})
 })
 
-/** A socket file at `path` that nothing listens on, as a compositor killed mid-session leaves. */
+/**
+ * A socket file at `path` that nothing listens on, as a compositor killed mid-session leaves.
+ * @param path - The path.
+ */
 async function deadSocket(path: string): Promise<void> {
   const listener = Bun.spawn([
     process.execPath,

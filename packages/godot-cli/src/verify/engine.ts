@@ -11,6 +11,9 @@ import type { StepRunner } from './steps.ts'
  * The gate's steps that run Godot, after the import cache; a stale cache fails every engine step on
  * the same classes or assets, so its one plain error says why. No test or scenario plays here:
  * those run on demand (test, scenario run), and the smoke suite before a branch lands (merge).
+ * @param ctx - The operation's context.
+ * @param step - The step.
+ * @param gd - The GDScript files.
  */
 export async function engineSteps(
   ctx: Context,
@@ -26,6 +29,8 @@ export async function engineSteps(
 /**
  * Refuses a gate whose engine steps would import a checkout setup hasn't readied (requireSetup),
  * before any step runs.
+ * @param ctx - The operation's context.
+ * @param input - The input.
  */
 export function requireEngineSetup(
   ctx: Context,

@@ -21,6 +21,7 @@ const hidden = new Set(['lines', 'linesCut', 'grep', 'output', 'command', 'exitC
  * them; its command, exit code and timeout, the same for every passed run, stay in the JSON.
  *
  * @param data - The engine run's result
+ * @returns A passed engine run as text.
  */
 export function engineRunText(data: unknown): string {
   const parsed = shownRun.safeParse(data)

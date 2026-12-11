@@ -42,7 +42,12 @@ const reported = (code: string, retryable: boolean): ChildRun<unknown> =>
     result: { ok: false, error: { code, message: `${code} said.`, details: { n: 1 }, retryable } },
   })
 
-/** The failure childPass throws for the run. */
+/**
+ * The failure childPass throws for the run.
+ * @param run - The run.
+ * @param as - What it runs as.
+ * @returns The failure childPass throws for the run.
+ */
 function failure(run: ChildRun<unknown>, as: ChildStep = step) {
   try {
     childPass(run, as)
@@ -160,7 +165,12 @@ it("a .env file Bun doesn't load for the run's NODE_ENV leaves the merge's own v
   expect(run.result).toEqual({ ok: true, data: { limit: '999' }, jobId: 'j' })
 })
 
-/** Runs a stand-in godot-cli that prints `output` (each line as given) under runChild with `parse`. */
+/**
+ * Runs a stand-in godot-cli that prints `output` (each line as given) under runChild with `parse`.
+ * @param output - The output.
+ * @param parse - The parse.
+ * @returns What it gives.
+ */
 async function standIn(
   output: readonly string[],
   parse: (

@@ -20,6 +20,8 @@ const smokeWhen = ['game/main/**', 'project.godot', 'tests/scenarios/**', 'tools
 /**
  * What scenario affected says of each path: hive.gd is the hive check's and the swarm sweep's,
  * every check loads the lobby (adding the smoke suite), docs are apart.
+ * @param paths - The paths.
+ * @returns What scenario affected says of each path.
  */
 function affected(paths: readonly string[]): Affected {
   const hive = paths.filter((path) => path.startsWith('game/hive/'))
@@ -155,6 +157,8 @@ it('--suite adds its scenarios to the choice once each, naming the suite and kee
 /**
  * A profile with a smoke suite and smokeWhen, recipe a covering game/ and the sweep s covering it
  * too, on master.
+ * @returns A profile with a smoke suite and smokeWhen, recipe a covering game/ and the sweep s
+ *   covering it too, on master.
  */
 function profiled() {
   const r = repos()

@@ -13,7 +13,11 @@ import { expect, it, vi } from 'vitest'
 
 import { changeSet, type ChangeSet, type ChangeSource } from '../../src/change/change-set.ts'
 
-/** Each listed path with its difference, and a rename's old path. */
+/**
+ * Each listed path with its difference, and a rename's old path.
+ * @param set - The change set.
+ * @returns Each listed path with its difference, and a rename's old path.
+ */
 const listed = (set: ChangeSet) =>
   set.paths.map((change) =>
     change.from === undefined
@@ -21,7 +25,11 @@ const listed = (set: ChangeSet) =>
       : `${change.difference} ${change.from} -> ${change.path}`,
   )
 
-/** A repository whose next state adds, modifies, deletes and renames one path each through git. */
+/**
+ * A repository whose next state adds, modifies, deletes and renames one path each through git.
+ * @returns A repository whose next state adds, modifies, deletes and renames one path each through
+ *   git.
+ */
 function fourKinds(): Repo {
   const r = repo({
     'keep.txt': 'keep\n',
@@ -36,7 +44,12 @@ function fourKinds(): Repo {
   return r
 }
 
-/** Runs `then` each time git resolves `ref` to its commit, as another process moving it would. */
+/**
+ * Runs `then` each time git resolves `ref` to its commit, as another process moving it would.
+ * @param ref - The git reference.
+ * @param then - What follows.
+ * @returns What it gives.
+ */
 function afterResolving(ref: string, then: () => void) {
   const spawn = Bun.spawnSync.bind(Bun)
   const resolves = (command: unknown) =>

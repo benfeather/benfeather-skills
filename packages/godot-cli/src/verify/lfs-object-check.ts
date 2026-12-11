@@ -6,6 +6,8 @@ import { cleanEnv, ToolError } from '@benfeather-skills/engine-runtime'
 /**
  * The blobs HEAD's tree records in a repository, none before its first commit. An LFS pointer among
  * them names an object the commit doesn't add, so its object needn't be hashed again.
+ * @param root - The root folder.
+ * @returns The blobs HEAD's tree records in a repository, none before its first commit.
  */
 export function headBlobs(root: string): ReadonlySet<string> {
   const proc = Bun.spawnSync(['git', 'ls-tree', '-r', '-z', '--format=%(objectname)', 'HEAD'], {
@@ -17,7 +19,11 @@ export function headBlobs(root: string): ReadonlySet<string> {
   return new Set(proc.exitCode === 0 ? proc.stdout.toString().split('\0').filter(Boolean) : [])
 }
 
-/** The SHA-256 of a file's bytes, read in 1 MiB chunks. */
+/**
+ * The SHA-256 of a file's bytes, read in 1 MiB chunks.
+ * @param file - The file.
+ * @returns The SHA-256 of a file's bytes, read in 1 MiB chunks.
+ */
 function sha256(file: string): string {
   const hash = createHash('sha256')
   const chunk = Buffer.allocUnsafe(1 << 20)
@@ -35,6 +41,9 @@ function sha256(file: string): string {
  * Checks that an LFS object holds the bytes its OID names. Git LFS's smudge trusts its local store,
  * so a corrupt object would otherwise reach the tree, and the private index would call it clean.
  *
+ * @param object - The object.
+ * @param oid - The object ID.
+ * @param path - The path.
  * @throws ToolError LFS_OBJECT_CORRUPT naming the path and the fix.
  */
 export function assertLfsObject(object: string, oid: string, path: string): void {

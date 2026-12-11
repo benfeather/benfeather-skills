@@ -26,7 +26,11 @@ type ProcessEnd =
   | 'unexplained'
 let end: ProcessEnd = 'killed'
 
-/** The relay's process for one session, which ends without a full report. */
+/**
+ * The relay's process for one session, which ends without a full report.
+ * @param command - The command.
+ * @returns The relay's process for one session, which ends without a full report.
+ */
 function fakeRelay(command: readonly string[]): ProcessResult {
   const result = { command, output: '', log: null, timedOut: false }
   const report = command[3] ?? ''

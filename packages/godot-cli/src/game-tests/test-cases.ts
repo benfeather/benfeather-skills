@@ -7,10 +7,18 @@ import type { Case, Run } from '../verdict/verdict.ts'
 import type { GateTestResult } from './junit.ts'
 import type { GutRun } from './run.ts'
 
-/** A test's name as test takes it: its file name without .gd. */
+/**
+ * A test's name as test takes it: its file name without .gd.
+ * @param test - The test.
+ * @returns A test's name as test takes it.
+ */
 const testName = (test: string): string => basename(test, '.gd')
 
-/** What failed in a test file: how many of its functions, or why none ran. */
+/**
+ * What failed in a test file: how many of its functions, or why none ran.
+ * @param result - The result.
+ * @returns What failed in a test file.
+ */
 function failurePoint(result: Readonly<GateTestResult>): string {
   if (result.ran > 0) return `${result.ran - result.passed} of its ${result.ran} functions failed`
   // A file none of whose tests ran has one failure: why.
@@ -20,6 +28,8 @@ function failurePoint(result: Readonly<GateTestResult>): string {
 /**
  * The one test function that failed in a test file, from its failures (`<file>.<function>: …`), or
  * undefined when none or several did, or none of it ran.
+ * @param result - The result.
+ * @returns The one test function that failed in a test file, from its failures.
  */
 function soleFailedFunction(result: Readonly<GateTestResult>): string | undefined {
   const prefix = `${testName(result.test)}.`
@@ -30,13 +40,21 @@ function soleFailedFunction(result: Readonly<GateTestResult>): string | undefine
   return functions.length === 1 ? functions[0] : undefined
 }
 
-/** The command that replays a failed test file: its one failed function alone, else all of it. */
+/**
+ * The command that replays a failed test file: its one failed function alone, else all of it.
+ * @param result - The result.
+ * @returns The command that replays a failed test file.
+ */
 function replayOf(result: Readonly<GateTestResult>): string {
   const only = soleFailedFunction(result)
   return `godot-cli test ${testName(result.test)}${only === undefined ? '' : ` --test ${only}`}`
 }
 
-/** A test file's case: its seconds, and when it failed, each failed function with its assertion. */
+/**
+ * A test file's case: its seconds, and when it failed, each failed function with its assertion.
+ * @param result - The result.
+ * @returns A test file's case.
+ */
 function fileCase(result: Readonly<GateTestResult>): Case {
   const name = testName(result.test)
   if (result.ok) return { name, ok: true, seconds: result.seconds }
@@ -60,6 +78,7 @@ function fileCase(result: Readonly<GateTestResult>): Case {
  *
  * @param tests - The test files the run meant to play, by path
  * @param gut - The run as GUT and its shards ended
+ * @returns The run's cases.
  */
 export function testRun(tests: readonly string[], gut: Readonly<GutRun>): Run {
   const exit: Case[] =

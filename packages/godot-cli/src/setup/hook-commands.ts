@@ -22,7 +22,11 @@ const shellWord = /("[^"]*"|'[^']*'|[^\s;&|]+)/u.source
 const leadingCd = new RegExp(`^cd\\s+${shellWord}$`, 'u')
 const gitIn = new RegExp(`^git\\s+-C\\s+${shellWord}\\s`, 'u')
 
-/** The directory every segment's `git -C` names, when they all name the same one. */
+/**
+ * The directory every segment's `git -C` names, when they all name the same one.
+ * @param segments - The segments.
+ * @returns The directory every segment's `git -C` names, when they all name the same one.
+ */
 function sharedGitDirectory(segments: readonly string[]): string | undefined {
   const dirs = segments.map((segment) => gitIn.exec(segment)?.[1])
   return dirs.length > 0 && dirs.every((dir) => dir !== undefined && dir === dirs[0])
@@ -35,6 +39,9 @@ function sharedGitDirectory(segments: readonly string[]): string | undefined {
  * command in it is git run there; otherwise the session's. A session in one checkout that drives a
  * worktree by absolute paths has such a command checked in the worktree, so other sessions' changes
  * in its own checkout are not blamed on it.
+ * @param command - The command.
+ * @param cwd - The folder it runs in.
+ * @returns The directory a shell command runs in.
  */
 export function commandDirectory(command: string, cwd: string): string {
   const segments = command
@@ -86,7 +93,11 @@ const engineAdvice = {
     'Run Blender through blender-cli: `blender-cli run [--gpu] [--blend FILE] SCRIPT` for a script, `blender-cli gui` for the GUI; `blender-cli --help` lists the rest.',
 } as const
 
-/** The index of the program a command's words run, or -1 when they run none. */
+/**
+ * The index of the program a command's words run, or -1 when they run none.
+ * @param words - The words.
+ * @returns The index of the program a command's words run, or -1 when they run none.
+ */
 function programIndex(words: readonly string[]): number {
   let launched = false
   for (const [index, word] of words.entries()) {
@@ -101,7 +112,13 @@ function programIndex(words: readonly string[]): number {
   return -1
 }
 
-/** The git subcommand a command's words run after `git` at `index`, skipping git's own options. */
+/**
+ * The git subcommand a command's words run after `git` at `index`, skipping git's own options.
+ * @param words - The words.
+ * @param index - The index.
+ * @returns The git subcommand a command's words run after `git` at `index`, skipping git's own
+ *   options.
+ */
 function gitSubcommand(words: readonly string[], index: number): string | undefined {
   const rest = words.slice(index + 1)
   const at = rest.findIndex(
@@ -110,7 +127,11 @@ function gitSubcommand(words: readonly string[], index: number): string | undefi
   return rest[at]
 }
 
-/** The engine a bare engine call runs, as the key of its advice, or null. */
+/**
+ * The engine a bare engine call runs, as the key of its advice, or null.
+ * @param segment - The segment.
+ * @returns The engine a bare engine call runs, as the key of its advice, or null.
+ */
 function bareEngine(segment: ShellSegment): keyof typeof engineAdvice | null {
   const program = segment.words[programIndex(segment.words)]
   const match = program === undefined ? null : engineBinary.exec(basename(program))

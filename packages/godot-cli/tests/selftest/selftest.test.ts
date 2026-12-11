@@ -12,14 +12,20 @@ import { fakeEngine } from '../support/fake-engine.ts'
 import { useFolders } from '../support/temp-folders.ts'
 
 const folder = useFolders('selftest-')
-/** An addons/gut folder, as far as the selftest looks into one. */
+/**
+ * An addons/gut folder, as far as the selftest looks into one.
+ * @returns An addons/gut folder, as far as the selftest looks into one.
+ */
 function gutFolder(): string {
   const gut = folder()
   writeFileSync(join(gut, 'gut_cmdln.gd'), 'extends SceneTree\n')
   return gut
 }
 
-/** A godot-cli that fails every command it is given, as one whose engine is missing would. */
+/**
+ * A godot-cli that fails every command it is given, as one whose engine is missing would.
+ * @returns A godot-cli that fails every command it is given, as one whose engine is missing would.
+ */
 const failing: Run = () => ({
   stdout: `${JSON.stringify({
     version: 1,
@@ -32,12 +38,23 @@ const failing: Run = () => ({
   stderr: '',
 })
 
-/** The machine the selftest runs on: a stand-in Godot and the given godot-cli. */
+/**
+ * The machine the selftest runs on: a stand-in Godot and the given godot-cli.
+ * @param run - The run.
+ * @param gpu - Whether it uses the GPU.
+ * @returns The machine the selftest runs on.
+ */
 function machine(run: Run, gpu: boolean): SelftestMachine {
   return { env: { GODOT: fakeEngine(folder()) }, run, gpu }
 }
 
-/** The selftest's printed report, as it ran with `args` on `on`, and its exit status. */
+/**
+ * The selftest's printed report, as it ran with `args` on `on`, and its exit status.
+ * @param args - The arguments.
+ * @param json - Whether json.
+ * @param on - The machine it runs on.
+ * @returns The selftest's printed report, as it ran with `args` on `on`, and its exit status.
+ */
 function report(args: readonly string[], json: boolean, on: SelftestMachine) {
   const log = vi.spyOn(console, 'log').mockImplementation(() => {})
   const status = selftest(args, json, on)
@@ -135,7 +152,11 @@ describe('setUp', () => {
 })
 
 describe('tearDown', () => {
-  /** The pool folder godot-cli's own runs in `root`, a git checkout, take slots of, made. */
+  /**
+   * The pool folder godot-cli's own runs in `root`, a git checkout, take slots of, made.
+   * @param root - The root folder.
+   * @returns The pool folder godot-cli's own runs in `root`, a git checkout, take slots of, made.
+   */
   function poolOf(root: string): string {
     Bun.spawnSync(['git', 'init', '--quiet', root])
     const { directory } = godotPool(workspace(root))

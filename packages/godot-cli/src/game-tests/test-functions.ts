@@ -18,7 +18,12 @@ type FunctionPick = Readonly<{ tests: readonly string[]; note: string }>
 /** How many test functions a refusal names before it counts the rest. */
 const MAX_NAMED = 40
 
-/** Each test function as `<file>.<function>`, the first MAX_NAMED of them and a count of the rest. */
+/**
+ * Each test function as `<file>.<function>`, the first MAX_NAMED of them and a count of the rest.
+ * @param files - The files.
+ * @returns Each test function as `<file>.<function>`, the first MAX_NAMED of them and a count of
+ *   the rest.
+ */
 function namedFunctions(files: readonly TestFunctions[]): string {
   const all = files.flatMap(({ test, functions }) =>
     functions.map((name) => `${basename(test, '.gd')}.${name}`),
@@ -57,6 +62,12 @@ function pickFunction(ws: Workspace, picked: readonly string[], name: string): F
  * lie inside the checkout, or given `testFunction`, those declaring a test function whose name
  * contains it, declared or inherited, which the note adds.
  *
+ * @param ws - The checkout.
+ * @param picked - What was picked.
+ * @param options - Its options.
+ * @param options.note - The note.
+ * @param options.testFunction - The test function.
+ * @returns The test files to play, and the note saying how they were picked.
  * @throws ToolError NO_TESTS when `testFunction` is given and no file has one
  */
 export function chosenTests(

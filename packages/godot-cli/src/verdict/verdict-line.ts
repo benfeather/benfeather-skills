@@ -29,6 +29,8 @@ export type CarriedVerdict = Readonly<{
 /**
  * The verdict `value` carries (a pass's data, a failure's details, a step's data), or null for a
  * value that carries none, such as an older record's or another operation's.
+ * @param value - The value.
+ * @returns The verdict `value` carries.
  */
 export function carriedVerdict(value: unknown): CarriedVerdict | null {
   const parsed = carried.safeParse(value)
@@ -37,13 +39,20 @@ export function carriedVerdict(value: unknown): CarriedVerdict | null {
   return { outcome: verdict.outcome, line: verdict.line, cases: cases ?? [] }
 }
 
-/** The verdict a result carries, from its data when it passed and its details when it failed. */
+/**
+ * The verdict a result carries, from its data when it passed and its details when it failed.
+ * @param result - The result.
+ * @returns The verdict a result carries, from its data when it passed and its details when it
+ *   failed.
+ */
 const resultVerdict = (result: ResultView): CarriedVerdict | null =>
   carriedVerdict(result.ok ? result.data : result.error?.details)
 
 /**
  * The tally line a result carries of its verdict, for the job views, or null for a result of an
  * older shape or one that carries no verdict.
+ * @param result - The result.
+ * @returns The tally line a result carries of its verdict, for the job views.
  */
 export function verdictLine(result: ResultView): string | null {
   return resultVerdict(result)?.line ?? null
@@ -52,6 +61,8 @@ export function verdictLine(result: ResultView): string | null {
 /**
  * The tally line a failed result carries without the cases that passed (`1 of 3 tests passed; FAIL
  * b`), for a reader of the evidence citing it, or null when it carries none.
+ * @param result - The result.
+ * @returns The tally line a failed result carries without the cases that passed.
  */
 export function failedLine(result: ResultView): string | null {
   const line = verdictLine(result)

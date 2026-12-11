@@ -36,6 +36,10 @@ afterEach(() => {
 /**
  * A 32 GB machine whose available memory reads `readings` in GB, one a reading, the last held; its
  * clock moves only as it sleeps, and `onSleep` sees each sleep.
+ * @param readings - The readings.
+ * @param onSleep - The on sleep.
+ * @returns A 32 GB machine whose available memory reads `readings` in GB, one a reading, the last
+ *   held.
  */
 function scriptedMachine(readings: readonly number[], onSleep: () => void = () => {}) {
   let now = 0
@@ -54,7 +58,12 @@ function scriptedMachine(readings: readonly number[], onSleep: () => void = () =
   return { machine, slept: () => now }
 }
 
-/** Admits one headless godot-cli engine on `machine`, running `launch` inside. */
+/**
+ * Admits one headless godot-cli engine on `machine`, running `launch` inside.
+ * @param machine - The machine.
+ * @param launch - The launch.
+ * @returns The t.
+ */
 function launchOn<T>(machine: Machine, launch: (waitedMs: number) => Promise<T>): Promise<T> {
   const { ws } = project
   return admit(
