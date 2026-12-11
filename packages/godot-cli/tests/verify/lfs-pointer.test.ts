@@ -18,8 +18,9 @@ it('marks a pointer with extensions, which only git-lfs can resolve', () => {
   })
 })
 
-it('reads no object from text that only looks like a pointer', () => {
+it("reads no object from text that isn't a pointer or only looks like one", () => {
   for (const text of [
+    'png bytes\n',
     pointer().trimEnd(),
     `${pointer()}trailing\n`,
     pointer().replace('size 12', ''),

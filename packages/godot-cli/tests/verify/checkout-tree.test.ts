@@ -141,8 +141,9 @@ it.skipIf(!lfs)(
 
 it.skipIf(!lfs)('a file LFS would own but git holds whole comes out as git holds it', async () => {
   const f = lfsFixture(fixture, {})
-  const big = 'x'.repeat(4096)
-  f.write('big.png', big)
+  // One past the size LFS reads as a pointer, and one under it that isn't one.
+  const whole = { 'big.png': 'x'.repeat(4096), 'small.png': 'small bytes\n' }
+  for (const [path, text] of Object.entries(whole)) f.write(path, text)
   git(f.ws.root, [
     '-c',
     'filter.lfs.process=',
@@ -151,7 +152,9 @@ it.skipIf(!lfs)('a file LFS would own but git holds whole comes out as git holds
     '-c',
     'filter.lfs.required=false',
     'add',
-    'big.png',
+    ...Object.keys(whole),
   ])
-  expect(await seen(f.ws, (tree) => held(tree, 'big.png'))).toBe(big)
+  expect(
+    await seen(f.ws, (tree) => ({ big: held(tree, 'big.png'), small: held(tree, 'small.png') })),
+  ).toEqual({ big: whole['big.png'], small: whole['small.png'] })
 })
