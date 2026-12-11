@@ -16,7 +16,7 @@ it('names an odd number in a child process', () => {
   expect(child.stdout.toString()).toBe('odd')
 })
 
-// oxlint-disable-next-line node/no-process-env -- coverage-run.test.ts asks for a failing run through it
-it.runIf(process.env['DEMO_FAIL'] === '1')('fails when the run asks it to', () => {
+// coverage-run.test.ts asks for a failing run with `--mode fail`
+it.runIf(import.meta.env['MODE'] === 'fail')('fails when the run asks it to', () => {
   expect.fail('the run asked for a failing test')
 })
