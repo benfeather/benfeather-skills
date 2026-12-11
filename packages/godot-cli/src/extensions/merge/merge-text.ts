@@ -4,7 +4,7 @@ import { basename } from 'node:path'
 
 import type { MergeReport } from './merge-target.ts'
 
-const short = (sha: string | undefined) => sha?.slice(0, 9) ?? '?'
+const short = (sha: string) => sha.slice(0, 9)
 
 function mergedLine(r: MergeReport): string {
   const u = r.update
