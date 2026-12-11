@@ -1,6 +1,7 @@
 // How a scenario's copies end: by a seed it gives, a copy that can't start, a failed copy's grace
 // running out, and the run cancelled.
-import { readFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
@@ -66,4 +67,27 @@ it('a run cancelled before or while it plays stops its copies', async () => {
     await scenarioWorker(work('echo Hosting; sleep 30', {}), process.env, during.signal),
   )
   expect(late.copies.every((copy) => !copy.ok)).toBe(true)
+})
+
+it('the first copy whose GPU falls back to software fails, and stops the others', async () => {
+  // A stand-in Xvfb gives its own process id as its display.
+  const bin = mkdtempSync(join(tmpdir(), 'gpu-displays-'))
+  writeFileSync(join(bin, 'Xvfb'), '#!/bin/sh\necho $$\nexec sleep 30\n')
+  chmodSync(join(bin, 'Xvfb'), 0o755)
+  writeFileSync(join(bin, 'gpu.json'), '{}')
+  const env = {
+    ...process.env,
+    PATH: `${bin}:${process.env['PATH'] ?? ''}`,
+    GODOT_CLI_VULKAN_GPU: join(bin, 'gpu.json'),
+  }
+  const script = 'echo Hosting\necho "Vulkan 1.3 - Forward+ - Using Device: llvmpipe"\nsleep 30'
+  try {
+    const w = { ...work(script, {}), render: 'gpu' as const }
+    const { copies } = played.parse(await scenarioWorker(w, env, new AbortController().signal))
+    // The first to fall back fails; the other, stopped by it, says so.
+    expect(copies.filter((copy) => copy.error !== undefined)).toHaveLength(1)
+    expect(copies.filter((copy) => copy.stopped !== undefined)).toHaveLength(1)
+  } finally {
+    rmSync(bin, { recursive: true, force: true })
+  }
 })
