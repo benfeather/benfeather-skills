@@ -85,9 +85,9 @@ export function stepRunner(ctx: Pick<Context, 'signal'>): {
     )
     results.push(...kept.flat())
   }
-  const judge = (code: string, note?: string) => {
+  const judge = (code: string) => {
     throwIfOnlyBusy(results)
-    return requireSteps(results, code, note)
+    return requireSteps(results, code)
   }
   return { results, step, together, judge }
 }

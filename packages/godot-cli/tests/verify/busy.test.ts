@@ -59,3 +59,13 @@ it('a gate whose only failure is a step under the memory floor fails LOW_MEMORY,
     details: { floorGB: 4 },
   })
 })
+
+it('a busy step with no details of its own still fails busy, with every step', () => {
+  const bare: StepResult = {
+    step: 'import',
+    ok: false,
+    seconds: 1,
+    error: { code: 'RESOURCE_BUSY', message: 'Busy.', retryable: true },
+  }
+  expect(thrown([passed, bare])?.details).toMatchObject({ steps: [passed, bare] })
+})

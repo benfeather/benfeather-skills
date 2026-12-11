@@ -3,6 +3,7 @@
 
 import { ToolError } from '@benfeather-skills/engine-runtime'
 
+import { present } from '../core/narrow.ts'
 import { isSteps, renderError, renderSteps } from '../core/render.ts'
 import { verdictLine } from '../verdict/verdict-line.ts'
 import {
@@ -26,7 +27,8 @@ export type StepResult = {
 
 /** A failed step's case: its error's first line as the point, the rest of it as its text. */
 function failedStep(result: Readonly<StepResult>): Case {
-  const [point = 'failed', ...rest] = renderError(result.error).split('\n')
+  const [first, ...rest] = renderError(result.error).split('\n')
+  const point = present(first, "a step's error line")
   const text = rest.join('\n').trim()
   return {
     name: result.step,
@@ -59,16 +61,9 @@ export function stepsVerdict(results: readonly Readonly<StepResult>[]): VerdictD
  *
  * @throws ToolError `code` when a step failed, or none ran
  */
-export function requireSteps(
-  results: readonly Readonly<StepResult>[],
-  code: string,
-  note?: string,
-): VerdictData {
+export function requireSteps(results: readonly Readonly<StepResult>[], code: string): VerdictData {
   const run = stepsRun(results)
-  const verdict = requireVerdict(run, code, {
-    ...(note === undefined ? {} : { note }),
-    details: { steps: results },
-  })
+  const verdict = requireVerdict(run, code, { details: { steps: results } })
   return verdictData(verdict, run.cases)
 }
 
