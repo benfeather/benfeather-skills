@@ -20,11 +20,11 @@ const managed: Readonly<Record<Exclude<GodotMode, 'run'>, { run: string; holds: 
  * @throws ToolError USE_MANAGED_OPERATION, naming the flag and the operation to run instead.
  */
 export function refuseManagedMode(godot: GodotArgs): void {
-  const { kind, flag } = godot.mode
-  if (kind === 'run') return
-  const { run, holds } = managed[kind]
+  const { mode } = godot
+  if (mode.kind === 'run') return
+  const { run, holds } = managed[mode.kind]
   throw new ToolError(
     'USE_MANAGED_OPERATION',
-    `engine run refuses ${flag ?? kind}: its own operation runs the ${kind} with ${holds}, which engine run doesn't. Run ${run} instead.`,
+    `engine run refuses ${mode.flag}: its own operation runs the ${mode.kind} with ${holds}, which engine run doesn't. Run ${run} instead.`,
   )
 }

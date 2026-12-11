@@ -10,7 +10,7 @@ export type DisplayServer = Readonly<{
   /** The server's program, as failures name it. */
   name: string
   /** Its command line; once ready, it prints one line on stdout that names its display. */
-  command: readonly string[]
+  command: readonly [string, ...string[]]
   /** The server's own environment. */
   env: Environment
   /** The variables a client sets to draw on it, given the line it printed. */

@@ -14,7 +14,7 @@ export type GodotArgs = Readonly<{
   /** --check-only: Godot parses the script and exits, loading it itself. */
   checkOnly: boolean
   /** The mode it starts, and the flag that chose it (--editor, -e, --import, --export-release). */
-  mode: Readonly<{ kind: GodotMode; flag?: string }>
+  mode: Readonly<{ kind: 'run' } | { kind: Exclude<GodotMode, 'run'>; flag: string }>
   /** The project folder --path names, else a project.godot argument's folder. */
   project?: string
   /** The port --lsp-port gives the editor's language server. */

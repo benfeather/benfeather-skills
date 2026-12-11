@@ -17,7 +17,7 @@ function readyLine(child: ChildProcess, name: string): Promise<string> {
     }, 10000)
     child.stdout?.once('data', (data: Buffer) => {
       clearTimeout(timer)
-      resolve(data.toString().trim().split('\n')[0] ?? '')
+      resolve(data.toString().trim().replace(/\n.*/su, ''))
     })
     child.once('error', (error) => {
       clearTimeout(timer)
@@ -70,7 +70,7 @@ export async function withDisplay<T>(
   const server: DisplayServer =
     options.display === 'wayland' ? swayServer(render, env) : xvfbServer(env)
   try {
-    const [program = '', ...args] = server.command
+    const [program, ...args] = server.command
     const child = spawn(program, args, {
       env: server.env,
       detached: true,
