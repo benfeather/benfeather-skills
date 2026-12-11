@@ -1,0 +1,15 @@
+// The declarations of the modules a project's extension imports through the godot-cli link, which
+// build.ts bundles into dist/. Engine-runtime is private, so it is mapped to its source and emitted
+// beside godot-cli's, for the bundle to inline.
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "rootDir": "..",
+    "outDir": ".tmp/declarations",
+    "paths": { "@benfeather-skills/engine-runtime": ["../engine-runtime/src/index.ts"] }
+  },
+  "files": ["src/extension.ts", "src/core/staged-definitions.ts"]
+}

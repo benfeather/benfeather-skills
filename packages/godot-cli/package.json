@@ -35,7 +35,8 @@
   },
   "dependencies": {
     "@npgamedev/godot-mcp-server": "catalog:",
-    "oxfmt": "catalog:"
+    "oxfmt": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@benfeather-skills/engine-runtime": "workspace:*",
@@ -48,10 +49,11 @@
     "github-slugger": "catalog:",
     "remark-gfm": "catalog:",
     "remark-parse": "catalog:",
+    "rolldown": "1.5.0",
+    "rolldown-plugin-dts": "0.31.0",
     "typescript": "catalog:",
     "unified": "catalog:",
-    "vitest": "catalog:",
-    "zod": "catalog:"
+    "vitest": "catalog:"
   },
   "engines": {
     "bun": ">=1.4"

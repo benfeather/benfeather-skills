@@ -33,6 +33,58 @@ define({
 })
 `
 
+/**
+ * Type-level checks on the installed declarations, which the project type-checks but never loads.
+ * An untyped `define` would leave the handler's input `any`, so the expected error would not come.
+ */
+const TYPED_EXTENSION = `import { define, defineVerifyStep, requireSuccess, run, z } from 'godot-cli'
+define({
+  name: 'fixture count',
+  description: 'Typed fixture',
+  schema: z.object({ count: z.number() }).strict(),
+  // @ts-expect-error -- count is a number, which has no toUpperCase
+  handler: (_ctx, input) => input.count.toUpperCase(),
+})
+defineVerifyStep({
+  name: 'fixture_step',
+  when: ['**/*.ts'],
+  run: async (ctx) => {
+    requireSuccess(await run(['true'], { cwd: ctx.ws.root }))
+  },
+})
+`
+
+/** A strict project config, as an extension's project (pests-included) type-checks with. */
+const TSCONFIG = {
+  compilerOptions: {
+    allowImportingTsExtensions: true,
+    exactOptionalPropertyTypes: true,
+    module: 'Preserve',
+    moduleResolution: 'Bundler',
+    noEmit: true,
+    noUncheckedIndexedAccess: true,
+    strict: true,
+    target: 'ESNext',
+    types: ['bun'],
+    verbatimModuleSyntax: true,
+  },
+  include: ['*.ts'],
+}
+
+/** A package's manifest, for its version. */
+const manifestVersion = z.object({ version: z.string() })
+
+/**
+ * The version of `name` this package builds against, so the project type-checks with the same one.
+ *
+ * @param name - A package this one depends on.
+ * @returns Its installed version.
+ */
+async function installedVersion(name: string): Promise<string> {
+  const manifest = Bun.resolveSync(`${name}/package.json`, PACKAGE)
+  return manifestVersion.parse(await Bun.file(manifest).json()).version
+}
+
 /** What a command left behind. */
 interface Ran {
   readonly exitCode: number
@@ -132,11 +184,17 @@ beforeAll(async () => {
   const manifest = {
     name: 'scratch',
     private: true,
-    devDependencies: { [NAME]: `file:${tarball}` },
+    devDependencies: {
+      [NAME]: `file:${tarball}`,
+      typescript: await installedVersion('typescript'),
+      '@types/bun': await installedVersion('@types/bun'),
+    },
   }
   await writeFile(join(project, 'package.json'), JSON.stringify(manifest))
   await writeFile(join(project, 'project.godot'), '[application]\nconfig/name="scratch"\n')
   await writeFile(join(project, 'extension.ts'), EXTENSION)
+  await writeFile(join(project, 'typed.ts'), TYPED_EXTENSION)
+  await writeFile(join(project, 'tsconfig.json'), JSON.stringify(TSCONFIG))
   // The editor toolkit godot-cli's MCP extension extends, so `mcp addon` installs the extension.
   await mkdir(join(project, 'addons', 'godot_mcp_toolkit'), { recursive: true })
   const extensions = ['extension.ts', 'godot-cli/merge']
@@ -182,6 +240,17 @@ describe('the packed tarball, installed in a project outside this repo', () => {
     expect(shout.result).toMatchObject({ ok: true, data: 'EARWIG' })
     const help = await godotCli('help')
     expect(JSON.stringify(help.result)).toContain('merge check')
+  })
+
+  it("type-checks a project's extensions strictly against the installed package's declarations", async () => {
+    // Loading the extensions links node_modules/godot-cli to dist/extension.js, which they import.
+    await godotCli('help')
+    const checked = await run(
+      [join(project, 'node_modules', '.bin', 'tsc'), '--pretty', 'false'],
+      project,
+    )
+    expect(checked.stdout).toBe('')
+    expect(checked.exitCode).toBe(0)
   })
 
   it("runs a job in the bundle's job worker", async () => {
