@@ -102,7 +102,10 @@ export function copyRender(
 
 /**
  * The command line of one copy of a run, given the engine that plays it; Godot's own log file goes
- * beside the copy's captured output, `<role>.godot.log`, never into the shared user://logs.
+ * beside the copy's captured output, `<role>.godot.log`, never into the shared user://logs. A copy
+ * plays no sound (Godot's Dummy audio driver, which headless implies), so a machine with no sound
+ * card or server (CI's runner) draws it without the audio drivers' errors; the run's own
+ * --audio-driver in godotArgs comes later, and wins.
  * @param work - The work.
  * @param executable - The executable.
  * @param role - The role.
@@ -115,9 +118,9 @@ export function copyCommand(work: ScenarioWork, executable: string, role = 'host
     executable,
     '--log-file',
     join(work.directory, `${role}.godot.log`),
+    ...(copyRender(work, role) === 'headless' ? ['--headless'] : ['--audio-driver', 'Dummy']),
     ...work.godotArgs,
     ...copyFrames(work.video, role, work.stepFps),
-    ...(copyRender(work, role) === 'headless' ? ['--headless'] : []),
     '--path',
     work.project,
     '-s',
