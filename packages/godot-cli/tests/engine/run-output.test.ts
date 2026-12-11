@@ -59,3 +59,17 @@ it('reads back a small log whole', () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+it('a run with nothing of its own says so, and one without a log reads its output', () => {
+  expect(runLinesText(runLines('Godot Engine v4.7.2.stable.official\n'))).toBe(
+    'No output of its own.',
+  )
+  const result = {
+    command: ['godot'],
+    exitCode: 0,
+    output: 'printed\n',
+    timedOut: false,
+    log: null,
+  }
+  expect(engineRunLog(result)).toBe('printed\n')
+})

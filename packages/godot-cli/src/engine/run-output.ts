@@ -33,14 +33,11 @@ export type RunLines = Readonly<{
 
 /** Whether each line is the engine's boilerplate; a continuation goes with the line it extends. */
 function boilerplateFlags(all: readonly string[]): boolean[] {
-  const flags: boolean[] = []
-  for (const line of all)
-    flags.push(
-      continuation.test(line)
-        ? (flags.at(-1) ?? false)
-        : boilerplate.some((pattern) => pattern.test(line)),
-    )
-  return flags
+  let previous = false
+  return all.map((line) => {
+    if (!continuation.test(line)) previous = boilerplate.some((pattern) => pattern.test(line))
+    return previous
+  })
 }
 
 /**
