@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
-import { usesNix } from '../../src/core/environment.ts'
+import { usesNix } from '../../src/core/dev-shell.ts'
 import { shellOutcome } from '../../src/mcp/dev-shell.ts'
 import { serve } from '../../src/mcp/serve.ts'
 import { fakes } from '../support/fakes.ts'

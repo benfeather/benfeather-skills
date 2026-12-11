@@ -7,13 +7,9 @@ import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { workspace } from '../../src/core/context.ts'
-import {
-  assertBun,
-  devEnvironment,
-  emptyWorktrees,
-  privateCommand,
-  versionAtLeast,
-} from '../../src/core/environment.ts'
+import { devEnvironment } from '../../src/core/dev-shell.ts'
+import { emptyWorktrees } from '../../src/core/disk.ts'
+import { assertBun, privateCommand, versionAtLeast } from '../../src/core/environment.ts'
 import { fixture } from '../support/fixtures.ts'
 import { onPlatform } from '../support/platform.ts'
 

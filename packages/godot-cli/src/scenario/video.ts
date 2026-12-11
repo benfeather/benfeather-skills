@@ -19,6 +19,7 @@ import { type Context, jobOf } from '../core/operations.ts'
 import { contactSheet } from '../engine/visuals.ts'
 import { outputPath } from '../output/output-path.ts'
 import { runStem } from './plan.ts'
+import { onPath } from '../core/on-path.ts'
 
 /** The copy a run records: its role, the frames a second it is stepped and recorded at, its AVI. */
 export interface VideoWork {
@@ -228,7 +229,7 @@ export async function recordVideo(
   if (!existsSync(video.file))
     return { copy, marks, error: `the ${copy} wrote no video: see ${log}` }
   mkdirSync(dirname(output), { recursive: true })
-  if (Bun.which('ffmpeg', { PATH: ctx.env['PATH'] ?? '' }) === null) {
+  if (onPath('ffmpeg', ctx.env) === null) {
     const kept = output.replace(/\.mp4$/u, '.avi')
     copyFileSync(video.file, kept)
     rmSync(video.file)

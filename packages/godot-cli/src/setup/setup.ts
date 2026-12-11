@@ -9,9 +9,10 @@ import { withSpill } from '../output/spill.ts'
 import { setupHooks } from './git-hooks.ts'
 import { setupExtension } from './setup-extension.ts'
 import { usesLfs } from './state.ts'
+import { onPath } from '../core/on-path.ts'
 
 async function allowDirenv(ctx: Context): Promise<void> {
-  if (existsSync(join(ctx.ws.root, '.envrc')) && Bun.which('direnv') !== null)
+  if (existsSync(join(ctx.ws.root, '.envrc')) && onPath('direnv', ctx.env) !== null)
     requireSuccess(
       await run(['direnv', 'allow', '.'], { cwd: ctx.ws.root, env: ctx.env, signal: ctx.signal }),
     )

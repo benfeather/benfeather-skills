@@ -30,6 +30,7 @@ import { config } from '../core/config.ts'
 import { toolRoot } from '../entry-point.ts'
 import type { Context } from '../core/operations.ts'
 import { pinnedTree } from '../core/pinned-sources.ts'
+import { onPath } from '../core/on-path.ts'
 
 /** What a pass's verdict depends on: equal keys judge the same thing. */
 export interface PassKey {
@@ -112,7 +113,7 @@ export function checkoutTree(ws: Workspace): string | undefined {
  */
 function engineIdentity(ws: Workspace, env: Readonly<Record<string, string | undefined>>) {
   const executable = env['GODOT'] ?? config(ws).engine.executable
-  const found = Bun.which(executable, { PATH: env['PATH'] ?? '', cwd: ws.root })
+  const found = onPath(executable, env, ws.root)
   if (found === null) return 'unavailable'
   const real = realpathSync(found)
   const { size, mtimeMs } = statSync(real)

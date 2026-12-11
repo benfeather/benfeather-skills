@@ -9,10 +9,10 @@ import {
 } from '@benfeather-skills/engine-runtime'
 
 import { config } from '../core/config.ts'
-import { diskReport } from '../core/disk.ts'
+import { diskReport, emptyWorktrees } from '../core/disk.ts'
 import { editorPids, registryEditors } from '../core/editors.ts'
 import { godotPool } from '../core/engine-limits.ts'
-import { devEnvironment, emptyWorktrees } from '../core/environment.ts'
+import { devEnvironment } from '../core/dev-shell.ts'
 import { define, z, type Context } from '../core/operations.ts'
 import { importReadiness } from '../import/state.ts'
 import { capabilities, safeguards } from './doctor-probes.ts'

@@ -1,9 +1,10 @@
 import { ToolError } from '@benfeather-skills/engine-runtime'
 
 import { config } from '../core/config.ts'
-import { devEnvironment, usesNix } from '../core/environment.ts'
+import { devEnvironment, usesNix } from '../core/dev-shell.ts'
 import { present } from '../core/narrow.ts'
 import type { Context } from '../core/operations.ts'
+import { onPath } from '../core/on-path.ts'
 
 /**
  * One gate tool: whether the gate can run it, where it was looked for (the checkout's dev shell, or
@@ -56,7 +57,7 @@ export async function gateTools(ctx: Context): Promise<Record<string, GateTool>>
   const { env, from } = found
   return Object.fromEntries(
     names.map((name): [string, GateTool] => {
-      const path = Bun.which(name, { PATH: env['PATH'] ?? '', cwd: ctx.ws.root })
+      const path = onPath(name, env, ctx.ws.root)
       return [name, path === null ? { available: false, from } : { available: true, from, path }]
     }),
   )

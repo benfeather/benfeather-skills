@@ -1,68 +1,13 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { run } from '@benfeather-skills/engine-runtime'
-
-import { config } from '../core/config.ts'
 import { memoryReport } from '../core/engine-limits.ts'
-import { versionAtLeast } from '../core/environment.ts'
 import type { Context } from '../core/operations.ts'
 import { sheetFont } from '../image/sheet-font.ts'
 import { gateTools } from './gate-tools.ts'
-import { anyOf, installCommands } from './install.ts'
-
-/** A runtime's version against its floor, or why it gave none. */
-export type Runtime = Readonly<{
-  available: boolean
-  version?: string
-  reason?: string
-  required: string
-}>
-
-/** A binary doctor didn't find, and the commands that install it, each one enough alone. */
-export type Missing = Readonly<{ available: false; reason: string; install: readonly string[] }>
-
-/** Whether a runtime answers with a version at least the floor. */
-async function probeVersion(
-  ctx: Context,
-  command: readonly string[],
-  floor: string,
-): Promise<Runtime> {
-  try {
-    const result = await run([...command], {
-      cwd: ctx.ws.root,
-      env: ctx.env,
-      signal: ctx.signal,
-      timeoutMs: 10000,
-    })
-    const version = /\d+\.\d+\.\d+/u.exec(result.output)?.[0] ?? ''
-    return {
-      available: result.exitCode === 0 && versionAtLeast(version, floor),
-      version,
-      required: `>=${floor}`,
-    }
-  } catch (error) {
-    return { available: false, reason: String(error), required: `>=${floor}` }
-  }
-}
-
-/**
- * Godot as `GODOT`, else the profile's executable, names it, with its version against the floor;
- * a missing one names the commands that install it on `platform`, in its reason too.
- */
-function probeGodot(ctx: Context, platform: NodeJS.Platform): Promise<Runtime | Missing> {
-  const { executable, minimumVersion } = config(ctx.ws).engine
-  const godot = ctx.env['GODOT'] ?? executable
-  if (Bun.which(godot, { PATH: ctx.env['PATH'] ?? '', cwd: ctx.ws.root }) !== null)
-    return probeVersion(ctx, [godot, '--version'], minimumVersion)
-  const install = installCommands('godot', platform)
-  return Promise.resolve({
-    available: false,
-    reason: `No Godot executable ${godot}. Install it with ${anyOf(install)}.`,
-    required: `>=${minimumVersion}`,
-    install,
-  })
-}
+import { installCommands } from './install.ts'
+import { probeGodot, probeVersion, type Missing, type Runtime } from './runtime-probes.ts'
+import { onPath } from '../core/on-path.ts'
 
 /** `found` as doctor reports it, with the commands that install `name` on `platform` when missing. */
 function hinted<T extends Readonly<{ available: boolean }>>(
@@ -90,7 +35,7 @@ export async function capabilities(
   for (const [name, tool] of Object.entries(await gateTools(ctx)))
     found[name] = tool.from === 'PATH' ? hinted(name, tool, platform) : tool
   for (const name of ['unshare', 'ip', 'Xvfb', 'sway', 'magick', 'ffmpeg']) {
-    const available = Bun.which(name, { PATH: ctx.env['PATH'] ?? '' }) !== null
+    const available = onPath(name, ctx.env) !== null
     found[name] = hinted(name, { available }, platform)
   }
   const font = await sheetFont(ctx)

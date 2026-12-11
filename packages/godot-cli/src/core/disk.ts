@@ -1,13 +1,14 @@
-// Free disk space: doctor's warning under disk.warnGB, naming what uses the space, and the floor
-// under which runs that write logs, shots and videos refuse to start.
+// Free disk space: doctor's warning under disk.warnGB, naming what uses the space, the floor under
+// which runs that write logs, shots and videos refuse to start, and worktrees emptied of files.
 
 import { existsSync, lstatSync, readdirSync, statfsSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { ToolError, type Workspace } from '@benfeather-skills/engine-runtime'
+import { git, ToolError, type Workspace } from '@benfeather-skills/engine-runtime'
 
 import { config } from './config.ts'
 import { checkoutPaths } from './context.ts'
+import { present } from './narrow.ts'
 
 const gib = 2 ** 30
 
@@ -82,4 +83,20 @@ export function assertDiskRoom(ws: Workspace): void {
     `${inGB(free)} GB free on the disk holding ${ws.root}, under the ${floorGB} GB a run needs (disk.floorGB). Free space first: godot-cli job prune (--dry-run lists first) clears old jobs and evidence copies; godot-cli doctor names what uses the space.`,
     { freeGB: inGB(free), floorGB },
   )
+}
+
+/**
+ * Registered worktrees whose folder is empty, as a host's cleanup can leave them: `git worktree
+ * remove` fails on one, having no `.git` to validate. One `git worktree add` is still filling is
+ * left out.
+ */
+export function emptyWorktrees(ws: Workspace): string[] {
+  if (ws.gitRoot === null) return []
+  return git(ws.root, ['worktree', 'list', '--porcelain'])
+    .split('\n\n')
+    .flatMap((entry) => {
+      const path = present(entry.split('\n')[0], 'a worktree line').replace(/^worktree /u, '')
+      const empty = existsSync(path) && readdirSync(path).length === 0
+      return empty && !entry.includes('\nlocked initializing') ? [path] : []
+    })
 }

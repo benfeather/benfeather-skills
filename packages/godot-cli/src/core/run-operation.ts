@@ -3,7 +3,7 @@ import { parseSlotWait, slotWaitVariable, type Workspace } from '@benfeather-ski
 import type { HeldLease } from './checkout-lease.ts'
 import { withTurn } from './engine-admission.ts'
 import { assertRoom } from './engine-limits.ts'
-import { devEnvironment } from './environment.ts'
+import { devEnvironment } from './dev-shell.ts'
 import { type Job } from './jobs.ts'
 import type { Context, Operation } from './operations.ts'
 

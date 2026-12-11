@@ -2,13 +2,14 @@ import { ToolError } from '@benfeather-skills/engine-runtime'
 
 import type { DisplayServer } from './display-server.ts'
 import type { Environment } from './visuals.ts'
+import { onPath } from '../core/on-path.ts'
 
 /**
  * Fails, saying where it comes from, when Xvfb, the private display a drawn run needs, isn't on
  * PATH.
  */
 export function requireXvfb(env: Environment): void {
-  if (Bun.which('Xvfb', { PATH: env['PATH'] ?? '' }) === null)
+  if (onPath('Xvfb', env) === null)
     throw new ToolError(
       'DISPLAY_UNAVAILABLE',
       "Xvfb is not on PATH, and a drawn run or a worktree's editor needs it. godot-cli's Nix package puts it on its PATH on Linux, as a project's dev shell may; otherwise install xorg-server (Xvfb) on the machine.",

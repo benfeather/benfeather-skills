@@ -6,6 +6,7 @@ import { ToolError } from '@benfeather-skills/engine-runtime'
 import type { Display, DisplayServer } from './display-server.ts'
 import { makeRuntimeFolder, removeRuntimeFolder } from './runtime-folder.ts'
 import type { Environment, Render } from './visuals.ts'
+import { onPath } from '../core/on-path.ts'
 
 /**
  * The headless sway's configuration: an output the size of Xvfb's screen with no background
@@ -46,7 +47,7 @@ function withoutSession(env: Environment): Environment {
 
 /** Fails, saying where it comes from, when sway, the private Wayland display, isn't on PATH. */
 function requireSway(env: Environment): void {
-  if (Bun.which('sway', { PATH: env['PATH'] ?? '' }) === null)
+  if (onPath('sway', env) === null)
     throw new ToolError(
       'DISPLAY_UNAVAILABLE',
       "sway is not on PATH, and a drawn run with display wayland needs it. godot-cli's Nix package puts it on its PATH on Linux; otherwise install sway on the machine, or draw on display x11.",

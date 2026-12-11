@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { cleanEnv, ToolError, type Workspace } from '@benfeather-skills/engine-runtime'
 
 import { editorLspPort } from '../core/editors.ts'
-import { usesNix } from '../core/environment.ts'
+import { usesNix } from '../core/dev-shell.ts'
 import { flakeDir, flakeRef } from '../core/flake.ts'
 
 /** A dev shell's environment, or why entering it failed. */

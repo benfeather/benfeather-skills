@@ -5,6 +5,7 @@ import { run } from '@benfeather-skills/engine-runtime'
 
 import { workspace } from '../core/context.ts'
 import { flakeDir, flakeRef } from '../core/flake.ts'
+import { onPath } from '../core/on-path.ts'
 
 /** The most processes of a group whose stacks are taken: an engine and a wrapper or two. */
 const maxProcesses = 4
@@ -141,13 +142,12 @@ export function gdbCommand(
   env: Readonly<Record<string, string | undefined>>,
   root?: string,
 ): string[] | null {
-  const path = { PATH: env['PATH'] ?? '' }
-  const onPath = Bun.which('gdb', path)
-  if (onPath !== null) return [onPath]
+  const gdb = onPath('gdb', env)
+  if (gdb !== null) return [gdb]
   if (root === undefined || root === '') return null
   const flake = flakeDir(workspace(root))
   if (!existsSync(join(flake, 'flake.nix'))) return null
-  const nix = Bun.which('nix', path)
+  const nix = onPath('nix', env)
   return nix === null ? null : [nix, 'develop', flakeRef(flake), '--command', 'gdb']
 }
 

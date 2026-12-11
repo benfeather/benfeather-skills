@@ -17,6 +17,7 @@ import {
   timeoutField,
   type Staged,
 } from './stage.ts'
+import { onPath } from '../core/on-path.ts'
 
 const stripColumns = 8
 const stripTileWidth = 320
@@ -233,8 +234,7 @@ export async function movieStrip(
   }>,
 ): Promise<string | undefined> {
   if (window === undefined) return undefined
-  if (Bun.which('ffmpeg', { PATH: ctx.env['PATH'] ?? '' }) === null)
-    return 'none: ffmpeg is not on the PATH'
+  if (onPath('ffmpeg', ctx.env) === null) return 'none: ffmpeg is not on the PATH'
   const { filter, note } = stripFilter(window, fps)
   const failed = await drawStrip(ctx, avi, png, filter)
   if (failed !== null) throw new ToolError('SCENE_MOVIE_FAILED', failed)

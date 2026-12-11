@@ -4,6 +4,7 @@ import { cleanEnv } from '@benfeather-skills/engine-runtime'
 
 import { lfsProcess } from './lfs-process.ts'
 import { stagedGit } from './staged-git.ts'
+import { onPath } from '../core/on-path.ts'
 
 /**
  * The source's config entries whose keys match `pattern`, as git reads them there, every scope
@@ -46,7 +47,7 @@ export function configureLfs(source: string, common: string, target: string): st
     ['filter.lfs.required', 'true'],
   ] as const)
     stagedGit(target, ['config', '--local', key, value], fix)
-  if (Bun.which('git-lfs') === null) return undefined
+  if (onPath('git-lfs', cleanEnv(), source) === null) return undefined
   const config = Bun.spawnSync(['git', 'config', '--get', 'lfs.storage'], {
     cwd: source,
     env: cleanEnv(),

@@ -5,7 +5,7 @@ import { atomicJson, git, ToolError, requireSuccess, run } from '@benfeather-ski
 import { z } from 'zod'
 
 import { localPath, subfolderRefusal, workspace } from '../core/context.ts'
-import { emptyWorktrees } from '../core/environment.ts'
+import { emptyWorktrees } from '../core/disk.ts'
 import { define, type Context, jobOf } from '../core/operations.ts'
 import { importProject } from '../engine/godot.ts'
 import { adoptJobs } from '../jobs/retention.ts'
