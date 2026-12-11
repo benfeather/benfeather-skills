@@ -8,6 +8,7 @@ import { readJson, type Workspace } from '@benfeather-skills/engine-runtime'
 import { loadable } from '../change/place.ts'
 import { config } from '../core/config.ts'
 import { localPath } from '../core/context.ts'
+import { present } from '../core/narrow.ts'
 import { reached, referenceGraph, sourceOf } from '../game-tests/reference-graph.ts'
 import { checksOf, sweepsOf, type RecipeView, type RecipeViews } from './recipes.ts'
 
@@ -97,8 +98,8 @@ export interface Apart {
   readonly unitTest: (path: string) => boolean
   /** The scenario manifest's path, which the runner reads and no game file loads. */
   readonly manifest?: string | undefined
-  /** The recipes whose manifest entries the change added or changed; asked for the manifest only. */
-  readonly edited: () => readonly string[]
+  /** The recipes whose entries in the manifest at `path` the change added or changed. */
+  readonly edited: (path: string) => readonly string[]
   /** The suite to add for files every check loads. */
   readonly smoke?: readonly string[] | undefined
 }
@@ -126,7 +127,7 @@ export function apartIn(ws: Workspace, before: BeforeText): Apart {
   return {
     unitTest: (path) => path.startsWith(`${tests.directory}/`) && path.endsWith(tests.suffix),
     manifest,
-    edited: () => (edited ??= manifest === undefined ? [] : editedRecipes(ws, before, manifest)),
+    edited: (path) => (edited ??= editedRecipes(ws, before, path)),
     smoke: scenarios?.suites['smoke'],
   }
 }
@@ -134,7 +135,7 @@ export function apartIn(ws: Workspace, before: BeforeText): Apart {
 /** The recipes affected by a unit test or the manifest. Other paths use coverage and loads. */
 function apartFromLoads(group: RecipeViews, path: string, apart: Apart): string[] | undefined {
   if (apart.unitTest(path)) return []
-  if (path === apart.manifest) return apart.edited().filter((name) => name in group)
+  if (path === apart.manifest) return apart.edited(path).filter((name) => name in group)
   return undefined
 }
 
@@ -203,10 +204,10 @@ export function scenarioLoads(
   const graph = referenceGraph(ws)
   const runner = config(ws).scenarios?.runner
   const memo = new Map<string, boolean>()
-  const starts = ['project.godot', ...(runner === undefined ? [] : [runner])]
   return new Map(
     Object.entries(recipes).map(([name, recipe]) => {
-      const roots = [...starts, recipe.script]
+      // A profile with recipes names their runner.
+      const roots = ['project.godot', present(runner, 'the scenario runner'), recipe.script]
       const now = [...reached(graph, roots)].filter((path) => loadable(ws, path, memo))
       return [name, new Set([...now, ...before(roots)])]
     }),

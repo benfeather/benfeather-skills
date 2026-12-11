@@ -313,3 +313,24 @@ it('a deleted script every run reached before (by a bare res://) affects every c
   const none = await execute('scenario run', { changed: true }, f.ws.root)
   expect(none).toMatchObject({ ok: true, data: { runs: [], verdict: { outcome: 'nothing ran' } } })
 })
+
+it('a manifest new since HEAD names every recipe in it', async () => {
+  const manifest = 'tests/scenarios/recipes.json'
+  const runner = 'tests/scenarios/drive.gd'
+  const f = setup({
+    'godot-cli.json': JSON.stringify({
+      version: 1,
+      devShell: 'none',
+      scenarios: { manifest, runner },
+    }),
+    'project.godot': '[application]\n',
+    'tests/scenarios/drive.gd': 'extends SceneTree\n',
+    'tests/scenarios/hive.gd': 'extends Node\n',
+  })
+  f.write(manifest, JSON.stringify({ hive: { ...recipe, script: 'tests/scenarios/hive.gd' } }))
+  const result = await execute('scenario affected', { changed: true }, f.ws.root)
+  expect(result.data).toMatchObject({
+    names: 'hive',
+    scenarios: [{ name: 'hive', why: ['manifest'] }],
+  })
+})
