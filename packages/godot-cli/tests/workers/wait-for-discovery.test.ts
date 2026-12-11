@@ -134,3 +134,15 @@ it('an error result whose blocks hold no "not found" text is returned as it is',
   await expect(waitForDiscovery(callTool, listNames, steppedClock())(call)).resolves.toBe(odd)
   expect(listNames).not.toHaveBeenCalled()
 })
+
+it('with no clock given, it waits on the real one between listings', async () => {
+  const callTool = vi
+    .fn<() => Promise<ToolResult>>()
+    .mockResolvedValueOnce(missing(call.name))
+    .mockResolvedValueOnce(passed)
+  const listNames = vi
+    .fn<() => Promise<readonly string[]>>()
+    .mockResolvedValueOnce([])
+    .mockResolvedValue([call.name])
+  await expect(waitForDiscovery(callTool, listNames, { pollMs: 0 })(call)).resolves.toBe(passed)
+})

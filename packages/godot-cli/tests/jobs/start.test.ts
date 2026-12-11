@@ -188,3 +188,17 @@ it('job start --again launches beside a running twin, and says so when its worke
   const result = await inProcess(f.ws.root, 'job start', input, env)
   expect(result.error).toMatchObject({ code: 'JOB_START_PENDING' })
 }, 30_000)
+
+it("job start returns a launched job's marker, and the job runs to its end", async () => {
+  const f = setup()
+  const result = await inProcess(
+    f.ws.root,
+    'job start',
+    { operation: 'check bare-load' },
+    process.env,
+  )
+  expect(result.error).toBeNull()
+  const { jobId } = result.data as { jobId: string }
+  const waited = await execute('job wait', { id: jobId, timeout: 60 }, f.ws.root)
+  expect(waited.error).toBeNull()
+}, 120_000)

@@ -80,19 +80,29 @@
       "properties": {
         "gdscript": {
           "default": ["gdformat"],
-          "minItems": 1,
           "type": "array",
+          "prefixItems": [
+            {
+              "type": "string"
+            }
+          ],
           "items": {
             "type": "string"
-          }
+          },
+          "minItems": 1
         },
         "lint": {
           "default": ["gdlint"],
-          "minItems": 1,
           "type": "array",
+          "prefixItems": [
+            {
+              "type": "string"
+            }
+          ],
           "items": {
             "type": "string"
-          }
+          },
+          "minItems": 1
         },
         "sortJson": {
           "default": false,
