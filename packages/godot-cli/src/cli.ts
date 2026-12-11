@@ -114,8 +114,7 @@ export async function runHook(
 ): Promise<void> {
   try {
     const { hook } = await import('./setup/hooks.ts')
-    const input = JSON.parse(read() || '{}') as Record<string, unknown>
-    const result = await hook(kind, input)
+    const result = await hook(kind, JSON.parse(read() || '{}'))
     if (result !== null) console.log(JSON.stringify(result))
   } catch (error) {
     console.error(

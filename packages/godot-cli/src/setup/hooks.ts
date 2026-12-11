@@ -20,11 +20,17 @@ import {
 // Provider hooks run around every tool call. They must fail open: an error here that blocked the
 // call would also block the edit that fixes it. The CLI catches anything thrown and exits 0.
 
-export interface HookInput {
-  readonly cwd?: string
-  readonly tool_use_id?: string
-  readonly tool_input?: { readonly file_path?: string; readonly command?: string }
-}
+/** What a host gives a hook: the session's folder, the tool call's id and the call's own input. */
+const hookInput = z.looseObject({
+  cwd: z.string().optional(),
+  tool_use_id: z.string().optional(),
+  tool_input: z
+    .looseObject({ file_path: z.string().optional(), command: z.string().optional() })
+    .optional(),
+})
+
+/** A host's hook input, as hookInput reads it. */
+type HookInput = Readonly<z.infer<typeof hookInput>>
 /** The sources' hashes before a shell command, and when it started. */
 type Snapshot = Readonly<{ at: number; files: Readonly<Record<string, string>> }>
 
@@ -46,8 +52,7 @@ function owner(path: string, cwd: string): { ws: Workspace; file: string } | nul
   while (!existsSync(dir) && dir !== dirname(dir)) dir = dirname(dir)
   try {
     const ws = workspace(dir)
-    const file = relative(ws.root, full)
-    return file.startsWith('..') ? null : { ws, file }
+    return { ws, file: relative(ws.root, full) }
   } catch {
     return null
   }
@@ -173,9 +178,10 @@ function bashBefore(input: HookInput, cwd: string): HookReply {
 
 export function hook(
   kind: string,
-  input: HookInput,
+  given: unknown,
   signal = new AbortController().signal,
 ): Promise<HookReply> {
+  const input = hookInput.parse(given)
   const cwd = input.cwd ?? process.cwd()
   if (kind === 'format') return format(input, cwd, signal)
   if (kind === 'guard') return Promise.resolve(guard(input, cwd))
@@ -200,6 +206,5 @@ define({
         .describe("The host's hook input: cwd, tool_use_id and tool_input."),
     })
     .strict(),
-  handler: (ctx, input) =>
-    hook(input.kind, { cwd: ctx.ws.root, ...(input.input as HookInput) }, ctx.signal),
+  handler: (ctx, input) => hook(input.kind, { cwd: ctx.ws.root, ...input.input }, ctx.signal),
 })

@@ -11,6 +11,7 @@ import {
   formatterCommand,
   gitCommand,
 } from '../../src/setup/hook-commands.ts'
+import { execute } from '../../src/core/operations.ts'
 import { hook } from '../../src/setup/hooks.ts'
 import { cliPath, fixture, packageRoot, withProcfs } from '../support/fixtures.ts'
 
@@ -326,3 +327,34 @@ it('the format hook leaves a file holding conflict markers or unmerged in git, a
     expect(readFileSync(join(f.ws.root, path), 'utf8')).toBe(text)
   }
 })
+
+it('the format hook formats a written Markdown file in place', async () => {
+  const f = fixture({ 'notes.md': '# Notes\n\n\n\n* one\n' })
+  cleanup.push(f.close)
+  await hook('format', { cwd: f.ws.root, tool_input: { file_path: 'notes.md' } })
+  expect(readFileSync(join(f.ws.root, 'notes.md'), 'utf8')).toBe('# Notes\n\n- one\n')
+})
+
+it('the hook operation runs the hook its kind names on the input given', async () => {
+  const f = fixture({})
+  cleanup.push(f.close)
+  const guarded = await execute(
+    'hook',
+    { kind: 'guard', input: { tool_input: { file_path: '' } } },
+    f.ws.root,
+  )
+  expect(guarded).toMatchObject({ ok: true, data: null })
+})
+
+withProcfs(
+  'a shell command whose after half carries no command is read as one with none',
+  async () => {
+    const root = editorRepo()
+    await bashHook(root, 'bash-before', 'python3 x.py')
+    writeFileSync(join(root, 'game/a.gd'), 'extends Node2D\n# Edit by a bare after half\n')
+    const later = new Date(Date.now() + 2000)
+    utimesSync(join(root, 'game/a.gd'), later, later)
+    const answer = await hook('bash-after', { cwd: root, tool_use_id: 'toolu_1' })
+    expect(answer).toMatchObject({ decision: 'block' })
+  },
+)

@@ -92,3 +92,17 @@ it('doctor never builds the dev shell: an unbuilt one reports the tools unavaila
   const dev = cli(f.ws.root, ['doctor', '--dev'], env)
   expect(dev.error).toMatchObject({ code: 'DEVSHELL_UNAVAILABLE' })
 })
+
+it('doctor run inside the dev shell takes the commands from its PATH as the dev shell gives them', () => {
+  const { f, env, shellBin, path } = devShellTools()
+  const inside = cli(f.ws.root, ['doctor'], {
+    ...env,
+    PATH: `${shellBin}:${path}`,
+    GODOT_CLI_SHELL: '1',
+  })
+  expect(inside.data).toMatchObject({
+    capabilities: {
+      gdlint: { available: true, from: 'dev shell', path: join(shellBin, 'gdlint') },
+    },
+  })
+})

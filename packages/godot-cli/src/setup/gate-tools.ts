@@ -1,4 +1,4 @@
-import { ToolError } from '@benfeather-skills/engine-runtime'
+import { asToolError } from '@benfeather-skills/engine-runtime'
 
 import { config } from '../core/config.ts'
 import { devEnvironment, usesNix } from '../core/dev-shell.ts'
@@ -50,8 +50,11 @@ export async function gateTools(ctx: Context): Promise<Record<string, GateTool>>
   try {
     found = await gateEnvironment(ctx)
   } catch (error) {
-    if (!(error instanceof ToolError)) throw error
-    const failed: GateTool = { available: false, from: 'dev shell', error: error.message }
+    const failed: GateTool = {
+      available: false,
+      from: 'dev shell',
+      error: asToolError(error, false).message,
+    }
     return Object.fromEntries(names.map((name) => [name, failed]))
   }
   const { env, from } = found
