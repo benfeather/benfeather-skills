@@ -1,10 +1,10 @@
 // A private Wayland display's runtime folder is removed without reaching through a mount, so a
 // document portal's mount of the user's files at doc/ never loses them (#435).
-import { mkdirSync, mkdtempSync, existsSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, existsSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 
 import { mountsUnder, removeRuntimeFolder } from '../../src/engine/runtime-folder.ts'
 import { inNamespace, packageRoot, withGnuRm } from '../support/fixtures.ts'
@@ -56,3 +56,20 @@ inNamespace('never deletes through a mount that stays: its files are kept', () =
   const result = Bun.spawnSync(['unshare', '-rm', 'sh', '-c', script, process.execPath])
   expect(result.stdout.toString()).toBe('kept\nremoved\n')
 })
+
+withGnuRm(
+  'a mount under the folder with no fusermount to take it off is skipped, and the rest removed',
+  () => {
+    const folder = mkdtempSync(join(tmpdir(), 'runtime-'))
+    const bin = mkdtempSync(join(tmpdir(), 'rm-only-'))
+    symlinkSync(String(Bun.which('rm')), join(bin, 'rm'))
+    vi.stubEnv('PATH', bin)
+    try {
+      removeRuntimeFolder(folder, mount(40, join(folder, 'doc')))
+    } finally {
+      vi.unstubAllEnvs()
+      rmSync(bin, { recursive: true, force: true })
+    }
+    expect(existsSync(folder)).toBe(false)
+  },
+)

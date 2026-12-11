@@ -35,12 +35,9 @@ export function mountsUnder(folder: string, mountinfo: string): string[] {
     .toSorted((a, b) => b.length - a.length)
 }
 
+/** The process's own mount table: a Wayland display, and so its runtime folder, is Linux's alone. */
 function readMountTable(): string {
-  try {
-    return readFileSync('/proc/self/mountinfo', 'utf8')
-  } catch {
-    return ''
-  }
+  return readFileSync('/proc/self/mountinfo', 'utf8')
 }
 
 /**
