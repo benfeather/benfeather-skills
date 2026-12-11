@@ -2,10 +2,10 @@
 // however it changed: Godot itself keys a reimport on the source and its .import params only.
 import { afterEach, expect, it } from 'vitest'
 
-import type { Context } from '../../src/core/operations.ts'
 import { importProject } from '../../src/engine/godot.ts'
 import { changedPostImportScripts } from '../../src/import/post-import-scripts.ts'
 import { planImport } from '../../src/import/run.ts'
+import { rootContext } from '../support/admissions.ts'
 import {
   importContext as contextOf,
   postImportCheckout,
@@ -32,7 +32,7 @@ it('a script with no recorded hash counts as changed, with every source that use
 
 it("a warm cache's import plan reimports the sources of a changed script, and no others", () => {
   const f = checkout()
-  const { assets, scripts } = planImport({ ws: f.ws } as Context, f.ws.root)
+  const { assets, scripts } = planImport(rootContext(f.ws), f.ws.root)
   expect(assets.toSorted()).toEqual(['art/idle.fbx', 'walk.fbx'])
   expect(scripts.map((change) => change.script)).toEqual([script])
 })

@@ -16,6 +16,7 @@ import { git } from '@benfeather-skills/engine-runtime'
 // user:// folder, where scenarios save them by default. It writes in its own checkout or the main
 // checkout's .tmp.
 import { afterEach, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { execute } from '../../src/core/operations.ts'
 import { sheetCommand, tileArguments } from '../../src/engine/visuals.ts'
@@ -119,7 +120,7 @@ it.skipIf(!magick)(
     const images = ['.tmp/shots/a.png', '.tmp/shots/b.png']
     const result = await execute('image sheet', { images }, root)
     expect(result.error).toBeNull()
-    const { output } = result.data as { output: string }
+    const { output } = z.looseObject({ output: z.string() }).parse(result.data)
     expect(output.startsWith(repo.ws.state)).toBe(true)
     expect(existsSync(output)).toBe(true)
   },

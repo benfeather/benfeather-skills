@@ -12,6 +12,7 @@ import { join } from 'node:path'
 
 import { git } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect } from 'vitest'
+import { z } from 'zod'
 
 import { fakes } from '../support/fakes.ts'
 import { inNamespace, useFixtures } from '../support/fixtures.ts'
@@ -152,7 +153,7 @@ inNamespace(
     const { donor, root, env } = worktrees()
     const result = await inProcess(root, 'worktree add', { ref: 'HEAD' }, env)
     expect(result).toMatchObject({ error: null, data: { reused: false } })
-    const { path } = result.data as { path: string }
+    const { path } = z.looseObject({ path: z.string() }).parse(result.data)
     expect(readFileSync(join(path, '.godot/uid_cache.bin'), 'utf8')).toBe('cached uids')
     expect(readFileSync(join(path, '.godot/editor/filesystem_cache10'), 'utf8')).toBe(
       readFileSync(join(donor.ws.root, '.godot/editor/filesystem_cache10'), 'utf8'),

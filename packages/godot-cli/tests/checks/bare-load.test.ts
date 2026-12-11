@@ -8,6 +8,7 @@ import { bareLoad, parseBareLoad } from '../../src/checks/bare-load.ts'
 import { Job } from '../../src/core/jobs.ts'
 import { fixture, inNamespace } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
+import { instance } from '../support/shapes.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
 afterEach(() => {
@@ -90,7 +91,10 @@ inNamespace(
 )
 inNamespace('bare-load fails naming the root error and the fix', async () => {
   const { ctx } = engineFixture(broken)
-  const error = (await bareLoad(ctx, ['tests/a_test.gd']).catch((e: unknown) => e)) as ToolError
+  const error = instance(
+    ToolError,
+    await bareLoad(ctx, ['tests/a_test.gd']).catch((e: unknown) => e),
+  )
   expect(error).toBeInstanceOf(ToolError)
   expect(error.code).toBe('BARE_LOAD_FAILED')
   expect(error.message).toContain('reach the classes that name an autoload untyped')
@@ -100,7 +104,10 @@ inNamespace('bare-load fails naming the root error and the fix', async () => {
 })
 inNamespace('bare-load fails when the engine exits early with no tally', async () => {
   const { ctx } = engineFixture('Segmentation fault\n', 139)
-  const error = (await bareLoad(ctx, ['tests/a_test.gd']).catch((e: unknown) => e)) as ToolError
+  const error = instance(
+    ToolError,
+    await bareLoad(ctx, ['tests/a_test.gd']).catch((e: unknown) => e),
+  )
   expect(error.code).toBe('BARE_LOAD_FAILED')
   expect(error.message).toContain('no compile error')
 })

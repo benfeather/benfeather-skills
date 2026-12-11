@@ -17,6 +17,7 @@ import { define, execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { holdTurn } from '../support/admissions.ts'
 import { fixture, inPidNamespaces } from '../support/fixtures.ts'
+import { instance } from '../support/shapes.ts'
 
 await loadOperations()
 
@@ -91,7 +92,7 @@ it('a holder whose lease another takes is told so by its lost signal, LEASE_LOST
   vi.advanceTimersByTime(5_000)
   expect(held.lost.aborted).toBe(true)
   expect(held.lost.reason).toMatchObject({ code: 'LEASE_LOST' })
-  expect((held.lost.reason as Error).message).toMatch(
+  expect(instance(Error, held.lost.reason).message).toMatch(
     /^verify lost the checkout lease.*format \(pid /u,
   )
   expect(kill).not.toHaveBeenCalled()

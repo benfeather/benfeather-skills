@@ -6,6 +6,7 @@ import { join } from 'node:path'
 
 import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
@@ -65,7 +66,9 @@ it('a check is held to the 30 s budget, a shot scenario to the 90 s one; a sweep
     { name: 'long', timeout: 30, budget: 'check' },
     { name: 'sweep', timeout: 1800 },
   ])
-  expect((plans.data as { budget?: true }[])[3]?.budget).toBeUndefined()
+  expect(
+    z.array(z.looseObject({ budget: z.unknown().optional() })).parse(plans.data)[3]?.budget,
+  ).toBeUndefined()
   const timed = await execute('scenario run', { names, plan: true, timeout: 300 }, f.ws.root)
   expect(timed.data).toEqual(unbudgeted(names.length))
   expect(timed.data).toMatchObject(names.map(() => ({ timeout: 300 })))
@@ -87,7 +90,9 @@ it("the profile's scenarios.checkBudget and shotBudget set the budgets", async (
     { name: 'check', timeout: 90, budget: 'check' },
     { timeout: 60 },
   ])
-  expect((plans.data as { budget?: true }[])[1]?.budget).toBeUndefined()
+  expect(
+    z.array(z.looseObject({ budget: z.unknown().optional() })).parse(plans.data)[1]?.budget,
+  ).toBeUndefined()
 })
 
 inNamespace(

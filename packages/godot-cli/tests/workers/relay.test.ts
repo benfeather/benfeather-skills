@@ -6,6 +6,7 @@ import { join } from 'node:path'
 
 import { atomicJson } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 
 import { relay } from '../../src/workers/mcp.ts'
 import { fakes } from '../support/fakes.ts'
@@ -56,7 +57,7 @@ async function session(
 }
 
 const report = (output: string) =>
-  JSON.parse(readFileSync(output, 'utf8')) as Record<string, unknown>
+  z.record(z.string(), z.unknown()).parse(JSON.parse(readFileSync(output, 'utf8')))
 
 it('a session lists the tools when asked and discovers its groups before its calls', async () => {
   const { output, done } = await session(['editor_refresh'], { groups: ['scene'], list: true })

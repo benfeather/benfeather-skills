@@ -1,7 +1,8 @@
 import { join } from 'node:path'
 
-import { atomicJson, type ToolError } from '@benfeather-skills/engine-runtime'
+import { atomicJson, ToolError } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { Job } from '../../src/core/jobs.ts'
 import { execute } from '../../src/core/operations.ts'
@@ -11,6 +12,7 @@ import { judgedPlay, passedRun } from '../../src/scenario/report.ts'
 import { requireVerdict, verdictData, type Run } from '../../src/verdict/verdict.ts'
 import { stepsRun } from '../../src/verify/step-cases.ts'
 import { fixture } from '../support/fixtures.ts'
+import { instance } from '../support/shapes.ts'
 
 await loadOperations()
 
@@ -44,14 +46,14 @@ function finished(operation: string, result: Readonly<Record<string, unknown>>) 
 async function tallyOf(operation: string, result: Readonly<Record<string, unknown>>) {
   const { f, id } = finished(operation, result)
   const inspected = await execute('job inspect', { id }, f.ws.root)
-  const data = inspected.data as { tally?: string }
+  const data = z.record(z.string(), z.unknown()).parse(inspected.data)
   // The tally sits right after the state, near the top of the rendered record.
   expect(Object.keys(data).slice(0, 4)).toEqual(
-    data.tally === undefined
+    data['tally'] === undefined
       ? ['id', 'operation', 'state', 'input']
       : ['id', 'operation', 'state', 'tally'],
   )
-  return data.tally
+  return data['tally']
 }
 
 /**
@@ -63,7 +65,7 @@ function scenarioResult(runs: readonly ScenarioRun[]): Readonly<Record<string, u
   try {
     return { data: judgedPlay({ runs, reused: [] }) }
   } catch (error) {
-    const { code, message, details } = error as ToolError
+    const { code, message, details } = instance(ToolError, error)
     return { error: { code, message, details, retryable: false } }
   }
 }
@@ -104,7 +106,7 @@ function verdictResult(run: Run, code: string): Readonly<Record<string, unknown>
   try {
     return { data: verdictData(requireVerdict(run, code), run.cases) }
   } catch (error) {
-    const { message, details } = error as ToolError
+    const { message, details } = instance(ToolError, error)
     return { error: { code, message, details, retryable: false } }
   }
 }
@@ -144,7 +146,7 @@ it('job wait returns a passed job as its tally alone, and its runs with details'
   }))
   const { f, id } = finished('scenario run', scenarioResult(runs))
   const brief = await execute('job wait', { id, timeout: 10 }, f.ws.root)
-  const data = brief.data as Record<string, unknown>
+  const data = z.record(z.string(), z.unknown()).parse(brief.data)
   expect(Object.keys(data)).toEqual([
     'id',
     'operation',

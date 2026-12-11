@@ -5,6 +5,7 @@ import { join } from 'node:path'
 
 import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { loadOperations } from '../../src/registry.ts'
 import { godotRendered } from '../../src/scenario/godot-rendered.ts'
@@ -41,7 +42,9 @@ inNamespace(
       const recorded = readFileSync(playTimesFile(f.ws), 'utf8')
         .trim()
         .split('\n')
-        .map((line) => JSON.parse(line) as { name: string; render: string })
+        .map((line) =>
+          z.looseObject({ name: z.string(), render: z.string() }).parse(JSON.parse(line)),
+        )
       expect(recorded).toEqual([expect.objectContaining({ name: 'drawn', render: 'headless' })])
     } finally {
       delete ownEnv()['GODOT']

@@ -1,4 +1,4 @@
-import { type Result, type ToolError, requireSuccess } from '@benfeather-skills/engine-runtime'
+import { type Result, ToolError, requireSuccess } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
@@ -13,6 +13,7 @@ import { loadOperations } from '../../src/registry.ts'
 import { verdictData, verdictOf } from '../../src/verdict/verdict.ts'
 import { requireSteps, type StepResult } from '../../src/verify/step-cases.ts'
 import { fixture } from '../support/fixtures.ts'
+import { instance } from '../support/shapes.ts'
 
 await loadOperations()
 
@@ -30,7 +31,7 @@ function failure(steps: readonly Readonly<StepResult>[]): Result {
   try {
     requireSteps(steps, 'VERIFY_FAILED')
   } catch (thrown) {
-    const { code, message, details } = thrown as ToolError
+    const { code, message, details } = instance(ToolError, thrown)
     const error = { code, message, details, retryable: false }
     return { version: 1, ok: false, operation: 'verify', jobId: 'job-1', data: null, error }
   }
@@ -82,7 +83,7 @@ it('a failed command over thousands of files renders with one cut, not two', () 
   } catch (caught) {
     error = caught
   }
-  const failed = error as ToolError
+  const failed = instance(ToolError, error)
   const text = renderError({ code: failed.code, message: failed.message, details: failed.details })
   expect(text).toContain(
     'command: oxfmt --check docs/page_0.md docs/page_1.md … 1994 more arguments docs/page_1996.md docs/page_1997.md docs/page_1998.md docs/page_1999.md',

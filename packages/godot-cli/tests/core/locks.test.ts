@@ -10,6 +10,7 @@ import { Job } from '../../src/core/jobs.ts'
 import { lease, leaseHolder } from '../../src/core/locks.ts'
 import { rootContext } from '../support/admissions.ts'
 import { fixture } from '../support/fixtures.ts'
+import { instance } from '../support/shapes.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -29,7 +30,7 @@ it('a busy lease fails plainly, naming its owner, and its holder can be named wh
   cleanup.push(release)
   const error = await lease(directory, 'scenario run').catch((e: unknown) => e)
   expect(error).toMatchObject({ code: 'RESOURCE_BUSY' })
-  const message = (error as Error).message
+  const message = instance(Error, error).message
   expect(message).toStartWith('scenario run failed and did nothing: verify (pid ')
   expect(message).toContain('run scenario run again')
   expect(leaseHolder(directory)).toStartWith(`verify (pid ${process.pid}`)
@@ -53,7 +54,9 @@ it('a lease held by a running job names the job, and the advice waits on it', as
   )
   expect(leaseHolder(directory)).toContain(`, job ${job.record.id}) holds the lease`)
   const error = await lease(directory, 'scenario run').catch((e: unknown) => e)
-  expect((error as Error).message).toContain(`Wait for it with godot-cli job wait ${job.record.id}`)
+  expect(instance(Error, error).message).toContain(
+    `Wait for it with godot-cli job wait ${job.record.id}`,
+  )
 })
 
 it("a child handed its parent's lease takes it at once, and leaves it held", async () => {

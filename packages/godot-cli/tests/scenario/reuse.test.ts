@@ -6,6 +6,7 @@ import { checkoutTree } from '../../src/verify/passes.ts'
 import { useFixtures } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 import { passCheckout } from '../support/pass-fixture.ts'
+import { plansOf } from '../support/shapes.ts'
 
 const fixture = useFixtures()
 
@@ -57,7 +58,7 @@ it('scenario run returns the earlier passes of the scenarios it would play, star
   f.write('tests/a.gd', 'extends Node\n')
   f.write('tests/scenarios/recipes.json', JSON.stringify({ solo: recipe }))
   const planned = await inProcess(f.ws.root, 'scenario run', { names: ['solo'], plan: true }, env)
-  scenarioReuse(ctx, { ...run, names: ['solo'] }, planned.data as Plan[]).keep([
+  scenarioReuse(ctx, { ...run, names: ['solo'] }, plansOf(planned.data)).keep([
     { name: 'solo', iteration: 1, ok: true, copies: [] },
   ])
   // The stand-in engine plays nothing: only a reused pass can pass.

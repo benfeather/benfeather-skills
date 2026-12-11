@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { expect } from 'vitest'
+import { z } from 'zod'
 
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
@@ -14,7 +15,15 @@ await loadOperations()
 const fixtures = useFixtures()
 
 type Vector = readonly [number, number, number]
-type Camera = Readonly<{ name: string; x: Vector; y: Vector; z: Vector; reference?: Vector }>
+const vector = z.tuple([z.number(), z.number(), z.number()])
+const cameraShape = z.looseObject({
+  name: z.string(),
+  x: vector,
+  y: vector,
+  z: vector,
+  reference: vector.optional(),
+})
+type Camera = z.infer<typeof cameraShape>
 
 const north: Vector = [0, 0, -1]
 
@@ -41,8 +50,8 @@ async function cameras(): Promise<ReadonlyMap<string, Camera>> {
   const forward = ['--path', '.', '-s', 'res://probe.gd']
   const result = await execute('engine run', { forward, grep: '^CAMERA ' }, f.ws.root)
   expect(result.error).toBeNull()
-  const { lines } = result.data as { lines: string[] }
-  const parsed = lines.map((line) => JSON.parse(line.slice('CAMERA '.length)) as Camera)
+  const { lines } = z.looseObject({ lines: z.array(z.string()) }).parse(result.data)
+  const parsed = lines.map((line) => cameraShape.parse(JSON.parse(line.slice('CAMERA '.length))))
   return new Map(parsed.map((seen) => [seen.name, seen]))
 }
 

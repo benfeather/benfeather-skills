@@ -9,7 +9,7 @@ import { afterEach, expect, it } from 'vitest'
 
 import { workspace } from '../../../src/core/context.ts'
 import { mergeTarget } from '../../../src/extensions/merge/merge-target.ts'
-import { cleanup, commit, land, merge, repos, type MergeData } from '../../support/merge-repos.ts'
+import { cleanup, commit, land, merge, repos, mergeData } from '../../support/merge-repos.ts'
 
 afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
@@ -77,7 +77,7 @@ it('a branch merely behind its target fast-forwards, with no merge commit', asyn
   land(r, 'game/c.gd', 'extends Node\n')
   const result = await merge(r)
   expect(result.error).toBeNull()
-  expect((result.data as MergeData).checked).toBe(git(r.root, ['rev-parse', 'HEAD']))
+  expect(mergeData.parse(result.data).checked).toBe(git(r.root, ['rev-parse', 'HEAD']))
 })
 
 it('a main checkout on no branch needs --into', async () => {

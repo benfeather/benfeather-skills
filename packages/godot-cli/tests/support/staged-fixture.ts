@@ -7,16 +7,23 @@ import type { Context } from '../../src/core/operations.ts'
 import { onStagedTree } from '../../src/verify/staged-tree.ts'
 
 /**
- * The staged gate's tree and its snapshot as `look` sees them, from inside the run.
+ * The staged gate's tree and its snapshot as `look` sees them, from inside the run, as it saw them:
+ * not rehomed onto the checkout's paths, as the run's own result is.
  * @param ws - The checkout.
  * @param look - The look.
  * @returns The staged gate's tree and its snapshot as `look` sees them, from inside the run.
  */
-export const seen = <T>(
+export async function seen<T>(
   ws: Workspace,
   look: (tree: Workspace, snapshot?: Context['snapshot']) => T,
-): Promise<T> =>
-  onStagedTree(ws, (tree, snapshot) => Promise.resolve(look(tree, snapshot))) as Promise<T>
+): Promise<T> {
+  const { promise, resolve } = Promise.withResolvers<T>()
+  await onStagedTree(ws, (tree, snapshot) => {
+    resolve(look(tree, snapshot))
+    return Promise.resolve()
+  })
+  return promise
+}
 
 /**
  * What a path holds in a tree: its text, its link's target, or null when it is absent.

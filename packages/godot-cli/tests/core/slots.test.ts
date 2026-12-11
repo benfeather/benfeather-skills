@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { admit, Job, poolReport, poolStatus, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, beforeEach, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { engineCaller } from '../../src/core/engine-admission.ts'
 import { godotPool } from '../../src/core/engine-limits.ts'
@@ -110,7 +111,10 @@ it('a waiting job says so in job list, job wait and doctor, and gets the slots o
 
   const list = await execute('job list', {}, project.ws.root)
   expect(
-    (list.data as { id: string; waiting?: unknown }[]).find((j) => j.id === job.record.id),
+    z
+      .array(z.looseObject({ id: z.string(), waiting: z.unknown().optional() }))
+      .parse(list.data)
+      .find((j) => j.id === job.record.id),
   ).toMatchObject({ waiting: { slots: 2 } })
   const wait = await execute('job wait', { id: job.record.id, timeout: 0.2 }, project.ws.root)
   expect(wait.error?.code).toBe('JOB_WAIT_TIMEOUT')

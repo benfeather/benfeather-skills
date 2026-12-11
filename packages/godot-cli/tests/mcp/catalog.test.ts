@@ -1,5 +1,6 @@
 // mcp catalog, read from the pinned server without a bridge, and mcp script-write's refusals before one.
 import { expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
@@ -12,7 +13,7 @@ const fixture = useFixtures()
 it('mcp catalog lists every tool, or describes the one named, or names one it lacks', async () => {
   const root = fixture({ 'project.godot': '[application]\n' }).ws.root
   const all = await execute('mcp catalog', {}, root)
-  expect((all.data as unknown[]).length).toBeGreaterThan(1)
+  expect(z.array(z.unknown()).parse(all.data).length).toBeGreaterThan(1)
   const one = await execute('mcp catalog', { tool: 'editor_refresh' }, root)
   expect(one.data).toMatchObject([{ name: 'editor_refresh' }])
   const none = await execute('mcp catalog', { tool: 'no_such_tool' }, root)

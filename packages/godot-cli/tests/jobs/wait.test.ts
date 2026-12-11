@@ -1,14 +1,16 @@
 import { join } from 'node:path'
 
-import { atomicJson, run, type Result } from '@benfeather-skills/engine-runtime'
+import { atomicJson, run } from '@benfeather-skills/engine-runtime'
 import { steppedClock } from '@benfeather-skills/engine-runtime/testing'
 import { afterEach, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 
 import { Job } from '../../src/core/jobs.ts'
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { stepsVerdict } from '../../src/verify/step-cases.ts'
 import { cliPath, defined, fixture } from '../support/fixtures.ts'
+import { resultShape } from '../support/shapes.ts'
 
 await loadOperations()
 
@@ -84,7 +86,7 @@ it('job wait fails at its timeout naming the job and its state, and returns an o
     { cwd: f.ws.root },
   )
   expect(wait.exitCode).toBe(1)
-  const result = JSON.parse(wait.output) as Result
+  const result = resultShape.parse(JSON.parse(wait.output))
   expect(result.ok).toBe(false)
   const error = defined(result.error)
   expect(error).toMatchObject({ code: 'JOB_WAIT_TIMEOUT', retryable: true })
@@ -182,7 +184,7 @@ it('job list names what a job queued for the GPU lease waits on', async () => {
   const job = new Job(f.ws, 'scenario run', {})
   const done = job.waitFor(0, 'gpu')
   const result = await execute('job list', {}, f.ws.root)
-  const row = defined((result.data as Record<string, unknown>[])[0])
+  const row = defined(z.array(z.record(z.string(), z.unknown())).parse(result.data)[0])
   expect(row).toMatchObject({ id: job.record.id, waiting: { slots: 0, gpu: true } })
   expect(row['waitingFor']).toMatch(/^waiting since \S+ for the GPU lease, which /u)
   done()
@@ -195,7 +197,9 @@ it('job list names what a job queued for the GPU lease waits on', async () => {
     error: null,
   })
   const settled = await execute('job list', {}, f.ws.root)
-  expect(defined((settled.data as Record<string, unknown>[])[0])).not.toHaveProperty('waitingFor')
+  expect(
+    defined(z.array(z.record(z.string(), z.unknown())).parse(settled.data)[0]),
+  ).not.toHaveProperty('waitingFor')
 })
 
 it('job wait --logs gives the finished job beside its logs', async () => {

@@ -16,7 +16,7 @@ function outcome(result: Readonly<StepResult>) {
   return 'data' in result ? { data: result.data } : { error: result.error }
 }
 
-const ctx = { ws: undefined as never, env: {}, signal: new AbortController().signal }
+const ctx = { signal: new AbortController().signal }
 
 /**
  * The ToolError requireSteps refuses `results` with.

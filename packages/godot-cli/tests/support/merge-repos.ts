@@ -4,6 +4,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'n
 import { join } from 'node:path'
 
 import { type Result, git } from '@benfeather-skills/engine-runtime'
+import { z } from 'zod'
 
 import { fakes, stopEditors, type Fakes } from './fakes.ts'
 import { fixture } from './fixtures.ts'
@@ -21,12 +22,16 @@ export interface Repos {
 }
 
 /** The parts of merge check's report these tests read. */
-export interface MergeData {
-  update: { state: string; from: string; to: string; target: string } | null
-  checked: string | null
-  jobs: readonly string[]
-  evidence: readonly { item: string; kind: string; copiedTo: string }[]
-}
+export const mergeData = z.looseObject({
+  update: z
+    .looseObject({ state: z.string(), from: z.string(), to: z.string(), target: z.string() })
+    .nullable(),
+  checked: z.string().nullable(),
+  jobs: z.array(z.string()),
+  evidence: z.array(z.looseObject({ item: z.string(), kind: z.string(), copiedTo: z.string() })),
+})
+/** The parts of merge check's report these tests read. */
+export type MergeData = z.infer<typeof mergeData>
 
 /**
  * A main checkout and a locked agent worktree on branch agent, set up as merge check needs.
@@ -69,7 +74,9 @@ export function repos(): Repos {
   )
   chmodSync(join(root, 'godot-cli'), 0o755)
   // Merge is an extension the profile turns on, so a CLI run in the checkout has it too.
-  const profile = JSON.parse(readFileSync(join(root, 'godot-cli.json'), 'utf8')) as object
+  const profile = z
+    .looseObject({})
+    .parse(JSON.parse(readFileSync(join(root, 'godot-cli.json'), 'utf8')))
   repo.write('godot-cli.json', JSON.stringify({ ...profile, extensions: ['godot-cli/merge'] }))
   git(root, ['add', 'godot-cli', 'godot-cli.json'])
   git(root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'Fake gate'])

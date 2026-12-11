@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect } from 'vitest'
+import { z } from 'zod'
 
 import { loadOperations } from '../../src/registry.ts'
 import { withXvfb } from '../support/fixtures.ts'
@@ -98,7 +99,9 @@ withXvfb(
       const plays = readFileSync(playTimesFile(f.ws), 'utf8')
         .trim()
         .split('\n')
-        .map((line) => JSON.parse(line) as { name: string; render: string })
+        .map((line) =>
+          z.looseObject({ name: z.string(), render: z.string() }).parse(JSON.parse(line)),
+        )
       expect(plays.find((play) => play.name === 'second')?.render).toBe('gpu')
     } finally {
       await gpu.release()

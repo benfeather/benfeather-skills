@@ -15,9 +15,15 @@ it('the profile schema file is the source schema, and says what the role variabl
   const file = JSON.parse(
     readFileSync(new URL('../../project.schema.json', import.meta.url), 'utf8'),
   ) as unknown
-  const source = z.toJSONSchema(projectConfigSchema, { io: 'input' }) as unknown as {
-    properties: { scenarios: { properties: Record<string, { description?: string }> } }
-  }
+  const source = z
+    .looseObject({
+      properties: z.looseObject({
+        scenarios: z.looseObject({
+          properties: z.record(z.string(), z.looseObject({ description: z.string().optional() })),
+        }),
+      }),
+    })
+    .parse(z.toJSONSchema(projectConfigSchema, { io: 'input' }))
   expect(file).toEqual(source)
   expect(source.properties.scenarios.properties['roleEnvironment']?.description).toContain('role')
 })
@@ -42,9 +48,11 @@ it("scenario run's description gives the driver's log lines a stall check and a 
 
 it("scenario run's --help says a recipe marked alone: false refuses --alone, and why", () => {
   const { schema } = defined(operations.get('scenario run'))
-  const alone = z.toJSONSchema(schema, { io: 'input' }) as unknown as {
-    properties: { alone: { description: string } }
-  }
+  const alone = z
+    .looseObject({
+      properties: z.looseObject({ alone: z.looseObject({ description: z.string() }) }),
+    })
+    .parse(z.toJSONSchema(schema, { io: 'input' }))
   for (const part of ['alone: false', 'SCENARIO_NEEDS_COPIES', 'wait for peers'])
     expect({ part, said: alone.properties.alone.description.includes(part) }).toEqual({
       part,
@@ -62,11 +70,11 @@ it('scenario run and render run say a drawn run may queue past a shell timeout, 
 
 it("scenario run's --render help says software suits small scenes only, and large levels need gpu", () => {
   const { schema } = defined(operations.get('scenario run'))
-  const { render } = (
-    z.toJSONSchema(schema, { io: 'input' }) as unknown as {
-      properties: { render: { description: string } }
-    }
-  ).properties
+  const { render } = z
+    .looseObject({
+      properties: z.looseObject({ render: z.looseObject({ description: z.string() }) }),
+    })
+    .parse(z.toJSONSchema(schema, { io: 'input' })).properties
   for (const part of [
     'small scenes only',
     '--render gpu',

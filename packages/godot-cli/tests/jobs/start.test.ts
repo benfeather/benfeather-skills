@@ -13,6 +13,7 @@ import {
   ownEnv,
 } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { lease } from '../../src/core/locks.ts'
 import { execute } from '../../src/core/operations.ts'
@@ -59,17 +60,18 @@ it('a job worker runs its request in its checkout and answers in its marker', as
  */
 async function startFailure(result: Result, root: string) {
   if (result.ok) {
-    const { jobId } = result.data as { jobId: string }
+    const { jobId } = z.looseObject({ jobId: z.string() }).parse(result.data)
     const waited = await execute('job wait', { id: jobId, timeout: 100 }, root)
-    const rows = (await execute('job list', {}, root)).data as {
-      id: string
-      state: string
-      error?: string
-    }[]
+    const rows = z
+      .array(z.looseObject({ id: z.string(), state: z.string(), error: z.string().optional() }))
+      .parse((await execute('job list', {}, root)).data)
     const row = rows.find((r) => r.id === jobId)
     return { code: row?.error, settled: waited.error === null && row?.state === 'failed' }
   }
-  const details = result.error?.details as { details: unknown; jobId: string } | undefined
+  const details = z
+    .looseObject({ details: z.unknown(), jobId: z.string() })
+    .optional()
+    .parse(result.error?.details)
   return {
     code: result.error?.code,
     settled: details?.details === null && /^\d{4}-/u.test(details.jobId),
@@ -133,7 +135,9 @@ it('a job that has not started names the lease it waits behind, while its worker
   }, release)
   const waiting = pendingError(f.ws, 'request.json', child)
   expect(waiting.message).toContain('waiting for the checkout lease, which verify (pid ')
-  expect((waiting.details as { waitingBehind: string }).waitingBehind).toStartWith('verify (pid ')
+  expect(
+    z.looseObject({ waitingBehind: z.string() }).parse(waiting.details).waitingBehind,
+  ).toStartWith('verify (pid ')
   // A worker that exited (not one killed by a signal, whose exit code stays null) waits on nothing.
   const done = spawn('true')
   await new Promise((resolve) => {
@@ -199,7 +203,7 @@ it("job start returns a launched job's marker, and the job runs to its end", asy
   const f = setup()
   const result = await inProcess(f.ws.root, 'job start', { operation: 'check bare-load' }, ownEnv())
   expect(result.error).toBeNull()
-  const { jobId } = result.data as { jobId: string }
+  const { jobId } = z.looseObject({ jobId: z.string() }).parse(result.data)
   const waited = await execute('job wait', { id: jobId, timeout: 60 }, f.ws.root)
   expect(waited.error).toBeNull()
 }, 120_000)

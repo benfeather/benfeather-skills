@@ -203,7 +203,9 @@ it("the tree goes when the gate ends, failed or not, and a killed gate's at the 
 
 it("the result and errors name the checkout's paths, not the tree's", async () => {
   const f = fixture()
-  const named = await seen(f.ws, (tree) => ({ file: join(tree.root, 'a.gd'), list: [tree.root] }))
+  const named = await onStagedTree(f.ws, (tree) =>
+    Promise.resolve({ file: join(tree.root, 'a.gd'), list: [tree.root] }),
+  )
   expect(named).toEqual({ file: join(f.ws.root, 'a.gd'), list: [f.ws.root] })
   const failing = onStagedTree(f.ws, (tree) =>
     Promise.reject(

@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { git, ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
@@ -197,7 +198,7 @@ it('scenario register keeps the manifest in name order, and warns of a late join
     'Registered, but the host is told to wait for 1 peer',
   )
   const manifest = readFileSync(join(f.ws.root, 'tests/scenarios/recipes.json'), 'utf8')
-  expect(Object.keys(JSON.parse(manifest) as object)).toEqual(['aardvark', 'zebra'])
+  expect(Object.keys(z.looseObject({}).parse(JSON.parse(manifest)))).toEqual(['aardvark', 'zebra'])
 })
 
 it("scenario register's refusal names the path of each recipe field it refuses", async () => {

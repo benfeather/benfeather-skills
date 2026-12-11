@@ -1,5 +1,6 @@
 import { git } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { execute } from '../../src/core/operations.ts'
 import { renderResult } from '../../src/core/render.ts'
@@ -248,7 +249,9 @@ it('a manifest change names the recipes whose entries it added or changed, since
   const f = setup(reachingAll)
   const manifest = 'tests/scenarios/recipes.json'
   const base = git(f.ws.root, ['rev-parse', 'HEAD'])
-  const { hive, nest } = JSON.parse(reachingAll[manifest]) as Record<string, object>
+  const { hive, nest } = z
+    .record(z.string(), z.looseObject({}))
+    .parse(JSON.parse(reachingAll[manifest]))
   f.write(
     manifest,
     JSON.stringify(
@@ -303,15 +306,24 @@ it('a deleted script every run reached before (by a bare res://) affects every c
     ],
     everyScenario: ['game/old.gd'],
   })
-  expect((affected.data as { note: string }).note).toMatch(/1 changed file is loaded by every/u)
+  expect(z.looseObject({ note: z.string() }).parse(affected.data).note).toMatch(
+    /1 changed file is loaded by every/u,
+  )
   const plans = await execute('scenario run', { changed: true, plan: true }, f.ws.root)
-  expect((plans.data as { name: string }[]).map((plan) => plan.name)).toEqual(['hive', 'nest'])
+  expect(
+    z
+      .array(z.looseObject({ name: z.string() }))
+      .parse(plans.data)
+      .map((plan) => plan.name),
+  ).toEqual(['hive', 'nest'])
   // A deleted page reaches none, and says Godot loads none of it.
   git(f.ws.root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'Drop old.gd'])
   git(f.ws.root, ['rm', '-q', 'notes.md'])
   const page = await execute('scenario affected', { changed: true }, f.ws.root)
   expect(page.data).toMatchObject({ names: '', noScenario: ['notes.md'] })
-  expect((page.data as { note: string }).note).toMatch(/Godot loads none of: notes\.md/u)
+  expect(z.looseObject({ note: z.string() }).parse(page.data).note).toMatch(
+    /Godot loads none of: notes\.md/u,
+  )
   const nothingRan = await execute('scenario run', { changed: true }, f.ws.root)
   expect(nothingRan).toMatchObject({
     ok: true,

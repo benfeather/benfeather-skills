@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { godotArgs } from '../../src/core/godot-args.ts'
 import { execute } from '../../src/core/operations.ts'
@@ -23,7 +24,7 @@ async function shown(root: string, input: Readonly<Record<string, unknown>> = {}
   const forward = ['--path', '.', '-s', 'res://shows_display.gd']
   const result = await execute('engine run', { forward, ...input }, root)
   expect(result.error).toBeNull()
-  const output = (result.data as { output: string }).output
+  const output = z.looseObject({ output: z.string() }).parse(result.data).output
   return {
     headless: /^args: .*--headless/mu.test(output),
     wayland: /^args: .*--display-driver wayland/mu.test(output),
@@ -82,7 +83,9 @@ inNamespace(
       { forward: ['sh', '-c', 'echo "marked: $DISPLAY $GODOT_CLI_DISPLAY"'] },
       f.ws.root,
     )
-    expect((marked.data as { output: string }).output).toContain('marked: :99 :99')
+    expect(z.looseObject({ output: z.string() }).parse(marked.data).output).toContain(
+      'marked: :99 :99',
+    )
     setEnv({ ...desktop, DISPLAY: ':99', GODOT_CLI_DISPLAY: ':99' })
     expect(await shown(f.ws.root)).toEqual({
       headless: false,

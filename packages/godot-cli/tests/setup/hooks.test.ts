@@ -90,9 +90,9 @@ it('bash-before refuses a bare engine call and passes a piped commit on with a n
   expect(await before('cd game && godot --headless')).toMatchObject({
     hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny' },
   })
-  const note = (await before('git commit -m x | tee log')) as {
-    hookSpecificOutput: Record<string, unknown>
-  }
+  const note = z
+    .looseObject({ hookSpecificOutput: z.record(z.string(), z.unknown()) })
+    .parse(await before('git commit -m x | tee log'))
   expect(note.hookSpecificOutput).not.toHaveProperty('permissionDecision')
   expect(note.hookSpecificOutput['additionalContext']).toContain('git commit')
   expect(await before('godot-cli engine run t.gd')).toBeNull()

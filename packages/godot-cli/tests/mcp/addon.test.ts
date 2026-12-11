@@ -200,9 +200,9 @@ it('mcp addon --extension-only refuses a version, which only the add-on release 
 })
 
 it("the toolset's lockfile installs one copy of zod, as the Godot MCP server needs", () => {
-  const lock = Bun.JSONC.parse(read(packageRoot, '../../bun.lock')) as {
-    packages: Record<string, [string]>
-  }
+  const lock = z
+    .looseObject({ packages: z.record(z.string(), z.tuple([z.string()], z.unknown())) })
+    .parse(Bun.JSONC.parse(read(packageRoot, '../../bun.lock')))
   const zods = Object.values(lock.packages)
     .map(([spec]) => spec)
     .filter((spec) => spec.slice(0, spec.lastIndexOf('@')) === 'zod')

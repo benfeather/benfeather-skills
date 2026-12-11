@@ -1,5 +1,6 @@
 import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { Job } from '../../src/core/jobs.ts'
 import { execute } from '../../src/core/operations.ts'
@@ -151,7 +152,9 @@ inNamespace(
     const failed = await execute('engine run', { forward }, f.ws.root)
     expect(failed.error?.code).toBe('ENGINE_ERROR')
     expect(failed.error?.message).toContain('SCRIPT ERROR: Invalid call')
-    expect((defined(failed.error).details as { errors: string[] }).errors).toHaveLength(1)
+    expect(
+      z.looseObject({ errors: z.array(z.string()) }).parse(defined(failed.error).details).errors,
+    ).toHaveLength(1)
     const allowed = await execute('engine run', { forward, allowErrors: true }, f.ws.root)
     expect(allowed.ok).toBe(true)
   },
@@ -183,7 +186,9 @@ inNamespace(
     )
     expect(failed.error?.code).toBe('DISPLAY_UNAVAILABLE')
     expect(failed.error?.message).toContain('--headless')
-    expect((defined(failed.error).details as { timedOut: boolean }).timedOut).toBe(false)
+    expect(
+      z.looseObject({ timedOut: z.boolean() }).parse(defined(failed.error).details).timedOut,
+    ).toBe(false)
   },
   60_000,
 )
@@ -195,7 +200,7 @@ inNamespace(
     const forward = ['--headless', '--path', '.', '-s', 'res://reads_autoload.gd', '--', 'shots']
     const result = await execute('engine run', { forward }, f.ws.root)
     expect(result.error).toBeNull()
-    expect((result.data as { output: string }).output).toContain(
+    expect(z.looseObject({ output: z.string() }).parse(result.data).output).toContain(
       'ran res://reads_autoload.gd with shots',
     )
   },

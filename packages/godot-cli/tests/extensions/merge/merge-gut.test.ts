@@ -5,6 +5,7 @@ import { join } from 'node:path'
 
 import { git, listJobs } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { entryPointPath } from '../../../src/entry-point.ts'
 import { workspace } from '../../../src/core/context.ts'
@@ -45,8 +46,9 @@ function withTests() {
 }
 
 /** The GUT step of a merge's report: the tests it chose, and the job whose pass it returned. */
-type TestStep = { readonly tests: readonly string[]; readonly reused?: string }
-const testsOf = (data: unknown): TestStep => defined((data as { tests: TestStep | null }).tests)
+const testStep = z.looseObject({ tests: z.array(z.string()), reused: z.string().optional() })
+const testsOf = (data: unknown) =>
+  defined(z.looseObject({ tests: testStep.nullable() }).parse(data).tests)
 
 /**
  * The job merge's run of merge-tests kept in the worktree's store.
@@ -250,10 +252,14 @@ inNamespace(
     expect(landed.error).toBeNull()
     expect(testsOf(landed.data).tests).toContain('tests/net/fine_test.gd')
     expect(testsOf(landed.data).tests).not.toContain('tests/clock/fail_test.gd')
-    const checked = defined((landed.data as { checked: string | null }).checked)
+    const checked = defined(
+      z.looseObject({ checked: z.string().nullable() }).parse(landed.data).checked,
+    )
     const run = listJobs(workspace(r.wt)).find((job) => job.operation === 'merge-tests')
     // The tests ran on the merge commit checked, which holds the target's change.
-    expect((run?.provenance as { head?: string } | undefined)?.head).toBe(checked)
+    expect(
+      z.looseObject({ head: z.string().optional() }).optional().parse(run?.provenance)?.head,
+    ).toBe(checked)
     expect(git(r.root, ['show', `${checked}:game/clock.gd`])).toContain('tick')
   },
   60_000,

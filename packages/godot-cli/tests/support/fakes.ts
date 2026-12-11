@@ -13,9 +13,11 @@ import {
 import { join } from 'node:path'
 
 import { cleanEnv, type Result, ownEnv } from '@benfeather-skills/engine-runtime'
+import { z } from 'zod'
 
 import { checkoutEditors } from '../../src/core/editors.ts'
 import { cliPath, scratch } from './fixtures.ts'
+import { resultShape } from './shapes.ts'
 
 // The tests that start a fake editor skip without /proc, where godot-cli finds it (fixtures.ts)
 export { procfs, withProcfs } from './fixtures.ts'
@@ -227,7 +229,7 @@ export function cli(
   })
   const text = proc.stdout.toString().trim().split('\n').at(-1) ?? ''
   try {
-    return JSON.parse(text) as Result
+    return resultShape.parse(JSON.parse(text))
   } catch {
     throw new Error(
       `No JSON result from ${args.join(' ')}:\n${proc.stdout.toString()}\n${proc.stderr.toString()}`,
@@ -270,7 +272,9 @@ export function stopEditors(root: string): void {
   for (const name of ['editor', 'editor-display']) {
     const record = join(root, `.tmp/godot-cli/processes/${name}.json`)
     if (!existsSync(record)) continue
-    const { pid } = JSON.parse(readFileSync(record, 'utf8')) as { pid: number }
+    const { pid } = z
+      .looseObject({ pid: z.number() })
+      .parse(JSON.parse(readFileSync(record, 'utf8')))
     try {
       process.kill(-pid, 'SIGKILL')
     } catch {
@@ -302,13 +306,14 @@ export function recordedServers(
     .trim()
     .split('\n')
     .filter(Boolean)
-    .map(
-      (line) =>
-        JSON.parse(line) as {
-          name: string
-          args: Record<string, unknown>
-          project: string
-          lsp: string | null
-        },
+    .map((line) =>
+      z
+        .looseObject({
+          name: z.string(),
+          args: z.record(z.string(), z.unknown()),
+          project: z.string(),
+          lsp: z.string().nullable(),
+        })
+        .parse(JSON.parse(line)),
     )
 }

@@ -1,7 +1,8 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { readJson } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { relay, type Report, type Request, type ToolResult } from '../../src/workers/mcp.ts'
@@ -127,7 +128,7 @@ it("the relay's first call to an extension tool passes once the server's discove
   }
   writeFileSync(join(dir, 'request.json'), JSON.stringify(request))
   await relay(['bun', 'mcp.ts', join(dir, 'request.json'), join(dir, 'result.json')])
-  const report = JSON.parse(readFileSync(join(dir, 'result.json'), 'utf8')) as Report
+  const report = readJson<Report>(join(dir, 'result.json'))
   expect(report).toMatchObject({ ok: true, results: [{ name: call.name, result: passed }] })
 }, 20_000)
 

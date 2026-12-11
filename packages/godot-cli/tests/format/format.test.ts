@@ -2,6 +2,7 @@ import { chmodSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { execute, operations } from '../../src/core/operations.ts'
 import { jsonSort } from '../../src/format/format.ts'
@@ -42,7 +43,9 @@ it('JSON sorting recurses without reordering arrays and has a read-only check', 
   expect(readFileSync(join(f.ws.root, 'data.json'), 'utf8')).toContain('"z":{"b"')
   expect(jsonSort(f.ws, ['data.json'], false)).toEqual([])
   expect(
-    (JSON.parse(readFileSync(join(f.ws.root, 'data.json'), 'utf8')) as { a: unknown[] }).a[1],
+    z
+      .looseObject({ a: z.array(z.unknown()) })
+      .parse(JSON.parse(readFileSync(join(f.ws.root, 'data.json'), 'utf8'))).a[1],
   ).toBe(3)
   expect(jsonSort(f.ws, ['data.json'], true)).toEqual([])
 })
@@ -155,9 +158,11 @@ it("format wraps comments to the project's gdlint limit and reports each line it
   const lines = readFileSync(join(f.ws.root, 'game/a.gd'), 'utf8').split('\n')
   const long = [lines.indexOf(`## ${url}`) + 1, lines.indexOf(trailing) + 1]
   expect(lines.filter((text) => text.length > 80)).toEqual([`## ${url}`, trailing])
-  const { overLong } = result.data as {
-    overLong: { path: string; line: number; columns: number }[]
-  }
+  const { overLong } = z
+    .looseObject({
+      overLong: z.array(z.looseObject({ path: z.string(), line: z.number(), columns: z.number() })),
+    })
+    .parse(result.data)
   expect(overLong.map(({ path, line }) => `${path}:${line}`)).toEqual(
     long.map((line) => `game/a.gd:${line}`),
   )

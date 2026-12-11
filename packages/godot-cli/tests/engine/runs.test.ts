@@ -1,5 +1,6 @@
 import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
@@ -118,9 +119,13 @@ inNamespace(
     const forward = ['sh', '-c', `echo "gpu=${heldGrant('gpu')} slot=${heldGrant('slots')}"`]
     const drawn = await execute('network run', { forward, mode: 'gpu' }, f.ws.root)
     // The command's own output, not data.command, which echoes the script text whatever ran.
-    expect((drawn.data as { output: string }).output).toMatch(/^gpu=\S+ slot=\S+/u)
+    expect(z.looseObject({ output: z.string() }).parse(drawn.data).output).toMatch(
+      /^gpu=\S+ slot=\S+/u,
+    )
     const plain = await execute('network run', { forward }, f.ws.root)
-    expect((plain.data as { output: string }).output).toMatch(/^gpu= slot=\S+/u)
+    expect(z.looseObject({ output: z.string() }).parse(plain.data).output).toMatch(
+      /^gpu= slot=\S+/u,
+    )
   },
   60_000,
 )

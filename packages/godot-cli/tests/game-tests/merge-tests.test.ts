@@ -4,6 +4,7 @@ import { join } from 'node:path'
 
 import { git, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
@@ -58,7 +59,8 @@ function withTests() {
   return { f, root, engine, base, commit, commitAll, run }
 }
 
-const reusedOf = (data: unknown) => (data as { reused?: string }).reused
+const reusedOf = (data: unknown) =>
+  z.looseObject({ reused: z.string().optional() }).parse(data).reused
 
 inNamespace(
   "a second run on the commit returns the first's pass, naming its job, and plays nothing",

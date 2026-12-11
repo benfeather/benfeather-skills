@@ -2,16 +2,17 @@
 // it picks, and the result names each pick's reason and each pass it reused (#300).
 import { git } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { execute } from '../../src/core/operations.ts'
 import { jobRequest } from '../../src/jobs/start.ts'
 import { loadOperations } from '../../src/registry.ts'
-import type { Plan } from '../../src/scenario/plan.ts'
 import { scenarioReuse } from '../../src/scenario/reuse.ts'
 import { scenariosToPlay } from '../../src/scenario/run-selection.ts'
 import { changedPair, sinceInput } from '../support/changed-pair.ts'
 import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
+import { plansOf } from '../support/shapes.ts'
 
 await loadOperations()
 
@@ -24,12 +25,14 @@ inNamespace(
     const first = await inProcess(f.ws.root, 'scenario run', { since: base }, env)
     expect(first.error?.code).toBe('SCENARIOS_FAILED')
     const plans = await inProcess(f.ws.root, 'scenario run', { since: base, plan: true }, env)
-    scenarioReuse(ctx, sinceInput(base), plans.data as Plan[]).keep([
+    scenarioReuse(ctx, sinceInput(base), plansOf(plans.data)).keep([
       { name: 'a', iteration: 1, ok: true, copies: [] },
     ])
     const second = await inProcess(f.ws.root, 'scenario run', { since: base }, env)
     expect(second.error?.code).toBe('SCENARIOS_FAILED')
-    const { selected: picked } = defined(first.error).details as { selected: { why: object } }
+    const { selected: picked } = z
+      .looseObject({ selected: z.looseObject({ why: z.looseObject({}) }) })
+      .parse(defined(first.error).details)
     expect(Object.keys(picked.why)).toEqual(['a', 'b'])
     expect(second.error?.details).toMatchObject({ selected: picked, reused: { a: id } })
     expect(first.error?.details).not.toHaveProperty('reused')
@@ -42,23 +45,32 @@ it('scenario run --since, started as a job, plays the checks scenario affected n
   const affected = await execute('scenario affected', { since: base }, f.ws.root)
   const job = jobRequest('scenario run', {}, ['--since', base, '--plan'])
   const plans = await execute(job.operation, job.input, f.ws.root)
-  const names = (plans.data as { name: string }[]).map((plan) => plan.name).join(' ')
+  const names = z
+    .array(z.looseObject({ name: z.string() }))
+    .parse(plans.data)
+    .map((plan) => plan.name)
+    .join(' ')
   expect(names).not.toBe('')
-  expect(names).toBe((affected.data as { names: string }).names)
+  expect(names).toBe(z.looseObject({ names: z.string() }).parse(affected.data).names)
   // A change that affects no check plays nothing, and stands as nothing ran, saying why.
   const none = await execute('scenario run', { since: 'HEAD' }, f.ws.root)
   const line = expect.stringMatching(/^nothing ran: no check scenario to play, /u) as unknown
   expect(none).toMatchObject({ ok: true, data: { runs: [], verdict: { line } } })
   // It still says what it selected: no pick, so no reason.
   expect(none.data).toMatchObject({ selected: { line: expect.any(String) as unknown } })
-  expect((none.data as { selected: { why: object } }).selected.why).toEqual({})
+  expect(
+    z.looseObject({ selected: z.looseObject({ why: z.looseObject({}) }) }).parse(none.data).selected
+      .why,
+  ).toEqual({})
 })
 
 it('a run refused after selecting keeps its code and says what it selected', async () => {
   const { f, base } = changedPair(setup, false)
   const refused = await execute('scenario run', { since: base, alone: true }, f.ws.root)
   expect(refused.error?.code).toBe('SCENARIO_NEEDS_COPIES')
-  const { selected } = defined(refused.error).details as { selected: { why: object } }
+  const { selected } = z
+    .looseObject({ selected: z.looseObject({ why: z.looseObject({}) }) })
+    .parse(defined(refused.error).details)
   expect(Object.keys(selected.why)).toEqual(['a', 'b'])
 })
 
@@ -95,10 +107,17 @@ it('scenario affected and scenario run --since list the same picks in manifest o
   git(f.ws.root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qam', 'Change both'])
   const affected = await execute('scenario affected', { since: base }, f.ws.root)
   const plans = await execute('scenario run', { since: base, plan: true }, f.ws.root)
-  const picks = (affected.data as { scenarios: { name: string }[] }).scenarios
+  const picks = z
+    .looseObject({ scenarios: z.array(z.looseObject({ name: z.string() })) })
+    .parse(affected.data).scenarios
   expect(picks.map((pick) => pick.name)).toEqual(['b', 'a'])
-  expect((affected.data as { names: string }).names).toBe('b a')
-  expect((plans.data as { name: string }[]).map((plan) => plan.name)).toEqual(['b', 'a'])
+  expect(z.looseObject({ names: z.string() }).parse(affected.data).names).toBe('b a')
+  expect(
+    z
+      .array(z.looseObject({ name: z.string() }))
+      .parse(plans.data)
+      .map((plan) => plan.name),
+  ).toEqual(['b', 'a'])
 })
 
 it('a run given no names and no change has nothing to play, and says how to give it some', async () => {

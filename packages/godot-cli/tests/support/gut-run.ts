@@ -1,5 +1,6 @@
 // A GUT run and its files' verdicts, as tests of merged and settled shards build them.
 import { expect } from 'vitest'
+import { z } from 'zod'
 
 import type { GateTestResult } from '../../src/game-tests/junit.ts'
 import type { GutRun } from '../../src/game-tests/run.ts'
@@ -52,6 +53,8 @@ export function passedTests(count: number): Record<string, unknown> {
  * @returns The names of the cases a result carries, those that passed or those that failed.
  */
 export function caseNames(carried: unknown, ok: boolean): string[] {
-  const { cases } = carried as { cases: readonly { name: string; ok: boolean }[] }
+  const { cases } = z
+    .looseObject({ cases: z.array(z.looseObject({ name: z.string(), ok: z.boolean() })) })
+    .parse(carried)
   return cases.filter((c) => c.ok === ok).map((c) => c.name)
 }

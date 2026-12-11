@@ -2,6 +2,7 @@ import { appendFileSync, chmodSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { expect, it, vi } from 'vitest'
+import { z } from 'zod'
 
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
@@ -139,8 +140,15 @@ inNamespace(
     try {
       const result = await execute('scenario run', { names: ['roomy'] }, f.ws.root)
       expect(result.error).toBeNull()
-      const [run] = (result.data as { runs: { memory?: { peakGB: number; limitGB: number } }[] })
-        .runs
+      const [run] = z
+        .looseObject({
+          runs: z.array(
+            z.looseObject({
+              memory: z.looseObject({ peakGB: z.number(), limitGB: z.number() }).optional(),
+            }),
+          ),
+        })
+        .parse(result.data).runs
       expect(run?.memory?.limitGB).toBe(7)
       expect(run?.memory?.peakGB).toBeGreaterThan(0)
       expect(playCosts(f.ws).get('roomy')?.get('headless')).toMatchObject({

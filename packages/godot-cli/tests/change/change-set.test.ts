@@ -54,11 +54,15 @@ function afterResolving(ref: string, then: () => void) {
   const spawn = Bun.spawnSync.bind(Bun)
   const resolves = (command: unknown) =>
     Array.isArray(command) && command.includes(`${ref}^{commit}`)
-  return vi.spyOn(Bun, 'spawnSync').mockImplementation(((...args: readonly unknown[]) => {
-    const result = spawn(...(args as Parameters<typeof spawn>))
-    if (resolves(args[0])) then()
-    return result
-  }) as typeof Bun.spawnSync)
+  return vi.spyOn(Bun, 'spawnSync').mockImplementation(
+    new Proxy(spawn, {
+      apply: (target, self, args: unknown[]): unknown => {
+        const result: unknown = Reflect.apply(target, self, args)
+        if (resolves(args[0])) then()
+        return result
+      },
+    }),
+  )
 }
 
 const fourListed = [

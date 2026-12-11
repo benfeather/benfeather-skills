@@ -1,5 +1,6 @@
 import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
@@ -53,7 +54,9 @@ withSway(
       f.ws.root,
     )
     expect(result.error).toBeNull()
-    expect((result.data as { lines: string[] }).lines).toEqual(['WINDOW Wayland (640, 480)'])
+    expect(z.looseObject({ lines: z.array(z.string()) }).parse(result.data).lines).toEqual([
+      'WINDOW Wayland (640, 480)',
+    ])
   },
   120_000,
 )

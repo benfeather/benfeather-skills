@@ -2,6 +2,7 @@
 
 import { git } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
@@ -39,8 +40,12 @@ const project = {
 async function affectedBy(root: string) {
   const affected = await execute('scenario affected', { changed: true }, root)
   const plans = await execute('scenario run', { changed: true, plan: true }, root)
-  const planned = (plans.data as { name: string }[] | undefined)?.map((plan) => plan.name)
-  return { data: affected.data as Record<string, unknown>, planned }
+  const planned = z
+    .array(z.looseObject({ name: z.string() }))
+    .optional()
+    .parse(plans.data)
+    ?.map((plan) => plan.name)
+  return { data: z.record(z.string(), z.unknown()).parse(affected.data), planned }
 }
 
 it('a deleted asset a scene named affects only the check whose run loaded it before', async () => {

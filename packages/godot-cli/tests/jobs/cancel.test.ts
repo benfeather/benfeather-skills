@@ -12,6 +12,7 @@ import {
   type Workspace,
 } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, vi } from 'vitest'
+import { z } from 'zod'
 
 import { Job } from '../../src/core/jobs.ts'
 import { execute } from '../../src/core/operations.ts'
@@ -100,7 +101,7 @@ async function cancelWhileOwnerBeats<T>(directory: string, cancel: () => Promise
  * @param child - The child.
  */
 function record(directory: string, namespace: string, child: number): void {
-  const job = JSON.parse(readFileSync(join(directory, 'job.json'), 'utf8')) as object
+  const job = z.looseObject({}).parse(JSON.parse(readFileSync(join(directory, 'job.json'), 'utf8')))
   const owner = { pid: 2147483647, identity: 'absent', namespace }
   writeFileSync(
     join(directory, 'job.json'),

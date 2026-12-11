@@ -5,6 +5,7 @@ import { join, relative } from 'node:path'
 
 import { git } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { workspace } from '../../../src/core/context.ts'
 import { Job } from '../../../src/core/jobs.ts'
@@ -16,7 +17,7 @@ import {
   gateRuns,
   land,
   merge,
-  type MergeData,
+  mergeData,
   repos,
 } from '../../support/merge-repos.ts'
 
@@ -31,7 +32,7 @@ it('a branch holding its target is checked as it stands, and only checked', asyn
   const main = git(r.root, ['rev-parse', 'HEAD'])
   const result = await merge(r)
   expect(result.error).toBeNull()
-  const data = result.data as MergeData
+  const data = mergeData.parse(result.data)
   expect(data.update).toMatchObject({ state: 'up to date', from: tip, to: tip, target: main })
   expect(data.checked).toBe(tip)
   expect(gateRuns(r)).toEqual(['verify --json'])
@@ -51,7 +52,7 @@ it('a target that moved on is merged in through the commit hooks, and that merge
   chmodSync(hook, 0o755)
   const result = await merge(r)
   expect(result.error).toBeNull()
-  const data = result.data as MergeData
+  const data = mergeData.parse(result.data)
   expect(data.update).toMatchObject({ state: 'merge commit' })
   expect(readFileSync(join(r.f.dir, 'gate.log'), 'utf8')).toBe('gated\n')
   const checked = defined(data.checked)
@@ -70,7 +71,7 @@ it('--into checks against a branch other than the main checkout’s', async () =
   land(r, 'game/c.gd', 'extends Node\n')
   const result = await merge(r, { into: 'spec' })
   expect(result.error).toBeNull()
-  const data = result.data as MergeData
+  const data = mergeData.parse(result.data)
   // spec lacks the main branch's new commit, and the branch already holds spec.
   expect(data.update).toMatchObject({
     state: 'up to date',
@@ -113,7 +114,7 @@ it('the passed checks’ jobs are copied into the main checkout’s evidence, be
     { FAKE_GATE_DOES: `echo '${said}'` },
   )
   expect(result.error).toBeNull()
-  const data = result.data as MergeData
+  const data = mergeData.parse(result.data)
   expect(data.jobs).toEqual([id])
   const folder = join(r.root, '.tmp/evidence/346')
   expect(readFileSync(join(folder, 'shot.png'), 'utf8')).toBe('png')
@@ -142,7 +143,7 @@ it('the earlier jobs reused passes name are kept as evidence too, each once', as
     },
   )
   expect(result.error).toBeNull()
-  expect((result.data as MergeData).jobs).toEqual([gate, earlier])
+  expect(mergeData.parse(result.data).jobs).toEqual([gate, earlier])
   expect(existsSync(join(r.root, '.tmp/evidence/346', earlier, 'manifest.json'))).toBe(true)
 })
 
@@ -192,10 +193,9 @@ inNamespace('the CLI runs merge check from a worktree, naming the checked commit
     cwd: r.wt,
     env: r.env(),
   })
-  const result = JSON.parse(run.stdout.toString().trim().split('\n').pop() as string) as {
-    ok: boolean
-    data: MergeData
-  }
+  const result = z
+    .looseObject({ ok: z.boolean(), data: mergeData })
+    .parse(JSON.parse(z.string().parse(run.stdout.toString().trim().split('\n').pop())))
   expect(result.ok).toBe(true)
   expect(result.data.checked).toBe(git(r.wt, ['rev-parse', 'HEAD']))
 })

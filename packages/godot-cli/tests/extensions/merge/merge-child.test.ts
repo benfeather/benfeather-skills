@@ -5,6 +5,7 @@ import { join } from 'node:path'
 
 import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { Job } from '../../../src/core/jobs.ts'
 import type { Context } from '../../../src/core/operations.ts'
@@ -52,7 +53,14 @@ function failure(run: ChildRun<unknown>, as: ChildStep = step) {
   try {
     childPass(run, as)
   } catch (error) {
-    return error as { code: string; message: string; retryable: boolean; details: unknown }
+    return z
+      .looseObject({
+        code: z.string(),
+        message: z.string(),
+        retryable: z.boolean(),
+        details: z.unknown(),
+      })
+      .parse(error)
   }
   throw new Error('expected the run to fail')
 }

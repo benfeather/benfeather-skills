@@ -7,9 +7,16 @@ import { z } from 'zod'
 
 import { Job } from '../../src/core/jobs.ts'
 import { define, execute } from '../../src/core/operations.ts'
-import { pinEvidence, type PinReport } from '../../src/jobs/job-evidence.ts'
+import { pinEvidence } from '../../src/jobs/job-evidence.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { useFixtures, defined } from '../support/fixtures.ts'
+
+// The parts of evidence pin's report these tests read.
+const pinReport = z.looseObject({
+  pinned: z.array(z.string()),
+  failed: z.array(z.looseObject({ id: z.string(), code: z.string() })),
+  manifest: z.string().nullable(),
+})
 
 await loadOperations()
 
@@ -50,9 +57,9 @@ it('pinning requires sealed artifacts and preserves their bytes after later over
   f.write('.tmp/result.log', 'passed')
   job.finish('passed', {})
   const pinned = pinEvidence(f.ws, [job.record.id])
-  const manifest = JSON.parse(readFileSync(pinned, 'utf8')) as {
-    artifacts: { preserved: string }[]
-  }
+  const manifest = z
+    .looseObject({ artifacts: z.array(z.looseObject({ preserved: z.string() })) })
+    .parse(JSON.parse(readFileSync(pinned, 'utf8')))
   f.write('.tmp/result.log', 'overwritten')
   expect(readFileSync(defined(manifest.artifacts[0]).preserved, 'utf8')).toBe('passed')
   expect(() => pinEvidence(f.ws, [job.record.id])).toThrow('changed after')
@@ -78,17 +85,19 @@ it('evidence pin keeps every passed job and names the ones it left out', async (
   expect(defined(result.error).code).toBe('EVIDENCE_PARTIAL')
   for (const id of [failed.record.id, changed, 'no-such-job'])
     expect(defined(result.error).message).toContain(id)
-  const report = defined(result.error).details as PinReport
+  const report = pinReport.parse(defined(result.error).details)
   expect(report.pinned).toEqual([first, last])
   expect(report.failed.map((item) => [item.id, item.code])).toEqual([
     [failed.record.id, 'EVIDENCE_FAILED'],
     [changed, 'EVIDENCE_CHANGED'],
     ['no-such-job', defined(report.failed[2]).code],
   ])
-  const manifest = JSON.parse(readFileSync(defined(report.manifest), 'utf8')) as {
-    jobs: { id: string }[]
-    artifacts: { preserved: string }[]
-  }
+  const manifest = z
+    .looseObject({
+      jobs: z.array(z.looseObject({ id: z.string() })),
+      artifacts: z.array(z.looseObject({ preserved: z.string() })),
+    })
+    .parse(JSON.parse(readFileSync(defined(report.manifest), 'utf8')))
   expect(manifest.jobs.map((job) => job.id)).toEqual([first, last])
   // The changed job's copy is gone; only the two passed jobs' artifacts stay.
   expect(manifest.artifacts.map((a) => readFileSync(a.preserved, 'utf8'))).toEqual([
@@ -100,10 +109,10 @@ it('evidence pin keeps every passed job and names the ones it left out', async (
   )
   const none = await execute('evidence pin', { ids: [failed.record.id] }, f.ws.root)
   expect(defined(none.error).code).toBe('EVIDENCE_FAILED')
-  expect((defined(none.error).details as PinReport).manifest).toBeNull()
+  expect(pinReport.parse(defined(none.error).details).manifest).toBeNull()
   const all = await execute('evidence pin', { ids: [first, last] }, f.ws.root)
   expect(all.ok).toBe(true)
-  expect((all.data as PinReport).pinned).toEqual([first, last])
+  expect(pinReport.parse(all.data).pinned).toEqual([first, last])
 })
 it('job failures keep diagnostics and release ownership', async () => {
   define({

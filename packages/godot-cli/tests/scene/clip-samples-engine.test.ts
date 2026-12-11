@@ -1,9 +1,9 @@
 import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { beforeAll, describe, expect } from 'vitest'
+import { z } from 'zod'
 
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
-import type { BonePoses, ClipsOutcome } from '../../src/scene/rig-text.ts'
 import { isolation, useFixtures, withGodot } from '../support/fixtures.ts'
 
 await loadOperations()
@@ -34,9 +34,36 @@ async function sampled(input: Readonly<Record<string, unknown>>): Promise<Map<st
   })
   const result = await execute('scene clips', { scene: 'rig.tscn', ...input }, f.ws.root)
   expect(result.error).toBeNull()
-  const clips = (result.data as ClipsOutcome).clips ?? []
+  const clips = clipsOutcome.parse(result.data).clips ?? []
   return new Map(clips.map((clip) => [clip.name, clip.bonePoses ?? { unavailable: 'none' }]))
 }
+
+// The parts of scene clips' outcome these tests read: each clip's sampled bone poses.
+const vector = z.tuple([z.number(), z.number(), z.number()])
+const pose = z.object({
+  rotation: z.tuple([z.number(), z.number(), z.number(), z.number()]),
+  degrees: vector,
+  yAxis: vector,
+  origin: vector,
+})
+const bonePoses = z.union([
+  z.object({ unavailable: z.string() }),
+  z.object({
+    frame: z.string(),
+    times: z.array(z.number()),
+    bones: z.array(
+      z.object({
+        bone: z.string(),
+        samples: z.array(pose),
+        mean: pose.extend({ spreadDegrees: z.number() }),
+      }),
+    ),
+  }),
+])
+type BonePoses = z.infer<typeof bonePoses>
+const clipsOutcome = z.looseObject({
+  clips: z.array(z.looseObject({ name: z.string(), bonePoses: bonePoses.optional() })).optional(),
+})
 
 function posed(poses: BonePoses | undefined) {
   if (poses === undefined || 'unavailable' in poses) throw new Error('no poses were sampled')

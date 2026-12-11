@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { loadOperations } from '../../src/registry.ts'
 import { renderChoice, runRender } from '../../src/scenario/plan.ts'
@@ -85,14 +86,24 @@ it('--no-shots plays a scenario that exists to take shots headless, saving none 
     execute('scenario run', { names: ['look'], plan: true, ...input }, root)
   const planned = await run({ noShots: true })
   expect(planned.error).toBeNull()
-  const [plan] = planned.data as { shots?: string; args: string[]; warning?: string }[]
+  const [plan] = z
+    .array(
+      z.looseObject({
+        shots: z.string().optional(),
+        args: z.array(z.string()),
+        warning: z.string().optional(),
+      }),
+    )
+    .parse(planned.data)
   expect(plan?.shots).toBeUndefined()
   expect(plan?.shots).toBeUndefined()
   expect(plan?.warning).toContain('no shots')
   expect((await run({ noShots: true, render: 'headless' })).error).toBeNull()
   expect((await run({ render: 'headless' })).error?.code).toBe('SCENARIO_NEEDS_RENDER')
   expect((await run({ render: 'headless' })).error?.message).toContain('--no-shots')
-  const [warned] = (await run({})).data as { warning?: string }[]
+  const [warned] = z
+    .array(z.looseObject({ warning: z.string().optional() }))
+    .parse((await run({})).data)
   expect(warned?.warning).toBeUndefined()
   const both = await run({ noShots: true, out: '.tmp/shots' })
   expect(both.error?.code).toBe('SCENARIO_NO_SHOTS_OUT')
@@ -104,7 +115,7 @@ it('a run of a scenario that exists to take shots, with nowhere to save them, sa
   const planned = async (input: Readonly<Record<string, unknown>>) => {
     const result = await execute('scenario run', { names: ['look'], plan: true, ...input }, root)
     expect(result.error).toBeNull()
-    const [plan] = result.data as { shots?: string }[]
+    const [plan] = z.array(z.looseObject({ shots: z.string().optional() })).parse(result.data)
     return defined(plan)
   }
   const defaulted = await planned({})
@@ -246,9 +257,13 @@ inNamespace(
       )
       expect(result.error).toBeNull()
       expect(result.data).toMatchObject({ runs: [{ name: '.tmp/draft.gd', ok: true }] })
-      const job = JSON.parse(
-        readFileSync(join(f.ws.state, 'jobs', defined(result.jobId), 'job.json'), 'utf8'),
-      ) as { artifacts: string[] }
+      const job = z
+        .looseObject({ artifacts: z.array(z.string()) })
+        .parse(
+          JSON.parse(
+            readFileSync(join(f.ws.state, 'jobs', defined(result.jobId), 'job.json'), 'utf8'),
+          ),
+        )
       expect(job.artifacts).toContain(join(f.ws.root, '.tmp/shots/a.png'))
     } finally {
       delete ownEnv()['GODOT']
@@ -290,7 +305,11 @@ inNamespace(
       const result = await running
       expect(held).toBe(2)
       expect(result.error).toBeNull()
-      const [played] = (result.data as { runs: { ok: boolean; note?: string }[] }).runs
+      const [played] = z
+        .looseObject({
+          runs: z.array(z.looseObject({ ok: z.boolean(), note: z.string().optional() })),
+        })
+        .parse(result.data).runs
       expect(played?.ok).toBe(true)
       expect(played?.note).toContain('more than the pool')
       expect(poolStatus(godotPool(f.ws)).held).toBe(0)

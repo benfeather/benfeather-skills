@@ -2,6 +2,7 @@ import { ToolError } from '@benfeather-skills/engine-runtime'
 import { describe, expect, it } from 'vitest'
 
 import { shotMemoryLimit } from '../../src/scene/shot-memory-limit.ts'
+import { instance } from '../support/shapes.ts'
 
 const limit = new ToolError('MEMORY_LIMIT', 'Stopped the run: godot held 8.1 GB resident.', {
   rssGB: 8.1,
@@ -18,7 +19,7 @@ describe('a scene shot past its memory limit', () => {
   })
 
   it("points a GPU shot at the scene's own build, not at the GPU", () => {
-    const { message } = shotMemoryLimit(limit, 'gpu') as ToolError
+    const { message } = instance(ToolError, shotMemoryLimit(limit, 'gpu'))
     expect(message).toContain('Stopped the run')
     expect(message).not.toContain('--render gpu')
     expect(message).toMatch(/headless/u)

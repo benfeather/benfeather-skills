@@ -12,6 +12,7 @@ import { join } from 'node:path'
 
 import { alive, memoryPool, poolStatus, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 
 import { workspace } from '../../src/core/context.ts'
 import { godotPool } from '../../src/core/engine-limits.ts'
@@ -53,7 +54,9 @@ function godotLog(f: Readonly<Fakes>): string[] {
  * @returns The file or files a recorded call was for.
  */
 function callTarget(args: Readonly<Record<string, unknown>>): string {
-  const target = (args['file_path'] ?? args['file_paths'] ?? '') as string | string[]
+  const target = z
+    .union([z.string(), z.array(z.string())])
+    .parse(args['file_path'] ?? args['file_paths'] ?? '')
   return String(target)
 }
 
@@ -62,10 +65,12 @@ it('restart closes an editor the human started, reopens it on its display and wa
   const human = await humanEditor(f, root, { DISPLAY: ':human', FAKE_TERM_DELAY: '1' })
   const result = cli(root, ['editor', 'restart', '--grace', '5', '--timeout', '20'], f.env())
   expect(result.error).toBeNull()
-  const data = result.data as {
-    closed: { pid: number; forced: boolean }[]
-    registry: { pid: number }
-  }
+  const data = z
+    .looseObject({
+      closed: z.array(z.looseObject({ pid: z.number(), forced: z.boolean() })),
+      registry: z.looseObject({ pid: z.number() }),
+    })
+    .parse(result.data)
   expect(data.closed).toEqual([{ pid: human, forced: false }])
   expect(alive(human)).toBe(false)
   expect(data.registry.pid).not.toBe(human)
@@ -77,7 +82,9 @@ it('start returns once the editor has registered and answered a call; a second s
   const { root, f } = project()
   const result = cli(root, ['editor', 'start', '--timeout', '20'], f.env())
   expect(result.error).toBeNull()
-  const data = result.data as { registry: { pid: number }; answered: number }
+  const data = z
+    .looseObject({ registry: z.looseObject({ pid: z.number() }), answered: z.number() })
+    .parse(result.data)
   expect(alive(data.registry.pid)).toBe(true)
   expect(data.answered).toBe(1)
   expect(recordedCalls(f).map((c) => c.name)).toContain('editor_get_console')
@@ -114,7 +121,9 @@ it('start says the editor never answered, and that it still runs, rather than re
   )
   expect(result.error?.code).toBe('EDITOR_NOT_READY')
   expect(result.error?.message).toContain('still running')
-  expect((defined(result.error).details as { tries: number }).tries).toBeGreaterThan(0)
+  expect(
+    z.looseObject({ tries: z.number() }).parse(defined(result.error).details).tries,
+  ).toBeGreaterThan(0)
 })
 
 it('restart kills an editor that ignores the request to quit once its grace runs out, then gives the new one its whole timeout', async () => {
@@ -124,7 +133,9 @@ it('restart kills an editor that ignores the request to quit once its grace runs
   // editor's own and outlasts its registration (about 5 s on a starved CPU).
   const result = cli(root, ['editor', 'restart', '--grace', '7', '--timeout', '8'], f.env())
   expect(result.error).toBeNull()
-  expect((result.data as { closed: unknown[] }).closed).toEqual([{ pid: human, forced: true }])
+  expect(z.looseObject({ closed: z.array(z.unknown()) }).parse(result.data).closed).toEqual([
+    { pid: human, forced: true },
+  ])
 })
 
 it('a profile that keeps the editor to the main checkout refuses a worktree its editor', () => {
@@ -140,10 +151,15 @@ const worktree = (root: string, name: string) =>
     cleanup.push(close)
   })
 
-interface Started {
-  started: { pid: number; ports: { debug: number; dap: number; lsp: number }; display: string }
-  registry: { pid: number }
-}
+// What editor start gives: its process, ports and display, and the registry entry it waited for.
+const startedEditor = z.looseObject({
+  started: z.looseObject({
+    pid: z.number(),
+    ports: z.looseObject({ debug: z.number(), dap: z.number(), lsp: z.number() }),
+    display: z.string(),
+  }),
+  registry: z.looseObject({ pid: z.number() }),
+})
 
 it("a worktree's editor opens on a private display with ports of its own, and stop closes both", async () => {
   const { root, f } = project()
@@ -155,7 +171,7 @@ it("a worktree's editor opens on a private display with ports of its own, and st
   const result = await inProcess(wt, 'editor start', { timeout: 20 }, f.env({ DISPLAY: ':human' }))
   expect(result.error).toBeNull()
   expect(readFileSync(join(wt, '.godot/editor/editor_script_doc_cache.res'), 'utf8')).toBe('docs')
-  const { started, registry } = result.data as Started
+  const { started, registry } = startedEditor.parse(result.data)
   // Never the human's display: the private Xvfb's, drawn with software Vulkan, as x11.
   expect(started.display).toMatch(/^:\d+$/u)
   expect(started.display).not.toBe(':human')
@@ -168,7 +184,7 @@ it("a worktree's editor opens on a private display with ports of its own, and st
   // A restart reopens it on the same private display.
   const restarted = await inProcess(wt, 'editor restart', { timeout: 20, grace: 5 }, f.env())
   expect(restarted.error).toBeNull()
-  const again = restarted.data as Started
+  const again = startedEditor.parse(restarted.data)
   expect(again.started.display).toBe(started.display)
   const stopped = await inProcess(wt, 'editor stop', { grace: 5 }, f.env())
   expect(stopped.error).toBeNull()
@@ -227,8 +243,8 @@ it("two worktrees' editors run at once, and each worktree's calls reach only its
   const [a, b] = [worktree(root, 'a'), worktree(root, 'b')]
   // Room for both editors' drawn claims on any machine.
   const env = f.env({ ENGINE_RUNTIME_MEMORY_BUDGET_GB: '64' })
-  const startA = cli(a, ['editor', 'start', '--timeout', '20'], env).data as Started
-  const startB = cli(b, ['editor', 'start', '--timeout', '20'], env).data as Started
+  const startA = startedEditor.parse(cli(a, ['editor', 'start', '--timeout', '20'], env).data)
+  const startB = startedEditor.parse(cli(b, ['editor', 'start', '--timeout', '20'], env).data)
   expect(startA.registry.pid).not.toBe(startB.registry.pid)
   expect(startA.started.display).not.toBe(startB.started.display)
   expect(startA.started.ports.debug).not.toBe(startB.started.ports.debug)
@@ -242,7 +258,9 @@ it("two worktrees' editors run at once, and each worktree's calls reach only its
     [a, startB],
     [b, startA],
   ] as const) {
-    const status = cli(wt, ['editor', 'status'], f.env()).data as { pids: number[] }
+    const status = z
+      .looseObject({ pids: z.array(z.number()) })
+      .parse(cli(wt, ['editor', 'status'], f.env()).data)
     expect(status.pids).not.toContain(other.registry.pid)
   }
   const calls = join(f.dir, 'calls.json')

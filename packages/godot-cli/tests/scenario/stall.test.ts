@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 
 import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { scenarioWorker } from '../../src/scenario/copies.ts'
 import { softwareStallLimits } from '../../src/scenario/software-stall-limits.ts'
@@ -62,10 +63,12 @@ withXvfb(
       render: 'software' as const,
     }
     ownEnv()['GODOT_CLI_VULKAN_SOFTWARE'] = w.executable
-    const result = (await scenarioWorker(w, ownEnv(), new AbortController().signal)) as {
-      copies: { role: string; ok: boolean }[]
-      stall?: unknown
-    }
+    const result = z
+      .looseObject({
+        copies: z.array(z.looseObject({ role: z.string(), ok: z.boolean() })),
+        stall: z.unknown().optional(),
+      })
+      .parse(await scenarioWorker(w, ownEnv(), new AbortController().signal))
     expect(result.copies[0]).toMatchObject({ role: 'host', ok: false })
     expect(result.stall).toEqual({ role: 'host', kind: 'frame', ms: 31_000, at: 70 })
   },

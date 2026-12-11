@@ -53,16 +53,24 @@ it('a group prints its usage, and its help line names its subcommands', async ()
   expect(calls).toEqual([])
   expect(printed).toContain('links')
   const tree = commandTree()
-  const groups = tree.subCommands as Record<string, { meta: { description: string } }>
+  const groups = z
+    .record(z.string(), z.looseObject({ meta: z.looseObject({ description: z.string() }) }))
+    .parse(tree.subCommands)
   expect(defined(groups['check']).meta.description).toContain('links, names')
 })
 
 it("an operation's flags describe its fields; job start's input flag describes its file", () => {
   const tree = commandTree()
   const job = defined(
-    (tree.subCommands as Record<string, { subCommands: Record<string, unknown> }>)['job'],
+    z
+      .looseObject({ subCommands: z.record(z.string(), z.unknown()) })
+      .parse(z.record(z.string(), z.unknown()).parse(tree.subCommands)['job']),
   )
-  const start = job.subCommands['start'] as { args: Record<string, { description: string }> }
+  const start = z
+    .looseObject({
+      args: z.record(z.string(), z.looseObject({ description: z.string().optional() })),
+    })
+    .parse(job.subCommands['start'])
   expect(defined(start.args['input']).description).toContain(
     'whole input, its input field inside it',
   )
@@ -85,12 +93,21 @@ it('merge check takes the branch and its evidence as words, and no PR field', as
 
 it("a positional's usage names its flag, and forward shows as the words after --, not a flag", () => {
   const tree = commandTree()
-  type Args = Record<string, { type: string; description: string }>
+  const commandArgs = z.looseObject({
+    args: z.record(
+      z.string(),
+      z.looseObject({ type: z.string(), description: z.string().optional() }),
+    ),
+  })
   const group = (name: string) =>
-    defined((tree.subCommands as Record<string, { subCommands: Record<string, unknown> }>)[name])
-  const diff = (group('image').subCommands['diff'] as { args: Args }).args
+    defined(
+      z
+        .looseObject({ subCommands: z.record(z.string(), z.unknown()) })
+        .parse(z.record(z.string(), z.unknown()).parse(tree.subCommands)[name]),
+    )
+  const diff = commandArgs.parse(group('image').subCommands['diff']).args
   expect(defined(diff['a']).description).toContain('--a')
-  const start = (group('job').subCommands['start'] as { args: Args }).args
+  const start = commandArgs.parse(group('job').subCommands['start']).args
   expect(start['forward']).toBeUndefined()
   expect(defined(start['-- args']).type).toBe('positional')
 })
@@ -100,9 +117,11 @@ it('a field with neither description nor type is described as JSON, and so is an
   try {
     const tree = commandTree()
     const { args } = defined(
-      (tree.subCommands as Record<string, { args: Record<string, { description: string }> }>)[
-        'probe'
-      ],
+      z
+        .looseObject({
+          args: z.record(z.string(), z.looseObject({ description: z.string().optional() })),
+        })
+        .parse(z.record(z.string(), z.unknown()).parse(tree.subCommands)['probe']),
     )
     expect(defined(args['anything']).description).toBe('JSON')
     expect(defined(args['input']).description).toMatch(/its input field inside it: $/u)

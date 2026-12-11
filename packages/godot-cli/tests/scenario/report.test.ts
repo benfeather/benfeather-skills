@@ -1,5 +1,6 @@
 import { ToolError } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
+import { z } from 'zod'
 
 import type { ScenarioRun } from '../../src/scenario/iteration.ts'
 import { judgedPlay, passedRun, scenarioText, type Chosen } from '../../src/scenario/report.ts'
@@ -234,7 +235,9 @@ it('a run that played nothing it was named fails; one a change selected nothing 
  */
 function failed(run: ScenarioRun): { message: string; failure: Record<string, unknown> } {
   const error = failure([run])
-  const { cases } = error.details as { cases: { failure: Record<string, unknown> }[] }
+  const { cases } = z
+    .looseObject({ cases: z.array(z.looseObject({ failure: z.record(z.string(), z.unknown()) })) })
+    .parse(error.details)
   return { message: error.message, failure: cases[0]?.failure ?? {} }
 }
 

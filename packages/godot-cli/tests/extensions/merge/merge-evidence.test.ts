@@ -4,11 +4,12 @@ import { join } from 'node:path'
 
 import { git } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { workspace } from '../../../src/core/context.ts'
 import { Job } from '../../../src/core/jobs.ts'
 import { defined } from '../../support/fixtures.ts'
-import { cleanup, commit, merge, repos, type MergeData } from '../../support/merge-repos.ts'
+import { cleanup, commit, merge, repos, mergeData } from '../../support/merge-repos.ts'
 
 /**
  * A scenario run in the worktree that failed `failing` and passed `passing`, as its job records it.
@@ -69,9 +70,10 @@ it('two evidence files with one basename both survive, each under its own folder
     as: '526',
   })
   expect(result.error).toBeNull()
-  const copies = (result.data as { evidence: { copiedTo: string }[] }).evidence.map((e) =>
-    readFileSync(e.copiedTo, 'utf8'),
-  )
+  const copies = z
+    .looseObject({ evidence: z.array(z.looseObject({ copiedTo: z.string() })) })
+    .parse(result.data)
+    .evidence.map((e) => readFileSync(e.copiedTo, 'utf8'))
   expect(copies.toSorted()).toEqual(['holster', 'red'])
 })
 
@@ -93,12 +95,14 @@ it('a job cited as failed:<id> is pinned, and its item names what failed', async
   const id = failedScenarioJob(r.wt, 'holster', 'red')
   const result = await merge(r, { evidence: [`failed:${id}`], as: '248' })
   expect(result.error).toBeNull()
-  const manifest = JSON.parse(
-    readFileSync(join(r.root, '.tmp/evidence/248', id, 'manifest.json'), 'utf8'),
-  ) as { jobs: { id: string; state: string }[] }
+  const manifest = z
+    .looseObject({ jobs: z.array(z.looseObject({ id: z.string(), state: z.string() })) })
+    .parse(JSON.parse(readFileSync(join(r.root, '.tmp/evidence/248', id, 'manifest.json'), 'utf8')))
   expect(manifest.jobs).toMatchObject([{ id, state: 'failed' }])
   const item = defined(
-    (result.data as MergeData).evidence.find((e) => e.item === id) as { failed?: string },
+    z
+      .looseObject({ failed: z.string().optional() })
+      .parse(mergeData.parse(result.data).evidence.find((e) => e.item === id)),
   )
   expect(item.failed).toContain('holster')
   // The passes stay out of it: it names only what failed.

@@ -6,6 +6,7 @@ import { join } from 'node:path'
 
 import { alive } from '@benfeather-skills/engine-runtime'
 import { afterEach, beforeEach, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { workspace } from '../../src/core/context.ts'
 import { managedProcesses } from '../../src/editor/processes.ts'
@@ -92,7 +93,7 @@ it('a private display whose log no longer names it, or is gone, is replaced', as
 it("with no GODOT given, the editor opens with the profile's engine", async () => {
   const { root, f } = project()
   const profile = join(root, 'godot-cli.json')
-  const own = JSON.parse(readFileSync(profile, 'utf8')) as object
+  const own = z.looseObject({}).parse(JSON.parse(readFileSync(profile, 'utf8')))
   writeFileSync(profile, JSON.stringify({ ...own, engine: { executable: f.godot } }))
   const result = await inProcess(
     root,

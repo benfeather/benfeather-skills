@@ -3,9 +3,10 @@ import { expect, it } from 'vitest'
 import { z } from 'zod'
 
 import { commandTree } from '../../src/core/command.ts'
-import { type Context, operations } from '../../src/core/operations.ts'
+import { operations } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { policySteps } from '../../src/verify/policies.ts'
+import { rootContext } from '../support/admissions.ts'
 import { useFixtures, defined } from '../support/fixtures.ts'
 
 await loadOperations()
@@ -23,7 +24,7 @@ const described = [
   'verify',
 ]
 
-function isDescribed(property: Readonly<{ description?: string }>): boolean {
+function isDescribed(property: Readonly<{ description?: string | undefined }>): boolean {
   return (property.description ?? '') !== ''
 }
 
@@ -31,9 +32,11 @@ it('each check operation says when to use it and describes every field', () => {
   for (const name of described) {
     const op = defined(operations.get(name))
     expect(op.description.length).toBeGreaterThan(60)
-    const schema = z.toJSONSchema(op.schema) as {
-      properties: Record<string, { description?: string }>
-    }
+    const schema = z
+      .looseObject({
+        properties: z.record(z.string(), z.looseObject({ description: z.string().optional() })),
+      })
+      .parse(z.toJSONSchema(op.schema))
     for (const [field, property] of Object.entries(schema.properties))
       expect({ name, field, described: isDescribed(property) }).toEqual({
         name,
@@ -73,7 +76,7 @@ it('engine run says Godot writes the checkout itself, not a private copy', () =>
 it("verify's description names every policy step the profile turns on", () => {
   // Every policy on: the fixture's names, assets and scenarios.
   const f = fixture()
-  const ctx = { ws: f.ws } as unknown as Context
+  const ctx = rootContext(f.ws)
   const description = defined(operations.get('verify')).description
   for (const { name } of policySteps(ctx))
     expect({ name, named: description.includes(name) }).toEqual({ name, named: true })

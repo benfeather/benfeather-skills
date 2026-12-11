@@ -92,9 +92,9 @@ it("job start's --input file may hold the named operation's own input, checked b
     input: { names: ['one'], repeat: 2 },
   })
   const bad = parseArguments(start, ['scenario run', '--input', `${f.ws.root}/bad.json`])
-  expect(() => jobRequest('scenario run', bad['input'] as Record<string, unknown>, [])).toThrow(
-    "scenario run's schema",
-  )
+  expect(() =>
+    jobRequest('scenario run', z.record(z.string(), z.unknown()).parse(bad['input']), []),
+  ).toThrow("scenario run's schema")
   // Inline JSON is not a path: say what --input takes.
   expect(() => parseArguments(start, ['--input', '{"operation": "verify"}'])).toThrow(
     'not the JSON itself',
@@ -116,11 +116,13 @@ it("job start forwards the operation's own command line after --", () => {
     operation: 'scenario run',
     forward: ['burrowing', '--repeat', '2', '--', '--skip-to', 'night'],
   })
-  const parsed = start.schema.parse(cli) as {
-    operation: string
-    input: Record<string, unknown>
-    forward: string[]
-  }
+  const parsed = z
+    .looseObject({
+      operation: z.string(),
+      input: z.record(z.string(), z.unknown()),
+      forward: z.array(z.string()),
+    })
+    .parse(start.schema.parse(cli))
   const expected = {
     operation: 'scenario run',
     input: { names: ['burrowing'], repeat: 2, forward: ['--skip-to', 'night'] },
@@ -232,7 +234,9 @@ it.each([
 it('citty prints an operation input schema for --schema', async () => {
   const f = setup({ 'note.md': '# Example\n' })
   const output = await cliOutput(f.ws.root, ['check', 'links', '--schema'])
-  expect((JSON.parse(output) as { inputSchema: unknown }).inputSchema).toBeDefined()
+  expect(
+    z.looseObject({ inputSchema: z.unknown() }).parse(JSON.parse(output)).inputSchema,
+  ).toBeDefined()
 })
 it('citty runs an operation with --json', async () => {
   const f = setup({ 'note.md': '# Example\n' })
@@ -242,10 +246,9 @@ it('citty runs an operation with --json', async () => {
     stdout: 'pipe',
     stderr: 'pipe',
   })
-  const result = JSON.parse(await new Response(child.stdout).text()) as {
-    operation: string
-    ok: boolean
-  }
+  const result = z
+    .looseObject({ operation: z.string(), ok: z.boolean() })
+    .parse(JSON.parse(await new Response(child.stdout).text()))
   expect(await child.exited).toBe(0)
   expect(result).toMatchObject({ operation: 'format', ok: true })
 })
@@ -275,10 +278,9 @@ it('CLI JSON errors remain valid JSON with a nonzero exit status', async () => {
     stdout: 'pipe',
     stderr: 'pipe',
   })
-  const result = JSON.parse(await new Response(child.stdout).text()) as {
-    ok: boolean
-    error: { code: string }
-  }
+  const result = z
+    .looseObject({ ok: z.boolean(), error: z.looseObject({ code: z.string() }) })
+    .parse(JSON.parse(await new Response(child.stdout).text()))
   expect(await child.exited).not.toBe(0)
   expect(result.ok).toBe(false)
   expect(result.error.code).toBe('INVALID_ARGUMENT')

@@ -3,6 +3,7 @@
 import { existsSync } from 'node:fs'
 
 import { expect } from 'vitest'
+import { z } from 'zod'
 
 import { execute, operations } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
@@ -102,7 +103,12 @@ withXvfb(
       f.ws.root,
     )
     expect(result.error).toBeNull()
-    const data = result.data as { video: { path?: string }; strip?: string }
+    const data = z
+      .looseObject({
+        video: z.looseObject({ path: z.string().optional() }),
+        strip: z.string().optional(),
+      })
+      .parse(result.data)
     expect(existsSync(data.video.path ?? '')).toBe(true)
     expect(data.strip).toContain('strip.png')
   },
@@ -115,7 +121,9 @@ withXvfb(
     const f = project()
     const result = await execute('scene shot', { scene: 'main.tscn', sheet: true }, f.ws.root)
     expect(result.error).toBeNull()
-    expect(existsSync((result.data as { sheet?: string }).sheet ?? '')).toBe(true)
+    expect(
+      existsSync(z.looseObject({ sheet: z.string().optional() }).parse(result.data).sheet ?? ''),
+    ).toBe(true)
   },
   180_000,
 )

@@ -82,6 +82,8 @@ export type Project = {
 export function project(copy: string | null): Project {
   const root = mkdtempSync(join(tmpdir(), 'godot-cli-mcp-extension-'))
   roots.push(root)
+  // A Godot project, so a context can be made in it.
+  writeFileSync(join(root, 'project.godot'), '')
   const file = join(root, extensionPath)
   if (copy !== null) {
     mkdirSync(dirname(file), { recursive: true })

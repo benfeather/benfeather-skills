@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
@@ -160,7 +161,7 @@ withGodot(
       f.ws.root,
     )
     expect(result.error).toBeNull()
-    const { lines } = result.data as { lines: string[] }
+    const { lines } = z.looseObject({ lines: z.array(z.string()) }).parse(result.data)
     expect(lines.filter((line) => !line.startsWith('LOAD ok'))).toEqual([])
     expect(lines).toHaveLength(loaded.length)
   },

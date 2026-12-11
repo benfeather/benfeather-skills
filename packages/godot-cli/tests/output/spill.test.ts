@@ -128,14 +128,16 @@ it('tells no spill for a project in no Git repository', async () => {
  * @param ok - Whether it passed.
  * @returns A result of `data`, as an operation's run gives it.
  */
-const result = (data: unknown, ok = true): Result =>
-  ({
-    ok,
-    operation: 'import',
-    jobId: null,
-    data: ok ? data : null,
-    error: ok ? null : { code: 'IMPORT_FAILED', message: 'It failed.', details: data },
-  }) as Result
+const result = (data: unknown, ok = true): Result => ({
+  version: 1,
+  ok,
+  operation: 'import',
+  jobId: null,
+  data: ok ? data : null,
+  error: ok
+    ? null
+    : { code: 'IMPORT_FAILED', message: 'It failed.', details: data, retryable: false },
+})
 
 it('the text ends with also changed and each path, and says nothing when nothing spilled', () => {
   const spilled = renderResult(result({ imported: true, alsoChanged: ['a.tres', 'b.tres'] }), '')

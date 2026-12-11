@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { gpuPool, memoryPool, poolsRoot, ownEnv } from '@benfeather-skills/engine-runtime'
+import { z } from 'zod'
 
 /**
  * The shell words that print what the process running them holds of `pool` (see the header).
@@ -24,7 +25,7 @@ export const heldGrant = (pool: 'gpu' | 'slots' | 'memory', amount = false): str
  */
 function readJson(path: string): Record<string, unknown> | undefined {
   try {
-    return JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>
+    return z.record(z.string(), z.unknown()).parse(JSON.parse(readFileSync(path, 'utf8')))
   } catch {
     return undefined
   }
@@ -41,7 +42,7 @@ function grantToken(pool: string): string | undefined {
   const record = readJson(join(poolsRoot(), 'admissions', `${token}.json`))
   const grant = record?.[pool]
   if (typeof grant === 'string') return grant
-  const nested = (grant as { token?: unknown } | undefined)?.token
+  const nested = z.looseObject({ token: z.unknown().optional() }).optional().parse(grant)?.token
   return typeof nested === 'string' ? nested : undefined
 }
 

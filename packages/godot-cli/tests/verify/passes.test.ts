@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path'
 
 import { git } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
+import { z } from 'zod'
 
 import {
   checkoutTree,
@@ -121,13 +122,17 @@ it('verify on a tree it passed returns that pass, naming its job; --fresh runs i
   const input = { files: ['README.md'], noGodot: true }
   const first = await inProcess(f.ws.root, 'verify', input, env)
   expect(first.ok).toBe(true)
-  expect((first.data as { steps: unknown[] }).steps.length).toBeGreaterThan(0)
+  expect(
+    z.looseObject({ steps: z.array(z.unknown()) }).parse(first.data).steps.length,
+  ).toBeGreaterThan(0)
   const second = await inProcess(f.ws.root, 'verify', input, env)
-  const data = second.data as {
-    verdict: { outcome: string; line: string }
-    steps: unknown[]
-    reused: { job: string }
-  }
+  const data = z
+    .looseObject({
+      verdict: z.looseObject({ outcome: z.string(), line: z.string() }),
+      steps: z.array(z.unknown()),
+      reused: z.looseObject({ job: z.string() }),
+    })
+    .parse(second.data)
   // It ran no step, standing on the earlier pass, and says so.
   expect([data.verdict.outcome, data.steps, data.reused.job]).toEqual([
     'nothing ran',
@@ -139,9 +144,11 @@ it('verify on a tree it passed returns that pass, naming its job; --fresh runs i
     new RegExp(`^Reused job ${first.jobId}'s pass .*--fresh runs the gate again\\.$`, 'u'),
   )
   const fresh = await inProcess(f.ws.root, 'verify', { ...input, fresh: true }, env)
-  expect((fresh.data as { reused?: unknown }).reused).toBeUndefined()
+  expect(z.looseObject({ reused: z.unknown().optional() }).parse(fresh.data).reused).toBeUndefined()
   expect(gateText(fresh.data)).toMatch(/^ok {4}format[^]*\n\d+ of \d+ steps passed; ok format/u)
   f.write('README.md', '# Edited\n')
   const edited = await inProcess(f.ws.root, 'verify', input, env)
-  expect((edited.data as { reused?: unknown }).reused).toBeUndefined()
+  expect(
+    z.looseObject({ reused: z.unknown().optional() }).parse(edited.data).reused,
+  ).toBeUndefined()
 })

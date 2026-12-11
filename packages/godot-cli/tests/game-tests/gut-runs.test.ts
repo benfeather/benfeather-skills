@@ -13,6 +13,7 @@ import { join } from 'node:path'
 
 import { git, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect } from 'vitest'
+import { z } from 'zod'
 
 import { execute } from '../../src/core/operations.ts'
 import { renderResult } from '../../src/core/render.ts'
@@ -60,7 +61,9 @@ inNamespace(
       ...passedTests(1),
       cases: [{ name: 'fine_test', ok: true, seconds: 0.5 }],
     })
-    expect(readFileSync((named.data as { junit: string }).junit, 'utf8')).toContain('test_one')
+    expect(
+      readFileSync(z.looseObject({ junit: z.string() }).parse(named.data).junit, 'utf8'),
+    ).toContain('test_one')
     // A pass names its job and the log holding the tests' print() lines.
     const text = renderResult(named, f.ws.root)
     expect(text).toContain(`job: ${defined(named.jobId)}`)
@@ -106,7 +109,7 @@ inNamespace(
     const tests = { command: ['echo', 'names:', '{names}'] }
     f.write('godot-cli.json', JSON.stringify({ version: 1, devShell: 'none', tests }))
     const run = await execute('test', { names: ['tests/net', 'rig'] }, f.ws.root)
-    expect(readFileSync((run.data as { log: string }).log, 'utf8')).toContain(
+    expect(readFileSync(z.looseObject({ log: z.string() }).parse(run.data).log, 'utf8')).toContain(
       'names: tests/net rig',
     )
   },
@@ -319,7 +322,14 @@ inNamespace(
       'tests/scratch_test.gd': 'extends GutTest\n',
     })
     const run = await execute('test', { names: ['scratch'], grep: '^PROBE' }, f.ws.root)
-    const data = run.data as { log: string; lines: string[]; linesCut: number; scratch: string }
+    const data = z
+      .looseObject({
+        log: z.string(),
+        lines: z.array(z.string()),
+        linesCut: z.number(),
+        scratch: z.string(),
+      })
+      .parse(run.data)
     expect(readFileSync(data.log, 'utf8')).toContain('PROBE: printed by the test')
     expect(data).toMatchObject({ lines: ['PROBE: printed by the test'], linesCut: 0 })
     // The private project goes with the run; its res://.tmp/ was the job's scratch/, which stays.

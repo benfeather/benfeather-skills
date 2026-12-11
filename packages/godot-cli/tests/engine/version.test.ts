@@ -6,6 +6,7 @@ import { expect, it } from 'vitest'
 
 import { checkEngine } from '../../src/core/environment.ts'
 import { useFixtures } from '../support/fixtures.ts'
+import { instance } from '../support/shapes.ts'
 
 const project = useFixtures()
 
@@ -23,7 +24,7 @@ async function failure(check: Promise<void>): Promise<ToolError> {
     (reason: unknown) => reason,
   )
   expect(error).toBeInstanceOf(ToolError)
-  return error as ToolError
+  return instance(ToolError, error)
 }
 
 /**

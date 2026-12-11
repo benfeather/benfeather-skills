@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect } from 'vitest'
+import { z } from 'zod'
 
 import { loadOperations } from '../../src/registry.ts'
 import { withXvfb } from '../support/fixtures.ts'
@@ -147,7 +148,13 @@ withXvfb(
       await gpu.release()
       expect(await running).toMatchObject({ error: null })
       const again = await execute('scenario run', run, f.ws.root)
-      const { data } = again as { data: { runs: { name: string; reused?: string }[] } }
+      const { data } = z
+        .looseObject({
+          data: z.looseObject({
+            runs: z.array(z.looseObject({ name: z.string(), reused: z.string().optional() })),
+          }),
+        })
+        .parse(again)
       expect(data.runs.map((r) => [r.name, typeof r.reused])).toEqual([['solo', 'string']])
     } finally {
       await gpu.release()

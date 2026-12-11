@@ -5,11 +5,19 @@ import { join } from 'node:path'
 
 import { ToolError, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect } from 'vitest'
+import { z } from 'zod'
 
 import { Job } from '../../src/core/jobs.ts'
 import { importProject } from '../../src/engine/godot.ts'
-import type { ImportMessage } from '../../src/import/log.ts'
 import { fixture, inNamespace } from '../support/fixtures.ts'
+import { instance } from '../support/shapes.ts'
+
+// A message of the import's log, as its warnings list it.
+const importMessage = z.looseObject({
+  line: z.string(),
+  files: z.array(z.string()),
+  importing: z.array(z.string()),
+})
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -79,7 +87,7 @@ inNamespace(
       (thrown: unknown) => thrown,
     )
     expect(error).toBeInstanceOf(ToolError)
-    const { code, message } = error as ToolError
+    const { code, message } = instance(ToolError, error)
     expect(code).toBe('IMPORT_FAILED')
     expect(message).toContain('Cannot infer the type of "angle"')
     expect(message).toContain('res://vehicle.gd:243')
@@ -91,10 +99,9 @@ inNamespace(
 inNamespace(
   "an import that logs only a model's missing textures passes, warning of them and the model",
   async () => {
-    const result = (await importProject(importing(missingTextures))) as {
-      readonly imported: boolean
-      readonly warnings: readonly ImportMessage[]
-    }
+    const result = z
+      .looseObject({ imported: z.boolean(), warnings: z.array(importMessage) })
+      .parse(await importProject(importing(missingTextures)))
     expect(result.imported).toBe(true)
     expect(result.warnings.map((warning) => [warning.files, warning.importing])).toContainEqual([
       ['res://art/Sidearm_Magazine_BaseColor.png'],
@@ -112,10 +119,12 @@ inNamespace(
       (thrown: unknown) => thrown,
     )
     expect(error).toBeInstanceOf(ToolError)
-    const { code, message, details } = error as ToolError
+    const { code, message, details } = instance(ToolError, error)
     expect(code).toBe('IMPORT_FAILED')
     expect(message).toContain('exited 3')
-    const { attempts } = details as { readonly attempts: readonly { readonly output?: string }[] }
+    const { attempts } = z
+      .looseObject({ attempts: z.array(z.looseObject({ output: z.string().optional() })) })
+      .parse(details)
     expect(attempts.at(-1)?.output).toContain('Godot crashed here.')
   },
   60_000,
@@ -124,10 +133,9 @@ inNamespace(
 inNamespace(
   "an import passes when a model's only engine errors are its missing textures and empty meshes",
   async () => {
-    const result = (await importProject(importing(missingTextures))) as {
-      readonly warnings: readonly ImportMessage[]
-      readonly warningCount: number
-    }
+    const result = z
+      .looseObject({ warnings: z.array(importMessage), warningCount: z.number() })
+      .parse(await importProject(importing(missingTextures)))
     const lines = result.warnings.map((warning) => warning.line)
     expect(lines.some((line) => line.startsWith('ERROR: Condition "surfaces'))).toBe(true)
     expect(lines.some((line) => line.startsWith('ERROR: Condition "mesh->'))).toBe(true)

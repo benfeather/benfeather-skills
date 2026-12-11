@@ -1,13 +1,15 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { atomicJson, readJson, run, type Result } from '@benfeather-skills/engine-runtime'
+import { atomicJson, readJson, run } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { Job } from '../../src/core/jobs.ts'
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { cliPath, fixture, defined } from '../support/fixtures.ts'
+import { resultShape } from '../support/shapes.ts'
 
 await loadOperations()
 
@@ -56,16 +58,22 @@ it('job inspect summarises a busy job’s children and artifacts within a bounde
   const result = await execute('job inspect', { id }, f.ws.root)
   expect(result.ok).toBe(true)
   expect(size(result)).toBeLessThan(8000)
-  const data = result.data as {
-    artifacts: { count: number; shown: string[]; omitted: number }
-    artifactHashes?: unknown
-    children: {
-      count: number
-      active: number
-      omitted: number
-      shown: { active: boolean; command: string[] }[]
-    }
-  }
+  const data = z
+    .looseObject({
+      artifacts: z.looseObject({
+        count: z.number(),
+        shown: z.array(z.string()),
+        omitted: z.number(),
+      }),
+      artifactHashes: z.unknown().optional(),
+      children: z.looseObject({
+        count: z.number(),
+        active: z.number(),
+        omitted: z.number(),
+        shown: z.array(z.looseObject({ active: z.boolean(), command: z.array(z.string()) })),
+      }),
+    })
+    .parse(result.data)
   expect(data.children).toMatchObject({ count: CHILDREN, active: 2, omitted: CHILDREN - 8 })
   // Running groups come first, and each command keeps its program and its last arguments.
   expect(data.children.shown.slice(0, 2).every((child) => child.active)).toBe(true)
@@ -118,7 +126,7 @@ define({
 
   const parent = await execute('fixture parent', {}, f.ws.root)
   expect(parent.ok).toBe(true)
-  const child = parent.data as Result
+  const child = resultShape.parse(parent.data)
   expect(child.ok).toBe(false)
   const childId = defined(child.jobId)
   const parentId = defined(parent.jobId)
@@ -143,12 +151,21 @@ it('job inspect --logs tails the newest logs only, and --full returns the whole 
   const { f, id } = busyJob()
   const logs = await execute('job inspect', { id, logs: true }, f.ws.root)
   expect(size(logs)).toBeLessThan(25_000)
-  expect((logs.data as { logs: { count: number; shown: unknown[] } }).logs).toMatchObject({
+  expect(
+    z
+      .looseObject({ logs: z.looseObject({ count: z.number(), shown: z.array(z.unknown()) }) })
+      .parse(logs.data).logs,
+  ).toMatchObject({
     count: ARTIFACTS,
     omitted: ARTIFACTS - 20,
   })
   const full = await execute('job inspect', { id, full: true }, f.ws.root)
-  const record = full.data as { children: { command: string[] }[]; artifacts: string[] }
+  const record = z
+    .looseObject({
+      children: z.array(z.looseObject({ command: z.array(z.string()) })),
+      artifacts: z.array(z.string()),
+    })
+    .parse(full.data)
   expect(record.children).toHaveLength(CHILDREN)
   expect(defined(record.children[0]).command).toHaveLength(ARGUMENTS + 2)
   expect(record.artifacts).toHaveLength(ARTIFACTS)
@@ -158,7 +175,7 @@ it('job list returns one short row a job, without its lists', async () => {
   const { f, id } = busyJob()
   const result = await execute('job list', {}, f.ws.root)
   expect(size(result)).toBeLessThan(1000)
-  const rows = result.data as Record<string, unknown>[]
+  const rows = z.array(z.record(z.string(), z.unknown())).parse(result.data)
   expect(rows).toHaveLength(1)
   expect(Object.keys(defined(rows[0]))).toEqual([
     'id',
@@ -172,6 +189,17 @@ it('job list returns one short row a job, without its lists', async () => {
   expect(rows[0]).toMatchObject({ id, operation: 'verify', state: 'running', error: null })
 })
 
+it('job list names a failed job’s error code', async () => {
+  const f = fixture()
+  cleanup.push(f.close)
+  const job = new Job(f.ws, 'verify', {})
+  job.finish('failed', { ok: false, error: { code: 'VERIFY_FAILED', message: 'A step failed.' } })
+  const result = await execute('job list', {}, f.ws.root)
+  expect(result.data).toMatchObject([
+    { id: job.record.id, state: 'failed', error: 'VERIFY_FAILED' },
+  ])
+})
+
 it('job list bounds each job’s input: long lists to a count and their first entries', async () => {
   const f = fixture()
   cleanup.push(f.close)
@@ -180,12 +208,17 @@ it('job list bounds each job’s input: long lists to a count and their first en
   job.finish('passed', null)
   const result = await execute('job list', {}, f.ws.root)
   expect(size(result)).toBeLessThan(1500)
-  const input = defined((result.data as { input: Record<string, unknown> }[])[0]).input
+  const input = defined(
+    z.array(z.looseObject({ input: z.record(z.string(), z.unknown()) })).parse(result.data)[0],
+  ).input
   expect(input['files']).toEqual({ count: 400, shown: files.slice(0, 8), omitted: 392 })
   expect(input['note']).toBe(`${'x'.repeat(200)}… (4800 more characters)`)
   expect(input['changed']).toBe(false)
   const inspected = await execute('job inspect', { id: job.record.id }, f.ws.root)
-  expect((inspected.data as { input: { files: string[] } }).input.files).toHaveLength(400)
+  expect(
+    z.looseObject({ input: z.looseObject({ files: z.array(z.string()) }) }).parse(inspected.data)
+      .input.files,
+  ).toHaveLength(400)
 })
 
 it('a job whose sources changed while it ran says what that means for its verdict', async () => {
@@ -198,7 +231,9 @@ it('a job whose sources changed while it ran says what that means for its verdic
   job.finish('passed', {})
   const changed = await execute('job inspect', { id: job.record.id }, f.ws.root)
   expect(changed.data).toMatchObject({ sourceChanged: true })
-  expect((changed.data as { sourceWarning: string }).sourceWarning).toContain('Rerun it')
+  expect(z.looseObject({ sourceWarning: z.string() }).parse(changed.data).sourceWarning).toContain(
+    'Rerun it',
+  )
   const kept = await execute('job inspect', { id: steady.record.id }, f.ws.root)
   expect(kept.data).not.toHaveProperty('sourceWarning')
 })

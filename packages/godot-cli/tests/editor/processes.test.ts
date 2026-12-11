@@ -11,9 +11,11 @@ import {
   waitForLog,
 } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { lease } from '../../src/core/locks.ts'
 import { fixture, poll } from '../support/fixtures.ts'
+import { instance } from '../support/shapes.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
 afterEach(() => {
@@ -54,8 +56,9 @@ it('stale leases are recovered using owner process identity', async () => {
   )
   const release = await lease(directory, 'new')
   expect(
-    (JSON.parse(readFileSync(join(directory, 'owner.json'), 'utf8')) as { command: string })
-      .command,
+    z
+      .looseObject({ command: z.string() })
+      .parse(JSON.parse(readFileSync(join(directory, 'owner.json'), 'utf8'))).command,
   ).toBe('new')
   release()
 })
@@ -186,7 +189,9 @@ it('a failed command is reported with its arguments cut short, not every file it
     error = caught
   }
   expect(error).toBeInstanceOf(ToolError)
-  const details = (error as ToolError).details as { command: string[]; output: string }
+  const details = z
+    .looseObject({ command: z.array(z.string()), output: z.string() })
+    .parse(instance(ToolError, error).details)
   expect(details.command).toEqual([
     'oxfmt',
     '--check',

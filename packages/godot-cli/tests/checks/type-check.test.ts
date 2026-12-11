@@ -1,5 +1,6 @@
 import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect } from 'vitest'
+import { z } from 'zod'
 
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
@@ -55,7 +56,7 @@ inNamespace('check types fails a script that does not compile', async () => {
   const failed = await execute('check types', { files: ['game/child.gd'] }, f.ws.root)
   expect(failed.error?.code).toBe('TYPES_FAILED')
   // With no file and line to name the error by, the output stands, the engine's exit noise left out.
-  const details = failed.error?.details as { output: string }
+  const details = z.looseObject({ output: z.string() }).parse(failed.error?.details)
   expect(details.output).toContain('SCRIPT ERROR: Parse Error: broken')
   expect(details.output).not.toContain('leaked at exit')
 })

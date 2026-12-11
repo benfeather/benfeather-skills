@@ -5,7 +5,7 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { git, type Workspace } from '@benfeather-skills/engine-runtime'
+import { git, readJson, type Workspace } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import type { ContentTime } from '../../src/verify/content-time.ts'
@@ -120,9 +120,9 @@ it('the kept cache is the gate’s alone while it runs, and published once it en
   const during = await seen(f.ws, () => existsSync(published(f.ws)))
   expect(during).toBe(false)
   expect(existsSync(published(f.ws))).toBe(true)
-  const manifest = JSON.parse(
-    readFileSync(join(published(f.ws), 'content-times.json'), 'utf8'),
-  ) as Record<string, ContentTime>
+  const manifest = readJson<Record<string, ContentTime>>(
+    join(published(f.ws), 'content-times.json'),
+  )
   expect(manifest['a.txt']?.key).toBe(sha256('one\n'))
 })
 
@@ -154,9 +154,9 @@ it.skipIf(!lfs)(
     await seen(f.ws, (tree) => {
       scan(tree, 'a.png')
     })
-    const manifest = JSON.parse(
-      readFileSync(join(published(f.ws), 'content-times.json'), 'utf8'),
-    ) as Record<string, ContentTime>
+    const manifest = readJson<Record<string, ContentTime>>(
+      join(published(f.ws), 'content-times.json'),
+    )
     expect(manifest['a.png']?.key).toBe(sha256('png bytes'))
   },
 )

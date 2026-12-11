@@ -2,6 +2,7 @@
 // drawnFps when it draws and headlessFps headless; a recipe with copies that the pipeline plays
 // passes the game's speed flag or says it needs real time.
 import { expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
@@ -59,7 +60,10 @@ async function steps(root: string, names: readonly string[], extra: Readonly<obj
   const planned = await execute('scenario run', { names, plan: true, ...extra }, root)
   expect(planned.error).toBeNull()
   return Object.fromEntries(
-    (planned.data as { name: string; stepFps?: number }[]).map((plan) => [plan.name, plan.stepFps]),
+    z
+      .array(z.looseObject({ name: z.string(), stepFps: z.number().optional() }))
+      .parse(planned.data)
+      .map((plan) => [plan.name, plan.stepFps]),
   )
 }
 

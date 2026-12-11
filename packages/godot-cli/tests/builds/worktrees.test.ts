@@ -5,6 +5,7 @@ import { git } from '@benfeather-skills/engine-runtime'
 // Scratch worktrees of older commits, and export, the operation that builds in one. Each runs in
 // this process; the engine is the fake one, under the private namespace.
 import { afterEach, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { exportPresets, selectPresets } from '../../src/builds/builds.ts'
 import { fakes } from '../support/fakes.ts'
@@ -51,7 +52,7 @@ it.skipIf(!hasLfs)(
     expect(commit('show', 'HEAD:a.png').stdout.toString()).toContain('git-lfs')
     const result = await inProcess(root, 'worktree add', { ref: 'HEAD' }, env)
     expect(result.error).toBeNull()
-    const path = (result.data as { path: string }).path
+    const path = z.looseObject({ path: z.string() }).parse(result.data).path
     expect(readFileSync(log, 'utf8').trim().split('\n')).toEqual(['skip=1'])
     expect(readFileSync(join(path, 'a.png'), 'utf8')).toBe('png')
     expect(git(path, ['status', '--porcelain'])).toBe('')
@@ -66,8 +67,8 @@ inNamespace(
     const add = () => inProcess(root, 'worktree add', { ref: 'HEAD' }, f.env())
     const first = await add()
     expect(first.data).toMatchObject({ reused: false })
-    const path = (first.data as { path: string }).path
-    expect((await add()).data).toEqual({ ...(first.data as object), reused: true })
+    const path = z.looseObject({ path: z.string() }).parse(first.data).path
+    expect((await add()).data).toEqual({ ...z.looseObject({}).parse(first.data), reused: true })
     writeFileSync(join(path, 'notes.txt'), 'pending')
     expect((await add()).error?.code).toBe('WORKTREE_DIRTY')
     const remove = (at: string) => inProcess(root, 'worktree remove', { path: at }, f.env())
@@ -83,7 +84,7 @@ inNamespace(
     writeFileSync(join(path, '.tmp/logs/run.log'), 'ran')
     const removed = await remove(path)
     expect(removed.error).toBeNull()
-    const data = removed.data as { removed: string; evidence: string }
+    const data = z.looseObject({ removed: z.string(), evidence: z.string() }).parse(removed.data)
     expect(data.removed).toBe(path)
     expect(existsSync(join(data.evidence, 'manifest.json'))).toBe(true)
     expect(readFileSync(join(data.evidence, '.tmp/logs/run.log'), 'utf8')).toBe('ran')
@@ -99,7 +100,7 @@ inNamespace(
     git(root, ['add', '.'])
     git(root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'Later'])
     const add = () => inProcess(root, 'worktree add', { ref: 'HEAD~1' }, f.env())
-    const path = ((await add()).data as { path: string }).path
+    const path = z.looseObject({ path: z.string() }).parse((await add()).data).path
     git(path, ['checkout', '-q', '--detach', git(root, ['rev-parse', 'HEAD'])])
     expect((await add()).error?.code).toBe('WORKTREE_MISMATCH')
     const plain = join(root, '.tmp/plain')
@@ -128,7 +129,7 @@ inNamespace("worktree add installs the project's packages as setup does", async 
   const env = f.env({ PATH: `${f.bin}:${defined(f.env()['PATH'], 'PATH')}` })
   const result = await inProcess(root, 'worktree add', { ref: 'HEAD' }, env)
   expect(result.error).toBeNull()
-  const path = (result.data as { path: string }).path
+  const path = z.looseObject({ path: z.string() }).parse(result.data).path
   expect(readFileSync(log, 'utf8').trim()).toBe(
     `${path} install --frozen-lockfile --ignore-scripts`,
   )
@@ -169,7 +170,9 @@ inNamespace(
     chmodSync(engine, 0o755)
     const result = await inProcess(root, 'export', {}, f.env({ GODOT: engine }))
     expect(result.error).toBeNull()
-    const data = result.data as { revision: string; outputs: string[] }
+    const data = z
+      .looseObject({ revision: z.string(), outputs: z.array(z.string()) })
+      .parse(result.data)
     expect(data.revision).toBe(git(root, ['rev-parse', 'HEAD']))
     expect(data.outputs).toEqual([join(root, 'build/linux/game.x86_64')])
     expect(readFileSync(defined(data.outputs[0]), 'utf8')).toBe('build')
@@ -237,7 +240,7 @@ inNamespace(
     const built = readFileSync(join(root, 'build/linux/game.x86_64'), 'utf8')
     expect(built).toMatch(/^4\.7\.stable .*--export-release Linux /u)
     expect(git(root, ['worktree', 'list', '--porcelain'])).toContain(
-      (scratch.data as { path: string }).path,
+      z.looseObject({ path: z.string() }).parse(scratch.data).path,
     )
   },
 )

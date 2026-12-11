@@ -6,8 +6,6 @@ LINE = "import { z } from 'zod'\n"
 for path in sys.argv[1:]:
     with open(path) as f:
         lines = f.readlines()
-    if any(re.match(r"import \{[^}]*\bz\b[^}]*\} from", line) for line in lines) or re.search(r"^  z,$", "".join(lines), re.M):
-        continue
     # Each import statement's start line and its source, multi-line imports included.
     starts = []
     i = 0
@@ -19,8 +17,13 @@ for path in sys.argv[1:]:
             source = re.search(r"'([^']+)'", lines[j]).group(1)
             starts.append((i, j, source))
             i = j + 1
+        elif starts and lines[i].strip() and not lines[i].lstrip().startswith("//"):
+            break  # the header's imports end at its first statement
         else:
             i += 1
+    statements = ["".join(lines[i : j + 1]) for i, j, _ in starts]
+    if any(re.search(r"\{[^}]*\bz\b[^}]*\}", text) for text in statements):
+        continue
     kind = lambda s: 0 if s.startswith("node:") else 2 if s.startswith(".") else 1
     packages = [(i, j, s) for i, j, s in starts if kind(s) == 1]
     if packages:

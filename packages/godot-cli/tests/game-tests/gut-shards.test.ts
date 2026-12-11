@@ -2,8 +2,9 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { ownEnv } from '@benfeather-skills/engine-runtime'
+import { ownEnv, type Result } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, vi } from 'vitest'
+import { z } from 'zod'
 
 import type * as Environment from '../../src/core/environment.ts'
 import { execute } from '../../src/core/operations.ts'
@@ -86,12 +87,14 @@ inNamespace(
   async () => {
     const f = wideRun(24, 2)
     const wide = await execute('test', { grep: 'p23_test' }, f.ws.root)
-    const data = wide.data as {
-      shards: number
-      log: string
-      junit: string
-      lines: string[]
-    }
+    const data = z
+      .looseObject({
+        shards: z.number(),
+        log: z.string(),
+        junit: z.string(),
+        lines: z.array(z.string()),
+      })
+      .parse(wide.data)
     expect(data).toMatchObject({ ...passedTests(24), shards: 2 })
     const log = readFileSync(data.log, 'utf8')
     expect(log).toContain('==== shard 1 of 2 (12 files)')
@@ -117,7 +120,7 @@ inNamespace(
     ownEnv()['CHECK_TEST_LIMIT'] = '2'
     const wide = await execute('test', {}, f.ws.root)
     expect(wide.error?.code).toBe('TESTS_FAILED')
-    const details = defined(wide.error).details as { problem: string }
+    const details = z.looseObject({ problem: z.string() }).parse(defined(wide.error).details)
     expect(details.problem).toMatch(/^shard \d of 2 \(11 files\): it reached the run's cap of 2 s/u)
     expect(caseNames(details, false)).toContain('hang_test')
     expect(caseNames(details, true).length).toBeGreaterThanOrEqual(11)
@@ -155,7 +158,7 @@ inNamespace(
       'tests/x1_scratch_test.gd': 'extends GutTest\n',
     })
     const wide = await execute('test', {}, f.ws.root)
-    const data = wide.data as { shards: number; scratch: string }
+    const data = z.looseObject({ shards: z.number(), scratch: z.string() }).parse(wide.data)
     expect(data).toMatchObject({ ...passedTests(22), shards: 2 })
     const holding = readdirSync(data.scratch).filter((entry) =>
       existsSync(join(data.scratch, entry, 'probe.txt')),
@@ -183,7 +186,7 @@ function shardEnds(problem: string): { stopped: number; unstarted: number } {
  * @param error - The error.
  * @returns Merge's failure for a GUT run that reported `error`.
  */
-function mergeFailure(error: unknown): unknown {
+function mergeFailure(error: NonNullable<Result['error']>): unknown {
   const step: ChildStep = {
     branch: 'agent',
     worktree: '/wt',
@@ -192,14 +195,14 @@ function mergeFailure(error: unknown): unknown {
     state: 'tests-failed',
     ownCode: true,
   }
-  const reported = {
+  const reported: ChildRun<unknown> = {
     exitCode: 1,
     timedOut: false,
     signal: null,
     log: '/wt/gut.log',
     output: '',
     result: { ok: false, error },
-  } as ChildRun<unknown>
+  }
   try {
     childPass(reported, step)
   } catch (failure) {
@@ -259,7 +262,11 @@ inNamespace(
     }
     expect(wide.error).toMatchObject({ code: 'RESOURCE_BUSY', retryable: true })
     const details = defined(wide.error).details
-    const { run } = details as { run: { problem: string; log: string; junit: string } }
+    const { run } = z
+      .looseObject({
+        run: z.looseObject({ problem: z.string(), log: z.string(), junit: z.string() }),
+      })
+      .parse(details)
     expect(run.problem).toMatch(/shard \d of 3 \(10 files\): could not start: RESOURCE_BUSY/u)
     // Every file of a shard that finished passed, and so did the 9 the stopped one had printed.
     const { stopped, unstarted } = shardEnds(run.problem)
@@ -271,7 +278,7 @@ inNamespace(
     expect(readFileSync(run.log, 'utf8')).toContain('==== shard 3 of 3 (10 files)')
     expect(existsSync(run.junit)).toBe(true)
     // merge reads it as the machine's, to run again, not as the branch's tests failing.
-    expect(mergeFailure(wide.error)).toMatchObject({
+    expect(mergeFailure(defined(wide.error))).toMatchObject({
       code: 'RESOURCE_BUSY',
       retryable: true,
       details: { state: 'gate-busy' },
@@ -312,7 +319,7 @@ inNamespace(
     )
     const f = wideRun(0, 2, files)
     const run = await execute('test', { test: 'test_one' }, f.ws.root)
-    const data = run.data as { shards: number; junit: string }
+    const data = z.looseObject({ shards: z.number(), junit: z.string() }).parse(run.data)
     expect(data).toMatchObject({ ...passedTests(24), shards: 2 })
     const junit = readFileSync(data.junit, 'utf8')
     expect(junit).toContain('name="test_one"')

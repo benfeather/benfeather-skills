@@ -5,6 +5,7 @@ import { join } from 'node:path'
 
 import { processIdentity, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect } from 'vitest'
+import { z } from 'zod'
 
 import { editorLspPort } from '../../src/core/editors.ts'
 import { editorProject, editorWorktree } from '../support/editor-project.ts'
@@ -29,9 +30,12 @@ function seededSet(wt: string): number {
   return 6600 + (createHash('sha256').update(wt).digest().readUInt32BE(0) % 100) * 3
 }
 
-interface Started {
-  started: { ports: { debug: number; dap: number; lsp: number } }
-}
+// What editor start gives: the ports it reserved.
+const startedEditor = z.looseObject({
+  started: z.looseObject({
+    ports: z.looseObject({ debug: z.number(), dap: z.number(), lsp: z.number() }),
+  }),
+})
 
 /**
  * The root a port reservation file names, or null when there is no such file.
@@ -39,7 +43,9 @@ interface Started {
  * @returns The root a port reservation file names, or null when there is no such file.
  */
 function reservationRoot(path: string): string | null {
-  return existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as { root: string }).root : null
+  return existsSync(path)
+    ? z.looseObject({ root: z.string() }).parse(JSON.parse(readFileSync(path, 'utf8'))).root
+    : null
 }
 
 withProcfs(
@@ -59,7 +65,7 @@ withProcfs(
     })
     const result = await inProcess(wt, 'editor start', { timeout: 20 }, f.env())
     expect(result.error).toBeNull()
-    const { started } = result.data as Started
+    const { started } = startedEditor.parse(result.data)
     expect(started.ports.debug).not.toBe(first)
     const mine = join(directory, `${started.ports.debug}.json`)
     expect(JSON.parse(readFileSync(mine, 'utf8'))).toMatchObject({ root: wt })
@@ -75,7 +81,7 @@ withProcfs(
     // else on the machine listens on it, nobody's.
     const after = reservationRoot(other)
     expect([null, wt]).toContain(after)
-    expect((again.data as Started).started.ports.debug === first).toBe(after !== null)
+    expect(startedEditor.parse(again.data).started.ports.debug === first).toBe(after !== null)
   },
   60_000,
 )

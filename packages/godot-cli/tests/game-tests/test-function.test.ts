@@ -1,6 +1,7 @@
 // test --test: one test function, by GUT's -gunit_test_name, on the stand-in engine (fake-engine.ts).
 import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { parseArguments } from '../../src/core/command.ts'
 import { execute, operations } from '../../src/core/operations.ts'
@@ -48,7 +49,7 @@ inNamespace(
     const run = await execute('test', { test: 'test_holds' }, f.ws.root)
     expect(run.error).toBeNull()
     expect(caseNames(run.data, true)).toEqual(['fail_test'])
-    expect((run.data as { note: string }).note).toContain('test_holds')
+    expect(z.looseObject({ note: z.string() }).parse(run.data).note).toContain('test_holds')
     expect(gutRuns().join('\n')).toContain('-gunit_test_name=test_holds')
     expect(gutRuns().join('\n')).not.toContain('fine_test.gd')
   },

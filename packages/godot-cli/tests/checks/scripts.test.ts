@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { git } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
@@ -54,7 +55,7 @@ it('--since checks the scripts changed since the ref, committed or not, new or i
   f.write('docs/sketch.gd', 'extends Node\n')
   const checked = async (input: Readonly<Record<string, unknown>>) => {
     const result = await execute('check scripts', input, f.ws.root)
-    const { output } = defined(result.error).details as { output: string }
+    const { output } = z.looseObject({ output: z.string() }).parse(defined(result.error).details)
     return output.split('\n').filter(Boolean).toSorted()
   }
   expect(await checked({ since: base })).toEqual([

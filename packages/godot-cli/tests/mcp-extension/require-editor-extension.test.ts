@@ -2,10 +2,11 @@
 // older or edited copy, and reuses a newer copy only when its registered commands take the calls.
 import { afterEach, expect, it, vi } from 'vitest'
 
-import type { Context } from '../../src/core/operations.ts'
+import { workspace } from '../../src/core/context.ts'
 import type { ProbeCall } from '../../src/mcp-extension/protocol-matches.ts'
 import { requireEditorExtension } from '../../src/mcp-extension/require-editor-extension.ts'
 import type { Call } from '../../src/mcp/mcp.ts'
+import { rootContext } from '../support/admissions.ts'
 import {
   cleanProjects,
   clear,
@@ -40,7 +41,7 @@ afterEach(() => {
  * @returns The check on the project at root, for the calls given.
  */
 const check = (root: string, tools: readonly ProbeCall[] = [clearCall]) =>
-  requireEditorExtension({ ws: { root } } as unknown as Context, tools)
+  requireEditorExtension(rootContext(workspace(root)), tools)
 
 const older = stamp(withVersion(1))
 const newer = stamp(shipped.replace(/^const VERSION := \d+$/mu, 'const VERSION := 999'))

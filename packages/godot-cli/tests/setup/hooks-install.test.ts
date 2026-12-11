@@ -13,6 +13,7 @@ import { join } from 'node:path'
 
 import { cleanEnv, git, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterAll, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { cliPath, fixture, useFixtures } from '../support/fixtures.ts'
 
@@ -41,7 +42,9 @@ function install(root: string, env: Readonly<Record<string, string | undefined>>
     env: { ...ownEnv(), CLAUDE_CODE_REMOTE: undefined, ...env },
     stdout: 'pipe',
   })
-  return JSON.parse(proc.stdout.toString()) as { ok: boolean; data: Record<string, unknown> }
+  return z
+    .looseObject({ ok: z.boolean(), data: z.record(z.string(), z.unknown()) })
+    .parse(JSON.parse(proc.stdout.toString()))
 }
 
 function foreign(hook: string, body: string): string {

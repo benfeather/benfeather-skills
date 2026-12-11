@@ -6,6 +6,7 @@ import { join } from 'node:path'
 
 import { git } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { assertInputsCommitted } from '../../../src/extensions/merge/merge-inputs.ts'
 import { useFixtures } from '../../support/fixtures.ts'
@@ -125,9 +126,9 @@ it('a committed driver missing from disk, where git sees no change (skip-worktre
 
 it('a res:// manifest resolves as the loader resolves it, so an uncommitted edit is refused', () => {
   const { f, tree } = committed()
-  const profile = JSON.parse(git(f.ws.root, ['show', 'HEAD:godot-cli.json'])) as {
-    scenarios: { manifest: string }
-  }
+  const profile = z
+    .looseObject({ scenarios: z.looseObject({ manifest: z.string() }) })
+    .parse(JSON.parse(git(f.ws.root, ['show', 'HEAD:godot-cli.json'])))
   profile.scenarios.manifest = `res://${profile.scenarios.manifest}`
   f.write('godot-cli.json', JSON.stringify(profile))
   git(f.ws.root, ['commit', '-qam', 'res:// manifest'])

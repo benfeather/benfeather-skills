@@ -4,12 +4,15 @@ import { join } from 'node:path'
 
 import { git, jobDirectory, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterAll, expect, it } from 'vitest'
+import { z } from 'zod'
 
-import type { StepResult } from '../../src/verify/step-cases.ts'
 import { builtInStepNames, defineVerifyStep } from '../../src/verify/verify-steps.ts'
 import { cliPath, defined, fixture } from '../support/fixtures.ts'
 import { inProcess } from '../support/in-process.ts'
 import { passCheckout } from '../support/pass-fixture.ts'
+
+// A step's result as verify reports it.
+const stepResult = z.looseObject({ step: z.string(), ok: z.boolean(), seconds: z.number() })
 
 // The step passes while its checked file says so, as a project's unit tests pass or fail.
 // Written as oxfmt's defaults lay it out, since the gate's format step checks it.
@@ -41,8 +44,14 @@ function project() {
   git(f.ws.root, ['-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'Extension'])
   const verify = async (input: object) => {
     const result = await inProcess(f.ws.root, 'verify', { noGodot: true, ...input }, env)
-    const data = result.data as { steps?: StepResult[]; reused?: unknown } | null
-    const details = result.error?.details as { steps?: StepResult[] } | null | undefined
+    const data = z
+      .looseObject({ steps: z.array(stepResult).optional(), reused: z.unknown().optional() })
+      .nullable()
+      .parse(result.data)
+    const details = z
+      .looseObject({ steps: z.array(stepResult).optional() })
+      .nullish()
+      .parse(result.error?.details)
     const steps = data?.steps ?? details?.steps ?? []
     return {
       result,
@@ -214,7 +223,7 @@ defineVerifyStep({
       env,
     )
     expect(result).toMatchObject({ ok: true, error: null })
-    const data = result.data as { steps: StepResult[] }
+    const data = z.looseObject({ steps: z.array(stepResult) }).parse(result.data)
     expect(data.steps.find(({ step }) => step === 'dev-shell-fixture')?.ok).toBe(true)
   } finally {
     repo.close()

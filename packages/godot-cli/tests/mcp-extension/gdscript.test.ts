@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { execute } from '../../src/core/operations.ts'
 import { serverVersion } from '../../src/mcp/addon.ts'
@@ -75,7 +76,7 @@ withEngine("the extension bundle's GDScript tests pass on the real engine", asyn
   )
   // A failed run's error names its first error lines; a passing one's lines are the tests'.
   expect(result.error).toBeNull()
-  const { lines } = result.data as { lines: string[] }
+  const { lines } = z.looseObject({ lines: z.array(z.string()) }).parse(result.data)
   expect(lines.filter((line) => line.startsWith('TEST FAIL'))).toEqual([])
   const errors = lines.filter((line) => !line.startsWith('TEST '))
   expect(errors.filter((line) => !/^ERROR: .*res:\/\/(tests\/)?gone\.tres/u.test(line))).toEqual([])

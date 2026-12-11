@@ -4,6 +4,7 @@ import { join } from 'node:path'
 
 import { ToolError } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 
 import { claim } from '../../src/core/claim.ts'
 import { withTurn } from '../../src/core/engine-admission.ts'
@@ -19,6 +20,7 @@ import {
 } from '../support/admissions.ts'
 import { fixture } from '../support/fixtures.ts'
 import { namesFix } from '../support/refusals.ts'
+import { instance } from '../support/shapes.ts'
 
 const cleanup: (() => Promise<void> | void)[] = []
 afterEach(async () => {
@@ -169,13 +171,14 @@ it.for(Object.entries(cases))(
   async ([, { code, busy, refuse }]) => {
     const error = await failureOf(refuse)
     expect(error).toBeInstanceOf(ToolError)
-    const refusal = error as ToolError & {
-      details: { refused: string; heldBy: unknown[]; instead: string }
-    }
+    const refusal = instance(ToolError, error)
+    const details = z
+      .looseObject({ refused: z.string(), heldBy: z.array(z.unknown()), instead: z.string() })
+      .parse(refusal.details)
     expect(refusal.code).toBe(code)
-    expect(refusal.details.refused).not.toBe('')
-    expect(refusal.details.instead).toMatch(namesFix)
-    expect(refusal.message).toContain(refusal.details.instead)
-    expect(refusal.details.heldBy.length).toBeGreaterThanOrEqual(Number(busy))
+    expect(details.refused).not.toBe('')
+    expect(details.instead).toMatch(namesFix)
+    expect(refusal.message).toContain(details.instead)
+    expect(details.heldBy.length).toBeGreaterThanOrEqual(Number(busy))
   },
 )

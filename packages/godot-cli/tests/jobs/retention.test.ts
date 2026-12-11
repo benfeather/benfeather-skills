@@ -1,8 +1,15 @@
-import { mkdirSync, readFileSync, readdirSync, utimesSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { atomicJson, type Workspace, inspectJob, ownEnv } from '@benfeather-skills/engine-runtime'
+import {
+  atomicJson,
+  inspectJob,
+  ownEnv,
+  readJson,
+  type Workspace,
+} from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { startJob } from '../../src/core/jobs.ts'
 import { execute } from '../../src/core/operations.ts'
@@ -104,7 +111,7 @@ it('a removed checkout’s jobs are adopted by id, their paths moved and a runni
   expect(adopted.toSorted()).toEqual([running.record.id, 'unreadable'].toSorted())
   expect(readdirSync(known)).toEqual([])
   const copy = join(into.ws.state, 'jobs', running.record.id)
-  const record = JSON.parse(readFileSync(join(copy, 'job.json'), 'utf8')) as JobRecord
+  const record = readJson<JobRecord>(join(copy, 'job.json'))
   expect(record).toMatchObject({ state: 'interrupted', adoptedFrom: from.ws.root })
   expect(record.artifacts).toEqual([join(copy, 'logs/step.log'), shot])
   expect(record.artifactHashes).toEqual({ [join(copy, 'logs/step.log')]: 'a', [shot]: 'b' })
@@ -156,13 +163,17 @@ it('the store past jobs.maxGB loses its oldest finished jobs, never running, pin
 
   const dry = await execute('job prune', { dryRun: true }, f.ws.root)
   expect(dry.error).toBeNull()
-  const planned = dry.data as { dryRun: boolean; jobs: { removed: { id: string }[] } }
+  const pruned = z.looseObject({
+    dryRun: z.boolean(),
+    jobs: z.looseObject({ removed: z.array(z.looseObject({ id: z.string() })) }),
+  })
+  const planned = pruned.parse(dry.data)
   expect(planned.dryRun).toBe(true)
   expect(planned.jobs.removed.map((j) => j.id)).toEqual([oldest, older])
   expect(readdirSync(join(f.ws.state, 'jobs'))).toContain(oldest)
 
   const done = await execute('job prune', {}, f.ws.root)
-  expect((done.data as typeof planned).jobs.removed.map((j) => j.id)).toEqual([oldest, older])
+  expect(pruned.parse(done.data).jobs.removed.map((j) => j.id)).toEqual([oldest, older])
   const left = readdirSync(join(f.ws.state, 'jobs'))
   for (const kept of [pinned, lastOwn, newer, running.record.id]) expect(left).toContain(kept)
   for (const gone of [oldest, older]) expect(left).not.toContain(gone)
@@ -176,7 +187,11 @@ it('evidence copies under .tmp/evidence/ go once jobs.evidenceDays old; job prun
   for (const path of ['old-sheet/sheet.png', 'old-sheet'])
     utimesSync(join(f.ws.root, '.tmp/evidence', path), old, old)
   const dry = await execute('job prune', { dryRun: true }, f.ws.root)
-  const planned = dry.data as { evidence: { removed: { path: string }[] } }
+  const planned = z
+    .looseObject({
+      evidence: z.looseObject({ removed: z.array(z.looseObject({ path: z.string() })) }),
+    })
+    .parse(dry.data)
   expect(planned.evidence.removed.map((e) => e.path)).toEqual(['.tmp/evidence/old-sheet'])
   expect(readdirSync(join(f.ws.root, '.tmp/evidence'))).toContain('old-sheet')
   await execute('job prune', {}, f.ws.root)
@@ -190,7 +205,7 @@ it('evidence copies under .tmp/evidence/ go once jobs.evidenceDays old; job prun
  */
 function unfinished(ws: Workspace, id: string): void {
   const path = join(ws.state, 'jobs', id, 'job.json')
-  const record = JSON.parse(readFileSync(path, 'utf8')) as JobRecord
+  const record = readJson<JobRecord>(path)
   atomicJson(path, { ...record, finishedAt: null })
 }
 
@@ -208,8 +223,13 @@ it('jobs past jobs.keep go before the size cap is weighed; a record with no fini
   mkdirSync(join(f.ws.state, 'evidence/partial'), { recursive: true })
   const pruned = await execute('job prune', { dryRun: true }, f.ws.root)
   expect(pruned.error).toBeNull()
-  const removed = (pruned.data as { jobs: { removed: { id: string; finishedAt: string }[] } }).jobs
-    .removed
+  const removed = z
+    .looseObject({
+      jobs: z.looseObject({
+        removed: z.array(z.looseObject({ id: z.string(), finishedAt: z.string() })),
+      }),
+    })
+    .parse(pruned.data).jobs.removed
   expect(removed.map((job) => job.id)).toEqual([oldest])
   expect(removed[0]?.finishedAt).toBe(inspectJob(f.ws, oldest).startedAt)
   expect(readdirSync(join(f.ws.state, 'jobs'))).toContain(newest)

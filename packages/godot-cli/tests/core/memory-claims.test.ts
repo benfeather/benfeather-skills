@@ -5,6 +5,7 @@ import { join } from 'node:path'
 
 import { memoryPool, poolStatus, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, beforeEach, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { engineClaims, type ClaimBasis, type ClaimRun } from '../../src/core/engine-limits.ts'
 import { execute } from '../../src/core/operations.ts'
@@ -211,7 +212,9 @@ inNamespace(
     ]
     const wrapped = await execute('render run', { forward }, f.ws.root)
     const drawn = claimOf(f.ws, 1, { claim: 'drawn' }).claimBytes
-    expect((wrapped.data as { output: string }).output).toContain(`"slots": ${String(drawn)}`)
+    expect(z.looseObject({ output: z.string() }).parse(wrapped.data).output).toContain(
+      `"slots": ${String(drawn)}`,
+    )
     expect(poolStatus(memoryPool()).held).toBe(0)
   },
   60_000,
@@ -229,7 +232,7 @@ inNamespace(
     f.write('godot-cli.json', JSON.stringify({ version: 1, devShell: 'none', tests }))
     const run = await execute('test', {}, f.ws.root)
     const claim = defined(engineClaims(f.ws)[0]).memory.claimBytes
-    expect(readFileSync((run.data as { log: string }).log, 'utf8')).toContain(
+    expect(readFileSync(z.looseObject({ log: z.string() }).parse(run.data).log, 'utf8')).toContain(
       `"slots": ${String(claim)}`,
     )
     expect(poolStatus(memoryPool()).held).toBe(0)

@@ -15,6 +15,7 @@ import {
 } from '@benfeather-skills/engine-runtime'
 import { memoryReadable } from '@benfeather-skills/engine-runtime/testing'
 import { afterEach, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
@@ -70,7 +71,7 @@ inNamespace(
     expect(result.error?.code).toBe('MEMORY_LIMIT')
     expect(result.error?.message).toMatch(/held 1\.\d+ GB resident, over its limit of 1 GB/u)
     expect(result.error?.details).toMatchObject({ processLimitGB: 1 })
-    const { rssGB } = defined(result.error).details as { rssGB: number }
+    const { rssGB } = z.looseObject({ rssGB: z.number() }).parse(defined(result.error).details)
     // Stopped within a poll or two of the limit, short of the 2 GB it would have taken.
     expect(rssGB).toBeLessThan(1.25)
   },
@@ -83,7 +84,7 @@ inNamespace(
     const f = withEngine('0.25')
     const result = await execute('engine run', { forward: forward('steady.gd') }, f.ws.root)
     expect(result.error).toBeNull()
-    expect((result.data as { output: string }).output).toContain('held 64 MB')
+    expect(z.looseObject({ output: z.string() }).parse(result.data).output).toContain('held 64 MB')
   },
   60_000,
 )
@@ -112,7 +113,9 @@ it('doctor reports the memory available, its floor and the limit with its source
   realFloor()
   const f = withEngine('3.5')
   const result = await execute('doctor', {}, f.ws.root)
-  const { memory } = (result.data as { safeguards: { memory: Record<string, unknown> } }).safeguards
+  const { memory } = z
+    .looseObject({ safeguards: z.looseObject({ memory: z.record(z.string(), z.unknown()) }) })
+    .parse(result.data).safeguards
   expect(memory).toMatchObject({ floorGB: 4, processLimitGB: 3.5, source: 'GODOT_CLI_MEMORY_GB' })
   expect(memory['availableGB']).toBeGreaterThan(0)
   expect(['systemd', 'watchdog only']).toContain(memory['scope'])
