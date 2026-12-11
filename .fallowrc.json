@@ -54,58 +54,7 @@
     "maxCyclomatic": 12,
     "maxCognitive": 12,
     "maxCrap": 20,
-    "maxUnitSize": 60,
-    "thresholdOverrides": [
-      {
-        "files": [
-          "packages/godot-cli/src/builds/worktrees.ts",
-          "packages/godot-cli/src/checks/bare-load.ts",
-          "packages/godot-cli/src/checks/type-check.ts",
-          "packages/godot-cli/src/core/editors.ts",
-          "packages/godot-cli/src/core/environment.ts",
-          "packages/godot-cli/src/core/godot-data.ts",
-          "packages/godot-cli/src/editor/display.ts",
-          "packages/godot-cli/src/editor/editor.ts",
-          "packages/godot-cli/src/editor/ports.ts",
-          "packages/godot-cli/src/editor/processes.ts",
-          "packages/godot-cli/src/editor/seed-doc-cache.ts",
-          "packages/godot-cli/src/editor/wait.ts",
-          "packages/godot-cli/src/engine/godot.ts",
-          "packages/godot-cli/src/engine/run-verdict.ts",
-          "packages/godot-cli/src/engine/sweep-verdict.ts",
-          "packages/godot-cli/src/game-tests/junit.ts",
-          "packages/godot-cli/src/game-tests/play-shards.ts",
-          "packages/godot-cli/src/game-tests/play.ts",
-          "packages/godot-cli/src/game-tests/run.ts",
-          "packages/godot-cli/src/game-tests/select.ts",
-          "packages/godot-cli/src/game-tests/stacks.ts",
-          "packages/godot-cli/src/import/cache-refresh.ts",
-          "packages/godot-cli/src/import/import-output.ts",
-          "packages/godot-cli/src/import/run.ts",
-          "packages/godot-cli/src/import/seed-import-cache.ts",
-          "packages/godot-cli/src/import/state.ts",
-          "packages/godot-cli/src/mcp/mcp.ts",
-          "packages/godot-cli/src/scenario/iteration.ts",
-          "packages/godot-cli/src/scenario/play.ts",
-          "packages/godot-cli/src/scenario/report.ts",
-          "packages/godot-cli/src/scenario/turns.ts",
-          "packages/godot-cli/src/scenario/video.ts",
-          "packages/godot-cli/src/scene/rig.ts",
-          "packages/godot-cli/src/setup/hooks.ts",
-          "packages/godot-cli/src/workers/run-memory.ts"
-        ],
-        "maxCrap": 91,
-        "reason": "godot-cli's code its suite runs only on Linux (a network namespace, /proc, Xvfb, Godot) or in spawned processes, which macOS skips; moved from Dotfiles (#88). #90's Linux job and #93 lower it."
-      },
-      {
-        "files": [
-          "packages/godot-cli/src/image/crop.ts",
-          "packages/godot-cli/src/image/numbers.ts"
-        ],
-        "maxCrap": 73,
-        "reason": "godot-cli's image commands its suite runs only where ImageMagick 7's `magick` is on PATH, which CI's Ubuntu runner lacks (it ships IM6); moved from Dotfiles (#88). #90's dev shell brings magick to CI and #93 removes this."
-      }
-    ]
+    "maxUnitSize": 60
   },
   "rules": {
     "circular-dependencies": "error",
