@@ -160,6 +160,14 @@ it('a copy draws headless only when its run does, and waits for a peer only with
   expect(copyCommand(drawn, 'godot').slice(-2)).toEqual(['--peers', '1'])
 })
 
+it("a drawn copy plays no sound unless the run's own engine options pick an audio driver", () => {
+  const drawn = { ...work('', {}), render: 'software' as const }
+  const driver = (command: readonly string[]) => command[command.lastIndexOf('--audio-driver') + 1]
+  expect(driver(copyCommand(drawn, 'godot'))).toBe('Dummy')
+  const theirs = { ...drawn, godotArgs: ['--audio-driver', 'PulseAudio'] }
+  expect(driver(copyCommand(theirs, 'godot'))).toBe('PulseAudio')
+})
+
 it("a run's step steps its copies", () => {
   const plain = work('', { alone: true })
   expect(copyCommand(plain, 'godot')).not.toContain('--fixed-fps')

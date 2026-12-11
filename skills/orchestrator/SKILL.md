@@ -33,7 +33,7 @@ Every agent you start, for a run or a single lookup, is a T3 Code delegate (`del
 
 - **Role and tier**: a worker is `role: "implementation"` on the `deep` tier at effort `high`; a scout or researcher is `role: "research"` at the tier and effort its skill names.
 - **Target**: call `orchestrator_capabilities` once per thread, before the first `delegate_task`. Look the tier up in the Model tiers table of the user's global instructions (a project's `docs/agents/` may override it), take that model's ID from `orchestrator_capabilities` for your own provider, and pass it as `target.model` with `target.providerInstanceId`, and the effort under the effort option that model lists, in `target.options`. When your provider's usage is near its limit, use the other provider's model for the same tier. A provider or model that isn't listed is a question for the user, not a substitution.
-- **Checkout**: a worker gets `isolation: "worktree"`, its own checkout; a scout or researcher keeps the default, yours.
+- **Checkout**: a worker gets `isolation: "worktree"`, its own checkout; a scout or researcher keeps the default, yours. A worker in another repo keeps the default, in a [worktree you make](references/brief.md#another-repo).
 - **Waiting**: `mode: "wait"` only for a delegate whose result your next step needs; a wait that times out leaves it running, so follow its `next`. Start the rest async and follow each one's `next` until it reports. Never poll: no `task_status` loop, sleep or watcher. End your turn only when no delegate you started is running.
 - **Stopping**: `task_cancel` a delegate you replace or no longer need, never `t3_thread_interrupt` on its thread.
 - **Fresh**: every task, retry, fix round, review or re-check is a new `delegate_task`, briefed with the original brief, each later directive, and the prior report and branch; never resume a delegate with `t3_thread_send`. A second opinion is the same brief on the other provider at the same tier.
@@ -52,7 +52,7 @@ Record each task's seams in the task table, and the settlement as a decision.
 
 The main checkout stays on its branch, the **base**. Never switch it or commit task work in it: the user works there.
 
-T3 Code makes each worker's worktree (`~/.t3/worktrees/<project>/`) on a branch it names, from your checkout's commit, and cleans up old ones.
+T3 Code makes each worker's worktree on a branch it names, from your checkout's commit, and cleans up old ones.
 
 - **Base**: before each launch, fetch and put your checkout at the base's tip: `git merge --ff-only <remote>/<base>` on the base, or `git checkout --detach <remote>/<base>` in a checkout of your own. Any other base, the install and a relaunch go in the [brief](references/brief.md#where).
 - **Machine**: a linked machine's delegate gets no worktree, only that machine's main checkout: run on the machine your workers use, and move a run with `t3_thread_handoff`.

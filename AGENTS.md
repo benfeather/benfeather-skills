@@ -3,6 +3,15 @@
 Ben's agent skills, shipped as one plugin for Claude Code and Codex.
 Each skill lives at `skills/<name>/SKILL.md`, and the folder name is the skill's `name`.
 
+## Tools
+
+`godot-cli` and `blender-cli` (`packages/`) are tools: reusable programs that agents, not humans, run across many projects. A tool automates a task agents do often that is long, complex or error-prone by hand. It stays project-agnostic, though one ecosystem (Godot, Blender) is fine. One-off scripts and thin wrappers over a CLI such as `git` or `gh` belong in a skill instead.
+
+- **Earn its keep:** a feature stays only while what it saves outweighs both its complexity and the manual alternative (a git command, a documented convention, a step done by hand). Weigh this when you design a feature, and again whenever you fix one. The sharpest sign a feature has failed is a fix that keeps adding state, or that keeps failing review on new edge cases.
+- **Agent-shaped:** a tool's output is a structured result with a short text summary. A feature that serves only a person at the keyboard is out of scope.
+- **Out of scope:** to close an issue outside what a tool is for (the definition above, and its README's opening), comment with the reason, file the work where it belongs (another tool, a skill, the project's own repo) and link it, then close it as not planned, labelled `wontfix`. An issue that challenges what a tool is for goes to Ben, labelled `ready-for-human`.
+- **Dropping a feature:** a feature that fails to earn its keep is proposed for dropping, naming the manual alternative and the code it removes. Drop it on Ben's word, and document the alternative in the tool's README.
+
 ## Agent skills
 
 ### Issue tracker
