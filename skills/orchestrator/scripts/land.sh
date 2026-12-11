@@ -7,8 +7,8 @@
 #
 # In order: bring the base into the branch in its worktree (a merge, or a rebase with --rebase), and
 # pin the commit that comes of it and the base's tip; run the frozen install of each lockfile (Bun,
-# npm, pnpm) that the base changed, in its folder; run --check there on that commit; push the
-# branch; open its PR, or reuse the open one; wait for every check on the pinned commit to pass
+# npm, pnpm) that the base changed, in its folder, without lifecycle scripts; run --check there on
+# that commit; push the branch; open its PR, or reuse the open one; wait for every check on the pinned commit to pass
 # (--ci-timeout, 1800 by default; --no-ci skips it, for a repository without CI); push the pinned
 # commit to the remote base, leased on the remote tip it fetched; fast-forward the base's checkout to it; run --after-land there; close
 # each --closes issue when the base isn't the default branch; then run --before-cleanup in the
@@ -165,10 +165,12 @@ own=$before
 if git -C "$wt" rev-parse -q --verify "$before^2" >/dev/null; then own=$(git -C "$wt" rev-parse "$before^1"); fi
 changed=$(git -C "$wt" diff --name-only --diff-filter=d "$own" "$checked")
 while IFS= read -r lockfile; do
+  # --ignore-scripts: a lifecycle script such as a hook-installing `prepare` writes into the .git
+  # every worktree shares, before the landing is pushed or even if it's refused (#144).
   case ${lockfile##*/} in
-  bun.lock | bun.lockb) install=(bun install --frozen-lockfile) ;;
-  package-lock.json) install=(npm ci) ;;
-  pnpm-lock.yaml) install=(pnpm install --frozen-lockfile) ;;
+  bun.lock | bun.lockb) install=(bun install --frozen-lockfile --ignore-scripts) ;;
+  package-lock.json) install=(npm ci --ignore-scripts) ;;
+  pnpm-lock.yaml) install=(pnpm install --frozen-lockfile --ignore-scripts) ;;
   *) continue ;;
   esac
   dir=$(dirname "$lockfile")

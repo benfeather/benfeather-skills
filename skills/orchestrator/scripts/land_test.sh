@@ -5,7 +5,8 @@
 # and skipped with --no-ci; the frozen install of each lockfile the base changed, before the
 # check; and the cleanup of a T3 Code worktree, outside the repository on a branch T3 named. Offline: the remote is a local bare repository, a stub `gh` names another default branch
 # and an open PR and serves each case's checks, a stub `sleep` returns at once, logging each wait,
-# and stub `bun`, `npm` and `pnpm` log each install and copy the lockfile into node_modules.
+# and stub `bun`, `npm` and `pnpm` log each install, run the package's `prepare` script unless
+# given --ignore-scripts, as the real ones do, and copy the lockfile into node_modules.
 #
 #   bash land_test.sh
 set -euo pipefail
@@ -49,6 +50,10 @@ dir=${PWD#"$WT"}
 dir=${dir#/}
 echo "${0##*/} $* in ${dir:-.}" >>"$GH_CI/installed"
 [[ ! -e $GH_CI/install-fails ]] || { echo "lockfile had changes, but lockfile is frozen"; exit 1; }
+if [[ " $* " != *' --ignore-scripts '* && -f package.json ]]; then
+  prepare=$(jq -r '.scripts.prepare // empty' package.json)
+  [[ -z $prepare ]] || sh -c "$prepare"
+fi
 declare -A lock=([bun]=bun.lock [npm]=package-lock.json [pnpm]=pnpm-lock.yaml)
 mkdir -p node_modules
 cp "${lock[${0##*/}]}" node_modules/.lock
@@ -238,13 +243,13 @@ case='lockfile merged'
 setup lock-merge clean
 base_locks bun.lock web/package-lock.json app/pnpm-lock.yaml
 lands --no-ci --check 'cmp bun.lock node_modules/.lock && cmp web/package-lock.json web/node_modules/.lock'
-expect_installs 'pnpm install --frozen-lockfile in app;bun install --frozen-lockfile in .;npm ci in web'
+expect_installs 'pnpm install --frozen-lockfile --ignore-scripts in app;bun install --frozen-lockfile --ignore-scripts in .;npm ci --ignore-scripts in web'
 
 case='lockfile rebased'
 setup lock-rebase clean
 base_locks web/package-lock.json
 lands --no-ci --rebase --check 'cmp web/package-lock.json web/node_modules/.lock'
-expect_installs 'npm ci in web'
+expect_installs 'npm ci --ignore-scripts in web'
 
 case='lockfile merged by hand after a conflict'
 setup lock-conflict conflict
@@ -254,7 +259,22 @@ expect_code MERGE_CONFLICT
 echo resolved >"$wt/f" && git -C "$wt" add f && git -C "$wt" commit -q --no-edit
 task_tip=$(git -C "$wt" rev-parse HEAD)
 lands --no-ci --check 'cmp bun.lock node_modules/.lock'
-expect_installs 'bun install --frozen-lockfile in .'
+expect_installs 'bun install --frozen-lockfile --ignore-scripts in .'
+
+# #144: a `prepare` script that installs git hooks writes into the .git every worktree shares,
+# before the landing is pushed or even if it's refused.
+case='lifecycle scripts skipped'
+setup lock-scripts clean
+for lockfile in bun.lock web/package-lock.json app/pnpm-lock.yaml; do
+  dir=$main/$(dirname "$lockfile")
+  mkdir -p "$dir"
+  # shellcheck disable=SC2016 # the stub's shell expands it, not this script
+  echo '{"scripts": {"prepare": "touch \"$(git rev-parse --git-common-dir)/prepared\""}}' >"$dir/package.json"
+  git -C "$main" add "$dir/package.json"
+done
+base_locks bun.lock web/package-lock.json app/pnpm-lock.yaml
+lands --no-ci --check 'cmp bun.lock node_modules/.lock'
+[[ ! -e $main/.git/prepared ]] || fail "a prepare script ran"
 
 case='install failing'
 setup lock-fail clean

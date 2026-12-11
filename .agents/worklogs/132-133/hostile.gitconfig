@@ -1,0 +1,29 @@
+# A machine's git config that test repos must not read (#133): CI's git-lfs filter, signed commits
+# with no signer, hooks from elsewhere, line-ending conversion, coloured and prefixless output.
+[filter "lfs"]
+	process = git-lfs filter-process
+	clean = git-lfs clean -- %f
+	smudge = git-lfs smudge -- %f
+	required = true
+[init]
+	defaultBranch = trunk
+[commit]
+	gpgsign = true
+[tag]
+	gpgsign = true
+[gpg]
+	program = false
+[core]
+	hooksPath = /nonexistent-hooks
+	autocrlf = true
+[color]
+	ui = always
+[diff]
+	noprefix = true
+	external = false
+[status]
+	showUntrackedFiles = no
+[merge]
+	ff = only
+[pull]
+	rebase = true

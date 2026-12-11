@@ -24,8 +24,18 @@ A worker can't hear from you once it starts. When it depends on unlanded work, l
 T3 Code starts the worker in a fresh worktree branched from your checkout's commit. Name in the brief:
 
 - **Base**: the branch the work builds on. When it isn't that commit (your checkout couldn't move to it, or the task builds on a pushed branch or a non-default base), say so: the worker resets onto it first.
-- **Install**: the project's install (`bun install --frozen-lockfile` for a Bun lockfile, or its setup command). T3 runs none unless the project has a setup script with `runOnWorktreeCreate`.
-- **Predecessor**, for a relaunch: a fresh delegate gets a fresh worktree, so after the [liveness check](#liveness), name the old worktree's path and branch. The worker commits what is left there and resets onto that branch; T3 cleans up the old worktree.
+- **Install**: the project's install (`bun install --frozen-lockfile` for a Bun lockfile, or its setup command). T3 runs none unless the project has a setup script with `runOnWorktreeCreate`. When a `prepare` or other install script installs git hooks, the install adds `--ignore-scripts` until the task lands: every worktree shares the main checkout's `.git`, its hooks and config, so the worker's install would change the hooks the user's checkout runs.
+- **Predecessor**, for a relaunch: a fresh delegate gets a fresh worktree, so after the [liveness check](#liveness), name the old branch, and the old worktree's path if it still exists. The worker commits what is left there as `WIP:` and resets onto that branch; T3 cleans up the old worktree, and the branch outlives it.
+
+## Another repo
+
+T3 makes worktrees only in your thread's project: `delegate_task` refuses a `target.projectId` with "A local task runs in this thread's project". For a task in another repo, make its worktree yourself, by that repo's own conventions where it has them, else:
+
+```sh
+git -C <repo> worktree add -b <task-slug> .agents/worktrees/<task-slug> <base>
+```
+
+Exclude `.agents/worktrees/` in that repo (its `.gitignore`, or `.git/info/exclude`) if it isn't already. Launch the worker with the default isolation, and name the worktree's path and branch in **Where**: it works and commits there. Its install skips scripts as [above](#where). T3 never cleans this worktree up: once the task lands, remove it and its branch (`land.sh` does; a PR landing leaves it to you), and a stopped task's successor works in it.
 
 ## Liveness
 
