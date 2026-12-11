@@ -36,7 +36,13 @@ inNamespace(
     process.env['GODOT'] = fakeEngine(f.ws.root)
     try {
       const started = Date.now()
-      const input = { first: 0, count: 4, shards: 2, script: 'sweep_error.gd' }
+      const input = {
+        first: 0,
+        count: 4,
+        shards: 2,
+        script: 'sweep_error.gd',
+        forward: ['--size', '0'],
+      }
       const { error } = await execute('seed sweep', input, f.ws.root)
       // The fake idles 30 s after its error, as Godot does on a -s script that never reaches quit().
       expect((Date.now() - started) / 1000).toBeLessThan(15)
@@ -45,7 +51,9 @@ inNamespace(
       expect(error?.message).toContain('at: run_seed (res://sweep_error.gd:12)')
       // The error is charged to the seed the shard was playing, which replays alone.
       expect(error?.message).toMatch(/^3 of 4 seeds passed; FAIL seed 1;/u)
-      expect(error?.message).toContain('replay: godot-cli seed sweep 1 1 --script sweep_error.gd')
+      expect(error?.message).toContain(
+        'replay: godot-cli seed sweep 1 1 --script sweep_error.gd -- --size 0',
+      )
     } finally {
       restoreEnv('GODOT', before)
     }

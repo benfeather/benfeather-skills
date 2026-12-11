@@ -12,11 +12,10 @@ const summaryLine = /^Sweep: /mu
 // An engine or script error.
 const errorLine = /ERROR:/u
 
-/** The error line at `index`, with the script location Godot logs under it. */
-function withLocation(lines: readonly string[], index: number): string {
-  const line = lines[index]?.trim() ?? ''
-  const next = lines[index + 1]?.trim() ?? ''
-  return next.startsWith('at:') ? `${line} ${next}` : line
+/** An error line, with the script location Godot logs under it, the line after it. */
+function withLocation(line: string, next: string | undefined): string {
+  const location = next?.trim() ?? ''
+  return location.startsWith('at:') ? `${line.trim()} ${location}` : line.trim()
 }
 
 /** A seed a shard reported, or one a fault it logged is charged to: failed when it has a point. */
@@ -33,10 +32,11 @@ function reportedSeeds(output: string): { reports: SeedReport[]; after?: string 
   for (const [index, line] of lines.entries()) {
     const seed = seedLine.exec(line.trim())
     if (seed !== null) {
-      const status = seed[2] ?? ''
+      const status = seed[0].slice(seed[0].indexOf(': ') + 2)
       reports.push({ seed: Number(seed[1]), point: status.startsWith('FAILED') ? status : pending })
       pending = undefined
-    } else if (pending === undefined && errorLine.test(line)) pending = withLocation(lines, index)
+    } else if (pending === undefined && errorLine.test(line))
+      pending = withLocation(line, lines[index + 1])
   }
   return pending === undefined ? { reports } : { reports, after: pending }
 }

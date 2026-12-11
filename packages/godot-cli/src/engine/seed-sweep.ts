@@ -32,12 +32,17 @@ function seedReplay(script: string, forward: readonly string[]): (seed: number) 
   return (seed) => `godot-cli seed sweep ${seed} 1 --script ${script}${after}`
 }
 
+/** What a sweep that stood returns, as its text reads it. */
+const sweepData = z.object({
+  verdict: z.object({ line: z.string() }),
+  shards: z.array(
+    z.object({ log: z.string().nullable(), summaries: z.array(z.string()).nullable() }),
+  ),
+})
+
 /** A sweep that stood: its tally line, then each shard's log and summary lines. */
 function sweepText(data: unknown): string {
-  const { verdict, shards } = data as {
-    verdict: { line: string }
-    shards: readonly { log: string | null; summaries: readonly string[] | null }[]
-  }
+  const { verdict, shards } = sweepData.parse(data)
   return [
     verdict.line,
     ...shards.flatMap((shard) => [`log: ${shard.log ?? 'none'}`, ...(shard.summaries ?? [])]),

@@ -39,3 +39,20 @@ it('a bad exit after a shard reported every seed passed fails the sweep beside i
   expect(verdict.outcome).toBe('failed')
   expect(verdict.line).toMatch(/^2 of 2 seeds passed; FAIL exit of seeds 0-1: exit 1/u)
 })
+
+it("a shard's fault is its timeout, or the error it ended on with its location when one follows", () => {
+  const stalled = shard(0, 1, 'Seed 0: ok\n')
+  const timedOut = { ...stalled, result: { ...stalled.result, timedOut: true, log: null } }
+  expect(sweepCases([timedOut], replay).at(-1)).toMatchObject({
+    name: 'exit of seeds 0-0',
+    failure: { point: 'timed out', text: 'log: none' },
+  })
+  const bare = shard(0, 2, 'Seed 0: ok\nERROR: broken\nnot a location\nERROR: last')
+  expect(sweepCases([{ ...bare, result: { ...bare.result, log: null } }], replay)[1]).toMatchObject(
+    {
+      name: 'seed 1',
+      failure: { point: 'ERROR: broken', text: 'log: none' },
+    },
+  )
+  expect(sweepCases([shard(0, 1, 'ERROR: last')], replay)[0]?.failure?.point).toBe('ERROR: last')
+})
