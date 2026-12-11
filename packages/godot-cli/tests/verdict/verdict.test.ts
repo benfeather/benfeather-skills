@@ -3,7 +3,7 @@ import { ToolError } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
 import { renderError } from '../../src/core/render.ts'
-import { verdictLine } from '../../src/verdict/verdict-line.ts'
+import { carriedVerdict, failedLine, verdictLine } from '../../src/verdict/verdict-line.ts'
 import { requireVerdict, verdictOf, type Case, type Run } from '../../src/verdict/verdict.ts'
 
 /** The ToolError requireVerdict refuses `run` with. */
@@ -118,4 +118,37 @@ it("a run-wide problem's long point is cut short in the line and shown whole bel
   expect(verdict.line).toContain("FAIL exit: it reached the run's cap of 70 s")
   expect(verdict.line).not.toContain('until killed')
   expect(verdict.text).toContain(point)
+})
+
+it("a run-wide problem with no point fails as 'failed'; one point of a single long word is cut mid-word", () => {
+  const bare: Case = { name: 'exit', ok: false, counted: false }
+  expect(verdictOf({ noun: 'test', cases: [passed('a'), bare] }).line).toContain(
+    'FAIL exit: failed',
+  )
+  const word = 'x'.repeat(200)
+  const long: Case = { name: 'exit', ok: false, counted: false, failure: { point: word } }
+  const line = verdictOf({ noun: 'test', cases: [long] }).line
+  expect(line).toContain(`FAIL exit: ${'x'.repeat(80)} …`)
+  expect(line).not.toContain(word)
+})
+
+it('a failure measured with no bound shows what it measured alone', () => {
+  const slow: Case = { name: 'b', ok: false, failure: { point: 'b slowed', measured: '41 ms' } }
+  const verdict = verdictOf({ noun: 'test', cases: [slow] })
+  expect(verdict.text).toContain('b slowed: 41 ms')
+  expect(verdict.text).not.toContain('against')
+})
+
+it("a failed result's line leaves out the cases that passed; a result with no verdict has none", () => {
+  const verdict = verdictOf({ noun: 'test', cases: [passed('a'), failed('b'), passed('c')] })
+  const details = { verdict: { outcome: verdict.outcome, line: verdict.line } }
+  const result = {
+    ok: false,
+    data: null,
+    error: { code: 'TESTS_FAILED', message: '', details, retryable: false },
+  }
+  expect(failedLine(result)).toBe('2 of 3 tests passed; FAIL b')
+  expect(failedLine({ ok: true, data: {}, error: null })).toBeNull()
+  // A verdict carried without its cases has none.
+  expect(carriedVerdict(details)?.cases).toEqual([])
 })

@@ -25,7 +25,7 @@ function nothingLine(run: Run): string {
 
 /** A run-wide problem as the tally names it, its point cut at a word: `FAIL exit: hung`. */
 function problemPart(problem: Case): string {
-  const point = problem.failure?.point.split('\n')[0] ?? 'failed'
+  const point = problem.failure?.point.replace(/\n.*/su, '') ?? 'failed'
   if (point.length <= POINT_SHOWN) return `FAIL ${problem.name}: ${point}`
   const cut = point.lastIndexOf(' ', POINT_SHOWN)
   return `FAIL ${problem.name}: ${point.slice(0, cut > 0 ? cut : POINT_SHOWN)} …`
