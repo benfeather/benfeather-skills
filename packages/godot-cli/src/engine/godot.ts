@@ -56,9 +56,8 @@ export function engineProject(ctx: Context, name = 'project'): string {
     rmSync(root, { recursive: true, force: true })
     throw error
   }
-  if (!pinned)
-    for (const entry of readdirSync(ctx.ws.root))
-      if (!leftOut(entry)) symlinkSync(join(ctx.ws.root, entry), join(root, entry))
+  const linked = pinned ? [] : readdirSync(ctx.ws.root).filter((entry) => !leftOut(entry))
+  for (const entry of linked) symlinkSync(join(ctx.ws.root, entry), join(root, entry))
   symlinkSync(helperRoot, join(root, 'godot_cli_tools'))
   writeFileSync(
     join(root, 'project.godot'),
