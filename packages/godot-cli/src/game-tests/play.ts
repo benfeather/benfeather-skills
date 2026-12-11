@@ -32,7 +32,7 @@ async function recordTimes(ctx: Context, gut: Readonly<GutRun>): Promise<void> {
 export async function playTests(
   ctx: Context,
   picked: readonly string[],
-  { note: given, grep, testFunction }: Readonly<{ note?: string | undefined } & GutPick> = {},
+  { note: given, grep, testFunction }: Readonly<{ note?: string | undefined } & GutPick>,
 ): Promise<VerdictData & Record<string, unknown>> {
   requireGut(ctx)
   const { tests, note } = chosenTests(ctx.ws, picked, { note: given, testFunction })

@@ -68,36 +68,41 @@ export function partition(
     .map((shard) => shard.files.toSorted((a, b) => a.index - b.index).map((file) => file.test))
 }
 
-/** How a shard ended: played to its run, failed to start, or stopped when a sibling failed. */
-export type ShardEnd<T> =
-  | Readonly<{ kind: 'played'; value: T }>
-  | Readonly<{ kind: 'failed'; error: unknown }>
-  | Readonly<{ kind: 'stopped' }>
+/**
+ * How a shard ended: played to its run, failed to start, or stopped when a sibling failed; with the
+ * shard it was.
+ */
+export type ShardEnd<S, T> = Readonly<{ shard: S }> &
+  (
+    | Readonly<{ kind: 'played'; value: T }>
+    | Readonly<{ kind: 'failed'; error: unknown }>
+    | Readonly<{ kind: 'stopped' }>
+  )
 
 /**
- * Plays `count` shards at once, each given a signal shared by its siblings. A shard that fails as a
+ * Plays the shards at once, each given a signal shared by its siblings. A shard that fails as a
  * whole (its launch rejected, or its run's problem: a crash, a cap, a hang) aborts that signal, so
  * its siblings leave their queue or are stopped; a failing assertion is a verdict and stops none.
  * Waits for every shard to end, its cleanup and all, then says how each ended, or throws `signal`'s
  * reason when the run itself was cancelled.
  */
-export async function settleShards<T extends Readonly<{ run: GutRun }>>(
-  count: number,
+export async function settleShards<S, T extends Readonly<{ run: GutRun }>>(
+  shards: readonly S[],
   signal: AbortSignal,
-  play: (index: number, signal: AbortSignal) => Promise<T>,
-): Promise<ShardEnd<T>[]> {
+  play: (shard: S, index: number, signal: AbortSignal) => Promise<T>,
+): Promise<ShardEnd<S, T>[]> {
   const failed = new AbortController()
   const shared = AbortSignal.any([signal, failed.signal])
   const ends = await Promise.all(
-    Array.from({ length: count }, async (_, index): Promise<ShardEnd<T>> => {
+    shards.map(async (shard, index): Promise<ShardEnd<S, T>> => {
       try {
-        const value = await play(index, shared)
+        const value = await play(shard, index, shared)
         if (value.run.problem !== undefined) failed.abort(new Error(`shard ${index + 1} failed`))
-        return { kind: 'played', value }
+        return { shard, kind: 'played', value }
       } catch (error) {
-        if (shared.aborted) return { kind: 'stopped' }
+        if (shared.aborted) return { shard, kind: 'stopped' }
         failed.abort(new Error(`shard ${index + 1} failed`))
-        return { kind: 'failed', error }
+        return { shard, kind: 'failed', error }
       }
     }),
   )

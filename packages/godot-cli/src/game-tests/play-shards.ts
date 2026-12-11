@@ -12,7 +12,6 @@ import { type GateTestResult, mergeJunit } from './junit.ts'
 import { type GutPick, type GutRun, printedVerdict, runGut, testLimit } from './run.ts'
 import { scratchFolder, testScratch } from './scratch.ts'
 import { mergeRuns, settleShards, shardName, type ShardEnd, type ShardRun } from './shards.ts'
-import { errorMessage } from '../core/error-message.ts'
 
 /**
  * A played run: its verdicts merged from its shards, its scratch folder, and the launch failure
@@ -46,7 +45,7 @@ function playShard(
 /** Why a shard's launch was rejected, as its problem says it. */
 function launchProblem(error: unknown): string {
   if (error instanceof ToolError) return `could not start: ${error.code}: ${error.message}`
-  return `could not start: ${errorMessage(error)}`
+  return `could not start: ${error instanceof Error ? error.message : String(error)}`
 }
 
 /**
@@ -79,15 +78,20 @@ function unplayed(tests: readonly string[], log: string, problem?: string): GutR
   }
 }
 
-/** Each shard's run as it ended: played, failed to start, or stopped by a sibling's failure. */
+/** A shard's test files, and the log its GUT run writes. */
+export type ShardFiles = Readonly<{ tests: readonly string[]; log: string }>
+
+/**
+ * Each shard's run as it ended: played, failed to start, or stopped by a sibling's failure.
+ *
+ * @param ends - How each shard ended.
+ * @returns Each shard's files and run.
+ */
 export function shardRuns(
-  shards: readonly (readonly string[])[],
-  ends: readonly ShardEnd<Readonly<{ run: GutRun }>>[],
-  logs: readonly string[],
+  ends: readonly ShardEnd<ShardFiles, Readonly<{ run: GutRun }>>[],
 ): ShardRun[] {
-  return ends.map((end, i) => {
-    const tests = shards[i] ?? []
-    const log = logs[i] ?? ''
+  return ends.map((end) => {
+    const { tests, log } = end.shard
     if (end.kind === 'played') return { tests, run: end.value.run }
     if (end.kind === 'failed') return { tests, run: unplayed(tests, log, launchProblem(end.error)) }
     return { tests, run: unplayed(tests, log), stopped: true }
@@ -117,25 +121,26 @@ export async function playShards(
     })
     return { gut: run, scratch }
   }
-  const logs = shards.map((_, i) => job.log(`gut-${i + 1}`))
-  const ends = await settleShards(shards.length, ctx.signal, (i, signal) =>
-    playShard({ ...ctx, signal }, shards[i] ?? [], {
+  const sites = shards.map((files, i) => ({ tests: files, log: job.log(`gut-${i + 1}`) }))
+  const ends = await settleShards(sites, ctx.signal, (site, i, signal) =>
+    playShard({ ...ctx, signal }, site.tests, {
       project: `tests_project_${i + 1}`,
-      log: logs[i] ?? '',
+      log: site.log,
       // The merged log is grepped once, below.
       pick: { testFunction },
       shard: i + 1,
     }),
   )
   const failure = ends.find((end) => end.kind === 'failed')
-  const started = ends.some((end) => end.kind === 'played') || logs.some((log) => existsSync(log))
+  const started =
+    ends.some((end) => end.kind === 'played') || sites.some(({ log }) => existsSync(log))
   if (failure !== undefined && !started) throw failure.error
-  const runs = shardRuns(shards, ends, logs)
+  const runs = shardRuns(ends)
   const log = job.log('gut')
-  const text = runs
-    .map(({ tests: files, run }, i) => {
-      const own = run.log !== null && existsSync(run.log) ? readFileSync(run.log, 'utf8') : ''
-      return `==== ${shardName(i, runs.length, files.length)}: ${run.log ?? 'no log'} ====\n${own}`
+  const text = sites
+    .map(({ tests: files, log: own }, i) => {
+      const lines = existsSync(own) ? readFileSync(own, 'utf8') : ''
+      return `==== ${shardName(i, sites.length, files.length)}: ${own} ====\n${lines}`
     })
     .join('\n')
   writeFileSync(log, text)

@@ -1,5 +1,6 @@
 import { basename } from 'node:path'
 
+import { present } from '../core/narrow.ts'
 import { summaryFailures } from './gut-summary.ts'
 
 // GUT's JUnit XML report (-gjunit_xml_file), read into each test file's verdict.
@@ -33,18 +34,20 @@ export function parseJunit(xml: string, output = ''): Map<string, JunitCase[]> {
   const suites = new Map<string, JunitCase[]>()
   const logged = xml.includes('<skipped') ? summaryFailures(output) : undefined
   for (const suite of xml.matchAll(/<testsuite name="([^"]*)"[^>]*>([\s\S]*?)<\/testsuite>/gu)) {
-    const name = suite[1] ?? ''
-    const cases = [...(suite[2] ?? '').matchAll(/<testcase ([^>]*)>([\s\S]*?)<\/testcase>/gu)].map(
-      ([, attributes, body]) => {
-        const failure = /<failure[^>]*><!\[CDATA\[([\s\S]*?)\]\]><\/failure>/u.exec(body ?? '')?.[1]
-        const test = /name="([^"]*)"/u.exec(attributes ?? '')?.[1] ?? '?'
-        const pending = (body ?? '').includes('<skipped')
+    const name = present(suite[1], "a suite's name")
+    const testcases = present(suite[2], "a suite's body")
+    const cases = [...testcases.matchAll(/<testcase ([^>]*)>([\s\S]*?)<\/testcase>/gu)].map(
+      (testcase) => {
+        const attributes = present(testcase[1], "a case's attributes")
+        const body = present(testcase[2], "a case's body")
+        const failure = /<failure[^>]*><!\[CDATA\[([\s\S]*?)\]\]><\/failure>/u.exec(body)?.[1]
+        const test = /name="([^"]*)"/u.exec(attributes)?.[1] ?? '?'
         return {
           name: test,
           failure:
             failure?.replaceAll(/\s+/gu, ' ').trim() ??
-            (pending ? logged?.get(`${name}.${test}`) : undefined),
-          seconds: Number(/time="([^"]*)"/u.exec(attributes ?? '')?.[1] ?? 0),
+            (body.includes('<skipped') ? logged?.get(`${name}.${test}`) : undefined),
+          seconds: Number(/time="([^"]*)"/u.exec(attributes)?.[1] ?? 0),
         }
       },
     )
@@ -53,12 +56,19 @@ export function parseJunit(xml: string, output = ''): Map<string, JunitCase[]> {
   return suites
 }
 
-/** The first SCRIPT ERROR the output gives at the test's path, which kept GUT from loading it. */
+/**
+ * The first SCRIPT ERROR the output gives at the test's path, which kept GUT from loading it.
+ *
+ * @param text - The run's output.
+ * @param test - The test file.
+ * @returns The error's line, if the output has one.
+ */
 function loadError(text: string, test: string): string | undefined {
+  const at = `res://${test}:`
   const lines = text.split('\n')
-  const at = lines.findIndex((line, i) => i > 0 && line.includes(`res://${test}:`))
-  const error = at > 0 ? (lines[at - 1] ?? '').trim() : ''
-  return error.startsWith('SCRIPT ERROR') ? error : undefined
+  return lines
+    .find((line, i) => line.trim().startsWith('SCRIPT ERROR') && lines[i + 1]?.includes(at))
+    ?.trim()
 }
 
 /** Why a test file has no verdict in the report: the run's problem, or why GUT didn't load it. */
@@ -113,9 +123,10 @@ export function mergeJunit(reports: readonly string[]): string {
   const suites = reports.flatMap((xml) => {
     const match = /<testsuites\b([^>]*)>([\s\S]*?)<\/testsuites>/u.exec(xml)
     if (match === null) return []
-    tests += suitesCount(match[1] ?? '', 'tests')
-    failures += suitesCount(match[1] ?? '', 'failures')
-    return [(match[2] ?? '').replaceAll(/^\n+|\s+$/gu, '')]
+    const head = present(match[1], "the report's attributes")
+    tests += suitesCount(head, 'tests')
+    failures += suitesCount(head, 'failures')
+    return [present(match[2], "the report's suites").replaceAll(/^\n+|\s+$/gu, '')]
   })
   return `<?xml version="1.0" encoding="UTF-8"?>\n<testsuites name="GutTests" failures="${failures}" tests="${tests}" >\n${suites.join('\n')}\n</testsuites>\n`
 }

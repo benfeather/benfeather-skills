@@ -6,6 +6,7 @@ import { join, posix } from 'node:path'
 
 import type { Workspace } from '@benfeather-skills/engine-runtime'
 
+import { present } from '../core/narrow.ts'
 import { declaredClasses } from '../import/class-cache.ts'
 
 // Each extends in a script, its own and its inner classes': a quoted path or a class name, whose
@@ -16,9 +17,7 @@ const testFunction = /^\s*func\s+(test_\w*)\s*\(/gmu
 
 /** The `func test_…` names `source` declares, inner classes' too. */
 function declaredFunctions(source: string): string[] {
-  return [...source.matchAll(testFunction)].flatMap(([, name]) =>
-    name === undefined ? [] : [name],
-  )
+  return [...source.matchAll(testFunction)].map((match) => present(match[1], 'a test function'))
 }
 
 /**
@@ -49,7 +48,10 @@ export function scriptFunctions(ws: Workspace): (script: string) => readonly str
   const bases = (script: string, source: string) =>
     [...source.matchAll(extendsClause)].flatMap(([, double, single, name]) => {
       const quoted = double ?? single
-      const base = quoted === undefined ? classPath(name ?? '') : extendedPath(script, quoted)
+      const base =
+        quoted === undefined
+          ? classPath(present(name, 'a class name'))
+          : extendedPath(script, quoted)
       return base === null ? [] : [base]
     })
 

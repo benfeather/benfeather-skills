@@ -45,13 +45,26 @@ it('a cycle of extends ends, each script giving its own functions', () => {
   expect(scriptFunctions(f.ws)('tests/a_test.gd')).toEqual(['test_a', 'test_b'])
 })
 
-it('a base outside the project, missing, or of an unknown class adds nothing', () => {
+it('a base two scripts share is read once, for both', () => {
   const f = setup({
+    'tests/shared.gd': script('GutTest', ['test_shared']),
+    'tests/a_test.gd': script('"shared.gd"', ['test_a']),
+    'tests/b_test.gd': script('"shared.gd"', ['test_b']),
+  })
+  const functionsOf = scriptFunctions(f.ws)
+  expect(functionsOf('tests/a_test.gd')).toEqual(['test_a', 'test_shared'])
+  expect(functionsOf('tests/b_test.gd')).toEqual(['test_b', 'test_shared'])
+})
+
+it('a base outside the project, by uid, missing, or of an unknown class adds nothing', () => {
+  const f = setup({
+    'tests/uid_test.gd': script('"uid://b2k7x"', ['test_uid']),
     'tests/out_test.gd': script('"res://../elsewhere.gd"', ['test_out']),
     'tests/gone_test.gd': script('"gone_base.gd"', ['test_gone']),
     'tests/unknown_test.gd': script('NoSuchClass', ['test_unknown']),
   })
   const functionsOf = scriptFunctions(f.ws)
+  expect(functionsOf('tests/uid_test.gd')).toEqual(['test_uid'])
   expect(functionsOf('tests/out_test.gd')).toEqual(['test_out'])
   expect(functionsOf('tests/gone_test.gd')).toEqual(['test_gone'])
   expect(functionsOf('tests/unknown_test.gd')).toEqual(['test_unknown'])

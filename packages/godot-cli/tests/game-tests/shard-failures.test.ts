@@ -78,11 +78,7 @@ function settle(
   let settled = false
   const play = async (): Promise<string[]> => {
     try {
-      const ends = await settleShards(shards.length, signal, (index, shared) => {
-        const shard = shards[index]
-        if (shard === undefined) throw new Error(`no shard ${index}`)
-        return shard(shared)
-      })
+      const ends = await settleShards(shards, signal, (shard, _index, shared) => shard(shared))
       return ends.map((end) => (end.kind === 'failed' ? `failed ${String(end.error)}` : end.kind))
     } finally {
       settled = true
@@ -202,11 +198,24 @@ describe('shardRuns of shards that gave no run', () => {
       ].join('\n'),
     )
     const tests = ['tests/a_test.gd', 'tests/b_test.gd', 'tests/c_test.gd', 'tests/d_test.gd']
-    const [stopped, unstarted] = shardRuns(
-      [tests, ['tests/e_test.gd']],
-      [{ kind: 'stopped' }, { kind: 'failed', error: new ToolError('RESOURCE_BUSY', 'held') }],
-      [log, join(folder, 'gut-2.log')],
-    )
+    const [stopped, unstarted, crashed, thrown] = shardRuns([
+      { shard: { tests, log }, kind: 'stopped' },
+      {
+        shard: { tests: ['tests/e_test.gd'], log: join(folder, 'gut-2.log') },
+        kind: 'failed',
+        error: new ToolError('RESOURCE_BUSY', 'held'),
+      },
+      {
+        shard: { tests: ['tests/f_test.gd'], log: join(folder, 'gut-3.log') },
+        kind: 'failed',
+        error: new Error('no project'),
+      },
+      {
+        shard: { tests: ['tests/g_test.gd'], log: join(folder, 'gut-4.log') },
+        kind: 'failed',
+        error: 'gone',
+      },
+    ])
     expect(stopped?.stopped).toBe(true)
     expect(stopped?.run.results.map((r) => [r.test, r.ok, r.passed, r.ran])).toEqual([
       ['tests/a_test.gd', true, 2, 2],
@@ -216,6 +225,8 @@ describe('shardRuns of shards that gave no run', () => {
       results: [],
       problem: 'could not start: RESOURCE_BUSY: held',
     })
+    expect(crashed?.run.problem).toBe('could not start: no project')
+    expect(thrown?.run.problem).toBe('could not start: gone')
   })
 })
 
@@ -249,5 +260,10 @@ describe('launchFailed', () => {
     const failure = launchFailed(missing, ['a'], merged)
     expect(failure).toMatchObject({ code: 'ENGINE_MISSING', retryable: false })
     expect(failure.details).toMatchObject({ details: 'godot', run: { log: '/job/gut.log' } })
+  })
+
+  it('keeps no details of a failure that has none', () => {
+    const failure = launchFailed(new ToolError('ENGINE_MISSING', 'No Godot.'), ['a'], merged)
+    expect(failure.details).not.toHaveProperty('details')
   })
 })

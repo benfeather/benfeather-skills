@@ -24,8 +24,8 @@ export function testScratch(ctx: Context, project: string, shard?: number): stri
   const linked = shard === undefined ? scratch : join(scratch, shardFolder(shard))
   mkdirSync(linked, { recursive: true })
   writeFileSync(join(linked, '.gdignore'), '')
-  const link = join(project, '.tmp')
-  if (!existsSync(link)) symlinkSync(linked, link)
+  // The private project is new, and leaves out the checkout's .tmp/.
+  symlinkSync(linked, join(project, '.tmp'))
   return linked
 }
 

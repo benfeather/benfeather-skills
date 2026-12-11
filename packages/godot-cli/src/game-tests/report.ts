@@ -93,7 +93,7 @@ export function launchFailed(
     typeof own === 'object' && own !== null && !Array.isArray(own) ? own : { details: own }
   return new ToolError(
     launch.code,
-    `${launch.message} That stopped the run's other shards: ${verdict.line} (the details' cases, and ${gut.log ?? 'no log'}).`,
+    `${launch.message} That stopped the run's other shards: ${verdict.line} (the details' cases, and ${gut.log}).`,
     {
       ...(own === null ? {} : kept),
       ...verdictData(verdict, run.cases),

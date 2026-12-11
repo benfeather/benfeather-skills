@@ -67,8 +67,11 @@ it('keeps a test that only called pending() unfailed', () => {
 })
 
 it("reads each failing test's first failure under its suite, an inner class's too", () => {
-  const inner = `= Run Summary\n\nres://${file}.Inner\n- test_x\n    [Failed]:  first\n          at line 3\n    [Failed]:  second\n          at line 4\n- test_y\n    [Risky]:  Did not assert\n\nres://${file}\n- test_x\n    [Pending]:  later\n`
-  expect([...summaryFailures(inner)]).toEqual([[`${file}.Inner.test_x`, 'first at line 3']])
+  const inner = `= Run Summary\n\nres://${file}.Inner\n- test_x\n    [Failed]:  first\n          at line 3\n    [Failed]:  second\n          at line 4\n- test_w\n    [Failed]:  third\n- test_y\n    [Risky]:  Did not assert\n\nres://${file}\n- test_x\n    [Pending]:  later\n`
+  expect([...summaryFailures(inner)]).toEqual([
+    [`${file}.Inner.test_x`, 'first at line 3'],
+    [`${file}.Inner.test_w`, 'third'],
+  ])
   // Before the Run Summary, a test's output is not its verdict.
   expect(summaryFailures(output.slice(0, output.indexOf('= Run Summary'))).size).toBe(0)
 })

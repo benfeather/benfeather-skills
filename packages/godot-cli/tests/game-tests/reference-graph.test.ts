@@ -17,7 +17,8 @@ it('a file loads what it names by res:// path, uid:// and class_name, and throug
     'items/beam.gdshader.uid': 'uid://beam\n',
     'items/torch.png': 'png',
     'items/torch.png.import': 'uid="uid://pic"\nsource_file="res://items/torch.png"\n',
-    'items/lamp.gd': 'extends Node\nvar s := load("uid://beam")\nvar p := load("uid://pic")\n',
+    'items/lamp.gd':
+      'extends Node\nvar s := load("uid://beam")\nvar p := load("uid://pic")\nvar n := load("uid://gone")\n',
     'tests/run_test.gd': 'extends SceneTree\nfunc _init() -> void:\n\tvar r: Run = null\n',
   })
   const graph = referenceGraph(f.ws)
@@ -41,10 +42,12 @@ it('a path a script builds stands for every file under the part it spells out', 
     'wear/catalogue.gd': 'const MASK := "res://wear/masks/%s.png"\n',
     'levels/hotel/hotel.tscn': '[gd_scene format=3]\n',
     'levels/pick.gd': 'func scene(n: String) -> String:\n\treturn "res://levels/" + n\n',
+    'menus/again.gd': 'func scene(n: String) -> String:\n\treturn "res://levels/" + n\n',
   })
   const graph = referenceGraph(f.ws)
   expect(graph.get('wear/catalogue.gd')).toEqual(['wear/masks/a.png', 'wear/masks/b.png'])
   expect(graph.get('levels/pick.gd')).toEqual(['levels/hotel/hotel.tscn'])
+  expect(graph.get('menus/again.gd')).toEqual(['levels/hotel/hotel.tscn', 'levels/pick.gd'])
 })
 
 it('a class named in a string or a comment, or by a file of no script, is no load', () => {

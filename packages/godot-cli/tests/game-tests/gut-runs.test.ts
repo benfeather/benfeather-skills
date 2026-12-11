@@ -108,6 +108,39 @@ inNamespace(
 )
 
 inNamespace(
+  'a test run imports a stale class cache first and says so, through GUT or tests.command',
+  async () => {
+    const f = withEngine({ ...gateTests, 'game/thing.gd': 'class_name Thing\nextends Node\n' })
+    const gut = await execute('test', { names: ['fine'] }, f.ws.root)
+    expect(gut.data).toMatchObject({ importCache: { imported: true, classes: ['Thing'] } })
+    const g = withEngine({ 'game/thing.gd': 'class_name Thing\nextends Node\n' })
+    const tests = { command: ['true'] }
+    g.write('godot-cli.json', JSON.stringify({ version: 1, devShell: 'none', tests }))
+    const command = await execute('test', {}, g.ws.root)
+    expect(command.data).toMatchObject({ importCache: { imported: true } })
+  },
+  60_000,
+)
+
+inNamespace(
+  'a project with no tests fails a run of every test, and a change in it runs none',
+  async () => {
+    const f = withEngine({
+      'addons/gut/gut_cmdln.gd': 'extends SceneTree\n',
+      'game/net.gd': 'extends Node\n',
+    })
+    const every = await execute('test', {}, f.ws.root)
+    expect(every.error?.code).toBe('NO_TESTS')
+    expect(every.error?.message).toContain('There are no _test.gd GUT tests under tests/')
+    f.write('game/net.gd', 'extends Node\nvar peers := 0\n')
+    const changed = await execute('test', { changed: true }, f.ws.root)
+    expect(changed.data).toMatchObject({ verdict: { outcome: 'nothing ran' } })
+    expect(JSON.stringify(changed.data)).toContain('no _test.gd GUT tests under tests/')
+  },
+  60_000,
+)
+
+inNamespace(
   "a configured tests.command's result says when its claim took the machine's whole engine memory budget (#213)",
   async () => {
     const f = withEngine({})

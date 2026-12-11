@@ -13,8 +13,8 @@ const testName = (test: string): string => basename(test, '.gd')
 /** What failed in a test file: how many of its functions, or why none ran. */
 function failurePoint(result: Readonly<GateTestResult>): string {
   if (result.ran > 0) return `${result.ran - result.passed} of its ${result.ran} functions failed`
-  const why = result.failures[0] ?? 'none of its tests ran'
-  return why.replace(`${testName(result.test)}: `, '')
+  // A file none of whose tests ran has one failure: why.
+  return result.failures.join('; ').replace(`${testName(result.test)}: `, '')
 }
 
 /**

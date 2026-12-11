@@ -119,9 +119,10 @@ function lineFollower(path: string): () => string[] {
       closeSync(fd)
     }
     offset = size
-    const lines = (partial + decoder.write(buffer)).split('\n')
-    partial = lines.pop() ?? ''
-    return lines
+    const text = partial + decoder.write(buffer)
+    const whole = text.lastIndexOf('\n') + 1
+    partial = text.slice(whole)
+    return text.slice(0, whole).split('\n').slice(0, -1)
   }
 }
 

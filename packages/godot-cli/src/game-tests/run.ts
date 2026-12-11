@@ -91,7 +91,7 @@ export interface GutRun {
   readonly timedOut: boolean
   /** The process's seconds, its waits for memory and a Godot slot aside. */
   readonly seconds: number
-  readonly log: string | null
+  readonly log: string
   /** GUT's JUnit XML report, with each test function's seconds. */
   readonly junit: string
   readonly hasBacktrace: boolean
@@ -218,7 +218,7 @@ function gutRun(
     timedOut: result.timedOut,
     // Time spent queued for a Godot slot is not the run's.
     seconds: Math.round((Date.now() - end.started - (result.slotWaitMs ?? 0)) / 100) / 10,
-    log: result.log,
+    log: end.log,
     junit,
     hasBacktrace: text.includes('Dumping the backtrace'),
     hasStacks: stacks !== undefined,

@@ -19,7 +19,9 @@ import { caseNames, passedTests } from '../support/gut-run.ts'
  * it at once: a hold at the boundary to the machine's pool.
  */
 const admission = vi.hoisted(() => ({
-  refused: undefined as Readonly<{ log: string; ready: () => Promise<void> }> | undefined,
+  refused: undefined as
+    | Readonly<{ refuses: (log: string) => boolean; ready: () => Promise<void> }>
+    | undefined,
 }))
 vi.mock('../../src/core/environment.ts', async (importOriginal) => {
   const real = await importOriginal<typeof Environment>()
@@ -28,7 +30,7 @@ vi.mock('../../src/core/environment.ts', async (importOriginal) => {
     engine: async (...args: Readonly<Parameters<typeof real.engine>>) => {
       const [ctx, engineArgs, options] = args
       const { refused } = admission
-      if (refused === undefined || options?.log?.endsWith(refused.log) !== true)
+      if (refused === undefined || options === undefined || !refused.refuses(options.log ?? ''))
         return real.engine(...args)
       await refused.ready()
       // A root caller inside the same admission, so the wait it sets is its own.
@@ -219,7 +221,7 @@ inNamespace(
     const f = wideRun(27, 3, gated)
     process.env['ENGINE_RUNTIME_SLOTS'] = '3'
     admission.refused = {
-      log: 'gut-3.log',
+      refuses: (log) => log.endsWith('gut-3.log'),
       ready: async () => {
         const [first = ''] = await gatesReached(f.ws.root, 1)
         writeFileSync(join(f.ws.root, '.tmp/gut-gates', `${first}.open`), '')
@@ -252,6 +254,27 @@ inNamespace(
       retryable: true,
       details: { state: 'gate-busy' },
     })
+  },
+  60_000,
+)
+
+inNamespace(
+  'a wide run whose every shard is refused its launch fails as the launch did',
+  async () => {
+    const f = wideRun(24, 2)
+    process.env['ENGINE_RUNTIME_SLOTS'] = '2'
+    admission.refused = {
+      refuses: (log) => /gut-\d+\.log$/u.test(log),
+      ready: () => Promise.resolve(),
+    }
+    const holder = await holdSlots(f.ws, 2, 'verify')
+    try {
+      const wide = await execute('test', {}, f.ws.root)
+      expect(wide.error).toMatchObject({ code: 'RESOURCE_BUSY', retryable: true })
+      expect(wide.error?.message).not.toContain('shard')
+    } finally {
+      await holder.release()
+    }
   },
   60_000,
 )

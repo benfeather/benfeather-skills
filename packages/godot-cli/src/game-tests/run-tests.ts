@@ -42,20 +42,19 @@ export async function runTests(
   }
   const every = selectTests(ctx, names)
   const none = `no ${policy.suffix} GUT tests under ${policy.directory}/`
-  const tests = selection?.names ?? every
-  const note = selection === undefined ? undefined : `ran ${selection.line}`
-  if (tests.length === 0) {
-    // A selection by change that reaches none stands; a run of every test in a project with none fails.
-    const run =
-      selection === undefined
-        ? { noun: 'test', cases: [] }
-        : { noun: 'test', cases: [], nothingToRun: every.length === 0 ? none : selection.line }
-    const verdict = requireVerdict(run, 'NO_TESTS', {
-      note: `There are ${none}: write one there (a system's logic gets a GUT test), or run the scenarios that cover the change (scenario affected).`,
-    })
-    return { ...verdictData(verdict, []), ...(note === undefined ? {} : { note }) }
+  // A selection by change that reaches none stands; a run of every test in a project with none fails.
+  const refusal = {
+    note: `There are ${none}: write one there (a system's logic gets a GUT test), or run the scenarios that cover the change (scenario affected).`,
   }
-  return playTests(ctx, tests, { note, ...pick })
+  if (selection === undefined) {
+    if (every.length === 0) requireVerdict({ noun: 'test', cases: [] }, 'NO_TESTS', refusal)
+    return playTests(ctx, every, pick)
+  }
+  const note = `ran ${selection.line}`
+  if (selection.names.length > 0) return playTests(ctx, selection.names, { note, ...pick })
+  const nothingToRun = every.length === 0 ? none : selection.line
+  const verdict = requireVerdict({ noun: 'test', cases: [], nothingToRun }, 'NO_TESTS', refusal)
+  return { ...verdictData(verdict, []), note }
 }
 
 /** The caps a play of `count` tests runs under: the whole run's seconds, and each test function's. */
