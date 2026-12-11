@@ -19,4 +19,4 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/doma
 
 ### Landing
 
-A PR per ticket to `master`, from a worktree under `.agents/worktrees/`, merged when the gate is green. See `docs/agents/landing.md`.
+A PR per ticket to `master`, from a worker's T3 Code worktree, merged when the gate is green. See `docs/agents/landing.md`.

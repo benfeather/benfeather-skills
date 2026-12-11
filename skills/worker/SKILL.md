@@ -7,9 +7,11 @@ Do the brief's work yourself, and run any skill's steps inline, even one that sa
 
 ## Start or resume
 
-1. Load the skills the brief names. Read its rules section, then `git log` and `git status` in the worktree.
-2. If the task has checkpoints (on its ticket, or in `.agents/worklogs/<task-slug>.md`), you are resuming. First check that no earlier agent is still writing here: `find . -mmin -10 -not -path './.git/*' -print -quit`. A hit, or a build or render still running from this worktree, means it may be alive: change nothing and report `blocked: worktree in use`, with the files and processes you saw. Otherwise commit or finish the uncommitted work you find, then carry on from the last checkpoint's "Next".
-3. If the worktree or branch is gone, make it again from the branch's remote copy or the base, and name the path in your report.
+T3 Code starts you in your own worktree, on a branch it named: keep that branch, since T3 keeps reporting it after a rename.
+
+1. Load the skills the brief names. Read its rules section, then `git log` and `git status` in the worktree. When the brief's base isn't your HEAD's commit, reset onto it (`git reset --hard <base>`) before any change. Run the install the brief names. Your first checkpoint names your worktree's path and branch.
+2. If the brief names a predecessor's worktree, you are resuming. First check that no earlier agent is still writing there: `find <worktree> -mmin -10 -not -path '*/.git/*' -print -quit`. A hit, or a build or render still running from it, means it may be alive: change nothing and report `blocked: worktree in use`, with the files and processes you saw. Otherwise commit what is uncommitted there (`WIP: ` first in the message), reset onto its branch (`git reset --hard <branch>`), then carry on from the last checkpoint's "Next" (on the ticket, or in `.agents/worklogs/<task-slug>.md`).
+3. If that worktree is gone, reset onto its branch, or its remote copy when the branch is gone too, and name what you took in your report.
 
 After a compaction, carry on: you are still this worktree's agent, so the recent writes are yours. Re-read the brief (your thread's first message: `t3_thread_read` on `$T3CODE_THREAD_ID` with `afterPosition: -1`, `limit: 1`, `maxCharsPerItem: 20000`), your last checkpoint and `git status`, and trust them over the summary.
 
