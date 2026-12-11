@@ -73,8 +73,7 @@ define({
       })),
     }
   },
-  text: (data) => {
-    const found = data as StatsData
+  text: (found) => {
     return [
       `${found.image}: ${found.size[0]}x${found.size[1]}`,
       ...found.regions.map(
@@ -150,8 +149,7 @@ define({
       })),
     }
   },
-  text: (data) => {
-    const found = data as DiffData
+  text: (found) => {
     return [
       `heatmap: ${found.heatmap}`,
       ...found.regions.map(

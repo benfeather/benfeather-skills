@@ -108,7 +108,7 @@ const defaultLeaseWaitMs = 90_000
 export const callContract = `Exit status: 0 when the operation succeeded, 1 when it failed, 2 when the command line was invalid (an unknown flag fails before anything runs). --json prints one result, {version, ok, operation, jobId, data, error}, its error null or {code, message, details, retryable}. An exclusive operation (one at a time per checkout) waits ${defaultLeaseWaitMs / 1000} s for the checkout lease, or as long as its wait input says, then fails RESOURCE_BUSY naming the holder; waiters take the lease in the order they asked (a file each in .tmp/godot-cli/locks/workspace.queue/), and a job started with job start waits its turn however long. Each acquisition gets that wait afresh: the checkout lease, then the machine's GPU lease for a run drawn on the card (which sets the checkout lease down while it waits for the GPU, so the checkout's commits, formatting and gate run meanwhile, and takes it back ahead of the checkout's queue once the GPU is its own, failing RESOURCE_BUSY naming the holder should that take 30 minutes; a launch inside a command holding the GPU lease inherits it, and one that would wait for the GPU inside a command holding a Godot slot or a handed-down checkout lease fails GPU_NOT_INHERITED at once, as the GPU's holder may be waiting on that), then each engine launch's slots of the repository's engine pool and its claim of the machine's engine memory, each saying who holds it each minute and when they change; the GPU and slot waits keep their place while the queue ahead moves (up to 5 minutes in all, or the wait if longer), and fail RESOURCE_BUSY naming the holders once it stands still for the wait; a launch inside another command's admission takes what that command holds, and what it lacks only when free, failing RESOURCE_BUSY at once otherwise. Every refusal's details name what was refused (refused), who holds it (heldBy) and what to run instead (instead). ENGINE_RUNTIME_SLOT_WAIT (seconds, or Infinity) sets how long the GPU and engine slot waits go without their queue moving, for a command and those it starts, never the checkout lease's; a blank or invalid value is ignored. The repo MCP server's godot-cli://workspace resource gives the bound workspace, its profile and its doctor report.`
 
 /** An operation's definition, as `define` takes it. */
-export type Definition<S extends z.ZodRawShape> = Readonly<{
+export type Definition<S extends z.ZodRawShape, R = unknown> = Readonly<{
   name: string
   description: string
   schema: z.ZodObject<S>
@@ -131,12 +131,18 @@ export type Definition<S extends z.ZodRawShape> = Readonly<{
    */
   readsMarkdown?: boolean
   inspectOnly?: (input: z.output<z.ZodObject<S>>) => boolean
-  handler: (context: Context, input: z.output<z.ZodObject<S>>) => unknown
-  /** Renders a successful result as plain text; the generic renderer applies otherwise. */
-  text?: (data: unknown) => string
+  handler: (context: Context, input: z.output<z.ZodObject<S>>) => R | Promise<R>
+  /** Renders a successful result's data, the handler's, as plain text; the generic renderer applies otherwise. */
+  text?: (data: R) => string
 }>
 
-export function define<S extends z.ZodRawShape>(options: Definition<S>): void {
+/**
+ * Registers an operation under its name.
+ *
+ * @param options - The operation: its name, schema, handler and how it runs.
+ */
+export function define<S extends z.ZodRawShape, R>(options: Definition<S, R>): void {
+  const { text } = options
   const registry = operationRegistry()
   if (registry.has(options.name)) throw new Error(`Duplicate operation ${options.name}`)
   registry.set(options.name, {
@@ -155,7 +161,8 @@ export function define<S extends z.ZodRawShape>(options: Definition<S>): void {
     readsMarkdown: options.readsMarkdown ?? true,
     inspectOnly: (input) => options.inspectOnly?.(options.schema.parse(input)) ?? false,
     handler: async (context, input) => await options.handler(context, options.schema.parse(input)),
-    ...(options.text ? { text: options.text } : {}),
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a result's data is the data its handler returned
+    ...(text ? { text: (data: unknown) => text(data as R) } : {}),
   })
 }
 

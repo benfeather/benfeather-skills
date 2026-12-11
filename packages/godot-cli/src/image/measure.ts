@@ -1,5 +1,6 @@
 // The image commands' measurements of a box of pixels: its colour (image stats) and how it changed
 // between two images (image diff), and the heatmap that shows where.
+import { present } from '../core/narrow.ts'
 import type { Box } from './box.ts'
 import { luma, type Raster } from './raster.ts'
 
@@ -50,52 +51,79 @@ function* offsets(raster: Raster, box: Box): Generator<readonly [number, number,
     for (let x = box.x0; x < box.x1; x++) yield [(y * raster.width + x) * 3, x, y]
 }
 
-/** The value half the counts lie at or below, from a 256-bin histogram. */
-function histogramMedian(counts: Readonly<Uint32Array>, total: number): number {
-  let seen = 0
-  for (const [value, count] of counts.entries()) {
-    seen += count
-    if (seen * 2 >= total) return value
-  }
-  return 255
-}
+/** A pixel's r, g, b and luma. */
+type Levels = readonly [number, number, number, number]
 
-/** The pixel at a data offset as its r, g, b and luma. */
-function levels(raster: Raster, at: number): readonly number[] {
-  const [r = 0, g = 0, b = 0] = raster.data.subarray(at, at + 3)
+/**
+ * The pixel at a data offset as its r, g, b and luma.
+ *
+ * @param raster - The image.
+ * @param at - The pixel's offset into its data.
+ * @returns Its levels.
+ */
+function levels(raster: Raster, at: number): Levels {
+  const r = raster.data.readUInt8(at)
+  const g = raster.data.readUInt8(at + 1)
+  const b = raster.data.readUInt8(at + 2)
   return [r, g, b, luma(r, g, b)]
 }
 
 /**
- * Running totals over a region's pixels, per channel in r, g, b, luma order: `add` folds in a
- * pixel's levels, `stats` reads the region's stats out; `hot` is the hot luma threshold.
+ * One channel's running sum and 256-bin histogram over a region's pixels.
+ *
+ * @returns Its `add`, which folds in a pixel's level, and the region's mean and median.
+ */
+function channelTally() {
+  let sum = 0
+  const bins = new Uint32Array(256)
+  return {
+    add: (level: number) => {
+      sum += level
+      const bin = Math.round(level)
+      bins[bin] = present(bins[bin], 'a histogram bin') + 1
+    },
+    mean: (pixels: number) => sum / pixels,
+    /** The level half the pixels lie at or below. */
+    median: (pixels: number) => {
+      let seen = 0
+      return bins.findIndex((count) => {
+        seen += count
+        return seen * 2 >= pixels
+      })
+    },
+  }
+}
+
+/**
+ * Running totals over a region's pixels: `add` folds in a pixel's levels, `stats` reads the
+ * region's stats out.
+ *
+ * @param box - The region.
+ * @param hot - The hot luma threshold.
+ * @returns The tally.
  */
 function regionTally(box: Box, hot: number) {
-  const sums = [0, 0, 0, 0]
-  const histograms = [0, 1, 2, 3].map(() => new Uint32Array(256))
+  const [r, g, b, l] = [channelTally(), channelTally(), channelTally(), channelTally()] as const
   let squares = 0
   let hotCount = 0
   let peak = { x: box.x0, y: box.y0, luma: -1 }
-  const add = (x: number, y: number, pixel: readonly number[]) => {
-    for (const [channel, level] of pixel.entries()) {
-      sums[channel] = (sums[channel] ?? 0) + level
-      const bins = histograms[channel] ?? new Uint32Array(256)
-      bins[Math.round(level)] = (bins[Math.round(level)] ?? 0) + 1
-    }
-    const value = pixel[3] ?? 0
+  const add = (x: number, y: number, [red, green, blue, value]: Levels) => {
+    r.add(red)
+    g.add(green)
+    b.add(blue)
+    l.add(value)
     squares += value * value
     if (value >= hot) hotCount++
     if (value > peak.luma) peak = { x, y, luma: value }
   }
   const stats = (): RegionStats => {
     const pixels = (box.x1 - box.x0) * (box.y1 - box.y0)
-    const [r = 0, g = 0, b = 0, l = 0] = sums.map((sum) => sum / pixels)
-    const [mr = 0, mg = 0, mb = 0, ml = 0] = histograms.map((bins) => histogramMedian(bins, pixels))
+    const median = { r: r.median(pixels), g: g.median(pixels), b: b.median(pixels) }
     return {
       pixels,
-      mean: colour(r, g, b),
-      median: { r: mr, g: mg, b: mb, luma: ml },
-      spread: round(Math.sqrt(Math.max(0, squares / pixels - l ** 2))),
+      mean: colour(r.mean(pixels), g.mean(pixels), b.mean(pixels)),
+      median: { ...median, luma: l.median(pixels) },
+      spread: round(Math.sqrt(Math.max(0, squares / pixels - l.mean(pixels) ** 2))),
       hot: hotCount,
       peak: { ...peak, luma: round(peak.luma) },
     }
@@ -112,11 +140,26 @@ export function regionStats(raster: Raster, box: Box, hot: number): RegionStats 
 
 /** The largest absolute change of a pixel's three channels between A and B. */
 function change(a: Raster, b: Raster, at: number): number {
-  return Math.max(
-    Math.abs((a.data[at] ?? 0) - (b.data[at] ?? 0)),
-    Math.abs((a.data[at + 1] ?? 0) - (b.data[at + 1] ?? 0)),
-    Math.abs((a.data[at + 2] ?? 0) - (b.data[at + 2] ?? 0)),
-  )
+  const [ar, ag, ab] = levels(a, at)
+  const [br, bg, bb] = levels(b, at)
+  return Math.max(Math.abs(ar - br), Math.abs(ag - bg), Math.abs(ab - bb))
+}
+
+/**
+ * A running sum of a region's colours.
+ *
+ * @returns Its `add`, which folds in a pixel's levels, and the region's mean colour's channels.
+ */
+function colourSum() {
+  const sum = { r: 0, g: 0, b: 0 }
+  return {
+    add: ([r, g, b]: Levels) => {
+      sum.r += r
+      sum.g += g
+      sum.b += b
+    },
+    mean: (pixels: number) => ({ r: sum.r / pixels, g: sum.g / pixels, b: sum.b / pixels }),
+  }
 }
 
 /** How a region changed from A to B, two rasters of one size. */
@@ -126,29 +169,26 @@ export function regionDiff(
   threshold: number,
 ): RegionDiff {
   const { a, b } = images
-  const sums = [0, 0, 0, 0, 0, 0]
+  const [sumA, sumB] = [colourSum(), colourSum()]
   let total = 0
   let most = 0
   let changed = 0
   for (const [at] of offsets(a, box)) {
-    for (let channel = 0; channel < 3; channel++) {
-      sums[channel] = (sums[channel] ?? 0) + (a.data[at + channel] ?? 0)
-      sums[channel + 3] = (sums[channel + 3] ?? 0) + (b.data[at + channel] ?? 0)
-    }
+    sumA.add(levels(a, at))
+    sumB.add(levels(b, at))
     const step = change(a, b, at)
     total += step
     most = Math.max(most, step)
     if (step > threshold) changed++
   }
   const pixels = (box.x1 - box.x0) * (box.y1 - box.y0)
-  const [ar = 0, ag = 0, ab = 0, br = 0, bg = 0, bb = 0] = sums.map((sum) => sum / pixels)
-  const meanA = colour(ar, ag, ab)
-  const meanB = colour(br, bg, bb)
+  const inA = sumA.mean(pixels)
+  const inB = sumB.mean(pixels)
   return {
     pixels,
-    meanA,
-    meanB,
-    delta: colour(br - ar, bg - ag, bb - ab),
+    meanA: colour(inA.r, inA.g, inA.b),
+    meanB: colour(inB.r, inB.g, inB.b),
+    delta: colour(inB.r - inA.r, inB.g - inA.g, inB.b - inA.b),
     meanChange: round(total / pixels),
     maxChange: most,
     changed,
@@ -178,7 +218,8 @@ export function heatmap(images: Readonly<{ a: Raster; b: Raster }>, boxes: reado
   const { a, b } = images
   const data = Buffer.alloc(a.data.byteLength)
   for (let at = 0; at < data.byteLength; at += 3) {
-    const base = 0.35 * luma(a.data[at] ?? 0, a.data[at + 1] ?? 0, a.data[at + 2] ?? 0)
+    const [, , , level] = levels(a, at)
+    const base = 0.35 * level
     const step = change(a, b, at)
     // Red reaches full at a change of 64, then green climbs to yellow by 255.
     const red = Math.min(1, step / 64)

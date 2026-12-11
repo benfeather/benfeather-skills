@@ -156,8 +156,7 @@ define({
       connections: connections.map((found) => describeConnection(found)),
     }
   },
-  text: (data) => {
-    const found = data as InspectData
+  text: (found) => {
     const connections =
       found.connections.length > 0
         ? [`connections (${found.connections.length}):`, ...found.connections.map((c) => `  ${c}`)]

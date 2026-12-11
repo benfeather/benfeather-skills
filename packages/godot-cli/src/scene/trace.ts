@@ -116,8 +116,7 @@ define({
     jobOf(ctx).artifact(csv)
     return traceReport(staged, { path: csv, text: readFileSync(csv, 'utf8') }, input)
   },
-  text: (data) => {
-    const found = data as TraceData
+  text: (found) => {
     return [
       `csv: ${found.csv}`,
       `run: ${found.run}`,

@@ -50,7 +50,7 @@ define({
   description:
     'List the registered scenario recipes: who plays (alone: true for the host by itself, or host and client with alone: false, which scenario run --alone refuses; early and late joiners), where a shots recipe saves its shots when the run gives neither --out nor --video, how long it plays and how much memory it takes (playTime: the median wall time of its last 20 plays in any checkout drawn as the recipe draws by default, with peakGB, the most one of its processes held resident over them, beside limitGB, the per-process limit the latest ran under: a peak near its limit wants memoryGB raised in the recipe before it fails MEMORY_LIMIT), and their game options. Use it to find a scenario to run, check how one is set up, or find the slow ones.',
   schema: z.object({}).strict(),
-  handler: (ctx) => {
+  handler: (ctx): Record<string, Recipe & { playTime?: PlayCost }> => {
     const costs = playCosts(ctx.ws)
     return Object.fromEntries(
       Object.entries(scenarioRecipes(ctx)).map(([name, recipe]) => {
@@ -60,7 +60,7 @@ define({
     )
   },
   text: (data) =>
-    Object.entries(data as Record<string, Recipe & { playTime?: PlayCost }>)
+    Object.entries(data)
       .map(([name, { playTime, ...recipe }]) => recipeLine(name, recipe, playTime))
       .join('\n'),
 })

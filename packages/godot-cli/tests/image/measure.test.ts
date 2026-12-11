@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import '../../src/image/crop.ts'
+import '../../src/image/crop-operation.ts'
 import '../../src/image/numbers.ts'
 import { execute } from '../../src/core/operations.ts'
 import { parseRegions, resolveBox } from '../../src/image/box.ts'

@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { ToolError, requireSuccess, run } from '@benfeather-skills/engine-runtime'
 
 import { jobOf, type Context } from '../core/operations.ts'
+import { magickOptions } from './magick.ts'
 
 /** An image's pixels: width by height RGB triples, row by row from the top left. */
 export type Raster = Readonly<{ width: number; height: number; data: Buffer }>
@@ -36,8 +37,6 @@ export function readPpm(bytes: Buffer): Raster {
 export function writePpm(raster: Raster): Buffer {
   return Buffer.concat([Buffer.from(`P6\n${raster.width} ${raster.height}\n255\n`), raster.data])
 }
-
-const magickOptions = (ctx: Context) => ({ cwd: ctx.ws.root, env: ctx.env, signal: ctx.signal })
 
 /** The image's first frame, alpha dropped, as 8-bit sRGB, by way of a PPM in the job's folder. */
 export async function decodeImage(ctx: Context, source: string): Promise<Raster> {

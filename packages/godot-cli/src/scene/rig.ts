@@ -111,7 +111,7 @@ define({
     const { ok: _ok, error: _error, ...rig } = staged.outcome
     return { scene, bone: input.bone ?? '', ...(rig as RigOutcome) }
   },
-  text: (data) => rigText(data as RigOutcome & { scene: string; bone: string }),
+  text: rigText,
 })
 
 define({
@@ -194,5 +194,5 @@ define({
       ...(clips as ClipsOutcome),
     }
   },
-  text: (data) => clipsText(data as ClipsOutcome & { scene: string; other: string }),
+  text: clipsText,
 })

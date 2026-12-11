@@ -45,7 +45,7 @@ define({
       }
     }),
   text: (data) =>
-    (data as { path: string; length: number; lines: { line: number; text: string }[] }[])
+    data
       .map(
         (file) =>
           `== ${file.path} (${file.length} lines)\n${file.lines.map((l) => `${l.line}:${l.text}`).join('\n')}`,
