@@ -222,7 +222,7 @@ class CopyGroup {
         signal: this.controller.signal,
         failPattern: compileErrors,
       },
-      (displayEnv, failPattern) =>
+      (displayEnv, failOn) =>
         run(copyCommand(work, this.env['GODOT'] ?? work.executable, role), {
           cwd: work.project,
           env: {
@@ -235,7 +235,7 @@ class CopyGroup {
           // Every copy ends by one deadline, so a late joiner cannot outlive the job's own cap.
           timeoutMs: Math.max(1000, this.cap - Date.now()),
           deadline: () => this.deadline,
-          ...(failPattern ? { failPattern } : {}),
+          ...failOn,
           resultOnAbort: true,
         }),
     )
@@ -268,16 +268,22 @@ class CopyGroup {
     return copy
   }
 
-  /** Stops the others as the copy's end calls for (endStops). */
+  /**
+   * Stops the others as the copy's end calls for (endStops): at once, or after a grace of 30 s that
+   * leaves them time to report their own tallies, never longer than a copy's whole budget.
+   */
   private ended(role: string, result: ProcessView): void {
     if (this.stoppedAt !== undefined) return
     const stop = endStops(this.work, role, result)
     if (stop !== 'none') this.failed ??= role
     if (stop === 'now') this.stopOthers()
     else if (stop === 'grace')
-      this.grace ??= setTimeout(() => {
-        this.stopOthers()
-      }, 30_000)
+      this.grace ??= setTimeout(
+        () => {
+          this.stopOthers()
+        },
+        Math.min(30_000, this.work.timeout * 1000),
+      )
   }
 
   private stopOthers(role?: string): void {

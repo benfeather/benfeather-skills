@@ -8,7 +8,13 @@ export type { Environment, Render } from './visuals.ts'
 
 const gpuFallback = /switching to OpenGL|^.*(?:Vulkan|OpenGL (?:API|ES)).*\bllvmpipe\b.*$/imu
 
-/** Runs a process on its requested display and stops GPU runs that fall back to software. */
+/** The run options that stop a process at a line of its output, to spread into them. */
+export type FailOn = Readonly<{ failPattern?: RegExp }>
+
+/**
+ * Runs a process on its requested display and stops GPU runs that fall back to software: `action`
+ * runs it with the display's environment and the run options that stop it (FailOn).
+ */
 export function runOnDisplay(
   options: Readonly<{
     render: Render
@@ -18,16 +24,16 @@ export function runOnDisplay(
     signal: AbortSignal
     failPattern?: RegExp | undefined
   }>,
-  action: (env: Environment, failPattern: RegExp | undefined) => Promise<ProcessResult>,
+  action: (env: Environment, failOn: FailOn) => Promise<ProcessResult>,
 ): Promise<ProcessResult> {
   const { render, failPattern } = options
   return withDisplay(options, async (display) => {
-    if (render !== 'gpu') return action(display, failPattern)
+    if (render !== 'gpu') return action(display, failPattern === undefined ? {} : { failPattern })
     const pattern =
       failPattern === undefined
         ? gpuFallback
         : new RegExp(`${failPattern.source}|${gpuFallback.source}`, 'imu')
-    const result = await action(display, pattern)
+    const result = await action(display, { failPattern: pattern })
     const fallback = gpuFallback.exec(fullOutput(result))?.[0]
     if (fallback !== undefined)
       throw new ToolError(

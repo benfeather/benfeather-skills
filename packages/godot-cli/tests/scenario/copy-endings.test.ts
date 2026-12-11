@@ -1,0 +1,69 @@
+// How a scenario's copies end: by a seed it gives, a copy that can't start, a failed copy's grace
+// running out, and the run cancelled.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { afterEach, expect, it } from 'vitest'
+
+import { z } from '../../src/core/operations.ts'
+import { scenarioWorker } from '../../src/scenario/copies.ts'
+import { removeWork, work } from '../support/scenario-work.ts'
+
+afterEach(() => {
+  removeWork()
+})
+
+const played = z.object({
+  error: z.string().optional(),
+  copies: z.array(
+    z.object({
+      role: z.string(),
+      ok: z.boolean(),
+      stopped: z.string().optional(),
+      error: z.string().optional(),
+    }),
+  ),
+})
+
+it('a run given a seed passes it to every copy', async () => {
+  const w = { ...work('echo "Scenario: 1 checks, 0 failures"', { alone: true }), seed: 7 }
+  await scenarioWorker(w, process.env, new AbortController().signal)
+  expect(readFileSync(join(w.directory, 'host.log'), 'utf8')).toContain('--seed 7')
+})
+
+it("a copy that can't start fails with why, and the others it stopped say so", async () => {
+  const w = { ...work('echo Hosting; sleep 30', {}), executable: '/no/such/godot' }
+  const { copies } = played.parse(
+    await scenarioWorker(w, { ...process.env, GODOT: undefined }, new AbortController().signal),
+  )
+  expect(copies.every((copy) => !copy.ok)).toBe(true)
+  expect(copies.some((copy) => copy.error !== undefined)).toBe(true)
+})
+
+it("a failed host's grace runs out at the copies' budget, stopping the client", async () => {
+  const script = 'echo Hosting\nif [ "$ROLE" = host ]; then exit 3; fi\nsleep 30'
+  const w = { ...work(script, {}), timeout: 1 }
+  const { copies } = played.parse(
+    await scenarioWorker(w, process.env, new AbortController().signal),
+  )
+  expect(copies.find((copy) => copy.role === 'client')).toMatchObject({
+    ok: false,
+    stopped: 'stopped after host failed',
+  })
+})
+
+it('a run cancelled before or while it plays stops its copies', async () => {
+  const before = new AbortController()
+  before.abort()
+  const w = work('echo Hosting; sleep 30', {})
+  const early = played.parse(await scenarioWorker(w, process.env, before.signal))
+  expect(early.copies.every((copy) => !copy.ok)).toBe(true)
+  const during = new AbortController()
+  setTimeout(() => {
+    during.abort()
+  }, 300)
+  const late = played.parse(
+    await scenarioWorker(work('echo Hosting; sleep 30', {}), process.env, during.signal),
+  )
+  expect(late.copies.every((copy) => !copy.ok)).toBe(true)
+})

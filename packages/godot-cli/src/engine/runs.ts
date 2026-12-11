@@ -132,7 +132,7 @@ define({
         requireSuccess(
           await runOnDisplay(
             { render: input.mode, env: held.env, signal: ctx.signal },
-            (env, failPattern) =>
+            (env, failOn) =>
               runAdmitted(held, input.forward, {
                 cwd: ctx.ws.root,
                 env: markProvidedDisplay(env),
@@ -140,7 +140,7 @@ define({
                 timeoutMs: input.timeout * 1000,
                 log: jobOf(ctx).log('capture'),
                 wrapper: true,
-                ...(failPattern ? { failPattern } : {}),
+                ...failOn,
               }),
           ),
         ),

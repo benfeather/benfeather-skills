@@ -46,12 +46,8 @@ export function withEngineTurn<T>(
     action(now, (args, options) =>
       runOnDisplay(
         { render, display, env: options.env, signal: ctx.signal, failPattern: options.failPattern },
-        (drawn, failPattern) =>
-          engine(now, [...driver, ...args], {
-            ...options,
-            env: { ...drawn },
-            ...(failPattern ? { failPattern } : {}),
-          }),
+        (drawn, failOn) =>
+          engine(now, [...driver, ...args], { ...options, env: { ...drawn }, ...failOn }),
       ),
     ),
   )
