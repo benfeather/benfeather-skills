@@ -1,8 +1,14 @@
 /** The values each `for NAME in WORDS; do` loop in a command gives its variable. */
 type LoopBindings = ReadonlyMap<string, readonly string[]>
 
-/** A `for` loop's head: its variable and the words it iterates over. */
-const FOR_LOOP = /\bfor\s+([A-Za-z_]\w*)\s+in\s+([^;\n]*?)\s*[;\n]\s*do\b/gu
+/** A `for` loop's head, `for NAME in WORDS`, up to the `;` or newline before its `do`. */
+const FOR_LOOP = /\bfor\s+[A-Za-z_]\w*\s+in\s[^;\n]*?(?=\s*[;\n]\s*do\b)/gu
+
+/** A loop head, with its variable captured. */
+const LOOP_VARIABLE = /^for\s+(\w+)[^]*$/u
+
+/** A loop head's keywords and variable, before its words. */
+const LOOP_PREFIX = /^for\s+\w+\s+in\s/u
 
 /** A quote, escaped or not, as a loop word holds it in a command or its JSON. */
 const QUOTE = /\\?["']/gu
@@ -66,8 +72,10 @@ function expandBraces(word: string): string[] {
  */
 function loopBindings(command: string): LoopBindings {
   const bindings = new Map<string, string[]>()
-  for (const [, name = '', words = ''] of command.matchAll(FOR_LOOP)) {
-    const values = words
+  for (const [head] of command.matchAll(FOR_LOOP)) {
+    const name = head.replace(LOOP_VARIABLE, '$1')
+    const values = head
+      .replace(LOOP_PREFIX, '')
       .replaceAll(QUOTE, '')
       .split(/\s+/u)
       .flatMap((word) => expandBraces(word))
