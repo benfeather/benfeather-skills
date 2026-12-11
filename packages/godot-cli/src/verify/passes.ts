@@ -111,11 +111,8 @@ export function checkoutTree(ws: Workspace): string | undefined {
  * not started, so a gate that runs none never does.
  */
 function engineIdentity(ws: Workspace, env: Readonly<Record<string, string | undefined>>) {
-  const executable = env['GODOT'] ?? process.env['GODOT'] ?? config(ws).engine.executable
-  const found = Bun.which(executable, {
-    PATH: env['PATH'] ?? process.env['PATH'] ?? '',
-    cwd: ws.root,
-  })
+  const executable = env['GODOT'] ?? config(ws).engine.executable
+  const found = Bun.which(executable, { PATH: env['PATH'] ?? '', cwd: ws.root })
   if (found === null) return 'unavailable'
   const real = realpathSync(found)
   const { size, mtimeMs } = statSync(real)
