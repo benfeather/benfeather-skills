@@ -61,37 +61,77 @@ it('with no hook, install writes ours, executable and marked', () => {
   expect(statSync(hook).mode & 0o111).not.toBe(0)
 })
 
-it('our hook runs the staged gate of the godot-cli on PATH, and fails the commit without one', () => {
-  const { root, hook } = hooksRepo()
-  install(root)
-  const text = readFileSync(hook, 'utf8')
+// A checkout's root, where git runs a hook, holding our hook as both hooks.
+function hookCheckout(text: string) {
   const dir = mkdtempSync(join(tmpdir(), 'hook-'))
-  mkdirSync(join(dir, 'bin'))
-  writeFileSync(
-    join(dir, 'bin/godot-cli'),
-    '#!/bin/sh\necho "merge=$GODOT_CLI_CONCLUDING_MERGE $*"\n',
-  )
-  chmodSync(join(dir, 'bin/godot-cli'), 0o755)
-  writeFileSync(join(dir, 'hook'), text)
+  const fake = (bin: string, label: string) => {
+    mkdirSync(join(dir, bin), { recursive: true })
+    const path = join(dir, bin, 'godot-cli')
+    writeFileSync(path, `#!/bin/sh\necho "${label} merge=$GODOT_CLI_CONCLUDING_MERGE $*"\n`)
+    chmodSync(path, 0o755)
+  }
+  writeFileSync(join(dir, 'pre-commit'), text)
   writeFileSync(join(dir, 'pre-merge-commit'), text)
-  const ran = (name: string) =>
+  const ran = (name: string, path: string) =>
     Bun.spawnSync(['/bin/sh', name], {
       cwd: dir,
-      env: { PATH: `${join(dir, 'bin')}:/usr/bin:/bin` },
+      env: { PATH: path },
       stdout: 'pipe',
+      stderr: 'pipe',
     })
-      .stdout.toString()
-      .trim()
-  expect(ran('hook')).toBe('merge= verify --quiet --staged')
-  expect(ran('pre-merge-commit')).toBe('merge=1 verify --quiet --staged')
-  const missing = Bun.spawnSync(['/bin/sh', 'hook'], {
-    cwd: dir,
-    env: { PATH: '/nonexistent' },
-    stderr: 'pipe',
-  })
+  return {
+    dir,
+    local: () => {
+      fake('node_modules/.bin', 'local')
+    },
+    onPath: () => {
+      fake('bin', 'path')
+    },
+    ran,
+    out: (name: string, path: string) => ran(name, path).stdout.toString().trim(),
+    close: () => {
+      rmSync(dir, { recursive: true, force: true })
+    },
+  }
+}
+
+function ourHook() {
+  const { root, hook } = hooksRepo()
+  install(root)
+  return readFileSync(hook, 'utf8')
+}
+
+it("our hook runs the checkout's own godot-cli with no PATH, before one on PATH", () => {
+  const checkout = hookCheckout(ourHook())
+  checkout.local()
+  checkout.onPath()
+  expect(checkout.out('pre-commit', '')).toBe('local merge= verify --quiet --staged')
+  expect(checkout.out('pre-merge-commit', '')).toBe('local merge=1 verify --quiet --staged')
+  expect(checkout.out('pre-commit', join(checkout.dir, 'bin'))).toMatch(/^local /u)
+  checkout.close()
+})
+
+it('without a local install our hook runs the godot-cli on PATH, and fails the commit without one', () => {
+  const checkout = hookCheckout(ourHook())
+  checkout.onPath()
+  expect(checkout.out('pre-commit', join(checkout.dir, 'bin'))).toBe(
+    'path merge= verify --quiet --staged',
+  )
+  const missing = checkout.ran('pre-commit', '/nonexistent')
   expect(missing.exitCode).toBe(1)
-  expect(missing.stderr.toString()).toContain('godot-cli is not on PATH')
-  rmSync(dir, { recursive: true, force: true })
+  expect(missing.stderr.toString()).toContain('node_modules/.bin/godot-cli')
+  checkout.close()
+})
+
+it("replaces godot-dev's hook, its predecessor", () => {
+  const { root, hook, mergeHook } = hooksRepo()
+  writeFileSync(hook, '#!/bin/sh\n# Installed by godot-dev hooks install.\nexec godot-dev verify\n')
+  expect(install(root).data).toMatchObject({
+    preCommit: { installed: true },
+    preMergeCommit: { installed: true },
+  })
+  expect(readFileSync(hook, 'utf8')).toBe(readFileSync(mergeHook, 'utf8'))
+  expect(readFileSync(hook, 'utf8')).not.toContain('godot-dev')
 })
 
 it('upgrades a checkout with only an older pre-commit hook and can be run again', () => {
