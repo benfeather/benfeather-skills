@@ -14,12 +14,13 @@ import { entryOf, type EntryKind, type PathChange } from './path-change.ts'
 function committedChanges(ws: Workspace, from: Mark, to: Mark): Map<string, PathChange> {
   if (from.head === to.head) return new Map()
   const missing = [from.head, to.head].find(
-    (head) => head !== null && !gitRun(ws, ['cat-file', '-e', `${head}^{commit}`]).ok,
+    (head): head is string =>
+      head !== null && !gitRun(ws, ['cat-file', '-e', `${head}^{commit}`]).ok,
   )
   if (missing !== undefined)
     throw new ToolError(
       'MARK_INCOMPARABLE',
-      `A mark's commit ${missing ?? '(none)'} is not in ${ws.root} (a mark of another checkout, or a pruned commit), so the paths changed between the marks cannot be listed; take a new mark in this checkout and compare against that.`,
+      `A mark's commit ${missing} is not in ${ws.root} (a mark of another checkout, or a pruned commit), so the paths changed between the marks cannot be listed; take a new mark in this checkout and compare against that.`,
       { head: missing },
     )
   const diff = diffChanges(ws, ['--no-renames', from.head ?? emptyTree, to.head ?? emptyTree])

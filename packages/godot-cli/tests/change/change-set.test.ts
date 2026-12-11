@@ -168,6 +168,37 @@ it('between two commits lists what the second changed, and between a commit and 
   ])
 })
 
+it('from the working tree back to HEAD, each change runs the other way', () => {
+  const r = fourKinds()
+  expect(
+    listed(changeSet(r.ws, { kind: 'between', from: 'worktree', to: 'HEAD' })).toSorted(),
+  ).toEqual(
+    [
+      'deleted added.txt',
+      'modified edit.txt',
+      'added gone.txt',
+      'renamed new.txt -> old.txt',
+    ].toSorted(),
+  )
+})
+
+it('the working tree beside itself has no change', () => {
+  const r = fourKinds()
+  expect(changeSet(r.ws, { kind: 'between', from: 'worktree', to: 'worktree' }).paths).toEqual([])
+})
+
+it('before the first commit, the uncommitted change and the change since a branch list from what HEAD lacks', () => {
+  const r = repo({ 'base.txt': 'base\n' })
+  r.git(['branch', 'other'])
+  r.git(['checkout', '-q', '--orphan', 'fresh'])
+  r.write('first.txt', 'first\n')
+  expect(listed(changeSet(r.ws, { kind: 'uncommitted' })).toSorted()).toEqual([
+    'added base.txt',
+    'added first.txt',
+  ])
+  expect(listed(changeSet(r.ws, { kind: 'since', ref: 'other' }))).toEqual(['added first.txt'])
+})
+
 it('the before side holds deleted and modified paths but not added or renamed-to ones', () => {
   const set = changeSet(fourKinds().ws, { kind: 'uncommitted' })
   expect(['gone.txt', 'edit.txt', 'old.txt', 'keep.txt'].every((p) => set.heldBefore(p))).toBe(true)

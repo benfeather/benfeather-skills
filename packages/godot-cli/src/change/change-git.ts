@@ -5,6 +5,8 @@ import { join, resolve } from 'node:path'
 
 import { cleanEnv, privatePath, ToolError, type Workspace } from '@benfeather-skills/engine-runtime'
 
+import { z } from 'zod'
+
 import { sourceOf } from '../game-tests/reference-graph.ts'
 import { entryOf, type EntryKind, type PathChange } from './path-change.ts'
 
@@ -172,21 +174,24 @@ function confirmedMoves(changes: readonly PathChange[]): PathChange[] {
   })
 }
 
+/** A `git diff --raw -z` record: its modes, then a rename's two paths or a status and a path. */
+const rawRecord =
+  /:(?<before>\d+) (?<after>\d+) \S+ \S+ (?:R\d*\0(?<from>[^\0]*)\0(?<to>[^\0]*)|(?<status>[A-Z])\d*\0(?<path>[^\0]*))\0/gu
+const modes = { before: z.string(), after: z.string() }
+const recordFields = z.union([
+  z.object({ ...modes, from: z.string(), to: z.string() }),
+  z.object({ ...modes, status: z.string(), path: z.string() }),
+])
+
 /** The path changes in `git diff --raw -z` output. */
 function rawChanges(output: string): PathChange[] {
-  const tokens = output.split('\0')
-  const changes: PathChange[] = []
-  for (let at = 0; at < tokens.length; at++) {
-    const meta = tokens[at] ?? ''
-    if (!meta.startsWith(':')) continue
-    const [before = '', after = '', , , status = ''] = meta.slice(1).split(' ')
-    const entry = entryOf(kindOf(before), kindOf(after))
-    const first = tokens[++at] ?? ''
-    if (status.startsWith('R'))
-      changes.push({ path: tokens[++at] ?? '', difference: 'renamed', from: first, entry })
-    else changes.push({ path: first, difference: differenceOf(status), entry })
-  }
-  return changes
+  return [...output.matchAll(rawRecord)].map(({ groups }): PathChange => {
+    const record = recordFields.parse(groups)
+    const entry = entryOf(kindOf(record.before), kindOf(record.after))
+    return 'from' in record
+      ? { path: record.to, difference: 'renamed', from: record.from, entry }
+      : { path: record.path, difference: differenceOf(record.status), entry }
+  })
 }
 
 /** The gitlinks the index holds whose folder holds no checkout, each with the commit it pins. */
@@ -195,7 +200,9 @@ export function unpopulatedGitlinks(ws: Workspace): ReadonlyMap<string, string> 
   for (const line of gitOut(ws, ['ls-files', '-s', '-z']).split('\0')) {
     if (!line.startsWith('160000 ')) continue
     const path = line.slice(line.indexOf('\t') + 1)
-    if (!existsSync(join(ws.root, path, '.git'))) pinned.set(path, line.split(' ')[1] ?? '')
+    // The line is `160000 <commit> <stage>\t<path>`.
+    if (!existsSync(join(ws.root, path, '.git')))
+      pinned.set(path, line.slice(7, line.indexOf(' ', 7)))
   }
   return pinned
 }
@@ -255,5 +262,5 @@ export function settled(changes: readonly PathChange[]): PathChange[] {
           },
     )
   }
-  return [...byPath.values()].toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+  return [...byPath.values()].toSorted((a, b) => Number(a.path > b.path) - Number(a.path < b.path))
 }

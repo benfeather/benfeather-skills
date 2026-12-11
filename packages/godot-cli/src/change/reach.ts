@@ -100,9 +100,10 @@ function goneReason(ws: Workspace, set: ChangeSet, change: PathChange): string |
     return from !== undefined && loadedBefore(ws, set, from)
       ? `${from} was moved to ${path}, and a run could load it`
       : undefined
-  const retyped = entry.before !== undefined && entry.after !== entry.before
+  const { before, after } = entry
+  const retyped = before !== undefined && after !== undefined && after !== before
   return retyped && loadedBefore(ws, set, path)
-    ? `${path} changed from a ${entry.before} to a ${entry.after ?? 'nothing'}`
+    ? `${path} changed from a ${before} to a ${after}`
     : undefined
 }
 

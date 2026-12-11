@@ -1,14 +1,17 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { git } from '@benfeather-skills/engine-runtime'
 import { expect, it, vi } from 'vitest'
 
-import { reachOf, type Reach } from '../../src/change/reach.ts'
+import type { ChangeSet } from '../../src/change/change-set.ts'
+import { mark } from '../../src/change/mark.ts'
+import { listed, reachOf, reachOfFiles, type Reach } from '../../src/change/reach.ts'
 import { useFixtures } from '../support/fixtures.ts'
 import { editing, godotProject, setOf, type Edit, type Fixture } from './project.ts'
 
-const edit = editing(useFixtures())
+const make = useFixtures()
+const edit = editing(make)
 
 /** The reach of the fixture's uncommitted change after `change`. */
 function reachAfter(change: Edit, files = godotProject): Reach {
@@ -214,4 +217,42 @@ it('a moved imported file still reaches everything, as a path may load it', () =
     withArt(true),
   )
   expect(summary(moved)).toMatch(/^everything: art\/wall\.png.* was moved to art\/brick\.png/u)
+})
+
+it('paths in words name the first five and count the rest', () => {
+  expect(listed(['a', 'b', 'c', 'd', 'e', 'f', 'g'])).toBe('a, b, c, d, e and 2 more')
+  expect(listed(['a', 'b'])).toBe('a, b')
+})
+
+it('a script a run could load turned into a link reaches everything', () => {
+  const f = make(godotProject)
+  rmSync(join(f.ws.root, 'items/clock.gd'))
+  symlinkSync('torch.gd', join(f.ws.root, 'items/clock.gd'))
+  expect(summary(reachOf(f.ws, setOf(f)))).toBe(
+    'everything: items/clock.gd changed from a file to a link',
+  )
+})
+
+it('a script with no text before that declares a class now reaches everything', () => {
+  const f = make(godotProject)
+  const set: ChangeSet = {
+    source: { kind: 'uncommitted' },
+    paths: [
+      { path: 'items/clock.gd', difference: 'modified', entry: { before: 'file', after: 'file' } },
+    ],
+    merging: [],
+    said: 'the uncommitted change',
+    heldBefore: () => true,
+    text: (_path, side) => (side === 'before' ? undefined : 'class_name Clock\nextends Node\n'),
+  }
+  expect(summary(reachOfFiles(f.ws, set))).toMatch(/^everything: .*changes its class_name/u)
+})
+
+it('a deleted script a run could load, from a mark that kept only its digest, reaches everything', () => {
+  const f = make(godotProject)
+  f.write('items/clock.gd', 'class_name Clock\nextends Node3D\n')
+  const before = mark(f.ws)
+  rmSync(join(f.ws.root, 'items/clock.gd'))
+  const reach = reachOf(f.ws, setOf(f, { kind: 'between', from: before, to: 'worktree' }))
+  expect(summary(reach)).toBe('everything: items/clock.gd was deleted, and a run could load it')
 })

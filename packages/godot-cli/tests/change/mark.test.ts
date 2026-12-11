@@ -1,5 +1,5 @@
 // Marks of a checkout, and the change between two of them, on real repositories.
-import { chmodSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { folderOf, plainFolder, refusal, repo } from '@benfeather-skills/engine-runtime/testing'
@@ -46,6 +46,31 @@ it('a commit between two marks names what it changed, with the paths still uncom
   expect(paths(between(r.ws, before, mark(r.ws)))).toEqual(['game/a.gd', 'game/b.gd', 'game/c.gd'])
 })
 
+it('a mark from before the first commit compares with a later one either way', () => {
+  const r = repo({ 'game/a.gd': 'a\n' })
+  r.git(['checkout', '-q', '--orphan', 'fresh'])
+  // git can't diff a nested checkout against a HEAD with no commit; it is marked all the same.
+  Bun.spawnSync(['git', 'init', '--quiet', join(r.ws.root, 'vendor')])
+  const unborn = mark(r.ws)
+  expect(unborn.digests['vendor']).toMatch(/^submodule:/u)
+  rmSync(join(r.ws.root, 'vendor'), { recursive: true })
+  r.write('game/b.gd', 'b\n')
+  r.commit('First')
+  const born = mark(r.ws)
+  const listed = (set: ChangeSet) =>
+    set.paths.map((change) => `${change.difference} ${change.path}`)
+  expect(listed(between(r.ws, unborn, born))).toContain('added game/b.gd')
+  expect(listed(between(r.ws, born, unborn))).toContain('deleted game/b.gd')
+})
+
+it('a deletion a commit between the marks made final is no change between them', () => {
+  const r = repo({ 'game/a.gd': 'a\n', 'game/gone.gd': 'gone\n' })
+  r.remove('game/gone.gd')
+  const before = mark(r.ws)
+  r.commit('Gone')
+  expect(paths(between(r.ws, before, mark(r.ws)))).toEqual([])
+})
+
 it('equal marks give an empty set that says so', () => {
   const r = repo()
   r.write('README.md', 'dirty\n')
@@ -74,6 +99,15 @@ it('an untracked link into an ignored folder is listed when its target is edited
   expect(set.paths).toEqual([
     { path: 'game-link.gd', difference: 'modified', entry: { before: 'link', after: 'link' } },
   ])
+})
+
+it('a link to a folder is listed when a file deep in the folder changes', () => {
+  const r = repo({ '.gitignore': 'shared/\n' })
+  r.write('shared/art/deep/rock.png', 'one')
+  symlinkSync('shared/art', join(r.ws.root, 'art'))
+  const before = mark(r.ws)
+  r.write('shared/art/deep/rock.png', 'two, longer')
+  expect(paths(between(r.ws, before, mark(r.ws)))).toEqual(['art'])
 })
 
 it('a tracked link is listed when its target outside git changes too', () => {
