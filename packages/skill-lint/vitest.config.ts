@@ -11,6 +11,7 @@ export default defineConfig({
       include: ['src/**/*.ts'],
       exclude: ['src/cli.ts'],
       reporter: ['text-summary', 'json'],
+      reportOnFailure: true,
       reportsDirectory: './.tmp/coverage',
       thresholds: { branches: 100, functions: 100, lines: 100, statements: 100 },
     },
