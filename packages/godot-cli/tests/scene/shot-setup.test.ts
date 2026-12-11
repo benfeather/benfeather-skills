@@ -129,8 +129,8 @@ async function shoot(
 }
 
 inNamespace('scene shot takes a setup from anywhere in the project, or the job store', async () => {
-  for (const setup of ['setup.gd', '.tmp/godot-cli/scratch/setup.gd']) {
-    const result = await shoot({ setup })
+  for (const script of ['setup.gd', '.tmp/godot-cli/scratch/setup.gd']) {
+    const result = await shoot({ setup: script })
     expect(result.error).toBeNull()
   }
 })

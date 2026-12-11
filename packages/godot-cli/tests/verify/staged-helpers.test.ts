@@ -18,6 +18,7 @@ it('a git call that fails silently says git said nothing', () => {
 
 it('what a staged run throws that is no Error passes out as it is', async () => {
   await expect(
+    // oxlint-disable-next-line typescript/prefer-promise-reject-errors -- the case under test: a rejection that is no Error
     rehomeStagedOutcome('/tree', '/root', () => Promise.reject(new Map([['at', '/tree']]))),
   ).rejects.toEqual(new Map([['at', '/tree']]))
 })

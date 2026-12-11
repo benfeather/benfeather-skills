@@ -63,7 +63,9 @@ function childSummary(
     .toSorted((a, b) => Number(b.child.active) - Number(a.child.active) || b.changed - a.changed)
     .slice(0, SHOWN_CHILDREN)
     .map(({ child }) =>
-      child.command === undefined ? child : { ...child, command: shortCommand([...child.command]) },
+      child.command === undefined
+        ? child
+        : Object.assign(child, { command: shortCommand([...child.command]) }),
     )
   return {
     count: children.length,

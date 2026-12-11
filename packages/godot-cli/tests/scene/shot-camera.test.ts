@@ -43,7 +43,7 @@ async function cameras(): Promise<ReadonlyMap<string, Camera>> {
   expect(result.error).toBeNull()
   const { lines } = result.data as { lines: string[] }
   const parsed = lines.map((line) => JSON.parse(line.slice('CAMERA '.length)) as Camera)
-  return new Map(parsed.map((camera) => [camera.name, camera]))
+  return new Map(parsed.map((seen) => [seen.name, seen]))
 }
 
 /**

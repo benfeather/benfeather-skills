@@ -351,8 +351,8 @@ async function waitInLine(
     if (Date.now() >= deadline) throw refusal(owner, directory, current, { waitMs, inClaim })
     if (waitMs > 5000 && current && announced !== current.token)
       announced = announce(command, deadline, { owner: current, directory, meanwhile })
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, 50)
+    await new Promise<void>((wake) => {
+      setTimeout(wake, 50)
     })
   }
 }

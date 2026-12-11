@@ -70,7 +70,9 @@ function loadError(text: string, test: string): string | undefined {
   const at = `res://${test}:`
   const lines = text.split('\n')
   return lines
-    .find((line, i) => line.trim().startsWith('SCRIPT ERROR') && lines[i + 1]?.includes(at))
+    .find(
+      (line, i) => line.trim().startsWith('SCRIPT ERROR') && lines[i + 1]?.includes(at) === true,
+    )
     ?.trim()
 }
 

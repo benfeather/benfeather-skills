@@ -256,7 +256,9 @@ export function scenarioText(data: unknown): string {
     ...(importCache
       ? [`imported the stale import cache first (${describeStale(importCache)})`]
       : []),
-    ...runs.flatMap((r) => [passLine(r, selected?.why[r.name]), ...shotLines(r), ...videoLines(r)]),
+    ...runs.flatMap((r) =>
+      [passLine(r, selected?.why[r.name])].concat(shotLines(r), videoLines(r)),
+    ),
   ].join('\n')
 }
 

@@ -72,7 +72,15 @@ it('a private display whose log no longer names it, or is gone, is replaced', as
     defined(managedProcesses(workspace(wt)).find((p) => p.name === 'editor-display'))
   const start = await inProcess(wt, 'editor start', { timeout: 20 }, f.env())
   expect(start.error).toBeNull()
-  for (const spoil of [(log: string) => writeFileSync(log, ''), (log: string) => rmSync(log)]) {
+  const spoils = [
+    (log: string) => {
+      writeFileSync(log, '')
+    },
+    (log: string) => {
+      rmSync(log)
+    },
+  ]
+  for (const spoil of spoils) {
     const old = display()
     spoil(old.log)
     const restarted = await inProcess(wt, 'editor restart', { timeout: 20, grace: 5 }, f.env())

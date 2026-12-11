@@ -12,8 +12,14 @@ import { checksJudge } from '../../../src/extensions/merge/merge-judge.ts'
  */
 async function failed(error: ToolError) {
   const judge = checksJudge()
-  await judge.judged('gate', () => Promise.resolve(1))
-  return judge.judged('tests', () => Promise.reject(error)).catch((thrown: unknown) => thrown)
+  await judge.judged('gate', async () => 1)
+  try {
+    return await judge.judged('tests', async () => {
+      throw error
+    })
+  } catch (thrown) {
+    return thrown
+  }
 }
 
 it("a failed check's details that are no object are kept under details, beside the verdict", async () => {

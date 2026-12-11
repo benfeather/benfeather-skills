@@ -160,7 +160,7 @@ export function capWatch(
   return {
     deadline: () => {
       runEnd ??= Date.now() + limit * 1000
-      state = lines().reduce<Following>((state, line) => follow(state, line), state)
+      state = lines().reduce<Following>((followed, line) => follow(followed, line), state)
       const now = state.running
       if (now === undefined) {
         current = undefined

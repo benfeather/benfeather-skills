@@ -40,9 +40,9 @@ function fakeRelay(command: readonly string[]): ProcessResult {
   if (end === 'unexplained') writeFileSync(report, JSON.stringify({ ok: false, results: [] }))
   if (end === 'garbled' || end === 'unexplained') return { ...result, exitCode: 0 }
   if (end === 'over-memory') throw new ToolError('MEMORY_LIMIT', 'The relay used too much memory.')
-  // oxlint-disable-next-line typescript/only-throw-error -- what a caller that throws a bare value leaves
+  // oxlint-disable-next-line typescript/only-throw-error, eslint/no-throw-literal -- what a caller that throws a bare value leaves
   if (end === 'stopped by hand') throw 'stopped by hand'
-  // oxlint-disable-next-line typescript/only-throw-error -- what a caller that throws a bare value leaves
+  // oxlint-disable-next-line typescript/only-throw-error, eslint/no-throw-literal -- what a caller that throws a bare value leaves
   if (end === 'stopped') throw { stopped: true }
   throw new DOMException('This operation was aborted', 'AbortError')
 }

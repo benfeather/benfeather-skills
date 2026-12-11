@@ -312,8 +312,11 @@ it('a deleted script every run reached before (by a bare res://) affects every c
   const page = await execute('scenario affected', { changed: true }, f.ws.root)
   expect(page.data).toMatchObject({ names: '', noScenario: ['notes.md'] })
   expect((page.data as { note: string }).note).toMatch(/Godot loads none of: notes\.md/u)
-  const none = await execute('scenario run', { changed: true }, f.ws.root)
-  expect(none).toMatchObject({ ok: true, data: { runs: [], verdict: { outcome: 'nothing ran' } } })
+  const nothingRan = await execute('scenario run', { changed: true }, f.ws.root)
+  expect(nothingRan).toMatchObject({
+    ok: true,
+    data: { runs: [], verdict: { outcome: 'nothing ran' } },
+  })
 })
 
 it('a manifest new since HEAD names every recipe in it', async () => {

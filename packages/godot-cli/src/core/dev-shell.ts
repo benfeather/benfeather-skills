@@ -87,8 +87,8 @@ async function nixEnvironment(
   return Object.fromEntries(
     output
       .split('\0')
-      .filter((entry) => entry !== '')
-      .map((entry) => envEntry(entry)),
+      .filter((pair) => pair !== '')
+      .map((pair) => envEntry(pair)),
   )
 }
 

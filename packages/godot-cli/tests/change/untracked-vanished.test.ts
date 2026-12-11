@@ -1,7 +1,5 @@
 // An untracked file deleted between git listing it and the listing's stat is left out, rather than
 // failing the change set: a build or an editor may remove its scratch files at any moment.
-import * as fs from 'node:fs'
-
 import { repo } from '@benfeather-skills/engine-runtime/testing'
 import { expect, it, vi } from 'vitest'
 
@@ -9,10 +7,10 @@ import { untrackedChanges } from '../../src/change/change-git.ts'
 
 vi.mock(import('node:fs'), async (original) => {
   const actual = await original()
-  const lstatSync = ((path: fs.PathLike, options?: fs.StatSyncOptions) =>
-    String(path).endsWith('vanishing.txt')
-      ? undefined
-      : actual.lstatSync(path, options)) as typeof actual.lstatSync
+  const lstatSync = new Proxy(actual.lstatSync, {
+    apply: (target, self, args: unknown[]): unknown =>
+      String(args[0]).endsWith('vanishing.txt') ? undefined : Reflect.apply(target, self, args),
+  })
   return { ...actual, lstatSync }
 })
 

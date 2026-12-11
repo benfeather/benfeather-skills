@@ -65,7 +65,7 @@ function sweepText(data: unknown): string {
   const { verdict, shards } = sweepData.parse(data)
   return [
     verdict.line,
-    ...shards.flatMap((shard) => [`log: ${shard.log ?? 'none'}`, ...(shard.summaries ?? [])]),
+    ...shards.flatMap((shard) => [`log: ${shard.log ?? 'none'}`].concat(shard.summaries ?? [])),
   ].join('\n')
 }
 

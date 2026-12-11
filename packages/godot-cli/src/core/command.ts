@@ -11,9 +11,10 @@ export { parseArguments } from './arguments.ts'
 
 // One field's entry in its command's usage, under the name the usage shows it by.
 function fieldArg(op: Operation, name: string, field: Field): [string, ArgsDef[string]] {
-  const description = field.description ?? fieldType(field) ?? 'JSON'
+  const said = field.description ?? fieldType(field) ?? 'JSON'
   // forward is no flag but the words after --, so its usage shows it there.
-  if (name === 'forward') return ['-- args', { type: 'positional', required: false, description }]
+  if (name === 'forward')
+    return ['-- args', { type: 'positional', required: false, description: said }]
   // A positional is also its own flag (image diff --a x.png y.png), which its usage says.
   if (op.positional.includes(name))
     return [
@@ -21,11 +22,11 @@ function fieldArg(op: Operation, name: string, field: Field): [string, ArgsDef[s
       {
         type: 'positional',
         required: false,
-        description: `${description} Also given as --${flag(name)}.`,
+        description: `${said} Also given as --${flag(name)}.`,
       },
     ]
   const type = fieldType(field) === 'boolean' ? 'boolean' : 'string'
-  return [flag(name), { type, required: false, description }]
+  return [flag(name), { type, required: false, description: said }]
 }
 
 function commandArgs(op: Operation): ArgsDef {

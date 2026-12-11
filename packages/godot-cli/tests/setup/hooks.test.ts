@@ -4,6 +4,7 @@ import { join } from 'node:path'
 
 import { git, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { execute } from '../../src/core/operations.ts'
 import {
@@ -129,9 +130,14 @@ function editorRepo(sides = false) {
   return sides ? { main: f.ws.root, worktree } : f.ws.root
 }
 
+/** A bash hook's reply: a decision and its reason, or none. */
+const bashReply = z
+  .object({ decision: z.string().optional(), reason: z.string().optional() })
+  .nullable()
+
 async function bashHook(root: string, half: 'bash-before' | 'bash-after', command: string) {
   const input = { cwd: root, tool_use_id: 'toolu_1', tool_input: { command } }
-  return (await hook(half, input)) as { decision?: string; reason?: string } | null
+  return bashReply.parse(await hook(half, input))
 }
 
 let edits = 0

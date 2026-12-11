@@ -128,7 +128,10 @@ async function writeTiles(
  * @param input - What to crop, and where to write it.
  * @returns The output, how many images it holds in how many columns, and each tile's box.
  */
-export async function crop(ctx: Context, input: CropInput) {
+export async function crop(
+  ctx: Context,
+  input: CropInput,
+): Promise<{ output: string; images: number; columns: number; boxes: string[] }> {
   const { output } = input
   const { tiles, boxes } = await writeTiles(ctx, input)
   const columns = input.columns ?? Math.ceil(Math.sqrt(tiles.length))

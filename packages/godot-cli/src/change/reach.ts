@@ -92,13 +92,13 @@ function filesBeside(ws: Workspace, folder: string): string[] {
  */
 function ignoreReason(ws: Workspace, set: ChangeSet, change: PathChange): string | undefined {
   const { path, difference, from } = change
-  const shown = difference === 'deleted' ? path : from
+  const named = difference === 'deleted' ? path : from
   if (
-    shown !== undefined &&
-    basename(shown) === '.gdignore' &&
-    filesBeside(ws, dirname(shown)).length > 0
+    named !== undefined &&
+    basename(named) === '.gdignore' &&
+    filesBeside(ws, dirname(named)).length > 0
   )
-    return `${shown} is gone, showing its folder's files to Godot`
+    return `${named} is gone, showing its folder's files to Godot`
   if (difference === 'modified' || difference === 'deleted' || basename(path) !== '.gdignore')
     return undefined
   const fresh = new Set(

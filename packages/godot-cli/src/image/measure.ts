@@ -257,8 +257,8 @@ export function heatmap(images: Readonly<{ a: Raster; b: Raster }>, boxes: reado
     const red = Math.min(1, step / 64)
     const yellow = Math.max(0, (step - 64) / 191)
     data.set(
-      [base + (255 - base) * red, base * (1 - red) + 255 * yellow, base * (1 - red)].map((level) =>
-        Math.round(level),
+      [base + (255 - base) * red, base * (1 - red) + 255 * yellow, base * (1 - red)].map(
+        (channel) => Math.round(channel),
       ),
       at,
     )

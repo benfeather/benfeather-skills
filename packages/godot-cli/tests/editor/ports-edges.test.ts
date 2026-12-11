@@ -37,7 +37,9 @@ it('a set whose port something listens on is passed over for the next', async ()
   const seeded =
     6600 + (createHash('sha256').update(ctx.ws.root).digest().readUInt32BE(0) % 100) * 3
   const server = createServer()
-  await new Promise<void>((resolve) => server.listen({ port: seeded, host: '127.0.0.1' }, resolve))
+  await new Promise<void>((resolve) => {
+    server.listen({ port: seeded, host: '127.0.0.1' }, resolve)
+  })
   try {
     const { ports } = await withEditorPorts(ctx, me)
     expect(ports.debug).not.toBe(seeded)

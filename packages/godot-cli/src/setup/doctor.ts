@@ -44,11 +44,11 @@ export async function doctor(ctx: Context, platform: NodeJS.Platform): Promise<u
     mcpExtension: extensionHealth(ctx.ws),
     jobs: listJobs(ctx.ws)
       .filter((job) => unsettled(job))
-      .map((job) => ({
-        id: job.id,
-        operation: job.operation,
-        ...(job.waiting ? { waiting: job.waiting } : {}),
-      })),
+      .map((job) =>
+        job.waiting
+          ? { id: job.id, operation: job.operation, waiting: job.waiting }
+          : { id: job.id, operation: job.operation },
+      ),
     slots: poolReport(ctx.ws, godotPool(ctx.ws)),
     gpu: poolReport(ctx.ws, gpuPool()),
     gpuDriverProblem: driverProblem ?? null,

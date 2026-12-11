@@ -268,7 +268,7 @@ it('a mixed play measures its drawn host and its headless clients apart, past an
   expect(mixedPeaks({ render: drawn.render }, peaks)).toBeUndefined()
   // The run's memory names the headless clients' peak beside the host's.
   const gb = 2 ** 30
-  const big = peaks.map((peak) => ({ ...peak, peakBytes: peak.peakBytes * gb }))
+  const big = peaks.map(({ command, peakBytes }) => ({ command, peakBytes: peakBytes * gb }))
   const usage = {
     peakMemoryBytes: 16 * gb,
     peakProcessBytes: 9 * gb,

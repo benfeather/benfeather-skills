@@ -238,8 +238,8 @@ export function jobLine(result: Result): string {
 export function passedJob(result: Result, root: string): string {
   const log =
     isPlain(result.data) && typeof result.data['log'] === 'string' ? result.data['log'] : ''
-  const lines = [jobLine(result), log === '' ? '' : `log: ${log}`].filter((line) => line !== '')
-  return relativize(lines.join('\n'), root)
+  const parts = [jobLine(result), log === '' ? '' : `log: ${log}`].filter((part) => part !== '')
+  return relativize(parts.join('\n'), root)
 }
 
 /**

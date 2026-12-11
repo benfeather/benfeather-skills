@@ -96,8 +96,7 @@ export const timeoutField = (seconds: number): z.ZodDefault<z.ZodCoercedNumber> 
  */
 export function scenePath(ctx: Context, given: string): string {
   const full = localPath(ctx.ws, given, true)
-  const relative = full.slice(ctx.ws.root.length + 1)
-  return `res://${relative}`
+  return `res://${full.slice(ctx.ws.root.length + 1)}`
 }
 
 /**

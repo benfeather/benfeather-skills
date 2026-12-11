@@ -15,12 +15,14 @@ import { useFixtures } from '../support/fixtures.ts'
 
 vi.mock(import('@benfeather-skills/engine-runtime'), async (original) => ({
   ...(await original()),
-  alive: vi.fn(() => true),
+  alive: vi.fn<() => boolean>(() => true),
 }))
 
 vi.mock(import('../../src/mcp/mcp.ts'), async (original) => ({
   ...(await original()),
-  godotCall: vi.fn(() => Promise.reject(new ToolError('AUTH_FAILED', 'auth timeout'))),
+  godotCall: vi.fn<() => Promise<never>>(() =>
+    Promise.reject(new ToolError('AUTH_FAILED', 'auth timeout')),
+  ),
 }))
 
 const fixture = useFixtures()

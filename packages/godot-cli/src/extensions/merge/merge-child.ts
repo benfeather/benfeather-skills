@@ -148,14 +148,14 @@ export async function runChild<T>(ctx: Context, call: ChildCall<T>): Promise<Chi
 
 /**
  * The failure of a run that reported its own error.
- * @param run - The run.
+ * @param child - The run.
  * @param step - The step.
  * @param error - The error.
  * @returns The failure of a run that reported its own error.
  */
-function reportedFailure(run: ChildRun<unknown>, step: ChildStep, error: ChildError): ToolError {
+function reportedFailure(child: ChildRun<unknown>, step: ChildStep, error: ChildError): ToolError {
   const where = `${step.branch} in ${step.worktree}`
-  const base = { worktree: step.worktree, log: run.log, details: error.details }
+  const base = { worktree: step.worktree, log: child.log, details: error.details }
   if (busyCodes.has(error.code))
     return new ToolError(
       error.code,
@@ -174,14 +174,14 @@ function reportedFailure(run: ChildRun<unknown>, step: ChildStep, error: ChildEr
   return new ToolError(
     step.ownCode ? error.code : step.code,
     `${step.what} failed on ${where}: ${error.message} Fix it there, commit, then run merge check ${step.branch} again.`,
-    { ...base, state: step.state, code: error.code, output: run.output },
+    { ...base, state: step.state, code: error.code, output: child.output },
   )
 }
 
 /**
  * The pass of a run that passed.
  *
- * @param run - The run.
+ * @param child - The run.
  * @param step - The step.
  * @returns The pass of a run that passed.
  * @throws ToolError for any other: PROCESS_TIMEOUT or PROCESS_KILLED (retryable, state gate-busy)
@@ -191,9 +191,9 @@ function reportedFailure(run: ChildRun<unknown>, step: ChildStep, error: ChildEr
  *   unless the step keeps the run's; the step's code for one that failed and reported none;
  *   CHILD_RESULT_MISSING for a pass without the data the step needs.
  */
-export function childPass<T>(run: ChildRun<T>, step: ChildStep): Passed<T> {
+export function childPass<T>(child: ChildRun<T>, step: ChildStep): Passed<T> {
   const where = `${step.branch} in ${step.worktree}`
-  const base = { worktree: step.worktree, log: run.log, output: run.output }
+  const base = { worktree: step.worktree, log: child.log, output: child.output }
   const noVerdict = (code: string, how: string) =>
     new ToolError(
       code,
@@ -201,20 +201,21 @@ export function childPass<T>(run: ChildRun<T>, step: ChildStep): Passed<T> {
       { ...base, state: 'gate-busy' },
       { retryable: true },
     )
-  if (run.timedOut) throw noVerdict('PROCESS_TIMEOUT', `ran past merge's ${timeoutSeconds} s wait`)
-  if (run.result?.ok === false) throw reportedFailure(run, step, run.result.error)
-  if (run.signal !== null) throw noVerdict('PROCESS_KILLED', `was ended by ${run.signal}`)
-  if (run.exitCode !== 0)
+  if (child.timedOut)
+    throw noVerdict('PROCESS_TIMEOUT', `ran past merge's ${timeoutSeconds} s wait`)
+  if (child.result?.ok === false) throw reportedFailure(child, step, child.result.error)
+  if (child.signal !== null) throw noVerdict('PROCESS_KILLED', `was ended by ${child.signal}`)
+  if (child.exitCode !== 0)
     throw new ToolError(
       step.code,
       `${step.what} failed on ${where}. Fix it there, commit, then run merge check ${step.branch} again.`,
       { ...base, state: step.state },
     )
-  if (run.result === null)
+  if (child.result === null)
     throw new ToolError(
       'CHILD_RESULT_MISSING',
       `${step.what} exited 0 on ${where} without the result merge reads its verdict from.`,
       base,
     )
-  return run.result
+  return child.result
 }

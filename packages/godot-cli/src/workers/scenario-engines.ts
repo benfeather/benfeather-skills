@@ -55,7 +55,7 @@ export function scenarioEngines(
   })
   return engines.map((engine, index) =>
     copyRender(work, present(roles[index], `copy ${index + 1}'s role`)) === 'software'
-      ? { ...engine, slots: softwareCopySlots }
+      ? Object.assign(engine, { slots: softwareCopySlots })
       : engine,
   )
 }

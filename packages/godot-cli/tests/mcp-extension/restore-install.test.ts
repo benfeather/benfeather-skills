@@ -20,10 +20,16 @@ const failed = new ToolError('EXTENSION_INSTALL_FAILED', 'The install failed.', 
  * @param failure - The failure.
  * @returns What the rollback throws.
  */
-const rollback = (
+async function rollback(
   changes: Parameters<typeof restoreExtensionInstall>[0],
   failure: unknown = failed,
-) => restoreExtensionInstall(changes, failure).catch((error: unknown) => error)
+): Promise<unknown> {
+  try {
+    return await restoreExtensionInstall(changes, failure)
+  } catch (error) {
+    return error
+  }
+}
 
 it('a partial write that never began, or of a new script, is undone; a script changed since stays', async () => {
   const dir = fixture({}).ws.root

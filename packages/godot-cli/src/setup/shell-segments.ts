@@ -25,7 +25,7 @@ const unquote = (word: string): string =>
   word.replaceAll(
     /\\(.)|'([^']*)'?|"((?:[^"\\]|\\.)*)"?/gsu,
     // The pattern matches one of the three, so double is given whenever the others aren't.
-    (_, escaped?: string, single?: string, double = '') =>
+    (_: string, escaped?: string, single?: string, double: string = '') =>
       escaped ?? single ?? double.replaceAll(/\\(.)/gsu, '$1'),
   )
 

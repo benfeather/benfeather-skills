@@ -39,10 +39,10 @@ function blob(worktree: string, tree: string, path: string): string {
  */
 function stray(worktree: string, tree: string, path: string): string | undefined {
   const committed = blob(worktree, tree, path)
-  const present = existsSync(join(worktree, path))
+  const onDisk = existsSync(join(worktree, path))
   if (committed === '')
-    return present ? `${path} (not in the commit: ignored or untracked)` : undefined
-  if (!present) return `${path} (in the commit, missing from disk)`
+    return onDisk ? `${path} (not in the commit: ignored or untracked)` : undefined
+  if (!onDisk) return `${path} (in the commit, missing from disk)`
   return git(worktree, ['hash-object', '--', path]) === committed
     ? undefined
     : `${path} (differs from the commit's)`

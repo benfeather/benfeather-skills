@@ -144,13 +144,13 @@ export function videoMarks(log: string, fps: number): Mark[] {
 
 /**
  * The moments a sheet shows, in order: one each 1/rate s from 0, labelled by time, and each mark.
- * @param duration - The duration.
+ * @param seconds - How long the video runs, in seconds.
  * @param rate - The rate.
  * @param marks - The marks.
  * @returns The moments a sheet shows, in order.
  */
-export function sheetMoments(duration: number, rate: number, marks: readonly Mark[]): Mark[] {
-  const steady = Array.from({ length: Math.ceil(duration * rate) }, (_, i) => ({
+export function sheetMoments(seconds: number, rate: number, marks: readonly Mark[]): Mark[] {
+  const steady = Array.from({ length: Math.ceil(seconds * rate) }, (_, i) => ({
     at: i / rate,
     label: `${(i / rate).toFixed(1)} s`,
   }))

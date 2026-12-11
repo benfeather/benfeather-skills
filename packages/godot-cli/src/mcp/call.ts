@@ -40,10 +40,11 @@ define({
   handler: async (ctx, input) => {
     const catalog = await godotCatalog(ctx.ws.root)
     checkCalls(
-      catalog.tools.map((tool) => ({
-        ...z.toJSONSchema(z.object(tool.inputSchema), { io: 'input' }),
-        name: tool.name,
-      })),
+      catalog.tools.map((tool) =>
+        Object.assign(z.toJSONSchema(z.object(tool.inputSchema), { io: 'input' }), {
+          name: tool.name,
+        }),
+      ),
       input.calls,
     )
     const routed = extensionRoutes(input.calls, (path) =>

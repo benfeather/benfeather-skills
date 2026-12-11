@@ -12,10 +12,10 @@ import { fakes } from '../support/fakes.ts'
 import { poll } from '../support/fixtures.ts'
 
 // The auth retry waits 3 s between tries; these tests don't.
-vi.mock(import('node:timers/promises'), async (original) => ({
-  ...(await original()),
-  setTimeout: vi.fn(() => Promise.resolve()) as never,
-}))
+vi.mock(import('node:timers/promises'), async (original) => {
+  const actual = await original()
+  return { ...actual, setTimeout: (_delay, value, options) => actual.setTimeout(0, value, options) }
+})
 
 const cleanup: (() => void)[] = []
 afterEach(() => {

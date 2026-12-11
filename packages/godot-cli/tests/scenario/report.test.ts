@@ -160,9 +160,9 @@ it('a pass prints its tally line, then each run and its copies; the tally reads 
   expect(verdictLine({ ok: true, data: pass, error: null })).toContain('smoke #2')
   const error = failure([{ ...run, ok: false, error: 'boom' }])
   const { code, message, details } = error
-  const failed = { ok: false, data: null, error: { code, message, details, retryable: false } }
-  expect(verdictLine(failed)).toMatch(/^0 of 1 scenario runs passed; FAIL smoke #2/u)
-  expect(verdictLine({ ...failed, error: { ...failed.error, details: null } })).toBeNull()
+  const reported = { ok: false, data: null, error: { code, message, details, retryable: false } }
+  expect(verdictLine(reported)).toMatch(/^0 of 1 scenario runs passed; FAIL smoke #2/u)
+  expect(verdictLine({ ...reported, error: { ...reported.error, details: null } })).toBeNull()
 })
 
 it('a failed copy says why: no check ran, failures, a timeout, an exit code or no tally', () => {

@@ -70,7 +70,9 @@ export function extensionStanding(root: string, bundle = shippedBundle): Extensi
     inspectScript(root, bundle, join(dirname(extensionPath), name)),
   )
   const relation = relationOf(inspected)
-  const scripts = inspected.map((script) => ({ ...script, found: stateOf(script.match, relation) }))
+  const scripts = inspected.map((script) =>
+    Object.assign(script, { found: stateOf(script.match, relation) }),
+  )
   return { scripts, relation, names: new Set(names) }
 }
 

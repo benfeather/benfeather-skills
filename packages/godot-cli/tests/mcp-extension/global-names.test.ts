@@ -169,7 +169,7 @@ withGodot(
 it('every type name the bundle and helpers declare carries the GodotCli prefix', () => {
   const declaration = /^\s*(?:class|const|enum)\s+([A-Z]\w*[a-z]\w*)\b/gmu
   const names = [scripts(extension), scripts(gd)]
-    .flatMap((files) => Object.values(files))
+    .flatMap((found) => Object.values(found))
     .flatMap((text) => [...text.matchAll(declaration)].map((match) => match[1]))
   expect(names.length).toBeGreaterThan(0)
   expect(names.filter((name) => name?.startsWith('GodotCli') !== true)).toEqual([])

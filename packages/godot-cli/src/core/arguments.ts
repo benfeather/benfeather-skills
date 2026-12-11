@@ -27,7 +27,9 @@ export function fields(op: Operation): Fields {
   return (z.toJSONSchema(op.schema, { io: 'input' }) as { properties: Fields }).properties
 }
 const fieldTypes = (field: Field): readonly string[] =>
-  field.type === undefined ? (field.anyOf ?? []).flatMap(fieldTypes) : [field.type].flat()
+  field.type === undefined
+    ? (field.anyOf ?? []).flatMap((option) => fieldTypes(option))
+    : [field.type].flat()
 
 /**
  * A field's type, other than null: the first its type list or its union of schemas names.
@@ -54,15 +56,9 @@ function json(name: string, value: string, takes: string): unknown {
   }
 }
 function convert(name: string, field: Field, value: string): unknown {
-  switch (fieldType(field)) {
-    case 'number':
-    case 'integer':
-      return Number(value)
-    case 'object':
-      return json(name, value, 'an object')
-    default:
-      return value
-  }
+  const type = fieldType(field)
+  if (type === 'number' || type === 'integer') return Number(value)
+  return type === 'object' ? json(name, value, 'an object') : value
 }
 
 // The items one value of an array field adds: itself, or for an array of objects (mcp call's
@@ -141,7 +137,7 @@ function unknownOption(op: Operation, message: string, options: ParserOptions): 
   const near = Object.keys(options)
     .map((name) => `--${name}`)
     .filter(
-      (flag) => option.startsWith('--') && (flag.startsWith(option) || option.startsWith(flag)),
+      (known) => option.startsWith('--') && (known.startsWith(option) || option.startsWith(known)),
     )
   return near.length === 0
     ? `Unknown option '${option}' for ${op.name}: it takes no such flag. Run godot-cli ${op.name} --help for the flags it takes.`

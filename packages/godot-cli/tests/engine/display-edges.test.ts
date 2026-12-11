@@ -39,9 +39,9 @@ it('a display server that names no display within its wait fails the run', async
   const env = standIn('#!/bin/sh\nexec sleep 30\n')
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   const run = withDisplay({ render: 'software', env, signal: new AbortController().signal }, played)
-  const failed = expect(run).rejects.toMatchObject({ code: 'DISPLAY_TIMEOUT' })
+  const outcome = Promise.allSettled([run])
   await vi.advanceTimersByTimeAsync(10_000)
-  await failed
+  expect(await outcome).toMatchObject([{ status: 'rejected', reason: { code: 'DISPLAY_TIMEOUT' } }])
 })
 
 it('a display server that cannot start fails the run as unavailable', async () => {

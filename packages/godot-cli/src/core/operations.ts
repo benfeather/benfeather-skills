@@ -167,7 +167,8 @@ export function define<S extends z.ZodRawShape, R>(options: Definition<S, R>): v
     needs: options.needs ?? {},
     readsMarkdown: options.readsMarkdown ?? true,
     inspectOnly: (input) => options.inspectOnly?.(options.schema.parse(input)) ?? false,
-    handler: async (context, input) => await options.handler(context, options.schema.parse(input)),
+    handler: (context, input) =>
+      Promise.try(() => options.handler(context, options.schema.parse(input))),
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a result's data is the data its handler returned
     ...(text ? { text: (data: unknown) => text(data as R) } : {}),
   })

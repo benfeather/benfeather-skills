@@ -52,7 +52,7 @@ const tests: Targets<string> = {
 
 const checkFiles = perReach(({ ctx, reach }) => {
   const found = affectedByReach(ctx, reach)
-  return new Map(found.scenarios.map(({ name, files }) => [name, new Set(files)]))
+  return new Map(found.scenarios.map(({ name, files: read }) => [name, new Set(read)]))
 })
 
 /**

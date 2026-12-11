@@ -20,9 +20,11 @@ it("a result that isn't an engine run's is shown as it is", () => {
 it('a run without a log fails naming no log, and one full of errors says it shows only the first', () => {
   const result = { command: ['godot'], exitCode: 1, output: '', timedOut: false, log: null }
   const run = { result, allowErrors: false, note: '' }
-  expect(() => requireEngineRun({ ...run, text: '' })).toThrow(
-    expect.objectContaining({ code: 'PROCESS_FAILED', message: 'Godot exited 1.' }),
-  )
+  expect(() => {
+    requireEngineRun({ ...run, text: '' })
+  }).toThrow(expect.objectContaining({ code: 'PROCESS_FAILED', message: 'Godot exited 1.' }))
   const text = Array.from({ length: 20 }, (_, i) => `ERROR: broken ${i}`).join('\n')
-  expect(() => requireEngineRun({ ...run, text })).toThrow(/logged at least 12 errors/u)
+  expect(() => {
+    requireEngineRun({ ...run, text })
+  }).toThrow(/logged at least 12 errors/u)
 })

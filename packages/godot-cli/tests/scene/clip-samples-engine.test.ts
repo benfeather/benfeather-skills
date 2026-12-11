@@ -51,7 +51,7 @@ function posed(poses: BonePoses | undefined) {
  * @returns The mean pose of a bone sampled through a clip.
  */
 function meanOf(byClip: ReadonlyMap<string, BonePoses>, clip: string, bone: string) {
-  const found = posed(byClip.get(clip)).bones.find((sampled) => sampled.bone === bone)
+  const found = posed(byClip.get(clip)).bones.find((entry) => entry.bone === bone)
   if (found === undefined) throw new Error(`${bone} was not sampled in ${clip}`)
   return found.mean
 }

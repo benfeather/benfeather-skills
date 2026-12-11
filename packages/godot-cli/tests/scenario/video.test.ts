@@ -48,9 +48,9 @@ it('a recording draws on the GPU unless the run or its recipe says otherwise', (
 
 it('a recording that could not be played as asked is refused before anything runs', async () => {
   const { execute } = await import('../../src/core/operations.ts')
-  const { fixture } = await import('../support/fixtures.ts')
+  const { fixture: makeFixture } = await import('../support/fixtures.ts')
   const recipe = { args: [], early: 0, late: null, lateWait: 1, script: 'tests/scenarios/a.gd' }
-  const f = fixture({
+  const f = makeFixture({
     'project.godot': '[application]\n',
     'tests/scenarios/drive.gd': 'extends SceneTree\n',
     'tests/scenarios/a.gd': 'extends Node\n',
@@ -152,8 +152,8 @@ it("without ffmpeg Godot's AVI is kept at the video's path, and the report says 
  * @returns A fixture whose stand-in engine writes 2 s of MJPEG AVI where.
  */
 async function recordingFixture() {
-  const { fixture } = await import('../support/fixtures.ts')
-  const f = fixture({
+  const { fixture: makeFixture } = await import('../support/fixtures.ts')
+  const f = makeFixture({
     'project.godot': '[application]\n',
     'tests/scenarios/drive.gd': 'extends SceneTree\n',
     'tests/scenarios/recipes.json': '{}',

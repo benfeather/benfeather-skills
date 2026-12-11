@@ -57,11 +57,15 @@ it('a take-back that outwaits a backstop of minutes names it in minutes', async 
   const said = vi.spyOn(console, 'error').mockImplementation(() => {})
   try {
     const back = drawn.takeBack({ waitMs: 120_000 })
-    const settled = expect(back).rejects.toThrow(
-      /could not take its checkout lease back within 2 min/u,
-    )
+    const outcome = Promise.allSettled([back])
     await vi.advanceTimersByTimeAsync(121_000)
-    await settled
+    const [settled] = await outcome
+    expect(settled).toMatchObject({
+      status: 'rejected',
+      reason: {
+        message: expect.stringMatching(/could not take its checkout lease back within 2 min/u),
+      },
+    })
   } finally {
     said.mockRestore()
     holder()

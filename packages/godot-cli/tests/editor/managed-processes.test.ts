@@ -52,7 +52,9 @@ it('a process that outlives SIGTERM is still running, retryably', async () => {
   })
   try {
     const pid = defined(stubborn.pid)
-    await new Promise((resolve) => stubborn.stdout.once('data', resolve))
+    await new Promise((resolve) => {
+      stubborn.stdout.once('data', resolve)
+    })
     const ctx = recorded(pid)
     vi.spyOn(Bun, 'sleep').mockResolvedValue(undefined)
     await expect(stopProcess(ctx, 'editor')).rejects.toMatchObject({

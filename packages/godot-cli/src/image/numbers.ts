@@ -71,11 +71,9 @@ define({
       image: input.image,
       size: [raster.width, raster.height],
       hot: input.hot,
-      regions: boxes(input.region, raster).map(({ name, box }) => ({
-        name,
-        box: corners(box),
-        ...regionStats(raster, box, input.hot),
-      })),
+      regions: boxes(input.region, raster).map(({ name, box }) =>
+        Object.assign({ name, box: corners(box) }, regionStats(raster, box, input.hot)),
+      ),
     }
   },
   text: (found) => {
@@ -147,11 +145,9 @@ define({
       b: input.b,
       heatmap: output,
       threshold: input.threshold,
-      regions: regions.map(({ name, box }) => ({
-        name,
-        box: corners(box),
-        ...regionDiff({ a, b }, box, input.threshold),
-      })),
+      regions: regions.map(({ name, box }) =>
+        Object.assign({ name, box: corners(box) }, regionDiff({ a, b }, box, input.threshold)),
+      ),
     }
   },
   text: (found) => {
