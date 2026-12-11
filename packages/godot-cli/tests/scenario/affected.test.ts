@@ -350,3 +350,11 @@ it('files every scenario loads are counted together, and a file Godot never load
   })
   expect(renderResult(result, f.ws.root).split('\n')[0]).toMatch(/2 changed files are loaded/u)
 })
+
+it('a change beside a loaded file lists the files Godot never loads as no scenario’s', async () => {
+  const f = setup(reachingAll)
+  f.write('game/lobby.gd', 'extends Node\n# Edited.\n')
+  f.write('README.md', '# Edited\n')
+  const result = await execute('scenario affected', { changed: true }, f.ws.root)
+  expect(result.data).toMatchObject({ noScenario: ['README.md'] })
+})

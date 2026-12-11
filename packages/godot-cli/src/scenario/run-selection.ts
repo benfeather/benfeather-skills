@@ -49,10 +49,11 @@ export function scenariosToPlay(ctx: Context, input: ScenarioInput): ToPlay {
   const { names, line } = selection
   if (names.length === 0)
     return { names, selected: { line, why: {} }, none: `no check scenario to play, ${line}` }
-  const picks = new Map(
-    affectedByReach(ctx, selection.reach).scenarios.map(({ name, why }) => [name, why]),
+  // Each name the change selected is a scenario its reach affects, with why.
+  const picked = affectedByReach(ctx, selection.reach).scenarios.filter(({ name }) =>
+    names.includes(name),
   )
-  const why = Object.fromEntries(names.map((name) => [name, picks.get(name) ?? []]))
+  const why = Object.fromEntries(picked.map(({ name, why: reasons }) => [name, reasons]))
   return { names, selected: { line, why } }
 }
 

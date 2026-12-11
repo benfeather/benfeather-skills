@@ -98,3 +98,10 @@ it('scenario affected and scenario run --since list the same picks in manifest o
   expect((affected.data as { names: string }).names).toBe('b a')
   expect((plans.data as { name: string }[]).map((plan) => plan.name)).toEqual(['b', 'a'])
 })
+
+it('a run given no names and no change has nothing to play, and says how to give it some', async () => {
+  const f = setup({ 'project.godot': '[application]\n', 'tests/scenarios/recipes.json': '{}' })
+  const bare = await execute('scenario run', { plan: true }, f.ws.root)
+  expect(bare.error?.code).toBe('INVALID_ARGUMENT')
+  expect(bare.error?.message).toMatch(/name a scenario or suite, or give --changed or --since/u)
+})
