@@ -26,7 +26,7 @@ Godot 4 with static typing throughout, and every warning raised to an error ([go
 
 ## Tests (GUT)
 
-- Tests mirror the source path: `res://player/movement.gd` → `res://tests/player/movement_test.gd`, extending `GutTest`, one `test_<what_holds>` per behaviour, named as a sentence.
+- Tests mirror the source path: `res://player/movement.gd` is tested by `res://tests/player/movement_test.gd`, extending `GutTest`, one `test_<what_holds>` per behaviour, named as a sentence.
 - **In scope**: the `RefCounted` brains and core systems (saves, networking, game state, rules), tested through their public interface. **Out of scope**: scene wiring, game feel and visuals, which are judged by running the game; they pass the edit check only by testing nothing.
 - The seam's fake is a real stand-in where the engine has one (`OfflineMultiplayerPeer`, a seeded `RandomNumberGenerator`, a stepped clock); a GUT double only at an engine or external boundary with none.
 - How to build, step and run them: the `godot` skill's testing doc.
