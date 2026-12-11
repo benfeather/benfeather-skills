@@ -31,9 +31,8 @@ it.skipIf(!hasLfs)(
   async () => {
     const { f, root } = project()
     // git-lfs's filters, as setup installs them, but with a smudge filter that notes whether it was
-    // told to skip. Git reads no global or system config here: a filter.lfs.process there, as a
-    // system-wide git-lfs install writes, would take precedence over the smudge filter.
-    const env = f.env({ GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' })
+    // told to skip. No filter.lfs.process, which would take precedence over the smudge filter.
+    const env = f.env()
     const log = join(f.dir, 'smudge.log')
     git(root, ['config', 'filter.lfs.clean', 'git-lfs clean -- %f'])
     git(root, ['config', 'filter.lfs.required', 'true'])
