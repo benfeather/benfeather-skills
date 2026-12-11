@@ -15,3 +15,8 @@ it('names an odd number in a child process', () => {
   const child = Bun.spawnSync([process.execPath, cli, '3'])
   expect(child.stdout.toString()).toBe('odd')
 })
+
+// coverage-run.test.ts asks for a failing run with `--mode fail`
+it.runIf(import.meta.env['MODE'] === 'fail')('fails when the run asks it to', () => {
+  expect.fail('the run asked for a failing test')
+})

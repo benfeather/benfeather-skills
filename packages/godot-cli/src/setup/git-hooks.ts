@@ -11,6 +11,8 @@ import { define, z } from '../core/operations.ts'
 import { concludingMergeVariable } from './concluding-merge.ts'
 
 const hookMarker = '# Installed by godot-cli hooks install.'
+/** godot-dev's marker: its hook is godot-cli's predecessor, which install replaces. */
+const predecessorMarker = '# Installed by godot-dev hooks install.'
 
 /**
  * Whether a line of code in a hook, not a comment, runs the repository gate.
@@ -46,22 +48,26 @@ function keptHook(path: string, existing: string) {
 }
 
 /**
- * The hook script, for both hooks: the gate through godot-cli on PATH, which every worktree shares.
- * Git runs pre-merge-commit before it writes MERGE_HEAD, so that hook tells the gate it concludes a
- * merge.
+ * The hook script, for both hooks: the gate through the checkout's own godot-cli, else the one on
+ * PATH. Git runs a hook at the root of the worktree committing, so node_modules/.bin is that
+ * worktree's install, found without git or anything else on PATH. Git runs pre-merge-commit before
+ * it writes MERGE_HEAD, so that hook tells the gate it concludes a merge.
  */
 const hookScript = `#!/bin/sh
 ${hookMarker}
 if [ "\${0##*/}" = pre-merge-commit ]; then export ${concludingMergeVariable}=1; fi
+local_cli="$PWD/node_modules/.bin/godot-cli"
+if [ -x "$local_cli" ]; then exec "$local_cli" verify --quiet --staged; fi
 if command -v godot-cli >/dev/null 2>&1; then exec godot-cli verify --quiet --staged; fi
-echo 'godot-cli is not on PATH, so the gate cannot run. Install it, or commit with --no-verify.' >&2
+echo "Neither $local_cli nor godot-cli on PATH exists, so the gate cannot run. Run bun install, or commit with --no-verify." >&2
 exit 1
 `
 
 function installHook(path: string) {
   const existing = existsSync(path) ? readFileSync(path, 'utf8') : ''
+  const ours = [hookMarker, predecessorMarker].some((marker) => existing.includes(marker))
   // Another installer's hook is never overwritten, so setup goes on beside it.
-  if (existing !== '' && !existing.includes(hookMarker)) return keptHook(path, existing)
+  if (existing !== '' && !ours) return keptHook(path, existing)
   if (existing !== hookScript) writeFileSync(path, hookScript)
   chmodSync(path, 0o755)
   return { installed: true, path }
@@ -95,7 +101,7 @@ export function setupHooks(ws: Workspace): unknown {
 define({
   name: 'hooks install',
   description:
-    'Install the pre-commit and pre-merge-commit hooks, shared by every worktree. Both run the staged gate (godot-cli verify --quiet --staged), which skips the Godot steps for a commit of only tools, docs and repository files; pre-merge-commit also tells it that it concludes a merge, as git writes MERGE_HEAD only after that hook. Refuses a project in a subfolder of its repository (PROJECT_IN_SUBFOLDER). Each hook from another installer is kept, with a warning unless it runs the gate too. Setup runs it.',
+    "Install the pre-commit and pre-merge-commit hooks, shared by every worktree. Both run the staged gate (godot-cli verify --quiet --staged) (the committing worktree's node_modules/.bin/godot-cli, else the one on PATH), which skips the Godot steps for a commit of only tools, docs and repository files; pre-merge-commit also tells it that it concludes a merge, as git writes MERGE_HEAD only after that hook. Refuses a project in a subfolder of its repository (PROJECT_IN_SUBFOLDER). A godot-dev hook, its predecessor, is replaced; each hook from another installer is kept, with a warning unless it runs the gate too. Setup runs it.",
   schema: z.object({}).strict(),
   handler: (ctx) => {
     const refusal = subfolderRefusal(ctx.ws, 'hooks install')

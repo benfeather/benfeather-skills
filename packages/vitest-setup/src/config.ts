@@ -18,19 +18,12 @@ export interface PackageTests {
   readonly exclude?: readonly string[]
   /** Each source file no suite can measure, with the reason beside it in the config. */
   readonly unmeasured?: readonly string[]
-  /**
-   * The coverage a package holds below 100% until a ticket pays it down, each a floor at its
-   * measured figure; a measure left out stays at 100%.
-   */
-  readonly floors?: Readonly<
-    Partial<Record<'statements' | 'branches' | 'functions' | 'lines', number>>
-  >
 }
 
 /**
  * The config of a package whose suite runs through Bun (`bun --bun vitest`), calls Bun's APIs, and
- * starts Bun processes: its coverage counts what those processes run, held at 100% unless it
- * names floors.
+ * starts Bun processes: its coverage counts what those processes run, held at 100%, and is
+ * written even when a test fails.
  * @param tests - The package's own part of the config.
  * @returns The Vitest config for the package.
  */
@@ -64,13 +57,9 @@ export function packageConfig(tests: PackageTests): ViteUserConfig {
         // A gap names its file and lines in the run's output; a full file prints nothing
         reporter: ['text-summary', ['text', { skipFull: true }], 'json'],
         reportsDirectory: './.tmp/coverage',
-        thresholds: {
-          statements: 100,
-          branches: 100,
-          functions: 100,
-          lines: 100,
-          ...tests.floors,
-        },
+        // fallow scores complexity on this report, and on estimates for a package with none
+        reportOnFailure: true,
+        thresholds: { statements: 100, branches: 100, functions: 100, lines: 100 },
       },
     },
   })

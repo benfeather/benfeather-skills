@@ -6,6 +6,8 @@ Runs any Godot 4 project's workflows: setup, checks, GUT tests, scenarios, scene
 
 Run it from anywhere inside a Godot project: it finds the project from the current directory (the nearest `project.godot`, else the Git root), or from `--project PATH`.
 
+A project adds it as a dev dependency (`bun add -d @benfeather/godot-cli`) and runs it as `bunx --no-install godot-cli <command>`, or through a `package.json` script such as `"godot": "godot-cli"` (`bun run godot doctor`). Never run plain `bunx godot-cli`: npm's `godot-cli` is an unrelated package, and in a clone or worktree that hasn't run `bun install` yet, bunx downloads and runs it. The git hooks that `setup` installs run the committing worktree's `node_modules/.bin/godot-cli`, else the `godot-cli` on PATH. The examples below write the command as `godot-cli`.
+
 ```sh
 godot-cli doctor          # the engine, tools, import cache, editor and machine pools
 godot-cli setup           # Bun packages, LFS, hooks, the editor extension, then a headless import
