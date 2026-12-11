@@ -15,11 +15,8 @@ import { afterEach, expect, vi } from 'vitest'
 import { z } from 'zod'
 
 import { Job } from '../../src/core/jobs.ts'
-import { execute } from '../../src/core/operations.ts'
-import { loadOperations } from '../../src/registry.ts'
 import { defined, inPidNamespaces, useFixtures } from '../support/fixtures.ts'
-
-await loadOperations()
+import { execute } from '../support/in-process.ts'
 
 const setup = useFixtures()
 const stray: number[] = []

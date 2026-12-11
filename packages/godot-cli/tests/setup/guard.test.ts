@@ -9,14 +9,10 @@ import { git, type Result, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { Job } from '../../src/core/jobs.ts'
-import { execute } from '../../src/core/operations.ts'
 import { importProject } from '../../src/engine/godot.ts'
-import { loadOperations } from '../../src/registry.ts'
 import { fixture, inNamespace } from '../support/fixtures.ts'
-import { inProcess } from '../support/in-process.ts'
+import { execute, inProcess } from '../support/in-process.ts'
 import { cleanup as mergeCleanup, commit, gateRuns, merge, repos } from '../support/merge-repos.ts'
-
-await loadOperations()
 
 const cleanup: (() => void)[] = []
 afterEach(() => {

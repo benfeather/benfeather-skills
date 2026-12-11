@@ -7,15 +7,12 @@ import { join } from 'node:path'
 import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 
-import { execute } from '../../src/core/operations.ts'
 import { capWatch, printedVerdicts, runningTest } from '../../src/game-tests/cap.ts'
 import { testLimit } from '../../src/game-tests/run.ts'
-import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
 import { inNamespace, useFixtures } from '../support/fixtures.ts'
 import { passedTests } from '../support/gut-run.ts'
-
-await loadOperations()
+import { execute } from '../support/in-process.ts'
 
 const setup = useFixtures()
 

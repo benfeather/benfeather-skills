@@ -8,12 +8,10 @@ import { z } from 'zod'
 import { engineCaller } from '../../src/core/engine-admission.ts'
 import { godotPool } from '../../src/core/engine-limits.ts'
 import { engine } from '../../src/core/environment.ts'
-import { execute, operations } from '../../src/core/operations.ts'
-import { loadOperations } from '../../src/registry.ts'
+import { operations } from '../../src/core/operations.ts'
 import { holdAdmission, holdSlots, rootContext, slotsEngine } from '../support/admissions.ts'
 import { defined, fixture, inNamespace, restoreEnv } from '../support/fixtures.ts'
-
-await loadOperations()
+import { execute } from '../support/in-process.ts'
 
 /**
  * doctor's result on `root`, with GODOT naming a stub there that answers --version, as doctor fails

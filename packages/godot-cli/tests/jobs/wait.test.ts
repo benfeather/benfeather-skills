@@ -6,13 +6,10 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
 import { Job } from '../../src/core/jobs.ts'
-import { execute } from '../../src/core/operations.ts'
-import { loadOperations } from '../../src/registry.ts'
 import { stepsVerdict } from '../../src/verify/step-cases.ts'
 import { cliPath, defined, fixture } from '../support/fixtures.ts'
+import { execute } from '../support/in-process.ts'
 import { resultShape } from '../support/shapes.ts'
-
-await loadOperations()
 
 const cleanup: (() => void)[] = []
 afterEach(() => {

@@ -16,14 +16,10 @@ import { afterEach, expect, it } from 'vitest'
 import { z } from 'zod'
 
 import { lease } from '../../src/core/locks.ts'
-import { execute } from '../../src/core/operations.ts'
 import { pendingError } from '../../src/jobs/start.ts'
-import { loadOperations } from '../../src/registry.ts'
 import { runWorker } from '../../src/workers/job.ts'
 import { cliPath, defined, fixture } from '../support/fixtures.ts'
-import { inProcess } from '../support/in-process.ts'
-
-await loadOperations()
+import { execute, inProcess } from '../support/in-process.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {

@@ -8,14 +8,11 @@ import { afterEach, beforeEach, expect, it } from 'vitest'
 import { z } from 'zod'
 
 import { engineClaims, type ClaimBasis, type ClaimRun } from '../../src/core/engine-limits.ts'
-import { execute } from '../../src/core/operations.ts'
-import { loadOperations } from '../../src/registry.ts'
 import { recentPeaks, recordPlayTime } from '../../src/scenario/play-times.ts'
 import { scenarioClaims } from '../../src/workers/scenario-engines.ts'
 import { testPools } from '../support/admissions.ts'
 import { defined, fixture, inNamespace } from '../support/fixtures.ts'
-
-await loadOperations()
+import { execute } from '../support/in-process.ts'
 
 /**
  * What `copies` engines of `run` in `ws` claim together, and their caps together.

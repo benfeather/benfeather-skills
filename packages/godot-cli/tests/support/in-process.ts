@@ -9,6 +9,9 @@ import { loadOperations } from '../../src/registry.ts'
 await loadOperations()
 await import('../../src/extensions/merge/index.ts')
 
+// For a test that runs operations under its own environment: from here, they are loaded first.
+export { execute }
+
 /** An environment an operation runs under, in place of the test's own. */
 export type Env = Readonly<Record<string, string | undefined>>
 

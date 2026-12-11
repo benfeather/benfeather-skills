@@ -6,15 +6,12 @@ import { afterEach, expect, it } from 'vitest'
 import { z } from 'zod'
 
 import { Job } from '../../src/core/jobs.ts'
-import { loadOperations } from '../../src/registry.ts'
 import { copyCommand } from '../../src/scenario/copies.ts'
 import { runRender } from '../../src/scenario/plan.ts'
 import { recordVideo, sheetMoments, videoMarks, videoOutput } from '../../src/scenario/video.ts'
 import { rootContext } from '../support/admissions.ts'
 import { defined, fixture, isolation, onLinux, scratch } from '../support/fixtures.ts'
 import { removeWork, work } from '../support/scenario-work.ts'
-
-await loadOperations()
 
 const cleanup: string[] = []
 afterEach(() => {
@@ -49,7 +46,7 @@ it('a recording draws on the GPU unless the run or its recipe says otherwise', (
 })
 
 it('a recording that could not be played as asked is refused before anything runs', async () => {
-  const { execute } = await import('../../src/core/operations.ts')
+  const { execute } = await import('../support/in-process.ts')
   const { fixture: makeFixture } = await import('../support/fixtures.ts')
   const recipe = { args: [], early: 0, late: null, lateWait: 1, script: 'tests/scenarios/a.gd' }
   const f = makeFixture({
@@ -208,7 +205,7 @@ const withRecording = onLinux(
 withRecording(
   "a two-copy run records the host's video as an H.264 mp4 and its sheet, as evidence of the job",
   async () => {
-    const { execute } = await import('../../src/core/operations.ts')
+    const { execute } = await import('../support/in-process.ts')
     const { copyEvidence } = await import('../../src/extensions/merge/merge-evidence.ts')
     const { textOf } = await import('../support/text-of.ts')
     const { f, restore } = await recordingFixture()

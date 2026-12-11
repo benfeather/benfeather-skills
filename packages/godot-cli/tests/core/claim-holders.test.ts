@@ -13,13 +13,10 @@ import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
 import { claim } from '../../src/core/claim.ts'
-import { define, execute } from '../../src/core/operations.ts'
-import { loadOperations } from '../../src/registry.ts'
+import { define } from '../../src/core/operations.ts'
 import { holdTurn } from '../support/admissions.ts'
 import { fixture, inPidNamespaces } from '../support/fixtures.ts'
-import { instance } from '../support/shapes.ts'
-
-await loadOperations()
+import { execute } from '../support/in-process.ts'
 
 // One fake clock for every beat, the ticket's and the lease's: the beat's interval outlives a test,
 // so it must keep its clock.
@@ -92,8 +89,9 @@ it('a holder whose lease another takes is told so by its lost signal, LEASE_LOST
   vi.advanceTimersByTime(5_000)
   expect(held.lost.aborted).toBe(true)
   expect(held.lost.reason).toMatchObject({ code: 'LEASE_LOST' })
-  expect(instance(Error, held.lost.reason).message).toMatch(
-    /^verify lost the checkout lease.*format \(pid /u,
+  expect(held.lost.reason).toHaveProperty(
+    'message',
+    expect.stringMatching(/^verify lost the checkout lease.*format \(pid /u),
   )
   expect(kill).not.toHaveBeenCalled()
   held.release()

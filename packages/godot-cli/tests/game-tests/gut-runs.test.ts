@@ -15,15 +15,12 @@ import { git, ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect } from 'vitest'
 import { z } from 'zod'
 
-import { execute } from '../../src/core/operations.ts'
 import { renderResult } from '../../src/core/render.ts'
 import { stacksHeading } from '../../src/game-tests/run.ts'
-import { loadOperations } from '../../src/registry.ts'
 import { fakeEngine, loggedEngine } from '../support/fake-engine.ts'
 import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
 import { caseNames, passedTests } from '../support/gut-run.ts'
-
-await loadOperations()
+import { execute } from '../support/in-process.ts'
 
 const setup = useFixtures()
 const path = ownEnv()['PATH']

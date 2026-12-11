@@ -8,12 +8,9 @@ import { exportPresets } from '../../src/builds/builds.ts'
 import { mark } from '../../src/change/mark.ts'
 import { config, projectConfigSchema } from '../../src/core/config.ts'
 import { workspace } from '../../src/core/context.ts'
-import { execute } from '../../src/core/operations.ts'
-import { loadOperations } from '../../src/registry.ts'
 import { scenarioWorker, type ScenarioWork } from '../../src/scenario/copies.ts'
 import { defined, scratch } from '../support/fixtures.ts'
-
-await loadOperations()
+import { execute } from '../support/in-process.ts'
 
 /**
  * Writes `value` to `path` as JSON, making its folder.

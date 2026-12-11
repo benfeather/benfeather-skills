@@ -2,9 +2,8 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-import { ownEnv } from '@benfeather-skills/engine-runtime'
+import { ownEnv, readJson } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
-import { z } from 'zod'
 
 import { copyCommand, scenarioWorker, type ScenarioWork } from '../../src/scenario/copies.ts'
 import { seedPinned } from '../../src/scenario/iteration.ts'
@@ -131,8 +130,7 @@ it('the worker fails a run whose copies all passed having checked nothing, or th
   const file = join(quiet.directory, 'input.json')
   atomicJson(file, quiet)
   expect(await playWork(file, new AbortController().signal)).toBe(false)
-  const result = () =>
-    z.looseObject({}).parse(JSON.parse(readFileSync(join(quiet.directory, 'result.json'), 'utf8')))
+  const result = () => readJson<object>(join(quiet.directory, 'result.json'))
   expect(result()).toMatchObject({ ok: false, error: 'no check ran in any copy.' })
   atomicJson(file, { ...quiet, recipe: null })
   expect(await playWork(file, new AbortController().signal)).toBe(false)

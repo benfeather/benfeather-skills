@@ -15,7 +15,6 @@ import {
   recordCacheOrigin,
   staleImports,
 } from '../../src/import/state.ts'
-import { loadOperations } from '../../src/registry.ts'
 import { cache, fakeEditor, fakeEngine } from '../support/fake-engine.ts'
 import { fixture, inNamespace, withProcfs } from '../support/fixtures.ts'
 import {
@@ -26,8 +25,6 @@ import {
   md5Entry,
   type Asset,
 } from '../support/import-fixture.ts'
-
-await loadOperations()
 
 const cleanup: (() => void)[] = []
 afterEach(() => {

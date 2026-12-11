@@ -4,17 +4,13 @@ import { git } from '@benfeather-skills/engine-runtime'
 import { expect, it } from 'vitest'
 import { z } from 'zod'
 
-import { execute } from '../../src/core/operations.ts'
 import { jobRequest } from '../../src/jobs/start.ts'
-import { loadOperations } from '../../src/registry.ts'
 import { scenarioReuse } from '../../src/scenario/reuse.ts'
 import { scenariosToPlay } from '../../src/scenario/run-selection.ts'
 import { changedPair, sinceInput } from '../support/changed-pair.ts'
 import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
-import { inProcess } from '../support/in-process.ts'
+import { execute, inProcess } from '../support/in-process.ts'
 import { plansOf } from '../support/shapes.ts'
-
-await loadOperations()
 
 const setup = useFixtures()
 

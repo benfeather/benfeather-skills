@@ -6,13 +6,11 @@ import { z } from 'zod'
 
 import { parseArguments } from '../../src/core/command.ts'
 import { versionAtLeast } from '../../src/core/environment.ts'
-import { execute, operations } from '../../src/core/operations.ts'
+import { operations } from '../../src/core/operations.ts'
 import { jobRequest } from '../../src/jobs/start.ts'
-import { loadOperations } from '../../src/registry.ts'
 import { runDoctor } from '../support/doctor-run.ts'
 import { cliPath, useFixtures, defined } from '../support/fixtures.ts'
-
-await loadOperations()
+import { execute } from '../support/in-process.ts'
 
 const setup = useFixtures()
 

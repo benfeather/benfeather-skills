@@ -1,12 +1,11 @@
 // The editor's edges, run in this process so coverage sees them: a restart with none open, a
 // launcher that reopens what restart closed, a refresh the server can't extend, and a private
 // display whose log no longer names it.
-import { readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { alive } from '@benfeather-skills/engine-runtime'
+import { alive, readJson } from '@benfeather-skills/engine-runtime'
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import { z } from 'zod'
 
 import { workspace } from '../../src/core/context.ts'
 import { managedProcesses } from '../../src/editor/processes.ts'
@@ -94,7 +93,7 @@ it('a private display whose log no longer names it, or is gone, is replaced', as
 it("with no GODOT given, the editor opens with the profile's engine", async () => {
   const { root, f } = project()
   const profile = join(root, 'godot-cli.json')
-  const own = z.looseObject({}).parse(JSON.parse(readFileSync(profile, 'utf8')))
+  const own = readJson<object>(profile)
   writeFileSync(profile, JSON.stringify({ ...own, engine: { executable: f.godot } }))
   const result = await inProcess(
     root,

@@ -5,16 +5,12 @@ import { afterEach, expect, it } from 'vitest'
 import { z } from 'zod'
 
 import { Job } from '../../src/core/jobs.ts'
-import { execute } from '../../src/core/operations.ts'
-import { loadOperations } from '../../src/registry.ts'
 import type { ScenarioRun } from '../../src/scenario/iteration.ts'
 import { judgedPlay, passedRun } from '../../src/scenario/report.ts'
 import { requireVerdict, verdictData, type Run } from '../../src/verdict/verdict.ts'
 import { stepsRun } from '../../src/verify/step-cases.ts'
 import { fixture } from '../support/fixtures.ts'
-import { instance } from '../support/shapes.ts'
-
-await loadOperations()
+import { execute } from '../support/in-process.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -65,7 +61,8 @@ function scenarioResult(runs: readonly ScenarioRun[]): Readonly<Record<string, u
   try {
     return { data: judgedPlay({ runs, reused: [] }) }
   } catch (error) {
-    const { code, message, details } = instance(ToolError, error)
+    if (!(error instanceof ToolError)) throw error
+    const { code, message, details } = error
     return { error: { code, message, details, retryable: false } }
   }
 }
@@ -106,7 +103,8 @@ function verdictResult(run: Run, code: string): Readonly<Record<string, unknown>
   try {
     return { data: verdictData(requireVerdict(run, code), run.cases) }
   } catch (error) {
-    const { message, details } = instance(ToolError, error)
+    if (!(error instanceof ToolError)) throw error
+    const { message, details } = error
     return { error: { code, message, details, retryable: false } }
   }
 }

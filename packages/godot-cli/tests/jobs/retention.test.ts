@@ -12,13 +12,10 @@ import { afterEach, expect, it } from 'vitest'
 import { z } from 'zod'
 
 import { startJob } from '../../src/core/jobs.ts'
-import { execute } from '../../src/core/operations.ts'
 import { type JobRecord } from '../../src/jobs/record.ts'
 import { adoptJobs, pruneJobs } from '../../src/jobs/retention.ts'
-import { loadOperations } from '../../src/registry.ts'
 import { fixture } from '../support/fixtures.ts'
-
-await loadOperations()
+import { execute } from '../support/in-process.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {

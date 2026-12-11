@@ -7,15 +7,12 @@ import { afterEach, expect, vi } from 'vitest'
 import { z } from 'zod'
 
 import type * as Environment from '../../src/core/environment.ts'
-import { execute } from '../../src/core/operations.ts'
 import { type ChildRun, type ChildStep, childPass } from '../../src/extensions/merge/merge-child.ts'
-import { loadOperations } from '../../src/registry.ts'
 import { holdSlots } from '../support/admissions.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
 import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
 import { caseNames, passedTests } from '../support/gut-run.ts'
-
-await loadOperations()
+import { execute } from '../support/in-process.ts'
 
 /**
  * The launch, by its log's name, whose admission waits for `ready` and then admits with no wait
