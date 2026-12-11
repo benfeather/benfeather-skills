@@ -3,17 +3,30 @@ import { basename, dirname, relative, resolve } from 'node:path'
 
 import { files, git, ToolError, type Workspace } from '@benfeather-skills/engine-runtime'
 import GithubSlugger from 'github-slugger'
+import type { Nodes } from 'mdast'
+import { z } from 'zod'
 
 import { localPath } from '../core/context.ts'
+import { present } from '../core/narrow.ts'
 import { markdown, walk } from './markdown.ts'
+
+/** The position the parser gives every node it reads from the text. */
+const positioned = z.object({
+  position: z.object({ start: z.object({ line: z.number(), offset: z.number() }) }),
+})
+
+/** Where a parsed node starts in its text. */
+function start(node: unknown): Readonly<{ line: number; offset: number }> {
+  return positioned.parse(node).position.start
+}
 
 /** The text with each HTML comment's characters dropped but its line breaks kept. */
 function maskComments(text: string): string {
   const comments: { start: number; end: number }[] = []
   walk(markdown(text), (node) => {
-    if (node['type'] !== 'html' || typeof node['value'] !== 'string') return
-    const offset = (node['position'] as { start: { offset: number } }).start.offset
-    for (const match of node['value'].matchAll(/<!--[\s\S]*?-->/gu))
+    if (node.type !== 'html') return
+    const { offset } = start(node)
+    for (const match of node.value.matchAll(/<!--[\s\S]*?-->/gu))
       comments.push({ start: offset + match.index, end: offset + match.index + match[0].length })
   })
   let masked = text
@@ -30,14 +43,10 @@ function headings(file: string): Set<string> {
   const ids = new Set<string>()
   const slugger = new GithubSlugger()
   walk(markdown(maskComments(readFileSync(file, 'utf8'))), (node) => {
-    if (node['type'] !== 'heading') return
+    if (node.type !== 'heading') return
     let content = ''
     walk(node, (child) => {
-      if (
-        ['text', 'inlineCode'].includes(String(child['type'])) &&
-        typeof child['value'] === 'string'
-      )
-        content += child['value']
+      if (child.type === 'text' || child.type === 'inlineCode') content += child.value
     })
     ids.add(slugger.slug(content))
   })
@@ -55,18 +64,19 @@ function resolveLink(
       file: localPath(ws, target === '' ? path : resolve(ws.root, dirname(path), target), true),
     }
   } catch (error) {
-    if (error instanceof ToolError && error.code === 'PATH_OUTSIDE_WORKSPACE')
-      return { error: 'outside the repository' }
-    if (error instanceof ToolError && error.code === 'FILE_NOT_FOUND')
-      return { error: 'no such file or folder' }
-    throw error
+    // localPath refuses a path outside the checkout or, as here it must exist, a missing one.
+    const outside = error instanceof ToolError && error.code === 'PATH_OUTSIDE_WORKSPACE'
+    return { error: outside ? 'outside the repository' : 'no such file or folder' }
   }
 }
 
 /** Decodes a Markdown destination's path and heading, dropping its query. */
 function linkDestination(url: string): { target: string; fragment: string } {
-  const [, path = '', anchor = ''] = /^([^?#]*)(?:\?[^#]*)?(?:#(.*))?$/u.exec(url) ?? []
-  return { target: decodeURIComponent(path), fragment: decodeURIComponent(anchor) }
+  const parts = present(/^([^?#]*)(?:\?[^#]*)?(?:#(.*))?$/su.exec(url), 'a destination')
+  return {
+    target: decodeURIComponent(present(parts[1], 'a path')),
+    fragment: decodeURIComponent(parts[2] ?? ''),
+  }
 }
 
 /** Validate a relative link and memoize Markdown targets' heading IDs across the check. */
@@ -131,17 +141,17 @@ function ignored(ws: Workspace, path: string): boolean {
 function spanProblem(
   ws: Workspace,
   path: string,
-  node: Readonly<Record<string, unknown>>,
+  node: Nodes,
   tops: ReadonlySet<string>,
 ): string | null {
-  if (node['type'] !== 'inlineCode' || typeof node['value'] !== 'string') return null
-  const target = spanPath(node['value'], tops)
+  if (node.type !== 'inlineCode') return null
+  const target = spanPath(node.value, tops)
   if (target === null) return null
   // A page may name a path under its own folder, as a README names its folder's files.
   const fromPage = relative(ws.root, resolve(ws.root, dirname(path), target))
   if (pathExists(ws, target) || pathExists(ws, fromPage) || ignored(ws, target)) return null
-  const line = (node['position'] as { start: { line: number } } | undefined)?.start.line ?? 1
-  return `${path}:${line}: \`${node['value']}\`: no such file or folder`
+  const { line } = start(node)
+  return `${path}:${line}: \`${node.value}\`: no such file or folder`
 }
 
 /** The top-level folders git tracks, but hidden ones, which a checked code span starts with. */
@@ -158,17 +168,13 @@ function topFolders(ws: Workspace): Set<string> {
 function linkProblem(
   targetError: ReturnType<typeof linkTargets>,
   path: string,
-  node: Readonly<Record<string, unknown>>,
+  node: Nodes,
 ): string | null {
-  if (
-    !['link', 'image', 'definition'].includes(String(node['type'])) ||
-    typeof node['url'] !== 'string'
-  )
-    return null
-  const url = node['url']
+  if (node.type !== 'link' && node.type !== 'image' && node.type !== 'definition') return null
+  const url = node.url
   const error = targetError(path, url)
   if (error === null) return null
-  const line = (node['position'] as { start: { line: number } } | undefined)?.start.line ?? 1
+  const { line } = start(node)
   return `${path}:${line}: ${url}: ${error}`
 }
 

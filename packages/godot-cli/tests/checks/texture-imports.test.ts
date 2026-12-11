@@ -187,3 +187,44 @@ it('a material resource and a shader of its own scene count as 3D materials', ()
     problem('kit/rust.png', 'kit/rust.tres'),
   ])
 })
+it('an extracted texture names the longest model its name starts, or none; each user is named once', () => {
+  const waitingPng = (path: string, extracted = false) => ({
+    [path]: 'fixture',
+    [`${path}.import`]: textureImport(path, { extracted }),
+  })
+  const scene = (lines: readonly string[]) =>
+    ['[gd_scene format=3]', ...lines, '[node name="Root" type="Node3D"]', ''].join('\n')
+  const material = (texture: string) => [
+    `[ext_resource type="Texture2D" path="res://${texture}" id="1_t"]`,
+    '[sub_resource type="StandardMaterial3D" id="M"]',
+    'albedo_texture = ExtResource("1_t")',
+    'normal_texture = ExtResource("9_undeclared")',
+  ]
+  const f = setup({
+    'assets/credits/credits.json': credits,
+    ...waitingPng('kit/rock_big_albedo.png', true),
+    ...waitingPng('kit/lone_albedo.png', true),
+    ...waitingPng('kit/moss.png'),
+    ...waitingPng('kit/lichen.png'),
+    'kit/rock.glb': 'fixture',
+    'kit/rock_big.glb': 'fixture',
+    'kit/bare.gltf': '{}',
+    'kit/a.tscn': scene(material('kit/moss.png')),
+    'kit/b.tscn': scene(material('kit/moss.png')),
+    'kit/c.tscn': scene([
+      '[ext_resource type="Shader" path="res://kit/gone.gdshader" id="1_s"]',
+      `[ext_resource type="Texture2D" path="res://kit/lichen.png" id="2_l"]`,
+      '[sub_resource type="ShaderMaterial" id="M_gone"]',
+      'shader = ExtResource("1_s")',
+      'shader_parameter/a = ExtResource("2_l")',
+      '[sub_resource type="ShaderMaterial" id="M_unknown"]',
+      'shader = SubResource("S_missing")',
+      'shader_parameter/b = ExtResource("2_l")',
+    ]),
+  })
+  expect(textureAudit(f.ws)).toEqual([
+    problem('kit/lone_albedo.png', 'a model it was extracted from'),
+    problem('kit/moss.png', 'kit/a.tscn'),
+    problem('kit/rock_big_albedo.png', 'kit/rock_big.glb'),
+  ])
+})

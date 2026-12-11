@@ -3,6 +3,7 @@ import { afterEach, expect, it } from 'vitest'
 import { checkLinks } from '../../src/checks/links.ts'
 import { checkNames } from '../../src/checks/names.ts'
 import { fixture } from '../support/fixtures.ts'
+import { inProcess } from '../support/in-process.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
 afterEach(() => {
@@ -35,9 +36,12 @@ it('links with spaces, URL schemes and fragments are handled correctly', () => {
   })
   expect(checkLinks(f.ws, ['notes.md'])).toEqual([])
 })
-it('docs links outside the repository are rejected', () => {
-  const f = setup({ 'docs/a.md': '[Outside](../../elsewhere)' })
-  expect(checkLinks(f.ws, ['docs/a.md'])).toHaveLength(1)
+it('docs links outside the repository, or badly encoded, are rejected', () => {
+  const f = setup({ 'docs/a.md': '[Outside](../../elsewhere) [Bad](a%zz.md)' })
+  expect(checkLinks(f.ws, ['docs/a.md'])).toEqual([
+    expect.stringContaining('outside the repository'),
+    expect.stringContaining('invalid URL encoding'),
+  ])
 })
 
 it('file name rules distinguish docs and tools', () => {
@@ -48,6 +52,12 @@ it('file name rules distinguish docs and tools', () => {
   })
   expect(checkNames(f.ws)).toContain('docs/bad_name.md')
   expect(checkNames(f.ws)).toContain('tools/BadName.ts')
+})
+it('check names fails a misnamed file, and assets audit passes a project with no models', async () => {
+  const f = setup({ 'docs/bad_name.md': '# Bad' })
+  const names = await inProcess(f.ws.root, 'check names', {}, process.env)
+  expect(names).toMatchObject({ ok: false, error: { code: 'NAMES_FAILED' } })
+  expect(await inProcess(f.ws.root, 'assets audit', {}, process.env)).toMatchObject({ ok: true })
 })
 it('names GitHub requires (issue and PR templates) pass the naming rule', () => {
   const f = setup({
@@ -91,6 +101,12 @@ it('a code span outside a tracked, visible top-level folder, or naming no path, 
     ].join('\n'),
   })
   expect(checkLinks(f.ws, ['tools/README.md'])).toEqual([])
+})
+it('outside git, the top-level folders a code span may start with are those on disk', () => {
+  const f = setup({ 'tools/kept.ts': '', 'docs/notes.md': '`tools/kept.ts` and `tools/gone.ts`\n' })
+  expect(checkLinks({ ...f.ws, gitRoot: null }, ['docs/notes.md'])).toEqual([
+    expect.stringContaining('`tools/gone.ts`'),
+  ])
 })
 it("a scratch page's code spans are a record of past paths, not checked", () => {
   const f = setup({ '.scratch/log.md': '`tools/gone.ts` [gone](gone.md)\n' })

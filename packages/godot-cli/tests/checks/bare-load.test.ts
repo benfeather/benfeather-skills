@@ -7,6 +7,7 @@ import { afterEach, expect, it } from 'vitest'
 import { bareLoad, parseBareLoad } from '../../src/checks/bare-load.ts'
 import { Job } from '../../src/core/jobs.ts'
 import { fixture, inNamespace } from '../support/fixtures.ts'
+import { inProcess } from '../support/in-process.ts'
 
 const fixtures: ReturnType<typeof fixture>[] = []
 afterEach(() => {
@@ -42,6 +43,9 @@ it('bare-load output names each failing script and each first-party root error o
     errors: [],
     summary: '1 scripts loaded bare.',
   })
+  // An error before any script loads names no failing script, only the error.
+  const early = broken.split('\n').slice(2, 4).join('\n')
+  expect(parseBareLoad(early)).toMatchObject({ failing: [], errors: [expect.any(String)] })
 })
 
 // A stand-in engine that answers --version, logs its arguments and prints the given output.
@@ -100,3 +104,25 @@ inNamespace('bare-load fails when the engine exits early with no tally', async (
   expect(error.code).toBe('BARE_LOAD_FAILED')
   expect(error.message).toContain('no compile error')
 })
+inNamespace(
+  'check bare-load loads the .gd files named, as res:// paths too, after importing a stale cache',
+  async () => {
+    const { f, ctx, args } = engineFixture('1 scripts loaded bare.\n')
+    f.write('game/helper.gd', 'class_name Helper\nextends RefCounted\n')
+    const result = await inProcess(
+      f.ws.root,
+      'check bare-load',
+      { files: ['res://tests/a_test.gd', 'project.godot'] },
+      ctx.env,
+    )
+    expect(result).toMatchObject({
+      ok: true,
+      data: { scripts: 1, importCache: { imported: true } },
+    })
+    expect(args()).toContain('-- res://tests/a_test.gd')
+    expect(args()).not.toContain('project.godot')
+    // With no scripts named it skips.
+    const none = await inProcess(f.ws.root, 'check bare-load', {}, ctx.env)
+    expect(none).toMatchObject({ ok: true, data: { skipped: true } })
+  },
+)

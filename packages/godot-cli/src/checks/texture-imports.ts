@@ -68,7 +68,7 @@ function modelImages(ws: Workspace, model: string): string[] {
 function sections(text: string): Section[] {
   const own = attribute(/^\[gd_resource [^\n]*/u.exec(text)?.[0] ?? '', 'type')
   return text.split(/^(?=\[)/mu).map((block) => {
-    const header = /^\[[^\n]*/u.exec(block)?.[0] ?? ''
+    const header = block.replace(/\n.*/su, '')
     const type = header.startsWith('[resource]') ? own : attribute(header, 'type')
     return { type, id: attribute(header, 'id'), text: block }
   })
@@ -99,8 +99,8 @@ function materialTextures(ws: Workspace, text: string): string[] {
     .filter(
       (s) => material3d.has(s.type) || (s.type === 'ShaderMaterial' && spatialShader(ws, s, all)),
     )
-    .flatMap((s) => [...s.text.matchAll(/ExtResource\("([^"]+)"\)/gu)])
-    .flatMap((match) => external.get(match[1] ?? '') ?? [])
+    .flatMap((s) => [...s.text.matchAll(/ExtResource\("([^"]+)"\)/gu)].flatMap((m) => m.slice(1)))
+    .flatMap((id) => external.get(id) ?? [])
 }
 
 /** The model whose import extracted a texture: the one beside it whose name starts its name. */
