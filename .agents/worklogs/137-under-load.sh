@@ -26,4 +26,4 @@ for i in $(seq "$runs"); do
     grep -E "FAIL|Error|expected|Timeout|DEBUG|^\s*[-+] " <<<"$out" | head -20
   fi
 done
-echo "load: $(cut -d' ' -f1 /proc/loadavg); pass=$pass fail=$fail"
+echo "pass=$pass fail=$fail"

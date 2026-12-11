@@ -114,6 +114,21 @@ export const inProcessExec: Exec = async (command, options = {}) => {
 }
 
 /**
+ * Commands as {@link inProcessExec} runs them, except a hanging grader: that one runs as a real
+ * process, so its grader timeout must kill it.
+ *
+ * @param command - The program and its arguments.
+ * @param options - Its folder and timeout.
+ * @returns The outcome.
+ */
+export const spawnHangExec: Exec = async (command, options = {}) => {
+  const act = actOf(command)
+  return act !== undefined && 'hangs' in act
+    ? spawnExec(command, options)
+    : inProcessExec(command, options)
+}
+
+/**
  * A grader whose agent is a shell script doing what `decide` says.
  *
  * @param decide - Turns the grader's input into what it does.

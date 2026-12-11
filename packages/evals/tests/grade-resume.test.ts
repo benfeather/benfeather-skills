@@ -13,6 +13,7 @@ import {
   type GraderAct,
   inProcessExec,
   prefer,
+  spawnHangExec,
   USAGE_LIMIT,
 } from './fake-grader.ts'
 import { writeFakeRuns } from './fake-runs.ts'
@@ -20,7 +21,7 @@ import { GREET_FIX, TASKS } from './harness-fixtures.ts'
 
 let work = ''
 
-/** A grader timeout short enough for a test, long enough for a real shell to start. */
+/** A grader timeout short enough for a test: only a hanging grader runs that long. */
 const SHORT_TIMEOUT_MS = 200
 
 /** Two runs of the baseline and one of a skill: each meets the other condition's, in both orders. */
@@ -48,7 +49,7 @@ async function recorded(
   const fixtureDir = join(work, name, 'synthetic-greet')
   const runsDir = join(work, name, 'runs')
   await cp(join(TASKS, 'synthetic-greet'), fixtureDir, { recursive: true })
-  const fixture = await loadFixture(fixtureDir, fakeGradingContext().exec)
+  const fixture = await loadFixture(fixtureDir, inProcessExec)
   await write(fixture, runsDir)
   return { fixture, runsDir }
 }
@@ -134,7 +135,7 @@ describe('grading through grader failures', () => {
   it('fails only the judgement a hung grader process was on, recording why', async () => {
     const { fixture, runsDir } = await recorded('hangs')
     const { grader } = counting((session) => (session === 1 ? { hangs: true } : prefer('')))
-    const spawning = fakeGradingContext(() => grader, SHORT_TIMEOUT_MS)
+    const spawning = fakeGradingContext(() => grader, SHORT_TIMEOUT_MS, spawnHangExec)
     const { scorecard } = await gradeFixture(fixture, runsDir, spawning)
     const judgements = scorecard.cohorts.flatMap((cohort) => cohort.judgements)
     const failed = judgements.filter((each) => each.better === null)
