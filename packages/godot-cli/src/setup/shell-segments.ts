@@ -20,8 +20,9 @@ const lexeme =
 const unquote = (word: string): string =>
   word.replaceAll(
     /\\(.)|'([^']*)'?|"((?:[^"\\]|\\.)*)"?/gsu,
-    (_, escaped?: string, single?: string, double?: string) =>
-      escaped ?? single ?? double?.replaceAll(/\\(.)/gsu, '$1') ?? '',
+    // The pattern matches one of the three, so double is given whenever the others aren't.
+    (_, escaped?: string, single?: string, double = '') =>
+      escaped ?? single ?? double.replaceAll(/\\(.)/gsu, '$1'),
   )
 
 /** Where the line after `from` continues once each heredoc's body, up to its delimiter, is skipped. */
