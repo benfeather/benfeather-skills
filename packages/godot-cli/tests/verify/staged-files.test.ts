@@ -141,3 +141,19 @@ it('follows chained symlinks before resolving parent components and refuses a da
     details: { path: 'escape' },
   })
 })
+
+it('a submodule replaced by a link to a checkout elsewhere is left as an empty folder', async () => {
+  const f = fixture()
+  const lib = fixture({ 'lib.txt': 'pinned' })
+  git(f.ws.root, [
+    '-c',
+    'protocol.file.allow=always',
+    'submodule',
+    'add',
+    lib.ws.root,
+    'vendor/lib',
+  ])
+  rmSync(join(f.ws.root, 'vendor/lib'), { recursive: true, force: true })
+  symlinkSync(lib.ws.root, join(f.ws.root, 'vendor/lib'))
+  expect(await seen(f.ws, (tree) => held(tree, 'vendor/lib'))).toBe('dir')
+})
