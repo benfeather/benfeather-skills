@@ -121,7 +121,7 @@ export const inProcessExec: Exec = async (command, options = {}) => {
  * @param options - Its folder and timeout.
  * @returns The outcome.
  */
-export const spawnHangExec: Exec = async (command, options = {}) => {
+export const spawnHangExec: Exec = (command, options = {}) => {
   const act = actOf(command)
   return act !== undefined && 'hangs' in act
     ? spawnExec(command, options)
