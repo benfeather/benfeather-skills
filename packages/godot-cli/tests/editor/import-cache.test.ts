@@ -169,6 +169,11 @@ withProcfs(
     const error = await refreshStaleImports(ctx({}), 1000).catch((e: unknown) => e)
     expect(error).toMatchObject({ code: 'STALE_IMPORTS' })
     expect(String(error)).toContain('hornet.glb')
+    // A rescan that fails leaves its own error: no class is stale to name.
+    const failed = await refreshStaleImports(ctx({ FAKE_FAIL: 'editor_refresh' }), 1000).catch(
+      (e: unknown) => e,
+    )
+    expect(failed).toMatchObject({ code: 'MCP_TOOL_FAILED' })
     // The editor's rescan reimports it.
     const fresh = join(root, '.tmp/fresh')
     mkdirSync(fresh, { recursive: true })
