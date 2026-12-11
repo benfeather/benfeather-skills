@@ -42,14 +42,19 @@ export const vulkanPinning =
  * The Vulkan driver (its ICD JSON) a mode draws with: the override's, else the first installed.
  * @param mode - The mode.
  * @param env - The environment it runs under.
+ * @param folders - The folders Vulkan reads its drivers from.
  * @returns The Vulkan driver.
  */
-export function vulkanDriver(mode: Exclude<Render, 'headless'>, env: Environment): string {
+export function vulkanDriver(
+  mode: Exclude<Render, 'headless'>,
+  env: Environment,
+  folders: readonly string[] = icdDirectories,
+): string {
   const override = mode === 'gpu' ? env['GODOT_CLI_VULKAN_GPU'] : env['GODOT_CLI_VULKAN_SOFTWARE']
   const pattern = mode === 'gpu' ? /nvidia.*json$/u : /lvp.*json$/u
   const driver =
     override ??
-    icdDirectories.flatMap((dir) =>
+    folders.flatMap((dir) =>
       existsSync(dir)
         ? readdirSync(dir)
             .filter((file) => pattern.test(file))

@@ -85,6 +85,20 @@ it('a driver override that names no file fails with RENDERER_UNAVAILABLE', () =>
   )
 })
 
+it('without an override, a mode draws with the first of its drivers in the folders, else fails', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'icd-'))
+  cleanup.push(dir)
+  const folders = ['missing', 'mesa', 'card'].map((name) => join(dir, name))
+  mkdirSync(join(dir, 'mesa'))
+  mkdirSync(join(dir, 'card'))
+  writeFileSync(join(dir, 'mesa', 'radeon_icd.x86_64.json'), '{}')
+  writeFileSync(join(dir, 'mesa', 'lvp_icd.x86_64.json'), '{}')
+  writeFileSync(join(dir, 'card', 'nvidia_icd.json'), '{}')
+  expect(vulkanDriver('software', {}, folders)).toBe(join(dir, 'mesa', 'lvp_icd.x86_64.json'))
+  expect(vulkanDriver('gpu', {}, folders)).toBe(join(dir, 'card', 'nvidia_icd.json'))
+  expect(() => vulkanDriver('gpu', {}, folders.slice(0, 2))).toThrow('No matching Vulkan ICD')
+})
+
 it('an abort once the display is up leaves it to the action, and stops it after', async () => {
   const env = standIn('echo $$ > "$GODOT_CLI_VULKAN_SOFTWARE.pid"\necho 99\nexec sleep 30')
   const pidFile = `${env['GODOT_CLI_VULKAN_SOFTWARE']}.pid`
