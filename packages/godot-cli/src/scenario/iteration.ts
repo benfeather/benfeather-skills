@@ -57,7 +57,7 @@ export interface ScenarioTurn {
   readonly plan: Plan
   readonly i: number
   /** The scenario's recent peak for each way it drew (recentPeaks), which each copy claims. */
-  readonly peaksGB?: ScenarioWork['peaksGB'] | undefined
+  readonly peaksGB: NonNullable<ScenarioWork['peaksGB']>
 }
 
 /** The seconds a host that others join has to log the profile's ready line. */
@@ -84,7 +84,7 @@ function scenarioWork(ctx: Context, input: ScenarioInput, turn: ScenarioTurn): S
     timeout: plan.timeout,
     startup: hostStartup,
     render,
-    ...(turn.peaksGB === undefined ? {} : { peaksGB: turn.peaksGB }),
+    peaksGB: turn.peaksGB,
     ...(plan.unregistered ? { ownShots: true as const } : {}),
     ...(plan.recipe.headlessClients === true ? { headlessClients: true as const } : {}),
     ...(plan.stepFps === undefined ? {} : { stepFps: plan.stepFps }),
