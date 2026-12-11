@@ -1,14 +1,6 @@
 // A pinned project's sources where reflinks can't serve (the fallback to links), and its
 // submodules, which it takes only as their gitlinks pin them.
-import {
-  chmodSync,
-  existsSync,
-  lstatSync,
-  mkdtempSync,
-  readlinkSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { git } from '@benfeather-skills/engine-runtime'
@@ -18,7 +10,7 @@ import { Job } from '../../src/core/jobs.ts'
 import { pinnedEnv } from '../../src/core/pinned-sources.ts'
 import { engineProject } from '../../src/engine/godot.ts'
 import { fillPinned, pinnedSources } from '../../src/engine/pinned-project.ts'
-import { onLinux, useFixtures, withReflinks } from '../support/fixtures.ts'
+import { onLinux, useFixtures } from '../support/fixtures.ts'
 
 const setup = useFixtures()
 const made: string[] = []
@@ -119,15 +111,14 @@ function withSubmodule() {
   return { f, sub: join(f.ws.root, 'lib'), commit, project }
 }
 
-withReflinks(
-  "a submodule at its gitlink's commit, clean, gives the project its tracked files",
-  () => {
-    const { project } = withSubmodule()
-    const at = project()
-    expect(lstatSync(join(at, 'lib/lib.gd')).isFile()).toBe(true)
-    expect(existsSync(join(at, 'lib/.git'))).toBe(false)
-  },
-)
+it("a submodule at its gitlink's commit, clean, gives the project its tracked files", () => {
+  const { f, sub } = withSubmodule()
+  const sources = pinnedSources(f.ws.root, git(f.ws.root, ['rev-parse', 'HEAD^{tree}']))
+  const fromLib = sources.filter((source) => source.path.startsWith('lib/'))
+  expect(fromLib.map(({ path, from }) => ({ path, from }))).toEqual([
+    { path: 'lib/lib.gd', from: join(sub, 'lib.gd') },
+  ])
+})
 
 it('a submodule with files its commit lacks is refused, SUBMODULE_DIRTY', () => {
   const { sub, project } = withSubmodule()
