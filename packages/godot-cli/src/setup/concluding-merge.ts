@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 
-import type { Workspace } from '@benfeather-skills/engine-runtime'
+import { ownEnv, type Workspace } from '@benfeather-skills/engine-runtime'
 
 import { gitPath } from '../core/context.ts'
 
@@ -15,11 +15,6 @@ export const concludingMergeVariable = 'GODOT_CLI_CONCLUDING_MERGE'
  * the pre-merge-commit hook sets {@link concludingMergeVariable} for a merge that commits at once.
  */
 export function concludingMerge(ws: Workspace): boolean {
-  if (process.env[concludingMergeVariable] === '1') return true
-  if (ws.gitRoot === null) return false
-  try {
-    return existsSync(gitPath(ws.root, 'MERGE_HEAD'))
-  } catch {
-    return false
-  }
+  if (ownEnv()[concludingMergeVariable] === '1') return true
+  return ws.gitRoot !== null && existsSync(gitPath(ws.root, 'MERGE_HEAD'))
 }

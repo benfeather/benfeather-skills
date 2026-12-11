@@ -5,7 +5,7 @@
 import { existsSync, lstatSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { git, ToolError, type Workspace } from '@benfeather-skills/engine-runtime'
+import { cleanEnv, git, type Workspace } from '@benfeather-skills/engine-runtime'
 
 import { extensionStanding, type ExtensionState } from '../mcp-extension/extension-standing.ts'
 import { extensionRecovery } from '../mcp-extension/install-mcp-extension.ts'
@@ -38,28 +38,16 @@ function standingOf(root: string): Standing {
   return found.has('absent') || found.has('older') ? 'older' : 'current'
 }
 
-function exitCodeOf(error: unknown): unknown {
-  return error instanceof ToolError &&
-    typeof error.details === 'object' &&
-    error.details !== null &&
-    'exitCode' in error.details
-    ? error.details.exitCode
-    : undefined
-}
-
 /** Whether git's ignore rules match the folder, which setup writes when it is absent. */
 function ignoreMatches(root: string): boolean {
   const symlink = lstatSync(join(root, folder), { throwIfNoEntry: false })?.isSymbolicLink()
   // A trailing slash asks after a directory, as git can't stat an absent folder to know it is one;
   // a symlink is no directory to git, and a path through it is refused.
   const path = symlink === true ? folder : `${folder}/`
-  try {
-    git(root, ['check-ignore', '--quiet', '--no-index', '--', path])
-    return true
-  } catch (error) {
-    if (exitCodeOf(error) === 1) return false
-    throw error
-  }
+  // Exit 1 is no match; a git that can't read the rules matches nothing either, so the step to add
+  // the line stands.
+  const check = ['git', 'check-ignore', '--quiet', '--no-index', '--', path]
+  return Bun.spawnSync(check, { cwd: root, env: cleanEnv() }).exitCode === 0
 }
 
 function installStep(standing: Standing): string | undefined {

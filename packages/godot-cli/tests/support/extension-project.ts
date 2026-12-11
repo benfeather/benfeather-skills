@@ -27,7 +27,7 @@ export const preloads = (source: string): readonly string[] =>
 /** The shipped main script's text. */
 export const shipped = readFileSync(join(bundleDir, basename(extensionPath)), 'utf8')
 /** The project path of every shipped script other than the main one. */
-const helperPaths = readdirSync(bundleDir)
+export const helperPaths = readdirSync(bundleDir)
   .filter((name) => name.endsWith('.gd') && name !== basename(extensionPath))
   .toSorted()
   .map((name) => join(dirname(extensionPath), name))
