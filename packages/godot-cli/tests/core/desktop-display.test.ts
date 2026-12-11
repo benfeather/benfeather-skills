@@ -8,11 +8,12 @@ import {
   utimesSync,
   writeFileSync,
 } from 'node:fs'
+import { userInfo } from 'node:os'
 import { join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
-import { desktopDisplay } from '../../src/core/desktop-display.ts'
+import { desktopDisplay, desktopEnvironment } from '../../src/core/desktop-display.ts'
 import { poll, scratch, withProcfs } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
@@ -120,3 +121,23 @@ withProcfs(
     expect(await desktopDisplay(runtime, xDir)).toEqual({ DISPLAY: ':5' })
   },
 )
+
+it("fills in the desktop's display only for an environment that names none", async () => {
+  const { runtime, xDir } = sockets(['wayland-0'])
+  const named = { DISPLAY: ':9', HOME: '/home/user' }
+  expect(await desktopEnvironment(named, xDir)).toEqual(named)
+  expect(await desktopEnvironment({ WAYLAND_DISPLAY: 'wayland-3' }, xDir)).toEqual({
+    WAYLAND_DISPLAY: 'wayland-3',
+  })
+  expect(await desktopEnvironment({ XDG_RUNTIME_DIR: runtime, DISPLAY: '' }, xDir)).toMatchObject({
+    WAYLAND_DISPLAY: 'wayland-0',
+  })
+})
+
+it("looks for the session's sockets in the user's runtime folder when the environment names none", async () => {
+  const { xDir } = sockets([])
+  const found = await desktopEnvironment({}, xDir)
+  expect(found['XDG_RUNTIME_DIR'] ?? `/run/user/${userInfo().uid}`).toBe(
+    `/run/user/${userInfo().uid}`,
+  )
+})

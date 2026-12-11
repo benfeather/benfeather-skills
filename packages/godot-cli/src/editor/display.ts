@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 
 import { alive, waitForLog } from '@benfeather-skills/engine-runtime'
 
-import { desktopEnvironment } from '../core/environment.ts'
+import { desktopEnvironment, x11Sockets } from '../core/desktop-display.ts'
 import { worktreeEditorEnvironment } from '../core/godot-data.ts'
 import type { Context } from '../core/operations.ts'
 import { vulkanDriver } from '../engine/visuals.ts'
@@ -83,7 +83,7 @@ export async function editorEnvironment(
 ): Promise<Record<string, string>> {
   const merged: Record<string, string | undefined> = ctx.ws.isWorktree
     ? { ...ctx.env, ...(await privateDisplay(ctx)) }
-    : { ...(await desktopEnvironment()), ...ctx.env, ...display }
+    : { ...(await desktopEnvironment(ctx.env, x11Sockets)), ...display }
   delete merged['GODOT_MCP_RUNTIME']
   const env = Object.fromEntries(
     Object.entries(merged).filter((entry): entry is [string, string] => entry[1] !== undefined),

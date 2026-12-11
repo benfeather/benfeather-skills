@@ -14,7 +14,6 @@ import {
 } from '@benfeather-skills/engine-runtime'
 
 import { config } from './config.ts'
-import { desktopDisplay } from './desktop-display.ts'
 import { holderName, insideOf, type AdmissionContext } from './engine-admission.ts'
 import { engineClaims } from './engine-limits.ts'
 import { flakeDir, flakeRef } from './flake.ts'
@@ -318,17 +317,4 @@ export async function engine(
         wrap: privateCommand,
       }),
   )
-}
-
-/**
- * The caller's environment, with the desktop session's display filled in from its sockets when it
- * names none, so a window opens on the live session (see desktopDisplay).
- *
- * @returns The environment, with WAYLAND_DISPLAY or DISPLAY set when a live socket was found.
- */
-export async function desktopEnvironment(): Promise<Record<string, string | undefined>> {
-  const env = cleanEnv()
-  if ((env['DISPLAY'] ?? '') !== '' || (env['WAYLAND_DISPLAY'] ?? '') !== '') return env
-  const runtime = env['XDG_RUNTIME_DIR'] ?? `/run/user/${process.getuid?.() ?? 1000}`
-  return { ...env, ...(await desktopDisplay(runtime)) }
 }

@@ -1,7 +1,8 @@
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 // Free disk space: doctor's warning, with what uses it, and the floor runs refuse to start under.
+import { git } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
 import { execute } from '../../src/core/operations.ts'
@@ -40,6 +41,26 @@ it('under disk.warnGB doctor warns, naming the jobs store, evidence and worktree
     usage: { jobs: { bytes: 5000 }, evidence: { bytes: 3000 }, worktrees: { bytes: 0 } },
   })
   expect(disk['warning']).toContain('job prune')
+})
+
+it("under disk.warnGB doctor sizes the checkout's other worktrees, and a store not yet made as empty", async () => {
+  const f = setup({ warnGB: 1_000_000 })
+  git(f.ws.root, ['add', '-A'])
+  git(f.ws.root, ['commit', '-qm', 'profile'])
+  const worktree = `${f.ws.root}-worktree`
+  git(f.ws.root, ['worktree', 'add', '-q', '--detach', worktree])
+  cleanup.push(() => {
+    rmSync(worktree, { recursive: true, force: true })
+  })
+  const result = await runDoctor(f.ws.root)
+  const disk = (result.data as { disk: Record<string, unknown> }).disk
+  expect(disk).toMatchObject({
+    usage: {
+      jobs: { bytes: 0 },
+      evidence: { bytes: 0 },
+      worktrees: { count: 1, bytes: expect.toSatisfy((bytes: number) => bytes > 0) as unknown },
+    },
+  })
 })
 
 /** A directory's entries, none when it does not exist. */

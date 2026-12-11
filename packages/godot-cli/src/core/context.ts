@@ -51,13 +51,6 @@ export function workspace(cwd = process.cwd()): Workspace {
 }
 
 /**
- * The project's folder relative to the root of the git checkout tracking it: '' when the project is
- * the repository's root (or git doesn't track it), else the subfolder every checkout holds it in.
- */
-const projectFolder = (ws: Workspace): string =>
-  ws.gitRoot === null ? '' : relative(ws.gitRoot, ws.root)
-
-/**
  * The PROJECT_IN_SUBFOLDER refusal of `what` for a project in a subfolder of its repository, which
  * godot-cli doesn't support yet; undefined for a project at its repository's root or outside git.
  *
@@ -66,10 +59,12 @@ const projectFolder = (ws: Workspace): string =>
  */
 export function subfolderRefusal(ws: Workspace, what: string, instead = ''): ToolError | undefined {
   if (ws.gitRoot === null || ws.gitRoot === ws.root) return undefined
+  // The subfolder every checkout holds the project in.
+  const projectFolder = relative(ws.gitRoot, ws.root)
   return new ToolError(
     'PROJECT_IN_SUBFOLDER',
-    `${what} needs the project at its repository's root, and this one lies in ${projectFolder(ws)}/ of ${ws.gitRoot}: godot-cli does not support a project in a subfolder of its repository; run plain godot there.${instead === '' ? '' : ` ${instead}`}`,
-    { gitRoot: ws.gitRoot, projectFolder: projectFolder(ws) },
+    `${what} needs the project at its repository's root, and this one lies in ${projectFolder}/ of ${ws.gitRoot}: godot-cli does not support a project in a subfolder of its repository; run plain godot there.${instead === '' ? '' : ` ${instead}`}`,
+    { gitRoot: ws.gitRoot, projectFolder },
   )
 }
 
@@ -129,7 +124,7 @@ export function checkoutRoots(ws: Workspace): readonly Root[] {
     .filter((path) => existsSync(path))
     .map((path) => realpathSync(path))
     .filter((path) => path !== gitRoot && under(path, gitRoot))
-    .map((path) => join(path, projectFolder(ws)))
+    .map((path) => join(path, relative(gitRoot, ws.root)))
   return [
     here,
     { path: ws.mainRoot, name: 'the main checkout' },

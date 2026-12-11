@@ -1,12 +1,14 @@
 import { readdirSync, readFileSync, statSync, type Stats } from 'node:fs'
 import { createConnection } from 'node:net'
+import { userInfo } from 'node:os'
 import { dirname, join } from 'node:path'
 
 /** A socket file found in a folder, with its stat. */
 type Socket = Readonly<{ name: string; stat: Stats }>
 
 // How long a socket may take to accept: a live compositor accepts at once.
-const CONNECT_MS = 1_000
+/** Where X keeps its displays' sockets; their lock files sit in its parent. */
+export const x11Sockets = '/tmp/.X11-unix'
 
 /** The sockets in `folder` whose names `pattern` matches, each with its stat; none if it's gone. */
 function socketsIn(folder: string, pattern: RegExp): Socket[] {
@@ -34,9 +36,6 @@ function accepts(path: string): Promise<boolean> {
       settle(true)
     })
     socket.once('error', () => {
-      settle(false)
-    })
-    socket.setTimeout(CONNECT_MS, () => {
       settle(false)
     })
   })
@@ -75,7 +74,7 @@ async function firstLive(folder: string, names: readonly string[]): Promise<stri
  */
 export async function desktopDisplay(
   runtime: string,
-  x11 = '/tmp/.X11-unix',
+  x11: string,
 ): Promise<Readonly<Record<string, string>>> {
   const newestFirst = socketsIn(runtime, /^wayland-\d+$/u)
     .toSorted((a, b) => b.stat.mtimeMs - a.stat.mtimeMs)
@@ -91,4 +90,21 @@ export async function desktopDisplay(
     lowestFirst.map((number) => `X${number}`),
   )
   return x === undefined ? {} : { DISPLAY: `:${x.slice(1)}` }
+}
+
+/**
+ * `env`, with the desktop session's display filled in from its sockets when it names none, so a
+ * window opens on the live session (see desktopDisplay).
+ *
+ * @param env - The caller's environment
+ * @param x11 - The folder holding X's sockets
+ * @returns The environment, with WAYLAND_DISPLAY or DISPLAY set when a live socket was found
+ */
+export async function desktopEnvironment(
+  env: Readonly<Record<string, string | undefined>>,
+  x11: string,
+): Promise<Record<string, string | undefined>> {
+  if ((env['DISPLAY'] ?? '') !== '' || (env['WAYLAND_DISPLAY'] ?? '') !== '') return { ...env }
+  const runtime = env['XDG_RUNTIME_DIR'] ?? `/run/user/${userInfo().uid}`
+  return { ...env, ...(await desktopDisplay(runtime, x11)) }
 }

@@ -1,10 +1,10 @@
 import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
 
-import type { Workspace } from '@benfeather-skills/engine-runtime'
+import { ownEnv, type Workspace } from '@benfeather-skills/engine-runtime'
 
 import { godotArgs, type GodotArgs } from './godot-args.ts'
+import { godotDataRoot } from './godot-data.ts'
 
 // Finds this checkout's Godot editors however they were started: from the toolkit, a shell, a
 // desktop launcher or the project manager. A command line names its project by --path, by a
@@ -33,33 +33,28 @@ function editorArgs(cmdline: readonly string[], windowed: boolean): GodotArgs | 
   return args.mode.kind === 'editor' && !(windowed && args.headless) ? args : null
 }
 
-/** The pid of each Godot editor process (Linux /proc) whose project is this checkout's root. */
-export function checkoutEditors(root: string, windowed = false): number[] {
+/** Each Godot editor process (Linux /proc) whose project is this checkout's root, parsed. */
+function editorsOn(root: string, windowed: boolean): { pid: number; args: GodotArgs }[] {
   const want = real(root)
-  if (want === null || !existsSync('/proc/self/cmdline')) return []
-  const found: number[] = []
-  for (const name of readdirSync('/proc').filter((entry) => /^\d+$/u.test(entry))) {
-    try {
-      const cmdline = readFileSync(`/proc/${name}/cmdline`, 'utf8').split('\0').filter(Boolean)
-      const args = editorArgs(cmdline, windowed)
-      if (args === null) continue
-      if (projectOf(args, realpathSync(`/proc/${name}/cwd`)) === want) found.push(Number(name))
-    } catch {
-      /* Processes end while /proc is being scanned. */
-    }
-  }
-  return found
+  if (want === null || process.platform !== 'linux') return []
+  return readdirSync('/proc')
+    .filter((entry) => /^\d+$/u.test(entry))
+    .flatMap((name) => {
+      try {
+        const cmdline = readFileSync(`/proc/${name}/cmdline`, 'utf8').split('\0').filter(Boolean)
+        const args = editorArgs(cmdline, windowed)
+        const own = args !== null && projectOf(args, realpathSync(`/proc/${name}/cwd`)) === want
+        return own ? [{ pid: Number(name), args }] : []
+      } catch {
+        // Processes end while /proc is being scanned.
+        return []
+      }
+    })
 }
 
-/** The port a process's command line gives with --lsp-port, or null. */
-function lspPortOf(pid: number): number | null {
-  try {
-    const cmdline = readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0').filter(Boolean)
-    return godotArgs(cmdline.slice(1)).lspPort ?? null
-  } catch {
-    // The editor quit while its command line was read.
-    return null
-  }
+/** The pid of each Godot editor process (Linux /proc) whose project is this checkout's root. */
+export function checkoutEditors(root: string, windowed = false): number[] {
+  return editorsOn(root, windowed).map((editor) => editor.pid)
 }
 
 /**
@@ -69,9 +64,7 @@ function lspPortOf(pid: number): number | null {
  */
 export function editorLspPort(root: string): number | null {
   return (
-    checkoutEditors(root, true)
-      .map((pid) => lspPortOf(pid))
-      .find((port) => port !== null) ?? null
+    editorsOn(root, true).find((editor) => editor.args.lspPort !== undefined)?.args.lspPort ?? null
   )
 }
 
@@ -109,11 +102,7 @@ export function editorPids(ws: Workspace, windowed = false): number[] {
 
 /** The checkout's editors the godot-mcp-toolkit registry lists, live, with their bridge ports. */
 export function registryEditors(ws: Workspace): { pid: number; port: number }[] {
-  const data =
-    process.platform === 'darwin'
-      ? join(homedir(), 'Library/Application Support')
-      : (process.env['XDG_DATA_HOME'] ?? join(homedir(), '.local/share'))
-  const dir = join(data, 'godot-mcp-toolkit/entries')
+  const dir = join(godotDataRoot(ownEnv()), 'godot-mcp-toolkit/entries')
   if (!existsSync(dir)) return []
   return readdirSync(dir).flatMap((name) => {
     try {
