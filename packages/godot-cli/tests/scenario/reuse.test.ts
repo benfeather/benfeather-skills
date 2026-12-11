@@ -80,3 +80,23 @@ it('a run that gave the checkout lease back between its plays keeps its passes o
   queued.keep(passed, { tree, plans: new Map([['a', plan('a')]]) })
   expect(scenarioReuse(ctx, run, plans).play).toHaveLength(0)
 })
+
+it('a run whose plan, made again on the tree it played, takes shots keeps no pass; one not made again keeps its own', () => {
+  const { ctx } = passCheckout(fixture)
+  const plans = [plan('a')]
+  const passed = [{ name: 'a', iteration: 1, ok: true, copies: [] }]
+  const tree = checkoutTree(ctx.ws)
+  const shooting = { ...plan('a'), recipe: { ...plan('a').recipe, shots: true } }
+  scenarioReuse(ctx, run, plans).keep(passed, { tree, plans: new Map([['a', shooting]]) })
+  expect(scenarioReuse(ctx, run, plans).play).toHaveLength(1)
+  scenarioReuse(ctx, run, plans).keep(passed, { tree, plans: new Map() })
+  expect(scenarioReuse(ctx, run, plans).play).toHaveLength(0)
+})
+
+it('a checkout outside git has no tree to key a pass on, so it keeps and reuses none', () => {
+  const { ctx } = passCheckout(fixture)
+  const outside = { ...ctx, ws: { ...ctx.ws, gitRoot: null } }
+  const passed = [{ name: 'a', iteration: 1, ok: true, copies: [] }]
+  scenarioReuse(outside, run, [plan('a')]).keep(passed)
+  expect(scenarioReuse(ctx, run, [plan('a')]).play).toHaveLength(1)
+})

@@ -4,7 +4,7 @@
 import { cleanEnv } from '@benfeather-skills/engine-runtime'
 
 import type { Context } from '../core/operations.ts'
-import { earlierPass, keepPass, passKey, type EarlierPass, type PassKey } from '../verify/passes.ts'
+import { earlierPass, keepPass, passKey, type EarlierPass } from '../verify/passes.ts'
 import type { ScenarioRun } from './iteration.ts'
 import type { Plan, ScenarioInput } from './plan.ts'
 import { passedRun } from './report.ts'
@@ -76,7 +76,7 @@ export function scenarioReuse(
   input: ScenarioInput,
   plans: readonly Plan[],
 ): ScenarioReuse {
-  const keys = new Map<string, PassKey>()
+  const keyed = new Map<string, Plan>()
   const reused = new Map<string, ScenarioRun>()
   const kept = plans.filter((plan) => reusable(ctx, input, plan))
   // Only a run with a scenario to reuse hashes the tree.
@@ -84,19 +84,18 @@ export function scenarioReuse(
   for (const plan of kept) {
     if (base === undefined) break
     const key = { ...base, options: scenarioOptions(input, plan) }
-    keys.set(plan.name, key)
+    keyed.set(plan.name, plan)
     const earlier: EarlierPass | undefined = input.fresh ? undefined : earlierPass(ctx.ws, [key])
     if (earlier?.data !== undefined)
       reused.set(plan.name, { ...(earlier.data as ScenarioRun), reused: earlier.job })
   }
   /** The plan a played run's pass is kept under, if it passed and its pass may be kept. */
   const keptPlan = (run: ScenarioRun, playedOn: PlayedOn | undefined): Plan | undefined => {
-    if (!run.ok || !keys.has(run.name) || reused.has(run.name)) return undefined
-    const plan = playedOn?.plans.get(run.name) ?? plans.find((p) => p.name === run.name)
+    const planned = keyed.get(run.name)
+    if (!run.ok || planned === undefined || reused.has(run.name)) return undefined
+    const plan = playedOn?.plans.get(run.name) ?? planned
     // A plan made again on a moved tree may no longer be one whose pass is kept.
-    if (plan === undefined || (playedOn !== undefined && !reusable(ctx, input, plan)))
-      return undefined
-    return plan
+    return playedOn === undefined || reusable(ctx, input, plan) ? plan : undefined
   }
   return {
     reused,
