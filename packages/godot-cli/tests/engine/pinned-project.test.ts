@@ -4,7 +4,7 @@ import { existsSync, lstatSync, mkdtempSync, readlinkSync, rmSync, writeFileSync
 import { join } from 'node:path'
 
 import { git } from '@benfeather-skills/engine-runtime'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
 import { Job } from '../../src/core/jobs.ts'
 import { pinnedEnv } from '../../src/core/pinned-sources.ts'
@@ -46,6 +46,28 @@ withShm(
     expect(warnings[0]).toMatch(/can't reflink them \((?:EXDEV|ENOTSUP|EOPNOTSUPP)\)/u)
   },
 )
+
+withShm("a job's private project that can't reflink the checkout warns of it on stderr", () => {
+  const f = committed()
+  const state = mkdtempSync(join(shm, 'state-'))
+  made.push(state)
+  const written: string[] = []
+  const stderr = vi.spyOn(process.stderr, 'write').mockImplementation((chunk) => {
+    written.push(String(chunk))
+    return true
+  })
+  try {
+    engineProject({
+      ws: { ...f.ws, state },
+      env: pinnedEnv(git(f.ws.root, ['rev-parse', 'HEAD^{tree}'])),
+      signal: new AbortController().signal,
+      job: new Job({ ...f.ws, state }, 'verify', {}),
+    })
+  } finally {
+    stderr.mockRestore()
+  }
+  expect(written.join('')).toMatch(/^godot-cli: warning: the private project links its sources/mu)
+})
 
 /** The fixture with a submodule at lib holding lib.gd, committed, and a pinned run on it. */
 function withSubmodule() {

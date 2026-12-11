@@ -11,10 +11,8 @@ import {
 } from 'node:fs'
 import { join, sep } from 'node:path'
 
-import { ToolError } from '@benfeather-skills/engine-runtime'
-
 import { helperRoot } from '../core/config.ts'
-import type { Context } from '../core/operations.ts'
+import { jobOf, type Context } from '../core/operations.ts'
 import { firstNames, importInEditor, refuseEditorOwnedCache } from '../import/editor-owned.ts'
 import { runImport } from '../import/run.ts'
 import { importCacheDrift, recordCacheOrigin } from '../import/state.ts'
@@ -46,8 +44,7 @@ export function isolatedSettings(text: string): string {
 // cheap on supporting filesystems and never aliases writable cache files. The import cache is the
 // checkout's either way: a runtime input, which no tree holds.
 export function engineProject(ctx: Context, name = 'project'): string {
-  if (!ctx.job) throw new ToolError('INTERNAL_ERROR', 'Engine operations require a job.')
-  const root = join(ctx.job.directory, name)
+  const root = join(jobOf(ctx).directory, name)
   mkdirSync(root, { recursive: true })
   let pinned: boolean
   try {
@@ -60,11 +57,8 @@ export function engineProject(ctx: Context, name = 'project'): string {
     throw error
   }
   if (!pinned)
-    for (const entry of readdirSync(ctx.ws.root)) {
-      if (leftOut(entry)) continue
-      const target = join(root, entry)
-      if (!existsSync(target)) symlinkSync(join(ctx.ws.root, entry), target)
-    }
+    for (const entry of readdirSync(ctx.ws.root))
+      if (!leftOut(entry)) symlinkSync(join(ctx.ws.root, entry), join(root, entry))
   symlinkSync(helperRoot, join(root, 'godot_cli_tools'))
   writeFileSync(
     join(root, 'project.godot'),
