@@ -19,3 +19,10 @@ test.env, 0 bar load flakes (editor.test.ts timed out at load 42, passed alone).
 safe.directory: checkout and tests run as one user. #93's LFS cases set the filter in their own repo
 (lfs-fixture.ts, worktrees.test.ts), whose redundant per-test GIT_CONFIG override is gone.
 Next: the full gate. Tried and failed: the isolation in pools.ts alone (see above).
+
+Done: the gate. `GODOT_CLI_ENGINE_TESTS=required nix develop --command bun run check` exited 1 twice,
+both times only on blender-cli tests/gui-start.test.ts 'says so when its log is gone' (60 s timeout
+at load ~20-35; #137's known flake; mechanism commented on #137). Every other step passed:
+fmt, lint, typecheck, python, gdscript, each package's test (godot-cli 318 files fully covered), and,
+run by hand after it, fallow, skills, release, land-test, hooks, tarball. blender-cli's test step
+alone passed. Next: nothing; land. Tried and failed: nothing further.
