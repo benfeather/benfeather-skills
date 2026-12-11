@@ -16,7 +16,7 @@ export async function operationWorkspace(
   name: string,
   input: unknown,
 ): Promise<Readonly<{ ws: Workspace; staged: boolean }>> {
-  assertBun()
+  assertBun(Bun.version)
   const ws = workspace(cwd)
   const staged =
     name === 'verify' && ws.gitRoot !== null && stagedGateInput.safeParse(input).success

@@ -19,6 +19,7 @@ import { engineClaims } from './engine-limits.ts'
 import { flakeDir, flakeRef } from './flake.ts'
 import { godotArgs } from './godot-args.ts'
 import { godotDataEnvironment } from './godot-data.ts'
+import { present } from './narrow.ts'
 
 export function versionAtLeast(actual: string, minimum: string): boolean {
   const a = actual.replace(/^v/u, '').split('.').map(Number)
@@ -29,9 +30,14 @@ export function versionAtLeast(actual: string, minimum: string): boolean {
   return true
 }
 
-export function assertBun(): void {
-  if (!versionAtLeast(Bun.version, '1.4.0'))
-    throw new ToolError('RUNTIME_TOO_OLD', `Bun >=1.4 is required; running ${Bun.version}.`)
+/**
+ * Fails a Bun older than godot-cli needs.
+ *
+ * @param version - The running Bun's version.
+ */
+export function assertBun(version: string): void {
+  if (!versionAtLeast(version, '1.4.0'))
+    throw new ToolError('RUNTIME_TOO_OLD', `Bun >=1.4 is required; running ${version}.`)
 }
 
 /**
@@ -142,7 +148,7 @@ export function emptyWorktrees(ws: Workspace): string[] {
   return git(ws.root, ['worktree', 'list', '--porcelain'])
     .split('\n\n')
     .flatMap((entry) => {
-      const path = (entry.split('\n')[0] ?? '').replace(/^worktree /u, '')
+      const path = present(entry.split('\n')[0], 'a worktree line').replace(/^worktree /u, '')
       const empty = existsSync(path) && readdirSync(path).length === 0
       return empty && !entry.includes('\nlocked initializing') ? [path] : []
     })
@@ -251,7 +257,7 @@ async function probeVersion(
   }
   throw new ToolError(
     'ENGINE_VERSION_UNKNOWN',
-    `\`${executable} --version\` ${probeOutcome(attempts.at(-1))} (${attempts.length} tries); its version is unknown. Retry: a loaded machine can stall it.`,
+    `\`${executable} --version\` ${probeOutcome(present(attempts.at(-1), 'a probe'))} (${attempts.length} tries); its version is unknown. Retry: a loaded machine can stall it.`,
     { executable, attempts },
     { retryable: true },
   )
@@ -266,8 +272,7 @@ type ProbeAttempt = {
 }
 
 /** How a failed probe's last try ended, in words. */
-function probeOutcome(last: ProbeAttempt | undefined): string {
-  if (last === undefined) return 'was not run'
+function probeOutcome(last: ProbeAttempt): string {
   if (last.timedOut) return `timed out after ${last.timeoutMs} ms`
   return last.exitCode === 0 ? 'printed no version' : `exited ${last.exitCode}`
 }

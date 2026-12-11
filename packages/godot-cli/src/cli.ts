@@ -145,7 +145,7 @@ async function dispatch({ args, json, quiet }: Globals): Promise<void> {
 }
 
 export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<void> {
-  assertBun()
+  assertBun(Bun.version)
   const flags = globals(argv)
   const [first] = flags.args
   // A help or schema request takes the operation path, which answers it before reading stdin.

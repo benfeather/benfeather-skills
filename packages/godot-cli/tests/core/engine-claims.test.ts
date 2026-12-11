@@ -3,10 +3,15 @@
 import { chmodSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
 import { engineCaller } from '../../src/core/engine-admission.ts'
-import { engineClaims, type ClaimBasis } from '../../src/core/engine-limits.ts'
+import {
+  engineClaims,
+  memoryReport,
+  refuseOversizeClaim,
+  type ClaimBasis,
+} from '../../src/core/engine-limits.ts'
 import { engine } from '../../src/core/environment.ts'
 import { rootContext } from '../support/admissions.ts'
 import { defined, fixture, inNamespace } from '../support/fixtures.ts'
@@ -58,5 +63,26 @@ it('a godot-cli launch admits under the memory floor its settings name', () => {
     })
   } finally {
     process.env['GODOT_CLI_MEMORY_FLOOR_GB'] = before
+  }
+})
+
+it('with no memory limit a drawn process claims as a headless one, and doctor names the watchdog alone', () => {
+  const f = fixture({
+    'godot-cli.json': JSON.stringify({ version: 1, devShell: 'none', engine: { memoryGB: 0 } }),
+  })
+  fixtures.push(f)
+  const [drawn, headless] = engineClaims(f.ws, 2, { claim: ['drawn'] })
+  expect(defined(drawn).memory).toMatchObject({ limitBytes: undefined })
+  expect(defined(drawn).memory.claimBytes).toBe(defined(headless).memory.claimBytes)
+  expect(defined(headless).render).toBe('headless')
+  expect(memoryReport(f.ws, {})).toMatchObject({ processLimitGB: 0, scope: 'watchdog only' })
+  // Uncapped copies are refused only when their claims pass the whole budget.
+  vi.stubEnv('ENGINE_RUNTIME_MEMORY_BUDGET_GB', '64')
+  try {
+    expect(() => {
+      refuseOversizeClaim(engineClaims(f.ws, 4, { claim: 'drawn' }), { headlessClients: false })
+    }).not.toThrow()
+  } finally {
+    vi.unstubAllEnvs()
   }
 })
