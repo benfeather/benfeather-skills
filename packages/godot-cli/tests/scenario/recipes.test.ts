@@ -7,7 +7,7 @@ import { afterEach, expect, it } from 'vitest'
 import { execute } from '../../src/core/operations.ts'
 import '../../src/registry.ts'
 import { recipeLine } from '../../src/scenario/list.ts'
-import { lateJoinerRisk } from '../../src/scenario/recipes.ts'
+import { lateJoinerRisk, lateMarkerMissed } from '../../src/scenario/recipes.ts'
 import { removeWork, work } from '../support/scenario-work.ts'
 
 afterEach(() => {
@@ -25,6 +25,18 @@ it('a late-joiner recipe risks a deadlock only when fewer join early than the ho
   )
   expect(lateJoinerRisk(recipe, '--peers')).toBeNull()
   expect(lateJoinerRisk({ ...late, alone: true }, '--peers')).toBeNull()
+})
+
+it('a missed late marker says how long the host had, and why it may never come only when it may not', () => {
+  const recipe = { ...work('', {}).recipe, late: 'Scenario: ready', args: ['--auto-start'] }
+  const missed = lateMarkerMissed(recipe, undefined)
+  expect(missed.code).toBe('LATE_MARKER_TIMEOUT')
+  expect(missed.message).toMatch(
+    /\/Scenario: ready\/ within \d+ s, so the late joiner never started\.$/u,
+  )
+  expect(lateMarkerMissed(recipe, '--peers').message).toContain(
+    'the host is told to wait for 1 peer',
+  )
 })
 
 it('scenario list gives each recipe its players, drawing, timeout and options on one line', () => {

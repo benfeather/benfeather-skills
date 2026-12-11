@@ -2,6 +2,7 @@ import { ToolError } from '@benfeather-skills/engine-runtime'
 
 import { config, type ProjectConfig } from '../core/config.ts'
 import { localPath } from '../core/context.ts'
+import { present } from '../core/narrow.ts'
 import type { Context } from '../core/operations.ts'
 import { copyRoles, runRender, type Plan, type ScenarioInput } from './plan.ts'
 import { resolveRecipe } from './recipes.ts'
@@ -95,8 +96,7 @@ export function refuseVideo(ctx: Context, input: ScenarioInput, plans: readonly 
       'VIDEO_ONE_RUN',
       '--video records one run: give one scenario, without --repeat, or record each in turn.',
     )
-  const [plan] = plans
-  if (plan === undefined) throw new ToolError('INTERNAL_ERROR', 'There is no scenario to record.')
+  const plan = present(plans[0], 'a scenario to record')
   videoOutput(ctx, { video: input.video, overwrite: input.overwrite }, plan.name)
   const copy = input.videoCopy ?? 'host'
   const roles = copyRoles(plan.recipe)

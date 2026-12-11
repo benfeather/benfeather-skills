@@ -136,11 +136,14 @@ export function lateJoinerRisk(recipe: RecipeView, peersFlag: string | undefined
 }
 
 /** The failure of a run whose host never logged the recipe's late marker, and why it may not have. */
-export function lateMarkerMissed(recipe: RecipeView, peersFlag: string | undefined): ToolError {
+export function lateMarkerMissed(
+  recipe: RecipeView & Readonly<{ late: string }>,
+  peersFlag: string | undefined,
+): ToolError {
   const risk = lateJoinerRisk(recipe, peersFlag)
   return new ToolError(
     'LATE_MARKER_TIMEOUT',
-    `The host never logged the late marker /${recipe.late ?? ''}/ within ${recipe.lateWait} s, so the late joiner never started${risk === null ? '' : `: ${risk}`}.`,
+    `The host never logged the late marker /${recipe.late}/ within ${recipe.lateWait} s, so the late joiner never started${risk === null ? '' : `: ${risk}`}.`,
   )
 }
 

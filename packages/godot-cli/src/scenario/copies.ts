@@ -176,7 +176,7 @@ class CopyGroup {
       const late = work.recipe.late ?? ''
       if (late !== '')
         await this.waitForHost(host, late, work.recipe.lateWait, () =>
-          lateMarkerMissed(work.recipe, work.network.peersFlag),
+          lateMarkerMissed({ ...work.recipe, late }, work.network.peersFlag),
         )
       this.start('client')
     }
