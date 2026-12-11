@@ -93,19 +93,26 @@ it('a thrown error is never retried', async () => {
   expect(listNames).not.toHaveBeenCalled()
 })
 
-// A server that registers its extension tool just after it connects, as godot-mcp-server 1.1.2 does
-// when its extension discovery overruns its deadline.
+// A server whose extension tool is missing at the first call and registered by the time the client
+// lists the tools, as godot-mcp-server 1.1.2's is when its extension discovery overruns its deadline.
 const lateServer = `import { McpServer } from '${import.meta.resolve('@modelcontextprotocol/sdk/server/mcp.js')}'
 import { StdioServerTransport } from '${import.meta.resolve('@modelcontextprotocol/sdk/server/stdio.js')}'
 
 const server = new McpServer({ name: 'late', version: '1.0.0' })
 server.registerTool('discover_tools', { description: 'built in' }, async () => ({ content: [] }))
-await server.connect(new StdioServerTransport())
-setTimeout(() => {
-  server.registerTool('${call.name}', { description: 'extension' }, async () => ({
-    content: [{ type: 'text', text: '{"success":true}' }],
-  }))
-}, 20)
+const transport = new StdioServerTransport()
+await server.connect(transport)
+const receive = transport.onmessage
+let discovered = false
+transport.onmessage = (message, extra) => {
+  if (message.method === 'tools/list' && !discovered) {
+    discovered = true
+    server.registerTool('${call.name}', { description: 'extension' }, async () => ({
+      content: [{ type: 'text', text: '{"success":true}' }],
+    }))
+  }
+  receive(message, extra)
+}
 `
 
 let dir: string | undefined
