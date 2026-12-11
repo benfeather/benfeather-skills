@@ -148,11 +148,12 @@ export function outcomeOf<T>(
 
 /**
  * Writes the job (with a result path added) into the job's folder, then runs the runner on it in a
- * private engine project, on a private display unless headless, and reads the result. Unless errors
- * are allowed, Godot stops at its first SCRIPT ERROR, as in engine run (engineRunStop). For gpu it
- * first takes its GPU turn (withEngineTurn), then refreshes the import cache and snapshots the
- * project on the tree it took back: the checkout lease is set down while it waits, so the tree may
- * have changed.
+ * private engine project, on a private display unless headless, and reads the result. It plays no
+ * sound (Godot's Dummy audio driver, which headless implies), so a machine with no sound card or
+ * server (CI's runner) draws it without the audio drivers' errors. Unless errors are allowed, Godot
+ * stops at its first SCRIPT ERROR, as in engine run (engineRunStop). For gpu it first takes its GPU
+ * turn (withEngineTurn), then refreshes the import cache and snapshots the project on the tree it
+ * took back: the checkout lease is set down while it waits, so the tree may have changed.
  * @param ctx - The operation's context.
  * @param runner - The runner.
  * @param job - The job.
@@ -174,12 +175,12 @@ export function runJob(
     const jobFile = join(owner.directory, `${job.mode}.job.json`)
     const resultFile = join(owner.directory, `${job.mode}.result.json`)
     writeFileSync(jobFile, JSON.stringify({ ...job, result: resultFile }))
-    const headless = run.render === 'headless' ? ['--headless'] : []
+    const silent = run.render === 'headless' ? ['--headless'] : ['--audio-driver', 'Dummy']
     const result = await inEngineProject(turn, `${job.mode}_project`, (project) => {
       run.prepareProject?.(project)
       return draw(
         [
-          ...headless,
+          ...silent,
           ...(run.extra ?? []),
           '--path',
           project,
