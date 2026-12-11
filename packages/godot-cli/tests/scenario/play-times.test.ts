@@ -65,6 +65,14 @@ it('a mixed play keeps its drawn host’s peak and its headless clients’ apart
   expect(peaks['headless']).toBe(1.5)
 })
 
+it("a scenario never played headless takes its clients' peak as its headless one, and a way that measured none has none", async () => {
+  const f = setup({})
+  await recordPlayTime(f.ws, { ...play('lan', 30), peakGB: 5, headlessPeakGB: 1.5 })
+  await recordPlayTime(f.ws, play('lan', 60, 'software'))
+  appendFileSync(playTimesFile(f.ws), 'null\n')
+  expect(recentPeaks(f.ws, 'lan')).toEqual({ gpu: 5, headless: 1.5 })
+})
+
 it('the history lives in the main checkout and keeps its newest lines once it grows past 1 MB', async () => {
   const f = setup({})
   expect(playTimesFile(f.ws)).toBe(`${f.ws.mainRoot}/.tmp/godot-cli/scenario-times.jsonl`)

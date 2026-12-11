@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import type { Workspace } from '@benfeather-skills/engine-runtime'
+import { z } from 'zod'
 
 import { appendHistory } from '../core/history-file.ts'
 import { median } from '../scene/motion.ts'
@@ -16,18 +17,22 @@ import type { RecipeView } from './recipes.ts'
 /**
  * One play: the scenario, how it drew, its wall time after its waits, the most one of its processes
  * held resident (a mixed play's drawn host's) and the most one of its headless clients held (a
- * mixed play's), the limit it ran under (when the limit was on), and whether it passed.
+ * mixed play's), the limit it ran under (when the limit was on), and whether it passed. A line of
+ * the history that isn't one, torn or foreign, is skipped.
  */
-export interface PlayTime {
-  readonly name: string
-  readonly render: string
-  readonly seconds: number
-  readonly peakGB?: number
-  readonly headlessPeakGB?: number
-  readonly limitGB?: number
-  readonly ok: boolean
-  readonly at: string
-}
+const playSchema = z.object({
+  name: z.string(),
+  render: z.string(),
+  seconds: z.number(),
+  peakGB: z.number().optional(),
+  headlessPeakGB: z.number().optional(),
+  limitGB: z.number().optional(),
+  ok: z.boolean(),
+  at: z.string(),
+})
+
+/** One play of a scenario, as the history keeps it (playSchema). */
+export type PlayTime = Readonly<z.infer<typeof playSchema>>
 
 /**
  * A scenario's recent cost as it draws one way: the median of its last plays, how many, and how;
@@ -61,16 +66,13 @@ export async function recordPlayTime(
   await appendHistory(playTimesFile(ws), [JSON.stringify(play)], { trimBytes, keptLines })
 }
 
-/** Whether a parsed line is a play, so a torn or foreign line is skipped. */
-function isPlay(value: unknown): value is PlayTime {
-  if (typeof value !== 'object' || value === null) return false
-  const play = value as Partial<Record<keyof PlayTime, unknown>>
-  return (
-    typeof play.name === 'string' &&
-    typeof play.render === 'string' &&
-    typeof play.seconds === 'number' &&
-    typeof play.ok === 'boolean'
-  )
+/** A history line's play, or undefined for a torn or foreign line. */
+function parsePlay(line: string): PlayTime | undefined {
+  try {
+    return playSchema.safeParse(JSON.parse(line)).data
+  } catch {
+    return undefined
+  }
 }
 
 /**
@@ -80,14 +82,16 @@ function isPlay(value: unknown): value is PlayTime {
 function peakOf(
   plays: readonly PlayTime[],
 ): Pick<PlayCost, 'peakGB' | 'headlessPeakGB' | 'limitGB'> {
-  const measured = plays.filter((play) => typeof play.peakGB === 'number')
+  const measured = plays.filter(
+    (play): play is PlayTime & { peakGB: number } => play.peakGB !== undefined,
+  )
   const latest = measured.at(-1)
   if (latest === undefined) return {}
   const clients = measured.flatMap((play) =>
-    typeof play.headlessPeakGB === 'number' ? [play.headlessPeakGB] : [],
+    play.headlessPeakGB === undefined ? [] : [play.headlessPeakGB],
   )
   return {
-    peakGB: Math.max(...measured.map((play) => play.peakGB ?? 0)),
+    peakGB: Math.max(...measured.map((play) => play.peakGB)),
     ...(clients.length === 0 ? {} : { headlessPeakGB: Math.max(...clients) }),
     ...(latest.limitGB === undefined ? {} : { limitGB: latest.limitGB }),
   }
@@ -104,24 +108,18 @@ export function playCosts(ws: Pick<Workspace, 'mainRoot'>): PlayCosts {
   const file = playTimesFile(ws)
   const costs = new Map<string, Map<string, PlayCost>>()
   if (!existsSync(file)) return costs
-  const plays = new Map<string, PlayTime[]>()
+  const plays = new Map<string, { name: string; render: string; all: PlayTime[] }>()
   for (const line of readFileSync(file, 'utf8').split('\n')) {
-    if (line === '') continue
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(line)
-    } catch {
-      continue
-    }
-    if (!isPlay(parsed)) continue
-    const key = JSON.stringify([parsed.name, parsed.render])
-    const seen = plays.get(key) ?? []
-    seen.push(parsed)
-    plays.set(key, seen)
+    const parsed = parsePlay(line)
+    if (parsed === undefined) continue
+    const { name, render } = parsed
+    const key = JSON.stringify([name, render])
+    const group = plays.get(key) ?? { name, render, all: [] }
+    group.all.push(parsed)
+    plays.set(key, group)
   }
-  for (const all of plays.values()) {
+  for (const { name, render, all } of plays.values()) {
     const recent = all.slice(-recentPlays)
-    const { name, render } = all[0] ?? { name: '', render: '' }
     const byRender = costs.get(name) ?? new Map<string, PlayCost>()
     byRender.set(render, {
       seconds: Math.round(median(recent.map((play) => play.seconds))),
