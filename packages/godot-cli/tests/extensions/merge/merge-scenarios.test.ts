@@ -3,6 +3,8 @@ import { git } from '@benfeather-skills/engine-runtime'
 // whole smoke suite added where discovery is blind and the sweeps it reaches given --sweeps.
 import { afterEach, expect, it } from 'vitest'
 
+import { workspace } from '../../../src/core/context.ts'
+import { Job } from '../../../src/core/jobs.ts'
 import { addSuite, chooseScenarios } from '../../../src/extensions/merge/merge-scenarios.ts'
 import type { Affected } from '../../../src/scenario/affected-scenarios.ts'
 import { defined } from '../../support/fixtures.ts'
@@ -149,6 +151,23 @@ it("merge check plays the branch's affected scenarios, no sweep unasked, and say
   expect(result.error).toBeNull()
   expect(gateRuns(r)).toContain('scenario run a --json')
   expect(result.data).toMatchObject({ scenarios: { suite: null, scenarios: ['a'] } })
+})
+
+it('the earlier runs a scenario pass reused are kept as evidence', async () => {
+  const r = profiled()
+  commit(r.wt, 'game/b.gd', 'extends Node\n')
+  const earlier = new Job(workspace(r.wt), 'scenario run', {})
+  earlier.finish('passed', {})
+  const id = earlier.record.id
+  const said = { version: 1, ok: true, operation: 'scenario run', jobId: null, error: null }
+  const data = { runs: [{ reused: id }, {}] }
+  const result = await merge(
+    r,
+    {},
+    { FAKE_SMOKE_DOES: `echo '${JSON.stringify({ ...said, data })}'` },
+  )
+  expect(result.error).toBeNull()
+  expect(result.data).toMatchObject({ jobs: [id] })
 })
 
 it('merge check plays no scenario for a docs-only branch; --smoke plays the suite anyway', async () => {

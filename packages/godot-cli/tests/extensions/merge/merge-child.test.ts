@@ -52,8 +52,8 @@ function failure(run: ChildRun<unknown>, as: ChildStep = step) {
 }
 
 it("a run that passed gives its result's data", () => {
-  const run = ended({ exitCode: 0, result: { ok: true, data: { tests: [] } } })
-  expect(childPass(run, step)).toEqual({ tests: [] })
+  const run = ended({ exitCode: 0, result: { ok: true, data: { tests: [] }, jobId: 'j' } })
+  expect(childPass(run, step)).toEqual({ ok: true, data: { tests: [] }, jobId: 'j' })
 })
 
 it('a run that exited 0 without the data its step needs is no pass', () => {
@@ -157,4 +157,78 @@ it("a .env file Bun doesn't load for the run's NODE_ENV leaves the merge's own v
     parse: (data) => ({ success: true as const, data }),
   })
   expect(run.result).toEqual({ ok: true, data: { limit: '999' }, jobId: 'j' })
+})
+
+/** Runs a stand-in godot-cli that prints `output` (each line as given) under runChild with `parse`. */
+async function standIn(
+  output: readonly string[],
+  parse: (
+    data: unknown,
+  ) => Readonly<{ success: true; data: unknown }> | Readonly<{ success: false }>,
+) {
+  const f = fixture({ 'project.godot': '[application]\n' })
+  const self = join(f.ws.root, '.git', 'self.ts')
+  const lines = output.map((line) => `console.log(${JSON.stringify(line)})`).join('\n')
+  writeFileSync(self, `#!${process.execPath}\n${lines}\n`)
+  chmodSync(self, 0o755)
+  const ctx: Context = {
+    ws: f.ws,
+    env: { ...process.env, GODOT_CLI_SELF: self },
+    signal: new AbortController().signal,
+    job: new Job(f.ws, 'merge', {}),
+  }
+  return runChild(ctx, {
+    worktree: f.ws.root,
+    tree: 'a'.repeat(40),
+    args: ['test'],
+    log: 'child',
+    parse,
+  })
+}
+
+const anything = (data: unknown) => ({ success: true as const, data })
+
+it('lines of log that start with a brace but hold no result are passed over for the one that does', async () => {
+  const result = JSON.stringify({
+    version: 1,
+    ok: true,
+    operation: 'test',
+    jobId: 'j',
+    data: 1,
+    error: null,
+  })
+  const run = await standIn([result, '{ not json', '{"some":"json"}'], anything)
+  expect(run.result).toEqual({ ok: true, data: 1, jobId: 'j' })
+})
+
+it('a pass whose data is not what the step needs reads as no result', async () => {
+  const result = JSON.stringify({
+    version: 1,
+    ok: true,
+    operation: 'test',
+    jobId: 'j',
+    data: 1,
+    error: null,
+  })
+  const run = await standIn([result], () => ({ success: false as const }))
+  expect(run.result).toBeNull()
+})
+
+it('with no stand-in named, merge runs this godot-cli itself', async () => {
+  const f = fixture({ 'project.godot': '[application]\n' })
+  const ctx: Context = {
+    ws: f.ws,
+    env: { ...process.env, GODOT_CLI_SELF: '' },
+    signal: new AbortController().signal,
+    job: new Job(f.ws, 'merge', {}),
+  }
+  const run = await runChild(ctx, {
+    worktree: f.ws.root,
+    tree: 'a'.repeat(40),
+    args: ['job', 'list'],
+    log: 'child',
+    parse: anything,
+  })
+  expect(run.exitCode).toBe(0)
+  expect(run.result).toMatchObject({ ok: true })
 })

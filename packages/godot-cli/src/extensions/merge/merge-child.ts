@@ -32,6 +32,9 @@ export type ChildCall<T> = Readonly<{
   parse: (data: unknown) => Readonly<{ success: true; data: T }> | Readonly<{ success: false }>
 }>
 
+/** A run's pass: its data, decoded, and the job it ran as, kept as evidence (null if it named none). */
+export type Passed<T> = Readonly<{ ok: true; data: T; jobId: string | null }>
+
 /** How a run ended: the process, and the result it reported itself. */
 export type ChildRun<T> = Readonly<{
   exitCode: number
@@ -46,12 +49,7 @@ export type ChildRun<T> = Readonly<{
    * read, as a run that crashed, or a pass whose data isn't what the step needs.
    */
   result:
-    | Readonly<{
-        ok: true
-        data: T
-        /** The job it ran as, kept as evidence. */
-        jobId?: string | null
-      }>
+    | Passed<T>
     | Readonly<{ ok: false; error: NonNullable<z.infer<typeof resultSchema>['error']> }>
     | null
 }>
@@ -161,7 +159,7 @@ function reportedFailure(run: ChildRun<unknown>, step: ChildStep, error: ChildEr
 }
 
 /**
- * The data of a run that passed.
+ * The pass of a run that passed.
  *
  * @throws ToolError for any other: PROCESS_TIMEOUT or PROCESS_KILLED (retryable, state gate-busy)
  *   for one merge's wait or a signal ended, which gave no verdict; the run's own code, details and
@@ -170,7 +168,7 @@ function reportedFailure(run: ChildRun<unknown>, step: ChildStep, error: ChildEr
  *   unless the step keeps the run's; the step's code for one that failed and reported none;
  *   CHILD_RESULT_MISSING for a pass without the data the step needs.
  */
-export function childPass<T>(run: ChildRun<T>, step: ChildStep): T {
+export function childPass<T>(run: ChildRun<T>, step: ChildStep): Passed<T> {
   const where = `${step.branch} in ${step.worktree}`
   const base = { worktree: step.worktree, log: run.log, output: run.output }
   const noVerdict = (code: string, how: string) =>
@@ -195,5 +193,5 @@ export function childPass<T>(run: ChildRun<T>, step: ChildStep): T {
       `${step.what} exited 0 on ${where} without the result merge reads its verdict from.`,
       base,
     )
-  return run.result.data
+  return run.result
 }

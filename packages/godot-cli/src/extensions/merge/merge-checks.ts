@@ -63,11 +63,14 @@ async function runStep<T>(
 ): Promise<T> {
   const { args, log, parse, ...failure } = step
   const run = await runChild(ctx, { worktree: at.worktree, tree: at.tree, args, log, parse })
-  const passed = childPass(run, { branch: report.branch, worktree: at.worktree, ...failure })
-  const jobId = run.result?.ok === true ? run.result.jobId : null
-  if (jobId !== null && jobId !== undefined) at.keep(jobId)
-  for (const earlier of reusedJobs(passed)) at.keep(earlier)
-  return passed
+  const { data, jobId } = childPass(run, {
+    branch: report.branch,
+    worktree: at.worktree,
+    ...failure,
+  })
+  if (jobId !== null) at.keep(jobId)
+  for (const earlier of reusedJobs(data)) at.keep(earlier)
+  return data
 }
 
 /** Runs the gate (godot-cli verify) in the worktree, on the commit the branch holds. */
