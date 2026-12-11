@@ -13,8 +13,8 @@ export function installOrder(scripts: ReadonlyMap<string, string>): readonly str
   const visit = (name: string, path: readonly string[]) => {
     const source = scripts.get(name)
     if (source === undefined || ordered.includes(name) || path.includes(name)) return
-    for (const [, dependency] of source.matchAll(preloadPattern))
-      if (dependency !== undefined) visit(dependency, [...path, name])
+    const dependencies = [...source.matchAll(preloadPattern)].flatMap((match) => match.slice(1))
+    for (const dependency of dependencies) visit(dependency, [...path, name])
     ordered.push(name)
   }
   for (const name of [...scripts.keys()].toSorted()) visit(name, [])

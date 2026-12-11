@@ -65,7 +65,7 @@ async function enterShell(ws: Workspace, offline: boolean, capMs: number): Promi
     try {
       process.kill(-proc.pid, 'SIGKILL')
     } catch {
-      proc.kill('SIGKILL')
+      // The group has gone already.
     }
     return { error: `took over ${capMs / 1000} s` }
   }

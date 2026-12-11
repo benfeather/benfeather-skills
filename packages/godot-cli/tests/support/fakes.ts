@@ -113,9 +113,11 @@ trap 'exit 0' TERM
 while kill -0 "$PPID" 2>/dev/null; do sleep 0.1; done
 `
 
-// Hangs offline, so the cap is what ends that try; online it prints the environment it runs with.
+// Hangs offline, so the cap is what ends that try, unless FAKE_NIX_OFFLINE_OK; online it prints the
+// environment it runs with, unless FAKE_NIX_FAILS.
 const fakeNix = `#!${shell}
-case " $* " in *" --offline "*) sleep "\${FAKE_NIX_OFFLINE_SLEEP:-60}"; exit 1 ;; esac
+[ -z "\${FAKE_NIX_FAILS:-}" ] || { echo 'no such flake' >&2; exit 1; }
+case " $* " in *" --offline "*) [ -n "\${FAKE_NIX_OFFLINE_OK:-}" ] || { sleep "\${FAKE_NIX_OFFLINE_SLEEP:-60}"; exit 1; } ;; esac
 while [ "$#" -gt 0 ] && [ "$1" != --command ]; do shift; done
 shift
 exec "$@"

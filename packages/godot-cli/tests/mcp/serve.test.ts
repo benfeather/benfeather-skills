@@ -1,13 +1,13 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
 import { usesNix } from '../../src/core/dev-shell.ts'
 import { shellOutcome } from '../../src/mcp/dev-shell.ts'
-import { serve } from '../../src/mcp/serve.ts'
+import { serve, serverEntry } from '../../src/mcp/serve.ts'
 import { fakes } from '../support/fakes.ts'
-import { fixture } from '../support/fixtures.ts'
+import { fixture, poll } from '../support/fixtures.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -74,6 +74,28 @@ it('the Godot server enters the dev shell online when the offline try fails', as
   expect(log()).toContain('server exited (code 0)')
 })
 
+it('the Godot server enters the dev shell offline when it can, keeping an LSP port the shell sets', async () => {
+  const fake = fakes()
+  cleanup.push(fake.close)
+  const { ws, log } = godotCheckout('nix')
+  environment({
+    PATH: `${fake.bin}:${process.env['PATH']}`,
+    FAKE_NIX_OFFLINE_OK: '1',
+    GODOT_MCP_LSP_PORT: '6123',
+  })
+  await serve('godot', ws)
+  expect(log()).toContain('dev shell ready offline')
+})
+
+it('the Godot server fails when the dev shell fails online too', async () => {
+  const fake = fakes()
+  cleanup.push(fake.close)
+  const { ws, log } = godotCheckout('nix')
+  environment({ PATH: `${fake.bin}:${process.env['PATH']}`, FAKE_NIX_FAILS: '1' })
+  await expect(serve('godot', ws)).rejects.toThrow('Cannot enter the dev shell')
+  expect(log()).toContain('no such flake')
+})
+
 it('a missing Godot server entry fails, and the start log says why', async () => {
   const { ws, log } = godotCheckout('none')
   environment({ GODOT_CLI_GODOT_MCP_SERVER: join(ws.root, 'missing.mjs') })
@@ -109,4 +131,22 @@ it("the dev shell's env -0 output becomes its environment, and a failure its las
   expect(shellOutcome(0, 'A=1\0B=x=y\0=skipped\0\0', '')).toEqual({ env: { A: '1', B: 'x=y' } })
   expect(shellOutcome(1, '', 'one\ntwo\nthree\n')).toEqual({ error: 'two / three' })
   expect(shellOutcome(2, '', '  \n')).toEqual({ error: 'exit 2' })
+})
+
+it('the Godot server is the pinned one unless GODOT_CLI_GODOT_MCP_SERVER names another', () => {
+  expect(existsSync(serverEntry({}))).toBe(true)
+  expect(serverEntry({ GODOT_CLI_GODOT_MCP_SERVER: '/x.mjs' })).toBe('/x.mjs')
+})
+
+it('a SIGTERM to godot-cli stops the server it runs, which exits by that signal', async () => {
+  const { ws, log } = godotCheckout('none')
+  writeFileSync(
+    join(ws.root, 'server.mjs'),
+    "console.error('waiting'); setTimeout(() => {}, 30_000)\n",
+  )
+  const served = serve('godot', ws)
+  await poll(() => log().includes('waiting'))
+  process.emit('SIGTERM')
+  await served
+  expect(log()).toContain('server exited (code 1)')
 })

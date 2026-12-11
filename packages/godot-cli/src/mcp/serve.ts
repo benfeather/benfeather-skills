@@ -42,13 +42,14 @@ function startLog(ws: Workspace): (line: string) => void {
   }
 }
 
+/** The Godot MCP server's entry file: the pinned one, or GODOT_CLI_GODOT_MCP_SERVER, as tests give. */
+export const serverEntry = (env: Readonly<Record<string, string | undefined>>): string =>
+  env['GODOT_CLI_GODOT_MCP_SERVER'] ?? dependencyFile('@npgamedev/godot-mcp-server', 'index.js')
+
 /** Starts the pinned Godot MCP server in the dev shell and resolves with its exit code. */
 async function runGodotServer(ws: Workspace, note: (line: string) => void): Promise<number> {
   const env = await godotServerEnvironment(ws, note)
-  // GODOT_CLI_GODOT_MCP_SERVER replaces the pinned server's entry file, as tests do.
-  const server =
-    process.env['GODOT_CLI_GODOT_MCP_SERVER'] ??
-    dependencyFile('@npgamedev/godot-mcp-server', 'index.js')
+  const server = serverEntry(process.env)
   if (!existsSync(server))
     throw new ToolError(
       'MCP_SERVER_MISSING',

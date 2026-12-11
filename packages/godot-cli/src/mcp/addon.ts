@@ -19,14 +19,17 @@ import { extensionPath, toolkitAddon } from '../mcp-extension/mcp-extension.ts'
 import { setupExtension, type ExtensionSetup } from '../setup/setup-extension.ts'
 
 const server = '@npgamedev/godot-mcp-server'
-// GODOT_CLI_MCP_RELEASES replaces GitHub's release downloads, as tests do with a local server.
-const releases = () =>
-  process.env['GODOT_CLI_MCP_RELEASES'] ??
+/**
+ * Where the add-on's release zips are downloaded from: GitHub, or GODOT_CLI_MCP_RELEASES, as tests
+ * give a local server.
+ */
+export const releaseBase = (env: Readonly<Record<string, string | undefined>>): string =>
+  env['GODOT_CLI_MCP_RELEASES'] ??
   'https://github.com/NPGameDev/godot-mcp-toolkit/releases/download'
 
 /** The release's zip, extracted into folder; fails before anything in the checkout changes. */
 async function extractRelease(ctx: Context, version: string, folder: string): Promise<string> {
-  const url = `${releases()}/v${version}/godot-mcp-toolkit-${version}.zip`
+  const url = `${releaseBase(ctx.env)}/v${version}/godot-mcp-toolkit-${version}.zip`
   const bytes = await fetch(url, { signal: ctx.signal })
     .then((response) => (response.ok ? response.arrayBuffer() : null))
     .catch(() => null)
@@ -67,9 +70,7 @@ function replaceAddon(root: string, copy: string): void {
 
 /** The version of the Godot MCP server godot-cli runs, whose add-on release a project needs. */
 export function serverVersion(): string {
-  const version = dependencyVersion(server)
-  if (version === '') throw new ToolError('MCP_SERVER_INVALID', `${server} names no version.`)
-  return version
+  return dependencyVersion(server)
 }
 
 /** The add-on version the project holds, from its plugin.cfg, or null without one. */
