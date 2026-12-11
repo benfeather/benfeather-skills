@@ -9,7 +9,7 @@
 # before the harness starts. Otherwise the harness's own output and exit code pass through.
 set -euo pipefail
 
-version=0.4.0 # scripts/release.sh stamps each release's version here
+version=0.4.1 # scripts/release.sh stamps each release's version here
 package=@benfeather/skill-evals@$version
 
 if ! command -v bunx >/dev/null; then

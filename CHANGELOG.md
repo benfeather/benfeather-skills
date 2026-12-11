@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.4.1 (2026-12-11)
+
+- #115: worklog: real case and gate (b546f7b)
+- #115: the real-case probe: a project copy's ts_types and ts_lint against an installed godot-cli tarball (abef5c2)
+- #115: godot-cli ships bundled declarations for the modules a project's extension imports, so the project type-checks it against the installed package (8b91864)
+- #136: godot-cli's README tells a project to run it as bunx --no-install godot-cli or a package.json script, never plain bunx, which fetches npm's unrelated godot-cli before bun install (b09acb6)
+- #135: the git hooks run the committing worktree's node_modules/.bin/godot-cli before the one on PATH, and hooks install replaces godot-dev's hook, its predecessor (eed8711)
+- #114: evals and skill-lint write coverage when a test fails too, like packageConfig's packages (6850ad8)
+- #114: the demo fixture's failing test runs on `vitest --mode fail`, not an environment variable (913bf0b)
+- #114: packageConfig writes coverage when a test fails (coverage.reportOnFailure), so fallow scores a failing package on what ran, not estimates; #130: drop the unused floors option and godot-cli's floors from the README (d257439)
+
 ## v0.4.0 (2026-12-11)
 
 - #93: doctor's no-warning disk test sets disk.warnGB to 1 MB, so it passes on a disk with under 20 GB free, where its report's not-low return went unreached (2995114)
