@@ -176,5 +176,5 @@ export function failedChecks(job: Readonly<JobRecord>): string {
   const failure = failureSchema.safeParse(job.result)
   if (!failure.success) return 'its result names no failure'
   const { code, message } = failure.data.error
-  return `${code}: ${message.split('\n')[0] ?? ''}`
+  return `${code}: ${message.replace(/\n.*/su, '')}`
 }

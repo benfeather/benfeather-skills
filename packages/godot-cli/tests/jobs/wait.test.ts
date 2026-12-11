@@ -191,3 +191,15 @@ it('job list names what a job queued for the GPU lease waits on', async () => {
   const settled = await execute('job list', {}, f.ws.root)
   expect(defined((settled.data as Record<string, unknown>[])[0])).not.toHaveProperty('waitingFor')
 })
+
+it('job wait --logs gives the finished job beside its logs', async () => {
+  const f = fixture()
+  cleanup.push(f.close)
+  const job = new Job(f.ws, 'verify', {})
+  job.finish('passed', null)
+  const result = await execute('job wait', { id: job.record.id, logs: true }, f.ws.root)
+  expect(result.data).toMatchObject({
+    job: { id: job.record.id },
+    logs: expect.any(Object) as unknown,
+  })
+})

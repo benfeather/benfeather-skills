@@ -199,3 +199,49 @@ it('a job whose sources changed while it ran says what that means for its verdic
   const kept = await execute('job inspect', { id: steady.record.id }, f.ws.root)
   expect(kept.data).not.toHaveProperty('sourceWarning')
 })
+
+it('job inspect --logs --full tails every log the job still has, and shows a child with no command as recorded', async () => {
+  const f = fixture()
+  cleanup.push(f.close)
+  const job = new Job(f.ws, 'verify', {})
+  atomicJson(join(job.directory, 'children', '4000000.json'), {
+    pid: 4_000_000,
+    pgid: 4_000_000,
+    identity: 'fixture',
+    active: false,
+  })
+  const logs = Array.from({ length: 25 }, (_, i) => job.log(`step_${i}`))
+  for (const log of logs) f.write(log.slice(f.ws.root.length + 1), 'line\n')
+  // A log the job named but never wrote.
+  job.log('never')
+  job.finish('passed', null)
+  const result = await execute(
+    'job inspect',
+    { id: job.record.id, logs: true, full: true },
+    f.ws.root,
+  )
+  expect(result.data).toMatchObject({ logs: { count: 25, omitted: 0 } })
+  const summary = await execute('job inspect', { id: job.record.id }, f.ws.root)
+  expect(summary.data).toMatchObject({ children: { shown: [{ pid: 4_000_000 }] } })
+})
+
+it("job wait's brief of a passed job warns when its sources changed while it ran", async () => {
+  const f = fixture({ 'game/a.gd': 'extends Node\n' })
+  cleanup.push(f.close)
+  const job = new Job(f.ws, 'test', {})
+  f.write('game/a.gd', 'extends Node3D\n')
+  const verdict = { outcome: 'passed', line: '1 of 1 tests passed' }
+  job.finish('passed', {
+    version: 1,
+    ok: true,
+    operation: 'test',
+    jobId: job.record.id,
+    data: { verdict, cases: [{ name: 'a', ok: true }] },
+    error: null,
+  })
+  const result = await execute('job wait', { id: job.record.id }, f.ws.root)
+  expect(result.data).toMatchObject({
+    tally: '1 of 1 tests passed',
+    sourceWarning: expect.stringContaining('Rerun it') as unknown,
+  })
+})

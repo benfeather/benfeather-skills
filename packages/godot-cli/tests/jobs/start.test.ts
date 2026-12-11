@@ -19,6 +19,7 @@ import { execute } from '../../src/core/operations.ts'
 import { pendingError } from '../../src/jobs/start.ts'
 import { runWorker } from '../../src/workers/job.ts'
 import { cliPath, defined, fixture } from '../support/fixtures.ts'
+import { inProcess } from '../support/in-process.ts'
 
 const cleanup: (() => void)[] = []
 afterEach(() => {
@@ -169,3 +170,21 @@ it.each(['SIGINT', 'SIGTERM', 'SIGHUP'] as const)(
     }
   },
 )
+
+it('job start names an operation that does not exist', async () => {
+  const f = setup()
+  const result = await execute('job start', { operation: 'no such op' }, f.ws.root)
+  expect(result.error).toMatchObject({
+    code: 'INVALID_OPERATION',
+    message: expect.stringContaining('No operation no such op') as unknown,
+  })
+})
+
+it('job start --again launches beside a running twin, and says so when its worker dies first', async () => {
+  const f = setup()
+  // A worker whose Bun can't start: it exits before it writes its marker.
+  const env = { ...process.env, BUN_OPTIONS: '--preload /nonexistent.ts' }
+  const input = { operation: 'scenario run', input: { names: ['nope'] }, again: true }
+  const result = await inProcess(f.ws.root, 'job start', input, env)
+  expect(result.error).toMatchObject({ code: 'JOB_START_PENDING' })
+}, 30_000)

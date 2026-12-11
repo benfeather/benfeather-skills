@@ -171,3 +171,66 @@ it('evidence copies under .tmp/evidence/ go once jobs.evidenceDays old; job prun
   await execute('job prune', {}, f.ws.root)
   expect(readdirSync(join(f.ws.root, '.tmp/evidence'))).toEqual(['fresh-sheet'])
 })
+
+/** A record's finish, dropped, as a record from before every job kept one. */
+function unfinished(ws: Workspace, id: string): void {
+  const path = join(ws.state, 'jobs', id, 'job.json')
+  const record = JSON.parse(readFileSync(path, 'utf8')) as JobRecord
+  atomicJson(path, { ...record, finishedAt: null })
+}
+
+it('jobs past jobs.keep go before the size cap is weighed; a record with no finish is dated by its start', async () => {
+  const f = setup()
+  const oldest = aged(f.ws, 'verify', 3, { bytes: 10 })
+  unfinished(f.ws, oldest)
+  const newest = aged(f.ws, 'verify', 2, { bytes: 10 })
+  // Set after the jobs start, each of which prunes past keep itself.
+  f.write(
+    'godot-cli.json',
+    JSON.stringify({ version: 1, devShell: 'none', jobs: { keep: 1, maxGB: 1e-9 } }),
+  )
+  // A folder of evidence without a manifest pins nothing.
+  mkdirSync(join(f.ws.state, 'evidence/partial'), { recursive: true })
+  const pruned = await execute('job prune', { dryRun: true }, f.ws.root)
+  expect(pruned.error).toBeNull()
+  const removed = (pruned.data as { jobs: { removed: { id: string; finishedAt: string }[] } }).jobs
+    .removed
+  expect(removed.map((job) => job.id)).toEqual([oldest])
+  expect(removed[0]?.finishedAt).toBe(inspectJob(f.ws, oldest).startedAt)
+  expect(readdirSync(join(f.ws.state, 'jobs'))).toContain(newest)
+})
+
+it('jobs.prune false keeps every job and every evidence copy', async () => {
+  const f = setup()
+  f.write(
+    'godot-cli.json',
+    JSON.stringify({ version: 1, devShell: 'none', jobs: { prune: false } }),
+  )
+  aged(f.ws, 'verify', 400)
+  f.write('.tmp/evidence/notes.txt', 'kept')
+  const pruned = await execute('job prune', {}, f.ws.root)
+  expect(pruned.data).toMatchObject({ jobs: { removed: [] }, evidence: { removed: [] } })
+})
+
+it('a loose file in .tmp/evidence/ is weighed by its own age', async () => {
+  const f = setup()
+  f.write('.tmp/evidence/notes.txt', 'fresh')
+  const pruned = await execute('job prune', { dryRun: true }, f.ws.root)
+  expect(pruned.data).toMatchObject({ evidence: { removed: [] } })
+})
+
+it("an adopted job with no finish ages from its start, and the adopting job's own record is left as written", () => {
+  const f = setup()
+  f.write(
+    'godot-cli.json',
+    JSON.stringify({ version: 1, devShell: 'none', jobs: { adoptedDays: 1 } }),
+  )
+  const old = aged(f.ws, 'verify', 5, { adoptedFrom: '/gone/worktree' })
+  unfinished(f.ws, old)
+  expect(pruneJobs(f.ws, 'merge')).toEqual([old])
+  const from = setup()
+  const active = startJob(from.ws, 'merge', {})
+  expect(adoptJobs(from.ws, f.ws, active.record.id)).toEqual([active.record.id])
+  expect(inspectJob(f.ws, active.record.id).state).toBe('running')
+  active.finish('passed', null)
+})

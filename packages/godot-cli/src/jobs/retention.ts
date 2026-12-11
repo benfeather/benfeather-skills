@@ -14,6 +14,7 @@ import {
 
 import { config } from '../core/config.ts'
 import { inGB, treeBytes } from '../core/disk.ts'
+import { present } from '../core/narrow.ts'
 import { sealedHashes, type JobRecord } from './record.ts'
 
 /** Rewrites an adopted record's paths under its old folder to the copy's, marking it interrupted. */
@@ -163,7 +164,7 @@ function retiredJobs(ws: Workspace, now: number) {
   const aged = (job: Readonly<JobRecord>) =>
     adopted(job)
       ? time(job) < now - policy.adoptedDays * day
-      : (rank.get(job.id) ?? 0) > policy.keep
+      : present(rank.get(job.id), `${job.id}'s rank`) > policy.keep
   const retired = new Set(settled.filter(({ job }) => aged(job)).map(({ job }) => job.id))
   const keep = newestOwn(jobs)
   let total = sized.reduce((sum, { job, bytes }) => (retired.has(job.id) ? sum : sum + bytes), 0)
@@ -205,7 +206,7 @@ const freed = (removed: readonly { readonly bytes: number }[]) =>
  * and job prune does on demand; a dry run only lists them. `jobs.prune: false`, or
  * GODOT_CLI_KEEP_JOBS=1, keeps everything.
  */
-export function pruneStore(ws: Workspace, dryRun = false, now = Date.now()): StorePrune {
+export function pruneStore(ws: Workspace, dryRun: boolean, now = Date.now()): StorePrune {
   const keepAll = !config(ws).jobs.prune || process.env['GODOT_CLI_KEEP_JOBS'] === '1'
   const jobs = keepAll ? { removed: [], keptBytes: 0, all: 0 } : retiredJobs(ws, now)
   const evidence = keepAll ? [] : retiredEvidence(ws, now)

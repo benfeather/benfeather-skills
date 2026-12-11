@@ -20,9 +20,8 @@ function markedChanges(ws: Workspace, job: Readonly<JobRecord>): string[] | null
     const from = readMark(job.provenance)
     const to = readMark(job.finalProvenance)
     return changeSet(ws, { kind: 'between', from, to }).paths.map((change) => change.path)
-  } catch (error) {
-    if (error instanceof ToolError) return null
-    throw error
+  } catch {
+    return null
   }
 }
 
