@@ -1,7 +1,8 @@
 import { join } from 'node:path'
 
-import { atomicJson, readJson } from '@benfeather-skills/engine-runtime'
+import { atomicJson, readJson, runCancellation } from '@benfeather-skills/engine-runtime'
 
+import { present } from '../core/narrow.ts'
 import { scenarioWorker, type ScenarioWork } from '../scenario/copies.ts'
 import { verdictOf } from '../verdict/verdict.ts'
 
@@ -18,7 +19,8 @@ export async function playWork(file: string, signal: AbortSignal): Promise<boole
     const cases = data.copies.map((copy, i) => ({ name: `copy ${i + 1}`, ok: copy.ok }))
     const passed = !('error' in data) && verdictOf({ noun: 'copy', cases }).outcome === 'passed'
     // A run whose copies all passed having checked nothing checked nothing: not a pass.
-    const unchecked = passed && data.copies.every((copy) => (copy.checks ?? 0) === 0)
+    // A passed copy always has its tally (scenario/verdict.ts).
+    const unchecked = passed && data.copies.every((copy) => copy.checks === 0)
     const ok = passed && !unchecked
     atomicJson(join(work.directory, 'result.json'), {
       ok,
@@ -33,12 +35,8 @@ export async function playWork(file: string, signal: AbortSignal): Promise<boole
 }
 
 if (import.meta.main) {
-  const file = process.argv[2]
-  if (file === undefined || file === '') throw new Error('Scenario worker requires a work record.')
-  const controller = new AbortController()
-  for (const signal of ['SIGTERM', 'SIGINT'] as const)
-    process.on(signal, () => {
-      controller.abort()
-    })
-  process.exitCode = (await playWork(file, controller.signal)) ? 0 : 1
+  const cancellation = runCancellation()
+  const file = present(process.argv[2], 'the scenario work record')
+  const passed = await playWork(file, cancellation.signal).finally(cancellation.stop)
+  process.exitCode = Number(!passed)
 }

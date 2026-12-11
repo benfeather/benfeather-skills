@@ -61,6 +61,8 @@ while :; do sleep 0.1; done
 
 // Records each call as a JSON line; editor_wait_for_idle writes the class cache FAKE_CLASSES names,
 // as comma-separated Class=path pairs, and copies FAKE_IMPORTS's files into the import cache; an execute_code quit sends the project's editors SIGTERM.
+// The tool FAKE_THROW names throws (an error result), FAKE_AUTH_ONCE's first call is dropped in the
+// auth handshake, and FAKE_HANG's never answers.
 const fakeServer = `import { appendFileSync, cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { McpServer } from '${import.meta.resolve('@modelcontextprotocol/sdk/server/mcp.js')}'
 import { StdioServerTransport } from '${import.meta.resolve('@modelcontextprotocol/sdk/server/stdio.js')}'
@@ -87,10 +89,17 @@ function quitEditors() {
     if (entry._key === project) process.kill(entry.pid, 'SIGTERM')
   }
 }
+const dropped = new Set()
 for (const name of tools)
   server.registerTool(name, { description: name, inputSchema: shape }, async (args) => {
     appendFileSync(process.env.FAKE_MCP_LOG, JSON.stringify({ name, args, project, lsp: process.env.GODOT_MCP_LSP_PORT ?? null }) + '\\n')
     if (name === 'execute_code' && args.code === 'get_tree().quit()') quitEditors()
+    if (name === process.env.FAKE_THROW) throw new Error(name + ' broke')
+    if (name === process.env.FAKE_HANG) await new Promise(() => {})
+    if (name === process.env.FAKE_AUTH_ONCE && !dropped.has(name)) {
+      dropped.add(name)
+      return { content: [{ type: 'text', text: '{"ok":false,"code":"AUTH_FAILED"}' }] }
+    }
     if (name === 'editor_wait_for_idle' && process.env.FAKE_IMPORTS !== undefined)
       cpSync(process.env.FAKE_IMPORTS, project + '/.godot/imported', { recursive: true })
     if (name === 'editor_wait_for_idle' && process.env.FAKE_CLASSES !== undefined) {

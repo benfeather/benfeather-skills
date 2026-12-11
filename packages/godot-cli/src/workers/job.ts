@@ -34,5 +34,5 @@ if (import.meta.main) {
     marker,
     cancellation.signal,
   ).finally(cancellation.stop)
-  process.exitCode = result.ok ? 0 : 1
+  process.exitCode = Number(!result.ok)
 }

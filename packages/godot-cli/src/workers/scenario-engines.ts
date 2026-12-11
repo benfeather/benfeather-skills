@@ -4,6 +4,7 @@
 import type { Engine } from '@benfeather-skills/engine-runtime'
 
 import { type ClaimBasis, engineClaims, refuseOversizeClaim } from '../core/engine-limits.ts'
+import { present } from '../core/narrow.ts'
 import { copyRender, type ScenarioWork } from '../scenario/copies.ts'
 import { copyRoles } from '../scenario/plan.ts'
 
@@ -48,7 +49,7 @@ export function scenarioEngines(
     claim: scenarioClaims(work),
   })
   return engines.map((engine, index) =>
-    copyRender(work, roles[index] ?? 'host') === 'software'
+    copyRender(work, present(roles[index], `copy ${index + 1}'s role`)) === 'software'
       ? { ...engine, slots: softwareCopySlots }
       : engine,
   )

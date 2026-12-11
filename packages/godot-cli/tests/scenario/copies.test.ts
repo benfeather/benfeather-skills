@@ -7,7 +7,8 @@ import { afterEach, expect, it } from 'vitest'
 import { copyCommand, scenarioWorker, type ScenarioWork } from '../../src/scenario/copies.ts'
 import { seedPinned } from '../../src/scenario/iteration.ts'
 import { endStops } from '../../src/scenario/verdict.ts'
-import { mixedPeaks } from '../../src/workers/run-memory.ts'
+import { mixedPeaks, runMemory } from '../../src/workers/run-memory.ts'
+import { defined } from '../support/fixtures.ts'
 import { removeWork, work } from '../support/scenario-work.ts'
 
 afterEach(() => {
@@ -140,6 +141,21 @@ it('the worker plays a work record and writes its result beside it', async () =>
   })
 })
 
+it('the worker fails a run whose copies all passed having checked nothing, or that broke', async () => {
+  const { atomicJson } = await import('@benfeather-skills/engine-runtime')
+  const { playWork } = await import('../../src/workers/scenario.ts')
+  const quiet = work('echo "Scenario: 0 checks, 0 failures"', { alone: true })
+  const file = join(quiet.directory, 'input.json')
+  atomicJson(file, quiet)
+  expect(await playWork(file, new AbortController().signal)).toBe(false)
+  const result = () =>
+    JSON.parse(readFileSync(join(quiet.directory, 'result.json'), 'utf8')) as object
+  expect(result()).toMatchObject({ ok: false, error: 'no check ran in any copy.' })
+  atomicJson(file, { ...quiet, recipe: null })
+  expect(await playWork(file, new AbortController().signal)).toBe(false)
+  expect(result()).toMatchObject({ ok: false, error: expect.stringContaining('Error') as unknown })
+})
+
 it('a copy draws headless only when its run does, and waits for a peer only with one coming', () => {
   const alone = work('', { alone: true }, ['--seed', '1'])
   expect(copyCommand(alone, 'godot')).toEqual([
@@ -249,4 +265,16 @@ it('a mixed play measures its drawn host and its headless clients apart, past an
   expect(mixedPeaks(drawn, peaks)).toEqual({ drawn: 5, headless: 2 })
   // A run whose copies all draw one way has one peak, the most any process held.
   expect(mixedPeaks({ render: drawn.render }, peaks)).toBeUndefined()
+  // The run's memory names the headless clients' peak beside the host's.
+  const gb = 2 ** 30
+  const big = peaks.map((peak) => ({ ...peak, peakBytes: peak.peakBytes * gb }))
+  const usage = {
+    peakMemoryBytes: 16 * gb,
+    peakProcessBytes: 9 * gb,
+    processPeaks: big,
+    gpuSeen: false,
+  }
+  const ended = { command: [], exitCode: 0, output: '', log: null, timedOut: false, usage }
+  const memory = runMemory(drawn, ended, gb)
+  expect(memory?.headlessPeakGB).toBeLessThan(defined(memory).peakGB)
 })
