@@ -58,7 +58,8 @@ export function buildStagedTree(
   dir: string,
   settle: CheckoutTree['settle'],
 ): string {
-  const index = commitIndex(ws, ws.gitRoot ?? ws.root)
+  // onStagedTree builds a tree only for a project at its repository's root.
+  const index = commitIndex(ws, ws.root)
   const gitFolder = initStagedRepo(ws.root, dir)
   const setupFix =
     'Check the repository and that there is room for a temporary checkout, then commit again.'

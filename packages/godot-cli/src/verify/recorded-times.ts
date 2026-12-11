@@ -19,8 +19,9 @@ export function recordedTimes(project: string): ReadonlyMap<string, number> {
       dir = fields[1].slice('res://'.length)
       continue
     }
-    const [name = '', , , time, importTime] = fields
-    if (name === '' || time === undefined || importTime === undefined) continue
+    const [name, , , time, importTime] = fields
+    if (name === undefined || name === '' || time === undefined || importTime === undefined)
+      continue
     times.set(`${dir}${name}`, Number(time))
     times.set(`${dir}${name}.import`, Number(importTime))
   }

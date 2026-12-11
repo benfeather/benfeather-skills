@@ -1,3 +1,5 @@
+import { present } from '../core/narrow.ts'
+
 /** Git LFS never reads a blob larger than this as a pointer, so such a file is its own content. */
 export const lfsPointerLimit = 1024
 
@@ -14,6 +16,10 @@ export function parseLfsPointer(text: string): LfsPointer | undefined {
   if (!text.startsWith(`${version}\n`)) return undefined
   const match = body.exec(text.slice(version.length + 1))
   if (match === null) return undefined
-  const [, extensions = '', oid = '', size = ''] = match
-  return { oid, size: Number(size), extended: extensions !== '' }
+  const [, extensions, oid, size] = match
+  return {
+    oid: present(oid, "a pointer's oid"),
+    size: Number(present(size, "a pointer's size")),
+    extended: present(extensions, "a pointer's extensions") !== '',
+  }
 }

@@ -116,3 +116,35 @@ it.skipIf(!lfs)('the tree links no checkout LFS object, so none changes its ctim
   expect(await seen(staged.ws, stats)).toEqual(before)
   expect(stats()).toEqual(before)
 })
+
+it.skipIf(!lfs)(
+  "an LFS object HEAD records is placed unhashed; one whose size isn't the pointer's is refused",
+  async () => {
+    const f = lfsFixture(fixture, { 'a.png': 'png bytes' })
+    git(f.ws.root, ['commit', '-qm', 'art'])
+    expect(await seen(f.ws, (tree) => held(tree, 'a.png'))).toBe('png bytes')
+    const oid = createHash('sha256').update('png bytes').digest('hex')
+    writeFileSync(
+      join(f.ws.root, '.git/lfs/objects', oid.slice(0, 2), oid.slice(2, 4), oid),
+      'other bytes, longer',
+    )
+    await expect(seen(f.ws, () => null)).rejects.toThrow(/git checkout-index/u)
+  },
+)
+
+it.skipIf(!lfs)('a file LFS would own but git holds whole comes out as git holds it', async () => {
+  const f = lfsFixture(fixture, {})
+  const big = 'x'.repeat(4096)
+  f.write('big.png', big)
+  git(f.ws.root, [
+    '-c',
+    'filter.lfs.process=',
+    '-c',
+    'filter.lfs.clean=cat',
+    '-c',
+    'filter.lfs.required=false',
+    'add',
+    'big.png',
+  ])
+  expect(await seen(f.ws, (tree) => held(tree, 'big.png'))).toBe(big)
+})

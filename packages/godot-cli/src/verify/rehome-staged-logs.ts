@@ -1,11 +1,14 @@
 import { lstatSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { type Job } from '../core/jobs.ts'
+/** What a job's logs are found by: its folder, and the artifacts its record lists. */
+type LoggedJob = Readonly<{
+  directory: string
+  record: Readonly<{ artifacts: readonly string[] }>
+}>
 
 /** Rehomes completed subprocess logs before the result points the reader at them. */
-export function rehomeStagedLogs(job: Job | undefined, tree: string, root: string): void {
-  if (job === undefined) return
+export function rehomeStagedLogs(job: LoggedJob, tree: string, root: string): void {
   const logs = join(job.directory, 'logs')
   for (const path of job.record.artifacts) {
     if (dirname(path) !== logs || !path.endsWith('.log')) continue

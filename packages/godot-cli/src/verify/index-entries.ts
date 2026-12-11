@@ -1,3 +1,4 @@
+import { present } from '../core/narrow.ts'
 import { stagedGit } from './staged-git.ts'
 
 /** One entry of an index: its mode, the object it records and its path. */
@@ -15,7 +16,11 @@ export function indexEntries(root: string): readonly IndexEntry[] {
     .filter(Boolean)
     .map((entry) => {
       const tab = entry.indexOf('\t')
-      const [mode = '', object = ''] = entry.slice(0, tab).split(' ')
-      return { mode, object, path: entry.slice(tab + 1) }
+      const [mode, object] = entry.slice(0, tab).split(' ')
+      return {
+        mode: present(mode, "an index entry's mode"),
+        object: present(object, "an index entry's object"),
+        path: entry.slice(tab + 1),
+      }
     })
 }

@@ -17,14 +17,15 @@ export function withStagedGate(
   job: Job | undefined,
   invoke: (target: Workspace, snapshot?: Context['snapshot']) => Promise<unknown>,
 ): Promise<unknown> {
+  const gate = present(job, "the staged gate's job")
+  const { record } = gate
   return onStagedTree(source, async (target, snapshot) => {
     try {
-      const { record } = present(job, "the staged gate's job")
       const previous = listJobs(source).filter(({ id }) => id !== record.id)
       pruneJobs(source, record.operation, previous, target)
       return await withStagedExtensions(target, () => invoke(target, snapshot))
     } finally {
-      rehomeStagedLogs(job, target.root, source.root)
+      rehomeStagedLogs(gate, target.root, source.root)
     }
   })
 }
