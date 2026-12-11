@@ -6,6 +6,7 @@ import { afterEach, expect, it } from 'vitest'
 
 import { parseArguments, runCommandLine } from '../../src/core/command.ts'
 import { execute, operations, z } from '../../src/core/operations.ts'
+import { withNameHint } from '../../src/core/operation-names.ts'
 import { defineProjectOperation } from '../../src/core/project-operation.ts'
 import { fixture } from '../support/fixtures.ts'
 
@@ -89,4 +90,19 @@ it('an unknown name names the operations whose last word is the same', async () 
   )
   // An unknown name no operation shares a last word with gets no hint.
   expect(await refusal(['zorp'])).not.toMatch(/did you mean/iu)
+})
+
+it('only an argument or unknown-operation error gets a hint; any other passes through as it is', () => {
+  const names = ['seed sweep', 'animation sweep']
+  const failed = new ToolError('ENGINE_ERROR', 'The run failed.')
+  const thrown = new TypeError('broken')
+  expect(withNameHint(failed, 'sweep', names)).toBe(failed)
+  expect(withNameHint(thrown, 'sweep', names)).toBe(thrown)
+})
+
+it('a second operation of the same name is refused as a duplicate', () => {
+  projectOperation('fixture twice')
+  expect(() => {
+    projectOperation('fixture twice')
+  }).toThrow(/Duplicate operation fixture twice/u)
 })

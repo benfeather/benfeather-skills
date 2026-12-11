@@ -252,7 +252,7 @@ function failureOf(error: unknown, checkout: HeldLease | undefined): unknown {
 export async function execute(
   name: string,
   input: unknown,
-  cwd = process.cwd(),
+  cwd: string,
   options: Readonly<{ signal?: AbortSignal; inLine?: boolean }> = {},
 ): Promise<Result> {
   const signal = options.signal ?? new AbortController().signal

@@ -79,8 +79,8 @@ function entryLines(key: string, item: unknown, indent: string): string[] {
 function lines(value: unknown, indent: string): string[] {
   if (Array.isArray(value)) return arrayLines(value, indent)
   if (isPlain(value)) return Object.entries(value).flatMap(([k, v]) => entryLines(k, v, indent))
-  const text = scalar(value)
-  return text.includes('\n') ? [block(text, indent.slice(2))] : [`${indent}${text}`]
+  // Never a string, which renderValue and entryLines take whole: a number or a flag.
+  return [`${indent}${scalar(value)}`]
 }
 
 /** Renders any JSON-shaped value as indented `key: value` text. */

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { withTurn } from './engine-admission.ts'
+import { present } from './narrow.ts'
 import { define, operationRegistry, type Definition, type Operation } from './operations.ts'
 
 const gpuMode = z
@@ -61,8 +62,8 @@ export function defineProjectOperation<S extends z.ZodRawShape>(options: Definit
   const exclusive = options.exclusive ?? options.job === true
   define({ ...options, exclusive })
   const registry = operationRegistry()
-  const defined = registry.get(options.name)
-  const shape = defined?.schema.shape ?? {}
-  if (exclusive && defined !== undefined && !('mode' in shape) && !('timed' in shape))
+  const defined = present(registry.get(options.name), 'the operation just defined')
+  const { shape } = defined.schema
+  if (exclusive && !('mode' in shape) && !('timed' in shape))
     registry.set(options.name, withGpuMode(defined))
 }

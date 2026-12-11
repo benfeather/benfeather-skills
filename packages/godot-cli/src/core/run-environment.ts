@@ -8,6 +8,8 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { present } from './narrow.ts'
+
 type Env = Readonly<Record<string, string | undefined>>
 
 /** The .env files Bun loads for `env`'s NODE_ENV, lowest precedence first. */
@@ -40,7 +42,7 @@ const dotenvTexts = (root: string, env: Env) =>
 const dotenvKeys = (root: string, env: Env): Set<string> =>
   new Set(
     dotenvTexts(root, env).flatMap(([, text]) =>
-      [...text.matchAll(assignment)].flatMap((match) => match[1] ?? []),
+      [...text.matchAll(assignment)].map((match) => present(match[1], "an assignment's key")),
     ),
   )
 
@@ -67,7 +69,8 @@ export function environmentKey(
   const own = dotenvKeys(root, env)
   const variables = Object.entries(env)
     .filter(([key, value]) => value !== undefined && (own.has(key) || listed(key)))
-    .toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    // Keys are unique, so none compare equal.
+    .toSorted(([a], [b]) => (a < b ? -1 : 1))
   return createHash('sha256')
     .update(JSON.stringify({ variables, dotenv: dotenvTexts(root, env) }))
     .digest('hex')
