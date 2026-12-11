@@ -96,3 +96,10 @@ it('a driver outside the checkout is refused, pinned or not', () => {
       expect.objectContaining({ code: 'PATH_OUTSIDE_WORKSPACE' }),
     )
 })
+
+it('each repeat plays the one link its first made', () => {
+  const { f, project } = site()
+  const played = sitedPlan({ ws: f.ws, env: {} }, project, draft, first)
+  const again = sitedPlan({ ws: f.ws, env: {} }, project, draft, { ...first, repeat: 1 })
+  expect(again.recipe.script).toBe(played.recipe.script)
+})

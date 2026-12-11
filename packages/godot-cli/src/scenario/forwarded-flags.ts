@@ -40,7 +40,7 @@ export function refuseOwnFlagsAfterDash(run: ForwardedRun): void {
     ]
     throw new ToolError(
       'SCENARIO_FLAG_AFTER_DASH',
-      `${word.split('=')[0] ?? flag} after -- is refused: the words after -- go to the game unread, and ${flag} is scenario run's own flag, which it passes the game as ${game[flag]}. Give it before --: ${fixed.join(' ')}.`,
+      `${word.replace(/=.*/su, '')} after -- is refused: the words after -- go to the game unread, and ${flag} is scenario run's own flag, which it passes the game as ${game[flag]}. Give it before --: ${fixed.join(' ')}.`,
     )
   }
 }

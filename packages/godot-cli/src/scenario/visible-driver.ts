@@ -24,7 +24,7 @@ function visibleDriver(
 ): Plan {
   const pinned = pinnedTree(ctx.env) !== undefined
   const path = relative(ctx.ws.root, localPath(ctx.ws, plan.recipe.script)).split(sep).join('/')
-  const fromTree = !pinned || !leftOut(path.split('/', 1)[0] ?? '')
+  const fromTree = !pinned || !leftOut(path.replace(/\/.*/su, ''))
   if (fromTree && existsSync(join(project, path)))
     return { ...plan, recipe: { ...plan.recipe, script: path } }
   if (pinned)
