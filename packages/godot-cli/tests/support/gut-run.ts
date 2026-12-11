@@ -1,7 +1,9 @@
 // A GUT run and its files' verdicts, as tests of merged and settled shards build them.
+import type { Result } from '@benfeather-skills/engine-runtime'
 import { expect } from 'vitest'
 import { z } from 'zod'
 
+import { type ChildRun, type ChildStep, childPass } from '../../src/extensions/merge/merge-child.ts'
 import type { GateTestResult } from '../../src/game-tests/junit.ts'
 import type { GutRun } from '../../src/game-tests/run.ts'
 
@@ -66,4 +68,34 @@ export const gateTests: Readonly<Record<string, string>> = {
   'tests/net/fine_test.gd': 'extends GutTest\n',
   'tests/clock/fail_test.gd': 'extends GutTest\n',
   'tests/net/broken_test.gd': 'extends GutTest\n',
+}
+
+/**
+ * Merge's failure for a GUT run that reported `error`.
+ * @param error - The error.
+ * @returns Merge's failure for a GUT run that reported `error`.
+ */
+export function mergeFailure(error: NonNullable<Result['error']>): unknown {
+  const step: ChildStep = {
+    branch: 'agent',
+    worktree: '/wt',
+    what: 'Its GUT tests',
+    code: 'TESTS_FAILED',
+    state: 'tests-failed',
+    ownCode: true,
+  }
+  const reported: ChildRun<unknown> = {
+    exitCode: 1,
+    timedOut: false,
+    signal: null,
+    log: '/wt/gut.log',
+    output: '',
+    result: { ok: false, error },
+  }
+  try {
+    childPass(reported, step)
+  } catch (failure) {
+    return failure
+  }
+  throw new Error('expected merge to fail the run')
 }

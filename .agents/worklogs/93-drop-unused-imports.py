@@ -12,6 +12,13 @@ for m in re.finditer(r"^(\S+)\((\d+),\d+\): error TS(6133|6196|6192): (?:'(\w+)'
         whole[m[1]].add(int(m[2]))
     else:
         unused[m[1]].add((int(m[2]), m[4]))
+
+
+def local_name(spec):
+    alias = re.search(r"\bas\s+(\w+)$", spec)
+    return alias[1] if alias else re.sub(r"^type\s+", "", spec)
+
+
 for path in set(unused) | set(whole):
     text = open(path).read()
     lines = text.split("\n")
@@ -28,8 +35,8 @@ for path in set(unused) | set(whole):
         inner = re.search(r"\{([^}]*)\}", statement)
         if inner is None:
             continue
-        kept = [s.strip() for s in inner[1].split(",") if s.strip() and re.sub(r"^type\s+|\s+as\s+\w+$", "", s.strip()) not in names and not re.search(r"\bas\s+(\w+)$", s.strip()) or (re.search(r"\bas\s+(\w+)$", s.strip()) and re.search(r"\bas\s+(\w+)$", s.strip())[1] not in names)]
-        kept = [s for s in kept if s]
+        specs = [spec.strip() for spec in inner[1].split(",") if spec.strip()]
+        kept = [spec for spec in specs if local_name(spec) not in names]
         if not kept:
             text = text.replace(statement, "", 1)
         else:

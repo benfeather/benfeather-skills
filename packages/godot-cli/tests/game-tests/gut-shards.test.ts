@@ -2,16 +2,14 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { ownEnv, type Result } from '@benfeather-skills/engine-runtime'
+import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, vi } from 'vitest'
 import { z } from 'zod'
 
-import type * as Environment from '../../src/core/environment.ts'
-import { type ChildRun, type ChildStep, childPass } from '../../src/extensions/merge/merge-child.ts'
 import { holdSlots } from '../support/admissions.ts'
 import { fakeEngine } from '../support/fake-engine.ts'
 import { defined, inNamespace, useFixtures } from '../support/fixtures.ts'
-import { caseNames, passedTests } from '../support/gut-run.ts'
+import { caseNames, mergeFailure, passedTests } from '../support/gut-run.ts'
 import { execute } from '../support/in-process.ts'
 
 /**
@@ -24,8 +22,8 @@ const admission = vi.hoisted(() => ({
     | Readonly<{ refuses: (log: string) => boolean; ready: () => Promise<void> }>
     | undefined,
 }))
-vi.mock('../../src/core/environment.ts', async (importOriginal) => {
-  const real = await importOriginal<typeof Environment>()
+vi.mock(import('../../src/core/environment.ts'), async (importOriginal) => {
+  const real = await importOriginal()
   return {
     ...real,
     engine: async (...args: Readonly<Parameters<typeof real.engine>>) => {
@@ -176,36 +174,6 @@ function shardEnds(problem: string): { stopped: number; unstarted: number } {
     stopped: [...stopped.matchAll(/shard \d of/gu)].length,
     unstarted: [...failed.matchAll(/could not start/gu)].length,
   }
-}
-
-/**
- * Merge's failure for a GUT run that reported `error`.
- * @param error - The error.
- * @returns Merge's failure for a GUT run that reported `error`.
- */
-function mergeFailure(error: NonNullable<Result['error']>): unknown {
-  const step: ChildStep = {
-    branch: 'agent',
-    worktree: '/wt',
-    what: 'Its GUT tests',
-    code: 'TESTS_FAILED',
-    state: 'tests-failed',
-    ownCode: true,
-  }
-  const reported: ChildRun<unknown> = {
-    exitCode: 1,
-    timedOut: false,
-    signal: null,
-    log: '/wt/gut.log',
-    output: '',
-    result: { ok: false, error },
-  }
-  try {
-    childPass(reported, step)
-  } catch (failure) {
-    return failure
-  }
-  throw new Error('expected merge to fail the run')
 }
 
 /**
