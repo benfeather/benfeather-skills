@@ -3,7 +3,7 @@
 # git hook refusing the merge or rebase, and the state each leaves the worktree in; and its wait for
 # the PR's CI on the pinned commit: passing, failing, pending past --ci-timeout, no checks at all,
 # and skipped with --no-ci; the frozen install of each lockfile the base changed, before the
-# check; and the cleanup of a T3 Code worktree, outside the repository on a branch T3 named. Offline: the remote is a local bare repository, a stub `gh` names another default branch
+# merge commit's hooks and the check, and named in a conflict's refusal; and the cleanup of a T3 Code worktree, outside the repository on a branch T3 named. Offline: the remote is a local bare repository, a stub `gh` names another default branch
 # and an open PR and serves each case's checks, a stub `sleep` returns at once, logging each wait,
 # and stub `bun`, `npm` and `pnpm` log each install, run the package's `prepare` script unless
 # given --ignore-scripts, as the real ones do, and copy the lockfile into node_modules.
@@ -245,6 +245,15 @@ base_locks bun.lock web/package-lock.json app/pnpm-lock.yaml
 lands --no-ci --check 'cmp bun.lock node_modules/.lock && cmp web/package-lock.json web/node_modules/.lock'
 expect_installs 'pnpm install --frozen-lockfile --ignore-scripts in app;bun install --frozen-lockfile --ignore-scripts in .;npm ci --ignore-scripts in web'
 
+# #155: the merge commit's hook judges the merged tree on the dependencies of its lockfile.
+case='lockfile installed before the merge hook'
+setup lock-hook clean
+base_locks bun.lock
+printf '#!/bin/sh\ncmp bun.lock node_modules/.lock\n' >"$main/.git/hooks/pre-merge-commit"
+chmod +x "$main/.git/hooks/pre-merge-commit"
+lands --no-ci
+expect_installs 'bun install --frozen-lockfile --ignore-scripts in .'
+
 case='lockfile rebased'
 setup lock-rebase clean
 base_locks web/package-lock.json
@@ -256,6 +265,7 @@ setup lock-conflict conflict
 base_locks bun.lock
 land_refuses
 expect_code MERGE_CONFLICT
+expect_output 'run bun install --frozen-lockfile --ignore-scripts in . before git commit'
 echo resolved >"$wt/f" && git -C "$wt" add f && git -C "$wt" commit -q --no-edit
 task_tip=$(git -C "$wt" rev-parse HEAD)
 lands --no-ci --check 'cmp bun.lock node_modules/.lock'
@@ -284,6 +294,7 @@ land_refuses --no-ci --check true
 expect_code INSTALL_FAILED
 expect_output 'lockfile is frozen'
 expect_unlanded
+expect_untouched
 
 # #125: T3 Code makes a worker's worktree outside the repository, unlocked, on a branch it names,
 # and the orchestrator lands it from the main checkout.

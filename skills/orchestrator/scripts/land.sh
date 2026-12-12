@@ -7,7 +7,8 @@
 #
 # In order: bring the base into the branch in its worktree (a merge, or a rebase with --rebase), and
 # pin the commit that comes of it and the base's tip; run the frozen install of each lockfile (Bun,
-# npm, pnpm) that the base changed, in its folder, without lifecycle scripts; run --check there on
+# npm, pnpm) that the base changed, in its folder, without lifecycle scripts (for a merge, before
+# the merge commit, so its hooks run on those dependencies); run --check there on
 # that commit; push the branch; open its PR, or reuse the open one; wait for every check on the pinned commit to pass
 # (--ci-timeout, 1800 by default; --no-ci skips it, for a repository without CI); push the pinned
 # commit to the remote base, leased on the remote tip it fetched; fast-forward the base's checkout to it; run --after-land there; close
@@ -123,10 +124,50 @@ if ((rebase)) && [[ -n $remote_branch ]]; then
     die REMOTE_AHEAD "$remote/$branch (${remote_branch:0:9}) has commits $branch lacks: bring them in, then land again"
   fi
 fi
+# Sets install to the frozen install of lockfile $1 (Bun, npm, pnpm), or fails for another file.
+# --ignore-scripts: a lifecycle script such as a hook-installing `prepare` writes into the .git
+# every worktree shares, before the landing is pushed or even if it's refused (#144).
+install_for() {
+  case ${1##*/} in
+  bun.lock | bun.lockb) install=(bun install --frozen-lockfile --ignore-scripts) ;;
+  package-lock.json) install=(npm ci --ignore-scripts) ;;
+  pnpm-lock.yaml) install=(pnpm install --frozen-lockfile --ignore-scripts) ;;
+  *) return 1 ;;
+  esac
+}
+# Prints `<install> in <folder>` for each lockfile among the paths on stdin.
+installs_of() {
+  local path
+  while IFS= read -r path; do
+    if [[ -n $path ]] && install_for "$path"; then echo "${install[*]} in $(dirname "$path")"; fi
+  done
+}
+# Runs the frozen install of each lockfile among the paths on stdin that this landing hasn't
+# installed yet; on a failure, prints its last lines and returns 1 with the install in $failed.
+installed=$'\n' failed=''
+install_changed() {
+  local lockfile dir
+  while IFS= read -r lockfile; do
+    [[ -n $lockfile && $installed != *$'\n'"$lockfile"$'\n'* ]] || continue
+    install_for "$lockfile" || continue
+    dir=$(dirname "$lockfile")
+    say "$lockfile changed: ${install[*]} in $dir"
+    if ! (cd "$wt/$dir" && "${install[@]}") >"$out" 2>&1; then
+      tail -n 20 "$out" | sed 's/^/  | /' >&2
+      failed="${install[*]} failed in $wt/$dir"
+      return 1
+    fi
+    installed+="$lockfile"$'\n'
+  done
+}
+refuse_install() {
+  die INSTALL_FAILED "$failed after bringing $base in: fix the cause its last lines above name (a lockfile out of step with its manifests needs a fresh install, committed), then land again"
+}
+
 # Refuses the failed $1 (merge or rebase) of the base, git's output in $out: a conflict when paths
 # are unmerged, else a hook (or git itself) refused it, so it is undone and $wt is as it was.
 refuse_bring() {
-  local unmerged
+  local unmerged installs
   unmerged=$(git -C "$wt" diff --name-only --diff-filter=U | paste -sd ' ' -)
   if [[ -d $(git -C "$wt" rev-parse --path-format=absolute --git-path rebase-merge) ]]; then
     git -C "$wt" rebase --abort
@@ -136,7 +177,9 @@ refuse_bring() {
   if [[ -n $unmerged && $1 == rebase ]]; then
     die MERGE_CONFLICT "rebasing $branch on $base conflicts in $unmerged (rebase aborted): merge it by hand in $wt, or land without --rebase"
   elif [[ -n $unmerged ]]; then
-    die MERGE_CONFLICT "merging $base into $branch conflicts in $unmerged, left in progress in $wt: resolve, git add and git commit there, then land again"
+    # git commit's hooks judge the merged tree, so they need the dependencies of its lockfiles.
+    installs=$(git -C "$wt" diff --name-only HEAD | installs_of | paste -sd ';' - | sed 's/;/; /g')
+    die MERGE_CONFLICT "merging $base into $branch conflicts in $unmerged, left in progress in $wt: resolve and git add there, ${installs:+run $installs before git commit so its hooks run on the merged dependencies, }git commit, then land again"
   fi
   tail -n 20 "$out" | sed 's/^/  | /' >&2
   die HOOK_FAILED "bringing $base into $branch has no conflicts, but a git hook (or git itself) refused the $1, so it's undone and $wt is as it was: fix the cause its last lines above name, then land again"
@@ -146,8 +189,23 @@ trap 'rm -f "$out"' EXIT
 base_tip=$(tip "$base")
 before=$(git -C "$wt" rev-parse HEAD)
 if ! git -C "$wt" merge-base --is-ancestor "$base_tip" HEAD; then
-  bring=(merge -q --no-edit -m "Merge branch '$base' into $branch" "$base_tip")
-  ((rebase == 0)) || bring=(rebase -q "$base_tip")
+  message="Merge branch '$base' into $branch"
+  if ((rebase == 0)); then
+    # A probe merge puts the merged tree on disk without running a hook, so each lockfile it changes
+    # is installed before the real merge's hooks judge that tree (#155). A rebase runs no
+    # pre-commit hook, so its installs wait for step 2.
+    if ! git -C "$wt" merge -q --no-commit --no-ff -m "$message" "$base_tip" >"$out" 2>&1; then
+      refuse_bring merge
+    fi
+    install_changed < <(git -C "$wt" diff --name-only --diff-filter=d HEAD) || {
+      git -C "$wt" merge --abort
+      refuse_install
+    }
+    git -C "$wt" merge --abort
+    bring=(merge -q --no-edit -m "$message" "$base_tip")
+  else
+    bring=(rebase -q "$base_tip")
+  fi
   # Not `||`: set -e stays on in refuse_bring, so a failed abort can't pass as undone.
   if ! git -C "$wt" "${bring[@]}" >"$out" 2>&1; then refuse_bring "${bring[0]}"; fi
   say "brought $base (${base_tip:0:9}) into $branch"
@@ -163,23 +221,7 @@ export LAND_BRANCH=$branch LAND_BASE=$base LAND_COMMIT=$checked LAND_FROM=$base_
 # when it is a merge, as a hand-resolved MERGE_CONFLICT or a landing refused after its merge leaves it.
 own=$before
 if git -C "$wt" rev-parse -q --verify "$before^2" >/dev/null; then own=$(git -C "$wt" rev-parse "$before^1"); fi
-changed=$(git -C "$wt" diff --name-only --diff-filter=d "$own" "$checked")
-while IFS= read -r lockfile; do
-  # --ignore-scripts: a lifecycle script such as a hook-installing `prepare` writes into the .git
-  # every worktree shares, before the landing is pushed or even if it's refused (#144).
-  case ${lockfile##*/} in
-  bun.lock | bun.lockb) install=(bun install --frozen-lockfile --ignore-scripts) ;;
-  package-lock.json) install=(npm ci --ignore-scripts) ;;
-  pnpm-lock.yaml) install=(pnpm install --frozen-lockfile --ignore-scripts) ;;
-  *) continue ;;
-  esac
-  dir=$(dirname "$lockfile")
-  say "$lockfile changed: ${install[*]} in $dir"
-  if ! (cd "$wt/$dir" && "${install[@]}") >"$out" 2>&1; then
-    tail -n 20 "$out" | sed 's/^/  | /' >&2
-    die INSTALL_FAILED "${install[*]} failed in $wt/$dir after bringing $base in: fix the cause its last lines above name (a lockfile out of step with its manifests needs a fresh install, committed), then land again"
-  fi
-done <<<"$changed"
+install_changed < <(git -C "$wt" diff --name-only --diff-filter=d "$own" "$checked") || refuse_install
 
 # ---- 3. Check the pinned commit ----
 
