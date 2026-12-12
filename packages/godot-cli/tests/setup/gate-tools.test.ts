@@ -87,17 +87,32 @@ it('doctor finds them on PATH when the checkout has no dev shell', () => {
   })
 })
 
+it("doctor probes the dev shell's Godot, as engine runs do, not the caller's PATH's", () => {
+  const { f, env, shellBin, path } = devShellTools()
+  const hostBin = join(f.ws.root, '.tmp/host-bin')
+  mkdirSync(hostBin, { recursive: true })
+  stub(join(shellBin, 'godot'), 'echo 4.8.stable.nixpkgs.6b1d9928d')
+  stub(join(hostBin, 'godot'), 'echo 4.7.2.stable.official.abc123')
+  const { GODOT: _fake, ...unpinned } = env
+  const result = cli(f.ws.root, ['doctor'], { ...unpinned, PATH: `${hostBin}:${path}` })
+  expect(result.data).toMatchObject({
+    capabilities: { godot: { available: true, version: '4.8.0', from: 'dev shell' } },
+  })
+})
+
 it('doctor never builds the dev shell: an unbuilt one reports the tools unavailable, with why', () => {
   const { f, env } = devShellTools({ built: false })
   const result = cli(f.ws.root, ['doctor'], env)
   expect(result.data).toMatchObject({
     capabilities: {
       gdlint: { available: false, from: 'dev shell' },
+      godot: { available: false, from: 'dev shell', reason: expect.any(String) },
     },
   })
   expect(JSON.stringify(result.data)).toMatch(/"gdlint":\{[^}]*"error":"[^"]+"/u)
   // Building the dev shell is its fix, not installing gdtoolkit
   expect(result.data).not.toHaveProperty(['capabilities', 'gdlint', 'install'])
+  expect(result.data).not.toHaveProperty(['capabilities', 'godot', 'install'])
   const dev = cli(f.ws.root, ['doctor', '--dev'], env)
   expect(dev.error).toMatchObject({ code: 'DEVSHELL_UNAVAILABLE' })
 })
