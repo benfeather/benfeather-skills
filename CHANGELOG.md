@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.4.2 (2026-12-12)
+
+- #152: the .0-release engine check test asserts it resolves (fb1a366)
+- #152: doctor probes Godot where engine runs find it, the dev shell when the checkout enters one, not the caller's PATH; an unbuilt shell reports it unavailable with why (371cef5)
+- #152: godot-cli reads a version with no patch number (Godot's 4.8.stable) as patch 0, in the engine check and doctor (2aa2672)
+- #28: coding-standards carries where scripts and tools live: a script beside its caller or in its skill's scripts/, a tool as an @benfeather package run with bunx --no-install (7873c17)
+- #137: spawnHangExec returns its exec's promise, not an async wrapper (eb4a485)
+- #137: grade-resume's hung-grader test spawns only the hanging grader (e2644de)
+- #137: editors.test.ts's fake editor never forks (c1485ce)
+- #144: land.sh installs without lifecycle scripts (41df77d)
+- #132, #133: worklog: gate (04eee8d)
+- #137: gui-start's log-gone test steps a fake Date to the deadline (bd0e77d)
+- #113: read for-loop heads without capture groups, for Bun's branch coverage (97173be)
+- #133: godot-cli's tests' git reads no system or global config, nor a parent's -c, so CI's ambient git-lfs filter no longer changes how test repos store files (3f80b13)
+- #113: wrap brace expansion callbacks for lint (1b7f9c7)
+- #113: activation log expands brace lists and literal for-loop variables, dropping unresolved paths (240bc31)
+- #132: drawn scenario copies play no sound (Dummy audio driver), so a machine with no sound card or server (CI) runs them without ALSA's ERR_CANT_OPEN (cf0fac1)
+- #128: wrap-up keeps a stopped task's branch, not its T3 worktree (9845d93)
+- #142: AGENTS.md carries the scope rules for change requests to godot-cli and blender-cli, moved from Dotfiles (c9bde3e)
+
 ## v0.4.1 (2026-12-11)
 
 - #115: worklog: real case and gate (b546f7b)
