@@ -12,7 +12,7 @@ Import the generated file with `blendkit.normalize.import_source`, merging verti
 
 ## 2. First audit
 
-Run `blender-dev audit` on the import and render a sheet against the concept (verify.md). Stop here, before anything destructive, when the model is **wrong at the source**:
+Run `blender-cli audit` on the import and render a sheet against the concept (verify.md). Stop here, before anything destructive, when the model is **wrong at the source**:
 
 - the silhouette or proportions are wrong against the concept;
 - parts fused together that must move or come apart (a lid, a hand and its weapon, fingers);

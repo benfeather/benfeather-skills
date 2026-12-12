@@ -8,15 +8,15 @@
 | **A text edit**                           | no editor is open, and the change is a value, a path or one `shader_parameter/` line. Also for undoing an editor side effect.                                                                                                     |
 | **A headless build script**               | the scene is generated, or the change is a batch. The script builds the tree and saves it with `ResourceSaver.save`, and rerunning it gives the same file.                                                                        |
 
-After any change, load the result (`godot-dev scene inspect <scene>`) and keep `git diff` to the change you meant.
+After any change, load the result (`godot-cli scene inspect <scene>`) and keep `git diff` to the change you meant.
 
 ## The toolkit
 
-godot_mcp_toolkit is an editor add-on, reached through the bridge the project's `.mcp.json` runs; `godot-dev doctor` reports whether it answers. Setting the toolkit up in a project: `coding-standards`, Godot setup.
+godot_mcp_toolkit is an editor add-on, reached through the bridge the project's `.mcp.json` runs; `godot-cli doctor` reports whether it answers. Setting the toolkit up in a project: `coding-standards`, Godot setup.
 
 - **Discover the tools at runtime** (`discover_tools`). Groups can be disabled and extensions register more, so check rather than assume.
 - **Read narrowly**: `scene_get_tree`, `node_get_property` and paginated `scene_query`. When unsure of a property's name, use `classdb_get_info`.
-- **A scene has three states**: the file, the scene open in the editor, and the saved result. Open it, edit the live tree, then `editor_save_scene`. Save before switching scenes or starting the game. A save also writes each resource the editor holds as edited, and a newer editor resaves files in its own format: check `git diff` (`godot-dev mcp call` lists them as `also changed`) and restore the ones the change doesn't need. After writing a file outside the editor, call `editor_refresh`.
+- **A scene has three states**: the file, the scene open in the editor, and the saved result. Open it, edit the live tree, then `editor_save_scene`. Save before switching scenes or starting the game. A save also writes each resource the editor holds as edited, and a newer editor resaves files in its own format: check `git diff` (`godot-cli mcp call` lists them as `also changed`) and restore the ones the change doesn't need. After writing a file outside the editor, call `editor_refresh`.
 - **Batch independent changes**, and order dependent ones parent before child. Read each result for partial failures.
 - **The editor and the running game are separate contexts.** Use `game_start` and `game_stop`, the `runtime_*` tools, `input_simulate` and `runtime_screenshot` for the game. The world keeps moving while you wait.
 - **Failures come in kinds**: editor not running, missing path, a conflict, a compile error, an unsupported version. Read the response's hint and check the actual state before retrying.
@@ -41,12 +41,12 @@ A node added by a script is saved only if its `owner` is the scene root, and tha
 
 ## Traps
 
-- **Pinned shader defaults**: saving a ShaderMaterial from the editor writes every uniform's current default into the `.tres` (60 to 110 lines). After that, changing the shader's defaults no longer reaches it. `godot-dev mcp call` drops the pins its save adds; otherwise edit the single `shader_parameter/` line as text with the editor closed.
+- **Pinned shader defaults**: saving a ShaderMaterial from the editor writes every uniform's current default into the `.tres` (60 to 110 lines). After that, changing the shader's defaults no longer reaches it. `godot-cli mcp call` drops the pins its save adds; otherwise edit the single `shader_parameter/` line as text with the editor closed.
 - **Toolkit 1.1.x**:
   - `resource_write` that changes a script drops properties and saves an Object as a String.
-  - `resource_write` on `shader_parameter/x` can save the wrong value when the toolkit's own tool runs it. `godot-dev mcp call resource_write` fits each value to its declared type and checks the saved file, so use that.
-  - `node_set_property` with a Godot literal string for a struct (`"Vector3(1, 2, 3)"`) on a sub-resource path (`shape:size`) stores a zero and reports SET_FAILED, or success in a batch. `godot-dev mcp call` reads the literal or refuses it before any set, so use that, or the tagged form (`{"type": "Vector3", …}`).
+  - `resource_write` on `shader_parameter/x` can save the wrong value when the toolkit's own tool runs it. `godot-cli mcp call resource_write` fits each value to its declared type and checks the saved file, so use that.
+  - `node_set_property` with a Godot literal string for a struct (`"Vector3(1, 2, 3)"`) on a sub-resource path (`shape:size`) stores a zero and reports SET_FAILED, or success in a batch. `godot-cli mcp call` reads the literal or refuses it before any set, so use that, or the tagged form (`{"type": "Vector3", …}`).
   - `scene_create_node` runs `class_name` scripts live and saves stray `metadata/` lines.
   - `node_call_method` doesn't run `@tool` builders.
-  - `script_check` reports false errors after a rescan; confirm with `godot-dev check types`.
+  - `script_check` reports false errors after a rescan; confirm with `godot-cli check types`.
 - **Unique names** (`%Name`) are scoped to the scene that owns the node, not the whole tree.

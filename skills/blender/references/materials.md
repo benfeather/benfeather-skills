@@ -6,10 +6,10 @@ What survives export to glTF and Godot, and how to bake detail from a high-poly.
 
 The glTF exporter reads **Principled BSDF fed directly by Image Texture nodes**, optionally through Separate Color, Normal Map, UV Map or Color Attribute. Procedural textures, color ramps, mix chains and Bump nodes are lost on export, so bake them to images first.
 
-`blendkit.bake` wires base colour, emission, normal (tangent space, OpenGL) and ORM (R AO, G roughness, B metallic) as glTF and Godot read them, and `blender-dev audit` gates their colour spaces.
+`blendkit.bake` wires base colour, emission, normal (tangent space, OpenGL) and ORM (R AO, G roughness, B metallic) as glTF and Godot read them, and `blender-cli audit` gates their colour spaces.
 
 - **One material per mesh** where possible: each one is a draw call. Split only for a different shader (transparent glass, emissive panels).
-- **Backface culling** is off only on real two-sided cards (leaves, cloth); `blender-dev audit` gates the rest.
+- **Backface culling** is off only on real two-sided cards (leaves, cloth); `blender-cli audit` gates the rest.
 - **Alpha**: Opaque by default; Mask (cutoff) for cutouts; Blend only where needed, on its own mesh.
 - **A constant for a uniform channel**: a material that is metallic 0 everywhere needs no metallic image.
 
