@@ -18,6 +18,19 @@ import { godotArgs } from './godot-args.ts'
 import { godotDataEnvironment } from './godot-data.ts'
 import { present } from './narrow.ts'
 
+/**
+ * The first major.minor[.patch] version in a program's `--version` output, as major.minor.patch: a
+ * missing patch reads as 0, since Godot prints a .0 release as `4.8.stable`.
+ * @param output - What the program printed.
+ * @returns The version, or undefined when the output holds none.
+ */
+export function parseVersion(output: string): string | undefined {
+  const match = /(\d+)\.(\d+)(?:\.(\d+))?/u.exec(output)
+  if (match === null) return undefined
+  const [, major, minor, patch = '0'] = match
+  return `${major}.${minor}.${patch}`
+}
+
 export function versionAtLeast(actual: string, minimum: string): boolean {
   const have = actual.replace(/^v/u, '').split('.').map(Number)
   for (const [index, want] of minimum.split('.').map(Number).entries()) {
@@ -151,7 +164,7 @@ async function probeVersion(
       ...(options.signal ? { signal: options.signal } : {}),
       timeoutMs,
     })
-    const version = /\d+\.\d+\.\d+/u.exec(result.output)?.[0]
+    const version = parseVersion(result.output)
     if (!result.timedOut && result.exitCode === 0 && version !== undefined) return version
     const { timedOut, exitCode } = result
     attempts.push({ timeoutMs, timedOut, exitCode, output: result.output.slice(-probeOutputLimit) })

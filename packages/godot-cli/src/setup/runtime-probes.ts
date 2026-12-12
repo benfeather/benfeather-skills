@@ -2,9 +2,10 @@
 import { run } from '@benfeather-skills/engine-runtime'
 
 import { config } from '../core/config.ts'
-import { versionAtLeast } from '../core/environment.ts'
+import { parseVersion, versionAtLeast } from '../core/environment.ts'
 import { onPath } from '../core/on-path.ts'
 import type { Context } from '../core/operations.ts'
+import type { GateEnvironment } from './gate-tools.ts'
 import { anyOf, installCommands } from './install.ts'
 
 /** A runtime's version against its floor, or why it gave none. */
@@ -37,7 +38,7 @@ export async function probeVersion(
       signal: ctx.signal,
       timeoutMs: 10000,
     })
-    const version = /\d+\.\d+\.\d+/u.exec(result.output)?.[0] ?? ''
+    const version = parseVersion(result.output) ?? ''
     return {
       available: result.exitCode === 0 && versionAtLeast(version, floor),
       version,
@@ -67,4 +68,26 @@ export function probeGodot(ctx: Context, platform: NodeJS.Platform): Promise<Run
     required: `>=${minimumVersion}`,
     install,
   })
+}
+
+/**
+ * The Godot engine runs use: probeGodot in the gate's environment (the dev shell when the checkout
+ * enters one), naming where it looked; a dev shell that can't be entered reports it unavailable,
+ * with why, rather than missing.
+ * @param ctx - The operation's context.
+ * @param platform - The platform.
+ * @param where - The gate's environment.
+ * @returns What it gives, with where it looked.
+ */
+export async function probeGateGodot(
+  ctx: Context,
+  platform: NodeJS.Platform,
+  where: GateEnvironment,
+): Promise<(Runtime | Missing) & { from: GateEnvironment['from'] }> {
+  const { from } = where
+  if (!('env' in where)) {
+    const required = `>=${config(ctx.ws).engine.minimumVersion}`
+    return { available: false, reason: where.error, required, from }
+  }
+  return { ...(await probeGodot({ ...ctx, env: where.env }, platform)), from }
 }

@@ -4,9 +4,9 @@ import { join } from 'node:path'
 import { memoryReport } from '../core/engine-limits.ts'
 import type { Context } from '../core/operations.ts'
 import { sheetFont } from '../image/sheet-font.ts'
-import { gateTools } from './gate-tools.ts'
+import { gateEnvironment, gateTools } from './gate-tools.ts'
 import { installCommands } from './install.ts'
-import { probeGodot, probeVersion, type Missing, type Runtime } from './runtime-probes.ts'
+import { probeGateGodot, probeVersion, type Missing, type Runtime } from './runtime-probes.ts'
 import { onPath } from '../core/on-path.ts'
 
 /**
@@ -36,12 +36,13 @@ export async function capabilities(
   ctx: Context,
   platform: NodeJS.Platform,
 ): Promise<Record<string, unknown> & { godot: Runtime | Missing }> {
+  const where = await gateEnvironment(ctx)
   const found: Record<string, unknown> & { godot: Runtime | Missing } = {
     bun: await probeVersion(ctx, [process.execPath, '--version'], '1.4.0'),
     node: await probeVersion(ctx, ['node', '--version'], '24.0.0'),
-    godot: await probeGodot(ctx, platform),
+    godot: await probeGateGodot(ctx, platform, where),
   }
-  for (const [name, tool] of Object.entries(await gateTools(ctx)))
+  for (const [name, tool] of Object.entries(gateTools(ctx, where)))
     found[name] = tool.from === 'PATH' ? hinted(name, tool, platform) : tool
   for (const name of ['unshare', 'ip', 'Xvfb', 'sway', 'magick', 'ffmpeg']) {
     const available = onPath(name, ctx.env) !== null
