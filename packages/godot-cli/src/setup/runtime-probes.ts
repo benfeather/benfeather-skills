@@ -2,7 +2,7 @@
 import { run } from '@benfeather-skills/engine-runtime'
 
 import { config } from '../core/config.ts'
-import { versionAtLeast } from '../core/environment.ts'
+import { parseVersion, versionAtLeast } from '../core/environment.ts'
 import { onPath } from '../core/on-path.ts'
 import type { Context } from '../core/operations.ts'
 import { anyOf, installCommands } from './install.ts'
@@ -37,7 +37,7 @@ export async function probeVersion(
       signal: ctx.signal,
       timeoutMs: 10000,
     })
-    const version = /\d+\.\d+\.\d+/u.exec(result.output)?.[0] ?? ''
+    const version = parseVersion(result.output) ?? ''
     return {
       available: result.exitCode === 0 && versionAtLeast(version, floor),
       version,

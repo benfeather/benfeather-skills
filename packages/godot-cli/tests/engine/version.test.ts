@@ -31,11 +31,15 @@ async function failure(check: Promise<void>): Promise<ToolError> {
  * A stand-in Godot whose `--version` runs `body` with $n set to its call count, and a reader of
  * that count.
  * @param body - The body.
+ * @param files - The project's files.
  * @returns A stand-in Godot whose `--version` runs `body` with $n set to its call count, and a
  *   reader of that count.
  */
-function fakeGodot(body: string): { path: string; calls: () => number; check: CheckEngine } {
-  const f = project()
+function fakeGodot(
+  body: string,
+  files: Readonly<Record<string, string>> = {},
+): { path: string; calls: () => number; check: CheckEngine } {
+  const f = project(files)
   const path = join(f.ws.root, 'godot')
   const count = `${path}.count`
   writeFileSync(
@@ -116,4 +120,23 @@ it('a failed check is forgotten, so the next one probes again', async () => {
   await expect(godot.check([5000])).rejects.toMatchObject({ code: 'ENGINE_VERSION_UNKNOWN' })
   await godot.check([5000])
   expect(godot.calls()).toBe(2)
+})
+
+// A .0 release prints no patch number (4.8.stable), which reads as patch 0.
+it.each([
+  ['4.8.stable', '4.8.0'],
+  ['4.8.1.stable', '4.8.1'],
+  ['4.7.2.stable.official.abc123', '4.7.2'],
+])('the engine check reads %s as %s', async (printed, version) => {
+  const above = JSON.stringify({ version: 1, engine: { minimumVersion: '4.9.0' } })
+  const godot = fakeGodot(`echo ${printed}`, { 'godot-cli.json': above })
+  await expect(godot.check([5000])).rejects.toMatchObject({
+    code: 'ENGINE_VERSION_UNSUPPORTED',
+    details: { version },
+  })
+})
+
+it('a .0 release without its patch number passes a floor of that release', async () => {
+  const floor = JSON.stringify({ version: 1, engine: { minimumVersion: '4.8.0' } })
+  await fakeGodot('echo 4.8.stable.nixpkgs.6b1d9928d', { 'godot-cli.json': floor }).check([5000])
 })
