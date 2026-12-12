@@ -11,7 +11,7 @@ Frame time, hitches and scale. Budgets belong to the design (`game-dev`'s specs)
 ## Measuring
 
 1. **Find the bound side.** If the frame is slower than the CPU's process and physics times, the GPU is the bottleneck. The editor's Visual Profiler splits the two per frame. Fewer draw calls help a CPU-bound frame, since draw submission is CPU work.
-2. **Time your own steps** with `Time.get_ticks_usec()` around the code, summed across `process_frame` and `physics_frame`. Report the mean, p95 and max over a fixed window that includes transitions. Run it with `godot-dev engine run --render gpu --timed` (`timed: true` for a scenario recipe).
+2. **Time your own steps** with `Time.get_ticks_usec()` around the code, summed across `process_frame` and `physics_frame`. Report the mean, p95 and max over a fixed window that includes transitions. Run it with `godot-cli engine run --render gpu --timed` (`timed: true` for a scenario recipe).
 3. **Count draw calls and objects**: `RenderingServer.get_rendering_info()` totals 3D only and reads 0 for the first 2 frames. For 2D or per-viewport counts, sum `viewport_get_render_info` over every viewport and the visible, shadow and canvas passes.
 4. **Compare before and after** on the same scene, seed and camera path. Keep a change only when it measurably helps.
 

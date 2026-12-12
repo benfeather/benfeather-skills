@@ -4,7 +4,7 @@ How an asset is checked, when work stops, and what the report holds. Agents judg
 
 ## Gates
 
-`blender-dev audit` measures a `.glb` (or a `.blend` while building) against every gate: geometry, defects, transforms, UVs, materials and skins. Its `--help` lists each gate and threshold. A SKIP is unchecked, never passed. Pass it the brief's budget, texel density and texture size, the pivot rather than skipping `ground_z`, and `--json <file>` to keep the report. It holds the pivot's side at z 0; check the origin's x and y against the brief. A build script audits its export with `blendkit.export.audit_glb(path)`.
+`blender-cli audit` measures a `.glb` (or a `.blend` while building) against every gate: geometry, defects, transforms, UVs, materials and skins. Its `--help` lists each gate and threshold. A SKIP is unchecked, never passed. Pass it the brief's budget, texel density and texture size, the pivot rather than skipping `ground_z`, and `--json <file>` to keep the report. It holds the pivot's side at z 0; check the origin's x and y against the brief. A build script audits its export with `blendkit.export.audit_glb(path)`.
 
 A gate the brief overrides (an open card, a deliberate overlap) is passed to `--skip` and named in the report with its reason.
 
@@ -14,7 +14,7 @@ Read the project's review rules before rendering or critiquing. They govern ever
 
 ## The review sheet
 
-`blender-dev sheet` renders each view in several modes, each showing different defects:
+`blender-cli sheet` renders each view in several modes, each showing different defects:
 
 | Mode       | Shows                                      |
 | ---------- | ------------------------------------------ |
@@ -41,7 +41,7 @@ When the project permits agent critique, write down what you see **before** rere
 
 Work stops in one of three ways:
 
-- **Done**: every gate passes on the exported `.glb`, not the `.blend` (the export is what ships, and the two differ), the project's visual review requirement is satisfied (report human review as pending until it happens), the export passes `blender-dev export-check`, and the project's in-engine check, if its spec names one, has run.
+- **Done**: every gate passes on the exported `.glb`, not the `.blend` (the export is what ships, and the two differ), the project's visual review requirement is satisfied (report human review as pending until it happens), the export passes `blender-cli export-check`, and the project's in-engine check, if its spec names one, has run.
 - **Stuck**: the same defect survives 3 fix attempts, each one different, or the budget can't be met without losing the silhouette. Attempts count across agents: each one goes in the task's checkpoint as `Attempt <n> on <defect>: <what changed>, <verdict>`, and a fresh agent continues the count rather than starting at 1. Stop and report the defect with its measurements and what each attempt did; the next move is a different path (remodel the part, regenerate, a pack asset), chosen by whoever briefed you.
 - **Wrong at the source**: refine.md's first audit finds the model unusable. Stop before anything destructive.
 

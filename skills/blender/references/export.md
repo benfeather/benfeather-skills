@@ -1,6 +1,6 @@
 # Export
 
-Getting the asset into Godot 4 intact. `blendkit.export` writes the GLB with the settings below and runs the re-import check; `blender-dev export-check` runs that check on its own.
+Getting the asset into Godot 4 intact. `blendkit.export` writes the GLB with the settings below and runs the re-import check; `blender-cli export-check` runs that check on its own.
 
 ## Before export
 
@@ -29,5 +29,5 @@ Unapplied modifiers (without apply), procedural materials, Blender's lights and 
 
 ## Check
 
-1. `blender-dev export-check` passes (`check_glb` from a build script; `--pivot top` for a hung fixture). It checks no animation.
+1. `blender-cli export-check` passes (`check_glb` from a build script; `--pivot top` for a hung fixture). It checks no animation.
 2. The project's in-engine check, from its spec: import into Godot and render under game lighting. There, look for cull mode not Disabled, the right size beside a 1.8 m figure, the normal map lighting from the correct side, and auto LODs not breaking the shape.

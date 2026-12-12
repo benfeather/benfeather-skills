@@ -24,8 +24,8 @@ Work a worker commits after the pin is never pushed: during the check it refuses
 - **Godot**: `merge check` runs the gate, the GUT tests and the scenarios the diff reaches (add `--sweeps`, or `--suite <name>` for a base's always-run set), and keeps their evidence in the main checkout's `.tmp/evidence/`. Stop the worktree's editor before removal, and refresh the base's editor (or import, with none open) after the land:
 
   ```sh
-  land.sh <task-slug> --into <base> … --check 'godot-dev merge check "$LAND_BRANCH" --into "$LAND_BASE"' \
-    --before-cleanup 'godot-dev editor stop' --after-land 'godot-dev editor refresh --since "$LAND_FROM" || godot-dev import'
+  land.sh <task-slug> --into <base> … --check 'bunx --no-install godot-cli merge check "$LAND_BRANCH" --into "$LAND_BASE"' \
+    --before-cleanup 'bunx --no-install godot-cli editor stop' --after-land 'bunx --no-install godot-cli editor refresh --since "$LAND_FROM" || bunx --no-install godot-cli import'
   ```
 
 ## Refusals

@@ -41,7 +41,7 @@ The main thread has 16.7 ms a frame at 60 Hz. A long synchronous build in `_read
 - **`bind()`** appends its arguments after the signal's. `unbind(n)` drops the signal's last `n`.
 - **Typed `Dictionary.has()`** (4.4+): a key of the wrong type is an error, not `false`. Convert the key first.
 - **Typed dictionaries** (4.4+) need both type arguments, and nested typed collections (`Dictionary[String, Array[int]]`) aren't supported. `get()` still returns `Variant`, so type the receiving variable.
-- **Nested typed constants** (4.6–4.7, godot#88753): `godot-dev check types` fails them.
+- **Nested typed constants** (4.6–4.7, godot#88753): `godot-cli check types` fails them.
 - **Variadic functions** (4.5+): the rest parameter is `...args: Array`. A typed `Array[int]` isn't supported there.
 - **`global_position` before `add_child`** is resolved against no parent. Set the local `position`, or set the global one after adding the node.
 - **`_ready()`** runs once, at the first entry into the tree, not on every entry. A freshly instantiated scene has its children before it enters the tree.

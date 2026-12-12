@@ -15,7 +15,7 @@ Answer from the code. Ask Ben only what the repo cannot tell you.
 
 - **Surface:** what a user touches: a web UI, a CLI or TUI, a desktop app, a game, an API, a library. Pick the main one and name the rest.
 - **Run:** the repo's own start command (package scripts, a Makefile, the README), with its ports, environment variables, seed data and auth.
-- **Drive:** existing harnesses first: end-to-end specs, expect scripts, a debug port, an endpoint `curl` can reach, the engine's own runner (`godot-dev`, `blender-dev`). Otherwise a generic recipe: a browser over CDP for web and Electron, `tmux` or a PTY for a CLI or TUI, plain HTTP for a service.
+- **Drive:** existing harnesses first: end-to-end specs, expect scripts, a debug port, an endpoint `curl` can reach, the engine's own runner (`godot-cli`, `blender-cli`). Otherwise a generic recipe: a browser over CDP for web and Electron, `tmux` or a PTY for a CLI or TUI, plain HTTP for a service.
 - **Observe:** what evidence exists: screenshots, terminal transcripts, response bodies, logs, exit codes, stored state.
 - **Isolate:** whether two instances can run side by side (ports, data directories, profiles). If they cannot, the harness says so and refuses to drive an instance it did not start.
 

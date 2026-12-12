@@ -32,7 +32,7 @@ Prefer the data API and bmesh: they ignore selection and mode, and run hundreds 
 
 ```python
 # Builds <asset> from <source>, headless:
-#   blender-dev run path/to/build_<asset>.py -- <source> <out.glb> <out.blend>
+#   blender-cli run path/to/build_<asset>.py -- <source> <out.glb> <out.blend>
 # <Brief in numbers: size, budget, texture size, texel density, pivot.>
 ```
 
