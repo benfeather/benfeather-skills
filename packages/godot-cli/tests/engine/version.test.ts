@@ -138,5 +138,6 @@ it.each([
 
 it('a .0 release without its patch number passes a floor of that release', async () => {
   const floor = JSON.stringify({ version: 1, engine: { minimumVersion: '4.8.0' } })
-  await fakeGodot('echo 4.8.stable.nixpkgs.6b1d9928d', { 'godot-cli.json': floor }).check([5000])
+  const godot = fakeGodot('echo 4.8.stable.nixpkgs.6b1d9928d', { 'godot-cli.json': floor })
+  await expect(godot.check([5000])).resolves.toBeUndefined()
 })
