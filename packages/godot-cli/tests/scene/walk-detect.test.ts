@@ -22,7 +22,11 @@ const plane = (value: (x: number, y: number) => number, shape = size): Plane => 
   return { ...shape, values }
 }
 
-/** A textured scene, panned `shift` pixels to the left. */
+/**
+ * A textured scene, panned `shift` pixels to the left.
+ * @param shift - Pixels panned.
+ * @returns Its plane.
+ */
 const scene = (shift: number) =>
   plane((x, y) => 128 + 60 * Math.sin((x + shift) / 3) * Math.cos(y / 5))
 

@@ -6,8 +6,16 @@ import { anglesOf, distance, forwardOf, towards } from '../../src/scene/camera-a
 import { pathFile, walkFrames, type Segment } from '../../src/scene/walk-path.ts'
 import { sampleFrames, strideTurn } from '../../src/scene/walk-sampling.ts'
 
-const segment = (given: unknown): Segment =>
-  pathFile.parse({ scene: 'res://main.tscn', segments: [given] }).segments[0] as Segment
+/**
+ * One segment, read as a path file reads it.
+ * @param given - The segment's JSON.
+ * @returns The segment.
+ */
+function segment(given: unknown): Segment {
+  const [read] = pathFile.parse({ scene: 'res://main.tscn', segments: [given] }).segments
+  if (read === undefined) throw new Error('the path file lost its segment')
+  return read
+}
 
 const bend = segment({
   name: 'bend',
