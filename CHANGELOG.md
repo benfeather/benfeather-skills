@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.5.0 (2026-12-13)
+
+- #161 #164: godot-cli scene views and scene walk (#165) (95df65a)
+- #155: land.sh installs each lockfile a merge changes before the merge commit, from a probe merge, so its hooks run on fresh dependencies; a conflict's refusal names the install to run before git commit (39170e0)
+- #154: skills name blender-cli and godot-cli, run from the project's install with bunx --no-install, in place of the gone blender-dev and godot-dev (4fd3f3c)
+
 ## v0.4.2 (2026-12-12)
 
 - #152: the .0-release engine check test asserts it resolves (fb1a366)
