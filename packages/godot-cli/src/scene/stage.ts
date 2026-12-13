@@ -57,6 +57,10 @@ export interface StageRun {
   readonly extra?: readonly string[]
   /** Stages extra inputs inside the private project before Godot starts. */
   readonly prepareProject?: ((project: string) => void) | undefined
+  /** The runner in gd/ that runStage starts; gd/stage.gd unless given. */
+  readonly runner?: string
+  /** Whether the run holds the whole GPU lease, for a frame time; a trace always does. */
+  readonly timed?: boolean
 }
 
 /** The input fields every scene command shares: the scene, a setup script and whether errors pass. */
@@ -169,7 +173,11 @@ export function runJob(
   const owner = jobOf(ctx)
   // A trace records every frame, so contention would change what it records; a shot or a movie
   // settles or steps its frames, and shares the card.
-  const drawing = { render: run.render, display: run.display, timed: job.mode === 'trace' }
+  const drawing = {
+    render: run.render,
+    display: run.display,
+    timed: job.mode === 'trace' || run.timed === true,
+  }
   return withEngineTurn(ctx, drawing, async (turn, draw) => {
     const importCache = await ensureImportCache(turn)
     const jobFile = join(owner.directory, `${job.mode}.job.json`)
@@ -202,7 +210,8 @@ export function runJob(
 }
 
 /**
- * Runs gd/stage.gd on the scene, with the setup script, as the job's mode says.
+ * Runs the stage's runner (gd/stage.gd unless the run names another) on the scene, with the setup
+ * script, as the job's mode says.
  * @param ctx - The operation's context.
  * @param input - The input.
  * @param job - The job.
@@ -218,7 +227,7 @@ export function runStage(
   const setup = stageSetup(ctx.ws, input.setup)
   return runJob(
     ctx,
-    'stage.gd',
+    run.runner ?? 'stage.gd',
     { ...job, scene: scenePath(ctx, input.scene), setup: setup.path },
     { ...run, prepareProject: setup.prepareProject },
   )

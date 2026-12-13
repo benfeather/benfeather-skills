@@ -30,7 +30,8 @@ Drawn runs queue for the GPU, so a **pass** (one round of work and its fixes) ru
 
 Follow the project's capture rules for shots, sheets and video. Where visual judgment belongs to the human, use its review procedure. Produce pictures for explicit deliverables or project-required evidence where permitted. Run permitted pixel measurements for numeric claims and report the numbers.
 
-- **Let the scene settle first.** Reflection probes render one face a frame, and only while in view. GI, auto-exposure, blends and LOD fades take frames too. A shot taken too early reads cold or wrong: raise `scene shot --settle-frames`.
+- **Let the scene settle first.** Reflection probes render one face a frame, and only while in view. GI, auto-exposure, blends and LOD fades take frames too. A shot taken too early reads cold or wrong: raise `scene shot --settle-frames`, or shoot with `scene views`, which waits for the picture to converge.
+- **Shoot before and after from the same cameras** with `godot-cli scene views` and `--before`, and review a whole map with `scene walk` ([captures.md](captures.md)).
 - **Make shots readable.** Each subject is at least 600 px, well lit, and shot from front, side, three-quarter and top. Draw overlay lines for direction (aim, facing). Put each shot beside its reference or concept at the same framing.
 - **Write shots, sheets and traces under `.tmp/`**, where each run replaces the last.
 - **Keep the context small.** Every image stays in context for the rest of the session, so combine permitted captures only when the deliverable calls for it. `godot-cli image sheet` tiles whole shots, `image crop` cuts the same box from several and zooms it.
