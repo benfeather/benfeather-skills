@@ -13,7 +13,7 @@ import type { Flag } from './walk-report.ts'
 import type { WalkFrame } from './walk-path.ts'
 
 /** Frames a contact sheet holds: 4 by 4. */
-export const sheetFrames = 16
+const sheetFrames = 16
 
 /**
  * A frame's PNG in the frames folder.
@@ -21,7 +21,7 @@ export const sheetFrames = 16
  * @param index - The frame.
  * @returns Its path.
  */
-export const framePng = (dir: string, index: number): string =>
+const framePng = (dir: string, index: number): string =>
   join(dir, `${String(index).padStart(5, '0')}.png`)
 
 /**
@@ -30,7 +30,7 @@ export const framePng = (dir: string, index: number): string =>
  * @param kinds - The kinds of the flags it falls within.
  * @returns The caption.
  */
-export function frameCaption(frame: WalkFrame, kinds: readonly string[]): string {
+function frameCaption(frame: WalkFrame, kinds: readonly string[]): string {
   const place = frame.at.map((value) => value.toFixed(1)).join(',')
   const flagged = kinds.length === 0 ? '' : ` !${kinds.join(',')}`
   return `#${frame.index} ${frame.time.toFixed(1)}s (${place}) y${frame.yaw.toFixed(0)} p${frame.pitch.toFixed(0)}${flagged}`

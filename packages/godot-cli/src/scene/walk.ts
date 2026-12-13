@@ -13,7 +13,7 @@ import { planWalk, walkSchema, type WalkInput } from './walk-input.ts'
 import { drawWalks } from './walk-run.ts'
 
 /** What scene walk reports. */
-export interface WalkData {
+interface WalkData {
   readonly renderer: string
   readonly out: string
   readonly frames: string

@@ -9,7 +9,7 @@ import { anglesOf, forwardOf, towards, type Vec3 } from './camera-aim.ts'
 import { captureFileFields, vec3 } from './capture-file.ts'
 
 /** Metres a second a segment moves when it gives neither seconds nor speed. */
-export const defaultSpeed = 3
+const defaultSpeed = 3
 /** Arc-length samples per span between two waypoints. */
 const arcSteps = 32
 
@@ -27,7 +27,7 @@ const waypoint = z
   })
 
 /** A waypoint: where the camera passes, where it looks, and how long it holds and turns there. */
-export type Waypoint = z.infer<typeof waypoint>
+type Waypoint = z.infer<typeof waypoint>
 
 const segment = z
   .strictObject({
@@ -120,7 +120,7 @@ const reflect = (end: readonly number[], next: readonly number[]): number[] =>
  * @param keys - The waypoints.
  * @returns Each waypoint's [yaw, pitch].
  */
-export function keyAngles(keys: readonly Waypoint[]): [number, number][] {
+function keyAngles(keys: readonly Waypoint[]): [number, number][] {
   let last: number | undefined
   return keys.map((_, index) => {
     const { yaw, pitch } = keyAngle(keys, index)
@@ -177,7 +177,7 @@ function arcU(table: readonly number[], fraction: number): number {
 }
 
 /** A segment laid out in time: its events and a pose for any time within it. */
-export type Timeline = Readonly<{ seconds: number; pose: (time: number) => Pose }>
+type Timeline = Readonly<{ seconds: number; pose: (time: number) => Pose }>
 
 /**
  * Lays a segment out in time: at each waypoint its hold, then its spin, then the move to the next,
@@ -185,7 +185,7 @@ export type Timeline = Readonly<{ seconds: number; pose: (time: number) => Pose 
  * @param given - The segment.
  * @returns Its timeline.
  */
-export function timeline(given: Segment): Timeline {
+function timeline(given: Segment): Timeline {
   const keys = given.keys
   const point = spline(keys.map((key) => key.at))
   const angle = spline(keyAngles(keys))

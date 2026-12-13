@@ -12,7 +12,7 @@ import { pickViews, jobView, viewsFile } from './views-file.ts'
 import { shotLines, viewsOutcome, viewsSheet, writeViewsManifest } from './views-outputs.ts'
 
 /** What scene views reports. */
-export interface ViewsData {
+interface ViewsData {
   readonly renderer: string
   readonly out: string
   readonly sheet: string

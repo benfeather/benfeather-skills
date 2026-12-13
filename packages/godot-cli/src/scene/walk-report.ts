@@ -50,7 +50,7 @@ export type Flag = Readonly<{
 
 const centi = (value: number): number => Math.round(value * 100) / 100
 
-type Found = Readonly<{ frame: number; rank: number; finding: Finding }>
+export type Found = Readonly<{ frame: number; rank: number; finding: Finding }>
 
 const slice = (buffer: Buffer, index: number, bytes: number): Uint8Array =>
   buffer.subarray(index * bytes, (index + 1) * bytes)
@@ -60,7 +60,7 @@ const slice = (buffer: Buffer, index: number, bytes: number): Uint8Array =>
  * @param region - The region.
  * @returns Its words.
  */
-export const regionText = (region: Region): string =>
+const regionText = (region: Region): string =>
   `x ${percent(region.x0)}-${percent(region.x1)}% y ${percent(region.y0)}-${percent(region.y1)}%`
 
 const percent = (fraction: number): number => Math.round(fraction * 100)

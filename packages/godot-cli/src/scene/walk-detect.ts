@@ -97,7 +97,7 @@ export const finding = (
  * @param cells - The blocks.
  * @returns Their largest value.
  */
-export const largest = (grid: Grid, cells: readonly number[]): number =>
+const largest = (grid: Grid, cells: readonly number[]): number =>
   Math.max(...cells.map((cell) => valueAt(grid.values, cell)))
 
 /**
