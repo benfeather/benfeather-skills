@@ -1,0 +1,121 @@
+// scene walk's drawing: the runs of gd/capture.gd that draw the walk, the second a repeat for the
+// flicker check, and the streams they leave for the detectors.
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { z } from 'zod'
+
+import { jobOf, type Context } from '../core/operations.ts'
+import { lensOf } from './capture-file.ts'
+import { outcomeOf, requireStage, runStage, type Staged } from './stage.ts'
+import type { WalkInput, WalkPlan } from './walk-input.ts'
+import { frameForward } from './walk-path.ts'
+import type { Streams } from './walk-report.ts'
+
+const walkOutcome = z.looseObject({
+  cuts: z.array(z.looseObject({ frame: z.number(), drawn: z.number() })),
+  aligned: z.boolean(),
+})
+
+type Drawing = Readonly<{
+  plan: WalkPlan
+  streams: Readonly<Record<string, string>>
+  starts?: readonly number[]
+}>
+
+/**
+ * One drawing of the walk through gd/capture.gd: the first records the frames and every stream;
+ * a repeat records the motion stream alone, starting each cut where the first run did.
+ * @param ctx - The operation's context.
+ * @param input - The walk's input.
+ * @param drawing - The file, the plan, the streams to write, and the first run's cut starts.
+ * @returns The staged run, passed.
+ */
+async function drawWalk(ctx: Context, input: WalkInput, drawing: Drawing): Promise<Staged> {
+  const { plan } = drawing
+  const { file } = plan
+  const sampled = new Set(plan.sampled)
+  const job = {
+    mode: 'walk',
+    size: plan.size,
+    lens: lensOf(file),
+    settle: file.settle,
+    lead: file.lead,
+    walk: {
+      frames: plan.frames.map((frame) => ({
+        p: frame.at,
+        f: frameForward(frame),
+        cut: frame.cut,
+        state: frame.state,
+        sampled: sampled.has(frame.index),
+      })),
+      states: file.states ?? [{ name: 'default' }],
+      ...drawing.streams,
+      starts: drawing.starts ?? [],
+    },
+  }
+  const hook = { scene: input.scene ?? file.scene, setup: input.setup ?? file.setup }
+  const staged = await runStage(ctx, hook, job, {
+    runner: 'capture.gd',
+    render: input.render,
+    display: input.display,
+    timeout: input.timeout,
+    allowErrors: input.allowErrors,
+    extra: ['--resolution', '320x180', '--fixed-fps', String(input.fps)],
+  })
+  requireStage(staged, 'SCENE_WALK_FAILED', 'scene walk')
+  return staged
+}
+
+const readStream = (path: string): Buffer =>
+  existsSync(path) ? readFileSync(path) : Buffer.alloc(0)
+
+/** The walk drawn: the first run, its streams, how the runs compare, and the frames folder. */
+export type Drawn = Readonly<{ first: Staged; streams: Streams; runs: string; dir: string }>
+
+/**
+ * Draws the walk into `out`/frames, then again unless --repeat=false, and reads the streams.
+ * @param ctx - The operation's context.
+ * @param input - The walk's input.
+ * @param walk - The plan and the output folder.
+ * @returns What was drawn.
+ */
+export async function drawWalks(
+  ctx: Context,
+  input: WalkInput,
+  walk: Readonly<{ plan: WalkPlan; out: string }>,
+): Promise<Drawn> {
+  const dir = join(walk.out, 'frames')
+  mkdirSync(dir, { recursive: true })
+  const own = jobOf(ctx).directory
+  const stream = (name: string) => join(own, `${name}.rgb`)
+  const [motion, repeat, detail, mask] = [
+    stream('motion'),
+    stream('repeat'),
+    stream('detail'),
+    stream('mask'),
+  ]
+  const first = await drawWalk(ctx, input, { ...walk, streams: { dir, motion, detail, mask } })
+  const starts = outcomeOf(first, walkOutcome, 'capture.gd').cuts.map((cut) => cut.drawn)
+  const second = input.repeat
+    ? outcomeOf(
+        await drawWalk(ctx, input, { ...walk, streams: { motion: repeat }, starts }),
+        walkOutcome,
+        'capture.gd',
+      )
+    : null
+  const streams: Streams = {
+    motion: readStream(motion),
+    repeat: second === null ? null : readStream(repeat),
+    detail: readStream(detail),
+    mask: readStream(mask),
+  }
+  return { first, streams, runs: runsText(second?.aligned ?? null), dir }
+}
+
+const runsText = (aligned: boolean | null): string => {
+  if (aligned === null) return 'one run (--repeat=false): no run-flicker check'
+  return aligned
+    ? 'two runs, aligned'
+    : 'two runs, NOT aligned: the repeat reached a cut later than the first run did, so run-flicker includes animation drift'
+}

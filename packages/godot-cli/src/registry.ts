@@ -43,6 +43,8 @@ export async function loadOperations(): Promise<void> {
     import('./scene/scene.ts'),
     import('./scene/movie.ts'),
     import('./scene/trace.ts'),
+    import('./scene/views.ts'),
+    import('./scene/walk.ts'),
     import('./image/crop-operation.ts'),
     import('./image/numbers.ts'),
     import('./scene/rig.ts'),
