@@ -101,7 +101,9 @@ function structure(plane: Plane): Grid & Structure {
     Math.floor(Math.floor(pixel / plane.width) / detailBlock) * xx.columns +
     Math.floor((pixel % plane.width) / detailBlock)
   const fill = blockMeans(plane, detailBlock, (pixel) =>
-    Math.hypot(valueAt(gx, pixel), valueAt(gy, pixel)) >= 0.5 * valueAt(energy, cellOf(pixel)) ? 1 : 0,
+    Math.hypot(valueAt(gx, pixel), valueAt(gy, pixel)) >= 0.5 * valueAt(energy, cellOf(pixel))
+      ? 1
+      : 0,
   )
   const coherence = new Float32Array(xx.values.length)
   const angle = new Float32Array(xx.values.length)

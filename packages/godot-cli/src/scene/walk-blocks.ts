@@ -67,7 +67,8 @@ export function blockMeans(
     }
   const values = new Float32Array(columns * rows)
   for (let cell = 0; cell < values.length; cell += 1)
-    values[cell] = valueAt(counts, cell) === 0 ? Number.NaN : valueAt(sums, cell) / valueAt(counts, cell)
+    values[cell] =
+      valueAt(counts, cell) === 0 ? Number.NaN : valueAt(sums, cell) / valueAt(counts, cell)
   return { columns, rows, block, values }
 }
 

@@ -91,4 +91,3 @@ describe('scene walk flags', () => {
     expect(runsText({ late: 12 })).toContain('NOT aligned')
   })
 })
-

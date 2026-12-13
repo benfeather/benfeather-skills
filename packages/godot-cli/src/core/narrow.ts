@@ -20,4 +20,5 @@ export function present<T>(value: T | null | undefined, what: string): T {
  * @param index - The index.
  * @returns The entry.
  */
-export const valueAt = <T>(list: ArrayLike<T>, index: number): T => present(list[index], `entry ${index}`)
+export const valueAt = <T>(list: ArrayLike<T>, index: number): T =>
+  present(list[index], `entry ${index}`)

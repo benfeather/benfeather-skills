@@ -105,7 +105,9 @@ function spline(values: readonly (readonly number[])[]): (span: number, u: numbe
   }
   return (span, u) => {
     const [a, b, c, d] = [at(span - 1), at(span), at(span + 1), at(span + 2)]
-    return b.map((value, axis) => cr([valueAt(a, axis), value, valueAt(c, axis), valueAt(d, axis)], u))
+    return b.map((value, axis) =>
+      cr([valueAt(a, axis), value, valueAt(c, axis), valueAt(d, axis)], u),
+    )
   }
 }
 

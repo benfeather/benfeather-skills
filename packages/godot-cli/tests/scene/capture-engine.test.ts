@@ -158,9 +158,7 @@ withXvfb(
       f.ws.root,
     )
     expect(result.error).toBeNull()
-    const data = z
-      .looseObject({ runs: z.string(), flags: z.array(z.string()) })
-      .parse(result.data)
+    const data = z.looseObject({ runs: z.string(), flags: z.array(z.string()) }).parse(result.data)
     expect(data.runs).toContain('one run')
     expect(data.flags).toEqual(['none'])
   },

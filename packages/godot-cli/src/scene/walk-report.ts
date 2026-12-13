@@ -176,18 +176,18 @@ export function groupFlags(found: readonly Found[], frames: readonly WalkFrame[]
       const frame = valueAt(frames, peak.frame)
       const first = valueAt(group, 0)
       return {
-          kind: peak.finding.kind,
-          first: first.frame,
-          last: valueAt(group, group.length - 1).frame,
-          peak: peak.frame,
-          score: peak.finding.score,
-          region: regionText(peak.finding.region),
-          state: frame.state,
-          segment: frame.segment,
-          time: Math.round(frame.time * 1000) / 1000,
-          at: [centi(frame.at[0]), centi(frame.at[1]), centi(frame.at[2])],
-          yaw: Math.round(frame.yaw * 10) / 10,
-          pitch: Math.round(frame.pitch * 10) / 10,
+        kind: peak.finding.kind,
+        first: first.frame,
+        last: valueAt(group, group.length - 1).frame,
+        peak: peak.frame,
+        score: peak.finding.score,
+        region: regionText(peak.finding.region),
+        state: frame.state,
+        segment: frame.segment,
+        time: Math.round(frame.time * 1000) / 1000,
+        at: [centi(frame.at[0]), centi(frame.at[1]), centi(frame.at[2])],
+        yaw: Math.round(frame.yaw * 10) / 10,
+        pitch: Math.round(frame.pitch * 10) / 10,
       }
     })
     .toSorted((a, b) => a.first - b.first)
