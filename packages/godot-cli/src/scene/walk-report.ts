@@ -1,5 +1,6 @@
 // scene walk's flags: runs every detector over the runner's raw streams and groups each kind's
 // findings on neighbouring frames into one flag, placed by its peak frame's pose.
+import { valueAt } from '../core/narrow.ts'
 import type { Vec3 } from './camera-aim.ts'
 import { differenceGrid, lumaPlane, rowElevations, type Plane, type Region } from './walk-blocks.ts'
 import {
@@ -120,8 +121,7 @@ function sampledFindings(walk: Walk, streams: Streams, tuning: Tuning): Found[] 
   const [width, height] = [walk.size[0] / 4, walk.size[1] / 4]
   const [detailWidth, detailHeight] = [walk.size[0] / 2, walk.size[1] / 2]
   return walk.sampled.flatMap((index, rank) => {
-    const frame = walk.frames[index]
-    if (frame === undefined) return []
+    const frame = valueAt(walk.frames, index)
     const beauty = lumaPlane({
       width,
       height,
@@ -169,18 +169,16 @@ export function groupFlags(found: readonly Found[], frames: readonly WalkFrame[]
     else groups.push([each])
   }
   return groups
-    .flatMap((group): Flag[] => {
+    .map((group): Flag => {
       const peak = group.reduce((best, each) =>
         each.finding.score > best.finding.score ? each : best,
       )
-      const frame = frames[peak.frame]
-      const first = group[0]
-      if (frame === undefined || first === undefined) return []
-      return [
-        {
+      const frame = valueAt(frames, peak.frame)
+      const first = valueAt(group, 0)
+      return {
           kind: peak.finding.kind,
           first: first.frame,
-          last: group.at(-1)?.frame ?? first.frame,
+          last: valueAt(group, group.length - 1).frame,
           peak: peak.frame,
           score: peak.finding.score,
           region: regionText(peak.finding.region),
@@ -190,8 +188,43 @@ export function groupFlags(found: readonly Found[], frames: readonly WalkFrame[]
           at: [centi(frame.at[0]), centi(frame.at[1]), centi(frame.at[2])],
           yaw: Math.round(frame.yaw * 10) / 10,
           pitch: Math.round(frame.pitch * 10) / 10,
-        },
-      ]
+      }
     })
     .toSorted((a, b) => a.first - b.first)
+}
+
+/** Flags the text result lists; the report holds them all. */
+const listedFlags = 30
+
+/**
+ * A flag's line in the result.
+ * @param flag - The flag.
+ * @returns The line.
+ */
+const flagLine = (flag: Flag): string =>
+  `${flag.kind} frames ${flag.first}-${flag.last} peak #${flag.peak} (${flag.time}s, ${flag.segment}) at ${flag.at.join(',')} yaw ${flag.yaw} pitch ${flag.pitch}: score ${flag.score}, ${flag.region}`
+
+/**
+ * The flags as the text result lists them: the first listedFlags lines, or "none", and a warning
+ * when the report holds more.
+ * @param flags - The flags.
+ * @returns The lines, and the warning when some are left out.
+ */
+export function flagLines(flags: readonly Flag[]): { flags: string[]; warning?: string } {
+  if (flags.length === 0) return { flags: ['none'] }
+  const lines = flags.slice(0, listedFlags).map((flag) => flagLine(flag))
+  return flags.length > listedFlags
+    ? { flags: lines, warning: `${flags.length} flags; report.json lists the rest` }
+    : { flags: lines }
+}
+
+/**
+ * Each kind's count of flags.
+ * @param flags - The flags.
+ * @returns The counts, by kind.
+ */
+export const countKinds = (flags: readonly Flag[]): Record<string, number> => {
+  const counts: Record<string, number> = {}
+  for (const flag of flags) counts[flag.kind] = (counts[flag.kind] ?? 0) + 1
+  return counts
 }

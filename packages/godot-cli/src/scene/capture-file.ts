@@ -6,6 +6,7 @@ import { ToolError } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { localPath } from '../core/context.ts'
+import { valueAt } from '../core/narrow.ts'
 import type { Context } from '../core/operations.ts'
 
 /** A JSON x, y, z. */
@@ -87,7 +88,8 @@ export const lensOf = (
  * @throws ToolError INVALID_ARGUMENT when a side does not divide by `multiple`.
  */
 export function frameSize(resolution: string, multiple: number): readonly [number, number] {
-  const [width = 0, height = 0] = resolution.split('x').map(Number)
+  const sides = resolution.split('x').map(Number)
+  const [width, height] = [valueAt(sides, 0), valueAt(sides, 1)]
   if (width % multiple !== 0 || height % multiple !== 0)
     throw new ToolError(
       'INVALID_ARGUMENT',

@@ -5,6 +5,7 @@ import { join } from 'node:path'
 
 import { run } from '@benfeather-skills/engine-runtime'
 
+import { valueAt } from '../core/narrow.ts'
 import { onPath } from '../core/on-path.ts'
 import { jobOf, type Context } from '../core/operations.ts'
 import { contactSheet } from '../engine/visuals.ts'
@@ -64,21 +65,19 @@ export async function walkSheets(
     out: string
   }>,
 ): Promise<{ sheets: string[]; flagged: string | undefined }> {
-  const tile = (index: number, kinds: readonly string[]) => {
-    const frame = walk.frames[index]
-    return frame === undefined ? [] : [`${framePng(walk.dir, index)}=${frameCaption(frame, kinds)}`]
-  }
+  const tile = (index: number, kinds: readonly string[]) =>
+    `${framePng(walk.dir, index)}=${frameCaption(valueAt(walk.frames, index), kinds)}`
   const sheets: string[] = []
   for (let first = 0; first < walk.sampled.length; first += sheetFrames) {
     const images = walk.sampled
       .slice(first, first + sheetFrames)
-      .flatMap((index) => tile(index, kindsAt(walk.flags, index)))
+      .map((index) => tile(index, kindsAt(walk.flags, index)))
     const name = `sheet-${String(sheets.length + 1).padStart(2, '0')}.png`
     // oxlint-disable-next-line eslint/no-await-in-loop -- one ImageMagick run at a time
     const { output } = await contactSheet(ctx, sheetOf(join(walk.out, name), images))
     sheets.push(output)
   }
-  const peaks = walk.flags.slice(0, sheetFrames).flatMap((flag) => tile(flag.peak, [flag.kind]))
+  const peaks = walk.flags.slice(0, sheetFrames).map((flag) => tile(flag.peak, [flag.kind]))
   if (peaks.length === 0) return { sheets, flagged: undefined }
   const { output } = await contactSheet(ctx, sheetOf(join(walk.out, 'flagged.png'), peaks))
   return { sheets, flagged: output }
@@ -151,7 +150,7 @@ export function writeWalkFiles(
   const frames = walk.frames.map((frame) => ({
     frame: frame.index,
     time: frame.time,
-    state: walk.states[frame.state] ?? '',
+    state: valueAt(walk.states, frame.state),
     segment: frame.segment,
     at: frame.at,
     yaw: frame.yaw,

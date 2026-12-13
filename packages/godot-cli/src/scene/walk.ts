@@ -8,12 +8,9 @@ import { outputPath } from '../output/output-path.ts'
 import { rendererFact } from './stage.ts'
 import { defaultTuning, tuningOf } from './walk-detect.ts'
 import { walkSheets, walkVideo, writeWalkFiles } from './walk-outputs.ts'
-import { findAll, groupFlags, type Flag } from './walk-report.ts'
+import { countKinds, findAll, flagLines, groupFlags } from './walk-report.ts'
 import { planWalk, walkSchema, type WalkInput } from './walk-input.ts'
 import { drawWalks } from './walk-run.ts'
-
-/** Flags the text result lists; the report holds them all. */
-const listedFlags = 30
 
 /** What scene walk reports. */
 export interface WalkData {
@@ -28,25 +25,6 @@ export interface WalkData {
   readonly report: string
   readonly flags: readonly string[]
   readonly warning?: string
-}
-
-/**
- * A flag's line in the result.
- * @param flag - The flag.
- * @returns The line.
- */
-export const flagLine = (flag: Flag): string =>
-  `${flag.kind} frames ${flag.first}-${flag.last} peak #${flag.peak} (${flag.time}s, ${flag.segment}) at ${flag.at.join(',')} yaw ${flag.yaw} pitch ${flag.pitch}: score ${flag.score}, ${flag.region}`
-
-/**
- * Each kind's count of flags.
- * @param flags - The flags.
- * @returns The counts, by kind.
- */
-const countKinds = (flags: readonly Flag[]): Record<string, number> => {
-  const counts: Record<string, number> = {}
-  for (const flag of flags) counts[flag.kind] = (counts[flag.kind] ?? 0) + 1
-  return counts
 }
 
 /**
@@ -91,18 +69,14 @@ async function walk(ctx: Context, input: WalkInput): Promise<WalkData> {
     ...(flagged === undefined ? {} : { flagged }),
     video,
     ...written,
-    flags:
-      flags.length === 0 ? ['none'] : flags.slice(0, listedFlags).map((flag) => flagLine(flag)),
-    ...(flags.length > listedFlags
-      ? { warning: `${flags.length} flags; report.json lists the rest` }
-      : {}),
+    ...flagLines(flags),
   }
 }
 
 define({
   name: 'scene walk',
   description:
-    "Walk a camera along a path file through a scene and record it, for an agent to review a whole map. The path file (JSON) names the scene, an optional setup hook, the lens, the settle's tuning, optional states (each a name and keys of the project's own, applied by the hook's apply_view, such as a time of day; the walk runs once per state) and segments: each a name, keys (waypoints: at, a look target or yaw and pitch in degrees, else level along the travel; hold seconds; spin seconds to turn 360 degrees there) and seconds or speed (m/s, default 3). Positions follow a Catmull-Rom spline at constant speed. The hook is scene views' (mount, prepare, setup, apply_view). The game runs at exactly --fps frames a game second (--fixed-fps), drawn offscreen; each segment's first frame jumps the camera and waits for the picture to settle. Writes frames/NNNNN.png for every frame, walk.mp4 (with ffmpeg), sheet-NN.png contact sheets of 16 sampled frames each (every --every frames, or each --stride-m metres or 30 degrees turned; default 2 m), captioned with frame, time, place, yaw and pitch, manifest.json (every frame's time, state, segment, pose and PNG), and report.json of flags, with flagged.png tiling each flag's peak frame. Flags: run-flicker (the walk drawn twice, unless --repeat=false, and blocks differing between the runs), spike (a block changing many times more than in its neighbouring frames), still (blocks changing while the camera holds still), hole (no geometry at least 3 degrees below the horizon, from an unshaded geometry-only view), black (geometry drawn near-black there), stretch (blocks of parallel streaks). Each threshold is a --tune KEY=VALUE; the skill's walk section lists each detector's false positives.",
+    "Walk a camera along a path file through a scene and record it, for an agent to review a whole map. The path file (JSON) names the scene, an optional setup hook, the lens, the settle's tuning, optional states (each a name and keys of the project's own, applied by the hook's apply_view, such as a time of day; the walk runs once per state) and segments: each a name, keys (waypoints: at, a look target or yaw and pitch in degrees, else level along the travel; hold seconds; spin seconds to turn 360 degrees there) and seconds or speed (m/s, default 3). Positions follow a Catmull-Rom spline at constant speed. The hook is scene views' (mount, prepare, setup, apply_view). The game runs at exactly --fps frames a game second (--fixed-fps), drawn offscreen; each segment's first frame jumps the camera and waits for the picture to settle. Writes frames/NNNNN.png for every frame, walk.mp4 (with ffmpeg), sheet-NN.png contact sheets of 16 sampled frames each (every --every frames, or each --stride-m metres or 30 degrees turned; default 2 m), captioned with frame, time, place, yaw and pitch, manifest.json (every frame's time, state, segment, pose and PNG), and report.json of flags, with flagged.png tiling each flag's peak frame. Flags: run-flicker (the walk drawn twice, unless --repeat=false, and blocks differing between the runs), blink (a block that changes into one frame and back out of it, while it holds still across the two frames around it), still (blocks changing while the camera holds still), hole (no geometry at least 3 degrees below the horizon, from an unshaded geometry-only view), black (geometry drawn near-black there), stretch (blocks of parallel streaks). Each threshold is a --tune KEY=VALUE; the skill's walk section lists each detector's false positives.",
   schema: walkSchema,
   positional: ['path'],
   job: true,

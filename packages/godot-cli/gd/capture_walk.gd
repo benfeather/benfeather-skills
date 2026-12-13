@@ -10,9 +10,9 @@ extends RefCounted
 ## (`starts` given) settles by frame count instead, starting each cut at the frame the first run
 ## did, so both runs draw the same game time.
 
-const CaptureStage := preload("res://godot_cli_tools/capture_stage.gd")
-const FrameSettle := preload("res://godot_cli_tools/frame_settle.gd")
-const GeometryMask := preload("res://godot_cli_tools/geometry_mask.gd")
+const GodotCliCaptureStage := preload("res://godot_cli_tools/capture_stage.gd")
+const GodotCliFrameSettle := preload("res://godot_cli_tools/frame_settle.gd")
+const GodotCliGeometryMask := preload("res://godot_cli_tools/geometry_mask.gd")
 
 ## PNG encodes in flight at once; past this the walk waits for the oldest.
 const SAVES_IN_FLIGHT := 12
@@ -24,17 +24,17 @@ var _streams: Dictionary[String, FileAccess] = {}
 ## Walks job.frames; returns {"cuts": [{frame, drawn, settle}], "late": frames} or {"error"}. A
 ## first run holds walk.slack frames more at each cut once settled, so a repeat whose setup takes
 ## longer can still start the cut at the same frame; `late` is how far a repeat missed by.
-func run(stage: CaptureStage, job: Dictionary, tree: SceneTree) -> Dictionary:
+func run(stage: GodotCliCaptureStage, job: Dictionary, tree: SceneTree) -> Dictionary:
 	var walk: Dictionary = job.walk
 	for stream: String in ["motion", "detail", "mask"]:
 		if not String(walk.get(stream, "")).is_empty():
 			_streams[stream] = FileAccess.open(String(walk[stream]), FileAccess.WRITE)
 			if _streams[stream] == null:
 				return {"error": "can't write %s" % walk[stream]}
-	var settle := FrameSettle.new(stage.frame, job.get("settle", {}))
-	var mask: GeometryMask = null
+	var settle := GodotCliFrameSettle.new(stage.frame, job.get("settle", {}))
+	var mask: GodotCliGeometryMask = null
 	if _streams.has("mask"):
-		mask = GeometryMask.new(stage.frame, stage.camera, stage.frame.size / 4)
+		mask = GodotCliGeometryMask.new(stage.frame, stage.camera, stage.frame.size / 4)
 	var starts: Array = walk.get("starts", [])
 	var lead: Dictionary = job.get("lead", {})
 	var cuts: Array = []

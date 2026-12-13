@@ -1,11 +1,11 @@
 extends RefCounted
 ## `scene views`' engine side: for each view of the job, places the camera, applies the view
-## through the setup hook, waits for the picture to settle (FrameSettle), optionally times the GPU,
-## then saves the frame as <dir>/<name>.png. The PNGs encode on worker threads while the next view
-## settles.
+## through the setup hook, waits for the picture to settle (frame_settle.gd), optionally times the
+## GPU, then saves the frame as <dir>/<name>.png. The PNGs encode on worker threads while the next
+## view settles.
 
-const CaptureStage := preload("res://godot_cli_tools/capture_stage.gd")
-const FrameSettle := preload("res://godot_cli_tools/frame_settle.gd")
+const GodotCliCaptureStage := preload("res://godot_cli_tools/capture_stage.gd")
+const GodotCliFrameSettle := preload("res://godot_cli_tools/frame_settle.gd")
 
 ## Frames the GPU's time is averaged over, once a view has settled.
 const GPU_FRAMES := 60
@@ -14,8 +14,8 @@ const LUMA_GRID := 64
 
 
 ## Shoots every view in job.views; returns each shot's record, in order.
-func run(stage: CaptureStage, job: Dictionary, tree: SceneTree) -> Array:
-	var settle := FrameSettle.new(stage.frame, job.get("settle", {}))
+func run(stage: GodotCliCaptureStage, job: Dictionary, tree: SceneTree) -> Array:
+	var settle := GodotCliFrameSettle.new(stage.frame, job.get("settle", {}))
 	var lead: Dictionary = job.get("lead", {})
 	var shots: Array = []
 	var saves: Array[int] = []
@@ -45,7 +45,7 @@ func run(stage: CaptureStage, job: Dictionary, tree: SceneTree) -> Array:
 
 
 ## The GPU's mean time to draw a frame, in ms: every viewport under the frame, over GPU_FRAMES.
-func _gpu_ms(stage: CaptureStage) -> float:
+func _gpu_ms(stage: GodotCliCaptureStage) -> float:
 	var rids := stage.viewports()
 	for rid: RID in rids:
 		RenderingServer.viewport_set_measure_render_time(rid, true)

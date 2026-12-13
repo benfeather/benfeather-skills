@@ -9,21 +9,7 @@ import { frameSize, lensOf, readCaptureFile } from './capture-file.ts'
 import { displayField, drawnRender, folderRule, resolution } from './options.ts'
 import { rendererFact, requireStage, runStage, outcomeOf, timeoutField } from './stage.ts'
 import { pickViews, jobView, viewsFile } from './views-file.ts'
-import { viewsSheet, writeViewsManifest } from './views-outputs.ts'
-
-const shotRecord = z.looseObject({
-  name: z.string(),
-  path: z.string(),
-  size: z.tuple([z.number(), z.number()]),
-  mean: z.number(),
-  std: z.number(),
-  gpu_ms: z.number().optional(),
-  settle: z.looseObject({ frames: z.number(), steady: z.boolean() }),
-})
-const viewsOutcome = z.looseObject({ shots: z.array(shotRecord), built_ms: z.number() })
-
-/** A shot as gd/capture_views.gd records it. */
-type ShotRecord = z.infer<typeof shotRecord>
+import { shotLines, viewsOutcome, viewsSheet, writeViewsManifest } from './views-outputs.ts'
 
 /** What scene views reports. */
 export interface ViewsData {
@@ -33,17 +19,6 @@ export interface ViewsData {
   readonly manifest: string
   readonly shots: readonly string[]
   readonly warning?: string
-}
-
-/**
- * A shot's line: its PNG, how it settled, its luma and its GPU time when measured.
- * @param shot - The shot.
- * @returns The line.
- */
-function shotLine(shot: ShotRecord): string {
-  const settled = shot.settle.steady ? 'settled' : 'NOT settled'
-  const gpu = shot.gpu_ms === undefined ? '' : `  gpu ${shot.gpu_ms.toFixed(2)} ms/frame`
-  return `${shot.path}  ${settled} after ${shot.settle.frames} frames  luma mean ${shot.mean.toFixed(1)} std ${shot.std.toFixed(1)}${gpu}`
 }
 
 define({
@@ -133,24 +108,12 @@ define({
         extra: ['--resolution', '320x180', '--fixed-fps', '60'],
       },
     )
-    const shots =
-      staged.outcome['shots'] === undefined
-        ? []
-        : outcomeOf(staged, viewsOutcome, 'capture.gd').shots
+    // A failed run still names the shots it saved, so they stay as the job's artifacts.
+    const { shots } = outcomeOf(staged, viewsOutcome, 'capture.gd')
     for (const shot of shots) jobOf(ctx).artifact(shot.path)
     requireStage(staged, 'SCENE_VIEWS_FAILED', 'scene views')
     const manifest = writeViewsManifest(out, { renderer: rendererFact(staged), shots })
     const sheet = await viewsSheet(ctx, { views: picked, shots, before: input.before, out })
-    const unsettled = shots.filter((shot) => !shot.settle.steady).length
-    return {
-      renderer: rendererFact(staged),
-      out,
-      sheet,
-      manifest,
-      shots: shots.map((shot) => shotLine(shot)),
-      ...(unsettled > 0
-        ? { warning: `${unsettled} views hit the settle's cap before their picture settled` }
-        : {}),
-    }
+    return { renderer: rendererFact(staged), out, sheet, manifest, ...shotLines(shots) }
   },
 })

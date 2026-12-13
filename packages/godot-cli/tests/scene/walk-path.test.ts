@@ -67,6 +67,16 @@ describe('walkFrames', () => {
     expect(frames.every((frame, index) => frame.index === index)).toBe(true)
   })
 
+  it('keeps its yaw on a straight climb, and stands at a lone or repeated waypoint', () => {
+    const climb = segment({ name: 'climb', keys: [{ at: [0, 0, 0] }, { at: [0, 6, 0] }] })
+    expect(walkFrames({ segments: [climb] }, 10).every((frame) => frame.yaw === 0)).toBe(true)
+    const lone = segment({ name: 'lone', keys: [{ at: [1, 1, 1], hold: 1 }] })
+    const stood = walkFrames({ segments: [lone] }, 10)
+    expect(stood.slice(1).every((frame) => frame.still)).toBe(true)
+    const twice = segment({ name: 'twice', keys: [{ at: [1, 1, 1] }, { at: [1, 1, 1] }] })
+    expect(walkFrames({ segments: [twice] }, 10).map((frame) => frame.at)).toEqual([[1, 1, 1]])
+  })
+
   it('refuses a waypoint with both a look and a yaw', () => {
     expect(() =>
       segment({ name: 'both', keys: [{ at: [0, 0, 0], look: [1, 0, 0], yaw: 0 }] }),

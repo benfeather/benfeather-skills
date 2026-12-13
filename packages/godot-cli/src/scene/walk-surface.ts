@@ -1,5 +1,6 @@
 // scene walk's detectors of a single frame: holes (no geometry below the horizon), black (covered
 // but drawn near-black below it) and texture stretch (blocks of parallel streaks).
+import { valueAt } from '../core/narrow.ts'
 import { blockMeans, flagged, type Grid, type Plane } from './walk-blocks.ts'
 import { detailBlock, finding, motionBlock, type Finding, type Tuning } from './walk-detect.ts'
 
@@ -23,9 +24,9 @@ export function holes(
   tuning: Tuning,
 ): Finding[] {
   const counted = (pixel: number) =>
-    (elevations[Math.floor(pixel / mask.width)] ?? 0) <= -tuning.holeMargin
-  const empty = (pixel: number) => (mask.alpha[pixel] ?? 0) <= tuning.holeAlpha
-  const dark = (pixel: number) => !empty(pixel) && (beauty.values[pixel] ?? 0) <= tuning.blackLuma
+    valueAt(elevations, Math.floor(pixel / mask.width)) <= -tuning.holeMargin
+  const empty = (pixel: number) => valueAt(mask.alpha, pixel) <= tuning.holeAlpha
+  const dark = (pixel: number) => !empty(pixel) && valueAt(beauty.values, pixel) <= tuning.blackLuma
   const found: Finding[] = []
   const holeGrid = blockMeans(mask, motionBlock, (pixel) => (empty(pixel) ? 1 : 0), counted)
   const holeCells = flagged(holeGrid, (share) => share >= tuning.holeShare)
@@ -50,7 +51,7 @@ function percent(
       total += 1
       if (hit(pixel)) hits += 1
     }
-  return total === 0 ? 0 : (100 * hits) / total
+  return (100 * hits) / Math.max(total, 1)
 }
 
 /** Each block's gradient structure: how strongly its gradients run one way, which way, how hard. */
@@ -70,7 +71,7 @@ function sobel(plane: Plane): { gx: Float32Array; gy: Float32Array } {
   const { width, height, values } = plane
   const gx = new Float32Array(values.length)
   const gy = new Float32Array(values.length)
-  const at = (x: number, y: number) => values[y * width + x] ?? 0
+  const at = (x: number, y: number) => valueAt(values, y * width + x)
   for (let y = 1; y < height - 1; y += 1)
     for (let x = 1; x < width - 1; x += 1) {
       const [nw, n, ne] = [at(x - 1, y - 1), at(x, y - 1), at(x + 1, y - 1)]
@@ -92,20 +93,20 @@ function sobel(plane: Plane): { gx: Float32Array; gy: Float32Array } {
  */
 function structure(plane: Plane): Grid & Structure {
   const { gx, gy } = sobel(plane)
-  const xx = blockMeans(plane, detailBlock, (pixel) => (gx[pixel] ?? 0) ** 2)
-  const yy = blockMeans(plane, detailBlock, (pixel) => (gy[pixel] ?? 0) ** 2)
-  const xy = blockMeans(plane, detailBlock, (pixel) => (gx[pixel] ?? 0) * (gy[pixel] ?? 0))
-  const energy = xx.values.map((value, cell) => Math.sqrt(value + (yy.values[cell] ?? 0)))
+  const xx = blockMeans(plane, detailBlock, (pixel) => valueAt(gx, pixel) ** 2)
+  const yy = blockMeans(plane, detailBlock, (pixel) => valueAt(gy, pixel) ** 2)
+  const xy = blockMeans(plane, detailBlock, (pixel) => valueAt(gx, pixel) * valueAt(gy, pixel))
+  const energy = xx.values.map((value, cell) => Math.sqrt(value + valueAt(yy.values, cell)))
   const cellOf = (pixel: number) =>
     Math.floor(Math.floor(pixel / plane.width) / detailBlock) * xx.columns +
     Math.floor((pixel % plane.width) / detailBlock)
   const fill = blockMeans(plane, detailBlock, (pixel) =>
-    Math.hypot(gx[pixel] ?? 0, gy[pixel] ?? 0) >= 0.5 * (energy[cellOf(pixel)] ?? 0) ? 1 : 0,
+    Math.hypot(valueAt(gx, pixel), valueAt(gy, pixel)) >= 0.5 * valueAt(energy, cellOf(pixel)) ? 1 : 0,
   )
   const coherence = new Float32Array(xx.values.length)
   const angle = new Float32Array(xx.values.length)
   for (let cell = 0; cell < coherence.length; cell += 1) {
-    const [a = 0, b = 0, c = 0] = [xx.values[cell], yy.values[cell], xy.values[cell]]
+    const [a, b, c] = [valueAt(xx.values, cell), valueAt(yy.values, cell), valueAt(xy.values, cell)]
     coherence[cell] = a + b > 0 ? Math.hypot(a - b, 2 * c) / (a + b) : 0
     angle[cell] = (Math.atan2(2 * c, a - b) * 90) / Math.PI
   }
@@ -129,10 +130,10 @@ const agree = (a: number, b: number, within: number): boolean => {
 export function stretch(plane: Plane, tuning: Tuning): Finding | null {
   const grid = structure(plane)
   const streaky = (cell: number) =>
-    (grid.energy[cell] ?? 0) >= tuning.streakEnergy &&
-    (grid.coherence[cell] ?? 0) >= tuning.streakCoherence &&
-    (grid.fill[cell] ?? 0) >= tuning.streakFill &&
-    Math.abs(grid.angle[cell] ?? 0) <= 90 - tuning.streakLevel
+    valueAt(grid.energy, cell) >= tuning.streakEnergy &&
+    valueAt(grid.coherence, cell) >= tuning.streakCoherence &&
+    valueAt(grid.fill, cell) >= tuning.streakFill &&
+    Math.abs(valueAt(grid.angle, cell)) <= 90 - tuning.streakLevel
   const neighbours = (cell: number) => {
     const column = cell % grid.columns
     return [
@@ -149,7 +150,7 @@ export function stretch(plane: Plane, tuning: Tuning): Finding | null {
       neighbours(cell).some(
         (other) =>
           streaky(other) &&
-          agree(grid.angle[cell] ?? 0, grid.angle[other] ?? 0, tuning.streakAngle),
+          agree(valueAt(grid.angle, cell), valueAt(grid.angle, other), tuning.streakAngle),
       ),
   )
   return cells.length >= tuning.streakBlocks ? finding('stretch', grid, cells, cells.length) : null

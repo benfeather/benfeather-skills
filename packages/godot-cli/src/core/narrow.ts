@@ -13,3 +13,11 @@ export function present<T>(value: T | null | undefined, what: string): T {
   }
   return value
 }
+
+/**
+ * A list's entry at an index the caller knows is in range, or an `INTERNAL_ERROR` when it is not.
+ * @param list - The list or typed array.
+ * @param index - The index.
+ * @returns The entry.
+ */
+export const valueAt = <T>(list: ArrayLike<T>, index: number): T => present(list[index], `entry ${index}`)

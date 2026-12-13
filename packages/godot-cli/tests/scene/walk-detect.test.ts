@@ -139,5 +139,6 @@ describe('tuningOf', () => {
     expect(tuningOf(['holeMargin=5']).holeMargin).toBe(5)
     expect(() => tuningOf(['holes=5'])).toThrow(/KEY=NUMBER/u)
     expect(() => tuningOf(['holeMargin=wide'])).toThrow(/KEY=NUMBER/u)
+    expect(() => tuningOf(['holeMargin'])).toThrow(/KEY=NUMBER/u)
   })
 })

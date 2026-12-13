@@ -16,7 +16,7 @@ extends RefCounted
 ##                                       state the view names (time of day) and any settling of its
 ##                                       own; it may move the camera for a project's own place forms
 
-const ShotCamera := preload("res://godot_cli_tools/shot_camera.gd")
+const GodotCliShotCamera := preload("res://godot_cli_tools/shot_camera.gd")
 
 ## The offscreen frame everything draws into.
 var frame := SubViewport.new()
@@ -75,7 +75,7 @@ func build(job: Dictionary, size: Vector2i, lens: Dictionary) -> bool:
 func place(at: Vector3, forward: Vector3) -> void:
 	camera.global_position = at
 	if not forward.is_zero_approx():
-		camera.global_basis = ShotCamera.looking(forward.normalized())
+		camera.global_basis = GodotCliShotCamera.looking(forward.normalized())
 
 
 ## Applies a view or walk state through the hook's apply_view, when it has one.

@@ -3,6 +3,8 @@
 // detectors of a single frame (holes, black, stretch) are walk-surface.ts's.
 import { ToolError } from '@benfeather-skills/engine-runtime'
 
+import { valueAt } from '../core/narrow.ts'
+
 import {
   differenceGrid,
   flagged,
@@ -96,7 +98,7 @@ export const finding = (
  * @returns Their largest value.
  */
 export const largest = (grid: Grid, cells: readonly number[]): number =>
-  Math.max(...cells.map((cell) => grid.values[cell] ?? 0))
+  Math.max(...cells.map((cell) => valueAt(grid.values, cell)))
 
 /**
  * Flicker between runs: blocks whose luma differs between the same frame of two runs.
@@ -132,7 +134,7 @@ export function blink(
   tuning: Tuning,
 ): Finding | null {
   const { before, after, across } = changes
-  const both = before.values.map((value, cell) => Math.min(value, after.values[cell] ?? 0))
+  const both = before.values.map((value, cell) => Math.min(value, valueAt(after.values, cell)))
   const grid = { ...before, values: both }
   const cells = flagged(
     grid,
@@ -155,7 +157,7 @@ function aroundMax(grid: Grid, cell: number): number {
   let most = 0
   for (let y = Math.max(0, row - 1); y <= Math.min(grid.rows - 1, row + 1); y += 1)
     for (let x = Math.max(0, column - 1); x <= Math.min(grid.columns - 1, column + 1); x += 1)
-      most = Math.max(most, grid.values[y * grid.columns + x] ?? 0)
+      most = Math.max(most, valueAt(grid.values, y * grid.columns + x))
   return most
 }
 
@@ -182,9 +184,9 @@ export function still(change: Grid, tuning: Tuning): Finding | null {
 export function tuningOf(overrides: readonly string[]): Tuning {
   const tuning: Tuning = { ...defaultTuning }
   for (const pair of overrides) {
-    const [key = '', value = ''] = pair.split('=')
+    const [, key, value] = /^(\w+)=(.+)$/u.exec(pair) ?? []
     const number = Number(value)
-    if (!isTuningKey(key) || value === '' || !Number.isFinite(number))
+    if (!isTuningKey(key) || !Number.isFinite(number))
       throw new ToolError(
         'INVALID_ARGUMENT',
         `--tune ${pair} is not KEY=NUMBER with KEY one of ${Object.keys(defaultTuning).join(', ')}.`,
@@ -194,4 +196,5 @@ export function tuningOf(overrides: readonly string[]): Tuning {
   return tuning
 }
 
-const isTuningKey = (key: string): key is keyof Tuning => Object.hasOwn(defaultTuning, key)
+const isTuningKey = (key: string | undefined): key is keyof Tuning =>
+  key !== undefined && Object.hasOwn(defaultTuning, key)

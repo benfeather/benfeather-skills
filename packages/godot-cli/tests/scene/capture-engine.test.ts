@@ -54,7 +54,7 @@ const project = () =>
       scene: 'res://main.tscn',
       setup: 'res://hook.gd',
       views: [
-        { name: 'gap', at: [0, 3, 0], look: [0, 0, -6] },
+        { name: 'gap', at: [0, 3, 0], look: [0, 0, -6], concept: 'concept.png' },
         { name: 'far', at: [0, 2, 3], yaw: 0, pitch: 0, tilt: -10 },
       ],
     }),
@@ -67,6 +67,20 @@ const project = () =>
           keys: [
             { at: [0, 2, 3], pitch: -30 },
             { at: [0, 2, -3], pitch: -30 },
+          ],
+        },
+      ],
+    }),
+    // Straight down over the near floor, clear of its edges: nothing for a detector to flag.
+    'floor.json': JSON.stringify({
+      scene: 'res://main.tscn',
+      segments: [
+        {
+          name: 'down',
+          seconds: 1,
+          keys: [
+            { at: [0, 2, 2], pitch: -89 },
+            { at: [0, 2, -1], pitch: -89 },
           ],
         },
       ],
@@ -130,6 +144,25 @@ withXvfb(
     expect(report.flags.map((flag) => flag.kind)).toContain('hole')
     expect(report.flags.map((flag) => flag.kind)).not.toContain('run-flicker')
     expect(existsSync(join(f.ws.root, '.tmp/walk/frames'))).toBe(true)
+  },
+  240_000,
+)
+
+withXvfb(
+  'scene walk drawn once over a sound floor reports one run and no flags',
+  async () => {
+    const f = project()
+    const result = await execute(
+      'scene walk',
+      { path: 'floor.json', resolution: '320x180', fps: 10, every: 5, repeat: false },
+      f.ws.root,
+    )
+    expect(result.error).toBeNull()
+    const data = z
+      .looseObject({ runs: z.string(), flags: z.array(z.string()) })
+      .parse(result.data)
+    expect(data.runs).toContain('one run')
+    expect(data.flags).toEqual(['none'])
   },
   240_000,
 )

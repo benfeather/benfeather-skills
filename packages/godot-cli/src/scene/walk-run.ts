@@ -1,6 +1,6 @@
 // scene walk's drawing: the runs of gd/capture.gd that draw the walk, the second a repeat for the
 // flicker check, and the streams they leave for the detectors.
-import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { z } from 'zod'
@@ -68,9 +68,6 @@ async function drawWalk(ctx: Context, input: WalkInput, drawing: Drawing): Promi
   return staged
 }
 
-const readStream = (path: string): Buffer =>
-  existsSync(path) ? readFileSync(path) : Buffer.alloc(0)
-
 /** The walk drawn: the first run, its streams, how the runs compare, and the frames folder. */
 export type Drawn = Readonly<{ first: Staged; streams: Streams; runs: string; dir: string }>
 
@@ -106,17 +103,24 @@ export async function drawWalks(
       )
     : null
   const streams: Streams = {
-    motion: readStream(motion),
-    repeat: second === null || second.late > 0 ? null : readStream(repeat),
-    detail: readStream(detail),
-    mask: readStream(mask),
+    motion: readFileSync(motion),
+    repeat: second?.late === 0 ? readFileSync(repeat) : null,
+    detail: readFileSync(detail),
+    mask: readFileSync(mask),
   }
-  return { first, streams, runs: runsText(second?.late ?? null), dir }
+  return { first, streams, runs: runsText(second), dir }
 }
 
-const runsText = (late: number | null): string => {
-  if (late === null) return 'one run (--repeat=false): no run-flicker check'
-  return late === 0
+/**
+ * How the runs compare, as the result words it: one run, two aligned (so run-flicker is checked),
+ * or two whose repeat came late to a cut (so it is not).
+ * @param second - The repeat's outcome, null with --repeat=false.
+ * @param second.late - Frames the repeat reached its latest cut after the first run did.
+ * @returns The words.
+ */
+export function runsText(second: Readonly<{ late: number }> | null): string {
+  if (second === null) return 'one run (--repeat=false): no run-flicker check'
+  return second.late === 0
     ? 'two runs, aligned'
-    : `two runs, NOT aligned, so no run-flicker check: the repeat reached a cut ${late} frames after the first run did. A setup that waits on real time (an asynchronous build or load) takes a different number of frames each run; raise the path file's lead.slack above that, or pass --repeat=false`
+    : `two runs, NOT aligned, so no run-flicker check: the repeat reached a cut ${second.late} frames after the first run did. A setup that waits on real time (an asynchronous build or load) takes a different number of frames each run; raise the path file's lead.slack above that, or pass --repeat=false`
 }

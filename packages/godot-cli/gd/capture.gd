@@ -1,14 +1,14 @@
 extends SceneTree
 ## godot-cli's capture runner for `scene views` and `scene walk`. Reads a JSON job from the file in
-## $GODOT_CLI_JOB, builds its scene offscreen through the setup hook (CaptureStage), runs the job's
-## mode (CaptureViews or CaptureWalk), writes what it did as JSON to the job's `result` path, and
-## quits non-zero when the run failed.
+## $GODOT_CLI_JOB, builds its scene offscreen through the setup hook (capture_stage.gd), runs the
+## job's mode (capture_views.gd or capture_walk.gd), writes what it did as JSON to the job's
+## `result` path, and quits non-zero when the run failed.
 
 ## Jobs and results are JSON, so their Dictionaries and Arrays stay untyped.
 
-const CaptureStage := preload("res://godot_cli_tools/capture_stage.gd")
-const CaptureViews := preload("res://godot_cli_tools/capture_views.gd")
-const CaptureWalk := preload("res://godot_cli_tools/capture_walk.gd")
+const GodotCliCaptureStage := preload("res://godot_cli_tools/capture_stage.gd")
+const GodotCliCaptureViews := preload("res://godot_cli_tools/capture_views.gd")
+const GodotCliCaptureWalk := preload("res://godot_cli_tools/capture_walk.gd")
 
 ## The job read from $GODOT_CLI_JOB.
 var job: Dictionary = {}
@@ -34,7 +34,7 @@ func _run() -> void:
 		"method": RenderingServer.get_current_rendering_method(),
 		"adapter": RenderingServer.get_video_adapter_name(),
 	}
-	var stage := CaptureStage.new(self)
+	var stage := GodotCliCaptureStage.new(self)
 	var started := Time.get_ticks_msec()
 	var size := Vector2i(int(job.size[0]), int(job.size[1]))
 	if not await stage.build(job, size, job.get("lens", {})):
@@ -43,9 +43,9 @@ func _run() -> void:
 	result["built_ms"] = Time.get_ticks_msec() - started
 	match String(job.mode):
 		"views":
-			result["shots"] = await CaptureViews.new().run(stage, job, self)
+			result["shots"] = await GodotCliCaptureViews.new().run(stage, job, self)
 		"walk":
-			var walked: Dictionary = await CaptureWalk.new().run(stage, job, self)
+			var walked: Dictionary = await GodotCliCaptureWalk.new().run(stage, job, self)
 			if walked.has("error"):
 				_finish(String(walked.error))
 				return

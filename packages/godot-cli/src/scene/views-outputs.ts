@@ -4,12 +4,51 @@ import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { requireSuccess, run } from '@benfeather-skills/engine-runtime'
+import { z } from 'zod'
 
 import { localPath } from '../core/context.ts'
+import { valueAt } from '../core/narrow.ts'
 import { jobOf, type Context } from '../core/operations.ts'
 import { contactSheet } from '../engine/visuals.ts'
 import { magickOptions } from '../image/magick.ts'
 import { viewPlace, type View } from './views-file.ts'
+
+const shotRecord = z.looseObject({
+  name: z.string(),
+  path: z.string(),
+  size: z.tuple([z.number(), z.number()]),
+  mean: z.number(),
+  std: z.number(),
+  gpu_ms: z.number().optional(),
+  settle: z.looseObject({ frames: z.number(), steady: z.boolean() }),
+})
+
+/** What gd/capture_views.gd reports: each shot saved, none when it failed before the first. */
+export const viewsOutcome = z.looseObject({ shots: z.array(shotRecord).default([]) })
+
+/** A shot as gd/capture_views.gd records it. */
+export type ShotRecord = z.infer<typeof shotRecord>
+
+/**
+ * The shots as the text result lists them: each PNG, how it settled, its luma and its GPU time
+ * when measured, and a warning when any hit the settle's cap.
+ * @param shots - The shots.
+ * @returns The lines, and the warning when any did not settle.
+ */
+export function shotLines(shots: readonly ShotRecord[]): { shots: string[]; warning?: string } {
+  const lines = shots.map((shot) => {
+    const settled = shot.settle.steady ? 'settled' : 'NOT settled'
+    const gpu = shot.gpu_ms === undefined ? '' : `  gpu ${shot.gpu_ms.toFixed(2)} ms/frame`
+    return `${shot.path}  ${settled} after ${shot.settle.frames} frames  luma mean ${shot.mean.toFixed(1)} std ${shot.std.toFixed(1)}${gpu}`
+  })
+  const unsettled = shots.filter((shot) => !shot.settle.steady).length
+  return unsettled > 0
+    ? {
+        shots: lines,
+        warning: `${unsettled} views hit the settle's cap before their picture settled`,
+      }
+    : { shots: lines }
+}
 
 /** A saved shot, as the sheet needs it. */
 export type SavedShot = Readonly<{ name: string; path: string }>
@@ -83,7 +122,7 @@ export async function viewsSheet(
     images: tiles,
     names: false,
     native: false,
-    columns: rows[0]?.length ?? 1,
+    columns: valueAt(rows, 0).length,
   })
   return output
 }

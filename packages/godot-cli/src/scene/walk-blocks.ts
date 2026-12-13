@@ -1,6 +1,8 @@
 // The block grid scene walk's detectors measure on: an image's luma, averaged or differenced over
 // square blocks, and the region a set of flagged blocks covers.
 
+import { valueAt } from '../core/narrow.ts'
+
 /** A luma plane: width by height values, 0-255, row by row from the top left. */
 export type Plane = Readonly<{ width: number; height: number; values: Float32Array }>
 
@@ -27,9 +29,9 @@ export function lumaPlane(
   for (let pixel = 0; pixel < values.length; pixel += 1) {
     const at = pixel * channels
     values[pixel] =
-      0.2126 * (raster.data[at] ?? 0) +
-      0.7152 * (raster.data[at + 1] ?? 0) +
-      0.0722 * (raster.data[at + 2] ?? 0)
+      0.2126 * valueAt(raster.data, at) +
+      0.7152 * valueAt(raster.data, at + 1) +
+      0.0722 * valueAt(raster.data, at + 2)
   }
   return { width: raster.width, height: raster.height, values }
 }
@@ -60,12 +62,12 @@ export function blockMeans(
       const pixel = y * size.width + x
       if (!counted(pixel)) continue
       const cell = Math.floor(y / block) * columns + Math.floor(x / block)
-      sums[cell] = (sums[cell] ?? 0) + value(pixel)
-      counts[cell] = (counts[cell] ?? 0) + 1
+      sums[cell] = valueAt(sums, cell) + value(pixel)
+      counts[cell] = valueAt(counts, cell) + 1
     }
   const values = new Float32Array(columns * rows)
   for (let cell = 0; cell < values.length; cell += 1)
-    values[cell] = (counts[cell] ?? 0) === 0 ? Number.NaN : (sums[cell] ?? 0) / (counts[cell] ?? 1)
+    values[cell] = valueAt(counts, cell) === 0 ? Number.NaN : valueAt(sums, cell) / valueAt(counts, cell)
   return { columns, rows, block, values }
 }
 
@@ -77,7 +79,7 @@ export function blockMeans(
  * @returns The grid.
  */
 export const differenceGrid = (a: Plane, b: Plane, block: number): Grid =>
-  blockMeans(a, block, (pixel) => Math.abs((a.values[pixel] ?? 0) - (b.values[pixel] ?? 0)))
+  blockMeans(a, block, (pixel) => Math.abs(valueAt(a.values, pixel) - valueAt(b.values, pixel)))
 
 /**
  * The region the given blocks of a grid cover together, as fractions of the frame.
