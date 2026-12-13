@@ -14,7 +14,7 @@ import type { Streams } from './walk-report.ts'
 
 const walkOutcome = z.looseObject({
   cuts: z.array(z.looseObject({ frame: z.number(), drawn: z.number() })),
-  aligned: z.boolean(),
+  late: z.number(),
 })
 
 type Drawing = Readonly<{
@@ -52,6 +52,7 @@ async function drawWalk(ctx: Context, input: WalkInput, drawing: Drawing): Promi
       states: file.states ?? [{ name: 'default' }],
       ...drawing.streams,
       starts: drawing.starts ?? [],
+      slack: drawing.starts === undefined && input.repeat ? file.lead.slack : 0,
     },
   }
   const hook = { scene: input.scene ?? file.scene, setup: input.setup ?? file.setup }
@@ -106,16 +107,16 @@ export async function drawWalks(
     : null
   const streams: Streams = {
     motion: readStream(motion),
-    repeat: second === null ? null : readStream(repeat),
+    repeat: second === null || second.late > 0 ? null : readStream(repeat),
     detail: readStream(detail),
     mask: readStream(mask),
   }
-  return { first, streams, runs: runsText(second?.aligned ?? null), dir }
+  return { first, streams, runs: runsText(second?.late ?? null), dir }
 }
 
-const runsText = (aligned: boolean | null): string => {
-  if (aligned === null) return 'one run (--repeat=false): no run-flicker check'
-  return aligned
+const runsText = (late: number | null): string => {
+  if (late === null) return 'one run (--repeat=false): no run-flicker check'
+  return late === 0
     ? 'two runs, aligned'
-    : 'two runs, NOT aligned: the repeat reached a cut later than the first run did, so run-flicker includes animation drift'
+    : `two runs, NOT aligned, so no run-flicker check: the repeat reached a cut ${late} frames after the first run did. A setup that waits on real time (an asynchronous build or load) takes a different number of frames each run; raise the path file's lead.slack above that, or pass --repeat=false`
 }

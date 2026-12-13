@@ -21,7 +21,9 @@ var _saves: Array[int] = []
 var _streams: Dictionary[String, FileAccess] = {}
 
 
-## Walks job.frames; returns {"cuts": [{frame, drawn, settle}], "aligned": bool} or {"error"}.
+## Walks job.frames; returns {"cuts": [{frame, drawn, settle}], "late": frames} or {"error"}. A
+## first run holds walk.slack frames more at each cut once settled, so a repeat whose setup takes
+## longer can still start the cut at the same frame; `late` is how far a repeat missed by.
 func run(stage: CaptureStage, job: Dictionary, tree: SceneTree) -> Dictionary:
 	var walk: Dictionary = job.walk
 	for stream: String in ["motion", "detail", "mask"]:
@@ -34,8 +36,9 @@ func run(stage: CaptureStage, job: Dictionary, tree: SceneTree) -> Dictionary:
 	if _streams.has("mask"):
 		mask = GeometryMask.new(stage.frame, stage.camera, stage.frame.size / 4)
 	var starts: Array = walk.get("starts", [])
+	var lead: Dictionary = job.get("lead", {})
 	var cuts: Array = []
-	var aligned := true
+	var late := 0
 	var state := -1
 	for index: int in walk.frames.size():
 		var spec: Dictionary = walk.frames[index]
@@ -46,9 +49,12 @@ func run(stage: CaptureStage, job: Dictionary, tree: SceneTree) -> Dictionary:
 		if bool(spec.cut):
 			var cut := {"frame": index, "settle": {}}
 			if starts.is_empty():
-				cut.settle = await settle.wait(tree, int(job.get("lead", {}).get("each", 10)))
+				var least := int(lead.get("first", 30) if cuts.is_empty() else lead.get("each", 10))
+				cut.settle = await settle.wait(tree, least)
+				for _slack: int in int(walk.get("slack", 0)):
+					await RenderingServer.frame_post_draw
 			else:
-				aligned = await _align(int(starts[cuts.size()])) and aligned
+				late = maxi(late, await _align(int(starts[cuts.size()])))
 			cut["drawn"] = Engine.get_frames_drawn()
 			cuts.append(cut)
 		if mask != null and bool(spec.sampled):
@@ -63,16 +69,17 @@ func run(stage: CaptureStage, job: Dictionary, tree: SceneTree) -> Dictionary:
 		WorkerThreadPool.wait_for_task_completion(task)
 	for stream: FileAccess in _streams.values():
 		stream.close()
-	return {"cuts": cuts, "aligned": aligned}
+	return {"cuts": cuts, "late": late}
 
 
-## Draws frames until the engine has drawn `drawn`; false when it was already past it.
-func _align(drawn: int) -> bool:
+## Draws frames until the engine has drawn `drawn`; returns how many frames past it the engine
+## already was, 0 when it reached it in time.
+func _align(drawn: int) -> int:
 	if Engine.get_frames_drawn() > drawn:
-		return false
+		return Engine.get_frames_drawn() - drawn
 	while Engine.get_frames_drawn() < drawn:
 		await RenderingServer.frame_post_draw
-	return true
+	return 0
 
 
 func _record(image: Image, dir: String, index: int, sampled: bool) -> void:

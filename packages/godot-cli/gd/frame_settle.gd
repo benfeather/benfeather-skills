@@ -3,7 +3,7 @@ extends RefCounted
 ## box-averaged into `block` px blocks (on the GPU, into a small SubViewport of its own) and compares
 ## it with the last sample, as the mean luma change and the mean chroma change over its blocks
 ## (0-255). The picture has settled once `steady` samples in a row moved less than `luma` and
-## `chroma`; `cap` frames bound the wait.
+## `chroma`; `cap` frames after the lead bound the wait.
 ##
 ## Blocks this coarse average out what never stops moving (foliage in wind, water, cloud shadows)
 ## while a picture still catching up (TAA history, GI, auto exposure, streaming) moves them by more.
@@ -73,7 +73,7 @@ static func change(a: PackedByteArray, b: PackedByteArray) -> Vector2:
 	return Vector2(moved_luma / pixels, moved_chroma / pixels)
 
 
-## Waits until the picture settles or `cap` frames pass, at least `least` frames; returns
+## Waits `least` frames, then until the picture settles or `cap` more frames pass; returns
 ## {"frames": frames waited, "steady": whether it settled, "moved": the last sample's
 ## [luma, chroma], or [] when it took none}.
 func wait(tree: SceneTree, least: int) -> Dictionary:
@@ -83,8 +83,8 @@ func wait(tree: SceneTree, least: int) -> Dictionary:
 	var run := 0
 	var moved: Array = []
 	var last := await _sample()
-	while frames < cap and run < steady:
-		var step := mini(every, cap - frames)
+	while frames < least + cap and run < steady:
+		var step := mini(every, least + cap - frames)
 		for _frame: int in step:
 			await tree.process_frame
 		frames += step

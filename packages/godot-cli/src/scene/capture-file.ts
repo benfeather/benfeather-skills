@@ -34,11 +34,15 @@ export const captureFileFields = {
       'Convergence settle tuning (gd/frame_settle.gd): block px, frames between samples, the luma and chroma steps (0-255) under which a sample is steady, the steady samples in a row that end the wait, and the frame cap.',
     ),
   lead: z
-    .strictObject({ first: z.int().nonnegative(), each: z.int().nonnegative() })
-    .partial()
-    .default({})
+    .strictObject({
+      first: z.int().nonnegative(),
+      each: z.int().nonnegative(),
+      slack: z.int().nonnegative().default(120),
+    })
+    .partial({ first: true, each: true })
+    .default({ slack: 120 })
     .describe(
-      'Frames held before the settle starts sampling: the first view or cut (default 30), then each (default 10).',
+      "Frames held before the settle starts sampling: the first view or cut (default 30), then each (default 10); and a walk's slack, frames its first run holds at each cut once settled so a repeat whose setup runs longer can still start the cut on the same frame (default 120).",
     ),
 }
 

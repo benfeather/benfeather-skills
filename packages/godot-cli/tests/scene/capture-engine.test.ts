@@ -118,7 +118,7 @@ withXvfb(
         runs: z.string(),
       })
       .parse(result.data)
-    expect(data.runs).toContain('aligned')
+    expect(data.runs).toBe('two runs, aligned')
     const frames = z
       .looseObject({ frames: z.array(z.looseObject({ png: z.string(), at: z.array(z.number()) })) })
       .parse(JSON.parse(readFileSync(data.manifest, 'utf8'))).frames

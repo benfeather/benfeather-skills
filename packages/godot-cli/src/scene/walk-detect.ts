@@ -115,8 +115,10 @@ export function runFlicker(first: Plane, second: Plane, tuning: Tuning): Finding
 
 /**
  * A blink: blocks where the frame differs from both the frame before and the frame after, while
- * those two agree, as a one-frame flash or flicker draws. Camera motion moves the frames around it
- * apart at least as much as it moves each from this one, so it never blinks.
+ * those two agree over the block and every block around it, as a one-frame flash or flicker draws.
+ * Camera motion moves the frames around it apart at least as much as it moves each from this one,
+ * and a thin feature crossing a block in one frame leaves the blocks beside it disagreeing, so
+ * neither blinks.
  * @param changes - The frame's change from the frame before, to the frame after, and the change
  *   from the frame before to the frame after (differenceGrid each).
  * @param changes.before - From the frame before to this one.
@@ -135,11 +137,26 @@ export function blink(
   const cells = flagged(
     grid,
     (value, cell) =>
-      value >= tuning.blinkFloor && value >= tuning.blinkRatio * (across.values[cell] ?? 0),
+      value >= tuning.blinkFloor && value >= tuning.blinkRatio * aroundMax(across, cell),
   )
   return cells.length >= tuning.blinkBlocks
     ? finding('blink', grid, cells, largest(grid, cells))
     : null
+}
+
+/**
+ * The largest value of a block and the eight around it.
+ * @param grid - The grid.
+ * @param cell - The block.
+ * @returns The largest value among them.
+ */
+function aroundMax(grid: Grid, cell: number): number {
+  const [column, row] = [cell % grid.columns, Math.floor(cell / grid.columns)]
+  let most = 0
+  for (let y = Math.max(0, row - 1); y <= Math.min(grid.rows - 1, row + 1); y += 1)
+    for (let x = Math.max(0, column - 1); x <= Math.min(grid.columns - 1, column + 1); x += 1)
+      most = Math.max(most, grid.values[y * grid.columns + x] ?? 0)
+  return most
 }
 
 /**
