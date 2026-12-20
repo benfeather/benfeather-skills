@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.6.0 (2026-12-20)
+
+- #172: engine.knownErrors names engine errors a project can't fix, which every verdict passes over and import lists as warnings (ce36f7cf)
+
 ## v0.5.0 (2026-12-13)
 
 - #161 #164: godot-cli scene views and scene walk (#165) (95df65a)
