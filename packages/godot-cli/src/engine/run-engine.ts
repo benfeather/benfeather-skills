@@ -35,6 +35,7 @@ export function runEngine(ctx: Context, input: EngineRunInput): Promise<ProcessR
       log: jobOf(ctx).log('engine'),
       timeoutMs: input.timeout * 1000,
       failPattern: engineRunStop(input.allowErrors),
+      joinsNetwork: true,
     })
   })
 }

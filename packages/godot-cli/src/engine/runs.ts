@@ -10,7 +10,7 @@ import { z } from 'zod'
 import { config } from '../core/config.ts'
 import { holderName, insideOf } from '../core/engine-admission.ts'
 import { engineClaims, type ClaimBasis } from '../core/engine-limits.ts'
-import { privateCommand } from '../core/environment.ts'
+import { networkVariable, privateCommand } from '../core/environment.ts'
 import { define, jobOf, type Context } from '../core/operations.ts'
 import { vulkanPinning } from './visuals.ts'
 
@@ -49,7 +49,7 @@ function asWrapper<T>(
 define({
   name: 'network run',
   description:
-    "Run a command in a private network namespace with loopback up, so a Godot run in it binds none of the editor's or other agents' ports; the command follows --. It takes one slot of the machine's Godot pool and, with --mode gpu, first a slot of the machine's GPU lease, across every checkout and repository (all of it with --timed, for a command that times frames, which another job's drawing would spoil): it waits its turn and says which job holds it. That wait can outlast a shell's foreground timeout, which kills the run and loses its place: start a --mode gpu run with job start, which waits its turn however long, and follow it with job wait. The slot comes with one engine's claim of the machine's engine memory, counted against its budget while the command runs; the command itself runs under no memory cap, as it may start several Godots. A godot-cli launch inside it takes what it holds rather than taking it again, capped as its own engine; one needing more slots or memory than the run holds takes what is free or fails at once (RESOURCE_BUSY, or LOW_MEMORY under the memory floor), naming this run, since nothing waits inside a claim; and one drawing on the GPU inside a run without --mode gpu fails GPU_NOT_INHERITED rather than wait for the GPU holding the slot.",
+    "Run a command in a private network namespace with loopback up, so a Godot run in it binds none of the editor's or other agents' ports; the command follows --. Every engine run it starts plays on that network and under this run's checkout lease, so copies of one project can talk to each other: a script that starts a host in the background, then a client once the host is ready, each with engine run, then waits for both. It takes one slot of the machine's Godot pool and, with --mode gpu, first a slot of the machine's GPU lease, across every checkout and repository (all of it with --timed, for a command that times frames, which another job's drawing would spoil): it waits its turn and says which job holds it. That wait can outlast a shell's foreground timeout, which kills the run and loses its place: start a --mode gpu run with job start, which waits its turn however long, and follow it with job wait. The slot comes with one engine's claim of the machine's engine memory, counted against its budget while the command runs; the command itself runs under no memory cap, as it may start several Godots. A godot-cli launch inside it takes what it holds rather than taking it again, capped as its own engine; one needing more slots or memory than the run holds takes what is free or fails at once (RESOURCE_BUSY, or LOW_MEMORY under the memory floor), naming this run, since nothing waits inside a claim; and one drawing on the GPU inside a run without --mode gpu fails GPU_NOT_INHERITED rather than wait for the GPU holding the slot.",
   schema: z
     .object({
       forward: z
@@ -76,6 +76,7 @@ define({
     })
     .strict(),
   job: true,
+  exclusive: true,
   dev: true,
   handler: (ctx, input) =>
     asWrapper(
@@ -85,7 +86,11 @@ define({
         requireSuccess(
           await runAdmitted(held, input.forward, {
             cwd: ctx.ws.root,
-            env: { ...config(ctx.ws).engine.environment, GODOT_MCP_RUNTIME: '0' },
+            env: {
+              ...config(ctx.ws).engine.environment,
+              GODOT_MCP_RUNTIME: '0',
+              [networkVariable]: '1',
+            },
             signal: ctx.signal,
             timeoutMs: input.timeout * 1000,
             log: jobOf(ctx).log('network_command'),

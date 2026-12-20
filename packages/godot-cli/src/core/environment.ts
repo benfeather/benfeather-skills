@@ -91,6 +91,9 @@ export function privateCommand(command: readonly string[]): string[] {
   )
 }
 
+/** Set for the command of a network run, whose private network an engine run inside it can join. */
+export const networkVariable = 'GODOT_CLI_NETWORK'
+
 /**
  * How long each `--version` probe may take, one try each: a loaded machine can stall Godot's start
  * past the first, so later tries wait longer.
@@ -195,12 +198,16 @@ function probeOutcome(last: ProbeAttempt): string {
   return last.exitCode === 0 ? 'printed no version' : `exited ${last.exitCode}`
 }
 
-/** How engine() runs Godot: run's options but where and in what memory, which it decides. */
-export type EngineOptions = Omit<ProcessOptions, 'cwd' | 'memory' | 'signal'>
+/**
+ * How engine() runs Godot: run's options but where and in what memory, which it decides; with
+ * `joinsNetwork`, on the enclosing network run's network, if it's inside one.
+ */
+export type EngineOptions = Omit<ProcessOptions, 'cwd' | 'memory' | 'signal'> &
+  Readonly<{ joinsNetwork?: boolean }>
 
 /**
- * Runs Godot on `args` in the checkout, on a private network, admitted inside the context's
- * admission (insideOf): one engine, drawn or headless as `args` declare it (godotArgs), claiming
+ * Runs Godot on `args` in the checkout, on a private network (EngineOptions), admitted inside the
+ * context's admission (insideOf): one engine, drawn or headless as `args` declare it (godotArgs), claiming
  * engine.headlessClaimGB headless or its whole limit drawn, and capped by it. Its timeout starts
  * once it is admitted, and its result's slotWaitMs is every admission wait before it.
  *
@@ -221,6 +228,8 @@ export async function engine(
   await checkEngine(ws, executable, { env, signal: ctx.signal })
   const command = [executable, ...engineLogArgs(ws, options.log), ...args]
   const claim = godotArgs(args).headless ? 'headless' : 'drawn'
+  const { joinsNetwork = false, ...launch } = options
+  const isInNetwork = joinsNetwork && env[networkVariable] !== undefined
   return admit(
     ws,
     {
@@ -231,7 +240,7 @@ export async function engine(
     (held) =>
       runAdmitted(held, command, {
         killGraceMs: 10_000,
-        ...options,
+        ...launch,
         cwd: ws.root,
         signal: ctx.signal,
         env: {
@@ -240,7 +249,7 @@ export async function engine(
           ...godotDataEnvironment(ws),
           GODOT_MCP_RUNTIME: '0',
         },
-        wrap: privateCommand,
+        wrap: isInNetwork ? undefined : privateCommand,
       }),
   )
 }

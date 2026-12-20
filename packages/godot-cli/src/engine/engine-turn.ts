@@ -1,7 +1,7 @@
-import type { ProcessOptions, ProcessResult } from '@benfeather-skills/engine-runtime'
+import type { ProcessResult } from '@benfeather-skills/engine-runtime'
 
 import { holderName, withTurn } from '../core/engine-admission.ts'
-import { engine } from '../core/environment.ts'
+import { engine, type EngineOptions } from '../core/environment.ts'
 import type { Context } from '../core/operations.ts'
 import { type Render, runOnDisplay } from './display-process.ts'
 import type { Display } from './display-server.ts'
@@ -10,7 +10,7 @@ import { displayDriverArgs } from './wayland-display.ts'
 /** Godot on `args`, drawn as the turn's render asks, in `options.env` (the turn's, added to). */
 export type DrawEngine = (
   args: readonly string[],
-  options: Readonly<Omit<ProcessOptions, 'cwd' | 'signal' | 'env' | 'memory'>> & {
+  options: Omit<EngineOptions, 'env'> & {
     readonly env: Context['env']
   },
 ) => Promise<ProcessResult>
