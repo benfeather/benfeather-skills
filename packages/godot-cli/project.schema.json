@@ -25,6 +25,7 @@
         "executable": "godot",
         "minimumVersion": "4.5.0",
         "environment": {},
+        "knownErrors": [],
         "memoryGB": 4,
         "headlessClaimGB": 3,
         "memoryFloorGB": 4
@@ -47,6 +48,28 @@
           },
           "additionalProperties": {
             "type": "string"
+          }
+        },
+        "knownErrors": {
+          "default": [],
+          "description": "Engine errors the project knows about and can't fix, such as ones an add-on logs whenever it registers. Every operation that fails on an engine error passes over these exact lines, and fails on any other; import lists them as warnings, and each run's log keeps them. Default none.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "line": {
+                "type": "string",
+                "pattern": "^ERROR: \\S(?:.*\\S)?$",
+                "description": "The whole line as Godot prints it, starting `ERROR: `; not its `at:` line. A SCRIPT ERROR can't be named."
+              },
+              "reason": {
+                "type": "string",
+                "pattern": "\\S",
+                "description": "Why the project can't fix it, with the upstream issue."
+              }
+            },
+            "required": ["line", "reason"],
+            "additionalProperties": false
           }
         },
         "memoryGB": {

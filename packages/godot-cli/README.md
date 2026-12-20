@@ -63,6 +63,23 @@ A commit hook in a godot-cli project checks what is staged and never changes it:
 
 A `godot-cli.json` beside `project.godot` is optional; `godot-cli init` writes one with the defaults, and [project.schema.json](project.schema.json) describes every field. Scenarios, the naming policy and the editor ownership rules are opt-in fields.
 
+An operation fails when Godot logs an engine error. When one isn't the project's to fix, as when an add-on logs it whenever it registers, name its exact line and the reason under `engine.knownErrors`:
+
+```json
+{
+  "engine": {
+    "knownErrors": [
+      {
+        "line": "ERROR: Object 'Player' already has member 'play'.",
+        "reason": "logged as the add-on registers on Godot 4.8 (its issue #26)"
+      }
+    ]
+  }
+}
+```
+
+Every operation passes over those lines alone; `import` lists the ones it logs as warnings.
+
 ## Settings
 
 The machine's limits (the engine slot pool's size, the GPU lease, the engine memory budget) are engine-runtime's [machine config](../engine-runtime/README.md#machine-config), shared with blender-cli, and its other settings are listed under [Settings](../engine-runtime/README.md#settings); `godot-cli.json` holds only what is the project's own. Each command's `--help` names the settings it reads.

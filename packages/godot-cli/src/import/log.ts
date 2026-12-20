@@ -1,4 +1,5 @@
 import { engineErrors } from '../core/engine-errors.ts'
+import { isKnownError, type KnownErrors } from '../core/known-errors.ts'
 
 /** One distinct engine error line an import logged, with what it names. */
 export type ImportMessage = {
@@ -20,8 +21,8 @@ export type ImportLog = {
   /** Lines that fail the import: script and shader errors, failed loads and imports, leaks at exit. */
   readonly errors: readonly ImportMessage[]
   /**
-   * Errors about a model's own dependencies, printed while the model reimports, which Godot imports
-   * the model without.
+   * Errors the project knows about (engine.knownErrors), and errors about a model's own
+   * dependencies, printed while the model reimports, which Godot imports the model without.
    */
   readonly warnings: readonly ImportMessage[]
 }
@@ -41,14 +42,25 @@ const imageExtension = /.+\.(?:png|jpe?g|tga|bmp|webp|exr|hdr|dds|ktx2?|svg)$/iu
 const skippedImage =
   /^WARNING: (?:FBX: Image index '\d+' couldn't be loaded from path|glTF: Image index '\d+' couldn't be loaded as a buffer of MIME type '[^']*' from URI): (.+) because there was no data to load\. Skipping it\.$/u
 
+/** An engine error where an import printed it. */
+type LoggedError = Readonly<{
+  line: string
+  /** The source Godot was reimporting. */
+  importing: string | undefined
+  /** The line after it and its `at:` line. */
+  following: string
+}>
+
 /**
- * Whether a line only warns: a model-dependency error printed while a model source reimports.
- * @param line - The line.
- * @param importing - The importing.
- * @param following - The following.
- * @returns Whether a line only warns.
+ * Whether an error only warns: one the project knows about, or a model-dependency error printed
+ * while a model source reimports.
+ * @param error - The error.
+ * @param known - The errors the project knows about (engine.knownErrors).
+ * @returns Whether the error only warns.
  */
-function onlyWarns(line: string, importing: string | undefined, following: string): boolean {
+function onlyWarns(error: LoggedError, known: KnownErrors): boolean {
+  const { line, importing, following } = error
+  if (isKnownError(line, known)) return true
   if (importing === undefined || !model.test(importing)) return false
   if (dependencyErrors.some((pattern) => pattern.test(line))) return true
 
@@ -104,9 +116,10 @@ function messages(drafts: ReadonlyMap<string, Draft>): ImportMessage[] {
  * count, the files it and its `at:` line name and the source being reimported when it printed.
  *
  * @param output - Godot's output, colour codes and all.
- * @returns The errors that fail the import, and the model-dependency errors that only warn.
+ * @param known - The errors that only warn (engine.knownErrors).
+ * @returns The errors that fail the import, and the known and model-dependency errors that only warn.
  */
-export function readImportLog(output: string): ImportLog {
+export function readImportLog(output: string, known: KnownErrors): ImportLog {
   const lines = output
     .replaceAll(colour, '')
     .split('\n')
@@ -121,7 +134,7 @@ export function readImportLog(output: string): ImportLog {
     const { locationFiles, following } = location.test(next)
       ? { locationFiles: namedFiles(next), following: lines[index + 2] ?? '' }
       : { locationFiles: [], following: next }
-    const into = onlyWarns(line, importing, following) ? warnings : errors
+    const into = onlyWarns({ line, importing, following }, known) ? warnings : errors
     record(into, line, [...namedFiles(line), ...locationFiles], importing)
   }
   return { errors: messages(errors), warnings: messages(warnings) }

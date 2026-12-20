@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { execute } from '../../src/core/operations.ts'
 import { loadOperations } from '../../src/registry.ts'
 import { resolveRecipe } from '../../src/scenario/recipes.ts'
-import { analyzeCopy } from '../../src/scenario/verdict.ts'
+import { analyzeCopy, type ProcessView } from '../../src/scenario/verdict.ts'
 import { useFixtures } from '../support/fixtures.ts'
 
 await loadOperations()
@@ -24,36 +24,33 @@ it('scenarios are registered data, and helpers cannot be run accidentally', () =
     resolveRecipe({ ws: f.ws, env: ownEnv(), signal: new AbortController().signal }, 'helper'),
   ).toThrow('not a registered scenario')
 })
+/**
+ * Whether a copy passes in a project that knows of no engine errors.
+ * @param copy - The copy's run.
+ * @returns Whether it passes.
+ */
+const passes = (copy: ProcessView): boolean =>
+  analyzeCopy(copy, { knownErrors: [], network: {} }).ok
+
 it('passing assertions followed by a shutdown error fail the scenario', () => {
   const base = { command: ['godot'], exitCode: 0, timedOut: false, log: null }
   expect(
-    (
-      analyzeCopy({
-        ...base,
-        output: 'Scenario: 3 checks, 0 failures\nERROR: shutdown failed',
-      }) as { ok: boolean }
-    ).ok,
+    passes({ ...base, output: 'Scenario: 3 checks, 0 failures\nERROR: shutdown failed' }),
   ).toBe(false)
-  expect(
-    (analyzeCopy({ ...base, output: 'Scenario: 3 checks, 0 failures\n' }) as { ok: boolean }).ok,
-  ).toBe(true)
-  expect(
-    (analyzeCopy({ ...base, output: 'Scenario: 3 checks, 1 failures\n' }) as { ok: boolean }).ok,
-  ).toBe(false)
-  expect((analyzeCopy({ ...base, output: 'No tally\n' }) as { ok: boolean }).ok).toBe(false)
+  expect(passes({ ...base, output: 'Scenario: 3 checks, 0 failures\n' })).toBe(true)
+  expect(passes({ ...base, output: 'Scenario: 3 checks, 1 failures\n' })).toBe(false)
+  expect(passes({ ...base, output: 'No tally\n' })).toBe(false)
   expect(
     // A copy may check nothing itself; its run fails when no copy checked anything.
-    (analyzeCopy({ ...base, output: 'Scenario: 0 checks, 0 failures\n' }) as { ok: boolean }).ok,
+    passes({ ...base, output: 'Scenario: 0 checks, 0 failures\n' }),
   ).toBe(true)
 })
 it("X11's NO GRAB on a private display fails no scenario", () => {
   const base = { command: ['godot'], exitCode: 0, timedOut: false, log: null }
   const output =
     'Scenario: 3 checks, 0 failures\nERROR: NO GRAB\n   at: mouse_set_mode (platform/linuxbsd/x11/display_server_x11.cpp:588)\n'
-  expect((analyzeCopy({ ...base, output }) as { ok: boolean }).ok).toBe(true)
-  expect(
-    (analyzeCopy({ ...base, output: `${output}ERROR: NO GRAB here\n` }) as { ok: boolean }).ok,
-  ).toBe(false)
+  expect(passes({ ...base, output })).toBe(true)
+  expect(passes({ ...base, output: `${output}ERROR: NO GRAB here\n` })).toBe(false)
 })
 it('scenario planning needs no dev shell, lease or job artifacts', async () => {
   const f = setup({

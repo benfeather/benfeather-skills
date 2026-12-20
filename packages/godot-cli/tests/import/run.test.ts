@@ -112,6 +112,22 @@ inNamespace(
 )
 
 inNamespace(
+  'an import that logs only errors the project knows about passes, warning of each',
+  async () => {
+    const line = "ERROR: Object 'Player' already has member 'play'."
+    const ctx = importing(`${line}\n   at: bind (core/object.cpp:1)\n`)
+    const engine = { knownErrors: [{ line, reason: "the add-on's bug #26" }] }
+    writeFileSync(join(ctx.ws.root, 'godot-cli.json'), JSON.stringify({ engine }))
+    const result = z
+      .looseObject({ imported: z.boolean(), warnings: z.array(importMessage) })
+      .parse(await importProject(ctx))
+    expect(result.imported).toBe(true)
+    expect(result.warnings.map((warning) => warning.line)).toEqual([line])
+  },
+  60_000,
+)
+
+inNamespace(
   'an import whose Godot exits non-zero fails naming the exit, with the end of its output',
   async () => {
     const error = await importProject(importing('Godot crashed here.\n', 3)).then(

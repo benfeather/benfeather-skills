@@ -111,7 +111,10 @@ define({
         result: await sweepShard(ctx, script, { start, n, forward: input.forward }),
       })),
     )
-    const cases = sweepCases(shards, seedReplay(script, input.forward))
+    const cases = sweepCases(shards, {
+      replay: seedReplay(script, input.forward),
+      knownErrors: config(ctx.ws).engine.knownErrors,
+    })
     // A shard's admission note (a claim that took the whole budget), said once however many gave it.
     const notes = [...new Set(shards.flatMap(({ result }) => result.note ?? []))]
     const note = notes.length === 0 ? {} : { note: notes.join(' ') }

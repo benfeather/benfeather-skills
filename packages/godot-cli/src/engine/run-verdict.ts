@@ -1,6 +1,8 @@
-import { ToolError, type ProcessResult } from '@benfeather-skills/engine-runtime'
+import { ToolError, type ProcessResult, type Workspace } from '@benfeather-skills/engine-runtime'
 
+import { config } from '../core/config.ts'
 import { engineErrors } from '../core/engine-errors.ts'
+import { withoutKnownErrors, type KnownErrors } from '../core/known-errors.ts'
 import { noDisplay } from './no-display.ts'
 import { type RunLines, runLinesText } from './run-output.ts'
 
@@ -21,12 +23,24 @@ function matchingLines(text: string, pattern: RegExp): string[] {
 }
 
 /**
- * The first lines of Godot's output that engineErrors fails: errors and leaks at exit.
+ * The first lines of Godot's output that engineErrors fails, errors and leaks at exit, less those
+ * the project knows about.
  * @param text - The text.
- * @returns The first lines of Godot's output that engineErrors fails.
+ * @param known - The errors to leave out (engine.knownErrors).
+ * @returns The first lines of Godot's output that fail its run.
  */
-export function engineErrorLines(text: string): string[] {
-  return matchingLines(text, engineErrors)
+export function engineErrorLines(text: string, known: KnownErrors): string[] {
+  return matchingLines(withoutKnownErrors(text, known), engineErrors)
+}
+
+/**
+ * The engineErrorLines of a run on a checkout, whose profile names the errors it knows about.
+ * @param ws - The checkout.
+ * @param text - The run's output.
+ * @returns The first lines of Godot's output that fail its run.
+ */
+export function failingErrorLines(ws: Workspace, text: string): string[] {
+  return engineErrorLines(text, config(ws).engine.knownErrors)
 }
 
 /**
@@ -46,6 +60,8 @@ export type EngineRun = {
   readonly result: ProcessResult
   /** Its output, as engineRunLog reads it. */
   readonly text: string
+  /** The output's lines that fail it unless errors are allowed (failingErrorLines). */
+  readonly logged: readonly string[]
   readonly allowErrors: boolean
   /** Appended to a failure's message: what the import cache's refresh did, if anything. */
   readonly note: string
@@ -71,12 +87,20 @@ function withGrep(grep: EngineRun['grep']) {
  * @param engineRun - The engine run.
  * @param engineRun.result - The result.
  * @param engineRun.text - The text.
+ * @param engineRun.logged - The error lines it logged.
  * @param engineRun.allowErrors - The allow errors.
  * @param engineRun.note - The note.
  * @param engineRun.grep - The grep.
  * @throws DISPLAY_UNAVAILABLE, PROCESS_TIMEOUT, ENGINE_ERROR or PROCESS_FAILED, with the result
  */
-export function requireEngineRun({ result, text, allowErrors, note, grep }: EngineRun): void {
+export function requireEngineRun({
+  result,
+  text,
+  logged,
+  allowErrors,
+  note,
+  grep,
+}: EngineRun): void {
   const matched = withGrep(grep)
   const log = result.log === null ? '' : ` Log: ${result.log}.`
   const tail = `${note}${matched.message}`
@@ -88,7 +112,7 @@ export function requireEngineRun({ result, text, allowErrors, note, grep }: Engi
       `Godot found no display to draw on: ${display} Leave render unset, or pass --headless, when the run needn't draw, as a -s probe seldom does; to draw, give render software or gpu, which draws on a private display (an Xvfb, or a headless Wayland compositor with display wayland).${log}`,
       result,
     )
-  const errors = allowErrors ? [] : engineErrorLines(text)
+  const errors = allowErrors ? [] : logged
   const first = errors.length > 0 ? `, first: ${errors[0]}` : ''
   if (result.timedOut)
     throw new ToolError('PROCESS_TIMEOUT', `Godot timed out${first}.${log}${tail}`, details)

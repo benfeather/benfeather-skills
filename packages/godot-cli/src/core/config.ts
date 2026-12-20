@@ -12,6 +12,7 @@ import { z } from 'zod'
 import { toolRoot } from '../entry-point.ts'
 import { diskSchema, jobsSchema } from './config-retention.ts'
 import { scenariosSchema } from './config-scenarios.ts'
+import { knownErrorsSchema } from './known-errors.ts'
 import { present } from './narrow.ts'
 
 /** The folder of the GDScript helpers engine runs load, as res://godot_cli_tools/ (engineProject). */
@@ -46,6 +47,7 @@ export const projectConfigSchema = z
         executable: z.string().default('godot'),
         minimumVersion: z.string().default('4.5.0'),
         environment: z.record(z.string(), z.string()).default({}),
+        knownErrors: knownErrorsSchema,
         memoryGB: z
           .number()
           .min(0)
@@ -73,6 +75,7 @@ export const projectConfigSchema = z
         executable: 'godot',
         minimumVersion: '4.5.0',
         environment: {},
+        knownErrors: [],
         memoryGB: defaultMemoryGB,
         headlessClaimGB: defaultHeadlessClaimGB,
         memoryFloorGB: defaultMemoryFloorGB,

@@ -1,5 +1,6 @@
 import { fullOutput, ToolError, type ProcessResult } from '@benfeather-skills/engine-runtime'
 
+import { config } from '../core/config.ts'
 import { engine } from '../core/environment.ts'
 import { type Context, jobOf } from '../core/operations.ts'
 import { bringBackImport, snapshotRecording, type RecordingSnapshot } from './import-recording.ts'
@@ -71,9 +72,9 @@ export function planImport(
  */
 export type ImportRun = {
   readonly attempts: number
-  /** The first of the model-dependency errors it logged. */
+  /** The first of the known and model-dependency errors it logged. */
   readonly warnings: readonly ImportMessage[]
-  /** How many distinct model-dependency errors it logged, listed or not. */
+  /** How many distinct known and model-dependency errors it logged, listed or not. */
   readonly warningCount: number
   readonly plan: ImportPlan
   readonly pending: PendingReport
@@ -157,7 +158,7 @@ function failedAttempt(
  * @param ctx - The operation's context, whose job keeps each attempt's log.
  * @param project - The private project's directory.
  * @param plan - The assets to reimport and each attempt's timeout (planImport).
- * @returns The passing attempt, and the model-dependency errors it logged, as warnings.
+ * @returns The passing attempt, and the known and model-dependency errors it logged, as warnings.
  * @throws ToolError IMPORT_FAILED, naming the last attempt's reason, with each attempt's in
  *   details.
  */
@@ -177,7 +178,7 @@ async function attemptImport(
       timeoutMs: plan.timeoutMs,
       maxOutput: 1000000,
     })
-    const found = readImportLog(fullOutput(result))
+    const found = readImportLog(fullOutput(result), config(ctx.ws).engine.knownErrors)
     const reason = attemptFailure(result, found, plan.timeoutMs)
     if (reason === null)
       return {

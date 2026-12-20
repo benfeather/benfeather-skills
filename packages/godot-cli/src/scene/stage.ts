@@ -28,7 +28,7 @@ import {
   inEngineProject,
   type ImportCacheReport,
 } from '../engine/godot.ts'
-import { engineErrorLines, engineRunStop } from '../engine/run-verdict.ts'
+import { engineRunStop, failingErrorLines } from '../engine/run-verdict.ts'
 import type { Render } from '../engine/visuals.ts'
 
 /**
@@ -41,6 +41,8 @@ export interface Staged {
   readonly render: Render
   readonly importCache: ImportCacheReport | null
   readonly allowErrors: boolean
+  /** The output's lines that fail it unless errors are allowed (failingErrorLines). */
+  readonly logged: readonly string[]
 }
 
 /**
@@ -205,7 +207,14 @@ export function runJob(
       )
     })
     const outcome = readOutcome(resultFile)
-    return { result, outcome, render: run.render, importCache, allowErrors: run.allowErrors }
+    return {
+      result,
+      outcome,
+      render: run.render,
+      importCache,
+      allowErrors: run.allowErrors,
+      logged: failingErrorLines(ctx.ws, fullOutput(result)),
+    }
   })
 }
 
@@ -261,7 +270,7 @@ export function rendererFact(staged: Staged): string {
  */
 export function requireStage(staged: Staged, code: string, what: string): void {
   const problem = stageProblem(staged)
-  const errors = staged.allowErrors ? [] : engineErrorLines(fullOutput(staged.result))
+  const errors = staged.allowErrors ? [] : staged.logged
   if (problem === null && errors.length === 0) return
   const why =
     errors.length > 0

@@ -7,7 +7,7 @@ import { refuseManagedMode } from './managed-mode.ts'
 import { runEngine } from './run-engine.ts'
 import { engineRunLog, grepPattern, runLines } from './run-output.ts'
 import { engineRunText } from './run-text.ts'
-import { requireEngineRun } from './run-verdict.ts'
+import { failingErrorLines, requireEngineRun } from './run-verdict.ts'
 import { displayField, renders, vulkanPinning } from './visuals.ts'
 
 define({
@@ -74,6 +74,7 @@ define({
     requireEngineRun({
       result,
       text,
+      logged: failingErrorLines(ctx.ws, text),
       allowErrors: input.allowErrors,
       note: importCacheNote(importCache),
       grep: input.grep === undefined ? undefined : { pattern: input.grep, shown },

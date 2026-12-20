@@ -1,5 +1,6 @@
 import { fullOutput, type ProcessResult } from '@benfeather-skills/engine-runtime'
 
+import { withoutKnownErrors, type KnownErrors } from '../core/known-errors.ts'
 import type { Case } from '../verdict/case.ts'
 
 /** A finished sweep shard: its first seed, how many seeds it was given, and its engine run. */
@@ -65,15 +66,20 @@ function exitFault(result: ProcessResult): string | undefined {
  * fault and a `Sweep:` summary passed all its seeds. Seeds it never reported otherwise are left to
  * the verdict's expected count.
  * @param shard - The shard.
+ * @param knownErrors - The logged errors that fail no seed (engine.knownErrors).
  * @returns One shard's seeds.
  */
-function shardSeeds(shard: SweepShard): { seeds: readonly SeedReport[]; fault?: string } {
-  const { reports, after } = reportedSeeds(fullOutput(shard.result))
+function shardSeeds(
+  shard: SweepShard,
+  knownErrors: KnownErrors,
+): { seeds: readonly SeedReport[]; fault?: string } {
+  const output = withoutKnownErrors(fullOutput(shard.result), knownErrors)
+  const { reports, after } = reportedSeeds(output)
   const fault =
     after ?? (reports.some((r) => r.point !== undefined) ? undefined : exitFault(shard.result))
   const seeds = Array.from({ length: shard.n }, (_, i) => shard.start + i)
   // A script that logs only failed seeds and a summary passed every seed when it logged no failure.
-  if (fault === undefined && reports.length === 0 && summaryLine.test(fullOutput(shard.result)))
+  if (fault === undefined && reports.length === 0 && summaryLine.test(output))
     return { seeds: seeds.map((seed) => ({ seed, point: undefined })) }
   if (fault === undefined) return { seeds: reports }
   const reported = new Set(reports.map((r) => r.seed))
@@ -104,15 +110,17 @@ function shardFault(shard: SweepShard, fault: string): Case {
  * reported them all, as an uncounted case.
  *
  * @param shards - Every shard of the sweep, in seed order
- * @param replay - The command that sweeps one seed alone
+ * @param options - How to read and replay them
+ * @param options.replay - The command that sweeps one seed alone
+ * @param options.knownErrors - The logged errors that fail no seed (engine.knownErrors)
  * @returns Every seed case of a sweep, in seed order.
  */
 export function sweepCases(
   shards: readonly SweepShard[],
-  replay: (seed: number) => string,
+  { replay, knownErrors }: Readonly<{ replay: (seed: number) => string; knownErrors: KnownErrors }>,
 ): Case[] {
   return shards.flatMap((shard) => {
-    const { seeds, fault } = shardSeeds(shard)
+    const { seeds, fault } = shardSeeds(shard, knownErrors)
     return [
       ...seeds.map(({ seed, point }): Case =>
         point === undefined

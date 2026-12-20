@@ -22,6 +22,8 @@ export interface ScenarioWork {
   readonly godotArgs: readonly string[]
   readonly network: NetworkView
   readonly executable: string
+  /** The logged errors that fail no copy (engine.knownErrors). */
+  readonly knownErrors: ProjectConfig['engine']['knownErrors']
   readonly project: string
   readonly recipe: RecipeView
   /** The game options as given: the recipe's own, then those after scenario run's --. */
@@ -359,7 +361,7 @@ class CopyGroup {
   private async report(copy: Readonly<Copy>): Promise<CopyReport> {
     const stopped = `stopped after ${this.failed} failed`
     try {
-      const report = analyzeCopy(await copy.task, this.work.network.seedPattern)
+      const report = analyzeCopy(await copy.task, this.work)
       return {
         role: copy.role,
         ...report,

@@ -1,6 +1,7 @@
 import { fullOutput, type ProcessResult } from '@benfeather-skills/engine-runtime'
 
 import { engineErrors } from '../core/engine-errors.ts'
+import { withoutKnownErrors } from '../core/known-errors.ts'
 import { compileErrors } from '../engine/godot.ts'
 import type { ScenarioWork } from './copies.ts'
 
@@ -63,23 +64,25 @@ function playedSeed(text: string, seedPattern: string | undefined): { seed?: num
 
 /**
  * A copy's verdict from its output: it passes on exit 0 before its timeout with a tally of no
- * failures, and no engine error logged. A copy may check nothing itself (a client that only joins);
+ * failures, and no engine error logged that the project doesn't know about. A copy may check nothing itself (a client that only joins);
  * the run fails when none of its copies checked anything (workers/scenario.ts). With `seedPattern`
  * (the profile's scenarios.seedPattern, its first group the number) it also gives the first seed
  * the copy logged it played.
  * @param result - The result.
- * @param seedPattern - The seed pattern.
+ * @param work - The copy's run: the errors that don't fail it (engine.knownErrors), and the
+ *   profile's seedPattern.
  * @returns A copy's verdict from its output.
  */
 export function analyzeCopy(
   result: ProcessView,
-  seedPattern?: string,
+  work: Pick<ScenarioWork, 'knownErrors'> &
+    Readonly<{ network: Pick<ScenarioWork['network'], 'seedPattern'> }>,
 ): Omit<CopyReport, 'role' | 'stopped' | 'error'> {
-  const text = outputOf(result)
+  const text = withoutKnownErrors(outputOf(result), work.knownErrors)
   const { checks, failures } = copyTally(text)
   const clean = result.exitCode === 0 && !result.timedOut && !engineErrors.test(text)
   return {
-    ...playedSeed(text, seedPattern),
+    ...playedSeed(text, work.network.seedPattern),
     ok: clean && checks !== null && failures === 0,
     exitCode: result.exitCode,
     timedOut: result.timedOut,

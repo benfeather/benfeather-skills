@@ -19,6 +19,7 @@ it('a checkout outside git has no index to restore an invalidated .import file f
 it('an error whose location is the last line of the log keeps its location', () => {
   const log = readImportLog(
     'ERROR: Cannot load res://art/a.png.\n   at: load (res://tools/import.gd:12)',
+    [],
   )
   expect(log.errors).toEqual([
     expect.objectContaining({
@@ -39,7 +40,7 @@ it('a post-import script that is gone is reimported every time, with no hash pla
 
 it('an import attempt that timed out says how long it had, and what it logged first', () => {
   const result = { command: ['godot'], exitCode: 0, output: '', timedOut: true, log: null }
-  const logged = readImportLog('ERROR: Cannot load res://art/a.png.\n')
+  const logged = readImportLog('ERROR: Cannot load res://art/a.png.\n', [])
   expect(attemptFailure(result, logged, 90_000)).toMatch(/^timed out after 90 s: .*art\/a\.png/u)
 })
 

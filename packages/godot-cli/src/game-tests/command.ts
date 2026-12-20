@@ -42,6 +42,6 @@ export async function runConfiguredTests(
       wrap: privateCommand,
     }),
   )
-  assertEngine(result, 'Configured test runner')
+  assertEngine(result, 'Configured test runner', config(ctx.ws).engine.knownErrors)
   return { log: result.log, ...(result.note === undefined ? {} : { note: result.note }) }
 }

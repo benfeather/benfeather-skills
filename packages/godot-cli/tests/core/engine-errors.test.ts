@@ -19,12 +19,12 @@ const exited = (output: string): ProcessResult => ({
 
 it('an engine run that exits 0 still fails on an engine error or a leak it logged', () => {
   expect(() => {
-    assertEngine(exited('Godot Engine v4.7\nloaded\n'), 'engine run')
+    assertEngine(exited('Godot Engine v4.7\nloaded\n'), 'engine run', [])
   }).not.toThrow()
   expect(() => {
-    assertEngine(exited('SCRIPT ERROR: Invalid call.\n'), 'engine run')
+    assertEngine(exited('SCRIPT ERROR: Invalid call.\n'), 'engine run', [])
   }).toThrow(expect.objectContaining({ code: 'ENGINE_ERROR' }))
   expect(() => {
-    assertEngine(exited('ObjectDB instances leaked at exit\n'), 'engine run')
+    assertEngine(exited('ObjectDB instances leaked at exit\n'), 'engine run', [])
   }).toThrow(/engine run logged an engine error or leak/u)
 })
