@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.7.0 (2026-12-20)
+
+- #174: engine runs inside a network run share its network and its checkout, so copies of one project can meet (c480ea8b)
+
 ## v0.6.0 (2026-12-20)
 
 - #172: engine.knownErrors names engine errors a project can't fix, which every verdict passes over and import lists as warnings (ce36f7cf)
