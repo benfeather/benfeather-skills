@@ -115,19 +115,39 @@ function runMembers<T extends ProcessEntry>(entries: readonly T[], leader: numbe
 }
 
 /**
- * The processes of the run whose leader is `leader`: its process group and every descendant, as a
+ * Every how many measures a run's processes are looked for on Linux. That reads every process on the
+ * machine, which at each measure took a third of a core for each run.
+ */
+const membersEvery = 4
+
+/**
+ * Measures the run whose leader is `leader`: its process group and every descendant, as a
  * scenario's copies lead groups of their own, each with its resident memory: on Linux from the
- * process folder `proc` (/proc), elsewhere from ps.
+ * process folder `proc` (/proc), where a process the run starts counts from the next of every
+ * fourth measure; elsewhere from ps.
+ * @param leader - The run's leader.
+ * @param proc - The proc filesystem.
+ * @returns What takes one measure: the run's processes and their memory.
+ */
+export function runMeasurer(leader: number, proc = '/proc'): () => ProcessMemory[] {
+  if (process.platform !== 'linux') return () => runMembers(psProcesses(), leader)
+  let members: readonly ProcessEntry[] = []
+  let measures = 0
+  return () => {
+    if (measures % membersEvery === 0) members = runMembers(linuxProcesses(proc), leader)
+    measures += 1
+    return members.flatMap((entry) => linuxMemory(entry, proc) ?? [])
+  }
+}
+
+/**
+ * One measure of the run whose leader is `leader` (runMeasurer).
  * @param leader - The run's leader.
  * @param proc - The proc filesystem.
  * @returns The run's processes and their memory.
  */
-export function runMemory(leader: number, proc = '/proc'): ProcessMemory[] {
-  if (process.platform === 'linux')
-    return runMembers(linuxProcesses(proc), leader).flatMap(
-      (entry) => linuxMemory(entry, proc) ?? [],
-    )
-  return runMembers(psProcesses(), leader)
+export function runMemory(leader: number, proc?: string): ProcessMemory[] {
+  return runMeasurer(leader, proc)()
 }
 
 /**
@@ -252,7 +272,7 @@ export interface MemoryWatch {
 /** The most one process of a run held resident at one measure, and its command line. */
 export type ProcessPeak = Readonly<{ command: readonly string[]; peakBytes: number }>
 
-/** How often the watchdog measures a run: a scan of /proc takes about a millisecond. */
+/** How often the watchdog measures a run. */
 const memoryPollMs = 250
 /** Every how many measures it looks for GPU devices, which reads every process's open files. */
 const gpuEvery = 4
@@ -273,8 +293,9 @@ function killBiggest(error: Readonly<ToolError>): void {
 }
 
 /**
- * Measures the run led by `leader` every 250 ms and, the first time it holds more than `limit`, or
- * more than its claim while the machine is under the limit's floor (memoryVerdict), kills its
+ * Measures the run led by `leader` every 250 ms (a process it starts counts within a second) and,
+ * the first time it holds more than `limit`, or more than its claim while the machine is under the
+ * limit's floor (memoryVerdict), kills its
  * biggest process at once, as each moment it grows on costs the machine, and gives the run's
  * processes to `exceeded` to stop the rest. It reads the machine's available memory from
  * `options.available` (availableBytes unless given); with `options.lookForGpu`, it also notes
@@ -298,8 +319,9 @@ export function watchMemory(
   const peaks = new Map<number, ProcessPeak>()
   let gpu = false
   let ticks = 0
+  const measure = runMeasurer(leader)
   const timer = setInterval(() => {
-    const processes = runMemory(leader)
+    const processes = measure()
     peak = Math.max(
       peak,
       processes.reduce((total, entry) => total + entry.rssBytes, 0),

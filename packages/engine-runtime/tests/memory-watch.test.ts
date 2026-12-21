@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
 
 import { gib, memoryVerdict, type ProcessMemory } from '../src/index.ts'
-import { runMemory, watchMemory } from '../src/memory-watch.ts'
+import { runMeasurer, runMemory, watchMemory } from '../src/memory-watch.ts'
 import { checkout } from './fixtures.ts'
 import { onPlatform } from './platform.ts'
 
@@ -51,6 +51,22 @@ it("measures a run's group and descendants on Linux from its process folder", as
     },
     { pid: 101, ppid: 100, pgid: 101, rssBytes: 0, command: ['sh'] },
   ])
+})
+
+it('counts a process the run starts on Linux from the next look, at every fourth measure', async () => {
+  const { ws, close } = checkout()
+  const proc = procFolder(ws.root)
+  const counts = await onPlatform('linux', () => {
+    const measure = runMeasurer(100, proc)
+    const before = measure().length
+    mkdirSync(join(proc, '104'))
+    writeFileSync(join(proc, '104', 'stat'), '104 (godot) S 100 100 100 0')
+    writeFileSync(join(proc, '104', 'status'), 'VmRSS:\t1 kB\n')
+    writeFileSync(join(proc, '104', 'cmdline'), 'godot\0')
+    return [before, ...Array.from({ length: 4 }, () => measure().length)]
+  })
+  close()
+  expect(counts).toEqual([2, 2, 2, 2, 3])
 })
 
 it('measures a run from ps elsewhere', async () => {

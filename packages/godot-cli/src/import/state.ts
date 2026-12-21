@@ -5,6 +5,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
@@ -125,8 +126,29 @@ function isStale(scan: Scan, source: string, importText: string): boolean {
   )
     return true
   if (timeShowsImported(scan, source, imported)) return false
+  const checked = new Date(Date.now() - fileClockMs)
   const cached = /^source_md5="([0-9a-f]+)"/mu.exec(readFileSync(entry, 'utf8'))?.[1]
-  return cached !== md5(readFileSync(join(scan.root, source)))
+  if (cached !== md5(readFileSync(join(scan.root, source)))) return true
+  if (scan.vouched === undefined && scan.ownTimes) recordChecked(entry, checked)
+  return false
+}
+
+/** How far a file's time may trail the clock: Linux dates a write by its last tick, up to 10 ms old. */
+const fileClockMs = 20
+
+/**
+ * Dates a cache entry by the moment its source's bytes were found to be those imported. A new
+ * worktree's files are all younger than the cache it was given, so without this every engine run
+ * there hashes every asset again. A source written since `checked` is younger still.
+ * @param entry - The entry's .md5 file.
+ * @param checked - A moment before the source was read, by the clock that dates files.
+ */
+function recordChecked(entry: string, checked: Readonly<Date>): void {
+  try {
+    utimesSync(entry, checked, checked)
+  } catch {
+    /* The next check hashes the source again. */
+  }
 }
 
 /**
