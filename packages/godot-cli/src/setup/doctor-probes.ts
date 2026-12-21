@@ -44,7 +44,8 @@ export async function capabilities(
   }
   for (const [name, tool] of Object.entries(gateTools(ctx, where)))
     found[name] = tool.from === 'PATH' ? hinted(name, tool, platform) : tool
-  for (const name of ['unshare', 'ip', 'Xvfb', 'sway', 'magick', 'ffmpeg']) {
+  const isolators = platform === 'darwin' ? ['sandbox-exec'] : ['unshare', 'ip']
+  for (const name of [...isolators, 'Xvfb', 'sway', 'magick', 'ffmpeg']) {
     const available = onPath(name, ctx.env) !== null
     found[name] = hinted(name, { available }, platform)
   }

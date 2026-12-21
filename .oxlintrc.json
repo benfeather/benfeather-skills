@@ -171,6 +171,7 @@
       {
         "additionalTestBlockFunctions": [
           "inNamespace",
+          "onMac",
           "inPidNamespaces",
           "withEngine",
           "withGnuRm",

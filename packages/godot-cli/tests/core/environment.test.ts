@@ -10,7 +10,7 @@ import { workspace } from '../../src/core/context.ts'
 import { devEnvironment } from '../../src/core/dev-shell.ts'
 import { emptyWorktrees } from '../../src/core/disk.ts'
 import { assertBun, privateCommand, versionAtLeast } from '../../src/core/environment.ts'
-import { fixture } from '../support/fixtures.ts'
+import { fixture, onMac } from '../support/fixtures.ts'
 import { onPlatform } from '../support/platform.ts'
 
 const cleanup: (() => void)[] = []
@@ -57,8 +57,42 @@ it('a project outside git has no worktrees', () => {
   expect(emptyWorktrees(ws)).toEqual([])
 })
 
-it('a private network is refused off Linux', async () => {
-  await expect(onPlatform('darwin', () => privateCommand(['godot']))).rejects.toMatchObject({
+it('a private network is refused off Linux and macOS', async () => {
+  await expect(onPlatform('win32', () => privateCommand(['godot']))).rejects.toMatchObject({
     code: 'ISOLATION_UNAVAILABLE',
   })
+})
+
+it('macOS runs the command in its sandbox, arguments whole', async () => {
+  const command = ['godot', '--path', 'a folder']
+  const wrapped = await onPlatform('darwin', () => privateCommand(command))
+  expect(wrapped[0]).toBe('/usr/bin/sandbox-exec')
+  expect(wrapped.slice(-command.length)).toEqual(command)
+})
+
+/** Greets argv's port on loopback over TCP, then sends to argv's address over UDP, saying how each went. */
+const probes = `
+  const [port, address] = process.argv.slice(1)
+  const socket = require('node:net').connect(Number(port), '127.0.0.1')
+  socket.on('error', (error) => console.log(error.code))
+  socket.on('connect', () => {
+    console.log('connected')
+    socket.end()
+    const udp = require('node:dgram').createSocket('udp4')
+    udp.send('hello', 9, address, (error) => {
+      console.log(error ? error.code : 'sent')
+      udp.close()
+    })
+  })
+`
+
+onMac("a sandboxed command reaches this machine's loopback and no other address", async () => {
+  const server = Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data: () => undefined } })
+  cleanup.push(() => {
+    server.stop(true)
+  })
+  // 192.0.2.1 is reserved for documentation (RFC 5737), so no machine answers there.
+  const probe = [process.execPath, '-e', probes, String(server.port), '192.0.2.1']
+  const said = await new Response(Bun.spawn(privateCommand(probe)).stdout).text()
+  expect(said).toBe('connected\nEPERM\n')
 })

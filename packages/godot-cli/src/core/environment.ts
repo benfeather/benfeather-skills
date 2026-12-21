@@ -67,12 +67,28 @@ export function engineLogArgs(ws: Workspace, log?: string): string[] {
 }
 
 /**
- * `command` on a private network of its own, as admittedCommand wraps it inside the run's memory
- * scope (`unshare -r` cannot reach the user bus, so the scope goes outermost).
+ * The macOS sandbox an engine run plays in: it reaches this machine's loopback and no other
+ * address, nor the resolver. The last rule that matches wins.
+ */
+const loopbackOnly = [
+  '(version 1)',
+  '(allow default)',
+  '(deny network-outbound)',
+  '(allow network-outbound (remote ip "localhost:*") (remote unix-socket))',
+  '(deny network-outbound (literal "/private/var/run/mDNSResponder"))',
+  '(deny network-inbound)',
+  '(allow network-inbound (local ip "localhost:*"))',
+].join('')
+
+/**
+ * `command` kept off the network, as admittedCommand wraps it inside the run's memory scope
+ * (`unshare -r` cannot reach the user bus, so the scope goes outermost): on Linux, on a private
+ * network of its own; on macOS, which has none to give, on the machine's loopback alone, so runs
+ * there share its ports.
  *
  * @param command - The command.
  * @returns The texts.
- * @throws ToolError ISOLATION_UNAVAILABLE off Linux.
+ * @throws ToolError ISOLATION_UNAVAILABLE off Linux and macOS.
  */
 export function privateCommand(command: readonly string[]): string[] {
   if (process.platform === 'linux')
@@ -85,9 +101,11 @@ export function privateCommand(command: readonly string[]): string[] {
       'godot-cli-private',
       ...command,
     ]
+  if (process.platform === 'darwin')
+    return ['/usr/bin/sandbox-exec', '-p', loopbackOnly, ...command]
   throw new ToolError(
     'ISOLATION_UNAVAILABLE',
-    'Network-isolated engine runs require Linux unshare; use a supported Linux runner.',
+    `Engine runs are kept off the network by Linux's unshare or macOS's sandbox-exec; ${process.platform} has neither.`,
   )
 }
 

@@ -67,9 +67,32 @@ function requireGpuDriver(render: Render, driver: string): void {
 }
 
 /**
+ * The environment of a run drawn on the Mac's own display, as macOS has no private one: Godot opens
+ * a window there and draws with the GPU. DISPLAY, which Godot ignores there, names it, so render
+ * run can mark it as the display it provides.
+ * @param options - The display's options.
+ * @returns The run's environment.
+ * @throws ToolError RENDERER_UNAVAILABLE for a software render, DISPLAY_UNAVAILABLE for Wayland.
+ */
+function macDisplay(options: DisplayOptions): Environment {
+  const { render, display, env } = options
+  if (render === 'software')
+    throw new ToolError(
+      'RENDERER_UNAVAILABLE',
+      'macOS has no software Vulkan driver: draw with render gpu.',
+    )
+  if (display === 'wayland')
+    throw new ToolError(
+      'DISPLAY_UNAVAILABLE',
+      "macOS has no Wayland: leave display unset to draw on the Mac's own display.",
+    )
+  return { ...env, DISPLAY: 'macos' }
+}
+
+/**
  * Runs `action` headless in `env` as it is, or for software or gpu on a private display started for
  * it (an Xvfb, or a headless sway for display wayland) with the render's Vulkan driver pinned, then
- * stops the display and removes what it ran in.
+ * stops the display and removes what it ran in. On macOS, gpu draws on the Mac's own display.
  * @param options - Its options.
  * @param action - The action.
  * @returns The t.
@@ -80,6 +103,7 @@ export async function withDisplay<T>(
 ): Promise<T> {
   const { render, env, signal } = options
   if (render === 'headless') return action(env)
+  if (process.platform === 'darwin') return action(macDisplay(options))
   const driver = vulkanDriver(render, env)
   requireGpuDriver(render, driver)
   const server: DisplayServer =

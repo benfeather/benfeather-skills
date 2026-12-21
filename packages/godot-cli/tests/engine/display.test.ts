@@ -17,9 +17,9 @@ import { basename, dirname, join } from 'node:path'
 import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it } from 'vitest'
 
-import { withDisplay } from '../../src/engine/private-display.ts'
 import { vulkanDriver } from '../../src/engine/visuals.ts'
 import { withGnuRm } from '../support/fixtures.ts'
+import { withLinuxDisplay } from '../support/linux-display.ts'
 
 const cleanup: string[] = []
 afterEach(() => {
@@ -43,7 +43,7 @@ const signal = new AbortController().signal
 
 it('a headless run gets its environment as it is', async () => {
   const env = { A: '1' }
-  const given = await withDisplay({ render: 'headless', env, signal }, (shown) =>
+  const given = await withLinuxDisplay({ render: 'headless', env, signal }, (shown) =>
     Promise.resolve(shown),
   )
   expect(given).toBe(env)
@@ -51,7 +51,7 @@ it('a headless run gets its environment as it is', async () => {
 
 it('a drawn run plays on the display Xvfb gives, with the chosen Vulkan driver', async () => {
   const env = standIn('echo 99\nexec sleep 30')
-  const given = await withDisplay({ render: 'software', env, signal }, (display) =>
+  const given = await withLinuxDisplay({ render: 'software', env, signal }, (display) =>
     Promise.resolve(display),
   )
   expect(given).toMatchObject({
@@ -65,14 +65,14 @@ it('a drawn run plays on the display Xvfb gives, with the chosen Vulkan driver',
 it('an Xvfb that exits before it is ready fails the run', async () => {
   const env = standIn('exit 1')
   await expect(
-    withDisplay({ render: 'software', env, signal }, () => Promise.resolve('played')),
+    withLinuxDisplay({ render: 'software', env, signal }, () => Promise.resolve('played')),
   ).rejects.toThrow('Xvfb exited before becoming ready.')
 })
 
 it('a drawn run without Xvfb on PATH fails saying where it comes from', async () => {
   const env = { ...standIn('exit 1'), PATH: '/nonexistent' }
   await expect(
-    withDisplay({ render: 'software', env, signal }, () => Promise.resolve('played')),
+    withLinuxDisplay({ render: 'software', env, signal }, () => Promise.resolve('played')),
   ).rejects.toMatchObject({
     code: 'DISPLAY_UNAVAILABLE',
     message: expect.stringContaining('xorg-server') as unknown,
@@ -104,7 +104,7 @@ it('an abort once the display is up leaves it to the action, and stops it after'
   const pidFile = `${env['GODOT_CLI_VULKAN_SOFTWARE']}.pid`
   const controller = new AbortController()
   let pid = 0
-  await withDisplay({ render: 'software', env, signal: controller.signal }, async () => {
+  await withLinuxDisplay({ render: 'software', env, signal: controller.signal }, async () => {
     pid = Number(readFileSync(pidFile, 'utf8'))
     controller.abort()
     await Bun.sleep(200)
@@ -149,7 +149,7 @@ withGnuRm(
   async () => {
     const env = swaySession('echo wayland-7\nexec sleep 30')
     let mode = 0
-    const given = await withDisplay(
+    const given = await withLinuxDisplay(
       { render: 'software', display: 'wayland', env, signal },
       (display) => {
         mode = statSync(dirname(String(display['WAYLAND_DISPLAY']))).mode & 0o777
@@ -182,7 +182,7 @@ withGnuRm(
   async () => {
     const env = swaySession('exit 1')
     await expect(
-      withDisplay({ render: 'software', display: 'wayland', env, signal }, () =>
+      withLinuxDisplay({ render: 'software', display: 'wayland', env, signal }, () =>
         Promise.resolve('played'),
       ),
     ).rejects.toThrow('sway exited before becoming ready.')
@@ -196,7 +196,7 @@ withGnuRm(
 it('display wayland without sway on PATH fails saying where it comes from', async () => {
   const env = { ...standIn('exit 1', 'sway'), PATH: '/nonexistent' }
   await expect(
-    withDisplay({ render: 'software', display: 'wayland', env, signal }, () =>
+    withLinuxDisplay({ render: 'software', display: 'wayland', env, signal }, () =>
       Promise.resolve('played'),
     ),
   ).rejects.toMatchObject({
