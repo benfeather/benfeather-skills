@@ -40,7 +40,10 @@ root=$(cd "$path" && pwd -P)
 entries=$XDG_DATA_HOME/godot-mcp-toolkit/entries
 mkdir -p "$entries"
 entry=$entries/fake-$$.json
-printf '{"_key": "%s", "pid": %s, "port": 16550, "started_at": %s}\\n' "$root" $$ "$(date +%s)" >"$entry"
+key=$root
+# FAKE_MAC: the toolkit lowercases a checkout's path on macOS.
+if [ -n "\${FAKE_MAC:-}" ]; then key=$(printf %s "$root" | tr '[:upper:]' '[:lower:]'); fi
+printf '{"_key": "%s", "pid": %s, "port": 16550, "started_at": %s}\\n' "$key" $$ "$(date +%s)" >"$entry"
 echo "editor $$ \${DISPLAY:-none}" >>"$log"
 echo "args $$ $*" >>"$log"
 # FAKE_START_CLASSES (Class=path pairs, comma-separated) is the class cache an editor writes as it

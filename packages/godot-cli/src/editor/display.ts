@@ -19,6 +19,19 @@ import { managedProcesses, startProcess, stopProcess } from './processes.ts'
 /** The managed process that holds a worktree editor's private display. */
 export const displayProcess = 'editor-display'
 
+/** Where an editor opens: `headless`, with no window, or on the display these variables name. */
+export type EditorDisplay = 'headless' | Readonly<Record<string, string>>
+
+/**
+ * Whether the checkout's editor opens with no window: when asked to, and always for a worktree's on
+ * macOS, which has no private display to open it on.
+ * @param ctx - The operation's context.
+ * @param display - The display.
+ * @returns Whether the checkout's editor opens with no window.
+ */
+export const opensHeadless = (ctx: Context, display: EditorDisplay): boolean =>
+  display === 'headless' || (ctx.ws.isWorktree && process.platform === 'darwin')
+
 /** The display number Xvfb printed to its log, once it has. */
 const displayLine = /^\d+$/u
 
@@ -91,11 +104,14 @@ async function privateDisplay(ctx: Context): Promise<Record<string, string | und
  */
 export async function editorEnvironment(
   ctx: Context,
-  display: Readonly<Record<string, string>>,
+  display: EditorDisplay,
 ): Promise<Record<string, string>> {
-  const merged: Record<string, string | undefined> = ctx.ws.isWorktree
-    ? { ...ctx.env, ...(await privateDisplay(ctx)) }
-    : { ...(await desktopEnvironment(ctx.env, x11Sockets)), ...display }
+  const merged: Record<string, string | undefined> =
+    display === 'headless' || opensHeadless(ctx, display)
+      ? { ...ctx.env }
+      : ctx.ws.isWorktree
+        ? { ...ctx.env, ...(await privateDisplay(ctx)) }
+        : { ...(await desktopEnvironment(ctx.env, x11Sockets)), ...display }
   delete merged['GODOT_MCP_RUNTIME']
   const env = Object.fromEntries(
     Object.entries(merged).filter((entry): entry is [string, string] => entry[1] !== undefined),

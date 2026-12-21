@@ -1,4 +1,4 @@
-import type { Workspace } from '@benfeather-skills/engine-runtime'
+import { ToolError, type Workspace } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
 import { changeSet } from '../change/change-set.ts'
@@ -56,7 +56,7 @@ define({
 define({
   name: 'editor start',
   description:
-    "Open this checkout's editor in the background with its MCP bridge enabled, and return once it has registered and answered a call (a call made while it loads fails AUTH_FAILED); does nothing when one is already open. It refuses, with SETUP_REQUIRED, a checkout whose LFS files are still pointers (run setup), which the editor's import would mark broken. The main checkout's opens on the desktop; a worktree's opens on a private Xvfb display with debugger, debug adapter and language server ports of its own, so several worktrees' editors run at once beside the main one, and mcp call from each reaches only its own. Close a worktree's with editor stop. The editor takes a slot of the machine's Godot pool and a drawn engine's claim of its engine memory (its whole engine.memoryGB), waiting its turn for them as an agent's run does and failing RESOURCE_BUSY, naming their holders, should they stay taken; it holds them until it closes, listed as their holder, so agents' runs make room for it. It runs under no memory cap, since a cap's kill would lose unsaved work. The editor saves project.godot as it opens and quits; when that save changed only the file's form (comments, spacing, 4096 as 4096.0) and no setting, start, restart and stop put back the file as start found it, recorded under .tmp/godot-cli/, and report projectGodotRestored; an edit made before start, staged or not, stays.",
+    "Open this checkout's editor in the background with its MCP bridge enabled, and return once it has registered and answered a call (a call made while it loads fails AUTH_FAILED); does nothing when one is already open. It refuses, with SETUP_REQUIRED, a checkout whose LFS files are still pointers (run setup), which the editor's import would mark broken. The main checkout's opens on the desktop; a worktree's opens on a private Xvfb display (on macOS, headless) with debugger, debug adapter and language server ports of its own, so several worktrees' editors run at once beside the main one, and mcp call from each reaches only its own. Close a worktree's with editor stop. The editor takes a slot of the machine's Godot pool and a drawn engine's claim of its engine memory (its whole engine.memoryGB), waiting its turn for them as an agent's run does and failing RESOURCE_BUSY, naming their holders, should they stay taken; it holds them until it closes, listed as their holder, so agents' runs make room for it. It runs under no memory cap, since a cap's kill would lose unsaved work. The editor saves project.godot as it opens and quits; when that save changed only the file's form (comments, spacing, 4096 as 4096.0) and no setting, start, restart and stop put back the file as start found it, recorded under .tmp/godot-cli/, and report projectGodotRestored; an edit made before start, staged or not, stays.",
   schema: z
     .object({
       timeout: z.coerce
@@ -64,16 +64,28 @@ define({
         .positive()
         .default(180)
         .describe('Seconds to wait for the editor to register and answer; default 180.'),
+      headless: z
+        .boolean()
+        .default(false)
+        .describe(
+          "macOS only: open the main checkout's editor with no window, so it stays off the desktop. The bridge edits and saves scenes as usual, but editor_screenshot fails. A worktree's editor there is always headless. Default false.",
+        ),
     })
     .strict(),
   job: true,
   exclusive: true,
   dev: true,
   handler: async (ctx, input) => {
+    if (input.headless && process.platform !== 'darwin')
+      throw new ToolError(
+        'INVALID_ARGUMENT',
+        "A headless editor is for macOS, which has no private display: elsewhere, start a worktree's editor to keep it off the desktop.",
+      )
     const started = Date.now()
     // A start with no editor open begins a session; one already open keeps its session's record.
     recordSettingsForm(ctx.ws, editorPids(ctx.ws).length === 0)
-    const opened = await openEditor(ctx, [], {}, started + input.timeout * 1000)
+    const display = input.headless ? 'headless' : {}
+    const opened = await openEditor(ctx, [], display, started + input.timeout * 1000)
     return 'running' in opened
       ? opened
       : keepSettingsForm(ctx, {

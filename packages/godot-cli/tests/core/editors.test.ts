@@ -70,12 +70,13 @@ it("off Linux, a checkout's editors are the registry's live entries for it", asy
   const entries = join(home, 'Library/Application Support/godot-mcp-toolkit/entries')
   mkdirSync(entries, { recursive: true })
   const entry = (name: string, fields: object) => {
-    writeFileSync(join(entries, name), JSON.stringify({ _key: ws.root, ...fields }))
+    // The toolkit lowercases a checkout's path on macOS.
+    writeFileSync(join(entries, name), JSON.stringify({ _key: ws.root.toLowerCase(), ...fields }))
   }
   entry('live.json', { pid: process.pid, port: 6010 })
   entry('ended.json', { pid: ended(), port: 6011 })
   entry('unbound.json', { pid: process.pid, port: 0 })
-  entry('other.json', { _key: join(ws.root, 'other'), pid: process.pid, port: 6012 })
+  entry('other.json', { _key: join(ws.root, 'other').toLowerCase(), pid: process.pid, port: 6012 })
   writeFileSync(join(entries, 'torn.json'), '{')
   expect(await onPlatform('darwin', () => editorPids(ws))).toEqual([process.pid])
 })
