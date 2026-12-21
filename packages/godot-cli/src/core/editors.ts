@@ -126,6 +126,15 @@ export function editorPids(ws: Workspace, windowed = false): number[] {
   return checkoutEditors(ws.root, windowed)
 }
 
+/**
+ * The key the godot-mcp-toolkit registry files a checkout under: its path, lowercased on macOS,
+ * whose filesystem ignores case.
+ * @param root - The checkout's folder.
+ * @returns The key.
+ */
+const registryKey = (root: string): string =>
+  process.platform === 'darwin' ? root.toLowerCase() : root
+
 const registryEntry = z.object({ _key: z.string(), pid: z.number(), port: z.number() })
 
 /**
@@ -141,7 +150,7 @@ export function registryEditors(ws: Workspace): { pid: number; port: number }[] 
     try {
       const entry = registryEntry.parse(JSON.parse(readFileSync(join(dir, name), 'utf8')))
       // oxlint-disable-next-line eslint/no-underscore-dangle -- the toolkit registry's own field name
-      if (entry._key !== ws.root || entry.port <= 0) return []
+      if (entry._key !== registryKey(ws.root) || entry.port <= 0) return []
       process.kill(entry.pid, 0)
       return [{ pid: entry.pid, port: entry.port }]
     } catch {

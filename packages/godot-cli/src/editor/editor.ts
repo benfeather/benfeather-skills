@@ -11,7 +11,7 @@ import {
   onlyRemoved,
 } from '../import/class-cache.ts'
 import { godotCall } from '../mcp/mcp.ts'
-import { startEditor } from './launch.ts'
+import { startEditor, runsHeadless, type EditorDisplay } from './launch.ts'
 import type { EditorPorts } from './ports.ts'
 import { stopProcess, type ManagedProcess } from './processes.ts'
 import { awaitAnswer, awaitFirstScan, awaitRegistration, quitEditors, scanMark } from './wait.ts'
@@ -27,7 +27,7 @@ function assertEditorLane(ctx: Context): void {
 
 function editorStart(
   ctx: Context,
-  display: Readonly<Record<string, string>>,
+  display: EditorDisplay,
 ): Promise<
   (ManagedProcess & { ports?: EditorPorts; display?: string }) | { running: true; pids: number[] }
 > {
@@ -58,7 +58,7 @@ export type OpenedEditor =
 export async function openEditor(
   ctx: Context,
   closed: readonly number[],
-  display: Readonly<Record<string, string>>,
+  display: EditorDisplay,
   deadline: number,
 ): Promise<OpenedEditor> {
   const scan = scanMark(ctx.ws)
@@ -82,8 +82,8 @@ export async function editorRestart(
   assertEditorLane(ctx)
   const started = Date.now()
   const old = editorPids(ctx.ws, true)
-  // Reopen on the display the closed editor used, which an agent's shell may lack.
-  const display = old[0] === undefined ? {} : displayOf(old[0])
+  // Reopen as the closed editor was: headless, or on its display, which an agent's shell may lack.
+  const display = old[0] === undefined ? {} : runsHeadless(ctx) ? 'headless' : displayOf(old[0])
   const closed = await quitEditors(ctx, old, input.grace * 1000)
   await stopProcess(ctx, 'editor')
   // The timeout is the new editor's: closing the old one, however slow, spends none of it.
