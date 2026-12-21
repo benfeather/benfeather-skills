@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.7.1 (2026-12-21)
+
+- #177: hash a new worktree's assets once, not at each engine run, and look for new engine processes a quarter as often (e589034)
+
 ## v0.7.0 (2026-12-20)
 
 - #174: engine runs inside a network run share its network and its checkout, so copies of one project can meet (c480ea8b)
