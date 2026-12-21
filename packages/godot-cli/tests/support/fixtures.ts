@@ -219,6 +219,9 @@ function needing(available: boolean, note: string): typeof it {
 export const onLinux = (available: boolean, needs: string): typeof it =>
   needing(available, linuxNote(needs))
 
+/** Tests of the macOS sandbox engine runs play in. */
+export const onMac = needing(process.platform === 'darwin', 'needs macOS (sandbox-exec)')
+
 /** Tests of a pinned project's reflink copies, which the tests' scratch folder must take. */
 export const withReflinks = needing(
   reflinks,

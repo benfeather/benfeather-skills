@@ -6,8 +6,8 @@ import { join } from 'node:path'
 import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { expect, it, vi } from 'vitest'
 
-import { withDisplay } from '../../src/engine/private-display.ts'
 import { useFixtures } from '../support/fixtures.ts'
+import { withLinuxDisplay } from '../support/linux-display.ts'
 
 const setup = useFixtures()
 
@@ -26,7 +26,7 @@ it('an NVIDIA driver/library version mismatch refuses a GPU run, saying to reboo
   try {
     const env = { GODOT_CLI_VULKAN_GPU: driver }
     await expect(
-      withDisplay({ render: 'gpu', env, signal: new AbortController().signal }, () =>
+      withLinuxDisplay({ render: 'gpu', env, signal: new AbortController().signal }, () =>
         Promise.resolve('played'),
       ),
     ).rejects.toMatchObject({

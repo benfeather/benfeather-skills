@@ -120,9 +120,11 @@ it('display wayland on a run that draws nothing is refused, not run headless', a
   }
 })
 
+/** What Godot prints when it draws with software in place of the GPU. */
+const line = 'OpenGL API 4.5 - Compatibility - Using Device: Mesa - llvmpipe'
+
 it('an explicit GPU render stops at a software fallback and reports the renderer', async () => {
   const f = drawnProject()
-  const line = 'OpenGL API 4.5 - Compatibility - Using Device: Mesa - llvmpipe'
   const result = await execute(
     'render run',
     { mode: 'gpu', forward: ['sh', '-c', `echo '${line}'; exec sleep 30`], timeout: 5 },
@@ -130,6 +132,10 @@ it('an explicit GPU render stops at a software fallback and reports the renderer
   )
   expect(result.error).toMatchObject({ code: 'RENDERER_UNAVAILABLE' })
   expect(result.error?.message).toContain(line)
+})
+
+inNamespace('a software render draws with the software driver it asked for', async () => {
+  const f = drawnProject()
   const software = await execute(
     'render run',
     { mode: 'software', forward: ['sh', '-c', `echo '${line}'`], timeout: 5 },

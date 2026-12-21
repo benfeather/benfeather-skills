@@ -9,6 +9,7 @@ import { copyCommand, scenarioWorker, type ScenarioWork } from '../../src/scenar
 import { seedPinned } from '../../src/scenario/iteration.ts'
 import { endStops } from '../../src/scenario/verdict.ts'
 import { removeWork, work } from '../support/scenario-work.ts'
+import { withXvfb } from '../support/fixtures.ts'
 
 afterEach(() => {
   removeWork()
@@ -199,35 +200,41 @@ it("a copy writes Godot's log file beside its captured output, never to the shar
   expect(command.slice(1, 3)).toEqual(['--log-file', join(client.directory, 'client.godot.log')])
 })
 
-it('each drawing copy plays on a virtual display of its own; a headless client starts none', async () => {
-  // A stand-in Xvfb gives its own process id as its display, and notes that it started.
-  const bin = join(mkdtempSync(join(tmpdir(), 'displays-')), 'bin')
-  mkdirSync(bin)
-  writeFileSync(join(bin, 'Xvfb'), `#!/bin/sh\necho x >> ${bin}/started\necho $$\nexec sleep 30\n`)
-  chmodSync(join(bin, 'Xvfb'), 0o755)
-  writeFileSync(join(bin, 'lvp.json'), '{}')
-  const env = {
-    ...ownEnv(),
-    PATH: `${bin}:${ownEnv()['PATH']}`,
-    GODOT_CLI_VULKAN_SOFTWARE: join(bin, 'lvp.json'),
-  }
-  const script = 'echo "display: $DISPLAY"; echo Hosting; echo "Scenario: 1 checks, 0 failures"'
-  const display = (w: ScenarioWork, role: string) =>
-    /display: (\S*)/u.exec(readFileSync(join(w.directory, `${role}.log`), 'utf8'))?.[1]
-  try {
-    const drawn = { ...work(script, { early: 1 }), render: 'software' as const }
-    await scenarioWorker(drawn, env, new AbortController().signal)
-    const displays = ['host', 'early1', 'client'].map((role) => display(drawn, role))
-    expect(new Set(displays).size).toBe(3)
-    expect(readFileSync(join(bin, 'started'), 'utf8')).toBe('x\nx\nx\n')
-    rmSync(join(bin, 'started'))
-    const host = { ...drawn, headlessClients: true as const }
-    await scenarioWorker(host, env, new AbortController().signal)
-    expect(readFileSync(join(bin, 'started'), 'utf8')).toBe('x\n')
-  } finally {
-    rmSync(dirname(bin), { recursive: true, force: true })
-  }
-})
+withXvfb(
+  'each drawing copy plays on a virtual display of its own; a headless client starts none',
+  async () => {
+    // A stand-in Xvfb gives its own process id as its display, and notes that it started.
+    const bin = join(mkdtempSync(join(tmpdir(), 'displays-')), 'bin')
+    mkdirSync(bin)
+    writeFileSync(
+      join(bin, 'Xvfb'),
+      `#!/bin/sh\necho x >> ${bin}/started\necho $$\nexec sleep 30\n`,
+    )
+    chmodSync(join(bin, 'Xvfb'), 0o755)
+    writeFileSync(join(bin, 'lvp.json'), '{}')
+    const env = {
+      ...ownEnv(),
+      PATH: `${bin}:${ownEnv()['PATH']}`,
+      GODOT_CLI_VULKAN_SOFTWARE: join(bin, 'lvp.json'),
+    }
+    const script = 'echo "display: $DISPLAY"; echo Hosting; echo "Scenario: 1 checks, 0 failures"'
+    const display = (w: ScenarioWork, role: string) =>
+      /display: (\S*)/u.exec(readFileSync(join(w.directory, `${role}.log`), 'utf8'))?.[1]
+    try {
+      const drawn = { ...work(script, { early: 1 }), render: 'software' as const }
+      await scenarioWorker(drawn, env, new AbortController().signal)
+      const displays = ['host', 'early1', 'client'].map((role) => display(drawn, role))
+      expect(new Set(displays).size).toBe(3)
+      expect(readFileSync(join(bin, 'started'), 'utf8')).toBe('x\nx\nx\n')
+      rmSync(join(bin, 'started'))
+      const host = { ...drawn, headlessClients: true as const }
+      await scenarioWorker(host, env, new AbortController().signal)
+      expect(readFileSync(join(bin, 'started'), 'utf8')).toBe('x\n')
+    } finally {
+      rmSync(dirname(bin), { recursive: true, force: true })
+    }
+  },
+)
 
 it('a failed headless client leaves a drawing host playing; any other failure stops the others', () => {
   const drawn = { render: 'gpu' as const, headlessClients: true as const }

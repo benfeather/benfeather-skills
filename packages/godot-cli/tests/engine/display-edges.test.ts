@@ -5,8 +5,8 @@ import { join } from 'node:path'
 import { ownEnv } from '@benfeather-skills/engine-runtime'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { withDisplay } from '../../src/engine/private-display.ts'
 import { useFixtures } from '../support/fixtures.ts'
+import { withLinuxDisplay } from '../support/linux-display.ts'
 
 const setup = useFixtures()
 
@@ -38,7 +38,10 @@ const played = () => Promise.resolve('played')
 it('a display server that names no display within its wait fails the run', async () => {
   const env = standIn('#!/bin/sh\nexec sleep 30\n')
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-  const run = withDisplay({ render: 'software', env, signal: new AbortController().signal }, played)
+  const run = withLinuxDisplay(
+    { render: 'software', env, signal: new AbortController().signal },
+    played,
+  )
   const outcome = Promise.allSettled([run])
   await vi.advanceTimersByTimeAsync(10_000)
   expect(await outcome).toMatchObject([{ status: 'rejected', reason: { code: 'DISPLAY_TIMEOUT' } }])
@@ -47,14 +50,14 @@ it('a display server that names no display within its wait fails the run', async
 it('a display server that cannot start fails the run as unavailable', async () => {
   const env = standIn('#!/nonexistent/interpreter\n')
   await expect(
-    withDisplay({ render: 'software', env, signal: new AbortController().signal }, played),
+    withLinuxDisplay({ render: 'software', env, signal: new AbortController().signal }, played),
   ).rejects.toMatchObject({ code: 'DISPLAY_UNAVAILABLE' })
 })
 
 it('a run aborted while its display starts stops the server, and fails', async () => {
   const env = standIn('#!/bin/sh\nexec sleep 30\n')
   const controller = new AbortController()
-  const run = withDisplay({ render: 'software', env, signal: controller.signal }, played)
+  const run = withLinuxDisplay({ render: 'software', env, signal: controller.signal }, played)
   controller.abort()
   await expect(run).rejects.toThrow('Xvfb exited before becoming ready.')
 })
@@ -63,7 +66,7 @@ it('a GPU run on an NVIDIA driver whose library matches draws with that driver',
   const env = standIn('#!/bin/sh\necho 99\nexec sleep 30\n')
   const driver = join(String(env['GODOT_CLI_VULKAN_SOFTWARE']), '..', 'nvidia_icd.json')
   writeFileSync(driver, '{}')
-  const given = await withDisplay(
+  const given = await withLinuxDisplay(
     {
       render: 'gpu',
       env: { ...env, GODOT_CLI_VULKAN_GPU: driver },
