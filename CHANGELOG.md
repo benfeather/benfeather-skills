@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.7.2 (2026-12-21)
+
+- #180: the editor registers on macOS, and opens headless there for a worktree or when asked (#182) (865bcbd1)
+- #178: engine runs on macOS play in a loopback-only sandbox-exec, and draw on the Mac's own display (#179) (aaa683b0)
+
 ## v0.7.1 (2026-12-21)
 
 - #177: hash a new worktree's assets once, not at each engine run, and look for new engine processes a quarter as often (e589034)
