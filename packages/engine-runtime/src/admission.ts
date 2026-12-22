@@ -42,7 +42,7 @@ const isStarted = (value: unknown): value is StartedProcess =>
  *   and needs. @param launch - Starts the run, given its admission; its processes take `held.env`.
  * @returns What `launch` returns. @throws ToolError whose details are a Refusal: RESOURCE_BUSY,
  *   BUDGET_CONFLICT, GPU_NOT_INHERITED, GPU_NOT_EXCLUSIVE, LOW_MEMORY, MEMORY_FLOOR_UNREACHABLE or
- *   INVALID_ARGUMENT; or the reason of the caller's signal or the job's cancellation.
+ *   INVALID_ARGUMENT; or the reason of the run's signal, the caller's or the job's cancellation.
  */
 export function admit<T extends StartedProcess>(
   ws: AdmissionStep['ws'],

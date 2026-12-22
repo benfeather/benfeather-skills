@@ -73,6 +73,30 @@ export function blockMeans(
 }
 
 /**
+ * One block's mean of `value(x, y)` over its pixels, as blockMeans divides a plane into blocks.
+ * @param size - The plane's width and height.
+ * @param size.width - Its width.
+ * @param size.height - Its height.
+ * @param block - The block's side in pixels.
+ * @param cell - The block.
+ * @param value - A pixel's value, by its column and row.
+ * @returns The mean.
+ */
+export function cellMean(
+  size: Readonly<{ width: number; height: number }>,
+  block: number,
+  cell: number,
+  value: (x: number, y: number) => number,
+): number {
+  const columns = Math.ceil(size.width / block)
+  const [left, top] = [(cell % columns) * block, Math.floor(cell / columns) * block]
+  const [right, bottom] = [Math.min(size.width, left + block), Math.min(size.height, top + block)]
+  let sum = 0
+  for (let y = top; y < bottom; y += 1) for (let x = left; x < right; x += 1) sum += value(x, y)
+  return sum / ((right - left) * (bottom - top))
+}
+
+/**
  * Each block's mean absolute luma difference between two planes of one size.
  * @param a - One plane.
  * @param b - The other.
