@@ -2,12 +2,12 @@ import { chmodSync, readFileSync, writeFileSync } from 'node:fs'
 import { freemem } from 'node:os'
 import { join } from 'node:path'
 
+import { freshLoad } from '@benfeather-skills/vitest-setup/fresh-load'
 import { expect, it, vi } from 'vitest'
 
 import { availableBytes } from '../src/memory.ts'
 import { darwinAvailableBytes, vmStatAvailableBytes } from '../src/vm-stat.ts'
 import { checkout } from './fixtures.ts'
-import { freshLoad } from './fresh-load.ts'
 import { onPlatform } from './platform.ts'
 
 const recorded = readFileSync(new URL('fixtures/vm-stat-arm64.txt', import.meta.url), 'utf8')

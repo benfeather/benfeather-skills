@@ -41,6 +41,7 @@ export function restoreEnv(name: string, value: string | undefined): void {
   else ownEnv()[name] = value
 }
 
+export { freshLoad } from '@benfeather-skills/vitest-setup/fresh-load'
 export { testLimitMs, until, waitLimitMs } from '@benfeather-skills/vitest-setup/waits'
 
 /** The seconds an operation gets where its timeout isn't what the test is about: no load uses them up. */

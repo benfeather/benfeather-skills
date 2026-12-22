@@ -1,5 +1,6 @@
 // The table that lets a command load its own operation alone.
-import { expect, it, vi } from 'vitest'
+import { freshLoad } from '@benfeather-skills/vitest-setup/fresh-load'
+import { expect, it } from 'vitest'
 
 import { builtInNames } from '../src/registry.ts'
 
@@ -9,8 +10,7 @@ import { builtInNames } from '../src/registry.ts'
  * @returns The names of the operations loaded.
  */
 async function loadedBy(...words: readonly string[]): Promise<readonly string[]> {
-  vi.resetModules()
-  const registry = await import('../src/registry.ts')
+  const registry = await freshLoad(() => import('../src/registry.ts'))
   await registry.loadNamedOperations(words)
   const { operations } = await import('../src/core/operations.ts')
   return [...operations.keys()]

@@ -10,7 +10,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { checkoutEditors, displayOf, editorPids } from '../../src/core/editors.ts'
 import { processTable } from '../../src/core/process-table.ts'
-import { fixture, until, scratch } from '../support/fixtures.ts'
+import { fixture, freshLoad, until, scratch } from '../support/fixtures.ts'
 import { onPlatform } from '../support/platform.ts'
 
 const cleanup: (() => void)[] = []
@@ -37,9 +37,8 @@ function checkout() {
  * @returns The module.
  */
 async function editorsOf(table: readonly ProcessEntry[] | null) {
-  vi.resetModules()
   vi.doMock('../../src/core/process-table.ts', () => ({ processTable: () => table }))
-  const editors = await import('../../src/core/editors.ts')
+  const editors = await freshLoad(() => import('../../src/core/editors.ts'))
   vi.doUnmock('../../src/core/process-table.ts')
   return editors
 }

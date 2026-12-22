@@ -1,12 +1,12 @@
 import { chmodSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { freshLoad } from '@benfeather-skills/vitest-setup/fresh-load'
 import { afterEach, expect, it } from 'vitest'
 
 import type * as Memory from '../src/memory.ts'
 import type { MemoryLimit } from '../src/memory.ts'
 import { checkout } from './fixtures.ts'
-import { freshLoad } from './fresh-load.ts'
 import { onPlatform } from './platform.ts'
 
 const closing: (() => void)[] = []

@@ -11,6 +11,7 @@ const loads: unknown[] = []
  * @returns The module, loaded anew.
  */
 export async function freshLoad<Module>(load: () => Promise<Module>): Promise<Module> {
+  // oxlint-disable-next-line vitest/no-restricted-vi-methods -- the one place that also keeps the load
   vi.resetModules()
   const module = await load()
   loads.push(module)
