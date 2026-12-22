@@ -14,11 +14,11 @@ import { worktreeEditorEnvironment } from '../core/godot-data.ts'
 import { present } from '../core/narrow.ts'
 import type { Context } from '../core/operations.ts'
 import { displayArgs, workingDriver } from '../engine/display-process.ts'
-import { requireXvfb } from '../engine/xvfb.ts'
+import { releaseXvfb, requireXvfb, startXvfb } from '../engine/xvfb.ts'
 import { managedProcesses, startProcess, stopProcess } from './processes.ts'
 
 /** The managed process that holds a worktree editor's private display. */
-export const displayProcess = 'editor-display'
+const displayProcess = 'editor-display'
 
 /** Godot's argument for an editor with no window, which draws nothing. */
 export const headlessArgument = '--headless'
@@ -72,6 +72,18 @@ function runningDisplay(ctx: Context): string | null {
 }
 
 /**
+ * Stops the checkout's private display, if it runs, and gives its number back.
+ * @param ctx - The operation's context.
+ * @returns What stopProcess gives.
+ */
+export async function stopDisplay(ctx: Context): Promise<unknown> {
+  const record = managedProcesses(ctx.ws).find((p) => p.name === displayProcess)
+  const stopped = await stopProcess(ctx, displayProcess)
+  if (record !== undefined) releaseXvfb(record)
+  return stopped
+}
+
+/**
  * The environment that opens an editor on the checkout's private display: the running one, or a new
  * Xvfb. It has no Wayland, so nothing reaches the human's screen.
  * @param ctx - The operation's context.
@@ -86,17 +98,8 @@ async function privateDisplay(
   let number = runningDisplay(ctx)
   if (number === null) {
     requireXvfb(ctx.env)
-    await stopProcess(ctx, displayProcess)
-    const xvfb = startProcess(ctx, displayProcess, [
-      'Xvfb',
-      '-displayfd',
-      '1',
-      '-screen',
-      '0',
-      '1920x1080x24',
-      '-nolisten',
-      'tcp',
-    ])
+    await stopDisplay(ctx)
+    const xvfb = startXvfb((command) => startProcess(ctx, displayProcess, command))
     number = await displayNumber(ctx, xvfb.log, () => !alive(xvfb.pid, xvfb.identity))
   }
   return {
@@ -157,5 +160,5 @@ export function worktreeDrawing(
  * @param ctx - The operation's context.
  */
 export async function closeUnusedDisplay(ctx: Context): Promise<void> {
-  if (editorPids(ctx.ws).length === 0) await stopProcess(ctx, displayProcess)
+  if (editorPids(ctx.ws).length === 0) await stopDisplay(ctx)
 }
