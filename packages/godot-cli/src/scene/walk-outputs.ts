@@ -188,7 +188,8 @@ export async function walkVideo(
 
 /**
  * Writes the manifest (every frame: time, state, segment, pose, whether sampled, its image or null
- * when not kept) and the report (the thresholds, the runs, each kind's count and the flags) as JSON in `out`.
+ * when not kept) and the report (the thresholds, the runs, each kind's count and the flags) as JSON
+ * in `out`.
  * @param out - The output folder.
  * @param walk - What they hold.
  * @returns Their paths.

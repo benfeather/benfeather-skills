@@ -17,7 +17,7 @@ const GodotCliCaptureStage := preload("res://godot_cli_tools/capture_stage.gd")
 const GodotCliFrameSettle := preload("res://godot_cli_tools/frame_settle.gd")
 const GodotCliGeometryMask := preload("res://godot_cli_tools/geometry_mask.gd")
 
-## PNG encodes in flight at once; past this the walk waits for the oldest.
+## Frame encodes in flight at once; past this the walk waits for the oldest.
 const SAVES_IN_FLIGHT := 12
 ## The frames' JPEG quality, 0-1: about a fifth of the PNG's size, its loss too fine to see.
 const QUALITY := 0.95
