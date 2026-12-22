@@ -6,7 +6,8 @@ extends RefCounted
 ##
 ## Per frame it writes the frame as <dir>/<frame>.jpg, and appends to raw RGB8 streams read by the
 ## detectors: every frame shrunk 4x to `motion`; each sampled frame shrunk 2x to `detail` and its
-## geometry mask (RGBA8, 4x smaller) to `mask`.
+## geometry mask (RGBA8, 4x smaller) to `mask`. `near` holds the like mask of only the geometry
+## within the frame's own `near` metres of the camera, for each frame that has some.
 ##
 ## A repeat run (`starts` given) settles by frame count instead, starting each cut at the frame the
 ## first run did, so both runs draw the same game time. It writes only the frames whose shrunk
@@ -28,15 +29,17 @@ var _streams: Dictionary[String, FileAccess] = {}
 var _against: FileAccess = null
 var _floor := 0.0
 var _written: Array[int] = []
+var _near: GodotCliGeometryMask = null
+var _near_frames: Array[int] = []
 
 
-## Walks job.frames; returns {"cuts": [{frame, drawn, settle}], "late": frames, "written": frames}
-## or {"error"}. A first run holds walk.slack frames more at each cut once settled, so a repeat
-## whose setup takes longer can still start the cut at the same frame; `late` is how far a repeat
-## missed by, and once it has, it writes no more frames, as none compares.
+## Walks job.frames; returns {"cuts": [{frame, drawn, settle}], "late": frames, "written": frames,
+## "near": frames} or {"error"}. A first run holds walk.slack frames more at each cut once settled,
+## so a repeat whose setup takes longer can still start the cut at the same frame; `late` is how far
+## a repeat missed by, and once it has, it writes no more frames, as none compares.
 func run(stage: GodotCliCaptureStage, job: Dictionary, tree: SceneTree) -> Dictionary:
 	var walk: Dictionary = job.walk
-	for stream: String in ["motion", "detail", "mask"]:
+	for stream: String in ["motion", "detail", "mask", "near"]:
 		if not String(walk.get(stream, "")).is_empty():
 			_streams[stream] = FileAccess.open(String(walk[stream]), FileAccess.WRITE)
 			if _streams[stream] == null:
@@ -50,6 +53,10 @@ func run(stage: GodotCliCaptureStage, job: Dictionary, tree: SceneTree) -> Dicti
 	var mask: GodotCliGeometryMask = null
 	if _streams.has("mask"):
 		mask = GodotCliGeometryMask.new(stage.frame, stage.camera, Vector2i(stage.frame.size / 4.0))
+	if _streams.has("near"):
+		_near = GodotCliGeometryMask.new(
+			stage.frame, stage.camera, Vector2i(stage.frame.size / 4.0)
+		)
 	var starts: Array = walk.get("starts", [])
 	var lead: Dictionary = job.get("lead", {})
 	var cuts: Array = []
@@ -74,6 +81,7 @@ func run(stage: GodotCliCaptureStage, job: Dictionary, tree: SceneTree) -> Dicti
 			cuts.append(cut)
 		if mask != null and bool(spec.sampled):
 			mask.aim(stage.camera)
+		var is_near := _aim_near(stage.camera, float(spec.near))
 		await RenderingServer.frame_post_draw
 		if not stage.alive():
 			return {"error": stage.error}
@@ -81,11 +89,33 @@ func run(stage: GodotCliCaptureStage, job: Dictionary, tree: SceneTree) -> Dicti
 			_record(stage.read(), String(walk.dir), index, bool(spec.sampled))
 		if mask != null and bool(spec.sampled):
 			_streams["mask"].store_buffer(mask.read())
+		if is_near:
+			_record_near(index)
 	for task: int in _saves:
 		WorkerThreadPool.wait_for_task_completion(task)
 	for stream: FileAccess in _streams.values():
 		stream.close()
-	return {"cuts": cuts, "late": late, "written": _written}
+	return {"cuts": cuts, "late": late, "written": _written, "near": _near_frames}
+
+
+## Has the next frame draw the near mask of the geometry within `reach` metres of `camera`; false
+## when none can be that near.
+func _aim_near(camera: Camera3D, reach: float) -> bool:
+	if _near == null or reach <= camera.near:
+		return false
+	var far := camera.far
+	camera.far = minf(far, reach)
+	_near.aim(camera)
+	camera.far = far
+	return true
+
+
+func _record_near(index: int) -> void:
+	var bytes := _near.read()
+	if bytes.count(0) == bytes.size():
+		return
+	_streams["near"].store_buffer(bytes)
+	_near_frames.append(index)
 
 
 ## Draws frames until the engine has drawn `drawn`; returns how many frames past it the engine

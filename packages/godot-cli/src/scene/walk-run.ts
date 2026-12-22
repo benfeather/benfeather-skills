@@ -16,6 +16,7 @@ const walkOutcome = z.looseObject({
   cuts: z.array(z.looseObject({ frame: z.number(), drawn: z.number() })),
   late: z.number(),
   written: z.array(z.number()),
+  near: z.array(z.number()),
 })
 
 type Drawing = Readonly<{
@@ -23,6 +24,8 @@ type Drawing = Readonly<{
   /** The frames folder and the streams to write; and for a repeat, what it is compared with. */
   files: Readonly<Record<string, string | number>>
   starts?: readonly number[]
+  /** How near, in metres, geometry must be to cover each frame's near mask; none is drawn at 0. */
+  near?: readonly number[]
 }>
 
 /**
@@ -50,6 +53,7 @@ async function drawWalk(ctx: Context, input: WalkInput, drawing: Drawing): Promi
         cut: frame.cut,
         state: frame.state,
         sampled: sampled.has(frame.index),
+        near: drawing.near?.[frame.index] ?? 0,
       })),
       states: file.states ?? [{ name: 'default' }],
       ...drawing.files,
@@ -83,25 +87,28 @@ export type Drawn = Readonly<{
  * of the second that differ from the first's by `floor`, and the streams.
  * @param ctx - The operation's context.
  * @param input - The walk's input.
- * @param walk - The plan, the folder to draw into, and the least change (0-255) that is flicker.
+ * @param walk - The plan, the folder to draw into, the least change (0-255) that is flicker, and how
+ *   near, in metres, geometry must be to cover each frame's near mask (nearGeometry).
  * @returns What was drawn.
  */
 export async function drawWalks(
   ctx: Context,
   input: WalkInput,
-  walk: Readonly<{ plan: WalkPlan; dir: string; floor: number }>,
+  walk: Readonly<{ plan: WalkPlan; dir: string; floor: number; near: readonly number[] }>,
 ): Promise<Drawn> {
   const { plan } = walk
   const at = (name: string) => join(walk.dir, name)
   const frames = { first: at('frames'), repeat: at('repeat') }
   for (const dir of Object.values(frames)) mkdirSync(dir, { recursive: true })
   const [motion, repeat] = [at('motion.rgb'), at('repeat.rgb')]
-  const [detail, mask] = [at('detail.rgb'), at('mask.rgba')]
+  const [detail, mask, near] = [at('detail.rgb'), at('mask.rgba'), at('near.rgba')]
   const first = await drawWalk(ctx, input, {
     plan,
-    files: { dir: frames.first, motion, detail, mask },
+    files: { dir: frames.first, motion, detail, mask, near },
+    near: walk.near,
   })
-  const starts = outcomeOf(first, walkOutcome, 'capture.gd').cuts.map((cut) => cut.drawn)
+  const drawn = outcomeOf(first, walkOutcome, 'capture.gd')
+  const starts = drawn.cuts.map((cut) => cut.drawn)
   const files = { dir: frames.repeat, motion: repeat, against: motion, floor: walk.floor }
   const second = input.repeat
     ? outcomeOf(await drawWalk(ctx, input, { plan, files, starts }), walkOutcome, 'capture.gd')
@@ -111,6 +118,7 @@ export async function drawWalks(
     repeat: second?.late === 0 ? sparseReader(streamReader(repeat), second.written) : null,
     detail: streamReader(detail),
     mask: streamReader(mask),
+    near: sparseReader(streamReader(near), drawn.near),
   }
   return { renderer: rendererFact(first), streams, runs: runsText(second), frames }
 }
