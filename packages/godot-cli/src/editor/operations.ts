@@ -1,29 +1,14 @@
-import { ToolError, type Workspace } from '@benfeather-skills/engine-runtime'
+import { ToolError } from '@benfeather-skills/engine-runtime'
 import { z } from 'zod'
 
-import { changeSet } from '../change/change-set.ts'
 import { editorPids, registryEditors } from '../core/editors.ts'
 import { define, type Context } from '../core/operations.ts'
-import { editorRestart, openEditor, refreshEditor } from './editor.ts'
+import { editorRestart, openEditor } from './editor.ts'
 import type { EditorDisplay } from './launch.ts'
+import { changedSince, refreshEditor } from './refresh.ts'
 import { editorRenderer } from './renderer.ts'
 import { recordSettingsForm, restoreSettingsForm } from './settings-form.ts'
 import { editorStop } from './stop.ts'
-
-/**
- * The files the working tree changes from a Git revision itself (no merge base), untracked ones
- * included; none without one.
- * @param ws - The checkout.
- * @param ref - The git reference.
- * @returns The files the working tree changes from a Git revision itself.
- */
-function changedSince(ws: Workspace, ref: string | undefined): readonly string[] {
-  return ref === undefined || ref === ''
-    ? []
-    : changeSet(ws, { kind: 'between', from: ref, to: 'worktree' }).paths.map(
-        (change) => change.path,
-      )
-}
 
 /**
  * An editor run's result, after putting back project.godot as the session's editor found it when

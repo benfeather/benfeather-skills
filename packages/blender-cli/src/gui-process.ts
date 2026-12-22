@@ -6,6 +6,7 @@ import { dirname } from 'node:path'
 
 import {
   alive,
+  awaitEnd,
   readJson,
   scopeSupport,
   ToolError,
@@ -133,9 +134,7 @@ export async function stopOwned(
   const supervisor = () => alive(record.supervisor, record.supervisorIdentity)
   if (supervisor()) signal(record.supervisor, 'SIGTERM')
   else if (blender() && record.pid !== null) signal(record.pid, 'SIGTERM')
-  const deadline = performance.now() + graceMs
-  // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
-  while (performance.now() < deadline && (supervisor() || blender())) await Bun.sleep(100)
+  await awaitEnd(() => supervisor() || blender(), graceMs)
   if (blender() && record.pid !== null) signal(record.pid, 'SIGKILL')
   if (supervisor()) signal(record.supervisor, 'SIGKILL')
   stopScopes(env, record)

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 
 import {
   atomicJson,
+  awaitEnd,
   readJson,
   ToolError,
   type Workspace,
@@ -93,13 +94,14 @@ export function startProcess(
   return record
 }
 
+/** How long a managed process has to stop once told to. */
+const stopWithinMs = 4000
+
 export async function stopProcess(ctx: Context, name: string): Promise<unknown> {
   const record = managedProcesses(ctx.ws).find((p) => p.name === name)
   if (!record || !alive(record.pid, record.identity)) return { stopped: false, name }
   process.kill(record.pid, 'SIGTERM')
-  // oxlint-disable-next-line eslint/no-await-in-loop -- a poll: each look follows the last
-  for (let i = 0; i < 40 && alive(record.pid, record.identity); i++) await Bun.sleep(100)
-  if (alive(record.pid, record.identity))
+  if (!(await awaitEnd(() => alive(record.pid, record.identity), stopWithinMs)))
     throw new ToolError(
       'PROCESS_STOP_PENDING',
       `${name} has not stopped; inspect its log before retrying.`,

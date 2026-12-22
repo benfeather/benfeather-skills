@@ -68,7 +68,7 @@ while :; do sleep 0.1; done
 // Records each call as a JSON line; editor_wait_for_idle writes the class cache FAKE_CLASSES names,
 // as comma-separated Class=path pairs, and copies FAKE_IMPORTS's files into the import cache; an execute_code quit sends the project's editors SIGTERM.
 // The tool FAKE_THROW names throws (an error result), FAKE_AUTH_ONCE's first call is dropped in the
-// auth handshake, and FAKE_HANG's never answers.
+// auth handshake, FAKE_HANG's never answers, and FAKE_LATE's is registered a moment after it connects.
 const fakeServer = `import { appendFileSync, cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { McpServer } from '${import.meta.resolve('@modelcontextprotocol/sdk/server/mcp.js')}'
 import { StdioServerTransport } from '${import.meta.resolve('@modelcontextprotocol/sdk/server/stdio.js')}'
@@ -97,7 +97,7 @@ function quitEditors() {
   }
 }
 const dropped = new Set()
-for (const name of tools)
+const register = (name) =>
   server.registerTool(name, { description: name, inputSchema: shape }, async (args) => {
     appendFileSync(process.env.FAKE_MCP_LOG, JSON.stringify({ name, args, project, lsp: process.env.GODOT_MCP_LSP_PORT ?? null }) + '\\n')
     if (name === 'execute_code' && args.code === 'get_tree().quit()') quitEditors()
@@ -117,8 +117,10 @@ for (const name of tools)
     }
     return { content: [{ type: 'text', text: JSON.stringify({ success: name !== process.env.FAKE_FAIL }) }] }
   })
+for (const name of tools) if (name !== process.env.FAKE_LATE) register(name)
 console.error('fake server ready')
 await server.connect(new StdioServerTransport())
+if (process.env.FAKE_LATE !== undefined) setTimeout(() => register(process.env.FAKE_LATE), 300)
 `
 
 // A stand-in Xvfb: prints a display number to the -displayfd it is given (1), then runs until it is

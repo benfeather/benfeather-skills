@@ -12,7 +12,7 @@ import { relay } from '../../src/workers/mcp.ts'
 import { fakes } from '../support/fakes.ts'
 import { until } from '../support/fixtures.ts'
 
-// The auth retry waits 3 s between tries; these tests don't.
+// The auth retry waits between its tries; these tests don't.
 vi.mock(import('node:timers/promises'), async (original) => {
   const actual = await original()
   return { ...actual, setTimeout: (_delay, value, options) => actual.setTimeout(0, value, options) }
@@ -22,6 +22,7 @@ const cleanup: (() => void)[] = []
 afterEach(() => {
   for (const close of cleanup.splice(0).toReversed()) close()
   vi.unstubAllEnvs()
+  vi.useRealTimers()
 })
 
 /**
@@ -86,6 +87,15 @@ it('a call dropped in the auth handshake is sent again', async () => {
   expect(report(output)).toMatchObject({ ok: true })
   const sent = readFileSync(f.mcpLog, 'utf8').trim().split('\n')
   expect(sent).toHaveLength(2)
+})
+
+it('a call for a tool the server registers late goes on as the server says so, its timers standing still', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const { output, done } = await session(['editor_refresh'], {
+    env: { FAKE_LATE: 'editor_refresh' },
+  })
+  await done
+  expect(report(output)).toMatchObject({ ok: true, results: [{ name: 'editor_refresh' }] })
 })
 
 it('a call cut short by SIGTERM is named as attempted', async () => {
