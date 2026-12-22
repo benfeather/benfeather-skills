@@ -32,10 +32,17 @@ function checkout() {
  */
 const me = () => ({ pid: process.pid, identity: processIdentity(process.pid) })
 
+/**
+ * The first port of the set an editor on `root` is given while it is free.
+ * @param root - The checkout's root.
+ * @returns The port.
+ */
+const seededSet = (root: string) =>
+  6600 + (createHash('sha256').update(root).digest().readUInt32BE(0) % 100) * 3
+
 it('a set whose port something listens on is passed over for the next', async () => {
   const { ctx } = checkout()
-  const seeded =
-    6600 + (createHash('sha256').update(ctx.ws.root).digest().readUInt32BE(0) % 100) * 3
+  const seeded = seededSet(ctx.ws.root)
   const server = createServer()
   await new Promise<void>((resolve) => {
     server.listen({ port: seeded, host: '127.0.0.1' }, resolve)
@@ -51,7 +58,8 @@ it('a set whose port something listens on is passed over for the next', async ()
 
 it('an unreadable reservation holds nothing, and is dropped', async () => {
   const { ctx, directory } = checkout()
-  const spoiled = join(directory, '6600.json')
+  // Any set but the editor's own, which it reserves anew once the spoiled file is gone.
+  const spoiled = join(directory, `${seededSet(ctx.ws.root) === 6600 ? 6603 : 6600}.json`)
   writeFileSync(spoiled, '{')
   await withEditorPorts(ctx, me)
   expect(existsSync(spoiled)).toBe(false)
