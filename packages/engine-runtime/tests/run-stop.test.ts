@@ -77,7 +77,7 @@ it('times a run out once, however often its deadline passes while its stacks are
   let looks = 0
   const past = () => {
     looks += 1
-    return Date.now() - 1
+    return Date.now() - 1000
   }
   const taken = vi.fn<(pid: number) => Promise<void>>(async () => {
     await until(() => looks > 2)
